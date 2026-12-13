@@ -448,6 +448,7 @@ instance tornFlagR_timeless (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist)
   letI := a.ext; letI := a.semOk; letI := a.has
   unfold tornFlagR; infer_instance
 
+omit sem wal_sem in
 /-- **The clear flag at any area, incarnation and history** (the fresh boot's: `memberShareD`'s
 `monoNatAuthOwn (c.tornF id) 1 0`, and a clear flag across a crash). -/
 theorem tornFlagR_clear (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
@@ -460,6 +461,7 @@ theorem tornFlagR_clear (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
   · ipureintro; omega
   iintro %h; exact absurd h (by omega)
 
+omit sem wal_sem in
 /-- **The flag is clear, or set with its facts** (the two cases are different facts: a torn incarnation or not). -/
 theorem tornFlagR_cases (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
     tornFlagR (GF := GF) γT a i Hc ⊢ monoNatAuthOwn γT 1 0 ∨
@@ -498,6 +500,7 @@ theorem tornFlagR_mint (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) (hz 
   iframe Ht
   ipureintro; exact hz
 
+omit sem wal_sem in
 /-- **The set flag read at its lower bound** (the open's `nr = true` arm and the owner-side `nrBlank`): the torn fact and
 the nonempty history, the flag handed back. -/
 theorem tornFlagR_lb (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :

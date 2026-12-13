@@ -676,7 +676,7 @@ def walRestWM (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp G
   iprop(∃ (a : WalA GF) (Hc : WalHist) (i : Nat), WalU.walAreaRest a ℓ ∗ walRestRepHI a i Hc w ∗ tornFlagR γT a i Hc ∗
     (⌜walSavedAbs w⌝ -∗ walPreRecR a cl QF Hc ∗ walDangR cl QF Hc ∗ walSelfR cl QF Hc))
 
-omit package_sem in
+omit sem wal_sem package_sem in
 /-- The member's at-rest WAL forgets its record, and gives back its flag's authority: clear unless the WAL is saved. -/
 theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs) :
     walRestWM ℓ cl QF γT w ⊢ WalU.walRestW ℓ w ∗ ∃ n, monoNatAuthOwn γT 1 n ∗ ⌜¬ walSavedAbs w → n = 0⌝ := by
@@ -708,7 +708,7 @@ theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 �
       iapply walRestRepAt_HI a i Hc w $$ Hset
     iexists 1; iframe Ha; ipureintro; intro h; exact absurd hsv h
 
-omit package_sem in
+omit sem wal_sem package_sem in
 /-- (WAL lead 81; `ImgR.Specs.nrBlank` at the member) **The flag's lower bound names a saved WAL**: set, the flag's
 history wrote something (`tornFlagR_lb`), so the files at rest are the saved arm (`walRestRepHI_set`). -/
 theorem walRestWM_nr (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs) :
@@ -731,7 +731,7 @@ theorem walRestWM_nr (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → 
     iapply walRestRepAt_HI a i Hc w $$ Hset
   ipureintro; exact hsv
 
-omit package_sem in
+omit sem wal_sem package_sem in
 /-- A WAL without a `Save` with the flag clear is the member's at-rest WAL with no record. -/
 theorem walRestWM_of_unsaved (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs)
     (hs : ¬ walSavedAbs w) : WalU.walRestW ℓ w ∗ monoNatAuthOwn γT 1 0 ⊢ walRestWM ℓ cl QF γT w := by

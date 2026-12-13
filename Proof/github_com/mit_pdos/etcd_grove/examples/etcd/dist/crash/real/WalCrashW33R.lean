@@ -166,6 +166,64 @@ theorem walRestRepH_saved_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs
   · iapply walRecRest L2 a W' cl QF γf Hc H0
     iframe Hrec Hself Hp0 Hor'
 
+/-- I-W, I-S. (WAL lead 81) **`walRestRepH_saved_crash` with the member's torn flag**: the saved files at rest at
+incarnation `i` cross a crash to the new generation's incarnation `0` at the same history, with their record; the flag
+crosses with them, clear, or set (then the files are torn: `walFilesK_torn_crash` keeps them whole and torn at `0`). -/
+theorem walRestRepHI_saved_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (cl : Cluster)
+    (QF : GName → w64 → IProp GF) (γf γT : GName) (i : Nat) (Hc : WalHist) (md : Robust.WalMeta) (c : StorContents)
+    (H : List StorContents) (m : Nat) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
+      walRestRepHI a i Hc (.made md (c :: H) m) ∗ tornFlagR γT a i Hc ∗ walPreRecR a cl QF Hc ∗ walSelfR cl QF Hc ⊢
+      walRestRepHI { a with W := W' } 0 Hc (.made md (c :: H) m) ∗ tornFlagR γT { a with W := W' } 0 Hc ∗
+        walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } cl QF Hc := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, Hr, Hfl, #Hrec, #Hself⟩
+  simp only [walRestRepHI]
+  icases Hr with ⟨%σ, %id, %cid, HK, %hp⟩
+  iunfold walFilesK at HK
+  icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  icases WalFs.walPreH_crash a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H0, #Hp0, #Hor⟩
+  have e : walSrvHist d.H = Hc := by simpa using hf.1.1
+  ihave #Hor' : (⌜walSrvHist H0 = Hc ∨ H0 = []⌝ ∨ WalFs.walPreH (W := a.W) a.dir H0) $$ []
+  · icases Hor with (%h0 | #Ho)
+    · ileft; ipureintro
+      rcases h0 with rfl | rfl
+      · exact Or.inl e
+      · exact Or.inr rfl
+    · iright; iexact Ho
+  ihave HK : walFilesK a id cid i σ Hc false $$ [Hd]
+  · iunfold walFilesK
+    iexists d
+    iframe Hd Hn Hsy
+    ipureintro; exact hf
+  ihave #Hrec' : walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } cl QF Hc $$ []
+  · iapply walRecRest L2 a W' cl QF γf Hc H0
+    iframe Hrec Hself Hp0 Hor'
+  iframe Hrec'
+  icases tornFlagR_cases γT a i Hc $$ Hfl with (Hfa | ⟨Hfa, #Ht, %hz⟩)
+  · isplitl [Hcs HK]
+    · iexists σ, id, cid
+      isplitl
+      · iapply WalU.walFilesK_rest_crash L2 a W' id cid i σ Hc
+        iframe Hcs HK
+      · ipureintro; exact hp
+    iapply tornFlagR_clear γT _ 0 Hc $$ Hfa
+  · ihave ⟨-, Hf, #Ht'⟩ := walFilesK_torn_crash a W' i id cid σ Hc $$ [Hcs HK Ht]
+    · iframe Hcs HK Ht
+    isplitl [Hf]
+    · iexists σ, id, cid
+      iframe Hf
+      ipureintro; exact hp
+    iunfold tornFlagR
+    iexists 1
+    iframe Hfa
+    isplitr
+    · ipureintro; omega
+    iintro -
+    isplitl
+    · iexact Ht'
+    · ipureintro; exact hz
+
 /-- I-W. (WI-2 (c) step 2, WAL lead 25) **The record of a pre-handoff crash's kept cut** (both arms: the files at rest,
 `H` the history at rest or with the drop record; the open WAL's owner, `H` its history): the next generation's
 pre-crash history `H0` of the directory (`walPreH_crash`: `H` itself, `[]`, or the old generation's) is certified at
