@@ -375,6 +375,30 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-13 — W02, I-B/I-F, observe both boot images under the alarm commit lock
+
+- **Spec.** The intermediate `batchTxBuffered.Commit`, `backend.ForceCommit`,
+  `alarmBackend.ForceCommit`, `AlarmStore.restore`, `NewAlarmStore` and
+  `EtcdServer.restoreAlarms` proofs gain observation variants. Keep the ordinary triples.
+- **Defect.** After a boot commit, both the empty pre-Create database and the initialized
+  data store index zero. The stage and index in `kbStageB` alone cannot identify the
+  registered images at the later handover. The unqualified observation on arbitrary
+  `(Dl, Dn)` would apply to the old boot rows as well. The alarm wrapper also discards
+  the opportunity to observe the synced data before releasing the lock.
+- **Change.** At the existing commit's zero-pending state, run the client's update with
+  the actual batch writer and tracked data, returning the same lock resources and
+  a result. Pass it through the alarm wrappers with the concrete rest predicate and
+  its bucket-creation update. In the born store use the synced writer to put both
+  crash rows at the committed datum, observe the initialized auth, rest and meta
+  buckets and close the boot window at that datum before unlocking.
+- **Evidence.** `AlarmStore__restore` calls `ForceCommit` after creating the alarm
+  bucket. `batchTxBuffered__Commit` has the live writer and `sessWf_pendC` before
+  `Unlock`. `bbolt.boltTx_synced` and `boltCrashHole_synced` justify resync even
+  for a no-op. The VM checked the locked update and the born consumer together.
+- **Decision.** Untrusted intermediate contracts only. A client requesting a result
+  supplies its update and gets the result back. No change to Go, trusted statements
+  or the existing callers' obligations.
+
 ## 2026-12-13 — W02, I-B/I-S, fresh ceiling at Finalize
 
 - **Spec.** `backendB … true`, `backendHoB` and the stage transition in `DataBornFinalize`.
