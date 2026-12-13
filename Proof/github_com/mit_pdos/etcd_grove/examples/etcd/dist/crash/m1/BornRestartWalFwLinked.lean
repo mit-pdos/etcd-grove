@@ -111,9 +111,7 @@ theorem restart_wal_vse (hc : (member c d bl i a).cfgOk cfg) (hT : restartTornSc
   iframe Hps
   iexists l
   iframe Hsn Hrec
-  icases Hnw with (%hn | ⟨%s, %hs, Hsd⟩)
-  · ileft; ipureintro; exact hn
-  iright
+  icases Hnw with ⟨%s, %hs, Hsd⟩
   iexists s
   isplitr
   · ipureintro; exact hs
@@ -213,9 +211,8 @@ def scanResultRP (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → IProp etc
     ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
       ∃ l : List (w64 × w64), □ (snapsRR γw l ∨ tornRR γw) ∗
         ([∗list] p; it ∈ ps; l, recRR γw p it.1 it.2) ∗
-        (⌜walNewestPair l = none⌝ ∨
-          ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
-            (SDK sd (uint.nat s.1) ∨ tornScanR γw l s ∗ tornScanRP γw l s (memberClD c d bl).γ.cl QF)))
+        ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+          (SDK sd (uint.nat s.1) ∨ tornScanR γw l s ∗ tornScanRP γw l s (memberClD c d bl).γ.cl QF))
 
 /-- (I-W; named interface, MOVED out of `restartTornScan.law`'s record half, WAL lead 45) **The restart store's scan
 with the store's record**: `walKeepR_vse_linked` at the member, its torn witness also carrying `tornScanRP` (the
@@ -284,9 +281,7 @@ theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.Se
   iframe Hps
   iexists l
   iframe Hsn Hrec
-  icases Hnw with (%hn | ⟨%s, %hs, Hsd⟩)
-  · ileft; ipureintro; exact hn
-  iright
+  icases Hnw with ⟨%s, %hs, Hsd⟩
   iexists s
   isplitr
   · ipureintro; exact hs

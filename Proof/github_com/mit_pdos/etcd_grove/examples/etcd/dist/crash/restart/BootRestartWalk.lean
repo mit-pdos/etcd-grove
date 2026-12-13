@@ -495,6 +495,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
     (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
     (Hbnd : threadBound GF ≤ backend.rdPoolN)
+    -- (W06 C2) the backend's write-buffer budget at `N`, for D1
+    (HN : N + 7 + bootWB ≤ backend.wbInit)
     :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         R.CodeW hG.goose_localGS γw γf ∗ R.CodeD hG.goose_localGS γd γf ∗ W.sdAt γw γd γf ∗
@@ -677,7 +679,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
       · iexact Hzlg
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)`: D1
-  wp_apply (hBoot ρo N γw γd γf Lk Ir) $$ [Hfg Hvoff Hcd Hcw Hsd0 HLB HIr] as %bkl %berr Hb
+  wp_apply (hBoot ρo N γw γd γf Lk Ir HN) $$ [Hfg Hvoff Hcd Hcw Hsd0 HLB HIr] as %bkl %berr Hb
   · iframe Hfg Hvoff Hcd Hcw Hsd0 HLB HIr; iframe #
     ipureintro; exact ⟨Hcok, hPin⟩
   icases Hb with (%Hne | Hb)

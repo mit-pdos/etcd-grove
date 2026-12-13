@@ -89,15 +89,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
-/-- (I-W, I-S) **σ-free abstract `wal.ValidSnapshotEntries` contract**: takes `WPre` (plus `bootMetaAt` when
-`beExist = true`), returns `WPost` and either an error, empty `snaps` with `PostEmpty`, or non-empty `snaps` with
+/-- (I-W, I-S) **σ-free abstract `wal.ValidSnapshotEntries` contract**: takes `WPre beExist`, the caller's pre at the
+**actual** `fileutil.Exist` result `beExist` (W06 C1.1, codex-1 #92 7678098866: the caller passes the evidence of
+that result, so a producer never answers `false` on a store whose backend exists), plus `bootMetaAt` when
+`beExist = true`; returns `WPost` and either an error, empty `snaps` with `PostEmpty`, or non-empty `snaps` with
 newest pair `s`, `PostPair s`, and `Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝`. -/
 abbrev wal.ValidSnapshotEntries.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF) : Prop :=
+    (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
+    (Tk : w64 → IProp GF) : Prop :=
   ∀ (beExist : Bool) (γA : ApplyNames) (γB : BNames) (P : BParams) (bl : Loc) (be : GoInterface),
   (beExist = false → γA.m0.1 = W64 0) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-      WPre ∗ (if beExist then bootMetaAt γA γB P bl be else iprop(True)) }}
+      WPre beExist ∗ (if beExist then bootMetaAt γA γB P bl be else iprop(True)) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
@@ -110,9 +113,11 @@ abbrev wal.ValidSnapshotEntries.specVse (cfg : go_etcd_io.etcd.server.v3.config.
 
 /-- (I-W, I-B, I-S) **σ-free `recoverSnapshot` contract over `wal.ValidSnapshotEntries.specVse`**: single uniform
 recovery wand for any newest pair `p` with `uint.Z γA.m0.1 < uint.Z p.1` and `Tk p.1`, at caller `(Pr0, Pr1, Hk1)`
-and arbitrary `RecOk`, supporting both `beExist = true` and `beExist = false`. -/
+and arbitrary `RecOk`, supporting both `beExist = true` and `beExist = false`; the scan's pre `WPre beExist` at the
+`beExist` it is called with (W06 C1.1). -/
 abbrev recoverSnapshot.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF) : Prop :=
+    (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
+    (Tk : w64 → IProp GF) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
     (bo hk cil : Loc) (beExist : Bool)
     (CP : w64 → w64 → w64 → IProp GF) (γA : ApplyNames) (s : ApplyState) (rt : w64)
@@ -135,7 +140,7 @@ abbrev recoverSnapshot.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
   (beExist = false → γA.m0.1 = W64 0) →
   fracRest c2 s2 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      WPre ∗
+      WPre beExist ∗
       isCI cil γA.ci CP ∗ inv applyN (consInv γA TRow.triv Lk) ∗ applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗
       ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64, ghostVar γA.mt (1 : Qp).half x) ∗
       (⌜γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) ∗
@@ -207,9 +212,12 @@ abbrev recoverSnapshot.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
 `fileutil.Exist` facts (`b = false → D = ∅` and `b = true → xb`), takes caller `(Pr0, HkOk0, bootOpenLawR)` for the
 first open and a single uniform recovery wand (producing `Dj`, `bootOpenLawRF`, `bkRecPartsQ`, and `Pr1 / HkOk1`),
 and returns either an error, empty-snaps (`PostEmpty`), or a snapshot at `p` (`PostPair p`) with the skip or recovery
-backend rows. -/
+backend rows. (W06 C1.1, codex-1 #92 7678098866) The `fileutil.Exist` triple also returns the data owner's evidence
+`XE b` of its actual result `b` (from `Fx`), and the scan's pre is `WPre ∗ XE b` at that `b`; `XE := fun _ => True`
+is the contract without evidence. -/
 abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
+    (XE : Bool → IProp GF)
     -- (I-R; D67 lead 13) the boot's meta-read mode, as `specFirstExist rd`
     (rd : Bool := false) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
@@ -233,7 +241,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   bootQMono Q →
   ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
-    {{ (b : Bool), RET #b; Fx ∗ ⌜(b = false → D = ∅) ∧ (b = true → xb)⌝ }}) →
+    {{ (b : Bool), RET #b; Fx ∗ ⌜(b = false → D = ∅) ∧ (b = true → xb)⌝ ∗ XE b }}) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -521,7 +529,8 @@ set_option maxHeartbeats 1600000 in
 set_option maxRecDepth 100000 in
 /-- (I-W, I-B, I-S) Proof of `recoverSnapshot.specVse`. -/
 theorem recoverSnapshot.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
+    (WPre : Bool → IProp GF) (WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF)
+    (Tk : w64 → IProp GF)
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hVSE : wal.ValidSnapshotEntries.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk)
     (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
@@ -1133,7 +1142,8 @@ set_option maxHeartbeats 2400000 in
 set_option maxRecDepth 100000 in
 /-- (I-W, I-B, I-S) Proof of `bootstrapBackend.specVse`. -/
 theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF) (rd : Bool)
+    (WPre WPost PostEmpty : IProp GF) (PostPair : w64 × w64 → IProp GF) (Tk : w64 → IProp GF)
+    (XE : Bool → IProp GF) (rd : Bool)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
     (hNBH : storage.NewBackendHooks.spec (GF := GF) (hG := hG))
@@ -1153,7 +1163,8 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
     (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
-    (hRS : recoverSnapshot.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk)
+    (hRS : recoverSnapshot.specVse (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b)) WPost PostEmpty
+      PostPair Tk)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
@@ -1164,7 +1175,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk rd := by
+    bootstrapBackend.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk XE rd := by
   intro _ _ N cl D m0 Rk Lk Ir Q Pr0 HkOk0 Fx md0 Qu0 Qc0 QcS Qs Kp xb c2 s2 bmJ QuJ QcJ QrJ Pr1 HkOk1 RecPost
     hdd hdne hcfg hN hdbo hfr hQm hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hm0, HWpre, Hfile, HnewF, #HolL0, Hlaw, #Hstop, #HstopS, HKp, #Hpr0, HRk, Htw, HLB, HIr, HQ⟩
@@ -1178,7 +1189,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
   wp_apply (hBP cfg_ptr DFrac.discard cfg.DataDir' hdd) $$ [$Hcfgpkg $DataDirF] as -
   ihave #Hfupkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil $$ []
   · iPkgInit
-  wp_apply hExH $$ [$Hfupkg $Hfile] as %beE ⟨Hfile, %hbeE⟩
+  wp_apply hExH $$ [$Hfupkg $Hfile] as %beE ⟨Hfile, %hbeE, HXE⟩
   (try wp_auto)
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
@@ -1423,6 +1434,8 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     bm1 = bmJ p.1 D1 ∧ Qc1 = QuJ p.1 ∧ Qo1 = QcJ p.1 ∧ Qr1 = QrJ p.1 D1 ∧
     Ir = Ir1 ∧ Q = Qm1 ∧
     Pr1' = (fun γB' => Pr1 (γA.withPh (futPhys π1 γB'))) ∧ HkOk1 Hk1
+  ihave HWpre : iprop(WPre ∗ XE beE) $$ [HWpre HXE]
+  · iframe HWpre HXE
   wp_apply (hRS b bh cil beE (srvCIP cl γ0.reg γ0.dn) γA ⟨m0.1, m0.1, W64 0, false⟩ (W64 0) γB
       (bootP (storage.openLimit cfg)) (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx)
       (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))

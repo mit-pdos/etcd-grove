@@ -71,7 +71,8 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     -- the configuration
     (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
-
+    -- (W06 C2) the backend's write-buffer budget at `N`, for D1
+    (HN : N + 7 + bootWB ≤ backend.wbInit)
     (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
@@ -117,7 +118,7 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   iapply wp_fupd
   iapply (bootstrap.wp_restartWalk hC R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id rd H hCU ρo N dir ps γw γd γf
     Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
-    Hdir Hcok Hfnc Hns Hwd Hlen Hbnd) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
+    Hdir Hcok Hfnc Hns Hwd Hlen Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
   · iframe Hpkg Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv
   inext
   iintro %b %err ⟨Htok, Hres⟩

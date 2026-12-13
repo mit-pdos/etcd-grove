@@ -190,7 +190,7 @@ abbrev walR.Unsaved.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.S
 /-- **`wal.ValidSnapshotEntries(cfg.Logger, cfg.WALDir())` at an image** (I-W, I-S; `bootstrap.go:527` in
 `recoverSnapshot`): a read; on success the slice of the WAL's valid snapshot records, each with its persistent fact
 `recR`, and of the **newest** pair `s` (`walNewestPair`, `recoverSnapshot`'s `newestSnapshotEntry`, the only record Go
-uses) the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's base, at the
+uses; the list is never empty, `walKeepR_vse`'s zero pair, so there is no empty arm) the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's base, at the
 certificates `sdAt` names), or, on a torn WAL, the bound `s.1 ≤ m` by the opened backend's index `m` (the data side's
 D1 turns it into `SD` with its floor `γf`; ledger 2026-12-12 "VSE (V1)"), or, torn, the bare saved fact `Sv s.1` (the
 member's `snapSaved` of its snapshot directory: its `.snap.db` saved, with no receipt; ledger 2026-12-13 "W06's VSE torn
@@ -211,10 +211,9 @@ abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
         ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
           ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
-          (⌜walNewestPair l = none⌝ ∨
-            ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
-              (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
-               □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1)))) }}
+          ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+            (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
+             □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1))) }}
 
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` at an image** (I-W; `bootstrap.go:107`): no error arm (the store's
 no-error premise, `Fs.FsNoErr`/`FsNoErrOn`, coordinator 2026-12-11 for raftcrash's F3); the handle back. -/
@@ -363,6 +362,9 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
     (S : GName → GName → IProp GF) (rd : Bool) : Prop :=
   -- (2026-12-12, audit #92 7653374664 (3)) at the walk's cluster names `γ` (`RestartHyps`'), not under the `∀`
   ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  -- (W06 C2, 2026-12-13) the budget the opened backend's write buffer has room for (`bootstrapBackend`'s
+  -- `N + 7 + bootWB ≤ wbInit`); the walk carries it, `restart_linked` checks it at `N = 2^48 - 1`
+  N + 7 + bootWB ≤ backend.wbInit →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗ ⌜RestartTmp.kvPin γ ρo.rd.kv⌝ ∗

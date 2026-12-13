@@ -111,7 +111,8 @@ theorem fresh_backend_exist (L : GooseLocalGS etcdDistGF) :
 
 /-- I-B, I-F. Link `bootstrapBackend.wp_proofVse` + `recoverSnapshot.wp_proofVse` at a `(0, 0)`-snapshot
 `ValidSnapshotEntries` spec (Case 1 of W02 `bh`, `bkPreImageU D0`), at the meta-read mode `rd = true`: `hMS` is
-`bootstrapBackend.metaSnap_rdTrue` (D67 lead 11; W02's former `hUL`, as in `fresh_backend_exist`). -/
+`bootstrapBackend.metaSnap_rdTrue` (D67 lead 11; W02's former `hUL`, as in `fresh_backend_exist`), and without
+`Exist` evidence (`XE := fun _ => True`: the scan's pre does not depend on the `Exist` result here). -/
 theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (cfg : config.ServerConfig) :
@@ -126,7 +127,7 @@ theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
               ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
                 ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
       bootstrapBackend.specVse cfg WPre WPost iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝))
-        (fun _ => iprop(True)) true := by
+        (fun _ => iprop(True)) (fun _ => iprop(True)) true := by
   obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtx L1 := ⟨L, by cases L; subst hL; rfl⟩
   letI : GooseLocalGS etcdDistGF := atCtx L1
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L1⟩
@@ -136,10 +137,10 @@ theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
       backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
       (backend.readTx.UnsafeRange.wp_proofBL backend.baseReadTx.wp_UnsafeRange) schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-  have hVseA : wal.ValidSnapshotEntries.specVse (GF := etcdDistGF) cfg WPre WPost iprop(False)
-      (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝)) (fun _ => iprop(True)) := by
+  have hVseA : wal.ValidSnapshotEntries.specVse (GF := etcdDistGF) cfg (fun _ => iprop(WPre ∗ True)) WPost
+      iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝)) (fun _ => iprop(True)) := by
     intro beExist γA γB P bl be _
-    iintro %Φ ⟨#Hwpkg, #Hzlg, HWpre, -⟩ HΦ
+    iintro %Φ ⟨#Hwpkg, #Hzlg, ⟨HWpre, -⟩, -⟩ HΦ
     wp_apply hVSE $$ [$Hwpkg $Hzlg $HWpre] as %sl %err ⟨HWpost, Hr⟩
     iapply HΦ
     iframe HWpost
@@ -157,9 +158,9 @@ theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
     storage.RecoverSnapshotBackend.wp_proofPr schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC
       zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New
       storage.wp_OpenSnapshotBackend
-  have hRS : recoverSnapshot.specVse (GF := etcdDistGF) cfg WPre WPost iprop(False)
+  have hRS : recoverSnapshot.specVse (GF := etcdDistGF) cfg (fun _ => iprop(WPre ∗ True)) WPost iprop(False)
       (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝)) (fun _ => iprop(True)) :=
-    recoverSnapshot.wp_proofVse cfg WPre WPost iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝))
+    recoverSnapshot.wp_proofVse cfg (fun _ => iprop(WPre ∗ True)) WPost iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝))
       (fun _ => iprop(True)) config.ServerConfig.wp_WALDir hVseA wp_newestSnapshotEntry
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.wp_proof
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
@@ -167,7 +168,7 @@ theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
       proto.SizeSnapshot.wp_proof_linked raftpb.ConfState.wp_String zap.wp_Uint64 zap.wp_Int'
       zap.wp_String zap.Logger.wp_Info hRSB consistentIndex.wp_SetBackend consistentIndex.wp_ConsistentIndex
   exact bootstrapBackend.wp_proofVse cfg WPre WPost iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝))
-    (fun _ => iprop(True)) true config.ServerConfig.wp_BackendPath wp_NewConsistentIndex storage.wp_NewBackendHooks
+    (fun _ => iprop(True)) (fun _ => iprop(True)) true config.ServerConfig.wp_BackendPath wp_NewConsistentIndex storage.wp_NewBackendHooks
     storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket
     consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
