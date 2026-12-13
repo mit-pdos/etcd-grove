@@ -182,7 +182,7 @@ theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     td := fun cfg hc => dataU.touchData_holdsB u im sameImage p L cfg hc.1.symm
       (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
     tm := hOps.tm
-    fin := fun cfg _ => dataBorn.finalize_wp u im sameImage p L cfg bootstrappedCluster.wp_Finalize
+    fin := fun cfg _ => dataBorn.finalize_wp u im sameImage p L cfg bootstrappedCluster.wp_FinalizePr
     close := dataBorn.backendClose_wp u im sameImage p L bootstrappedBackend.wp_Close
     snapIs := hOps.snapIs
     em := skelK_IF_removed cl

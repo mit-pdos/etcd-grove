@@ -17,6 +17,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFreshUI
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornHandover
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
 
 @[expose] public section
@@ -41,8 +42,9 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 private theorem newPostKM_bootLeft_joinB (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (N : Nat) (b : Loc)
-    (D : backend.Data) (t : Option Ino) :
-    newPostKM γ P W Pk (bootLeftW N) b D t ∗ bOpen γ 1 ⊢ newPostKM γ P W Pk (bootLeft N) b D t := by
+    (D : backend.Data) (t : Option Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → backend.Data → IProp GF) :
+    newPostKM γ P W Pk (bootLeftW N) b D t Pr Hk ∗ bOpen γ 1 ⊢ newPostKM γ P W Pk (bootLeft N) b D t Pr Hk := by
   unfold newPostKM
   iintro ⟨⟨H1, H2, HK, Hr⟩, Ho⟩
   iframe H1 H2 Hr
@@ -51,8 +53,9 @@ private theorem newPostKM_bootLeft_joinB (γ : BNames) (P : BParams) (W Pk : BNa
   iframe HK Ho
 
 private theorem bootNewPostIn_bootLeft_splitB (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (N : Nat) (b : Loc)
-    (D : backend.Data) (t : Option Ino) :
-    bootNewPostIn γ P W Pk (bootLeft N) b D t ⊢ bootNewPostIn γ P W Pk (bootLeftW N) b D t ∗ bOpen γ 1 := by
+    (D : backend.Data) (t : Option Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → backend.Data → IProp GF) :
+    bootNewPostIn γ P W Pk (bootLeft N) b D t Pr Hk ⊢ bootNewPostIn γ P W Pk (bootLeftW N) b D t Pr Hk ∗ bOpen γ 1 := by
   unfold bootNewPostIn
   iintro ⟨H1, H2, HK, Hr⟩
   iunfold bootLeft at HK
@@ -156,12 +159,13 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
 
 /-- **`bootstrappedCluster.Finalize` on `DataBorn`** (the exact shape of `dataU.Finalize.spec` over `isDataStoreOB`,
 `backendB`, `preFinB_U`, `finShotB_U`, and `finB`): runs `dataBorn.finalize_stage` (`1 → 2`, consuming `preFinB_U`
-and minting `finShotB_U`) before calling `hFin` (`bootstrappedCluster.Finalize.spec`'s first-start arm). -/
+and minting `finShotB_U`) before calling `hFin` (`bootstrappedCluster.Finalize.specPr`'s first-start arm at
+`Pr := fun _ => srvPr γr k0 γA.ph.ls` and `Hk`, discharging `rbUpdS` with `srvPr_rbUpdS_memBkts`). -/
 theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hFin : letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      bootstrappedCluster.Finalize.spec (GF := GF)) :
+      bootstrappedCluster.Finalize.specPr (GF := GF)) :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ∀ (U : BootURLs) (c' s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
@@ -190,8 +194,8 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
   subst heqf
   obtain rfl : g = g0 := gnAtB_agree hgn hgn0
-  iunfold bkCloseU at HC
-  icases HC with ⟨%bk', %P', %W', %Pk', %be', %t', #Hbk', %Hbe', #HB', #HSC', Hopen⟩
+  iunfold bkCloseB at HC
+  icases HC with ⟨%bk', %P', %W', %Pk', %Pr', %be', %t', #Hbk', %Hbe', #HB', #HSC', Hopen⟩
   -- bump `DataBorn`'s stage 1 → 2 via `wp_notCrashed_acc` (0 credits)
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
@@ -202,28 +206,31 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   iframe Hnc
   ihave #HS : finShotB_U γd $$ []
   · iunfold finShotB_U; iexists γf, g; iframe Hbd Hlb2; ipureintro; exact hgn
-  -- unpack pre-Finalize backend rows and call `bootstrappedCluster.Finalize`
+  -- unpack pre-Finalize backend rows and call `bootstrappedCluster.Finalize` at `Pr := srvPr γr k0 γA.ph.ls`
   isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hr
   iunfold backendRowsB at Hr
-  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, %Pr1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
+  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %gic1, %gout1, %γt1, %γr, %k0, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
   isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hnw
   icases Hnw with ⟨Hnk, Hwb⟩
   obtain ⟨hγB, hbe0, hsnap, hdat⟩ := hp
   subst hγB
   icases bootBackendRows_beB _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
   obtain ⟨hbe, hm, hmr, hcl⟩ := hf
-  ihave Hnk := newPostKM_bootLeft_joinB _ _ _ _ _ _ _ _ $$ [Hnk Hopen]
+  ihave Hnk := newPostKM_bootLeft_joinB _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ [Hnk Hopen]
   · iframe Hnk Hopen
   subst hsb
   have h' := hFin cfg U c' s bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) p.N D (DFrac.own 1) (DFrac.own 1)
       DFrac.discard (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) (some x.2.1)
+      (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1)
       (fun _ => ⟨hmok, hinit, hid⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true) hbe hm hmr hcl
   simp only [hhw, Bool.false_eq_true, ↓reduceIte] at h'
   wp_apply h' $$ [Hc Hs Hw Hcb Hnk Hwb] as %err ⟨Hc, Hs, Hbk2, Hw, Hnew, Htoks, Herr⟩
   · iframe Hc Hs Hw Hcb Hnk Hwb
     iframe #
-  icases bootNewPostIn_bootLeft_splitB _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, Hopen⟩
+    iapply srvPr_rbUpdS_memBkts γr k0 γA.ph.ls (backend.rbData d.P D)
+  icases bootNewPostIn_bootLeft_splitB _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ Hnew
+    with ⟨Hnew, Hopen⟩
   -- rebuild `backendB … true`
   ihave HbB : backendB c img eqD p L γd sto.backend' Lk Ir cfg true $$ [Hv Hopen]
   · iunfold backendB
@@ -231,8 +238,8 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
     iframe Hbd HDS Hv Hx Hop Hci
     isplitr; · ipureintro; exact hgn
     isplitl [Hopen]
-    · iunfold bkCloseU
-      iexists bk', P', W', Pk', be', t'
+    · iunfold bkCloseB
+      iexists bk', P', W', Pk', Pr', be', t'
       iframe Hbk' HB' HSC' Hopen
       ipureintro; exact Hbe'
     isimp only [ite_true, ↓reduceIte]
@@ -253,7 +260,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   iframe Hbd
   isplitr; · ipureintro; exact hgn
   iunfold backendRowsB
-  iexists bk, γA, cil, d, D, gic1, gout1, γt1, Hk1, Pr1
+  iexists bk, γA, cil, d, D, gic1, gout1, γt1, γr, k0, Hk1
   iframe Hbk Hrows Hck Hhalf
   isplitr; · ipureintro; exact ⟨rfl, rfl, hsnap, hdat⟩
   isimp only [ite_true, ↓reduceIte]

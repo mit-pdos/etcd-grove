@@ -125,6 +125,24 @@ theorem dataAbsU_alloc_pin (dd : DA) :
 
 end pinAlloc
 
+section closeB
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- **The born store's `Close` pieces at any batch-lock resource `Pr`** (`bkCloseU`'s twin on `DataBorn`, matching
+`bootstrappedBackend.Close.spec` which quantifies `Pr`): the record read-only, the backend's persistent handles at
+`Pr` and crash-mode tag `t`, and the whole open token `bOpen γB 1`. -/
+def bkCloseB (bkl : Loc) (γB : BNames) : IProp GF :=
+  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF)
+      (Pr : GMap GoString BktData → IProp GF) (be : Loc) (t : Option Ino),
+    bkl ↦□ bk ∗
+    ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
+    backend.isBackend γB P W Pk be Pr ∗ backend.isStopChansM γB P W Pk be t Pr ∗ backend.bOpen γB 1)
+
+end closeB
+
 /-! ## The born store's `DataUI` handles (fresh path) -/
 
 section handles
@@ -183,38 +201,39 @@ def isDataStoreOB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
 
 /-- **The born open backend's rows, open token apart** (`backendRowsU`'s twin on `DataBorn`, parameterized by the
 backend's `cmtInvKc` at `kbStageB c γc g.γb r`, concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`,
-arbitrary `(Hk, Pr)`, and tag `some i0`). -/
+server batch-lock resource `Pr := srvPr γr k0 γA.ph.ls`, existential hook certificate `Hk`, and tag `some i0`, matching
+`bootstrapBackend.spec`'s post at `OpenCertLaw.openCertB_bootOpenLaw` and `Finalize.specPr`). -/
 def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (L : GooseLocalGS GF) (γc : GName) (g : DataGB)
     (bkl : Loc) (i0 : Ino) (r : Option Nat) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
-      (gic gout γt : GName) (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
+      (gic gout γt : GName) (γr : ReadNames) (k0 : Nat) (Hk : backend.Data → IProp GF),
     bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRows cfg bk γA cil d p.cl (Lk := Lk)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
           (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) i0
           (kbStageB c γc g.γb r) (kbStageIC c g.γb)
-          (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr ∗
+          (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     dataHalfKA cfg.DataDir' ∗
     (if fin then
       iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be
-        (bootGo.withMemBkts D) (some i0) ∗
+        (bootGo.withMemBkts D) (some i0) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
         backend.rbClaimToks d.γB d.P membership.memberBkts)
      else
       iprop(backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be D
-        (some i0) ∗ backend.wbTok d.γB)))
+        (some i0) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗ backend.wbTok d.γB)))
 
 /-- **The born store's open backend handle** (`DataUI.backendU`) at `Finalize`'s stage `fin`:
 carries `dataStoreB`, code's view half at `BornPh.run u x` at the run pin `x` (its registry entry beside it),
 `bootOpened g.γb`, the backend's `cmtInvKc` at `kbStageB c x.2.2.2 g.γb x.2.2.1` (with concrete cap receipt
 `Out := fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))` and existential `(Hk, Pr)` over `cmtInvLastR`, for
-`Finalize`'s credit-free `1 → 2` stage bump via `backend.cmtInvKc_updKB_open`), the `Close` pieces `bkCloseU`
-(with `bOpen γB 1`), and at `fin = false` the pre-`Finalize` rows `backendRowsB … false`. -/
+`Finalize`'s credit-free `1 → 2` stage bump via `backend.cmtInvKc_updKB_open`), the `Close` pieces `bkCloseB`
+(at any `Pr`, with `bOpen γB 1`), and at `fin = false` the pre-`Finalize` rows `backendRowsB … false`. -/
 def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
@@ -229,7 +248,7 @@ def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     Robust.dataPinK g.γK x ∗ bootOpened g.γb ∗
     cmtInvKc γB P W Pk x.2.1 (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
-    bkCloseU bkl γB ∗
+    bkCloseB bkl γB ∗
     (if fin then iprop(emp) else backendRowsB c p cfg Lk Ir L x.2.2.2 g bkl x.2.1 x.2.2.1 γB be false))
 
 /-- **The born store's post-`Finalize` backend rows** (`DataUI.finU`). -/
