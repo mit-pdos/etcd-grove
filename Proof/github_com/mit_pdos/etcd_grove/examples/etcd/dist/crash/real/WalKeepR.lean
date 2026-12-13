@@ -419,12 +419,12 @@ known deposit facts. W33 retains its synced write and boot bound. Create
 pins the initial kit at mark zero with a zero commit lower bound. -/
 def storeDurR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF)
     (bound : Nat := cl.bootLen)
-    (anchor : WalNamesK GF → WalH GF → Robust.WalMeta → WalHist → Nat → Prop :=
-      fun _ _ _ Hp n => Robust.walNz (Hp.take n) ≠ []) : IProp GF :=
+    (anchor : SrvRaft → WalNamesK GF → WalH GF → Robust.WalMeta → WalHist → Nat → Prop :=
+      fun _ _ _ _ Hp n => Robust.walNz (Hp.take n) ≠ []) : IProp GF :=
   letI : CrashGS GF := hG.goose_localGS.goose_crashGS
   iprop(∃ (asm : go_etcd_io.etcd.server.v3.etcdserver.Assumptions) (γn : SrvRaft) (νk : WalNamesK GF) (h : WalH GF) (md : Robust.WalMeta) (Hp : WalHist) (n : Nat),
     ⌜h.toWalA = a ∧ γn.cl = cl ∧ νk.sd = sd ∧ νk.rk = 0 ∧ n ≤ Hp.length ∧
-      anchor νk h md Hp n ∧ ∃ cid, h.md = walMetaEnc id cid⌝ ∗
+      anchor γn νk h md Hp n ∧ ∃ cid, h.md = walMetaEnc id cid⌝ ∗
     storeBindR γw νk.γc νk.x ∗
     (letI := asm; rnDurInvK γn id νk h) ∗ walHandedK νk γw md ∗ token νk.tk ∗ token νk.ν.stop ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n) ∗
@@ -432,9 +432,12 @@ def storeDurR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 �
 
 /-- **The restart store's anchor at the handoff** (I-W; WI-2 (c), WAL lead 10, the carry of #92 7674182492 ruled a
 rule-2 carry): `storeDurR`'s anchor, at the store's history at rest `Hs0`: the synced prefix `Hp.take n` of the lent
-handle's history has a record and extends `Hs0`, so the cross-generation record stated at `Hs0` holds at the handle. -/
-def storeAnchorR (Hs0 : WalHist) : WalNamesK GF → WalH GF → Robust.WalMeta → WalHist → Nat → Prop :=
-  fun _ _ _ Hp n => Robust.walNz (Hp.take n) ≠ [] ∧ Hs0 <+: Hp.take n
+handle's history has a record and extends `Hs0`, so the cross-generation record stated at `Hs0` holds at the handle;
+and (WAL lead 12, the coordinator's ruling on lead 10's option (a)) the node's snapshot location is the member's `sl`,
+so the lent history's certificates convert to the member's cross-generation form. -/
+def storeAnchorR (Hs0 : WalHist) (id : w64) (sl : Option GName) :
+    SrvRaft → WalNamesK GF → WalH GF → Robust.WalMeta → WalHist → Nat → Prop :=
+  fun γn _ _ _ Hp n => γn.snapLoc id = sl ∧ Robust.walNz (Hp.take n) ≠ [] ∧ Hs0 <+: Hp.take n
 
 /-- The anchor at any synced mark `n` past the store's own mark `m` (`walRestOkR`'s facts at `m`). -/
 theorem storeAnchorR_of {Hs0 H : WalHist} {m n : Nat} (hnz : Robust.walNz (H.take m) ≠ []) (hpre : Hs0 <+: H)
@@ -455,10 +458,10 @@ theorem storeAnchorR_of {Hs0 H : WalHist} {m n : Nat} (hnz : Robust.walNz (H.tak
 state `S0` with the store's one fact `storePreR` until the handoff at `newRaftNode`, the receipt after. Stated reason
 for the disjunction: whether `newRaftNode` has run is a program fact; the move is one-way (nothing moves back), and
 after it raft's durability vouches for the history (`rnDurInvK`), not the store. -/
-def storeRaftR (a : WalA GF) (sd : w64 → IProp GF) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
+def storeRaftR (a : WalA GF) (sd : w64 → IProp GF) (sloc : Option GName) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) : IProp GF :=
   iprop((raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗
-    storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0))
+    storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0 id sloc))
 
 /-- **The restart store's record of its torn status at rest** (I-W; ledger 2026-12-12, piece 4 amendment 6): the
 store's record (`histRecR`) names a discarded saved proposition, allocated by `storeR_allocW33`, whose content is the
@@ -537,24 +540,27 @@ def storeCoreTR (a : WalA GF) (γw γs : GName) (cl : Cluster) (sd : w64 → IPr
 the history at rest, raft's restart state, the share's name, the metadata, the store's history and mark, bound once;
 `storeCoreTR` at them, the owner named by the pin (`storeOwnerR`), and raft's conjunct `storeRaftR` (raft's state with
 the store's one fact until the handoff at `newRaftNode`, the receipt after). -/
-def storeCoreR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) : IProp GF :=
+def storeCoreR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) (sloc : Option GName) :
+    IProp GF :=
   iprop(∃ (p : PinR) (Hs0 : WalHist) (S0 : RaftState) (γs : GName) (mid mcid : w64) (H : WalHist) (m : Nat),
     storeCoreTR a γw γs cl sd p Hs0 S0 mid mcid H m ∗ storeOwnerR a γw γs p m ∗
-    storeRaftR a sd p γw γs cl id S0 Hs0 (walMetaEnc mid mcid) H m)
+    storeRaftR a sd sloc p γw γs cl id S0 Hs0 (walMetaEnc mid mcid) H m)
 
 -- The restart store's namespace is `Skel.walStoreRN` (`restart/Ops.lean`, ledger `7a924ef013f`; disjoint from m1's
 -- `walStoreUN`, `memberUN`, `freshCellN`).
 
-/-- **I-W at a restart: the restart store's invariant** (see the module's docstring), at the member's cluster `cl` and
-the certificates `sd` of the WAL's snapshot records. Its body is the core (v6 §2.2 step 4 as built: no lent arm; the
+/-- **I-W at a restart: the restart store's invariant** (see the module's docstring), at the member's cluster `cl`,
+the certificates `sd` of the WAL's snapshot records and the member's snapshot location `sloc` (WAL lead 12: the
+handoff's `storeAnchorR` ties the lent node's to it). Its body is the core (v6 §2.2 step 4 as built: no lent arm; the
 open WAL's history is the generic owner's from the handle step on); after a crash, the crash token `(auxOf γw).1`
 (the keep's `tokW`). -/
-def storeInvR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) : IProp GF :=
-  inv walStoreRN iprop(storeCoreR a γw cl id sd ∨
+def storeInvR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) (sloc : Option GName) :
+    IProp GF :=
+  inv walStoreRN iprop(storeCoreR a γw cl id sd sloc ∨
     crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1)
 
 instance storeInvR_persistent (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) :
-    Persistent (storeInvR a γw cl id sd) := by
+    Persistent (storeInvR a γw cl id sd sloc) := by
   unfold storeInvR; infer_instance
 
 instance crashImageR_timelessR (cl : Cluster) (S : RaftState) (σ : StorContents) :
@@ -592,10 +598,10 @@ instance storePreR_timeless (γw γs : GName) (cl : Cluster) (id : w64) (S0 : Ra
 
 /-- **Raft's conjunct, opened** (I-R, I-W): `storeRaftR` with the later stripped from the timeless parts; raft's state
 keeps its `▷` (sealed, its body holds an `inv`). -/
-def storeRaftRL (a : WalA GF) (sd : w64 → IProp GF) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
+def storeRaftRL (a : WalA GF) (sd : w64 → IProp GF) (sloc : Option GName) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) : IProp GF :=
   iprop((▷ raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗
-    ▷ storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0))
+    ▷ storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0 id sloc))
 
 /-- **Opening the store's body** (I-W, I-R; ledger piece 4 amendment 12 (c), v6 §2.2 step 4 as built): raft's state is
 not `Timeless` (sealed, its body holds an `inv`), nor is the owner's invariant, so an opening strips the later from the
@@ -603,10 +609,10 @@ core's other conjuncts (`storeCoreTR`, `storePreR`, the receipt: timeless) and k
 owner, which the closing (`storeBody_intro`) puts back unchanged. -/
 theorem storeBody_elim (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF)
     [∀ x, Timeless (sd x)] :
-    ▷ (storeCoreR a γw cl id sd ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1) ⊢
+    ▷ (storeCoreR a γw cl id sd sloc ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1) ⊢
       ◇ ((∃ (p : PinR) (Hs0 : WalHist) (S0 : RaftState) (γs : GName) (mid mcid : w64) (H : WalHist) (m : Nat),
           storeCoreTR a γw γs cl sd p Hs0 S0 mid mcid H m ∗ ▷ storeOwnerR a γw γs p m ∗
-          storeRaftRL a sd p γw γs cl id S0 Hs0 (walMetaEnc mid mcid) H m) ∨
+          storeRaftRL a sd sloc p γw γs cl id S0 Hs0 (walMetaEnc mid mcid) H m) ∨
         crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1) := by
   iintro H
   icases H with (Hb | Hc)
@@ -646,8 +652,8 @@ theorem storeBody_elim (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd
 theorem storeBody_intro (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) (p : PinR)
     (Hs0 : WalHist) (S0 : RaftState) (γs : GName) (mid mcid : w64) (H : WalHist) (m : Nat) :
     storeCoreTR a γw γs cl sd p Hs0 S0 mid mcid H m ∗ ▷ storeOwnerR a γw γs p m ∗
-        storeRaftRL a sd p γw γs cl id S0 Hs0 (walMetaEnc mid mcid) H m ⊢
-      ▷ (storeCoreR a γw cl id sd ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1) := by
+        storeRaftRL a sd sloc p γw γs cl id S0 Hs0 (walMetaEnc mid mcid) H m ⊢
+      ▷ (storeCoreR a γw cl id sd sloc ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1) := by
   iintro ⟨Ht, Ho, Hr⟩
   iunfold storeRaftRL at Hr
   icases Hr with (⟨Hs, Hp⟩ | ⟨Hx, Ha, Hd⟩)
@@ -1010,7 +1016,7 @@ theorem storeRest_elim (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd
     [∀ x, Timeless (sd x)] (i : Nat) :
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W;
     ⊢ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) -∗
-      ▷ (storeCoreR a γw cl id sd ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1) -∗
+      ▷ (storeCoreR a γw cl id sd sloc ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) (auxOf γw).1) -∗
       ◇ (ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
         ((∃ (w : WalAbs) (Hs0 : WalHist) (S : RaftState) (γs : GName) (H : WalHist),
           walAbsU γw (1 : Qp).half w ∗ closedRowsR a cl S i Hs0 w H ∗ histSR γw Hs0 S ∗
@@ -1062,7 +1068,7 @@ theorem storeRest_intro (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (s
       WalFs.walCrashTok ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
       storeCertR cl sd w ∗ histGsR γw γs ∗ walHistShK γs (1 : Qp).half H ∗
       walHistShK γs (1 : Qp).half H ∗ raftState cl id S ∗ bootPendingR γw cl id Hs0 (savedMetaR w) ⊢
-      storeCoreR a γw cl id sd := by
+      storeCoreR a γw cl id sd sloc := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨Hw, Hrep, #Hsr, Hct, Hs, #Hcert, #Hgs, H1, H2, HS, Hp⟩
   iunfold closedRowsR at Hrep
@@ -1291,7 +1297,7 @@ theorem storeR_allocW33At (ℓ : WalU.WalLoc) (a : WalA GF) (i : Nat) (Hs0 : Wal
       (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
       □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
       ∃ (γw : GName), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
-        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd ∗ WalU.walAreaKeepU ℓ a ∗
+        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗
         walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗
           ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hs0 S ∗ tornAtR γw a i ∗
           ⌜∃ md, w = walAbsOfHist md Hs0 Hs0.length⌝ := by
@@ -1370,7 +1376,7 @@ theorem storeR_allocW33At (ℓ : WalU.WalLoc) (a : WalA GF) (i : Nat) (Hs0 : Wal
     exact hb σ hσ
   ihave #Hgs : histGsR γw γsh $$ []
   · iunfold histGsR; iexists Hs0, S, γtz, γa; iexact HrR
-  ihave Hinvu : |={E}=> storeInvR a γw cl id sd $$ [Hw1 Hrep Hct Hs1 HS Hpending H1 H2]
+  ihave Hinvu : |={E}=> storeInvR a γw cl id sd sloc $$ [Hw1 Hrep Hct Hs1 HS Hpending H1 H2]
   · iunfold storeInvR
     iapply inv_alloc
     inext; ileft
@@ -1428,7 +1434,7 @@ theorem storeR_allocW33 (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (sd : w64 
       (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
       □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
       ∃ (γw : GName) (a : WalA GF), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
-        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd ∗ WalU.walAreaKeepU ℓ a ∗
+        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗
         walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗ ∃ (i : Nat) (Hs : WalHist),
           ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hs S ∗ tornAtR γw a i ∗
           ⌜∃ md, w = walAbsOfHist md Hs Hs.length⌝ := by

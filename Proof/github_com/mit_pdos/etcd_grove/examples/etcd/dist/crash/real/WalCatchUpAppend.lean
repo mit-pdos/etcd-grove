@@ -26,7 +26,7 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (S : RaftState) (Hs0 Hl : WalHist)
     (n : Nat) (o : WalOp) (Q : WalHist → IProp GF) :
     letI := h.ext; letI := h.semOk; letI := h.has;
-    ⊢ storeInvR h.toWalA γw cl nid sd -∗ histGsR γw γs -∗ histSR γw Hs0 S -∗
+    ⊢ storeInvR h.toWalA γw cl nid sd sloc -∗ histGsR γw γs -∗ histSR γw Hs0 S -∗
       walHistInvK h γs (walAbsPartK γw h.md) -∗ walHistShLbK γs Hl -∗
       allocPendR γw (1 : Qp).half -∗
       ghostVar (WalU.auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) -∗

@@ -116,7 +116,7 @@ theorem storeR_sync (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN �
     (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
     [∀ x, Timeless (sd x)] (Hl : WalHist) (n : Nat) :
     letI := h.ext; letI := h.semOk; letI := h.has;
-    ⊢ storeInvR h.toWalA γw cl nid sd -∗ histGsR γw γs -∗
+    ⊢ storeInvR h.toWalA γw cl nid sd sloc -∗ histGsR γw γs -∗
       walHistInvK h γs (walAbsPartK γw h.md) -∗ walHistShLbK γs Hl -∗
       WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc Hl.length -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ allocPendR γw (1 : Qp).half -∗
@@ -293,10 +293,10 @@ theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS
     (sd : w64 → IProp GF) (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN ⊆ E)
     (hC : ↑srvClusterN ⊆ E) :
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W;
-    ⊢ storeInvR a γw cl nid sd -∗ token (GF := GF) (WalU.auxOf γw).1 -∗
+    ⊢ storeInvR a γw cl nid sd sloc -∗ token (GF := GF) (WalU.auxOf γw).1 -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) -∗ £ 1 ={E}=∗
       WalFs.walCrashTok ∗ (□ allocatedR γw ∗
-          (∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl nid sd cl.bootLen (storeAnchorR Hs0)) ∨
+          (∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl nid sd cl.bootLen (storeAnchorR Hs0 nid sloc)) ∨
         ∃ (Hs0 H : WalHist) (md : Robust.WalMeta) (m : Nat),
           ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝ ∗
           bootPendingR γw cl nid Hs0 md ∗ storeCertR cl sd (walAbsOfHist md H m) ∗

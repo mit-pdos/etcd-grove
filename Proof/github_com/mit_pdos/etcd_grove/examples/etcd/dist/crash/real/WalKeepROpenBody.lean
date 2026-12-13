@@ -84,7 +84,7 @@ theorem openWALFromSnapshot.wp_storeR
          iprop(□ (⌜∀ d : WalDur, storeFactsR md Hs0 false d →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir i))) ∗
-        storeWtR γw i md Hs0 false ∗ storeInvR a γw cl nid sd ∗ histAtR γw Hs0 ∗ walAreaHeld a qp }}
+        storeWtR γw i md Hs0 false ∗ storeInvR a γw cl nid sd sloc ∗ histAtR γw Hs0 ∗ walAreaHeld a qp }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);

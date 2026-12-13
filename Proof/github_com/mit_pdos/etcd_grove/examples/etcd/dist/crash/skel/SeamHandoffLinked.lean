@@ -165,7 +165,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
       ipureintro
       obtain ⟨-, -, hnzm, hmH, hs0, hs0m⟩ := hok
       exact ⟨rfl, rfl, hsd, hrk, Nat.max_le.2 ⟨hle, hmH⟩,
-        storeAnchorR_of hnzm hs0 hs0m (Nat.le_max_right _ _), hmd⟩
+        ⟨rfl, storeAnchorR_of hnzm hs0 hs0m (Nat.le_max_right _ _)⟩, hmd⟩
     unfold Φ
     iexists ν
     iframe Hvac Hdur Hview Happ Hcommit Hcb Hb Hhand

@@ -30,7 +30,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvAnyStor (GF := GF);
     walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb
-      iprop(storeInvR a γw cl id sd ∗ WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗
+      iprop(storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗
         isCluster cl srvClusterN ∗ □ ∀ j, WLb j -∗ rnCommitLb γb j)
       iprop(£ 1 ∗ token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id x)
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
@@ -52,7 +52,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     icases Hd with ⟨%asm, %γn, %νk, %h, %md, %Hp, %n, %he, #Hbind', #Hdur, #Hhand, Htk, Hstop, #Hsyn, #Hlb, Hlc, #Hboot⟩
     ihave %he' := storeBindR_agree γw γb νk.γc x νk.x $$ Hbind Hbind'
     obtain ⟨rfl, rfl⟩ := he'
-    obtain ⟨rfl, rfl, rfl, hrk, hn, ⟨hnz, -⟩, cid, hmd⟩ := he
+    obtain ⟨rfl, rfl, rfl, hrk, hn, ⟨-, hnz, -⟩, cid, hmd⟩ := he
     have hk := walKeep_crashK_img L L' ℓ Q hQ V' γn id νk h 1 (rnCommitLb νk.γc) (fun _ => by iintro H; iexact H)
     unfold walKeep_crash.spec at hk
     imod hk $$ [] [Hlc Htk Hnode Hstop Hct] HCW Hcr with

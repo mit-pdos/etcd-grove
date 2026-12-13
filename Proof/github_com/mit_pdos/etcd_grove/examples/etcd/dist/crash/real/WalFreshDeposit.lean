@@ -80,7 +80,7 @@ theorem walP1_deposit (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (
         ghostVar (auxOf γw).2.1 (1 : Qp).half p ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half p ∗
         storeOwnerR h.toWalA γw ν.γs p 0 ∗
         storeDurR h.toWalA γw γn.cl id sd 0
-          (fun k g md H n => k = ν ∧ g = h ∧ md = h.md ∧ H = [] ∧ n = 0) ∗
+          (fun _ k g md H n => k = ν ∧ g = h ∧ md = h.md ∧ H = [] ∧ n = 0) ∗
         ⌜ν.ν.h = h ∧ ν.bc = bc ∧ ν.ab = walAbsPartK γw h.md⌝ ∗ rnDurInvK γn id ν h ∗
         rnWalViewKF ν rnViewK0 true ∗ token ν.ν.app ∗ Perennial.EtcdGrove.walCommitLb ν.ν [] := by
   letI : CrashGS GF := hG.goose_localGS.goose_crashGS

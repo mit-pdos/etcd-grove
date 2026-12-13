@@ -170,7 +170,7 @@ theorem restart_saveRaise (a : Inputs) :
   simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, seamWI]
   iintro %Φ ⟨-, Hopen, #Hhs, Hbf, Hsd, Hr⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hopen
-  icases Hopen with ⟨%a', %sd, %Hs, -, -, Hp, Ho, -⟩
+  icases Hopen with ⟨%a', %sd, %sloc, %Hs, -, -, Hp, Ho, -⟩
   wp_apply (restart_save c d bl i L cfg γw γf wl p w S σ { σ with hs := st } st none hr rfl)
     $$ [Hp Ho Hbf Hsd Hr] as Hpost
   · iframe Hp Ho Hhs Hbf Hsd Hr
@@ -212,7 +212,7 @@ theorem restart_snap :
   intro γw wl w S σ sp pc sm hrise hroom hsize
   iintro %Φ ⟨-, Hc, Hsp⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hc
-  icases Hc with ⟨%a, %sd0, %Hs, -, -, Hp, Ho, -⟩
+  icases Hc with ⟨%a, %sd0, %sloc0, %Hs, -, -, Hp, Ho, -⟩
   iunfold seamOpen at Ho
   icases Ho with ⟨%h, %Hl, %n, %hwl, Hown, Hop, Hpur, -⟩
   have hw : h.w = wl := hwl.1

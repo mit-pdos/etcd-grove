@@ -223,7 +223,7 @@ theorem storeR_allocW33R (ℓ : WalU.WalLoc) (a : WalA GF) (Hc : WalHist) (cl : 
       (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
       □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
       ∃ (γw : GName), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
-        token (GF := GF) (WalU.auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd ∗ WalU.walAreaKeepU ℓ a ∗
+        token (GF := GF) (WalU.auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗
         walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗ storeRecR a γw cl QF ∗ ∃ i : Nat,
           ghostVar (GF := GF) (WalU.auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hc S ∗
           tornAtR γw a i ∗ ⌜∃ md, w = walAbsOfHist md Hc Hc.length⌝ := by
@@ -270,6 +270,40 @@ theorem storeRecR_keep (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName �
     · ileft; ipureintro; subst h0; exact List.prefix_nil.mp hp
     · iright; iexists H0; iframe Hm; ipureintro; exact hp.trans hp0
   · iapply WalFs.walSyncedLb_mono (W := h.W) h.dir h.γ.inc n Hs1.length hl $$ Hsy
+
+/-- (I-W) **The member's conversions** (WAL lead 12; `walPreKeepR`'s second half at the member's hook `sd` and snapshot
+location `sloc`, the restart store's `storeInvR` parameters): the hook's certificates and the snapshot location's saved
+snapshots, in the member's cross-generation form `QF` at one floor name `γf`. Persistent; a member fact (its producer is
+the member's `QF`). -/
+def walPreConvR (sd : w64 → IProp GF) (sloc : Option GName) (QF : GName → w64 → IProp GF) : IProp GF :=
+  iprop(∃ γf : GName, □ (∀ j, sd j -∗ QF γf j) ∗ □ (∀ γd j, ⌜sloc = some γd⌝ -∗ snapSaved γd j -∗ QF γf j))
+
+instance walPreConvR_persistent (sd : w64 → IProp GF) (sloc : Option GName) (QF : GName → w64 → IProp GF) :
+    Persistent (walPreConvR sd sloc QF) := by
+  unfold walPreConvR; infer_instance
+
+/-- (I-W) **`walPreKeepR` at the handoff** (WAL lead 12): the record half from the store's record and anchor
+(`storeRecR_keep`), the conversions from the member's (`walPreConvR`), at the lent node's names: its cluster, hook and
+snapshot location are the store's (`storeDurR`'s `γn.cl = cl`, `νk.sd = sd`, and `storeAnchorR`'s `γn.snapLoc id =
+sloc`). -/
+theorem walPreKeepR_of (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName → w64 → IProp GF) (h : WalH GF)
+    (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (sd : w64 → IProp GF) (sloc : Option GName)
+    (ha : h.toWalA = a) (hcl : γn.cl = cl) (hsd : νk.sd = sd) (hsl : γn.snapLoc id = sloc)
+    (Hs0 Hp : WalHist) (n : Nat) (hanc : Hs0 <+: Hp.take n) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    storeRecR a γw cl QF ∗ histAtR γw Hs0 ∗ walHistLb h Hp ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ∗
+      walPreConvR sd sloc QF ⊢ walPreKeepR h γn id νk QF := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  subst hcl hsd hsl
+  iintro ⟨#Hr, #Hat, #Hlb, #Hsy, #Hcv⟩
+  iunfold walPreKeepR
+  isplitl
+  · iapply storeRecR_keep a γw γn.cl QF h ha Hs0 Hp n hanc
+    iframe Hr Hat Hlb Hsy
+  · iunfold walPreConvR at Hcv
+    icases Hcv with ⟨%γf, #H1, #H2⟩
+    iexists γf
+    iframe H1 H2
 
 end defs
 

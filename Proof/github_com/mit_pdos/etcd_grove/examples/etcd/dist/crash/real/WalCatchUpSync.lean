@@ -29,7 +29,7 @@ theorem wp_storeR_sync (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w64
     (wp_syncNE : letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat
       go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (Sio := h.Sio) (W := h.W) walSrvP walSrvMr) :
     letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj;
-    {{ storeInvR h.toWalA γw cl nid sd ∗ histGsR γw γs ∗
+    {{ storeInvR h.toWalA γw cl nid sd sloc ∗ histGsR γw γs ∗
       walHistInvK h γs (walAbsPartK γw h.md) ∗ walHistShLbK γs Hl ∗
       storage.walOpen h q ∗ WalFs.walLenLb h.w h.dir h.γ.inc Hl.length ∗
       allocPendR γw (1 : Qp).half ∗

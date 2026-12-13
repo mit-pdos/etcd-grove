@@ -102,8 +102,8 @@ history's closed state, `walAbsOfHist md Hs0 |Hs0|` (amendment 10: the open star
 agreement with the store does not give, the store's drop flag being data); and (amendment 6) the store's record of
 its torn status at rest at this area and incarnation, `tornAtR` (`storeR_alloc`'s), which turns a torn fact found
 earlier (`tornRR`) into `walTornI` here. -/
-def walCodeRC (ℓ : WalU.WalLoc) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (i : Nat) : IProp GF :=
-  iprop(∃ a : WalA GF, storeInvR a γw cl nid sd ∗ WalU.walAreaKeepU ℓ a ∗ walAreaFreshAK a ℓ.dir ∗
+def walCodeRC (ℓ : WalU.WalLoc) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName) (i : Nat) : IProp GF :=
+  iprop(∃ a : WalA GF, storeInvR a γw cl nid sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ walAreaFreshAK a ℓ.dir ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
     (∃ (Hs0 : WalHist) (md : Robust.WalMeta), walAbsU (GF := GF) γw (1 : Qp).half (walAbsOfHist md Hs0 Hs0.length) ∗
       □ histAtR γw Hs0) ∗
@@ -196,7 +196,7 @@ def viewQR (γw : GName) (i : Nat) (o : Option WalDur) : IProp GF :=
 committed `viewQR` turned into any `P` it entails, e.g. the probe's pin's `⌜o ≠ none⌝ ∗ viewQR`, `walTouch_pin`). -/
 theorem storeR_viewAUW (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
     (i : Nat) (P : Option WalDur → IProp GF) (hP : ∀ o, viewQR (GF := GF) γw i o ⊢ P o) :
-    storeInvR a γw cl nid sd -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) -∗
+    storeInvR a γw cl nid sd sloc -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir i o }> @ WalFs.walAuMask, ∅
@@ -247,7 +247,7 @@ files', unchanged. The store's other arms are refuted: open by the pin (its tie 
 `notCrashed`. -/
 theorem storeR_viewAU (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
     (i : Nat) :
-    storeInvR a γw cl nid sd -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) -∗
+    storeInvR a γw cl nid sd sloc -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir i o }> @ WalFs.walAuMask, ∅
@@ -285,9 +285,9 @@ theorem walKeepR_exist
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (ℓ : WalU.WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
     [∀ x, Timeless (sd x)] (i : Nat) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ walCodeRC ℓ γw cl nid sd i }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ walCodeRC ℓ γw cl nid sd sloc i }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
-    {{ (b : Bool), RET #b; ⌜b = true⌝ ∗ walCodeRC ℓ γw cl nid sd i }} := by
+    {{ (b : Bool), RET #b; ⌜b = true⌝ ∗ walCodeRC ℓ γw cl nid sd sloc i }} := by
   subst hdir
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   iunfold walCodeRC at Hc
@@ -332,9 +332,9 @@ theorem walKeepR_unsaved
     (ℓ : WalU.WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (lg : Loc) (γw : GName) (cl : Cluster)
     (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (i : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-        walCodeRC ℓ γw cl nid sd i }}
+        walCodeRC ℓ γw cl nid sd sloc i }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #dir))
-    {{ (b : Bool) (err : GoInterface), RET (PairV #b #err); ⌜b = false⌝ ∗ walCodeRC ℓ γw cl nid sd i }} := by
+    {{ (b : Bool) (err : GoInterface), RET (PairV #b #err); ⌜b = false⌝ ∗ walCodeRC ℓ γw cl nid sd sloc i }} := by
   subst hdir
   iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
   iunfold walCodeRC at Hc
@@ -392,9 +392,9 @@ theorem walKeepR_dirW
       go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specNET (GF := GF) (hG := hG))
     (ℓ : WalU.WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
     [∀ x, Timeless (sd x)] (i : Nat) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ walCodeRC ℓ γw cl nid sd i }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ walCodeRC ℓ γw cl nid sd sloc i }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #dir))
-    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walCodeRC ℓ γw cl nid sd i }} := by
+    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walCodeRC ℓ γw cl nid sd sloc i }} := by
   subst hdir
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   iunfold walCodeRC at Hc

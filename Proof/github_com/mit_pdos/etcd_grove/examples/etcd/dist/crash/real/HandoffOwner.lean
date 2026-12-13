@@ -69,7 +69,7 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
     [∀ x, Timeless (sd x)] (Hs0 Hl : WalHist) (S0 : RaftState) (Φ : IProp GF) :
     letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W;
     letI : CrashGS GF := hG.goose_localGS.goose_crashGS;
-    ⊢ storeInvR h.toWalA γw cl nid sd -∗ histGsR γw γs -∗ histSR γw Hs0 S0 -∗
+    ⊢ storeInvR h.toWalA γw cl nid sd sloc -∗ histGsR γw γs -∗ histSR γw Hs0 S0 -∗
       storeBindR γw γb xc -∗ walHistInvK h γs (walAbsPartK γw h.md) -∗ walHistShLbK γs Hl -∗
       notCrashed -∗ allocPendR γw (1 : Qp).half -∗ £ 1 -∗
       ghostVar (WalU.auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) -∗
@@ -82,7 +82,7 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
         walHistShK γs (1 : Qp).half H -∗ walAbsPartK γw h.md H (walNz H).length -∗
         monoNatAuthOwn γb 1 ((walRead Hs0).getD walFresh).commit -∗
         notCrashed -∗ raftState cl nid S0 ={E ∖ ↑walStoreRN}=∗
-          notCrashed ∗ storeDurR h.toWalA γw cl nid sd cl.bootLen (storeAnchorR Hs0) ∗ Φ)
+          notCrashed ∗ storeDurR h.toWalA γw cl nid sd cl.bootLen (storeAnchorR Hs0 nid sloc) ∗ Φ)
       ={E}=∗ notCrashed ∗ allocatedR γw ∗ Φ := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
   letI : CrashGS GF := hG.goose_localGS.goose_crashGS

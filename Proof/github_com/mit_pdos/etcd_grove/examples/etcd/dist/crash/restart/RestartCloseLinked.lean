@@ -42,7 +42,7 @@ private theorem close_history (h : WalH etcdDistGF) (γs γw : GName)
     (cl : Cluster) (nid : w64) (sd : w64 → IProp etcdDistGF) [∀ x, Timeless (sd x)] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    ⊢ storeInvR h.toWalA γw cl nid sd -∗ histGsR γw γs -∗ walHistInvK h γs (walAbsPartK γw h.md) -∗
+    ⊢ storeInvR h.toWalA γw cl nid sd sloc -∗ histGsR γw γs -∗ walHistInvK h γs (walAbsPartK γw h.md) -∗
       allocPendR γw (1 : Qp).half -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         (AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
           <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ allocPendR γw (1 : Qp).half }>) := by
@@ -103,7 +103,7 @@ theorem restart_close :
   intro γw wl md B S σ
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hc
-  icases Hc with ⟨%a, %sd0, %Hs, -, -, Hp, Ho, -⟩
+  icases Hc with ⟨%a, %sd0, %sloc0, %Hs, -, -, Hp, Ho, -⟩
   iunfold seamOpen at Ho
   icases Ho with ⟨%h, %H, %m, %hwl, Hown, Hop, Hpur, -⟩
   have hw : h.w = wl := hwl.1

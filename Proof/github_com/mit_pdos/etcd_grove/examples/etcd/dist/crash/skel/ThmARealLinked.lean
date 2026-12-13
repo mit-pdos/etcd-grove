@@ -67,6 +67,7 @@ def lb (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment
 def codeWF (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
     GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
   codeWFM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) (memberDataNU c d bl i).γsd
+    ((memberClD c d bl).γ.snapLoc (memberIdD d i))
 
 /-- I-B. D19 (T2 `skel/ImgRCode.lean`): the fresh data handle at `X04.extra`'s data names, image and eqD, at the
 member's lower bound (RealCheck's `Pending.D19_codeDF`). -/

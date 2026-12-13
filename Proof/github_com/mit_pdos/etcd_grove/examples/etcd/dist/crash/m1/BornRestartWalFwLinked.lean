@@ -86,7 +86,7 @@ theorem restart_wal_vse (hc : (member c d bl i a).cfgOk cfg) (hT : restartTornSc
   iunfold codeW at Hc
   icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
   rw [hdir]
-  wp_apply (walKeepR_vse_linked (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) sd
+  wp_apply (walKeepR_vse_linked (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) sd
       cfg.Logger' γw) $$ [Hc] as %sl %err ⟨Hc, Hr⟩
   · try iframe Hpkg
     try iframe Hlg
