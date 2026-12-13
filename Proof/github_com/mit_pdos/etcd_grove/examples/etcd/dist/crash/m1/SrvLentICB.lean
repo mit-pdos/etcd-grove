@@ -10,7 +10,7 @@ names (the payload `kbStageB`, the access law `kbStageIC`, `DataNU`), not the `r
   of each backend instantiates the payload at its own `γq`; the born store's `kbStageB` is generation-free).
   `kbFloorB_stepI`/`kbFloorB_syncI`: the backend's step and sync laws carry over.
 * `srvLentICB.law`: the one-update commit law (`kbCmtLaw`, backend-il lead 12) at every apply names, phys names,
-  backend names, write name, floor and `ciKeys` parameters, at the hook certificate `srvHk γr k0 (uint.nat π.m0.1) P`.
+  backend names, write name, floor and `ciKeys` parameters, at the hook certificate `stageHk γb γr k0 (uint.nat π.m0.1) P`.
 * `srvLentICB.stage`: what is left once the floor gives the order: the live observation `kbStageB_step_obs` consumes
   (the database certificate and the pre-Create row at the current stage share), from the batch lock's inputs and the
   hook's certificate, inside the commit's update. `srvLentICB_of_stage`: `stage → law`.
@@ -23,9 +23,10 @@ names (the payload `kbStageB`, the access law `kbStageIC`, `DataNU`), not the `r
   `metaTMR` in the batch lock's inputs.
 
 The chain takes the server's log invariant and parameters whose rest buckets are visible (backend-il lead 14).
-Not proved: `srvLentICB.saved` (the backend's: the key bucket's MVCC row at the saved prefix, the membership row and
-`dsRt` at `S`, the stage-below-3/2 evidence; the stage rows need a link between `γb` and the backend generation,
-ledger "`srvLentICB.saved` as stated has no producer").
+`obsInX_saved` proves the stage split for the actual batch and keeps the resources needed
+by the key computation. The caller still has to maintain writeGate on the full batch,
+provide membership and term evidence, and supply the strict key computation.
+A hook over the rest filter alone cannot establish writeGate (hk_filter_gap).
 
 Defs tier. -/
 module
@@ -56,6 +57,82 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-F, I-B. Fixed writer row for the batch's full contents. The floor here
+is a boot stage of the born store, independent of the index floor π.q. -/
+def writeGate (γb : GName) (S : Data) : IProp GF :=
+  iprop(⌜preCreateB S⌝ ∨ monoNatLbOwn γb 2)
+
+instance writeGate_persistent (γb : GName) (S : Data) : Persistent (writeGate (GF := GF) γb S) := by
+  unfold writeGate; infer_instance
+
+/-- I-F. Seed the lock at the actual committed data using the existing data owner. -/
+theorem writeGate_open (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : Data) :
+    kbStageB (GF := GF) c γf γb r Dl Dn ⊢ kbStageB c γf γb r Dl Dn ∗ writeGate γb Dn := by
+  iintro HK
+  icases kbStageB_pre c γf γb r Dl Dn $$ HK with ⟨HK, Hg⟩
+  iframe HK
+  iunfold writeGate
+  icases Hg with (%h | Hl)
+  · ileft; ipureintro; exact h.2
+  · iright; iexact Hl
+
+/-- I-F. The only bucket creation before Finalize is idempotent creation of Meta. -/
+theorem writeGate_createMeta (γb : GName) (st : BSess) :
+    writeGate (GF := GF) γb st.S ⊢ writeGate γb (st.create mvcc.metaBI).S := by
+  unfold writeGate
+  iintro H
+  icases H with (%h | Hl)
+  · ileft; ipureintro
+    have hp : bkPreImageU (st.create mvcc.metaBI).S := by
+      unfold BSess.create
+      simp only [mvcc.metaBI]
+      rcases h.2 with he | he
+      · rw [he]; exact Or.inr (by simp)
+      · rw [he]; exact Or.inr (by simp)
+    exact ⟨bkImage.bkPreImage_metaIdxOf hp, hp⟩
+  · iright; iexact Hl
+
+/-- I-F. Finalize leaves the bound in the born representation. A still
+unfinalized owner is incompatible with this particular stage share. -/
+theorem writeGate_finalized (γpf γb : GName) (n : Nat) (hn : 2 ≤ n) (S : Data) :
+    preFinB (GF := GF) γpf γb n ⊢ preFinB γpf γb n ∗ writeGate γb S := by
+  unfold preFinB writeGate
+  iintro H
+  icases H with (⟨Ht, #Hl⟩ | %h)
+  · isplitl
+    · ileft; iframe Ht Hl
+    · iright; iexact Hl
+  · exact False.elim (Nat.not_lt.mpr hn h)
+
+/-- I-F. Every closed restart can write arbitrary data as far as the gate is concerned. -/
+theorem writeGate_closed (γb : GName) (S : Data) :
+    bootClosed (GF := GF) γb ⊢ writeGate γb S := by
+  unfold bootClosed writeGate
+  iintro Hl
+  iright; iapply monoNatLbOwn_le 2 (by decide : 2 ≤ 3) $$ Hl
+
+/-- I-F. Check the pre-Create row against the actual stage share, preserving it. -/
+theorem writeGate_at (γb : GName) (n : Nat) (S : Data) :
+    writeGate (GF := GF) γb S -∗ monoNatAuthOwn γb (1 : Qp).half n -∗
+      monoNatAuthOwn γb (1 : Qp).half n ∗ ⌜n < 2 → preCreateB S⌝ := by
+  unfold writeGate
+  iintro Hg Ha
+  icases Hg with (%h | Hl)
+  · iframe Ha; ipureintro; exact fun _ => h
+  · ihave %hv := monoNatLbOwn_valid γb _ n 2 $$ Ha Hl
+    iframe Ha
+    ipureintro; intro hn; exact False.elim (Nat.not_lt.mpr hv.2 hn)
+
+/-- I-F, I-L. Hook post at the full data, including the writer row.
+The filtered rest buckets alone cannot certify this (hk_filter_gap). -/
+def stageHk (γb : GName) (γr : ReadNames) (k0 n0 : Nat) (P : BParams) (S : Data) : IProp GF :=
+  iprop(srvHk γr k0 n0 P S ∗ writeGate γb S)
+
+instance stageHk_persistent (γb : GName) (γr : ReadNames) (k0 n0 : Nat) (P : BParams) (S : Data) :
+    Persistent (stageHk (GF := GF) γb γr k0 n0 P S) := by
+  unfold stageHk; infer_instance
+
 
 /-- (I-L) **A payload at one lock generation's floor `γq`**: `KB`, and the floor's lower bound at the stored index of
 the committed data (`kbIcLaw_floor`'s `hKB`). -/
@@ -107,14 +184,14 @@ theorem kbFloorB_syncI (KB : Data → Data → IProp GF) (Out : Data → IProp G
 generation floor `π.q` (the batch lock's fixed row `srvLockQ π.q`, backend-il lead 13) and backend parameters `P` with the consistent-index keys,
 at parameters whose rest buckets are visible, given the server's log invariant (backend-il lead 14),
 the one-update commit law (`kbCmtLaw`) at the born store's payload `kbStageB c γf γb r` floored at `π.q`, given the
-hook's certificate `srvHk γr k0 (uint.nat π.m0.1) P`. Nothing about the new data outlives the commit's update (until
+hook's certificate `stageHk γb γr k0 (uint.nat π.m0.1) P`. Nothing about the new data outlives the commit's update (until
 lead 12: `kbIcLaw` with the boxed access law `kbStageIC`, refuted by `kbStageIC_before_finalize`). -/
 abbrev srvLentICB.law (c : DataNU) (γf γb : GName) (r : Option Nat) (γr : ReadNames) (k0 : Nat) : Prop :=
   ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName) (P : BParams), ciKeys P →
     (∀ b ∈ mvcc.restBuckets, P.RB b = true) →
     srvRaftLogInv (GF := GF) γr.raft ⊢ kbCmtLaw (GF := GF) γB P (mvcc.api.mvccW gx)
         (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True)))
-        (kbFloorB (kbStageB c γf γb r) π.q) (srvHk γr k0 (uint.nat π.m0.1) P)
+        (kbFloorB (kbStageB c γf γb r) π.q) (stageHk γb γr k0 (uint.nat π.m0.1) P)
 
 /-- (I-L, I-B, I-F) **The part of `srvLentICB.law` the floor does not give: the live observation** at the commit point.
 The batch lock's inputs at the new data `S` and the hook's certificate of `S`, at the born store's current stage
@@ -124,7 +201,7 @@ is kept. Open: the saved-row producer (`hkSaved_project` from `hkSaved` at the s
 abbrev srvLentICB.stage (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) : Prop :=
   ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName) (P : BParams), ciKeys P →
     (∀ b ∈ mvcc.restBuckets, P.RB b = true) →
-    srvRaftLogInv (GF := GF) γr.raft ⊢ iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ srvHk γr k0 (uint.nat π.m0.1) P S -∗
+    srvRaftLogInv (GF := GF) γr.raft ⊢ iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ stageHk γb γr k0 (uint.nat π.m0.1) P S -∗
       monoNatAuthOwn γb (1 : Qp).half n -∗
       obsInX (GF := GF) γB P (mvcc.api.mvccW gx)
         (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True))) S X -∗
@@ -138,12 +215,11 @@ the observation of `srvLentICB.stage` with the hook's rows at the commit's stage
 `SrvHkSaved`) in place of their projection to the database certificate. Like `stage` and `law`, at parameters whose rest buckets
 are visible and given the server's log invariant (what `hkSaved_project` needs; backend-il lead 14, ledger
 "`srvLentICB.saved` as stated has no producer": until then the producer was to output them). Stage-specific, used inside the commit's update; nothing of it
-is kept. Open: the backend's (backend-il item 2: the key bucket's MVCC row at the saved prefix, the membership row and
-`dsRt` at `S`, and the evidence below stage 3/2 that a commit is in the boot window / pre-`Create`). -/
+is kept. The live stage split is proved in `obsInX_saved`. The writer row belongs on the full batch. -/
 abbrev srvLentICB.saved (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) : Prop :=
   ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName) (P : BParams), ciKeys P →
     (∀ b ∈ mvcc.restBuckets, P.RB b = true) →
-    srvRaftLogInv (GF := GF) γr.raft ⊢ iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ srvHk γr k0 (uint.nat π.m0.1) P S -∗
+    srvRaftLogInv (GF := GF) γr.raft ⊢ iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ stageHk γb γr k0 (uint.nat π.m0.1) P S -∗
       monoNatAuthOwn γb (1 : Qp).half n -∗
       obsInX (GF := GF) γB P (mvcc.api.mvccW gx)
         (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True))) S X -∗
@@ -158,8 +234,8 @@ theorem metaIdx_of_metaIs {S : Data} {m : MetaCI} (h : metaIs S m) : metaIdx S =
   rw [h.1]
   unfold encMeta
   by_cases h0 : m.1 = W64 0
-  · rw [if_pos h0, h0]
-  · rw [if_neg h0]
+  · rw [ite_eq_left h0, h0]
+  · rw [ite_eq_right h0]
     simp only
     rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
 
@@ -206,6 +282,56 @@ theorem obsInX_ciPair (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (γB : B
   rw [hi, ht]
   iexact Hc
 
+/-- I-L, I-F. Assemble the saved rows in the update that owns the actual
+stage share. Only request the key computation if the boot exception is
+unavailable. In particular at stage 3 the key computation receives
+bootClosed even if the datum still satisfies bootWin. The observation,
+the caller's resources and the stage share all come back. -/
+theorem obsInX_saved (γr : ReadNames) (k0 : Nat) (γb : GName) (n : Nat)
+    (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (P : BParams)
+    (W Ir : IProp GF) (Q : w64 → IProp GF) (S : Data) (X : VData)
+    (m : Membership) (R : IProp GF) (E : CoPset) :
+    let O := obsInX (GF := GF) γB P W
+      (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir Q)) S X
+    stageHk γb γr k0 (uint.nat π.m0.1) P S -∗
+    monoNatAuthOwn γb (1 : Qp).half n -∗ O -∗ R -∗
+    confAt γr.raft.raft.cl (uint.nat (metaIdx S)) m -∗
+    confRowW γr.raft.raft.cl (metaIdx S) S m -∗ dsRt γr.raft.raft.cl none S -∗
+    ((bootClosed γb ∨ ⌜¬ bootWin S⌝) -∗ O -∗ R ={E}=∗ O ∗ R ∗ hkSavedRows γr k0 S)
+      ={E}=∗ monoNatAuthOwn γb (1 : Qp).half n ∗ O ∗ R ∗
+        hkSaved γr k0 (uint.nat π.m0.1) n P S := by
+  classical
+  dsimp only
+  unfold stageHk
+  iintro ⟨#Hk, Hg⟩ Ha Ho HR Hm Hrow Hrt Hkey
+  icases writeGate_at γb n S $$ Hg Ha with ⟨Ha, %hpre⟩
+  by_cases he : n < 3 ∧ bootWin S
+  · imodintro
+    iframe Ha Ho HR
+    iunfold hkSaved
+    iframe Hk Hrt
+    isplitr
+    · iright; ipureintro; exact he
+    isplitl
+    · iexists m; iframe Hm Hrow
+    ipureintro; exact hpre
+  ihave #Hl := monoNatLbOwn_get γb _ n $$ Ha
+  ihave Hneed : iprop(bootClosed γb ∨ ⌜¬ bootWin S⌝) $$ []
+  · by_cases h : n < 3
+    · iright; ipureintro; exact fun hb => he ⟨h, hb⟩
+    ileft; iunfold bootClosed
+    iapply monoNatLbOwn_le 3 (by omega : 3 ≤ n) $$ Hl
+  imod Hkey $$ Hneed Ho HR with ⟨Ho, HR, Hs⟩
+  imodintro
+  iframe Ha Ho HR
+  iunfold hkSaved
+  iframe Hk Hrt
+  isplitl [Hs]
+  · ileft; iexact Hs
+  isplitl
+  · iexists m; iframe Hm Hrow
+  ipureintro; exact hpre
+
 /-- **The data half of `srvLentICB.stage`** (codex-1's `HookJoin.kbStageB_hook`, at the observation): at the born
 store's cluster names (`γr.raft` the boot-free names of `c.γ`, its KV names pinned), the saved-row producer gives the
 live observation, through the hook's fixed-stage projection `hkSaved_project`. -/
@@ -241,7 +367,7 @@ theorem srvLentICB_of_stage (c : DataNU) (γf γb : GName) (r : Option Nat) (γr
       unfold kbFloorB
       iintro ⟨HK, #Hl⟩
       iframe HK Hl)
-    (Hk := srvHk γr k0 (uint.nat π.m0.1) P)
+    (Hk := stageHk γb γr k0 (uint.nat π.m0.1) P)
   simp only [hm] at hfl
   have hst := h γ π γB gx P hP hp
   iintro #HL
