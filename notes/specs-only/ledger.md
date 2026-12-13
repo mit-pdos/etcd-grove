@@ -49671,6 +49671,31 @@ tier); nothing in theorem A's closure.
   `etcdserver.Assumptions` (every user already has it); `walRestRep` keeps its `HeapGS` parameter (`let _ := hG` in the
   `.none` arm: `walNoneT` names none), so callers' `(hG := …)` are unchanged.
 Decision: as above (T1).)
+(Addendum 11, 2026-12-13, T1 lead 21. **G2 option B for the fixed founders: the snapshot-only cut retired; the gate's
+`floor` restored.** Untrusted (defs tier, `m1/WalG2Prefix` new, `m1/WalP1Gate`); nothing in theorem A's closure or in
+`etcd_robust.spec`'s. Supersedes Addendum 6's decision (route the snapshot-only image to the real restart).
+- **Decision** (codex-1, #92 7672450562, "B for the fixed founders", after five pinned Go test groups × 20 and the code
+  reading there): on reachable histories no received-snapshot `Ready` reaches a founder while it holds its initial
+  durable raft state, before `SaveSnap`; codex-1 supplies that exclusion (a positive-term entered reCamp key against
+  `ownDurGhost` at `RaftState.init`). The WAL side states and uses it, on reachable histories only.
+- **The interface** (`WalG2Prefix.walBootFirst b Hs`, posted to codex-1 as `t1/post-92-t1-g2-0.md`): the history's first
+  operation that writes a record is a `Save` whose hard state commits at least `b` (`cl.bootLen`). Over the history only
+  (movable below `HistOkK`). Arbitrary WAL histories are not strengthened: the WAL's own laws are unchanged, and the
+  predicate is a fact of the kit's history that raft's durability provides.
+- **Proved (WAL side):** `walBootFirst_nil`, `_take` (crash prefixes), `_snoc` (the one producer obligation: an append
+  at a history that wrote nothing writes nothing or is that `Save`), `_snoc_nowrite`, and the monotonic preservation
+  `_snoc_written`/`_append_written` (no obligation once written); the prefix lemma `walBootFirst_lastCommit`/
+  `walBootFirst_floor`: with `walCommitMono` every written prefix reads commit ≥ `b`. The blank/torn cut (`walNz = []`)
+  keeps its zero endpoint.
+- **The gate** (`WalP1Gate`): `P1Iface.floor` (a law, with Addendum 6's `∨ σ = walFresh`) becomes the field `hist`
+  (`FreshHist Hs n → n ≤ |Hs| ∧ walCommitMono Hs ∧ walBootFirst cl.bootLen Hs`, codex-1's producer) and the theorem
+  `P1Iface.floor` with its pre-Addendum-6 statement (every written prefix reads at least the boot commit), from
+  `walBootFirst_floor`. `walP1Fact`'s last conjunct, `walP1Fact_cut` and `walP1_cutRest` lose the `walFresh` disjunct;
+  `walP1_gate`'s third endpoint (snapshot-only, `contents? = some walFresh`) is removed: unreachable under B.
+- **Unchanged:** W33/C12/W06, `savedBootR`, W07, `WalU`. The nonissue
+  `etcd-first-ready-snapshot-only-wal-restarts-empty.md` stays a nonissue (the receiver behaviour is real; no honest
+  sender); its "Proof" section now says the proof excludes the input under B.
+Decision: as above (T1; codex-1 owns `hist`'s producer).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
