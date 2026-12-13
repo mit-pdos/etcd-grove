@@ -82,6 +82,7 @@ def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
   TkS γd γf _ _ γB i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) γB i
   Mem _ _ _ γr nid _ := γr.raft.raft.snapLoc nid = some c.γsd
   Rm _ γf k := rmTB γf (WLb L γf) k
+  Cb _ γf n := WLb L γf n
 
 /-- (I-S) **The live SD evidence**: the open data's stored index is certified (`srvSnapSd`'s floor disjunct). -/
 theorem restartDMB_sd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)

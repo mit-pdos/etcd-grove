@@ -2,6 +2,7 @@
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDMB
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDMBRmSup
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepROpenR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
 public import Proof.go_etcd_io.raft.v3.BootFixFacts
@@ -146,7 +147,10 @@ def seamQo (L : GooseLocalGS etcdDistGF) (γw : GName) (n : RNNames etcdDistGF) 
 def seamQs (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (_i0 : Fs.Ino)
     (h : WalH etcdDistGF) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop((∃ g : GName, sdAtR (GF := etcdDistGF) γw g γf) ∗ WalU.walAreaKeepU (memberWalLoc (memberNameD d i)) h.toWalA)
+  iprop((∃ g : GName, sdAtR (GF := etcdDistGF) γw g γf) ∗ WalU.walAreaKeepU (memberWalLoc (memberNameD d i)) h.toWalA ∗
+    -- (I-W; ledger "The restart mode's commit receipt is the generation's WAL bound") the open's pin at the store's
+    -- binding: the node's WAL commit is the generation's bound (`seams_cb`)
+    ∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ walPinF γf (γw, γb))
 
 /-- I-R, I-W, I-B, I-S. W27 at this member. Spell out the two code
 families before tying BuiltR to the seam, to avoid a recursive definition
@@ -179,7 +183,8 @@ def seams (G : GooseGlobalGS .hasLC etcdDistGF) (π : NetProtoGS) (bl : List Log
       Mem := (DM L).Mem γd γf
       Rm := (DM L).Rm γd γf
       Qs := seamQs d i L γw γd γf
-      Sd := bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf }
+      Sd := bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf
+      Cb := (DM L).Cb γd γf }
 
 theorem seams_walk (π : NetProtoGS) (a : Inputs) (ha : a.lb = seamLb c d bl)
     (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName)
@@ -205,6 +210,68 @@ theorem seams_bind (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf 
   intro s c0 γB I J a
   iintro ⟨-, H⟩
   imodintro; iExactEq H; rfl
+
+/-- I-W. **The node's WAL commit is the mode's commit receipt at the member** (`RestartSeam.cb.law`): the restart's
+`Qs` holds the WAL open's pin `walPinF γf (γw, γb)` at the store's binding `storeBindR γw γb`, and raft's restart
+`Qo` binds the node's commit names to the same store (`storeBindR γw γrn.walK.γc`), so `γb` is the node's; the
+pin's arm of `walLbF` then reads the node's bound as the generation's (`seamLb`). -/
+theorem seams_cb (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    RestartSeam.cb.law (seams G π bl c d i L γw γd γf) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro i0 h γrn
+  isimp only [seams, seamQs, seamQo, seamDM, restartDMB, seamLb]
+  iintro ⟨⟨Hsd, Hk, %γb, %xc, #Hb, #Hpn⟩, Hal, #Hb', Hh⟩
+  ihave %heq := storeBindR_agree γw γb γrn.walK.γc xc γrn.walK.x $$ Hb Hb'
+  obtain ⟨rfl, -⟩ := heq
+  iframe Hsd Hk Hal Hb' Hh Hpn
+  iintro !> %j Hj
+  iunfold walLbF
+  ileft
+  iexists (γw, γrn.walK.γc)
+  iframe Hpn Hj
+
+/-- I-W. The generation's WAL bound is downward closed (`bornTicket_rmOpt`'s `hW`). -/
+theorem seamLb_le (L : GooseLocalGS etcdDistGF) (γf : GName) (j k : Nat) (hjk : j ≤ k) :
+    seamLb c d bl L γf k ⊢ seamLb c d bl L γf j := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  unfold seamLb walLbF
+  iintro (⟨%κ, #Hp, #Hl⟩ | ⟨%w0, #Hb, %hw⟩)
+  · ileft
+    iexists κ
+    iframe Hp
+    iapply (rnCommitLb_le κ.2 hjk) $$ Hl
+  · iright
+    iexists w0
+    iframe Hb
+    ipureintro
+    exact ⟨fun md H m he i hi hm => Nat.le_trans hjk (hw.1 md H m he i hi hm), fun hj => hw.2 (by omega)⟩
+
+instance seamLb_persistent (L : GooseLocalGS etcdDistGF) (γf : GName) (j : Nat) :
+    Persistent (seamLb c d bl L γf j) := by
+  unfold seamLb; infer_instance
+
+instance seamLb_timeless (L : GooseLocalGS etcdDistGF) (γf : GName) (j : Nat) :
+    Timeless (seamLb c d bl L γf j) := by
+  unfold seamLb; infer_instance
+
+/-- I-B, I-S, I-W. **The restart mode's removal supply at the member** (`SrvLent.rmOpt` at `(seams …).modeAt s c0`,
+`startOk`'s middle conjunct): `bornTicket_rmOpt` at the born store, its ticket the mode's (`TkS`, `rfl`), its removal
+facts `rmTB γf (seamLb γf)`, its own-snapshot evidence the seam's hook `srvSnapSd γsd γf` (the floor's arm), and its
+commit receipt the generation's WAL bound (`Cb := seamLb γf`). -/
+theorem seams_rmOpt (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (s : Loc) (c0 : Nat) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    SrvLent.rmOpt (GF := etcdDistGF) (some ((seams G π bl c d i L γw γd γf).modeAt s c0)) :=
+  bornTicket_rmOpt (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf)
+    (fun j k h => seamLb_le c d bl L γf j k h) _ (fun _ _ _ _ => rfl) (fun _ => .rfl)
+    (fun ai => by
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      show monoNatLbOwn γf (uint.nat ai) ⊢ bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf ai
+      unfold bkImage.srvSnapSd
+      iintro #H
+      iright
+      iexact H)
+    (fun _ => .rfl)
 
 theorem seams_tkMono (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -294,15 +361,18 @@ Equality of the data store's generation name is unnecessary here since
 the member fixes its snapshot-directory identity independently. -/
 theorem seam_open_record (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ ∃ g : GName, sdAtR γw g γf := by
+    codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ (∃ g : GName, sdAtR γw g γf) ∗
+      ∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ walPinF γf (γw, γb) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hcv, #Hrows, #Hrec⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hcv Hrows Hrec
-  iexact Hrec
+    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec
+  iframe Hrec
+  iexists γb, xc
+  iframe Hb Hpn
 
 /-- I-W, I-R, I-S. Combine the exact success row of the walk with the
 armed vacancy kept by the caller. The backend path share is returned
@@ -317,7 +387,7 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI := srvStor (GF := etcdDistGF) c.γ
   iintro ⟨Hr, Hw⟩
-  icases seam_open_record c d bl i L γw γf $$ Hw with ⟨Hw, #Hrec⟩
+  icases seam_open_record c d bl i L γw γf $$ Hw with ⟨Hw, #Hrec, #Hpin⟩
   iframe Hw
   ihave Hvac : iprop(∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ nodeVacantA c.γ.cl (memberIdD d i) xc) $$ [Hr]
   · dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realCodeR]
@@ -350,7 +420,7 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   imodintro
   iexists S
   isimp only [seams, seamPr, seamQs, seamDM, restartDMB]
-  iframe Hstop Hcat Hp Hrun Harea Hrec
+  iframe Hstop Hcat Hp Hrun Harea Hrec Hpin
   isplitr
   · ipureintro; exact hs
   isplitl [Hvac Hlc2 Hpend]
@@ -365,11 +435,11 @@ theorem seam_code_rows (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
     codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ memberRowsD c d bl i := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hcv, #Hrows, #Hrec⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hcv Hrows Hrec
+    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec
   iexact Hrows
 
 /-- I-W, I-B. Compare a recovered backend's provenance with the

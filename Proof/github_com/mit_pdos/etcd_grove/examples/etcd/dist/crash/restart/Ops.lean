@@ -299,6 +299,9 @@ structure RestartDM [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   TkS : GName → GName → Loc → Nat → backend.BNames → Fs.Ino → Fs.Ino → w64 → IProp GF
   Mem : GName → GName → Loc → ReadNames → w64 → Nat → Prop
   Rm : GName → GName → w64 → IProp GF
+  /-- I-W. The restart mode's durable WAL commit receipt (`SrvLent.Cb`; at the born store the generation's WAL bound;
+  ledger "The restart mode's commit receipt is the generation's WAL bound"). -/
+  Cb : GName → GName → Nat → IProp GF
 
 /-- **The backend constructor's post with idle tracked-bucket ownership (`rbOwnIn`) preserved** (I-B, I-CU, W68):
 exact twin of `bootBackendNewM` keeping `rbOwnIn` (which `NewAlloc.lean:840` allocates as `rbPartF ... (fun _ => false)`)

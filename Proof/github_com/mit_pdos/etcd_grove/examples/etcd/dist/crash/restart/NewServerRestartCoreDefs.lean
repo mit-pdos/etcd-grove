@@ -82,6 +82,8 @@ structure RestartSeam (GF : BundledGFunctors) where
   Rm : w64 → IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
   Sd : w64 → IProp GF
+  /-- I-W. The mode's durable WAL commit receipt (`modeAt`'s `Cb`; at the member the generation's WAL bound). -/
+  Cb : Nat → IProp GF
 
 /-- **The member's restart seams** (I-W, I-B, I-R): one per generation `L` and the stores' names `γw γd γf` that
 `codeImg` binds (the WAL keep's, the data store's, its floor), since the start mode's rows are the data store's at its
@@ -94,8 +96,7 @@ abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
 guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them),
 and the local `SaveSnap` evidence the seam's snapshot hook `K.Sd` (member-start lead 22; I-S, I-W). -/
 def RestartSeam.modeAt (K : RestartSeam GF) (s : Loc) (c0 : Nat) : SrvLent GF :=
-  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd,
-    fun _ => iprop(True)⟩
+  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd, K.Cb⟩
 
 /-- **The ticket's bind at the server** (I-B, I-S; ledger 2026-12-12 (a) change 1, the coordinator's "law turning the
 pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `s` with its data directory field at
@@ -104,6 +105,14 @@ pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `
 abbrev RestartSeam.bind.law (K : RestartSeam GF) (dd : GoString) : Prop :=
   ∀ (s : Loc) (c0 : Nat) (γB : backend.BNames) (i J : Fs.Ino) (a : w64),
     srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ K.Tk γB i J a ⊢ |==> K.TkS s c0 γB i J a
+
+/-- **The node's durable WAL commit is the mode's commit receipt** (I-W; ledger "The restart mode's commit receipt is
+the generation's WAL bound"): what `restartFactsLaw` leaves (`Qs`) and what raft's restart gives (`Qo`) convert the
+restarted node's WAL commit bound `rnCommitLb γrn.walK.γc` to the mode's `Cb` (`rnWalTokA`'s conversion, which the
+apply thread's `Release` reads). At the member: the WAL keep's pin `walPinF γf (γw, γb)` and its store binding. -/
+abbrev RestartSeam.cb.law (K : RestartSeam GF) : Prop :=
+  ∀ (i0 : Fs.Ino) (h : WalH GF) (γrn : RNNames GF),
+    K.Qs i0 h ∗ K.Qo γrn ⊢ K.Qs i0 h ∗ K.Qo γrn ∗ □ (∀ j : Nat, rnCommitLb γrn.walK.γc j -∗ K.Cb j)
 
 /-- **The WAL view raft's restart is at** (I-R, I-W; `NodeStartSpecR`'s): the durable state `S`, the records' hard
 state, no snapshot in progress, the committed log up to the records' base. -/

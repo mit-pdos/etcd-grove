@@ -161,7 +161,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
       srvServeStock srv E ∗ srvWatchBuilt srv E ∗
       srvBuiltGF (some i0) q srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
-        (2 ^ 48 - 1) K.Sd ∗
+        (2 ^ 48 - 1) K.Sd K.Cb ∗
       srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗ srvSnapROL K.Rm srv ci E ρ.rd ∗
       (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
@@ -184,7 +184,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
   · have hRm : (K.modeAt srv γrn.commit0).Rm = K.Rm := rfl
     have hTk : (K.modeAt srv γrn.commit0).Tk = K.TkS srv γrn.commit0 := rfl
     have hOwn : (K.modeAt srv γrn.commit0).Own = K.Sd := rfl
-    have hCb : (K.modeAt srv γrn.commit0).Cb = (fun _ => iprop(True)) := rfl
+    have hCb : (K.modeAt srv γrn.commit0).Cb = K.Cb := rfl
     rw [hRm, hTk, hOwn, hCb]
     iframe Hsb Hgap Hview HroL Htk
   ihave #Hli := lease.srvInv_srvInvAt srv E lm $$ Hls

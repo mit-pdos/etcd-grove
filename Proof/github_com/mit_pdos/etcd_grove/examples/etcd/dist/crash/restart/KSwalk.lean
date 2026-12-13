@@ -83,7 +83,8 @@ def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM 
       Mem := (DM L).Mem γd γf
       Rm := (DM L).Rm γd γf
       Qs := Qs L γw γd γf
-      Sd := Sd L γf }
+      Sd := Sd L γf
+      Cb := (DM L).Cb γd γf }
 
 /-- I-R, I-B. The walk can use the fresh storage registry from the
 identity allocation and the concrete member configuration. The seam

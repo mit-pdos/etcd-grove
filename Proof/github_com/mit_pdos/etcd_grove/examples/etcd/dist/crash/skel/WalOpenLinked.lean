@@ -198,7 +198,7 @@ theorem walOpen (a : Inputs) :
       · ipureintro; exact hnz
       isplitr
       · rw [hσ]; iExactEq Hci; rfl
-      iframe Hbind Hconvert Hrows
+      iframe Hbind Hslot Hconvert Hrows
       iexists γd; iexact HsdAt
   · unfold realCodeR
     iexists γb, xc
