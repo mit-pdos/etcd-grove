@@ -4,6 +4,7 @@ must never be used as a proof or imported by any production module. -/
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistOffLinked
 import Lean
 
 set_option linter.unusedSectionVars false
@@ -187,7 +188,8 @@ theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
 
 end member
 
-/-- X03. Canonical Serve at every generation, including the interceptor obligation. -/
+/-- X03. Canonical Serve at every generation, including the interceptor obligation (G1d: discharged
+via `Serve_dist.specCanonOffNone_of_kvNR` and `Serve_dist.kvNRim_law_of`). -/
 theorem hServe [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -195,7 +197,11 @@ theorem hServe [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     : letI := etcdNetExtsCrashInterpD4b
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
-        Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by sorry
+        Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  intro G _ L _ _ _
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  exact Serve_dist.specCanonOffNone_of_kvNR (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+    Serve_dist.kvNRim_law_of
 
 /-- X04. Diagnostic only. Its proof depends on every unresolved row above. -/
 theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
