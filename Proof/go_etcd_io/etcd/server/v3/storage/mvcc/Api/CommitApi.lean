@@ -49,7 +49,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 disjunct, `bkReq_of_commitReqD`). -/
 private theorem storeReq_of_storage (γ : StoreNames) (p : PhysNames) (d : KBReal) (hpk : p.kb = some d)
     (Pk X : IProp GF) (Y : backend.Data → IProp GF) :
-    □ backend.isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ storageReqD (d : MvccStorage) Pk X Y ⊢
+    □ (∃ Pr : GMap GoString backend.BktData → IProp GF, backend.isBackend d.γB d.P (lateW d.gx) Pk d.be Pr) ∗
+      storageReqD (d : MvccStorage) Pk X Y ⊢
       storeReq (γ.withPhys p) X Y := by
   iintro ⟨#Hbk, Hrq⟩
   unfold storeReq kbReq

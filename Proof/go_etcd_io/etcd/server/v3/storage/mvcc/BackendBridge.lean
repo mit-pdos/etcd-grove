@@ -178,6 +178,23 @@ def rbUpd (Pr : GMap GoString BktData → IProp GF) (r : GMap GoString BktData) 
   iprop(∀ v0 : GMap GoString BktData, ⌜v0.lookup leaseName = r.lookup leaseName⌝ -∗ Pr v0 ={⊤}=∗
     Pr (rbDel v0 leaseName k))
 
+/-- (I-L; D67 lead 15, G1, codex-1's #92 7679660916) **The lessor's every delete keeps `Pr`**: `rbUpd Pr r k` for all
+`r`, `k`, persistently. What a backend at an installed `Pr` gives the store whose contract fixes the per-delete
+resource at `True` (`isKeyBackendG_of_backendCI`); at the server's `srvPr` it holds while no lease is ever granted
+(the lease bucket stays empty or absent). `rbUpdAll_true` at the default `Pr`. -/
+def rbUpdAll (Pr : GMap GoString BktData → IProp GF) : IProp GF :=
+  iprop(□ ∀ (r : GMap GoString BktData) (k : GoString), rbUpd Pr r k)
+
+instance rbUpdAll_persistent (Pr : GMap GoString BktData → IProp GF) : Persistent (rbUpdAll (GF := GF) Pr) := by
+  unfold rbUpdAll; infer_instance
+
+theorem rbUpdAll_true : ⊢ rbUpdAll (GF := GF) (fun _ => iprop(True)) := by
+  iunfold rbUpdAll
+  iintro !> %r %k
+  iunfold rbUpd
+  iintro %v0 %_ -
+  imodintro; itrivial
+
 theorem rbUpd_true (r : GMap GoString BktData) (k : GoString) :
     (iprop(True) : IProp GF) ⊢ rbUpd (fun _ => iprop(True)) r k := by
   iintro -
@@ -3541,7 +3558,7 @@ backend's compaction keys well formed: `fkCl`'s, `mvcc.fkV_of_fkCl`; also every 
 key, for the walk `rt_keyWalk`). Proved (no `sorry`, 2026-10-29);
 a compacting store (`KBReal.cm`, Q5-1) uses it at `Cmp := True` at the wiring step's core stage
 (`kbCmp (some d) := d.cm`). -/
-theorem isKeyBackendG_of_backendC
+theorem isKeyBackendG_of_backendCI
     (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
@@ -3577,18 +3594,18 @@ theorem isKeyBackendG_of_backendC
     (hFV : Cmp → ∀ v, P.FV v ↔ metaRevVal v)
     (γ : BNames) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
-    (RbU : GMap GoString BktData → GoString → IProp GF := fun _ _ => iprop(True))
-    (hU : ∀ r k, RbU r k ⊢ rbUpd Pr r k := by intro r k; exact rbUpd_true r k) :
+    (RbU : GMap GoString BktData → GoString → IProp GF := fun _ _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend γ P W Pk b Pr ∗ backend.rdPool γ P b ∗ keySized γ P b ∗ fkV γ true ⊢
+      isBackend γ P W Pk b Pr ∗ backend.rdPool γ P b ∗ keySized γ P b ∗ fkV γ true ∗
+      □ (∀ r k, RbU r k -∗ rbUpd Pr r k) ⊢
       isKeyBackendG
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
         (bkBt b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
         (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) RbU (backend.rtHeldBL γ P b) := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv⟩
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv, #HUw⟩
   iunfold isKeyBackendG
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
   isplitr
@@ -3640,7 +3657,7 @@ theorem isKeyBackendG_of_backendC
         ihave #HLD := bt_leaseDel hDel hUL hID hName hSafe hP γ W Pk b t Pr $$ [$Hpkg $Hsch $Hb $Ht]
         iintro !> %l %bk %key %k %dq %r %Φ' !> ⟨#HL, Hl, Hkey, Hrb, HU⟩ HΦ'
         ihave HU' : rbUpd Pr r k $$ [HU]
-        · iapply (hU r k) $$ HU
+        · iapply HUw $$ %r %k HU
         iapply HLD $$ %l %bk %key %k %dq %r %Φ' [Hl Hkey Hrb HU'] HΦ'
         iframe HL Hl Hkey Hrb HU'
       iintro !> %dq
@@ -3759,6 +3776,63 @@ theorem isKeyBackendG_of_backendC
   iapply bkRT_x γ P b
   iunfold bkRT
   iframe Hrd Ho
+
+
+/-- `isKeyBackendG_of_backendCI` with the per-delete update as a Lean entailment `hU` (the default: `True`, any
+`Pr` at `rbUpd_true`'s). -/
+theorem isKeyBackendG_of_backendC
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
+    (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
+    (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG))
+    (hSz : backend.backend.Size.spec (GF := GF) (hG := hG))
+    (hSzU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
+    (hcRL : backend.concurrentReadTx.RLock.spec (GF := GF) (hG := hG))
+    (hcRU : backend.concurrentReadTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hcUR : backend.concurrentReadTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
+    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
+    (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hbUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG))
+    (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (Cmp : Prop)
+    (hLSR : Cmp → backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
+    (hUSR : Cmp → backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
+    (hUP : Cmp → backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    {P : BParams} (hP : bridgeParams P)
+    (hHK : Cmp → ∀ k, metaCompactKey k →
+      P.HK go_etcd_io.etcd.server.v3.storage.schema.metaName k = false)
+    (hFV : Cmp → ∀ v, P.FV v ↔ metaRevVal v)
+    (γ : BNames) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    (RbU : GMap GoString BktData → GoString → IProp GF := fun _ _ => iprop(True))
+    (hU : ∀ r k, RbU r k ⊢ rbUpd Pr r k := by intro r k; exact rbUpd_true r k) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend γ P W Pk b Pr ∗ backend.rdPool γ P b ∗ keySized γ P b ∗ fkV γ true ⊢
+      isKeyBackendG
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
+        (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
+        (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
+        (bkBt b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
+        (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) RbU (backend.rtHeldBL γ P b) := by
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv⟩
+  iapply isKeyBackendG_of_backendCI hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
+    hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe Cmp hLSR hUSR hUP hP hHK hFV γ W Pk b Pr RbU
+    $$ [$Hpkg $Hsch $Hb $Hrp $Hsafe $Hfv]
+  iintro !> %r %k HU
+  iapply (hU r k) $$ HU
 
 /-- **The bridge** (units 4 and 5; the compaction's clauses, the merge with mvcc's unit 5a): the
 backend `b` (`isBackend`), with mvcc's parameters (`bridgeParams`: schema's buckets, the hook's
@@ -4002,16 +4076,17 @@ theorem storeBackendT_of_backendC
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
-    (d : KBReal) (hP : bridgeParams d.P) (Pk : IProp GF) (γb : GName) (γi : IdxNames) :
+    (d : KBReal) (hP : bridgeParams d.P) (Pk : IProp GF) (γb : GName) (γi : IdxNames)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
-        storeDlReg d.γB γi ∗ fkV d.γB true ⊢
+      isBackend d.γB d.P (lateW d.gx) Pk d.be Pr ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
+        storeDlReg d.γB γi ∗ fkV d.γB true ∗ rbUpdAll Pr ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         storeBackendT
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv, #HU⟩ %s %γ %hγ
   obtain ⟨-, hk, hi⟩ := hγ
   have hv : bucketView (GF := GF) γ = bkView d.γB := by
     funext q m; unfold bucketView kbView; rw [hk]
@@ -4046,11 +4121,13 @@ theorem storeBackendT_of_backendC
   iunfold storeBackendT
   rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn, hbl]
   -- the new bridge at the store's compaction condition, over the backend's deletable keys
-  ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
+  ihave #HC := isKeyBackendG_of_backendCI hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
-    (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be
-    $$ [$Hpkg $Hsch $Hb $Hrp $Hsz]
-  · iexact Hfv
+    (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be Pr
+    $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv]
+  · iunfold rbUpdAll at HU
+    iintro !> %r %k -
+    iapply HU
   -- the backend's deletable keys are the store's (the registration, `storeDlReg_congr`)
   have hreg : storeDlReg (GF := GF) d.γB γi = storeDlReg d.γB γ.idx := by rw [hi]
   rw [hreg] at *
@@ -4098,9 +4175,11 @@ theorem storeBackend_of_backendC
         storeBackend
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
-  iintro #H %s %γ %hγ
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
+  ihave #HU := rbUpdAll_true (GF := GF)
   ihave #HT := (storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI
-    hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi) $$ H %s %γ %hγ
+    hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi)
+    $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hreg $Hfv $HU] %s %γ %hγ
   iunfold storeBackendT at HT
   iunfold storeBackend
   iexists iprop(True)

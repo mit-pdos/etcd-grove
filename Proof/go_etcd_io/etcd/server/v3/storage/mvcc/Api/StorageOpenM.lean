@@ -33,14 +33,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- **`etcdStorage_openM.law`**: as `etcdStorage_open.law_holds`, the stop channels at the tag `t`, into
 `backendRestM … t`. -/
 theorem etcdStorage_openM.law_holds : etcdStorage_openM.law (GF := GF) := by
-  intro bk Pk K D L c u t hP hlp hcm
+  intro bk Pk K D L c u t Pr Hk hP hlp hcm
   rw [etcdStorage_rest]
-  iintro ⟨#Hsz, Himg, Hpost, Hreg, Hw1, Hw2, #Hsup, Hops⟩
+  iintro ⟨#Hsz, Himg, Hpost, Hreg, #HU, Hw1, Hw2, #Hsup, Hops⟩
   iunfold mvccImage at Himg
   icases Himg with ⟨#Hrc, %Himg⟩
-  icases (backend.newPostKPM_named bk.γB bk.P (fun _ => mvccW bk.gx) Pk K bk.be D t) $$ Hpost with
+  icases (backend.newPostKPM_named bk.γB bk.P (fun _ => mvccW bk.gx) Pk K bk.be D t Pr Hk) $$ Hpost with
     ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRA, HnRT, HnDl, HnFk, HnSr⟩
-  ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ bk.be $$ HnBS
+  ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ bk.be (Pr bk.γB) $$ HnBS
   iunfold backend.rdStock at HnRT
   -- (the server's request, 2026-11-06) two of the counted slots' tokens for the client
   icases rep_sub _ 2 backend.rdStockN (by rw [backend.rdStockN_val]; omega) $$ HnRT
@@ -57,10 +57,13 @@ theorem etcdStorage_openM.law_holds : etcdStorage_openM.law (GF := GF) := by
     · ipureintro; exact ⟨rfl, hP, hcm, Himg, hlp⟩
     iunfold mvccW at HnB
     iunfold mvccWReg at Hreg
-    iframe Hrc HnB HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
+    iframe Hrc
+    isplitr
+    · iexists _; iframe HnB HU
+    iframe HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
   · iunfold backendRestM
     iframe HnK HnH HnRB HnPool HnRA
-    iexists _, _
+    iexists _, _, _
     iframe HnB HnSC
 
 /-- **`backendRestM_open.law`**: `backendRestM` is its parts. -/

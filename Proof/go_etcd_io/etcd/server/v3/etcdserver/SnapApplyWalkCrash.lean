@@ -622,10 +622,12 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   ihave #HkSz' : □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized (GF := GF) γ' d'.P b') $$ []
   · rw [hP']; iexact HkSz
   imod (hOpen d' (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P))
-      (fun _ => iprop(True)) D (kvModel γr.kv A') (crevOf γr.kv A') u (some iN) hbr' (by rw [hP']; exact hlpw) hcm')
+      (fun _ => iprop(True)) D (kvModel γr.kv A') (crevOf γr.kv A') u (some iN)
+      (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) hbr' (by rw [hP']; exact hlpw) hcm')
     $$ [Hnew Hws1 Hws2 HwReg HnOs] with ⟨HsF, Hrest, Hrt1, Hrt2⟩
   · rw [hP', mvcc.api.etcdStorage_rest]
-    iframe HkSz Him Hnew HwReg HnOs HnSup
+    ihave #HU := mvcc.rbUpdAll_true (GF := GF)
+    iframe HkSz Him Hnew HwReg HU HnOs HnSup
     iunfold backend.wbTok
     iframe Hws1 Hws2
   dsimp only at *

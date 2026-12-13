@@ -97,9 +97,10 @@ theorem backendC_newStoreR_pre
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, Hdl, #Hfv⟩
   cases hc : d.cm with
   | true =>
+    ihave #HU := rbUpdAll_true (GF := GF)
     ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
-      $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv]
+      $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv $HU]
     ihave #Hcr := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
       CmpRecs.empty (by simp [recsSign, CmpRecs.empty]) $$ [$Hpkg $Hsch $Hb $Hsz]
     imodintro
@@ -112,7 +113,7 @@ theorem backendC_newStoreR_pre
       rw [← hγ.2.2]
       iapply storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
         hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γ.idx
-        $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $HFix $Hfv]
+        $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $HFix $Hfv $HU]
       ipureintro; exact ⟨hγ.1, hγ.2.1, rfl⟩
     isplitl []
     · iintro %γ %hγ

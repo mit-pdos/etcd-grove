@@ -54220,3 +54220,66 @@ No new phase, ghost name, caller premise or trusted statement.
   codex-1's `physical_step_of_env`/`peerEvidence_insert`, static mode trivially): a follow-up entry fixes its form.
 - **Polarity:** untrusted (raft's internal invariant and specs). No axiom, trusted model or final statement; `tcb
   --check` at the push (rows reaching `ownRaftPhys`' `Hprok` may move by the definition's body).
+### I-B, I-L. The fresh boot's storage keeps the installed batch-lock hooks (W02 `rows`, G1; 2026-12-13, D67 lead 14, before the edit)
+
+- **Ruling:** codex-1, #92 7678944429, option (a).
+- **Defect:** `boot_storageM.law` (`NewServerLentDefs`) fixes the constructor post `newPostKM … t` at the default
+  `Pr`/`Hk` (`True`). Its output `isBackendS … iprop(True) bk.be` is also at the defaults. The born store's realization
+  (`dataBorn.serverRows`) installs `Pr := srvPr γr k0 γA.ph.ls` and an existential `Hk`. `Pr` is in the batch mutex's
+  invariant (`batchFree … Pr`), so it cannot be weakened to `True`, and W02's `dataU.serverRows.law … true` is unprovable
+  at the realization.
+- **Change, step 1 (the chain):**
+  - `boot_storageM.law` and `BootStoreM.boot_storageM` are quantified over `Pr Hk`. In: `newPostKM … t Pr Hk`. Out:
+    `isBackendS … (Pr γB) (Hk γB)` and `isStopChansM … t (Pr γB)`. One law, generalized, with no second law.
+  - The MVCC open laws carry them: `backend.newPostKPM` gains `Pr Hk` (defaults `True`), and
+    `mvcc.api.etcdStorage_openM.law` is quantified over them.
+  - mvcc's sealed storage predicates (`mvccStorageFor`, `mvccBackend`), `backendRestM` and `backend.isStopChansE` hold
+    the backend at an existential `Pr`. The store writes only the key bucket, which `rbData` hides
+    (`rbData_put_other`), and it calls the backend through its `Pr`-generic bridge. So it does not need to know the
+    lock's view resource. The server keeps its own `isBackendS` at the installed `(Pr, Hk)`.
+  - `mvccBackend_isBackend.law` returns `□ ∃ Pr, isBackend … Pr`, and its one consumer (`lessor.Revoke`) passes that
+    `Pr` to `BatchTx`'s `Pr`-generic spec.
+- **Polarity:** each predicate claims less where it is produced and accepts more where it is consumed. Callers at the
+  defaults pass `True`. No trusted text is edited.
+- **Next:** the fresh core (`NewServerFreshCore`) at the installed hooks, through `bootOkKP`'s `Hnew` and
+  `bootFreshK_of_walk`; then W02's `rows`.
+- **Status (D67 lead 14, same day): not landed. Step 1 stopped on a finding; WIP is in
+  `/shared/tmp/zeldovich-proving-3/d67/l14/g1-wip.patch`.**
+  - The premise "the store keeps no bucket `Pr` reads" is **false**. mvcc's store deletes lease records in the `lease`
+    bucket, which is a rest bucket (`lessor.Revoke` via `mvccTxn_leaseDelete.law`). The bridge
+    `isKeyBackendG_of_backendC` at a non-default `Pr` therefore needs `hU : ∀ r k, RbU r k ⊢ rbUpd Pr r k`, where
+    `rbUpd Pr r k` is `Pr v0 ={⊤}=∗ Pr (rbDel v0 leaseName k)`. The store fixes `RbU := True`
+    (`NewStoreSessReal` builds it with the default `hU`).
+  - So an existential `Pr` inside `mvccStorageFor`/`mvccBackend` cannot be bridged. `Pr` (or the store's per-delete
+    resource `RbU`) has to be part of mvcc's storage API, and the lease delete's caller (the apply thread's revoke) has
+    to supply `rbUpd (srvPr …)` for each delete. That is I-L reasoning: `srvPr`'s `restImg` covers the lease bucket.
+  - What did build: `newPostKPM`/`etcdStorage_openM.law`/`boot_storageM(.law)` over `Pr Hk`, `isStopChansE` and
+    `backendRestM` at `∃ Pr`, and `StorageOpen(M)`. The rest of the chain stops at `NewStoreSessReal`'s
+    `isKeyBackendG_of_backendC`.
+- **Decision (D67 lead 15, same day; #92 7679662146): option (ii) is false; building (i).** `srvPr`'s `restImg` pins
+  the `lease` bucket (the first of `restBuckets`) to the lease records of the prefix `A` (`bkRestAtNALk`), and `A`
+  moves only with the apply link's half of `γls` (`srvPr_write`, at the apply thread). So `rbUpd (srvPr …)` holds
+  only at the revoke's caller. Changes (untrusted):
+  - `storeSessT` hides the per-delete resource beside `Del` (`∃ Del RbU`). NewStore's session deletes nothing, so
+    `NewStoreSessReal` takes `RbU := rbUpd Pr`.
+  - `storeBackend`/`storeBackendT`/`storeBackendTR` take `RbU` (default `True`).
+  - `mvccBackend` takes `Pr` (default `True`) in place of the WIP's `∃ Pr`. The store's contract is at
+    `RbU := rbUpd Pr`.
+  - `mvccTxn_leaseDelete.law` and `lessor.Revoke.spec` (live arm only) take `rbUpd Pr r k` from the caller. Default
+    callers pass `rbUpd_true`.
+  - Left to the writer work (codex-1): `rbUpd`/`rbUpdS` return only `Pr v1`, while the apply thread's update
+    (`srvPr_write`) needs `applyThread` back.
+  - **As built (D67 lead 15, same day; codex-1's #92 7679640474, 7679660916): the update moved into Iris.** The planned
+    `storeSessT`/`storeBackendT` `RbU` parameter was not needed. Instead:
+    - The bridge `isKeyBackendG_of_backendCI` takes `□ (∀ r k, RbU r k -∗ rbUpd Pr r k)` in its precondition. The
+      old `isKeyBackendG_of_backendC` (Lean `hU`) is its wrapper.
+    - The store's contracts stay at `RbU := True`. `storeSessT_of_backendC`, `storeBackendT_of_backendC` and
+      `storeBackendTR_of_backendC` take `Pr` and `mvcc.rbUpdAll Pr` (`□ ∀ r k, rbUpd Pr r k`).
+    - `mvccStorageFor` holds `□ ∃ Pr, isBackend … Pr ∗ rbUpdAll Pr`.
+    - `etcdStorage_openM.law`, `boot_storageM` and `boot_storageM.law` take `rbUpdAll (Pr bk.γB)`. Callers at the
+      default pass `rbUpdAll_true`.
+    - At the server's `srvPr`, `SrvPrNoGrant.srvPr_rbUpdAll_noGrant` (`pre = []`, `lg = false`, from `kvInv` and
+      `srvRaftLogInv`) proves it: the applied table is empty, so the `lease` bucket is empty or absent, and a
+      delete keeps it so.
+    - `mvccTxn_leaseDelete.law` and `lessor.Revoke.spec` are unchanged. A revoke at a cluster that grants leases
+      takes the per-delete route (`srvPr_write`), which is not built here.
