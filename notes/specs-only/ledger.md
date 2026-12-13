@@ -47527,3 +47527,47 @@ least the old realizations. No change to the final statement, an axiom or truste
   the `rest` arm's formula (the level's link mode), not a new arm.
 - **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
   statement.
+
+## 2026-12-12 W27 at the X04 member, #92 7664627008 A (codex-1)
+
+I-W, I-R, I-B, I-S, I-CU. Instantiate RestartSeams without changing
+its fields. The walk and builtRE must see the same generation and the
+same WAL, data and floor names. The concrete data mode is restartDMB
+with W24. The WAL uses WalKeepR's actual open and read predicates. Its
+post-C12 handoff carries the store at the handle, the pending half,
+the read and its durable log view. The node input joins that handoff
+with CodeR's vacancy. The running output witnesses the allocated
+durability's store binding and the recorded data floor. Keep exclusive
+raft state inside its owner throughout. Separate the proof that the
+handoff supplies the constructor's rows from the C12 operations that
+produce the handoff. No change to a trusted declaration or theorem A.
+
+## W27 retains the W33 floor record, #92 7664627008 A
+
+I-W, I-S. W33 receives sdAtR γw γd γf from store allocation, but
+X04.codeW drops it. Merely retaining storeBindR hides both γd and γf,
+and storeInvR contains an opaque invariant, so the caller cannot supply
+W.sdAt in KSwalk.Pb. Retain the discarded binding at the actual floor
+in CodeW. Its interface does not name γd. The member's certificates use
+the fixed snapshot location and γf only, so existentially hiding γd
+is sufficient. walR.open.spec is universal in γf. Pack its floor with
+the physical open, and use sdAtR_agree against the walk's floor.
+This strengthens only the concrete code post, at the existing W33
+producer, which already receives the evidence. No trusted rows change.
+
+## W27, W06 preserve the member row at W33, #92 7664627008 A
+
+I-R, I-S. The concrete member rows already accompany W33 on entry,
+and are persistent and generation-independent. Keep them also on
+the code side, in X04.codeW next to the floor record. This supplies
+the actual snapshot-location fact needed by W06 dSnapDir and the
+seam's Mem without changing codeImg, Start or the cluster model.
+
+## W27 pins the boot transition to the selected state, #92 7664627008 A
+
+I-R, I-CU. The pending handoff names the state S selected by C12.
+Robust.bootFixOf only states existence of a fix with this crash image.
+Keep its witnesses and S = raftBootFix S0 ci e.term rt together, or
+S = S0 on the unchanged arm. This lets the live boot law update the
+actual durable state using the vacancy from CodeR. The same witnesses
+are available to the existing catch-up step. No change to raft's law.

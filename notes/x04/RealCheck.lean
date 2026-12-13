@@ -2,6 +2,7 @@
 This file is outside the library. Its named holes list integration work. The result
 must never be used as a proof or imported by any production module. -/
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 import Lean
 
@@ -56,7 +57,7 @@ def D19_codeDF (G : GooseGlobalGS .hasLC etcdDistGF)
 /-- I-M, I-W, I-B. W27 concrete interpretation at this member. -/
 def W27_seams (G : GooseGlobalGS .hasLC etcdDistGF)
     (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    RestartSeams etcdDistGF := by sorry
+    RestartSeams etcdDistGF := X04.seams G π bl c d i
 
 /-- I-M. A single choice for both the producer and consumer. -/
 def inputs (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) : X04.Inputs :=
