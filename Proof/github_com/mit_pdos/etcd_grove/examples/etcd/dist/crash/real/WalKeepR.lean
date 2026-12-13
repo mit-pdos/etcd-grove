@@ -414,16 +414,21 @@ def storePreR (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 
 
 /-- I-W, I-R. The durability handoff deposits its invariant, receipt, tokens,
 synced lower bound and one step credit. The boot authority is reused by the
-live invariant. Its bound therefore has the same name in both phases. -/
-def storeDurR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) : IProp GF :=
+live invariant. Its bound therefore has the same name in both phases. The anchor records the
+known deposit facts. W33 retains its synced write and boot bound. Create
+pins the initial kit at mark zero with a zero commit lower bound. -/
+def storeDurR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF)
+    (bound : Nat := cl.bootLen)
+    (anchor : WalNamesK GF → WalH GF → Robust.WalMeta → WalHist → Nat → Prop :=
+      fun _ _ _ Hp n => Robust.walNz (Hp.take n) ≠ []) : IProp GF :=
   letI : CrashGS GF := hG.goose_localGS.goose_crashGS
   iprop(∃ (asm : go_etcd_io.etcd.server.v3.etcdserver.Assumptions) (γn : SrvRaft) (νk : WalNamesK GF) (h : WalH GF) (md : Robust.WalMeta) (Hp : WalHist) (n : Nat),
     ⌜h.toWalA = a ∧ γn.cl = cl ∧ νk.sd = sd ∧ νk.rk = 0 ∧ n ≤ Hp.length ∧
-      Robust.walNz (Hp.take n) ≠ [] ∧ ∃ cid, h.md = walMetaEnc id cid⌝ ∗
+      anchor νk h md Hp n ∧ ∃ cid, h.md = walMetaEnc id cid⌝ ∗
     storeBindR γw νk.γc νk.x ∗
     (letI := asm; rnDurInvK γn id νk h) ∗ walHandedK νk γw md ∗ token νk.tk ∗ token νk.ν.stop ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n) ∗
-    walHistLb h Hp ∗ £ 1 ∗ rnCommitLb νk.γc cl.bootLen)
+    walHistLb h Hp ∗ £ 1 ∗ rnCommitLb νk.γc bound)
 
 /-- **The store's raft conjunct** (I-R, I-W; ledger piece 4 amendments 11-12, v6 §2.2 step 4 as built): raft's restart
 state `S0` with the store's one fact `storePreR` until the handoff at `newRaftNode`, the receipt after. Stated reason
