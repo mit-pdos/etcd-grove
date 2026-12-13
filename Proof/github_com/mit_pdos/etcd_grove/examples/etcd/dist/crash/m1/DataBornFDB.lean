@@ -46,7 +46,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 pre-open handle `isDataStoreUB` (the store pinned to `γd`, code's view at `rest none none`) is `CodeDB` at the pin's
 floor name; `dataBornTouchData_wp` probes the data directory under the rest arm's window and gives `CodeDB` back, at a
 generation whose names the store's invariant ties to the same floor name (`gnAtB`), so the handle is back
-(`isDataStoreUD = isDataStoreUB` at `FDB`). On an error, nothing but the error's printability (the spec's error arm). -/
+with the persistent `dataInvB` preserved. On an error, nothing but the error's printability (the spec's error arm). -/
 theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
@@ -57,7 +57,7 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd
   simp only [FDB]
-  iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, Hst, #Hdi⟩ HΦ
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
   wp_apply (dataBornTouchData_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd) $$ [Hv Hpc]
@@ -79,6 +79,7 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
     iexact Hfe
   · ileft
     isplitr; · ipureintro; exact he
+    iframe Hdi
     iunfold isDataStoreUB
     iexists γf, g'
     iframe Hpin Hs' Hv' Hpc'
@@ -342,7 +343,7 @@ theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
       ipureintro; exact hr.1
 
 /-- (I-F, I-B; Data/K1 lead 28; the posted client of `dataBornTouchMember_wp`) **`TouchDirAll(cfg.MemberDir())` at the
-pre-open handle**: from `isDataStoreUB` (at `FDB`, `isDataStoreUD`), on success the handle back with the member
+pre-open handle**: from `isDataStoreUB`, on success the handle back with the member
 directory made at the store pinned to `γd` (agy-1's γd-keyed `memberMadeUB`'s content, #92 7666910684); on an error
 the error's printability. -/
 theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
@@ -386,8 +387,7 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
     iexact Hfe
 
 /-- **`dataU.touchMember.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:67`): over
-`dataBornTouchMemberUB_wp`, the made member directory kept as `memberMadeUB` (`FDB.isDataStoreUM = isDataStoreUB ∗
-memberMadeUB`, agy-1's d9c3ecb402c). -/
+`dataBornTouchMemberUB_wp`, keep the made directory as `memberMadeUB` and preserve `dataInvB` for the snapshot call. -/
 theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
@@ -398,7 +398,7 @@ theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 →
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd
   simp only [FDB]
-  iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, Hst, #Hdi⟩ HΦ
   wp_apply (dataBornTouchMemberUB_wp L hT c img eqD cfg hdd γd) $$ [Hst] as %err Her
   · try iframe Hpkg Hz
     try iframe #
@@ -407,7 +407,7 @@ theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 →
   icases Her with (⟨%he, Hst, Hm⟩ | ⟨%he, Hfe⟩)
   · ileft
     isplitr; · ipureintro; exact he
-    iframe Hst
+    iframe Hst Hdi
     iunfold memberMadeUB
     iexact Hm
   · iright
