@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootApplyCC
 public import Proof.ReceiptTactics
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -1011,7 +1012,7 @@ theorem EtcdServer.apply.wp_proofOn
           isplitr
           · ipureintro; exact HEnn
           isplitr
-          · rw [mvcc.api.hookRun, if_neg HEnn]
+          · iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ HEnn)
             imodintro
             iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
             iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]

@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.SetFinishedCompact.wp_proof
     (h0 : mvcc.UnsafeSetFinishedCompact.spec (GF := GF) (hG := hG)) :
     mvcc.SetFinishedCompact.spec (GF := GF) (hG := hG) := by
-  intro bt View RT WT PutOk Del W Dep Locked P HF Rb MW f value Pre Q Post Hv
+  intro bt View RT WT PutOk Del W Dep Locked P HF Rb MW f value Pre Q Post BL Hv
   wp_start as ⟨#Hbt, #Hsw, Hrt, Hwt, Hhf, Hpre, #Hhook, Hupd⟩
   iunfold mvcc.batchTxSpecG at Hbt
   icases Hbt with ⟨#HLock, -, -, -, -, -, -, #HMeta, -⟩

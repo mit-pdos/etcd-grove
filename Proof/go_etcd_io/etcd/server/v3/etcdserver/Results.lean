@@ -913,7 +913,8 @@ theorem lessor_apply_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
         lease.lessorBackend lp (Pk B) #f (EtcdGrove.apply.bkWT B) (lease.lessorBeOn lp B.be)
-          (EtcdGrove.apply.bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName))) ∗
+          (EtcdGrove.apply.bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True))
+          (backend.rtHeldBL B.γB B.P B.be)) ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ RW -∗ BT B ∗ lease.lessorBeOn lp B.be ∗
         ∃ r, backend.rbPart B.γB (· = mvcc.leaseName) r ∗
           (∀ r', ⌜(r.lookup mvcc.leaseName).isSome → (r'.lookup mvcc.leaseName).isSome⌝ -∗

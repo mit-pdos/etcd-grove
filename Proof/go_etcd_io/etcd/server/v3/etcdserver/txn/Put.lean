@@ -3,6 +3,7 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Put
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Spec.google_golang_org.protobuf.proto.Size
@@ -116,6 +117,8 @@ theorem txn.Put.wp_proof
   obtain ⟨kty, kvv, rfl, -, hWriteC, -⟩ := Hsh
   (try wp_auto)
   -- `kv.Write(trace)`
+  -- (D67 step 3b) boundary: the hook's contract at the default lends the storage's read
+  ihave Htr := mvcc.api.hookRun_lend _ _ _ _ (mvcc.api.storageBL B) $$ Htr
   wp_apply (hWriteC γ trace false q B P Pre Q f _) $$ [$Hkv $Hrd $Htrc $Hbk $Hhook $Hpre $Htr $Hau]
     as %t ⟨Htrc, Hbk, ⟨%σ₀, Htx, ⟨%Hreach0, %Hitems, Hilok, Hcommit⟩⟩, HQ⟩
   · ipureintro; exact Ht

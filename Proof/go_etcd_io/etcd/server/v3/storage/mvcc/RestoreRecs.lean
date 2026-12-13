@@ -175,7 +175,7 @@ def isKeyBackendGR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT 
     (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (Bt : GoInterfaceOk → IProp GF := fun _ => iprop(True))
     (SR SRh : IProp GF := iprop(True)) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF := fun _ => iprop(False))
-    (RO : IProp GF := iprop(True)) :
+    (RO : IProp GF := iprop(True)) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
     IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜b = GoInterface.ok bi⌝ ∗
     □ (∀ (q : Qp) (m : Bucket),
@@ -188,7 +188,7 @@ def isKeyBackendGR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT 
           ∃ L : IProp GF, L ∗ keyReadSnapR View RT NC r Del true rt m L }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"BatchTx" bi.v)) (Val #()))
       {{ (bt : GoInterfaceOk), RET #(GoInterface.ok bt);
-          isBatchTxG bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN }}) ∗
+          isBatchTxG bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) }}) ∗
     □ (∀ (X : IProp GF) (Y : backend.Data → IProp GF),
       {{ RT ∗ WT ∗ X ∗ Req X Y }} (App (Val #(methods bi.ty go!"ForceCommit" bi.v)) (Val #()))
       {{ RET #(); RT ∗ ∃ D : backend.Data, Y D ∗ Syn D }}) ∗
@@ -207,34 +207,34 @@ def isKeyBackendGR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT 
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); metaReadTx rt RT }})) ∗
     bareRdC bi)
 
-instance isKeyBackendGR_persistent {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
+instance isKeyBackendGR_persistent {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (r : CmpRecs) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    Persistent (isKeyBackendGR b View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO) := by
+    Persistent (isKeyBackendGR b View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL)) := by
   unfold isKeyBackendGR; infer_instance
 
-theorem isKeyBackendGR_empty {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendGR_empty {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendGR b View RT WT NC CmpRecs.empty PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO =
-      isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO := by
+    isKeyBackendGR b View RT WT NC CmpRecs.empty PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) =
+      isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) := by
   unfold isKeyBackendGR isKeyBackendG; simp only [keyReadSnapR_empty]
 
 /-- `isKeyBackendGR` without its nil-hook clause (`HN := False`; `isKeyBackendG_noNil`). -/
-theorem isKeyBackendGR_noNil {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendGR_noNil {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (r : CmpRecs) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendGR (GF := GF) b View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ⊢
-    isKeyBackendGR b View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW (RO := RO) := by
+    isKeyBackendGR (GF := GF) b View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) ⊢
+    isKeyBackendGR b View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW (RO := RO) (BL := BL) := by
   iintro #H
   iunfold isKeyBackendGR at H
   iunfold isKeyBackendGR
@@ -285,14 +285,14 @@ theorem keyReadSnapR_ncFalse (View : Qp → Bucket → IProp GF) (RT NC : IProp 
   iapply keyReadLockedR_ncFalse $$ Hl
 
 /-- **The contract at any records, with no records' resource.** -/
-theorem isKeyBackendGR_ncFalse {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendGR_ncFalse {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (r : CmpRecs) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendGR (GF := GF) b View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ⊢
-    isKeyBackendG b View RT WT iprop(False) PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO := by
+    isKeyBackendGR (GF := GF) b View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) ⊢
+    isKeyBackendG b View RT WT iprop(False) PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) := by
   iintro #H
   iunfold isKeyBackendGR at H
   iunfold isKeyBackendG
@@ -322,14 +322,14 @@ theorem isKeyBackendGR_ncFalse {RO : IProp GF} (b : GoInterface) (View : Qp → 
   iapply keyReadSnapR_ncFalse $$ Hs
 
 /-- The same at no record (today's contract, any records' resource). -/
-theorem isKeyBackendG_ncFalse {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendG_ncFalse {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ⊢
-    isKeyBackendG b View RT WT iprop(False) PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO := by
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) ⊢
+    isKeyBackendG b View RT WT iprop(False) PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) := by
   rw [← isKeyBackendGR_empty]
   exact isKeyBackendGR_ncFalse b View RT WT NC CmpRecs.empty PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt
     SR SRh MW HN

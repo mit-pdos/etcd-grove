@@ -3,6 +3,7 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.SoleWriter
@@ -270,6 +271,8 @@ theorem txn.Txn_sole
     ihave Hbeg := Hwand $$ %σr %(⟨Hign, Hlok⟩ : _ ∧ _) HQr
     iunfold txn.txnBeginAUW at Hbeg
     ihave Hbeg := txn.beginAU_reach hpers hreach _ γ _ $$ Hkv Hbeg
+  -- (D67 step 3b) boundary: the hook's contract at the default lends the storage's read
+    ihave Htrun := mvcc.api.hookRun_lend _ _ _ _ (mvcc.api.storageBL B) $$ Htrun
     wp_apply (hWriteC γ trace false q B P Pre Q f _) $$ [$Hkv $Hrd $Htrc $Hbk $Hhook $HPre $Htrun $Hbeg]
       as %tw ⟨Htrc, Hbk, ⟨%σw, Htw, ⟨%Hreachw, %Hlogw, Hcommit⟩⟩, HQ⟩
     · ipureintro; exact Htr

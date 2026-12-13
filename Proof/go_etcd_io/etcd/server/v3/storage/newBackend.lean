@@ -60,8 +60,6 @@ theorem storage.newBackend.wp_proof
   wp_start as ⟨Hfile, Hpre, Htok⟩
   iunfold openPreR at Hpre
   icases Hpre with ⟨%Hc, #Hzl, #Hg, #Hh, Hmk, %Hvoff⟩
-  -- (I-B; D67 step 1b) the opener reads nothing of the committed hook keys: its half in its own invariant
-  ihave Hmk := fresh_hkcR P D W Pk K (fun i0 => md.at i0) Pr Hk $$ Hmk
   obtain ⟨Hdb, ⟨Hmm, Hml⟩, HPwf, Hlim, Hdd⟩ := Hc
   ihave #Hbk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit

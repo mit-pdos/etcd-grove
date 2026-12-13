@@ -312,8 +312,9 @@ theorem openCertB_openSeed_finalize_narrow_client
       ⌜EtcdVerifyOff (GF := GF)⌝ -∗
       monoNatAuthOwn π0.ls (1 : Qp).half 0 -∗
       srvLockQ π0.q π0.m0.1 -∗
-      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
-        W ∗ openSeedPk c.cl γA π0 P Ir Q γB ∗ K γB) -∗
+      -- (D67 step 2c) with the client's half of the committed hook keys in and its law out
+      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ hkcOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
+        W ∗ openSeedPk c.cl γA π0 P Ir Q γB ∗ K γB ∗ hkcLaw γB P W (openSeedPk c.cl γA π0 P Ir Q γB)) -∗
       (∀ (γf : GName) (g : DataGB), bornPinD γd γf -∗ ⌜gnAtB g γf⌝ -∗
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P (fun _ => W)
           (openSeedPk c.cl γA π0 P Ir Q)

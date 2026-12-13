@@ -65,7 +65,7 @@ abbrev lease.lessor.Revoke.spec : Prop :=
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       lease.lessorInv lp γl ∗ lease.lessorRevocable γl ∗ mvccReaders γ 1 ∗
       lease.rdOwn γl rd ∗ mvccDeleter rd γ ∗
-      mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ mvcc.api.hookRun P f Pre Q ∗
+      mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ mvcc.api.hookRun P f Pre Q (mvcc.api.storageBL B) ∗
       ⌜σ₀.pending = none ∧ (mvcc.stateAfter σ₀.log).length ≤ 2 ^ 62 ∧
         MvccReachable σ₀ ∧ σ₀.log.length + 3 ≤ 2 ^ 63⌝ ∗
       (if decide (id ∈ L) then

@@ -687,7 +687,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hEnable st R M P f T Wb hs Pre Q Post b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
+    iapply (hEnable st R M P f T Wb hs Pre Q Post b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
     · iframe; iframe #; ipureintro; exact ⟨Hon, Hok⟩
     iintro !> %err ⟨%b, %sc, HA, HWR, %en, %Hen, HPP, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
@@ -710,7 +710,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hUserAdd st R M P f T Wb hs Pre Q Post r name nob b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hUserAdd st R M P f T Wb hs Pre Q Post r name nob b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -731,7 +731,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRoleAdd st R M P f T Wb hs Pre Q Post r name b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRoleAdd st R M P f T Wb hs Pre Q Post r name b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -752,7 +752,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hUserGrantRole st R M P f T Wb hs Pre Q Post r user role b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hUserGrantRole st R M P f T Wb hs Pre Q Post r user role b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       isplitr
@@ -775,7 +775,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRoleGrantPermission st R M P f T Wb hs Pre Q Post r name w b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRoleGrantPermission st R M P f T Wb hs Pre Q Post r name w b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -799,7 +799,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hAuthn st R M P f T Wb hs Pre Q Post ctx name pw b0 sc0 be) $$ [Hen Ho HWR Hcs Hctx]
+    iapply (hAuthn st R M P f T Wb hs Pre Q Post ctx name pw b0 sc0 be (fun _ _ => iprop(True))) $$ [Hen Ho HWR Hcs Hctx]
     · iframe; iframe #
     iintro !> %resp %err ⟨HPP, Hen, Ho, HWR, Hau, #He⟩
     iunfold auth.authWRxB at HWR
@@ -819,7 +819,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hDisable st R M P f T Wb hs Pre Q Post b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
+    iapply (hDisable st R M P f T Wb hs Pre Q Post b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
     · iframe; iframe #; ipureintro; exact Hok
     iintro !> ⟨%b, %sc, HA, HWR, %en, %Hen, HPP, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
@@ -842,7 +842,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hUserDelete st R M P f T Wb hs Pre Q Post r name b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hcs]
+    iapply (hUserDelete st R M P f T Wb hs Pre Q Post r name b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR HA Hw1 Hw2 Hcs]
     · iframe; iframe #; ipureintro; exact Hok
     iintro !> %resp %err ⟨%b, %sc, HA, HPP, HWR, Hresp, %en, %Hen, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
@@ -864,7 +864,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hChangePassword st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hcs]
+    iapply (hChangePassword st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR HA Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -887,7 +887,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hUserRevokeRole st R M P f T Wb hs Pre Q Post r name role b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hUserRevokeRole st R M P f T Wb hs Pre Q Post r name role b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -913,7 +913,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRoleDelete st R M P f T Wb hs Pre Q Post r role b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRoleDelete st R M P f T Wb hs Pre Q Post r role b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; ipureintro; exact ⟨Hok, Hnm⟩
     iintro !> %resp %err ⟨%b, %sc, HPP, HWR, Hresp, %en, %Hen, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
@@ -934,7 +934,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRoleRevokePermission st R M P f T Wb hs Pre Q Post r role key re b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRoleRevokePermission st R M P f T Wb hs Pre Q Post r role key re b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
