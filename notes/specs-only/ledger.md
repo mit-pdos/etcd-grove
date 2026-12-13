@@ -52473,3 +52473,10 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
   is not tied to `wh.w` (the lender's `WalH` and `walHandleHoU`'s are not identified by any record: `handQ` records the
   incarnation, `γh` and the metadata, not `w`), so `freshSeam.law` still needs codex-1's caller tie (`γrn.walK = νk`,
   `γrn.wal.h = wh`, passed from `newRaftNode` through `freshReturn`): not done in this entry.
+- **Addendum (found at the realization, rule 1): the spec's crash law was at `L`'s own Go context.**
+  `ImgR.walHandover.spec`'s section has no `lctx`, so its `ImgR.walCrash` took its next generations at
+  `L.goose_go_local_context` for an arbitrary `L`; the member's keep (`freshKeep_walCrash`, over `walKeep_crashKBF.law`)
+  needs them at the deployment's `lctx` (its crash reads `CrW L L'` at `atCtx L'`). Fix: the spec takes `[lctx]` and the
+  premise `L.goose_go_local_context = lctx` (as `walOpen`'s statement, `FacadeImage`); `fresh_handoverAt` takes the same
+  premise, which the core discharges by `rfl` (`⟨fl, lctx, …⟩`), and passes it on. Weaker spec (one more premise), at
+  the one call it already held at.
