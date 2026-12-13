@@ -375,6 +375,25 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-13 — W02, I-B/I-F, retain the backend chosen by Finalize through handover
+
+- **Spec.** The internal `DataUI.backendHoU` in `skel/Specs/BootOps.lean`, its FDB and FDU
+  realizations, `backendB`, `finB` and the fresh data side of `dataU.serverRows.law`.
+- **Defect.** The post-Finalize store and the server rows independently hide the backend names
+  and file inode. The path claim sees only the database name and directory. It cannot justify
+  the full backend's commit invariant or identify its run pin.
+- **Evidence.** `m1/DataBornFinalize.lean` has the post-Finalize rows, the full open token and
+  the same run pin on both returns before the success and failure continuations split.
+  `m1/DataBornClose.lean` needs only the close pieces. `m1/RestartDMB.lean` needs the exact
+  names and inode at `runHBAt` for the install ticket.
+- **Change.** Keep `backendRowsB` inside `backendB` at the actual stage. The success projection
+  `finB` identifies the backend pointer in the read-only boot record. Index the handover by
+  the full backend names and inode, retain the named commit invariant at that pin, and keep
+  the close handles at their actual batch-lock predicate. The old FDU realization may ignore
+  the additional indices. The existing close owner keeps the full open token through error.
+- **Decision.** Accepted for the internal fresh path in #92. No new ghost state, trusted
+  statement, or deployment assumption.
+
 ## 2026-12-12 — W06, I-W/I-CU, certify writes at the actual snapshot floor (restart-data-codex1)
 
 - **Spec.** restart/Ops, BootRestartWalk, CatchUpC12 and RestartWalkAdapter.
