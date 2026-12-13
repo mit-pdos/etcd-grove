@@ -49000,6 +49000,25 @@ is the seam's.** Untrusted throughout (defs/proof tier, T1's files); not in theo
   and `newRaftNode`'s received-snapshot premise `snapSaved → sdK`, unprovable generically (codex-1's interface.md,
   "Independent blockers" 3).
 Decision: as above (T1; posted to the integrator with the alternative, `post-92-t1-w45-6q.md`).)
+
+(Addendum 8, 2026-12-13, T1 lead 16. **Findings at the core's view and its `walK.sd`; no spec changed.**
+Untrusted; nothing in theorem A's closure.
+- **The view in the core's post needs arm B retired first.** `codeR_lend.law`'s take-back `Qa` is the producer's;
+  at X04 (`FacadeLend.facadeI_codeRLend_at`, through `FacadeRaft.codeR_lendR`) it is `True`, and the lend parks the
+  allocation's `rnWalViewKF νk rnViewK0 true` in `raftLendInv`'s arm B. The crash between the lend and the handover
+  needs it there: `raftCrashPreR` returns arm B's view half, and `WalULend.walU_lentCore` uses it
+  (`ghostVar νk.ν.view ½ (rnViewK0, true)` against the body's half) to pin the history empty. Giving the view to the
+  code (a `Qa νk ⊢ rnWalViewKF νk rnViewK0 true ∗ …` in `codeR_lend.law`, the core's post, `freshComplete`) is
+  therefore provable only once that crash pins the empty history another way: codex-1's P1.c′ step 2 (arm B replaced
+  by the store's deposit) and step 1 (the owner-performed allocation). Not done; the order in the interface audit
+  (steps 1-3 before step 4) is required, not optional.
+- **The real `walK.sd` needs no `InvNodeStart` change.** `rnBootWal` (`.fresh, some l`), `rnFreshLendK`,
+  `rnDurK_alloc_freshE` and `NodeStartSpec` are generic in `sd`/`sdK`; the core fixes `sdK := True` only because
+  `codeR_lend.law` states `rnFreshLendK … (fun _ => True)` and `#Hsdr` was `snapSaved → sdK`. With Member/Start lead
+  26's `#Hsdr := seamRecvRow` form (not yet pushed), the change is T1's: `codeR_lend.law` at every `sd`
+  (`codeR_lendR` is already generic), the core at `sdK := Sd` with the row at `Sd` as a hypothesis, discharged at X04
+  by `X04.freshRecv` (`recv_row`) after the walk (it needs the opened store's directory row).
+Decision: wait for lead 26's push (task 3) and for P1.c′ steps 1-2 (task 2).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
