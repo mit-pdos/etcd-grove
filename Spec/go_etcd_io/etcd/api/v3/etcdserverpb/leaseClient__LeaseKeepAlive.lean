@@ -26,22 +26,26 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`leaseStubAt`, an etcd connection) serving the keep-alive stream: `NewStream` of
 `"/etcdserverpb.Lease/LeaseKeepAlive"` with `grpc.StaticMethod()` before the options and the Lease
 service's stream descriptor (`leaseDescOk`), wrapped in a `GenericClientStream`: the client end of
-a fresh stream (both tokens at `[]`), or a `nil` stream and a client error. -/
+a fresh stream (both tokens at `[]`), its responses' content the registration's `Spec` (#90 (b)), or a `nil`
+stream and a client error. The caller names the registration (`Up`, `Spec`). -/
 abbrev leaseClient.LeaseKeepAlive.spec : Prop :=
-  ∀ (lc conn : Loc) (addr : GoString) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+  ∀ (lc conn : Loc) (addr : GoString) (Up : Nat → KaReqM → IProp GF)
+    (Spec : StreamSpec (GF := GF) pbLeaseKeepAliveResponse) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (leaseStubAt lc conn ∗
-      isEtcdConn conn [addr] ∗ leaseKAStreamOk addr ∗ leaseDescOk ∗ ctxOk ctx cd ∗
+      isEtcdConn conn [addr] ∗ isGrpcStream (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addr
+        go!"/etcdserverpb.Lease/LeaseKeepAlive" Up Spec ∗ leaseDescOk ∗ ctxOk ctx cd ∗
       opts ↦*□ vs ∗ streamCallOptsOk vs) }}
     (App (App (Val (lc @!! go.GoType.PointerType etcdserverpb.leaseClient.ty @!! go!"LeaseKeepAlive"))
       (Val #(GoInterface.ok ctx))) (Val #opts))
-  {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames) (Up : Nat → KaReqM → IProp GF)
+  {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames)
           (Md : GoString → GrpcMd → IProp GF) (Dn : GoString → GrpcMd → Nat → (w64 × w64) → IProp GF)
           (cd' : context.ContextDesc (IProp GF)),
         cliBidiStreamIs st γ pbLeaseKeepAliveRequest pbLeaseKeepAliveResponse Up Md Dn cd' clientRes ∗
-        kaUpZero Up ∗
         cliSendTok (Req := pbLeaseKeepAliveRequest) γ [] ∗
-        cliRecvTok (Rep := pbLeaseKeepAliveResponse) γ []) ∨
+        cliRecvTok (Rep := pbLeaseKeepAliveResponse) γ [] ∗
+        -- (#90 (b)) the responses' content is the registration's (`watchClient.Watch.spec`'s tie)
+        □ (∀ a md, Md a md -∗ Spec γ (Dn a md))) ∨
       -- (phase7-s3-interceptor, 2026-11-26) an opening error, without `streamErr`'s error tree
       -- (`cliOpenErr`; `notes/specs-only/ledger.md`)
       (⌜st = GoInterface.nil⌝ ∗ cliOpenErr err)) }}

@@ -41915,6 +41915,26 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      contracts, `grpcLeaseUpS` and `ServerMethodSets`, and serves it by `kaEnt_served` in the revocable mode;
      `servesOff_law_holds` passes them from `grpcUpMAt`.
   5. **Not changed.** No axiom, no trusted text (`S2Interim.lean` untouched), no `SpecPlan/` counterpart.
+- **Session 54 (2026-12-13): the client side of the keep-alive chain, (b) and E3.** Two defects.
+  1. **Defect (`leaseClient.LeaseKeepAlive.spec`, `retryLeaseClient.LeaseKeepAlive.spec`).** Too weak for their user
+     `lessor.KeepAliveOnce` (design `/shared/tmp/lease-keepalive.md` §2 (b)): the post gives `∃ Up Md Dn` with no tie of
+     the responses' `Dn` to the registration's `Spec` (the pre `leaseKAStreamOk addr` hides `Spec`), so a caller learns
+     nothing of a response's content. **Evidence:** `etcdNewStream_of`'s post already has the tie
+     `□ (∀ a md, ⌜a ∈ addrs⌝ -∗ clientAttemptMd conn om md -∗ Spec a md γ (Dn a md))`, which the stub's proof dropped
+     (`-`). **Change:** both specs take the registration as binders `(Up) (Spec : StreamSpec pbLeaseKeepAliveResponse)`
+     and the pre `isGrpcStream addr "/etcdserverpb.Lease/LeaseKeepAlive" Up Spec` (in place of `leaseKAStreamOk addr`).
+     The post's `Up` is the binder (the `∃ Up` and `kaUpZero Up` go), and it gains `□ (∀ a md, Md a md -∗ Spec γ
+     (Dn a md))` (`watchClient.Watch.spec`'s tie). `lessor.resetRecv` (the only other caller) unfolds its
+     `leaseKAStreamOk addr` and passes `Up`/`Spec`, keeping its `kaUpZero Up`.
+  2. **Defect (`leasetiming.keepAliveOnce.law`, E3's approved text).** It is unprovable after E2's amendment (E #84
+     7669421077): the TTL-0 arm's not-found evidence needs a request with `oPg = some _`, whose content `leaseKAUpV`
+     needs `grantSeenK Γ.kv L`, and the law's pre has nothing that gives it. **Evidence:** `S2Interim.lean:199-214`;
+     `/shared/tmp/lease-e3-amend.md`. **Change:** E3's text with the pre `+ grantSeenK Γ.kv L` (claims less: callers
+     holding a committed grant of `L`; `cache.renew` has it, from the node invariant's `grantedOnce Γ L`). **Trust
+     base:** none. The law is in no record of `e2i-t1`'s graph, and no axiom or exported statement reaches it
+     (`r213-fppath.py`). It is untrusted, so it needs no approval (#92 7658355232).
+  3. **Not changed.** No axiom, no trusted text. `SpecPlan/`'s `lessor.keepAliveOnce`/`KeepAliveOnce` are over its
+     own vocabulary; the registration form follows `watchClient.Watch`.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
