@@ -41811,6 +41811,36 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `LeaseServer.LeaseKeepAlive.spec`'s `S'` is then all in the stream bundle. No statement of a top-level result or
      axiom names `srvStreamInterceptorWOk` directly; it is in `v3rpc.Server.spec`'s and `newStreamInterceptor.spec`'s
      posts (proved) and in the premises of the start and served-chain statements that take `Server`'s post.
+- **Session 50 (2026-12-13): E2's keep-alive served chain, `ka_streamHandlerOk`: a post-side gap of
+  `LeaseServer.LeaseKeepAlive.spec`, no Lean change (stopped: a post-side move).**
+  1. **Defect.** `grpcStreamHandlerOk h S Up Spec` (`InvGrpcStream.lean:1038`), the handler contract every stream
+     method's run takes, gives the slot `S` back with the error: its continuation is
+     `▷ (∀ err, srvErrOk err -∗ S -∗ Φ #err)`. `LeaseServer.LeaseKeepAlive.spec`'s post is only
+     `levelTok v3rpc.ctxErrLvl ∗ kaStreamSpec …`: (i) no `srvErrOk err`, and (ii) the renewal resources
+     `S' ∗ A.revR` do not come back (the loop's goroutine keeps them; on the context-done path it is still running
+     when the handler returns). With `S'` at `raftLeaseRenew_server`'s `E.RD ∗ levelTok 0 ∗ srvLgReader s ∗
+     srvReadReader s γr`, all of it from the stream bundle (`levelTok 0` from `is`'s lent `RW`, which
+     `srvStreamInterceptorWOk` must get back: `R ∗ (R -∗ Ψ v)`; the rest from `srvStreamBundle`, which
+     `srvStreamRunOk_of_pools`' method contract must give back whole), no slot `S` makes the spec meet the contract.
+     Watch does not hit this: `watchServer.Watch.spec` returns `srvErrOk err`, the reader token and the level, and its
+     receive loop borrows its own resources from the pools of levels 2 and 3 (`isThreadPoolL`).
+  2. **Evidence.** `Spec/…/v3rpc/LeaseServer__LeaseKeepAlive.lean` (post: `levelTok ∗ kaStreamSpec`);
+     `LeaseServer__leaseKeepAlive.lean`'s post does return `S' ∗ A.revR ∗ levelTok` (the loop's end), lost by
+     `LeaseKeepAlive` on its goroutine; `Proof/…/v3rpc/LeaseServer__LeaseKeepAlive.lean:43-86` (`errc`, the goroutine's
+     send carries `PE` only); Go: `lease.go`'s `LeaseKeepAlive` returns on `<-errc` or `<-stream.Context().Done()`
+     (then `stream.Context().Err()`), leaving the goroutine running in the latter case.
+  3. **Proposed change (untrusted, post side: for the coordinator to choose).** (a) The post gains `srvErrOk err`
+     (the loop's errors are `togRPCError`'s, `statusErrOk`; the context's `Err()`, `ctxWrapErr` through `srvStreamIs`),
+     and the goroutine's resources stop coming from the caller: the pre takes the server's pools in place of
+     `S' ∗ A.revR` (as `watchServer.Watch`'s receive loop: `isThreadPoolL N₂ 2 γ₂ (F₂ ∗ E.RD)` and a level-3 pool
+     holding `srvReadReader ∗ srvBemuReader`), with `raftLeaseRenew` discharged at the pooled thread's resources, which
+     needs Session 48's option (c) (a renewal at a pooled level, not `levelTok 0`: `EtcdServer.LeaseRenew`'s level, not
+     checked); or (b) the post returns `S' ∗ A.revR` on the `errc` path only and the run contract lets the slot leak on the
+     context-done path (a `grpcStreamHandlerOk` variant whose `S` need not come back on the
+     context-done path; changes grpc's run contract). (a) is watch's shape.
+  4. **Not done** (waits on 3): `ka_streamHandlerOk`, the method/run contracts, the served chain, the conversions
+     (`leaseKAUpV ⊢ kaUp`, `kaDn ⊢ etcdLeaseKADnV`), the wiring into `leaseEnts_rev`/`leaseEnts_served`. The
+     `leaseEnts_rev` keep-alive `sorry` stays.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
