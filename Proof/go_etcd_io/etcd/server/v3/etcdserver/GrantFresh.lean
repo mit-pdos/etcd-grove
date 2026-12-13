@@ -190,6 +190,43 @@ theorem entryRevGrantId_noData (lm : lease.Mode) (m : EntryModel) (h : m.data = 
       simp [rqRevGrantId, apply.irrOfC, EtcdPb.irrEmpty]
   · rfl
 
+/-- (#90 keepAliveOnce R (3)) **A raft entry's revocable grant id** (`entryRevGrantId` through `EntryModel.toLE`). -/
+def leGrantId (lm : lease.Mode) (e : LogEntry) : Option w64 :=
+  if e.type = W32 0 then (apply.irrDecode e.data).bind (rqRevGrantId lm) else none
+
+theorem entryRevGrantId_toLE (lm : lease.Mode) (m : EntryModel) :
+    entryRevGrantId lm m = leGrantId lm m.toLE := rfl
+
+/-- (#90 keepAliveOnce R (3)) **A log's grant ids are its requested entries'** (fillers and empty `ConfChangeV2`s
+have no data: `entryRevGrantId_noData`). -/
+theorem logRevGrantIds_opsOf (lm : lease.Mode) (A : List EntryModel) :
+    logRevGrantIds lm A = (opsOf (A.map EntryModel.toLE)).filterMap (leGrantId lm) := by
+  induction A with
+  | nil => rfl
+  | cons m A ih =>
+    unfold logRevGrantIds at ih ⊢
+    unfold opsOf at ih ⊢
+    rw [List.map_cons, List.filter_cons]
+    split
+    · cases h : leGrantId lm m.toLE with
+      | none =>
+        rw [List.filterMap_cons_none ((entryRevGrantId_toLE lm m).trans h), List.filterMap_cons_none h, ih]
+      | some x =>
+        rw [List.filterMap_cons_some ((entryRevGrantId_toLE lm m).trans h), List.filterMap_cons_some h, ih]
+    · rename_i hn
+      have hd : m.data = [] := by
+        by_cases h1 : m.toLE.isFiller
+        · exact h1.1
+        by_cases h2 : m.toLE.isEmptyV2
+        · exact h2.1
+        simp [h1, h2] at hn
+      rw [List.filterMap_cons_none (entryRevGrantId_noData lm m hd), ih]
+
+/-- (#90 keepAliveOnce R (3)) **Two logs with the same requested entries have the same grant ids.** -/
+theorem logRevGrantIds_eqv (γ : ServerRaftNames) (lm : lease.Mode) (A B : List EntryModel) (h : srvEqv γ A B) :
+    logRevGrantIds lm A = logRevGrantIds lm B := by
+  rw [logRevGrantIds_opsOf, logRevGrantIds_opsOf, h.2.2]
+
 /-- **The masked log's grant ids are the log's** (a masked entry has no data; lease timing S5 stage B). -/
 theorem mem_logRevGrantIds_claimMask {lm : lease.Mode} {c₀ c : w64} {L : List EntryModel} {x : w64}
     (h : x ∈ logRevGrantIds lm (claimMaskFrom c₀ c L)) : x ∈ logRevGrantIds lm L := by
@@ -569,6 +606,80 @@ theorem kv_grantPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     rw [List.filterMap_append]
     exact List.mem_append_left _ hin
   exact ⟨Pc, hPc.trans (List.prefix_append _ _), hlast, kvLeases_grant_fresh γk Pc h0 hlm id hfreshPc⟩
+
+/-- (#90 keepAliveOnce R (3), ledger Sessions 34 (4) and 36) **A revoked grant id's admission** out of the grant
+stamps' invariant (`gsInvK`), which is kept: auth on, or the id revoked with its evidence. -/
+theorem gsInvK_revoked (γk : KVNames) (L : List EntryModel) (id : w64) (hlm : γk.lm = .revocable)
+    (h : id ∈ logRevokedIds γk L) :
+    gsInvK (GF := GF) γk L ⊢ gsInvK γk L ∗ (⌜γk.au = true⌝ ∨ revokedK γk id) := by
+  unfold gsInvK
+  rw [if_pos hlm]
+  iintro ⟨%G, %O, HG, HO, %HdG, %HdO, HR, #Hl, #Hrv⟩
+  isplitl [HG HO HR]
+  · iexists G, O
+    iframe HG HO
+    isplitr
+    · ipureintro; exact HdG
+    isplitr
+    · ipureintro; exact HdO
+    iframe HR
+    isplitl []
+    · iexact Hl
+    · iexact Hrv
+  · iapply (BigSepL.bigSepL_mem (PROP := IProp GF) h) $$ Hrv
+
+/-- (#90 keepAliveOnce R (3), ledger Sessions 34 (4) and 36) **A revoked grant id of a committed prefix is revoked
+with its evidence** (or auth is on): at the revocable mode, an id of `logRevokedIds γk Q` for a lower bound `Q` of
+raft's committed log is in `logRevokedIds` of the requested log now (the same grant ids and table through the
+requested prefix, `logRevGrantIds_eqv`, `kvModel_eqv`; not granted again past it, the grant ids being distinct, so
+still out of the table, `kvLeases_out_append`), whose admission `gsInvK` keeps (`gsInvK_revoked`). -/
+theorem revokedK_of_logRevoked (γ : ServerRaftNames) (γk : KVNames) (Q : List EntryModel) (id : w64)
+    (hlm : γk.lm = .revocable) (hid : id ∈ logRevokedIds γk Q) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ Q ={⊤}=∗ ⌜γk.au = true⌝ ∨ revokedK γk id := by
+  iintro #Hinv #Hr #HQ
+  imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) Q) $$ Hr HQ with ⟨%L₀, #HL0, %Heqv⟩
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo, Hgs⟩
+  have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
+  have hc : uint.Z γk.c0 ≤ uint.Z γ.ai0 := Hok.2.2.2.1
+  ihave #HP : monoListLbOwn γk.rlog L₀ $$ []
+  · rw [hr]
+    iunfold srvReqLogLb at HL0
+    iexact HL0
+  have e' : monoListLbOwn (GF := GF) γk.rlog L₀ ⊢ monoListLbOwn γ.raft.log L₀ := by rw [hr]
+  ihave #Hlb' := e' $$ HP
+  iunfold srvRLog at HL
+  ihave %Hp := mono_list_auth_lb_valid γ.raft.log _ L L₀ $$ HL Hlb'
+  ihave ⟨%Hnd, HG⟩ := kvGrantDepM_nodup γk L $$ HG
+  obtain ⟨R, hR⟩ := Hp.2
+  have hidL : id ∈ logRevokedIds γk L := by
+    unfold logRevokedIds at hid ⊢
+    obtain ⟨hg, hout⟩ := List.mem_filter.1 hid
+    have hout' : id ∉ (kvLeases γk Q).ids := by simpa using hout
+    have hg0 : id ∈ logRevGrantIds γk.lm L₀ := by rw [← logRevGrantIds_eqv γ γk.lm Q L₀ Heqv]; exact hg
+    have hout0 : id ∉ (kvLeases γk L₀).ids := by rw [← (kvModel_eqv γ γk Q L₀ Heqv hc).2]; exact hout'
+    have hgL : id ∈ logRevGrantIds γk.lm L := by
+      rw [← hR]
+      unfold logRevGrantIds at hg0 ⊢
+      rw [List.filterMap_append]
+      exact List.mem_append_left _ hg0
+    have hR' : id ∉ logRevGrantIds γk.lm R := by
+      have h := Hnd
+      rw [← hR] at h
+      unfold logRevGrantIds at h hg0
+      rw [List.filterMap_append] at h
+      exact fun hin => (List.nodup_append.1 h).2.2 id hg0 id hin rfl
+    have houtL : id ∉ (kvLeases γk L).ids := by
+      rw [← hR]; exact kvLeases_out_append γk L₀ R id hlm hout0 hR'
+    exact List.mem_filter.2 ⟨hgL, by simpa using houtL⟩
+  ihave ⟨Hgs, Hev⟩ := gsInvK_revoked γk L id hlm hidL $$ Hgs
+  imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo Hgs; ipureintro; exact Hok
+  imodintro
+  iexact Hev
 
 /-- (#90 S8c, 5e texts 3 and 4′, ledger pg70; pg74) **A grant entry's evidence at the KV invariant**: for a committed
 grant `m` after `A`, the server's grant evidence (`srvGrantEv`) at the claim `kvClaim γk A` and TTL evidence

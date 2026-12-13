@@ -40508,3 +40508,30 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      gains `ltGone γl ans0 id ∨ ltRevAnc γl id`: the two lookups that miss give `ltGone` (`lessorHist_gone`, from the
      lock's history), the wait that sees `revokec` closed gives `ltRevAnc` (`once_recvAuP`). `leaseRenewAsPrimary`
      passes `[]` at both calls (R (3) passes the mark's anchors at the second).
+- **Session 36 (2026-12-13): R (3) started: the KV law. FOUND: an anchor's certificate does not say its prefix is
+  committed.**
+  1. **`revokedK_of_logRevoked` (GrantFresh; Session 34, 4, with one correction; untrusted, #92 7658355232).** At the
+     revocable mode, `id ∈ logRevokedIds γk Q` gives `kvInv γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ Q ={⊤}=∗ ⌜γk.au =
+     true⌝ ∨ revokedK γk id`. **Correction:** not `revokedK` alone: `gsInvK`'s admission is `⌜γk.au = true⌝ ∨ revokedK`
+     (auth on admits a revoke with no evidence), so the law gives what the admission holds. R (5) then needs `γk.au =
+     false` at the keep-alive's not-found site (the stream entry is the auth-off table's, ledger "2026-12-12
+     keepAliveOnce chain", E2; to check there), or `leaseEndedK` must take the disjunct. Proof: the requested lower
+     bound through `Q` (`srvReqLogLb_of_rlogLb`) has `Q`'s grant ids (`logRevGrantIds_eqv`, new, through
+     `logRevGrantIds_opsOf`: a filler or empty `ConfChangeV2` has no data, `entryRevGrantId_noData`) and table
+     (`kvModel_eqv`); it is a prefix of the invariant's requested log `L`, whose grant ids are distinct
+     (`kvGrantDepM_nodup`), so `id` is not granted again past it and stays out of the table (`kvLeases_out_append`):
+     `id ∈ logRevokedIds γk L`, whose admission `gsInvK_revoked` (new) reads. New: `leGrantId`, `entryRevGrantId_toLE`,
+     `logRevGrantIds_opsOf`, `logRevGrantIds_eqv`, `gsInvK_revoked`, `revokedK_of_logRevoked`. Nothing uses them yet.
+  2. **FOUND (blocks `leaseRenewAsPrimary`'s not-found arm as designed).** Both arms of `Renew`'s evidence end at a
+     certified anchor (`ltGone`'s last `x`; `ltRevAnc`'s `y` and `x`), and the use reads its domain at the committed
+     prefix through its index `x.a` (`/shared/tmp/lease-lt-design.md`, "The use": the case `x.a ≥ c`; `ltRevAnc`'s `id ∈
+     y.D` and `id ∉ x.D` both). But the server's certificate `ltPsi γr (a, D)` is only `□ ∀ P, srvRLogLb γr.raft P -∗
+     ⌜ai0 + |P| = a⌝ -∗ …`: it says nothing if no committed prefix through `a` is known, and nothing else gives one
+     (`ltMark` and `ltDomAt` are universal too; the design's "its prefix is committed" was not put in the text).
+     **Proposal (untrusted, an implementation choice):** `ltPsi γr (a, D)` gains `∃ P0, srvRLogLb γr.raft P0 ∗ ⌜ai0 +
+     |P0| = a⌝`. Sites: `srvLtEv_ltPsi` (`srvLtEv` has its `P0` already), `ltPsi_restart` (its `A`, in hand),
+     `ltPsi_start` (needs `srvRLogLb γr.raft []`: a premise, from the raft log's invariant at its callers `NewServer`,
+     `NewServerLent`, `BuildAlloc`, `ServerOn`), and the readers that unfold it (`AppliedOn` 246, `BuildAlloc` 343,
+     `SnapApplyWalk` 872: they drop the new conjunct). No axiom's text names `ltPsi`; the fingerprints of the axioms
+     that reach `srvAppliedBodyM` move again (pre side, Session 33's 7). Then `leaseRenewAsPrimary.spec`'s not-found
+     arm `+ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id)` by the design's case split and (1).
