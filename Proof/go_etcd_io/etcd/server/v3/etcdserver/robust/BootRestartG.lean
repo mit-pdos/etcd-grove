@@ -610,7 +610,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D (some i0) ∗
       -- (claim tie step 4) the apply thread's half of the backend's claim ghost (`bootOkRK`'s `Hck`)
       dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
-      srvRestartDirs cfg.DataDir' ⊢
+      ⌜cfg.DataDir'.length < 2 ^ 60⌝ ⊢
     |={⊤}=> bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
   subst hUb
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
@@ -857,7 +857,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     iframe Htok
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
-  icases bootFs.restartDir_of_probe _ $$ [Hdprobe Hab1] with ⟨HrDd, Hab1⟩
+  icases bootFs.restartDir_of_probe _ $$ [Hdprobe Hab1] with ⟨-, Hab1⟩
   · iframe Hdprobe Hab1
   wp_auto
   -- (3) `TouchDirAll(cfg.MemberDir())`
@@ -866,7 +866,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   wp_apply (bootFs.restartDir_touch hC.hTouch (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
     as %terr Ht
   · iframe Hmd; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmprobe, Hab2⟩)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmprobe, -⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -1137,7 +1137,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   wp_apply hClusT $$ [Hmprobe Hbw Hmp] as %c %cerr ⟨Hbw, Hmp, Hc⟩
   · iframe Hmprobe Hbw Hmp; try iframe #
     ipureintro; exact ⟨Hlen, Hwne⟩
-  icases Hc with (%Hne | ⟨%Heq, Hmprobe, %bc, Hc, %Hbc, Hcb⟩)
+  icases Hc with (%Hne | ⟨%Heq, -, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
       cases cerr with
       | nil => exact absurd rfl Hne
@@ -1297,10 +1297,6 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     exact v3ConfStateIs_of_keys D (backend.rbData d.P D) (membersDecode_rbData_of_image d HI)
       (rbData_members d D) keys Hkeys Hknd
   icases bootRaftBuiltR_fresh M _ _ _ _ _ $$ HMc Hraft with ⟨%hM, HMc, Hraft⟩
-  icases bootFs.restartDir_of_probe _ $$ [Hmprobe Hab2] with ⟨HrDm, -⟩
-  · iframe Hmprobe Hab2
-  ihave HrDirs : srvRestartDirs (GF := GF) cfg.DataDir' $$ [HrDd HrDm]
-  · iunfold srvRestartDirs; iframe HrDd HrDm
   -- the open WAL from the handle step's result, the area's share rebuilt at it
   ihave HPW := hPostW w $$ HPW
   iunfold bootWalPostG at HPW
@@ -1311,11 +1307,13 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps h i0
     hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMemAt_dir γ.boot L ps _ dir Hst Hlog Hpsnd Hdir)
     (memBootUrls_dir ps γ.boot dir Hlog Hdir) rfl Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
+    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew Hck; iframe Hss
     isplitr
     · iexact HprtOk
-    iexists qp; iexact Harea
+    isplitl [Harea]
+    · iexists qp; iexact Harea
+    ipureintro; exact Hlen
   imod Hok
   imodintro
   iapply HΦ
@@ -1511,7 +1509,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     iframe Htok
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
-  icases bootFs.restartDir_of_probe _ $$ [Hdprobe Hab1] with ⟨HrDd, Hab1⟩
+  icases bootFs.restartDir_of_probe _ $$ [Hdprobe Hab1] with ⟨-, Hab1⟩
   · iframe Hdprobe Hab1
   wp_auto
   -- (3) `TouchDirAll(cfg.MemberDir())`
@@ -1520,7 +1518,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   wp_apply (bootFs.restartDir_touch hC.hTouch (path.joinModel [cfg.DataDir', go!"member"]) cfg.Logger') $$ [Hmd]
     as %terr Ht
   · iframe Hmd; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmprobe, Hab2⟩)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hmprobe, -⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -1791,7 +1789,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   wp_apply hClusT $$ [Hmprobe Hbw Hmp] as %c %cerr ⟨Hbw, Hmp, Hc⟩
   · iframe Hmprobe Hbw Hmp; try iframe #
     ipureintro; exact ⟨Hlen, Hwne⟩
-  icases Hc with (%Hne | ⟨%Heq, Hmprobe, %bc, Hc, %Hbc, Hcb⟩)
+  icases Hc with (%Hne | ⟨%Heq, -, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
       cases cerr with
       | nil => exact absurd rfl Hne
@@ -1949,10 +1947,6 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     exact v3ConfStateIs_of_keys Ds (backend.rbData d.P Ds) (membersDecode_rbData_of_image d HI)
       (rbData_members d Ds) keys Hkeys Hknd
   icases bootRaftBuiltR_fresh M _ _ _ _ _ $$ HMc Hraft with ⟨%hM, HMc, Hraft⟩
-  icases bootFs.restartDir_of_probe _ $$ [Hmprobe Hab2] with ⟨HrDm, -⟩
-  · iframe Hmprobe Hab2
-  ihave HrDirs : srvRestartDirs (GF := GF) cfg.DataDir' $$ [HrDd HrDm]
-  · iunfold srvRestartDirs; iframe HrDd HrDm
   -- the open WAL from the handle step's result, the area's share rebuilt at it
   ihave HPW := hPostW w $$ HPW
   iunfold bootWalPostG at HPW
@@ -1976,11 +1970,13 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps h i1
     hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort' hdir'
     (memUrls_dir_of_sorted _ _ dir hsort' hdir') (by rw [Hmfull]; funext k; exact Hst k) Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
+    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew Hck; iframe Hss
     isplitr
     · iexact HprtOk
-    iexists qp; iexact Harea
+    isplitl [Harea]
+    · iexists qp; iexact Harea
+    ipureintro; exact Hlen
   imod Hok
   imodintro
   iapply HΦ
