@@ -105,7 +105,8 @@ place of `snapHeld … D (monoNatAuthOwn γt 1 nt)` and `snapDirInvH … img (sn
 place of `bPath`; the old backend's stop channels at the crash mode
 `srvStopChansM (some i0)`; post: `srvSnapAppliedCrash` (the new backend at the crash mode at its inode, the path's
 share, the store's ticket `S.Tk` back at the image's index) in place of `srvSnapAppliedM`. -/
-abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) : Prop :=
+abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
   -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
   receiptBound GF ≤ 2 ^ 60 →
   match lent with
@@ -451,7 +452,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (the lease-expiry plan's S2–S4, Probe 4, DRAFT 2026-11-05) the applied log after an empty
         -- prefix (`applyAll`'s raft names) and the KV names' lease mode the environment's
         -- (`srvSnapRO`'s): what the granting walk's table lemmas take (`ImageLeases.lean`)
-        (hpre0 : γr.raft.pre = []) (hlmk : E.lm = γr.kv.lm)
+        (hpre0 : γr.raft.pre = []) (hstart : γr.raft.ai0 = W64 0) (hlmk : E.lm = γr.kv.lm)
         -- (F9) a mode the server runs in (the convention: `EtcdServer__apply.lean:44`), and the image's
         -- auth facts by it (`off`: lean's `hauthb`; `on`: `snapRecv_imageOn`'s), in place of `hoff`
         (hany : E.authMode ≠ .any) (hauthI : snapAuthImgM E.authMode γr d.P D A A')
@@ -470,7 +471,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
            -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
            □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-           isServerM s γ ci TM E ρ γr ∗
+           isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) ∗
            taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
            -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
            -- above the snapshot's index (what `Release` takes)
@@ -580,7 +581,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl (links γr k0 ρ.lw) ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q L.Own L.Cb }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a
