@@ -138,7 +138,11 @@ theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (h
   iunfold raftLeaseRenew
   iintro %ci %tok %cd %id %n %m %oτ0 !> %Φ ⟨⟨HRD, Htok, Hlg, Hrr⟩, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub,
     #Hllb, #Hτ⟩ HΦ
-  wp_apply (hRn s E ρ γr γl ci cd tok id n m oτ0) $$ [HRD Htok Hlg Hrr Hetok]
+  -- (#90 keepAliveOnce E1) no grant witness through the contract yet (`none`; `kaUp` would carry it)
+  ihave #HPg0 : iprop(□ (∀ Pg : List EntryModel, ⌜(none : Option (List EntryModel)) = some Pg⌝ -∗
+      ⌜γr.kv.lm = .revocable⌝ -∗ srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝)) $$ []
+  · imodintro; iintro %Pg %h; cases h
+  wp_apply (hRn s E ρ γr γl ci cd tok id n m oτ0 none) $$ [HRD Htok Hlg Hrr Hetok]
     as %ttl %err ⟨HRD, Htok, Hetok, Hlg, Hrr, Hans⟩
   · iframe; iframe #; ipureintro; exact ⟨hT, hρ⟩
   iapply HΦ

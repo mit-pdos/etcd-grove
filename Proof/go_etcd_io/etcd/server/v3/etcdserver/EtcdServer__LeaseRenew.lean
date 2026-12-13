@@ -436,14 +436,14 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
   -- (lease timing S5 stage B, 2026-12-06) the fork's `leaseRenewAsPrimary(ctx, id)`, at the span's
   -- weak context: `Renew` within the primary's acknowledgement window, its errors `Renew`'s
   -- (#90 keepAliveOnce) at the caller's send time `oτ0`
-  -- (#90 keepAliveOnce R (4)) no grant witness yet (`none`, until `KaReqM`'s E1 ghost reaches `LeaseRenew`)
-  wp_apply (hRAP s E γr γl rv.electionTicks rv.tickMs true ctx1 cd id oτ0 _ none) $$ [Htok Hrrd Hetok]
+  -- (#90 keepAliveOnce E1) the caller's grant witness `oPg`
+  wp_apply (hRAP s E γr γl rv.electionTicks rv.tickMs true ctx1 cd id oτ0 _ oPg) $$ [Htok Hrrd Hetok]
     as %ttl %rerr ⟨Hlc, Hrrd, Htok, Hre⟩
   · iframe #; iframe Htok Hrrd
     rw [show leaseCtx (GF := GF) true ctx1 cd =
       iprop(srvCtxWeak ctx1 cd ∗ v3rpc.ctxCauseOk ctx1 ∗ levelTok v3rpc.ctxErrLvl) from rfl]
     iframe Hetok; iframe #
-    iintro %Pg %hPg; cases hPg
+    try iexact HPg
   ihave Hlc := (show leaseCtx (GF := GF) true ctx1 cd ⊢
       iprop(srvCtxWeak ctx1 cd ∗ v3rpc.ctxCauseOk ctx1 ∗ levelTok v3rpc.ctxErrLvl) by
     first | (rw [leaseCtx_true]; done) | (rw [leaseCtx_true]; exact .rfl)) $$ Hlc
@@ -511,9 +511,9 @@ theorem EtcdServer.LeaseRenew.wp_proof
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr γl ctx cd tok id n m oτ0
+  intro s E ρ γr γl ctx cd tok id n m oτ0 oPg
   wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
-    Htok, Hlgr, Hrrd, %Hbound, #Hprt, %Hρ, #Hτ⟩
+    Htok, Hlgr, Hrrd, %Hbound, #Hprt, %Hρ, #Hτ, #HPg⟩
   have hkv : ρ.kv = γr.kv := by simp only [ReqNames.kv, Hρ]
   ihave #HpoolB := lease.lessorRdPoolB_intro γl Hbound $$ Hpool
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)

@@ -40659,3 +40659,37 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `x.a ∈ [xm.a, a]` and the mark's constancy makes `id ∉ xm.D`, then at `Pg` (`c ∈ [xm.a, a]`) `id ∈ logRevokedIds
      Pg`; both by `revokedK_of_logRevoked`. The first `Renew`'s not-found answer is never returned: `errors.Is` gives
      `true` on it (its second conjunct), so the `false` branch's arm is absurd.
+- **Session 42 (2026-12-13): E1's grant witness `KaReqM.oPg`; `LeaseRenew` takes `oPg`; FOUND: two gaps before
+  `leaseKeepAlive`'s not-found `sorry` can go (untrusted but E1's fingerprint, approved #84 7640300307).**
+  1. **E1 (as approved).** `KaReqM` gains the ghost field `oPg : Option (List EntryModel)` (not on the wire, as `oτ`;
+     `LeaseKeepAliveMsg.lean` imports `InvRaftpb` for `EntryModel`), its countable encode `(id, nb, mb, oτ, oPg)`; the
+     three literals at `none`: `PerTypeLeaseKeepAlive` (the type's witness), `lessor.sendKeepAliveLoop`'s request,
+     `InvLessor.kaUpZero` (`Up j ⟨id, 0, 0, none, none⟩`). The axiom `pbLeaseKeepAliveRequestT_reg`'s text is
+     unchanged; its model is widened by the free ghost coordinate (its fingerprint moves: the approved move).
+  2. **`EtcdServer.LeaseRenew.spec`** takes a last binder `oPg` and the pre `□ (∀ Pg, ⌜oPg = some Pg⌝ -∗
+     ⌜γr.kv.lm = .revocable⌝ -∗ srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝)`, passed to
+     `leaseRenewAsPrimary` on the leader (its pre verbatim). `raftLeaseRenew_of_server` passes `none` (gap (a)). Its
+     posts are unchanged: the not-found arm of `leaseRenewAsPrimary` is still dropped (gap (b)).
+  3. **FOUND, gap (a): `kaUp` cannot carry the witness yet.** `kaUp E γl j q` (and `kaUpOk`, the two
+     `LeaseServer.LeaseKeepAlive` specs' `Up` law) has no raft names: the witness's validity is `srvRLogLb γr.raft Pg`,
+     so `kaUp`/`kaUpOk`/`raftLeaseRenew` need the server's `ServerRaftNames` (and `γk.lm`) as a parameter, which ripples
+     to `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec`, `raftLeaseRenew_of_server`/`_server`, `ClientPortTable` and
+     the grpc registration that instantiates them (`InvGrpcStart`'s sreg): all untrusted (specs of proved functions), pre
+     side. Then `kaUp` gains `□ ∀ Pg, ⌜q.oPg = some Pg⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ srvRLogLb γrr Pg ∗ ⌜q.id ∈
+     logRevGrantIds γk.lm Pg⌝` (`kaUpZero`'s `none` meets it by `cases`) and the handler passes `q.oPg`.
+  4. **FOUND, gap (b): `renewAns`/`LeaseRenew.spec`'s error arm carries no not-found evidence, and adding it needs a
+     non-match proof at every other error return.** The handler's not-found arm is `errors.Is(err,
+     lease.ErrLeaseNotFound) = true` on an error `LeaseRenew` returned; `LeaseRenew`'s error arm is `⌜err ≠ nil⌝ ∗
+     applyErrIs err` only. A form the consumer can use: `… ∗ (⌜oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ (⌜γk.au = true⌝ ∨
+     revokedK γk id) ∨ leasehttp.notLeaseNotFound err)` (the handler's `true` branch refutes the right disjunct as
+     `LeaseRenew` does for `RenewHTTP`'s errors). Its producer then needs `notLeaseNotFound` at each error return of
+     `LeaseRenew`: `ErrNotPrimary` (`ensureLeadership` false), `waitAppliedIndex`'s errors (leader, twice),
+     `checkLeaseRenew`'s (leader, forwarded; auth errors: with `au = false` the left disjunct is false, so either the
+     spec says they need auth on, or their cells), `waitLeader`'s, the context switch's `ErrTimeout`/`ErrCanceled`
+     (four sites); only `errStr_notLeaseNotFound` (message cells, `errVarCell`) exists, and the `etcdserver`
+     `errVarLeaf` facts carry no cell. The leader's `ErrLeaseNotFound` return (`renew_ret Hre'`, `b = false`) has
+     `leaseRenewAsPrimary`'s arm. The forwarded `ErrLeaseNotFound` (`RenewHTTP`'s 404, `errors.Is` true) has none: the
+     leader's `LeaseHandler` renews with `oPg = none` (no request), so it is R2's (a marked `sorry` in `LeaseRenew`'s
+     forwarded arm, beside the existing one), unless the handler's answer gains it.
+  5. So `leaseKeepAlive`'s not-found `sorry` stays (not moved): closing it needs (a) and (b). Untrusted both; no axiom's
+     text changes.

@@ -65,11 +65,14 @@ and returns `ErrCanceled`.
 (#90 keepAliveOnce, ledger "2026-12-12 keepAliveOnce chain", coordinator-E #84 7640300307) The caller's send time
 `oτ0` (`lease.realTimeLbX oτ0`: real time has reached it), and the read names the request names' (`ρ.rd = γr`); on
 `nil`, a positive TTL and, in the revocable mode, under S3, the lease valid until `promiseUntilK τ0 ttl` at the send
-time (`leaseRenewAsPrimary`'s promise on the leader; `RenewHTTP`'s on a follower, R2). -/
+time (`leaseRenewAsPrimary`'s promise on the leader; `RenewHTTP`'s on a follower, R2). (#90 keepAliveOnce E1) The
+caller's grant witness `oPg` (a keep-alive request's `KaReqM.oPg`), passed to `leaseRenewAsPrimary` on the leader: in
+the revocable mode, a committed prefix of the raft log granting `id`. -/
 abbrev EtcdServer.LeaseRenew.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (id : w64) (n m : Nat) (oτ0 : Option Nat),
+    (tok : Option GoString) (id : w64) (n m : Nat) (oτ0 : Option Nat)
+    (oPg : Option (List EntryModel)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
       srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ auth.authPubLbM E.authMode n ∗
@@ -77,7 +80,9 @@ abbrev EtcdServer.LeaseRenew.spec : Prop :=
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       http.netCtxOkC ctx ∗ v3rpc.ctxCauseOk ctx ∗ E.RD ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
       srvLgReader s ∗ srvReadReader s γr ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      srvPeerRt s ∗ ⌜ρ.rd = γr⌝ ∗ lease.realTimeLbX oτ0 }}
+      srvPeerRt s ∗ ⌜ρ.rd = γr⌝ ∗ lease.realTimeLbX oτ0 ∗
+      □ (∀ Pg : List EntryModel, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+        srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseRenew"))
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); E.RD ∗
