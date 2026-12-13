@@ -67,8 +67,8 @@ theorem walStart_boot0 (hPre : AbsDiskGpreS GF) (L : GooseLocalGS GF) (C : WalCo
     iframe H0
     ipureintro
     intro dir d hd; simp [walBoot0St] at hd
-  imod walGhost_init hPre R (walBoot0St r) (walKeysInArea_boot0 r) ∅ ∅ $$ Hst with
-    ⟨%W, %hWR, Hg, Hown, HIq, #Hp, Hu, Hc, Hcr, Ht, Hpk, Hdk, Hcp, Hpo, Hnm, Hnw, Hnwf, Hla, Hta, #_Hcl, Hpre, Hpz⟩
+  imod walGhost_init hPre R (walBoot0St r) (walKeysInArea_boot0 r) ∅ ∅ (fun d h => absurd h (GMap.not_elem_of_empty d)) ∅ $$ Hst with
+    ⟨%W, %hWR, Hg, Hown, HIq, #Hp, Hu, Hc, Hcr, Ht, Hpk, Hdk, Hcp, Hpo, Hnm, Hnw, Hnwf, Hla, Hta, #_Hcl, #_Htb, Hpre, Hpz⟩
   imodintro
   iexists W
   isplitr
@@ -84,7 +84,8 @@ theorem walStart_boot0 (hPre : AbsDiskGpreS GF) (L : GooseLocalGS GF) (C : WalCo
   iexists ∅, [], (fun _ => none)
   iframe Hg Hcr Ht Hpk Hdk Hcp Hpo Hnm Hnw Hnwf Hla
   isplitl [Hta]
-  · iexists ∅; iframe Hta; ipureintro; intro d hd; exact absurd hd (GMap.not_elem_of_empty d)
+  · iexists ∅, ∅; iframe Hta; ipureintro
+    exact ⟨fun d hd => absurd hd (GMap.not_elem_of_empty d), fun d hd => absurd hd (GMap.not_elem_of_empty d)⟩
   isplitl [Hpre Hpz]
   · unfold walPreRes
     isplitl [Hpre]

@@ -517,13 +517,16 @@ theorem syncLay_anyE {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
     have hz0 : lay.z0 = lay.wr := by rw [ht.1, htail]
     have hwb : lay.wr ≤ g0.bs.length := (habs.lastWin g0 hg0).2.2.2.1
     have e2 : (syncTail g0).bs.map (·.1) = g0.bs.map (·.1) := by simp [syncTail, durB]
-    have hT0 := hh g0 hg0
+    have hT0 := TornAt.of_take (t := g0.om.lo) (by rw [← List.map_take]; exact hh g0 hg0)
     have hTH : TornHandle C Mr d (syncLayP lay pre g0) := by
       intro g' hg'
       have e : g' = syncTail g0 := by simp [syncLayP, syncLay] at hg'; exact hg'.symm
       subst e
-      show TornAt _ ((syncTail g0).bs.map (·.1)) lay.z0 _
-      rw [e2]; exact hT0
+      have hsz : (syncTail g0).om.lo = (syncTail g0).bs.length := by
+        simp only [syncTail, OsMeta.synced, List.length_map]
+        exact (habs.metas g0 (by rw [hs]; simp)).1
+      show TornAt _ (((syncTail g0).bs.take (syncTail g0).om.lo).map (·.1)) lay.z0 _
+      rw [hsz, List.take_length, e2]; exact hT0
     refine ⟨⟨ht.1, ?_⟩, hTH⟩
     show TornAt C (syncLayP lay pre g0).old lay.z0 _
     rw [hz0] at hT0 ⊢

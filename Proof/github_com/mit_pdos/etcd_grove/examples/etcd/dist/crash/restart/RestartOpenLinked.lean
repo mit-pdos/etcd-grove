@@ -43,14 +43,24 @@ theorem restart_wal_open
     walR.open.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg) cfg := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro γw γf sp dq so hnf
+  intro γw γf sp dq so nr hnf
+  -- (I-S; ledger "T3 restart consumer", "The open's flag") the non-return arm: m1's `NR` is `False` until the torn
+  -- flag lands (its real proof is `ReadAll` at `Pt := nr = false ∧ newest`), so the arm is refuted before the call
+  cases nr
+  case true =>
+    iintro %Φ ⟨-, -, -, -, -, Hn⟩ -
+    simp only [↓reduceIte]
+    iunfold ImgR.NRB at Hn
+    icases Hn with ⟨%w0, -, HF⟩
+    simp only [member, ImgR.ofParts]
+    iexfalso; iexact HF
   simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, seamWI, codeW]
   let sd := bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf
   letI : ∀ x, Timeless (sd x) := by
     intro x
     unfold sd bkImage.srvSnapSd snapSaved
     infer_instance
-  iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, ⟨Hc, Hpend, %Hs, %S, %γb, %xc, #Hhist, Hnz, #Himg, #Hbind, -, #Hconvert, -, %g, #Hsd⟩, #Hor⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, ⟨Hc, Hpend, %Hs, %S, %γb, %xc, #Hhist, Hnz, #Himg, #Hbind, -, #Hconvert, -, %g, #Hsd⟩, #Hor, -⟩ HΦ
   wp_apply (walKeepR_open (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
       raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked
       srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked

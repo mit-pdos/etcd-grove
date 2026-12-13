@@ -234,14 +234,18 @@ theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       · ipureintro
         refine ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', ?_, ?_, ?_⟩
         rotate_left
-        · intro k tx hk hb ht _ g hg
-          obtain ⟨hwS, hT⟩ := hTF k tx hk hb
+        · -- the handle below `lo`: the announce lowered `lo` to `min lo tg` (`rzMeta_lo`), the landing keeps it
+          intro k tx hk hb _ hth0 g hg
           simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or] at hg ⊢
           cases hg
+          have h0 := hth0 (rzSeg g0' true tg n) (by rw [hs']; simp)
+          rw [List.map_take, rzSeg_vals, hg0bs] at h0
+          simp only [rzSeg, rzMeta_lo, hg0om] at h0
+          have hlo : (rsPostK true true m0 tg tg n (bs0.drop (min m0.size tg))).lo = min m0.lo tg := by
+            simp [rsPostK, rsPost, OsMeta.announce]
           rw [e1]; dsimp only
-          rw [hmin, ht.1, ← tailStream_eq, ← hcuts]
-          rw [hH, hmd] at hwS hT; rw [← hwS]
-          exact hT
+          rw [hlo, hmin, List.map_take, List.map_take, List.take_take, Nat.min_eq_left (Nat.min_le_right _ _)]
+          exact h0
         · -- a hard stop's handle is not torn, but the bit's bytes below `tg` are (F12 (D1), design C)
           intro k tx hk hb hth _ hhh
           exfalso

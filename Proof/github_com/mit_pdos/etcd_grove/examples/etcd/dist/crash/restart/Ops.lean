@@ -192,11 +192,13 @@ abbrev walR.Unsaved.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.S
 `recR`, and of the **newest** pair `s` (`walNewestPair`, `recoverSnapshot`'s `newestSnapshotEntry`, the only record Go
 uses) the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's base, at the
 certificates `sdAt` names), or, on a torn WAL, the bound `s.1 ≤ m` by the opened backend's index `m` (the data side's
-D1 turns it into `SD` with its floor `γf`; ledger 2026-12-12 "VSE (V1)"). `m` is a value: the pre has the backend's
-boot-window meta reads at it (`bootMetaAt`, what the torn law reads), not the data store's ghost. An error is returned
-by `recoverSnapshot` and `bootstrap` (an exit arm). The handle back. -/
+D1 turns it into `SD` with its floor `γf`; ledger 2026-12-12 "VSE (V1)"), or, torn, the bare saved fact `Sv s.1` (the
+member's `snapSaved` of its snapshot directory: its `.snap.db` saved, with no receipt; ledger 2026-12-13 "W06's VSE torn
+arm widened by the bare saved fact": the recovery's take needs only it, `bornOpen_savedAbove`). `m` is a value: the pre
+has the backend's boot-window meta reads at it (`bootMetaAt`, what the torn law reads), not the data store's ghost. An
+error is returned by `recoverSnapshot` and `bootstrap` (an exit arm). The handle back. -/
 abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Sv : w64 → IProp GF) : Prop :=
   ∀ (γw γd γf : GName) (m : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
       W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗
@@ -212,7 +214,7 @@ abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
           (⌜walNewestPair l = none⌝ ∨
             ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
               (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
-               □ W.tornR γw ∗ ⌜uint.nat s.1 ≤ uint.nat m⌝))) }}
+               □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1)))) }}
 
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` at an image** (I-W; `bootstrap.go:107`): no error arm (the store's
 no-error premise, `Fs.FsNoErr`/`FsNoErrOn`, coordinator 2026-12-11 for raftcrash's F3); the handle back. -/
@@ -228,18 +230,22 @@ at `hard = false`, which raftcrash's realization applies to the keep's files): f
 argument `sp` holding `so` whose `(index, term)` is zero (`nil`: no valid record) or one of the WAL's valid records
 (`recoverSnapshot`'s newest, `bootstrap.go:536-545`), it returns the open WAL `WO` at `w`, the read-back `readR`, and
 the snapshot argument back. `Open`'s, `ReadAll`'s (after `Repair`), `Repair`'s and `RecordSnapshotDrop`'s failures are
-`Fatal` (`AngelicExit`): no arm. `cfg.UnsafeNoFsync` is false (R8, the deployment's configuration). -/
+`Fatal` (`AngelicExit`): no arm. `cfg.UnsafeNoFsync` is false (R8, the deployment's configuration). The flag `nr`
+(I-S; ledger "T3 restart consumer", "The open's flag"): at `nr = true` the caller holds the non-return witness
+`ImgR.NRB` at the generation's boot pin, and the open does not return (`⌜nr = false⌝` in the post): `ReadAll` at a torn
+incarnation fails. -/
 abbrev walR.open.spec (R : ImgR GF) (W : RestartWI GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γw γf : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC),
+  ∀ (γw γf : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC) (nr : Bool),
   cfg.UnsafeNoFsync' = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       snapOptCC sp dq so ∗ R.CodeW hG.goose_localGS γw γf ∗
-      □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) }}
+      □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
+      (if nr then ImgR.NRB R hG.goose_localGS γf else True) }}
     (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
   {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
       RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
-      ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
+      ⌜sp' = sp⌝ ∗ ⌜nr = false⌝ ∗ snapOptCC sp dq so ∗
       ∃ md : Robust.WalMeta, W.WO γw w (snapPairOf (so.map SnapC.model)) md ∗ W.readR γw w hp esl mp md }}
 
 /-- **`bwal.w.Close()` on the catch-up's error path** (I-W; `bootstrap.go:707`): the open WAL closed; `bootstrap`
@@ -383,7 +389,7 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
           -- the certificate, the store's record at the index, and the pre-`SetRaftTerm` meta-read observation
           -- (W68 2026-12-12: `realBRAt` is borrowed from `bootBackendRowsRX ∗ bootBackendNewIn` inside
           -- `walFromSnapR_wp` and returned intact, never duplicated beside `bootBackendNewIn`'s `bOpen 1`)
-          □ RestartTmp.dbCert γ r Dn ∗ (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j) ∗
+          □ RestartTmp.dbCert γ r Dn ∗ (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ∗
           □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
           bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗
           -- the image facts `bootContractRC` states, at the open index and the stopped incarnation's names (kveq's
