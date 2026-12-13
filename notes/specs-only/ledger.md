@@ -51364,3 +51364,28 @@ the trivial ones take `openPreR_of_openPre`.
   invariant definition.
 - **Evidence:** the scratch module (rule 1) compiling (i) this carry, (ii) the post-handoff crash keeping the
   cross-generation record from it, and (iii) the torn arm's consumer: `/shared/tmp/zeldovich-proving-3/wal/WI2c.lean`.
+
+## 2026-12-13 — the fresh WAL's crash law reaches `member`'s `RestW` (`savedBootR`) through a named `walBootFirst` carry (WAL lead 8)
+
+- **Spec:** new `walKeep_crashKBF.law` (`m1/WalCrashBF.lean`); `walU_lentImg_rest0` (`m1/WalULentImg0.lean`) follows WAL
+  lead 1's carry (its callback takes `walHistCertsK` and the frozen bound, and it takes `id νk`).
+- **Defect:** `walKeep_crashK_img0`'s next-generation state carries only `walP1Cut walSnapHistR` (T1 lead 22), from which
+  `member`'s `RestW` conjunct `savedBootR c.γ.cl id w` is not provable: nothing in the crash callback's bundle ties a
+  written cut's commit to `bootLen` (lead 22's `hfloor`). The bundle lacks the history's `walBootFirst` (the first
+  write is the boot `Save`), which `rnDurInvK` does not carry yet.
+- **Change (coordinator's ruling #92 7673737421; codex-1's shape #92 7673772814):** `walKeep_crashKBF.law` is
+  `walKeep_crashK`'s statement with `⌜walBootFirst γn.cl.bootLen Hs⌝` beside `walHistCertsK` in `hRest`'s bundle, at
+  `hG := ⟨G, atCtx L⟩`. **Moved**, producer codex-1: once `rnDurInvK`'s history row carries `walBootFirst`,
+  `rnDurK_crashW.law`'s callback and `walKeep_crashK`'s `hRest` take it and `walKeep_crashK` proves the law. Over it,
+  `walU_lentImg_restBF` gives `walRestW ∗ ⌜savedBootR γn.cl id w⌝` at every kept cut (`walP1_cutRest_cb`: a blank cut has
+  no contents, a written one has the floor), and `walKeep_crashK_imgBF` the keep's crash law with it. The gate's
+  `P1Iface` is untouched (ruling: not instantiated); lead 22's `WalP1GateReal` (the gate-form `walP1Crash.spec`) is not
+  merged.
+- **Polarity:** a hypothesis (negative position) of `walKeep_crashK_imgBF` and of the rule-1 scratch only; nothing in
+  theorem A's or `etcd_robust.spec`'s closure imports `WalCrashBF`. Untrusted.
+- **Refutability:** the law claims `walBootFirst bootLen` of every kit history at `γn`, including a restarted kit's. It
+  holds only if the restart's history keeps the first-write evidence (a restarted generation's history begins with the
+  crashed cut, `walBootFirst_take`, and a blank cut's restart must again first write the boot `Save`). That carry (through
+  `RestW`, `walRestartHist`/the drop record, into the reallocation) is the open half of codex-1's producer.
+- **Evidence:** `scratch/l8/ConvFreshCrashBF.lean` (rule 1): `ImgR.walCrash` at `member c d bl i (pinInputs a)` from
+  `walKeep_crashK_imgBF`, no `hfloor`.
