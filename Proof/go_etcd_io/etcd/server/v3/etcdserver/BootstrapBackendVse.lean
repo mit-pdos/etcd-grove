@@ -1196,6 +1196,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
     (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
+    (hRT0 : bootstrapBackend.metaRT0.law (GF := GF))
     (hRS : recoverSnapshot.specVse (GF := GF) (hG := hG) cfg (fun b => iprop(WPre ∗ XE b)) WPost PostEmpty
       PostPair Tk)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
@@ -1428,6 +1429,14 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
   ihave #HesPkgV2 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #HmSA := bootstrapBackend.metaSnap.rowsAt hMS cl γA hγrd Lk $$ [$HinvA $HesPkgV2]
+  -- (W68 lead 3) the RT0 observation of the opened backend, at the open (`bootstrapBackend.metaRT0.law`)
+  ihave #HrtA := hRT0 γA TRow.triv Lk $$ [$HinvA $HesPkgV2]
+  have hHrtAP : ciKeys (bootP (storage.openLimit cfg)) ∧ γA.ph.hkc = γB.hkc ∧ γA.ph.rs = γA.ci.rs :=
+    ⟨hciK, rfl, (by first | rfl | (rw [hγci]) | (show _ = γ0.ci.rs; rw [hγci]))⟩
+  ihave #HrtA := HrtA $$ %γB %(bootP (storage.openLimit cfg)) %hHrtAP HnB
+  ihave #HrtAx := HrtA
+  iunfold bootMetaAtRT0 at HrtAx
+  icases HrtAx with ⟨-, #HrtAx⟩
   ihave HslE : iprop((if beE then iprop(metaSlot γB (bootP (storage.openLimit cfg)) b ∗
       bootMetaAt γA γB (bootP (storage.openLimit cfg)) b (rsbBe b)) else iprop(True)) ∗
       (if beE then iprop(True) else metaSlot γB (bootP (storage.openLimit cfg)) b)) $$ [Hsl]
@@ -1460,7 +1469,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
       (Pr1' : BNames → GMap GoString BktData → IProp GF) (Hk1 : BNames → Data → IProp GF) =>
     metaIs D1 (p.1, metaTermOf D1) ∧ π1.m0 = (p.1, metaTermOf D1) ∧ π1.rk0 = metaRaftTermOf D1 ∧
-    π1.bP = bootP (storage.openLimit cfg) ∧
+    π1.bP = bootP (storage.openLimit cfg) ∧ π1.rs = γA.ci.rs ∧
     (∃ gxJ, W1 = (fun _ => mvcc.api.mvccW gxJ) ∧
       K1 = iprop(mvcc.api.mvccWReg gxJ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf D1)))) ∧
     R1 = RecPost p.1 D1 ∧
@@ -1625,7 +1634,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         (fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))), HkJ
       isplitr
       · ipureintro
-        exact ⟨rfl, hfrR.1, hfrR.2, hmJ, rfl, rfl, rfl, ⟨gxJ, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hHkJ⟩
+        exact ⟨rfl, hfrR.1, hfrR.2, hmJ, rfl, rfl, rfl, (by first | rfl | (rw [hγci]) | (show _ = γ0.ci.rs; rw [hγci])), ⟨gxJ, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hHkJ⟩
       iintro HslE'
       ihave HslotB : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HslE' HslN]
       · cases beE
@@ -1774,6 +1783,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         · iunfold bootMetaAt
           isplitr; · ipureintro; exact Hbq
           first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
+        isplitr
+        · iunfold bootMetaAtRT0
+          isplitr
+          · ipureintro; first | exact Hbq | rfl
+          first | iexact HrtAx | (imodintro; first | iexact HrtAx | (iExactEq HrtAx; rfl))
         isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
         isplitr; · iexact HmSA
         isplitr
@@ -1907,6 +1921,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           · iunfold bootMetaAt
             isplitr; · ipureintro; exact Hbq
             first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
+          isplitr
+          · iunfold bootMetaAtRT0
+            isplitr
+            · ipureintro; first | exact Hbq | rfl
+            first | iexact HrtAx | (imodintro; first | iexact HrtAx | (iExactEq HrtAx; rfl))
           isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr; · iexact HmSA
           isplitr
@@ -1994,6 +2013,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           · iunfold bootMetaAt
             isplitr; · ipureintro; exact Hbq
             first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
+          isplitr
+          · iunfold bootMetaAtRT0
+            isplitr
+            · ipureintro; first | exact Hbq | rfl
+            first | iexact HrtAx | (imodintro; first | iexact HrtAx | (iExactEq HrtAx; rfl))
           isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr; · iexact HmSA
           isplitr
@@ -2132,6 +2156,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
             · iunfold bootMetaAt
               isplitr; · ipureintro; exact Hbq
               first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
+            isplitr
+            · iunfold bootMetaAtRT0
+              isplitr
+              · ipureintro; first | exact Hbq | rfl
+              first | iexact HrtAx | (imodintro; first | iexact HrtAx | (iExactEq HrtAx; rfl))
             isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
             isplitr; · iexact HmSA
             isplitr
@@ -2149,7 +2178,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     · -- Recovery branch (`uint.Z m0.1 < uint.Z p.1`)
       icases Hr with ⟨%hlt, %πJ, %Dj, %WJ, %γdJ, %RJ, %KJ, %bm1, %Qc1, %Qo1, %Qr1, %Ir1, %Qm1, %PrJ, %HkJ,
         %hrec, -, HKJ, -, %is, %b2, %γB2, %i1, %Hbe', Hst, #Hregd, Hown, Hrt, HrN, #HhkN, HpathN, HRJ, #HbfN, Hren⟩
-      obtain ⟨hπJ1, hmJ, hπJm, hπJrk, hπJbP, ⟨gxJ, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, hIr1, hQm1, rfl, hHkJ⟩ := hrec
+      obtain ⟨hπJ1, hmJ, hπJm, hπJrk, hπJbP, hπJrs, ⟨gxJ, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, hIr1, hQm1, rfl, hHkJ⟩ := hrec
       subst hIr1 hQm1 Hbe'
       icases HKJ with ⟨HwReg2, #HprN⟩
       let γA2 := γA.withPh (futPhys πJ γB2)
@@ -2187,6 +2216,16 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       iunfold backend.newPostKMIn at HrN
       icases HrN with ⟨#HnBS2, #HnSC2, ⟨Ho2, Hwb2a⟩, HnV2, HnH2, HnRB2, HnRd2, HnDl2, HnFk2, HnSr2, HnTok2, HnOk2⟩
       ihave #HnB2 := backend.isBackendS_isBackend _ _ _ _ _ _ _ (Pr1 γA2) $$ HnBS2
+      ihave #HrtA2 := hRT0 γA2 TRow.triv Lk $$ [$HinvA2 $HesPkgV4]
+      have hHrtA2P : ciKeys (bootP (storage.openLimit cfg)) ∧ γA2.ph.hkc = γB2.hkc ∧ γA2.ph.rs = γA2.ci.rs :=
+        ⟨hciK, rfl, hπJrs⟩
+      ihave #HrtA2 := HrtA2 $$ %γB2 %(bootP (storage.openLimit cfg)) %hHrtA2P HnB2
+      ihave #HrtA2x := HrtA2
+      iunfold bootMetaAtRT0 at HrtA2x
+      icases HrtA2x with ⟨-, #HrtA2x⟩
+      ihave #HbmN' := HbmN
+      iunfold bootMetaAt at HbmN'
+      icases HbmN' with ⟨%HbqN, -⟩
       icases toks_take γB2.wb backend.wbInit (N + 7) (by omega) $$ Hwb2a with ⟨Hwb2a, HwbL2⟩
       icases toks_take γB2.wb _ 1 (by omega) $$ Hwb2a with ⟨-, Hwb1N⟩
       icases (backend.bOpen_one_pool γB2).1 $$ Ho2 with ⟨Hoh2, Hop2, Hos2⟩
@@ -2250,6 +2289,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
             isplitl [Hsl]; · iExactEq Hsl; rfl
             iexact HbmN
           isplitr; · first | iexact HbmN | (iExactEq HbmN; rfl)
+          isplitr
+          · iunfold bootMetaAtRT0
+            isplitr
+            · ipureintro; first | exact HbqN | rfl
+            first | iexact HrtA2x | (imodintro; first | iexact HrtA2x | (iExactEq HrtA2x; rfl))
           isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, hπJbP, hγrd⟩
           isplitr; · iexact HmSA2
           isplitr
@@ -2389,6 +2433,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
               isplitl [Hsl]; · iExactEq Hsl; rfl
               iexact HbmN
             isplitr; · first | iexact HbmN | (iExactEq HbmN; rfl)
+            isplitr
+            · iunfold bootMetaAtRT0
+              isplitr
+              · ipureintro; first | exact HbqN | rfl
+              first | iexact HrtA2x | (imodintro; first | iexact HrtA2x | (iExactEq HrtA2x; rfl))
             isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, hπJbP, hγrd⟩
             isplitr; · iexact HmSA2
             isplitr

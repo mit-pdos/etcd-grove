@@ -72,7 +72,7 @@ theorem bootstrapBackend.wp_restartAtH_linked
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
     mvcc.api.mvccApi_mvccW_alloc_law_holds
-    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendExistHolds
+    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendMetaRT0 wp_bootstrapBackendExistHolds
     (recoverSnapshot.wp_hardLinked h_ConfState__String) backend.backend.wp_Size backend.backend.wp_SizeInUse
     go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
     backend.backend.wp_Close wp_syncBackendDir
@@ -140,7 +140,7 @@ theorem bootstrapBackend.wp_restartAtT_linked
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
     mvcc.api.mvccApi_mvccW_alloc_law_holds
-    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendExistHolds
+    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendMetaRT0 wp_bootstrapBackendExistHolds
     (recoverSnapshot.wp_tornLinked h_ConfState__String h_tornLaw γd img Rm) backend.backend.wp_Size
     backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate
     zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close wp_syncBackendDir
@@ -207,7 +207,7 @@ theorem bootstrapBackend.wp_restartAtT0_linked
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
     mvcc.api.mvccApi_mvccW_alloc_law_holds
-    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendExistHolds
+    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendMetaRT0 wp_bootstrapBackendExistHolds
     (recoverSnapshot.wp_torn0Linked h_ConfState__String h_tornFreshLaw) backend.backend.wp_Size
     backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate
     zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close wp_syncBackendDir

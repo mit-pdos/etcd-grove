@@ -8,9 +8,10 @@ Linking tier:
   backend/storage open chain (`newBackend.wp_proofIn` → `New.wp_proofIn` → `storage.newBackend.wp_proofIn` →
   `OpenBackend.wp_proofIn` → `OpenSnapshotBackend.wp_proofIn` → `RecoverSnapshotBackend.wp_proofPrIn`).
 * `wp_bootstrapBackendVse`: links `bootstrapBackend.wp_proofVse` + `recoverSnapshot.wp_proofVse` +
-  `metaSnap_rdTrue` + `wp_OpenBackendIn` + `wp_RecoverSnapshotBackendPrIn` at `rd = true`.
+  `metaSnap_rdTrue` + `metaRT0_real` + `wp_OpenBackendIn` + `wp_RecoverSnapshotBackendPrIn` at `rd = true`.
 * `dataR.bootstrapBackend_holdsB`: proves `dataR.bootstrapBackend.spec` over `bootstrapBackend.specVse`,
-  `existHalfIff.law`, `bornRestartBootOpenLaw`, `bornRestartMetaRT0Law`, and `BornRestartRecData`:
+  `existHalfIff.law`, `bornRestartBootOpenLaw`, and `BornRestartRecData` (the RT0 observation `bootMetaAtRT0` is
+  the rows' `#HbootRT0`, made at the open by `bootstrapBackend.metaRT0_real`, W68 lead 3):
   - Entry (`bornRestartEntry`): opens `dataStoreB` at `BornPh.rest none none`, uses `bootClosed` (`3 ≤ n`)
     to get `d.db = some D0`, calls `restCB_facts` BEFORE `restCB_lend` for `dbCertS`, reads `optLb WLb d.prov`,
     proves `D0 ≠ ∅` (works even at index 0) and all image facts via `dbCertS_restartImgFacts`.
@@ -25,7 +26,7 @@ Linking tier:
     reopen + provenance to `BornRestartRecData`, and derives all image facts for `Dj` via `dbCertS_restartImgFacts`.
 * `X04.restart_backend`: instantiates `dataR.bootstrapBackend_holdsB` at the member (`member c d bl i (pinInputs a)`,
   `seamWI`, `seamDM`) over `X04.w06_vse` (`hS : restartScanRec.law`, `hF : restartFloorBound.law`), `hBootOpen`,
-  `hMetaRT0`, and `hRec`, producing the exact `hBackend` hypothesis of `X04.restart_after_snapshot`.
+  and `hRec`, producing the exact `hBackend` hypothesis of `X04.restart_after_snapshot`.
 * `X04.restart_after_backend`: plugs `X04.restart_backend` directly into `X04.restart_after_snapshot` to yield
   `imgRestart.law`. -/
 module
@@ -133,7 +134,9 @@ theorem wp_bootstrapBackendVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
     storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
     backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
     schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds
-    hMS hRS backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64
+    hMS (bootstrapBackend.metaRT0_real backend.backend.wp_ReadTx backend.readTx.wp_RLock
+      backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name
+      schema.bucket.wp_IsSafeRangeBucket) hRS backend.backend.wp_Size backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64
     zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close
     wp_syncBackendDir
 
@@ -155,8 +158,8 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- I-B, I-S, I-W, I-F. `dataR.bootstrapBackend.spec` at the born data store (`restartDMB`),
-proved over `bootstrapBackend.specVse`, `existHalfIff.law`, `bornRestartBootOpenLaw`,
-`bornRestartMetaRT0Law`, and `BornRestartRecData`. -/
+proved over `bootstrapBackend.specVse`, `existHalfIff.law`, `bornRestartBootOpenLaw`
+(the RT0 observation is the rows' `#HbootRT0`, W68 lead 3), and `BornRestartRecData`. -/
 theorem dataR.bootstrapBackend_holdsB
     (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -187,7 +190,6 @@ theorem dataR.bootstrapBackend_holdsB
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
     (hBootOpen : bornRestartBootOpenLaw c L cfg)
-    (hMetaRT0 : bornRestartMetaRT0Law L cfg γ.cl rd)
     (hRec : ∀ γd γf, BornRestartRecData c img eqD L cfg γd γf (WLb L γf)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
@@ -386,9 +388,8 @@ theorem dataR.bootstrapBackend_holdsB
     subst Dn
     subst Hk0
     iintro Hnc
-    ihave ⟨Hrows, #Hrt0⟩ := hMetaRT0 bk γA cil d Lk _ $$ Hrows
     iunfold bootBackendRowsRX at Hrows
-    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, Hpath, H18⟩
+    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [hbeTrue, cond, storage.openOutM, md0, openSeedMd] at Hpath
     icases Hpath with ⟨#Hci, ⟨%oc, ⟨Hv, Hpc⟩, Hname⟩, -⟩
     ihave #Hrun : runHBAt c L γf g.γb (γo, i0, r, γc) d.γB $$ []
@@ -428,7 +429,7 @@ theorem dataR.bootstrapBackend_holdsB
     · ipureintro; rw [hpair_so]; have := uint_nat_eq p.1; have := uint_nat_eq (metaIdx D0); omega
     isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 Hbp H18]
     · iunfold bootBackendRowsRX
-      iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H18
+      iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 Hrt0 H12 H13 H14 H15 H16 H18
       iexists js; iexact Hbp
     isplitr
     · iintro !> %j %hrj
@@ -453,9 +454,8 @@ theorem dataR.bootstrapBackend_holdsB
   · -- Recovery arm (`uint.Z (metaIdx D0) < uint.Z p.1`, `Dn = Dj`)
     subst Hk1
     iintro Hnc
-    ihave ⟨Hrows, #Hrt0⟩ := hMetaRT0 bk γA cil d Lk _ $$ Hrows
     iunfold bootBackendRowsRX at Hrows
-    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, Hpath, H18⟩
+    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, H12, H13, H14, H15, H16, Hpath, H18⟩
     imod recD.hPost p.1 Dn is i1 d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (fun _ _ => iprop(True))
       $$ Hpath Hnc
@@ -485,7 +485,7 @@ theorem dataR.bootstrapBackend_holdsB
     · ipureintro; rw [hpair_so, hidx1]; exact Nat.le_refl _
     isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 Hbp H18]
     · iunfold bootBackendRowsRX
-      iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 Hbp H18
+      iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 Hrt0 H12 H13 H14 H15 H16 Hbp H18
     isplitr
     · iintro !> %j %hrj
       cases hrj
@@ -530,7 +530,6 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 of `X04.restart_after_snapshot` (`RestartSnapshotLinked.lean:166-180`) at `rd = true`, over:
 - `hS`, `hF`: the WAL restart scan premises (`restartScanRec.law`, `restartFloorBound.law`, via `X04.w06_vse`),
 - `hBootOpen`: the commit-certificate law at `Pr = True, Hk = True` (`bornRestartBootOpenLaw`),
-- `hMetaRT0`: the W68 pre-`SetRaftTerm` `bootMetaAtRT0` observation (`bornRestartMetaRT0Law`),
 - `hRec`: the recovery rename + reopen + provenance step (`BornRestartRecData`). -/
 theorem restart_backend (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
@@ -542,7 +541,6 @@ theorem restart_backend (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (hS : restartScanRec.law c d bl i L QF)
     (hF : restartFloorBound.law c d bl i L QF)
     (hBootOpen : bornRestartBootOpenLaw (memberDataNU c d bl i) L cfg)
-    (hMetaRT0 : bornRestartMetaRT0Law L cfg c.γ.cl true)
     (hRec : ∀ γd γf, BornRestartRecData (memberDataNU c d bl i) (image c d bl) sameImage L cfg γd γf
       ((pinInputs a).lb L γf)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
@@ -581,13 +579,13 @@ theorem restart_backend (a : Inputs) (L : GooseLocalGS etcdDistGF)
   exact dataR.bootstrapBackend_holdsB (member c d bl i (pinInputs a)) (seamWI c d bl i L cfg)
     (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ { c.γ with reg := r } L cfg true
     hdd hwne ⟨rfl, rfl, rfl⟩ (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ => .rfl)
-    (fun _ _ _ h1 h2 => h1.trans h2) hso hT hR hSpecVse (fresh_exist_half L) hBootOpen hMetaRT0 hRec
+    (fun _ _ _ h1 h2 => h1.trans h2) hso hT hR hSpecVse (fresh_exist_half L) hBootOpen hRec
 
 variable [π : NetProtoGS]
 
 /-- I-B, I-S, I-W, I-F. Plugs `X04.restart_backend` directly into `X04.restart_after_snapshot`,
 mechanically verifying exact type-equality of `hBackend` and discharging `imgRestart.law` down to
-the WAL scan premises (`hS`, `hF`), `hBootOpen`, `hMetaRT0`, `hRec`, `hWE`, and `hInstall`. -/
+the WAL scan premises (`hS`, `hF`), `hBootOpen`, `hRec`, `hWE`, and `hInstall`. -/
 theorem restart_after_backend (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk)
     (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
@@ -597,7 +595,6 @@ theorem restart_after_backend (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Memb
     (hS : ∀ L, restartScanRec.law c d bl i L (QF L))
     (hF : ∀ L, restartFloorBound.law c d bl i L (QF L))
     (hBootOpen : ∀ (L : GooseLocalGS etcdDistGF) cfg, bornRestartBootOpenLaw (memberDataNU c d bl i) L cfg)
-    (hMetaRT0 : ∀ (L : GooseLocalGS etcdDistGF) cfg, bornRestartMetaRT0Law L cfg c.γ.cl true)
     (hRec : ∀ (L : GooseLocalGS etcdDistGF) cfg γd γf, BornRestartRecData (memberDataNU c d bl i) (image c d bl) sameImage L cfg γd γf
       ((pinInputs a).lb L γf))
     (hInstall : bornInstall c d bl i) :
@@ -605,7 +602,7 @@ theorem restart_after_backend (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Memb
   restart_after_snapshot c d bl i a Hd hs hb hWE
     (fun L cfg r ht hb' hc =>
       restart_backend c d bl i a L cfg r (QF L) ht hb' hc hso (hS L) (hF L)
-        (hBootOpen L cfg) (hMetaRT0 L cfg) (hRec L cfg))
+        (hBootOpen L cfg) (hRec L cfg))
     hInstall
 
 end X04

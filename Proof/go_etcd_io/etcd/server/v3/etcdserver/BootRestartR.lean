@@ -271,6 +271,8 @@ def bootBackendRowsRAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk
     "Hrt" ∷ ciRaftTerm γA.ci t ∗
     "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
     "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
+    -- (I-CU; W68 lead 3) `bootBackendRowsR`'s RT0 observation, carried (persistent; usable only with `ciRaftTerm 0`)
+    "#HbootRT0" ∷ bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗
     "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
       -- (I-R; D67 lead 10) the names' meta-read mode, `consInv_alloc`'s
       γA.rd = rd⌝ ∗

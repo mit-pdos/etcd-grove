@@ -22,6 +22,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootKB
+-- (W68 lead 3) `bootMetaAtRT0`, the rows' `#HbootRT0`
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaRT0
 
 @[expose] public section
 
@@ -162,6 +164,8 @@ def bootBackendRowsRX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk 
     "Hrt" ∷ ciRaftTerm γA.ci (W64 0) ∗
     "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
     "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
+    -- (I-CU; W68 lead 3, ledger 2026-12-13) the RT0 observation of the opened backend (`bootstrapBackend.metaRT0.law`)
+    "#HbootRT0" ∷ bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗
     "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
       -- (I-R; D67 lead 10) the names' meta-read mode, `consInv_alloc`'s
       γA.rd = rd⌝ ∗
@@ -435,10 +439,10 @@ theorem bootBackendRowsRX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Hp Hp' : IProp GF) (Lk : TLink GF) (rd : Bool := false) :
     (Hp -∗ Hp') ∗ bootBackendRowsRX cfg bk γA cil d cl Hp Lk rd ⊢ bootBackendRowsRX cfg bk γA cil d cl Hp' Lk rd := by
   unfold bootBackendRowsRX
-  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18⟩
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H18
+  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18, H19⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H19
   iapply Hw
-  iexact H17
+  iexact H18
 
 
 /-- **`specRestartAt` is `specRestartAtM`'s plain instance** (`Fx := fileHolds`, every mode `.plain`, `Qc0 = Qs = Kp =
