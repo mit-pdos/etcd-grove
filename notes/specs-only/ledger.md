@@ -50841,3 +50841,30 @@ the trivial ones take `openPreR_of_openPre`.
 - **Not refutable.** Produced at `RealRowsLinked.dataOpen` from `dataOpenB_boot_pin`'s guard and its `hnr : ¬ noRecord w`.
 - **Polarity.** Untrusted: a stronger restart handle for the backend's producer. No axiom or trusted model. ClosureChk of
   `etcdBootCOff_img`'s type to be run (the member contract's `CodeD` may be in its closure).
+
+## I-S, I-B. The floor is 0 at the boot rest (Data/K1 lead 42, 2026-12-13)
+
+- **Spec.** `dataBodyB`'s `rest` arm (`m1/DataBorn.lean`), its payload (`dsKBFZ`, `bornFloorZ`, new in
+  `m1/DataBornStage.lean`), `dataOpenB_pin`'s floor allocation, `bornPay_alloc`, `rmLiveB_of_lawS`
+  (`m1/DataBornOpen.lean`).
+- **Defect (lead 41's finding).** The fresh open at `D = ∅` (`d.db = none`) needs `floorRowB γf γc` with the cap `γc`
+  at `metaIdx ∅ = 0`, so the floor must be 0. The rest arm's floor at `d.db = none` was unconstrained: `Remove` at stage 0
+  keeps the floor `f ≤ metaIdx D_old` of data left by a crash after `Finalize` and before the WAL's first record (no record,
+  so the fresh path; post-`Create` data, `metaIdx D_old` possibly nonzero), and `dataOpenB_pin` allocated the floor at
+  `metaIdx D` whatever the WAL.
+- **Change (decided, coordinator-approved direction).** (1) The floor is allocated at 0 beside a WAL with no record
+  (`f0 := if noRecord w then 0 else metaIdx D`); `bornFloor`'s `f ≤ metaIdx D` still holds. (2) The rest arm says
+  `n = 0 → f = 0` of its floor, in both branches of its `orow` (`dsKBFZ c γf (n = 0)`, and the floor alone with
+  `n = 0 → f = 0`). `dsKBFZ` gives `dsKBF` (`dsKBFZ_dsKBF`), so the payload's consumers are unchanged.
+- **Soundness (every path into `rest` at `n = 0`).** The stage `g.γb` is a monotone counter allocated at 0 exactly beside
+  a WAL with no record, and the open moves it to 1 (fresh) or keeps it at 3 (restart): so `rest` at `n = 0` is only ever
+  before this generation's open. (i) Alloc: `f0 = 0` at `noRecord w`. (ii) `Remove` (`d.db := none`, needs `n = 0`):
+  keeps `f`, which is 0 by the conjunct. (iii) The other rest steps (mkdir, touch, the snap window, the lend and its
+  return, an aborted open) keep the floor and `d.db`. (iv) A crash: the next generation re-allocates the floor (i).
+  Nothing raises the floor in `rest` (only the payload's steps in `ropen`/`ren`/`run`, at `n ≥ 1`).
+- **Side conditions.** `rmLiveB_of_lawS`'s `hf0` (k ≤ f0 for the removal law's indices) is used only when `rmLawW` is
+  non-vacuous, i.e. `walSyncedIn (walOf w)`, false at `noRecord w`: its premise becomes `¬ noRecord w → f0 = metaIdx D`.
+  `dataOpenB_pin`'s certified records `A` at `noRecord w` must be 0 or held snapshots (a new premise `hA0`; every fresh
+  caller has `A = []`).
+- **Not refutable.** Strengthens a pure conjunct of the rest arm established at every entry above.
+- **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition.
