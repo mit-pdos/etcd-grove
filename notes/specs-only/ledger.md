@@ -50733,3 +50733,14 @@ membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.spec
   by the seam continue to apply to the same server and restart commit.
 - Untrusted constructors and intermediate statements only. The old restart uses the default
   selector, with W07 and the final claim unchanged. No new axiom or trusted assumption.
+
+## I-S, I-W. Bind the handover to the pre-open floor and WAL receipt (codex-1, K36)
+
+- The pre-open pin P entails DataUI.pinF at that same floor (bornPinD at FDB). Use
+  pinF_agree with the pin returned in srvBuiltGF. The removal predicate of the selected
+  seam agrees with the store's at that pin. This is the removal predicate already
+  carried by the snapshot directory, replacing the old separate srvSnapROL input.
+- Once Qo and Qs have arrived, the same RestartSeam.cb.law used on restart supplies
+  the WAL receipt for rnWalTokA. Keep all other fields of the built row unchanged.
+  No WAL evidence is required before the handles and seam exist.
+- Untrusted handover inputs only. No change to the final claim or trusted definitions.
