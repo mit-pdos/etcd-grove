@@ -50,7 +50,7 @@ theorem walRunRep_some_md (a : WalA GF) (i : Nat) (p : Bool) (v : Nat × GName �
     walRunRep a i p (some v) x (.made md [] 0) ⊢ ⌜v.2.2 = md⌝ ∗ walRunRep a i p (some v) x (.made md [] 0) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   simp only [walRunRep]
-  iintro ⟨%hm, (⟨%hcn, -⟩ | ⟨%h0, %hc0, HH, #Hcl, %hh0⟩)⟩
+  iintro ⟨%hm, (⟨%hcn, -⟩ | ⟨%h0, %hc0, HH, #Hcl, #Hz, %hh0⟩)⟩
   · cases hcn
   have hv : v.2.2 = md := by rw [Option.some.inj hc0]; exact hh0.2.2.1
   isplitr
@@ -59,7 +59,7 @@ theorem walRunRep_some_md (a : WalA GF) (i : Nat) (p : Bool) (v : Nat × GName �
   · ipureintro; exact hm
   iright
   iexists h0
-  iframe HH Hcl
+  iframe HH Hcl Hz
   ipureintro; exact ⟨hc0, hh0⟩
 
 /-- **The handle's metadata is the code's** (I-W; `wal.go:279-283`): the store's invariant, open (its crashed arm
@@ -104,7 +104,7 @@ theorem walU_handle_md (a : WalA GF) (γw : GName) (h : WalH GF) (md : List w8) 
     iunfold handQ; iexact Hq
   · -- (ruling (C)) the lent store holds the pin's two halves; the handle's is a third
     iunfold storeLent at Hl
-    icases Hl with ⟨%i, %x, %h0, Hp0, -, -, Hs, -⟩
+    icases Hl with ⟨%i, %x, %h0, Hp0, -, -, -, Hs, -⟩
     iexfalso
     iapply pinU_three γw _ _ _ $$ Hp Hp0 Hs
 
