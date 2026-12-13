@@ -52091,3 +52091,33 @@ snapshot call. There `bornPinD_agree` identifies the floor for the
 bound. Leave `isDataStoreUS`, all later handles, the generic `DataUI`
 and the trusted contracts unchanged. Use the existing lent and held
 directory proofs at the member.
+
+### 2026-12-13 · I-L, I-B. W02 `hMS`: the locked clauses proved, the unlocked clause a named input (D67 lead 7)
+
+**Spec.** `bootstrapBackend.metaSnap.law` (`BootBackendLaws.lean`), W02's `hMS` at the born store (`FDB`).
+
+**Defect.** The law is an open premise. Its `bootMetaAt` has three parts: `ReadTx` returns the shared read
+transaction, its locked reads (`metaReadTx`, `RLock`/`RUnlock` around the meta keys and the `storageVersion`
+key), and its unlocked reads by the batch lock's holder (`metaReader … (token γ.pend ∗ metaSlot)`). The first
+two follow from the backend's proved specs and D67 lead 6's `rt_metaView` (`MetaViewBackend.lean`). The third
+does not hold at today's batch-lock resource, which gives the reader no `rtHeldBL`. It needs the 3c conclusion
+(`ulBL3c`, D67 lead 8), with `rtBL_metaView` as its producer.
+
+**Evidence.** Lead 6's handoff (`d67/HANDOFF.md`, "D67 lead 6") and #92 7675116012.
+
+**Change.**
+- Add `bootstrapBackend.metaUnlocked.law`, the old law restricted to its unlocked clause. It has the same binders,
+  premises and pass-through (`hkOwn`, `bFresh`), at the returned transaction `bF "readTx" b ↦□ rt`. The old law
+  implies it, since `ReadTx` returns that field.
+- Prove `bootstrapBackend.metaSnap_of_unlocked`: the law, from the backend's `ReadTx`/`RLock`/`RUnlock`/`UnsafeRange`
+  specs, the schema bucket specs and `metaUnlocked.law`. This is a defs-tier theorem over specs.
+- Generalize `rt_svRange` to any names, parameters and `Pr` (`rt_svRangeP`). `rt_svRange` becomes its instance.
+- Wire the producer into `X04.fresh_backend_exist`, then `fresh_backend_fdb`, then `fresh_linked_fdb`:
+  - `BornOpsOpen` loses its `bb` field; `bornOps_at_FDB` takes it separately.
+  - `fresh_linked_fdb` takes `hUL` (the unlocked law at each local context) and `hGlue` (`bornOpenGlue.law`, already
+    `fresh_backend_fdb`'s open input) in place of `bb`.
+  - `fresh_backend_fdb` moves from `DataBornBackendLinked.lean`, which nothing imported, into `RealWalkLinked.lean`.
+
+**Decision.** Untrusted. It is recorded here and goes ahead (the approval rule of 12-12). The unlocked clause is
+**moved**, not discharged, with `rtBL_metaView` as its proved producer once 3c lands. No trusted text and no final
+statement change.
