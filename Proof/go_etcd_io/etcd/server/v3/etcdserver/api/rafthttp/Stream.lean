@@ -426,6 +426,8 @@ theorem raftProto_pureWand_persistent (φ : Prop) (P : IProp GF) [Persistent P] 
 
 end pureWand
 
+attribute [local instance] raftProto_pureWand_persistent
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -761,9 +763,7 @@ def raftProto (Rh : RaftHttp GF) : http.Proto GF where
       ∃ (oτ0 : Option Nat) (og : Option w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 og ∗ lease.realTimeLbX oτ0 ∗
         ⌜∀ i, og = some i → R.body = EtcdPb.leaseKeepAliveReqEnc ⟨i, []⟩⌝ ∗
         (∀ i : w64, ⌜og = some i⌝ -∗ Rh.γn.N.grantW i)))
-  req_pers R γk := by
-    haveI := @raftProto_pureWand_persistent GF
-    infer_instance
+  req_pers R γk := by infer_instance
   resp R γk st w := iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
     (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
@@ -1407,7 +1407,7 @@ theorem raftProto_resp_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w
         ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl) ∗
     (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ (W64 200) = W64 404⌝ →
       □ ∀ (oτ0 : Option Nat) (i : w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 (some i) -∗ Rh.γn.N.nfP i)) ⊢ _
-  iintro ⟨-, -, H⟩
+  iintro ⟨-, -, H, -⟩
   iapply H
   ipureintro; exact ⟨hm, hp, rfl⟩
 
