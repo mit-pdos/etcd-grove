@@ -51014,3 +51014,34 @@ the trivial ones take `openPreR_of_openPre`.
   - The only reason `nt = false → beExist = true` (and `D ≠ ∅`) existed in `specFilesAt` / `recoverSnapshot.specAtM` / `bootstrapBackend.specRestartAtM` was `wal.ValidSnapshotEntries.tornLaw`'s precondition `bootMetaAt`. When `beExist = false`, `γA.m0.1 = 0`: on the torn skip branch `uint.Z σ.base.index' < uint.Z p.1 ≤ 0` is impossible (`0 ≤ uint.Z σ.base.index'`), on the torn recovery branch `recoverSnapshot` skips `ci.ConsistentIndex()` and leaves `applyThread` at `⟨0, π1.m0.1, 0, false⟩` (matching `if beExist then π1.m0.1 else 0`), and `bootstrapBackend` skips `Size`/`SizeInUse`/`Validate` and returns the torn outcome directly.
 
 - **Polarity / trust base.** Untrusted proved functions and intermediate contracts only. Zero changes to existing specs (`RecoverSnapshotBackend.spec`, `ValidSnapshotEntries.specFilesAt`, `recoverSnapshot.specAtM`, `bootstrapBackend.specRestartAtM`, `bootOpenLaw`, `snapOpenK`), no new axioms, no trusted model or final-statement changes.
+## I-F, I-W, I-B. Reshape `walU.backendHard.spec` to pass Gap 1–3 premises from `bootstrap.wp_freshWalk` (2026-12-13)
+- **Spec:** `walU.backendHard.spec` (`skel/Specs/BootOps.lean`), `bootstrap.wp_freshWalk` (`skel/BootFreshWalkG.lean`),
+  `bootstrap.specFresh` (`skel/Specs/BootFreshRows.lean`), and `bootFreshK.law` (`skel/Specs/NewServerFresh.lean`).
+- **Defect:** `walU.backendHard.spec` took only `isPkgInit`, `zapLoggerOk`, `W.walHardU γw`, and `D.isDataStoreUS γd`.
+  A non-vacuous realization of `bootstrapBackend(cfg, true)` at a torn first `Save` cannot discharge
+  `bootstrapBackend.spec` without three groups of resources/facts that the fresh walk already holds (or receives from
+  `NewServer.wp_proofFreshCore`):
+  1. **Gap 1 (config, bounds, feature gate, `EtcdVerifyOff`, `srvTermPos`, credits):** `[ThreadBoundLe GF (2 ^ 29)]`,
+     `[ReceiptBoundLe GF (2 ^ 60)]`, `bootCfgOk cfg`, `cfg.DataDir'.length < 2 ^ 60`,
+     `cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'`, `storage.dbOpensOk`, `storage.snapOpensOk`,
+     `(⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate')`, `⌜EtcdVerifyOff (GF := GF)⌝`,
+     `srvTermPos D.cl`, and `£ 3` (mirroring `dataU.bootstrapBackend.spec`).
+  2. **Gap 2 (snapshotter):** `D.snapU γd ss`, which `BootFreshWalkG.lean`'s third `wp_join` arm (the `walHardU` arm)
+     previously dropped.
+  3. **Gap 3 (open certificate and link):** `D.openCertU γd`, `D.openLinkU Lk`, `Lk.B`, and
+     `(∀ γB : backend.BNames, Ir γB)`, quantifying `(ss : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)` as
+     `dataU.bootstrapBackend.spec` does.
+- **Change:**
+  - Reshape `walU.backendHard.spec` to quantify `[ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]` and
+    `(γw γd : GName) (ss : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)`, taking the Gap 1–3 premises above in
+    its precondition (mirroring `dataU.bootstrapBackend.spec`).
+  - Thread `[ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]` and `storage.snapOpensOk` through
+    `bootstrap.wp_freshWalk`, `bootstrap.specFresh`, and `bootFreshK.law`, discharging them at `NewServerFreshCore.lean`'s
+    `hBoot` call from `HtickB`, `Hrb`, and `Hdisk.2` (`storage.diskOk = dbOpensOk ∧ snapOpensOk`).
+  - Retain `D.snapU γd ss` in `BootFreshWalkG.lean`'s third `wp_join` arm, take `£ 3` via `wp_pure_lc` and
+    `D.openCertU γd` via `hcert γd`, and pass all Gap 1–3 premises to `hBH`.
+  - Update the vacuous M1 proof `WalU.walU_backendHard_spec` (`m1/WalUInst.lean`).
+- **Polarity:** Untrusted skeleton specs only (`skel/` and `m1/WalUInst.lean`); no `Spec/`, `SpecPlan/`, `DataBorn*`,
+  `etc/tcb-baseline.txt`, or theorem A statement changes. Weakens `walU.backendHard.spec` (supplies its prover with
+  premises already available to the walk); `bootstrap.specFresh` and `bootFreshK.law` gain bounds and
+  `storage.snapOpensOk` already held and discharged by `NewServer.wp_proofFreshCore`.
