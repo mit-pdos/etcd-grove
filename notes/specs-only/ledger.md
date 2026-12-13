@@ -49198,3 +49198,22 @@ restart) takes lead 24a's membership form: raft's view at `A₀` is `m = simple 
 `crash/skel/RestartNodeLinked.lean`: `X04.lawSeam` (W61, the start at codex-1's `X04.seamStartInputs`) and `X04.core`
 (W07, `NewServer.wp_proofRCore` with `wp_NewServerR`'s linked callees, the tagged close `bootstrappedServer.wp_CloseTag`).
 No interface hypotheses; no trusted text or axiom changes.
+
+## 2026-12-13 — D67 step 3b, auth: the store's write side carries the lent read; the real one at `d`'s read (branch `z4-t3-d67/2026-12-12`; T3, lead 9; RECORD, implements 4ca16693ab7/5b4bcc60623, before the edit is committed)
+
+- **Auth names no backend**, so, as the lessor: `auth.authBatchTxLk(R)`, `authBatchTxOk(R)`, `authBackendReads`,
+  `authWBackendOk(R)`, `authWR`, and the views `authWRx`/`authWRxB`/`authWB`/`authWRAt`/`authSchemaBoot` take a last `BL`
+  (default `True`); `Lock()`'s and `GetAllRoles()`' contract is `srvApi.csContractA … BL`. The store's specs (`authStore__*`:
+  the admin writers, `Authenticate`, `HasRole`, the four reads, `commitRevision`; LatestTie's `specT`/`specTB`, `specTSure(B)`)
+  quantify `BL` last and take contract and write resource at it; `newAuthStore_on`/`newAuthStore_boot` take a last `BL`
+  (default `True`).
+- **The real store's contract at `d`'s read**: `lk_lock` (`LockInsideApply`'s arm given the lent triple as is,
+  `mvcc.api.hookRun_lent`), `real_batchTxLkR`, `real_getAllRoles`, `real_wbackendOkR` at `backend.rtHeldBL d.γB d.P d.be`;
+  `authWAtHook γa d γc` (AuthBkHook, `authSchemaSrv`'s clause) at it.
+- **Boundary, temporary** (`auth.authWBackendOkR_unlend`, `authWBackendOk_unlend`: a contract at a lent read is one at the
+  default): `real_wBoot` (the unset hook, nothing reads), and the three consumers of `authWAtHook` (AuthRealSrv, AuthSrv,
+  SnapAuthRecover), whose admin steps (`apply.isAuthSteps`/`isAuthStepsX`, the server's `authWR`) stay at the default until
+  the chain carries the read; AuthSteps/AuthStepsX call the store's specs at `BL := True`. `apply.isAuthStore`'s admin clauses
+  (vacuous, `adminAdmitted = False`) move with the chain.
+- **Polarity.** The store's specs ask less (a lent contract is implied by the default one), so each proved spec claims more;
+  `authWAtHook` is stronger (a premise of `authSchemaSrv`, realized: no axiom). No axiom or trusted text.
