@@ -1,3 +1,4 @@
+
 /-
 `(*EtcdServer).applyEntries(ep, apply)` (server.go): the committed entries of a `toApply`,
 from the next unapplied one. Lean-first (no Rocq counterpart); see `InvApplier.lean`,
@@ -66,7 +67,9 @@ every write transaction's `Unlock` may write back, costing one of the backend's 
 tokens, `backend.wbTok`). **The KV model** (2026-10-14, unit T1): the apply thread at the committed
 raft log `A` through `ai` (`kvApplied`), the entries above `ai` committed after it (`kvBatch`), at
 `A` and those entries after. -/
-abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :=
+abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (ep ap : Loc) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64)
     (rac : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
@@ -83,10 +86,10 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
   -- is applied (`apply`'s)
   (unapplied ai ms = [] ∨ rt ≠ W64 0) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr ∗ batchWaitOk ρ E ms ∗
+      isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ batchWaitOk ρ E ms ∗
       taEntriesAddr ap ↦□ es ∗ taRaftAdvancedCAddr ap ↦□ rac ∗ es ↦*□ ents ∗ entriesAt ents ms ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗
-      epCsAt ρ.raft (ghostOf rp A) cs ∗
+      epCsAt ρ.raft kv (ghostOf rp A) cs ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗
       srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
       batchCommittedIdx γr ms ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ srvFS s ∗
@@ -102,7 +105,7 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
       srvApRes s γr k0 (ghostOf rp (A ++ unapplied ai ms)) ∗
       ∃ (st' : ApplyState) (ai' at' a' t' : w64) (cs' : Loc) (g' : w64),
         epAppliedIAddr ep ↦ ai' ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs' ∗
-        epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai ms)) cs' ∗
+        epCsAt ρ.raft kv (ghostOf rp (A ++ unapplied ai ms)) cs' ∗
         applyThread γ st' ∗ srvTokRights E (ciEff γ st'.k) ∗ applyBackend γ ci b ∗
         ciApplying ci a' t' ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗
         srvAppliedOwn γr g' ∗ srvWTTaken γp.cnt (w + (unapplied ai ms).length) ∗
@@ -122,8 +125,10 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
 (`specBatchAt`; R2d'a swap batch 3, 2026-11-06: the restart form, which replaces the first-start
 form, its instance at `rp = RestartPt.first`, `g = ai`; stronger than it at every caller with
 `ai0 ≤ ciEff`, which every existing caller has: `applyAll` supplies `ai ≤ ciEff`). -/
-abbrev EtcdServer.applyEntries.specBatch : Prop :=
-  EtcdServer.applyEntries.specBatchAt (GF := GF) (hG := hG) (· ≠ .any)
+abbrev EtcdServer.applyEntries.specBatch
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
+  EtcdServer.applyEntries.specBatchAt (GF := GF) (hG := hG) (· ≠ .any) links prs
 
 /-- (2026-11-01, J8a-5) **No entries** (a snapshot batch's, `rnApSnap`: raft hands out no committed
 entries with a snapshot): `applyEntries` returns at once (its `len(apply.entries) == 0` check). -/

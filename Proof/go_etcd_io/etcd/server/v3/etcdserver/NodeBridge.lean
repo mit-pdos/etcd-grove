@@ -568,7 +568,8 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     (wp_ReadIndex : letI := srvStor (GF := GF) γ.node;
       node.ReadIndex.spec (GF := GF) (hG := hG))
     (wp_ApplyConfChange : letI := srvStor (GF := GF) γ.node;
-      node.ApplyConfChange.spec (GF := GF) (hG := hG)) :
+      node.ApplyConfChange.spec (GF := GF) (hG := hG))
+    (hPend : srvMemIds_pend.law (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       rnEnvOk E γ ∗ rnIsNode γ ∗ srvCommittedInv s E.γr ∗
       rnMemStorReg γ ∗ srvRdCtxInv E.γr.raft issued ⊢
@@ -613,7 +614,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     iexact Hch
   isplitr
   · -- `Advance`, after a `Ready` without a snapshot
-    iintro !> %d %ce %es %p %S %r %Φ !> ⟨Hbusy, Hcv, Hrcpt, Hrun⟩ HΦ
+    iintro !> %d %ce %es %p %S %r %Φ !> ⟨Hbusy, Hcv, Hrcpt, Hrun, #Hrok, #Hlbd⟩ HΦ
     iunfold rnBusyN at Hbusy
     iunfold rnAdvReceipt at Hrcpt
     iunfold rnCfgAt at Hcv
@@ -636,34 +637,70 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     -- `Advance` moves the view; (2026-12-04, apply-viewrow) the view's membership row
     -- (the view's own index beyond the log handed out: `Advance`'s `confAt` there is the view's,
     -- `nodeConfig_confAt`; raft-bootpend: `confView`, `nodeConfig_confView`)
-    have Hrow : v.membership = Membership.simple γ.node.cfg := Hok.1.2.1
-    imod srv_notBootPend E.γr.raft ⊤ (by simp) $$ Hinv with %Hnb
-    have Hnb' : ¬ bootPend γ.node.cl v.applied v.membership := by rw [Hrow, ← Hraft]; exact Hnb _
-    ihave ⟨Hcfg, #Hca⟩ := nodeConfig_confAt_notPend γ.nl γ.node.cl srvClusterN v Hnb' $$ Hcfg
+    -- (I-N; member-start lead 16) the ghost log committed (`rnGhost_rlog`); at a boot-pending view the applied
+    -- members' row puts the view at or past it (`srvMemIds_pend.law`), so past the log handed out
+    ihave ⟨%G, #HG, %HGe⟩ := rnGhost_rlog γ E.γr.raft (d ++ ce) ⟨Hraft, Hpre, Hai0⟩ $$ [Hrok Hlbd]
+    · iframe Hrok Hlbd
+    have Hrow' : v.membership =
+        Membership.simple (srvMemIds (W64 0) E.γr.raft.raft.boot γ.k0 (E.γr.raft.pre ++ G)) := by
+      rw [HGe, Hraft]
+      have h := Hok.2.2
+      simp only [List.nil_append] at h
+      exact h
+    imod hPend E.γr.raft γ.k0 G v Hrow' $$ [Hinv HG] with %Hpl
+    · iframe Hinv HG
+    have Hgl : (rnGhost γ (d ++ ce)).length = (E.γr.raft.pre ++ G).length := by rw [HGe]
+    have Hva : v.applied ≤ (srvLE E.γr.raft G).length := by
+      have h := Hok.2.1
+      simp only [List.nil_append] at h
+      simp only [srvLE, List.length_map]
+      omega
+    have hle : bootPend γ.node.cl v.applied v.membership → (srvLE γ.srv (d ++ ce)).length ≤ v.applied := by
+      intro hb
+      have h1 := Hpl (by rw [Hraft]; exact hb)
+      have h2 : (srvLE γ.srv (d ++ ce)).length ≤ (rnGhost γ (d ++ ce)).length := by
+        simpa using Hlen
+      omega
     ihave ⟨Hbusy, #Hdl⟩ := nodeDriver_deliveredLogLb _ _ _ _ $$ Hbusy
     ihave #Hcom := deliveredLogLb_committed γ.nl γ.node.cl srvClusterN _ $$ Hdl
-    -- the delivered log's end: the voters' membership there and at the view's index, if within
-    -- (D3, `srv_confAt_simple`, `confAt_agree`); else the view's own
-    have Hsimp : ∀ j, j ≤ (srvLE γ.srv (d ++ ce)).length →
-        srvRaftLogInv (GF := GF) E.γr.raft ∗
-          isCommittedLogLb γ.node.cl (srvLE γ.srv (d ++ ce)) ⊢
+    ihave #HGc : isCommittedLogLb γ.node.cl (srvLE E.γr.raft G) $$ []
+    · iunfold srvRLogLb at HG
+      icases HG with ⟨#H, -⟩
+      rw [← Hraft]; iexact H
+    have Hsimp : ∀ (l : List LogEntry) (j : Nat), j ≤ l.length →
+        srvRaftLogInv (GF := GF) E.γr.raft ∗ isCommittedLogLb γ.node.cl l ⊢
           |={⊤}=> confAt γ.node.cl j (Membership.simple γ.node.cfg) := by
-      intro j hj
+      intro l j hj
       rw [← Hraft]
-      exact srv_confAt_simple E.γr.raft _ j hj ⊤ (by simp) (by simp)
-    imod (Hsimp _ (Nat.le_refl _)) $$ [Hinv Hcom] with #Hsl
+      exact srv_confAt_simple E.γr.raft l j hj ⊤ (by simp) (by simp)
+    imod (Hsimp _ _ Hva) $$ [Hinv HGc] with #Hsa
+    · iframe Hinv HGc
+    imod (Hsimp _ _ (Nat.le_refl _)) $$ [Hinv Hcom] with #Hsl
     · iframe Hinv Hcom
-    ihave #Hsk : confAt γ.node.cl (max v.applied (srvLE γ.srv (d ++ ce)).length) v.membership $$ []
-    · rcases Nat.le_total v.applied (srvLE γ.srv (d ++ ce)).length with h | h
+    -- the membership at the committed log handed out (`Advance`'s premise): a boot-pending view is past it;
+    -- else the view is the cluster's configuration (`nodeConfig_confAt_notPend`), the voters'
+    -- (`srv_confAt_simple` at the ghost log, `confAt_agree`), as at the log's end (D3)
+    ihave ⟨Hcfg, #Hsk⟩ : nodeConfig γ.nl γ.node.cl srvClusterN v ∗
+        □ (confAt γ.node.cl (max v.applied (srvLE γ.srv (d ++ ce)).length) v.membership ∨
+          ⌜(srvLE γ.srv (d ++ ce)).length ≤ v.applied⌝) $$ [Hcfg]
+    · by_cases hbp : bootPend γ.node.cl v.applied v.membership
+      · iframe Hcfg
+        imodintro; iright; ipureintro; exact hle hbp
+      ihave ⟨Hcfg, #Hca⟩ := nodeConfig_confAt_notPend γ.nl γ.node.cl srvClusterN v hbp $$ Hcfg
+      iframe Hcfg
+      ihave %Hrow := confAt_agree γ.node.cl v.applied v.membership (Membership.simple γ.node.cfg) $$ [Hca Hsa]
+      · iframe Hca Hsa
+      imodintro; ileft
+      rcases Nat.le_total v.applied (srvLE γ.srv (d ++ ce)).length with h | h
       · rw [Nat.max_eq_right h, Hrow]; iexact Hsl
       · rw [Nat.max_eq_left h]; iexact Hca
     wp_apply (wp_Advance γ.nl γ.node.cl srvClusterN γ.id
         ⟨memStorIface γ.ms, srvLE γ.srv (d ++ ce), p, some (es.map EntryModel.toM, none), γ.key, S, r⟩
-        (es.map EntryModel.toM) none v rfl (fun _ h => by cases h) (fun hb => absurd hb Hnb'))
+        (es.map EntryModel.toM) none v rfl (fun _ h => by cases h) (fun _ => hle))
       $$ [Hbusy Hrcpt Hcfg] as Hres
     · iframe #
       iframe Hbusy Hrcpt Hcfg
-      try (ileft; iexact Hsk)
+      try iexact Hsk
     icases Hres with (⟨Hdrv, #Hal, Hcfg⟩ | ⟨#Hst, -⟩)
     · iapply HΦ
       iframe Hrun
@@ -678,9 +715,9 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         iframe Hcfg
         ipureintro
         -- (I-N) the new row: the log and the membership unchanged
-        obtain ⟨⟨Ho1, Ho2, Ho3⟩, ⟨Hn1, Hn2⟩⟩ := Hok
-        refine ⟨⟨Nat.max_le.2 ⟨Ho1, ?_⟩, Ho2, Ho3⟩, ⟨Nat.max_le.2 ⟨Hn1, ?_⟩, Hn2⟩⟩ <;>
-          (simp only [List.nil_append] at Hlen ⊢; omega)
+        obtain ⟨Hbnd, ⟨Hn1, Hn2⟩⟩ := Hok
+        refine ⟨Hbnd, ⟨Nat.max_le.2 ⟨Hn1, ?_⟩, Hn2⟩⟩
+        simp only [List.nil_append] at Hlen ⊢; omega
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by simp [srvLE]) $$ Hal
     · iexfalso
       iapply nodeRunning_stopped γ.nl γ.node.cl srvClusterN _ $$ [Hrun Hst]
@@ -700,10 +737,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     iunfold rnView at Hcv
     iunfold srvCfgView at Hcv
     icases Hcv with ⟨%v, Hcfg, %Hok⟩
-    obtain ⟨⟨hva, Hrow0, W, hW, -, -, hW0, hWs⟩, -⟩ := Hok
-    have Hrow : v.membership = Membership.simple γ.node.cfg := Hrow0
-    imod srv_notBootPend E.γr.raft ⊤ (by simp) $$ Hinv with %Hnb
-    have Hnb' : ¬ bootPend γ.node.cl v.applied v.membership := by rw [Hrow, ← Hraft]; exact Hnb _
+    obtain ⟨Hbnd, -⟩ := Hok
     ihave #Hsv := snapshotCert_valid γ.node.cl srvClusterN l.snap hpos h61 $$ [Hisc Hcert]
     · iframe Hisc Hcert
     iunfold snapshotValid at Hsv
@@ -742,17 +776,12 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     · iframe Hinv Hls
     ihave %Hms := confAt_agree γ.node.cl ls.length ms (Membership.simple γ.node.cfg) $$ [Hms Hsl]
     · iframe Hms Hsl
-    -- (2026-12-04, apply-viewrow) the view's membership: the row (`Hrow`); until then from
-    -- `nodeConfig_confAt`, `srv_confAt_simple` at `v.applied` and `confAt_agree`
-    have hWc : W = γ.node.cfg := by
-      have h := congrArg Membership.voters (hW.symm.trans Hrow)
-      simpa [Membership.simple] using h
-    subst hWc
-    -- the old view's voters are the cluster's (its membership the voters' at `v.applied` too)
+    -- (member-start lead 24a, 2026-12-13) the view may be boot-pending (a restart inside the bootstrap batch):
+    -- `Advance`'s boot-pending premise is only for a `Ready` without a snapshot, which replaces the view
     wp_apply (wp_Advance γ.nl γ.node.cl srvClusterN γ.id
         ⟨memStorIface γ.ms, srvLE γ.srv A', p, some (es.map EntryModel.toM, some l), γ.key, S, r⟩
         (es.map EntryModel.toM) (some l) v rfl (fun l' h => by cases h; exact hdl)
-        (fun hb => absurd hb Hnb'))
+        (fun hL _ => by cases hL))
       $$ [Hdrv Hrc Hcfg] as Hres
     · iframe #
       simp only [advReceipt]
@@ -779,8 +808,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         have hlen' : uint.nat l.snap.Metadata'.Index' ≤ (γ.pre ++ A').length := by
           have := hlA; simp only [List.length_append] at this ⊢; omega
         -- (I-N) the new row: the applied members' ids at the snapshot are the voters (`rnBusyS`'s)
-        exact ⟨⟨hlen', rfl, γ.node.cfg, rfl, fun _ h => h,
-          fun _ h1 h2 => absurd h1 h2, hW0, hWs⟩, hlen', congrArg Membership.simple Hids.symm⟩
+        exact ⟨Hbnd, hlen', congrArg Membership.simple Hids.symm⟩
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by
         simp only [srvLE, List.length_map]; omega) $$ Hal
     · iexfalso

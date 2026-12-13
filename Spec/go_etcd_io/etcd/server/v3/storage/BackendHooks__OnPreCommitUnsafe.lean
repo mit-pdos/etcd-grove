@@ -52,6 +52,26 @@ abbrev storage.BackendHooks.OnPreCommitUnsafe.spec : Prop :=
         ⌜st' = st1 ∨ ∃ vb : GoString, st' = st1.put mvcc.metaBI schema.confStateKeyBytes vb false⌝) ∗
       payIn γ st stop m u ∗ ⌜hookStep P st st'⌝ }}
 
+/-- I-B, I-F. The hook writes a configuration only after release. The save is inert at a fresh zero index. -/
+abbrev storage.BackendHooks.OnPreCommitUnsafe.specG : Prop :=
+  ∀ (R : IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr Pl : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
+    (b t bh : Loc) (ix : GoInterfaceOk) (lg : Loc)
+    (st : BSess) (X Y : IProp GF) (stop : Bool) (m u : Nat),
+  hooksParams P →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackendHooksG R bh ix lg ∗ ▷ saveReq γ P Pk b t ix X Y Pl Hk ∗ ▷ □ (□ R -∗ isBackend γ P W Pk b Pr) ∗
+      bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st ∗ Pk ∗ X ∗ Pl (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗
+      payIn γ st stop m u }}
+    (App (Val (bh @!! go.GoType.PointerType BackendHooks.ty @!! go!"OnPreCommitUnsafe"))
+      (Val #(interface.mkOk (go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) #t)))
+  {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y ∗ Pl (rbData P st'.S) ∗
+      (∃ st1 : BSess, □ Hk st1.S ∗ ⌜saveAtZero st st1⌝ ∗ (⌜st' = st1⌝ ∨ □ R) ∗
+        ⌜st' = st1 ∨ ∃ vb : GoString, st' = st1.put mvcc.metaBI schema.confStateKeyBytes vb false⌝) ∗
+      payIn γ st stop m u ∗ ⌜hookStep P st st'⌝ }}
+
 end spec
 
 end EtcdGrove

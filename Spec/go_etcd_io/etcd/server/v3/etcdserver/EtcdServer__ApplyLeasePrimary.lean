@@ -55,7 +55,8 @@ the new claim. (S5 step 5b of the promise ghost, #90, ledger 2026-12-10 pg16; `n
 live-list part) With a share `q` of the lessor owner's live set `L` (`lease.leaseLiveList` at the store's lessor name),
 which the promotion lends to `Promote`, given back. (#90 S7b, pg34, coordinator-E #84 7600057239, 7600276006) With an
 applied index's invariant over `E` (`srvAppliedInvM`), whose T3′ floor the new claim raises (`appliedFloor`), and the
-apply thread's share of `γcl` a `¼` (the floor holds the other `¼`). -/
+apply thread's share of `γcl` a `¼` (the floor holds the other `¼`). (I-B; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) The contract's hook
+is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back. -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF) (q : Qp) (L : List w64),
@@ -71,7 +72,7 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
       -- (G1(a) part 2, ledger 2026-12-08) the apply thread's half of the backend's open-value keys' flag
       (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
       srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) c ∗ ⌜uint.Z c + 1 < 2 ^ 64⌝ ∗ E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
-      srvApi.csContractA (E.Pk d) E.f Pre Q Post ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
+      srvApi.csContractA (E.Pk d) E.f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
       -- (S5c, pg19) the claim's evidence (`E.LPEv`, the server's): its spend, its prefix, the live list in its table
       srvLPEv γk E.lg member (c + W64 1) L }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))

@@ -52,7 +52,7 @@ abbrev txn.Put.spec : Prop :=
       lease.lessorUserW (mvccLeases γ) L I w ∗
       txn.putRequestIs p o ∗ mvcc.txnCtx ctx cd ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ zapLoggerOrNil lg ∗
-      txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q ∗
+      txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q (mvcc.api.storageBL B) ∗
       (if decide (o.leaseID = W64 0 ∨ o.leaseID ∈ L) then txn.putAUW γ w o L I P Q R
        else iprop(True)) ∗
       ⌜o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax⌝ }}

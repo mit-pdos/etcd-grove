@@ -28,12 +28,21 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
+/-- I-L. A post-lock hook uses just the index move and the step that
+starts the pending write, with the caller's lend half returned. -/
+theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
     (hA : consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG))
     (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
-    (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG)) :
-    EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG) := by
-  intro s γ ci cl TM γr γw
+    (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (Lk : TLink GF) (γw : GName)
+    (hMove : lkMoveK γ Lk iprop(True))
+    (hHook : ∀ (st : ApplyState) (i : w64), st.pending = false →
+      lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerCI s γ ci cl TRow.triv Lk }}
+      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
+        (Val #()))
+    {{ (g : GoFunc), RET #g; ⌜g ≠ func.nil⌝ ∗ hookSpec γ ci cl TM γw #g }} := by
   wp_start as #Hsrv
   wp_alloc_auto
   wp_pures
@@ -57,8 +66,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   -- the batch lock's token, which the load's unlocked reads hold (`applyMeta`)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp (srvLink γr γw)
-      (lkMoveK_srvLink γ γr γw))
+  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp Lk hMove)
       $$ [Hst Hbe Hrt Htok] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok
     -- (keepfix, route (i)) the state is loaded: no load of a non-zero index
@@ -70,8 +78,8 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
     wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn) γ ci (stLoaded γ st) i t rt hlst.1
-        hlst.2 (by unfold stLoaded; split <;> exact hlt) (srvLink γr γw) (lendHalf γw false)
-        (lkStepR_srvLink_hook γ γr γw (stLoaded γ st) i)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe]
+        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendHalf γw false)
+        (hHook (stLoaded γ st) i hlst.1)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       -- (keepfix (c)) the applying triple's predicate, the caller's
       iright; imodintro; iapply (srvCIP_of_triple0 cl γ.reg γ.dn i t rt); iexact HP
@@ -86,6 +94,15 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
     rw [hw] at *
     iexact Hst
   · exfalso; exact Hif hce
+
+theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
+    (hA : consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG))
+    (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
+    (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG)) :
+    EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG) := by
+  intro s γ ci cl TM γr γw
+  exact EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link hA hU hS s γ ci cl TM (srvLink γr γw) γw
+    (lkMoveK_srvLink γ γr γw) (fun st i _ => lkStepR_srvLink_hook γ γr γw st i)
 
 end proof
 

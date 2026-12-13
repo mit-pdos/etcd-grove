@@ -35,10 +35,11 @@ the epoch's `E'.Pk`; until then the store's names at the restored physical names
 law.) (The mvcc merge, 2026-11-06: in the server's auth mode `on`, `isServerM`, as `lean`'s P6.2.) -/
 theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (π0 : ApplyPhys) (P : backend.BParams)
-    (d' : mvcc.KBReal) (g : GoFunc) (al ast lp cl : Loc) (hP : d'.P = P) (hgnn : g ≠ func.nil)
-    (hcK : ciKeys d'.P) (hhP : storage.hooksParams d'.P) (hmb : d'.P.has mvcc.membersBI) (hk : Loc) :
-    isServerM s γ ci TM E ρ γr ∗ srvClusterAddr s ↦□ cl ∗
-      isServerCI s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗ hookSpec (snapγ γ π0 d'.γB) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ρ.lw #g ∗
+    (d' : mvcc.KBReal) (g : GoFunc) (al ast lp cl : Loc) (hP : d'.P = P) (hbP : π0.bP = P) (hgnn : g ≠ func.nil)
+    (hcK : ciKeys d'.P) (hhP : storage.hooksParams d'.P) (hmb : d'.P.has mvcc.membersBI) (hk : Loc)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    isServerM s γ ci TM E ρ γr (Lk := Lk) ∗ srvClusterAddr s ↦□ cl ∗
+      isServerCI s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl TRow.triv Lk ∗ hookSpec (snapγ γ π0 d'.γB) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ρ.lw #g ∗
       -- (2026-11-02, branch `snap-window`) the new backend's hooks, the server's `s.beHooks`
       backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
       -- (D11 (b) layer 2) at its hooks' held resources (`srvBeHooked`'s)
@@ -46,7 +47,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
         (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P))
         (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) iprop(True) d'.be ⊢
     isServerM s (snapγ γ π0 d'.γB) ci (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)
-      (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL) ρ γr := by
+      (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL) ρ γr (Lk := Lk) := by
   subst hP
   unfold isServerM srvFieldsAtM
   iintro ⟨⟨%Hrd, #Hci, #Hlp, Hv, #Hat, #Hgen, #Hrn, %Hrdb⟩, #Hcl, #Hci', #Hhook, #HhkAt, #HbhF, #HB⟩
@@ -62,10 +63,11 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL) $$ []
   · iunfold srvBeHooked
     iexists d', hk, lgh, d'.gx
-    iframe HbhF Hbh HhkAt HB
+    ihave #Hlock := srvHookLock_plain (snapγ γ π0 d'.γB) _ _ _ _ _ $$ HB
+    iframe HbhF Hbh HhkAt Hlock
     isplitr
     · ipureintro
-      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl, rfl⟩
+      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl, rfl, rfl, hbP⟩
     · iintro !> %D -
       inext
       itrivial

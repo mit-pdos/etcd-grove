@@ -774,8 +774,18 @@ theorem NewServer.wp_proofRG
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
-  ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
-  · iintro !> %j -; itrivial
+  ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+      £ 1 -∗ |NC={⊤}=> □ iprop(True)) $$ []
+  · iintro !> %j #- - Hnc !>
+    iframe Hnc
+    try (iintro !>; itrivial)
+  -- (member-start lead 24a) `NodeStartSpecR`'s membership form: raft's view at `A` the applied members' ids from the
+  -- whole boot log (the voters, `srvMemIds_cfg_inv`), `confView`'s `confAt` arm
+  imod srvMemIds_cfg_inv ⟨γ, [], W64 0⟩ γ.boot.length A ⊤ (by simp) (Nat.le_max_left _ _) $$ [Hsrl0 HA0] with %HidsR
+  · iframe Hsrl0 HA0
+  simp only [List.nil_append] at HidsR
+  ihave #HconfV : confView γ.cl A.length mb $$ []
+  · iunfold confView; ileft; iexact HconfA
   -- and the records' snapshot durable at it
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
@@ -787,8 +797,8 @@ theorem NewServer.wp_proofRG
     iframe #
     ipureintro
     exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
-      Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm, Nat.le_max_left _ _⟩, Hγsz, Hwvok⟩
+      Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, by rw [Hmb]; exact Hcsv,
+      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm, by rw [Hmb, HidsR]⟩, Hγsz, Hwvok⟩
   clear Hrcfg
   (try wp_auto)
   -- the configuration, field by field from here on
@@ -1232,7 +1242,8 @@ theorem NewServer.wp_proofRG
   ihave ⟨Hhk0, Hupre⟩ : iprop((if u then iprop(True) else backend.plHook d.γB func.nil) ∗
       (if u then iprop(mvcc.api.storageHook (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal)) (DFrac.own (1 : Qp).half) func.nil ∗
         ⌜func.nil = func.nil ∨ DFrac.own (1 : Qp).half = DFrac.discard⌝ ∗ True ∗
-        mvcc.api.hookRun (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) func.nil iprop(True) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) ∗
+        mvcc.api.hookRun (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) func.nil iprop(True) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
+          (mvcc.api.storageBL (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal))) ∗
         ((batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) ={⊤}=∗ (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) ∗ True) ∗ True ∗
         mvcc.api.storageReq (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal)) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) iprop(True) iprop(True))
        else iprop(True))) $$ [Hhook]
@@ -1680,7 +1691,9 @@ theorem NewServer.wp_proofRG
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
-    ipureintro; exact Hrnsdo
+    isplitr; · ipureintro; exact Hrnsdo
+    iintro !> %j -
+    itrivial
   ihave Hwtl : rnWalTokL γrn (srvRAddr s) $$ [Hwtl Hwstop Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokL
     iframe Hwtl Hbcw
@@ -2222,8 +2235,15 @@ theorem NewServer.wp_proofRG
   -- `|A.take σ.b| = σ.b`, the base's term (`restart_snapOnceR`, `restart_lastTerm`)
   ihave %HlastT := restart_lastTerm γ A σ (by omega) (walReadFacts_F3 σ Hwrf) $$ [HA0 Hcert]
   · iframe HA0 Hcert
+  -- (I-N; member-start lead 15) the applied members at `A` are the voters (`k0` the boot log's length; step D
+  -- feeds `restart_snapOnceR` from `bootConfRows_of_image` instead)
+  imod srvMemIds_cfg_inv ⟨γ, [], W64 0⟩ γrn.k0 A ⊤ (by simp) (by rw [Hrnk0]; exact Nat.le_max_left _ _)
+    $$ [Hsrl0 HA0] with %HidsR
+  · iframe Hsrl0; first | iexact HA0 | (rw [← HρRaft]; iexact HA0)
+  simp only [List.nil_append] at HidsR
   ihave ⟨%msR, #HmsR, HsnapR⟩ := restart_snapOnceR h85 _ γrn (srvRAddr s) bv.storage' γs σ cs
-      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; exact Hcsv) (by rw [HρRaft]; exact Hcfg20)
+      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcsv)
+      (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcfg20)
       $$ Hpkg Hrn [] Hmsnone [Hcursor]
   · rw [Hrn1]; iExactEq Hminv; rfl
   · iExactEq Hcursor; rfl
@@ -2733,9 +2753,9 @@ theorem NewServer.wp_proofRG
     iexists ({ d with cm := true } : mvcc.KBReal), bk.beHooks', lgh0, d.gx
     iframe Hbh0 HhkAt beHooks
     isplitr
-    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2, rfl, rfl⟩
+    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2.1, rfl, rfl, HγB.2.2.1, HγB.2.2.2⟩
     isplitl
-    · iExactEq HBS; rfl
+    · iapply srvHookLock_plain; iExactEq HBS; rfl
     · iintro !> %D -
       inext
       itrivial

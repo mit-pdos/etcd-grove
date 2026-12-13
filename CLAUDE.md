@@ -370,6 +370,19 @@ records it, `issues/` is where people find it. `etc/issues-status.py --index` re
 indexes, `--check` checks the files. Bugs in this repository's own specs and proofs go in
 `notes/` instead. A subagent that finds one says so in its report.
 
+## Terminology: kinds of trusted text
+
+Use these terms, and say which one a trusted change touches (Upamanyu, 2026-12-13):
+
+- **Trusted CSL spec**: an `axiom` that is an Iris statement (a Hoare triple, a WP, an Iris entailment), or one
+  used by such an axiom: the definitions, and the opaque or pure `Prop`s, that an Iris axiom is stated in are
+  part of its trusted CSL spec (`lease.leasesNoExpiry`, an opaque `Prop` read by an Iris axiom).
+- **Operational semantics**: an extension of core GooseLang, a state machine defined in Lean as an ordinary
+  operational semantics (`GooseLang/Ext/<Name>/Impl.lean`: the Linux file extension `Fs`, `Net`, `Clock`).
+- **Go reference implementation**: a trusted reimplementation in Go of the original code, translated by Goose
+  and verified over the operational semantics, trusted only in its claim to behave like the original
+  (`models/os/model.go`'s `RemoveAll`, parts of `sync`; `models/`).
+
 ## Top-level results and trust
 
 The user's rulings of 2026-12-01 (the conventions review after vr, `notes/vr-plain-plan.md`). Existing

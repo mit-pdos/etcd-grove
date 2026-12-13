@@ -313,13 +313,8 @@ theorem dataBkPreEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   subst hxe
   exact hpre
 
-/-- **Code's side at a made row, taken for the open** (`dataSnapBorrowU` without the give-back; I-F, `bootstrap.go:101`,
-after `bootstrapSnapshot`, `:69`): the store opened once to read the root, the path's shape and the row's leftovers
-(`dataLeftHA` at the crash keeping everything: the data and member directories name only their probe `.touch` and their
-child); code's view, `γk` and row-state halves; the snapshot directory's path at discard with half of code's call
-permission moved down the spine; code's half of the claim on `db` (coherent, `db` nothing or a file, its writes below
-code's commit bound); code's share of the data and member directories with the spine (`dataHalfKA`, the other half of
-the call permission); the snapshot directory's opened invariant and pin (`dataSnapInvCU`). -/
+/-- I-F. Prepare the snapshot path, half the database claim and the caller's
+snapshot invariant. The persistent path also supplies `dataHalfKA`. -/
 theorem dataBkTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
     (x : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH)
     (hx : x.2.2.1 = some (jm, cm, some (js, hs))) :
@@ -358,8 +353,6 @@ theorem dataBkTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IP
   obtain ⟨hcd, hcm, htd, htm⟩ := he
   -- the claims' coherence
   ihave Hdbc := (dataDbClaimCU_some jm cm js hs).1 $$ Hdbc
-  imod osNames_histCoh g.R jd _ _ hd CoPset.subseteq_top $$ Hsi Hd with ⟨Hd, %hcohd⟩
-  imod osNames_histCoh g.R jm _ _ hm CoPset.subseteq_top $$ Hsi Hm with ⟨Hm, %hcohm⟩
   imod osNames_histCoh g.R js (.only [go!"db"]) _ hs CoPset.subseteq_top $$ Hsi Hdbc with ⟨Hdbc, %hcohs⟩
   have hA := hL (fun _ => True) (fun _ _ _ _ _ _ _ => trivial)
   have hmJ := (hmt jm cm (some (js, hs)) rfl).1
@@ -377,27 +370,7 @@ theorem dataBkTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IP
     simp only [Option.some.injEq, Prod.mk.injEq] at hss
     obtain ⟨rfl, rfl⟩ := hss
     exact h9
-  have hdN : ∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"] := by
-    intro b hb
-    by_cases hbm : b = go!"member"
-    · subst hbm; simp
-    apply hA1 b
-    have hmem : (NameSet.except [go!"member"]).Mem b := by simp [NameSet.Mem, hbm]
-    subst hcd
-    simp only [DirCl.val, hbm, ↓reduceIte]
-    rw [hcohd.2 (fun _ => True) (fun _ _ => trivial) b hmem]
-    exact hb
-  have hmN : ∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"] := by
-    intro b hb
-    by_cases hbm : b = go!"snap"
-    · subst hbm; simp
-    apply hB1 b
-    have hmem : (NameSet.except [go!"snap"]).Mem b := by simp [NameSet.Mem, hbm]
-    subst hcm
-    simp only [DirCl.val, hbm, ↓reduceIte]
-    rw [hcohm.2 (fun _ => True) (fun _ _ => trivial) b hmem]
-    exact hb
-  -- the paths and the call permission: half down the spine, half for `dataHalfKA`
+  -- The snapshot path is persistent. Give the open half the call permission.
   have hcl' := bootSnap.cleanAbs_of_cleanAbsPath hcl
   icases spinePathsU g.R c.dd (DFrac.own 1) jd js hR $$ Hp Hsp with ⟨Hp, %jm', #HpM, #HpS⟩
   icases dataCallCU_take g c _ $$ Hcp with ⟨%q, Hcp, -⟩
@@ -418,10 +391,11 @@ theorem dataBkTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IP
   -- `dataHalfKA`
   unfold dataHalfKA
   rw [onFs_eq]
-  iexists g.R, DFrac.own 1, q.half, jd, jm, js, hd, hm
-  iframe Hos Hsi Hab Hp Hcp2 Hd Hm Hsp
+  iexists g.R, js
+  rw [config.snapDirOf_cleanAbs hcl']
+  iframe Hos Hsi Hab HpS
   ipureintro
-  exact ⟨by omega, htd, hdN, htm, hmN⟩
+  omega
 
 end input
 
@@ -687,7 +661,7 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     iframe Hf
     ipureintro
     exact ⟨fun h => bkD0U_none (hb h _ _ (dataBkPath_child cfg) (by unfold NameOk; decide)), fun _ => trivial⟩
-  have hS := hspec cfg false none p.N p.cl Lk Ir (fun _ _ => iprop(True))
+  have hS := bootstrapBackend.spec_T hspec cfg false none p.N p.cl Lk Ir (fun _ _ => iprop(True))
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs) (mfU g)
     (bkD0U hs x.2.2.2) (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js) (bkQsU cfg c img g γd Q js) True
     hlen hcfg hwb hdbo bootQMono_true (fun _ => hExT)

@@ -24,7 +24,7 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 certificates at the very same closed history, before inspecting the files. -/
 theorem storeR_snapshotCert (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64)
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist) :
-    storeInvR a γw cl nid sd -∗ histAtR γw Hs0 -∗ storeWtR γw i md Hs0 false -∗
+    storeInvR a γw cl nid sd sloc -∗ histAtR γw Hs0 -∗ storeWtR γw i md Hs0 false -∗
     notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ storeWtR γw i md Hs0 false ∗
       ⌜walNz Hs0 ≠ []⌝ ∗ storeCertR cl sd (walAbsOfHist md Hs0 Hs0.length) := by
@@ -34,36 +34,24 @@ theorem storeR_snapshotCert (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w6
   icases Hw with ⟨Hpin, Hwc⟩
   iunfold storeInvR at Hsi
   imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
-  imod (storeBody_elim a γw cl nid sd) $$ Hi with (Hb | Hl | ⟨#Hcr, -⟩)
-  rotate_left
-  · iexfalso
-    iunfold storeLentR at Hl
-    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    icases Hl with ⟨%h, %m, -, -, Hs, -⟩
-    icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
-    simp at he
-  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  icases Hb with ⟨%w, %p, %Hs1, %S0, Hb, HR⟩
-  iunfold storeCoreTR at Hb
-  icases Hb with ⟨Hws, Hrep, #Hh1, Hct, Hs, #Hcert⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
-  subst he
+  imod (storeRest_elim a γw cl nid sd i) $$ Hpin Hi with ⟨Hpin, (Hb | #Hcr)⟩
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases Hb with ⟨%w, %Hs1, %S0, %γsh, %Hcur, Hws, Hrep, #Hh1, Hct, Hs, #Hcert, #Hgs, H1, H2, HR, Hpend⟩
   ihave #Hh1' := histSR_histAtR γw Hs1 S0 $$ Hh1
   icases histAtR_agree γw _ _ $$ Hh Hh1' with %hh
   subst hh
   icases walAbsU_agree γw _ _ _ _ $$ Hwc Hws with %hw
   subst hw
-  icases walRepRS_toRows a cl S0 i md Hs0 false $$ Hrep with ⟨%hnz, #Ht, HT⟩
+  icases walRepRS_toRows a cl S0 i md Hs0 false Hcur $$ Hrep with ⟨%heq, %hnz, #Ht, HT⟩
   ihave Hrep := walRepRS_ofRows a cl S0 i md Hs0 false hnz $$ [HT]
   · iframe Ht HT
-  imod Hclose $$ [Hws Hrep Hct Hs HR] with -
+  subst Hcur
+  imod Hclose $$ [Hws Hrep Hct Hs H1 H2 HR Hpend] with -
   · inext; ileft
-    iunfold storeCoreR
-    iexists (wOfR md Hs0 false), ((i, none) : PinR), Hs0, S0
-    iframe HR
-    iunfold storeCoreTR
-    iframe Hws Hrep Hct Hs Hh1 Hcert
+    iapply storeRest_intro a γw cl nid sd i (wOfR md Hs0 false) Hs0 S0 γsh (if false = true then walRestartHist Hs0 else Hs0)
+    iframe Hws Hrep Hct Hs Hh1 Hcert Hgs H1 H2 HR Hpend
   imodintro
   iframe Hnc
   isplitl [Hpin Hwc]
@@ -186,10 +174,10 @@ theorem walKeepR_vse
     [go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64)
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (lg : Loc) (γw : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-        walCodeR ℓ cl nid sd γw }}
+        walCodeR ℓ cl nid sd sloc γw }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(ℓ.dir)))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-        walCodeR ℓ cl nid sd γw ∗ scanResultR γw sd sl err }} := by
+        walCodeR ℓ cl nid sd sloc γw ∗ scanResultR γw sd sl err }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hc⟩ HΦ
   iunfold walCodeR at Hc
   icases Hc with ⟨%i, Hc⟩

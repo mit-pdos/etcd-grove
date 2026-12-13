@@ -48,22 +48,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The applied auth state is the applied log's** (`kvAppliedOn`'s model). -/
-theorem kvAppliedOn_sa (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyKV)
-    (sa : auth.AuthState) :
-    kvAppliedOn (GF := GF) γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
-      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ ⌜sa = kvAuth γr.kv A⌝ := by
-  iintro H
-  iunfold kvAppliedOn at H
-  icases H with ⟨Hl, %Hch⟩
-  iunfold kvAppliedLOn at Hl
-  icases Hl with ⟨H1, H2, H3, %He⟩
-  isplitl
-  · iunfold kvAppliedOn; iunfold kvAppliedLOn; iframe H1 H2 H3; ipureintro; exact ⟨He, Hch⟩
-  ipureintro
-  unfold kvAuth
-  rw [← He]
-
 /-- **The applied auth state's revision is at least 1, with auth on** (auth-schema-srv A6's L-rev: the
 lend's premise). -/
 theorem kvAppliedM_rev (on : Bool) (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyKV)

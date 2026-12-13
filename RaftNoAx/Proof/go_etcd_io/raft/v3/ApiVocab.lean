@@ -176,9 +176,10 @@ is the node's own. What rafthttp's msgappv2 codec needs: its frames carry no sen
 sets the stream's remote peer (`XfOk`, `isRaftMsg`). -/
 def AppFrom (id : w64) (st : MsgSt) : Prop := st.msg.Type' = MsgApp → st.msg.From' = id
 
-/-- Raft stamps both append and snapshot messages with the identity of the local node. -/
+/-- I-R. Raft stamps append and snapshot messages and the two replication replies with the local id. -/
 def replicationFrom (id : w64) (st : MsgSt) : Prop :=
-  st.msg.Type' = MsgApp ∨ st.msg.Type' = MsgSnap → st.msg.From' = id
+  st.msg.Type' = MsgApp ∨ st.msg.Type' = MsgSnap ∨
+    st.msg.Type' = MsgAppResp ∨ st.msg.Type' = MsgHeartbeatResp → st.msg.From' = id
 
 
 /-- (restart S7.3, 2026-11-14; `notes/restart-s7-p2a.md`) **A `MsgSnap` is not to its sender** `id`:

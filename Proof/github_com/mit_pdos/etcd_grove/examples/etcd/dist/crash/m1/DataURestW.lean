@@ -23,6 +23,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Node
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
 
 @[expose] public section
 
@@ -79,12 +80,24 @@ end law
 section rmlaw
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 
+/-- (I-S, I-W; data-r5 lead 6, ledger "the zero index") **The WAL index a removal at `k` is justified at**: `k`, and
+`1` at `k = 0`. `ReleaseSnapDBs` removes `<k>.snap.db` only below a snapshot index `ai > k`, so `ai ≥ rmAt k`, after
+`SaveSnap` synced the WAL at `ai` (`storage.go:75-81`): a removal's WAL bound is positive, which gives the synced record
+a crash needs, while the floor half of the removal law stays at `k`. -/
+def rmAt (k : w64) : Nat := max 1 (uint.nat k)
+
+theorem rmAt_pos (k : w64) : 0 < rmAt k := by unfold rmAt; omega
+theorem le_rmAt (k : w64) : uint.nat k ≤ rmAt k := by unfold rmAt; omega
+theorem rmAt_of_pos {k : w64} (h : 0 < uint.nat k) : rmAt k = uint.nat k := by unfold rmAt; omega
+/-- Below a positive bound: `k < n` gives `rmAt k ≤ n`. -/
+theorem rmAt_le_of_lt {k : w64} {n : Nat} (h : uint.nat k < n) : rmAt k ≤ n := by unfold rmAt; omega
+
 /-- (ledger a2f99606a30 item 4, e3d5bc7d338; I-S, I-W) **The removal law at rest beside the WAL `w`**: a `.snap.db`
-index `k` saved whose file is gone is positive, the WAL holds a well-formed synced record whose durable commit covers
-`k`, and the held `db` reaches `k` (`ReleaseSnapDBs` removes `<k>.snap.db` only below a snapshot index the durable `db`
+index `k` saved whose file is gone has the WAL holding a well-formed synced record whose durable commit covers
+`rmAt k` (`k`, or `1` at `k = 0`), and the held `db` reaches `k` (`ReleaseSnapDBs` removes `<k>.snap.db` only below a snapshot index the durable `db`
 reached and after `SaveSnap`'s sync or cut, `storage.go:75-81`, `snapshotter.go:62`, `wal.go:1241, 1587-1590`). -/
 def rmLawW (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k : w64) : IProp GF :=
-  iprop(⌜0 < uint.nat k ∧ walSyncedIn (walOf w) ∧ Skel.Model.walDurCommitGe (walOf w) (uint.nat k) ∧
+  iprop(⌜walSyncedIn (walOf w) ∧ Skel.Model.walDurCommitGe (walOf w) (rmAt k) ∧
     ∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝)
 
 instance rmLawW_persistent (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k : w64) :
@@ -95,24 +108,24 @@ instance rmLawW_persistent (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k :
 theorem rmLawW_noRecord {w : Perennial.EtcdGrove.Robust.WalAbs} (hw : noRecord w) (d : DA) (k : w64) :
     rmLawW (GF := GF) w d k ⊢ False := by
   unfold rmLawW
-  exact pure_elim' fun h => absurd h.2.1 (not_walSyncedIn_of_nil hw)
+  exact pure_elim' fun h => absurd h.1 (not_walSyncedIn_of_nil hw)
 
 /-- The removal law crosses the WAL's crash (the data's `db` unchanged). -/
 theorem rmLawW_crash {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w')
     (d : DA) (k : w64) : rmLawW (GF := GF) w d k ⊢ rmLawW w' d k := by
   have hc' := walOf_crash hc
   unfold rmLawW
-  exact pure_mono fun ⟨h0, hs, hd, hf⟩ =>
-    ⟨h0, walSyncedIn_crash hs hc', Skel.Model.walDurCommitGe_crashK hd hc', hf⟩
+  exact pure_mono fun ⟨hs, hd, hf⟩ =>
+    ⟨walSyncedIn_crash hs hc', Skel.Model.walDurCommitGe_crashK hd hc', hf⟩
 
 /-- (coordinator 2026-12-12, option (A); I-S, I-W; unified across all 4 arms of the born store) **The removal law's
-live form, inside the born store**: a `.snap.db` index `k` saved whose file is gone is positive, the WAL's durable
-commit is at least `k` as the store receives it (`□ WLb k`, persistent, which the WAL's crash turns into
-`walDurCommitGe` and, `k` positive, `walSyncedPos`), and the born store's monotone floor `γf` has reached `k`
+live form, inside the born store**: for a `.snap.db` index `k` saved whose file is gone, the WAL's durable
+commit is at least `rmAt k` (`k`, or `1` at `k = 0`) as the store receives it (`□ WLb (rmAt k)`, persistent, which the
+WAL's crash turns into `walDurCommitGe` and, `rmAt k` positive, `walSyncedPos`), and the born store's monotone floor `γf` has reached `k`
 (`monoNatLbOwn γf (uint.nat k)`). Independent of `d : DA`: made from `rmLawW` at the open (`rmLiveB_of_law`), turned
 into `rmLiveF WLb f` against `monoNatAuthOwn γf 1 f`, and given back as `rmLawW` at the crash (`rmLawW_of_liveF`). -/
 def rmLiveB (γf : GName) (WLb : Nat → IProp GF) (k : w64) : IProp GF :=
-  iprop(□ WLb (uint.nat k) ∗ ⌜0 < uint.nat k⌝ ∗ monoNatLbOwn (GF := GF) γf (uint.nat k))
+  iprop(□ WLb (rmAt k) ∗ monoNatLbOwn (GF := GF) γf (uint.nat k))
 
 instance rmLiveB_persistent (γf : GName) (WLb : Nat → IProp GF) (k : w64) :
     Persistent (rmLiveB (GF := GF) γf WLb k) := by
@@ -124,7 +137,7 @@ instance rmLiveB_timeless (γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeles
 
 /-- **The live form's pure-floor specialization at `f`** (used inside crashes after reading `monoNatAuthOwn γf 1 f`). -/
 def rmLiveF (WLb : Nat → IProp GF) (f : Nat) (k : w64) : IProp GF :=
-  iprop(□ WLb (uint.nat k) ∗ ⌜0 < uint.nat k ∧ uint.nat k ≤ f⌝)
+  iprop(□ WLb (rmAt k) ∗ ⌜uint.nat k ≤ f⌝)
 
 instance rmLiveF_persistent (WLb : Nat → IProp GF) (f : Nat) (k : w64) :
     Persistent (rmLiveF (GF := GF) WLb f k) := by
@@ -133,16 +146,16 @@ instance rmLiveF_persistent (WLb : Nat → IProp GF) (f : Nat) (k : w64) :
 /-- **The live form's floor witness**: `rmLiveB γf WLb k` carries `monoNatLbOwn γf (uint.nat k)`. -/
 theorem rmLiveB_lb (γf : GName) (WLb : Nat → IProp GF) (k : w64) :
     rmLiveB (GF := GF) γf WLb k ⊢ monoNatLbOwn (GF := GF) γf (uint.nat k) := by
-  iintro H; iunfold rmLiveB at H; icases H with ⟨-, -, #Hlb⟩; iexact Hlb
+  iintro H; iunfold rmLiveB at H; icases H with ⟨-, #Hlb⟩; iexact Hlb
 
 /-- **The live form with `uint.nat k ≤ f` becomes `rmLiveF WLb f k`.** -/
 theorem rmLiveB_to_liveF (γf : GName) (WLb : Nat → IProp GF) (f : Nat) (k : w64) :
     rmLiveB (GF := GF) γf WLb k ∗ ⌜uint.nat k ≤ f⌝ ⊢ rmLiveF (GF := GF) WLb f k := by
   iintro ⟨H, %hle⟩
   iunfold rmLiveB at H
-  icases H with ⟨#Hk, %h0, -⟩
+  icases H with ⟨#Hk, -⟩
   iunfold rmLiveF
-  iframe Hk; ipureintro; exact ⟨h0, hle⟩
+  iframe Hk; ipureintro; exact hle
 
 /-- **The floor-bounded live form becomes the rest form at a crash**: the WAL crash's `WLb` wand (what
 `walKeep_crash.spec` gives) and the crash of the WAL `w` to `w'` give the removal law beside `w'`, at any `d'` whose
@@ -154,11 +167,11 @@ theorem rmLawW_of_liveF (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Rob
       □ ∀ k, rmLiveF (GF := GF) WLb f k -∗ rmLawW w' d' k := by
   iintro #Hw !> %k Hl
   iunfold rmLiveF at Hl
-  icases Hl with ⟨#Hk, %h0, %hf⟩
+  icases Hl with ⟨#Hk, %hf⟩
   ihave %hw := Hw $$ Hk
   unfold rmLawW
   ipureintro
-  exact ⟨h0, walSyncedIn_of_pos_crash (hw.2 h0) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc,
+  exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc,
     fun D hD => Nat.le_trans hf (hfl D hD)⟩
 
 /-- **The live form becomes the rest form at a crash when `d'.db = none`** (no floor needed). -/
@@ -168,11 +181,11 @@ theorem rmLawW_of_live_none (γf : GName) (WLb : Nat → IProp GF) {w w' : Peren
       □ ∀ k, rmLiveB (GF := GF) γf WLb k -∗ rmLawW w' d' k := by
   iintro #Hw !> %k Hl
   iunfold rmLiveB at Hl
-  icases Hl with ⟨#Hk, %h0, -⟩
+  icases Hl with ⟨#Hk, -⟩
   ihave %hw := Hw $$ Hk
   unfold rmLawW
   ipureintro
-  exact ⟨h0, walSyncedIn_of_pos_crash (hw.2 h0) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc,
+  exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc,
     fun D hD => by simp [hdb] at hD⟩
 
 /-- **The live form is refuted beside a crashed WAL with no record** (`walSyncedIn` contradicts `noRecord w'`). -/
@@ -182,9 +195,9 @@ theorem rmLawW_of_live_noRecord (γf : GName) (WLb : Nat → IProp GF) {w w' : P
       □ ∀ k, rmLiveB (GF := GF) γf WLb k -∗ rmLawW w' d' k := by
   iintro #Hw !> %k Hl
   iunfold rmLiveB at Hl
-  icases Hl with ⟨#Hk, %h0, -⟩
+  icases Hl with ⟨#Hk, -⟩
   ihave %hw := Hw $$ Hk
-  exact absurd (walSyncedIn_of_pos_crash (hw.2 h0) hc) (not_walSyncedIn_of_nil hw')
+  exact absurd (walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc) (not_walSyncedIn_of_nil hw')
 
 /-- **The rest form becomes the live form at the open**: the store's `WLb` at every index the at-rest WAL `w`'s
 durable commit covers (the boot pin's, `provLb_of_boot`'s `hboot`) and the floor lower bound `monoNatLbOwn γf f0`
@@ -196,15 +209,14 @@ theorem rmLiveB_of_law (γf : GName) (WLb : Nat → IProp GF) (w : Perennial.Etc
   iintro ⟨#Hlb, #Hb⟩ !> %k Hl
   unfold rmLawW
   icases Hl with %hl
-  obtain ⟨h0, hsy, hd, hf⟩ := hl
+  obtain ⟨hsy, hd, hf⟩ := hl
   cases hdb : d.db with
   | none => exact absurd hsy (not_walSyncedIn_of_nil (hdbw hdb))
   | some D =>
-    ihave #Hk := Hb $$ %(uint.nat k) %hd
+    ihave #Hk := Hb $$ %(rmAt k) %hd
     have hle : uint.nat k ≤ f0 := by rw [hf0 D hdb]; exact hf D hdb
     iunfold rmLiveB
     iframe Hk
-    isplitr; · ipureintro; exact h0
     iapply monoNatLbOwn_le (uint.nat k) hle $$ Hlb
 
 /-- The removal law at another data state whose `db` keeps the floor (the WAL unchanged). -/
@@ -213,14 +225,14 @@ theorem rmLawW_mono (w : Perennial.EtcdGrove.Robust.WalAbs) (d d' : DA)
       ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) (k : w64) :
     rmLawW (GF := GF) w d k ⊢ rmLawW w d' k := by
   unfold rmLawW
-  exact pure_mono fun ⟨h0, hs, hd, hf⟩ => ⟨h0, hs, hd, hfl _ hf⟩
+  exact pure_mono fun ⟨hs, hd, hf⟩ => ⟨hs, hd, hfl _ hf⟩
 
 /-- **The live form's floor against `monoNatAuthOwn γf 1 f`**: an index whose file is gone is at most `f`. -/
 theorem rmLiveB_floor (γf : GName) (WLb : Nat → IProp GF) (f : Nat) (k : w64) :
     monoNatAuthOwn (GF := GF) γf 1 f -∗ rmLiveB (GF := GF) γf WLb k -∗ ⌜uint.nat k ≤ f⌝ := by
   iintro Hauth Hl
   iunfold rmLiveB at Hl
-  icases Hl with ⟨-, -, #Hlb⟩
+  icases Hl with ⟨-, #Hlb⟩
   ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Hauth Hlb
   ipureintro; exact hv.2
 
@@ -294,6 +306,32 @@ instance orow_timeless {GF : BundledGFunctors} {α : Type} (o : Option α) (p : 
     [∀ x, Timeless (p x)] [Timeless q] : Timeless (orow o p q) := by
   cases o <;> simp only [orow] <;> infer_instance
 
+section probeRow
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- (Data/K1 lead 17) A new generation's claim (no entries) with its probe a file or nothing is settled but for it. -/
+theorem probeSettled_namesOf (V' : Hist) (hV2 : V'.2 = []) (j : Ino) (N : NameSet)
+    (ht : (namesOf V' j N).cur !! go!".touch" = none ∨ ∃ i, (namesOf V' j N).cur !! go!".touch" = some (.file i)) :
+    probeSettled j (namesOf V' j N) :=
+  probeSettled_of_settled (namesOf_nil_settled V' hV2 j N) ht
+
+/-- The probe's kind, its row kept (Data/K1 lead 17). -/
+theorem touchLeft_kindK (L : GooseLocalGS GF) (h : NamesH) :
+    touchLeft (hG := ⟨G, Robust.atCtxD L⟩) h ⊢
+      ⌜h.cur !! go!".touch" = none ∨ ∃ i, h.cur !! go!".touch" = some (.file i)⌝ ∗ touchLeft (hG := ⟨G, Robust.atCtxD L⟩) h := by
+  iintro Ht
+  iunfold touchLeft at Ht
+  icases Ht with (%ht | ⟨%i, %ht, Hf⟩)
+  · isplitr; · ipureintro; exact .inl ht
+    iunfold touchLeft; ileft; ipureintro; exact ht
+  · isplitr; · ipureintro; exact .inr ⟨i, ht⟩
+    iunfold touchLeft; iright; iexists i; iframe Hf; ipureintro; exact ht
+
+end probeRow
+
 section rest
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -301,17 +339,168 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- (I-F; Data/K1 lead 19) The fraction of a spine level's claim the level holds: whole, or half while code probes it. -/
+@[reducible] def lvlDq : Bool → DFrac
+  | true => DFrac.own (1 : Qp).half
+  | false => DFrac.own 1
+
+/-- (I-F; Data/K1 lead 19) The probe leftover a spine level holds: its own, or none while code probes it. -/
+@[reducible] def lvlTouch (L : GooseLocalGS GF) (h : NamesH) : Bool → IProp GF
+  | true => iprop(emp)
+  | false => touchLeft (hG := ⟨G, Robust.atCtxD L⟩) h
+
+/-- (I-F; Data/K1 lead 24, ledger "the mkdir window") **The names a spine level's claim leaves off**: the child's
+when the child exists or its link is being made (`pk`), none otherwise. -/
+@[reducible] def lvlOff (child : GoString) (o : Option (Ino × NamesH)) : Bool → List GoString
+  | false => o.toList.map fun _ => child
+  | true => [child]
+
+/-- (I-F; Data/K1 lead 24) **A pending link's facts**: the link claim `h1` on `child` names the child's directory or
+nothing as `o` says, and every crash of it leaves that directory or nothing (`mkEnt`'s only entry). (Data/K1 lead
+28, addendum 4 (c)) Its names are `child`'s only (`restrictN`), so the history the `mkdir`'s lender gives back
+(`mkNames`) is the claim's own (`mkOutN`'s, restricted; `restrictN_insert_self`). (Data/K1 lead 31, ledger "the
+pending link's facts hold at the crashes the level's own facts hold") The crashes are those of the guard `G`. -/
+def linkPend (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (h1 : NamesH)
+    (G : (Nat → Prop) → Prop := fun _ => True) : Prop :=
+  h1.cur !! child = o.map (fun x => Node.dir x.1) ∧
+    (∀ K : Nat → Prop, G K → h1.valAfter j K child = none ∨ h1.valAfter j K child = h1.cur !! child) ∧
+    restrictN (.only [child]) h1.cur = h1.cur
+
+/-- (I-F; Data/K1 lead 26, ledger "the mkdir window", addendum 4) **A spine level's crash facts at one crash `K`**:
+every name but the probe's as it is now, the probe a file or nothing, and only the probe and the child ever named
+(`lvlRow`'s facts, `probeSettled` and the names, at one `K`). -/
+def lvlFactK (j : Ino) (h : NamesH) (child : GoString) (K : Nat → Prop) : Prop :=
+  (∀ b, b ≠ go!".touch" → h.valAfter j K b = h.cur !! b) ∧ touchP (h.valAfter j K) ∧
+    ∀ b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]
+
+/-- `lvlRow`'s facts give the per-crash ones at every crash. -/
+theorem lvlFactK_of {j : Ino} {h : NamesH} {child : GoString} (hs : probeSettled j h)
+    (hn : ∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) (K : Nat → Prop) :
+    lvlFactK j h child K :=
+  ⟨(hs K).1, (hs K).2, hn K⟩
+
+/-- (I-F; Data/K1 lead 27, ledger "the mkdir window", addendum 4) **A level's own facts**: at the top level (`top`,
+the data directory: no link above it) `lvlRow`'s facts at every crash; below a link, none (the link above holds them,
+per crash, `linkFacts`). -/
+@[reducible] def lvlOwnP (j : Ino) (h : NamesH) (child : GoString) : Bool → Prop
+  | true => probeSettled j h ∧ ∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]
+  | false => True
+
+/-- (I-F; Data/K1 lead 27, addendum 4) **The facts a link claim `hl` holds of the child's level**: when the level
+below has a child named `g` (`gc = some g`) and the child `o = some x` exists, at every crash leaving the link naming
+`x.1`, the child level's facts at that crash. With `gc = none` (the level below is not an `lvlRow`) nothing. -/
+def linkFacts (j : Ino) (child : GoString) (gc : Option GoString) (o : Option (Ino × NamesH)) (hl : NamesH)
+    (G : (Nat → Prop) → Prop := fun _ => True) : Prop :=
+  ∀ g x, gc = some g → o = some x → ∀ K : Nat → Prop, G K → hl.valAfter j K child = some (.dir x.1) →
+    lvlFactK x.1 x.2 g K
+
+theorem linkFacts_none (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (hl : NamesH)
+    {G : (Nat → Prop) → Prop} : linkFacts j child none o hl G := fun _ _ h => by cases h
+
+theorem linkFacts_onone (j : Ino) (child : GoString) (gc : Option GoString) (hl : NamesH)
+    {G : (Nat → Prop) → Prop} : linkFacts j child gc none hl G := fun _ _ _ h => by cases h
+
+/-- (Data/K1 lead 31) Facts at every crash are facts at the crashes of any guard. -/
+theorem linkPend_guard {j : Ino} {child : GoString} {o : Option (Ino × NamesH)} {h1 : NamesH}
+    (hp : linkPend j child o h1) (G : (Nat → Prop) → Prop) : linkPend j child o h1 G :=
+  ⟨hp.1, fun K _ => hp.2.1 K trivial, hp.2.2⟩
+
+/-- (Data/K1 lead 31) A guard that holds at every crash is no guard. -/
+theorem linkPend_unguard {j : Ino} {child : GoString} {o : Option (Ino × NamesH)} {h1 : NamesH}
+    {G : (Nat → Prop) → Prop} (hp : linkPend j child o h1 G) (hG : ∀ K, G K) : linkPend j child o h1 :=
+  ⟨hp.1, fun K _ => hp.2.1 K (hG K), hp.2.2⟩
+
+theorem linkFacts_unguard {j : Ino} {child : GoString} {gc : Option GoString} {o : Option (Ino × NamesH)}
+    {hl : NamesH} {G : (Nat → Prop) → Prop} (hf : linkFacts j child gc o hl G) (hG : ∀ K, G K) :
+    linkFacts j child gc o hl := fun g x e1 e2 K _ hK => hf g x e1 e2 K (hG K) hK
+
+/-- (I-F; Data/K1 lead 31, ledger "the pending link's facts hold at the crashes the level's own facts hold") **The
+history a level's claim is at**: the level's whole history `h`, or, while its child link is pending (`pk`), its
+restriction off the child (the claim `.except [child]`; the link claim is the other part). -/
+@[reducible] def lvlH (j : Ino) (h : NamesH) (child : GoString) : Bool → NamesH
+  | false => h
+  | true => h.restrict j (.except [child])
+
+/-- (I-F; Data/K1 lead 27, addendum 4) **The durable link's copy holding the child level's facts** (persistent): a
+discarded copy of the link's `.only [child]` claim with `linkFacts` (nothing when `gc = none`). -/
+def linkCopy (L : GooseLocalGS GF) (j : Ino) (child : GoString) (gc : Option GoString) (x : Ino × NamesH) :
+    IProp GF :=
+  match gc with
+  | none => iprop(emp)
+  | some _ => iprop(∃ hl : NamesH, ⌜linkFacts j child gc (some x) hl⌝ ∗
+      osNames (L := Robust.atCtxD L) j (.only [child]) DFrac.discard hl)
+
+/-- A discarded claim at a generation's context is persistent (`osNames_discard_persistent` at `atCtxD L`). -/
+instance osNames_atCtxD_discard_persistent (L : GooseLocalGS GF) (j : Ino) (N : NameSet) (h : NamesH) :
+    Persistent (osNames (L := Robust.atCtxD L) j N DFrac.discard h) := by
+  unfold osNames; split
+  · infer_instance
+  · unfold gElem; letI := (gooseOsGS (L := Robust.atCtxD L)).osAllG; infer_instance
+
+instance linkCopy_persistent (L : GooseLocalGS GF) (j : Ino) (child : GoString) (gc : Option GoString)
+    (x : Ino × NamesH) : Persistent (linkCopy L j child gc x) := by
+  cases gc <;> simp only [linkCopy] <;> infer_instance
+
+/-- (I-F; Data/K1 lead 30, ledger "the member path's fraction") **The own fraction a durable link keeps** (`kq = some
+q`): the link claim `.only [child]` at `own q`, naming the child `x.1` (the half `osNames_fresh_dur` returns, or a
+committed link claim's other half); nothing at `kq = none`. The store lends part of it to code as a path
+(`osPathS_root`, `osPathS_child`). -/
+def linkKeep (L : GooseLocalGS GF) (j : Ino) (child : GoString) (kq : Option Qp) (x : Ino × NamesH) : IProp GF :=
+  orow kq (fun q => iprop(∃ hl : NamesH, ⌜hl.cur !! child = some (.dir x.1)⌝ ∗
+      osNames (L := Robust.atCtxD L) j (.only [child]) (DFrac.own q) hl)) iprop(emp)
+
+omit raftAsm in
+/-- A kept fraction from a claim naming the child, at a fraction value `kq` that is `some q`. -/
+theorem linkKeep_intro (L : GooseLocalGS GF) (j : Ino) (child : GoString) {kq : Option Qp} {q : Qp}
+    (hq : kq = some q) (x : Ino × NamesH) (hl : NamesH) (hc : hl.cur !! child = some (.dir x.1)) :
+    osNames (L := Robust.atCtxD L) j (.only [child]) (DFrac.own q) hl ⊢ linkKeep L j child kq x := by
+  subst hq
+  iintro H
+  simp only [linkKeep, orow_some]
+  iexists hl
+  iframe H
+  ipureintro; exact hc
+
+omit raftAsm in
+@[simp] theorem linkKeep_none (L : GooseLocalGS GF) (j : Ino) (child : GoString) (x : Ino × NamesH) :
+    linkKeep L j child none x = iprop(emp) := rfl
+
+/-- (I-F; Data/K1 lead 24, ledger "the mkdir window") **A spine level's link to its child**: durable when the child
+exists (`osSpineDur`, `pk = false`), or, while `TouchDirAll` makes the child (`pk`, the mkdir window), half of
+the level's `.only [child]` claim at some `h1` (code holds the other half, so agrees on `h1`), with `linkPend`
+(Data/K1 lead 31: at the crashes where the level's own facts, at its whole history `h`, hold).
+(Data/K1 lead 27, addendum 4) The link holds the child level's crash facts per crash (`linkFacts`): in the pending
+claim `h1`, and at rest in a discarded copy of the durable claim (`linkCopy`). -/
+def lvlLink (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
+    (gc : Option GoString) (kq : Option Qp := none) : Bool → IProp GF
+  | false => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; orow o (fun x =>
+      iprop(osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) j [child] x.1 ∗ linkCopy L j child gc x ∗
+        linkKeep L j child kq x)) iprop(emp)
+  | true => iprop(∃ h1 : NamesH, ⌜linkPend j child o h1 (lvlFactK j h child) ∧
+        linkFacts j child gc o h1 (lvlFactK j h child)⌝ ∗
+      osNames (L := Robust.atCtxD L) j (.only [child]) (DFrac.own (1 : Qp).half) h1)
+
 /-- (I-F; coordinator 2026-12-12, option (ii)) **One level of the data directory's spine at rest**: the directory `j`
 with its whole claim `h` but the child's name when the child `o` exists (the durable link to it, `osSpineDur j [child]`,
-holds that name), settled, its probe leftover, only `.touch` and `child` ever named in it, and the child absent when
+holds that name), settled but for its probe name (`probeSettled`, Data/K1 lead 17), its probe leftover, only `.touch` and `child` ever named in it, and the child absent when
 `o = none`. The spine's depth is the value `o` (the child's directory and claim, or none): a level exists exactly when
-the level above names it. -/
-def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH)) : IProp GF :=
+the level above names it. (Data/K1 lead 19, ledger "the born store's probe window") While code probes the level
+(`w`), the level holds half its claim at the claim `h` now and no probe leftover: code holds the other half and the
+leftover (`tmpEnt`), and each probe step keeps the pure facts (`touchOk`, `probeSettled_step`). (Data/K1 lead 24,
+ledger "the mkdir window") While `TouchDirAll` makes the child (`pk`), the claim is off the child's name and the link
+is pending (`lvlLink`): half the `.only [child]` claim, the other half code's. (Data/K1 lead 27, addendum 4) The
+settledness and names are the level's own only at the top (`top`); a level below a link has them per crash in the
+link above (`linkFacts`), which holds them of the child (`gc`: the child level's own child name). (Data/K1 lead 30,
+ledger "the member path's fraction") The durable link keeps an own fraction `kq` of its claim (`linkKeep`). (Data/K1
+lead 31) While the link is pending, `h` is the level's whole history and the claim is at its restriction (`lvlH`). -/
+def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
+    (w : Bool := false) (pk : Bool := false) (top : Bool := true) (gc : Option GoString := none)
+    (kq : Option Qp := none) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(⌜namesSettled j h ∧ (∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) ∧
-      (o = none → h.cur !! child = none)⌝ ∗
-    osNames (L := Robust.atCtxD L) j (.except (o.toList.map fun _ => child)) (DFrac.own 1) h ∗ touchLeft h ∗
-    orow o (fun x => osSpineDur j [child] x.1) iprop(emp))
+  iprop(⌜lvlOwnP j h child top ∧ (o = none → h.cur !! child = none)⌝ ∗
+    osNames (L := Robust.atCtxD L) j (.except (lvlOff child o pk)) (lvlDq w) (lvlH j h child pk) ∗
+    lvlTouch L h w ∗
+    lvlLink L j h child o gc kq pk)
 
 /-- (I-F; Data/K1 step 4) **A claim's names settled below the commit bound `n`**: a crash keeping every entry below
 `n` leaves each name as it is now (`namesSettled` at `n = 0`; M1's `settledBelowU`, restated here). The snapshot
@@ -368,18 +557,143 @@ def dbRowW (c : DataNU) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalG
     IProp GF :=
   dbRowP c (noRecord w) L hs d
 
+/-- (I-F; Data/K1 lead 19) **The data root's call permission before a snapshot directory exists**: whole, or (`some q`,
+while code probes a level with the fraction `q` lent) the rest of it. (Data/K1 lead 20) The rest is nothing when the
+whole is lent (`q = 1`: `TouchDirAll`'s `mkdir` of a missing member directory takes the whole permission). -/
+@[reducible] def rootPermW (L : GooseLocalGS GF) (R : Roots) (dd : GoString) : Option Qp → IProp GF
+  | none => osCallPerm (L := Robust.atCtxD L) (callKey R dd) 1
+  | some q => iprop(⌜q = 1⌝ ∨ ∃ qs : Qp, ⌜qs + q = 1⌝ ∗ osCallPerm (L := Robust.atCtxD L) (callKey R dd) qs)
+
 /-- (I-F) **The data root's rights at rest at the snapshot directory `os`**: `dataRootU`'s, the root's whole call
-permission before the snapshot directory exists, its durable spine after. -/
-def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino × NamesH)) : IProp GF :=
+permission before the snapshot directory exists, its durable spine after. (Data/K1 lead 25, ledger "the mkdir window",
+addendum 3) The root's path whole, or half while the member link is pending (`pk`: `TouchDirAll`'s `.absent` takes
+the parent's path at an own fraction). -/
+def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino × NamesH)) (q : Option Qp := none)
+    (pk : Bool := false) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(osInv (L := Robust.atCtxD L) ∗ osAboveInv (L := Robust.atCtxD L) ∗ osSharedInv (L := Robust.atCtxD L) R ∗
-    ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
-      orow os (fun s => osSpineDur jd [go!"member", go!"snap"] s.1)
-        (osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1))
+    ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (lvlDq pk) jd ∗
+      orow os (fun s => osSpineDur jd [go!"member", go!"snap"] s.1) (rootPermW L R c.dd q))
 
 /-- (I-F; Data/K1 step 4, lead 8) **No removal window**: the window guard of the directory at rest (`RestDBw`) -- the
 claim on `db` whole (`u = none`) at every snapshot directory. -/
 def noWin (s : Ino × NamesH) (u : Option NamesH) : Prop := u = none
+
+/-- (I-F; Data/K1 lead 19) **A probe window's value**: the level probed (`false`: the data directory, `true`: the member
+directory), its claim now, the call-permission fraction lent, the level's directory, and whether its child exists. -/
+abbrev ProbeW : Type := Bool × NamesH × Qp × Ino × Bool
+
+/-- (I-F; Data/K1 lead 19) **Whether code probes the level `m`** (`false`: the data directory, `true`: the member
+directory) at the probe window `P` (`none`, or `some (m, h, q)`: the level `m`, its claim `h` now, the call-permission
+fraction `q` lent). -/
+@[reducible] def probeAt (P : Option ProbeW) (m : Bool) : Bool :=
+  match P with
+  | some x => x.1 == m
+  | none => false
+
+/-- (I-F; Data/K1 lead 24, ledger "the mkdir window") **A link window's value**: the level whose child's link
+`TouchDirAll` is making (`false`: the data directory's `member`, `true`: the member directory's `snap`). The link
+claim's history is not in it: code's half of the claim agrees with the level's. (Data/K1 lead 29, ledger "the snap
+link window") With, at the snap level, the new directory and its claim now once the `mkdir` made it (the member
+level's new directory is `om`). -/
+abbrev LinkW : Type := Bool × Option (Ino × NamesH)
+
+/-- (I-F; Data/K1 lead 24) Whether the level `m`'s child link is pending at the link window `Kw`. -/
+@[reducible] def linkAt (Kw : Option LinkW) (m : Bool) : Bool :=
+  match Kw with
+  | some x => x.1 == m
+  | none => false
+
+/-- (I-F; Data/K1 lead 29, ledger "the snap link window") **The snapshot directory being made** at the link window
+`Kw`: the new directory of a pending `snap` link, once made. -/
+@[reducible] def linkNew (Kw : Option LinkW) : Option (Ino × NamesH) :=
+  match Kw with
+  | some (true, o) => o
+  | _ => none
+
+/-- (I-F; Data/K1 lead 29) **The member level's child value**: the snapshot directory being made, else the snapshot
+row's `os`. -/
+@[reducible] def snapOf (os : Option (Ino × NamesH)) (K : Option LinkW) : Option (Ino × NamesH) :=
+  match linkNew K with
+  | some x => some x
+  | none => os
+
+/-- (I-F; Data/K1 lead 29) **The member level's child level's own child name**: `db` while the `snap` link is pending
+(the new directory's per-crash facts, `lvlFactK … db`, in the pending link), none otherwise. -/
+@[reducible] def snapGc (Kw : Option LinkW) : Option GoString :=
+  match Kw with
+  | some (true, _) => some go!"db"
+  | _ => none
+
+@[simp] theorem linkNew_none : linkNew none = none := rfl
+@[simp] theorem snapOf_none (os : Option (Ino × NamesH)) : snapOf os none = os := rfl
+@[simp] theorem snapGc_none : snapGc none = none := rfl
+@[simp] theorem linkAt_none (m : Bool) : linkAt none m = false := rfl
+@[simp] theorem linkNew_false (o : Option (Ino × NamesH)) : linkNew (some (false, o)) = none := rfl
+@[simp] theorem linkNew_true (o : Option (Ino × NamesH)) : linkNew (some (true, o)) = o := rfl
+@[simp] theorem snapGc_true (o : Option (Ino × NamesH)) : snapGc (some (true, o)) = some go!"db" := rfl
+@[simp] theorem snapOf_none_true (o : Option (Ino × NamesH)) : snapOf none (some (true, o)) = o := by
+  cases o <;> rfl
+@[simp] theorem snapOf_false (os o : Option (Ino × NamesH)) : snapOf os (some (false, o)) = os := rfl
+@[simp] theorem snapGc_false (o : Option (Ino × NamesH)) : snapGc (some (false, o)) = none := rfl
+
+theorem snapOf_of_linkAt {K : Option LinkW} (h : linkAt K true = false) (os : Option (Ino × NamesH)) :
+    snapOf os K = os := by
+  rcases K with _ | ⟨_ | _, o⟩
+  · rfl
+  · rfl
+  · exact absurd h (by simp)
+
+theorem snapGc_of_linkAt {K : Option LinkW} (h : linkAt K true = false) : snapGc K = none := by
+  rcases K with _ | ⟨_ | _, o⟩
+  · rfl
+  · rfl
+  · exact absurd h (by simp)
+
+/-- (I-F; Data/K1 lead 19) **The probe window agrees with the spine**: the probed level (`x.1`) is the directory
+`x.2.2.2.1` with the claim `x.2.1`, its child present exactly when `x.2.2.2.2` (so code knows the level's names), and a
+probed member directory exists. (Data/K1 lead 25, ledger "the mkdir window", addendum 2) **The link window agrees with
+the spine**: while the member link is pending (`linkAt K false`) there is no snapshot directory (a crash may take the
+member directory away, which is sound only with no backend and no image below it, `hne`). (Data/K1 lead 30, ledger
+"the snap link window" item 2) While the snapshot link is pending (`linkAt K true`) there is no snapshot row yet
+(`os = none`: the new directory is the member level's child value `snapOf os K`), the member directory exists, and no
+level is probed. -/
+def probeAgree (P : Option ProbeW) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH))
+    (K : Option LinkW := none) : Prop :=
+  (∀ x, P = some x → (x.1 = false → hd = x.2.1 ∧ jd = x.2.2.2.1 ∧ om.isSome = x.2.2.2.2) ∧
+    (x.1 = true → om = some (x.2.2.2.1, x.2.1) ∧ os.isSome = x.2.2.2.2)) ∧
+  (linkAt K false = true → os = none) ∧ (linkAt K true = true → os = none ∧ om ≠ none ∧ P = none)
+
+/-- (I-F; Data/K1 lead 19) The call-permission fraction the probe window `P` lent. -/
+@[reducible] def probeQ (P : Option ProbeW) : Option Qp :=
+  match P with
+  | some x => some x.2.2.1
+  | none => none
+
+/-- (I-F; Data/K1 lead 24) The data root's call-permission fraction lent: whole in a link window (`TouchDirAll`'s
+`mkdir` takes it), else the probe window's. -/
+@[reducible] def winQ (P : Option ProbeW) (Kw : Option LinkW) : Option Qp :=
+  match Kw with
+  | some _ => some 1
+  | none => probeQ P
+
+/-- (I-F; Data/K1 lead 30, ledger "the member path's fraction") **The own fraction of the durable `member` link the
+data level keeps**: none once the snapshot directory exists (its row's `dirR` path holds it); before, half, or a
+quarter in the snap link window (the other quarter lent to code as the parent path of `snap`). -/
+@[reducible] def memberKq (os : Option (Ino × NamesH)) (K : Option LinkW) : Option Qp :=
+  match os with
+  | some _ => none
+  | none => some (if linkAt K true then (1 : Qp).half.half else (1 : Qp).half)
+
+omit raftAsm in
+@[simp] theorem memberKq_some (s : Ino × NamesH) (K : Option LinkW) : memberKq (some s) K = none := rfl
+omit raftAsm in
+@[simp] theorem memberKq_none_none : memberKq none none = some (1 : Qp).half := rfl
+
+@[simp] theorem probeAt_none (m : Bool) : probeAt none m = false := rfl
+
+theorem probeAgree_none (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) : probeAgree none jd hd om os :=
+  ⟨fun _ h => (by cases h), fun h => (by cases h), fun h => (by cases h)⟩
 
 /-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338, 42423a0f48c) **The data
 directory in generation `L`, at the image row's boot-window guard `o`, the removal window's guard `W` (on the snapshot
@@ -393,23 +707,29 @@ removal leaves its unlink logged and committed) and, while `removeBackendDurably
 received image (I-F: every backend and image lives in `member/snap`). -/
 def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF)
-    (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+    (L : GooseLocalGS GF) (d : DA) (P : Option ProbeW := none) (K : Option LinkW := none)
+    (S : Option (Ino × NamesH) := none) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
     (∃ (R : Roots) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) (M : GMap w64 backend.Data)
         (E : GMap w64 Unit),
       ⌜(c.dd, jd) ∈ R ∧ (om = none → os = none) ∧ ((d.db ≠ none ∨ d.snaps ≠ ∅) → os ≠ none) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
-          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
-      lvlRow L jd hd go!"member" om ∗
-      orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
+          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
+        probeAgree P jd hd om os K⌝ ∗
+      lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) true (some go!"snap") (memberKq os K) ∗
+      orow om (fun m => lvlRow L m.1 m.2 go!"snap" (snapOf os K) (probeAt P true) (linkAt K true) false (snapGc K))
+        iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           Robust.dataSnapCall L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
-          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
-        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
-      dataRootW c L R os) ∗
+          snapCrash.rawRow S R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
+        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ∗
+          orow (linkNew K) (fun x => iprop(⌜x.2.cur !! go!"db" = none⌝ ∗
+              osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2))
+            iprop(emp)) ∗
+      dataRootW c L R os (winQ P K) (linkAt K false)) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
 /-- (I-F, I-B, I-S; ledger a2f99606a30 as corrected by e3d5bc7d338) **The data directory at rest in generation `L`,

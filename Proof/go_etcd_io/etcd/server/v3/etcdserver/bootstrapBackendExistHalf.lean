@@ -8,6 +8,7 @@ As `bootstrapBackendExistNamed.wp_proof`. Lean-first.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFirstExistLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHalf
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.Exist
 public import Proof.os.StatS
@@ -33,10 +34,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrapBackendExistHalf.wp_proof
+theorem bootstrapBackendExistHalf.wp_proofIff
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG)) :
-    bootstrapBackendExistHalf.spec (GF := GF) (hG := hG) := by
+    bootstrapBackend.existHalfIff.law (GF := GF) (hG := hG) := by
   intro p N j q h
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [bootstrapBackend.existHalfPre, backend.onFs_none hfs]
@@ -54,21 +55,21 @@ theorem bootstrapBackendExistHalf.wp_proof
         (App (Val (@! os.Stat)) (Val #(child d b)))
       {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R d dq j ∗
           osNames j N (DFrac.own q) h ∗ osCallPerm (callKey R d) qc ∗
-          ⌜err ≠ interface.nil → h.cur !! b = none⌝ }} := by
+          ⌜err ≠ interface.nil ↔ h.cur !! b = none⌝ }} := by
     iintro %Ψ Hpre HΨ
     rcases hcur : h.cur !! b with _ | n
     · wp_apply os.Stat.wp_absentS d b R j N dq (DFrac.own q) h qc hb hN hcur $$ Hpre
-        as %fi %err ⟨Hp, Hn, Hperm, -⟩
+        as %fi %err ⟨Hp, Hn, Hperm, %he⟩
       iapply HΨ
       iframe
-      ipureintro; intro _; rfl
+      ipureintro; simp [he]
     · rcases n with i | J
       · wp_apply os.Stat.wp_fileAnySW d b R j i N dq (DFrac.own q) h qc hb hN hcur $$ Hpre
           as %fi %err ⟨Hp, Hn, Hperm, Hor⟩
         iapply HΨ
         iframe
         icases Hor with (⟨%fs, %sz, %he, -⟩ | %he)
-        · ipureintro; intro hne'; exact (hne' he.1).elim
+        · ipureintro; simp [he.1]
         · ipureintro; exact (he.2 hne).elim
       · exact (hnd J hcur).elim
   wp_apply (@hEx Sx okx hasx (child d b) _ _ hStat) $$ [Hpath Hperm Hn]
@@ -81,12 +82,21 @@ theorem bootstrapBackendExistHalf.wp_proof
     iframe #
     ipureintro; exact ⟨rfl, hb, hN, hfit, hnd⟩
   ipureintro
-  intro hx0 d' b' hp' hb'
+  intro d' b' hp' hb'
   obtain ⟨-, rfl⟩ := child_eq hb hb' hp'
-  apply herr
-  intro he
-  rw [hx0, he] at hx
-  simp at hx
+  simpa [hx] using herr
+
+theorem bootstrapBackendExistHalf.wp_proof
+    (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG)) :
+    bootstrapBackendExistHalf.spec (GF := GF) (hG := hG) := by
+  intro p N j q h
+  iintro %Φ Hpre HΦ
+  wp_apply bootstrapBackendExistHalf.wp_proofIff hEx p N j q h $$ Hpre as %x ⟨H, %hx⟩
+  iapply HΦ
+  iframe H
+  ipureintro
+  exact fun hx0 d b hp hb => (hx d b hp hb).mp hx0
 
 end proof
 

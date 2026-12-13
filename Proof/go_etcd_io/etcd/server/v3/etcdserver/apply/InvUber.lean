@@ -539,7 +539,8 @@ def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
       {{ (b : Bool), RET #b; ⌜claim ≠ W64 0 → b = decide (claim = cl)⌝ ∗ claimHalf E cl ∗ lrOwn E }}) ∗
     □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (q : Qp) (L T : List w64),
       {{ ⌜uint.Z cl + 1 < 2 ^ 64⌝ ∗ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗
-          srvApi.csContractA (E.Pk B) E.f Pre Q Post ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
+          srvApi.csContractA (E.Pk B) E.f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗
+          lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
           -- (S5c, pg19) the claim's evidence at the image's live set `T`, which is the lent share's in a cluster
           -- that grants leases
           E.LPEv member (cl + W64 1) T ∗ ⌜E.lg = true → L = T⌝ }}

@@ -35,9 +35,7 @@ namespace backend
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.backend
 
-/-- The write-back tokens a new backend provides: the batch lock's budget bounds the read
-buffer's version plus the tokens out below `2 ^ 62` (`bgOk`; the version starts at 0). -/
-def wbInit : Nat := 2 ^ 62 - 1
+-- `wbInit` is `InvBackend`'s (D67 step 2: `hkcLaw` names it).
 
 section preds
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -47,13 +45,18 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- The hooks' contract of `h` for every backend made with `P`, `W`, `Pk`, given the backend
-later (persistent). -/
-def hooksOk (P : BParams) (W Pk : BNames → IProp GF) (h : GoInterface) : IProp GF :=
-  iprop(□ ∀ (γ : BNames) (b t : Loc), ▷ isBackend γ P (W γ) (Pk γ) b -∗
-    bF go!"batchTx" b ↦□ t -∗ hooksSpec γ P (Pk γ) b t h)
+later (persistent). (backend-il item (i), ledger 2026-12-12 "the backend opener at a caller's `Pr` and `Hk`"; I-B,
+I-L) At the lock's view-indexed resource `Pr γ` and the hook's certificate `Hk γ` (functions of the backend's names, as
+`W`, `Pk`; defaults trivial: the contract before). -/
+def hooksOk (P : BParams) (W Pk : BNames → IProp GF) (h : GoInterface)
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(□ ∀ (γ : BNames) (b t : Loc), ▷ isBackend γ P (W γ) (Pk γ) b (Pr γ) -∗
+    bF go!"batchTx" b ↦□ t -∗ hooksSpec γ P (Pk γ) b t h (Pr γ) (Hk γ))
 
-instance hooksOk_persistent (P : BParams) (W Pk : BNames → IProp GF) (h : GoInterface) :
-    Persistent (hooksOk P W Pk h) := by
+instance hooksOk_persistent (P : BParams) (W Pk : BNames → IProp GF) (h : GoInterface)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
+    Persistent (hooksOk P W Pk h Pr Hk) := by
   unfold hooksOk; infer_instance
 
 /-- **What the constructor gives** for the backend `b` over bbolt's data `D`, its ghost names
@@ -88,6 +91,48 @@ token and the clients' whole open token, which the constructor gives (`newPost`)
 them knows no commit can run the backend's hooks (`hook_fresh_false`): every commit is paid by one
 of them (`payIn`). -/
 def bFresh (γ : BNames) : IProp GF := iprop(ownToks γ.wb wbInit ∗ bOpen γ 1)
+
+/-- (I-B; D67 step 1b, ledger 3a9d5e67cd4) **A fresh-names update that reads nothing of the committed hook keys**
+gives `New`'s: the client's half (`hkcOwn`) kept in an invariant of the opener's, the law from it (`hkcLaw_inv`). -/
+theorem fresh_hkc {ι : Type} (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (M : ι → BNames → IProp GF) :
+    (∀ (i : ι) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗ M i γ) ⊢
+      (∀ (i : ι) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ M i γ ∗ hkcLaw γ P (W γ) (Pk γ)) := by
+  iintro Hmk %i %γ ⟨Hk, Hc, Hf⟩
+  imod hkcLaw_inv γ P (W γ) (Pk γ) (hkData P D) $$ Hc with #Hl
+  imod Hmk $$ %i %γ [$Hk $Hf] with ⟨HW, HPk, HK, HM⟩
+  imodintro
+  iframe HW HPk HK HM Hl
+
+/-- (backend-il item (i), ledger 2026-12-12) `fresh_hkc` for the opener's update at `Pr`, `Hk` (`kbIcMR` and `Pr`'s
+initial resource): the committed hook keys' half kept in an invariant of the opener's. -/
+theorem fresh_hkcR (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (M : Fs.Ino → BMode hlc GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
+    (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+        kbIcMR P W Pk (M i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D)) ⊢
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ kbIcMR P W Pk (M i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ hkcLaw γ P (W γ) (Pk γ)) := by
+  iintro Hmk
+  ihave Hmk := fresh_hkc P D W Pk K (fun i0 γ => iprop(kbIcMR P W Pk (M i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D)))
+    $$ Hmk
+  iintro %i0 %γ Hin
+  imod Hmk $$ %i0 %γ Hin with ⟨HW, HPk, HK, ⟨HM, HPr⟩, Hl⟩
+  imodintro
+  iframe HW HPk HK HM HPr Hl
+
+/-- (backend-il item (i), ledger 2026-12-12 "the backend opener at a caller's `Pr` and `Hk`") **A fresh-names update at
+the trivial `Pr` and `Hk`** gives the one `New`'s spec takes (`kbIcMR`, with `Pr`'s initial `True`). -/
+theorem fresh_R {ι : Type} (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (M : ι → BMode hlc GF) :
+    (∀ (i : ι) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ kbIcM P W Pk (M i) γ ∗ hkcLaw γ P (W γ) (Pk γ)) ⊢
+      (∀ (i : ι) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ kbIcMR P W Pk (M i) γ D (fun _ => iprop(True)) (fun _ => iprop(True)) ∗
+        iprop(True) ∗ hkcLaw γ P (W γ) (Pk γ)) := by
+  iintro Hmk %i %γ Hin
+  imod Hmk $$ %i %γ Hin with ⟨HW, HPk, HK, HM, Hl⟩
+  ihave HM := kbIcM_R P W Pk (M i) γ D (fun _ => iprop(True)) (fun _ => iprop(True)) $$ HM
+  imodintro
+  iframe HW HPk HK Hl HM
 
 /-- **No hook runs on a fresh backend** (D22 receiver epochs, S8a, 2026-10-24): a commit's payment
 (`payIn`) under the batch lock refutes the fresh backend's payment rights. A write-back token is
@@ -173,8 +218,11 @@ plain constructor's `newPostK` is the tag `none`'s (`newPostK_eq`); the crash-mo
 `True` (`isBackendS`, from `isBackendS_of_hooks`): the developer's invariant that the pre-commit hook hands the lock's
 resource back whole, so that a commit request served by the hooks (`commitReq … Pk iprop(True)`) names this backend. -/
 def newPostKM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
-    (t : Option Fs.Ino) : IProp GF :=
-  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+    (t : Option Fs.Ino)
+    -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the lock's `Pr` and the hook's certificate `Hk`
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
@@ -207,7 +255,9 @@ the record is never in a local frame, and from the commit point on a crash finds
 def recInv (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (gh : GName) (P : BParams)
     (W Pk : BNames → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) : IProp GF :=
   inv (bN.@"rec") iprop((dbCrashKeep γd i0 D D ∗ KB D D) ∨
-    (ghostVar gh 1 () ∗ ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt) ∨
+    -- (backend-il item (i), ledger 2026-12-12) at the opener's `Hk` and `Pr`, whatever they are
+    (ghostVar gh 1 () ∗ ∃ (γ : BNames) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
+      ⌜γ.db = γd⌝ ∗ cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt Hk Pr) ∨
     (crashed ∗ token γt))
 
 instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
@@ -243,7 +293,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
   iunfold recInv at Hri
   iinv Hri with Hb Hclose
   imod lc_fupd_elim_later $$ Hlc1 Hb with Hb
-  icases Hb with (⟨Hrec, HK⟩ | ⟨Hgh, %γ, %hγ, #Hinv⟩ | ⟨-, Ht⟩)
+  icases Hb with (⟨Hrec, HK⟩ | ⟨Hgh, %γ, %Hkx, %Prx, %hγ, #Hinv⟩ | ⟨-, Ht⟩)
   · imod Hclose $$ [Htok] with -
     · inext; iright; iright; iframe Hcr Htok
     imodintro
@@ -251,17 +301,19 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
     iexists γd, D, D
     iframe Hrec HK
   · imod Hclose $$ [Hgh] with -
-    · inext; iright; ileft; iframe Hgh; iexists γ; iframe Hinv; ipureintro; exact hγ
+    · inext; iright; ileft; iframe Hgh; iexists γ, Hkx, Prx; iframe Hinv; ipureintro; exact hγ
     iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, -, -, -, #Hci⟩
+    icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+    iunfold cmtInvLastR at HlastInv
+    icases HlastInv with ⟨%Last, %htLast, -, #Hci⟩
     iinv Hci with Hb Hclose2
     imod lc_fupd_elim_later $$ Hlc2 Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-    iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
+    iunfold cmtBodyLast at Hb
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
@@ -317,11 +369,13 @@ theorem cmtKc_takeAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   iintro ⟨#Hinv, #Hra, Htok, Hnc⟩
   ihave #Hrc := recClosed_of_at γ D $$ Hra
   iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+  icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl, -, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
   · iexfalso
     iapply recTokF_recClosed γ
     iframe Hct Hrc
@@ -341,7 +395,7 @@ theorem cmtKc_takeAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   imod Hclose $$ [Htok] with -
   · inext
     ileft
-    iunfold cmtBodyK
+    iunfold cmtBodyLast
     iright
     iframe Hst
     iright
@@ -401,14 +455,16 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   iintro ⟨#Hinv, #Hst, #Hra, Hfd, HK⟩
   ihave #Hrc := recClosed_of_at γ Dn $$ Hra
   iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+  icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   icases Hb with (Hb | ⟨-, >Ht⟩)
   rotate_left
   · imod Hclose $$ [Hfd HK] with -
     · inext
       ileft
-      iunfold cmtBodyK
+      iunfold cmtBodyLast
       iright
       iframe Hst
       iright
@@ -419,8 +475,8 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
       iframe Hfd HK
     imodintro
     iexact Ht
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl', -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl', -, -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
   · iexfalso
     iapply recTokF_recClosed γ
     iframe Hct Hrc
@@ -435,7 +491,7 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   imod Hclose $$ [Hfd HK] with -
   · inext
     ileft
-    iunfold cmtBodyK
+    iunfold cmtBodyLast
     iright
     iframe Hst
     iright
@@ -531,9 +587,13 @@ commit invariant holding bbolt's crash record and the payload (`cmtInvKc`, for t
 caller's invariant, where `newFileM`'s update put it back; what persists of the file is `newPostKM`'s
 `tagIno γ (some i0)`). -/
 def newOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool)
-    (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) : BModeF HasLC.hasLC GF → IProp GF
+    (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) (md : BModeF HasLC.hasLC GF)
+    -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the commit invariant at the opener's `Pr` and `Hk`
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  match md with
   | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db))
-  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt ∗
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt (Hk γ) (Pr γ) ∗
       (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
 
 /-- The constructor's post with the payment rights kept is `newPost`. -/

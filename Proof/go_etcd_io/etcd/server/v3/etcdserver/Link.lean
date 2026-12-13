@@ -2565,6 +2565,10 @@ theorem schema.authReadTx.wp_UnsafeReadAuthRevision :
     schema.authReadTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG) :=
   schema.authReadTx.UnsafeReadAuthRevision.wp_proof schema.wp_unsafeReadAuthRevision
 
+theorem storage.wp_NewBackendHooksG :
+    storage.NewBackendHooks.specG (GF := GF) (hG := hG) :=
+  storage.NewBackendHooks.wp_proofG
+
 theorem v2stats.wp_NewLeaderStats :
     v2stats.NewLeaderStats.spec (GF := GF) (hG := hG) :=
   v2stats.NewLeaderStats.wp_proof zap.wp_NewNop
@@ -4232,6 +4236,10 @@ theorem bootstrappedCluster.wp_Finalize [ExtSemantics clockExt] [ClockSemOk] [Ha
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) :=
   bootstrappedCluster.Finalize.wp_proof membership.RaftCluster.wp_IDO membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved wp_bootClusterRows membership.RaftCluster.wp_RecoverFolded membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing
 
+theorem bootstrappedCluster.wp_FinalizePr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    bootstrappedCluster.Finalize.specPr (GF := GF) (hG := hG) :=
+  bootstrappedCluster.Finalize.wp_proofPr membership.RaftCluster.wp_IDO membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved wp_bootClusterRows membership.RaftCluster.wp_RecoverFolded membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing
+
 theorem contention.wp_NewTimeoutDetector [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     contention.NewTimeoutDetector.spec (GF := GF) (hG := hG) :=
   contention.NewTimeoutDetector.wp_proof
@@ -4671,6 +4679,14 @@ theorem schema.wp_DetectSchemaVersion :
 theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
   schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
+
+theorem storage.BackendHooks.wp_OnPreCommitUnsafeG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    storage.BackendHooks.OnPreCommitUnsafe.specG (GF := GF) (hG := hG) :=
+  storage.BackendHooks.OnPreCommitUnsafe.wp_proofG schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem storage.wp_RecoverSnapshotBackendPr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.wp_proofPr schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
 
 theorem types.URLs.wp_StringSlice :
     types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=

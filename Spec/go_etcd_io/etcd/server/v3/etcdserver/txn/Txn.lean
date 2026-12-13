@@ -61,7 +61,7 @@ abbrev txn.Txn.specSole : Prop :=
       txn.leasesKnown L (mvcc.stateAfter log) ∗
       lease.lessorUserW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) w ∗
       ⌜txn.TxnPreA log t ∧ t.putsLe etcdKeyMax⌝ ∗
-      txn.csA P f Pre Q ∗
+      txn.csA P f Pre Q (mvcc.api.storageBL B) ∗
       txn.readAU γ (fun σ => iprop(⌜σ.log = log⌝ ∗ Qr σ)) ∗
       (if txn.txnReadonly t then iprop(True)
        else iprop(∀ σ : MvccState,

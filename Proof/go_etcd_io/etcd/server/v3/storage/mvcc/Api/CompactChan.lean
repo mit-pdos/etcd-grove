@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChan
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChan
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.CmpCbDefs
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -68,7 +69,7 @@ private abbrev mvcc.store.Compact.plainC (s : Loc) : Prop :=
       ⌜1 ≤ sint.Z rev⌝ ∗
       traceutil.ownTrace trace te ∗ mvcc.api.mvccBackend γ q B P ∗ mvcc.api.hookIs B f ∗
       X ∗ mvcc.api.storageReq B P X Y ∗
-      Pre ∗ mvcc.api.hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
+      Pre ∗ mvcc.api.hookRun P f Pre Q' (mvcc.api.storageBL B) ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
       AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccState γ σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
         <{ mvcc.api.mvccState γ (if σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)
               then σ.compactTo (sint.Z rev) else σ), COMM Q σ }> }}
@@ -161,9 +162,9 @@ private theorem mvcc.store.Compact.wp_plainC (hcore : mvcc.store.Compact.core (G
       imod Hrun $$ HPP with HQ'
       iapply Hupd $$ HQ'
     · iexists (some #f), DFrac.discard
-      rw [mvcc.lockCtxM_some]
-      iunfold mvcc.api.hookRun at Hrun
-      simp only [hf, ↓reduceIte]
+      rw [mvcc.lockCtxM_some, mvcc.StoreNames.withPhys_kb, hpk]
+      unfold mvcc.api.storageBL
+      ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
       icases Hrun with #Hrun
       isplitr
       · iunfold mvcc.hookOk
@@ -175,7 +176,7 @@ private theorem mvcc.store.Compact.wp_plainC (hcore : mvcc.store.Compact.core (G
         iexists f
         iframe Hhk
         ipureintro; exact ⟨rfl, hf⟩
-      iunfold mvcc.csContract
+      iunfold mvcc.csContractL
       iframe HPre Hrun Hupd
   -- the client's update, the store's ghost step
   ihave Hcb := mvcc.compact_cmpCb γ p c (sint.Z rev) hpos1 Q $$ [Hcra HAU]

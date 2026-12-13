@@ -158,12 +158,38 @@ theorem walHistCerts_take (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) 
   iunfold walHistCerts
   iexact Hc1
 
-/-- (Item 3, 2026-11-28) The empty history has no dangling snapshot record. -/
-theorem walDanglingValid_nil (cl : Cluster) (sl : Option GName) : ⊢ walDanglingValid (GF := GF) cl sl [] := by
+/-- I-W. Extending a WAL cannot revive a dropped snapshot in the
+prefix. A snapshot live in the result either was live in that prefix
+or belongs to the suffix. -/
+theorem walLive_snap_append_cases {A B : WalHist} {m : SnapshotMetadataM} {al : Bool}
+    (h : WalOpG.snap m al ∈ walLive (A ++ B)) :
+    WalOpG.snap m al ∈ walLive A ∨ WalOpG.snap m al ∈ B := by
+  obtain ⟨i, hi, hd⟩ := walLive_getElem?_of_mem h
+  by_cases hlt : i < A.length
+  · left
+    rw [List.getElem?_append_left hlt] at hi
+    rw [List.drop_append_of_le_length (by omega)] at hd
+    unfold walDropsAfter at hd
+    rw [List.any_append, Bool.or_eq_false_iff] at hd
+    exact walLive_mem_of_getElem? hi hd.1
+  · right
+    rw [List.getElem?_append_right (by omega)] at hi
+    exact List.mem_iff_getElem?.2 ⟨_, hi⟩
+
+/-- I-W. A restart at a history with no dangling live records needs
+no certificate for snapshots that have already been dropped. -/
+theorem walDanglingValid_of_noDangling (cl : Cluster) (sl : Option GName) (H : WalHist)
+    (h : walNoDangling H) : ⊢ walDanglingValid (GF := GF) cl sl H := by
   iunfold walDanglingValid
   imodintro
   iintro %m %al %hm
-  exact absurd hm.1 (by simp)
+  exact False.elim (Nat.not_lt.mpr (h m al hm.1) hm.2)
+
+/-- (Item 3, 2026-11-28) The empty history has no dangling snapshot record. -/
+theorem walDanglingValid_nil (cl : Cluster) (sl : Option GName) : ⊢ walDanglingValid (GF := GF) cl sl [] := by
+  exact walDanglingValid_of_noDangling cl sl [] (by
+    intro m al hm
+    simp [walLive] at hm)
 
 /-- (Item 3, 2026-11-28) **The body's certificates give each crash prefix's dangling records valid**: a
 dangling snapshot record of a prefix `Hs.take j` (`n ≤ j`) is in the base's history `Hs.take k`, where it
@@ -184,9 +210,9 @@ theorem walHistCertsK_dangling (cl : Cluster) (sl : Option GName) (sd : w64 → 
   iintro %m %al %hm
   obtain ⟨hmem, hlt⟩ := hm
   obtain ⟨d, hd⟩ : ∃ d, j = k + d := ⟨j - k, by omega⟩
-  have hmem' : WalOpG.snap m al ∈ Hs.take k ++ (Hs.drop k).take d := by
+  have hmem' : WalOpG.snap m al ∈ walLive (Hs.take k ++ (Hs.drop k).take d) := by
     rw [← List.take_add, ← hd]; exact hmem
-  rcases List.mem_append.1 hmem' with h1 | h2
+  rcases walLive_snap_append_cases hmem' with h1 | h2
   · iapply Hdk
     ipureintro
     exact ⟨h1, by omega⟩
@@ -304,7 +330,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
     with ⟨Hr, %j, %Hj, HΦ⟩
   · ipureintro; exact hE3
   · iintro Hh
-    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hcb Hbc Hh Hsy
+    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hhc Hcb Hbc Hh Hsy
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
@@ -390,7 +416,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   intro γn id νk h E Φ hE hE2 hE3
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
   iapply (rnDurK_crashW_law_holds γn id νk h E Φ hE hE2 hE3) $$ Hinv Hcl Hlc Hcr Htk Hct
-  iintro %Hs %n %hz - - Hbc Hr Hsy
+  iintro %Hs %n %hz - - - Hbc Hr Hsy
   iapply Hwal $$ %Hs %n %hz Hbc Hr Hsy
 
 end defs

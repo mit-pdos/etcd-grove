@@ -412,10 +412,12 @@ instance walHistCerts_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs : Wa
 -- The graceful and the crash images carry it at their files' history (`srvDiskImageAt`, `srvCrashImageAt`).
 -- (R3-34, 2026-11-29, approved by coordinator-E on #50 7258317491) and its `.snap.db` saved in the member's
 -- snapshot directory `sl` (`γ.snapLoc id`): a restart that revives the record opens it (`snapRowB2`).
-/-- every snapshot record above the last saved commit is a valid snapshot of the cluster -/
+/-- I-W. Every live snapshot record above the last saved commit is
+valid and has a saved file. A drop permanently excludes a record from
+future reads, even if a later save raises the commit past its index. -/
 def walDanglingValid (cl : Cluster) (sl : Option GName) (Hs : WalHist) : IProp GF :=
   iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
-    ⌜WalOpG.snap m al ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
+    ⌜WalOpG.snap m al ∈ walLive Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
       snapshotValid cl (SnapshotM.mk [] m) ∗ (∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index'))
 
 instance walDanglingValid_persistent (cl : Cluster) (sl : Option GName) (Hs : WalHist) :
@@ -1600,7 +1602,8 @@ abbrev rnDurK_enter.law : Prop :=
 /-- **The apply thread's own `SaveSnap`** (`rnDur_ownSnap_au` with the crash side): at an index of a
 handed log `l` it learned, at the term `l` has there; every complete prefix keeps holding the state
 it held (`walOwnSnap_holds`, for the pending batch's states too). (P5 (b)) Over the history, as the
-contract's update; no base lower bound (`walBaseLb`) in the post (no caller used it). -/
+contract's update. I-W. Retain the exact history prefix and commit bound that the caller can certify
+as durable after SaveSnap syncs it. -/
 abbrev rnDurK_ownSnap.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (md : SnapshotMetadataM)
     (l : List LogEntry) (e : LogEntry) (al : Bool),
@@ -1613,7 +1616,9 @@ abbrev rnDurK_ownSnap.law : Prop :=
       (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1) -∗ □ νk.bc -∗
       AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
         <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.snap md al]) ∗ νk.ab (Hs ++ [WalOpG.snap md al]) c,
-          COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap md al]) ∗ token νk.ν.app }>
+          COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap md al]) ∗ token νk.ν.app ∗
+            walHistShLbK νk.γs (Hs ++ [WalOpG.snap md al]) ∗
+            ⌜∃ σ, walRead (Hs ++ [WalOpG.snap md al]) = some σ ∧ uint.nat md.Index' ≤ σ.commit⌝ }>
 
 /-- **The stop takes the records and raft's state out** (`rnDur_take` with raft's state: the stop's
 image holds it), the loop idle at the view `(v, none)`, with `notCrashed` and a later credit (raft's
@@ -1683,6 +1688,23 @@ abbrev rnRestartAllocK.law : Prop :=
       raftState γn.cl id S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h ∧ νk.γs = γs ∧ νk.ab = walAbsPartK γw md ∧
           νk.bc = bc ∧ νk.rk = k⌝ ∗ rnDurInvK γn id νk h ∗
+        rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ walHandedK νk γw md ∗ token νk.tk
+
+/-- (member-start lead 20, ledger 2026-12-13; I-R, I-W) **The restart's allocation at the WAL store's handoff**:
+`rnRestartAllocK.law` at a mask `E` (the store's invariant open), the reads committed from `0` (the store's certificate
+covers every read of the history) and the keep's commit bound the store's boot authority `γb` at `c0 ≤ σ.commit`
+(not a fresh one: the store's `storeBindR` names it, and the store's right arm `storeDurR` needs `νk.γc = γb`). -/
+abbrev rnRestartAllocKS.law : Prop :=
+  ∀ (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
+    (S : RaftState) (l₀ : List LogEntry) (γs γw : GName) (md : Robust.WalMeta) (bc : IProp GF) (γb : GName) (c0 : Nat),
+    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ → c0 ≤ σ.commit →
+    ⊢ rnRestartWal γn.cl (γn.snapLoc id) h γs (walAbsPartK γw md) sd σ 0 -∗
+      walHistAccK h γs (walAbsPartK γw md) γn.cl sd 0 -∗ □ bc -∗
+      walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
+      raftState γn.cl id S -∗ monoNatAuthOwn γb 1 c0 ={E}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h ∧ νk.γs = γs ∧ νk.ab = walAbsPartK γw md ∧
+          νk.bc = bc ∧ νk.rk = 0 ∧ νk.γc = γb⌝ ∗ rnDurInvK γn id νk h ∗
         rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ walHandedK νk γw md ∗ token νk.tk
 
@@ -1799,6 +1821,9 @@ abbrev rnDurK_crashW.law : Prop :=
         ⌜n = 0 → snapLone Hs⌝ -∗
         -- (C11) the WAL slot's facts at `Hs`: once handed, every read of `Hs` committed
         walSlotFacts γn.cl νk Hs -∗
+        -- (I-W; WI-2 (c), ruling 1 of #92 7673056834) the history's certificates from its base, as the body holds
+        -- them: the next generation's record of its pre-crash history (`walPreH`) is certified by them
+        walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
         -- (I-W; G5, ledger d772f26b3d) the keep's commit bound, frozen, with the facts that make it K1's
         -- `walDurCommitGe` of `walAbsOfHist md Hs n` (`HistOkK0`'s monotone commits, reads defined from `n` on)
         (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧

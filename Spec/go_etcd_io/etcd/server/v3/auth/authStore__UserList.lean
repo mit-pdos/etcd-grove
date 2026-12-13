@@ -30,11 +30,11 @@ read transaction: the hook does not run) and the latest state's users' names (`u
 authority and the write resource kept. -/
 abbrev auth.authStore.UserList.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (r : Loc),
+    (hs : List AuthState) (r : Loc) (BL : Loc → backend.RView → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      authOwn M hs ∗ authWR st M P f T Wb }}
+      authOwn M hs ∗ authWR st M P f T Wb (BL := BL) }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"UserList")) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authOwn M hs ∗ authWR st M P f T Wb ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗
       ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ userListOut sta resp err }}
 
 end spec

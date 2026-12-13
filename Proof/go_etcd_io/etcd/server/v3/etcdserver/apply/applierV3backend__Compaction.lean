@@ -4,6 +4,7 @@ mvcc's API, `KV.Compact.contract` and `KV.Range.contract` at the KV's type, from
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__Compaction
 public import Spec.context.TODO
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
@@ -116,6 +117,8 @@ theorem apply.applierV3backend.Compaction.wp_proof
   icases Hkv' with #Hkv'
   rw [Hkveq]
   simp only [interface.mkOk]
+  -- (D67 step 3b, the chain) the contract's lent read is the storage's (`storageBL_etcd`)
+  rw [show apply.bkRd B = mvcc.api.storageBL (mvcc.api.etcdStorage B) from (mvcc.api.storageBL_etcd B).symm]
   wp_apply (hCompactC E.γ trc false rev (1 : Qp).half B (E.Pk B) E.f Pre Q Post iprop(True) iprop(True) _)
     $$ [$Hkv' $Hopen $Htrc $Hbk $HPre $Hhr $Hfin $Hau]
     as %ch %err ⟨Hopen, Htrc, Hbk, %σ, ⟨%Hσ, Hw, Hcro⟩, Hout⟩

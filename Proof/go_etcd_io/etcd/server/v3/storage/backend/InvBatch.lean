@@ -953,7 +953,7 @@ claimed session's `Unlock` commits in mode `true`, its claimed deletes recorded)
 def batchLockedW (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (win : Bool) (c : Bool := false) :
     IProp GF :=
   iprop(∃ (t db : Loc), bF go!"batchTx" b ↦□ t ∗ sync.ownMutex (muOf t) ∗
-    batchPhys γ b t db st ∗ batchGhostW γ P st win c ∗ ⌜sessWf P st⌝)
+    batchPhys γ P b t db st ∗ batchGhostW γ P st win c ∗ ⌜sessWf P st⌝)
 
 theorem batchLocked_W (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c : Bool := false) :
     batchLocked (GF := GF) γ P b st c ⊢ batchLockedW γ P b st false c := by
@@ -978,6 +978,21 @@ theorem opn_stop (γ : BNames) :
   unfold bStopped
   imod dghostVar_update_halves true γ.opn false false $$ H Ho with ⟨H, -⟩
   iapply dghostVar_persist $$ H
+
+/-- (I-B; D67 step 3b, ledger eae4cda9b37) **A post-lock hook's triple that does not read the shared read transaction,
+lent the batch lock holder's view of it** (`rtHeldBL`, `LockInsideApply`'s hook arm): framed through, at every
+transaction `rtx` and readers' state `rv`. What a caller whose hook needs no read passes to `LockInsideApply`. -/
+theorem hookBL_of_triple (γ : BNames) (P : BParams) (b : Loc) (Pk Pre Q : IProp GF) (f : GoFunc) :
+    iprop(□ {{ Pk ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }}) ⊢
+      □ (∀ (rtx : Loc) (rv : RView), {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx rv }} (App (Val #f) (Val #()))
+        {{ RET #(); Q ∗ rtHeldBL γ P b rtx rv }}) := by
+  iintro #H !> %rtx %rv !> %Φ ⟨HPk, Hpre, HR⟩ HΦ
+  iapply H $$ [HPk Hpre]
+  · iframe
+  inext
+  iintro HQ
+  iapply HΦ
+  iframe
 
 end preds
 

@@ -37,14 +37,15 @@ theorem schema.unsafeUpdateConsistentIndex.wp_proof
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, ⟨%ck, #Hck, #Hckb⟩, ⟨%tk, #Htk, #Htkb⟩, -⟩
-  unfold metaWriter
-  icases Hw with ⟨#Hrd, #Hput, #Hputt⟩
   wp_auto
   wp_if_destruct
   · iapply HΦ
     simp only [metaAfterSave, ↓reduceIte]
     iexact HTM
   have hidx : index ≠ W64 0 := Hif
+  ihave #Hwriter := Hw $$ %hidx
+  iunfold metaWriter at Hwriter
+  icases Hwriter with ⟨#Hrd, #Hput, #Hputt⟩
   wp_apply (wp_slice_make2 (V := w8) (t := go.byte)) as %bs1 ⟨Hbs1, -⟩
   · ipureintro; decide
   wp_apply wp_bePutUint64 hP bs1 _ index (by simp) $$ [$Hbs1] as Hbs1
