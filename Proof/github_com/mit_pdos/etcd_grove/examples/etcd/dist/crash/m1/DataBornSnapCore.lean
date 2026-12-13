@@ -139,6 +139,7 @@ theorem bornSnapPin_openLaw (c : DataNU) (img : GooseLocalGS GF → w64 → back
     iexists (BornPh.rest none none none (some (J, h')))
     iframe Hv'
     isimp only [BornPh.run, BornPh.inst]
+    isimp only [BornPh.inst] at Htr
     iframe Htr
     isimp only [dataBodyB]
     iframe Hw
@@ -188,6 +189,7 @@ theorem bornRep_snapUnpin (c : DataNU) (eqD : backend.Data → backend.Data → 
   iexists (BornPh.rest none none)
   iframe Hv'
   isimp only [BornPh.run, BornPh.inst]
+  isimp only [BornPh.inst] at Htr
   iframe Htr
   isimp only [dataBodyB]
   iframe Hw
