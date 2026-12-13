@@ -246,58 +246,124 @@ def usedConstants (env : Environment) (roots : Array Name) :
     frontier := next
   return deps
 
-/-- Memoized transitive closure of `Item`s (iterative DFS; a constant on a cycle sees
-the partial result, as in `collectAxioms`). Each constant's set is an interned id. -/
+/-- Memoized transitive closure of `Item`s using iterative Tarjan's SCC algorithm so that
+cycles in the constant graph (e.g. an inductive type and its constructors) assign every
+member of an SCC the component's full union of items, independent of DFS visit order.
+Each constant's set is an interned id. -/
 partial def closure (env : Environment) (roots : Array Name) (reqs : List Name := []) :
     IO (Std.HashMap Name (Array Item)) := do
   let t0 ← IO.monoMsNow
   let used ← usedConstants env roots
   IO.eprintln s!"tcb: walked {used.size} constants in {(← IO.monoMsNow) - t0} ms"
-  let mut memo : Std.HashMap Name Nat := {}
-  let mut onStack : NameSet := {}
+  -- Assign dense integer IDs `0 .. nNodes-1` to every reachable constant for iterative Tarjan SCC.
+  let mut nameToId : Std.HashMap Name Nat := Std.HashMap.emptyWithCapacity used.size
+  let mut idToName : Array Name := Array.mkEmpty used.size
+  for r in roots do
+    if !nameToId.contains r then
+      nameToId := nameToId.insert r idToName.size
+      idToName := idToName.push r
+  for (n, ds) in used do
+    if !nameToId.contains n then
+      nameToId := nameToId.insert n idToName.size
+      idToName := idToName.push n
+    for d in ds do
+      if !nameToId.contains d then
+        nameToId := nameToId.insert d idToName.size
+        idToName := idToName.push d
+  let nNodes := idToName.size
+  let mut adj : Array (Array Nat) := Array.replicate nNodes #[]
+  for i in [0:nNodes] do
+    let n := idToName[i]!
+    if (env.find? n).isSome then
+      let ds := used.getD n #[]
+      adj := adj.set! i (ds.map fun d => nameToId.getD d 0)
+  let mut index : Array Nat := Array.replicate nNodes 0
+  let mut lowlink : Array Nat := Array.replicate nNodes 0
+  let mut onTarjan : Array Bool := Array.replicate nNodes false
+  let mut sccStack : Array Nat := #[]
+  let mut memo : Array Nat := Array.replicate nNodes 0
+  let mut nextIdx : Nat := 1
   let mut t : Interned := {}
   let idx := errorfFieldIdx env
+  let mut callStack : Array (Nat × Nat) := #[]
   for r in roots do
-    if memo.contains r then continue
-    -- a constant stays on the stack until its dependencies are finished
-    let mut stack : Array (Name × Bool) := #[(r, false)]
-    while stack.size > 0 do
-      let (n, expanded) := stack.back!
-      if memo.contains n then
-        stack := stack.pop; continue
-      let deps := used.getD n #[]
-      if !expanded then
-        if (env.find? n).isNone then
-          memo := memo.insert n 0; stack := stack.pop; continue
-        stack := stack.set! (stack.size - 1) (n, true)
-        onStack := onStack.insert n
-        for d in deps do
-          if !memo.contains d && !onStack.contains d then
-            stack := stack.push (d, false)
+    let ri := nameToId.getD r 0
+    if index[ri]! != 0 then continue
+    index := index.set! ri nextIdx
+    lowlink := lowlink.set! ri nextIdx
+    nextIdx := nextIdx + 1
+    sccStack := sccStack.push ri
+    onTarjan := onTarjan.set! ri true
+    callStack := callStack.push (ri, 0)
+    while callStack.size > 0 do
+      let (u, pos) := callStack.back!
+      let deps := adj[u]!
+      if pos < deps.size then
+        callStack := callStack.set! (callStack.size - 1) (u, pos + 1)
+        let d := deps[pos]!
+        if index[d]! == 0 then
+          index := index.set! d nextIdx
+          lowlink := lowlink.set! d nextIdx
+          nextIdx := nextIdx + 1
+          sccStack := sccStack.push d
+          onTarjan := onTarjan.set! d true
+          callStack := callStack.push (d, 0)
+        else if onTarjan[d]! then
+          let id := index[d]!
+          if id < lowlink[u]! then
+            lowlink := lowlink.set! u id
       else
-        let ci := (env.find? n).get!
-        let isAx := match ci with | .axiomInfo _ => true | _ => false
-        let mut own : Array Item := #[]
-        if isAx then own := own.push (.ax n)
-        if deps.contains ``sorryAx then own := own.push (.sorry n)
-        if isErrorfStep env idx n ci deps then own := own.push (.errorf n)
-        if matchesAny reqs n then own := own.push (.req n)
-        let (t', i0) := t.intern own
-        t := t'
-        let mut acc := i0
-        for d in deps do
-          let (t', u) := t.union acc (memo.getD d 0)
-          t := t'
-          acc := u
-        if errorfSanctioned.contains n then
-          let (t', u) := t.intern (t.sets[acc]!.filter (·.tag != 2))
-          t := t'
-          acc := u
-        memo := memo.insert n acc
-        onStack := onStack.erase n
-        stack := stack.pop
+        callStack := callStack.pop
+        if callStack.size > 0 then
+          let p := callStack.back!.1
+          let lu := lowlink[u]!
+          if lu < lowlink[p]! then
+            lowlink := lowlink.set! p lu
+        if lowlink[u]! == index[u]! then
+          -- Pop the entire SCC rooted at `u`.
+          let mut comp : Array Nat := #[]
+          let mut popping := true
+          while popping do
+            let v := sccStack.back!
+            sccStack := sccStack.pop
+            onTarjan := onTarjan.set! v false
+            comp := comp.push v
+            if v == u then popping := false
+          -- Union every member's direct items and every already-finalized outgoing SCC's items
+          -- (members of `comp` still have `memo[v] == 0`, which is the identity of `t.union`).
+          let mut acc : Nat := 0
+          for v in comp do
+            let n := idToName[v]!
+            if let some ci := env.find? n then
+              let nDeps := used.getD n #[]
+              let isAx := match ci with | .axiomInfo _ => true | _ => false
+              let mut own : Array Item := #[]
+              if isAx then own := own.push (.ax n)
+              if nDeps.contains ``sorryAx then own := own.push (.sorry n)
+              if isErrorfStep env idx n ci nDeps then own := own.push (.errorf n)
+              if matchesAny reqs n then own := own.push (.req n)
+              if !own.isEmpty then
+                let (t', i0) := t.intern own
+                t := t'
+                let (t', merged) := t.union acc i0
+                t := t'
+                acc := merged
+            for d in adj[v]! do
+              let dm := memo[d]!
+              if dm != 0 && dm != acc then
+                let (t', merged) := t.union acc dm
+                t := t'
+                acc := merged
+          for v in comp do
+            let n := idToName[v]!
+            if errorfSanctioned.contains n then
+              let (t', filtered) := t.intern (t.sets[acc]!.filter (·.tag != 2))
+              t := t'
+              memo := memo.set! v filtered
+            else
+              memo := memo.set! v acc
   IO.eprintln s!"tcb: {t.sets.size} distinct trust bases, {t.unions.size} unions"
-  return roots.foldl (init := {}) fun m r => m.insert r t.sets[memo.getD r 0]!
+  return roots.foldl (init := {}) fun m r => m.insert r t.sets[memo[nameToId.getD r 0]!]!
 
 /-- Whether `n` is declared in this repository's specs and proofs: `Spec.*`, `Proof.*`,
 and `ROOT.Spec.*`, `ROOT.Proof.*` for the part roots `parts`. -/
