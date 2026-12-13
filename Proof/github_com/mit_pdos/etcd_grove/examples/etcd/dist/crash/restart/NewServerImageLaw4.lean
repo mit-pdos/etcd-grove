@@ -5,7 +5,7 @@ I-B, I-S, I-CU): `Robust.MemberDiskI.newServer.law (ImgR.IB R)` for a realizatio
 (`newServerFresh.law`, G1/G2's), at a restart (`examples/etcd/dist/server/server.go` `MainLogger`: `NewServer(cfg)` at
 member `i`'s configuration, the member's disk at an image):
 * the boot program's side at the image (`codeImg`) gives, at the member's configuration, the restart walk's conclusion
-  with raft's keep arm (`hImg`; pieces 2-4 and raftcrash's `codeR_restart.law` prove it): the stopped incarnation's
+  with raft's keep arm (`hImg`; pieces 2-4 and raftcrash's `codeR_restart.law` prove it): an incarnation's
   names `ρo` with their persistent facts (`memberRestartFacts`), an empty storage registry, `bootstrap`'s crash-aware
   contract `bootContractRC` at the member's seam `KS L γw γd γf` (the stores' names `codeImg` binds) with its frame, the seam's `Pb`, and `restartFactsLaw`;
 * the generation's names: the lessor's slot and the auth names (fresh), the restarted request names `ρ`
@@ -69,12 +69,12 @@ def restartWalkCfg (γ : SrvRaft) (id : w64)
 
 /-- **The restart walk's conclusion with raft's keep arm** (I-R, I-W, I-B, I-S, I-CU; pieces 2-4 and raftcrash's
 `codeR_restart.law` prove it; the coordinator's shape, 2026-12-11): at generation `L`, the boot program's side at an
-image gives, at the member configuration and URLs (`R.cfgOk`, `restartWalkCfg`), the stopped incarnation's
+image gives, at the member configuration and URLs (`R.cfgOk`, `restartWalkCfg`), an incarnation's
 names `ρo` (the cluster's KV names, `kvCongr`; its ids' prefixes' map) with their persistent facts, an empty storage
 registry at some name `r`, and the inputs of `NewServer.specRCore` at the seam `KS L γw γd γf` (at the names `codeImg` binds) that are the restart's: the
 crash-aware contract of `bootstrap` with its frame `Rf`, the seam's `Pb`, the facts law, and the install ticket's
 crash mode's facts (ledger 2026-12-12 (a): `startOk` at every server and restart commit, the ticket's bind, the
-member's guarantee). A ghost step at any mask holding the WAL store's invariant (ledger `7a924ef013f`, S4: the keep inside
+member's guarantee). A ghost step at a mask holding the ID allocator and WAL store's invariants (ledger `7a924ef013f`, S4: the keep inside
 `codeImg` is, in the realization, the invariant at `walStoreRN`). -/
 abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (i : Nat) : Prop :=
@@ -84,11 +84,12 @@ abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
     letI : GooseLocalGS etcdDistGF := atCtx L;
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (↑walStoreRN : CoPset) ⊆ E →
+    (↑walStoreRN : CoPset) ⊆ E → (↑idClusterN : CoPset) ⊆ E →
+    idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))) →
     R.cfgOk cfg →
     restartWalkCfg c.γ (memberIdD d i) cfg U →
     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      codeImg R L (.image x) ⊢ |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
+      etcdstart.clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen ∗ codeImg R L (.image x) ⊢ |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
       ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧
         -- (ledger 2026-12-12 (a)) the seam's crash mode at every server and restart commit has the facts `Start` at
         -- it reads (the data owner's `DM` laws: the ticket monotone, the floor raise, `memOk`), the facts law's
@@ -217,9 +218,15 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       omega
   ihave #HpkgR : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
+  have hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))) := by
+    have hidmem : d.ids.getD i (W64 0) ∈ d.ids := by
+      rw [ids_getD d i m hm]
+      exact List.mem_of_getElem? (ids_getElem? d i m hm)
+    obtain ⟨-, hok, -⟩ := idPfxsOf_ok d.ids Hd.idsLow.1 Hd.idsLow.2
+    exact hok _ (by unfold idPfxsOf; exact List.mem_map_of_mem hidmem)
   imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ _ ⊤ rfl h3
-      CoPset.subseteq_top hCfgOk hwcfg)
-    $$ [$HpkgR $Hcode] with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
+      CoPset.subseteq_top CoPset.subseteq_top hpok hCfgOk hwcfg)
+    $$ [$HpkgR $Hcf $Hcode] with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
   obtain ⟨hcgo, hgeno, hok, hbind, hmem⟩ := Hρo
   -- the generation's fresh names: the lessor's slot, the auth names; the restarted request names
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
