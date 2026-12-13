@@ -51087,3 +51087,11 @@ first start always returns the client's Q, even for an existing file.
 `DataBornBackend` uses this contract, the first-start backend proof,
 the link's existing hook law and the sync transition. The actual caller
 still needs the open proof and the existing meta-read law.
+
+### I-F. Preserve the correspondence between the name and the data at the loan
+
+`dbRowP_cur` and `restCB_lend` can return both directions of absence.
+The two cases already inspect the exact file identity. Expose this
+equivalence to the first-start client and project to the previous
+`bornRep_lend` result for removal. This avoids duplicating the directory
+loan proof. Tested in the first-start caller before promoting the change.
