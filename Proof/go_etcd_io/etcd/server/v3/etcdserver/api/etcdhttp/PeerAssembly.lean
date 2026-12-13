@@ -198,11 +198,14 @@ theorem http.exactPat_of_muxRoute (pats : List GoString) (R : http.HReq) (pat : 
 
 /-- **The raft member's protocol admits what the peer mux itself writes**: Go's `404` and redirect bodies are
 not JSON arrays (`membersBodyOk_notFound`, `membersElemsOk_redir`, ...), so even at `GET /members` they meet
-raft's `/members` clause; neither status is `200`, `403` or `410`; no header but `Location`. -/
-theorem etcdhttp.peerMuxAnsOk_raft (Rh : RaftHttp GF) : etcdhttp.peerMuxAnsOk (raftProto Rh) := by
+raft's `/members` clause; neither status is `200`, `403` or `410`; no header but `Location`. (#90 R2 (iv-b),
+interim) Its `404` over a vacuous not-found evidence (`raftNfVac`): the peer mux routes `/leases`, so its `404` is
+not to one (r2d's (i)-(iv)), the next step. -/
+theorem etcdhttp.peerMuxAnsOk_raft (Rh : RaftHttp GF) (hnf : raftNfVac Rh) :
+    etcdhttp.peerMuxAnsOk (raftProto Rh) := by
   refine ⟨fun R γk => ?_, fun R γk w hw => ?_, fun _ => verHdrOk_nil,
     fun _ loc => verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
-  · iapply raftProto_resp_of' <;> first | decide |
+  · iapply raftProto_resp_of_nf' <;> first | decide | exact fun _ => hnf |
       exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
   · iapply raftProto_resp_of' <;> first | decide |
       exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩

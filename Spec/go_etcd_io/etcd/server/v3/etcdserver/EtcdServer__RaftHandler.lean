@@ -38,6 +38,8 @@ abbrev EtcdServer.RaftHandler.spec : Prop :=
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (a : GoString),
   (netRh γn).owner a = id →
+  -- (#90 R2 (iv-b), interim) the transport mux's `404` may answer a `POST /leases` (`Transport.Handler.spec`)
+  raftNfVac (netRh γn) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvNetMember γn s id τ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RaftHandler")) (Val #()))

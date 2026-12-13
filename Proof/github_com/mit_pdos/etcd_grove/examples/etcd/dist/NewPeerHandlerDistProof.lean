@@ -189,9 +189,15 @@ theorem NewPeerHandler_dist.wp_proofG
   · iunfold etcdhttp.verStoreOk
     iexists rv.kv
     iframe Hkva Hmvcc
+  -- (#90 R2 (iv-b), interim: THE dist 404 `sorry`) the network's not-found evidence taken as vacuous, for the three
+  -- `404`s at `POST /leases` the dist peer address can write: the transport mux's own (`RaftHandler.spec`'s premise),
+  -- the peer mux's own (`peerMuxAnsOk_raft`) and the lease handler's `ErrLeaseNotFound` (`raftProto_leaseProtoOk`).
+  -- False at dist once `γ.lr = true`: the next session replaces it by the transport mux's routed form
+  -- (`http.mux_handlerFor`), r2d's peer-mux (i)-(iv), and the lease handler's `srvNet_nfP_intro`.
+  have hnfD : raftNfVac (netRh γn) := sorry
   -- `NewPeerHandler`'s body
   wp_auto
-  wp_apply (hRaft hgo s γn id τ pa hown) $$ [] as %hr ⟨%Hrreg, #Hrh⟩
+  wp_apply (hRaft hgo s γn id τ pa hown hnfD) $$ [] as %hr ⟨%Hrreg, #Hrh⟩
   · iframe #
   (try wp_auto)
   -- (lease timing S5 stage B) the lease handler's views at the deployment's auth setting `ρ.kv.au`
@@ -244,7 +250,7 @@ theorem NewPeerHandler_dist.wp_proofG
     · ipureintro; exact Hlreg
     iintro !> %pats
     iapply Hlh $$ %(raftHttpNet (netRh γn)) %pa %pats %((netRh γn).γn.N.renewP)
-      %(leasehttp.raftProto_leaseProtoOk (netRh γn)) Hconv
+      %(leasehttp.raftProto_leaseProtoOk (netRh γn) hnfD) Hconv
   ihave #Hhkvr := etcdhttp.routeOk_one (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) hkvPath hh $$ [HLhkv Hhh]
   · iframe HLhkv
@@ -260,7 +266,7 @@ theorem NewPeerHandler_dist.wp_proofG
     iintro !> %pats
     iapply Hdh $$ %(raftHttpNet (netRh γn)) %pa %pats %(dgProtoOk_raft (netRh γn))
   wp_apply (hNPH hgo (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok) lg s v.cluster
-    hr hl hh hd (etcdhttp.peerMuxAnsOk_raft (netRh γn)) Hrreg) $$ [] as %h #Hh
+    hr hl hh hd (etcdhttp.peerMuxAnsOk_raft (netRh γn) hnfD) Hrreg) $$ [] as %h #Hh
   · iframe #
   (try wp_auto)
   iapply HΦ

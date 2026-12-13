@@ -232,8 +232,11 @@ theorem waitBcast_receive (ch : Loc) (Q : IProp GF) :
 /-- **Raft's peer protocol admits the lease handler's answers**: no `403` or `410` among them, a
 lease path is neither `/raft` nor the snapshot path (so not streamed) nor under the stream prefix,
 a `200` at the keep-alive path is not at `leaseInternalPath` and one at a `leaseTTLBodyOk` body meets
-its clause, and `verHdrOk` reads only `X-Server-Version`. -/
-theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) Rh.γn.N.renewP := by
+its clause, and `verHdrOk` reads only `X-Server-Version`. (#90 R2 (iv-b), interim) Its `404` to a `POST /leases`
+over a vacuous not-found evidence (`raftNfVac`): the lease handler's own evidence (`srvNet_nfP_intro`) is the next
+step. -/
+theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) (hnf : raftNfVac Rh) :
+    leaseProtoOk (raftProto Rh) Rh.γn.N.renewP := by
   intro R hR
   have hraft : R.path ≠ go!"/raft" := by rcases hR with h | h <;> rw [h] <;> decide
   have hsnap : R.path ≠ snapPath := by rcases hR with h | h <;> rw [h] <;> decide
@@ -262,9 +265,14 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
     · iintro %h
       exfalso
       exact hstr h.2
+    isplitr
     · iintro %h
       exfalso
       exact hk0 h
+    · iintro %_
+      imodintro
+      iintro %oτ0 %i -
+      iapply hnf i
   refine ⟨fun h => hsnap h.2.1, fun γk st w hst => ?_, fun γk hm hp => ?_, fun γk w hR' hw => ?_,
     verHdrOk_nil, fun hs v h => verHdrOk_set hs _ v (by decide) h,
     fun hs h => verHdrOk_set hs _ _ (by decide) h, fun γk => raftProto_req_leaseInternal Rh R γk⟩

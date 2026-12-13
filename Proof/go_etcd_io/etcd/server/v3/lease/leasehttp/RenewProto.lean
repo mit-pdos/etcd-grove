@@ -48,7 +48,7 @@ which nothing says it is not `ErrLeaseNotFound` (`proto.Unmarshal`'s errors are 
 def renewProtoOk (P : http.Proto GF) (γr : GName) (K : Option Nat → IProp GF)
     (rp : w64 → Rat → w64 → IProp GF) : Prop :=
   (∀ host bs, ¬ P.streamed (renewHReq host bs)) ∧
-  (∀ host bs γk oτ0, renewSent γr γk oτ0 ∗ K oτ0 ⊢ P.req (renewHReq host bs) γk) ∧
+  (∀ host bs γk oτ0, renewSentG γr γk oτ0 none ∗ K oτ0 ⊢ P.req (renewHReq host bs) γk) ∧
   (∀ host bs γk oτ0 (c : EtcdPb.LeaseKeepAliveRespC), EtcdPb.leaseKeepAliveRespUfValid c →
     P.resp (renewHReq host bs) γk (W64 200) (EtcdPb.leaseKeepAliveRespEnc c) ∗ renewSent γr γk oτ0 ⊢
       ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp c.id (τ0 : Rat) c.ttl) ∧

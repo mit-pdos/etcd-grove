@@ -307,7 +307,8 @@ theorem rafthttp.Transport.Handler_core
     (hSnServe : rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG))
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
-    (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid) :
+    (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid)
+    (hnf : raftNfVac Rh) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trFixed Rh t lid γd R ∗
         t.[rafthttp.Transport, go!"Snapshotter"] ↦□ ss ∗ snap.isSnapshotter ss sd ∗
@@ -418,7 +419,8 @@ theorem rafthttp.Transport.Handler_core
     isplitr
     · iintro %hw
       subst hw
-      iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
+      iapply raftProto_resp_of_nf' <;> first | decide | exact fun _ => hnf |
+        exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
     · iintro %hw
       iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩
   · ipureintro

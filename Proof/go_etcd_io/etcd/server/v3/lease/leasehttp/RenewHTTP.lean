@@ -196,11 +196,11 @@ theorem leasehttp.RenewHTTP.wp_proof
   obtain ⟨t, Hrteq⟩ := Hrteq
   subst Hrteq
   ihave #Hrtk := Hrtall $$ %(⟨fun _ => P⟩ : http.HttpNet GF)
-  imod (leasehttp.renew_ticket_alloc γr oτ0 none ⊤ (fun _ _ => CoPset.mem_full)) $$ Hreg with ⟨%γk, Htk, #-, #Hrs⟩
+  imod (leasehttp.renew_ticket_alloc γr oτ0 none ⊤ (fun _ _ => CoPset.mem_full)) $$ Hreg with ⟨%γk, Htk, #Hrg, #Hrs⟩
   ihave #Hpreq : P.req (leasehttp.renewHReq host
       (pbEncC (EtcdPb.pbLeaseKeepAliveReqC (GF := GF)) ⟨id, []⟩)) γk $$ [HK]
   · iapply hlReq
-    iframe Hrs HK
+    iframe Hrg HK
   wp_apply (hDo ⟨fun _ => P⟩ «$r0_ptr» _
       ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩ cr req' (leasehttp.renewHReq host
       (pbEncC (EtcdPb.pbLeaseKeepAliveReqC (GF := GF)) ⟨id, []⟩)) γk
