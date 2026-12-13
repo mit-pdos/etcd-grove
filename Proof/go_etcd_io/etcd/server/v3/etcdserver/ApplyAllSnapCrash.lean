@@ -56,9 +56,9 @@ ticket `L.Tk` the store's beside the server's DataDir field, the removal facts a
 snapshot location the store's directory, the store's image certificate the server's, the client's index reader the meta
 index, the store's take and install laws; and its commit obligation at the cluster). The database's fsync (`hnf`) is the
 bundle's (`srvSnapROL`, #92 (H)). -/
-theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
+theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
     (hLA : L.memOkS)
-    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L))
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links)
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
@@ -87,7 +87,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
     -- (keepfix (c) step 1) the raft term's guard and `SetRaftTerm`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) := by
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links := by
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
     sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
@@ -100,7 +100,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   | offN γo =>
     -- (no-mode N3 m5a) no server runs with auth off
     wp_start as ⟨-, #Hsrv, -⟩
-    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hM, auth.AuthMode.isOn])) $$ Hsrv
+    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hM, auth.AuthMode.isOn]) (links γr k0 ρ.lw)) $$ Hsrv
   | on γa =>
   have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
   rw [hon] at hch
@@ -296,7 +296,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
         have := Hif.len; rw [h0, show uint.Z (W64 0) = 0 from rfl]; omega)
       (by rw [Hif.hclaim, srvClaimM_pre_nil _ _ (by rw [hraft])])
-      (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) hcatch (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
+      (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) hcatch (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
       γnc γn q hns (rtMax rtm rt) hrtP
@@ -649,7 +649,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
           imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
               s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' hbkAt (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk
               auth.authBkts (authBucketsAt (kvAuth γr.kv A'))
-              (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest
+              (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest (links γr k0 ρ.lw)
             $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
             with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
           · iframe Hpkg Hsrv1 Hkvf' Hkvi' HW' Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
@@ -707,7 +707,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
                 (kvAuth γr.kv A') (kvLeases γr.kv A') ∗
               □ (srvNet (GF := GF) γr.raft.raft).img sv.Metadata'.Index' Dm $$ [Hka]
           · iapply (merged_imageOn s γ' ci TM' E' ρ γr γa sv.Metadata'.Index' A' x' _ Dm hM'
-              hlenZ ⟨hc0, hlog0⟩)
+              hlenZ ⟨hc0, hlog0⟩ (links γr k0 ρ.lw))
             iframe Hsrv1 Hka Hmimg; ipureintro
             obtain ⟨r0, hQ, hr⟩ := Hst3.1
             exact authBucketsAt_congr _ Dm r0 hr hQ

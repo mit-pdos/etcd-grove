@@ -4,6 +4,7 @@
 premises to `snapWalkPost` (`SnapApplyDefs.lean`).
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapLink
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
@@ -87,18 +88,19 @@ theorem srvBeOwnLent_lend (s : Loc) (E : apply.AEnv GF) (γw : GName) :
 /-- (d6 round (B) B2, gap (ii)) **The relink inside the protocol's invariant** (`srvLink_relink_restore` at the apply thread's
 state `s1`, which the invariant's half agrees on): after the snapshot's `KV.Restore`, with what the swap lent and the restored
 mirror's eighth, the link is re-formed and the apply thread's lend half comes back at `false`. -/
-theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γ0 : SrvRaft) (γw : GName) (nm : SrvLate) (n : Nat)
+theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γr : ReadNames) (γw : GName)
+    {Lk : TLink GF} (hlk : SnapLink γr γw Lk) (nm : SrvLate) (n : Nat)
     (A' : List EntryModel) (pd : Option (List mvcc.Change))
     (hn : n ≤ uint.nat s1.p) (hok : ixLinkOk s1 (uint.Z nm.ai0 + A'.length)) (he : s1.eff = s1.p) :
-    inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γ0 γw)) ⊢ lentOut γw nm n -∗
-      ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A', pd) -∗ srvRLogLb (lateRN γ0 nm) A' -∗
+    inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ lentOut γw nm n -∗
+      ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A', pd) -∗ srvRLogLb (lateRN γr.raft.raft nm) A' -∗
       applyThread γ s1 ={⊤}=∗ applyThread γ s1 ∗ lendHalf γw false := by
   iintro #Hinv Ho Hm #Hlb Hst
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open (Lk := srvLink γ0 γw) γ $$ [$Hi $Hcu] with
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with
     ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
@@ -107,10 +109,10 @@ theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γ0 : SrvRaft) (γw : G
   icases Hi with ⟨Hk, Hs, Hrest⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
-  imod srvLink_relink_restore γ γ0 γw nm n s1 A' pd hn hok he $$ [$Ho $Hm $Hlb $HL] with ⟨HL, Hlh⟩
+  imod hlk.restore γ nm n s1 A' pd hn hok he $$ [$Ho $Hm $Hlb $HL] with ⟨HL, Hlh⟩
   imod Hclose $$ [Hci Hr HL Hk Hs Hrest] with -
   · inext
-    iapply consInv_close (Lk := srvLink γ0 γw) γ l s1 s1 mi w (Int.le_refl _) s1.eff s1.p ⟨rfl, rfl⟩
+    iapply consInv_close (Lk := Lk) γ l s1 s1 mi w (Int.le_refl _) s1.eff s1.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
@@ -1073,7 +1075,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · unfold lateRN; rw [hnpre, hnai0]; iexact HA'
   ihave #HinvP : inv applyN (consInv (GF := GF) (γ.withPh π') TRow.triv (srvLink γr.raft.raft ρ.lw)) $$ []
   · iExactEq Hinv; rfl
-  imod snap_relink (γ.withPh π') s' γr.raft.raft ρ.lw nmS (uint.nat st.p) A' none
+  imod snap_relink (γ.withPh π') s' γr ρ.lw (snapLink_srvLink γr ρ.lw) nmS (uint.nat st.p) A' none
       (by simp only [s']; have := uint_nat_eq st.p; have := uint_nat_eq sv.Metadata'.Index'; omega)
       (by unfold ixLinkOk; left; simp only [s']; rw [hnai0]; omega) rfl
     $$ HinvP HoL HvR HlbL Hst with ⟨Hst, Hlh⟩

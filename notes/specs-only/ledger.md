@@ -51100,3 +51100,25 @@ the crash token's exact names and discards the prefix end. Keep precisely
 that invariant in `dirHB`. Code obtains the full `snapDirInvH`, including the
 prefix end, by `snapDirPre_open`. This preserves the original crash ticket
 without equating the two packages' existential witnesses.
+### 2026-12-13 · #92 W02 · Snapshot at the installed I-L link (zeldovich-codex-1)
+
+- **Defect and evidence.** `applySnapshot.specSnapM (some L)` fixes
+  `isServerM` and the returned `srvSnapAppliedCrash` at the plain server
+  link. `snapWalkPostCrash` fixes its new backend's `isServerCI` similarly.
+  The swap then drops the new counter half in `srvLink_lendU`. That cannot
+  establish the I-L agreement at the new physical view.
+- **Decision.** Pass the run selector through this crash arm and its
+  intermediate predicates. Supply `γr.raft.ai0 = W64 0` in that arm from
+  the caller's `hraft`, already used to place the end of the incoming
+  prefix. The snapshot contract for ordinary starts stays unchanged.
+  At swap the new writer consumes the new half and committed prefix
+  together via `ilLk_of_opened`. Restore frames this same-state agreement.
+  Use the selected link in the new applier's mirror, hook, snapshot window
+  and send proof. Factor out the server-only lend operation, which does
+  not use the counter. Keep the existing plain specialization.
+- **Polarity and feasibility.** The extra log start equality restricts
+  the untrusted crash arm to its only caller's existing deployment.
+  The selected link occurs on both sides, at the original and replacement
+  backend respectively. Prove all link operations for the concrete writer
+  and plain server. No stronger model assumption, trusted change or
+  change to the final theorem.

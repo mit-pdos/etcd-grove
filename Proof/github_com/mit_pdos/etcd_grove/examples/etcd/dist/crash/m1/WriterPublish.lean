@@ -42,6 +42,20 @@ theorem ilLk_of_opened (γr : ReadNames) (k0 : Nat) (π : ApplyPhys) (s : ApplyS
   iframe HA
   ipureintro; exact hA
 
+/-- I-L. At restart the protocol can raise the effective index to the
+opened prefix before publishing. Its boot state retains the counter half. -/
+theorem writerLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName)
+    (γr : ReadNames) (k0 : Nat) (γil : GName) (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv (writerLink (srvLink γ γw) γr k0 γil)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA { s with eff := e } := by
+  refine srvLink_effRaise_at γA γw (writerLink (srvLink γ γw) γr k0 γil) ?_ s e hp he
+  intro π t
+  simp only [writerLink]
+  iintro ⟨Hw, HI, -⟩
+  iapply srvLink_unpublished γ γw π t $$ [$Hw $HI]
+
 /-- I-L. Once the boot has ended and the thread has reached the opened
 prefix, publish the server slot, install the writer and return the thread.
 The late slot's remaining half rules out an earlier publication. -/
