@@ -24,6 +24,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Node
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorDefs
 
 @[expose] public section
 

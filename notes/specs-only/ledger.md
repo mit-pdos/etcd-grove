@@ -53200,3 +53200,10 @@ Decision: as above (WAL lead 45).
 - **Polarity:** untrusted (a premise the fresh core discharges from its own facts; a conjunct of an untrusted mark). No
   axiom, trusted model or final statement.
 Decision: as above (WAL lead 57).
+
+## I-S. The floor registry's allocation: `ClusterNames.fr`, `memberShareD`'s empty authority (WAL lead 50, 2026-12-13)
+
+- **Spec.** `ClusterNames` (`dist/ClusterStart.lean`) gains `fr : w64 → GName`. `memberShareD` (`dist/server/MemberDefs.lean`) gains a last conjunct, `ghostMapAuth (c.fr id) 1 (∅ : GMap GName Unit)`, allocated by `clusterStartDCK` (`floorRegs_alloc`). `DataNU` gains `γr`, which `memberDataNU` sets to `c.fr (memberIdD d i)`. `facade_restFirst.law` (`skel/FacadeFresh.lean`) takes the authority as a new last premise.
+- **Why.** Lead 48's decision on `γr` (above; codex-1 #92 7678499324): a per-member name, fixed before the first rest, whose empty authority stays in the member's share until the first registration. This follows the `ls` pattern; `memberSlice` and `clusterAllocNC` are unchanged, so the non-crash starts are not touched. The non-dist starts pass `ClusterNames.frNone`.
+- **Polarity.** The record field and the share's conjunct are on the premise side. Proved code allocates them, and no axiom mentions them. The tcb check and the closures are reported in the #92 post.
+- **Decision.** Taken (untrusted; no approval needed).
