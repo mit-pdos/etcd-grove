@@ -45530,3 +45530,22 @@ condition survives. Standalone lemmas only, no spec or trust change.
   `kbStageB_step_obs` with the hook's observation (`kbStageB_hook`'s shape, hook-cert-codex1).
 - **Scope.** Definitions and proofs of the backend's crash mode and their clients; no axiom, trusted model or final
   statement. ClosureChk and tcb --check to confirm.
+
+## 2026-12-12 — `srvLentICB.stage` from the hook's saved rows (Data/K1 lead 15) — before the edit
+
+- **Spec.** `srvLentICB.stage c γr k0 γb` (m1/SrvLentICB.lean, backend-il lead 12's restatement over
+  `kbStageB_step_obs`): the live observation at the commit (the stage share `n`, `obsInX … S X`, `□ srvHk … S` give
+  `dbCertP c.γ (n < 3) none S ∗ ⌜n < 2 → preCreateB S⌝`, the share and the inputs back). Unproved, with no named
+  producer: what the backend owes and what the data side composes were not separated.
+- **Change (decided, untrusted).** New `srvLentICB.saved c γr k0 γb` (the producer's statement, open; backend-il's item
+  2): the same observation returning the hook's rows at the stage, `hkSaved γr k0 (uint.nat π.m0.1) n P S`
+  (hook-cert-codex1's `SrvHkSaved`), with `□ srvRaftLogInv γr.raft` and the rest buckets of `P`
+  (`∀ b ∈ mvcc.restBuckets, P.RB b = true`), what `hkSaved_project` takes. New `srvLentICB_stage_of_saved`
+  (proved): at `γr.raft = ⟨c.γ, [], 0⟩` and `kvPin c.γ γr.kv`, `saved → stage` (codex-1's `HookJoin.kbStageB_hook`
+  at the observation). So `saved → stage → law` (`srvLentICB_of_stage`). No reusable `□ IC`: the rows are used
+  inside the commit's update.
+- **Why the rest buckets and the log invariant are in the producer's output.** `srvLentICB.stage` is closed (`⊢`) and
+  quantifies over every `ciKeys P`, which does not give `P.RB` on the rest buckets; the producer, at the server's
+  actual backend, has both.
+- **Scope.** Two new declarations in a defs module; nothing A's type reaches; no axiom, trusted model or final
+  statement.
