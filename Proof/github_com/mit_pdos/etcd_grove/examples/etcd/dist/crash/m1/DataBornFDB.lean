@@ -148,10 +148,10 @@ nothing (`linkPend`), and either meets the discarded `.only [member]` claim nami
 Mask: `osShN`; no later credit. -/
 theorem memberMadeB_lvl (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roots) (hR : RootsOk R) (jd : Ino)
     (hrd : (c.dd, jd) ∈ R) (hd : NamesH) (om : Option (Ino × NamesH)) (w pk : Bool) {top : Bool}
-    {gc : Option GoString} {E : CoPset} (hE : ↑osShN ⊆ E) :
+    {gc : Option GoString} {kq : Option Qp} {E : CoPset} (hE : ↑osShN ⊆ E) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ osSharedInv (L := atCtxD L) R -∗ Robust.dataPin g.γR R -∗ memberMadeB c L g -∗
-      lvlRow L jd hd go!"member" om w pk top gc ={E}=∗ ⌜om ≠ none⌝ ∗ lvlRow L jd hd go!"member" om w pk top gc := by
+      lvlRow L jd hd go!"member" om w pk top gc kq ={E}=∗ ⌜om ≠ none⌝ ∗ lvlRow L jd hd go!"member" om w pk top gc kq := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hsi #HpR #Hm Hl
   iunfold memberMadeB at Hm

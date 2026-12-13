@@ -117,8 +117,8 @@ theorem lvlRow_newB (L : GooseLocalGS GF) (J : Ino) (hJ : NamesH) (child : GoStr
 
 /-- A level row at equal window and link bits. -/
 theorem lvlRow_wk (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
-    (w w' pk pk' : Bool) (e : w = w') (e' : pk = pk') {top : Bool} {gc : Option GoString} :
-    lvlRow L j h child o w pk top gc ⊢ lvlRow L j h child o w' pk' top gc := by
+    (w w' pk pk' : Bool) (e : w = w') (e' : pk = pk') {top : Bool} {gc : Option GoString} {kq : Option Qp} :
+    lvlRow L j h child o w pk top gc kq ⊢ lvlRow L j h child o w' pk' top gc kq := by
   subst e e'; exact .rfl
 
 /-- (I-F; Data/K1 lead 28, ledger "the mkdir window", addendum 4 (a)) **The `mkdir` step on the rest arm's link
@@ -189,7 +189,7 @@ theorem restCB_mkFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     iexists R', jd, hd, some (J, hJ), none, M, E
     isplitr
     · ipureintro
-      refine ⟨hf.1, fun _ => rfl, hf.2.2.1, hf.2.2.2.1, ?_, fun _ => rfl, rfl⟩
+      refine ⟨hf.1, fun _ => rfl, hf.2.2.1, hf.2.2.2.1, ?_, fun _ => rfl, fun h => (by cases h)⟩
       intro y hy
       cases hy
       exact ⟨fun h => by simp at h, fun _ => ⟨rfl, rfl⟩⟩
@@ -273,6 +273,10 @@ theorem restCB_linkClose (c : DataNU) (eqD : backend.Data → backend.Data → P
   ihave Hw := (osNames_halvesB L jd (.only [go!"member"]) h1).2 $$ [Hc1 Hq]
   · iframe Hc1 Hq
   imod osNames_histCoh (L := Robust.atCtxD L) R' jd (.only [go!"member"]) _ h1 hE $$ Hsi Hw with ⟨Hw, %hc⟩
+  -- (Data/K1 lead 30, ledger "the member path's fraction") half discarded (the durable link), half kept
+  icases (osNames_halvesB L jd (.only [go!"member"]) h1).1 $$ Hw with ⟨Hw, Hkeep⟩
+  ihave Hkeep := linkKeep_intro L jd go!"member" (kq := memberKq none none) (q := (1 : Qp).half) rfl (J, hm) h1 hJ
+    $$ Hkeep
   imod crashK.osNames_persist jd (.only [go!"member"]) _ _ $$ Hw with #Hw
   have hmem : (NameSet.only [go!"member"]).Mem go!"member" := by simp [NameSet.Mem]
   have hcl : CrashLeaves h1 jd go!"member" (· = some (.dir J)) n := by
@@ -299,13 +303,13 @@ theorem restCB_linkClose (c : DataNU) (eqD : backend.Data → backend.Data → P
   iexists R', jd, hd, some (J, hm), none, M, E
   isplitr
   · ipureintro
-    exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ⟨hf.2.2.2.2.1, ⟨fun _ => rfl, rfl⟩⟩⟩
+    exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ⟨hf.2.2.2.2.1, ⟨fun _ => rfl, fun h => (by cases h)⟩⟩⟩
   iframe HpR HpM Hos
-  isplitl [Hcd Ht]
+  isplitl [Hcd Ht Hkeep]
   · iapply lvlRow_wk L jd hd go!"member" (some (J, hm)) (probeAt P false) (probeAt P false) false (linkAt none false)
       rfl rfl
     rw [lvlRow_some]
-    iframe Hcd Ht Hsp
+    iframe Hcd Ht Hsp Hkeep
     isplitr; · ipureintro; exact hp0.1
     simp only [linkCopy]
     iexists h1

@@ -46,19 +46,19 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- A level at the child's value `some`: the claim off the child, the durable link (and its copy, `linkCopy`). -/
 theorem lvlRow_some (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (x : Ino × NamesH)
-    {w top : Bool} {gc : Option GoString} :
-    lvlRow L j h child (some x) w false top gc = iprop(⌜lvlOwnP j h child top⌝ ∗
+    {w top : Bool} {gc : Option GoString} {kq : Option Qp} :
+    lvlRow L j h child (some x) w false top gc kq = iprop(⌜lvlOwnP j h child top⌝ ∗
       osNames (L := atCtxD L) j (.except [child]) (lvlDq w) h ∗
       lvlTouch L h w ∗
-      osSpineDur (hG := ⟨G, atCtxD L⟩) j [child] x.1 ∗ linkCopy L j child gc x) := by
+      osSpineDur (hG := ⟨G, atCtxD L⟩) j [child] x.1 ∗ linkCopy L j child gc x ∗ linkKeep L j child kq x) := by
   unfold lvlRow
   simp only [lvlOff, lvlLink, Option.toList_some, List.map_cons, List.map_nil, orow_some, reduceCtorEq, false_implies,
     _root_.and_true]
 
 /-- A level at the child's value `none`: the whole claim, the child absent. -/
 theorem lvlRow_none (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) {w top : Bool}
-    {gc : Option GoString} :
-    lvlRow L j h child none w false top gc = iprop(⌜lvlOwnP j h child top ∧ h.cur !! child = none⌝ ∗
+    {gc : Option GoString} {kq : Option Qp} :
+    lvlRow L j h child none w false top gc kq = iprop(⌜lvlOwnP j h child top ∧ h.cur !! child = none⌝ ∗
       osNames (L := atCtxD L) j (.except []) (lvlDq w) h ∗
       lvlTouch L h w ∗ iprop(emp)) := by
   unfold lvlRow
@@ -66,8 +66,8 @@ theorem lvlRow_none (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoStri
 
 /-- (Data/K1 lead 25) A level whose child link is pending: the claim off the child, half the link claim. -/
 theorem lvlRow_pend (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
-    {w top : Bool} {gc : Option GoString} :
-    lvlRow L j h child o w true top gc = iprop(⌜lvlOwnP j h child top ∧ (o = none → h.cur !! child = none)⌝ ∗
+    {w top : Bool} {gc : Option GoString} {kq : Option Qp} :
+    lvlRow L j h child o w true top gc kq = iprop(⌜lvlOwnP j h child top ∧ (o = none → h.cur !! child = none)⌝ ∗
       osNames (L := atCtxD L) j (.except [child]) (lvlDq w) h ∗
       lvlTouch L h w ∗
       ∃ h1 : NamesH, ⌜linkPend j child o h1 ∧ linkFacts j child gc o h1⌝ ∗
@@ -90,6 +90,20 @@ theorem linkCopy_of_spine (L : GooseLocalGS GF) (j : Ino) (child : GoString) (gc
   intro g' x' e1 e2 K _
   cases e1; cases e2
   exact hf g rfl K
+
+/-- (Data/K1 lead 30, ledger "the member path's fraction") **The kept half of a fresh durable link**: the half
+`osNames_fresh_dur` returns of the claim naming the child. -/
+theorem linkKeep_of_fresh (L : GooseLocalGS GF) (V : Hist) (j : Ino) (child : GoString) (x : Ino × NamesH)
+    (hb : V.now.entry j child = some (.dir x.1)) {kq : Option Qp} (hq : kq = some (1 : Qp).half) :
+    osNames (L := atCtxD L) j (.only [child]) (DFrac.own (1 : Qp).half) (namesOf V j (.only [child])) ⊢
+      linkKeep L j child kq x := by
+  subst hq
+  iintro H
+  simp only [linkKeep, orow_some]
+  iexists namesOf V j (.only [child])
+  iframe H
+  ipureintro
+  rw [Perennial.EtcdGrove.memberCrash.namesOf_only_cur]; exact hb
 
 /-- The probe row reads only the claim's `.touch`. -/
 theorem touchLeft_congr (L : GooseLocalGS GF) {h h' : NamesH} (e : h.cur !! go!".touch" = h'.cur !! go!".touch") :
@@ -161,7 +175,7 @@ theorem lvlRow_raise (L : GooseLocalGS GF) (R : Roots) (j J : Ino) (h : NamesH) 
   have hmem : (NameSet.only [child]).Mem child := by simp [NameSet.Mem]
   have htm : (NameSet.except [child]).Mem go!".touch" := mem_exceptOne (Ne.symm hct)
   imodintro
-  rw [lvlRow_some]
+  rw [lvlRow_some, linkKeep_none]
   isplitr
   · ipureintro
     refine ⟨probeSettled_restrict hset _, fun K b hb' => ?_⟩
@@ -295,13 +309,13 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   have hfit := snap.pathFits_snapDBPath hdf
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
   imod (osCommitLb_zero (L := atCtxD L)) with #Hlb
-  -- (Data/K1 lead 25) the link window: none, or the member link pending (the snapshot link never is at rest)
-  have hK : Kw = none ∨ ∃ ow, Kw = some (false, ow) := by
+  -- (Data/K1 leads 25, 30) the link window: none, the member link pending, or the snapshot link pending
+  have hK : Kw = none ∨ (∃ ow, Kw = some (false, ow)) ∨ ∃ ow, Kw = some (true, ow) := by
     rcases Kw with _ | ⟨_ | _, ow⟩
     · exact .inl rfl
-    · exact .inr ⟨ow, rfl⟩
-    · exact absurd hpa.2.2 (by simp)
-  rcases hK with rfl | ⟨ow, rfl⟩
+    · exact .inr (.inl ⟨ow, rfl⟩)
+    · exact .inr (.inr ⟨ow, rfl⟩)
+  rcases hK with rfl | ⟨ow, rfl⟩ | ⟨ow, rfl⟩
   rotate_left
   · ---------------------------------------------------------------- the member link pending: no `snap`
     obtain rfl : os = none := hpa.2.1 rfl
@@ -439,7 +453,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       ihave Hs0m : iprop(osSpineDur (hG := ⟨G, atCtxD L'⟩) jm [] jm) $$ []
       · rw [osSpineDur_nil (hG := ⟨G, atCtxD L'⟩)]; ipureintro; rfl
       imod crashK.osNames_fresh_dur (hG := ⟨G, atCtxD L'⟩) V' hV2 jd jm go!"member" [] jm hjm1 $$ Hlb' Hjd1 Hs0m
-        with ⟨-, #Hsdm'⟩
+        with ⟨Hkm, #Hsdm'⟩
       icases touch_crash Q (atCtxD L) (atCtxD L') Dc true V' jd (namesOf V' jd (.except [go!"member"]))
         (Robust.namesOf_cur_mem V' jd _ _ touch_mem_exceptMember) (by rw [eD _ (by decide)]; exact (ssd K).2)
         (fun i hi => hD jd hrd i hi jd _ .refl) $$ Hr with ⟨%D1, %hD1, Ht1, Hr⟩
@@ -464,8 +478,10 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
             rw [namesOf_nil_settled V' hV2 jm _ K' b, Robust.namesOf_except_cur', eM] at hb
             exact hfm.2.2 b hb) K') $$ Hsdm'
       rw [lvlRow_some]
-      isplitl [Hjd Ht1]
-      · iframe Hjd Ht1 Hsdm' Hcpy
+      isplitl [Hjd Ht1 Hkm]
+      · ihave Hkm := linkKeep_of_fresh L' V' jd go!"member" (jm, namesOf V' jm (.except [])) hjm1
+          (kq := memberKq none none) rfl $$ Hkm
+        iframe Hjd Ht1 Hsdm' Hcpy Hkm
         ipureintro
         refine ⟨probeSettled_namesOf V' hV2 jd _ ht1, fun K' b hb => ?_⟩
         rw [namesOf_nil_settled V' hV2 jd _ K' b] at hb
@@ -483,6 +499,245 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       · rw [orow_none]; icases Hos with ⟨%hME, Ha, -⟩; rw [linkNew_none, orow_none]; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
       iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
       rw [orow_none]; iexact Hcp
+  · ---------------------------------------------------------------- (Data/K1 lead 30) the snapshot link pending
+    obtain ⟨rfl, hom0, rfl⟩ := hpa.2.2 rfl
+    rcases om with _ | ⟨jm, hm⟩
+    · exact absurd rfl hom0
+    have e0 : linkAt (some (true, ow)) false = false := rfl
+    have e1 : linkAt (some (true, ow)) true = true := rfl
+    have hd0 : d.db = none ∧ d.snaps = ∅ := by
+      by_cases hx1 : d.db = none
+      · by_cases hx2 : d.snaps = ∅
+        · exact ⟨hx1, hx2⟩
+        · exact absurd rfl (hne (.inr hx2))
+      · exact absurd rfl (hne (.inl hx1))
+    isimp only [e0, probeAt_none, lvlRow_some] at Hl0
+    icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, -, #Hsdm, Hcpy, -⟩
+    isimp only [linkCopy] at Hcpy
+    icases Hcpy with ⟨%hlk, %hlf, #Hlk⟩
+    isimp only [orow_some, e1, probeAt_none, snapOf_none_true, snapGc_true, lvlRow_pend] at Hl1
+    icases Hl1 with ⟨-, Hcm, -, %h1, ⟨%hlp, %hlf1⟩, Hc1⟩
+    isimp only [orow_none, linkNew_true] at Hos
+    icases Hos with ⟨%hME, Ha, Hnew⟩
+    ihave Hn2 : ⌜∀ x, ow = some x → x.2.cur !! go!"db" = none⌝ ∗
+        orow ow (fun x => osNames (L := atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2) iprop(emp)
+        $$ [Hnew]
+    · rcases ow with _ | x
+      · isplitr; · ipureintro; intro x hx; cases hx
+        rw [orow_none]; iempintro
+      · isimp only [orow_some] at Hnew
+        rw [orow_some]
+        icases Hnew with ⟨%hx, Hnew⟩
+        iframe Hnew; ipureintro; intro y hy; cases hy; exact hx
+    icases Hn2 with ⟨%hnew, Hnew⟩
+    imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') Dc true V' R0 ⊤ (by simp) [go!"member"] jd jm
+      $$ Hsi Hr Hsdm with ⟨%hwk, Hr⟩
+    have hjm1 : V'.now.entry jd go!"member" = some (.dir jm) := walk_one hwk
+    ihave Hcl : osClaims (atCtxD L) (((jd, NameSet.except [go!"member"], hd), lvlDq false) ::
+        ((jm, NameSet.except [go!"snap"], hm), lvlDq false) ::
+        ((jd, NameSet.only [go!"member"], hlk), DFrac.discard) ::
+        ((jm, NameSet.only [go!"snap"], h1), DFrac.own (1 : Qp).half) ::
+        ow.toList.map (fun x => ((x.1, NameSet.except [], x.2), DFrac.own (1 : Qp).half))) $$ [Hcd Hcm Hc1 Hnew]
+    · iunfold osClaims
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [Hcd]; · iexact Hcd
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [Hcm]; · iexact Hcm
+      iapply BigSepL.bigSepL_cons.2
+      isplitr; · iexact Hlk
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [Hc1]; · iexact Hc1
+      rcases ow with _ | x
+      · simp only [Option.toList_none, List.map_nil]
+        iapply BigSepL.bigSepL_nil.2; iempintro
+      · simp only [Option.toList_some, List.map_cons, List.map_nil]
+        isimp only [orow_some] at Hnew
+        iapply BigSepL.bigSepL_cons.2
+        isplitl [Hnew]; · iexact Hnew
+        iapply BigSepL.bigSepL_nil.2; iempintro
+    imod crashRest_region' Q (atCtxD L) (atCtxD L') Dc true V' R0 _ 0 ⊤ (by simp) $$ Hsi Hr Hcl Hlb
+      with ⟨%hRC, Hr, -⟩
+    obtain ⟨K, -, -, hK3⟩ := hRC
+    have eD : ∀ b, b ≠ go!"member" → V'.now.entry jd b = hd.valAfter jd K b := fun b hb =>
+      hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)
+    have eM : ∀ b, b ≠ go!"snap" → V'.now.entry jm b = hm.valAfter jm K b := fun b hb =>
+      hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb)
+    have eL : V'.now.entry jm go!"snap" = h1.valAfter jm K go!"snap" :=
+      hK3 (jm, NameSet.only [go!"snap"], h1) (by simp) _ (by simp [NameSet.Mem])
+    have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K (by
+      rw [← hK3 (jd, NameSet.only [go!"member"], hlk) (by simp) _ (by simp [NameSet.Mem])]; exact hjm1)
+    have hjmd : jm ≠ jd := named_ne_root hw hrd hjm1
+    have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl hjm1
+    have htm : touchP (V'.now.entry jm) := by
+      have := hfm.2.1; unfold touchP at this ⊢; rw [eM _ (by decide)]; exact this
+    have hnm : ∀ b, b ≠ go!"snap" → (V'.now.entry jm b).isSome → b ∈ [go!".touch", go!"snap"] := fun b hb h =>
+      hfm.2.2 b (by rw [← eM b hb]; exact h)
+    have hL : V'.now.entry jm go!"snap" = none ∨ ∃ x, ow = some x ∧ V'.now.entry jm go!"snap" = some (.dir x.1) := by
+      rw [eL]
+      rcases hlp.2.1 K with h | h
+      · exact .inl h
+      · rw [h, hlp.1]; rcases ow with _ | x
+        · exact .inl rfl
+        · exact .inr ⟨x, rfl, rfl⟩
+    icases bigSepL_take (hJs jd hrd jd .refl) $$ HJs with ⟨Hjd, HJs⟩
+    icases bigSepL_take ((List.mem_erase_of_ne hjmd).2 (hJs jd hrd jm tDm)) $$ HJs with ⟨Hjm, HJs⟩
+    rcases hL with hL0 | ⟨⟨js, hs⟩, rfl, hjs1⟩
+    · ------------------------------------------------------------ the link lost: depth 1
+      imod WalFs.osNames_split_only (atCtxD L') R0 V' jd ⊤ (by simp) [go!"member"] [] (by simp) (by simp) $$ Hsi' Hjd
+        with ⟨Hjd, Hjd1⟩
+      icases BigSepL.bigSepL_singleton.1 $$ Hjd1 with Hjd1
+      rw [List.nil_append]
+      imod osCommitLb_zero (L := atCtxD L') with #Hlb'
+      ihave Hs0m : iprop(osSpineDur (hG := ⟨G, atCtxD L'⟩) jm [] jm) $$ []
+      · rw [osSpineDur_nil (hG := ⟨G, atCtxD L'⟩)]; ipureintro; rfl
+      imod crashK.osNames_fresh_dur (hG := ⟨G, atCtxD L'⟩) V' hV2 jd jm go!"member" [] jm hjm1 $$ Hlb' Hjd1 Hs0m
+        with ⟨Hkm, #Hsdm'⟩
+      icases touch_crash Q (atCtxD L) (atCtxD L') Dc true V' jd (namesOf V' jd (.except [go!"member"]))
+        (Robust.namesOf_cur_mem V' jd _ _ touch_mem_exceptMember) (by rw [eD _ (by decide)]; exact (ssd K).2)
+        (fun i hi => hD jd hrd i hi jd _ .refl) $$ Hr with ⟨%D1, %hD1, Ht1, Hr⟩
+      icases touch_crash Q (atCtxD L) (atCtxD L') (D1 ++ Dc) true V' jm (namesOf V' jm (.except []))
+        (Robust.namesOf_except_cur' V' jm _) htm (fun i hi => by
+          rcases List.mem_append.1 hi with h | h
+          · exact file_ne_of_ne hw (hD1 i h) (.inl hjmd.symm)
+          · exact hD jd hrd i h jm _ tDm) $$ Hr with ⟨%D2, -, Ht2, -⟩
+      icases touchLeft_kindK L' _ $$ Ht1 with ⟨%ht1, Ht1⟩
+      icases touchLeft_kindK L' _ $$ Ht2 with ⟨%ht2, Ht2⟩
+      imodintro
+      ileft
+      iunfold RestDBwP
+      isplitr; · ipureintro; exact hpr
+      iframe Hid'
+      iexists R0, jd, namesOf V' jd (.except [go!"member"]), some (jm, namesOf V' jm (.except [])), none, M, E
+      isplitr; · ipureintro; exact ⟨hrd, fun _ => rfl, hne, hsn1, probeAgree_none _ _ _ _⟩
+      ihave Hcpy := linkCopy_of_spine L' jd go!"member" (some go!"snap") (jm, namesOf V' jm (.except []))
+        (fun g e K' => by
+          cases e
+          exact lvlFactK_of (probeSettled_namesOf V' hV2 jm _ ht2) (fun K' b hb => by
+            rw [namesOf_nil_settled V' hV2 jm _ K' b, Robust.namesOf_except_cur'] at hb
+            by_cases hbm : b = go!"snap"
+            · subst hbm; simp
+            · exact hnm b hbm hb) K') $$ Hsdm'
+      rw [lvlRow_some]
+      isplitl [Hjd Ht1 Hkm]
+      · ihave Hkm := linkKeep_of_fresh L' V' jd go!"member" (jm, namesOf V' jm (.except [])) hjm1
+          (kq := memberKq none none) rfl $$ Hkm
+        iframe Hjd Ht1 Hsdm' Hcpy Hkm
+        ipureintro
+        refine ⟨probeSettled_namesOf V' hV2 jd _ ht1, fun K' b hb => ?_⟩
+        rw [namesOf_nil_settled V' hV2 jd _ K' b] at hb
+        by_cases hbm : b = go!"member"
+        · subst hbm; simp
+        · rw [Robust.namesOf_cur_mem V' jd _ b (mem_exceptOne hbm), eD b hbm] at hb
+          exact hn0 K b hb
+      isplitl [Hjm Ht2]
+      · rw [orow_some, lvlRow_none]
+        iframe Hjm Ht2
+        ipureintro
+        refine ⟨trivial, ?_⟩
+        rw [Robust.namesOf_except_cur']; exact hL0
+      isplitl [Ha]
+      · rw [orow_none, linkNew_none, orow_none]; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
+      iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
+      rw [orow_none]; iexact Hcp
+    · ------------------------------------------------------------ the link kept: depth 2, the snapshot row fresh
+      have hfs2 : lvlFactK js hs go!"db" K := hlf1 _ _ rfl rfl K (by rw [← eL]; exact hjs1)
+      have eS : ∀ b, V'.now.entry js b = hs.valAfter js K b := fun b =>
+        hK3 (js, NameSet.except [], hs) (by simp) b (by simp [NameSet.Mem])
+      have hnd : ∀ b, b ≠ go!".touch" → b ≠ go!"db" → V'.now.entry js b = none := by
+        intro b hb1 hb2
+        rw [eS b]
+        rcases hv : hs.valAfter js K b with _ | v
+        · rfl
+        · have hb := hfs2.2.2 b (by rw [hv]; rfl)
+          simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hb
+          rcases hb with rfl | rfl
+          · exact absurd rfl hb1
+          · exact absurd rfl hb2
+      have hdb0 : V'.now.entry js go!"db" = none := by
+        rw [eS, hfs2.1 _ (by decide)]; exact hnew _ rfl
+      obtain ⟨-, -, -, hdm, hdJ, hmJ⟩ := memberCrash.spineDirs hw hrd hjm1 hjs1
+      have tDJ : WalFs.TDesc V'.now jd js := .step jm _ js tDm hjs1
+      icases bigSepL_take ((List.mem_erase_of_ne (Ne.symm hmJ)).2 ((List.mem_erase_of_ne (Ne.symm hdJ)).2
+        (hJs jd hrd js tDJ))) $$ HJs with ⟨HJ, -⟩
+      have hk : callKey R0 (config.snapDirOf c.dd) = callKey R0 c.dd := by
+        rw [hsd]; exact callKey_joinPath hRok hrd _
+      ihave Hown : Robust.dataSnapOwnJ L' (c.toN R0) $$ [Hcp]
+      · iunfold Robust.dataSnapOwnJ; iframe Hos'; simp only [DataNU.toN_R, DataNU.toN_dd]; rw [hk]; iexact Hcp
+      icases touch_crash Q (atCtxD L) (atCtxD L') Dc true V' jd (namesOf V' jd (.except [go!"member"]))
+        (Robust.namesOf_cur_mem V' jd _ _ touch_mem_exceptMember) (by rw [eD _ (by decide)]; exact (ssd K).2)
+        (fun i hi => hD jd hrd i hi jd _ .refl) $$ Hr with ⟨%D1, %hD1, Ht1, Hr⟩
+      icases touch_crash Q (atCtxD L) (atCtxD L') (D1 ++ Dc) true V' jm (namesOf V' jm (.except [go!"snap"]))
+        (Robust.namesOf_cur_mem V' jm _ _ touch_mem_exceptSnap) htm (fun i hi => by
+          rcases List.mem_append.1 hi with h | h
+          · exact file_ne_of_ne hw (hD1 i h) (.inl hdm)
+          · exact hD jd hrd i h jm _ tDm) $$ Hr with ⟨%D2, %hD2, Ht2, Hr⟩
+      have hDt : ∀ x ∈ D2 ++ (D1 ++ Dc), V'.now.entry js go!".touch" ≠ some (.file x) := by
+        intro x hx
+        rcases List.mem_append.1 hx with h | h
+        · exact file_ne_of_ne hw (hD2 x h) (.inl hmJ)
+        rcases List.mem_append.1 h with h | h
+        · exact file_ne_of_ne hw (hD1 x h) (.inl hdJ)
+        · exact hD jd hrd x h js _ tDJ
+      icases snapCrash.snapTouch_crash (nec := nec) Q (atCtxD L) (atCtxD L') (D2 ++ (D1 ++ Dc)) true V' js hDt
+        $$ Hr with ⟨%D4, -, Hr, Ht3⟩
+      have hso := dataSnapOpenU L' (c.toN R0) V' hV2 jd jm js hrd hjm1 hjs1 hsd hfit nec
+      simp only [DataNU.toN_R, DataNU.toN_dd] at hso
+      imod hso $$ Hsi' Hjd Hjm Hown HJ
+        with ⟨Hjd', Hjm', #Hsp', #Hsm', #Hsdm', Hdo, Hslots, HdbN, Hcall'⟩
+      imod snapCrash.snapDirRawNA_fresh (atCtxD L') V' hV2 R0 (config.snapDirOf c.dd) js hnd $$ Hdo Hslots Ht3
+        with Hna
+      ihave Hraw := snapCrash.snapDirRaw_joinNA (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
+        Rm' $$ Hna Ha
+      ihave Hraw := (snapCrash.snapDirRaw_iff_M (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
+        Rm').1 $$ Hraw
+      icases Hraw with ⟨%M', %E', Hraw⟩
+      icases touchLeft_kindK L' _ $$ Ht1 with ⟨%ht1, Ht1⟩
+      icases touchLeft_kindK L' _ $$ Ht2 with ⟨%ht2, Ht2⟩
+      imodintro
+      ileft
+      iunfold RestDBwP
+      isplitr; · ipureintro; exact hpr
+      iframe Hid'
+      iexists R0, jd, namesOf V' jd (.except [go!"member"]), some (jm, namesOf V' jm (.except [go!"snap"])),
+        some (js, namesOf V' js (.only [go!"db"])), M', E'
+      isplitr
+      · ipureintro
+        refine ⟨hrd, fun hn => by simp at hn, fun _ => by simp, fun j D' hj => ?_, probeAgree_none _ _ _ _⟩
+        rw [hd0.2] at hj; simp at hj
+      rw [lvlRow_some]
+      isplitl [Hjd' Ht1]
+      · ihave Hcpy := linkCopy_of_spine L' jd go!"member" (some go!"snap") (jm, namesOf V' jm (.except [go!"snap"]))
+          (fun g e K' => by
+            cases e
+            exact lvlFactK_of (probeSettled_namesOf V' hV2 jm _ ht2) (fun K' b hb => by
+              rw [namesOf_nil_settled V' hV2 jm _ K' b] at hb
+              by_cases hbm : b = go!"snap"
+              · subst hbm; simp
+              · rw [Robust.namesOf_cur_mem V' jm _ b (mem_exceptOne hbm)] at hb; exact hnm b hbm hb) K') $$ Hsdm'
+        simp only [memberKq_some, linkKeep_none]
+        iframe Hjd' Ht1 Hsdm' Hcpy
+        ipureintro
+        refine ⟨probeSettled_namesOf V' hV2 jd _ ht1, fun K' b hb => ?_⟩
+        rw [namesOf_nil_settled V' hV2 jd _ K' b] at hb
+        by_cases hbm : b = go!"member"
+        · subst hbm; simp
+        · rw [Robust.namesOf_cur_mem V' jd _ b (mem_exceptOne hbm), eD b hbm] at hb
+          exact hn0 K b hb
+      isplitl [Hjm' Ht2]
+      · rw [orow_some, lvlRow_some]
+        iframe Hjm' Ht2 Hsm'
+        simp only [linkCopy, linkKeep_none]; isplitr <;> iempintro
+      isplitl [Hcall' HdbN Hraw]
+      · rw [orow_some]
+        iexists none, 0
+        iframe Hsp' Hcall' Hraw
+        isplitr; · ipureintro; exact ⟨hW' _, settledLb_of_settled (namesOf_nil_settled V' hV2 js _) 0⟩
+        isplitr; · iunfold commitLbOr; ileft; ipureintro; rfl
+        isplitl [HdbN]; · iunfold rmWinRow; rw [orow_none]; iexact HdbN
+        iunfold dbRowP; rw [hd0.1, orow_none]; ipureintro
+        rw [Perennial.EtcdGrove.memberCrash.namesOf_only_cur]; exact hdb0
+      iapply dataRootW_of L' c R0 hRok jd hrd (some (js, namesOf V' js (.only [go!"db"]))) $$ Hos' Hab Hsi' Hpath
+      rw [orow_some]; iexact Hsp'
   rcases om with _ | ⟨jm, hm⟩
   · ---------------------------------------------------------------- depth 0: no `member`
     obtain rfl : os = none := hmo rfl
@@ -527,7 +782,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   rcases os with _ | ⟨js, hs⟩
   · ---------------------------------------------------------------- depth 1: `member` at `jm`, no `snap`
     rw [lvlRow_some]
-    icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, -, #Hsdm, Hcpy⟩
+    icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, -, #Hsdm, Hcpy, -⟩
     isimp only [linkCopy] at Hcpy
     icases Hcpy with ⟨%hlk, %hlf, #Hlk⟩
     isimp only [orow_none] at Hos
@@ -570,7 +825,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     ihave Hs0m : iprop(osSpineDur (hG := ⟨G, atCtxD L'⟩) jm [] jm) $$ []
     · rw [osSpineDur_nil (hG := ⟨G, atCtxD L'⟩)]; ipureintro; rfl
     imod crashK.osNames_fresh_dur (hG := ⟨G, atCtxD L'⟩) V' hV2 jd jm go!"member" [] jm hjm1 $$ Hlb' Hjd1 Hs0m
-      with ⟨-, #Hsdm'⟩
+      with ⟨Hkm, #Hsdm'⟩
     icases touch_crash Q (atCtxD L) (atCtxD L') Dc true V' jd (namesOf V' jd (.except [go!"member"]))
       (Robust.namesOf_cur_mem V' jd _ _ touch_mem_exceptMember) (by rw [eD _ (by decide)]; exact (ssd K).2)
       (fun i hi => hD jd hrd i hi jd _ .refl) $$ Hr with ⟨%D1, %hD1, Ht1, Hr⟩
@@ -595,8 +850,10 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
           rw [namesOf_nil_settled V' hV2 jm _ K' b, Robust.namesOf_except_cur', eM] at hb
           exact hfm.2.2 b hb) K') $$ Hsdm'
     rw [lvlRow_some]
-    isplitl [Hjd Ht1]
-    · iframe Hjd Ht1 Hsdm' Hcpy
+    isplitl [Hjd Ht1 Hkm]
+    · ihave Hkm := linkKeep_of_fresh L' V' jd go!"member" (jm, namesOf V' jm (.except [])) hjm1
+          (kq := memberKq none none) rfl $$ Hkm
+      iframe Hjd Ht1 Hsdm' Hcpy Hkm
       ipureintro
       refine ⟨probeSettled_namesOf V' hV2 jd _ ht1, fun K' b hb => ?_⟩
       rw [namesOf_nil_settled V' hV2 jd _ K' b] at hb
@@ -616,7 +873,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     rw [orow_none]; iexact Hcp
   ---------------------------------------------------------------- depth 2: `member/snap` at `js`
   rw [lvlRow_some]
-  icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, -, #Hsdm, Hcpy⟩
+  icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, -, #Hsdm, Hcpy, -⟩
   isimp only [linkCopy] at Hcpy
   icases Hcpy with ⟨%hlk, %hlf, #Hlk⟩
   isimp only [orow_some] at Hos
@@ -816,12 +1073,13 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   · ihave Hcpy := linkCopy_of_spine L' jd go!"member" (some go!"snap") (jm, namesOf V' jm (.except [go!"snap"]))
       (fun g e K => by cases e; exact lvlFactK_of (probeSettled_namesOf V' hV2 jm _ ht2) (fun K b => (hln' K).2 b) K)
       $$ Hsdm'
+    simp only [memberKq_some, linkKeep_none]
     iframe Hjd' Ht1 Hsdm' Hcpy
     ipureintro; exact ⟨probeSettled_namesOf V' hV2 jd _ ht1, fun K b => (hln' K).1 b⟩
   isplitl [Hjm' Ht2]
   · rw [orow_some, lvlRow_some]
     iframe Hjm' Ht2 Hsm'
-    simp only [linkCopy]; iempintro
+    simp only [linkCopy, linkKeep_none]; isplitr <;> iempintro
   isplitl [Hcall' HdbN Hdbr' Hraw']
   · rw [orow_some]
     iexists none, 0
@@ -884,9 +1142,10 @@ theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   isplitl [Hcd Htd]
   · ihave Hcpy := linkCopy_of_spine L jd' go!"member" (some go!"snap") (jm, hm)
       (fun g e K => by cases e; exact lvlFactK_of s2 (fun K b => (hln K).2 b) K) $$ H1
+    simp only [memberKq_some, linkKeep_none]
     iframe Hcd Htd H1 Hcpy; ipureintro; exact ⟨s1, fun K b => (hln K).1 b⟩
   isplitl [Hcm Htm]
-  · rw [orow_some, lvlRow_some]; iframe Hcm Htm H2; simp only [linkCopy]; iempintro
+  · rw [orow_some, lvlRow_some]; iframe Hcm Htm H2; simp only [linkCopy, linkKeep_none]; isplitr <;> iempintro
   isplitl [Hsc Hdbn Hfile Hraw]
   · rw [orow_some]
     iexists none, 0
@@ -935,9 +1194,10 @@ theorem restDBRP_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   isplitl [Hcd Htd]
   · ihave Hcpy := linkCopy_of_spine L jd' go!"member" (some go!"snap") (jm, hm)
       (fun g e K => by cases e; exact lvlFactK_of s2 (fun K b => (hln K).2 b) K) $$ H1
+    simp only [memberKq_some, linkKeep_none]
     iframe Hcd Htd H1 Hcpy; ipureintro; exact ⟨s1, fun K b => (hln K).1 b⟩
   isplitl [Hcm Htm]
-  · rw [orow_some, lvlRow_some]; iframe Hcm Htm H2; simp only [linkCopy]; iempintro
+  · rw [orow_some, lvlRow_some]; iframe Hcm Htm H2; simp only [linkCopy, linkKeep_none]; isplitr <;> iempintro
   isplitl [Hsc Hdbn Hfile Hraw]
   · rw [orow_some]
     iexists none, 0

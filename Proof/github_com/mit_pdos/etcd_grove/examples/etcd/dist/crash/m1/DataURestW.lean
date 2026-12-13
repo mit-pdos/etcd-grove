@@ -405,15 +405,40 @@ instance linkCopy_persistent (L : GooseLocalGS GF) (j : Ino) (child : GoString) 
     (x : Ino × NamesH) : Persistent (linkCopy L j child gc x) := by
   cases gc <;> simp only [linkCopy] <;> infer_instance
 
+/-- (I-F; Data/K1 lead 30, ledger "the member path's fraction") **The own fraction a durable link keeps** (`kq = some
+q`): the link claim `.only [child]` at `own q`, naming the child `x.1` (the half `osNames_fresh_dur` returns, or a
+committed link claim's other half); nothing at `kq = none`. The store lends part of it to code as a path
+(`osPathS_root`, `osPathS_child`). -/
+def linkKeep (L : GooseLocalGS GF) (j : Ino) (child : GoString) (kq : Option Qp) (x : Ino × NamesH) : IProp GF :=
+  orow kq (fun q => iprop(∃ hl : NamesH, ⌜hl.cur !! child = some (.dir x.1)⌝ ∗
+      osNames (L := Robust.atCtxD L) j (.only [child]) (DFrac.own q) hl)) iprop(emp)
+
+omit raftAsm in
+/-- A kept fraction from a claim naming the child, at a fraction value `kq` that is `some q`. -/
+theorem linkKeep_intro (L : GooseLocalGS GF) (j : Ino) (child : GoString) {kq : Option Qp} {q : Qp}
+    (hq : kq = some q) (x : Ino × NamesH) (hl : NamesH) (hc : hl.cur !! child = some (.dir x.1)) :
+    osNames (L := Robust.atCtxD L) j (.only [child]) (DFrac.own q) hl ⊢ linkKeep L j child kq x := by
+  subst hq
+  iintro H
+  simp only [linkKeep, orow_some]
+  iexists hl
+  iframe H
+  ipureintro; exact hc
+
+omit raftAsm in
+@[simp] theorem linkKeep_none (L : GooseLocalGS GF) (j : Ino) (child : GoString) (x : Ino × NamesH) :
+    linkKeep L j child none x = iprop(emp) := rfl
+
 /-- (I-F; Data/K1 lead 24, ledger "the mkdir window") **A spine level's link to its child**: durable when the child
 exists (`osSpineDur`, `pk = false`), or, while `TouchDirAll` makes the child (`pk`, the mkdir window), half of
 the level's `.only [child]` claim at some `h1` (code holds the other half, so agrees on `h1`), with `linkPend`.
 (Data/K1 lead 27, addendum 4) The link holds the child level's crash facts per crash (`linkFacts`): in the pending
 claim `h1`, and at rest in a discarded copy of the durable claim (`linkCopy`). -/
-def lvlLink (L : GooseLocalGS GF) (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (gc : Option GoString) :
-    Bool → IProp GF
+def lvlLink (L : GooseLocalGS GF) (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (gc : Option GoString)
+    (kq : Option Qp := none) : Bool → IProp GF
   | false => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; orow o (fun x =>
-      iprop(osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) j [child] x.1 ∗ linkCopy L j child gc x)) iprop(emp)
+      iprop(osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) j [child] x.1 ∗ linkCopy L j child gc x ∗
+        linkKeep L j child kq x)) iprop(emp)
   | true => iprop(∃ h1 : NamesH, ⌜linkPend j child o h1 ∧ linkFacts j child gc o h1⌝ ∗
       osNames (L := Robust.atCtxD L) j (.only [child]) (DFrac.own (1 : Qp).half) h1)
 
@@ -427,14 +452,16 @@ leftover (`tmpEnt`), and each probe step keeps the pure facts (`touchOk`, `probe
 ledger "the mkdir window") While `TouchDirAll` makes the child (`pk`), the claim is off the child's name and the link
 is pending (`lvlLink`): half the `.only [child]` claim, the other half code's. (Data/K1 lead 27, addendum 4) The
 settledness and names are the level's own only at the top (`top`); a level below a link has them per crash in the
-link above (`linkFacts`), which holds them of the child (`gc`: the child level's own child name). -/
+link above (`linkFacts`), which holds them of the child (`gc`: the child level's own child name). (Data/K1 lead 30,
+ledger "the member path's fraction") The durable link keeps an own fraction `kq` of its claim (`linkKeep`). -/
 def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
-    (w : Bool := false) (pk : Bool := false) (top : Bool := true) (gc : Option GoString := none) : IProp GF :=
+    (w : Bool := false) (pk : Bool := false) (top : Bool := true) (gc : Option GoString := none)
+    (kq : Option Qp := none) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜lvlOwnP j h child top ∧ (o = none → h.cur !! child = none)⌝ ∗
     osNames (L := Robust.atCtxD L) j (.except (lvlOff child o pk)) (lvlDq w) h ∗
     lvlTouch L h w ∗
-    lvlLink L j child o gc pk)
+    lvlLink L j child o gc kq pk)
 
 /-- (I-F; Data/K1 step 4) **A claim's names settled below the commit bound `n`**: a crash keeping every entry below
 `n` leaves each name as it is now (`namesSettled` at `n = 0`; M1's `settledBelowU`, restated here). The snapshot
@@ -564,6 +591,10 @@ row's `os`. -/
 @[simp] theorem snapGc_none : snapGc none = none := rfl
 @[simp] theorem linkAt_none (m : Bool) : linkAt none m = false := rfl
 @[simp] theorem linkNew_false (o : Option (Ino × NamesH)) : linkNew (some (false, o)) = none := rfl
+@[simp] theorem linkNew_true (o : Option (Ino × NamesH)) : linkNew (some (true, o)) = o := rfl
+@[simp] theorem snapGc_true (o : Option (Ino × NamesH)) : snapGc (some (true, o)) = some go!"db" := rfl
+@[simp] theorem snapOf_none_true (o : Option (Ino × NamesH)) : snapOf none (some (true, o)) = o := by
+  cases o <;> rfl
 @[simp] theorem snapOf_false (os o : Option (Ino × NamesH)) : snapOf os (some (false, o)) = os := rfl
 @[simp] theorem snapGc_false (o : Option (Ino × NamesH)) : snapGc (some (false, o)) = none := rfl
 
@@ -584,14 +615,15 @@ theorem snapGc_of_linkAt {K : Option LinkW} (h : linkAt K true = false) : snapGc
 `x.2.2.2.1` with the claim `x.2.1`, its child present exactly when `x.2.2.2.2` (so code knows the level's names), and a
 probed member directory exists. (Data/K1 lead 25, ledger "the mkdir window", addendum 2) **The link window agrees with
 the spine**: while the member link is pending (`linkAt K false`) there is no snapshot directory (a crash may take the
-member directory away, which is sound only with no backend and no image below it, `hne`), and the snapshot link is
-never pending at rest (`linkAt K true = false`: the snapshot directory's row holds its durable spine, so a pending
-`snap` link has no place in it; `bootstrapSnapshot`'s window decides its own shape). -/
+member directory away, which is sound only with no backend and no image below it, `hne`). (Data/K1 lead 30, ledger
+"the snap link window" item 2) While the snapshot link is pending (`linkAt K true`) there is no snapshot row yet
+(`os = none`: the new directory is the member level's child value `snapOf os K`), the member directory exists, and no
+level is probed. -/
 def probeAgree (P : Option ProbeW) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH))
     (K : Option LinkW := none) : Prop :=
   (∀ x, P = some x → (x.1 = false → hd = x.2.1 ∧ jd = x.2.2.2.1 ∧ om.isSome = x.2.2.2.2) ∧
     (x.1 = true → om = some (x.2.2.2.1, x.2.1) ∧ os.isSome = x.2.2.2.2)) ∧
-  (linkAt K false = true → os = none) ∧ linkAt K true = false
+  (linkAt K false = true → os = none) ∧ (linkAt K true = true → os = none ∧ om ≠ none ∧ P = none)
 
 /-- (I-F; Data/K1 lead 19) The call-permission fraction the probe window `P` lent. -/
 @[reducible] def probeQ (P : Option ProbeW) : Option Qp :=
@@ -606,10 +638,23 @@ def probeAgree (P : Option ProbeW) (jd : Ino) (hd : NamesH) (om os : Option (Ino
   | some _ => some 1
   | none => probeQ P
 
+/-- (I-F; Data/K1 lead 30, ledger "the member path's fraction") **The own fraction of the durable `member` link the
+data level keeps**: none once the snapshot directory exists (its row's `dirR` path holds it); before, half, or a
+quarter in the snap link window (the other quarter lent to code as the parent path of `snap`). -/
+@[reducible] def memberKq (os : Option (Ino × NamesH)) (K : Option LinkW) : Option Qp :=
+  match os with
+  | some _ => none
+  | none => some (if linkAt K true then (1 : Qp).half.half else (1 : Qp).half)
+
+omit raftAsm in
+@[simp] theorem memberKq_some (s : Ino × NamesH) (K : Option LinkW) : memberKq (some s) K = none := rfl
+omit raftAsm in
+@[simp] theorem memberKq_none_none : memberKq none none = some (1 : Qp).half := rfl
+
 @[simp] theorem probeAt_none (m : Bool) : probeAt none m = false := rfl
 
 theorem probeAgree_none (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) : probeAgree none jd hd om os :=
-  ⟨fun _ h => (by cases h), fun h => (by cases h), rfl⟩
+  ⟨fun _ h => (by cases h), fun h => (by cases h), fun h => (by cases h)⟩
 
 /-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338, 42423a0f48c) **The data
 directory in generation `L`, at the image row's boot-window guard `o`, the removal window's guard `W` (on the snapshot
@@ -632,7 +677,7 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
         probeAgree P jd hd om os K⌝ ∗
-      lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) true (some go!"snap") ∗
+      lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) true (some go!"snap") (memberKq os K) ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" (snapOf os K) (probeAt P true) (linkAt K true) false (snapGc K))
         iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
@@ -641,7 +686,8 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ∗
-          orow (linkNew K) (fun x => osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2)
+          orow (linkNew K) (fun x => iprop(⌜x.2.cur !! go!"db" = none⌝ ∗
+              osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2))
             iprop(emp)) ∗
       dataRootW c L R os (winQ P K) (linkAt K false)) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)

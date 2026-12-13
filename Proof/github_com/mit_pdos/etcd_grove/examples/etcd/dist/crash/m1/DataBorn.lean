@@ -615,7 +615,7 @@ def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
         probeAgree P jd hd om os K⌝ ∗
       Robust.dataPin γR R ∗ Robust.dataPin γM M ∗
-      lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) true (some go!"snap") ∗
+      lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) true (some go!"snap") (memberKq os K) ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" (snapOf os K) (probeAt P true) (linkAt K true) false (snapGc K))
         iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
@@ -624,7 +624,8 @@ def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ∗
-          orow (linkNew K) (fun x => osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2)
+          orow (linkNew K) (fun x => iprop(⌜x.2.cur !! go!"db" = none⌝ ∗
+              osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2))
             iprop(emp)) ∗
       dataRootCBw c L R os (winQ P K) (linkAt K false)))
 
@@ -834,16 +835,21 @@ instance linkCopy_timeless (L : GooseLocalGS GF) (j : Ino) (child : GoString) (g
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
+instance linkKeep_timeless (L : GooseLocalGS GF) (j : Ino) (child : GoString) (kq : Option Qp)
+    (x : Ino × NamesH) : Timeless (linkKeep L j child kq x) := by
+  cases kq <;> simp only [linkKeep, orow_some, orow_none] <;> infer_instance
+
+set_option synthInstance.maxHeartbeats 1000000 in
 instance lvlLink_timeless (L : GooseLocalGS GF) (j : Ino) (child : GoString) (o : Option (Ino × NamesH))
-    (gc : Option GoString) (pk : Bool) : Timeless (lvlLink L j child o gc pk) := by
+    (gc : Option GoString) (kq : Option Qp) (pk : Bool) : Timeless (lvlLink L j child o gc kq pk) := by
   haveI := fun j cs j' => Robust.osSpineDur_timeless (hG := ⟨G, Robust.atCtxD L⟩) j cs j'
   cases pk <;> simp only [lvlLink] <;> infer_instance
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
 instance lvlRow_timeless (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString)
-    (o : Option (Ino × NamesH)) (w : Bool) (pk : Bool) (top : Bool) (gc : Option GoString) :
-    Timeless (lvlRow L j h child o w pk top gc) := by
+    (o : Option (Ino × NamesH)) (w : Bool) (pk : Bool) (top : Bool) (gc : Option GoString) (kq : Option Qp) :
+    Timeless (lvlRow L j h child o w pk top gc kq) := by
   unfold lvlRow; cases w <;> simp only [lvlTouch] <;> infer_instance
 
 set_option synthInstance.maxSize 4096 in
@@ -1056,7 +1062,8 @@ theorem restCB_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Dat
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ∗
-          orow (linkNew K) (fun x => osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2)
+          orow (linkNew K) (fun x => iprop(⌜x.2.cur !! go!"db" = none⌝ ∗
+              osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2))
             iprop(emp)) ∗
       [∗map] k ↦ D ∈ M, □ img L k D $$ [Hos]
   · rcases os with _ | s

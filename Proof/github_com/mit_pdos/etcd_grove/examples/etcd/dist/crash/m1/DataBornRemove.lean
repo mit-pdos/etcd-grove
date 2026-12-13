@@ -159,7 +159,8 @@ theorem lvlRow_some_fst (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : G
     (y : NamesH) {top : Bool} : lvlRow L j h0 child (some x) false false top ⊢
       lvlRow L j h0 child (some (x.1, y)) false false top := by
   unfold lvlRow
-  simp only [lvlOff, lvlLink, linkCopy, orow_some, Option.toList_some, List.map_cons, List.map_nil]
+  simp only [lvlOff, lvlLink, linkCopy, linkKeep, orow_some, orow_none, Option.toList_some, List.map_cons,
+    List.map_nil]
   iintro ⟨%hp, Hn, Ht, Hs⟩
   iframe Hn Ht Hs
   ipureintro; exact ⟨hp.1, fun h => by cases h⟩
