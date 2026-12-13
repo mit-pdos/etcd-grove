@@ -42203,3 +42203,18 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
      `nx = true → leaseRunOk start` (a defs-tier bundle of the pure run bound and the TTL tie), with `realTimeLb start`
      in `Remaining`'s pre at `nx = true`; `Hexp`, `lmOf_mono_noExpiry`, `lmOf_auth_revocable` and the opaque go.
   - **Decision.** Items 1-2: the approved D1 (a) packet (#84 7678885053, 7678950242). Item 3: for the coordinator.
+- **Session 62 (2026-12-14): `leasetiming.Node.spec` takes `specSvc`'s form; the node share unrotated (#90).**
+  - **Spec.** `Spec/.../leasetiming/Node.lean`'s `Node.spec`. **Defect:** its pre (`isPkgInit ∗ levelTok 0 ∗ eps ↦*□
+    epsL`) cannot prove `Node` safe: `ServeClient` needs the machine's service address and the operations' shares
+    (`Node.lean` was `sorry`). **Evidence:** `Node.wp_proofSvc` (`NodeSvc.lean`) proves the strengthened
+    `Node.specSvc` from `CacheOp.spec`/`WriterOp.spec` and nothing weaker would do.
+  - **Change.** `Node.spec := ClockStepSat ReadingCond → ∀ γ, ...` with `specSvc`'s premises (`0 ≤ c`, `c + len ≤
+    2^63`) and pre (`⌜threadBound GF ≤ 2^30⌝ ∗ ltNodePre (fun _ => ltUpd γ ltEop) (ltNodeShare γ) addr epsL`), at class
+    T's slot update and node share; `Node.wp_proof` derives it from `specSvc` (the tie by `ltNodeShare_tie`).
+    `wlNodeShare`'s kind-11 arm (`client/Shares.lean`) holds `ltNodePreG` at the endpoints **unrotated** (it was at
+    `rotateL eps c`, but `NodeMain` hands `Node` the unrotated endpoints and `Node` rotates them itself, as the auth
+    arm's share); `dist/Start.lean`'s producer follows (`members_plain`, no `membersAt_sub`). `NodeMain.wp_proof` and
+    `wp_NodeDeploymentFull` take `hS3 : ClockStepSat ReadingCond` (interim), which surfaces as one marked `sorry` in
+    `AdequacyClient.nodeBoot` until the boot's clock assumption (d1a) supplies it there.
+  - **Trust base.** No axiom, no trusted definition; the `sorry` moves from `leasetiming.Node.wp_proof` to `nodeBoot`.
+  - **Decision.** Untrusted (#90 brief, Session 62); reported with the sha.

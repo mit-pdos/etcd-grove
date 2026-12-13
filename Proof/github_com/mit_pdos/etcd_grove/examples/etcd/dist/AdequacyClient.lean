@@ -18,7 +18,8 @@ deployment's literal, then the linked dispatch (`wp_OrchestratorFull`, `wp_NodeD
 itself, so neither boot takes `d.WellFormed` nor `d.cfg.auth = false` (with auth on, a well-formed deployment's
 only workload is `auth` or `authLease`, whose shares `authShare`/`authLeaseShare` the auth starts give).
 
-No axiom, no `sorry`, no hypothesis beyond `EtcdBootNC`'s.
+No axiom, no hypothesis beyond `EtcdBootNC`'s; one `sorry`, interim, in `nodeBoot`: the clock's S3
+(`ClockStepSat ReadingCond`) the leaseTiming client machines take (#90), until the boot's clock assumption gives it.
 -/
 module
 
@@ -121,7 +122,13 @@ theorem nodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
   iintro %v #Hrepr
-  wp_apply (wp_NodeDeploymentFull (GF := etcdDistGF) (hG := hG) (ρ := ρ) v d (W64 n)) $$ [Hshare Hlt]
+  -- INTERIM (#90, lease-timing): the clock's S3 for the leaseTiming client machines' `Node`
+  -- (`wp_NodeDeploymentFull`'s `hS3`). Not provable at an unrestricted clock semantics: d1a's boot wiring
+  -- (`Clock.EnvAssumption` for kind 11, `etcdNetExts_robust_leaseClock_cases`) is to pass it here as a premise of
+  -- `nodeBoot` from its callers (`TopLevelRobustness.etcdBootNCOffAuth_holds`, `crash/EtcdBootCOff`,
+  -- `crash/robust/ThmA`), conditional on the deployment having a kind-11 workload.
+  have hS3 : ClockStepSat Clock.ReadingCond := sorry
+  wp_apply (wp_NodeDeploymentFull (GF := etcdDistGF) (hG := hG) (ρ := ρ) hS3 v d (W64 n)) $$ [Hshare Hlt]
   · (try iframe #)
     isplitr [Hshare Hlt]
     · ipureintro

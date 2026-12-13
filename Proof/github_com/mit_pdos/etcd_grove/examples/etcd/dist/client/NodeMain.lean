@@ -90,7 +90,8 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
-variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+  [etcdsrv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
 theorem NodeMain.wp_proof
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS] (G : etcd_txnlin.InM → Prop) (T : KVState → IProp GF),
@@ -98,7 +99,8 @@ theorem NodeMain.wp_proof
       NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreLT (GF := GF) (ρ := ρ) G T))
     (hW : NodeMainWatch.spec (GF := GF) (hG := hG))
     (hA : NodeMainAuth.spec (GF := GF) (hG := hG))
-    (hLT : EtcdGrove.leasetiming.Node.spec (GF := GF) (hG := hG)) :
+    (hLT : ∀ [π : NetProtoGS] [ρ : RemoteGS], EtcdGrove.leasetiming.Node.spec (GF := GF) (hG := hG))
+    (hS3 : ClockStepSat Clock.ReadingCond) :
     NodeMain.spec (GF := GF) (hG := hG) := by
   intro π ρ w c addr eps epsL
   by_cases hk0 : w.kind = W64 0
@@ -180,9 +182,14 @@ theorem NodeMain.wp_proof
       iframe
     iapply HΦ; ipureintro; trivial
   by_cases hk11 : w.kind = W64 11
-  · -- leaseTiming: `leasetiming.Node` (its interim spec takes none of the share `ltNodePreG`, #90 P3)
+  · -- leaseTiming: `leasetiming.Node` at its share `ltNodePreG` (`ltNodePre` at the global ghost state; #90),
+    -- the clock's S3 `hS3` (interim hypothesis, threaded up to `nodeBoot`)
     rw [wlNodeShare_leaseTiming hk11]
-    wp_start as ⟨%Hp, Hlt, #Heps, -⟩
+    wp_start as ⟨%Hp, Hlt, #Heps, Hsh⟩
+    icases Hsh with ⟨%γ, Hsh⟩
+    obtain ⟨hpure, hlen, hpl, hV, htb, hAs⟩ := Hp
+    obtain ⟨hnc0, hnc1, -⟩ := hpure
+    unfold typed.maxMembers at hlen
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
     wp_if_destruct
@@ -192,10 +199,18 @@ theorem NodeMain.wp_proof
     · iapply HΦ; ipureintro; trivial
     wp_if_destruct
     · iapply HΦ; ipureintro; trivial
+    have h0 : 0 ≤ sint.Z c := by word
+    have h1 : sint.Z c + epsL.length ≤ 2 ^ 63 := by word
     simp only [Workload.val, hk11]
     wp_auto
-    wp_apply (hLT c w.clients addr eps epsL w.maxTTL) $$ [Hlt]
-    · iframe #; iframe
+    wp_apply (hLT hS3 γ c w.clients addr eps epsL w.maxTTL h0 h1) $$ [Hlt Hsh]
+    · iframe #
+      iframe Hlt
+      isplitr [Hsh]
+      · ipureintro; exact htb
+      iunfold EtcdGrove.leasetiming.ltNodePreG at Hsh
+      iunfold EtcdGrove.leasetiming.ltNodePre
+      iexact Hsh
     iapply HΦ; ipureintro; trivial
   -- no client machine: `NodeCount` is `0`, `NodeMain` returns
   have hgn : w.goNodeCount = W64 0 := by

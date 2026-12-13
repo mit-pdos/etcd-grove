@@ -4,8 +4,9 @@ over its callees' proofs (`RunPrefix`, `clampTTL`, `RunSized` with `Codec` over 
 `Gen` over `strconv.Itoa`, `Model`), perclient's `History`, lintest's `CounterClock` and porcupine's
 `CheckOperationsVerbose`), `Tally` and `Counts.String`; remote's `Do.spec_svc` at the workload's `Input`/`Output`
 (`wp_Do_svc`, `RunLeaseTiming.specSvc`'s `ltDo.law` is proved from it, `ltDo_law`). Hand-written, as `enc`'s and `kvremote`'s (`etc/gen-link.py`
-has no mode for the dist workloads). The client machines' `Node` is not linked here: its proof is `sorry`
-(`notes/lease-timing-scw-proof.md`). Lean-first (no Rocq counterpart).
+has no mode for the dist workloads). The client machines' `Node` (`wp_Node`): `Node.wp_proofSvc` over the linked
+`CacheOp`/`WriterOp` (`wp_CacheOp`, `wp_WriterOp`: the cache's methods over client/v3's linked specs and the lease
+laws `grantPromise_law_holds`, `revoke_law_holds`, `keepAliveOnce_law_holds`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -33,6 +34,43 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Link
 public import Proof.github_com.anishathalye.porcupine.Link
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Do
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeSvc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Node
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.CacheOp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.WriterOp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache__get
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache__put
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache__renew
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache__release
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache__entryOf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ctx
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.own
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ownLost
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.rangeVal
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.guaranteed
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.idle
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Rotate
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.GrantLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.RevokeLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.KeepAliveLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantLiveDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseRevokeLiveDist
+public import Proof.go_etcd_io.etcd.client.v3.Link
+public import Proof.go_etcd_io.etcd.client.v3.Compare
+public import Proof.go_etcd_io.etcd.client.v3.CreateRevision
+public import Proof.go_etcd_io.etcd.client.v3.WithLease
+public import Proof.go_etcd_io.etcd.client.v3.LeaseValue
+public import Proof.go_etcd_io.etcd.client.v3.mustInt64
+public import Proof.go_etcd_io.etcd.client.v3.mustInt64orLeaseID
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp__GetResponseRange
+public import Perennial.Proof.time.Link
+public import Perennial.Proof.context.Link
+public import Proof.context.Link
+public import Proof.context.WithTimeoutBackground
+public import Proof.time.ClockAtomicLinked
+public import Proof.time.Time__After
+public import Proof.time.AddMonoInterim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 
 @[expose] public section
 
@@ -99,6 +137,99 @@ theorem wp_Do_svc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     github_com.goose_lang.primitive.ProphId.wp_ResolveU64
 
 end linkedNet
+
+section linkedNode
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Assumptions]
+variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
+variable [NaInvG GF]
+variable [π : NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
+
+/-- client/v3's `Compare`, linked (its callees: `Cmp.Clone`, `Cmp.ensureCompare`, `mustInt64`,
+`mustInt64orLeaseID`). -/
+theorem wp_Compare : _root_.Perennial.EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.Compare.wp_proof _root_.Perennial.EtcdGrove.client.v3.Cmp.wp_Clone
+    _root_.Perennial.EtcdGrove.client.v3.Cmp.wp_ensureCompare _root_.Perennial.EtcdGrove.mustInt64.wp_proof
+    (_root_.Perennial.EtcdGrove.mustInt64orLeaseID.wp_proof _root_.Perennial.EtcdGrove.mustInt64.wp_proof)
+
+theorem wp_ctx : _root_.Perennial.EtcdGrove.leasetiming.ctx.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.leasetiming.ctx.wp_proof _root_.Perennial.context.wp_Background
+    _root_.Perennial.EtcdGrove.context.WithTimeoutBackground.wp_proof _root_.Perennial.EtcdGrove.context.wp_ErrAny
+
+theorem wp_guaranteed : _root_.Perennial.EtcdGrove.leasetiming.guaranteed.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.leasetiming.guaranteed.wp_proof
+    _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+
+theorem wp_idle : _root_.Perennial.EtcdGrove.leasetiming.idle.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.leasetiming.idle.wp_proof _root_.Perennial.time.wp_Sleep
+
+/-- The cache machine's operation (`CacheOp`), linked: the cache's methods over the client's linked specs and the
+three lease laws (`grantPromise_law_holds`, `revoke_law_holds`, `keepAliveOnce_law_holds`). -/
+theorem wp_CacheOp (γ : LtNames) :
+    _root_.Perennial.EtcdGrove.leasetiming.CacheOp.spec (GF := GF) (hG := hG) (fun _ => ltUpd γ ltEop)
+      (ltNodeShare γ) :=
+  _root_.Perennial.EtcdGrove.leasetiming.CacheOp.wp_proof γ
+    (_root_.Perennial.EtcdGrove.leasetiming.cache.get.wp_proof
+      _root_.Perennial.EtcdGrove.leasetiming.cache.entryOf.wp_proof wp_ctx
+      _root_.Perennial.EtcdGrove.leasetiming.own.wp_proof
+      (_root_.Perennial.EtcdGrove.leasetiming.rangeVal.wp_proof
+        _root_.Perennial.EtcdGrove.ResponseOp.GetResponseRange.wp_proof)
+      wp_guaranteed _root_.Perennial.EtcdGrove.client.v3.kv.wp_Txn _root_.Perennial.EtcdGrove.client.v3.txn.wp_If
+      _root_.Perennial.EtcdGrove.client.v3.txn.wp_Then _root_.Perennial.EtcdGrove.client.v3.txn.wp_Else wp_Compare
+      _root_.Perennial.EtcdGrove.CreateRevision.wp_proof _root_.Perennial.EtcdGrove.WithLease.wp_proof
+      _root_.Perennial.EtcdGrove.client.v3.wp_OpPut _root_.Perennial.EtcdGrove.client.v3.wp_OpGet
+      _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.time.Time.wp_Before
+      (grantPromise_law_holds (_root_.Perennial.EtcdGrove.etcd_dist.view.Lease_GrantLive_dist.wp_proof
+        _root_.Perennial.EtcdGrove.client.v3.lessor.wp_Grant))
+      _root_.Perennial.EtcdGrove.client.v3.txn.wp_Commit)
+    (_root_.Perennial.EtcdGrove.leasetiming.cache.put.wp_proof
+      _root_.Perennial.EtcdGrove.leasetiming.cache.entryOf.wp_proof wp_ctx
+      _root_.Perennial.EtcdGrove.leasetiming.own.wp_proof
+      (_root_.Perennial.EtcdGrove.leasetiming.ownLost.wp_proof
+        _root_.Perennial.EtcdGrove.ResponseOp.GetResponseRange.wp_proof)
+      _root_.Perennial.EtcdGrove.client.v3.kv.wp_Txn _root_.Perennial.EtcdGrove.client.v3.txn.wp_If
+      _root_.Perennial.EtcdGrove.client.v3.txn.wp_Then _root_.Perennial.EtcdGrove.client.v3.txn.wp_Else
+      _root_.Perennial.EtcdGrove.client.v3.txn.wp_Commit wp_Compare _root_.Perennial.EtcdGrove.LeaseValue.wp_proof
+      _root_.Perennial.EtcdGrove.client.v3.wp_OpPut _root_.Perennial.EtcdGrove.client.v3.wp_OpGet
+      _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.time.Time.wp_Before)
+    (_root_.Perennial.EtcdGrove.leasetiming.cache.renew.wp_proof
+      _root_.Perennial.EtcdGrove.leasetiming.cache.entryOf.wp_proof wp_ctx wp_guaranteed
+      _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.time.Time.wp_Before
+      _root_.Perennial.EtcdGrove.time.Time.After.wp_proof
+      (keepAliveOnce_law_holds _root_.Perennial.EtcdGrove.client.v3.lessor.wp_KeepAliveOnce))
+    (_root_.Perennial.EtcdGrove.leasetiming.cache.release.wp_proof
+      _root_.Perennial.EtcdGrove.leasetiming.cache.entryOf.wp_proof wp_ctx
+      (revoke_law_holds (_root_.Perennial.EtcdGrove.etcd_dist.view.Lease_RevokeLive_dist.wp_proof
+        _root_.Perennial.EtcdGrove.client.v3.lessor.wp_Revoke)))
+    wp_idle
+
+/-- The writer machine's operation (`WriterOp`), linked. -/
+theorem wp_WriterOp (γ : LtNames) :
+    _root_.Perennial.EtcdGrove.leasetiming.WriterOp.spec (GF := GF) (hG := hG) (fun _ => ltUpd γ ltEop)
+      (ltNodeShare γ) :=
+  _root_.Perennial.EtcdGrove.leasetiming.WriterOp.wp_proof γ wp_ctx
+    _root_.Perennial.EtcdGrove.leasetiming.own.wp_proof wp_idle _root_.Perennial.EtcdGrove.client.v3.kv.wp_Get
+    _root_.Perennial.EtcdGrove.client.v3.kv.wp_Txn _root_.Perennial.EtcdGrove.client.v3.txn.wp_If
+    _root_.Perennial.EtcdGrove.client.v3.txn.wp_Then _root_.Perennial.EtcdGrove.client.v3.txn.wp_Commit wp_Compare
+    _root_.Perennial.EtcdGrove.CreateRevision.wp_proof _root_.Perennial.EtcdGrove.client.v3.wp_OpPut
+
+/-- **The client machines' `Node`, linked** (#90): `Node.specSvc` (`Node.wp_proofSvc`) over the linked operations
+`wp_CacheOp`/`wp_WriterOp`, at class T's slot update and node share. -/
+theorem wp_Node : _root_.Perennial.EtcdGrove.leasetiming.Node.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.leasetiming.Node.wp_proof (fun γ =>
+    _root_.Perennial.EtcdGrove.leasetiming.Node.wp_proofSvc (fun _ => ltUpd γ ltEop) (ltNodeShare γ)
+      _root_.Perennial.EtcdGrove.etcdstart.zap.wp_NewNop _root_.Perennial.EtcdGrove.etcdstart.wp_NewClients
+      _root_.Perennial.EtcdGrove.leasetiming.Rotate.wp_proof wp_Codec wp_Attempt
+      _root_.Perennial.EtcdGrove.remote.wp_ServeClient (wp_CacheOp γ) (wp_WriterOp γ))
+
+end linkedNode
 
 end leasetiming
 end EtcdGrove

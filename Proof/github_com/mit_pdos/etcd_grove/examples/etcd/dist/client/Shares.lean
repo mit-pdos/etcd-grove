@@ -30,7 +30,8 @@ the boot's), under the net extension's registry `π` and the remote library's na
   `client/CacheStore.lean`; #84); `watch` `writerNodePre addr eps'` (the writer machine's share: `nodeWatchPre` without its
   machine-local and pure parts, `nodeWatchPre_of`); `auth` `authNodePre addr eps` (`client/AuthShares.lean`, at the endpoints unrotated, as
   `NodeMain` hands them to `principalOp`; F7 S13, linked by `wp_NodeMainAuth`); `leaseTiming`
-  `∃ γ, ltNodePreG (fun _ => ltUpd γ ltEop) (ltNodeShare γ) addr eps'` (#90 P3; the nodes' invariant, `NodeInv.lean`); other kinds `True` (they have no client machine: `NodeMain` returns).
+  `∃ γ, ltNodePreG (fun _ => ltUpd γ ltEop) (ltNodeShare γ) addr eps` (#90 P3; the nodes' invariant, `NodeInv.lean`; at
+  the endpoints unrotated, as `NodeMain` hands them to `leasetiming.Node`, which rotates them itself); other kinds `True` (they have no client machine: `NodeMain` returns).
 - `orchShareF d j`, `nodeShareF d n`: those at the arguments the dispatch computes from the deployment (as M1's
   `orchShare`/`nodeShare`, `client/KvDefs.lean`), with their `_eq` laws.
 
@@ -282,7 +283,7 @@ def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString)
   else if w.kind = W64 11 then
     iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
       (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
-      (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) addr (rotateL eps (sint.nat c)))
+      (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) addr eps)
   else iprop(True)
 
 /-! ### The arms (each a law, so that no caller unfolds the chain) -/
@@ -375,7 +376,7 @@ theorem wlNodeShare_leaseTiming (h : w.kind = W64 11) :
     wlNodeShare (Gg := Gg) w c addr eps =
       iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
         (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
-      (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) addr (rotateL eps (sint.nat c))) := by
+      (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) addr eps) := by
   unfold wlNodeShare
   rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide),
     if_neg (by rw [h]; decide), if_pos h]
