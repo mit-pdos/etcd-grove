@@ -45677,3 +45677,14 @@ condition survives. Standalone lemmas only, no spec or trust change.
   (`osCommitLb n`, `h'.next ≤ n`) makes it durable. A value of the formula, no arm.
 - **Scope.** The born store's representation and the at-rest formula; outside A's type (checked by ClosureChk). No
   axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's probe window, a missing member directory: coordinator's ruling (Data/K1 lead 20) — before the edit
+
+- **Decision (coordinator, on ledger bb3dc552a2a's "Open").** Adopted as proposed. A spine level's link to its child
+  is **durable or pending**. A pending link is named in the parent's claim (`.only [child]` naming the new directory),
+  with the child's whole claim held at the level below. A crash keeps the link or not, by what the crash preserves
+  (`valAfter` on the parent's claim); the crash glue supplies a fresh claim for a surviving directory, as for depth 1.
+  `TouchDirAll`'s commit bound on success (`osCommitLb n`, `h'.next ≤ n`) makes the link durable. This is a value of
+  the `rest` arm's formula (the level's link mode), not a new arm.
+- **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement.
