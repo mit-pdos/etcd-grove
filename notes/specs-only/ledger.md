@@ -47255,6 +47255,96 @@ At the real member use RestDR at the supplied WAL, eliminating the existential p
 An old unindexed row embeds by ignoring the new argument. As recorded in a2f99606a30 the
 additional crash evidence makes the data post easier to establish, so theorem A covers at
 least the old realizations. No change to the final statement, an axiom or trusted text.
+## 2026-12-12 — C2: `epCsAt` at the applied members (I-N; member-start lead 15)
+
+- **Specs:** `epCsAt` (InvApplier), `dvView_cc`/`dvView_ccR`'s `m'`, `rnRestartOk` (InvRaftNode), `EtcdServer.apply.specAt`,
+  `applyEntries.specBatchAt`, `applyAll.specBatch`/`specSnapM` (their `epCsAt`), and the run-side carriers (`RunOn`,
+  `InvRunRes`, `RunResL`, `StopShutdown`, `AuthCompRows`, `NewServerRFacts`).
+- **Defect:** `epCsAt γs L cs := ⌜L = []⌝ ∨ epCsVoters γs cs` is false inside the bootstrap batch at a restart (raft's
+  answer is the recovered prefix's conf state); `dvView_cc` returned `m' = simple cfg` (staged by lead 14).
+- **Change:** `epCsAt γs k0 L cs := ⌜L = []⌝ ∨ epCsIs cs (simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L)))`,
+  as posted to codex-1 (#92 7662119190). `dvView_cc` returns `m' = simple (srvMemIds … (γs.pre ++ (L ++ [m])))`;
+  `EtcdServer__apply` produces `epCsAt` from raft's answer (`epCsIs csl m'`), a normal entry and a refused change keep it
+  (`srvMemIds_snoc_normal`, `srvMemIds_snoc_cc`). `apply`/`applyEntries` carry it at the view's `kv`, `applyAll` and `run`
+  at `γn.k0`. Consumers that need the voters (the snapshot paths: `snapshotIfNeeded`'s `epCsCfg`, `createMergedSnapshot`)
+  get them from `srvMemIds_cfg_inv`, i.e. `bootLen ≤ max k0 |pre ++ L|`: a received snapshot is past the boot log
+  (`specSnapM`'s premise); a snapshot of the applied prefix takes a new pure premise of `applyAll.specBatch`,
+  `bootLen ≤ max γn.k0 (A ++ unapplied ai ms).length`, which `run` discharges from `rnRestartOk`'s new conjuncts (fresh arm:
+  `γ.k0 = γ.node.boot.length`; restart arm: `γ.node.boot.length ≤ max γ.k0 γ.a0.length`, from `NodeStartSpecR`'s premise
+  of lead 13).
+- **Open (step D):** the restart arm's conjunct and `applyAll`'s premise hold only while the restart contract has
+  `bootLen ≤ i`. Inside the boot window, Go can snapshot at a batch end `ai' < bootLen` with the prefix's ConfState
+  (`nonissues/etcd-boot-batch-snapshot-partial-confstate.md`), which `snapshotCert_make` (at `confAt`) cannot certify.
+  Asked codex-1 on #92 (7662541447). D replaces the two facts with the answer.
+- **Polarity / reach:** premise side of theorem A; no axiom, trusted text or final statement.
+- **Decision:** member-start lead 15 (untrusted; no approval needed).
+
+## 2026-12-12 — Step 3: `Advance` at a boot-pending view without the voters' row (I-N; member-start lead 16)
+
+- **Specs:** `isRaftNodeIfc`'s `Advance` (no snapshot; InvRaftNode), `isRaftNodeIfc_of_isNode` (NodeBridge), new
+  `srvMemIds_pend.law` (InvCfgView, proved `srvMemIds_pend_law_holds` in BootApplyCC), `rnGhost_rlog` (InvRaftNode).
+- **Defect:** the non-snapshot `Advance` proved `node.Advance.spec`'s boot-pending premise and its `confAt` from the old
+  view row `v.membership = simple cfg` (`srvCfgOk`, to go at E) and `srv_notBootPend`; at a restart inside the boot
+  batch (D) the view can be boot-pending, which that row excludes.
+- **Change:** `Advance`'s precondition also takes `rnRestartOk γ` and `srvRLogLb E.γr.raft (d ++ ce)` (both persistent,
+  in hand at the loop's four call sites in `raftNode.start`); `rnGhost_rlog` makes the ghost log committed from them.
+  Boot-pending: the new row and `srvMemIds_pend.law` (the applied members of a committed log are the first
+  `max k0 |log|` boot voters, `bootPend.covered_le`) give `|delivered| ≤ |ghost| ≤ applied`. Not boot-pending:
+  `nodeConfig_confAt_notPend`, `srv_confAt_simple`, `confAt_agree` give `v.membership = simple cfg`, as before. The law is
+  a hypothesis of `isRaftNodeIfc_of_isNode` (BootApplyCC sits above NodeBridge), passed by its callers.
+- **Polarity / reach:** premise side of theorem A (a proved interface spec gains premises its one producer discharges);
+  no axiom, trusted text or final statement.
+- **Decision:** member-start lead 16 (untrusted; no approval needed).
+## 2026-12-12 — #92 C2, I-R I-N, reported membership of a boot-window snapshot (zeldovich-codex-1)
+- **Defect.** A replay batch can end inside bootstrap. The physical snapshot then names only the applied voters. snapshotValid, snapAtOk and the dynamic clause of raftSnapCert previously demanded the whole committed membership. See 7662541447 and nonissues/etcd-boot-batch-snapshot-partial-confstate.md.
+- **Evidence.** StepCDS needs the snapshot's fold only on actual restore. That exit requires both an index beyond commit and a nonmatching term. Every founder has the boot terms above its commit (ownStepGhost_bootTerms), and isMessage_snap_bootTerm forces the wire term to agree. RawNode exposes a pending snapshot only past bootstrap (snapLocOk). Local restart supplies its own confView, including bootPend, separately from storage's SV.
+- **Change.** Keep the committed prefix, actual configuration fold, registry, list bounds and well-formedness. Guard equality of the reported dynamic configuration with that fold at the end of bootstrap or later. Require StepCDS to use it only under its actual restore guard. Add the boot-aware certificate maker and preserve the ordinary maker. Local storage may report a boot prefix. Static certificates are unchanged.
+- **Polarity.** The dynamic reporter obligation is weaker before bootstrap completes. Consumers must establish the guard. No change to trusted text or intended final theorem. Check the closure and tcb before landing.
+
+## 2026-12-12 — #92 C2, I-R, KvRaft receipt at a delivered index (zeldovich-codex-1)
+- **Defect.** After admitting bootstrap-window reports, the internal helper kd_snap_recv's arbitrary certificate no longer implies dynamic configuration equality below the end of bootstrap.
+- **Change and polarity.** Use the lower bound on delivered length in the helper. This strengthens its premise only. Replica.run discharges it with its existing HbootL (the example cluster's boot length is zero). No external triple, axiom or trusted text change.
+
+## 2026-12-12 — Step 1: server port of C2, the physical membership's facts at the callers (I-R; member-start lead 17)
+
+- **Specs:** `srv_snapshotValid_F2` (RaftLoopFreeze), `walSnapCS_valid` (NodeStart); next `srv_snap_cert_lb`,
+  `srv_snap_cert`, `srv_snap_make`, `srv_merged_sent`, `wp_srv_createSnapshot` (SnapCert) and their callers.
+- **Defect:** after C2, `snapshotValid` reports `confStateIs` only at or past the boot log (`bootLen ≤ |l|`), and adds
+  `SnapListsOk` beside it. F2 needs a non-zero conf state of fewer than `2^16` voters, which `SnapListsOk` does not give;
+  a snapshot of the applied prefix inside the boot batch reports the boot prefix's members, which `snapshotCert_make`
+  (at the whole boot membership) cannot certify.
+- **Change (coordinator's decision, 2026-12-12, on lead 16's question):** the callers supply the physical membership's
+  facts; nothing is added to the WAL record's certificate (`walSnapCert`). `srv_snapshotValid_F2` takes
+  `boot.length ≤ index`: its one caller, a received snapshot in `raftNode.start`, is past the boot log
+  (`rnReadySnap_bootLen`), so the conditional fires. The apply thread's own snapshot certifies through
+  `snapshotCert_make_boot` at the applied members (`epCsAt`), `SnapListsOk` from `Membership.Valid.snapListsOk` at the
+  physical membership. `walSnapCS_valid` builds the pair (`SnapListsOk` from the voters' membership, valid and
+  restorable at its `confAt`, `srvRaftLogInv`'s `< 2^16`), its `hcs` unchanged until D.
+- **Polarity / reach:** premise side of theorem A (internal lemmas gain or keep premises their callers discharge); no
+  axiom, trusted text or final statement.
+- **Decision:** coordinator (zeldovich-proving-3), recorded by member-start lead 17.
+
+## 2026-12-12 — Step 1b: the apply thread's snapshot at the applied members (I-N, I-R; member-start lead 17)
+
+- **Specs:** `epCsCfg` (InvApplyAll), `EtcdServer.snapshot.spec`, `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`
+  (a `k0` binder), `EtcdServer.createMergedSnapshotMessage.spec`/`specCaughtUp` (a `V` binder and `V ⊆ cfg`), the
+  internal `srv_snap_cert_lb`/`srv_snap_cert`/`srv_snap_make`/`srv_merged_sent`/`wp_srv_createSnapshot` (SnapCert),
+  `epCsVoters_of_snap`/`snap_csIdCount` (SnapRecvFacts: `boot.length ≤ index`).
+- **Defect:** `ep.confState` was required to report the voters (`epCsCfg := epCsVoters`) at every snapshot of the
+  applied prefix and every merged snapshot message. At a restart inside the boot batch Go's `ep.confState` reports the
+  recovered boot prefix (`epCsAt`, lead 15), so the voters' row is false there; lead 15 kept it with two temporary facts
+  (`rnRestartOk`'s top-level bootK0 conjunct, `applyAll.specBatch`'s bootK0 premise).
+- **Change:** `epCsCfg γr k0 ai cs := ∃ A, srvRLogLb γr.raft A ∗ ⌜ai ≤ |A|⌝ ∗ epCsIs cs (simple (srvMemIds 0 boot k0
+  (pre ++ A)))` (the ghost applied log, at least `ai` long). `srvMemIds_snapOk` (from `srvMemIds_rlog`): those ids are
+  not empty, among the voters, and the voters once the boot log is covered; `epCsCfg_snapOk` packages it.
+  `srv_snap_cert_lb` certifies through `snapshotCert_make_boot` at the voters' `confAt`, at any simple membership `V`
+  with those three facts (`SnapListsOk` from `Membership.Valid.snapListsOk` at `V`). The merged message takes
+  `epCsIs cs (simple V)` with `V ⊆ cfg` and reports `simple (if ahead then cfg else V)` (ahead of the apply cursor the
+  backend image's members, as before). Callers at the voters (a received snapshot's conf state, the catch-up snapshot)
+  pass `V = cfg`; `applyAll`'s batch takes `epCsCfg` from `epCsAt` at the ghost log, without `hbk0`.
+- **Polarity / reach:** premise side of theorem A (intermediate specs: weaker preconditions, the same or weaker
+  posts); no axiom, trusted text or final statement.
+- **Decision:** member-start lead 17 (untrusted; no approval needed).
 ## 2026-12-12 — the data store's directory operations at a restart: the touches, the snapshot directory, the member probe (Data/K1 lead 17) — before the edit
 
 - **Spec and defect.** The restart walk (`bootstrap.wp_restartWalk`, restart/BootRestartWalk.lean) runs

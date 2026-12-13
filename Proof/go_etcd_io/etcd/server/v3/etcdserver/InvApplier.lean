@@ -626,27 +626,50 @@ its log length. Installing a later snapshot clears the pointer. -/
 def epReplayCfg (ep : Loc) (γs : ServerRaftNames) (base cursor : Nat) : IProp GF :=
   iprop(∃ p : Loc, epReplayConfAddr ep ↦ p ∗ (⌜base ≤ cursor⌝ ∨ epCsVoters γs p))
 
-/-- (2026-10-31, S5) **`ep.confState` after the applied log `L`** (persistent; the apply loop's):
-nothing applied yet, or it reports the voters (the log's first entry is a conf entry,
-`srv_first_entry`, that validates on a fresh backend, `ccValidOn_boot`). -/
-def epCsAt (γs : ServerRaftNames) (L : List EntryModel) (cs : Loc) : IProp GF :=
-  iprop(⌜L = []⌝ ∨ epCsVoters γs cs)
+/-- (2026-10-31, S5; invariant **I-N**, member-start lead 15, 2026-12-12) **`ep.confState` after the applied log `L`**
+(persistent; the apply loop's): nothing applied yet, or it reports the applied members' membership after `γs.pre ++ L`
+from the generation's `k0` recovered boot members (`srvMemIds`): raft's answer to the last validated conf change. Past
+the boot log the voters (`srvMemIds_cfg_inv`), inside the bootstrap batch at a restart the recovered prefix. (Until
+lead 15 `epCsVoters` once `L ≠ []`, which a restart inside the bootstrap batch refutes.) -/
+def epCsAt (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) : IProp GF :=
+  iprop(⌜L = []⌝ ∨ epCsIs cs (Membership.simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L))))
 
-instance epCsAt_persistent (γs : ServerRaftNames) (L : List EntryModel) (cs : Loc) :
-    Persistent (epCsAt (GF := GF) γs L cs) := by
+instance epCsAt_persistent (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) :
+    Persistent (epCsAt (GF := GF) γs k0 L cs) := by
   unfold epCsAt; infer_instance
 
-theorem epCsAt_voters (γs : ServerRaftNames) (L : List EntryModel) (cs : Loc) :
-    epCsVoters (GF := GF) γs cs ⊢ epCsAt γs L cs := by
-  iintro #H; iunfold epCsAt; iright; iexact H
+/-- (I-N) Raft's answer at the applied members' membership gives `epCsAt`. -/
+theorem epCsAt_of_is (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) (M : Membership)
+    (h : M = Membership.simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L))) :
+    epCsIs (GF := GF) cs M ⊢ epCsAt γs k0 L cs := by
+  subst h; iintro #H; iunfold epCsAt; iright; iexact H
 
-theorem epCsAt_ne (γs : ServerRaftNames) (L : List EntryModel) (cs : Loc) (h : L ≠ []) :
-    epCsAt (GF := GF) γs L cs ⊢ epCsVoters γs cs := by
+/-- (I-N) The voters' conf state is `epCsAt` where the applied members are the voters. -/
+theorem epCsAt_of_voters (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc)
+    (h : srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L) = γs.raft.cfg) :
+    epCsVoters (GF := GF) γs cs ⊢ epCsAt γs k0 L cs := by
+  rw [epCsVoters_eq]; exact epCsAt_of_is γs k0 L cs _ (by rw [h])
+
+/-- (I-N) Past the empty log, where the applied members are the voters, `epCsAt` reports them. -/
+theorem epCsAt_voters_of (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) (hL : L ≠ [])
+    (h : srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L) = γs.raft.cfg) :
+    epCsAt (GF := GF) γs k0 L cs ⊢ epCsVoters γs cs := by
   iintro #H
   iunfold epCsAt at H
   icases H with (%h' | #H)
-  · exact absurd h' h
-  · iexact H
+  · exact absurd h' hL
+  · rw [epCsVoters_eq, ← h]; iexact H
+
+/-- (I-N) An entry that keeps the applied members' ids keeps `epCsAt`, past the empty log. -/
+theorem epCsAt_snoc_same (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (m : EntryModel) (cs : Loc)
+    (hL : L ≠ [])
+    (h : srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m])) = srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L)) :
+    epCsAt (GF := GF) γs k0 L cs ⊢ epCsAt γs k0 (L ++ [m]) cs := by
+  iintro #H
+  iunfold epCsAt at H
+  icases H with (%h' | #H)
+  · exact absurd h' hL
+  · iunfold epCsAt; iright; rw [h]; iexact H
 
 end defs
 

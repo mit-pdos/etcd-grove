@@ -45,7 +45,7 @@ the apply thread's state as the old `spec` said; the storage's stored snapshot p
   delivered log past `ai`, the cluster's registry and a committed log of length `ai` ending at
   `at'` (`srvSnapStor`), the frozen entry at `ai` (`srvSnapFrozen`, P8); (2026-10-31, the
   snapshot track, `notes/snapshot-sorries-plan.md`) and what certifying the snapshot takes
-  (`snapshotCert_make`): `ep.confState` the voters' (`epCsCfg`), the frozen entry of term `at'`
+  (`snapshotCert_make_boot`): `ep.confState` the applied members' (`epCsCfg`), the frozen entry of term `at'`
   (`srvFrozenTerm`), `ai` positive, fewer than `2^61` voters;
 * `verifyConsistentIndexIsLatest`'s check: the consistent index at least `ai`;
 * with `toDisk`, the disk's storage (`srvSnapDisk`: `SaveSnap`) with the applied index at least
@@ -62,7 +62,7 @@ abbrev EtcdServer.snapshot.spec : Prop :=
     (ρ : ReqNames) (γr : ReadNames) (γw : GName) (b : GoInterface) (ep : Loc)
     (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV) (toDisk : Bool)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (sl : w64) (γp : WTNames) (ua : GoInterface) (q : Qp)
-    (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64),
+    (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64) (k0 : Nat),
   -- (wal-link L3, 2026-11-19: until then `storage.releaseOk`) the snapshot directory's reads not failing
   -- (`snapOpensOk`, whose `dirReadOk` covers `Release`)
   loopOk γ st ai → uint.Z ai ≤ uint.Z (ciEff γ st.k) → storage.snapOpensOk →
@@ -83,8 +83,9 @@ abbrev EtcdServer.snapshot.spec : Prop :=
       -- (restart S6a; d4-hSC lentstart) `Release`'s directory at the removal facts `Rm`, the facts below `ai`
       -- supplied after the commit, the supply's resource `Rt`
       srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt ∗
-      -- (2026-10-31) `ep.confState` the voters', the entry at `ai` frozen at `at'`
-      epCsCfg γr cs ∗ srvFrozenTerm γs ai at' ∗
+      -- (2026-10-31) `ep.confState` the applied members' at `ai` (C2, member-start lead 17: from the generation's
+      -- `k0` recovered boot members; until then the voters'), the entry at `ai` frozen at `at'`
+      epCsCfg γr k0 ai cs ∗ srvFrozenTerm γs ai at' ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvWTPool E γp ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗

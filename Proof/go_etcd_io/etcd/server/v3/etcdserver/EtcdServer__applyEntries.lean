@@ -84,7 +84,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       apply List.eq_nil_of_length_eq_zero
       rw [← Hlen2, Hlen.1]; rw [Hif]; rfl
     subst hms
-    ihave #Hcv2 : epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai [])) cs $$ []
+    ihave #Hcv2 : epCsAt ρ.raft kv (ghostOf rp (A ++ unapplied ai [])) cs $$ []
     · rw [show A ++ unapplied ai [] = A by simp [unapplied]]; iexact Hcv
     iapply HΦ
     iframe Hfs Hrtm
@@ -224,7 +224,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       have : uint.Z f0 + k ≤ uint.Z f0 + ms.length - 1 := by omega
       omega
     wp_auto
-    ihave #Hcv2 : epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai ms)) csl $$ []
+    ihave #Hcv2 : epCsAt ρ.raft kv (ghostOf rp (A ++ unapplied ai ms)) csl $$ []
     · rw [hun]; iexact Hcv'
     iapply HΦ
     iframe Hfs Hrtm
@@ -260,7 +260,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       apply List.drop_of_length_le
       have : ¬ uint.Z ai + 1 - uint.Z f0 < ents.length := by rw [← hoff, ← hlenu]; exact Hif
       omega
-    ihave #Hcv2 : epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai ms)) cs $$ []
+    ihave #Hcv2 : epCsAt ρ.raft kv (ghostOf rp (A ++ unapplied ai ms)) cs $$ []
     · rw [hun, List.append_nil]; iexact Hcv
     iapply HΦ
     iframe Hfs Hrtm
