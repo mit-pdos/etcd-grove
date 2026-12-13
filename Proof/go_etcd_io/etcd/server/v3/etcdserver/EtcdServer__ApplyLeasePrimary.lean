@@ -171,7 +171,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   -- the basic steps only (`wp_auto` would go into `LockInsideApply`'s body)
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   -- `tx.LockInsideApply()`: the hook's triple from the caller's contract
-  ihave Hrun := mvcc.api.hookRun_triple (GF := GF) (E.Pk d) E.f Pre Q hfnn $$ Hrun
+  ihave Hrun := mvcc.api.hookRun_lent (GF := GF) (E.Pk d) E.f Pre Q _ hfnn $$ Hrun
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
   wp_apply (hLI d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be tx backend.rdOpen DFrac.discard E.f Pre Q)
@@ -179,7 +179,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · iright
     isplitr
     · ipureintro; exact hfnn
-    iapply backend.hookBL_of_triple $$ Hrun
+    iexact Hrun
   imod Hcl $$ HQ with ⟨HPk', HPost⟩
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   icases backend.isBackend_b d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ HBd with ⟨%t', %rt, %db, %lg', -, -, -, -, -,

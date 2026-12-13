@@ -160,7 +160,7 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
   -- `LockInsideApply()`: the hook's triple from the caller's contract
   iunfold srvApi.csContractA at Hcs
   icases Hcs with ⟨Hpre, Hrun, Hcl⟩
-  ihave Hrun := mvcc.api.hookRun_triple (GF := GF) P f Pre Q Hf $$ Hrun
+  ihave Hrun := mvcc.api.hookRun_lent (GF := GF) P f Pre Q _ Hf $$ Hrun
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
   wp_apply (hLI d.γB d.P W P Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
@@ -168,7 +168,7 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
   · iright
     isplitr
     · ipureintro; exact Hf
-    iapply backend.hookBL_of_triple $$ Hrun
+    iexact Hrun
   ihave HPP := Hcl $$ HQ
   imod HPP with ⟨HP, HPost⟩
   (try wp_auto)

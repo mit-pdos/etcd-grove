@@ -78,6 +78,8 @@ theorem apply.applierV3backend.Alarm.wp_proof
       iright
       iapply apply.csContract_pre
       iexact Hcs
+    -- D67 3b: the chain's contract at the default, lent the backend's read here (boundary until the chain carries it)
+    ihave Hcs := srvApi.csContractA_lend _ _ _ _ _ (backend.rtHeldBL B.γB B.P B.be) $$ Hcs
     wp_apply HAct $$ %am.memberID %am.alarm %B %Pre %Q %Post [$Hcs $HRW $Hwt $Hrt $Htie] as %m ⟨HPP, Hrt, Htie, Hm, HRW⟩
     · ipureintro; exact Hif
     wp_if_destruct
@@ -123,6 +125,8 @@ theorem apply.applierV3backend.Alarm.wp_proof
     iframe
   wp_if_destruct
   · -- DEACTIVATE
+    -- D67 3b: the chain's contract at the default, lent the backend's read here (boundary until the chain carries it)
+    ihave Hcs := srvApi.csContractA_lend _ _ _ _ _ (backend.rtHeldBL B.γB B.P B.be) $$ Hcs
     wp_apply HDeact $$ %am.memberID %am.alarm %B %Pre %Q %Post [$Hcs $HRW $Hwt $Hrt $Htie] as %m ⟨HPP, Hrt, Htie, Hm, HRW⟩
     wp_if_destruct
     · -- no alarm member

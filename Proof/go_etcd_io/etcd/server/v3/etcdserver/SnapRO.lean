@@ -149,7 +149,8 @@ main session's decision under the user's rule) At a backend whose parameters let
 `Lease` (`mvcc.leaseParams d.P`: the bucket in the table, tracked, none of its keys a hook's; the
 real backend's `UnsafePut` needs the bucket in its table, `batchTxBuffered.UnsafePut.spec`'s
 `P.has bi`, a `Fatal` otherwise): until then at any `d`, which the real backend does not meet.
-Every applier has it (`snap_isApplyLessor`'s `hlp`, the boot's facts, mvccrand's `rcP_lease`). -/
+Every applier has it (`snap_isApplyLessor`'s `hlp`, the boot's facts, mvccrand's `rcP_lease`). (I-B; D67 step 3b,
+ledger 4ca16693ab7/5b4bcc60623) The lock's hook is lent `d`'s batch-lock read (`rtHeldBL`). -/
 def lessorApplyOk (lp : Loc) : IProp GF :=
   iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF)
       (Pr : GMap GoString backend.BktData → IProp GF),
@@ -158,7 +159,8 @@ def lessorApplyOk (lp : Loc) : IProp GF :=
     rwLens RW (lease.lessorBeOn lp d.be) -∗
     lease.lessorBackend lp Pk #f (backend.wbTok d.γB) RW (apply.bkRT d)
       (backend.rbPart d.γB (· = go!"lease"))
-      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb)))
+      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb))
+      (backend.rtHeldBL d.γB d.P d.be))
 
 instance lessorApplyOk_persistent (lp : Loc) : Persistent (lessorApplyOk (GF := GF) lp) := by
   unfold lessorApplyOk; infer_instance

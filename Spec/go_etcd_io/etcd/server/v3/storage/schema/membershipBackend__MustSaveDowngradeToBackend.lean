@@ -42,7 +42,8 @@ exists (`UnsafePut` into a missing bucket is fatal) and is in the backend's tabl
 mvcc.clusterBI`). (The close does not see
 the put: v2 §3's `csContractW` is not on `lean`; the spec states what `MustSaveMemberToBackend`'s does.) (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
 lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
-end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) (I-B; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) The contract's hook
+is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back. -/
 abbrev schema.membershipBackend.MustSaveDowngradeToBackend.spec : Prop :=
   ∀ (mb : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
     (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (dg : Loc)
@@ -52,7 +53,7 @@ abbrev schema.membershipBackend.MustSaveDowngradeToBackend.spec : Prop :=
       schema.mbF go!"be" mb ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) ∗
-      backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
+      backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗
       apply.bkWT d ∗ apply.bkRT d ∗
       backend.isBackend d.γB d.P W P d.be Pr ∗
       backend.rbPart d.γB S bk ∗ dg ↦{dq} di ∗

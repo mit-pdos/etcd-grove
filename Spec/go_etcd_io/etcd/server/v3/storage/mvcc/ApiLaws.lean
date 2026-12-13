@@ -58,6 +58,24 @@ theorem hookRun_some (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF) (BL : Loc �
       (App (Val #f) (Val #())) {{ RET #(); Q ∗ BL rtx rv }}) := by
   unfold hookRun; rw [if_neg hf]
 
+/-- (D67 step 3b) **A hook's run, not `nil`, gives its lent triple** (the arm `LockInsideApply` takes, at
+`BL := backend.rtHeldBL` of the locked backend). -/
+theorem hookRun_lent (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF) (BL : Loc → backend.RView → IProp GF)
+    (hf : f ≠ func.nil) :
+    hookRun P f Pre Q BL ⊢ iprop(□ ∀ (rtx : Loc) (rv : backend.RView), {{ P ∗ Pre ∗ BL rtx rv }}
+      (App (Val #f) (Val #())) {{ RET #(); Q ∗ BL rtx rv }}) := by
+  rw [hookRun_some P f Pre Q BL hf]
+
+/-- (D67 step 3b) **A hook's run at the default lends any read** (the hook does not read: framed through; `nil`
+ignores `BL`). For the boundary of a caller not yet ported to the real read. -/
+theorem hookRun_lend (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    hookRun P f Pre Q ⊢ hookRun P f Pre Q BL := by
+  by_cases hf : f = func.nil
+  · unfold hookRun; rw [if_pos hf, if_pos hf]
+  · iintro H
+    ihave H := hookRun_triple P f Pre Q hf $$ H
+    iapply hookRun_of_triple P f Pre Q BL hf $$ H
+
 end hookLaws
 
 section laws

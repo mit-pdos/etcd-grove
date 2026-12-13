@@ -67,7 +67,8 @@ theorem lessorBackend_real
       rwLens RW (lease.lessorBeOn lp d.be) ⊢
     lease.lessorBackend lp Pk #f (backend.wbTok d.γB) RW (apply.bkRT d)
       (backend.rbPart d.γB (· = go!"lease"))
-      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb)) := by
+      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb))
+      (backend.rtHeldBL d.γB d.P d.be) := by
   iintro ⟨#Hbpkg, #Hspkg, #HB, #Hhk, #Hlens⟩
   obtain ⟨hhas, hRB, hhk⟩ := hlp
   icases backend.isBackend_b d.γB d.P W Pk d.be Pr $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -,
@@ -115,7 +116,7 @@ theorem lessorBackend_real
       subst hg
       iunfold srvApi.csContractA at Hcs
       icases Hcs with ⟨Hpre, Hrun, Hcl⟩
-      ihave Hrun := mvcc.api.hookRun_triple (GF := GF) Pk f Pre Q hf $$ Hrun
+      ihave Hrun := mvcc.api.hookRun_lent (GF := GF) Pk f Pre Q _ hf $$ Hrun
       iunfold apply.bkRT at Hrt
       icases Hrt with ⟨Hrd, Ho⟩
       wp_apply (hLI d.γB d.P W Pk Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
@@ -123,7 +124,7 @@ theorem lessorBackend_real
       · iright
         isplitr
         · ipureintro; exact hf
-        iapply backend.hookBL_of_triple $$ Hrun
+        iexact Hrun
       iapply HΦ'
       iunfold lessorLk
       iexists st
