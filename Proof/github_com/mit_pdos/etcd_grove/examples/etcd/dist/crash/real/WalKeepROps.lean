@@ -154,16 +154,16 @@ theorem walNz_restartHist_ne {Hs : WalHist} (h : walNz Hs ≠ []) : walNz (walRe
 /-- **A closed pin's view** (I-W): the store's representation at a pin whose tie is `none` is at rest (the handle
 sets the tie), and serves the read: the durable state at the pinned incarnation, saved (the shared fact's write by
 the mark), its snapshot records above index 0, and the representation back from the same view. -/
-theorem walRepRS_view (a : WalA GF) (cl : Cluster) (S0 : RaftState) (i : Nat) (Hs0 : WalHist) (w : WalAbs) :
-    walRepRS a cl S0 ((i, none) : PinR) Hs0 w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+theorem walRepRS_view (a : WalA GF) (cl : Cluster) (S0 : RaftState) (i : Nat) (Hs0 : WalHist) (w : WalAbs) (H : WalHist) :
+    closedRowsR a cl S0 i Hs0 w H ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ d : WalDur, WalFs.walDirIsI a.dir i (some d) ∗ ⌜WalFs.walNzH d.H ≠ [] ∧ SnapPos (walSrvHist d.H)⌝ ∗
-        (WalFs.walDirIsI a.dir i (some d) -∗ walRepRS a cl S0 ((i, none) : PinR) Hs0 w))) := by
+        (WalFs.walDirIsI a.dir i (some d) -∗ closedRowsR a cl S0 i Hs0 w H))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro Hrep
-  iunfold walRepRS at Hrep
-  icases Hrep with ⟨%id, %cid, %H, %m, %hok, #Ht, (⟨%σ, %dr, %hp, HK⟩ | ⟨%h, %hh, -, -⟩)⟩
+  iunfold closedRowsR at Hrep
+  icases Hrep with ⟨%id, %cid, %hok, #Ht, %σ, %dr, %hp, HK⟩
   · icases walFilesK_view a id cid i σ Hs0 dr $$ HK with ⟨%d, Hd, %hv, Hback⟩
-    have hH := hp.2.2.1
+    have hH := hp.1
     iexists d
     iframe Hd
     isplitr
@@ -171,22 +171,20 @@ theorem walRepRS_view (a : WalA GF) (cl : Cluster) (S0 : RaftState) (i : Nat) (H
       refine ⟨fun h0 => hok.2.2.1 ?_, hv.2⟩
       have h1 := walNz_srvHist_of h0
       rw [hv.1, ← hH] at h1
-      have hp := Robust.walNz_prefix (List.take_prefix m H)
+      have hp := Robust.walNz_prefix (List.take_prefix Hs0.length H)
       rw [h1] at hp
       exact List.prefix_nil.1 hp
     iintro Hd
-    iunfold walRepRS
-    iexists id, cid, H, m
+    iunfold closedRowsR
+    iexists id, cid
     isplitr
     · ipureintro; exact hok
     isplitr
     · iexact Ht
-    ileft
     iexists σ, dr
     isplitr
     · ipureintro; exact hp
     iapply Hback $$ Hd
-  · iexfalso; ipureintro; simp at hh
 
 /-- What a closed read's update gives back: the pin's half, and the view a saved WAL's (present, not blank, its
 snapshot records above index 0). -/
@@ -209,20 +207,11 @@ theorem storeR_viewAUW (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (s
   unfold atomic_acc
   iunfold storeInvR at Hsi
   imod inv_acc walStoreRN_sub_walAuMask $$ Hsi with ⟨Hi, Hclose⟩
-  imod (storeBody_elim a γw cl nid sd) $$ Hi with (Hb | Hl | ⟨#Hcr, -⟩)
+  imod (storeRest_elim a γw cl nid sd i) $$ Hpin Hi with ⟨Hpin, (Hb | #Hcr)⟩
   rotate_left
-  · iexfalso
-    iunfold storeLentR at Hl
-    icases Hl with ⟨%h, %m, -, -, Hs, -⟩
-    icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
-    simp at he
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  icases Hb with ⟨%w, %p, %Hs0, %S0, Hb, HR⟩
-  iunfold storeCoreTR at Hb
-  icases Hb with ⟨Hw, Hrep, #HhR, Hct, Hs, #Hcert⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
-  subst he
-  icases walRepRS_view a cl S0 i Hs0 w $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
+  icases Hb with ⟨%w, %Hs0, %S0, %γsh, %Hcur, Hw, Hrep, #HhR, Hct, Hs, #Hcert, #Hgs, H1, H2, HR, Hpend⟩
+  icases walRepRS_view a cl S0 i Hs0 w Hcur $$ Hrep with ⟨%d, Hd, %hnz, Hback⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
   iintro Hmc
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -232,25 +221,19 @@ theorem storeR_viewAUW (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (s
   · iintro Hd
     imod Hmc with -
     ihave Hrep := Hback $$ Hd
-    imod Hclose $$ [Hw Hrep Hct Hs HR] with -
+    imod Hclose $$ [Hw Hrep Hct Hs H1 H2 HR Hpend] with -
     · inext; ileft
-      iunfold storeCoreR
-      iexists w, ((i, none) : PinR), Hs0, S0
-      iframe HR
-      iunfold storeCoreTR
-      iframe Hw Hct Hs Hcert Hrep HhR
+      iapply storeRest_intro a γw cl nid sd i w Hs0 S0 γsh Hcur
+      iframe Hw Hrep Hct Hs HhR Hcert Hgs H1 H2 HR Hpend
     imodintro
     iframe Hnc Hpin
   · iintro Hd
     imod Hmc with -
     ihave Hrep := Hback $$ Hd
-    imod Hclose $$ [Hw Hrep Hct Hs HR] with -
+    imod Hclose $$ [Hw Hrep Hct Hs H1 H2 HR Hpend] with -
     · inext; ileft
-      iunfold storeCoreR
-      iexists w, ((i, none) : PinR), Hs0, S0
-      iframe HR
-      iunfold storeCoreTR
-      iframe Hw Hct Hs Hcert Hrep HhR
+      iapply storeRest_intro a γw cl nid sd i w Hs0 S0 γsh Hcur
+      iframe Hw Hrep Hct Hs HhR Hcert Hgs H1 H2 HR Hpend
     imodintro
     iframe Hnc
     iapply hP
@@ -260,7 +243,7 @@ theorem storeR_viewAUW (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (s
 
 /-- **A read's update served by the closed store** (I-W; the crash-aware shape of `wal.Exist.spec`'s and
 `wal.Unsaved.spec`'s update): at the pinned incarnation `i`, the view is the closed (or dropped, `walRepRS_view`)
-files', unchanged. The store's other arms are refuted: open and lent by the pin (its tie is set), crashed by
+files', unchanged. The store's other arms are refuted: open by the pin (its tie is set), crashed by
 `notCrashed`. -/
 theorem storeR_viewAU (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
     (i : Nat) :

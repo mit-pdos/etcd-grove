@@ -106,7 +106,7 @@ def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF
     storeInvR a γw cl nid sd ∗ WalU.walAreaKeepU ℓ a ∗ histAtR γw Hs0 ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
     walAbsU (GF := GF) γw (1 : Qp).half (wOfR h.md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0 ∗
-    walAreaHeld a qp)
+    walAreaHeld a qp ∗ ∃ γs, histGsR γw γs ∗ walHistShLbK γs (walRestartHist Hs0) ∗ walHistInvK h γs (walAbsPartK γw h.md))
 
 /-- **`RestartWI.readR`'s realization: the read-back** (I-W, I-R; `ReadAll`'s results, `bootstrap.go:696-705`): the
 hard state at `hp`, the entries in `esl`, the metadata record at `mp` of the files' ids, `ReadAll`'s fact at a state of
@@ -222,7 +222,7 @@ theorem walKeepR_open
       hDrop hUnm hStep a γw cl nid sd i md Hs0 cfg sp dq so 1 hnf hdir hdne hia hca hpf)
     $$ [Hsnap Htok Hcp1 Hpin Hwc Hpath Hres Hcp2]
     as %w %hp %esl %sp' %mp ⟨%hsp', Hsnap, %hpair, ⟨Hcp, Hpath, Hres⟩, %id, %cid, %hmd, Hmp, %σr, %esL, Hhs,
-      #Hsl, Hents, %hrd, ⟨%h, %σ, %id', %cid', %hh, Hpin, Hwc, Hok⟩⟩
+      #Hsl, Hents, %hrd, ⟨%h, %σ, %id', %cid', %hh, Hpin, Hwc, Hok, #Hown⟩⟩
   · iframe Hzap Hsnap Hor' Hsi Hh
     isplitl [Htok Hcp1]
     · iunfold walFilesH; iframe Htok Hcp1
@@ -243,7 +243,7 @@ theorem walKeepR_open
     iexists a, h, σ, id', cid', Hs0, (1 : Qp)
     isplitr
     · ipureintro; exact ⟨ha, hmdh.trans hmd', hpair⟩
-    iframe Hsi Hak Hh Hpin Hok
+    iframe Hsi Hak Hh Hpin Hok Hown
     isplitl [Hwc]
     · rw [hmdh]; iexact Hwc
     iunfold walAreaHeld
