@@ -40412,3 +40412,27 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      (`EtcdServer__apply`, `EtcdServer__applyEntryNormal` ×3, ...), the one `applied_jumpM` site (`ApplyAllSnap`), the
      off mode's `applied_predeposit`/`applied_jump`, and the 3 `appliedFloor_init` sites (`ServerOn`, `BuildAlloc`,
      `NewServerRFacts`). Law `ltMark_of_applied` after that. `srvLtOff` gains `ai0 ≤ x.a` then (the off mode's step).
+- **Session 32 (2026-12-13): B9's mark wired at the deposits and the allocations; the snapshot jump left.**
+  1. **The mark only where leases are granted (implementation choice, untrusted: #92 7658355232).** `appliedFloor`'s
+     mark is `ltMarkIf E γr am` (`InvRequest.lean`: `ltMark (mvccLeases E.γ) γr am` if `E.lg`, `True` otherwise), the
+     step's inputs `ltLendIf` (`ltLend` if `E.lg`, the rest `R` alone otherwise), `ltMarkIf_lend`. A cluster that grants
+     no lease has none to keep alive, so LT's law (`ltMark_of_applied`, to come) takes `E.lg`. This supersedes Session
+     31, 4's last sentence: `srvLtOff` does not gain `ai0 ≤ x.a`, and `kvLeasesOn_none` is not needed.
+  2. **The step is a wand.** `appliedFloor_set`, `applied_predepositM`, `applied_jumpM` (and `Results`'
+     `server_applied_predeposit_on`) take `ltMarkIf E γr a -∗ ltMarkIf E γr a' ∗ R` and give `R` back: the deposit
+     builds it from the lend (`ltMarkIf_lend`), the jump will from the restored lessor's mark.
+  3. **`srvRestM_floorLt` (AppliedOn).** `srvRestM_floor` plus the step from `a` to `i = a + 1`: with `E.lg`, the
+     anchors lent out of `srvLtAt` (`srvLtAt_lend`), the last one's certificate (`ltOwn_facts`, `ltCert_domAt`, its later
+     stripped: `ltDomAt` is timeless) and the domain at `i` (the committed prefix through `i` is `A`,
+     `srvRLogLb_prefix`; `srvLtAt`'s live set is `A`'s table; `pre = []`, `srvKVInvs_pre`). The handle `ltPsiPin` from
+     `isServerM_ltPinR` (moved from `SnapApplyOpts` to `AppliedOn`). Used at the 4 deposit sites (`EtcdServer__apply`
+     conf change, `EtcdServer__applyEntryNormal` ×3).
+  4. **Allocation.** `ltMarkIf_init` (BuildAlloc): `NewLessor`'s first anchor's lower bound and its `ltPsi`
+     certificate give the mark. `srvIndices_alloc`/`srvIndices_allocM` take `ltAncLb (mvccLeases E.γ) [(0, ai0, [])]`
+     (the certificate is `ltPsi_start`), `srvIndices_allocR` that at `ai0 + |A|` with `D` and its `ltPsi`; the callers
+     (`NewServer`, `NewServerLent`, `NewServerR`) take the lower bound from `NewLessor`'s `ltOwn` (`ltOwn_facts`).
+  5. **Left: the snapshot jump (`ApplyAllSnap`).** `srvLtAt` after the restore only bounds the last anchor (`≤ i`);
+     the step needs it at `i` (or the mark there). Plan: `srvSnapAppliedG` gains `ltMarkIf E' γr sv.Index` (persistent),
+     made in `SnapApplyPost` from `Recover`'s post (`ltOwn (ans ++ [(j, ai0 + |A'|, D)])`, `ltOwn_facts`) and the
+     certificate `HLc` the caller passed (`applySnapshot`, `ltCertAt` at `ai0 + |A'|`: `ltCert_domAt`, `ltMark_init`);
+     the jump's wand then ignores the old mark. Then `ltMark_of_applied`.

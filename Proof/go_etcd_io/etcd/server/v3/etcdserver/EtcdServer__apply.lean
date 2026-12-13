@@ -128,7 +128,7 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
       Hpe.2.2.1 (by rw [crevOf_snoc_nonNormal γr.kv _ m (by rw [h1]; decide)]; exact Hpe.2.2.2.2) $$ Hka
     -- (#90 S7b, pg35) T3′'s floor at `m.index`: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`
     imod applied_predepositM s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _) _
-      $$ Hainv Hao Hlog HkL Hcq Hnf with ⟨Hpre, Hcq⟩
+      $$ Hainv Hao Hlog HkL Hcq Hnf Hmk with ⟨Hpre, Hcq, HRSw⟩
     ihave HRS := HRSw $$ Hcq
     -- (E3u) the auth state at the log through `m.index` published, for the applied index
     imod srvApplyKVOn_appliedPub s E ρ.wait xj saj γa hM γr _ m.index
@@ -1053,10 +1053,13 @@ theorem EtcdServer.apply.wp_proofOn
           rw [← ccRest_restLeasesWith]
           iframe HRS HLt HGI HRq
           ipureintro; exact Hfbt
-        icases srvRestM_floor E γr (A ++ ms.take (sint.nat j) ++ [m]) m.index
+        -- (B9) and LT's mark's step at `m.index` (`srvRestM_floorLt`)
+        ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
+        ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ Hsrv0
+        imod srvRestM_floorLt E γr (A ++ ms.take (sint.nat j) ++ [m]) aw m.index
             (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega)
-          $$ [HRS HlbJ] with ⟨Hcq, #Hnf, HRSw⟩
-        · iframe HRS HlbJ
+            (by word) hpreK
+          $$ HRS HlbJ HltP with ⟨Hcq, #Hnf, Hmk⟩
         cc_kv_appliedOn
         ihave HRS : srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
         · rw [srvRestRM_past E γr rp _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)]

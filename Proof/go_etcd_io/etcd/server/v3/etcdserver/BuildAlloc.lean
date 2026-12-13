@@ -325,6 +325,25 @@ theorem kvCertInv_alloc (γs : ServerRaftNames) (γk : KVNames) (E : CoPset)
   intro n l hn
   simp at hn
 
+open Iris.ProofMode in
+/-- (#90 LT, B9; ledger Session 32) **LT's mark at the start** (`appliedFloor_init`'s, for `srvIndices_alloc(M|R)`):
+`NewLessor`'s first anchor `(0, a0, D)` at the index `a`, its lower bound and its certificate (`ltPsi`), by the
+cluster. -/
+theorem ltMarkIf_init (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (a0 : Nat) (D : List w64)
+    (ha : a0 = uint.nat a) (h0 : uint.nat γr.raft.ai0 ≤ uint.nat a) :
+    lease.ltAncLb (GF := GF) (mvcc.api.mvccLeases E.γ) [(0, a0, D)] ∗ ltPsi γr (a0, D) ⊢ ltMarkIf E γr a := by
+  cases h : E.lg
+  · rw [ltMarkIf_off E γr a h]
+    iintro -
+    itrivial
+  · rw [ltMarkIf_on E γr a h]
+    iintro ⟨#Hlb, #Hp⟩
+    iapply ltMark_init _ γr a [(0, a0, D)] (0, a0, D) rfl ha h0
+    iframe Hlb
+    iunfold ltPsi at Hp
+    iunfold ltDomAt
+    iexact Hp
+
 /-- **The indices' invariants at index `0`** (the server's start index `0`): from the three
 atomics at `0` (the zero fields of the `EtcdServer` literal), the indices' fresh authorities, the
 applied logs' empty map, the pending flag, the store's certificate of the start log and the empty
@@ -337,16 +356,21 @@ theorem srvIndices_alloc (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : C
       sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) (W64 0) -∗
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
-      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ={Ec}=∗
+      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗
+      lease.ltAncLb (mvcc.api.mvccLeases E.γ) [(0, uint.nat γr.raft.ai0, ([] : List w64))] ={Ec}=∗
       srvAppliedInv s E γr ∗ srvAppliedOwn γr (W64 0) ∗ appliedLogAt γr (W64 0) γr.kv.log0 ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
-  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL Hcl
+  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL Hcl #HlLb
   have h0 : uint.nat (W64 0) = 0 := rfl
   -- (#90 S7b, pg34) T3′'s floor at `0`: the empty log claims `0`
   ihave Hfl := appliedFloor_init E γr (W64 0) c [] (by rw [hai]; simp) (by simp)
     (by have := kvClaim_le_length γr.kv [] (by simp); simp at this; word) $$ [Hcl]
   · iframe Hcl HL
+    -- (#90 LT, B9) LT's mark at `0`: `NewLessor`'s first anchor, no lease at the start (`ltPsi_start`)
+    iapply ltMarkIf_init E γr (W64 0) (uint.nat γr.raft.ai0) [] (by rw [hai]) (by simp [hai])
+    iframe HlLb
+    iapply ltPsi_start
   icases buildMonoNatHalves γr.applied 0 $$ Hap with ⟨Hap1, Hap2⟩
   icases buildMonoNatHalves γr.committed 0 $$ Hcm with ⟨Hcm1, Hcm2⟩
   icases buildGhostVarHalves γr.pend false $$ Hpend with ⟨Hp1, Hp2⟩

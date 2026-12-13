@@ -256,6 +256,11 @@ instance lessorPinAll_persistent (γl : GName) (lp : Loc) (γga γcl : GName) (�
     Persistent (lessorPinAll (GF := GF) γl lp γga γcl γr) := by
   unfold lessorPinAll; infer_instance
 
+omit package_sem in
+instance lessorPinAll_timeless (γl : GName) (lp : Loc) (γga γcl : GName) (γr : LessorRdNames) :
+    Timeless (lessorPinAll (GF := GF) γl lp γga γcl γr) := by
+  unfold lessorPinAll; infer_instance
+
 /-- The lessor of `γl` is at `lp`, its grant guard named `γga`, its closers' map `γcl`
 (persistent). -/
 def lessorPinG (γl : GName) (lp : Loc) (γga γcl : GName) : IProp GF :=
@@ -280,6 +285,11 @@ def lessorPinT (γl : GName) (γt : LessorTimeNames) : IProp GF :=
 instance lessorPinT_persistent (γl : GName) (γt : LessorTimeNames) :
     Persistent (lessorPinT (GF := GF) γl γt) := by
   unfold lessorPinT; infer_instance
+
+omit package_sem in
+instance lessorPinT_timeless (γl : GName) (γt : LessorTimeNames) :
+    Timeless (lessorPinT (GF := GF) γl γt) := by
+  unfold lessorPinT lessorPinR; infer_instance
 
 end defsHF
 
@@ -1162,6 +1172,10 @@ def ltAncLb (γl : GName) (ans : List LtAnc) : IProp GF :=
   iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ monoListLbOwn γt.an ans)
 
 instance ltAncLb_persistent (γl : GName) (ans : List LtAnc) : Persistent (ltAncLb (GF := GF) γl ans) := by
+  unfold ltAncLb; infer_instance
+
+omit package_sem in
+instance ltAncLb_timeless (γl : GName) (ans : List LtAnc) : Timeless (ltAncLb (GF := GF) γl ans) := by
   unfold ltAncLb; infer_instance
 
 /-- (LT step 3, keepers) **A snapshot with the last one's domain keeps the tie** (`hist_append_set`'s `Attach`/`Detach`,

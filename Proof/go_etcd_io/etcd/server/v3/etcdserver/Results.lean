@@ -2408,14 +2408,16 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The applied index's deposit in the auth mode** (the auth plan's E3i, `AppliedOn.lean`): the
 apply thread deposits the log after the next entry, the mode's model of the committed raft log; (#90 S7b, pg35)
-with its quarter of the claim ghost at `c` and T3′'s floor at `v'` (`claimFloor`), the quarter given back. -/
+with its quarter of the claim ghost at `c` and T3′'s floor at `v'` (`claimFloor`), the quarter given back; (#90 LT, B9)
+LT's mark moved from `v` to `v'` by the step given (`srvRestM_floorLt`'s), its rest `R` given back. -/
 theorem server_applied_predeposit_on (s : Loc) (E : EtcdGrove.apply.AEnv GF)
     (γr : ReadNames) (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1)
-    (hp : L₀ <+: L) (c : w64) :
+    (hp : L₀ <+: L) (c : w64) (R : IProp GF) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAtM γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c ={⊤}=∗
-      srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c :=
-  applied_predepositM s E γr v v' L₀ L hv hp c
+      kvLogAtM γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c -∗
+      (ltMarkIf E γr v -∗ ltMarkIf E γr v' ∗ R) ={⊤}=∗
+      srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ R :=
+  applied_predepositM s E γr v v' L₀ L hv hp c R
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]

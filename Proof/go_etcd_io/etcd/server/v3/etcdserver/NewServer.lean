@@ -1864,11 +1864,15 @@ theorem NewServer.wp_proofGAtA_keeps
   -- (#90 S7b, pg34) T3′'s floor's `¼` of `γcl`, split off the apply thread's half (`loadLeaseClaim`'s), for the
   -- applied index's invariant (`appliedFloor`)
   icases (dghostVar_quarters _ _).2 $$ HclA with ⟨HclA, HclF⟩
+  -- (#90 LT, B9) LT's mark's anchor at the start: the lower bound of `NewLessor`'s first anchor
+  icases lease.ltOwn_facts _ _ $$ Hlanc with ⟨Hlanc, #HlLb0, -, -⟩
+  ihave #HlLb : lease.ltAncLb (GF := GF) (mvcc.api.mvccLeases γm) [(0, uint.nat ρ.rd.raft.ai0, ([] : List w64))] $$ []
+  · rw [Hγl]; iexact HlLb0
   -- the indices
   imod (srvIndices_allocM true s
       ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEvL ρ.rd, RevokeEv := srvRevokeEv ρ.rd, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) ρ.rd ⊤
       (by rw [HρRaft]) (srvClaimM ρ.rd []))
-    $$ [appliedIndex] [committedIndex] [term] Hap Hcm Hlogs Hpend [] Hrlb [] HclF
+    $$ [appliedIndex] [committedIndex] [term] Hap Hcm Hlogs Hpend [] Hrlb [] HclF HlLb
     with ⟨#Hai, Haown, #Hal0, #Hcmi, Hcmown, #Hti⟩
   · iapply hU64; iexact appliedIndex
   · iapply hU64; iexact committedIndex

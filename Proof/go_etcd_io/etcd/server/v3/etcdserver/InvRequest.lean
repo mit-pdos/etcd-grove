@@ -3639,6 +3639,9 @@ def ltDomAt (γr : ReadNames) (i : Nat) (D : List w64) : IProp GF :=
 instance ltDomAt_persistent (γr : ReadNames) (i : Nat) (D : List w64) : Persistent (ltDomAt (GF := GF) γr i D) := by
   unfold ltDomAt; infer_instance
 
+instance ltDomAt_timeless (γr : ReadNames) (i : Nat) (D : List w64) : Timeless (ltDomAt (GF := GF) γr i D) := by
+  unfold ltDomAt; infer_instance
+
 /-- (#90 keepAliveOnce LT, B9; `/shared/tmp/lease-lt-design.md`, ledger Sessions 11, 30, 31) **LT's mark at the index
 `a`** (persistent): a lower bound `ans` of the lessor `γl`'s anchors, its last anchor `x` after the start and at most
 `a`, and the lease domain `x.D` constant over the committed prefixes after the start through `[x.a, a]`. -/
@@ -3651,6 +3654,9 @@ def ltMark (γl : GName) (γr : ReadNames) (a : w64) : IProp GF :=
 
 instance ltMark_persistent (γl : GName) (γr : ReadNames) (a : w64) : Persistent (ltMark (GF := GF) γl γr a) := by
   unfold ltMark; infer_instance
+
+instance ltMark_timeless (γl : GName) (γr : ReadNames) (a : w64) : Timeless (ltMark (GF := GF) γl γr a) := by
+  unfold ltMark lease.ltAncLb lease.lessorPinT lease.lessorPinR lease.lessorPinAll; infer_instance
 
 /-- (B9) **The mark at its first anchor** (the allocation: `NewLessor`'s anchor `x` at the index `a` itself). -/
 theorem ltMark_init (γl : GName) (γr : ReadNames) (a : w64) (ans : List lease.LtAnc) (x : lease.LtAnc)
@@ -3752,6 +3758,46 @@ theorem ltMark_lend (γl : GName) (γr : ReadNames) (a am' : w64) (R : IProp GF)
   iframe Hm'
   iapply Hw $$ Ho
 
+/-- (B9; ledger Session 32) **LT's mark of the server's lessor, in a cluster that grants leases** (`True` in one that
+grants none: no lease to keep alive, and its anchors' domains are all empty, which the mark need not carry). -/
+def ltMarkIf (E : apply.AEnv GF) (γr : ReadNames) (a : w64) : IProp GF :=
+  if E.lg then ltMark (mvcc.api.mvccLeases E.γ) γr a else iprop(True)
+
+instance ltMarkIf_persistent (E : apply.AEnv GF) (γr : ReadNames) (a : w64) :
+    Persistent (ltMarkIf (GF := GF) E γr a) := by
+  unfold ltMarkIf; split <;> infer_instance
+
+instance ltMarkIf_timeless (E : apply.AEnv GF) (γr : ReadNames) (a : w64) :
+    Timeless (ltMarkIf (GF := GF) E γr a) := by
+  unfold ltMarkIf; split <;> infer_instance
+
+theorem ltMarkIf_off (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (h : E.lg = false) :
+    ltMarkIf (GF := GF) E γr a = iprop(True) := by
+  unfold ltMarkIf; rw [h]; rfl
+
+theorem ltMarkIf_on (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (h : E.lg = true) :
+    ltMarkIf (GF := GF) E γr a = ltMark (mvcc.api.mvccLeases E.γ) γr a := by
+  unfold ltMarkIf; rw [h]; rfl
+
+/-- (B9; ledger Session 32) **`ltLend` in a cluster that grants leases**, `R` alone in one that grants none. -/
+def ltLendIf (E : apply.AEnv GF) (γr : ReadNames) (a am' : w64) (R : IProp GF) : IProp GF :=
+  if E.lg then ltLend (mvcc.api.mvccLeases E.γ) γr a am' R else R
+
+theorem ltLendIf_on (E : apply.AEnv GF) (γr : ReadNames) (a am' : w64) (R : IProp GF) (h : E.lg = true) :
+    ltLendIf (GF := GF) E γr a am' R = ltLend (mvcc.api.mvccLeases E.γ) γr a am' R := by
+  unfold ltLendIf; rw [h]; rfl
+
+/-- (B9) **The mark moved with its lent inputs, by the cluster** (`ltMark_lend`). -/
+theorem ltMarkIf_lend (E : apply.AEnv GF) (γr : ReadNames) (a am' : w64) (R : IProp GF) :
+    ltMarkIf (GF := GF) E γr a ∗ ltLendIf E γr a am' R ⊢ ltMarkIf E γr am' ∗ R := by
+  unfold ltMarkIf ltLendIf
+  cases h : E.lg
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨-, HR⟩
+    iframe HR
+  · simp only [↓reduceIte]
+    exact ltMark_lend _ γr a am' R
+
 /-- **T3′'s floor in the applied index's invariant** (#90, the promise ghost's S7b, pg34; ledger "2026-12-11 pg33
 (S7b)", "2026-12-11 pg34 (S7b)"): a quarter of the claim ghost `E.γcl` at the claim `c` (the claim invariant
 `srvLeaseClaimInv` holds `½`, the apply thread `¼`, `apply.claimHalf`) and the floor `claimFloor γr af c` at an
@@ -3770,16 +3816,16 @@ image's applied index, its claim `loadLeaseClaim`'s), and `EtcdServer.ApplyLease
 def appliedFloor (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) : IProp GF :=
   iprop(∃ af c : w64, dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ claimFloor γr af c ∗
     ⌜uint.Z a ≤ uint.Z af ∧ (p = true → uint.Z a + 1 ≤ uint.Z af)⌝ ∗
-    ∃ am : w64, ltMark (mvcc.api.mvccLeases E.γ) γr am ∗ ⌜uint.Z am = uint.Z a + (if p then 1 else 0)⌝)
+    ∃ am : w64, ltMarkIf E γr am ∗ ⌜uint.Z am = uint.Z a + (if p then 1 else 0)⌝)
 
 instance appliedFloor_timeless (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) :
     Timeless (appliedFloor (GF := GF) E γr a p) := by
-  unfold appliedFloor claimFloor ltMark lease.ltAncLb; infer_instance
+  unfold appliedFloor claimFloor; infer_instance
 
 /-- (B9) **LT's mark from the floor** (persistent): the mark at the ghost index, or one past it while deposited. -/
 theorem appliedFloor_mark (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) :
     appliedFloor (GF := GF) E γr a p ⊢ appliedFloor E γr a p ∗
-      ∃ am : w64, ltMark (mvcc.api.mvccLeases E.γ) γr am ∗ ⌜uint.Z am = uint.Z a + (if p then 1 else 0)⌝ := by
+      ∃ am : w64, ltMarkIf E γr am ∗ ⌜uint.Z am = uint.Z a + (if p then 1 else 0)⌝ := by
   iintro Hf
   iunfold appliedFloor at Hf
   icases Hf with ⟨%af, %c, Hc, #Hfl, %hf, %am, #Hm, %ham⟩
@@ -3794,12 +3840,13 @@ theorem appliedFloor_mark (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : B
 
 /-- **The floor set at a new index** (`applied_predepositM`, `applied_jumpM`): with the apply thread's `¼` of
 `γcl` at `c` and the floor at `af`, which bounds the new `a'`. (B9) And the mark moved from `a` to `am'` (`a' + 1` if
-deposited, else `a'`) with the lent inputs (`ltLend`), the rest `R` given back. -/
+deposited, else `a'`) by the step `Hst` (`applied_predepositM`: the lent inputs, `ltMarkIf_lend`; `applied_jumpM`: the
+restored lessor's mark), the rest `R` given back. -/
 theorem appliedFloor_set (E : apply.AEnv GF) (γr : ReadNames) (a a' af c am' : w64) (p' : Bool) (R : IProp GF)
     (h : uint.Z a' ≤ uint.Z af ∧ (p' = true → uint.Z a' + 1 ≤ uint.Z af))
     (hm : uint.Z am' = uint.Z a' + (if p' then 1 else 0)) :
     appliedFloor (GF := GF) E γr a false ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ claimFloor γr af c ∗
-      ltLend (mvcc.api.mvccLeases E.γ) γr a am' R ⊢
+      (ltMarkIf E γr a -∗ ltMarkIf E γr am' ∗ R) ⊢
       appliedFloor E γr a' p' ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ R := by
   iintro ⟨Hf, Hc, #Hn, Hl⟩
   iunfold appliedFloor at Hf
@@ -3810,8 +3857,7 @@ theorem appliedFloor_set (E : apply.AEnv GF) (γr : ReadNames) (a a' af c am' : 
   subst hama
   ihave %Heq := dghostVar_agree E.γcl c0 _ c _ $$ Hc0 Hc
   subst Heq
-  icases ltMark_lend _ γr am am' R $$ [Hl] with ⟨#Hm', HR⟩
-  · iframe Hm Hl
+  icases Hl $$ Hm with ⟨#Hm', HR⟩
   iframe Hc HR
   iunfold appliedFloor
   iexists af, c0
@@ -3870,7 +3916,7 @@ theorem appliedFloor_init (E : apply.AEnv GF) (γr : ReadNames) (a c : w64) (A :
     (ha : uint.Z a = uint.Z γr.raft.ai0 + A.length) (hs : A.length < 2 ^ 64)
     (hc : uint.Z (kvClaim γr.kv A) ≤ uint.Z c) :
     dghostVar (GF := GF) E.γcl (DFrac.own (1 : Qp).half.half) c ∗ srvRLogLb γr.raft A ∗
-      ltMark (mvcc.api.mvccLeases E.γ) γr a ⊢
+      ltMarkIf E γr a ⊢
       appliedFloor E γr a false := by
   iintro ⟨Hc, #HA, #Hm⟩
   iunfold appliedFloor

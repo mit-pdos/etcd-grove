@@ -89,12 +89,12 @@ theorem kvLogsPubM_insert (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mv
 /-- **The log after the next entry, deposited ahead, in the mode** (`applied_predeposit`'s
 counterpart): the apply thread deposits a log `L` extending its current one as the log applied
 through `v' = v + 1`, `L` the mode's model of the committed raft log through `v'`. (B9) LT's mark moved to `v'`
-with the lent inputs (`ltLend`), the rest `R` given back. -/
+by the step given (`srvRestM_floorLt`'s), the rest `R` given back. -/
 theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) (c : w64) (R : IProp GF) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
       kvLogAtM γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c -∗
-      ltLend (mvcc.api.mvccLeases E.γ) γr v v' R ={⊤}=∗
+      (ltMarkIf E γr v -∗ ltMarkIf E γr v' ∗ R) ={⊤}=∗
       srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ R := by
   iintro #Hinv Hown #HL₀ #HkA Hcl #Hnf Hlt
   iunfold srvAppliedInvM at Hinv
@@ -155,14 +155,14 @@ theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
 /-- **The ghost applied index jumps, in the mode** (`applied_jump`'s counterpart, a snapshot's
 install): with the auth state at `i` published (`appliedPubM`: with auth on, the state after the
 image's log, `srvApplyKVOn_appliedPub`), the apply thread raises the ghost index to `i` and
-publishes `L`, the mode's KV model of the committed log through `i`. (B9) LT's mark moved to `i` with the lent
-inputs (`ltLend`: the restored lessor's anchor at `i`), the rest `R` given back. -/
+publishes `L`, the mode's KV model of the committed log through `i`. (B9) LT's mark moved to `i` by the step given
+(the restored lessor's anchor at `i`), the rest `R` given back. -/
 theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
     (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) (c : w64) (R : IProp GF) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
       kvLogAtM γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM E γr i -∗
       dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr i c -∗
-      ltLend (mvcc.api.mvccLeases E.γ) γr a i R ={⊤}=∗
+      (ltMarkIf E γr a -∗ ltMarkIf E γr i ∗ R) ={⊤}=∗
       srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L ∗
         dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ R := by
   iintro #Hinv Hown #HL₀ #HkA #HcL #Hpub Hcl #Hnf Hlt
@@ -232,7 +232,8 @@ theorem ltCert_domAt (γl : GName) (γr : ReadNames) (x : lease.LtAnc) :
     lease.ltPsiPin (GF := GF) γl (ltPsi γr) ∗ lease.ltCert γl x ⊢ ▷ ltDomAt γr x.2.1 x.2.2 := by
   iintro ⟨#Hpin, #Hc⟩
   iunfold lease.ltPsiPin at Hpin
-  iunfold lease.ltCert lease.ltCertAt at Hc
+  iunfold lease.ltCert at Hc
+  iunfold lease.ltCertAt at Hc
   icases Hpin with ⟨%γt, #Hp, #Hs⟩
   icases Hc with ⟨%γt', %Ψ, #Hp', #Hs', #HΨ⟩
   ihave %Eq := lease.lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
@@ -269,6 +270,113 @@ theorem srvRestM_floor (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
   iintro Hq
   iunfold srvRestM
   iframe HB
+  iunfold apply.claimHalf
+  iframe Hq Hck Hpk Hok Hle
+
+open Iris.ProofMode in
+/-- (B9; ledger Session 32) **The apply thread's anchors lent** (`srvRestM_floorLt`): in a cluster that grants leases,
+`srvLtAt`'s `ltOwn`, its last anchor's domain the live set `L` and its index at most the applied index, and the rest
+back for it. -/
+theorem srvLtAt_lend (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (L : List w64) (h : E.lg = true) :
+    srvLtAt (GF := GF) E γr A L ⊢ ∃ (ans : List lease.LtAnc) (x : lease.LtAnc),
+      lease.ltOwn (mvcc.api.mvccLeases E.γ) ans ∗
+      ⌜ans.getLast? = some x ∧ (∀ id, id ∈ x.2.2 ↔ id ∈ L) ∧ x.2.1 ≤ uint.nat γr.raft.ai0 + A.length⌝ ∗
+      (lease.ltOwn (mvcc.api.mvccLeases E.γ) ans -∗ srvLtAt E γr A L) := by
+  unfold srvLtAt apply.ltAnc
+  dsimp only
+  simp only [h, ↓reduceIte, Bool.false_eq_true]
+  iintro ⟨%ans, %x, H, %hx⟩
+  iexists ans, x
+  iframe H
+  isplitr
+  · ipureintro; exact hx
+  iintro H
+  iexists ans, x
+  iframe H
+  ipureintro; exact hx
+
+open Iris.ProofMode in
+/-- (B9; ledger Session 32) The server's raft prefix is empty (`srvKVInvs`'s). -/
+theorem srvKVInvs_pre (E : apply.AEnv GF) (γr : ReadNames) : srvKVInvs (GF := GF) E γr ⊢ ⌜γr.raft.pre = []⌝ := by
+  iintro #H
+  iunfold srvKVInvs at H
+  icases H with ⟨-, -, -, -, -, -, -, %h, -⟩
+  ipureintro; exact h.2.1
+
+open Iris.ProofMode in
+/-- (B9; ledger Session 32) **The floor and LT's mark step at the next index** (`srvRestM_floor`'s, for
+`applied_predepositM`): the applied log `A` through `i = a + 1`, committed; the apply thread's `¼` lent, T3′'s floor
+at `i`, and the mark's step from `a` to `i`: in a cluster that grants leases, the anchors lent out of `srvLtAt`, the
+last one's certificate (`ltCert_domAt`, the lessor's handle `ltPsiPin`) and its domain at `i`, which is `A`'s table
+(`srvLtAt`'s live set; the committed prefix through `i` is `A`, `pre = []`). -/
+theorem srvRestM_floorLt (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (a i : w64)
+    (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) (ha : uint.nat i = uint.nat a + 1)
+    (hpre : γr.raft.pre = []) :
+    ⊢ srvRestM (GF := GF) E γr A -∗ srvRLogLb γr.raft A -∗ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi γr) -∗
+      |={⊤}=> dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A) ∗ claimFloor γr i (srvClaimM γr A) ∗
+        (ltMarkIf E γr a -∗ ltMarkIf E γr i ∗
+          (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A) -∗ srvRestM E γr A)) := by
+  have hs : A.length < 2 ^ 64 := by
+    have h2 : uint.Z γr.raft.ai0 ≥ 0 := by word
+    have h3 : uint.Z i < 2 ^ 64 := by word
+    omega
+  have hin : uint.nat i = uint.nat γr.raft.ai0 + A.length := by word
+  iintro HR #HA #Hpin
+  cases hlg : E.lg
+  · icases srvRestM_floor E γr A i hi $$ [HR HA] with ⟨Hq, #Hnf, HRw⟩
+    · iframe HR HA
+    imodintro
+    iframe Hq Hnf
+    iintro -
+    iframe HRw
+    rw [ltMarkIf_off E γr i hlg]
+    itrivial
+  iunfold srvRestM at HR
+  icases HR with ⟨HB, Hch⟩
+  ihave ⟨HAt, HU, HLa⟩ := (srvRestMB_eq_at E γr A).1 $$ HB
+  icases srvLtAt_lend E γr A _ hlg $$ HLa with ⟨%ans, %x, Ho, %hx, HLw⟩
+  obtain ⟨hlast, hxD, hxa⟩ := hx
+  icases lease.ltOwn_facts _ ans $$ Ho with ⟨Ho, -, -, #Hcs⟩
+  ihave #Hcx := BigSepL.bigSepL_mem (Φ := fun x => lease.ltCert (mvcc.api.mvccLeases E.γ) x)
+    (List.mem_of_getLast? hlast) $$ Hcs
+  ihave Hdx := ltCert_domAt _ γr x $$ [Hpin Hcx]
+  · iframe Hpin Hcx
+  icases Hdx with >#Hdx
+  ihave #Hend : ltDomAt γr (uint.nat i) x.2.2 $$ []
+  · iunfold ltDomAt
+    imodintro
+    iintro %P #HP %hP
+    ihave %Hpf := srvRLogLb_prefix γr.raft P A $$ [$HP $HA]
+    have hl : P.length = A.length := by omega
+    have hPA : P = A := by
+      rcases Hpf with h | h
+      · exact h.eq_of_length hl
+      · exact (h.eq_of_length hl.symm).symm
+    subst hPA
+    ipureintro
+    intro id
+    rw [hxD id, appliedTableM_true, hpre, List.nil_append]
+  iunfold apply.claimHalf at Hch
+  icases Hch with ⟨Hq, Hck, Hpk, Hok, Hle⟩
+  imodintro
+  iframe Hq
+  isplitr
+  · iapply claimFloor_of_log γr i (srvClaimM γr A) A hi hs (by unfold srvClaimM; exact Int.le_refl _) $$ HA
+  iintro #Hm
+  iapply ltMarkIf_lend E γr a i _
+  iframe Hm
+  rw [ltLendIf_on E γr a i _ hlg]
+  iunfold ltLend
+  iexists ans, x
+  iframe Ho Hdx Hend
+  isplitr
+  · ipureintro; exact ⟨hlast, by omega, Or.inl ha⟩
+  iintro Ho Hq
+  iunfold srvRestM
+  isplitl [HAt HU HLw Ho]
+  · iapply (srvRestMB_eq_at E γr A).2
+    iframe HAt HU
+    iapply HLw $$ Ho
   iunfold apply.claimHalf
   iframe Hq Hck Hpk Hok Hle
 
@@ -313,6 +421,31 @@ instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF) :
     Persistent (isServerM s γ ci TM E ρ γr Pf) := by
   unfold isServerM; infer_instance
+
+open Iris.ProofMode in
+/-- (#90 LT, Part 14) **The lessor's certificate handle** (`srvFieldsAtM_ltPin`; moved from `SnapApplyOpts`, ledger Session 32). -/
+theorem isServerM_ltPin (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi ρ.rd) := by
+  iintro #H
+  iunfold isServerM at H
+  icases H with ⟨-, -, -, #Hv, -⟩
+  icases Hv with ⟨%v, #Hf⟩
+  iapply srvFieldsAtM_ltPin
+  iexact Hf
+
+open Iris.ProofMode in
+/-- (#90 LT, ledger Session 29) **`isServerM_ltPin` at the server's read names** (`isServerM`'s `ρ.rd = γr`). -/
+theorem isServerM_ltPinR (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi γr) := by
+  iintro #H
+  ihave #H2 := H
+  iunfold isServerM at H2
+  icases H2 with ⟨%h, -⟩
+  subst h
+  iapply isServerM_ltPin
+  iexact H
 
 /-- (no-mode N3 m5a) **A server runs with auth on.** -/
 theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)

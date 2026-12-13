@@ -277,16 +277,21 @@ theorem srvIndices_allocM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
       srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ appliedPubM E γr (W64 0) -∗
-      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ={Ec}=∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗
+      lease.ltAncLb (mvcc.api.mvccLeases E.γ) [(0, uint.nat γr.raft.ai0, ([] : List w64))] ={Ec}=∗
       srvAppliedInvM s E γr ∗ srvAppliedOwn γr (W64 0) ∗ appliedLogAt γr (W64 0) γr.kv.log0 ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
-  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub0 Hcl
+  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub0 Hcl #HlLb
   have h0 : uint.nat (W64 0) = 0 := rfl
   -- (#90 S7b, pg34) T3′'s floor at `0`: the empty log claims `0`
   ihave Hfl := appliedFloor_init E γr (W64 0) c [] (by rw [hai]; simp) (by simp)
     (by have := kvClaim_le_length γr.kv [] (by simp); simp at this; word) $$ [Hcl]
   · iframe Hcl HL
+    -- (#90 LT, B9) LT's mark at `0`: `NewLessor`'s first anchor, no lease at the start (`ltPsi_start`)
+    iapply ltMarkIf_init E γr (W64 0) (uint.nat γr.raft.ai0) [] (by rw [hai]) (by simp [hai])
+    iframe HlLb
+    iapply ltPsi_start
   icases buildMonoNatHalves γr.applied 0 $$ Hap with ⟨Hap1, Hap2⟩
   icases buildMonoNatHalves γr.committed 0 $$ Hcm with ⟨Hcm1, Hcm2⟩
   icases buildGhostVarHalves γr.pend false $$ Hpend with ⟨Hp1, Hp2⟩

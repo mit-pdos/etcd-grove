@@ -760,24 +760,30 @@ atomic fields still `0`: `run` sets them, and the invariant asks only `v ≤ a`)
 state at `i` published (`appliedPubM`, `appliedPubM_restart`), as `srvIndices_allocM`'s at `0`. -/
 theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : CoPset)
     (A : List EntryModel) (i : w64) (hai : γr.raft.ai0 = W64 0) (hi : uint.Z i = A.length) (c : w64)
-    (hc : uint.Z (kvClaim γr.kv A) ≤ uint.Z c) :
+    (hc : uint.Z (kvClaim γr.kv A) ≤ uint.Z c) (D : List w64) :
     ⊢ sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvCommittedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) (W64 0) -∗
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
       srvApi.kvLogLb E.γs (kvModel γr.kv A) -∗ srvRLogLb γr.raft A -∗ appliedPubM E γr i -∗
-      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ={Ec}=∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗
+      lease.ltAncLb (mvcc.api.mvccLeases E.γ) [(0, uint.nat γr.raft.ai0 + A.length, D)] -∗
+      ltPsi γr (uint.nat γr.raft.ai0 + A.length, D) ={Ec}=∗
       srvAppliedInvM s E γr ∗ srvAppliedOwn γr i ∗ appliedLogAt γr i (kvModel γr.kv A) ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
-  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub Hcl
+  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub Hcl #HlLb #HlPs
   have h0 : uint.nat (W64 0) = 0 := rfl
   -- (#90 S7b, pg34) T3′'s floor at the image's `i`: its log `A` claims at most `loadLeaseClaim`'s `c`
   have hAs : A.length < 2 ^ 64 := by have := uint_nat_eq i; word
   ihave Hfl := appliedFloor_init E γr i c A
     (by rw [hai, hi]; have h00 : uint.Z (W64 0) = 0 := rfl; omega) hAs hc $$ [Hcl]
   · iframe Hcl HL
+    -- (#90 LT, B9) LT's mark at `i`: `NewLessor`'s first anchor, at the image's index, its certificate
+    have hai' : uint.nat γr.raft.ai0 = 0 := by rw [hai]; rfl
+    iapply ltMarkIf_init E γr i (uint.nat γr.raft.ai0 + A.length) D (by rw [hai']; word) (by rw [hai']; omega)
+    iframe HlLb HlPs
   imod (mono_nat_own_update (uint.nat i) (Nat.zero_le _)) $$ Hap with ⟨Hap, -⟩
   icases buildMonoNatHalves γr.applied (uint.nat i) $$ Hap with ⟨Hap1, Hap2⟩
   icases buildMonoNatHalves γr.committed 0 $$ Hcm with ⟨Hcm1, Hcm2⟩

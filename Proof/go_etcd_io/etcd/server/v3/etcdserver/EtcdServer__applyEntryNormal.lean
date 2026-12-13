@@ -496,10 +496,12 @@ local macro "tail_on" sa':term:max lt':term:max hidS:term:max : tactic => `(tact
   · iunfold srvRestM
     rw [srvClaimM_snoc_req γr A m rq Htyp hdata hdec hv, srvClaimM_true]
     iframe HRS Hclh
-  icases srvRestM_floor E γr (A ++ [m]) m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega) $$ [HRS HAm] with ⟨Hcq, #Hnf, HRSw⟩
-  · iframe HRS HAm
+  ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
+  ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ HsrvL
+  imod srvRestM_floorLt E γr (A ++ [m]) v m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega)
+    (by word) hpreK $$ HRS HAm HltP with ⟨Hcq, #Hnf, Hmk⟩
   imod applied_predepositM s E γr v m.index x.log x'.log Hvi
-    (applyStep_prefix rq true x x' out Hstep0.1) (srvClaimM γr (A ++ [m])) $$ Hainv Hao HLv HkL Hcq Hnf with ⟨Hpre, Hcq⟩
+    (applyStep_prefix rq true x x' out Hstep0.1) (srvClaimM γr (A ++ [m])) $$ Hainv Hao HLv HkL Hcq Hnf Hmk with ⟨Hpre, Hcq, HRSw⟩
   ihave HRS := HRSw $$ Hcq
   icases srvAppliedPre_log γr v m.index x'.log $$ Hpre with ⟨Hpre, #HLpre⟩
   ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
@@ -1574,11 +1576,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         · iunfold srvRestM
           rw [srvClaimM_snoc_req γr A m rq Htyp hdata hdec hv, srvClaimM_true]
           iframe HRS Hclh
-        icases srvRestM_floor E γr (A ++ [m]) m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega) $$ [HRS HAm] with ⟨Hcq, #Hnf, HRSw⟩
-        · iframe HRS HAm
+        ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
+        ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ HsrvL
+        imod srvRestM_floorLt E γr (A ++ [m]) v m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega)
+          (by word) hpreK $$ HRS HAm HltP with ⟨Hcq, #Hnf, Hmk⟩
         imod applied_predepositM s E γr v m.index x.log x'.log Hvi
-          (applyStepCl_prefix _ rq true x x' out Hstep0.1) (srvClaimM γr (A ++ [m])) $$ Hainv Hao HLv HkL Hcq Hnf
-          with ⟨Hpre, Hcq⟩
+          (applyStepCl_prefix _ rq true x x' out Hstep0.1) (srvClaimM γr (A ++ [m])) $$ Hainv Hao HLv HkL Hcq Hnf Hmk
+          with ⟨Hpre, Hcq, HRSw⟩
         ihave HRS := HRSw $$ Hcq
         icases srvAppliedPre_log γr v m.index x'.log $$ Hpre with ⟨Hpre, #HLpre⟩
         ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
@@ -1741,10 +1745,12 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         iunfold srvRestM
         rw [srvClaimM_snoc_noop γr A m (Or.inl hnil), srvClaimM_true]
         iframe HRS Hclh
-      icases srvRestM_floor E γr (A ++ [m]) m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega) $$ [HRS HAm] with ⟨Hcq, #Hnf, HRSw⟩
-      · iframe HRS HAm
+      ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
+      ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ HsrvL
+      imod srvRestM_floorLt E γr (A ++ [m]) v m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega)
+        (by word) hpreK $$ HRS HAm HltP with ⟨Hcq, #Hnf, Hmk⟩
       imod applied_predepositM s E γr v m.index x.log x.log Hvi (List.prefix_refl _) (srvClaimM γr (A ++ [m]))
-        $$ Hainv Hao HLv HkL Hcq Hnf with ⟨Hpre, Hcq⟩
+        $$ Hainv Hao HLv HkL Hcq Hnf Hmk with ⟨Hpre, Hcq, HRSw⟩
       ihave HRS := HRSw $$ Hcq
       ihave HKV : iprop(∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
           srvApplyKVOn s E ρ.wait γ ρ.lw x' sa' ∗ ⌜entryStep (srvClaimM γr A) m true x x' out⌝ ∗
