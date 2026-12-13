@@ -47608,3 +47608,46 @@ least the old realizations. No change to the final statement, an axiom or truste
   the `mkdir` window runs at `K = some false`: `restCB_probeFocusM` takes any `K`, and `lvlRow_some_stepK` steps the
   pending link's `linkFacts`. An error leaves the window open (the entry's decision 4); `dataBornTouchMember_wp`'s error
   arm gives back nothing. Untrusted; outside A's type.
+
+## 2026-12-13 — the snap link window: `bootstrapSnapshot`'s `mkdir` of `snap` as a value of the rest arm (Data/K1 lead 29) — before the edit
+
+- **Refines** the mkdir window (lead 24, addenda 1-5) and lifts its `probeAgree` conjunct `linkAt K true = false`.
+  `bootstrapSnapshot.specAt`'s `.lent` mode (`sn = none`) lends the member directory's `.only [snap]` claim to a
+  `mkdir` (`osNamesLendMk jm (.only [snap]) r snap Ld LdJ`) and the new directory's other half to its probe
+  (`osNamesLend J (.except []) ½ (touchOk J) (LdJ J)`), so a crash inside the call finds `snap` pending: absent, or a
+  new directory the link may or may not keep. The rest arm's snapshot row (`orow os …`) cannot hold it: it needs the
+  durable spine and the whole claim (`snapDirRawM`'s `dirR`), and the window has neither. Lead 28's proposal (a pending
+  `snap` link below `os = none`) is taken, with the new directory as a value, not an arm.
+- **Decision (untrusted; I-F).**
+  1. `LinkW := Bool × Option (Ino × NamesH)`: the level whose child link is pending, and (snap level only) the new
+     directory with its claim now, once the `mkdir` made it (the member level's new directory is `om`'s, so `none`
+     there). `linkAt K m` reads the level; `linkNew K` the new directory. Literals `some false` become
+     `some (false, none)`.
+  2. One invariant, every phase: `probeAgree`'s last conjunct becomes `linkAt K true = true → os = none ∧ om ≠ none ∧
+     P = none` (with the member window's `linkAt K false = true → os = none`: while any link is pending there is no
+     snapshot row, so a crash may drop the directory: sound with no backend and no image, `hne`), and
+     `linkNew K ≠ none → linkAt K true = true`.
+  3. The member level's child value is `snapOf os K` (`linkNew K` when set, else `os`), so its pending link
+     (`lvlLink … true`, `linkPend jm snap …`) names the new directory after the `mkdir`; its `gc` is `some db` in the
+     snap window (`linkFacts` holds the new directory's per-crash facts, `lvlFactK js hs db K`: only `.touch` and `db`
+     ever named, as `bootSnapPre`'s), `none` otherwise (at rest `linkCopy` is `emp` at that level, as today).
+  4. The new directory's row is in the `os = none` branch: `orow (linkNew K) (fun x => osNames x.1 (.except []) ½ x.2)`
+     (code holds the other half through `LdJ` for the whole call: `mkHalf`), beside the empty map's authority.
+  5. The lender states: `Ld h` = code's quarter of the `.only [snap]` claim (`restrictN`) with code's view half at
+     `rest none none (some (true, none))` while `snap` names nothing (as `mkLdB`); `LdJ J hJ` = code's view half at
+     `rest none none (some (true, some (J, hJ)))` (the probe agrees the claim through the view, as `mkLdJB`).
+  6. Close (at the call's return, `hm'.next ≤ n`, `osCommitLb n`, `bootSnapDb hs none`): the link claim joined and
+     committed is the durable link (`restCB_linkClose`'s argument at the member level); the new directory's two halves
+     joined, carved (`snapDir_carveDb`) and joined with the authority (`snapDirRawNA`/`snapDirRaw_joinNA`'s route) into
+     the snapshot row at `os = some (js, hs)`, the root's whole call permission split between the row
+     (`snapCallCB`) and code (`snapHB`); view back to `rest none none none`.
+  7. Crash at `K = some (true, o)`: the link claim joins `osClaims`; lost: depth 1 (`os = none`, the member level's
+     claim whole at `.except []`); kept: depth 2, the snapshot row from the new generation's fresh claims
+     (`snapDirRawNA_fresh`, `snapDirRaw_joinNA`, commit bound 0), the directory's names from `linkFacts`.
+  8. The mkdir lemmas (`restCB_mkFocus`, `bornMkLend`, `restCB_linkClose`) are generalized over the level, not copied.
+- **Not in this entry.** A first start that finds `member/snap` durable (`os = some`, an earlier attempt's) cannot call
+  `.lent` (the member link's `.only [snap]` claim is discarded in `osSpineDur`): it needs the store-lent raw-directory
+  restart mode of `bootstrapSnapshot.specAt` planned for `dataR.bootstrapSnapshot` (ledger "call the data store during
+  restart", decision (d)). The FDB core covers `os = none` by `.lent`; the `os = some` arm waits for that mode.
+- **Scope.** The born store's representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement moves.
