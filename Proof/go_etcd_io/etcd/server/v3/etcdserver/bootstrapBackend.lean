@@ -492,11 +492,13 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       (fun _ => mvcc.api.mvccW gx)
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
         (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB)))
-      (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D Ir0 Q0) md0 Qu0 (fun x => iprop(⌜x.2 = ik⌝ ∗ Qc0)))
+      (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D Ir0 Q0) md0 Qu0 (fun x => iprop(⌜x.2 = ik⌝ ∗ Qc0))
+      (fun _ _ => iprop(True)) (fun _ _ => iprop(True)))
       $$ [Hfile HnewF Hcreate]
     as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
   · isplitl [Hfile HnewF]
     · iapply HnewF $$ Hfile
+    iapply storage.openPreR_of_openPre
     iunfold storage.openPre
     iframe Hfg Hhooks Hvoff Hzlg
     isplitr
@@ -1925,10 +1927,12 @@ theorem bootstrapBackend.wp_proof
         (fun _ => mvcc.api.mvccW gx)
         (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
           (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
-        (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D0 Ir Q) mf Qc0 Qo0) $$ [Hfx HnewF Hcreate Hfg]
+        (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D0 Ir Q) mf Qc0 Qo0
+        (fun _ _ => iprop(True)) (fun _ _ => iprop(True))) $$ [Hfx HnewF Hcreate Hfg]
       as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
     · isplitl [Hfx HnewF]
       · iapply HnewF $$ Hfx
+      iapply storage.openPreR_of_openPre
       iunfold storage.openPre
       iframe Hfg Hhooks Hvoff Hzlg
       isplitr

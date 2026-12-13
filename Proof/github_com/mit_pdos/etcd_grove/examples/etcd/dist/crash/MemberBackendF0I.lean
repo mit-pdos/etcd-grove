@@ -123,15 +123,17 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
       (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+    icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+    iunfold cmtInvLastR at HlastInv
+    icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
     iinv Hinv with Hb Hclose
     imod lc_fupd_elim_later $$ Hlc Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-    iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
+    iunfold cmtBodyLast at Hb
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro

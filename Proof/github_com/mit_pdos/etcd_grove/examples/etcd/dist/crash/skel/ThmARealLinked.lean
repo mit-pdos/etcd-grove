@@ -87,10 +87,11 @@ def inputs (S : Seams) (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames)
 def realR (S : Seams) (d : Deployment) : NetProtoGS → List LogEntry → ClusterNames → Nat → ImgR etcdDistGF :=
   fun π bl c i => X04.member c d bl i (inputs S π bl c d i)
 
-/-- RealCheck's context of a hole: theorem A's facts about the deployment and the member's start. -/
+/-- RealCheck's context of a hole: theorem A's facts about the deployment, FIPS mode, and the member's start. -/
 abbrev Ctx (bl : List LogEntry) (c : ClusterNames) (d : Deployment) : Prop :=
   d.WellFormed ∧ (d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0) ∧
-    receiptBound etcdDistGF ≤ etcdSteps ∧ EtcdEnv d ∧ Robust.MemberDiskI.StartOk c d bl
+    receiptBound etcdDistGF ≤ etcdSteps ∧ EtcdEnv d ∧ Robust.MemberDiskI.StartOk c d bl ∧
+    crypto.fips140.GodebugFips140Off
 
 /-- W07 (a hole): every caller of the conditional `NewServer.wp_proofRCore` linked (RealCheck's `Pending.W07_core`). -/
 def W07.law : Prop :=
@@ -140,13 +141,14 @@ structure Holes where
   /-- W02. -/
   fresh : W02.law seamsX
 
-/-- F33/X02. `ImgR.Hyps` of the realization at the holes (RealCheck's `realR_hyps`). -/
+/-- F33/X02. `ImgR.Hyps` of the realization at the holes (RealCheck's `realR_hyps`, with `Hfips` threaded to W02). -/
 theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    (hfips : crypto.fips140.GodebugFips140Off)
     [π : NetProtoGS] (bl : List LogEntry) (c : ClusterNames) (i : Nat)
     (hs : Robust.MemberDiskI.StartOk c d bl) : ImgR.Hyps (realR seamsX d π bl c i) c d bl i := by
-  have hx : Ctx bl c d := ⟨Hd, Hcls, hb, he, hs⟩
+  have hx : Ctx bl c d := ⟨Hd, Hcls, hb, he, hs, hfips⟩
   have hname := memberNameD_len d i Hd
   exact X04.hyps c d bl i (inputs seamsX π bl c d i) Hd Hcls hb he hs
     ⟨X04.restTransfer c d bl i (inputs seamsX π bl c d i) hname,
@@ -208,7 +210,7 @@ theorem etcdBootCOff_realOf [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
   exact etcdBootCOff_img d Hd Hcls σs σc σn Hp Hfips Hmux hb (Stage1.realR (Stage1.seamsX (G := G)) d)
-    (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he) (fun L => Stage1.hServe L)
+    (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he Hfips) (fun L => Stage1.hServe L)
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 

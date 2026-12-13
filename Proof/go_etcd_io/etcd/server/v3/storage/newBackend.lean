@@ -56,10 +56,12 @@ theorem storage.newBackend.wp_proof
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_New : backend.New.spec (GF := GF) (hG := hG)) :
     storage.newBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg h P D W Pk K md Qc Qo
+  intro _ _ cfg h P D W Pk K md Qc Qo Pr Hk
   wp_start as ⟨Hfile, Hpre, Htok⟩
-  iunfold openPre at Hpre
+  iunfold openPreR at Hpre
   icases Hpre with ⟨%Hc, #Hzl, #Hg, #Hh, Hmk, %Hvoff⟩
+  -- (I-B; D67 step 1b) the opener reads nothing of the committed hook keys: its half in its own invariant
+  ihave Hmk := fresh_hkcR P D W Pk K (fun i0 => md.at i0) Pr Hk $$ Hmk
   obtain ⟨Hdb, ⟨Hmm, Hml⟩, HPwf, Hlim, Hdd⟩ := Hc
   ihave #Hbk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
@@ -86,7 +88,7 @@ theorem storage.newBackend.wp_proof
          iintro %_ -)
       | wp_if_destruct); all_goals (try wp_auto))
     all_goals
-      wp_apply (wp_New _ P D W Pk K md Qc Qo) $$ [Hfile Htok Hmk] as %r Hr
+      wp_apply (wp_New _ P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
         isplitr
         · iapply zapLoggerOk_orNil; iexact Hzl
@@ -126,7 +128,7 @@ theorem storage.newBackend.wp_proof
       | (wp_apply HE $$ [] as %_ - <;> try (ipureintro; exact HKs _ (by simp [serverFeatures])))
       | wp_if_destruct); all_goals (try wp_auto))
     all_goals
-      wp_apply (wp_New _ P D W Pk K md Qc Qo) $$ [Hfile Htok Hmk] as %r Hr
+      wp_apply (wp_New _ P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
         isplitr
         · iapply zapLoggerOk_orNil; iexact Hzl

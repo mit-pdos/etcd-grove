@@ -111,7 +111,41 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
   snapIs : ∀ cfg, R.cfgOk cfg → dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
 
+/-- I-F, I-B, I-S. The 4 remaining open born-store operations at `FDB` (`touchMember`, `bootstrapSnapshot`,
+`bootstrapBackend`, and G2's `dataU.serverRows.law`). The other three `DataUI` operations are already proved at `FDB`:
+`touchData` (`dataU.touchData_holdsB`), `removeBackendDurably` (`dataU.removeBackendDurably_holdsB` over `snapUB` and
+`etcdFsNoErr.on`), and `snapIs` (`dataU.snapIs_holdsB`), alongside `Finalize` (`dataBorn.finalize_wp`), `Close`
+(`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandover`). -/
+structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
+  tm : ∀ cfg, R.cfgOk cfg → dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
+
+/-- I-F, I-B, I-S. **Instantiate `X04.BornOps` at the actual `FDB`**, discharging `rm`
+(`dataU.removeBackendDurably_holdsB` over `FDB.snapU := snapUB` and `etcdFsNoErr.on`) and `snapIs`
+(`dataU.snapIs_holdsB`), leaving only `BornOpsOpen` (`tm`, `sn`, `bb`, `rows`). -/
+theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
+    (hOpen : BornOpsOpen (member c d bl i a) L) :
+    BornOps (member c d bl i a) L := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  let u := memberDataNU c d bl i
+  let im := image c d bl
+  let cl := (memberClD c d bl).γ.cl
+  let p : BackendPU etcdDistGF := ⟨cl, 2^48 - 1⟩
+  have hne : Fs.FsNoErrOn (backendPathsOf u.dd) :=
+    let ⟨Sio, hi, hp, h1, h2⟩ := etcdFsNoErr.ok
+    ⟨Sio, hi, h1, h2, fun p _ => hp p⟩
+  refine {
+    tm := hOpen.tm
+    sn := hOpen.sn
+    rm := fun cfg hc => dataU.removeBackendDurably_holdsB u im sameImage p L cfg hc.1.symm
+      hne wp_removeBackendDurably
+    bb := hOpen.bb
+    snapIs := fun cfg hc => dataU.snapIs_holdsB u im sameImage p L cfg hc.1.symm
+    rows := hOpen.rows }
 
 /-- I-F, I-W, I-B. The complete G1 walk at this generation, on the born data store (`FDB`). Its open
 dependencies are the advertised URL check, the open certificate (`bootCert.law`), the WAL creation call and the born
@@ -197,6 +231,46 @@ theorem fresh_linked [π : NetProtoGS]
   fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
     (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
     (fun L hl => (hOps L hl).rows) hWh hDhP
+
+/-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `rm`, `snapIs`, `fin`, `close`, and
+D59 at the pinned floor (`X04.dataHandoverPin`, W45 Addendum 7), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`, pending
+landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`tm`, `sn`,
+`bb`, `rows`), `hWh` (W45, T1 lead 14), and `hSeam` (`freshSeam.law`, Member/Start + T1). -/
+theorem fresh_linked_fdb [π : NetProtoGS]
+    (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
+    (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
+      codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hCreate : ∀
+      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+        os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+        os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+      (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
+      ∀ cfg, (member c d bl i a).cfgOk cfg →
+        walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
+    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+    (hRA : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+    (hAdv : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      bootCert.law ((member c d bl i a).FD L))
+    (hOpsOpen : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      BornOpsOpen (member c d bl i a) L)
+    (hWh : ImgR.walHandover.spec (member c d bl i a))
+    (hSeam : freshSeam.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd) :
+    newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
+  newServerFresh_law_of_handover _ _ _ c d bl i
+    (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
+      (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl))
+      (fun L hl _ => hCreate hWE hRA L hl) hWh (dataHandoverPin c d bl i a hlb hcd))
+    hSeam
 
 end X04
 end member
