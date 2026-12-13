@@ -687,7 +687,7 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     iframe Hf
     ipureintro
     exact ⟨fun h => bkD0U_none (hb h _ _ (dataBkPath_child cfg) (by unfold NameOk; decide)), fun _ => trivial⟩
-  have hS := hspec cfg false none p.N p.cl Lk Ir (fun _ _ => iprop(True))
+  have hS := bootstrapBackend.spec_T hspec cfg false none p.N p.cl Lk Ir (fun _ _ => iprop(True))
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs) (mfU g)
     (bkD0U hs x.2.2.2) (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js) (bkQsU cfg c img g γd Q js) True
     hlen hcfg hwb hdbo bootQMono_true (fun _ => hExT)

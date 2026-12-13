@@ -284,8 +284,8 @@ abbrev walCatchUp.spec (R : ImgR GF)
 /-- **The data store's restart mode at its names** (I-B, I-S, I-L; DRAFT for kveq, re-cut of 2026-12-11 approved by
 the coordinator): the families, fixed by the store's names `γd γf` before `bootstrap` runs (no data read), that D1's
 post is at and that the member's seam `KS L γw γd γf` is built from:
-* `Qd γd γf i Dn`: the open data store's rows after `bootstrapBackend`, beyond `bootOkRK`'s, at the backend file's
-  inode `i` and the data `Dn` now open (what the seam's `Qb` carries; I-B);
+* `Qd γd γf γB i Dn`: the open data store's rows after `bootstrapBackend`, beyond `bootOkRK`'s, at the opened backend's
+  names `γB` (ledger "The install ticket indexed by the backend's names"), the backend file's inode `i` and the data `Dn` now open (what the seam's `Qb` carries; I-B);
 * `RD`, `Tk`, `Mem`, `Rm`: the crash-aware start mode's rows (`SrvLent`) at the names (I-B, I-S), `Tk` the ticket as
   the facts law hands it (before `NewServer` allocates the server);
 * `TkS`: the mode's ticket at the server `s` and raft's restart commit `c0` (ledger 2026-12-12 (a) change 1: the mode
@@ -294,12 +294,15 @@ post is at and that the member's seam `KS L γw γd γf` is built from:
   install ticket at `(i, J)` and the applied index, the start mode's directory row and the snapshot directory's
   invariant at the removal facts. -/
 structure RestartDM [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
-  Qd : GName → GName → Fs.Ino → backend.Data → IProp GF
+  Qd : GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF
   RD : GName → GName → IProp GF
-  Tk : GName → GName → Fs.Ino → Fs.Ino → w64 → IProp GF
-  TkS : GName → GName → Loc → Nat → Fs.Ino → Fs.Ino → w64 → IProp GF
+  Tk : GName → GName → backend.BNames → Fs.Ino → Fs.Ino → w64 → IProp GF
+  TkS : GName → GName → Loc → Nat → backend.BNames → Fs.Ino → Fs.Ino → w64 → IProp GF
   Mem : GName → GName → Loc → ReadNames → w64 → Nat → Prop
   Rm : GName → GName → w64 → IProp GF
+  /-- I-W. The restart mode's durable WAL commit receipt (`SrvLent.Cb`; at the born store the generation's WAL bound;
+  ledger "The restart mode's commit receipt is the generation's WAL bound"). -/
+  Cb : GName → GName → Nat → IProp GF
 
 /-- **The backend constructor's post with idle tracked-bucket ownership (`rbOwnIn`) preserved** (I-B, I-CU, W68):
 exact twin of `bootBackendNewM` keeping `rbOwnIn` (which `NewAlloc.lean:840` allocates as `rbPartF ... (fun _ => false)`)
@@ -347,7 +350,7 @@ at the crash tag `some i` already taken by the store's path law, and `bootBacken
 that `walR.open.spec` takes (zero, or a valid record's pair with its `recR`); the image's certificate `dbCert`,
 the data store's record `SD` at its index, and `bootMetaAtRT0`; the image facts
 `bootContractRC` states at the stopped incarnation's names `ρo` (pinned, `kvPin`, in the pre), with `imageRestAtOn`
-and the membership row `confRowW`; and the store's rows `DM.Qd γd γf i Dn`. (kveq's settled text, 2026-12-11: no
+and the membership row `confRowW`; and the store's rows `DM.Qd γd γf d.γB i Dn` at the backend it opened. (kveq's settled text, 2026-12-11: no
 `bootLen ≤ metaIdx Dn`, false of a backend committed inside the bootstrap batch.) On an error: an exit arm (`Panic`s are `AngelicExit`). -/
 abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
@@ -404,7 +407,7 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
           srvRLogLb ⟨γ, [], W64 0⟩ A ∗ mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
           (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
           (∃ mb : Membership, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
-          DM.Qd γd γf i Dn) }}
+          DM.Qd γd γf d.γB i Dn) }}
 
 /-- **Which directory a restart's `TouchDirAll` probes** (I-F): the data directory (`bootstrap.go:63`) or the member
 directory (`:67`, `cfg.MemberDir()`). -/
@@ -458,11 +461,11 @@ data store's directory operations at a restart", Data/K1 lead 17; codex-1 #92 76
 `DM.Qd` (D1's post): `fmtErrorOkOrNil err` and the rows back on every outcome (an error leaves a probe file, which the
 store admits). -/
 abbrev dataR.memberWritable.spec (DM : RestartDM GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd γf : GName) (i : Fs.Ino) (D : backend.Data),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ DM.Qd γd γf i D }}
+  ∀ (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ DM.Qd γd γf γB i D }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable))
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
-  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ DM.Qd γd γf i D }}
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ DM.Qd γd γf γB i D }}
 
 /-- **The bootstrapped WAL record's read rows** (I-W, I-R): what `bootstrap`'s cluster, storage and raft steps read of
 the record `v` after the catch-up, at the records `σ` and the WAL's member and cluster ids: the snapshot argument at
@@ -710,8 +713,8 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
       dataR.bootstrapBackend.spec R W DM cfg γ S
   dProbe : dataR.memberWritable.spec DM cfg
   /-- I-S. D61 establishes the live snapshot directory handle when the store begins running. -/
-  dSnapDir : ∀ (γd γf : GName) (i : Fs.Ino) (D : backend.Data),
-    DM.Qd γd γf i D ⊢ DM.Qd γd γf i D ∗
+  dSnapDir : ∀ (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
+    DM.Qd γd γf γB i D ⊢ DM.Qd γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
         snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 

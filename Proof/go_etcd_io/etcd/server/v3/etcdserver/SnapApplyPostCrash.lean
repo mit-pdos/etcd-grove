@@ -7,7 +7,7 @@ channels at its inode, the ticket and code's share of the path's claim carried. 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyPost
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapLiveDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvStore
 
 @[expose] public section
 
@@ -57,7 +57,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     (hclb : d.P.has mvcc.clusterBI)
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     (hlp : mvcc.leaseParams d.P)
-    (γp : WTNames) (S : SrvData GF) (c0 : Nat)
+    (γp : WTNames) (S : SrvStore GF)
     (memI : GMap w64 apply.MemberM)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64)
     (quota : w64) (wad : time.Duration)
@@ -102,12 +102,12 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
-      snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S c0 γn t c rs idm lp al ast cl memI
+      snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf ∗
       -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
       -- (`loadLeaseClaim`'s, the walk's)
       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
-    |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S c0 γn t c idm lp al ast cl := by
+    |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl := by
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #Hlinv, #Hlpf, #Half,
     #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr

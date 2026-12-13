@@ -40,6 +40,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootKB
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootOpenLaw
 
 @[expose] public section
 
@@ -78,9 +79,12 @@ structure BootRestartArgs (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [
 /-- **`bootBackendNew` at the open's mode tag `tg`** (`bootBackendNew` is `tg := none`, `bootBackendNew_M`). -/
 def bootBackendNewM (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
     (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    -- (T3-open lead 4, 2026-12-13; I-L, I-B) the batch lock's resource and the hooks' certificate the open was made at
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg ∗
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg (fun _ => Pr) (fun _ => Hk) ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at `D`'s claim (the
     -- batch lock's half is `metaTMR`'s row)
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half)
@@ -89,18 +93,6 @@ def bootBackendNewM (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal
 theorem bootBackendNew_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
     (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
     bootBackendNew (GF := GF) cl N γA d D Ir Q = bootBackendNewM cl N γA d D none Ir Q := rfl
-
-/-- **The certificate law a backend open in the mode `md` needs, at the server's resources** (`openPre`'s
-fresh-names update gives `kbIcM … md`): at every apply protocol `γA`, future physical names `π`, backend names `γB`,
-store registration `gx` and caller's row `Ir'` (the names the arm allocates), the client law at the server's batch
-lock (#50 7436498119, option (A): an explicit hypothesis of the crash-mode arm). `emp` in plain mode. (d6 4a′) At the
-caller's index-indexed row `Q` (default `True`), a parameter, not a `∀`: a law that reads the row's authority holds
-only at its own `Q`. -/
-def bootIcLaw (cl : Cluster) (P : backend.BParams) (md : backend.BMode HasLC.hasLC GF)
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop(□ ∀ (γA : ApplyNames) (π : ApplyPhys) (γB : backend.BNames) (gx : GName) (Ir' : backend.BNames → IProp GF),
-    backend.kbIcM P (fun _ => mvcc.api.mvccW gx)
-      (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir' γB) (Q γB))) md γB)
 
 /-- **`bootstrapBackend(cfg, haveWAL)`**, one spec for Go's two cases, split on `haveWAL` (with the restart's
 arguments `rp`: `none` at a first start, `some` at a restart; a mismatch has the precondition `False`).
@@ -157,6 +149,97 @@ with the open token and the snapshot's database held beside its recovery wand (`
 `beExist`, `Size`, `SizeInUse` and the log line (no effect), and `schema.Validate` (PROPOSED, over a reader
 slot); on an error the deferred `Close` takes the open token back whole. -/
 abbrev bootstrapBackend.spec : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (haveWAL : Bool)
+    (rp : Option (BootRestartArgs GF)) (N : Nat)
+    -- (keepfix (c)) the server's cluster: the consistent index's triple predicate `srvCITriple0 cl` and
+    -- the batch lock's resource `metaTMR cl` (until then any pair predicate `CP`)
+    (cl : Cluster)
+    -- (d6 §13.10) the caller's link and row, which the post's protocol invariant and boot backend carry; (d6 4a′)
+    -- and its row indexed by the stored index, which the boot backend's batch-lock resource carries at its index
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
+    -- (T3-open lead 4, 2026-12-13; I-L, I-B) the first start's batch-lock resource at the post-swap apply names, and
+    -- what the caller needs of the hook certificate its `bootOpenLaw` selects
+    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF) (HkOk : (backend.BNames → backend.Data → IProp GF) → Prop)
+    -- (hNS H7, N4) the first start's file input, open mode, leftover data, the open's commit and output frames, and
+    -- the name's being a file (`Exist`'s `true`); (#92 item 8) the output frame once the backend's directory is synced
+    (Fx : IProp GF) (mf : BModeF HasLC.hasLC GF) (D0 : backend.Data)
+    (Qc0 Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : Prop),
+  cfg.DataDir'.length < 2 ^ 60 →
+  bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
+  -- (d6 4a′) the index-indexed row moves up along the stored index (what the hooks need)
+  bootQMono Q →
+  -- (hNS H7, N4) `fileutil.Exist(cfg.BackendPath())` on the first start's file input
+  (haveWAL = false → {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+    {{ (b : Bool), RET #b; Fx ∗ ⌜(b = false → D0 = ∅) ∧ (b = true → xb)⌝ }}) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      -- (keepfix (c)) a committed entry's term is not 0: what the hooks need to keep `metaTMR`
+      srvTermPos cl ∗
+      (match haveWAL, rp with
+      -- (d6 4a′) a first start's stored index is `0` (`bkPreImage`: no meta key)
+      | false, none => iprop(⌜bkImage.bkPreImage D0⌝ ∗ Fx ∗
+          (Fx -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
+            backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 Qc0 Qo0 P W Pk mf) ∗
+          -- (T3-open lead 4) the opener's lent-authority certificate contract (was `□ ∀ i0, bootIcLaw … (mf.at i0) Q`)
+          bootOpenLaw cl (bootP (storage.openLimit cfg)) mf D0 Lk Ir Q Pr HkOk ∗
+          (∀ γB : backend.BNames, Q γB (W64 0)) ∗
+          bootSyncLaw mf Qo0 Qs0)
+      | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
+        ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
+          Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧ ms.1 = σ.base.index' ∧
+          (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
+        backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
+        (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
+        walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
+        (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
+          snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
+        □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2) ∗
+        -- (d6 4a′) the index-indexed row at the surviving backend's stored index: the opened one's (`m0.1`), or
+        -- the recovered one's (`ms.1`) when the backend is behind the snapshot
+        (∀ γB : backend.BNames, Q γB (if uint.Z m0.1 < uint.Z σ.base.index' then ms.1 else m0.1)))
+      | _, _ => iprop(False)) ∗
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #haveWAL))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      match haveWAL, rp with
+      | false, none => iprop(
+        ⌜err ≠ GoInterface.nil ∧ xb⌝ ∨
+        ⌜err = GoInterface.nil⌝ ∗
+        ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino)
+          (Hk : backend.BNames → backend.Data → IProp GF),
+          bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D ∧ (bk.beExist' = false → D0 = ∅)⌝ ∗ ⌜HkOk Hk⌝ ∗
+          bootBackendRows cfg bk γA cil d cl (Lk := Lk)
+            (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+              (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
+              (bootQoS bk.beExist' Qo0 Qs0) i0 mf (fun _ => Pr γA) (fun _ => Hk d.γB)) ∗
+          bootBackendNewM cl N γA d D (mf.at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr γA) (Hk := Hk d.γB) ∗
+            backend.wbTok d.γB)
+      | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
+        ⌜err ≠ GoInterface.nil⌝ ∨
+        (⌜err = GoInterface.nil⌝ ∗ walAreaHeld a qp ∗ walFilesR a id cid σ Hs ∗
+          ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data),
+            bkl ↦ bk ∗ ⌜(bk.beExist' = false → D = ∅) ∧ bootBackendDataR γA Dn⌝ ∗
+            (∃ co : Option CSC, ownSnapCC bk.snapshot' (DFrac.own 1)
+              ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
+            bootBackendRowsR cfg bk γA cil d cl (Lk := Lk) ∗ bootBackendNew cl N γA d Dn (Ir := Ir) (Q := Q) ∗
+            backend.wbTok d.γB ∗
+            ((⌜uint.Z σ.base.index' ≤ uint.Z m0.1 ∧ Dn = D ∧ γA.m0 = m0⌝ ∗
+                (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
+                  snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R')) ∨
+             (⌜uint.Z m0.1 < uint.Z σ.base.index' ∧ Dn = Ds ∧ γA.m0 = ms⌝ ∗ R' ∗
+                renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index')
+                  (config.backendPathOf cfg.DataDir')))))
+      | _, _ => iprop(True) }}
+
+/-- (T3-open lead 4, 2026-12-13) **`bootstrapBackend.spec` before the first start's certificate became `bootOpenLaw`**:
+the first-start arm at `bootIcLaw`, the lock's resource and the hooks' certificate `True`. Derived from
+`bootstrapBackend.spec` (`bootstrapBackend.spec_T`, at `Pr := True`, `HkOk := (· = True)`), for the callers that open at
+the trivial ones. -/
+abbrev bootstrapBackend.specT : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (haveWAL : Bool)
     (rp : Option (BootRestartArgs GF)) (N : Nat)
@@ -250,6 +333,45 @@ theorem bootBackendRows_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   iexact H16
 
 open Iris.ProofMode in
+/-- (T3-open lead 4, 2026-12-13) **`bootstrapBackend.spec` at the trivial lock resource and certificate is the old
+statement** (`specT`): `Pr := True`, `HkOk := (· = True)`, the old law converted by `bootOpenLaw_of_bootIcLaw`. -/
+theorem bootstrapBackend.spec_T (h : bootstrapBackend.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.specT (GF := GF) (hG := hG) := by
+  intro _ _ cfg haveWAL rp N cl Lk Ir Q Fx mf D0 Qc0 Qo0 Qs0 xb h1 h2 h3 h4 h5 hEx
+  have hs := h cfg haveWAL rp N cl Lk Ir Q (fun _ _ => iprop(True)) (fun Hk => Hk = fun _ _ => iprop(True))
+    Fx mf D0 Qc0 Qo0 Qs0 xb h1 h2 h3 h4 h5 hEx
+  rcases haveWAL with _ | _ <;> rcases rp with _ | ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩
+  · iintro %Φ ⟨H1, H2, H3, %hv, H5, ⟨%hp, Hfx, Hnf, #Hic, HQ, Hsl⟩, HLB, HIr⟩ HΦ
+    wp_apply hs $$ [H1 H2 H3 H5 Hfx Hnf HQ Hsl HLB HIr] as %bkl %err Hr
+    · try dsimp only
+      iframe H1 H2 H3 H5 Hfx Hnf HQ Hsl HLB HIr
+      isplitr
+      · ipureintro; exact hv
+      isplitr
+      · ipureintro; exact hp
+      iapply bootOpenLaw_of_bootIcLaw $$ Hic
+    iapply HΦ
+    try dsimp only at *
+    try dsimp only
+    icases Hr with (%hx | ⟨%Herr, %bk, %γA, %cil, %d, %D, %i0, %Hk, Hbk, %hp, %hHk, Hrows, Hnew, Hwb⟩)
+    · ileft; ipureintro; exact hx
+    subst hHk
+    iright
+    isplitr
+    · ipureintro; exact Herr
+    iexists bk, γA, cil, d, D, i0
+    iframe Hbk Hrows Hwb
+    isplitr
+    · ipureintro; exact hp
+    iexact Hnew
+  all_goals
+    iintro %Φ Hpre HΦ
+    wp_apply hs $$ [Hpre] as %bkl %err Hr
+    · iexact Hpre
+    iapply HΦ
+    iexact Hr
+
+open Iris.ProofMode in
 /-- **The first start's case of `bootstrapBackend.spec`** (`haveWAL = false`), in the shape `bootstrap`'s first
 start uses: (hNS H7, N4) the first-start arm's plain instance (`Fx := fileFree`, `mf := .plain`, `D0 := ∅`, the frames
 `True`, `xb := False`), `Exist` by `hExF` (`bootstrapBackend.existFree.law`),
@@ -288,7 +410,7 @@ theorem bootstrapBackend.spec_fresh (h : bootstrapBackend.spec (GF := GF) (hG :=
     ipureintro
     exact ⟨fun _ => rfl, fun h => nomatch h⟩
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨Hfree, HQ⟩, HLB, HIr⟩ HΦ
-  wp_apply (h cfg false none N cl Lk Ir Q (backend.fileFree (config.backendPathOf cfg.DataDir')) .plain ∅
+  wp_apply (bootstrapBackend.spec_T h cfg false none N cl Lk Ir Q (backend.fileFree (config.backendPathOf cfg.DataDir')) .plain ∅
       (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 h5 (fun _ => hEx))
     $$ [Hfg Hfree HLB HIr HQ] as %bkl %err Hr
   · try dsimp only

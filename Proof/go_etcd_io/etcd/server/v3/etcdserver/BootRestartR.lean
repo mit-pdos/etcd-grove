@@ -390,7 +390,9 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   · ipureintro; exact HγB
   isplitr
   · ipureintro; exact Hbe
-  ipureintro; exact ⟨hm0, hi, hrk0⟩
+  isplitr
+  · ipureintro; exact ⟨hm0, hi, hrk0⟩
+  ipureintro; intro _ h; cases h
 
 end boot
 

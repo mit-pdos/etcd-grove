@@ -1042,6 +1042,16 @@ def FDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     preFinU_timeless := preFinU_timeless
     finShotU := finShotU
     finShotU_persistent := finShotU_persistent
+    -- (P0) M1's removal counter `g.γrm` as the floor `γd` pins
+    pinF := fun γd γm => iprop(⌜∃ g : DataGU, gnAt g γd ∧ g.γrm = γm⌝)
+    pinF_persistent := fun _ _ => by infer_instance
+    pinF_agree := fun γd γ1 γ2 => by
+      iintro %h1 %h2
+      ipureintro
+      obtain ⟨g1, hg1, rfl⟩ := h1
+      obtain ⟨g2, hg2, rfl⟩ := h2
+      rw [gnAt_agree hg1 hg2]
+    Rm := fun _ γm => snapRmM γm
     cl := p.cl
     finU := finU p
     M := dataMU }

@@ -158,10 +158,23 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   `CreateMetaBucket` (`:269-270`) and the ci-0 hook, which writes nothing (`schema/cindex.go:101-104`). -/
   finShotU : GName → IProp GF
   finShotU_persistent : ∀ γd, Persistent (finShotU γd)
+  /-- (I-S, P0; ledger "P0: one snapshot-directory invariant at a first start") **The floor the store's names `γd` pin**:
+  persistent and agreeing (one `γf` per `γd`). The server's snapshot directory handle (`dataU.serverRows.law`) is at
+  the removal facts `Rm γd γf` at that floor, the threshold the store's own invariant keeps. -/
+  pinF : GName → GName → IProp GF
+  pinF_persistent : ∀ γd γf, Persistent (pinF γd γf)
+  pinF_agree : ∀ γd γf1 γf2, ⊢ pinF γd γf1 -∗ pinF γd γf2 -∗ ⌜γf1 = γf2⌝
+  /-- (I-S, P0) **The store's removal facts at the floor `γf`** (`snapDirInvH`'s `Rm`): the first start's snapshot
+  directory invariant and the restart mode's `Rm` at the same floor are one invariant. -/
+  Rm : GName → GName → w64 → IProp GF
   cl : Cluster
   M : CoPset
 
 end ifaces
+
+/-- (P0) `DataUI.pinF` is persistent (its field, as an instance). -/
+instance DataUI.pinF_persistentI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors}
+    (D : DataUI GF) (γd γf : GName) : Persistent (D.pinF γd γf) := D.pinF_persistent γd γf
 
 /-- **What `bootstrapBackend` does to the data directory's abstract state** (I-B, S2; `bootstrap.go:322-345`): a missing
 backend becomes the empty one, made durable by `syncBackendDir`'s fsync (`:333-337`); an existing one is opened and the
