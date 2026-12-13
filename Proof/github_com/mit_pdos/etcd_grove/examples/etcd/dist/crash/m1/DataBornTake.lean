@@ -184,8 +184,11 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     isimp only [BornPh.inst, dataBodyB]
     iframe Htr Hsn Hfl
     isplitr
-    · ipureintro; exact ⟨hpr.1, hpr.2.1, fun k h => by cases h; exact hj⟩
+    · ipureintro; exact ⟨hpr.1, .inl hpr.2.1, fun k h => by cases h; exact hj⟩
     iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+    have hren : d.ren = none := hpr.2.1
+    isimp only [hren, runDbB, runLendB]
+    isimp only [runDbB] at Hdbn
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot
     ipureintro; exact hf
   imodintro

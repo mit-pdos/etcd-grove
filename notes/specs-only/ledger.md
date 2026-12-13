@@ -53609,3 +53609,30 @@ The change in walInvBody's closure needs E review before landing.
   model or final statement; `NGhost` is in no tcb row (to be checked with `tcb --check` at the push).
 - **Evidence:** the existing `ak`/`akW` (F3) pattern: `raft__Step.lean:1889-1930` (`ownStepGhost_ak_record`,
   `ownRaftPhysC_ak_record`), `Spec/.../stepLeader.lean:474`; the write lemmas `InvRaftPhys.lean:2116-2133, 3043-3087`.
+### 2026-12-13 — Preserve the installed image on a repeated receive (I-S)
+
+The running store may be between rename and directory sync. Recovery uses
+the exact image at the rename index. The old recv_body_insert allowed
+recv_store to overwrite that entry with any image at the same index.
+The index alone does not imply equality of backend data. Restrict this
+helper to a missing index. When the entry is present, use recRowB_record
+at the unchanged data state with the caller's snapSaved. This gives the
+same WAL receipt without another member update. The install itself still
+records the actual file at rename. The recv_store contract, the model
+and all trusted statements stay fixed.
+
+### 2026-12-13 — Account for a live rename inside the running store (I-B, I-S, I-F, I-W)
+
+The running backend's commit timer remains active between a snapshot
+rename and directory sync. The running dataBodyB required d.ren = none,
+while the boot rename case already requires a closed backend. Keep the
+running commit pin, timer token, floor ceiling and directory handles in
+place across the rename. Use the existing taken index and d.ren to select
+the physical names. Before rename these are the old database and the
+lent snapshot. After rename they are the two journal claims for the same
+operation, with the durable replacement file, its image pin and certificate
+at the exact entry of d.snaps. The WAL bound comes from first notify.
+A concurrent receive at another index preserves that entry. The ordinary
+crash reader handles d.ren = none. For a live rename join the same handles
+and use bornRunRen_recover. Empty WAL cases exclude positive live renames.
+No new phase, ghost name, caller premise or trusted statement.
