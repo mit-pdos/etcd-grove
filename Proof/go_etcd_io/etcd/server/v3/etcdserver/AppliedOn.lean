@@ -311,8 +311,9 @@ theorem isServerM_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
 
 /-- **The current backend's open-token names are the protocol's** (`srvBeHooked_names`). -/
 theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ∃ B : mvcc.KBReal,
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold isServerM at H
@@ -323,8 +324,9 @@ theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
 
 /-- (#90 pg64) **The server's minimum lease TTL is its KV names'** (`srvEnvOk`'s `srvLpFix.mt`). -/
 theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨%hρ, -, -, ⟨%v, #Hf⟩, -⟩
@@ -337,8 +339,9 @@ theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
 /-- (keepfix (c) step 1) **The hooks' `srvTermPos` at the server's cluster** (`srvRaftLogInv_termPos`, from the
 KV invariants' raft log invariant, in either auth mode). -/
 theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc) (γ : ApplyNames)
-    (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvTermPos γr.raft.raft.cl := by
+    (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ srvTermPos γr.raft.raft.cl := by
   iintro #Hsrv
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, -, #Hat, -⟩
