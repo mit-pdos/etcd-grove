@@ -48293,3 +48293,21 @@ The existing backend and server interfaces are unchanged.
   law `liveStageR` stays the stated interface hypothesis (agy-1). `startup_create_finalize` is unchanged (the rehearsal).
 - **Polarity.** Additive: one defs module, new definitions and lemmas; no existing statement changes. No axiom, trusted
   text, model or final statement.
+
+## 2026-12-13 — the save transfer at the real link: `hooksOk_server_futR`'s three premises at `Pr := srvPr`, `Hk := srvHk ∨ applyRetired` (zeldovich-4, T3-open lead 3; I-L, I-B) — before the edit
+- **Spec.** `hooksOk_server_futR` (`BuildLemmas.lean`, backend-il items (i)+(ii)) and the opener's hook certificate `Hk`
+  (`wp_openSeed`/`wp_openStart`'s parameter). Proved/defs only.
+- **Defect** (T3-open point 3; codex-1 stage-1 review items 2, 4). The three premises (`lkCertW … (Pr γB) (Hc γB)`,
+  `hHs`, `hHk`) were interface hypotheses; the question was whether they hold at the actual link for a real `Hk`.
+- **Finding.** They hold at I-L's link `ilTLink γr k0 γl` and `Pr := srvPr γr k0 π0.ls`, from the server's raft-log
+  invariant alone: `lkCertW_il` (`Hc := ilCert γr k0 n0`, `n0` the opened index); `hHs` because `srvHk … S` is
+  `ilCert … (rbData P S) (metaIdxOf S)` and `metaIs S m` gives `metaIdxOf S = m.1`; `hHk` because the hook's last step
+  (`confState`'s put in `meta`) keeps `rbData` (`hooksParams`: `meta` is no rest bucket) and the stored index
+  (`confStateKey ≠ ciKey`). **But only at `Hk := srvHk ∨ applyRetired (γA.withPh (futPhys π0 γB))`**: `hHs`'s
+  retired disjunct (`ci_saveSpecC`: a retired generation's save certifies nothing) makes `hHk` false at
+  `Hk := srvHk`. So the real `Hk` is the disjunction; `registeredHk`/`generationHk` (which need `srvHk`) must discharge the
+  retired arm from their own evidence (codex-1's retirement design, #92 7666896074: the old open's `srvRetired`).
+- **Decision.** New defs module `m1/OpenSave.lean`: `openSeedHk := srvHk … ∨ applyRetired …`, `openSeed_lkCert`,
+  `openSeed_hHs`, `openSeed_hHk`, and `openSeed_hooksReal` (the hooks' contract at `openSeedPr`/`openSeedHk` with no
+  interface hypothesis). No existing statement changes.
+- **Polarity.** Additive. No axiom, trusted text, model or final statement.
