@@ -170,7 +170,7 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
         ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
         (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
       R.cfgOk cfg →
-      dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S)
+      dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S true)
     (hloan : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (s : Loc) (j : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       let M := (seams G π bl c d i L γw γd γf).modeAt s j

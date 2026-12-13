@@ -210,7 +210,8 @@ abbrev NewServer.specRCore : Prop :=
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
       -- in place of `specRAt`'s `#HbootR`, `Himg`: `bootstrap`'s crash-aware contract, its frame and the seam's
       -- rows, the empty registry, and what code makes of `bootstrap`'s extra post (`restartFactsLaw`)
-      "#Hboot" ∷ bootContractRC K R cfg U γ id N dir ρo ∗ "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
+      -- (I-R; D67 lead 12) at the server's meta-read mode `!au` (`srvEnvOk`'s tie, from the allocated names)
+      "#Hboot" ∷ bootContractRC K R cfg U γ id N dir ρo (!ρ.rd.kv.au) ∗ "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
       "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       "Hfacts" ∷ restartFactsLaw K cfg γ id ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
