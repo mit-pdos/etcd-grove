@@ -47465,3 +47465,11 @@ must be proved at that family. No abstract provider or model changes.
 I-W, I-CU. While the raw synced mark lags the current raw end, retain
 the WAL length evidence from Save for WAL.Sync.spec. A synchronized
 open or reopened handle needs no extra length evidence.
+
+## W06 C12 relate the raw cursor to the normalized one, #92 7664627008 A
+
+I-W, I-CU. An unsynced suffix of this handle has at least one writing
+operation. Open, Sync, SaveSnapshot and reopen are synced, while Save
+strictly raises the hard-state commit and hence writes. Retain this
+fact because abstract equality alone cannot detect raw silent entries.
+It lets Close recover the raw synced bound at a whole abstract mark.
