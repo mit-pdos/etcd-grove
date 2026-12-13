@@ -51389,3 +51389,11 @@ the trivial ones take `openPreR_of_openPre`.
   `RestW`, `walRestartHist`/the drop record, into the reallocation) is the open half of codex-1's producer.
 - **Evidence:** `scratch/l8/ConvFreshCrashBF.lean` (rule 1): `ImgR.walCrash` at `member c d bl i (pinInputs a)` from
   `walKeep_crashK_imgBF`, no `hfloor`.
+- **Amendment (same day, codex-1 #92 7673838145, which supersedes 7673772814):** the bundle's conjunct is the pure
+  `⌜walBootOrAnchor γn.cl.bootLen Hs n⌝` (`walBootFirst b Hs ∨ CommitBndK Hs n b`, at the callback's synced mark `n`),
+  not the whole-history `walBootFirst`. A fresh kit gives the first write; a restarted kit gives its saved commit floor
+  (`walBootOrAnchor_restart`/`_tail`, witnesses at `hRestartAlloc` and `rnRestartAllocKT`), so the restart need not carry
+  first-write evidence through `RestW`/`walRestartHist`, and the refutability note above no longer applies. With the
+  bundle's `CommitBndK Hs n c`, `walCommitMono Hs` and `n ≤ |Hs|`, `walBootOrAnchor_fact` gives `walP1Fact … Hs n c`, and
+  `walP1_cutRest` the endpoint. `walBootOrAnchor` and `walBootOrAnchor_fact` are codex-1's (`g2-codex1/G2Alt.lean`),
+  stated in `m1/WalCrashBF.lean` until the G2 port installs them (then they move there, unchanged).
