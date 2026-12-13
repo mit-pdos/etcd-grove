@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-13 I-S, I-W, I-R. Pin the incoming snapshot to the receiving node (#92 7663993433, 7664627008 C, zeldovich-codex-1)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/node__Step.lean` (`node.Step.spec`), its sealed
+  `stepIn` and introduction, and the server's `rnStepIfc` and `stepIn_of_recv`.
+- **Defect.** A snapshot file saved by the receiver need not yet have been accepted by its
+  data store. The receipt (or an already durable lower bound) belongs to this attachment.
+  `ApiImpl.stepIn` quantified over every node with the same cluster, budget and mode.
+  That includes other generations. No fact tied only to a sending peer or directory can
+  establish acceptance in all of them.
+- **Evidence.** `InvApi.lean`'s `NodeOk`, `nodeTabOk` and `stepIn`, `InvNet.lean:86–100`
+  and the separate directory and WAL requirements of `raftNode__start.lean:664–683`.
+  `node.Step` already holds the exact handle, and `isNode` proves its node-table equality.
+- **Change and polarity.** Index `stepIn` by the actual `NodeH`. The caller owes the
+  update only for that handle's names. The implementation recovers the equality from
+  `isNode`. Both traced and untraced introductions and the server use that same handle.
+  This weakens the input required of the caller, strengthening the proved Step triple.
+  Keep cluster locality and the global saved fact unchanged. A later change will use the
+  index for receipt evidence on snapshot restores and Ready.
+- **Decision.** Adopt the narrow receiver route of #92 7663993433. No new authority,
+  global postulate, or change to the robustness statement. No corresponding plan row
+  describes generation-specific snapshot delivery.
+
 ## 2026-12-12 (copied from d4-hSC's ledger, 2026-12-11; ported to `lean` by member-start lead 5): d4-hSC lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry (the server's counter), which a lent start's store gives only after the snapshot's `KV().Commit()`; the facts become a supply consumed after the commit (etcd-grove-d4 helper lentstart, branch `d4-hsc-lentstart/2026-12-11`)
 
 - **Spec.** `EtcdServer.snapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__snapshot.lean`, theorem
