@@ -134,10 +134,11 @@ the WAL store `γw`'s unlent evidence, arm `B` raft's durability's crash kit wit
 `bootstrapRaftFromWAL` → raft `RestartNode`): the WAL keep holds the crash token. The restart mark is the one-shot
 token `γs` itself, which `walOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
 refutes it. (WAL lead 17, 2026-12-13) The lender's arm `B` records the WAL store's fresh records (`WalU.freshRecU`, at
-the member's snapshot directory `γsd`) and the deposit's snapshot hook `srvSnapSd γsd γf` at the floor the lend named. -/
+the member's snapshot directory `γsd`) and the deposit's snapshot hook `srvSnapSd γsd γf` at the floor the lend named. (WAL lead 57) The lender's `SrvRaft` has its
+snapshot location at `γsd` (the lend's `Hsloc`, `codeR_lend.law`), for the fresh crash's conversions. -/
 def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (γsd : GName) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iprop((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗
+  iprop((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗ ⌜γ.snapLoc id = some γsd⌝ ∗
     raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ)
       (fun γw γf νk => WalU.freshRecU (GF := GF) γw γsd γf νk) (memberSdL (G := G) γsd L) γw x ∗
       nodeCrashTok γ.cl id x ∗
@@ -336,7 +337,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW, memberRH]
   iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - Hts #Hcl Hlc #Hcr Hrest Hic #Hos
-  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | Hts2)
+  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, -, #Hinv, Htok, HK⟩ | Hts2)
   rotate_left
   · -- a restart's mark (`walOpen`'s raft half, ledger K1) holds its own one-shot token: the cell's `γs` refutes it
     -- (1b, (c2))

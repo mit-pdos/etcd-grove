@@ -95,7 +95,7 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   intro hImg
   iintro #Hmi #Hav #Hs #Hdir !> %j #Hsv Hlc Hnc
   iunfold dataStoreB at Hs
-  icases Hs with ⟨#Hinv, %hg, #Hhand⟩
+  icases Hs with ⟨#Hinv, %hg, #Hhand, -⟩
   ihave Hacc := inv_nc_acc (P := dataRepB c eqD L g γd γf WLb)
     (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv
   imod Hacc $$ Hnc with ⟨Hnc, >Hi, Hclose⟩

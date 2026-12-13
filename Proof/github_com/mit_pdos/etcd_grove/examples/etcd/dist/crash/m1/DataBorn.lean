@@ -995,14 +995,16 @@ def dataRepB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : Go
 /-- **The born store's invariant** (`ImgR.Specs.dataOpen`'s `DS`; persistent; I-B): the representation, or the crashed
 side with the token `g.γt` (`tokD`; the crash law spends it closing the invariant); the names carried by the floor's name
 (`gnAtB`); the file system's configuration and the data directory's length bound (the crash lemmas' `hfs`, `hdf`: the
-deployment's, as `dataStoreInvU`'s); (β) the handles (`dataHandB`). -/
+deployment's, as `dataStoreInvU`'s); (β) the handles (`dataHandB`); (I-S; WAL lead 60) the member's floor registry, held
+at the store's floor `γf` while the store is open (`floorInvB`; the open registers `γf`, the crash law takes it back). -/
 def dataStoreB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) (NRw : IProp GF := iprop(False)) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(inv dataBN iprop(dataRepB c eqD L g γd γf WLb NRw ∨
       (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token g.γt)) ∗
-    ⌜gnAtB g γf ∧ (∃ cx, theFs GF = some cx) ∧ DirFits c.dd⌝ ∗ dataHandB c img L γf WLb g)
+    ⌜gnAtB g γf ∧ (∃ cx, theFs GF = some cx) ∧ DirFits c.dd⌝ ∗ dataHandB c img L γf WLb g ∗
+    floorInvB c.γr c.γsd γd γf)
 
 instance dataStoreB_persistent (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
@@ -1015,7 +1017,7 @@ theorem dataStoreB_hand (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
     (WLb : Nat → IProp GF) : dataStoreB (G := G) c img eqD L g γd γf WLb ⊢ dataHandB c img L γf WLb g := by
   iintro H
   iunfold dataStoreB at H
-  icases H with ⟨-, -, #H⟩
+  icases H with ⟨-, -, #H, -⟩
   iexact H
 
 /-- **The store's token** (`ImgR.Specs.dataOpen`'s `tokD`; I-B): the invariant's crashed side's. -/

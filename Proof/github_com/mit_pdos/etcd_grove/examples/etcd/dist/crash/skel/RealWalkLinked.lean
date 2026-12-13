@@ -162,7 +162,7 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
 `bootstrapSnapshot` (`X04.fresh_snapshot_fdb`, wired in `bornOps_at_FDB`), `touchMember`
 (`dataU.touchMember_holdsB`, wired in `bornOps_at_FDB`), `touchData` (`dataU.touchData_holdsB`), `removeBackendDurably` (`dataU.removeBackendDurably_holdsB` over `snapUB` and
 `etcdFsNoErr.on`), and `snapIs` (`dataU.snapIs_holdsB`), alongside `Finalize` (`dataBorn.finalize_wp`), `Close`
-(`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandover`). -/
+(`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandoverPin`). -/
 structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
   /-- (G1) `BornOps.bh`. -/
@@ -428,13 +428,15 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       SrvLent.startOk ((a.seams L γw γd γf).modeAt s c0) →
         EtcdServer.run.spec (GF := etcdDistGF) (some ((a.seams L γw γd γf).modeAt s c0)) srvStopLeft
-          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
+          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil))
+    -- (WAL lead 63) the main crash core's retired floor at the crashed WAL's evidence (W06's floor registry carry)
+    (hcore : crashCoreF.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
   newServerFresh_law_of_handover _ _ _ c d bl i _
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb (hUL L hl)))
-      (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb π hKS) hsd)
+      (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
     (freshSeamR c d bl i a π hKS) hView
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>

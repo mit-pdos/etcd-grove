@@ -179,15 +179,15 @@ def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) : IProp GF 
       walNzH d.H <+: walNzH H0 ∧ ∀ o ∈ os, tornRowPin d.H H0 o⌝)
 
 /-- I-W and I-S. Expose both the exact record list and the selected
-certificate on the clean path. A torn result retains its suffix witness. -/
+certificate on the clean path. A torn result retains its suffix witness. The list is never empty (its zero pair,
+`walValidSnaps_zero_ne_nil`, clean or torn), so the newest pair is always `some`. -/
 def scanResultR (γw : GName) (sd : w64 → IProp GF) (sl : GoSlice) (err : GoInterface) : IProp GF :=
   iprop(⌜err ≠ GoInterface.nil⌝ ∨
     ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
       ∃ l : List (w64 × w64), □ (snapsRR γw l ∨ tornRR γw) ∗
         ([∗list] p; it ∈ ps; l, recRR γw p it.1 it.2) ∗
-        (⌜walNewestPair l = none⌝ ∨
-          ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
-            (SDK sd (uint.nat s.1) ∨ tornScanR γw l s)))
+        ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+          (SDK sd (uint.nat s.1) ∨ tornScanR γw l s))
 
 /-- I-W. The actual ValidSnapshotEntries call over the restart store,
 using the same incarnation, closed pin, history and abstract half as Open. -/
@@ -288,9 +288,9 @@ theorem walKeepR_vse
     isplitl [Hs]
     · rw [← hel]; iunfold walSnapsAt at Hs; iunfold recRR; iexact Hs
     cases hs : walNewestPair (walValidSnaps Hs0 0) with
-    | none => ileft; ipureintro; rfl
+    | none => exact absurd (walNewestPair_none.1 hs) (walValidSnaps_zero_ne_nil Hs0)
     | some p =>
-      iright; iexists p
+      iexists p
       isplitr
       · ipureintro; rfl
       ileft
@@ -303,9 +303,13 @@ theorem walKeepR_vse
     isplitl [Hs]
     · iunfold walSnapsAt at Hs; iunfold recRR; iexact Hs
     cases hs : walNewestPair l with
-    | none => ileft; ipureintro; rfl
+    | none =>
+      have hl : l ≠ [] := by
+        show walValidSnaps _ d.cut ≠ []
+        rw [hcut]; exact walValidSnaps_zero_ne_nil _
+      exact absurd (walNewestPair_none.1 hs) hl
     | some p =>
-      iright; iexists p
+      iexists p
       isplitr
       · ipureintro; rfl
       by_cases he : walNewestPair (walValidSnaps Hs0 0) = some p

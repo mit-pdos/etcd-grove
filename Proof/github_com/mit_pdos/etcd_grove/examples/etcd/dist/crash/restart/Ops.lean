@@ -190,7 +190,7 @@ abbrev walR.Unsaved.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.S
 /-- **`wal.ValidSnapshotEntries(cfg.Logger, cfg.WALDir())` at an image** (I-W, I-S; `bootstrap.go:527` in
 `recoverSnapshot`): a read; on success the slice of the WAL's valid snapshot records, each with its persistent fact
 `recR`, and of the **newest** pair `s` (`walNewestPair`, `recoverSnapshot`'s `newestSnapshotEntry`, the only record Go
-uses) the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's base, at the
+uses; the list is never empty, `walKeepR_vse`'s zero pair, so there is no empty arm) the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's base, at the
 certificates `sdAt` names), or, on a torn WAL, the bound `s.1 ≤ m` by the opened backend's index `m` (the data side's
 D1 turns it into `SD` with its floor `γf`; ledger 2026-12-12 "VSE (V1)"), or, torn, the bare saved fact `Sv s.1` (the
 member's `snapSaved` of its snapshot directory: its `.snap.db` saved, with no receipt; ledger 2026-12-13 "W06's VSE torn
@@ -211,10 +211,9 @@ abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
         ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           ∃ l : List (w64 × w64), □ (W.snapsR γw l ∨ W.tornR γw) ∗
           ([∗list] p; it ∈ ps; l, W.recR γw p it.1 it.2) ∗
-          (⌜walNewestPair l = none⌝ ∨
-            ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
-              (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
-               □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1)))) }}
+          ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+            (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
+             □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1))) }}
 
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` at an image** (I-W; `bootstrap.go:107`): no error arm (the store's
 no-error premise, `Fs.FsNoErr`/`FsNoErrOn`, coordinator 2026-12-11 for raftcrash's F3); the handle back. -/

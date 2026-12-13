@@ -706,7 +706,7 @@ theorem NewServer.wp_proofFreshCore
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
   subst HSdL
-  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst γf cid0 HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL HkA HclL HvacA
+  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst γf cid0 N γn.N.img γd HRcl HRid Hdn0 Hsloc) $$ Hmi Hcell Hth Hts H0 HWL HkA HclL HvacA
       Hnc Hlc1
     with ⟨%Qr, %Qa, Hwrec, HkT, HvacA, Hnc, #HQaU⟩
   imodintro

@@ -165,12 +165,41 @@ instance dataKeepB_persistent (c : DataNU) (img : GooseLocalGS GF → w64 → ba
     (WLb : Nat → IProp GF) : Persistent (dataKeepB (G := G) c img eqD L g γd γf WLb) := by
   unfold dataKeepB; infer_instance
 
+/-- (I-S; WAL lead 63, named premise until WAL lead 55's arm switch on WAL lead 59's floor row, #92 7679556572)
+**`dataStoreB_crashCore` with the retired floor at the crashed WAL's positive-WAL evidence**: the same statement, its
+`floorRet γf d' True` at `pw := walSyncedIn (walOf w')` (`floorRet_freezeAt` with the floor row's `0 < f → □ HN`).
+Producer: 55's main core (`theorem crashCoreF_law_holds`); consumer: `dataBorn_crash_holds`. -/
+def crashCoreF.law : Prop :=
+  ∀ (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (g : DataGB) (γd γf : GName) (SD WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)],
+    (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
+    (∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) →
+    (⊢ □ (∀ i D, img L i D -∗ img L' i D)) →
+    (⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) →
+    ∀ (d : DA) (C : List LogEntry) (A A2 : List Nat) (w w' : Robust.WalAbs),
+    Skel.Model.MOk (P := skelP) C (dataAOf d) A → Skel.Model.walAbsCrashG (walOf w) (walOf w') →
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
+      □ (⌜¬ noRecord w'⌝ → bootClosed g.γb) -∗ □ bootOpened g.γb -∗
+      skelClb c.γ.cl C -∗ dataStoreB c img eqD L g γd γf WLb -∗ dataAbsU γd (1 : Qp).half d -∗
+      (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataTokB L g -∗
+      iprop((∃ R, dataInU L L' Q R c.dd V') ∗
+        idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L'))) -∗
+      crashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
+      ∃ (dcur d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
+        ⌜C <+: C' ∧ Skel.Model.MOk (P := skelP) C' (dataAOf dcur) (A ++ A2) ∧
+          Skel.Model.dataAbsCrash skelP (dataAOf dcur) (dataAOf d')⌝ ∗
+        (□ ∀ j, ⌜dcur.ren = some j ∨ dcur.prov = some j⌝ -∗ WLb j) ∗
+        (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorRet γf d' (walSyncedIn (walOf w'))) ∗
+        RestDBw c img eqD w' L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf)
+
 /-- **The born store's `dataStoreR_crash.spec` from `dataKeepB`**: unpacks `bootClosed g.γb` from `DS` (giving
 `bootOpened g.γb` via `bootOpened_of_closed` and `□ (⌜¬ noRecord w'⌝ → bootClosed g.γb)` unconditionally), and
 delegates to `dataStoreB_crashCore`. -/
 theorem dataBorn_crash_holds (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (g : DataGB) (γd γf : GName) (SD WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (hcore : crashCoreF.law (GF := GF)) (g : DataGB) (γd γf : GName) (SD WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
@@ -180,7 +209,7 @@ theorem dataBorn_crash_holds (Q : OsState → OsState → Prop) (L L' : GooseLoc
       (dataKeepB c img eqD L g γd γf WLb) (dataTokB L g)
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
-      (fun w' d' => RestDBw c img eqD w' L' d') := by
+      (fun w' d' => RestDBwF c img eqD w' L' d') := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro w w' d C A A2 hM hcG
   dsimp only [skelK]
@@ -194,8 +223,10 @@ theorem dataBorn_crash_holds (Q : OsState → OsState → Prop) (L L' : GooseLoc
   ihave #Hwlw' : □ ∀ j, WLb j -∗
       ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝ $$ []
   · iintro !>; iexact Hwlw
-  imod dataStoreB_crashCore Q L L' V' c img eqD g γd γf SD WLb hQ hSD hImg hDet d C A A2 w w' hM hcG
-      $$ Hwlw' Hgd Hop HC HDS Hda HSD Htok Hcd Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, -, Hdr⟩
+  imod hcore Q L L' V' c img eqD g γd γf SD WLb hQ hSD hImg hDet d C A A2 w w' hM hcG
+      $$ Hwlw' Hgd Hop HC HDS Hda HSD Htok Hcd Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, #Hret, Hdr, Hreg⟩
+  ihave Hdr := restDBwF_pack c img eqD w' L L' d' γf $$ [Hdr Hreg]
+  · iframe Hdr Hret Hreg
   imodintro
   iexists dcur, d', C'
   iframe HC' Hdr
@@ -210,6 +241,7 @@ equates `(γf, g)` via `bornPinD_agree` / `gnAtB_agree`, and returns `γf`, `DS 
 its `dataStoreR_crash.spec` for every `(L', Q, V')`, `codeDFB`, and `walPinPend γf`. -/
 theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset)
+    (hcore : crashCoreF.law (GF := GF))
     (γd : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γB : backend.BNames) (i0 : Fs.Ino)
     (SD : GName → Nat → IProp GF)
@@ -228,7 +260,7 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
               DS tokD
               iprop((∃ R, dataInU L L' Q R c.dd V') ∗
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
-              (fun w' d' => RestDBw c img eqD w' L' d')⌝ ∗
+              (fun w' d' => RestDBwF c img eqD w' L' d')⌝ ∗
         DS ∗ tokD ∗
         codeDFB c img eqD L γd γf (walLbF (P := skelP) walOf γf) bk ∗
         walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
@@ -246,7 +278,7 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   isplitr
   · ipureintro
     refine ⟨inferInstance, fun L' Q V' hQ => ?_⟩
-    exact dataBorn_crash_holds Q L L' V' c img eqD g γd γf (SD γf) (walLbF (P := skelP) walOf γf)
+    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf)
       hQ (hSD γf) (hImg L') (hDet L')
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl
