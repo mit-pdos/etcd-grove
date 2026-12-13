@@ -131,7 +131,7 @@ abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames)
 set_option maxHeartbeats 3200000 in
 /-- **Law (4) at an image** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`, `Hcls`, `hb`,
 `Henv`, `Hfips`, `hSO`), the mvcc names' inhabitant (`hnn`, linked), the core's triple (`hCore`), the walk's
-conclusion (`hImg`), the facade's laws at the realization (`hBuilt`, `hClId`, `hCfg`), and the first-start arm
+conclusion (`hImg`), raft's node start at the member's seam (`hNS`), the facade's laws at the realization (`hBuilt`, `hClId`, `hCfg`), and the first-start arm
 (`hFresh`). -/
 theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
@@ -141,6 +141,14 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (hnn : mvcc.api.names_nonempty.law)
     (hCore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NewServer.specRCore (GF := etcdDistGF))
+    -- (member-start lead 19, step F) raft's node restarted over the seam's restart input, at the member and the
+    -- cluster's names at any storage registry (`specRCore`'s premise; until then the core's `hNSK`, at every seam)
+    -- (member-start lead 22) at the seam's snapshot hook (`specRCore`'s; X04's: `srvSnapSd γsd γf`, `storeDurR`'s)
+    (hNS : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
+        (KS L γw γd γf).Sd (KS L γw γd γf).Pr
+        (KS L γw γd γf).Qo)
     (hImg : imgRestart.law R KS c d i)
     (hBuilt : builtR.law R KS)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
@@ -316,7 +324,8 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
       (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
-      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind)
+      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind
+      (hNS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
   · iframe Hγa' Htok Hro Hboot HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
       Hrdn Hlw Hkvρ Hnet Hpao Hcci
@@ -345,7 +354,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   -- the post: the error arm as is; on success, `builtI`'s `.image` row (`R.BuiltR` by `builtR.law`)
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %HE, HQo, -, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
+    %k0, %HE, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok

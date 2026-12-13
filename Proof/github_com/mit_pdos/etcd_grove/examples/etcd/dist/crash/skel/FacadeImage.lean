@@ -158,7 +158,7 @@ structure ImgR (GF : BundledGFunctors) where
   RH : GooseLocalGS GF → GName → GName → IProp GF
   CodeW : GooseLocalGS GF → GName → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → GName → IProp GF
-  CodeR : GooseLocalGS GF → MemberDur → IProp GF
+  CodeR : GooseLocalGS GF → GName → MemberDur → IProp GF
   CodeWF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
@@ -334,7 +334,7 @@ def keepI (L : GooseLocalGS GF) : IProp GF := iprop(keepImg R L ∨ keepFresh R 
 `bootstrap.go:847-891` and `RestartNode`, `:675`): the open WAL, the open backend, raft's restart state. Only a boot at
 an image gives it (`imgR_bootImage`); at `.fresh` it is empty, so (4) at `.fresh` sees only `codeFresh`. -/
 def codeImg (L : GooseLocalGS GF) : MemberDur → IProp GF
-  | .image x => iprop(∃ γw γd γf : GName, R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L (.image x))
+  | .image x => iprop(∃ γw γd γf : GName, R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L γw (.image x))
   | .fresh => iprop(False)
 
 /-- **The boot program's side at a first start** (I-F, I-R; `bootstrap.go:52-158`, `newRaftNode` → `StartNode`): the
@@ -468,7 +468,7 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.PinT L γf -∗ R.ProtoP L (.image x) ={E}=∗
       ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
-        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x)
+        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L γw (.image x)
 end real
 
 /-! ## Arm `R`'s allocation at a pre-allocated receipt authority -/

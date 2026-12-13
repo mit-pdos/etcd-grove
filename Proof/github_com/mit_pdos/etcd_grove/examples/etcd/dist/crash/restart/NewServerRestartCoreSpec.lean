@@ -194,6 +194,11 @@ abbrev NewServer.specRCore : Prop :=
   N + 7 + bootWB ≤ backend.wbInit →
   -- (ledger 2026-12-12 (a) change 1) the facts law's ticket bound to the server once it is allocated
   RestartSeam.bind.law K cfg.DataDir' →
+  -- (member-start lead 19, step F; ledger 2026-12-12) raft's node restarted over the seam's restart input, at this
+  -- member and these cluster names (`NodeStartSpecRK`; until then the proof's hypothesis `hNSK`, at every seam)
+  -- (member-start lead 22) at the seam's snapshot hook `K.Sd`, also the start mode's own-snapshot evidence
+  -- (`modeAt`'s `Own`, `rnWalTokA`'s `γ.sdo`)
+  NodeStartSpecRK (GF := GF) (hG := hG) γ id K.Sd K.Pr K.Qo →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
       "Hγa" ∷ srvAuthNamesFresh γa ∗
@@ -241,8 +246,9 @@ abbrev NewServer.specRCore : Prop :=
             γrn.wal.h = h ∧ γrn.id = id ∧
             -- (k0, ledger `c365634be0`, I-R) the recovered members: the boot prefix applied at the image's index
             k0 = min (uint.nat γA.m0.1) γ.boot.length⌝ ∗
-          -- raft's restart's extra output, the stop's WAL token, and what the facts law left
-          K.Qo γrn ∗ token γrn.wal.stop ∗ K.Qs i0 h ∗
+          -- raft's restart's extra output and what the facts law left (member-start lead 20: the stop's WAL token gone,
+          -- nothing reads it)
+          K.Qo γrn ∗ K.Qs i0 h ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part at the crash-aware start mode, the loop's WAL share in keep mode

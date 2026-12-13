@@ -40,11 +40,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **A lent start's floor raise at the durable commit** (see the file header): from the snapshot's commit synced at a
 consistent index at least `ai`, the backend's rows with the ticket at an index `a ≥ ai` give the removal facts below
-`ai`, the rows kept. Trivial at `none` (the server's counter supplies them). -/
+`ai` and the local hook at `ai`, the rows kept. Trivial at `none` (the server's counter supplies them). -/
 def SrvLent.rmOpt : Option (SrvLent GF) → Prop
   | none => True
   | some L => ∀ (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (a ai : w64), uint.Z ai ≤ uint.Z a →
-      ⊢ srvRmSup E ai L.Rm (srvSnapResL (some L) s E γA cl a)
+      ⊢ srvRmSup E ai L.Rm (srvSnapResL (some L) s E γA cl a) L.Own
 
 /-- `Release`'s directory from the snapshot path's bundle at removal facts `Rm` (`srvSnapDir_of_RO` at `srvSnapROL`). -/
 theorem srvSnapDirR_of_ROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
@@ -65,12 +65,12 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (g g' ai' : w64) (h : uint.Z g ≤ uint.Z g')
     (hag : uint.Z ai' ≤ uint.Z g') :
     srvSnapOwnL (GF := GF) lent s ci E γr γA g ⊢ |==> ∃ (Rm : w64 → IProp GF) (Rt : IProp GF),
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai' Rm Rt ∗ (Rt -∗ srvSnapOwnL lent s ci E γr γA g') := by
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai' Rm Rt (SrvLent.ownOpt lent) ∗ (Rt -∗ srvSnapOwnL lent s ci E γr γA g') := by
   iintro H
   ihave H := srvSnapOwnL_mono lent hmono s ci E γr γA g g' h $$ H
   cases lent with
   | none =>
-    dsimp only [srvSnapOwnL]
+    dsimp only [srvSnapOwnL, SrvLent.ownOpt]
     icases H with ⟨%γm, %c, #Hsro, %Hc, Hγm, Hsres⟩
     imod snapRm_raise γm ai' g' c Hc (by word) $$ Hγm with ⟨%c', %Hc', Hγm, #Hrmlb⟩
     ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm $$ Hsro
@@ -86,7 +86,7 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     iframe Hsro Hγm Hsres
     ipureintro; exact Hc'
   | some L =>
-    dsimp only [srvSnapOwnL]
+    dsimp only [srvSnapOwnL, SrvLent.ownOpt]
     icases H with ⟨#Hro, Hres⟩
     ihave #HsdR := srvSnapDirR_of_ROL L.Rm s ci E γr $$ Hro
     ihave #HrmS := hrm s E γA γr.raft.raft.cl g' ai' hag

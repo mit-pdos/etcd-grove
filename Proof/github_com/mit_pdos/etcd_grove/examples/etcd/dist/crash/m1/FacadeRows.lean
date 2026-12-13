@@ -115,7 +115,7 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   RH : GooseLocalGS GF → GName → GName → IProp GF
   CodeW : GooseLocalGS GF → GName → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → GName → IProp GF
-  CodeR : GooseLocalGS GF → MemberDur → IProp GF
+  CodeR : GooseLocalGS GF → GName → MemberDur → IProp GF
   CodeWF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   FW : GooseLocalGS GF → WalUI GF

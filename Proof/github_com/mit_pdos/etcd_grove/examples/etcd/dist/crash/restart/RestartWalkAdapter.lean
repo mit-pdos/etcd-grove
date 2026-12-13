@@ -57,7 +57,7 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 The WP below is the body of bootContractRC with that single bound changed. -/
 theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-    (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM : GooseLocalGS GF → RestartDM GF)
+    (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
@@ -74,15 +74,16 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
     (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) (F : IProp GF) :
     letI : GooseLocalGS GF := atCtx L
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     letI : MemStorReg GF := ⟨γ.reg⟩
     ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.callees (GF := GF) (hG := hG))
-      (H : RestartHyps R W T (DM L) WOc CU cfg γ id)
+      (H : RestartHyps R W (DM L) WOc CU cfg γ id)
     (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
-      Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R WOc BR CR MR CU),
-    let K := KSwalk R W DM Pr Qo Qs cfg γ id L γw γd γf
+      Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
+    let K := KSwalk R W DM Pr Qo Qs Sd cfg γ id L γw γd γf
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.memberRestartFacts γ ρo id ⊢
       iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
@@ -139,7 +140,7 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   iintro %Φ ⟨HF, HP, Htok, Hlg, Hfg, Hoff, Hro, Ha, Htp, HL, HI⟩ HΦ
   icases HP with ⟨Hw, Hd, Hsd, Hm, #Hinv⟩
   iapply wp_fupd
-  iapply (bootstrap.wp_restartWalk hC R W T (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id H hCU ρo N dir ps γw γd γf
+  iapply (bootstrap.wp_restartWalk hC R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id H hCU ρo N dir ps γw γd γf
     Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
     Hdir Hcok Hfnc Hns Hwd Hlen Hbnd) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
   · iframe Hpkg Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv
