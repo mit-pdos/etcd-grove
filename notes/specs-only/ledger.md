@@ -47896,3 +47896,13 @@ I-B, I-S. The matching running store and its take ceiling are behind
 a crash invariant. Use an NC update at the synced backend to access
 them. The running thread supplies and recovers notCrashed at that
 program point. The two receipts and the removal threshold stay fixed.
+
+## Record received snapshots before the WAL save, #92 7666231152
+
+I-S, I-W. The transport supplies persistent evidence of a saved snapshot
+at the receiving member. Its file alone cannot imply a receipt for this
+generation. Give the node's received-snapshot hook an NC update and one
+credit at the receive site. The live store can then certify the image or
+the removal floor before SaveSnap. The WAL consumes the persistent result
+at that exact index. A plain node can still supply its hook directly.
+No change to the storage law, the transport, or the final statement.
