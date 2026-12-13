@@ -331,6 +331,92 @@ theorem SDK_rec (L : GooseLocalGS GF) (γs γrc γf : GName) (WLb : Nat → IPro
     · ihave %hle := rmLiveB_floor γf WLb f x $$ Ha Hrm
       iframe Ha Hrow; ipureintro; omega
 
+/-- I-B, I-F, I-S. A crash during the live rename uses the old backend's
+commit record even if the rename survived. Read both names at one crash
+cut. Only the inode selected by that cut is transferred as the backend.
+A lost rename instead puts the snapshot file back in the directory kit.
+The filter keeps the source even when the old timer has passed its index. -/
+theorem bornRunRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dc : List Ino)
+    (V' : Hist) (c : DataNU) (R : Roots) (k : w64) (js i0 is : Ino) (xr : Nat) (er : Fs.LogEntry)
+    (img : w64 → backend.Data → IProp GF) (Ds : backend.Data) (dq : DFrac)
+    (γb : BNames) (P : BParams) (W Pk : IProp GF)
+    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
+    (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
+    (d : DA) (u : Nat) (hu : u < uint.nat k) (hr : d.ren = some (uint.nat k))
+    (hs : d.snaps.lookup (uint.nat k) = some Ds) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    let d0 := fun Dl : backend.Data =>
+      { d with snaps := snapsKeep (fun j => min u (uint.nat (metaIdx Dl)) < j) d.snaps };
+    ⊢ osSharedInv (L := atCtxD L) R -∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dc true V' -∗
+      bornRenSrc c L (uint.nat k) js is xr er -∗ Robust.dataRenName js i0 is xr er -∗
+      osPathS (L := atCtxD L) R (config.snapDirOf c.dd) dq js -∗ □ img k Ds -∗
+      bbolt.fileHoldsMDurC is Ds -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
+      cmtInvKc γb P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ token γt ={⊤}=∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dc true V' ∗
+      ∃ (Dl Dn : backend.Data) (ko : Option (w64 × backend.Data)) (idb : Ino),
+        KB Dl Dn ∗ ⌜V'.now.entry js go!"db" = some (.file idb)⌝ ∗
+        snapCrash.reviveG R (config.snapDirOf c.dd) V' img ko ∗
+        ∀ Dx : List Ino, ⌜idb ∉ Dx⌝ -∗
+          crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx true V' ={⊤}=∗
+          ∃ (D' : backend.Data) (d' : DA),
+            ⌜Skel.Model.dataAbsCrash skelP (dataAOf (daCur (d0 Dl) Dl Dn)) (dataAOf d') ∧
+              d'.db = some D' ∧
+              ((ko = some (k, Ds) ∧ idb = i0 ∧ (D' = Dl ∨ D' = Dn) ∧ d' = daRest (d0 Dl) Dl D') ∨
+               (ko = none ∧ idb = is ∧ D' = Ds ∧ d' = daRestRen (d0 Dl) (uint.nat k) Ds))⌝ ∗
+            bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) idb D' ∗
+            crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (idb :: Dx) true V' := by
+  classical
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  intro d0
+  iintro #Hsi Hr Hsrc Hdb Hp #Hi Hs Hlc #Hcr Hci Htk
+  imod bkKc_crash Q L L' true V' γb P W Pk i0 js KB IC Out gic gout γt Hk Pr hQ nec
+    $$ Hlc Hcr Hci Htk with ⟨%Dl, %Dn, HK, Hold⟩
+  imod bornRen_pairCrash Q L L' Dc true V' c R (uint.nat k) js i0 is xr er $$ Hsi Hr Hsrc Hdb
+    with ⟨Hr, %k', ⟨%he, %hpair⟩, %hn, Hn⟩
+  have ek : k' = k := word.unsigned_inj (by exact_mod_cast he)
+  subst k'
+  imodintro
+  iframe Hr
+  rcases hpair with ⟨hsrc, hdb⟩ | ⟨_, hdb⟩
+  · iexists Dl, Dn, some (k, Ds), i0
+    iframe HK
+    isplitr; · ipureintro; exact hdb
+    isplitl [Hp Hn Hs]
+    · iunfold snapCrash.reviveG
+      iexists js, dq, hn, is
+      iframe Hp Hn Hi
+      isplitr; · ipureintro; exact hsrc
+      iapply bbolt.fileHoldsMDurC_S $$ Hs
+    iintro %Dx %hx Hr
+    imod Hold $$ %Dx %hdb %hx Hr with ⟨%D', %he, Hf, Hr⟩
+    imodintro
+    iexists D', daRest (d0 Dl) Dl D'
+    iframe Hf Hr
+    ipureintro
+    exact ⟨dataAbsCrash_keep (d0 Dl) he, rfl, .inl ⟨rfl, rfl, he, rfl⟩⟩
+  · iexists Dl, Dn, none, is
+    iframe HK
+    isplitr; · ipureintro; exact hdb
+    isplitr; · iunfold snapCrash.reviveG; iempintro
+    iintro %Dx %hx Hr
+    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx true V' is hx ⟨js, go!"db", hdb⟩ Ds
+      $$ Hr Hs with ⟨Hf, Hr⟩
+    imodintro
+    iexists Ds, daRestRen (d0 Dl) (uint.nat k) Ds
+    iframe Hr
+    isplitr
+    · ipureintro
+      refine ⟨dataAbsCrash_ren (daCur (d0 Dl) Dl Dn) hr ?_, rfl, .inr ⟨rfl, rfl, rfl, rfl⟩⟩
+      show snapsKeep (fun j => min u (uint.nat (metaIdx Dl)) < j) d.snaps !! uint.nat k = some Ds
+      rw [snapsKeep_lookup]
+      split
+      · exact hs
+      · omega
+    unfold bbolt.fileHoldsMDurCI
+    ileft; iexact Hf
+
 /-- I-S. The same certificate covers running commits and pending renames. -/
 theorem born_records (L : GooseLocalGS GF) (γs γrc γf : GName) (WLb : Nat → IProp GF) (d : DA) (A2 : List Nat)
     (SD : Nat → IProp GF) (f : Nat) (hrc : rcAtF γf γrc)
