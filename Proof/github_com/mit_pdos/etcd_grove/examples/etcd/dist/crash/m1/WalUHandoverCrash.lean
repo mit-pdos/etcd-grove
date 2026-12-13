@@ -168,6 +168,37 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
   · iexact Hla
   iexact Hsh
 
+/-- (I-W, I-R; WAL lead 11's `hoExtractX`, ported by WAL lead 13) **The fresh handover's read of the lender** (one
+credit): with the crash's token `γK` (refuting arm `C`) and the persistent refutation of the WAL's unlent evidence
+(refuting arm `A`), arm `B` gives the deposit `νk` and the lent WAL `h` the keep is built from, its handed facts and the
+lend's persistent record; the lender is closed at arm `B` unchanged. -/
+theorem hoExtract (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γ : SrvRaft) (id : w64) (γB γK γw : GName)
+    (x : CrashNames) (E : CoPset) (hE : (↑raftLendN : CoPset) ⊆ E) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    letI := srvStor (GF := GF) γ;
+    ⊢ raftLendInv γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw x -∗ token (GF := GF) γK -∗
+      □ (WalU.walUnlentU (GF := GF) γw -∗ False) -∗ £ 1 ={E}=∗
+      token (GF := GF) γK ∗ ∃ (νk : WalNamesK GF) (h : WalH GF), rnDurInvK γ id νk h ∗
+        isCluster (GF := GF) γ.cl srvClusterN ∗ (∃ md, walHandedK νk γw md) ∗ ⌜νk.rk = 0 ∧ νk.x = x⌝ ∗
+        lendRecP ℓ γw h νk := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  letI := srvStor (GF := GF) γ
+  iintro #Hinv HK #HnU Hlc
+  iunfold raftLendInv at Hinv
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  icases Hi with (⟨-, HU⟩ | ⟨%νk, %h, #Hd, HB, HL, #Hcl, #Hhd, %hf⟩ | ⟨-, HK2⟩)
+  · iexfalso; iapply HnU $$ HU
+  · icases walLentR_dup ℓ γw h νk $$ HL with ⟨HL, #Hrp⟩
+    imod Hclose $$ [HB HL] with -
+    · inext; iright; ileft; iexists νk, h; iframe Hd HB HL Hcl Hhd; ipureintro; exact hf
+    imodintro
+    iframe HK
+    iexists νk, h
+    iframe Hd Hcl Hhd Hrp
+    ipureintro; exact hf
+  · iexfalso; iapply token_exclusive $$ HK HK2
+
 end ho
 
 end Skel
