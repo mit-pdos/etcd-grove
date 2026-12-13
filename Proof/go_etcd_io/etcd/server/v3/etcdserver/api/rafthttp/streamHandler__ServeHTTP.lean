@@ -65,7 +65,8 @@ local macro "reply_error" : tactic => `(tactic| (
   · iframe Hw
     simp only [raftHttpNet]
     isplitr
-    · imodintro; iapply raftProto_resp_of <;> first | decide | exact Hnm
+    · imodintro; iapply raftProto_resp_of_nf' <;> first | decide | exact (fun h => absurd h.2 Hnm) |
+        exact (fun h => absurd h.2.1 Hnl)
     isplitr
     · ipureintro; decide
     simp only [http.hdrsReady]
@@ -235,6 +236,8 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
   intro Rh a γd Rs h wi r R γk rd Hhost Hpfx
   have Hnm : R.path ≠ membersPath := streamPfx_ne_members _ Hpfx
   have Hnp : R.path ≠ probingPath := streamPfx_ne_probing _ Hpfx
+  -- (#90 R2 (iv-b)) a stream path is not `/leases`: its `404` needs no not-found evidence
+  have Hnl : R.path ≠ go!"/leases" := by intro hp; rw [hp] at Hpfx; revert Hpfx; decide
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
   iunfold streamHandlerOk at Hh
   icases Hh with ⟨%hv, %gi, #Hhv, #Hhvlg, %Hhvok, #HtrID, #Hraft, #HGet, #HAddR, #HPfx⟩
