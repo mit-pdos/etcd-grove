@@ -52724,3 +52724,26 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
+
+## 2026-12-13 — The crash-to-open floor transfer (branch `wal-floor/2026-12-13`; WAL lead 27 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `m1/BornRestartWalFwLinked.lean`'s `restartFloorBound.law` (named interface of W06's `restartTornScanP`), and
+  the data store's crash/open pair (`m1/DataBornCrash*.lean`'s crash cores, `m1/DataBornOpen.lean`'s `dataOpenB_pin`).
+- **Defect:** `restartFloorBound.law` (`□ QF γf x ∗ bootMetaAt γA … ⊢ snapSaved γsd x ∨ ⌜x ≤ γA.m0.1⌝`, every `γA`, every
+  `γf`) has no producer for any `QF` whose floor arm is a `monoNatLbOwn`: nothing relates a record's floor name to the
+  opened backend. First call that loses the fact: the crash cores (`dataStoreB_crashCore`, `…U`, `…R`) consume the
+  floor's authority (`bornFloor`: `f ≤ metaIdx` of the data the crash keeps) and the receipt map (`recRowB`) and return
+  only `RestDBw … d'`; the next open (`dataOpenB_pin`) allocates a fresh floor knowing nothing of the old one
+  (#92 7677252786).
+- **Change (codex-1 #92 7677273781: once per crash/open, no chain over future floors):** new defs module
+  `m1/DataFloorRetire.lean`: `floorRet γf d` (the old floor's authority and receipt map frozen in invariants, every
+  index ≤ the floor and every receipt `openOk d`: index 0, ≤ the held backend's stored index, or a held image: the form
+  `dataOpenB_pin`'s `hA` re-certifies at the new floor); `floorRet_freeze`/`floorRet_freezeRow` (producer at the crash),
+  `floorRet_open` (consumer: an old certificate is `openOk` of the opened data). Next (not yet edited): each crash core
+  returns `floorRet γf_old d'`; the open maps it to `SDK (srvSnapSd γsd γf_new)` of every old certificate (its `hA`
+  generalized from a list to a predicate); the restart store's torn-record arm takes that map at the actual handoff's
+  two names; `restartFloorBound.law` is restated without `γA` and then discharged.
+- **Polarity:** untrusted (data-store and WAL intermediate predicates). No axiom, trusted model or final statement.
+- **Evidence:** `.x/L27Floor.lean` (freeze + conversion, standard axioms) and `DataFloorRetire.lean` checked
+  (`etc/lean-check.py`). Open: the `noRecord` open (floor 0) certifies only index 0 and held images, so a torn
+  snapshot record beside a WAL with no record at rest is not covered (codex-1's "crash before Start" case).
