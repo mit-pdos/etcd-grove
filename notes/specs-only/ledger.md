@@ -49805,6 +49805,37 @@ the deposit's crash tokens, before the edit.** Untrusted (defs tier), no spec of
 - **Consequence**: `walStartLent0.law` takes `crashed` as a premise too and gives the tokens and the residue together
   (the gate's `walP1Crash_real` has `crashed` in hand: its spec's last premise).
 Decision: as above (WAL lead 2).)
+(Addendum 14, 2026-12-13, WAL lead 3 (zeldovich-proving-3's WI-2 (a) item 2, `z4-t1-g2/2026-12-13`). **The gate's other
+laws over WalU: no field to realize; their producers are W02's own calls.** A finding and a decision; no spec edited.
+Untrusted (defs tier), no final statement.
+- **Rule 1 check (producer and caller, by their types).** `P1Iface`'s `alloc`, `create`, `lend` are ghost updates. On
+  the real store:
+  * `alloc`: produced (`WalP1Alloc.walP1_alloc_member`, Addendum 12) and, in W02, already done by `FacadeAlloc`
+    (`WalU.walU_alloc`).
+  * `create`: **no ghost realization exists.** The code's half moves to `made md [] 0` only inside `wal.Create`'s
+    commit (`walU_createU`/`walU_createEnd`, the files written), so `Unborn ={E}=∗ Created ∗ walAbsU ½ (made md [] 0)` is
+    unprovable at `unbornR`. Its producer is a WP, `walU_create_specL` (C5), applied at the member in
+    `skel/RealRowsLinked.lean`, on W02's walk (`BootFreshWalk.walCreate_member`).
+  * `lend`: the gate's field is the lend and half of the handover merged, as `WalP1Fresh.walP1_fresh`/`walP1_deposit` do
+    (`rnFreshAllocK_holds` takes both of `γw`'s halves and fills the slot: `walHandedK`, `νk.ab = walAbsPartK`).
+    WalU's lend, `walU_histLend` (consumed in W02 by `FacadeLend`, `facadeI_codeRLend_at`), keeps the store's half in
+    `storeLent` and gives `walLentR`. `rnFreshLendK`'s durability has no slot (`Qa := True`). So the lend field has no
+    WalU producer. Its outputs `walHandedK νk γw md`, `rnCommitLb νk.γc 0` and `allocatedR γw` come from the handover:
+    `ImgR.walHandover.spec`, W02's open `hWh`, which takes the code's half and `PreW`.
+  * More generally, the whole gate (`⊢ Boot -∗ … ={E}=∗ |={⊤}=> walRestW` at a written cut) is a ghost entailment,
+    whereas the real path writes the files with code. So no instance of `P1Iface` at the real resources exists. The gate
+    is the names-flow check it was built as (Addendum 4), not a producer for W02.
+- **Decision.**
+  * No WalU realization of `create`/`lend` and no gate restatement (that would be "moved", Rule 5).
+  * What W02 still needs on the WAL side is `hWh` alone: the handover's slot fill and `ImgR.walCrash`. Owners: step 6
+    (the WAL handover over WalU, being settled with codex-1) and WAL lead 1 (the crash).
+  * The gate's own content that W02 consumes is its crash endpoint: `walP1_cutRest`, `walP1Fact_cut`, and `P1Iface.floor`
+    over `hist`. These stay for `ImgR.walCrash`'s `RestW`/`savedBootR`.
+  * `hist` stays a named interface. Producer: codex-1, `walBootFirst_snoc`'s premise at the fresh kit's appends while
+    `walNz Hs = []`, carried in the durability invariant's history row. Its consumer: WAL lead 1's `hRest` carry,
+    which must bring `walBootFirst cl.bootLen` (or the per-cut pair) to `walKeep_crashK`'s callback (T1 lead 22's
+    finding: that callback is the first call that loses it).
+Decision: as above (WAL lead 3).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
