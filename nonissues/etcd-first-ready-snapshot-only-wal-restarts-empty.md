@@ -2,7 +2,7 @@
 upstream: none
 checked: 2026-12-13
 links: []
-blocks-proof: yes
+blocks-proof: no
 ---
 
 # etcdserver: a founder that crashes after saving a received snapshot record, before its first `Save`, restarts with an empty log and no voters
@@ -42,17 +42,23 @@ that leadership already cleared it, and `TestProvideSnap`, five passing runs eac
 
 ## Proof
 
-yes: the proof's model admits the input. Raft's Lean leader step abstracts `RecentActive` away
-(`Proof/go_etcd_io/raft/v3/stepLeader/CheckQuorum.lean:17`, `Rest.lean:957`, `:1530`), so the
-founder floor W45 P1 relied on (`WalP1Gate.P1Iface.floor`: every written prefix of a first boot's
-history reads at least the bootstrap commit) is false at this cut (ledger, W45 Addenda 5-6). The
-decision (coordinator, 2026-12-13): do not prove the cut unreachable; route the image to the real
-restart. The restart path as stated cannot take it: `savedBootR` (W33's allocation,
-`real/WalKeepR.lean:52`), `rnBootWal`'s restart arm and `newRaftNode`'s restart spec
-(`InvNodeStart.lean:361`, `NodeStart.lean:984`: `bootLen ≤ σ.commit`, and the restored
-configuration is the boot voters), and C12/W06's `bootLen ≤ (walLastRead w).commit`
-(`restart/BootRestartWalk.lean:151`, `NewServerRestartCore.lean:400-403`) all assume the boot
-batch is in the restarted state.
+yes, until 2026-12-13; now excluded on reachable histories. Raft's Lean leader step abstracts `RecentActive` away
+(`Proof/go_etcd_io/raft/v3/stepLeader/CheckQuorum.lean:17`, `Rest.lean:957`, `:1530`), so the model alone admits the
+input, and the founder floor W45 P1 relied on (`WalP1Gate.P1Iface.floor`: every written prefix of a first boot's
+history reads at least the bootstrap commit) was false at this cut (ledger, W45 Addenda 5-6); the image was then routed
+to a restart no present law took (`savedBootR`, `rnBootWal`'s and `newRaftNode`'s restart arms, C12/W06 all assume the
+boot batch: Addendum 6).
+
+Decision B for the fixed founders (zeldovich-codex-1, #92 7672450562; ledger W45 Addendum 11): the proof excludes the
+input on reachable histories instead of handling its image. Raft's side (codex-1) shows that no received-snapshot
+`Ready` reaches a founder while it holds its initial durable raft state, before `SaveSnap` (a positive-term entered
+reCamp key contradicting `ownDurGhost` at `RaftState.init`). The WAL side
+(`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/WalG2Prefix.lean`) states it as the history
+predicate `walBootFirst cl.bootLen Hs` (the history's first written record is a `Save` committing the boot batch), kept
+by every later write, and proves the floor from it (`walBootFirst_floor`, with `walCommitMono`). `P1Iface.floor` is
+restored to its statement without the `walFresh` disjunct, and the gate's snapshot-only endpoint is gone. The
+receiver behaviour described above is unchanged and still real; what the proof now rests on is the sender argument in
+"Why not an issue", made a proof obligation (`P1Iface.hist`'s producer, codex-1's).
 
 ## Notes
 
