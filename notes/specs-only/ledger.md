@@ -52906,6 +52906,12 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   `dataRepB`/`dataStoreB` gain `(NRw : IProp GF := iprop(False))` with `[Timeless NRw]`, the rename and provenance
   bounds `optLb (fun j => WLb j ∨ NRw)`; `recRowB`, `takeRowB`, `dataBodyB` and the live removal law keep plain `WLb`.
   Untrusted (premise side of theorem A).
+- **Owner-side `nrBlank` (2026-12-13, WAL lead 66; codex-1 #92 7678860193: "owner-side nrBlank ... In FacadeFresh the
+  pure nrBlank read must leave HRw usable"):** `ImgR.Specs.nrBlank` and `FreshSpecs.nrBlank` become
+  `R.RestW L w ∗ R.NR L w ⊢ R.RestW L w ∗ ⌜¬ allBlank …⌝`: `NR` is the flag's persistent lower bound and names no WAL,
+  so the non-blank history is read from the flag's authority and invariant in the owner `RestW`, which is handed back.
+  Its one consumer, `imgR_bootFresh` (`FacadeFresh`), reads it before `alloc` consumes `HRw`. Realizations with
+  `NR = False` are unchanged in substance. Untrusted (premise side of theorem A).
 - **Spec:** `real/WalPreRec.lean`'s `walHistCertsKQ` (the scan-only projection inside `walPreCertsAt`); `walHistCertsKQ_K`
   removed; `walHistCertsKQ_atEnd` takes `walRead Hs = some σ0` instead of `CertBaseK σ0 |Hs| Hs`, and no `walSnapCert`.
   `real/WalTornCert.lean`'s `scan_base_bound`/`scan_base_sdk` take the single read. New `walPreCertsR_files`,
