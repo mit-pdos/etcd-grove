@@ -329,6 +329,8 @@ form). One row in every sub-state (`dataRepB`); a saved file the store never rec
 save before `Process`, or of a crash after it) carries no claim. -/
 def recRowB (γrc γf : GName) (WLb : Nat → IProp GF) (d : DA) : IProp GF :=
   iprop(∃ rc : GMap w64 Unit, ghostMapAuth γrc 1 rc ∗
+    -- (Data/K1 lead 15) every recorded index's receipt
+    □ (∀ k : w64, ⌜rc !! k ≠ none⌝ -∗ ghostMapElem γrc k DFrac.discard ()) ∗
     □ (∀ k : w64, ⌜rc !! k ≠ none⌝ -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ rmLiveB γf WLb k))
 
 instance recRowB_timeless (γrc γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (d : DA) :
@@ -359,15 +361,92 @@ theorem recRowB_rec (γrc γf : GName) (WLb : Nat → IProp GF) (d : DA) (k : w6
       recRowB γrc γf WLb d ∗ (⌜d.snaps !! uint.nat k ≠ none⌝ ∨ rmLiveB γf WLb k) := by
   iintro H Hr
   iunfold recRowB at H
-  icases H with ⟨%rc, Ha, #Hrow⟩
+  icases H with ⟨%rc, Ha, #Hf, #Hrow⟩
   iunfold bkImage.snapRecF at Hr
   icases Hr with ⟨%γ', %h', Hr⟩
   have e := rcAtF_agree h' h
   subst e
   ihave %hl := ghost_map_lookup $$ Ha Hr
   isplitl [Ha]
-  · iunfold recRowB; iexists rc; iframe Ha Hrow
+  · iunfold recRowB; iexists rc; iframe Ha Hf Hrow
   · iapply Hrow; ipureintro; simp [hl]
+
+/-- (I-S; Data/K1 lead 15) **The receive step** (the snapshot track's, after `SaveDBFrom`): a step to `d'` that keeps
+every held index and holds `j` records `j` (inserted when unrecorded) and gives its receipt `snapRecF γf j`, what the
+WAL's `SaveSnap` of the received snapshot needs (`srvSnapSd`'s left disjunct). -/
+theorem recRowB_record (γrc γf : GName) (WLb : Nat → IProp GF) (d d' : DA) (j : w64) (h : rcAtF γf γrc)
+    (hkeep : ∀ k : Nat, d.snaps !! k ≠ none → d'.snaps !! k ≠ none) (hj : d'.snaps !! uint.nat j ≠ none) :
+    ⊢ recRowB (GF := GF) γrc γf WLb d ==∗ recRowB γrc γf WLb d' ∗ bkImage.snapRecF γf j := by
+  iintro H
+  iunfold recRowB at H
+  icases H with ⟨%rc, Ha, #Hf, #Hrow⟩
+  have hrow' : ∀ k : w64, d.snaps !! uint.nat k ≠ none → d'.snaps !! uint.nat k ≠ none := fun k => hkeep _
+  cases hl : rc.lookup j with
+  | some u =>
+    ihave #Hj := Hf $$ %j []
+    · ipureintro; show rc.lookup j ≠ none; simp [hl]
+    imodintro
+    isplitl [Ha]
+    · iunfold recRowB
+      iexists rc
+      iframe Ha Hf
+      iintro !> %k %hk
+      icases Hrow $$ %k %hk with (%hs | Hl)
+      · ileft; ipureintro; exact hrow' k hs
+      · iright; iexact Hl
+    · iunfold bkImage.snapRecF
+      iexists γrc
+      isplitr; · ipureintro; exact h
+      iexact Hj
+  | none =>
+    imod ghost_map_insert_persist j () hl $$ Ha with ⟨Ha, #Hj⟩
+    imodintro
+    isplitl [Ha]
+    · iunfold recRowB
+      iexists rc.insert j ()
+      iframe Ha
+      isplitr
+      · iintro !> %k %hk
+        by_cases e : k = j
+        · subst e; iexact Hj
+        · iapply Hf $$ %k []
+          ipureintro
+          have : (rc.insert j ()).lookup k = rc.lookup k := GMap.lookup_insert_ne rc () (Ne.symm e)
+          show rc.lookup k ≠ none
+          rw [← this]; exact hk
+      · iintro !> %k %hk
+        by_cases e : k = j
+        · subst e; ileft; ipureintro; exact hj
+        · have hk' : rc.lookup k ≠ none := by
+            have : (rc.insert j ()).lookup k = rc.lookup k := GMap.lookup_insert_ne rc () (Ne.symm e)
+            rw [← this]; exact hk
+          icases Hrow $$ %k [] with (%hs | Hl)
+          · ipureintro; exact hk'
+          · ileft; ipureintro; exact hrow' k hs
+          · iright; iexact Hl
+    · iunfold bkImage.snapRecF
+      iexists γrc
+      isplitr; · ipureintro; exact h
+      iexact Hj
+
+/-- (I-S; Data/K1 lead 15) **The release step** (the rename's completion, `ReleaseSnapDBs`): a step to `d'` whose every
+dropped held index `k` comes with the live removal fact `rmLiveB γf WLb k` keeps the row. -/
+theorem recRowB_release (γrc γf : GName) (WLb : Nat → IProp GF) (d d' : DA) :
+    ⊢ recRowB (GF := GF) γrc γf WLb d -∗
+      □ (∀ k : w64, ⌜d.snaps !! uint.nat k ≠ none⌝ -∗ ⌜d'.snaps !! uint.nat k = none⌝ -∗ rmLiveB γf WLb k) -∗
+      recRowB γrc γf WLb d' := by
+  iintro H #Hrm
+  iunfold recRowB at H
+  icases H with ⟨%rc, Ha, #Hf, #Hrow⟩
+  iunfold recRowB
+  iexists rc
+  iframe Ha Hf
+  iintro !> %k %hk
+  icases Hrow $$ %k %hk with (%hs | Hl)
+  · by_cases e : d'.snaps !! uint.nat k = none
+    · iright; iapply Hrm $$ %k %hs %e
+    · ileft; ipureintro; exact e
+  · iright; iexact Hl
 
 /-- (β) **A running backend's handles at `(γt, i0, r, γrm, γk, γl, γh)`** (the run registry `g.γK`'s): its commit
 invariant at the token `γt`, the file `i0`, the payload's provenance `r` (`cmtInvKc` at `kbStageB c γf γs r` and,
