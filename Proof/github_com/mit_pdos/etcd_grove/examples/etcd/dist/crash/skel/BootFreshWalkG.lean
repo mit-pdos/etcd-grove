@@ -75,7 +75,8 @@ structure walkF.callees : Prop where
   hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG)
 
 /-- **`bootstrap`'s first start over the unborn stores** (row G1; see the file header). -/
-theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
+theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hC : walkF.callees (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- the member: K1's view, raft's mark, the names
@@ -101,7 +102,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
-        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
+        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -127,7 +128,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   haveI := D.preFinU_timeless γd
   wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #Hro, Hrauth, #Htp, #Hnet, #Hol, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
-  obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
+  obtain ⟨Hcok, Hfresh, Hwb, Hdb, HsnOk⟩ := Hpure
   have Hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1
   wp_auto
   ipersist cfg
@@ -250,7 +251,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ b_ptr ↦ (null : Loc) ∗ err_ptr ↦ e) ∨
       -- a torn first `Save` (ledger 2026-12-11): `Unsaved` not `(true, nil)`, Go keeps the WAL, `haveWAL` stays true
       (⌜v = executeVal⌝ ∗ haveWAL_ptr ↦ true ∗ W.walHardU γw ∗ D.isDataStoreUS γd ∗
-        (∃ b0 : Loc, b_ptr ↦ b0) ∗ ∃ e0 : GoInterface, err_ptr ↦ e0)))
+        D.snapU γd ss ∗ (∃ b0 : Loc, b_ptr ↦ b0) ∗ ∃ e0 : GoInterface, err_ptr ↦ e0)))
     with [haveWAL Hds Hb Hex Hsnap b err]
   · icases Hex with (⟨%Hb0, Hws⟩ | ⟨%Hb1, Hseen⟩)
     · ileft
@@ -368,16 +369,25 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     iframe
   iintro HQ
   icases HQ with (⟨%Hv, %d1, haveWAL, Hws, Hds, Hsnap, Hb, ⟨%b0, b⟩, %e0, err⟩ | ⟨%Hv, %e, %He, b, err⟩ |
-    ⟨%Hv, haveWAL, Hhard, Hds, ⟨%b0, b⟩, %e0, err⟩)
+    ⟨%Hv, haveWAL, Hhard, Hds, Hsnap, ⟨%b0, b⟩, %e0, err⟩)
   rotate_left
   · subst Hv
     wp_auto
     iapply HΦ; iframe Htt; ileft; ipureintro; exact He
   · -- the `haveWAL` path at a torn first `Save`: an error, or `Fatal` (`walU.openHard.spec`)
     subst Hv
+    wp_pure_lc Hl1
+    wp_pure_lc Hl2
+    wp_pure_lc Hl3
     wp_auto
-    wp_apply (hBH γw γd) $$ [Hhard Hds] as %bkl %berr Hbk
-    · iframe Hhard Hds; try iframe #
+    ihave Hlc3 : £ 3 $$ [Hl1 Hl2 Hl3]
+    · iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
+      iapply (lc_split (n := 1) (m := 1)).2; iframe
+    ihave ⟨Hds, Hcert⟩ := (hcert γd) $$ Hds
+    wp_apply (hBH γw γd ss Lk Ir) $$ [Hlc3 Hhard Hds Hsnap Hcert HLB HIr] as %bkl %berr Hbk
+    · rw [hDcl]
+      iframe Hlc3 Hhard Hds Hsnap Hcert HLB HIr Hfg Htp Hol; try iframe #
+      ipureintro; exact ⟨⟨Hcok, Hlen, Hwd, Hdb, HsnOk⟩, Hev⟩
     icases Hbk with (%Hne | ⟨%Heq, HFh1⟩)
     · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
         cases berr with
@@ -573,7 +583,7 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
 families, raft's mark `RHf`, the store's mark `R.WH` (`whEq`). -/
 theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
     (h : walkF.hyps R L) : bootstrap.specFresh R L := by
-  intro cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
+  intro _ _ cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
   obtain ⟨Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hwd⟩ := hok
   have hw := h.wh γw
   rw [← hw]

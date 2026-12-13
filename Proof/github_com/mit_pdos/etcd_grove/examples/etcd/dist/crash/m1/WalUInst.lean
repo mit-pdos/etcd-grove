@@ -71,9 +71,9 @@ theorem walU_unsaved_spec
 theorem walU_backendHard_spec (ℓ : WalLoc) (L : GooseLocalGS GF) (D : DataUI GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) D cfg := by
-  intro γw γd
+  intro _ _ γw γd ss Lk Ir
   simp only [FW]
-  iintro %Φ ⟨-, -, Hf, -⟩ -
+  iintro %Φ ⟨-, -, -, -, -, -, -, Hf, -⟩ -
   iexfalso; iexact Hf
 
 /-- (ledger 2026-12-11) Vacuous in M1 (`walHardBU := False`). -/
