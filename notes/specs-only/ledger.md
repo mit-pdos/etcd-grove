@@ -54890,3 +54890,14 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   may move tcb rows (through `bootOk → consInv` and the boot specs): PolClos68 on both sides, posted to E before
   landing; no trust update.
 Decision: as above (W68 lead 3, per codex-1's ruling).
+
+### 2026-12-13 — Share the backend allocator's reader tokens across W06 constructors (I-B)
+
+The idle tracked-bucket variant in 58cd8499aba repeated the stocks in
+NewAlloc, taking the backend from 12 to 16 occurrences on robust-int r24.
+Use initialReaderTokens again in backend_initGuarded and backend_initGIn
+for the fresh readTx mutex. Name the list of backend reader tokens built
+by rep_rdTok and return that same list at rdSlotsN in both newPostKMG
+and newPostKMGIn. The choice of bucket ownership does not affect the
+reader count. Both changes are definitional equalities. No bound, public
+constructor spec, allowance or baseline changes.
