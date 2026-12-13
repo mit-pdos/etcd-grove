@@ -53361,3 +53361,20 @@ existing signature. No Go assumption or change to the stop or run contracts.
     need `rbUpdS` lenses in `lessorApplyOk`'s form: writer work (I-L for auth, alarms, membership), reported to codex-1.
   - **Deleted:** M1's `dataU.serverRows_holds` (at `FDU`, used by nothing). `FDU`'s open gives the default
     resource, not the law's `srvPr`.
+- **Amendment (2026-12-13, D67 lead 19, before the edit; no codex-1 answer on the auth kit yet): h32, the auth kit, `lg`.**
+  - **h32:** the core's callee is `EtcdServer.restoreAlarms.specObs` (codex-1's `29df5c3f19e`, merged; linked by
+    `EtcdServer.wp_restoreAlarmsObs`) at `Pr := srvPr …`, `Q := True`: `Hupd` by `srvPr_rbUpdS_alarm`, the empty
+    observation by `backend.alarmSyncObs_true` (new, `BatchSyncObs`). The born store's observation (`bootClosed`,
+    `dataBorn_restoreAlarms`) is not used by the generic core: the core's caller does not need it yet.
+  - **The read helpers:** `rt_claimRangeV`/`bk_claimReadTxV` take `Pr` (default `True`).
+  - **The auth kit, a named premise (W02):** new defs module `etcdserver/AuthKitPr.lean`: `authKitWin Pr` (I-L: every
+    write of a part covering `auth`, from a pre-image whose `auth` bucket has no revision key, to a post-image whose
+    selected rest buckets are `bootBkOk`, keeps `Pr`; `srvPr_authKitWin` from `srvPr_rbUpdS_bootWin`),
+    `authStoreKitP` (`authStoreKit` with the `NewAuthStore` triple at any `Pr`, taking `isBackend … Pr ∗ authKitWin Pr`;
+    post unchanged) and `authSrvTPAtP` (`authSrvTPAt` giving it). The fresh core takes `hTP : authSrvTPAtP true`; it
+    reaches W02 as a new field `BornOpsOpen.kitP` (and `BornOps.kitP`), through `NewServer.wp_specFreshK` (new
+    hypothesis), `fresh_of_bootstrap` (new hypothesis `hKitP`) and `fresh_linked`; `newServerFresh_to_handover_of_core`'s
+    `hCore` takes `L.goose_go_local_context = lctx`. Its discharge: `authReal.real_srv`/`authSchemaSrv` at `Pr`, each
+    session's `Unlock` spending `authKitWin` (writer side). `authStoreKit` itself and its other users are unchanged.
+  - **`ρ.rd.kv.lg = false`** is in `NewServer.specFreshK` (the core's statement had it since lead 18); the handover
+    passes it from `memberClOk`'s `lm = .none` (`KVNames.lg_eq`).
