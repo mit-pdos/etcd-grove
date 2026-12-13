@@ -101,12 +101,12 @@ theorem iuOf_mem (ms : List GMember) (hnd : (ms.map (·.Name')).Nodup) (m : GMem
       simp only [hne, decide_false]
       exact ih hnd.2 hm'
 
-/-- **Every entry of `iuOf` sorted** (I-B: the boot configuration's shape, `bootCfgRO`'s last conjunct;
-`server/config/config.go:263`): each name has at most one URL. -/
-theorem iuOf_sorted (ms : List GMember) (n : GoString) : config.urlsSorted (iuOf ms n) := by
-  apply config.urlsSorted_of_length_le_one
-  unfold iuOf
-  split <;> simp
+/-- **Member `m` of `ms` advertises exactly its entry `iuOf ms`** (`config.advOk`, `bootCfgRO`'s): its one peer URL
+`http://Peer` (the names distinct), of an address that fits. -/
+theorem advOk_iuOf_mem (ms : List GMember) (hnd : (ms.map (·.Name')).Nodup) (m : GMember) (hm : m ∈ ms)
+    (ha : addrFits m.Peer') : config.advOk [httpURL m.Peer'] (iuOf ms m.Name') := by
+  rw [iuOf_mem ms hnd m hm]
+  exact advOk_httpURL _ (ipv4HostPort_of_addrFits _ ha)
 
 /-- A member's name is not among those of the members before it (the names distinct). -/
 theorem name_not_mem_take (ms : List GMember) (hnd : (ms.map (·.Name')).Nodup) (j : Nat)
@@ -199,9 +199,15 @@ theorem loopback_plainPeerURL (p : w64) :
     simp at hc
     exact hd c hc
 
+/-- `127.0.0.1:<p>` is a canonical dotted-IPv4 `host:port` (m1-adv, 2026-12-12: `addrFits`' last clause). -/
+theorem loopback_ipv4HostPort (p : w64) : netutil.ipv4HostPort (go!"127.0.0.1:" ++ decStr p) := by
+  have e : (go!"127.0.0.1:" ++ decStr p : List w8) = go!"127.0.0.1" ++ (58 : w8) :: decStr p := rfl
+  rw [e]
+  exact netutil.ipv4HostPort_of _ _ (by decide) (decStr_ne_nil p) (decStr_digits p)
+
 /-- **`127.0.0.1:<p>` is within etcd's URL bounds** (`addrFits`, fmt stage 1, 2026-11-24). -/
 theorem loopback_addrFits (p : w64) : addrFits (go!"127.0.0.1:" ++ decStr p) := by
-  refine ⟨loopback_plainPeerURL p, ?_⟩
+  refine ⟨loopback_plainPeerURL p, ?_, loopback_ipv4HostPort p⟩
   have := decStr_length_le p
   simp only [List.length_append, etcdURLLenMax]
   have h1 : (go!"http://").length = 7 := rfl

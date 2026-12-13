@@ -72,6 +72,34 @@ def httpURL (host : GoString) : _root_.Perennial.net.url.URL :=
   { Scheme' := go!"http", Opaque' := [], User' := null, Host' := host, Path' := [], Fragment' := [],
     RawQuery' := [], RawPath' := [], RawFragment' := [], ForceQuery' := false, OmitHost' := false }
 
+/-- Every byte of a host of `http.urlHostOk`'s grammar (`host:port`) is one `escape` keeps. -/
+theorem hostByteNoEscape_of_urlHostOk (a : GoString) (h : http.urlHostOk a) : ∀ c ∈ a, http.hostByteNoEscape c := by
+  obtain ⟨h0, h1, hh, hp⟩ := h
+  have hi : a.idxOf (58 : w8) < a.length := by omega
+  have hc : a[a.idxOf (58 : w8)] = (58 : w8) := List.getElem_idxOf hi
+  intro c hcm
+  rw [← List.take_append_drop (a.idxOf (58 : w8)) a, List.mem_append] at hcm
+  rcases hcm with hcm | hcm
+  · have := hh c hcm
+    unfold http.urlHostByte at this; unfold http.hostByteNoEscape; omega
+  · rw [List.drop_eq_getElem_cons hi, List.mem_cons] at hcm
+    rcases hcm with rfl | hcm
+    · rw [hc]; unfold http.hostByteNoEscape; right; right; right; right; right; decide
+    · have := hp c hcm
+      unfold http.hostByteNoEscape; omega
+
+/-- `http://host` of a host of `http.urlHostOk`'s grammar is a plain URL. -/
+theorem urlRootPlain_httpURL_of_hostOk (a : GoString) (h : http.urlHostOk a) : http.urlRootPlain (httpURL a) := by
+  have hne : a ≠ [] := by
+    intro e; obtain ⟨h0, h1, -⟩ := h; rw [e] at h1; simp at h1
+  refine ⟨rfl, ?_, rfl, ?_, ?_, ?_, ?_, rfl, rfl, ?_, hne, hostByteNoEscape_of_urlHostOk a h⟩
+  all_goals simp [httpURL, stringToGoString]
+
+/-- **The member advertises `[http://a]` and is configured with it** (`config.advOk`, `bootCfgRO`'s): a canonical
+dotted-IPv4 `host:port` (`netutil.ipv4HostPort`). -/
+theorem advOk_httpURL (a : GoString) (h : netutil.ipv4HostPort a) : config.advOk [httpURL a] [httpURL a] :=
+  config.advOk_single _ (urlRootPlain_httpURL_of_hostOk a (netutil.ipv4HostPort_urlHostOk h)) h
+
 /-- **`[http://host]` is the member's directory URLs** (D22 J-T, W8: `NewServer`'s
 `peerURLsDir` premise, from a well-formed directory holding `http://host` for the member). -/
 theorem peerURLsDir_httpURL (dir : w64 → List GoString) (id : w64) (host : GoString)
@@ -88,12 +116,16 @@ theorem peerURLsDir_httpURL (dir : w64 → List GoString) (id : w64) (host : GoS
 /-- **An address within etcd's URL bounds** (fmt stage 1, 2026-11-24, #9's decision 7126397740, 2):
 `http://addr` a plain peer URL (`http://host:port`, `types.plainPeerURL`) of at most
 `etcdURLLenMax` bytes, so that a member's URL list `[http://addr]` is within `NewServer`'s
-`etcdURLsFit` (`etcdURLsFit_httpURL`). Decidable: the examples' literal addresses discharge it by
-`decide`. -/
+`etcdURLsFit` (`etcdURLsFit_httpURL`), and a canonical dotted-IPv4 `host:port` (`netutil.ipv4HostPort`, I-B: what
+`config.advOk` takes of the advertised peer URL's host, `normalizeHost`'s premise; m1-adv, 2026-12-12). Decidable: the
+examples' literal addresses discharge it by `decide`. -/
 def addrFits (a : GoString) : Prop :=
-  types.plainPeerURL (go!"http://" ++ a) ∧ (go!"http://" ++ a).length ≤ etcdURLLenMax
+  types.plainPeerURL (go!"http://" ++ a) ∧ (go!"http://" ++ a).length ≤ etcdURLLenMax ∧ netutil.ipv4HostPort a
 
 instance (a : GoString) : Decidable (addrFits a) := by unfold addrFits; infer_instance
+
+/-- An address that fits is a canonical dotted-IPv4 `host:port` (`addrFits`' last clause). -/
+theorem ipv4HostPort_of_addrFits (a : GoString) (h : addrFits a) : netutil.ipv4HostPort a := h.2.2
 
 /-- **`[http://addr]` is within etcd's URL bounds**, of an address that fits (`NewServer`'s
 `etcdURLsFit` premise). -/
@@ -104,7 +136,7 @@ theorem etcdURLsFit_httpURL (a : GoString) (h : addrFits a) : etcdURLsFit [httpU
   rw [List.drop_left' (by rfl)] at hpl
   obtain ⟨hne, hb⟩ := types.plainHostPort_noEscape a hpl
   have he : stringToGoString "" = [] := by simp [stringToGoString]
-  exact ⟨⟨rfl, he.symm, rfl, he.symm, he.symm, he.symm, he.symm, rfl, rfl, he.symm, hne, hb⟩, h.2⟩
+  exact ⟨⟨rfl, he.symm, rfl, he.symm, he.symm, he.symm, he.symm, rfl, rfl, he.symm, hne, hb⟩, h.2.1⟩
 
 /-- **The URLs of a one-member cluster's member `name`** (`StartServer`'s): its peer URLs
 `[http://peerAddr]`, its client URLs `[http://client]`, the initial cluster's map `{name ↦ _}` and

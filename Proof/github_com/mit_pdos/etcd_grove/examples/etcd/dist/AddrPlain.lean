@@ -23,111 +23,6 @@ namespace Perennial
 namespace EtcdGrove
 namespace etcd_dist
 
-/-- `splitBy` returns at least one piece. -/
-theorem splitBy_ne_nil (sep : w8) : ∀ (s cur : GoString), Net.splitBy sep s cur ≠ []
-  | [], cur => by simp [Net.splitBy]
-  | d :: s, cur => by
-    simp only [Net.splitBy]
-    by_cases hd : d.toNat = sep.toNat
-    · rw [if_pos hd]; simp
-    · rw [if_neg hd]; exact splitBy_ne_nil sep s (d :: cur)
-
-/-- Every byte of the current piece and of the rest is a separator or in a piece. -/
-theorem splitBy_cover (sep : w8) : ∀ (s cur : GoString) (c : w8), (c ∈ cur ∨ c ∈ s) →
-    c.toNat = sep.toNat ∨ ∃ p ∈ Net.splitBy sep s cur, c ∈ p
-  | [], cur, c, h => by
-    right
-    refine ⟨cur.reverse, by simp [Net.splitBy], ?_⟩
-    rcases h with h | h
-    · exact List.mem_reverse.2 h
-    · simp at h
-  | d :: s, cur, c, h => by
-    simp only [Net.splitBy]
-    by_cases hd : d.toNat = sep.toNat
-    · rw [if_pos hd]
-      rcases h with h | h
-      · exact Or.inr ⟨cur.reverse, by simp, List.mem_reverse.2 h⟩
-      · rcases List.mem_cons.1 h with rfl | h
-        · exact Or.inl hd
-        · rcases splitBy_cover sep s [] c (Or.inr h) with h' | ⟨p, hp, hc⟩
-          · exact Or.inl h'
-          · exact Or.inr ⟨p, List.mem_cons_of_mem _ hp, hc⟩
-    · rw [if_neg hd]
-      apply splitBy_cover sep s (d :: cur) c
-      rcases h with h | h
-      · exact Or.inl (List.mem_cons_of_mem _ h)
-      · rcases List.mem_cons.1 h with rfl | h
-        · exact Or.inl (by simp)
-        · exact Or.inr h
-
-/-- One piece: no separator in the rest. -/
-theorem splitBy_one (sep : w8) : ∀ (s cur y : GoString), Net.splitBy sep s cur = [y] →
-    y = cur.reverse ++ s ∧ ∀ c ∈ s, c.toNat ≠ sep.toNat
-  | [], cur, y, h => by
-    simp only [Net.splitBy, List.cons.injEq, and_true] at h
-    subst h; simp
-  | d :: s, cur, y, h => by
-    simp only [Net.splitBy] at h
-    by_cases hd : d.toNat = sep.toNat
-    · rw [if_pos hd] at h
-      simp only [List.cons.injEq] at h
-      exact absurd h.2 (splitBy_ne_nil sep s [])
-    · rw [if_neg hd] at h
-      obtain ⟨h1, h2⟩ := splitBy_one sep s (d :: cur) y h
-      refine ⟨by simp [h1], ?_⟩
-      intro c hc
-      rcases List.mem_cons.1 hc with rfl | hc
-      · exact hd
-      · exact h2 c hc
-
-/-- Two pieces: the rest is the first piece's remainder, one separator, then the second piece. -/
-theorem splitBy_two (sep : w8) : ∀ (s cur x y : GoString), Net.splitBy sep s cur = [x, y] →
-    ∃ u d, s = u ++ d :: y ∧ d.toNat = sep.toNat ∧ x = cur.reverse ++ u ∧
-      ∀ c ∈ u, c.toNat ≠ sep.toNat
-  | [], cur, x, y, h => by simp [Net.splitBy] at h
-  | d :: s, cur, x, y, h => by
-    simp only [Net.splitBy] at h
-    by_cases hd : d.toNat = sep.toNat
-    · rw [if_pos hd] at h
-      simp only [List.cons.injEq] at h
-      obtain ⟨hx, hy⟩ := h
-      obtain ⟨hy1, -⟩ := splitBy_one sep s [] y hy
-      simp only [List.reverse_nil, List.nil_append] at hy1
-      exact ⟨[], d, by simp [hy1], hd, by simp [hx], by simp⟩
-    · rw [if_neg hd] at h
-      obtain ⟨u, e, hs, he, hx, hu⟩ := splitBy_two sep s (d :: cur) x y h
-      refine ⟨d :: u, e, by simp [hs], he, by simp [hx], ?_⟩
-      intro c hc
-      rcases List.mem_cons.1 hc with rfl | hc
-      · exact hd
-      · exact hu c hc
-
-/-- A value of digits has only digits. -/
-theorem digitsVal_digits : ∀ (s : GoString) (acc n : Nat), Net.digitsVal s acc = some n →
-    ∀ c ∈ s, Net.isDigit c = true
-  | [], _, _, _ => by simp
-  | c :: s, acc, n, h => by
-    simp only [Net.digitsVal] at h
-    by_cases hc : Net.isDigit c = true
-    · rw [if_pos hc] at h
-      intro c' hc'
-      rcases List.mem_cons.1 hc' with rfl | hc'
-      · exact hc
-      · exact digitsVal_digits s _ n h c' hc'
-    · rw [if_neg hc] at h; simp at h
-
-/-- A canonical numeral is non-empty and all digits. -/
-theorem decNat_digits : ∀ (s : GoString) (n : Nat), Net.decNat s = some n →
-    s ≠ [] ∧ ∀ c ∈ s, Net.isDigit c = true
-  | [], n, h => by simp [Net.decNat] at h
-  | [c], n, h => ⟨by simp, digitsVal_digits [c] 0 n (by simpa only [Net.decNat] using h)⟩
-  | c :: d :: s, n, h => by
-    refine ⟨by simp, ?_⟩
-    simp only [Net.decNat] at h
-    by_cases h0 : c.toNat = 48
-    · rw [if_pos h0] at h; simp at h
-    · rw [if_neg h0] at h; exact digitsVal_digits _ 0 n h
-
 /-- The shape of a parsed address: `ip:p`, the IP four numerals between dots, the port a numeral. -/
 theorem parseAddr_some {a : GoString} {r : Nat × Nat × Nat × Nat × Nat} (h : Net.parseAddr a = some r) :
     ∃ ip p, Net.splitBy 58 a [] = [ip, p] ∧
@@ -147,67 +42,49 @@ theorem parseAddr_some {a : GoString} {r : Nat × Nat × Nat × Nat × Nat} (h :
     · simp at h
   · simp at h
 
-/-- The index of the first separator is the length of a separator-free prefix. -/
-theorem idxOf_sep (u p : GoString) (x : w8) (h : ∀ c ∈ u, c ≠ x) : (u ++ x :: p).idxOf x = u.length := by
-  induction u with
-  | nil => simp
-  | cons c u ih =>
-    have hc : c ≠ x := h c (by simp)
-    have := ih (fun c' hc' => h c' (by simp [hc']))
-    simp [List.idxOf_cons, hc, this]
+/-- **A valid address is a canonical dotted-IPv4 `host:port`** (`netutil.ipv4HostPort`, `config.advOk`'s and
+`etcdstart.addrFits`' clause; m1-adv, 2026-12-12): `Net.addrOk`'s parse is `ipv4HostPort`'s, its octets below `224`
+or at most `255`, its port a canonical numeral. -/
+theorem addrOk_ipv4HostPort {a : GoString} (h : Net.addrOk a = true) : netutil.ipv4HostPort a := by
+  unfold Net.addrOk at h
+  split at h
+  · rename_i n1 n2 n3 n4 p hr
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    have b1 : n1 ≤ 255 := by have := h.1.1.1.1.2; omega
+    have b2 : n2 ≤ 255 := h.1.1.1.2
+    have b3 : n3 ≤ 255 := h.1.1.2
+    have b4 : n4 ≤ 255 := h.1.2
+    unfold Net.parseAddr at hr
+    split at hr
+    · rename_i ip ps hsp
+      split at hr
+      · rename_i x1 x2 x3 x4 hsp2
+        split at hr
+        · rename_i m1 m2 m3 m4 mp e1 e2 e3 e4 e5
+          simp only [Option.some.injEq, Prod.mk.injEq] at hr
+          obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hr
+          obtain ⟨hpne, hpd⟩ := netutil.decNat_digits ps _ e5
+          have hhost : netutil.ipv4Host ip := by
+            unfold netutil.ipv4Host
+            rw [hsp2]
+            exact ⟨netutil.ipv4Octet_of e1 b1, netutil.ipv4Octet_of e2 b2, netutil.ipv4Octet_of e3 b3,
+              netutil.ipv4Octet_of e4 b4⟩
+          unfold netutil.ipv4HostPort
+          rw [hsp]
+          show netutil.ipv4Host ip ∧ ps ≠ [] ∧ ∀ c ∈ ps, types.digitByte c
+          refine ⟨hhost, hpne, fun c hc => ?_⟩
+          have := hpd c hc
+          unfold Net.isDigit at this
+          unfold types.digitByte
+          simpa using this
+        · simp at hr
+      · simp at hr
+    · simp at hr
+  · simp at h
 
 /-- **A valid address is `host:port`** (`types.plainHostPort`). -/
-theorem addrOk_plainHostPort {a : GoString} (h : Net.addrOk a = true) : types.plainHostPort a := by
-  have hp : ∃ r, Net.parseAddr a = some r := by
-    unfold Net.addrOk at h
-    split at h
-    · exact ⟨_, by assumption⟩
-    · simp at h
-  obtain ⟨r, hr⟩ := hp
-  obtain ⟨ip, p, hsp, ⟨x1, x2, x3, x4, hsp2, ⟨n1, h1⟩, ⟨n2, h2⟩, ⟨n3, h3⟩, ⟨n4, h4⟩⟩, ⟨np, hpn⟩⟩ :=
-    parseAddr_some hr
-  obtain ⟨u, d, ha, hd, hu, hnc⟩ := splitBy_two 58 a [] ip p hsp
-  simp only [List.reverse_nil, List.nil_append] at hu
-  subst hu
-  have hd' : d = (58 : w8) := BitVec.eq_of_toNat_eq hd
-  subst hd'
-  have hip : ∀ c ∈ ip, http.urlHostByte c := by
-    intro c hc
-    rcases splitBy_cover 46 ip [] c (Or.inr hc) with h46 | ⟨q, hq, hcq⟩
-    · unfold http.urlHostByte
-      exact Or.inr (Or.inr (Or.inr (Or.inl (by simpa using h46))))
-    · rw [hsp2] at hq
-      have hdig : Net.isDigit c = true := by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-        rcases hq with rfl | rfl | rfl | rfl
-        · exact (decNat_digits _ _ h1).2 c hcq
-        · exact (decNat_digits _ _ h2).2 c hcq
-        · exact (decNat_digits _ _ h3).2 c hcq
-        · exact (decNat_digits _ _ h4).2 c hcq
-      unfold Net.isDigit at hdig
-      unfold http.urlHostByte
-      exact Or.inl (by simpa using hdig)
-  have hipne : ip ≠ [] := by
-    rintro rfl
-    simp [Net.splitBy] at hsp2
-  obtain ⟨hpne, hpd⟩ := decNat_digits p np hpn
-  subst ha
-  have hidx : (ip ++ (58 : w8) :: p).idxOf (58 : w8) = ip.length :=
-    idxOf_sep ip p 58 (fun c hc hc58 => hnc c hc (by rw [hc58]))
-  unfold types.plainHostPort http.urlHostOk
-  simp only [hidx]
-  refine ⟨List.length_pos_iff.2 hipne, ?_, ?_, ?_⟩
-  · simp only [List.length_append, List.length_cons]
-    have := List.length_pos_iff.2 hpne
-    omega
-  · rw [List.take_left' rfl]
-    exact hip
-  · have hdrop : (ip ++ (58 : w8) :: p).drop (ip.length + 1) = p := by simp
-    rw [hdrop]
-    intro c hc
-    have := hpd c hc
-    unfold Net.isDigit at this
-    simpa using this
+theorem addrOk_plainHostPort {a : GoString} (h : Net.addrOk a = true) : types.plainHostPort a :=
+  netutil.ipv4HostPort_urlHostOk (addrOk_ipv4HostPort h)
 
 /-- **A valid address's peer URL is plain**: `http://a` for `Net.addrOk a` (`types.plainPeerURL`). -/
 theorem addrOk_plainPeerURL {a : GoString} (h : Net.addrOk a = true) :
@@ -229,24 +106,24 @@ theorem addrOk_bytes {a : GoString} (h : Net.addrOk a = true) :
   obtain ⟨ip, p, hsp, ⟨x1, x2, x3, x4, hsp2, ⟨n1, h1⟩, ⟨n2, h2⟩, ⟨n3, h3⟩, ⟨n4, h4⟩⟩, ⟨np, hpn⟩⟩ :=
     parseAddr_some hr
   intro c hc
-  rcases splitBy_cover 58 a [] c (Or.inr hc) with h58 | ⟨q, hq, hcq⟩
+  rcases netutil.splitBy_cover 58 a [] c (Or.inr hc) with h58 | ⟨q, hq, hcq⟩
   · exact Or.inl (by simpa using h58)
   rw [hsp] at hq
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with hq | hq
   · subst hq
-    rcases splitBy_cover 46 _ [] c (Or.inr hcq) with h46 | ⟨q', hq', hcq'⟩
+    rcases netutil.splitBy_cover 46 _ [] c (Or.inr hcq) with h46 | ⟨q', hq', hcq'⟩
     · exact Or.inr (Or.inl (by simpa using h46))
     · rw [hsp2] at hq'
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
       right; right
       rcases hq' with rfl | rfl | rfl | rfl
-      · exact (decNat_digits _ _ h1).2 c hcq'
-      · exact (decNat_digits _ _ h2).2 c hcq'
-      · exact (decNat_digits _ _ h3).2 c hcq'
-      · exact (decNat_digits _ _ h4).2 c hcq'
+      · exact (netutil.decNat_digits _ _ h1).2 c hcq'
+      · exact (netutil.decNat_digits _ _ h2).2 c hcq'
+      · exact (netutil.decNat_digits _ _ h3).2 c hcq'
+      · exact (netutil.decNat_digits _ _ h4).2 c hcq'
   · subst hq
-    exact Or.inr (Or.inr ((decNat_digits _ _ hpn).2 c hcq))
+    exact Or.inr (Or.inr ((netutil.decNat_digits _ _ hpn).2 c hcq))
 
 /-- **A valid address is a plain endpoint** (`clientv3.New`'s premise `plainEndpoint`): it has no
 `/` (so no `://`) and no `u` (so no `unix:`/`unixs:` prefix). -/
@@ -310,7 +187,7 @@ theorem decNat_length_le : ∀ (s : GoString) (n k : Nat), Net.decNat s = some n
     by_cases h0 : c.toNat = 48
     · rw [if_pos h0] at h; simp at h
     · rw [if_neg h0] at h
-      have hdig := digitsVal_digits _ 0 n h c (by simp)
+      have hdig := netutil.digitsVal_digits _ 0 n h c (by simp)
       have h' : Net.digitsVal (d :: s) (0 * 10 + (c.toNat - 48)) = some n := by
         rw [Net.digitsVal, if_pos hdig] at h; exact h
       have hge := digitsVal_ge _ _ n h'
@@ -362,7 +239,7 @@ theorem addrOk_length_le {a : GoString} (h : Net.addrOk a = true) : a.length ≤
 and it is a plain peer URL (`addrOk_plainPeerURL`) of at most `7 + 21` bytes
 (`addrOk_length_le`). -/
 theorem addrOk_addrFits {a : GoString} (h : Net.addrOk a = true) : etcdstart.addrFits a := by
-  refine ⟨addrOk_plainPeerURL h, ?_⟩
+  refine ⟨addrOk_plainPeerURL h, ?_, addrOk_ipv4HostPort h⟩
   have := addrOk_length_le h
   simp only [List.length_append, etcdURLLenMax]
   have : (go!"http://").length = 7 := rfl

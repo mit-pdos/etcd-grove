@@ -375,6 +375,46 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: `config.ServerConfig.advertiseMatchesCluster.spec` -- unprovable over the real code: nothing says the advertised URLs are the member's entry, so `URLStringsEqual` may resolve DNS (m1-adv helper, etcd-grove-d4 M1; branch `m1-adv/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesCluster.lean` (a `?` hypothesis of the
+  server Link), its caller `config.ServerConfig.VerifyBootstrap.spec`, and `bootCfgRO` (`Proof/.../etcdserver/InvBoot.lean`).
+  No `SpecPlan/` counterpart.
+- **Defect.** Not provable over the code. The pre allows any `peer` and any entry `urls cfg.Name'`. When they differ
+  (`--initial-advertise-peer-urls` and the member's `--initial-cluster` entry), `netutil.URLStringsEqual` reaches
+  `resolveTCPAddrs` (`pkg/netutil/netutil.go:166-170`), which resolves host names through `net.DefaultResolver` and
+  retries every second for up to 30 seconds (`:109-142`), and indexes `ips[0]` (`:59`). No spec here models DNS
+  (BOUNDARY-PACKET.md (A)). Also: when the entry is absent, `urls` is nil and Go returns an error (lengths differ),
+  which the spec allows; that case is unreachable from `VerifyBootstrap` (after `hasLocalMember`).
+- **Evidence.** `server/config/config.go:261-267` and `pkg/netutil/netutil.go:147-197` at the fork pin `8b012706e`. On
+  equal URL lists `urlsEqual` returns `true, nil` before any resolution (`:154-163`), when every pair is
+  `urlsHostNormalizedEqual`. `normalizeHost(h) = h` for every `h` of `http.urlHostOk`'s grammar: measured under go1.27.3
+  (the pinned toolchain) on 9 million random hosts of that grammar (half over digits and dots, plus 2 million canonical
+  `a.b.c.d:p`), no difference.
+- **Proposed change (as made).** The premise becomes the boot configuration's shape for this member (developer
+  invariant I-B, "a member advertises exactly its initial-cluster entry, at most one URL, `http://host:port`"):
+  `(m.lookup cfg.Name').isSome → peer = urls cfg.Name' ∧ peer.length ≤ 1 ∧ ∀ u ∈ peer, http.urlRootPlain u ∧
+  http.urlHostOk u.Host'` (replacing the own entry's `plain ∧ urlsSorted`). `length ≤ 1`, not `urlsSorted`: on a list
+  of at most one element `sort.Sort` returns after `Len()` (`sort.go:50-54`, go1.27.3), so `urls.Sort()` and `urlsEqual`'s
+  sorts are proved over the code (`sort.Sort.specShort`); for a longer sorted list it stores nothing only by pdqsort's behaviour on sorted
+  input, which no Perennial spec states (`notes/perennial-changes.md`). `VerifyBootstrap.spec` takes the same, at its
+  name, as `config.advOk peer (urls cfg.Name')` (`Proof/.../config/UrlsSorted.lean`), and `bootCfgRO`'s conjunct
+  `∀ k, … config.urlsSorted (U.initURLs k)` becomes `⌜(U.initMap.lookup cfg.Name').isSome → config.advOk U.peer
+  (U.initURLs cfg.Name')⌝`; the examples' specs that build a configuration (`etcdstart`'s `newServer`, `NewMember`,
+  `StartMember`, ..., `restart`/`restartN`'s `build`, `newMember`) take `(M.lookup name).isSome → config.advOk [httpURL
+  peerAddr] (iu name)` in place of their `urlsSorted` premise. Each producer discharges it from the code that builds
+  the configuration: one URL, the same `httpURL` of the member's address (`iuOf_mem`, the names distinct), that address
+  of `http.urlHostOk`'s grammar (dist: `deployment.AddrOk`, `addrOk_plainHostPort`, with `MainLogger`'s `inCluster`
+  check and `WellFormed`'s distinct names; the others: `addrFits`, `urlHostOk_of_addrFits`). Two specs whose member was
+  not tied to its cluster entry gain the premise `initURLs3 … name = [httpURL peerAddr]` (`cluster3.StartMember`,
+  `etcd_auth3.startMember`), discharged by their callers (`StartCluster`, `auth3.Main`) at each member. `advertiseMatchesCluster` is then proved, over
+  `netutil.URLStringsEqual`'s body (translated: `stringsToURLs`, `urlsEqual`, `urlsHostNormalizedEqual`) and one new
+  trust-boundary axiom, `netutil.normalizeHost.wp_proof`: on a host of `http.urlHostOk`'s grammar, `normalizeHost`
+  returns it (its body calls `net.SplitHostPort`, `net.ParseIP`, `IP.String`, untranslated; the measurement above).
+  `context.WithTimeout(context.TODO(), d)` is proved locally (`Proof/context/WithTimeoutTodo.lean`, Perennial's
+  `Background()` proof with `TODO()`). No top-level statement changes; `M1Left.adv` is gone from the facade.
+- **Decision.** Pending (the M1 lead; the new axiom is a trust-boundary spec, for coordinator-E). E's ruling on #92
+  (reply to 7636887846): verify before asking for axioms.
 ## 2026-12-13 — W02, I-B/I-S, fresh ceiling at Finalize
 
 - **Spec.** `backendB … true`, `backendHoB` and the stage transition in `DataBornFinalize`.
@@ -41057,6 +41097,14 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   - (3) hSS takes `osLogLb` of its claims' next indices before the call (no change to `dataFsnM`).
 - **Decision:** approved by coordinator-E on #92, 7611936098 and 7611953181 ((1)-(2)).
 
+## 2026-12-12 — adv: `netutil.normalizeHost`'s axiom narrowed to canonical dotted-IPv4 hosts (branch `m1-adv/2026-12-11`; coordinator-E #92, the M1 boundary packet's "(A) adv: E's question", option (4))
+
+- **Spec:** `netutil.normalizeHost.spec` (`Spec/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`, the trust boundary) and the specs that carry its premise up to the boot configuration: `netutil.urlsHostNormalizedEqual.spec`, `netutil.urlsEqual.spec`, `netutil.URLStringsEqual.spec`, `config.advOk` (I-B, `config/UrlsSorted.lean`).
+- **Defect:** the axiom claims `normalizeHost(h) = h` for every `host:port` of `http.urlHostOk`'s grammar: names, and dotted IPv4 literals. It claims more than any proved caller needs. Every proved deployment's peer address is a canonical dotted-IPv4 literal: dist's members check `scw.AddrOk` in Go, and etcdstart's callers pass `127.0.0.1:…`/`10.…` literals by `decide`. E wants no more trust than that.
+- **Evidence:** `normalizeHost` (`pkg/netutil/host_normalize.go:31-50`) calls only `net.SplitHostPort`, `strings.Trim`, `net.ParseIP`, `IP.To4`, `IP.String`: no DNS. It cannot be proved over existing models, because no project translates `net` or `netip` with bodies (Perennial has neither at 4905c17aa). On a canonical dotted-IPv4 `a.b.c.d:port` it takes one branch, and `IP.String()` reprints the host. Measured under go1.27.3 on 3,000,023 hosts with no counterexample (`/shared/tmp/zeldovich-proving-3/m1/goev/nh/`).
+- **Change:** a decidable `netutil.ipv4HostPort h` (I-B: a member advertises a canonical dotted-IPv4 `host:port`): four decimal fields, each at most 255 without a leading zero, joined by `.`, then `:` and a non-empty decimal port. It implies `http.urlHostOk h`. It replaces `http.urlHostOk` in the premises of `normalizeHost.spec`, `urlsHostNormalizedEqual.spec`, `urlsEqual.spec` and `config.advOk`. `URLStringsEqual.spec` takes it of each entry's host. The deployments supply it: dist from `scw.AddrOk`'s spec, etcdstart from `addrFits`, which gains the clause. The axiom gets weaker (a stronger premise).
+- **Retirement plan:** translate `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) and `netip` (`ParseAddr`'s IPv4 path, `Addr.String`) with their bodies in Perennial, and prove `normalizeHost` over them (`notes/perennial-changes.md`).
+- **Decision:** coordinator-E #92 (2026-12-11/12): "(4) OK: narrow `normalizeHost`'s axiom to canonical dotted-IPv4 `a.b.c.d:port`, with translating net/netip with bodies in Perennial as its retirement plan".
 ## 2026-12-11 — D10 (A): the data store's crash law consumes its share of the file-system crash (branch `kveq-data/2026-12-11`; coordinator, #92, same fix as raftcrash's R1)
 
 - **Spec:** `dataStoreR_crash.spec` (`skel/MemberCrash.lean:95`), and with it `member_crash`'s composition and `runCrash`'s

@@ -49,9 +49,9 @@ abbrev NewMember.spec : Prop :=
   -- (2026-11-03, the final whole-`bootOk` review's M2) the directory names the peers
   rafthttp.bootCfg dir ps →
   Uok ⟨[httpURL peerAddr], [httpURL client], M, iu⟩ →
-  -- (pending-callees, 2026-12-11, ledger "advertiseMatchesCluster: the in-place sort") each entry of the
-  -- initial cluster in `URL.String()` order (`bootCfgRO`'s; `urls.Sort()` at `config.go:263` stores nothing)
-  (∀ k, (M.lookup k).isSome → config.urlsSorted (iu k)) →
+  -- (m1-adv, 2026-12-11, ledger "advertiseMatchesCluster: unprovable over the real code") the member advertises
+  -- exactly its entry of the initial cluster (`bootCfgRO`'s `config.advOk`: `advertiseMatchesCluster` compares them)
+  ((M.lookup name).isSome → config.advOk [httpURL peerAddr] (iu name)) →
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   addrFits peerAddr → addrFits client →
   -- (2026-11-02, the backend-auth-split stage, Q8) the initial cluster's names valid UTF-8,
