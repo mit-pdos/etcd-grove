@@ -31,6 +31,7 @@ theorem etcdserverpb._KV_DeleteRange_Handler.wp_proof :
     etcdserverpb._KV_DeleteRange_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerMd etcdserverpb._KV_DeleteRange_Handler etcdserverpb.KVServer.ty
     etcdserverpb.DeleteRangeRequest.ty etcdserverpb.DeleteRangeResponse.ty go!"DeleteRange" go!"/etcdserverpb.KV/DeleteRange"
+    (by decide)
 
 end proof
 

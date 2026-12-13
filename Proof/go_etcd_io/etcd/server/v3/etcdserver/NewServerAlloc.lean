@@ -200,8 +200,8 @@ read contexts, and each member's share: its prefix's entry of the claims (2026-1
 its boot token and its snapshot directory. The pure premises (D21e (A),
 `nonissues/etcd-request-id-member-prefix.md`): the members' ids' 16 low bits are distinct and not
 `0`; every bootstrap conf change of id `0`, one `applyConfChange` takes (`ccBootOk`). (The lease-grant
-plan's 2.3, the user's (C):) in a cluster that grants leases (`lg`), the KV invariant takes the KV
-state's ghost variable whole and no client's `etcdKV` is returned; at `lg = false` as before.
+plan's 2.3, the user's (C):) the clients' `etcdKV` is returned in every lease mode (#90, ledger 2026-12-08,
+step 3: a cluster that grants leases puts it in the clients' invariant, `kvHalfInv`).
 (2026-11-09, raft-entsize [r3a]/[r3a']: the boot premises as one `BootCore`, which adds the bound
 on the boot entries, `bootDataOk`, from which (2026-11-10) the allocation passes `maxData = some 2^30`.) -/
 theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
@@ -216,21 +216,29 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
     -- (auth-lease S4, D-k) raft's no-snapshot mode, the caller's choice (`cluster_alloc_ns`'s)
     (ns : Bool := false)
     -- (FIT (A) step 2, #81) the cluster's KV workload, pinned (`kvWlIs`)
-    (wl : Option KVWl := none) :
-    ⊢ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
+    (wl : Option KVWl := none)
+    -- (#90, the clock tie's mirror, coordinator-E #84 7577991271) the KV names' clock name, the caller's
+    -- (`leasetiming.clusterAllocN_tie` allocates it with the mirror invariant `clockTieInv`)
+    (clk : GName := 0)
+    -- (#90, the promise ghost's S3b) the KV names' lease timing names and constants (`KVNames.lt`), the caller's
+    (lt : LeaseTimeNames := {})
+    -- (#90 pg77 (d), pg79) the promotion extension of the KV names' constants not negative (`kvInv`'s last
+    -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
+    (hD : 0 ≤ lt.D := by decide) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         kvWlIs γk wl ∗
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
           γk.cret = cret ∧ γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
-          -- (no-mode N3 m5a) the deployment's auth setting off
-          γk.au = false⌝ ∗
+          -- (no-mode N3 m5a) the deployment's auth setting off; (#90) the clock name the caller's
+          γk.au = false ∧ γk.clk = clk ∧ (γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt)⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
         kvInv ⟨γ, [], W64 0⟩ γk ∗
-        (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γ.boot))) ∗
+        etcdKV γk (kvModelSt γk (bootEntries γ.boot)) ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
         srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
         ([∗list] id ∈ ps, ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
@@ -244,7 +252,9 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
         -- (linkv-txn stage B1, 2026-10-20) each member's entry of the registries' map
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
         -- (etcd-dist D7) each member's prefix's names, for its machine's `idPfxInv`
-        [∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id))) := by
+        ([∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id)))) ∗
+        -- (#90 pg11, S6-b option (1)) each member's registration right as the claims' spender, minted once
+        [∗list] id ∈ ps, spRight γk id := by
   have HB := Hbc.boot
   have hcc := Hbc.cc
   have Hurl := Hbc.urls
@@ -289,6 +299,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   have hsz : GMap.size (GMap.listToSet ps) < 2 ^ 62 := by
     rw [GMap.size_list_to_set ps Hnd]; omega
   have hval := Membership.simple_valid _ hcne hnz' hsz
+  iintro #Htie
   imod (idCluster_alloc (GF := GF) (idPfxsOf ps) srvFloorFacts xs ⊤ Hpnd Hok)
     with ⟨%issued, %cnt, %wn, %fs, %gen, #Hcl, #H0, Hps, Htoks⟩
   -- (R2c) each member's first key: its list, its registry cell, its facts' parameter
@@ -309,11 +320,11 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   · inext; iapply srvSnapsReg_nil; iexact Hsm
   -- the server's raft names over it, its log of requested entries at the bootstrap log
   imod (srvLogInv_alloc (GF := GF) cl ps (srvRule (W64 0) (LogEntry.toEntries boot 0))
-      (LogEntry.toEntries boot 0) reg sl false (bootEntries (LogEntry.toEntries boot 0)) ⊤
+      (LogEntry.toEntries boot 0) reg sl false lt.mt (bootEntries (LogEntry.toEntries boot 0)) ⊤
       hidx hnf hnn hccL) $$ [Hops]
     with ⟨%γ, %Hγ, #Hli, HL, #Hlb0, Hfresh, Hrdf⟩
   · rw [bootEntries_toLE]; iexact Hops
-  obtain ⟨hcl, hvs, hrule, hbt, hreg, hsl, hao⟩ := Hγ
+  obtain ⟨hcl, hvs, hrule, hbt, hreg, hsl, hao, hmtγ⟩ := Hγ
   ihave #Hfits : iprop(readyFits (GF := GF) cl srvClusterN) $$ []
   · iapply readyFits_intro
     rw [Hbl]; exact Hrb2
@@ -346,12 +357,29 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   -- and the deployment's auth setting `au = false`, `kvInvOn_alloc_boot`; until then `kvInvOff`)
   imod (mono_list_own_alloc (GF := GF) [srvAuthSt0]) with ⟨%γh, Hh, -⟩
   let γk00 : KVNames := ⟨0, W64 0, apply.alarmChain true false false, [[], []], 0, 0,
-    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, cret, lm, gps, 0, false⟩
+    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, cret, lm, gps, 0, false, 0, 0, clk, 0, lt⟩
   -- (FIT (A) step 2) the cluster's workload pin
   imod (kvWlIs_alloc (GF := GF) γk00 wl) with ⟨%gw, #Hpin⟩
   let γk0 : KVNames := { γk00 with wlg := gw }
   imod ghostVar_alloc (GF := GF) (kvStateOf (kvModel γk0 (bootEntries γ.boot))) with ⟨%γst, Hstv⟩
-  let γk : KVNames := { γk0 with st := γst }
+  -- (#90, ported from `lease-kvswitch`) the deposits' variable, at no id
+  imod ghostVar_alloc (GF := GF) ([] : List w64) with ⟨%γdep, Hdepv⟩
+  -- (#90, the promise ghost's S4) the lease timing's names: the promises' map, the promotion records' map and the
+  -- registrations' list, empty (`leaseTimeInvK_alloc`)
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := GName) with ⟨%γlp, Hlp⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Rat × GName) with ⟨%γpr, Hpr⟩
+  imod (mono_list_own_alloc (GF := GF) ([] : List (Rat × List w64))) with ⟨%γrg, Hrg, -⟩
+  -- (#90, the promise ghost's S6) the epoch owners' map and the spenders' map, empty (`eoInvK_init`)
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Option GName) with ⟨%γeo, Heo⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Option GName) with ⟨%γsp, Hsp⟩
+  -- (#90 pg55, S8c) the grant stamps' map and the grant-once tokens' names, empty (`gsInvK_init`)
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Rat) with ⟨%γgs, Hgs⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := GName) with ⟨%γgo, Hgo⟩
+  let lt1 : LeaseTimeNames := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp, gs := γgs, go := γgo }
+  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := lt1 }
+  imod (leaseTimeInvK_alloc (GF := GF) γk ⟨γ, [], W64 0⟩ ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
+  -- (#90 pg11) the members' registration rights, minted with the cluster's names
+  imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
   have hm : kvModel γk (bootEntries γ.boot) = kvModel γk0 (bootEntries γ.boot) := rfl
   have hpe : kvWlIs (GF := GF) { γk00 with wlg := gw } wl = kvWlIs γk wl := rfl
   rw [hpe]
@@ -371,20 +399,15 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
       (hwl := fun w _ cs hcs => by
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
-      (hwlau := fun h => nomatch h))
-    $$ [HL] [Hstv] Hh Hpin with ⟨#Hkv, Hetcd, -⟩
+      (hwlau := fun h => nomatch h) (hmt := hmtγ.symm) (hD := hD))
+    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo with ⟨#Hkv, Hetcd, -⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
-  -- the client's half at `au = false`: `kvModelSt`'s form (no lease at the boot log, `kvModelSt_boot`)
+  -- the clients' half: `kvModelSt`'s form (no lease at the boot log, `kvModelSt_boot`)
   have hst0 : kvModelSt γk (bootEntries γ.boot) = kvStateOf (kvModel γk (bootEntries γ.boot)) :=
     kvModelSt_boot γk (fun _ _ => True) ps γ.boot (by rw [hbt]; exact hboot)
-  ihave Hetcd : (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γ.boot))) $$ [Hetcd]
-  · rw [hst0, show (if γk.lg = true then iprop(True) else
-        etcdKV (GF := GF) γk (kvStateOf (kvModel γk (bootEntries γ.boot)))) =
-        (if γk.lg = true ∧ γk.au = false then iprop(True) else
-        etcdKV (GF := GF) γk (kvStateOf (kvModel γk (bootEntries γ.boot)))) by
-      simp only [show γk.au = false from rfl, and_true]]
-    iexact Hetcd
+  ihave Hetcd : etcdKV γk (kvModelSt γk (bootEntries γ.boot)) $$ [Hetcd]
+  · rw [hst0]; iexact Hetcd
   -- the mints
   imod (srvPropMint_alloc ⟨γ, [], W64 0⟩ γk.ids ⊤) $$ Hfresh with #Hpm
   imod (srvRdCtxInv_alloc ⟨γ, [], W64 0⟩ issued ⊤) $$ Hrdf [Hctxs] with #Hrc
@@ -394,7 +417,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   iframe Hsrl Hkv Hetcd Hcl H0 Hpm Hrc Hpin
   isplitr
   · ipureintro
-    exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitr
   · ipureintro; rw [hcl]; exact Hns
   isplitl [Hps Hfs Hsd Hboots Hslots]
@@ -431,7 +454,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
       ([∗list] id ∈ ps, idPfxTok (GF := GF) gen (idPfxOf (W16 (uint.Z id)))) := by
     unfold idPfxsOf; rw [BigSepL.bigSepL_map]
   rw [← ht]
-  iexact Htoks
+  iframe Htoks Hspr
 
 
 /-- `srvClusterBoot_allocGW` without the workload pin (at `none`). -/
@@ -445,8 +468,10 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
     (hgps : lm = .revocable → gp ∈ gps ∧ (gps.map (· &&& leaseIdMask)).Nodup :=
       by first | exact fun h => nomatch h | exact fun _ => ⟨List.mem_singleton_self _, (by simp)⟩)
     -- (auth-lease S4, D-k) raft's no-snapshot mode, the caller's choice (`cluster_alloc_ns`'s)
-    (ns : Bool := false) :
-    ⊢ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
+    (ns : Bool := false)
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
@@ -458,7 +483,7 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
         kvInv ⟨γ, [], W64 0⟩ γk ∗
-        (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γ.boot))) ∗
+        etcdKV γk (kvModelSt γk (bootEntries γ.boot)) ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
         srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
         ([∗list] id ∈ ps, ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
@@ -473,11 +498,18 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
         -- (etcd-dist D7) each member's prefix's names, for its machine's `idPfxInv`
         [∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id))) := by
+  iintro #Htie
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
-      hgps ns none) with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, H⟩
+      hgps ns none clk) $$ Htie with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, %Hγ, Hns, Hsrl, Hkv, Hetcd, Hcl, H0, Hpm, Hrc,
+      Hms, Hwns, Htoks, -⟩
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
-  iexact H
+  isplitr
+  · ipureintro; exact ⟨Hγ.1, Hγ.2.1, Hγ.2.2.1, Hγ.2.2.2.1, Hγ.2.2.2.2.1, Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  iframe Hns Hsrl Hkv Hetcd Hcl H0 Hpm Hrc Hms Hwns Htoks
 
 end allocG2
 
@@ -500,8 +532,8 @@ read contexts, and each member's share: its prefix's entry of the claims (2026-1
 its boot token and its snapshot directory. The pure premises (D21e (A),
 `nonissues/etcd-request-id-member-prefix.md`): the members' ids' 16 low bits are distinct and not
 `0`; every bootstrap conf change of id `0`, one `applyConfChange` takes (`ccBootOk`). (The lease-grant
-plan's 2.3, the user's (C):) in a cluster that grants leases (`lg`), the KV invariant takes the KV
-state's ghost variable whole and no client's `etcdKV` is returned; at `lg = false` as before.
+plan's 2.3, the user's (C):) the clients' `etcdKV` is returned in every lease mode (#90, ledger 2026-12-08,
+step 3: a cluster that grants leases puts it in the clients' invariant, `kvHalfInv`).
 (2026-11-09, raft-entsize [r3a]/[r3a']: the boot premises as one `BootCore`, which adds the bound
 on the boot entries, `bootDataOk`, from which (2026-11-10) the allocation passes `maxData = some 2^30`.) -/
 theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
@@ -514,15 +546,22 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
     (hgps : lm = .revocable → gp ∈ gps ∧ (gps.map (· &&& leaseIdMask)).Nodup :=
       by first | exact fun h => nomatch h | exact fun _ => ⟨List.mem_singleton_self _, (by simp)⟩)
     -- (auth-lease S4, D-k) raft's no-snapshot mode, the caller's choice (`cluster_alloc_ns`'s)
-    (ns : Bool := false) :
-    ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    (ns : Bool := false)
+    -- (#90 pg3) the KV names' lease timing names and constants, the caller's (`srvClusterBoot_allocGW`'s)
+    (lt : LeaseTimeNames := {})
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0)
+    -- (#90 pg77 (d), pg79) the promotion extension of the KV names' constants not negative (`kvInv`'s last
+    -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
+    (hD : 0 ≤ lt.D := by decide) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
           γk.cret = cret ∧ γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
-          -- (no-mode N3 m5a) the deployment's auth setting off
-          γk.au = false⌝ ∗
+          -- (no-mode N3 m5a) the deployment's auth setting off; (#90 pg3) the lease timing names the caller's
+          γk.au = false ∧ (γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt)⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
@@ -530,7 +569,7 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
         kvInv ⟨γ, [], W64 0⟩ γk ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs γk none ∗
-        (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γ.boot))) ∗
+        etcdKV γk (kvModelSt γk (bootEntries γ.boot)) ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
         srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
         ([∗list] id ∈ ps, ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
@@ -545,21 +584,27 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
         -- (linkv-txn stage B1, 2026-10-20) each member's entry of the registries' map
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
         -- (etcd-dist D7) each member's prefix's facts' invariant (one process: here)
-        [∗list] id ∈ ps, idPfxInv gen (idPfxOf (W16 (uint.Z id))) := by
+        ([∗list] id ∈ ps, idPfxInv gen (idPfxOf (W16 (uint.Z id)))) ∗
+        -- (#90 pg13, S6-b option (1)) each member's registration right as the claims' spender
+        [∗list] id ∈ ps, spRight γk id := by
   letI := srvAnyStor (GF := GF)
-  iintro #Hmarsh
+  iintro #Htie #Hmarsh
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
-      hgps ns none)
+      hgps ns none clk lt hD) $$ Htie
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %Hns, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
-      Hms, Hwns, Htoks⟩
+      Hms, Hwns, Htoks, Hspr⟩
   imod (idPfxInvs_alloc (GF := GF) gen (fun id : w64 => idPfxOf (W16 (uint.Z id))) ⊤ ps) $$ Htoks
     with Hpis
   have hbt : γ.boot = LogEntry.toEntries boot 0 := Hγ.2.2.1
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
-  iframe Hsrl Hkv Hpin Hetcd Hcl H0 Hpm Hrc Hwns Hpis
+  iframe Hsrl Hkv Hpin Hetcd Hcl H0 Hpm Hrc Hwns Hpis Hspr
   isplitr
-  · ipureintro; exact Hγ
+  · ipureintro; exact ⟨Hγ.1, Hγ.2.1, Hγ.2.2.1, Hγ.2.2.2.1, Hγ.2.2.2.2.1, Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
   isplitr
   · ipureintro; exact Hns
   iapply BigSepL.bigSepL_impl $$ Hms
@@ -607,12 +652,24 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
       -- (N3 3a-ii) the requested log (`kvInv`'s tie)
       γk.rlog = γk'.rlog ∧
       -- (no-mode N3 m5a) the auth setting and the workload pin
-      γk.au = γk'.au ∧ γk.wlg = γk'.wlg) :
+      γk.au = γk'.au ∧ γk.wlg = γk'.wlg ∧
+      -- (#90, ported from `lease-kvswitch`) the deposits' names (`kvDepInv`, `kvGrantDepM`)
+      γk.dep = γk'.dep ∧ γk.lp = γk'.lp ∧ γk.rt = γk'.rt ∧ γk.clk = γk'.clk ∧
+      -- (#90, the promise ghost's S4) the lease timing's names (`leaseTimeInvK`)
+      γk.lt = γk'.lt) :
     kvInv (GF := GF) γs γk = kvInv γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h13, h14, h15, h16⟩ := h
-  unfold kvInv cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt
-    idWaitIs kvFold admStates kvLogSmall kvWlIs kvShareInv KVNames.lg
-  simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14, h15, h16]
+  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h13, h14, h15, h16, hd, hl, hr, hc, ht⟩ := h
+  unfold kvInv
+  unfold leaseTimeInvK promiseInvK promoInvK pevOkK closeOkK promiseOkK promiseWitK stampOkK ttlK lastIsClaim
+    leasetiming.clockTieX leasetiming.clockTieInv
+  unfold kvGrantDepM kvDepHalfM kvDepHalf kvDepInv depositAU kvAu1G etcdKV expiryEvK validUntilK
+    validUntilUnderK promiseWitK realTimeLbK depIds kvModelSt cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases
+    idRegdAt idWaitIs kvFold admStates kvLogSmall kvWlIs
+    eoInvK eoSlot promoTok eoSpent gsInvK
+  unfold realTimeLbK
+  rw [claimsOf_congr h2]
+  unfold kvClaim
+  simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14, h15, h16, hd, hl, hr, hc, ht]
 
 /-- **A member's names and share** (D21e (A), stage M4; see the file header): for the member
 `id` of a cluster allocated by `srvClusterBoot_alloc` (its KV names `γk`, its claims' names), the
@@ -664,19 +721,19 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
   iexists ⟨0, ⟨cursor, γa, γc, γn, γl, γp, ⟨γ, [], W64 0⟩,
     ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
       ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, n, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog,
-      γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩⟩, γlw⟩
+      γk.cret, γk.lm, γk.gps, γk.wlg, γk.au, γk.lp, γk.rt, γk.clk, γk.dep, γk.lt⟩⟩, γlw⟩
   isplitr
   · ipureintro
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩⟩, rfl⟩
+        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
   isplitr
   · dsimp only
     rw [kvInvOn_congr _ ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
       ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, n, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog,
-      γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩ γk
+      γk.cret, γk.lm, γk.gps, γk.wlg, γk.au, γk.lp, γk.rt, γk.clk, γk.dep, γk.lt⟩ γk
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl, rfl⟩]
+        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩]
     iexact Hkv
   isplitl [Hcursor Ha Hc Hl Hpd Hhi Hn]
   · iunfold srvReadNamesFreshNK

@@ -41,6 +41,8 @@ theorem raftConfig.wp_proof
   try wp_auto
   wp_apply (hNamed cfg.Logger' go!"raft") as %l' #Hl'
   · iframe #
+    ipureintro
+    decide
   wp_apply (hNRL l') as %lg ⟨%lok, %Hlg, #Hlok⟩
   · iframe #
   subst Hlg

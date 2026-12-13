@@ -42,7 +42,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_proof
   icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
   ihave ⟨Hard, %L, Hu, Hkv⟩ := apply.mPreRestK_lend E Ch _ _ log Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
-  ihave #Hle' := apply.isApplyLessorAny_of _ _ _ _ _ _ _ $$ Hle
+  ihave #Hle' := apply.isApplyLessorAny_of _ _ _ _ _ _ _ _ $$ Hle
   ihave #Hr' := Hr
   iunfold apply.leaseRevokeIs at Hr'
   icases Hr' with ⟨%Hrn, #HrID⟩

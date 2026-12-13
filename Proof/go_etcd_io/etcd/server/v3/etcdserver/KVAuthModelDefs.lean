@@ -506,6 +506,152 @@ theorem kvRaftOfOn_append (c₀ : w64) (ch : apply.Chain) (s₀ : OnState)
     kvRaftOfOn c₀ ch s₀ (A ++ B) = kvRaftOfOn c₀ ch (kvRaftOfOn c₀ ch s₀ A) B := by
   unfold kvRaftOfOn; exact List.foldl_append
 
+/-! ### The lease-primary claim (lease timing S5 stage B, #90; ledger 2026-12-07)
+
+The fork's apply (`uber_applier.go`, above the consistent index, before the auth layer): a `LeasePrimary` entry
+makes the next number the latest claim (`ApplyLeasePrimary`: the backend's claim number plus one, so claims are
+numbered by the `LeasePrimary` entries applied, not by raft's indices; fork `lease-fix3/2026-12-07`, coordinator-E
+#90 7469810955); a `LeaseRevoke` whose `LeaseRevokeClaim` is neither `0` nor the latest claim is skipped
+(`LeaseClaimCurrent`). The fold sees a skipped revocation as the same entry with
+no data (`claimMask`), on which `kvEntryOn` changes nothing (`kvEntryOn_maskEntry`). -/
+
+/-- **The latest claim after the entry `m`**, from `c`: a normal entry above `c₀` that decodes to a
+`LeasePrimary` request makes the next number the claim (`c + 1`, as `ApplyLeasePrimary`'s `prev + 1`). -/
+def claimStep (c₀ c : w64) (m : EntryModel) : w64 :=
+  if m.typ = W32 0 ∧ m.data ≠ [] ∧ uint.Z c₀ < uint.Z m.index then
+    match apply.irrDecode m.data with
+    | some rq => if apply.dispatchKind rq = .leasePrimary then c + W64 1 else c
+    | none => c
+  else c
+
+/-- **The entry `m` is a revocation skipped at the latest claim `c`**: a normal entry above `c₀` decoding to
+a `LeaseRevoke` whose claim is neither `0` nor `c`. -/
+def revokeSkipped (c₀ c : w64) (m : EntryModel) : Prop :=
+  m.typ = W32 0 ∧ m.data ≠ [] ∧ uint.Z c₀ < uint.Z m.index ∧
+    ∃ rq, apply.irrDecode m.data = some rq ∧ apply.dispatchKind rq = .leaseRevoke ∧
+      rq.leaseRevokeClaim ≠ W64 0 ∧ rq.leaseRevokeClaim ≠ c
+
+
+noncomputable instance (c₀ c : w64) (m : EntryModel) : Decidable (revokeSkipped c₀ c m) := Classical.propDecidable _
+
+/-- **A revocation in `m` carries claim `0`** (a client's; every revocation the interim `rqOk` admitted). -/
+def revokesClaim0 (m : EntryModel) : Prop :=
+  ∀ rq, apply.irrDecode m.data = some rq → apply.dispatchKind rq = .leaseRevoke →
+    rq.leaseRevokeClaim = W64 0
+
+theorem not_revokeSkipped_of_claim0 {c₀ c : w64} {m : EntryModel} (h : revokesClaim0 m) :
+    ¬ revokeSkipped c₀ c m := by
+  rintro ⟨-, -, -, rq, hd, hk, hc, -⟩
+  exact hc (h rq hd hk)
+
+open Classical in
+/-- **The entry the fold sees for `m` at the latest claim `c`**: `m` without its data if it is a skipped
+revocation, else `m`. -/
+def maskEntry (c₀ c : w64) (m : EntryModel) : EntryModel :=
+  if revokeSkipped c₀ c m then { m with data := [] } else m
+
+/-- **The entries the fold sees**, from the latest claim `c`. -/
+def claimMaskFrom (c₀ : w64) : w64 → List EntryModel → List EntryModel
+  | _, [] => []
+  | c, m :: L => maskEntry c₀ c m :: claimMaskFrom c₀ (claimStep c₀ c m) L
+
+/-- **The latest claim after `L`**, from `c`. -/
+def claimAfter (c₀ c : w64) (L : List EntryModel) : w64 := L.foldl (claimStep c₀) c
+
+/-- **The entries the fold sees** of the log `L` from the start (no claim yet). -/
+abbrev claimMask (c₀ : w64) (L : List EntryModel) : List EntryModel := claimMaskFrom c₀ (W64 0) L
+
+theorem claimMaskFrom_append (c₀ c : w64) (A B : List EntryModel) :
+    claimMaskFrom c₀ c (A ++ B) = claimMaskFrom c₀ c A ++ claimMaskFrom c₀ (claimAfter c₀ c A) B := by
+  induction A generalizing c with
+  | nil => rfl
+  | cons m A ih =>
+    show maskEntry c₀ c m :: claimMaskFrom c₀ (claimStep c₀ c m) (A ++ B) = _
+    rw [ih]; rfl
+
+theorem claimMaskFrom_snoc (c₀ c : w64) (A : List EntryModel) (m : EntryModel) :
+    claimMaskFrom c₀ c (A ++ [m]) = claimMaskFrom c₀ c A ++ [maskEntry c₀ (claimAfter c₀ c A) m] := by
+  rw [claimMaskFrom_append]; rfl
+
+theorem claimAfter_snoc (c₀ c : w64) (A : List EntryModel) (m : EntryModel) :
+    claimAfter c₀ c (A ++ [m]) = claimStep c₀ (claimAfter c₀ c A) m := by
+  unfold claimAfter; rw [List.foldl_append]; rfl
+
+theorem claimMaskFrom_length (c₀ c : w64) (L : List EntryModel) :
+    (claimMaskFrom c₀ c L).length = L.length := by
+  induction L generalizing c with
+  | nil => rfl
+  | cons m L ih => simp only [claimMaskFrom, List.length_cons, ih]
+
+/-- An entry the fold sees is an entry of the log, or one with its data dropped. -/
+theorem mem_claimMaskFrom {c₀ c : w64} {L : List EntryModel} {m : EntryModel}
+    (h : m ∈ claimMaskFrom c₀ c L) : m ∈ L ∨ ∃ m' ∈ L, m = { m' with data := [] } := by
+  classical
+  induction L generalizing c with
+  | nil => cases h
+  | cons x L ih =>
+    simp only [claimMaskFrom, List.mem_cons] at h
+    rcases h with rfl | h
+    · unfold maskEntry
+      split
+      · exact .inr ⟨x, List.mem_cons_self .., rfl⟩
+      · exact .inl (List.mem_cons_self ..)
+    · rcases ih h with h | ⟨m', hm', rfl⟩
+      · exact .inl (List.mem_cons_of_mem _ h)
+      · exact .inr ⟨m', List.mem_cons_of_mem _ hm', rfl⟩
+
+/-- A per-entry property of the log that entries without data have holds of the entries the fold sees. -/
+theorem claimMaskFrom_forall {c₀ c : w64} {L : List EntryModel} {P : EntryModel → Prop}
+    (hP : ∀ m ∈ L, P m) (h0 : ∀ m ∈ L, P { m with data := [] }) : ∀ m ∈ claimMaskFrom c₀ c L, P m := by
+  intro m hm
+  rcases mem_claimMaskFrom hm with h | ⟨m', hm', rfl⟩
+  · exact hP m h
+  · exact h0 m' hm'
+
+theorem claimMaskFrom_prefix (c₀ c : w64) {A B : List EntryModel} (h : A <+: B) :
+    claimMaskFrom c₀ c A <+: claimMaskFrom c₀ c B := by
+  obtain ⟨C, rfl⟩ := h
+  rw [claimMaskFrom_append]; exact List.prefix_append _ _
+
+theorem maskEntry_of_not {c₀ c : w64} {m : EntryModel} (h : ¬ revokeSkipped c₀ c m) :
+    maskEntry c₀ c m = m := by
+  unfold maskEntry; rw [if_neg h]
+
+/-- **On a log whose revocations all carry claim 0 the fold sees the log itself.** -/
+theorem claimMaskFrom_claim0 (c₀ c : w64) (L : List EntryModel) (h : ∀ m ∈ L, revokesClaim0 m) :
+    claimMaskFrom c₀ c L = L := by
+  induction L generalizing c with
+  | nil => rfl
+  | cons m L ih =>
+    have h1 : maskEntry c₀ c m = m :=
+      maskEntry_of_not (not_revokeSkipped_of_claim0 (h m (List.mem_cons_self ..)))
+    have h2 := ih (claimStep c₀ c m) (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    show maskEntry c₀ c m :: claimMaskFrom c₀ (claimStep c₀ c m) L = m :: L
+    rw [h1, h2]
+
+/-- An entry with no data changes nothing. -/
+theorem kvEntryOn_noData (c₀ : w64) (ch : apply.Chain) (s : OnState) (m : EntryModel) (h : m.data = []) :
+    kvEntryOn c₀ ch s m = s := by
+  have hk : kvEntry c₀ ch s.2.2 s.2.1 m = s.2.1 := by unfold kvEntry; simp [h]
+  have ht : kvTable c₀ ch s.2.2 m = s.2.2 := by unfold kvTable; simp [h]
+  unfold kvEntryOn
+  simp only [h, ne_eq, not_true_eq_false, and_false, if_false, hk, ht]
+
+/-- **The masked entry's step**: nothing for a skipped revocation, else the entry's. -/
+theorem kvEntryOn_maskEntry (c₀ : w64) (ch : apply.Chain) (s : OnState) (c : w64) (m : EntryModel) :
+    kvEntryOn c₀ ch s (maskEntry c₀ c m) =
+      if revokeSkipped c₀ c m then s else kvEntryOn c₀ ch s m := by
+  classical
+  by_cases hs : revokeSkipped c₀ c m
+  · rw [if_pos hs]; unfold maskEntry; rw [if_pos hs]; exact kvEntryOn_noData c₀ ch s _ rfl
+  · rw [if_neg hs, maskEntry_of_not hs]
+
+/-- **The claim-aware fold equals today's on a log whose revocations all carry claim 0.** -/
+theorem kvRaftOfOn_claim0 (c₀ : w64) (ch : apply.Chain) (s₀ : OnState) (c : w64) (A : List EntryModel)
+    (h : ∀ m ∈ A, revokesClaim0 m) :
+    kvRaftOfOn c₀ ch s₀ (claimMaskFrom c₀ c A) = kvRaftOfOn c₀ ch s₀ A := by
+  rw [claimMaskFrom_claim0 c₀ c A h]
+
 /-- A mode-`on` entry's step extends the model's log (moved here from `v3rpc.ClientModel`, 2026-11-17; the
 server's apply thread uses it too). -/
 theorem kvEntryOn_extends (c₀ : w64) (ch : apply.Chain) (st : OnState)
@@ -706,6 +852,21 @@ theorem kvRaftOfOn_noAdmin (c₀ : w64) (ch : apply.Chain) :
       (fun m' hm' => hA m' (List.mem_cons_of_mem _ hm'))
     show (kvRaftOfOn c₀ ch (kvEntryOn c₀ ch s m) A).1 = s.1
     rw [ih, hstep]
+
+/-- The entries the fold sees of a log with no `AuthEnable` have none (lease timing S5 stage B). -/
+theorem noAuthEnable_claimMask {c₀ c : w64} {A : List EntryModel} (h : noAuthEnable c₀ A) :
+    noAuthEnable c₀ (claimMaskFrom c₀ c A) :=
+  claimMaskFrom_forall (P := fun m => ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+      uint.Z c₀ < uint.Z m.index → apply.dispatchKind rq ≠ .authEnable) h
+    (fun _ _ _ _ hd => absurd rfl hd)
+
+/-- (Lease timing S5 stage B) `noAdminAbove` holds of the entries the fold sees (`claimMaskFrom`), as
+`noAuthEnable_claimMask`. -/
+theorem noAdminAbove_claimMask {c₀ c : w64} {A : List EntryModel} (h : noAdminAbove c₀ A) :
+    noAdminAbove c₀ (claimMaskFrom c₀ c A) :=
+  claimMaskFrom_forall (P := fun m => ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+      uint.Z c₀ < uint.Z m.index → adminDispatchKind (apply.dispatchKind rq) = false) h
+    (fun _ _ _ _ hd => absurd rfl hd)
 
 /-- **An admin step other than `AuthEnable` keeps the flag** (`AuthDisable` clears it, which a
 disabled state already has; the other steps write users, roles and the revision). -/
@@ -923,11 +1084,12 @@ theorem noAuthEnable_sub (c₀ : w64) {A B : List EntryModel} (hs : ∀ m ∈ A,
 theorem noAuthEnable_of_plainLogM (c₀ : w64) {lm : lease.Mode} (A : List EntryModel)
     (h : plainLogM lm A) : noAuthEnable c₀ A := by
   intro m hm rq ht hd hdec _ hk
-  rcases h m hm ht hd rq hdec with hp | hc | ⟨-, hg⟩ | ⟨-, hr⟩
-  · have h2 := hp.2; rw [hk] at h2; simp [putgetKind] at h2
+  rcases h m hm ht hd rq hdec with hp | hc | ⟨-, hg⟩ | ⟨-, hr⟩ | hl
+  · have h2 := (plainReqL_facts lm rq hp).2.2; rw [hk] at h2; simp [putgetKind] at h2
   · have h2 := hc.1.1; rw [hk] at h2; cases h2
   · have h2 := hg.1; rw [hk] at h2; cases h2
   · have h2 := hr.1; rw [hk] at h2; cases h2
+  · have h2 := hl.1; rw [hk] at h2; cases h2
 
 /-- **Entries that are no normal entries keep the model's log and table** (the bootstrap log's
 configuration changes). -/

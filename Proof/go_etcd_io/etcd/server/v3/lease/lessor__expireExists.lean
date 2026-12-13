@@ -102,7 +102,8 @@ theorem lease.lessor.expireExists.wp_proof
   · iexact now
   (try wp_auto)
   ihave Hn := Hback $$ %t' Ht
-  wp_apply (hReg np p id (W64 0) N) $$ [$Hpkg $Hn] as Hn
+  imod (preceipt_zero (GF := GF)) with #Hz0
+  wp_apply (hReg np p id (W64 0) N 0) $$ [$Hpkg $Hz0 $Hn] as ⟨-, Hn⟩
   · iright; ipureintro; exact Hid
   (try wp_auto)
   iapply HΦ

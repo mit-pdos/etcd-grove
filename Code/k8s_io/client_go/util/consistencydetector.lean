@@ -20,13 +20,13 @@ end pkg_id
 
 namespace k8s_io.client_go.util.consistencydetector
 
-noncomputable def RetrieveItemsFunc.ty [GooseExts] [GoGlobalContext] (U : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/util/consistencydetector.RetrieveItemsFunc" [U])
+noncomputable def RetrieveItemsFunc.ty [GooseExts] [GoGlobalContext] («U#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/util/consistencydetector.RetrieveItemsFunc" [«U#tp»])
 
 attribute [irreducible] RetrieveItemsFunc.ty
 
-noncomputable def ListFunc.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/util/consistencydetector.ListFunc" [T])
+noncomputable def ListFunc.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/util/consistencydetector.ListFunc" [«T#tp»])
 
 attribute [irreducible] ListFunc.ty
 
@@ -40,7 +40,7 @@ noncomputable def byUID.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] byUID.ty
 
-opaque ListFunc.underlying [GooseExts] [GoGlobalContext] : ∀ (T : go.GoType), go.GoType
+opaque ListFunc.underlying [GooseExts] [GoGlobalContext] : ∀ («T#tp» : go.GoType), go.GoType
 
 opaque byUID.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
@@ -90,32 +90,32 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #())))))))
 
-abbrev RetrieveItemsFunc [GooseExts] (U : Type) : Type := GoFunc
+abbrev RetrieveItemsFunc [GooseExts] («U#tp» : Type) : Type := GoFunc
 
-@[reducible] noncomputable def RetrieveItemsFunc.underlying [GooseExts] [GoGlobalContext] (U : go.GoType) : go.GoType :=
-  (go.GoType.FunctionType (go.signature.Signature [] false [(go.GoType.SliceType U)]))
+@[reducible] noncomputable def RetrieveItemsFunc.underlying [GooseExts] [GoGlobalContext] («U#tp» : go.GoType) : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [] false [(go.GoType.SliceType «U#tp»)]))
 
 class RetrieveItemsFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (U : go.GoType), go.UnderlyingDirectedEq (RetrieveItemsFunc.ty U) (RetrieveItemsFunc.underlying U)
-  method_set : ∀ (U : go.GoType), go.MethodSetIs (RetrieveItemsFunc.ty U) []
-  ptr_method_set : ∀ (U : go.GoType), go.MethodSetIs (go.GoType.PointerType (RetrieveItemsFunc.ty U)) []
+  underlying : ∀ («U#tp» : go.GoType), go.UnderlyingDirectedEq (RetrieveItemsFunc.ty «U#tp») (RetrieveItemsFunc.underlying «U#tp»)
+  method_set : ∀ («U#tp» : go.GoType), go.MethodSetIs (RetrieveItemsFunc.ty «U#tp») []
+  ptr_method_set : ∀ («U#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (RetrieveItemsFunc.ty «U#tp»)) []
 
 attribute [instance] RetrieveItemsFunc.TypeAssumptions.underlying
   RetrieveItemsFunc.TypeAssumptions.method_set
   RetrieveItemsFunc.TypeAssumptions.ptr_method_set
 
-opaque ListFunc.nonempty_type (T : Type) : NonemptyType.{0}
-def ListFunc (T : Type) : Type := (ListFunc.nonempty_type T).type
-instance ListFunc.nonempty {T : Type} : Nonempty (ListFunc T) := (ListFunc.nonempty_type T).property
-opaque ListFunc.zero_val {T : Type} [ZeroVal T] : ZeroVal (ListFunc T) := ⟨Classical.ofNonempty⟩
+opaque ListFunc.nonempty_type («T#tp» : Type) : NonemptyType.{0}
+def ListFunc («T#tp» : Type) : Type := (ListFunc.nonempty_type «T#tp»).type
+instance ListFunc.nonempty {«T#tp» : Type} : Nonempty (ListFunc «T#tp») := (ListFunc.nonempty_type «T#tp»).property
+opaque ListFunc.zero_val {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (ListFunc «T#tp») := ⟨Classical.ofNonempty⟩
 attribute [instance] ListFunc.zero_val
 
 class ListFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (ListFunc.underlying T) (ListFunc T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (ListFunc.ty T) (ListFunc.underlying T)
-  isUnderlying : ∀ (T : go.GoType), go.IsUnderlying (ListFunc.underlying T) (ListFunc.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (ListFunc.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (ListFunc.ty T)) []
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (ListFunc.underlying «T#tp») (ListFunc «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (ListFunc.ty «T#tp») (ListFunc.underlying «T#tp»)
+  isUnderlying : ∀ («T#tp» : go.GoType), go.IsUnderlying (ListFunc.underlying «T#tp») (ListFunc.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (ListFunc.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (ListFunc.ty «T#tp»)) []
 
 attribute [instance] ListFunc.TypeAssumptions.type_repr
   ListFunc.TypeAssumptions.underlying

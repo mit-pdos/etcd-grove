@@ -5489,12 +5489,12 @@ noncomputable def storeTxnCommon.rangeKeys.impl [GooseExts] [GoGlobalContext] : 
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RangeResult.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))))
 
 /-- go: kvstore_txn.go:154:6 -/
-noncomputable def sliceCapWithLimit.impl [GooseExts] [GoGlobalContext] (S : go.GoType) : val :=
+noncomputable def sliceCapWithLimit.impl [GooseExts] [GoGlobalContext] («S#tp» : go.GoType) : val :=
   (LamV "limit"
   (Lam "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType S)))) (Var "s"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «S#tp»)))) (Var "s"))
   (Let "limit" (App (Val (GoInstruction (GoAlloc go.int))) (Var "limit"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "limit"))
@@ -5503,10 +5503,10 @@ noncomputable def sliceCapWithLimit.impl [GooseExts] [GoGlobalContext] (S : go.G
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "limit")) (Val #(W64 0)))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "limit")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType S)))) (Var "s"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType S)]))) (Val #())) (Var "$a0")))))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType S)))) (Var "s"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType S)]))) (Val #())) (Var "$a0")))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "limit")) (Val #(W64 0)))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "limit")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «S#tp»)))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType «S#tp»)]))) (Val #())) (Var "$a0")))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «S#tp»)))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType «S#tp»)]))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -12792,7 +12792,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewStore_unfold : FuncUnfold NewStore [] NewStore.impl
   restoreIntoIndex_unfold : FuncUnfold restoreIntoIndex [] restoreIntoIndex.impl
   restoreChunk_unfold : FuncUnfold restoreChunk [] restoreChunk.impl
-  sliceCapWithLimit_unfold : ∀ (S : go.GoType), FuncUnfold sliceCapWithLimit [S] (sliceCapWithLimit.impl S)
+  sliceCapWithLimit_unfold : ∀ («S#tp» : go.GoType), FuncUnfold sliceCapWithLimit [«S#tp»] (sliceCapWithLimit.impl «S#tp»)
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   ReportEventReceived_unfold : FuncUnfold ReportEventReceived [] ReportEventReceived.impl
   newMetricsTxnRead_unfold : FuncUnfold newMetricsTxnRead [] newMetricsTxnRead.impl

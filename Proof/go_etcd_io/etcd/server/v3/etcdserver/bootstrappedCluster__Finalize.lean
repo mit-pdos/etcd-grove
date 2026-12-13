@@ -65,7 +65,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) := by
-  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' tg Hf Hr Hbe Hm Hmr Hcl
+  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' Ur tg Hf Hr Hbe Hm Hmr Hcl
   cases Hhw : bw.haveWAL'
   · -- a first start
     obtain ⟨Hok, HiOk, Hid⟩ := Hf Hhw
@@ -73,7 +73,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
     ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
     iunfold clusterBuilt at Hcb
-    icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+    icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
       Hrmm, Hdgf, Hdgp, -, Hvc⟩
     ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
@@ -137,7 +137,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
+    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
     iunfold bootLeft at HK
     icases HK with ⟨Htoks, Ho⟩
     iunfold backend.rbOwn at HRB
@@ -165,7 +165,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
         iexists bc.nodeID'
         isplitr
         · iexact Hlid
-        ipureintro; exact hin
+        ipureintro; exact Or.inl hin
       isplitl [Hrm]
       · iexact Hrm
       isplitl [Hrmm]
@@ -241,7 +241,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
     icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
       (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokM, HTok⟩
-    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
+    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok HOk]
     · iunfold bootNewPostIn
       isplitr
       · iexact HB
@@ -269,7 +269,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · rw [bootGo.fkCl_withMemBkts]; iexact HFk
       isplitl [HSr]
       · iexact HSr
-      iexact HTok
+      isplitl [HTok]
+      · iexact HTok
+      rw [bootGo.okCl_withMemBkts]; iexact HOk
     isplitl [HTokM]
     · iexact HTokM
     by_cases herr : err = GoInterface.nil
@@ -281,7 +283,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · iunfold membership.clusterMem; iexists ms; iexact HmemA
       ihave #Hcc : membership.clusterCid (GF := GF) bc.cl' (bootGo.cid U cfg.InitialClusterToken') $$ []
       · iunfold membership.clusterCid; iexact Hcid
-      icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers, %Hclnn⟩
+      icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers⟩
       · isplitr
         · iexact Hrc
         isplitr
@@ -320,15 +322,14 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · ileft
       ipureintro; exact herr
   · -- a restart
-    obtain ⟨Hbx, Himg, Hloc1, Hloc2, Hvot⟩ := Hr Hhw
-    have Hloc : (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 := ⟨Hloc1, Hloc2⟩
+    obtain ⟨Hbx, Himg, HUr, HUid, Hloc, Hvot⟩ := Hr Hhw
     have hRecO := hRec false
     simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
     simp only [↓reduceIte]
     wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
     ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
     iunfold clusterBuiltR at Hcb
-    icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+    icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn0, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
       Hrmm, Hdg, -, -, Hvc⟩
     ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
@@ -366,7 +367,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
+    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
     iunfold bootLeft at HK
     icases HK with ⟨Htoks, Ho⟩
     iunfold backend.rbOwn at HRB
@@ -399,8 +400,10 @@ theorem bootstrappedCluster.Finalize.wp_proof
     icases (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
       (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).1 $$ HTok
       with ⟨HTokC, HTokO⟩
+    ihave Hcnn0 : (⌜bc.cl' ≠ null⌝ : IProp GF) $$ []
+    · ipureintro; exact Hclnn0
     wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
-      $$ [$Hmpkg $Hapkg $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
+      $$ [$Hmpkg $Hapkg $Hcnn0 $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
         $HRBc $HTokC $HnNC]
       as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
         Hdg⟩
@@ -419,7 +422,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
     imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
     · iframe Hver Hvx
-    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv (membership.memUrls mem')) ⊤
+    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv Ur) ⊤
         (membership.rcMutexAddr bc.cl')
       $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
     · inext
@@ -428,7 +431,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HmemL]
       · iexact HmemL
       isplitr
-      · ipureintro; exact ⟨Hms'.2, membership.memUrlsOk_self mem'⟩
+      · ipureintro; exact ⟨Hms', HUr⟩
       isplitr
       · ipureintro; exact Hvot
       isplitr
@@ -436,12 +439,12 @@ theorem bootstrappedCluster.Finalize.wp_proof
         iexists id
         isplitr
         · iexact Hlid
-        ipureintro; exact Hms'.1
+        ipureintro; exact Or.inr ⟨HUid, by simp⟩
       iexists rp'
       iframe Hrm Hrmm Hslot
       iapply membership.rcDgSlot_null
       iexact Hdg
-    ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
+    ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv Ur $$ []
     · iunfold membership.isRaftClusterV
       iexact Hmtx
     -- (AR-8) the apply thread's half of the version slot
@@ -505,7 +508,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iexact Hbk
     isplitl [Hbw]
     · iexact Hbw
-    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
+    isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok HOk]
     · iunfold bootNewPostIn
       isplitr
       · iexact HB
@@ -533,7 +536,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · rw [bootGo.fkCl_withMemBkts]; iexact HFk
       isplitl [HSr]
       · iexact HSr
-      iexact HTok
+      isplitl [HTok]
+      · iexact HTok
+      rw [bootGo.okCl_withMemBkts]; iexact HOk
     isplitr
     · iexact HnNC
     by_cases herr : err = GoInterface.nil
@@ -567,7 +572,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · iexists null; iexact Hvc
       isplitl [HclBe]
       · iexact HclBe
-      iunfold membership.clusterMem; iexists ms'; iexact HmemA
+      isplitl [HmemA]
+      · iunfold membership.clusterMem; iexists ms'; iexact HmemA
+      ipureintro; exact Hclnn0
     · ileft
       ipureintro; exact herr
 

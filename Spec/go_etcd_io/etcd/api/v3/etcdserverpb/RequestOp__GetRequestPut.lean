@@ -23,17 +23,20 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-/-- `op.GetRequestPut()` of a `*pb.RequestOp` denoting `op` (`txn.requestOpIs0`: no wire fact; the quota's
-`Cost` reads a request before `checkTxnRequest` has, kvscw P5): its put request if
-it is a put, else `nil`. -/
+/-- `op.GetRequestPut()` of a `*pb.RequestOp` denoting the wire operation `op` (`txn.requestOpIsW`: its
+put's whole request, no wire fact; the quota's `Cost` reads a request before `checkTxnRequest` has, kvscw P5):
+its put request if it is a put, else `nil`. (#89 step 2, 2026-12-10: over `requestOpIsW`, so that the
+answer is the request the operation holds, whose value `Cost` counts; until then over `txn.requestOpIs0`,
+the model's operation, with some request of that model.) -/
 abbrev RequestOp.GetRequestPut.spec : Prop :=
-  ∀ (p : Loc) (op : TxnOp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ txn.requestOpIs0 p op }}
+  ∀ (p : Loc) (op : txn.TxnOpW),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ txn.requestOpIsW p op }}
     (App (Val (p @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"GetRequestPut"))
       (Val #()))
   {{ (r : Loc), RET #r;
-      (∃ o : OpFull, ⌜op = txn.putTxnOp o⌝ ∗ txn.putRequestIs r o) ∨
-      ⌜r = null ∧ ∀ o : OpFull, op ≠ txn.putTxnOp o⌝ }}
+      match op with
+      | .put o => txn.putRequestIs r o
+      | _ => ⌜r = null⌝ }}
 
 end spec
 

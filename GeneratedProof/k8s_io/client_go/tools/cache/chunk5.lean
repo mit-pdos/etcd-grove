@@ -1355,32 +1355,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.Assumptions]
 
-noncomputable instance typedSharedIndexInformer_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.typedSharedIndexInformer T') where
+noncomputable instance typedSharedIndexInformer_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "SharedIndexInformer" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer T') go!"SharedIndexInformer" l) v.SharedIndexInformer' dq ∗
+    "SharedIndexInformer" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'») go!"SharedIndexInformer" l) v.SharedIndexInformer' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance typedSharedIndexInformer_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.typedSharedIndexInformer T') (k8s_io.client_go.tools.cache.typedSharedIndexInformer.underlying T) := by
+noncomputable instance typedSharedIndexInformer_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'») (k8s_io.client_go.tools.cache.typedSharedIndexInformer.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance typedSharedIndexInformer_access_load_SharedIndexInformer {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.typedSharedIndexInformer T')) (dq : DFrac) :
+noncomputable instance typedSharedIndexInformer_access_load_SharedIndexInformer {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer T') go!"SharedIndexInformer" l) v.SharedIndexInformer' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer T') go!"SharedIndexInformer" l) v.SharedIndexInformer' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'») go!"SharedIndexInformer" l) v.SharedIndexInformer' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'») go!"SharedIndexInformer" l) v.SharedIndexInformer' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance typedSharedIndexInformer_access_store_SharedIndexInformer {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.typedSharedIndexInformer T')) (SharedIndexInformer' : k8s_io.client_go.tools.cache.SharedIndexInformer) :
+noncomputable instance typedSharedIndexInformer_access_store_SharedIndexInformer {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'»)) (SharedIndexInformer' : k8s_io.client_go.tools.cache.SharedIndexInformer) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer T') go!"SharedIndexInformer" l) v.SharedIndexInformer' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer T') go!"SharedIndexInformer" l) SharedIndexInformer' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SharedIndexInformer' := SharedIndexInformer' } : (k8s_io.client_go.tools.cache.typedSharedIndexInformer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'») go!"SharedIndexInformer" l) v.SharedIndexInformer' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'») go!"SharedIndexInformer" l) SharedIndexInformer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with SharedIndexInformer' := SharedIndexInformer' } : (k8s_io.client_go.tools.cache.typedSharedIndexInformer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -1395,32 +1395,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.Assumptions]
 
-noncomputable instance typedResourceEventHandler_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.typedResourceEventHandler T') where
+noncomputable instance typedResourceEventHandler_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "handler" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler T') go!"handler" l) v.handler' dq ∗
+    "handler" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'») go!"handler" l) v.handler' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance typedResourceEventHandler_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.typedResourceEventHandler T') (k8s_io.client_go.tools.cache.typedResourceEventHandler.underlying T) := by
+noncomputable instance typedResourceEventHandler_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'») (k8s_io.client_go.tools.cache.typedResourceEventHandler.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance typedResourceEventHandler_access_load_handler {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.typedResourceEventHandler T')) (dq : DFrac) :
+noncomputable instance typedResourceEventHandler_access_load_handler {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler T') go!"handler" l) v.handler' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler T') go!"handler" l) v.handler' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'») go!"handler" l) v.handler' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'») go!"handler" l) v.handler' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance typedResourceEventHandler_access_store_handler {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.typedResourceEventHandler T')) (handler' : (k8s_io.client_go.tools.cache.TypedResourceEventHandler T')) :
+noncomputable instance typedResourceEventHandler_access_store_handler {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'»)) (handler' : (k8s_io.client_go.tools.cache.TypedResourceEventHandler «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler T') go!"handler" l) v.handler' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler T') go!"handler" l) handler' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with handler' := handler' } : (k8s_io.client_go.tools.cache.typedResourceEventHandler T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'») go!"handler" l) v.handler' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'») go!"handler" l) handler' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with handler' := handler' } : (k8s_io.client_go.tools.cache.typedResourceEventHandler «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.SoleWriter
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LeaseItems
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas
 public import Batteries.Data.List.Perm
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
 
@@ -368,11 +369,13 @@ theorem lease.lessor.Revoke.wp_proof
       ihave Ha := Hback $$ %(C4.delete id) Hcl
       imod lessor_live_revoke _ lp L (C4.delete id) id $$ [$Ha $Hg $Hfr] with ⟨Ha, Hg, Hfr⟩
       iunfold lessorExtra at Hx
-      icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt⟩
-      icases (BigSepM.bigSepM_delete (Φ := fun i x => leaseMeta (GF := GF) i x 1) HM2l).1 $$ Hmeta
+      icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
+      icases (BigSepM.bigSepM_delete (Φ := fun i x => leaseMeta (GF := GF) (mvccLeases γ) i x 1) HM2l).1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, -, -, -, -, -⟩
+      icases Hml with ⟨#HID, -, -, -, ⟨%e, %oa, -, -, Hxe⟩, -⟩
+      -- (milestone 2d) the lease's record goes with it
+      imod (lessorTimeMuT_delete (GF := GF) _ C4 dc id (xv e)) $$ [$Htm $Hxe] with Htm
       iunfold lessorBeOn at Hbeon
       icombine Hbl Hbeon gives %Hbb
       subst Hbb
@@ -483,7 +486,7 @@ theorem lease.lessor.Revoke.wp_proof
           some (C4.delete id, mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del), T.delete id) := by
         simp
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
-          Hmeta Hbl Hdt Hhl]
+          Hmeta Hbl Hdt Htm Hhl]
       · inext
         iunfold lessorMu
         iexists lm2, im2, (C4.delete id), _, rd2, (L.filter (· != id))
@@ -504,10 +507,12 @@ theorem lease.lessor.Revoke.wp_proof
         · icases (BigSepM.bigSepM_delete (Φ := fun _ x => isLeaseObj (GF := GF) (mvccLeases γ) x) HM2l).1 $$ Hls2
             with ⟨-, #H⟩
           iexact H
-        isplitl [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt]
+        isplitl [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
         · iunfold lessorExtra
           iexists dc, np, h, hx, _
-          iframe
+          icases Hstr with ⟨#Hsr, #Hmtt, #Htts⟩
+          ihave #Htts' := lessorTtls_delete lp C4 id l4 hC4l $$ Htts
+          iframe; iframe Hsr Hmtt Htts'
         iexists γr, _; iframe Hpr Hhl
         ipureintro; exact ⟨_, hlast'⟩
       (try wp_auto)

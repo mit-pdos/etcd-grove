@@ -119,14 +119,16 @@ omit [GooseSemantics] [GooseInterp] go_gctx hG sem package_sem in
 theorem kvFold_boot (γk : KVNames) (ps : List w64) (bootLog : List EntryM)
     (hb : srvBootLogOk ps bootLog) : (kvFold γk (bootEntries bootLog)).2 = (γk.log0, []) := by
   obtain ⟨-, -, he⟩ := hb
-  unfold kvFold
-  refine kvRaftOfOn_conf _ _ _ _ (fun m hm => ?_)
-  unfold bootEntries at hm
-  obtain ⟨e, he', rfl⟩ := List.mem_map.1 hm
-  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he'
-  have ht : (bootLog[k]).Type' = W32 1 := (he k _ (List.getElem?_eq_getElem hk)).2.2.1
-  show (bootLog[k]).Type' ≠ W32 0
-  rw [ht]; exact w32_one_ne_zero_boot
+  have hP : ∀ m ∈ bootEntries bootLog, m.typ ≠ W32 0 := by
+    intro m hm
+    unfold bootEntries at hm
+    obtain ⟨e, he', rfl⟩ := List.mem_map.1 hm
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he'
+    have ht : (bootLog[k]).Type' = W32 1 := (he k _ (List.getElem?_eq_getElem hk)).2.2.1
+    show (bootLog[k]).Type' ≠ W32 0
+    rw [ht]; exact w32_one_ne_zero_boot
+  unfold kvFold claimMask
+  exact kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall hP (fun m hm => hP m hm))
 
 omit [GooseSemantics] [GooseInterp] go_gctx hG sem package_sem in
 /-- **A bootstrap log's KV model is the start log.** -/
@@ -283,27 +285,29 @@ instance clusterWorkloadOk_persistent (ρ : ReqNames) (E : apply.AEnv GF) :
 /-- `srvFieldsBuilt` (D22 receiver epochs, S7a, 2026-10-23: the same; until then `srvFieldsBuilt`
 had the uber-applier, `srvUberApplyAddr`, `applierFor`, a KV row of `srvBuildGap`). -/
 def srvFieldsBuiltNA (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (au : Bool) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) : IProp GF :=
+    (E : apply.AEnv GF) (γk : KVNames) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) : IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
-      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster γr0 lw⌝ ∗
+      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γk γ ci E v.cluster γr0 lw⌝ ∗
       hookSpec γ ci cl TM lw v.hook ∗
-      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg au v.lessor ∗
+      srvLessorAddr s ↦□ v.lessor ∗ lessorOk γk E.lg γk.au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
       srvQuotaAddr s ↦□ v.quota ∗
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
+      -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
+      srvLeaseClaimInv s E.γcl γk)
 
 instance srvFieldsBuiltNA_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (au : Bool) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) :
-    Persistent (srvFieldsBuiltNA s γ ci cl TM E au γr0 lw v) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γk : KVNames) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) :
+    Persistent (srvFieldsBuiltNA s γ ci cl TM E γk γr0 lw v) := by
   unfold srvFieldsBuiltNA; infer_instance
 
 /-- `srvReadBuilt` without the KV rows (`srvKVAddr` and the store's handle: `srvBuildGap`). -/
 def srvReadBuiltNK (s : Loc) (E : apply.AEnv GF) (v : ReadFields) : IProp GF :=
-  iprop(srvLessorAddr s ↦□ v.lessor ∗ apply.isApplyLessor v.lessor E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
+  iprop(srvLessorAddr s ↦□ v.lessor ∗ apply.isApplyLessor v.lessor E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW ∗
     srvAuthStoreAddr s ↦□ v.auth ∗ apply.isAuthStore v.auth E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
     srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
     srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ v.wad ∗
@@ -342,7 +346,7 @@ def srvBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) : IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuilt s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuiltNK s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -394,7 +398,7 @@ def srvBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
-    "Hlc" ∷ (∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗
+    "Hlc" ∷ ((∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗ srvLeaseStartOwn s) ∗
     "Hsc" ∷ (∃ n : w64, srvSnapCountAddr s ↦ n) ∗
     -- (2026-10-30, the repair, P10: no run-length premise; until then the receipts' bound at most
     -- the value `start` sets, `5000` for `0`, plus one)

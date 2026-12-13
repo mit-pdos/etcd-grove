@@ -245,7 +245,7 @@ theorem wp_tailPWriteStartW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
     exact ⟨hino.symm, rfl, fun i hi => GMap.lookup_insert_ne _ _ (fun h => hi (h.symm.trans hino.symm)),
       Or.inl rfl,
       walsOk_tailA hW hdw hl hs rfl rfl (by simp [g', segAnnW_om, hcut0]) habs' hstep,
-      fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, fun _ _ h => by cases h⟩
+      fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, ⟨(fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩⟩
   · rw [show F' !! g'.ino = some fl from GMap.lookup_insert _ _ _]
     dsimp only [fl]
     rw [show g'.ino = d.ino from hino.symm]
@@ -336,7 +336,7 @@ theorem wp_tailPWriteFinishW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStr
     ihave Hv' : tailVar (W := W) γ (tailG dw lay g0.ino (F !! g0.ino)) $$ [Hv']
     · rw [← htg0]; iexact Hv'
     ihave Hb := Hclose $$ %g0 %lay.wr %F [] [Htok Hp2 Hs2] [Hv']
-    · ipureintro; exact ⟨rfl, rfl, fun _ _ => rfl, Or.inl rfl, hp.1, hp.2, trivial, fun _ _ h => by cases h⟩
+    · ipureintro; exact ⟨rfl, rfl, fun _ _ => rfl, Or.inl rfl, hp.1, hp.2, trivial, ⟨(fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩⟩
     · rw [segResF_flW F g0 fl hF hrz]; iframe; ipureintro; exact hok
     · rw [tailLay_self hs]; iexact Hv'
     imod Hcl $$ [Hb]
@@ -399,7 +399,7 @@ theorem wp_tailPWriteFinishW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStr
   · ipureintro
     exact ⟨rfl, rfl, fun i' hi => GMap.lookup_delete_ne _ (Ne.symm hi), Or.inr hZ,
       walsOk_tailA hW hdw hl hs rfl rfl (by simp only [g', segFinW]; rw [pwPostK_cut]; exact hmc) habs' hstep,
-      fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, fun _ _ h => by cases h⟩
+      fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, ⟨(fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩⟩
   · unfold segResF
     rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
     dsimp only

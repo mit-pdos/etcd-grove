@@ -122,15 +122,6 @@ def RegionCrashed (cl : List Claim) (n : Nat) (m' : Tree) : Prop :=
     (∀ c ∈ cl, ∀ y e E, (y, e, E) ∈ c.2.2.ents → y < n → K y) ∧
     (∀ c ∈ cl, ∀ b, c.2.1.Mem b → m'.entry c.1 b = c.2.2.valAfter c.1 K b)
 
-/-- `RegionCrashed` with more entries kept: the committed prefix `n` and the entries `X`, each
-committed on its own (`osCommitted`: a file's `fsync` commits the entry that created it). -/
-def RegionCrashedX (cl : List Claim) (n : Nat) (X : List Nat) (m' : Tree) : Prop :=
-  ∃ K : Nat → Prop,
-    (∀ c ∈ cl, ∀ c' ∈ cl, ∀ x e E y e' E', (x, e, E) ∈ c.2.2.ents → (y, e', E') ∈ c'.2.2.ents →
-      K x → y < e.start → K y) ∧
-    (∀ c ∈ cl, ∀ y e E, (y, e, E) ∈ c.2.2.ents → (y < n ∨ y ∈ X) → K y) ∧
-    (∀ c ∈ cl, ∀ b, c.2.1.Mem b → m'.entry c.1 b = c.2.2.valAfter c.1 K b)
-
 /-! ## A shared directory fd -/
 
 /-- Where a shared directory fd's read is: not begun; begun when the log had `r0` entries, the

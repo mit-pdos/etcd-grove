@@ -38,7 +38,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
   iunfold lessorCfg at Hcfg
-  icases Hcfg with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, -, -, -, -, -, -, -, #Hrr, %Hrrp⟩
+  icases Hcfg with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, -, -, -, -, -, -, -, -, #Hrr, %Hrrp, -⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
@@ -48,12 +48,13 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   icases HR with ⟨%lm, %im, %M, %I', %rd0, %L', Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx,
     Hhist⟩
   iunfold lessorExtra at Hx
-  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hns, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr⟩
+  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hns, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
   iunfold lessorAuth at Ha
   icases Ha with ⟨%γga, %γcl, %γr0, Hga, Hgc, #Hgr⟩
   (try wp_auto)
   wp_apply (hPrim lp dc _) $$ [$Hpkg $Hdc] as Hdc
   ihave #Hstr' := Hstr
+  icases Hstr' with ⟨Hstr', -⟩
   iunfold lessorStopRecv at Hstr'
   icases Hstr' with ⟨%sc, %γts, #Hsc, #Hsr⟩
   iunfold onceRecv at Hsr
@@ -64,7 +65,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   · -- not primary: nothing found
     simp only [hdc, decide_true, Bool.not_true]
     (try wp_auto)
-    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Hga Hgc Hg Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Hga Hgc Hg Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt Htm
         Hdc Hhist] as Hrd
     · inext
       iunfold lessorMu
@@ -75,7 +76,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
       isplitr
       · ipureintro; exact HL
       iframe Hsz Hls
-      isplitl [Hdc Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt]
+      isplitl [Hdc Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt Htm]
       · iunfold lessorExtra; iexists _, np, h, hx, bl; iframe; iframe #
       iexact Hhist
     (try wp_auto)
@@ -96,10 +97,10 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   iapply fupd_wp
   imod (notif_rclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hn $Hnp2 $Hntk] with ⟨Hns, Htok⟩
   imodintro
-  icases lease.leaseMeta_ids M _ $$ Hmeta with ⟨Hmeta, #Hids⟩
+  icases lease.leaseMeta_ids _ M _ $$ Hmeta with ⟨Hmeta, #Hids⟩
   ihave Hpay := expired_slice γl GA L' M ps HL Hps.2 $$ [$Hguard $Hgr $Hls $Hids]
   (try wp_auto)
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Hga Hgc Hg Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt
+  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Hga Hgc Hg Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt Htm
       Hdc Hhist] as Hrd
   · inext
     iunfold lessorMu
@@ -110,7 +111,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
     isplitr
     · ipureintro; exact HL
     iframe Hsz Hls
-    isplitl [Hdc Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt]
+    isplitl [Hdc Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt Htm]
     · iunfold lessorExtra; iexists _, np, h, hx, bl; iframe; iframe #
     iexact Hhist
   ihave %Hlen := ownSlice_len sl _ _ $$ Hsl

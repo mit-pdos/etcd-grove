@@ -54,7 +54,7 @@ theorem mvcc.New.wp_proof
     $$ [$Hsess $Hbtr $Hkcr $Hreg $Himg $Hrcpt $Hnd $Hrg $Hwt1 $Hwt2 $Hsrm $Hrts $Hlrd $Hlessor $Hro
       $Hlo $Hifresh $Hok0 $Hcert0 $Hfin $Hcrv $Hres $Hsup]
     as %s ⟨%st, %γ, %Hγ, #Hws, Hro, #Hhook, Htw, Hok, Hreaders,
-    ⟨%stc, #Hstc, Hstop⟩, Hsclose, Hfrag, Hret, #HcpIs, Hwg, #Hwreg, Hnc, Hlo, Hrb, Hlc⟩
+    ⟨%stc, #Hstc, Hstop⟩, Hsclose, Hfrag, Hret, #HcpIs, Hwg, #Hwreg, Hnc, Hlo, Hrb, Hlc, HrevL⟩
   · iframe #; ipureintro; exact ⟨Hpre, Hpend⟩
   (try wp_auto)
   imod sync.init_WaitGroup mvcc.wsWgWGN (mvcc.wsWgAddr s) $$ Hwg with ⟨%γwg, #HisWg, Hctr, Hwaiters⟩
@@ -98,7 +98,7 @@ theorem mvcc.New.wp_proof
   (try wp_auto)
   iapply HΦ
   iexists st, γ
-  iframe Hws Hro Hhook Htw Hok Hreaders Hfrag Hret HcpIs Hwreg Hnc Hlo Hrb Hlc
+  iframe Hws Hro Hhook Htw Hok Hreaders Hfrag Hret HcpIs Hwreg Hnc Hlo Hrb Hlc HrevL
   isplitr
   · ipureintro; exact Hγ
   iapply mvcc.wsCloserM_of s st γ.st r.crev stc

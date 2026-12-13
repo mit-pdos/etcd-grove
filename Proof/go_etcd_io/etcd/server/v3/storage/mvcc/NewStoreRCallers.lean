@@ -62,6 +62,8 @@ theorem backendC_newStoreR_pre
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -81,7 +83,7 @@ theorem backendC_newStoreR_pre
         #d.be
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ keySized d.γB d.P d.be ∗
+      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
       backend.dlInit d.γB ∗ backend.fkV d.γB true ⊢ |==> (
       (∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         mvcc.storeSessT b s γ Pk) ∗
@@ -92,12 +94,12 @@ theorem backendC_newStoreR_pre
           (kbNoCmpF γ.kb γ.bucket)) ∗
       mvcc.restoreRegM d ∗ kbNoDelOff (some d)) := by
   intro b
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hsz, Hdl, #Hfv⟩
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, Hdl, #Hfv⟩
   cases hc : d.cm with
   | true =>
-    ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+    ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
-      $$ [$Hpkg $Hsch $Hb $Hsz $Hfv]
+      $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv]
     ihave #Hcr := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
       CmpRecs.empty (by simp [recsSign, CmpRecs.empty]) $$ [$Hpkg $Hsch $Hb $Hsz]
     imodintro
@@ -108,9 +110,9 @@ theorem backendC_newStoreR_pre
       rw [mvcc.restoreFixM, hc] at *
       simp only [↓reduceIte]
       rw [← hγ.2.2]
-      iapply storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+      iapply storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
         hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γ.idx
-        $$ [$Hpkg $Hsch $Hb $Hsz $HFix $Hfv]
+        $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $HFix $Hfv]
       ipureintro; exact ⟨hγ.1, hγ.2.1, rfl⟩
     isplitl []
     · iintro %γ %hγ
@@ -126,8 +128,8 @@ theorem backendC_newStoreR_pre
     iframe Hdl
   | false =>
     imod backend.dlNoDel_fix d.γB $$ Hdl with #Hnd
-    ihave #HbT := storeBackendT_of_backend hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
-      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe d hP hc Pk γb $$ [$Hpkg $Hsch $Hb $Hsz $Hnd $Hfv]
+    ihave #HbT := storeBackendT_of_backend hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
+      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe d hP hc Pk γb $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hnd $Hfv]
     ihave #Hcr := keyCleanRead_of_backend hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
       $$ [$Hpkg $Hsch $Hb $Hsz $Hnd]
     imodintro

@@ -151,6 +151,8 @@ theorem EtcdServer.Put.wp_proof
   ipersist LeaseRevoke
   ipersist Alarm
   ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
   ipersist AuthEnable
   ipersist AuthDisable
   ipersist AuthStatus
@@ -183,14 +185,14 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · have h0 : (W64 0 : w64) = 0 := by decide
         rw [h0]; iexact ID
-      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
       iexists _; iframe #; try (ipureintro; simp)
     -- every `unknownFields` (F1's fix): the request's own, then each field's
     iunfold apply.irrUfNoHdrIs
     simp only [irrPut, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · iexact Hpu0
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)
   -- (2026-10-19, D21 M6) the token of the put's result
@@ -204,7 +206,7 @@ theorem EtcdServer.Put.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
-        (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
@@ -226,8 +228,8 @@ theorem EtcdServer.Put.wp_proof
       subst Hrq
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
-      obtain ⟨Hstep, Hfl, -, HLlb, -⟩ := Hstep0
-      have HLlb : kvModel ρ.kv Lq = x.log := HLlb
+      obtain ⟨Hstep, Hfl, -, HLmo, -⟩ := Hstep0
+      have HLlb : kvModel ρ.kv Lq = x.log := modelOutM_kvModel false _ _ _ _ _ HLmo
       have Hk : apply.dispatchKind (apply.withHeader (irrPut op) hm) = .put := by
         simp [apply.dispatchKind, apply.withHeader, irrPut, apply.irrEmpty]
       have Hfl' := Hfl rfl (by unfold apply.isFloorKind; rw [Hk])
@@ -244,6 +246,8 @@ theorem EtcdServer.Put.wp_proof
       wp_auto_lc 1
       -- the put's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
+      -- (#90) the result's table is empty at the lease mode `none`
+      imod isServerReqM_leases_none _ s E ρ Lq $$ Hsrv HLq with %Hlt
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -260,8 +264,10 @@ theorem EtcdServer.Put.wp_proof
       · ipureintro; exact Hwf
       rw [← HLlb]
       isplitl [HQ]
-      · iexists []; iframe HQ; ipureintro
-        exact ⟨fun _ => rfl, fun h => KVState.leaseMissing_zero _ (Hl0 ▸ h)⟩
+      · iexists kvLeases ρ.kv Lq
+        rw [show kvStateOf (kvModel ρ.kv Lq) (kvLeases ρ.kv Lq) = kvModelSt ρ.kv Lq from rfl]
+        iframe HQ; ipureintro
+        exact ⟨Hlt, fun h => KVState.leaseMissing_zero _ (Hl0 ▸ h)⟩
       isplitr
       · iunfold hdrBoundM; ipureintro; trivial
       iintro !> %h; cases h
@@ -273,7 +279,7 @@ theorem EtcdServer.Put.wp_proof
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           imod putRefusedRes_intro false E ρ op hm F _ _ γc Q
-              (fun L lb skip hmo => ⟨[], by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
+              (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by rw [← modelOutM_kvModel false _ _ _ _ _ hmo]; exact .rfl⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
           wp_apply HEnd
           (try wp_auto)
@@ -356,16 +362,14 @@ theorem EtcdServer.Put.wp_proof
       isplitl [HQ]
       · iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
         refine ⟨?_, Hlive⟩
-        rintro (h | h)
-        · cases h
-        · exact Hlt h
+        exact Hlt
       isplitr
       · iexact Hhb
       iintro !> -
       iexists Lq; iframe HpAf
       ipureintro
       exact grantedAt_of_applied ρ.kv _ Lq x.log log' skip
-        (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) Hmo
+        (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) (by rfl) Hmo
     · obtain ⟨rfl, Hne⟩ := Hre
       (try wp_auto)
       rcases err with ei | _

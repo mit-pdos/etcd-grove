@@ -16,7 +16,7 @@ public import Spec.go_uber_org.zap.Duration
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Time__Add
 public import Proof.go_etcd_io.etcd.server.v3.lease.QueueLemmas
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 
@@ -61,7 +61,7 @@ theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof [ExtSemantics clockExt]
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   iunfold lessorCfg at Hcfg
-  icases Hcfg with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, -, -, -, -, #Hci, #Hlg, #Hlgok, -, -⟩
+  icases Hcfg with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, -, -, -, -, -, #Hci, #Hlg, #Hlgok, -, -⟩
   wp_auto
   by_cases hcp : cp = func.nil
   · rw [decide_eq_true hcp]

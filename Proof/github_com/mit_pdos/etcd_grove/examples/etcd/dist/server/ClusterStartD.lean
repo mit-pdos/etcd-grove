@@ -488,15 +488,22 @@ and, with auth on, no compaction, from the protocol registry and every member's 
 cluster's names `c` (their KV start log the empty one, their lease mode `lm`, their retention `cret`,
 their lessor and auth names injective), the cluster's persistent facts (`clusterFactsOf`: with auth off its KV invariant
 `kvInv ⟨c.γ, [], 0⟩ c.γk`, `kvInv_of_clusterFacts`), with auth on (F7 S13) the KV names' raft log raft's
-(`c.γk.rlog = c.γ.log`) and the client's `etcdKV` and auth history view at the start, with auth off in the lease mode
-`none` the client's `etcdKV` at the boot state, every member's lessor slot, every member's client address fact at the view `c.view d.cfg.auth`, and every
-member's share. -/
-theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
+(`c.γk.rlog = c.γ.log`) and the client's `etcdKV` and auth history view at the start, with auth off the client's
+`etcdKV` at the boot state (#90, step 3: in every lease mode), every member's lessor slot, every member's client address fact at the view `c.view d.cfg.auth`, and every
+member's share. At the KV names' clock name `clk` (`clusterAllocNC`'s, first in the post; session 17, #90 P3: the
+lease-timing start passes its clock mirror's, `leasetiming.clusterStartDC_tie`, `ClusterStartClock.lean`). -/
+theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
-    (Hon : d.cfg.auth = true → cret = 0) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
+    (Hon : d.cfg.auth = true → cret = 0) (clk : GName)
+    -- (#90, the promise ghost's S3b) the KV names' lease timing names and constants (`KVNames.lt`), the caller's
+    (lt : LeaseTimeNames := {})
+    -- (pg4) at every deployment's constants (`ClusterOk`'s `kvLtOk`)
+    (Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt := by exact ⟨rfl, rfl⟩) :
+    -- (#90 pg26, S7a) the start's guarded clock mirror at `clk` (`clusterAllocNC`'s)
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗
+      regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+      ∃ c : ClusterNames, ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt.D = lt.D ∧ c.γk.lt.mt = lt.mt⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
         -- the start (`clusterAllocN`'s auth arm)
@@ -504,8 +511,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
           iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
-        else if decide (lm ≠ .none) then iprop(True) else
-          etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
@@ -523,15 +529,15 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
     simp only [Deployment.ids, List.length_map]
     unfold typed.maxMembers at hlen
     exact hlen
-  iintro #Hreg Hs
+  iintro #Htie #Hreg Hs
   ihave Hs := addrs_members d.members $$ Hs
   ihave Hs := BigSepL.bigSepL_sep_eqv.1 $$ Hs
   icases Hs with ⟨Hp, Hc⟩
   ihave Hp := peers_cms d $$ Hp
   ihave Hc := clients_cms d $$ Hc
-  imod (clusterAllocN (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
-      lm hap cret d.cfg.auth Hon)
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
+  imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
+      lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide)) $$ Htie
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
   imod (clientsAt_start (ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ d.cfg.auth)
@@ -539,6 +545,10 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
     $$ Hreg Hc with #Hcs
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩
+  isplitr
+  · ipureintro; exact Hclk
+  isplitr
+  · ipureintro; exact Hlt
   isplitr
   · ipureintro
     exact ⟨Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1, Hinj⟩
@@ -552,8 +562,44 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
   icases Hnm with ⟨Hnm, #Hsl8⟩
   isplitr
   · iexact Hsl8
-  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hγ Hcmp
+  have Hok : ClusterOk ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ (distPs d) boot lm cret
+      d.ids d.cfg.auth := by
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
+      by unfold kvLtOk; exact ⟨(kvLtOk_of_eq Hlt).1.trans Hltd.1, (kvLtOk_of_eq Hlt).2.trans Hltd.2⟩⟩
+  -- (#90 pg13) each member's slice with its registration right (`memberSliceOf`)
+  ihave Hsl := BigSepL.bigSepL_sep_eqv.2 $$ [Hsl Hspr]
+  · isplitl [Hsl]
+    · iexact Hsl
+    · iexact Hspr
+  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hok Hcmp
     Hinj) $$ Hf Hpf Hsl Hcs Hnm
+
+/-- **The cluster's start** (`clusterStartDCK`'s, see its docstring, at clock name `0`). (#90 pg26, S7a) Not in the
+revocable mode, which needs the clock tie's mirror (`leasetiming.clusterStartDC_tie`, the revocable starts'). -/
+theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
+    (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
+    (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
+    (Hon : d.cfg.auth = true → cret = 0) (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
+    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
+        clusterFactsOf (GF := GF) c d.cfg.auth ∗
+        -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
+        -- the start (`clusterAllocN`'s auth arm)
+        (if d.cfg.auth then
+          iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
+            etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+            authHistView c.γk [srvAuthSt0])
+        else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+        clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
+        ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
+        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
+  iintro #Hreg Hs
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) lm hnr 0
+  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon 0) $$ Htie Hreg Hs with ⟨%c, -, -, H⟩
+  imodintro
+  iexists c
+  iexact H
 
 /-- **The cluster's facts give its KV invariant** with auth off (`kvInv` is `kvInv`): what the compact
 workload's share takes (`compactShare`'s `kvInv γr Γ.kv`). -/
@@ -567,21 +613,23 @@ theorem kvInv_of_clusterFacts (c : ClusterNames) :
 setting `compactorCfg_of_wf_auth` chooses; see the file header): for a well-formed deployment `d` at the
 bootstrap log `boot` (`BootFacts`), from the protocol registry and every member's peer and client addresses unset,
 the cluster's names `c` (their KV start log the empty one, their lease mode `lm`, their lessor and auth names
-injective), with auth off in the lease mode `none` the client's `etcdKV` at the boot state, every member's lessor slot,
+injective), with auth off the client's `etcdKV` at the boot state (#90: in every lease mode), every member's lessor slot,
 every member's client address fact at the view `c.view d.cfg.auth`, and every member's share. The cluster is allocated
 in the deployment's auth mode (#50 F7 S2 step 4; with auth on the compactor off, `compactorCfg_of_wf_auth`). -/
 theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
-    (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids) :
+    (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
+    -- (#90 pg26, S7a) not revocable (`clusterStartDC`'s)
+    (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.NamesInj⌝ ∗
-        (if d.cfg.auth then iprop(True) else if decide (lm ≠ .none) then iprop(True) else
+        (if d.cfg.auth then iprop(True) else
           etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
   obtain ⟨cret, Hcmp, Hon⟩ := compactorCfg_of_wf_auth Hd
   iintro #Hreg Hs
-  imod (clusterStartDC d Hd boot Hbf Hrb lm hap cret Hcmp Hon) $$ Hreg Hs
+  imod (clusterStartDC d Hd boot Hbf Hrb lm hap cret Hcmp Hon hnr) $$ Hreg Hs
     with ⟨%c, %Hc, -, Hetcd, #Hcs, #Hsl, Hms⟩
   ihave Hetcd := ite_drop_left d.cfg.auth _ _ $$ Hetcd
   imodintro

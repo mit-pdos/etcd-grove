@@ -37,7 +37,9 @@ lessor, with no read index); the view has no member set, so the premise is over 
 (`ls := fun _ => 0`) fails it; P-L1 discharges it: the start allocates a distinct lessor name per member
 (`ClusterNames.ls`) and `NewServer` makes that member's lessor at exactly that name. In monotone mode the member's
 start must also run it with `lease.leasesNoExpiry` (`lease.runCfg _ .mono`, through `kvCongr`'s `lm`); a run
-without it is outside every closed theorem. -/
+without it is outside every closed theorem. (#90, ledger 2026-12-08) The caller hands in its lease right at
+the view's KV names (`kvLeaseRight Γ.kv`, persistent: grpc may retry), which the auth-off member's grant
+fires at the commit (the view entry `etcdLeaseGrantSpecV`'s). -/
 abbrev Lease_Grant_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64),
@@ -47,7 +49,7 @@ abbrev Lease_Grant_dist.spec : Prop :=
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (see the docstring)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      leaseClientAt cl lp ep V Γ mid ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd }}
+      leaseClientAt cl lp ep V Γ mid ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ kvLeaseRight Γ.kv }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Grant"))
       (Val #(GoInterface.ok ctx))) (Val #ttl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗

@@ -40,6 +40,20 @@ theorem backend.readTx.RUnlock.wp_proof : backend.readTx.RUnlock.spec (GF := GF)
   iframe; iframe #
 
 
+theorem backend.readTx.RUnlock.wp_proofBare : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG) := by
+  intro γ P W Pk b rt
+  wp_start as ⟨#Hb, #Hrt, Hh⟩
+  unfold rtBare
+  icases Hh with ⟨%rt', #Hrt', Hrl, HP, Hcr, Hbm⟩
+  icombine Hrt Hrt' gives %Heq
+  subst Heq
+  wp_auto
+  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl $HP] as Hmu
+  iapply HΦ
+  unfold rdTok
+  iexists rt
+  iframe; iframe #
+
 end proof
 
 end EtcdGrove

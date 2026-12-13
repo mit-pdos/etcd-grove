@@ -2,7 +2,7 @@
 `sort.partition` with a clock-reading `Less` (`sort.partition.gapSpec`, `Proof/sort/GapSpecs.lean`):
 the loops of `partitionAnyLess.lean` (and of Perennial's `Perennial/Proof/sort/partition.lean`, whose
 `br1`/`br2` flags record which inner loop has stopped), with `sortGap.gpart` as the order: the
-pivot at `a`, `[a+1, i)` strictly below it (`true` answers), `(j, b)` within the slack above it
+pivot at `a`, `[a+1, i)` at most it (`true` answers), `(j, b)` within the slack above it
 (`false` answers).
 -/
 module
@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable {E : Type}
 
 /-- `partition`'s loop invariant with a clock-reading `Less` (`br1`/`br2`: the first/second inner
-loop has stopped, on an element the pivot is within the slack of, or strictly above). -/
+loop has stopped, on an element the pivot is within the slack of, or at least it). -/
 def gapPartInv (R : List E → IProp GF) (clk : Int → IProp GF) (key : E → Int) (l : List E)
     (xp : E) (a b : w64) (t0 : Int) (i_ptr j_ptr : Loc) (br1 br2 : Bool) : IProp GF :=
   iprop(∃ (L : List E) (i_val j_val : w64) (t : Int),
@@ -48,7 +48,7 @@ def gapPartInv (R : List E → IProp GF) (clk : Int → IProp GF) (key : E → I
     "%HBr1" ∷ ⌜br1 = true → sint.Z i_val > sint.Z j_val ∨
                  ∀ xi, L[sint.nat i_val]? = some xi → key xp ≤ key xi + (t - t0)⌝ ∗
     "%HBr2" ∷ ⌜br2 = true → sint.Z i_val > sint.Z j_val ∨
-                 ∀ xj, L[sint.nat j_val]? = some xj → key xj < key xp⌝)
+                 ∀ xj, L[sint.nat j_val]? = some xj → key xj ≤ key xp⌝)
 
 end defs
 

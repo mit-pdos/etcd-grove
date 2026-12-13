@@ -65,7 +65,7 @@ end addrs
 keeps (`srvStarted`'s and `srvStartReaders`' count, `start_gives_views`'s). Named here, where the
 slots are owned, so that a change of the revocation's pool changes this body and no exported text;
 the members' stocks are written with it (`etcdstart.memberReadN`). -/
-def srvStartReadN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN
+def srvStartReadN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN - 1
 
 /-- At least one slot (each consumer splits off one gRPC slot). -/
 theorem one_le_srvStartReadN : 1 ≤ srvStartReadN := by
@@ -82,22 +82,24 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **`isServer`'s fields but `w`** (persistent): `srvFieldsAt` without `s.w` (which `start` sets). -/
 def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (au : Bool) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) : IProp GF :=
+    (E : apply.AEnv GF) (γk : KVNames) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) : IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
-      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster γr0 lw⌝ ∗
+      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γk γ ci E v.cluster γr0 lw⌝ ∗
       hookSpec γ ci cl TM lw v.hook ∗
-      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg au v.lessor ∗
+      srvLessorAddr s ↦□ v.lessor ∗ lessorOk γk E.lg γk.au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
       srvQuotaAddr s ↦□ v.quota ∗
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
+      -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
+      srvLeaseClaimInv s E.γcl γk)
 
 instance srvFieldsBuilt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (au : Bool) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) :
-    Persistent (srvFieldsBuilt s γ ci cl TM E au γr0 lw v) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γk : KVNames) (γr0 : SrvRaft) (lw : GName) (v : SrvFields) :
+    Persistent (srvFieldsBuilt s γ ci cl TM E γk γr0 lw v) := by
   unfold srvFieldsBuilt; infer_instance
 
 /-- **`isServerReq`'s fields but `w` and `done`** (persistent; `srvReqFieldsAt` without them and
@@ -119,7 +121,7 @@ def srvReqBuilt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) : 
     structFieldRef EtcdServer go!"cluster" s ↦□ v.cluster ∗
     structFieldRef raftNodeConfig go!"transport"
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
-    srvPeersOk v.cluster v.cid v.tr ∗
+    srvPeersOk ρ.raft.raft v.cluster v.cid v.tr ∗
     srvMintInv ρ ∗ kvInvOff ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
@@ -131,7 +133,7 @@ instance srvReqBuilt_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v
 `srvReadFieldsAt` without them and without the indices' invariants). -/
 def srvReadBuilt (s : Loc) (E : apply.AEnv GF) (v : ReadFields) : IProp GF :=
   iprop(srvKVAddr s ↦□ v.kv ∗ □ mvcc.api.isMvcc v.kv E.γ ∗ ⌜v.kv = E.kv⌝ ∗
-    srvLessorAddr s ↦□ v.lessor ∗ apply.isApplyLessor v.lessor E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
+    srvLessorAddr s ↦□ v.lessor ∗ apply.isApplyLessor v.lessor E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW ∗
     srvAuthStoreAddr s ↦□ v.auth ∗ apply.isAuthStore v.auth E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
     srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
     srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ v.wad ∗
@@ -282,7 +284,7 @@ def isServerBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp 
   iprop(-- the server's views but the fields `start` sets
     "#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv.au γr.raft.raft ρ.lw v) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuilt s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -347,7 +349,7 @@ def isServerBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp 
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
-    "Hlc" ∷ (∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗
+    "Hlc" ∷ ((∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗ srvLeaseStartOwn s) ∗
     "Hsc" ∷ (∃ n : w64, srvSnapCountAddr s ↦ n) ∗
     -- (2026-10-30, the repair, P10: no run-length premise; until then the receipts' bound at most
     -- the value `start` sets, `5000` for `0`, plus one)
@@ -380,13 +382,15 @@ names are `γr` (`isServerBuilt`'s premise, which the read server's discharge ta
 `isReadServer_of_server`). (H2, 2026-11-05) `Start`'s own reader slot of `wgMu` is in `start`'s
 post, at the protocol's names. -/
 def srvStarted (s : Loc) (γr : ReadNames) (ρ : ReqNames) (RQ : w64 → w64 → (List EntryModel → IProp GF) → IProp GF)
-    (F : List EntryModel → KVState := kvStOff γr.kv) : IProp GF :=
+    (F : List EntryModel → KVState := kvModelSt γr.kv) : IProp GF :=
   iprop("%Hρrd" ∷ ⌜ρ.rd = γr⌝ ∗
     "Hrl" ∷ (∃ r : Loc, srvReadAddr s ↦□ r ∗
       isReadLoopPre r γr RQ (srvReadLR s) (idCred ρ.ids 1) F) ∗
     "HLR" ∷ srvReadLR s ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗
     "Hrds" ∷ ([∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader s γr) ∗
+    -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s, for the server's life
+    "Hlrd" ∷ srvReadReader s γr ∗
     "Hwgs" ∷ ([∗list] _x ∈ List.replicate
       (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (), srvWgReader s) ∗
     "Hlcs" ∷ ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),

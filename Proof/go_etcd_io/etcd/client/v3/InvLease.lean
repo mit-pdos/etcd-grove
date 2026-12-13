@@ -360,11 +360,12 @@ variable [sem : go.Semantics]
 variable [EM : EtcdModel GF]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **etcd's spec of `LeaseRevoke`**: any request gets a reply whose header revision etcd has
-reached. -/
+/-- **etcd's spec of `LeaseRevoke`**: a request revoking `id`, sent with the caller's permit to revoke it
+(`etcdRevokeOk id`: at the server's model, the caller's own update of the revocation; #90, ledger 2026-12-08,
+decision 1), gets a reply whose header revision etcd has reached. -/
 def etcdLeaseRevokeSpecW : w64 → (LeaseRevokeRespM → IProp GF) → IProp GF :=
-  fun (_ : w64) (Φ : LeaseRevokeRespM → IProp GF) =>
-    iprop(∀ m : LeaseRevokeRespM, etcdReached m.hdr.revision -∗ Φ m)
+  fun (id : w64) (Φ : LeaseRevokeRespM → IProp GF) =>
+    iprop(etcdRevokeOk id ∗ ∀ m : LeaseRevokeRespM, etcdReached m.hdr.revision -∗ Φ m)
 
 end specsHF
 

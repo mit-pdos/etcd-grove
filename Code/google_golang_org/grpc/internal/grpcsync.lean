@@ -41,8 +41,8 @@ noncomputable def PubSub.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] PubSub.ty
 
-noncomputable def RefCounted.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc/internal/grpcsync.RefCounted" [T])
+noncomputable def RefCounted.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc/internal/grpcsync.RefCounted" [«T#tp»])
 
 attribute [irreducible] RefCounted.ty
 
@@ -236,41 +236,41 @@ attribute [instance] PubSub.TypeAssumptions.type_repr
   PubSub.TypeAssumptions.method_set
   PubSub.TypeAssumptions.ptr_method_set
 
-structure RefCounted [GooseExts] (T : Type) where
+structure RefCounted [GooseExts] («T#tp» : Type) where
   mk ::
-  val' : T
+  val' : «T#tp»
   refCount' : _root_.Perennial.sync.atomic.Int32
   onZero' : GoFunc
 
-noncomputable instance RefCounted.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (RefCounted T) :=
+noncomputable instance RefCounted.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (RefCounted «T#tp») :=
   ⟨RefCounted.mk zeroValDef zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def RefCounted.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"val" T),
+@[reducible] noncomputable def RefCounted.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"val" «T#tp»),
 (go.field_decl.FieldDecl go!"refCount" _root_.Perennial.sync.atomic.Int32.ty),
 (go.field_decl.FieldDecl go!"onZero" (go.GoType.FunctionType (go.signature.Signature [] false [])))]
 
-@[irreducible] noncomputable def RefCounted.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (RefCounted.fieldsUnsealed T)
+@[irreducible] noncomputable def RefCounted.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (RefCounted.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_RefCounted [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (RefCounted.fields T) (RefCounted.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_RefCounted [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (RefCounted.fields «T#tp») (RefCounted.fieldsUnsealed «T#tp») :=
   ⟨by unfold RefCounted.fields; rfl⟩
 
-@[reducible] noncomputable def RefCounted.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (RefCounted.fields T))
+@[reducible] noncomputable def RefCounted.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (RefCounted.fields «T#tp»))
 
 class RefCounted.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (RefCounted.underlying T) (RefCounted T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (RefCounted.ty T) (RefCounted.underlying T)
-  get_val : ∀ (T : go.GoType) (T' : Type) (x : (RefCounted T')), go.IsGoStepPureDetTagged under (StructFieldGet (RefCounted.underlying T) go!"val") #x (Val #(x.val'))
-  set_val : ∀ (T : go.GoType) (T' : Type) (x : (RefCounted T')) (y : T'), go.IsGoStepPureDetTagged under (StructFieldSet (RefCounted.underlying T) go!"val") (PairV #x #y) (Val #(({ x with val' := y } : (RefCounted T'))))
-  get_refCount : ∀ (T : go.GoType) (T' : Type) (x : (RefCounted T')), go.IsGoStepPureDetTagged under (StructFieldGet (RefCounted.underlying T) go!"refCount") #x (Val #(x.refCount'))
-  set_refCount : ∀ (T : go.GoType) (T' : Type) (x : (RefCounted T')) (y : _root_.Perennial.sync.atomic.Int32), go.IsGoStepPureDetTagged under (StructFieldSet (RefCounted.underlying T) go!"refCount") (PairV #x #y) (Val #(({ x with refCount' := y } : (RefCounted T'))))
-  get_onZero : ∀ (T : go.GoType) (T' : Type) (x : (RefCounted T')), go.IsGoStepPureDetTagged under (StructFieldGet (RefCounted.underlying T) go!"onZero") #x (Val #(x.onZero'))
-  set_onZero : ∀ (T : go.GoType) (T' : Type) (x : (RefCounted T')) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (RefCounted.underlying T) go!"onZero") (PairV #x #y) (Val #(({ x with onZero' := y } : (RefCounted T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (RefCounted.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (RefCounted.ty T)) [(go!"Decrement", (some (go.signature.Signature [] false []))), (go!"Increment", (some (go.signature.Signature [] false []))), (go!"TryIncrement", (some (go.signature.Signature [] false [go.bool]))), (go!"Value", (some (go.signature.Signature [] false [T])))]
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (RefCounted.underlying «T#tp») (RefCounted «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (RefCounted.ty «T#tp») (RefCounted.underlying «T#tp»)
+  get_val : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (RefCounted «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (RefCounted.underlying «T#tp») go!"val") #x (Val #(x.val'))
+  set_val : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (RefCounted «T#tp'»)) (y : «T#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (RefCounted.underlying «T#tp») go!"val") (PairV #x #y) (Val #(({ x with val' := y } : (RefCounted «T#tp'»))))
+  get_refCount : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (RefCounted «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (RefCounted.underlying «T#tp») go!"refCount") #x (Val #(x.refCount'))
+  set_refCount : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (RefCounted «T#tp'»)) (y : _root_.Perennial.sync.atomic.Int32), go.IsGoStepPureDetTagged under (StructFieldSet (RefCounted.underlying «T#tp») go!"refCount") (PairV #x #y) (Val #(({ x with refCount' := y } : (RefCounted «T#tp'»))))
+  get_onZero : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (RefCounted «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (RefCounted.underlying «T#tp») go!"onZero") #x (Val #(x.onZero'))
+  set_onZero : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (RefCounted «T#tp'»)) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (RefCounted.underlying «T#tp») go!"onZero") (PairV #x #y) (Val #(({ x with onZero' := y } : (RefCounted «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (RefCounted.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (RefCounted.ty «T#tp»)) [(go!"Decrement", (some (go.signature.Signature [] false []))), (go!"Increment", (some (go.signature.Signature [] false []))), (go!"TryIncrement", (some (go.signature.Signature [] false [go.bool]))), (go!"Value", (some (go.signature.Signature [] false [«T#tp»])))]
 
 attribute [instance] RefCounted.TypeAssumptions.type_repr
   RefCounted.TypeAssumptions.underlying

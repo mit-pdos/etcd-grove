@@ -90,7 +90,7 @@ theorem principalOp.wp_proof
   -- the deferred `cli.Close()`
   ihave #Hu' := Hu
   iunfold userCli at Hu'
-  icases Hu' with ⟨#Hnc, #Hnp, -, -⟩
+  icases Hu' with ⟨#Hnc, #Hnp, -, -, -⟩
   ihave #Hcore := clientCoreAt_of_new cl [a] V $$ [Hnc Hnp]
   · iframe #
   wp_apply wp_Close as %ce -

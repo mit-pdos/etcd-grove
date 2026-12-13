@@ -256,7 +256,7 @@ theorem txn_runTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx :
   iexists σr
   isplitr
   · ipureintro; exact Hσr
-  icases Hout with (⟨%Hn, Herr, HPre, HQr, Hu, -⟩ | ⟨%Hok, -, -, Hresp, -, -, Hknown, Hu, HPP⟩)
+  icases Hout with (⟨%Hn, Herr, -, HPre, HQr, Hu, -⟩ | ⟨%Hok, -, -, Hresp, -, -, Hknown, Hu, HPP⟩)
   · ileft; iframe Herr HPre HQr Hu; ipureintro; exact ⟨Hn.1, Hn.2.1, Hn.2.2.1⟩
   · iright
     obtain ⟨h1, h2, h3⟩ := srvRunTxn_runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t hst

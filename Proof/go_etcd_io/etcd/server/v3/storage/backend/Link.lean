@@ -620,9 +620,17 @@ theorem readTx.wp_RLock :
     EtcdGrove.backend.readTx.RLock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.readTx.RLock.wp_proof
 
+theorem readTx.wp_RLockBare :
+    EtcdGrove.backend.readTx.RLock.specBare (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.readTx.RLock.wp_proofBare
+
 theorem readTx.wp_RUnlock :
     EtcdGrove.backend.readTx.RUnlock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.readTx.RUnlock.wp_proof
+
+theorem readTx.wp_RUnlockBare :
+    EtcdGrove.backend.readTx.RUnlock.specBare (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.readTx.RUnlock.wp_proofBare
 
 theorem readTx.wp_UnsafeForEach :
     EtcdGrove.backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG) :=

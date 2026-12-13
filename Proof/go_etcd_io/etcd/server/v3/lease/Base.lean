@@ -124,7 +124,10 @@ abbrev leaseInit : IProp GF :=
       go_etcd_io.etcd.server.v3.storage.backend.histSpec h) ∗
     EtcdGrove.errVarCell ErrLeaseNotFound go!"lease not found" ∗
     EtcdGrove.errVarCell ErrLeaseExists go!"lease already exists" ∗
-    EtcdGrove.errVarCell ErrLeaseTTLTooLarge go!"too large lease TTL" ∗ leaseErrVar ErrNotPrimary)
+    EtcdGrove.errVarCell ErrLeaseTTLTooLarge go!"too large lease TTL" ∗ leaseErrVar ErrNotPrimary ∗
+    -- (lease timing S5 stage B, 2026-12-07) `ErrNotPrimary`'s cell: the apply thread's claim check answers it,
+    -- told apart from `ErrNoSpace`
+    EtcdGrove.errVarCell ErrNotPrimary go!"not a primary lessor")
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease :=
   define_is_pkg_init leaseInit

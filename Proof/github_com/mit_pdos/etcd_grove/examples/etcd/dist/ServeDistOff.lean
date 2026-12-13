@@ -15,6 +15,7 @@ its distinct names and `grpcServes`, from `servesOff.law`; `grpcRepliesFit`; the
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLaws
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCanonical
 
 @[expose] public section
 
@@ -71,7 +72,7 @@ theorem Serve_dist.wp_proofOff
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA hlp Hau
-        Hls Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+        (fun _ => Hls) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
       iframe #
       iunfold etcdAddrAtW
@@ -80,6 +81,69 @@ theorem Serve_dist.wp_proofOff
     imodintro
     isplitl [Hnew Hlis Hsv]
     · iexists etcdSvcW (GF := GF) Γ wl mid
+      iapply grpcServeTok_at
+      iunfold grpcServeTokAt
+      iexists c, svcs
+      isplitl [Hnew Hlis]
+      · ileft; iframe Hnew Hlis
+      isplitr; · ipureintro; exact Hnd
+      isplitr; · ileft; ipureintro; exact Hfit
+      isplitr
+      · iexists inferInstance, π, σ
+        iexact Hga
+      iexact Hsv
+    itrivial
+  iapply HΦ
+  ipureintro; trivial
+
+/-- **`Serve_dist.specCanonOffNone` (theorem A's `Serve`), proved over the same laws** (hServe H3, 2026-12-10;
+coordinator-E #92 7587361108): `wp_proofOff` at the keep mode `K` (`memberUpLK`, whose stop right, the only part `K`
+changes, `Serve` never uses: dropped as there), any lessor name `γl` (the table at `.none` names none:
+`servesOff.law`'s tie is premised only outside `.none`) and workload `none`. -/
+theorem Serve_dist.wp_proofOffNone
+    (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
+    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
+    (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
+    Serve_dist.specCanonOffNone (GF := GF) (hG := hG) := by
+  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K hA hlmN hlp
+  wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
+  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
+  iunfold etcdstart.memberUpLK at Hm
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
+    Hpc, #Hlr, -, #Hcca⟩
+  obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
+  have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
+  ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
+  · iPkgInit
+  ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  -- (FIT (A) step 2) the member's pin, from the cluster's (its KV names `kvCongr` to the view's)
+  ihave #Hpin : kvWlIs ρ.rd.kv none $$ []
+  · rw [kvWlIs_congr Hcg.wlg, ← kvWlIsM_false, ← hA]; iexact HpinΓ
+  ihave #HpinM : kvWlIsM ρ.kv.au ρ.rd.kv none $$ []
+  · rw [Hau, kvWlIsM_false]; iexact Hpin
+  iunfold etcdAddrAtW at Ha
+  icases Ha with ⟨%σ, #Hga⟩
+  ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvcW (GF := GF) Γ none mid) $$ Hga
+  subst Hlg'
+  wp_apply (wp_ServeAt s a P P' E { ρ with wait := γw } ρ.rd none cfg (fun _ _ _ => iprop(True)))
+    $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
+  · iframe Hz Hwb Hlg Hbemu Hgo
+    iframe #
+    isplitr
+    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
+    iintro %gs %lis %cid %mid' %R Hup
+    imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ none γn gs lis cid mid' R hA hlp Hau
+        (fun h => absurd hlmN h) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+    · iframe Hrr Hpc Hup
+      iframe #
+      iunfold etcdAddrAtW
+      iexists σ
+      iexact Hga
+    imodintro
+    isplitl [Hnew Hlis Hsv]
+    · iexists etcdSvcW (GF := GF) Γ none mid
       iapply grpcServeTok_at
       iunfold grpcServeTokAt
       iexists c, svcs

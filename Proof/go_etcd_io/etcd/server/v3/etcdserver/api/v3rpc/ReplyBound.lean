@@ -335,7 +335,7 @@ theorem kvInv_inA (γr : ReadNames) (A : List EntryModel) (w : KVWl) :
       srvRLogLb γr.raft A ={⊤}=∗ ⌜mvcc.LogIn w.keys w.valMax (kvModel γr.kv A)⌝ := by
   iintro #HkI #HrI #Hpin #HA
   iunfold kvInvOff at HkI
-  icases HkI with ⟨#HkI, #HkISh⟩
+  icases HkI with ⟨#HkI, #HkISh, -⟩
   have HkvM := kvMainN_sub
   iinv HkI with >Hi Hclose
   icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩

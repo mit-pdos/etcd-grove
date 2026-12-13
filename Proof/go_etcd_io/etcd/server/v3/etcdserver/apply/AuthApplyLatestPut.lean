@@ -153,7 +153,7 @@ private theorem keys_open (hK : lease.Lease.Keys.spec (GF := GF) (hG := hG)) (γ
   isplitl [Hio Hslot Hback]
   · iunfold lease.leaseOwnOpenW; iframe Hl Hio Hslot Hback; ipureintro; exact HIS
   ipureintro
-  exact ⟨fun k hk => HIS _ id ((Hks k).1 hk), Hks⟩
+  exact ⟨fun k hk => lease.itemKeysShort_of_cost HIS _ id ((Hks k).1 hk), Hks⟩
 
 private def keysPerms (ks : List GoString) : List apply.Perm3 := ks.map (fun k => (k, [], .write))
 

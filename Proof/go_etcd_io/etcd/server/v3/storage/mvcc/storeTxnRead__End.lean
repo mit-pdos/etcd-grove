@@ -62,6 +62,26 @@ theorem mvcc.storeTxnRead.End.wp_proof : mvcc.storeTxnRead.End.spec (GF := GF) (
   simp only [named]
   iframe Hmu0 HrevMu0 Htk
 
+theorem mvcc.storeTxnRead.End.wp_proofBare : mvcc.storeTxnRead.End.specBare (GF := GF) (hG := hG) := by
+  intro tr s trace ti rt γ log rev crev H
+  wp_start as ⟨#Htr, HH, #HRU, Hmu0, Hwr⟩
+  iunfold mvcc.storeTxnReadIs at Htr
+  iNamedSuffix Htr "T"
+  iunfold mvcc.bareUnlock at HRU
+  wp_auto_lc 1
+  -- `tr.tx.RUnlock()`: the level-`0` token back
+  wp_apply HRU $$ [$HH] as Hl0
+  (try wp_auto)
+  -- `tr.s.mu.RUnlock()`, with the writer's deposit ghost's part whole
+  iunfold mvcc.muHeld at Hmu0
+  icases Hmu0 with ⟨Hmu0, Hmua, %o', %Ho', Hfs⟩
+  wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hmu0 Hmua Hwr Hfs] as Hmu0
+  · inext; iunfold mvcc.muInv; iexists crev; iframe Hmua Hwr
+    iapply mvcc.fieldShare_of_at s γ _ o'; iexact Hfs
+  (try wp_auto)
+  iapply HΦ
+  iframe Hmu0 Hl0
+
 end proof
 
 end EtcdGrove

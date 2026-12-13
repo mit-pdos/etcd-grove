@@ -551,6 +551,58 @@ workload is an instance and the natural intermediate check.
   - **`specCaseComp` retired** into that spec (F-C1 (ii)).
   - **`compKBRows.law` discharged** by the running server, which keeps the data store's client payload's image facts
     (decision (d)).
+- *Decision point: the torn-tail laws* (H7 vse-wo, 2026-12-09; scope `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/vse-wo/scope.md`;
+  ledger "hNS H7 vse-wo"). Three open laws about `ValidSnapshotEntries`' torn arm are hypotheses of the scaffold:
+  `wal.ValidSnapshotEntries.tornLaw` (`h_tornLaw`, `E/Link.lean`), `tornLawL.law` (`robust/WalRestartVse.lean`) and
+  `tornLawF.law` (the fresh store's torn blank WAL). The general WAL write-order strengthening that was to retire all
+  three is false of Go and withdrawn (ledger, "Retraction"). Two routes remain, to be decided together for the three:
+  - **W-SYNC** (an E decision). The WAL invariant gains "an unsynced snapshot record is the history's last non-zero
+    op" (`SaveSnapshot` holds `w.mu` through `sync`/`cut`), and the server gains S-APPLY-NB ("a non-dangling snapshot
+    is appended only after a non-blank op is synced"). This keeps `tornLawF`'s index-0 form. It changes the WAL
+    invariant, so the **five axiom fingerprints over `walAreaOk`'s invariant move**: `bootstrap.wp_proof_dist`,
+    `…One`, `…Restart`, `…Unserved`, `Serve_dist.wp_proof`. That needs E's approval. Estimate: 400-800 lines and an
+    invariant change, high risk; plus S-APPLY/S-PRE below for `tornLaw`/`tornLawL`.
+  - **The certified form**: `tornLawF` restated as `tornLaw`'s alternatives (scope (e): newest `(0,0)`, or
+    `snapSaved γd s.1 ∨ s.1 ≤ γA.m0.1`). No WAL invariant change, and no fingerprint moves from the WAL.
+    - Cost: `bootFirstG.haveBackend.law` must then cover the backend recovery branch at a torn blank WAL. Its `Fh`
+      gains `snapDirInvB`, `bootRevTake` at `γA.m0.1`, the backend path's rename and syncDir rows,
+      `storage.snapOpensOk`, and `Fh1` in recovered shape.
+    - It also needs **S6's relaxation**: `recoverSnapshot.specAtM`'s premise `nt = false → beExist = true` fails when
+      no backend file exists. Either relax it (`beExist = false` gives `ci = 0`) or add a branch.
+    - Estimate: about 300-600 lines on proving-2's side, medium risk.
+  - **Either route** needs, for `tornLaw`/`tornLawL`:
+    - **S-APPLY**: `walRecvSavedOp`'s `.snap` case owes, when not dangling, `index ≤` the backend's durable index.
+      Estimate 300-600 lines, medium risk. **Untested assumption**: the backend's commit spec gives a durable-index
+      lower bound at `KV().Commit()` before `SaveSnap` (`server.go:2121-2142`). Check it before committing to this
+      route.
+    - **S-PRE**: the crash image carries `walRecvSaved` and S-APPLY over `walPreH`'s `H0`, recursing across
+      generations through `PreTie`. Estimate 300-800 lines, medium-high risk, coupled to M0-M4's per-member crash
+      abstraction.
+    - Then `tornLaw` and `tornLawL` are theorems, 150-300 lines each. S-APPLY/S-PRE change `InvWalCrash`'s
+      definitions, so the fingerprints over them move as well: list them with `etc/tcb-report.py --check` first.
+- *Decision point: `haveErr`* (the open law beside `tornLawF` for `wal.Unsaved`'s error arm, from proving-2's split of
+  `bootFirstG.unsaved.law` in MR8). `haveTorn`'s `(false, nil)` half is `bootstrapWALFromSnapshot.wp_tornLentG` (R1,
+  landed). The error arm is not torn.
+  - It is reachable from a crash in the model (scope (f)). The per-byte crash leaves a frame of an unsynced `Save` with
+    its length and `Type` new and its data mixed within a sector, so the reader stops at `crcErr false`/`badRec false`.
+    W1 constrains only accepted frames.
+  - Go is safe: `ReadAll` meets the same frame and `openWALFromSnapshot` `Fatal`s.
+  - The same class covers U1's gap: a CRC-type record after entries with a chain mismatch makes `Unsaved` answer
+    `(false, nil)` on a non-torn tail (ledger, "U1's gap").
+  - **(a) Decoder determinism**: a persistent per-incarnation "bad stop" token, minted at `Unsaved`'s error, with an
+    invariant clause that the incarnation's reader stops at a non-`ErrUnexpectedEOF` error, kept because nothing
+    writes the incarnation before `ReadAll`. It holds for any disk contents. It changes the WAL invariant, so the
+    five fingerprints above move. Not costed line by line: perhaps 300-1000 lines.
+  - **(b) Sector atomicity as a world premise**: a W1-style crash filter in which each 512-byte sector comes back
+    all-old or all-new.
+    - It needs a Go example in `examples/osfs/semantics/`, evidence on configuration C, and review.
+    - With it, a torn frame always has an all-zero sector chunk, so it reads as `isTornEntry`, hence
+      `ErrUnexpectedEOF`, hence `(true, nil)`, and the error arm is unreachable from a crash of a WAL the code wrote.
+    - It does not cover an initially corrupt WAL. But `etcd_robust`'s deployment starts every machine on an empty disk
+      (`extsInitGlobal`, coordinator 2026-12-09), so **for the robust theorem (b) is a complete discharge**, and
+      likely much cheaper than (a).
+    - Whether the U1 gap's CRC-record case also falls under (b) needs a check. Its exposed field comes from a torn
+      data-length varint, which lies inside one sector with the bytes it exposes.
 
 **M6. The remaining classes.** Widen `imageOk`/`srvModeOk`: compaction progress, auth buckets, lease
 bucket and `pf`; the lease view's crash epoch; retire `Hexp` per #89. Start the graceful-restart part

@@ -29,22 +29,30 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`(*lessor).Grant(ctx, ttl)` at a member of an auth-off view, revocable lease mode** (#84 part 2,
-group L, 2026-12-04: a theorem; until then an interim trust-boundary axiom). The in-process
-`lessor.Grant.spec` at the table's entry `etcdLeaseGrantSpecLiveV (Γ.ls mid)` (`etcdSvc_leaseGrant_live`). -/
+/-- **`(*lessor).Grant(ctx, ttl)` by a client of members' endpoints, auth-off view, revocable lease
+mode** (#84 part 2, group L, 2026-12-04: a theorem; until then an interim trust-boundary axiom;
+2026-12-07: of several endpoints). The in-process `lessor.Grant.spec` at `leaseGrantLiveM Γ M`, which
+every admitted member's table entry `etcdLeaseGrantSpecLiveV (Γ.ls mid)` (`etcdSvc_leaseGrant_live`) is
+weaker than (`leaseGrantLiveM_le`, `leaseRegs_of_members`). -/
 theorem Lease_GrantLive_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG := hG)) :
     Lease_GrantLive_dist.spec (GF := GF) (hG := hG) := by
-  intro π cl lp ep V Γ mid ctx cd ttl hlm hauth _
-  iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce⟩ HΦ
-  icases view.lessorRemote_of_leaseClientAt cl lp ep V Γ mid $$ Hlc with ⟨%conn, #Hrem⟩
-  ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
-    (view.etcdSvc_leaseGrant_live Γ mid hauth hlm) $$ Hlc
+  intro π cl lp eps V Γ M ctx cd ttl hlm hauth _
+  iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce, #HKR⟩ HΦ
+  icases view.lessorRemote_of_leaseClientAtL cl lp eps V Γ M $$ Hlc with ⟨%conn, #Hrem⟩
+  ihave #Hlc' := Hlc
+  iunfold leaseClientAtL at Hlc'
+  icases Hlc' with ⟨-, -, -, #Hms⟩
+  ihave #Hreg := view.leaseRegs_of_members (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+    eps Γ M go!"/etcdserverpb.Lease/LeaseGrant"
+    (fun mid => etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv)
+    (view.leaseGrantLiveM (hG := hG) Γ M)
+    (fun mid _ => view.etcdSvc_leaseGrant_live Γ mid hauth hlm)
+    (fun mid hM req Φ' => view.leaseGrantLiveM_le Γ M mid hM req Φ') $$ Hms
   icases view.outMD_of_ctxOk ctx cd $$ Hctx with ⟨%om, #Hom⟩
-  wp_apply (wp_Grant lp conn [ep]
-      (GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
-        (etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid)))
+  wp_apply (wp_Grant lp conn eps
+      (GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) (view.leaseGrantLiveM Γ M))
       (fun (m : LeaseGrantRespM) =>
-        (iprop(⌜m.id ≠ W64 0⌝ ∗ ∃ (i : Nat) (l : Loc),
+        (iprop(⌜m.id ≠ W64 0⌝ ∗ ∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
           lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) : IProp GF))
       ctx om cd ttl) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
   · iframe #
@@ -54,7 +62,8 @@ theorem Lease_GrantLive_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (
     iintro %md -
     simp only [GrpcSpec.md]
     isplitr
-    · unfold etcdLeaseGrantSpecLiveV
+    · unfold view.leaseGrantLiveM
+      iframe HKR
       isplitl []
       · ipureintro
         rfl

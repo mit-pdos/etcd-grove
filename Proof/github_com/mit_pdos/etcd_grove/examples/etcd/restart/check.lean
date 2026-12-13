@@ -83,7 +83,7 @@ theorem leadInv_of_req {au : Bool} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
 `NPuts` pairs `keyOf i ↦ valOf i`, in order, each at version `1`, and its header revision `1 + NPuts`. -/
 theorem r1RangeReply (E : apply.AEnv GF) (γr : ReadNames) (resp : Loc) (hnn : resp ≠ null) :
     rangeReadOk E γr (W64 0) [] r1RangeOp resp
-        (fun L => iprop(□ ⌜r1Ok (kvStOff γr.kv L) r3NPuts⌝)) ⊢
+        (fun L => iprop(□ ⌜r1Ok (kvModelSt γr.kv L) r3NPuts⌝)) ⊢
       ∃ (kvs : List EtcdKv) (more : Bool) (count : w64),
         txn.rangeResponseIs resp (W64 (1 + r3NPuts : Nat)) kvs more count ∗
         ⌜kvs.length = r3NPuts ∧
@@ -96,7 +96,8 @@ theorem r1RangeReply (E : apply.AEnv GF) (γr : ReadNames) (resp : Loc) (hnn : r
   icases H with ⟨%log, -, -, -, %Hl, -, ⟨%L, -, %HL, %HQ⟩, ⟨%crev, #Hres⟩, -⟩
   obtain ⟨-, hlen, hlen', -⟩ := Hl
   have Hok : r1Ok (kvStateOf log) r3NPuts := by
-    unfold kvStOff at HQ; rw [HL] at HQ; exact HQ
+    unfold kvModelSt at HQ; rw [HL] at HQ
+    unfold r1Ok at HQ ⊢; rw [kvStateOf_kvs, kvStateOf_rev] at HQ; rw [kvStateOf_kvs, kvStateOf_rev]; exact HQ
   iunfold txn.rangeResult at Hres
   icases Hres with (⟨⟨-, %Hn⟩, -⟩ | ⟨⟨-, -, -, %Hn, -⟩, -⟩ | ⟨-, %kvs, %more, #Hr, %Hsel⟩ |
     ⟨⟨-, -, %Hn⟩, -⟩)
@@ -226,7 +227,7 @@ theorem check.wp_proof
   -- the read deposit: `restart1`'s read update
   ihave #Hdep : kvDep ρ.rd.kv
       (fun L => iprop(□ (fun σ => iprop(⌜r1Ok σ r3NPuts⌝) : KVState → IProp GF)
-        (kvStOff ρ.rd.kv L))) (kvStOff ρ.rd.kv) $$ []
+        (kvModelSt ρ.rd.kv L))) (kvModelSt ρ.rd.kv) $$ []
   · iunfold kvDep
     ileft
     iexists (fun σ => iprop(⌜r1Ok σ r3NPuts⌝) : KVState → IProp GF)
@@ -242,7 +243,7 @@ theorem check.wp_proof
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub0
   wp_apply (wp_Range s E { ρ with wait := γw } ρ.rd (W64 0) ctx cd none «$a1_ptr» r1RangeOp none false
       (fun L => iprop(□ (fun σ => iprop(⌜r1Ok σ r3NPuts⌝) : KVState → IProp GF)
-        (kvStOff ρ.rd.kv L))) [] 0 hany) $$ [Hcall] as %resp %err ⟨-, Hout⟩
+        (kvModelSt ρ.rd.kv L))) [] 0 hany) $$ [Hcall] as %resp %err ⟨-, Hout⟩
   · iframe Hcall
     iframe Hreq Hrd Halb Hpub0
     rw [HEc.2.1]

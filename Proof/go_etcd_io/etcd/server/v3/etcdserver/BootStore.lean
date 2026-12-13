@@ -76,7 +76,7 @@ theorem newPostK_bootNewPool (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPs
     backend.newPostK (GF := GF) γ P W Pk K b D ⊢ |={E}=> bootNewPool γ P W Pk K b D := by
   iunfold backend.newPostK
   iunfold backend.newPostKM
-  iintro ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+  iintro ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   imod bootRdToks_split hT E γ P b $$ HnRd with ⟨HnPool, HrtM, HnRA, HnRT⟩
   -- (mrm-noax, 2026-12-05) the members buckets' claim tokens made permanent (`rbNoClaim`)
   ihave HnTok := (backend.rbClaimToks_set γ P (fun _ => True)
@@ -88,7 +88,7 @@ theorem newPostK_bootNewPool (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPs
   imodintro
   iunfold bootNewPool
   iunfold bootNewPoolM
-  iframe HnB HnSC HK HnV HnH HnRB HnPool HrtM HnRA HnRT HnDl HnFk HnSr HnTok HnNC
+  iframe HnB HnSC HK HnV HnH HnRB HnPool HrtM HnRA HnRT HnDl HnFk HnSr HnTok HnNC HnOk
 
 /-- **The boot's storage and write budget** (see the file header): from `bootstrap`'s backend
 (`newPostK` at the store's write invariant `mvccW bk.gx` and the batch lock's `Pk`, with the payment
@@ -125,11 +125,13 @@ theorem boot_storage
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
       backend.bkRPool bk.γB bk.P bk.be ∗ backend.bOpen bk.γB backend.rdOpen ∗
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
-      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
+      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk ∗
+      -- (claim tie step 4, G1(a) part 2) the client's half of the open-value keys' flag, with the open's record
+      backend.okCl bk.γB bk.P D := by
   iintro ⟨Hnew, Hreg, #Hsz, Hq⟩
   iunfold backend.newPostK at Hnew
   iunfold backend.newPostKM at Hnew
-  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
   -- the open token's shares: the constructors' half, the pool's, the stock's
@@ -182,7 +184,7 @@ theorem boot_storage
   · iintro !> %E %hE
     rw [srvWTPool_congr E E₂ γp hE]
     iexact Hpool
-  iunfold apply.bkRT; iframe HrtA HoA HrtX HoX
+  iunfold apply.bkRT; iframe HrtA HoA HrtX HoX HnOk
 
 /-- **The boot's storage and write budget at a restart** (restart S6, 2026-11-13; probe P2): as
 `boot_storage`, over the stopped member's image instead of fresh data: the image's store part
@@ -212,11 +214,13 @@ theorem boot_storageR
       -- (mrm-noax, 2026-12-05) the claim tokens but the members buckets', whose are permanent (`rbNoClaim`)
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun n => ¬ membership.memberBkts n) ∗
         backend.rbNoClaim bk.γB bk.P membership.memberBkts) ∗
-      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
+      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk ∗
+      -- (claim tie step 4, G1(a) part 2) the client's half of the open-value keys' flag, with the open's record
+      backend.okCl bk.γB bk.P D := by
   iintro ⟨Him, Hnew, Hreg, #Hsz, Hq⟩
   iunfold bootNewPool at Hnew
   iunfold bootNewPoolM at Hnew
-  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnPool, HrtM, HnRA, HnRT, HnDl, HnFk, HnSr, HnTok, #HnNC⟩
+  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnPool, HrtM, HnRA, HnRT, HnDl, HnFk, HnSr, HnTok, #HnNC, HnOk⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
   -- the open token's shares: the constructors' half, the pool's, the stock's
@@ -267,7 +271,7 @@ theorem boot_storageR
   · iintro !> %E %hE
     rw [srvWTPool_congr E E₂ γp hE]
     iexact Hpool
-  iunfold apply.bkRT; iframe HrtA HoA HrtX HoX
+  iunfold apply.bkRT; iframe HrtA HoA HrtX HoX HnOk
 
 /-- **The monitor's read token back from a write budget no one used** (the construction's error
 paths after the budget is made, `NewServer`'s, which close the backend and need every share of its

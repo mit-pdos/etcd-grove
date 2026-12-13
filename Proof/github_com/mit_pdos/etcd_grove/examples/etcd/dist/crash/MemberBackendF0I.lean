@@ -131,7 +131,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨-, (⟨%Dl, %Dn, Hfd, HK⟩ | Ht)⟩)⟩)
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro

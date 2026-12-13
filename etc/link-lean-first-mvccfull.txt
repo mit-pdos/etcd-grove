@@ -14,13 +14,14 @@ batchTxBuffered__UnsafePut: @
 lease_newLeaseExpiredNotifier:
 # (prove-ps2-newlessor5, 2026-11-21) `NewLessor` proved over the real code: `newLessor` (the lessor's
 # ghost state, `le.mu`, the backend's contract `lessorApplyOk_real`) and its expiry loop; the loop's
-# expiry payload is `Lease.expired`'s trust boundary (an axiom, `Lease__expired.lean`).
+# expiry payload is `Lease.expired`'s (S5 stage A, 2026-12-06: proved over `Remaining`, whose trust
+# boundaries are the interim drift law and `leasesNoExpiryUntil`, `notes/lease-timing-s5.md` §11-§12).
 lease_NewLessor: lease_newLessor
 lease_newLessor: lease_newLeaseExpiredNotifier lease_lessor__initAndRecover lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 lease_lessor__runLoop: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop lease_lessor__revokeExpiredLeases lease_lessor__checkpointScheduledLeases
 lease_lessor__revokeExpiredLeases: lease_lessor__isPrimary lease_lessor__findExpiredLeases
 lease_lessor__findExpiredLeases: lease_lessor__expireExists lease_Lease__expired
-lease_Lease__expired:
+lease_Lease__expired: lease_Lease__Remaining
 lease_lessor__expireExists: lease_LeaseExpiredNotifier__Len lease_LeaseExpiredNotifier__Peek lease_LeaseExpiredNotifier__Unregister lease_LeaseExpiredNotifier__RegisterOrUpdate
 lease_LeaseExpiredNotifier__Len:
 lease_LeaseExpiredNotifier__Peek: lease_LeaseExpiredNotifier__Len
@@ -104,11 +105,13 @@ lease_LeaseExpiredNotifier__RegisterOrUpdate: lease_LeaseQueue__Len lease_LeaseQ
 lease_LeaseExpiredNotifier__Init: lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_
 lease_NewLease:
 lease_Lease__getRemainingTTL:
-lease_Lease__refresh: lease_Lease__getRemainingTTL
+lease_ttlDuration:
+lease_addDurationSat:
+lease_Lease__refresh: lease_Lease__getRemainingTTL lease_ttlDuration lease_addDurationSat =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
 lease_Lease__forever:
 lease_Lease__persistTo: schema_MustUnsafePutLease
 lease_Lease__Keys:
-lease_Lease__Remaining: time_Time__IsZero
+lease_Lease__Remaining: time_Time__IsZero =_root_.Perennial.EtcdGrove.time.Until.wp_atomic =_root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
 lease_lessor__isPrimary:
 # (pgaps, 2026-11-21) the callees of the lessor's scheduleCheckpointIfNeeded, translated and proved:
 # zap's Debug (over the trust boundary's `Logger.check` and `CheckedEntry.Write`), Int64, Duration,

@@ -214,8 +214,6 @@ private theorem wp_sync_call (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG
     have hal : w.m.size % 4096 = 0 := hok.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2 hfs
     ihave Hosm : bWShare p plainA w.m [] $$ [Hosm]
     · rw [bWShare_none hcs, ← bMeta_none hcs w.C [] w.m]; iexact Hosm
-    ihave #Hcr : osCreatedAtO (GF := GF) p.ino none $$ []
-    · iapply osCreatedAtO_none
     ihave HP : syncP (GF := GF) B N p w $$ [Hcur Hfl H1 H2 H3 Hmob Hwb]
     · unfold syncP
       isplitr
@@ -234,13 +232,13 @@ private theorem wp_sync_call (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG
       · iexact Hmob
       · iexact Hwb
     ihave Hupd := sync_upd B N p w hok hcs hal
-    iapply wp_fdatasync db w.f w.fd p plainA plainA w.m [] .whole none (DFrac.own (1 : Qp).half)
+    iapply wp_fdatasync db w.f w.fd p plainA plainA w.m [] .whole (DFrac.own (1 : Qp).half)
       (DFrac.own (1 : Qp).half) ((⊤ : CoPset) \ ↑(pagesN N)) (syncP B N p w) (syncQ B p w) hnsp hosE
       (fun h => absurd hcs h) $$ [Hfile Hfo Hfd Hosm HP Hupd]
     · iframe; iframe #
     inext
     iintro %err ⟨Hfile, Hfo, Hfd, Hr⟩
-    icases Hr with (⟨%he, HQ, -, %c, Hosm⟩ | ⟨%he, #Hfe, HQ, Hosm⟩)
+    icases Hr with (⟨%he, HQ, %c, Hosm⟩ | ⟨%he, #Hfe, HQ, Hosm⟩)
     · unfold syncQ
       icases HQ with ⟨Hcur, Hfl, H1, H2, H3, Hmob, Hwb⟩
       ihave Hosm : bMeta p w.C [] { w.m.synced with cut := none } $$ [Hosm]

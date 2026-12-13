@@ -35,6 +35,7 @@ public import Hraft.Proof.github_com.hashicorp.raft.handlers.Base
 public import Hraft.Proof.github_com.hashicorp.raft.DurHelpers
 public import Hraft.Proof.github_com.hashicorp.raft.handlers.CfgLog
 public import Perennial.Spec.sync.atomic.Bool__Load
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -1220,7 +1221,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
             ipureintro
             have hlen := len_eq_of_break' s.log prev pt ents (sint.nat k) Hpm Hk.2.2
               (by have := Hlvf.1; rw [← Hlxy.1]; word)
-            refine ⟨by congr 1; word, by rw [← Hplen, Hentslen.1]; word, hlen, Hpm, Hk.2.2, ?_, Hns⟩
+            refine ⟨by congr 1; (clear_props_except [Hplen, Hpreve, Hli, Hsf, Hll0, Hllr, Hentslen, Hif, Hlxy, Hentswf, Hk, hkl, Hlvf, hlen]; word), by rw [← Hplen, Hentslen.1]; word, hlen, Hpm, Hk.2.2, ?_, Hns⟩
             have := Hsf.2.1; omega
           · -- an entry the log may have: compare terms
             rename_i storeEntry_ptr
@@ -1246,7 +1247,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 ipureintro
                 have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by
                   have := Hentslen.1; word
-                refine ⟨by word, by word, ?_⟩
+                refine ⟨by (clear_props_except [hk1]; word), by (clear_props_except [Hplen, Hentslen, Hif, hkl, hk1]; word), ?_⟩
                 rw [hk1]
                 have he2' : ent s.log (prev + 1 + sint.nat k) = some e2 := by
                   rw [← Hlvf.1]; exact HA.1 _ _ he2
@@ -1358,11 +1359,11 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                   iexists ccfg, ccfg, cidx, cidx
                   iframe Hcfgs
                   iapply cfgFacts_rollback γ s.log (prev + sint.nat k) a T cfg ccfg cidx cli (by omega)
-                    (by have := Hlvf.1; word) $$ Hcf0
+                    (by have := Hlvf.1; (clear_props_except [Hccfg, Hlvf, Hlv2f, Hcf0p, Hif]; word)) $$ Hcf0
                 · iexists cfg, ccfg, cidx, cli
                   iframe Hcfgs
                   iapply cfgFacts_trunc γ s.log (prev + sint.nat k) a T cfg ccfg cidx cli
-                    (by have := Hlvf.1; word) $$ Hcf0
+                    (by have := Hlvf.1; (clear_props_except [Hccfg, Hlvf, Hlv2f, Hcf0p, Hif]; word)) $$ Hcf0
                 simp only [show (0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z rq.Entries'.len ∧
                     sint.Z rq.Entries'.len ≤ sint.Z rq.Entries'.cap) from ⟨Hk.1, Hk.2.1, Hentswf.2⟩,
                   _root_.and_self, ↓reduceIte]
@@ -1396,11 +1397,11 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                   ipureintro
                   have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by
                     have := Hentslen.1; word
-                  refine ⟨by word, by word, ?_⟩
+                  refine ⟨by (clear_props_except [hk1]; word), by (clear_props_except [Hplen, Hentslen, Hif, hkl, hk1]; word), ?_⟩
                   rw [hk1]
                   have hsd : uint.nat si2 ≤ s.dur.1 := by have := Ha.1; omega
                   exact aeCfg.matched_skip s.log ents prev (sint.nat k) s.dur.1 e Hmd.2 Hk.2.2
-                    (by rw [← Hplen, Hentslen.1]; word) (by have := Hlvf.1; word) He
+                    (by rw [← Hplen, Hentslen.1]; word) (by have := Hlvf.1; (clear_props_except [Hlvf, Hif, hsd]; word)) He
                 · wp_for_post
                   q_ret
                   iframe
@@ -1448,10 +1449,10 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         ipureintro; exact ⟨⟨Nat.le_refl _, Hg⟩, Hpm, Hmf, fun _ _ => ⟨rfl, rfl, rfl⟩⟩
       subst Hns
       ihave Hsub := (ownSlice_slice (W64 j) rq.Entries'.len rq.Entries' DFrac.discard ptrs
-        ⟨by word, by word, by word⟩).1 $$ Hents
+        ⟨by (clear_props_except [Hplen, Hrv0, Hentslen, Hif, Hentswf, Hj]; word), by (clear_props_except [Hplen, Hrv0, Hentslen, Hif, Hentswf, Hj]; word), by word⟩).1 $$ Hents
       icases Hsub with ⟨-, #Hsub, -⟩
       have Hjl : j < ptrs.length := by rw [Hplen]; exact Hj
-      have hjw : sint.nat (W64 (j : Int)) = j := by rw [Hentslen.1] at Hjl; word
+      have hjw : sint.nat (W64 (j : Int)) = j := by rw [Hentslen.1] at Hjl; (clear_props_except [Hplen, Hentslen, Hif, Hentswf, Hj]; word)
       have hss : subslice (sint.nat (W64 (j : Int))) (sint.nat rq.Entries'.len) ptrs = ptrs.drop j := by
         rw [hjw, ← Hentslen.1]; simp [subslice]
       ihave #Hsub2 : (slice.slice rq.Entries' Loc (W64 (j : Int)) rq.Entries'.len ↦*□ ptrs.drop j : IProp GF) $$ []
@@ -1768,7 +1769,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       have h2 := Hentslen.2
       have h3 := hpl
       rw [← Hpreve, h1] at h3 ⊢
-      word
+      (clear_props_except [Hplen, Hpreve, Hentslen, hpl, h2]; word)
     wp_apply wp_min
     have hidx : uint.nat (if uint.Z rq.LeaderCommitIndex' ≤ uint.Z (rq.PrevLogEntry' + rq.Entries'.len)
         then rq.LeaderCommitIndex' else rq.PrevLogEntry' + rq.Entries'.len) =
@@ -1886,7 +1887,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     · -- (#68 H2b, helper hc: FC2) the commit index already covers the request's: its lower bound
       have hle : uint.nat idx ≤ s.cidx := by
         have := Hif; have h1 := Hsf5.2.2.1; have h2 := Hsf5.2.1; have h3 := Hsf5.2.2.2.2.2.2.1
-        simp only at h1 h2 h3; word
+        simp only at h1 h2 h3; (clear_props_except [Hsf5, hI, hidx, Hif]; word)
       ihave #HcLm : cidxLb rc (Nat.min lci (prev + ents.length)) $$ [HcLs]
       · rw [← hidx]; iapply cidxLb_le rc _ _ hle $$ HcLs
       wp_join_done

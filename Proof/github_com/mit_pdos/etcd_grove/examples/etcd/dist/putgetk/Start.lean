@@ -254,7 +254,6 @@ theorem putgetKBoot_of
         hperm hmsne ctxs boot Hbc (by omega) (by omega) .none (fun h => nomatch h) 0) $$ Hreg Hs2
       with ⟨%c, %Hcok, Hms, #Hcs, Hetcd⟩
     rw [cms_ids] at Hcok
-    isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
     -- the client's invariant, from the cluster's `etcdKV`
     imod (putGetInvK_alloc (GF := putgetGF) c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))
         go!"k" go!"v") $$ Hetcd with ⟨%γf, #Hinv⟩

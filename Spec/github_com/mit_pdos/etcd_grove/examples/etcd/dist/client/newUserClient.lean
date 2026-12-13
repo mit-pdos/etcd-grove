@@ -1,7 +1,7 @@
 /-
 `newUserClient(addr, name, pw)` (`examples/etcd/dist/client/auth.go`; authN's, copied): `clientv3.New` of the one
 endpoint `addr`, authenticating as `name` with password `pw`, with no proxy. Over `etcd_dist.authd.New_user_dist`
-(auth on, at the cluster view `Γ`): on success the client `userCli cl addr V cfg` (`AuthLeaseDefs.lean`) whose
+(auth on, at the cluster view `Γ`): on success the client `userCli cl addr V Γ cfg` (`AuthLeaseDefs.lean`) whose
 principal is `name`; the auth-on contracts' client facts follow from it at the member the caller names
 (`userClientAt_of_userCli`, `leaseUserAt_of_userCli`). The password check `New_user_dist` reports is dropped (no
 caller reads it). Lean-first (no Rocq counterpart); F7 stage S4.
@@ -44,7 +44,7 @@ abbrev newUserClient.spec : Prop :=
     (App (App (App (Val (@! client.newUserClient)) (Val #addr)) (Val #name)) (Val #pw))
   {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ cfg : go_etcd_io.etcd.client.v3.Config,
-          userCli cl addr V cfg ∗ ⌜principalOf cfg = some name⌝) ∨
+          userCli cl addr V Γ cfg ∗ ⌜principalOf cfg = some name⌝) ∨
         ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
 
 end spec

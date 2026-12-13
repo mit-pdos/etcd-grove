@@ -59,6 +59,8 @@ abbrev txn.checkTxn.spec : Prop :=
           (txn.txnLeased t → ¬ (txn.PathsIgnOk (mvcc.stateAfter σ.log)
             (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)) ∧ txn.PathsLeaseOk (mvcc.stateAfter σ.log) L
             (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))))⌝ ∗ txn.checkErrIs err ∗
+          (txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
+            ⌜¬ txn.PathsIgnOk (mvcc.stateAfter σ.log) (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))⌝) ∗
           (⌜txn.txnReadonly t = true⌝ → txn.checkRoErrIs err))) }}
 
 end spec

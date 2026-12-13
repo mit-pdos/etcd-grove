@@ -242,17 +242,17 @@ attribute [instance] Handler.TypeAssumptions.underlying
   Handler.TypeAssumptions.ptr_method_set
 
 class mapping.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (K V : go.GoType) (K' V' : Type) [ZeroVal K'] [TypeRepr K K'] [ZeroVal V'] [TypeRepr V V'], go.TypeReprUnderlying (mapping.underlying K V) (mapping K' V')
-  underlying : ∀ (K V : go.GoType), go.UnderlyingDirectedEq (mapping.ty K V) (mapping.underlying K V)
-  get_s : ∀ (K V : go.GoType) (K' V' : Type) (x : (mapping K' V')), go.IsGoStepPureDetTagged under (StructFieldGet (mapping.underlying K V) go!"s") #x (Val #(x.s'))
-  set_s : ∀ (K V : go.GoType) (K' V' : Type) (x : (mapping K' V')) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet (mapping.underlying K V) go!"s") (PairV #x #y) (Val #(({ x with s' := y } : (mapping K' V'))))
-  get_m : ∀ (K V : go.GoType) (K' V' : Type) (x : (mapping K' V')), go.IsGoStepPureDetTagged under (StructFieldGet (mapping.underlying K V) go!"m") #x (Val #(x.m'))
-  set_m : ∀ (K V : go.GoType) (K' V' : Type) (x : (mapping K' V')) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet (mapping.underlying K V) go!"m") (PairV #x #y) (Val #(({ x with m' := y } : (mapping K' V'))))
-  method_set : ∀ (K V : go.GoType), go.MethodSetIs (mapping.ty K V) []
-  ptr_method_set : ∀ (K V : go.GoType), go.MethodSetIs (go.GoType.PointerType (mapping.ty K V)) [(go!"net/http.add", (some (go.signature.Signature [K, V] false []))), (go!"net/http.eachPair", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [K, V] false [go.bool]))] false []))), (go!"net/http.find", (some (go.signature.Signature [K] false [V, go.bool])))]
-  ptr_add_unfold : ∀ (K V : go.GoType), MethodUnfold (go.GoType.PointerType (mapping.ty K V)) go!"add" (mapping.add.impl K V)
-  ptr_eachPair_unfold : ∀ (K V : go.GoType), MethodUnfold (go.GoType.PointerType (mapping.ty K V)) go!"eachPair" (mapping.eachPair.impl K V)
-  ptr_find_unfold : ∀ (K V : go.GoType), MethodUnfold (go.GoType.PointerType (mapping.ty K V)) go!"find" (mapping.find.impl K V)
+  type_repr : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) [ZeroVal «K#tp'»] [TypeRepr «K#tp» «K#tp'»] [ZeroVal «V#tp'»] [TypeRepr «V#tp» «V#tp'»], go.TypeReprUnderlying (mapping.underlying «K#tp» «V#tp») (mapping «K#tp'» «V#tp'»)
+  underlying : ∀ («K#tp» «V#tp» : go.GoType), go.UnderlyingDirectedEq (mapping.ty «K#tp» «V#tp») (mapping.underlying «K#tp» «V#tp»)
+  get_s : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (mapping «K#tp'» «V#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (mapping.underlying «K#tp» «V#tp») go!"s") #x (Val #(x.s'))
+  set_s : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (mapping «K#tp'» «V#tp'»)) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet (mapping.underlying «K#tp» «V#tp») go!"s") (PairV #x #y) (Val #(({ x with s' := y } : (mapping «K#tp'» «V#tp'»))))
+  get_m : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (mapping «K#tp'» «V#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (mapping.underlying «K#tp» «V#tp») go!"m") #x (Val #(x.m'))
+  set_m : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (mapping «K#tp'» «V#tp'»)) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet (mapping.underlying «K#tp» «V#tp») go!"m") (PairV #x #y) (Val #(({ x with m' := y } : (mapping «K#tp'» «V#tp'»))))
+  method_set : ∀ («K#tp» «V#tp» : go.GoType), go.MethodSetIs (mapping.ty «K#tp» «V#tp») []
+  ptr_method_set : ∀ («K#tp» «V#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»)) [(go!"net/http.add", (some (go.signature.Signature [«K#tp», «V#tp»] false []))), (go!"net/http.eachPair", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [«K#tp», «V#tp»] false [go.bool]))] false []))), (go!"net/http.find", (some (go.signature.Signature [«K#tp»] false [«V#tp», go.bool])))]
+  ptr_add_unfold : ∀ («K#tp» «V#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»)) go!"add" (mapping.add.impl «K#tp» «V#tp»)
+  ptr_eachPair_unfold : ∀ («K#tp» «V#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»)) go!"eachPair" (mapping.eachPair.impl «K#tp» «V#tp»)
+  ptr_find_unfold : ∀ («K#tp» «V#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»)) go!"find" (mapping.find.impl «K#tp» «V#tp»)
 
 attribute [instance] mapping.TypeAssumptions.type_repr
   mapping.TypeAssumptions.underlying
@@ -1038,14 +1038,14 @@ attribute [instance] http2Configer.TypeAssumptions.underlying
   http2Configer.TypeAssumptions.ptr_method_set
 
 class entry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (K V : go.GoType) (K' V' : Type) [ZeroVal K'] [TypeRepr K K'] [ZeroVal V'] [TypeRepr V V'], go.TypeReprUnderlying (entry.underlying K V) (entry K' V')
-  underlying : ∀ (K V : go.GoType), go.UnderlyingDirectedEq (entry.ty K V) (entry.underlying K V)
-  get_key : ∀ (K V : go.GoType) (K' V' : Type) (x : (entry K' V')), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying K V) go!"key") #x (Val #(x.key'))
-  set_key : ∀ (K V : go.GoType) (K' V' : Type) (x : (entry K' V')) (y : K'), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying K V) go!"key") (PairV #x #y) (Val #(({ x with key' := y } : (entry K' V'))))
-  get_value : ∀ (K V : go.GoType) (K' V' : Type) (x : (entry K' V')), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying K V) go!"value") #x (Val #(x.value'))
-  set_value : ∀ (K V : go.GoType) (K' V' : Type) (x : (entry K' V')) (y : V'), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying K V) go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (entry K' V'))))
-  method_set : ∀ (K V : go.GoType), go.MethodSetIs (entry.ty K V) []
-  ptr_method_set : ∀ (K V : go.GoType), go.MethodSetIs (go.GoType.PointerType (entry.ty K V)) []
+  type_repr : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) [ZeroVal «K#tp'»] [TypeRepr «K#tp» «K#tp'»] [ZeroVal «V#tp'»] [TypeRepr «V#tp» «V#tp'»], go.TypeReprUnderlying (entry.underlying «K#tp» «V#tp») (entry «K#tp'» «V#tp'»)
+  underlying : ∀ («K#tp» «V#tp» : go.GoType), go.UnderlyingDirectedEq (entry.ty «K#tp» «V#tp») (entry.underlying «K#tp» «V#tp»)
+  get_key : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (entry «K#tp'» «V#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying «K#tp» «V#tp») go!"key") #x (Val #(x.key'))
+  set_key : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (entry «K#tp'» «V#tp'»)) (y : «K#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying «K#tp» «V#tp») go!"key") (PairV #x #y) (Val #(({ x with key' := y } : (entry «K#tp'» «V#tp'»))))
+  get_value : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (entry «K#tp'» «V#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying «K#tp» «V#tp») go!"value") #x (Val #(x.value'))
+  set_value : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (entry «K#tp'» «V#tp'»)) (y : «V#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying «K#tp» «V#tp») go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (entry «K#tp'» «V#tp'»))))
+  method_set : ∀ («K#tp» «V#tp» : go.GoType), go.MethodSetIs (entry.ty «K#tp» «V#tp») []
+  ptr_method_set : ∀ («K#tp» «V#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (entry.ty «K#tp» «V#tp»)) []
 
 attribute [instance] entry.TypeAssumptions.type_repr
   entry.TypeAssumptions.underlying

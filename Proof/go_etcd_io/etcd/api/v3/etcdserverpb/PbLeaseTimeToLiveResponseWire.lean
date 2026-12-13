@@ -48,6 +48,38 @@ def bytesRecSize (k : List w8) : Nat := 1 + varintSize k.length + k.length
 /-- A repeated `bytes` field's size (a small field number: a one-byte tag). -/
 def bytesRepSize (ks : List (List w8)) : Nat := (ks.map bytesRecSize).sum
 
+/-- A varint is at most one byte per unit, and one byte for `0`. -/
+theorem varintSize_le_succ_rep : ∀ n : Nat, varintSize n ≤ n + 1 := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+    unfold varintSize
+    rw [varintEnc]
+    split
+    · simp
+    · simp only [List.length_cons]
+      have := ih (n / 128) (by omega)
+      unfold varintSize at this
+      omega
+
+/-- **One element's record is at most `2 + 2·len` bytes** (C′ step 2, #90, 2026-12-09: the lessor's
+`lease.keyCost`): `1 + varint(len) + len`, with `varint(len) ≤ len + 1`. -/
+theorem bytesRecSize_le (k : List w8) : bytesRecSize k ≤ 2 + 2 * k.length := by
+  have := varintSize_le_succ_rep k.length
+  unfold bytesRecSize
+  omega
+
+/-- **A repeated `bytes` field is at most its elements' costs** (`2 + 2·len` each; the lessor's
+`lease.keysCost`, which `lease.keysCost_le_itemCost` bounds by the item map's cost). -/
+theorem bytesRepSize_le_costs (ks : List (List w8)) :
+    bytesRepSize ks ≤ (ks.map fun k => 2 + 2 * k.length).sum := by
+  induction ks with
+  | nil => simp [bytesRepSize]
+  | cons k ks ih =>
+    have := bytesRecSize_le k
+    simp only [bytesRepSize, List.map_cons, List.sum_cons] at ih ⊢
+    omega
+
 /-- One element's record, as the generated `PbModelAppend` writes it (`AppendTag`, then `AppendBytes`). -/
 def bytesRec (num : Nat) (k : List w8) : List w8 := Wire.tag num 2 ++ (varintEnc k.length ++ k)
 

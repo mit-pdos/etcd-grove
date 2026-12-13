@@ -96,5 +96,122 @@ theorem mvcc.ktlItems_snoc (M : GMap GoString w64) (ks : List GoString) (k : GoS
 
 end items
 
+/-! ### The map's cost (C′ step 3, #90, 2026-12-09)
+
+`restoreChunk` converts each entry's key (`string(rkv.kv.Key)`), which raises a persistent receipt by
+at least the key's cost (`lease.keyCost`), so the receipt it ends with pays the map's keys
+(`ktlCost`), and so the lessor's item map `restore` attaches (`itemCost_ktlItems_le`). -/
+
+section cost
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+
+/-- **The cost of a key-to-lease map**: its keys' costs (`lease.keyCost`), summed. -/
+def mvcc.ktlCost (M : GMap GoString w64) : Nat := (M.domList.map lease.keyCost).sum
+
+theorem mvcc.ktlCost_empty : mvcc.ktlCost (∅ : GMap GoString w64) = 0 := by
+  have h : (∅ : GMap GoString w64).domList = [] := by
+    apply List.eq_nil_iff_forall_not_mem.2
+    intro k hk
+    have h1 := (GMap.mem_dom_list _ k).1 hk
+    exact Bool.false_ne_true h1
+  unfold mvcc.ktlCost; rw [h]; rfl
+
+/-- A map whose keys are keys of `M`, but for `k`, costs at most `M` and `k`. -/
+theorem mvcc.ktlCost_le_add {M N : GMap GoString w64} (k : GoString)
+    (h : ∀ k', k' ≠ k → (N.lookup k').isSome → (M.lookup k').isSome) :
+    mvcc.ktlCost N ≤ mvcc.ktlCost M + lease.keyCost k := by
+  unfold mvcc.ktlCost
+  have hnd := GMap.nodup_dom_list M
+  by_cases hk : (M.lookup k).isSome
+  · have := lease.sum_map_le_of_nodup_subset lease.keyCost (GMap.nodup_dom_list N) hnd
+      (fun a ha => by
+        rw [GMap.mem_dom_list] at ha ⊢
+        by_cases e : a = k
+        · subst e; exact hk
+        · exact h a e ha)
+    omega
+  · have hnd' : (k :: M.domList).Nodup :=
+      List.nodup_cons.2 ⟨fun hm => hk ((GMap.mem_dom_list M k).1 hm), hnd⟩
+    have := lease.sum_map_le_of_nodup_subset lease.keyCost (GMap.nodup_dom_list N) hnd'
+      (fun a ha => by
+        rw [GMap.mem_dom_list] at ha
+        by_cases e : a = k
+        · subst e; exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ ((GMap.mem_dom_list M a).2 (h a e ha)))
+    simp only [List.map_cons, List.sum_cons] at this
+    omega
+
+/-- One entry's update adds at most its key's cost. -/
+theorem mvcc.ktlCost_step_le (M : GMap GoString w64) (e : mvcc.KvEnt) :
+    mvcc.ktlCost (mvcc.ktlStep M e) ≤ mvcc.ktlCost M + lease.keyCost e.kv.key := by
+  apply mvcc.ktlCost_le_add
+  intro k' hk' hs
+  unfold mvcc.ktlStep at hs
+  have hne : e.kv.key ≠ k' := fun h => hk' h.symm
+  split at hs
+  · rw [GMap.lookup_delete_ne _ hne] at hs; exact hs
+  · split at hs
+    · rw [GMap.lookup_delete_ne _ hne] at hs; exact hs
+    · rw [GMap.lookup_insert_ne _ _ hne] at hs; exact hs
+
+/-- **The lessor's item map `restore` attaches costs at most the map.** -/
+theorem mvcc.itemCost_ktlItems_le (M : GMap GoString w64) (ks : List GoString) :
+    lease.itemCost (mvcc.ktlItems M ks) ≤ mvcc.ktlCost M := by
+  unfold lease.itemCost mvcc.ktlCost
+  have hinj : ∀ a b : go_etcd_io.etcd.server.v3.lease.LeaseItem, a.Key' = b.Key' → a = b := by
+    intro a b h; cases a; cases b; simp_all
+  have hmap : ∀ l : List go_etcd_io.etcd.server.v3.lease.LeaseItem, l.Nodup →
+      (l.map (·.Key')).Nodup := by
+    intro l
+    induction l with
+    | nil => intro _; exact List.nodup_nil
+    | cons x l ih =>
+      intro hl
+      rw [List.nodup_cons] at hl
+      rw [List.map_cons, List.nodup_cons]
+      refine ⟨fun hm => hl.1 ?_, ih hl.2⟩
+      obtain ⟨y, hy, e⟩ := List.mem_map.1 hm
+      rw [hinj y x e] at hy
+      exact hy
+  have hnd : ((mvcc.ktlItems M ks).domList.map (·.Key')).Nodup :=
+    hmap _ (GMap.nodup_dom_list _)
+  have := lease.sum_map_le_of_nodup_subset lease.keyCost hnd (GMap.nodup_dom_list M)
+    (fun a ha => by
+      obtain ⟨it, hit, rfl⟩ := List.mem_map.1 ha
+      rw [GMap.mem_dom_list] at hit ⊢
+      rw [mvcc.ktlItems_lookup] at hit
+      split at hit
+      · exact hit
+      · exact absurd hit (by simp))
+  simp only [List.map_map] at this
+  exact this
+
+end cost
+
+section costRcpt
+open Iris Iris.BI Iris.ProofMode
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-- **`restore`'s receipt for the restored log** (C′ step 3): a receipt paying a map of keys `M`
+pays the pending item map when that is `restore`'s attached keys of `M` (`ktlItems M ks`). -/
+theorem mvcc.pendCost_ktl (ilog : mvcc.Log) (pend : List mvcc.Change) (M : GMap GoString w64)
+    (ks : List GoString) (B : Nat) (h : mvcc.pendItems ilog pend = mvcc.ktlItems M ks)
+    (hB : mvcc.ktlCost M ≤ B) :
+    ⧖B ⊢ mvcc.pendCost (GF := GF) ilog pend := by
+  iintro #H
+  unfold mvcc.pendCost lease.itemCostRcpt
+  iexists B
+  iframe H
+  ipureintro
+  rw [h]
+  exact Nat.le_trans (mvcc.itemCost_ktlItems_le M ks) hB
+
+end costRcpt
+
 end EtcdGrove
 end Perennial

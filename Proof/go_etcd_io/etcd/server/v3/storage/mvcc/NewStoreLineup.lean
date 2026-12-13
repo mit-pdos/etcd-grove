@@ -93,13 +93,14 @@ theorem mvcc.NewStore.restoreDone_fix (s : Loc) (b : GoInterface) (ti : Loc) (q1
         mvcc.storeBackendTR b s γ P r := by
   iintro ⟨Hd, Hw⟩
   iunfold mvcc.restoreDone at Hd
-  icases Hd with ⟨⟨Hrt, Hreg⟩, Hnc, Hrc, Hrq, Hcur, Hcmp, Hb, Hkv⟩
+  icases Hd with ⟨⟨Hrt, Hreg⟩, Hnc, Hrc, Hrq, Hcur, Hcmp, Hb, Hkv, #Hpc⟩
   ihave HT := mvcc.storeSess_fix b s γ P d r $$ [$Hreg $Hw]
   imod HT with HT
   imodintro
   iframe HT
   iunfold mvcc.restoreDone
   iframe Hrt Hnc Hrc Hrq Hcur Hcmp Hb Hkv
+  iexact Hpc
 
 end lineup
 

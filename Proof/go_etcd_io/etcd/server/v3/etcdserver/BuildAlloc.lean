@@ -153,50 +153,40 @@ start index `0`, the consistent index `0`, the base chain, a non-empty start log
 server's log of requested entries at the cluster's bootstrap log (`srvLogInv_alloc`'s; 2026-10-27,
 until then the client's half of raft's committed log), each a conf change of id `0` that
 `applyConfChange` takes (`hcc`), and the KV state's variable at the bootstrap log's model, the
-invariant and the client's `etcdKV` (the lease-grant stage's §2.3, the user's (C): in a cluster that
-grants leases, `γk.lg`, the invariant takes the variable whole and no client's `etcdKV` is
-returned; since the no-mode plan's N3 m4 a half each to `kvInvOff`'s own invariant and to the share
-invariant `kvShareInv`). (2026-11-05, H-rr1) The start log and the bootstrap log at most `2 ^ 61` long (`hsm`:
+invariant and the clients' `etcdKV` (#90, ledger 2026-12-08, step 3: in every lease mode; in a cluster that
+grants leases the workload puts it in the clients' invariant, `kvHalfInv`, whose updates give the lease right), and (#90) the deposits' variable `γk.dep` at no id, half in the
+deposits' invariant `kvDepInv` (no deposit: the bootstrap log grants no lease). (2026-11-05, H-rr1) The start log and the bootstrap log at most `2 ^ 61` long (`hsm`:
 the invariant's size facts, `kvLogSmall`). -/
 theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64) (E : CoPset)
     (hpre : γs.pre = []) (hai : γs.ai0 = W64 0) (hboot : srvBootLogOk ps γs.raft.boot)
     (hcc : ∀ e ∈ γs.raft.boot, ccIdOf e.Data' = W64 0 ∧ ccBootOk γs.raft.cfg e.Data')
     (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain false false false)
     (hlog : γk.log0 ≠ []) (hln : mvcc.LogNoLease γk.log0) (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
-    (hrl : γk.rlog = γs.raft.log) (hao : γs.raft.authOn = false)
+    (hrl : γk.rlog = γs.raft.log) (hao : γs.raft.authOn = false) (hmt : γk.lt.mt = γs.raft.mt)
     (hsm : γk.log0.length ≤ 2 ^ 61 ∧ γs.raft.boot.length ≤ 2 ^ 61)
     -- (lease-mono3 step 2) the grant prefixes' condition of the names
     (hpo : kvPfxOk γk)
     -- (FIT (A) step 2) the cluster's workload pin, its start log within it
     (wl : Option KVWl) (hwl : ∀ w, wl = some w → mvcc.LogIn w.keys w.valMax γk.log0) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
-      ghostVar γk.st 1 (kvModelSt γk (bootEntries γs.raft.boot)) -∗ kvWlIs γk wl ={E}=∗
-      kvInvOff γs γk ∗
-        (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γs.raft.boot))) := by
+      ghostVar γk.st 1 (kvModelSt γk (bootEntries γs.raft.boot)) -∗ kvWlIs γk wl -∗
+      ghostVar γk.dep 1 ([] : List w64) ={E}=∗
+      kvInvOff γs γk ∗ etcdKV γk (kvModelSt γk (bootEntries γs.raft.boot)) := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
-  iintro HL Hv #Hpin
+  iintro HL Hv #Hpin Hdep
   icases buildGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
-  -- (the no-mode plan's N3 m4) the other half: the share invariant's in a granting cluster, else
-  -- the clients'
-  ihave Hsh : iprop(|={E}=> □ (⌜γk.lg = true⌝ → kvShareInv γk) ∗
-      (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries bootLog)))) $$ [Hv2]
-  · cases hlg : γk.lg
-    · imodintro
-      isplitr
-      · iintro !> %h
-        exact absurd h Bool.false_ne_true
-      · simp only [Bool.false_eq_true, ↓reduceIte]
-        iunfold etcdKV; iexact Hv2
-    · imod inv_alloc kvShN E (iprop(∃ σ : KVState, ghostVar γk.st (1 : Qp).half σ)) $$ [Hv2] with #Hs
-      · inext; iexists _; iexact Hv2
-      imodintro
-      isplitl []
-      · iintro !> -
-        iunfold kvShareInv
-        iexact Hs
-      · simp only [↓reduceIte]
-        itrivial
-  imod Hsh with ⟨#Hsh, Hv2⟩
+  -- the other half: the clients' (#90, ledger 2026-12-08, step 3: in every lease mode)
+  ihave Hv2 : etcdKV γk (kvModelSt γk (bootEntries bootLog)) $$ [Hv2]
+  · iunfold etcdKV; iexact Hv2
+  -- (#90) the deposits' invariant, with no deposit
+  icases buildGhostVarHalves γk.dep _ $$ Hdep with ⟨Hd1, Hd2⟩
+  imod inv_alloc kvDepN E (iprop(∃ D : List w64, ghostVar γk.dep (1 : Qp).half D ∗
+      [∗list] i ∈ D, depositAU γk i)) $$ [Hd2] with #Hsh
+  · inext
+    iexists []
+    iframe Hd2
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+    itrivial
   have hent : ∀ (n : Nat) (m : EntryModel), (bootEntries bootLog)[n]? = some m →
       uint.Z m.index = (n : Int) + 1 ∧ m.typ = W32 1 ∧ isConfChangeEncoding m.data ∧
         ccIdOf m.data = W64 0 := by
@@ -262,8 +252,8 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
       ⌜plainLogM γk.lm L ∧ srvIdxOkW γs.ai0 L ∧ uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧
         γk.ch0 = apply.alarmChain false false false ∧ (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ cmpLogOk γk L ∧
         γk.rlog = γs.raft.log ∧ γs.raft.authOn = false ∧ kvLogSmall γk L⌝ ∗
-        kvWorkOff γs.raft γk L ∗ kvGrantIds γk L))
-    $$ [HL Hv1] with #Hinv
+        kvWorkOff γs.raft γk L ∗ kvGrantDep γk L))
+    $$ [HL Hv1 Hd1] with #Hinv
   · inext
     iexists bootEntries bootLog
     iframe Hv1
@@ -280,7 +270,16 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
       rw [ht]; decide
     isplitr
     rotate_left
-    · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo
+    · iunfold kvGrantDep
+      isplitr
+      · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo
+      iunfold kvDepHalf
+      have hd0 : depIds γk (kvModelSt γk (bootEntries bootLog)) = [] := by
+        unfold depIds kvModelSt
+        rw [kvLeases_plain_none γk _ (plainLogM_of _ _ hok.1)]
+        split <;> rfl
+      rw [hd0]
+      iexact Hd1
     iunfold kvWorkOff
     isplitr
     · ipureintro
@@ -291,7 +290,11 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     · iexists wl; iframe Hpin; ipureintro
       exact fun w hw => ⟨hwl w hw, fun m hm => entryInW_conf w m (hconf m hm)⟩
   imodintro
-  iframe Hinv Hsh
+  iframe Hinv
+  isplitl []
+  · isplitr
+    · iunfold kvDepInv; iexact Hsh
+    · ipureintro; exact hmt
   iexact Hv2
 
 end allocG2
@@ -328,18 +331,22 @@ applied logs' empty map, the pending flag, the store's certificate of the start 
 log committed: the applied index's invariant with the apply thread's half and the start log
 applied at `0`; the committed index's with the writer's half; the term's. -/
 theorem srvIndices_alloc (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : CoPset)
-    (hai : γr.raft.ai0 = W64 0) :
+    (hai : γr.raft.ai0 = W64 0) (c : w64) :
     ⊢ sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvCommittedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) (W64 0) -∗
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
-      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] ={Ec}=∗
+      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ={Ec}=∗
       srvAppliedInv s E γr ∗ srvAppliedOwn γr (W64 0) ∗ appliedLogAt γr (W64 0) γr.kv.log0 ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
-  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL
+  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL Hcl
   have h0 : uint.nat (W64 0) = 0 := rfl
+  -- (#90 S7b, pg34) T3′'s floor at `0`: the empty log claims `0`
+  ihave Hfl := appliedFloor_init E γr (W64 0) c [] (by rw [hai]; simp) (by simp)
+    (by have := kvClaim_le_length γr.kv [] (by simp); simp at this; word) $$ [Hcl]
+  · iframe Hcl HL
   icases buildMonoNatHalves γr.applied 0 $$ Hap with ⟨Hap1, Hap2⟩
   icases buildMonoNatHalves γr.committed 0 $$ Hcm with ⟨Hcm1, Hcm2⟩
   icases buildGhostVarHalves γr.pend false $$ Hpend with ⟨Hp1, Hp2⟩
@@ -360,12 +367,12 @@ theorem srvIndices_alloc (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : C
     iframe HL
     ipureintro; rw [hai]; simp
   imod inv_alloc srvN Ec (srvAppliedBody s E γr)
-    $$ [Hai Hap1 Hlogs Hp1] with #Hainv
+    $$ [Hai Hap1 Hlogs Hp1 Hfl] with #Hainv
   · inext
     iunfold srvAppliedBody
     iexists W64 0, W64 0, γr.kv.log0, (∅ : GMap w64 mvcc.Log).insert (W64 0) γr.kv.log0, false
     rw [h0]
-    iframe Hai Hap1 Hlogs Hp1 Hcert
+    iframe Hai Hap1 Hlogs Hp1 Hcert Hfl
     isplitr
     · ipureintro
       refine ⟨Int.le_refl _, ?_⟩

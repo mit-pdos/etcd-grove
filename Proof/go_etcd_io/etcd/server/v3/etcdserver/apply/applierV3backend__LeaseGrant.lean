@@ -31,12 +31,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3backend.LeaseGrant.wp_proof
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.LeaseGrant.spec (GF := GF) (hG := hG) := by
-  intro E Ch p r rq g log T rs U Pre Q Post info
+  intro E Ch p r rq g log T rs U cl Pre Q Post info
   -- `lean`'s proof (the lease-grant stage's triple) with the backend's tokens (`mPreW_split`,
   -- `mPostW_backend`, `threadTok`, `newHeader`'s `E.Nx`)
   wp_start as ⟨#Hb, Htt, Hgp⟩
   iunfold apply.grantPre at Hgp
-  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, -, HU, HUf⟩
+  icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, -, HU, HUf, HLE, Hgev⟩
   obtain ⟨Hlg, Hg, Hk⟩ := Hrq
   icases apply.mPreW_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   iunfold apply.kvRest at Hkv
@@ -52,8 +52,52 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   iunfold apply.backendIs at Hb'
   icases Hb' with ⟨%opts, #Hopts, #Hok⟩
   iunfold apply.backendOptsOk at Hok
-  icases Hok with ⟨-, -, -, -, #Hle, -⟩
+  icases Hok with ⟨-, -, -, -, #Hle, -, -, -, -, -, -, #Hlend⟩
   iunfold apply.isApplyLessor at Hle
+  -- (lease stage B, ruling 1 (b)) the lessor's epoch half and the grant's payload out of `E.LE` (`leLend`)
+  iunfold apply.leLend at Hlend
+  icases Hlend with ⟨#Hlend, #Hlttl⟩
+  icases Hlend $$ %cl HLE with ⟨%ε, Heh, Hwg, Hback⟩
+  -- (#90 S8c, 3′) the payload: the ended arm, or, at a grant that succeeds (decided), the evidence's; ((B′)) and the
+  -- TTL record at a grant that succeeds, from the TTL evidence
+  -- (#90 pg89, ledger pg88 T4/T5) at the bound `τ0` the evidence's update gives (`0` without one)
+  ihave Hpay2 : iprop(|={⊤}=> ∃ τ0 : Rat, (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
+      (lease.epochEnded (mvcc.api.mvccLeases E.γ) ε ∨
+        □ (⌜grantIdsOk L g.id g.ttl⌝ -∗ lease.lessorWg (mvcc.api.mvccLeases E.γ) g.id ε τ0)) ∗
+      □ (⌜grantIdsOk L g.id g.ttl⌝ -∗
+        lease.ttlRec (mvcc.api.mvccLeases E.γ) g.id (sint.Z (lease.grantTTL E.mt g.ttl)))) $$ [Hwg Hgev]
+  · by_cases hok : grantIdsOk L g.id g.ttl
+    · ihave ⟨Hge, Hgt⟩ := Hgev $$ %hok
+      ihave #Hrec := Hlttl $$ %g.id %g.ttl Hgt
+      icases Hwg with (#Hee | #Hwg)
+      · imodintro
+        iexists 0
+        isplitl []
+        · iright; ipureintro; exact Rat.le_refl
+        isplitl []
+        · ileft; iexact Hee
+        · imodintro; iintro -; iexact Hrec
+      · ihave Hwg1 := Hwg $$ %g.id Hge
+        imod Hwg1 with ⟨%τ0, #Hrb, #Hwg1⟩
+        imodintro
+        iexists τ0
+        isplitl []
+        · iexact Hrb
+        isplitl []
+        · iright; imodintro; iintro -; iexact Hwg1
+        · imodintro; iintro -; iexact Hrec
+    · imodintro
+      iexists 0
+      isplitl []
+      · iright; ipureintro; exact Rat.le_refl
+      isplitl [Hwg]
+      · icases Hwg with (#Hee | #Hwg)
+        · ileft; iexact Hee
+        · iright; imodintro; iintro %h; exact absurd h hok
+      · imodintro; iintro %h; exact absurd h hok
+  iapply fupd_wp
+  imod Hpay2 with ⟨%τ0, #Hrb, Hpay, #HttlW⟩
+  imodintro
   icases Hle with ⟨-, %li, %Hli, #HGrant, -⟩
   ihave #Hr' := Hr
   iunfold apply.leaseGrantIs at Hr'
@@ -62,8 +106,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   wp_auto
   rw [Hli]
   wp_auto
-  wp_apply HGrant $$ [$Hcs $HRO $Hown $Hrvk $Hwt $Hrt $Htie $Hgr $HU $HUf] as %l %err
-    ⟨Hrt, Htie, #HeI, Hres'⟩
+  wp_apply HGrant $$ [$Hcs $HRO $Hown $Hrvk $Hwt $Hrt $Htie $Hgr $HU $HUf $Heh $Hrb $Hpay $HttlW] as %l %err
+    ⟨Hrt, Htie, #HeI, Heh, Hres'⟩
+  ihave HLE := Hback $$ Heh
   icases Hres' with (⟨%Hne, #HlE, HPre, Hown, Hrvk, HRO, HU⟩ |
     ⟨%Hok, HPost, Hown, Hrvk, #Hlease, #Hlf, HU, #Hreq, ⟨%t, #Hlt, %Htge, HRO⟩⟩)
   · ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.rejected .backend = .rejected e⌝)) $$ [HPre]
@@ -117,11 +162,13 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
           · intro h; cases h
           · rintro ⟨-, h⟩; exact absurd h Hne.2
       rw [apply.grantIds_rejected, apply.grantIds_rejected]
-      iframe HltT HU
+      iframe HltT HU HLE
       isplitl [HRO]
       · iexists g.ttl
         isplitr
-        · ipureintro; exact apply.grantTTLOk_of rq g _ Hg (Int.le_refl _)
+        · ipureintro
+          exact ⟨apply.grantTTLOk_of rq g _ Hg (Int.le_refl _) (Int.le_max_left _ _),
+            apply.grantTTLMt_rejected _ _ _ _ _⟩
         rw [apply.grantRest_rejected]; iexact HRO
       iunfold apply.grantAnswer
       rw [Hg]
@@ -160,7 +207,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     icases (typedPointsto_not_null_dup _ _ _) $$ «$r0» with ⟨Hr0, %Hnn⟩
     iStructNamed Hr0
     wp_auto
-    wp_apply HTTL as %tt -
+    wp_apply HTTL as %tt #HTt
+    ihave %Heqt := typedPointsto_agree_wand _ _ _ _ _ $$ Hlt HTt
+    subst Heqt
     iapply wp_fupd
     wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, #Hhpb⟩
     ipersist ID
@@ -195,11 +244,13 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
       · exact ⟨fun _ => rfl, fun _ => ⟨log, false, rfl⟩⟩
       · exact ⟨fun _ => ⟨rfl, Hgi⟩, fun _ => rfl⟩
     rw [apply.grantIds_applied rq g log false L Hk Hg, apply.grantIds_applied rq g log false U Hk Hg]
-    iframe HltT HU
+    iframe HltT HU HLE
     isplitl [HRO]
     · iexists t
       isplitr
-      · ipureintro; exact apply.grantTTLOk_of rq g t Hg Htge
+      · ipureintro
+        refine ⟨apply.grantTTLOk_of rq g t Hg Htge.1 (Int.le_trans Htge.2.1 (Int.le_max_right _ _)), ?_⟩
+        rw [Htge.2.2]; exact apply.grantTTLMt_of _ rq g _ _ Hg
       rw [apply.grantRest_applied t rq g log false rs Hk Hg]; iexact HRO
     iunfold apply.grantAnswer
     rw [Hg]
@@ -215,7 +266,10 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
       · ipureintro; exact Hnn
       iframe ID
       isplitr
-      · iexists _; iexact TTL
+      · iexists _
+        isplitr
+        · iexact TTL
+        · ipureintro; exact Htge
       isplitr
       · iexists _; iexact Error
       isplitl [Hhf Hnx Hlbh]

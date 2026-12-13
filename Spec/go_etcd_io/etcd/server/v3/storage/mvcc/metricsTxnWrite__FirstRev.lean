@@ -6,6 +6,7 @@ transaction's `txnReadWrite` around a `storeTxnRead`, down to `storeTxnCommon.Fi
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnSteps
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnBare
 
 @[expose] public section
 
@@ -33,6 +34,15 @@ abbrev mvcc.metricsTxnWrite.FirstRev.spec : Prop :=
       mvcc.isTxnReadT mw s γ trace log rev crev Z Tr }}
     (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"FirstRev")) (Val #()))
   {{ RET #(W64 crev : w64); mvcc.isTxnReadT mw s γ trace log rev crev Z Tr }}
+
+/-- **`FirstRev()` of a lock-only read transaction** (M6b-1, 2026-12-10; `TxnBare.lean`): its
+compaction revision. -/
+abbrev mvcc.metricsTxnWrite.FirstRev.specBare : Prop :=
+  ∀ (trace : Loc) (mw s : Loc) (γ : mvcc.StoreNames) (log : mvcc.Log) (rev : w64) (crev : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.isTxnBare mw s γ trace log rev crev }}
+    (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"FirstRev")) (Val #()))
+  {{ RET #(W64 crev : w64); mvcc.isTxnBare mw s γ trace log rev crev }}
 
 end spec
 

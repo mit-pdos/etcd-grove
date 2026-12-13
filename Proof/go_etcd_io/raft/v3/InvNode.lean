@@ -1760,6 +1760,12 @@ instance committedAtTerm_persistent (γ : Cluster) (N : Namespace) (t c : w64) :
     Persistent (committedAtTerm (GF := GF) γ N t c) := by
   unfold committedAtTerm; exact ApiImpl.committedAtTerm_persistent γ N t c
 
+/-- (keepfix (c) step 2's (b1), #84 7586848473, 2026-12-10) **Timeless**, through the seal: a client
+holding it under a later (an invariant's or a crash image's row) strips the later without a credit. -/
+instance committedAtTerm_timeless (γ : Cluster) (N : Namespace) (t c : w64) :
+    Timeless (committedAtTerm (GF := GF) γ N t c) := by
+  unfold committedAtTerm; exact ApiImpl.committedAtTerm_timeless γ N t c
+
 /-- Use a pre-restart commit certificate to label a snapshot in a later
 term, even if the WAL lost its most recent HardState commit. (keepfix (c), 2026-11-28) The later term's
 budget comes from a certificate at it (`committedAtTerm`'s `termLB`). -/

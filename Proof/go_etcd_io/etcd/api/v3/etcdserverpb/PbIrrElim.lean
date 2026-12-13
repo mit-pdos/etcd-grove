@@ -91,6 +91,17 @@ theorem leaseRevokeReqRoC_elim (l : Loc) (c : LeaseRevokeReqC) :
   iexact H
 
 open Iris.ProofMode in
+/-- **A frozen `LeasePrimaryReqC` holds its fields**, read-only (generated: `leasePrimaryReqRoC_elim`). -/
+theorem leasePrimaryReqRoC_elim (l : Loc) (c : LeasePrimaryReqC) :
+    leasePrimaryReqRoC (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗
+      (l.[etcdserverpb.LeasePrimaryRequest, go!"MemberId"] ↦□ c.id) := by
+  unfold leasePrimaryReqRoC leasePrimaryReqCells leasePrimaryReqFields
+  iintro ⟨%h, #H, -, -⟩
+  isplitr
+  · ipureintro; exact h
+  iexact H
+
+open Iris.ProofMode in
 /-- **A frozen `AlarmReqC` holds its fields**, read-only (generated: `alarmReqRoC_elim`). -/
 theorem alarmReqRoC_elim (l : Loc) (c : AlarmReqC) :
     alarmReqRoC (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗
@@ -576,6 +587,8 @@ theorem irrDecSt_elim (l : Loc) (c : IrrC) (E : CoPset) :
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"LeaseRevoke"] ↦□ p ∗ optDecO irrOLeaseRevoke p c.leaseRevoke) ∗
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"Alarm"] ↦□ p ∗ optDecO irrOAlarm p c.alarm) ∗
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"LeaseCheckpoint"] ↦□ p ∗ optDecO irrOLeaseCheckpoint p c.leaseCheckpoint) ∗
+      l.[etcdserverpb.InternalRaftRequest, go!"LeaseRevokeClaim"] ↦□ c.leaseRevokeClaim ∗
+      (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"LeasePrimary"] ↦□ p ∗ optDecO irrOLeasePrimary p c.leasePrimary) ∗
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"AuthEnable"] ↦□ p ∗ optDecO irrOAuthEnable p c.authEnable) ∗
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"AuthDisable"] ↦□ p ∗ optDecO irrOAuthDisable p c.authDisable) ∗
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"AuthStatus"] ↦□ p ∗ optDecO irrOAuthStatus p c.authStatus) ∗
@@ -598,11 +611,13 @@ theorem irrDecSt_elim (l : Loc) (c : IrrC) (E : CoPset) :
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"DowngradeInfoSet"] ↦□ p ∗ optDecO irrODowngradeInfoSet p c.downgradeInfoSet) ∗
       (∃ p : Loc, l.[etcdserverpb.InternalRaftRequest, go!"DowngradeVersionTest"] ↦□ p ∗ optDecO irrODowngradeVersionTest p c.downgradeVersionTest) := by
   unfold irrDecSt irrOptsDec
-  iintro ⟨%v, Hl, %Hid, ⟨DRange, DPut, DDeleteRange, DTxn, DCompaction, DLeaseGrant, DLeaseRevoke, DAlarm, DLeaseCheckpoint, DHeader, DAuthEnable, DAuthDisable, DAuthenticate, DAuthStatus, DAuthUserAdd, DAuthUserDelete, DAuthUserGet, DAuthUserChangePassword, DAuthUserGrantRole, DAuthUserRevokeRole, DAuthUserList, DAuthRoleList, DAuthRoleAdd, DAuthRoleDelete, DAuthRoleGet, DAuthRoleGrantPermission, DAuthRoleRevokePermission, DClusterVersionSet, DClusterMemberAttrSet, DDowngradeInfoSet, DDowngradeVersionTest⟩, HUs, -⟩
+  iintro ⟨%v, Hl, %Hid, ⟨DRange, DPut, DDeleteRange, DTxn, DCompaction, DLeaseGrant, DLeaseRevoke, DAlarm, DLeaseCheckpoint, DHeader, DAuthEnable, DAuthDisable, DAuthenticate, DAuthStatus, DAuthUserAdd, DAuthUserDelete, DAuthUserGet, DAuthUserChangePassword, DAuthUserGrantRole, DAuthUserRevokeRole, DAuthUserList, DAuthRoleList, DAuthRoleAdd, DAuthRoleDelete, DAuthRoleGet, DAuthRoleGrantPermission, DAuthRoleRevokePermission, DClusterVersionSet, DClusterMemberAttrSet, DDowngradeInfoSet, DDowngradeVersionTest, DLeasePrimary⟩, HUs, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
-  rcases v with ⟨st, fHeader, fID, fRange, fPut, fDeleteRange, fTxn, fCompaction, fLeaseGrant, fLeaseRevoke, fAlarm, fLeaseCheckpoint, fAuthEnable, fAuthDisable, fAuthStatus, fAuthenticate, fAuthUserAdd, fAuthUserDelete, fAuthUserGet, fAuthUserChangePassword, fAuthUserGrantRole, fAuthUserRevokeRole, fAuthUserList, fAuthRoleList, fAuthRoleAdd, fAuthRoleDelete, fAuthRoleGet, fAuthRoleGrantPermission, fAuthRoleRevokePermission, fClusterVersionSet, fClusterMemberAttrSet, fDowngradeInfoSet, fDowngradeVersionTest, us, sc⟩
+  rcases v with ⟨st, fHeader, fID, fRange, fPut, fDeleteRange, fTxn, fCompaction, fLeaseGrant, fLeaseRevoke, fAlarm, fLeaseCheckpoint, fLeaseRevokeClaim, fLeasePrimary, fAuthEnable, fAuthDisable, fAuthStatus, fAuthenticate, fAuthUserAdd, fAuthUserDelete, fAuthUserGet, fAuthUserChangePassword, fAuthUserGrantRole, fAuthUserRevokeRole, fAuthUserList, fAuthRoleList, fAuthRoleAdd, fAuthRoleDelete, fAuthRoleGet, fAuthRoleGrantPermission, fAuthRoleRevokePermission, fClusterVersionSet, fClusterMemberAttrSet, fDowngradeInfoSet, fDowngradeVersionTest, us, sc⟩
   simp only at Hid ⊢
+  obtain ⟨Hid, Hlrc⟩ := Hid
   subst Hid
+  subst Hlrc
   iStructNamed Hl
   ipersist unknownFields
   imod ownSlice_persist _ _ _ $$ HUs with #HUs
@@ -617,6 +632,8 @@ theorem irrDecSt_elim (l : Loc) (c : IrrC) (E : CoPset) :
   ipersist LeaseRevoke
   ipersist Alarm
   ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
   ipersist AuthEnable
   ipersist AuthDisable
   ipersist AuthStatus
@@ -667,6 +684,10 @@ theorem irrDecSt_elim (l : Loc) (c : IrrC) (E : CoPset) :
   · iexists fAlarm; iframe Alarm DAlarm
   isplitl [DLeaseCheckpoint]
   · iexists fLeaseCheckpoint; iframe LeaseCheckpoint DLeaseCheckpoint
+  isplitr
+  · iexact LeaseRevokeClaim
+  isplitl [DLeasePrimary]
+  · iexists fLeasePrimary; iframe LeasePrimary DLeasePrimary
   isplitl [DAuthEnable]
   · iexists fAuthEnable; iframe AuthEnable DAuthEnable
   isplitl [DAuthDisable]
@@ -770,7 +791,9 @@ theorem irrUfValid_clusterMemberAttrSet {c : IrrC} (h : irrUfValid c) :
 theorem irrUfValid_downgradeInfoSet {c : IrrC} (h : irrUfValid c) :
     ∀ x, c.downgradeInfoSet = some x → lvOk (irrWDowngradeInfoSet.levels x) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem irrUfValid_downgradeVersionTest {c : IrrC} (h : irrUfValid c) :
-    ∀ x, c.downgradeVersionTest = some x → lvOk (irrWDowngradeVersionTest.levels x) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    ∀ x, c.downgradeVersionTest = some x → lvOk (irrWDowngradeVersionTest.levels x) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem irrUfValid_leasePrimary {c : IrrC} (h : irrUfValid c) :
+    ∀ x, c.leasePrimary = some x → lvOk (irrWLeasePrimary.levels x) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- A decoded request's transaction's unknown fields (`txnReqUfOk`, its levels'). -/
 theorem irrUfValid_txnOk {c : IrrC} (h : irrUfValid c) : ∀ x, c.txn = some x → txnReqUfOk x := h.2.2.2.2.1
@@ -787,6 +810,7 @@ theorem irrWLeaseGrant_C : irrWLeaseGrant.C = LeaseGrantReqC := rfl
 theorem irrWLeaseRevoke_C : irrWLeaseRevoke.C = LeaseRevokeReqC := rfl
 theorem irrWAlarm_C : irrWAlarm.C = AlarmReqC := rfl
 theorem irrWLeaseCheckpoint_C : irrWLeaseCheckpoint.C = LeaseCheckpointReqC := rfl
+theorem irrWLeasePrimary_C : irrWLeasePrimary.C = LeasePrimaryReqC := rfl
 theorem irrWAuthEnable_C : irrWAuthEnable.C = AuthEnableReqC := rfl
 theorem irrWAuthDisable_C : irrWAuthDisable.C = AuthDisableReqC := rfl
 theorem irrWAuthStatus_C : irrWAuthStatus.C = AuthStatusReqC := rfl
@@ -844,6 +868,13 @@ open Iris.ProofMode in
 /-- A frozen `LeaseRevokeReqC`'s unknown fields, read-only. -/
 theorem leaseRevokeReqRoC_ufRo (l : Loc) (c : LeaseRevokeReqC) : leaseRevokeReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.LeaseRevokeRequest l c.uf := by
   unfold leaseRevokeReqRoC
+  iintro ⟨-, -, H, -⟩
+  iapply pbMsg_ufRo; iexact H
+
+open Iris.ProofMode in
+/-- A frozen `LeasePrimaryReqC`'s unknown fields, read-only. -/
+theorem leasePrimaryReqRoC_ufRo (l : Loc) (c : LeasePrimaryReqC) : leasePrimaryReqRoC (GF := GF) l c ⊢ pbUfRo etcdserverpb.LeasePrimaryRequest l c.uf := by
+  unfold leasePrimaryReqRoC
   iintro ⟨-, -, H, -⟩
   iapply pbMsg_ufRo; iexact H
 

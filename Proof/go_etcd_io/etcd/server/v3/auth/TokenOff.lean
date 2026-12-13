@@ -2,7 +2,7 @@
 **The token provider a disabled auth store uses** (`auth.tokenProviderOff`; #89 step 1c, 2026-12-05,
 `notes/axiom-review/newauthstore-reqclause.md`, D). Lean-first (no Rocq counterpart).
 
-`auth.NewAuthStore`'s axiom (the store in the mode `off`) took only `tp ≠ nil` of its token provider,
+`auth.NewAuthStore`'s axiom (the store in the mode `off`; deleted 2026-12-10, unused) took only `tp ≠ nil` of its token provider,
 false of Go: a type outside the package implements `auth.TokenProvider` by embedding the interface
 (`struct{ auth.TokenProvider }{}`, non-nil, its methods dereferencing a nil interface), and the
 disabled store's `UserDelete`/`UserChangePassword` of an existing user call

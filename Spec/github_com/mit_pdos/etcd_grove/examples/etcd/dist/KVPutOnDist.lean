@@ -1,5 +1,5 @@
 /-
-`(*kv).Put(ctx, key, val, opts...)` across machines, auth on, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; an interim trust-boundary axiom until #24's S2
+`(*kv).Put(ctx, key, val, opts...)` across machines, auth on, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; proved 2026-12-10 (#92 authd stage A), formerly an interim trust-boundary axiom until #24's S2
 client side: `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVPutOnDist.lean`). Moved from the drafts of `AuthViewDist.lean`, whose definitions it is
 written in. Lean-first (no Rocq counterpart).
 -/
@@ -42,7 +42,7 @@ No revision lower bound: the in-process `etcdPutSpecMW` gives one only with auth
 while `kvRevLb` read the auth-off model (2026-11-27, `notes/axiom-review/onrevlb-weakening.md`) and is not
 re-added (since N1b-2 `kvRevLb`'s `kvModel` is the fold from `srvAuthSt0`; re-adding waits for N5).
 
-An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
+Proved 2026-12-10 over the client's generic spec (#92 authd stage A); until then an interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVPutOnDist.lean`). Reviews (`notes/axiom-review/`): `f7-a.md` (`d946f6cbda`) SOUND, `f7-rerev-a.md` (`6d9d9fd662`) SOUND. Unchanged since (`f7-changed-since-review.md`) but for the 2026-11-27 weakening above. -/
 abbrev KV_PutOn_dist.spec : Prop :=
   ∀ [NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)

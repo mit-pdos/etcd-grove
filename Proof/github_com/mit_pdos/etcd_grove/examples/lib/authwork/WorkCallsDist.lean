@@ -328,7 +328,7 @@ theorem work_getD (wp_Get : KV_GetOn_dist.spec (GF := GF) (hG := hG)) [NetProtoG
   wp_auto
   iapply wp_fupd
   wp_apply (wp_Get cl api [a] V Γ cfg γR Lset ci cd (akOut who) key sl gs iprop(True)
-      (fun _ => iprop(True)) hau hauth hγR (outTokOk_reqMd _ who (akPrin_bad hP)))
+      (fun _ => iprop(True)) hauth hγR (outTokOk_reqMd _ who (akPrin_bad hP)))
     $$ [Hlt Hres] as %resp %err ⟨Hlt, -, Hout⟩
   · iframe Hlt Hres
     iframe #
@@ -394,7 +394,7 @@ theorem work_commitD (wp_Commit : Txn_CommitOn_dist.spec (GF := GF) (hG := hG)) 
     (List.prefix_refl _) hadm hst (akPrin_user hP) hop $$ [Hinv Hfz]
   · iframe #
   wp_apply (wp_Commit cl api tp [a] V Γ cfg γR Lset ci cd (akOut who) b
-      (fun _ => iprop(⌜akOpGranted who (.txn (txnWireOf b.model))⌝)) hau hauth hγR
+      (fun _ => iprop(⌜akOpGranted who (.txn (txnWireOf b.model))⌝)) hauth hγR
       (outTokOk_reqMd _ who (akPrin_bad hP))) $$ [Hlt Hobj] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt Hobj
     iframe #
@@ -508,7 +508,7 @@ theorem then_commit_nested_refusedD (wp_Then : EtcdGrove.txn.Then.spec (GF := GF
   wp_apply (wp_Commit cl api tp [a] V Γ cfg γR Lset ci cd (akOut who)
       ⟨t4M (keyOfK go!"c" who go!"t3") go!"vt", false, true, false⟩
       (fun _ => iprop(⌜akOpGranted who (.txn (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")))⌝))
-      hau hauth hγR (outTokOk_reqMd _ who (akPrin_bad hP))) $$ [Hlt Hobj] as %resp %err ⟨Hlt, Hout⟩
+      hauth hγR (outTokOk_reqMd _ who (akPrin_bad hP))) $$ [Hlt Hobj] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt Hobj
     iframe #
     isplitl []

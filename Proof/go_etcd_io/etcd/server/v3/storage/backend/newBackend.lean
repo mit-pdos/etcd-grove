@@ -117,7 +117,7 @@ private theorem bbolt.kvGlue_Open
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Hcr, Hres⟩
     · iframe %Hok'
       ipureintro; exact dbNs_osN _
-    icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, Hsy⟩, -⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, Hsy⟩⟩ | %Hbad)
     rotate_left
     · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hl0, hci, -⟩ := hnc
@@ -452,8 +452,7 @@ private theorem bbolt.kvGlue_OpenC
             (fun x : Option (Nat × Nat × Fs.Ino) × Fs.Ino => iprop(⌜crIno b hn x.1 x.2⌝ ∗
               bkRecAt x.2 D KB IC Out gic gout γt P W Pk ∗ crOut j N b hn (DFrac.own r) x.1))
             Qc (bbolt.boltAuMaskC (dbNs path)) ∗
-          (∀ x oc, ⌜crIno b hn oc x.2⌝ -∗ Qc x -∗ osCrOutO j N b hn qo oc -∗
-            ocDur oc -∗ Qo (oc, x.2))) ∗
+          (∀ x oc, ⌜crIno b hn oc x.2⌝ -∗ Qc x -∗ osCrOutO j N b hn qo oc -∗ Qo (oc, x.2))) ∗
         Z) ∗
       backend.optsAtS opts dq o u u ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
@@ -558,20 +557,17 @@ private theorem bbolt.kvGlue_OpenC
       (by
         dsimp only [bbolt.openPrem]
         exact ⟨hne, hNb, hnd, hsp⟩)
-    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits, bbolt.openDur] at h''
+    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at h''
     wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hbo $Hlog' $Hown $Hau']
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Ho, Hres⟩
     · iframe %Hok'
       ipureintro; exact dbNs_osN _
-    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, -, ⟨#Hri, %oc', %hci', HQc⟩⟩, Hdur⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, -, ⟨#Hri, %oc', %hci', HQc⟩⟩⟩ | %Hbad)
     rotate_left
     · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hl0, hci⟩ := hg
-    ihave HQo := Hclose $$ %(oc', i) %oc %hci HQc Ho [Hdur]
-    · cases oc with
-      | none => simp only [ocDur]; iexact Hdur
-      | some y => obtain ⟨y1, y2, y3⟩ := y; simp only [ocDur]; iexact Hdur
+    ihave HQo := Hclose $$ %(oc', i) %oc %hci HQc Ho
     ihave Hbo := Hback $$ Hbo
     iapply HΦ
     iframe Hbo

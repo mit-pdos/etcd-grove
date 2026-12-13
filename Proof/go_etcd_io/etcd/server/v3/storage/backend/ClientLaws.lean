@@ -127,9 +127,10 @@ theorem fkPut_of_fk (γ : BNames) (n k : GoString) (h : fkKey n k) :
 /-- A put of a key no hook owns needs nothing of the hooks' keys (`hkPut`). -/
 theorem hkPut_of_not_HK (γ : BNames) (P : BParams) (n k : GoString) (S : Data)
     (h : P.HK n k = false) : ⊢ hkPut (GF := GF) γ P n k S := by
-  unfold hkPut BParams.hk
-  rw [h]
-  simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+  have hk : P.hk n k = false := by unfold BParams.hk; rw [h]; simp
+  unfold hkPut hkPutH
+  rw [BParams.ok_of_hk hk, hk]
+  simp only [Bool.false_eq_true, ↓reduceIte]
   iintro; itrivial
 
 /-! ## Thin views and the deletable keys -/
@@ -272,7 +273,7 @@ theorem newPostK_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF
         "HnRT" ∷ ([∗list] _x ∈ List.replicate rdSlotsN (),
           rdTok γ P b) ∗
         "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ ("HnSr" ∷ srSlot b) ∗
-        "HnTok" ∷ rbClaimToks γ P (fun _ => True)) := by
+        "HnTok" ∷ rbClaimToks γ P (fun _ => True) ∗ "HnOk" ∷ okCl γ P D) := by
   unfold newPostK newPostKM; exact .rfl
 
 end named

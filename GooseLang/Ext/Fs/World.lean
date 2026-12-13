@@ -268,10 +268,6 @@ theorem treeFrame_stampFile (st : OsState) (i : Ino) (g : Nat → OsFile) (f0 : 
     simp [this]
   · rw [GMap.lookup_insert_ne _ _ he]
 
-/-- A file's `fsync` commits its creation: only the committed entries grow. -/
-theorem treeFrame_commitCreated (st : OsState) (i : Ino) : TreeFrame st (st.commitCreated i) :=
-  ⟨rfl, rfl, rfl, fun _ h => Or.inl h, rfl, rfl, rfl, fun _ => Iff.rfl, fun _ h => Or.inl h⟩
-
 theorem treeFrame_addInflight (st : OsState) (t : Nat) (c : OsChange) :
     TreeFrame st (st.addInflight t c) :=
   treeFrame_inflight st _
@@ -321,7 +317,7 @@ theorem treeFrame_data [GooseExts] [GoGlobalContext] {o : String} (ho : DataOp o
   · -- Fsync
     obtain ⟨fd, d, f, -, -, hf, hres⟩ := h
     rcases hres with ⟨rfl, -⟩ | ⟨-, -, -, -, rfl⟩
-    · exact (treeFrame_setFile _ _ _ f hf).trans (treeFrame_commitCreated _ _)
+    · exact treeFrame_setFile _ _ _ f hf
     · exact TreeFrame.refl _
   · -- Flock
     obtain ⟨_, _, _, _, _, -, hd, -, hl⟩ := h; exact treeFrame_lockStep hd hl
@@ -950,10 +946,6 @@ def FilesSame (st st' : OsState) : Prop :=
     st'.proc.inflight = st.proc.inflight ∧ st'.proc.maps = st.proc.maps ∧ st'.fs.stamp = st.fs.stamp
 
 theorem filesSame_refl (st : OsState) : FilesSame st st := ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-/-- A file's `fsync` commits its creation (`Fsync`): the files are the same. -/
-theorem filesSame_commitCreated (st : OsState) (i : Ino) : FilesSame st (st.commitCreated i) :=
-  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 section filesSame
 variable {st st' : OsState} (h : FilesSame st st')

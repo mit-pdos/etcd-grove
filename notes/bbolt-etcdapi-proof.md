@@ -1017,6 +1017,16 @@ half of `eg.gen`, to `srvGenPre d L` at `g = 0`.
 
 ## Ask 2: the created name's durability, and opening → live (H55/H57, 2026-12-06; route A of H53's design)
 
+**Superseded 2026-12-09** (branch `fsdir-fix/2026-12-09`; PI: no file-system promise that fsync(2) disclaims).
+`Impl.lean`'s `commitCreated` is gone (a file's `Fsync` commits no name), and with it everything below that
+rested on it: `γcs`, `osCommitted`, `crashRest_regionX'`/`RegionCrashedX`, `FsyncCommit.lean`'s wrapper, the
+`…C` pass-through (`specCrashILARC`, `wp_RC`/`wp_PzC`, `osCreatedAtO`), `Open.spec`'s `openDur`, `dbNameCrash`'s
+`X` and `dbNameCrash_created`. `Server` (Go) now calls `syncDir(d.Dir)` after a successful `bolt.Open` and
+returns on its error; its proof reads `osLogLb` past `Open`'s create off the claim (`osNames_next`), and the
+sync's `osCommitLb` gives the live promise (`opened_crash` over `dbNameCrash_logged`). `syncDir.spec` lost its
+`PathFits` premise: an error, then `¬ PathFits dir` (defrag refutes it, `Server` returns). `srvOpened.law`
+is unchanged. The text below is the design as of 2026-12-06.
+
 - **Fs** (untrusted; `Impl.lean` unchanged): `OsGS.γcs`, `commitRes` with a committed set `C` beside the prefix bound,
   `osCommitted x` (`TreeCommit.lean`), `crashRest_regionX'`/`RegionCrashedX` (the kept clause `y < n ∨ y ∈ X`).
   The commit is minted by a WP-level wrapper, `wp_fsyncCommitW` (`GooseLang/Ext/Fs/FsyncCommit.lean`): around any

@@ -5,6 +5,7 @@ public import Perennial.Code.context
 public import Perennial.Code.time
 public import Code.go_uber_org.zap
 public import Code.go_etcd_io.etcd.client.v3
+public import Code.go_etcd_io.etcd.server.v3.lease
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.cluster3
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import Perennial.Golang.Defn
@@ -60,7 +61,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup
   #(W64 1)
 
 @[reducible] noncomputable def grantTTL [GooseExts] [GoGlobalContext] : val :=
-  #(9000000000 : Int)
+  #(946080000 : Int)
 
 @[reducible] noncomputable def fillers [GooseExts] [GoGlobalContext] : val :=
   #(20 : Int)
@@ -101,7 +102,7 @@ noncomputable def Main [GooseExts] [GoGlobalContext] : GoString :=
 /-- config is the cluster's (cluster3.Config): its token, member names and addresses, and snapshot
     settings.
 
-    go: leasecatchup.go:85:6 -/
+    go: leasecatchup.go:87:6 -/
 noncomputable def config.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config.ty))) (Val #())))
@@ -131,7 +132,7 @@ noncomputable def config.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- grant grants a lease of TTL grantTTL through cli, in a context with the request timeout.
 
-    go: leasecatchup.go:97:6 -/
+    go: leasecatchup.go:99:6 -/
 noncomputable def grant.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Val #())))
@@ -185,7 +186,7 @@ noncomputable def grant.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- leases lists the leases of cli's member, in a context with the request timeout.
 
-    go: leasecatchup.go:105:6 -/
+    go: leasecatchup.go:107:6 -/
 noncomputable def leases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (Val #())))
@@ -238,7 +239,7 @@ noncomputable def leases.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- listed says whether the listing ls has the lease id.
 
-    go: leasecatchup.go:113:6 -/
+    go: leasecatchup.go:115:6 -/
 noncomputable def listed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ls"
   (Lam "id"
@@ -278,7 +279,7 @@ noncomputable def listed.impl [GooseExts] [GoGlobalContext] : val :=
     cuts member 3 off, grants the fillers through member 1, mends the links, waits for member 3 to
     list the last filler and checks that it lists the first lease too.
 
-    go: leasecatchup.go:126:6 -/
+    go: leasecatchup.go:128:6 -/
 noncomputable def run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -531,7 +532,7 @@ noncomputable def run.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Main runs the example (run) with no logging.
 
-    go: leasecatchup.go:184:6 -/
+    go: leasecatchup.go:186:6 -/
 noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -541,12 +542,13 @@ noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -560,6 +562,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_uber_org.zap.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.lease.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -576,6 +580,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
+  import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_cluster3_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
 
@@ -589,6 +594,7 @@ attribute [instance] Assumptions.config_unfold
   Assumptions.import_time_Assumption
   Assumptions.import_zap_Assumption
   Assumptions.import_clientv3_Assumption
+  Assumptions.import_lease_Assumption
   Assumptions.import_cluster3_Assumption
   Assumptions.import_etcdstart_Assumption
 

@@ -663,19 +663,19 @@ noncomputable def Clone.impl [GooseExts] [GoGlobalContext] : val :=
     it returns an invalid message as well.
 
     go: merge.go:63:6 -/
-noncomputable def CloneOf.impl [GooseExts] [GoGlobalContext] (M : go.GoType) : val :=
+noncomputable def CloneOf.impl [GooseExts] [GoGlobalContext] («M#tp» : go.GoType) : val :=
   (LamV "m"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc M))) (App (Val (GoInstruction (GoZeroVal M))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc «M#tp»))) (App (Val (GoInstruction (GoZeroVal «M#tp»))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "m" (App (Val (GoInstruction (GoAlloc M))) (Var "m"))
-  (Let "$r0" (App (Val (GoInstruction (TypeAssert M))) (Let "$a0" (App (Val (GoInstruction (Convert M Message.ty))) (App (Val (GoInstruction (GoLoad M))) (Var "m")))
+  (Let "m" (App (Val (GoInstruction (GoAlloc «M#tp»))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert «M#tp»))) (Let "$a0" (App (Val (GoInstruction (Convert «M#tp» Message.ty))) (App (Val (GoInstruction (GoLoad «M#tp»))) (Var "m")))
   (App (App (Val (GoInstruction (FuncResolve Clone []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore M))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad M))) (Var "$res0")))))
+  (App (Val (GoInstruction (GoStore «M#tp»))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad «M#tp»))) (Var "$res0")))))
 
 /-- modelOf: m's methods; a value without them is not modelled (stuck), a nil interface
     included (protobuf-go panics on it, a nil dereference of m.ProtoReflect(), wherever it does not
@@ -1224,7 +1224,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   growcap_unfold : FuncUnfold growcap [] growcap.impl
   Merge_unfold : FuncUnfold Merge [] Merge.impl
   Clone_unfold : FuncUnfold Clone [] Clone.impl
-  CloneOf_unfold : ∀ (M : go.GoType), FuncUnfold CloneOf [M] (CloneOf.impl M)
+  CloneOf_unfold : ∀ («M#tp» : go.GoType), FuncUnfold CloneOf [«M#tp»] (CloneOf.impl «M#tp»)
   modelOf_unfold : FuncUnfold modelOf [] modelOf.impl
   stuck_unfold : FuncUnfold stuck [] stuck.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl

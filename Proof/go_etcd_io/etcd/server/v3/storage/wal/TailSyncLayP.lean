@@ -500,18 +500,18 @@ theorem syncLay_anyE {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
       WalsOk C Mr R jr (walSyncS s dir d) (<[dir := L]> Ls) cl n ∧
       DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none ∧
       (TailTorn C Mr d lay → TornHandle C Mr d lay → TailTorn C Mr d L ∧ TornHandle C Mr d L) ∧
-      (TailZeros lay → TailZeros L) ∧ L.tgt = lay.tgt ∧ (TailZeros L ∨ L.pre = lay.pre) := by
+      (TailZeros lay → TailZeros L) ∧ L.tgt = lay.tgt ∧ L.pre = lay.pre := by
   by_cases hz : TailZeros lay
-  · obtain ⟨L, h1, h2, h3, h4, h5, h5', h6, h7, h8, h9, h10⟩ := syncLay_any hC hW hd hl hs htail hz hzf hK habs
+  · obtain ⟨L, h1, h2, h3, h4, h5, h5', h6, h7, h8, h9, h10, h11⟩ := syncLay_any hC hW hd hl hs htail hz hzf hK habs
     exact ⟨L, h1, h2, h3, h4, h5, h5', Or.inl h6, h7, h8, h9,
-      fun ht => absurd ht (tailZeros_not_tailTorn C Mr hz), fun _ => h6, h10, Or.inl h6⟩
+      fun ht => absurd ht (tailZeros_not_tailTorn C Mr hz), fun _ => h6, h10, h11⟩
   · have hP : TailPend lay := hZ.resolve_left hz
     refine ⟨syncLayP lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl,
       Or.inr (tailPend_syncP hP (habs.metas g0 (by rw [hs]; simp)).1),
       tailBound_syncP habs hs htail,
       walsOk_syncP hC hW hd hl hs htail hP hpv hzf
         ((crashOkA_none_iff _ _ _ _ _ _).1 (hK.2.1 dir d lay hd hl (by simp))),
-      dirKeysOk_syncP hC hW hd hl hs htail hP hpv hzf hK, fun ht hh => ?_, fun h => absurd h hz, rfl, Or.inr rfl⟩
+      dirKeysOk_syncP hC hW hd hl hs htail hP hpv hzf hK, fun ht hh => ?_, fun h => absurd h hz, rfl, rfl⟩
     -- torn: the synced `old` past `wr = z0` is the handle's bytes there (`TornHandle`)
     have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
     have hz0 : lay.z0 = lay.wr := by rw [ht.1, htail]

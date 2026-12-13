@@ -22,7 +22,23 @@ namespace EtcdGrove
 model's (`kvTableOf`; the auth mode off's twin of `appliedTableM`, until N2 merges them; until
 N1b-2, 2026-11-28, written `kvLeases γr.kv (γr.raft.pre ++ A)`, which was this). -/
 def appliedTable [GooseExts] (γr : ReadNames) (A : List EntryModel) : LeaseTable :=
-  kvTableOf γr.kv.c0 γr.kv.ch0 [] (γr.raft.pre ++ A)
+  kvTableOf γr.kv.c0 γr.kv.ch0 [] (claimMask γr.kv.c0 (γr.raft.pre ++ A))
+
+/-- **On a log whose revocations all carry claim 0 the masked table is the unmasked one** (lease timing
+S5 stage B, ledger 2026-12-07, "the lease table masked": the coordinator's condition; `kvFold_claim0`'s
+twin): every consumer of `appliedTable` keeps its meaning on such a log. -/
+theorem appliedTable_claim0 [GooseExts] (γr : ReadNames) (A : List EntryModel)
+    (h : ∀ m ∈ γr.raft.pre ++ A, revokesClaim0 m) :
+    appliedTable γr A = kvTableOf γr.kv.c0 γr.kv.ch0 [] (γr.raft.pre ++ A) := by
+  unfold appliedTable claimMask; rw [claimMaskFrom_claim0 _ _ _ h]
+
+/-- **The masked entry's table step**: nothing for a skipped revocation, else the entry's. -/
+theorem kvTable_maskEntry [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (c : w64) (m : EntryModel) :
+    kvTable c₀ ch lt (maskEntry c₀ c m) = if revokeSkipped c₀ c m then lt else kvTable c₀ ch lt m := by
+  classical
+  by_cases hs : revokeSkipped c₀ c m
+  · rw [if_pos hs]; unfold maskEntry; rw [if_pos hs]; unfold kvTable; simp
+  · rw [if_neg hs, maskEntry_of_not hs]
 
 /-- **An empty prefix grants nothing** (m-a): the table of the prefix alone is empty. -/
 theorem kvLeases_pre [GooseExts] (γr : ReadNames) (h : γr.raft.pre = []) :
@@ -31,9 +47,25 @@ theorem kvLeases_pre [GooseExts] (γr : ReadNames) (h : γr.raft.pre = []) :
 
 /-! ## The table one entry later (the lease-grant stage, 2.0's ids law; amendment (C)) -/
 
-theorem appliedTable_snoc [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel) :
+/-- (Lease timing S5 stage B, ledger 2026-12-07) The step of the entry the fold sees: a revocation the
+latest claim after `pre ++ A` skips leaves the table. -/
+theorem appliedTable_snoc_mask [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel) :
+    appliedTable γr (A ++ [m]) =
+      if revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m then appliedTable γr A
+      else kvTable γr.kv.c0 γr.kv.ch0 (appliedTable γr A) m := by
+  unfold appliedTable kvClaim claimMask
+  rw [← List.append_assoc, claimMaskFrom_snoc, kvTableOf_snoc, kvTable_maskEntry]
+
+theorem appliedTable_snoc [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+    (hs : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m) :
     appliedTable γr (A ++ [m]) = kvTable γr.kv.c0 γr.kv.ch0 (appliedTable γr A) m := by
-  unfold appliedTable; rw [← List.append_assoc, kvTableOf_snoc]
+  rw [appliedTable_snoc_mask, if_neg hs]
+
+/-- A skipped revocation leaves the table (the lessor keeps the lease). -/
+theorem appliedTable_snoc_skip [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+    (hs : revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m) :
+    appliedTable γr (A ++ [m]) = appliedTable γr A := by
+  rw [appliedTable_snoc_mask, if_pos hs]
 
 /-- A grant is no cluster request. -/
 theorem dispatchKind_leaseGrant_noCluster (rq : apply.IRRModel)
@@ -183,7 +215,9 @@ theorem dispatchTable_ttls (c : apply.Chain) (rq : apply.IRRModel) (v3 : Bool) (
           intro p hp
           rcases List.mem_append.1 hp with hp | hp
           · exact hlt p hp
-          · simp at hp; subst hp; simp only; rw [hf]; exact htt g hgl
+          · simp at hp; subst hp; simp only; rw [hf]
+            obtain ⟨h1, h2⟩ := htt g hgl
+            exact ⟨h1, by rw [Int.max_eq_right hc.2.2.1] at h2; exact h2⟩
         | rejected e =>
           have hc : ¬ (apply.grantGoes c rq = true ∧ leaseGrantOk lt g.id g.ttl) :=
             fun hc => by obtain ⟨l, ns, he⟩ := h.2 hc; cases he
@@ -214,6 +248,72 @@ theorem dispatchTableA_ttls (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.Appl
       have := (hg hk).2.1; rw [hs.1] at this; cases this
     exact dispatchTable_ttls x.chain rq v3 lt (.rejected .backend) hr
       (apply.grantOutOk_nonGrant _ _ _ _ _ hk) f' t hlt htt
+      (fun id h hn => by rw [apply.grantIds_rejected] at h; exact absurd h hn)
+
+/-- (#90 pg54, `leaseTTLsMt`) **The records' TTLs are their grants' one request later** (`dispatchTable_ttls`'
+`leaseTTLsMt` form): the record `t` at an id the grant added is `grantTTL mt` of the request (`grantTTLMt`). -/
+theorem dispatchTable_mt (mt : w64) (c : apply.Chain) (rq : apply.IRRModel) (v3 : Bool) (lt : LeaseTable)
+    (o : apply.Outcome) (hr : apply.dispatchKind rq ≠ .leaseRevoke)
+    (hgo : apply.grantOutOk c rq v3 lt.ids o) (f' : w64 → w64) (t : w64)
+    (hlt : leaseTTLsMt mt lt f') (htm : apply.grantTTLMt mt rq v3 o t)
+    (hnew : ∀ id ∈ apply.grantIds rq v3 o lt.ids, id ∉ lt.ids → f' id = t) :
+    leaseTTLsMt mt (dispatchTable c rq v3 lt) f' := by
+  by_cases hk : apply.dispatchKind rq = .leaseGrant
+  · have hpre : apply.preV3Kind (apply.dispatchKind rq) = false := by rw [hk]; rfl
+    cases v3
+    · simpa [dispatchTable] using hlt
+    · cases hgl : rq.leaseGrant with
+      | none =>
+        simp only [dispatchTable, hpre, Bool.false_eq_true, false_or, ↓reduceIte]
+        rw [chainTable_grantNone c rq lt hk hgl]
+        exact hlt
+      | some g =>
+        have h := hgo hk rfl g hgl
+        simp only [dispatchTable, hpre, Bool.false_eq_true, false_or, ↓reduceIte]
+        rw [chainTable_grant c rq g lt hk hgl]
+        cases o with
+        | applied l ns =>
+          have hc : apply.grantGoes c rq = true ∧ leaseGrantOk lt g.id g.ttl := h.1 ⟨l, ns, rfl⟩
+          rw [if_pos hc]
+          have hf : f' g.id = t := hnew g.id
+            (by rw [apply.grantIds_applied rq g l ns _ hk hgl]; simp) hc.2.2.2
+          intro p hp
+          rcases List.mem_append.1 hp with hp | hp
+          · exact hlt p hp
+          · simp at hp; subst hp; simp only; rw [hf]
+            exact htm hk rfl ⟨l, ns, rfl⟩ g hgl
+        | rejected e =>
+          have hc : ¬ (apply.grantGoes c rq = true ∧ leaseGrantOk lt g.id g.ttl) :=
+            fun hc => by obtain ⟨l, ns, he⟩ := h.2 hc; cases he
+          rw [if_neg hc]; exact hlt
+  · unfold dispatchTable
+    split
+    · exact hlt
+    · rw [chainTable_nonLease c rq lt hk hr]; exact hlt
+
+/-- (#90 pg54) **`leaseTTLsMt` over `Apply`'s outcome** (as `dispatchTableA_ttls`; `t`'s `grantTTLMt` at the
+dispatched outcome, `Apply.spec`'s post). -/
+theorem dispatchTableA_mt (mt : w64) (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV)
+    (out : apply.ApplyOut) (lt : LeaseTable) (hr : apply.dispatchKind rq ≠ .leaseRevoke)
+    (hg : apply.dispatchKind rq = .leaseGrant → apply.grantKindOk rq)
+    (hs : apply.applyStep rq v3 x x' out) (hgo : apply.grantOutOkA x.chain rq v3 lt.ids out)
+    (f' : w64 → w64) (t : w64) (hlt : leaseTTLsMt mt lt f')
+    (htm : ∀ o skip, out = .dispatched o skip → apply.grantTTLMt mt rq v3 o t)
+    (hnew : ∀ id ∈ apply.grantIdsA rq v3 out lt.ids, id ∉ lt.ids → f' id = t) :
+    leaseTTLsMt mt (dispatchTable x.chain rq v3 lt) f' := by
+  cases out with
+  | dispatched o sk => exact dispatchTable_mt mt x.chain rq v3 lt o hr hgo f' t hlt (htm o sk rfl) hnew
+  | skipped =>
+    have hk : apply.dispatchKind rq ≠ .leaseGrant := fun hk => by
+      have := (hg hk).2.2.1; rw [hs.1] at this; cases this
+    exact dispatchTable_mt mt x.chain rq v3 lt (.rejected .backend) hr
+      (apply.grantOutOk_nonGrant _ _ _ _ _ hk) f' t hlt (apply.grantTTLMt_rejected _ _ _ _ _)
+      (fun id h hn => by rw [apply.grantIds_rejected] at h; exact absurd h hn)
+  | rejected =>
+    have hk : apply.dispatchKind rq ≠ .leaseGrant := fun hk => by
+      have := (hg hk).2.1; rw [hs.1] at this; cases this
+    exact dispatchTable_mt mt x.chain rq v3 lt (.rejected .backend) hr
+      (apply.grantOutOk_nonGrant _ _ _ _ _ hk) f' t hlt (apply.grantTTLMt_rejected _ _ _ _ _)
       (fun id h hn => by rw [apply.grantIds_rejected] at h; exact absurd h hn)
 
 /-- **A request that grants nothing adds no entry** (a revocation removes one, anything else none). -/
@@ -306,11 +406,15 @@ theorem dispatchTableA_mem (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.Apply
 /-- The table after a normal entry with no data, or a conf change: unchanged. -/
 theorem appliedTable_nodata [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) (hd : m.data = []) : appliedTable γr (A ++ [m]) = appliedTable γr A := by
-  rw [appliedTable_snoc]; unfold kvTable; rw [if_pos ht, if_pos hd]
+  rw [appliedTable_snoc_mask]; split
+  · rfl
+  · unfold kvTable; rw [if_pos ht, if_pos hd]
 
 theorem appliedTable_cc [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ ≠ W32 0) : appliedTable γr (A ++ [m]) = appliedTable γr A := by
-  rw [appliedTable_snoc]; unfold kvTable; rw [if_neg ht]
+  rw [appliedTable_snoc_mask]; split
+  · rfl
+  · unfold kvTable; rw [if_neg ht]
 
 /-- After a normal entry whose request neither grants nor revokes: unchanged. -/
 theorem appliedTable_nonLease [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
@@ -318,7 +422,9 @@ theorem appliedTable_nonLease [GooseExts] (γr : ReadNames) (A : List EntryModel
     (hdec : apply.irrDecode m.data = some rq) (hg : apply.dispatchKind rq ≠ .leaseGrant)
     (hr : apply.dispatchKind rq ≠ .leaseRevoke) :
     appliedTable γr (A ++ [m]) = appliedTable γr A := by
-  rw [appliedTable_snoc]; unfold kvTable; rw [if_pos ht, if_neg hd]
+  rw [appliedTable_snoc_mask]; split
+  · rfl
+  unfold kvTable; rw [if_pos ht, if_neg hd]
   simp only [hdec, dispatchTable]
   split
   · rfl

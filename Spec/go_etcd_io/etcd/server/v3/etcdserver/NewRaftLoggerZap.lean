@@ -13,7 +13,10 @@ skipCallerLg.Sugar()}` (`WithOptions` and `Sugar` clone the non-nil logger, keep
 once when the core (`nopCore`) is not enabled at the level (zap v1.28.0 `sugar.go`, `log`: `lvl <
 DPanicLevel && !s.base.Core().Enabled(lvl)`), so each returns with no effect: `isLogger` (raft's logger
 contract). Interim: retired once zap's `WithOptions`, `AddCallerSkip` and `Sugar` have specs and the body
-is translated (plan item C, claim #40).
+is translated (plan item C, claim #40). (i85-zapnamed, 2026-12-10, ledger 2026-12-10, coordinator-E #85
+7597331824) The logger is a `zapLoggerN` (what `Logger.Named` returns: as `zapLoggerOk`, its name shorter
+than `2^41` instead of `2^40`): a weaker premise, the same argument (`WithOptions` and `Sugar` never read the
+name, `zap_raft.go:39-42`, and a `nopCore` never encodes it).
 -/
 module
 
@@ -38,7 +41,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- See the file header. -/
 abbrev NewRaftLoggerZap.spec : Prop :=
   ∀ (lg : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk lg }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerN lg }}
     (App (Val (@! NewRaftLoggerZap)) (Val #lg))
   {{ (l : GoInterface), RET #l; ∃ lok : GoInterfaceOk, ⌜l = interface.ok lok⌝ ∗ isLogger lok }}
 

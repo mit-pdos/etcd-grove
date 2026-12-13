@@ -809,9 +809,21 @@ theorem mvcc.metricsTxnWrite.wp_End :
     mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.End.wp_proof mvcc.storeTxnRead.wp_End mvcc.storeTxnWrite.wp_End
 
+theorem mvcc.storeTxnRead.wp_EndBare :
+    mvcc.storeTxnRead.End.specBare (GF := GF) (hG := hG) :=
+  mvcc.storeTxnRead.End.wp_proofBare
+
+theorem mvcc.metricsTxnWrite.wp_EndBare :
+    mvcc.metricsTxnWrite.End.specBare (GF := GF) (hG := hG) :=
+  mvcc.metricsTxnWrite.End.wp_proofBare mvcc.storeTxnRead.wp_EndBare
+
 theorem mvcc.metricsTxnWrite.wp_FirstRev :
     mvcc.metricsTxnWrite.FirstRev.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.FirstRev.wp_proof mvcc.storeTxnCommon.wp_FirstRev
+
+theorem mvcc.metricsTxnWrite.wp_FirstRevBare :
+    mvcc.metricsTxnWrite.FirstRev.specBare (GF := GF) (hG := hG) :=
+  mvcc.metricsTxnWrite.FirstRev.wp_proofBare mvcc.storeTxnCommon.wp_FirstRev
 
 theorem mvcc.treeIndex.wp_Get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.treeIndex.Get.spec (GF := GF) (hG := hG) :=
@@ -864,6 +876,10 @@ theorem mvcc.storeTxnWrite.wp_Rev :
 theorem mvcc.metricsTxnWrite.wp_Rev :
     mvcc.metricsTxnWrite.Rev.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.Rev.wp_proof mvcc.storeTxnCommon.wp_Rev mvcc.storeTxnWrite.wp_Rev
+
+theorem mvcc.metricsTxnWrite.wp_RevBare :
+    mvcc.metricsTxnWrite.Rev.specBare (GF := GF) (hG := hG) :=
+  mvcc.metricsTxnWrite.Rev.wp_proofBare mvcc.storeTxnCommon.wp_Rev
 
 theorem mvcc.wp_newMetricsTxnWrite :
     mvcc.newMetricsTxnWrite.spec (GF := GF) (hG := hG) :=
@@ -964,6 +980,10 @@ theorem mvcc.store.wp_Commit :
 theorem mvcc.store.wp_Compact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.Compact.spec (GF := GF) (hG := hG) :=
   mvcc.store.Compact.wp_proof mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev traceutil.Trace.wp_Step mvcc.store.wp_compact
+
+theorem mvcc.store.wp_ReadBare :
+    mvcc.store.Read.specBare (GF := GF) (hG := hG) :=
+  mvcc.store.Read.wp_proofBare mvcc.wp_newMetricsTxnRead
 
 theorem mvcc.store.wp_Restore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.store.Restore.spec (GF := GF) (hG := hG) :=

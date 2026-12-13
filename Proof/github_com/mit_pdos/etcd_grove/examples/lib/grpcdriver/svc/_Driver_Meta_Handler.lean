@@ -29,6 +29,7 @@ variable [package_sem : Assumptions]
 theorem _Driver_Meta_Handler.wp_proof : _Driver_Meta_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd _Driver_Meta_Handler DriverServer.ty wrapperspb.StringValue.ty
     wrapperspb.StringValue.ty go!"Meta" go!"/grpcdriver.Driver/Meta"
+    (by decide)
 
 end proof
 

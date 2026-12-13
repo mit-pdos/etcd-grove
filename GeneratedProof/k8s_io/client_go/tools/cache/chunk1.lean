@@ -88,49 +88,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.Assumptions]
 
-noncomputable instance DeletedObject_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.DeletedObject T') where
+noncomputable instance DeletedObject_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "OptionalObj" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"OptionalObj" l) v.OptionalObj' dq ∗
-    "FinalStateUnknown" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"FinalStateUnknown" l) v.FinalStateUnknown' dq ∗
+    "OptionalObj" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"OptionalObj" l) v.OptionalObj' dq ∗
+    "FinalStateUnknown" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"FinalStateUnknown" l) v.FinalStateUnknown' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance DeletedObject_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.DeletedObject T') (k8s_io.client_go.tools.cache.DeletedObject.underlying T) := by
+noncomputable instance DeletedObject_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») (k8s_io.client_go.tools.cache.DeletedObject.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance DeletedObject_access_load_OptionalObj {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.DeletedObject T')) (dq : DFrac) :
+noncomputable instance DeletedObject_access_load_OptionalObj {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.DeletedObject «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"OptionalObj" l) v.OptionalObj' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"OptionalObj" l) v.OptionalObj' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"OptionalObj" l) v.OptionalObj' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"OptionalObj" l) v.OptionalObj' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance DeletedObject_access_store_OptionalObj {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.DeletedObject T')) (OptionalObj' : T') :
+noncomputable instance DeletedObject_access_store_OptionalObj {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.DeletedObject «T#tp'»)) (OptionalObj' : «T#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"OptionalObj" l) v.OptionalObj' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"OptionalObj" l) OptionalObj' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with OptionalObj' := OptionalObj' } : (k8s_io.client_go.tools.cache.DeletedObject T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"OptionalObj" l) v.OptionalObj' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"OptionalObj" l) OptionalObj' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with OptionalObj' := OptionalObj' } : (k8s_io.client_go.tools.cache.DeletedObject «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance DeletedObject_access_load_FinalStateUnknown {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.DeletedObject T')) (dq : DFrac) :
+noncomputable instance DeletedObject_access_load_FinalStateUnknown {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.DeletedObject «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"FinalStateUnknown" l) v.FinalStateUnknown' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"FinalStateUnknown" l) v.FinalStateUnknown' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"FinalStateUnknown" l) v.FinalStateUnknown' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"FinalStateUnknown" l) v.FinalStateUnknown' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance DeletedObject_access_store_FinalStateUnknown {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.DeletedObject T')) (FinalStateUnknown' : Loc) :
+noncomputable instance DeletedObject_access_store_FinalStateUnknown {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.DeletedObject «T#tp'»)) (FinalStateUnknown' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"FinalStateUnknown" l) v.FinalStateUnknown' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject T') go!"FinalStateUnknown" l) FinalStateUnknown' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with FinalStateUnknown' := FinalStateUnknown' } : (k8s_io.client_go.tools.cache.DeletedObject T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"FinalStateUnknown" l) v.FinalStateUnknown' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.DeletedObject «T#tp'») go!"FinalStateUnknown" l) FinalStateUnknown' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with FinalStateUnknown' := FinalStateUnknown' } : (k8s_io.client_go.tools.cache.DeletedObject «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -219,66 +219,66 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.Assumptions]
 
-noncomputable instance TypedResourceEventHandlerFuncs_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') where
+noncomputable instance TypedResourceEventHandlerFuncs_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "AddFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"AddFunc" l) v.AddFunc' dq ∗
-    "UpdateFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"UpdateFunc" l) v.UpdateFunc' dq ∗
-    "DeleteFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"DeleteFunc" l) v.DeleteFunc' dq ∗
+    "AddFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"AddFunc" l) v.AddFunc' dq ∗
+    "UpdateFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"UpdateFunc" l) v.UpdateFunc' dq ∗
+    "DeleteFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"DeleteFunc" l) v.DeleteFunc' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedResourceEventHandlerFuncs_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs.underlying T) := by
+noncomputable instance TypedResourceEventHandlerFuncs_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedResourceEventHandlerFuncs_access_load_AddFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (dq : DFrac) :
+noncomputable instance TypedResourceEventHandlerFuncs_access_load_AddFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"AddFunc" l) v.AddFunc' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"AddFunc" l) v.AddFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"AddFunc" l) v.AddFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"AddFunc" l) v.AddFunc' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerFuncs_access_store_AddFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (AddFunc' : GoFunc) :
+noncomputable instance TypedResourceEventHandlerFuncs_access_store_AddFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (AddFunc' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"AddFunc" l) v.AddFunc' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"AddFunc" l) AddFunc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with AddFunc' := AddFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"AddFunc" l) v.AddFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"AddFunc" l) AddFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with AddFunc' := AddFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerFuncs_access_load_UpdateFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (dq : DFrac) :
+noncomputable instance TypedResourceEventHandlerFuncs_access_load_UpdateFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"UpdateFunc" l) v.UpdateFunc' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"UpdateFunc" l) v.UpdateFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"UpdateFunc" l) v.UpdateFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"UpdateFunc" l) v.UpdateFunc' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerFuncs_access_store_UpdateFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (UpdateFunc' : GoFunc) :
+noncomputable instance TypedResourceEventHandlerFuncs_access_store_UpdateFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (UpdateFunc' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"UpdateFunc" l) v.UpdateFunc' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"UpdateFunc" l) UpdateFunc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UpdateFunc' := UpdateFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"UpdateFunc" l) v.UpdateFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"UpdateFunc" l) UpdateFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UpdateFunc' := UpdateFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerFuncs_access_load_DeleteFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (dq : DFrac) :
+noncomputable instance TypedResourceEventHandlerFuncs_access_load_DeleteFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"DeleteFunc" l) v.DeleteFunc' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"DeleteFunc" l) v.DeleteFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"DeleteFunc" l) v.DeleteFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"DeleteFunc" l) v.DeleteFunc' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerFuncs_access_store_DeleteFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (DeleteFunc' : GoFunc) :
+noncomputable instance TypedResourceEventHandlerFuncs_access_store_DeleteFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (DeleteFunc' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"DeleteFunc" l) v.DeleteFunc' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T') go!"DeleteFunc" l) DeleteFunc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DeleteFunc' := DeleteFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"DeleteFunc" l) v.DeleteFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'») go!"DeleteFunc" l) DeleteFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DeleteFunc' := DeleteFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerFuncs «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -367,66 +367,66 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.Assumptions]
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') where
+noncomputable instance TypedResourceEventHandlerDetailedFuncs_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "AddFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"AddFunc" l) v.AddFunc' dq ∗
-    "UpdateFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"UpdateFunc" l) v.UpdateFunc' dq ∗
-    "DeleteFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"DeleteFunc" l) v.DeleteFunc' dq ∗
+    "AddFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"AddFunc" l) v.AddFunc' dq ∗
+    "UpdateFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"UpdateFunc" l) v.UpdateFunc' dq ∗
+    "DeleteFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"DeleteFunc" l) v.DeleteFunc' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs.underlying T) := by
+noncomputable instance TypedResourceEventHandlerDetailedFuncs_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_load_AddFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (dq : DFrac) :
+noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_load_AddFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"AddFunc" l) v.AddFunc' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"AddFunc" l) v.AddFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"AddFunc" l) v.AddFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"AddFunc" l) v.AddFunc' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_store_AddFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (AddFunc' : GoFunc) :
+noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_store_AddFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (AddFunc' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"AddFunc" l) v.AddFunc' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"AddFunc" l) AddFunc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with AddFunc' := AddFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"AddFunc" l) v.AddFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"AddFunc" l) AddFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with AddFunc' := AddFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_load_UpdateFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (dq : DFrac) :
+noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_load_UpdateFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"UpdateFunc" l) v.UpdateFunc' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"UpdateFunc" l) v.UpdateFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"UpdateFunc" l) v.UpdateFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"UpdateFunc" l) v.UpdateFunc' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_store_UpdateFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (UpdateFunc' : GoFunc) :
+noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_store_UpdateFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (UpdateFunc' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"UpdateFunc" l) v.UpdateFunc' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"UpdateFunc" l) UpdateFunc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UpdateFunc' := UpdateFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"UpdateFunc" l) v.UpdateFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"UpdateFunc" l) UpdateFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with UpdateFunc' := UpdateFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_load_DeleteFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (dq : DFrac) :
+noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_load_DeleteFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"DeleteFunc" l) v.DeleteFunc' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"DeleteFunc" l) v.DeleteFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"DeleteFunc" l) v.DeleteFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"DeleteFunc" l) v.DeleteFunc' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_store_DeleteFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (DeleteFunc' : GoFunc) :
+noncomputable instance TypedResourceEventHandlerDetailedFuncs_access_store_DeleteFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (DeleteFunc' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"DeleteFunc" l) v.DeleteFunc' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T') go!"DeleteFunc" l) DeleteFunc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DeleteFunc' := DeleteFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"DeleteFunc" l) v.DeleteFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'») go!"DeleteFunc" l) DeleteFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with DeleteFunc' := DeleteFunc' } : (k8s_io.client_go.tools.cache.TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

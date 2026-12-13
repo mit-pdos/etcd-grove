@@ -77,7 +77,7 @@ theorem fdatasync.wp_I (h : fdatasync.spec (GF := GF) (hG := hG)) :
         (by simpa using hpg)
   ihave HW : bWShare p initA m bs $$ [Hown Ha]
   · rw [bWShare_some hc]; iframe; ipureintro; exact hfs
-  iapply fdatasync.wp_H0 h db f fd p initA initA m bs [(0, bs)] dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
+  iapply fdatasync.wp_H h db f fd p initA initA m bs [(0, bs)] dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
   · iframe; iframe #
   inext
   iintro %err ⟨Hf, Hfo, Hfd, Hr⟩
@@ -139,7 +139,7 @@ theorem fdatasync.wp_ID (h : fdatasync.spec (GF := GF) (hG := hG)) :
         bR_same c.cg initDoneA initA rfl rfl brInit_initA⟩
   ihave HW : bWShare p initA m bs $$ [Hown Ha]
   · rw [bWShare_some hc]; iframe; ipureintro; exact hfs
-  iapply fdatasync.wp_H0 h db f fd p initA initDoneA m bs [(0, bs)] dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
+  iapply fdatasync.wp_H h db f fd p initA initDoneA m bs [(0, bs)] dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
   · iframe; iframe #
   inext
   iintro %err ⟨Hf, Hfo, Hfd, Hr⟩

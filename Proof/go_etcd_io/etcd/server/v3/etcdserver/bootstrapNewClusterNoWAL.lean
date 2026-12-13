@@ -203,7 +203,7 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   iunfold bootNetOk at Hnet
   icases Hnet with ⟨%HnetU, #HnetP⟩
   iunfold bootCfgRO at Hro
-  icases Hro with ⟨#Hpeer, #Hcli, #Hmap, #Hurls⟩
+  icases Hro with ⟨#Hpeer, #Hcli, #Hmap, #Hurls, %Hsorted⟩
   ihave #Hcfgpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
   · iPkgInit
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
@@ -218,7 +218,7 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
   -- `cfg.VerifyBootstrap()`
-  wp_apply (hVB cfg_ptr cfg U.initMap U.initURLs U.peer hsum HU hbytes) $$ [] as %verr %Hverr
+  wp_apply (hVB cfg_ptr cfg U.initMap U.initURLs U.peer hsum HU hbytes Hsorted) $$ [] as %verr %Hverr
   · iframe #
   rcases Hverr with Hne | Hok
   · obtain ⟨ve, rfl⟩ : ∃ ve, verr = GoInterface.ok ve := by
@@ -378,6 +378,8 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   iunfold clusterBuilt
   rw [← hmem, bootGo.cid_eq U tok HiOk' ids Hids]
   iexists ms, lgc, rp, dp
+  isplitr
+  · ipureintro; exact Hcnn
   iframe
   iframe #
 

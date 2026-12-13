@@ -221,6 +221,7 @@ def irrUfRo (l : Loc) (c : IrrC) : IProp GF :=
     irrUfField l go!"LeaseRevoke" (fun q => optUfRo (fun q (x : irrWLeaseRevoke.C) => pbUfRo etcdserverpb.LeaseRevokeRequest q (LeaseRevokeReqC.uf x)) q c.leaseRevoke) ∗
     irrUfField l go!"Alarm" (fun q => optUfRo (fun q (x : irrWAlarm.C) => pbUfRo etcdserverpb.AlarmRequest q (AlarmReqC.uf x)) q c.alarm) ∗
     irrUfField l go!"LeaseCheckpoint" (fun q => optUfRo (fun q (x : irrWLeaseCheckpoint.C) => leaseCheckpointReqUfRo q x) q c.leaseCheckpoint) ∗
+    irrUfField l go!"LeasePrimary" (fun q => optUfRo (fun q (x : irrWLeasePrimary.C) => pbUfRo etcdserverpb.LeasePrimaryRequest q (LeasePrimaryReqC.uf x)) q c.leasePrimary) ∗
     irrUfField l go!"AuthEnable" (fun q => optUfRo (fun q (x : irrWAuthEnable.C) => pbUfRo etcdserverpb.AuthEnableRequest q (AuthEnableReqC.uf x)) q c.authEnable) ∗
     irrUfField l go!"AuthDisable" (fun q => optUfRo (fun q (x : irrWAuthDisable.C) => pbUfRo etcdserverpb.AuthDisableRequest q (AuthDisableReqC.uf x)) q c.authDisable) ∗
     irrUfField l go!"AuthStatus" (fun q => optUfRo (fun q (x : irrWAuthStatus.C) => pbUfRo etcdserverpb.AuthStatusRequest q (AuthStatusReqC.uf x)) q c.authStatus) ∗

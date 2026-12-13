@@ -54,16 +54,16 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
       (apply.restLeasesWith f (srvIds E (appliedTableM γr A').ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n = bk.lookup n)
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
-    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f) :
+    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f) :
     backend.rbOwnIn d'.γB membership.clusterBkts bk ∗
       backend.rbPart d'.γB (restSet E.authMode) bk ∗ membership.clusterMem cl memI ∗
       alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ⊢
-    srvRestM (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
+    srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
   subst hγB
   iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
-  iapply srvRestM_close
+  iapply srvRestMB_close
   iexists f
   isplitr
   · ipureintro; exact hf

@@ -8,6 +8,7 @@ To be proved in `Proof/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`. Lean-
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSnap
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Handle
@@ -134,6 +135,34 @@ abbrev wal.Create.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
         -- after the rename, `Close` failed or not reached: the end update back, unused
         (⌜err ≠ interface.nil⌝ ∗ ∃ i, Q1 i ∗ walCreateEnd dir md Q1 Q2 ∗
           osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
+
+/-- **`Create(lg, dir, md)` with no error** (2026-12-11, d4 decision "Create: error-free (a)";
+`notes/specs-only/ledger.md`): `wal.Create.spec` where the file system does not fail (`FsNoErr`, and the paths
+`Create` names fit: `dir`, `dir.tmp`, the area `r`, `CreateDirAll`'s probe `dir.tmp/.touch` and the first segment
+`dir.tmp/0000000000000000-0000000000000000.wal`) and the program's part of the area has `nm` free
+(`walAreaResFree jr nm`: in its claim, nothing there, not registered; what the client's own `Exist`'s `false`
+leaves, `wal.Exist.specFree`, or `Discard`'s commit, `WalFs.walAreaRes_free_of_absentI`). Then `Create`'s
+`Exist(dir)` answers `false` (`wal.Exist.specCreateFree`) and every other error return is a callee's I/O error
+(`wal.go:103-259`), so `Create` succeeds: the success arm of `wal.Create.spec`, with the area's part back as
+`walAreaRes jr`. What `bootstrapNewWAL` needs (`bootstrap.go:722-724`: `cfg.Logger.Panic` on `Create`'s error). -/
+abbrev wal.Create.specNE (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
+  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (mp : GoSlice) (md : List w8) (qp : Qp)
+    (U : IProp GF) (Q1 : Nat → IProp GF) (Q2 : Nat → Loc → IProp GF) (Pv : Option WalDur → Prop),
+  InArea r dir nm → NameOk nm → dir.length < 2 ^ 59 → cleanAbsPath r → mp ≠ slice.nil →
+  md.length < 2 ^ 41 → md ≠ [] → WalMarshalCreateOk Mr →
+  FsNoErr → PathFits r → PathFits dir → PathFits (dir ++ go!".tmp") →
+  PathFits (child (dir ++ go!".tmp") go!".touch") → PathFits (child (dir ++ go!".tmp") (walFileName 0 0)) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
+      WalFs.walAreaResFree jr nm ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+      U ∗ □ (U -∗ walCreateU dir md Pv Q1 U) ∗ walCreateEnd dir md Q1 Q2 }}
+    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
+      (Val #mp))
+  {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
+      osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ ⌜err = interface.nil⌝ ∗
+      ∃ i, Q2 i w ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗
+        WalFs.walLenLb w dir i 0 ∗ WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗
+        osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i }}
 
 end spec
 

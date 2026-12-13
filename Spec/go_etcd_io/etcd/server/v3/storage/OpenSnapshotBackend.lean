@@ -89,12 +89,30 @@ coordinator-E #50 7447471832, ledger) The mode a family over the renamed inode (
 open's mode names its file's inode, which is the renamed `is` that the caller learns only from the rename inside the
 call (`snapHeld` hides the snapshot file's inode); the open's pre at every mode of the family (`∀ is, openPre … (bm is)`),
 the continuation's file input at `bm is`, and the success post at the renamed inode (`∃ is, newPostKM … (bm is).tagOf ∗
-… ∗ openOutM … (bm is)`). The plain caller's family is constant (`fun _ => .plain`). -/
+… ∗ openOutM … (bm is)`). The plain caller's family is constant (`fun _ => .plain`). (M′, #92 H7-restcrash
+2026-12-09, design (B) approved by the coordinator via the H7 lead, ledger "M′") **(F) at the source**: the snapshot
+file's name claim at code's fraction `c1` (`snapHeldQ … c1 F R'`, sealed: the claim, the name's durable crash
+promise, and `F i`, what the caller lends of the file), the caller's update adding its row's share `s1`
+(`fracRest c1 s1`, `renStep … s1 s2 J F Qr`), the error arm giving `snapHeldQ … c1 F R'` back; until then the file
+was taken whole before the call (`snapHeld`, `renStep … none s2`), so a caller had to record the snapshot file as
+removed before the rename was durable. A caller whose crash law keeps the snapshot's file and the rest of the claim
+(the robust revival's lend, `F := True`) resolves a crash inside the call from the crashed tree. That resolution
+rests on one environment assumption beyond the man pages: a crash keeps or loses the rename as a whole, never the
+source gone with `db` still the old backend (configuration C's journal-order assumption,
+`examples/osfs/semantics/env_journal_order.go`: a rename is one logged metadata operation, kept or lost whole by a
+crash; rename(2) promises atomicity to concurrent observers only, and fsync(2)'s NOTES only that the entry is not
+durable before the directory's fsync; `nonissues/etcd-rename-crash-atomic-journal-order.md`: what Go relies on). The
+plain caller is at `1 none` with the settled durable file (`snapHeldQ_one`: `snapHeld`; `spec_plain`'s statement
+unchanged). ((a‴), #92 H7-lend 2026-12-09, ledger "`renStep`'s source directory") The snapshot file's directory `js`
+named (`snapHeldQ … c1 js F R'`) and the caller's update given `js = J` (`⌜js = J⌝ -∗ renStep …`): the call proves it
+(the two paths' common parent, `wp_osSharedAgree`, `osPathS_agree`), so that a caller keeping a share of the source's
+claim at `js` (the robust revival's lend) can join it at the update; until then the directory was `snapHeldQ`'s own
+existential. -/
 abbrev storage.OpenSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
-    (R' : IProp GF) (c2 : Qp) (s2 : Option Qp) (J : Fs.Ino)
+    (R' : IProp GF) (c1 : Qp) (s1 : Option Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (J : Fs.Ino)
     (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Qr : Fs.Ino → IProp GF),
   -- (bkarea, 2026-11-22) a data directory shorter than `2^60` bytes (`BackendPath`'s, proved:
@@ -102,17 +120,20 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
   cfg.DataDir'.length < 2 ^ 60 →
   -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
   (o.map SnapMetaC.model).getD metaZero = md →
+  -- (M′) code's fraction `c1` of the snapshot file's name claim, the caller's share `s1`
+  fracRest c1 s1 →
   -- (B4-R R4 point 3, (F)) code's fraction `c2` of the backend path's claim, the caller's row share `s2`
   fracRest c2 s2 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
-      snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J ∗
+      snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J ∗
       -- ((M1)) the open's pre at every mode of the family (the caller's at the renamed inode)
       (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
         P D W Pk K (bm is)) ∗
-      -- (B4-R R4 point 3) the caller's update at the rename's commit, and the new open's file input after it
-      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo none s2 J
-        (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr ∗
+      -- (B4-R R4 point 3) the caller's update at the rename's commit (M′ (a‴): once the snapshot file's directory `js`
+      -- is known to be the backend path's `J`), and the new open's file input after it
+      (⌜js = J⌝ -∗ renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo
+        s1 s2 J F Qr) ∗
       (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
         renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
         newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is)) }}
@@ -136,7 +157,7 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
        (⌜err ≠ GoInterface.nil ∧ be = GoInterface.nil ∧
           ¬ (snap.dirReadOk ss ∧
             renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir'))⌝ ∗
-          snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J)) }}
+          snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J)) }}
 
 end spec
 

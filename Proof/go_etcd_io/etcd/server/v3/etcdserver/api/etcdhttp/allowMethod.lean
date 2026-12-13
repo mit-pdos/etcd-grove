@@ -34,7 +34,7 @@ theorem etcdhttp.allowMethod.wp_proof
   ihave #Phttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
   · iPkgInit
   iunfold http.reqAt at HR
-  icases HR with ⟨#HMeth, -, -, -, -, -⟩
+  icases HR with ⟨#HMeth, -, -, -, -, -, -⟩
   wp_auto
   wp_if_destruct
   · -- `m == r.Method`

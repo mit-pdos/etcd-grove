@@ -42,6 +42,39 @@ func members(s *etcdserver.EtcdServer) string {
 	return r
 }
 
+// settle waits until the member s proposes nothing of its own and has applied every committed
+// entry, and returns its applied index; it fails the test after 10s. Without it, the applied index
+// the checks compare moves for entries they did not inject (both seen in gate runs, 2026-12-10):
+//   - the startup's own proposals, which go on in the background after the Put: the member's
+//     attributes (publishV3, which closes ReadyNotify once applied) and the cluster version
+//     (monitorClusterVersions, on the first commit of the term: ClusterVersion is set once applied);
+//     neither is proposed again once applied (a single member: the cluster version is its own);
+//   - a request's own entry, applied after the request has returned: apply triggers the waiting
+//     request inside applyEntryNormal, before setAppliedIndex (etcdserver/server.go, apply).
+//
+// So after settle, until the next request, the applied index moves only for entries the test injects.
+func settle(t *testing.T, s *etcdserver.EtcdServer) uint64 {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	select {
+	case <-s.ReadyNotify():
+	case <-time.After(time.Until(deadline)):
+		t.Fatal("settle: the member's attributes are not published")
+	}
+	for {
+		if s.ClusterVersion() != nil {
+			if a := s.AppliedIndex(); a == s.CommittedIndex() {
+				return a
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("settle: cluster version %v, applied %d, committed %d",
+				s.ClusterVersion(), s.AppliedIndex(), s.CommittedIndex())
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func TestPeerForge(t *testing.T) {
 	t.Chdir(t.TempDir())
 	walarea.ResetFamily(t, "f")
@@ -67,6 +100,7 @@ func TestPeerForge(t *testing.T) {
 	if _, err := s.Put(ctx, &pb.PutRequest{Key: []byte("k"), Value: []byte("v")}); err != nil {
 		t.Fatal(err)
 	}
+	settle(t, s)
 	m0 := members(s)
 	t.Logf("members: %s", m0)
 
@@ -76,16 +110,17 @@ func TestPeerForge(t *testing.T) {
 		applied bool
 	}{{777, false}, {uint64(s.MemberID()), true}} {
 		id := c.id
-		a0 := s.AppliedIndex()
+		a0 := settle(t, s)
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		_, err := s.PromoteMember(cctx, id)
 		cancel()
-		t.Logf("PromoteMember %x: %v (applied %d -> %d)", id, err, a0, s.AppliedIndex())
+		a1 := settle(t, s)
+		t.Logf("PromoteMember %x: %v (applied %d -> %d)", id, err, a0, a1)
 		if err == nil {
 			t.Fatalf("promote %x: no error", id)
 		}
-		if (s.AppliedIndex() > a0) != c.applied {
-			t.Fatalf("promote %x: applied %d -> %d, want an entry applied: %v", id, a0, s.AppliedIndex(), c.applied)
+		if want := a0 + map[bool]uint64{false: 0, true: 1}[c.applied]; a1 != want {
+			t.Fatalf("promote %x: applied %d -> %d, want %d (an entry applied: %v)", id, a0, a1, want, c.applied)
 		}
 		if m := members(s); m != m0 {
 			t.Fatalf("members changed: %s -> %s", m0, m)
@@ -99,13 +134,14 @@ func TestPeerForge(t *testing.T) {
 		applied bool
 	}{{"/members/promote/309", false}, {"/members/promote/" + strconv.FormatUint(uint64(s.MemberID()), 10), true}} {
 		path := c.path
-		a0 := s.AppliedIndex()
+		a0 := settle(t, s)
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		ttl, err := leasehttp.RenewHTTP(cctx, 1, pu+path, rt)
 		cancel()
-		t.Logf("RenewHTTP %s: %d %v (applied %d -> %d)", path, ttl, err, a0, s.AppliedIndex())
-		if (s.AppliedIndex() > a0) != c.applied {
-			t.Fatalf("%s: applied %d -> %d, want an entry applied: %v", path, a0, s.AppliedIndex(), c.applied)
+		a1 := settle(t, s)
+		t.Logf("RenewHTTP %s: %d %v (applied %d -> %d)", path, ttl, err, a0, a1)
+		if want := a0 + map[bool]uint64{false: 0, true: 1}[c.applied]; a1 != want {
+			t.Fatalf("%s: applied %d -> %d, want %d (an entry applied: %v)", path, a0, a1, want, c.applied)
 		}
 		if m := members(s); m != m0 {
 			t.Fatalf("members changed: %s -> %s", m0, m)

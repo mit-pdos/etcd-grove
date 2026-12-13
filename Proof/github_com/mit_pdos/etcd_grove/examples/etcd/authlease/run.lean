@@ -995,7 +995,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     hps3 hlu0 HR₁.1 (Or.inl rfl) $$ [Hinv HlbU Hps3 Hfix₁ Htls₁]
   · iframe #
   wp_apply (wp_noAuth cl go!"anon" x0.1.Client' lu s0 w0.E { x0.2.ρ with wait := w0.γw } w0.γa i₁ m0
-      (fun id => gsHas γc id) (revoked γc) (Or.inl rfl) hAs) $$ [$Hlt] as ⟨Hlt, -⟩
+      (fun id => gsHas γc id) (revoked γc) (Or.inl rfl) hon₁ hAs) $$ [$Hlt] as ⟨Hlt, -⟩
   · rw [hpa]; iframe #
     iintro !> %conn %ctx %id
     iunfold client.clientOpAuOn
@@ -1015,7 +1015,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     hps3 hlu0 HR₂.1 (Or.inr (Or.inl rfl)) $$ [Hinvu HlbU Hps3 Hfix₂ Htls₂]
   · iframe #
   wp_apply (wp_noAuth bcl go!"bad" xu.1.Client' lu su wu.E { xu.2.ρ with wait := wu.γw } wu.γa i₂ mz
-      (fun id => gsHas γc id) (revoked γc) (Or.inr rfl) hAs) $$ [$Hlt] as ⟨Hlt, -⟩
+      (fun id => gsHas γc id) (revoked γc) (Or.inr rfl) hon₂ hAs) $$ [$Hlt] as ⟨Hlt, -⟩
   · rw [hpb]; iframe #
     iintro !> %conn %ctx %id
     iunfold client.clientOpAuOn
@@ -1304,6 +1304,10 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   wp_apply (client.wp_WithTimeout_bgMd wp_WithTimeout wp_ErrAny hAs _)
     as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce, -, #Hrout, -⟩
   (try wp_auto)
+  -- (#90, ledger 2026-12-08) the off revocation's update, vacuous: auth is on
+  ihave #Hvac : iprop(□ (⌜wu.E.authOn = false⌝ → kvAu1 ({ xu.2.ρ with wait := wu.γw }).kv
+    (kvOpStep (.leaseRevoke lu)) (revoked γc))) $$ []
+  · iintro !> %h; rw [hon₂] at h; cases h
   wp_apply (client.client_lease_revoke_on ulp uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } rctx none rcd
       i₂ lu (revoked γc)) $$ [$Hlt] as %rresp %rerr ⟨Hlt, Hrv⟩
   · iframe #

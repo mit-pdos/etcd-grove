@@ -64,6 +64,36 @@ def kvOutL (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) 
       authOutLL M hs ai ci rq log [] (mvcc.leaseItemsOf (mvcc.stateAfter log)) [id] oc
   | _ => False
 
+/-- (Lease timing S5 stage B, ledger 2026-12-08, ruling (2)) **A KV request's outcome decided at the latest state, at
+the apply thread's claim `cl`**: a revocation the claim skips (`claimSkips`, `uber_applier.go`'s `ErrNotPrimary` ahead
+of the chain) is `.rejected .notPrimary`; anything else `kvOutL`'s verdict. Equal to `kvOutL` on every client's
+request (`kvOutLCl_claim0`). -/
+def kvOutLCl (M : auth.AuthMode) (cl : w64) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (ci : Chain)
+    (rq : IRRModel) (log : mvcc.Log) (oc : Outcome) : Prop :=
+  if claimSkips cl rq true then oc = .rejected .notPrimary else kvOutL M hs ai ci rq log oc
+
+theorem kvOutLCl_of {M : auth.AuthMode} {cl : w64} {hs : List auth.AuthState} {ai : auth.AuthInfoM} {ci : Chain}
+    {rq : IRRModel} {log : mvcc.Log} {oc : Outcome} (hns : ¬ claimSkips cl rq true)
+    (h : kvOutL M hs ai ci rq log oc) : kvOutLCl M cl hs ai ci rq log oc := by
+  unfold kvOutLCl; rw [if_neg hns]; exact h
+
+theorem kvOutL_of_Cl {M : auth.AuthMode} {cl : w64} {hs : List auth.AuthState} {ai : auth.AuthInfoM} {ci : Chain}
+    {rq : IRRModel} {log : mvcc.Log} {oc : Outcome} (hns : ¬ claimSkips cl rq true)
+    (h : kvOutLCl M cl hs ai ci rq log oc) : kvOutL M hs ai ci rq log oc := by
+  unfold kvOutLCl at h; rw [if_neg hns] at h; exact h
+
+theorem kvOutLCl_skip {M : auth.AuthMode} {cl : w64} {hs : List auth.AuthState} {ai : auth.AuthInfoM} {ci : Chain}
+    {rq : IRRModel} {log : mvcc.Log} (hsk : claimSkips cl rq true) :
+    kvOutLCl M cl hs ai ci rq log (.rejected .notPrimary) := by
+  unfold kvOutLCl; rw [if_pos hsk]
+
+/-- **On every client's request (`LeaseRevokeClaim` `0`) the claim-aware verdict is the claim-free one**
+(ledger 2026-12-08). -/
+theorem kvOutLCl_claim0 (M : auth.AuthMode) (cl : w64) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (ci : Chain)
+    (rq : IRRModel) (log : mvcc.Log) (h : rq.leaseRevokeClaim = W64 0) :
+    kvOutLCl M cl hs ai ci rq log = kvOutL M hs ai ci rq log := by
+  funext oc; unfold kvOutLCl; rw [if_neg (not_claimSkips_claim0 h)]
+
 /-- **`kvOutL` with the outcome lease-exact at the live set `T`** in a cluster that grants leases (auth-lease S3a2,
 Draft §3): the certificate the latest triples take. When `lg = false` the live set is not tied to `T` (`ltHalf` is
 `True`), so the guard lets the dispatch pass the certificate on at the method's real live set. -/
@@ -194,6 +224,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
+open Iris.ProofMode in
+/-- (Lease timing S5 stage B, ledger 2026-12-07, the skip guard) **The certificates the KV triples ask, guarded by
+the claim**: a certificate of the outcomes `X` admits is one of those it admits when the claim `cl` does not skip
+`rq` (the triples' premise: a revocation `dispatch` skips at `cl` never reaches the chain). -/
+theorem apply.certPreVW_guard (cl : w64) (v3 : Bool) (E : apply.AEnv GF) (c : apply.Chain) (rq : IRRModel)
+    (log : mvcc.Log) (X : apply.Outcome → Prop) :
+    apply.certPreVW v3 E c rq log X ⊢
+      apply.certPreVW v3 E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3)) (X oc)) := by
+  cases v3
+  · simp only [apply.certPreVW, Bool.false_eq_true, ↓reduceIte]; exact .rfl
+  · simp only [apply.certPreVW, ↓reduceIte]
+    exact apply.certPreW_mono E c rq log _ _ (fun oc hx => hx.2)
+
+/-- The guarded certificate at a request the claim does not skip is the unguarded one. -/
+theorem apply.certPreW_unguard {cl : w64} {v3 : Bool} (E : apply.AEnv GF) (c : apply.Chain) (rq : IRRModel)
+    (log : mvcc.Log) (X : apply.Outcome → Prop) (h : ¬ apply.claimSkips cl rq v3) :
+    apply.certPreW E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3)) (X oc)) ⊢
+      apply.certPreW E c rq log X :=
+  apply.certPreW_mono E c rq log _ _ (fun oc hx => ⟨h, hx⟩)
+
 /-- **`a.dispatch(r, shouldApplyV3)` on a KV request, the verdict at the latest state** (see the
 file header): `dispatch.spec`'s triple for a KV request or a revocation (`authKVKind`, auth-lease S2: with
 the revocation's resources as `dispatch.spec` threads them, the live set's half `T`, `revokeOwn`, the
@@ -207,21 +257,22 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
   ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : ApplierOptions) (c : apply.Chain) (a : GoInterface)
     (r : Loc) (rq : IRRModel) (skip v3 : Bool) (log F : mvcc.Log) (Pre Q Post : IProp GF)
     (rs : apply.RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (ci : apply.Chain)
-    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64),
+    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64) (cl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
       apply.kvOwnPre v3 E Ch c rq log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) Pre Q Post ∗
-      apply.certPreVW v3 E c rq log (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) ∗
+      apply.certPreVW v3 E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3))
+        (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T oc)) ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
-      ⌜(E.lg = true → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
+      ⌜(E.lg = true → ¬ apply.claimSkips cl rq v3 → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
         (E.lg = false → E.win = none)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
       apply.applierKVL E Ch c ci a L ∗ L hs ∗
-      ⌜apply.authKVKind (apply.dispatchKind rq) = true⌝ }}
+      ⌜apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
-  {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗
+  {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗
       E.FS ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq ar ∗
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
@@ -230,11 +281,11 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
         E.RO (apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs)) ∗
         apply.cPost v3 Pre Post (o.logAfter log = log ∧ apply.revokeIds rq v3 o T = T ∧
           apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs) = rs) ∗
-        ⌜apply.dispatchStep c rq v3 log o ∧ apply.chainAfter rq v3 c c' ∧
+        ⌜apply.dispatchStepCl cl c rq v3 log o ∧ apply.chainAfter rq v3 c c' ∧
           apply.kvFloorOk rq v3 F log o ∧ a' = a ∧ c' = c⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode info c rq o) ∗
         apply.resTrace ar ∗ L hs ∗
-        ⌜v3 = true → apply.kvOutL E.authMode hs (auth.authInfoM info) ci rq log o⌝ ∗
+        ⌜v3 = true → apply.kvOutLCl E.authMode cl hs (auth.authInfoM info) ci rq log o⌝ ∗
         ⌜v3 = true → E.lg = true → apply.leaseExactL T rq log o⌝ ∗
         apply.dispatchResult rq v3 log skip ar o }}
 
@@ -410,7 +461,7 @@ local macro "fin_same" : tactic => `(tactic| (
   isplitl [HPP]
   · simp only [apply.cPost, ↓reduceIte]; iexact HPP
   isplitr
-  · ipureintro; simp [apply.kvFloorOk, apply.isFloorKind, apply.dispatchStep, apply.chainAfter, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+  · ipureintro; simp [apply.kvFloorOk, apply.isFloorKind, apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, apply.chainAfter, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
   isplitl []
   · iintro %_; iapply (apply.chainClass_nonKV _ _ _ _ _ (by rw [hk]; rfl))
   first | isplitl [Htrc] | isplitl []
@@ -436,7 +487,7 @@ local macro "fin_kv" : tactic => `(tactic| (
   isplitr
   · ipureintro
     refine ⟨?_, Or.inl rfl, ?_, rfl, rfl⟩
-    · simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
+    · refine apply.dispatchStepCl_of (apply.not_claimSkips_kind (by simp [hk])) ?_; simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
         Bool.false_eq_true, _root_.or_self, ↓reduceIte]
       first | exact Hst.1 | exact Hst
     · first | exact fun _ _ => Hst.2 | simp [apply.kvFloorOk, apply.isFloorKind, hk]
@@ -477,7 +528,7 @@ local macro "fin_kvL" : tactic => `(tactic| (
   isplitr
   · ipureintro
     refine ⟨?_, Or.inl rfl, ?_, rfl, rfl⟩
-    · simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
+    · refine apply.dispatchStepCl_of (apply.not_claimSkips_kind (by simp [hk])) ?_; simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
         Bool.false_eq_true, _root_.or_self, ↓reduceIte]
       first | exact Hst.1 | exact Hst
     · first | exact fun _ _ => Hst.2 | simp [apply.kvFloorOk, apply.isFloorKind, hk]
@@ -489,7 +540,7 @@ local macro "fin_kvL" : tactic => `(tactic| (
   isplitl [HL]
   · iexact HL
   isplitr
-  · ipureintro; intro _; exact HXo
+  · ipureintro; intro _; exact apply.kvOutLCl_of (apply.not_claimSkips_kind (by simp [hk])) HXo
   isplitr
   · ipureintro; intro _; exact HXe
   simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
@@ -499,6 +550,15 @@ local macro "fin_kvL" : tactic => `(tactic| (
   isplitl; rotate_left
   · first | iexact HeI | iapply applyErrIs_nil
   simp only [apply.dispatchAnswer, hk]))
+
+set_option hygiene false in
+/-- (Lease timing S5 stage B, the claim tie's ghost) The apply thread's claim, unchanged by a request other than
+`LeasePrimary` (`claimNext_other`, from `hk`) or without `v3` (`claimNext_false`), and its lease-primary resource, given
+back. -/
+local macro "claim_fin" : tactic => `(tactic| (
+  (try rw [apply.claimNext_other (by simp [hk])])
+  (try rw [apply.claimNext_false])
+  iframe Hcl Hlr))
 
 set_option hygiene false in
 /-- A case of the second `switch` at the join point (`R` of the `wp_join` below): `ar` (made
@@ -511,7 +571,8 @@ local macro "join_ar" : tactic => `(tactic| (
   iframe a r ar op H0 HeI
   -- (prove-etcdserver, 2026-11-20) `op` is a literal operation name: valid UTF-8, for the metrics
   isplitr
-  · ipureintro; decide))
+  · ipureintro; decide
+  claim_fin))
 
 
 set_option linter.unusedVariables false in
@@ -524,19 +585,19 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     (hWFR : txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG))
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) := by
-  intro E Ch p opts c a r rq skip v3 log F Pre Q Post rs info ci L hh T
-  wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, %HcE, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #HKV, HL, %Hx⟩
+  intro E Ch p opts c a r rq skip v3 log F Pre Q Post rs info ci L hh T cl
+  wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, %HcE, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #HKV, HL, %Hx, Hcl, Hlr⟩
   imod machineClockLb_min with #Hmclk
-  have hwL : ∀ L' : List w64, (E.lg = true → L' = T) →
+  have hwL : ∀ L' : List w64, ¬ apply.claimSkips cl rq v3 → (E.lg = true → L' = T) →
       (∃ oc, apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log oc ∧ oc ≠ .rejected .auth) →
-      apply.winTgt E.win rq log L' := fun L' h hx => by
+      apply.winTgt E.win rq log L' := fun L' hns h hx => by
     cases hlg : E.lg
     · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
-    · rw [h hlg]; exact Hwin.1 hlg hx
+    · rw [h hlg]; exact Hwin.1 hlg hns hx
   have Hkk := Hx
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
-  icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -⟩
+  icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -, -, #Hlpf, #Hlp⟩
   ihave #Hopts' := Hopts
   iunfold apply.backendOptsOk at Hopts'
   icases Hopts' with ⟨#HlgN, -⟩
@@ -548,7 +609,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
   iunfold apply.internalRaftRequestIs at Hirr'
   icases Hirr' with ⟨%Hipn, #FID, ⟨%lHd, #FHd, #HHd⟩, ⟨%lRa, #FRa, #HRa⟩, ⟨%lPu, #FPu, #HPu⟩,
     ⟨%lDe, #FDe, #HDe⟩, ⟨%lTx, #FTx, #HTx⟩, ⟨%lCo, #FCo, #HCo⟩, ⟨%lLG, #FLG, #HLG⟩,
-    ⟨%lLR, #FLR, #HLR⟩, ⟨%lAl, #FAl, #HAl⟩, ⟨%lLC, #FLC, #HLC⟩, ⟨%lAE, #FAE, #HAE⟩,
+    ⟨%lLR, #FLR, #HLR⟩, ⟨%lAl, #FAl, #HAl⟩, ⟨%lLC, #FLC, #HLC⟩, #FLRC, ⟨%lLP, #FLP, #HLP⟩, ⟨%lAE, #FAE, #HAE⟩,
     ⟨%lAD, #FAD, #HAD⟩, ⟨%lAS, #FAS, #HAS⟩, ⟨%lAu, #FAu, #HAu⟩, ⟨%lUA, #FUA, #HUA⟩,
     ⟨%lUD, #FUD, #HUD⟩, ⟨%lUG, #FUG, #HUG⟩, ⟨%lUC, #FUC, #HUC⟩, ⟨%lUGR, #FUGR, #HUGR⟩,
     ⟨%lURR, #FURR, #HURR⟩, ⟨%lUL, #FUL, #HUL⟩, ⟨%lRL, #FRL, #HRL⟩, ⟨%lRA, #FRA, #HRA⟩,
@@ -564,6 +625,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
   ihave %nLR := apply.optReqIs_null _ _ _ (apply.leaseRevokeIs_nn lLR) $$ HLR
   ihave %nAl := apply.optReqIs_null _ _ _ (apply.alarmRequestIs_nn lAl) $$ HAl
   ihave %nLC := apply.optReqIs_null _ _ _ (apply.leaseCheckpointIs_nn lLC) $$ HLC
+  ihave %nLP := apply.optReqIs_null _ _ _ (apply.leasePrimaryIs_nn lLP) $$ HLP
   ihave %nAu := apply.optReqIs_null _ _ _ (apply.authenticateIs_nn lAu) $$ HAu
   ihave %nUG := apply.optReqIs_null _ _ _ (apply.authUserGetIs_nn lUG) $$ HUG
   ihave %nRG := apply.optReqIs_null _ _ _ (apply.authRoleGetIs_nn lRG) $$ HRG
@@ -658,6 +720,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     (try wp_auto)
     ok_path_nil
     iapply HΦ
+    rw [apply.claimNext_false]
+    iframe Hcl Hlr
     iframe HFS Hrv
     ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPre_kvOwn false E _ _ _ log _ Pre Q Post $$ Hkv
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
@@ -674,7 +738,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     isplitl [Hc]
     · simp only [apply.cPost, Bool.false_eq_true, ↓reduceIte]; iexact Hc
     isplitr
-    · ipureintro; simp [apply.kvFloorOk, apply.dispatchStep, apply.chainAfter, hpre]
+    · ipureintro; simp [apply.kvFloorOk, apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, apply.chainAfter, hpre]
     isplitl []
     · iintro %h; cases h
     isplitl []
@@ -684,7 +748,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     · ipureintro; intro h; cases h
     isplitr
     · ipureintro; intro h; cases h
-    simp only [apply.dispatchResult, hpre, Bool.false_eq_true, or_self, ↓reduceIte]
+    simp only [apply.dispatchResult, hpre, Bool.false_eq_true, _root_.or_self, ↓reduceIte]
     ipureintro; trivial
   (try wp_auto)
   ihave #HSp : apply.ciSplit E Pre $$ [HSp]
@@ -697,8 +761,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       (err : GoError) (physc : GoChan) (trace : Loc) (opS : GoString),
       a_ptr ↦ p ∗ r_ptr ↦ r ∗ ar_ptr ↦ «$r0_ptr» ∗ op_ptr ↦ opS ∗ ⌜utf8Valid opS⌝ ∗
       «$r0_ptr» ↦□ Result.mk resp err physc trace ∗ applyErrIs err ∗
-      (apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c (GoInterface.ok ai) ∗
-        apply.revokeOwn E rq ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
+      (apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
+        apply.chainResAny c (GoInterface.ok ai) ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
@@ -706,14 +770,14 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
           E.RO (apply.revokeRest T rq true o (apply.restAfter rq true rs)) ∗
           apply.cPost true Pre Post (o.logAfter log = log ∧ apply.revokeIds rq true o T = T ∧
             apply.revokeRest T rq true o (apply.restAfter rq true rs) = rs) ∗
-          ⌜apply.dispatchStep c rq true log o ∧ apply.chainAfter rq true c c' ∧
+          ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
             apply.kvFloorOk rq true F log o ∧ a' = GoInterface.ok ai ∧ c' = c⌝ ∗
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
           apply.resTrace «$r0_ptr» ∗ L hh ∗
-          ⌜true = true → apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log o⌝ ∗
+          ⌜true = true → apply.kvOutLCl E.authMode cl hh (auth.authInfoM info) ci rq log o⌝ ∗
           ⌜true = true → E.lg = true → apply.leaseExactL T rq log o⌝ ∗
           apply.dispatchResult rq true log skip «$r0_ptr» o))
-    with [a r ar op «$r0» Hres Ha Hkv Htt HL HRO HLt Hrv]
+    with [a r ar op «$r0» Hres Ha Hkv Htt HL HRO HLt Hrv Hcl Hlr]
   · -- Range
     have hl : lRa ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
@@ -752,6 +816,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nPu.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HPu
     have hk : dispatchKind rq = .put := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, hs]
+    have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_kind (by rw [hk]; decide)
+    ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
@@ -771,7 +837,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       iframe HR
       iexists Lm
       isplitr
-      · ipureintro; exact fun ⟨oc, hX, hne⟩ => hwL Lm HLm ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩
+      · ipureintro; exact fun ⟨oc, hX, hne⟩ => hwL Lm hns HLm ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩
       iframe HcpK Hmp
     iunfold apply.kvPostFL at Hpost
     icases Hpost with ⟨%oc, %Hst0, Hans, ⟨%Lk, %Hex, Hkv⟩, Hres, HPP, #Hcls, -⟩
@@ -792,6 +858,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nDe.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HDe
     have hk : dispatchKind rq = .deleteRange := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, hs]
+    have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_kind (by rw [hk]; decide)
+    ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
@@ -811,7 +879,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
           apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hcp
       iframe HR HcpK Hmp
       iexists T; ipureintro
-      exact fun ⟨oc, hX, hne⟩ => hwL T (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩
+      exact fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩
     iunfold apply.kvPostFL at Hpost
     icases Hpost with ⟨%oc, %Hst0, Hans, ⟨%Lk, %Hex, Hkv⟩, Hres, HPP, #Hcls, -⟩
     ihave ⟨%HLk, Hkv, HLt⟩ := apply.kvOwnAt_ltHalf E _ Lk T $$ [$Hkv $HLt]
@@ -830,6 +898,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hl : lTx ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nTx.2 h))
     have hk : dispatchKind rq = .txn := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, hs]
+    have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_kind (by rw [hk]; decide)
+    ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     obtain ⟨hok, hz⟩ := hok
@@ -860,7 +930,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         iexists Lm
         isplitr
         · ipureintro
-          exact ⟨fun ⟨oc, hX, hne⟩ => hwL Lm HLm ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨tw, htw, hX⟩, hne⟩,
+          exact ⟨fun ⟨oc, hX, hne⟩ => hwL Lm hns HLm ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨tw, htw, hX⟩, hne⟩,
             (hok x hs).2.2.1⟩
         iframe HcpK Hmp
       ipureintro; exact htw
@@ -904,91 +974,193 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     iunfold apply.revokeOwn at Hrv
     rw [if_pos hk] at *
     icases Hrv with ⟨Hrdat, #Hrev⟩
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
-    ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
-    ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
-      (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []
-        (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x]) Pre Q Post
-      (fun oc _ hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
-        apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hmp
-    wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
-      [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
-    · iframe HL Htt
-      iunfold apply.revokePreW
+    -- (lease timing S5) the claim check: `LeaseClaimCurrent` asked only of a claimed revocation
+    by_cases hcl : rq.leaseRevokeClaim ≠ W64 0
+    case' pos =>
+      -- (lease timing S5 stage B, the claim tie's ghost) a primary's claimed revocation: `dispatch` asks
+      -- `a.leasePrimary.LeaseClaimCurrent(claim)` (`lpOk`, at the apply thread's claim `cl`) and skips it
+      -- unless the claim is `cl` (`claimSkips`)
+      iunfold apply.lpOk at Hlp
+      icases Hlp with ⟨%li, %Hli, #HLCC, -⟩
+      have hd : decide (rq.leaseRevokeClaim = W64 0) = false := decide_eq_false (fun h => hcl h)
+      simp only [hd, Bool.not_false]
+      wp_auto
+      rw [Hli]
+      wp_auto
+      wp_apply HLCC $$ [$Hcl $Hlr] as %b ⟨%Hb, Hcl, Hlr⟩
+      have hb := Hb hcl
+      cases b
+      · -- skipped: `ErrNotPrimary`, no response, nothing changed (`.rejected .notPrimary`, the claim-aware verdict
+        -- `kvOutLCl`'s, ledger 2026-12-08)
+        have hne : rq.leaseRevokeClaim ≠ cl := fun h => by simp [h] at hb
+        have hsk : apply.claimSkips cl rq true := ⟨rfl, hk, hcl, hne⟩
+        ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
+        icases apply.applyErrVars_notPrimary $$ Hev with ⟨%eP, #HeP, #HeI⟩
+        wp_auto
+        join_ar
+        (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
+        iframe Htt Hrt Hres
+        isplitl [Hrdat]
+        · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
+        isplitl []
+        · iunfold apply.revokeAnsR
+          rw [if_pos ⟨hk, hn⟩]
+          iexists _
+          iframe H0
+          iright
+          isplitr
+          · ipureintro; exact ⟨hcl, by first | rfl | trivial⟩
+          iunfold txn.errVarIs
+          iexists eP
+          iframe HeP
+          ipureintro; rfl
+        iexists (GoInterface.ok ai), c, (Outcome.rejected .notPrimary)
+        simp only [apply.Outcome.logAfter]
+        iframe Ha Hs Hkv
+        isplitl [HLt]
+        · rw [apply.revokeIds_rejected]; iexact HLt
+        isplitl [HRO]
+        · rw [apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all), apply.revokeRest_rejected]
+          iexact HRO
+        isplitl [HPre]
+        · simp only [apply.cPost, ↓reduceIte]
+          iright; iframe HPre; ipureintro
+          exact ⟨by first | rfl | trivial, by rw [apply.revokeIds_rejected],
+            by rw [apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all), apply.revokeRest_rejected]⟩
+        isplitr
+        · ipureintro
+          refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], by first | rfl | trivial,
+            by first | rfl | trivial⟩
+          unfold apply.dispatchStepCl; rw [if_pos hsk]
+        isplitl []
+        · iintro %_; iapply (apply.chainClass_nonKV _ _ _ _ _ (by rw [hk]; rfl))
+        isplitl []
+        · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
+        isplitl [HL]
+        · iexact HL
+        isplitr
+        · ipureintro; intro _; exact apply.kvOutLCl_skip hsk
+        isplitr
+        · ipureintro; intro _ _
+          exact apply.leaseExactL_other T rq log _ (by rw [hk]; decide) (by rw [hk]; decide)
+        simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+        iframe %hn
+        iexists _
+        iframe H0
+        isplitl; rotate_left
+        · iexact HeI
+        simp only [apply.dispatchAnswer, hk]
+        ileft
+        isplitr
+        · ipureintro; exact ⟨by first | rfl | trivial, by first | rfl | trivial⟩
+        iunfold txn.errVarIs
+        iexists eP
+        iframe HeP
+        ipureintro; rfl
+      -- the latest claim: the revocation goes on, as an unclaimed one
+      have hns : ¬ apply.claimSkips cl rq true := fun h => h.2.2.2 (by simpa using hb)
+      ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
+    case' neg =>
+      have hc0 : rq.leaseRevokeClaim = W64 0 := Classical.byContradiction hcl
+      have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_claim0 hc0
+      ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
+      have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
+      simp only [hd, Bool.not_true]
+    all_goals
+      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+      ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
+      ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
+        (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []
+          (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x]) Pre Q Post
+        (fun oc _ hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
+          apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hmp
+      wp_auto
+      wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
+        [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
+      · iframe HL Htt
+        iunfold apply.revokePreW
+        isplitr
+        · ipureintro; exact ⟨hs, hk, hok.2.1, hok.2.2⟩
+        ihave #HcpK := apply.certPreW_mono E c rq log _ _
+          (fun oc h => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, h⟩, fun _ =>
+            apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hcp
+        iframe HR HcpK Hmp
+        iunfold apply.revokeRes
+        iframe
+        iframe #
+        ipureintro
+        exact ⟨hok.1, fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
+      iunfold apply.kvPostFL at Hpost
+      icases Hpost with ⟨%oc, %Hst0, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
+      ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
+      iunfold apply.revokeResAfter at HRa
+      icases HRa with ⟨Hrdat, -, HLt, HRO, Hra⟩
+      have Hst := Hst0.1
+      have HXo : apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log oc := by
+        simp only [apply.kvOutL, hk]; exact ⟨x, hs, Hst0.2.2⟩
+      ihave ⟨Hans, #HeI⟩ := apply.keep_errIs (apply.revokeOutcomeIs_errIs _ _ _) $$ [$Hev $Hans]
+      join_ar
+      (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
+      iframe Htt Hrt Hres
+      isplitl [Hrdat]
+      · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
+      isplitl [Hra]
+      · iunfold apply.revokeAnsR
+        rw [if_pos ⟨hk, hn⟩]
+        iexists _
+        iframe H0
+        ileft; iexact Hra
+      iexists (GoInterface.ok ai), c, oc
+      iframe Ha Hs Hkv HLt HRO
+      isplitl [HPP]
+      · simp only [apply.cPost, ↓reduceIte]
+        icases HPP with (HP | ⟨HP, %hN⟩)
+        · ileft; iexact HP
+        · iright; iframe HP; ipureintro
+          have hra := apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all)
+          obtain ⟨h1, h2, h3⟩ := hN
+          rw [hra] at h3 ⊢
+          exact ⟨h1, h2, h3⟩
       isplitr
-      · ipureintro; exact ⟨hs, hk, hok.2.1, hok.2.2⟩
-      ihave #HcpK := apply.certPreW_mono E c rq log _ _
-        (fun oc h => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, h⟩, fun _ =>
-          apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hcp
-      iframe HR HcpK Hmp
-      iunfold apply.revokeRes
-      iframe
-      iframe #
-      ipureintro
-      exact ⟨hok.1, fun ⟨oc, hX, hne⟩ => hwL T (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
-    iunfold apply.kvPostFL at Hpost
-    icases Hpost with ⟨%oc, %Hst0, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
-    ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
-    iunfold apply.revokeResAfter at HRa
-    icases HRa with ⟨Hrdat, -, HLt, HRO, Hra⟩
-    have Hst := Hst0.1
-    have HXo : apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log oc := by
-      simp only [apply.kvOutL, hk]; exact ⟨x, hs, Hst0.2.2⟩
-    ihave ⟨Hans, #HeI⟩ := apply.keep_errIs (apply.revokeOutcomeIs_errIs _ _ _) $$ [$Hev $Hans]
-    join_ar
-    (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
-    iframe Htt Hrt Hres
-    isplitl [Hrdat]
-    · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
-    isplitl [Hra]
-    · iunfold apply.revokeAnsR
-      rw [if_pos ⟨hk, hn⟩]
+      · ipureintro
+        refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩
+        refine apply.dispatchStepCl_of hns ?_
+        simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
+          Bool.false_eq_true, _root_.or_self, ↓reduceIte]
+        exact Hst
+      isplitl []
+      · iintro %_; iexact Hcls
+      isplitl []
+      · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
+      isplitl [HL]
+      · iexact HL
+      isplitr
+      · ipureintro; intro _; exact apply.kvOutLCl_of hns HXo
+      isplitr
+      · ipureintro; intro _ _
+        exact apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)
+      simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+      iframe %hn
       iexists _
       iframe H0
-      iexact Hra
-    iexists (GoInterface.ok ai), c, oc
-    iframe Ha Hs Hkv HLt HRO
-    isplitl [HPP]
-    · simp only [apply.cPost, ↓reduceIte]
-      icases HPP with (HP | ⟨HP, %hN⟩)
-      · ileft; iexact HP
-      · iright; iframe HP; ipureintro
-        have hra := apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all)
-        obtain ⟨h1, h2, h3⟩ := hN
-        rw [hra] at h3 ⊢
-        exact ⟨h1, h2, h3⟩
-    isplitr
-    · ipureintro
-      refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩
-      simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
-        Bool.false_eq_true, _root_.or_self, ↓reduceIte]
-      exact Hst
-    isplitl []
-    · iintro %_; iexact Hcls
-    isplitl []
-    · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
-    isplitl [HL]
-    · iexact HL
-    isplitr
-    · ipureintro; intro _; exact HXo
-    isplitr
-    · ipureintro; intro _ _
-      exact apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)
-    simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
-    iframe %hn
-    iexists _
-    iframe H0
-    isplitl; rotate_left
-    · iexact HeI
-    simp only [apply.dispatchAnswer, hk]
-    iexists resp; iframe Hans; ipureintro; rfl
+      isplitl; rotate_left
+      · iexact HeI
+      simp only [apply.dispatchAnswer, hk]
+      iright; iexists resp; iframe Hans; ipureintro; rfl
   have zLeaseRevoke : rq.leaseRevoke = none := nLR.1 (by simpa using Hif)
+  wp_if_destruct
+  · -- LeasePrimary: not a KV kind (`authKVKind`), excluded by the premise
+    have hl : lLP ≠ null := by simpa using Hif
+    obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLP.2 h))
+    have hk : dispatchKind rq = .leasePrimary := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, hs]
+    exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
+  have zLeasePrimary : rq.leasePrimary = none := nLP.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeaseCheckpoint
     have hl : lLC ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLC.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HLC
-    have hk : dispatchKind rq = .leaseCheckpoint := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, hs]
+    have hk : dispatchKind rq = .leaseCheckpoint := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zLeaseCheckpoint : rq.leaseCheckpoint = none := nLC.1 (by simpa using Hif)
   wp_if_destruct
@@ -996,7 +1168,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hl : lAl ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nAl.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HAl
-    have hk : dispatchKind rq = .alarm := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, hs]
+    have hk : dispatchKind rq = .alarm := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAlarm : rq.alarm = none := nAl.1 (by simpa using Hif)
   wp_if_destruct
@@ -1004,7 +1176,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hl : lAu ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nAu.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HAu
-    have hk : dispatchKind rq = .authenticate := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, hs]
+    have hk : dispatchKind rq = .authenticate := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthenticate : rq.authenticate = none := nAu.1 (by simpa using Hif)
   wp_if_destruct
@@ -1014,7 +1186,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       cases h : rq.authEnable
       · exact absurd (nAE.2 h) hl
       · rfl
-    have hk : dispatchKind rq = .authEnable := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, hs]
+    have hk : dispatchKind rq = .authEnable := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthEnable : rq.authEnable = false := nAE.1 (by simpa using Hif)
   wp_if_destruct
@@ -1024,7 +1196,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       cases h : rq.authDisable
       · exact absurd (nAD.2 h) hl
       · rfl
-    have hk : dispatchKind rq = .authDisable := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, hs]
+    have hk : dispatchKind rq = .authDisable := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthDisable : rq.authDisable = false := nAD.1 (by simpa using Hif)
   wp_if_destruct
@@ -1034,7 +1206,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       cases h : rq.authStatus
       · exact absurd (nAS.2 h) hl
       · rfl
-    have hk : dispatchKind rq = .authStatus := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, hs]
+    have hk : dispatchKind rq = .authStatus := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthStatus : rq.authStatus = false := nAS.1 (by simpa using Hif)
   wp_if_destruct
@@ -1042,28 +1214,28 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hl : lUA ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nUA.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HUA
-    have hk : dispatchKind rq = .authUserAdd := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, hs]
+    have hk : dispatchKind rq = .authUserAdd := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthUserAdd : rq.authUserAdd = none := nUA.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthUserDelete (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lUD ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nUD.2 h))
-    have hk : dispatchKind rq = .authUserDelete := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, hs]
+    have hk : dispatchKind rq = .authUserDelete := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthUserDelete : rq.authUserDelete = none := nUD.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthUserChangePassword (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lUC ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nUC.2 h))
-    have hk : dispatchKind rq = .authUserChangePassword := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, hs]
+    have hk : dispatchKind rq = .authUserChangePassword := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthUserChangePassword : rq.authUserChangePassword = none := nUC.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthUserGrantRole (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lUGR ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nUGR.2 h))
-    have hk : dispatchKind rq = .authUserGrantRole := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, hs]
+    have hk : dispatchKind rq = .authUserGrantRole := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthUserGrantRole : rq.authUserGrantRole = none := nUGR.1 (by simpa using Hif)
   wp_if_destruct
@@ -1071,14 +1243,14 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hl : lUG ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nUG.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HUG
-    have hk : dispatchKind rq = .authUserGet := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, hs]
+    have hk : dispatchKind rq = .authUserGet := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthUserGet : rq.authUserGet = none := nUG.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthUserRevokeRole (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lURR ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nURR.2 h))
-    have hk : dispatchKind rq = .authUserRevokeRole := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, hs]
+    have hk : dispatchKind rq = .authUserRevokeRole := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthUserRevokeRole : rq.authUserRevokeRole = none := nURR.1 (by simpa using Hif)
   wp_if_destruct
@@ -1086,14 +1258,14 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hl : lRA ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRA.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HRA
-    have hk : dispatchKind rq = .authRoleAdd := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, hs]
+    have hk : dispatchKind rq = .authRoleAdd := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthRoleAdd : rq.authRoleAdd = none := nRA.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthRoleGrantPermission (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lRGP ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRGP.2 h))
-    have hk : dispatchKind rq = .authRoleGrantPermission := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, hs]
+    have hk : dispatchKind rq = .authRoleGrantPermission := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthRoleGrantPermission : rq.authRoleGrantPermission = none := nRGP.1 (by simpa using Hif)
   wp_if_destruct
@@ -1101,21 +1273,21 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hl : lRG ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRG.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HRG
-    have hk : dispatchKind rq = .authRoleGet := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, hs]
+    have hk : dispatchKind rq = .authRoleGet := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthRoleGet : rq.authRoleGet = none := nRG.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthRoleRevokePermission (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lRRP ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRRP.2 h))
-    have hk : dispatchKind rq = .authRoleRevokePermission := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, hs]
+    have hk : dispatchKind rq = .authRoleRevokePermission := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthRoleRevokePermission : rq.authRoleRevokePermission = none := nRRP.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthRoleDelete (D22, 2026-10-23: not admitted, `rqOk`)
     have hl : lRD ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRD.2 h))
-    have hk : dispatchKind rq = .authRoleDelete := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, hs]
+    have hk : dispatchKind rq = .authRoleDelete := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthRoleDelete : rq.authRoleDelete = none := nRD.1 (by simpa using Hif)
   wp_if_destruct
@@ -1125,7 +1297,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       cases h : rq.authUserList
       · exact absurd (nUL.2 h) hl
       · rfl
-    have hk : dispatchKind rq = .authUserList := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, zAuthRoleDelete, hs]
+    have hk : dispatchKind rq = .authUserList := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, zAuthRoleDelete, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthUserList : rq.authUserList = false := nUL.1 (by simpa using Hif)
   wp_if_destruct
@@ -1135,17 +1307,17 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       cases h : rq.authRoleList
       · exact absurd (nRL.2 h) hl
       · rfl
-    have hk : dispatchKind rq = .authRoleList := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, zAuthRoleDelete, zAuthUserList, hs]
+    have hk : dispatchKind rq = .authRoleList := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, zAuthRoleDelete, zAuthUserList, hs]
     exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zAuthRoleList : rq.authRoleList = false := nRL.1 (by simpa using Hif)
   -- `default`: `lg.Panic`: no field set, ruled out by the premise `dispatchOk`
   exfalso
-  exact Hok.2.1 (by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, zAuthRoleDelete, zAuthUserList, zAuthRoleList])
+  exact Hok.2.1 (by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, zAuthStatus, zAuthUserAdd, zAuthUserDelete, zAuthUserChangePassword, zAuthUserGrantRole, zAuthUserGet, zAuthUserRevokeRole, zAuthRoleAdd, zAuthRoleGrantPermission, zAuthRoleGet, zAuthRoleRevokePermission, zAuthRoleDelete, zAuthUserList, zAuthRoleList])
   -- after the join: `return ar` and the deferred metrics
   iintro Hj
   imod Hj with ⟨%resp, %err, %physc, %trace, %opS, a, r, ar, op, %Hop, #H0, #HeI, Hpost⟩
   -- (#81 F1) the reply lent to the warnings (`apply.warnLend_ans`), and back
-  icases Hpost with ⟨Hq1, Hq2, Hq3, Hq4, Hrv, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12,
+  icases Hpost with ⟨Hqc, Hql, Hq1, Hq2, Hq3, Hq4, Hrv, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12,
     Hq13, Hq14, Hq15, Hq16, Hdr⟩
   icases apply.warnLend_ans hWL E rq log skip «$r0_ptr» o _
       (apply.warnKind_of_kv _ (apply.authKVKind_cases _ Hkk)) $$ [$H0 $Hrv $Hdr]
@@ -1157,7 +1329,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     ihave ⟨Hrv, Hdr⟩ := Hbw $$ HPw
     iapply HΦ
     iframe HFS
-    iframe Hq1 Hq2 Hq3 Hq4 Hrv
+    iframe Hqc Hql Hq1 Hq2 Hq3 Hq4 Hrv
     iexists a', c', o
     iframe
 

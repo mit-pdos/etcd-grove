@@ -44,6 +44,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
+public import Proof.go_etcd_io.etcd.server.v3.config.LeaseWindow
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPair
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.HooksBackend
@@ -56,6 +57,7 @@ public import Spec.go_uber_org.zap.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.TransportFull
 public import Perennial.Ghost.GhostMap
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs
+public import Proof.go_etcd_io.etcd.server.v3.config.UrlsSorted
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerUrls
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
@@ -65,6 +67,7 @@ public import Code.net.http
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RaftNodeApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCfgApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs
@@ -288,13 +291,14 @@ theorem replicate_sep (P Q : IProp GF) (n : Nat) :
       [∗list] _x ∈ List.replicate n (), iprop(P ∗ Q) :=
   BigSepL.bigSepL_sep_eqv.2
 
-/-- A cluster member (`*membership.Member`), read-only, its peer URLs parsing (unit N4,
-2026-10-17: `membership.peerURLsOk`, the transport's `AddRemote` panics otherwise) and (D21 M2,
-2026-10-19) the directory's for its id (`dir`: the URLs serve that member). -/
+/-- A cluster member (`*membership.Member`), read-only, its peer URLs (D21 M2, 2026-10-19) the
+directory's for its id (`dir`: the URLs serve that member). (Unit N4, 2026-10-17, until 2026-12-11: also
+that they parse, the opaque `membership.peerURLsOk`, false for a host without a port and used by no proof;
+ledger "`membership.peerURLsOk` …".) -/
 def memberRO (dir : w64 → List GoString) (m : Loc) : IProp GF :=
   iprop(⌜m ≠ null⌝ ∗ ∃ (v : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member)
       (us : List GoString), m ↦□ v ∗ v.RaftAttributes'.PeerURLs' ↦*□ us ∗
-    ⌜membership.peerURLsOk us ∧ us = dir v.ID'⌝)
+    ⌜us = dir v.ID'⌝)
 
 instance memberRO_persistent (dir : w64 → List GoString) (m : Loc) :
     Persistent (memberRO (GF := GF) dir m) := by
@@ -341,13 +345,20 @@ only that case (with `EmptyCN` and a certificate, Go's `ClientConfig` can panic:
 2026-11-25, approved by coordinator-E on #34: the WAL's fsync on, `UnsafeNoFsync = false`: at `true`
 `bootstrapNewWAL` calls `SetUnsafeNoFsync`, and the open WAL `bootOk`'s `Hwal` promises, whose `Sync`s
 fsync, is not Go's; until then the contracts covered it, false of Go there; ledger 2026-11-25
-"`bootCfgOk`: `UnsafeNoFsync` off".) -/
+"`bootCfgOk`: `UnsafeNoFsync` off".) (Lease timing S5 stage B, 2026-12-06, ledger "`bootCfgOk`: the
+lessor's handover slack") And a `LeasePromoteExtension` whose window's half is positive
+(`config.leaseExtOk`: `≤ 0`, the default, or `≥ 3`ns): `Start`'s `leasePrimaryLoop` ticks every `δ/2`
+and `time.NewTicker` panics on a non-positive period (`nonissues/etcd-lease-primary-ticker-tiny-extension.md`);
+since r40 (2026-12-09, coordinator-E #84 7559695191) also at most `config.leaseDMax` when set, the extension the
+lessor's `Promote` covers. (r40's raft-clock bounds, `0 < TickMs ≤ 2^20`, `ElectionTicks ≤ 2^19`, were here
+briefly on 2026-12-09; the lessor's minimum TTL is `lease.minTTLCfg`'s, beside `raftNode.bootCfg`.) -/
 def bootCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   storage.openMmapOk cfg ∧
     0 < sint.Z (storage.openLimit cfg) ∧ sint.Z (storage.openLimit cfg) ≤ 2 ^ 57 ∧
     cfg.BootstrapDefragThresholdMegabytes' = W64 0 ∧
     1 < sint.Z cfg.ElectionTicks' ∧
-    transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false
+    transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false ∧
+    config.leaseExtOk cfg.LeasePromoteExtension'
 
 /-- **The bootstrapped record `b`** (see the file header) of the configuration `cfg` for this node `id` of the cluster with
 raft's names `γ` and the bootstrap log `bootLog`, the backend's write-back budget `N + 7` (D14g,
@@ -366,7 +377,8 @@ and code's half of the snapshot and data directories' claims (`Hsdo`, `Hsfree`, 
 def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none) : IProp GF :=
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -489,12 +501,10 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- deployment fact): `Members()` returns members whose peer URLs are the directory's;
     -- (2026-10-24, rafthttp stage 6d) raft's peers, in order (both sorted by id: `Members()`'s
     -- `MembersByID`, `bootstrapRaftFromCluster`'s peers from `MemberIDs()`)
-    "#Hmembers" ∷ □ (∀ Φ : val → IProp GF,
-      (∀ (sl : GoSlice) (ms : List (Loc × w64)), ⌜ms.map Prod.snd = ps⌝ -∗
-        sl ↦* ms.map Prod.fst -∗ ([∗list] p ∈ ms, memberDirIs dir p.1 p.2) -∗ Φ #sl) -∗
-      WP (App (Val (bc.cl' @!! go.GoType.PointerType
-        go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Members"))
-        (Val #())) {{ Φ }}) ∗
+    -- (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …": until then the persistent
+    -- `Members()` contract, false once the members change) the members `bootstrap` made (`Hmem`'s) the
+    -- directory's, `ps` in order (`membersDirOk`; `Members()` of them: `members_wp_dir`)
+    "#Hmembers" ∷ ⌜membersDirOk (memBoot γ.boot) ps dir⌝ ∗
     -- the cluster's apply contract (unit N4, 2026-10-17) at the backend's batch lock and any frozen
     -- hook (its writes: one write-back each, `membershipBackend`'s `LockInsideApply`/`Unlock`, as the
     -- stores', D14f); (D22, 2026-10-23: the backend over every bucket) its writes' effect on the
@@ -565,9 +575,9 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
           -- (keepfix (c), R1e) the server's meta-keys resource with the raft-term key
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     -- the backend of the real instance, with the server's hooks (2026-11-01, J8a-1, approved: and
@@ -610,9 +620,12 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (hNS H3) at the tag `t` (`newPostKM`; `newPostK` is the tag `none`'s, `backend.newPostK_eq`)
     "Hnew" ∷ (match t with
       | none => backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D
       | some _ => backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D t) ∗
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t) ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at no claim (a new
+    -- cluster's backend: an empty `Meta` bucket; the batch lock's half is `metaTMR`'s row)
+    "Hck" ∷ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
     -- protocol's initial ones: the consistent index and term stored in `D`'s `Meta` bucket are
     -- `γA.m0` (what `HmetaB`'s reads return and `batchLockInv γA`'s mirror starts at; a restart's
@@ -711,10 +724,15 @@ def bootCfgFresh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
 
 /-- **The configuration's URLs, read-only** (persistent; D19r (F)): what `bootstrap` reads of the
 configuration beyond its scalar fields (`VerifyBootstrap`, `NewClusterFromURLsMap`, the member's
-id from its peer URLs and the cluster token). -/
+id from its peer URLs and the cluster token). (pending-callees, 2026-12-11, ledger "advertiseMatchesCluster: the
+in-place sort"; I-B) Each entry of the initial cluster in `URL.String()` order (`config.urlsSorted`): `VerifyBootstrap`'s
+`advertiseMatchesCluster` sorts the configuration's own entry in place (`config.go:263`), which stores nothing on a
+sorted list, so the slices stay read-only; etcd's `types.NewURLs` sorts every entry (`types/urls.go:56`), and each
+deployment here gives a member one URL (`config.urlsSorted_of_length_le_one`). -/
 def bootCfgRO (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) : IProp GF :=
   iprop(cfg.PeerURLs' ↦*□ U.peer ∗ cfg.ClientURLs' ↦*□ U.client ∗
-    cfg.InitialPeerURLsMap' ↦$□ U.initMap ∗ [∗map] k ↦ sl ∈ U.initMap, sl ↦*□ U.initURLs k)
+    cfg.InitialPeerURLsMap' ↦$□ U.initMap ∗ ([∗map] k ↦ sl ∈ U.initMap, sl ↦*□ U.initURLs k) ∗
+    ⌜∀ k, (U.initMap.lookup k).isSome → config.urlsSorted (U.initURLs k)⌝)
 
 instance bootCfgRO_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) : Persistent (bootCfgRO (GF := GF) cfg U) := by

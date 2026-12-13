@@ -49,6 +49,10 @@ own names `Γ.au mid`/`Γ.ls mid`, which `Serve_dist`'s auth-on premise (`member
 resources, and an error arm that claims nothing (an invalid or expired token, a token another member has not yet
 applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
 
+**The source's auth-off conjunct** (#90, ledger 2026-12-08; #84 7581831110: `etc/dist-axiom-diff-allow.txt`) the source
+has, and this copy has not: `client_lease_grant_on`'s `□ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv)`. The sources' auth-off conjunct is `⌜false⌝ → _` on the dist copies' domain
+(`Γ.auth = true`, from `Serve_dist`'s auth-on premise), so each copy is no stronger than its source where it applies.
+
 **Reviews** (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: NEEDS-FIX; F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). Unchanged since (`f7-changed-since-review.md`).
 
 Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not

@@ -125,7 +125,7 @@ theorem kvRevLb_of_srvRevLb (γ : ServerRaftNames) (γk : KVNames) (Ev : apply.A
   ihave ⟨%A, #HA, %HAr⟩ := kvCert_of_srvRevLb γ γk Ev hNx r $$ Hlb
   imod (srvReqLogLb_of_rlogLb γ E hE3 A) $$ Hrl HA with ⟨%L₀, #HL0, %Heqv⟩
   iunfold kvInvOff at Hkv
-  icases Hkv with ⟨#Hkv, #HkvSh⟩
+  icases Hkv with ⟨#Hkv, #HkvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hkv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩

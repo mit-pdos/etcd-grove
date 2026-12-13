@@ -172,7 +172,7 @@ the record's status/commands/deps (`hi`), a new record past NONE, `startPhase1`,
 macro "nr_close" : tactic => `(tactic| first
   | exact hb
   | exact NR_setInst (hb.toNRx _) (fun hs => hi hs)
-  | exact startPhase1_NR (NRx_setInst (hb.toNRx _)) _ _ _ _ _
+  | with_reducible exact startPhase1_NR (NRx_setInst (hb.toNRx _)) _ _ _ _ _
   | exact nackBranch_NR hb hi _ _
   | (apply NR_upd_inst
      · (try simp only [updateConflicts_inst', updateCommitted_inst']); (try rfl)

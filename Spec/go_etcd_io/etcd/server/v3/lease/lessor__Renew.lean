@@ -33,8 +33,12 @@ the lease's `expiryMu`, whose reader slots `isLeaseObj`'s level-0 pool lends for
 lessor's slot is given back), which it returns: a TTL and
 `nil`, or `ErrNotPrimary` (not the primary, or demoted or stopped while waiting for an expired
 lease's revocation, or the checkpointer's refusal) or `ErrLeaseNotFound` (no lease of `id`, or it
-was revoked while waiting). Nothing is stated of the TTL or of the lease's new expiry, which the
-model does not track.
+was revoked while waiting). (#90 pg49, S8b: `notes/lease-promise-ghost-s78.md` §2.3, ledger "2026-12-11 pg46 (S8b)")
+On `nil`, under S3 (`xS3`), the renewal's mint: a refresh's token `x` of an epoch `ε` at least the caller's lower
+bound `c` (`epochLb γl c`), with the returned TTL, (#90 pg76, ledger pg53 (B)) the lessor's TTL record of the lease at
+it (`lease.ttlRec`), the live-set witness `lessorWv γl k [id] ε` of the lease alone (#90 pg81, ledger pg80 (A))
+(at any window `k`), and, if the caller gave a send time `τ0` real time has reached (`realTimeLbX
+oτ0`), the promise `promiseUntilK τ0 ttl` within the token's bound `x.E` (the refresh reads the clock after `τ0`).
 
 **What the proof uses** (the contract's reasons, 2026-11-01, now the proof's steps). `Renew` touches only what `le.mu` guards (`lessorMu`): under `le.mu`'s read
 lock it reads the lease map, `remainingTTL` and `demotec`; outside it, `l.expired()` reads the
@@ -61,12 +65,15 @@ server's reader slots, among them `srvLeadTimeReader s ∗ E.RD` of the level-2 
 request the proposers' workload does not admit (`apply.rqOk`, D14h); a change that turns the
 feature on must give the checkpointer a contract and revisit this one. -/
 abbrev lease.lessor.Renew.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (id : w64),
+  ∀ (lp : Loc) (γl : GName) (id : w64) (oτ0 : Option Nat) (c : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
-      lessorRdPool γl ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
+      lessorRdPool γl ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ realTimeLbX oτ0 ∗ epochLb γl c }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Renew")) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); levelTok lessorLvl ∗
-      (⌜err = GoInterface.nil⌝ ∨
+      ((⌜err = GoInterface.nil⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+          renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
+          lease.ttlRec γl id (sint.Z ttl) ∗
+          (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) ∨
       (∃ e : GoInterfaceOk, globalAddr ErrNotPrimary ↦□ GoInterface.ok e ∗
         ⌜err = GoInterface.ok e⌝) ∨
       (∃ e : GoInterfaceOk, globalAddr ErrLeaseNotFound ↦□ GoInterface.ok e ∗

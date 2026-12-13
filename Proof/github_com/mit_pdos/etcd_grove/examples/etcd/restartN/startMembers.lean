@@ -219,7 +219,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
       wp_apply (wp_build N xj.1.Name' xj.1.Peer' xj.1.Client' sl pm lg M
           (iuOf (xs.map (·.1))) (urlsN (xs.map (·.1)) xj.1) ps bootLog ctxs dir xj.2.id xj.2.γ
           xj.2.ρ xj.2.E Φs γn (peersFree (xs.map (·.1))) HwbN h1 h2 h3 Hbl h4 Hγnd Hdok h5 Hbc
-          ⟨rfl, rfl, Hdom, rfl⟩ (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hbuq Hdbo)
+          ⟨rfl, rfl, Hdom, rfl⟩ (fun k _ => etcdstart.iuOf_sorted _ k) (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hbuq Hdbo)
         $$ [Hfree Htok Hmb Hfr] as %s %err ⟨Hfree, Hr⟩
       · iframe; iframe #
       icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, #Hdd, #Hret⟩)

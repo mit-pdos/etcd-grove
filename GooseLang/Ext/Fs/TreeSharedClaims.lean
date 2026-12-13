@@ -759,7 +759,7 @@ theorem osPathS_root' (R : Roots) (r : GoString) (j0 : Ino) (dq : DFrac) (hr : (
   iexists r, j0, []
   rw [osSpine_nil]
   isplitl [] <;> ipureintro
-  · exact ⟨hcoh.1, hr, by simp, by simp [joinPath]⟩
+  · exact ⟨hcoh.1.1, hr, by simp, by simp [joinPath]⟩
   · rfl
 
 end laws

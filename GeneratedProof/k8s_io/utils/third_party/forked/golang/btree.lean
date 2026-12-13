@@ -27,49 +27,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.utils.third_party.forked.golang.btree.Assumptions]
 
-noncomputable instance FreeList_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.FreeList T') where
+noncomputable instance FreeList_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "mu" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"mu" l) v.mu' dq ∗
-    "freelist" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"freelist" l) v.freelist' dq ∗
+    "mu" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"mu" l) v.mu' dq ∗
+    "freelist" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"freelist" l) v.freelist' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance FreeList_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.FreeList T') (k8s_io.utils.third_party.forked.golang.btree.FreeList.underlying T) := by
+noncomputable instance FreeList_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») (k8s_io.utils.third_party.forked.golang.btree.FreeList.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance FreeList_access_load_mu {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.FreeList T')) (dq : DFrac) :
+noncomputable instance FreeList_access_load_mu {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"mu" l) v.mu' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"mu" l) v.mu' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance FreeList_access_store_mu {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.FreeList T')) (mu' : _root_.Perennial.sync.Mutex) :
+noncomputable instance FreeList_access_store_mu {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'»)) (mu' : _root_.Perennial.sync.Mutex) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"mu" l) v.mu' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"mu" l) mu' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : (k8s_io.utils.third_party.forked.golang.btree.FreeList T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance FreeList_access_load_freelist {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.FreeList T')) (dq : DFrac) :
+noncomputable instance FreeList_access_load_freelist {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"freelist" l) v.freelist' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"freelist" l) v.freelist' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"freelist" l) v.freelist' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"freelist" l) v.freelist' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance FreeList_access_store_freelist {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.FreeList T')) (freelist' : GoSlice) :
+noncomputable instance FreeList_access_store_freelist {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'»)) (freelist' : GoSlice) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"freelist" l) v.freelist' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList T') go!"freelist" l) freelist' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with freelist' := freelist' } : (k8s_io.utils.third_party.forked.golang.btree.FreeList T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"freelist" l) v.freelist' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'») go!"freelist" l) freelist' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with freelist' := freelist' } : (k8s_io.utils.third_party.forked.golang.btree.FreeList «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -84,66 +84,66 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.utils.third_party.forked.golang.btree.Assumptions]
 
-noncomputable instance node_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.node T') where
+noncomputable instance node_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "items" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"items" l) v.items' dq ∗
-    "children" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"children" l) v.children' dq ∗
-    "cow" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"cow" l) v.cow' dq ∗
+    "items" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"items" l) v.items' dq ∗
+    "children" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"children" l) v.children' dq ∗
+    "cow" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"cow" l) v.cow' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance node_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.node T') (k8s_io.utils.third_party.forked.golang.btree.node.underlying T) := by
+noncomputable instance node_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») (k8s_io.utils.third_party.forked.golang.btree.node.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance node_access_load_items {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node T')) (dq : DFrac) :
+noncomputable instance node_access_load_items {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"items" l) v.items' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"items" l) v.items' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"items" l) v.items' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"items" l) v.items' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance node_access_store_items {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node T')) (items' : (k8s_io.utils.third_party.forked.golang.btree.items T')) :
+noncomputable instance node_access_store_items {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (items' : (k8s_io.utils.third_party.forked.golang.btree.items «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"items" l) v.items' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"items" l) items' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with items' := items' } : (k8s_io.utils.third_party.forked.golang.btree.node T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"items" l) v.items' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"items" l) items' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with items' := items' } : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance node_access_load_children {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node T')) (dq : DFrac) :
+noncomputable instance node_access_load_children {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"children" l) v.children' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"children" l) v.children' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"children" l) v.children' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"children" l) v.children' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance node_access_store_children {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node T')) (children' : (k8s_io.utils.third_party.forked.golang.btree.items Loc)) :
+noncomputable instance node_access_store_children {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (children' : (k8s_io.utils.third_party.forked.golang.btree.items Loc)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"children" l) v.children' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"children" l) children' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with children' := children' } : (k8s_io.utils.third_party.forked.golang.btree.node T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"children" l) v.children' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"children" l) children' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with children' := children' } : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance node_access_load_cow {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node T')) (dq : DFrac) :
+noncomputable instance node_access_load_cow {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"cow" l) v.cow' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"cow" l) v.cow' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"cow" l) v.cow' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"cow" l) v.cow' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance node_access_store_cow {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node T')) (cow' : Loc) :
+noncomputable instance node_access_store_cow {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (cow' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"cow" l) v.cow' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node T') go!"cow" l) cow' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cow' := cow' } : (k8s_io.utils.third_party.forked.golang.btree.node T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"cow" l) v.cow' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'») go!"cow" l) cow' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cow' := cow' } : (k8s_io.utils.third_party.forked.golang.btree.node «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -158,49 +158,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.utils.third_party.forked.golang.btree.Assumptions]
 
-noncomputable instance optionalItem_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') where
+noncomputable instance optionalItem_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "item" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"item" l) v.item' dq ∗
-    "valid" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"valid" l) v.valid' dq ∗
+    "item" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"item" l) v.item' dq ∗
+    "valid" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"valid" l) v.valid' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance optionalItem_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') (k8s_io.utils.third_party.forked.golang.btree.optionalItem.underlying T) := by
+noncomputable instance optionalItem_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») (k8s_io.utils.third_party.forked.golang.btree.optionalItem.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance optionalItem_access_load_item {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.optionalItem T')) (dq : DFrac) :
+noncomputable instance optionalItem_access_load_item {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"item" l) v.item' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"item" l) v.item' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"item" l) v.item' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"item" l) v.item' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance optionalItem_access_store_item {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.optionalItem T')) (item' : T') :
+noncomputable instance optionalItem_access_store_item {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'»)) (item' : «T#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"item" l) v.item' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"item" l) item' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with item' := item' } : (k8s_io.utils.third_party.forked.golang.btree.optionalItem T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"item" l) v.item' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"item" l) item' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with item' := item' } : (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance optionalItem_access_load_valid {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.optionalItem T')) (dq : DFrac) :
+noncomputable instance optionalItem_access_load_valid {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"valid" l) v.valid' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"valid" l) v.valid' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"valid" l) v.valid' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"valid" l) v.valid' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance optionalItem_access_store_valid {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.optionalItem T')) (valid' : Bool) :
+noncomputable instance optionalItem_access_store_valid {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'»)) (valid' : Bool) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"valid" l) v.valid' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem T') go!"valid" l) valid' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with valid' := valid' } : (k8s_io.utils.third_party.forked.golang.btree.optionalItem T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"valid" l) v.valid' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'») go!"valid" l) valid' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with valid' := valid' } : (k8s_io.utils.third_party.forked.golang.btree.optionalItem «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -215,83 +215,83 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.utils.third_party.forked.golang.btree.Assumptions]
 
-noncomputable instance BTree_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.BTree T') where
+noncomputable instance BTree_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "degree" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"degree" l) v.degree' dq ∗
-    "length" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"length" l) v.length' dq ∗
-    "root" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"root" l) v.root' dq ∗
-    "cow" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"cow" l) v.cow' dq ∗
+    "degree" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"degree" l) v.degree' dq ∗
+    "length" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"length" l) v.length' dq ∗
+    "root" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"root" l) v.root' dq ∗
+    "cow" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"cow" l) v.cow' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance BTree_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.BTree T') (k8s_io.utils.third_party.forked.golang.btree.BTree.underlying T) := by
+noncomputable instance BTree_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») (k8s_io.utils.third_party.forked.golang.btree.BTree.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance BTree_access_load_degree {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (dq : DFrac) :
+noncomputable instance BTree_access_load_degree {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"degree" l) v.degree' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"degree" l) v.degree' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"degree" l) v.degree' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"degree" l) v.degree' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance BTree_access_store_degree {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (degree' : w64) :
+noncomputable instance BTree_access_store_degree {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (degree' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"degree" l) v.degree' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"degree" l) degree' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with degree' := degree' } : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"degree" l) v.degree' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"degree" l) degree' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with degree' := degree' } : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance BTree_access_load_length {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (dq : DFrac) :
+noncomputable instance BTree_access_load_length {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"length" l) v.length' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"length" l) v.length' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"length" l) v.length' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"length" l) v.length' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance BTree_access_store_length {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (length' : w64) :
+noncomputable instance BTree_access_store_length {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (length' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"length" l) v.length' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"length" l) length' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with length' := length' } : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"length" l) v.length' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"length" l) length' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with length' := length' } : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance BTree_access_load_root {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (dq : DFrac) :
+noncomputable instance BTree_access_load_root {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"root" l) v.root' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"root" l) v.root' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"root" l) v.root' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"root" l) v.root' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance BTree_access_store_root {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (root' : Loc) :
+noncomputable instance BTree_access_store_root {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (root' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"root" l) v.root' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"root" l) root' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with root' := root' } : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"root" l) v.root' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"root" l) root' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with root' := root' } : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance BTree_access_load_cow {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (dq : DFrac) :
+noncomputable instance BTree_access_load_cow {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"cow" l) v.cow' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"cow" l) v.cow' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"cow" l) v.cow' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"cow" l) v.cow' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance BTree_access_store_cow {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (cow' : Loc) :
+noncomputable instance BTree_access_store_cow {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (cow' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"cow" l) v.cow' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree T') go!"cow" l) cow' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cow' := cow' } : (k8s_io.utils.third_party.forked.golang.btree.BTree T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"cow" l) v.cow' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'») go!"cow" l) cow' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cow' := cow' } : (k8s_io.utils.third_party.forked.golang.btree.BTree «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -306,49 +306,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.utils.third_party.forked.golang.btree.Assumptions]
 
-noncomputable instance copyOnWriteContext_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') where
+noncomputable instance copyOnWriteContext_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "freelist" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"freelist" l) v.freelist' dq ∗
-    "less" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"less" l) v.less' dq ∗
+    "freelist" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"freelist" l) v.freelist' dq ∗
+    "less" ∷ typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"less" l) v.less' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance copyOnWriteContext_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext.underlying T) := by
+noncomputable instance copyOnWriteContext_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance copyOnWriteContext_access_load_freelist {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T')) (dq : DFrac) :
+noncomputable instance copyOnWriteContext_access_load_freelist {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"freelist" l) v.freelist' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"freelist" l) v.freelist' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"freelist" l) v.freelist' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"freelist" l) v.freelist' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance copyOnWriteContext_access_store_freelist {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T')) (freelist' : Loc) :
+noncomputable instance copyOnWriteContext_access_store_freelist {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'»)) (freelist' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"freelist" l) v.freelist' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"freelist" l) freelist' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with freelist' := freelist' } : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"freelist" l) v.freelist' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"freelist" l) freelist' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with freelist' := freelist' } : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance copyOnWriteContext_access_load_less {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T')) (dq : DFrac) :
+noncomputable instance copyOnWriteContext_access_load_less {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"less" l) v.less' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"less" l) v.less' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"less" l) v.less' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"less" l) v.less' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance copyOnWriteContext_access_store_less {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T')) (less' : (k8s_io.utils.third_party.forked.golang.btree.LessFunc T')) :
+noncomputable instance copyOnWriteContext_access_store_less {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'»)) (less' : (k8s_io.utils.third_party.forked.golang.btree.LessFunc «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"less" l) v.less' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T') go!"less" l) less' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with less' := less' } : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"less" l) v.less' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'») go!"less" l) less' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with less' := less' } : (k8s_io.utils.third_party.forked.golang.btree.copyOnWriteContext «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

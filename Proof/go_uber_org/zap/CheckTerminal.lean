@@ -58,8 +58,8 @@ theorem zap.wp_check_terminal
     {{ (ce : Loc), RET #ce; zap.terminalEntry ce msg act }} := by
   wp_start as #Hok
   imod machineClockLb_min with #Hmclk
-  unfold zapLoggerOk zap.nopLogger
-  icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname⟩, ⟨%c, #Hclk⟩⟩⟩
+  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
+  icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname, -⟩, ⟨%c, #Hclk⟩, -, -, -⟩⟩
   ihave #Hzc : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore $$ []
   · iPkgInit
   ihave #Hzci := _root_.Perennial.go_uber_org.zap.zapcore.isInit_access $$ Hzc

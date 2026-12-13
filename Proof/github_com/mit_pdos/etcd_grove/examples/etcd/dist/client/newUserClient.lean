@@ -72,7 +72,7 @@ theorem newUserClient.wp_proof
   (try wp_auto)
   imod ownSlice_persist _ _ _ $$ Hdol with #Hdol
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb⟩
-  wp_apply (wp_New _ [addr] V Γ Hau Hauth (by simp [principalOf, Hname, Hpw])) $$ [$Hlt]
+  wp_apply (wp_New _ [addr] V Γ Hauth (by simp [principalOf, Hname, Hpw])) $$ [$Hlt]
     as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
     iunfold clientCfgOk
@@ -92,7 +92,7 @@ theorem newUserClient.wp_proof
       · exact plainEndpoints_singleton _ Hpe
       · simp [Hlg]
     ipureintro; exact Hsz
-  icases Hcl with (⟨%Hcerr, #Hnc, #Hcfg, -⟩ | %Hcfail)
+  icases Hcl with (⟨%Hcerr, #Hnc, #Hcfg, #Hut⟩ | %Hcfail)
   · subst Hcerr
     ihave #HNP : clientNoProxy (GF := GF) cl $$ []
     · iunfold clientNoProxy

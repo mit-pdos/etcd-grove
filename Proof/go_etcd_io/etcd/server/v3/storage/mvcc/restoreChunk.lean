@@ -29,8 +29,8 @@ theorem mvcc.restoreChunk.wp_proof
     (hUnm : proto.Unmarshal.spec (GF := GF) (hG := hG))
     (hTomb : mvcc.isTombstone.spec (GF := GF) (hG := hG)) :
     mvcc.restoreChunk.spec (GF := GF) (hG := hG) := by
-  intro lg kvc mp keys vals ents Rd Tok γ P R sent Q M
-  wp_start as ⟨#Hpv, #Hrc, Htok, Hmp, #Hsp, Hprod, HQ, #Hob⟩
+  intro lg kvc mp keys vals ents Rd Tok γ P R sent Q M A
+  wp_start as ⟨#Hpv, #Hrc, Htok, Hmp, #HA, %HAc, #Hsp, Hprod, HQ, #Hob⟩
   iunfold mvcc.pairVals at Hpv
   icases Hpv with ⟨%kss, %vss, #Hks, #Hvs, %Hlens, #Hel⟩
   wp_auto
@@ -40,20 +40,24 @@ theorem mvcc.restoreChunk.wp_proof
   have hlen2 : vss.length = ents.length := by simpa using Hlens.2
   ihave %Hvl := ownSlice_len _ _ _ $$ Hvs
   ihave %Hkl := ownSlice_len _ _ _ $$ Hks
-  ihave IH : iprop(∃ (n k : w64) (kk : GoSlice) (new : List revKeyValue),
+  ihave IH : iprop(∃ (n k : w64) (kk : GoSlice) (new : List revKeyValue) (B : Nat),
       "i" ∷ i_ptr ↦ n ∗ "Higo" ∷ igo ↦ k ∗ "key" ∷ key_ptr ↦ kk ∗
       "Htok" ∷ Tok ∗ "Hmp" ∷ mp ↦$ mvcc.ktlApply M (ents.take (sint.nat n)) ∗
       "Hprod" ∷ spscProducer γ (sent ++ new) ∗
       "HQ" ∷ ([∗list] j ↦ e ∈ ents.drop (sint.nat n), Q (sint.nat n + j) e) ∗
-      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ ents.length ∧ new.length = sint.nat n⌝)
+      "#HB" ∷ ⧖B ∗
+      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ ents.length ∧ new.length = sint.nat n ∧
+        mvcc.ktlCost (mvcc.ktlApply M (ents.take (sint.nat n))) ≤ B⌝)
       $$ [i Higo key Htok Hmp Hprod HQ]
-  · iexists W64 0, _, _, []
+  · iexists W64 0, _, _, [], A
     simp only [named, List.append_nil]
     rw [show sint.nat (W64 0) = 0 from rfl]
     simp only [List.drop_zero, Nat.zero_add, List.take_zero, mvcc.ktlApply_nil]
     iframe i Higo key Htok Hmp Hprod
     iframe HQ
-    ipureintro; refine ⟨by decide, by simp, by simp⟩
+    isplitl []
+    · iexact HA
+    ipureintro; refine ⟨by decide, by simp, by simp, HAc⟩
   wp_for IH
   wp_if_destruct
   · have Hlt : sint.nat n < ents.length := by rw [← hlen1, Hkl.1]; word
@@ -83,7 +87,8 @@ theorem mvcc.restoreChunk.wp_proof
     iStructNamedPrefix Hp "K"
     (try wp_auto)
     -- `rkv.kstr = string(rkv.kv.Key)`
-    wp_apply wp_bytes_to_string ks' e.kv.key DFrac.discard $$ [$Hks'] as -
+    -- (C′ step 3) the receipt raised by the key's bytes (`wp_bytes_to_string_preceipt`)
+    wp_apply (wp_bytes_to_string_preceipt ks' e.kv.key DFrac.discard B) $$ [$HB $Hks'] as ⟨#HB', -⟩
     (try wp_auto)
     -- `isTombstone(key)`
     icases Hrc $$ %ksl %(mvcc.revBytes e.rev e.tomb) Hksl Htok with ⟨%dqk, Hkb, Hkback⟩
@@ -93,6 +98,13 @@ theorem mvcc.restoreChunk.wp_proof
     have hstep : mvcc.ktlApply M (ents.take (sint.nat n + 1)) =
         mvcc.ktlStep (mvcc.ktlApply M (ents.take (sint.nat n))) e := by
       rw [List.take_succ, He]; exact mvcc.ktlApply_snoc _ _ _
+    have hBc : mvcc.ktlCost (mvcc.ktlApply M (ents.take (sint.nat n + 1))) ≤
+        B + 5 * e.kv.key.length + 2 := by
+      rw [hstep]
+      have h1 := mvcc.ktlCost_step_le (mvcc.ktlApply M (ents.take (sint.nat n))) e
+      have h2 := Hn.2.2.2
+      unfold lease.keyCost at h1
+      omega
     cases ht : e.tomb
     · -- not a tombstone: the lease, if any, is recorded
       (try wp_auto)
@@ -124,7 +136,7 @@ theorem mvcc.restoreChunk.wp_proof
           iframe Hkvp Hks' Hvs'
         ihave HP := Hob $$ %(sint.nat n) %e %(revKeyValue.mk ksl «$r0_ptr» e.kv.key) %He HQe Hrkv
         have hlenS : ((sent ++ new).length : Int) = (sent.length : Int) + (sint.nat n : Int) := by
-          rw [List.length_append, Hn.2.2]; push_cast; rfl
+          rw [List.length_append, Hn.2.2.1]; push_cast; rfl
         try simp only
         ihave HP' : iprop(P (sent ++ new).length ⟨ksl, «$r0_ptr», e.kv.key⟩) $$ [HP]
         · rw [hlenS]; iexact HP
@@ -132,7 +144,7 @@ theorem mvcc.restoreChunk.wp_proof
           $$ [$Hsp $Hprod $HP'] as Hprod
         wp_for_post
         iframe
-        iexists n + W64 1, n, ksl, new ++ [⟨ksl, «$r0_ptr», e.kv.key⟩]
+        iexists n + W64 1, n, ksl, new ++ [⟨ksl, «$r0_ptr», e.kv.key⟩], (B + 5 * e.kv.key.length + 2)
         simp only [named, List.append_assoc]
         have hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by word
         rw [hn1]
@@ -140,9 +152,11 @@ theorem mvcc.restoreChunk.wp_proof
         isplitl [HQ]
         · iapply (BigSepL.bigSepL_mono (fun {j _} _ => by
             rw [show sint.nat n + 1 + j = sint.nat n + (j + 1) by omega])) $$ HQ
+        isplitl []
+        · iexact HB'
         ipureintro
-        refine ⟨by word, by omega, ?_⟩
-        rw [List.length_append, Hn.2.2]; rfl
+        refine ⟨by word, by omega, ?_, hBc⟩
+        rw [List.length_append, Hn.2.2.1]; rfl
       · simp only [hl, decide_false, Bool.not_false]
         (try wp_auto)
         wp_apply (wp_mapInsert go.string mp _ e.kv.key e.kv.lease) $$ [$Hmp] as Hmp
@@ -164,7 +178,7 @@ theorem mvcc.restoreChunk.wp_proof
           iframe Hkvp Hks' Hvs'
         ihave HP := Hob $$ %(sint.nat n) %e %(revKeyValue.mk ksl «$r0_ptr» e.kv.key) %He HQe Hrkv
         have hlenS : ((sent ++ new).length : Int) = (sent.length : Int) + (sint.nat n : Int) := by
-          rw [List.length_append, Hn.2.2]; push_cast; rfl
+          rw [List.length_append, Hn.2.2.1]; push_cast; rfl
         try simp only
         ihave HP' : iprop(P (sent ++ new).length ⟨ksl, «$r0_ptr», e.kv.key⟩) $$ [HP]
         · rw [hlenS]; iexact HP
@@ -172,7 +186,7 @@ theorem mvcc.restoreChunk.wp_proof
           $$ [$Hsp $Hprod $HP'] as Hprod
         wp_for_post
         iframe
-        iexists n + W64 1, n, ksl, new ++ [⟨ksl, «$r0_ptr», e.kv.key⟩]
+        iexists n + W64 1, n, ksl, new ++ [⟨ksl, «$r0_ptr», e.kv.key⟩], (B + 5 * e.kv.key.length + 2)
         simp only [named, List.append_assoc]
         have hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by word
         rw [hn1]
@@ -180,9 +194,11 @@ theorem mvcc.restoreChunk.wp_proof
         isplitl [HQ]
         · iapply (BigSepL.bigSepL_mono (fun {j _} _ => by
             rw [show sint.nat n + 1 + j = sint.nat n + (j + 1) by omega])) $$ HQ
+        isplitl []
+        · iexact HB'
         ipureintro
-        refine ⟨by word, by omega, ?_⟩
-        rw [List.length_append, Hn.2.2]; rfl
+        refine ⟨by word, by omega, ?_, hBc⟩
+        rw [List.length_append, Hn.2.2.1]; rfl
     · -- a tombstone: `delete`
       ihave Hkvp : iprop(«$r0_ptr» ↦ mvcc.kvMsgOf st ks' vs' slice.nil sc e.kv) $$
           [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
@@ -210,7 +226,7 @@ theorem mvcc.restoreChunk.wp_proof
         iframe Hkvp Hks' Hvs'
       ihave HP := Hob $$ %(sint.nat n) %e %(revKeyValue.mk ksl «$r0_ptr» e.kv.key) %He HQe Hrkv
       have hlenS : ((sent ++ new).length : Int) = (sent.length : Int) + (sint.nat n : Int) := by
-        rw [List.length_append, Hn.2.2]; push_cast; rfl
+        rw [List.length_append, Hn.2.2.1]; push_cast; rfl
       try simp only
       ihave HP' : iprop(P (sent ++ new).length ⟨ksl, «$r0_ptr», e.kv.key⟩) $$ [HP]
       · rw [hlenS]; iexact HP
@@ -218,7 +234,7 @@ theorem mvcc.restoreChunk.wp_proof
         $$ [$Hsp $Hprod $HP'] as Hprod
       wp_for_post
       iframe
-      iexists n + W64 1, n, ksl, new ++ [⟨ksl, «$r0_ptr», e.kv.key⟩]
+      iexists n + W64 1, n, ksl, new ++ [⟨ksl, «$r0_ptr», e.kv.key⟩], (B + 5 * e.kv.key.length + 2)
       simp only [named, List.append_assoc]
       have hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by word
       rw [hn1]
@@ -226,9 +242,11 @@ theorem mvcc.restoreChunk.wp_proof
       isplitl [HQ]
       · iapply (BigSepL.bigSepL_mono (fun {j _} _ => by
           rw [show sint.nat n + 1 + j = sint.nat n + (j + 1) by omega])) $$ HQ
+      isplitl []
+      · iexact HB'
       ipureintro
-      refine ⟨by word, by omega, ?_⟩
-      rw [List.length_append, Hn.2.2]; rfl
+      refine ⟨by word, by omega, ?_, hBc⟩
+      rw [List.length_append, Hn.2.2.1]; rfl
   · -- every key sent
     have Heq : sint.nat n = ents.length := by
       have := Hkl.1; rw [hlen1] at this; word
@@ -236,9 +254,16 @@ theorem mvcc.restoreChunk.wp_proof
     iapply HΦ
     rw [List.take_of_length_le (by omega : ents.length ≤ sint.nat n)]
     iframe Htok Hmp
+    isplitl []
+    · iexists B
+      iframe HB
+      ipureintro
+      have h := Hn.2.2.2
+      rw [List.take_of_length_le (by omega : ents.length ≤ sint.nat n)] at h
+      exact h
     iexists new
     iframe Hprod
-    ipureintro; rw [Hn.2.2, Heq]
+    ipureintro; rw [Hn.2.2.1, Heq]
 
 end proof
 

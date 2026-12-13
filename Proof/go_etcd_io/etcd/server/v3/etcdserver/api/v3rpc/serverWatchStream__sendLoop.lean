@@ -1250,11 +1250,11 @@ local macro "watch_resp" : tactic => `(tactic| (
           ipureintro; exact HVF3
         wp_apply (time.wp_Since _) $$ [Hmclk] as %du -
         all_goals try iexact Hmclk
-        wp_apply hSecP _ du $$ [totalDur] as %fs totalDur
+        wp_apply hSecP _ du $$ [totalDur] as %fs ⟨totalDur, -⟩
         · iframe totalDur; try iframe #
         observe hs1 Ho1
         (try wp_auto)
-        wp_apply hSecP _ du $$ [totalDur] as %fs2 totalDur
+        wp_apply hSecP _ du $$ [totalDur] as %fs2 ⟨totalDur, -⟩
         · iframe totalDur; try iframe #
         (try wp_auto)
         wp_apply wp_float64_div as %_ -

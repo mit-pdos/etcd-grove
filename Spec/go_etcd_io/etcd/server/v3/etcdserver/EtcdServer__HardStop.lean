@@ -18,7 +18,8 @@ would lift the restriction (round 2's N4).
 makes the channels `stop` and `done`) and the stop request it sends (`srvStopReq`, R2c-2): evidence
 that the server applied the cluster's bootstrap log (`srvBootApplied`: the image needs it, R2c
 review F4; R2b-2 review F2), the server's configuration in the stop's scope (`srvStop.scope`: auth
-off, no compaction mode; the user's Q2 (b): until then `run.specStop`'s premises), its data
+off, at any compaction retention since M6b-1, 2026-12-10, until then also the retention 0; the user's
+Q2 (b): until then `run.specStop`'s premises), its data
 directory with no dedicated WAL directory (`srvDataDir`) and the store readers of the serving stocks
 `NewServer` handed out (`srvStopReaders`, R2c-4: the backend's `Close` needs every reader back),
 `HardStop` returns with member `id`'s data directory as its

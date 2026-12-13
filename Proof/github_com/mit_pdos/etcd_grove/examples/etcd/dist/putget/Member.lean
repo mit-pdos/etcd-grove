@@ -88,9 +88,9 @@ theorem Member.wp_proof
   have Hpf := etcd_dist.addrOk_addrFits hp
   have Hcf := etcd_dist.addrOk_addrFits hc
   ispecialize Hw $$ %(by simp [hp, hc, hpc])
-  icases Hw with ⟨#Hprem, #Hvoff, Hwa, Hshare⟩
+  icases Hw with ⟨#Hprem, #Hvoff, #Hnp, Hwa, Hshare⟩
   iunfold memberShare at Hshare
-  icases Hshare with ⟨%Hcok, #Hcf, Hsl, #Haddr, Hnames⟩
+  icases Hshare with ⟨%Hcok, #Hcf, Hsl, #Haddr, Hnames, %gr, #Hgr, #Hpg⟩
   -- the cluster's lease mode is `.none` (`ClusterOk`'s): `Serve_dist` takes the member at the view's mode
   -- `c.view.kv.lm`, the slice's `.none`
   have Hlm : c.view.kv.lm = .none := by
@@ -115,7 +115,7 @@ theorem Member.wp_proof
   ihave Hstart := etcdstart.memberStartRes_one (GF := GF) name $$ [Hwa]
   · iframe; iframe #
   wp_apply (etcd_dist.wp_StartServer1_slice wp_StartServer wp_MarshalBoot hne (2 ^ 48 - 1) name peer client lg id
-      ctxs boot Hbf hpl (by decide) (by decide) Hpf Hcf Htb Hrb48 HrbN HwbN Hbuq Hdbo c Hcok (c.ls id))
+      ctxs boot Hbf hpl (by decide) (by decide) Hpf Hcf Htb Hrb48 HrbN HwbN Hbuq Hdbo c Hcok (c.ls id) gr)
     $$ [Hlh Hlslot Htok Hstart Hsl] as %srv %err Hr
   · isplitl [Hlh Hlslot]
     · isplitl [Hlh]

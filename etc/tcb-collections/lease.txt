@@ -15,17 +15,18 @@ roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
-axiom pbLeaseGrantRequestT_reg 13407789521899515481
-axiom pbLeaseGrantResponseT_reg 18024605287235790606
-axiom pbLeaseKeepAliveRequestT_reg 13097527432433316043
-axiom pbLeaseKeepAliveResponseT_reg 6315213551959168096
-axiom pbLeaseRevokeRequestT_reg 15033727362200112786
-axiom pbLeaseRevokeResponseT_reg 4966154855522495777
+axiom pbLeaseGrantRequestT_reg 15030233785281608849
+axiom pbLeaseGrantResponseT_reg 542167341946238475
+axiom pbLeaseKeepAliveRequestT_reg 10725650881423363490
+axiom pbLeaseKeepAliveResponseT_reg 6761661731836783442
+axiom pbLeaseRevokeRequestT_reg 13399882343743720180
+axiom pbLeaseRevokeResponseT_reg 2519472764874470208
 axiom strings.ToLower.wp_proof 16457426576493060671
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt

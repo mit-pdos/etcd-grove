@@ -35,24 +35,35 @@ abbrev EtcdServer.IsMemberExist.spec : Prop :=
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"IsMemberExist")) (Val #id))
   {{ (b : Bool), RET #b; ⌜∃ lid ms mem, P lid ms mem ∧ b = (mem !! id).isSome⌝ }}
 
-/-- The static cluster's (`isRaftCluster`): the answer of a state whose local member is in the map
-and whose members are voters (`rcStatic`). -/
+/-- The static cluster's (`isRaftCluster`): the answer of a state whose local member is in the cluster
+(`localIn`: in the map, or (F12 F-1, 2026-12-10, ledger) a boot member of its URL map `U` never removed) and
+whose members are voters (`rcStatic`). -/
 theorem EtcdServer.IsMemberExist.spec_static
     (h : EtcdServer.IsMemberExist.spec (GF := GF) (hG := hG)) (s c : Loc) (id : w64) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvClusterAddr s ↦□ c ∗ membership.isRaftCluster c }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"IsMemberExist")) (Val #id))
   {{ (b : Bool), RET #b;
-      ⌜∃ (lid : w64) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
-        (ms !! lid ≠ none ∧ membership.allVoters mem) ∧ b = (mem !! id).isSome⌝ }} := by
-  rw [(membership.isRaftCluster_static c).to_eq]
-  exact h s c membership.rcStatic (fun lid ms mem => ms !! lid ≠ none ∧ membership.allVoters mem) id
+      ⌜∃ (U : w64 → Option (List GoString)) (lid : w64) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
+        (membership.localIn U lid ms ∅ ∧ membership.allVoters mem) ∧ b = (mem !! id).isSome⌝ }} := by
+  iintro %Φ ⟨Hp, Hs, Hrc⟩ HΦ
+  ihave ⟨%U, Hrc⟩ := membership.isRaftCluster_staticG c $$ Hrc
+  iapply (h s c (membership.rcStatic U)
+    (fun lid ms mem => membership.localIn U lid ms ∅ ∧ membership.allVoters mem) id
     (fun lid ms mem rm => by
       unfold membership.rcStatic
       iintro %H
       isplitr <;> ipureintro
-      · exact ⟨H.1, H.2.2⟩
-      · exact H)
+      · obtain ⟨H1, H2, H3⟩ := H
+        subst H2
+        exact ⟨H1, H3⟩
+      · exact H)) $$ [Hp Hs Hrc]
+  · iframe
+  iintro %b %Hb
+  obtain ⟨lid, ms, mem, H, Hb⟩ := Hb
+  iapply HΦ
+  ipureintro
+  exact ⟨U, lid, ms, mem, H, Hb⟩
 
 end spec
 

@@ -18,6 +18,7 @@ module
 public import GooseLang.Ext.Net.Proto
 public import Proof.google_golang_org.grpc.InvGrpcWire
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
@@ -119,17 +120,21 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **`LeaseGrant` at the lessor `γl`, monotone mode, view form**: the member's `etcdLeaseGrantSpecW γl`
 without its `EtcdModel` conjunct (`etcdReached`): any request gets a reply whose id is not `NoLease`
-and was granted at some index of `γl`'s history. -/
-def etcdLeaseGrantSpecV (γl : GName) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
+and was granted at some index of `γl`'s history. (#90, ledger 2026-12-08) The caller hands in its lease
+right at the KV names `γk` (`kvLeaseRight`, persistent: grpc may retry), which the auth-off member's
+grant fires at the commit. -/
+def etcdLeaseGrantSpecV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
   fun (_ : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
-    iprop(∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗ (∃ i : Nat, lease.leaseGrantedAt γl i m.id) -∗ Φ m)
+    iprop(kvLeaseRight γk ∗
+      ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗ (∃ i : Nat, lease.leaseGrantedAt γl i m.id) -∗ Φ m)
 
 /-- **`LeaseGrant` at the lessor `γl`, revocable mode, view form**: the member's
 `etcdLeaseGrantSpecLiveW γl` without `etcdReached`: a request with no id asked gets a reply whose id is
-not `NoLease`, live in `γl`'s history from some index, with the requested TTL. -/
-def etcdLeaseGrantSpecLiveV (γl : GName) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
+not `NoLease`, live in `γl`'s history from some index, with the requested TTL. (#90, ledger 2026-12-08)
+The caller hands in its lease right at the KV names `γk`, as `etcdLeaseGrantSpecV`'s. -/
+def etcdLeaseGrantSpecLiveV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
   fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
-    iprop(⌜req.2 = W64 0⌝ ∗ ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
+    iprop(kvLeaseRight γk ∗ ⌜req.2 = W64 0⌝ ∗ ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
       (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i m.id l ∗ lease.leaseReqIs γl m.id req.1) -∗ Φ m)
 
 /-- **`LeaseLeases` at the lessor `γl`, revocable mode, view form**: either the member's
@@ -150,19 +155,20 @@ abbrev leaseSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
     GrpcMd → Q → (R → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ m Φ Ψ => iprop(S m Φ ∗ □ ∀ d, Ψ d)
 
-/-- **etcd's lease methods at the lessor `γl` in the lease mode `lm`** (heap-free; `notes/p2-L.md`):
+/-- **etcd's lease methods at the lessor `γl` and the KV names `γk` in the lease mode `lm`** (heap-free;
+`notes/p2-L.md`; the KV names since #90, 2026-12-08: the grant's caller hands in its lease right there):
 `LeaseGrant` at the mode's view spec (monotone or revocable; no entry in mode `none`), `LeaseLeases`
 (the member's `etcdLeaseLeasesSpecW γl` in the monotone mode, `etcdLeaseLeasesSpecLiveV γl` in the revocable
 mode, and in mode `none` `etcdLeaseLeasesSpecAnyW`, the reply's ids distinct, naming no lessor: what the
 mode-`none` member's run contract gives, `etcd_leaseReadMethodsOk`; #84 part 2 T2, 2026-12-04), `LeaseTimeToLive` (`etcdLeaseTTLSpecV`, every mode); none flagged as never
 refusing; no other method. -/
-def etcdLeaseSvc (γl : GName) (lm : lease.Mode) : GrpcSvc GF := fun name =>
+def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.Lease/LeaseGrant" then
     match lm with
     | .mono => some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire,
-        leaseSpecMd (etcdLeaseGrantSpecV γl), false⟩)
+        leaseSpecMd (etcdLeaseGrantSpecV γl γk), false⟩)
     | .revocable => some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire,
-        leaseSpecMd (etcdLeaseGrantSpecLiveV γl), false⟩)
+        leaseSpecMd (etcdLeaseGrantSpecLiveV γl γk), false⟩)
     | .none => none
   else if name = go!"/etcdserverpb.Lease/LeaseLeases" then
     match lm with
@@ -178,18 +184,24 @@ def etcdLeaseSvc (γl : GName) (lm : lease.Mode) : GrpcSvc GF := fun name =>
 
 /-! ### The member meets the view entries (for `Serve_dist`'s retirement) -/
 
-theorem etcdLeaseGrantSpecV_M [EM : EtcdModel GF] (γl : GName) (req : w64 × w64)
-    (Φ : LeaseGrantRespM → IProp GF) :
-    etcdLeaseGrantSpecV γl req Φ ⊢ etcdLeaseGrantSpecW γl req Φ := by
-  unfold etcdLeaseGrantSpecV etcdLeaseGrantSpecW
-  iintro H %m %hm _ Hg
+theorem etcdLeaseGrantSpecV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNames) (hk : kvCongr γk' γk)
+    (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
+    etcdLeaseGrantSpecV γl γk req Φ ⊢ leaseRightPre γk' (etcdLeaseGrantSpecW γl) req Φ := by
+  unfold etcdLeaseGrantSpecV etcdLeaseGrantSpecW leaseRightPre
+  rw [kvLeaseRight_kvCongr hk]
+  iintro ⟨#HKR, H⟩
+  iframe HKR
+  iintro %m %hm _ Hg
   iapply H $$ %m %hm Hg
 
-theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (req : w64 × w64)
-    (Φ : LeaseGrantRespM → IProp GF) :
-    etcdLeaseGrantSpecLiveV γl req Φ ⊢ etcdLeaseGrantSpecLiveW γl req Φ := by
+theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNames)
+    (hk : kvCongr γk' γk) (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
+    etcdLeaseGrantSpecLiveV γl γk req Φ ⊢ leaseRightPre γk' (etcdLeaseGrantSpecLiveW γl) req Φ := by
   unfold etcdLeaseGrantSpecLiveV etcdLeaseGrantSpecLiveW etcdLeaseGrantSpecGRW etcdLeaseGrantSpecGW
-  iintro ⟨%hr, H⟩
+    leaseRightPre
+  rw [kvLeaseRight_kvCongr hk]
+  iintro ⟨#HKR, %hr, H⟩
+  iframe HKR
   isplitl []
   · ipureintro
     exact hr
@@ -339,8 +351,9 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 
 /-- **etcd's KV methods at the KV names `γk`** (heap-free): `Put`, `Range`, `DeleteRange`, `Txn` and
 `Compact` at their messages' wire parts and the view specs `client.etcdPutSpecV γk`, ... (the specs
-naming no member, which the client's `isKv` registers), each flagged as never refusing (`nr`); no other
-method. -/
+naming no member, which the client's `isKv` registers; `Txn`'s the wider `client.etcdTxnSpecVLW`, which also
+admits a leased transaction at the revocable lease mode, #90 step 2 (c), 2026-12-08), each flagged as never
+refusing (`nr`); no other method. -/
 def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.KV/Put" then
     some (.unary ⟨client.putReqWire, client.putRespWire, client.etcdPutSpecVW γk wl, true⟩)
@@ -349,14 +362,14 @@ def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.KV/DeleteRange" then
     some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecVW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Txn" then
-    some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVW γk wl, true⟩)
+    some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVLW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Compact" then
     some (.unary ⟨client.compactReqWire, client.compactRespWire, client.etcdCompactSpecV γk, true⟩)
   else none
 
 /-- **`etcdKvSvcW` at no workload restriction** (FIT (A) step 2, #81): the table every caller before FIT (A)
-names; its `Put` and `Txn` entries' specs differ from `etcdPutSpecV`/`etcdTxnSpecV` only by
-`⌜KVOp.inWO none _⌝`, which holds (`KVOp.inWO_none`). -/
+names; its `Put` entry's spec differs from `etcdPutSpecV` only by `⌜KVOp.inWO none _⌝`, which holds
+(`KVOp.inWO_none`), its `Txn` entry's is wider than `etcdTxnSpecV` (`client.etcdTxnSpecVLW_none`). -/
 def etcdKvSvc (γk : KVNames) : GrpcSvc GF := etcdKvSvcW γk none
 
 /-- **etcd's `Watch` stream at an auth-on view**: `/etcdserverpb.Watch/Watch` at the watch messages' wire parts,
@@ -447,7 +460,7 @@ The guard `Γ.auth = false` is interim: there are no auth modes (one KV model, `
 KV view specs are single (N4) the guard goes and auth-on members serve the same entries. -/
 def etcdSvc (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
   if Γ.auth = false then
-    (etcdKvSvc (GF := GF) Γ.kv name <|> etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name <|>
+    (etcdKvSvc (GF := GF) Γ.kv name <|> etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm name <|>
       etcdWatchSvc (GF := GF) Γ.kv mid name)
   else etcdSvcOn Γ mid name
 
@@ -456,7 +469,7 @@ def etcdSvc (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
 `etcdSvc` (`etcdSvc_eq_W`, `rfl`). -/
 def etcdSvcW (Γ : DistView) (wl : Option KVWl) (mid : w64) : GrpcSvc GF := fun name =>
   if Γ.auth = false then
-    (etcdKvSvcW (GF := GF) Γ.kv wl name <|> etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name <|>
+    (etcdKvSvcW (GF := GF) Γ.kv wl name <|> etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm name <|>
       etcdWatchSvc (GF := GF) Γ.kv mid name)
   else etcdSvcOn Γ mid name
 
@@ -466,7 +479,7 @@ theorem etcdSvc_eq_W (Γ : DistView) (mid : w64) : etcdSvc (GF := GF) Γ mid = e
 entry has. -/
 theorem etcdSvc_lease (Γ : DistView) (mid : w64) (name : GoString) (e : GrpcSvcEntry GF)
     (hauth : Γ.auth = false) (hkv : etcdKvSvc (GF := GF) Γ.kv name = none)
-    (h : etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name = some e) :
+    (h : etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm name = some e) :
     etcdSvc (GF := GF) Γ mid name = some e := by
   unfold etcdSvc
   rw [if_pos hauth, hkv, h]
@@ -506,7 +519,7 @@ theorem etcdKvSvc_delete (γk : KVNames) :
 
 theorem etcdKvSvc_txn (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/Txn" =
-      some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVW γk none, true⟩) := by
+      some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVLW γk none, true⟩) := by
   unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
 

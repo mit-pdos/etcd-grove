@@ -116,7 +116,7 @@ def mvcc.nsRevP (s : Loc) (r : mvcc.CmpRecs) : IProp GF :=
 
 /-- The second round, locked. -/
 def mvcc.nsRevK (s : Loc) (r : mvcc.CmpRecs) : IProp GF :=
-  iprop(s.[store, go!"revMu"] ↦ rwW ∗
+  iprop(s.[store, go!"revMu"] ↦ sync.rwMutexW ∗
     s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half} (r.fin.getD (W64 (-1))))
 
 /-- What `restore()` returns its second round's unlock with (`V` of `revUnlockW`). -/
@@ -361,7 +361,7 @@ theorem mvcc.NewStore.wp_proofR
   -- the API's ghost names at the image's log and compaction revision
   obtain ⟨pr, hpr⟩ := mvcc.pndW_compl wq
   imod (mvcc.api.absNames_alloc_store (GF := GF) ([[], []] ++ R) r.crev _ pr hpr «$r0_ptr»)
-    with ⟨%γa, HXa, HYa, HFla, HCa, HCp, HCc1, HCc4, #HClb, HCt, HCn, #HCl0, HwY, HwM, HCrdk⟩
+    with ⟨%γa, HXa, HYa, HFla, HCa, HCp, HCc1, HCc4, #HClb, HCt, HCn, #HCl0, HwY, HwM, HCrdk, HCrevl⟩
   obtain ⟨γ, hγi, hγb, hγc, hγl, hγr, hγh, hγhf, hγk, hγm, hγfin, hγs, hγok, hγw, hγwr, hγwk,
       hγwv, hγcur, hγrst, hγtk, hγtko, hγwsd, hγtkw, hγtkr, hγmk, hγcm, hγsx, hγcp, hγapi, hγrcv,
       hγjc, hγrcl, hγrc⟩ :
@@ -517,7 +517,7 @@ theorem mvcc.NewStore.wp_proofR
   (try wp_auto)
   -- `s.mu.Lock()` on private memory, made a lock at once from the write-locked memory (B3: the
   -- resumed compaction inside `restore()` needs the store)
-  wp_apply (plain.wp_Lock sync.atomic.Int32.wp_Add (mvcc.muAddr «$r0_ptr»)) $$ [$mu] as mu
+  wp_apply (sync.wp_RWMutex_Lock_owned sync.atomic.Int32.wp_Add (mvcc.muAddr «$r0_ptr»)) $$ [$mu] as mu
   imod init_RWMutex_wlocked (mvcc.muInv «$r0_ptr» γ) (E := ⊤) (mvcc.muAddr «$r0_ptr») $$ mu
     with ⟨HmuW, Hmus⟩
   icases sync.ownRWMutex_slots_guard _ _ $$ Hmus with ⟨Hmus, #Hmug⟩
@@ -541,17 +541,17 @@ theorem mvcc.NewStore.wp_proofR
       simp only [hf, Option.getD_none]
       iexact H
     | some x =>
-      iexists iprop(«$r0_ptr».[store, go!"revMu"] ↦ rwW ∗
+      iexists iprop(«$r0_ptr».[store, go!"revMu"] ↦ sync.rwMutexW ∗
         «$r0_ptr».[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half} (W64 1 : w64))
       isplitl []
       · iintro %Ψ H HΨ
         iunfold mvcc.nsRevP0 at H
         icases H with ⟨HrevMu, Hc, Hcm⟩
-        wp_apply (plain.wp_Lock sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
+        wp_apply (sync.wp_RWMutex_Lock_owned sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
         iapply HΨ $$ %_ Hcm [HrevMu Hc]
         iframe HrevMu Hc
       · iintro %Ψ Hcm ⟨HrevMu, Hc⟩ HΨ
-        wp_apply (plain.wp_Unlock sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
+        wp_apply (sync.wp_RWMutex_Unlock_owned sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
         iapply HΨ
         iunfold mvcc.nsRevP
         simp only [hf, Option.getD_some]
@@ -562,7 +562,7 @@ theorem mvcc.NewStore.wp_proofR
     iintro %Ψ H HΨ
     iunfold mvcc.nsRevP at H
     icases H with ⟨HrevMu, Hc, Hcm⟩
-    wp_apply (plain.wp_Lock sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
+    wp_apply (sync.wp_RWMutex_Lock_owned sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
     iapply HΨ $$ %_ Hc [HrevMu Hcm]
     iunfold mvcc.nsRevK
     iframe HrevMu Hcm
@@ -576,7 +576,7 @@ theorem mvcc.NewStore.wp_proofR
     iintro %Ψ Hc HK Hv HΨ
     iunfold mvcc.nsRevK at HK
     icases HK with ⟨HrevMu, Hcm⟩
-    wp_apply (plain.wp_Unlock sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
+    wp_apply (sync.wp_RWMutex_Unlock_owned sync.atomic.Int32.wp_Add _) $$ [$HrevMu] as HrevMu
     iapply HΨ
     iunfold mvcc.nsRevQ
     iunfold mvcc.nsRevV
@@ -613,7 +613,7 @@ theorem mvcc.NewStore.wp_proofR
         Hrts fifoSched stopc HcuR HcuM Hright Hcmp0 Hjc1 Hsrm Hq0 HsStop Hstop Hwr HwM HwsdL HrcM]
   · iintro HD
     iunfold mvcc.restoreDone at HD
-    icases HD with ⟨⟨Hrt, Hreg⟩, Hnc, -, HQ, HcurA, HcmA, Hfb, Hfidx⟩
+    icases HD with ⟨⟨Hrt, Hreg⟩, Hnc, -, HQ, HcurA, HcmA, Hfb, Hfidx, #Hpc⟩
     iunfold mvcc.nsRevQ at HQ
     icases HQ with ⟨HrevMu, HcurB, HcmB, HV⟩
     iunfold mvcc.nsRevV at HV
@@ -1052,9 +1052,9 @@ theorem mvcc.NewStore.wp_proofR
     · ileft; ipureintro; exact (hoff hcm).2
     · iright; iapply (mvcc.restoreRcptM_on d _ hcm).1 $$ Hrc0
   wp_apply hR' $$ [$b $Hrt1 $Hreg $Hnc $HviewR $kvindex $Hix $Hig $Hiwlb $HcurA $HcmA $HP0 $HFw $HLk
-      $HUl $HK $Hdisj $Hlown] as ⟨HFin, HLo⟩
+      $HUl $HK $Hdisj $Hlown] as ⟨-, HFin, HLo⟩
   · iframe #
-    ipureintro; exact Hlok
+    ipureintro; exact ⟨Hlok, by have := Hrb0; omega⟩
   imod HFin with HFin
   iunfold mvcc.nsFin at HFin
   icases HFin with ⟨#Hs, HmuI, Hright, Hcrf, Hfw, Hrevs, #Hcert, HlogQ, #HrgI, Hrt1, Hird1, HwsdL, HCt,
@@ -1101,8 +1101,9 @@ theorem mvcc.NewStore.wp_proofR
     iframe #
     iunfold mvcc.kvOver; ileft; ipureintro; rfl
   have hjr' : mvcc.nJobRd (some d) ≤ mvcc.nReaders := by omega
-  ihave Hmus := mvcc.rep_nReaders _ $$ Hmus
-  ihave Hrevs := mvcc.rep_nReaders _ $$ Hrevs
+  -- (M6b-1) the `Rev` pool's slots set aside beside the readers'
+  icases mvcc.rep_nReadersRev _ $$ Hmus with ⟨Hmus, HmusR⟩
+  icases mvcc.rep_nReadersRev _ $$ Hrevs with ⟨Hrevs, HrevsR⟩
   icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ hjr' $$ Hmus with ⟨Hmus, -⟩
   icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ hjr' $$ Hrevs with ⟨Hrevs, -⟩
   isplitl [Hmus Hrevs Htks Htk1]
@@ -1123,6 +1124,17 @@ theorem mvcc.NewStore.wp_proofR
   · iunfold mvcc.writerFrag; iexists _; iexact HcurFrag
   isplitl [Hret0]
   · iexact Hret0
+  isplitr [HmusR HrevsR HCrevl]
+  rotate_left
+  · -- (M6b-1) the `Rev` pool unlent: its slots, at the store's location
+    iunfold mvcc.revLentI
+    iexists «$r0_ptr»
+    rw [hγapi]
+    iframe HCl0 HCrevl
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iunfold mvcc.revSlotsAll
+    iapply mvcc.rep_revSlot
+    iframe HmusR HrevsR
   iexists pr
   isplitr
   · ipureintro; unfold mvcc.pndW; rw [hγw]; exact hpr

@@ -31,6 +31,7 @@ theorem etcdserverpb._Auth_Authenticate_Handler.wp_proof :
     etcdserverpb._Auth_Authenticate_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd etcdserverpb._Auth_Authenticate_Handler etcdserverpb.AuthServer.ty
     etcdserverpb.AuthenticateRequest.ty etcdserverpb.AuthenticateResponse.ty go!"Authenticate" go!"/etcdserverpb.Auth/Authenticate"
+    (by decide)
 
 end proof
 

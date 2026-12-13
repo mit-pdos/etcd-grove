@@ -103,11 +103,11 @@ theorem mvccApi_names_nonempty_law_holds : names_nonempty.law :=
 
 theorem mvccApi_New_wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : New.spec (GF := GF) (hG := hG) :=
   New.wp_proof
-    mvcc.wp_New backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut traceutil.wp_TODO mvcc.store.wp_Write
+    mvcc.wp_New backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.readTx.wp_RLockBare backend.readTx.wp_RUnlockBare backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut traceutil.wp_TODO mvcc.store.wp_Write
 
 theorem mvccApi_NewStore_wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : NewStore.spec (GF := GF) (hG := hG) :=
   NewStore.wp_proof
-    mvcc.wp_NewStore backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut traceutil.wp_TODO mvcc.store.wp_Write
+    mvcc.wp_NewStore backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.readTx.wp_RLockBare backend.readTx.wp_RUnlockBare backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut traceutil.wp_TODO mvcc.store.wp_Write
 
 theorem mvccApi_metricsTxnWrite_Range_wp_api [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : ∀ t : Loc, Txn.Range.contract (GF := GF) (go.GoType.PointerType metricsTxnWrite.ty) #t :=
   metricsTxnWrite.Range.wp_api
@@ -124,10 +124,12 @@ theorem mvccApi_store_Read_wp_api : store.Read.spec (GF := GF) :=
 theorem mvccApi_watchableStore_Rev_wp_api : watchableStore.Rev.spec (GF := GF) :=
   watchableStore.Rev.wp_api
     traceutil.wp_TODO mvcc.store.wp_Read mvcc.metricsTxnWrite.wp_Rev mvcc.metricsTxnWrite.wp_End
+    mvcc.store.wp_ReadBare mvcc.metricsTxnWrite.wp_RevBare mvcc.metricsTxnWrite.wp_EndBare
 
 theorem mvccApi_watchableStore_FirstRev_wp_api : watchableStore.FirstRev.spec (GF := GF) :=
   watchableStore.FirstRev.wp_api
     traceutil.wp_TODO mvcc.store.wp_Read mvcc.metricsTxnWrite.wp_FirstRev mvcc.metricsTxnWrite.wp_End
+    mvcc.store.wp_ReadBare mvcc.metricsTxnWrite.wp_FirstRevBare mvcc.metricsTxnWrite.wp_EndBare
 
 theorem mvccApi_watchableStore_Range_wp_api [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : watchableStore.Range.spec (GF := GF) :=
   watchableStore.Range.wp_api
@@ -136,10 +138,12 @@ theorem mvccApi_watchableStore_Range_wp_api [ExtSemantics clockExt] [ClockSemOk]
 theorem mvccApi_store_Rev_wp_api : store.Rev.spec (GF := GF) :=
   store.Rev.wp_api
     traceutil.wp_TODO mvcc.store.wp_Read mvcc.metricsTxnWrite.wp_Rev mvcc.metricsTxnWrite.wp_End
+    mvcc.store.wp_ReadBare mvcc.metricsTxnWrite.wp_RevBare mvcc.metricsTxnWrite.wp_EndBare
 
 theorem mvccApi_store_FirstRev_wp_api : store.FirstRev.spec (GF := GF) :=
   store.FirstRev.wp_api
     traceutil.wp_TODO mvcc.store.wp_Read mvcc.metricsTxnWrite.wp_FirstRev mvcc.metricsTxnWrite.wp_End
+    mvcc.store.wp_ReadBare mvcc.metricsTxnWrite.wp_FirstRevBare mvcc.metricsTxnWrite.wp_EndBare
 
 theorem mvccApi_store_Range_wp_api [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : store.Range.spec (GF := GF) :=
   store.Range.wp_api
@@ -147,11 +151,11 @@ theorem mvccApi_store_Range_wp_api [ExtSemantics clockExt] [ClockSemOk] [HasExt 
 
 theorem mvccApi_watchableStore_Restore_wp_api [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : watchableStore.Restore.spec (GF := GF) :=
   watchableStore.Restore.wp_api
-    mvcc.watchableStore.wp_Restore backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut
+    mvcc.watchableStore.wp_Restore backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.readTx.wp_RLockBare backend.readTx.wp_RUnlockBare backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut
 
 theorem mvccApi_store_Restore_wp_api [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : store.Restore.spec (GF := GF) :=
   store.Restore.wp_api
-    mvcc.store.wp_Restore backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut
+    mvcc.store.wp_Restore backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.readTx.wp_RLockBare backend.readTx.wp_RUnlockBare backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut
 
 theorem mvccApi_NewReadOnlyTxnWrite_wp_api : NewReadOnlyTxnWrite.spec (GF := GF) :=
   NewReadOnlyTxnWrite.wp_api
@@ -249,6 +253,15 @@ theorem mvccApi_excl_law_holds : excl.law (GF := GF) :=
 
 theorem mvccApi_mvccReaders_split_law_holds : mvccReaders_split.law (GF := GF) :=
   mvccReaders_split.law_holds
+
+theorem mvccApi_mvccRevTok_persistent_law_holds : mvccRevTok_persistent.law (GF := GF) :=
+  mvccRevTok_persistent.law_holds
+
+theorem mvccApi_mvccRevLent_excl_law_holds : mvccRevLent_excl.law (GF := GF) :=
+  mvccRevLent_excl.law_holds
+
+theorem mvccApi_mvccRevTok_of_law_holds : mvccRevTok_of.law (GF := GF) :=
+  mvccRevTok_of.law_holds
 
 theorem mvccApi_mvccClosed_rest_law_holds : mvccClosed_rest.law (GF := GF) :=
   mvccClosed_rest.law_holds
@@ -421,6 +434,9 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_wsChan_recv_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_excl_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccReaders_split_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccRevTok_persistent_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccRevLent_excl_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccRevTok_of_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccClosed_rest_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccStorageFor_rest_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_watchableStore_Read_wp_api

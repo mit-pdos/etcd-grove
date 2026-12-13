@@ -123,8 +123,8 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 /-! ## One entry -/
 
 /-- The chain stays one the uber-applier builds (`alarmChain`) across an entry. -/
-theorem batchStep_alarmChain (on : Bool) (c : w64) (m : EntryModel) (y y' : apply.ApplyKV) (ns cr : Bool)
-    (h : batchStep c m y y') (hc : y.chain = apply.alarmChain on ns cr) :
+theorem batchStep_alarmChain (on : Bool) (c : w64) {cl : w64} (m : EntryModel) (y y' : apply.ApplyKV) (ns cr : Bool)
+    (h : batchStep c cl m y y') (hc : y.chain = apply.alarmChain on ns cr) :
     ∃ ns' cr', y'.chain = apply.alarmChain on ns' cr' := by
   unfold batchStep at h
   split at h
@@ -133,6 +133,10 @@ theorem batchStep_alarmChain (on : Bool) (c : w64) (m : EntryModel) (y y' : appl
     split at h
     · rw [h.1]; exact ⟨ns, cr, hc⟩
     · obtain ⟨rq, -, -, -, h⟩ := h
+      -- (ledger 2026-12-07) a revocation the claim skips keeps the state
+      rcases apply.applyStepCl_or h with h | h
+      swap
+      · rw [h]; exact ⟨ns, cr, hc⟩
       cases out with
       | skipped => rw [h.2]; exact ⟨ns, cr, hc⟩
       | rejected => rw [h.2]; exact ⟨ns, cr, hc⟩
@@ -146,7 +150,7 @@ theorem batchStep_alarmChain (on : Bool) (c : w64) (m : EntryModel) (y y' : appl
 rejected by the admin check, the state as it is; or dispatched, its outcome the chain's in the
 txn package's terms (`apply.apply_kv`). -/
 theorem entryStep_kv (m : EntryModel) (y y' : apply.ApplyKV) (out : apply.ApplyOut)
-    (rq : apply.IRRModel) (on ns cr : Bool) (h : entryStep m true y y' out)
+    (rq : apply.IRRModel) (on ns cr : Bool) {cl : w64} (h : entryStep cl m true y y' out)
     (hd : apply.irrDecode m.data = some rq) (hk : apply.isKVKind (apply.dispatchKind rq) = true)
     (hc : y.chain = apply.alarmChain on ns cr) :
     ((out = .skipped ∨ out = .rejected) ∧ y' = y) ∨
@@ -163,27 +167,32 @@ theorem entryStep_kv (m : EntryModel) (y y' : apply.ApplyKV) (out : apply.ApplyO
   · exact Or.inl ⟨Or.inl h.2, h.1⟩
   · obtain ⟨rq', -, hd', -, h⟩ := h
     rw [hd] at hd'; cases hd'
-    exact apply.apply_kv rq y y' out on ns cr hc hk h
+    -- (ledger 2026-12-07) a KV request is no revocation: no claim skips it
+    have hnr : apply.dispatchKind rq ≠ .leaseRevoke := fun h' => by rw [h'] at hk; cases hk
+    exact apply.apply_kv rq y y' out on ns cr hc hk (apply.applyStep_of_Cl (apply.not_claimSkips_kind hnr) h)
 
 /-- **A replayed entry changes nothing** (`v3 = false`). -/
-theorem entryStep_no_v3 (m : EntryModel) (y y' : apply.ApplyKV) (out : apply.ApplyOut)
-    (h : entryStep m false y y' out) : y' = y := by
+theorem entryStep_no_v3 (m : EntryModel) {cl : w64} (y y' : apply.ApplyKV) (out : apply.ApplyOut)
+    (h : entryStep cl m false y y' out) : y' = y := by
   unfold entryStep at h
   split at h
   · exact h.1
   · obtain ⟨rq, -, -, -, h⟩ := h
+    rw [apply.applyStepCl_v3false] at h
     exact apply.apply_no_v3_no_write rq y y' out h
 
 /-- **A rejected entry writes nothing**: rejected by the admin check, or dispatched to a layer's
 or the backend's rejection. -/
-theorem entryStep_rejected_no_write (m : EntryModel) (v3 : Bool) (y y' : apply.ApplyKV)
-    (out : apply.ApplyOut) (h : entryStep m v3 y y' out)
+theorem entryStep_rejected_no_write (m : EntryModel) {cl : w64} (v3 : Bool) (y y' : apply.ApplyKV)
+    (out : apply.ApplyOut) (h : entryStep cl m v3 y y' out)
     (hr : out = .rejected ∨ ∃ k sk, out = .dispatched (.rejected k) sk) : y'.log = y.log := by
   unfold entryStep at h
   split at h
   · rw [h.1]
   · obtain ⟨rq, -, -, -, h⟩ := h
-    exact apply.apply_rejected_no_write rq v3 y y' out hr h
+    rcases apply.applyStepCl_or h with h | h
+    · exact apply.apply_rejected_no_write rq v3 y y' out hr h
+    · rw [h]
 
 /-! ## The apply loop -/
 
@@ -349,13 +358,13 @@ end triples
 
 /-- **The batch, entry by entry** (`entriesStep_trace` on the batch `applyEntries` applies): the
 states `xs` the KV passes through, `xs[n]` before the `n`-th entry. -/
-theorem applyEntries_trace (c ai : w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
-    (h : entriesStep c (unapplied ai ms) x x') :
+theorem applyEntries_trace (c ai : w64) (cf : List EntryModel → w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
+    (h : entriesStep c cf (unapplied ai ms) x x') :
     ∃ xs : List apply.ApplyKV, xs.length = (unapplied ai ms).length + 1 ∧ xs[0]? = some x ∧
       xs[(unapplied ai ms).length]? = some x' ∧
       ∀ (n : Nat) (m : EntryModel) (y y' : apply.ApplyKV), (unapplied ai ms)[n]? = some m →
-        xs[n]? = some y → xs[n + 1]? = some y' → batchStep c m y y' :=
-  entriesStep_trace c _ x x' h
+        xs[n]? = some y → xs[n + 1]? = some y' → batchStep c (cf ((unapplied ai ms).take n)) m y y' :=
+  entriesStep_trace c cf _ x x' h
 
 /-- **Every KV entry above `ci` is applied by the client model**: in a run of a batch from a KV
 whose chain is one the uber-applier builds, each normal entry above `c` whose request is a KV
@@ -363,8 +372,8 @@ request is skipped or rejected by the admin check (the state as it is), or dispa
 outcome of the chain at the state it meets (`alarmPut`/`alarmDelete`/`alarmRange`/`alarmTxn`:
 the txn package's `putModel`/`deleteModel`/the range/`txnModel`, or a layer's rejection), which
 commits the log `o.logAfter`. -/
-theorem applyEntries_kv (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV) (on ns0 cr0 : Bool)
-    (h : entriesStep c ms x x') (hc0 : x.chain = apply.alarmChain on ns0 cr0) :
+theorem applyEntries_kv (c : w64) (cf : List EntryModel → w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
+    (on ns0 cr0 : Bool) (h : entriesStep c cf ms x x') (hc0 : x.chain = apply.alarmChain on ns0 cr0) :
     ∃ xs : List apply.ApplyKV, xs.length = ms.length + 1 ∧ xs[0]? = some x ∧
       xs[ms.length]? = some x' ∧
       ∀ (n : Nat) (m : EntryModel) (y y' : apply.ApplyKV) (rq : apply.IRRModel),
@@ -381,14 +390,14 @@ theorem applyEntries_kv (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV) 
              (apply.dispatchKind rq = .range ∧ apply.alarmRange cr y.log o) ∨
              (∃ t, rq.txn = some t ∧ apply.dispatchKind rq = .txn ∧
                 apply.alarmTxn ns cr t y.log o))) := by
-  induction ms generalizing x ns0 cr0 with
+  induction ms generalizing x ns0 cr0 cf with
   | nil =>
     simp only [entriesStep] at h; subst h
     exact ⟨[x'], rfl, rfl, rfl, by simp⟩
   | cons m0 ms ih =>
     obtain ⟨x1, h1, hr⟩ := h
     obtain ⟨ns1, cr1, hc1⟩ := batchStep_alarmChain on c m0 x x1 ns0 cr0 h1 hc0
-    obtain ⟨xs, hl, h0, hL, hs⟩ := ih x1 ns1 cr1 hr hc1
+    obtain ⟨xs, hl, h0, hL, hs⟩ := ih (fun p => cf (m0 :: p)) x1 ns1 cr1 hr hc1
     refine ⟨x :: xs, by simp [hl], rfl, by simpa using hL, ?_⟩
     intro n m y y' rq hm hy hy' ht hgt hd hk
     cases n with
@@ -408,8 +417,8 @@ theorem applyEntries_kv (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV) 
 /-- **The replayed entries write nothing** (the double-apply half of the consistent-index
 guarantee, on the KV): every step of a batch at an entry at or below `ci` leaves the KV as it
 is; so a batch at or below `ci` leaves it. -/
-theorem applyEntries_replay_no_write (c : w64) (m : EntryModel) (y y' : apply.ApplyKV)
-    (h : batchStep c m y y') (hle : uint.Z m.index ≤ uint.Z c) : y' = y := by
+theorem applyEntries_replay_no_write (c : w64) {cl : w64} (m : EntryModel) (y y' : apply.ApplyKV)
+    (h : batchStep c cl m y y') (hle : uint.Z m.index ≤ uint.Z c) : y' = y := by
   unfold batchStep at h
   split at h
   · obtain ⟨out, h⟩ := h
@@ -417,20 +426,21 @@ theorem applyEntries_replay_no_write (c : w64) (m : EntryModel) (y y' : apply.Ap
     exact entryStep_no_v3 m y y' out h
   · exact h
 
-theorem applyEntries_replay_all (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
-    (h : entriesStep c ms x x') (hle : ∀ m ∈ ms, uint.Z m.index ≤ uint.Z c) : x' = x := by
-  induction ms generalizing x with
+theorem applyEntries_replay_all (c : w64) (cf : List EntryModel → w64) (ms : List EntryModel)
+    (x x' : apply.ApplyKV)
+    (h : entriesStep c cf ms x x') (hle : ∀ m ∈ ms, uint.Z m.index ≤ uint.Z c) : x' = x := by
+  induction ms generalizing x cf with
   | nil => exact h
   | cons m ms ih =>
     obtain ⟨x1, h1, hr⟩ := h
     have e1 := applyEntries_replay_no_write c m x x1 h1 (hle m (by simp))
     rw [e1] at hr
-    exact ih x hr (fun m' hm' => hle m' (by simp [hm']))
+    exact ih (fun p => cf (m :: p)) x hr (fun m' hm' => hle m' (by simp [hm']))
 
 /-- **A rejected entry writes nothing**: a step of a batch at a normal entry whose outcome is a
 rejection (the admin check's, or a layer's or the backend's in `dispatch`) leaves the log. -/
-theorem applyEntries_rejected_no_write (c : w64) (m : EntryModel) (y y' : apply.ApplyKV)
-    (out : apply.ApplyOut) (h : entryStep m (decide (uint.Z c < uint.Z m.index)) y y' out)
+theorem applyEntries_rejected_no_write (c : w64) {cl : w64} (m : EntryModel) (y y' : apply.ApplyKV)
+    (out : apply.ApplyOut) (h : entryStep cl m (decide (uint.Z c < uint.Z m.index)) y y' out)
     (hr : out = .rejected ∨ ∃ k sk, out = .dispatched (.rejected k) sk) : y'.log = y.log :=
   entryStep_rejected_no_write m _ y y' out h hr
 
@@ -660,7 +670,7 @@ theorem server_kv_backend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     · ipureintro; intro it lid hl; rw [mvcc.api.pendItems_mvccStart] at hl; cases hl
     simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   inext
-  iintro %s ⟨%γ, %Hγ, #Hkv, Hst, Hop, HB, Hrds, Hdel, Hlo, -, -⟩
+  iintro %s ⟨%γ, %Hγ, #Hkv, Hst, Hop, HB, Hrds, -, Hdel, Hlo, -, -⟩
   iapply HΦ
   iexists γ
   first | rw [mvcc.api.pendItems_mvccStart] | rw [show mvcc.pendItems [[], []] [] = ∅ from mvcc.api.pendItems_mvccStart]
@@ -732,7 +742,7 @@ theorem server_kv_watchable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     · ipureintro; intro it lid hl; rw [mvcc.api.pendItems_mvccStart] at hl; cases hl
     simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   inext
-  iintro %s ⟨%γ, %Hγ, #Hkv, Hst, Hop, HB, Hrds, Hdel, Hlo, -, -⟩
+  iintro %s ⟨%γ, %Hγ, #Hkv, Hst, Hop, HB, Hrds, -, Hdel, Hlo, -, -⟩
   iapply HΦ
   iexists γ
   first | rw [mvcc.api.pendItems_mvccStart] | rw [show mvcc.pendItems [[], []] [] = ∅ from mvcc.api.pendItems_mvccStart]
@@ -872,13 +882,13 @@ theorem lessor_txn_contract (lp : Loc) (γl : GName) :
 lease-grant plan's D1) meets `lessorOk`: `ExpiredLeasesC` proved,
 `Demote` proved (prove-ps2-lease, 2026-11-21), `Promote` proved (prove-ps2-promote, 2026-11-21),
 under the bounds its sort needs. -/
-theorem lessor_server_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 62)
-    (lp : Loc) (γl : GName) (lg on : Bool) :
+theorem lessor_server_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 48)
+    (lp : Loc) (γl : GName) (γk : KVNames) (lg on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
-      lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ⊢
-      lessorOk lg on (lease.lessorIface lp) :=
+      lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ∗ lease.lessorRdPool γl ⊢
+      lessorOk γk lg on (lease.lessorIface lp) :=
   lessorOk_of_lessorInv lease.lessor.wp_Promote lease.lessor.wp_Demote
-    lease.lessor.wp_ExpiredLeasesC hb hr lp γl lg on
+    lease.lessor.wp_ExpiredLeasesC hb hr lp γl γk lg on
 
 /-- **The apply package's lessor contract, of the real lessor** (unit 9, 2026-10-13): the lessor
 at `lp` (`lease.lessorInv`, its configuration, its backend's contract for the `Lease` bucket,
@@ -890,14 +900,17 @@ backend-auth-split stage). (prove-ps2-newlessor5, 2026-11-21) The last premise, 
 triple, was `isApplyLessor`'s `Lookup` clause, which no proof used and none over the real code can give (the
 code read-locks the lessor's `mu`, which the model bounds by reader slots); the clause is deleted, and the
 premise kept unused so that this statement stays as it was (its conclusion loses exactly the conjunct the
-premise restates). -/
-theorem lessor_apply_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (lp : Loc) (γ : mvcc.api.MvccName) (Pk : mvcc.KBReal → IProp GF)
+premise restates). (#90 pg57 (2), ledger 2026-12-11 pg57) At the lessor's minimum TTL `mt`, its `minLeaseTTL` cell a
+new premise. -/
+theorem lessor_apply_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (lp : Loc) (γ : mvcc.api.MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : EtcdGrove.apply.RestM → IProp GF)
     (RW : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       EtcdGrove.apply.revokeLens lp BT RO ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lease.lessorInv lp (mvcc.api.mvccLeases γ) ∗ lease.lessorCfg lp ∗
+      -- (#90 pg57 (2)) the lessor's minimum TTL `mt`
+      lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
         lease.lessorBackend lp (Pk B) #f (EtcdGrove.apply.bkWT B) (lease.lessorBeOn lp B.be)
           (EtcdGrove.apply.bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName))) ∗
@@ -909,12 +922,12 @@ theorem lessor_apply_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         {{ True }} (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty
           @!! go!"Lookup")) (Val #id))
         {{ (l : Loc), RET #l; ⌜l = null⌝ ∨ EtcdGrove.apply.leaseIs l id }}) ⊢
-      EtcdGrove.apply.isApplyLessor (lease.lessorIface lp) γ Pk f BT RO RW := by
-  iintro ⟨H1, H2, H3, H4, H5, H6, H7, -⟩
+      EtcdGrove.apply.isApplyLessor (lease.lessorIface lp) γ mt Pk f BT RO RW := by
+  iintro ⟨H1, H2, H3, H4, H5, Hm, H6, H7, -⟩
   iapply (EtcdGrove.apply.isApplyLessor_of_lessorInv lease.lessor.wp_GetLease lease.lessor.wp_Attach
     lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup
     lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke
-    lp γ Pk f BT RO RW) $$ [$H1 $H2 $H3 $H4 $H5 $H6 $H7]
+    lp γ mt Pk f BT RO RW) $$ [$H1 $H2 $H3 $H4 $H5 $Hm $H6 $H7]
 
 /-- **The auth store's admin side as model steps, of the real store** (the auth plan's S4, its
 apply part, 2026-10-24; `apply/AuthSteps.lean`): the store at `st` (`auth.authInv st R M`) has
@@ -1659,7 +1672,7 @@ over the install in the mode (the linked `applySnapshot`'s `specSnapM`). (The au
 form: Go's applied index at most the ghost one, the rest buckets at an image with the model's ids;
 at a first start (the ghost index Go's, the image the model) the statement before the swap. -/
 theorem server_apply_all_snap_m [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) :=
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none :=
   EtcdServer.wp_applyAll.2
 
 end adminLatest
@@ -1941,16 +1954,17 @@ theorem server_new_auth_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics
     prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier
     EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled
-    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
+    time.Duration.Seconds_ptr.wp_proof math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
     srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
     mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
-    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
+    mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
     mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier
-    EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook
+    EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook
     config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version
     rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer
     rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api
@@ -1975,7 +1989,7 @@ theorem server_new_auth_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     backend.batchTxBuffered.wp_UnsafeDelete 
     
     lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
-    bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw
+    bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
 
 /-- (no-mode N3 m5a) **`NewServer` at `specG`, by the name the examples' `Link` takes** (`etcdserver_NewServer+G`):
 `server_new_auth_on`. -/
@@ -1994,16 +2008,17 @@ theorem wp_NewServerGAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics
     prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier
     EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled
-    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
+    time.Duration.Seconds_ptr.wp_proof math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
     srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
     mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
-    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
+    mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
     mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier
-    EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook
+    EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook
     config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version
     rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer
     rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api
@@ -2028,7 +2043,7 @@ theorem wp_NewServerGAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     backend.batchTxBuffered.wp_UnsafeDelete 
     
     lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
-    bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw
+    bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
 
 /-- **`NewServer` at the caller's names** (#84, the dist proof's linked result; no-mode N3 m5a: every server at auth
 on): `NewServer.specGAtA`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s `γl`, `γa`).
@@ -2042,7 +2057,7 @@ theorem wp_NewServerGAtA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics
     prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier
     EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled
-    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
+    time.Duration.Seconds_ptr.wp_proof math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
     ⟨apply_uber_apply_kv_latest, apply_uber_apply_admin_latest, apply_range_latest,
     apply_delete_range_latest, apply_put_latest, apply_txn_latest, apply_lease_revoke_latest,
     apply_UserAdd_fuelX,
@@ -2055,11 +2070,12 @@ theorem wp_NewServerGAtA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
     mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
-    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
+    mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
     mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier
-    EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook
+    EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook
     config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version
     rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer
     rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api
@@ -2086,19 +2102,19 @@ theorem wp_NewServerGAtA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     backend.backend.wp_LockForSafeRangeDelete
     backend.backend.wp_UnlockForSafeRangeDelete
     backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact
-    raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw
+    raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
 
 /-- (m5a) **The restart at auth on** (`NewServer.wp_proofR`, `wp_proofRAt`: the server built at `.on γa`, the
 deployment's `au = false`): linked here, not in `Link`, for the token provider and auth store with auth
 on (`srv_auth_tp_on`) and the uber-applier's kit (`srv_uber_kit_on`), as `server_new_auth_on`. -/
 theorem wp_NewServerR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     NewServer.specR (GF := GF) (hG := hG) :=
-  NewServer.wp_proofR zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close wp_clusterRestLaw
+  NewServer.wp_proofR zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close EtcdServer.wp_Compact wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
 
 /-- (m5a) `wp_NewServerR`'s, at the crash restart's spec (`specRAt`). -/
 theorem wp_NewServerRAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     NewServer.specRAt (GF := GF) (hG := hG) :=
-  NewServer.wp_proofRAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close wp_clusterRestLaw
+  NewServer.wp_proofRAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close EtcdServer.wp_Compact wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
 
 end serverAuth
 
@@ -2133,8 +2149,10 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
     (ns : Bool := false)
     -- (no-mode N3 m5a) the deployment's auth setting and the cluster's workload pin
     (au : Bool := false) (wl : Option KVWl := none)
-    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl) :
-    ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl)
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -2162,8 +2180,22 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
           ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))) ∗
         -- (linkv-txn stage B1, 2026-10-20) each member's entry of the registries' map
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
-        [∗list] id ∈ ps, idPfxInv gen (idPfxOf (W16 (uint.Z id))) :=
-  srvClusterBootOn_alloc ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz lm gp gps hgps ns au wl hwlau
+        [∗list] id ∈ ps, idPfxInv gen (idPfxOf (W16 (uint.Z id))) := by
+  -- (#90 pg4) `srvClusterBootOn_alloc`'s, its post's lease timing names (`γk.lt = {}`) dropped
+  istart
+  iintro #Htie
+  iintro Hm
+  imod (srvClusterBootOn_alloc ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz lm gp gps hgps ns au wl hwlau (clk := clk)) $$ Htie Hm
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hp, Hns, Hsrl, Hkv, Hwl, Hetcd, Hhv, Hcl, H0, Hpm, Hrc, Hms,
+      Hwns, Hpis, -⟩
+  imodintro
+  iexists γ, issued, cnt, wn, fs, gen, γk
+  isplitr
+  · ipureintro
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, -⟩ := Hp
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩
+  -- (#90 pg13) the members' registration rights dropped
+  iframe Hns Hsrl Hkv Hwl Hetcd Hhv Hcl H0 Hpm Hrc Hms Hwns Hpis
 
 /-- **A member's names with auth on** (`srvMemberBootOn_alloc`): the mode-`on` KV invariant at
 its names, as `NewServer.specM true`'s `kvInv`. -/
@@ -2375,13 +2407,15 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The applied index's deposit in the auth mode** (the auth plan's E3i, `AppliedOn.lean`): the
-apply thread deposits the log after the next entry, the mode's model of the committed raft log. -/
+apply thread deposits the log after the next entry, the mode's model of the committed raft log; (#90 S7b, pg35)
+with its quarter of the claim ghost at `c` and T3′'s floor at `v'` (`claimFloor`), the quarter given back. -/
 theorem server_applied_predeposit_on (s : Loc) (E : EtcdGrove.apply.AEnv GF)
     (γr : ReadNames) (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1)
-    (hp : L₀ <+: L) :
+    (hp : L₀ <+: L) (c : w64) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAtM γr v' L ={⊤}=∗ srvAppliedPre γr v v' L :=
-  applied_predepositM s E γr v v' L₀ L hv hp
+      kvLogAtM γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c ={⊤}=∗
+      srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c :=
+  applied_predepositM s E γr v v' L₀ L hv hp c
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]

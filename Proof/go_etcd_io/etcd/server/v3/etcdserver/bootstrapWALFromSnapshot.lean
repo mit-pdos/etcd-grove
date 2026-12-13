@@ -124,7 +124,10 @@ theorem bootstrapWALFromSnapshot.wp_proof
   icases typedPointsto_not_null_dup _ _ _ $$ Hbp with ⟨Hbp, %Hbpnn⟩
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
-  wp_apply (hOpen cfg bb.snapshot' sdq so a id cid σ Hs qp hU hD hN hA hC hP) $$ [Hsnap Hfiles Hheld]
+  have hO := hOpen false cfg bb.snapshot' sdq so a id cid σ Hs qp hU hD hN hA hC hP
+  simp only [Bool.false_eq_true, ite_false] at hO
+  ihave Hfiles := walFilesSnapT_TH a id cid σ Hs _ $$ Hfiles
+  wp_apply hO $$ [Hsnap Hfiles Hheld]
     as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, Harea, Hmp, %σr, %esL, #Hhs, #Hesl, Hents, Hreo⟩
   · iframe Hlg Hsnap Hfiles Hheld
   subst Hsp

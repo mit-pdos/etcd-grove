@@ -1,5 +1,8 @@
 # Axiom review: `auth.NewAuthStore.wp_proof` over a `BkRef` with `authParams` (`cca7e9a4a9`)
 
+**Retired (2026-12-10):** the axiom `auth.NewAuthStore.wp_proof` was deleted (dead: nothing used it; branch
+`nas-delete/2026-12-10`, coordinator-E #92 7591800611; ledger 2026-12-10).
+
 - **Axiom**: `auth.NewAuthStore.wp_proof : auth.NewAuthStore.spec`
   (`Proof/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), its statement in
   `Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`, as generalized by `cca7e9a4a9` (branch

@@ -1,0 +1,14 @@
+diff --git a/server/lease/lessor.go b/server/lease/lessor.go
+index 67472eca5..69f9e76e6 100644
+--- a/server/lease/lessor.go
++++ b/server/lease/lessor.go
+@@ -481,6 +481,9 @@ func (le *lessor) Promote(extend time.Duration) {
+ 	le.mu.Lock()
+ 	defer le.mu.Unlock()
+ 
++	if le.demotec != nil {
++		close(le.demotec)
++	}
+ 	le.demotec = make(chan struct{})
+ 
+ 	// refresh the expiries of all leases.

@@ -215,6 +215,8 @@ theorem EtcdServer.Authenticate.wp_proof
       ipersist LeaseRevoke
       ipersist Alarm
       ipersist LeaseCheckpoint
+      ipersist LeaseRevokeClaim
+      ipersist LeasePrimary
       ipersist AuthEnable
       ipersist AuthDisable
       ipersist AuthStatus
@@ -247,14 +249,14 @@ theorem EtcdServer.Authenticate.wp_proof
           isplitr
           · have h0 : (W64 0 : w64) = 0 := by decide
             rw [h0]; iexact ID
-          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
           iexists _; iframe #; try (ipureintro; simp)
         -- every `unknownFields` (F1's fix): the request's own, then each field's
         iunfold apply.irrUfNoHdrIs
         simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · iexact Hpu0
-        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
         iexists _; iframe #; try (ipureintro; simp)
       ihave Hid := HNR
       imod Hid
@@ -263,7 +265,7 @@ theorem EtcdServer.Authenticate.wp_proof
       · iframe #; iframe Hlt Hrd Hid
         iexists _; iexact Header
       (try wp_auto)
-      icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht⟩ | ⟨⟨%Hre, %Hne⟩, #HnER, #HaIR⟩)
+      icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht, %Htip⟩ | ⟨⟨%Hre, %Hne⟩, #HnER, #HaIR⟩)
       · subst He
         wp_auto
         wp_apply hAS s (GoInterface.ok ast) $$ []
@@ -289,7 +291,7 @@ theorem EtcdServer.Authenticate.wp_proof
           isplitl [Hrp]
           · iexists v
             iframe Hrp Ht
-            ipureintro; exact Hvu
+            ipureintro; exact ⟨Hvu, Htip⟩
           iexists rev
           rw [← hγa]
           iexact Hpc

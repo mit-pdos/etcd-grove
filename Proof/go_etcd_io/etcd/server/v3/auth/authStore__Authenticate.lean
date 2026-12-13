@@ -160,7 +160,7 @@ theorem auth.authStore.Authenticate.wp_core
       · ipureintro; exact ⟨by simp, rfl⟩
       iapply (auth.notEnabled_of_authErr_ne M e HeNE _) $$ Hpkg He
     | nil =>
-      icases Htok with (⟨-, #Htok⟩ | ⟨%Hne, -⟩)
+      icases Htok with (⟨-, #Htok, %Htip⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       (try wp_auto)
@@ -192,7 +192,7 @@ theorem auth.authStore.Authenticate.wp_core
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
         iframe Htok Hev
-        ipureintro; exact ⟨sta, Hl, by simp [Hur.1]⟩
+        ipureintro; exact ⟨⟨sta, Hl, by simp [Hur.1]⟩, Htip⟩
       · wp_apply h_redactToken _ as %fp -
         (try wp_auto)
         wp_apply h_String _ _ as %f1 -
@@ -228,7 +228,7 @@ theorem auth.authStore.Authenticate.wp_core
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
         iframe Htok Hev
-        ipureintro; exact ⟨sta, Hl, by simp [Hur.1]⟩
+        ipureintro; exact ⟨⟨sta, Hl, by simp [Hur.1]⟩, Htip⟩
   · (try wp_auto)
     have hd : decide (o = null) = false := decide_eq_false Hon
     rw [hd]
@@ -279,7 +279,7 @@ theorem auth.authStore.Authenticate.wp_core
       · ipureintro; exact ⟨by simp, rfl⟩
       iapply (auth.notEnabled_of_authErr_ne M e HeNE _) $$ Hpkg He
     | nil =>
-      icases Htok with (⟨-, #Htok⟩ | ⟨%Hne, -⟩)
+      icases Htok with (⟨-, #Htok, %Htip⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       (try wp_auto)
@@ -311,7 +311,7 @@ theorem auth.authStore.Authenticate.wp_core
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
         iframe Htok Hev
-        ipureintro; exact ⟨sta, Hl, by simp [Hur.1]⟩
+        ipureintro; exact ⟨⟨sta, Hl, by simp [Hur.1]⟩, Htip⟩
       · wp_apply h_redactToken _ as %fp -
         (try wp_auto)
         wp_apply h_String _ _ as %f1 -
@@ -347,7 +347,7 @@ theorem auth.authStore.Authenticate.wp_core
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
         iframe Htok Hev
-        ipureintro; exact ⟨sta, Hl, by simp [Hur.1]⟩
+        ipureintro; exact ⟨⟨sta, Hl, by simp [Hur.1]⟩, Htip⟩
 
 theorem auth.authStore.Authenticate.wp_proof
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG))

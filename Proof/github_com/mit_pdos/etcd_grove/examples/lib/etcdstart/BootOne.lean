@@ -141,6 +141,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 the configuration (its member `name`, one URL: `urls1`), with `isPkgInit` framed from the context. -/
 theorem premises_of_specOne [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specOne (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
     (name peer client : GoString) (N : Nat) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hnp : ∀ c ∈ name, JsonScan.plainEnc c)
     (hfips : crypto.fips140.GodebugFips140Off) (hf : BootGo1 name peer client id ctxs boot) :
@@ -166,7 +167,7 @@ theorem premises_of_specOne [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
   iunfold bootstrapContract
   imodintro
   iintro %Lk %Ir %Φ !> Hpre HΦ
-  iapply (hb cfg U γ N Lk Ir hmap hone hnf hidr hune hplain hfips hiok (by rw [hvs, hps])
+  iapply (hb hC cfg U γ N Lk Ir hmap hone hnf hidr hune hplain hfips hiok (by rw [hvs, hps])
     ⟨boot, by rw [hps, hctxs]; exact hf.log, hboot⟩ (by rw [hboot]; exact hmem)) $$ [Hpre] HΦ
   isplitr
   · iexact Hpkg

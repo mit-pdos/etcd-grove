@@ -1,13 +1,12 @@
 /-
-zap's `(*Logger).Named(s)` (zap v1.28.0 `logger.go`: `s == ""` returns the logger, otherwise a clone with
-the name `s`, or `name + "." + s`). Claim #34, stage 4 (2026-11-25; `raftConfig`'s
-`cfg.Logger.Named("raft")`). Lean-first.
+zap's `(*Logger).Named(s)` (zap v1.28.0 `logger.go:154-165`: `s == ""` returns the logger, otherwise a clone
+(`clone`, a copy of the `Logger` struct) with the name `s`, or `name + "." + s` by `strings.Join`). Claim #34,
+stage 4 (2026-11-25; `raftConfig`'s `cfg.Logger.Named("raft")`). Lean-first.
 
-**Not proved: a hypothesis** (`?` in the server's `Link.lean`): `Named` is names-only in zap's
-translation (`Code/go_uber_org/zap.toml`). It holds of Go: the clone (`log.clone()`, a copy of the
-`Logger` struct, translated) keeps the core, the development flag, the caller flag, the terminal hooks and
-the clock, and only its `name` is written, before it is returned, so the clone is a logger as `NewNop`
-builds it (`zapLoggerOk`) when `lg` is.
+Proved over zap's code (i85-zapnamed, 2026-12-10, ledger 2026-12-10, coordinator-E #85 7597331824; until then a
+hypothesis of the server's `Link.lean`). `strings.Join`'s spec bounds its output's length (Go's `Join` panics
+when it overflows an `int`), so `s` is shorter than `2^20` bytes and the result a `zapLoggerN` (its name
+shorter than `2^41`), not a `zapLoggerOk` (`2^40`): no fixed name bound is preserved by `Named`.
 -/
 module
 
@@ -33,9 +32,9 @@ variable [sem : go.Semantics]
 /-- See the file header. -/
 abbrev zap.Logger.Named.spec : Prop :=
   ∀ (l : Loc) (s : GoString),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗ zapLoggerOk l ∗ ⌜s.length < 2 ^ 20⌝ }}
     (App (Val (l @!! go.GoType.PointerType zap.Logger.ty @!! go!"Named")) (Val #s))
-  {{ (l' : Loc), RET #l'; zapLoggerOk l' }}
+  {{ (l' : Loc), RET #l'; zapLoggerN l' }}
 
 end spec
 

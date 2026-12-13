@@ -6,7 +6,7 @@ module
 public import Spec.k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter__When
 public import Spec.time.Duration__Nanoseconds_ptr
 public import Spec.math.Pow
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

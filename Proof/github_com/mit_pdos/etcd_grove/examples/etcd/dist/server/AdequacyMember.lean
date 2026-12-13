@@ -65,8 +65,9 @@ namespace server
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic go_etcd_io.raft.v3 Net
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue etcdNetExtsC_hasReflect etcdNetExtsC_hasClock
+  etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 set_option maxHeartbeats 3200000 in
 /-- **Member `i`'s machine's boot** (see the file header): the form `EtcdBootNC` asks of each member machine,
@@ -108,6 +109,8 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   obtain ⟨-, -, -, -, hnames⟩ := Hd.members
   have hnl : m.name.length ≤ 200 := by
     have := hnames m (List.mem_of_getElem? hm); unfold typed.maxNameLen at this; exact this
+  -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
+  have hCd : bootFs.fsCtx.law (GF := etcdDistGF) := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
   iintro Hshare Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, Hls⟩
   -- the machine's registration rights (as `serverBadWp`)
@@ -146,7 +149,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist)
+          (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist) hCd
           mvcc.api.mvccApi_names_nonempty_law_holds))
       v d i m (distPs d) (distCtxs d) boot lm hm Hauth Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
       Henv.underQuota Henv.repliesFit Henv.disk inferInstance)

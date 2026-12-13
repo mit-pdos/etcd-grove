@@ -9,6 +9,7 @@ proof over the auth-on interim contracts; NodeMain's auth arm (`wp_NodeMainAuth`
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.principalCodec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.remotePrincipals
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.reportAll
@@ -92,9 +93,11 @@ variable [NaInvG GF]
 theorem wp_newClientA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
   newClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients
 
-/-- A principal's user client, linked over `New_user_dist` (interim). -/
-theorem wp_newUserClient : newUserClient.spec (GF := GF) (hG := hG) :=
-  newUserClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy etcd_dist.authd.New_user_dist.wp_proof
+/-- A principal's user client, linked over `New_user_dist` (proved over `clientv3.New`, #92 authd 2026-12-10). -/
+theorem wp_newUserClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    newUserClient.spec (GF := GF) (hG := hG) :=
+  newUserClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy
+    (etcd_dist.authd.New_user_dist.wp_proof client.v3.clientv3.wp_New context.wp_ErrAny)
 
 /-- A principal's client, linked. -/
 theorem wp_principalClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : principalClient.spec (GF := GF) (hG := hG) :=
@@ -109,8 +112,8 @@ theorem wp_Work_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     etcd_auth.v3.wp_OpTxn etcd_auth.v3.wp_Compare etcd_auth.v3.wp_Value etcd_auth.v3.wp_WithRange
     etcd_auth.v3.wp_WithPrefix etcd_auth.v3.wp_WithRev client.v3.txn.wp_If client.v3.txn.wp_Then
     client.v3.txn.wp_Else (etcd_txnlin.client_Txn_dist_law_holds client.v3.kv.wp_Txn)
-    etcd_dist.authd.KV_PutOn_dist.wp_proof etcd_dist.authd.KV_DeleteOn_dist.wp_proof
-    etcd_dist.authd.KV_GetOn_dist.wp_proof etcd_dist.authd.Txn_CommitOn_dist.wp_proof
+    (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) (etcd_dist.authd.KV_DeleteOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_DeleteG)
+    (etcd_dist.authd.KV_GetOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_GetG) (etcd_dist.authd.Txn_CommitOn_dist.wp_proof Perennial.EtcdGrove.client.v3.txn.wp_CommitG)
     etcd_dist.authd.WatchOn_dist.wp_proof
 
 /-- **The principal machine's op, linked** (`principalClient`, `Work`'s dist proof, `Close`). -/

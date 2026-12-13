@@ -29,6 +29,7 @@ variable [package_sem : Assumptions]
 theorem _Driver_Echo_Handler.wp_proof : _Driver_Echo_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd _Driver_Echo_Handler DriverServer.ty wrapperspb.StringValue.ty
     wrapperspb.StringValue.ty go!"Echo" go!"/grpcdriver.Driver/Echo"
+    (by decide)
 
 end proof
 

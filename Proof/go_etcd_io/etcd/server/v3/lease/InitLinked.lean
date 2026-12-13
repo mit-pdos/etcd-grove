@@ -155,7 +155,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of ErrLeaseExists))
   -- translated initializer of ErrLeaseTTLTooLarge))
   -- translated initializer of leaseGranted))
-  wp_apply _root_.Perennial.context.wp_New_errorString as %xNP ⟨-, #MNP⟩
+  wp_apply EtcdGrove.wp_New_errorString_cell as %xNP ⟨#MNP, #CNP⟩
   wp_apply EtcdGrove.wp_New_errorString_cell as %xNF ⟨#MNF, #CNF⟩
   wp_apply EtcdGrove.wp_New_errorString_cell as %xEx ⟨#MEx, #CEx⟩
   wp_apply EtcdGrove.wp_New_errorString_cell as %xTL ⟨#MTL, #CTL⟩
@@ -264,6 +264,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   · unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseExists CEx
   ihave #VTL : (EtcdGrove.errVarCell ErrLeaseTTLTooLarge go!"too large lease TTL" : IProp GF) $$ []
   · unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseTTLTooLarge CTL
+  ihave #VNP : (EtcdGrove.errVarCell ErrNotPrimary go!"not a primary lessor" : IProp GF) $$ []
+  · unfold EtcdGrove.errVarCell; iexists _; iframe HErrNotPrimary CNP
   ihave #HlC : (leaseConsts : IProp GF) $$ []
   · unfold leaseConsts; iframe HdefaultLeaseRevokeRate HleaseCheckpointRate HmaxLeaseCheckpointBatchSize
     isplitr; · iexists _; iexact HdefaultLeaseCheckpointInterval

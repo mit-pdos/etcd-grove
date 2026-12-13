@@ -119,11 +119,14 @@ structure ApplyPhys where
   bcls : GName
   /-- (keepfix (c)) the raft-term key the backend was opened with (`metaRaftTermOf` of its data) -/
   rk0 : Option (w64 × w64)
+  /-- (claim tie step 4, ledger 2026-12-08) `dghostVar w64`: the claim number of the backend's claim key
+  (`claimNum`), half the batch lock's (`metaTMR`), half the apply thread's (`apply.claimHalf`, through `E.γck`) -/
+  ck : GName
 
 instance ApplyPhys.countable : Pos.Countable ApplyPhys :=
   .ofInjective
-    (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls, π.rk0))
-    (by rintro ⟨a, b, c, d, e, f, g, h⟩ ⟨a', b', c', d', e', f', g', h'⟩ hh;
+    (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls, π.rk0, π.ck))
+    (by rintro ⟨a, b, c, d, e, f, g, h, i⟩ ⟨a', b', c', d', e', f', g', h', i'⟩ hh;
         have hh := Pos.encode_inj hh; simp_all)
 
 /-- The ghost names of the protocol: the logical ones (`ci`, `st`, `fz`, `cur`, `reg`), fixed for
@@ -2145,24 +2148,24 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γbt, Hbt⟩
   imod token_alloc with ⟨%γpend, Hpend⟩
   imod token_alloc with ⟨%γfz, Hfz⟩
-  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
+  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
   imod (monoListAuthOwn_update (GF := GF) (γ := greg)
-    [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩ : ApplyPhys)] (List.nil_prefix)) $$ Ha0
+    [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb⟩ : ApplyPhys)] (List.nil_prefix)) $$ Ha0
     with ⟨Ha, #Hlb⟩
   imod (mono_list_own_alloc (GF := GF) ([] : List (ApplyPhys × GName))) with ⟨%γfut, Haf, -⟩
-  ihave #Hidx := monoListIdxOwn_get (γ := greg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩ : ApplyPhys) rfl $$ Hlb
+  ihave #Hidx := monoListIdxOwn_get (γ := greg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb⟩ : ApplyPhys) rfl $$ Hlb
   icases (ghostVar_split_half γst 1 (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState)).1 $$ Hst
     with ⟨Hst1, Hst2⟩
   icases (ghostVar_split_half γmt 1 m0.1).1 $$ Hmt with ⟨Hmt1, Hmt2⟩
-  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩ : ApplyPhys)).1 $$ Hcur
+  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb⟩ : ApplyPhys)).1 $$ Hcur
     with ⟨Hcur1, Hcur2⟩
   ihave Hbt' : dghostVar γbt (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half) false $$ [Hbt]
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hbt
   icases dghostVar_split γbt false _ _ $$ Hbt' with ⟨Hbt1, Hbt2⟩
-  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩⟩ : ApplyNames)
+  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb⟩⟩ : ApplyNames)
   -- (d6 §13.10) the caller's link, in its boot part
   ihave HL : consLk (GF := GF)
-      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩⟩ : ApplyNames) Lk
+      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb⟩⟩ : ApplyNames) Lk
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState) $$ [HB]
   · iunfold consLk; ileft; iexact HB
   isplitr
@@ -2171,7 +2174,7 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   · iapply inv_alloc applyN Ms
     inext
     iunfold consInv
-    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩ : ApplyPhys), ([] : List ApplyPhys),
+    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb⟩ : ApplyPhys), ([] : List ApplyPhys),
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState), m0.1, false
     iframe Hcur1 Hir HL
     isplitl [Hk Hst1 Hmt1 Hwr Hfz]

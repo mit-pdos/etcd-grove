@@ -24,12 +24,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.util.consistencydetector.Assumptions]
 
-noncomputable instance ListFunc_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.util.consistencydetector.ListFunc T') :=
+noncomputable instance ListFunc_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.util.consistencydetector.ListFunc «T#tp'») :=
   sorry -- axiomatized type
 
-noncomputable instance ListFunc_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.consistencydetector.ListFunc T') (k8s_io.client_go.util.consistencydetector.ListFunc.underlying T) :=
+noncomputable instance ListFunc_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.util.consistencydetector.ListFunc «T#tp'») (k8s_io.client_go.util.consistencydetector.ListFunc.underlying «T#tp») :=
   sorry -- axiomatized type
 
 end def_

@@ -90,6 +90,40 @@ theorem rafthttp.memberNet_elim (γn : NetNames GF) (N : NetPayload GF) (vs : Li
   iintro H
   iexact H
 
+/-- **A three-address network's HTTP side, reserved, with its peer URLs' protocol** (lease 7(b) Phase B, 2026-12-11):
+`netHttp_reserve3` with `peerAddrsOk γn` (every host of the directory is one of the three, each reserved for the raft
+protocol), for the `NewServer` arms' `#Hpao`. -/
+theorem netHttp_reserve3P (γn : NetNames GF) (a₁ a₂ a₃ : GoString) (hd0 : γn.dir 0 = [])
+    (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h = a₁ ∨ h = a₂ ∨ h = a₃) :
+    ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+      (netAddrFree a₁ ∗ http.proxyOk a₁) -∗ (netAddrFree a₂ ∗ http.proxyOk a₂) -∗
+      (netAddrFree a₃ ∗ http.proxyOk a₃) ={⊤}=∗
+      (□ ∀ lid : w64, netHttpOk γn lid) ∗ peerAddrsOk γn ∗
+        (http.httpAddrFree a₁ ∗ http.httpProtoAtG a₁ (raftProto (netRh γn))) ∗
+        (http.httpAddrFree a₂ ∗ http.httpProtoAtG a₂ (raftProto (netRh γn))) ∗
+        (http.httpAddrFree a₃ ∗ http.httpProtoAtG a₃ (raftProto (netRh γn))) := by
+  iintro #Hreg ⟨Ha₁, Hf₁⟩ ⟨Ha₂, Hf₂⟩ ⟨Ha₃, Hf₃⟩
+  imod (http.reserveAddr_at ⊤ a₁ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₁ Hf₁ with ⟨#Hat₁, Ha₁, Ho₁⟩
+  imod (http.reserveAddr_at ⊤ a₂ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₂ Hf₂ with ⟨#Hat₂, Ha₂, Ho₂⟩
+  imod (http.reserveAddr_at ⊤ a₃ (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Ha₃ Hf₃ with ⟨#Hat₃, Ha₃, Ho₃⟩
+  imodintro
+  iframe Ha₁ Ho₁ Ha₂ Ho₂ Ha₃ Ho₃
+  isplitl
+  · iintro !> %lid
+    iapply netHttpOk_of_dir γn lid hd0 $$ [Hreg]
+    iframe Hreg
+    iintro !> %i %h %Hm
+    rcases hhost i h Hm.2 with rfl | rfl | rfl
+    · iexact Hat₁
+    · iexact Hat₂
+    · iexact Hat₃
+  · iunfold peerAddrsOk
+    iintro !> %i %h %Hm
+    rcases hhost i h Hm with rfl | rfl | rfl
+    · iexact Hat₁
+    · iexact Hat₂
+    · iexact Hat₃
+
 end defs
 
 end EtcdGrove

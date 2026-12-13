@@ -70,7 +70,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   iintro ⟨#Hmi, %hau, #Hsrv, Hka⟩
   iunfold mergedImgM at Hmi
   icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
-  obtain ⟨hci, hterm, hrest, hre⟩ := hobs
+  obtain ⟨hci, hterm, hrest, hre, hcl⟩ := hobs
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩
   iunfold srvAtomicsM at Hat
@@ -82,6 +82,8 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   have Hrows := And.intro Hrows0 Hrows1
   ihave %hraft := srvRaftLogInv_fresh γr.raft $$ HrI
   imod (kvInvOn_ch0 γr.raft γr.kv) $$ HkI with %hch
+  -- (#90 pg64) the member's minimum lease TTL the cluster's (`kvInv_mt`): the certificate's
+  ihave %hmtR := kvInv_mt γr.raft γr.kv $$ HkI
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hal, %Hch'⟩
   iunfold kvAppliedLOn at Hal
@@ -99,8 +101,8 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     ipureintro; exact Hch'
   ihave #HA' : srvRLogLb (GF := GF) ⟨γr.raft.raft, [], W64 0⟩ A $$ []
   · rw [← hraft]; iexact HA
-  have hxl : x.log = kvModel γr.kv A := by unfold kvModel kvFold; rw [← Hl]
-  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  have hxl : x.log = kvModel γr.kv A := by unfold kvModel; rw [← Hl]
+  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth; rw [← Hl]
   iintro !>
   simp only [srvNet]
   rw [srvImageM_on]
@@ -109,7 +111,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   iframe Hrow
   iexists γr.kv
   isplitr
-  · ipureintro; exact ⟨h0.1, hch, h0.2⟩
+  · ipureintro; exact ⟨h0.1, hch, h0.2, hmtR⟩
   iunfold dbImageOn
   iexists A, u
   iframe HA'
@@ -129,7 +131,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     · simp only [↓reduceIte, auth.AuthMode.isOn, appliedTableM_true]
   rw [hT] at hrest
   obtain ⟨f, hf, hb⟩ := hrest
-  refine ⟨by simp only []; omega, ⟨hci, hterm, ⟨f, ?_, fun n hn hna => ?_⟩, ?_⟩, ?_⟩
+  refine ⟨by simp only []; omega, ⟨hci, hterm, ⟨f, ?_, fun n hn hna => ?_⟩, ?_⟩, ?_, ?_⟩
   · simpa [hpre] using hf
   · have h := hb n hn (by
       by_cases hc : membership.clusterBkts n
@@ -138,6 +140,8 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     simpa [hpre] using h
   · rw [← hsa]; exact hau
   · exact hre
+  · -- (claim tie step 4, A3) the window's claim, the mode on's (`srvClaimM`)
+    rw [hcl]; simp [srvClaimM, hpre]
 
 end proof
 

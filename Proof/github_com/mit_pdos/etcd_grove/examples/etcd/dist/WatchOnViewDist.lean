@@ -8,6 +8,7 @@ counterpart).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.WatchClientDist
 public import Proof.go_etcd_io.etcd.client.v3.StreamKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 
@@ -83,6 +84,18 @@ instance watchCheckedD_persistent [NetProtoGS] (eps : List GoString) (Γ : DistV
     (γR : ServerRaftNames) (P : Option GoString) (L₀ : List EntryModel) (key rangeEnd : GoString) :
     Persistent (watchCheckedD (GF := GF) eps Γ γR P L₀ key rangeEnd) := by
   unfold watchCheckedD servedBy; infer_instance
+
+/-- **An auth-on watch client of the view** (C1, `notes/p2-AO-C1.md` §3; entered 2026-12-10, #92 7591008498):
+`watchClientAt`'s (its `Watcher` the `*watcher` `w`), its configuration `cfg` (no preset token), its tokens the log's
+for `cfg`'s principal (`userTokAt`). -/
+def watchUserAt [NetProtoGS] (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
+    (cfg : go_etcd_io.etcd.client.v3.Config) : IProp GF :=
+  iprop(watchClientAt cl w eps V Γ ∗ clientF cl go!"cfg" ↦□ cfg ∗ ⌜cfg.Token' = []⌝ ∗
+    userTokAt cl eps Γ cfg)
+
+instance watchUserAt_persistent [NetProtoGS] (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
+    (cfg : go_etcd_io.etcd.client.v3.Config) : Persistent (watchUserAt (GF := GF) cl w eps V Γ cfg) := by
+  unfold watchUserAt; infer_instance
 
 end defs
 

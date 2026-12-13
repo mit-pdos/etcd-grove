@@ -7,6 +7,7 @@ Perennial's definitions and belong in Perennial (`notes/bbolt-proof-plan.md`, U1
 module
 
 public import Proof.go_etcd_io.bbolt.internal.common.Lemmas.Layout
+public import Perennial.Golang.Theory.UnsafeString
 
 @[expose] public section
 
@@ -71,22 +72,6 @@ theorem bytesPointsto_in_bounds_imp (l : Loc) (dq : DFrac) (bs : List w8) :
   · iintro H
     icases bytesPointsto_in_bounds l dq bs h $$ H with %Hb
     ipureintro; intro _; exact Hb
-
-instance bytesPointsto_discard_persistent (l : Loc) (bs : List w8) :
-    Persistent (bytesPointsto (GF := GF) l .discard bs) := by
-  induction bs generalizing l <;> unfold bytesPointsto <;> infer_instance
-
-theorem bytesPointsto_persist (l : Loc) (dq : DFrac) (bs : List w8) :
-    bytesPointsto (GF := GF) l dq bs ⊢ |==> bytesPointsto l .discard bs := by
-  induction bs generalizing l with
-  | nil => unfold bytesPointsto; iintro _; imodintro; itrivial
-  | cons b bs ih =>
-    unfold bytesPointsto
-    iintro ⟨Hb, Hbs⟩
-    imod heapPointsto_persist l dq _ $$ Hb with Hb
-    imod ih (l +ₗ 1) $$ Hbs with Hbs
-    imodintro
-    iframe
 
 /-- A typed points-to of an equal value. -/
 theorem typedPointsto_of_eq {V : Type} [TypedPointsto (GF := GF) V] (l : Loc) (v w : V) (dq : DFrac) :

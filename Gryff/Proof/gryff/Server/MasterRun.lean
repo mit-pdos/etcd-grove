@@ -18,6 +18,7 @@ public import Gryff.Proof.gryff.Server.LogErr
 public import Net.Spec.net.rpc.Client__Call
 public import Net.Spec.net.rpc.DialHTTP
 public import GooseLang.Ext.Net.Decide
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -440,7 +441,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
           iframe
           iexists _, _, _, _, lv', av'.set (sint.Z n).toNat true
           iframe
-          ipureintro; exact ⟨by word, by word, Hn.2.2.1, by simp [Hn.2.2.2]⟩
+          ipureintro; exact ⟨by (clear_props_except [Hn, hb, Havl]; word), by (clear_props_except [Hn, hb, Havl]; word), Hn.2.2.1, by simp [Hn.2.2.2]⟩
         | ok ei =>
           wp_auto
           rw [if_pos hb]
@@ -456,7 +457,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
             iframe
             iexists _, _, _, _, lv', av'.set (sint.Z n).toNat false
             iframe
-            ipureintro; exact ⟨by word, by word, Hn.2.2.1, by simp [Hn.2.2.2]⟩
+            ipureintro; exact ⟨by (clear_props_except [Hn, hb, Havl]; word), by (clear_props_except [Hn, hb, Havl]; word), Hn.2.2.1, by simp [Hn.2.2.2]⟩
           · rw [if_pos hbl]
             wp_apply wp_store_slice_index lsl (sint.Z n) lv' false $$ [Hlsl] as Hlsl
             · iframe; ipureintro; exact ⟨Hn.1, by word⟩
@@ -515,7 +516,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
               iframe
               iexists _, _, _, lv2, av2
               iframe
-              ipureintro; exact ⟨by word, by word, Hn2.2.2.1, Hn2.2.2.2⟩
+              ipureintro; exact ⟨by (clear_props_except [Hn2, hb, Havl]; word), by (clear_props_except [Hn2, hb, Havl]; word), Hn2.2.2.1, Hn2.2.2.2⟩
             · wp_alloc pa as Hpa
               wp_auto
               wp_alloc pr as Hpr
@@ -552,7 +553,7 @@ theorem wp_Master_Run' (γ : GryffNames GF) (m : Loc) :
                 iframe
                 iexists _, _, _, lv2, av2
                 iframe
-                ipureintro; exact ⟨by word, by word, Hn2.2.2.1, Hn2.2.2.2⟩
+                ipureintro; exact ⟨by (clear_props_except [Hn2, hb, Havl]; word), by (clear_props_except [Hn2, hb, Havl]; word), Hn2.2.2.1, Hn2.2.2.2⟩
           · simp only [decide_eq_false Hif, ↓reduceIte, _root_.decide_true, _root_.true_and, if_true, Bool.false_eq_true]
             wp_for_post
             iframe

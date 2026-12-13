@@ -1,7 +1,7 @@
 /-
 `sort.partialInsertionSort` with a clock-reading `Less` (`sort.partialInsertionSort.gapSpec`,
 `Proof/sort/GapSpecs.lean`, global): the loops of `partialInsertionSortAnyLess.lean`, with the
-global state `sortGap.pisG` (every swap is of a strictly inverted adjacent pair: `pisG_swap`), the
+global state `sortGap.pisG` (every swap is of an inverted adjacent pair: `pisG_swap`), the
 scan's prefix `[a, i)` near-sorted, and the left shift's `insInv` until it stops or crosses below
 `a` (`pis_cross`; `notes/sort-gap-proof.md`).
 -/

@@ -4,7 +4,7 @@
 anonymously through `eps[1 % k]` and anyone else anonymously through `eps[0]` (`newClient`).
 
 **The triple**: from the members' client addresses `addrs` (the slice `eps`, every address serving a member of
-the auth-on view `Γ`), either `nil` and a user client `userCli cl a V cfg` of one address `a ∈ addrs` whose
+the auth-on view `Γ`), either `nil` and a user client `userCli cl a V Γ cfg` of one address `a ∈ addrs` whose
 principal is `who`'s (`u`, `v`) or none (the anonymous client): what `etcd_auth.Work.spec_dist` takes of its
 client; or an error. Lean-first (no Rocq counterpart).
 -/
@@ -45,7 +45,7 @@ abbrev principalClient.spec : Prop :=
       (Val #who))
   {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (a : GoString) (cfg : go_etcd_io.etcd.client.v3.Config),
-          ⌜a ∈ addrs⌝ ∗ userCli cl a V cfg ∗
+          ⌜a ∈ addrs⌝ ∗ userCli cl a V Γ cfg ∗
           ⌜principalOf cfg = none ∨ (principalOf cfg = some who ∧ (who = go!"u" ∨ who = go!"v"))⌝) ∨
         ⌜err ≠ GoInterface.nil⌝) }}
 

@@ -354,49 +354,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.tools.cache.Assumptions]
 
-noncomputable instance TypedFilteringResourceEventHandler_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') where
+noncomputable instance TypedFilteringResourceEventHandler_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "FilterFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"FilterFunc" l) v.FilterFunc' dq ∗
-    "Handler" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"Handler" l) v.Handler' dq ∗
+    "FilterFunc" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"FilterFunc" l) v.FilterFunc' dq ∗
+    "Handler" ∷ typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"Handler" l) v.Handler' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedFilteringResourceEventHandler_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler.underlying T) := by
+noncomputable instance TypedFilteringResourceEventHandler_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedFilteringResourceEventHandler_access_load_FilterFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T')) (dq : DFrac) :
+noncomputable instance TypedFilteringResourceEventHandler_access_load_FilterFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"FilterFunc" l) v.FilterFunc' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"FilterFunc" l) v.FilterFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"FilterFunc" l) v.FilterFunc' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"FilterFunc" l) v.FilterFunc' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedFilteringResourceEventHandler_access_store_FilterFunc {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T')) (FilterFunc' : GoFunc) :
+noncomputable instance TypedFilteringResourceEventHandler_access_store_FilterFunc {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'»)) (FilterFunc' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"FilterFunc" l) v.FilterFunc' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"FilterFunc" l) FilterFunc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with FilterFunc' := FilterFunc' } : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"FilterFunc" l) v.FilterFunc' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"FilterFunc" l) FilterFunc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with FilterFunc' := FilterFunc' } : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedFilteringResourceEventHandler_access_load_Handler {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T')) (dq : DFrac) :
+noncomputable instance TypedFilteringResourceEventHandler_access_load_Handler {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"Handler" l) v.Handler' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"Handler" l) v.Handler' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"Handler" l) v.Handler' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"Handler" l) v.Handler' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedFilteringResourceEventHandler_access_store_Handler {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T')) (Handler' : (k8s_io.client_go.tools.cache.TypedResourceEventHandler T')) :
+noncomputable instance TypedFilteringResourceEventHandler_access_store_Handler {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'»)) (Handler' : (k8s_io.client_go.tools.cache.TypedResourceEventHandler «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"Handler" l) v.Handler' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T') go!"Handler" l) Handler' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Handler' := Handler' } : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"Handler" l) v.Handler' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'») go!"Handler" l) Handler' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Handler' := Handler' } : (k8s_io.client_go.tools.cache.TypedFilteringResourceEventHandler «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

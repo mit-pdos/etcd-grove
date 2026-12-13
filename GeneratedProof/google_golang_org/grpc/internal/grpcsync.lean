@@ -120,66 +120,66 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.internal.grpcsync.Assumptions]
 
-noncomputable instance RefCounted_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.internal.grpcsync.RefCounted T') where
+noncomputable instance RefCounted_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "val" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"val" l) v.val' dq ∗
-    "refCount" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"refCount" l) v.refCount' dq ∗
-    "onZero" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"onZero" l) v.onZero' dq ∗
+    "val" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"val" l) v.val' dq ∗
+    "refCount" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"refCount" l) v.refCount' dq ∗
+    "onZero" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"onZero" l) v.onZero' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance RefCounted_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.internal.grpcsync.RefCounted T') (google_golang_org.grpc.internal.grpcsync.RefCounted.underlying T) := by
+noncomputable instance RefCounted_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») (google_golang_org.grpc.internal.grpcsync.RefCounted.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance RefCounted_access_load_val {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (dq : DFrac) :
+noncomputable instance RefCounted_access_load_val {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"val" l) v.val' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"val" l) v.val' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"val" l) v.val' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"val" l) v.val' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance RefCounted_access_store_val {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (val' : T') :
+noncomputable instance RefCounted_access_store_val {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (val' : «T#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"val" l) v.val' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"val" l) val' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with val' := val' } : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"val" l) v.val' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"val" l) val' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with val' := val' } : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance RefCounted_access_load_refCount {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (dq : DFrac) :
+noncomputable instance RefCounted_access_load_refCount {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"refCount" l) v.refCount' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"refCount" l) v.refCount' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"refCount" l) v.refCount' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"refCount" l) v.refCount' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance RefCounted_access_store_refCount {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (refCount' : _root_.Perennial.sync.atomic.Int32) :
+noncomputable instance RefCounted_access_store_refCount {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (refCount' : _root_.Perennial.sync.atomic.Int32) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"refCount" l) v.refCount' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"refCount" l) refCount' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with refCount' := refCount' } : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"refCount" l) v.refCount' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"refCount" l) refCount' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with refCount' := refCount' } : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance RefCounted_access_load_onZero {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (dq : DFrac) :
+noncomputable instance RefCounted_access_load_onZero {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"onZero" l) v.onZero' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"onZero" l) v.onZero' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"onZero" l) v.onZero' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"onZero" l) v.onZero' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance RefCounted_access_store_onZero {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (onZero' : GoFunc) :
+noncomputable instance RefCounted_access_store_onZero {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (onZero' : GoFunc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"onZero" l) v.onZero' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted T') go!"onZero" l) onZero' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with onZero' := onZero' } : (google_golang_org.grpc.internal.grpcsync.RefCounted T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"onZero" l) v.onZero' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'») go!"onZero" l) onZero' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with onZero' := onZero' } : (google_golang_org.grpc.internal.grpcsync.RefCounted «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

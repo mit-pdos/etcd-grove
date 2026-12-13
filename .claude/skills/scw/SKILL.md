@@ -134,5 +134,6 @@ what we rely on. Write it as a spec, not as a test:
 4. Run the checklist, then send the statement packet for review (Upamanyu reviews top-level
    statements asynchronously: keep going): the statement, the driver's section list, every premise
    with its kind and why it remains, what is trusted (extensions, models, axioms it rests on).
-5. Prove it: specs, then invariants, then independent proofs (CLAUDE.md, "Proof writing"); track the
+5. Prove it: specs, then invariants (each one fact true in every phase: the spec skill's
+   `PRINCIPLES.md`, "Invariant first"), then independent proofs (CLAUDE.md, "Proof writing"); track the
    remaining axioms with an `etc/tcb-collections/<example>.txt` collection, driven to empty.

@@ -31,6 +31,7 @@ theorem etcdserverpb._KV_Txn_Handler.wp_proof :
     etcdserverpb._KV_Txn_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerMd etcdserverpb._KV_Txn_Handler etcdserverpb.KVServer.ty
     etcdserverpb.TxnRequest.ty etcdserverpb.TxnResponse.ty go!"Txn" go!"/etcdserverpb.KV/Txn"
+    (by decide)
 
 end proof
 

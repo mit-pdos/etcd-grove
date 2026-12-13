@@ -31,6 +31,7 @@ theorem etcdserverpb._KV_Range_Handler.wp_proof :
     etcdserverpb._KV_Range_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerMd etcdserverpb._KV_Range_Handler etcdserverpb.KVServer.ty
     etcdserverpb.RangeRequest.ty etcdserverpb.RangeResponse.ty go!"Range" go!"/etcdserverpb.KV/Range"
+    (by decide)
 
 end proof
 

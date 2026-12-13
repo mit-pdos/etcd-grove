@@ -99,7 +99,7 @@ theorem downgradeEnabledHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Cloc
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hrrd with Hrrd
   wp_pures
   iunfold http.reqAt at HR
-  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, -, -, -, -⟩
+  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, -, -, -, -, -⟩
   iStructNamed Hhv
   wp_auto
   wp_apply wp_with_defer as %defer defer

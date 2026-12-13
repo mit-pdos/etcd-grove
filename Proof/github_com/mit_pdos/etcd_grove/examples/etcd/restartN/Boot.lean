@@ -67,6 +67,7 @@ values (`BootGoN`), the cluster's boot facts (`BootFacts`) and the shape `StartM
 (`urlsN_shapeUnserved`, at the members' peer addresses: the frame `peersFree`). -/
 theorem firstPremises_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specUnserved (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
     (k N : Nat) (ids ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (Hbf : BootFacts ids ps ctxs boot)
     (Hbg : BootGoN k ids ps ctxs) (hlen : (members k).length = ids.length) (hk : k ≤ 1000) :
@@ -81,7 +82,7 @@ theorem firstPremises_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundL
   iintro !> %i %m %id %Hm %Hid
   have hidm : id ∈ ids := List.mem_of_getElem? Hid
   have hmm : m ∈ members k := List.mem_of_getElem? Hm
-  iapply (bootPremiseF_of_specUnserved hb N ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids)
+  iapply (bootPremiseF_of_specUnserved hb hC N ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids)
     token m.Name' (etcdstart.urlsN (members k) m) id ((members k).map (fun m : GMember => m.Peer'))
     (by have h := restartNAddrs_lit k hk; unfold restartNAddrs at h; exact h)
     hfips (Hbg.idRaft id hidm)
@@ -122,6 +123,7 @@ theorem restartPremises_of_specRestart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBound
 /-- **`Run(k)`'s named premises from `bootstrap.specUnserved` and `bootstrap.specRestart`**. -/
 theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hbU : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specUnserved (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
     (hbR : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
     (k N : Nat) (ids ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (Hbf : BootFacts ids ps ctxs boot)
@@ -132,7 +134,7 @@ theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60
   iunfold premises
   isplitl []
   · iintro !> %hk
-    iapply (firstPremises_of_specUnserved hbU k N ids ps ctxs boot hfips Hbf Hbg hlen hk)
+    iapply (firstPremises_of_specUnserved hbU hC k N ids ps ctxs boot hfips Hbf Hbg hlen hk)
     iexact Hpkg
   · iapply (restartPremises_of_specRestart hbR k N ids ps ctxs boot hfips Hbf Hbg hlen (k - nStop k))
     iexact Hpkg

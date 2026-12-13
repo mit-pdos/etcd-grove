@@ -181,12 +181,14 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     -- (until then in the premises `Hprem₅`, `HpremR`; restartN's first starts, `bootstrap.wp_proofUnserved`)
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
+    -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
+    have hCe : bootFs.fsCtx.law (GF := etcdGF) := ⟨_, backend.theFs_eq etcdGF (ne := etcdFsNoErr)⟩
     ihave #Hp5 := etcd_restartN.premises_of_specs
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofUnserved)
+      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofUnserved) hCe
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofRestart)
       (uint.nat k₅) n ids₅ ps₅ ctxs₅ boot₅ Hfips Hbf₅ Hbg₅
       (by rw [etcdstart.membersOf_length, Hlen₅]) $$ Hsrvpkg
-    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofOne)
+    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofOne) hCe
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofRestart) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     unfold etcd_all.etcdStarts
     icases Hms with ⟨Hms5, HmsR⟩
@@ -230,12 +232,14 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     -- (until then in the premises `Hprem₅`, `HpremR`; restartN's first starts, `bootstrap.wp_proofUnserved`)
     ihave #Hsrvpkg : isPkgInit (PROP := IProp etcdGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
+    -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
+    have hCe : bootFs.fsCtx.law (GF := etcdGF) := ⟨_, backend.theFs_eq etcdGF (ne := etcdFsNoErr)⟩
     ihave #Hp5 := etcd_restartN.premises_of_specs
-      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofUnserved)
+      (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofUnserved) hCe
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofRestart)
       (uint.nat k₅) n ids₅ ps₅ ctxs₅ boot₅ Hfips Hbf₅ Hbg₅
       (by rw [etcdstart.membersOf_length, Hlen₅]) $$ Hsrvpkg
-    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofOne)
+    ihave #HpR := etcd_restart1.premises_of_specs (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofOne) hCe
       (fun [_] => _root_.Perennial.EtcdGrove.bootstrap.wp_proofRestart) n rId ctxsR bootR Hfips HbgR $$ Hsrvpkg
     have hM := hMain hG n k₅ ids₅ ps₅ ctxs₅ boot₅ rId ctxsR bootR (srvLevels_of_max HT)
       Hlen₅ Hbf₅ HbfR (by unfold bootWB backend.wbInit; omega) Hbuq Hdbo Hmux

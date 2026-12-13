@@ -167,7 +167,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdTxnSpecVW (GF := GF) γk wl) ∗
+          (client.etcdTxnSpecVLW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -216,7 +216,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbTxnRequestT pbTxnResponseT
-      pbTxnRequest pbTxnResponse (client.etcdTxnSpecVW (GF := GF) γk wl) rfl rfl pbTxnRequestT_reg pbTxnResponseT_reg hm hnd)
+      pbTxnRequest pbTxnResponse (client.etcdTxnSpecVLW (GF := GF) γk wl) rfl rfl pbTxnRequestT_reg pbTxnResponseT_reg hm hnd)
     iintro #⟨-, -, -, #H4, -⟩
     iexact H4
   split at he
@@ -384,7 +384,8 @@ bound `0`. -/
 theorem leaseEnts_none (γl : GName) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
-    (name : GoString) (ent : GrpcSvcEntry GF) (he : etcdLeaseSvc (GF := GF) γl .none name = some ent) :
+    (γk : KVNames) (name : GoString) (ent : GrpcSvcEntry GF)
+    (he : etcdLeaseSvc (GF := GF) γl γk .none name = some ent) :
     □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md etcdLeaseTTLSpec) ∗
         leasesRun ql ics (GrpcSpec.md etcdLeaseLeasesSpecAny)) ⊢
       grpcServesEnt ics sics regs sregs name ent := by
@@ -412,10 +413,11 @@ theorem leaseEnts_none (γl : GName) (ql : Loc) (ics sics : List GoFunc)
 theorem leaseEnts_mono [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
-    (name : GoString) (ent : GrpcSvcEntry GF) (he : etcdLeaseSvc (GF := GF) γl .mono name = some ent) :
+    (γk γk' : KVNames) (hk : kvCongr γk' γk)
+    (name : GoString) (ent : GrpcSvcEntry GF) (he : etcdLeaseSvc (GF := GF) γl γk .mono name = some ent) :
     □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md etcdLeaseTTLSpec) ∗
         leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpec γl)) ∗
-        grantRun ql ics (GrpcSpec.md (etcdLeaseGrantSpec γl))) ⊢
+        grantRun ql ics (GrpcSpec.md (leaseRightPre γk' (etcdLeaseGrantSpec γl)))) ⊢
       grpcServesEnt ics sics regs sregs name ent := by
   unfold etcdLeaseSvc at he
   split at he
@@ -423,11 +425,13 @@ theorem leaseEnts_mono [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : 
     simp only [Option.some.injEq] at he
     subst he
     refine .trans ?_ (grantEnt_served γl ql ics sics regs sregs HLr hnd _ _ (leaseSpecMd_mono (Rq := pbLeaseGrantRequest) (Rp := pbLeaseGrantResponse) _
-      (etcdLeaseGrantSpecV γl) (etcdLeaseGrantSpec γl)
+      (etcdLeaseGrantSpecV γl γk) (leaseRightPre γk' (etcdLeaseGrantSpec γl))
       (fun m Φ => by
-        unfold etcdLeaseGrantSpec
+        have h := etcdLeaseGrantSpecV_M (Gg := hG.goose_globalGS) γl γk γk' hk m Φ
+        unfold leaseRightPre at h
+        unfold etcdLeaseGrantSpec leaseRightPre
         iintro ⟨-, H⟩
-        iapply (etcdLeaseGrantSpecV_M γl m Φ) $$ H)))
+        iapply h $$ H)))
     iintro #⟨#Hlb, -, -, #H⟩
     iframe #
   split at he
@@ -452,10 +456,11 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
     (name : GoString) (ent : GrpcSvcEntry GF)
-    (he : etcdLeaseSvc (GF := GF) γl .revocable name = some ent) :
+    (γk γk' : KVNames) (hk : kvCongr γk' γk)
+    (he : etcdLeaseSvc (GF := GF) γl γk .revocable name = some ent) :
     □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive γl R)) ∗
         leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive γl)) ∗
-        grantRun ql ics (GrpcSpec.md (etcdLeaseGrantSpecLive γl))) ⊢
+        grantRun ql ics (GrpcSpec.md (leaseRightPre γk' (etcdLeaseGrantSpecLive γl)))) ⊢
       grpcServesEnt ics sics regs sregs name ent := by
   unfold etcdLeaseSvc at he
   split at he
@@ -463,11 +468,13 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
     simp only [Option.some.injEq] at he
     subst he
     refine .trans ?_ (grantEnt_served γl ql ics sics regs sregs HLr hnd _ _ (leaseSpecMd_mono (Rq := pbLeaseGrantRequest) (Rp := pbLeaseGrantResponse) _
-      (etcdLeaseGrantSpecLiveV γl) (etcdLeaseGrantSpecLive γl)
+      (etcdLeaseGrantSpecLiveV γl γk) (leaseRightPre γk' (etcdLeaseGrantSpecLive γl))
       (fun m Φ => by
-        unfold etcdLeaseGrantSpecLive
+        have h := etcdLeaseGrantSpecLiveV_M (Gg := hG.goose_globalGS) γl γk γk' hk m Φ
+        unfold leaseRightPre at h
+        unfold etcdLeaseGrantSpecLive leaseRightPre
         iintro ⟨-, H⟩
-        iapply (etcdLeaseGrantSpecLiveV_M γl m Φ) $$ H)))
+        iapply h $$ H)))
     iintro #⟨#Hlb, -, -, #H⟩
     iframe #
   split at he
@@ -510,6 +517,7 @@ run pools), then the view's entries from them (`leaseEnts_none`/`_mono`/`_rev`).
 theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc) (lm : lease.Mode) (hρ : ρ.rd = γr) (hm : γr.kv.lm = lm)
+    (γk : KVNames) (hk : kvCongr ρ.kv γk)
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1) (hP : leasePeersOk)
     (HL : srvLevels (GF := GF)) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
@@ -521,7 +529,7 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
-        ⌜etcdLeaseSvc (GF := GF) (mvcc.api.mvccLeases E.γ) lm name = some ent⌝ -∗
+        ⌜etcdLeaseSvc (GF := GF) (mvcc.api.mvccLeases E.γ) γk lm name = some ent⌝ -∗
         grpcServesEnt [il, im, iu] sics regs sregs name ent := by
   iintro ⟨#Pv3, #Psrv, #HreqM, #HrdM, #HaLb, #Hlr, #Hb, #Hrp, #Hlu, #Hil, #Him, #Hiu⟩
   -- the one gRPC slot, a run's bundle with its level-0 token (as `kv_lease_served_core`)
@@ -584,7 +592,7 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     ihave ⟨#HL1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
     imodintro
     iintro !> %name %ent %he
-    iapply (leaseEnts_none (mvcc.api.mvccLeases E.γ) ql [il, im, iu] sics regs sregs HLr hnd name ent he)
+    iapply (leaseEnts_none (mvcc.api.mvccLeases E.γ) ql [il, im, iu] sics regs sregs HLr hnd γk name ent he)
     imodintro
     iframe #
   | mono =>
@@ -605,7 +613,7 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iintro ⟨Hlt, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantMethodsOk pl ql s A lcid lmid E ρ γr il im iu
-        hA hau hNx $$ []
+        hA hau hNx (congrArg ReadNames.kv hρ) $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
@@ -620,7 +628,7 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     imodintro
     iintro !> %name %ent %he
     iapply (leaseEnts_mono (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ) ql
-      [il, im, iu] sics regs sregs HLr hnd name ent he)
+      [il, im, iu] sics regs sregs HLr hnd γk γr.kv (by rw [← hρ]; exact hk) name ent he)
     imodintro
     iframe #
   | revocable =>
@@ -642,7 +650,7 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iintro ⟨Hlt, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantLiveMethodsOk pl ql s A lcid lmid E ρ γr il im iu
-        hA hau hNx $$ []
+        hA hau hNx (congrArg ReadNames.kv hρ) $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
@@ -657,13 +665,20 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     imodintro
     iintro !> %name %ent %he
     iapply (leaseEnts_rev (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ)
-      (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent he)
+      (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent γk γr.kv
+      (by rw [← hρ]; exact hk) he)
     imodintro
     iframe #
 
 -- END LEASE2
 
 -- BEGIN LAW
+/-- **In lease mode `.none` the lease table names no lessor** (Condition L in Lean, hServe 2026-12-10): its entries
+are `LeaseLeases` at `etcdLeaseLeasesSpecAnyW` and `LeaseTimeToLive` at `etcdLeaseTTLSpecV`, neither of which reads
+`γl` (`etcdLeaseSvc`, `S2Interim.lean`). -/
+theorem etcdLeaseSvc_none_indep (γl γl' : GName) (γk : KVNames) :
+    etcdLeaseSvc (GF := GF) γl γk .none = etcdLeaseSvc γl' γk .none := rfl
+
 /-- **`Serve_dist.servesOff.law`** (see the file header): the table's entries by kind, the KV entries from
 `kvNR.law` (`kvEnts_served`), the Lease entries from the member's run contracts in its mode
 (`leaseEnts_served`), the `Watch` entry from the watch chain (`watchEnt_served`) at the member id the peer
@@ -680,14 +695,12 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
   have HT : threadBound GF ≤ 2 ^ 30 - 1 := by omega
   have Htbr : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
-  have hks : kvSame ρ.rd.kv Γ.kv := by
-    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -⟩ := hk
-    exact ⟨h1, h2, h3, h4, h7, h8⟩
+
   have hlm : ρ.rd.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.1
   iintro ⟨#Pv3, #Psrv, -, #Hpin, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
-    Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hnr, #Hims, #His, -, -, -, Hlis, #Hlu, -⟩
+    Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hnr, #HilNR, #Hims, #His, -, -, -, Hlis, #Hlu, -⟩
   obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd, hn⟩ := HC
   -- the member id: the peer control's and the configuration's
   iunfold etcdstart.srvPeerCtl at Hpc
@@ -709,7 +722,7 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
   ihave #HpinM : kvWlIsM ρ.kv.au ρ.kv wl $$ []
   · rw [hau, kvWlIsM_false]; iexact Hpin
-  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd wl cid mid' C.n il im iu Γ.kv hau rfl hks Hrb62 HL (client.sint_etcdMaxTxnOps hn) $$ []
+  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd wl cid mid' C.n il im iu Γ.kv hau rfl hk Hrb62 HL (client.sint_etcdMaxTxnOps hn) $$ []
   · iframe #
     isplitr
     · ipureintro; obtain ⟨γa, h⟩ := hM; rw [h]; intro h'; cases h'
@@ -722,9 +735,11 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
       ipureintro; exact Hrb48
     isplitr
     · iexact Hil
-    iexact Him
+    isplitr
+    · iexact Him
+    iexact HilNR
   -- the Lease entries
-  imod (leaseEnts_served s E ρ ρ.rd C.A [ims, is] regs sregs il im iu Γ.kv.lm rfl hlm
+  imod (leaseEnts_served s E ρ ρ.rd C.A [ims, is] regs sregs il im iu Γ.kv.lm rfl hlm Γ.kv hk
       (by rw [hA]; rfl) hau Hrb48 HT hP HL hnd) $$ [] with #Hlse
   · rw [← hlm]
     iframe #
@@ -746,14 +761,18 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
     iexact Hkvr
   | none =>
     rw [hkv] at he
-    cases hl : etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name with
+    cases hl : etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm name with
     | some e =>
       rw [hl] at he
       have he' := Option.some.inj he
       subst he'
-      rw [← hls] at hl
+      -- the member's lessor where the table reads it; in mode `.none` the table names none
+      have hl' : etcdLeaseSvc (GF := GF) (mvcc.api.mvccLeases E.γ) Γ.kv Γ.kv.lm name = some e := by
+        by_cases hnone : Γ.kv.lm = .none
+        · rw [hnone] at hl ⊢; rw [etcdLeaseSvc_none_indep _ (Γ.ls mid) Γ.kv]; exact hl
+        · rw [hls hnone]; exact hl
       iapply Hlse
-      ipureintro; exact hl
+      ipureintro; exact hl'
     | none =>
       rw [hl] at he
       unfold etcdWatchSvc at he

@@ -44,7 +44,7 @@ tracks every rest bucket; `imageLeasesAt_of_bkRestAtL`'s counterpart: the lease 
 bucket, so `bkRestAtNAL` fixes it). -/
 theorem imageLeasesAtT_of_bkRestAtNAL (d : mvcc.KBReal) {γr : ReadNames} {T : LeaseTable}
     {A' : List EntryModel} {D : Data}
-    (h : bkRestAtNAL T γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D) :
+    (h : bkRestAtNAL γr.kv.lt.mt T γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D) :
     imageLeasesAtT γr T d.P D A' := by
   obtain ⟨f, hb, hf⟩ := h
   refine ⟨f, hb, ?_⟩
@@ -55,7 +55,7 @@ from a start log that attaches no key to a lease. -/
 theorem kvFold_keysLeasesLive (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLease γk.log0) :
     keysLeasesLive (kvFold γk L) := by
   unfold kvFold
-  exact keysLeasesLive_kvRaftOfOn _ _ _ L h0
+  exact keysLeasesLive_kvRaftOfOn _ _ _ _ h0
 
 end pure
 
@@ -71,7 +71,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 at the fold's table): one per lease of the fold's table at the image's raft log, each with remaining
 TTL `0` and a TTL at least its grant's request (what the lessor's `Recover` takes). -/
 theorem imageLeasesOn_recs (d : mvcc.KBReal) {γr : ReadNames} {A' : List EntryModel} {D : Data}
-    (h : bkRestAtNAL (kvLeases γr.kv (γr.raft.pre ++ A')) γr.kv.c0 γr.raft.raft.boot
+    (h : bkRestAtNAL γr.kv.lt.mt (kvLeases γr.kv (γr.raft.pre ++ A')) γr.kv.c0 γr.raft.raft.boot
       (γr.raft.pre ++ A') D) :
     ∃ recs : List (w64 × w64 × w64),
       bktEnts (((rbData d.P D).lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
@@ -79,7 +79,7 @@ theorem imageLeasesOn_recs (d : mvcc.KBReal) {γr : ReadNames} {A' : List EntryM
       (∀ x ∈ recs, x.2.2 = W64 0) ∧
       ∀ x ∈ recs, sint.Z (tableReq (kvLeases γr.kv (γr.raft.pre ++ A')) x.1) ≤ sint.Z x.2.1 := by
   have hn := kvLeases_nodup γr.kv (γr.raft.pre ++ A')
-  obtain ⟨recs, hrecs, hperm, h0, hge⟩ := imageLeasesAtT_recs hn (imageLeasesAtT_of_bkRestAtNAL d h)
+  obtain ⟨recs, hrecs, hperm, h0, hge, -⟩ := imageLeasesAtT_recs hn (imageLeasesAtT_of_bkRestAtNAL d h)
   exact ⟨recs, hrecs, hperm, h0, tableReq_le_recs _ recs hn hperm hge⟩
 
 end lemmas

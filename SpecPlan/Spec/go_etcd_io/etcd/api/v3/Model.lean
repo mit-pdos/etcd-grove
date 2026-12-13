@@ -1063,7 +1063,7 @@ def kvStep (who : Principal) (rq : Req) (σ σ' : State) (res : Resp) (lo : Nat 
   | _ => False
 
 /-- `MaxLeaseTTL`. -/
-def maxLeaseTTL : Int := 9000000000
+def maxLeaseTTL : Int := 946080000
 
 /-- The lease steps. A grant's id is the one asked, or (`0`) one the server chose: it may be live
 already (`ErrLeaseExist`, `issues/etcd-lease-id-mask-member-prefix.md`); the TTL granted is at

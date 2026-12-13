@@ -38,17 +38,17 @@ theorem inRange.wp_proof : inRange.spec (GF := GF) (hG := hG) := by
     iapply HΦ; itrivial
   · wp_if_destruct
     · rw [show inRangeL k key [0#8] = decide (go.GoStringLe key k) by
-        simp [inRangeL, fromKeyS, goStringLe_iff_not_lt]]
+        simp [inRangeL, fromKeyS, go.goStringLe_iff_not_lt]]
       iapply HΦ; itrivial
     · wp_if_destruct
       · rw [show inRangeL k key e = decide (go.GoStringLt k e) by
           have h1 : e ≠ fromKeyS := by simpa [fromKeyS] using ‹¬e = [0#8]›
-          simp [inRangeL, *, (goStringLe_iff_not_lt key k).1 Hif]]
+          simp [inRangeL, *, (go.goStringLe_iff_not_lt key k).1 Hif]]
         iapply HΦ; itrivial
       · rw [show inRangeL k key e = false by
           have h1 : e ≠ fromKeyS := by simpa [fromKeyS] using ‹¬e = [0#8]›
           have h2 : go.GoStringLt k key := by
-            exact Classical.byContradiction fun h => Hif ((goStringLe_iff_not_lt key k).2 h)
+            exact Classical.byContradiction fun h => Hif ((go.goStringLe_iff_not_lt key k).2 h)
           unfold inRangeL
           rw [if_neg ‹¬e = []›, if_neg h1]
           simp [h2]]

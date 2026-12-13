@@ -2,7 +2,7 @@
 `sort.partitionEqual` with a clock-reading `Less` (`sort.partitionEqual.gapSpec`,
 `Proof/sort/GapSpecs.lean`): the loop of `partitionEqualAnyLess.lean`, with `sortGap.gpeq` as the
 order: the pivot at `a`, `[a+1, i)` at most the slack above it (`false` answers of `Less(a, i)`),
-`(j, b)` strictly above it (`true` answers of `Less(a, j)`). As `partitionGap.lean`.
+`(j, b)` at least it (`true` answers of `Less(a, j)`). As `partitionGap.lean`.
 -/
 module
 
@@ -44,7 +44,7 @@ def gapPeqInv (R : List E → IProp GF) (clk : Int → IProp GF) (key : E → In
     "%Hpart" ∷ ⌜gpeq key xp (t - t0) (sint.nat a) (sint.nat b) (sint.nat i_val)
                  (sint.nat j_val) L⌝ ∗
     "%HBr1" ∷ ⌜br1 = true → sint.Z i_val > sint.Z j_val ∨
-                 ∀ xi, L[sint.nat i_val]? = some xi → key xp < key xi⌝ ∗
+                 ∀ xi, L[sint.nat i_val]? = some xi → key xp ≤ key xi⌝ ∗
     "%HBr2" ∷ ⌜br2 = true → sint.Z i_val > sint.Z j_val ∨
                  ∀ xj, L[sint.nat j_val]? = some xj → key xj ≤ key xp + (t - t0)⌝)
 

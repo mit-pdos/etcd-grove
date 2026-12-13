@@ -8,6 +8,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnRange
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnSteps
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnBare
 
 @[expose] public section
 
@@ -34,6 +35,14 @@ abbrev mvcc.metricsTxnWrite.Rev.spec : Prop :=
       mvcc.isTxnT mw s γ trace kind crev Z Tr }}
     (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"Rev")) (Val #()))
   {{ RET #(kind.beginRev : w64); mvcc.isTxnT mw s γ trace kind crev Z Tr }}
+
+/-- **`Rev()` of a lock-only read transaction** (M6b-1, 2026-12-10; `TxnBare.lean`): its revision. -/
+abbrev mvcc.metricsTxnWrite.Rev.specBare : Prop :=
+  ∀ (trace : Loc) (mw s : Loc) (γ : mvcc.StoreNames) (log : mvcc.Log) (rev : w64) (crev : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.isTxnBare mw s γ trace log rev crev }}
+    (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"Rev")) (Val #()))
+  {{ RET #rev; mvcc.isTxnBare mw s γ trace log rev crev }}
 
 end spec
 

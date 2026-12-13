@@ -1,11 +1,13 @@
 /-
-`(*txn).Commit()` across machines, auth on, auth on, at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
-`notes/etcd-dist-plan.md` §18.4). The real Go is translated; the cross-machine proof needs #24's S2 client side,
-which retires it. Lean-first (no Rocq counterpart).
+`(*txn).Commit()` across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`):
+proved over the client's generic `txn.Commit.specG` (#92 authd G1, 2026-12-10; until then an interim trust-boundary
+axiom). Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TxnCommitOnDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnClientRT
+public import Proof.go_etcd_io.etcd.client.v3.KVMembers
 
 @[expose] public section
 
@@ -28,40 +30,113 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **INTERIM: `Txn_CommitOn_dist`** (`(*txn).Commit()` across machines, auth on; trust boundary until #24's S2 client side; the statement and its
-mirror are in the spec's docstring). What it asserts of clientv3 v3.6, grpc-go v1.84 (the model) and an auth-on
-etcd member over the net extension.
-
-**Why it is an axiom** (the standing rule's order): the real Go is translated and in one
-process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
-machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes. Since #84 part 2 AO3 `etcdSvc`'s auth-on entry for this method is defined (`etcdSvcOn`,
-`SvcOnDefs.lean`), and AO2's `_D` lemma derives this axiom's post from it given the token's binding in the
-requested log (`tokAttV`), which only an `Authenticate` entry would give (`notes/axiom-review/p2-AO3.md` §5,
-follow-up (a)); what is missing besides is the client side's proof over the transport (`Invoke` over the net
-extension, reading the entry off the address's table). A Go model with the same behaviour is the grpc model
-itself (the same gap).
-
-**Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
-(`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding
-replaced by the principal of the client's configuration (`principalOf`, `userOk`), member-local facts at the member's
-own names `Γ.au mid`/`Γ.ls mid`, which `Serve_dist`'s auth-on premise (`memberUpOnL`) ties to the member's exclusive
-resources, and an error arm that claims nothing (an invalid or expired token, a token another member has not yet
-applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
-
-**Reviews** (`notes/axiom-review/`): first `f7-a.md` (`d946f6cbda`: UNSOUND, the member names a free binder `A`; fixed by `Γ.au`), then `f7-rerev-a.md` (`6d9d9fd662`): SOUND (condition C, the Serve tie). Widened since (S5, S11); reviewed `f7-txn-review.md`, `f7-txn-nested-review.md`, and with the set `f9-auth-combined-review.md` (SOUND).
-
-**Widened before approval** (F7 S5, 2026-11-26, the lead's approval #50 07:36Z; reviewed SOUND,
-`notes/axiom-review/f7-txn-review.md`, with Go tests in `notes/axiom-review/f7-txn-gotest/`): the write
-arm admits a leased transaction in the revocable lease mode (the spec's docstring).
-**Widened to nested transactions** (F7 S11, 2026-11-26; review `notes/axiom-review/f7-txn-nested-review.md`):
-no `TxnModel.plain`, the write arm `client.txnUpdAtOn`'s condition (`txnNestOk`); the spec's docstring.
-**Weakened** (2026-11-27, `notes/axiom-review/onrevlb-weakening.md`): no `client.txnRevLb` (the in-process
-`etcdTxnSpecMW` gives it only with auth off; auth-on revisions follow `kvModel`).
-
-Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
-change. -/
-axiom Txn_CommitOn_dist.wp_proof : Txn_CommitOn_dist.spec (GF := GF) (hG := hG)
+open Iris.ProofMode authon in
+/-- **`Txn_CommitOn_dist`** (#92 authd G1, 2026-12-10; until then an interim axiom, reviewed `f7-a.md`,
+`f7-rerev-a.md`, `f7-txn-review.md`, `f7-txn-nested-review.md`, `f9-auth-combined-review.md`): the client's generic
+`Commit` (`txn.Commit.specG`, the builder's `*kv` the client's, `txnKvIs`) at the members' conjunction of
+`etcdSvcOn`'s `Txn` entries (`isGrpcRpcsMd_on_any`), each attempt's precondition the entry's `_D` direction with the
+attempt's token fact taken from the attempt (`etcdTxnSpecVOn_Datt`: a writing transaction's in its atomic update, a
+read-only one's in the reply's continuation, which is under `|={⊤}=>` and eliminated after the call); the reply told
+the member that served it (`attemptPre_any`). -/
+theorem Txn_CommitOn_dist.wp_proof (wp_CommitG : txn.Commit.specG (GF := GF) (hG := hG)) :
+    Txn_CommitOn_dist.spec (GF := GF) (hG := hG) := by
+  intro π cl api tp eps V Γ cfg γR L₀ ctx cd om b Q hauth hr ho
+  iintro %Φ ⟨#Pc, Hlt, #Huc, Hom, #HL0, Htx, #Hkv, %Hin, Hd, %Hsz⟩ HΦ
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg $$ Huc
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
+  subst hms
+  ihave #Hu := txnOnAu_datt Γ.kv (principalOf cfg) (txnWireOf b.model) L₀ Q $$ Hd
+  iapply wp_fupd
+  wp_apply (wp_CommitG tp api conn (ms.map Prod.fst) ctx om cd b
+    (Perennial.EtcdGrove.client.anySpecMd ms (fun x => etcdTxnSpecVOn (GF := GF) Γ x.2))
+    (fun r => iprop(|={⊤}=> ∃ σ : KVState,
+      (if txn.txnReadonly (txnWireOf b.model) then iprop(□ Q σ) else Q σ) ∗
+      ⌜r.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).1 ∧
+        client.opRespsRel false ((txnWireOf b.model).branch r.succeeded)
+          (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 r.resps ∧
+        r.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf b.model) then σ.rev else
+          (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
+            (txnWireOf b.model)).2.1).rev : Nat) : Int) ∧
+        kvRevFits σ.rev ∧ kvLogOk σ ∧
+        (txn.txnReadonly (txnWireOf b.model) = false →
+          kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
+            (txnWireOf b.model)).2.1))⌝ ∗
+      (if txn.txnReadonly (txnWireOf b.model) then
+        txnReadCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀ (txnWireOf b.model)
+      else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = txnWireOf b.model⌝ ∗
+        writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrTxn tw) L₀))))
+    (fun _ => iprop(True))) $$ [Hlt Hom Htx] as %resp %err ⟨Hlt, -, Hout⟩
+  · iframe Hlt Htx Hom Hkv Hobj
+    (try iframe Pc)
+    isplitl []
+    · iapply (isGrpcRpcsMd_on_any (Req := pbTxnRequest) (Rep := pbTxnResponse) go!"/etcdserverpb.KV/Txn" Γ hauth
+        (fun mid => etcdTxnSpecVOn (GF := GF) Γ mid) false
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl)
+        ms)
+      iexact Hmids
+    isplitl []
+    · iapply txnReqPre_box
+      imodintro
+      inext
+      iapply (attemptPre_any (Req := pbTxnRequest) (Rep := pbTxnResponse) Γ conn om ms
+        (fun mid => etcdTxnSpecVOn (GF := GF) Γ mid)
+        (fun mid => etcdTxnSpecVOn_mono Γ mid) (txnWireOf b.model)
+        (fun (r : TxnRespM) => iprop(|={⊤}=> ∃ σ : KVState,
+      (if txn.txnReadonly (txnWireOf b.model) then iprop(□ Q σ) else Q σ) ∗
+      ⌜r.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).1 ∧
+        client.opRespsRel false ((txnWireOf b.model).branch r.succeeded)
+          (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 r.resps ∧
+        r.hdr.revision = W64 ((if txn.txnReadonly (txnWireOf b.model) then σ.rev else
+          (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
+            (txnWireOf b.model)).2.1).rev : Nat) : Int) ∧
+        kvRevFits σ.rev ∧ kvLogOk σ ∧
+        (txn.txnReadonly (txnWireOf b.model) = false →
+          kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
+            (txnWireOf b.model)).2.1))⌝ ∗
+      (if txn.txnReadonly (txnWireOf b.model) then
+        txnReadCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀ (txnWireOf b.model)
+      else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = txnWireOf b.model⌝ ∗
+        writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrTxn tw) L₀))))
+        (fun _ => iprop(True))
+        (fun mid (r : TxnRespM) => iprop(|={⊤}=> txnPostD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀
+          (txnWireOf b.model) Q mid r)))
+      isplitl []
+      · imodintro
+        iintro %mid %md #Hmd
+        iapply (etcdTxnSpecVOn_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn mid md
+          (txnWireOf b.model) L₀ Q (fun _ => iprop(True)) Hin)
+        isplitl []
+        · imodintro; iintro %_; itrivial
+        isplitl []
+        · iunfold attTokV; iframe Hat Hmd
+        iframe HL0 Hu
+      isplitl []
+      · imodintro
+        iintro %mid %r #Hs Hw
+        imod Hw with Hw
+        iunfold txnPostD at Hw
+        ispecialize Hw $$ Hs
+        imodintro
+        iexact Hw
+      iexact Hmids
+    ipureintro; exact Hsz
+  iunfold txnCallOut at Hout
+  icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, -⟩)
+  · imod Hq with ⟨%σ, HQ, %Hs, Hc⟩
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
+    isplitl []
+    · ipureintro; exact Herr
+    iexists m, σ
+    iframe Hm HQ Hc
+    ipureintro; exact Hs
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact ⟨Herr.1, Herr.2.2⟩
 
 end proof
 

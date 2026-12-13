@@ -18,7 +18,8 @@ So the general image `imageRestAtG` differs from `imageRestAt` in the auth conju
 
 **The graceful stop reaches it at any auth setting** (`stop_imageAtG`): `stop_imageAt` without its premise
 `γr.kv.au = false`, which it used only to turn the applied auth state into `srvAuthSt0`. The stop itself is proved
-only in its scope (`srvStop.scope`: auth off, retention 0); widening that scope is M6b and later (#92 7554054006).
+only in its scope (`srvStop.scope`: auth off, at any retention since M6b-1, 2026-12-10; until then retention 0);
+widening it further is M6b and later (#92 7554054006).
 
 Nothing here is reached by a `Link`/`Results`; no `sorry`, no axiom.
 -/
@@ -50,7 +51,7 @@ def imageRestAtG (γk : KVNames) (bootLog : List EntryM) (i : w64) (L : List Ent
       go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
     (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-    bkRestAtNAL (kvLeases γk L) γk.c0 bootLog L D ∧ authBucketsAt (kvAuth γk L) D
+    bkRestAtNAL γk.lt.mt (kvLeases γk L) γk.c0 bootLog L D ∧ authBucketsAt (kvAuth γk L) D
 
 /-- **The two restart images agree where the auth state is the start's.** -/
 theorem imageRestAt_iff_G {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
@@ -71,7 +72,8 @@ theorem imageRestAtG_authAt {γk : KVNames} {bootLog : List EntryM} {i : w64} {L
 /-- The general image's rest buckets but the auth ones (as `imageRestAt_rest`). -/
 theorem imageRestAtG_rest {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
     {D : backend.Data} (h : imageRestAtG γk bootLog i L D) :
-    ∃ f : w64 → w64, leaseTTLsGeReq (kvLeases γk L) f ∧ ∀ n ∈ restBuckets, ¬ auth.authBkts n →
+    ∃ f : w64 → w64, (leaseTTLsGeReq (kvLeases γk L) f ∧ leaseTTLsMt γk.lt.mt (kvLeases γk L) f) ∧
+      ∀ n ∈ restBuckets, ¬ auth.authBkts n →
       D.lookup n = (apply.restLeasesWith f (kvLeases γk L).ids (restModel γk.c0 bootLog L)).bk.lookup n :=
   h.2.2.1
 
@@ -149,8 +151,8 @@ theorem stop_imageAtG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
       iframe HA Hhi Hc
       ipureintro; exact Hl
     ipureintro; exact Hch'
-  have hxl : x.log = kvModel γr.kv A := by unfold kvModel kvFold; rw [← Hl]
-  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  have hxl : x.log = kvModel γr.kv A := by show x.log = (kvFold γr.kv A).2.1; rw [← Hl]
+  have hsa : sa = kvAuth γr.kv A := by show sa = (kvFold γr.kv A).1; rw [← Hl]
   have hpre : γr.raft.pre = [] := by rw [hraft]
   rw [hM] at hrest
   have hT : (if E.lg then appliedTableM γr A else []) =
@@ -172,7 +174,7 @@ theorem stop_imageAtG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
         · exact Or.inr ⟨hc, hna⟩)
       simpa [hpre] using h
     · rw [hpre, List.nil_append, ← hsa]; exact hab
-    · rw [← hxl, ← Hch'.2]; exact hre
+    · rw [← hxl, ← Hch'.2]; exact hre.1
   isplitr
   · iexists u
     rw [← hxl, ← Hch'.2]

@@ -77,7 +77,7 @@ theorem barrier.wp_proof
   · iframe #
   ihave #Hu' := Hu
   iunfold userCli at Hu'
-  icases Hu' with ⟨#Hnc, #Hnp, -, -⟩
+  icases Hu' with ⟨#Hnc, #Hnp, -, -, -⟩
   ihave #Hcore := clientCoreAt_of_new rcl [addr] V $$ [Hnc Hnp]
   · iframe #
   ihave #Huc' := Huc
@@ -97,7 +97,7 @@ theorem barrier.wp_proof
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
   wp_apply (wp_Get rcl api [addr] V Γ cfg γR L₀ ectx ecd none go!"z/barrier" slice.nil [] iprop(True)
-      (fun _ => iprop(True)) Hau Hauth HγR (outTokOk_none _)) $$ [$Hlt $Hres]
+      (fun _ => iprop(True)) Hauth HγR (outTokOk_none _)) $$ [$Hlt $Hres]
     as %resp %err ⟨Hlt, -, Hout⟩
   · iframe #
     isplitl []

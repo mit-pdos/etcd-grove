@@ -275,35 +275,35 @@ attribute [instance] Object.TypeAssumptions.type_repr
   Object.TypeAssumptions.ptr_method_set
 
 class TypedResourceEventHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (TypedResourceEventHandler.ty T) (TypedResourceEventHandler.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (TypedResourceEventHandler.ty T) [(go!"OnAdd", (some (go.signature.Signature [T, go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty T)] false []))), (go!"OnUpdate", (some (go.signature.Signature [T, T] false [])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedResourceEventHandler.ty T)) []
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (TypedResourceEventHandler.ty «T#tp») (TypedResourceEventHandler.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (TypedResourceEventHandler.ty «T#tp») [(go!"OnAdd", (some (go.signature.Signature [«T#tp», go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))), (go!"OnUpdate", (some (go.signature.Signature [«T#tp», «T#tp»] false [])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedResourceEventHandler.ty «T#tp»)) []
 
 attribute [instance] TypedResourceEventHandler.TypeAssumptions.underlying
   TypedResourceEventHandler.TypeAssumptions.method_set
   TypedResourceEventHandler.TypeAssumptions.ptr_method_set
 
 class DeletedObject.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (DeletedObject.underlying T) (DeletedObject T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (DeletedObject.ty T) (DeletedObject.underlying T)
-  get_OptionalObj : ∀ (T : go.GoType) (T' : Type) (x : (DeletedObject T')), go.IsGoStepPureDetTagged under (StructFieldGet (DeletedObject.underlying T) go!"OptionalObj") #x (Val #(x.OptionalObj'))
-  set_OptionalObj : ∀ (T : go.GoType) (T' : Type) (x : (DeletedObject T')) (y : T'), go.IsGoStepPureDetTagged under (StructFieldSet (DeletedObject.underlying T) go!"OptionalObj") (PairV #x #y) (Val #(({ x with OptionalObj' := y } : (DeletedObject T'))))
-  get_FinalStateUnknown : ∀ (T : go.GoType) (T' : Type) (x : (DeletedObject T')), go.IsGoStepPureDetTagged under (StructFieldGet (DeletedObject.underlying T) go!"FinalStateUnknown") #x (Val #(x.FinalStateUnknown'))
-  set_FinalStateUnknown : ∀ (T : go.GoType) (T' : Type) (x : (DeletedObject T')) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (DeletedObject.underlying T) go!"FinalStateUnknown") (PairV #x #y) (Val #(({ x with FinalStateUnknown' := y } : (DeletedObject T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (DeletedObject.ty T) [(go!"GetKey", (some (go.signature.Signature [] false [go.string]))), (go!"GetName", (some (go.signature.Signature [] false [go.string]))), (go!"GetNamespace", (some (go.signature.Signature [] false [go.string]))), (go!"GetObjectName", (some (go.signature.Signature [] false [ObjectName.ty])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (DeletedObject.ty T)) [(go!"GetKey", (some (go.signature.Signature [] false [go.string]))), (go!"GetName", (some (go.signature.Signature [] false [go.string]))), (go!"GetNamespace", (some (go.signature.Signature [] false [go.string]))), (go!"GetObjectName", (some (go.signature.Signature [] false [ObjectName.ty])))]
-  GetKey_unfold : ∀ (T : go.GoType), MethodUnfold (DeletedObject.ty T) go!"GetKey" (DeletedObject.GetKey.impl T)
-  GetName_unfold : ∀ (T : go.GoType), MethodUnfold (DeletedObject.ty T) go!"GetName" (DeletedObject.GetName.impl T)
-  GetNamespace_unfold : ∀ (T : go.GoType), MethodUnfold (DeletedObject.ty T) go!"GetNamespace" (DeletedObject.GetNamespace.impl T)
-  GetObjectName_unfold : ∀ (T : go.GoType), MethodUnfold (DeletedObject.ty T) go!"GetObjectName" (DeletedObject.GetObjectName.impl T)
-  ptr_GetKey_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (DeletedObject.ty T)) go!"GetKey" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (DeletedObject.ty T) go!"GetKey"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty T)))) (Var "$r"))))
-  ptr_GetName_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (DeletedObject.ty T)) go!"GetName" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (DeletedObject.ty T) go!"GetName"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty T)))) (Var "$r"))))
-  ptr_GetNamespace_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (DeletedObject.ty T)) go!"GetNamespace" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (DeletedObject.ty T) go!"GetNamespace"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty T)))) (Var "$r"))))
-  ptr_GetObjectName_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (DeletedObject.ty T)) go!"GetObjectName" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (DeletedObject.ty T) go!"GetObjectName"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty T)))) (Var "$r"))))
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (DeletedObject.underlying «T#tp») (DeletedObject «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (DeletedObject.ty «T#tp») (DeletedObject.underlying «T#tp»)
+  get_OptionalObj : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (DeletedObject «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (DeletedObject.underlying «T#tp») go!"OptionalObj") #x (Val #(x.OptionalObj'))
+  set_OptionalObj : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (DeletedObject «T#tp'»)) (y : «T#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (DeletedObject.underlying «T#tp») go!"OptionalObj") (PairV #x #y) (Val #(({ x with OptionalObj' := y } : (DeletedObject «T#tp'»))))
+  get_FinalStateUnknown : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (DeletedObject «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (DeletedObject.underlying «T#tp») go!"FinalStateUnknown") #x (Val #(x.FinalStateUnknown'))
+  set_FinalStateUnknown : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (DeletedObject «T#tp'»)) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet (DeletedObject.underlying «T#tp») go!"FinalStateUnknown") (PairV #x #y) (Val #(({ x with FinalStateUnknown' := y } : (DeletedObject «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (DeletedObject.ty «T#tp») [(go!"GetKey", (some (go.signature.Signature [] false [go.string]))), (go!"GetName", (some (go.signature.Signature [] false [go.string]))), (go!"GetNamespace", (some (go.signature.Signature [] false [go.string]))), (go!"GetObjectName", (some (go.signature.Signature [] false [ObjectName.ty])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (DeletedObject.ty «T#tp»)) [(go!"GetKey", (some (go.signature.Signature [] false [go.string]))), (go!"GetName", (some (go.signature.Signature [] false [go.string]))), (go!"GetNamespace", (some (go.signature.Signature [] false [go.string]))), (go!"GetObjectName", (some (go.signature.Signature [] false [ObjectName.ty])))]
+  GetKey_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (DeletedObject.ty «T#tp») go!"GetKey" (DeletedObject.GetKey.impl «T#tp»)
+  GetName_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (DeletedObject.ty «T#tp») go!"GetName" (DeletedObject.GetName.impl «T#tp»)
+  GetNamespace_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (DeletedObject.ty «T#tp») go!"GetNamespace" (DeletedObject.GetNamespace.impl «T#tp»)
+  GetObjectName_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (DeletedObject.ty «T#tp») go!"GetObjectName" (DeletedObject.GetObjectName.impl «T#tp»)
+  ptr_GetKey_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (DeletedObject.ty «T#tp»)) go!"GetKey" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (DeletedObject.ty «T#tp») go!"GetKey"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "$r"))))
+  ptr_GetName_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (DeletedObject.ty «T#tp»)) go!"GetName" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (DeletedObject.ty «T#tp») go!"GetName"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "$r"))))
+  ptr_GetNamespace_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (DeletedObject.ty «T#tp»)) go!"GetNamespace" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (DeletedObject.ty «T#tp») go!"GetNamespace"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "$r"))))
+  ptr_GetObjectName_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (DeletedObject.ty «T#tp»)) go!"GetObjectName" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (DeletedObject.ty «T#tp») go!"GetObjectName"))) (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "$r"))))
 
 attribute [instance] DeletedObject.TypeAssumptions.type_repr
   DeletedObject.TypeAssumptions.underlying
@@ -361,25 +361,25 @@ attribute [instance] ResourceEventHandlerFuncs.TypeAssumptions.type_repr
   ResourceEventHandlerFuncs.TypeAssumptions.ptr_OnUpdate_unfold
 
 class TypedResourceEventHandlerFuncs.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (TypedResourceEventHandlerFuncs.underlying T) (TypedResourceEventHandlerFuncs T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (TypedResourceEventHandlerFuncs.ty T) (TypedResourceEventHandlerFuncs.underlying T)
-  get_AddFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerFuncs T')), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerFuncs.underlying T) go!"AddFunc") #x (Val #(x.AddFunc'))
-  set_AddFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerFuncs T')) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerFuncs.underlying T) go!"AddFunc") (PairV #x #y) (Val #(({ x with AddFunc' := y } : (TypedResourceEventHandlerFuncs T'))))
-  get_UpdateFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerFuncs T')), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerFuncs.underlying T) go!"UpdateFunc") #x (Val #(x.UpdateFunc'))
-  set_UpdateFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerFuncs T')) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerFuncs.underlying T) go!"UpdateFunc") (PairV #x #y) (Val #(({ x with UpdateFunc' := y } : (TypedResourceEventHandlerFuncs T'))))
-  get_DeleteFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerFuncs T')), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerFuncs.underlying T) go!"DeleteFunc") #x (Val #(x.DeleteFunc'))
-  set_DeleteFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerFuncs T')) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerFuncs.underlying T) go!"DeleteFunc") (PairV #x #y) (Val #(({ x with DeleteFunc' := y } : (TypedResourceEventHandlerFuncs T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (TypedResourceEventHandlerFuncs.ty T) [(go!"OnAdd", (some (go.signature.Signature [T, go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty T)] false []))), (go!"OnUpdate", (some (go.signature.Signature [T, T] false [])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedResourceEventHandlerFuncs.ty T)) [(go!"OnAdd", (some (go.signature.Signature [T, go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty T)] false []))), (go!"OnUpdate", (some (go.signature.Signature [T, T] false [])))]
-  OnAdd_unfold : ∀ (T : go.GoType), MethodUnfold (TypedResourceEventHandlerFuncs.ty T) go!"OnAdd" (TypedResourceEventHandlerFuncs.OnAdd.impl T)
-  OnDelete_unfold : ∀ (T : go.GoType), MethodUnfold (TypedResourceEventHandlerFuncs.ty T) go!"OnDelete" (TypedResourceEventHandlerFuncs.OnDelete.impl T)
-  OnUpdate_unfold : ∀ (T : go.GoType), MethodUnfold (TypedResourceEventHandlerFuncs.ty T) go!"OnUpdate" (TypedResourceEventHandlerFuncs.OnUpdate.impl T)
-  ptr_OnAdd_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerFuncs.ty T)) go!"OnAdd" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerFuncs.ty T) go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerFuncs.ty T)))) (Var "$r"))))
-  ptr_OnDelete_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerFuncs.ty T)) go!"OnDelete" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerFuncs.ty T) go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerFuncs.ty T)))) (Var "$r"))))
-  ptr_OnUpdate_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerFuncs.ty T)) go!"OnUpdate" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerFuncs.ty T) go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerFuncs.ty T)))) (Var "$r"))))
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (TypedResourceEventHandlerFuncs.underlying «T#tp») (TypedResourceEventHandlerFuncs «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (TypedResourceEventHandlerFuncs.ty «T#tp») (TypedResourceEventHandlerFuncs.underlying «T#tp»)
+  get_AddFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerFuncs «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerFuncs.underlying «T#tp») go!"AddFunc") #x (Val #(x.AddFunc'))
+  set_AddFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerFuncs «T#tp'»)) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerFuncs.underlying «T#tp») go!"AddFunc") (PairV #x #y) (Val #(({ x with AddFunc' := y } : (TypedResourceEventHandlerFuncs «T#tp'»))))
+  get_UpdateFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerFuncs «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerFuncs.underlying «T#tp») go!"UpdateFunc") #x (Val #(x.UpdateFunc'))
+  set_UpdateFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerFuncs «T#tp'»)) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerFuncs.underlying «T#tp») go!"UpdateFunc") (PairV #x #y) (Val #(({ x with UpdateFunc' := y } : (TypedResourceEventHandlerFuncs «T#tp'»))))
+  get_DeleteFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerFuncs «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerFuncs.underlying «T#tp») go!"DeleteFunc") #x (Val #(x.DeleteFunc'))
+  set_DeleteFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerFuncs «T#tp'»)) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerFuncs.underlying «T#tp») go!"DeleteFunc") (PairV #x #y) (Val #(({ x with DeleteFunc' := y } : (TypedResourceEventHandlerFuncs «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (TypedResourceEventHandlerFuncs.ty «T#tp») [(go!"OnAdd", (some (go.signature.Signature [«T#tp», go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))), (go!"OnUpdate", (some (go.signature.Signature [«T#tp», «T#tp»] false [])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedResourceEventHandlerFuncs.ty «T#tp»)) [(go!"OnAdd", (some (go.signature.Signature [«T#tp», go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))), (go!"OnUpdate", (some (go.signature.Signature [«T#tp», «T#tp»] false [])))]
+  OnAdd_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedResourceEventHandlerFuncs.ty «T#tp») go!"OnAdd" (TypedResourceEventHandlerFuncs.OnAdd.impl «T#tp»)
+  OnDelete_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedResourceEventHandlerFuncs.ty «T#tp») go!"OnDelete" (TypedResourceEventHandlerFuncs.OnDelete.impl «T#tp»)
+  OnUpdate_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedResourceEventHandlerFuncs.ty «T#tp») go!"OnUpdate" (TypedResourceEventHandlerFuncs.OnUpdate.impl «T#tp»)
+  ptr_OnAdd_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerFuncs.ty «T#tp»)) go!"OnAdd" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerFuncs.ty «T#tp») go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerFuncs.ty «T#tp»)))) (Var "$r"))))
+  ptr_OnDelete_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerFuncs.ty «T#tp»)) go!"OnDelete" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerFuncs.ty «T#tp») go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerFuncs.ty «T#tp»)))) (Var "$r"))))
+  ptr_OnUpdate_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerFuncs.ty «T#tp»)) go!"OnUpdate" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerFuncs.ty «T#tp») go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerFuncs.ty «T#tp»)))) (Var "$r"))))
 
 attribute [instance] TypedResourceEventHandlerFuncs.TypeAssumptions.type_repr
   TypedResourceEventHandlerFuncs.TypeAssumptions.underlying
@@ -437,25 +437,25 @@ attribute [instance] ResourceEventHandlerDetailedFuncs.TypeAssumptions.type_repr
   ResourceEventHandlerDetailedFuncs.TypeAssumptions.ptr_OnUpdate_unfold
 
 class TypedResourceEventHandlerDetailedFuncs.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (TypedResourceEventHandlerDetailedFuncs.underlying T) (TypedResourceEventHandlerDetailedFuncs T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (TypedResourceEventHandlerDetailedFuncs.ty T) (TypedResourceEventHandlerDetailedFuncs.underlying T)
-  get_AddFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerDetailedFuncs T')), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerDetailedFuncs.underlying T) go!"AddFunc") #x (Val #(x.AddFunc'))
-  set_AddFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerDetailedFuncs T')) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerDetailedFuncs.underlying T) go!"AddFunc") (PairV #x #y) (Val #(({ x with AddFunc' := y } : (TypedResourceEventHandlerDetailedFuncs T'))))
-  get_UpdateFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerDetailedFuncs T')), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerDetailedFuncs.underlying T) go!"UpdateFunc") #x (Val #(x.UpdateFunc'))
-  set_UpdateFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerDetailedFuncs T')) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerDetailedFuncs.underlying T) go!"UpdateFunc") (PairV #x #y) (Val #(({ x with UpdateFunc' := y } : (TypedResourceEventHandlerDetailedFuncs T'))))
-  get_DeleteFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerDetailedFuncs T')), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerDetailedFuncs.underlying T) go!"DeleteFunc") #x (Val #(x.DeleteFunc'))
-  set_DeleteFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedResourceEventHandlerDetailedFuncs T')) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerDetailedFuncs.underlying T) go!"DeleteFunc") (PairV #x #y) (Val #(({ x with DeleteFunc' := y } : (TypedResourceEventHandlerDetailedFuncs T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (TypedResourceEventHandlerDetailedFuncs.ty T) [(go!"OnAdd", (some (go.signature.Signature [T, go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty T)] false []))), (go!"OnUpdate", (some (go.signature.Signature [T, T] false [])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedResourceEventHandlerDetailedFuncs.ty T)) [(go!"OnAdd", (some (go.signature.Signature [T, go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty T)] false []))), (go!"OnUpdate", (some (go.signature.Signature [T, T] false [])))]
-  OnAdd_unfold : ∀ (T : go.GoType), MethodUnfold (TypedResourceEventHandlerDetailedFuncs.ty T) go!"OnAdd" (TypedResourceEventHandlerDetailedFuncs.OnAdd.impl T)
-  OnDelete_unfold : ∀ (T : go.GoType), MethodUnfold (TypedResourceEventHandlerDetailedFuncs.ty T) go!"OnDelete" (TypedResourceEventHandlerDetailedFuncs.OnDelete.impl T)
-  OnUpdate_unfold : ∀ (T : go.GoType), MethodUnfold (TypedResourceEventHandlerDetailedFuncs.ty T) go!"OnUpdate" (TypedResourceEventHandlerDetailedFuncs.OnUpdate.impl T)
-  ptr_OnAdd_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerDetailedFuncs.ty T)) go!"OnAdd" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerDetailedFuncs.ty T) go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerDetailedFuncs.ty T)))) (Var "$r"))))
-  ptr_OnDelete_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerDetailedFuncs.ty T)) go!"OnDelete" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerDetailedFuncs.ty T) go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerDetailedFuncs.ty T)))) (Var "$r"))))
-  ptr_OnUpdate_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerDetailedFuncs.ty T)) go!"OnUpdate" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerDetailedFuncs.ty T) go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerDetailedFuncs.ty T)))) (Var "$r"))))
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (TypedResourceEventHandlerDetailedFuncs.underlying «T#tp») (TypedResourceEventHandlerDetailedFuncs «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») (TypedResourceEventHandlerDetailedFuncs.underlying «T#tp»)
+  get_AddFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerDetailedFuncs «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerDetailedFuncs.underlying «T#tp») go!"AddFunc") #x (Val #(x.AddFunc'))
+  set_AddFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerDetailedFuncs.underlying «T#tp») go!"AddFunc") (PairV #x #y) (Val #(({ x with AddFunc' := y } : (TypedResourceEventHandlerDetailedFuncs «T#tp'»))))
+  get_UpdateFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerDetailedFuncs «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerDetailedFuncs.underlying «T#tp») go!"UpdateFunc") #x (Val #(x.UpdateFunc'))
+  set_UpdateFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerDetailedFuncs.underlying «T#tp») go!"UpdateFunc") (PairV #x #y) (Val #(({ x with UpdateFunc' := y } : (TypedResourceEventHandlerDetailedFuncs «T#tp'»))))
+  get_DeleteFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerDetailedFuncs «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (TypedResourceEventHandlerDetailedFuncs.underlying «T#tp») go!"DeleteFunc") #x (Val #(x.DeleteFunc'))
+  set_DeleteFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedResourceEventHandlerDetailedFuncs «T#tp'»)) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedResourceEventHandlerDetailedFuncs.underlying «T#tp») go!"DeleteFunc") (PairV #x #y) (Val #(({ x with DeleteFunc' := y } : (TypedResourceEventHandlerDetailedFuncs «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») [(go!"OnAdd", (some (go.signature.Signature [«T#tp», go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))), (go!"OnUpdate", (some (go.signature.Signature [«T#tp», «T#tp»] false [])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)) [(go!"OnAdd", (some (go.signature.Signature [«T#tp», go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))), (go!"OnUpdate", (some (go.signature.Signature [«T#tp», «T#tp»] false [])))]
+  OnAdd_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"OnAdd" (TypedResourceEventHandlerDetailedFuncs.OnAdd.impl «T#tp»)
+  OnDelete_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"OnDelete" (TypedResourceEventHandlerDetailedFuncs.OnDelete.impl «T#tp»)
+  OnUpdate_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"OnUpdate" (TypedResourceEventHandlerDetailedFuncs.OnUpdate.impl «T#tp»)
+  ptr_OnAdd_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)) go!"OnAdd" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)))) (Var "$r"))))
+  ptr_OnDelete_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)) go!"OnDelete" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)))) (Var "$r"))))
+  ptr_OnUpdate_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)) go!"OnUpdate" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)))) (Var "$r"))))
 
 attribute [instance] TypedResourceEventHandlerDetailedFuncs.TypeAssumptions.type_repr
   TypedResourceEventHandlerDetailedFuncs.TypeAssumptions.underlying
@@ -509,23 +509,23 @@ attribute [instance] FilteringResourceEventHandler.TypeAssumptions.type_repr
   FilteringResourceEventHandler.TypeAssumptions.ptr_OnUpdate_unfold
 
 class TypedFilteringResourceEventHandler.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (TypedFilteringResourceEventHandler.underlying T) (TypedFilteringResourceEventHandler T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (TypedFilteringResourceEventHandler.ty T) (TypedFilteringResourceEventHandler.underlying T)
-  get_FilterFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedFilteringResourceEventHandler T')), go.IsGoStepPureDetTagged under (StructFieldGet (TypedFilteringResourceEventHandler.underlying T) go!"FilterFunc") #x (Val #(x.FilterFunc'))
-  set_FilterFunc : ∀ (T : go.GoType) (T' : Type) (x : (TypedFilteringResourceEventHandler T')) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedFilteringResourceEventHandler.underlying T) go!"FilterFunc") (PairV #x #y) (Val #(({ x with FilterFunc' := y } : (TypedFilteringResourceEventHandler T'))))
-  get_Handler : ∀ (T : go.GoType) (T' : Type) (x : (TypedFilteringResourceEventHandler T')), go.IsGoStepPureDetTagged under (StructFieldGet (TypedFilteringResourceEventHandler.underlying T) go!"Handler") #x (Val #(x.Handler'))
-  set_Handler : ∀ (T : go.GoType) (T' : Type) (x : (TypedFilteringResourceEventHandler T')) (y : (TypedResourceEventHandler T')), go.IsGoStepPureDetTagged under (StructFieldSet (TypedFilteringResourceEventHandler.underlying T) go!"Handler") (PairV #x #y) (Val #(({ x with Handler' := y } : (TypedFilteringResourceEventHandler T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (TypedFilteringResourceEventHandler.ty T) [(go!"OnAdd", (some (go.signature.Signature [T, go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty T)] false []))), (go!"OnUpdate", (some (go.signature.Signature [T, T] false [])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedFilteringResourceEventHandler.ty T)) [(go!"OnAdd", (some (go.signature.Signature [T, go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty T)] false []))), (go!"OnUpdate", (some (go.signature.Signature [T, T] false [])))]
-  OnAdd_unfold : ∀ (T : go.GoType), MethodUnfold (TypedFilteringResourceEventHandler.ty T) go!"OnAdd" (TypedFilteringResourceEventHandler.OnAdd.impl T)
-  OnDelete_unfold : ∀ (T : go.GoType), MethodUnfold (TypedFilteringResourceEventHandler.ty T) go!"OnDelete" (TypedFilteringResourceEventHandler.OnDelete.impl T)
-  OnUpdate_unfold : ∀ (T : go.GoType), MethodUnfold (TypedFilteringResourceEventHandler.ty T) go!"OnUpdate" (TypedFilteringResourceEventHandler.OnUpdate.impl T)
-  ptr_OnAdd_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedFilteringResourceEventHandler.ty T)) go!"OnAdd" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedFilteringResourceEventHandler.ty T) go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedFilteringResourceEventHandler.ty T)))) (Var "$r"))))
-  ptr_OnDelete_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedFilteringResourceEventHandler.ty T)) go!"OnDelete" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedFilteringResourceEventHandler.ty T) go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedFilteringResourceEventHandler.ty T)))) (Var "$r"))))
-  ptr_OnUpdate_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (TypedFilteringResourceEventHandler.ty T)) go!"OnUpdate" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (TypedFilteringResourceEventHandler.ty T) go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedFilteringResourceEventHandler.ty T)))) (Var "$r"))))
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (TypedFilteringResourceEventHandler.underlying «T#tp») (TypedFilteringResourceEventHandler «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (TypedFilteringResourceEventHandler.ty «T#tp») (TypedFilteringResourceEventHandler.underlying «T#tp»)
+  get_FilterFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedFilteringResourceEventHandler «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (TypedFilteringResourceEventHandler.underlying «T#tp») go!"FilterFunc") #x (Val #(x.FilterFunc'))
+  set_FilterFunc : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedFilteringResourceEventHandler «T#tp'»)) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet (TypedFilteringResourceEventHandler.underlying «T#tp») go!"FilterFunc") (PairV #x #y) (Val #(({ x with FilterFunc' := y } : (TypedFilteringResourceEventHandler «T#tp'»))))
+  get_Handler : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedFilteringResourceEventHandler «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (TypedFilteringResourceEventHandler.underlying «T#tp») go!"Handler") #x (Val #(x.Handler'))
+  set_Handler : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (TypedFilteringResourceEventHandler «T#tp'»)) (y : (TypedResourceEventHandler «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldSet (TypedFilteringResourceEventHandler.underlying «T#tp») go!"Handler") (PairV #x #y) (Val #(({ x with Handler' := y } : (TypedFilteringResourceEventHandler «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (TypedFilteringResourceEventHandler.ty «T#tp») [(go!"OnAdd", (some (go.signature.Signature [«T#tp», go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))), (go!"OnUpdate", (some (go.signature.Signature [«T#tp», «T#tp»] false [])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedFilteringResourceEventHandler.ty «T#tp»)) [(go!"OnAdd", (some (go.signature.Signature [«T#tp», go.bool] false []))), (go!"OnDelete", (some (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))), (go!"OnUpdate", (some (go.signature.Signature [«T#tp», «T#tp»] false [])))]
+  OnAdd_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedFilteringResourceEventHandler.ty «T#tp») go!"OnAdd" (TypedFilteringResourceEventHandler.OnAdd.impl «T#tp»)
+  OnDelete_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedFilteringResourceEventHandler.ty «T#tp») go!"OnDelete" (TypedFilteringResourceEventHandler.OnDelete.impl «T#tp»)
+  OnUpdate_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (TypedFilteringResourceEventHandler.ty «T#tp») go!"OnUpdate" (TypedFilteringResourceEventHandler.OnUpdate.impl «T#tp»)
+  ptr_OnAdd_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedFilteringResourceEventHandler.ty «T#tp»)) go!"OnAdd" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedFilteringResourceEventHandler.ty «T#tp») go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedFilteringResourceEventHandler.ty «T#tp»)))) (Var "$r"))))
+  ptr_OnDelete_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedFilteringResourceEventHandler.ty «T#tp»)) go!"OnDelete" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedFilteringResourceEventHandler.ty «T#tp») go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedFilteringResourceEventHandler.ty «T#tp»)))) (Var "$r"))))
+  ptr_OnUpdate_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (TypedFilteringResourceEventHandler.ty «T#tp»)) go!"OnUpdate" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (TypedFilteringResourceEventHandler.ty «T#tp») go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedFilteringResourceEventHandler.ty «T#tp»)))) (Var "$r"))))
 
 attribute [instance] TypedFilteringResourceEventHandler.TypeAssumptions.type_repr
   TypedFilteringResourceEventHandler.TypeAssumptions.underlying

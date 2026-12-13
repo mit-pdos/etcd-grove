@@ -79,9 +79,9 @@
 //	meta_overlapping_calls.go     overlapping metadata calls         CallBegin, LogEntry.start, Follows
 //	meta_dir_rename_stuck.go      directory rename vs path walks     Rename (stuck clause), CallBegin, SameRoot
 //	meta_rename_cross_root.go     a rename across roots (approved)   SameRoot, Rename
-//	meta_file_fsync.go            a file fsync commits the file's    Fsync (OsState.commitCreated, CreatesFile),
-//	                              creation, no other name (measured, DirSync, MachineCrash
-//	                              2026-12-04; pending review)
+//	meta_file_fsync.go            a file fsync commits no name, not  Fsync (OsFile.synced; the tree unchanged),
+//	                              its own creation (documented,      DirSync, MachineCrash
+//	                              fsync(2); 2026-12-09)
 //	meta_wal_create.go            wal.Create's directory swap        DirSync, Follows
 //	meta_readdir.go               readdir racing changes             OsDirRead, DirReadNext
 //	meta_enoent.go                ENOENT only for a missing path     ENOENT, Open, DirReadNext (pending review)

@@ -31,6 +31,7 @@ theorem etcdserverpb._Lease_LeaseGrant_Handler.wp_proof :
     etcdserverpb._Lease_LeaseGrant_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd etcdserverpb._Lease_LeaseGrant_Handler etcdserverpb.LeaseServer.ty
     etcdserverpb.LeaseGrantRequest.ty etcdserverpb.LeaseGrantResponse.ty go!"LeaseGrant" go!"/etcdserverpb.Lease/LeaseGrant"
+    (by decide)
 
 end proof
 

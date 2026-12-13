@@ -28,18 +28,18 @@ end pkg_id
 
 namespace google_golang_org.grpc.resolver
 
-noncomputable def addressMapEntry.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc/resolver.addressMapEntry" [T])
+noncomputable def addressMapEntry.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc/resolver.addressMapEntry" [«T#tp»])
 
 attribute [irreducible] addressMapEntry.ty
 
-noncomputable def AddressMapV2.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc/resolver.AddressMapV2" [T])
+noncomputable def AddressMapV2.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc/resolver.AddressMapV2" [«T#tp»])
 
 attribute [irreducible] AddressMapV2.ty
 
-noncomputable def addressMapEntryList.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc/resolver.addressMapEntryList" [T])
+noncomputable def addressMapEntryList.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc/resolver.addressMapEntryList" [«T#tp»])
 
 attribute [irreducible] addressMapEntryList.ty
 
@@ -48,13 +48,13 @@ noncomputable def endpointMapKey.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] endpointMapKey.ty
 
-noncomputable def EndpointMap.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc/resolver.EndpointMap" [T])
+noncomputable def EndpointMap.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc/resolver.EndpointMap" [«T#tp»])
 
 attribute [irreducible] EndpointMap.ty
 
-noncomputable def endpointData.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc/resolver.endpointData" [T])
+noncomputable def endpointData.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc/resolver.endpointData" [«T#tp»])
 
 attribute [irreducible] endpointData.ty
 
@@ -390,37 +390,37 @@ attribute [instance] Address.TypeAssumptions.type_repr
   Address.TypeAssumptions.Equal_unfold
   Address.TypeAssumptions.ptr_Equal_unfold
 
-structure addressMapEntry [GooseExts] (T : Type) where
+structure addressMapEntry [GooseExts] («T#tp» : Type) where
   mk ::
   addr' : Address
-  value' : T
+  value' : «T#tp»
 
-noncomputable instance addressMapEntry.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (addressMapEntry T) :=
+noncomputable instance addressMapEntry.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (addressMapEntry «T#tp») :=
   ⟨addressMapEntry.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def addressMapEntry.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
+@[reducible] noncomputable def addressMapEntry.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"addr" Address.ty),
-(go.field_decl.FieldDecl go!"value" T)]
+(go.field_decl.FieldDecl go!"value" «T#tp»)]
 
-@[irreducible] noncomputable def addressMapEntry.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (addressMapEntry.fieldsUnsealed T)
+@[irreducible] noncomputable def addressMapEntry.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (addressMapEntry.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_addressMapEntry [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (addressMapEntry.fields T) (addressMapEntry.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_addressMapEntry [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (addressMapEntry.fields «T#tp») (addressMapEntry.fieldsUnsealed «T#tp») :=
   ⟨by unfold addressMapEntry.fields; rfl⟩
 
-@[reducible] noncomputable def addressMapEntry.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (addressMapEntry.fields T))
+@[reducible] noncomputable def addressMapEntry.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (addressMapEntry.fields «T#tp»))
 
 class addressMapEntry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (addressMapEntry.underlying T) (addressMapEntry T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (addressMapEntry.ty T) (addressMapEntry.underlying T)
-  get_addr : ∀ (T : go.GoType) (T' : Type) (x : (addressMapEntry T')), go.IsGoStepPureDetTagged under (StructFieldGet (addressMapEntry.underlying T) go!"addr") #x (Val #(x.addr'))
-  set_addr : ∀ (T : go.GoType) (T' : Type) (x : (addressMapEntry T')) (y : Address), go.IsGoStepPureDetTagged under (StructFieldSet (addressMapEntry.underlying T) go!"addr") (PairV #x #y) (Val #(({ x with addr' := y } : (addressMapEntry T'))))
-  get_value : ∀ (T : go.GoType) (T' : Type) (x : (addressMapEntry T')), go.IsGoStepPureDetTagged under (StructFieldGet (addressMapEntry.underlying T) go!"value") #x (Val #(x.value'))
-  set_value : ∀ (T : go.GoType) (T' : Type) (x : (addressMapEntry T')) (y : T'), go.IsGoStepPureDetTagged under (StructFieldSet (addressMapEntry.underlying T) go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (addressMapEntry T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (addressMapEntry.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (addressMapEntry.ty T)) []
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (addressMapEntry.underlying «T#tp») (addressMapEntry «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (addressMapEntry.ty «T#tp») (addressMapEntry.underlying «T#tp»)
+  get_addr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (addressMapEntry «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (addressMapEntry.underlying «T#tp») go!"addr") #x (Val #(x.addr'))
+  set_addr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (addressMapEntry «T#tp'»)) (y : Address), go.IsGoStepPureDetTagged under (StructFieldSet (addressMapEntry.underlying «T#tp») go!"addr") (PairV #x #y) (Val #(({ x with addr' := y } : (addressMapEntry «T#tp'»))))
+  get_value : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (addressMapEntry «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (addressMapEntry.underlying «T#tp») go!"value") #x (Val #(x.value'))
+  set_value : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (addressMapEntry «T#tp'»)) (y : «T#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (addressMapEntry.underlying «T#tp») go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (addressMapEntry «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (addressMapEntry.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (addressMapEntry.ty «T#tp»)) []
 
 attribute [instance] addressMapEntry.TypeAssumptions.type_repr
   addressMapEntry.TypeAssumptions.underlying
@@ -431,33 +431,33 @@ attribute [instance] addressMapEntry.TypeAssumptions.type_repr
   addressMapEntry.TypeAssumptions.method_set
   addressMapEntry.TypeAssumptions.ptr_method_set
 
-structure AddressMapV2 [GooseExts] (T : Type) where
+structure AddressMapV2 [GooseExts] («T#tp» : Type) where
   mk ::
   m' : GoMap
 
-noncomputable instance AddressMapV2.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (AddressMapV2 T) :=
+noncomputable instance AddressMapV2.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (AddressMapV2 «T#tp») :=
   ⟨AddressMapV2.mk zeroValDef⟩
 
-@[reducible] noncomputable def AddressMapV2.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"m" (go.GoType.MapType Address.ty (addressMapEntryList.ty T)))]
+@[reducible] noncomputable def AddressMapV2.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"m" (go.GoType.MapType Address.ty (addressMapEntryList.ty «T#tp»)))]
 
-@[irreducible] noncomputable def AddressMapV2.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (AddressMapV2.fieldsUnsealed T)
+@[irreducible] noncomputable def AddressMapV2.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (AddressMapV2.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_AddressMapV2 [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (AddressMapV2.fields T) (AddressMapV2.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_AddressMapV2 [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (AddressMapV2.fields «T#tp») (AddressMapV2.fieldsUnsealed «T#tp») :=
   ⟨by unfold AddressMapV2.fields; rfl⟩
 
-@[reducible] noncomputable def AddressMapV2.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (AddressMapV2.fields T))
+@[reducible] noncomputable def AddressMapV2.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (AddressMapV2.fields «T#tp»))
 
 class AddressMapV2.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (AddressMapV2.underlying T) (AddressMapV2 T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (AddressMapV2.ty T) (AddressMapV2.underlying T)
-  get_m : ∀ (T : go.GoType) (T' : Type) (x : (AddressMapV2 T')), go.IsGoStepPureDetTagged under (StructFieldGet (AddressMapV2.underlying T) go!"m") #x (Val #(x.m'))
-  set_m : ∀ (T : go.GoType) (T' : Type) (x : (AddressMapV2 T')) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet (AddressMapV2.underlying T) go!"m") (PairV #x #y) (Val #(({ x with m' := y } : (AddressMapV2 T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (AddressMapV2.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (AddressMapV2.ty T)) [(go!"All", (some (go.signature.Signature [] false [(go.GoType.Named go!"iter.Seq2" [Address.ty, T])]))), (go!"Delete", (some (go.signature.Signature [Address.ty] false []))), (go!"Get", (some (go.signature.Signature [Address.ty] false [T, go.bool]))), (go!"Keys", (some (go.signature.Signature [] false [(go.GoType.SliceType Address.ty)]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Set", (some (go.signature.Signature [Address.ty, T] false []))), (go!"Values", (some (go.signature.Signature [] false [(go.GoType.SliceType T)])))]
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (AddressMapV2.underlying «T#tp») (AddressMapV2 «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (AddressMapV2.ty «T#tp») (AddressMapV2.underlying «T#tp»)
+  get_m : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (AddressMapV2 «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (AddressMapV2.underlying «T#tp») go!"m") #x (Val #(x.m'))
+  set_m : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (AddressMapV2 «T#tp'»)) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet (AddressMapV2.underlying «T#tp») go!"m") (PairV #x #y) (Val #(({ x with m' := y } : (AddressMapV2 «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (AddressMapV2.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (AddressMapV2.ty «T#tp»)) [(go!"All", (some (go.signature.Signature [] false [(go.GoType.Named go!"iter.Seq2" [Address.ty, «T#tp»])]))), (go!"Delete", (some (go.signature.Signature [Address.ty] false []))), (go!"Get", (some (go.signature.Signature [Address.ty] false [«T#tp», go.bool]))), (go!"Keys", (some (go.signature.Signature [] false [(go.GoType.SliceType Address.ty)]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Set", (some (go.signature.Signature [Address.ty, «T#tp»] false []))), (go!"Values", (some (go.signature.Signature [] false [(go.GoType.SliceType «T#tp»)])))]
 
 attribute [instance] AddressMapV2.TypeAssumptions.type_repr
   AddressMapV2.TypeAssumptions.underlying
@@ -466,15 +466,15 @@ attribute [instance] AddressMapV2.TypeAssumptions.type_repr
   AddressMapV2.TypeAssumptions.method_set
   AddressMapV2.TypeAssumptions.ptr_method_set
 
-abbrev addressMapEntryList [GooseExts] (T : Type) : Type := GoSlice
+abbrev addressMapEntryList [GooseExts] («T#tp» : Type) : Type := GoSlice
 
-@[reducible] noncomputable def addressMapEntryList.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.SliceType (go.GoType.PointerType (addressMapEntry.ty T)))
+@[reducible] noncomputable def addressMapEntryList.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.SliceType (go.GoType.PointerType (addressMapEntry.ty «T#tp»)))
 
 class addressMapEntryList.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (addressMapEntryList.ty T) (addressMapEntryList.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (addressMapEntryList.ty T) [(go!"google.golang.org/grpc/resolver.find", (some (go.signature.Signature [Address.ty] false [go.int])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (addressMapEntryList.ty T)) [(go!"google.golang.org/grpc/resolver.find", (some (go.signature.Signature [Address.ty] false [go.int])))]
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (addressMapEntryList.ty «T#tp») (addressMapEntryList.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (addressMapEntryList.ty «T#tp») [(go!"google.golang.org/grpc/resolver.find", (some (go.signature.Signature [Address.ty] false [go.int])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (addressMapEntryList.ty «T#tp»)) [(go!"google.golang.org/grpc/resolver.find", (some (go.signature.Signature [Address.ty] false [go.int])))]
 
 attribute [instance] addressMapEntryList.TypeAssumptions.underlying
   addressMapEntryList.TypeAssumptions.method_set
@@ -494,33 +494,33 @@ attribute [instance] endpointMapKey.TypeAssumptions.underlying
   endpointMapKey.TypeAssumptions.method_set
   endpointMapKey.TypeAssumptions.ptr_method_set
 
-structure EndpointMap [GooseExts] (T : Type) where
+structure EndpointMap [GooseExts] («T#tp» : Type) where
   mk ::
   endpoints' : GoMap
 
-noncomputable instance EndpointMap.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (EndpointMap T) :=
+noncomputable instance EndpointMap.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (EndpointMap «T#tp») :=
   ⟨EndpointMap.mk zeroValDef⟩
 
-@[reducible] noncomputable def EndpointMap.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"endpoints" (go.GoType.MapType endpointMapKey.ty (endpointData.ty T)))]
+@[reducible] noncomputable def EndpointMap.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"endpoints" (go.GoType.MapType endpointMapKey.ty (endpointData.ty «T#tp»)))]
 
-@[irreducible] noncomputable def EndpointMap.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (EndpointMap.fieldsUnsealed T)
+@[irreducible] noncomputable def EndpointMap.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (EndpointMap.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_EndpointMap [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (EndpointMap.fields T) (EndpointMap.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_EndpointMap [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (EndpointMap.fields «T#tp») (EndpointMap.fieldsUnsealed «T#tp») :=
   ⟨by unfold EndpointMap.fields; rfl⟩
 
-@[reducible] noncomputable def EndpointMap.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (EndpointMap.fields T))
+@[reducible] noncomputable def EndpointMap.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (EndpointMap.fields «T#tp»))
 
 class EndpointMap.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (EndpointMap.underlying T) (EndpointMap T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (EndpointMap.ty T) (EndpointMap.underlying T)
-  get_endpoints : ∀ (T : go.GoType) (T' : Type) (x : (EndpointMap T')), go.IsGoStepPureDetTagged under (StructFieldGet (EndpointMap.underlying T) go!"endpoints") #x (Val #(x.endpoints'))
-  set_endpoints : ∀ (T : go.GoType) (T' : Type) (x : (EndpointMap T')) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet (EndpointMap.underlying T) go!"endpoints") (PairV #x #y) (Val #(({ x with endpoints' := y } : (EndpointMap T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (EndpointMap.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (EndpointMap.ty T)) [(go!"All", (some (go.signature.Signature [] false [(go.GoType.Named go!"iter.Seq2" [Endpoint.ty, T])]))), (go!"Delete", (some (go.signature.Signature [Endpoint.ty] false []))), (go!"Get", (some (go.signature.Signature [Endpoint.ty] false [T, go.bool]))), (go!"Keys", (some (go.signature.Signature [] false [(go.GoType.SliceType Endpoint.ty)]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Set", (some (go.signature.Signature [Endpoint.ty, T] false []))), (go!"Values", (some (go.signature.Signature [] false [(go.GoType.SliceType T)])))]
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (EndpointMap.underlying «T#tp») (EndpointMap «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (EndpointMap.ty «T#tp») (EndpointMap.underlying «T#tp»)
+  get_endpoints : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (EndpointMap «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (EndpointMap.underlying «T#tp») go!"endpoints") #x (Val #(x.endpoints'))
+  set_endpoints : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (EndpointMap «T#tp'»)) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet (EndpointMap.underlying «T#tp») go!"endpoints") (PairV #x #y) (Val #(({ x with endpoints' := y } : (EndpointMap «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (EndpointMap.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (EndpointMap.ty «T#tp»)) [(go!"All", (some (go.signature.Signature [] false [(go.GoType.Named go!"iter.Seq2" [Endpoint.ty, «T#tp»])]))), (go!"Delete", (some (go.signature.Signature [Endpoint.ty] false []))), (go!"Get", (some (go.signature.Signature [Endpoint.ty] false [«T#tp», go.bool]))), (go!"Keys", (some (go.signature.Signature [] false [(go.GoType.SliceType Endpoint.ty)]))), (go!"Len", (some (go.signature.Signature [] false [go.int]))), (go!"Set", (some (go.signature.Signature [Endpoint.ty, «T#tp»] false []))), (go!"Values", (some (go.signature.Signature [] false [(go.GoType.SliceType «T#tp»)])))]
 
 attribute [instance] EndpointMap.TypeAssumptions.type_repr
   EndpointMap.TypeAssumptions.underlying
@@ -570,37 +570,37 @@ attribute [instance] Endpoint.TypeAssumptions.type_repr
   Endpoint.TypeAssumptions.method_set
   Endpoint.TypeAssumptions.ptr_method_set
 
-structure endpointData [GooseExts] (T : Type) where
+structure endpointData [GooseExts] («T#tp» : Type) where
   mk ::
   decodedKey' : Endpoint
-  value' : T
+  value' : «T#tp»
 
-noncomputable instance endpointData.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (endpointData T) :=
+noncomputable instance endpointData.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (endpointData «T#tp») :=
   ⟨endpointData.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def endpointData.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
+@[reducible] noncomputable def endpointData.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"decodedKey" Endpoint.ty),
-(go.field_decl.FieldDecl go!"value" T)]
+(go.field_decl.FieldDecl go!"value" «T#tp»)]
 
-@[irreducible] noncomputable def endpointData.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (endpointData.fieldsUnsealed T)
+@[irreducible] noncomputable def endpointData.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (endpointData.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_endpointData [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (endpointData.fields T) (endpointData.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_endpointData [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (endpointData.fields «T#tp») (endpointData.fieldsUnsealed «T#tp») :=
   ⟨by unfold endpointData.fields; rfl⟩
 
-@[reducible] noncomputable def endpointData.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (endpointData.fields T))
+@[reducible] noncomputable def endpointData.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (endpointData.fields «T#tp»))
 
 class endpointData.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (endpointData.underlying T) (endpointData T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (endpointData.ty T) (endpointData.underlying T)
-  get_decodedKey : ∀ (T : go.GoType) (T' : Type) (x : (endpointData T')), go.IsGoStepPureDetTagged under (StructFieldGet (endpointData.underlying T) go!"decodedKey") #x (Val #(x.decodedKey'))
-  set_decodedKey : ∀ (T : go.GoType) (T' : Type) (x : (endpointData T')) (y : Endpoint), go.IsGoStepPureDetTagged under (StructFieldSet (endpointData.underlying T) go!"decodedKey") (PairV #x #y) (Val #(({ x with decodedKey' := y } : (endpointData T'))))
-  get_value : ∀ (T : go.GoType) (T' : Type) (x : (endpointData T')), go.IsGoStepPureDetTagged under (StructFieldGet (endpointData.underlying T) go!"value") #x (Val #(x.value'))
-  set_value : ∀ (T : go.GoType) (T' : Type) (x : (endpointData T')) (y : T'), go.IsGoStepPureDetTagged under (StructFieldSet (endpointData.underlying T) go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (endpointData T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (endpointData.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (endpointData.ty T)) []
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (endpointData.underlying «T#tp») (endpointData «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (endpointData.ty «T#tp») (endpointData.underlying «T#tp»)
+  get_decodedKey : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (endpointData «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (endpointData.underlying «T#tp») go!"decodedKey") #x (Val #(x.decodedKey'))
+  set_decodedKey : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (endpointData «T#tp'»)) (y : Endpoint), go.IsGoStepPureDetTagged under (StructFieldSet (endpointData.underlying «T#tp») go!"decodedKey") (PairV #x #y) (Val #(({ x with decodedKey' := y } : (endpointData «T#tp'»))))
+  get_value : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (endpointData «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (endpointData.underlying «T#tp») go!"value") #x (Val #(x.value'))
+  set_value : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (endpointData «T#tp'»)) (y : «T#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (endpointData.underlying «T#tp») go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (endpointData «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (endpointData.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (endpointData.ty «T#tp»)) []
 
 attribute [instance] endpointData.TypeAssumptions.type_repr
   endpointData.TypeAssumptions.underlying

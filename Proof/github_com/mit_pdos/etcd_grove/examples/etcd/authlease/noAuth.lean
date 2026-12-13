@@ -48,7 +48,7 @@ theorem noAuth.wp_proof
     (wp_Leases : lessor.Leases.spec (GF := GF) (hG := hG))
     (wp_WithAttachedKeys : WithAttachedKeys.spec (GF := GF) (hG := hG)) :
     noAuth.spec (GF := GF) (hG := hG) := by
-  intro ES FS RS cli who addr id s E ρ γa n ml Qg Qr hwho hAs
+  intro ES FS RS cli who addr id s E ρ γa n ml Qg Qr hwho hon hAs
   wp_start as ⟨Hlt, #Htk, #Hsv, #Hn, #Hml, #Hno, #HQg, #HQr⟩
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
@@ -65,6 +65,9 @@ theorem noAuth.wp_proof
   ihave #Hout : metadata.outMD ci (akOut who) $$ []
   · unfold akOut; iexact Hout0
   (try wp_auto)
+  -- (#90, ledger 2026-12-08) the off lease right, vacuous: auth is on
+  ihave #Hvac : iprop(□ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv)) $$ []
+  · iintro !> %h; rw [hon] at h; cases h
   wp_apply (wp_Grant lp conn [addr] (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) (fun _ => iprop(|={⊤}=> False))
       ci (akOut who) cd grantTTLv) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
@@ -88,6 +91,9 @@ theorem noAuth.wp_proof
   ihave #Hout : metadata.outMD ci (akOut who) $$ []
   · unfold akOut; iexact Hout0
   (try wp_auto)
+  -- (#90, ledger 2026-12-08) the off revocation's update, vacuous: auth is on
+  ihave #Hvac' : iprop(□ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Qr)) $$ []
+  · iintro !> %h; rw [hon] at h; cases h
   wp_apply (wp_Revoke lp conn [addr] (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) (fun _ => iprop(|={⊤}=> False))
       ci (akOut who) cd id) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #

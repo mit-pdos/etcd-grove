@@ -32,7 +32,7 @@ theorem lease.lessor.shouldPersistCheckpoints.wp_proof
   wp_start as #Hcfg
   wp_auto
   iunfold lessorCfg at Hcfg
-  icases Hcfg with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, Hmt, Hcpp, Hcl, #Hclok, Hci, Hlg, -⟩
+  icases Hcfg with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, Hmt, -, Hcpp, Hcl, #Hclok, Hci, Hlg, -⟩
   iunfold clusterOk at Hclok
   icases Hclok with ⟨%cli, %Hcli, #HVer⟩
   subst Hcli

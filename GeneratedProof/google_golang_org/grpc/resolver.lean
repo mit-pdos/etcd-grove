@@ -140,49 +140,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.resolver.Assumptions]
 
-noncomputable instance addressMapEntry_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.resolver.addressMapEntry T') where
+noncomputable instance addressMapEntry_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "addr" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"addr" l) v.addr' dq ∗
-    "value" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"value" l) v.value' dq ∗
+    "addr" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"addr" l) v.addr' dq ∗
+    "value" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"value" l) v.value' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance addressMapEntry_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.resolver.addressMapEntry T') (google_golang_org.grpc.resolver.addressMapEntry.underlying T) := by
+noncomputable instance addressMapEntry_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») (google_golang_org.grpc.resolver.addressMapEntry.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance addressMapEntry_access_load_addr {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.addressMapEntry T')) (dq : DFrac) :
+noncomputable instance addressMapEntry_access_load_addr {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.addressMapEntry «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"addr" l) v.addr' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"addr" l) v.addr' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"addr" l) v.addr' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"addr" l) v.addr' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance addressMapEntry_access_store_addr {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.addressMapEntry T')) (addr' : google_golang_org.grpc.resolver.Address) :
+noncomputable instance addressMapEntry_access_store_addr {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.addressMapEntry «T#tp'»)) (addr' : google_golang_org.grpc.resolver.Address) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"addr" l) v.addr' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"addr" l) addr' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with addr' := addr' } : (google_golang_org.grpc.resolver.addressMapEntry T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"addr" l) v.addr' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"addr" l) addr' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with addr' := addr' } : (google_golang_org.grpc.resolver.addressMapEntry «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance addressMapEntry_access_load_value {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.addressMapEntry T')) (dq : DFrac) :
+noncomputable instance addressMapEntry_access_load_value {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.addressMapEntry «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"value" l) v.value' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"value" l) v.value' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"value" l) v.value' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"value" l) v.value' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance addressMapEntry_access_store_value {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.addressMapEntry T')) (value' : T') :
+noncomputable instance addressMapEntry_access_store_value {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.addressMapEntry «T#tp'»)) (value' : «T#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"value" l) v.value' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry T') go!"value" l) value' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with value' := value' } : (google_golang_org.grpc.resolver.addressMapEntry T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"value" l) v.value' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.addressMapEntry «T#tp'») go!"value" l) value' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with value' := value' } : (google_golang_org.grpc.resolver.addressMapEntry «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -197,32 +197,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.resolver.Assumptions]
 
-noncomputable instance AddressMapV2_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.resolver.AddressMapV2 T') where
+noncomputable instance AddressMapV2_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "m" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 T') go!"m" l) v.m' dq ∗
+    "m" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'») go!"m" l) v.m' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance AddressMapV2_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.resolver.AddressMapV2 T') (google_golang_org.grpc.resolver.AddressMapV2.underlying T) := by
+noncomputable instance AddressMapV2_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'») (google_golang_org.grpc.resolver.AddressMapV2.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance AddressMapV2_access_load_m {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.AddressMapV2 T')) (dq : DFrac) :
+noncomputable instance AddressMapV2_access_load_m {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 T') go!"m" l) v.m' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 T') go!"m" l) v.m' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'») go!"m" l) v.m' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'») go!"m" l) v.m' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance AddressMapV2_access_store_m {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.AddressMapV2 T')) (m' : GoMap) :
+noncomputable instance AddressMapV2_access_store_m {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'»)) (m' : GoMap) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 T') go!"m" l) v.m' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 T') go!"m" l) m' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with m' := m' } : (google_golang_org.grpc.resolver.AddressMapV2 T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'») go!"m" l) v.m' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'») go!"m" l) m' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with m' := m' } : (google_golang_org.grpc.resolver.AddressMapV2 «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -237,32 +237,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.resolver.Assumptions]
 
-noncomputable instance EndpointMap_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.resolver.EndpointMap T') where
+noncomputable instance EndpointMap_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (google_golang_org.grpc.resolver.EndpointMap «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "endpoints" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap T') go!"endpoints" l) v.endpoints' dq ∗
+    "endpoints" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap «T#tp'») go!"endpoints" l) v.endpoints' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance EndpointMap_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.resolver.EndpointMap T') (google_golang_org.grpc.resolver.EndpointMap.underlying T) := by
+noncomputable instance EndpointMap_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.resolver.EndpointMap «T#tp'») (google_golang_org.grpc.resolver.EndpointMap.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance EndpointMap_access_load_endpoints {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.EndpointMap T')) (dq : DFrac) :
+noncomputable instance EndpointMap_access_load_endpoints {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.EndpointMap «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap T') go!"endpoints" l) v.endpoints' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap T') go!"endpoints" l) v.endpoints' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap «T#tp'») go!"endpoints" l) v.endpoints' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap «T#tp'») go!"endpoints" l) v.endpoints' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance EndpointMap_access_store_endpoints {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.EndpointMap T')) (endpoints' : GoMap) :
+noncomputable instance EndpointMap_access_store_endpoints {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.EndpointMap «T#tp'»)) (endpoints' : GoMap) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap T') go!"endpoints" l) v.endpoints' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap T') go!"endpoints" l) endpoints' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with endpoints' := endpoints' } : (google_golang_org.grpc.resolver.EndpointMap T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap «T#tp'») go!"endpoints" l) v.endpoints' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.EndpointMap «T#tp'») go!"endpoints" l) endpoints' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with endpoints' := endpoints' } : (google_golang_org.grpc.resolver.EndpointMap «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -334,49 +334,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : google_golang_org.grpc.resolver.Assumptions]
 
-noncomputable instance endpointData_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (google_golang_org.grpc.resolver.endpointData T') where
+noncomputable instance endpointData_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (google_golang_org.grpc.resolver.endpointData «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "decodedKey" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"decodedKey" l) v.decodedKey' dq ∗
-    "value" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"value" l) v.value' dq ∗
+    "decodedKey" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"decodedKey" l) v.decodedKey' dq ∗
+    "value" ∷ typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"value" l) v.value' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance endpointData_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.resolver.endpointData T') (google_golang_org.grpc.resolver.endpointData.underlying T) := by
+noncomputable instance endpointData_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (google_golang_org.grpc.resolver.endpointData «T#tp'») (google_golang_org.grpc.resolver.endpointData.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance endpointData_access_load_decodedKey {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.endpointData T')) (dq : DFrac) :
+noncomputable instance endpointData_access_load_decodedKey {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.endpointData «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"decodedKey" l) v.decodedKey' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"decodedKey" l) v.decodedKey' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"decodedKey" l) v.decodedKey' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"decodedKey" l) v.decodedKey' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance endpointData_access_store_decodedKey {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.endpointData T')) (decodedKey' : google_golang_org.grpc.resolver.Endpoint) :
+noncomputable instance endpointData_access_store_decodedKey {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.endpointData «T#tp'»)) (decodedKey' : google_golang_org.grpc.resolver.Endpoint) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"decodedKey" l) v.decodedKey' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"decodedKey" l) decodedKey' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with decodedKey' := decodedKey' } : (google_golang_org.grpc.resolver.endpointData T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"decodedKey" l) v.decodedKey' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"decodedKey" l) decodedKey' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with decodedKey' := decodedKey' } : (google_golang_org.grpc.resolver.endpointData «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance endpointData_access_load_value {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.endpointData T')) (dq : DFrac) :
+noncomputable instance endpointData_access_load_value {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.endpointData «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"value" l) v.value' dq)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"value" l) v.value' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"value" l) v.value' dq)
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"value" l) v.value' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance endpointData_access_store_value {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (google_golang_org.grpc.resolver.endpointData T')) (value' : T') :
+noncomputable instance endpointData_access_store_value {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (google_golang_org.grpc.resolver.endpointData «T#tp'»)) (value' : «T#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"value" l) v.value' (DFrac.own 1))
-      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData T') go!"value" l) value' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with value' := value' } : (google_golang_org.grpc.resolver.endpointData T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"value" l) v.value' (DFrac.own 1))
+      (typedPointsto (structFieldRef (google_golang_org.grpc.resolver.endpointData «T#tp'») go!"value" l) value' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with value' := value' } : (google_golang_org.grpc.resolver.endpointData «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

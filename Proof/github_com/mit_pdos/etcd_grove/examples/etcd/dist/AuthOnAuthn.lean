@@ -9,12 +9,12 @@ is `authNotEnabledDesc` only under `enabledVerdict … false`.
 
 - **The member's spec, strengthened**, `etcdAuthenticateSpecWLMd γa` (#84 part 2 (a3): the metadata form, with the
   error clause and the store's check, `client.etcdAuthenticateSpecWMd`'s): its continuation also
-  told that the token's index is positive (`tokIdxPos t`). R1 (`R1At`, the restated member fact) binds only such
+  told that the token's index is positive (`auth.tokIdxPos t`). R1 (`R1At`, the restated member fact) binds only such
   tokens: `WithRoot`'s internal `<prefix>.0` is in the provider's table with no log entry (`notes/p2-AO-C1.md`, fix 4).
   A token `Authenticate` answers is assigned at the apply of its entry (`<simpleToken>.<ci>`, `ci` the consistent
   index there), never `WithRoot`'s. `Serve_dist.authnPos.law` (`AuthOnKVLaws.lean`) takes the handler at this spec;
-  it waits with R1 on the N3 lead (#84 7439464209): the apply-state fact that every token issued to a client is at
-  a positive index.
+  proved, `Serve_dist.authnPos_law_holds` (`AuthOnKVLawsLinked.lean`, #84 part 2 authnPos, 2026-12-08), from the
+  member's handler at the same text (`client.etcd_authenticateHandlerOkMdP`).
 - `etcdAuthenticateSpecV_M` (server): under `memberWV` (`R1At`), a caller of the entry meets the strengthened spec.
 - `etcdAuthenticateSpecV_D` (client): the entry holds at `New_user_dist`'s continuations: the log binding with the
   store's check, and `enabledVerdict … false` at `ErrAuthNotEnabled`'s description.
@@ -70,7 +70,7 @@ def etcdAuthenticateSpecWLMd (γa : auth.AuthNames) :
   fun _md m Φ Ψe => iprop(
     (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
     ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗
-      ⌜tokIdxPos t⌝ -∗ Φ t)
+      ⌜auth.tokIdxPos t⌝ -∗ Φ t)
 
 /-- `etcdAuthenticateSpecWLMd` at the messages' models. -/
 def etcdAuthenticateSpecLMd (γa : auth.AuthNames) :

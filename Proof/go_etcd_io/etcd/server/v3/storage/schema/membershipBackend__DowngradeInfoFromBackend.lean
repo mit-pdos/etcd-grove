@@ -49,7 +49,7 @@ theorem schema.membershipBackend.DowngradeInfoFromBackend.wp_proof
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%bk, #HCl, -⟩, -, -, -, -, -,
-    ⟨%skey, #Hkey, #Hkeyb⟩⟩
+    ⟨%skey, #Hkey, #Hkeyb⟩, -⟩
   ihave #Hbk : backend.isBucket bk mvcc.clusterBI $$ []
   · iapply schema.cluster_isBucket hID hName hSafe $$ [$Hpkg $HCl]
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []

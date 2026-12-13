@@ -1,5 +1,8 @@
 # `auth.NewAuthStore.wp_proof`: the off-mode request clauses after #89 step 1b (fresh review)
 
+**Retired (2026-12-10):** the axiom `auth.NewAuthStore.wp_proof` was deleted (dead: nothing used it; branch
+`nas-delete/2026-12-10`, coordinator-E #92 7591800611; ledger 2026-12-10).
+
 **Target.** The trust-boundary axiom `auth.NewAuthStore.wp_proof`
 (`Proof/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`, triple in
 `Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`) at branch `i89-authclause` (`6b1256191b`),

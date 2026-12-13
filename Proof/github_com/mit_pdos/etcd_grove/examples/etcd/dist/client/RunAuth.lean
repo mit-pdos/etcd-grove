@@ -164,7 +164,7 @@ theorem RunAuth.wp_proof
   (try wp_auto)
   wp_apply (wp_newClient _ [a0] V Htb (plainEndpoints_singleton _ (hpe a0 hx0m))) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
-  icases Hcl with (⟨%Hcerr, #Hnc, #Hnp, #Hcfg⟩ | %Hcfail)
+  icases Hcl with (⟨%Hcerr, #Hnc, #Htk, #Hnp, #Hcfg⟩ | %Hcfail)
   rotate_left
   · obtain ⟨Hcerr, -⟩ := Hcfail
     cases cerr with
@@ -175,7 +175,7 @@ theorem RunAuth.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave ⟨%cfg0, #Hu0, %hP0⟩ := anonCli_of_new cl a0 V $$ [Hnc Hnp Hcfg]
+  ihave ⟨%cfg0, #Hu0, %hP0⟩ := anonCli_of_new cl a0 V Γ $$ [Hnc Htk Hnp Hcfg]
   · iframe #
   (try wp_auto)
   -- `auth.SetUp(cli)` through `a0`, the set-up puts under the history invariant
@@ -354,12 +354,16 @@ theorem RunAuth.wp_proof
   · iframe #
   ihave #Hru' := Hru
   iunfold userCli at Hru'
-  icases Hru' with ⟨-, -, #Hrcfg, %Hrtok⟩
+  icases Hru' with ⟨-, -, #Hrcfg, %Hrtok, #Hrut⟩
   ihave ⟨%rw, #Hrwc⟩ := watchClient_of_userCli rcl a0 V rcfg Γ $$ [Hru Hm0]
   · iframe #
   ihave #Hrwc' := Hrwc
   iunfold watchClientAt at Hrwc'
   icases Hrwc' with ⟨-, -, #Hrwf, -⟩
+  ihave #HrWU : watchUserAt rcl rw [a0] V Γ rcfg $$ []
+  · iunfold watchUserAt
+    iframe #
+    ipureintro; exact Hrtok
   ihave #Hrau := akHist_readAu Γ.kv $$ Hhist
   iunfold kvReadAu at Hrau
   iunfold kvAu at Hrau
@@ -371,8 +375,6 @@ theorem RunAuth.wp_proof
       (outTokOkS_none _)) $$ []
     as %hch %γh ⟨#Hhsp, Hhcons, Hhcur⟩
   · iframe #
-    isplitr
-    · ipureintro; exact Hrtok
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_all_okD
@@ -439,12 +441,16 @@ theorem RunAuth.wp_proof
   · iframe #
   ihave #Huu' := Huu
   iunfold userCli at Huu'
-  icases Huu' with ⟨-, -, #Hucfg, %Hutok⟩
+  icases Huu' with ⟨-, -, #Hucfg, %Hutok, #Huut⟩
   ihave ⟨%uw, #Huwc⟩ := watchClient_of_userCli ucl au V ucfg Γ $$ [Huu Hmu]
   · iframe #
   ihave #Huwc' := Huwc
   iunfold watchClientAt at Huwc'
   icases Huwc' with ⟨-, -, #Huwf, -⟩
+  ihave #HuWU : watchUserAt ucl uw [au] V Γ ucfg $$ []
+  · iunfold watchUserAt
+    iframe #
+    ipureintro; exact Hutok
   (try wp_auto)
   wp_apply (wp_Watch ucl uw [au] V Γ ucfg γR Lset uctx
       ({ Values := ∅, Deadline := none, Done_gn := γuctx, PDone := iprop(True) } :
@@ -453,8 +459,6 @@ theorem RunAuth.wp_proof
       (outTokOkS_none _)) $$ []
     as %uch %γu ⟨#Husp, Hucons, Hucur⟩
   · iframe #
-    isplitr
-    · ipureintro; exact Hutok
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_ab_okD

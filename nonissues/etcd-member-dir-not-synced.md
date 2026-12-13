@@ -1,8 +1,8 @@
 ---
 upstream: none
-checked: 2026-11-09
+checked: 2026-12-09
 links: []
-blocks-proof: yes
+blocks-proof: no
 ---
 
 # etcd: the member directory is never made durable, so a crash can lose a member's whole data
@@ -23,20 +23,19 @@ WAL. The restart then finds no WAL (`wal.Exist` is false) and boots the member a
 single-member cluster started with `--initial-cluster-state=new` silently starts an empty cluster,
 and a member of a larger cluster fails to start ("member has already been bootstrapped").
 
-**Why not an issue:** behavior etcd does not observe in practice: on journaled ext4
-(`data=ordered`, the default) and xfs, an fsync of a file commits the journal transaction holding
-the earlier `mkdir`s of the directories on its path, so the WAL's first fsync makes `member/`
-durable. Found by code reading (`notes/specs-only/verify/F2-crash.md`, N3), no test: it needs a
-crash simulation that drops unsynced directory entries.
+**Why not an issue:** it relies on behavior `fsync(2)` disclaims (a file's or a subdirectory's fsync making
+the entries of the directories on its path durable); not observed on C (on ext4 an fsync commits the
+journal transaction holding the earlier `mkdir`s). Found by code reading (`notes/specs-only/verify/F2-crash.md`,
+N3); no test fails on C, and a fault-injecting file system that drops the entry needs `/dev`.
 
 ## Proof
 
-yes, pending a decision (`notes/specs-only/open-questions.md`, D7): the WAL's trusted crash laws
-(`Wal.walRecs_crash`, `walWriting_crash`, `walCreating_crash`, `SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/wal/Api.lean`)
-and so every `EtcdServer.disk_crash` rely on `member/`'s entry being durable, which is true on
-ext4/xfs and not under POSIX as written; the fork fix of D7's option (c) (sync `member/snap`) does
-not cover it, an environment premise that a directory entry on the path of a file is durable once
-that file is fsynced (D7's option (a), stated for directory entries generally) does.
+no, under configuration C's documented directory-sync assumption: the Linux file extension's `DirSync`
+commits every logged metadata entry (C's journal, `GooseLang/Ext/Fs/Impl.lean`; kept as an assumption of
+configuration C by the PI's 2026-12-09 decision, which removed only the file-fsync promise), so `wal.Create`'s
+fsync of `member/` commits `member/`'s own creation too. Under fsync(2) alone that fsync makes only `member/`'s
+entries durable, and the D7 decision (`notes/specs-only/open-questions.md`) stands: a fork fix syncing the data
+directory, or an environment premise. Before 2026-12-09 it was `yes, pending a decision`.
 
 ## Notes
 

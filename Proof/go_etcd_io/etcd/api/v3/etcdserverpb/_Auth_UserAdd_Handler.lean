@@ -31,6 +31,7 @@ theorem etcdserverpb._Auth_UserAdd_Handler.wp_proof :
     etcdserverpb._Auth_UserAdd_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd etcdserverpb._Auth_UserAdd_Handler etcdserverpb.AuthServer.ty
     etcdserverpb.AuthUserAddRequest.ty etcdserverpb.AuthUserAddResponse.ty go!"UserAdd" go!"/etcdserverpb.Auth/UserAdd"
+    (by decide)
 
 end proof
 

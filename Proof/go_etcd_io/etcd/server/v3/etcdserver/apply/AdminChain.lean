@@ -150,7 +150,7 @@ five that may append to the history `hs`, the cap's permission for their step (`
   | .roleGrantPermission n w => auth.capNextM (.on γa) hs (auth.roleGrantPermissionR n w)
   | .authEnable => auth.capNextM (.on γa) hs auth.authEnableOwnR
   | .authenticate _ pre => iprop(∃ x : w64, ciSplitAt E Pre x ∗
-      auth.tokFresh γa (auth.simpleTok pre x))
+      auth.tokFresh γa (auth.simpleTok pre x) ∗ ⌜1 ≤ uint.Z x⌝)
   | .authDisable => auth.capNextM (.on γa) hs (auth.ownFlagR auth.authDisableF)
   | .userDelete n => auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.userDeleteF en n))
   | .userChangePassword n pw hpw => auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF n (auth.selectPwOk pw hpw)))
@@ -711,11 +711,11 @@ theorem applierAdmin_backendX
     ipureintro; exact ⟨Hrn, id⟩
   | authenticate n pre =>
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.extraPre]
-    iintro !> %Φ ⟨⟨%am, #Hr, %Ham⟩, ⟨Ho, HX⟩, -, -, HW, Htt, Hm, ⟨%x, #HSp, Hfr⟩⟩ HΦ
+    iintro !> %Φ ⟨⟨%am, #Hr, %Ham⟩, ⟨Ho, HX⟩, -, -, HW, Htt, Hm, ⟨%x, #HSp, Hfr, %hx1⟩⟩ HΦ
     obtain ⟨rfl, rfl⟩ := Ham
     iunfold auth.authOwnFu at Ho
     icases Ho with ⟨Ho, Hfu⟩
-    iapply (hAu E Ch γa X W p r log Pre Q Post info hs am x hM hn) $$ [Ho HX HW Htt Hm Hfr]
+    iapply (hAu E Ch γa X W p r log Pre Q Post info hs am x hM hn hx1) $$ [Ho HX HW Htt Hm Hfr]
     · rw [hM]; iframe Ho HX HW Htt Hm Hfr; iframe #
     inext
     iintro %resp %err ⟨Htt, Hpost, #HeI, Ho, HX, HW, Hout⟩

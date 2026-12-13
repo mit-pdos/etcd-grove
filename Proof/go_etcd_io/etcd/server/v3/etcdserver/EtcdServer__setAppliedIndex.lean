@@ -46,7 +46,7 @@ theorem EtcdServer.setAppliedIndex.wp_proof :
     iintro Hmask
     inext
     iunfold srvAppliedBodyM at Hi
-    icases Hi with ⟨%vat, %v0, %L0, %M, %p, Hv, Hauth, HM, Hp, %HMk, #HL0, #Hc0, #Hkl⟩
+    icases Hi with ⟨%vat, %v0, %L0, %M, %p, Hv, Hauth, HM, Hp, %HMk, #HL0, #Hc0, #Hkl, Hfl⟩
     iexists vat
     iframe Hv
     iintro Hv
@@ -59,11 +59,11 @@ theorem EtcdServer.setAppliedIndex.wp_proof :
       unfold uint.nat at h2
       exact (BitVec.eq_of_toNat_eq h2).symm
     subst hv0
-    imod Hclose $$ [Hv Hauth HM Hp] with -
+    imod Hclose $$ [Hv Hauth HM Hp Hfl] with -
     · inext
       iunfold srvAppliedBodyM
       iexists v', v0, L0, M, p
-      iframe Hv Hauth HM Hp HL0 Hc0 Hkl
+      iframe Hv Hauth HM Hp HL0 Hc0 Hkl Hfl
       ipureintro
       exact ⟨hle, HMk.2⟩
     imodintro
@@ -87,7 +87,7 @@ theorem EtcdServer.setAppliedIndex.wp_proof :
   iintro Hmask
   inext
   iunfold srvAppliedBodyM at Hi
-  icases Hi with ⟨%vat, %v0, %L0, %M, %p, Hv, Hauth, HM, Hp, %HMk, #HL0, #Hc0, #Hkl⟩
+  icases Hi with ⟨%vat, %v0, %L0, %M, %p, Hv, Hauth, HM, Hp, %HMk, #HL0, #Hc0, #Hkl, Hfl⟩
   iexists vat
   iframe Hv
   iintro Hv
@@ -100,16 +100,18 @@ theorem EtcdServer.setAppliedIndex.wp_proof :
   subst hv0
   ihave %Hpg := ghostVar_agree γr.pend _ _ _ _ $$ Hpo Hp
   subst Hpg
+  -- (#90 S7b, pg34) T3′'s floor, at the deposited index already, kept
+  ihave Hfl := appliedFloor_publish E γr v0 v' (by omega) $$ Hfl
   imod monoNat_halves_update γr.applied (uint.nat v0) (uint.nat v') (by word) $$ Hown Hauth
     with ⟨Hown, Hauth, #Hlb⟩
   imod ghostVar_update_halves false γr.pend true true $$ Hpo Hp with ⟨Hpo, Hp⟩
   ihave #Hkl' := kvLogsPubM_move E γr M v0 v' $$ [Hkl Hpub]
   · iframe Hkl Hpub
-  imod Hclose $$ [Hv Hauth HM Hp] with -
+  imod Hclose $$ [Hv Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBodyM
     iexists v', v', L, M, false
-    iframe Hv Hauth HM Hp Hc HLv' Hkl'
+    iframe Hv Hauth HM Hp Hc HLv' Hkl' Hfl
     ipureintro
     refine ⟨Int.le_refl _, ?_, HMk.2.2⟩
     intro k L' hk

@@ -363,9 +363,10 @@ theorem walAreaTornAK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (dir : GoString)
 /-! ### (H7-tornstore) The crash of the unnamed torn WAL -/
 
 /-- (H7-tornstore, 2026-12-09; ledger "#92 H7-tornstore") **What a crash of an unnamed WAL with nothing saved leaves**:
-`walRepC .none`'s body with a third disjunct, the WAL present, unnamed and not known clean. A local target, **not**
-`walRepC .none` (which would make this state a restart's `none`, and the next boot's `Discard` of it a dirty one at
-`w = .none`: open, task (i) of the ruling, SCAFFOLD "Open"). -/
+`walRepC .none`'s body with a third disjunct, the WAL present, unnamed and not known clean. **Not** `walRepC .none`
+(which stays the store's: making it this would make this state a restart's `none`, and the next boot's `Discard` of it a
+dirty one at `w = .none`); (#92 tornwin, 2026-12-10, ledger "#92 tornwin") it is the fresh disk's WAL row at `.none`,
+`walRepCF … .none`, whose boot over the third disjunct (`walNoneU`) is `I_comp_boot_fresh`'s (stage 2). -/
 def walNoneT (a : WalA GF) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
@@ -425,6 +426,79 @@ theorem walUnnTornAt_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (md : W
   isplitl [Hcs]
   · iexact Hcs
   · iunfold WalFs.walDiskAtI at Hd; iexact Hd
+
+
+/-- (#92 tornwin, 2026-12-10) **`walNoneT`'s third disjunct alone**: the WAL absent or present unnamed, nothing saved
+(not known clean). What `Discard`'s window on a torn WAL is (`walUnnTornAt_U`), and what `walNoneT` adds to
+`walRepC .none` (`walNoneT_split`). -/
+def walNoneU (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗
+    ⌜∀ d, o = some d → walNoSaveD d ∧ d.named = false⌝)
+
+instance walNoneU_timeless (a : WalA GF) : Timeless (walNoneU a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walNoneU; infer_instance
+
+/-- `walRepC .none` is `walNoneT`'s first two disjuncts. -/
+theorem walRepC_noneT (a : WalA GF) : walRepC a .none ⊢ walNoneT a := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  simp only [walRepC]
+  unfold walNoneT
+  iintro ⟨%i, %o, Hd, %ho, (%hn | #Hcl)⟩
+  · iexists i, o; iframe Hd; isplitr; · ipureintro; exact ho
+    ileft; ipureintro; exact hn
+  · iexists i, o; iframe Hd; isplitr; · ipureintro; exact ho
+    iright; ileft; iexact Hcl
+
+/-- **`walNoneT` is `walRepC .none` or `walNoneU`.** -/
+theorem walNoneT_split (a : WalA GF) : walNoneT a ⊢ walRepC a .none ∨ walNoneU a := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walNoneT
+  iintro ⟨%i, %o, Hd, %ho, (%hn | #Hcl | %hu)⟩
+  · ileft; simp only [walRepC]; iexists i, o; iframe Hd; isplitr; · ipureintro; exact ho
+    ileft; ipureintro; exact hn
+  · ileft; simp only [walRepC]; iexists i, o; iframe Hd; isplitr; · ipureintro; exact ho
+    iright; iexact Hcl
+  · iright; unfold walNoneU; iexists i, o; iframe Hd; ipureintro
+    intro d hd; exact ⟨ho d hd, hu d hd⟩
+
+/-- `Discard`'s window on a torn WAL is a `walNoneU`. -/
+theorem walUnnTornAt_U (a : WalA GF) (i : Nat) (md : WalMeta) : walUnnTornAt a i md ⊢ walNoneU a := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walUnnTornAt walNoneU
+  iintro ⟨%d, Hd, %h⟩
+  iexists i, some d
+  isplitl [Hd]
+  · iunfold WalFs.walDiskAtI at Hd; iexact Hd
+  ipureintro; intro d' hd'; cases hd'; exact ⟨h.1, h.2.2⟩
+
+/-- (#92 tornwin) **`walNoneU` crosses a crash to `walNoneT`**: absent stays absent (`walAbsent_crash_keep`); an unnamed
+WAL with nothing saved is dropped or kept unnamed (`walUnn_crash_none`). -/
+theorem walNoneU_crash (a : WalA GF) (W' : WalFs.WalGS GF) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walNoneU a ⊢
+      walNoneT { a with W := W' } := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, Hu⟩
+  unfold walNoneU
+  icases Hu with ⟨%i, %o, Hd, %ho⟩
+  cases o with
+  | none =>
+    have e1 : WalFs.walDirIsI (W := a.W) a.dir i none = WalFs.walAbsentI (W := a.W) a.dir i := rfl
+    irevert Hd; rw [e1]; iintro Hd
+    icases WalFs.walAbsent_crash_keep a.W W' a.dir i $$ Hcs Hd with ⟨-, Ha⟩
+    unfold walNoneT
+    dsimp only
+    iexists 0, none
+    isplitl [Ha]
+    · iunfold WalFs.walAbsentI at Ha; iexact Ha
+    isplitr
+    · ipureintro; intro d hd; cases hd
+    ileft; ipureintro; rfl
+  | some d =>
+    obtain ⟨hd, hn⟩ := ho d rfl
+    iapply walUnn_crash_none a W' i d hd hn
+    iframe Hcs Hd
 
 end crash
 

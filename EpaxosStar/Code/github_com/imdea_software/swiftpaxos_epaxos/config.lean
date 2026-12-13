@@ -1059,30 +1059,30 @@ noncomputable def expectDuration.impl [GooseExts] [GoGlobalContext] : val :=
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
 /-- go: config.go:324:6 -/
-noncomputable def expect.impl [GooseExts] [GoGlobalContext] (R : go.GoType) : val :=
+noncomputable def expect.impl [GooseExts] [GoGlobalContext] («R#tp» : go.GoType) : val :=
   (LamV "ws"
   (Lam "f"
   (Lam "none"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc R))) (App (Val (GoInstruction (GoZeroVal R))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc «R#tp»))) (App (Val (GoInstruction (GoZeroVal «R#tp»))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "none" (App (Val (GoInstruction (GoAlloc R))) (Var "none"))
-  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.string] false [R, go.error]))))) (Var "f"))
+  (Let "none" (App (Val (GoInstruction (GoAlloc «R#tp»))) (Var "none"))
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.string] false [«R#tp», go.error]))))) (Var "f"))
   (Let "ws" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "ws"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws")) (Val #(W64 1)))))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string] false [R, go.error]))))) (Var "f")) (Var "$a0")))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string] false [«R#tp», go.error]))))) (Var "f")) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
   (Let "$r1" (Var "$ret1")
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Let "i" (App (Val (GoInstruction (GoAlloc R))) (App (Val (GoInstruction (GoZeroVal R))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc «R#tp»))) (App (Val (GoInstruction (GoZeroVal «R#tp»))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad R))) (Var "i"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «R#tp»))) (Var "i"))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1091,9 +1091,9 @@ noncomputable def expect.impl [GooseExts] [GoGlobalContext] (R : go.GoType) : va
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore R))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore «R#tp»))) (Pair (Var "$res0") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad R))) (Var "i"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «R#tp»))) (Var "i"))
   (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.PointerType Error.ty) go.error))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws")) (Val #(W64 0)))))
   (Let "$a1" (Val #(go!"Invalid argument"))
   (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
@@ -1106,18 +1106,18 @@ noncomputable def expect.impl [GooseExts] [GoGlobalContext] (R : go.GoType) : va
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore R))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «R#tp»))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore R))) (Pair (Var "i") (Var "$r0"))))))))))))))
+  (App (Val (GoInstruction (GoStore «R#tp»))) (Pair (Var "i") (Var "$r0"))))))))))))))
   (If (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Val #(W64 2)))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws")) (Val #(W64 1)))))
   (Let "$a1" (Val #(go!"//"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.HasPrefix []))) (Val #())) (Var "$a0")) (Var "$a1")))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad R))) (Var "none"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «R#tp»))) (Var "none"))
   (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.PointerType Error.ty) go.error))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws")) (Val #(W64 0)))))
   (Let "$a1" (Val #(go!"Missing argument"))
   (Let "$a2" (Val #slice.nil)
@@ -1129,12 +1129,12 @@ noncomputable def expect.impl [GooseExts] [GoGlobalContext] (R : go.GoType) : va
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore R))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «R#tp»))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.string)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "ws"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad R))) (Var "none"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «R#tp»))) (Var "none"))
   (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.PointerType Error.ty) go.error))) (Let "$a0" (Val #(go!""))
   (Let "$a1" (Val #(go!"Missing field"))
   (Let "$a2" (Val #slice.nil)
@@ -1146,10 +1146,10 @@ noncomputable def expect.impl [GooseExts] [GoGlobalContext] (R : go.GoType) : va
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore R))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «R#tp»))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))))
-  (Pair (App (Val (GoInstruction (GoLoad R))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+  (Pair (App (Val (GoInstruction (GoLoad «R#tp»))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
 /-- go: proxy.go:19:6 -/
 noncomputable def ReadProxyInfo.impl [GooseExts] [GoGlobalContext] : val :=
@@ -1960,7 +1960,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   expectString_unfold : FuncUnfold expectString [] expectString.impl
   expectBool_unfold : FuncUnfold expectBool [] expectBool.impl
   expectDuration_unfold : FuncUnfold expectDuration [] expectDuration.impl
-  expect_unfold : ∀ (R : go.GoType), FuncUnfold expect [R] (expect.impl R)
+  expect_unfold : ∀ («R#tp» : go.GoType), FuncUnfold expect [«R#tp»] (expect.impl «R#tp»)
   ReadProxyInfo_unfold : FuncUnfold ReadProxyInfo [] ReadProxyInfo.impl
   import_bufio_Assumption : _root_.Perennial.bufio.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions

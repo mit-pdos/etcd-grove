@@ -274,51 +274,64 @@ not beside the originals, to keep the change out of `Ghost.lean`'s and `Inv.lean
 
 omit G L in
 /-- **The torn incarnations' authority across a bump retiring `dir`** (`walTornAuth_bump`, with `dir`'s retired
-incarnation recorded clean or torn). -/
-theorem walTornAuth_bumpR (Tc Cc : GSet GoString) (dir : GoString) :
-    walTornAuth (W := W) Tc Cc ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
-      ∀ (I' : GMap GoString Nat) (Tc' Cc' : GSet GoString),
+incarnation recorded clean, torn or a hard stop). -/
+theorem walTornAuth_bumpR (Tc Hc Cc : GSet GoString) (dir : GoString) :
+    walTornAuth (W := W) Tc Hc Cc ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
+      ∀ (I' : GMap GoString Nat) (Tc' Hc' Cc' : GSet GoString),
         ⌜(∀ d, incOf I d ≤ incOf I' d) ∧ (∀ d, d ∈ Tc' ↔ (incOf I' d = incOf I d ∧ d ∈ Tc)) ∧
+          (∀ d, d ∈ Hc' ↔ (incOf I' d = incOf I d ∧ d ∈ Hc)) ∧
           ∀ d, d ∈ Cc' ↔ (incOf I' d = incOf I d ∧ d ∈ Cc)⌝ -∗ ⌜incOf I dir < incOf I' dir⌝ -∗
-        walIncS (W := W) I' ==∗ walTornAuth (W := W) Tc' Cc' ∗
-          ((⌜dir ∈ Cc⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
-  unfold walTornAuth walCleanI walTornI
+        walIncS (W := W) I' ==∗ walTornAuth (W := W) Tc' Hc' Cc' ∗
+          ((⌜dir ∈ Cc⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir) ∨
+            (⌜dir ∈ Hc⌝ ∗ walDecStopI (W := W) dir (incOf I dir))) := by
+  unfold walTornAuth walCleanI walTornI walDecStopI
   letI := walAllG (W := W)
-  iintro ⟨%Tm, %I, Ha, #Hm, HI, %hTa, %hCa, %hTi⟩
+  iintro ⟨%Tm, %I, Ha, #Hm, HI, %hS, %hTi⟩
   iexists I
   iframe HI
-  iintro %I' %Tc' %Cc' %hh %hlt HI'
-  have key : ∀ (Tm' : GMap (GoString × Nat) Bool), (∀ d, Tm' !! (d, incOf I' d) = Tm !! (d, incOf I' d)) →
-      ∀ (S : GSet GoString) (b : Bool), (∀ d, d ∈ S ↔ Tm !! (d, incOf I d) = some b) →
+  iintro %I' %Tc' %Hc' %Cc' %hh %hlt HI'
+  have key : ∀ (Tm' : GMap (GoString × Nat) TornTag), (∀ d, Tm' !! (d, incOf I' d) = Tm !! (d, incOf I' d)) →
+      ∀ (S : GSet GoString) (P : Option TornTag → Prop), (∀ d, d ∈ S ↔ P (Tm !! (d, incOf I d))) →
+      (∀ d, P (Tm !! (d, incOf I' d)) → Tm !! (d, incOf I' d) ≠ none) →
       ∀ S' : GSet GoString, (∀ d, d ∈ S' ↔ (incOf I' d = incOf I d ∧ d ∈ S)) →
-      ∀ d, d ∈ S' ↔ Tm' !! (d, incOf I' d) = some b := by
-    intro Tm' hT' S b hS S' hS' d
+      ∀ d, d ∈ S' ↔ P (Tm' !! (d, incOf I' d)) := by
+    intro Tm' hT' S P hS hP S' hS' d
     rw [hS' d, hT' d]
     constructor
     · rintro ⟨e, hk⟩; rw [e]; exact (hS d).1 hk
     · intro hk
-      have e : incOf I' d = incOf I d := Nat.le_antisymm (hTi _ _ _ hk) (hh.1 d)
+      obtain ⟨b, hb⟩ := Option.ne_none_iff_exists'.1 (hP d hk)
+      have e : incOf I' d = incOf I d := Nat.le_antisymm (hTi _ _ _ hb) (hh.1 d)
       exact ⟨e, (hS d).2 (by rw [← e]; exact hk)⟩
+  obtain ⟨hTa, hHa, hCa⟩ := hS
+  have hS' : ∀ Tm' : GMap (GoString × Nat) TornTag, (∀ d, Tm' !! (d, incOf I' d) = Tm !! (d, incOf I' d)) →
+      TornSets Tm' (incOf I') Tc' Hc' Cc' := fun Tm' hT' =>
+    ⟨key Tm' hT' Tc (fun o => o = some .torn) hTa (fun d h => by rw [h]; simp) Tc' hh.2.1,
+    key Tm' hT' Hc (fun o => o = some .hard) hHa (fun d h => by rw [h]; simp) Hc' hh.2.2.1,
+    key Tm' hT' Cc (fun o => o = some .clean) hCa (fun d h => by rw [h]; simp) Cc' hh.2.2.2⟩
   cases hk : Tm !! (dir, incOf I dir) with
   | some u =>
-    ihave #He := (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : Bool) =>
+    ihave #He := (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : TornTag) =>
         iprop(k ↪[W.γtz]□ u)) hk) $$ Hm
     imodintro
     isplitl [Ha HI']
     · iexists Tm, I'
       iframe Ha Hm HI'
       ipureintro
-      exact ⟨key Tm (fun _ => rfl) Tc true hTa Tc' hh.2.1, key Tm (fun _ => rfl) Cc false hCa Cc' hh.2.2,
-        fun d i b hx => Nat.le_trans (hTi d i b hx) (hh.1 d)⟩
+      exact ⟨hS' Tm (fun _ => rfl), fun d i b hx => Nat.le_trans (hTi d i b hx) (hh.1 d)⟩
     cases u
+    · iright; ileft; iexact He
+    · iright; iright
+      isplitr
+      · ipureintro; exact (hHa dir).2 hk
+      · iexact He
     · ileft
       isplitr
       · ipureintro; exact (hCa dir).2 hk
       · iexact He
-    · iright; iexact He
   | none =>
-    imod ghost_map_insert_persist (dir, incOf I dir) true hk $$ Ha with ⟨Ha, #Hs⟩
-    have hT' : ∀ d, (<[(dir, incOf I dir) := true]> Tm) !! (d, incOf I' d) = Tm !! (d, incOf I' d) := by
+    imod ghost_map_insert_persist (dir, incOf I dir) TornTag.torn hk $$ Ha with ⟨Ha, #Hs⟩
+    have hT' : ∀ d, (<[(dir, incOf I dir) := TornTag.torn]> Tm) !! (d, incOf I' d) = Tm !! (d, incOf I' d) := by
       intro d
       rw [GMap.lookup_insert_ne]
       intro e
@@ -327,75 +340,77 @@ theorem walTornAuth_bumpR (Tc Cc : GSet GoString) (dir : GoString) :
       omega
     imodintro
     isplitl [Ha HI']
-    · iexists <[(dir, incOf I dir) := true]> Tm, I'
+    · iexists <[(dir, incOf I dir) := TornTag.torn]> Tm, I'
       iframe Ha HI'
       isplitl
-      · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString × Nat) (u : Bool) =>
+      · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString × Nat) (u : TornTag) =>
           iprop(k ↪[W.γtz]□ u)) hk).2
         iframe Hs Hm
       ipureintro
-      refine ⟨key _ hT' Tc true hTa Tc' hh.2.1, key _ hT' Cc false hCa Cc' hh.2.2, fun d i b hx => ?_⟩
+      refine ⟨hS' _ hT', fun d i b hx => ?_⟩
       by_cases hdi : (d, i) = (dir, incOf I dir)
       · simp only [Prod.mk.injEq] at hdi; obtain ⟨rfl, rfl⟩ := hdi; exact hh.1 d
       · rw [GMap.lookup_insert_ne _ _ (Ne.symm hdi)] at hx; exact Nat.le_trans (hTi d i b hx) (hh.1 d)
-    iright; iexact Hs
+    iright; ileft; iexact Hs
 
 omit G L in
 /-- **The torn incarnations across a bump retiring `dir`** (`walTornRes_bump`, with `walTornAuth_bumpR`'s record,
-clean with `tt false dir`). -/
-theorem walTornRes_bumpR (tt : Bool → GoString → Prop) (T : GMap GoString GName) (M : GMap GoString (LentE))
+clean with `tt .clean dir`). -/
+theorem walTornRes_bumpR (tt : TornTag → GoString → Prop) (T : GMap GoString GName) (M : GMap GoString (LentE))
     (dir : GoString) (hM : ∀ d γ k t, M !! d ≠ some (γ, k, true, true, t)) :
     walTornRes (W := W) T M tt ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
       ∀ I' : GMap GoString Nat, ⌜∀ d, incOf I d ≤ incOf I' d⌝ -∗ ⌜incOf I dir < incOf I' dir⌝ -∗
         walIncS (W := W) I' ==∗
         walTornRes (W := W) T M (fun b d => incOf I' d = incOf I d ∧ tt b d) ∗
-          ((⌜tt false dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+          ((⌜tt .clean dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir) ∨
+            walDecStopI (W := W) dir (incOf I dir)) := by
   unfold walTornRes
-  iintro ⟨%Tc, %Cc, Ha, %h⟩
-  icases walTornAuth_bumpR Tc Cc dir $$ Ha with ⟨%I, HI, Ha⟩
+  iintro ⟨%Tc, %Hc, %Cc, %S, Ha, %h⟩
+  icases walTornAuth_bumpR Tc Hc Cc dir $$ Ha with ⟨%I, HI, Ha⟩
   iexists I
   iframe HI
   iintro %I' %hI %hlt HI'
-  have hmem : ∀ d, d ∈ GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Tc ↔
-      (incOf I' d = incOf I d ∧ d ∈ Tc) := by
-    intro d
+  have hmemS : ∀ (S : GSet GoString) d, d ∈ GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) S ↔
+      (incOf I' d = incOf I d ∧ d ∈ S) := by
+    intro S d
     rw [GMap.mem_iff, GMap.mem_iff, GMap.lookup_filter]
-    cases hx : Tc !! d with
+    cases hx : S !! d with
     | none => simp
     | some u => cases u; simp [Option.filter]
-  have hmemC : ∀ d, d ∈ GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Cc ↔
-      (incOf I' d = incOf I d ∧ d ∈ Cc) := by
-    intro d
-    rw [GMap.mem_iff, GMap.mem_iff, GMap.lookup_filter]
-    cases hx : Cc !! d with
-    | none => simp
-    | some u => cases u; simp [Option.filter]
-  have hp := And.intro hI (And.intro hmem hmemC)
+  have hp := And.intro hI (And.intro (hmemS Tc) (And.intro (hmemS Hc) (hmemS Cc)))
   imod Ha $$ %I' %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Tc)
+    %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Hc)
     %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Cc) %hp %hlt HI' with ⟨Hb, Hr⟩
   imodintro
+  obtain ⟨hS, hT, hr, hC, hH, hHT⟩ := h
   isplitl [Hb]
-  · iexists _, _
+  · iexists _, _, _, GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) S
     iframe Hb
     ipureintro
-    exact ⟨fun d hd => ⟨((hmem d).1 hd).1, h.1 d ((hmem d).1 hd).2⟩,
-      fun d => ⟨fun hd => (h.2.1 d).1 ((hmem d).1 hd).2, fun γ k t hk => absurd hk (hM d γ k t)⟩,
-      fun d hd => ⟨((hmemC d).1 hd).1, h.2.2 d ((hmemC d).1 hd).2⟩⟩
-  icases Hr with (⟨%hc, #Hc⟩ | #Ht)
+    refine ⟨fun d => ?_, fun d hd => ⟨((hmemS Tc d).1 hd).1, hT d ((hmemS Tc d).1 hd).2⟩,
+      fun d => ⟨fun hd => (hr d).1 ((hmemS S d).1 hd).2, fun γ k t hk => absurd hk (hM d γ k t)⟩,
+      fun d hd => ⟨((hmemS Cc d).1 hd).1, hC d ((hmemS Cc d).1 hd).2⟩,
+      fun d hd => ⟨((hmemS Hc d).1 hd).1, hH d ((hmemS Hc d).1 hd).2⟩,
+      fun d hd ht => hHT d ((hmemS Hc d).1 hd).2 ((hmemS Tc d).1 ht).2⟩
+    rw [hmemS S d, hmemS Tc d, hmemS Hc d, hS d]
+    exact ⟨fun ⟨a, b⟩ => b.imp (⟨a, ·⟩) (⟨a, ·⟩), fun h => h.elim (fun ⟨a, b⟩ => ⟨a, .inl b⟩) (fun ⟨a, b⟩ => ⟨a, .inr b⟩)⟩
+  icases Hr with (⟨%hc, #Hc⟩ | #Ht | ⟨-, #Ht⟩)
   · ileft
     isplitr
-    · ipureintro; exact h.2.2 dir hc
+    · ipureintro; exact hC dir hc
     · iexact Hc
-  · iright; iexact Ht
+  · iright; ileft; iexact Ht
+  · iright; iright; iexact Ht
 
 /-- **The lent tails across a bump retiring `dir`** (`walLentRes_bump`, with `walTornRes_bumpR`'s record). -/
-theorem walLentRes_bumpR (tt : Bool → GoString → Prop) (T : GMap GoString GName) (Ls : GMap GoString WalLay)
+theorem walLentRes_bumpR (tt : TornTag → GoString → Prop) (T : GMap GoString GName) (Ls : GMap GoString WalLay)
     (dir : GoString) (hT : T = ∅) :
     walLentRes (W := W) T Ls tt ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
       ∀ I' : GMap GoString Nat, ⌜∀ d, incOf I d ≤ incOf I' d⌝ -∗ ⌜incOf I dir < incOf I' dir⌝ -∗
         walIncS (W := W) I' ==∗
         walLentRes (W := W) T Ls (fun b d => incOf I' d = incOf I d ∧ tt b d) ∗
-          ((⌜tt false dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+          ((⌜tt .clean dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir) ∨
+            walDecStopI (W := W) dir (incOf I dir)) := by
   unfold walLentRes
   iintro ⟨%M, Ha, %HZ, %HI, Htr, Hpr, Hm⟩
   -- no tail registered (`hT`), so none lent: `TornReg`'s second half survives the bump
@@ -425,7 +440,8 @@ theorem walTailsRes_bumpR (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
       ∀ I' : GMap GoString Nat, ⌜∀ d, incOf I d ≤ incOf I' d⌝ -∗ ⌜incOf I dir < incOf I' dir⌝ -∗
         walIncS (W := W) I' ==∗
         walTailsResP (W := W) C Mr s Ls F (fun d => incOf I' d = incOf I d) ∗
-          ((⌜cleanZ Ls dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+          ((⌜cleanZ Ls dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir) ∨
+            walDecStopI (W := W) dir (incOf I dir)) := by
   unfold walTailsRes walTailsResP
   letI := walAllG (W := W)
   iintro Htf ⟨%T, Ha, %Ho, %Hi, Hm, HL⟩
@@ -445,12 +461,13 @@ theorem walTailsRes_bumpR (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
     isplitr
     · ipureintro; exact Hi
     iexact HL
-  icases Hr with (⟨%hc, #Hc⟩ | #Ht)
+  icases Hr with (⟨%hc, #Hc⟩ | #Ht | #Ht)
   · ileft
     isplitr
     · ipureintro; exact hc
     · iexact Hc
-  · iright; iexact Ht
+  · iright; ileft; iexact Ht
+  · iright; iright; iexact Ht
 
 /-- **The keys' authority and the open handles' tails across a bump retiring `dir`** (`walKeysTails_bump`):
 `dir`'s retired incarnation recorded clean (its layout zeroed) or torn. -/
@@ -464,7 +481,8 @@ theorem walKeysTails_bumpR (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
         ⌜incOf I dir < incOf I' dir⌝ -∗
         walIncE (W := W) I' ==∗ walDirKeysAuth (W := W) K' ∗
           walTailsResP (W := W) C Mr s Ls F (fun d => incOf I' d = incOf I d) ∗
-          ((⌜cleanZ Ls dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir)) := by
+          ((⌜cleanZ Ls dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir) ∨
+            walDecStopI (W := W) dir (incOf I dir)) := by
   iintro Hdk Htl Htf
   icases walDirKeysAuth_bump K $$ Hdk with ⟨%I, HI1, Hdk⟩
   icases walTailsRes_bumpR C Mr s Ls F dir $$ Htf Htl with ⟨Htf, %I2, HI2, Htl⟩
@@ -659,7 +677,7 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       -- `AU₁`'s wand: clean, the bumped incarnation minted clean (F2); torn, vacuous
       ihave Hw : |==> (walTailsRes (W := W) C Mr s Ls F ∗ walIncQ (W := W) (<[dir := incOf I dir + 1]> I) ∗
           □ (walCleanI (W := W) dir ic -∗ walCleanI (W := W) dir (ic + 1))) $$ [Htl HI1 Hr]
-      · icases Hr with (⟨%hcz, -⟩ | #Ht)
+      · icases Hr with (⟨%hcz, -⟩ | #Ht | #Ht)
         · imod walTailsRes_mintClean C Mr s Ls F dir (<[dir := incOf I dir + 1]> I) hcz $$ Htl HI1
             with ⟨Htl, #Hcln1, HI1⟩
           imodintro
@@ -674,6 +692,15 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
           imodintro
           iintro #Hc
           ihave #Hn := walCleanI_not_torn (W := W) dir ic $$ Hc
+          iexfalso
+          iapply Hn $$ Ht'
+        · ihave #Ht' : walDecStopI (W := W) dir ic $$ []
+          · rw [← hI1]; iexact Ht
+          imodintro
+          iframe Htl HI1
+          imodintro
+          iintro #Hc
+          ihave #Hn := walCleanI_not_hard (W := W) dir ic $$ Hc
           iexfalso
           iapply Hn $$ Ht'
       imod Hw with ⟨Htl, HI1, #Hcln1'⟩

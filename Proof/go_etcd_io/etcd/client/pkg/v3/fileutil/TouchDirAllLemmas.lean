@@ -242,6 +242,60 @@ theorem merged_cur (hm hT hR : NamesH) (J : Ino) (b c : GoString)
     rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem, hc]), restrictN_lookup _ _ _ (by simp [NameSet.Mem, hc])] at this
     simp [hc, this]
 
+/-- A probe's steps keep a bound on the entries writing a name but `.touch` (`touchOk`: a step writes only `.touch`). -/
+theorem touchOk_pin (J : Ino) (n : Nat) (h h' : NamesH) (hok : touchOk J h h')
+    (hP : ∀ xe ∈ h.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n) :
+    ∀ xe ∈ h'.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n := by
+  rcases hok with rfl | ⟨x, e, c, rfl, -, -, hw, -, -⟩
+  · exact hP
+  intro xe hxe b hb hwb
+  simp only [NamesH.log, List.mem_append, List.mem_singleton] at hxe
+  rcases hxe with hxe | rfl
+  · exact hP xe hxe b hb hwb
+  · exact absurd (hw b hwb) hb
+
+/-- `osAUnc`'s result weakened (coinduction; as the WAL's `osAUnc_mono`). -/
+theorem osAUnc_mono' {A : Type} (α : IProp GF) (β Q Q' : A → IProp GF) :
+    ⊢ □ (∀ o, Q o -∗ Q' o) -∗ osAUnc α β Q -∗ osAUnc α β Q' := by
+  iintro #HQ Hau
+  iapply osAUnc_coiter α β Q' (osAUnc α β Q) $$ [] Hau
+  iintro !> Hau
+  ihave Hp := osAUnc_unfold α β Q $$ Hau
+  unfold osAUncPre
+  iintro Hnc
+  imod Hp $$ Hnc with ⟨Hα, Hnc, Hcl⟩
+  imodintro
+  iframe Hα Hnc
+  isplit
+  · icases Hcl with ⟨Hcl, -⟩
+    iexact Hcl
+  · icases Hcl with ⟨-, Hcl⟩
+    iintro %o Hb
+    imod Hcl $$ %o Hb with HQo
+    imodintro
+    iapply HQ $$ HQo
+
+/-- A probe's lender, its state pinned with the bound on the entries writing a name but `.touch` (`touchOk_pin`). -/
+theorem touchLend_pin (J : Ino) (N : NameSet) (r : Qp) (Ld : NamesH → IProp GF) (n : Nat) :
+    osNamesLend (GF := GF) J N r (touchOk J) Ld ⊢
+      osNamesLend J N r (touchOk J) (fun h => iprop(Ld h ∗
+        ⌜∀ xe ∈ h.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n⌝)) := by
+  unfold osNamesLend
+  iintro #HL !> %A %h %β %β' %hn %hsplit ⟨HLd, %hP⟩
+  have hs' : ∀ o, β o ⊢ iprop(⌜touchOk J h (hn o)⌝ ∗ osNames J N (DFrac.own r) (hn o) ∗
+      (β' o ∗ ⌜touchOk J h (hn o)⌝)) := fun o => (hsplit o).trans (by
+    iintro ⟨%hok, Hn, Hb⟩
+    isplitr
+    · ipureintro; exact hok
+    iframe Hn Hb
+    ipureintro; exact hok)
+  ihave Hau := HL $$ %A %h %β %(fun o => iprop(β' o ∗ ⌜touchOk J h (hn o)⌝)) %hn %hs' HLd
+  iapply osAUnc_mono' $$ [] Hau
+  iintro !> %o ⟨HL', Hb, %hok⟩
+  simp only
+  iframe HL' Hb
+  ipureintro; exact touchOk_pin J n h (hn o) hok hP
+
 end proof
 
 end EtcdGrove

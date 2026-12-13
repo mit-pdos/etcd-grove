@@ -40,15 +40,16 @@ theorem membership.RaftCluster.IsIDRemoved.spec_static
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ membership.isRaftCluster c }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsIDRemoved")) (Val #id))
   {{ RET #false; True }} := by
-  rw [(membership.isRaftCluster_static c).to_eq]
-  iintro %Φ Hpre HΦ
-  iapply (h c membership.rcStatic (fun rm => rm = ∅) id
+  iintro %Φ ⟨Hp, Hrc⟩ HΦ
+  ihave ⟨%U, Hrc⟩ := membership.isRaftCluster_staticG c $$ Hrc
+  iapply (h c (membership.rcStatic U) (fun rm => rm = ∅) id
     (fun lid ms mem rm => by
       unfold membership.rcStatic
       iintro %H
       isplitr <;> ipureintro
       · exact H.2.1
-      · exact H)) $$ Hpre
+      · exact H)) $$ [Hp Hrc]
+  · iframe
   iintro %b %Hb
   obtain ⟨rm, Hrm, Hb⟩ := Hb
   subst Hrm

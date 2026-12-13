@@ -57,11 +57,13 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   have Hid0 : id ≠ W64 0 := by
     intro h; apply Hlow; rw [h]; decide
   let Φs : w64 → w64 → List w8 → GName → IProp GF := fun _ => srvFloorFacts idx.slog
+  -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
   imod (srvClusterBootOn_alloc (GF := GF) [id] ctxs boot (fun _ => idx.slog) reg Hrb Hrb2 Hbc (by simp)
-      (by simp) (by simpa using Hid0.symm) (au := true) (hwlau := fun _ => rfl)) $$ Hmarsh
+      (by simp) (by simpa using Hid0.symm) (au := true) (hwlau := fun _ => rfl)) $$ Htie Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
-      Hms, Hwns, Hpis⟩
-  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -, hau⟩ := Hγ
+      Hms, Hwns, Hpis, -⟩
+  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -, hau, hlt⟩ := Hγ
   -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
   isimp only [hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
@@ -72,7 +74,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hlw, Hwt⟩
   · rw [hwn]; iexact Hwn
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hhist, hklg', hwn', hfs', hinc',
-    hgen', -, hau'⟩ := Hρ
+    hgen', hcg, hau'⟩ := Hρ
   ihave #Hpi' : idPfxInv ρ.ids.gen ρ.ids.pfx $$ []
   · rw [hgen', hgen, hpfx]; iexact Hpi
   -- (R2c) the member's first key, its store's index registered, at its names
@@ -96,17 +98,20 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   · ipureintro
     exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, hσ, hσ1, by rw [hc0', hc0], by rw [hlog', hlog]⟩
   isplitr [Hetcd Hview]
-  · iunfold etcdstart.memberBootOn
+  · -- (#90 pg13) at the mode `none` no registration right
+    ihave Hspn := etcdstart.spWand_of_ne (GF := GF) (γk := ρ.rd.kv) id (by rw [hklg', hlm]; intro h; cases h)
+    iunfold etcdstart.memberBootOn
     simp only [etcdstart.env₀]
     rw [hiss', hcnt, hraft, hiss, hvs, hreg]
     rw [← srvPropMint_congr _ γk.ids ρ.ids (by rw [hiss', hiss])]
     rw [hcok]
-    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg
+    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg Hspn
     isplitr
     · ipureintro
       exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],
         hpfx, rfl, trivial,
-        by rw [hklg', hlm]; exact lease.runCfg_none (GF := GF), (fun h => nomatch h), by rw [hau', hau]⟩
+        by rw [hklg', hlm]; exact lease.runCfg_none (GF := GF), (fun h => nomatch h), by rw [hau', hau],
+        etcdstart.memberLtOk_of_kvCongr hcg (etcdstart.kvLtOk_of_eq hlt)⟩
     iunfold idNoZero
     rw [hiss', hiss]
     iexact H0

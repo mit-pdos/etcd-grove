@@ -551,5 +551,49 @@ theorem trace.spanCtxOkC_from (parent child : GoInterfaceOk) :
 
 end laws
 
+/-! `ctxValueFrom`'s transitivity and a `Background()` child's span (from `EtcdServer__publishV3.lean`,
+2026-12-07: `claimLeasePrimary`'s proof uses them too). -/
+
+section bgFrom
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+
+open Iris.ProofMode in
+/-- `ctxValueFrom` is transitive. -/
+theorem ctxValueFrom_trans' {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+    [_root_.Perennial.context.Assumptions]
+    (a b c : GoInterfaceOk) :
+    _root_.Perennial.context.ctxValueFrom (GF := GF) a b ∗ _root_.Perennial.context.ctxValueFrom b c ⊢
+      _root_.Perennial.context.ctxValueFrom a c := by
+  iintro ⟨#H1, #H2⟩
+  unfold _root_.Perennial.context.ctxValueFrom
+  iintro !> %k %R %hk #Hv
+  iapply H2
+  · ipureintro; exact hk
+  iapply H1
+  · ipureintro; exact hk
+  iexact Hv
+
+open Iris.ProofMode in
+/-- A child of `Background()` (`ctxValueFrom`) carries no span (`trace.spanCtxOk`). -/
+theorem spanCtxOk_bgFrom' {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+    [_root_.Perennial.context.Assumptions]
+    (ctx : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      _root_.Perennial.context.ctxValueFrom (GF := GF) _root_.Perennial.context.backgroundCtxVal ctx ⊢
+      trace.spanCtxOk ctx := by
+  iintro ⟨#Hpkg, #Hf⟩
+  iapply trace.spanCtxOk_of_spanCtxOkC
+  iframe Hpkg
+  iapply trace.spanCtxOkC_from _root_.Perennial.context.backgroundCtxVal ctx
+  iframe Hf
+  unfold trace.spanCtxOkC
+  iexists (· = interface.nil)
+  isplitl []
+  · iintro !> %v %hv; ileft; ipureintro; exact hv
+  iapply _root_.Perennial.context.ctxValue_background
+
+end bgFrom
+
 end EtcdGrove
 end Perennial

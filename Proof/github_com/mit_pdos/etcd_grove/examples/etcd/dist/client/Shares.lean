@@ -184,6 +184,13 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 def leaseShare (P : DistView → Prop) (eps : List GoString) : IProp GF :=
   iprop(∃ Γ : DistView, ⌜Γ.auth = false ∧ P Γ⌝ ∗ [∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a)
 
+/-- **A granting lease workload's share** (kinds 8, 9; #90, ledger 2026-12-08): `leaseShare`'s, with the client's
+lease right at the view's KV names (`kvLeaseRight`, the auth-off grant's: what the start's clients' invariant
+`kvHalfInv` gives). -/
+def leaseGrantShare (P : DistView → Prop) (eps : List GoString) : IProp GF :=
+  iprop(∃ Γ : DistView, ⌜Γ.auth = false ∧ P Γ⌝ ∗ kvLeaseRight Γ.kv ∗
+    [∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a)
+
 /-- **A writer machine's share** (watch's client machines, at the global ghost state): a view `Γ`
 with auth off whose members serve every endpoint, and `addr` serving the writer service at `Γ`. The machine's
 local and pure parts of `nodeWatchPre` are the boot's (`nodeWatchPre_of`). -/
@@ -202,9 +209,9 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 6 then authLeaseShare (Gg := Gg) eps
   else if w.kind = W64 7 then leaseShare (Gg := Gg) (fun _ => True) eps
   else if w.kind = W64 8 then
-    leaseShare (Gg := Gg) (fun Γ => Γ.kv.lm = .mono ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
+    leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .mono ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 9 then
-    leaseShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
+    leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
   else iprop(True)
 
@@ -254,12 +261,12 @@ theorem wlShare_leaseRead (h : w.kind = W64 7) :
 
 theorem wlShare_leaseCatchup (h : w.kind = W64 8) :
     wlShare (Gg := Gg) w eps ns =
-      leaseShare (Gg := Gg) (fun Γ => Γ.kv.lm = .mono ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps := by
+      leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .mono ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
     wlShare (Gg := Gg) w eps ns =
-      leaseShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps := by
+      leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by

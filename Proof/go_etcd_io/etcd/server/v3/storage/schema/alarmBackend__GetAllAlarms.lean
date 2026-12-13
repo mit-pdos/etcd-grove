@@ -37,7 +37,7 @@ theorem schema.alarmBackend.GetAllAlarms.wp_proof
     (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hU : schema.alarmBackend.unsafeGetAllAlarms.spec (GF := GF) (hG := hG)) :
     schema.alarmBackend.GetAllAlarms.spec (GF := GF) (hG := hG) := by
-  intro abl γ P W Pk be qo r hRB hhas hr
+  intro abl γ P W Pk be qo r Sb hRB hhas hr hSb
   wp_start as ⟨#Hbe, #HB, Ho, #Hpl, Htk, Hin, Hct⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
@@ -56,7 +56,7 @@ theorem schema.alarmBackend.GetAllAlarms.wp_proof
   icases backend.rtHeld_wf γ P be rtx rv $$ Hh with ⟨Hh, %Hwf⟩
   rw [backend.rtHeld_eq]
   (try wp_auto)
-  wp_apply (hU abl γ P W Pk be rt rtx rv _ hhas (by rw [Hrv]; exact hr) Hwf)
+  wp_apply (hU abl γ P W Pk be rt rtx rv _ Sb hhas (by rw [Hrv]; exact hr) hSb Hwf)
     $$ [$Hpkg $HB $Hrt $Hh] as %ms %err ⟨%Herr, Hms, Hh⟩
   (try wp_auto)
   rw [← backend.rtHeld_eq]

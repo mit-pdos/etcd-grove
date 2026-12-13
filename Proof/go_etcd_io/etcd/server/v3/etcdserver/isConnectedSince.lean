@@ -40,7 +40,7 @@ theorem isConnectedSince.wp_proof
   iapply HAS1 $$ HRd
   iintro !> %tm HRd
   (try wp_auto)
-  wp_apply hZ $$ [$t] as %bz t
+  wp_apply hZ $$ [$t] as %bz ⟨-, t⟩
   cases bz
   · (try wp_auto)
     wp_apply time.Time.wp_ptr_Before $$ [$t] as %bb t

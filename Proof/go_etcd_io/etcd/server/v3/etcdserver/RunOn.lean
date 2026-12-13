@@ -43,7 +43,7 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- The environment's auth mode, kept by `beSucc`. -/
 theorem beSucc_authMode {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (h : beSucc γ E γ' E') :
     E'.authMode = E.authMode := by
-  obtain ⟨-, p, P, f, c, RO, RW, γl, rfl⟩ := h; rfl
+  obtain ⟨-, p, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := h; rfl
 
 /-- **The apply thread's KV ghost state at `A` in the mode `on`**, at the auth state `sa`
 (`kvRun`'s). -/
@@ -87,7 +87,8 @@ theorem kvRunOn_nil_at (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) 
   unfold kvRunOn kvRunAtOn kvAppliedOn kvAppliedLOn
   iintro ⟨⟨%st, ⟨#HL, Hhi, #Hc, %hs⟩, %hch⟩, %h⟩
   have hst : st = srvAuthSt0 := by
-    rw [kvRaftOfOn_nil] at hs
+    have h0 : kvFold γr.kv [] = (srvAuthSt0, γr.kv.log0, []) := rfl
+    rw [h0] at hs
     exact (Prod.mk.inj hs).1
   subst hst
   iframe HL Hhi Hc

@@ -6,6 +6,7 @@ public import Net.Code.net
 public import Perennial.Code.sync
 public import Code.github_com.anishathalye.porcupine
 public import Net.Code.github_com.mit_pdos.etcd_grove.examples.lib.scw
+public import Code.os
 public import Code.go_etcd_io.bbolt
 public import Code.go_etcd_io.bbolt.errors
 public import Perennial.Code.time
@@ -297,6 +298,9 @@ noncomputable def WellFormed [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def Server [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/bbolt/netscw.Server"
+
+noncomputable def syncDir [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/bbolt/netscw.syncDir"
 
 noncomputable def code [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/bbolt/netscw.code"
@@ -3039,9 +3043,9 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
     fsync at every commit) and serves the checker's transactions at d.Server, each connection in a
     goroutine of its own. It never returns once it serves; after a crash the machine runs Server
     again, which reopens the database. It returns at once if d is not well formed, or if the
-    database cannot be opened or the address listened at.
+    database cannot be opened, its directory synced or the address listened at.
 
-    go: server.go:15:6 -/
+    go: server.go:16:6 -/
 noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Seq (App (Val exceptionDo)
@@ -3057,6 +3061,7 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r1" (Var "$ret1")
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "db" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3106,6 +3111,12 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "l") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Deployment.ty go!"Dir"))) (Var "d")))
+  (App (App (Val (GoInstruction (FuncResolve syncDir []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (Val doReturn)
   (Val #()))
@@ -3123,9 +3134,67 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #())))
 
+/-- syncDir syncs the directory dir (etcd's syncParentDir: fileutil.OpenDir, then Fsync).
+
+    go: server.go:42:6 -/
+noncomputable def syncDir.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "dir"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "dir" (App (Val (GoInstruction (GoAlloc go.string))) (Var "dir"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "dir"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.os.Open []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "df" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.os.File.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (Var "df"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.os.File.ty) go!"Sync"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (Var "df"))) (Val #()))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.os.File.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (Var "df"))) (Val #()))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (Pair (Var "df") (Var "$r0"))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+
 /-- code is err's result code.
 
-    go: server.go:36:6 -/
+    go: server.go:55:6 -/
 noncomputable def code.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
@@ -3194,7 +3263,7 @@ noncomputable def code.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- bucketAt is the bucket of tx at path (non-empty), or nil if there is none.
 
-    go: server.go:57:6 -/
+    go: server.go:76:6 -/
 noncomputable def bucketAt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "path"
@@ -3234,7 +3303,7 @@ noncomputable def bucketAt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- scanCursor runs op's scan with the cursor c (of the bucket or of the root).
 
-    go: server.go:66:6 -/
+    go: server.go:85:6 -/
 noncomputable def scanCursor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "op"
@@ -3380,7 +3449,7 @@ noncomputable def scanCursor.impl [GooseExts] [GoGlobalContext] : val :=
 /-- dumpBucket is the entries below b (path: b's path below the dumped bucket), by ForEach, in key
     order, each nested bucket's after its own entry.
 
-    go: server.go:96:6 -/
+    go: server.go:115:6 -/
 noncomputable def dumpBucket.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "path"
@@ -3449,7 +3518,7 @@ noncomputable def dumpBucket.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- dumpRoot is the entries of tx's whole database, by tx.ForEach, as dumpBucket's.
 
-    go: server.go:110:6 -/
+    go: server.go:129:6 -/
 noncomputable def dumpRoot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Entry.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Entry.ty)))) (Val #())))
@@ -3502,7 +3571,7 @@ noncomputable def dumpRoot.impl [GooseExts] [GoGlobalContext] : val :=
 /-- runOp runs op in tx and returns its result. Values are never empty (the checker writes none),
     so a nil value is a nested bucket's or an absent key's.
 
-    go: server.go:122:6 -/
+    go: server.go:141:6 -/
 noncomputable def runOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "op"
@@ -3776,7 +3845,7 @@ noncomputable def runOp.impl [GooseExts] [GoGlobalContext] : val :=
 /-- runOps runs the operations of the request d in tx (a one-shot transaction's body) and returns
     their results.
 
-    go: server.go:177:6 -/
+    go: server.go:196:6 -/
 noncomputable def runOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "d"
@@ -3827,7 +3896,7 @@ noncomputable def runOps.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- answer sends a one-shot transaction's answer: its code and its operations' results.
 
-    go: server.go:190:6 -/
+    go: server.go:209:6 -/
 noncomputable def answer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "err"
@@ -3873,7 +3942,7 @@ noncomputable def answer.impl [GooseExts] [GoGlobalContext] : val :=
     back as soon as its connection fails or idles for ioTimeout, so a client that disappears holds
     the writer's lock or a reader's for that long at most.
 
-    go: server.go:204:6 -/
+    go: server.go:223:6 -/
 noncomputable def serve.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "db"
   (Lam "c"
@@ -4028,7 +4097,7 @@ noncomputable def serve.impl [GooseExts] [GoGlobalContext] : val :=
     code. A read-only transaction's Commit fails (bbolt's ErrTxNotWritable), and it is then
     rolled back. On any other request, or a failed or idle connection, tx is rolled back.
 
-    go: server.go:249:6 -/
+    go: server.go:268:6 -/
 noncomputable def serveSession.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "c"
@@ -4928,12 +4997,13 @@ noncomputable def recv.impl [GooseExts] [GoGlobalContext] : val :=
   (Pair (App (Val (GoInstruction (GoLoad dec.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.netscw where
-  pkgImportedPkgs := [pkg_id.math.rand, pkg_id.net, pkg_id.sync, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw, pkg_id.go_etcd_io.bbolt, pkg_id.go_etcd_io.bbolt.errors, pkg_id.time]
+  pkgImportedPkgs := [pkg_id.math.rand, pkg_id.net, pkg_id.sync, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw, pkg_id.os, pkg_id.go_etcd_io.bbolt, pkg_id.go_etcd_io.bbolt.errors, pkg_id.time]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.netscw)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4951,6 +5021,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.github_com.anishathalye.porcupine.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.os.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.bbolt.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -5617,6 +5689,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   modelFrom_unfold : FuncUnfold modelFrom [] modelFrom.impl
   WellFormed_unfold : FuncUnfold WellFormed [] WellFormed.impl
   Server_unfold : FuncUnfold Server [] Server.impl
+  syncDir_unfold : FuncUnfold syncDir [] syncDir.impl
   code_unfold : FuncUnfold code [] code.impl
   bucketAt_unfold : FuncUnfold bucketAt [] bucketAt.impl
   scanCursor_unfold : FuncUnfold scanCursor [] scanCursor.impl
@@ -5635,6 +5708,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_scw_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.scw.Assumptions
+  import_os_Assumption : _root_.Perennial.os.Assumptions
   import_bbolt_Assumption : _root_.Perennial.go_etcd_io.bbolt.Assumptions
   import_errors_Assumption : _root_.Perennial.go_etcd_io.bbolt.errors.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
@@ -5689,6 +5763,7 @@ attribute [instance] Assumptions.round_instance
   Assumptions.modelFrom_unfold
   Assumptions.WellFormed_unfold
   Assumptions.Server_unfold
+  Assumptions.syncDir_unfold
   Assumptions.code_unfold
   Assumptions.bucketAt_unfold
   Assumptions.scanCursor_unfold
@@ -5707,6 +5782,7 @@ attribute [instance] Assumptions.round_instance
   Assumptions.import_sync_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_scw_Assumption
+  Assumptions.import_os_Assumption
   Assumptions.import_bbolt_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_time_Assumption

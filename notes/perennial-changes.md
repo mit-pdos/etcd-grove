@@ -17,8 +17,79 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### A field address through `nil` panics: Perennial's P2 (2026-12-09, #90 keys-size, coordinator-E #84 7546397954)
+### A sum over a duplicate-free sublist (2026-12-09, #90 C′ step 2)
 
+- **Gap.** No lemma (core, Batteries, Perennial) that `(l1.map f).sum ≤ (l2.map f).sum` for duplicate-free `l1`
+  whose elements are `l2`'s (`l2` duplicate-free, `f : α → Nat`); nor `List.Nodup.map` for an injective function.
+- **Needed by.** The lessor's item-map cost (`lease.itemCost`: a map's keys bound any of its keys' cost).
+- **Workaround here.** `lease.sum_map_le_of_nodup_subset` and `lease.nodup_map_leaseItem` (`InvLessor.lean`).
+- **Proposed change.** Both in Perennial's `Std/` list lemmas, with `GMap`'s `domList` corollary (a submap's
+  domain sums to at most the map's). Status: not proposed yet.
+
+### `Pos.Countable Rat` (2026-12-08, #90 S5)
+
+- **Gap.** Perennial (and Iris) have `Pos.Countable` for `Nat`, `Int` and products but not `Rat`; a ghost
+  mono-list of real times (`monoListLbOwn` over `List Rat`) needs it.
+- **Needed by.** `etcd_dist.validUntil` (`Proof/.../examples/etcd/dist/LeaseValidUntil.lean`).
+- **Workaround here.** A local instance `countableRat` there (through `(num, den)`, as `old/bbolt`'s).
+- **Proposed change.** The same instance in Perennial's `Std/Countable.lean`. Status: not proposed yet.
+
+### `math/bits.Div64` has no spec (2026-12-06, #90 S5 stage B)
+
+- **Gap.** Perennial translates `math/bits.Div64` (`Perennial/Code/math/bits.lean`) but has no spec of it
+  (`Mul64` has one). The fork's `ServerConfig.LeaseLocalAckWindow` computes `⌊D·900000/1100000⌋` with
+  `bits.Mul64` and `bits.Div64`.
+- **Workaround here.** `math.bits.Div64.spec` (`Spec/math/bits/Div64.lean`: at `hi < y`, the quotient and
+  remainder of `hi·2^64 + lo` by `y`, Go's documented behaviour), assumed by the named interim axiom
+  `math.bits.Div64.interim_wp_proof` until 2026-12-07; since then **proved here** over Perennial's translation
+  (`Proof/math/bits/Div64.lean`, with `LeadingZeros64`'s spec and proof over Perennial's `Len64`,
+  `Spec/math/bits/LeadingZeros64.lean`, `Proof/math/bits/LeadingZeros64.lean`; linked in
+  `Proof/math/bits/Div64Linked.lean`). No axiom remains; the proofs can move to Perennial as they are (they use
+  only Lean core and Perennial).
+- **Proposed.** A `Div64` spec in Perennial beside `Mul64`'s, proved over the translation (the long
+  division by 32-bit digits).
+- **What the proof needs** (checked 2026-12-07, lease-s5b). The translation is complete: `Div64.impl` is Knuth's
+  algorithm D in base 2^32. It panics on `y == 0` and `y <= hi` (the precondition excludes both), normalizes by
+  `s = LeadingZeros64(y)` (64 − `Len64`, which has a spec, `Perennial/Proof/math/bits/Len64.lean`), and takes two
+  digit steps (`q1`, `q0`). Each step is a `for` loop that corrects the estimate (`q ≥ 2^32 || q·yn0 > 2^32·rhat
+  + un0`: `q--`, `rhat += yn1`, break once `rhat ≥ 2^32`). The proof needs a `LeadingZeros64` spec, a loop invariant
+  for each correction loop (at most two iterations, with the estimate bounded below by the true digit and above by
+  it plus 2), and the 128-bit arithmetic of the normalization and the remainder's shift back. All of it is pure
+  `uint64` reasoning (`word`/`bv_decide` per step). (2026-12-07, lease-local) Done here as described: no
+  termination argument is needed (WP is partial), and the break case needs only `q̂ ≤ 2^32` after a correction
+  (the estimate is at most `2^32 + 1`).
+- **Status.** Open as a Perennial change only (moving the two specs and proofs beside `Mul64`'s, on a branch off
+  Perennial's `lean`); nothing here depends on it.
+
+### `time.Now.spec` does not relate the result's `wall` to the reading's seconds; `addMonoOk`'s margin at 1885 (2026-12-09, #90 r13 (e) item 2)
+
+- **Gap.** Perennial's `time.Now.spec` gives the reading's `sec` with "in Go's window ⇒ the result has a monotonic
+  reading", but not what the result's seconds field is (`t.wallSec = sec + unixToInternal − wallToInternal`), which a
+  caller of `t.Add` needs for `Add`'s keep direction (`addMonoOk` is stated over `t.wallSec`). `addMonoOk` also asks
+  `1 ≤ wallSec + d/10^9` (a borrow's margin), which fails for a reading at 1885-01-01 (`wallSec = 0`) and `0 ≤ d <
+  1 s`, where Go keeps the reading (no borrow for a non-negative `d`).
+- **Workaround here.** None needed in Perennial: `time.Now.atomicSpec` (`Spec/time/NowAtomic.lean`) states the
+  packing, proved over the translation's `wall` (`now_wall_bits`, `now_wall_sec`, `Proof/time/NowAtomic.lean`);
+  `time.Time.Add.monoSpec` states the keep direction for `0 ≤ d` without the borrow's margin, proved from Perennial's
+  `addSec.spec` (`Proof/time/AddMonoInterim.lean`).
+- **Proposed.** `time.Now.spec`'s post gains `t.hasMono = true → uint.Z t.wallSec = sint.Z sec + 2682288000`;
+  `addMonoOk`'s lower margin only for a negative `d`. **Status.** Not proposed yet.
+
+### `time.Time.Add`'s spec says nothing of the monotonic reading (2026-12-06, #90 S5 stage B)
+
+- **Gap.** `time.Time.Add.spec` (`Perennial/Spec/time/Time__Add.lean`) returns "some `Time`". The lessor's
+  `refresh` sets `expiry = time.Now().Add(extend + TTL)` and the lease-timing proof needs the expiry's monotonic
+  reading to be the read's plus the duration (`notes/lease-timing-s5.md` §11, stage B step 2).
+- **Workaround here.** `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`: a result carrying a monotonic
+  reading comes from a `t` carrying one, at `t.ext + d`): an interim axiom until 2026-12-08, now the theorem
+  `time.Time.Add.interim_mono_wp_proof` (`Proof/time/AddMonoInterim.lean`), proved over the translation with
+  Perennial's `nsec`/`addSec`/`stripMono` specs (pin `8386854bd`: its `Time.Add.spec` gives the reading only
+  for a `t` that has one, not that a `t` without one gives a result without one; `addSec.spec` gives the converse).
+- **Proposed.** Strengthen Perennial's `time.Time.Add.spec` to that post (true of go1.27.3's `Add`: `te := t.ext +
+  int64(d)` kept unless it wraps, else `stripMono`; `addSec` only clears the flag) and prove it over the
+  translation (`Time.Add`, `addSec`, `stripMono`).
+- **Status.** No axiom left here (proved 2026-12-08); the stronger Perennial spec is still to be proposed on a branch off Perennial's `lean`.
+### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `195c7a6bd`)
 - **Limitation.** `structFieldRef_step` (and three array siblings) computes a field's address through a nil
   pointer without panicking (its FIXME, `Perennial/Golang/Defn/PostLang.lean`), so the load after it is stuck.
 - **Status.** Perennial's P2 (`docs/design/unsafe-memory-prerequisites.md`), a soundness fix: done in
@@ -46,6 +117,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Open; not started.
 ### `int(x)`/`uint64(x)` of a float: only `int64` has a spec (2026-12-09, #90 part E, lease-timing)
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `7f421b06a` (etcd-grove#93): `wp_float64_to_int`, `wp_float64_to_uint64` in `Theory/FloatRound.lean`; `Proof/FloatToInt.lean` deleted, its importers import Perennial's module.
+
 - **Limitation.** Since Perennial `b6a3ea1fa` (in `lean` `277a05ad8`, the float work of branch `ceil-value-spec/2026-12-08`),
   `convert_float64_to_integer` steps `T(x)` to an `if` on whether `T` represents `x`'s truncation (that integer, else
   `ArbitraryInt`); `wp_auto` leaves the `if`, and Perennial gives its spec at `int64` only (`wp_float64_to_int64`).
@@ -58,6 +131,16 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Landed with it (2026-12-09, pin `277a05ad8`).** Perennial's exact float specs (`math.Ceil`/`Floor`/`Trunc`/`Modf`
   values, `Copysign` bits, `IsInf`, `time.Duration.Seconds` within a second of `d / 1s`) and the in-range
   float-to-integer rule; etcd-grove's `math.Ceil.spec` restated as Perennial's (ledger 2026-12-09).
+
+### A field address through `nil` panics: Perennial's P2 (2026-12-09, #90 keys-size, coordinator-E #84 7546397954)
+
+- **Limitation.** `structFieldRef_step` (and three array siblings) computes a field's address through a nil
+  pointer without panicking (its FIXME, `Perennial/Golang/Defn/PostLang.lean`), so the load after it is stuck.
+- **Status.** Perennial's P2 (`docs/design/unsafe-memory-prerequisites.md`), a soundness fix: done in
+  `d2327af70`, reverted by the lean reset `864598b33`, deferred. Not ours.
+- **Not needed by `leaseHandler.ServeHTTP`'s nil-request arm.** Even with P2, the nil dereference would be a
+  runtime panic, and Perennial's runtime panics are stuck (`wp_PanicOp`), not a panic value `handlerDone`
+  admits. That arm stays on option 1 (the peer-URL facts, after (B); `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
 
 ### `sort.Sort` with a near-order `Less`: `sort.Sort.gapLessSpec` (2026-12-08, #90 item 1, lease-timing)
 
@@ -125,6 +208,67 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   rc2 breakages are fixed in forms both versions accept (`notes/STATUS.md`, 2026-12-06 compat437).
 - **When moving to 4.37:** the pin bump takes iris at a revision with #750 (or its release), batteries and Qq
   at the 4.37 tags, and Perennial with the change above.
+
+### The clock: a reading's drift bound from an execution assumption (2026-12-07, #90 S3)
+
+- **What is missing.** S3 states the drift assumption on executions (`Clock.EnvAssumption`,
+  `GooseLang/Ext/Clock/EnvAssumption.lean`: each reading within ρ of its boot's previous one, in S2's recorded
+  real time). The lease proof needs, at a reading, the bound between it and *any* earlier reading of the boot
+  (`Clock.readingDrift.law`, today the interim axiom `Clock.interim_readingDrift_law`). Proving it from the
+  assumption, as the file system's assumptions are (`Fs.fsSemWithS`, `RobustWithAssumption.of_filtered`), needs
+  two things S2 (Perennial `195c7a6bd`) does not have:
+  1. **Specs over a restricted clock semantics.** The proofs must run over the clock's semantics restricted to
+     the readings the assumption allows (as `Fs.fsSemWithS SQ Q`), so that a reading's update learns that its step
+     was allowed. `wp_clockNowAU`, `machineReadingAt`, `machineClockLb`, `ownRealTime` are stated at
+     `[HasExt clockExt]` with the instance `clock_semantics` (`HasExt.sem_eq`), so none applies to a program whose
+     clock semantics is a restriction. Needed: the clock's specs generic over the semantics, for any whose steps
+     are `ClockStep`s (the `FsSemOk` pattern: a class `ClockSemOk`), with `wp_clockNowAU`'s update receiving the
+     step's facts, and a stall for a state where the restriction leaves a reading no step (`fsSemStall`'s
+     pattern; for the clock, only once a boot's monotonic clock would pass `int64`'s maximum).
+  2. **The boot's whole history in the state interpretation.** A restricted step sees only the boot's previous
+     reading (`ClockLocal.last`, `lastReal`); the pairwise bound needs the whole history, and
+     `clockLocalCtx` ties its ghost list to the state only at its last element (`clockHistOk`). Needed: the
+     history in the model's state (a model-only field `ClockLocal.hist : List (w64 × Rat)`, the boot's readings,
+     `[]` at a crash, appended by a reading) with `clockLocalCtx`'s list equal to it, and `wp_clockNowAU`'s update
+     given the new history `hist'` and `□ ∀ k x, machineReadingAt k x -∗ ⌜hist'[k]? = some x⌝`. Then a semantics
+     restricted by the history form (`Clock.HistOk s'.hist`, `GooseLang/Ext/Clock/EnvFacts.lean`) gives the update
+     the bound against every earlier reading (`Clock.histOk_clockPairOk`, proved); the transfer from the step form
+     needs an invariant over the execution (each machine's `HistOk hist` and its last element `(last, lastReal)`),
+     a `RobustWithAssumption.of_filtered` with an invariant (`Robustness/Transfer.lean`, untrusted, here).
+- **Why not here.** Both are Perennial's: the clock's semantics and ghost state (1: its specs' instance; 2: a
+  model-only field of the trusted `ClockLocal`, and the interpretation). A ghost-only law cannot replace them: the
+  pairwise bound is a fact of the state interpretation's list, not of every `HeapGS` a proof could build, so the
+  present `readingDrift.law` (an entailment between two `machineReadingAt`s) is unprovable as stated, and its
+  replacement is a fact given at a reading, inside the interpretation.
+- **Workaround here.** The interim axiom `Clock.interim_readingDrift_law` (`Proof/time/ClockDriftInterim.lean`,
+  in `etc/tcb-collections/lease-timing.txt`; it reaches no exported statement). The pure core of the transfer
+  is proved (`Clock.histOk_pair`, `histOk_clockPairOk`, `driftOk_trans`).
+- **Change here once Perennial has it.** `readAU`'s update gains `□ ∀ k x, machineReadingAt k x -∗
+  ⌜clockPairOk x (mono, τ')⌝`; `readingDrift.law` and the axiom go; `Lease.Remaining.wp_proof` and
+  `time.now.atomic_wp_proof` use the update's fact (not only a Link change); the etcd deployments' proofs run
+  over the restricted clock semantics (`[HasExt clockExt]` at it), and the statement's transfer
+  (`etcdstart/EnvTransfer.lean`) gains the clock's part.
+- **Update (2026-12-07, S2's revision `5519c6f70`).** Need 1 is met: the clock's specs hold over any semantics with
+  `ClockSemOk`, `clockSemStall R` restricts by `R prev new`, and `wp_clockNowAU`'s update gets `R prev (mono, τ')` for
+  every `ClockStepSat R`. Need 2 is not, and the revision rules out the route it suggested (S2's posts: "a boot's
+  history, if a proof needs one, is the proof's own ghost state, updated in `wp_clockNowAU`'s update"): only a caller
+  of `wp_clockNowAU` sees `prev` and its step's `R`, and on the server machine most readings are plain `time.Now`s
+  outside the lease (`zap`, `rafthttp`, `v2stats`, `rate`, `storage.OpenBackend`, the lessor's own
+  `scheduleCheckpointIfNeeded`: `Proof/go_etcd_io/etcd/server/v3/etcdserver/Link.lean`'s `time.wp_Now` callees). A
+  history the lease keeps therefore misses readings, and the step bounds cannot be chained between its anchor and its
+  expiry check. **Proposed instead** (ghost only; `ClockLocal` stays minimal): `clock_interp` takes the semantics
+  (`[S : ExtSemantics clockExt]`) and `clockLocalCtx` also holds the boot's readings as a `monoList` with
+  `⌜hist.getLast? = s.last⌝` and `⌜∀ R, ClockStepSat R → chainR R hist⌝` (consecutive readings related by `R`;
+  `[]` at boot and crash); `wp_clockNowAU`'s update gets `hist` and `□ ∀ k x, machineReadingAt k x -∗ ⌜(hist ++
+  [(mono, τ')])[k]? = some x⌝` with the chain fact for `hist ++ [(mono, τ')]`. With `R` = S3's step, `histOk_pair`
+  gives the pairwise bound, and `readingDrift.law`'s `sorry` goes (`notes/lease-timing-s5.md` §14).
+- **Status.** Need 2 is met by S2's `clock-hist` (Perennial branch `clock-hist/2026-12-07` @ 8386854bd, on
+  Perennial's `lean`; pinned by `lease-s3rev/2026-12-07`): `machineHist l` (a `monoList` of the boot's whole
+  readings `(sec, nsec, mono, real)`), `wp_clockNowAU`'s update gets `hist`, `machineHist (hist ++ [new])` and the
+  chain of every `ClockStepSat R` along it, and `R` sees the whole reading. Used here: `Clock.readingDrift`
+  (`GooseLang/Ext/Clock/ReadingDrift.lean`, proved); `Clock.interim_readingDrift_law` deleted
+  (`notes/lease-timing-s5.md` §15). Left for the transfer: the lease's proofs generic in the clock's semantics
+  (today every `[HasExt clockExt]` is at `clock_semantics`), not a Perennial change.
 
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
@@ -243,6 +387,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ### `append` keeps its input's array: in place, or given back (2026-12-02, #37 S3c2)
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `843bbd9f8` (etcd-grove#93): `sliceKeep`, `sliceKeep_refl/trans/ptr/fit`, `wp_slice_append_keep` in `Theory/Slice.lean`; `Net/Proof/models_lab/pbcodec/SliceKeep.lean` deleted (its uses were `EtcdGrove.`-qualified).
+
 - **Limitation.** `wp_slice_append`'s post gives the result and its capacity only; `wp_slice_append_undo`
   gives the input back only in exchange for the result. Neither says that the result is `sl[0:N]` (in
   place) or that `sl`'s array and capacity are untouched and owned again (reallocated): what a caller
@@ -256,6 +402,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Local; not yet proposed.
 
 ### `make` with capacity 0 returns a non-nil slice, which `wp_slice_make3` does not say (2026-12-02, #37 S3c)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `57eaaf6f3` (etcd-grove#93): `wp_slice_make3_nn`, `wp_slice_make2_nn`, `wp_slice_append_nn`, `wp_slice_append_dfrac_nn`; `Proof/SliceMakeNN.lean`, SwiftPaxos's `swift/SliceNN.lean` and the k8s `WatchLemmas.lean` copy deleted.
 
 - **Limitation.** `wp_slice_make3`'s post is `sl ↦* replicate len 0 ∗ ownSliceCap sl ∗ ⌜sl.cap = cap⌝`;
   it does not say `sl ≠ slice.nil`, though its capacity-0 case allocates a non-null address
@@ -338,6 +486,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Open.
 
 ### `bag_nonblocking_recv_au`: a bag channel's non-blocking receive (2026-11-30, #68, Antithesis's patch R3)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `e01dd59af` (etcd-grove#93): `bag_nb_recv_au`, `bag_nb_recv_au_now`, `bag_nb_recv_au_alt` in `Chan/Idioms/Bag.lean`; Hraft's copies (`FutBase.lean`, `tracer/TxDefs.lean`) deleted, `Raft__leaderLoop.lean`'s `bag_nb_recv_au` (the whole `nonblockingRecvAu`) now over `bag_nb_recv_au_now`.
 
 - **Limitation.** `Chan/Idioms/Bag.lean` has the blocking `bag_recv_au` and the non-blocking send
   (`bag_nb_send_au`), not a non-blocking receive. hashicorp raft's `processLogs` checks its shutdown channel with a
@@ -474,6 +624,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Open.
 ### `sync.Mutex` has no spec for an owned (unshared) mutex (2026-11-25, claim #34 stage 2)
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `9089d0ccf` (etcd-grove#93): `Proof/sync/MutexOwned.lean` (`sync.lockedMutex`, `sync.wp_Mutex_Lock_owned`, ..., `sync.init_Mutex_locked`) and `Proof/sync/RWMutexOwned.lean`; the local `Proof/sync/MutexOwned.lean` and `mvcc/PlainRWMutex.lean` deleted. `mvcc/RWMutexWLocked.lean`'s `init_RWMutex_wlocked` stays (Perennial has no write-locked `init_RWMutex`).
+
 - **Limitation.** Perennial's `sync.Mutex.Lock`/`Unlock` specs take `isMutex m R`, a lock invariant allocated
   for good (`init_Mutex`, an `inv`), so a mutex that a constructor locks before it shares the object cannot be
   given its real lock invariant afterwards.
@@ -552,6 +704,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Not proposed yet.
 
 ### `sync.NewCond.spec` does not say its result is not `nil`; `context.WithValue` names-only (2026-11-23, models-rpc-http)
+
+- **`isParentCtx` done (pin `f7f22b5e0`, 2026-12-12).** Perennial `56232e2a4` (etcd-grove#93): `isParentCtx` is `nilDoneCtx ∨ isContext`, `ctxBg` and `wp_WithCancel_ctxBg` in Perennial; `Net/Proof/context/CtxBg.lean` deleted and the axiom `context.WithCancel.wp_proofValBg` proved from `wp_WithCancel_ctxBg`.
 
 - **Limitation.** (1) `NewCond.spec`'s post is `isCond c m`, without `⌜c ≠ null⌝` (the struct field
   points-to it holds does not give it: no lemma relates `structFieldRef` and `null`). A lazily made
@@ -986,6 +1140,8 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
   proved on the current pin (pgaps); `lessor.Promote` is blocked by its spec (ledger 2026-11-21), not by floats.
 
 ### `wp_apply` with a `have`-local spec can close the goal with `sorry` (2026-11-20, k8s-authz)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `481915e00` (etcd-grove#93): `wp_apply_core` without recovery, regression tests `ProgramLogic/WpApplyNoSorryTest.lean`.
 
 - **Limitation.** In `Proof/k8s_io/apimachinery/pkg/util/errors/aggregate__visit.lean`, `have hrec :=
   IHn m Hm sl' ys' f I; wp_apply hrec $$ [$HI] as HI` reported no error, skipped the tactics after it
@@ -2250,6 +2406,8 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ### Specs: the builtin `max` (2026-10-26, branch `kep-6404`)
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `320a26e12` (etcd-grove#93): `Theory/MinMax.lean`, `wp_min_<T>`/`wp_max_<T>` at every integer type (and named types over them); the identical copies (tracecheck `Own.lean`'s `wp_max_int`/`wp_min_int`, `cacher/store/DefsWCS.lean`'s `wp_max_uint64`, `etcd3/compactor`'s `wp_max_int64`) deleted. Kept, with a different post: raft's `wp_max2_uint64`, mvcc's `sw_wp_max_int64`, `bufio.wp_max_int`, `grpc.internal.mem.wp_max_int`, k8s `HView`'s `wp_max_u64`.
+
 - **Missing.** No spec of the predeclared `max` (`functions go.max [t, t]`): each proof proves its
   own: raft's `wp_max2_uint64` (`raft/v3/InvTracker.lean`), mvcc's `sw_wp_max_int64`
   (`watchableStore__syncWatchers.lean`), the watch cache store's `wp_max_uint64` (`cacher/store/
@@ -2258,6 +2416,8 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 - **Status.** Not started.
 
 ### Goose: a constraint interface's `comparable` term (2026-10-26, branch `kep-6404`)
+
+- **Done in Perennial (pin `f7f22b5e0`, 2026-12-12).** Perennial `c47e05c3c` (#737) defines `go.comparable`; `client_go/tools/cache.toml` still lists its types by name.
 
 - **Missing.** `translate_types` accepts an interface that embeds `comparable`
   (client-go's `tools/cache.Object`: `interface { GetName() string; GetNamespace() string;
@@ -2328,6 +2488,8 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
   `edcadb1e5`); `isWellFormed` is translated and proved here since 2026-11-21 (#25).
 
 ### Tactics: `wp_apply` after an atomic spec applied with `iapply` (2026-10-27, client-go consistency)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Already fixed by Perennial #680; regression tests `t_afterAtomic`, `t_atomic` in `481915e00` (etcd-grove#93).
 
 - **Missing.** In a proof that applies a logically atomic spec (the `<<{ … }>>` triples of
   `Perennial/ProgramLogic/AtomicFupd.lean`) with `wp_bind; iapply spec $$ [...]`, a later
@@ -2805,6 +2967,46 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### `time`: `Duration.Seconds` is strictly above `sec` off whole seconds; `int64(math.Ceil(d.Seconds()))` exact (2026-12-10, #90 ruling (b); landed `4905c17aa`)
+
+- **Limitation.** `time.Duration.Seconds.spec` gave `d.Seconds()` within a second of `sec = d / Second`, exact at whole
+  seconds, so `ieee754.float64Trunc_ceil_seconds` gave only `sec ≤ int64(math.Ceil(d.Seconds())) ≤ ⌈d / 1e9⌉`: the
+  lessor's `MinLeaseTTL` (`int64(math.Ceil(minTTL.Seconds()))`, `NewServer`) could not be shown to be the
+  configuration's exact ceiling, which the promise ghost's `ttlK` reads (`lease.minTTLCfg`'s `mt`, ruling (a)).
+- **Workaround here.** Ruling (a)'s `lease.minTTLCfg D mt cfg` ties `mt` to the configuration's own exact ceiling
+  (`lease.minTTLSecsOf`), not yet to the lessor's float minimum.
+- **Change.** Perennial `4905c17aa` (`exact-seconds-ceil`, on `lean`): `Duration.Seconds.spec`'s fourth conjunct (for
+  `0 ≤ d < 2^53` not a whole number of seconds, `sec < d.Seconds()`) and `ieee754.float64Trunc_ceil_seconds_exact`
+  (`FloatRound.lean`: the ceiling is `⌈d / 1e9⌉`). Pinned on `lease-promise-ghost/2026-12-10` (pg5); the translations
+  unchanged (`etc/goose.py --check`). Here only `Proof/time/Duration__Seconds_ptr.lean` (its spec keeps the three
+  conjuncts) drops the new one. Its use (the lessor's minimum is `mt` at `NewServer`) is ruling (b)'s step, not done.
+
+### `time`: `Time.Sub`'s spec gives the wall-clock difference (2026-12-10, #90 stage B gap 2; landed `bca675385`)
+
+- **Limitation.** `time.Time.Sub.spec` said nothing unless both times carry a monotonic reading, so `time.Until` of a
+  time without one (`t.Sub(Now())`) had no result to reason about: `Lease.expired` could be true for a lease record
+  without a monotonic reading whatever its wall clock (note r44 gap (b), r45 (5) of `notes/lease-stage-b.md`).
+- **Workaround here (gone).** `lessor.Expired.spec`'s escape `⌜¬ xS3 ∨ e.hasMono = false⌝` (no seal for such a record).
+- **Change.** Perennial `bca675385` (on `lean`): `Time.Sub.spec`'s wall branch, `d = Time.subWallOf t u` when not both
+  carry a reading and both have nanoseconds below a second (Go's exact difference, saturated); `subWallOf_pos`,
+  `wallDiff_pos_of_secOf`; with it `Time.Add.spec` and `addSec.spec` give the wall clock. Pinned (r51,
+  `lease-s4lease-swap2-wip/2026-12-09`) at Perennial `lean` `76283fd2f`, which also brings goose's type-parameter naming
+  (#722-#726: 8 projects' translations regenerated, binder names only) and `unicode`'s memory fix (#729).
+  Its use (`time.Until.atomicSpec`'s no-mono post, `remainingAt`'s and `Lease.expired`'s `xWallT` facts, `Expired`'s
+  narrowed escape) is written but not built: `notes/lease-stage-b.md` r51 (patch `tmp/s20-gap2.patch`).
+
+### `time`: `startNano` is non-negative (2026-12-08, #90 stage B step 4; landed `61b3c582c`)
+
+- **Limitation.** `time`'s package invariant gave only `∃ v, startNano ↦□ v`: nothing said `startNano ≥ 0` (Go's is
+  `runtimeNano() − 1` with a positive reading), which `Lease.expired`'s bound form needs (`until_pos_lt`: a positive
+  `Until` puts an earlier clock bound below `ext + startNano` only without wrap-around).
+- **Workaround here (gone).** The hypothesis `0 ≤ startNano` of `until_pos_lt`, carried in `remainingLb`/
+  `notExpiredLb` and the seals (coordinator-E #84 7517943460: no axiom).
+- **Change.** Perennial `61b3c582c` (with `8bb9ad577`): `time.isInit` gains `∃ v mono, startNano ↦□ v ∗
+  machineClockLbAny mono ∗ ⌜v + 1 = nanoOf mono⌝`; `time.isPkgInit_startNano` gives `machineClockLb mono` with the
+  clock's instances, `time.nanoOf_pred_nonneg` gives `0 ≤ sint.Z v`. Pinned on `lease-s4lease/2026-12-08`;
+  `Lease.Remaining`'s proof discharges the hypothesis with the two.
+
 ### reflect: specs of `Value.Cap`, `Value.Grow`, `MakeSlice` (2026-12-04, json-model)
 
 - **Limitation.** The element dispatch's slice route calls `Value.Cap`, `Value.Grow` and `MakeSlice(t, 0, 0)`,
@@ -2890,6 +3092,8 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
   `runtime_envs` (`Environ`) unrelated to `state.env` (sound, less precise).
 
 ### `context.WithValue` translated with its body; `reflectlite.rtype.Comparable` modelled (2026-12-02, #81; #24 option A)
+
+- **`isParentCtx` done (pin `f7f22b5e0`, 2026-12-12).** Perennial `56232e2a4`: `context.WithCancel.wp_proofValBg` is a theorem now (Perennial's `wp_WithCancel_ctxBg`).
 
 - **Limitation.** Perennial translated `context.WithValue` names-only (`context.toml`: `"!WithValue"`,
   `"!internal/reflectlite"` in `imports`), because its `reflectlite.TypeOf(key).Comparable()` was a
@@ -3575,6 +3779,8 @@ Three of the watch client's local workarounds (D25, `notes/decisions.md`, "S1c's
   (or one of low priority), so its `TypeRepr` comes from the type assumptions. Not yet proposed.
 ### `wp_apply`'s frame list can admit a goal silently
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `481915e00` (etcd-grove#93), regression test `t_frameBullet`.
+
 - **Missing.** In `mvcc.restoreChunk.wp_proof` (2026-10-23), `wp_apply (wp_spsc_send …) $$
   [$Hsp $Hprod HP]` followed by a bullet for `HP`'s subgoal elaborated with no error, but the
   rest of the enclosing bullet never ran and the theorem got a `sorryAx` (found only through
@@ -3602,6 +3808,8 @@ Three of the watch client's local workarounds (D25, `notes/decisions.md`, "S1c's
 
 ### Std, String: the successor string and the order's facts
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `4f800c6a0` (etcd-grove#93): `go.goStringLt_succ_iff`, `go.goStringLe_trans/antisymm/total`, `go.goStringLe_iff_not_lt`, `go.goStringLt_append_left_iff`, ... in `Theory/String.lean`; the same-named copies (`auth/PermTree`, `mvcc/BucketRange`, mvccfull's and txnwork's `inRange`/`StoreLemmas`/`RangeRefine`, k8s `RefineList`, `RModel`) deleted. The differently named ones (`mvcc/InvWatchGroup`'s `strLt_succ_le`, `adt`'s `strLt_append`, ...) remain.
+
 - **Missing.** Lemmas about `GoStringLt`/`GoStringLe` beyond the four in
   `Perennial/Golang/Theory/String.lean`: that `k ++ "\x00"` is the immediate successor of `k`
   (`GoStringLt k b → k ++ "\x00" = b ∨ GoStringLt (k ++ "\x00") b`, so `k < b ↔ k ++ "\x00" ≤ b`
@@ -3617,6 +3825,8 @@ Three of the watch client's local workarounds (D25, `notes/decisions.md`, "S1c's
   order instance; the copies here then go.
 
 ### Sequential specs of an `RWMutex` no one else can reach
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `9089d0ccf`: `sync.wp_RWMutex_{RLock,RUnlock,Lock,Unlock}_owned` over `sync.rwMutexZero/R1/W`; `mvcc/PlainRWMutex.lean` deleted.
 
 - **Missing.** Perennial's `RWMutex` specs need the lock allocated (`isRWMutex`/`ownRWMutex`,
   `init_RWMutex`); code that locks a mutex of an object not yet shared (etcd's `restoreIntoIndex`
@@ -3721,6 +3931,8 @@ Three of the watch client's local workarounds (D25, `notes/decisions.md`, "S1c's
 
 ### `wp_apply` of a hypothesis triple with no binders in its post drops the continuation
 
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Already fixed by Perennial #680; regression test `t_noBinderPost` in `481915e00` (etcd-grove#93).
+
 - **Found** (2026-10-29, U8 v2 step 4, `newLogWithSize` over the boot bundle,
   `notes/u8v2/step4-boot-newLogWithSize.patch`): `wp_apply H $$ [$HR]`, with `H` a hypothesis
   triple whose postcondition binds nothing (`{{ P }} e {{ RET v; Q }}`), silently loses the
@@ -3796,6 +4008,8 @@ The receive counterpart of the previous entry: `applyAll`'s `select` on `msgSnap
 lemma in `Bag.lean`, next to `bag_send_au` (with `bag_nb_send_au`).
 
 ## A typed points-to's fraction validity (2026-10-31, lease-keys Part B)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `9e7762e0f` (etcd-grove#93): `typedPointsto_valid_2`, `typedPointsto_own_false`, `typedPointsto_own_discard_false` in `Theory/Unsafe.lean`; the local `w64_own_discard_false` (lease `InvLessor`), `w64_own_discard_false_i` (bbolt `Inv/Txs`) and Hraft's `w64_own_discard` are one-line uses of it.
 
 `typedPointsto l v dq` has value agreement (`typedPointsto_combine_sep_gives`, `⌜v1 = v2⌝`) but
 not the fractions' validity that the heap points-to's `CombineSepGives` gives
@@ -4193,6 +4407,8 @@ name in the macro (`_root_.decide_true`), and consider failing loudly instead of
 - **Status.** Local lemma; to be proposed.
 
 ## `GoStringLe` as the negation of the converse `GoStringLt` (2026-11-10, mvccfull F1 Prove)
+
+- **Done (pin `f7f22b5e0`, 2026-12-12).** Perennial `4f800c6a0`: `go.goStringLe_iff_not_lt`; the copies deleted.
 
 - **Missing.** `go.GoStringLe a b ↔ ¬ go.GoStringLt b a`, a general fact about Perennial's string
   order.
@@ -5842,3 +6058,43 @@ idx)`. Perennial translates `Write` with its body (the fast path: `intDataSize`,
 writer's `Write`) but specifies none of them, nor `bigEndian.PutUint16`. Proposal: `Write`'s spec for
 fixed-size integers (the fast path) over `io.Writer`'s contract. Meanwhile: local specs under
 `Chord/Spec/encoding/binary/` (in progress).
+## `time.Time.addSec.spec`/`Add.spec`: what a stripped monotonic reading leaves (2026-12-09, #90 r20)
+
+**Needed by** `Lease.refresh.spec`'s "the new expiry is never the zero `Time`" (`lessorTimeMuT`'s primacy conjunct):
+Perennial's `addSec.spec` and `Add.spec` say only what a result *with* a monotonic reading is. Go's `stripMono` puts
+`t.sec()` (`wallToInternal` plus the seconds field) in `ext`, and `addSec` then adds `d` saturated, so for `d ≥ 0` a
+stripped result has `0 < ext`. Kept here: `Proof/time/AddMonoInterim.lean`'s `time.Time.addSec_strong` (Perennial's
+`addSec` proof with that post), `time.Time.secOf_mono_pos`, and `time.Time.Add.monoSpec`'s new conjunct. **The general
+fix**, to be proposed to Perennial separately: `addSec.spec`'s post stating the result's `ext` in both strip paths
+(`secOf t + d` saturated), and `Add.spec` the stripped result's seconds (which the expiry tie's no-mono arm would also
+read, note `lease-stage-b.md` r20 (3)). (#90 r23) A second local post now: `addSec_strong` gives `59453308800 + 2^33 ≤ ext'` for a
+result `addSec` stripped (the seconds field left `[0, 2^33 − 1]`), and `Add.monoSpec` the same when `t.ext + d` did not
+wrap; the general fix above would subsume both.
+
+## The extensions' ghost state from the program's one `AllG` (2026-12-10, #90 P3, the clock tie)
+
+**Needed by** the lease-timing cache's clock tie: the server's real-time bounds (`realTimeLbK`) are at the program's
+`AllG`, the clock extension's (`ownRealTime`, `realTimeLb`) at `gooseClockGlobalGS.allG`, which `goose_init`
+(`GooseLang/Adequacy.lean`) allocates from `Exts.global_init exts _ hPre.goosePreGExts`, a field of `GooseGpreS`
+separate from `goosePreGAllG`; `Hwp` learns only `gooseInvGS = Hinv`, so `gooseClockGlobalGS = ⟨inferInstance, γ⟩` is
+not provable (two `AllG GF` can differ in `ElemG`'s slot). **Workaround here**: a mirror invariant
+(`Proof/.../leasetiming/ClockTie.lean`, `clockTieInv`: an authority over the KV names' clock at `n` with the extension's
+`realTimeLb n`), allocated at the start (`clusterAllocN_tie`); coordinator-E's option (a), #84 7577991271. **The general
+fix**, to be proposed to Perennial separately: `goose_init` allocates the extensions' global (and local) ghost state from
+the one `AllG` (as Perennial's "one `AllG`" decision did for the receipts and threads): for an extension whose `PreG` is
+`AllG GF`, `goose_init` passes `goosePreGAllG` and tells `Hwp` that its `GlobalGS`'s `allG` is the program's (or the
+clock's `ClockGlobalGS` drops its own `allG` and uses `gooseAllG`). Then a clock's `realTimeLb` is directly an
+`AllG`-level `monoNatLbOwn timeName` and the mirror can go. Status: recorded, not started.
+## `fmt.Errorf` without `%w`: its result distinct from a given target error (2026-12-10, F12 (D1))
+
+**Found by** `WAL.ReadAll`'s `hard` post as first approved (`errors.Is(err, io.ErrUnexpectedEOF)` answers `false`,
+coordinator-E #84 7589013315, since superseded by 7589433193): one of the errors `ReadAll` can return is
+`snapshotPrefix`'s `fmt.Errorf("wal: discontinuous segment sequence at %s", names[i])` (S/wal.go:922, through
+`reopenAtRecord`), which has no `%w`. Go's result is a fresh `*errors.errorString`, so `errors.Is(e, t)` is `false` for
+any target `t` allocated before it (`io.ErrUnexpectedEOF`), but Perennial's `fmt.Errorf` spec (`errorfErr`) gives no
+distinctness of the result's pointer from an existing one, so neither `errTreeNot e t` nor `errIsNot e t` is provable
+(the header of `Spec/fmt/ErrorfErrsNot.lean` leaves this case out). Not worked around: the route was dropped (the
+Repair route instead). **The general fix**, to be designed on its own: `fmt.Errorf`'s post, when the format has no
+`%w`, gives the result as an `*errors.errorString` at a freshly allocated location (e.g. its `s` field's points-to
+owned, or a `⌜e ≠ t⌝` for every `t` whose cell the caller holds persistently), from which `errTreeNot e t` follows for
+every pointer target `t` (`errTreeNot_errorString`). Not proposed yet.

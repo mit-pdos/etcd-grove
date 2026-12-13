@@ -392,11 +392,11 @@ theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       (App (App (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"assign" #p))
         (Val #ctx)) (Val #user)) (Val #rev))
     {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
-        (⌜err = GoInterface.nil⌝ ∗ tokOk (.on γa) t user) ∨
+        (⌜err = GoInterface.nil⌝ ∗ tokOk (.on γa) t user ∗ ⌜tokIdxPos t⌝) ∨
             (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }} := by
   wp_start as ⟨#Hok, Hctx⟩
   iunfold authnCtx at Hctx
-  icases Hctx with ⟨%ci, %idx, %pre, %Hci, #HVi, #HVp, Hfr, %Hpre⟩
+  icases Hctx with ⟨%ci, %idx, %pre, %Hci, #HVi, #HVp, Hfr, %Hpre, %Hidx⟩
   subst Hci
   (try wp_auto)
   wp_apply HVi as %v1 %Hv1
@@ -431,7 +431,9 @@ theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ileft
   isplitr
   · ipureintro; rfl
-  iunfold tokOk; iexact Hiss
+  isplitl []
+  · iunfold tokOk; iexact Hiss
+  ipureintro; exact ⟨pre, idx, rfl, Hpre, Hidx⟩
 
 end proof
 

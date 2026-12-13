@@ -195,7 +195,7 @@ macro "good_close" : tactic => `(tactic| first
        · simp at ho
      · ep_n; simp [bcastPrepareOf, nR] <;> omega
      · ep_n; simp [bcastPrepareOf, cyclePeers, nR] <;> omega)
-  | exact startPhase1_good (by simpa [RState.setInst] using hpo) _ _ _ _ _ _
+  | with_reducible exact startPhase1_good (by simpa [RState.setInst] using hpo) _ _ _ _ _ _
   | (apply GoodO_evs; intro o ho; simp at ho; rcases ho with rfl | rfl <;> exact ⟨_, rfl⟩)
   | (apply GoodO_evs; intro o ho; simp at ho; subst ho; exact ⟨_, rfl⟩)
   | (apply GoodO_leaf [_, _]

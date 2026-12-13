@@ -46,7 +46,7 @@ theorem watchGRPCStream.startBufWait.wp_proof
       icases Hbl' with ⟨%nowf, %lf, %iv, %th, %Hnn, -, -, #Hnow, -, #Hnowf, -, -⟩
       rw [decide_eq_false Hnn]
       wp_auto
-      wp_apply wp_IsZero $$ [$Ptime $Ht] as %bz Ht
+      wp_apply wp_IsZero $$ [$Ptime $Ht] as %bz ⟨-, Ht⟩
       cases bz
       · wp_auto
         iapply HΦ; iframe

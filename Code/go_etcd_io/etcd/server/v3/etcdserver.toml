@@ -135,6 +135,9 @@ translate = ["!*",
   "bootstrapWALFromSnapshot", "openWALFromSnapshot", "bootstrappedWAL.catchUpWithBackend", "bootstrapClusterWithWAL",
   "bootstrapRaftFromWAL", "recoverSnapshot", "newestSnapshotEntry", "buildConfStateFromV3store",
   "bootstrappedCluster.databaseFileMissing", "removeBackendDurably", "maybeDefragBackend",
+  # (fsdir, 2026-12-09, the fork's ffcd2bf) the backend directory's fsync on a first boot, which makes the
+  # name `db` durable (a file's fsync commits no directory entry, fsync(2))
+  "syncBackendDir",
   # (2026-12-01, #50 7294142029) the WAL metadata record's codec (walmetadata.go, the fork's d60ae0595), which
   # `bootstrapNewWAL` calls in place of `pbutil.MustMarshalMessage` (and the restart's `openWALFromSnapshot`
   # in place of `MustUnmarshalMessage`)
@@ -174,6 +177,9 @@ translate = ["!*",
   # (encoding/base64's StdEncoding, names only: the k8s-apiserver project's translation) in the
   # request; both at the trust boundary (Spec/encoding/base64, Spec/golang_org/x/crypto/bcrypt)
   "EtcdServer.UserAdd", "EtcdServer.UserChangePassword",
+  # (#89 step 5, 2026-12-10) the maintenance API's alarm proposal (v3_server.go), `raftRequest` on
+  # `{Alarm: r}` as the auth requests; the quota's alarmer and the NOSPACE apply arm call it
+  "EtcdServer.Alarm",
   "EtcdServer.AuthEnable", "EtcdServer.AuthDisable", "EtcdServer.AuthStatus",
   "EtcdServer.Authenticate", "EtcdServer.UserDelete", "EtcdServer.UserGrantRole", "EtcdServer.UserGet",
   "EtcdServer.UserList", "EtcdServer.UserRevokeRole", "EtcdServer.RoleAdd",
@@ -209,6 +215,16 @@ translate = ["!*",
   # leadership check and a `LeaseRevoke` per lease in goroutines of their own; until then names
   # only, run's open premise `srvRevokeOpen`
   "EtcdServer.revokeExpiredLeases", "maxPendingRevokes",
+  # (#90 S5 stage B, 2026-12-06) the lease-timing fix (lease_primary.go): the lessor's primacy decided by
+  # the log, the claim-tagged revocation, the acknowledgement window; the schema's claim record
+  # (`UnsafeUpdateLeasePrimaryClaim`, `ReadLeasePrimaryClaim`) stays names only, a contract
+  "leaseClaim", "leaseConfirmation", "EtcdServer.ApplyLeasePrimary", "EtcdServer.LeaseClaimCurrent",
+  "EtcdServer.loadLeaseClaim", "EtcdServer.leasePromote", "EtcdServer.leaseDemote",
+  "EtcdServer.kickLeasePrimary", "EtcdServer.leasePrimaryLoop", "EtcdServer.claimLeasePrimary",
+  "EtcdServer.confirmLeaseClaim", "EtcdServer.leaseFreshRead", "EtcdServer.waitLeaseAckWindow",
+  "EtcdServer.leaseRenewAsPrimary", "EtcdServer.leaseTimeToLiveAsPrimary", "EtcdServer.revokeExpiredLease",
+  # (#90, 2026-12-07, lease-fix4) the time-to-live answer's keys bound
+  "leaseTTLKeysMaxBytes", "leaseTTLKeyFits",
   # (prove-etcdserver, 2026-11-20) the corruption checker's constructor (an allocation), and the
   # three monitors that return at once with their check off (`monitorKVHash`, `monitorCompactHash`,
   # `monitorDowngrade`, with the version adapter's constructor): until then names-only axioms

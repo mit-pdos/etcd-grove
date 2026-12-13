@@ -354,11 +354,11 @@ theorem decPost_cons_eof (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop
     iframe Hd
     iapply (BigSepL.bigSepL_cons (PROP := IProp GF)).2
     iframe
-  · icases H with ⟨Hk, Hd⟩
+  · icases H with ⟨#Hs, Hk, Hd⟩
     iright; iright
     iexists (k + 1), s, off', c'
     simp only [List.drop_succ_cons, List.take_succ_cons]
-    iframe Hd
+    iframe Hd Hs
     isplitr
     · ipureintro
       refine ⟨?_, hf.2⟩
@@ -375,20 +375,20 @@ theorem decPost_stop (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop)
     (eof ueof : GoInterface) (F : DecFile GF) (fs : List (DecFile GF)) (off : Nat) (c c' : w32)
     (err : GoInterface) (s : WalStop) (h : decRecStep C fs.isEmpty F.bs off c = .stop s c')
     (herr : stopErr eof ueof s err) :
-    ownRecAny rp ∗ ownDecoder d IoE eof (F :: fs) off c' (decide (s = .eof)) ⊢
+    decUeS ueof s err ∗ ownRecAny rp ∗ ownDecoder d IoE eof (F :: fs) off c' (decide (s = .eof)) ⊢
       decPostB C d rp IoE eof ueof (F :: fs) off c err := by
   have hg : goDecode C ((F :: fs).map (·.bs)) off c = .stop s ((F :: fs).map (·.bs)) off c' := by
     have h' : decRecStep C (fs.map (·.bs)).isEmpty F.bs off c = .stop s c' := by simpa using h
     simp only [List.map_cons]; unfold goDecode; rw [h']
   unfold decPostB
   rw [hg]
-  iintro ⟨Hr, Hd⟩
+  iintro ⟨#Hs, Hr, Hd⟩
   ileft
   iexists 0
   simp only [List.drop_zero, List.take_zero]
   isplitl []
   · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-  iframe
+  iframe Hs Hr Hd
   ipureintro
   exact ⟨herr, trivial⟩
 
@@ -454,13 +454,14 @@ theorem decPost_fail (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop)
     (eof ueof : GoInterface) (F : DecFile GF) (fs : List (DecFile GF)) (off : Nat) (c : w32)
     (err : GoInterface) (s : WalStop) (h : RecFail C fs.isEmpty F.bs off s)
     (herr : stopErr eof ueof s err) :
-    ownDecoder d IoE eof (F :: fs) off c false ⊢ decPostB C d rp IoE eof ueof (F :: fs) off c err := by
-  iintro Hd
+    decUeS ueof s err ∗ ownDecoder d IoE eof (F :: fs) off c false ⊢
+      decPostB C d rp IoE eof ueof (F :: fs) off c err := by
+  iintro ⟨#Hs, Hd⟩
   unfold decPostB
   iright; iright
   iexists 0, s, off, c
   simp only [List.drop_zero, List.take_zero]
-  iframe
+  iframe Hd Hs
   isplitr
   · ipureintro
     refine ⟨?_, herr⟩

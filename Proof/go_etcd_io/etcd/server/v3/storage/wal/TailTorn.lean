@@ -168,6 +168,71 @@ theorem tailZeros_not_tailTorn (C : WalCodec) (Mr : WalMarshal) {d : WalDur} {la
     (h : TailZeros lay) : ¬ TailTorn C Mr d lay :=
   fun ⟨_, ht⟩ => tailZeros_not_tornAt C h _ ht
 
+/-- **The reader of the last segment, after the history's frames, ends at a hard stop** (an error `Decode` returns
+that is not `io.ErrUnexpectedEOF`) **or meets a `Type`-0 record** (F12 (D1), 2026-12-10; ledger, "the WAL reader's
+soft-stop hole"): nothing appended this generation (`z0` is the end of the segments' streams), and from `z0` at the
+chain's CRC the reader of the crash bytes `lay.old` accepts a type-0 record (`TornAt`) or stops other than at the end
+with a stop `errors.Is` does not take for `io.ErrUnexpectedEOF`. A function of the generation's crash bytes, fixed until
+it writes the last segment (as `TailTorn`). -/
+def TailHard (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
+  lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length ∧
+  let c0 := chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))
+  (TornAt C lay.old lay.z0 c0 ∨
+   ((walDecodeFrom C true lay.old lay.z0 c0).stop ≠ .eof ∧
+    (walDecodeFrom C true lay.old lay.z0 c0).stop.unexpectedEOF = false))
+
+/-- **The reader from `off` at chain value `c` ends at a hard stop and accepts no `Type`-0 record** (F12 (D1)): the
+handle form of `TailHard ∧ ¬ TailTorn` (`HardHandle`), refuted by what `Repair` and `ReadAll` read before they write. -/
+def HardRd (C : WalCodec) (img : List w8) (off : Nat) (c : w32) : Prop :=
+  ¬ TornAt C img off c ∧ (walDecodeFrom C true img off c).stop ≠ .eof ∧
+    (walDecodeFrom C true img off c).stop.unexpectedEOF = false
+
+/-- **The reader's stop from `(off, c)` is soft** (F12 (D1)): the end, or a stop `errors.Is` takes for
+`io.ErrUnexpectedEOF`. -/
+def RepSoft (C : WalCodec) (bs : List w8) (off : Nat) (c : w32) : Prop :=
+  (walDecodeFrom C true bs off c).stop = .eof ∨ (walDecodeFrom C true bs off c).stop.unexpectedEOF = true
+
+/-- **No hard stop past frames whose end reads soft.** -/
+theorem not_hardRd_of_frames {C : WalCodec} (hC : C.Ok) {img : List w8} {off : Nat} {c : w32}
+    {rs : List WalRec} {rest : List w8} (hfit : RecsFit C rs) (hch : ChainOk C c rs)
+    (hrest : img.drop off = recFrames C rs ++ rest)
+    (hs : RepSoft C img (off + (recFrames C rs).length) (chainEnd C c rs)) : ¬ HardRd C img off c := by
+  rintro ⟨-, h1, h2⟩
+  rw [walDecodeFrom_frames hC rs hfit hch hrest] at h1 h2
+  simp only at h1 h2
+  unfold RepSoft at hs
+  rcases hs with h | h
+  · exact h1 h
+  · rw [h] at h2; exact Bool.noConfusion h2
+
+theorem TailTorn.toHard {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
+    (h : TailTorn C Mr d lay) : TailHard C Mr d lay :=
+  ⟨h.1, Or.inl h.2⟩
+
+/-- **A zeroed tail is not hard** (F-Z: past `z0` the reader meets zeros, the end or a short length word, a soft
+stop). -/
+theorem tailZeros_not_tailHard (C : WalCodec) (Mr : WalMarshal) {d : WalDur} {lay : WalLay}
+    (h : TailZeros lay) : ¬ TailHard C Mr d lay := by
+  rintro ⟨-, ht | ⟨hs, hu⟩⟩
+  · exact tailZeros_not_tornAt C h _ ht
+  · have hbs : lay.old.drop lay.z0 = List.replicate (lay.old.length - lay.z0) (0#8) := by
+      apply List.ext_getElem (by simp)
+      intro n h1 h2
+      have := h (lay.z0 + n) (by omega) (by simp at h1; omega)
+      simp only [List.getElem_drop, List.getElem_replicate]
+      simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show lay.z0 + n < lay.old.length by simp at h1; omega)] using this
+    generalize hz : lay.old.length - lay.z0 = z at hbs
+    by_cases hz' : z = 0 ∨ 8 ≤ z
+    · rw [walDecodeFrom_zeros C hz' hbs] at hs
+      exact hs rfl
+    · have hst : decStep C true lay.old lay.z0
+          (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) = .stop .shortLen := by
+        unfold decStep
+        simp only [hbs, List.length_replicate]
+        rw [ite_eq_right (by omega), ite_eq_left (by omega)]
+      rw [walDecodeFrom_unfold, hst] at hu
+      simp [WalStop.unexpectedEOF] at hu
+
 /-- **No record of the history has type 0** (design Q5: a torn type is never among the history's
 frames). -/
 theorem histRec_typ_ne_zero (C : WalCodec) (Mr : WalMarshal) (md : List w8) (Ss : List WalHist) :
@@ -334,6 +399,33 @@ theorem walDecodeFrom_take_stop (C : WalCodec) (last : Bool) (img : List w8) (of
     rw [walDecodeFrom_take_stop C last img (off + len) c' ht]
 termination_by img.length - off
 decreasing_by have := decStep_rec_bound ‹_›; omega
+
+/-- **The reader of a prefix of the image reads a prefix of its records** (every record accepted in the prefix is
+accepted in the image, `decStep_append`). -/
+theorem walDecodeFrom_take_recs (C : WalCodec) (last : Bool) (img : List w8) (off : Nat) (c : w32) (t : Nat) :
+    ∃ ys, (walDecodeFrom C last img off c).recs = (walDecodeFrom C last (img.take t) off c).recs ++ ys := by
+  have hsplit : img = img.take t ++ img.drop t := (List.take_append_drop t img).symm
+  rw [walDecodeFrom_unfold C last (img.take t)]
+  cases ha : decStep C last (img.take t) off c with
+  | stop s => exact ⟨_, rfl⟩
+  | accept r len c' =>
+    have hb := decStep_rec_bound ha
+    have hs : decStep C last img off c = .accept r len c' := by
+      have := decStep_append (img.drop t) ha
+      rwa [← hsplit] at this
+    obtain ⟨ys, hys⟩ := walDecodeFrom_take_recs C last img (off + len) c' t
+    refine ⟨ys, ?_⟩
+    rw [walDecodeFrom_unfold C last img, hs]
+    simp only [hys, List.cons_append]
+termination_by (img.take t).length - off
+decreasing_by have := decStep_rec_bound ha; omega
+
+/-- **A tear in a prefix of the image is a tear in the image.** -/
+theorem TornAt.of_take {C : WalCodec} {img : List w8} {off : Nat} {c : w32} {t : Nat}
+    (h : TornAt C (img.take t) off c) : TornAt C img off c := by
+  obtain ⟨y, hy, h0⟩ := h
+  obtain ⟨ys, hys⟩ := walDecodeFrom_take_recs C true img off c t
+  exact ⟨y, by rw [hys]; exact List.mem_append_left _ hy, h0⟩
 
 /-- **The reader's path** from `(o, c)` to `(o', c')`: a run of records the reader accepts (`Repair`'s
 decoder past a torn head, design §24.2: a failed `Unmarshal` may stop it at any point of it). -/
@@ -521,6 +613,42 @@ theorem tornAt_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : 
   obtain ⟨-, -, hlen, hwo, -⟩ := hT
   rw [hz0, ← hS] at htn
   exact tornAt_congr hdv (by omega) (by simp; omega) htn
+
+/-- **`HardRd` reads the image from `off` on only** (F12 (D1)). -/
+theorem hardRd_congr {C : WalCodec} {img img' : List w8} {off : Nat} {c : w32}
+    (hd : img'.drop off = img.drop off) (hl : off ≤ img.length) (hl' : off ≤ img'.length)
+    (h : HardRd C img off c) : HardRd C img' off c := by
+  have hlen : img'.length = img.length := by
+    have h1 := congrArg List.length hd
+    simp only [List.length_drop] at h1; omega
+  have hq : ∀ q, off ≤ q → img'.drop q = img.drop q := fun q hq => by
+    have e1 : img'.drop q = (img'.drop off).drop (q - off) := by
+      rw [List.drop_drop]; congr 1; omega
+    have e2 : img.drop q = (img.drop off).drop (q - off) := by
+      rw [List.drop_drop]; congr 1; omega
+    rw [e1, e2, hd]
+  have e := walDecodeFrom_congr_ge C true off c hlen hq
+  refine ⟨fun ht => h.1 (tornAt_congr hd.symm hl' hl ht), ?_, ?_⟩
+  · rw [e]; exact h.2.1
+  · rw [e]; exact h.2.2
+
+/-- **A hard, not torn, idle tail reads hard from its last segment's values** (F12 (D1); `tornAt_of_tailLast`'s
+twin). -/
+theorem hardRd_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {g : SegG}
+    (hT : TailLast C Mr d lay g) (hS : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length)
+    (hh : TailHard C Mr d lay) (hnt : ¬ TailTorn C Mr d lay) :
+    HardRd C (g.bs.map (·.1)) lay.wr
+      (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
+  obtain ⟨hz0, hk⟩ := hh
+  have hr : HardRd C lay.old lay.z0
+      (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
+    rcases hk with ht | hs
+    · exact absurd ⟨hz0, ht⟩ hnt
+    · exact ⟨fun ht => hnt ⟨hz0, ht⟩, hs.1, hs.2⟩
+  have hdv := drop_vals_of_tailLast hT
+  obtain ⟨-, -, hlen, hwo, -⟩ := hT
+  rw [hz0, ← hS] at hr
+  exact hardRd_congr hdv (by omega) (by simp; omega) hr
 
 end torn
 

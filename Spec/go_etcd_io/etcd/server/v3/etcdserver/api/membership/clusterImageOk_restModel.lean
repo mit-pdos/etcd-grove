@@ -91,7 +91,7 @@ unchanged, and `cluster.go` changes only in `IsLocalMemberLearner`, which no bul
   `Members()`, `server.go:1160-1171`; `Finalize`'s `ValidateMaxLearnerConfig`,
   `bootstrap.go:522`) reads the loaded members. `c`'s current members enter only to place
   `c.localID` among the boot ids (`isRaftCluster`'s `rcLocalIn`, the halves of `memAt`
-  agreeing). The ids of `restModel c0 boot L`'s members are the boot log's for every `L`
+  agreeing; since F12 F-1, 2026-12-10, `rcLocalIn` may instead place it in the lock's URL map only). The ids of `restModel c0 boot L`'s members are the boot log's for every `L`
   (`memBoot`; `restUpdateAttrs` adds no key; the conf changes are rejected).
   (Reviewed with the `axiom` skill: `notes/axiom-review/clusterimage-ids.md`, survives.)
 * *The cluster version passes `MustDetectDowngrade`.* `Recover` panics only if the version in

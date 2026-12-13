@@ -79,7 +79,10 @@ theorem parseRV.wp_proof : parseRV.spec (GF := GF) (hG := hG) := by
         omega
       rw [e1]
       generalize s.getD (sint.nat j) (W8 0) = x
-      bv_decide
+      -- the shift by a `w64` amount is a shift by its value (not `bv_decide`: a goal it sends to
+      -- the SAT solver gets a `_native.bv_decide.ax_*` axiom)
+      simp only [BitVec.shiftLeft_eq']
+      rfl
     · (try wp_auto)
       iapply HΦ
       have hj8 : sint.nat j = 8 := by word

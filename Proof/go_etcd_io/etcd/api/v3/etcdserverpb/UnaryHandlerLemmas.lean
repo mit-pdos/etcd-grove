@@ -8,7 +8,10 @@ the lemma at its method; the build checks that the handler's translation is `una
 those parameters (the `FuncUnfold` instance's type, by unfolding), so a regenerated handler of a
 different shape breaks the build, not soundness. The lemmas are generic in the handler's package
 (`pkg`, whose `isPkgInit` the spec takes): gRPC's robustness driver's `svc` handlers use them too
-(`Proof/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/svc/`). Lean-first (no Rocq
+(`Proof/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/svc/`). Each lemma takes
+`utf8Valid fullMethod` (2026-12-10, `notes/axiom-review/prom-utf8-fullmethod.md`): the interceptors are
+called with an `info` whose method name is valid UTF-8 (`srvInfoUtf8`; grpc-prometheus's panics on
+another), which each handler's proof gives by `decide` on its constant name. Lean-first (no Rocq
 counterpart).
 -/
 module
@@ -163,7 +166,8 @@ theorem wp_unaryHandlerOwnMd (h : GoString) (srvTy reqTy repTy : go.GoType) (met
     {elems : List go.InterfaceElem} [go.UnderlyingDirectedEq srvTy (go.InterfaceType elems)]
     {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V reqTy]
     [FuncUnfold h [] (unaryHandlerImpl srvTy reqTy repTy meth fullMethod)]
-    {pkg : GoString} [IsPkgInit (IProp GF) pkg] :
+    {pkg : GoString} [IsPkgInit (IProp GF) pkg]
+    (hfm : utf8Valid fullMethod) :
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
     (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
@@ -234,6 +238,11 @@ theorem wp_unaryHandlerOwnMd (h : GoString) (srvTy reqTy repTy : go.GoType) (met
         · iunfold srvInfoIs
           iexists _
           iexact FullMethod
+        ihave #Hu : srvInfoUtf8 (GF := GF) «$r0_ptr» $$ []
+        · iunfold srvInfoUtf8
+          iexists _
+          iframe FullMethod
+          ipureintro; exact hfm
         wp_bind (App (App (App (App (Val #ui) _) _) _) _)
         iapply wp_true_sep
         iapply Hchain $$ [-] []
@@ -304,7 +313,8 @@ theorem wp_unaryHandlerMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth f
     {elems : List go.InterfaceElem} [go.UnderlyingDirectedEq srvTy (go.InterfaceType elems)]
     {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V reqTy]
     [FuncUnfold h [] (unaryHandlerImpl srvTy reqTy repTy meth fullMethod)]
-    {pkg : GoString} [IsPkgInit (IProp GF) pkg] :
+    {pkg : GoString} [IsPkgInit (IProp GF) pkg]
+    (hfm : utf8Valid fullMethod) :
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
     (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
@@ -326,7 +336,7 @@ theorem wp_unaryHandlerMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth f
   intro Req Rep Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv
   iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΦ
   ihave #Hh' := grpcHandlerOkMd_own _ iprop(S ∗ [∗list] R ∈ Rs, R) Spec $$ Hh
-  iapply (wp_unaryHandlerOwnMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod Req Rep Spec srv S ics Rs Q
+  iapply (wp_unaryHandlerOwnMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod hfm Req Rep Spec srv S ics Rs Q
     m Φ' Ψe ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec] HΦ
   iframe; iframe #
 
@@ -346,7 +356,8 @@ theorem wp_unaryHandlerOwn (h : GoString) (srvTy reqTy repTy : go.GoType) (meth 
     {elems : List go.InterfaceElem} [go.UnderlyingDirectedEq srvTy (go.InterfaceType elems)]
     {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V reqTy]
     [FuncUnfold h [] (unaryHandlerImpl srvTy reqTy repTy meth fullMethod)]
-    {pkg : GoString} [IsPkgInit (IProp GF) pkg] :
+    {pkg : GoString} [IsPkgInit (IProp GF) pkg]
+    (hfm : utf8Valid fullMethod) :
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpec Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
     (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
     (Φ : Rep.M → IProp GF)
@@ -368,7 +379,7 @@ theorem wp_unaryHandlerOwn (h : GoString) (srvTy reqTy repTy : go.GoType) (meth 
   intro Req Rep Spec srv S ics Rs Q m Φ' ci cd dec ui hReq hRep hsrv
   iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΦ
   ihave #Hh' := (grpcHandlerOwnOk_md _ iprop(S ∗ [∗list] R ∈ Rs, R) Spec).1 $$ Hh
-  iapply (wp_unaryHandlerOwnMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod Req Rep (GrpcSpec.md Spec)
+  iapply (wp_unaryHandlerOwnMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod hfm Req Rep (GrpcSpec.md Spec)
     srv S ics Rs Q m Φ' (fun _ => iprop(True)) ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec] [HΦ]
   · iframe; iframe #
     iapply (grpcSpecAt_md_intro Spec ci m Φ' (fun _ => iprop(True)))
@@ -392,7 +403,8 @@ theorem wp_unaryHandler (h : GoString) (srvTy reqTy repTy : go.GoType) (meth ful
     {elems : List go.InterfaceElem} [go.UnderlyingDirectedEq srvTy (go.InterfaceType elems)]
     {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V reqTy]
     [FuncUnfold h [] (unaryHandlerImpl srvTy reqTy repTy meth fullMethod)]
-    {pkg : GoString} [IsPkgInit (IProp GF) pkg] :
+    {pkg : GoString} [IsPkgInit (IProp GF) pkg]
+    (hfm : utf8Valid fullMethod) :
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpec Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
     (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
     (Φ : Rep.M → IProp GF)
@@ -414,7 +426,7 @@ theorem wp_unaryHandler (h : GoString) (srvTy reqTy repTy : go.GoType) (meth ful
   intro Req Rep Spec srv S ics Rs Q m Φ' ci cd dec ui hReq hRep hsrv
   iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΦ
   ihave #Hh' := (grpcHandlerOk_md _ iprop(S ∗ [∗list] R ∈ Rs, R) Spec).1 $$ Hh
-  iapply (wp_unaryHandlerMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod Req Rep (GrpcSpec.md Spec)
+  iapply (wp_unaryHandlerMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod hfm Req Rep (GrpcSpec.md Spec)
     srv S ics Rs Q m Φ' (fun _ => iprop(True)) ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec] [HΦ]
   · iframe; iframe #
     iapply (grpcSpecAt_md_intro Spec ci m Φ' (fun _ => iprop(True)))

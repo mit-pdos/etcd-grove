@@ -396,10 +396,28 @@ A spec that breaks one of these is wrong, whatever else it does well, and is not
   variable from a definition that does not use it, so a section `variable [HasExt …]` silently
   states the triple for every semantics. Check with `#check`/`#print` that it is there.
   (`bbolt-api.md`, round 10)
+- **Bind a tuple's components by name, never by projections.** Trusted and spec text that reads the
+  components of a tuple binds them with a pattern (`| (sec, _nsec, mono, real) => …`) or takes a
+  structure with named fields; never `x.1`, `x.2.2.1`: a reader must count to know which component
+  is meant, and the reviewer of trusted text is that reader. A proof that wants the projection form
+  gets it from a lemma (`readingCond_eq`). (S3's `ReadingCond`, Upamanyu's review: "`x.2.2.1`
+  unreadable", "it would be nicer to restate with named fields"; #90 7510106289, 7510110967;
+  `reading-cond-named.md`)
 - **After a change, drop what existed only for what it changed.** (`range.md`, critique 2)
 
 ## Preferences: resources
 
+- **Invariant first: one invariant true in every phase, not "one of N arms".** State what is true
+  about the object or protocol as a single invariant that holds in every phase, and prove that each
+  step preserves it. Do not write it as a disjunction of phases (a handover cell with arms
+  pre-node | deposited | live | crashed, a store's closed | dropped | open, a phase `Bool`), which
+  every consumer must then case-split on. Arms usually record *where an exclusive resource sits*,
+  not a fact that differs. Keep each exclusive resource in one fixed place, the owner's invariant,
+  and give code persistent handles (and the owner's laws), so nothing moves between arms. A crash
+  arm is the framework's generic pattern, handled once. An arm survives only with a stated reason:
+  a fact true in it and false in the others, that a consumer needs. When a design has N arms,
+  first write the fact common to all of them, then ask what is left. (The user, 2026-12-12, on
+  the S3 restart handover's four-arm `imgCell`, and then: "do this EVERYWHERE".)
 - **An exclusive resource the code needs is covered by a token every caller can supply**: a contract
   with no resource over an implementation that needs one (a reader slot) cannot be met
   (`pilot-review-1.md`). A thread token is one such token (it bounds the live goroutines, as reader

@@ -7,7 +7,8 @@ and borrows the outer pool `B` with level 2 for its `wgMu` slot. The outer gorou
 of its token) borrows `raftPool` with level 1 for `Logger()`, `B` with level 2 for its loop
 (`wgMu` for its `GoAttach`es, the read loop's lock for `ensureLeadership`), and gives
 `ensureLeadership` level 3; it lends level 1 to each inner `GoAttach`. An inner goroutine borrows
-the inner pool `I` with level 1 (`leadTimeMu`, `E.RD`: `WithRoot` and `LeaseRevoke`). The channel
+the inner pool `I` with level 1 (`leadTimeMu`, `E.RD`: `WithRoot` and `LeaseRevoke`). (2026-12-08) For
+`revokeExpiredLease` it lends its level 1 for its level 0 (`GoAttachSwap.lean`). The channel
 `c` (capacity `maxPendingRevokes`) only bounds the pending revocations: a bag of `()` with `True`.
 The error `LeaseRevoke` returns is only passed to `zap.Error` (no `fmt.Errorf` here).
 -/
@@ -18,7 +19,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__GoAttach
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRevoke
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLease
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__WithRoot
 public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.String
@@ -28,6 +29,7 @@ public import Perennial.Proof.fmt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopChan
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GoAttachSwap
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
@@ -56,7 +58,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hEL : EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
-    (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG))
+    (hREL : EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG))
     (hWR : auth.authStore.WithRoot.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
@@ -79,9 +81,10 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
   ihave ⟨%ctx, %cd, #Hctxf, #Hctx, #Hlib, #Hspc, #Hcst⟩ := srvRevokeCtx_ctx s E ρ γr γg $$ Hrvk
   ihave ⟨%stl, #Hauf, #HEn⟩ := srvRevokeCtx_withRoot s E ρ γr γg hoff $$ Hrvk
   iunfold srvFieldsAtM at Hf
-  icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -, -⟩
+  icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, #Hlv, #Hlok, -, -, -, -, -, -, #Hmid, -, -, -, -, -, -,
+    #Hlci⟩
   iunfold srvRunFieldsAt at Hrf
-  icases Hrf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hgok⟩
+  icases Hrf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hgok, #Hlpc⟩
   ihave ⟨%sch, #Hsch, #Hstop⟩ := srvGoAttachOk_stopping s γg $$ Hgok
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
@@ -224,33 +227,26 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           inext
           iintro IRD
           (try wp_auto)
-          ihave ⟨Hr, %Hrnn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
-          iStructNamed Hr
-          ipersist ID
-          ipersist unknownFields
-          ihave #Huf := EtcdPb.pbUfRo_of_nil _ _ $$ unknownFields
           ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
           ihave #HtokC : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
           · iintro !> -; iexact Htk
-          ihave #Hdis : □ (⌜ρ.kv.au = false⌝ → ∀ i : Nat,
-              auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) $$ []
-          · iintro !> -
-            ihave #G := isServerReadM_disabledGate false s E γr $$ Hrd
-            iapply G; ipureintro; rfl
-          imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
-          wp_apply hLR s E ρ ctx cd tok _ id (fun _ => iprop(True)) 0 $$ [Ilt IRD] as %resp %err ⟨Ilt, IRD, Hres⟩
-          · rw [hoff]
-            iframe #; iframe Ilt IRD
-            isplitr
-            · ipureintro; exact hRL
-            isplitr
-            · iunfold leaseRevokeReqRO
-              iframe ID
-              isplitr
-              · ipureintro; exact Hrnn
-              iexists []
-              iexact Huf
-            iapply leaseRevokePermitM_false
+          -- (lease timing S5 stage B, 2026-12-06) the fork's `revokeExpiredLease(ctx, lid)`: the lease
+          -- looked up again, and a `LeaseRevoke` tagged with the lessor's claim
+          -- its level 0 (in the wait group) for its level 1, unused here, around the call
+          -- (`GoAttachSwap.lean`; ledger 2026-12-08, ruling (4) corrected)
+          iapply fupd_wp
+          imod goAttach_lend0 s γg $$ [$Hgok $Irun $I1] with ⟨Ipend, I0⟩
+          imodintro
+          wp_apply (hREL s E ρ _ _ _ ctx cd tok id) $$ [Ilt IRD I0]
+            as %err ⟨Ilt, IRD, I0, Hres⟩
+          · isplitr
+            · ipureintro; exact ⟨hRL, hoff⟩
+            try rw [hoff]
+            iframe #; iframe Ilt IRD I0
+            try (iintro !> %h; cases h)
+          iapply fupd_wp
+          imod goAttach_return0 s γg $$ [$Hgok $Ipend $I0] with ⟨Irun, I1⟩
+          imodintro
           (try wp_auto)
           ihave Hdone : iprop(|={⊤}=> Ψ #()) $$ [HΨ Irun I1 It3 IloanI Ilt IRD]
           · imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full)
@@ -263,9 +259,9 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
             iframe I1
             iapply (threadTokFrom_succ (GF := GF) 2 (by word)).2
             iframe
-          icases Hres with (⟨%Herr, -⟩ | ⟨%Herr, -⟩)
+          icases Hres with (%Herr | ⟨%Herr, -⟩)
           · -- revoked: the counter
-            obtain ⟨rfl, -⟩ := Herr
+            subst Herr
             (try wp_auto)
             ihave #Hcnts' := Hcnts
             iunfold go_etcd_io.etcd.server.v3.storage.mvcc.counterSpec at Hcnts'
@@ -277,7 +273,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
             (try wp_auto)
             iexact Hdone
           · -- not revoked: a warning with the lease's id and the error
-            obtain ⟨-, Hne⟩ := Herr
+            have Hne := Herr
             cases err with
             | nil => exact absurd rfl Hne
             | ok ei =>

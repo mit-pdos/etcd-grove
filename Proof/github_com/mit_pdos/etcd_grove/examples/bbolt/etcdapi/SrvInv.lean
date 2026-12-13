@@ -277,12 +277,12 @@ def dbClaim (j : Fs.Ino) (h : Fs.NamesH) : IProp GF :=
   Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) h
 
 /-- **What every crash leaves at the name `db`** of the directory `j`, held against a committed
-bound of the file system's log and entries `X` committed one by one (persistent; the backend's
-`nameCrash` at `db`, restated here so that the workload does not import the backend; `X`, #88 ask 2:
-the entry that created the file, which `Open`'s sync commits, `osCommitted`). -/
+bound of the file system's log (persistent; the backend's `nameCrash` at `db`, restated here so that the
+workload does not import the backend; until 2026-12-09 also entries `X` committed one by one, `osCommitted`,
+for the create a file's fsync was said to commit: `Server` now syncs the directory instead). -/
 def dbNameCrash (j : Fs.Ino) (h : Fs.NamesH) (P : Option Fs.Node → Prop) : IProp GF :=
-  iprop(∃ (n : Nat) (X : List Nat), Fs.osCommitLb n ∗ ([∗list] x ∈ X, Fs.osCommitted x) ∗
-    ⌜∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n ∨ xe.1 ∈ X → K xe.1) → P (h.valAfter j K dbName)⌝)
+  iprop(∃ n : Nat, Fs.osCommitLb n ∗
+    ⌜∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → P (h.valAfter j K dbName)⌝)
 
 /-- **The open database's record** (`live`'s and `lent`'s): bbolt's crash record `(D_jx, D_n)` with
 `δ ≤ jx ≤ n ≤ jx + 1` (every commit sets `jx` to the old `n`), its file `c.i` named durably by

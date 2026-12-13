@@ -86,6 +86,7 @@ theorem createFresh_osAUnc (Mr : WalMarshal) (R : Roots) (jr : Ino) (r nm : GoSt
     · rw [restrictN_lookup _ _ _ hm, hcur, if_neg]
       intro e; subst e; rw [walNameP_walFileName] at hb; cases hb
     · exact restrictN_lookup_not _ _ _ hm
+  · rfl
 
 end au
 

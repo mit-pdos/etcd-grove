@@ -155,12 +155,14 @@ resources come back, and on success the response is at some `m'` with `Φ m'`.
 The proof: `dec` gives the decoded request or an error (returned). With no interceptor
 (`ui = nil`, so `ics = []`), the call of `srv.meth` is the result. Otherwise the chain
 (`grpcSrvChain`) runs over the generated closure (`srvChainWP_of_ok`): it calls `srv.meth` and
-returns its result, or the chain returns an error without calling it. -/
+returns its result, or the chain returns an error without calling it. The method name is valid UTF-8
+(`hfm`, by `decide` at each handler: the interceptors' `srvInfoUtf8`, 2026-12-10). -/
 theorem wp_unaryHandlerOwnMdC (h : GoString) (srvTy reqTy repTy : go.GoType) (meth fullMethod : GoString)
     {elems : List go.InterfaceElem} [go.UnderlyingDirectedEq srvTy (go.InterfaceType elems)]
     {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V reqTy]
     [FuncUnfold h [] (unaryHandlerImplC srvTy reqTy repTy meth fullMethod)]
-    {pkg : GoString} [IsPkgInit (IProp GF) pkg] :
+    {pkg : GoString} [IsPkgInit (IProp GF) pkg]
+    (hfm : utf8Valid fullMethod) :
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
     (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
@@ -231,6 +233,11 @@ theorem wp_unaryHandlerOwnMdC (h : GoString) (srvTy reqTy repTy : go.GoType) (me
         · iunfold srvInfoIs
           iexists _
           iexact FullMethod
+        ihave #Hu : srvInfoUtf8 (GF := GF) «$r0_ptr» $$ []
+        · iunfold srvInfoUtf8
+          iexists _
+          iframe FullMethod
+          ipureintro; exact hfm
         wp_bind (App (App (App (App (Val #ui) _) _) _) _)
         iapply wp_true_sep
         iapply Hchain $$ [-] []

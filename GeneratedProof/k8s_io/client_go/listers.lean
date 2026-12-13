@@ -29,66 +29,66 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.client_go.listers.Assumptions]
 
-noncomputable instance ResourceIndexer_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.client_go.listers.ResourceIndexer T') where
+noncomputable instance ResourceIndexer_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.client_go.listers.ResourceIndexer «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "indexer" ∷ typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"indexer" l) v.indexer' dq ∗
-    "resource" ∷ typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"resource" l) v.resource' dq ∗
-    "namespace'" ∷ typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"namespace" l) v.namespace' dq ∗
+    "indexer" ∷ typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"indexer" l) v.indexer' dq ∗
+    "resource" ∷ typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"resource" l) v.resource' dq ∗
+    "namespace'" ∷ typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"namespace" l) v.namespace' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance ResourceIndexer_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.listers.ResourceIndexer T') (k8s_io.client_go.listers.ResourceIndexer.underlying T) := by
+noncomputable instance ResourceIndexer_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.client_go.listers.ResourceIndexer «T#tp'») (k8s_io.client_go.listers.ResourceIndexer.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance ResourceIndexer_access_load_indexer {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer T')) (dq : DFrac) :
+noncomputable instance ResourceIndexer_access_load_indexer {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"indexer" l) v.indexer' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"indexer" l) v.indexer' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"indexer" l) v.indexer' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"indexer" l) v.indexer' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ResourceIndexer_access_store_indexer {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer T')) (indexer' : _root_.Perennial.k8s_io.client_go.tools.cache.Indexer) :
+noncomputable instance ResourceIndexer_access_store_indexer {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (indexer' : _root_.Perennial.k8s_io.client_go.tools.cache.Indexer) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"indexer" l) v.indexer' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"indexer" l) indexer' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with indexer' := indexer' } : (k8s_io.client_go.listers.ResourceIndexer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"indexer" l) v.indexer' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"indexer" l) indexer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with indexer' := indexer' } : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ResourceIndexer_access_load_resource {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer T')) (dq : DFrac) :
+noncomputable instance ResourceIndexer_access_load_resource {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"resource" l) v.resource' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"resource" l) v.resource' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"resource" l) v.resource' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"resource" l) v.resource' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ResourceIndexer_access_store_resource {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer T')) (resource' : _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupResource) :
+noncomputable instance ResourceIndexer_access_store_resource {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (resource' : _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.GroupResource) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"resource" l) v.resource' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"resource" l) resource' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with resource' := resource' } : (k8s_io.client_go.listers.ResourceIndexer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"resource" l) v.resource' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"resource" l) resource' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with resource' := resource' } : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ResourceIndexer_access_load_namespace {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer T')) (dq : DFrac) :
+noncomputable instance ResourceIndexer_access_load_namespace {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"namespace" l) v.namespace' dq)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"namespace" l) v.namespace' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"namespace" l) v.namespace' dq)
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"namespace" l) v.namespace' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ResourceIndexer_access_store_namespace {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer T')) (namespace' : GoString) :
+noncomputable instance ResourceIndexer_access_store_namespace {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (namespace' : GoString) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"namespace" l) v.namespace' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer T') go!"namespace" l) namespace' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with namespace' := namespace' } : (k8s_io.client_go.listers.ResourceIndexer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"namespace" l) v.namespace' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.client_go.listers.ResourceIndexer «T#tp'») go!"namespace" l) namespace' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with namespace' := namespace' } : (k8s_io.client_go.listers.ResourceIndexer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

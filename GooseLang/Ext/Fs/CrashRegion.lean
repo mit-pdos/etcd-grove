@@ -98,49 +98,6 @@ theorem regionCrashed_of_cut {V : Hist} {S : Nat → Prop} {m' : Tree} {n c : Na
     | none => simp [namesOf, restrictN_lookup _ _ _ hb, entsOf_lookup]
     | some x => simp [restrictN_lookup _ _ _ hb, entsOf_lookup]
 
-/-- `regionCrashed_of_cut` with the entries `X` kept too (`RegionCrashedX`). -/
-theorem regionCrashedX_of_cut {V : Hist} {S : Nat → Prop} {m' : Tree} {n c : Nat}
-    (hst : Starts V.2) (hc : Closed V.2 S)
-    {X : List Nat} (hcom : ∀ y, y < c ∨ y ∈ X → S y) (hn : n ≤ c)
-    (hslot : ∀ j b, m'.entry j b = slotAfter V.1 V.2 S j b)
-    (cl : List Claim) (hcl : ∀ cc ∈ cl, cc.2.2 = namesOf V cc.1 cc.2.1) :
-    RegionCrashedX cl n X m' := by
-  refine ⟨S, ?_, ?_, ?_⟩
-  · intro cc hcc cc' _ x e E y e' E' hx _ hSx hy
-    rw [hcl cc hcc, namesOf_ents] at hx
-    obtain ⟨x0, hx0, hxe⟩ := List.mem_map.1 hx
-    simp only [Prod.mk.injEq] at hxe
-    obtain ⟨rfl, rfl, -⟩ := hxe
-    have hxL : x0 < V.2.length := List.mem_range.1 (List.mem_filter.1 hx0).1
-    refine hc x0 y hSx ⟨?_, _, List.getElem?_eq_getElem hxL, ?_⟩
-    · have := hst x0 _ (List.getElem?_eq_getElem hxL)
-      simp [List.getElem?_eq_getElem hxL] at hy; omega
-    · simpa [List.getElem?_eq_getElem hxL] using hy
-  · intro cc _ y e E _ hy
-    rcases hy with hy | hy
-    · exact hcom y (.inl (by omega))
-    · exact hcom y (.inr hy)
-  · intro cc hcc b hb
-    rw [hslot, hcl cc hcc]
-    unfold NamesH.valAfter slotAfter lastKept
-    rw [namesOf_ents, List.filter_map, List.getLast?_map, List.filter_filter]
-    have hf : (List.range V.2.length).filter (fun x => decide (S x ∧ ∃ e, V.2[x]? = some e ∧
-        e.op.Writes cc.1 b)) = (List.range V.2.length).filter (fun x =>
-        ((fun xe : Nat × LogEntry × Ents => decide (S xe.1 ∧ xe.2.1.op.Writes cc.1 b)) ∘
-          (fun x => (x, (V.2[x]?).getD ⟨.create 0 [] 0, 0⟩,
-            restrictN cc.2.1 (entsOf (prefTree V.1 V.2 (x + 1)) cc.1)))) x &&
-        decide (∃ e, V.2[x]? = some e ∧ ∃ b, cc.2.1.Mem b ∧ e.op.Writes cc.1 b)) := by
-      apply List.filter_congr
-      intro x hx
-      have hxL : x < V.2.length := List.mem_range.1 hx
-      simp only [Function.comp, List.getElem?_eq_getElem hxL, Option.getD_some, Option.some.injEq]
-      by_cases h1 : S x <;> by_cases h2 : V.2[x].op.Writes cc.1 b <;> simp [h1, h2]
-      exact ⟨b, hb, h2⟩
-    rw [← hf]
-    cases (List.filter _ (List.range V.2.length)).getLast? with
-    | none => simp [namesOf, restrictN_lookup _ _ _ hb, entsOf_lookup]
-    | some x => simp [restrictN_lookup _ _ _ hb, entsOf_lookup]
-
 /-! ## A sequential region's crash keeps a prefix -/
 
 /-- **A region whose calls are sequential**: each of its entries began after every earlier entry of

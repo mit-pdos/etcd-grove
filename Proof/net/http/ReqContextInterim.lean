@@ -1,0 +1,63 @@
+/-
+**A server request's context is a context** (lease timing S5 stage B, 2026-12-07, ledger; interim, a step
+axiom): `r.Context()` of a request net/http's server hands a handler returns a context Perennial's `context`
+models (`context.isContext`), beside `ReqContext_ok`'s `srvReqCtx`. First used by etcd's peer lease handler,
+which passes `r.Context()` to the server's `leaseRenewAsPrimary`/`leaseTimeToLiveAsPrimary`, whose specs take
+`context.isContext` of it (`leaseCtx false`). Interim: it goes once net/http's server context is modeled (the
+request's `ctx` field set by the server's `readRequest`) and `Request.Context` is proved over it.
+-/
+module
+
+public import Proof.net.http.ReqContext
+public import Perennial.Proof.context
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace http
+
+open Iris Iris.BI
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **`ctx` is a server request's context, and a context** (persistent): `srvReqCtx ctx` and
+`context.isContext ctx cd` at some description `cd`. -/
+def srvReqCtxOk (ctx : GoInterfaceOk) : IProp GF :=
+  iprop(srvReqCtx ctx ∗ ∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd)
+
+instance srvReqCtxOk_persistent (ctx : GoInterfaceOk) : Persistent (srvReqCtxOk (GF := GF) ctx) := by
+  unfold srvReqCtxOk; infer_instance
+
+/-- **`r.Context()` of a request the server handed a handler is a context** (`ReqContext_spec`'s step, its
+post `srvReqCtxOk`). Only of a server-handed request: `reqAt` carries `srvHanded r`, which only the serve
+boundary gives a handler (#90 D.1, 2026-12-08); never of a request the program allocated, whose context
+(`Background()`, a `WithContext` argument) the program chose. -/
+def ReqContextCtx_spec : Prop :=
+  ∀ (r : Loc) (R : HReq) (rd : GoInterface),
+    ⊢ {{ reqAt (GF := GF) r R rd }}
+        (App (Val (r @!! go.GoType.PointerType _root_.Perennial.net.http.Request.ty @!! go!"Context"))
+          (Val #()))
+      {{ (ctx : GoInterfaceOk), RET #(GoInterface.ok ctx); srvReqCtxOk ctx }}
+
+/-- `Request.Context`, interim (see the file header). Go (go1.27.3): `Context` returns `r.ctx` if non-`nil`,
+else `context.Background()` (`net/http/request.go:357-362`); for a request the server hands a handler, `r.ctx`
+is set by `conn.readRequest` (`server.go:1089`: `ctx, cancelCtx := context.WithCancel(ctx)`), a `*cancelCtx`
+child of the connection's context, itself a cancel child of value contexts over the server's `BaseContext`
+(`context.Background()` by default, `server.go:3427-3440`, `3472`): every one a context of the standard
+library, which Perennial's `context` model covers (`isContext`: `Deadline`, `Done`, `Err`, `Value` at
+`&cancelCtxKey`). Of a request the program allocated it would not be (a `WithContext` of the program's own
+context), hence `reqAt`'s `srvHanded r` (#90 D.1). -/
+axiom ReqContext_isContext_interim : ReqContextCtx_spec (GF := GF)
+
+end defs
+
+end http
+end EtcdGrove
+end Perennial

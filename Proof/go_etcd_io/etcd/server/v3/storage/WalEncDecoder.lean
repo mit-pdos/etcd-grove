@@ -330,10 +330,11 @@ def decFrame (bs : List w8) (off : Nat) : Option (List w8 × Nat) :=
       else some ((rest.drop 8).take (rb + pad), rb)
 
 /-- **`decodeRecord`'s `proto.Unmarshal` fails in the file `bs`** (decoder.go:125-130): the stop
-`s` it returns. -/
+`s` it returns. The codec's decoder fails on the same bytes (`C.decRec … = none`, since 2026-12-10,
+F12 (D1): `proto.UnmarshalWalRecord.spec`'s error arm), so the stop is `decRecStep`'s own. -/
 def RecFail (C : WalCodec) (last : Bool) (bs : List w8) (off : Nat) (s : WalStop) : Prop :=
   ∃ data rb, decFrame bs off = some (data, rb) ∧ UFail C (data.take rb) ∧
-    s = .badRec (isTorn last off data)
+    C.decRec (data.take rb) = none ∧ s = .badRec (isTorn last off data)
 
 /-- **`decodeRecord` on the decoder `(fs, off, c)` stops on a failed `proto.Unmarshal`**: the
 stop and the decoder's state after it (`goDecode`'s, but the `Unmarshal` failed): the files at
@@ -349,7 +350,7 @@ theorem goFail_badRec {C : WalCodec} {fs : List (List w8)} {off : Nat} {c : w32}
     {fs' : List (List w8)} {off' : Nat} {c' : w32} (h : GoFail C fs off c s fs' off' c') :
     ∃ t, s = .badRec t := by
   induction h with
-  | here h => obtain ⟨_, _, _, _, rfl⟩ := h; exact ⟨_, rfl⟩
+  | here h => obtain ⟨_, _, _, _, _, rfl⟩ := h; exact ⟨_, rfl⟩
   | next _ _ ih => exact ih
 
 /-- The frame `decRecStep` reads is `decFrame`'s. -/

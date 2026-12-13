@@ -134,7 +134,7 @@ theorem bootBackend_of_bootLeft
       -- (A6.2 of `auth-schema-srv`) the claim tokens
       backend.rbClaimToks γ P (fun _ => True) := by
   unfold backend.newPostK backend.newPostKM bootLeft
-  iintro ⟨#HnB, #HnSC, ⟨HnWb, Ho⟩, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+  iintro ⟨#HnB, #HnSC, ⟨HnWb, Ho⟩, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, -⟩
   icases (backend.bOpen_one_pool γ).1 $$ Ho with ⟨Ho, Hop, Hos⟩
   imod backend.rdToks_pool hT E γ P b $$ HnRd with ⟨HnPool, HnRA, HnRT⟩
   ihave ⟨HbkP, -⟩ := backend.bkRPool_intro γ P b $$ [$HnPool $Hop]
@@ -168,7 +168,9 @@ def bootNewPoolM [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : b
     backend.rbOwn γ (backend.rbData P D) ∗ backend.rdPool γ P b ∗ backend.rdTok γ P b ∗
     backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗
     backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗
-    backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ backend.rbNoClaim γ P membership.memberBkts)
+    backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ backend.rbNoClaim γ P membership.memberBkts ∗
+    -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the client's half of the open-value keys' flag
+    backend.okCl γ P D)
 
 /-- (B4-R R4 point 3, Q4, 2026-12-05, decided by etcd-grove-03 #50 7435969234: one source) **`bootNewPoolM` at the
 plain constructor's tag** (`none`: `isStopChansM … none` is `isStopChans`). Before Q4 its own body, the same text at
@@ -183,7 +185,7 @@ theorem bootNewPool_hvV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] 
     (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) :
     bootNewPool γ P W Pk K b D ⊢ bootNewPool γ P W Pk K b D ∗ backend.hvV γ (backend.hvWInit P D) := by
   unfold bootNewPool bootNewPoolM
-  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, Hfk, H13, H14⟩
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, Hfk, H13, H14, H15⟩
   icases backend.fkCl_hvV_keep γ P D $$ Hfk with ⟨Hfk, #Hv⟩
   iframe
   iexact Hv

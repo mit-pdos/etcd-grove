@@ -161,7 +161,7 @@ theorem akAuthFixed_barrier (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames)
   have hAst : kvAuth ρ.kv A = setupSt r := by
     rw [← admStates_getLastD ρ.kv A srvAuthSt0, hAeq, ← Hh.1, admStates_getLastD, Hh.2]
   ihave #Hst' : auth.authStateAt γa i (setupSt r) $$ []
-  · rw [← hAst]; unfold kvAuth kvFold; iexact Hst
+  · rw [← hAst, kvAuth_unmasked]; iexact Hst
   ihave #Hpub' := auth.authPubLb_le γa i HAi.2 $$ Hpub
   imodintro
   iexists i

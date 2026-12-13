@@ -80,7 +80,8 @@ def authnSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
 
 /-- **What the server's `Authenticate` answers `AuthServer.Authenticate`** (before `togRPCError`):
 the run's slot, the request's password field, and on `nil` a response, frozen (no unknown fields;
-#81 R-W D10), whose token was issued to `name`, the store having checked the password with auth on
+#81 R-W D10), whose token was issued to `name` at a positive index (`auth.tokIdxPos`, #84 part 2 authnPos A′), the
+store having checked the password with auth on
 (`passwordChecked … nil`, #84 part 2 (a3)); (#84 part 2 F1) on an error, which one (`authnErrIs`) and
 that `ErrAuthNotEnabled` comes only with auth off (`auth.notEnabled`). -/
 def authnAns (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames) (r : Loc)
@@ -89,7 +90,7 @@ def authnAns (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNam
     (∃ pw' : GoString, structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ pw') ∗
     (⌜err = GoInterface.nil⌝ -∗ ∃ c : EtcdPb.AuthenticateRespC,
       EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name ∗
-      ∃ rev : w64, auth.passwordChecked (.on γa) name rev GoInterface.nil) ∗
+      ⌜auth.tokIdxPos c.token⌝ ∗ ∃ rev : w64, auth.passwordChecked (.on γa) name rev GoInterface.nil) ∗
     (⌜err = GoInterface.nil⌝ ∨ (authnErrIs err ∗ auth.notEnabled (.on γa) err)))
 
 /-- **etcd's `Authenticate`, as the service runs it, with auth on at `γa`, at the call's metadata**
@@ -102,7 +103,7 @@ clause at its description, which a handler owes only at `handlerDescs` (`handler
 (#84 part 2 F1) `authNotEnabledDesc` is: the gRPC error has it only if the server's error was
 `ErrAuthNotEnabled` (`v3rpc.authNotEnabled_of_grpcErrOut`), which says auth was off
 (`auth.notEnabled`). -/
-theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (ast : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -111,13 +112,13 @@ theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasEx
         structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
         authnStoreOk E.authMode (GoInterface.ok ast) E.RD ⊢
       grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"Authenticate")
-        (authnSlot s E γr) (etcdAuthenticateSpecMd γa) := by
+        (authnSlot s E γr) (etcdAuthenticateSpecPMd γa) := by
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #Hrdv, #HNR, #Hast, #Hauthn⟩
   unfold grpcHandlerOwnOkMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hpw, Hspec⟩ HΨ
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, -, Hspec⟩
-  iunfold etcdAuthenticateSpecMd, etcdAuthenticateSpecWMd at Hspec
+  iunfold etcdAuthenticateSpecPMd, etcdAuthenticateSpecWPMd at Hspec
   icases Hspec with ⟨#HΨe, Hspec⟩
   simp only [pbAuthenticateRequest]
   icases Hr with ⟨%Hrn, #HN⟩
@@ -142,7 +143,7 @@ theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasEx
     iapply HΨ'
     iframe HaE
     iunfold authEntryOut
-    icases Hout with (⟨%He, ⟨%v, Hv, %Hvu, #Ht⟩, Hpc⟩ | ⟨%Hre, #HnE, #Hae⟩)
+    icases Hout with (⟨%He, ⟨%v, Hv, %Hvu, #Ht, %Htip⟩, Hpc⟩ | ⟨%Hre, #HnE, #Hae⟩)
     · subst He
       ileft
       isplitr
@@ -156,7 +157,7 @@ theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasEx
       · iintro -
         iexists v
         iframe Hv Ht Hpc
-        ipureintro; exact Hvu
+        ipureintro; exact ⟨Hvu, Htip⟩
       ileft; ipureintro; rfl
     · obtain ⟨rfl, Hne⟩ := Hre
       iright
@@ -214,12 +215,13 @@ theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasEx
     icases Ha with ⟨Hs, -, Hok, -⟩
     iframe Hs
     iintro -
-    ihave ⟨%v, #Hv, %Hvu, #Ht, Hpc⟩ := Hok $$ %rfl
+    ihave ⟨%v, #Hv, %Hvu, #Ht, %Htip, Hpc⟩ := Hok $$ %rfl
     iexists v.token
     simp only [pbAuthenticateResponse]
     isplitl []
     · iexists v; iframe Hv; ipureintro; exact ⟨rfl, Hvu⟩
     iapply Hspec $$ %v.token Ht Hpc
+    ipureintro; exact Htip
   · -- (#84 part 2 F1) the error's description: `authNotEnabledDesc` only with auth off
     iunfold authnAns at Ha
     icases Ha with ⟨Hs, -, -, #Hae⟩
@@ -244,6 +246,23 @@ theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasEx
     iframe Hed HSe Hs
     iintro %He
     exact absurd He Hre.2
+
+/-- **etcd's `Authenticate`, as the service runs it, at the call's metadata** (`etcdAuthenticateSpecMd`):
+`etcd_authenticateHandlerOkMdP`'s, the caller's continuation ignoring the token's index (`etcdAuthenticateSpecWMd_P`). -/
+theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (ast : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗
+        □ (|==> idCred ρ.ids 1) ∗
+        structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
+        authnStoreOk E.authMode (GoInterface.ok ast) E.RD ⊢
+      grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"Authenticate")
+        (authnSlot s E γr) (etcdAuthenticateSpecMd γa) := by
+  iintro H
+  ihave #Hh := etcd_authenticateHandlerOkMdP p s E ρ γr γa hγa ast $$ H
+  iapply (v3rpc.grpcHandlerOwnOkMd_spec_mono _ (authnSlot s E γr) (etcdAuthenticateSpecMd γa)
+      (etcdAuthenticateSpecPMd γa) (fun md m Φ Ψe => etcdAuthenticateSpecWMd_P γa md m Φ Ψe)) $$ Hh
 
 /-- **etcd's `Authenticate`, as the service runs it, with auth on at `γa`** (`grpcHandlerOwnOk` at the plain
 `etcdAuthenticateSpec`; C1's A5): `etcd_authenticateHandlerOkMd`'s, at the plain spec, every error's `Ψe` given

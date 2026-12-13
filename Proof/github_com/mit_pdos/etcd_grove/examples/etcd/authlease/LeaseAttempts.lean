@@ -38,9 +38,11 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
           (|={⊤}=> akTokSeen γa who tok) -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ∗
-      □ (∀ id : w64, clientOpAuOn (srvTLSId s) E ρ conn c (.leaseGrant id ttl) (Q id)) ⊢
+      □ (∀ id : w64, clientOpAuOn (srvTLSId s) E ρ conn c (.leaseGrant id ttl) (Q id)) ∗
+      -- (#90, ledger 2026-12-08) with auth off, the client's lease right (vacuous with auth on)
+      □ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv) ⊢
     □ ▷ attemptPre conn c (etcdLeaseGrantSpecOn (srvTLSId s) E ρ γl) (ttl, W64 0) Φ := by
-  iintro ⟨#Htok, #Hn, #Hno, #Hau⟩
+  iintro ⟨#Htok, #Hn, #Hno, #Hau, #Hright⟩
   imodintro
   inext
   unfold attemptPre
@@ -52,15 +54,21 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
   · ipureintro; rfl
   iexists n
   iframe Hn
+  cases hon : E.authOn
+  · ihave #Hr := Hright $$ %rfl
+    iexists (fun _ _ => iprop(□ True))
+    isplitr
+    · iapply leaseGrantPermitM_false_of_right $$ Hr
+    iintro %m %_ #_ _ _ #Hck
+    ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
+    iapply Hno $$ %_ %_ %m Hs Hck
   iexists Q
   isplitr
-  · cases hon : E.authOn
-    · iapply leaseGrantPermitM_false
-    · simp only [leaseGrantPermitM]
-      iintro %id
-      ihave Hau1 := Hau $$ %id
-      ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ (Q id) $$ Hmd Hau1
-      iapply kvOpAuOn_leaseGrant $$ H
+  · simp only [leaseGrantPermitM]
+    iintro %id
+    ihave Hau1 := Hau $$ %id
+    ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ (Q id) $$ Hmd Hau1
+    iapply kvOpAuOn_leaseGrant $$ H
   iintro %m %_ #_ _ _ #Hck
   ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %m Hs Hck
@@ -71,9 +79,12 @@ theorem revoke_attempt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc
     auth.authPubLbM E.authMode n ∗ □ clientOpAuOn (srvTLSId s) E ρ conn c (.leaseRevoke id) Q ∗
       □ (∀ (md : GrpcMd) (m : LeaseRevokeRespM), clientAttemptMd conn c md -∗
           v3rpc.leaseRevokeResT E.authOn (srvTLSId s) E ρ (auth.mdTokenOf md) id Q -∗
-          leaseCheckFrom (srvTLSId s) E (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗ Φ m) ⊢
+          leaseCheckFrom (srvTLSId s) E (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗ Φ m) ∗
+      -- (#90, ledger 2026-12-08, the guarded right) with auth off, the client's own update of the revocation
+      -- (vacuous with auth on)
+      □ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) ⊢
     □ ▷ attemptPre conn c (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) id Φ := by
-  iintro ⟨#Hn, #Hau, #HΦ⟩
+  iintro ⟨#Hn, #Hau, #HΦ, #Hright⟩
   imodintro
   inext
   unfold attemptPre
@@ -83,13 +94,21 @@ theorem revoke_attempt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc
   · iintro !> %_; itrivial
   iexists n
   iframe Hn
+  cases hon : E.authOn
+  · ihave #Hr := Hright $$ %rfl
+    iexists Q
+    isplitr
+    · simp only [leaseRevokePermitM]
+      iexact Hr
+    iintro %m #_ - #Hck
+    iapply HΦ $$ %md %m Hmd [] Hck
+    iunfold v3rpc.leaseRevokeResT
+    iintro %h; cases h
   iexists Q
   isplitr
-  · cases hon : E.authOn
-    · iapply leaseRevokePermitM_false
-    · simp only [leaseRevokePermitM]
-      ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
-      iapply kvOpAuOn_leaseRevoke $$ H
+  · simp only [leaseRevokePermitM]
+    ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
+    iapply kvOpAuOn_leaseRevoke $$ H
   iintro %m #_ Hres #Hck
   iapply HΦ $$ %md %m Hmd Hres Hck
 
@@ -101,9 +120,12 @@ theorem revoke_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
           (|={⊤}=> akTokSeen γa who tok) -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ∗
-      □ clientOpAuOn (srvTLSId s) E ρ conn c (.leaseRevoke id) Q ⊢
+      □ clientOpAuOn (srvTLSId s) E ρ conn c (.leaseRevoke id) Q ∗
+      -- (#90, ledger 2026-12-08, the guarded right) with auth off, the client's own update of the revocation
+      -- (vacuous with auth on)
+      □ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) ⊢
     □ ▷ attemptPre conn c (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) id Φ := by
-  iintro ⟨#Htok, #Hn, #Hno, #Hau⟩
+  iintro ⟨#Htok, #Hn, #Hno, #Hau, #Hright⟩
   imodintro
   inext
   unfold attemptPre
@@ -113,13 +135,20 @@ theorem revoke_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
   · iintro !> %_; itrivial
   iexists n
   iframe Hn
+  cases hon : E.authOn
+  · ihave #Hr := Hright $$ %rfl
+    iexists Q
+    isplitr
+    · simp only [leaseRevokePermitM]
+      iexact Hr
+    iintro %m #_ - #Hck
+    ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
+    iapply Hno $$ %_ %_ %m Hs Hck
   iexists Q
   isplitr
-  · cases hon : E.authOn
-    · iapply leaseRevokePermitM_false
-    · simp only [leaseRevokePermitM]
-      ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
-      iapply kvOpAuOn_leaseRevoke $$ H
+  · simp only [leaseRevokePermitM]
+    ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
+    iapply kvOpAuOn_leaseRevoke $$ H
   iintro %m #_ - #Hck
   ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %m Hs Hck

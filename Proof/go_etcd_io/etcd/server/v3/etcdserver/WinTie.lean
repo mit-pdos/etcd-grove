@@ -933,7 +933,7 @@ theorem tie_law (Fr : Prop) (hFr : ¬ Fr) (γl : GName) (γs : KVSNames) (γt : 
   iunfold winTieInv at Ht
   iunfold winTieBody at Ht
   iunfold lease.lessorRdInv at Hl
-  icases Hl with ⟨%γr, #Hpr, #Hinv⟩
+  icases Hl with ⟨%γr, #Hpr, #Hinv, -⟩
   iinv Ht with ⟨%ws, %tl, %tp, %tw, %anc, >Hwt', >Hgw, >Hts, >Htw, >Han, >#Htf, >#Haf, >%Hok⟩ Hclose'
   ihave %Htw := mono_list_auth_lb_valid γt.t 1 tw tw0 $$ Htw Htw0
   ihave %Han := mono_list_auth_lb_valid γt.a 1 anc anc0 $$ Han Han0

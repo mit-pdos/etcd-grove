@@ -65,6 +65,9 @@ theorem grantPut.wp_proof [HasExt reflectExt]
     as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -, #Hgout, -⟩
   (try wp_auto)
   -- `g, err := cli.Lease.Grant(ctx, grantTTL)`
+  -- (#90, ledger 2026-12-08) the off lease right, vacuous: auth is on
+  ihave #Hvac : iprop(□ (⌜E.authOn = false⌝ → kvLeaseRight (ρ).kv)) $$ []
+  · iintro !> %h; rw [hon] at h; cases h
   wp_apply (client_lease_grant_on lp conn addr (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ) gctx none gcd n grantTTLv Qg)
     $$ [$Hlt] as %gr %gerr ⟨Hlt, Hg⟩
   · iframe #

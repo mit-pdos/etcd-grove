@@ -318,27 +318,27 @@ attribute [instance] Indices.TypeAssumptions.underlying
   Indices.TypeAssumptions.ptr_method_set
 
 class TypedIndexers.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (TypedIndexers.ty T) (TypedIndexers.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (TypedIndexers.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedIndexers.ty T)) []
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (TypedIndexers.ty «T#tp») (TypedIndexers.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (TypedIndexers.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedIndexers.ty «T#tp»)) []
 
 attribute [instance] TypedIndexers.TypeAssumptions.underlying
   TypedIndexers.TypeAssumptions.method_set
   TypedIndexers.TypeAssumptions.ptr_method_set
 
 class TypedIndexFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (TypedIndexFunc.ty T) (TypedIndexFunc.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (TypedIndexFunc.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedIndexFunc.ty T)) []
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (TypedIndexFunc.ty «T#tp») (TypedIndexFunc.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (TypedIndexFunc.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedIndexFunc.ty «T#tp»)) []
 
 attribute [instance] TypedIndexFunc.TypeAssumptions.underlying
   TypedIndexFunc.TypeAssumptions.method_set
   TypedIndexFunc.TypeAssumptions.ptr_method_set
 
 class TypedIndexer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (TypedIndexer.ty T) (TypedIndexer.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (TypedIndexer.ty T) [(go!"Add", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"AddIndexers", (some (go.signature.Signature [Indexers.ty] false [go.error]))), (go!"AddTypedIndexers", (some (go.signature.Signature [(TypedIndexers.ty T)] false [go.error]))), (go!"Bookmark", (some (go.signature.Signature [go.string] false []))), (go!"ByIndex", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.error]))), (go!"ByTypedIndex", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType T), go.error]))), (go!"Delete", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"Get", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.InterfaceType []), go.bool, go.error]))), (go!"GetByKey", (some (go.signature.Signature [go.string] false [(go.GoType.InterfaceType []), go.bool, go.error]))), (go!"GetIndexers", (some (go.signature.Signature [] false [Indexers.ty]))), (go!"Index", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.error]))), (go!"IndexKeys", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType go.string), go.error]))), (go!"LastStoreSyncResourceVersion", (some (go.signature.Signature [] false [go.string]))), (go!"List", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.InterfaceType []))]))), (go!"ListIndexFuncValues", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)]))), (go!"ListKeys", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"Replace", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.string] false [go.error]))), (go!"Resync", (some (go.signature.Signature [] false [go.error]))), (go!"TypedIndex", (some (go.signature.Signature [go.string, T] false [(go.GoType.SliceType T), go.error]))), (go!"Update", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])))]
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedIndexer.ty T)) []
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (TypedIndexer.ty «T#tp») (TypedIndexer.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (TypedIndexer.ty «T#tp») [(go!"Add", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"AddIndexers", (some (go.signature.Signature [Indexers.ty] false [go.error]))), (go!"AddTypedIndexers", (some (go.signature.Signature [(TypedIndexers.ty «T#tp»)] false [go.error]))), (go!"Bookmark", (some (go.signature.Signature [go.string] false []))), (go!"ByIndex", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.error]))), (go!"ByTypedIndex", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType «T#tp»), go.error]))), (go!"Delete", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))), (go!"Get", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.InterfaceType []), go.bool, go.error]))), (go!"GetByKey", (some (go.signature.Signature [go.string] false [(go.GoType.InterfaceType []), go.bool, go.error]))), (go!"GetIndexers", (some (go.signature.Signature [] false [Indexers.ty]))), (go!"Index", (some (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.error]))), (go!"IndexKeys", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType go.string), go.error]))), (go!"LastStoreSyncResourceVersion", (some (go.signature.Signature [] false [go.string]))), (go!"List", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.InterfaceType []))]))), (go!"ListIndexFuncValues", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)]))), (go!"ListKeys", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"Replace", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.string] false [go.error]))), (go!"Resync", (some (go.signature.Signature [] false [go.error]))), (go!"TypedIndex", (some (go.signature.Signature [go.string, «T#tp»] false [(go.GoType.SliceType «T#tp»), go.error]))), (go!"Update", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])))]
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (TypedIndexer.ty «T#tp»)) []
 
 attribute [instance] TypedIndexer.TypeAssumptions.underlying
   TypedIndexer.TypeAssumptions.method_set

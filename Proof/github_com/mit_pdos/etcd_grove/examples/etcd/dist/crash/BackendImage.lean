@@ -69,7 +69,11 @@ def bkImg (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : Da
       (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
         (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
           imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkTermRow A D⌝ ∗
+      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
+      -- (claim tie A3 G2(a), 2026-12-08) the stored claim is its log's (beside `imageRestAt`)
+      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A) ∧
+      bkTermRow A D⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m)
 
@@ -106,7 +110,7 @@ theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
     bkImgAny (GF := GF) γ ρ D ⊢ False := by
   unfold bkImgAny bkImg
   iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
-  obtain ⟨-, hr, -, -⟩ := h
+  obtain ⟨-, hr, -, -, -⟩ := h
   have hs := restModel_isSome ρ.rd.kv.c0 γ.boot (ρ.rd.raft.pre ++ A) go!"members"
     (by simp [restBoot, restBootBk, (by decide : go!"members_removed" ≠ go!"members"),
       (by decide : go!"cluster" ≠ go!"members")])
@@ -265,13 +269,13 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hfh, ⟨%c, Hrow, Hauth⟩, -⟩, Hwf, Hdg,
     Hinv, Hpre, Hreg⟩
   obtain ⟨hS, hb, hag, hrf⟩ := hp
-  obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
+  obtain ⟨hi1, hi2, hi3, hcl, hi4⟩ := hi
   ihave #Hpair := bkTermRow_pair ⟨k.γ, [], W64 0⟩ A D i rfl rfl hi1 hi4 $$ HA
   isplitl [Hvac]; · iexact Hvac
   isplitl [HrS]; · iexact HrS
   isplitr; · ipureintro; exact ⟨rfl, hc0⟩
   isplitr; · iapply e1; iexact HA
-  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
+  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3, hcl⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
   isplitr; · iexact Hconf

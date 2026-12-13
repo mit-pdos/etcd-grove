@@ -8,7 +8,7 @@ bbolt's `fdatasync` of its file over its shares (`bMeta`, `bBytes`), in either m
 * `wp_bFdatasyncP`: `syscall.Fdatasync` of the file outside a crash invariant, `syscall.Fdatasync.spec`
   with bbolt's update (the ranges `R`, `bCovOk`) turned into the syscall's (one run, or none).
 * `wp_bFdatasyncCrash`: inside one, the local crash spec moving the value from `a` to `a'`
-  (`syscall.Fdatasync.specCrashILARC`, committing the file's create entry), its mask made of the
+  (`syscall.Fdatasync.specCrashILAR`), its mask made of the
   ranges `R`, which cover every byte that may not be durable. On success the ranges durable.
 -/
 module
@@ -280,21 +280,21 @@ but for `os.File.Fd`): `syscall.Fdatasync.spec` at the coverage `cv`, bbolt's up
 else the one run of `R` (`bRanges_single_none`). -/
 theorem wp_bFdatasyncP (hSync : syscall.Fdatasync.spec (GF := GF) (hG := hG))
     (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
-    (cv : SyncCov) (xo : Option Nat) (E : CoPset) (P : IProp GF) (Q : Bool → IProp GF)
+    (cv : SyncCov) (E : CoPset) (P : IProp GF) (Q : Bool → IProp GF)
     (hc : p.cs = none) (hd : d.ino = p.ino) (hE : ↑osN ⊆ E) :
-    {{ osInv (GF := GF) ∗ osCreatedAtO (GF := GF) p.ino xo ∗ osFd fd dq d ∗ bWShare p a m bs ∗ P ∗
+    {{ osInv (GF := GF) ∗ osFd fd dq d ∗ bWShare p a m bs ∗ P ∗
         (P ={⊤, E}=∗ ∃ R : List (Nat × List ByteG),
           ⌜bCovOk p cv m R ∧ syncPrem (GF := GF) p a a' m bs R⌝ ∗ bRanges p R ∗
           ∀ ok : Bool, bRanges p (if ok = true ∧ cv ≠ .noBytes then rDur R else R) ={E, ⊤}=∗ Q ok) }}
       (App (Val (@! syscall.Fdatasync)) (Val #fd))
     {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗
-        ((⌜e = 0⌝ ∗ Q true ∗ osCommittedO (GF := GF) xo ∗
+        ((⌜e = 0⌝ ∗ Q true ∗
             ∃ c, bWShare p a' (m.syncedBy cv c) (bs.map (fun x => durB x.1))) ∨
          (⌜e ≠ 0 ∧ ¬ FsNoErr⌝ ∗ Q false ∗ bWShare p a m bs)) }} := by
   simp only [bWShare, hc]
-  iintro %Φ ⟨#Hos, #Hcr, Hfd, Hm, HP, Hacc⟩ HΦ
+  iintro %Φ ⟨#Hos, Hfd, Hm, HP, Hacc⟩ HΦ
   rw [← hd]
-  iapply (hSync fd dq d m cv xo E (iprop(P ∗ (P ={⊤, E}=∗ ∃ R : List (Nat × List ByteG),
+  iapply (hSync fd dq d m cv E (iprop(P ∗ (P ={⊤, E}=∗ ∃ R : List (Nat × List ByteG),
           ⌜bCovOk p cv m R ∧ syncPrem (GF := GF) p a a' m bs R⌝ ∗ bRanges p R ∗
           ∀ ok : Bool, bRanges p (if ok = true ∧ cv ≠ .noBytes then rDur R else R) ={E, ⊤}=∗ Q ok)))
       Q hE) $$ [Hfd Hm HP Hacc]
@@ -335,9 +335,9 @@ theorem wp_bFdatasyncP (hSync : syscall.Fdatasync.spec (GF := GF) (hG := hG))
   iapply HΦ $$ %e
   iframe Hfd
   rw [hd]
-  icases Hr with (⟨%he, HQ, HC, %c, Hm⟩ | ⟨%he, HQ, Hm⟩)
+  icases Hr with (⟨%he, HQ, %c, Hm⟩ | ⟨%he, HQ, Hm⟩)
   · ileft
-    iframe HQ HC
+    iframe HQ
     isplitr
     · ipureintro; exact he
     iexists c; iexact Hm
@@ -346,28 +346,27 @@ theorem wp_bFdatasyncP (hSync : syscall.Fdatasync.spec (GF := GF) (hG := hG))
     ipureintro; exact ⟨he.1, fun h => he.2.2 h.on⟩
 
 variable [syscall.Assumptions] in
-/-- **`syscall.Fdatasync` of bbolt's file in crash mode, committing the file's create entry** (#88
-ask 2; `fdatasync.spec`'s crash mode, but for `os.File.Fd`): `syscall.Fdatasync.specCrashILARC`, the
+/-- **`syscall.Fdatasync` of bbolt's file in crash mode** (#88 ask 2; `fdatasync.spec`'s crash mode,
+but for `os.File.Fd`): `syscall.Fdatasync.specCrashILAR`, the
 value moving from `a` to `a'`, its mask made of the ranges `R`, the obligation from the premise
-(`syncPrem`) and `BDur a s` (the invariant's, under the share's `FsNoErr`), with `osCreatedAtO p.ino
-xo`; on success also `osCommittedO xo`. -/
-theorem wp_bFdatasyncCrash (hSA : syscall.Fdatasync.specCrashILARC (GF := GF) (hG := hG))
+(`syncPrem`) and `BDur a s` (the invariant's, under the share's `FsNoErr`). -/
+theorem wp_bFdatasyncCrash (hSA : syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG))
     (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
-    (R : List (Nat × List ByteG)) (xo : Option Nat) (c : CsN) (hc : p.cs = some c) (hd : d.ino = p.ino)
+    (R : List (Nat × List ByteG)) (c : CsN) (hc : p.cs = some c) (hd : d.ino = p.ino)
     (hns : bNsOk p)
     (hpr : syncPrem (GF := GF) p a a' m bs R) :
-    {{ osInv (GF := GF) ∗ bCsInv p ∗ osCreatedAtO (GF := GF) p.ino xo ∗ osFd fd dq d ∗ bWShare p a m bs ∗
+    {{ osInv (GF := GF) ∗ bCsInv p ∗ osFd fd dq d ∗ bWShare p a m bs ∗
         bRanges p R }}
       (App (Val (@! syscall.Fdatasync)) (Val #fd))
     {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗
         ((⌜e = 0⌝ ∗ ∃ (m' : OsMeta) (R' : List (Nat × List ByteG)),
-            bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗ osCommittedO (GF := GF) xo ∗
+            bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗
             ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ RSame R R' ∧
               (p.cs ≠ none ∨ plainCov R m → m' = m.synced ∧ R' = rDur R)⌝) ∨
          (⌜e ≠ 0 ∧ ¬ FsNoErr⌝ ∗ bWShare p a m bs ∗ bRanges p R)) }} := by
   obtain ⟨hdisj, hin, hcov, hBD, hRR⟩ := hpr c hc
   simp only [bWShare, hc]
-  iintro %Φ ⟨#Hos, #Hinv, #Hcr, Hfd, ⟨Hown, Ha, %hfs⟩, HR⟩ HΦ
+  iintro %Φ ⟨#Hos, #Hinv, Hfd, ⟨Hown, Ha, %hfs⟩, HR⟩ HΦ
   ihave #Hci := bCsInv_some p c hc $$ Hinv
   imod csOwnILR_ok (bR c.cg) c.N p.ino c.g c.ga c.gc bCsOk ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
     $$ Hci Hown with ⟨Hown, %Hok⟩
@@ -389,14 +388,14 @@ theorem wp_bFdatasyncCrash (hSA : syscall.Fdatasync.specCrashILARC (GF := GF) (h
     rcases hcov b hb h1 h2 with h | h
     · left; exact rMask_true.2 h
     · right; exact h
-  iapply (hSA fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) a a' m bs (rMask R) xo hd (hns c hc) hcov'
+  iapply (hSA fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) a a' m bs (rMask R) hd (hns c hc) hcov'
     hok hRR) $$ [Hfd Hown HR]
   · iframe; iframe #
   inext
   iintro %e ⟨Hfd, Hr⟩
   iapply HΦ $$ %e
   iframe Hfd
-  icases Hr with (⟨%he, Hown, HR, HC⟩ | ⟨%he, -, -⟩)
+  icases Hr with (⟨%he, Hown, HR⟩ | ⟨%he, -, -⟩)
   rotate_left
   · exact absurd hfs he.2
   ileft
@@ -419,7 +418,7 @@ theorem wp_bFdatasyncCrash (hSA : syscall.Fdatasync.specCrashILARC (GF := GF) (h
   have hcs : csSynced m [] [] bs 0 0 = ⟨m.synced, bs.map (fun x => durB x.1), 0, 0, .idle⟩ := by
     simp [csSynced]
   rw [hcs, show m.synced.size = m.size from rfl]
-  iframe Hown Ha HC
+  iframe Hown Ha
   isplitr
   · ipureintro; exact hfs
   isplitl [HR HG]

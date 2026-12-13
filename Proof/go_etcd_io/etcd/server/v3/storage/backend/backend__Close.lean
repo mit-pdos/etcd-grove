@@ -99,7 +99,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     subst hi
     -- the update, through the commit invariant: the stopped backend's record, the token back
     ihave Hau : iprop(notCrashed -∗ AU <{ ∃∃ (Dl Dn : Data), ▷ bbolt.boltCrashRec γ.db i Dl Dn }> @ ⊤ \ ↑γ.db.ns, ∅
-        <{ ⌜Dn = C⌝ ∗ bbolt.fileHoldsMDurC i C, COMM notCrashed ∗ recClosed γ }>) $$ [Htok]
+        <{ ⌜Dn = C⌝ ∗ bbolt.fileHoldsMDurC i C, COMM notCrashed ∗ recClosedAt γ C }>) $$ [Htok]
     · iintro Hnc
       iauintro
       unfold atomic_acc
@@ -112,11 +112,12 @@ private theorem bbolt.kvGlue_DB__CloseK
       · iexfalso
         iapply recTok_recTokF γ
         iframe Htok Hct
-      icases Hb with (⟨%Dl, %Dn, Hrec, HK, >Htk2⟩ | ⟨>#Hrc, -⟩)
+      icases Hb with (⟨%Dl, %Dn, Hrec, HK, >Htk2⟩ | ⟨%Dc, >#Hra, -⟩)
       rotate_left
       · iexfalso
         iapply recTok_recClosed γ
-        iframe Htok Hrc
+        iframe Htok
+        iapply recClosed_of_at γ Dc $$ Hra
       isimp only [dbCrashKeep, onFs_some hfs] at Hrec
       iapply fupd_mask_intro Std.LawfulSet.empty_subset
       iintro Hcl
@@ -144,7 +145,7 @@ private theorem bbolt.kvGlue_DB__CloseK
         iintro ⟨%hD, Hf⟩
         subst hD
         imod Hcl with -
-        imod recTok_close γ $$ [$Htok $Htk2] with #Hrc
+        imod recTok_closeAt γ Dn $$ [$Htok $Htk2] with #Hrc
         imod Hclose $$ [HK Hf] with -
         · inext
           ileft
@@ -152,14 +153,15 @@ private theorem bbolt.kvGlue_DB__CloseK
           iright
           iframe Hst
           iright
+          iexists Dn
           iframe Hrc
           ileft
-          iexists Dl, Dn
+          iexists Dl
           isimp only [dbFileDurC, onFs_some hfs]
           iframe Hf HK
         imodintro
         iframe Hnc Hrc
-    have h' := h (bbolt.CloseHold.inv true iprop(recClosed γ)) db γ.db i C
+    have h' := h (bbolt.CloseHold.inv true iprop(recClosedAt γ C)) db γ.db i C
     simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, bbolt.ncAU] at h'
     wp_apply h' $$ [$Hdb $Hino $Hst $Hcl $Hau] as %err Hres
     icases Hres with (⟨%He, Hrc⟩ | %Hbad)

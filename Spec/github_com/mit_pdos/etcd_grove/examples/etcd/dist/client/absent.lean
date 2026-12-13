@@ -42,7 +42,7 @@ abbrev absent.spec : Prop :=
   opSizeOk (opGetModel k []) →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      levelTok 0 ∗ userCli root addr V cfg ∗ membersAt (Gg := hG.goose_globalGS) [addr] Γ ∗
+      levelTok 0 ∗ userCli root addr V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [addr] Γ ∗
       srvReqLogLb γR L₀ ∗
       □ (⌜Q = fun _ => iprop(True)⌝ ∨
         AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅

@@ -13,13 +13,14 @@ not fail (`FsNoErr`: `Open.spec`'s premise at the holder `.inv`, which the top-l
 `etcdapiFsSem`); the bounds `Open.spec` needs (`ThreadBoundLe GF (2 ^ 30 - 1)`, `ReceiptBoundLe GF (2 ^ 63)`).
 
 Post: `True`. `Server` returns only if the address is not valid (`WellFormed`), if `Open` fails (then
-`¬ PathFits (d.Dir/db)`: `FsNoErr` refutes its other error) or if `Listen` fails (whose error is not
+`¬ PathFits (d.Dir/db)`: `FsNoErr` refutes its other error), if the directory's sync after it fails (`syncDir`,
+which makes `Open`'s create durable, 2026-12-09: then `¬ PathFits d.Dir`) or if `Listen` fails (whose error is not
 constrained by `net.Listen.specProto`); its serving loop never returns. What the spec claims is safety: no
 panic, no stuck step, in every generation, and the server's invariant kept for the crash.
 
 The proof's steps (W3d): `Open` at the holder `.inv (some ½) ½ _` over `srvOpenAU.law` (the boot phase
-becomes `opening`, then `live` once `Open` returns its half of the committed data; that step needs the name's
-durability, the B11 ask), `Listen`, and each accepted connection forked to `server.serve` (its own thread
+becomes `opening`, then `live` once `Open` returns its half of the committed data and `syncDir(d.Dir)` has made
+the name durable), `Listen`, and each accepted connection forked to `server.serve` (its own thread
 token; `s.mu`'s reader slots at level 0, the database at level 1, a snapshot's at 2, B10; `3 ≤ threadBound GF`: level 2 exists (#88 7454063464), which the top level discharges).
 -/
 module

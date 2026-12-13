@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 theorem lease.lessor.Attach.wp_proof : lease.lessor.Attach.spec (GF := GF) (hG := hG) := by
   intro lp γl id items xs dq L0 I0 w
-  wp_start as ⟨#Hinv, Hown, %Hws, %HidL, %Hxs0, %Hshort, Hxs⟩
+  wp_start as ⟨#Hinv, Hown, %Hws, %HidL, %Hxs0, %Hcost, %Hrb, Hxs⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -133,7 +133,7 @@ theorem lease.lessor.Attach.wp_proof : lease.lessor.Attach.spec (GF := GF) (hG :
       (fun _ _ => CoPset.mem_full) Hlastl (fun hT => tieSub_items M I _ Tl hT)
       (fun hok hh hS => setsOk_items Hlastl hok hh HMl hS (itemsFor_attach I id S ys)
         (fun id' hne it => attach_other I id id' ys Hxs0 hne it)
-        (fun h => itemKeysShort_insertAll I ys id h Hshort))
+        (fun _ => ⟨Hcost, Nat.lt_of_lt_of_le Hcost Hrb⟩))
       (fun _ => histMono_snoc Hlastl (fun _ h => by subst hCM; exact h))
       (histOnce_items Hlastl)
       (fun x hx => by
@@ -183,7 +183,7 @@ theorem lease.lessor.Attach.wp_proof : lease.lessor.Attach.spec (GF := GF) (hG :
     · ipureintro; exact hIL'
     isplitr
     · ipureintro
-      exact itemKeysShort_insertAll I ys id HIS Hshort
+      exact ⟨Hcost, Nat.lt_of_lt_of_le Hcost Hrb⟩
     isplitl [Hcs He Hsm' HSm']
     · iapply Hcs $$ %(insertAll I ys id) [] He
       · ipureintro

@@ -31,6 +31,7 @@ theorem etcdserverpb._Auth_RoleGrantPermission_Handler.wp_proof :
     etcdserverpb._Auth_RoleGrantPermission_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd etcdserverpb._Auth_RoleGrantPermission_Handler etcdserverpb.AuthServer.ty
     etcdserverpb.AuthRoleGrantPermissionRequest.ty etcdserverpb.AuthRoleGrantPermissionResponse.ty go!"RoleGrantPermission" go!"/etcdserverpb.Auth/RoleGrantPermission"
+    (by decide)
 
 end proof
 

@@ -40,7 +40,7 @@ theorem os.File.Truncate.wp_specRepTail (Mr : WalMarshal)
   iintro %Φ ⟨#Harea, Hw⟩ HΦ
   unfold walTailPO
   icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, %t, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
-  obtain ⟨hmsz, ⟨⟨hlen, hmaps, hlo, hhi⟩, hnz, hpv, hTk⟩, hsz62, hfd⟩ := hp
+  obtain ⟨hmsz, ⟨⟨hlen, hmaps, hlo, hhi⟩, hnz, hpv, hTk, hNH, hNHt⟩, hsz62, hfd⟩ := hp
   have hwr : tg ≤ m.size := by omega
   have hT : (W64 (tg : Int)).toNat = tg := by word
   have hI : 0 ≤ (W64 (tg : Int)).toInt := by word
@@ -66,7 +66,8 @@ theorem os.File.Truncate.wp_specRepTail (Mr : WalMarshal)
     · exact .inl h
     · exact .inr ⟨b, x, h1, h2, by rw [List.getElem?_take, if_pos h2]; exact h3, h4⟩
   have hTie : RepTieP Mr bt H md cuts o0 tg (bs.take tg) :=
-    ⟨by simp only [List.length_take]; omega, hnz', fun h => hTk (by rw [hS]; exact hTA h)⟩
+    ⟨by simp only [List.length_take]; omega, hnz', fun h => hTk (by
+      rw [hS]; exact (hTA h).resolve_right (by rw [← hS]; exact hNH))⟩
   ihave #Hsup : os.truncSup (repTie (W := W) Mr dir γ k bt t H md cuts o0 i tg (bs.take tg)) i
       (W64 (tg : Int)).toNat (RepP o0 tg m.size) $$ []
   · rw [hT]
@@ -104,7 +105,7 @@ theorem os.File.Truncate.wp_specRepTail (Mr : WalMarshal)
     · ipureintro
       refine ⟨rfl, ⟨⟨by simp only [List.length_take, OsMeta.withTc_size, Perennial.os.rsPost_size']; omega,
         by simp [rsPost, hmaps], ?_, ?_⟩,
-        by simp only [OsMeta.withTc_size, Perennial.os.rsPost_size']; omega, hpv⟩, by omega, hfd⟩
+        by simp only [OsMeta.withTc_size, Perennial.os.rsPost_size']; omega, hpv, hNHt⟩, by omega, hfd⟩
       · simp only [OsMeta.withTc_lo, OsMeta.withTc_size, Perennial.os.rsPost_size', rsPost, announce_lo]
         omega
       · simp only [OsMeta.withTc_hi, OsMeta.withTc_size, Perennial.os.rsPost_size', rsPost, announce_hi]

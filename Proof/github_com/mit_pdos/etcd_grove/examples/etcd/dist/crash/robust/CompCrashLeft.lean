@@ -59,7 +59,6 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist)
     (c : Perennial.EtcdGrove.Robust.DataN) (cl : Perennial.EtcdGrove.Robust.DataCl GF)
     (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh) (hph : ph.preMove = true)
-    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) c g)
     (hcR : c.R = h.R) (hne : c.dd ≠ h.r) (hr : (h.r, h.jr) ∈ h.R) (hia : WalFs.InArea h.r h.dir go!"wal")
     (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
     (hfit : ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
@@ -77,7 +76,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       £ 1 -∗ £ 1 -∗ £ 1 -∗
       dataH (hG := ⟨G, atCtx L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtx L⟩) c cl g d ph -∗
-      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) g ph ={⊤}=∗
+      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) c g ph ={⊤}=∗
       ∃ (W' : WalFs.WalGS GF) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
         ⌜W'.roots = h.R⌝ ∗ Out W' ∗
         ⌜Perennial.EtcdGrove.Robust.dataAbsCrashP ph d d'⌝ ∗
@@ -181,7 +180,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
       subst h1'
       exact (List.mem_erase_of_ne hmJ).2 hb2
     imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' _ c cl g d hA1 hfs hV2 hwfc hcov hlk
-        hsd hfit hDf hgap $$ Hrest Hcr Hshc Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
+        hsd hfit hDf $$ Hrest Hcr Hshc Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
       with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, #Htie, Hrest⟩
     imodintro
     iexists W', d', born, D2 ++ (D' ++ [])
@@ -222,7 +221,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
       have hjm : jm' ∈ V'.now := (hwf.2.2.1 jd' go!"member" _ h1').2 jm' (by simp [Fs.Node.dirIno])
       exact crashK.mem_bootRest_desc hwf hr hd hjne (.step _ _ _ .refl h1') hjm
     imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' _ c cl g d hA1 hfs hV2 hwfc hcov hlk
-        hsd hfit hDf hgap $$ Hrest Hcr Hshc Hc1 Hc2 Hc3 Hall Hkept Hsn HH Hb Hun
+        hsd hfit hDf $$ Hrest Hcr Hshc Hc1 Hc2 Hc3 Hall Hkept Hsn HH Hb Hun
       with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, -, Hrest⟩
     imodintro
     iexists W', d', born, D2 ++ (D' ++ [])
@@ -253,7 +252,6 @@ theorem compCrash_dataLeftM (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist)
     (c : Perennial.EtcdGrove.Robust.DataN) (cl : Perennial.EtcdGrove.Robust.DataCl GF)
     (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh) (hph : ph ≠ .first ∧ ph ≠ .opened)
-    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) c g)
     (hcR : c.R = h.R) (hne : c.dd ≠ h.r) (hr : (h.r, h.jr) ∈ h.R) (hia : WalFs.InArea h.r h.dir go!"wal")
     (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
     (hfit : ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
@@ -271,7 +269,7 @@ theorem compCrash_dataLeftM (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       £ 1 -∗ £ 1 -∗ £ 1 -∗
       dataH (hG := ⟨G, atCtx L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtx L⟩) c cl g d ph -∗
-      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) g ph ={⊤}=∗
+      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) c g ph ={⊤}=∗
       ∃ (W' : WalFs.WalGS GF) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
         ⌜W'.roots = h.R⌝ ∗ Out W' ∗
         ⌜Perennial.EtcdGrove.Robust.dataAbsCrashP ph d d'⌝ ∗
@@ -397,7 +395,7 @@ theorem compCrash_dataLeftM (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
     subst h1'
     exact (List.mem_erase_of_ne hmJ).2 hb2
   imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' _ c cl g d hA1 hfs hV2 hwfc hcov hlk
-      hsd hfit hDf hgap $$ Hrest Hcr Hshc Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
+      hsd hfit hDf $$ Hrest Hcr Hshc Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
     with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, #Htie, Hrest⟩
   imodintro
   iexists W', d', born, D2 ++ (D' ++ [])

@@ -228,7 +228,9 @@ theorem Member.wp_proof
     -- (2026-11-25; until then the members' premise `bootPremise`) the interim axiom on `bootstrap` at
     -- `etcd_safe`'s shape
     (wp_bootstrap_dist : ∀ [π : Net.NetProtoGS] [MemStorReg GF],
-      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG)) :
+      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
+    -- (#85 fsCtx, 2026-12-10) the program's file-extension instances with `FsNoErrAll` (`bootstrap.specDist`'s premise)
+    (hFsCtx : bootFs.fsCtx.law (GF := GF)) :
     Member.spec (GF := GF) (hG := hG) := by
   intro π TB RB S5 peers clients ps ctxs boot i peersSl clientsSl Hfips Hblf Hbgo Hi64 HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
@@ -279,7 +281,7 @@ theorem Member.wp_proof
   iunfold memberShareK at Hshare
   icases Hshare with ⟨%Hsh, Hmss⟩
   obtain ⟨Hcok, Hand, Haok⟩ := Hsh
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, -, hcau⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, -, hcau, hlt⟩ := Hcok
   have hcm := cms_getD peers clients i pi ci hpi hci
   iunfold etcd_dist.memberStartShare at Hmss
   isimp only [hcm] at Hmss
@@ -328,7 +330,7 @@ theorem Member.wp_proof
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨Nat.le_trans TB.threadBound_le (by decide)⟩
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Nat.le_trans RB.receiptBound_le (by decide)⟩
   obtain ⟨Hidr, HU⟩ := Hbgo ⟨nameOf i, pi, ci⟩ (memberIdOf pi) (zip_mem_of hmi hidi)
-  ihave #Hbp := etcd_dist.bootPremiseDist_of_specDist wp_bootstrap_dist (2 ^ 28) ps
+  ihave #Hbp := etcd_dist.bootPremiseDist_of_specDist wp_bootstrap_dist hFsCtx (2 ^ 28) ps
       (LogEntry.toEntries boot 0) ctxs (etcd_putgetN.dirN (membersOf peers clients) (idsOf peers)) token
       (nameOf i) (urlsN (membersOf peers clients) ⟨nameOf i, pi, ci⟩) (memberIdOf pi) Hfips Hidr HU
       ⟨boot, Hblf.boot, rfl⟩ $$ Pesrv
@@ -348,13 +350,17 @@ theorem Member.wp_proof
     iexact Hpaf
   -- the member's `memberBoot`, from its slice
   have γm : mvcc.api.MvccName := Classical.choice hne.1
+  -- (#90 pg13) the slice's registration right, for `memberBoot`'s carried wand
+  iunfold etcd_dist.memberSliceOf at Hsl
+  icases Hsl with ⟨Hsl, Hspr⟩
+  ihave Hspr := etcdstart.spWand_intro (memberIdOf pi) (lease.Mode.none = .revocable) $$ Hspr
   imod (etcdstart.memberBoot_of_slice c.γ ps ctxs (LogEntry.toEntries boot 0) (c.reg (memberIdOf pi))
       c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx (memberIdOf pi)).slog)
       (memberIdOf pi) γm (c.idx (memberIdOf pi)) (c.cok (memberIdOf pi)) (c.rev (memberIdOf pi))
       (xsOf ((cmsOf (membersOf peers clients) (idsOf peers)).map (·.id)) c.idx
         (idPfxOf (W16 (uint.Z (memberIdOf pi)))))
       Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs .none lease.runCfg_none hklg (fun h => nomatch h)
-      hpo rfl hns) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+      hpo rfl hns {} hlt) $$ Hmarsh Hcf Hsl Hspr with ⟨%ρ, %Hρ, Hmb⟩
   have Hcg : kvCongr ρ.rd.kv c.view.kv := Hρ.2.2.2.2.2
   -- the initial cluster's map
   irename i => Hiv

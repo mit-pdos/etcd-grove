@@ -1,6 +1,6 @@
 /-
-Proof of `Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/NewHandler.lean`: `&leaseHandler{l, waitch}`,
-read-only from then on. Lean-first; #85 (2026-12-04).
+Proof of `Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/NewHandler.lean`: `&leaseHandler{waitch, renew,
+timeToLive}`, read-only from then on. Lean-first; #85 (2026-12-04); lease timing S5 (2026-12-06).
 -/
 module
 
@@ -25,18 +25,16 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 
 theorem leasehttp.NewHandler.wp_proof : leasehttp.NewHandler.spec (GF := GF) (hG := hG) := by
-  intro lp γl wc
-  wp_start as ⟨#Hinv, #Hpool, #Hwc, %Hb⟩
+  intro X wc rf tf
+  wp_start as ⟨#Hwc, #Hrf, #Htf⟩
   wp_auto
   wp_alloc hp as Hh
   ipersist Hh
   wp_auto
   iapply HΦ
   iunfold leasehttp.leaseHandlerOk
-  iexists _, lp
+  iexists _
   iframe #
-  ipureintro
-  exact ⟨rfl, Hb⟩
 
 end proof
 

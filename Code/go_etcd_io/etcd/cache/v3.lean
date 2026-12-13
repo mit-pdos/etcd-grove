@@ -101,23 +101,23 @@ noncomputable def ready.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] ready.ty
 
-noncomputable def ringBuffer.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.etcd.io/etcd/cache/v3.ringBuffer" [T])
+noncomputable def ringBuffer.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/cache/v3.ringBuffer" [«T#tp»])
 
 attribute [irreducible] ringBuffer.ty
 
-noncomputable def entry.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.etcd.io/etcd/cache/v3.entry" [T])
+noncomputable def entry.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/cache/v3.entry" [«T#tp»])
 
 attribute [irreducible] entry.ty
 
-noncomputable def RevisionOf.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.etcd.io/etcd/cache/v3.RevisionOf" [T])
+noncomputable def RevisionOf.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/cache/v3.RevisionOf" [«T#tp»])
 
 attribute [irreducible] RevisionOf.ty
 
-noncomputable def IterFunc.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.etcd.io/etcd/cache/v3.IterFunc" [T])
+noncomputable def IterFunc.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/cache/v3.IterFunc" [«T#tp»])
 
 attribute [irreducible] IterFunc.ty
 
@@ -3973,65 +3973,65 @@ noncomputable def ready.waitForState.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
 /-- go: ringbuffer.go:35:6 -/
-noncomputable def newRingBuffer.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def newRingBuffer.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "capacity"
   (Lam "revisionOf"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (ringBuffer.ty T))))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "revisionOf" (App (Val (GoInstruction (GoAlloc (RevisionOf.ty T)))) (Var "revisionOf"))
+  (Let "revisionOf" (App (Val (GoInstruction (GoAlloc (RevisionOf.ty «T#tp»)))) (Var "revisionOf"))
   (Let "capacity" (App (Val (GoInstruction (GoAlloc go.int))) (Var "capacity"))
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc (ringBuffer.ty T)))) (Let "$v0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType (entry.ty T))]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "capacity")))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad (RevisionOf.ty T)))) (Var "revisionOf"))
-  (App (Val (GoInstruction (CompositeLiteral (ringBuffer.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"buffer")) (ElementExpression (go.GoType.SliceType (entry.ty T)) (Var "$v0"))), (KeyedElement (some (KeyField go!"revisionOf")) (ElementExpression (RevisionOf.ty T) (Var "$v1")))])))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc (ringBuffer.ty «T#tp»)))) (Let "$v0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "capacity")))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (RevisionOf.ty «T#tp»)))) (Var "revisionOf"))
+  (App (Val (GoInstruction (CompositeLiteral (ringBuffer.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"buffer")) (ElementExpression (go.GoType.SliceType (entry.ty «T#tp»)) (Var "$v0"))), (KeyedElement (some (KeyField go!"revisionOf")) (ElementExpression (RevisionOf.ty «T#tp») (Var "$v1")))])))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (ringBuffer.ty T))))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "$res0"))))))
 
 /-- go: ringbuffer.go:43:25 -/
-noncomputable def ringBuffer.Append.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.Append.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "item"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
-  (Let "item" (App (Val (GoInstruction (GoAlloc T))) (Var "item"))
-  (Let "$r0" (Let "$v0" (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "item"))
-  (App (App (Val (GoInstruction (GoLoad (RevisionOf.ty T)))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"revisionOf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Var "$a0")))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad T))) (Var "item"))
-  (App (Val (GoInstruction (CompositeLiteral (entry.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"revision")) (ElementExpression go.int64 (Var "$v0"))), (KeyedElement (some (KeyField go!"item")) (ElementExpression T (Var "$v1")))]))))
-  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty T)))) (App (Val (GoInstruction (GoZeroVal (entry.ty T)))) (Val #())))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
+  (Let "item" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "item"))
+  (Let "$r0" (Let "$v0" (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
+  (App (App (Val (GoInstruction (GoLoad (RevisionOf.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"revisionOf"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Var "$a0")))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "item"))
+  (App (Val (GoInstruction (CompositeLiteral (entry.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"revision")) (ElementExpression go.int64 (Var "$v0"))), (KeyedElement (some (KeyField go!"item")) (ElementExpression «T#tp» (Var "$v1")))]))))
+  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (entry.ty T)))) (Var "entry"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (entry.ty «T#tp»)))) (Var "entry"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 1)))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty T))]))) (Val #())) (Var "$a0")))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 1)))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (Var "$a0")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty T))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))))) (Var "$r0"))))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"full"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Val #()))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 1)))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty T))]))) (Val #())) (Var "$a0")))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty «T#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))))) (Var "$r0"))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"full"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Val #()))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 1)))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (Var "$a0")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$r0")))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$r0")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 1)))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 1)))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (Var "entry") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "entry") (Var "$r0"))))))))))
   (Val #()))))
 
 /-- go: ringbuffer.go:54:25 -/
-noncomputable def ringBuffer.full.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.full.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty T))]))) (Val #())) (Var "$a0")))))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (Var "$a0")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -4042,33 +4042,33 @@ noncomputable def ringBuffer.full.impl [GooseExts] [GoGlobalContext] (T : go.GoT
 /-- AscendGreaterOrEqual iterates through entries in ascending order starting from the first entry with revision >= pivot.
 
     go: ringbuffer.go:59:25 -/
-noncomputable def ringBuffer.AscendGreaterOrEqual.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.AscendGreaterOrEqual.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "pivot"
   (Lam "iter"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
-  (Let "iter" (App (Val (GoInstruction (GoAlloc (IterFunc.ty T)))) (Var "iter"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
+  (Let "iter" (App (Val (GoInstruction (GoAlloc (IterFunc.ty «T#tp»)))) (Var "iter"))
   (Let "pivot" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "pivot"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "pivot"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"findFirstIndexGreaterOrEqual"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"findFirstIndexGreaterOrEqual"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0")))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
-  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))))))) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))))))) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0")))
-  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty T)))) (App (Val (GoInstruction (GoZeroVal (entry.ty T)))) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0")))
+  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"revision"))) (Var "entry")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"item"))) (Var "entry")))
-  (App (App (App (Val (GoInstruction (GoLoad (IterFunc.ty T)))) (Var "iter")) (Var "$a0")) (Var "$a1")))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"revision"))) (Var "entry")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"item"))) (Var "entry")))
+  (App (App (App (Val (GoInstruction (GoLoad (IterFunc.ty «T#tp»)))) (Var "iter")) (Var "$a0")) (Var "$a1")))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (Var "entry") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "entry") (Var "$r0")))))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
@@ -4079,33 +4079,33 @@ noncomputable def ringBuffer.AscendGreaterOrEqual.impl [GooseExts] [GoGlobalCont
 /-- AscendLessThan iterates in ascending order over entries with revision < pivot.
 
     go: ringbuffer.go:69:25 -/
-noncomputable def ringBuffer.AscendLessThan.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.AscendLessThan.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "pivot"
   (Lam "iter"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
-  (Let "iter" (App (Val (GoInstruction (GoAlloc (IterFunc.ty T)))) (Var "iter"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
+  (Let "iter" (App (Val (GoInstruction (GoAlloc (IterFunc.ty «T#tp»)))) (Var "iter"))
   (Let "pivot" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "pivot"))
   (Let "$r0" (Val #(W64 0))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "pivot"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"findFirstIndexGreaterOrEqual"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0"))))))) (Lam BAnon
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"findFirstIndexGreaterOrEqual"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0"))))))) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0")))
-  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty T)))) (App (Val (GoInstruction (GoZeroVal (entry.ty T)))) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0")))
+  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"revision"))) (Var "entry")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"item"))) (Var "entry")))
-  (App (App (App (Val (GoInstruction (GoLoad (IterFunc.ty T)))) (Var "iter")) (Var "$a0")) (Var "$a1")))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"revision"))) (Var "entry")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"item"))) (Var "entry")))
+  (App (App (App (Val (GoInstruction (GoLoad (IterFunc.ty «T#tp»)))) (Var "iter")) (Var "$a0")) (Var "$a1")))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (Var "entry") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "entry") (Var "$r0")))))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
@@ -4116,33 +4116,33 @@ noncomputable def ringBuffer.AscendLessThan.impl [GooseExts] [GoGlobalContext] (
 /-- DescendGreaterThan iterates in descending order over entries with revision > pivot.
 
     go: ringbuffer.go:79:25 -/
-noncomputable def ringBuffer.DescendGreaterThan.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.DescendGreaterThan.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "pivot"
   (Lam "iter"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
-  (Let "iter" (App (Val (GoInstruction (GoAlloc (IterFunc.ty T)))) (Var "iter"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
+  (Let "iter" (App (Val (GoInstruction (GoAlloc (IterFunc.ty «T#tp»)))) (Var "iter"))
   (Let "pivot" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "pivot"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 1))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 1))))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "pivot"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"findLastIndexLessOrEqual"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0"))))))) (Lam BAnon
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"findLastIndexLessOrEqual"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0"))))))) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0")))
-  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty T)))) (App (Val (GoInstruction (GoZeroVal (entry.ty T)))) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0")))
+  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"revision"))) (Var "entry")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"item"))) (Var "entry")))
-  (App (App (App (Val (GoInstruction (GoLoad (IterFunc.ty T)))) (Var "iter")) (Var "$a0")) (Var "$a1")))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"revision"))) (Var "entry")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"item"))) (Var "entry")))
+  (App (App (App (Val (GoInstruction (GoLoad (IterFunc.ty «T#tp»)))) (Var "iter")) (Var "$a0")) (Var "$a1")))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (Var "entry") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "entry") (Var "$r0")))))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
@@ -4153,33 +4153,33 @@ noncomputable def ringBuffer.DescendGreaterThan.impl [GooseExts] [GoGlobalContex
 /-- DescendLessOrEqual iterates in descending order over entries with revision <= pivot.
 
     go: ringbuffer.go:89:25 -/
-noncomputable def ringBuffer.DescendLessOrEqual.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.DescendLessOrEqual.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "pivot"
   (Lam "iter"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
-  (Let "iter" (App (Val (GoInstruction (GoAlloc (IterFunc.ty T)))) (Var "iter"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
+  (Let "iter" (App (Val (GoInstruction (GoAlloc (IterFunc.ty «T#tp»)))) (Var "iter"))
   (Let "pivot" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "pivot"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "pivot"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"findLastIndexLessOrEqual"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"findLastIndexLessOrEqual"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0")))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 0)))))) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0")))
-  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty T)))) (App (Val (GoInstruction (GoZeroVal (entry.ty T)))) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0")))
+  (Let "entry" (App (Val (GoInstruction (GoAlloc (entry.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"revision"))) (Var "entry")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"item"))) (Var "entry")))
-  (App (App (App (Val (GoInstruction (GoLoad (IterFunc.ty T)))) (Var "iter")) (Var "$a0")) (Var "$a1")))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"revision"))) (Var "entry")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"item"))) (Var "entry")))
+  (App (App (App (Val (GoInstruction (GoLoad (IterFunc.ty «T#tp»)))) (Var "iter")) (Var "$a0")) (Var "$a1")))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (Var "entry") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "entry") (Var "$r0")))))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
@@ -4190,19 +4190,19 @@ noncomputable def ringBuffer.DescendLessOrEqual.impl [GooseExts] [GoGlobalContex
 /-- PeekLatest returns the most recently-appended revision (or 0 if empty).
 
     go: ringbuffer.go:99:25 -/
-noncomputable def ringBuffer.PeekLatest.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.PeekLatest.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 1)))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty T))]))) (Val #())) (Var "$a0"))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty T))]))) (Val #())) (Var "$a0")))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 1)))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (Var "$a0"))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (Var "$a0")))))
   (Let "idx" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"revision"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty T))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "idx"))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"revision"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty «T#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "idx"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -4210,7 +4210,7 @@ noncomputable def ringBuffer.PeekLatest.impl [GooseExts] [GoGlobalContext] (T : 
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "idx") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 0)))))
   (Let "$r0" (Val #(W64 0))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -4224,20 +4224,20 @@ noncomputable def ringBuffer.PeekLatest.impl [GooseExts] [GoGlobalContext] (T : 
 /-- PeekOldest returns the oldest revision currently stored (or 0 if empty).
 
     go: ringbuffer.go:108:25 -/
-noncomputable def ringBuffer.PeekOldest.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.PeekOldest.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"revision"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty T))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"revision"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty «T#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 0)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 0)))))
   (Let "$r0" (Val #(W64 0))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -4249,29 +4249,29 @@ noncomputable def ringBuffer.PeekOldest.impl [GooseExts] [GoGlobalContext] (T : 
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
 
 /-- go: ringbuffer.go:115:25 -/
-noncomputable def ringBuffer.RebaseHistory.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.RebaseHistory.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam BAnon
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
-  (Let "$l0" (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))
-  (Let "$l1" (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))
-  (Let "$l2" (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"head"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))
+  (Let "$l1" (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))
+  (Let "$l2" (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))
   (Let "$r0" (Val #(W64 0))
   (Let "$r1" (Val #(W64 0))
   (Let "$r2" (Val #(W64 0))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val (slice.forRange (entry.ty T))) (Var "$range"))
+  (App (App (Val (slice.forRange (entry.ty «T#tp»))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (entry.ty T)))) (LiteralValue []))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (entry.ty «T#tp»)))) (LiteralValue []))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty T))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty «T#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key"))))))))))))
   (App (Val doExecute)
@@ -4283,16 +4283,16 @@ noncomputable def ringBuffer.RebaseHistory.impl [GooseExts] [GoGlobalContext] (T
   (Val #()))))
 
 /-- go: ringbuffer.go:122:25 -/
-noncomputable def ringBuffer.moduloIndex.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.moduloIndex.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "index"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
   (Let "index" (App (Val (GoInstruction (GoAlloc go.int))) (Var "index"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "index")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty T))]))) (Val #())) (Var "$a0"))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty T))]))) (Val #())) (Var "$a0")))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "index")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (Var "$a0"))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «T#tp»))]))) (Val #())) (Var "$a0")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -4301,32 +4301,32 @@ noncomputable def ringBuffer.moduloIndex.impl [GooseExts] [GoGlobalContext] (T :
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
 /-- go: ringbuffer.go:126:25 -/
-noncomputable def ringBuffer.«at».impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.«at».impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "logicalIndex"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (entry.ty T)))) (App (Val (GoInstruction (GoZeroVal (entry.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (entry.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
   (Let "logicalIndex" (App (Val (GoInstruction (GoAlloc go.int))) (Var "logicalIndex"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (entry.ty T)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty T))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty T))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "logicalIndex"))))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"moduloIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0"))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (entry.ty «T#tp»)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (entry.ty «T#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «T#tp»))))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "logicalIndex"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"moduloIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad (entry.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (entry.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- go: ringbuffer.go:130:25 -/
-noncomputable def ringBuffer.findFirstIndexGreaterOrEqual.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.findFirstIndexGreaterOrEqual.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "pivot"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
   (Let "pivot" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "pivot"))
   (Let "$r0" (Val #(W64 0))
-  (Let "$r1" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 1))))
+  (Let "$r1" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 1))))
   (Let "right" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Let "left" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4344,10 +4344,10 @@ noncomputable def ringBuffer.findFirstIndexGreaterOrEqual.impl [GooseExts] [GoGl
   (Let "mid" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "mid"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0")))
-  (Let "ent" (App (Val (GoInstruction (GoAlloc (entry.ty T)))) (App (Val (GoInstruction (GoZeroVal (entry.ty T)))) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0")))
+  (Let "ent" (App (Val (GoInstruction (GoAlloc (entry.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"revision"))) (Var "ent"))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "pivot")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"revision"))) (Var "ent"))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "pivot")))))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "mid")) (Val #(W64 1))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "right") (Var "$r0")))))
@@ -4355,7 +4355,7 @@ noncomputable def ringBuffer.findFirstIndexGreaterOrEqual.impl [GooseExts] [GoGl
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "left") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (Var "ent") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "ent") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "mid") (Var "$r0")))))))))
   (Lam BAnon
@@ -4367,15 +4367,15 @@ noncomputable def ringBuffer.findFirstIndexGreaterOrEqual.impl [GooseExts] [GoGl
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
 /-- go: ringbuffer.go:148:25 -/
-noncomputable def ringBuffer.findLastIndexLessOrEqual.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def ringBuffer.findLastIndexLessOrEqual.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "pivot"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))
   (Let "pivot" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "pivot"))
   (Let "$r0" (Val #(W64 0))
-  (Let "$r1" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty T) go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r")))) (Val #(W64 1))))
+  (Let "$r1" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef (ringBuffer.ty «T#tp») go!"size"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r")))) (Val #(W64 1))))
   (Let "right" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Let "left" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4393,10 +4393,10 @@ noncomputable def ringBuffer.findLastIndexLessOrEqual.impl [GooseExts] [GoGlobal
   (Let "mid" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "mid"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty T)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty T))))) (Var "r"))) (Var "$a0")))
-  (Let "ent" (App (Val (GoInstruction (GoAlloc (entry.ty T)))) (App (Val (GoInstruction (GoZeroVal (entry.ty T)))) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"at"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (ringBuffer.ty «T#tp»))))) (Var "r"))) (Var "$a0")))
+  (Let "ent" (App (Val (GoInstruction (GoAlloc (entry.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty T) go!"revision"))) (Var "ent"))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "pivot")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef (entry.ty «T#tp») go!"revision"))) (Var "ent"))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "pivot")))))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "mid")) (Val #(W64 1))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "left") (Var "$r0")))))
@@ -4404,7 +4404,7 @@ noncomputable def ringBuffer.findLastIndexLessOrEqual.impl [GooseExts] [GoGlobal
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "right") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty T)))) (Pair (Var "ent") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «T#tp»)))) (Pair (Var "ent") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "mid") (Var "$r0")))))))))
   (Lam BAnon
@@ -5811,76 +5811,76 @@ attribute [instance] Option.TypeAssumptions.underlying
   Option.TypeAssumptions.method_set
   Option.TypeAssumptions.ptr_method_set
 
-abbrev RevisionOf [GooseExts] (T : Type) : Type := GoFunc
+abbrev RevisionOf [GooseExts] («T#tp» : Type) : Type := GoFunc
 
-@[reducible] noncomputable def RevisionOf.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.FunctionType (go.signature.Signature [T] false [go.int64]))
+@[reducible] noncomputable def RevisionOf.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false [go.int64]))
 
 class RevisionOf.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (RevisionOf.ty T) (RevisionOf.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (RevisionOf.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (RevisionOf.ty T)) []
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (RevisionOf.ty «T#tp») (RevisionOf.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (RevisionOf.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (RevisionOf.ty «T#tp»)) []
 
 attribute [instance] RevisionOf.TypeAssumptions.underlying
   RevisionOf.TypeAssumptions.method_set
   RevisionOf.TypeAssumptions.ptr_method_set
 
-structure ringBuffer [GooseExts] (T : Type) where
+structure ringBuffer [GooseExts] («T#tp» : Type) where
   mk ::
   buffer' : GoSlice
   head' : w64
   tail' : w64
   size' : w64
-  revisionOf' : (RevisionOf T)
+  revisionOf' : (RevisionOf «T#tp»)
 
-noncomputable instance ringBuffer.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (ringBuffer T) :=
+noncomputable instance ringBuffer.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (ringBuffer «T#tp») :=
   ⟨ringBuffer.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def ringBuffer.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"buffer" (go.GoType.SliceType (entry.ty T))),
+@[reducible] noncomputable def ringBuffer.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"buffer" (go.GoType.SliceType (entry.ty «T#tp»))),
 (go.field_decl.FieldDecl go!"head" go.int),
 (go.field_decl.FieldDecl go!"tail" go.int),
 (go.field_decl.FieldDecl go!"size" go.int),
-(go.field_decl.FieldDecl go!"revisionOf" (RevisionOf.ty T))]
+(go.field_decl.FieldDecl go!"revisionOf" (RevisionOf.ty «T#tp»))]
 
-@[irreducible] noncomputable def ringBuffer.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (ringBuffer.fieldsUnsealed T)
+@[irreducible] noncomputable def ringBuffer.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (ringBuffer.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_ringBuffer [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (ringBuffer.fields T) (ringBuffer.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_ringBuffer [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (ringBuffer.fields «T#tp») (ringBuffer.fieldsUnsealed «T#tp») :=
   ⟨by unfold ringBuffer.fields; rfl⟩
 
-@[reducible] noncomputable def ringBuffer.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (ringBuffer.fields T))
+@[reducible] noncomputable def ringBuffer.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (ringBuffer.fields «T#tp»))
 
 class ringBuffer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (ringBuffer.underlying T) (ringBuffer T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (ringBuffer.ty T) (ringBuffer.underlying T)
-  get_buffer : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying T) go!"buffer") #x (Val #(x.buffer'))
-  set_buffer : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying T) go!"buffer") (PairV #x #y) (Val #(({ x with buffer' := y } : (ringBuffer T'))))
-  get_head : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying T) go!"head") #x (Val #(x.head'))
-  set_head : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying T) go!"head") (PairV #x #y) (Val #(({ x with head' := y } : (ringBuffer T'))))
-  get_tail : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying T) go!"tail") #x (Val #(x.tail'))
-  set_tail : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying T) go!"tail") (PairV #x #y) (Val #(({ x with tail' := y } : (ringBuffer T'))))
-  get_size : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying T) go!"size") #x (Val #(x.size'))
-  set_size : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying T) go!"size") (PairV #x #y) (Val #(({ x with size' := y } : (ringBuffer T'))))
-  get_revisionOf : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying T) go!"revisionOf") #x (Val #(x.revisionOf'))
-  set_revisionOf : ∀ (T : go.GoType) (T' : Type) (x : (ringBuffer T')) (y : (RevisionOf T')), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying T) go!"revisionOf") (PairV #x #y) (Val #(({ x with revisionOf' := y } : (ringBuffer T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (ringBuffer.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (ringBuffer.ty T)) [(go!"Append", (some (go.signature.Signature [T] false []))), (go!"AscendGreaterOrEqual", (some (go.signature.Signature [go.int64, (IterFunc.ty T)] false []))), (go!"AscendLessThan", (some (go.signature.Signature [go.int64, (IterFunc.ty T)] false []))), (go!"DescendGreaterThan", (some (go.signature.Signature [go.int64, (IterFunc.ty T)] false []))), (go!"DescendLessOrEqual", (some (go.signature.Signature [go.int64, (IterFunc.ty T)] false []))), (go!"PeekLatest", (some (go.signature.Signature [] false [go.int64]))), (go!"PeekOldest", (some (go.signature.Signature [] false [go.int64]))), (go!"RebaseHistory", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/cache/v3.at", (some (go.signature.Signature [go.int] false [(entry.ty T)]))), (go!"go.etcd.io/etcd/cache/v3.findFirstIndexGreaterOrEqual", (some (go.signature.Signature [go.int64] false [go.int]))), (go!"go.etcd.io/etcd/cache/v3.findLastIndexLessOrEqual", (some (go.signature.Signature [go.int64] false [go.int]))), (go!"go.etcd.io/etcd/cache/v3.full", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/cache/v3.moduloIndex", (some (go.signature.Signature [go.int] false [go.int])))]
-  ptr_Append_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"Append" (ringBuffer.Append.impl T)
-  ptr_AscendGreaterOrEqual_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"AscendGreaterOrEqual" (ringBuffer.AscendGreaterOrEqual.impl T)
-  ptr_AscendLessThan_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"AscendLessThan" (ringBuffer.AscendLessThan.impl T)
-  ptr_DescendGreaterThan_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"DescendGreaterThan" (ringBuffer.DescendGreaterThan.impl T)
-  ptr_DescendLessOrEqual_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"DescendLessOrEqual" (ringBuffer.DescendLessOrEqual.impl T)
-  ptr_PeekLatest_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"PeekLatest" (ringBuffer.PeekLatest.impl T)
-  ptr_PeekOldest_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"PeekOldest" (ringBuffer.PeekOldest.impl T)
-  ptr_RebaseHistory_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"RebaseHistory" (ringBuffer.RebaseHistory.impl T)
-  ptr_at_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"at" (ringBuffer.«at».impl T)
-  ptr_findFirstIndexGreaterOrEqual_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"findFirstIndexGreaterOrEqual" (ringBuffer.findFirstIndexGreaterOrEqual.impl T)
-  ptr_findLastIndexLessOrEqual_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"findLastIndexLessOrEqual" (ringBuffer.findLastIndexLessOrEqual.impl T)
-  ptr_full_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"full" (ringBuffer.full.impl T)
-  ptr_moduloIndex_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty T)) go!"moduloIndex" (ringBuffer.moduloIndex.impl T)
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (ringBuffer.underlying «T#tp») (ringBuffer «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (ringBuffer.ty «T#tp») (ringBuffer.underlying «T#tp»)
+  get_buffer : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying «T#tp») go!"buffer") #x (Val #(x.buffer'))
+  set_buffer : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying «T#tp») go!"buffer") (PairV #x #y) (Val #(({ x with buffer' := y } : (ringBuffer «T#tp'»))))
+  get_head : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying «T#tp») go!"head") #x (Val #(x.head'))
+  set_head : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying «T#tp») go!"head") (PairV #x #y) (Val #(({ x with head' := y } : (ringBuffer «T#tp'»))))
+  get_tail : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying «T#tp») go!"tail") #x (Val #(x.tail'))
+  set_tail : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying «T#tp») go!"tail") (PairV #x #y) (Val #(({ x with tail' := y } : (ringBuffer «T#tp'»))))
+  get_size : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying «T#tp») go!"size") #x (Val #(x.size'))
+  set_size : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying «T#tp») go!"size") (PairV #x #y) (Val #(({ x with size' := y } : (ringBuffer «T#tp'»))))
+  get_revisionOf : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (ringBuffer.underlying «T#tp») go!"revisionOf") #x (Val #(x.revisionOf'))
+  set_revisionOf : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (ringBuffer «T#tp'»)) (y : (RevisionOf «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldSet (ringBuffer.underlying «T#tp») go!"revisionOf") (PairV #x #y) (Val #(({ x with revisionOf' := y } : (ringBuffer «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (ringBuffer.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (ringBuffer.ty «T#tp»)) [(go!"Append", (some (go.signature.Signature [«T#tp»] false []))), (go!"AscendGreaterOrEqual", (some (go.signature.Signature [go.int64, (IterFunc.ty «T#tp»)] false []))), (go!"AscendLessThan", (some (go.signature.Signature [go.int64, (IterFunc.ty «T#tp»)] false []))), (go!"DescendGreaterThan", (some (go.signature.Signature [go.int64, (IterFunc.ty «T#tp»)] false []))), (go!"DescendLessOrEqual", (some (go.signature.Signature [go.int64, (IterFunc.ty «T#tp»)] false []))), (go!"PeekLatest", (some (go.signature.Signature [] false [go.int64]))), (go!"PeekOldest", (some (go.signature.Signature [] false [go.int64]))), (go!"RebaseHistory", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/cache/v3.at", (some (go.signature.Signature [go.int] false [(entry.ty «T#tp»)]))), (go!"go.etcd.io/etcd/cache/v3.findFirstIndexGreaterOrEqual", (some (go.signature.Signature [go.int64] false [go.int]))), (go!"go.etcd.io/etcd/cache/v3.findLastIndexLessOrEqual", (some (go.signature.Signature [go.int64] false [go.int]))), (go!"go.etcd.io/etcd/cache/v3.full", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/cache/v3.moduloIndex", (some (go.signature.Signature [go.int] false [go.int])))]
+  ptr_Append_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"Append" (ringBuffer.Append.impl «T#tp»)
+  ptr_AscendGreaterOrEqual_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"AscendGreaterOrEqual" (ringBuffer.AscendGreaterOrEqual.impl «T#tp»)
+  ptr_AscendLessThan_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"AscendLessThan" (ringBuffer.AscendLessThan.impl «T#tp»)
+  ptr_DescendGreaterThan_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"DescendGreaterThan" (ringBuffer.DescendGreaterThan.impl «T#tp»)
+  ptr_DescendLessOrEqual_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"DescendLessOrEqual" (ringBuffer.DescendLessOrEqual.impl «T#tp»)
+  ptr_PeekLatest_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"PeekLatest" (ringBuffer.PeekLatest.impl «T#tp»)
+  ptr_PeekOldest_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"PeekOldest" (ringBuffer.PeekOldest.impl «T#tp»)
+  ptr_RebaseHistory_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"RebaseHistory" (ringBuffer.RebaseHistory.impl «T#tp»)
+  ptr_at_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"at" (ringBuffer.«at».impl «T#tp»)
+  ptr_findFirstIndexGreaterOrEqual_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"findFirstIndexGreaterOrEqual" (ringBuffer.findFirstIndexGreaterOrEqual.impl «T#tp»)
+  ptr_findLastIndexLessOrEqual_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"findLastIndexLessOrEqual" (ringBuffer.findLastIndexLessOrEqual.impl «T#tp»)
+  ptr_full_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"full" (ringBuffer.full.impl «T#tp»)
+  ptr_moduloIndex_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (ringBuffer.ty «T#tp»)) go!"moduloIndex" (ringBuffer.moduloIndex.impl «T#tp»)
 
 attribute [instance] ringBuffer.TypeAssumptions.type_repr
   ringBuffer.TypeAssumptions.underlying
@@ -6235,37 +6235,37 @@ attribute [instance] ready.TypeAssumptions.type_repr
   ready.TypeAssumptions.ptr_WaitReady_unfold
   ready.TypeAssumptions.ptr_waitForState_unfold
 
-structure entry [GooseExts] (T : Type) where
+structure entry [GooseExts] («T#tp» : Type) where
   mk ::
   revision' : w64
-  item' : T
+  item' : «T#tp»
 
-noncomputable instance entry.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (entry T) :=
+noncomputable instance entry.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (entry «T#tp») :=
   ⟨entry.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def entry.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
+@[reducible] noncomputable def entry.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"revision" go.int64),
-(go.field_decl.FieldDecl go!"item" T)]
+(go.field_decl.FieldDecl go!"item" «T#tp»)]
 
-@[irreducible] noncomputable def entry.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (entry.fieldsUnsealed T)
+@[irreducible] noncomputable def entry.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (entry.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_entry [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (entry.fields T) (entry.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_entry [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (entry.fields «T#tp») (entry.fieldsUnsealed «T#tp») :=
   ⟨by unfold entry.fields; rfl⟩
 
-@[reducible] noncomputable def entry.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (entry.fields T))
+@[reducible] noncomputable def entry.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (entry.fields «T#tp»))
 
 class entry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (entry.underlying T) (entry T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (entry.ty T) (entry.underlying T)
-  get_revision : ∀ (T : go.GoType) (T' : Type) (x : (entry T')), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying T) go!"revision") #x (Val #(x.revision'))
-  set_revision : ∀ (T : go.GoType) (T' : Type) (x : (entry T')) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying T) go!"revision") (PairV #x #y) (Val #(({ x with revision' := y } : (entry T'))))
-  get_item : ∀ (T : go.GoType) (T' : Type) (x : (entry T')), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying T) go!"item") #x (Val #(x.item'))
-  set_item : ∀ (T : go.GoType) (T' : Type) (x : (entry T')) (y : T'), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying T) go!"item") (PairV #x #y) (Val #(({ x with item' := y } : (entry T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (entry.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (entry.ty T)) []
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (entry.underlying «T#tp») (entry «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (entry.ty «T#tp») (entry.underlying «T#tp»)
+  get_revision : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (entry «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying «T#tp») go!"revision") #x (Val #(x.revision'))
+  set_revision : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (entry «T#tp'»)) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying «T#tp») go!"revision") (PairV #x #y) (Val #(({ x with revision' := y } : (entry «T#tp'»))))
+  get_item : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (entry «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying «T#tp») go!"item") #x (Val #(x.item'))
+  set_item : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (entry «T#tp'»)) (y : «T#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying «T#tp») go!"item") (PairV #x #y) (Val #(({ x with item' := y } : (entry «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (entry.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (entry.ty «T#tp»)) []
 
 attribute [instance] entry.TypeAssumptions.type_repr
   entry.TypeAssumptions.underlying
@@ -6276,15 +6276,15 @@ attribute [instance] entry.TypeAssumptions.type_repr
   entry.TypeAssumptions.method_set
   entry.TypeAssumptions.ptr_method_set
 
-abbrev IterFunc [GooseExts] (T : Type) : Type := GoFunc
+abbrev IterFunc [GooseExts] («T#tp» : Type) : Type := GoFunc
 
-@[reducible] noncomputable def IterFunc.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.FunctionType (go.signature.Signature [go.int64, T] false [go.bool]))
+@[reducible] noncomputable def IterFunc.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [go.int64, «T#tp»] false [go.bool]))
 
 class IterFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (IterFunc.ty T) (IterFunc.underlying T)
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (IterFunc.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (IterFunc.ty T)) []
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (IterFunc.ty «T#tp») (IterFunc.underlying «T#tp»)
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (IterFunc.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (IterFunc.ty «T#tp»)) []
 
 attribute [instance] IterFunc.TypeAssumptions.underlying
   IterFunc.TypeAssumptions.method_set
@@ -6551,7 +6551,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   KeyPredForRange_unfold : FuncUnfold KeyPredForRange [] KeyPredForRange.impl
   newConditionalProgressRequestor_unfold : FuncUnfold newConditionalProgressRequestor [] newConditionalProgressRequestor.impl
   newReady_unfold : FuncUnfold newReady [] newReady.impl
-  newRingBuffer_unfold : ∀ (T : go.GoType), FuncUnfold newRingBuffer [T] (newRingBuffer.impl T)
+  newRingBuffer_unfold : ∀ («T#tp» : go.GoType), FuncUnfold newRingBuffer [«T#tp»] (newRingBuffer.impl «T#tp»)
   newClonedSnapshot_unfold : FuncUnfold newClonedSnapshot [] newClonedSnapshot.impl
   isPrefixScan_unfold : FuncUnfold isPrefixScan [] isPrefixScan.impl
   probeItemFromKey_unfold : FuncUnfold probeItemFromKey [] probeItemFromKey.impl

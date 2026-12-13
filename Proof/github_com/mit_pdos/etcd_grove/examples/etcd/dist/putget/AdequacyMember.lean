@@ -19,7 +19,8 @@ allocated here as the machine's registry ghost state, `PromRegGS`, from `putget_
 slot `wal.bootRes` takes only its fresh areas, `memberAreasFresh`, from its machine's files), and the
 metric IDs' registration rights are allocated here (prom-registry).
 
-`ETCD_VERIFY` off (`EtcdVerifyOff`) is the statement's `HEnv`, passed in (`member_boot`'s `HEnv`).
+`ETCD_VERIFY` off (`EtcdVerifyOff`) is the statement's `HEnv`, passed in (`member_boot`'s `HEnv`); no HTTP proxy
+variable set (`noProxyEnv`) is its `HProxy`.
 That a valid address's peer URL `http://a` is plain (`host:port`) is proved (`etcd_dist.addrOk_plainPeerURL`).
 -/
 module
@@ -105,6 +106,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     (Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (Hfips : crypto.fips140.GodebugFips140Off)
     (σm : state) (Hm : MemberFiles σm)
     (HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σm.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HProxy : ∀ k ∈ etcd_dist.proxyEnvKeys, (extLocal Fs.fsExt σm.world).env k = go!"")
     [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS] (c : etcd_dist.ClusterNames) :
     DistBootWpST putgetThreads putgetSteps (bootMember peer client) σm
       (memberShareIf (GF := putgetGF) peer client c ctxs boot id) := by
@@ -132,6 +134,9 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     (github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.getIsPkgInit (GF := putgetGF)) $$ Hgs
   ihave #Hvoff : ⌜EtcdVerifyOff (GF := putgetGF)⌝ $$ []
   · ipureintro; exact etcdVerifyOff_of_env ((congrFun hE _).trans HEnv)
+  -- no HTTP proxy variable set (`noProxyEnv`): the statement's `HProxy`
+  ihave #Hnp : etcd_dist.noProxyEnv (hG := hG) $$ []
+  · iunfold etcd_dist.noProxyEnv; ipureintro; exact Fs.envAll_of (fun k hk => (congrFun hE k).trans (HProxy k hk))
   imod etcdNetFs_start σm Hm.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
@@ -155,7 +160,9 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   -- statement's named Iris premise `Hprem`)
   ihave #Hsrvpkg : isPkgInit (PROP := IProp putgetGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #Hpr := etcdstart.premises_holds name peer client (2 ^ 48 - 1) id ctxs boot (by decide) Hfips Hbg $$ Hsrvpkg
+  -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
+  have hCd : bootFs.fsCtx.law (GF := putgetGF) := ⟨_, backend.theFs_eq putgetGF (ne := etcdFsNoErr)⟩
+  ihave #Hpr := etcdstart.premises_holds name peer client (2 ^ 48 - 1) id ctxs boot (by decide) hCd Hfips Hbg $$ Hsrvpkg
   wp_apply (Member.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartServerAt
       (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof
       (AddrOk.wp_proof decimal.wp_proof) mvcc.api.mvccApi_names_nonempty_law_holds

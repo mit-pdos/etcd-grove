@@ -203,7 +203,7 @@ theorem walTailsRes_create (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
     (dir : GoString) (md : List w8) (lay : WalLay) (hd : s.wal !! dir = none)
     (h : ∀ g ∈ segsAll Ls, F' !! g.ino = F !! g.ino) (hLd : Ls !! dir = none) (hz0 : TailZ0 lay)
     (hF : ∀ i, F' !! i ≠ none → F !! i ≠ none) (hidle : TailIdle C Mr (walDurFresh md) lay)
-    (hnt : oldTgt lay = []) :
+    (hnt : oldTgt lay = []) (hpre : lay.pre = []) :
     walTailsRes (W := W) C Mr s Ls F ⊢
       walTailsRes (W := W) C Mr (createSt s dir md) (<[dir := lay]> Ls) F' := by
   unfold walTailsRes
@@ -221,12 +221,16 @@ theorem walTailsRes_create (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
   | none =>
   iexists T
   ihave HL := walLentRes_insert_new (W := W) T Ls dir lay hLd
-    (fun h => (h hTd).elim) (fun _ => hz0) hnt $$ HL
+    (fun h => (h hTd).elim) (fun _ => hz0) hnt (Or.inl hpre) $$ HL
   ihave HL := walLentRes_tt (W := W) (tornClean C Mr (createSt s dir md) (<[dir := lay]> Ls))
-    (tornIn_ne' (s' := createSt s dir md) (Ls' := <[dir := lay]> Ls)
+    (tornClean_ne' (s' := createSt s dir md) (Ls' := <[dir := lay]> Ls)
     (fun k hk => by unfold createSt; rw [GMap.lookup_insert_ne _ _ (Ne.symm hk)])
     (fun k hk => by rw [GMap.lookup_insert_ne _ _ (Ne.symm hk)])
-    (fun h => by obtain ⟨_, _, h1, _⟩ := h; rw [hd] at h1; cases h1)) (cleanZ_insert_new hLd) $$ HL
+    (fun k hk h => by
+      cases k
+      · obtain ⟨_, _, h1, _⟩ := h; rw [hd] at h1; cases h1
+      · obtain ⟨_, _, h1, _⟩ := h; rw [hd] at h1; cases h1
+      · exact hk rfl)) (cleanZ_insert_new hLd) $$ HL
   iframe Ha HL
   isplitr
   · ipureintro; exact Ho.insert_new hLd hF

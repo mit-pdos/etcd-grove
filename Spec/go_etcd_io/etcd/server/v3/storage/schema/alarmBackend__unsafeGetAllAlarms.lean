@@ -7,6 +7,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMember
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmSet
 
 @[expose] public section
 
@@ -26,14 +28,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`ab.unsafeGetAllAlarms(tx)` over the held shared read transaction**, at a readers' state `rv` whose
-alarm bucket is empty (`rvBkt`; the state well formed, `rv.2.Wf`, as every held one is, `rtHeld_wf`): no
-record, no error. Go: `tx.UnsafeForEach(Alarm, visitor)` walks the readers' entries of the bucket
-(`rtForEach`: exactly those of `rvBkt`, none), so the visitor (`proto.Unmarshal` of each key into a fresh
-`AlarmMember`, appended to `ms`) is never called, and `ms` stays nil. -/
+alarm bucket is the image of the alarm set `Sb` (`rvBkt … = alarmBk Sb`, `Sb` without duplicates; the state
+well formed, `rv.2.Wf`, as every held one is, `rtHeld_wf`): no error, and `ms` holding one owned
+`*AlarmMember` per pair of `Sb`, in some order (`ds.Perm Sb`), each decoded from its key
+(`alarmMemOwnC … (alarmMemOf x)`: member and type, no unknown fields). Go: `tx.UnsafeForEach(Alarm,
+visitor)` walks the readers' entries of the bucket (`rtForEach`: exactly those of `rvBkt`), the visitor
+`proto.Unmarshal`s each key into a fresh `AlarmMember` (the key is the encoding of its pair, so it decodes,
+`alarmMemDecodeC_enc`) and appends it to `ms`. (#89 step 4, 2026-12-10; until then: the bucket empty, `ms`
+nil.) -/
 abbrev schema.alarmBackend.unsafeGetAllAlarms.spec : Prop :=
   ∀ (abl : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be rt rtx : Loc)
-    (rv : backend.RView) (p : Qp),
-  P.has mvcc.alarmBI → backend.rvBkt P rv go!"alarm" = ∅ → rv.2.Wf →
+    (rv : backend.RView) (p : Qp) (Sb : AlarmSet),
+  P.has mvcc.alarmBI → backend.rvBkt P rv go!"alarm" = alarmBk Sb → Sb.Nodup → rv.2.Wf →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       backend.isBackend γ P W Pk be ∗ backend.bF go!"readTx" be ↦□ rt ∗ backend.rtHeldF γ P be rtx rv p }}
     (App (Val (abl @!! go.GoType.PointerType
@@ -41,7 +47,9 @@ abbrev schema.alarmBackend.unsafeGetAllAlarms.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty)
         #rt : GoInterface)))
   {{ (ms : GoSlice) (err : GoInterface), RET (PairV #ms #err); ⌜err = GoInterface.nil⌝ ∗
-      ms ↦* ([] : List Loc) ∗ backend.rtHeldF γ P be rtx rv p }}
+      (∃ (ps : List Loc) (ds : AlarmSet), ms ↦* ps ∗
+        ([∗list] l; x ∈ ps; ds, EtcdPb.alarmMemOwnC l (alarmMemOf x)) ∗ ⌜ds.Perm Sb⌝) ∗
+      backend.rtHeldF γ P be rtx rv p }}
 
 end spec
 

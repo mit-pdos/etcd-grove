@@ -17,6 +17,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderRetire
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevPool
 
 @[expose] public section
 
@@ -43,11 +44,29 @@ theorem mvccReaders_split.law_holds : mvccReaders_split.law (GF := GF) := by
   unfold mvccReaders
   exact ownToks_add m n _
 
+/-- (M6b-1) The `Rev` right is the `Rev` pool's (`revTokI`, persistent). -/
+theorem mvccRevTok_persistent.law_holds : mvccRevTok_persistent.law (GF := GF) := by
+  intro γ
+  unfold mvccRevTok
+  exact revTokI_persistent (GF := GF) _
+
+/-- (M6b-1) The lent flag is the API's whole ghost variable `revl` (`revLentI_excl`). -/
+theorem mvccRevLent_excl.law_holds : mvccRevLent_excl.law (GF := GF) := by
+  intro γ m m'
+  unfold mvccRevLent
+  exact revLentI_excl _ m m'
+
+/-- (M6b-1) The `Rev` pool built from its slots (`revTokI_of`: `threadPool.initL` at level `1`). -/
+theorem mvccRevTok_of.law_holds : mvccRevTok_of.law (GF := GF) := by
+  intro hT γ
+  unfold mvccRevLent mvccRevTok
+  exact revTokI_of (Nat.le_trans hT.threadBound_le (Nat.le_of_eq rfl)) _
+
 theorem mvccStorageFor_rest.law_holds : mvccStorageFor_rest.law (GF := GF) := by
   intro B Pk L c u
   iintro HS
   iunfold mvccStorageFor at HS
-  icases HS with ⟨%bk, %D, %Hp, -, -, -, -, -, -, -, -, -, -, -, -, Hop⟩
+  icases HS with ⟨%bk, %D, %Hp, -, -, -, -, -, -, -, -, -, -, -, -, -, Hop⟩
   obtain ⟨rfl, -⟩ := Hp
   imodintro
   iunfold storageRest

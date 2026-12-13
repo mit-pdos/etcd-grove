@@ -56,6 +56,9 @@ storeTxnCommon__FirstRev:
 storeTxnCommon__Rev:
 store__Read: newMetricsTxnRead
 storeTxnRead__End:
+# (M6b-1, 2026-12-10) the lock-only read (`specBare`), for `Rev()`/`FirstRev()` with the `Rev` right
+store__Read+Bare: newMetricsTxnRead
+storeTxnRead__End+Bare:
 # The read transaction's range (kvstore_txn.go): `Range` reads the index then the bucket; the
 # trace's `Step` and protobuf's `Unmarshal` are its trust boundary (axioms).
 sliceCapWithLimit:
@@ -98,6 +101,10 @@ metricsTxnWrite__End: storeTxnRead__End storeTxnWrite__End
 metricsTxnWrite__Rev: storeTxnCommon__Rev storeTxnWrite__Rev
 metricsTxnWrite__Changes: storeTxnWrite__Changes
 metricsTxnWrite__FirstRev: storeTxnCommon__FirstRev
+# (M6b-1, 2026-12-10) over the lock-only read transaction (`isTxnBare`)
+metricsTxnWrite__End+Bare: storeTxnRead__End+Bare
+metricsTxnWrite__Rev+Bare: storeTxnCommon__Rev
+metricsTxnWrite__FirstRev+Bare: storeTxnCommon__FirstRev
 readView__FirstRev: traceutil_TODO store__Read storeTxnCommon__FirstRev metricsTxnWrite__End
 readView__Rev: traceutil_TODO store__Read storeTxnCommon__Rev metricsTxnWrite__End
 readView__Range: traceutil_TODO store__Read metricsTxnWrite__Range metricsTxnWrite__End

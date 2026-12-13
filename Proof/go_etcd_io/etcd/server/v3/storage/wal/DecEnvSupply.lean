@@ -5,7 +5,7 @@
 (`errors.newVar`, the `walpb` fact's cell), different by their messages (`errors.errorString_ne`);
 `errors.Is(_, io.EOF)` on `nil`, `io.EOF` and `io.ErrUnexpectedEOF` answers `==` (`errors.wp_Is_ptr` on `nil`,
 `errors.wp_Is_leaf` on a leaf); `ErrCRCMismatch` is a leaf `*errorString` (`errTreeNot_errorString`,
-`errTreeTerm_errorString`).
+`errTreeTerm_errorString`), at `io.EOF` and at `io.ErrUnexpectedEOF` (F12 (D1), 2026-12-10).
 -/
 module
 
@@ -110,6 +110,7 @@ theorem wal_decEnvSupply : WalDecEnvSupply (GF := GF) := by
   icases Hpb with ⟨%eC, #GC, #OkC, -, %xC, %hxC, #SC⟩
   ihave %hEU := _root_.Perennial.errors.errorString_ne xE xU _ _ (by decide) $$ SE SU
   ihave %hCE := _root_.Perennial.errors.errorString_ne xC xE _ _ (by decide) $$ SC SE
+  ihave %hCU := _root_.Perennial.errors.errorString_ne xC xU _ _ (by decide) $$ SC SU
   subst hxC
   iexists (fun x => (∃ pe : Loc, x = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) ∧
     ¬ FsNoErrIno), es xE, es xU
@@ -133,6 +134,8 @@ theorem wal_decEnvSupply : WalDecEnvSupply (GF := GF) := by
       iframe GC OkC
       isplitl
       · iapply (errTreeNot_errorString xC (es xE) (es_ne hCE))
+      isplitl
+      · iapply (errTreeNot_errorString xC (es xU) (es_ne hCU))
       · iapply (errTreeTerm_errorString xC)
     · iPkgInit
   · ipureintro

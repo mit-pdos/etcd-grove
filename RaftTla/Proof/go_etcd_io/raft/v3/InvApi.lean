@@ -1208,6 +1208,11 @@ instance committedAtTerm_persistent (γ : Cluster) (N : Namespace) (t c : w64) :
     Persistent (committedAtTerm (GF := GF) γ N t c) := by
   unfold committedAtTerm; infer_instance
 
+/-- (keepfix (c) step 2's (b1), 2026-12-10) timeless: the witness, the budget's bound and the committed log. -/
+instance committedAtTerm_timeless (γ : Cluster) (N : Namespace) (t c : w64) :
+    Timeless (committedAtTerm (GF := GF) γ N t c) := by
+  unfold committedAtTerm termLB; infer_instance
+
 theorem committedAtTerm_of_raft (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E)
     (t c : w64) :
     ⊢ clusterInv (GF := GF) γ N -∗ commitWit γ.raft t c -∗ termLB γ.bud t ={E}=∗

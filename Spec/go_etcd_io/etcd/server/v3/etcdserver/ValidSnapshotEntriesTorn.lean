@@ -44,6 +44,12 @@ directory's, `snapSaved`, as the revival's take needs it, `snapDir_take`): nothi
 pair of the pre-crash history beyond `Hs` (`walDanglingValid` is over `Hs`). Lean-first; not proved
 (`?` in the server `Link`).
 
+(F12 (D1e), 2026-12-10, coordinator-E #84 7592991592, ledger) **Per incarnation**: the files are `walFilesRTI a i …`
+(`walFilesRT`'s rows at the incarnation `i`, `walFilesRT_RTI`) in the pre, the error arm and the base arm, so that a
+caller holding a persistent fact of `i` (the torn witness `walTornI a.dir i`, case (D) of `memberAreasLeft`) can tie it
+to the files it gets back. `ValidSnapshotEntries` only reads the files under the lock token, its update committing the
+state unchanged at the incarnation it is given (`wal.ValidSnapshotEntries.spec`).
+
 (AR-10 graceful rows, step 3, 2026-12-03) `walFilesTorn` now also says nothing is purged (`d.cut = 0`), as the pre's
 `walFilesRT` does: `ValidSnapshotEntries` only reads the files (the durable state `d` unchanged).
 -/
@@ -76,17 +82,17 @@ abbrev wal.ValidSnapshotEntries.tornLaw : Prop :=
   ∀ [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
     (dd : GoString) (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc) (be : GoInterface)
     (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF),
+    (Rm : w64 → IProp GF) (i : Nat),
   a.dir = srvWalDirOf dd → WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-      walFilesRT a id cid σ Hs ∗ walAreaHeld a qp ∗ bootMetaAt γA γB P bl be ∗
+      walFilesRTI a i id cid σ Hs ∗ walAreaHeld a qp ∗ bootMetaAt γA γB P bl be ∗
       snapDirInvB (config.snapDirOf dd) γd img Rm }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
       walAreaHeld a qp ∗
-      ((⌜err ≠ GoInterface.nil⌝ ∗ walFilesRT a id cid σ Hs) ∨
+      ((⌜err ≠ GoInterface.nil⌝ ∗ walFilesRTI a i id cid σ Hs) ∨
        ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗ ⌜snaps ≠ []⌝ ∗
-         ((⌜walNewestPair snaps = some (basePair σ)⌝ ∗ walFilesRT a id cid σ Hs) ∨
+         ((⌜walNewestPair snaps = some (basePair σ)⌝ ∗ walFilesRTI a i id cid σ Hs) ∨
           ∃ s : w64 × w64, ⌜walNewestPair snaps = some s ∧ uint.Z σ.base.index' < uint.Z s.1⌝ ∗
             walFilesTorn a id cid σ Hs ∗ (snapSaved γd s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
 

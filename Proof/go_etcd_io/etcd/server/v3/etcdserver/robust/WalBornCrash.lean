@@ -162,6 +162,7 @@ theorem walRepR_born_rnDurK (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (
       (∃ (Hc : WalHist) (σ : StorContents), walBornC h W' md m Hc ∗ ⌜walRead Hc = some σ⌝) ∨ rnTakenK νk) := by
   iintro Hinv Hcl Hlc Hcr Htk Hnct Hw
   ihave Hcb := walRepR_born_crash h W' md m (E \ ↑rnDurKN) $$ Hw
+  ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ $$ Hcb
   imod hR γn id νk h E (fun Hc _ => walBornC h W' md m Hc) hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hnct Hcb with
     (⟨%S, %σ, %l, %Hc, HΦ, -, -, %hp, -, -, -, -⟩ | Ht)
   · imodintro

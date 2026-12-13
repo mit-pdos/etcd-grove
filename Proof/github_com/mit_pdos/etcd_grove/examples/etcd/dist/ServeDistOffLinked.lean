@@ -49,6 +49,20 @@ theorem Serve_dist.specOff_of_kvNR [ExtSemantics clockExt] [ClockSemOk] [HasExt 
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds)
     h_kvNR Serve_dist.servesOff_law_holds
 
+/-- **Theorem A's `Serve` (`Serve_dist.specCanonOffNone`), given the KV entries' no-refusal interface** (hServe H3,
+2026-12-10): `Serve_dist.wp_proofOffNone` with the same callees as `specOff_of_kvNR`. Once `kvNR.law` is proved
+(H4), this discharges theorem A's `hServe` (H5). -/
+theorem Serve_dist.specCanonOffNone_of_kvNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
+    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) :
+    Serve_dist.specCanonOffNone (GF := GF) (hG := hG) :=
+  Serve_dist.wp_proofOffNone
+    (etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
+      (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
+      client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds)
+    h_kvNR Serve_dist.servesOff_law_holds
+
 end linked
 
 end etcd_dist

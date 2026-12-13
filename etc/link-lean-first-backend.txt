@@ -129,6 +129,9 @@ newBucketBuffer:
 readTx__Lock: 
 readTx__RLock: 
 readTx__RUnlock: 
+# (M6b-1, 2026-12-10) the lock-only read-lock and unlock (`specBare`), for mvcc's `Rev()`/`FirstRev()`
+readTx__RLock+Bare: 
+readTx__RUnlock+Bare: 
 readTx__Unlock: 
 readTx__UnsafeForEach: baseReadTx__UnsafeForEach
 readTx__UnsafeRange: baseReadTx__UnsafeRange

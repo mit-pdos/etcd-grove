@@ -48,9 +48,12 @@ def rcP (lim : w64) : backend.BParams :=
     HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
       (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
-        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
+        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes ∨
+        k = go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)),
     RB := fun n => decide (n ∈ restBuckets), hookMax := 0, limit := lim, FV := metaRevVal,
-    KV := mvcc.bucketKeyOk, HV := kbHV }
+    KV := mvcc.bucketKeyOk, HV := kbHV,
+    -- (claim tie step 4, G1(a) part 2) `KBReal.P`'s open-value key
+    OK := true }
 
 theorem rcKB_P (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) :
     (rcKB γB be gx lim).P = rcP lim := rfl

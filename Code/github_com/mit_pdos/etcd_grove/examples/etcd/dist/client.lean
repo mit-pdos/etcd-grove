@@ -9,6 +9,7 @@ public import Code.go_etcd_io.etcd.client.v3
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.authwork
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import Code.google_golang_org.grpc.metadata
+public import Code.go_etcd_io.etcd.server.v3.lease
 public import Net.Code.net
 public import Perennial.Code.sync
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
@@ -58,7 +59,7 @@ attribute [irreducible] Result.ty
   #(go!"v-pw")
 
 @[reducible] noncomputable def maxLeaseTTL [GooseExts] [GoGlobalContext] : val :=
-  #(9000000000 : Int)
+  #(946080000 : Int)
 
 @[reducible] noncomputable def badToken [GooseExts] [GoGlobalContext] : val :=
   #(go!"badtoken")
@@ -895,7 +896,7 @@ noncomputable def RunAuth.impl [GooseExts] [GoGlobalContext] : val :=
 /-- reqCtx (authlease's, copied) is a request's context with the request timeout; the bad
     principal's carries its token.
 
-    go: authlease.go:27:6 -/
+    go: authlease.go:29:6 -/
 noncomputable def reqCtx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "who"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
@@ -950,7 +951,7 @@ noncomputable def reqCtx.impl [GooseExts] [GoGlobalContext] : val :=
 /-- refused (authlease's, copied) panics if err is nil: a request the auth state refuses who
     returned no error. Any error is a refusal.
 
-    go: authlease.go:37:6 -/
+    go: authlease.go:39:6 -/
 noncomputable def refused.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "who"
   (Lam "what"
@@ -970,7 +971,7 @@ noncomputable def refused.impl [GooseExts] [GoGlobalContext] : val :=
 /-- grantPut (authlease's, copied) grants a lease through cli and puts k with it; it reports the
     lease and whether both returned.
 
-    go: authlease.go:45:6 -/
+    go: authlease.go:47:6 -/
 noncomputable def grantPut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "k"
@@ -1091,7 +1092,7 @@ noncomputable def grantPut.impl [GooseExts] [GoGlobalContext] : val :=
     and is neither Lz nor Lu: no check is about it, and foreign still asks v about Lu, u's lease,
     and its forbidden key a/lease.
 
-    go: authlease.go:66:6 -/
+    go: authlease.go:68:6 -/
 noncomputable def ownLease.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1140,7 +1141,7 @@ noncomputable def ownLease.impl [GooseExts] [GoGlobalContext] : val :=
 /-- noAuth (authlease's check 1, copied): who (no token, or the invalid one) is refused every lease
     method on id.
 
-    go: authlease.go:75:6 -/
+    go: authlease.go:77:6 -/
 noncomputable def noAuth.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "who"
@@ -1339,7 +1340,7 @@ noncomputable def noAuth.impl [GooseExts] [GoGlobalContext] : val :=
     read the member's lessor and pass in between. A Go test at etcd's main fails on it:
     issues/etcd-lease-auth-snapshot-restore-keyless.md.
 
-    go: authlease.go:111:6 -/
+    go: authlease.go:113:6 -/
 noncomputable def foreign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "who"
@@ -1470,7 +1471,7 @@ noncomputable def foreign.impl [GooseExts] [GoGlobalContext] : val :=
 /-- absent (authlease's, copied) reports whether root's Get of k succeeded and found no key; it
     panics if the Get succeeded and found one.
 
-    go: authlease.go:133:6 -/
+    go: authlease.go:135:6 -/
 noncomputable def absent.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "root"
   (Lam "k"
@@ -1551,7 +1552,7 @@ noncomputable def absent.impl [GooseExts] [GoGlobalContext] : val :=
     "not applied". With etcd's full peer handler (Q8) a follower's TimeToLive reaches the leader's
     lessor; the checks are refusals, made by the receiving member before it forwards.
 
-    go: authlease.go:156:6 -/
+    go: authlease.go:158:6 -/
 noncomputable def RunAuthLease.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "ready"
@@ -2190,68 +2191,68 @@ noncomputable def AwaitAccept.impl [GooseExts] [GoGlobalContext] : val :=
     first).
 
     go: await.go:39:6 -/
-noncomputable def Rotate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Rotate.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "xs"
   (Lam "i"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (Var "i"))
-  (Let "xs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (Var "xs"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "xs"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType T)]))) (Val #())) (Var "$a0")))
+  (Let "xs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (Var "xs"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "xs"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType «T#tp»)]))) (Val #())) (Var "$a0")))
   (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType T)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))
-  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType «T#tp»)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))
+  (Let "out" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "out"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "out"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (Let "$r0" (Val #(W64 0))
   (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType T)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "xs")) (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))))
-  (Let "x" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "xs")) (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))))
+  (Let "x" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad T))) (Var "x"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "x"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType T)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "out")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "out")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "x") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "x") (Var "$r0")))))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0"))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "out") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "out") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "$res0"))))))
 
 /-- CallAll runs call at every address addrs[c] with the input ins[c], all at once, and returns
     their outputs and whether each answered.
 
     go: await.go:51:6 -/
-noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] (I O : go.GoType) : val :=
+noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] («I#tp» «O#tp» : go.GoType) : val :=
   (LamV "addrs"
   (Lam "ins"
   (Lam "call"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType O)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType O)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «O#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «O#tp»)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.bool)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.bool)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "call" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.string, I] false [O, go.bool]))))) (Var "call"))
-  (Let "ins" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType I)))) (Var "ins"))
+  (Let "call" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.string, «I#tp»] false [«O#tp», go.bool]))))) (Var "call"))
+  (Let "ins" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «I#tp»)))) (Var "ins"))
   (Let "addrs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "addrs"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType O)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "addrs"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType «O#tp»)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "addrs"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))
-  (Let "outs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType O)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType O)))) (Val #())))
+  (Let "outs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «O#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «O#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.bool)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "addrs"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))
@@ -2260,7 +2261,7 @@ noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] (I O : go.GoType) :
   (Let "wg" (App (Val (GoInstruction (GoAlloc _root_.Perennial.sync.WaitGroup.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.sync.WaitGroup.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType O)))) (Var "outs"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «O#tp»)))) (Var "outs"))
   (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (Var "oks"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2269,7 +2270,7 @@ noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] (I O : go.GoType) :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.bool)))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType O)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «O#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.WaitGroup.ty) go!"Wait"))) (Var "wg")) (Val #()))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "addrs"))
@@ -2280,11 +2281,11 @@ noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] (I O : go.GoType) :
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$go" (Lam BAnon
   (Seq (App (Val exceptionDo)
-  (Let "$l0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType O)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType O)))) (Var "outs")) (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))))
+  (Let "$l0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «O#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «O#tp»)))) (Var "outs")) (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))))
   (Let "$l1" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.bool)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (Var "oks")) (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "addrs")) (App (Val (GoInstruction (GoLoad go.int))) (Var "c")))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad I))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType I)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType I)))) (Var "ins")) (App (Val (GoInstruction (GoLoad go.int))) (Var "c")))))
-  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, I] false [O, go.bool]))))) (Var "call")) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «I#tp»))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «I#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «I#tp»)))) (Var "ins")) (App (Val (GoInstruction (GoLoad go.int))) (Var "c")))))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string, «I#tp»] false [«O#tp», go.bool]))))) (Var "call")) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -2296,7 +2297,7 @@ noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] (I O : go.GoType) :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$l1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore O))) (Pair (Var "$l0") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoStore «O#tp»))) (Pair (Var "$l0") (Var "$r0")))))))))))))
   (Val #())))
   (App (Val doExecute)
   (Fork
@@ -2307,8 +2308,8 @@ noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] (I O : go.GoType) :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.bool)))) (Pair (Var "oks") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType O)))) (Pair (Var "outs") (Var "$r0")))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType O)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (Var "$res1")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «O#tp»)))) (Pair (Var "outs") (Var "$r0")))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «O#tp»)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.bool)))) (Var "$res1")))))))))
 
 /-- checked and ended are a workload's results.
 
@@ -6906,12 +6907,13 @@ noncomputable def checkGet.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.google_golang_org.grpc.metadata, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.strconv, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.strconv, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6950,6 +6952,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.metadata.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.lease.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -7049,8 +7053,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   absent_unfold : FuncUnfold absent [] absent.impl
   RunAuthLease_unfold : FuncUnfold RunAuthLease [] RunAuthLease.impl
   AwaitAccept_unfold : FuncUnfold AwaitAccept [] AwaitAccept.impl
-  Rotate_unfold : ∀ (T : go.GoType), FuncUnfold Rotate [T] (Rotate.impl T)
-  CallAll_unfold : ∀ (I O : go.GoType), FuncUnfold CallAll [I, O] (CallAll.impl I O)
+  Rotate_unfold : ∀ («T#tp» : go.GoType), FuncUnfold Rotate [«T#tp»] (Rotate.impl «T#tp»)
+  CallAll_unfold : ∀ («I#tp» «O#tp» : go.GoType), FuncUnfold CallAll [«I#tp», «O#tp»] (CallAll.impl «I#tp» «O#tp»)
   checked_unfold : FuncUnfold checked [] checked.impl
   ended_unfold : FuncUnfold ended [] ended.impl
   newClient_unfold : FuncUnfold newClient [] newClient.impl
@@ -7110,6 +7114,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_authwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
+  import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
@@ -7202,6 +7207,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_authwork_Assumption
   Assumptions.import_etcdstart_Assumption
   Assumptions.import_metadata_Assumption
+  Assumptions.import_lease_Assumption
   Assumptions.import_net_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_deployment_Assumption

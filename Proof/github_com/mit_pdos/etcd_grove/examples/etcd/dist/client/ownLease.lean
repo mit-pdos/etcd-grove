@@ -56,7 +56,7 @@ theorem ownLease.wp_proof
   · iframe #
   ihave #Hlu' := Hlu
   iunfold leaseUserAt at Hlu'
-  icases Hlu' with ⟨#Hlc, -, %Htok⟩
+  icases Hlu' with ⟨#Hlc, -, %Htok, -⟩
   iunfold view.leaseClientAt at Hlc
   icases Hlc with ⟨-, -, #Hlf, -⟩
   (try wp_auto)
@@ -65,7 +65,7 @@ theorem ownLease.wp_proof
   wp_apply (client.wp_WithTimeout_bgMd hWT wp_ErrAny hAs _) $$ []
     as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -, #Hgout, -⟩
   (try wp_auto)
-  wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ gctx gcd none (W64 9000000000) Qg Hau Hls Hauth Hrev HγR
+  wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ gctx gcd none (W64 946080000) Qg Hau Hls Hauth Hrev HγR
       (outTokOk_none _)) $$ [$Hlt] as %gr %gerr ⟨Hlt, Hg⟩
   · iframe #
   (try wp_auto)

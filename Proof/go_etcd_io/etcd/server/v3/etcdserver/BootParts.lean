@@ -90,6 +90,14 @@ def withMemBkts [GooseExts] (D : backend.Data) : backend.Data :=
   ((D.insert go!"members" (backend.bktOf D go!"members")).insert go!"members_removed"
     (backend.bktOf D go!"members_removed")).insert go!"cluster" (backend.bktOf D go!"cluster")
 
+/-- (claim tie step 4) `Finalize`'s buckets leave `Meta`'s keys (the claim key's among them). -/
+theorem withMemBkts_dget_meta [GooseExts] (D : backend.Data) (k : List w8) :
+    backend.dget (withMemBkts D) go_etcd_io.etcd.server.v3.storage.schema.metaName k =
+      backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName k := by
+  unfold withMemBkts backend.dget
+  simp only [GMap.lookup_insert_eq_iff]
+  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide)]
+
 theorem withMemBkts_lookup [GooseExts] (D : backend.Data) (n : GoString) :
     (withMemBkts D).lookup n =
       if n = go!"cluster" ∨ n = go!"members_removed" ∨ n = go!"members" then
@@ -287,6 +295,18 @@ theorem memUrls_memMap_dir [GooseExts] (U : BootURLs) (t : GoString) (hnd : (ps 
     rw [find?_id_of_nodup (members U t) k mm hnd hmem hid]
     exact h.symm
 
+/-- (rows (C), 2026-12-11) **The boot members are the directory's** (pure; the developer invariant I-M at a first start): of distinct
+peers, `NewClusterFromURLsMap`'s members map `memMap` has the keys `ps` (ascending, `mergeSort` by
+id), each member under its own id (`c.members[m.ID] = m`), its peer URLs the directory's (`dir`, the
+`find?` of the one member with that id). -/
+theorem membersDirOk_memMap [GooseExts] (U : BootURLs) (t : GoString) (hnd : (ps U t).Nodup) :
+    membersDirOk (memMap U t) (ps U t) (dir U t) := by
+  refine ⟨ps_lt U t hnd, fun k => (memMap_isSome U t k).symm, fun k mm h => ?_⟩
+  obtain ⟨hmem, hid⟩ := memMap_some U t k mm h
+  refine ⟨hid, ?_⟩
+  unfold dir
+  rw [find?_id_of_nodup (members U t) k mm hnd hmem hid]
+
 /-- (#84 (ii), 2026-12-05) **The members of a new cluster are voters** (`memberOf`'s `IsLearner` is
 `false`): what the cluster's lock invariant (`rcLockInv_boot`'s `allVoters`) takes at `Finalize`. -/
 theorem memMap_voters [GooseExts] (U : BootURLs) (t : GoString) :
@@ -434,10 +454,12 @@ for `nil`; empty `members` and `removed` maps; `downgradeInfo` `&DowngradeInfo{E
 `versionChanged` nil), then one member per entry under its id (`NewMember(name, urls, token, nil)`:
 `bootGo.memberOf`, so the map is `bootGo.memMap`, each member owned with its peer URLs' slice and a
 nil client URLs' slice), then `genID()` sets `cid` (`bootGo.cid`). `MemberByName` and
-`isMemberBootstrapped` only read it. -/
+`isMemberBootstrapped` only read it. (2026-12-11, ledger: recF) `c` not nil,
+from the constructor's `⌜c ≠ null⌝` post: what `Recover`'s owned case takes (the model's `&c.Mutex` does not
+fault on a nil `c`, `notes/perennial-changes.md`). -/
 def clusterBuilt (c : Loc) (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     IProp GF :=
-  iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc),
+  iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc), ⌜c ≠ null⌝ ∗
     membership.rcLgAddr c ↦ lgc ∗ zapLoggerOk lgc ∗
     membership.rcLocalIDAddr c ↦ (W64 0 : w64) ∗
     membership.rcCidAddr c ↦ bootGo.cid U cfg.InitialClusterToken' ∗
@@ -468,8 +490,8 @@ def bootClusterDone (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.Serve
     "#Hcid" ∷ membership.clusterCid c (bootGo.cid U cfg.InitialClusterToken') ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
-    "#Hmembers" ∷ srvMembersDir c (bootGo.ps U cfg.InitialClusterToken')
-      (bootGo.dir U cfg.InitialClusterToken') ∗
+    "#Hmembers" ∷ ⌜membersDirOk (bootGo.memMap U cfg.InitialClusterToken') (bootGo.ps U cfg.InitialClusterToken')
+      (bootGo.dir U cfg.InitialClusterToken')⌝ ∗
     "%Hclnn" ∷ ⌜c ≠ null⌝ ∗
     "HclBe" ∷ clusterBeOn c be ∗
     "Hmem" ∷ membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken'))
@@ -489,9 +511,21 @@ def bootBackendData (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) : Pr
 `newPostK` at the apply protocol `γA`'s batch lock, the store's late registration, and `bootLeft N`),
 over the data `D`. -/
 def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at `D`'s claim
+    dghostVar γA.ph.ck (DFrac.own (1 : Qp).half)
+      (claimOfP d.P D))
+
+/-- (d6 4a′) **The caller's index-indexed row `Q` moves up along the stored index**, at every backend's names: what
+the server's hooks need to keep `metaTMR … (Q γB)` across a save (`ci_hookFnSpec`'s `hQ`). The default
+`fun _ _ => True`'s is `bootQMono_true`. -/
+def bootQMono (Q : backend.BNames → w64 → IProp GF) : Prop :=
+  ∀ γB : backend.BNames, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b)
+
+theorem bootQMono_true : bootQMono (GF := GF) (fun _ _ => iprop(True)) := fun _ => metaTMR_Q_true
 
 /-- **The rows of `bootOk` that `bootstrapBackend` makes, but `Hnew`** (`bootstrap.go:259-309`):
 `Hci HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HγB HmetaSnap Hbe HhkAt Hlate Hpath Hbfile`, verbatim (keepfix (c): at
@@ -522,8 +556,8 @@ def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : 
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     "%Hbe" ∷ ⌜bk.be' = interface.mkOk
@@ -640,6 +674,20 @@ theorem bootBackendData_withMemBkts (γA : ApplyNames) (d : mvcc.KBReal) (D : ba
     · next hn => exact absurd hn (by decide)
     · exact he
 
+/-- (claim tie step 4) **A new cluster's backend holds no claim**: `bootBackendData`'s empty `Meta` bucket. -/
+theorem bootBackendData_claim0 {γA : ApplyNames} {d : mvcc.KBReal} {D : backend.Data} (hD : bootBackendData γA d D) :
+    backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = none := by
+  have h := hD.2.2.2.2
+  unfold backend.dget
+  cases hl : D.lookup go_etcd_io.etcd.server.v3.storage.schema.metaName with
+  | none => rfl
+  | some m =>
+    rw [hl] at h
+    simp only [Option.getD_some] at h
+    subst h
+    first | rfl | simp
+
 /-- **The callees' posts join into `bootOk`** (see the file header): the records `bootstrap` holds
 (its own literal `b`, `bootstrapStorage`'s `sto` and `bw`, `bootstrapBackend`'s `bk`,
 `bootstrapCluster`'s `bc`, `bootstrapRaft`'s `bv`), the round tripper a `*http.Transport`, the WAL
@@ -688,11 +736,13 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, pv, bootGo.ps U cfg.InitialClusterToken', [],
     bootGo.cid U cfg.InitialClusterToken', cil, γA, d, bootGo.withMemBkts D
   iunfold bootBackendNew at Hnew
+  icases Hnew with ⟨Hnew, Hck⟩
+  ihave Hck : dghostVar (GF := GF) γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) $$ [Hck]
+  · rw [claimOfP_congr (bootGo.withMemBkts_dget_meta D _), claimOfP_none (bootBackendData_claim0 hD)]; iexact Hck
   rw [hmem]
-  iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hsdo Hsfree Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
     Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
-    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
+    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hck Hlate Hpath Hbfile Hsmeta HrDirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · iexact Hprt

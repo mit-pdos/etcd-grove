@@ -29,7 +29,7 @@ theorem time.Time.IsZero.wp_proof : time.Time.IsZero.spec (GF := GF) (hG := hG) 
   wp_start as Hp
   wp_auto
   wp_apply _root_.Perennial.time.Time.wp_IsZero
-  iapply HΦ; iexact Hp
+  iapply HΦ; iframe Hp; ipureintro; rfl
 
 end proof
 

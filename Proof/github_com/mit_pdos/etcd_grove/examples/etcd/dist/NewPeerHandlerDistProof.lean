@@ -183,12 +183,12 @@ theorem NewPeerHandler_dist.wp_proofG
   ihave #Hrco : etcdhttp.rcClusterOk (GF := GF) (interface.mkOk
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty) #v.cluster) $$ []
   · iunfold etcdhttp.rcClusterOk
-    iexists v.cluster, membership.rcStatic, v.cid
+    ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG v.cluster $$ Hrc
+    iexists v.cluster, membership.rcStatic Uc, v.cid
     isplitr
     · ipureintro; rfl
     iframe Hcid
-    iapply (membership.isRaftCluster_static v.cluster).1
-    iexact Hrc
+    iexact HrcG
   ihave #Hvst : etcdhttp.verStoreOk (GF := GF) s E.γ $$ []
   · iunfold etcdhttp.verStoreOk
     iexists rv.kv
@@ -198,7 +198,15 @@ theorem NewPeerHandler_dist.wp_proofG
   wp_apply (hRaft hgo s γn id τ pa hown) $$ [] as %hr ⟨%Hrreg, #Hrh⟩
   · iframe #
   (try wp_auto)
-  wp_apply (hLease s on' E ρ.rd (mvcc.api.mvccLeases E.γ)) $$ [] as %hl ⟨%Hlreg, #Hlh⟩
+  -- (lease timing S5 stage B) the lease handler's views at the deployment's auth setting `ρ.kv.au`
+  ihave ⟨%on', #HrdA⟩ := srvPeerServeOk_read s E ρ $$ Hpso
+  ihave %Hau' := isServerReadM_au on' s E ρ.rd $$ HrdA
+  ihave %Hau := isServerReqM_au on s E ρ $$ Hrq
+  ihave #HrdA' : isServerReadM (GF := GF) ρ.kv.au s E ρ.rd $$ []
+  · rw [show ρ.kv.au = on' from Hau']; iexact HrdA
+  ihave #HrqA : isServerReqM (GF := GF) ρ.kv.au s E ρ $$ []
+  · rw [Hau]; iexact Hrq
+  wp_apply (hLease s E ρ ρ.rd (mvcc.api.mvccLeases E.γ)) $$ [] as %hl ⟨%Hlreg, #Hlh⟩
   · iframe #
   (try wp_auto)
   wp_apply (hHKV s rv.lg E.γ) $$ [Hlgr] as %hh ⟨Hlgr, %Hhreg, #Hhh⟩
@@ -210,7 +218,7 @@ theorem NewPeerHandler_dist.wp_proofG
   -- `newPeerHandler(lg, s, ...)` at the raft network and `Rs_peer`
   ihave #HLreq := etcdhttp.peerLend_req γn τ
   ihave #HLraft := etcdhttp.peerLend_raft γn τ
-  ihave #HLlease := etcdhttp.peerLend_lease (peerReqRes γn τ)
+  ihave #HLlease := etcdhttp.peerLend_leaseL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLhkv := etcdhttp.peerLend_hkv hMR HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLdg := etcdhttp.peerLend_dgL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLver := etcdhttp.peerLend_verL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
@@ -227,7 +235,7 @@ theorem NewPeerHandler_dist.wp_proofG
   ihave #Hraftr := http.handlerOk_lend (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     (srvServeRes γn τ) hr $$ HLraft Hrh
   ihave #Hleaser := etcdhttp.routeOk_two (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
-    (levelTok 0) go!"/leases" go!"/leases/internal" hl $$ [HLlease Hlh]
+    iprop(▷ (levelTok 0 ∗ srvReadReader s ρ.rd)) go!"/leases" go!"/leases/internal" hl $$ [HLlease Hlh]
   · iframe HLlease
     isplitr
     · ipureintro; exact Hlreg

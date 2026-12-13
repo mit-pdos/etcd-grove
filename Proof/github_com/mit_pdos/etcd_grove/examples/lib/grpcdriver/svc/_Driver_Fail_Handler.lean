@@ -29,6 +29,7 @@ variable [package_sem : Assumptions]
 theorem _Driver_Fail_Handler.wp_proof : _Driver_Fail_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd _Driver_Fail_Handler DriverServer.ty wrapperspb.StringValue.ty
     wrapperspb.StringValue.ty go!"Fail" go!"/grpcdriver.Driver/Fail"
+    (by decide)
 
 end proof
 

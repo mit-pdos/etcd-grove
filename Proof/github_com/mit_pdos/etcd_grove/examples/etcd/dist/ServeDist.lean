@@ -106,8 +106,8 @@ then the premise holds for every request, review finding F1, packet §7.9); the 
 (`rangeErrReply_compactedV`); the cross-machine content is again only the success arm's.
 
 The stop right (`cmp` removal Stage A, 2026-12-06, `notes/axiom-review/stop-scope-retention.md`): `memberUpL`
-holds `srvStopRight`, whose stop request now carries `srvStop.scope` (auth off and `AutoCompactionRetention ↦□ 0`,
-was auth off and `E.cmp = false`). This statement's text did not change; it stays true of Go only because
+holds `srvStopRight`, whose stop request now carries `srvStop.scope` (auth off; M6b-1, 2026-12-10: until then
+also `AutoCompactionRetention ↦□ 0`, and before Stage A auth off and `E.cmp = false`). This statement's text did not change; it stays true of Go only because
 `Serve` never sends on `s.stop` (no route from `Serve`'s services to `HardStop`/`Stop`, fork `a86c6b486`). A new
 pin, a changed `Serve`, or a new admin RPC reaching `HardStop` reopens that review.
 

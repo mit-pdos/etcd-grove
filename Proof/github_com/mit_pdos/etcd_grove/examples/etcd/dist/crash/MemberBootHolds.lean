@@ -43,7 +43,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 theorem memberGen_boot_law_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) : memberGen_boot.law (GF := GF) C cfg id := by
   intro Hok
-  obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hok
+  obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hok
   have γm : mvcc.api.MvccName := Classical.choice mvcc.api.mvccApi_names_nonempty_law_holds.1
   iintro #Hm Hg
   iunfold memberGen at Hg
@@ -51,10 +51,12 @@ theorem memberGen_boot_law_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3
   · -- a first start: the slice's `memberBoot`
     iunfold memberFirstL at Hfirst
     icases Hfirst with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwal⟩
+    -- (#90 pg13) at the mode `none` no registration right
+    ihave Hspn := spWand_vac (GF := GF) (γk := C.γk) id (lease.Mode.none = .revocable) (fun h => nomatch h)
     imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
         (fun _ => srvFloorFacts (GF := GF) γs.slog) id γm γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs
-        .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
-        (⊤ \ ↑memberCrash.memberGenN)) $$ Hm Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+        .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n {} hlt
+        (⊤ \ ↑memberCrash.memberGenN)) $$ Hm Hcf Hsl Hspn with ⟨%ρ, %Hρ, Hmb⟩
     imodintro
     ileft
     iexists ρ, _, _, reg

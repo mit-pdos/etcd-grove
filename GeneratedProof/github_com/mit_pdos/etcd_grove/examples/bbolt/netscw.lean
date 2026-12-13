@@ -8,6 +8,7 @@ public import GeneratedProof.go_etcd_io.bbolt
 public import GeneratedProof.go_etcd_io.bbolt.errors
 public import Perennial.GeneratedProof.math.rand
 public import Net.GeneratedProof.net
+public import GeneratedProof.os
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory

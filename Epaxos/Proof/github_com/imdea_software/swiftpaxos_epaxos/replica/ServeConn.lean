@@ -12,6 +12,7 @@ public import Proof.bufio.Own
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.RProg
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Specs
 public import Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Log
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -462,7 +463,7 @@ theorem replica.Replica.serveConn.spec_holds
       have hplen : sint.Z p.peers.len = nR := by
         have h1 := Hpl.1; rw [hcs] at h1; have h2 := Hpl.2; word
       have hd5 : d < nR := by have := Hd.2; ep_n; unfold nRep at this; exact this
-      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.peers.len by omega)]
+      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.peers.len by omega_only [hd5, hplen])]
       have hcd : cs[d]? = some interface.nil := by
         have h1 := Hnull.1
         rw [List.getD_eq_getElem?_getD] at h1
@@ -470,7 +471,7 @@ theorem replica.Replica.serveConn.spec_holds
         simp only [Option.getD_some] at h1; rw [h1]
       wp_apply wp_load_slice_index p.peers (d : Int) cs _ interface.nil (by omega) $$ [Hps] as Hps
       · iframe; ipureintro; simpa using hcd
-      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.peers.len by omega)]
+      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.peers.len by omega_only [hd5, hplen])]
       wp_apply wp_store_slice_index p.peers (d : Int) cs _ $$ [Hps] as Hps
       · iframe; ipureintro; omega
       ihave #Hio : (isPkgInit (PROP := IProp GF) pkg_id.io) $$ []
@@ -494,7 +495,7 @@ theorem replica.Replica.serveConn.spec_holds
       have hrs : rs.length = nR := by rw [Hrsl, HL.1]
       have hrlen : sint.Z p.readers.len = nR := by
         have h1 := Hrl.1; rw [hrs] at h1; have h2 := Hrl.2; word
-      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.readers.len by omega)]
+      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.readers.len by omega_only [hd5, hrlen])]
       wp_apply wp_store_slice_index p.readers (d : Int) rs _ $$ [Hrs] as Hrs
       · iframe; ipureintro; omega
       ihave #Hwrok := net.conn_streamWriterOk EpNetDeps.connWrite tc cid true a la ra ed
@@ -512,21 +513,21 @@ theorem replica.Replica.serveConn.spec_holds
         imodintro; unfold repAccP; ileft; ipureintro; rfl
       ihave %Hwl := ownSlice_len _ _ _ $$ Hws
       have hwlen : sint.Z p.writers.len = nR := by
-        have h1 := Hwl.1; rw [Hlen.2.1, HL.1] at h1; have h2 := Hwl.2; unfold nRep at h1; change _ = (sint.Z _).toNat at h1; omega
-      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.writers.len by omega)]
+        have h1 := Hwl.1; rw [Hlen.2.1, HL.1] at h1; have h2 := Hwl.2; unfold nRep at h1; change _ = (sint.Z _).toNat at h1; omega_only [h1, h2, hd5]
+      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.writers.len by omega_only [hd5, hwlen])]
       wp_apply wp_store_slice_index p.writers (d : Int) ws _ $$ [Hws] as Hws
       · iframe; ipureintro; omega
       ihave %Hal := ownSlice_len _ _ _ $$ Has
       have halen : sint.Z p.alive.len = nR := by
-        have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; unfold nRep at h1; change _ = (sint.Z _).toNat at h1; omega
-      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.alive.len by omega)]
+        have h1 := Hal.1; rw [Hlen.2.2.1, HL.1] at h1; have h2 := Hal.2; unfold nRep at h1; change _ = (sint.Z _).toNat at h1; omega_only [h1, h2, hd5]
+      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.alive.len by omega_only [hd5, halen])]
       wp_apply wp_store_slice_index p.alive (d : Int) als _ $$ [Has] as Has
       · iframe; ipureintro; omega
-      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.readers.len by omega)]
+      rw [hdz, if_pos (show 0 ≤ (d : Int) ∧ (d : Int) < sint.Z p.readers.len by omega_only [hd5, hrlen])]
       simp only [Int.toNat_natCast]
-      wp_apply wp_load_slice_index p.readers (d : Int) (rs.set d br) (DFrac.own 1) br (by omega)
+      wp_apply wp_load_slice_index p.readers (d : Int) (rs.set d br) (DFrac.own 1) br (by omega_only [hd5, hrlen, Hrl, hrs])
         $$ [Hrs] as Hrs
-      · iframe; ipureintro; simp [List.getElem?_set_self (show d < rs.length by omega)]
+      · iframe; ipureintro; simp [List.getElem?_set_self (show d < rs.length by omega_only [hd5, hrs])]
       ihave Hslot := slot_install (GF := GF) γ id L p.ewma d _ cid bw tc la ra ed eof $$ Hsent Hc Hpc Hrole Hbw Hfresh
       ihave Hpeers := Hpeers $$ %_ %bw %true Hps Hws Has Hls Hslot
       ihave Hcore := Hcore $$ Hpeers [Hrs]

@@ -93,7 +93,8 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       (fun _ _ => rfl) rfl false (fun _ _ _ _ => rfl) $$ Hk
     isplitl [Hv Hr Ha Hm Hu Ho Hk Hfk]
     · unfold batchGhostAt batchViewQ
-      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl $$ Hfk
+      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
+        (fun _ h => okValSt_commit hC0 h) $$ Hfk
       simp only [commitSt_C, commitSt_R, commitSt_S]
       iframe Hk Hfk
       isplitl [Hv]
@@ -124,7 +125,8 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       (fun _ _ => rfl) rfl false (fun _ _ _ _ => rfl) $$ Hk
     isplitl [Hv Hr Ha Hm Hu Ho Hk Hfk]
     · unfold batchGhostAt batchViewQ
-      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl $$ Hfk
+      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
+        (fun _ h => okValSt_commit hC0 h) $$ Hfk
       simp only [commitSt_C, commitSt_R, commitSt_S]
       iframe Hk Hfk
       isplitl [Hv]
@@ -152,7 +154,8 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       (fun _ _ => rfl) rfl false (fun _ _ _ _ => rfl) $$ Hk
     isplitl [Hv Hr Ha Hm Hu Ho Hk Hfk]
     · unfold batchGhostAt batchViewQ
-      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl $$ Hfk
+      ihave Hfk := fkHalf_mono γ P (st' := commitSt st' C' tx' _) (fkOkG_commit hC0) rfl rfl
+        (fun _ h => okValSt_commit hC0 h) $$ Hfk
       simp only [commitSt_C, commitSt_R, commitSt_S]
       iframe Hk Hfk
       isplitl [Hv]
@@ -235,7 +238,7 @@ theorem batchLocked_setHw_mk (γ : BNames) (P : BParams) (b t db : Loc) (st : BS
   iframe Ht Hown Hph Hv
   isplitl [Hr Ha Hm Hu Ho Hk Hfk]
   · iexists n, w, u
-    ihave Hfk := fkHalf_mono γ P (st' := st.setHw true) (fkOkG_setHw true) rfl rfl $$ Hfk
+    ihave Hfk := fkHalf_mono γ P (st' := st.setHw true) (fkOkG_setHw true) rfl rfl (fun _ h => h) $$ Hfk
     iframe
     iframe Hbr2
     ipureintro

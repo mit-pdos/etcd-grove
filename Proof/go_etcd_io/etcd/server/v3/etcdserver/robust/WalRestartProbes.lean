@@ -89,16 +89,16 @@ theorem walClosedRowsX_at (a : WalA GF) (X : WalAbs → IProp GF) (o : WalRPh) (
 theorem wal.Exist.wp_storeR
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm : GName) (tok : IProp GF) [Timeless tok] (qp : Qp) (o : WalRPh)
+    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds : GName) (tok : IProp GF) [Timeless tok] (qp : Qp) (o : WalRPh)
     (σ : StorContents) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
     (hia : WalFs.InArea a.r a.dir go!"wal") :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
-        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok ∗
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
         walFilesH a ∗ walAreaHeld a qp }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #a.dir))
     {{ (b : Bool), RET #b; ⌜b = true⌝ ∗ walRW γw γk γhw o ∗ walFilesH a ∗ walAreaHeld a qp }} := by
   iintro %Φ ⟨#Hpkg, Hw, #Hst, Hh, Harea⟩ HΦ
-  ihave #Hl := walStoreR_lent a X γw γk γhw γnm tok $$ Hst
+  ihave #Hl := walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst
   iapply (wal.Exist.wp_filesLent hEx walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     a o.iw qp o hia walStoreN_sub_walAuMask (walClosedRowsX_at a X o σ hσ hc)) $$ [Hw Hh Harea] HΦ
   iframe; iframe #
@@ -107,16 +107,16 @@ theorem wal.Exist.wp_storeR
 theorem wal.Unsaved.wp_storeR
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Unsaved.spec (GF := GF) walSrvMr)
-    [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm : GName) (tok : IProp GF) [Timeless tok] (qp : Qp)
+    [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds : GName) (tok : IProp GF) [Timeless tok] (qp : Qp)
     (o : WalRPh) (σ : StorContents) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok ∗
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
         walFilesH a ∗ walAreaHeld a qp }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #a.dir))
     {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
         ⌜b = false⌝ ∗ walRW γw γk γhw o ∗ walFilesH a ∗ walAreaHeld a qp }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hw, #Hst, Hh, Harea⟩ HΦ
-  ihave #Hl := walStoreR_lent a X γw γk γhw γnm tok $$ Hst
+  ihave #Hl := walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst
   iapply (wal.Unsaved.wp_filesLent hUn walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     lg a o.iw qp o walStoreN_sub_walAuMask (walClosedRowsX_at a X o σ hσ hc)) $$ [Hw Hh Harea] HΦ
   iframe; iframe #
@@ -126,16 +126,16 @@ error, printable or nil; code's witness back at the same phase. -/
 theorem bootstrapWalDirWriteable.wp_storeR
     (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
-    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm : GName) (tok : IProp GF) [Timeless tok] (qp : Qp) (o : WalRPh)
+    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds : GName) (tok : IProp GF) [Timeless tok] (qp : Qp) (o : WalRPh)
     (σ : StorContents) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
-        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok ∗
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
         walFilesH a ∗ walAreaHeld a qp }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #a.dir))
     {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ walRW γw γk γhw o ∗ walFilesH a ∗
         walAreaHeld a qp }} := by
   iintro %Φ ⟨#Hpkg, Hw, #Hst, Hh, Harea⟩ HΦ
-  ihave #Hl := walStoreR_lent a X γw γk γhw γnm tok $$ Hst
+  ihave #Hl := walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst
   iapply (bootstrapWalDirWriteable.wp_filesLent hW walStoreN (walRW γw γk γhw) (walClosedRowsX a X)
     (fun _ => iprop(True)) a o.iw qp o walStoreN_sub_walAuMask (walClosedRowsX_at a X o σ hσ hc))
     $$ [Hw Hh Harea] HΦ

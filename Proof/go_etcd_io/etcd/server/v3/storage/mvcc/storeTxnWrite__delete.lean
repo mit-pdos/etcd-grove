@@ -174,6 +174,7 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
       mvcc.storeTxnWriteIs tw s γ trace ilog (pend ++ [.del k]) crev Z : IProp GF)
       $$ [Htoks Htok Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hkv]
   · iintro Htw Hlrd
+    ihave #Hpc' := mvcc.pendCost_del (GF := GF) ilog pend k $$ Hpc
     iunfold mvcc.storeTxnWriteIs
     iexists ti, bt, Locked, chs', (ps ++ [«$r0_ptr»]), ntok, Pw, fw, Dep
     simp only [named]

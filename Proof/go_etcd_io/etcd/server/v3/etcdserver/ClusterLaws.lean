@@ -177,7 +177,7 @@ theorem clusterApplyRest_of
       membership.isRaftCluster c ∗ membership.clusterCid c cid ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ⊢ clusterApplyRest c := by
   iintro ⟨#Hpi, #Hspi, #Hrc, #Hcid, #Hlg, #Hlgok⟩
-  ihave #HrcG := (membership.isRaftCluster_static (GF := GF) c).1 $$ Hrc
+  ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG (GF := GF) c $$ Hrc
   iunfold clusterApplyRest
   isplitr
   · ipureintro; exact hnn
@@ -306,8 +306,8 @@ theorem clusterApplyRest_of
     have hmmid : mm.id = id := Hok.1 id mm hmm
     have hmem : r.mem !! id = some mm := hmm
     let a : apply.MemberAttrModel := ⟨id, attr.Name', cus⟩
-    have hRM : ∀ lid ms rm, membership.rcStatic (GF := GF) lid ms r.mem rm ⊢
-        membership.rcStatic lid ms (GMap.insert id (mm.withAttrs a) r.mem) rm := by
+    have hRM : ∀ lid ms rm, membership.rcStatic (GF := GF) Uc lid ms r.mem rm ⊢
+        membership.rcStatic Uc lid ms (GMap.insert id (mm.withAttrs a) r.mem) rm := by
       intro lid ms rm
       unfold membership.rcStatic
       iintro %h
@@ -327,7 +327,7 @@ theorem clusterApplyRest_of
     cases b
     · -- without `shouldApplyV3`: the members only
       simp only [apply.cPre, apply.cPost, Bool.false_eq_true, ↓reduceIte] at hra ⊢
-      wp_apply (hUA c membership.rcStatic r.mem id mm attr cus false (DFrac.own 1)
+      wp_apply (hUA c (membership.rcStatic Uc) r.mem id mm attr cus false (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
           iprop(True) iprop(True) hmem hRM) $$ [Hmem Hbe] as ⟨Hbe, Hmem, -⟩
       · iframe Hmem Hbe; iframe #
@@ -349,7 +349,7 @@ theorem clusterApplyRest_of
     · -- with `shouldApplyV3`: the member saved, by the server's saver
       simp only [apply.cPre, apply.cPost, ↓reduceIte] at hra ⊢
       ihave HrbP := backend.rbOwnIn_part (GF := GF) kb.γB membership.clusterBkts r.bk $$ HrbC
-      wp_apply (hUA c membership.rcStatic r.mem id mm attr cus true (DFrac.own 1)
+      wp_apply (hUA c (membership.rcStatic Uc) r.mem id mm attr cus true (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
           iprop(srvApi.csContractA Pk f Pre Q Post ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts r.bk)
@@ -413,7 +413,7 @@ theorem clusterApplyRest_of
     cases b
     · -- without `shouldApplyV3`: the slot only
       simp only [apply.cPre, apply.cPost, Bool.false_eq_true, ↓reduceIte]
-      wp_apply (hSD c membership.rcStatic dg di false (DFrac.own 1)
+      wp_apply (hSD c (membership.rcStatic Uc) dg di false (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
           iprop(True) iprop(True)) $$ [Hdg Hbe] as ⟨Hbe, -⟩
       · iframe Hdg Hbe; iframe #
@@ -431,7 +431,7 @@ theorem clusterApplyRest_of
       iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
     · -- with `shouldApplyV3`: the record saved, by the server's saver
       simp only [apply.cPre, apply.cPost, ↓reduceIte]
-      wp_apply (hSD c membership.rcStatic dg di true (DFrac.own 1)
+      wp_apply (hSD c (membership.rcStatic Uc) dg di true (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
           iprop(srvApi.csContractA Pk f Pre Q Post ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts rb)

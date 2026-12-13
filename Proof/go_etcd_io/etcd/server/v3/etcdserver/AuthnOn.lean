@@ -84,7 +84,7 @@ theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
 
 /-- **An `Authenticate`'s answer, read out of `raftRequest`'s success** (with auth on at `γa`):
 an `*AuthenticateResponse` `rp`, frozen (`EtcdPb.authenticateRespRoC`, no unknown fields; #81 R-W D10),
-whose token was issued to the request's user. -/
+whose token was issued to the request's user, at a positive index (`auth.tokIdxPos`; #84 part 2 A′). -/
 theorem appliedOkM_authn (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (rq' : apply.IRRModel) (F : mvcc.Log) (resp : GoInterface)
     (L : List EntryModel) (hk : apply.dispatchKind rq' = .authenticate) :
@@ -92,18 +92,19 @@ theorem appliedOkM_authn (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNam
       ∃ (am : apply.AuthenticateModel) (rp : Loc) (c : EtcdPb.AuthenticateRespC),
         ⌜rq'.authenticate = some am ∧
           resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
-        EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token am.name := by
+        EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token am.name ∗
+        ⌜auth.tokIdxPos c.token⌝ := by
   unfold appliedOkM authnAnsM
   simp only [hγa]
   iintro H
   icases H with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, Ha, -⟩
-  icases Ha with (%Hn | ⟨%am, %rp, %v, %Hp, Hrp, %Hvu, #Ht⟩)
+  icases Ha with (%Hn | ⟨%am, %rp, %v, %Hp, Hrp, %Hvu, #Ht, %Htip⟩)
   · exact absurd hk Hn
   iexists am, rp, v
   isplitr
   · ipureintro; exact Hp
   iframe Hrp Ht
-  ipureintro; exact Hvu
+  ipureintro; exact ⟨Hvu, Htip⟩
 
 /-- **A read-index error is not `ErrAuthNotEnabled`** (#84 part 2 (a2)): `readErrIs`'s and the auth
 package's are told apart (`readErrIs_authErrVarAnyIs`). -/
@@ -158,7 +159,8 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
         applyErrIs err ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (rp : Loc) (c : EtcdPb.AuthenticateRespC),
             ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
-            EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∨
+            EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name ∗
+            ⌜auth.tokIdxPos c.token⌝) ∨
          ⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err ∗
            authnErrIs err) }} := by
   iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, #Hirr, Hhdr, #HF⟩ HΦ
@@ -180,7 +182,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     have hrq := Hwire
     have hk : apply.dispatchKind rq' = .authenticate := by
       rw [hrq]; exact dispatchKind_irrAuthenticate name pre hm
-    ihave ⟨%am, %rp, %v, %Hp, Hrp, %Hvu, #Ht⟩ := appliedOkM_authn E ρ γa hγa rq' F resp L hk $$ Hok
+    ihave ⟨%am, %rp, %v, %Hp, Hrp, %Hvu, #Ht, %Htip⟩ := appliedOkM_authn E ρ γa hγa rq' F resp L hk $$ Hok
     obtain ⟨Ham, Hresp⟩ := Hp
     have hname : am.name = name := by
       rw [hrq] at Ham
@@ -198,7 +200,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; exact Hresp
     iframe Hrp Ht
-    ipureintro; exact Hvu
+    ipureintro; exact ⟨Hvu, Htip⟩
   · iapply HΦ
     iframe Hlt Hrd HaE
     iright

@@ -41,6 +41,7 @@ theorem apply.NewUberApplier.wp_proof
   ipersist alarmStore
   ipersist warningApplyDuration
   ipersist applyV3base
+  ipersist leasePrimary
   wp_apply (hR «$r0_ptr» opts.AlarmStore' base _ T z) $$ [applyV3 HT]
     as ⟨HT, %ns, %cr, %a', %Hz, Ha', #Hchain, #Hsh⟩
   · iframe #
@@ -50,7 +51,7 @@ theorem apply.NewUberApplier.wp_proof
   iexists «$r0_ptr»
   isplitr
   · ipureintro; rfl
-  iintro %E %Ch #Hopts
+  iintro %E %Ch #Hopts #Hlp
   ihave #Hb : apply.applierSpecW E Ch (apply.baseChain E.authOn) base $$ []
   · iunfold apply.applierSpecW
     iintro !> %w

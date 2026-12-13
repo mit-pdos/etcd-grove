@@ -31,6 +31,7 @@ theorem etcdserverpb._Lease_LeaseTimeToLive_Handler.wp_proof :
     etcdserverpb._Lease_LeaseTimeToLive_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerMd etcdserverpb._Lease_LeaseTimeToLive_Handler etcdserverpb.LeaseServer.ty
     etcdserverpb.LeaseTimeToLiveRequest.ty etcdserverpb.LeaseTimeToLiveResponse.ty go!"LeaseTimeToLive" go!"/etcdserverpb.Lease/LeaseTimeToLive"
+    (by decide)
 
 end proof
 

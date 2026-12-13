@@ -32,7 +32,7 @@ public import Perennial.Spec.time.NewTicker
 public import Perennial.Spec.time.Ticker__Stop
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegSnap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 
@@ -57,7 +57,7 @@ variable [github_com.dustin.go_humanize.Assumptions]
 
 private instance fkRd_timeless (γ : BNames) (P : BParams) (rv : RView) :
     Timeless (fkRd (GF := GF) γ P rv) := by
-  unfold fkRd fkVR; infer_instance
+  unfold fkRd fkRdF fkVR; infer_instance
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `DB.Begin(false)` outside the batch lock, in the backend's vocabulary, at `theFs`: the

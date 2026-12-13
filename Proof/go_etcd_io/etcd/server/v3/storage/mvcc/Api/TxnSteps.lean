@@ -82,6 +82,7 @@ def storeTxnWriteCoreY (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
     "HY" ∷ Y ∗
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
+    "#Hpc" ∷ pendCost ilog pend ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
     "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗

@@ -74,6 +74,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoSlice) emptyStorageVersion _ as HemptyStorageVersion
   wp_apply wp_GlobalAlloc (V := Loc) schemaChanges _ as HschemaChanges
+  wp_apply wp_GlobalAlloc (V := GoSlice) MetaLeasePrimaryClaimName _ as HMetaLeasePrimaryClaimName
   wp_apply wp_GlobalAlloc (V := GoSlice) MetaConsistentIndexRaftTermName _ as HMetaConsistentIndexRaftTermName
   wp_apply wp_GlobalAlloc (V := GoSlice) MetaStorageVersionName _ as HMetaStorageVersionName
   wp_apply wp_GlobalAlloc (V := GoSlice) ClusterDowngradeKeyName _ as HClusterDowngradeKeyName
@@ -251,12 +252,15 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   try wp_auto
   wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩
   try wp_auto
+  wp_apply wp_string_to_bytes go!"leasePrimaryClaim" as %slpc ⟨Hslpc, -⟩
+  try wp_auto
   wp_apply wp_string_to_bytes go!"" as %_ ⟨-, -⟩
   try wp_auto
   -- translated initializer of ClusterClusterVersionKeyName))
   -- translated initializer of ClusterDowngradeKeyName))
   -- translated initializer of MetaStorageVersionName))
   -- translated initializer of MetaConsistentIndexRaftTermName))
+  -- translated initializer of MetaLeasePrimaryClaimName))
   -- translated initializer of emptyStorageVersion))
   -- translated initializer of schemaChanges))
   try wp_auto
@@ -375,6 +379,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HClusterClusterVersionKeyName
   ipersist Hsdg
   ipersist HClusterDowngradeKeyName
+  ipersist Hslpc
+  ipersist HMetaLeasePrimaryClaimName
   iframe Hown
   imodintro
   isplitr
@@ -382,7 +388,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     exact isPanic_intoVal _
   is_pkg_init_finish
   imodintro
-  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes
+  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes leasePrimaryClaimKeyBytes
   iframe #
   repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))
 

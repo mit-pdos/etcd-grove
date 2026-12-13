@@ -731,7 +731,8 @@ local macro "mh_ins" fin:tacticSeq : tactic => `(tactic| (
     · have := Ht.2.1; rw [hrl] at this; word
     · exact HvW.2
   rw [ite_eq_left_of_eq_true _ _ (eq_true hbs)]
-  icases (ownSlice_slice t (kv2.len - (i + W64 1)) _ DFrac.discard (mhRtrim w)
+  icases (ownSlice_slice t (kv2.len - (i + W64 1)) (slice.slice kv2 w8 (i + W64 1) kv2.len)
+    DFrac.discard (mhRtrim w)
     ⟨hbs.1, hbs.2.1, Int.le_refl _⟩).1 $$ Hv with ⟨-, #Hval, -⟩
   have hval : subslice (sint.nat t) (sint.nat (kv2.len - (i + W64 1))) (mhRtrim w) =
       mhVal w := by

@@ -11,8 +11,8 @@ changed:
   half of the new bytes back;
 * `Sync`/`Fdatasync`: the caller's half of the bytes of a mask, every byte not yet durable outside it
   durable in the state; `syscall.Fdatasync.specCrashILAR` with the value moving from `a` to `a'` as
-  the sync lands, which takes `R a ⊣⊢ R a'` (a client resource that reads only what the move keeps),
-  and `specCrashILARC` that also commits the file's create entry (`osCommittedO`);
+  the sync lands, which takes `R a ⊣⊢ R a'` (a client resource that reads only what the move keeps)
+  (its variant committing the file's create entry, `specCrashILARC`, went with that rule, 2026-12-09);
 * `Mmap`/`Munmap`: none.
 The call keeps `R` (a timeless resource). Every error arm witnesses that the file system can fail
 (`¬ FsNoErr`); a write and a truncate stay at most `maxBytes`. Proved in `Proof/os/CrashStILSpec.lean`,
@@ -249,29 +249,6 @@ abbrev syscall.Fdatasync.specCrashILAR : Prop :=
   {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗
       ((⌜e = 0⌝ ∗ csOwnIL i γ γa (csSynced m [] [] bs 0 0) a' ∗
           cBytes i (fun _ => DFrac.own (1 : Qp).half) c 0 (bs.map (fun x => durB x.1))) ∨
-       (⌜e ≠ 0 ∧ ¬ FsNoErr⌝ ∗ csOwnIL i γ γa ⟨m, bs, 0, 0, .idle⟩ a ∗
-          cBytes i (fun _ => DFrac.own (1 : Qp).half) c 0 bs)) }}
-
-variable [syscall.Assumptions] in
-/-- **`syscall.Fdatasync.specCrashILAR` committing the file's create entry** (#88 ask 2): with
-`osCreatedAtO i xo` (for `xo = some x`, the log's entry `x` created the file), on success also
-`osCommittedO xo` (the entry committed: a crash keeps it, `Fsync`'s `commitCreated`). -/
-abbrev syscall.Fdatasync.specCrashILARC : Prop :=
-  ∀ {A : Type} [Pos.Countable A] (fd : w64) (dq : DFrac) (d : OsFd) (N : Namespace) (i : Ino)
-    (γ γa γc : GName) (Ok : A → CSt → Prop) (R : A → IProp GF) [∀ a, Timeless (R a)] (a a' : A) (m : OsMeta) (bs : List ByteG)
-    (c : Nat → Bool) (xo : Option Nat),
-  d.ino = i → ↑osN ⊆ (⊤ : CoPset) \ ↑N →
-  (∀ b, b < m.size → m.dlo ≤ b → b < m.dhi → c b = true ∨ ∃ x, bs[b]? = some x ∧ x = durB x.1) →
-  Ok a' (csSynced m [] [] bs 0 0) → (R a ⊣⊢ R a') →
-  {{ osInv (GF := GF) ∗ csInvIR (GF := GF) N i γ γa γc Ok R ∗ osCreatedAtO (GF := GF) i xo ∗
-      osFd (GF := GF) fd dq d ∗
-      csOwnIL (GF := GF) i γ γa ⟨m, bs, 0, 0, .idle⟩ a ∗
-      cBytes (GF := GF) i (fun _ => DFrac.own (1 : Qp).half) c 0 bs }}
-    (App (Val (@! syscall.Fdatasync)) (Val #fd))
-  {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗
-      ((⌜e = 0⌝ ∗ csOwnIL i γ γa (csSynced m [] [] bs 0 0) a' ∗
-          cBytes i (fun _ => DFrac.own (1 : Qp).half) c 0 (bs.map (fun x => durB x.1)) ∗
-          osCommittedO (GF := GF) xo) ∨
        (⌜e ≠ 0 ∧ ¬ FsNoErr⌝ ∗ csOwnIL i γ γa ⟨m, bs, 0, 0, .idle⟩ a ∗
           cBytes i (fun _ => DFrac.own (1 : Qp).half) c 0 bs)) }}
 

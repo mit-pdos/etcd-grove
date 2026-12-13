@@ -9,6 +9,7 @@ public import Spec.container.heap.Push
 public import Spec.container.heap.Fix
 public import Proof.go_etcd_io.etcd.server.v3.lease.QueueLemmas
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
+public import Proof.ReceiptTactics
 
 @[expose] public section
 
@@ -36,8 +37,8 @@ theorem lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof
     (hFix : heap.Fix.spec (GF := GF) (hG := hG))
     (hHPush : heap.Push.spec (GF := GF) (hG := hG)) :
     lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG) := by
-  intro np item id k M
-  wp_start as ⟨Hn, Hit⟩
+  intro np item id k M m
+  wp_start as ⟨#Hrc, Hn, Hit⟩
   ihave #Hheap : isPkgInit (PROP := IProp GF) pkg_id.container.heap $$ []
   · iPkgInit
   ihave #Hiface := queue_heapIface hLen hLess hSwap hPush (nF go!"queue" np) $$ Hpkg
@@ -57,12 +58,40 @@ theorem lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof
     icases (BigSepL.bigSepL_lookup_acc hxn').1 $$ Hits with ⟨Hold, Hits⟩
     iunfold lwtAt at Hold
     icases Hold with ⟨#Hoid, ⟨%to, Hto⟩, Hoix⟩
-    wp_auto
-    wp_apply (wp_map_lookup2 LeaseID.ty (go.GoType.PointerType LeaseWithTime.ty) mp M id) $$ HM
+    -- (#90 r24) a receipt at each counted instruction the proof walks through (25 on every path)
+    wp_tick_alloc Hrc mq_ptr Hmqv
+    wp_tick_alloc Hrc item_ptr Hitv
+    wp_tick_load Hrc Hitv
+    wp_tick Hrc
+    wp_tick_loadp Hrc Hoid
+    wp_tick_load Hrc Hmqv
+    wp_tick Hrc
+    wp_load
+    wp_apply +noauto (wp_map_lookup2 LeaseID.ty (go.GoType.PointerType LeaseWithTime.ty) mp M id) $$ HM
       as HM
     rw [Hq0]
     simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
-    wp_auto
+    wp_tick Hrc
+    wp_tick_alloc Hrc ok_ptr Hokv
+    wp_tick Hrc
+    wp_tick_alloc Hrc old_ptr Holdv
+    wp_tick_store Hrc Holdv
+    wp_tick_store Hrc Hokv
+    wp_tick_load Hrc Hokv
+    wp_tick_load Hrc Hitv
+    wp_tick Hrc
+    wp_load
+    wp_tick_load Hrc Holdv
+    wp_tick Hrc
+    wp_to_instr
+    wp_store
+    wp_tick_load Hrc Hmqv
+    wp_tick Hrc
+    wp_tick Hrc
+    wp_tick_load Hrc Holdv
+    wp_tick Hrc
+    wp_tick_load Hrc Hoix
+    wp_tick Hrc
     ihave Hits := Hits $$ %(item, id) [Hoid Hto Hoix]
     · iunfold lwtAt; iframe Hoid Hoix; iexists to; iexact Hto
     rw [list_set_lookup_self xs n _ hxn']
@@ -72,6 +101,8 @@ theorem lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof
         (by word) (by word)) $$ [$Hheap $Hiface Hq Hs Hcap Hits] as ⟨%ys, Hys, %Hperm⟩
     · iunfold queueHeap; iexists s; iframe; iunfold queueAt; iframe
     iapply HΦ
+    isplitr
+    · iexact Hrc
     iunfold queueHeap at Hys
     icases Hys with ⟨%s', Hq', Hqa'⟩
     iunfold notifierAt
@@ -86,12 +117,19 @@ theorem lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof
   ihave Hit' := Hit
   iunfold lwtAt at Hit'
   icases Hit' with ⟨#Hid, Ht, Hix⟩
-  wp_auto
-  wp_apply (wp_map_lookup2 LeaseID.ty (go.GoType.PointerType LeaseWithTime.ty) mp M id) $$ HM
+  wp_tick_alloc Hrc mq_ptr Hmqv
+  wp_tick_alloc Hrc item_ptr Hitv
+  wp_tick_load Hrc Hitv
+  wp_tick Hrc
+  wp_tick_loadp Hrc Hid
+  wp_tick_load Hrc Hmqv
+  wp_tick Hrc
+  wp_load
+  wp_apply +noauto (wp_map_lookup2 LeaseID.ty (go.GoType.PointerType LeaseWithTime.ty) mp M id) $$ HM
     as HM
   cases hM : M !! id with
   | some old =>
-    simp only [Option.getD_some, Option.isSome_some, decide_true]
+    simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
     have hmem : (old, id) ∈ xs := (Hinv.2 id old).1 hM
     obtain ⟨n, hn, hxn⟩ := List.mem_iff_getElem.mp hmem
     have hxn' : xs[n]? = some (old, id) := by rw [List.getElem?_eq_getElem hn, hxn]
@@ -99,7 +137,27 @@ theorem lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof
     iunfold lwtAt at Hold
     icases Hold with ⟨#Hoid, ⟨%to, Hto⟩, Hoix⟩
     icases Ht with ⟨%t, Ht⟩
-    wp_auto
+    wp_tick Hrc
+    wp_tick_alloc Hrc ok_ptr Hokv
+    wp_tick Hrc
+    wp_tick_alloc Hrc old_ptr Holdv
+    wp_tick_store Hrc Holdv
+    wp_tick_store Hrc Hokv
+    wp_tick_load Hrc Hokv
+    wp_tick_load Hrc Hitv
+    wp_tick Hrc
+    wp_load
+    wp_tick_load Hrc Holdv
+    wp_tick Hrc
+    wp_to_instr
+    wp_store
+    wp_tick_load Hrc Hmqv
+    wp_tick Hrc
+    wp_tick Hrc
+    wp_tick_load Hrc Holdv
+    wp_tick Hrc
+    wp_tick_load Hrc Hoix
+    wp_tick Hrc
     ihave Hits := Hits $$ [Hoid Hto Hoix]
     · iunfold lwtAt; iframe Hoid Hoix; iexists t; iexact Hto
     rw [list_set_lookup_self xs n _ hxn']
@@ -109,6 +167,8 @@ theorem lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof
         (by word) (by word)) $$ [$Hheap $Hiface Hq Hs Hcap Hits] as ⟨%ys, Hys, %Hperm⟩
     · iunfold queueHeap; iexists s; iframe; iunfold queueAt; iframe
     iapply HΦ
+    isplitr
+    · iexact Hrc
     iunfold queueHeap at Hys
     icases Hys with ⟨%s', Hq', Hqa'⟩
     iunfold notifierAt
@@ -123,8 +183,20 @@ theorem lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof
   | none =>
     simp only [Option.getD_none, Option.isSome_none]
     icases queue_item_fresh xs item k $$ [$Hits $Hix] with ⟨Hits, Hix, %Hfresh⟩
-    wp_auto
-    wp_apply (hHPush (Loc × w64) (interface.mk (go.GoType.PointerType LeaseQueue.ty)
+    wp_tick Hrc
+    wp_tick_alloc Hrc ok_ptr Hokv
+    wp_tick Hrc
+    wp_tick_alloc Hrc old_ptr Holdv
+    wp_tick_store Hrc Holdv
+    wp_tick_store Hrc Hokv
+    wp_tick_load Hrc Hokv
+    wp_tick_load Hrc Hmqv
+    wp_tick Hrc
+    wp_tick Hrc
+    wp_tick_load Hrc Hitv
+    wp_tick Hrc
+    wp_tick Hrc
+    wp_apply +noauto (hHPush (Loc × w64) (interface.mk (go.GoType.PointerType LeaseQueue.ty)
         #(nF go!"queue" np)) (queueHeap (nF go!"queue" np)) queueElem xs
         (interface.mkOk (go.GoType.PointerType LeaseWithTime.ty) #item) (item, id))
       $$ [$Hheap $Hiface Hq Hs Hcap Hits Ht Hix] as ⟨%ys, Hys, %Hperm⟩
@@ -134,9 +206,18 @@ theorem lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof
       isplitr
       · ipureintro; rfl
       iexists k; iunfold lwtAt; iframe; iframe #
-    (try wp_auto)
+    wp_tick_load Hrc Hitv
+    wp_tick_load Hrc Hitv
+    wp_tick Hrc
+    wp_tick_loadp Hrc Hid
+    wp_tick_load Hrc Hmqv
+    wp_tick Hrc
+    wp_load
     wp_apply (wp_mapInsert LeaseID.ty mp M id item) $$ HM as HM
     iapply HΦ
+    isplitr
+    · iapply (preceipt_mono (m := m + 25) (n := m + 26) (by omega))
+      iexact Hrc
     iunfold queueHeap at Hys
     icases Hys with ⟨%s', Hq', Hqa'⟩
     iunfold notifierAt

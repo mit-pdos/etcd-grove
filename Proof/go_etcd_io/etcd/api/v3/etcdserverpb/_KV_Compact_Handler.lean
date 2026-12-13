@@ -31,6 +31,7 @@ theorem etcdserverpb._KV_Compact_Handler.wp_proof :
     etcdserverpb._KV_Compact_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd etcdserverpb._KV_Compact_Handler etcdserverpb.KVServer.ty
     etcdserverpb.CompactionRequest.ty etcdserverpb.CompactionResponse.ty go!"Compact" go!"/etcdserverpb.KV/Compact"
+    (by decide)
 
 end proof
 

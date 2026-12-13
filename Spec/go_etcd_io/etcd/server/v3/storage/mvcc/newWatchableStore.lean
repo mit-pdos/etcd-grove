@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RdCalls
 public import Perennial.ProgramLogic.Bounds
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreVocab
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStoreSess
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevPool
 
 @[expose] public section
 
@@ -116,7 +117,7 @@ abbrev mvcc.newWatchableStore.spec : Prop :=
       mvcc.writerReg st γ.st ∗
       mvcc.api.newClient γ.st.api ([[], []] ++ R) r.crev (1 : Qp).half st ∗
       lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
-      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 }}
+      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revLentI γ.st false }}
 
 end spec
 

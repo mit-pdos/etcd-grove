@@ -31,7 +31,11 @@ translate = ["!*", "NewBackendHooks", "BackendHooks.OnPreCommitUnsafe", "Backend
   "RecoverSnapshotBackend",
   # (KC-14, 2026-12-02) `OpenBackend` and its `newBackend`, with bodies: since S3e `backend.New` has no
   # panic under `dbOpenOk = True`, so the goroutine provably does not panic (the axiom retired)
-  "OpenBackend", "newBackend"]
+  "OpenBackend", "newBackend",
+  # (#89 step 1, 2026-12-10) the quota's constructor and `Available`, with bodies (backendUnderQuota
+  # rung 1)
+  "NewBackendQuota", "BackendQuota.Available", "passthroughQuota.Available", "passthroughQuota.Cost",
+  "quotaLogOnce"]
 imports = ["!*", "sync", "github.com/dustin/go-humanize",
   "github.com/prometheus/client_golang/prometheus", "go.uber.org/zap", "google.golang.org/protobuf/proto", "fmt", "os",
   "go.etcd.io/etcd/server/v3/config", "go.etcd.io/etcd/server/v3/etcdserver/api/snap",

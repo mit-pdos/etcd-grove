@@ -1,0 +1,68 @@
+/-
+The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Record__ValidateW.lean` (as `Record__Validate.lean`,
+over `fmt.ErrorfWraps.spec`).
+-/
+module
+
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record__ValidateW
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record__GetCrc
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open WalEnc WalFs
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
+
+theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Validate.wp_proofW
+    (HErrorf : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
+    (HGetCrc : go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.GetCrc.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.Validate.specW (GF := GF) (hG := hG) := by
+  intro l r crc e
+  wp_start as ⟨#HE, #Hok, Hr⟩
+  wp_auto
+  wp_apply HGetCrc $$ Hr as Hr
+  wp_if_destruct
+  · rename_i Hif
+    iapply HΦ
+    iframe
+    ileft
+    ipureintro
+    exact ⟨rfl, trivial⟩
+  · rename_i Hif
+    wp_apply HGetCrc $$ Hr as Hr
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %sl2 ⟨Hsl2, -⟩
+    wp_apply HErrorf _ _ [GoInterface.ok e, interface.mkOk go.uint32 #r.crc,
+        interface.mkOk go.uint32 #crc] [e] e ?wf ?ww (by simp) $$ [Hsl2] as %err ⟨#Herr, #Hw⟩
+    case wf => errargs_wf
+    case ww => wraps_err
+    · iframe
+      iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+      iexact Hok
+    · iapply HΦ
+      iframe
+      iright
+      isplitl []
+      · ipureintro; assumption
+      · iexists err
+        isplitl []
+        · ipureintro; rfl
+        · iframe Herr Hw
+
+end proof
+
+end EtcdGrove
+end Perennial

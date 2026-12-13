@@ -204,7 +204,7 @@ theorem senderImage_holds (Hp : persistent.law (GF := GF))
   iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, Hw, %HQD, %Hre, %u, #Him⟩
   iapply HΨ
   iframe
-  iapply (dbImageA_of_send γr.raft γr.kv i D A u hi (hQ D HQD) Hre)
+  iapply (dbImageA_of_send γr.raft γr.kv i D A u hi (hQ D HQD).1 Hre (hQ D HQD).2)
   iframe Hlb Him
 
 /-! ## The Restore builder (§3d) -/

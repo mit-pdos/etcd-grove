@@ -329,6 +329,15 @@ func pbMarshal(m interface{}) ([]byte, error) {
 			return nil, &pbcodec.Error{Msg: "string field contains invalid UTF-8"}
 		}
 		return b, nil
+	case *etcdserverpb.LeasePrimaryRequest:
+		if p == nil {
+			return nil, nil
+		}
+		b, ok := pbenc_etcdserverpb_LeasePrimaryRequest(make([]byte, 0), p)
+		if !ok {
+			return nil, &pbcodec.Error{Msg: "string field contains invalid UTF-8"}
+		}
+		return b, nil
 	case *etcdserverpb.LeaseRevokeRequest:
 		if p == nil {
 			return nil, nil
@@ -900,6 +909,13 @@ func pbUnmarshal(b []byte, m interface{}) error {
 		// a nil p panics here, a nil dereference, as protobuf-go's generated Reset does
 		*p = etcdserverpb.LeaseGrantResponse{}
 		if !pbdec_etcdserverpb_LeaseGrantResponse(b, p, pbcodec.DefaultRecursionLimit) {
+			return &pbcodec.Error{Msg: "cannot parse invalid wire-format data"}
+		}
+		return nil
+	case *etcdserverpb.LeasePrimaryRequest:
+		// a nil p panics here, a nil dereference, as protobuf-go's generated Reset does
+		*p = etcdserverpb.LeasePrimaryRequest{}
+		if !pbdec_etcdserverpb_LeasePrimaryRequest(b, p, pbcodec.DefaultRecursionLimit) {
 			return &pbcodec.Error{Msg: "cannot parse invalid wire-format data"}
 		}
 		return nil
@@ -3294,6 +3310,18 @@ func pbenc_etcdserverpb_InternalRaftRequest(b []byte, m *etcdserverpb.InternalRa
 		b = pbcodec.AppendTag(b, 11, pbcodec.BytesType)
 		b = pbcodec.AppendBytes(b, sub)
 	}
+	if m.LeaseRevokeClaim != 0 {
+		b = pbcodec.AppendTag(b, 12, pbcodec.VarintType)
+		b = pbcodec.AppendVarint(b, m.LeaseRevokeClaim)
+	}
+	if m.LeasePrimary != nil {
+		sub, ok := pbenc_etcdserverpb_LeasePrimaryRequest(make([]byte, 0), m.LeasePrimary)
+		if !ok {
+			return b, false
+		}
+		b = pbcodec.AppendTag(b, 13, pbcodec.BytesType)
+		b = pbcodec.AppendBytes(b, sub)
+	}
 	if m.Header != nil {
 		sub, ok := pbenc_etcdserverpb_RequestHeader(make([]byte, 0), m.Header)
 		if !ok {
@@ -3624,6 +3652,27 @@ func pbdecField_etcdserverpb_InternalRaftRequest(b []byte, num uint64, typ uint6
 			m.LeaseCheckpoint = &etcdserverpb.LeaseCheckpointRequest{}
 		}
 		if !pbdec_etcdserverpb_LeaseCheckpointRequest(v, m.LeaseCheckpoint, depth-1) {
+			return 0, false
+		}
+		return k, true
+	}
+	if num == 12 && typ == pbcodec.VarintType {
+		v, k, ok := pbcodec.ConsumeVarint(b)
+		if !ok {
+			return 0, false
+		}
+		m.LeaseRevokeClaim = v
+		return k, true
+	}
+	if num == 13 && typ == pbcodec.BytesType {
+		v, k, ok := pbcodec.ConsumeBytes(b)
+		if !ok {
+			return 0, false
+		}
+		if m.LeasePrimary == nil {
+			m.LeasePrimary = &etcdserverpb.LeasePrimaryRequest{}
+		}
+		if !pbdec_etcdserverpb_LeasePrimaryRequest(v, m.LeasePrimary, depth-1) {
 			return 0, false
 		}
 		return k, true
@@ -4215,6 +4264,61 @@ func pbdecField_etcdserverpb_LeaseGrantResponse(b []byte, num uint64, typ uint64
 			return 0, false
 		}
 		m.Error = string(v)
+		return k, true
+	}
+	return pbcodec.SkipField(num, typ, b)
+}
+
+// pbenc_etcdserverpb_LeasePrimaryRequest appends the encoding of *m's fields (real proto.Marshal's: the fields in no
+// oneof in field-number order, then the oneofs in declaration order); false if a
+// UTF-8-checked string field is not UTF-8. A nil m encodes as an empty message.
+func pbenc_etcdserverpb_LeasePrimaryRequest(b []byte, m *etcdserverpb.LeasePrimaryRequest) ([]byte, bool) {
+	if m == nil {
+		return b, true
+	}
+	if m.MemberId != 0 {
+		b = pbcodec.AppendTag(b, 1, pbcodec.VarintType)
+		b = pbcodec.AppendVarint(b, m.MemberId)
+	}
+	return b, true
+}
+
+// pbdec_etcdserverpb_LeasePrimaryRequest decodes b into *m, merging into what is there, as the real Unmarshal does;
+// depth is the nesting the real Unmarshal still allows (this message included); false
+// where the real Unmarshal errs (required fields aside: pbinit_ checks them).
+func pbdec_etcdserverpb_LeasePrimaryRequest(b []byte, m *etcdserverpb.LeasePrimaryRequest, depth uint64) bool {
+	if depth == 0 {
+		return false
+	}
+	i := uint64(0)
+	for i < uint64(len(b)) {
+		num, typ, n, ok := pbcodec.ConsumeFieldTag(b[i:])
+		if !ok {
+			return false
+		}
+		i = i + n
+		if typ == pbcodec.EndGroupType {
+			return false
+		}
+		k, ok2 := pbdecField_etcdserverpb_LeasePrimaryRequest(b[i:], num, typ, m, depth)
+		if !ok2 {
+			return false
+		}
+		i = i + k
+	}
+	return true
+}
+
+// pbdecField_etcdserverpb_LeasePrimaryRequest decodes the value of field num (wire type typ) at the start of b into
+// *m: the length of the value, or false. A field *m does not have, or one with another
+// wire type than its own (or than packed, for a repeated scalar), is skipped (unknown).
+func pbdecField_etcdserverpb_LeasePrimaryRequest(b []byte, num uint64, typ uint64, m *etcdserverpb.LeasePrimaryRequest, depth uint64) (uint64, bool) {
+	if num == 1 && typ == pbcodec.VarintType {
+		v, k, ok := pbcodec.ConsumeVarint(b)
+		if !ok {
+			return 0, false
+		}
+		m.MemberId = v
 		return k, true
 	}
 	return pbcodec.SkipField(num, typ, b)

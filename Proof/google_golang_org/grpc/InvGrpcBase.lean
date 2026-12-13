@@ -76,6 +76,7 @@ public import Code.google_golang_org.grpc.credentials.insecure
 public import GooseLang.Ext.Net.Ghost
 public import Proof.google_golang_org.protobuf.proto.Store
 public import Proof.google_golang_org.grpc.ThreadTokTop
+public import Proof.unicode.utf8.Valid
 
 @[expose] public section
 
@@ -646,6 +647,19 @@ def srvInfoIs (info : Loc) : IProp GF :=
 instance srvInfoIs_persistent (info : Loc) : Persistent (srvInfoIs (GF := GF) info) := by
   unfold srvInfoIs; infer_instance
 
+/-- **An interceptor's `info` names a valid UTF-8 method** (persistent; 2026-12-10, ledger "grpc-prometheus's
+`UnaryServerInterceptor`: the call's `FullMethod` valid UTF-8", `notes/axiom-review/prom-utf8-fullmethod.md`): its
+`FullMethod` is valid UTF-8 (`utf8Valid`, Go's `utf8.ValidString`). What the interceptor contracts take besides
+`srvInfoIs`: grpc-prometheus's interceptor turns the method name into metric label values, and client_golang's
+`WithLabelValues` panics on one that is not valid UTF-8. The generated handlers allocate the `info` with their
+constant method name, so they give it by `decide` (`wp_unaryHandler*`'s `utf8Valid fullMethod`). -/
+def srvInfoUtf8 (info : Loc) : IProp GF :=
+  iprop(∃ fm : GoString,
+    structFieldRef google_golang_org.grpc.UnaryServerInfo go!"FullMethod" info ↦□ fm ∗ ⌜utf8Valid fm⌝)
+
+instance srvInfoUtf8_persistent (info : Loc) : Persistent (srvInfoUtf8 (GF := GF) info) := by
+  unfold srvInfoUtf8; infer_instance
+
 /-- A unary handler's call `h(ctx, req)` (`grpc.UnaryHandler`). -/
 abbrev srvHandlerCall (h : GoFunc) (ctx req : val) : Expr :=
   App (App (Val #h) (Val ctx)) (Val req)
@@ -841,7 +855,8 @@ theorem grpcMethodOk_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} (mh 
 `Q`** (persistent; unit P3b: what etcd's `newUnaryInterceptor` and `newLogUnaryInterceptor`
 return, proved; what grpc-prometheus's is assumed to be): called with `R`, the run's context, a
 request with `Q` (what the interceptor reads of it: etcd's learner check reads a
-`*RangeRequest`'s `Serializable`), an `info` (`srvInfoIs`) and a handler `h`, it either calls `h`
+`*RangeRequest`'s `Serializable`), an `info` (`srvInfoIs`) whose method name is valid UTF-8 (`srvInfoUtf8`,
+2026-12-10: grpc-prometheus's interceptor panics on another) and a handler `h`, it either calls `h`
 once on the same context and request and returns its result, or returns `(nil, err)` for some
 non-nil error without calling `h`; either way `R` comes back. It lends `R` to the handler's call
 (per-type stage B, r5 §2.5): the handler's call takes `R` and gives it back with its result, and
@@ -850,7 +865,7 @@ continuations (`∧`: one is taken). -/
 def srvInterceptorOk (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF) : IProp GF :=
   iprop(□ ∀ (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (req : GoInterface)
       (info : Loc) (h : GoFunc) (Ψ : val → IProp GF),
-    R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ □ Q req -∗
+    R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ srvInfoUtf8 info -∗ □ Q req -∗
     ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
         {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
           go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
@@ -870,7 +885,7 @@ interceptor sends a write again). -/
 def srvInterceptorNR (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF) : IProp GF :=
   iprop(□ ∀ (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (req : GoInterface)
       (info : Loc) (h : GoFunc) (Ψ : val → IProp GF),
-    R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ □ Q req -∗
+    R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ srvInfoUtf8 info -∗ □ Q req -∗
     ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
         {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
           go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
@@ -890,8 +905,8 @@ the extra fact). -/
 theorem srvInterceptorNR_ok (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF) :
     srvInterceptorNR (GF := GF) ic R Q ⊢ srvInterceptorOk ic R Q := by
   unfold srvInterceptorNR srvInterceptorOk
-  iintro #H !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #HQ Hk
-  iapply H $$ HR Hctx Hrc Hinfo HQ
+  iintro #H !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #Hu #HQ Hk
+  iapply H $$ HR Hctx Hrc Hinfo Hu HQ
   isplit
   · icases Hk with ⟨Hk, -⟩
     iexact Hk
@@ -928,14 +943,14 @@ instance srvInterceptorsOk_persistent (Q : GoInterface → IProp GF) (ics : List
 /-- **A chain of transparent interceptors runs the handler or fails** (`srvChainWP` from the
 interceptors' contracts), at any chain resource `R` (passed through: the interceptors' own
 resources are `Rs`, lent along the chain as before the resource parameter): with the interceptors'
-resources, the run's context, an `info`, and both continuations of the handler's call (its result,
+resources, the run's context, an `info` (its method name valid UTF-8), and both continuations of the handler's call (its result,
 the resources lent to it and back, or an early `(nil, err)` with them back), the chain's call meets
 `Ψ`. -/
 theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (req : GoInterface) (info : Loc) (h : GoFunc)
     (Ψ : val → IProp GF) (Q : GoInterface → IProp GF) :
     srvInterceptorsOk Q ics Rs ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
-      srvInfoIs info ∗ □ Q req ∗
+      srvInfoIs info ∗ srvInfoUtf8 info ∗ □ Q req ∗
       ((([∗list] R ∈ Rs, R) -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
           {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
             ([∗list] R ∈ Rs, R) ∗ (([∗list] R ∈ Rs, R) -∗ Ψ v) }}) ∧
@@ -950,7 +965,7 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
       rw [show srvInterceptorsOk (GF := GF) Q [] (R0 :: Rs) = iprop(⌜False⌝) from rfl]
       iintro ⟨%H, -⟩; exact H.elim
     | nil =>
-      iintro ⟨-, HRs, -, -, -, -, H⟩
+      iintro ⟨-, HRs, -, -, -, -, -, H⟩
       unfold srvChainWP
       iintro HR
       icases H with ⟨H, -⟩
@@ -969,13 +984,13 @@ theorem srvChainWP_of_ok (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
     | cons R0 Rs =>
       rw [show srvInterceptorsOk (GF := GF) Q (ic :: ics) (R0 :: Rs) =
         iprop(srvInterceptorOk ic R0 Q ∗ srvInterceptorsOk Q ics Rs) from rfl]
-      iintro ⟨⟨#Hic, #Hoks⟩, HRs, #Hctx, #Hrc, #Hinfo, #HQ, H⟩
+      iintro ⟨⟨#Hic, #Hoks⟩, HRs, #Hctx, #Hrc, #Hinfo, #Hu, #HQ, H⟩
       ihave ⟨HR0, HRs⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R0)
         (xs := Rs)).1 $$ HRs
       unfold srvChainWP
       iintro %h' #Hh' HR
       iunfold srvInterceptorOk at Hic
-      iapply Hic $$ HR0 Hctx Hrc Hinfo HQ
+      iapply Hic $$ HR0 Hctx Hrc Hinfo Hu HQ
       isplit
       · iintro HR0'
         iapply wp_wand_r

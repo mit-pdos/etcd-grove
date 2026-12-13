@@ -8,6 +8,7 @@ public import SpecPlan.Spec.PkgInit.net
 public import Perennial.Proof.sync.Base
 public import SpecPlan.Spec.PkgInit.github_com.anishathalye.porcupine
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.scw
+public import SpecPlan.Spec.PkgInit.os
 public import SpecPlan.Spec.PkgInit.go_etcd_io.bbolt
 public import SpecPlan.Spec.PkgInit.go_etcd_io.bbolt.errors
 public import Perennial.Proof.time.Base

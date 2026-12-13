@@ -1341,8 +1341,7 @@ service registered on the `*AuthServer` `p` (`v3rpc.authRegs p` among the regist
 runs borrowing from the server's built pools and run pool (`srvRevokeBuilt`, `srvRunPool`, with
 `srvLevels`) a bundle that holds `authSlot` and the interceptors' resources (`h1`, `h2`), registers
 etcd's specs of `UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission` and `AuthEnable` at
-`addr` (`isGrpcRpcMd`, metadata-indexed: 5b). Premises: the server's with auth on (`isServerReqM
-true`, the id budget `□ |==> idCred ρ.ids 1`), the `*AuthServer` over it (`authServerIs`: what
+`addr` (`isGrpcRpcMd`, metadata-indexed: 5b). Premises: the server's with auth on (`isServerReqM`, the id budget `□ |==> idCred ρ.ids 1`), the `*AuthServer` over it (`authServerIs`: what
 `NewAuthServer(s)` returns), its auth store's bcrypt cost (`bcryptCostOk`), the interceptors'
 contracts, the packages'. -/
 theorem etcd_auth_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)

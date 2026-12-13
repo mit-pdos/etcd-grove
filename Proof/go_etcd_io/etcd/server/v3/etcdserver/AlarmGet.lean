@@ -31,13 +31,57 @@ theorem alarmGetIs_empty (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG
   iintro ⟨#Hpkg, #Ha⟩
   iunfold apply.alarmGetIs
   iintro !> %at' %Φ !> HT HΦ
-  iapply hAG a at' (some be) $$ [HT] [HΦ]
+  iapply hAG a at' (some (be, [])) $$ [HT] [HΦ]
+  · iframe #; iunfold alarmEmpty at HT; iexact HT
+  inext
+  iintro %sl ⟨HT, %ps, %l, Hsl, Hps, %Hl⟩
+  have hl : l = [] := by
+    have := Hl.length_eq
+    unfold alarmGetOf at this
+    split at this <;> simp_all
+  subst hl
+  icases BigSepL2.bigSepL2_nil_inv_right $$ Hps with %Hps0
+  subst Hps0
+  icases ownSlice_len sl _ _ $$ Hsl with %Hlen
+  iapply HΦ
+  isplitl [HT]
+  · iunfold alarmEmpty; iexact HT
+  ipureintro; intro _
+  obtain ⟨h1, h2⟩ := Hlen
+  simp only [List.length_nil] at h1
+  word
+
+/-- **The alarm store's `Get` at the user's half at an alarm set `S`** (#89 step 4, 2026-12-10): the
+contract under `alarmSt a be S`, returning no alarm when `S` is empty (`z = decide (S = [])`; `Get(NONE)`
+returns all of `S`, so no `z = true` for a non-empty `S`). The general form of `alarmGetIs_empty`, for an
+uber-applier built over a store restored from a non-empty bucket. -/
+theorem alarmGetIs_st (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a be : Loc)
+    (S : AlarmSet) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
+      isAlarmStore a ⊢ apply.alarmGetIs a (alarmSt a be S) (decide (S = [])) := by
+  iintro ⟨#Hpkg, #Ha⟩
+  iunfold apply.alarmGetIs
+  iintro !> %at' %Φ !> HT HΦ
+  iapply hAG a at' (some (be, S)) $$ [HT] [HΦ]
   · iframe #; iexact HT
   inext
-  iintro %sl ⟨HT, %Hz⟩
+  iintro %sl ⟨HT, %ps, %l, Hsl, Hps, %Hl⟩
+  icases BigSepL2.bigSepL2_length $$ Hps with %Hlen
+  icases ownSlice_len sl _ _ $$ Hsl with %Hslen
   iapply HΦ
   iframe HT
-  ipureintro; intro _; exact Hz rfl
+  ipureintro; intro hz
+  have hS : S = [] := of_decide_eq_true hz
+  subst hS
+  have hl : l = [] := by
+    have := Hl.length_eq
+    unfold alarmGetOf at this
+    split at this <;> simp_all
+  subst hl
+  obtain ⟨h1, h2⟩ := Hslen
+  simp only [List.length_nil] at Hlen
+  rw [Hlen] at h1
+  word
 
 end proof
 

@@ -233,7 +233,7 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
   -- `if r.URL.Path != peerMembersPath { http.Error(w, "bad path", 400); return }`
   ihave #HR' := HR
   iunfold http.reqAt at HR'
-  icases HR' with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, -, -, #HB, %Hrdnn⟩
+  icases HR' with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, -, -, #HB, %Hrdnn, -⟩
   wp_auto
   have Hhs1 : (H.proto a).rhdr R (http.hdrSet [] go!"X-Etcd-Cluster-ID" sid) ∧
       http.respHdrsOk (http.hdrSet [] go!"X-Etcd-Cluster-ID" sid) :=

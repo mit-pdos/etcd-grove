@@ -217,6 +217,8 @@ func pbTypes() []pbType {
 				{"LeaseRevoke", 9, protoreflect.MessageKind, false, false, pbFullName(&etcdserverpb.LeaseRevokeRequest{}), pbTypeOf[*etcdserverpb.LeaseRevokeRequest](), false, false, true, "", "", nil},
 				{"Alarm", 10, protoreflect.MessageKind, false, false, pbFullName(&etcdserverpb.AlarmRequest{}), pbTypeOf[*etcdserverpb.AlarmRequest](), false, false, true, "", "", nil},
 				{"LeaseCheckpoint", 11, protoreflect.MessageKind, false, false, pbFullName(&etcdserverpb.LeaseCheckpointRequest{}), pbTypeOf[*etcdserverpb.LeaseCheckpointRequest](), false, false, true, "", "", nil},
+				{"LeaseRevokeClaim", 12, protoreflect.Uint64Kind, false, false, "", pbTypeOf[uint64](), false, false, true, "", "", nil},
+				{"LeasePrimary", 13, protoreflect.MessageKind, false, false, pbFullName(&etcdserverpb.LeasePrimaryRequest{}), pbTypeOf[*etcdserverpb.LeasePrimaryRequest](), false, false, true, "", "", nil},
 				{"Header", 100, protoreflect.MessageKind, false, false, pbFullName(&etcdserverpb.RequestHeader{}), pbTypeOf[*etcdserverpb.RequestHeader](), false, false, true, "", "", nil},
 				{"AuthEnable", 1000, protoreflect.MessageKind, false, false, pbFullName(&etcdserverpb.AuthEnableRequest{}), pbTypeOf[*etcdserverpb.AuthEnableRequest](), false, false, true, "", "", nil},
 				{"AuthDisable", 1011, protoreflect.MessageKind, false, false, pbFullName(&etcdserverpb.AuthDisableRequest{}), pbTypeOf[*etcdserverpb.AuthDisableRequest](), false, false, true, "", "", nil},
@@ -264,6 +266,11 @@ func pbTypes() []pbType {
 				{"ID", 2, protoreflect.Int64Kind, false, false, "", pbTypeOf[int64](), false, false, true, "", "", nil},
 				{"TTL", 3, protoreflect.Int64Kind, false, false, "", pbTypeOf[int64](), false, false, true, "", "", nil},
 				{"Error", 4, protoreflect.StringKind, false, false, "", pbTypeOf[string](), false, false, true, "", "", nil},
+			},
+		},
+		{name: "etcdserverpb.LeasePrimaryRequest", new: func() proto.Message { return &etcdserverpb.LeasePrimaryRequest{} }, req: false, init: false,
+			fields: []pbField{
+				{"MemberId", 1, protoreflect.Uint64Kind, false, false, "", pbTypeOf[uint64](), false, false, true, "", "", nil},
 			},
 		},
 		{name: "etcdserverpb.LeaseRevokeRequest", new: func() proto.Message { return &etcdserverpb.LeaseRevokeRequest{} }, req: false, init: false,
@@ -619,6 +626,7 @@ func pbAllNewOf() map[string]func() proto.Message {
 	m["etcdserverpb.LeaseCheckpointRequest"] = func() proto.Message { return &etcdserverpb.LeaseCheckpointRequest{} }
 	m["etcdserverpb.LeaseGrantRequest"] = func() proto.Message { return &etcdserverpb.LeaseGrantRequest{} }
 	m["etcdserverpb.LeaseGrantResponse"] = func() proto.Message { return &etcdserverpb.LeaseGrantResponse{} }
+	m["etcdserverpb.LeasePrimaryRequest"] = func() proto.Message { return &etcdserverpb.LeasePrimaryRequest{} }
 	m["etcdserverpb.LeaseRevokeRequest"] = func() proto.Message { return &etcdserverpb.LeaseRevokeRequest{} }
 	m["etcdserverpb.LeaseTimeToLiveResponse"] = func() proto.Message { return &etcdserverpb.LeaseTimeToLiveResponse{} }
 	m["etcdserverpb.Member"] = func() proto.Message { return &etcdserverpb.Member{} }

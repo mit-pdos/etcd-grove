@@ -31,6 +31,7 @@ theorem etcdserverpb._KV_Put_Handler.wp_proof :
     etcdserverpb._KV_Put_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerMd etcdserverpb._KV_Put_Handler etcdserverpb.KVServer.ty
     etcdserverpb.PutRequest.ty etcdserverpb.PutResponse.ty go!"Put" go!"/etcdserverpb.KV/Put"
+    (by decide)
 
 end proof
 

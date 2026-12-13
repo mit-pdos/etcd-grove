@@ -32,7 +32,7 @@ theorem schema.DetectSchemaVersion.wp_proof
   unfold metaReadTxAny
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, #HRUnlock⟩
+  wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, -, #HRUnlock⟩
   -- the reads over a ghost view of the last value read (`InvCindexAny.lean`)
   imod metaAnyView_alloc (GF := GF) ⊤ with ⟨%γ, #Hinv, Hg⟩
   ihave #Hrd' := metaReaderAny_view rt γ Tok $$ Hinv Hrd

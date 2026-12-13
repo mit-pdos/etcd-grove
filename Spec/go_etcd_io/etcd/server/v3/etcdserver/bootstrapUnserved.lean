@@ -24,6 +24,7 @@ member (`bootstrap.specOne`).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFsCtx
 public import Proof.net.http.AddrNet
 
 @[expose] public section
@@ -46,8 +47,12 @@ variable [MemStorReg GF]
 /-- **`bootstrap.spec` with every other member's peer address not served** (see the file header): one peer URL per
 initial-cluster entry, this member's peer URLs its entry's, one client URL, the other entries' hosts among `addrs` (numeric loopback literals), and
 the rights `http.httpAddrFree a` (`a ∈ addrs`) lent for the call; otherwise `bootstrap.spec`'s premises, precondition
-and post. -/
+and post. (#85, 2026-12-10) First premise, `bootFs.fsCtx.law`: the program has the file
+extension's instances with `FsNoErrAll`, which the success arm's `bootOk` (through `backend.onFs`) states. -/
 abbrev bootstrap.specUnserved : Prop :=
+  -- (#85 fsCtx, 2026-12-10, the ledger's entry of that date) the program has the file extension's instances with
+  -- `FsNoErrAll` (the deployment's environment fact): the success arm's `bootOk` reaches `backend.onFs`
+  bootFs.fsCtx.law (GF := GF) →
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (addrs : List GoString),

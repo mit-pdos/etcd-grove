@@ -198,6 +198,8 @@ theorem bootstrapClusterWithWAL.wp_proof
     · ipureintro; exact ⟨rfl, rfl⟩
     iunfold clusterBuiltR
     iexists ∅, lgc, rp, dp
+    isplitr
+    · ipureintro; exact Hcnn
     iframe
     iframe #
 

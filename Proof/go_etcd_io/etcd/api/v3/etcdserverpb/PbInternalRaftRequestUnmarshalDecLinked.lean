@@ -41,6 +41,7 @@ theorem InternalRaftRequest.wp_PbModelUnmarshalDec :
       LeaseRevokeRequest.wp_PbModelDecode
       AlarmRequest.wp_PbModelDecode
       (LeaseCheckpointRequest.PbModelDecode.wp_proof ConsumeFieldTag.wp (LeaseCheckpointRequest.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp LeaseCheckpoint.wp_PbModelDecode))
+      LeasePrimaryRequest.wp_PbModelDecode
       RequestHeader.wp_PbModelDecode
       AuthEnableRequest.wp_PbModelDecode
       AuthDisableRequest.wp_PbModelDecode

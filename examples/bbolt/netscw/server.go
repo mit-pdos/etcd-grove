@@ -2,6 +2,7 @@ package netscw
 
 import (
 	"net"
+	"os"
 
 	bolt "go.etcd.io/bbolt"
 	berrors "go.etcd.io/bbolt/errors"
@@ -11,13 +12,18 @@ import (
 // fsync at every commit) and serves the checker's transactions at d.Server, each connection in a
 // goroutine of its own. It never returns once it serves; after a crash the machine runs Server
 // again, which reopens the database. It returns at once if d is not well formed, or if the
-// database cannot be opened or the address listened at.
+// database cannot be opened, its directory synced or the address listened at.
 func Server(d Deployment) {
 	if !WellFormed(d) {
 		return
 	}
 	db, err := bolt.Open(d.Dir+"/db", 0o600, nil)
 	if err != nil {
+		return
+	}
+	// Open may have created d.Dir/db, and its fdatasync of the new file does not make the name
+	// durable (fsync(2): the directory needs an fsync of its own): sync d.Dir before serving.
+	if syncDir(d.Dir) != nil {
 		return
 	}
 	l, err := net.Listen("tcp", d.Server)
@@ -30,6 +36,19 @@ func Server(d Deployment) {
 			go serve(db, c)
 		}
 	}
+}
+
+// syncDir syncs the directory dir (etcd's syncParentDir: fileutil.OpenDir, then Fsync).
+func syncDir(dir string) error {
+	df, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	if err := df.Sync(); err != nil {
+		df.Close()
+		return err
+	}
+	return df.Close()
 }
 
 // code is err's result code.

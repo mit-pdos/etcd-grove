@@ -96,13 +96,17 @@ theorem walAbsOfHist_cons (md : WalMeta) {Hc : WalHist} (m : Nat) (hne : Hc ≠ 
   obtain ⟨c, H, hcH⟩ := List.exists_cons_of_length_pos hpos
   exact ⟨c, H, by simp only [walAbsOfHist, hcH]⟩
 
-/-- A non-empty history at a positive synced mark is born. -/
-theorem walAbsOfHist_born (md : WalMeta) {Hc : WalHist} {m : Nat} (hne : Hc ≠ []) (hm : 0 < m) :
+/-- A history whose synced prefix reads non-blank (`walRead (Hc.take m)` not `none` nor the blank `walFresh`) is born
+(F12 T5: born excludes a blank synced prefix). -/
+theorem walAbsOfHist_born (md : WalMeta) {Hc : WalHist} {m : Nat} (hm : 0 < m) (hmc : m ≤ Hc.length)
+    (hnb : ∀ σ, walRead (Hc.take m) = some σ → σ ≠ EtcdGrove.walFresh) (hrd : (walRead (Hc.take m)).isSome) :
     (walAbsOfHist md Hc m).born := by
-  obtain ⟨c, H, he⟩ := walAbsOfHist_cons md m hne
-  rw [he]
-  obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
-  trivial
+  obtain ⟨σ, hσ⟩ := Option.isSome_iff_exists.1 hrd
+  have h1 : ((walReadsOf Hc).take m)[m - 1]? = some σ := by
+    rw [List.getElem?_take, if_pos (by omega), walReadsOf_getElem?, if_pos (by omega), Nat.sub_add_cancel hm, hσ]
+    rfl
+  show ∃ c ∈ (walReadsOf Hc).take m, c ≠ EtcdGrove.walFresh
+  exact ⟨σ, List.mem_of_getElem? h1, hnb σ hσ⟩
 
 /-- **The member's abstract state at a recomputed WAL** (`absOf`): a non-empty history reading `σ`, with the backend
 `D` durable, is the image `⟨σ, D, S⟩`. -/

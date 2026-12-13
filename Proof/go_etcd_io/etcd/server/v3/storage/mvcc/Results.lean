@@ -222,7 +222,7 @@ theorem mvcc_backend_bridge [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     (Del : GoString → IProp GF) (Cmp : Prop) (hC : ¬ Cmp) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      backend.isBackend γ P W Pk b ∗ mvcc.keySized γ P b ∗ backend.dlNoDel γ ∗ backend.fkV γ true ⊢
+      backend.isBackend γ P W Pk b ∗ backend.rdPool γ P b ∗ mvcc.keySized γ P b ∗ backend.dlNoDel γ ∗ backend.fkV γ true ⊢
       mvcc.isKeyBackendG
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (mvcc.bkView γ) (mvcc.bkRTx γ P b) (backend.wbTok γ) (mvcc.bkNoCmpF γ) mvcc.keyPutOk Del W W
@@ -238,6 +238,7 @@ theorem mvcc_backend_bridge [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock
     backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange
     backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
+    backend.readTx.wp_RLockBare backend.readTx.wp_RUnlockBare
     backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply
     backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock
     backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket
@@ -265,7 +266,7 @@ theorem mvcc_storeBackend_of_backend [ExtSemantics clockExt] [ClockSemOk] [HasEx
     (hcm : d.cm = false) (Pk : IProp GF) (γb : GName) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      backend.isBackend d.γB d.P (mvcc.lateW d.gx) Pk d.be ∗ mvcc.keySized d.γB d.P d.be ∗
+      backend.isBackend d.γB d.P (mvcc.lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ mvcc.keySized d.γB d.P d.be ∗
         backend.dlNoDel d.γB ∗ backend.fkV d.γB true ⊢
       ∀ (s : Loc) (γ : mvcc.StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d⌝ →
         mvcc.storeBackend
@@ -276,7 +277,7 @@ theorem mvcc_storeBackend_of_backend [ExtSemantics clockExt] [ClockSemOk] [HasEx
     backend.backend.wp_Size backend.backend.wp_SizeInUse
     backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock
     backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock
-    backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply
+    backend.readTx.wp_UnsafeRange backend.readTx.wp_RLockBare backend.readTx.wp_RUnlockBare backend.batchTxBuffered.wp_LockInsideApply
     backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut
     backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange
     backend.batchTxBuffered.wp_UnsafeCreateBucket

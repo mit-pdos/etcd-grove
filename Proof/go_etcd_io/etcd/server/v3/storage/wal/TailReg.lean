@@ -89,7 +89,7 @@ theorem walTailsRes_register (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState)
   iexists <[dir := γ]> ∅
   ihave HL := walLentRes_reg (W := W) ∅ Ls dir γ (GMap.lookup_empty _)
     (fun la hla => by rw [hp.2.1] at hla; cases hla; exact hp.2.2.2.1)
-    (not_tornIn_of_zeros (fun la hla => by rw [hp.2.1] at hla; cases hla; exact hp.2.2.2.1)) $$ HL
+    (not_bad_of_zeros (fun la hla => by rw [hp.2.1] at hla; cases hla; exact hp.2.2.2.1)) $$ HL
   iframe Ha HL
   isplitr
   · ipureintro

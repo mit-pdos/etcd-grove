@@ -202,8 +202,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewHeap_unfold : FuncUnfold NewHeap [] NewHeap.impl
   IndexFuncToKeyFuncAdapter_unfold : FuncUnfold IndexFuncToKeyFuncAdapter [] IndexFuncToKeyFuncAdapter.impl
   MetaNamespaceIndexFunc_unfold : FuncUnfold MetaNamespaceIndexFunc [] MetaNamespaceIndexFunc.impl
-  TypedIndexersToIndexers_unfold : ∀ (T : go.GoType), FuncUnfold TypedIndexersToIndexers [T] (TypedIndexersToIndexers.impl T)
-  TypedIndexerFuncToIndexerFunc_unfold : ∀ (T : go.GoType), FuncUnfold TypedIndexerFuncToIndexerFunc [T] (TypedIndexerFuncToIndexerFunc.impl T)
+  TypedIndexersToIndexers_unfold : ∀ («T#tp» : go.GoType), FuncUnfold TypedIndexersToIndexers [«T#tp»] (TypedIndexersToIndexers.impl «T#tp»)
+  TypedIndexerFuncToIndexerFunc_unfold : ∀ («T#tp» : go.GoType), FuncUnfold TypedIndexerFuncToIndexerFunc [«T#tp»] (TypedIndexerFuncToIndexerFunc.impl «T#tp»)
   SetInformerMetricsProvider_unfold : FuncUnfold SetInformerMetricsProvider [] SetInformerMetricsProvider.impl
   newFIFOMetrics_unfold : FuncUnfold newFIFOMetrics [] newFIFOMetrics.impl
   newStoreMetrics_unfold : FuncUnfold newStoreMetrics [] newStoreMetrics.impl
@@ -239,9 +239,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newInitialEventsEndBookmarkTickerInternal_unfold : FuncUnfold newInitialEventsEndBookmarkTickerInternal [] newInitialEventsEndBookmarkTickerInternal.impl
   isUnsupportedTableObject_unfold : FuncUnfold isUnsupportedTableObject [] isUnsupportedTableObject.impl
   isUnsupportedTableListObject_unfold : FuncUnfold isUnsupportedTableListObject [] isUnsupportedTableListObject.impl
-  checkWatchListDataConsistencyIfRequested_unfold : ∀ (T U : go.GoType), FuncUnfold checkWatchListDataConsistencyIfRequested [T, U] (checkWatchListDataConsistencyIfRequested.impl T U)
+  checkWatchListDataConsistencyIfRequested_unfold : ∀ («T#tp» «U#tp» : go.GoType), FuncUnfold checkWatchListDataConsistencyIfRequested [«T#tp», «U#tp»] (checkWatchListDataConsistencyIfRequested.impl «T#tp» «U#tp»)
   NewRetryWithDeadline_unfold : FuncUnfold NewRetryWithDeadline [] NewRetryWithDeadline.impl
-  NewTypedSharedIndexInformer_unfold : ∀ (T : go.GoType), FuncUnfold NewTypedSharedIndexInformer [T] (NewTypedSharedIndexInformer.impl T)
+  NewTypedSharedIndexInformer_unfold : ∀ («T#tp» : go.GoType), FuncUnfold NewTypedSharedIndexInformer [«T#tp»] (NewTypedSharedIndexInformer.impl «T#tp»)
   NewSharedInformer_unfold : FuncUnfold NewSharedInformer [] NewSharedInformer.impl
   NewSharedIndexInformer_unfold : FuncUnfold NewSharedIndexInformer [] NewSharedIndexInformer.impl
   NewSharedIndexInformerWithOptions_unfold : FuncUnfold NewSharedIndexInformerWithOptions [] NewSharedIndexInformerWithOptions.impl

@@ -32,10 +32,28 @@ instance (priority := high) alarmStore_typeRepr_uD :
     TypeRepr v3alarm.AlarmStore.underlying v3alarm.AlarmStore :=
   go.type_repr_underlying (u := v3alarm.AlarmStore.underlying)
 
+/-- The other types' sets are those of the set with a pair cleared. -/
+theorem alarm_clear_other (S : AlarmSet) (p : w64 × w32) (k : w32) (hk : k ≠ p.2) (j : w64) :
+    (j, k) ∈ S ↔ (j, k) ∈ alarmClear S p := by
+  rw [mem_alarmClear]
+  constructor
+  · intro h
+    refine ⟨h, ?_⟩
+    rintro rfl
+    exact hk rfl
+  · exact And.left
+
+/-- The bucket after the delete of a pair's key: the set with the pair cleared (`Deactivate`). -/
+theorem alarm_bkDel_clear (bk : GMap GoString backend.BktData) (S : AlarmSet) (p : w64 × w32)
+    (h : bk.lookup go!"alarm" = some (alarmBk S)) :
+    (apply.bkDel bk go!"alarm" (alarmKey p)).lookup go!"alarm" = some (alarmBk (alarmClear S p)) := by
+  unfold apply.bkDel
+  rw [GMap.lookup_insert, h, Option.getD_some, alarmBk_clear]
+
 theorem v3alarm.AlarmStore.Deactivate.wp_proof
     (hDel : schema.alarmBackend.MustDeleteAlarm.spec (GF := GF) (hG := hG)) :
     v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG) := by
-  intro a id at' d W Pk f Pre Q Post gm bk hbk hhas
+  intro a id at' d W Pk f Pre Q Post S bk hbk hhas
   wp_start as ⟨#Ha, Hon, #HB, #Hhk, %Hf, Hcs, Hwt, Hrt, Hrb⟩
   iunfold isAlarmStore at Ha
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -47,70 +65,95 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
   (try wp_auto)
   wp_apply sync.Mutex.wp_Lock $$ [$Ha] as ⟨Hlocked, HR⟩
   iunfold alarmLockInv at HR
-  icases HR with ⟨%tm, %gm1, %ab, Htypes, Hm, Hin, Hbe⟩
-  iunfold alarmBeOnM at Hon
+  icases HR with ⟨%tm, %S1, %ab, Htypes, Hm, Hbe⟩
+  iunfold alarmSt at Hon
   icases Hon with ⟨%abl, %lg, %tm0, %Hlg, Hbe', #Hb0, #Hl0, Htypes', Hm'⟩
   icombine Hbe Hbe' gives %Hab
   subst Hab
   icombine Htypes Htypes' gives %Htm
   subst Htm
-  icases alarm_map_halves_agree tm gm1 gm $$ [Hm Hm'] with ⟨%Hgm, Hm, Hm'⟩
+  icases alarmMapAt_join tm S S1 $$ [Hm' Hm] with ⟨HM, -⟩
   · iframe Hm Hm'
-  subst Hgm
-  ihave Hm := alarm_map_join tm gm1 $$ [Hm Hm']
-  · iframe Hm Hm'
+  iunfold alarmMapAt at HM
+  icases HM with ⟨%gm, Hm, Hs, %HS⟩
   (try wp_auto)
-  wp_apply (wp_map_lookup1 (K := w32) (V := GoMap) _ _ tm gm1 at') $$ [$Hm] as Hm
+  wp_apply (wp_map_lookup1 (K := w32) (V := GoMap) _ _ tm gm at') $$ [$Hm] as Hm
   (try wp_auto)
-  cases hlk : gm1 !! at' with
+  cases hlk : gm !! at' with
   | none =>
     -- no set of this type: made, put in `a.types`; no alarm of `id`
+    have hnoty : ∀ j, (j, at') ∉ S := fun j h => by
+      have := HS.2 _ h
+      simp only at this
+      rw [hlk] at this
+      cases this
     simp only [Option.getD_none]
     try rw [show (zero_val GoMap : GoMap) = map.nil from rfl, _root_.decide_eq_true rfl]
     (try wp_auto)
     wp_apply (wp_map_make1 (K := w64) (V := Loc) _ _) as %tv Htv
     (try wp_auto)
-    wp_apply (wp_mapInsert (K := w32) (V := GoMap) _ tm gm1 at' tv) $$ [$Hm] as Hm
+    wp_apply (wp_mapInsert (K := w32) (V := GoMap) _ tm gm at' tv) $$ [$Hm] as Hm
     (try wp_auto)
     wp_apply (wp_map_lookup1 (K := w64) (V := Loc) _ _ tv ∅ id) $$ [$Htv] as Htv
     try simp only [GMap.lookup_empty, Option.getD_none]
     try rw [show (zero_val Loc) = null from rfl, _root_.decide_eq_true rfl]
     (try wp_auto)
-    icases alarm_map_split tm _ $$ Hm with ⟨Hm, Hm'⟩
-    wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hin Htv Hbe]
+    ihave HM : alarmMapAt (GF := GF) (DFrac.own 1) tm S $$ [Hm Htv Hs]
+    · iunfold alarmMapAt
+      iexists _
+      iframe Hm
+      isplitl [Htv Hs]
+      · iunfold alarmSetsAt
+        iunfold alarmSetsAt at Hs
+        iapply (BigSepM.bigSepM_insert (Φ := fun k t =>
+          alarmSetAt (GF := GF) (DFrac.own 1) S k t) hlk).2
+        iframe Hs
+        iunfold alarmSetAt
+        iexists _
+        iframe Htv
+        isplitr
+        · ipureintro
+          intro j
+          simp [hnoty j]
+        · iapply BigSepM.bigSepM_empty.2; iempintro
+      · ipureintro
+        refine ⟨HS.1, fun p hp => ?_⟩
+        rw [GMap.lookup_insert_eq_iff]
+        split
+        · rfl
+        · exact HS.2 p hp
+    icases alarmMapAt_split tm _ $$ HM with ⟨Hm, Hm'⟩
+    wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hbe]
     · inext
       iunfold alarmLockInv
       iexists tm, _, alarmBkIface abl
-      iframe Htypes Hm Hbe
-      iapply (BigSepM.bigSepM_insert (Φ := fun (_k : w32) (t : GoMap) =>
-        iprop(∃ im : GMap w64 Loc, t ↦$ im ∗ [∗map] _j ↦ x ∈ im, alarmMemOk (GF := GF) x)) hlk).2
-      iframe Hin
-      iexists _
-      iframe Htv
-      iapply BigSepM.bigSepM_empty.2; iempintro
+      iframe
     (try wp_auto)
     iunfold srvApi.csContractA at Hcs
     icases Hcs with ⟨Hpre, -, -⟩
+    rw [alarmClear_of_not_mem _ _ (hnoty id)]
     iapply HΦ
     iframe Hrt
     isplitl [Hpre]
     · iright; iexact Hpre
     isplitl [Hbe' Htypes' Hm']
-    · iunfold alarmBeOn; iexists _; iunfold alarmBeOnM
+    · iunfold alarmSt
       iexists abl, lg, tm
       iframe Hbe' Hb0 Hl0 Htypes' Hm'
       ipureintro; exact Hlg
     isplitr
-    · ileft; ipureintro; rfl
+    · ileft; ipureintro; exact ⟨rfl, hnoty id⟩
     iexists _
     iframe Hrb
-    ipureintro; exact hbk
+    ipureintro; exact ⟨hbk, fun h => h⟩
   | some tv =>
     -- the set of this type
     simp only [Option.getD_some]
-    icases (BigSepM.bigSepM_insert_acc (Φ := fun (_k : w32) (t : GoMap) =>
-        iprop(∃ im : GMap w64 Loc, t ↦$ im ∗ [∗map] _j ↦ x ∈ im, alarmMemOk (GF := GF) x)) hlk) $$ Hin
-      with ⟨⟨%im, Htv, Hims⟩, Hback⟩
+    iunfold alarmSetsAt at Hs
+    icases (BigSepM.bigSepM_delete (Φ := fun k t => alarmSetAt (GF := GF) (DFrac.own 1) S k t)
+      hlk).1 $$ Hs with ⟨Ht, Hs⟩
+    iunfold alarmSetAt at Ht
+    icases Ht with ⟨%im, Htv, %Hr, Hb⟩
     ihave %Htvn := ownMap_not_nil _ _ _ $$ Htv
     try rw [_root_.decide_eq_false Htvn]
     (try wp_auto)
@@ -118,69 +161,102 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
     cases hj : im !! id with
     | none =>
       -- no alarm of `id`: `nil`
+      have hnot : (id, at') ∉ S := fun h => by
+        have := (Hr id).2 h
+        rw [hj] at this
+        cases this
       simp only [Option.getD_none]
       try rw [show (zero_val Loc) = null from rfl, _root_.decide_eq_true rfl]
       (try wp_auto)
-      ihave Hin : [∗map] _k ↦ t ∈ <[at' := tv]> gm1,
-          iprop(∃ im : GMap w64 Loc, t ↦$ im ∗ [∗map] _j ↦ x ∈ im, alarmMemOk (GF := GF) x)
-        $$ [Hback Htv Hims]
-      · iapply Hback
-        iexists _
-        iframe Htv Hims
-      rw [GMap.insert_id _ _ _ hlk]
-      icases alarm_map_split tm _ $$ Hm with ⟨Hm, Hm'⟩
-      wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hin Hbe]
+      ihave HM : alarmMapAt (GF := GF) (DFrac.own 1) tm S $$ [Hm Htv Hb Hs]
+      · iunfold alarmMapAt
+        iexists gm
+        iframe Hm
+        isplitl [Htv Hb Hs]
+        · iunfold alarmSetsAt
+          iapply (BigSepM.bigSepM_delete (Φ := fun k t => alarmSetAt (GF := GF) (DFrac.own 1) S k t)
+            hlk).2
+          iframe Hs
+          iunfold alarmSetAt; iexists im; iframe Htv Hb; ipureintro; exact Hr
+        · ipureintro; exact HS
+      icases alarmMapAt_split tm _ $$ HM with ⟨Hm, Hm'⟩
+      wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hbe]
       · inext
         iunfold alarmLockInv
-        iexists tm, gm1, alarmBkIface abl
+        iexists tm, _, alarmBkIface abl
         iframe
       (try wp_auto)
       iunfold srvApi.csContractA at Hcs
       icases Hcs with ⟨Hpre, -, -⟩
+      rw [alarmClear_of_not_mem _ _ hnot]
       iapply HΦ
       iframe Hrt
       isplitl [Hpre]
       · iright; iexact Hpre
       isplitl [Hbe' Htypes' Hm']
-      · iunfold alarmBeOn; iexists _; iunfold alarmBeOnM
+      · iunfold alarmSt
         iexists abl, lg, tm
         iframe Hbe' Hb0 Hl0 Htypes' Hm'
         ipureintro; exact Hlg
       isplitr
-      · ileft; ipureintro; rfl
+      · ileft; ipureintro; exact ⟨rfl, hnot⟩
       iexists _
       iframe Hrb
-      ipureintro; exact hbk
+      ipureintro; exact ⟨hbk, fun h => h⟩
     | some m0 =>
       -- its alarm: removed from the set, deleted from the bucket, returned
+      have hin : (id, at') ∈ S := (Hr id).1 (by rw [hj]; rfl)
       simp only [Option.getD_some]
-      icases (BigSepM.bigSepM_delete (Φ := fun (_j : w64) (x : Loc) => alarmMemOk (GF := GF) x)
-        hj).1 $$ Hims with ⟨#Hok0, Hims⟩
-      iunfold alarmMemOk at Hok0
-      icases Hok0 with ⟨%c0, #Hro0, %Huf0⟩
-      icases EtcdPb.alarmMemRoC_fields m0 c0 $$ Hro0 with ⟨%Hm0, -, #Hal0⟩
+      icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (x : Loc) => alarmMemAt (GF := GF) x j at')
+        hj).1 $$ Hb with ⟨#Hat0, Hb⟩
+      iunfold alarmMemAt at Hat0
+      icases EtcdPb.alarmMemRoC_fields m0 _ $$ Hat0 with ⟨%Hm0, -, #Hal0⟩
       try rw [_root_.decide_eq_false Hm0]
       (try wp_auto)
       wp_apply (wp_mapDelete_underlying (K := w64) (V := Loc) (t := v3alarm.alarmSet.ty) tv im id)
         $$ [$Htv] as Htv
       (try wp_auto)
-      ihave Hin : [∗map] _k ↦ t ∈ <[at' := tv]> gm1,
-          iprop(∃ im : GMap w64 Loc, t ↦$ im ∗ [∗map] _j ↦ x ∈ im, alarmMemOk (GF := GF) x)
-        $$ [Hback Htv Hims]
-      · iapply Hback
-        iexists _
-        iframe Htv Hims
-      rw [GMap.insert_id _ _ _ hlk]
-      wp_apply (hDel abl d Pk f Pre Q Post bk W m0 c0 hbk hhas Huf0)
-        $$ [$Hspkg $Hb0 $Hhk $Hcs $Hwt $Hrt $HB $Hrb $Hro0] as ⟨HPost, Hrt, Hrb⟩
+      wp_apply (hDel abl d Pk f Pre Q Post bk W m0 (alarmMemOf (id, at')) hbk hhas rfl)
+        $$ [$Hspkg $Hb0 $Hhk $Hcs $Hwt $Hrt $HB $Hrb $Hat0] as ⟨HPost, Hrt, Hrb⟩
       · ipureintro; exact Hf
       ihave Hrb := backend.rbOwnIn_part d.γB _ _ $$ Hrb
       (try wp_auto)
-      icases alarm_map_split tm _ $$ Hm with ⟨Hm, Hm'⟩
-      wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hin Hbe]
+      ihave Hs : alarmSetsAt (GF := GF) (DFrac.own 1) (Std.delete gm at') S $$ [Hs]
+      · iunfold alarmSetsAt; iexact Hs
+      ihave Hs := alarmSetsAt_congr (GF := GF) (DFrac.own 1) _ (S := S)
+        (S' := alarmClear S (id, at')) (fun k t hk => alarm_clear_other S _ k (by
+          rintro rfl
+          exact absurd hk (by simp [Std.delete, GMap.lookup_delete])) ) $$ Hs
+      ihave HM : alarmMapAt (GF := GF) (DFrac.own 1) tm (alarmClear S (id, at')) $$ [Hm Htv Hb Hs]
+      · iunfold alarmMapAt
+        iexists gm
+        iframe Hm
+        isplitl [Htv Hb Hs]
+        · iunfold alarmSetsAt
+          iapply (BigSepM.bigSepM_delete (Φ := fun k t =>
+            alarmSetAt (GF := GF) (DFrac.own 1) (alarmClear S (id, at')) k t) hlk).2
+          isplitl [Htv Hb]
+          · iunfold alarmSetAt
+            iexists _
+            iframe Htv Hb
+            ipureintro
+            intro j
+            rw [mem_alarmClear, GMap.lookup_delete_iff]
+            split
+            · rename_i h
+              subst h
+              simp
+            · rename_i h
+              rw [Hr j]
+              simp [Prod.ext_iff, Ne.symm h]
+          · iunfold alarmSetsAt at Hs; iexact Hs
+        · ipureintro
+          refine ⟨alarmClear_nodup _ _ HS.1, fun p hp => HS.2 p ((mem_alarmClear _ _ _).1 hp).1⟩
+      icases alarmMapAt_split tm _ $$ HM with ⟨Hm, Hm'⟩
+      wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hbe]
       · inext
         iunfold alarmLockInv
-        iexists tm, gm1, alarmBkIface abl
+        iexists tm, _, alarmBkIface abl
         iframe
       (try wp_auto)
       iapply HΦ
@@ -188,18 +264,24 @@ theorem v3alarm.AlarmStore.Deactivate.wp_proof
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe' Htypes' Hm']
-      · iunfold alarmBeOn; iexists _; iunfold alarmBeOnM
+      · iunfold alarmSt
         iexists abl, lg, tm
         iframe Hbe' Hb0 Hl0 Htypes' Hm'
         ipureintro; exact Hlg
       isplitr
-      · iright; iunfold apply.alarmMemberIs
+      · iright
+        isplitr
+        · ipureintro; exact hin
+        isplitr
+        · iunfold alarmMemAt; iexact Hat0
+        iunfold apply.alarmMemberIs
         isplitr
         · ipureintro; exact Hm0
         iexists _; iexact Hal0
       iexists _
       iframe Hrb
       ipureintro
+      refine ⟨?_, fun h => alarm_bkDel_clear bk S (id, at') h⟩
       unfold apply.bkDel
       rw [GMap.lookup_insert]; rfl
 

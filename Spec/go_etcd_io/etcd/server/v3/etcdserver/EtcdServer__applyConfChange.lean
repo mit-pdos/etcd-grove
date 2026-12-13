@@ -62,7 +62,9 @@ returns at once, `AddPeer_known`); the members map stays within its bound.
 `be` field among `H`, `clusterBeOn`) at `rs` goes to `ccRest true m rs` (the member saved and added
 or deleted and recorded removed, when the change validates, `ccValidOn rs.bk m`); the
 transport's peers to `ccPeersAfter true m rs.bk prs`; the cluster's removed map in the dynamic mode
-with them (`ccMembRes`).
+with them (`ccMembRes`), which (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …") is at
+the members the apply thread holds, `rs.mem` and then `(ccRest true m rs).mem` (its `membersDirOk` kept: a
+validated `AddNode` re-adds a present member with its peer URLs, the T4 premise).
 
 **Raft's dynamic mode** (D43 M3): `dv` is the driver's view, `none` in raft's static mode, or
 `some γn`; with `v3` it is `some γn`, the node meets the dynamic contract, and the change Go hands
@@ -128,7 +130,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         ownConfChange cc (DFrac.own 1) m ∗ epConfState ep cs ∗
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗
-        srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs ∗ apply.bkRT d ∗
+        srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs rs.mem ∗ apply.bkRT d ∗
         ⌜membership.membersDecode rs.bk⌝ ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ srvBeRO d ∗
         apply.bkWT d ∗
         (∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be) ∗
@@ -147,7 +149,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         ownConfChange cc (DFrac.own 1) m ∗ epConfState ep cs ∗
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
-        ccMembRes γs cl tl lid prs ∗ E.RO rs)) }}
+        ccMembRes γs cl tl lid prs rs.mem ∗ E.RO rs)) }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyConfChange"))
       (Val #cc)) (Val #ep)) (Val #v3))
   {{ (removed : Bool) (err : GoInterface), RET (PairV #removed #err);
@@ -158,11 +160,11 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
           epConfState ep csl ∗
           (epCsVoters γs csl ∨ ⌜membership.ccValidOn rs.bk m = false ∧ csl = cs⌝)) ∗
         E.RO (ccRest true m rs) ∗ (Post ∨ Adv) ∗
-        dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true m rs.bk prs) ∗
+        dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true m rs.bk prs) (ccRest true m rs).mem ∗
         apply.bkRT d ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok)
       else iprop(
         (∃ m' : ConfChangeM, ownConfChange cc DFrac.discard m' ∗ ⌜m'.id = m.id⌝) ∗
-        epConfState ep cs ∗ ccMembRes γs cl tl lid prs ∗ E.RO rs)) }}
+        epConfState ep cs ∗ ccMembRes γs cl tl lid prs rs.mem ∗ E.RO rs)) }}
 
 end spec
 

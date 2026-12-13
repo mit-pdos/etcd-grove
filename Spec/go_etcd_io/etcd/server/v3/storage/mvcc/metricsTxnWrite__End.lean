@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnSteps
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnBare
 
 @[expose] public section
 
@@ -44,6 +45,15 @@ abbrev mvcc.metricsTxnWrite.End.spec : Prop :=
     (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"End")) (Val #()))
   {{ RET #(); mvcc.storeReaderC s γ ∗ □ Z ∗ mvcc.txnEndPostH γ kind ∗
       Tr ∗ mvcc.txnEndXPost kind G Zu }}
+
+/-- **`End()` of a lock-only read transaction** (M6b-1, 2026-12-10; `TxnBare.lean`): the slots of the
+store's two locks (`revSlot`) and the level-`0` token back. -/
+abbrev mvcc.metricsTxnWrite.End.specBare : Prop :=
+  ∀ (trace : Loc) (mw s : Loc) (γ : mvcc.StoreNames) (log : mvcc.Log) (rev : w64) (crev : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.isTxnBare mw s γ trace log rev crev }}
+    (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"End")) (Val #()))
+  {{ RET #(); mvcc.revSlot s γ ∗ levelTok 0 }}
 
 end spec
 

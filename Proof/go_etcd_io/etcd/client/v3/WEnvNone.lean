@@ -78,6 +78,8 @@ def EtcdModel.none : EtcdModel GF where
   etcdStep_compose := by intros; iintro ⟨H, -⟩; iexfalso; iexact H
   etcdStep_restrict := by intros; iintro H; iexfalso; iexact H
   etcdStep_delete_present := by intros; iintro ⟨H, -⟩; iexfalso; iexact H
+  etcdRevokeOk := fun _ => iprop(False)
+  etcdRevokeOk_persistent := fun _ => by infer_instance
 
 /-- **The placeholder watch environment** (see the file header), at any store name `γ` (the
 member's, from the deployment's start; nothing reads it). -/

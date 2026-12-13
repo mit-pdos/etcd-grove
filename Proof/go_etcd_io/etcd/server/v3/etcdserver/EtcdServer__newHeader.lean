@@ -53,6 +53,9 @@ theorem EtcdServer.newHeader.wp_proof
   ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hinvs
   ihave %Hsh := hsh.1 v.kv E.γ $$ Hkv
   obtain ⟨kty, kvv, Hkveq, -, -, hRevC, -⟩ := Hsh
+  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+  replace hRevC := fun γ' Q => hRevC γ' false Q
+  simp only [mvcc.api.revRd_false] at hRevC
   ihave #Hmem : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
