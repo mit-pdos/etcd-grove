@@ -89,6 +89,18 @@ them knows no commit can run the backend's hooks (`hook_fresh_false`): every com
 of them (`payIn`). -/
 def bFresh (γ : BNames) : IProp GF := iprop(ownToks γ.wb wbInit ∗ bOpen γ 1)
 
+/-- (I-B; D67 step 1b, ledger 3a9d5e67cd4) **A fresh-names update that reads nothing of the committed hook keys**
+gives `New`'s: the client's half (`hkcOwn`) kept in an invariant of the opener's, the law from it (`hkcLaw_inv`). -/
+theorem fresh_hkc {ι : Type} (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (M : ι → BNames → IProp GF) :
+    (∀ (i : ι) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗ M i γ) ⊢
+      (∀ (i : ι) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ M i γ ∗ hkcLaw γ P (W γ) (Pk γ)) := by
+  iintro Hmk %i %γ ⟨Hk, Hc, Hf⟩
+  imod hkcLaw_inv γ P (W γ) (Pk γ) (hkData P D) $$ Hc with #Hl
+  imod Hmk $$ %i %γ [$Hk $Hf] with ⟨HW, HPk, HK, HM⟩
+  imodintro
+  iframe HW HPk HK HM Hl
+
 /-- **No hook runs on a fresh backend** (D22 receiver epochs, S8a, 2026-10-24): a commit's payment
 (`payIn`) under the batch lock refutes the fresh backend's payment rights. A write-back token is
 one too many (`bgOk`: the read buffer's version, the tokens out and the paid commits stay below
@@ -253,15 +265,17 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
   · imod Hclose $$ [Hgh] with -
     · inext; iright; ileft; iframe Hgh; iexists γ; iframe Hinv; ipureintro; exact hγ
     iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, -, -, -, #Hci⟩
+    icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+    iunfold cmtInvLastR at HlastInv
+    icases HlastInv with ⟨%Last, %htLast, -, #Hci⟩
     iinv Hci with Hb Hclose2
     imod lc_fupd_elim_later $$ Hlc2 Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
-    iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
+    iunfold cmtBodyLast at Hb
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
@@ -317,11 +331,13 @@ theorem cmtKc_takeAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   iintro ⟨#Hinv, #Hra, Htok, Hnc⟩
   ihave #Hrc := recClosed_of_at γ D $$ Hra
   iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+  icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl, -, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
   · iexfalso
     iapply recTokF_recClosed γ
     iframe Hct Hrc
@@ -341,7 +357,7 @@ theorem cmtKc_takeAt (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   imod Hclose $$ [Htok] with -
   · inext
     ileft
-    iunfold cmtBodyK
+    iunfold cmtBodyLast
     iright
     iframe Hst
     iright
@@ -401,14 +417,16 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   iintro ⟨#Hinv, #Hst, #Hra, Hfd, HK⟩
   ihave #Hrc := recClosed_of_at γ Dn $$ Hra
   iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+  icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   icases Hb with (Hb | ⟨-, >Ht⟩)
   rotate_left
   · imod Hclose $$ [Hfd HK] with -
     · inext
       ileft
-      iunfold cmtBodyK
+      iunfold cmtBodyLast
       iright
       iframe Hst
       iright
@@ -419,8 +437,8 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
       iframe Hfd HK
     imodintro
     iexact Ht
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl', -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl', -, -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
   · iexfalso
     iapply recTokF_recClosed γ
     iframe Hct Hrc
@@ -435,7 +453,7 @@ theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
   imod Hclose $$ [Hfd HK] with -
   · inext
     ileft
-    iunfold cmtBodyK
+    iunfold cmtBodyLast
     iright
     iframe Hst
     iright

@@ -50,6 +50,8 @@ def isBackendNH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (h : GoI
     isDB db γ.db ∗ ⌜P.Wf⌝ ∗ (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+    -- (I-B; D67 step 1b) the client's law of the committed hook keys
+    hkcLaw γ P W Pk ∗
     -- (backend-snapshot B1) the commit invariant; (G1 (β)) in the backend's mode, with its tag
     (∃ md : BMode hlc GF, cmtInvM γ P W Pk md Hk ∗ bModeTag γ md.tagOf))
 
@@ -69,7 +71,7 @@ theorem isBackend_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Lo
   iloeb as IH
   iunfold isBackendNH at Hnh
   icases Hnh with ⟨%t, %rt, %tm, %db, %lg, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #Htm, #Hm,
-    #Hrm, #Htmg, #Hcm, #Hci, #Hmi, #Hmu, #Hdb, %HP, #Hdbf, #Hv, #Hcmt⟩
+    #Hrm, #Htmg, #Hcm, #Hci, #Hmi, #Hmu, #Hdb, %HP, #Hdbf, #Hv, #Hhkc, #Hcmt⟩
   ihave #Hs := Hhs $$ IH %t Ht
   ihave #HsH := hooksSpecH_of_hooksSpec γ P Pk b t h (fun _ => iprop(True)) Hk $$ Hs
   icases Hcmt with ⟨%md, #Hc, #Htg⟩
@@ -77,7 +79,7 @@ theorem isBackend_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Lo
   iunfold isBackendXH
   iintro !>
   iexists t, rt, tm, db, lg, h, Pk, iprop(True), Hk
-  iframe Ht Hrt Hl Hlg Hlgn Hh Hbe Htm HsH Hm Hrm Htmg Hcm Hci Hmi Hmu Hdb Hdbf Hv
+  iframe Ht Hrt Hl Hlg Hlgn Hh Hbe Htm HsH Hm Hrm Htmg Hcm Hci Hmi Hmu Hdb Hdbf Hv Hhkc
   isplitr
   · iintro !> - HPk; iexact HPk
   isplitr
@@ -101,7 +103,7 @@ theorem isBackendS_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : L
   iloeb as IH
   iunfold isBackendNH at Hnh
   icases Hnh with ⟨%t, %rt, %tm, %db, %lg, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #Htm, #Hm,
-    #Hrm, #Htmg, #Hcm, #Hci, #Hmi, #Hmu, #Hdb, %HP, #Hdbf, #Hv, #Hcmt⟩
+    #Hrm, #Htmg, #Hcm, #Hci, #Hmi, #Hmu, #Hdb, %HP, #Hdbf, #Hv, #Hhkc, #Hcmt⟩
   ihave #IH' : ▷ isBackend γ P W Pk b $$ []
   · inext
     iapply isBackendS_isBackend γ P W Pk Pk iprop(True) b (fun _ => iprop(True)) (Hk := Hk)
@@ -112,7 +114,7 @@ theorem isBackendS_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : L
   iunfold isBackendS
   iintro !>
   iexists t, rt, tm, db, lg, h
-  iframe Ht Hrt Hl Hlg Hlgn Hh Hbe Htm HsH Hm Hrm Htmg Hcm Hci Hmi Hmu Hdb Hdbf Hv
+  iframe Ht Hrt Hl Hlg Hlgn Hh Hbe Htm HsH Hm Hrm Htmg Hcm Hci Hmi Hmu Hdb Hdbf Hv Hhkc
   isplitr
   · iintro !> - HPk; iexact HPk
   isplitr

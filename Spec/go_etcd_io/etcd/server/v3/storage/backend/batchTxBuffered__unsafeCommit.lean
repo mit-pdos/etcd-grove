@@ -54,7 +54,7 @@ abbrev backend.batchTxBuffered.unsafeCommit.spec : Prop :=
          -- (2026-11-06, `notes/begin-tok-plan.md`) the rollback goroutine's fork token: no new
          -- read transaction takes it at the stop
          threadTok)
-       else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex (muOf t) ∗ batchPhys γ b t db st' ∗
+       else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex (muOf t) ∗ batchPhys γ P b t db st' ∗
          batchGhostAt γ P st' true ∗
          ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
            rbData P st'.S = rbData P st.S⌝)) ∗
