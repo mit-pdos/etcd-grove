@@ -51095,3 +51095,21 @@ The two cases already inspect the exact file identity. Expose this
 equivalence to the first-start client and project to the previous
 `bornRep_lend` result for removal. This avoids duplicating the directory
 loan proof. Tested in the first-start caller before promoting the change.
+
+### 2026-12-13 · I-S, I-B, I-W. Keep the pinned WAL fact through the fresh directory calls
+
+At `FDB`, the first-start `dataU.bootstrapSnapshot.spec` must produce
+`snapUB` with the initial WAL bound at the same floor as `snapHB`.
+The old `isDataStoreUM` supplied only the store handle and the made
+member directory. The bound is already persistent in `dataInvB`,
+returned separately by `allocB_stores_pinned`. The paired Lean check
+covered that allocation, both directory touches and both snapshot
+modes at the deployed member.
+
+Decision. Pair `FDB.isDataStoreU`, `isDataStoreUD` and `isDataStoreUM`
+with this same `dataInvB`. Keep the allocator's separate copy for the
+crash path. The two successful touches frame the copy through to the
+snapshot call. There `bornPinD_agree` identifies the floor for the
+bound. Leave `isDataStoreUS`, all later handles, the generic `DataUI`
+and the trusted contracts unchanged. Use the existing lent and held
+directory proofs at the member.
