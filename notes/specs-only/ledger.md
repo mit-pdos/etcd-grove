@@ -47963,3 +47963,9 @@ least the old realizations. No change to the final statement, an axiom or truste
 - Between save and commit, use the backend's held form Pkh of the batch lock. Keep fractions of the registered backend, log and compaction mirrors, and the external claim half indexed by the stored prefix. The hook's persistent facts include the write gate, the saved term and the initialized rest image at zero. The linear shares stay in Pkh. No independent floor or stage name is quantified by the client.
 - Read the prefix by agreement with the hook keys, prove cmtLastLawR for the registered writer, and restore the shares. The ordinary batch lock remains the one used for MVCC registration. This is the live arm only. The opening and retired arms must use their own evidence.
 - Untrusted auxiliary predicates in m1/SrvLentHeld. No change to the final theorem, an axiom or a trusted spec.
+
+## 2026-12-13 — #92 7666083632 F2, I-F and I-L, one fixed generation in Ir (zeldovich-codex-1)
+
+- At the actual backend open, allocate one immutable dataPin for the pair of the batch hook-key name and the born stage name. Keep the generation pin in metaTMR's Ir throughout. Use the same handle for the full batch's writeGate. The client of the writer predicate need not name the stage. A proof at a different stage cannot be substituted under this handle.
+- At commit recover the fixed pin from the held lock and agree it with the full-datum gate. Reuse writeGate_open, writeGate_createMeta and the post-Finalize lower bound. This factors the existing hook row, with no second stage condition. Ir by itself is independent of S and cannot distinguish two full data with the same filtered views.
+- Untrusted m1/SrvLentGeneration only. The registered arm consumes the same proof resources as SrvLentHeld. No change to the final statement or trust boundary.
