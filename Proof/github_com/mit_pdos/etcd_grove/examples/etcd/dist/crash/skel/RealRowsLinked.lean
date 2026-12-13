@@ -385,6 +385,15 @@ theorem alloc (Hd : d.WellFormed) :
   iapply allocB_stores_pinned c d bl i (image c d bl) sameImage
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ Hd L w dd E C hU $$ Hcl Hw Hd0
 
+/-- I-W. The WAL at rest is at rest (`WalU.walRestRep_rest`), read off the member's `RestW` (its first conjunct). -/
+theorem restW_rest (ℓ : WalU.WalLoc) (L : GooseLocalGS etcdDistGF) (w : WalAbs) :
+    WalU.RestW (GF := etcdDistGF) ℓ L w ⊢ ⌜w.rest⌝ := by
+  letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩
+  unfold WalU.RestW WalU.walRestW
+  iintro ⟨%aw, -, Hr⟩
+  iapply WalU.walRestRep_rest aw w
+  iexact Hr
+
 /-- I-B, I-S, I-W. D29 (hole #7): `ImgR.Specs.dataOpen` on `DataBorn` + `RestDBw` at the actual member
 (with `a.lb` equal to `walLbF walOf`, as W24 chooses). -/
 theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
@@ -437,12 +446,14 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
       Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)) :=
     fun j hj => hwd.2 j hj
   iintro Hrw Hrd Hcl Hda
+  -- (WAL lead 86) the open's `hsy`: the WAL at rest with a record is synced (`walSyncedIn_of_rest`)
+  ihave %hrest := (sep_elim_left.trans (restW_rest (memberWalLoc (memberNameD d i)) L w)) $$ Hrw
   ihave Hda' : dataAbsU (hG := ⟨G, Robust.atCtxD L⟩) γd (1 : Qp).half dd $$ [Hda]
   · iunfold dataAbsU at Hda; iunfold dataAbsU; iexact Hda
   imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C (· ∈ A)
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
-      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw
+      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw (fun h => walSyncedIn_of_rest hrest h)
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       hp (fun _ h1 h2 => ⟨h1, h2⟩) $$ Hrd [Hcl] Hda'
       with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩
