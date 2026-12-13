@@ -88,19 +88,29 @@ theorem MOk_bornKeep (d : DA) {C C' : List LogEntry} {A A2 : List Nat} {D0 Dl Dn
       · exact dbOK_daCur_of_snap d Dl Dn hD
   · simp [daCur, hren] at hk
 
-/-- (I-S; ledger 303b2db0e62, ruling 2 option (i)) **`MOk` at the crash record of the running backend, the held images
-filtered** (`MOk_bornKeep` at `{d with snaps := snapsKeep T d.snaps}`): an image the filter `T` drops is at most `Dl`'s
-index, so every backend the crash may leave is at least it (`dbOK`'s first disjunct). -/
+/-- I-S. Reassemble the crash record of a running backend even during a rename.
+A discarded image is covered by the old durable data. A pending rename additionally
+retains its source and every higher image. The floor bounds new records independently
+of how far the old backend's timer has advanced. -/
 theorem MOk_bornKeepK (d : DA) {T : Nat → Prop} {C C' : List LogEntry} {A A2 : List Nat} {D0 Dl Dn : backend.Data}
     (hT : ∀ j, ¬ T j → j ≤ uint.nat (metaIdx Dl))
     (hM : MOk (P := skelP) C (dataAOf d) A)
-    (hren : d.ren = none) (hdb : d.db = some D0) (hCC : C <+: C')
+    {f : Nat} (hf : f ≤ uint.nat (metaIdx Dl))
+    (hren : ∀ k, d.ren = some k → f ≤ k ∧ ∀ j, k ≤ j → T j)
+    (hdb : d.db = some D0) (hCC : C <+: C')
     (hl : Img skelP C' (dataOf Dl)) (hn : Img skelP C' (dataOf Dn))
     (h0l : uint.nat (metaIdx D0) ≤ uint.nat (metaIdx Dl)) (hln : uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn))
-    (h2 : ∀ j ∈ A2, j ≤ uint.nat (metaIdx Dl) ∨ ∃ D, (snapsKeep T d.snaps).lookup j = some D) :
+    (h2 : ∀ j ∈ A2, j ≤ f ∨ d.snaps !! j ≠ none) :
     MOk (P := skelP) C' (dataAOf (daCur { d with snaps := snapsKeep T d.snaps } Dl Dn)) (A ++ A2) := by
   classical
-  obtain ⟨⟨-, hBs⟩, hc, -, hS, -⟩ := hM
+  obtain ⟨⟨-, hBs⟩, hc, -, hS, hR⟩ := hM
+  have keep (j : Nat) (ht : T j) (hs : Skel.Model.snapsHas (dataAOf d) j) :
+      Skel.Model.snapsHas (dataAOf (daCur { d with snaps := snapsKeep T d.snaps } Dl Dn)) j := by
+    obtain ⟨D, hD⟩ := hs
+    exact ⟨D, by simpa [daCur, snapsKeep_lookup, ht] using hD⟩
+  have saved (j : Nat) (h : d.snaps !! j ≠ none) : Skel.Model.snapsHas (dataAOf d) j := by
+    obtain ⟨D, hD⟩ := Option.ne_none_iff_exists'.1 h
+    exact ⟨dataOf D, by simp [hD]⟩
   refine MOk_of_backendHalf { d with snaps := snapsKeep T d.snaps } C' (A ++ A2) hl hn (fun j D h => ?_)
     (fun j hj => ?_) (fun k hk => ?_)
   · have h' : (dataAOf d).snaps j = some D := by
@@ -115,44 +125,40 @@ theorem MOk_bornKeepK (d : DA) {T : Nat → Prop} {C C' : List LogEntry} {A A2 :
       · have := hall (dataOf D0) (.inl (by simp [hdb]))
         exact dbOK_daCur_of_le _ hln (by simp only [dataOf] at this; omega)
       · by_cases hTj : T j
-        · exact .inr ⟨D, by simpa [daCur, snapsKeep_lookup, hTj] using hD⟩
+        · exact .inr (keep j hTj ⟨D, hD⟩)
         · exact dbOK_daCur_of_le _ hln (hT j hTj)
-    · rcases h2 j hA2 with h | ⟨D, hD⟩
-      · exact dbOK_daCur_of_le _ hln h
-      · exact dbOK_daCur_of_snap { d with snaps := snapsKeep T d.snaps } Dl Dn hD
-  · simp [daCur, hren] at hk
+    · rcases h2 j hA2 with h | h
+      · exact dbOK_daCur_of_le _ hln (Nat.le_trans h hf)
+      by_cases hTj : T j
+      · exact .inr (keep j hTj (saved j h))
+      · exact dbOK_daCur_of_le _ hln (hT j hTj)
+  · obtain ⟨hfk, hkeep⟩ := hren k hk
+    obtain ⟨hsrc, hrest⟩ := hR k hk
+    refine ⟨keep k (hkeep k (Nat.le_refl k)) hsrc, fun j hj => ?_⟩
+    by_cases hjk : j ≤ k
+    · exact .inl hjk
+    right
+    apply keep j (hkeep j (by omega))
+    rcases List.mem_append.1 hj with hA | hA2
+    · exact (hrest j hA).resolve_left hjk
+    · exact saved j ((h2 j hA2).resolve_left (by omega))
 
 /-- `daCur` at one data that is already `db` with nothing pending is the state itself. -/
 theorem daCur_self {d : DA} {D : backend.Data} (hdb : d.db = some D) (hp : d.pend = none) : daCur d D D = d := by
   rw [daCur_same]; cases d; simp_all
 
-/-- **`MOk` during the rename of `j`** (the `ren j` arm; `dcur = d`): the frozen slice at a longer bound, with each new
-record `j' ∈ A2` below the durable data's index or a received image, and at most the rename's index or received
-(`MOk`'s rename clause). -/
-theorem MOk_bornRen (d : DA) {C C' : List LogEntry} {A A2 : List Nat} {Dn : backend.Data} {j : Nat}
+/-- I-S. Recovery has a closed backend, so the same argument keeps every image. -/
+theorem MOk_bornRen (d : DA) {C : List LogEntry} {A A2 : List Nat} {Dn : backend.Data} {j f : Nat}
     (hM : MOk (P := skelP) C (dataAOf d) A)
-    (hp : d.pend = none) (hren : d.ren = some j) (hdb : d.db = some Dn) (hCC : C <+: C')
-    (h2 : ∀ j' ∈ A2, (j' ≤ uint.nat (metaIdx Dn) ∨ ∃ D, d.snaps.lookup j' = some D) ∧
-      (j' ≤ j ∨ ∃ D, d.snaps.lookup j' = some D)) :
-    MOk (P := skelP) C' (dataAOf d) (A ++ A2) := by
-  obtain ⟨hB, hc, hne, hS, hR⟩ := Skel.Model.MOk_prefix hCC hM
-  refine ⟨hB, hc, hne, fun j' hj => ?_, fun k hk => ⟨(hR k hk).1, fun j' hj => ?_⟩⟩
-  · rcases List.mem_append.1 hj with hA | hA2
-    · exact hS j' hA
-    · rcases (h2 j' hA2).1 with h | ⟨D, hD⟩
-      · left
-        intro D hD
-        rcases hD with h' | h'
-        · simp [hdb] at h'; subst h'; exact h
-        · simp [hp] at h'
-      · exact .inr ⟨dataOf D, by simp [hD]⟩
-  · rcases List.mem_append.1 hj with hA | hA2
-    · exact (hR k hk).2 j' hA
-    · have hk' : k = j := by simp [hren] at hk; exact hk.symm
-      subst hk'
-      rcases (h2 j' hA2).2 with h | ⟨D, hD⟩
-      · exact .inl h
-      · exact .inr ⟨dataOf D, by simp [hD]⟩
+    (hp : d.pend = none) (hren : d.ren = some j) (hdb : d.db = some Dn)
+    (hf : f ≤ uint.nat (metaIdx Dn)) (hj : f ≤ j)
+    (h2 : ∀ k ∈ A2, k ≤ f ∨ d.snaps !! k ≠ none) :
+    MOk (P := skelP) C (dataAOf d) (A ++ A2) := by
+  have hi := hM.1.1 (dataOf Dn) (.inl (by simp [hdb]))
+  have hm := MOk_bornKeepK (T := fun _ => True) d (by simp) hM hf
+    (fun k hk => ⟨by rw [hren] at hk; cases hk; exact hj, by simp⟩)
+    hdb (List.prefix_refl C) hi hi (Nat.le_refl _) (Nat.le_refl _) h2
+  simpa only [snapsKeep_true, daCur_self hdb hp] using hm
 
 /-- **A crash at rest is K1's first case** (no pending data, no rename): `d` itself. -/
 theorem dataAbsCrash_rest {d : DA} (hp : d.pend = none) (hr : d.ren = none) :
@@ -324,6 +330,25 @@ theorem SDK_rec (L : GooseLocalGS GF) (γs γrc γf : GName) (WLb : Nat → IPro
     · iframe Ha Hrow; ipureintro; subst hx; exact .inr hs
     · ihave %hle := rmLiveB_floor γf WLb f x $$ Ha Hrm
       iframe Ha Hrow; ipureintro; omega
+
+/-- I-S. The same certificate covers running commits and pending renames. -/
+theorem born_records (L : GooseLocalGS GF) (γs γrc γf : GName) (WLb : Nat → IProp GF) (d : DA) (A2 : List Nat)
+    (SD : Nat → IProp GF) (f : Nat) (hrc : rcAtF γf γrc)
+    (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd γs γf) j)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ monoNatAuthOwn (GF := GF) γf 1 f -∗ recRowB γrc γf WLb d -∗
+      monoNatAuthOwn γf 1 f ∗ recRowB γrc γf WLb d ∗ ⌜∀ j ∈ A2, j ≤ f ∨ d.snaps !! j ≠ none⌝ := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #HSD Ha Hrow
+  by_cases h : ∀ j ∈ A2, j ≤ f ∨ d.snaps !! j ≠ none
+  · iframe Ha Hrow; ipureintro; exact h
+  obtain ⟨j, hj, hn⟩ : ∃ j ∈ A2, ¬(j ≤ f ∨ d.snaps !! j ≠ none) :=
+    Classical.byContradiction fun hn => h fun j hj => Classical.byContradiction fun hc => hn ⟨j, hj, hc⟩
+  iexfalso
+  ihave Hj := HSD $$ %j %hj
+  ihave Hj := hSD j $$ Hj
+  icases SDK_rec L γs γrc γf WLb d f j hrc $$ Hj Ha Hrow with ⟨-, -, %hs⟩
+  ipureintro; exact hn hs
 
 /-- `RestDBR`'s state has nothing pending and no rename. -/
 theorem restDB_pr (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -716,26 +741,7 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   have hcmp : ⊢ skelClb (GF := GF) c.γ.cl C -∗ skelClb c.γ.cl C1 -∗ ⌜C <+: C1 ∨ C1 <+: C⌝ :=
     skelK_Clb_cmp (GF := GF) c.γ.cl C C1
   ihave %hc := hcmp $$ Hc0 Hc1
-  -- the new records
-  by_cases h2 : ∀ j ∈ A2, j ≤ uint.nat (metaIdx Dl) ∨ ∃ D'', (snapsKeep (S Dl) d.snaps).lookup j = some D''
-  rotate_left
-  · obtain ⟨j, hj, hc'⟩ : ∃ j, j ∈ A2 ∧
-        ¬(j ≤ uint.nat (metaIdx Dl) ∨ ∃ D'', (snapsKeep (S Dl) d.snaps).lookup j = some D'') :=
-      Classical.byContradiction fun hn => h2 fun j hj => Classical.byContradiction fun hc => hn ⟨j, hj, hc⟩
-    obtain ⟨hjD, hjs⟩ := not_or.1 hc'
-    iexfalso
-    ihave Hj := HSD $$ %j %hj
-    ihave Hj := hSD j $$ Hj
-    icases SDK_rec L c.γsd g.γrc γf WLb d f j hrc $$ Hj Ha Hrow with ⟨Ha, Hrow, %hs⟩
-    ipureintro
-    rcases hs with h | h
-    · omega
-    · obtain ⟨D'', hD''⟩ := Option.ne_none_iff_exists'.1 h
-      by_cases hSj : S Dl j
-      · refine hjs ⟨D'', ?_⟩
-        show snapsKeep (S Dl) d.snaps !! j = some D''
-        rw [snapsKeep_lookup, if_pos hSj]; exact hD''
-      · exact hjD (hS Dl j hSj)
+  icases born_records L c.γsd g.γrc γf WLb d A2 SD f hrc hSD $$ HSD Ha Hrow with ⟨Ha, Hrow, %h2⟩
   -- the committed bound: the longer of the slice's and the payload's
   obtain ⟨C', hCe, hC', hIl, hIn⟩ : ∃ C', (C' = C1 ∨ C' = C) ∧ C <+: C' ∧
       Img skelP C' (dataOf Dl) ∧ Img skelP C' (dataOf Dn) := by
@@ -751,7 +757,7 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       | none => simp [h] at this
       | some D0 => exact ⟨D0, rfl⟩
     have h0 := h0all D0 hdb
-    exact MOk_bornKeepK d (hS Dl) hM hpr.2 hdb hC' hIl hIn (by omega) hI.2.2 h2
+    exact MOk_bornKeepK d (hS Dl) hM hf.1 (by simp [hpr.2]) hdb hC' hIl hIn (by omega) hI.2.2 h2
   have hac := dataAbsCrash_keep { d with snaps := snapsKeep (S Dl) d.snaps } hD'
   have hfD' : f ≤ uint.nat (metaIdx D') := by rcases hD' with rfl | rfl <;> omega
   icases restDBRP_rm_monoNat c img eqD (noRecord w') d.prov (rmLiveB γf WLb) γf f L'
@@ -1379,41 +1385,6 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
 
 /-! ## The `ren j` arm -/
 
-/-- **`MOk` during the rename, from the floor and the store's recorded row** (the `ren j` arm's records `A2`; ledger
-87151a29347): each record's certificate is at most the floor (at most the durable data's index, at most `j`) or a
-recorded index, held or removed (and so at most the floor). -/
-theorem bornRen_h2 (L : GooseLocalGS GF) (γs γrc γf : GName) (WLb : Nat → IProp GF) (d : DA) (A2 : List Nat)
-    (SD : Nat → IProp GF) (j : Nat) (Dn : backend.Data) (f : Nat) (hrc : rcAtF γf γrc)
-    (hf : f ≤ uint.nat (metaIdx Dn)) (hle : uint.nat (metaIdx Dn) ≤ j)
-    (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd γs γf) j)) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ monoNatAuthOwn (GF := GF) γf 1 f -∗ recRowB γrc γf WLb d -∗
-      monoNatAuthOwn γf 1 f ∗ recRowB γrc γf WLb d ∗
-      ⌜∀ j' ∈ A2, (j' ≤ uint.nat (metaIdx Dn) ∨ ∃ D, d.snaps.lookup j' = some D) ∧
-        (j' ≤ j ∨ ∃ D, d.snaps.lookup j' = some D)⌝ := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro #HSD Ha Hrow
-  by_cases h2 : ∀ j' ∈ A2, j' ≤ uint.nat (metaIdx Dn) ∨ ∃ D, d.snaps.lookup j' = some D
-  · iframe Ha Hrow
-    ipureintro
-    intro j' hj
-    refine ⟨h2 j' hj, ?_⟩
-    rcases h2 j' hj with h | h
-    · exact .inl (by omega)
-    · exact .inr h
-  obtain ⟨j', hj, hc⟩ : ∃ j', j' ∈ A2 ∧ ¬(j' ≤ uint.nat (metaIdx Dn) ∨ ∃ D, d.snaps.lookup j' = some D) :=
-    Classical.byContradiction fun hn => h2 fun j hj => Classical.byContradiction fun hc => hn ⟨j, hj, hc⟩
-  obtain ⟨hjD, hjs⟩ := not_or.1 hc
-  iexfalso
-  ihave Hj := HSD $$ %j' %hj
-  ihave Hj := hSD j' $$ Hj
-  icases SDK_rec L γs γrc γf WLb d f j' hrc $$ Hj Ha Hrow with ⟨-, -, %hs⟩
-  ipureintro
-  rcases hs with h | h
-  · omega
-  · obtain ⟨D'', hD''⟩ := Option.ne_none_iff_exists'.1 h
-    exact hjs ⟨D'', hD''⟩
-
 /-- **The `ren j` arm crosses a crash** (D1, `storage/backend.go:62-77`; `dcur = d`): the rename of `<j>.snap.db` onto
 `db` is kept or lost whole (`bornRen_pairCrash`). Lost, `db` names the old file (`Dn`, at the provenance) and the
 image's file is a file of the snapshot directory again (`snapDirRawM_crashK`, its index durably named): `d'` is `d`
@@ -1468,8 +1439,8 @@ theorem bornRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   · iintro !> %k' ⟨Hrm, %hle⟩; iapply rmLiveB_to_liveF γf WLb f k'; iframe Hrm; ipureintro; exact hle
   ihave #HL : □ (∀ k', rmLiveF WLb f k' -∗ rmLawW w' d k') $$ []
   · iapply (rmLawW_of_liveF WLb hcG f d (fun D0 hD0 => by rw [hdb] at hD0; cases hD0; exact hfl.2)) $$ Hwlw
-  icases bornRen_h2 L c.γsd g.γrc γf WLb d A2 SD j Dn f hrc hfl.2 hle2 hSD $$ HSD Ha Hrow with ⟨Ha, Hrow, %h2⟩
-  have hmok := MOk_bornRen d hM hp hr hdb (List.prefix_refl C) h2
+  icases born_records L c.γsd g.γrc γf WLb d A2 SD f hrc hSD $$ HSD Ha Hrow with ⟨Ha, Hrow, %h2⟩
+  have hmok := MOk_bornRen d hM hp hr hdb hfl.2 (Nat.le_trans hfl.2 hle2) h2
   -- the image's certificate at `L'`, and its agreement with itself
   ihave #Hik' := Himg $$ Hik
   ihave %hDs := Hdet $$ %k %Ds %Ds Hik' Hik'
