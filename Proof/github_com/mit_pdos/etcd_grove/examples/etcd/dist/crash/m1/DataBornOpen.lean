@@ -226,15 +226,14 @@ theorem rmLiveB_of_lawS (γf : GName) (WLb : Nat → IProp GF) (w : Robust.WalAb
   iintro ⟨#Hlb, #Hb⟩ !> %k Hl
   unfold rmLawW
   icases Hl with %hl
-  obtain ⟨h0, hsy, hd, hf⟩ := hl
+  obtain ⟨hsy, hd, hf⟩ := hl
   cases hdb : d.db with
   | none => exact absurd hsy (not_walSyncedIn_of_nil (hdbw hdb))
   | some D =>
-    ihave #Hk := Hb $$ %(uint.nat k) %(⟨hd, fun _ => walSyncedIn_pos hsy⟩)
+    ihave #Hk := Hb $$ %(rmAt k) %(⟨hd, fun _ => walSyncedIn_pos hsy⟩)
     have hle : uint.nat k ≤ f0 := by rw [hf0 D hdb]; exact hf D hdb
     iunfold rmLiveB
     iframe Hk
-    isplitr; · ipureintro; exact h0
     iapply monoNatLbOwn_le (uint.nat k) hle $$ Hlb
 
 /-- Allocate `γf` carrying both `DataGB.code g` (`gnAtB g γf`) and a fresh pending WAL-keep slot (`walPinPend γf`). -/

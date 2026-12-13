@@ -56,6 +56,7 @@ theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   iunfold RD0U at H0
   icases H0 with ⟨%R, %jd, %h, %hp, Htl, Hn, #Hos, #Hab, #Hsi, Hp, Hcp⟩
   obtain ⟨hR, hset, hin, hm⟩ := hp
+  icases touchLeft_kindK L h $$ Htl with ⟨%ht, Htl⟩
   imod idPfxInv_alloc c.gen c.pfx ⊤ $$ Ht with #Hpi
   imodintro
   iunfold RestDBw
@@ -65,14 +66,14 @@ theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   iexists R, jd, h, none, none, ∅, ∅
   isplitr
   · ipureintro
-    refine ⟨hR, fun _ => rfl, ?_, ?_⟩
+    refine ⟨hR, fun _ => rfl, ?_, ?_, fun _ h => by cases h⟩
     · intro hne; rcases hne with hne | hne <;> simp [DA.fresh] at hne
     · intro j D' hj; simp [DA.fresh] at hj
   isplitl [Hn Htl]
   · iunfold lvlRow
     isplitr
     · ipureintro
-      refine ⟨hset, fun K b hb => ?_, fun _ => hm⟩
+      refine ⟨probeSettled_of_settled hset ht, fun K b hb => ?_, fun _ => hm⟩
       rw [hset K b] at hb
       exact hin b hb
     simp only [Option.toList_none, List.map_nil, orow_none]

@@ -213,19 +213,18 @@ instance finShotB_U_persistent (γd : GName) : Persistent (finShotB_U (GF := GF)
   unfold finShotB_U; infer_instance
 
 /-- **The born store's post-open handle** (`DataUI.isDataStoreO`): the store's persistent invariant and the opened
-snapshot directory handle (`snapDirInvH`), bound to `γd` via `bornPinD`. -/
+snapshot directory handle (`snapDirInvH` at `rmTB`), bound to `γd` via `bornPinD`. -/
 def isDataStoreOB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName × GName × GName × GName),
+  iprop(∃ (γf : GName) (g : DataGB),
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-    Robust.dataPinK g.γK x ∗
-    snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmRunB γf x.2.2.2.1 (walLbF (P := skelP) walOf γf)))
+    snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (walLbF (P := skelP) walOf γf)))
 
 /-- **The born open backend's rows, open token apart** (`backendRowsU`'s twin on `DataBorn`, parameterized by the
-backend's `cmtInvKc` at `kbStageB c γf g.γb r` and tag `some i0`). -/
+backend's `cmtInvKc` at `kbStageB c γc g.γb r` and tag `some i0`). -/
 def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (L : GooseLocalGS GF) (γc : GName) (g : DataGB)
     (bkl : Loc) (i0 : Ino) (r : Option Nat) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
@@ -234,7 +233,7 @@ def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v
     bootBackendRows cfg bk γA cil d p.cl (Lk := Lk)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
           (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) i0
-          (kbStageB c γf g.γb r) (kbStageIC c g.γb) Out gic gout γt ∗
+          (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γt ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     dataHalfKA cfg.DataDir' ∗
@@ -249,56 +248,56 @@ def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v
         (some i0) ∗ backend.wbTok d.γB)))
 
 /-- **The born store's open backend handle** (`DataUI.backendU`) at `Finalize`'s stage `fin`:
-carries `dataStoreB`, code's view half at `BornPh.run`, the run pin `x`, `bootOpened g.γb`, the backend's `cmtInvKc`
-at `kbStageB c γf g.γb x.2.2.1` (for `Finalize`'s credit-free `1 → 2` stage bump), the `Close` pieces `bkCloseU`
+carries `dataStoreB`, code's view half at `BornPh.run u`, the run pin `x`, `bootOpened g.γb`, the backend's `cmtInvKc`
+at `kbStageB c x.2.2.2 g.γb x.2.2.1` (for `Finalize`'s credit-free `1 → 2` stage bump), the `Close` pieces `bkCloseU`
 (with `bOpen γB 1`), and at `fin = false` the pre-`Finalize` rows `backendRowsB … false`. -/
 def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fin : Bool) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName × GName × GName × GName)
+  iprop(∃ (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName) (u : Nat)
       (γB : BNames) (be : Loc) (P : BParams) (W Pk : IProp GF)
       (Out : backend.Data → IProp GF) (gic gout : GName),
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-    ghostVar g.γv (1 : Qp).half BornPh.run ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.run u) ∗
     Robust.dataPinK g.γK x ∗ bootOpened g.γb ∗
-    cmtInvKc γB P W Pk x.2.1 (kbStageB c γf g.γb x.2.2.1) (kbStageIC c g.γb) Out gic gout x.1 ∗
+    cmtInvKc γB P W Pk x.2.1 (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb) Out gic gout x.1 ∗
     bkCloseU bkl γB ∗
-    (if fin then iprop(emp) else backendRowsB c p cfg Lk Ir L γf g bkl x.2.1 x.2.2.1 γB be false))
+    (if fin then iprop(emp) else backendRowsB c p cfg Lk Ir L x.2.2.2 g bkl x.2.1 x.2.2.1 γB be false))
 
 /-- **The born store's post-`Finalize` backend rows** (`DataUI.finU`). -/
 def finB (c : DataNU) (p : BackendPU GF) (L : GooseLocalGS GF) (γd : GName) (bkl : Loc) (be : Loc)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (γf : GName) (g : DataGB) (i0 : Ino) (r : Option Nat) (γB : BNames),
-    bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ backendRowsB c p cfg Lk Ir L γf g bkl i0 r γB be true)
+  iprop(∃ (γf γc : GName) (g : DataGB) (i0 : Ino) (r : Option Nat) (γB : BNames),
+    bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ backendRowsB c p cfg Lk Ir L γc g bkl i0 r γB be true)
 
 /-- **The born store's handover backend handle** (`DataUI.backendHoU`, returned once `NewServer` finishes its boot
 commits and narrows stage `2 → 3` via `dataBorn_narrow`): carries `codeDFB`'s exact pieces (`dataStoreB`,
-`ghostVar g.γv ½ .run`, `dataPinK g.γK x`, `bkHandleHoU bkl γB`) plus `bootClosed g.γb` (so `dataHandover` yields
+`ghostVar g.γv ½ (.run u)`, `dataPinK g.γK x`, `bkHandleHoU bkl γB`) plus `bootClosed g.γb` (so `dataHandover` yields
 `ImgR.dataCrash` directly from `dataStoreB_crashCore`). -/
 def backendHoB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName × GName × GName × GName) (γB : BNames),
+  iprop(∃ (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName × GName × GName × GName) (γB : BNames) (u : Nat),
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-    ghostVar g.γv (1 : Qp).half BornPh.run ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.run u) ∗
     Robust.dataPinK g.γK x ∗ bkHandleHoU bkl γB ∗ bootClosed g.γb)
 
 /-- **The born store's initial pre-open handle** (`DataUI.isDataStoreU`): `dataStoreB` at `(γf, g)` bound to `γd` via
-`bornPinD`, with code's initial view `ghostVar g.γv ½ (.rest none)`. -/
+`bornPinD`, with code's initial view `ghostVar g.γv ½ (.rest none none)`. -/
 def isDataStoreUB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.rest none))
+    ghostVar g.γv (1 : Qp).half (BornPh.rest none none))
 
 /-- **The client mask for `FDB`** (`DataUI.M`): `osAuMask` without `dataBN` and without the backend file invariants
 (`etcdBackendDb`). -/
