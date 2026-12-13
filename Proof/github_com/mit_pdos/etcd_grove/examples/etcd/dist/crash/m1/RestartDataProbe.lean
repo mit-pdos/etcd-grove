@@ -237,7 +237,7 @@ theorem restartDMB_memberWritable (L : GooseLocalGS GF)
     dataR.memberWritable.spec (restartDMB c img eqD lb L) cfg := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI hG : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
-  intro γd γf i D
+  intro γd γf γB i D
   simp only [restartDMB]
   iintro %Φ ⟨#Hpkg, Hrun, Hlb, Hsn⟩ HΦ
   iunfold bornRunCode at Hrun

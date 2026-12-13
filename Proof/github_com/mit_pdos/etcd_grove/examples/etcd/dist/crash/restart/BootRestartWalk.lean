@@ -482,8 +482,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-          ∃ (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel)
-            (D : backend.Data) (mb : Membership) (u : Bool),
+          ∃ (γB : backend.BNames) (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64)
+            (A : List EntryModel) (D : backend.Data) (mb : Membership) (u : Bool),
             ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.commit ∧
               uint.nat i = A.length ∧ imageRestAtOn ρo.rd.kv γ.boot i A A D ∧
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
@@ -495,8 +495,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
             mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
             confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
-            bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
-            ⌜i = metaIdx D⌝ ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗ DM.Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec)) }} := by
+            bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) (γo := some γB) ∗
+            ⌜i = metaIdx D⌝ ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗ DM.Qd γd γf γB i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec)) }} := by
   have Hk0 : ρo.rd.kv.c0 = W64 0 := hPin.1
   haveI : Persistent (W.sdAt γw γd γf) := W.sdAt_persistent γw γd γf
   wp_start as ⟨Hcw, Hcd, #Hsd0, Htok, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, #Htp, HLB, HIr, #Hsrl⟩
@@ -695,9 +695,9 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
   -- (18) `bootstrapCluster(cfg, bwal, prt)`
   wp_apply hC.hInfo
   · iexact Hzlg
-  have hProbe : runProbe cfg (DM.Qd γd γf i0 Dn) := by
+  have hProbe : runProbe cfg (DM.Qd γd γf d.γB i0 Dn) := by
     iintro %Φ Hpre Hpost
-    iapply (H.dProbe γd γf i0 Dn) $$ Hpre
+    iapply (H.dProbe γd γf d.γB i0 Dn) $$ Hpre
     inext
     iintro %e ⟨He, Hq⟩
     iapply Hpost
@@ -865,7 +865,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
     (bootstrappedStorage.mk bkl bwl) bk v bc bv γA cil d cid cc.model ps h i0
     hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMemAt_dir γ.boot A ps _ dir Hst Hlog Hpsnd Hdir)
     (memBootUrls_dir ps γ.boot dir Hlog Hdir) rfl Hbcid Hbcrm
-    hcs HbD Hm0eq Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck]
+    hcs HbD Hm0eq Lk Ir (some d.γB) (fun _ h => Option.some.inj h) $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck]
   · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck; iframe Hss HprtOk
     ipureintro; exact Hlen
   imod Hok
@@ -876,7 +876,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
   isplitr
   · ipureintro; rfl
   icases Hconf with ⟨%mb, Hca, Hrw⟩
-  iexists i0, h, σ, Hs, metaIdx Dn, A, Dn, mb, u
+  iexists d.γB, i0, h, σ, Hs, metaIdx Dn, A, Dn, mb, u
   iframe Hok HLb Hmv Hpair Hca Hrw HQd HMc
   isplitr
   · ipureintro

@@ -484,6 +484,20 @@ instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (
     Persistent (runHB c L γf γs x) := by
   unfold runHB; infer_instance
 
+/-- (I-B, I-S; ledger "The install ticket indexed by the backend's names", data-r5 lead 9) **`runHB` at the backend's
+names `γb`**: the same commit invariant, its names given, as code's ticket holds it (`bornRunCode`), so that the server's
+sync output at its backend `d.γB` (`bModeGout`) is this invariant's (`srvKVSyncedAt_cap`). -/
+def runHBAt (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) (γb : BNames) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(∃ (P : BParams) (W Pk : IProp GF) (gic gout : GName),
+    cmtInvKc γb P W Pk x.2.1 (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
+      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1)
+
+instance runHBAt_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName)
+    (γb : BNames) : Persistent (runHBAt c L γf γs x γb) := by
+  unfold runHBAt; infer_instance
+
 /-- (I-S; ledger d5730d0312c) **An image taken by a live install** (the generation's taken-index map `g.γT`'s pin,
 persistent): the removal fact a live install's take stores in the snapshot directory's invariant (`snapDir_takeQ_mask`),
 where the floor cannot reach the taken index yet. Only the take mints it, into the invariant: code gets no copy. -/

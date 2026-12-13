@@ -163,10 +163,10 @@ def seams (G : GooseGlobalGS .hasLC etcdDistGF) (π : NetProtoGS) (bl : List Log
     { Pb := iprop(codeW c d bl i L γw γf ∗
           CodeDB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf) ∗ W.sdAt γw γd γf ∗
           memStorCells (∅ : GMap Loc MemStorNamesRec) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩)
-      Qb := fun i0 h σ Hs i A D =>
+      Qb := fun γB i0 h σ Hs i A D =>
         iprop(⌜i = metaIdx D ∧ uint.nat i = A.length ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗
           srvRLogLb ⟨γ, [], W64 0⟩ A ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗
-          (DM L).Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
+          (DM L).Qd γd γf γB i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
           ksSnapDir cfg.DataDir' γ id ((DM L).Rm γd γf) false)
       Eb := iprop(True)
       Pr := seamPr c d bl i L γw
@@ -197,14 +197,14 @@ theorem seams_bind (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf 
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     RestartSeam.bind.law (seams G π bl c d i L γw γd γf) dd := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro s c0 I J a
+  intro s c0 γB I J a
   iintro ⟨-, H⟩
   imodintro; iExactEq H; rfl
 
 theorem seams_tkMono (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ s c0, SrvLent.TkMono ((seams G π bl c d i L γw γd γf).modeAt s c0) := by
-  intro s c0 I J k k' _
+  intro s c0 γB I J k k' _
   exact .rfl
 
 /-- I-S. The same member row used on the first start pins the snapshot
@@ -320,7 +320,7 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     iexists xc
     iExactEq Hv; rfl
   iunfold restartFactsLaw
-  iintro %i0 %h %σ %Hs %j %A %D %db %J HQ Hp -
+  iintro %i0 %h %σ %Hs %j %A %D %γB %J HQ Hp -
   isimp only [seams, seamWI, seamDM, restartDMB] at HQ
   icases HQ with ⟨%hidx, #HA, ⟨%w, %S, %γf', %_, Hpend, Hlog, Harea⟩, ⟨Hrun, -⟩, -, Hdir⟩
   obtain ⟨-, hi, hb, hj⟩ := hidx

@@ -159,7 +159,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
     letI := srvStor (GF := GF) γr.raft.raft
     iapply (nodeSnapLocal_elem γr.raft.raft.cl nid γd (by rw [Hsloc'.1]; exact hsl))
     iexact Hsloc
-  -- (M6b-6) the backend's own resources at the mode: the ticket `L.Tk i0 J ag` at the current backend's inode `i0`
+  -- (M6b-6) the backend's own resources at the mode: the ticket `L.Tk d.γB i0 J ag` at the current backend's names and inode `i0`
   icases Hsres with ⟨%i0, %J, %d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #Hbf0, HTk0⟩
   obtain rfl := srvBkTie_inj d d0 (hkb.symm.trans Hkb0)
   icombine Half Hal0 gives %Hale
@@ -493,7 +493,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
       srvStopChansM (some i) γr.raft.raft.cl γ' d ∗ backend.bOpen d.γB (srvOpenQ E'.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
+      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
   · iframe Hro1
     iexists is, J', d', al, cfg.DataDir'
     iframe Hstopc Hbo Half Hcfdd Hpath Hbf'

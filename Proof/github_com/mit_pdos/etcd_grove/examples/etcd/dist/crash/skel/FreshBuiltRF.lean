@@ -55,13 +55,13 @@ counter, which the mode's rows do not hold): the backend's rows of `srvSnapBootF
 theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (q : Qp) (s ci : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (γA : ApplyNames) :
     srvSnapBootF (GF := GF) (some i0) q s ci E γr γA ∗ srvSnapROL L.Rm s ci E γr ∗
-        (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-          backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ⊢
+        (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
+          backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
   rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
   unfold srvSnapBootF srvSnapResM srvBkPathM
   iintro ⟨⟨%γm, -, -, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, #Hro, Htk⟩
-  ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB.db %(config.backendPathOf dd) %J Hp
+  ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB %(config.backendPathOf dd) %J Hp
   isplitr
   · iexact Hro
   iexists i0, J, d, al, dd
@@ -79,8 +79,8 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (q : Qp) (f : Bool) (
     (hC : E.authMode = (AuthC.on γa).mode) :
     srvBuiltGF (some i0) q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗ srvSnapROL L.Rm s ci E γr ∗
-        (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-          backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ⊢
+        (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
+          backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ⊢
       srvBuiltRCL (some L) (.on γa) s γ ci TM E ρ γr (γr.raft.raft.boot.length) Er γn b ai₀ at₀ c₀ x₀ N
         (rnWalTokLK γn (srvRAddr s)) := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
@@ -164,8 +164,8 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
         (2 ^ 48 - 1) ∗
       srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗ srvSnapROL K.Rm srv ci E ρ.rd ∗
-      (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-        backend.bPathQ db p srvRowShare J ∗ K.TkS srv γrn.commit0 i0 J (W64 0)) ∗
+      (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
+        backend.bPathQ γB.db p srvRowShare J ∗ K.TkS srv γrn.commit0 γB i0 J (W64 0)) ∗
       srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
       srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
       srvReadyCloser srv E ∗

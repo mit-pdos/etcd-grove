@@ -70,8 +70,8 @@ theorem restart_snapDir (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (r : GN
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let DM := restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb L
-    ∀ (γd γf : GName) (j : Fs.Ino) (D : backend.Data),
-      DM.Qd γd γf j D ⊢ DM.Qd γd γf j D ∗
+    ∀ (γd γf : GName) (γB : backend.BNames) (j : Fs.Ino) (D : backend.Data),
+      DM.Qd γd γf γB j D ⊢ DM.Qd γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) :=
   restartDMB_snapDir (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb L

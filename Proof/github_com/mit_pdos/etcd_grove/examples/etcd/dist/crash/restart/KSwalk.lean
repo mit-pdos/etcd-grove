@@ -67,10 +67,10 @@ def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM 
     letI : MemStorReg GF := ⟨γ.reg⟩
     { Pb := iprop(R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ W.sdAt γw γd γf ∗
           memStorCells (∅ : GMap Loc MemStorNamesRec) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩)
-      Qb := fun i0 h σ Hs i A D =>
+      Qb := fun γB i0 h σ Hs i A D =>
         iprop(⌜i = metaIdx D ∧ uint.nat i = A.length ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗
           srvRLogLb ⟨γ, [], W64 0⟩ A ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗
-          (DM L).Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
+          (DM L).Qd γd γf γB i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
           ksSnapDir cfg.DataDir' γ id ((DM L).Rm γd γf) false)
       Eb := iprop(True)
       Pr := Pr L γw

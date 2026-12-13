@@ -368,13 +368,15 @@ theorem NewServer.wp_proofRCore
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   -- the restarted image, at its witnesses (`i A D mb u`), the WAL `h` and the backend's inode `i0`
-  icases Hb with ⟨%i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, HcrW, Hb, HQb⟩
+  icases Hb with ⟨%γB, %i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, HcrW, Hb, HQb⟩
   obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hpurl, HclD⟩ := Hpk
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
     rw [HclD, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
   iNamed Hb
+  -- (ledger "The install ticket indexed by the backend's names") the seam's rows are at the opened backend's names
+  obtain rfl : d.γB = γB := HγBo γB rfl
   -- (F12 (A3), 2026-12-10) past the boot log (`bootLen ≤ i`), the recovered members and `Members()`' ids are the boot
   -- log's (`restModelAt_min_full`, `take_min_full`)
   have HbLi : γ.boot.length ≤ uint.nat i := by rw [← HbLenA]; exact Hbl
@@ -506,7 +508,7 @@ theorem NewServer.wp_proofRCore
   icases Hpath with ⟨%J, Hpath⟩
   ihave Hlc := lc4_of $$ Hlc1 Hlc2 Hlc3 Hlc4
   iunfold restartFactsLaw at Hfacts
-  imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb Hpath Hlc with
+  imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB %J HQb Hpath Hlc with
     ⟨%S, Hwsi, %Hlf, #HcatS, Hpr, Hpath, HTki, ⟨%γd, %Hsloc, #Hsdir⟩, HRD, HQs⟩
   obtain ⟨Hwvok, Hpw, Hplw, Hdag⟩ := Hlf
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, -⟩
@@ -2123,7 +2125,7 @@ theorem NewServer.wp_proofRCore
   obtain ⟨stp, Hstp⟩ := Hstpe
   -- (restart, route (C)) at the ghost index `0 + |A|`, the image's counter `c ≤ i + 1`
   -- (ledger 2026-12-12 (a) change 1) the facts law's ticket bound to the server and raft's restart commit
-  ihave HTki : |==> KL.TkS s γrn.commit0 i0 J i $$ [HTki]
+  ihave HTki : |==> KL.TkS s γrn.commit0 d.γB i0 J i $$ [HTki]
   · iapply Hbind; iframe DataDirS HTki
   imod HTki
   ihave HsnapB : srvSnapOwnL (some (KL.modeAt s γrn.commit0)) s cil
@@ -2185,7 +2187,7 @@ theorem NewServer.wp_proofRCore
       isplitr
       · iExactEq HBS; rfl
       iExactEq HSC; rfl
-    ihave HTki : KL.TkS s γrn.commit0 i0 J (W64 0 + W64 A.length) $$ [HTki]
+    ihave HTki : KL.TkS s γrn.commit0 d.γB i0 J (W64 0 + W64 A.length) $$ [HTki]
     · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
     iframe Hopen alarmStore DataDirS Hpath HTki
     isplitr

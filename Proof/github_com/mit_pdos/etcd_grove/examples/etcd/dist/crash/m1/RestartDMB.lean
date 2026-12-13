@@ -6,11 +6,11 @@ asks of the data store, at the born store's parameters (its names `c`, the image
 equality `eqD`, the WAL's commit lower bounds `WLb`) and a generation `L` (the store's rows are at its generation's
 context, `Robust.atCtxD L`, so the restart walk's seam takes the mode per generation: `KSwalk`'s `DM L`).
 
-* `Qd L γd γf i Dn` (`bornRunCode`): code's side of the born store running a backend at the inode `i` (the store at the
+* `Qd L γd γf γB i Dn` (`bornRunCode`): code's side of the born store running a backend at the inode `i` (the store at the
   names `γf` carries, `gnAtB`; its invariant `dataStoreB`; code's half of the view at `run`; the running backend's pin
   `g.γK` at the inode `i`), the floor's lower bound at the open data's stored index, and (ledger 97b96341d27; W06's
   `RestartHyps.dSnapDir`, `restartDMB_snapDir`) the snapshot directory's open handle at `Rm`.
-* `Tk L γd γf i J ai`: the same at the inode `i` (the install's ticket; the directory `J` and the applied index `ai`
+* `Tk L γd γf γB i J ai`: the same at the backend's names `γB` and inode `i` (the install's ticket; the directory `J` and the applied index `ai`
   are not read: the born store pins its running backend by inode, so the ticket is monotone, `restartDMB_tkMono`).
 * `RD`: nothing (the born body's `run` arm holds the data root itself; no separate stop-image directory row).
 * `Mem L γd γf s γr nid c0`: the raft node's snapshot location for the member is the store's snapshot directory.
@@ -58,36 +58,37 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 the store's names `g` carried by `γf`, its invariant, code's half of the view at `run` (at some ceiling `u`, ledger
 "P2": code's bound on it is the server ticket's, step D) at the running backend's pin `r` at the inode `i` (ledger
 "the running backend's pin in the view", data-r5 lead 8: the arm's registry entry is at the same `r`), and (ledger
-"rmOpt's store side", data-r5 lead 7) a persistent copy of the pinned backend's handles (`runHB`: its commit
-invariant, whose sync output is the cap's receipt), read without the registry. -/
+"rmOpt's store side", data-r5 lead 7) a persistent copy of the pinned backend's handles at its names `γB` (`runHBAt`: its commit
+invariant, whose sync output is the cap's receipt), read without the registry (ledger "The install ticket indexed by the
+backend's names"). -/
 def bornRunCode (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (i : Ino) : IProp GF :=
+    (γB : BNames) (i : Ino) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
     ⌜gnAtB g γf ∧ r.2.1 = i⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.run u r) ∗ runHB c L γf g.γb r)
+    ghostVar g.γv (1 : Qp).half (BornPh.run u r) ∗ runHBAt c L γf g.γb r γB)
 
 /-- (I-B, I-S, I-L) **The born store's restart mode** at the generation `L` (see the module docstring). -/
 def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) : RestartDM GF where
-  Qd γd γf i Dn := iprop(bornRunCode c img eqD L γd γf (WLb L γf) i ∗ monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
+  Qd γd γf γB i Dn := iprop(bornRunCode c img eqD L γd γf (WLb L γf) γB i ∗ monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
     snapDirInvH (hG := ⟨G, Robust.atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
   RD _ _ := iprop(True)
-  Tk γd γf i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) i
+  Tk γd γf γB i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) γB i
   -- (integrator r4, member-start's (a) change 1) the ticket at the server and raft's restart commit: the born
   -- store's run code does not read them, so it is `Tk`'s row at every `(s, c0)`
-  TkS γd γf _ _ i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) i
+  TkS γd γf _ _ γB i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) γB i
   Mem _ _ _ γr nid _ := γr.raft.raft.snapLoc nid = some c.γsd
   Rm _ γf k := rmTB γf (WLb L γf) k
 
 /-- (I-S) **The live SD evidence**: the open data's stored index is certified (`srvSnapSd`'s floor disjunct). -/
 theorem restartDMB_sd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
-    (L : GooseLocalGS GF) (γd γf γsd : GName) (i : Ino) (Dn : backend.Data) :
+    (L : GooseLocalGS GF) (γd γf γsd : GName) (γB : BNames) (i : Ino) (Dn : backend.Data) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    (restartDMB c img eqD WLb L).Qd γd γf i Dn ⊢
+    (restartDMB c img eqD WLb L).Qd γd γf γB i Dn ⊢
       Robust.SDK (bkImage.srvSnapSd γsd γf) (uint.nat (metaIdx Dn)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   simp only [restartDMB]
@@ -107,9 +108,9 @@ theorem restartDMB_sd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
 theorem restartDMB_tkMono (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γd γf : GName) :
-    ∀ (i J : Ino) (a a' : w64), uint.Z a ≤ uint.Z a' →
-      (restartDMB c img eqD WLb L).Tk γd γf i J a ⊢ (restartDMB c img eqD WLb L).Tk γd γf i J a' := by
-  intro i J a a' _
+    ∀ (γB : BNames) (i J : Ino) (a a' : w64), uint.Z a ≤ uint.Z a' →
+      (restartDMB c img eqD WLb L).Tk γd γf γB i J a ⊢ (restartDMB c img eqD WLb L).Tk γd γf γB i J a' := by
+  intro γB i J a a' _
   exact .rfl
 
 /-- (I-S; ledger 97b96341d27) **W06's `RestartHyps.dSnapDir` at the born store**: `Qd` keeps itself and gives the
@@ -120,11 +121,11 @@ theorem restartDMB_snapDir (c : DataNU) (img : GooseLocalGS GF → w64 → backe
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (sd' : GoString) (img' : w64 → backend.Data → IProp GF) (P : GName → Prop)
     (hsd : config.snapDirOf c.dd = sd') (himg : img L = img') (hP : P c.γsd) :
-    ∀ (γd γf : GName) (i : Ino) (D : backend.Data),
-      (restartDMB c img eqD WLb L).Qd γd γf i D ⊢ (restartDMB c img eqD WLb L).Qd γd γf i D ∗
+    ∀ (γd γf : GName) (γB : BNames) (i : Ino) (D : backend.Data),
+      (restartDMB c img eqD WLb L).Qd γd γf γB i D ⊢ (restartDMB c img eqD WLb L).Qd γd γf γB i D ∗
         ∃ γs : GName, ⌜P γs⌝ ∗
           snapDirInvH (hG := ⟨G, Robust.atCtxD L⟩) sd' γs img' ((restartDMB c img eqD WLb L).Rm γd γf) := by
-  intro γd γf i D
+  intro γd γf γB i D
   subst hsd himg
   simp only [restartDMB]
   iintro ⟨Hc, #Hlb, #Hsd⟩
@@ -154,7 +155,7 @@ theorem KSwalk_restartDMB_tkMono (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (L : GooseLocalGS GF) (γw γd γf : GName) :
     ∀ (s : Loc) (c0 : Nat),
       SrvLent.TkMono ((KSwalk R W (restartDMB c img eqD WLb) Pr Qo Qs cfg γ id L γw γd γf).modeAt s c0) :=
-  fun _ _ _ _ _ _ _ => .rfl
+  fun _ _ _ _ _ _ _ _ => .rfl
 
 /-- (I-B) **The restart walk's seam at the born store binds its ticket at the server** (`imgRestart.law`'s
 `RestartSeam.bind.law (KS L γw γd γf) cfg.DataDir'`, at `KS := KSwalk … (restartDMB …)`): the born ticket reads neither
@@ -170,7 +171,7 @@ theorem KSwalk_restartDMB_bind (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     RestartSeam.bind.law (KSwalk R W (restartDMB c img eqD WLb) Pr Qo Qs cfg γ id L γw γd γf) dd := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  intro s c0 i J a
+  intro s c0 γB i J a
   simp only [KSwalk, restartDMB]
   iintro ⟨-, H⟩
   imodintro
