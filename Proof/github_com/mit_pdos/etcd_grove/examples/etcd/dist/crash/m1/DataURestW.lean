@@ -439,12 +439,14 @@ whole is lent (`q = 1`: `TouchDirAll`'s `mkdir` of a missing member directory ta
   | some q => iprop(⌜q = 1⌝ ∨ ∃ qs : Qp, ⌜qs + q = 1⌝ ∗ osCallPerm (L := Robust.atCtxD L) (callKey R dd) qs)
 
 /-- (I-F) **The data root's rights at rest at the snapshot directory `os`**: `dataRootU`'s, the root's whole call
-permission before the snapshot directory exists, its durable spine after. -/
-def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino × NamesH)) (q : Option Qp := none) :
-    IProp GF :=
+permission before the snapshot directory exists, its durable spine after. (Data/K1 lead 25, ledger "the mkdir window",
+addendum 3) The root's path whole, or half while the member link is pending (`pk`: `TouchDirAll`'s `.absent` takes
+the parent's path at an own fraction). -/
+def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino × NamesH)) (q : Option Qp := none)
+    (pk : Bool := false) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(osInv (L := Robust.atCtxD L) ∗ osAboveInv (L := Robust.atCtxD L) ∗ osSharedInv (L := Robust.atCtxD L) R ∗
-    ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
+    ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (lvlDq pk) jd ∗
       orow os (fun s => osSpineDur jd [go!"member", go!"snap"] s.1) (rootPermW L R c.dd q))
 
 /-- (I-F; Data/K1 step 4, lead 8) **No removal window**: the window guard of the directory at rest (`RestDBw`) -- the
@@ -534,7 +536,7 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
-      dataRootW c L R os (winQ P K)) ∗
+      dataRootW c L R os (winQ P K) (linkAt K false)) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
 /-- (I-F, I-B, I-S; ledger a2f99606a30 as corrected by e3d5bc7d338) **The data directory at rest in generation `L`,

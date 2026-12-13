@@ -243,9 +243,9 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) $$ []
   · iintro !> %j %hj; cases hj
   cases ph with
-  | rest v p =>
+  | rest v p k =>
     ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
-    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
+    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
       with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
     iexists d'
@@ -350,9 +350,9 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) $$ []
   · iintro !> %j %hj; cases hj
   cases ph with
-  | rest v p =>
+  | rest v p k =>
     ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
-    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p (.made md [] 0) d R hfs hdf hw' hr
+    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k (.made md [] 0) d R hfs hdf hw' hr
         $$ Himg HL Hh Hb Hin Hic with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
     iexists d', C

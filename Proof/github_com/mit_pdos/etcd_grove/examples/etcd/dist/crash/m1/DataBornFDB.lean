@@ -127,6 +127,57 @@ theorem snapUB_is (c : DataNU) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.serv
   iexists R, q
   iframe HpR Hq Hss
 
+/-- (I-F; Data/K1 leads 23, 25; codex-1 7666210147, the posted `isDataStoreUM := isDataStoreUB ∗ memberMadeB`)
+**The member directory made** (persistent): the data directory `jd`, a root of the machine's roots pinned at the store's
+`g.γR`, names `member` durably (`osSpineDur jd [member] jm`: the discarded `.only [member]` claim naming `jm` and its
+crash promise). `touchMember`'s post; `bootstrapSnapshot`'s core reads the rest arm's member level as present from it
+(`memberMadeB_lvl`). -/
+def memberMadeB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (R : Roots) (jd jm : Ino), Robust.dataPin g.γR R ∗ ⌜(c.dd, jd) ∈ R⌝ ∗
+    osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member"] jm)
+
+instance memberMadeB_persistent (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) :
+    Persistent (memberMadeB c L g) := by
+  unfold memberMadeB; infer_instance
+
+/-- (I-F; Data/K1 lead 25) **`memberMadeB`'s client: the rest arm's member level is present** (the minimal consumer
+posted with it): against the data directory's level row (`lvlRow … member om w pk`) at the same pinned roots, the member
+directory exists (`om ≠ none`). At `om = none` the level holds the whole claim (`.except []`) or its link claim names
+nothing (`linkPend`), and either meets the discarded `.only [member]` claim naming a directory (`osNames_overlap`).
+Mask: `osShN`; no later credit. -/
+theorem memberMadeB_lvl (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roots) (hR : RootsOk R) (jd : Ino)
+    (hrd : (c.dd, jd) ∈ R) (hd : NamesH) (om : Option (Ino × NamesH)) (w pk : Bool) {E : CoPset}
+    (hE : ↑osShN ⊆ E) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ osSharedInv (L := atCtxD L) R -∗ Robust.dataPin g.γR R -∗ memberMadeB c L g -∗
+      lvlRow L jd hd go!"member" om w pk ={E}=∗ ⌜om ≠ none⌝ ∗ lvlRow L jd hd go!"member" om w pk := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Hsi #HpR #Hm Hl
+  iunfold memberMadeB at Hm
+  icases Hm with ⟨%R', %jd', %jm, #HpR', %hrd', #Hsp⟩
+  ihave %eR := dataPin_agreeB g.γR R R' $$ HpR HpR'
+  subst eR
+  obtain rfl := roots_root_unique R hR c.dd jd jd' hrd hrd'
+  rw [osSpineDur_cons]
+  icases Hsp with ⟨%h, %J, #Hn, %hJ, -, -⟩
+  rcases om with _ | x
+  rotate_left
+  · imodintro; iframe Hl; ipureintro; simp
+  have hm : (NameSet.only [go!"member"]).Mem go!"member" := by simp [NameSet.Mem]
+  cases pk
+  · isimp only [lvlRow_none] at Hl
+    icases Hl with ⟨%hp, Hc, Ht, -⟩
+    imod osNames_overlap R jd _ _ _ _ _ _ go!"member" (by simp [NameSet.Mem]) hm hE
+      $$ Hsi Hc Hn with ⟨%he, -, -⟩
+    exact absurd he.1 (by simp)
+  · isimp only [lvlRow_pend] at Hl
+    icases Hl with ⟨%hp, Hc, Ht, %h1, %hlp, Hk⟩
+    imod osNames_overlap R jd _ _ _ _ _ _ go!"member" hm hm hE $$ Hsi Hk Hn with ⟨%he, -, -⟩
+    have := hlp.1
+    rw [he.2, hJ] at this
+    cases this
+
 theorem dataMB_sub : dataMB ⊆ (⊤ : CoPset) \ ↑dataBN := by
   intro x hx
   obtain ⟨hx1, -⟩ := Iris.Std.LawfulSet.mem_diff.1 hx

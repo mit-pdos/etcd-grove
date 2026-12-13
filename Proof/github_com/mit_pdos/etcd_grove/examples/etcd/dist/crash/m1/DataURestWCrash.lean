@@ -189,6 +189,31 @@ theorem dataRootW_of (L' : GooseLocalGS GF) (c : DataNU) (R : Roots) (hR : Roots
   iexists jd
   iframe Hp Hcs
 
+/-- A path that is a root names the root's directory (a copy of `E/SrvKeepFlipE.lean`'s `osPathS_rootIno`, to keep that
+module out of this cone). -/
+theorem osPathS_rootInoW (L : GooseLocalGS GF) (R : Roots) (dd : GoString) (dq : DFrac) (j jd0 : Ino)
+    (hjd : (dd, jd0) ∈ R) :
+    ⊢ osPathS (L := atCtxD L) R dd dq j -∗ ⌜j = jd0 ∧ RootsOk R⌝ ∗ osPathS (L := atCtxD L) R dd dq j := by
+  unfold osPathS
+  iintro ⟨%r, %j0, %cs, %hp, Hs⟩
+  obtain ⟨hR, hr, hcs, hpe⟩ := hp
+  have hrd : r = dd := Classical.byContradiction fun hne =>
+    (hR.2.2 (r, j0) hr).2 (dd, jd0) hjd hne (by rw [hpe]; exact isUnder_joinPath r cs)
+  subst hrd
+  have hcs0 : cs = [] := joinPath_inj hcs (by simp) (hpe.symm.trans (by simp [joinPath]))
+  subst hcs0
+  have hj0 := roots_root_unique R hR r j0 jd0 hr hjd
+  subst hj0
+  simp only [osSpine]
+  icases Hs with %hj
+  isplitr
+  · ipureintro; exact ⟨hj.symm, hR⟩
+  iexists r, j0, []
+  isplitr
+  · ipureintro; exact ⟨hR, hr, hcs, hpe⟩
+  simp only [osSpine]
+  ipureintro; exact hj
+
 end level
 
 /-! ## The crash -/
@@ -774,31 +799,6 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     iapply rmLawW_mono w' d d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ H
   · imodintro; iexact H
   · exact hF.1.elim
-
-/-- A path that is a root names the root's directory (a copy of `E/SrvKeepFlipE.lean`'s `osPathS_rootIno`, to keep that
-module out of this cone). -/
-theorem osPathS_rootInoW (L : GooseLocalGS GF) (R : Roots) (dd : GoString) (dq : DFrac) (j jd0 : Ino)
-    (hjd : (dd, jd0) ∈ R) :
-    ⊢ osPathS (L := atCtxD L) R dd dq j -∗ ⌜j = jd0 ∧ RootsOk R⌝ ∗ osPathS (L := atCtxD L) R dd dq j := by
-  unfold osPathS
-  iintro ⟨%r, %j0, %cs, %hp, Hs⟩
-  obtain ⟨hR, hr, hcs, hpe⟩ := hp
-  have hrd : r = dd := Classical.byContradiction fun hne =>
-    (hR.2.2 (r, j0) hr).2 (dd, jd0) hjd hne (by rw [hpe]; exact isUnder_joinPath r cs)
-  subst hrd
-  have hcs0 : cs = [] := joinPath_inj hcs (by simp) (hpe.symm.trans (by simp [joinPath]))
-  subst hcs0
-  have hj0 := roots_root_unique R hR r j0 jd0 hr hjd
-  subst hj0
-  simp only [osSpine]
-  icases Hs with %hj
-  isplitr
-  · ipureintro; exact ⟨hj.symm, hR⟩
-  iexists r, j0, []
-  isplitr
-  · ipureintro; exact ⟨hR, hr, hcs, hpe⟩
-  simp only [osSpine]
-  ipureintro; exact hj
 
 /-- (I-F, I-B; 42423a0f48c) **The full-depth form is an instance of the one formula**: `RestDBR` at the data's
 provenance (the strict certificate `dbCertS`) is `RestDBwP` at any guard `o` and the same removal row, at depth 2. -/

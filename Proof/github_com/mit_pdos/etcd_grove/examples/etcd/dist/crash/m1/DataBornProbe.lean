@@ -19,6 +19,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornRemove
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnapPure
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestWCrash
 
 @[expose] public section
 
@@ -283,6 +284,35 @@ theorem dataRootCBw_lendN (c : DataNU) (L : GooseLocalGS GF) (R : Roots) :
     iexists (1 : Qp).half; iframe H2; ipureintro; exact Qp.half_add_half 1
   ipureintro; exact hR
 
+/-- A whole path in two halves. -/
+theorem osPathS_halvesP (L : GooseLocalGS GF) (R : Roots) (p : GoString) (j : Ino) :
+    osPathS (L := Robust.atCtxD L) R p (DFrac.own 1) j ⊣⊢
+      osPathS (L := Robust.atCtxD L) R p (DFrac.own (1 : Qp).half) j ∗
+        osPathS (L := Robust.atCtxD L) R p (DFrac.own (1 : Qp).half) j := by
+  conv => lhs; rw [← Qp.half_add_half 1]
+  exact osPathS_frac (L := Robust.atCtxD L) R p _ _ j
+
+/-- (Data/K1 lead 25, ledger "the mkdir window") The data root's rights without a snapshot directory, the member
+link's window opened: the root's whole call permission and half its path lent (`TouchDirAll`'s `.absent`). -/
+theorem dataRootCBw_lendAll (c : DataNU) (L : GooseLocalGS GF) (R : Roots) :
+    dataRootCBw c L R none none ⊢ ∃ jd : Ino, osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1 ∗
+      osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own (1 : Qp).half) jd ∗
+      dataRootCBw c L R none (some 1) true ∗ ⌜RootsOk R⌝ := by
+  iintro H
+  iunfold dataRootCBw at H
+  icases H with ⟨%jd, Hp, Hc⟩
+  icases osPathS_rootsOkB L R c.dd _ jd $$ Hp with ⟨Hp, %hR⟩
+  isimp only [orow_none, rootPermW] at Hc
+  icases (osPathS_halvesP L R c.dd jd).1 $$ Hp with ⟨Hp1, Hp2⟩
+  iexists jd
+  iframe Hc Hp1
+  isplitl [Hp2]
+  · iunfold dataRootCBw
+    iexists jd; iframe Hp2
+    isimp only [orow_none, rootPermW]
+    ileft; ipureintro; first | rfl | trivial
+  ipureintro; exact hR
+
 /-- The data root's rights without a snapshot directory, the window closed: the lent fraction back, the permission
 whole. -/
 theorem dataRootCBw_closeN (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (q : Qp) :
@@ -532,9 +562,16 @@ fraction `q` of the call permission at the data root's key, the member directory
 (Data/K1 lead 20) The other disjunct, the member directory missing, is the `mkdir`'s window (ledger 2a7fc657596),
 not yet a value here: it gives the rest arm back. -/
 theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop)
-    (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) :
+    (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA)
+    (R' : Roots) {Em : CoPset} (hE : ↑osShN ⊆ Em) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    restCB c eqD o W Rm L γR γM d ⊢ restCB c eqD o W Rm L γR γM d ∨
+    ⊢ osSharedInv (L := Robust.atCtxD L) R' -∗ Robust.dataPin γR R' -∗ restCB c eqD o W Rm L γR γM d ={Em}=∗
+      (∃ (jd : Ino) (h1 : NamesH), ⌜(c.dd, jd) ∈ R' ∧ RootsOk R' ∧ h1.cur !! go!"member" = none ∧
+          linkPend jd go!"member" none h1⌝ ∗
+        osPathS (L := Robust.atCtxD L) R' c.dd (DFrac.own (1 : Qp).half) jd ∗
+        osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h1 ∗
+        osCallPerm (L := Robust.atCtxD L) (callKey R' c.dd) 1 ∗
+        restCB c eqD o W Rm L γR γM d none (some false)) ∨
       ∃ (R : Roots) (jd jm : Ino) (hm : NamesH) (b : Bool) (q : Qp), ⌜(c.dd, jd) ∈ R ∧ RootsOk R⌝ ∗
         Robust.dataPin γR R ∗
         osPathS (L := Robust.atCtxD L) R c.dd DFrac.discard jd ∗
@@ -544,16 +581,71 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
         osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ∗
         restCB c eqD o W Rm L γR γM d (some (true, hm, q, jm, b)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro H
+  iintro #Hsi #HpR' H
   iunfold restCB at H
   icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   rcases om with _ | ⟨jm, hm⟩
-  · ileft
+  · -------------------------------------------------- the member directory missing: the `mkdir`'s window
+    ihave %eR := dataPin_agreeB γR R' R $$ HpR' HpR
+    subst eR
+    obtain rfl : os = none := hf.2.1 rfl
+    isimp only [lvlRow_none] at Hl0
+    icases Hl0 with ⟨⟨%hset, %hn, %hm0⟩, Hcd, Ht, -⟩
+    have hct : go!"member" ≠ go!".touch" := by decide
+    have hb : (NameSet.except ([] : List GoString)).inter [go!"member"] = .only [go!"member"] := by
+      simp [NameSet.inter]
+    have hb2 : (NameSet.except ([] : List GoString)).diff [go!"member"] = .except [go!"member"] := rfl
+    have hsp := osNames_split (L := Robust.atCtxD L) R' jd (.except []) [go!"member"] hd hE
+    rw [hb, hb2] at hsp
+    imod hsp $$ Hsi Hcd with ⟨H1, H2⟩
+    icases (osNames_halvesB L jd (.only [go!"member"]) _).1 $$ H1 with ⟨H1a, H1b⟩
+    icases dataRootCBw_lendAll c L R' $$ Hroot with ⟨%jd0, Hq, Hp, Hroot, %hR⟩
+    icases osPathS_rootInoW L R' c.dd _ jd0 jd hf.1 $$ Hp with ⟨%ej, Hp⟩
+    obtain ⟨ej0, -⟩ := ej
+    subst jd0
+    have hmem : (NameSet.only [go!"member"]).Mem go!"member" := by simp [NameSet.Mem]
+    have htm : (NameSet.except [go!"member"]).Mem go!".touch" := mem_exceptOne (Ne.symm hct)
+    have h1m : (hd.restrict jd (.only [go!"member"])).cur !! go!"member" = none := by
+      show restrictN (.only [go!"member"]) hd.cur !! go!"member" = none
+      rw [restrictN_lookup _ _ _ hmem]; exact hm0
+    have hlp : linkPend jd go!"member" none (hd.restrict jd (.only [go!"member"])) := by
+      refine ⟨h1m, fun K => .inl ?_⟩
+      rw [NamesH.valAfter_restrict hd jd _ K _ hmem, (hset K).1 _ hct]; exact hm0
+    imodintro
+    ileft
+    iexists jd, hd.restrict jd (.only [go!"member"])
+    iframe Hq Hp H1a
+    isplitr; · ipureintro; exact ⟨hf.1, hR, h1m, hlp⟩
     iunfold restCB
     isplitr; · ipureintro; exact hpr
-    iexists R, jd, hd, none, os, M, E
-    iframe HpR HpM Hl0 Hl1 Hos Hroot
-    ipureintro; exact hf
+    iexists R', jd, hd.restrict jd (.except [go!"member"]), none, none, M, E
+    isplitr
+    · ipureintro
+      exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, fun _ h => (by cases h), fun _ => rfl, rfl⟩
+    iframe HpR HpM Hos
+    have e0 : linkAt (some false) false = true := rfl
+    rw [e0, lvlRow_pend]
+    simp only [probeAt_none, lvlDq, lvlTouch]
+    isplitl [H2 Ht H1b]
+    · isplitr
+      · ipureintro
+        refine ⟨probeSettled_restrict hset _, fun K b hb' => ?_, fun _ => ?_⟩
+        · by_cases hbm : (NameSet.except [go!"member"]).Mem b
+          · rw [NamesH.valAfter_restrict hd jd _ K b hbm] at hb'; exact hn K b hb'
+          · rw [valAfter_restrict_notW hd jd _ K b hbm] at hb'; cases hb'
+        · show restrictN (.except [go!"member"]) hd.cur !! go!"member" = none
+          exact restrictN_lookup_not _ _ _ (by simp [NameSet.Mem])
+      iframe H2
+      isplitl [Ht]
+      · rw [touchLeft_congr (h := hd.restrict jd (.except [go!"member"])) (h' := hd) L
+          (restrictN_lookup _ _ _ htm)]
+        iexact Ht
+      iexists hd.restrict jd (.only [go!"member"])
+      iframe H1b; ipureintro; exact hlp
+    isplitr
+    · isimp only [orow_none]; iempintro
+    iexact Hroot
+  imodintro
   iright
   isimp only [orow_some] at Hl1
   icases lvlRow_spine L jd hd go!"member" (jm, hm) (probeAt none false) $$ Hl0 with ⟨Hl0, #HsM⟩
