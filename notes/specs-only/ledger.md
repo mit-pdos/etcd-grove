@@ -53021,3 +53021,53 @@ projection alone does not give byte equality at newFileM. Store the actual image
 taken-index map at the take, instead of unit. The in-flight ticket and the durable file row retain
 the same persistent fragment. Their agreement identifies the file without an assumption on the
 network or a second map. Removal clients keep the existential version of the same fact.
+## I-F, I-B, I-L. W02 boot hook writes at the full batch (zeldovich-codex-1, 2026-12-13)
+
+The parent is the first start's `bootCert.law` at FDB. The filtered `rbData` and hook-key rows
+cannot tell an empty backend from one with an extra empty `key` bucket at `bootP`. Only the
+first is pre-Create. The batch lock must preserve the fact at the actual data through each hook.
+
+* `storage.hookSaveStep` gains `saveAtZero`. If the save left no consistent index and there
+  was no term or raft-term key on entry, the full data is unchanged. The actual index, term
+  and raft-term writes establish this in `hookTM`. Both the ordinary and frozen saves return
+  the result. The freeze proof accepts the backend's actual `Pb`, defaulting to the old one.
+* The gated form of the configuration mutex requires a persistent release receipt when dirty.
+  Creation starts clean. Only a released handle can call the existing setter. The gated
+  precommit returns the save fact and either equality with the saved batch or that receipt.
+* The writer link retains the receipt in its live part. Before release the boot counter pins
+  the index to the one opened. A gated batch lock and hook use the complete data at entry
+  and exit. The guard is the pre-Create shape, the release bound or a retired generation.
+  Retirement is resolved at the selected payload. Once released, the guarded contract gives
+  the existing backend and apply contracts by invariant equivalence.
+* Only untrusted intermediate specs and proofs change. No change to the Go model, trusted
+  assumptions or final theorem. Scratch checks at ff485b0baf6 include both real save paths,
+  configuration writes, the writer certificate and release to ordinary `isBackendS`.
+
+### I-F, I-L. Delay the backend writer to the index actually read (W02, 2026-12-13)
+
+At a first start, acquiring the batch lock does not confer permission to release arbitrary
+backend data. Requiring the ordinary unrestricted backend before the index read in
+`ci_saveSpecC` would require precisely that permission. In Go, both schema updates return
+without reading or writing the transaction when the index is zero. Their Lean proofs already
+take that branch before touching either writer.
+
+* The three intermediate schema contracts (`unsafeUpdateConsistentIndex`,
+  `UnsafeUpdateConsistentIndex` and `UnsafeUpdateConsistentIndexRaftTerm`) take a writer
+  under the nonzero-index condition. The force caller supplies its ordinary writer.
+* `consistentIndex.UnsafeSave` obtains these two conditional writers from the atomic
+  index-read continuation. The actual freeze caller supplies the old writers there. In
+  the ordinary hook, `commit_save_auL` at the nonzero index gives a link certificate or
+  retirement, either of which releases the guarded backend for the two updates.
+* The pre-commit configuration write uses the same condition from its dirty flag. No
+  new Go assumption or trusted spec. Existing users of an ordinary backend can supply it
+  regardless of the index. These are intermediate producer and caller changes only.
+
+### I-B, I-F, I-L. Allocate the opening guard with the actual batch lock (W02, 2026-12-13)
+
+The opening hook needs its guard on the full data. Allocate that guard at the same D as
+the writer's first transaction. Keep the existing mode, lock resources, rest projection
+and commit certificate. The fresh-name update yields G γ D, the actual initial lock
+holds G γ st.S and the guarded hooks contract is closed by Löb at this exact lock.
+After a persistent proof that G holds at every S, the post converts to the ordinary
+newPostKM. The old backend_initG caller uses the constant True guard and retains its
+existing signature. No Go assumption or change to the stop or run contracts.
