@@ -52673,3 +52673,33 @@ is weaker. Untrusted.
 `isMetaBackend`'s `□` triple for `ReadTx`. The entry above says the old law implies it. That is not shown: the old law
 gives the reader only as the postcondition of a `ReadTx` call. The unlocked law is a new named input, a restriction
 of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose conclusion is persistent.
+
+## I-W, I-R, I-S. W02's `hWh` realized at the member: the boot pin through `PreDB`, the rows through the core, W18' (WAL lead 19, 2026-12-13)
+
+- **Parent:** W02's `hWh` (`ImgR.walHandover.spec`, a hypothesis of `fresh_of_bootstrap`/`fresh_linked_fdb`); lead 15's
+  steps 3-5 and lead 17's gap. After this entry `fresh_linked_fdb` takes `walKeep_crashKBF.law` (codex-1's, named) and the
+  code-handle choice `hcw` in place of `hWh`. No trusted text moves.
+- **B (WLb's boot arm):** `PreDB` gains `∃ w0, walBootPin γf w0 ∗ ⌜noRecord w0 ∧ ¬ walSyncedPos (walOf w0)⌝` (from
+  `dataInvB`'s at `dataAllocB_pinned`). `dataBorn_handover(At)` return `∃ w0, walBootPin γf w0 ∗ ⌜¬ walSyncedPos⌝`;
+  `ImgR.dataHandoverAt.spec`'s post gains `∃ w0, R.WB L γf w0 ∗ ⌜¬ walSyncedPos (R.K.αw w0)⌝`, which
+  `fresh_handoverAt` passes to `ImgR.walHandover.spec` (a new input). With it the boot arm of `walLbF γf j` gives only
+  `j = 0` (`walLbF_setFresh`, beside `walLbF_set`).
+- **Lead 17's gap, `memberRowsD` in the keep `WK` (coordinator's ruling, superseding "drop or carry via `Rc`"; codex-1
+  "The missing memberRowsD is already at the caller"):** `codeFresh` ends in `R.rows L` (the member's `memberRowsD`,
+  persistent); `newServerFresh_to_handover_of_core` takes `∀ L, Persistent (R.rows L)` and keeps `#Hrows` instead of
+  spending it on `hRows`; `fresh_handoverAt` and `ImgR.walHandover.spec` take `R.rows L`. The lender, the receipt and
+  `codeR_lend.law` are unchanged; `WK` is lead 13's.
+- **W18' (the fresh `CodeWF`):** `codeWFL ℓ γsd L γw γf h := walHandleHoU ℓ γw h ∗ ∃ νk wh, sdAtR γw γsd γf ∗
+  storeBindR γw νk.γc νk.x ∗ allocatedR γw ∗ walAreaKeepU ℓ wh.toWalA ∗ walPinF γf (γw, νk.γc) ∗ walHandedK νk γw wh.md`
+  (`skel/ImgRCode.lean`); `Stage1.codeWF` and RealCheck's `W18_codeWF` become it; `fresh_linked_fdb` takes
+  `hcw : a.codeWF = codeWFL …` as it takes `hcd`. Its records are `seamQo`/`seamQs`'s at `(νk, wh)`. The Go pointer `h`
+  is not tied to `wh.w` (the lender's `WalH` and `walHandleHoU`'s are not identified by any record: `handQ` records the
+  incarnation, `γh` and the metadata, not `w`), so `freshSeam.law` still needs codex-1's caller tie (`γrn.walK = νk`,
+  `γrn.wal.h = wh`, passed from `newRaftNode` through `freshReturn`): not done in this entry.
+- **Addendum (found at the realization, rule 1): the spec's crash law was at `L`'s own Go context.**
+  `ImgR.walHandover.spec`'s section has no `lctx`, so its `ImgR.walCrash` took its next generations at
+  `L.goose_go_local_context` for an arbitrary `L`; the member's keep (`freshKeep_walCrash`, over `walKeep_crashKBF.law`)
+  needs them at the deployment's `lctx` (its crash reads `CrW L L'` at `atCtx L'`). Fix: the spec takes `[lctx]` and the
+  premise `L.goose_go_local_context = lctx` (as `walOpen`'s statement, `FacadeImage`); `fresh_handoverAt` takes the same
+  premise, which the core discharges by `rfl` (`⟨fl, lctx, …⟩`), and passes it on. Weaker spec (one more premise), at
+  the one call it already held at.

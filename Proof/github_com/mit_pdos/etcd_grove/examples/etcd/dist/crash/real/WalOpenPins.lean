@@ -54,6 +54,34 @@ theorem walLbF_set [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] {C : List 
     subst w0
     iapply rnCommitLb_le γb (walBoot_le hok hr hb.1) $$ Hlb
 
+/-- I-W (WAL lead 19; ledger "W02's `hWh` realized at the member"). **`walLbF_set` at a first start**: the boot pin is
+at an unsynced WAL (`PreDB`'s), so `walLbF`'s boot arm gives only `j = 0`, which the keep's commit bound has from the
+start (`monoNatLbOwn_0`). -/
+theorem walLbF_setFresh {w : WalAbs} (hns : ¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (P := skelP) (walOf w))
+    (γf γw γb : GName) :
+    ⊢ walBootPin (GF := GF) γf w -∗ rnCommitLb γb 0 -∗ walPinPend γf ==∗
+      walPinF γf (γw, γb) ∗ □ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j := by
+  iintro #Hboot #Hlb Hpend
+  imod walPinPend_set γf (γw, γb) $$ Hpend with #Hpin
+  imodintro
+  isplitr
+  · iexact Hpin
+  imodintro
+  iintro %j H
+  iunfold walLbF at H
+  icases H with (⟨%κ, Hk, Hb⟩ | ⟨%w0, H0, %hb⟩)
+  · ihave %he := walPinF_agree γf κ (γw, γb) $$ Hk Hpin
+    subst κ
+    iexact Hb
+  · ihave %he := walBootPin_agree γf w0 w $$ H0 Hboot
+    subst w0
+    have hj : j = 0 := by
+      rcases Nat.eq_zero_or_pos j with h | h
+      · exact h
+      · exact absurd (hb.2 h) hns
+    subst hj
+    iexact Hlb
+
 /-- I-W. Read back the closed files without consuming their representation. -/
 theorem walRestRepAt_facts (a : WalA GF) (i : Nat) (Hs : WalHist) (w : WalAbs) :
     walRestRepAt a i Hs w ⊢ ⌜∃ σ, w.contents? = some σ ∧ walReadFacts σ⌝ ∗ walRestRepAt a i Hs w := by

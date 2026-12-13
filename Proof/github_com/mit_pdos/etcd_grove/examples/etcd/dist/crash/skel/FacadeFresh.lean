@@ -599,11 +599,16 @@ a credit, and returns the mark: the realization reads the keep's νk from raft's
 its arm holding `γs`. It runs inside the member invariant and the cell, at their mask. (WAL lead 17, 2026-12-13;
 ledger "W02's `hWh`: P1 fails …", A) It takes raft's lend's receipt at the floor `γf`, `Rc L γw γf` (a parameter the
 realization chooses with its `codeR_lend.law`; the member's: the WAL store's records at `γf`), which ties the keep's
-snapshot hook to `γf`. -/
-abbrev ImgR.walHandover.spec (Rc : GooseLocalGS GF → GName → GName → IProp GF) : Prop :=
+snapshot hook to `γf`. (WAL lead 19, 2026-12-13) It is stated at the deployment's Go context `lctx` (`L`'s), the one the
+keep's crash law takes its next generations at (`ImgR.walCrash`), as `walOpen`'s. (WAL lead 19, 2026-12-13; ledger "W02's `hWh` realized at the member") It takes the member's
+rows `R.rows L` (the keep's crash law reads them; `codeFresh` carries them) and the data store's boot pin at `γf` at an
+unsynced WAL (`dataHandoverAt.spec`'s), which reads `WLb`'s boot arm. -/
+abbrev ImgR.walHandover.spec [lctx : GoLocalContext] (Rc : GooseLocalGS GF → GName → GName → IProp GF) : Prop :=
   ∀ (L : GooseLocalGS GF) (γw γd γf γs : GName) (h : Loc) (C : List R.K.P.Ent),
+    L.goose_go_local_context = lctx →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ (R.FW L).walHandleHoU γw h -∗ R.PreW L γw -∗ R.K.Clb C -∗ R.PinT L γf -∗ Rc L γw γf -∗
+      R.rows L -∗ (∃ w0 : Perennial.EtcdGrove.Robust.WalAbs, R.WB L γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (R.K.αw w0)⌝) -∗
       R.RH L γw γs -∗ token (GF := GF) γs -∗ □ (R.U L γw -∗ False) -∗ £ 1 ={(⊤ \ ↑memberUN) \ ↑freshCellN}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
         R.CodeWF L γw γf h ∗ R.RH L γw γs
