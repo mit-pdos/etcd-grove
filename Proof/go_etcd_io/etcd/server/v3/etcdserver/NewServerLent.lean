@@ -2567,7 +2567,7 @@ theorem NewServer.wp_proofLent
     isplitr
     · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2.1, rfl, rfl, HγB.2.2.1, HγB.2.2.2⟩
     isplitl
-    · iExactEq HBS; rfl
+    · iapply srvHookLock_plain; iExactEq HBS; rfl
     · iintro !> %D -
       inext
       itrivial

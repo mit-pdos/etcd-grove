@@ -150,7 +150,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   subst HdB
   obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok, -⟩ := HBp
   ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ []
-  · rw [hPkd]; iapply backend.isBackendS_isBackend; iexact HBe
+  · rw [hPkd]; iapply srvHookLock_backend; iexact HBe
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Psc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []

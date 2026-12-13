@@ -65,9 +65,10 @@ corollaries; the restart form was `ApplyEntriesR.lean`'s `wp_proofBatchROff` and
 only cuts the batch and hands `apply` the mode's rows). -/
 theorem EtcdServer.applyEntries.wp_proofBatchLink
     (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
-    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links) :
-    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links := by
+    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs) :
+    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs := by
   have hGI := wp_entryAt_GetIndex hGI
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 kv rp A γp dv w g sa rt hM hRB Hms
     Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0
@@ -295,7 +296,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) :=
-  EtcdServer.applyEntries.wp_proofBatchLink (fun γr _ lw => srvLink γr.raft.raft lw) hGI hApply
+  EtcdServer.applyEntries.wp_proofBatchLink (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) hGI hApply
 
 /-- `specNil`: the empty batch's early return. -/
 theorem EtcdServer.applyEntries.wp_proofNil :

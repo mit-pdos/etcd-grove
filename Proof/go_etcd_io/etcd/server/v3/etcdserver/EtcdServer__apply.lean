@@ -906,7 +906,7 @@ theorem EtcdServer.apply.wp_proofOnAt
         have hBh : Bh = dB := (srvBkTie_inj dB Bh (hkbB.symm.trans HtieB)).symm
         subst Bh
         ihave #HisBkE : backend.isBackend dB.γB dB.P (mvcc.api.mvccW gxh) (E.Pk dB) dB.be (bucketPred γr k0 γ.ph.ls) $$ []
-        · rw [HPkB]; iapply (backend.isBackendS_isBackend _ _ _ _ _ _ _ (bucketPred γr k0 γ.ph.ls)); iexact HisBh
+        · rw [HPkB]; iapply (srvHookLock_backend γ _ _ _ _ _ (bucketPred γr k0 γ.ph.ls)); iexact HisBh
         icases srvApplyKVOn_ua_rt_poolL s E ρ.wait xj saj $$ HKV with
           ⟨%ua, %dP, %HdP, Hua, #Happlier, Hrt, HplP, #HbeRO, HlhB, HubB, Hauth, HKVk⟩
         ihave ⟨Hka, %hsaJ⟩ := kvAppliedOn_sa γr (A ++ ms.take (sint.nat j)) xj saj $$ Hka

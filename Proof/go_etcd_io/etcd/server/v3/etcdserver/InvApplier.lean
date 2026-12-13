@@ -44,7 +44,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvHooks
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVKeys
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.FreezeLink
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
@@ -1382,8 +1382,7 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
     backend.hooksAt B.be (storage.hooksIface bh) ∗
     -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s), for the
     -- commit requests the hooks serve (`commitReq_freeze`)
-    backend.isBackendS B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P))
-      (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) iprop(True) B.be PrW ∗
+    srvHookLock γ B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be PrW ∗
     □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
