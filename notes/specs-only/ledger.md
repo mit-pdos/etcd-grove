@@ -51109,3 +51109,26 @@ the trivial ones take `openPreR_of_openPre`.
   `γn.cl = cl` (refutable).
 - **Polarity:** untrusted (intermediate invariants; no axiom, trusted model or final statement).
 - **Evidence:** the seam's producer (`skel/SeamHandoffLinked.lean`) and the post-handoff consumer compile with it.
+
+## 2026-12-13 — the cross-generation record certifies a prefix, and the at-rest WAL carries its dangling records' validity (WI-2 (c), WAL lead 16)
+
+- **Spec:** `walPreCertsAt` (`real/WalPreRec.lean`; so `tornPreCert.law`'s hypothesis `walPreCertsR`), `walRestWR` and
+  `storeRecR` (a parameter `sl : Option GName` after `cl`, and a conjunct `walDanglingValid cl sl Hc`),
+  `storeR_allocW33R` (takes it), `walU_lentImg_restP`/`walKeep_crashK_imgP`/`walKeep_crashR_postR` (produce it).
+- **Defect (WAL lead 14, #92 7675307365):** (B) the record is false at a reachable cut: `RecordSnapshotDrop` writes the
+  drop record before its sync, a crash between keeps `Hs0` while the next generation's `walPreH` may name `Hs0 ++ [drop]`,
+  and `walHistCertsK`'s `CertBaseK` forbids a drop after the base (`walPreCertsAt_dropLost`). (A) no producer of
+  `walDanglingValid cl sloc Hs0` in the store: the post-handoff crash has it (`walHistCertsK_dangling` of the owner's
+  certificates at the kept cut) and drops it.
+- **Change (coordinator's ruling "A + B", #92 7675313864; B relaxed to B' by the rule-1 scratch):** (B') `walPreCertsAt`
+  certifies a prefix `(walSrvHist H0).take t` (`walHistCertsK` from a base `n ≤ t`) and requires of the suffix only that
+  its snapshot records be above the last commit of `H0` (`walSnapsAbove`): drop and `Save` records need nothing, nor a
+  snapshot record no read of `H0` finds valid. The plain B (no snapshot record in the suffix) is refutable at the owner
+  arm: catch-up's `SaveSnapshot` syncs a record above the commit before its `Save` (`cu.snap.law`), and the store has no
+  certificate of it then. The whole-history form is `t = |H0|` (post-handoff construction unchanged). (A) carried from
+  the owner's certificates at the post-handoff crash into `walRestWR`, and into the store's record at allocation.
+- **Polarity:** untrusted (intermediate invariants and a named law's hypothesis; no axiom, trusted model or final
+  statement). `tornPreCert.law` keeps its text; its producer must use that a valid snapshot of a scan of `H0` is at or
+  below `H0`'s last commit (then it is in the certified prefix: `walSnapsAbove_inPrefix`).
+- **Evidence:** scratch `/shared/tmp/zeldovich-proving-3/wal/l16/L16B.lean`: the whole form implies B', lead 14's
+  counterexample and the catch-up cut satisfy B', and the consumer lemma.
