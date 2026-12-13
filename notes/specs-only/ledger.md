@@ -54599,3 +54599,20 @@ the theorem statements fixed. The first writer still needs a retirement mechanis
     need `rbUpdS` lenses in `lessorApplyOk`'s form: writer work (I-L for auth, alarms, membership), reported to codex-1.
   - **Deleted:** M1's `dataU.serverRows_holds` (at `FDU`, used by nothing). `FDU`'s open gives the default
     resource, not the law's `srvPr`.
+
+## 2026-12-13 · I-B, I-L, I-S · Snapshot provenance at a pending commit (zeldovich-codex-1, #92 7681787634)
+
+- **Spec and defect.** `DataCrashR.daRest` drops the snapshot provenance on any byte change. Consequently
+  `DataBornStage.dsKBP` demands an independent term certificate for a changed pending image even if its
+  index is still the opening index. `bornInstall_certificate` can establish only the snapshot provenance then.
+- **Evidence.** The checked `ObsPre.lean` probe on f3ec08cf72e uses the existing K1 `dataAbsCrash` and
+  `dataOf`. Two positive images at the same index agree under this projection because neither is a pre-image.
+  K1 can take the durable arm on projection equality while the physical file and its certificate are the
+  actual surviving image. The probe checks the commit step, both crash outcomes and the conditional
+  `openPreR` application. The image, membership and advancing tag producer for a selected writer is still open.
+- **Decision.** Preserve the existing provenance exactly on `dataOf D' = dataOf Dl`. Require the extra
+  `none` certificate in `dsKBP` and its crash reader on unequal projections. Keep the independent
+  certificates for both actual images at the old provenance, the byte-sensitive `daCur`, `dsKB`,
+  ordinary stage commits, and rename outcomes. For a live snapshot writer the private last-commit row
+  carries the opening lower bound in addition to the lock receipt. A strict advance past the opening
+  index still needs the term witness. No change to K1, WAL durability, public statements or trust assumptions.

@@ -316,7 +316,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
     iunfold RestDBw at HR
     have hr' : ∀ j, (daRest d Dl D').prov = some j → j = 0 := by
-      intro j hj; by_cases h : D' = Dl <;> simp [daRest, h] at hj; exact hr j hj
+      intro j hj; exact hr j (daRest_prov d Dl D' hj)
     ihave HR := restDBwP_unprov c img eqD (noRecord w') noWin (rmLawW w' (daRest d Dl D')) L' (daRest d Dl D') hr'
       $$ HR
     icases Hpre with (%hpre | #Hl1)
@@ -378,7 +378,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
     iunfold RestDBw at HR
     have hr' : ∀ j, (daRest d Dl D').prov = some j → j = 0 := by
-      intro j hj; by_cases h : D' = Dl <;> simp [daRest, h] at hj; exact hr j hj
+      intro j hj; exact hr j (daRest_prov d Dl D' hj)
     ihave HR := restDBwP_unprov c img eqD (noRecord w') noWin (rmLawW w' (daRest d Dl D')) L' (daRest d Dl D') hr'
       $$ HR
     imodintro
