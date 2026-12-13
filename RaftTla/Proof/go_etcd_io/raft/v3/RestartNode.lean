@@ -1158,7 +1158,7 @@ private theorem wp_RestartNode_impl
       rw [Hnvrn]
       iframe Hnp Hrn Hrof1 Hrof2
       isplitr
-      · ipureintro; exact ⟨rfl, rfl, rfl, HbootZ⟩
+      · ipureintro; exact ⟨rfl, rfl, rfl, rfl, HbootZ⟩
       isplitl [Hdlv1]
       · iExactEq Hdlv1; rw [show rs0.phs = σ.rhsAt S from Hhp]
       iframe HtS

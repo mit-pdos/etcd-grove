@@ -38,7 +38,8 @@ mode, `srvImageM` (`srvImageOn` when it runs auth on). (2026-10-31, S1: moved he
 cluster states a bound on proposed data (`Sz`). -/
 def srvNet (γ : SrvRaft) : NetPayload GF :=
   letI := srvStor (GF := GF) γ
-  { P := fun st => iprop(∃ sid, sentMsg γ.cl srvClusterN sid st)
+  { P := fun st => iprop(∃ sid, sentMsg γ.cl srvClusterN sid st ∗
+        nodeSnapStepped γ.cl st.msg.To' (decide (st.msg.Type' = MsgSnap)))
     O := fun st => msgCredits γ.cl srvClusterN st
     once := fun st => st.msg.Type' = MsgReadIndex ∨ st.msg.Type' = MsgProp
     P_pers := fun st => by infer_instance

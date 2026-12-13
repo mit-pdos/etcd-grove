@@ -222,11 +222,17 @@ theorem walHistCertsK_tail (cl : Cluster) (sl : Option GName) (sd : w64 → IPro
 (`rnRestartAllocKS.law` with the handover's synced mark `n ≤ |Hs|` in place of `|Hs|`, the operations after it writing
 nothing): the owner-held restart's (`codeR_restart.lawSeam`), whose code knows its sync only through its own lower
 bound of the store's history. The handover's rows are spelled out (`rnRestartWal`'s, at the mark). -/
+theorem walBootOrAnchor_tail {b n : Nat} {H : WalHist} {σ : StorContents}
+    (hn : Robust.walNz (H.drop n) = []) (hr : walRead H = some σ) (hb : b ≤ σ.commit) :
+    walBootOrAnchor b H n :=
+  .inr (.inr ⟨σ, by rw [walRead_take_nil hn (Nat.le_refl n)]; exact hr, hb⟩)
+
+
 abbrev rnRestartAllocKT.law : Prop :=
   ∀ (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (S : RaftState) (l₀ : List LogEntry) (γs γw : GName) (md : Robust.WalMeta) (bc : IProp GF) (γb : GName) (c0 : Nat)
     (Hs : WalHist) (c n : Nat),
-    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ → c0 ≤ σ.commit → n ≤ Hs.length → Robust.walNz (Hs.drop n) = [] →
+    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ → γn.cl.bootLen ≤ σ.commit → c0 ≤ σ.commit → n ≤ Hs.length → Robust.walNz (Hs.drop n) = [] →
     walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ walNoDangling Hs ∧
       SnapPos Hs →
     ⊢ walHistShK γs (1 : Qp).half Hs -∗ walAbsPartK γw md Hs c -∗
@@ -243,7 +249,7 @@ abbrev rnRestartAllocKT.law : Prop :=
 open Iris.ProofMode in
 /-- **`rnRestartAllocKT.law`**: `rnRestartAllocKS_law_holds`'s allocation, the body at the synced mark `n`. -/
 theorem rnRestartAllocKT_law_holds : rnRestartAllocKT.law (GF := GF) := by
-  intro E γn id x sd h σ S l₀ γh γw md bc γb c0 Hs c n hv hc0 hn0 hn Hp
+  intro E γn id x sd h σ S l₀ γh γw md bc γb c0 Hs c n hv Hfloor hc0 hn0 hn Hp
   iintro Hsh Hab #Hsy #Hdg #Hrc #Hacc #Hbc0 #Hc #Hd #Hl HrS Hb
   obtain ⟨hidx, hrd0, hcl, hcm, hnd, hsp⟩ := Hp
   have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
@@ -285,7 +291,7 @@ theorem rnRestartAllocKT_law_holds : rnRestartAllocKT.law (GF := GF) := by
     isplitr
     · iapply rnBaseRowK_none (γn.snapLoc id) v σ hv.2 rfl
     isplitr
-    · ipureintro; exact ⟨hv.1, fun _ _ _ hp => by simp at hp, hok, histReadsK_of_none rfl hrd⟩
+    · ipureintro; exact ⟨hv.1, fun _ _ _ hp => by simp at hp, hok, histReadsK_of_none rfl hrd, walBootOrAnchor_tail hn hrd0 Hfloor⟩
     isplitl [HrS]
     · ileft
       simp only [durOf]

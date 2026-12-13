@@ -243,18 +243,14 @@ theorem walReadsCommitted_of_WOk (cl : Cluster) (sd : w64 → IProp GF) (md : Wa
         · have : x = m.Index' := by word
           rw [← this]; iexact Hx
 
-/-- **The WAL keep's crash law at raft's live representation** (C10; `walKeep_crash.spec` at `WK := rnDurInvK`
-with the slot handed, the cluster's invariant; the crash handler's `tokW`: a later credit, raft's crash token, the
-node's crash token, the stop's claim and the WAL store's part `WS`). `hRest` is the WAL's own crash: `WS` at the
-crash gives the callback raft's crash law runs on the history it lends (the history kept, the crashed prefix's at-rest
-representation; `walKeep_crashK_born`: the lent residue and `walRepR_born_crash`); `hProto` raft's crashed state at the
-crashed prefix's read-back. -/
-theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF)
+/-- **`walKeep_crashK` with the boot floor** (I-W; W02 `hBF`, `walKeep_crashKBF.law`): the same law, the callback
+`hRest` also given the history's boot floor (`walBootOrAnchor`, `rnDurBodyK`'s, through `rnDurK_crashWF.law`). -/
+theorem walKeep_crashK_floor (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF)
     (RestW Proto : WalAbs → IProp GF) (WS CW CD : IProp GF) (WLb : Nat → IProp GF)
     (hWLb : ∀ j, WLb j ⊢ rnCommitLb νk.γc j)
     (hRest : letI := srvStor (GF := GF) γn;
       ⊢ WS -∗ CW -∗ crashed ={⊤}=∗ CD ∗ ∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗
+        ⌜n = 0 → snapLone Hs⌝ -∗ ⌜walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
         -- (I-W; WI-2 (c), ruling 1 of #92 7673056834) the history facts raft's owner has at the crash
         -- (`rnDurK_crashW.law`'s): the certificates from the base, and the frozen commit bound with its facts
         walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
@@ -285,15 +281,15 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
         ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) ∗
       -- (I-W; WAL lead 65) the frozen handed log's wand
       □ (walHandedNz νk.ν -∗ ⌜Robust.walNz (Hs.take n) ≠ []⌝))
-  imod (rnDurK_crashW_law_holds γn id νk h ⊤ Φ CoPset.subseteq_top srvClusterN_rnDurKN
+  imod (rnDurK_crashWF_law_holds γn id νk h ⊤ Φ CoPset.subseteq_top srvClusterN_rnDurKN
       walHistKN_sub_top_rnDurKN) $$
       Hinv Hcl Hlc Hcr Htk Hct [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, -, -, #Hl⟩ | Htk2)
-  · iintro %Hs %n %hz #Hf #Hhc #Hfz #Hnz - Hr Hsy
+  · iintro %Hs %n %hz #Hf %hfloor #Hhc #Hfz #Hnz - Hr Hsy
     iunfold walSlotFacts at Hf
     ihave #Hrc : walReadsCommitted γn.cl νk.sd 0 Hs $$ []
     · rw [← hrk]; iapply Hf $$ %γw %md Hh
-    imod Hcb $$ %Hs %n %hz Hhc Hfz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
+    imod Hcb $$ %Hs %n %hz %hfloor Hhc Hfz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
     imodintro
     iframe Hr
     iexists j
@@ -361,6 +357,45 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
   · imod (memberCrash.rnTakenK_stop γn id νk h ⊤ CoPset.subseteq_top) $$ Hinv Htk2 Hst with %hF
     exact hF.elim
 
+
+/-- **The WAL keep's crash law at raft's live representation** (C10; `walKeep_crash.spec` at `WK := rnDurInvK`
+with the slot handed, the cluster's invariant; the crash handler's `tokW`: a later credit, raft's crash token, the
+node's crash token, the stop's claim and the WAL store's part `WS`). `hRest` is the WAL's own crash: `WS` at the
+crash gives the callback raft's crash law runs on the history it lends (the history kept, the crashed prefix's at-rest
+representation; `walKeep_crashK_born`: the lent residue and `walRepR_born_crash`); `hProto` raft's crashed state at the
+crashed prefix's read-back. -/
+theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF)
+    (RestW Proto : WalAbs → IProp GF) (WS CW CD : IProp GF) (WLb : Nat → IProp GF)
+    (hWLb : ∀ j, WLb j ⊢ rnCommitLb νk.γc j)
+    (hRest : letI := srvStor (GF := GF) γn;
+      ⊢ WS -∗ CW -∗ crashed ={⊤}=∗ CD ∗ ∀ (Hs : WalHist) (n : Nat),
+        ⌜n = 0 → snapLone Hs⌝ -∗
+        -- (I-W; WI-2 (c), ruling 1 of #92 7673056834) the history facts raft's owner has at the crash
+        -- (`rnDurK_crashW.law`'s): the certificates from the base, and the frozen commit bound with its facts
+        walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
+        (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+          ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
+        ={(⊤ \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+          ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
+              walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
+            RestW (walAbsOfHist h.md (Hs.take j) j))
+    (hProto : ∀ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), letI := srvStor (GF := GF) γn;
+      ⊢ raftState γn.cl id S -∗ nodeVacant γn.cl id -∗
+        ⌜StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ -∗
+        walSnapCert γn.cl σ -∗ isCommittedLogLb γn.cl l -∗ Proto (walAbsOfHist h.md Hc Hc.length)) :
+    letI := srvStor (GF := GF) γn;
+    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb (walHandedNz νk.ν)
+      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
+      iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS) CW CD
+      RestW Proto := by
+  refine walKeep_crashK_floor γn id νk h RestW Proto WS CW CD WLb hWLb ?_ hProto
+  letI := srvStor (GF := GF) γn
+  iintro HWS HCW #Hcr
+  imod hRest $$ HWS HCW Hcr with ⟨HCD, Hcb⟩
+  imodintro; iframe HCD
+  iintro %Hs %n %hz - Hhc Hfz Hr Hsy
+  iapply Hcb $$ %Hs %n %hz Hhc Hfz Hr Hsy
 end crash
 
 end Robust

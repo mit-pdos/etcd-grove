@@ -502,8 +502,8 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
 `hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs (the URL law `hAdv` is
 proved, `config.ServerConfig.wp_advertiseMatchesCluster`, link-holes-adv on lean `8dacde408de`; osmodel's `hWE`/`hRA` are proved): `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
 at `rd = true`), `hVseTorn` (`WalU.walHardU_vse_torn.law`, the residual of `bh`, `walU_backendHard_FDB`), `bb`'s inputs
-proved (W02 `hMS` at `rd = true`, `metaSnap_rdTrue`, D67 lead 11; `bornOpenGlue_holds`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
-`X04.walHandover`, WAL lead 19) with W18' (`hcw`), and the
+proved (W02 `hMS` at `rd = true`, `metaSnap_rdTrue`, D67 lead 11; `bornOpenGlue_holds`), W18' (`hcw`; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19, and
+`walKeep_crashKBF_law_holds`, WAL lead 37: `hBF` proved, WAL lead 83), and the
 startup obligations `hStart` (the shared install step and the run proof at the installed writer link). The ticket
 comes from the pinned handover at the server’s actual backend. The seam’s WAL rows (`freshSeamW`,
 `freshSeamR`) are discharged at `X04.seams` (`hKS`); the loop's WAL view is the handover's release, at the started node's deposit (WAL
@@ -527,8 +527,8 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hVseTorn : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       WalU.walHardU_vse_torn.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (memberWalLoc (memberNameD d i)))
-    -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` and W18' (`hcw`)
-    (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
+    -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` (proved,
+    -- `walKeep_crashKBF_law_holds`, WAL lead 37) and W18' (`hcw`)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
     -- (WAL leads 23, 24) the seam is `X04.seams` (`rfl` at RealCheck's inputs): `freshSeamW` gives its `Qo`/`Qs` at the
@@ -550,7 +550,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
         config.ServerConfig.wp_advertiseMatchesCluster) hCert
       (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl) (hVseTorn L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb))
-      (fun L hl _ => hCreate L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
+      (fun L hl _ => hCreate L hl) (walHandover c d bl i a hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
     (freshSeamR c d bl i a π hKS)
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>

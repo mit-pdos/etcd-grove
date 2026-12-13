@@ -134,9 +134,11 @@ theorem node.run.gated_of
     iexists rs
     iframe Hrn
     unfold headRest
-    iframe Hlb Hcfg
+    ihave #Hps : snapStepped (GF := GF) γ.raft γ.id rs.psnap $$ []
+    · rw [Hrs.2.2.1]; iapply snapStepped_none
+    iframe Hlb Hps Hcfg
     isplitr
-    · ipureintro; exact Hrs.2.2
+    · ipureintro; exact Hrs.2.2.2
     ileft
     iframe Hdlv
     isplitr
@@ -383,7 +385,7 @@ theorem node.run.gated_of
     inext
     iintro %ml Hnet
     iunfold netP at Hnet
-    icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hf3n, #Hmsg, #Hreply, #Hsnap, #Hlbm, Hcred, Htc, Hng⟩ | Hhup)
+    icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hf3n, #Hmsg, #Hreply, #Hstepped, #Hsnap, #Hlbm, Hcred, Htc, Hng⟩ | Hhup)
     rotate_left
     · -- (2026-10-29, stage U7) `Campaign`'s `MsgHup`: its tick credit raises the term ceiling by
       -- one, past the campaign's term (as a tick's)
@@ -513,7 +515,8 @@ theorem node.run.gated_of
         (fun h => ⟨tc_bound Hrbtb (Hrb h), Hfit h⟩) $$ [Hrn Hm Hcred Hlc1 Hng] as %err %t ⟨Hrn, %Ht⟩
       · iframe Hrn Hm Hrnraft Hxf Hf3n Hmsg Hreply Hsnap Hcred Hlc1 Hng
       ihave Hrest := headRest_step γ nv rs ac rc' rdv' t tb (decide (st.msg.Type' = MsgSnap))
-        $$ Hrest Hlbtb
+        $$ Hrest Hlbtb [Hstepped]
+      · rw [Hgid]; iexact Hstepped
       try wp_auto
       wp_for_post
       iframe HΦ n r Hpend Hlive
@@ -893,7 +896,7 @@ theorem node.run.gated_of
     isplitr
     · iapply isHandshake_isChan $$ Hreadyc
     icases runMid_ready γ id nv ac rdv' Hrdy_nn Hadv_nn $$ Hmid with
-      ⟨%Hac, %rs, #Hlb', %Hrs, Hdlv, Hrof, Hcfg, Hdr, Hst⟩
+      ⟨%Hac, %rs, ⟨#Hlb', #Hstepped⟩, %Hrs, Hdlv, Hrof, Hcfg, Hdr, Hst⟩
     subst Hac
     obtain ⟨⟨Hstor, Hfloor⟩, Hsteps, Hunp, Hsl0⟩ := Hrs
     -- (D22 S-d4) what `runCfg` says of snapshots
@@ -1099,7 +1102,13 @@ theorem node.run.gated_of
           · iapply Hcert $$ %l %rfl
           ihave #Hhw' : hsWit γ.raft (phsNext rs.phs h) l.dlv.length $$ []
           · iExactEq Hhw; rfl
-          iframe Hce Hcommitted Hents Hmsgs Hmt Hcr Htk Hrsts Hhw' Hss Hri Hhalf Hdc Hll Hrestored Hcl
+          have hp : rs.psnap = true := by
+            cases h : rs.psnap
+            · exact absurd (Hfacts.2 h) (by simp)
+            · rfl
+          ihave #HreadyEntered : snapStepped (GF := GF) γ.raft γ.id true $$ []
+          · rw [← hp]; iexact Hstepped
+          iframe Hce Hcommitted Hents Hmsgs Hmt Hcr Htk Hrsts Hhw' Hss Hri Hhalf Hdc Hll Hrestored Hcl HreadyEntered
           isplitr
           · iexists h; iframe Hhh; ipureintro; rfl
           isplitr
@@ -1173,7 +1182,8 @@ theorem node.run.gated_of
                       role := roleAfter rs.role ss }
     iframe Hrn
     unfold headRest
-    iframe Hlb'
+    ihave #Hclr := snapStepped_none (GF := GF) γ.raft γ.id
+    iframe Hlb' Hclr
     isplitr
     · ipureintro; exact ⟨Hstor, Hfloor⟩
     isplitl [Hcfg]
@@ -1224,7 +1234,7 @@ theorem node.run.gated_of
     iunfold advRet at Hret
     icases Hret with ⟨Hret, Hrtk⟩
     iunfold advRet0 at Hret
-    icases Hret with ⟨%rs1, %ca_d, Hrn, #Hlb1, Hcfg, Hdlv, Hrofs, #Hcamlb, Hlr, Hdur, Hbw, #Hfr,
+    icases Hret with ⟨%rs1, %ca_d, Hrn, ⟨#Hlb1, #Hstepped⟩, Hcfg, Hdlv, Hrofs, #Hcamlb, Hlr, Hdur, Hbw, #Hfr,
       Hfree, %Hr1, %HA⟩
     obtain ⟨Hstor1, Hunst1, Hunp1⟩ := Hr1
     wp_auto
@@ -1267,7 +1277,10 @@ theorem node.run.gated_of
     iframe Hrn
     unfold headRest
     rw [Ha5]
-    iframe Hlb1 Hcfg
+    have hps : (advRS rs1 t ca).psnap = rs1.psnap := by
+      cases hs : rs1.slent <;> simp only [advRS, hs]
+    rw [hps]
+    iframe Hlb1 Hstepped Hcfg
     isplitr
     · ipureintro; rw [Ha4]
       refine ⟨Hstor1.1, ?_⟩

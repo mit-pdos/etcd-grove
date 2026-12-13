@@ -54842,3 +54842,19 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - **Polarity.** Untrusted: theorem A's closure (I-W, I-S); no axiom, trusted model or final statement changes (to be
   confirmed by the tcb check and both closures).
 - **Decision.** Taken (untrusted; no approval needed).
+
+## 2026-12-13 — W02 `hBF`, lead 37's chain: `stepIn_intro`'s `nodeSnapStepped` at the two non-server callers (branch `wal-bf-wip/2026-12-13`; WAL lead 83 under zeldovich-proving-3; RECORD, codex-1's ruling #92 7681986304)
+
+- **Defect:** the chain's `stepIn_intro` takes `nodeSnapStepped γ id (decide (st.msg.Type' = MsgSnap))`, which only the
+  server makes (`srv_snapStepped_of_sent`: `sentMsg_peer` on its fixed configuration). `node.Step.tracedSpec_of_spec`
+  (main tree and its RaftTla copy), KvRaft's `kv_stepLaw` and the trace harness (`Cluster__send`, `probeA_cloneStep`)
+  have no source for it.
+- **Change (codex-1, 7681986304):**
+  - raft API: `node.Step.tracedSpec` takes `Cluster.trace γ ≠ none` (a traced cluster, its intended clients). Its
+    proof reads `trTok_type`: at a traced cluster the message is no `MsgSnap`, so `nodeSnapStepped_none` supplies it.
+  - KvRaft: `kv_stepLaw` takes `γ.r.cluster.bootLen = 0` (both callers bind `Hbl0`); `nodeSnapStepped_intro`'s antecedent
+    `0 < bootLen` is then false.
+  - Trace harness: `Cluster__send` already has the message's type (no `MsgSnap`); `probeA_cloneStep` takes
+    `Cluster.trace γ ≠ none` (no caller).
+  - `notes/x04/RealCheck.lean`: the stale `hBF` argument removed.
+- **Polarity:** untrusted (raft's traced corollary, a client's law, a probe). No axiom, trusted model or final statement.

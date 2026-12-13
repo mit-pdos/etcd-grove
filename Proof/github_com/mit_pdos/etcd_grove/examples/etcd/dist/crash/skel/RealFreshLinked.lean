@@ -127,7 +127,7 @@ arm B gives the deposit's tokens and the lent residue (`walU_freshKeepCrash`), a
 (over `walKeep_crashKBF.law`, codex-1's, named) gives every cut `savedBootR` at the member. The three ties are
 premises here: the cluster, the deposit's snapshot hook at the member's `srvSnapSd γsd γf`, and the WAL's metadata
 at the member's id. -/
-theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
+theorem freshKeep_walCrash
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γn : SrvRaft) (νk : WalNamesK etcdDistGF)
     (h : WalH etcdDistGF) (γB γK γw : GName) (x : CrashNames) :
@@ -190,7 +190,7 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
       iright
       iexact Hj
     · ipureintro; exact ⟨_, hsl⟩
-  have hk := walKeep_crashK_imgBFR hBF L L' (memberWalLoc (memberNameD d i)) Q hQ V' γn (memberIdD d i) νk h 0 hmd
+  have hk := walKeep_crashK_imgBFR walKeep_crashKBF_law_holds L L' (memberWalLoc (memberNameD d i)) Q hQ V' γn (memberIdD d i) νk h 0 hmd
     (rnCommitLb νk.γc) (qfM c d bl i L) (fun _ => by iintro H; iexact H)
   unfold walKeep_crash.spec at hk
   imod hk $$ [Hinv Hcl Hh] [Hlc Htk Hnt Hst Himg] HCW0 Hcr with
@@ -242,7 +242,7 @@ deposit `νk`, the lent WAL `wh` and the three ties of `freshKeep_walCrash` (the
 `γf`); the pending slot is set at `(γw, νk.γc)` with the boot pin at an unsynced WAL (`walLbF_setFresh`); the keep is
 `freshKeep_walCrash`'s, whose crash law consumes `walKeep_crashKBF.law` (codex-1's, named); the code handle is W18'
 (`codeWFL`, `hcw`); the mark is closed at its arm `γs`. -/
-theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
+theorem walHandover
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h) :
@@ -300,7 +300,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   icases Hpin2 with ⟨Hpin', #Hfm⟩
   imod WalKeepR.walLbF_setFresh hns γf γw νk.ν.cm νk.γc $$ Hb0 H0' Hpin' with ⟨#Hpf, #Hconv, #HpK⟩
   ihave #Hnz := floorNz_fresh γf γw νk.γc νk.ν hns $$ Hb0 HpK
-  have hk' := freshKeep_walCrash c d bl i a hBF hlb L γd γf γn νk wh γB γK γw x hcl hsd' hmd hsl
+  have hk' := freshKeep_walCrash c d bl i a hlb L γd γf γn νk wh γB γK γw x hcl hsd' hmd hsl
   obtain ⟨hrk0, hrkx⟩ := hrk
   subst hrkx
   imodintro

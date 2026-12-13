@@ -44,21 +44,6 @@ open Perennial.EtcdGrove.Robust (walNz walWrites walNz_nil walNz_append)
 section pure
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 
-/-- **The first write is the boot `Save`** (I-W; G2 option B, #92 7672450562): the first operation of the WAL history
-`Hs` that writes a record (`walWrites`) is a `Save` (`wal.go:1489-1549`) whose hard state's commit is at least `b`. At a
-founder `b` is `Cluster.bootLen`: its first `Ready` commits the boot batch (`raft/bootstrap.go:52-79`), and no snapshot
-record precedes it on a reachable history (codex-1's exclusion: no received-snapshot `Ready` while the member holds its
-initial durable raft state, before `SaveSnap`, `etcdserver/raft.go:255-264`). A history that wrote nothing satisfies it
-vacuously. -/
-def walBootFirst (b : Nat) (Hs : WalHist) : Prop :=
-  ∀ k (hk : k < Hs.length), walNz (Hs.take k) = [] → walWrites Hs[k] = true →
-    ∃ h es, Hs[k] = WalOpG.save h es ∧ b ≤ uint.nat h.Commit'
-
-/-- `Create`'s history (no operation). -/
-theorem walBootFirst_nil (b : Nat) : walBootFirst b [] := by
-  intro k hk
-  simp at hk
-
 /-- **A crash's prefix keeps it.** -/
 theorem walBootFirst_take {b : Nat} {Hs : WalHist} (hb : walBootFirst b Hs) (j : Nat) :
     walBootFirst b (Hs.take j) := by
@@ -73,28 +58,6 @@ theorem walBootFirst_take {b : Nat} {Hs : WalHist} (hb : walBootFirst b Hs) (j :
 /-- A singleton's writes. -/
 theorem walNz_single (o : WalOp) : walNz [o] = if walWrites o then [o] else [] := by
   unfold walNz; rw [List.filter_cons, List.filter_nil]
-
-/-- **An append keeps it** (the one obligation: at a history that wrote nothing, the new operation writes nothing or
-is a `Save` committing at least `b`). -/
-theorem walBootFirst_snoc {b : Nat} {Hs : WalHist} {o : WalOp} (hb : walBootFirst b Hs)
-    (ho : walNz Hs = [] → walWrites o = true → ∃ h es, o = WalOpG.save h es ∧ b ≤ uint.nat h.Commit') :
-    walBootFirst b (Hs ++ [o]) := by
-  intro k hk hz hw
-  simp only [List.length_append, List.length_singleton] at hk
-  rcases Nat.lt_or_ge k Hs.length with hkl | hkl
-  · rw [List.take_append_of_le_length (Nat.le_of_lt hkl)] at hz
-    rw [List.getElem_append_left hkl] at hw ⊢
-    exact hb k hkl hz hw
-  · have hk' : k = Hs.length := by omega
-    subst hk'
-    rw [List.take_left] at hz
-    rw [List.getElem_concat_length rfl] at hw ⊢
-    exact ho hz hw
-
-/-- **Monotonic preservation under later writes**: once the history holds a write, any operation appended keeps it. -/
-theorem walBootFirst_snoc_written {b : Nat} {Hs : WalHist} (hb : walBootFirst b Hs) (hne : walNz Hs ≠ [])
-    (o : WalOp) : walBootFirst b (Hs ++ [o]) :=
-  walBootFirst_snoc hb fun hz => absurd hz hne
 
 /-- **… and any operations appended.** -/
 theorem walBootFirst_append_written {b : Nat} {Hs : WalHist} (hb : walBootFirst b Hs) (hne : walNz Hs ≠ [])
