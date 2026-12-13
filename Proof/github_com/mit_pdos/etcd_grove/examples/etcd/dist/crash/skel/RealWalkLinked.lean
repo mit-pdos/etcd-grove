@@ -244,11 +244,14 @@ theorem fresh_linked [π : NetProtoGS]
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a)) :
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
+    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i :=
   fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
     (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
-    (fun L hl => (hOps L hl).rows) hWh hDhP
+    (fun L hl => (hOps L hl).rows) hWh hDhP hsd
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `rm`, `snapIs`, `fin`, `close`, and
 `hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
@@ -259,6 +262,9 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
       codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk)
+    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
@@ -293,7 +299,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
   newServerFresh_law_of_handover _ _ _ c d bl i
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl))
-      (fun L hl _ => hCreate hWE hRA L hl) hWh (dataHandoverPin c d bl i a hlb hcd))
+      (fun L hl _ => hCreate hWE hRA L hl) hWh (dataHandoverPin c d bl i a hlb hcd) hsd)
     hStart.1 (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)

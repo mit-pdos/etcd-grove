@@ -467,6 +467,13 @@ theorem NewServer.wp_proofFreshCore
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
+        -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook") the received-snapshot row at the
+        -- seam's hook `Sd` (`NodeStartSpec`'s `#Hsdr`, `seamRecvRow`), from receipt 0 and the opened data store, which
+        -- it gives back
+        "#Hsdr" ∷ □ (Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗ (R.FD L).isDataStoreO γds -∗
+          (R.FD L).isDataStoreO γds ∗
+          □ (∀ j : w64, □ (∀ γd' : GName, ⌜γ.snapLoc id = some γd'⌝ -∗ snapSaved γd' j) -∗
+            £ 1 -∗ |NC={⊤}=> □ Sd j)) ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
         "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
         "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -667,7 +674,7 @@ theorem NewServer.wp_proofFreshCore
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
   -- (G2) raft's lend from the pre-handover arm (`codeR_lend.law`: FIX's `fresh_startNode`, `CodeR` lend-shaped), at the
   -- vacancy's arm `x`
-  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec, HkT⟩
+  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst Sd HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec, HkT⟩
   ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
       rnStartVac γ cv.ID' (some ⟨x, Qr, Qa⟩)) $$ [Hnboot]
   · rw [← Hrvs, Hrid]; simp only [rnStartVac]; iexact Hnboot
@@ -683,18 +690,18 @@ theorem NewServer.wp_proofFreshCore
   ihave %Hids0 : ⌜srvMemIds (W64 0) γ.boot γ.boot.length [] = γ.cfg⌝ $$ []
   · ihave %H := srvMemIds_boot_cfg _ _ (Nat.le_refl _) $$ Hsrl
     ipureintro; simpa [HρRaft] using H
-  -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
-  ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
-      £ 1 -∗ |NC={⊤}=> □ iprop(True)) $$ []
-  · iintro !> %j #- - Hnc !>
-    iframe Hnc
-    try (iintro !>; itrivial)
+  -- (d6 (3b) step 2; ledger "the fresh core starts raft at the seam's snapshot hook") the received snapshot's row at
+  -- the seam's hook `Sd` (`NodeStartSpec`'s premise), from the caller's `#Hsdr` at receipt 0 and the opened store
+  icases Hsdr $$ H0 HkD with ⟨HkD, #Hsdr1⟩
+  ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd' : GName, ⌜γ.snapLoc cv.ID' = some γd'⌝ -∗ snapSaved γd' j) -∗
+      £ 1 -∗ |NC={⊤}=> □ Sd j) $$ []
+  · rw [Hrid]; iexact Hsdr1
   -- (d4-hsc core) raft's lend, from `bootstrap`'s extra post (`Hlend`): `rnBootWal` at `some l`
-  ihave Hwrec : rnBootWal γ cv.ID' hw (fun _ => iprop(True)) (some ⟨x, Qr, Qa⟩) .fresh $$ [Hwrec]
+  ihave Hwrec : rnBootWal γ cv.ID' hw Sd (some ⟨x, Qr, Qa⟩) .fresh $$ [Hwrec]
   · simp only [rnBootWal]; rw [Hrid]; iexact Hwrec
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
     bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv ps ctxs ρ.ids.issued
-    (fun _ => iprop(True)) Sd (some ⟨x, Qr, Qa⟩))
+    Sd Sd (some ⟨x, Qr, Qa⟩))
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, #Hbcw, Hwapp, Hown⟩
   · iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec
@@ -1542,7 +1549,7 @@ theorem NewServer.wp_proofFreshCore
     iframe Hwapp Hdur Hbcw
     -- (d6 (3b) step 2; W45 Addendum 7) the own snapshot's evidence the caller's hook `Sd`, the WAL's hook trivial
     isplitr
-    · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
+    · iintro !> %j Hj; rw [Hrnsd, ← Hrnsdo]; iexact Hj
     isplitr; · ipureintro; exact Hrnsdo
     iintro !> %j -
     itrivial

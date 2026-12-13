@@ -254,9 +254,15 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
   | ropen =>
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R [] [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn)
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
       $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
-      with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
+      with (⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩ | ⟨-, HR⟩)
+    rotate_left
+    · imodintro
+      iexists { d with db := none, pend := none, ren := none, prov := none }
+      iframe HR
+      ipureintro
+      exact ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩
     icases Hpre with (%hpre | #Hl2)
     rotate_left
     · iexfalso; iapply preFinB_lb g.γpf g.γb _ n $$ Hpf0 Hpf Hbit Hl2
@@ -371,9 +377,16 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
   | ropen =>
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb (.made md [] 0) (.made md [] 0) hcG d R C A []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn)
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
       $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
-      with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, HR⟩
+      with (⟨%Dl, %Dn, %D', %C', #HC', %hok, -, HR⟩ | ⟨-, HR⟩)
+    rotate_left
+    · imodintro
+      iexists { d with db := none, pend := none, ren := none, prov := none }, C
+      iframe Hc0 HR
+      ipureintro
+      exact ⟨List.prefix_refl C, armU_of_MOk_dataCrashCU (GF := GF) c.γ.cl md hM
+        ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩⟩
     ihave HR := restDBRP_w c img eqD (.made md [] 0) L' _ $$ HR
     iunfold RestDBw at HR
     have hr' : ∀ j, (daRest d Dl D').prov = some j → j = 0 := by

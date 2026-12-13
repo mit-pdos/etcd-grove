@@ -5,7 +5,7 @@
 
 `c.Finalize(cfg, s)` at a first start (`bootstrap.go:584-599`):
 * `dataBorn.finalize_stage`: before calling Go's `Finalize`, bumps `DataBorn`'s two-share stage counter `g.γb` from
-  `1 → 2` (`kbStageB_finalize`), consuming `preFinB_U`'s `token g.γpf` into `preFinB g.γpf g.γb 2` and minting
+  below 2 to 2 (`kbStageB_finalize`), consuming `preFinB_U`'s `token g.γpf` into `preFinB g.γpf g.γb 2` and minting
   persistent `finShotB_U` (`monoNatLbOwn g.γb 2`). Zero later credits: `wp_notCrashed_acc` gives `notCrashed` to
   open `dataBN` (timeless `dataRepB`) and `cmtN` (with `bOpen γB 1` refuting `bStopped γB`, timeless `kbStageB`).
 * `dataBorn.finalize_wp`: applies `bootstrappedCluster.Finalize.spec`'s first-start arm at crash tag `some i0`,
@@ -88,9 +88,9 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 
-/-- **Credit-free `Finalize` stage transition (`1 → 2`) on `DataBorn`** (over `cmtInvLastR` at any `(Hk, Pr)`):
+/-- **Credit-free `Finalize` stage transition (below 2 → 2) on `DataBorn`** (over `cmtInvLastR` at any `(Hk, Pr)`):
 opens `dataBN` (via `notCrashed`, timeless `dataRepB`) and `cmtN` (via `backend.cmtInvKc_updKB_open` with `bOpen γB q`
-refuting `bStopped γB`, timeless `kbStageB`, framing `Last Dc` unchanged), verifies `n = 1` from `bootOpened` and
+refuting `bStopped γB`, timeless `kbStageB`, framing `Last Dc` unchanged), verifies `n < 2` from
 `preFinB_lt`, runs `kbStageB_finalize` (putting `token g.γpf` into `preFinB g.γpf g.γb 2`), and mints persistent
 `monoNatLbOwn g.γb 2`. -/
 theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -102,7 +102,6 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
-      bootOpened g.γb -∗
       cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr -∗
       bOpen γB q -∗ token g.γpf -∗ notCrashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
@@ -114,7 +113,7 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
     intro x hx
     rw [Iris.Std.LawfulSet.mem_diff]
     exact ⟨CoPset.mem_full, fun h => dataBN_disj_cmtN x ⟨h, hx⟩⟩
-  iintro #HDS Hv #Hop #Hci Ho Hpf0 Hnc
+  iintro #HDS Hv #Hci Ho Hpf0 Hnc
   iunfold dataStoreB at HDS
   icases HDS with ⟨#Hinv, -, -⟩
   imod inv_acc (show (↑dataBN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hb, Hclose⟩
@@ -125,17 +124,14 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
   obtain ⟨-, rfl⟩ := hph
   ihave %hlt := preFinB_lt g.γpf g.γb _ n $$ Hpf0 Hpf [Hbit]
   · iexact Hbit
-  iunfold bootOpened at Hop
-  ihave %hge := monoNatLbOwn_valid g.γb _ n 1 $$ Hbit Hop
-  obtain rfl : n = 1 := by omega
   imod backend.cmtInvKc_updKB_open γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr q
       (⊤ \ ↑dataBN) hsubCmt
-      iprop(monoNatAuthOwn g.γb (1 : Qp).half 1 ∗ token g.γpf)
+      iprop(monoNatAuthOwn g.γb (1 : Qp).half n ∗ token g.γpf)
       iprop(monoNatAuthOwn g.γb (1 : Qp).half 2 ∗ preFinB g.γpf g.γb 2 ∗ monoNatLbOwn g.γb 2)
       (fun Dl Dn => by
         iintro HK ⟨Hbit, Hpf0⟩
-        imod kbStageB_finalize c γc g.γb g.γpf r Dl Dn $$ Hbit HK Hpf0 with ⟨Hbit, HK, Hpf2⟩
+        imod kbStageB_finalize c γc g.γb g.γpf r Dl Dn n (by omega) $$ Hbit HK Hpf0 with ⟨Hbit, HK, Hpf2⟩
         ihave #Hlb2 : monoNatLbOwn g.γb 2 $$ [Hbit]
         · iapply monoNatLbOwn_get g.γb (1 : Qp).half 2 $$ Hbit
         imodintro
@@ -158,7 +154,7 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
   iframe Hv Ho Hnc Hlb2
 
 /-- **`bootstrappedCluster.Finalize` on `DataBorn`** (the exact shape of `dataU.Finalize.spec` over `isDataStoreOB`,
-`backendB`, `preFinB_U`, `finShotB_U`, and `finB`): runs `dataBorn.finalize_stage` (`1 → 2`, consuming `preFinB_U`
+`backendB`, `preFinB_U`, `finShotB_U`, and `finB`): runs `dataBorn.finalize_stage` (below 2 → 2, consuming `preFinB_U`
 and minting `finShotB_U`) before calling `hFin` (`bootstrappedCluster.Finalize.specPr`'s first-start arm at
 `Pr := fun _ => srvPr γr k0 γA.ph.ls` and `Hk`, discharging `rbUpdS` with `srvPr_rbUpdS_memBkts`). -/
 theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -188,7 +184,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   -- unpack `backendB … false` and `preFinB_U`, equate `(γf, g)`
   iunfold backendB at HU
   icases HU with ⟨%γf, %g, %x, %u, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
-    #Hbd, %hgn, #HDS, Hv, #Hx, #Hop, #Hci, HC, Hr⟩
+    #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, HC, Hr⟩
   iunfold preFinB_U at Hpf
   icases Hpf with ⟨%γf0, %g0, #Hbd0, %hgn0, Hpf0⟩
   ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
@@ -196,12 +192,12 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   obtain rfl : g = g0 := gnAtB_agree hgn hgn0
   iunfold bkCloseB at HC
   icases HC with ⟨%bk', %P', %W', %Pk', %Pr', %be', %t', #Hbk', %Hbe', #HB', #HSC', Hopen⟩
-  -- bump `DataBorn`'s stage 1 → 2 via `wp_notCrashed_acc` (0 credits)
+  -- bump `DataBorn`'s stage (below 2) → 2 via `wp_notCrashed_acc` (0 credits)
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   imod dataBorn.finalize_stage c img eqD L γd γf x.2.2.2 g u x (walLbF (P := skelP) walOf γf)
       γB P0 W0 Pk0 x.2.1 x.2.2.1 gic0 gout0 x.1 Hk0 Pr0 1
-      $$ HDS Hv Hop Hci Hopen Hpf0 Hnc with ⟨Hv, Hopen, Hnc, #Hlb2⟩
+      $$ HDS Hv Hci Hopen Hpf0 Hnc with ⟨Hv, Hopen, Hnc, #Hlb2⟩
   imodintro
   iframe Hnc
   ihave #HS : finShotB_U γd $$ []
@@ -235,7 +231,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   ihave HbB : backendB c img eqD p L γd sto.backend' Lk Ir cfg true $$ [Hv Hopen]
   · iunfold backendB
     iexists γf, g, x, u, d.γB, d.be, P0, W0, Pk0, gic0, gout0, Hk0, Pr0
-    iframe Hbd HDS Hv Hx Hop Hci
+    iframe Hbd HDS Hv Hx Hci
     isplitr; · ipureintro; exact hgn
     isplitl [Hopen]
     · iunfold bkCloseB
@@ -272,7 +268,7 @@ consumes `(FDB …).isDataStoreUS γd` and `(FDB …).openCertU γd` (`openCertB
 runs `openCertB` at the actual open inputs to obtain `∃ Hk` with `hooksOk` and `liveStageR c g.γb … (Hk γB)`,
 calls `OpenSeed.wp_openSeed` (seeding `Pr := openSeedPr γr k0 π0` and `Last := srvFloorLast π0.q`, at concrete cap
 receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`), and shows that the resulting `cmtInvKc` survives
-both `dataBorn.finalize_stage` (`1 → 2`, framing `Last Dc`, 0 credits) and `dataBorn_narrow` (`2 → 3`, framing
+both `dataBorn.finalize_stage` (below 2 → 2, framing `Last Dc`, 0 credits) and `dataBorn_narrow` (`2 → 3`, framing
 `Last Dc`, 0 credits, minting `bootClosed g.γb`). -/
 theorem openCertB_openSeed_finalize_narrow_client
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -330,7 +326,7 @@ theorem openCertB_openSeed_finalize_narrow_client
           srvFloorLast π0.q D ∗
           newPostKM γ P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) K b D (some i0) (openSeedPr γr k0 π0) Hk ∗
           (ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
-           bootOpened g.γb -∗ bOpen γ 1 -∗ token g.γpf -∗
+           bOpen γ 1 -∗ token g.γpf -∗
            notCrashed (hC := (atCtxD L).goose_crashGS) -∗ R -∗
            iprop(□ (∀ (Dl Dn : backend.Data),
               kbStageB c γc g.γb r Dl Dn -∗ R ={((⊤ \ ↑dataBN) \ ↑cmtN)}=∗
@@ -368,10 +364,10 @@ theorem openCertB_openSeed_finalize_narrow_client
   iexists γf, g, b, γ, i0, Hk
   iframe HLD Hnew
   isplitr; · ipureintro; exact hv
-  iintro Hv #Hop Ho Hpf Hnc HR #Hobs
+  iintro Hv Ho Hpf Hnc HR #Hobs
   imod dataBorn.finalize_stage c img eqD L γd γf γc g u rp (walLbF (P := skelP) walOf γf)
       γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 r gic gout γt (Hk γ) (openSeedPr γr k0 π0 γ) 1
-      $$ HDS Hv Hop Hcmt Ho Hpf Hnc with ⟨Hv, Ho, Hnc, #Hlb2⟩
+      $$ HDS Hv Hcmt Ho Hpf Hnc with ⟨Hv, Ho, Hnc, #Hlb2⟩
   imod dataBorn_narrow c img eqD L γd γf γc g u rp (walLbF (P := skelP) walOf γf)
       γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 r gic gout γt (Hk γ) (openSeedPr γr k0 π0 γ) 1
       iprop(R ∗ □ (∀ (Dl Dn : backend.Data),
