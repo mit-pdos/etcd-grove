@@ -908,8 +908,8 @@ def readyCut (γ : NodeNames) (rd : Ready) (d ce es : List EntryM) (ms : List QM
     -- (2026-11-01, stage II(g), approved fix B) the budget covers the entered term (`raftState`'s)
     termLB γ.bud S'.term ∗
     softStateIs rd.SoftState' ss ∗
-    ([∗list] q ∈ ms, □ (durFrags γ.raft γ.id W -∗ isRaftMsg γ.raft γ.id q.st)) ∗
-    □ (⌜roleAfter x.2 ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ.raft γ.id q.st) ∗
+    ([∗list] q ∈ ms, □ (durFrags γ.raft γ.id W -∗ releasedRaftMsg γ.raft γ.id q.st)) ∗
+    □ (⌜roleAfter x.2 ss = StateLeader⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γ.raft γ.id q.st) ∗
     -- (restart S7.3, 2026-11-14) the messages' `MsgSnap` facts, outright (`snapToOk`)
     ([∗list] q ∈ ms, snapToOk γ.raft γ.id q.st) ∗
     readyMsgOrigins γ.raft γ.id γ.sn ms ∗ handoutOrigins γ.raft γ.id γ.sn p'.Term' ms (dlvAfter d ce L).length (L.map (fun l => l.snap.Metadata'.Index')) ∗

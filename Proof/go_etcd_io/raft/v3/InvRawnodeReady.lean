@@ -76,6 +76,7 @@ module
 public import Proof.go_etcd_io.raft.v3.LogEntryOrder
 
 public import Proof.go_etcd_io.raft.v3.ApiVocab
+public import Proof.go_etcd_io.raft.v3.ReplyRelease
 import Proof.go_etcd_io.raft.v3.InvStorageLaws
 -- (2026-11-01, durability stage II (k), fix C) the cut (`ownRaftGhost_cut`)
 import Proof.go_etcd_io.raft.v3.Protocol.Enter
@@ -2384,8 +2385,8 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
       -- once (R9)
       genView γ id x qf g ∗ pendBatch γ id g (readyDurable rs.dur (phsNext rs.phs hrd) L es) W ∗
       softStateIs rd.SoftState' ss ∗ ⌜rd.SoftState' = null → ss = none⌝ ∗
-      ([∗list] q ∈ ms, □ (durFrags γ id W -∗ isRaftMsg γ id q.st)) ∗
-      □ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+      ([∗list] q ∈ ms, □ (durFrags γ id W -∗ releasedRaftMsg γ id q.st)) ∗
+      □ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st) ∗
       -- (restart S7.3, 2026-11-14) the messages' `MsgSnap` facts, at once (not behind `W`'s
       -- fragments: they read only the committed log and the sender's configuration at its step)
       ([∗list] q ∈ ms, snapToOk γ id q.st) ∗
@@ -2677,6 +2678,8 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   -- at role leader, the outbox's messages to others need no promise (R9), read before the cut
   icases (entails_wand (persistent_entails_left (ownRaftGhost_leader_keep γ id (toPState s))))
     $$ Hghost with ⟨Hghost, #Hlo⟩
+  icases (entails_wand (persistent_entails_left (ownRaftGhost_leader_entered γ id (toPState s))))
+    $$ Hghost with ⟨Hghost, #HleaderEntered⟩
   -- (restart S7.3) the outbox's snapshots' destination facts, outright, read before the cut
   icases (entails_wand (persistent_entails_left (ownRaftGhost_snap_keep γ id (toPState s))))
     $$ Hghost with ⟨Hghost, #Hsk⟩
@@ -2785,22 +2788,32 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
         (HardStateM.mk s.term s.vote s.logst.committed) L es
        else ({ rs with bw := W } : RNState).dur) $$ [Hdd]
   · iExactEq Hdd; simp [Hhseq]
+  -- I-R. Every response handed out has a term bounded by the cut.
+  have HreadyTerm : ∀ q ∈ ms, OutTermOk (toPState s).term s.gh.tc q.st.msg := by
+    intro q hq
+    obtain ⟨_, hp, hs⟩ := Hmslen
+    exact Hout_term q (hs.subset (hp.mem_iff.mpr (List.mem_append_left _ hq)))
   -- the messages handed out: behind the batch's fragments, and at role leader at once
-  ihave #Hmw : iprop([∗list] q ∈ ms, □ (durFrags γ id W -∗ isRaftMsg γ id q.st)) $$ []
+  ihave #Hmw : iprop([∗list] q ∈ ms, □ (durFrags γ id W -∗ releasedRaftMsg γ id q.st)) $$ []
   · iapply bigSepL_wand_distrib
     iintro !> #Hf
+    iapply releasedRaftMsgs_of_source γ id _ _ ms HreadyTerm $$ [] []
+    · iintro !> %hb
+      iapply enteredPositive_of_durFrags γ id W _ hb.2 Hkey $$ Hf
     iapply Hmsgl
     rw [show s.outbox = (toPState s).outbox from rfl]
     ihave #Hall := bigSepL_wand_pers (durFrags (GF := GF) γ id W) (isMessage γ) (toPState s).outbox
       $$ Hout' Hf
     iapply (BigSepL.bigSepL_mono (Φ := fun _ x => isMessage (GF := GF) γ x)
       fun _ => by iintro #Hx %_; iexact Hx) $$ Hall
-  ihave #Hml : iprop(□ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st))
+  ihave #Hml : iprop(□ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st))
     $$ []
   · iintro !> %Hr
     rcases Hssl.2 Hr with hms | hl
     · rw [hms]; iapply BigSepL.bigSepL_nil.2; iempintro
-    · iapply Hmsgl
+    · ihave #Hpos := HleaderEntered $$ %((proleRole_leader _).2 hl)
+      iapply releasedRaftMsgs_of_source γ id _ _ ms HreadyTerm $$ Hpos []
+      iapply Hmsgl
       rw [show s.outbox = (toPState s).outbox from rfl]
       iapply Hlo $$ %((proleRole_leader _).2 hl)
   ihave Htk := msgsTks_subperm γ _ (ms.filterMap (fun q => qProp q.st))
@@ -2956,8 +2969,8 @@ theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w
       -- once (R9)
       genView γ id x qf g ∗ pendBatch γ id g (readyDurable rs.dur (phsNext rs.phs hrd) L es) W ∗
       softStateIs rd.SoftState' ss ∗ ⌜rd.SoftState' = null → ss = none⌝ ∗
-      ([∗list] q ∈ ms, □ (durFrags γ id W -∗ isRaftMsg γ id q.st)) ∗
-      □ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+      ([∗list] q ∈ ms, □ (durFrags γ id W -∗ releasedRaftMsg γ id q.st)) ∗
+      □ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st) ∗
       -- (restart S7.3, 2026-11-14) the messages' `MsgSnap` facts, at once (not behind `W`'s
       -- fragments: they read only the committed log and the sender's configuration at its step)
       ([∗list] q ∈ ms, snapToOk γ id q.st) ∗

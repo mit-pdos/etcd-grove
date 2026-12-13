@@ -2589,7 +2589,7 @@ def sentMsg (γ : Cluster) (N : Namespace) (src : w64) (st : MsgSt) : IProp GF :
     rdPool γ N ∗
     -- (raft-final, 2026-10-29, F1 of the statements' review) the cluster's names: a snapshot's
     -- certificate then bounds its index (`snapAtOk`'s `SnapListsOk`, the registry being on)
-    ⌜UniNames γ N⌝)
+    ⌜UniNames γ N⌝ ∗ replyEntered γ.raft st)
 
 
 
@@ -2598,6 +2598,16 @@ instance sentMsg_persistent (γ : Cluster) (N : Namespace) (src : w64) (st : Msg
   unfold sentMsg; infer_instance
 
 
+
+/-- I-R. Either kind of network replication response proves positive-term
+entry by the actual From member, even after a delayed delivery. -/
+theorem sentMsg_replyEntered (γ : Cluster) (N : Namespace) (src : w64) (st : MsgSt)
+    (hb : γ.raft.reBoot ≠ [])
+    (hr : st.msg.Type' = MsgAppResp ∨ st.msg.Type' = MsgHeartbeatResp) :
+    sentMsg (GF := GF) γ N src st ⊢ enteredPositive γ.raft st.msg.From' := by
+  unfold sentMsg replyEntered
+  iintro ⟨-, -, -, -, -, -, #H⟩
+  iapply H $$ %(And.intro hb hr)
 
 /-- A sent `MsgSnap` carries a certified snapshot (the draft's `sentMsg_snapshot`). -/
 theorem sentMsg_snapshot_impl (γ : Cluster) (N : Namespace) (src : w64) (st : MsgSt) :
@@ -2688,7 +2698,7 @@ theorem sentMsg_snap_bound (γ : Cluster) (N : Namespace) (src : w64) (st : MsgS
   iintro #Hs
   ihave ⟨%sv, %Hsv, #Hk⟩ := sentMsg_snapshot_impl γ N src st Hty $$ Hs
   iunfold sentMsg at Hs
-  icases Hs with ⟨-, -, -, -, -, %HU⟩
+  icases Hs with ⟨-, -, -, -, -, %HU, -⟩
   obtain ⟨⟨c0, g, ⟨⟨_, _, _, _, Hreg, _⟩, _⟩⟩, _⟩ := HU
   iunfold snapshotCert at Hk
   icases Hk with ⟨#Hc, -⟩
@@ -3106,7 +3116,7 @@ def readyEnterAtI (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (st st' 
     pendBatchAtE γn.raft γn.id γn.gen nb st'.durable W E0 ∗ slotHeadW γn.raft γn.id γn.gen nb ∗
     slotTail γn.raft γn.id γn.gen (nb + 1) ∗
     termLB γn.bud st'.durable.term ∗
-    ([∗list] q ∈ ms, □ (durFrags γn.raft γn.id W -∗ isRaftMsg γn.raft γn.id q.st)) ∗
+    ([∗list] q ∈ ms, □ (durFrags γn.raft γn.id W -∗ releasedRaftMsg γn.raft γn.id q.st)) ∗
     ([∗list] q ∈ ms, termLB γn.bud q.st.msg.Term') ∗
     -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness (`readyCut`'s), and the lag cuts
     lagWitD γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es ∗
@@ -3381,11 +3391,13 @@ the receiver now mints for itself, is dropped.) -/
 theorem api_msg (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E) (γn : NodeNames)
     (Hγr : γn.raft = γ.raft) (Hγb : γn.bud = γ.bud) (HU : UniNames γ N) (q : QMsg) :
     ⊢ clusterInv (GF := GF) γ N -∗ rdPool γ N -∗
-      (msgOwn q.loc (readyDq q.st) q.st ∗ isRaftMsg γn.raft γn.id q.st ∗
+      (msgOwn q.loc (readyDq q.st) q.st ∗ releasedRaftMsg γn.raft γn.id q.st ∗
         termLB γn.bud q.st.msg.Term') -∗
       stTks γn.raft q.st ={E}=∗
       msgOwn q.loc (readyDq q.st) q.st ∗ sentMsg γ N γn.id q.st ∗ msgCredits γ N q.st := by
   iintro #Hci #Hpool ⟨Ho, #Hraft, #Htlb⟩ Htk
+  iunfold releasedRaftMsg at Hraft
+  icases Hraft with ⟨#Hraft, #Hentered⟩
   ihave #Hraft' : isRaftMsg γ.raft γn.id q.st $$ []
   · rw [← Hγr]; iexact Hraft
   imod api_sentSnapCert γ N E HE γn.id q.st $$ Hci Hraft' with #Hsc
@@ -3393,7 +3405,7 @@ theorem api_msg (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E) (�
   iframe Ho
   unfold sentMsg msgCredits
   rw [← Hγr, ← Hγb]
-  iframe Hci Htlb Htk Hraft Hsc Hpool
+  iframe Hci Htlb Htk Hraft Hsc Hpool Hentered
   ipureintro; exact HU
 
 
@@ -3418,7 +3430,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 theorem api_msgs (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E) (γn : NodeNames)
     (Hγr : γn.raft = γ.raft) (Hγb : γn.bud = γ.bud) (HU : UniNames γ N) (ms : List QMsg) :
     ⊢ clusterInv (GF := GF) γ N -∗ rdPool γ N -∗
-      ([∗list] q ∈ ms, msgOwn q.loc (readyDq q.st) q.st ∗ isRaftMsg γn.raft γn.id q.st ∗
+      ([∗list] q ∈ ms, msgOwn q.loc (readyDq q.st) q.st ∗ releasedRaftMsg γn.raft γn.id q.st ∗
         termLB γn.bud q.st.msg.Term') -∗
       ([∗list] q ∈ ms, stTks γn.raft q.st) ={E}=∗
       [∗list] q ∈ ms, msgOwn q.loc (readyDq q.st) q.st ∗ sentMsg γ N γn.id q.st ∗
@@ -3551,7 +3563,7 @@ facts and their terms' bounds. -/
 theorem api_sentMsgs (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E) (γn : NodeNames)
     (Hγr : γn.raft = γ.raft) (Hγb : γn.bud = γ.bud) (HU : UniNames γ N) (ms : List QMsg) :
     ⊢ clusterInv (GF := GF) γ N -∗ rdPool γ N -∗
-      ([∗list] q ∈ ms, isRaftMsg γn.raft γn.id q.st) -∗
+      ([∗list] q ∈ ms, releasedRaftMsg γn.raft γn.id q.st) -∗
       ([∗list] q ∈ ms, termLB γn.bud q.st.msg.Term') ={E}=∗
       [∗list] q ∈ ms, sentMsg γ N γn.id q.st := by
   induction ms with
@@ -3564,8 +3576,10 @@ theorem api_sentMsgs (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ 
     iintro #Hci #Hpool Hr Ht
     icases BigSepL.bigSepL_cons.1 $$ Hr with ⟨#Hr1, Hr⟩
     icases BigSepL.bigSepL_cons.1 $$ Ht with ⟨#Ht1, Ht⟩
-    ihave #Hraft' : isRaftMsg γ.raft γn.id q.st $$ []
+    ihave #Hrel : releasedRaftMsg γ.raft γn.id q.st $$ []
     · rw [← Hγr]; iexact Hr1
+    iunfold releasedRaftMsg at Hrel
+    icases Hrel with ⟨#Hraft', #Hentered⟩
     imod api_sentSnapCert γ N E HE γn.id q.st $$ Hci Hraft' with #Hsc
     imod ih $$ Hci Hpool Hr Ht with H
     imodintro
@@ -3573,7 +3587,7 @@ theorem api_sentMsgs (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ 
     iframe H
     unfold sentMsg
     rw [← Hγb]
-    iframe Hci Ht1 Hraft' Hsc Hpool
+    iframe Hci Ht1 Hraft' Hsc Hpool Hentered
     ipureintro; exact HU
 
 
@@ -3940,12 +3954,12 @@ theorem clusterInv_out (γ : Cluster) (N : Namespace) :
 /-- (stage II(g) helper) The batch's fragments release its messages' raft facts. -/
 theorem msgs_of_frags (γ : RaftNames) (id : w64) (W : DurMaps) (ms : List QMsg) :
     ⊢ durFrags (GF := GF) γ id W -∗
-      ([∗list] q ∈ ms, □ (durFrags γ id W -∗ isRaftMsg γ id q.st)) -∗
-      [∗list] q ∈ ms, isRaftMsg γ id q.st := by
+      ([∗list] q ∈ ms, □ (durFrags γ id W -∗ releasedRaftMsg γ id q.st)) -∗
+      [∗list] q ∈ ms, releasedRaftMsg γ id q.st := by
   induction ms with
   | nil =>
     iintro - -
-    iapply (BigSepL.bigSepL_nil (Φ := fun _ (q : QMsg) => iprop(isRaftMsg (GF := GF) γ id q.st))).2
+    iapply (BigSepL.bigSepL_nil (Φ := fun _ (q : QMsg) => iprop(releasedRaftMsg (GF := GF) γ id q.st))).2
     iempintro
   | cons q ms ih =>
     iintro #Hf Hw
@@ -3963,7 +3977,7 @@ theorem api_leaderMsgs (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N �
     (Hγr : γn.raft = γ.raft) (Hγb : γn.bud = γ.bud) (HU : UniNames γ N) (ms : List QMsg)
     (b : Prop) [Decidable b] :
     ⊢ clusterInv (GF := GF) γ N -∗ rdPool γ N -∗
-      □ (⌜b⌝ -∗ [∗list] q ∈ ms, isRaftMsg γn.raft γn.id q.st) -∗
+      □ (⌜b⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γn.raft γn.id q.st) -∗
       ([∗list] q ∈ ms, termLB γn.bud q.st.msg.Term') ={E}=∗
       □ (⌜b⌝ -∗ readyMsgs γ N γn.id ms) := by
   iintro #Hci #Hpool #Hl #Ht
@@ -4011,7 +4025,7 @@ theorem api_enter (n : NodeH) (γ : Cluster) (N : Namespace) (γn : NodeNames)
       dghostVar γn.bw (DFrac.own (1 : Qp).half) (W, (S', st'.role)) -∗
       pendBatch γn.raft γn.id γn.gen S' W -∗
       termLB γn.bud S'.term -∗
-      ([∗list] q ∈ ms, □ (durFrags γn.raft γn.id W -∗ isRaftMsg γn.raft γn.id q.st)) -∗
+      ([∗list] q ∈ ms, □ (durFrags γn.raft γn.id W -∗ releasedRaftMsg γn.raft γn.id q.st)) -∗
       ([∗list] q ∈ ms, termLB γn.bud q.st.msg.Term') -∗
       iprop(readyEnterLiveFrom n γ N γn.id S0 st' ms ∧ readyEnterCrashFrom n γ N γn.id S0 st') := by
   iintro #Hci #Hpool #Hlb #Hhc #Htab #Hkey #Hnode Hbusy Hgv Hd1 Hd2 Hbw Hpend #HtS'0 #Hmw #Htl
@@ -4093,7 +4107,7 @@ theorem api_enter (n : NodeH) (γ : Cluster) (N : Namespace) (γn : NodeNames)
     rw [Qp.half_add_half] at hf
     iapply hf.2
     iframe Hd1 Hd2
-  ihave #Hrm : ([∗list] q ∈ ms, isRaftMsg γn.raft γn.id q.st) $$ []
+  ihave #Hrm : ([∗list] q ∈ ms, releasedRaftMsg γn.raft γn.id q.st) $$ []
   · iapply msgs_of_frags γn.raft γn.id W ms $$ [] Hmw
     rw [Hnok.1]; iexact Hfr
   imod api_sentMsgs γ N E HE γn Hnok.1 Hnok.2.1 HU ms $$ Hci Hpool Hrm Htl with #Hsm
@@ -4154,7 +4168,7 @@ theorem readyEnterAtI_intro (n : NodeH) (γ : Cluster) (N : Namespace) (γn : No
       dghostVar γn.bw (DFrac.own (1 : Qp).half) (W, (S', st'.role)) -∗
       pendBatch γn.raft γn.id γn.gen S' W -∗
       termLB γn.bud S'.term -∗
-      ([∗list] q ∈ ms, □ (durFrags γn.raft γn.id W -∗ isRaftMsg γn.raft γn.id q.st)) -∗
+      ([∗list] q ∈ ms, □ (durFrags γn.raft γn.id W -∗ releasedRaftMsg γn.raft γn.id q.st)) -∗
       ([∗list] q ∈ ms, termLB γn.bud q.st.msg.Term') -∗
       lagWitD γn.raft γn.id st.durable st'.hardState.Term' (L.map (·.snap)) es -∗
       readyEnterAtI n γ N γn.id st st' ms WritePt.init := by
