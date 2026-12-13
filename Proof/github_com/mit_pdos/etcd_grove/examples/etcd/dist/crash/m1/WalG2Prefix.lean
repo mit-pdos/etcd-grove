@@ -153,6 +153,13 @@ theorem walBootFirst_floor {b : Nat} {Hs : WalHist} (hb : walBootFirst b Hs) (hm
   rw [walRead_hs_eq hσ]
   exact walBootFirst_lastCommit hb hm j hj hne
 
+/-- **The prefix lemma at a whole history** (a crash's cut `H = Hs.take j`, as `rnDurK_crash.law`'s callback sees it,
+with `walCommitMono H`): if `H` holds a write, its read commits at least `b`. -/
+theorem walBootFirst_floor_cut {b : Nat} {H : WalHist} (hb : walBootFirst b H) (hm : walCommitMono H)
+    (hne : walNz H ≠ []) {σ : StorContents} (hσ : walRead H = some σ) : b ≤ σ.commit := by
+  have e : H.take H.length = H := List.take_of_length_le (Nat.le_refl _)
+  exact walBootFirst_floor hb hm (j := H.length) (Nat.le_refl _) (by rw [e]; exact hne) (by rw [e]; exact hσ)
+
 end pure
 
 end WalG2Prefix
