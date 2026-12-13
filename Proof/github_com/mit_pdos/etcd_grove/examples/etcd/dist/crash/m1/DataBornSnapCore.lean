@@ -217,8 +217,10 @@ directory made, the view back at `rest none none` and the snapshotter handle `sn
 `member/snap` and a share of the root's call permission). Both outcomes of the open (Data/K1 lead 34, ledger
 "store-held mode, (d)"): no snapshot directory, the `.lent` mode under the snap window; a snapshot directory an earlier
 attempt left, the `.held` mode over the store's pin of its raw directory (`bornSnapPin`, `cleanPinSpec`). -/
-theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
-    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.spec (GF := GF))
+theorem dataBornSnapshot_modes (L : GooseLocalGS GF)
+    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.specLent (GF := GF))
+    (hHeld : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ cfg H γs im rm, bootstrapSnapshot.specAt (GF := GF) cfg (.held H γs im rm))
     (hPin : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ∀ _ : backend.FsNoErrAll, snapSteps.cleanPinSpec (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -271,8 +273,8 @@ theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
     imodintro
     iframe Hnc
     iapply wp_ncfupd_post _ _ rfl
-    have hS2 := hBS cfg (.held (snapSteps.pinH (config.snapDirOf c.dd) (bornSnapPin c img eqD L g γd γf WLb)) c.γsd
-      (fun _ _ => iprop(True)) (fun _ => iprop(True))) (hdd ▸ hlen) trivial
+    have hS2 := hHeld cfg (snapSteps.pinH (config.snapDirOf c.dd) (bornSnapPin c img eqD L g γd γf WLb)) c.γsd
+      (fun _ _ => iprop(True)) (fun _ => iprop(True)) (hdd ▸ hlen) trivial
     simp only [backend.onFs_eq] at hS2
     wp_apply hS2 $$ [Hv Ht Hq] as %ss ⟨#Hss, Hpost⟩
     · iunfold snapSteps.pinH
@@ -317,8 +319,8 @@ theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
   imodintro
   iframe Hnc
   iapply wp_ncfupd_post _ _ rfl
-  have hS1 := hBS cfg (.lent R' jm (1 : Qp).half.half h1 none 0 (1 : Qp).half.half ((1 : Qp).half + (1 : Qp).half.half)
-    (mkLdS c L g jm) (mkLdJS g)) (hdd ▸ hlen) (show DirFits cfg.DataDir' from hdd ▸ hfit)
+  have hS1 := hBS cfg R' jm (1 : Qp).half.half h1 none 0 (1 : Qp).half.half ((1 : Qp).half + (1 : Qp).half.half)
+    (mkLdS c L g jm) (mkLdJS g) (hdd ▸ hlen) (show DirFits cfg.DataDir' from hdd ▸ hfit)
   simp only [backend.onFs_eq] at hS1
   rw [← hdd, WalFs.join_child hclA nameOk_memberB] at hS1
   wp_apply hS1 $$ [HpM Hcp Hq1 Hq2 Hv] as %ss ⟨#Hss, %hm', %js, %hs, %n, %hpost, -, -, -, HpM, Hcp, Hsn, HLd,
@@ -382,6 +384,26 @@ theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
   iframe HpR' Hck
   rw [hdd]
   iexact Hss
+
+/-- I-S. The full snapshot specification supplies both directory modes. -/
+theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
+    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.spec (GF := GF))
+    (hPin : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ _ : backend.FsNoErrAll, snapSteps.cleanPinSpec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (g : DataGB) :
+    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+        memberMadeB c L g }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot)) (Val #cfg))
+    {{ (ss : Loc), RET #ss; ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ snapHB c L g ss }} := by
+  exact dataBornSnapshot_modes L (G := G)
+    (fun cfg R jm qm hm sn nl q r Ld LdJ => hBS cfg (.lent R jm qm hm sn nl q r Ld LdJ))
+    (fun cfg H γs im rm => hBS cfg (.held H γs im rm))
+    hPin c img eqD γd γf WLb cfg hdd g
 
 /-- (I-F, I-B, I-S; Data/K1 leads 32, 34; the posted client of `dataBornSnapshot_wp`) **`bootstrapSnapshot(cfg)` at
 the pre-open handle** (`dataU.bootstrapSnapshot.spec`'s content at `FDB`, at a first start, with or without a snapshot
