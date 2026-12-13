@@ -58,7 +58,6 @@ theorem etcdSvc_leaseKA_live (Γ : DistView) (mid : w64) (hauth : Γ.auth = fals
   apply etcdSvc_lease _ _ _ _ hauth (etcdKvSvc_leaseKA _)
   unfold etcdLeaseSvc
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl, hlm]
-  rfl
 
 /-- An endpoint serving an admitted member registers `LeaseKeepAlive` at E2's content and specification. -/
 theorem leaseKAStream_of_member [π : NetProtoGS] (a : GoString) (Γ : DistView) (M : w64 → Prop)
@@ -134,7 +133,7 @@ theorem keepAliveOnce_law_holds (wp_KAO : lessor.KeepAliveOnce.spec (GF := GF) (
       · unfold realTimeLbXG
         iexists ‹ExtSemantics clockExt›, ‹ClockSemOk›, ‹HasExt clockExt›, τ0
         iframe Hrt
-        ipureintro; exact le_refl _
+        ipureintro; exact Rat.le_refl
       · iintro !> %_
         iexact Hgs
     · iintro !> %a %md %γs %Dn HS
@@ -146,7 +145,9 @@ theorem keepAliveOnce_law_holds (wp_KAO : lessor.KeepAliveOnce.spec (GF := GF) (
       icases HD' with ⟨%q, #Hup, %Hid, Harm⟩
       iexists q
       isplitl []
-      · iexact Hup
+      · iunfold kaUpAtV at Hup
+        unfold upAt
+        iexact Hup
       · unfold kaReadV
         iframe Harm
         ipureintro; exact Hid

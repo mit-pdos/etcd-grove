@@ -69,7 +69,7 @@ theorem ltOwn_grantSeen (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (L : 
   icases (BigSepM.bigSepM_lookup_acc hM).1 $$ Hm with ⟨Hent, Hback⟩
   iunfold ltOwnEnt at Hent
   icases Hent with ⟨Hg, Hob⟩
-  iunfold grantedOnce grantedOnceK at Hg
+  iunfold grantedOnce at Hg
   icases Hg with ⟨%γt, #Hgel, Htk⟩
   imod Hclose $$ [Hσ Hb Ha Htk Hob Hback] with -
   · inext
@@ -82,7 +82,7 @@ theorem ltOwn_grantSeen (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (L : 
       iexists M
       iframe Ha
       iapply Hback
-      unfold ltOwnEnt grantedOnce grantedOnceK
+      unfold ltOwnEnt grantedOnce
       iframe Hob
       iexists γt
       iframe Htk Hgel
@@ -91,6 +91,18 @@ theorem ltOwn_grantSeen (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (L : 
   unfold grantSeenK
   iexists γt
   iexact Hgel
+
+/-- (Session 59) `clockTieInv_lower` restated at `hG` (as `clockTieX_raiseH`), so that its update eliminates at a
+weakest precondition over `hG`. -/
+theorem clockTieInv_lowerH (γk : KVNames) (E : CoPset) (hE : (↑clockTieN : CoPset) ⊆ E) (X : Rat) :
+    ⊢ clockTieInv (Gg := hG.goose_globalGS) γk -∗ realTimeLbK γk X -∗
+      |={E}=> ∃ n : Nat, realTimeLb (G := hG.goose_globalGS) n ∗ ⌜X ≤ (n : Rat)⌝ := by
+  iintro #Hi #Hx
+  imod (clockTieInv_lower (Gg := hG.goose_globalGS) γk E hE X) $$ Hi Hx with ⟨%n, #Hn, %hn⟩
+  imodintro
+  iexists n
+  iframe Hn
+  ipureintro; exact hn
 
 set_option maxHeartbeats 3200000 in
 theorem cache.renew.wp_proof
@@ -305,8 +317,9 @@ theorem cache.renew.wp_proof
       -- (Session 59) the server's expiry evidence, at the KV level's real time, lowered by the clock tie
       ihave #Hev := Hend $$ Htok
       iunfold expiryEvK at Hev
+      iunfold validUntil at Hvu
       ihave #HXk := Hev $$ %(lease.xS3.intro hS3) %X Hvu
-      imod (clockTieInv_lower Γ.kv ⊤ (fun _ _ => CoPset.mem_full) X) $$ Htie HXk with ⟨%n, #Hn, %HXn⟩
+      imod (clockTieInv_lowerH Γ.kv ⊤ (fun _ _ => CoPset.mem_full) X) $$ Htie HXk with ⟨%n, #Hn, %HXn⟩
       iunfold cacheAnchor at Hanc
       icases Hanc with ⟨#Hlba, #Hrta, #Hsa, #Hba⟩
       icombine Hsa Hs0 gives %Hss
