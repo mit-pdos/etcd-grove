@@ -621,10 +621,75 @@ instance epCsIs_persistent (cs : Loc) (M : Membership) : Persistent (epCsIs (GF 
 theorem epCsVoters_eq (γs : ServerRaftNames) (cs : Loc) :
     epCsVoters (GF := GF) γs cs = epCsIs cs (Membership.simple γs.raft.cfg) := rfl
 
+/-- (invariant **I-N**; member-start lead 18, 2026-12-12, coordinator's ruling 2) **The conf state `cs` at index `i`
+reports a certifiable membership** (persistent): a read-only conf state of a simple membership of ids `W`, not empty,
+among the voters, and the voters once `γs.pre` and the first `i` entries after it cover the boot log. What a snapshot
+at `i` needs of its conf state (`srv_snap_cert_lb`'s `hV`, `hsub`, `hfull`): the applied members' after a committed log
+(`epCsCfg_snapOk`, `epCsAt_snap`), the voters' past the boot log (`epCsSnap_of_voters`). The replay window's boot
+configuration (`epReplayCfg`) and the merged snapshot message's conf state. -/
+def epCsSnap (γs : ServerRaftNames) (i : Nat) (cs : Loc) : IProp GF :=
+  iprop(∃ W : GSet w64, epCsIs cs (Membership.simple W) ∗
+    ⌜W ≠ ∅ ∧ W ⊆ γs.raft.cfg ∧ (γs.raft.boot.length ≤ γs.pre.length + i → W = γs.raft.cfg)⌝)
+
+instance epCsSnap_persistent (γs : ServerRaftNames) (i : Nat) (cs : Loc) :
+    Persistent (epCsSnap (GF := GF) γs i cs) := by
+  unfold epCsSnap; infer_instance
+
+/-- (I-N) The voters' conf state reports a certifiable membership at every index (the voters not empty). -/
+theorem epCsSnap_of_voters (γs : ServerRaftNames) (i : Nat) (cs : Loc) (hcfg : γs.raft.cfg ≠ ∅) :
+    epCsVoters (GF := GF) γs cs ⊢ epCsSnap γs i cs := by
+  rw [epCsVoters_eq]
+  iintro #H
+  iunfold epCsSnap
+  iexists γs.raft.cfg
+  iframe H
+  ipureintro
+  exact ⟨hcfg, (GMap.elem_of_subseteq _ _).2 fun _ h => h, fun _ => rfl⟩
+
+/-- (I-N) At a lower index the guard is weaker. -/
+theorem epCsSnap_mono (γs : ServerRaftNames) (i j : Nat) (cs : Loc) (h : j ≤ i) :
+    epCsSnap (GF := GF) γs i cs ⊢ epCsSnap γs j cs := by
+  iintro #H
+  iunfold epCsSnap at H
+  icases H with ⟨%W, #HW, %hW⟩
+  iunfold epCsSnap
+  iexists W
+  iframe HW
+  ipureintro
+  exact ⟨hW.1, hW.2.1, fun hb => hW.2.2 (by omega)⟩
+
+/-- (I-N) The voters are not empty where a certifiable membership is reported. -/
+theorem epCsSnap_cfg_ne (γs : ServerRaftNames) (i : Nat) (cs : Loc) :
+    epCsSnap (GF := GF) γs i cs ⊢ ⌜γs.raft.cfg ≠ ∅⌝ := by
+  iintro #H
+  iunfold epCsSnap at H
+  icases H with ⟨%W, -, %hW⟩
+  ipureintro
+  intro h0
+  apply hW.1
+  have hs := hW.2.1
+  rw [h0] at hs
+  exact GMap.set_eq fun x => ⟨fun hx => absurd ((GMap.elem_of_subseteq _ _).1 hs x hx) (GMap.not_elem_of_empty x),
+    fun hx => absurd hx (GMap.not_elem_of_empty x)⟩
+
+/-- (I-N) A reported conf state is not `nil`. -/
+theorem epCsSnap_nn (γs : ServerRaftNames) (i : Nat) (cs : Loc) :
+    epCsSnap (GF := GF) γs i cs ⊢ ⌜cs ≠ null⌝ := by
+  iintro #H
+  iunfold epCsSnap at H
+  icases H with ⟨%W, #HW, -⟩
+  iunfold epCsIs at HW
+  icases HW with ⟨%c, #Hpts, -⟩
+  iunfold csPts at Hpts
+  iNamed Hpts
+  ipureintro; exact Hnn
+
 /-- The initial backend's configuration is available until the cursor reaches
-its log length. Installing a later snapshot clears the pointer. -/
+its log length. Installing a later snapshot clears the pointer. (I-N; member-start lead 18) It reports a certifiable
+membership at the log's end `base` (`epCsSnap`: the recovered boot prefix inside the boot batch at a restart; until
+lead 18 the voters', `epCsVoters`, which such a restart refutes). -/
 def epReplayCfg (ep : Loc) (γs : ServerRaftNames) (base cursor : Nat) : IProp GF :=
-  iprop(∃ p : Loc, epReplayConfAddr ep ↦ p ∗ (⌜base ≤ cursor⌝ ∨ epCsVoters γs p))
+  iprop(∃ p : Loc, epReplayConfAddr ep ↦ p ∗ (⌜base ≤ cursor⌝ ∨ epCsSnap γs base p))
 
 /-- (2026-10-31, S5; invariant **I-N**, member-start lead 15, 2026-12-12) **`ep.confState` after the applied log `L`**
 (persistent; the apply loop's): nothing applied yet, or it reports the applied members' membership after `γs.pre ++ L`

@@ -66,6 +66,25 @@ private theorem rest_saved_ctx (L : GooseLocalGS etcdDistGF) (ℓ : WalU.WalLoc)
   · cases hs
   simp only [WalU.walRestW, area_ctx L, WalU.walRestRep, walFilesK]
 
+/-- I-W. The recovered abstract state identifies the original read at
+the immutable raw history, including after silent operations. -/
+private theorem original_read (w : WalAbs) (Hs : WalHist) (σ : StorContents)
+    (ha : ∃ md, w = Perennial.EtcdGrove.Robust.walAbsOfHist md Hs Hs.length)
+    (hr : w.contents? = some σ) :
+    Perennial.EtcdGrove.Robust.walNz Hs ≠ [] ∧ (walRead Hs).getD walFresh = σ := by
+  obtain ⟨md, rfl⟩ := ha
+  open Perennial.EtcdGrove.Robust in
+    change (walReadsOf Hs).getLast? = some σ at hr
+  have hnz : Perennial.EtcdGrove.Robust.walNz Hs ≠ [] := by
+    intro he
+    simp [Perennial.EtcdGrove.Robust.walReadsOf, he, Perennial.EtcdGrove.Robust.walReadsOfOps] at hr
+  refine ⟨hnz, ?_⟩
+  have hpos := List.length_pos_iff.mpr hnz
+  open Perennial.EtcdGrove.Robust in
+    rw [walReadsOf, List.getLast?_eq_getElem?, walReadsOfOps_length, walReadsOfOps_getElem?, if_pos (by omega),
+      Nat.sub_add_cancel hpos, List.take_length, walRead_walNz] at hr
+  exact Option.some.inj hr
+
 /-- I-W, I-R. W33. One store owns the state, with both the recovered and the live bounds
 tied to its boot commit. One external credit opens the store on crash. -/
 theorem walOpen (a : Inputs) :
@@ -77,7 +96,7 @@ theorem walOpen (a : Inputs) :
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.PinT L γf -∗ R.ProtoP L (.image x) ={E}=∗
       ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
-        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x) := by
+        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L γw (.image x) := by
   intro R L E γd γf w dd C A x m hn hw hm hx
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let cl := (memberClD c d bl).γ.cl
@@ -173,8 +192,21 @@ theorem walOpen (a : Inputs) :
       · imodintro; iexact Htorn
     · iframe Halloc
       iexists Hs, x.S, γb, xc
-      iframe Hhist Hbind
-  · iExactEq Hcode; rfl
+      obtain ⟨hnz, hσ⟩ := original_read w Hs x.σ ha hr
+      iframe Hhist
+      isplitr
+      · ipureintro; exact hnz
+      isplitr
+      · rw [hσ]; iExactEq Hci; rfl
+      iframe Hbind Hconvert Hrows
+      iexists γd; iexact HsdAt
+  · unfold realCodeR
+    iexists γb, xc
+    isplitr
+    · iExactEq Hbind; rfl
+    isplitl [Hcode]
+    · iExactEq Hcode; rfl
+    iExactEq Himg; rfl
 
 end X04
 end member
