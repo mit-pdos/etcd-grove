@@ -301,6 +301,167 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) (hnf : raftNfVac Rh) :
   · exact hgen γk _ w (by decide) (by decide) (fun _ => hw)
       (fun h => absurd (h.2.1.symm.trans hR') (by unfold leaseInternalPath; decide))
 
+/-- (#90 R2 (B), r2lh 2026-12-14) **The protocol `P` admits the lease handler's answers, with the not-found
+evidence `nf` and the grant witness `gw`**: `leaseProtoOk`, but a `404` on the keep-alive path (`LeasePrefix`) is not
+an answer at any body: the request knowledge of a `POST /leases` gives, beside its send time `oτ0`, an optional id
+`og` whose grant the sender has seen (`gw`, persistent), the body that id's request (`og = some i`), and the `404`
+is an answer once it carries the not-found evidence `nf i` at `og = some i` (raft's: the network's `nfP`, `grantW`;
+`raftProto`'s `/leases` clauses). Every other error status is an answer at any body, as in `leaseProtoOk`
+(`leaseProtoOk_NF`: the old premise gives this at every `nf`, `gw`, with no grant witness, `og = none`). -/
+def leaseProtoOkNF (P : http.Proto GF) (rp : w64 → Rat → w64 → IProp GF) (nf gw : w64 → IProp GF) : Prop :=
+  ∀ R : http.HReq, leasePath R →
+    ¬ P.streamed R ∧
+    (∀ (γk : GName) (st : w64) (w : List w8), st ∈ leaseErrStatuses → (st = W64 404 → R.path ≠ go!"/leases") →
+      ⊢ P.resp R γk st w) ∧
+    (∀ γk : GName, R.meth = go!"POST" → R.path = go!"/leases" →
+      P.req R γk ⊢ ∃ (oτ0 : Option Nat) (og : Option w64), lease.realTimeLbX oτ0 ∗
+        ⌜∀ i, og = some i → R.body = EtcdPb.leaseKeepAliveReqEnc ⟨i, []⟩⌝ ∗
+        □ (∀ i : w64, ⌜og = some i⌝ -∗ gw i) ∗
+        □ (∀ c : EtcdPb.LeaseKeepAliveRespC,
+          ⌜EtcdPb.leaseKeepAliveRespUfValid c ∧ EtcdPb.leaseKeepAliveRespSize c < 2 ^ 63 ∧ 0 < sint.Z c.ttl⌝ -∗
+          □ (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp c.id (τ0 : Rat) c.ttl) -∗
+          P.resp R γk (W64 200) (EtcdPb.leaseKeepAliveRespEnc c)) ∗
+        □ ((□ ∀ i : w64, ⌜og = some i⌝ -∗ nf i) -∗ ∀ w : List w8, P.resp R γk (W64 404) w)) ∧
+    (∀ (γk : GName) (w : List w8), R.path = leaseInternalPath → leaseTTLBodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
+    P.rhdr R [] ∧
+    (∀ hs v, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Content-Type" v)) ∧
+    (∀ hs, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Connection" go!"close")) ∧
+    (∀ γk : GName, P.req R γk ⊢ ⌜raftLeaseReqOk R⌝)
+
+/-- **`leaseProtoOk` gives `leaseProtoOkNF` at every `nf`, `gw`**: no grant witness (`og = none`), and its `404` is
+an answer at any body. -/
+theorem leaseProtoOk_NF (P : http.Proto GF) (rp : w64 → Rat → w64 → IProp GF) (nf gw : w64 → IProp GF)
+    (hP : leaseProtoOk P rp) : leaseProtoOkNF P rp nf gw := by
+  intro R hR
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hP R hR
+  refine ⟨h1, fun γk st w hst _ => h2 γk st w hst, fun γk hm hp => ?_, h4, h5, h6, h7, h8⟩
+  iintro Hq
+  ihave ⟨%oτ0, Hlb, #Hf⟩ := h3 γk hm hp $$ Hq
+  iexists oτ0, none
+  isplitl [Hlb]
+  · iexact Hlb
+  isplitr
+  · ipureintro; intro i h; cases h
+  isplitr
+  · imodintro; iintro %i %h; cases h
+  isplitr
+  · imodintro; iexact Hf
+  · imodintro
+    iintro - %w
+    iapply h2 γk (W64 404) w (by simp [leaseErrStatuses])
+
+/-- **A `POST /leases`'s request knowledge in raft's protocol, whole** (`raftProto_req_renew` keeps only the send
+time): its registration with the grant id `og`, the body tie and the grant witness. -/
+theorem raftProto_req_renewG (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
+    (hm : R.meth = go!"POST") (hp : R.path = go!"/leases") :
+    (raftProto Rh).req R γk ⊢
+      ∃ (oτ0 : Option Nat) (og : Option w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 og ∗ lease.realTimeLbX oτ0 ∗
+        ⌜∀ i, og = some i → R.body = EtcdPb.leaseKeepAliveReqEnc ⟨i, []⟩⌝ ∗
+        (∀ i : w64, ⌜og = some i⌝ -∗ Rh.γn.N.grantW i) := by
+  show iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
+    ⌜raftLeaseReqOk R⌝ ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
+      ∃ (oτ0 : Option Nat) (og : Option w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 og ∗ lease.realTimeLbX oτ0 ∗
+        ⌜∀ i, og = some i → R.body = EtcdPb.leaseKeepAliveReqEnc ⟨i, []⟩⌝ ∗
+        (∀ i : w64, ⌜og = some i⌝ -∗ Rh.γn.N.grantW i))) ⊢ _
+  iintro ⟨-, -, -, -, H⟩
+  iapply H
+  ipureintro; exact ⟨hm, hp⟩
+
+/-- **An answer of raft's protocol to a request on a lease path**, of a status other than `403`, `410` and a
+keep-alive `200`, whose time-to-live clause holds, given its `404` clause (vacuous off `POST /leases` `404`). -/
+theorem raftProto_resp_lease (Rh : RaftHttp GF) (R : http.HReq) (hR : leasePath R) (γk : GName) (st : w64)
+    (w : List w8) (h403 : st ≠ W64 403) (h410 : st ≠ W64 410)
+    (hl : R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w)
+    (hk0 : ¬ (R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200)) :
+    iprop(⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 404⌝ →
+      □ ∀ (oτ0 : Option Nat) (i : w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 (some i) -∗ Rh.γn.N.nfP i) ⊢
+    (raftProto Rh).resp R γk st w := by
+  have hstr : ¬ streamPfx <+: R.path := by
+    rcases hR with h | h <;> rw [h] <;> decide
+  have hmem : R.path ≠ membersPath := by rcases hR with h | h <;> rw [h] <;> decide
+  show _ ⊢ iprop(⌜raftRespOk R st w⌝ ∗
+      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+      (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
+        □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
+          ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
+          leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
+          ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 404⌝ →
+      □ ∀ (oτ0 : Option Nat) (i : w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 (some i) -∗ Rh.γn.N.nfP i))
+  iintro Hn
+  isplitr
+  · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun h => absurd h hk0⟩
+  isplitr
+  · iintro %h
+    exfalso
+    exact hstr h.2
+  isplitr
+  · iintro %h
+    exfalso
+    exact hk0 h
+  · iexact Hn
+
+/-- (#90 R2 (B), r2lh) **Raft's peer protocol admits the lease handler's answers with the network's not-found
+evidence and grant witness** (`nfP`, `grantW`): no vacuity premise (`raftProto_leaseProtoOk`'s `raftNfVac`). The
+`404` to a `POST /leases` carries `nfP i` at the request's registered id: `renewSentG_agree` ties the response's
+registration to the request's. -/
+theorem raftProto_leaseProtoOkNF (Rh : RaftHttp GF) :
+    leaseProtoOkNF (raftProto Rh) Rh.γn.N.renewP Rh.γn.N.nfP Rh.γn.N.grantW := by
+  haveI : ∀ i, Persistent (Rh.γn.N.grantW i) := Rh.γn.N.grantW_pers
+  haveI : ∀ i, Persistent (Rh.γn.N.nfP i) := Rh.γn.N.nfP_pers
+  intro R hR
+  have hsnap : R.path ≠ snapPath := by rcases hR with h | h <;> rw [h] <;> decide
+  refine ⟨fun h => hsnap h.2.1, fun γk st w hst h404 => ?_, fun γk hm hp => ?_, fun γk w hR' hw => ?_,
+    verHdrOk_nil, fun hs v h => verHdrOk_set hs _ v (by decide) h,
+    fun hs h => verHdrOk_set hs _ _ (by decide) h, fun γk => raftProto_req_leaseInternal Rh R γk⟩
+  · have h200 : st ≠ W64 200 := by
+      intro h; subst h; simp [leaseErrStatuses] at hst
+    have h403 : st ≠ W64 403 := by
+      intro h; subst h; simp [leaseErrStatuses] at hst
+    have h410 : st ≠ W64 410 := by
+      intro h; subst h; simp [leaseErrStatuses] at hst
+    refine BIBase.Entails.trans ?_
+      (raftProto_resp_lease Rh R hR γk st w h403 h410 (fun h => absurd h.2.2 h200) (fun h => h200 h.2.2))
+    iintro - %h
+    exact absurd h.2.1 (h404 h.2.2)
+  · iintro #Hq
+    ihave H := raftProto_req_renewG Rh R γk hm hp $$ Hq
+    icases H with ⟨%oτ0, %og, #Hs, #Hlb, %Ht, #Hg⟩
+    iexists oτ0, og
+    isplitr
+    · iexact Hlb
+    isplitr
+    · ipureintro; exact Ht
+    isplitr
+    · imodintro; iexact Hg
+    isplitr
+    · imodintro
+      iintro %c %hc #Hp
+      iapply raftProto_resp_of_renew Rh R γk _ c hm hp rfl hc.1 hc.2.1 hc.2.2
+      imodintro
+      iintro %o' #Hs' %τ1 %hτ
+      ihave #Hs0 := renewSent_of_G _ _ _ _ $$ Hs
+      ihave %he := renewSent_agree Rh.γn.rnw γk _ _ $$ Hs0 Hs'
+      subst he
+      iapply Hp $$ %τ1 %hτ
+    · imodintro
+      iintro #Hn %w
+      iapply raftProto_resp_lease Rh R hR γk (W64 404) w (by decide) (by decide)
+        (fun h => absurd h.2.2 (by decide)) (fun h => absurd h.2.2 (by decide))
+      iintro %_
+      imodintro
+      iintro %oτ1 %i #Hs'
+      ihave %he := renewSentG_agree Rh.γn.rnw γk _ _ _ _ $$ Hs Hs'
+      iapply Hn $$ %i %he.2
+  · refine BIBase.Entails.trans ?_
+      (raftProto_resp_lease Rh R hR γk _ w (by decide) (by decide) (fun _ => hw)
+        (fun h => absurd (h.2.1.symm.trans hR') (by unfold leaseInternalPath; decide)))
+    iintro - %h
+    exact absurd (h.2.1.symm.trans hR') (by unfold leaseInternalPath; decide)
+
 /-- **A `200` of `P` to `POST /leases/internal` is an answer `TimeToLiveHTTP` can decode** (pure; T5(b),
 2026-12-05, ledger): its body is `leaseTTLBodyOk` (the encoding of a `LeaseInternalResponse` with its
 time-to-live response and header set, unknown fields valid), what `TimeToLiveHTTP.spec` takes of its host's
