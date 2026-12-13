@@ -53572,3 +53572,27 @@ Decision: as above (WAL lead 64; coordinator's step 2, "take it as a named ImgR 
   3. The mint follows the scan's call, where there is no step left for `wp_notCrashed_acc`; `wp_ncfupd_post` gives the update with `notCrashed`.
 - **Polarity.** Untrusted: definitions in theorem A's closure (I-W, I-S); no axiom mentions `storeBindR`, `walCodeRC` or `storeCoreTR` (to be confirmed by the tcb check and both closures).
 - **Decision.** Taken (untrusted; no approval needed). The NR interface with agy-1 is unchanged: `NR := fun _ _ => monoNatLbOwn (c.tornF (memberIdD d i)) 1`.
+
+## I-W, I-S. The T3 flag linked through the member: crash outputs, `PreW`, `codeW`, the restart's `nr` (WAL lead 81, 2026-12-13)
+
+- **Spec (continues ledger 76945e7c228).**
+  - `storeR_crashR` gives, beside the crash token, the store's names of the flag (`∃ γT γm, tornNmR γw γT γm`) and its
+    authority for the next generation: clear after the handoff (`storeFlagR_handed`); before it, at the next generation's
+    incarnation `0` of the files at rest (`tornFlagR γT {a with W := W'} 0 Hc`, beside `walRestRepHI … 0 Hc w'`), set when
+    it was set (`H = Hs0`, no drop record, so `walFilesK_torn_crash` keeps the files whole and torn) and clear otherwise.
+    `walKeep_crashR_imgR`/`_postR` take `γT` (and `∃ γm, tornNmR γw γT γm` in `WK`) and give `RestW := walRestWM … γT`.
+  - `walRestRepHI_saved_crash`: the member's at-rest crash (`restTransfer`) carries the flag with the saved files
+    (clear, or set and torn at incarnation `0`); an unsaved WAL's flag is clear (`walRestRepHI_set`).
+  - The member's `PreW` is `WalU.PreW L γw ∗ monoNatAuthOwn (c.tornF id) 1 0`: the unborn WAL's clear authority, from
+    `RestW` at `alloc` (an `armU` WAL is unsaved, so `walRestWM_rest` gives `n = 0`) to `crashU`/`crashR`/`crashRS` and
+    to the fresh keep's `tokW` (the handover). The first image takes it from `memberShareD` (`facade_firstT`).
+  - `codeW` and `walOpen`'s `WK` gain `∃ γm, tornNmR γw (c.tornF id) γm` (from `storeR_allocW33R`).
+  - `restart_wal_open` no longer refutes `nr = true` by `NR = False`: it passes `NRB`'s witness as the flag's lower bound
+    (`member_nrLb : NR L w ⊢ monoNatLbOwn (c.tornF id) 1`) to `walKeepR_open`, whose `⌜nr = false⌝` it returns.
+- **Not done: `NR` itself.** The member's `NR` stays `ImgR.ofParts`'s `False`: with `NR := monoNatLbOwn (c.tornF id) 1`,
+  `X04.dataOpen`'s `NR` arm (`WDOk ∨ NR`) needs the data side's `W*` port (agy-1, #92 7680924407/7681009565), which is
+  not on this branch. The switch is then one line plus `nrPers`/`nrCrash` (persistence) and `nrBlank` (`walRestWM_nr`,
+  `notBlank_of_walSavedAbs`, both proved here), and `member_nrLb` becomes `.rfl`.
+- **Polarity.** Untrusted: theorem A's closure (I-W, I-S); no axiom, trusted model or final statement changes (to be
+  confirmed by the tcb check and both closures).
+- **Decision.** Taken (untrusted; no approval needed).
