@@ -233,9 +233,9 @@ theorem fresh_linked [π : NetProtoGS]
     (fun L hl => (hOps L hl).rows) hWh hDhP
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `rm`, `snapIs`, `fin`, `close`, and
-D59 at the pinned floor (`X04.dataHandoverPin`, W45 Addendum 7), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`, pending
-landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`tm`, `sn`,
-`bb`, `rows`), `hWh` (W45, T1 lead 14), and `hSeam` (`freshSeam.law`, Member/Start + T1). -/
+`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
+pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`tm`,
+`sn`, `bb`, `rows`), `hWh` (W45, T1 lead 14/15), and `hSeam` (`freshSeam.law`, Member/Start + T1). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
