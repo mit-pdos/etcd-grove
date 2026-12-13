@@ -52724,3 +52724,26 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
+
+## 2026-12-13 — raft's tracker records `RecentActive` again (`Progress.active`), for the snapshot sender's destination evidence (branch `wal-bf/2026-12-13`; WAL lead 35 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** raft's `Progress` record (`Defs.lean`) and `progressAbs`/`progressAbs_Some`/`progressOf`; the internal
+  theorem `wp_stepLeader_checkQuorum` (`stepLeader/CheckQuorum.lean`), whose quorum-active post was `s' = s`.
+- **Defect:** W02's `hBF` needs, at the snapshot's receiver, that the destination of a `MsgSnap` has entered
+  (`enteredPositive`). The sender's only reason is `maybeSendSnapshot`'s `pr.RecentActive` guard, and the record
+  dropped the flag on 2026-10-08 (`07d41f1cfd6`, "no spec reads it"), so no owner after any step can say "flag set →
+  evidence" (lead 31, #92 7677478660).
+- **Change (this entry: the record only, no new invariant yet):** `Progress` gains `active : Bool`, the Go field
+  `RecentActive`; `progressAbs_Some` gains the conjunct `pv.RecentActive' = p.active` (last). The writes change the
+  record: `becomeLeader`'s self slot `{ progressBecomeReplicate p0 with active := true }`, `stepLeader`'s
+  `MsgAppResp`/`MsgHeartbeatResp` `{ p with active := true }` (both existential in their specs' `pvs`), CheckQuorum's
+  `Visit` `{ p with active := false }` for every other peer: `wp_stepLeader_checkQuorum`'s post becomes
+  `∃ pvs, PrvalsClr s.prvals pvs ∧ s' = { s with prvals := pvs }` (new `PrvalsClr`: some flags cleared, nothing else),
+  which `LeaderNonpropResultC`'s CheckQuorum arm already allows (`prvalsMatch` kept). `reset` and `initProgress` read
+  the value (`progressOf`). Next (later entries): the invariant `prvals !! k = some p → p.active → □(reBoot ≠ [] →
+  peerEvidence ρ k)` (I-R), its preservation at these writes, and `queuedPeer`/`wirePeer` (#92 7677710062).
+- **Polarity:** untrusted (raft's internal record and an internal theorem's post, weaker: `s' = s` becomes
+  "some flags cleared"). No axiom, trusted model or final statement.
+- **Evidence:** the Go code: `becomeLeader` (`raft.go`, `pr.RecentActive = true`), `stepLeader`'s two replies,
+  CheckQuorum's `Visit`, `reset`'s literal, `confchange.initProgress` (`RecentActive: true`), and the 2026-10-08 removal
+  commit, which had the field.
