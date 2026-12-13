@@ -54493,3 +54493,27 @@ commit handle to use the writer. No new parent premise or ghost name.
 - **Why.** These are steps 3 and 4 of WAL lead 64's handoff (codex-1 #92 7679359049, 7679742562). The record is the store's own fact at the handle's area (rule 2: carry it, do not restate it as a law). The registry is read at the scan with the crash token (codex-1's D1 conversion, `floorInvB_scanK`), as a persistent fact in the scan's pre, with no linear registry argument. `m = 0` alone cannot give absence, and the `≤ m` arm is not needed here.
 - **Polarity.** Untrusted: definitions in theorem A's closure (I-W, I-S). No axiom mentions `walCodeRC`, `tornScanR` or `seamWI`; to be confirmed by the tcb check and both closures.
 - **Decision.** Taken (untrusted; no approval needed).
+
+### 2026-12-13 · I-B, I-L · Bind the live writer to its crash record
+
+The running view and open record carry the same optional retirement
+name. Plain restart records have no name. A live replacement keeps
+exclusive ownership of its live right with its crash pin. On crash the
+record returns either retirement or the guard with the original stage.
+The matching live right rules out retirement. During the next install
+code can extract that right and can restore it on abort. Existing
+take and rename steps preserve the name. No extra ghost allocation,
+change to the final theorem, or new parent premise.
+
+### 2026-12-13 — Carry the installed writer in the server's actual ticket (I-B, I-L, I-S)
+
+The old bornActive fixes the original, unguarded commit record, so the live file open
+could never return that ticket at the replacement's guarded record. Generalize the
+code row by its retirement name and hide that name in bornActive and bornTaken.
+Keep the original open at none. A replacement at some ρ registers the sync result
+srvRetired ρ or the cap bound, exactly writer_guard_laws. Removal can use the bound
+only after checking the same owner against the linear running pin. The local open
+post must convey the matching running half, directory name share and removal facts
+to storage.openOutM, where the actual commit handle completes the ticket.
+This changes the private realization of Tk and Tkn. Keep SrvStore's laws and
+the theorem statements fixed. The first writer still needs a retirement mechanism.

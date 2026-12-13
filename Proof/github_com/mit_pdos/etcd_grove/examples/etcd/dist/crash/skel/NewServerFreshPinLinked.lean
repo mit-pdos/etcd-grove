@@ -80,6 +80,8 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   isplitr [Hwb]
   · iunfold bornRunCode
     iexists g, 0, x
+    isimp only [runWriterB]
+    isimp only [BornPh.run] at Hv
     iframe HDS Hv Hrun
     ipureintro; exact ⟨hgn, hi, Nat.zero_le _⟩
   icases Hwb with ⟨%w0, #Hb0, %hw0⟩
@@ -178,7 +180,7 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     isplitl [Hcode]
     · iunfold bornActive
       isplitl [Hcode]
-      · iExactEq Hcode; rfl
+      · iexists (none : Option GName); iExactEq Hcode; rfl
       iunfold bornMember
       iexists RH, WH, RU, FU, (memberIdD d i), γw, γc, γt, γa
       isplitr

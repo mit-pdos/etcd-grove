@@ -95,7 +95,9 @@ def runCrashB (L : GooseLocalGS GF) (i : Ino) (KB : backend.Data → backend.Dat
       cmtInvKc γb P W Pk i KB IC Out gic gout γt Hk Pr) ∨
     ∃ (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
       (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      £ 1 ∗ bkRecAt i D KB IC Out gic gout γt P W Pk)
+      ∃ K : backend.Data → backend.Data → IProp GF,
+        £ 1 ∗ bkRecAt i D K IC Out gic gout γt P W Pk ∗
+        (∀ Dl Dn, K Dl Dn -∗ KB Dl Dn))
 
 /-- I-B. Resolve either handle before choosing which name survived. -/
 theorem runCrashB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
@@ -114,12 +116,13 @@ theorem runCrashB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   iintro Hlc #Hcr Hpin Htok
   iunfold runCrashB at Hpin
   icases Hpin with (⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %Hk, %Pr, #Hinv⟩ |
-    ⟨%D, %IC, %Out, %gic, %gout, %P, %W, %Pk, Hlc2, #Hrec⟩)
+    ⟨%D, %IC, %Out, %gic, %gout, %P, %W, %Pk, %K, Hlc2, #Hrec, Hstage⟩)
   · iapply bkKc_crash Q L L' tt V' γb P W Pk i0 J KB IC Out gic gout γt Hk Pr hQ nec $$ Hlc Hcr Hinv Htok
-  imod bkRecAt_crash i0 D KB IC Out gic gout γt P W Pk $$ [Htok Hlc Hlc2] with Hbody
+  imod bkRecAt_crash i0 D K IC Out gic gout γt P W Pk $$ [Htok Hlc Hlc2] with Hbody
   · iframe Hrec Htok Hcr Hlc Hlc2
   icases Hbody with (⟨%γd, %Dl', %Dn', Hdb, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
-  · imodintro
+  · ihave HK := Hstage $$ HK
+    imodintro
     iexists Dl', Dn'
     iframe HK
     iintro %Dx %hent %hi Hr
@@ -129,7 +132,8 @@ theorem runCrashB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     iexists D'
     iframe Hf' Hr
     ipureintro; exact hD'
-  · imodintro
+  · ihave HK := Hstage $$ HK
+    imodintro
     iexists Dl', Dn'
     iframe HK
     iintro %Dx %hent %hi Hr
