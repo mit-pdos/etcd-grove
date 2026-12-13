@@ -52964,3 +52964,16 @@ projection alone does not give byte equality at newFileM. Store the actual image
 taken-index map at the take, instead of unit. The in-flight ticket and the durable file row retain
 the same persistent fragment. Their agreement identifies the file without an assumption on the
 network or a second map. Removal clients keep the existential version of the same fact.
+
+### 2026-12-13 — Keep the member receipt with the live backend ticket (I-S, I-B)
+
+Both live rename transactions need the member invariant at the same data
+name as the running store, together with a snapshot availability receipt.
+Neither follows from the filename or the WAL bound. Keep these persistent
+facts beside the run code in Tk, TkS and the taken ticket. The fresh
+handover supplies its existing member invariant and availability at zero
+to the data handover. Restart already has both in memberReceipt when
+extracting the running ticket from Qd. Leave Qd and the store before
+handover unchanged. Bind, monotonicity, removal and take preserve this
+receipt. There is no new allocation or request for member state from a
+server caller. The trusted statement and boundary specifications stay fixed.
