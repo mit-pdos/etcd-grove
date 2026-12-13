@@ -232,7 +232,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
           ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat (metaIdx Dn) ∧
             uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
             γ.cl.bootLen ≤ σ.commit⌝ ∗
-          W.WOh γw v.w' }} := by
+          W.WOh γw v.w' h σ Hs (metaIdx Dn) }} := by
   wp_start as ⟨#Hlg, Hbp, Hsnap, Hcert, Hcw, #Hsdw, Hrows, Hnew, #HMR, #Hdb, #Hsrl, HSD⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
@@ -464,7 +464,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
             (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
             confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
             bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
-            (∃ w : Loc, W.WOh γw w) ∗ DM.Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
+            ⌜i = metaIdx D⌝ ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗ DM.Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
             snapDirInvH (config.snapDirOf cfg.DataDir') γsn img Rm) }} := by
   have Hk0 : ρo.rd.kv.c0 = W64 0 := hPin.1
   haveI : Persistent (W.sdAt γw γd γf) := W.sdAt_persistent γw γd γf
@@ -849,6 +849,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
   isplitr
   · ipureintro
     exact ⟨Hbi, Hic, HbLc, HiA, HI, HstOk, Hrm, Hclaim⟩
+  isplitr
+  · ipureintro; rfl
   iexists v.w'; iexact HWOh
 
 end walkMain

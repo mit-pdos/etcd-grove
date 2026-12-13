@@ -57,7 +57,7 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 The WP below is the body of bootContractRC with that single bound changed. -/
 theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-    (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM : RestartDM GF)
+    (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM : GooseLocalGS GF → RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
@@ -80,7 +80,7 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     letI : MemStorReg GF := ⟨γ.reg⟩
     ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.callees (GF := GF) (hG := hG))
-      (H : RestartHyps R W T DM WOc CU cfg γ id)
+      (H : RestartHyps R W T (DM L) WOc CU cfg γ id)
     (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
       Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R WOc BR CR MR CU),
     let K := KSwalk R W DM Pr Qo Qs cfg γ id L γw γd γf
@@ -129,13 +129,13 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   icases HP with ⟨Hw, Hd, Hsd, Hm, Hdirs, Hsnap, #Hinv⟩
   icases Hsnap with ⟨%sn, %hs, Hsnap⟩
   iapply wp_fupd
-  iapply (bootstrap.wp_restartWalk hC R W T DM WOc CU CR cfg U γ id H hCU ρo N dir ps γw γd γf
-    sn (srvImageM γ) (DM.Rm γd γf) Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
+  iapply (bootstrap.wp_restartWalk hC R W T (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id H hCU ρo N dir ps γw γd γf
+    sn (srvImageM γ) ((DM ⟨fl, lctx, nh, gs, th, cr⟩).Rm γd γf) Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
     Hdir Hcok Hfnc Hns Hwd Hlen Hbnd) $$ [Hw Hd Hsd Hm Hdirs Hsnap Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
   · iframe Hpkg Hw Hd Hsd Hm Hdirs Hsnap Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv
   inext
   iintro %b %err ⟨Htok, Hres⟩
-  icases Hres with (Herr | ⟨He, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, Hwo, Hq, Hm, Hsn⟩)
+  icases Hres with (Herr | ⟨He, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm, Hsn⟩)
   · imodintro; iapply HΦ; iframe HF Htok; ileft; iframe Herr; done
   obtain ⟨h1,h2,h3,h4,himg,hrest⟩ := Hrows
   imod restartWalk_member_image γ ρo id i A D himg $$ [$Hrf $Hlb] with %hi
@@ -148,6 +148,8 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   iframe Hlb Hmv Hci Hca Hcw Hboot Hwo Hq Hm
   isplitr
   · ipureintro; exact ⟨h1,h2,h3,h4,hi,hrest⟩
+  isplitr
+  · ipureintro; exact ⟨hidx, h4, h1, h2⟩
   iexists sn
   iframe Hsn
   ipureintro
