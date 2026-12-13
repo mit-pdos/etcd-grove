@@ -51882,3 +51882,35 @@ pin cannot do it.
     to be tagged;
   - in preconditions (the apply specs): claim less.
   - No axiom, no trusted text. `etcd_robust.spec`'s closure is to be checked at each step (STOP if it moves).
+## I-R. Positive-term evidence for released Raft replies (G2, 2026-12-13)
+
+A follower's pending outbox lacks durable evidence before enter. For the ordinary
+Ready cut, retain the fact from cutClose_set that the cut's maps contain a campaign
+key at the current term. Use that key only when the batch supplies durFrags. The
+leader fast path can use the existing isLeader campaign record immediately.
+At positive terms either source yields enteredPositive for the sender, a persistent
+fragment of reCamp that contradicts the initial durable state. Include MsgAppResp
+and MsgHeartbeatResp in replicationFrom so that the actual source can be used.
+These changes strengthen untrusted postconditions using existing I-R resources.
+They require no new ghost ownership, change to the trusted model, restriction to
+static mode or change to the final theorem.
+
+## I-R. Bound ordinary reply terms at the Ready cut (G2, 2026-12-13)
+
+The ceiling exception of OutTermOk is for votes. At send, exclude MsgAppResp
+and MsgHeartbeatResp from that exception. Both inherit the actual node term
+and the resulting bound survives term increases. SentMsgShape already says
+both response terms are nonzero. Retain the resulting enteredPositive evidence
+on released replies in a nonempty bootstrap cluster. This strengthens only
+untrusted proof invariants and imposes no client-side precondition.
+
+## I-R. Replication replies at the node.run network receive (G2, 2026-12-13)
+
+Retain replyEntered from ApiImpl.sentMsg in the untrusted channel predicate
+netP and the actual network Step wrapper. The same message determines the
+response type and From. Local ReadIndex, transfer, forget and status messages
+cannot be replication replies. This exposes the existing sender fact at the
+receiver without requiring evidence from any external caller. The snapshot
+load test uses the concrete Progress points-to and an implication from its
+RecentActive field when true, scoped to a nonself leader peer. It changes no
+trusted or public specification.

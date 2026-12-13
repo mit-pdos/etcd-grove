@@ -921,7 +921,7 @@ theorem RawNode.acceptReady.wp_proof
       -- (2026-10-17) a pre-vote response within the ceiling (`OutTermOk`, `RNPv`)
       show _ ≤ uint.Z s.gh.tc
       have := Hpvoff.2.2.1
-      rcases Hout_term m (List.mem_append_right _ Hm'.1) with h | h <;> omega
+      rcases Hout_term m (List.mem_append_right _ Hm'.1) with h | ⟨h, -⟩ <;> omega
     apply ready_stepsOk _ _ _ _ _ ce _ (Int.le_refl _)
     · -- the acknowledgement is of the last entry of the log, which the storage holds
       -- once the entries handed out are appended (`logAcceptUnstable`); (D22 S-d3b) after the
