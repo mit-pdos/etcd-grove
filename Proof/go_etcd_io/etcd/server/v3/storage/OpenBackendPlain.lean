@@ -36,9 +36,12 @@ theorem storage.OpenBackend.spec_plain (hOB : storage.OpenBackend.spec (GF := GF
       bPath γ.db (config.backendPathOf cfg.DataDir') ∗
       (⌜cfg.UnsafeNoFsync' = false⌝ -∗ backend.dbOpts γ.db) }} := by
   have h' := hOB cfg h P D W Pk K .plain (fun _ => iprop(True)) (fun _ => iprop(True))
+    (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
   simp only [newFileM, openOutM, BModeF.at, BMode.tagOf] at h'
-  iintro %Φ Hpre HΦ
-  iapply h' $$ Hpre
+  iintro %Φ ⟨Hpk, Hf, Hpre⟩ HΦ
+  iapply h' $$ [Hpk Hf Hpre]
+  · iframe Hpk Hf
+    iapply openPreR_of_openPre $$ Hpre
   inext
   iintro %b %γ %i0 Hr
   iapply HΦ

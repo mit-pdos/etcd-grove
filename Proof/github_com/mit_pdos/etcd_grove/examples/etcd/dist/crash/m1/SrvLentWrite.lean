@@ -1,0 +1,209 @@
+/- I-L. A live writer changes the rest view under the apply invariant.
+The batch and apply link share the same counter. -/
+module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ILAgree
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+set_option maxHeartbeats 520000
+noncomputable section
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+  {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
+
+/-- I-L. Changing unrelated buckets preserves the registered prefix and its counter. -/
+theorem srvPr_congr (γr : ReadNames) (k0 : Nat) (γls : GName)
+    (v v' : GMap GoString backend.BktData)
+    (h : ∀ n ∈ mvcc.restBuckets, v'.lookup n = v.lookup n) :
+    srvPr (GF := GF) γr k0 γls v ⊢ srvPr γr k0 γls v' := by
+  unfold srvPr
+  iintro ⟨%A, #HA, Hn, %hr⟩
+  iexists A
+  iframe HA Hn
+  ipureintro; exact restImg_congr h hr
+
+/-- I-L. The backend can spend this update whenever the selected part
+agrees on the rest buckets. Outside that part the backend gives equality. -/
+theorem srvPr_rbUpdS (γr : ReadNames) (k0 : Nat) (γls : GName)
+    (sel : GoString → Prop) (bk bk' : GMap GoString backend.BktData)
+    (h : ∀ n ∈ mvcc.restBuckets, sel n → bk'.lookup n = bk.lookup n) :
+    ⊢ backend.rbUpdS (GF := GF) (srvPr γr k0 γls) sel bk bk' := by
+  iunfold backend.rbUpdS
+  iintro %v %v' %h0 %h1 %hoff Hp
+  imodintro
+  iapply srvPr_congr γr k0 γls v v' (fun n hn => by
+    by_cases hs : sel n
+    · rw [h1 n hs, h0 n hs, h n hn hs]
+    exact hoff n hs) $$ Hp
+
+/-- I-L. The key and metadata writes never change the server's rest buckets. -/
+theorem srvPr_rbUpdS_key_meta (γr : ReadNames) (k0 : Nat) (γls : GName)
+    (bk bk' : GMap GoString backend.BktData) :
+    ⊢ backend.rbUpdS (GF := GF) (srvPr γr k0 γls)
+      (fun n => n = go!"key" ∨ n = go!"meta") bk bk' := by
+  apply srvPr_rbUpdS
+  rintro n hn (rfl | rfl)
+  · exact False.elim ((by decide : go!"key" ∉ mvcc.restBuckets) hn)
+  · exact False.elim ((by decide : go!"meta" ∉ mvcc.restBuckets) hn)
+
+variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-L. Keep the server link and the writer agreement at the very same
+physical generation and apply state. The single consLk owns the boot share. -/
+def writerLink (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γb : GName) : TLink GF :=
+  ⟨iprop(L.B ∗ (ilTLink γr k0 γb).B),
+   fun π s => iprop(L.IL π s ∗ ilLk γr k0 π.ls s),
+   by infer_instance, fun _ _ => by infer_instance⟩
+
+variable {Rw : TRow GF}
+
+/-- I-L. At a pending write, agree on the physical backend and the apply
+state, raise both shares of its counter, and keep the other link unchanged.
+The resulting lower bound and reach witness are used at writes_doneR. -/
+theorem srvPr_write (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γb : GName)
+    (s : ApplyState) (hp : s.pending = true)
+    (C : List EntryModel) (hC : uint.Z γr.raft.ai0 + C.length = uint.Z s.p + 1)
+    (v0 v1 : GMap GoString backend.BktData)
+    (hW : restImg γr k0 C.dropLast v0 → restImg γr k0 C v1)
+    (hW' : restImg γr k0 C v0 → restImg γr k0 C v1) :
+    inv applyN (consInv γ Rw (writerLink L γr k0 γb)) ∗ dghostVar γb DFrac.discard true ∗
+      srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft C ∗ applyThread γ s ∗ srvPr γr k0 γ.ph.ls v0 ⊢
+    |={⊤}=> applyThread γ s ∗ srvPr γr k0 γ.ph.ls v1 ∗
+      ⌜uint.Z s.k = uint.Z s.p + 1⌝ ∗ monoNatLbOwn γ.ph.ls C.length ∗ ilReach γr (uint.Z s.k) := by
+  iintro ⟨#Hinv, #Hb, #Hlog, #HC, Hst, Hpr⟩
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_open γ (writerLink L γr k0 γb) $$ [$Hi $Hcu] with
+    ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  iunfold flightInv at Hrel
+  rw [hp]
+  icases Hrel with ⟨Htok, %Hkp, %Hep, %Hlt⟩
+  have hk : uint.Z s.k = uint.Z s.p + 1 := by rw [Hkp] at Hlt ⊢; word
+  iunfold consLk at HL
+  isimp only [writerLink] at HL
+  icases HL with (⟨⟨-, HB⟩, -⟩ | ⟨#He, Hother, Hil⟩)
+  · iexfalso; iapply ilTLink_B_installed γr k0 γb $$ [$Hb $HB]
+  imod il_write γr k0 γ.ph.ls s hp C hC v0 v1 hW hW' $$ [$Hlog $HC $Hpr $Hil] with ⟨Hpr, Hil, #Hlb⟩
+  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Htok Hfzt Hother Hil] with -
+  · inext
+    iapply consInv_close γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩ (writerLink L γr k0 γb)
+    iframe Hci Hr Hir
+    isplitl [Hother Hil]
+    · iunfold consLk
+      iright
+      isimp only [writerLink]
+      iframe He Hother Hil
+    ileft
+    iunfold consInvAt
+    iframe Hk Hs Hm Hw Hfzt
+    iunfold flightInv
+    rw [hp]
+    dsimp only
+    iframe Htok
+    ipureintro; exact ⟨Hmk, Hk0, Hw0, Hkp, Hep, Hlt⟩
+  imodintro
+  iframe Hpr Hlb
+  isplitl [Hst Hcu]
+  · iunfold applyThread; iframe Hst Hcu
+  isplitr
+  · ipureintro; exact hk
+  iunfold ilReach
+  iexists C; iframe HC
+  ipureintro; exact hk.trans hC.symm
+
+/-- I-L. Close both links at the end of a pending write. The other link's
+output witness rules out its boot arm, so the links always agree on the phase. -/
+theorem writerLink_done (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γb : GName)
+    (s : ApplyState) (c : Nat) (hk : uint.Z s.k = uint.Z s.p + 1)
+    (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k)
+    (R R' : IProp GF)
+    (hL : R ∗ consLk γ L s ⊢ |==> (R' ∗ consLk γ L ⟨s.k,s.k,s.k,false⟩))
+    (hB : R' ∗ L.B ⊢ iprop(False)) :
+    (iprop(R ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k))) ∗
+      consLk γ (writerLink L γr k0 γb) s ⊢
+      |==> (R' ∗ consLk γ (writerLink L γr k0 γb) ⟨s.k,s.k,s.k,false⟩) := by
+  iintro ⟨⟨HR, #Hb, #Hlb, #Hreach⟩, HL⟩
+  iunfold consLk at HL
+  isimp only [writerLink] at HL
+  icases HL with (⟨⟨-, HB⟩, -⟩ | ⟨#He, Hleft, Hright⟩)
+  · iexfalso; iapply ilTLink_B_installed γr k0 γb $$ [$Hb $HB]
+  imod hL $$ [HR Hleft] with ⟨HR', HL⟩
+  · iframe HR; iunfold consLk; iright; iframe He Hleft
+  iunfold consLk at HL
+  icases HL with (⟨HB, -⟩ | ⟨-, Hleft⟩)
+  · iexfalso; iapply hB $$ [$HR' $HB]
+  have h := lkStep_il_done (GF := GF) γ γr k0 γb s c hk hc
+  unfold lkStep at h
+  imod h $$ [Hright] with Hr
+  · isplitr
+    · iframe Hb Hlb Hreach
+    iunfold consLk
+    iright
+    rw [ilTLink_IL]
+    iframe He Hright
+  iunfold consLk at Hr
+  icases Hr with (⟨HB, -⟩ | ⟨-, Hright⟩)
+  · iexfalso; iapply ilTLink_B_installed γr k0 γb $$ [$Hb $HB]
+  rw [ilTLink_IL]
+  imodintro
+  iframe HR'
+  iunfold consLk
+  iright
+  isimp only [writerLink]
+  iframe He Hleft Hright
+
+/-- I-L. The actual server bump closes the pending write with its log
+reach and counter bound, returning the unbumped witness and batch token. -/
+theorem srvPr_doneBumped (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb γw : GName)
+    (s : ApplyState) (hp : s.pending = true) (c : Nat)
+    (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γb)) ∗
+    applyThread γ s ∗ bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k) ⊢
+    |={⊤}=> applyThread γ ⟨s.k,s.k,s.k,false⟩ ∗ token γ.pend ∗ unbumpWit γw := by
+  have hB : unbumpWit (GF := GF) γw ∗ (srvLink γr.raft.raft γw).B ⊢ iprop(False) := by
+    unfold unbumpWit
+    iintro ⟨⟨%nm, #Hp, -⟩, HB⟩
+    iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hp $HB]
+  iintro ⟨#Hinv, Hst, Hw, #Hb, #Hlb, #Hreach⟩
+  ihave #Ht : iprop(□ (True : IProp GF)) $$ []
+  · imodintro; itrivial
+  iapply (writes_doneR (Rw := TRow.triv) γ s hp (writerLink (srvLink γr.raft.raft γw) γr k0 γb)
+    (iprop(bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k)))
+    (unbumpWit γw) (writerLink_done γ (srvLink γr.raft.raft γw) γr k0 γb s c hk hc _ _
+       (lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp) hB)) $$ Hinv Ht [Hw] Hst
+  iframe Hw Hb Hlb Hreach
+
+/-- I-L. The final write of a bumped entry followed by the actual server
+close. The lower bound consumed by the close comes from the write. -/
+theorem srvPr_write_doneBumped (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb γw : GName)
+    (s : ApplyState) (hp : s.pending = true)
+    (C : List EntryModel) (hC : uint.Z γr.raft.ai0 + C.length = uint.Z s.p + 1)
+    (v0 v1 : GMap GoString backend.BktData)
+    (hW : restImg γr k0 C.dropLast v0 → restImg γr k0 C v1)
+    (hW' : restImg γr k0 C v0 → restImg γr k0 C v1) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γb)) ∗
+      dghostVar γb DFrac.discard true ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft C ∗
+      applyThread γ s ∗ srvPr γr k0 γ.ph.ls v0 ∗ bumpWit γw ⊢
+    |={⊤}=> applyThread γ ⟨s.k, s.k, s.k, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
+      srvPr γr k0 γ.ph.ls v1 := by
+  iintro ⟨#Hinv, #Hb, #Hlog, #HC, Hst, Hpr, Hw⟩
+  imod srvPr_write (Rw := TRow.triv) γ (srvLink γr.raft.raft γw) γr k0 γb s hp C hC v0 v1 hW hW'
+    $$ [$Hinv $Hb $Hlog $HC $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hlb, #Hr⟩
+  imod srvPr_doneBumped γ γr k0 γb γw s hp C.length hk (hC.trans hk.symm)
+    $$ [$Hinv $Hst $Hw $Hb $Hlb $Hr] with ⟨Hst, Htok, Hu⟩
+  imodintro
+  iframe Hst Htok Hu Hpr
+
+end Perennial.EtcdGrove.etcd_dist.Skel
