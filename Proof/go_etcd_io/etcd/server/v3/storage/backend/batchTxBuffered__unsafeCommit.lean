@@ -290,7 +290,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     iunfold obsInX
     iframe HW HPk Ho
   have hA := armStep_of_obsIn γ P W Pk γ.db.ns _ st'.S nc (hF.trans bupd_intro)
-  -- (K-17, K-18; B1) the certificate input: nothing in plain mode; else the frame's split (`certK`'s left)
+  -- (K-17, K-18; B1) the certificate input: nothing in plain mode; else the frame's split (`certK`)
   ihave Hcert : cmtCertR γ P W Pkh Pr iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
       (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) st'.C st'.S md Hk $$ []
   · cases md with
@@ -298,7 +298,6 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     | crash i0 KB IC Out gic gout γt hh hKBt =>
       simp only [cmtCertR]
       unfold certKR
-      ileft
       iexists (dlR P st'.dl), iprop(Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')
       isplitr
       · ipureintro
@@ -312,7 +311,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       (fun f w h => fkOkRvG_empty (C := st'.S) (W64 0)
         (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inl rfl) f w h)))
       (okRvOf_commitE (st := st') (Or.inl rfl) (W64 0))
-      $$ Hfkh with ⟨Hfkh, #HfkS⟩
+      (hkRdV_empty P st'.S) $$ Hfkh with ⟨Hfkh, #HfkS⟩
     icases obsInX_of_lock γ P W Pkh st' (if win then L' else Lb) Hdlc.2 $$ [$HW $HWR $Hv $Hhkd $Hfkh $HpreX]
       with ⟨HFo, HFr⟩
     ihave HF : iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
@@ -353,7 +352,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       icases fkHalf_rd γ P st' (st'.C, st'.R.reset)
         (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.C) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inr rfl) f w h))
         (okRvOf_commit (st := st') (Or.inr rfl))
-        $$ Hfkh with ⟨Hfkh, #Hfkr⟩
+        (hkRdV_reset P st'.C st'.R) $$ Hfkh with ⟨Hfkh, #Hfkr⟩
       ihave Hupd := trkSide_updR γ P st' (commitSt st' st'.C st'.tx ⟨0, 0, 0, 0, false⟩) (st'.C, st'.R)
         (st'.C, st'.R.reset) false false Sc (fun n _ v => v = bktOf st.S n) Rr E hE Hsc.1 rfl rfl rfl
         (fun n hn hi _ => ⟨rfl, rvBkt_commit_idle Hs Htk Hbg.2.2.2.2.2.2.2.2.2.2.1 Hwf' (Or.inr ⟨HA.1, rfl⟩) hn hi⟩)
@@ -411,7 +410,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       icases fkHalf_rd γ P st' (st'.S, st'.R.reset)
         (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := tx') (cnt' := st'.cnt) (Or.inl rfl) f w h))
         (okRvOf_commit (st := st') (Or.inl rfl))
-        $$ Hfkh with ⟨Hfkh, #Hfkr⟩
+        (hkRdV_reset P st'.S st'.R) $$ Hfkh with ⟨Hfkh, #Hfkr⟩
       ihave Hupd := trkSide_updR γ P st' (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) (st'.C, st'.R)
         (st'.S, st'.R.reset) false false Sc (fun n _ v => v = bktOf st.S n) Rr E hE Hsc.1 rfl rfl rfl
         (fun n hn hi _ => ⟨rfl, rvBkt_commit_idle Hs Htk Hbg.2.2.2.2.2.2.2.2.2.2.1 Hwf' (Or.inl rfl) hn hi⟩)
@@ -452,7 +451,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       (fun f w h => fkOkRvG_empty (C := st'.S) (W64 0)
         (fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := st'.tx) (cnt' := st'.cnt) (Or.inl rfl) f w h)))
       (okRvOf_commitE (st := st') (Or.inl rfl) (W64 0))
-      $$ Hfkh with ⟨Hfkh, #HfkS⟩
+      (hkRdV_empty P st'.S) $$ Hfkh with ⟨Hfkh, #HfkS⟩
     icases obsInX_of_lock γ P W Pkh st' (if win then L' else Lb) Hdlc.2 $$ [$HW $HWR $Hv $Hhkd $Hfkh $HpreX]
       with ⟨HFo, HFr⟩
     ihave HF : iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
@@ -484,7 +483,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     icases fkHalf_rd γ P st' (st'.S, st'.R.reset)
       (fun f w h => fkOkRvG_of (fkOkG_commit (C' := st'.S) (tx' := tx') (cnt' := st'.cnt) (Or.inl rfl) f w h))
       (okRvOf_commit (st := st') (Or.inl rfl))
-      $$ Hfkh with ⟨Hfkh, #Hfkr⟩
+      (hkRdV_reset P st'.S st'.R) $$ Hfkh with ⟨Hfkh, #Hfkr⟩
     ihave Hupd := trkSide_updR γ P st' (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) (st'.C, st'.R)
       (st'.S, st'.R.reset) false false Sc (fun n _ v => v = bktOf st.S n) Rr E hE Hsc.1 rfl rfl rfl
       (fun n hn hi _ => ⟨rfl, rvBkt_commit_idle Hs Htk Hbg.2.2.2.2.2.2.2.2.2.2.1 Hwf' (Or.inl rfl) hn hi⟩)

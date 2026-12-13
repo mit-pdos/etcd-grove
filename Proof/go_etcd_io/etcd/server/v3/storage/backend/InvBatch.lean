@@ -337,13 +337,23 @@ theorem fkHalf_mono (γ : BNames) (P : BParams) {st st' : BSess}
 /-- A reader's lower bounds of the flags, for a state `rv` of which the batch lock's state gives what
 they say (a write-back's or a commit's new readers' state). -/
 theorem fkHalf_rd (γ : BNames) (P : BParams) (st : BSess) (rv : RView)
-    (h : ∀ f g, fkOkG P f g st → fkOkRvG P f g rv) (hO : ∀ f g, okOkG P f g st → okOkRvG P f g rv) :
+    (h : ∀ f g, fkOkG P f g st → fkOkRvG P f g rv) (hO : ∀ f g, okOkG P f g st → okOkRvG P f g rv)
+    (hH : hkRdV P rv) :
     fkHalf (GF := GF) γ P st ⊢ fkHalf γ P st ∗ fkRd γ P rv := by
   unfold fkHalf fkRd
   iintro ⟨H1, H2⟩
   icases fkHalfF_rd γ P st rv h $$ H1 with ⟨H1, #Hr1⟩
   icases okHalf_rd γ P st rv hO $$ H2 with ⟨H2, #Hr2⟩
   iframe H1 H2 Hr1 Hr2
+  ipureintro; exact hH
+
+/-- (I-B, D67) A reader's state after a commit (the read buffer reset) sees the committed data on the hook keys. -/
+theorem hkRdV_reset (P : BParams) (C : Data) (R : RBuf) : hkRdV P (C, R.reset) := by
+  intro n k _ _; rw [vOf_resetC]
+
+/-- (I-B, D67) A reader's state over an empty read buffer sees the committed data. -/
+theorem hkRdV_empty (P : BParams) (C : Data) : hkRdV P (C, ⟨∅, W64 0⟩) := by
+  intro n k _ _; rw [vOf_emptyR]
 
 /-- `fkHalfF_put` with the open-value keys' flag (`okHalf_put`). -/
 theorem fkHalf_put (γ : BNames) (P : BParams) {st st' : BSess} (n k : GoString)
