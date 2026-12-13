@@ -52703,3 +52703,24 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   premise `L.goose_go_local_context = lctx` (as `walOpen`'s statement, `FacadeImage`); `fresh_handoverAt` takes the same
   premise, which the core discharges by `rfl` (`⟨fl, lctx, …⟩`), and passes it on. Weaker spec (one more premise), at
   the one call it already held at.
+
+## 2026-12-13 — WI-2 (c) owner arm (O): the restart store carries its base certificate and the certificates of the records after `Hs0` (branch `z4-t1-torn/2026-12-13`; WAL lead 21 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `real/WalKeepR.lean`'s `storePreR` (gains `sd`; `storeRaftR`/`storeRaftRL` pass theirs), and
+  `real/WalCatchUpAppend.lean`'s `storeR_appendAU` (gains `□ walOpCert cl sd o` from its caller).
+- **Defect:** the pre-handoff crash at the open handle (`ownerCrash`) must give the next generation the record of the
+  history `H` it wrote (`walPreCertsAt` at `walSrvHist H0 = H`); the store holds no certificate of `H`'s base read nor of
+  catch-up's `SaveSnapshot` record (lead 16's finding; lead 20, #92 7676254977, plan (O)).
+- **Change:** new conjunct `storeCertsR cl sd Hs0 H := walSnapCert cl σ0 ∗ walSnapDur sd σ0 ∗ walHistCerts cl sd (H.drop
+  Hs0.length)`, `σ0 = (walRead Hs0).getD walFresh` (persistent; the same in every phase: at rest `H.drop |Hs0|` is `[]` or
+  the drop record, whose certificate is `True`). The base is at `|Hs0|`, the actual read at rest, so it serves both codex-1's
+  weaker scan record (#92 7676286195: single read at the base, `walDangQF` there) and a `CertBaseK` base at catch-up's
+  clean read (`Hl = Hs0` or `walRestartHist Hs0`, same read). Producers: allocation (`walSnapCert` from `wal.crashImageR`,
+  `walSnapDur` from `storeCertR`'s `SDK sd` of the read's base, positive by `SnapPos`); `storeR_appendAU` appends
+  `walOpCert o` (`walHistCerts_snoc`): `True` for C12's two `Save`s, and for `restart_snap` from `cu.snap.law`'s
+  `snapshotValid` and `□ R.SD … idx` (lead 18's carry, 7676099751: idx above the old commit, so positive, so `□ sd idx`).
+- **Polarity:** untrusted (an intermediate store invariant and a store lemma's precondition). No axiom, trusted model or
+  final statement.
+- **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
+  `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
+  precondition (`restart/Ops.lean`). Not yet compiled.
