@@ -52779,3 +52779,21 @@ first is pre-Create. The batch lock must preserve the fact at the actual data th
 * Only untrusted intermediate specs and proofs change. No change to the Go model, trusted
   assumptions or final theorem. Scratch checks at ff485b0baf6 include both real save paths,
   configuration writes, the writer certificate and release to ordinary `isBackendS`.
+
+## I-L. The installed writer's stored-index window (2026-12-13, zeldovich-codex-1, before the edit)
+
+- The snapshot commit and merged sender must run with the same raw-map predicate as the installed
+  apply loop. Carry the predicate alongside the selected link through the batch caller, component,
+  snapshot, and entry contracts. The original instances use True.
+- At the hook, retain the backend's actual certificate Hk existentially with isBackendS at the
+  chosen predicate. The persistent operation for a frozen writer certifies the saved data while
+  returning the frozen view and the exact raw-map predicate. The hook's final confState put keeps
+  Hk. The ordinary backend derives this operation at True. The installed writer derives it from
+  lkCertW_writer, the live link and the opener's two certificate wands. No additional linear state.
+- UnsafeSave preserves rbData. Before giving the batch lock back, use freezeY to reopen consFrozen
+  and certify that very view at the frozen index. Build commitReq and commitReqD from the backend's
+  actual batchTx and hooks fields. The backend's commit invariant remains at its actual predicate.
+- Paired VM scratch FreezePair (q10), after 2293fe474fd and testing the Pb binder of b2238f86c04,
+  checks the original openSeedHk, the general Hk producer and both request consumers with core
+  axioms. This does not produce a raft-term certificate from metaRkOk. No changes to the trusted
+  model, axiom contracts, final theorem, or snapshot observation type.
