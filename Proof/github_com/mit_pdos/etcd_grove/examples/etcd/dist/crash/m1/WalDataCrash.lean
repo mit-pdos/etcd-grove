@@ -186,7 +186,8 @@ theorem walData_crashR (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
 
 /-- **The stores' crash with the WAL lent** (`FreshSpecs`' crash after `StartNode`'s lend, the WAL's part of arm `B` of
 raft's lender; the hSC lead's crashRS contract and credit decision (ii) of 2026-12-11): the WAL lent core
-(`walU_lentCore`, one credit: its one open of raft's durability also gives raft's initial state) then the data core
+(`walU_lentCore`, one credit: its one open of raft's durability also gives raft's initial state; the durability's kit
+is the store's deposit, ledger W45 Addendum 11) then the data core
 (two): the WAL survives as `made md [] 0`, raft at its initial state. Three credits: exactly what the cores use. -/
 theorem walData_crashL (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
@@ -194,9 +195,7 @@ theorem walData_crashL (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     (νk : WalNamesK GF) (h : WalH GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI := srvStor (GF := GF) γ;
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ dataInvU c (img L) γd -∗ WalU.preW γw -∗ PreDU L γd -∗ WalU.walLentR ℓ γw h -∗ rnDurInvK γ id νk h -∗
-      token (GF := GF) νk.tk -∗ token (GF := GF) νk.ν.stop -∗
-      ghostVar (GF := GF) νk.ν.view (1 : Qp).half (rnViewK0, true) -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ dataInvU c (img L) γd -∗ WalU.preW γw -∗ PreDU L γd -∗ WalU.walLentR ℓ γw h νk -∗ rnDurInvK γ id νk h -∗
       dataAbsU γd q dd -∗ £ 3 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
@@ -206,7 +205,7 @@ theorem walData_crashL (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
         raftState γ.cl id RaftState.init := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γ
-  iintro #Himg #Hdi Hpw Hpd Hlr #Hd Htk Hst Hv Hda Hlc #Hcr Hrest Hic #Hos
+  iintro #Himg #Hdi Hpw Hpd Hlr #Hd Hda Hlc #Hcr Hrest Hic #Hos
   ihave ⟨#Hdi, %R, #Hsh, %hdf⟩ : iprop(dataInvU c (img L) γd ∗ ∃ R : Roots, Fs.osSharedInv (L := atCtx L) R ∗
       ⌜DirFits c.dd⌝) $$ [Hdi]
   · iframe Hdi
@@ -222,7 +221,7 @@ theorem walData_crashL (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
   ihave Hlc : £ (1 + 2) $$ Hlc
   icases lc_split.1 $$ Hlc with ⟨Hl1, Hlc⟩
   imod WalU.walU_lentCore L L' ℓ etcdCQ (fun st st' h => h.2) V' R γw γ id νk h
-      $$ Hpw Hlr Hd Htk Hst Hv Hl1 Hcr Hos Hsh Hrest with ⟨Hrs, %md, Hwr, Hin⟩
+      $$ Hpw Hlr Hd Hl1 Hcr Hos Hsh Hrest with ⟨Hrs, %md, Hwr, Hin⟩
   imod hcore etcdCQ (fun st st' h => h.1) L L' V' c img γd q dd R hfs hdf $$ Himg Hdi Hpd Hda Hlc Hcr [Hin] Hic
     with ⟨%d', %hdc, Hdr⟩
   · iunfold WalU.dataIn at Hin
