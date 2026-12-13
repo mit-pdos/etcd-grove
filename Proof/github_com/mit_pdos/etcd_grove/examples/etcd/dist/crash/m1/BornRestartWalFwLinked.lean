@@ -71,7 +71,8 @@ module docstring): from the restart store's scan, the code handle back, and on s
 store's valid pairs (or its torn record), the newest pair's certificate `R.SD` (the realization's `SDK srvSnapSd`)
 or, torn, its bound by the opened backend's index, by `restartTornScan.law`. -/
 theorem restart_wal_vse (hc : (member c d bl i a).cfgOk cfg) (hT : restartTornScan.law c d bl i L) :
-    walR.ValidSnapshotEntries.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg) cfg := by
+    walR.ValidSnapshotEntries.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg) cfg
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; snapSaved (memberDataNU c d bl i).γsd) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γw γd γf m
@@ -138,6 +139,7 @@ theorem restart_wal_vse (hc : (member c d bl i a).cfgOk cfg) (hT : restartTornSc
   isplitr
   · imodintro
     iexact Htr
+  ileft
   ipureintro
   rw [← hm]
   exact hle
