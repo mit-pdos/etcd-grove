@@ -47459,3 +47459,9 @@ claiming a new base until Save. The physical cursor reads its history
 and keeps a synced prefix, allowing the unsynced Save post. Use the
 existing split, made and raftView proofs. The separate method specs
 must be proved at that family. No abstract provider or model changes.
+
+## W06 C12 length evidence before Sync, #92 7664627008 A
+
+I-W, I-CU. While the raw synced mark lags the current raw end, retain
+the WAL length evidence from Save for WAL.Sync.spec. A synchronized
+open or reopened handle needs no extra length evidence.
