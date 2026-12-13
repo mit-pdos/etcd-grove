@@ -4,6 +4,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ThmAImageLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalExtra
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepROps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepRVse
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeAlloc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornOpen
@@ -58,11 +59,11 @@ theorem image_gen (L L' : GooseLocalGS etcdDistGF) :
 /-- I-S. Compare exactly what the integrated skelP projection records. -/
 def sameImage (D D' : backend.Data) : Prop := dataOf D = dataOf D'
 
-/-- I-W. walCodeRC takes the WAL incarnation, hidden from the public row. -/
+/-- I-W, I-S. Keep the pre-crash receipts at the exact area and incarnation read by the snapshot scan. -/
 def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ n : Nat, WalKeepR.walCodeRC (memberWalLoc (memberNameD d i)) γw
-    (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) n)
+  WalKeepR.walScanCodeR (memberWalLoc (memberNameD d i))
+    (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) γw
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
