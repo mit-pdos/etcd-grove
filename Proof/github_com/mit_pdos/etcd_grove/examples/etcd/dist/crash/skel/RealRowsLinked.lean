@@ -448,7 +448,7 @@ theorem hyps (Hd : d.WellFormed)
     (hns : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
-        (fun _ => iprop(True)) (a.seams L γw γd γf).Pr
+        (a.seams L γw γd γf).Sd (a.seams L γw γd γf).Pr
         (a.seams L γw γd γf).Qo)
     (himg : imgRestart.law (member c d bl i a) a.seams c d i)
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)

@@ -146,7 +146,7 @@ theorem W61_lawSeam :
     ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
-        (fun _ => iprop(True)) ((inputs π bl c d i).seams L γw γd γf).Pr ((inputs π bl c d i).seams L γw γd γf).Qo := by sorry
+        ((inputs π bl c d i).seams L γw γd γf).Sd ((inputs π bl c d i).seams L γw γd γf).Pr ((inputs π bl c d i).seams L γw γd γf).Qo := by sorry
 
 /-- W06. Establish the restart walk at the chosen seams. -/
 theorem W06_walk :

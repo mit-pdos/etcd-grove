@@ -12,8 +12,8 @@ I-B, I-S, I-CU):
 * `restartFactsLaw` (`Hfacts`), run on `bootstrap`'s extra post, gives raft's state facts (`wal.stopImage`, the seed
   facts, `committedAtTerm`), raft's restart input `K.Pr`, the snapshot directory and counter, the install's ticket and
   the stop's directory row `K.RD`;
-* raft's node: `NodeStartSpecRK γ id (fun _ => True) K.Pr K.Qo` (`specRCore`'s premise at its own seam, member-start
-  lead 19; at the trivial snapshot hook, lead 21): the plain
+* raft's node: `NodeStartSpecRK γ id K.Sd K.Pr K.Qo` (`specRCore`'s premise at its own seam, member-start
+  lead 19; at the seam's snapshot hook, lead 22, which is also the node's own-snapshot evidence `sdo`): the plain
   restart's post, with `K.Qo`;
 * the backend: `boot_storageRM … (some i0)`, the error paths' close at the tag (`bootstrappedServer.Close.specTag`);
 * the post: `srvBuiltRCL (some (K.modeAt s γrn.commit0))` (the snapshot rows `srvSnapOwnL`, the loop's WAL share `rnWalTokLK`),
@@ -513,11 +513,11 @@ theorem NewServer.wp_proofRCore
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, -⟩
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
-  -- (member-start lead 21) raft's node at the trivial snapshot hook (`specRCore`'s premise); the hook's evidence, if any,
-  -- is the prover's, in the seam's `KL.Pr`
+  -- (member-start lead 22) raft's node at the seam's snapshot hook `KL.Sd` (`specRCore`'s premise), the server's own
+  -- snapshot evidence the same hook (the start mode's `Own`); the hook's evidence is the prover's, in the seam's `KL.Pr`
   wp_apply (hNS (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
-      σ cs S (Membership.simple γ.cfg) A γ.boot.length (fun _ => iprop(True)))
+      σ cs S (Membership.simple γ.cfg) A γ.boot.length KL.Sd)
     $$ [Hbv Hc Hrest Hpeers Hpr]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
       Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwapp, HQo⟩
@@ -1401,7 +1401,7 @@ theorem NewServer.wp_proofRCore
   -- (2026-11-03, R2b-1 stages 5-6) the shares: the apply side's with its token and the
   -- durability invariant, the loop's with the stop's claim, the metadata and the purge's right
   -- (wal-link L3) with the storage's contract and a reader token each (`NewStorage`'s)
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half $$ [Hwth Hwapp Hrd2]
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd $$ [Hwth Hwapp Hrd2]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
     iunfold rnWalTokA
@@ -1415,9 +1415,9 @@ theorem NewServer.wp_proofRCore
     rw [Hsteq']
     iframe Hrd2 Hsws
     iframe Hwapp Hdur Hbcw
-    -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
+    -- (d6 (3b) step 2; member-start lead 22) the own snapshot's evidence is the WAL's hook, both the seam's `KL.Sd`
     isplitr
-    · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
+    · rw [Hrnsd, Hrnsdo]; iintro !> %j Hj; iexact Hj
     ipureintro; exact Hrnsdo
   -- (P-NSR) the loop's share without the stop's token (`rnWalTokLK`): the token is the lender's
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwmeta Hwpurge Hrd1]
@@ -2509,7 +2509,7 @@ theorem NewServer.wp_proofRCore
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
-  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = (fun _ => iprop(True)) from rfl]
+  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = KL.Sd from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI

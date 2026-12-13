@@ -65,7 +65,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 - `TkS s c0`: the mode's ticket at the server `s` and raft's restart commit `c0` (ledger 2026-12-12 (a) change 1:
   the start mode indexed by `(s, c0)`, `modeAt`; at the member the data store's `srvLiveTkS s S c0`; I-B, I-S), which
   `NewServer` binds `Tk` to once `s` exists (`bind.law`);
-- `Qs i0 h`: what `restartFactsLaw` leaves, in the post. -/
+- `Qs i0 h`: what `restartFactsLaw` leaves, in the post;
+- `Sd`: (I-S, I-W; member-start lead 22) the seam's WAL durability snapshot hook (`NodeStartSpecRK`'s `sdK`; at the
+  member the data store's `bkImage.srvSnapSd γsd γf`), which the node's own snapshots convert to (`rnWalTokA`'s
+  `γ.sdo`) and the start mode's local `SaveSnap` evidence is (`modeAt`'s `Own`). -/
 structure RestartSeam (GF : BundledGFunctors) where
   Pb : IProp GF
   Qb : Fs.Ino → WalH GF → StorContents → WalHist → w64 → List EntryModel → backend.Data → IProp GF
@@ -78,6 +81,7 @@ structure RestartSeam (GF : BundledGFunctors) where
   Mem : Loc → ReadNames → w64 → Nat → Prop
   Rm : w64 → IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
+  Sd : w64 → IProp GF
 
 /-- **The member's restart seams** (I-W, I-B, I-R): one per generation `L` and the stores' names `γw γd γf` that
 `codeImg` binds (the WAL keep's, the data store's, its floor), since the start mode's rows are the data store's at its
@@ -87,9 +91,10 @@ abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
 
 /-- The crash-aware start mode of a restart's post at the server `s` and raft's restart commit `c0` (`srvBuiltRCL`,
 `srvStop.keepL`; I-B, I-S; ledger 2026-12-12 (a) change 1): the seam's rows, the ticket `TkS s c0`, the member's
-guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them). -/
+guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them),
+and the local `SaveSnap` evidence the seam's snapshot hook `K.Sd` (member-start lead 22; I-S, I-W). -/
 def RestartSeam.modeAt (K : RestartSeam GF) (s : Loc) (c0 : Nat) : SrvLent GF :=
-  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, fun _ => iprop(True)⟩
+  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd⟩
 
 /-- **The ticket's bind at the server** (I-B, I-S; ledger 2026-12-12 (a) change 1, the coordinator's "law turning the
 pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `s` with its data directory field at
