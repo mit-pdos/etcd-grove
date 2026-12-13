@@ -415,6 +415,37 @@ theorem memberNames_alloc (ids : List w64) (hnd : ids.Nodup) :
     simp only [lsPad, auPad, hy, ite_true]
     exact .rfl)) $$ Hs
 
+/-- (I-S; WAL lead 50) **The members' floor registries**: an empty registry authority per member id (`ClusterNames.fr`,
+`memberShareD`'s last conjunct). -/
+theorem floorRegs_alloc (ids : List w64) (hnd : ids.Nodup) :
+    ⊢ |==> ∃ fr : w64 → GName, [∗list] id ∈ ids, ghostMapAuth (GF := GF) (fr id) 1 (∅ : GMap GName Unit) := by
+  induction ids with
+  | nil =>
+    istart
+    imodintro
+    iexists (fun _ => default)
+    iempintro
+  | cons p ps ih =>
+    istart
+    imod (ih (List.nodup_cons.1 hnd).2) with ⟨%fr, Hs⟩
+    imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := Unit) with ⟨%g₀, Hg₀⟩
+    imodintro
+    obtain ⟨hp, -⟩ := List.nodup_cons.1 hnd
+    iexists (fun id => if id = p then g₀ else fr id)
+    iapply BigSepL.bigSepL_cons.2
+    simp only [ite_true]
+    iframe Hg₀
+    iapply (BigSepL.bigSepL_mono (fun {k x} hk => by
+      have hx : x ≠ p := fun e => hp (e ▸ List.mem_of_getElem? hk)
+      simp only [if_neg hx]; exact BI.entails_refl)) $$ Hs
+
+theorem floorRegs_members (c : ClusterNames) (d : Deployment) :
+    ([∗list] id ∈ d.ids, ghostMapAuth (GF := GF) (c.fr id) 1 (∅ : GMap GName Unit)) ⊢
+      [∗list] m ∈ d.members, ghostMapAuth (GF := GF) (c.fr (memberId (go!"http://" ++ m.peer) d.token)) 1
+        (∅ : GMap GName Unit) := by
+  rw [show d.ids = d.members.map (fun m => memberId (go!"http://" ++ m.peer) d.token) from rfl,
+    BigSepL.bigSepL_map] <;> exact .rfl
+
 theorem names_members (c : ClusterNames) (d : Deployment) :
     ([∗list] id ∈ d.ids, memberNamesShare (GF := GF) (c.ls id) (c.au id)) ⊢
       [∗list] m ∈ d.members, memberNamesShare (GF := GF) (c.ls (memberId (go!"http://" ++ m.peer) d.token))
@@ -432,10 +463,12 @@ theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterName
       ([∗list] id ∈ d.ids, memberSliceOf (GF := GF) c d.ids (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) id) -∗
       clientSvcFacts (GF := GF) (cmsD d) (c.view d.cfg.auth) -∗
       ([∗list] id ∈ d.ids, memberNamesShare (GF := GF) (c.ls id) (c.au id)) -∗
+      ([∗list] id ∈ d.ids, ghostMapAuth (GF := GF) (c.fr id) 1 (∅ : GMap GName Unit)) -∗
       [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
-  iintro #Hcf #Hpf Hsl #Hcs Hnm
+  iintro #Hcf #Hpf Hsl #Hcs Hnm Hfr
   ihave Hsl := slices_members c d (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) $$ Hsl
   ihave Hnm := names_members c d $$ Hnm
+  ihave Hfr := floorRegs_members c d $$ Hfr
   ihave #Hcs' := clientSvc_members d (c.view d.cfg.auth) $$ Hcs
   ihave Hb : [∗list] m ∈ d.members,
       (memberSliceOf (GF := GF) c d.ids (distPs d) (distCtxs d) (LogEntry.toEntries boot 0)
@@ -449,10 +482,14 @@ theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterName
   · isplitl [Hb]
     · iexact Hb
     · iexact Hnm
+  ihave Hb := BigSepL.bigSepL_sep_eqv.2 $$ [Hb Hfr]
+  · isplitl [Hb]
+    · iexact Hb
+    · iexact Hfr
   iapply (BigSepL.bigSepL_impl (Ψ := fun k _ => memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot k)) $$ Hb
   imodintro
   iintro %k %m %hk Hx
-  icases Hx with ⟨⟨Hs, #Ha⟩, Hn⟩
+  icases Hx with ⟨⟨⟨Hs, #Ha⟩, Hn⟩, Hfr⟩
   obtain ⟨hid, hcl⟩ := members_getD_ids d k m hk
   iunfold memberShareD
   rw [hid, hcl]
@@ -460,7 +497,7 @@ theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterName
   isplitr
   · ipureintro
     exact ⟨Hok, Hcmp, Hinj⟩
-  iframe Hs Hn
+  iframe Hs Hn Hfr
   iframe #
 
 /-- Forget the auth-on arm of a two-mode resource. -/
@@ -539,12 +576,13 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
       lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide)) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
+  imod (floorRegs_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%fr, Hfr⟩
   imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
-  imod (clientsAt_start (ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ d.cfg.auth)
+  imod (clientsAt_start (ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr, fr⟩ d.cfg.auth)
       (cmsD d))
     $$ Hreg Hc with #Hcs
   imodintro
-  iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩
+  iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr, fr⟩
   isplitr
   · ipureintro; exact Hclk
   isplitr
@@ -562,7 +600,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   icases Hnm with ⟨Hnm, #Hsl8⟩
   isplitr
   · iexact Hsl8
-  have Hok : ClusterOk ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ (distPs d) boot lm cret
+  have Hok : ClusterOk ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr, fr⟩ (distPs d) boot lm cret
       d.ids d.cfg.auth := by
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
     exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
@@ -572,8 +610,8 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   · isplitl [Hsl]
     · iexact Hsl
     · iexact Hspr
-  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hok Hcmp
-    Hinj) $$ Hf Hpf Hsl Hcs Hnm
+  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr, fr⟩ lm cret Hok Hcmp
+    Hinj) $$ Hf Hpf Hsl Hcs Hnm Hfr
 
 /-- **The cluster's start** (`clusterStartDCK`'s, see its docstring, at clock name `0`). (#90 pg26, S7a) Not in the
 revocable mode, which needs the clock tie's mirror (`leasetiming.clusterStartDC_tie`, the revocable starts'). -/

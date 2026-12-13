@@ -347,7 +347,8 @@ start's per-member ghost parts go to the data directory's first at-rest represen
 (the data helper's, the empty data directory on the machine), the member's request-id prefix token (`idPfxTok`,
 `idutil/Defs.lean:569`; its invariant `idPfxInv` rides `RestD` across crashes, R1) and the snapshot directory's empty
 receipts' authority at the member's `snapLoc` (the start's `memberSlice`, `etcdstart/AllocN.lean:253`), the data
-directory at rest at `DA.fresh`. The facade helper's proof of `first` applies it to the start's share; the data helper
+directory at rest at `DA.fresh`; (I-S; WAL lead 50) and the member's floor registry's empty authority (`c.fr id`,
+`memberShareD`'s), which the first rest registers its floor in. The facade helper's proof of `first` applies it to the start's share; the data helper
 proves it. Not a field of `FreshSpecs`. -/
 abbrev facade_restFirst.law (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) : Prop :=
@@ -355,7 +356,8 @@ abbrev facade_restFirst.law (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deploy
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ RD0 L -∗ idPfxTok (memberClD c d bl).gen (idPfxOf (W16 (uint.Z (memberIdD d i)))) -∗
       (∃ γsd : GName, ⌜(memberClD c d bl).γ.snapLoc (memberIdD d i) = some γsd⌝ ∗
-        ghostMapAuth γsd 1 (∅ : GMap w64 Unit)) ={⊤}=∗
+        ghostMapAuth γsd 1 (∅ : GMap w64 Unit)) -∗
+      ghostMapAuth (c.fr (memberIdD d i)) 1 (∅ : GMap GName Unit) ={⊤}=∗
       R.RestD (atCtx L) .none DA.fresh)
 
 end hyps

@@ -109,7 +109,7 @@ theorem initialDirectory :
       c d bl i (RD0U (memberDataNU c d bl i)) := by
   intro L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro H0 Ht ⟨%γsd, %he, Ha⟩
+  iintro H0 Ht ⟨%γsd, %he, Ha⟩ -
   have hs : (memberDataNU c d bl i).γsd = γsd := by
     simp only [memberDataNU, he, Option.getD_some]
   subst γsd
