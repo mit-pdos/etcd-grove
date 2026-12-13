@@ -387,6 +387,7 @@ theorem bornRep_focusO {T : Type} (c : DataNU) (eqD : backend.Data → backend.D
   iexists (BornPh.rest v (p' t) k)
   iframe Hv'
   isimp only [BornPh.run, BornPh.inst]
+  isimp only [BornPh.inst] at Htr
   iframe Htr
   isimp only [dataBodyB]
   iframe Hc Hw
@@ -476,6 +477,7 @@ theorem bornRep_closeU (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   iexists (BornPh.rest v p' k')
   iframe Hv'
   isimp only [BornPh.run, BornPh.inst]
+  isimp only [BornPh.inst] at Htr
   iframe Htr
   isimp only [dataBodyB]
   iframe Hc Hw
