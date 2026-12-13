@@ -174,7 +174,8 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc : GName) (p : Option Nat)
     (odb : Option backend.Data) (D : backend.Data) (γB : BNames) (hs : NamesH)
-    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) (hi : hs.cur !! go!"db" = some (.file i)) :
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) (hi : hs.cur !! go!"db" = some (.file i))
+    (hpre : bkPreImageU D) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb) -∗
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ runHBAt c L γf g.γb (γo, i, p, γc) γB -∗ £ 1 -∗
@@ -182,7 +183,7 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
       (nameCrash (hG := ⟨G, atCtxD L⟩) hs js go!"db" (durNamed i) ∨ ⌜odb ≠ none⌝) -∗ |NC={⊤}=>
       (osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ ghostVar g.γpv (1 : Qp).half (p, some D) ∗
        monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
-       Robust.dataPinK g.γK (γo, i, p, γc) ∗ ∃ u, ghostVar g.γv (1 : Qp).half (BornPh.run u (γo, i, p, γc))) := by
+       Robust.dataPinK g.γK (γo, i, p, γc) ∗ ghostVar g.γv (1 : Qp).half (BornPh.run (uint.nat (metaIdx D)) (γo, i, p, γc))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs Hv Hpv #Hrun Hlc Hcode Hdur Hnc
   iunfold dataStoreB at Hs
@@ -206,7 +207,7 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   icases Hb with ⟨%hpr, %R, %jd, %jm, %js0, %i0, %hd, %hm, %hs0, %D0, %M, %E, %γo0, %γc0, %nl,
     %hf, #HpR, #Hpins, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, -, Htok, Hc1, Hc2, Hc3,
     #Hfl, Hraw, Hfr, Hroot⟩
-  obtain ⟨hR, hown, hpend, hdb, hi0, hmap, ejs, eo, ec⟩ := hf
+  obtain ⟨hR, hown, hpend, hdb, hi0, hmap, ejs, eo, ec, -, hn1⟩ := hf
   subst js0; subst γo0; subst γc0
   ihave %eh := osNames_agree (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) hs0 hs $$ Hdbn Hcode
   subst hs0
@@ -219,18 +220,18 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   ihave #Hsn := sync_saved c L g d eqD M E htrans hmap $$ Hpins Hsaved
   imod sync_register (G := G) c img L g γf WLb R M E (γo, i, d.prov, γc) γB
     $$ Hhand HpR Hpins Hrun Hlc Hraw with ⟨#Hpk, #Hdir, %γk, %γl, %γh, #Hps, Htk⟩
-  iunfold floorRowB at Hfr
-  icases Hfr with ⟨%f, Ha, #Hcap⟩
+  have eD : D0 = D := Option.some.inj (hdb.symm.trans hD.symm)
+  subst D0
   icases (osNames_halvesB L jm (.except [go!"snap"]) hm).1 $$ Hcm with ⟨Hcm, Hcm'⟩
-  imod ghostVar_update_halves (BornPh.run f (γo, i, d.prov, γc)) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
-  imod Hclose $$ [Hd Hl1 Hl2 Hpv' Hrec Hn Hpf Hv' Htr Hcd Htd Hcm Hcm' Htm Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Ha Hroot] with -
+  imod ghostVar_update_halves (BornPh.run (uint.nat (metaIdx D)) (γo, i, d.prov, γc)) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod Hclose $$ [Hd Hl1 Hl2 Hpv' Hrec Hn Hpf Hv' Htr Hcd Htd Hcm Hcm' Htm Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Hfr Hroot] with -
   · inext
     iunfold dataRepB
     iexists d
     iframe Hd Hl1 Hl2 Hpv' Hrec
     iexists n
     iframe Hn Hpf
-    iexists (BornPh.run f (γo, i, d.prov, γc))
+    iexists (BornPh.run (uint.nat (metaIdx D)) (γo, i, d.prov, γc))
     iframe Hv'
     isimp only [BornPh.run, BornPh.inst]
     iframe Htr
@@ -240,14 +241,10 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
     isimp only [runMemberRest, lendBB]
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hroot
-    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial⟩
-    iunfold floorCeilB
-    iexists f
-    iframe Ha Hcap
-    ipureintro; exact Nat.le_refl _
+    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, fun h => hn1 h hpre⟩
+    iexact Hfr
   imodintro
   iframe Hnc Hcode Hpv Hfloor Hdir Hpk
-  iexists f
   iexact Hv
 
 /-- I-F. Normalize the two return paths without discarding the code's path share. -/
@@ -285,7 +282,7 @@ theorem bornROpen_runName (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc : GName) (p : Option Nat)
     (odb : Option backend.Data) (D : backend.Data) (γB : BNames) (sd : GoString)
-    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) :
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) (hpre : bkPreImageU D) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb) -∗
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ runHBAt c L γf g.γb (γo, i, p, γc) γB -∗ £ 1 -∗
@@ -293,7 +290,7 @@ theorem bornROpen_runName (c : DataNU) (img : GooseLocalGS GF → w64 → backen
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
       (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗ ghostVar g.γpv (1 : Qp).half (p, some D) ∗
        monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
-       Robust.dataPinK g.γK (γo, i, p, γc) ∗ ∃ u, ghostVar g.γv (1 : Qp).half (BornPh.run u (γo, i, p, γc))) := by
+       Robust.dataPinK g.γK (γo, i, p, γc) ∗ ghostVar g.γv (1 : Qp).half (BornPh.run (uint.nat (metaIdx D)) (γo, i, p, γc))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs Hv Hpv #Hrun Hlc Hname Hnc
   ihave #Hs' := Hs
@@ -305,7 +302,7 @@ theorem bornROpen_runName (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   icases sync_name sd L js i odb $$ Hname with ⟨%hs, %hi, Hn, Hdur, Hback⟩
-  imod bornROpen_run c img eqD L g γd γf WLb js i γo γc p odb D γB hs htrans hi
+  imod bornROpen_run c img eqD L g γd γf WLb js i γo γc p odb D γB hs htrans hi hpre
     $$ Hs Hv Hpv Hrun Hlc Hn Hdur Hnc with ⟨Hnc, Hn, Hrest⟩
   imodintro
   iframe Hnc Hrest

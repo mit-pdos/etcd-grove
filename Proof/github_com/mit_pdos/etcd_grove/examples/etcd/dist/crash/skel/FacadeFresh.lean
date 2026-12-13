@@ -296,13 +296,14 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     ∀ (C : List R.K.P.Ent), R.K.armU C w dd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.U L γw -∗
+    (⊢ R.K.Clb C -∗ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.U L γw -∗
       (R.FD L).preFinU γd -∗ walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗
-      ∃ (w' : WalAbs) (d' : DA), ⌜walAbsCrash w w' ∧ dataCrashPU R.K dd d'⌝ ∗ R.RestW L' w' ∗ R.RestD L' w' d')
+      ∃ (w' : WalAbs) (d' : DA) (C' : List R.K.P.Ent),
+        R.K.Clb C' ∗ ⌜R.K.armU C' w' d'⌝ ∗ R.RestW L' w' ∗ R.RestD L' w' d')
   crashR : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (dd : DA)
       (C : List R.K.P.Ent) (A : List Nat),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
@@ -486,18 +487,18 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     imod memberInvU_crash R.K _ _ _ _ R.cl R.id γw γd γc γt γa $$ Hmi Ht Hcr Hl1
       with (⟨%w, %dd, %C, Hw, Hd, #HC, %hU, Hpf, Hr⟩ | ⟨%dd, %A, %C, Hd, #HC, %hM, Hwh, Hr⟩)
     · icases Hr with ⟨Hr, HU⟩
-      imod h.crashU L L' V' γw γd qQ w dd hL hL' C hU $$ Hwi Hdi HPw HPd HU Hpf Hw Hd Hl4 Hcr Hrest Hid Hos
-        with ⟨%w', %d', %hc, Hw', Hd'⟩
+      imod h.crashU L L' V' γw γd qQ w dd hL hL' C hU $$ HC Hwi Hdi HPw HPd HU Hpf Hw Hd Hl4 Hcr Hrest Hid Hos
+        with ⟨%w', %d', %C', #HC', %hU', Hw', Hd'⟩
       imod memberRaftU_crash R.cl R.id $$ Hcl Hcr Hr with ⟨Hrs, Hvac⟩
       imod h.protoIn L L' $$ Hrows Hrs Hvac with Hp
       imodintro
       iexists γm, MemberDur.fresh
       iframe Hp
       iunfold diskI
-      iexists w', d', C
-      iframe HC Hw' Hd'
+      iexists w', d', C'
+      iframe HC' Hw' Hd'
       ipureintro
-      exact diskFresh_of_armU R.K R.RecRel h.relFresh (h.ifCrashU C w w' dd d' hU hc.1 hc.2)
+      exact diskFresh_of_armU R.K R.RecRel h.relFresh hU'
     · ihave Hcases : |={⊤}=> ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA) (C' : List R.K.P.Ent),
           R.K.Clb C' ∗ ⌜R.K.armU C' (.made md [] 0) d'⌝ ∗
           R.RestW L' (.made md [] 0) ∗ R.RestD L' (.made md [] 0) d' ∗ raftState R.cl R.id RaftState.init ∗ nodeVacant R.cl R.id
@@ -620,9 +621,9 @@ payload in place of S2's boot-stage certificate) and the code's handle. It takes
 `backendHoU` (what G2's `serverRows` returns, the open token lent to `NewServer`'s core). `dataOpen`'s statement at a first start. -/
 abbrev ImgR.dataHandover.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γB : backend.BNames) (i0 : Fs.Ino),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
+    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
       ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ R.CodeDF L γd γf bk ∗ R.PinT L γf
 

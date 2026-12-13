@@ -118,8 +118,13 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       iframe Hbit Hpf3
       iexists BornPh.run u rp
       isimp only [dataBodyB] at Hbody
+      icases Hbody with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf, Hrest⟩, Hsn, Hfl⟩
       isimp only [dataBodyB]
-      iframe Hv2 Htr Hbody
+      iframe Hv2 Htr Hsn Hfl
+      isplitr; · ipureintro; exact hpr
+      iexists R, jd, jm, js, i0', hd, hm, hs, γt', γk, γl, γh, γc', nl
+      iframe Hrest
+      ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1, by decide⟩
     imodintro
     iframe Hv Ho Hnc HR Hcl
   · ihave #Hlb : monoNatLbOwn g.γb n $$ [Hbit]
@@ -206,14 +211,14 @@ its `dataStoreR_crash.spec` for every `(L', Q, V')`, `codeDFB`, and `walPinPend 
 theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset)
     (γd : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γB : backend.BNames) (i0 : Fs.Ino)
     (SD : GName → Nat → IProp GF)
     (hSD : ∀ γf j, SD γf j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hImg : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ isDataStoreOB c img eqD L γd -∗
-      backendHoB c img eqD L γd bk Lk Ir cfg -∗
+      backendHoB c img eqD L γd bk Lk Ir cfg γB i0 -∗
       PreDB L γd ={E}=∗
       ∃ (γf : GName) (DS tokD : IProp GF),
         ⌜Persistent DS ∧
@@ -230,7 +235,7 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro _ Hho Hpre
   iunfold backendHoB at Hho
-  icases Hho with ⟨%γf, %g, %x, %γB, %u, #Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hcl⟩
+  icases Hho with ⟨%γf, %g, %x, #Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hcl, -, -⟩
   iunfold PreDB at Hpre
   icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, Hwb⟩
   ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
@@ -248,7 +253,7 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iframe Htok Hpend
   isplitr [Hwb]
   · iunfold codeDFB
-    iexists g, x, γB, u
+    iexists g, x, γB, 0
     iframe HDS Hv Hbh
   icases Hwb with ⟨%w0, #Hb0, %hw0⟩
   iexists w0; iframe Hb0; ipureintro; exact hw0.2

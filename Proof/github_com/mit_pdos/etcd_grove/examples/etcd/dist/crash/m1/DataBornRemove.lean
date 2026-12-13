@@ -282,7 +282,7 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
     restCB c eqD o (bornWin (some (js, hs0, h)) n) Rm L γR γM d ∗
         osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ commitLbOr L N ⊢
-      restCB c eqD o (bornWin none n) Rm L γR γM d.removed := by
+      restCB c eqD o (bornWin none n) Rm L γR γM d.removed ∗ ⌜n = 0 ∨ d.db = none⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨H, Hh, #HN⟩
   iunfold restCB at H
@@ -292,8 +292,17 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
     icases Hos with ⟨%hME, -⟩
     exact absurd (hME.2.2 (js, hs0)) bornWin_some_none
   isimp only [orow_some] at Hos
-  icases Hos with ⟨%u, %nl, ⟨%hW, %hss⟩, #Hcl, #Hsp, Hsc, Hdbn, -, Hraw⟩
-  obtain ⟨rfl, rfl, -⟩ := bornWin_some_eq hW
+  icases Hos with ⟨%u, %nl, ⟨%hW, %hss⟩, #Hcl, #Hsp, Hsc, Hdbn, Hdbr, Hraw⟩
+  obtain ⟨rfl, rfl, hwn0⟩ := bornWin_some_eq hW
+  ihave %h0db : ⌜n = 0 ∨ d.db = none⌝ $$ [Hdbr]
+  · rcases hwn0 with h0 | rfl
+    · ipureintro; exact .inl h0
+    · rcases hdb : d.db with _ | D
+      · ipureintro; exact .inr rfl
+      · iunfold dbRowP at Hdbr
+        isimp only [hdb, orow_some] at Hdbr
+        icases Hdbr with ⟨%i, %hi, -⟩
+        rw [hcur] at hi; cases hi
   iunfold rmWinRow at Hdbn
   isimp only [orow_some] at Hdbn
   icases Hdbn with ⟨-, Hh2⟩
@@ -311,6 +320,9 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
       isimp only [orow_some, snapOf_none, snapGc_none, probeAt_none, linkAt_none]
       iapply lvlRow_some_fst L m.1 m.2 go!"snap" (js, hs0) h $$ Hl1
   ihave Hroot := dataRootCBw_some_fst c L R (js, hs0) h $$ Hroot
+  isplitr []
+  rotate_left
+  · ipureintro; exact h0db
   iunfold restCB
   isplitr; · ipureintro; simp [DA.removed]
   iexists R, jd, hd, om, some (js, h), M, E
@@ -414,7 +426,10 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
   icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
-  have hn0 : n = 0 := hn.1 (ew ▸ hw0)
+  have hn0 : n = 0 := by
+    rcases hn.1 (ew ▸ hw0) with h | ⟨-, hc, -⟩
+    · exact h
+    · cases hc
   icases restCB_winFocus c eqD (n < 3) n hn0 (rmLiveB γf WLb) L g.γR g.γM d js hs0 h $$ Hc with ⟨Hh, Hk⟩
   iframe Hh
   iintro %h' %hh Hh'
@@ -461,8 +476,9 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
   icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
-  ihave Hc := restCB_close c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN]
+  icases restCB_close c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN] with ⟨Hc, %h0db⟩
   · iframe Hc Hh HN
+  have hn0 : n = 0 := h0db.elim id (fun h => (hn.2.1 h).1)
   -- (ledger "The floor is 0 at the boot rest") the floor kept, 0 at stage 0
   ihave HK : iprop(∃ f : Nat, monoNatAuthOwn (GF := GF) γf 1 f ∗ ⌜n = 0 → f = 0⌝) $$ [HK]
   · rcases hdb : d.db with _ | D
@@ -499,7 +515,8 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   -- (ledger "The born store's `ropen` arm", item 5) no backend now, beside the WAL without a record
   iexists w0'
   iframe HB0'
-  ipureintro; exact ⟨hn.1, fun _ => ew ▸ hw0⟩
+  ipureintro
+  exact ⟨fun _ => .inl hn0, fun _ => ⟨hn0, ew ▸ hw0⟩, fun h1 => absurd (hn0.symm.trans h1) (by decide)⟩
 
 /-- **The unlink's `osAUnc` from the born store** (T2): code's half of the view at `rest (some (js, hs0, h))`, with
 the store's invariant, gives `removeBackendDurably.spec`'s update on the store's half of the claim at `h`: the

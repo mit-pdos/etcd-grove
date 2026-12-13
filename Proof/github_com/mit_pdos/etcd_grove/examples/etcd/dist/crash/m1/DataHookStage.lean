@@ -48,7 +48,7 @@ theorem savedStage_to_kbStageIC (c : DataNU) (γb : GName) (Dn S : Data)
     (hle : uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)) :
     (□ ∀ n : Nat, monoNatAuthOwn (GF := GF) γb (1 : Qp).half n ==∗
       monoNatAuthOwn γb (1 : Qp).half n ∗ dbCertP c.γ (n < 3) none S ∗
-      ⌜n < 2 → preCreateB S⌝) ⊢ □ kbStageIC c γb Dn S := by
+      ⌜n = 0 → preCreateB S⌝) ⊢ □ kbStageIC c γb Dn S := by
   iintro #H
   iunfold kbStageIC
   iintro !> %n Ha
@@ -79,7 +79,7 @@ theorem kbStageIC_replay (c : DataNU) (γb : GName) (Dn S : Data) (n : Nat) (hn 
 /-- I-F, I-B. Saving a boxed certificate below Finalize rules out closing
 the boot window under the same stage name. This holds even after both
 members of the payload have changed. -/
-theorem kbStageIC_before_finalize (c : DataNU) (γb : GName) (Dn S : Data) (n : Nat) (hn : n < 2) :
+theorem kbStageIC_before_finalize (c : DataNU) (γb : GName) (Dn S : Data) (n : Nat) (hn : n = 0) :
     □ kbStageIC (GF := GF) c γb Dn S -∗ monoNatAuthOwn γb (1 : Qp).half n ==∗
       monoNatAuthOwn γb (1 : Qp).half n ∗
       □ ∀ m : Nat, monoNatAuthOwn γb (1 : Qp).half m ==∗
@@ -111,7 +111,7 @@ theorem kbStageB_step_obs (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn
     kbStageB c γf γb r Dl Dn -∗ R -∗
     (∀ n : Nat, monoNatAuthOwn γb (1 : Qp).half n -∗ R ={E}=∗
       monoNatAuthOwn γb (1 : Qp).half n ∗ R ∗ dbCertP c.γ (n < 3) none S ∗
-      ⌜n < 2 → preCreateB S⌝) ={E}=∗
+      ⌜n = 0 → preCreateB S⌝) ={E}=∗
       kbStageB c γf γb r (if S = Dn then Dl else Dn) S ∗ R := by
   iintro HK HR H
   by_cases hS : S = Dn

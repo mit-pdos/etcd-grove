@@ -82,7 +82,7 @@ theorem batchGate_finalize (δ : GName) (γB : BNames) (γpf γb : GName) (n : N
     iexists γb
     iframe Hp
     iunfold writeGate
-    iright; iexact Hl
+    iright; iapply monoNatLbOwn_le 1 (by decide : 1 ≤ 2) $$ Hl
   · exact False.elim (Nat.not_lt.mpr hn h)
 
 /-- I-F. An already closed boot also authorizes every subsequent batch. -/
