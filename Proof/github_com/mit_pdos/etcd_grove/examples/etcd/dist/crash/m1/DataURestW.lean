@@ -344,10 +344,13 @@ when the child exists or its link is being made (`pk`), none otherwise. -/
   | true => [child]
 
 /-- (I-F; Data/K1 lead 24) **A pending link's facts**: the link claim `h1` on `child` names the child's directory or
-nothing as `o` says, and every crash of it leaves that directory or nothing (`mkEnt`'s only entry). -/
+nothing as `o` says, and every crash of it leaves that directory or nothing (`mkEnt`'s only entry). (Data/K1 lead
+28, addendum 4 (c)) Its names are `child`'s only (`restrictN`), so the history the `mkdir`'s lender gives back
+(`mkNames`) is the claim's own (`mkOutN`'s, restricted; `restrictN_insert_self`). -/
 def linkPend (j : Ino) (child : GoString) (o : Option (Ino × NamesH)) (h1 : NamesH) : Prop :=
   h1.cur !! child = o.map (fun x => Node.dir x.1) ∧
-    ∀ K : Nat → Prop, h1.valAfter j K child = none ∨ h1.valAfter j K child = h1.cur !! child
+    (∀ K : Nat → Prop, h1.valAfter j K child = none ∨ h1.valAfter j K child = h1.cur !! child) ∧
+    restrictN (.only [child]) h1.cur = h1.cur
 
 /-- (I-F; Data/K1 lead 26, ledger "the mkdir window", addendum 4) **A spine level's crash facts at one crash `K`**:
 every name but the probe's as it is now, the probe a file or nothing, and only the probe and the child ever named

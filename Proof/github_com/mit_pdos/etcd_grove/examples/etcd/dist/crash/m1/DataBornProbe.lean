@@ -278,6 +278,31 @@ theorem lvlRow_some_step (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : 
   cases e1; cases e2
   exact lvlFactK_step hok (hf g x rfl rfl K hK)
 
+/-- (Data/K1 lead 28, addendum 4) **A probe step on the child level, at the level above with its link pending** (the
+`mkdir` window): the pending claim's facts of the child (`linkFacts`) step with it (`lvlFactK_step`); the pending link
+names only the child's directory, which the step keeps. -/
+theorem lvlRow_some_stepP (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : GoString) (x : Ino × NamesH)
+    (y : NamesH) (hok : touchOk x.1 x.2 y) (w : Bool) {top : Bool} {gc : Option GoString} :
+    lvlRow L j h0 child (some x) w true top gc ⊢ lvlRow L j h0 child (some (x.1, y)) w true top gc := by
+  rw [lvlRow_pend, lvlRow_pend]
+  iintro ⟨%hp, Hn, Ht, %h1, %hl, H1⟩
+  iframe Hn Ht
+  isplitr; · ipureintro; exact ⟨hp.1, fun h => by cases h⟩
+  iexists h1
+  iframe H1
+  ipureintro
+  refine ⟨⟨hl.1.1, hl.1.2.1, hl.1.2.2⟩, fun g' x' e1 e2 K hK => ?_⟩
+  cases e2
+  exact lvlFactK_step hok (hl.2 g' x e1 rfl K hK)
+
+/-- A probe step on the child level, at the level above, its link durable or pending. -/
+theorem lvlRow_some_stepK (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : GoString) (x : Ino × NamesH)
+    (y : NamesH) (hok : touchOk x.1 x.2 y) (w pk : Bool) {top : Bool} {gc : Option GoString} :
+    lvlRow L j h0 child (some x) w pk top gc ⊢ lvlRow L j h0 child (some (x.1, y)) w pk top gc := by
+  cases pk
+  · exact lvlRow_some_step L j h0 child x y hok w
+  · exact lvlRow_some_stepP L j h0 child x y hok w
+
 /-- A level row at an equal window bit (`probeAt` reduced). -/
 theorem lvlRow_w (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
     (w w' : Bool) (e : w = w') {pk top : Bool} {gc : Option GoString} :
@@ -654,8 +679,9 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
       show restrictN (.only [go!"member"]) hd.cur !! go!"member" = none
       rw [restrictN_lookup _ _ _ hmem]; exact hm0
     have hlp : linkPend jd go!"member" none (hd.restrict jd (.only [go!"member"])) := by
-      refine ⟨h1m, fun K => .inl ?_⟩
-      rw [NamesH.valAfter_restrict hd jd _ K _ hmem, (hset K).1 _ hct]; exact hm0
+      refine ⟨h1m, fun K => .inl ?_, ?_⟩
+      · rw [NamesH.valAfter_restrict hd jd _ K _ hmem, (hset K).1 _ hct]; exact hm0
+      · exact restrictN_restrictN _ _ _ (fun _ h => h)
     imodintro
     ileft
     iexists jd, hd.restrict jd (.only [go!"member"])
@@ -747,15 +773,16 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
       ipureintro; exact hW
     iapply dataRootCBw_someQ c L R s none _ $$ Hroot
 
-/-- **T2 on the member directory** (a probe step, the lender's body). -/
+/-- **T2 on the member directory** (a probe step, the lender's body), at any link window `K` (Data/K1 lead 28: the
+`mkdir` window's probe runs with the member link pending, `K = some false`). -/
 theorem restCB_probeFocusM (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop)
     (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA)
-    (h : NamesH) (q : Qp) (J : Ino) (b : Bool) :
-    restCB c eqD o W Rm L γR γM d (some (true, h, q, J, b)) ⊢
+    (h : NamesH) (q : Qp) (J : Ino) (b : Bool) (K : Option LinkW := none) :
+    restCB c eqD o W Rm L γR γM d (some (true, h, q, J, b)) K ⊢
       osNames (L := Robust.atCtxD L) J (probeN go!"snap" b) (DFrac.own (1 : Qp).half) h ∗
       ∀ h' : NamesH, ⌜touchOk J h h'⌝ -∗
         osNames (L := Robust.atCtxD L) J (probeN go!"snap" b) (DFrac.own (1 : Qp).half) h' -∗
-        restCB c eqD o W Rm L γR γM d (some (true, h', q, J, b)) := by
+        restCB c eqD o W Rm L γR γM d (some (true, h', q, J, b)) K := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
   iunfold restCB at H
@@ -763,26 +790,33 @@ theorem restCB_probeFocusM (c : DataNU) (eqD : backend.Data → backend.Data →
   obtain ⟨hom, hb⟩ := (hf.2.2.2.2.1 _ rfl).2 rfl
   simp only at hom hb
   subst hom hb
-  isimp only [orow_some] at Hl1
+  have hK2 : linkAt K true = false := hf.2.2.2.2.2.2
+  isimp only [orow_some, hK2] at Hl1
   ihave Hl1 := lvlRow_w L J h go!"snap" os (probeAt (some (true, h, q, J, os.isSome)) true) true rfl $$ Hl1
   icases lvlRow_probeFocusN L J h go!"snap" os (by decide) $$ Hl1 with ⟨Hh, Hk⟩
   iframe Hh
   iintro %h' %hok Hh'
   ihave Hl1 := Hk $$ %h' %hok Hh'
-  ihave Hl0 := lvlRow_some_step L jd hd go!"member" (J, h) h' hok (probeAt (some (true, h, q, J, os.isSome)) false) $$ Hl0
+  ihave Hl0 := lvlRow_some_stepK L jd hd go!"member" (J, h) h' hok (probeAt (some (true, h, q, J, os.isSome)) false)
+    (linkAt K false) $$ Hl0
+  have eQ : winQ (some (true, h, q, J, os.isSome)) K = winQ (some (true, h', q, J, os.isSome)) K := by
+    cases K <;> rfl
   iunfold restCB
   isplitr; · ipureintro; exact hpr
   iexists R, jd, hd, some (J, h'), os, M, E
   isplitr
   · ipureintro
     refine ⟨hf.1, (fun hn => by cases hn), hf.2.2.1, hf.2.2.2.1, ?_⟩
-    refine ⟨fun x hx => ?_, fun h => (by cases h), rfl⟩; cases hx; exact ⟨(fun h => by simp at h), fun _ => ⟨rfl, rfl⟩⟩
-  iframe HpR HpM Hos Hroot
+    refine ⟨fun x hx => ?_, hf.2.2.2.2.2.1, hK2⟩; cases hx; exact ⟨(fun h => by simp at h), fun _ => ⟨rfl, rfl⟩⟩
+  iframe HpR HpM Hos
   isplitl [Hl0]
   · iapply lvlRow_w L jd hd go!"member" (some (J, h')) (probeAt (some (true, h, q, J, os.isSome)) false)
       (probeAt (some (true, h', q, J, os.isSome)) false) rfl $$ Hl0
-  isimp only [orow_some]
-  iapply lvlRow_w L J h' go!"snap" os true (probeAt (some (true, h', q, J, os.isSome)) true) rfl $$ Hl1
+  isplitl [Hl1]
+  · isimp only [orow_some, hK2]
+    iapply lvlRow_w L J h' go!"snap" os true (probeAt (some (true, h', q, J, os.isSome)) true) rfl $$ Hl1
+  rw [← eQ]
+  iexact Hroot
 
 /-- **T3 on the member directory** (the window closed): code's half and leftover back, the member level whole, the
 lent fraction of the call permission back. -/

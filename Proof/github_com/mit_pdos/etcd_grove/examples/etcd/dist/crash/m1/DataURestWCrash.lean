@@ -314,7 +314,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     have hL : ∀ (K : Nat → Prop), h1.valAfter jd K go!"member" = none ∨
         ∃ x, om = some x ∧ h1.valAfter jd K go!"member" = some (.dir x.1) := by
       intro K
-      rcases hlp.2 K with h | h
+      rcases hlp.2.1 K with h | h
       · exact .inl h
       · rw [h, hlp.1]; rcases om with _ | x
         · exact .inl rfl
