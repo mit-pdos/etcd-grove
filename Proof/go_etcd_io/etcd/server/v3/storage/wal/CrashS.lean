@@ -96,6 +96,49 @@ theorem walDiskAt_crash_keepS (dir : GoString) (i : Nat) (d : WalDur) (n : Nat) 
   · iexists raiseM s', ∅; iframe Hp'; ipureintro
     exact Or.inl ⟨incOf_empty dir, _, by rw [raiseM_lookup, hs']; rfl, by exact hnamed⟩
 
+/-- **A torn WAL at rest across a crash, again at rest** (T3 non-return, WAL lead 62; I-W): a named WAL synced to its
+whole history (`walSyncedLb dir i n`, `|d.H| ≤ n`) whose incarnation `i` met a torn type survives the crash with its whole
+history (`walImgS` at a mark past the end is the history itself), synced to it, named, and torn at incarnation `0` of the
+new generation (`walTornI_crash_keepSy`). The new view `d'` has `d'.H = d.H`, so it meets this lemma's premises again
+(`n := |d.H|`): the witness is kept by every crash before a successful `ReadAll`, however many (the repeated-crash
+closure). The crash view is consumed (as `walDiskAt_crash_keepS`); the old view is given back. -/
+theorem walTornI_crash_restS (dir : GoString) (i : Nat) (d : WalDur) (n : Nat) (hn : d.H.length ≤ n) :
+    ⊢@{IProp GF} walCrashWal W W' -∗
+      walDiskAtI (W := W) dir i d -∗ walSyncedLb (W := W) dir i n -∗ walNamed (W := W) dir i -∗ walTornI (W := W) dir i -∗
+      walDiskAtI (W := W) dir i d ∗ ∃ k : Nat, ⌜k ≤ min d.pur d.H.length⌝ ∗
+        walDiskAtI (W := W') dir 0 { d with cut := k, unl := min d.unl d.H.length, pur := min d.pur d.H.length } ∗
+        walSyncedLb (W := W') dir 0 d.H.length ∗ walNamed (W := W') dir 0 ∗ walTornI (W := W') dir 0 := by
+  iintro Hcw Hd #Hs #Hn #Ht
+  icases walTornI_crash_keepSy W W' dir i d n hn $$ Hcw Hd Hs Hn Ht with ⟨Hcw, Hd, #Ht'⟩
+  icases walDiskAt_crash_keepS W W' dir i d n $$ Hcw Hd Hs Hn with ⟨Hd, %I, %k, ⟨%hI, %hk⟩, Hd', #Hs', #Hn'⟩
+  obtain ⟨j, hj1, hj2, rfl⟩ := hI
+  have hj : j = d.H.length := by omega
+  subst hj
+  rw [List.take_length] at hk ⊢
+  iframe Hd
+  iexists k
+  iframe Hd' Hs' Hn' Ht'
+  ipureintro; exact hk
+
+/-- **Two crashes before a successful `ReadAll`** (the repeated-crash closure, stated): the torn witness and the at-rest
+premises cross a second crash, from the first one's output. -/
+theorem walTornI_crash_restS_twice (W'' : WalGS GF) (dir : GoString) (i : Nat) (d : WalDur) (n : Nat)
+    (hn : d.H.length ≤ n) :
+    ⊢@{IProp GF} walCrashWal W W' -∗ walCrashWal W' W'' -∗
+      walDiskAtI (W := W) dir i d -∗ walSyncedLb (W := W) dir i n -∗ walNamed (W := W) dir i -∗ walTornI (W := W) dir i -∗
+      ∃ d'' : WalDur, ⌜d''.H = d.H⌝ ∗ walDiskAtI (W := W'') dir 0 d'' ∗ walSyncedLb (W := W'') dir 0 d''.H.length ∗
+        walNamed (W := W'') dir 0 ∗ walTornI (W := W'') dir 0 := by
+  iintro Hc1 Hc2 Hd #Hs #Hn #Ht
+  icases walTornI_crash_restS W W' dir i d n hn $$ Hc1 Hd Hs Hn Ht with ⟨-, %k, -, Hd', #Hs', #Hn', #Ht'⟩
+  icases walTornI_crash_restS W' W'' dir 0
+    { d with cut := k, unl := min d.unl d.H.length, pur := min d.pur d.H.length } d.H.length (Nat.le_refl _) $$ Hc2 Hd' Hs' Hn' Ht' with
+    ⟨-, %k', -, Hd'', #Hs'', #Hn'', #Ht''⟩
+  iexists _
+  iframe Hd'' Hn'' Ht''
+  isplitr
+  · ipureintro; rfl
+  iexact Hs''
+
 end crash
 
 end WalFs
