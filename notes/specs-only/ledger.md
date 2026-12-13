@@ -52747,3 +52747,29 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the Go code: `becomeLeader` (`raft.go`, `pr.RecentActive = true`), `stepLeader`'s two replies,
   CheckQuorum's `Visit`, `reset`'s literal, `confchange.initProgress` (`RecentActive: true`), and the 2026-10-08 removal
   commit, which had the field.
+## 2026-12-13 — W02 `hBF` receiver → WAL: the boot floor in `rnDurInvK`, the received snapshot's entered certificate (branch `wal-bf-recv/2026-12-13`; WAL lead 37 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** the WAL keep's `rnDurBodyK` (pure conjunct) and its laws `rnDurK_alloc`/`rnDurK_allocH` (premise),
+  `rnDurK_save` (premise `bootLen ≤ (phsNext v.hs hs).Commit'`), `rnDurK_saveSnap` (premise `0 < uint.Z v.S.term`),
+  `rnRestartAllocK`/`KS`/`KT` (premise `bootLen ≤ σ.commit`), `rnDurK_crashW`'s callback (gains
+  `⌜walBootOrAnchor bootLen Hs n⌝`, which `walKeep_crashK`'s `hRest` may use); raft's node API: `readySnap`,
+  `netP`, `advDep0`/`advRet0` and `stepIn_intro` carry `nodeSnapStepped`/`snapStepped` (the receiver entered at a
+  positive term when it stepped a `MsgSnap` in a boot cluster); the server's `srvNet.P` carries it for the destination;
+  `srvMerged_bundle` takes it from its four callers; new raft vocabulary `peerEvidence`/`nodePeerEvidence` (codex-1's
+  FounderCfg8) with the founder law `nodePeerEvidence_fixed` (a fixed configuration turns peer evidence into the
+  entered certificate).
+- **Defect:** `walKeep_crashKBF.law` (W02's `hBF`, `RealWalkLinked.lean:362`, `RealFreshLinked.lean:186/262`) needs the
+  crash's history to start with the boot `Save` or to be anchored at a commit `≥ bootLen` (`walBootOrAnchor`); nothing
+  in `rnDurInvK` kept it, and a `SaveSnap` as the first write would break it (codex-1's `LoneFloor.lean`: the pure
+  implication is false). The received snapshot's `SaveSnap` is the first write only if the receiver's durable term is
+  `0`; the sender's evidence (`sentMsg`, WAL lead 35's half) excludes that.
+- **Change:** codex-1's `KBF-assembly.patch` (#92 7676616333), with `rnDurK_crashW` itself strengthened (no parallel
+  "probe" law) and `walKeep_crashK` proved from the strengthened form (no duplicate proof). Producers: `Create`'s empty
+  history (`walBootOrAnchor_start`), the restart's read (`walBootOrAnchor_restart`/`_tail`, from `bootLen ≤ σ.commit`,
+  which the restart callers have: `seamHandoff`'s `hboot`, `newRaftNode`'s `Hboot`), the loop's `Save`
+  (`HsaveCommit.2`, already at `raftNode__start`), `SaveSnap` (`rnDurK_received`: the `Ready` snapshot's entered
+  certificate against the durable raft state).
+- **Polarity:** untrusted (WAL keep invariant, its laws' premises, raft's node-API vocabulary). No axiom, trusted model or
+  final statement; `rnDurInvK` and the node API are in no tcb row.
+- **Evidence:** the patch built green on r13 (11367 jobs, 23 standard-three axiom prints, WAL lead 31,
+  `/shared/tmp/zeldovich-proving-3/wal/lead31/k1.out`); the founder argument checked in `FounderCfg8.lean` (fc8.log).
