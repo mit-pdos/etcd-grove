@@ -116,6 +116,17 @@ theorem floorConv_ret (γs γp γn : GName) (d : DA) (pw : Prop) :
   iright
   iexact Hl'
 
+/-- (I-S; WAL lead 55) **`floorConv_ret`'s backend premise at the open**: the open's floor `γn` starts at `f0`, the held
+backend's stored index beside a WAL with a record (`dataOpenB_pin`'s `hf0`); a synced record is a record
+(`not_walSyncedIn_of_nil`), so beside `pw := walSyncedIn (walOf w)` the new floor covers the backend's index. -/
+theorem floorConv_lbOpen (γn : GName) (d : DA) (w : Perennial.EtcdGrove.Robust.WalAbs) (f0 : Nat)
+    (hf0 : ∀ D, d.db = some D → ¬ noRecord w → f0 = uint.nat (metaIdx D)) :
+    monoNatLbOwn (GF := GF) γn f0 ⊢
+      □ (∀ D, ⌜walSyncedIn (walOf w)⌝ → ⌜d.db = some D⌝ → monoNatLbOwn γn (uint.nat (metaIdx D))) := by
+  iintro #Hlb !> %D %hp %hD
+  rw [← hf0 D hD (fun h0 => not_walSyncedIn_of_nil h0 hp)]
+  iexact Hlb
+
 /-- (I-S) **The registry at the first open**: a fresh registry with the first floor. -/
 theorem floorReg_alloc (E : CoPset) (γs γc : GName) :
     ⊢ |={E}=> ∃ γr, floorReg (GF := GF) γr γs γc ∗ floorMem γr γc := by
