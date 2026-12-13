@@ -157,7 +157,7 @@ theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : GooseLocalGS GF
   isplitl [Hfin]
   · iexact Hfin
   iunfold bkHandleHoU
-  iexists bk', P', W', Pk', be', t'
+  iexists bk', P', W', Pk', (fun _ => iprop(True)), be', t'
   iframe Hbk' HB' HSC'
   ipureintro; exact Hbe'
 
