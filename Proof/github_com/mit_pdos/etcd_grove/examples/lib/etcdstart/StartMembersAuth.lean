@@ -170,12 +170,12 @@ theorem StartMembersAuth.wp_proof (wp_StartMemberAuth : StartMemberAuth.spec (GF
       icases Hpre with ⟨Hx1, Hpre⟩
       iunfold memberPreOn at Hx1
       icases Hx1 with ⟨#Hbp, Hmb, #Hnet, Hfr⟩
-      obtain ⟨h1, h2, h3, h4, h5⟩ := Hx xj hxj
+      obtain ⟨h1, h2, h3, hlr, h4, h5⟩ := Hx xj hxj
       -- `StartMemberAuth(m.Name, cluster[m.Name], m.Peer, m.Client, cluster, token, snapCount,
       -- catchUp, lg)`
       wp_apply (wp_StartMemberAuth N xj.1.Name' xj.1.Peer' xj.1.Client' token snapCount catchUp sl pm
           lg M (iuOf (xs.map (·.1))) (urlsN (xs.map (·.1)) xj.1) ps bootLog ctxs dir xj.2.id xj.2.γ
-          xj.2.ρ xj.2.E Φs γn m Htb Hrb48 HrbN HwbN h1 h2 h3 Hbl h4 Hγnd Hdok h5 Hbc
+          xj.2.ρ xj.2.E Φs γn m Htb Hrb48 HrbN HwbN h1 h2 h3 hlr Hbl h4 Hγnd Hdok h5 Hbc
           ⟨rfl, rfl, Hdom, rfl⟩ (fun k _ => etcdstart.iuOf_sorted _ k) (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hbuq Hdbo Hmux (Hcu xj hxj)) $$ [Htok Hmb Hfr] as %s %err Hr
       · iframe; iframe #
       icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, %γa, Hup⟩)

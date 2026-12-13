@@ -8,6 +8,7 @@ one of the member's URLs in the directory). Every step's error returns it.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvNetVac
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewMember
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.newServer
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RaftHandler
@@ -43,7 +44,7 @@ theorem NewMember.wp_proof
     (wp_RaftHandler : EtcdServer.RaftHandler.spec (GF := GF) (hG := hG)) :
     NewMember.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token snapCount catchUp peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs
-    γn lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf HU8 HnL Hbuq
+    γn lm Htb Hrb48 HrbN HwbN hvs hrule hboot hlr hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf HU8 HnL Hbuq
     Hdbo Hmux
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
@@ -92,7 +93,7 @@ theorem NewMember.wp_proof
   have Hown : (netRh γn).owner peerAddr = id := by
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown) as %h ⟨%_, Hh⟩
+  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown (srvNet_nfP_vacN γn γ Hγn1 hlr)) as %h ⟨%_, Hh⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_fork $$ [Hlis Hh HServeR]

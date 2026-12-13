@@ -22,6 +22,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.Defs
 public import Perennial.ProgramLogic.Bounds
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Stream
 
 @[expose] public section
 
@@ -48,6 +49,8 @@ abbrev newMember.spec : Prop :=
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   (netRh γn).owner peerAddr = id →
+  -- (#90 R2 (iv-b), interim) the transport mux's `404` may answer a `POST /leases` (`RaftHandler.spec`)
+  raftNfVac (netRh γn) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart ∗
       threadTok ∗ etcdstart.memberBuilt s ρ E₀ lg γn id N false ∗
       peer ↦*□ [etcdstart.httpURL peerAddr] ∗
@@ -68,7 +71,7 @@ abbrev restartMember.spec : Prop :=
     (id : w64) (γ : SrvRaft) (ρ : ReqNames) (γn : NetNames GF)
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [ReceiptBoundLe GF (N + 1)],
   N + 7 + bootWB ≤ backend.wbInit →
-  γ.vs = ps → γ.rule = srvRule (W64 0) bootLog → γ.boot = bootLog → bootLog.length ≤ 2 ^ 60 →
+  γ.vs = ps → γ.rule = srvRule (W64 0) bootLog → γ.boot = bootLog → γ.lr = false → bootLog.length ≤ 2 ^ 60 →
   γn.N = srvNet γ → γn.dir = dir → netDirOk dir → go!"http://" ++ peerAddr ∈ dir id →
   rafthttp.bootCfg dir ps →
   Uok ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, iu⟩ →

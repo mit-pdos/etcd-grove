@@ -9,6 +9,7 @@ member's `memberUp` (`memberUp_tok`); the slices hold the built servers, then th
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvNetVac
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.startMembers
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.build
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartRes
@@ -214,7 +215,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
       isimp only [drop_cons_of_getElem? xs _ xj Hxj_lookup] at Hpre
       ihave Hpre := BigSepL.bigSepL_cons.1 $$ Hpre
       icases Hpre with ⟨⟨#Hbp, Hmb, #Hnet, Hfr⟩, Hpre⟩
-      obtain ⟨h1, h2, h3, h4, h5⟩ := Hx xj hxj
+      obtain ⟨h1, h2, h3, -, h4, h5⟩ := Hx xj hxj
       -- `build(m.Name, cluster[m.Name], m.Client, cluster, lg)`, lending every peer address
       wp_apply (wp_build N xj.1.Name' xj.1.Peer' xj.1.Client' sl pm lg M
           (iuOf (xs.map (·.1))) (urlsN (xs.map (·.1)) xj.1) ps bootLog ctxs dir xj.2.id xj.2.γ
@@ -337,13 +338,13 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
         isimp only [drop_cons_of_getElem? xs _ xj Hxj_lookup] at Hown
         icases BigSepL2.bigSepL2_cons.1 $$ Hblt with ⟨⟨Hmb, #Hdd, #Hret⟩, Hblt⟩
         icases BigSepL.bigSepL_cons.1 $$ Hown with ⟨⟨Ha, Ho⟩, Hown⟩
-        obtain ⟨h1, h2, h3, h4, h5⟩ := Hx xj hxj
+        obtain ⟨h1, h2, h3, hlr, h4, h5⟩ := Hx xj hxj
         have hown : (netRh γn).owner xj.1.Peer' = xj.2.id := by
           rw [netRh_owner]
           exact netOwner_of_mem γn.dir (by rw [Hγnd]; exact Hdok.2.1) _ _ (by rw [Hγnd]; exact h5)
         -- `newMember(srvs[j], m.Name, cluster[m.Name], m.Peer, m.Client)`
         wp_apply (wp_newMember N s xj.1.Name' xj.1.Peer' xj.1.Client' sl xj.2.ρ xj.2.E lg γn xj.2.id Hmux
-            hown) $$ [Htok Hmb Ha Ho] as %mm %err Hr
+            hown (srvNet_nfP_vacN γn xj.2.γ h4 hlr)) $$ [Htok Hmb Ha Ho] as %mm %err Hr
         · iframe; iframe #
         icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, %γS, Hup, Hrec⟩)
         · cases err with

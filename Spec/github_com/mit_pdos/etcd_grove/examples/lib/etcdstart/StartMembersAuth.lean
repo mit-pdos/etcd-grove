@@ -49,7 +49,7 @@ abbrev StartMembersAuth.spec : Prop :=
   -- (fmt stage 1, 2026-11-24) the members' addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   (∀ x ∈ xs, addrFits x.1.Peer' ∧ addrFits x.1.Client') →
   -- each member's names the cluster's, its peer URL its directory entry
-  (∀ x ∈ xs, x.2.γ.vs = ps ∧ x.2.γ.rule = srvRule (W64 0) bootLog ∧ x.2.γ.boot = bootLog ∧
+  (∀ x ∈ xs, x.2.γ.vs = ps ∧ x.2.γ.rule = srvRule (W64 0) bootLog ∧ x.2.γ.boot = bootLog ∧ x.2.γ.lr = false ∧
     γn.N = srvNet x.2.γ ∧ go!"http://" ++ x.1.Peer' ∈ dir x.2.id) →
   apply.backendUnderQuota → storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)

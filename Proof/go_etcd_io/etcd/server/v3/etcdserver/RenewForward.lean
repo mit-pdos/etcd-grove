@@ -172,13 +172,6 @@ theorem srvNet_nfP_elim (γ : SrvRaft) (γk : KVNames) (id : w64) (hlr : γ.lr =
   subst Heq
   iapply nfK_congr hc.1.symm hc.2.symm id; iexact Hpr
 
-/-- (#90 R2 (iv-b)) **Where the peer addresses do not route `/leases`, the not-found evidence is free**: the
-transport mux served directly at a peer address answers a forwarded renewal with its own `404`. -/
-theorem srvNet_nfP_vac (γ : SrvRaft) (hlr : γ.lr = false) (id : w64) : ⊢ (srvNet (GF := GF) γ).nfP id := by
-  show ⊢ iprop(⌜γ.lr = false⌝ ∨ ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
-      (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id))
-  ileft; ipureintro; exact hlr
-
 end defs
 
 end EtcdGrove
