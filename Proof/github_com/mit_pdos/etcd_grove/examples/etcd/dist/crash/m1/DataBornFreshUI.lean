@@ -303,7 +303,7 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
         dataInvB c img eqD L γd ∗ PreDB L γd ∗ preFinB_U γd ∗
         (∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
           dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-          ghostVar g.γv (1 : Qp).half (BornPh.rest none)) := by
+          ghostVar g.γv (1 : Qp).half (BornPh.rest none none)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hnsp : ¬ Skel.Model.walSyncedPos (walOf w) := by
     obtain ⟨hwU, -⟩ := (skelK_armU_iff c.γ.cl Cl w dd).1 hU

@@ -80,7 +80,7 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   imod inv_acc (show (↑dataBN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, >Hrep⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hw, #Hlr, #Hlp, Hrow, %n, Hbit, Hpf, %ph, Hv2, Hbody⟩
+  icases Hrep with ⟨%d, Hw, #Hlr, #Hlp, Hrow, Hrel, %n, Hbit, Hpf, %ph, Hv2, Hbody⟩
   icombine Hv Hv2 gives %hph
   obtain ⟨-, rfl⟩ := hph
   ihave %hge := monoNatLbOwn_valid g.γb _ n 2 $$ Hbit Hlb2
@@ -104,12 +104,12 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       icases Hpf with (Ht | %h2)
       · iunfold preFinB; ileft; iexact Ht
       · exact absurd h2 (by omega)
-    imod Hclose $$ [Hw Hrow Hbit Hpf3 Hv2 Hbody] with -
+    imod Hclose $$ [Hw Hrow Hrel Hbit Hpf3 Hv2 Hbody] with -
     · inext
       ileft
       iunfold dataRepB
       iexists d
-      iframe Hw Hlr Hlp Hrow
+      iframe Hw Hlr Hlp Hrow Hrel
       iexists 3
       iframe Hbit Hpf3
       iexists BornPh.run
@@ -122,12 +122,12 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
     · iapply monoNatLbOwn_get g.γb (1 : Qp).half n $$ Hbit
     ihave #Hcl : bootClosed g.γb $$ []
     · iunfold bootClosed; iapply monoNatLbOwn_le 3 hge3 $$ Hlb
-    imod Hclose $$ [Hw Hrow Hbit Hpf Hv2 Hbody] with -
+    imod Hclose $$ [Hw Hrow Hrel Hbit Hpf Hv2 Hbody] with -
     · inext
       ileft
       iunfold dataRepB
       iexists d
-      iframe Hw Hlr Hlp Hrow
+      iframe Hw Hlr Hlp Hrow Hrel
       iexists n
       iframe Hbit Hpf
       iexists BornPh.run
