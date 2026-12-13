@@ -50685,3 +50685,20 @@ membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.spec
   crash law, or `armU` strengthened), the crash lemmas into `rest`, the `rest`-arm code steps (they keep `d.prov`).
   Rejected: (A) a new `DataGB` ghost variable of the provenance with a code half (a structure change across the born
   store and the restart handles, for a fact that is constant at the boot rest).
+
+## I-L, I-B. Preserve the server link at first-start open (codex-1, #92 7670476197, 2026-12-13)
+
+- K36 places the store's link certificate at the caller of bootstrap. The late slot by itself has
+  no physical counter, and its live lend case does not constrain the committed view. The same
+  link must survive open, the post-lock hook, publication, writes and the built server.
+- Use writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil at NewServer.specFreshK
+  and its handover. The caller supplies the fresh install flag and the actual store's openLinkU.
+  The flag is allocated at false. X04.openLinkU_writer discharges the latter at FDB from the
+  initial read names and raft invariant. The hook takes this link and the server's lend half.
+  Publication at the empty prefix installs the counter from lsOwn and returns the installed
+  witness. The same-state mirror update preserves the counter.
+- Index srvBuiltGF by the actual link with the old server link as its default for earlier
+  consumers. Keep the installed witness with the result. The downstream start and replay
+  consumers must retain the link through the life of the running server.
+- Untrusted proof and intermediate contracts only. Strengthens the caller precondition and
+  changes the built row's link. No change to trusted models, axioms or final theorem text.
