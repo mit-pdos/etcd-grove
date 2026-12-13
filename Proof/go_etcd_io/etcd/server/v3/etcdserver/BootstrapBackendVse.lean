@@ -1216,7 +1216,9 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         applyMetaAt (γ0.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) $$ []
   · iintro !> %π %γB %P %D %hc Hhk Hbf
-    ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk (Pr0 (γ0.withPh (futPhys π0 γB))) $$ Hinv
+    ihave #HesPkgV1 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+    · iPkgInit
+    ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk (Pr0 (γ0.withPh (futPhys π0 γB))) $$ [$Hinv $HesPkgV1]
     iapply HmSP $$ %π %γB %P %D %hc Hhk Hbf
   have hr0 : metaRaftTermOf D = π0.rk0 := rfl
   ihave Hcreate := snap_createR (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
@@ -1379,7 +1381,9 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
   rw [hsl]
   iunfold applyMetaAt at HmB
   icases HmB with ⟨%Hbq, Hsl, #Hmeta⟩
-  ihave #HmSA := bootstrapBackend.metaSnap.rows hMS cl γA Lk $$ HinvA
+  ihave #HesPkgV2 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HmSA := bootstrapBackend.metaSnap.rows hMS cl γA Lk $$ [$HinvA $HesPkgV2]
   ihave HslE : iprop((if beE then iprop(metaSlot γB (bootP (storage.openLimit cfg)) b ∗
       bootMetaAt γA γB (bootP (storage.openLimit cfg)) b (rsbBe b)) else iprop(True)) ∗
       (if beE then iprop(True) else metaSlot γB (bootP (storage.openLimit cfg)) b)) $$ [Hsl]
@@ -1532,7 +1536,9 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
             applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
               go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) $$ []
       · iintro !> %π %γB' %P %D %hc Hhk Hbf
-        ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γA Lk (Pr1 (γA.withPh (futPhys πJ γB'))) $$ HinvA
+        ihave #HesPkgV3 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+        · iPkgInit
+        ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γA Lk (Pr1 (γA.withPh (futPhys πJ γB'))) $$ [$HinvA $HesPkgV3]
         iapply HmSP $$ %π %γB' %P %D %hc Hhk Hbf
       ihave #HhooksJ := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA πJ cil
         (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gxJ) bh cfg.Logger' hciK hhP (Lk := Lk)
@@ -2104,7 +2110,9 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       let γA2 := γA.withPh (futPhys πJ γB2)
       ihave #HinvA2 : inv applyN (consInv (GF := GF) γA2 TRow.triv Lk) $$ []
       · rw [show consInv (GF := GF) γA2 TRow.triv Lk = consInv γ0 TRow.triv Lk from rfl]; iexact Hinv
-      ihave #HmSA2 := bootstrapBackend.metaSnap.rows hMS cl γA2 Lk $$ HinvA2
+      ihave #HesPkgV4 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+      · iPkgInit
+      ihave #HmSA2 := bootstrapBackend.metaSnap.rows hMS cl γA2 Lk $$ [$HinvA2 $HesPkgV4]
       iunfold applyThread at Hst
       icases Hst with ⟨Hst, Hcu⟩
       rw [show bootTok (GF := GF) γA = bootTok γA2 from rfl]
