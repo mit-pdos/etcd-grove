@@ -47662,3 +47662,39 @@ laws and W18; not made here):
   handle (W18 re-chosen on the fresh path: the lent store and the lend's arm `B`), with `γw` unchanged. This keeps two
   representations after `Start`, which LEAD-RULES' "invariant first" disfavors.
 Decision: open (WAL owner / coordinator). RealCheck keeps `hWh` a named input of W02.
+
+(Addendum, 2026-12-13, T1 lead 10. **Decision: P1, zeldovich-4.** One WAL store from `walU_alloc` on: W33's
+`storeInvR` at `auxOf γw` is the store in every phase, `StartNode`'s lend deposits raft's durability into it
+(`storeDurR`, as a restart does), `walHandover` is the pin step (`walLbF_set`, as `X04.walOpen`). Before any edit, a
+reading of the code at `c5dc05d8771` (and codex-1's note 7666377414) shows four more things P1 must change; none is
+trusted (all defs/proof tier), all are recorded here before the edits:
+- **(P1.a) the slots.** `walU_alloc` allocates W33's slots with W33's types: the pin `(auxOf γw).2.1 : PinR`, the
+  bind record `.2.2.2.1` and the history record `.2.2.2.2` (`dghostVar`s); `.1` (crash token) and `.2.2.1` (handed bit,
+  `HandV`) already agree. The unborn phase's own ghost state (WalU's pin `Nat × Bool × Bool × Option (List w8)`, the
+  unlent and lend tokens) moves to a second name family: `γw` encodes `(x, y)` (`auxCode` over `Aux × AuxU`), `auxOf γw`
+  keeps its type and meaning (W33's projections unchanged), `auxUOf γw` reads `y` (only `WalU`'s and its ops' projections
+  change).
+- **(P1.b) the records are fixed late on the fresh path.** `storeR_allocW33` discards `histRecR`'s
+  `(Hs, S0, γt, γa, γs)` and `storeBindR`'s `(γd, γf, γb, x)` at allocation. At `walU_alloc` none of `Hs` (`Create`'s
+  history), `γb`/`x` (raft's crash names, `StartNode`) or `γf` (allocated by `dataHandover` at `Start`,
+  `fresh_handover`) exists. So the fresh allocation reserves the slots owned (`dghostVar … (own 1)`, the unborn arm
+  holds them) and discards each when it is known: the history record at `StartNode`'s deposit, the bind record at
+  `walHandover` (with `walLbF_set`, the "pin step").
+- **(P1.c) `storeInvR`'s certificate parameter.** `storeInvR a γw cl id sd` takes `sd` as a parameter, and the member's
+  `codeWFM` instantiates it at `srvSnapSd γsd γf`, `γf` being `Start`'s. An invariant allocated at `walU_alloc` cannot
+  carry it. Either `storeInvR` reads `(γd, γf)` from its bind record (`sd` becomes a family `sdF : GName → GName → w64 →
+  IProp`; the record's own arm carries no certificates), or `γf` moves to the stores' allocation
+  (`FreshSpecs.alloc`, the data facade). Chosen: the former (WAL-local; the data facade and `dataHandover.spec` keep
+  their statements).
+- **(P1.d) the fresh lend's hook and the empty prefix.** The fresh lend gives raft's kit at the trivial hook
+  (`codeR_lend.law`: `rnFreshLendK … (fun _ => True)`), while `storeDurR` needs `νk.sd = sd`; and (codex-1,
+  7666377414) `storePreR`/`storeDurR` require `walNz (Hp.take n) ≠ []`, false at a fresh WAL with no write at mark 0.
+  So `storeDurR` takes the hook from the bind record as in (P1.c) (raft's kit at the trivial hook before the bind
+  record is discarded, `sdF γd γf` after: a certificate of `True` is no claim, and no snapshot record exists on the
+  fresh path before `Start`), and the nonempty-prefix conjunct becomes `n = 0 ∨ walNz (Hp.take n) ≠ []` with the
+  fresh flag (to check: its readers, `walRestOkR_*_law_holds` and the restart's crash, should need it only at a
+  restart, where the record's `Hs` is nonempty; not verified yet).
+Owners: (P1.a)-(P1.d) are the WAL owner's definitions (`WalU`, `real/WalKeepR`, codex-1 7666377414: "I'll take W45 on the
+WAL side") and the lend (`FacadeRaft.raftLendInv`/`raftStartR`, `codeR_lend.law`, `InvNodeStart`'s `rnFreshLendK`,
+codex-1's). T1 proves `X04.walHandover` (the bind discard plus `walLbF_set`) and plugs it into W02 once they land. Until
+then RealCheck keeps `hWh` a named input of W02.)
