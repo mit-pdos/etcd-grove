@@ -9,7 +9,6 @@ exactly those holes, stated as RealCheck states them:
 |------------|--------------------|---------------------------------------------------------------------|
 | `walk`     | `W06_walk`         | the restart walk at the chosen seams                                |
 | `fresh`    | `W02_fresh`        | the fresh walk on `DataBorn` (W49 passed as RealCheck passes it)    |
-| `floor`    | `floor_mem`        | the born store's floor membership (`bornStoreFloor.law`, `wal-floor`) |
 
 Each law field carries RealCheck's context (`Hd`, `Hcls`, `hb`, `he`, `hs`) as premises. Everything RealCheck
 proves is proved here the same way: W18, D19, W24, W27 (`seamsX := X04.seams G`) by their definitions, W07/W61 by `X04.core`/`X04.lawSeam`
@@ -122,10 +121,10 @@ structure Holes where
   walk : W06.law seamsX
   /-- W02. -/
   fresh : W02.law seamsX
-  /-- (WAL lead 64; ledger "the member's pending slot carries the floor's membership") the born store's floor
-  membership, until WAL lead 63's registry (`wal-floor`) proves it (`floorReg_open`'s `floorMem` kept at the open). -/
-  floor : ∀ (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat),
-    X04.bornStoreFloor.law (memberDataNU c d bl i)
+  /-- W06's floor registry carry (WAL lead 63): the three crash cores with the retired floor at the crashed WAL's
+  positive-WAL evidence. Deleted when the cores prove it (the arm switch on the floor row's `0 < f → □ HN`). -/
+  floorCore : crashCoreF.law (GF := etcdDistGF) ∧ crashCoreUF.law (GF := etcdDistGF) ∧
+    crashCoreRF.law (GF := etcdDistGF)
 
 /-- F33/X02. `ImgR.Hyps` of the realization at the holes (RealCheck's `realR_hyps`, with `Hfips` threaded to W02). -/
 theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
@@ -139,12 +138,13 @@ theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
   exact X04.hyps c d bl i (inputs seamsX π bl c d i) Hd Hcls hb he hs
     ⟨X04.restTransfer c d bl i (inputs seamsX π bl c d i) hname,
      X04.restTransferD c d bl i (inputs seamsX π bl c d i) hname,
-     X04.dataOpen c d bl i (inputs seamsX π bl c d i) hname (H.floor bl c d i) (fun _ _ _ => rfl),
+     X04.dataOpen c d bl i (inputs seamsX π bl c d i) hname (X04.bornStoreFloor_holds (memberDataNU c d bl i))
+       (fun _ _ _ => rfl) H.floorCore.1,
      X04.walOpen c d bl i (inputs seamsX π bl c d i),
      X04.alloc c d bl i (inputs seamsX π bl c d i) Hd⟩
     X04.core (fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r) (H.walk π bl c d i hx)
     (H.fresh π bl c d i hx (X04.create c d bl i (inputs seamsX π bl c d i)))
-    (X04.start c d bl i (inputs seamsX π bl c d i))
+    (X04.start c d bl i (inputs seamsX π bl c d i)) H.floorCore.2.1 H.floorCore.2.2
 
 end Stage1
 end member

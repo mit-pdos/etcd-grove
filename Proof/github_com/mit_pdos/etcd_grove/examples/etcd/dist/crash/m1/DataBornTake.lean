@@ -111,7 +111,7 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hlc Hlc2 #Hs Hv #Hsv Hnc
   iunfold dataStoreB at Hs
-  icases Hs with ⟨#Hinv, %hsto, #Hhand⟩
+  icases Hs with ⟨#Hinv, %hsto, #Hhand, -⟩
   obtain ⟨hg, ⟨cx, hfs⟩, -⟩ := hsto
   ihave Hacc := inv_nc_acc (P := dataRepB c eqD L g γd γf WLb)
     (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv

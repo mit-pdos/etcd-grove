@@ -46,7 +46,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **First-start empty data directory into `RestDBw`** (born counterpart of `restFirstU`, `DataURestFirst.lean:49`):
 at `w = .none` and `d = DA.fresh`, `om = none` and `os = none` (no `member`, no `member/snap`). -/
-theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+theorem restFirstB_rest (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ RD0U c L -∗ idPfxTok c.gen c.pfx -∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ={⊤}=∗
@@ -90,6 +90,60 @@ theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   simp only [orow_none]
   iframe Hp Hcp
 
+/-- (I-S; WAL lead 60) **The first rest's zero floor**: a floor `γf0` frozen at `0` with an empty receipt map, registered
+in the member's empty registry `γr` (`memberShareD`'s authority). -/
+theorem floorRest_first {L0 : GooseLocalGS GF} (E : CoPset) (γr γs : GName) (d : DA) (pw : Prop) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, L0⟩;
+    ⊢ ghostMapAuth γr 1 (∅ : GMap GName Unit) ={E}=∗ ∃ γf0, floorRet γf0 d pw ∗ floorReg γr γs γf0 := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L0⟩
+  iintro Ha
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γrc, Hrc⟩
+  imod mono_nat_own_alloc_strong (GF := GF) (fun γf => ∃ k, γf = gnEnc (gnPair 0 (gnPair γrc 0)) (gnEnc 0 k)) 0
+      (pinAtF_infinite_at _ 0) with ⟨%γf0, %hk, Hauth, -⟩
+  have hrc : rcAtF γf0 γrc := by obtain ⟨k, hk⟩ := hk; exact ⟨0, 0, gnEnc 0 k, hk⟩
+  imod floorRet_freeze E γf0 γrc 0 ∅ d pw hrc (by intro j hj; exact .inl (by omega)) (by intro h; omega)
+      (by intro k hk; simp at hk) $$ [Hauth Hrc] with #Hret
+  · iframe Hauth Hrc
+  imod ghost_map_insert_persist (GF := GF) γf0 () (by simp) $$ Ha with ⟨Ha, #Hm⟩
+  imodintro
+  iexists γf0
+  iframe Hret
+  iunfold floorReg
+  iexists _
+  iframe Ha
+  isplitr
+  · ipureintro; exact GMap.lookup_insert _ _ _
+  imodintro
+  iintro %γo %hγo
+  have : γo = γf0 := by
+    by_cases hne : γo = γf0
+    · exact hne
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm hne)] at hγo
+      simp at hγo
+  subst this
+  isplitr
+  · iunfold floorMem; iexact Hm
+  iapply floorConv_refl
+
+/-- (I-S; WAL lead 60) **First-start empty data directory into `RestDBwF`**: `restFirstB_rest` and the member's zero
+floor registered in its empty registry (`floorRest_first`). -/
+theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    ⊢ RD0U c L -∗ idPfxTok c.gen c.pfx -∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) -∗
+      ghostMapAuth c.γr 1 (∅ : GMap GName Unit) ={⊤}=∗ RestDBwF c img eqD .none L DA.fresh := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro H0 Ht Ha Hr
+  imod restFirstB_rest c img eqD L $$ H0 Ht Ha with HR
+  imod floorRest_first (L0 := Robust.atCtxD L) ⊤ c.γr c.γsd DA.fresh (walSyncedIn (walOf Perennial.EtcdGrove.Robust.WalAbs.none)) $$ Hr
+    with ⟨%γf0, #Hret, Hreg⟩
+  imodintro
+  iunfold RestDBwF
+  iframe HR
+  iunfold floorRestW
+  iexists γf0
+  iframe Hret Hreg
+
 /-- **Arm `U`'s pure facts give `noRecord w` and `Img` of any held backend** (for `dataAllocB`). -/
 theorem armU_noRecord_img (cl : Cluster) (Cl : List LogEntry) (w : Robust.WalAbs) (dd : DA)
     (hU : (skelK (GF := GF) cl).armU Cl w dd) :
@@ -122,7 +176,7 @@ theorem dataAllocB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)
     (hU : (skelK (GF := GF) c.cl).armU Cl w dd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ RestDBw c img eqD w L dd -∗ skelClb c.γ.cl Cl ={E}=∗
+    ⊢ RestDBwF c img eqD w L dd -∗ skelClb c.γ.cl Cl ={E}=∗
       ∃ (γd γf : GName) (g : DataGB),
         dataAbsU γd (1 : Qp).half dd ∗ □ walBootPin γf w ∗
         dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗ dataTokB L g ∗
@@ -176,7 +230,7 @@ theorem allocB_stores (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (
     let hGD : HeapGS .hasLC etcdDistGF := ⟨G, Robust.atCtxD L⟩;
     ⊢ skelClb (memberClD c d bl).γ.cl Cl -∗
       WalU.RestW (memberWalLoc (memberNameD d i)) L w -∗
-      RestDBw (memberDataNU c d bl i) img eqD w L dd ={E}=∗
+      RestDBwF (memberDataNU c d bl i) img eqD w L dd ={E}=∗
       ∃ (γw γd γf : GName) (g : DataGB),
         walAbsU γw (1 : Qp).half w ∗
         (WalU.FW (memberWalLoc (memberNameD d i)) L).walProbeU γw ∗

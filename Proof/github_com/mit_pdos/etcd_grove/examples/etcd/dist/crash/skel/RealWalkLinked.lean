@@ -416,8 +416,6 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       bootstrapBackend.metaUnlocked.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` and W18' (`hcw`)
     (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
-    -- (WAL lead 64) the born store's floor membership (named until `wal-floor` lands)
-    (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
     -- (WAL leads 23, 24) the seam is `X04.seams` (`rfl` at RealCheck's inputs): `freshSeamW` gives its `Qo`/`Qs` at the
@@ -430,13 +428,15 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       SrvLent.startOk ((a.seams L γw γd γf).modeAt s c0) →
         EtcdServer.run.spec (GF := etcdDistGF) (some ((a.seams L γw γd γf).modeAt s c0)) srvStopLeft
-          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
+          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil))
+    -- (WAL lead 63) the main crash core's retired floor at the crashed WAL's evidence (W06's floor registry carry)
+    (hcore : crashCoreF.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
   newServerFresh_law_of_handover _ _ _ c d bl i _
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb (hUL L hl)))
-      (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hFl hlb π hKS) hsd)
+      (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
     (freshSeamR c d bl i a π hKS) hView
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>

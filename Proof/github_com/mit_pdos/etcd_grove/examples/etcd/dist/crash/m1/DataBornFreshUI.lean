@@ -544,6 +544,50 @@ theorem restDBw_crash_same [HasExt idIssueExt] (Q : OsState → OsState → Prop
   · imodintro; iexact H
   · exact hF.1.elim
 
+/-- (I-S; WAL lead 60) **The member's floor at rest is global ghost state**: the same at every generation. -/
+theorem floorRestW_gen (L L' : GooseLocalGS GF) (c : DataNU) (w : WalAbs) (d : DA) :
+    floorRestW (hG := ⟨G, atCtxD L⟩) c w d ⊢ floorRestW (hG := ⟨G, atCtxD L'⟩) c w d := .rfl
+
+/-- (I-F, I-B, I-S; WAL lead 60) **`restDBw_crash_same` with the member's floor** (`floorRestW_gen`). -/
+theorem restDBwF_crash_same [HasExt idIssueExt] (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist)
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (w : WalAbs) (d : DA) (R : Roots) (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBwF c img eqD w L d -∗ dataInU L L' Q R c.dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
+      RestDBwF c img eqD w L' d := by
+  iintro #Himg HR Hin Hic
+  iunfold RestDBwF at HR
+  icases HR with ⟨HR, Hf⟩
+  imod restDBw_crash_same Q L L' V' c img eqD w d R hfs hdf $$ Himg HR Hin Hic with HR
+  imodintro
+  iunfold RestDBwF
+  iframe HR
+  iapply floorRestW_gen L L' c w d $$ Hf
+
+/-- (I-F, I-B, I-S; WAL lead 60) **`restDBw_crash` with the member's floor**: the floor's positive-WAL evidence crosses
+the WAL's crash (`floorRet_crash`). -/
+theorem restDBwF_crash [HasExt idIssueExt] (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    {w w' : WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w') (d : DA) (R : Roots)
+    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBwF c img eqD w L d -∗ dataInU L L' Q R c.dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
+      RestDBwF c img eqD w' L' d := by
+  iintro #Himg HR Hin Hic
+  iunfold RestDBwF at HR
+  icases HR with ⟨HR, Hf⟩
+  imod restDBw_crash Q L L' V' c img eqD hc d R hfs hdf $$ Himg HR Hin Hic with HR
+  imodintro
+  iunfold RestDBwF
+  iframe HR
+  ihave Hf := floorRestW_gen L L' c w d $$ Hf
+  iunfold floorRestW at Hf
+  iunfold floorRestW
+  icases Hf with ⟨%γf0, #Hret, Hreg⟩
+  iexists γf0
+  iframe Hreg
+  iapply floorRet_crash (hG := ⟨G, atCtxD L'⟩) γf0 d hc $$ Hret
+
 /-- **Pinned fresh-path allocation (`dataAllocB_pinned`)**: allocates `γd` bound to `γf` via `bornPinD`, returning
 `dataAbsU γd ½ dd`, `dataInvB`, `PreDB`, `preFinB_U`, and `isDataStoreUB`. -/
 theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -552,7 +596,7 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd)
     (hU : (skelK (GF := GF) c.γ.cl).armU Cl w dd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ RestDBw c img eqD w L dd -∗ skelClb c.γ.cl Cl ={E}=∗
+    ⊢ RestDBwF c img eqD w L dd -∗ skelClb c.γ.cl Cl ={E}=∗
       ∃ γd : GName, dataAbsU (GF := GF) γd (1 : Qp).half dd ∗
         dataInvB c img eqD L γd ∗ PreDB L γd ∗ preFinB_U γd ∗ isDataStoreUB c img eqD L γd := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -616,7 +660,7 @@ theorem allocB_stores_pinned (c : ClusterNames) (d : Deployment) (bl : List LogE
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ skelClb (memberClD c d bl).γ.cl Cl -∗
       WalU.RestW (memberWalLoc (memberNameD d i)) L w -∗
-      RestDBw (memberDataNU c d bl i) img eqD w L dd ={E}=∗
+      RestDBwF (memberDataNU c d bl i) img eqD w L dd ={E}=∗
       ∃ γw γd : GName,
         walAbsU γw (1 : Qp).half w ∗
         (WalU.FW (memberWalLoc (memberNameD d i)) L).walProbeU γw ∗

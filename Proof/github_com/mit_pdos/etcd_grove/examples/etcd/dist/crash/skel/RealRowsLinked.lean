@@ -104,7 +104,7 @@ def extra (a : Inputs) : MemberExtra etcdDistGF :=
 and raft parts from `memberParts`. -/
 def parts (a : Inputs) : ImgR.Parts etcdDistGF :=
   { memberParts c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a) with
-    RestD := fun L w dd => RestDBw (memberDataNU c d bl i) (image c d bl) sameImage w L dd
+    RestD := fun L w dd => RestDBwF (memberDataNU c d bl i) (image c d bl) sameImage w L dd
     FD := FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
     PreD := PreDB }
 
@@ -122,13 +122,24 @@ theorem unsaved_of {w : WalAbs} (h : w = .none ∨ ∃ md, w = .made md [] 0) : 
 
 /-- (I-S; WAL lead 64, ledger "the member's pending slot carries the floor's membership"; codex-1 #92 7679742562)
 **The born store at its floor `γf` has `γf` in its member's registry.** A named premise until WAL lead 63
-(`wal-floor`) keeps the persistent `floorMem` that `floorReg_open` returns at the open; NOT provable at today's
-`dataStoreB` (no registry slot). -/
+(`wal-floor`) keeps `floorInvB` in `dataStoreB`: proved by `bornStoreFloor_holds`. -/
 def bornStoreFloor.law (M : DataNU) : Prop :=
   ∀ (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (eqD : backend.Data → backend.Data → Prop)
     (L : GooseLocalGS etcdDistGF) (g : DataGB) (γd γf : GName) (WLb : Nat → IProp etcdDistGF),
     dataStoreB (G := G) M img eqD L g γd γf WLb ⊢
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; floorMem M.γr γf)
+
+/-- (WAL lead 64) **`bornStoreFloor.law` holds**: the born store's registry slot (`dataStoreB`'s `floorInvB`, WAL lead
+63) registers its floor. -/
+theorem bornStoreFloor_holds (M : DataNU) : bornStoreFloor.law M := by
+  intro img eqD L g γd γf WLb
+  iintro Hs
+  iunfold dataStoreB at Hs
+  icases Hs with ⟨-, -, -, Hfl⟩
+  iunfold floorInvB at Hfl
+  icases Hfl with ⟨%S, -, %hS, #Htab⟩
+  icases Htab $$ %γf %hS with ⟨Hm, -⟩
+  iExactEq Hm; rfl
 
 variable (a : Inputs)
 theorem initialDirectory :
@@ -136,16 +147,18 @@ theorem initialDirectory :
       c d bl i (RD0U (memberDataNU c d bl i)) := by
   intro L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro H0 Ht ⟨%γsd, %he, Ha⟩ -
+  iintro H0 Ht ⟨%γsd, %he, Ha⟩ Hfr
   have hs : (memberDataNU c d bl i).γsd = γsd := by
     simp only [memberDataNU, he, Option.getD_some]
   subst γsd
   have hh : ⊢ RD0U (memberDataNU c d bl i) L -∗
       idPfxTok (memberClD c d bl).gen (idPfxOf (W16 (uint.Z (memberIdD d i)))) -∗
-      ghostMapAuth (memberDataNU c d bl i).γsd 1 (∅ : GMap w64 Unit) ={⊤}=∗
+      ghostMapAuth (memberDataNU c d bl i).γsd 1 (∅ : GMap w64 Unit) -∗
+      ghostMapAuth (memberDataNU c d bl i).γr 1 (∅ : GMap GName Unit) ={⊤}=∗
       (parts c d bl i a).RestD (atCtx L) .none DA.fresh :=
     restFirstB (G := G) (memberDataNU c d bl i) (image c d bl) sameImage L
-  imod hh $$ H0 Ht Ha with H
+  imod hh $$ H0 Ht Ha [Hfr] with H
+  · iExactEq Hfr; simp only [memberDataNU]
   imodintro
   iExactEq H
   rfl
@@ -218,7 +231,10 @@ variable [π : NetProtoGS]
 /-- I-F, I-W. A fresh start and its early crashes leave no saved cut, so
 the saved WAL condition holds immediately at every resulting directory. -/
 theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (h : StoreLaws (member c d bl i a)) : FreshSpecs (member c d bl i a) c d bl i where
+    (h : StoreLaws (member c d bl i a))
+    -- (WAL lead 63) the U/R crash cores' retired floor at the crashed WAL's evidence (`crashCoreUF.law`, `crashCoreRF.law`)
+    (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
+    FreshSpecs (member c d bl i a) c d bl i where
   rowsP := facade_rowsP (parts c d bl i a) c d bl i
   relFresh := fun _ => Iff.rfl
   clEq := rfl
@@ -287,7 +303,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     · unfold image sameImage
       iapply srvImageM_hDet (hG := ⟨G, atCtx L0'⟩) (memberClD c d bl).γ
     imod walDataB_crashU (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i)
-        (image c d bl) sameImage rfl L0 L0' V' γw γd γf g q w w0 dd C hgw.2.2 hU
+        (image c d bl) sameImage rfl L0 L0' V' γw γd γf g q w w0 dd C hcU hgw.2.2 hU
         $$ Himg Hdet [HC] Hwi HDS Hpw HU Htok Hpend Hbp Hpf Hw Hda Hcr Hrest Hic Hos
         with ⟨%w', %d', %C', HC', %hp, Hwr, Hdr⟩
     · iExactEq HC; simp only [memberDataNU]
@@ -328,7 +344,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     · unfold image sameImage
       iapply srvImageM_hDet (hG := ⟨G, atCtx L0'⟩) (memberClD c d bl).γ
     imod walDataB_crashR (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i)
-        (image c d bl) sameImage rfl L0 L0' V' γw γd γf g q w0 dd C A hgw.2.2 hM
+        (image c d bl) sameImage rfl L0 L0' V' γw γd γf g q w0 dd C A hcR hgw.2.2 hM
         $$ Himg Hdet [HC] Hwi HDS Hpw HU Hwh Htok Hpend Hbp Hda Hcr Hrest Hic Hos
         with ⟨%md, %d', %C', HC', %hp, Hwr, Hdr⟩
     · iExactEq HC; simp only [memberDataNU]
@@ -372,7 +388,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     imod facadeB_crashRS_stores (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i)
         (image c d bl) sameImage rfl (memberIdD d i)
         (Bk := fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
-        (SdF := memberSdL (G := G) (memberDataNU c d bl i).γsd L0) L0 L0' V' γw γd γf γs g q w0 dd C A hgw.2.2 hM
+        (SdF := memberSdL (G := G) (memberDataNU c d bl i).γsd L0) L0 L0' V' γw γd γf γs g q w0 dd C A hcR hgw.2.2 hM
         $$ Himg Hdet [HC] Hwi HDS Hpw Htok Hpend Hbp Hwh Hda [HRH] Hts [Hcl] Hl2 Hcr Hrest Hic Hos
         with ⟨%md, %d', %C', HC', %hp, Hwr, Hdr, Hrs, Hvac⟩
     · iExactEq HC; simp only [memberDataNU]
@@ -424,7 +440,8 @@ theorem alloc (Hd : d.WellFormed) :
 /-- I-B, I-S, I-W. D29 (hole #7): `ImgR.Specs.dataOpen` on `DataBorn` + `RestDBw` at the actual member
 (with `a.lb` equal to `walLbF walOf`, as W24 chooses). -/
 theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloor.law (memberDataNU c d bl i))
-    (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j) :
+    (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
+    (hcore : crashCoreF.law (GF := etcdDistGF)) :
     let R := member c d bl i a
     ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd : GName) (w : WalAbs) (dd : DA) (C : List R.K.P.Ent)
       (A : List Nat),
@@ -506,7 +523,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
     let L0' : GooseLocalGS etcdDistGF := ⟨fl', lctx, nh', gs', th', cr'⟩
     haveI : ∀ j, Timeless (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j) :=
       fun j => walLbF_timeless (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j
-    have hcr := dataBorn_crash_holds Q L L0' V' (memberDataNU c d bl i) (image c d bl) sameImage g γd γf
+    have hcr := dataBorn_crash_holds Q L L0' V' (memberDataNU c d bl i) (image c d bl) sameImage hcore g γd γf
       (fun j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf)
       hQb (fun _ => .rfl) (image_gen c d bl L L0')
@@ -586,7 +603,7 @@ theorem restTransferD (hname : (memberNameD d i).length ≤ 200) :
   ihave Hic := (show idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩))
       ⊢ idIssueCrashStart (gooseIdIssueGS (L := Robust.atCtxD (atCtx L)))
       (gooseIdIssueGS (L := Robust.atCtxD ⟨fl', lctx, nh', gs', th', cr'⟩)) from .rfl) $$ Hic
-  imod restDBw_crash_same Q (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
+  imod restDBwF_crash_same Q (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
       (image c d bl) sameImage w dd Rd etcd_theFs hdf $$ [] Hd Hin Hic with Hd'
   · iapply image_gen
   imodintro
@@ -624,8 +641,12 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
   icases Har with ⟨%hp, #Hai, Hak, Hct⟩
   icases WalU.walAreaFreshAK_facts a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hfa, Hak⟩
   icases WalU.walAreaFreshAK_rb a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hrb, -⟩
+  iunfold RestDBwF at Hd
+  icases Hd with ⟨Hd, Hfl⟩
   icases (BI.and_intro .rfl (restDBw_si (memberDataNU c d bl i) (image c d bl) sameImage w (atCtx L) dd)) $$ Hd with ⟨Hd, #Hsi⟩
   icases Hsi with ⟨%R0, #Hsi0⟩
+  ihave Hd : RestDBwF (memberDataNU c d bl i) (image c d bl) sameImage w (atCtx L) dd $$ [Hd Hfl]
+  · iunfold RestDBwF; iframe Hd Hfl
   imod WalU.walU_crashAreaR (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ (memberWalLoc (memberNameD d i)) Qc hQ V' R0 a
       $$ [] Hct Hcr Hos Hsi0 Hrest with ⟨Hin, %W', Hcw, Har⟩
   · iunfold WalU.walAreaKeepU
@@ -668,7 +689,7 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
       · iExactEq Hrep'; rfl
       iintro %h
       exact (hs h).elim
-  imod restDBw_crash_same Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
+  imod restDBwF_crash_same Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
       (image c d bl) sameImage w dd R0 etcd_theFs hdf $$ [] Hd [Hin] Hic with Hd'
   · iapply image_gen
   · iapply (show WalU.dataIn (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ Qc R0 (memberWalLoc (memberNameD d i)).dd V' ⊢
@@ -698,12 +719,13 @@ theorem hyps (Hd : d.WellFormed)
         (a.seams L γw γd γf).Qo)
     (himg : imgRestart.law (member c d bl i a) a.seams c d i)
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)
-    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i) :
+    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i)
+    (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
     ImgR.Hyps (member c d bl i a) c d bl i where
   specs := specs c d bl i a h
   cmp := skelK_Clb_cmp (memberClD c d bl).γ.cl
   rel := fun x m hm => ⟨rsOf x.σ, dataOf x.D, hm⟩
-  fr := fresh c d bl i a Hd Hcls.1 hb h
+  fr := fresh c d bl i a Hd Hcls.1 hb h hcU hcR
   newServer := newServer_law_image (member c d bl i a) a.seams c d bl i Hd Hcls hb he hs
     mvcc.api.mvccApi_names_nonempty_law_holds hcore hns himg
     (builtR_law_of_E _ a.seams (by intros; rfl)

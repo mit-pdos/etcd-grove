@@ -53266,3 +53266,29 @@ Decision: as above (WAL lead 64; coordinator's step 2, "take it as a named ImgR 
   new field. The same `γf` travels from the data open (`X04.dataOpen`) and the fresh handover (`X04.dataHandoverPin`,
   `dataBorn_handoverAt` now also returning the born store at `γf`) to both lenders (`X04.walOpen`, `X04.walHandover`).
   The producers take `bornStoreFloor.law` (unchanged); WAL lead 63 keeps `floorReg_open`'s `floorMem` at the open.
+## I-S. The retired floor's positive-WAL evidence: `floorRet γf d pw`, `openOkW` (WAL lead 55, 2026-12-13)
+
+- **Spec.** `floorRet γf d` (`m1/DataFloorDefs.lean`) gains `pw : Prop`, instantiated at `walSyncedIn (walOf w)` of the WAL beside `d`. Every certified index is `openOkW d pw j := openOk d j ∧ (¬ pw → j = 0 ∨ d.snaps !! j ≠ none)`.
+  - The crash cores freeze it with the premise `0 < f → pw`.
+  - The ordinary running crash's filter (`dataStoreB_crashCore`'s `running` arm) becomes `S Dl j := ¬ pw ∨ ci(Dl) < j`. A dropped index is at most `ci(Dl)` as before, and is dropped only beside `pw`.
+  - A removal's receipt gives `pw` by `rmLiveB_pw` (`WLb (rmAt k)` through the keep's crash wand).
+  - The evidence crosses a later crash by `walSyncedIn_crash`.
+- **Why.** Lead 50's gap (#92 7678711803): beside `noRecord w`, the open's new floor is 0, so a retired certificate in the backend arm does not convert. Codex-1's rulings 7678766229 and 7679200531: a positive retired floor needs only that the WAL cannot crash to an empty history, stored per index. `dataOpenB_pin`'s `hA0` and `rcOfSnaps` are unchanged, and `openOkW_hA0` reads `hA0` off it. At rest, or after a crash, a WAL with a record is synced (`walSyncedIn_of_rest`: `|walReadsOf Hs| = |walNz Hs| = m`).
+- **Prerequisite.** `0 < f → pw` comes from lead 53's floor-row conjunct `0 < f → □ HN` and the keep's `HN` wand. Until that is in, it is a hypothesis of the crash arms.
+- **Polarity.** Untrusted (I-S definitions in theorem A's closure, not in `etcd_robust.spec`'s). No axiom mentions them.
+- **Decision.** Taken (untrusted; codex-1's ruling).
+
+## I-S. The floor registry's carry: `RestDBwF`, `restFirstB`'s zero floor, `dataStoreB`'s `floorInvB` (WAL lead 60, 2026-12-13)
+
+- **Spec.** `m1/DataURestW.lean` gains `RestDBwF c img eqD w L d := RestDBw c img eqD w L d ∗ floorRestW c w d`, with `floorRestW c w d := ∃ γf0, floorRet γf0 d (walSyncedIn (walOf w)) ∗ floorReg c.γr c.γsd γf0` (both global ghost: the same at every generation). The member's rest form (`RealRowsLinked`'s `RestD`), the open's premise and the final crash results switch to it; `RestDBw` itself and its ~40 internal unfoldings are unchanged.
+  - `restFirstB` takes the member's empty registry authority (`ghostMapAuth c.γr 1 ∅`, from `memberShareD`) and registers a zero floor (`floorRet` at `f = 0`, an empty receipt map); `initialDirectory` stops dropping the authority.
+  - `dataStoreB` gains a fourth conjunct `floorInvB c.γr c.γsd γd γf`: the registry's owner while open (lead 48's decision, `acb4d72f881`), minted by the open (`floorConv_ret`, `floorReg_open`, `floorInvB_alloc`) and taken back by the crash cores (`floorInvB_take`).
+- **Why.** W06's `restartFloorBound.law` reads the member's floor registry at the D1 scan (`floorInvB_scanK`); it must be carried from the first rest through every open and crash (codex-1 #92 7678766229, 7679200531: the zero floor stays at `noRecord`; a positive floor carries lead 55's `pw`). A wrapper keeps the change to the interface (rule 2: carry the existing facts; small hunks in files other leads edit).
+- **Polarity.** Untrusted (I-S; theorem A's closure, not `etcd_robust.spec`'s). The registry authority is allocated by proved code (`clusterStartDCK`); no axiom mentions these definitions.
+- **Decision.** Taken (untrusted; no approval needed).
+
+## I-S. The crash cores' retired floor at the crashed WAL's evidence, as three named laws (WAL lead 63, 2026-12-13)
+- **Change.** `crashCoreF.law` (`m1/DataBornHandover`), `crashCoreUF.law`, `crashCoreRF.law` (`m1/DataBornCrashR`): the statements of `dataStoreB_crashCore`, `_crashCoreU_q`, `_crashCoreR` with the post also returning `floorRet γf d' (walSyncedIn (walOf w'))` (the main core: in place of `floorRet γf d' True`) and the registry `floorReg c.γr c.γsd γf`. `walDataB_crash{U,R,L}`, `facadeB_crashRS_stores`, `dataBorn_crash_holds`, `dataBorn_handover(At)` take them and return `RestDBwF` (`restDBwF_pack`); X04's `fresh`, `dataOpen`, `hyps`, `dataHandover(Pin)`, `fresh_linked_fdb` take them; `ThmARealLinked.Holes` gains `floorCore` (all three).
+- **Why.** The open's `RestDBwF` needs the retired floor at `pw := walSyncedIn (walOf w)`; the cores' arm switch (`floorRet_freezeAt` at that `pw`, the running filter `¬ pw ∨ ci(Dl) < j`) needs the floor row's `0 < f → □ HN` (WAL lead 59, not pushed). The laws let the linking layer build now; each is the exact statement the switched core proves, and is deleted at `Holes.floorCore` (and its callers) when the cores return it.
+- **Polarity.** Untrusted (theorem A's premise side: `Holes` gains a field; no axiom, no trusted model). Not refutable once the floor row carries `0 < f → □ HN` (codex-1 #92 7679200531, 7679371565); until then they are unproved premises of theorem A, counted with W06.
+- **Decision.** Taken (untrusted; no approval needed).

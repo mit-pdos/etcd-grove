@@ -88,22 +88,22 @@ theorem floorConv_trans (γs γa γb γc : GName) :
     iexact Hc
 
 /-- (I-S) **The open's conversion from the retired floor** (`floorRet_convert`): the open re-certifies `0` and the held
-images at the new floor `γn`, and starts `γn` at or above the opened backend's stored index (agy-1's floor at
-`metaIdx D`), so the retired floor's certificates all convert. -/
-theorem floorConv_ret (γs γp γn : GName) (d : DA) :
-    floorRet (GF := GF) γp d ∗
+images at the new floor `γn`, and, beside the positive-WAL evidence `pw` (WAL lead 55), starts `γn` at or above the
+opened backend's stored index (agy-1's floor at `metaIdx D`), so the retired floor's certificates all convert. -/
+theorem floorConv_ret (γs γp γn : GName) (d : DA) (pw : Prop) :
+    floorRet (GF := GF) γp d pw ∗
       □ (∀ j, ⌜j = 0 ∨ d.snaps !! j ≠ none⌝ → Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γn) j) ∗
-      □ (∀ D, ⌜d.db = some D⌝ → monoNatLbOwn γn (uint.nat (metaIdx D))) ⊢
+      □ (∀ D, ⌜pw⌝ → ⌜d.db = some D⌝ → monoNatLbOwn γn (uint.nat (metaIdx D))) ⊢
       floorConv γs γp γn := by
   iintro ⟨#Hr, #Hn, #Hlb⟩
   iunfold floorConv
   imodintro
   iintro %x Hx
-  imod floorRet_convert ↑floorRetN (fun _ h => h) γs γp γn d x $$ [Hx] with (#Hs | %hD)
+  imod floorRet_convert ↑floorRetN (fun _ h => h) γs γp γn d pw x $$ [Hx] with (#Hs | %hD)
   · iframe Hr Hx Hn
   · imodintro; iexact Hs
-  obtain ⟨D, hD, hx⟩ := hD
-  ihave #Hl := Hlb $$ %D %hD
+  obtain ⟨hp, D, hD, hx⟩ := hD
+  ihave #Hl := Hlb $$ %D %hp %hD
   ihave #Hl' := monoNatLbOwn_le (uint.nat x) hx $$ Hl
   imodintro
   iunfold Perennial.EtcdGrove.Robust.SDK
@@ -115,6 +115,17 @@ theorem floorConv_ret (γs γp γn : GName) (d : DA) :
   iunfold bkImage.srvSnapSd
   iright
   iexact Hl'
+
+/-- (I-S; WAL lead 55) **`floorConv_ret`'s backend premise at the open**: the open's floor `γn` starts at `f0`, the held
+backend's stored index beside a WAL with a record (`dataOpenB_pin`'s `hf0`); a synced record is a record
+(`not_walSyncedIn_of_nil`), so beside `pw := walSyncedIn (walOf w)` the new floor covers the backend's index. -/
+theorem floorConv_lbOpen (γn : GName) (d : DA) (w : Perennial.EtcdGrove.Robust.WalAbs) (f0 : Nat)
+    (hf0 : ∀ D, d.db = some D → ¬ noRecord w → f0 = uint.nat (metaIdx D)) :
+    monoNatLbOwn (GF := GF) γn f0 ⊢
+      □ (∀ D, ⌜walSyncedIn (walOf w)⌝ → ⌜d.db = some D⌝ → monoNatLbOwn γn (uint.nat (metaIdx D))) := by
+  iintro #Hlb !> %D %hp %hD
+  rw [← hf0 D hD (fun h0 => not_walSyncedIn_of_nil h0 hp)]
+  iexact Hlb
 
 /-- (I-S) **The registry at the first open**: a fresh registry with the first floor. -/
 theorem floorReg_alloc (E : CoPset) (γs γc : GName) :

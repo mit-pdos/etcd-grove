@@ -262,11 +262,11 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
         ⌜C <+: C' ∧ (dataCrashCU d d' ∨
           ∃ D D', d.db = some D ∧ ¬ bkPreImageU D ∧
             d' = { d with db := some D', pend := none, ren := none, prov := none } ∧
-            Skel.Model.Img skelP C' (dataOf D'))⌝ ∗ RestDBw c img eqD w' L' d' := by
+            Skel.Model.Img skelP C' (dataOf D'))⌝ ∗ RestDBw c img eqD w' L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hwlw Hpf0 #Hc0 #HDS Hda Htok Hcd #Hcr
   iunfold dataStoreB at HDS
-  icases HDS with ⟨#Hinv, %hpure, #Hh⟩
+  icases HDS with ⟨#Hinv, %hpure, #Hh, #Hfi⟩
   obtain ⟨hgn, hfs, hdf⟩ := hpure
   iunfold dataTokB at Htok
   iinv Hinv with Hb Hclose
@@ -277,7 +277,9 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
-  ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
+  -- (I-S; WAL lead 60) the registry back from the store's invariant
+  imod floorInvB_takeEq L c.γr c.γsd γd γf d0 d $$ [Hfi Hcr Hw Hda] with ⟨Hfreg, %e⟩
+  · iframe Hfi Hcr Hw Hda
   subst e
   ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
   icases Hcd with ⟨⟨%R, Hin⟩, Hic⟩
@@ -295,7 +297,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
       with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
     iexists d', C
-    iframe Hc0 HR
+    iframe Hc0 HR Hfreg
     ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
   | ropen js0 γo0 γc0 odb =>
     icases dataBodyB_ropen_stage1 c eqD L γf g WLb n d js0 γo0 γc0 odb $$ Hb with ⟨Hb, %hnot1⟩
@@ -307,7 +309,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     rotate_left
     · imodintro
       iexists { d with db := none, pend := none, ren := none, prov := none }, C
-      iframe Hc0 HR
+      iframe Hc0 HR Hfreg
       ipureintro
       exact ⟨List.prefix_refl C, .inl ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩⟩
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
@@ -321,6 +323,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
       iexists { daRest d Dl D' with prov := none }, C
       iframe Hc0
       isplitr; · ipureintro; exact ⟨List.prefix_refl C, .inl (dataCrashCU_rest d hok.2.2.2.1 hpre)⟩
+      iframe Hfreg
       iunfold RestDBw
       rw [rmLawW_unprov]
       iexact HR
@@ -340,6 +343,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
       · ipureintro
         refine ⟨hok.1, .inr ⟨D0, D', hdb0, hnb0, ?_, hID'⟩⟩
         cases d; simp [daRest]
+      iframe Hfreg
       iunfold RestDBw
       rw [rmLawW_unprov]
       iexact HR
@@ -380,6 +384,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     iexists { daRest d Dl D' with prov := none }, C
     iframe Hc0
     isplitr; · ipureintro; exact ⟨List.prefix_refl C, .inl (dataCrashCU_rest d hok.2.2.2 hpre)⟩
+    iframe Hfreg
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
@@ -400,7 +405,7 @@ example (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) 
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ RestDBw c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗ dataAbsU γd (1 : Qp).half d -∗
+    ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ γf, walBootPin γf w -∗
         □ ∀ j, ⌜d.prov = some j ∨
           (Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))⌝ -∗ WLb γf j) -∗
@@ -422,8 +427,12 @@ example (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) 
   ihave #Hwlf : □ ∀ j, WLb γf j -∗
       ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝ $$ []
   · iintro !> %j Hj; iapply Hwl $$ %γf %j Hj
-  iapply dataStoreB_crashCoreU Q L L' V' c img eqD g γd γf (WLb γf) hQ hImg hDet d Cl w w' hcG hw' hren
-    $$ Hwlf Hpf Hcl HDS Hd2 Htok Hcd Hcr
+  imod dataStoreB_crashCoreU Q L L' V' c img eqD g γd γf (WLb γf) hQ hImg hDet d Cl w w' hcG hw' hren
+    $$ Hwlf Hpf Hcl HDS Hd2 Htok Hcd Hcr with ⟨%d', %C', #HC', %hok, HR, -⟩
+  imodintro
+  iexists d', C'
+  iframe HC' HR
+  ipureintro; exact hok
 
 /-- **Test 4 (the removal window)**: a crash with `removeBackendDurably`'s unlink durable leaves `d.removed`, an arm-`U`
 successor (no backend; `bornRest_crashU`'s second outcome). -/

@@ -740,6 +740,39 @@ def RestDBw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPr
     IProp GF :=
   RestDBwP c img eqD (noRecord w) noWin (rmLawW w d) L d
 
+/-- (I-S; WAL lead 60, ledger "The floor registry's carry") **The member's floor at rest beside the WAL `w`**: the floor
+`γf0` retired at the crash that left `d` (or the first rest's zero floor), with the positive-WAL evidence of `w`, and the
+member's registry (`c.γr`) at it. Global ghost state only: the same at every generation. -/
+def floorRestW [hG : HeapGS HasLC.hasLC GF] (c : DataNU) (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) :
+    IProp GF :=
+  iprop(∃ γf0 : GName, floorRet γf0 d (walSyncedIn (walOf w)) ∗ floorReg c.γr c.γsd γf0)
+
+/-- (I-F, I-B, I-S; WAL lead 60) **The data directory at rest with the member's floor**: `RestDBw` and `floorRestW`. The
+member's rest form (`RealRowsLinked`'s `RestD`). -/
+def RestDBwF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    IProp GF :=
+  iprop(RestDBw c img eqD w L d ∗ floorRestW (hG := ⟨G, Robust.atCtxD L⟩) c w d)
+
+/-- (I-S; WAL lead 60) **The crash results' packaging**: the data at rest in generation `L'`, the floor `γf` retired
+beside the crashed WAL `w'` (at its positive-WAL evidence), and the registry the crash law took back at `γf` (both
+global ghost state, stated at the crashed generation `L`) form `RestDBwF` at `L'`. -/
+theorem restDBwF_pack (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w' : Perennial.EtcdGrove.Robust.WalAbs) (L L' : GooseLocalGS GF)
+    (d' : DA) (γf : GName) :
+    RestDBw c img eqD w' L' d' ∗
+      (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+        iprop(floorRet γf d' (walSyncedIn (walOf w')) ∗ floorReg c.γr c.γsd γf)) ⊢
+      RestDBwF c img eqD w' L' d' := by
+  iintro ⟨HR, Hret, Hreg⟩
+  iunfold RestDBwF
+  iframe HR
+  iapply (show (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; floorRestW c w' d') ⊢
+    floorRestW (hG := ⟨G, Robust.atCtxD L'⟩) c w' d' from .rfl)
+  iunfold floorRestW
+  iexists γf
+  iframe Hret Hreg
+
 /-- (I-F) **Without a snapshot directory, the data holds no backend and no image.** -/
 theorem RestDBw_noSnap (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA)

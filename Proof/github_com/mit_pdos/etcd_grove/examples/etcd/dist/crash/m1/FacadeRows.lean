@@ -364,7 +364,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
   unfold memberShareD memberDistFacts memberSliceOf
   rw [Hauth]
   iintro Hshare Hfs
-  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -, Hfr⟩
+  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -, Hfr, -⟩
   -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
   icases Hslice with ⟨Hslice, -⟩
   iunfold etcdstart.memberSlice at Hslice
