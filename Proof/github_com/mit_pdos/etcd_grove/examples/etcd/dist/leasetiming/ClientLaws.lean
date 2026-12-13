@@ -146,7 +146,9 @@ abbrev keepAliveOnce.law : Prop :=
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLb τ0 }}
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLb τ0 ∗
+      -- (Session 57) `keepAliveOnce`'s `context.WithCancel(ctx)` needs it
+      _root_.Perennial.context.isContext ctx cd }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"KeepAliveOnce"))
       (Val #(GoInterface.ok ctx))) (Val #L))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
