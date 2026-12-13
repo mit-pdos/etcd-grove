@@ -1015,7 +1015,7 @@ theorem walU_backendHard_FDB
     have hS := hCase1 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
       p.N c.cl D0 (W64 0, W64 0) iprop(True) Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
       (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
-      md (fun _ => iprop(True)) iprop(True) iprop(True) iprop(True) iprop(True) (odb ≠ none)
+      md (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) iprop(True) (odb ≠ none)
       1 none (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ => iprop(True))
       (fun _ _ => iprop(True)) (fun _ => True) (fun _ _ => iprop(True))
       hlen hdne hcfg hwb hdbo rfl bootQMono_true
@@ -1025,13 +1025,13 @@ theorem walU_backendHard_FDB
     · iframe Hfg Hwal HFx Hnew
       iframe #
       isplitr; · ipureintro; exact hm00
-      isplitr; · iintro !> _ Hnc; imodintro; iframe Hnc
-      isplitr; · iintro !> _ Hnc; imodintro; iframe Hnc
+      isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
+      isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
       isplitr; · itrivial
       isplitr; · ileft; ipureintro; rfl
       isplitr; · itrivial
       isplitr
-      · iintro %pr %hlt - %hpr - -
+      · iintro %pr %_ %_ %_ %_ %_ %_ %_ %_ ⟨%hlt, -⟩ - %hpr - - - - - -
         subst hpr; exfalso; word
       isplitl [HLB]; · iexact HLB
       isplitl [HIr]; · iexact HIr

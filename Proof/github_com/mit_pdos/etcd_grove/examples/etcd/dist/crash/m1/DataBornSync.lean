@@ -49,7 +49,7 @@ theorem bornExistHalf
 open Perennial.EtcdGrove.Robust (dataBkPath) in
 /-- I-F, I-B. Restart variant of `bornExistHalf`: when `odb = some D0`, `fileutil.Exist`
 always returns `true` (`XE b := ⌜b = true⌝`). -/
-theorem bornExistHalf_true
+theorem bornExistHalf_trueR
     (hEx : bootstrapBackend.existHalfIff.law (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (js : Ino) (hs : NamesH)
     (D0 : backend.Data)

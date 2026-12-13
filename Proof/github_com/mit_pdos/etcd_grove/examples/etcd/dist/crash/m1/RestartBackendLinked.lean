@@ -14,17 +14,20 @@ Linking tier:
   - Entry (`bornRestartEntry`): opens `dataStoreB` at `BornPh.rest none none`, uses `bootClosed` (`3 ≤ n`)
     to get `d.db = some D0`, calls `restCB_facts` BEFORE `restCB_lend` for `dbCertS`, reads `optLb WLb d.prov`,
     proves `D0 ≠ ∅` (works even at index 0) and all image facts via `dbCertS_restartImgFacts`.
-  - `fileutil.Exist`: `bornExistHalf_true` produces `XE b = ⌜b = true⌝`, spent at `X04.w06_vseNE`.
+  - `fileutil.Exist`: `bornExistHalf_true` produces `XE b = ⌜b = true⌝`, spent at `X04.w06_vse`.
   - First open (`OpenBackend`): reuses `bornOpenGlue_holds` at `isRestart = true` with `dataOpen0KC`.
-  - Empty-snaps arm: eliminated by `PostEmpty := False` (`X04.w06_vseNE`).
+  - Empty-snaps arm: eliminated by `PostEmpty := False` (`X04.w06_vse`).
   - Kept arm (`p.1 ≤ m0.1`): completely discharged (`bornROpen_runName_closed`, `bootBackendNewIn_of_newPostKMIn`,
-    `restartDMB_sd`, `dbCertS_restartImgFacts`, `ownSnapCC` → `snapOptCC` + `recoveredSnapShape`, `D0 ≠ ∅` → `bk.beExist' = true`).
+    `SDK` via `monoNatLbOwn γf`, `dbCertS_restartImgFacts`, `ownSnapCC` → `snapOptCC` + `recoveredSnapShape`,
+    `D0 ≠ ∅` → `bk.beExist' = true`).
   - Recovery arm (`m0.1 < p.1`): takes `p.1` via `bornRestartTake` (`bornROpen_runName_closed` + `bornRun_tkSaved`
     + `bornTakeAtCeiling`), gets `Dj`, `snapHeldQ`, `□ img L p.1 Dj`, `metaIs`, `srvCIPair`, delegates rename +
     reopen + provenance to `BornRestartRecData`, and derives all image facts for `Dj` via `dbCertS_restartImgFacts`.
 * `X04.restart_backend`: instantiates `dataR.bootstrapBackend_holdsB` at the member (`member c d bl i (pinInputs a)`,
-  `seamWI`, `seamDM`) over `hNE` (`walR.ValidSnapshotEntries.specNE`), `hBootOpen`, `hMetaRT0`, and `hRec`,
-  producing the exact `hBackend` hypothesis of `X04.restart_after_snapshot`. -/
+  `seamWI`, `seamDM`) over `X04.w06_vse` (`hS : restartScanRec.law`, `hF : restartFloorBound.law`), `hBootOpen`,
+  `hMetaRT0`, and `hRec`, producing the exact `hBackend` hypothesis of `X04.restart_after_snapshot`.
+* `X04.restart_after_backend`: plugs `X04.restart_backend` directly into `X04.restart_after_snapshot` to yield
+  `imgRestart.law`. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornRestartBackend
@@ -299,7 +302,7 @@ theorem dataR.bootstrapBackend_holdsB
     srvRowShare (some (1 : Qp).half)
     recD.bmJ recD.QuJ recD.QcJ recD.QrJ (fun _ _ => iprop(True)) (fun Hk => Hk = fun _ _ => iprop(True)) (fun _ _ => iprop(True))
     hlen hwne hcfg hwb trivial (by unfold fracRest srvRowShare; exact Qp.half_add_half 1) bootQMono_true
-    (bornExistHalf_true hEx cfg js hs D0 hname)
+    (bornExistHalf_trueR hEx cfg js hs D0 hname)
   iapply wp_ncfupd_post _ _ rfl
   wp_apply hS $$ [Hfg HFx HnewF Hcw HsdAt HLB Hlc1 Hlc2 Hlc3] as %bkl %err Hr
   · iframe Hfg HFx HnewF Hcw HsdAt HLB Hz Hvoff Htp Hsync
@@ -525,18 +528,19 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
 /-- I-B, I-S, I-W, I-F. **W06 C2/3 data side at the member**: proves the exact `hBackend` hypothesis
 of `X04.restart_after_snapshot` (`RestartSnapshotLinked.lean:166-180`) at `rd = true`, over:
-- `hNE`: the non-empty restart WAL scan (`walR.ValidSnapshotEntries.specNE`, WAL lead 61),
+- `hS`, `hF`: the WAL restart scan premises (`restartScanRec.law`, `restartFloorBound.law`, via `X04.w06_vse`),
 - `hBootOpen`: the commit-certificate law at `Pr = True, Hk = True` (`bornRestartBootOpenLaw`),
 - `hMetaRT0`: the W68 pre-`SetRaftTerm` `bootMetaAtRT0` observation (`bornRestartMetaRT0Law`),
 - `hRec`: the recovery rename + reopen + provenance step (`BornRestartRecData`). -/
 theorem restart_backend (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
+    (QF : GName → w64 → IProp etcdDistGF)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
     (hso : storage.snapOpensOk)
-    (hNE : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      walR.ValidSnapshotEntries.specNE (member c d bl i (pinInputs a)) (seamWI c d bl i L cfg) cfg)
+    (hS : restartScanRec.law c d bl i L QF)
+    (hF : restartFloorBound.law c d bl i L QF)
     (hBootOpen : bornRestartBootOpenLaw (memberDataNU c d bl i) L cfg)
     (hMetaRT0 : bornRestartMetaRT0Law L cfg c.γ.cl true)
     (hRec : ∀ γd γf, BornRestartRecData (memberDataNU c d bl i) (image c d bl) sameImage L cfg γd γf
@@ -573,11 +577,36 @@ theorem restart_backend (a : Inputs) (L : GooseLocalGS etcdDistGF)
       (fun s => iprop(□ ((seamWI c d bl i L cfg).newestR γw s ∨ (seamWI c d bl i L cfg).tornR γw)))
       (w06Tk c d bl i L γf)
       (fun b => iprop(⌜b = true⌝))
-      (w06_vseNE c d bl i (pinInputs a) L cfg hNE γw γd γf)
+      (w06_vse c d bl i (pinInputs a) L cfg QF hc hS hF γw γd γf)
   exact dataR.bootstrapBackend_holdsB (member c d bl i (pinInputs a)) (seamWI c d bl i L cfg)
     (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ { c.γ with reg := r } L cfg true
     hdd hwne ⟨rfl, rfl, rfl⟩ (fun _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ => .rfl)
     (fun _ _ _ h1 h2 => h1.trans h2) hso hT hR hSpecVse (fresh_exist_half L) hBootOpen hMetaRT0 hRec
+
+variable [π : NetProtoGS]
+
+/-- I-B, I-S, I-W, I-F. Plugs `X04.restart_backend` directly into `X04.restart_after_snapshot`,
+mechanically verifying exact type-equality of `hBackend` and discharging `imgRestart.law` down to
+the WAL scan premises (`hS`, `hF`), `hBootOpen`, `hMetaRT0`, `hRec`, `hWE`, and `hInstall`. -/
+theorem restart_after_backend (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk)
+    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
+      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+    (QF : GooseLocalGS etcdDistGF → GName → w64 → IProp etcdDistGF)
+    (hS : ∀ L, restartScanRec.law c d bl i L (QF L))
+    (hF : ∀ L, restartFloorBound.law c d bl i L (QF L))
+    (hBootOpen : ∀ (L : GooseLocalGS etcdDistGF) cfg, bornRestartBootOpenLaw (memberDataNU c d bl i) L cfg)
+    (hMetaRT0 : ∀ (L : GooseLocalGS etcdDistGF) cfg, bornRestartMetaRT0Law L cfg c.γ.cl true)
+    (hRec : ∀ (L : GooseLocalGS etcdDistGF) cfg γd γf, BornRestartRecData (memberDataNU c d bl i) (image c d bl) sameImage L cfg γd γf
+      ((pinInputs a).lb L γf))
+    (hInstall : bornInstall c d bl i) :
+    imgRestart.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i :=
+  restart_after_snapshot c d bl i a Hd hs hb hWE
+    (fun L cfg r ht hb' hc =>
+      restart_backend c d bl i a L cfg r (QF L) ht hb' hc hso (hS L) (hF L)
+        (hBootOpen L cfg) (hMetaRT0 L cfg) (hRec L cfg))
+    hInstall
 
 end X04
 end member

@@ -154,10 +154,24 @@ theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
       isplitr; · ipureintro; exact ⟨hne, hnew⟩
       isplitr; · ipureintro; rfl
       ileft; itrivial
-  have hRSB : storage.RecoverSnapshotBackend.specPr (GF := etcdDistGF) :=
-    storage.RecoverSnapshotBackend.wp_proofPr schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC
+  have hNBIn : backend.newBackend.specIn (GF := etcdDistGF) :=
+    backend.newBackend.wp_proofIn backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize
+      zap.wp_NewNop zap.wp_String zap.wp_Error zap.Logger.wp_Panic backend.wp_newBatchTxBuffered
+      backend.backend.wp_run bbolt.wp_Open
+  have hOBIn : storage.OpenBackend.specIn (GF := etcdDistGF) :=
+    storage.OpenBackend.wp_proofIn config.ServerConfig.wp_BackendPath _root_.Perennial.time.wp_Now
+      _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_After zap.wp_String zap.wp_Duration
+      zap.Logger.wp_Info (storage.newBackend.wp_proofIn backend.wp_DefaultBackendConfig
+        config.ServerConfig.wp_BackendPath zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration
+        (backend.New.wp_proofIn hNBIn))
+  have hOSBIn : storage.OpenSnapshotBackend.specIn (GF := etcdDistGF) :=
+    storage.OpenSnapshotBackend.wp_proofIn raftpb.SnapshotMetadata.wp_GetIndexCC
+      snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath
+      filepath.wp_Dir storage.wp_syncDir hOBIn
+  have hRSB : storage.RecoverSnapshotBackend.specPrIn (GF := etcdDistGF) :=
+    storage.RecoverSnapshotBackend.wp_proofPrIn schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC
       zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New
-      storage.wp_OpenSnapshotBackend
+      hOSBIn
   have hRS : recoverSnapshot.specVse (GF := etcdDistGF) cfg (fun _ => iprop(WPre ∗ True)) WPost iprop(False)
       (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝)) (fun _ => iprop(True)) :=
     recoverSnapshot.wp_proofVse cfg (fun _ => iprop(WPre ∗ True)) WPost iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝))
@@ -169,7 +183,7 @@ theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
       zap.wp_String zap.Logger.wp_Info hRSB consistentIndex.wp_SetBackend consistentIndex.wp_ConsistentIndex
   exact bootstrapBackend.wp_proofVse cfg WPre WPost iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝))
     (fun _ => iprop(True)) (fun _ => iprop(True)) true config.ServerConfig.wp_BackendPath wp_NewConsistentIndex storage.wp_NewBackendHooks
-    storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket
+    hOBIn consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket
     consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
