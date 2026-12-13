@@ -52724,3 +52724,28 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
+
+## 2026-12-13 — T3 restart consumer: the joint recovery condition `WDOk ∨ NR` beside the stopped image (branch `wal-rec/2026-12-13`; WAL lead 42 under zeldovich-proving-3; codex-1 #92 7677838146, 7677924839, 7677958705; RECORD, before the edit)
+
+- **Spec:** `skel/MemberCrash.lean`'s `dataStoreR_crash.spec` (post) and `member_crash` (post), the facade's `diskI`
+  (`skel/FacadeImage.lean`) and `ImgR.Specs.dataOpen`'s input, `armU_of_diskFresh` (`skel/FacadeFresh.lean`); the born
+  store's `optLb` bounds (`m1/DataBorn.lean` `dataRepB`); the restart walk's `R.WLb γf j` at the provenance
+  (`restart/Ops.lean` `dataR.bootstrapBackend.spec`'s post and `walR.toC.law`'s input, `BootRestartWalk.lean`), consumed
+  at `pendingBoot` (`restart/RestartToCLinked.lean`).
+- **Defect:** the ledger's D13 discharge ("`ren := some k`: `k ≤ state.Commit` from VSE", entry "K1 joint slice `WDOk`")
+  is false: a synced dangling snapshot `j` and a torn `Save` with a CRC-valid `Type`-0 record make VSE pick `j` above the
+  WAL's durable commit; `RecoverSnapshotBackend` renames `<j>.snap.db`, and `ReadAll` then Fatals at every restart (WAL
+  lead 38, #92 7677817398; `nonissues/etcd-wal-torn-type-revives-dangling-snapshot.md`). So `WLb j` at the rename, and
+  `WDOk` of the crashed `d'` (`prov = some j`), are unprovable, and `member_crash` cannot produce `NodeInv` at `d'`.
+- **Change (codex-1's shape):** `NodeInv`, `step_inv`, `WDOk`, `walDurCommitGe` and `dataAbsCrash` unchanged. The data
+  post's bound is `WLb j ∨ NR w` (`NR`: the pinned non-return witness of the member's WAL at rest, WAL lead 41's: crash
+  stable, nonblank, refuted by a returning `Open` at its incarnation). `member_crash`'s post is
+  `⌜NodeInv ⟨C, αw w', {αd d' with prov := none}, none⟩ ∧ ren = none⌝ ∗ (⌜WDOk (αw w') (αd d')⌝ ∨ NR w')`
+  (`Model/StoppedImage.lean`'s `stopped_image_of_slices_crash`, codex-1's `7bbaa4295ea`); `diskI` the same, recovery by
+  `stopped_image_recover` on the actual `d'`. The open takes the joint condition; the running store's bounds are minted
+  from `WLb` only (no running handoff carries `NR`). At `pendingBoot`, the successful read's returning `Open` at the pinned
+  incarnation refutes `NR` (lead 41's law), and `stopped_image_restore` gives back `NodeInv` at the real bound. `NR` never
+  yields a commit.
+- **Polarity:** untrusted (theorem A's premise side; `NodeInv`, `WDOk`, `diskI`, `keepImg`, `dataStoreR_crash.spec` are in
+  theorem A's type closure, none in `etcd_robust.spec`'s). No axiom, trusted model or final statement.
+- **Evidence:** scratch `member_crashN` (`.x/L42Rec.lean`, not committed) over an abstract persistent `NR` with a crash law.
