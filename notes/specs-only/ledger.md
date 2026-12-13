@@ -51047,3 +51047,10 @@ the trivial ones take `openPreR_of_openPre`.
   compacted prefix `pre`, `ai0 ≠ 0`) needs the conclusion over `pre ++ A`, not `srvImageOn c.γ`. This is a new theorem;
   the boot one is its instance.
 - **Status:** recorded; no code yet. The lemmas are codex-1's; T3-open lead 9 asked on #92 (no objection yet).
+- **Correction (same day, before any code): the slot cannot be indexed by the lock's stored index.** The real hooks
+  (`openSeed_hooksWriter`, codex-1 `b676a5b863d`, through `hooksOk_server_futR`) need the lock's `Q` monotone:
+  `hQ : □ ∀ a b, ⌜a ≤ b⌝ -∗ Q γB a ==∗ Q γB b`. `heldWriter … i` pins `uint.nat i = B.length`, so `Q0 ∗ heldWriter` (ledger
+  (6)) fails `hQ`, and so does the `wrSlot ω γB i` above. The registration must sit in the lock outside the index,
+  `∃ m, R m` (the form `heldWriter_release` gives back), tied to the server's consistent-index value, which the hook saves.
+  The step that brings `R` to the saved index between the save and the commit (`obsInX_held`'s window) is then the
+  hook's, from the CI agreement. That is the open design point; `preReg` keeps the same role. Not coded.
