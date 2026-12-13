@@ -557,13 +557,15 @@ theorem NewServer.wp_proofFreshCore
   · iapply (srvRaftLogInv_termPos hTermPos ⟨γ, [], W64 0⟩)
     rw [← HρRaft]; iexact Hsrl
   -- (G2) `bootstrap` by the seam law (the walk's contract with the stores' laws), at the server's link and trivial row
+  haveI : ThreadBoundLe GF (2 ^ 29) := ⟨HtickB⟩
+  haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨by omega⟩
   wp_apply (hBoot cfg U γ id ctxs N dir (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) γn.N.img γd γw γds γc γmt γma γp γst dd0 Hcfg0 Hdn0 HRcl HbFok Hid0 Hctx0 Hdir0 Hmem0)
     $$ [Htok Hws Hds Hbpre Hrauth HlwB HilB] as %b %err Hpost
   · iframe HilOpen
     simp only [writerLink, srvLink_B, ilTLink]
     iframe; iframe Hbnet Hcfgro Hzlg Hvoff Hmi
     isplitl []
-    · ipureintro; exact ⟨Hbco, Hbcf, Hbwb, Hdisk.1⟩
+    · ipureintro; exact ⟨Hbco, Hbcf, Hbwb, Hdisk.1, Hdisk.2⟩
     isplitl
     · iright; iexact Hfg
     iframe Htp
