@@ -234,6 +234,18 @@ instance AdminReq.respRo_persistent (resp : Loc) (err : GoInterface) (ar : Admin
     Persistent (ar.respRo (GF := GF) resp err) := by
   cases ar <;> simp only [AdminReq.respRo] <;> infer_instance
 
+/-- (I-L; D67 4b+3c, ledger "the mode is the request restriction `au`", 2026-12-13) **The read a request's contract may
+lend the hook**: an `Authenticate`'s any (it runs no hook: the no-write continuation, so the KV arm's `bkRd` too), every
+other request's none (`noRd`: the auth store's write chain runs the hook unlent). -/
+@[reducible] def AdminReq.blOk : AdminReq → (mvcc.KBReal → Loc → backend.RView → IProp GF) → Prop
+  | .authenticate _ _, _ => True
+  | _, BLf => BLf = noRd
+
+/-- `blOk` of a request that is not an `Authenticate`, from `BLf = noRd`. -/
+theorem AdminReq.blOk_of_noRd (ar : AdminReq) {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF}
+    (h : BLf = noRd) : ar.blOk BLf := by
+  subst h; cases ar <;> simp [AdminReq.blOk]
+
 /-- **The admin triples of the `applierV3` value `ai` of the chain `c`** in the mode `on γa`
 (see the file header), with the store's write resource `W` and the authority family `Own` (E2l's
 `auth.authOwnFu`, or E2v's with the tie); (C1's A2) and what the request needs besides
@@ -242,9 +254,10 @@ triples', beside `mPre`/`mPost`.) -/
 def adminTriples (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) (W : IProp GF)
     (Own : auth.AuthNames → List auth.AuthState → IProp GF) (G : Prop := True) : IProp GF :=
   iprop(□ ∀ (ar : AdminReq) (r : Loc) (γa : auth.AuthNames) (hs : List auth.AuthState)
-      (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-    ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ ar.nameOk ∧ ar.gate G⌝ -∗
-    {{ ar.reqIs r ∗ Own γa hs ∗ ⧗ 1 ∗ adminWTs E ∗ W ∗ apply.applyTok E ∗ mPre E c (.ok ai) info log Pre Q Post ∗
+      (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
+      (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF),
+    ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ ar.nameOk ∧ ar.gate G ∧ ar.blOk BLf⌝ -∗
+    {{ ar.reqIs r ∗ Own γa hs ∗ ⧗ 1 ∗ adminWTs E ∗ W ∗ apply.applyTok E ∗ mPre E c (.ok ai) info log Pre Q Post BLf ∗
         ar.extraPre E γa hs Pre }}
       (App (Val #(methods ai.ty ar.method ai.v)) (Val (ar.arg r)))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -345,7 +358,7 @@ theorem applierAdmin_quota (E : AEnv GF) (c : Chain) (p : Loc) (inner : GoInterf
   isplitr
   · ipureintro; rfl
   iunfold adminTriples
-  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %hh
+  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %BLf %hh
   cases ar <;> simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result] <;>
   · iintro !> %Φ ⟨Hr, Ho, Hrc, Hwb, HW, Htt, Hm, Hx⟩ HΦ
     rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
@@ -354,7 +367,7 @@ theorem applierAdmin_quota (E : AEnv GF) (c : Chain) (p : Loc) (inner : GoInterf
     icases mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
     ihave Hres := chainRes_quota_out c p (.ok bi) info $$ Hf Hres
     iunfold adminTriples at Ht
-    iapply Ht $$ %_ %r %γa %hs %log %Pre %Q %Post %info %hh [Hr Ho Hrc Hwb HW Htt Hm Hres Hx]
+    iapply Ht $$ %_ %r %γa %hs %log %Pre %Q %Post %info %BLf %hh [Hr Ho Hrc Hwb HW Htt Hm Hres Hx]
     · iframe Hr Ho Hrc Hwb HW Htt Hx
       iapply mPre_of_rest
       iframe
@@ -384,7 +397,7 @@ theorem applierAdmin_capped (E : AEnv GF) (c : Chain) (p : Loc) (inner : GoInter
   isplitr
   · ipureintro; rfl
   iunfold adminTriples
-  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %hh
+  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %BLf %hh
   cases ar <;> simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result] <;>
   · iintro !> %Φ ⟨Hr, Ho, Hrc, Hwb, HW, Htt, Hm, Hx⟩ HΦ
     rw [method_unfold (t := go.GoType.PointerType applierV3Capped.ty)]
@@ -393,7 +406,7 @@ theorem applierAdmin_capped (E : AEnv GF) (c : Chain) (p : Loc) (inner : GoInter
     icases mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
     ihave Hres := chainRes_capped_out c p (.ok bi) info $$ Hf Hres
     iunfold adminTriples at Ht
-    iapply Ht $$ %_ %r %γa %hs %log %Pre %Q %Post %info %hh [Hr Ho Hrc Hwb HW Htt Hm Hres Hx]
+    iapply Ht $$ %_ %r %γa %hs %log %Pre %Q %Post %info %BLf %hh [Hr Ho Hrc Hwb HW Htt Hm Hres Hx]
     · iframe Hr Ho Hrc Hwb HW Htt Hx
       iapply mPre_of_rest
       iframe
@@ -423,7 +436,7 @@ theorem applierAdmin_corrupt (E : AEnv GF) (c : Chain) (p : Loc) (inner : GoInte
   isplitr
   · ipureintro; rfl
   iunfold adminTriples
-  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %hh
+  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %BLf %hh
   cases ar <;> simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result] <;>
   · iintro !> %Φ ⟨Hr, Ho, Hrc, Hwb, HW, Htt, Hm, Hx⟩ HΦ
     rw [method_unfold (t := go.GoType.PointerType applierV3Corrupt.ty)]
@@ -432,7 +445,7 @@ theorem applierAdmin_corrupt (E : AEnv GF) (c : Chain) (p : Loc) (inner : GoInte
     icases mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
     ihave Hres := chainRes_corrupt_out c p (.ok bi) info $$ Hf Hres
     iunfold adminTriples at Ht
-    iapply Ht $$ %_ %r %γa %hs %log %Pre %Q %Post %info %hh [Hr Ho Hrc Hwb HW Htt Hm Hres Hx]
+    iapply Ht $$ %_ %r %γa %hs %log %Pre %Q %Post %info %BLf %hh [Hr Ho Hrc Hwb HW Htt Hm Hres Hx]
     · iframe Hr Ho Hrc Hwb HW Htt Hx
       iapply mPre_of_rest
       iframe
@@ -464,7 +477,7 @@ theorem applierAdmin_auth (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner
   isplitr
   · ipureintro; rfl
   iunfold adminTriples
-  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %hh
+  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %BLf %hh
   cases ar <;> simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result] <;>
   · iintro !> %Φ ⟨Hr, Ho, Hrc, Hwb, HW, Htt, Hm, Hx⟩ HΦ
     rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty)]
@@ -475,7 +488,7 @@ theorem applierAdmin_auth (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner
     iunfold chainResAny at Hres
     icases Hres with ⟨%info', Hres⟩
     iunfold adminTriples at Ht
-    iapply Ht $$ %_ %r %γa %hs %log %Pre %Q %Post %info' %hh [Hr Ho Hrc Hwb HW Htt Hm Hres Hx]
+    iapply Ht $$ %_ %r %γa %hs %log %Pre %Q %Post %info' %BLf %hh [Hr Ho Hrc Hwb HW Htt Hm Hres Hx]
     · iframe Hr Ho Hrc Hwb HW Htt Hx
       iapply mPre_of_rest
       iframe
@@ -540,10 +553,11 @@ theorem applierAdmin_backendX
   isplitr
   · ipureintro; rfl
   iunfold adminTriples
-  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %hh
-  obtain ⟨hM, hb, hn, hg⟩ := hh
+  iintro !> %ar %r %γa %hs %log %Pre %Q %Post %info %BLf %hh
+  obtain ⟨hM, hb, hn, hg, hbl⟩ := hh
   cases ar with
   | userAdd n nob =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨⟨Hr, Hsure⟩, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -559,6 +573,7 @@ theorem applierAdmin_backendX
     iframe Hpost Hout
     ipureintro; exact ⟨Hrn, id⟩
   | roleAdd n =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -574,6 +589,7 @@ theorem applierAdmin_backendX
     iframe Hpost Hout
     ipureintro; exact ⟨Hrn, id⟩
   | userGrantRole u ro =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -589,6 +605,7 @@ theorem applierAdmin_backendX
     iframe Hpost Hout
     ipureintro; exact ⟨Hrn, id⟩
   | roleGrantPermission n w =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -604,6 +621,7 @@ theorem applierAdmin_backendX
     iframe Hpost Hout
     ipureintro; exact ⟨Hrn, id⟩
   | authEnable =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨-, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -621,6 +639,7 @@ theorem applierAdmin_backendX
     iframe Hv Hout
     ipureintro; exact ⟨Hrn, id⟩
   | authDisable =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨-, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -638,6 +657,7 @@ theorem applierAdmin_backendX
     iframe Hv Hout
     ipureintro; exact ⟨Hrn, id⟩
   | userDelete n =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -655,6 +675,7 @@ theorem applierAdmin_backendX
     iframe Hv Hout
     ipureintro; exact ⟨Hrn, id⟩
   | userChangePassword n pw hpw =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -670,6 +691,7 @@ theorem applierAdmin_backendX
     iframe Hpost Hout
     ipureintro; exact ⟨Hrn, id⟩
   | userRevokeRole n ro =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -687,6 +709,7 @@ theorem applierAdmin_backendX
     iframe Hv Hout
     ipureintro; exact ⟨Hrn, id⟩
   | roleDelete ro =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -704,6 +727,7 @@ theorem applierAdmin_backendX
     iframe Hv Hout
     ipureintro; exact ⟨Hrn, id⟩
   | roleRevokePermission ro k e =>
+    obtain rfl : BLf = noRd := hbl
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo]
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
@@ -724,7 +748,7 @@ theorem applierAdmin_backendX
     obtain ⟨rfl, rfl⟩ := Ham
     iunfold auth.authOwnFu at Ho
     icases Ho with ⟨Ho, Hfu⟩
-    iapply (hAu G E Ch γa X W p r log Pre Q Post info hs am x noRd hM hn hx1) $$ [Ho HX HW Htt Hm Hfr]
+    iapply (hAu G E Ch γa X W p r log Pre Q Post info hs am x BLf hM hn hx1) $$ [Ho HX HW Htt Hm Hfr]
     · rw [hM]; iframe Ho HX HW Htt Hm Hfr; iframe #
     inext
     iintro %resp %err ⟨Htt, Hpost, #HeI, Ho, HX, HW, Hout⟩
