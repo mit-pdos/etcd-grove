@@ -51,7 +51,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
               (fun w' d' => RestDBw c img eqD w' L' d')⌝ ∗
         DS ∗ tokD ∗
-        bornRunCode c img eqD L γd γf (walLbF (P := skelP) walOf γf) γB i0 ∗
+        bornRunCode c img eqD L γd γf (walLbF (P := skelP) walOf γf) γB i0 (W64 0) ∗
         walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hpin _ Hho Hpre
@@ -78,7 +78,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   · iunfold bornRunCode
     iexists g, 0, x
     iframe HDS Hv Hrun
-    ipureintro; exact ⟨hgn, hi⟩
+    ipureintro; exact ⟨hgn, hi, Nat.zero_le _⟩
   icases Hwb with ⟨%w0, #Hb0, %hw0⟩
   iexists w0; iframe Hb0; ipureintro; exact hw0.2
 

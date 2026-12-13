@@ -408,6 +408,80 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Decision.** Accepted for the internal fresh path in #92. No new ghost state, trusted
   statement, or deployment assumption.
 
+## 2026-12-13 — W02/W06, I-B/I-S, retain the incoming configuration at install
+
+- **Spec.** `SrvStore.install.law` and `applySnapshot_walkCrash`.
+- **Defect.** The image row ties the file to its log but the install also
+  needs the configuration at the installed index to seed the crash payload.
+  The walk had dropped the equality of image and log members used in its post.
+- **Evidence.** Both calls have `hA'.2`. The existing `snap_confRows`
+  obtains the exact configuration from this equality, the server and the
+  committed image log. At the same provenance `dsRt` holds by equality.
+- **Change.** Derive the configuration at the walk and pass it with the WAL
+  receipt. This restricts install to the actual inputs of both callers.
+- **Decision.** Adopted for the untrusted member operation in #92.
+
+## 2026-12-13 — W02/W06, I-S/I-W, give the live install its WAL receipt before rename
+
+- **Spec.** `SrvStore.install.law` and the apply thread in `SnapApplyWalkCrash`.
+- **Defect.** A pending rename needs `optLb WLb (some j)` at the crash cut.
+  The completed rename needs that same receipt to close `takeRowB` and
+  `recRowB`. The previous law allowed the caller to supply the receipt
+  only at Release. It also allowed zero or an image with a later stored index.
+- **Evidence.** The first notify receive gives `rnSnapSent1` before
+  `OpenSnapshotBackend`. The WAL token translates its lower bound to
+  `S.Cb`. The walk already proves positivity, the exact index from
+  `hIM` and `hmeta`, and the backend's actual CI keys.
+- **Change.** Pass these facts to the install. Return removal facts directly.
+  This narrows the internal operation to the calls made by the checked walk.
+  Both fresh and restart take the same operation. No new premise on either.
+- **Decision.** Accepted in #92 for the stage 1 install proof.
+
+## 2026-12-13 — W02, I-B/I-F, prove the born store's open update
+
+- **Spec.** `bornOpenGlue.law`, `dataU.bootstrapBackend_holdsB`,
+  `X04.fresh_backend_fdb` and `X04.fresh_linked_fdb`.
+- **Defect.** The open update quantifies over arbitrary WAL lower-bound
+  predicates while the store invariant's credit-free opening uses timeless
+  lower bounds. Four credits are already committed to registering the recovery
+  record and constructing the three-credit open state. An abort must restore
+  all four.
+- **Evidence.** The actual `walLbF` row is timeless. The checked open update
+  handles either the fresh client transaction or a closed restart with an
+  existing file. The aborted update restores the store and all input resources.
+  The committed update pins the actual inode and preserves the opened index
+  as the removal ceiling.
+- **Change.** State the internal law over timeless WAL lower bounds. Prove it
+  from the existing resources and remove the `hGlue` argument at both fresh
+  callers. The member acquires no new premise.
+- **Decision.** Accepted for #92. No trusted statements, ghost state or
+  deployment assumptions change.
+
+## 2026-12-13 — W02, I-B/I-S, use the opener's ceiling on both paths
+
+- **Spec.** Supersedes the fresh ceiling change at Finalize. `backendB` holds
+  the exact ceiling zero from opening until handover on a first start.
+- **Evidence.** The opened image now gives the run ceiling directly through
+  `bornROpen_runName`. On a first start `bornEntry` already establishes
+  `preCreateB D0`, hence `metaIdx D0 = W64 0`. A restart retains its real index.
+- **Change.** Pack the fresh run view once, directly at zero. Leave
+  `dataBorn.finalize_stage` unchanged and remove the second opening of the
+  pure ceiling bound in that proof. No extra premises, updates or tokens.
+- **Decision.** Adopted for the shared fresh and restart proof in #92.
+
+## 2026-12-13 — W02, I-B/I-S, preserve the opened image's removal ceiling
+
+- **Spec.** `dataBodyB`'s `ropen` and its transition to `run`.
+- **Defect.** `floorRowB γf γc` retains the cap lower bound but omits the upper
+  bound on the removal floor from the instant of opening. `Hfl` is the other
+  inequality.
+- **Evidence.** `bornOpen_floor` updates the floor's full authority to the actual
+  opened index, with the cap receipt at that same index. `bornOpen_spine` carries
+  it into the open representation. The crash consumer needs only `floorRowB`.
+- **Change.** Keep `floorCeilB` at that index through `ropen`. Use this exact
+  ceiling at `bornROpen_run(Name)`. Forget the bound at crash via `floorCeilB_row`.
+- **Decision.** Keep the opening index and feed the proved take step at both parents in #92.
+
 ## 2026-12-12 — W06, I-W/I-CU, certify writes at the actual snapshot floor (restart-data-codex1)
 
 - **Spec.** restart/Ops, BootRestartWalk, CatchUpC12 and RestartWalkAdapter.
@@ -52786,6 +52860,36 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 ### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
 
 Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.
+### 2026-12-13 · I-S, I-B · Account for both invariant openings in the live snapshot take
+
+- `SrvStore.take.law` previously accepted one later credit. The born store's
+  live take opens the backend handle registry to obtain the ceiling and then
+  opens the snapshot directory with `snapDir_takeQ_mask`. Each needs a credit.
+- The live caller is `EtcdServer.applyAll.wp_proofSnapCrash`. At the step
+  before the update it can collect both credits with `wp_auto_lc 2`.
+  Pass both to the take and preserve its ticket, file and certificate result.
+- Decision for this untrusted intermediate premise only. The caller pays one
+  extra credit. The backend state, snapshot predicates and Go code are unchanged.
+
+### I-B, I-S. A live take must be above the current ceiling (#92, codex-1)
+
+The old bornRunCode existential hid u, even from the caller proving
+SrvStore.take. In particular the same ticket was usable at applied index
+zero after raising the floor to a positive index. snapSaved persists after
+removal. An already removed file cannot in general be taken again.
+
+Keep u at most the ticket's applied index. Qd uses the opened database's
+meta index. A fresh ticket starts at zero, and raising the floor after
+sync preserves the bound because the synced index is no larger than
+the applied one. A new install needs the bound at the installed index.
+This strengthens the open and install producers, weakens the take
+precondition for the provider and preserves ticket monotonicity.
+
+Use the existing takeRowB authority, image registry and run phase halves
+to record the take. The taken ticket names the same backend, data and
+index. The concrete install still needs the durable rename and writer
+proof. No extra law is assumed for the take, no new ghost names are
+needed, and the final deployment and robustness statement are unchanged.
 ### I-B, I-S. Carry the fresh install ticket at the backend selected by the server (codex-1, #92 7676876434)
 
 The successful fresh call owns one run half. The former fresh seam asked

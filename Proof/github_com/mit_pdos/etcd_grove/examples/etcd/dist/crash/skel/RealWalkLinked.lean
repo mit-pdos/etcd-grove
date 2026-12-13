@@ -18,6 +18,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DataBornSnapshotLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartMemOkSLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaSnapLaw
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornBackend
 
@@ -358,12 +359,11 @@ theorem freshSeamR (π : NetProtoGS) (hKS : a.seams = seams G π bl c d i) :
 
 /-- I-B, I-F. The backend field of `BornOps` at the real member (moved here from `DataBornBackendLinked.lean`, D67
 lead 7): `dataU.bootstrapBackend_holdsB` over `fresh_backend_exist` (W02's `hMS` proved but for its unlocked reads,
-`hUL`), `fresh_exist_half` and the born store's open glue (`hGlue`). -/
+`hUL`), `fresh_exist_half` and `bornOpenGlue_holds`. -/
 theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hUL : bootstrapBackend.metaUnlocked.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (hGlue : bornOpenGlue.law (G := G)) :
+    (hUL : bootstrapBackend.metaUnlocked.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     ∀ cfg, (member c d bl i a).cfgOk cfg →
       dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FD L) cfg := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -373,15 +373,15 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   exact dataU.bootstrapBackend_holdsB (memberDataNU c d bl i) (image c d bl) sameImage
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L cfg hc.1.symm rfl
     (fun _ _ _ h1 h2 => Eq.trans h1 h2) (by change 2^48 - 1 + 7 + bootWB ≤ backend.wbInit; decide) (by trivial) hT hR
-    (fresh_backend_exist L hUL) (fresh_exist_half L) hGlue
+    (fresh_backend_exist L hUL) (fresh_exist_half L)
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `sn`, `rm`, `snapIs`, `fin`, `close`, and
 `hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
 pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
-`bh`, `ohs`), `bb`'s two open inputs (`hUL`: `bootstrapBackend.metaUnlocked.law`, W02 `hMS`'s unlocked reads, D67 3c;
-`hGlue`: `bornOpenGlue.law`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
+`bh`, `ohs`), `bb`'s remaining input (`hUL`: `bootstrapBackend.metaUnlocked.law`, W02 `hMS`'s unlocked reads, D67 3c),
+ `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
 `X04.walHandover`, WAL lead 19) with W18' (`hcw`), the loop's WAL view `hView` (`freshSeamV.law`, WAL, open), and the
-startup obligations `hStart` (the shared store guarantee and the run proof at the installed writer link). The ticket
+startup obligations `hStart` (the shared install step and the run proof at the installed writer link). The ticket
 comes from the pinned handover at the server’s actual backend. The seam’s WAL rows (`freshSeamW`,
 `freshSeamR`) are discharged at `X04.seams` (`hKS`). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
@@ -414,7 +414,6 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       BornOpsOpen (member c d bl i a) L)
     (hUL : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       bootstrapBackend.metaUnlocked.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (hGlue : bornOpenGlue.law (G := G))
     -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` and W18' (`hcw`)
     (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
@@ -424,7 +423,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hKS : a.seams = seams G π bl c d i)
     -- (WAL lead 24) the loop's WAL view at the started node (WAL, open: the lend's give deposits it in the store's kit)
     (hView : freshSeamV.law (member c d bl i a))
-    (hStart : freshSeamMem.law a.seams ∧
+    (hStart : bornInstall c d bl i ∧
       ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       SrvLent.startOk ((a.seams L γw γd γf).modeAt s c0) →
@@ -434,10 +433,11 @@ theorem fresh_linked_fdb [π : NetProtoGS]
   newServerFresh_law_of_handover _ _ _ c d bl i _
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl)
-        (fun ht => fresh_backend_fdb c d bl i a L ht hb (hUL L hl) hGlue))
+        (fun ht => fresh_backend_fdb c d bl i a L ht hb (hUL L hl)))
       (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb π hKS) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
-    (freshSeamR c d bl i a π hKS) hView hStart.1 (fun L γw γd γf γil s c0 hok =>
+    (freshSeamR c d bl i a π hKS) hView
+    (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
         (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)

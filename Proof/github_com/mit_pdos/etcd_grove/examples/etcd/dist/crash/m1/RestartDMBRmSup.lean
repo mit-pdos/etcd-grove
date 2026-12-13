@@ -44,7 +44,7 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     [∀ j, Timeless (WLb j)] [∀ j, Persistent (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (Ld : SrvLent GF)
     (Px : IProp GF) [Persistent Px]
-    (hTk : ∀ (γB : BNames) (i J : Ino) (a : w64), Ld.Tk γB i J a = iprop(bornRunCode c img eqD L γd γf WLb γB i ∗ Px))
+    (hTk : ∀ (γB : BNames) (i J : Ino) (a : w64), Ld.Tk γB i J a = iprop(bornRunCode c img eqD L γd γf WLb γB i a ∗ Px))
     (hRm : ∀ j, rmTB (GF := GF) γf WLb j ⊢ Ld.Rm j)
     (hOwn : ∀ ai : w64, letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
       monoNatLbOwn (GF := GF) γf (uint.nat ai) ⊢ Ld.Own ai)
@@ -57,7 +57,7 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   iintro !> #Hsync Hres Hnc
   simp only [srvSnapResL]
   icases Hres with ⟨%i, %J, %d, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk⟩
-  ihave Htk : iprop(bornRunCode c img eqD L γd γf WLb d.γB i ∗ Px) $$ [Htk]
+  ihave Htk : iprop(bornRunCode c img eqD L γd γf WLb d.γB i a ∗ Px) $$ [Htk]
   · rw [← hTk d.γB i J a]; iexact Htk
   icases Htk with ⟨Htk, #Hpx⟩
   -- the cap's receipt at `ai`, from the server's sync at the ticket's own backend `d.γB`
@@ -70,7 +70,11 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
     iapply (srvKVSyncedAt_cap E ai d i cl γA r.2.2.2 gout hbk ⊤) $$ [Hsync Hst Hg Hsv]
     iframe Hsync Hst Hg Hsv
-  imod (bornRunCode_rmSup c img eqD L γd γf WLb hW d.γB i (uint.nat ai)) $$ [Htk Hcap] Hnc with
+  have ha : uint.nat ai ≤ uint.nat a := by
+    have := uint_nat_eq ai
+    have := uint_nat_eq a
+    omega
+  imod (bornRunCode_rmSup c img eqD L γd γf WLb hW d.γB i (uint.nat ai) a ha) $$ [Htk Hcap] Hnc with
     ⟨Hnc, Htk, #Hlb, #Hrm⟩
   · iframe Htk Hcap
   imodintro

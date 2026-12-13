@@ -2,7 +2,7 @@
 the caller's update. The sync branch and the existing-name branch then enter
 running with the same snapshot handle and the same live backend token. -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornOpenLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornOpenGlue
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSync
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertLaw
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
@@ -278,8 +278,7 @@ theorem dataU.bootstrapBackend_holdsB
     (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.specFirstExist (GF := GF))
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
-    (hGlue : bornOpenGlue.law (G := G)) :
+      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     dataU.bootstrapBackend.spec (FDB c img eqD p L) cfg := by
   letI : GooseLocalGS GF := atCtxD L
@@ -365,7 +364,7 @@ theorem dataU.bootstrapBackend_holdsB
       £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (fun _ => A) Qo P W Pk md) $$ [Hv Hpc Ho Hlc Hcap Hau]
   · iintro Hpre Hlc1
-    ihave Hupd := hGlue cfg c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
+    ihave Hupd := bornOpenGlue_holds cfg c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
       gic gout false Q hdata (fun _ => A) hQu $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
     · iframe Hs Hv Hpc Ho Hcap
       isplitl [Hlc Hlc1]
@@ -434,7 +433,7 @@ theorem dataU.bootstrapBackend_holdsB
   -- The existing-file branch uses the prior-file witness to justify skipping sync.
   imod bornROpen_runName c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js i0 γo γc r odb D0
     d.γB (config.snapDirOf cfg.DataDir') htrans $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
-      with ⟨Hnc, Hn, -, -, #HsiO, #Hk, %u, Hvw⟩
+      with ⟨Hnc, Hn, -, -, #HsiO, #Hk, Hvw⟩
   · iExactEq Hname; rfl
   isimp only [md, openSeedMd, BModeF.at, BMode.tagOf] at Hnew
   iunfold bootBackendNewM at Hnew
@@ -468,8 +467,9 @@ theorem dataU.bootstrapBackend_holdsB
     iexists R, q.half
     iframe HpR Hq2 Hss
   iunfold backendB
-  iexists γf, g, (γo, i0, r, γc), u, d.γB, d.be, d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
-  isimp only [Bool.false_eq_true, ↓reduceIte]
+  iexists γf, g, (γo, i0, r, γc), d.γB, d.be, d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
+  have hzero : uint.nat (metaIdx D0) = 0 := by rw [preCreateB_metaIdx hpre]; rfl
+  isimp only [hzero] at Hvw
   iframe Hpin Hs Hvw Hk Hci
   isplitr; · ipureintro; exact hg
   -- Close owns the sole open token. Finalize keeps the lock predicates and hook.

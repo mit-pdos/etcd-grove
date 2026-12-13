@@ -88,37 +88,6 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 
-/-- I-S. With no install in flight, the run ceiling can be changed to any upper
-bound on the removal floor. The lower bound uses the cap named by the run pin. -/
-private theorem run_ceiling (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
-    (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
-    (n : Nat) (d : DA) (u u' : Nat) (rp : GName × Ino × Option Nat × GName) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataBodyB c eqD L γf g WLb n d (.run u rp) ⊢
-      ∃ f : Nat, monoNatLbOwn rp.2.2.2 f ∗ ⌜f ≤ u⌝ ∗
-        (⌜f ≤ u'⌝ -∗ dataBodyB c eqD L γf g WLb n d (.run u' rp)) := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  simp only [dataBodyB]
-  iintro ⟨%hp, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl,
-    %hr, #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hrest, Hsc, Hdbn, #Hnl, #Hpk, #Hps,
-    Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
-  iunfold floorCeilB at Hfr
-  icases Hfr with ⟨%f, Ha, #Hcap, %hf⟩
-  obtain rfl := hr.2.2.2.2
-  iexists f
-  iframe Hcap
-  isplitr; · ipureintro; exact hf
-  iintro %hf'
-  iframe Hsn Hfl
-  isplitr; · ipureintro; exact ⟨hp.1, hp.2.1, fun _ h => by cases h⟩
-  iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
-  iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hrest Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hroot
-  isplitr; · ipureintro; exact hr
-  iunfold floorCeilB
-  iexists f
-  iframe Ha Hcap
-  ipureintro; exact hf'
-
 /-- **Credit-free `Finalize` stage transition (below 2 → 2) on `DataBorn`** (over `cmtInvLastR` at any `(Hk, Pr)`):
 opens `dataBN` (via `notCrashed`, timeless `dataRepB`) and `cmtN` (via `backend.cmtInvKc_updKB_open` with `bOpen γB q`
 refuting `bStopped γB`, timeless `kbStageB`, framing `Last Dc` unchanged), verifies `n < 2` from
@@ -128,8 +97,7 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf γc : GName) (g : DataGB) (u : Nat)
     (rp : GName × Ino × Option Nat × GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (γB : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Ino) (r : Option Nat)
-    (gic gout γt : GName) (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (q : Qp)
-    (u' : Nat) (hu : u ≤ u' ∨ rp.2.2.2 = γc) :
+    (gic gout γt : GName) (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (q : Qp) :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
@@ -137,7 +105,7 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
       cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
         (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr -∗
       bOpen γB q -∗ token g.γpf -∗ notCrashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
-      ghostVar g.γv (1 : Qp).half (BornPh.run u' rp) ∗ bOpen γB q ∗
+      ghostVar g.γv (1 : Qp).half (BornPh.run u rp) ∗ bOpen γB q ∗
       notCrashed (hC := (atCtxD L).goose_crashGS) ∗ monoNatLbOwn g.γb 2 := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -156,40 +124,20 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
   obtain ⟨-, rfl⟩ := hph
   ihave %hlt := preFinB_lt g.γpf g.γb _ n $$ Hpf0 Hpf [Hbit]
   · iexact Hbit
-  icases run_ceiling c eqD L γf g WLb n d u u' rp $$ Hbody with ⟨%f, #Hfloor, %hf, Hbody⟩
   imod backend.cmtInvKc_updKB_open γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr q
       (⊤ \ ↑dataBN) hsubCmt
-      iprop(monoNatAuthOwn g.γb (1 : Qp).half n ∗ token g.γpf ∗ monoNatLbOwn rp.2.2.2 f)
-      iprop(monoNatAuthOwn g.γb (1 : Qp).half 2 ∗ preFinB g.γpf g.γb 2 ∗ monoNatLbOwn g.γb 2 ∗ ⌜f ≤ u'⌝)
+      iprop(monoNatAuthOwn g.γb (1 : Qp).half n ∗ token g.γpf)
+      iprop(monoNatAuthOwn g.γb (1 : Qp).half 2 ∗ preFinB g.γpf g.γb 2 ∗ monoNatLbOwn g.γb 2)
       (fun Dl Dn => by
-        iintro HK ⟨Hbit, Hpf0, #Hfloor⟩
-        iunfold kbStageB at HK
-        icases HK with ⟨%n', Hbit', Hkb, %hpre, Hcap⟩
-        ihave %hag := monoNatAuthOwn_agree g.γb _ _ n' n $$ Hbit' Hbit
-        have hz : uint.nat (metaIdx Dl) = 0 := by
-          rw [preCreateB_metaIdx (hpre (hag.2.symm ▸ hlt)).1]; rfl
-        ihave %hf' : ⌜f ≤ u'⌝ $$ [Hcap]
-        · rcases hu with hu | hu
-          · ipureintro; exact Nat.le_trans hf hu
-          isimp only [hu] at Hfloor
-          ihave %hv := monoNatLbOwn_valid γc 1 (uint.nat (metaIdx Dl)) f $$ Hcap Hfloor
-          ipureintro; omega
-        ihave HK : kbStageB c γc g.γb r Dl Dn $$ [Hbit' Hkb Hcap]
-        · iunfold kbStageB
-          iexists n'
-          iframe Hbit' Hkb Hcap
-          ipureintro; exact hpre
+        iintro HK ⟨Hbit, Hpf0⟩
         imod kbStageB_finalize c γc g.γb g.γpf r Dl Dn n (by omega) $$ Hbit HK Hpf0 with ⟨Hbit, HK, Hpf2⟩
         ihave #Hlb2 : monoNatLbOwn g.γb 2 $$ [Hbit]
         · iapply monoNatLbOwn_get g.γb (1 : Qp).half 2 $$ Hbit
         imodintro
-        iframe HK Hbit Hpf2 Hlb2
-        ipureintro; exact hf')
-      $$ Hci Ho Hnc [Hbit Hpf0] with ⟨Ho, Hnc, Hbit, Hpf2, #Hlb2, %hf'⟩
-  · iframe Hbit Hpf0 Hfloor
-  ihave Hbody := Hbody $$ %hf'
-  imod ghostVar_update_halves (BornPh.run u' rp) g.γv _ _ $$ Hv Hv2 with ⟨Hv, Hv2⟩
+        iframe HK Hbit Hpf2 Hlb2)
+      $$ Hci Ho Hnc [Hbit Hpf0] with ⟨Ho, Hnc, Hbit, Hpf2, #Hlb2⟩
+  · iframe Hbit Hpf0
   imod Hclose $$ [Hw Hpv Hrow Hbit Hpf2 Hv2 Htr Hbody] with -
   · inext
     ileft
@@ -198,10 +146,9 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
     iframe Hw Hlr Hlp Hpv Hrow
     iexists 2
     iframe Hbit Hpf2
-    iexists BornPh.run u' rp
-    isimp only [BornPh.run, dataBodyB] at Hbody
-    isimp only [BornPh.run, BornPh.inst] at Htr
-    isimp only [BornPh.run, BornPh.inst, dataBodyB]
+    iexists BornPh.run u rp
+    isimp only [dataBodyB] at Hbody
+    isimp only [dataBodyB]
     iframe Hv2 Htr Hbody
   imodintro
   iframe Hv Ho Hnc Hlb2
@@ -236,7 +183,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU, Hpf⟩ HΦ
   -- unpack `backendB … false` and `preFinB_U`, equate `(γf, g)`
   iunfold backendB at HU
-  icases HU with ⟨%γf, %g, %x, %u, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
+  icases HU with ⟨%γf, %g, %x, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
     #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, HC, Hr⟩
   iunfold preFinB_U at Hpf
   icases Hpf with ⟨%γf0, %g0, #Hbd0, %hgn0, Hpf0⟩
@@ -248,9 +195,8 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   -- bump `DataBorn`'s stage (below 2) → 2 via `wp_notCrashed_acc` (0 credits)
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  isimp only [Bool.false_eq_true, ↓reduceIte] at Hv
-  imod dataBorn.finalize_stage c img eqD L γd γf x.2.2.2 g u x (walLbF (P := skelP) walOf γf)
-      γB P0 W0 Pk0 x.2.1 x.2.2.1 gic0 gout0 x.1 Hk0 Pr0 1 0 (.inr rfl)
+  imod dataBorn.finalize_stage c img eqD L γd γf x.2.2.2 g 0 x (walLbF (P := skelP) walOf γf)
+      γB P0 W0 Pk0 x.2.1 x.2.2.1 gic0 gout0 x.1 Hk0 Pr0 1
       $$ HDS Hv Hci Hopen Hpf0 Hnc with ⟨Hv, Hopen, Hnc, #Hlb2⟩
   imodintro
   iframe Hnc
@@ -283,8 +229,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   -- rebuild `backendB … true`
   ihave HbB : backendB c img eqD p L γd sto.backend' Lk Ir cfg true $$ [Hv Hopen Hrows Hck Hhalf Hnew Htoks]
   · iunfold backendB
-    iexists γf, g, x, 0, d.γB, d.be, P0, W0, Pk0, gic0, gout0, Hk0, Pr0
-    isimp only [↓reduceIte]
+    iexists γf, g, x, d.γB, d.be, P0, W0, Pk0, gic0, gout0, Hk0, Pr0
     iframe Hbd HDS Hv Hx Hci
     isplitr; · ipureintro; exact hgn
     isplitl [Hopen]
@@ -349,7 +294,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨HO, HU, HF⟩
   iunfold backendB at HU
-  icases HU with ⟨%γf, %g, %x, %u, %γB, %be0, %P, %W, %Pk, %gic, %gout, %Hk, %Pr,
+  icases HU with ⟨%γf, %g, %x, %γB, %be0, %P, %W, %Pk, %gic, %gout, %Hk, %Pr,
     #Hbd, %hgn, #HDS, Hv, #Hx, #Hci, HC, Hr⟩
   iunfold finB at HF
   icases HF with ⟨HS, %bk0, #Hbk0, %hbe⟩
@@ -373,7 +318,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   icases HO with ⟨%γf2, %g2, #Hbd2, %hgn2, -, #Hsi⟩
   ihave %heqf2 := bornPinD_agree γd γf γf2 $$ Hbd Hbd2
   subst heqf2
-  isimp only [↓reduceIte] at Hv Hnw
+  isimp only [↓reduceIte] at Hnw
   icases Hnw with ⟨Hnew, Htoks⟩
   ihave Hnk := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ [Hnew Htoks]
   · iframe Hnew Htoks
@@ -547,7 +492,7 @@ theorem openCertB_openSeed_finalize_narrow_client
   isplitr; · ipureintro; exact hv
   iintro Hv Ho Hpf Hnc HR #Hobs
   imod dataBorn.finalize_stage c img eqD L γd γf γc g u rp (walLbF (P := skelP) walOf γf)
-      γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 r gic gout γt (Hk γ) (openSeedPr γr k0 π0 γ) 1 u (.inl (Nat.le_refl _))
+      γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 r gic gout γt (Hk γ) (openSeedPr γr k0 π0 γ) 1
       $$ HDS Hv Hcmt Ho Hpf Hnc with ⟨Hv, Ho, Hnc, #Hlb2⟩
   imod dataBorn_narrow c img eqD L γd γf γc g u rp (walLbF (P := skelP) walOf γf)
       γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 r gic gout γt (Hk γ) (openSeedPr γr k0 π0 γ) 1
