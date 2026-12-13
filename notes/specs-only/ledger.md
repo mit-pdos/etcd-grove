@@ -48264,3 +48264,32 @@ The existing backend and server interfaces are unchanged.
 - **Open, posted with the `SrvLentAt` statement.** The server's backend `d` in `srvSnapResL` and the ticket's
   `runHB`'s `γb` are tied by nothing (`SrvLent.Tk` takes only `i J ai`); `srvKVSyncedAt_cap` needs `bModeGout d.γB gout`.
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-13 — the opener in the real order: the cap before the open, the generation pin pending before the families, set once in the callback (zeldovich-4, T3-open lead 3; I-B, I-F, I-L) — before the edit
+- **Spec.** The first start's opener composition (`m1/OpenSeed.lean`'s `wp_openSeed`, T3-open lead 2) and codex-1's ghost
+  rehearsal `startup_create_finalize` (`m1/SrvLentStartup.lean`, il-commit 9ebdc318f02). Proved/defs only; no trust
+  boundary, tcb row or final statement.
+- **Defect** (T3-open lead 2's ordering finding; codex-1 stage-1 review item 5, "allocate the pin name as pending before
+  forming those families, set it exactly once in the callback ... never choose separate existential pins"). The open's
+  crash mode fixes `KB := kbStageB c γc γb r` before `newFileM` runs, so the cap `γc` must exist before the open; but
+  `startup_create_finalize` allocates it (`kbStageB_open`) after, and allocates the generation pin (`batchGate_open`'s
+  `dataPin_allocB`) as a fresh existential after `Ir`/`Hk` are fixed, so the `δ` in `metaTMR`'s `Ir` and in
+  `generationHk δ` could not be the same name. `wp_openSeed` itself named the cap with the floor name `γf`.
+- **Decision.** Do not edit codex-1's `SrvLentStartup`; a new module of mine, `m1/OpenStart.lean` (defs tier), calls its
+  pieces in the real order:
+  1. before the open: `kbStageB_open` (the cap `γc`, stage half at 1, `floorRowB γf γc`, `bootOpened γb`),
+     `writeGate_open` (the persistent `writeGate γb D`), and a **pending generation pin** `gatePinPend δ`
+     (`dghostVar δ (own 1) none`, new) — so `δ` is fixed before `Ir`/`Hk` are formed;
+  2. the open (`wp_openSeed`, unchanged) at the mode naming `γc`, with `Ir' γB := Ir γB ∗ gatePin δ γB γb` and the post
+     frame `K' γB := snapOpenK … Ir' Q γB ∗ gatePin δ γB γb`; the callback's fresh-names update sets the pending pin once,
+     to `(γB.hkd, γb)` at the callback's actual `γB` (`gatePinPend_set`), and runs `snap_create` at the constant row
+     `fun _ => Ir γB ∗ gatePin δ γB γb` (equal to `Ir' γB` at that `γB`), so no `∀ γB` pin is ever claimed;
+  3. after the open: `batchGate δ γB D` from the pin and `writeGate γb D` (`batchGate_open`'s content, at the pinned `δ`);
+  4. the Meta commit runs through the commit invariant's law (the seeded `cmtLastLawR`, its `n < 2 → preCreateB` arm
+     from the stage law) and `Finalize` through `cmtInvKc_updKB_open` (`openSeed_finalizeStage`), then
+     `batchGate_finalize` at the same `δ`: `□ ∀ S, batchGate δ γB S`.
+  The caller of step 2 (agy-1's FDB) gets step 1's `kbStageB … D D` to put in its `newFileM` update, as a function of `γc`.
+- **Not changed.** `Hk` stays the caller's family (task: `generationHk δ` once the save transfer is produced); the stage
+  law `liveStageR` stays the stated interface hypothesis (agy-1). `startup_create_finalize` is unchanged (the rehearsal).
+- **Polarity.** Additive: one defs module, new definitions and lemmas; no existing statement changes. No axiom, trusted
+  text, model or final statement.
