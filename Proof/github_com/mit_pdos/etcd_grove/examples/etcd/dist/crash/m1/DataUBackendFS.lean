@@ -10,7 +10,7 @@ and `bootstrapSnapshot` returned), the body `dataFirstLeftU` (at rest: code's ha
   directories' names (`dataLeftNamesU`, D3-18), the file's name nothing or a file, and the file's data, pinned by the
   row state (`spineRowU … Dd`, D3-20), a pre-`Create` image (I-F, D3-13: the client's `Pα`);
 * `dataBkFSTakeU`: code's pieces for the call: the snapshot directory's path and call permission, code's half of the
-  claim on `db`, `dataHalfKA` (code's share of the directories, the server's), the snapshot directory's invariant;
+  claim on `db`, `dataHalfKA` (the server's snapshot path), the snapshot directory's invariant;
 * `dataOpenGlueFSU`: the open's update at the store: the body lends the file (`dataSnapDbIdleHU_lend`, D3-19) and its
   half of the claim, the commit closes it at `opened`'s spine disjunct (D3-17);
 * `dataBkFS_wp`: the whole call, the post by `dataBkPostU`;
@@ -305,11 +305,8 @@ theorem dataBkFSEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   ipureintro
   exact ⟨hR, hcl, hnm, hfile, hpre⟩
 
-/-- **Code's spine pieces, taken for the open** (I-F; `bootstrap.go:101`, after `bootstrapSnapshot`, `:69`): the entry's
-facts (`dataBkFSEntryU`); code's view, `γk` and row-state halves; the snapshot directory's path at discard with half
-of code's call permission moved down the spine; code's half of the claim on `db`; code's share of the data and member
-directories with the spine (`dataHalfKA`: their names only the probe, which names nothing, and the child; the other
-half of the call permission); the snapshot directory's invariant. -/
+/-- I-F. Read the root and pre-image at the open, move the call permission
+down the spine and retain the persistent snapshot path for the server. -/
 theorem dataBkFSTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
     (Pα : DA → Prop) (Q : DA → Unit → IProp GF)
     (hPα : ∀ d, Pα d → ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkImage.bkPreImage D0) :
@@ -343,26 +340,7 @@ theorem dataBkFSTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → 
   imod dataBkFSEntryU c img g γd js hs jm hm jd hd Dd Jv iv Pα Q hPα $$ Hs Hnc Hvw Hk Hdr Hwin0 Hau
     with ⟨Hnc, Hvw, Hk, Hdr, Hwin0, Hau, %hf⟩
   obtain ⟨hR, hcl, hnm, hfile, hpre⟩ := hf
-  -- the claims' coherence: the directories' current names
-  imod osNames_histCoh g.R jd _ _ hd CoPset.subseteq_top $$ Hsi Hd with ⟨Hd, %hcohd⟩
-  imod osNames_histCoh g.R jm _ _ hm CoPset.subseteq_top $$ Hsi Hm with ⟨Hm, %hcohm⟩
-  have hdN : ∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"] := by
-    intro b hb
-    by_cases hbm : b = go!"member"
-    · subst hbm; simp
-    apply (hnm (fun _ => True)).1 b
-    have hmem : (NameSet.except [go!"member"]).Mem b := by simp [NameSet.Mem, hbm]
-    rw [hcohd.2 (fun _ => True) (fun _ _ => trivial) b hmem]
-    exact hb
-  have hmN : ∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"] := by
-    intro b hb
-    by_cases hbm : b = go!"snap"
-    · subst hbm; simp
-    apply (hnm (fun _ => True)).2 b
-    have hmem : (NameSet.except [go!"snap"]).Mem b := by simp [NameSet.Mem, hbm]
-    rw [hcohm.2 (fun _ => True) (fun _ _ => trivial) b hmem]
-    exact hb
-  -- the paths and the call permission: half down the spine, half for `dataHalfKA`
+  -- The snapshot path is persistent. Give the open half the call permission.
   have hcl' := bootSnap.cleanAbs_of_cleanAbsPath hcl
   icases spinePathsU g.R c.dd (DFrac.own 1) jd js hR $$ Hp Hsp with ⟨Hp, %jm', #HpM, #HpS⟩
   icases (Fs.osCallPerm_halves (callKey g.R c.dd) q).1 $$ Hcp with ⟨Hcp1, Hcp2⟩
@@ -378,11 +356,12 @@ theorem dataBkFSTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → 
   -- `dataHalfKA`
   unfold dataHalfKA
   rw [onFs_eq]
-  iexists g.R, DFrac.own 1, q.half, jd, jm, js, hd, hm
-  iframe Hos Hsi Hab Hp Hcp2 Hd Hm Hsp
+  iexists g.R, js
+  rw [config.snapDirOf_cleanAbs hcl']
+  iframe Hos Hsi Hab HpS
   ipureintro
   have := hfit.1
-  exact ⟨by omega, htouch.1, hdN, htouch.2, hmN⟩
+  omega
 
 end take
 
@@ -840,7 +819,12 @@ theorem dataU.bootstrapBackend_holds [go.BasicIntoValInj]
   haveI := hR
   intro γd ss Q Lk Ir
   simp only [FDU]
-  exact dataBkUSFull_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo _ (fun d h D0 hD => h D0 hD) γd ss Q Lk Ir
+  iintro %Φ ⟨#Hpkg, #Hz, %hcfg, Hfg, Hvoff, #Htp, Hlc, HS, Hsn, Hcert, -, HLB, HIr, Hau⟩ HΦ
+  iapply (dataBkUSFull_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo
+    (fun d => ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0) (fun d h D0 hD => h D0 hD) γd ss Q Lk Ir)
+    $$ [Hfg Hvoff Hlc HS Hsn Hcert HLB HIr Hau] HΦ
+  iframe Hpkg Hz Htp Hfg Hvoff Hlc HS Hsn Hcert HLB HIr Hau
+  ipureintro; exact hcfg
 
 end fam
 

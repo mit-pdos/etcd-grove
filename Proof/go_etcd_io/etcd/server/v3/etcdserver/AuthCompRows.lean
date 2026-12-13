@@ -104,8 +104,9 @@ instance srvAtomicsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr :
 
 /-- **The apply thread's view of the server** (`isServerM`'s). -/
 def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) : IProp GF :=
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
     srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v) ∗
     srvAtomicsC C s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
@@ -113,8 +114,8 @@ def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     ⌜E.authMode.isOn = true⌝)
 
 instance isServerC_persistent (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    Persistent (isServerC C s γ ci TM E ρ γr) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) :
+    Persistent (isServerC C s γ ci TM E ρ γr Lk) := by
   unfold isServerC; infer_instance
 
 /-- **The apply thread's resources when `start` begins** (`applyBuilt` off, `applyBuiltOn` on,

@@ -1,0 +1,311 @@
+/- W02, G1. Link the first bootstrap at the integrated member. Apply the
+cluster and backend proofs to their actual dependencies, so the walk
+does not depend on the old bootstrap filesystem or torn-WAL laws. -/
+module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealFreshLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUCertCheck
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBoot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUClose
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUFinalize
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBackendFS
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURemoveWp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnap
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFinalize
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornClose
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 320000
+noncomputable section
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (MemberDur WalAbs DiskImage)
+open Perennial.EtcdGrove.Skel.Model (MOk WOk recover)
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  etcdFsSemOk
+section member
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+
+namespace X04
+open go_etcd_io.etcd.server.v3.etcdserver.cindex _root_.Perennial.go_etcd_io.etcd.server.v3.storage
+open _root_.Perennial.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org
+
+/-- I-F. Cluster verification needs only the advertised URL check. -/
+theorem fresh_callees (L : GooseLocalGS etcdDistGF)
+    (hAdv : config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (reg : GName) :
+    letI : MemStorReg etcdDistGF := ⟨reg⟩
+    walkF.callees (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  letI : MemStorReg etcdDistGF := ⟨reg⟩
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  refine ⟨?_, wp_bootstrapRaft, config.ServerConfig.wp_MemberDir, config.ServerConfig.wp_WALDir,
+    config.ServerConfig.wp_PeerDialTimeout, rafthttp.wp_NewRoundTripper, go_humanize.wp_Bytes,
+    zap.Logger.wp_Warn, zap.wp_Error, zap.Logger.wp_Info, zap.wp_Uint, zap.wp_String,
+    zap.wp_Int', fmt.wp_ErrorfWrap, wp_marshalWALMetadata, membership.RaftCluster.wp_IDFrac⟩
+  exact bootstrapCluster.wp_proof
+    (bootstrapNewClusterNoWAL.wp_proof
+      (config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember hAdv
+        config.wp_CheckDuplicateURL types.URLsMap.wp_String config.ServerConfig.wp_ShouldDiscover fmt.wp_Errorf)
+      membership.wp_WithMaxLearners membership.wp_NewClusterFromURLsMap membership.RaftCluster.wp_MemberByName
+      config.ServerConfig.wp_BootstrapTimeoutEffective wp_isMemberBootstrapped config.ServerConfig.wp_ShouldDiscover
+      types.ID.wp_String fmt.wp_Errorf)
+    wp_bootstrapClusterWithWAL
+
+/-- I-B. Specialize the existing backend proof at the hook read law. -/
+theorem fresh_backend (L : GooseLocalGS etcdDistGF)
+    (hMS : bootstrapBackendMetaSnap.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    EtcdGrove.bootstrapBackend.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro hT hR
+  exact bootstrapBackend.wp_proof config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree
+    wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend
+    backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex
+    zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
+    backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
+    schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds hMS
+    wp_bootstrapBackendExistHolds wp_recoverSnapshot backend.backend.wp_Size backend.backend.wp_SizeInUse
+    go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
+    backend.backend.wp_Close wp_syncBackendDir
+
+/-- I-B, I-F. Keep the name check when linking the born store’s first start. -/
+theorem fresh_backend_exist (L : GooseLocalGS etcdDistGF)
+    (hMS : bootstrapBackendMetaSnap.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    EtcdGrove.bootstrapBackend.specFirstExist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro hT hR
+  exact bootstrapBackend.wp_proofFirstExist config.ServerConfig.wp_BackendPath
+    wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend
+    backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex
+    zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
+    backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
+    schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds hMS
+    backend.backend.wp_Size backend.backend.wp_SizeInUse
+    go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
+    backend.backend.wp_Close wp_syncBackendDir
+
+/-- I-F. Check the database name on code's fractional claim. -/
+theorem fresh_exist_half (L : GooseLocalGS etcdDistGF) :
+    EtcdGrove.bootstrapBackend.existHalfIff.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  exact bootstrapBackendExistHalf.wp_proofIff
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+
+/-- I-W. The member can open inside the WAL store's mask. -/
+theorem member_wal_mask : (↑memberUN : CoPset) ⊆ (WalFs.walAuMask \ ↑WalU.walStoreUN) := by
+  have h1 : (↑memberUN : CoPset) ## ↑WalFs.walN := ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑memberUN : CoPset) ## ↑WalU.walStoreUN := ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  have hs := Iris.Std.LawfulSet.mem_diff.1 (Iris.Std.LawfulSet.mem_diff.1 (memberUN_sub_dataMU q hq)).1
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨hs.1, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩
+
+/-- I-W, I-B. The no-WAL check is available during the nested update of the born data store (`FDB`'s mask
+`dataMB`). -/
+theorem wal_dataB_mask : (↑WalU.walStoreUN : CoPset) ⊆ (dataMB \ ↑memberUN) := by
+  have h1 : (↑WalU.walStoreUN : CoPset) ## ↑dataBN := by unfold dataBN; exact ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑WalU.walStoreUN : CoPset) ## ↑(ndot nroot "etcdBackendDb") := ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑WalU.walStoreUN : CoPset) ## ↑memberUN := ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  have hs := Iris.Std.LawfulSet.mem_diff.1 (WalU.walStoreUN_sub_walAuMask q hq)
+  unfold dataMB
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨hs.1, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩
+
+/-- I-F, I-B, I-S. The born data store's (`FDB`) first-start operations not yet proved, at their
+`skel/Specs/BootOps.lean` statements (`touchMember`, `bootstrapSnapshot`, `removeBackendDurably`, `bootstrapBackend`;
+`touchData` is `dataU.touchData_holdsB`, kveq-data `ced73cf20b0`), with the snapshotter's law and the server's rows that read `FDB.snapU` (`snapIs`, G2's
+`dataU.serverRows.law`). The Data/K1 lead's (`DataBornTouch`, #92 7665605589's five born-store operations); the
+fresh walk takes them until they land, never theorem A. -/
+structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
+  tm : ∀ cfg, R.cfgOk cfg → dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  rm : ∀ cfg, R.cfgOk cfg → dataU.removeBackendDurably.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  snapIs : ∀ cfg, R.cfgOk cfg → dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+
+/-- I-F, I-B, I-S. The 4 remaining open born-store operations at `FDB` (`touchMember`, `bootstrapSnapshot`,
+`bootstrapBackend`, and G2's `dataU.serverRows.law`). The other three `DataUI` operations are already proved at `FDB`:
+`touchData` (`dataU.touchData_holdsB`), `removeBackendDurably` (`dataU.removeBackendDurably_holdsB` over `snapUB` and
+`etcdFsNoErr.on`), and `snapIs` (`dataU.snapIs_holdsB`), alongside `Finalize` (`dataBorn.finalize_wp`), `Close`
+(`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandover`). -/
+structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
+  tm : ∀ cfg, R.cfgOk cfg → dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+
+variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
+
+/-- I-F, I-B, I-S. **Instantiate `X04.BornOps` at the actual `FDB`**, discharging `rm`
+(`dataU.removeBackendDurably_holdsB` over `FDB.snapU := snapUB` and `etcdFsNoErr.on`) and `snapIs`
+(`dataU.snapIs_holdsB`), leaving only `BornOpsOpen` (`tm`, `sn`, `bb`, `rows`). -/
+theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
+    (hOpen : BornOpsOpen (member c d bl i a) L) :
+    BornOps (member c d bl i a) L := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  let u := memberDataNU c d bl i
+  let im := image c d bl
+  let cl := (memberClD c d bl).γ.cl
+  let p : BackendPU etcdDistGF := ⟨cl, 2^48 - 1⟩
+  have hne : Fs.FsNoErrOn (backendPathsOf u.dd) :=
+    let ⟨Sio, hi, hp, h1, h2⟩ := etcdFsNoErr.ok
+    ⟨Sio, hi, h1, h2, fun p _ => hp p⟩
+  refine {
+    tm := hOpen.tm
+    sn := hOpen.sn
+    rm := fun cfg hc => dataU.removeBackendDurably_holdsB u im sameImage p L cfg hc.1.symm
+      hne wp_removeBackendDurably
+    bb := hOpen.bb
+    snapIs := fun cfg hc => dataU.snapIs_holdsB u im sameImage p L cfg hc.1.symm
+    rows := hOpen.rows }
+
+/-- I-F, I-W, I-B. The complete G1 walk at this generation, on the born data store (`FDB`). Its open
+dependencies are the advertised URL check, the open certificate (`bootCert.law`), the WAL creation call and the born
+store's operations (`BornOps`). -/
+theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
+    (hL : L.goose_go_local_context = lctx)
+    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hAdv : config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hCert : bootCert.law ((member c d bl i a).FD L))
+    (hOps : BornOps (member c d bl i a) L)
+    (hCreate : ∀ cfg, (member c d bl i a).cfgOk cfg →
+      walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg) :
+    bootstrap.specFresh (member c d bl i a) L := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  let ℓ := memberWalLoc (memberNameD d i)
+  let u := memberDataNU c d bl i
+  let im := image c d bl
+  let cl := (memberClD c d bl).γ.cl
+  let p : BackendPU etcdDistGF := ⟨cl, 2^48 - 1⟩
+  apply bootstrap.specFresh_holds
+  refine {
+    callees := fresh_callees L hAdv
+    ex := fun cfg hc => WalU.walU_exist_spec ?_ ℓ L hL cfg hc.2
+    un := fun cfg hc => WalU.walU_unsaved_spec ?_ ℓ L hL cfg hc.2
+    dis := fun cfg hc => WalU.walU_discard_spec ?_ ℓ L hL cfg hc.2
+    cr := hCreate
+    bh := fun cfg _ => WalU.walU_backendHard_spec ℓ L _ cfg
+    dwh := fun cfg _ => WalU.walU_dirWHard_spec ℓ L cfg
+    oh := fun cfg _ => WalU.walU_openHard_spec ℓ L cfg
+    rm := hOps.rm
+    bb := hOps.bb
+    sn := hOps.sn
+    td := fun cfg hc => dataU.touchData_holdsB u im sameImage p L cfg hc.1.symm
+      (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
+    tm := hOps.tm
+    fin := fun cfg _ => dataBorn.finalize_wp u im sameImage p L cfg bootstrappedCluster.wp_FinalizePr
+    close := dataBorn.backendClose_wp u im sameImage p L bootstrappedBackend.wp_Close
+    snapIs := hOps.snapIs
+    em := skelK_IF_removed cl
+    di := skelK_IF_discard cl
+    op := skelK_IF_open cl
+    pi := skelK_IF_preImage cl
+    wn := WalU.walU_isNone ℓ L hL _ wal_dataB_mask
+    cert := hCert
+    cmk := skelK_IF_createMOk cl
+    mW := member_wal_mask
+    mD := memberUN_sub_dataMB
+    wh := fun _ => rfl }
+  · intro L0
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
+    intro _ _ _ _
+    exact walfs.wal.wp_ExistFree walCodec walSrvMr
+  · intro L0
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
+    intro _ _ _ _
+    exact walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply
+  · intro L0
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
+    intro _ _ _ _
+    exact walfs.wal.wp_Discard walSrvMr
+
+/-- I-F, I-B, I-W. The actual first-start constructor through the handover inputs, on the born data store
+(`FDB`): the open certificate at the opened store's names (`bootCert.law`, T3's), the born store's operations
+(`BornOps`, the Data/K1 lead's), the WAL's creation and the two handovers (W45, D59). -/
+theorem fresh_linked [π : NetProtoGS]
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hAdv : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      bootCert.law ((member c d bl i a).FD L))
+    (hOps : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → BornOps (member c d bl i a) L)
+    (hCreate : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      ∀ cfg, (member c d bl i a).cfgOk cfg →
+        walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a)) :
+    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i :=
+  fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
+    (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
+    (fun L hl => (hOps L hl).rows) hWh hDhP
+
+/-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `rm`, `snapIs`, `fin`, `close`, and
+`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
+pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`tm`,
+`sn`, `bb`, `rows`), `hWh` (W45, T1 lead 14/15), and the startup obligations `hStart` (the seam
+`freshSeam.law` and the run proof at its mode with the installed writer link). -/
+theorem fresh_linked_fdb [π : NetProtoGS]
+    (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
+    (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
+      codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hCreate : ∀
+      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+        os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+        os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+      (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
+      ∀ cfg, (member c d bl i a).cfgOk cfg →
+        walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
+    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+    (hRA : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
+    (hAdv : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      bootCert.law ((member c d bl i a).FD L))
+    (hOpsOpen : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      BornOpsOpen (member c d bl i a) L)
+    (hWh : ImgR.walHandover.spec (member c d bl i a))
+    (hStart : freshSeam.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd ∧
+      ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      SrvLent.startOk ((a.seams L γw γd γf).modeAt s c0) →
+        EtcdServer.run.spec (GF := etcdDistGF) (some ((a.seams L γw γd γf).modeAt s c0)) srvStopLeft
+          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
+    newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
+  newServerFresh_law_of_handover _ _ _ c d bl i
+    (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
+      (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl))
+      (fun L hl _ => hCreate hWE hRA L hl) hWh (dataHandoverPin c d bl i a hlb hcd))
+    hStart.1 (fun L γw γd γf γil s c0 hok =>
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
+        (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)
+        ((a.seams L γw γd γf).modeAt s c0) (hStart.2 L γw γd γf γil s c0 hok))
+
+end X04
+end member
+end Perennial.EtcdGrove.etcd_dist.Skel

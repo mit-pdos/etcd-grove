@@ -63,14 +63,14 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #Hlb⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [BornPh.run, dataBodyB] at Hb
-  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
-  have hr : r.2.2.2 = γc := by rw [hf.2.2.2.2.2.2]
+  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
+    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+  have hr : r.2.2.2 = γc := by rw [hf.2.2.2.2]
   rw [hr]
   ihave Hfr := floorCeilB_mono γf γc u (max u a) (Nat.le_max_left u a) $$ Hfr
   imod floorCeilB_raise γf γc (max u a) a (Nat.le_max_right u a) $$ Hfr Hlb with ⟨Hfr, #Hf⟩
@@ -80,7 +80,7 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   iframe Hv Hf Hrm
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.run (max u a) r)
@@ -91,8 +91,8 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   iframe Hsn Hfl
   isplitr
   · ipureintro; exact ⟨hpr.1, hpr.2.1, fun j h => by cases h⟩
-  iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc
-  iframe HpR H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
+  iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+  iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
   ipureintro; exact hf
 
 /-- (I-S, I-B; ledger "the running backend's pin in the view", data-r5 lead 8) **The store side of `SrvLent.rmOpt` at

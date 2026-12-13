@@ -159,7 +159,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
       · rw [hγ]; iunfold rnCommitLb; iexact Hboot
       iframe Hb Hdur Hhand Htk Hstop Hsy Hhist Hl2 Hboot'
       ipureintro
-      exact ⟨rfl, rfl, hsd, hrk, hle, by rw [← List.prefix_iff_eq_take.mp hpre]; exact hnz, hmd⟩
+      exact ⟨rfl, rfl, hsd, hrk, hle, by dsimp only; rw [← List.prefix_iff_eq_take.mp hpre]; exact hnz, hmd⟩
     unfold Φ
     iexists ν
     iframe Hvac Hdur Hview Happ Hcommit Hcb Hb Hhand

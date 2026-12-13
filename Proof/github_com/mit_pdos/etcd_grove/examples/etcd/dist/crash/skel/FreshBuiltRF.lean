@@ -74,13 +74,13 @@ the empty applied log (`γn.a0 = []`, `γn.t0 = 0`, the first start's) with the 
 theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (hC : E.authMode = (AuthC.on γa).mode) :
-    srvBuiltGF (some i0) L.Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+    (hC : E.authMode = (AuthC.on γa).mode) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    srvBuiltGF (some i0) L.Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb Lk ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗
         (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
           backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ⊢
       srvBuiltRCL (some L) (.on γa) s γ ci TM E ρ γr (γr.raft.raft.boot.length) Er γn b ai₀ at₀ c₀ x₀ N
-        (rnWalTokLK γn (srvRAddr s)) := by
+        (rnWalTokLK γn (srvRAddr s)) Lk := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
   have hA := applyBuiltOn_C (GF := GF) (lw := ρ.lw) γa s γ ci b E γr ai₀ c₀ x₀ hC
   try dsimp only [AuthC.isOn] at hK
@@ -154,12 +154,13 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF)
     (f : Bool)
     (hE : cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ γrn.wal.h = h)
-    (hMem : K.Mem srv ρ.rd γrn.id γrn.commit0) :
+    (hMem : K.Mem srv ρ.rd γrn.id γrn.commit0)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) :
     K.Qo γrn ∗ K.Qs i0 h ∗
       srvServeStock srv E ∗ srvWatchBuilt srv E ∗
       srvBuiltGF (some i0) K.Rm srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
-        (2 ^ 48 - 1) K.Sd K.Cb ∗
+        (2 ^ 48 - 1) K.Sd K.Cb (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) ∗
       srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗
       (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
@@ -172,13 +173,14 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
       srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
       □ srvAuthStoreOn srv E.authMode E.RD ∗
       srvStop.keepL srv cfg E γrn γk K.RD ⊢
-    builtRF K cfg srv ρ E₀ lg γn idm lm γl := by
+    builtRF K cfg srv ρ E₀ lg γn idm lm γl links := by
   obtain ⟨hlg, hag, hγa, hγl, hh⟩ := hE
   have hkv : restartKV ρ.rd.kv [] = bootKVOn := MemberDir.restartKV_nil ρ.rd.kv hlog hch
   iintro ⟨Hqo, Hqs, Hstk, Hwb, Hsb, Hgap, Hview, Htk, Hserve, Hsv, Hmc, #Hoff, Hrc, Hnm, Htr, Hslots,
     #Hls, #Hcca, #Hau, Hkeep⟩
   ihave Hsb := srvBuiltRCL_of_gapF (K.modeAt srv γrn.commit0) i0 f γa srv γA ci TM E ρ ρ.rd _ γrn b
-    (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl) $$ [Hsb Hgap Hview Htk]
+    (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl)
+    (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) $$ [Hsb Hgap Hview Htk]
   · have hRm : (K.modeAt srv γrn.commit0).Rm = K.Rm := rfl
     have hTk : (K.modeAt srv γrn.commit0).Tk = K.TkS srv γrn.commit0 := rfl
     have hOwn : (K.modeAt srv γrn.commit0).Own = K.Sd := rfl

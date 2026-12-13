@@ -109,14 +109,14 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 
 /-- What a read's update gives back: the pin and the handed bit's halves, and the view's facts. -/
 def viewQ (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) (o : Option WalDur) : IProp GF :=
-  iprop(ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x) ∗
+  iprop(ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, p, m, x) ∗
     ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗ ⌜o.isSome = p ∧ (∀ d, o = some d → walNoSaveD d) ∧
       (m = true → x.isSome = true → ∀ d, o = some d → d.named = true)⌝)
 
 /-- **A read's update served by the store** (I-F; the crash-aware shape of `wal.Exist.spec`/`wal.Unsaved.spec`): at
 the pinned incarnation `i`, the view is the representation's (`walRunRep_view`, the store not handed), unchanged. -/
 theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) :
-    storeInv a γw -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x) -∗
+    storeInv a γw -∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, p, m, x) -∗
       ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
@@ -137,7 +137,7 @@ theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : 
   · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hc, %hc⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hpin Hs with %he
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, hm, rfl⟩ := he
   subst hm
@@ -187,9 +187,9 @@ representation, the store unchanged (`walNoSaveD`'s WAL is clean, F1). -/
 theorem walStore_clean (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Option (List w8)) (E : CoPset)
     (hE : ↑walStoreUN ⊆ E) :
     storeInv a γw -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m, x) -∗
+      ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, true, m, x) -∗
       ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ={E}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m, x) ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
       ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCleanI a.dir i) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -205,7 +205,7 @@ theorem walStore_clean (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Opt
   · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hc, %hc⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hpin Hs with %he
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, hm, rfl⟩ := he
   subst hm
@@ -247,9 +247,9 @@ theorem walN_sub_notStore : (↑WalFs.walN : CoPset) ⊆ (⊤ : CoPset) \ ↑wal
 unnamed view, `wal.ExistFalseOk`) refutes the created state. -/
 theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) :
     storeInv a γw -∗ Perennial.EtcdGrove.Robust.walAreaInv a -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x) -∗
+      ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, p, m, x) -∗
       ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ={⊤}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ x' : Option (List w8), ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x') ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ x' : Option (List w8), ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, p, m, x') ∗
         ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗ ⌜m = true → p = true ∧ x'.isSome = true⌝ := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi #Hai Hnc Hpin Hhd
@@ -264,7 +264,7 @@ theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : O
   · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hpin Hs with %he
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, hm, rfl⟩ := he
   subst hm
@@ -297,7 +297,7 @@ theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : O
     imod WalFs.walDirIsI_raiseNamed (L := hG.goose_localGS) walCodec walSrvMr a.R a.jr a.r ((⊤ : CoPset) \ ↑walStoreUN)
       walN_sub_notStore a.dir i d $$ Hinv Hnc Hn Hd with ⟨Hnc, Hd⟩
     imod ghostVar_update_halves (GF := GF)
-        ((i, true, true, some []) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _ $$ Hpin Hs
+        ((i, true, true, some []) : Nat × Bool × Bool × Option (List w8)) (auxUOf γw).1 _ _ $$ Hpin Hs
       with ⟨Hpin, Hs⟩
     imod Hclose $$ [Hw Hd Hct Hs Hhs Hl] with -
     · inext; ileft
@@ -536,12 +536,12 @@ abbrev discU (γw : GName) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → I
 
 /-- What `Discard`'s first update gives: the client's result, the pin at the renamed WAL, the handed bit clear. -/
 def discQ1 (γw : GName) (i : Nat) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) : IProp GF :=
-  iprop((∃ w, Q w ()) ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i + 1, true, false, (none : Option (List w8))) ∗
+  iprop((∃ w, Q w ()) ∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i + 1, true, false, (none : Option (List w8))) ∗
     ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV))
 
 /-- What `Discard`'s second update gives: the client's result, the pin at no WAL, the handed bit clear. -/
 def discQ2 (γw : GName) (i : Nat) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) : IProp GF :=
-  iprop((∃ w, Q w ()) ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i + 2, false, false, (none : Option (List w8))) ∗
+  iprop((∃ w, Q w ()) ∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i + 2, false, false, (none : Option (List w8))) ∗
     ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV))
 
 /-- **`Discard`'s first update on the store** (`wal.Discard.spec`'s `AU₁`, at the rename `unsaved.go:114`; I-F): the
@@ -549,7 +549,7 @@ pinned present WAL at `i` renamed away, unnamed at `i + 1`, clean by the update'
 committed there (F1: abstract `none` admits the unnamed WAL a crash may keep). -/
 theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Option (List w8))
     (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) :
-    storeInv a γw -∗ discU γw Q -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m, x) -∗
+    storeInv a γw -∗ discU γw Q -∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, true, m, x) -∗
       ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        Fs.osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI a.dir i d)
@@ -558,7 +558,7 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
         (fun _ _ => discQ1 γw i Q) WalFs.walAuMask) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi Hc Hpin Hhd
-  iapply Fs.osAUncX_coiter _ _ _ iprop(discU γw Q ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, true, m, x) ∗
+  iapply Fs.osAUncX_coiter _ _ _ iprop(discU γw Q ∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
       ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV)) WalFs.walAuMask $$ [] [Hc Hpin Hhd]
   rotate_left
   · iframe Hc Hpin Hhd
@@ -576,7 +576,7 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
   · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hpin Hs with %he
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, hm, rfl⟩ := he
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
@@ -620,7 +620,7 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
     ihave #Hcl1 := Hwc $$ Hcl
     iunfold walAbsU at Hα Hw
     imod ghostVar_update_halves (GF := GF) Perennial.EtcdGrove.Robust.WalAbs.none γw _ _ $$ Hα Hw with ⟨Hα, Hw⟩
-    imod ghostVar_update_halves (GF := GF) ((i + 1, true, false, none) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _ $$ Hpin Hs
+    imod ghostVar_update_halves (GF := GF) ((i + 1, true, false, none) : Nat × Bool × Bool × Option (List w8)) (auxUOf γw).1 _ _ $$ Hpin Hs
       with ⟨Hpin, Hs⟩
     icases Hccl with ⟨-, Hco⟩
     imod Hco $$ %u [Hα] with HQ
@@ -686,7 +686,7 @@ theorem walU_discAU2 (a : WalA GF) (γw : GName) (i : Nat)
   · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hpin Hs with %he
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, hm, rfl⟩ := he
   have hw : w = .none := by
@@ -722,7 +722,7 @@ theorem walU_discAU2 (a : WalA GF) (γw : GName) (i : Nat)
     iframe Hnc HQ Hpin Hhd
   · iintro Hd
     imod Hmc with -
-    imod ghostVar_update_halves (GF := GF) ((i + 2, false, false, none) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _ $$ Hpin Hs
+    imod ghostVar_update_halves (GF := GF) ((i + 2, false, false, none) : Nat × Bool × Bool × Option (List w8)) (auxUOf γw).1 _ _ $$ Hpin Hs
       with ⟨Hpin, Hs⟩
     imod Hclose $$ [Hw Hd Hct Hs Hhs Hl] with -
     · inext; ileft

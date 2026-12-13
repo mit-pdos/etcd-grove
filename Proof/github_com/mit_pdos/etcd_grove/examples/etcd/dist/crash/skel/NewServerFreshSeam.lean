@@ -137,10 +137,10 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
   intro cfg U γ id ctxs N dir Lk Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem
   subst hid hctx hdir
   letI : MemStorReg GF := ⟨γ.reg⟩
-  iintro %Φ ⟨#Hpkg, Htok, #Hnet, Hws, Hds, #Hmi, Hbp, %Hpure, #Hzlg, Hfg, %Hvoff, #Hro, Hrauth, #Htp, HLB, HIr⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Htok, #Hnet, Hws, Hds, #Hmi, Hbp, %Hpure, #Hzlg, Hfg, %Hvoff, #Hro, Hrauth, #Htp, #Hol, HLB, HIr⟩ HΦ
   iapply wp_fupd
   iapply (hW cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg (hDC.trans hRcl) hF) $$ [Htok Hws Hds Hbp Hfg Hrauth HLB HIr]
-  · iframe Hpkg Htok Hnet Hws Hds Hmi Hbp Hzlg Hfg Hro Hrauth Htp HLB HIr
+  · iframe Hpkg Htok Hnet Hws Hds Hmi Hbp Hzlg Hfg Hro Hrauth Htp Hol HLB HIr
     ipureintro; exact ⟨Hpure, Hvoff⟩
   inext
   iintro %b %err ⟨Htok, Hpost⟩

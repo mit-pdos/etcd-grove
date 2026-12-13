@@ -40,13 +40,13 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [BornPh.run, dataBodyB, runMemberRest] at Hb
-  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, ⟨Hh, Htm⟩, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
+    Hcd, Htd, Hcm, ⟨Hh, Htm⟩, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   icases snapCallCB_lend c L R jd hf.1 $$ Hsc with ⟨%q, Hq, Hsc, %hR⟩
   ihave Ht := touchLeft_tmpB L hm $$ Htm
   ihave #Hm := memberPathB L R c.dd jd jm hR hf.1 $$ H1
@@ -57,7 +57,7 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   isplitr; · ipureintro; exact ⟨hf.1, hR⟩
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.running none (some (jm, hm)) u r)
@@ -67,8 +67,8 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   isimp only [dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
-  iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc
-  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
+  iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+  iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
   isplitr; · ipureintro; exact hf
   isimp only [runMemberRest]
   ipureintro; exact True.intro
@@ -85,13 +85,13 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [dataBodyB, runMemberRest] at Hb
-  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
+    Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   obtain ⟨ej, eh⟩ := Prod.mk.inj heq
   subst jm; subst hm
   isplitl [Hcm]; · iexact Hcm
@@ -101,7 +101,7 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.running none (some (J, h')) u r)
@@ -111,12 +111,19 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   isimp only [dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
-  iexists R, jd, J, js, i0, hd, h', hs, γt, γk, γl, γh, γc
-  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
+  iexists R, jd, J, js, i0, hd, h', hs, γt, γk, γl, γh, γc, nl
+  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
+  isplitr; · ipureintro; exact hf
   isplitr
-  · ipureintro
-    obtain ⟨hr, hd0, hm0, hs0, hl, hi⟩ := hf
-    exact ⟨hr, hd0, probeSettled_step hok hm0, hs0, dataLeftNamesU_stepM hok hl, hi⟩
+  · isimp only [linkCopy] at Hcpy
+    icases Hcpy with ⟨%hl, %hlink, #Hlink⟩
+    isimp only [linkCopy]
+    iexists hl
+    iframe Hlink
+    ipureintro
+    intro g x e1 e2 K hG hK
+    cases e1; cases e2
+    exact lvlFactK_step hok (hlink go!"snap" (J, h) rfl rfl K hG hK)
   isimp only [runMemberRest]
   ipureintro; exact True.intro
 
@@ -132,13 +139,13 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #Hp0, Hh, Ht, Hq⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [dataBodyB, runMemberRest] at Hb
-  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
+    Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   obtain ⟨ej, eh⟩ := Prod.mk.inj heq
   subst jm; subst hm
   ihave %eR := dataPin_agreeB g.γR R0 R $$ Hp0 HpR
@@ -151,7 +158,7 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.run u r)
@@ -161,8 +168,8 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   isimp only [BornPh.run, dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
-  iexists R, jd, J, js, i0, hd, h, hs, γt, γk, γl, γh, γc
-  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
+  iexists R, jd, J, js, i0, hd, h, hs, γt, γk, γl, γh, γc, nl
+  iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
   isplitr; · ipureintro; exact hf
   isimp only [runMemberRest]
   iframe Hh Htm

@@ -59,7 +59,7 @@ theorem bornRep_focusG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
@@ -74,7 +74,7 @@ theorem bornRep_focusG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest v (p' h') k)
@@ -97,7 +97,7 @@ theorem bornRep_closeG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, Hx⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
@@ -110,7 +110,7 @@ theorem bornRep_closeG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest v p' k')
@@ -137,7 +137,7 @@ theorem bornRep_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
@@ -152,7 +152,7 @@ theorem bornRep_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data →
   isplitr; · ipureintro; exact hr
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest none (some (false, hd, q, jd, b)))
@@ -190,7 +190,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hsi #HpR' Hrep Hv
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -205,7 +205,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
     isplitr; · ipureintro; exact hf
     iunfold dataRepB
     iexists d
-    iframe Hd Hl1 Hl2 Hrow
+    iframe Hd Hl1 Hl2 Hpv Hrow
     iexists n
     iframe Hn Hpf
     iexists (BornPh.rest none none (some (false, none)))
@@ -223,7 +223,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
     isplitr; · ipureintro; exact hr
     iunfold dataRepB
     iexists d
-    iframe Hd Hl1 Hl2 Hrow
+    iframe Hd Hl1 Hl2 Hpv Hrow
     iexists n
     iframe Hn Hpf
     iexists (BornPh.rest none (some (true, hm, q, jm, b)))
@@ -331,7 +331,7 @@ theorem dataBornTouchData_wp (L : GooseLocalGS GF)
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
   iunfold CodeDB at Hc
-  icases Hc with ⟨%g, #Hs, Hv⟩
+  icases Hc with ⟨%g, #Hs, Hv, Hpc⟩
   ihave #Hh := dataStoreB_hand c img eqD L g γd γf WLb $$ Hs
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
@@ -393,8 +393,8 @@ theorem dataBornTouchData_wp (L : GooseLocalGS GF)
   imodintro
   iframe Hnc
   iapply HΦ
-  isplitl [Hv]
-  · iunfold CodeDB; iexists g; iframe Hs Hv
+  isplitl [Hv Hpc]
+  · iunfold CodeDB; iexists g; iframe Hs Hv Hpc
   cases terr with
   | ok e =>
     ileft
@@ -403,6 +403,34 @@ theorem dataBornTouchData_wp (L : GooseLocalGS GF)
     iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
   | nil =>
     iright; ipureintro; rfl
+
+
+/-- **`TouchDirAll(cfg.DataDir)` at the restart's handle** (`CodeDBc`, ledger "The restart's code handle carries
+`bootClosed`"): `dataBornTouchData_wp` on the `CodeDB` it lends (`CodeDBc_split`). -/
+theorem dataBornTouchData_wpC (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') :
+    letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        CodeDBc c img eqD L γd γf WLb }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #cfg.DataDir'))
+    {{ (err : GoInterface), RET #err; CodeDBc c img eqD L γd γf WLb ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} := by
+  letI : GooseLocalGS GF := Robust.atCtxD L
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
+  icases CodeDBc_split c img eqD L γd γf WLb $$ Hc with ⟨Hc, Hback⟩
+  wp_apply (dataBornTouchData_wp L hT c img eqD γd γf WLb cfg hdd) $$ [Hc] as %err ⟨Hc, Herr⟩
+  · try iframe Hpkg Hz
+    try iframe #
+    iexact Hc
+  iapply HΦ
+  iframe Herr
+  iapply Hback $$ Hc
 
 end wp
 
