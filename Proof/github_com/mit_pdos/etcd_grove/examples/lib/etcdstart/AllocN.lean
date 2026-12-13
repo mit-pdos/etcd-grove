@@ -301,10 +301,14 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     (lt : LeaseTimeNames := {})
     -- (#90 pg77 (d), pg79) the promotion extension of the KV names' constants not negative (`kvInv`'s last
     -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
-    (hD : 0 ≤ lt.D := by decide) :
+    (hD : 0 ≤ lt.D := by decide)
+    -- (#90 R2 (iv-b)) whether the members' peer addresses route `/leases` (`SrvRaft.lr`), the caller's
+    -- (`srvClusterBoot_allocGW`'s); off in an auth-on deployment (`srvClusterBootOn_allocG`'s)
+    (lr : Bool := false)
+    (Hlr : on = true → lr = false := by first | exact fun h => nomatch h | exact fun _ => rfl) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
         (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName),
-      ⌜γk.clk = clk⌝ ∗ ⌜γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt⌝ ∗
+      ⌜γk.clk = clk ∧ γ.lr = lr⌝ ∗ ⌜γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt⌝ ∗
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧
         γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -337,7 +341,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imod (newServerNames_allocL (GF := GF) ids Hidnd) with ⟨%idx, %cok, %rev, %reg, Hns⟩
     imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
         Hpsne Hnz cret lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
-        (gpsOk_of_apart lm ids id0 hid0 hap) false none clk lt hD) $$ Htie
+        (gpsOk_of_apart lm ids id0 hid0 hap) false none clk lt hD lr) $$ Htie
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, #Hkvp, %Hγ, %HnoSnap, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks, Hspr⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hclk, hlt, hlr⟩ := Hγ
@@ -349,7 +353,8 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     ihave Hspr := (BigSepL.bigSepL_perm hperm).1 $$ Hspr
     imodintro
     iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
-    iframe %hclk
+    isplitr
+    · ipureintro; exact ⟨hclk, hlr⟩
     iframe %hlt
     isimp only [KVNames.lg, hklg, hboot] at Hetcd
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -393,7 +398,8 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     ihave Hspr := (BigSepL.bigSepL_perm hperm).1 $$ Hspr
     imodintro
     iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
-    iframe %hclk
+    isplitr
+    · ipureintro; exact ⟨hclk, by rw [hlr, Hlr rfl]⟩
     iframe %hlt
     isimp only [hboot, hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
     rw [if_pos (rfl : true = true)]
@@ -722,7 +728,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
         γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet γ ∧ γn.dir = dir ∧
         gs.map (·.id) = ids ∧ (∀ g ∈ gs, memberGOk γ γk g) ∧
         γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
-        γk.cret = cret⌝ ∗
+        γk.cret = cret ∧ γ.lr = false⌝ ∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
       ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm) ∗
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗
@@ -738,7 +744,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   -- (D7) the cluster's part, then each member's
   imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret false
       (fun h => nomatch h) clk) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclr, %hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   ihave #Hpin := clusterFacts_pin γ γk issued cnt wn fs gen false $$ Hf
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap, hgps, hau⟩ := Hγ
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
@@ -771,7 +777,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   · rw [← kvWlIsM_false]; iexact Hpin
   isplitr
   · ipureintro
-    exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, Hgs.1, Hgs.2, hc0, hch, hlog, hkr⟩
+    exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, Hgs.1, Hgs.2, hc0, hch, hlog, hkr, Hclr.2⟩
   iexact Hnet
 
 /-- `allocNW` without the workload pin. -/
@@ -795,7 +801,7 @@ theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : 
         γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet γ ∧ γn.dir = dir ∧
         gs.map (·.id) = ids ∧ (∀ g ∈ gs, memberGOk γ γk g) ∧
         γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
-        γk.cret = cret⌝ ∗
+        γk.cret = cret ∧ γ.lr = false⌝ ∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
       ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm) ∗
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗

@@ -15,6 +15,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restart.Run
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restart.build
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restart.newMember
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvNetVac
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restart.put
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restart.stop
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restart.check
@@ -282,7 +283,7 @@ theorem Run.wp_proof
   icases etcdstart.memberFreshRes_peer _ _ _ _ rfl $$ Hfr₁ with ⟨⟨Ha₁, Ho₁⟩, Hfr₁⟩
   icases etcdstart.memberFreshRes_peer _ _ _ _ rfl $$ Hfr₂ with ⟨⟨Ha₂, Ho₂⟩, Hfr₂⟩
   icases etcdstart.memberFreshRes_peer _ _ _ _ rfl $$ Hfr₃ with ⟨⟨Ha₃, Ho₃⟩, Hfr₃⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog₁, hst₂, hst₃, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog₁, hst₂, hst₃, -, -, -, -, -, -, -, hlr⟩ := Hal
   -- members 2 and 3: out of compaction mode (their stops' scope), the cluster's persistent facts at
   -- their names (their restarts'), `ETCD_VERIFY` off (kept from member 2's fresh bundle)
   icases etcdstart.memberBoot_restartFacts _ _ _ _ _ _ $$ Hmb₂ with ⟨#Hrfs₂, Hmb₂⟩
@@ -353,7 +354,7 @@ theorem Run.wp_proof
   subst Herr
   wp_auto
   wp_apply (wp_newMember N s₁ name₁ peerAddr₁ clientAddr₁ (slice.mk peer₁ (W64 1) (W64 1)) ρ₁ E₁
-      lg γn id₁ Hmux (hown _ _ hd₁)) $$ [Htok Hmb₁ Ha₁ Ho₁] as %m₁ %err Hr
+      lg γn id₁ Hmux (hown _ _ hd₁) (srvNet_nfP_vacN γn γ hγn1 hlr)) $$ [Htok Hmb₁ Ha₁ Ho₁] as %m₁ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γS₁, Hup₁, Hrec₁⟩)
   · cases err with
@@ -369,7 +370,7 @@ theorem Run.wp_proof
   iunfold srvGoRes at Hgo₁
   icases Hgo₁ with ⟨-, Htok⟩
   wp_apply (wp_newMember N s₂ name₂ peerAddr₂ clientAddr₂ (slice.mk peer₂ (W64 1) (W64 1)) ρ₂ E₂
-      lg γn id₂ Hmux (hown _ _ hd₂)) $$ [Htok Hmb₂ Ha₂ Ho₂] as %m₂ %err Hr
+      lg γn id₂ Hmux (hown _ _ hd₂) (srvNet_nfP_vacN γn γ hγn1 hlr)) $$ [Htok Hmb₂ Ha₂ Ho₂] as %m₂ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γS₂, Hup₂, Hrec₂⟩)
   · cases err with
@@ -384,7 +385,7 @@ theorem Run.wp_proof
   iunfold srvGoRes at Hgo₂
   icases Hgo₂ with ⟨-, Htok⟩
   wp_apply (wp_newMember N s₃ name₃ peerAddr₃ clientAddr₃ (slice.mk peer₃ (W64 1) (W64 1)) ρ₃ E₃
-      lg γn id₃ Hmux (hown _ _ hd₃)) $$ [Htok Hmb₃ Ha₃ Ho₃] as %m₃ %err Hr
+      lg γn id₃ Hmux (hown _ _ hd₃) (srvNet_nfP_vacN γn γ hγn1 hlr)) $$ [Htok Hmb₃ Ha₃ Ho₃] as %m₃ %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %γS₃, Hup₃, Hrec₃⟩)
   · cases err with
@@ -526,7 +527,7 @@ theorem Run.wp_proof
   -- `sR, err := restartMember(m, cluster, lg)`
   wp_apply (wp_restartMember N mm γS name peerAddr client pm lg M initURLs3 (urlsOk peerAddr client) ps
       (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) id { γ with reg := reg } ρ γn HwbN hvs hrule
-      hboot hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd
+      hboot hlr hblen hγn1 hγn2 (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd
       (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf) hU (fun k _ => config.urlsSorted_of_length_le_one _ (by unfold initURLs3; (repeat' split) <;> simp)) hpf hcf Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ', %E₀', %Hρ', HupR⟩)

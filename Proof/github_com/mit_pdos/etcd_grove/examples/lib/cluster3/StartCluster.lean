@@ -138,7 +138,7 @@ theorem StartCluster.wp_proof
       $$ Htie Hmarsh Hs₁ Hs₂ Hs₃
     with ⟨%γ, %reg₁, %reg₂, %reg₃, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %Φs, %γn, ⟨#Hpin₁, #Hpin₂, #Hpin₃⟩, %Hal, Hmb₁, ⟨#Hsl₁, Hfr₁⟩, Hmb₂,
     ⟨#Hsl₂, Hfr₂⟩, Hmb₃, ⟨#Hsl₃, Hfr₃⟩, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog₁, -, -, -, -, -, -, hst₂, hst₃, hcret₁⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog₁, -, -, -, -, -, -, hst₂, hst₃, hcret₁, hlr⟩ := Hal
   obtain ⟨hn12, hn13, hn23⟩ := etcdstart.id_ne id₁ id₂ id₃ Hbf.idLow Hbf.idLow0
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
@@ -151,7 +151,7 @@ theorem StartCluster.wp_proof
       (slice.mk peer₁ (W64 1) (W64 1)) (slice.mk peer₂ (W64 1) (W64 1))
       (slice.mk peer₃ (W64 1) (W64 1)) ps
       (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₁ { γ with reg := reg₁ } ρ₁ E₁ Φs γn lm
-      Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2
+      Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hlr hblen hγn1 hγn2
       Hdok (by simp [dir3])
       (dir3_dirsOk cfg id₁ id₂ id₃ ps Hbf.perm) Hcfg.len1 Hcfg.fp1 Hcfg.fc1 Hbuq Hrf Hdbo Hmux Hms HlP) $$ [Hfr₁ Htok Hmb₁] as %s₁ %err₁ Hr₁
   · iframe; iframe #
@@ -176,7 +176,7 @@ theorem StartCluster.wp_proof
       (slice.mk peer₁ (W64 1) (W64 1)) (slice.mk peer₂ (W64 1) (W64 1))
       (slice.mk peer₃ (W64 1) (W64 1)) ps
       (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₂ { γ with reg := reg₂ } ρ₂ E₂ Φs γn lm
-      Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2
+      Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hlr hblen hγn1 hγn2
       Hdok (by simp [dir3, Ne.symm hn12])
       (dir3_dirsOk cfg id₁ id₂ id₃ ps Hbf.perm) Hcfg.len2 Hcfg.fp2 Hcfg.fc2 Hbuq Hrf Hdbo Hmux Hms HlP)
     $$ [Hfr₂ Htok Hmb₂] as %s₂ %err₂ Hr₂
@@ -202,7 +202,7 @@ theorem StartCluster.wp_proof
       (slice.mk peer₁ (W64 1) (W64 1)) (slice.mk peer₂ (W64 1) (W64 1))
       (slice.mk peer₃ (W64 1) (W64 1)) ps
       (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₃ { γ with reg := reg₃ } ρ₃ E₃ Φs γn lm
-      Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2
+      Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hlr hblen hγn1 hγn2
       Hdok (by simp [dir3, Ne.symm hn13, Ne.symm hn23])
       (dir3_dirsOk cfg id₁ id₂ id₃ ps Hbf.perm) Hcfg.len3 Hcfg.fp3 Hcfg.fc3 Hbuq Hrf Hdbo Hmux Hms HlP)
     $$ [Hfr₃ Htok Hmb₃] as %s₃ %err₃ Hr₃

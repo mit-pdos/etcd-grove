@@ -292,7 +292,7 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
         kvModel ρ₂.rd.kv = kvModel ρ₁.rd.kv ∧ kvModel ρ₃.rd.kv = kvModel ρ₁.rd.kv ∧
         ρ₂.rd.kv.log0 = [[], []] ∧ ρ₃.rd.kv.log0 = [[], []] ∧
         kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
-        ρ₁.rd.kv.cret = cret⌝ ∗
+        ρ₁.rd.kv.cret = cret ∧ γ.lr = false⌝ ∗
       -- (lease 7(b) Phase B) every listed peer URL answering the raft protocol
       peerAddrsOk γn ∗
       memberBoot { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ lm ∗
@@ -414,7 +414,7 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
       by funext B; unfold kvModel kvFold; rw [hc0₃, hch₃, hlog₃, hc0₁, hch₁, hlog₁],
       by rw [hlog₂, hlog], by rw [hlog₃, hlog],
       kvSame_trans hs₂ (kvSame_symm hs₁), kvSame_trans hs₃ (kvSame_symm hs₁),
-      by rw [hs₁.2.2.2.2.2, hkr]⟩
+      by rw [hs₁.2.2.2.2.2, hkr], hlr⟩
   rw [← hboot]
   rw [etcdKV_congr ρ₁.rd.kv γk hst₁,
     show kvModelSt ρ₁.rd.kv (bootEntries γ.boot) = kvModelSt γk (bootEntries γ.boot) by
@@ -453,7 +453,7 @@ theorem alloc3W (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id₃ : w64) (p
         kvModel ρ₂.rd.kv = kvModel ρ₁.rd.kv ∧ kvModel ρ₃.rd.kv = kvModel ρ₁.rd.kv ∧
         ρ₂.rd.kv.log0 = [[], []] ∧ ρ₃.rd.kv.log0 = [[], []] ∧
         kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
-        ρ₁.rd.kv.cret = cret⌝ ∗
+        ρ₁.rd.kv.cret = cret ∧ γ.lr = false⌝ ∗
       memberBoot { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ lm ∗
       (netHttpOk γn id₁ ∗ memberFreshRes n₁ ⟨some a₁, c₁⟩ γn) ∗
       memberBoot { γ with reg := reg₂ } ctxs ρ₂ E₂ Φs id₂ lm ∗
@@ -498,7 +498,7 @@ theorem alloc3 (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id₃ : w64) (ps
         kvModel ρ₂.rd.kv = kvModel ρ₁.rd.kv ∧ kvModel ρ₃.rd.kv = kvModel ρ₁.rd.kv ∧
         ρ₂.rd.kv.log0 = [[], []] ∧ ρ₃.rd.kv.log0 = [[], []] ∧
         kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
-        ρ₁.rd.kv.cret = cret⌝ ∗
+        ρ₁.rd.kv.cret = cret ∧ γ.lr = false⌝ ∗
       memberBoot { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ lm ∗
       (netHttpOk γn id₁ ∗ memberFreshRes n₁ ⟨some a₁, c₁⟩ γn) ∗
       memberBoot { γ with reg := reg₂ } ctxs ρ₂ E₂ Φs id₂ lm ∗

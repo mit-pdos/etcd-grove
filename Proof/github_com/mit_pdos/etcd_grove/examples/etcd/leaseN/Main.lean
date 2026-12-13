@@ -206,7 +206,7 @@ theorem Main.wp_proof
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, hlr⟩ := Hal
   have hglen : (members k).length = gs.length := by
     rw [Hmlen, ← hgids, List.length_map]
   -- every member's client address's listen right, out of its fresh bundle (to `Serve`)
@@ -233,12 +233,12 @@ theorem Main.wp_proof
     exact members_names_nodup k hk
   have hxok : ∀ x ∈ (members k).zip gs, x.2.γ.vs = ps ∧
       x.2.γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
-      x.2.γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet x.2.γ ∧
+      x.2.γ.boot = LogEntry.toEntries boot 0 ∧ x.2.γ.lr = false ∧ γn.N = srvNet x.2.γ ∧
       go!"http://" ++ x.1.Peer' ∈ etcd_putgetN.dirN (members k) ids x.2.id := by
     intro x hx
     obtain ⟨⟨r, hr⟩, -⟩ := hgok x.2 (List.of_mem_zip hx).2
     rw [hr]
-    refine ⟨hvs, hrule, hboot, hγn1, ?_⟩
+    refine ⟨hvs, hrule, hboot, hlr, hγn1, ?_⟩
     have hmz : (x.1, x.2.id) ∈ (members k).zip ids := by
       rw [← hgids, List.zip_map_right]
       exact List.mem_map_of_mem (f := Prod.map id (·.id)) hx

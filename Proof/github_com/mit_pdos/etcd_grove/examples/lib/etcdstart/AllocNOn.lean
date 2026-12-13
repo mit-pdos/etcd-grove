@@ -149,7 +149,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet γ ∧ γn.dir = dir ∧
         gs.map (·.id) = ids ∧ (∀ g ∈ gs, memberGOkOn γ γk g) ∧
-        γk.c0 = W64 0 ∧ γk.log0 = [[], []]⌝ ∗
+        γk.c0 = W64 0 ∧ γk.log0 = [[], []] ∧ γ.lr = false⌝ ∗
       -- (auth-lease S4, D-k) the members' cluster in raft's no-snapshot mode exactly when `ns`
       ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
@@ -211,7 +211,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   iframe Hbs Hfr Hetcd Hview
   isplitr
   · ipureintro
-    exact ⟨hvs, by rw [hboot]; exact hrule, rfl, Hγn.1, Hγn.2, Hgs.1, Hgs.2, hc0, hlog⟩
+    exact ⟨hvs, by rw [hboot]; exact hrule, rfl, Hγn.1, Hγn.2, Hgs.1, Hgs.2, hc0, hlog, hlr⟩
   isplitr
   · ipureintro; exact Hns
   iexact Hnet
@@ -234,7 +234,7 @@ theorem allocNOn (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm 
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet γ ∧ γn.dir = dir ∧
         gs.map (·.id) = ids ∧ (∀ g ∈ gs, memberGOkOn γ γk g) ∧
-        γk.c0 = W64 0 ∧ γk.log0 = [[], []]⌝ ∗
+        γk.c0 = W64 0 ∧ γk.log0 = [[], []] ∧ γ.lr = false⌝ ∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
       ([∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id) ∗
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗

@@ -262,7 +262,7 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ₁.rd.kv.c0 = W64 0 ∧ ρ₁.rd.kv.log0 = [[], []] ∧
-        sameCluster ρ₁ ρ₂ ∧ sameCluster ρ₁ ρ₃⌝ ∗
+        sameCluster ρ₁ ρ₂ ∧ sameCluster ρ₁ ρ₃ ∧ γ.lr = false⌝ ∗
       -- (lease 7(b) Phase B) every listed peer URL answering the raft protocol
       peerAddrsOk γn ∗
       memberBootOn { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ ∗
@@ -360,7 +360,7 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
   isplitr
   · ipureintro
     exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, by rw [hc0₁, hc0], by rw [hlog₁, hlog],
-      hsame ρ₂ reg₂ Hρ₂, hsame ρ₃ reg₃ Hρ₃⟩
+      hsame ρ₂ reg₂ Hρ₂, hsame ρ₃ reg₃ Hρ₃, hlr⟩
   rw [← hboot]
   rw [etcdKV_congr ρ₁.rd.kv γk hst₁,
     show kvModel ρ₁.rd.kv (bootEntries γ.boot) = kvModel γk (bootEntries γ.boot) by
@@ -391,7 +391,7 @@ theorem alloc3On (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id₃ : w64) (
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ₁.rd.kv.c0 = W64 0 ∧ ρ₁.rd.kv.log0 = [[], []] ∧
-        sameCluster ρ₁ ρ₂ ∧ sameCluster ρ₁ ρ₃⌝ ∗
+        sameCluster ρ₁ ρ₂ ∧ sameCluster ρ₁ ρ₃ ∧ γ.lr = false⌝ ∗
       memberBootOn { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ ∗
       (netHttpOk γn id₁ ∗ memberFreshRes n₁ ⟨some a₁, c₁⟩ γn) ∗
       memberBootOn { γ with reg := reg₂ } ctxs ρ₂ E₂ Φs id₂ ∗

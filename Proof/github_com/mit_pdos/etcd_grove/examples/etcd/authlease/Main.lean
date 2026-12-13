@@ -131,7 +131,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels HLv) hrev) (fun _ => Hlne) (fun _ => Hap) true clk)
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, %Hns, #Hnet, Hbs, Hfrs, Hetcd, Hview⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hlog⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hlog, hlr⟩ := Hal
   have hns : clusterNoSnap γ.cl := Hns.2 rfl
   -- the members' lease mode (`revocable`), out of their boot bundles
   ihave ⟨%Hlmg, Hbs⟩ := memberBootsOn_lm ctxs Φs .revocable gs $$ Hbs
@@ -183,12 +183,12 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     exact members_names_nodup k hk
   have hxok : ∀ x ∈ (members k).zip gs, x.2.γ.vs = ps ∧
       x.2.γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
-      x.2.γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet x.2.γ ∧
+      x.2.γ.boot = LogEntry.toEntries boot 0 ∧ x.2.γ.lr = false ∧ γn.N = srvNet x.2.γ ∧
       go!"http://" ++ x.1.Peer' ∈ etcd_putgetN.dirN (members k) ids x.2.id := by
     intro x hx
     obtain ⟨r, hr, -⟩ := hgok x.2 (List.of_mem_zip hx).2
     rw [hr]
-    refine ⟨hvs, hrule, hboot, hγn1, ?_⟩
+    refine ⟨hvs, hrule, hboot, hlr, hγn1, ?_⟩
     have hmz : (x.1, x.2.id) ∈ (members k).zip ids := by
       rw [← hgids, List.zip_map_right]
       exact List.mem_map_of_mem (f := Prod.map id (·.id)) hx

@@ -338,7 +338,7 @@ theorem Run.wp_proof
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Htie Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, hlr⟩ := Hal
   have hglen : (members k).length = gs.length := by
     rw [Hmlen, ← hgids, List.length_map]
   ihave Hfrs : [∗list] m ∈ members k, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn $$ [Hfrs]
@@ -384,12 +384,12 @@ theorem Run.wp_proof
     simp
   have hxok : ∀ x ∈ (members k).zip gs, x.2.γ.vs = ps ∧
       x.2.γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
-      x.2.γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet x.2.γ ∧
+      x.2.γ.boot = LogEntry.toEntries boot 0 ∧ x.2.γ.lr = false ∧ γn.N = srvNet x.2.γ ∧
       go!"http://" ++ x.1.Peer' ∈ dirN (members k) ids x.2.id := by
     intro x hx
     obtain ⟨⟨r, hr⟩, -⟩ := hgok x.2 (List.of_mem_zip hx).2
     rw [hr]
-    exact ⟨hvs, hrule, hboot, hγn1, hdx x hx⟩
+    exact ⟨hvs, hrule, hboot, hlr, hγn1, hdx x hx⟩
   -- `restartN`'s KV invariant, at the bootstrap state (no key in the range)
   rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot),
     etcdstart.kvModel_boot _ _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog]
@@ -663,7 +663,7 @@ theorem Run.wp_proof
   (try wp_auto)
   wp_apply (wp_restartMember N z.2 γS x.Name' x.Peer' x.Client' cl lg M (iuOf (members k))
       (urlsN (members k) x) ps (LogEntry.toEntries boot 0) ctxs (dirN (members k) ids) id
-      { γ with reg := reg } ρ γn HwbN hvs hrule hboot (by simp [LogEntry.toEntries, hblen]; omega)
+      { γ with reg := reg } ρ γn HwbN hvs hrule hboot hlr (by simp [LogEntry.toEntries, hblen]; omega)
       hγn1 hγn2 Hdok hd Hbc ⟨rfl, rfl, Hdom', rfl⟩ (fun k _ => etcdstart.iuOf_sorted _ k)
       (etcdstart.membersOf_addrFits _ _ _ _ x hxm).1 (etcdstart.membersOf_addrFits _ _ _ _ x hxm).2
       Hbuq Hdbo Hmux) $$ [Htok Hrec Hrr] as %sR %err Hr

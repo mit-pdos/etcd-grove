@@ -546,7 +546,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩
   isplitr
-  · ipureintro; exact Hclk
+  · ipureintro; exact Hclk.1
   isplitr
   · ipureintro; exact Hlt
   isplitr
