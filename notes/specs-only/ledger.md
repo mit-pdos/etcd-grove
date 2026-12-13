@@ -47739,3 +47739,30 @@ least the old realizations. No change to the final statement, an axiom or truste
   the link claim are dropped; the data level's kept quarter (`memberKq (some _) = none`) is released.
 - **Scope.** The born store's representation and code's side; outside A's type (ClosureChk). No axiom, trusted model or
   final statement moves.
+
+## 2026-12-13 — the born store's `bootstrapSnapshot` core covers a found snapshot directory: ledger "call the data store during restart" (d), the store-held mode (Data/K1 lead 33) — before the edit
+- **Supersedes** the scope of "the born store's `bootstrapSnapshot` core: its scope is the first start without a snapshot
+  directory" (lead 32): `snapAbsentB` goes.
+- **Defect (#92 7669193733):** `snapAbsentB` is not dischargeable at W02's fresh arm. A crash after `bootstrap.go:211`
+  (`TouchDirAll(SnapDir)`) or after `bootstrapBackend` made `member/snap/db`, and before `wal.Create`'s rename, leaves
+  `haveWAL = false` with a durable `member/snap`. `dataU.bootstrapBackend.spec` already assumes a leftover backend at
+  the fresh arm, and the store's `rest` row forces `os ≠ none` once `d.db ≠ none`. W06's `dataR.bootstrapSnapshot.spec`
+  is the same call on the same raw row, holding any names (`*.snap`, `tmp*`, `.snap.db`). The `.lent` mode at
+  `sn = some` takes only {`.touch`, `db`}, so it would be a fresh-only special case.
+- **Decision (untrusted; I-F, I-S):**
+  1. The pinned prefix steps (`snapSteps`: `SnapDirSteps`, `SnapDirTouch`, `SnapDirRemove`, `SnapDirProbe`,
+     `SnapDirReadDir`, `SnapDirRemoveMatch`, `SnapDirCleanTouch`, `SnapDirTouchAll`) are stated over any pin `P J h` at
+     a namespace `N` with an accessor law `PinOpenLaw N sd P`. This is `snapPin_open`'s statement as a crash-token
+     update (`|NC={E, E \ N}=>`, so that a store whose invariant has a crashed side can serve it). `snapPin` is one
+     instance (`snapPin_openLaw`); `bootstrapSnapDirClean.spec`'s statement is unchanged.
+  2. `BootSnapMode` gains `.held H γd img Rm`. Its pre is `⌜bootstrapSnapDirClean.specAt H⌝ ∗ H sd γd img Rm ∗
+     onFs osAboveInv`, and its post is `H` back with the snapshotter. It is proved by the restart arm's body, which
+     is generic in `H`. `bootstrapSnapshot` is proved, not an axiom: no trusted text moves.
+  3. The store serves `.held` at a pin window of its `rest` view. The row's raw directory claim (`dirR`) stays in the
+     store's invariant, and code's half of the view pins `(J, h)`, as `snapDirInvK`'s `γh` does; code holds the
+     leftover probe file meanwhile. A crash ignores the pin (`snapDirRaw_crash` drops the old `.touch` and regenerates
+     it).
+  4. `dataBornSnapshot_wp` covers both outcomes of the snap window's open, with one post. The same core serves W06's
+     `dSnap`.
+- **Scope.** Defs-tier lemmas, a proved function's spec (one new mode), and the born store's representation. Outside
+  A's type until W02/W06 consume it (ClosureChk). No axiom, trusted model or final statement.
