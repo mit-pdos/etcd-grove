@@ -20,6 +20,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBorn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornStage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
 
 @[expose] public section
 
@@ -94,6 +95,29 @@ theorem floorRet_freezeRow (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp 
   iapply floorRet_freeze E γf γrc f rc d hrc hfo hr
   iframe Ha Hm
 
+/-- (I-S) **Producer at any crash arm** (WAL lead 30): the floor's authority at `f` and the receipt rows of the data
+`d` before the crash, frozen as the floor retired beside the data `d'` the arm leaves, given that every index at most
+`f` and every image `d` held is `openOk` of `d'` (a removed receipt is at most the floor, by its row's lower bound). The
+`run`/`ropen`/`ren` arms instantiate `hf`/`hs` from their own bounds (`f ≤ metaIdx` of both images, snaps kept above
+the backend's index). -/
+theorem floorRet_freezeAt (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp GF) (f : Nat) (d d' : DA)
+    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → openOk d' j)
+    (hs : ∀ j, d.snaps !! j ≠ none → openOk d' j) :
+    monoNatAuthOwn (GF := GF) γf 1 f ∗ recRowB γrc γf WLb d ⊢ |={E}=> floorRet γf d' := by
+  iintro ⟨Ha, Hrow⟩
+  iunfold recRowB at Hrow
+  icases Hrow with ⟨%rc, Hm, -, #Hrows⟩
+  ihave %hr : ⌜∀ k, rc !! k ≠ none → openOk d' (uint.nat k)⌝ $$ [Ha]
+  · iintro %k %hk
+    icases Hrows $$ %k %hk with (%h | Hrm)
+    · ipureintro; exact hs _ h
+    · iunfold rmLiveB at Hrm
+      icases Hrm with ⟨-, #Hlb⟩
+      ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Ha Hlb
+      ipureintro; exact hf _ hv.2
+  iapply floorRet_freeze E γf γrc f rc d' hrc hf hr
+  iframe Ha Hm
+
 /-- (I-S) **Consumer, at the next open**: a certificate at the retired floor is `openOk` of the data the crash left. -/
 theorem floorRet_open (E : CoPset) (hE : ↑floorRetN ⊆ E) (γs γf : GName) (d : DA) (x : w64) :
     floorRet (GF := GF) γf d ∗ bkImage.srvSnapSd γs γf x ⊢ |={E}=> ⌜openOk d (uint.nat x)⌝ := by
@@ -117,6 +141,23 @@ theorem floorRet_open (E : CoPset) (hE : ↑floorRetN ⊆ E) (γs γf : GName) (
     imod Hclose $$ Ha with -
     imodintro
     ipureintro; exact hf _ hv.2
+
+/-- (I-S) **The conversion at the next open** (WAL lead 30; codex-1 #92 7677494578: the old `srvSnapSd` arm converted at
+the data open): a certificate at the retired floor `γf` is, at the new floor `γf'`, re-certified where the open
+re-certifies (`dataOpenB_pin`'s `hA` arms `0` and a held image), or at most the opened backend's stored index. -/
+theorem floorRet_convert (E : CoPset) (hE : ↑floorRetN ⊆ E) (γs γf γf' : GName) (d : DA) (x : w64) :
+    floorRet (GF := GF) γf d ∗ bkImage.srvSnapSd γs γf x ∗
+      □ (∀ j, ⌜j = 0 ∨ d.snaps !! j ≠ none⌝ → Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γf') j) ⊢
+      |={E}=> Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γf') (uint.nat x) ∨
+        ⌜∃ D, d.db = some D ∧ uint.nat x ≤ uint.nat (metaIdx D)⌝ := by
+  iintro ⟨#Hr, Hc, #Hn⟩
+  imod floorRet_open E hE γs γf d x $$ [Hr Hc] with %h
+  · iframe Hr Hc
+  imodintro
+  rcases h with h | h | h
+  · ileft; iapply Hn; ipureintro; exact .inl h
+  · iright; ipureintro; exact h
+  · ileft; iapply Hn; ipureintro; exact .inr h
 
 end retire
 
