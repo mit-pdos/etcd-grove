@@ -64,6 +64,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvNew
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 public import Perennial.Ghost.Token
 
 @[expose] public section
@@ -93,6 +94,9 @@ deriving DecidableEq
 instance ApplyState.countable : Pos.Countable ApplyState :=
   .ofInjective (fun s => Pos.Countable.encode (s.k, s.p, s.eff, s.pending))
     (by rintro ⟨a, b, c, d⟩ ⟨a', b', c', d'⟩ h; have h := Pos.encode_inj h; simp_all)
+
+-- (D67 layer 4) for the placeholder names of `ApplyPhys.bn` (moved here from `InvApplier.lean`)
+deriving instance Inhabited for backend.BNames
 
 /-- **The protocol's physical names** (D22 receiver epochs, S7f, 2026-10-23): those of one
 backend, which `applySnapshot`'s swap replaces: the stored index's mirror `mt`, the read view's
@@ -136,12 +140,25 @@ structure ApplyPhys where
   `retiredInv` for a retired one, the futures' entry for an announced one), moved together at every commit by the
   server's law (`srvHkcLaw`) -/
   hkc : GName
+  /-- (I-L; D67 layer 4, ledger 472857eec67) the backend's names (`futPhys` sets them): the names the apply thread's meta
+  reader (`applyMeta`) and the post-lock hook's lent read are at -/
+  bn : backend.BNames
+  /-- (I-L; D67 layer 4) the backend's table, hook budget and batch limit (`mvcc.KBReal`'s `BT`, `hookMax`, `limit`), which
+  determine its parameters (`ApplyPhys.bP`); set with the names at the open (`(bootBT, 4, lim)` at the boot, the old
+  backend's at a snapshot's swap) -/
+  bp : GMap GoString w64 × Nat × w64
 
 instance ApplyPhys.countable : Pos.Countable ApplyPhys :=
   .ofInjective
-    (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls, π.rk0, π.ck, π.ls, π.q, π.hkc))
-    (by rintro ⟨a, b, c, d, e, f, g, h, i, j, k, l⟩ ⟨a', b', c', d', e', f', g', h', i', j', k', l'⟩ hh;
+    (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls, π.rk0, π.ck, π.ls, π.q, π.hkc,
+      π.bn, π.bp))
+    (by rintro ⟨a, b, c, d, e, f, g, h, i, j, k, l, m, n⟩ ⟨a', b', c', d', e', f', g', h', i', j', k', l', m', n'⟩ hh;
         have hh := Pos.encode_inj hh; simp_all)
+
+/-- (I-L; D67 layer 4, ledger 472857eec67) **The parameters of the physical names' backend** (`mvcc.KBReal.P` at the
+recorded table, hook budget and limit; the location, store name and compaction flag do not enter `KBReal.P`). -/
+def ApplyPhys.bP (π : ApplyPhys) : backend.BParams :=
+  mvcc.KBReal.P ⟨π.bn, π.bp.1, π.bp.2.1, π.bp.2.2, null, π.mt, false⟩
 
 /-- The ghost names of the protocol: the logical ones (`ci`, `st`, `fz`, `cur`, `reg`), fixed for
 the server's life, and the current backend's physical ones (`ph`; D22 receiver epochs, S7f,
@@ -2334,26 +2351,26 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   -- (I-L; D67 step 2) the placeholder's committed hook keys: the protocol's half kept, the other dropped
   imod (ghostVar_alloc (GF := GF) d0) with ⟨%γhkc, Hhkc⟩
   icases (ghostVar_split_half γhkc 1 d0).1 $$ Hhkc with ⟨Hhkc, -⟩
-  ihave Hhkc : hkcP (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys) m0.1 $$ [Hhkc]
+  ihave Hhkc : hkcP (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩ : ApplyPhys) m0.1 $$ [Hhkc]
   · iunfold hkcP; iexists d0; iframe Hhkc; ipureintro; exact hd0
-  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
+  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
   imod (monoListAuthOwn_update (GF := GF) (γ := greg)
-    [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys)] (List.nil_prefix)) $$ Ha0
+    [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩ : ApplyPhys)] (List.nil_prefix)) $$ Ha0
     with ⟨Ha, #Hlb⟩
   imod (mono_list_own_alloc (GF := GF) ([] : List (ApplyPhys × GName))) with ⟨%γfut, Haf, -⟩
-  ihave #Hidx := monoListIdxOwn_get (γ := greg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys) rfl $$ Hlb
+  ihave #Hidx := monoListIdxOwn_get (γ := greg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩ : ApplyPhys) rfl $$ Hlb
   icases (ghostVar_split_half γst 1 (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState)).1 $$ Hst
     with ⟨Hst1, Hst2⟩
   icases (ghostVar_split_half γmt 1 m0.1).1 $$ Hmt with ⟨Hmt1, Hmt2⟩
-  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys)).1 $$ Hcur
+  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩ : ApplyPhys)).1 $$ Hcur
     with ⟨Hcur1, Hcur2⟩
   ihave Hbt' : dghostVar γbt (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half) false $$ [Hbt]
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hbt
   icases dghostVar_split γbt false _ _ $$ Hbt' with ⟨Hbt1, Hbt2⟩
-  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩⟩ : ApplyNames)
+  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩⟩ : ApplyNames)
   -- (d6 §13.10) the caller's link, in its boot part
   ihave HL : consLk (GF := GF)
-      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩⟩ : ApplyNames) Lk
+      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩⟩ : ApplyNames) Lk
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState) $$ [HB Hls]
   · iunfold consLk; ileft; iframe HB; iunfold lsOwn; iframe Hls; ipureintro; rfl
   isplitr
@@ -2362,7 +2379,7 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   · iapply inv_alloc applyN Ms
     inext
     iunfold consInv
-    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys), ([] : List ApplyPhys),
+    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩ : ApplyPhys), ([] : List ApplyPhys),
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState), m0.1, false
     iframe Hcur1 Hir HL
     isplitl [Hk Hst1 Hmt1 Hwr Hfz Hhkc]

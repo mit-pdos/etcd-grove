@@ -161,7 +161,9 @@ theorem applyMetaAt_of_boot (γ : ApplyNames) (γB : backend.BNames) (P : backen
 token for its reads, `RLock` or `RUnlock`. -/
 def applyMeta (γ : ApplyNames) (b : GoInterface) : IProp GF :=
   iprop(∃ (γB : backend.BNames) (P : backend.BParams) (bl : Loc),
-    ⌜γB.opn = γ.ph.bopn ∧ γB.cls = γ.ph.bcls⌝ ∗ applyMetaAt γ γB P bl b)
+    ⌜γB.opn = γ.ph.bopn ∧ γB.cls = γ.ph.bcls ∧
+      -- (I-L; D67 layer 4, ledger 472857eec67) the names and parameters pinned to the physical names' backend
+      γB = γ.ph.bn ∧ P = γ.ph.bP⌝ ∗ applyMetaAt γ γB P bl b)
 
 /-- The open token depends only on its two names. -/
 theorem bOpen_congr (γ1 γ2 : backend.BNames) (q : Qp) (h1 : γ1.opn = γ2.opn)
@@ -180,18 +182,19 @@ theorem applyMeta_share (γ : ApplyNames) (b : GoInterface) (γB' : backend.BNam
   icases Hat with ⟨-, Hslot, -⟩
   iunfold metaSlot at Hslot
   icases Hslot with ⟨-, Ho⟩
-  rw [bOpen_congr γB γB' backend.rdOpen (Hn.1.trans h1) (Hn.2.trans h2)] at *
+  rw [bOpen_congr γB γB' backend.rdOpen (Hn.1.trans h1) (Hn.2.1.trans h2)] at *
   iexact Ho
 
 /-- `applyMetaAt` is an `applyMeta` at names agreeing with the protocol's. -/
 theorem applyMeta_of_at (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc)
-    (b : GoInterface) (h1 : γB.opn = γ.ph.bopn) (h2 : γB.cls = γ.ph.bcls) :
+    (b : GoInterface) (h1 : γB.opn = γ.ph.bopn) (h2 : γB.cls = γ.ph.bcls) (h3 : γB = γ.ph.bn)
+    (h4 : P = γ.ph.bP) :
     applyMetaAt (GF := GF) γ γB P bl b ⊢ applyMeta γ b := by
   iintro Hat
   iunfold applyMeta
   iexists γB, P, bl
   iframe Hat
-  ipureintro; exact ⟨h1, h2⟩
+  ipureintro; exact ⟨h1, h2, h3, h4⟩
 
 /-- The apply thread's backend: its half of `ci.be`, the backend `b`, whose read view is the
 protocol's, with its reader's slot (`applyMeta`; 2026-11-29, the meta-read fix: until then

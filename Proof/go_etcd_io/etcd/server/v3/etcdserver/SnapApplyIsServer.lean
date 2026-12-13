@@ -35,7 +35,7 @@ the epoch's `E'.Pk`; until then the store's names at the restored physical names
 law.) (The mvcc merge, 2026-11-06: in the server's auth mode `on`, `isServerM`, as `lean`'s P6.2.) -/
 theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (π0 : ApplyPhys) (P : backend.BParams)
-    (d' : mvcc.KBReal) (g : GoFunc) (al ast lp cl : Loc) (hP : d'.P = P) (hgnn : g ≠ func.nil)
+    (d' : mvcc.KBReal) (g : GoFunc) (al ast lp cl : Loc) (hP : d'.P = P) (hbP : π0.bP = P) (hgnn : g ≠ func.nil)
     (hcK : ciKeys d'.P) (hhP : storage.hooksParams d'.P) (hmb : d'.P.has mvcc.membersBI) (hk : Loc) :
     isServerM s γ ci TM E ρ γr ∗ srvClusterAddr s ↦□ cl ∗
       isServerCI s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗ hookSpec (snapγ γ π0 d'.γB) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ρ.lw #g ∗
@@ -65,7 +65,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     iframe HbhF Hbh HhkAt HB
     isplitr
     · ipureintro
-      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl, rfl⟩
+      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl, rfl, rfl, hbP⟩
     · iintro !> %D -
       inext
       itrivial

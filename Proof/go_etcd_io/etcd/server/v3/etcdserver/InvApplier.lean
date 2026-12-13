@@ -1370,7 +1370,10 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       -- (claim tie step 4, ledger 2026-12-08) the environment's claim-key ghost the backend's
       E.γck = γ.ph.ck ∧
       -- (G1(a) part 2, ledger 2026-12-08) the environment's open-value keys' flag the backend's
-      E.γok = B.γB.okf⌝ ∗
+      E.γok = B.γB.okf ∧
+      -- (I-L; D67 layer 4, ledger 472857eec67) the physical names' backend is the server's: the apply thread's meta
+      -- reader (`applyMeta`) and the post-lock hook's lent read are at the server's backend's names and parameters
+      γ.ph.bn = B.γB ∧ γ.ph.bP = B.P⌝ ∗
     structFieldRef EtcdServer go!"beHooks" s ↦□ bh ∗
     storage.isBackendHooks bh
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
@@ -1991,8 +1994,7 @@ theorem idClaim_agree_entry (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ
 def srvWTN : Namespace := nroot .@ "srvWT"
 
 -- (S7b) for a later over an existential backend in the budget's invariant
--- (S1) `backend.DBNames` is bbolt's `BoltName`, which derives `Inhabited`
-deriving instance Inhabited for backend.BNames
+-- (S1) `backend.DBNames` is bbolt's `BoltName`, which derives `Inhabited` (`backend.BNames`'s instance: `InvApply.lean`)
 deriving instance Inhabited for backend.BParams
 deriving instance Inhabited for mvcc.KBReal
 
