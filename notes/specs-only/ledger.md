@@ -51076,3 +51076,50 @@ the trivial ones take `openPreR_of_openPre`.
   backend respectively. Prove all link operations for the concrete writer
   and plain server. No stronger model assumption, trusted change or
   change to the final theorem.
+
+### I-F, I-B. RestDBX keeps settled facts after a crash (Data/K1, 2026-12-13)
+The existing `st` guard in `RestDBX` records settlement after the crash. Alongside
+`namesSettled js hs`, keep `lvlOwnP jm hm go!"snap" true` under that guard.
+The live producer `bornROpen_crash` sets `st := False` and needs only the link copy.
+The crash producer `restDBX_crash` sets `st := True` and gets the extra facts from
+`namesOf` at the new generation, using the member link's copy at the same crash cut
+as the other names. The projections `restDB_ofX` and `restDBRP_ofX` then retain
+their settled outputs. No additional client premise or change to the trust boundary.
+
+## I-B, I-F, I-S. Carry the actual open through directory sync (Data/K1, 2026-12-13)
+
+The recovery lemmas already prove the crash side of the born store. Matching the code
+side against `backendRowsB`, `runHB` and `dataBodyB` exposes four mismatches at sync.
+
+* The view `BornPh.ropen` hides the snapshot directory, crash token and cap. The
+  registry allows multiple entries, so a pin there does not identify the open.
+  Index the view by `js γo γc odb`. The last value is the database before open.
+  Only a create can lose the name, so use `dbPendB` at `n = 0 ∧ odb = none`.
+  The crash reader can forget this extra condition. An existing file retains
+  the durable name from rest even if the caller skips directory sync.
+* `backendRowsB` uses `bPathQ` at `srvRowShare` (one half). The running
+  store must retain its original half, leaving the caller its half. The
+  joint crash claims already accept that fraction. Use `CrashLeaves` at
+  the committed bound for the single database name the crash reader reads.
+* The actual `cmtInvKc` records the hook and batch lock predicates. Keep them
+  existential in `runHB`, `runHBAt` and `dataRunB`. The crash reader
+  `bkKc_crash` takes either predicate, since it only opens the invariant.
+* At open each held snapshot record names a pinned physical image related by
+  `eqD`. At receive the new pin is exact. Keep the pin's actual value `V` with
+  `∀ D0, eqD D0 V → eqD D0 D'` for a record `D'` in the running row and
+  recover the result through `snapDirRawM_savedAll_dom`. At open this is
+  transitivity of equality on the model projection, and at receive it is
+  identity. No physical image is replaced. Choose the running ceiling to be
+  the actual floor, which can exceed zero after restart.
+
+The transition in `m1/DataBornSync.lean` will register the run and directory
+handles and preserve the existing token and floor. The update adds no new
+phase, trusted premise, resource cell or generation.
+
+### I-S. The running store's directory registry is the crash reader's handle
+`snapDirRaw_alloc` returns `snapDirKeep` and `snapDirPre` with separately
+hidden names. The one user of `dirHB`, `bornRun_revive`, needs the invariant at
+the crash token's exact names and discards the prefix end. Keep precisely
+that invariant in `dirHB`. Code obtains the full `snapDirInvH`, including the
+prefix end, by `snapDirPre_open`. This preserves the original crash ticket
+without equating the two packages' existential witnesses.
