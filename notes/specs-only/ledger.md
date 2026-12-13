@@ -53422,3 +53422,21 @@ A concurrent receive at another index preserves that entry. The ordinary
 crash reader handles d.ren = none. For a live rename join the same handles
 and use bornRunRen_recover. Empty WAL cases exclude positive live renames.
 No new phase, ghost name, caller premise or trusted statement.
+## 2026-12-13 — T3 non-return: the witness at rest, across repeated crashes (branch `wal-nonret/2026-12-13`; WAL lead 62 under zeldovich-proving-3; RECORD, before the edit; codex-1 #92 7679640474)
+
+- **Spec:** additive lemmas only, no statement changed. `walTornI_crash_keepSy` (`Crash.lean`): `walTornI_crash_keep` with the
+  synced mark as `walSyncedLb dir i n`, `|d.H| ≤ n` (the form `walFilesK` holds) in place of the view's `d.m`.
+  `walTornI_crash_restS` (`CrashS.lean`): the same view in, the whole crash view out: the new generation's
+  `walDiskAtI dir 0 {d with cut := k, …}` (the history unchanged), `walSyncedLb dir 0 |d.H|`, `walNamed dir 0`,
+  `walTornI dir 0`, which are its own premises again (repeated crashes: `walTornI_crash_restS_twice`).
+  `walFilesK_torn_crash` (`InvCrashImage.lean`): torn kept files at rest are the same files (`σ`, `Hs`) at incarnation
+  `0`, torn. New `real/WalTornRest.lean`: `walRestTornAt a i Hs w := walRestRepAt a i Hs w ∗ walTornI a.dir i` (the
+  form `storeR_allocW33At` takes, with the witness at its incarnation), `walRestTornAt_crash` (to `{a with W := W'}`,
+  `0`, the same `Hs`, `w`), `_twice`, and `walRestTornAt_tornRR` (the store's `tornAtR γw a i` and the witness give
+  `tornRR γw`).
+- **Defect:** lead 47 argued, without proof, that the next crash's premise holds again; the lemma took the premise on the
+  view's `d.m`, which a WAL at rest does not state (it holds `walSyncedLb … |Hs|`).
+- **Evidence:** a crash of a WAL synced to its end keeps its whole history (`walImgS` at a mark ≥ `|H|` is `H`), and the new
+  generation's marks are raised (`raiseM`).
+- **Decision:** add; the owner (WAL lead 56's flag in `RestW`/keep) holds `walRestTornAt` and calls `walRestTornAt_crash`
+  in `restTransfer`. Untrusted, premise side; counted open until the store consumes it.

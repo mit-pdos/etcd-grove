@@ -336,6 +336,40 @@ theorem walFilesK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
   show min d.pur (d.H.take j).length = 0
   rw [hpur]; exact Nat.zero_min _
 
+/-- **Torn files at rest cross a crash unchanged, still torn** (T3 non-return, WAL lead 62; I-W): kept files whose
+incarnation `i` met a torn type (`walTornI`) are, after a crash, the same files (the same history `Hs` and contents `σ`:
+a torn WAL is synced to its end, so the crash keeps all of it, `walTornI_crash_restS`) at the new generation's
+incarnation `0`, torn there. The output is the input at the new generation, so the witness crosses any number of crashes
+before a successful `ReadAll`. The crash view is consumed; the old files are given back. -/
+theorem walFilesK_torn_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (id cid : w64) (σ : StorContents)
+    (Hs : WalHist) :
+    letI := a.ext; letI := a.semOk; letI := a.has
+    WalFs.walCrashWal a.W W' ∗ walFilesK a id cid i σ Hs false ∗ WalFs.walTornI (W := a.W) a.dir i ⊢
+      walFilesK a id cid i σ Hs false ∗ walFilesK { a with W := W' } id cid 0 σ Hs false ∗
+        WalFs.walTornI (W := W') a.dir 0 := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, Hf, #Ht⟩
+  unfold walFilesK
+  icases Hf with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  have hl : d.H.length = Hs.length := by
+    have e : walSrvHist d.H = Hs := hf.1.1
+    rw [← e]; simp [walSrvHist]
+  icases WalFs.walTornI_crash_restS a.W W' a.dir i d Hs.length (Nat.le_of_eq hl) $$ Hcs Hd Hsy Hn Ht with
+    ⟨Hd, %k, %hk, Hd', #Hs', #Hn', #Ht'⟩
+  have hk0 : k = 0 := by have := hf.2.2; omega
+  subst hk0
+  iframe Ht'
+  isplitl [Hd]
+  · iexists d; iframe Hd Hn Hsy; ipureintro; exact hf
+  iexists { d with cut := 0, unl := min d.unl d.H.length, pur := min d.pur d.H.length }
+  iframe Hd' Hn'
+  isplitr
+  · rw [← hl]; iexact Hs'
+  ipureintro
+  refine ⟨hf.1, rfl, ?_⟩
+  show min d.pur d.H.length = 0
+  rw [hf.2.2]; exact Nat.zero_min _
+
 /-- **The durable spine of the snapshot directory** (`srvCrashRowsK`'s persistent part, R4 point 1): the spine
 `member/snap` from the data directory's root `jd` to `J`, with the WAL area's root geometry. -/
 def srvSpineRow (dd : GoString) (a : WalA GF) (J : Fs.Ino) : IProp GF :=
