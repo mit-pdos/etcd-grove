@@ -52175,3 +52175,38 @@ snapshot call. There `bornPinD_agree` identifies the floor for the
 bound. Leave `isDataStoreUS`, all later handles, the generic `DataUI`
 and the trusted contracts unchanged. Use the existing lent and held
 directory proofs at the member.
+
+## I-W, I-R, I-S. W02's `hWh`: the fresh keep's crash law at the member is proved; three inputs of `walHandover.spec` are missing (WAL lead 13, 2026-12-13)
+
+- **Parent:** W02's `hWh` (`ImgR.walHandover.spec (member c d bl i a)`, `skel/RealFreshLinked.lean`'s `fresh_of_bootstrap`),
+  WAL lead 11's step 5. Still open: no `.spec`, trusted text or statement of theorem A moves here.
+- **Done (proof only):** `hoExtract` (`m1/WalUHandoverCrash.lean`, lead 11's `hoExtractX` at the real `raftLendInv`) and
+  `X04.freshKeep_walCrash` (`skel/RealFreshLinked.lean`): `ImgR.walCrash` at `member c d bl i a` for the keep built from
+  the lender's arm B (`WK` = rows, `rnDurInvK`, cluster, handed mark, the WLb conversion at `γf`, the lender, `lendRecP`;
+  `tokW` = `γK`, `nodeCrashTok … νk.x`, `preW`), through `walU_freshKeepCrash` and lead 8's `walKeep_crashK_imgBF` over
+  `walKeep_crashKBF.law` (codex-1's, named). Its premises are exactly the three ties: `γn.cl` is the member's,
+  `νk.sd = srvSnapSd γsd γf` at the handover's `γf`, and `∃ cid, h.md = walMetaEnc id cid`.
+- **Defect A (the sd tie; codex-1, #92, "Handover signatures checked against r11"):** `NewServerFreshHandover:544` passes the
+  core `(KS L γw γds γf).Sd` at the same `γf` as the continuation's `R.CodeWF … γf`, but `codeR_lend.law`
+  (`Specs/NewServerFresh.lean:267-275`) takes `sd` arbitrary, and `codeR_lendR` (`FacadeRaft:295-302`) drops the give's
+  `hνk.2.1 : νk.sd = sd`. A local `∃ sd` in arm B loses the tie to `γf`.
+  **Proposed:** `raftLendInv` takes `sd` and arm B records `⌜νk.sd = sd⌝` from `hνk.2.1`; `codeR_lend.law` takes the floor
+  `γf` and a family `Sd : GName → w64 → IProp` and lends at `Sd γf` (the core passes `fun γf => (KS L γw γds γf).Sd`),
+  returning a persistent receipt naming `γf` that `Hho` carries to `walHandover.spec` as an input (the mark `RH` has no
+  `γf` index, so it cannot carry it alone).
+- **Defect B (the WLb conversion):** `□ ∀ j, walLbF γf j -∗ rnCommitLb νk.γc j` needs, for `walLbF`'s boot arm, the boot
+  pin `walBootPin γf w0` with `noRecord w0` (`DataBornFreshUI:180-196`). `walHandover.spec`'s only pin input is
+  `R.PinT L γf = walPinPend γf`, which gives the keep arm (`walPinPend_set`) but says nothing of `w0`. **Proposed:** the
+  handover takes `walBootPin γf w0 ∗ ⌜noRecord w0⌝` (persistent, from `dataHandover`'s output, which already reads
+  `bornPinD`), and a fresh `walLbF_set` variant (`noRecord w0` forces `j = 0`).
+- **Defect C (`CodeWF`, W18):** the member's `CodeWF` is `Stage1.codeWF = codeWFM = walCodeOR` (`skel/ImgRCode.lean`): the
+  restart store `storeInvR` and a half of `walAbsU γw`. On the lender path (ruling (C), lead 11) both halves of `walAbsU γw`
+  went to raft's durability and no `storeInvR` is allocated, so `walCodeOR` cannot be produced at the fresh handover
+  (T1 lead 9's Defect 1 / P1.c′ said the same). The P1 deposit `WalKeepR.walP1_deposit` (`real/WalFreshDeposit.lean`) exists
+  but nothing uses it. **Decision needed (coordinator/codex-1):** P1 (deposit into `storeInvR` at the lend, drop
+  `walCodeOR`'s `walAbsU` half) or re-choose W18 on the fresh path (then `freshSeam.law`'s `Qs`, which reads restart-store
+  facts `sdAtR`, `storeBindR`, `walPinF`, must be produced from it). `Stage1.codeWF` is in theorem A's inputs, so either
+  choice needs a ClosureChk.
+- **Defect D (md tie):** `lendRecP`'s `walLentAt h h.md 0` gives `h.md = walMetaEnc id' cid` at some `id'`; arm B should
+  record `h.md = walMetaEnc id cid` at the member's id from the give (`walAbsU_agree` with the code's
+  `.made (walMetaEnc id cid) [] 0`, `md` in `walHandedK νk γw md`).
