@@ -52938,3 +52938,13 @@ Decision: as above (WAL lead 24).)
 - Decision for the untrusted intermediate contracts only. The server rows and
   fresh success posts are stronger. The handover callback must preserve the
   input indices in the result chosen by its caller. No trusted edit.
+
+### 2026-12-13 — I-B, I-S. Keep the second backend view half inside the running store (#92 W02/W06)
+
+The live rename at directory sync changes both provenance and the database. `dataRepB` owns half of
+`g.γpv`. The other half, returned by `bornROpen_runName`, was discarded at the fresh backend caller.
+Put it inside the running body at the transition from the open backend and remove it from the two
+run transition posts. It stays there through probes, ceiling advances and snapshot takes. Both halves
+are available to `bornInstall_member_done` at directory sync. The crash reader needs only the original
+half. The actual take also retains its persistent `snapSaved` in `bornTaken` for the member receive
+step. Both changes use resources already in the producers and leave the external store laws unchanged.
