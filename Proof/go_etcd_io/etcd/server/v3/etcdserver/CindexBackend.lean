@@ -262,6 +262,12 @@ theorem metaRaftTermOf_of_hkData {P : BParams} (hP : ciKeys P) {S S' : Data}
   unfold metaRaftTermOf
   rw [h3]
 
+/-- (I-CU; W68) The hook keys' raft-term key is the data's (`hkcRt`'s `hkRk` of `hkData`). -/
+theorem hkRk_hkData {P : BParams} (hP : ciKeys P) (S : Data) : hkRk (hkData P S) = metaRaftTermOf S := by
+  unfold hkRk metaRaftTermOf
+  simp only [hkData_lookup, ciKeys_hk_rt hP, ↓reduceIte]
+  rfl
+
 /-! ## A run of the pre-commit hook -/
 
 /-- The batch lock's state `st` after a run of the hook from `st0` has put the index (`ui`),
@@ -433,14 +439,15 @@ def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IP
     -- (keepfix (c), S5) the stored pair is a committed entry (the saving triple's `srvCIPair`)
     (⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
     (⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∨
-     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝)) ∗ Ir ∗
+     -- (I-CU; W68) a tagged key was saved at a non-zero raft term: the history cell is shot
+     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ rsSet π.rs)) ∗ Ir ∗
     -- (I-L, backend-il lead 13) the lock generation's floor at the stored index, a fixed row
     (srvLockQ π.q m.1 ∗ Q m.1))
 
 /-- (keepfix (c)) `metaTMR`'s rows of the stored pair `m` and the raft-term key `r` (persistent). -/
 def metaRkOk (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) : IProp GF :=
   iprop((⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
-    (⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝))
+    (⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ rsSet π.rs))
 
 instance metaRkOk_persistent (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) :
     Persistent (metaRkOk (GF := GF) cl π m r) := by
@@ -491,11 +498,13 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true) :
     srvTermPos (GF := GF) cl -∗ hkOwn γ (hkData P S') -∗ metaCk π P S' -∗ metaRkOk cl π mm r -∗
-      (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) -∗ (Ir ∗ (srvLockQ π.q mm.1 ∗ Q mm.1)) ={⊤}=∗
+      (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) -∗
+      -- (I-CU; W68) `UnsafeSave`'s part of the history cell at the raft term it saved
+      rsP π.rs rtm -∗ (Ir ∗ (srvLockQ π.q mm.1 ∗ Q mm.1)) ={⊤}=∗
         metaTMR cl π γ P Ir Q (metaAfterSave mm k tm) := by
   rw [metaTMR_unfold]
   unfold srvTermPos
-  iintro #Htp Hk Hck #Hr #HP ⟨HIr, HL, HQ⟩
+  iintro #Htp Hk Hck #Hr #HP #Hrs ⟨HIr, HL, HQ⟩
   rw [metaAfterSave_fst]
   by_cases h0 : k = W64 0
   · have hma : metaAfterSave mm k tm = mm := by unfold metaAfterSave; rw [if_pos h0]
@@ -532,15 +541,19 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
       rw [hra]
       obtain ⟨hk1, hmk⟩ := hb h0 hrt
       try iunfold metaRkOk at Hr
-      icases Hr with ⟨-, (%Hr1 | ⟨%rt', %Hr2⟩)⟩
+      icases Hr with ⟨-, (%Hr1 | ⟨%rt', %Hr2, #Hs1⟩)⟩
       · ileft; ipureintro; exact ⟨hk1, Hr1.2⟩
-      · iright; iexists rt'; ipureintro
+      · iright; iexists rt'; iframe Hs1; ipureintro
         rw [← hmk]; exact Hr2
     · have hra : rtAfterSave r k rtm = some (k, rtm) := by
         unfold rtAfterSave; rw [if_neg (fun h => h.elim h0 hrt)]
       rw [hra]
+      iunfold rsP at Hrs
+      icases Hrs with (%H | #Hs)
+      · exact absurd H hrt
       iright
       iexists rtm
+      iframe Hs
       ipureintro; exact ⟨rfl, hrt⟩
 
 /-- A run of the hook from `st0`: the batch lock held at `st` with the client's half of the
@@ -1101,6 +1114,9 @@ theorem ci_hook_backend_runC (hSave : consistentIndex.UnsafeSave.spec (GF := GF)
       [$Hpkg $Hsch $Hact $Ht]
     iframe Hw Hwr
   iintro %tm %rtm #HP #HrsP HTM
+  ihave %hrs := applyRegdF_rs γA $$ HregF
+  ihave #HrsP : rsP (GF := GF) γA.ph.rs rtm $$ [HrsP]
+  · rw [hrs]; iexact HrsP
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
   have hrb : rbData P st'.S = rbData P st.S := Hm'.2.2.2.1.2.2.2.1
@@ -1114,7 +1130,7 @@ theorem ci_hook_backend_runC (hSave : consistentIndex.UnsafeSave.spec (GF := GF)
   · unfold metaCk; rw [claimOfP_congr Hm'.2.2.1]; iexact Hck
   imod (metaTMR_after_save (Ir := Ir) (Q := Q) (hQ := hQ) cl γA.ph γ P mm k tm rtm st'.S (metaRaftTermOf st.S) Hm'.1
       Hm'.2.1 Hb Hmono) $$
-    Htp Hhk Hck Hrk HP' HIr with HTMR
+    Htp Hhk Hck Hrk HP' HrsP HIr with HTMR
   imodintro
   iapply HΦ
   iexists st', ui, ut, ur
@@ -1227,7 +1243,7 @@ theorem batchLockInv_resolve (γA : ApplyNames) (TM : MetaCI → IProp GF) (γ :
   ihave Hbl : batchLockInv γA TM $$ [Hmt HTM Hpend]
   · iunfold batchLockInv; iexists mm; iframe Hmt HTM Hpend HregF Htm
   iunfold applyRegdF at HregF
-  icases HregF with (#Hreg | #Hfut)
+  icases HregF with ⟨(#Hreg | #Hfut), -⟩
   · imodintro; iframe Hreg Hbl Hl Hpay
   iunfold regdOrLink at Hrl
   icases Hrl with (#Hreg | %Hlink)
@@ -1440,6 +1456,9 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   · ipureintro; exact Hmono
   isplitr; · iintro !> %_; iframe Hw Hwr
   iintro %tm %rtm #HP #HrsP HTM
+  ihave %hrs := applyRegdF_rs γA $$ Hreg
+  ihave #HrsP : rsP (GF := GF) γA.ph.rs rtm $$ [HrsP]
+  · rw [hrs]; iexact HrsP
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
   imod (hook_pairP (Rw := Rw) cl γA mm k tm rtm Hge Hmono Lk) $$ Hinv Hrg Hmt HP with ⟨Hmt, #HP', %Hb⟩
@@ -1447,7 +1466,7 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   · unfold metaCk; rw [claimOfP_congr Hm'.2.2.1]; iexact Hck
   imod (metaTMR_after_save (Q := Q) (hQ := hQ) cl γA.ph γ P mm k tm rtm st'.S (metaRaftTermOf st.S) Hm'.1
       Hm'.2.1 Hb Hmono) $$
-    Htp Hhk Hck Hrk HP' HIr with HTMR
+    Htp Hhk Hck Hrk HP' HrsP HIr with HTMR
   imodintro
   iapply HΦ
   iexists st', ui, ut, ur

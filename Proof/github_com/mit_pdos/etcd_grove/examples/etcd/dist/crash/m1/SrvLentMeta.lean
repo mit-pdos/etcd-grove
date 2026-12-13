@@ -317,7 +317,7 @@ theorem obsInX_dsRt_cases (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (γB
   by_cases he : metaIdx S = metaIdx D ∧ metaRaftTermOf S = metaRaftTermOf D
   · ileft; iapply (dsRt_move cl r D S he.1 he.2); iexact HD
   iunfold metaRkOk at Hrk
-  icases Hrk with ⟨-, (%hop | ⟨%rt, %hw⟩)⟩
+  icases Hrk with ⟨-, (%hop | ⟨%rt, %hw, -⟩)⟩
   · exact absurd ⟨hop.1.trans hi.symm, hop.2.trans hr.symm⟩ he
   iright; iexists rt
   isplitr
