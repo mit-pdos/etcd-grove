@@ -26,6 +26,7 @@ Stated interface hypothesis (owners: Data/agy-1 and the hook certificate): the s
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentFloor
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentStartup
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornStage
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CmtUpdOpen
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
@@ -252,10 +253,12 @@ theorem wp_openSeed [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
       WP (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h)) {{ v,
         ∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
           ⌜v = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)⌝ ∗
+          srvFloorLast π0.q D ∗
           newPostKM γ P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) K b D (some i0) (openSeedPr γr k0 π0) Hk ∗
           cmtInvKc γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 (kbStageB c γf γb r) IC Out gic gout γt
             (Hk γ) (openSeedPr γr k0 π0 γ) }} := by
   iintro #Hpkg Hfile #Hzl Hg %Hvoff #Hh #Hst #Hlb Hls HQ Hmk
+  icases srvFloor_open π0.q D π0.m0 hm $$ HQ with ⟨HQ, #HLD⟩
   ihave Hcb := openSeed_fresh c γf γb r IC Out gic gout γt γA π0 P hP W Ir Q K γr k0 Hk D hm hpreD hpre hc0
     $$ Hst Hlb Hls HQ Hmk
   wp_apply (hOB cfg h P D (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) K (openSeedMd c γf γb r IC Out gic gout γt)
@@ -268,7 +271,7 @@ theorem wp_openSeed [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   isplitr; · ipureintro; rfl
   isimp only [openSeedMd, BModeF.at, BMode.tagOf, storage.openOutM] at Hnew Hout
   icases Hout with ⟨#Hci, -, -⟩
-  iframe Hnew Hci
+  iframe Hnew Hci HLD
 
 /-- I-L, I-B. **The seeded row survives `Finalize`'s stage bump** (`1 → 2`, `kbStageB_finalize`, credit-free): over the
 open's commit invariant at `Pr := openSeedPr`, with `bOpen` and `notCrashed`, the update runs inside the running record
@@ -290,6 +293,25 @@ theorem openSeed_finalizeStage (c : DataNU) (γf γb γpf : GName) (r : Option N
       imodintro
       iframe HK Hb Hpf)) $$ Hci Ho Hnc
   iframe Hb Ht
+
+open Classical in
+/-- I-F, I-B, I-L. **The opener's outputs feed codex-1's startup writer** (`startup_create_finalize`, il-commit
+9ebdc318f02): the open's backend names `γB` and the private row it seeded at the opened data (`srvFloorLast π0.q D`,
+`wp_openSeed`'s post, the same family as the commit invariant's `Last`), with the born store's stage at `0`, `dsKBF` on
+the first pair and the `Finalize` token, give the stage at `2`, the payload at the same cap, the gate pin on `γB` and
+`Last` at the data after `Meta`'s commit and `Finalize` (`srvFloorLast π0.q S`: the seeded family, advanced). -/
+theorem openSeed_startup (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (π0 : ApplyPhys) (γB : BNames)
+    (st : BSess) (hD : preCreateB st.S) :
+    let S := (st.create mvcc.metaBI).S
+    srvFloorLast (GF := GF) π0.q st.S ∗ monoNatAuthOwn γb 1 0 ∗ dsKBF c γf r st.S st.S ∗ token γpf ==∗
+      ∃ γc δ : GName, monoNatAuthOwn γb (1 : Qp).half 2 ∗
+        kbStageB c γc γb r st.S S ∗ floorRowB γf γc ∗ bootOpened γb ∗
+        preFinB γpf γb 2 ∗ srvFloorLast π0.q S ∗ gatePin δ γB γb ∗
+        □ (∀ D : Data, batchGate δ γB D) := by
+  intro S
+  iintro ⟨#HL, Ha, HK, Ht⟩
+  iapply (startup_create_finalize c γf γb γpf r γB π0.q st hD)
+  iframe Ha HK Ht HL
 
 end seed
 
