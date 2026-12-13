@@ -44979,3 +44979,17 @@ Follows G4. No `SpecPlan/` counterpart.
 - **Polarity:** untrusted; every definition moved (`histRecR`, `walRepRS`, `storeRaftR`, `storeCoreR`, `storeInvR`,
   the new `storeOwnerR`) is realization-side, outside theorem A's closure (ClosureChk18). No axiom, `sorry` or trusted
   text moves.
+
+### 2026-12-12 — v6 §2.2 step 4, shared handle and closed readings (I-W, I-R, I-CU)
+
+- Follow 45cb1bc848c. Bind the actual handle once in the open owner's predicate alongside its synced
+  lower bound. The phase predicate records the pin and metadata. The pin alone does not determine all
+  fields of a WalH. The code also receives the owner persistently at the handle commit.
+- Record that a completed handoff requires a handle pin. Closed operations can then recover both
+  history halves without a handoff token. Factor the closed rows through a common opening and closing
+  lemma. The drop updates the history at the original mark, even if the phase label changes with no
+  pending record. Synchronization before handoff must open the owner with the client's history half.
+  At the handle a pre-registration crash takes its surviving cut through the owner's access law,
+  with the same handle as the synced bound. After handoff use the allocation receipt.
+- These choices are untrusted realization definitions and helper proofs. No trusted statement, model
+  input or theorem A premise moves. Existing consumers of the internal representation move together.
