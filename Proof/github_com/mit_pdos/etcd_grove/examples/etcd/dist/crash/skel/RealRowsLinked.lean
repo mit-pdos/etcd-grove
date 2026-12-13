@@ -94,9 +94,12 @@ def parts (a : Inputs) : ImgR.Parts etcdDistGF :=
     FD := FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
     PreD := PreDB }
 
-/-- I-M. The integrated member facade on `DataBorn` + `RestDBw`. -/
+/-- I-M, I-W. DataBorn and the WAL share the member identity. A saved cut
+retains the member ID in its bytes and a commit covering the bootstrap prefix. -/
 def member (a : Inputs) : ImgR etcdDistGF :=
-  ImgR.ofParts (parts c d bl i a) c d bl i
+  { ImgR.ofParts (parts c d bl i a) c d bl i with
+    RestW := fun L w => let Q := parts c d bl i a; iprop(Q.RestW L w ∗
+      ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) w⌝) }
 
 variable (a : Inputs)
 theorem initialDirectory :
@@ -183,8 +186,8 @@ theorem specs (h : StoreLaws (member c d bl i a)) : (member c d bl i a).Specs wh
     (codeW c d bl i) (extra c d bl i a).CodeD a.codeWF a.codeDF (builtRE a.seams) a.lb (fun _ => walBootPin)
 
 variable [π : NetProtoGS]
-/-- I-F. Reuse the fresh proofs only at fresh outputs. Forget their empty-history evidence
-and inject the newly allocated directory into the full data representation. -/
+/-- I-F, I-W. A fresh start and its early crashes leave no saved cut, so
+the saved WAL condition holds immediately at every resulting directory. -/
 theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (h : StoreLaws (member c d bl i a)) : FreshSpecs (member c d bl i a) c d bl i where
   rowsP := facade_rowsP (parts c d bl i a) c d bl i
@@ -203,6 +206,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     imod hf $$ Hs Hf with ⟨H1, H2, ⟨-, Hw⟩, Hd, H3, H4⟩
     imodintro
     iframe H1 H2 Hw Hd H3 H4
+    ipureintro; intro _ he; contradiction
   ifFirst := skelK_ifFirst (memberClD c d bl).γ.cl
   protoOut := facade_protoOut (parts c d bl i a) c d bl i
   protoIn := facade_protoIn (parts c d bl i a) c d bl i
@@ -256,7 +260,10 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
         with ⟨%w', %d', %hp, Hwr, Hdr⟩
     imodintro
     iexists w', d'
-    iframe Hwr Hdr
+    ihave Hsave : ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) w'⌝ $$ []
+    · ipureintro
+      rcases hp.2.2 with rfl | ⟨md, rfl⟩ <;> intro _ he <;> contradiction
+    iframe Hwr Hdr Hsave
     ipureintro
     exact ⟨hp.1, hp.2.1⟩
   crashR := by
@@ -290,7 +297,9 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     · iExactEq HC; simp only [memberDataNU]
     imodintro
     iexists md, d', C'
-    iframe Hwr Hdr
+    ihave Hsave : ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) (.made md [] 0)⌝ $$ []
+    · ipureintro; intro _ he; contradiction
+    iframe Hwr Hdr Hsave
     isplitl [HC']
     · iExactEq HC'; simp only [memberDataNU]
     ipureintro
@@ -330,7 +339,9 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     · iExactEq Hcl; simp only [memberDataNU]
     imodintro
     iexists md, d', C'
-    iframe Hwr Hdr
+    ihave Hsave : ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) (.made md [] 0)⌝ $$ []
+    · ipureintro; intro _ he; contradiction
+    iframe Hwr Hdr Hsave
     isplitl [HC']
     · iExactEq HC'; simp only [memberDataNU]
     isplitr
@@ -350,8 +361,11 @@ theorem alloc (Hd : d.WellFormed) :
         dataAbsU γd (1 : Qp).half dd ∗ (R.FD L).isDataStoreU γd ∗ (R.FD L).dataInvU γd ∗
         R.PreW L γw ∗ R.PreD L γd ∗ R.U L γw ∗ (R.FD L).preFinU γd) := by
   intro R L w dd E _ C hU
-  exact allocB_stores_pinned c d bl i (image c d bl) sameImage
-    ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ Hd L w dd E C hU
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+  dsimp only [R, member, ImgR.ofParts, parts, memberParts, skelK]
+  iintro Hcl ⟨Hw, -⟩ Hd0
+  iapply allocB_stores_pinned c d bl i (image c d bl) sameImage
+    ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ Hd L w dd E C hU $$ Hcl Hw Hd0
 
 /-- I-B, I-S, I-W. D29 (hole #7): `ImgR.Specs.dataOpen` on `DataBorn` + `RestDBw` at the actual member
 (with `a.lb` equal to `walLbF walOf`, as W24 chooses). -/
@@ -529,7 +543,7 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
   have hdf : Fs.DirFits (memberDataNU c d bl i).dd := dirFits_memberDataDir _ hname
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   simp only [member, ImgR.ofParts, parts, memberParts, WalU.RestW]
-  iintro Hw Hd #Hcr Hrest Hic #Hos
+  iintro ⟨Hw, Hsaved⟩ Hd #Hcr Hrest Hic #Hos
   ihave Hrest := (show Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩))
       [] false V' ⊢ Fs.crashRest Qc (Fs.gooseOsGS (L := atCtx (atCtx L)))
       (Fs.gooseOsGS (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩)) [] false V' from .rfl) $$ Hrest
@@ -567,7 +581,7 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
         dataInU (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ Qc R0 (memberDataNU c d bl i).dd V' from .rfl)
     iexact Hin
   imodintro
-  iframe Hwr
+  iframe Hwr Hsaved
   iexact Hd'
 
 /-- I-M. The fully assembled six fields. The walk and canonical Start are consumed

@@ -175,11 +175,7 @@ theorem srvCfgView_nil_normal1 (γs : ServerRaftNames) (k0 : Nat) (n : NodeH) (X
   iframe Hc
   ipureintro
   rw [List.nil_append] at Hok ⊢
-  refine ⟨srvCfgOk_snoc_noConf Hok.1 _ ?_, srvCfgOkN_snoc_normal Hok.2 _ hm⟩
-  unfold LogEntry.isConfChange
-  simp only [EntryModel.toLE, hm]
-  intro h
-  rcases h with h | h <;> simp at h
+  exact ⟨Hok.1, srvCfgOkN_snoc_normal Hok.2 _ hm⟩
 
 /-- (D43 M3; R2d'a A6) Normal entries keep a view over any log. -/
 theorem srvCfgView_nil_normal (γs : ServerRaftNames) (k0 : Nat) (n : NodeH) (d : List EntryModel)

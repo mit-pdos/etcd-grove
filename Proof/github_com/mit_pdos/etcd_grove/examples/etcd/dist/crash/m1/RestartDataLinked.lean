@@ -78,6 +78,40 @@ theorem restart_snapDir (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (r : GN
     (config.snapDirOf cfg.DataDir') (image c d bl L) (fun γs => c.γ.snapLoc (memberIdD d i) = some γs)
     (congrArg config.snapDirOf hc.1.symm) rfl hloc
 
+/-- I-F. On the first probe the store gives its handle back on either
+outcome. On success the walk passes it into the member probe, whose own
+success certifies the member path. Both errors end the walk. -/
+theorem restart_touch (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
+    (M : GName → GName → IProp etcdDistGF) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let R := member c d bl i (pinInputs a)
+    (∀ (γd γf : GName),
+      {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+          R.CodeD (atCtx L) γd γf }}
+        (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+          (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+      {{ (err : GoInterface), RET #err;
+          (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ (⌜err = GoInterface.nil⌝ ∗ M γd γf) }}) →
+    dataR.touchDir.spec R cfg M := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  dsimp only
+  intro hM γd γf sel
+  cases sel with
+  | member => exact hM γd γf
+  | data =>
+    simp only [DataDirSel.path, DataDirSel.ready]
+    iintro %Φ H HΦ
+    wp_apply (restart_touchData c d bl i a L cfg hc γd γf) $$ [H] as %err ⟨HD, Herr⟩
+    · iexact H
+    iapply HΦ
+    icases Herr with (Herr | %he)
+    · ileft; iexact Herr
+    iright; isplitr
+    · ipureintro; exact he
+    iExactEq HD; rfl
+
 end X04
 end member
 end Perennial.EtcdGrove.etcd_dist.Skel

@@ -146,73 +146,81 @@ def srvCCPre (r : ConfRule) (l : List LogEntry) (v : ConfigView)
   ∃ o', r (l.take k) v.membership e = some o' ∧ Membership.applyChange o' v.membership = some m' ∧
     Membership.applyChange o v.membership = some m' ∧ m'.autoLeave = false
 
-/-- The pure part of the view: after the log `D`, the configuration index within it, the
-membership a simple one of voters `W` of `V`, each voter of `V` out of `W` removed by a `RemoveNode`
-of `D`, `W` within raft's bounds. (2026-11-24, raft's option D: until then the index past every conf
-entry of `D`, `NoConfChangeIn`, which a restart's replay window breaks: the backend's conf entries
-between raft's configuration point and the consistent index are skipped, not applied to raft.)
-(2026-12-04, apply-viewrow) **The view's membership row**: `v.membership = Membership.simple V`,
-stored (until then derived at each use from `nodeConfig_confAt`, `srv_confAt_simple` and
-`confAt_agree`), so that a boot-pending view (raft-bootpend: `nodeConfig` ties only `confView`) is
-refuted by the row (`bootPend_ne_full`) and not by `confAt`. (The `∃ W` part is the
-dynamic mode's, now `W = V` by the row.) -/
-def srvCfgOk (V : GSet w64) (D : List EntryModel) (v : ConfigView) : Prop :=
-  v.applied ≤ D.length ∧ v.membership = Membership.simple V ∧
-  ∃ W : GSet w64, v.membership = Membership.simple W ∧ (∀ x, x ∈ W → x ∈ V) ∧
-    (∀ x, x ∈ V → x ∉ W → RemovedIn D x) ∧ W64 0 ∉ W ∧ GMap.size W < 2 ^ 62
+/-- (invariant **I-N**; member-start lead 24a, 2026-12-13) **The voters' bounds**: no voter `0`, fewer than `2 ^ 62` of
+them. Constant; what the node's view row keeps of the old `srvCfgOk` (the view's membership the voters, false at a
+restart inside the bootstrap batch: raft's boot-pending view), which `simple_bootStep` takes to keep the applied
+members' membership valid and a new member's id non-zero. -/
+def srvCfgBnd (V : GSet w64) : Prop :=
+  W64 0 ∉ V ∧ GMap.size V < 2 ^ 62
 
-/-- The view at the start: nothing handed out, the voters' membership. -/
-theorem srvCfgOk_nil (V : GSet w64) (h0 : W64 0 ∉ V) (hs : GMap.size V < 2 ^ 62) :
-    srvCfgOk V [] ⟨0, Membership.simple V⟩ :=
-  ⟨Nat.le_refl _, rfl,
-    ⟨V, rfl, fun _ h => h, fun _ h1 h2 => absurd h1 h2, h0, hs⟩⟩
-
-/-- An entry that is no conf entry keeps the view. -/
-theorem srvCfgOk_snoc_noConf {V : GSet w64} {D : List EntryModel} {v : ConfigView}
-    (h : srvCfgOk V D v) (m : EntryModel) (_hm : ¬ m.toLE.isConfChange) :
-    srvCfgOk V (D ++ [m]) v := by
-  obtain ⟨h1, hrow, ⟨W, h3, h3a, h3b, h3c⟩⟩ := h
-  exact ⟨by simp; omega, hrow, ⟨W, h3, h3a, fun x hx hw => RemovedIn_snoc (h3b x hx hw) m, h3c⟩⟩
-
-/-- (2026-10-30, the repair; D3) **A conf entry of the server's, applied, in a static cluster**: the
-entry `m` after `D` (consecutive from index `1`, no `RemoveNode` in it), a `ConfChange` whose bytes
-decode to an `AddNode` of a voter (`ccApplyOk`), meets the node API's premise for the change etcd
-hands raft (`ccRaftEff`: the change or it at the node `0`), which keeps the view's membership. -/
-theorem srvCfgOk_ccS {V : GSet w64} {D : List EntryModel} {v : ConfigView}
-    (h : srvCfgOk V D v) (c0 : w64) (boot : List EntryM) (m : EntryModel) (rest : List EntryModel)
-    (cm : ConfChangeM) (Hty : m.typ = W32 1) (Hdec : ccDecodeV1 m.data = some cm)
-    (Hnr : ∀ x, ¬ RemovedIn D x) (Hcm : ccApplyOk V cm)
-    (Hwi : withIdx (D.map EntryModel.toLE) = D) :
-    ∃ m' : Membership,
-      srvCCPre (srvRule c0 boot) ((D ++ m :: rest).map EntryModel.toLE) v
-        (.v1 (membership.ccRaftEff (restModel c0 boot D).bk cm)) D.length m.toLE m' ∧
-      srvCfgOk V (D ++ [m]) ⟨D.length + 1, m'⟩ := by
-  obtain ⟨h1, hrow, ⟨W, hcfg, hWV, hrem, hW0, hsz⟩⟩ := h
-  have hVW : ∀ x, x ∈ V → x ∈ W := fun x hx =>
-    Classical.byContradiction fun hn => Hnr x (hrem x hx hn)
+/-- (I-N; member-start lead 24a, 2026-12-13) **A conf entry at position `n` on the applied members' membership**
+(`srvMemIds_rlog`'s closed form, `W = vs.take (max k0 n)`): the change etcd hands raft (`ccRaftEff` on the buckets
+`bk`), an `AddNode` of a voter (`ccApplyOk`), moves `simple W` to `simple (vs.take (max k0 (n + 1)))`. Inside the
+batch, at a boot position (`vs[n]`, validated: handed as it is), the next boot voter, added when new (`k0 ≤ n`, a
+restart's recovered prefix, `k0 = 0` included) or already a member (`n < k0`); past the batch the voters, kept. -/
+theorem simple_bootStep (vs : List w64) (k0 n : Nat) (bk : GMap GoString backend.BktData) (cm : ConfChangeM)
+    (Hcm : ccApplyOk (GMap.listToSet vs) cm) (Hbnd : srvCfgBnd (GMap.listToSet vs))
+    (Hnext : ∀ x, vs[n]? = some x → cm.nodeId = x ∧ membership.ccValidOn bk cm = true) :
+    Membership.applyChange (.v1 (membership.ccRaftEff bk cm))
+        (Membership.simple (GMap.listToSet (vs.take (max k0 n)))) =
+      some (Membership.simple (GMap.listToSet (vs.take (max k0 (n + 1))))) := by
   obtain ⟨hct, hcin, -⟩ := Hcm
-  have hne : W ≠ ∅ := fun he => by
-    have := hVW _ hcin; rw [he] at this; exact GMap.not_elem_of_empty _ this
-  have hval : (Membership.simple W).Valid := Membership.simple_valid W hne hW0 hsz
-  generalize heff : membership.ccRaftEff (restModel c0 boot D).bk cm = eff
-  have hs : Membership.applyChange (.v1 eff) (Membership.simple W) = some (Membership.simple W) := by
-    rw [← heff]; unfold membership.ccRaftEff; split
-    · exact Membership.applyChange_addVoter W cm hct (hVW _ hcin) hval
-    · exact Membership.applyChange_nodeZero W _ rfl hval
-  rw [← hcfg] at hs
-  have hk : ((D ++ m :: rest).map EntryModel.toLE)[D.length]? = some m.toLE := by
-    rw [List.map_append, List.getElem?_append_right (by simp), List.length_map, Nat.sub_self]; rfl
-  have htake : ((D ++ m :: rest).map EntryModel.toLE).take D.length = D.map EntryModel.toLE := by
-    rw [List.map_append, List.take_left' (by simp)]
-  have hdec : srvRule c0 boot (((D ++ m :: rest).map EntryModel.toLE).take D.length)
-      v.membership m.toLE = some (.v1 eff) := by
-    rw [htake]
-    unfold srvRule
-    simp only [EntryModel.toLE, Hty, ↓reduceIte, Hdec, Option.map_some, Hwi, heff]
-  refine ⟨v.membership, ⟨h1, hk, .inl Hty, ⟨_, hdec, hs, hs, by rw [hcfg]; rfl⟩⟩, ?_⟩
-  refine ⟨by simp, hrow,
-    ⟨W, hcfg, hWV, fun x hx hw => absurd (hVW x hx) hw, hW0, hsz⟩⟩
-
+  obtain ⟨h0, hsz⟩ := Hbnd
+  have hsubT : ∀ j, (GMap.listToSet (vs.take j) : GSet w64) ⊆ GMap.listToSet vs := fun j =>
+    (GMap.elem_of_subseteq _ _).2 fun x hx => by
+      rw [GMap.elem_of_list_to_set] at hx ⊢; exact List.mem_of_mem_take hx
+  have hvalid : ∀ S : GSet w64, S ⊆ GMap.listToSet vs → cm.nodeId ∈ S → (Membership.simple S).Valid :=
+    fun S hS hin => Membership.simple_valid _ (fun he => by rw [he] at hin; exact GMap.not_elem_of_empty _ hin)
+      (fun h => h0 ((GMap.elem_of_subseteq _ _).1 hS _ h))
+      (Nat.lt_of_le_of_lt (GMap.subseteq_size hS) hsz)
+  cases hn : vs[n]? with
+  | none =>
+    have hle : vs.length ≤ n := List.getElem?_eq_none_iff.1 hn
+    rw [List.take_of_length_le (by omega : vs.length ≤ max k0 n),
+      List.take_of_length_le (by omega : vs.length ≤ max k0 (n + 1))]
+    have hv := hvalid _ ((GMap.elem_of_subseteq _ _).2 fun _ h => h) hcin
+    unfold membership.ccRaftEff
+    split
+    · exact Membership.applyChange_addVoter _ cm hct hcin hv
+    · exact Membership.applyChange_nodeZero _ _ rfl hv
+  | some y =>
+    obtain ⟨hid, hval⟩ := Hnext y hn
+    have heff : membership.ccRaftEff bk cm = cm := by unfold membership.ccRaftEff; rw [if_pos hval]
+    rw [heff]
+    have hlt : n < vs.length := (List.getElem?_eq_some_iff.1 hn).1
+    have hmemI : ∀ (W : GSet w64) (x : w64),
+        x ∈ (<[cm.nodeId := ()]> W : GSet w64) ↔ x = cm.nodeId ∨ x ∈ W :=
+      fun W x => GMap.elem_of_insert_set x cm.nodeId W
+    have hW' : (GMap.listToSet (vs.take (max k0 (n + 1))) : GSet w64) =
+        <[cm.nodeId := ()]> (GMap.listToSet (vs.take (max k0 n))) := by
+      apply GMap.set_eq; intro x
+      rw [hmemI, GMap.elem_of_list_to_set, GMap.elem_of_list_to_set]
+      by_cases hk : n < k0
+      · rw [Nat.max_eq_left (by omega : n + 1 ≤ k0), Nat.max_eq_left (by omega : n ≤ k0)]
+        refine ⟨Or.inr, ?_⟩
+        rintro (rfl | h)
+        · rw [hid]
+          have : (vs.take k0)[n]? = some y := by rw [List.getElem?_take_of_lt hk]; exact hn
+          exact List.mem_of_getElem? this
+        · exact h
+      · rw [Nat.max_eq_right (by omega : k0 ≤ n + 1), Nat.max_eq_right (by omega : k0 ≤ n),
+          List.take_add_one, hn, List.mem_append, hid]
+        simp only [Option.toList_some, List.mem_singleton]
+        exact ⟨fun h => h.elim Or.inr Or.inl, fun h => h.elim Or.inr Or.inl⟩
+    rw [hW']
+    by_cases hin : cm.nodeId ∈ (GMap.listToSet (vs.take (max k0 n)) : GSet w64)
+    · have heq : (<[cm.nodeId := ()]> (GMap.listToSet (vs.take (max k0 n))) : GSet w64) =
+          GMap.listToSet (vs.take (max k0 n)) :=
+        GMap.set_eq fun x => by rw [hmemI]; exact ⟨fun h => h.elim (fun e => e ▸ hin) id, Or.inr⟩
+      rw [heq]
+      exact Membership.applyChange_addVoter _ cm hct hin (hvalid _ (hsubT _) hin)
+    · have hsub : (<[cm.nodeId := ()]> (GMap.listToSet (vs.take (max k0 n))) : GSet w64) ⊆ GMap.listToSet vs :=
+        (GMap.elem_of_subseteq _ _).2 fun x hx => by
+          rcases (hmemI _ x).1 hx with rfl | h
+          · exact hcin
+          · exact (GMap.elem_of_subseteq _ _).1 (hsubT _) x h
+      exact Membership.applyChange_addNew _ cm hct (fun h => h0 (h ▸ hcin))
+        (Nat.lt_of_le_of_lt (GMap.subseteq_size hsub) hsz)
 end pure
 
 section memIds
@@ -418,13 +426,14 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The driver's view after the committed log `pre ++ L`** (see the file
-header): the node API's `nodeConfig` of the node `n` with `srvCfgOk` at the cluster's voters; (I-N, member-start
-lead 13, 2026-12-12, staged beside it until the old row goes) the membership row `srvCfgOkN` at the applied
-members' ids from the generation's `k0` boot members. -/
+header): the node API's `nodeConfig` of the node `n`, the voters' bounds (`srvCfgBnd`) and (I-N, member-start lead 13,
+2026-12-12) the membership row `srvCfgOkN` at the applied members' ids from the generation's `k0` boot members, one
+row in every phase (member-start lead 24a, 2026-12-13: until then also `srvCfgOk`, the view at the voters, false at a
+restart inside the bootstrap batch). -/
 def srvCfgView (γs : ServerRaftNames) (k0 : Nat) (n : NodeH) (pre L : List EntryModel) : IProp GF :=
   letI := srvStor (GF := GF) γs.raft
   iprop(∃ v : ConfigView, nodeConfig n γs.raft.cl srvClusterN v ∗
-    ⌜srvCfgOk γs.raft.cfg (pre ++ L) v ∧ srvCfgOkN (W64 0) γs.raft.boot k0 (pre ++ L) v⌝)
+    ⌜srvCfgBnd γs.raft.cfg ∧ srvCfgOkN (W64 0) γs.raft.boot k0 (pre ++ L) v⌝)
 
 /-- **The node API's `ApplyConfChange`, as the server calls it** (persistent; `node.ApplyConfChange.spec`
 of the node `n`; 2026-10-30, the repair: raft's one mode, the decision the cluster's rule's,
@@ -558,11 +567,7 @@ theorem dvView_normal (γs : ServerRaftNames) (k0 : Nat) (dv : Option NodeH) (L 
     iframe Hc
     ipureintro
     rw [← List.append_assoc]
-    refine ⟨srvCfgOk_snoc_noConf Hok.1 _ ?_, srvCfgOkN_snoc_normal Hok.2 _ hm⟩
-    unfold LogEntry.isConfChange
-    simp only [EntryModel.toLE, hm]
-    intro h
-    rcases h with h | h <;> simp at h
+    exact ⟨Hok.1, srvCfgOkN_snoc_normal Hok.2 _ hm⟩
 
 /-- (I-N; member-start lead 13) **The law `srvMemIds_cfg_inv`** (`ApplyRDefs.lean`, proved there as
 `srvMemIds_cfg_law_holds`), stated here for the proofs that take it as a hypothesis (`raftNode.start`: its import cone
@@ -612,8 +617,10 @@ theorem dvView_cc (s : Loc) (γs : ServerRaftNames) (k0 : Nat) (dv : Option Node
     (Hty : m.typ = W32 1) (Hdec : ccDecodeV1 m.data = some cm)
     (Hdyn : ∀ n, dv = some n → ccApplyOkR γs.raft cm ∧ lid ∈ γs.raft.cfg ∧
       withIdx ((γs.pre ++ L).map EntryModel.toLE) = γs.pre ++ L ∧
-      (∀ x, ¬ RemovedIn (γs.pre ++ L) x) ∧
-      (∀ x ∈ γs.raft.vs.take (γs.pre ++ L).length, x ∈ srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L)) ∧
+      srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L) =
+        GMap.listToSet (γs.raft.vs.take (max k0 (γs.pre ++ L).length)) ∧
+      srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m])) =
+        GMap.listToSet (γs.raft.vs.take (max k0 (γs.pre ++ (L ++ [m])).length)) ∧
       (∀ x, γs.raft.vs[(γs.pre ++ L).length]? = some x →
         cm.nodeId = x ∧ membership.ccValidOn (restModel kc0 γs.raft.boot (γs.pre ++ L)).bk cm = true)) :
     dvView (GF := GF) γs k0 dv L ∗ dvRes s γs dv (L ++ m :: rest) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) γs.raft; nodeRunning n γs.raft.cl srvClusterN (1 : Qp).half)) ⊢
@@ -640,20 +647,29 @@ theorem dvView_cc (s : Loc) (γs : ServerRaftNames) (k0 : Nat) (dv : Option Node
     itrivial
   · unfold srvCfgView
     iintro ⟨⟨%v, Hc, %Hok⟩, ⟨#Hn, #Hd⟩, Hrun⟩
-    obtain ⟨Hcm, -, Hwi, Hnr, Hcov, Hnext⟩ := Hdyn n rfl
+    obtain ⟨Hbnd, Hrow⟩ := Hok
+    obtain ⟨Hcm, -, Hwi, HW, HW', Hnext⟩ := Hdyn n rfl
     have hlog : srvLE γs (L ++ m :: rest) = ((γs.pre ++ L) ++ m :: rest).map EntryModel.toLE := by
       simp [srvLE]
-    obtain ⟨m', Hpre, Hpost⟩ := srvCfgOk_ccS Hok.1 kc0 γs.raft.boot m rest cm Hty Hdec Hnr Hcm Hwi
-    -- (I-N) the new row: both rows give the voters the applied members' ids, so the entry (an `AddNode` of a
-    -- voter, `ccApplyOk`) keeps them
-    have hV : γs.raft.cfg = srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L) := by
-      have h := congrArg Membership.voters (Hok.1.2.1.symm.trans Hok.2.2)
-      simpa [Membership.simple] using h
-    have hids : srvMemIds (W64 0) γs.raft.boot k0 ((γs.pre ++ L) ++ [m]) =
-        srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L) :=
-      have hca : ccApplyOk γs.raft.cfg cm := Hcm
-      srvMemIds_snoc_ccIn _ _ _ _ m cm (by rw [Hty]; decide) Hdec hca.1 (hV ▸ hca.2.1)
-    iexists v, m'
+    have hlen : (γs.pre ++ (L ++ [m])).length = (γs.pre ++ L).length + 1 := by simp; omega
+    rw [hlen] at HW'
+    generalize heff : membership.ccRaftEff (restModel kc0 γs.raft.boot (γs.pre ++ L)).bk cm = eff
+    -- (I-N; member-start lead 24a) the view's membership, the applied members', moved by the change to theirs after
+    -- the entry: a new member inside the batch added, a member or a voter past it kept (`simple_bootStep`)
+    have hs : Membership.applyChange (.v1 eff) v.membership =
+        some (Membership.simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m])))) := by
+      rw [Hrow.2, HW, HW', ← heff]
+      exact simple_bootStep γs.raft.vs k0 (γs.pre ++ L).length _ cm Hcm Hbnd Hnext
+    have hk : ((γs.pre ++ L ++ m :: rest).map EntryModel.toLE)[(γs.pre ++ L).length]? = some m.toLE := by
+      rw [List.map_append, List.getElem?_append_right (by simp), List.length_map, Nat.sub_self]; rfl
+    have hcc : m.toLE.isConfChange := .inl Hty
+    have hsub : srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m])) ⊆ γs.raft.cfg := by
+      rw [HW']
+      refine (GMap.elem_of_subseteq _ _).2 fun x hx => ?_
+      unfold SrvRaft.cfg
+      rw [GMap.elem_of_list_to_set] at hx ⊢
+      exact List.mem_of_mem_take hx
+    iexists v, Membership.simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m])))
     dsimp only
     iframe Hn Hc Hrun
     isplitr
@@ -663,29 +679,28 @@ theorem dvView_cc (s : Loc) (γs : ServerRaftNames) (k0 : Nat) (dv : Option Node
       intro n' h
       cases h
       rw [hlog]
-      refine ⟨Hpre, ⟨fun M => srvRule_cc_at kc0 γs.raft.boot (γs.pre ++ L) m rest cm Hty Hdec Hwi M,
-        fun x hx => ?_, fun x hx => ?_⟩, ?_⟩
-      · -- (I-N) the view's membership the applied members' (`srvCfgOkN`), which hold the first voters
-        rw [Hok.2.2]
-        simpa [Membership.simple] using Hcov x hx
+      refine ⟨⟨Hrow.1, hk, hcc, ⟨.v1 eff, ?_, hs, hs, rfl⟩⟩,
+        ⟨fun M => ?_, fun x hx => ?_, fun x hx => ?_⟩, rfl, hsub⟩
+      · rw [srvRule_cc_at kc0 γs.raft.boot (γs.pre ++ L) m rest cm Hty Hdec Hwi, heff]
+      · rw [srvRule_cc_at kc0 γs.raft.boot (γs.pre ++ L) m rest cm Hty Hdec Hwi, heff]
+      · -- (I-N) the view's membership the applied members', which hold the first voters
+        rw [Hrow.2, HW]
+        show x ∈ GMap.listToSet _
+        rw [GMap.elem_of_list_to_set]
+        exact (List.take_prefix_take_left (Nat.le_max_right _ _)).subset hx
       · -- (I-N) at a bootstrap position the entry's change validates: handed raft as it is
         obtain ⟨hid, hval⟩ := Hnext x hx
+        rw [← heff]
         unfold membership.ccRaftEff
         rw [if_pos hval]
         exact ⟨(Hcm : ccApplyOk _ cm).1, hid⟩
-      · -- (I-N; member-start lead 15) `m'`, the voters', is the applied members' after the entry
-        rw [← List.append_assoc, hids, ← hV]
-        exact ⟨Hpost.2.1, (GMap.elem_of_subseteq _ _).2 fun _ h => h⟩
     iintro ⟨Hc', Hrun'⟩
     iframe Hrun'
-    iexists ⟨(γs.pre ++ L).length + 1, m'⟩
+    iexists ⟨(γs.pre ++ L).length + 1, _⟩
     iframe Hc'
     ipureintro
+    refine ⟨Hbnd, by simp; omega, ?_⟩
     rw [← List.append_assoc]
-    refine ⟨Hpost, by simp <;> omega, ?_⟩
-    show m' = _
-    rw [hids, ← hV]
-    exact Hpost.2.1
 
 end apply
 

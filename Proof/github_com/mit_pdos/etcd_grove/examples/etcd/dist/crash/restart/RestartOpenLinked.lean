@@ -56,14 +56,16 @@ theorem restart_wal_open
       srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked
       wp_unmarshalWALMetadata bootstrap.walHandleStepK.law_holds (memberWalLoc (memberNameD d i))
       (memberClD c d bl).γ.cl (memberIdD d i) sd cfg hc.2.symm γw sp dq so hnf)
-    $$ [Hsnap Hc] as %w %hp %esl %sp' %mp ⟨%hsp, Hsnap, HW, Hrd⟩
+    $$ [Hsnap Hc] as %w %hp %esl %sp' %mp ⟨%hsp, Hsnap, %md, HW, Hrd⟩
   · iframe Hzap Hsnap Hor
     iunfold walCodeR
     iexact Hc
   iapply HΦ
-  iframe Hsnap Hrd
+  iframe Hsnap
   isplitr
   · ipureintro; exact hsp
+  iexists md
+  iframe Hrd
   iexists γf, g, γb, xc, Hs, S
   iframe Hsd Hbind Hconvert Hhist Hnz Himg Hpend HW
 

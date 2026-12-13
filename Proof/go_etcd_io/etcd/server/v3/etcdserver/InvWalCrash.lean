@@ -412,10 +412,12 @@ instance walHistCerts_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs : Wa
 -- The graceful and the crash images carry it at their files' history (`srvDiskImageAt`, `srvCrashImageAt`).
 -- (R3-34, 2026-11-29, approved by coordinator-E on #50 7258317491) and its `.snap.db` saved in the member's
 -- snapshot directory `sl` (`γ.snapLoc id`): a restart that revives the record opens it (`snapRowB2`).
-/-- every snapshot record above the last saved commit is a valid snapshot of the cluster -/
+/-- I-W. Every live snapshot record above the last saved commit is
+valid and has a saved file. A drop permanently excludes a record from
+future reads, even if a later save raises the commit past its index. -/
 def walDanglingValid (cl : Cluster) (sl : Option GName) (Hs : WalHist) : IProp GF :=
   iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
-    ⌜WalOpG.snap m al ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
+    ⌜WalOpG.snap m al ∈ walLive Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
       snapshotValid cl (SnapshotM.mk [] m) ∗ (∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index'))
 
 instance walDanglingValid_persistent (cl : Cluster) (sl : Option GName) (Hs : WalHist) :

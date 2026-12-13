@@ -11,8 +11,9 @@ no lens, slot, keep or overlay:
   C12's form (`walR.toC.law`), C12 with its catch-up fact (`walCatchUpCU.spec`, walcu), the open WAL's rows after it
   (`walR.rows.law`, raftcrash), the log line and `SetRaftTerm`; the error path's `Close` is not reached (C12 returns
   `nil`);
-* the data and member directory touches and the snapshotter use `CodeD`. The WAL branch of `bootstrapCluster`
-  uses the open data store's rows for the member-directory probe;
+* the data and member directory probes start at `CodeD`. The snapshotter takes their member handle and gives
+  the snapshot handle to backend bootstrap. The WAL branch of `bootstrapCluster` uses the open data store's
+  rows for the member-directory probe;
 * the rest (`bootstrapStorage`, `Finalize`, the conf state from the backend's members,
   `bootstrapRaft`) over their plain specs, as `wp_restartKeptG`, and `bootRestartG.okRK` for the record.
 
@@ -258,7 +259,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   (try wp_auto)
   -- `openWALFromSnapshot(cfg, be.snapshot)`
   wp_apply (hOpen γw γf bk.snapshot' (DFrac.own 1) so hns) $$ [Hsnap Hcw Hcert]
-    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, HWO, HrdR⟩
+    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, %md, HWO, HrdR⟩
   · iframe Hlg Hsnap Hcw Hcert
   subst Hsp
   iapply wp_notCrashed_acc _ _ rfl
@@ -266,7 +267,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   have hhist : (↑walHistKN : CoPset) ⊆ ⊤ ∖ ↑walStoreRN := by
     have hd : (↑walHistKN : CoPset) ## ↑walStoreRN := ndot_ne_disjoint nroot (by decide)
     exact fun p hp => Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => hd p ⟨hp, hn⟩⟩
-  imod (hToC ⊤ γw γd γf w hp esl bk.snapshot' mp so r CoPset.subseteq_top CoPset.subseteq_top hhist hshape)
+  imod (hToC ⊤ γw γd γf w hp esl bk.snapshot' mp so r md CoPset.subseteq_top CoPset.subseteq_top hhist hshape)
       $$ [HWO HrdR Hsnap Hnc Hlc1] with ⟨Hnc, %wa, %S, %cid0, HWc, #Hmp, %hmd, %hboot, %hG3, #HcI, #HrO, %Hbase⟩
   · iframe Hsdw HWO HrdR Hsnap Hnc Hlc1 Hclu Hprov
   imodintro
@@ -545,11 +546,12 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
   ihave #Hppkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   -- (2) `TouchDirAll(cfg.DataDir)`
-  have hT0 := H.dTouch γd γf .data
-  simp only [DataDirSel.path] at hT0
-  wp_apply hT0 $$ [Hcd] as %terr ⟨Hcd, Ht⟩
+  obtain ⟨M, S, hTouch, hSnap, hBoot⟩ := H.dDirs
+  have hT0 := hTouch γd γf .data
+  simp only [DataDirSel.path, DataDirSel.ready] at hT0
+  wp_apply hT0 $$ [Hcd] as %terr Ht
   · iframe Hcd; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | %Heq)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hcd⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -572,11 +574,11 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
   -- (3) `TouchDirAll(cfg.MemberDir())`
   wp_apply (hC.hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  have hT1 := H.dTouch γd γf .member
-  simp only [DataDirSel.path] at hT1
-  wp_apply hT1 $$ [Hcd] as %terr ⟨Hcd, Ht⟩
+  have hT1 := hTouch γd γf .member
+  simp only [DataDirSel.path, DataDirSel.ready] at hT1
+  wp_apply hT1 $$ [Hcd] as %terr Ht
   · iframe Hcd; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | %Heq)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hcd⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -597,7 +599,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  wp_apply (H.dSnap γd γf) $$ [Hcd] as %ss ⟨#Hss, Hcd⟩
+  wp_apply (hSnap γd γf) $$ [Hcd] as %ss ⟨#Hss, Hcd⟩
   · iframe Hcd; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hC.hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
@@ -650,7 +652,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
       · iexact Hzlg
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)`: D1
-  wp_apply (H.dBoot ρo N γw γd γf Lk Ir) $$ [Hfg Hvoff Hcd Hcw Hsd0 HLB HIr] as %bkl %berr Hb
+  wp_apply (hBoot ρo N γw γd γf Lk Ir) $$ [Hfg Hvoff Hcd Hcw Hsd0 HLB HIr] as %bkl %berr Hb
   · iframe Hfg Hvoff Hcd Hcw Hsd0 HLB HIr; iframe #
     ipureintro; exact ⟨Hcok, hPin⟩
   icases Hb with (%Hne | Hb)

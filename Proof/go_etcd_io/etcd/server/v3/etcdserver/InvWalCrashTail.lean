@@ -169,7 +169,9 @@ theorem walDanglingValid_take_nil (cl : Cluster) (sl : Option GName) {Hs : WalHi
   iapply H
   ipureintro
   rw [walLastHS_take_nil hn (Nat.le_refl n)] at hm2
-  exact ⟨List.mem_of_mem_take hm1, hm2⟩
+  refine ⟨?_, hm2⟩
+  rw [← List.take_append_drop n Hs, walLive_append_noDrop _ (walNoDrop_of_walNz_nil hn)]
+  exact List.mem_append_left _ hm1
 
 open Iris.ProofMode in
 /-- (I-W) The history's certificates at the synced mark `n`: the records up to `n` read `σ`, the tail certifies
