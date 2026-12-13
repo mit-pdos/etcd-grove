@@ -52724,3 +52724,20 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
+
+### I-B, I-S. Carry the fresh install ticket at the backend selected by the server (codex-1, #92 7676876434)
+
+The successful fresh call owns one run half. The former fresh seam asked
+for a ticket at every backend and inode given a path fact, which omits
+the backend names and the run pin. Keep the successful handover indexed
+by the backend and inode chosen at Finalize. At the pinned handover
+return the ticket for those indices using the existing phase half once.
+Use the server's persistent DataDir field and E.BkTie to bind it at the
+server and eliminate it inside the snapshot boot rows. Directory inode
+J stays universally quantified because this ticket does not read J.
+The separate unpinned handover forgets those indices at its output.
+
+This changes internal producer and consumer obligations. It introduces
+no premise on the robustness result, no new ghost allocation and no
+change to the Go code. The WAL, writer batch and store install proofs
+remain independent obligations.
