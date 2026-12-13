@@ -6,7 +6,7 @@ open (`floorInvB`), below the at-rest form `RestDBw` (`m1/DataURestW.lean`) and 
 `dataStoreB` (`m1/DataBorn.lean`), which hold them. Their lemmas are in `m1/DataFloorRetire.lean` and
 `m1/DataFloorReg.lean`.
 
-Defs tier: definitions only. -/
+Defs tier: definitions and their small lemmas (`floorAuth_*`). -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalBootPin
@@ -126,6 +126,43 @@ instance floorNz_persistent (γf : GName) : Persistent (floorNz (GF := GF) γf) 
 
 instance floorNz_timeless (γf : GName) : Timeless (floorNz (GF := GF) γf) := by
   unfold floorNz; infer_instance
+
+/-- (I-S; WAL lead 71) **The floor's authority with its positive-WAL witness**: the authority of the floor `γf` at `f`
+and, once `f` is positive, `floorNz γf` (the floor rows' form: every raise to a positive floor brings `floorNz`). -/
+def floorAuth (γf : GName) (f : Nat) : IProp GF :=
+  iprop(monoNatAuthOwn γf 1 f ∗ □ (⌜0 < f⌝ → floorNz γf))
+
+instance floorAuth_timeless (γf : GName) (f : Nat) : Timeless (floorAuth (GF := GF) γf f) := by
+  unfold floorAuth; infer_instance
+
+/-- (I-S; WAL lead 71) The floor at `0` needs no witness. -/
+theorem floorAuth_zero (γf : GName) : monoNatAuthOwn (GF := GF) γf 1 0 ⊢ floorAuth γf 0 := by
+  iintro Ha
+  iunfold floorAuth
+  iframe Ha
+  iintro !> %h; exact absurd h (Nat.lt_irrefl 0)
+
+/-- (I-S; WAL lead 71) **A raise of the floor** to `a ≥ f`, given the witness when `a` is positive; its lower bound
+minted. -/
+theorem floorAuth_raise (γf : GName) (f a : Nat) (h : f ≤ a) :
+    floorAuth (GF := GF) γf f -∗ □ (⌜0 < a⌝ → floorNz γf) ==∗ floorAuth γf a ∗ monoNatLbOwn γf a := by
+  iintro Ha #Hnz
+  iunfold floorAuth at Ha
+  icases Ha with ⟨Ha, -⟩
+  imod (mono_nat_own_update (GF := GF) (γ := γf) a h) $$ Ha with ⟨Ha, #Hlb⟩
+  imodintro
+  iframe Hlb
+  iunfold floorAuth
+  iframe Ha Hnz
+
+/-- (I-S; WAL lead 71) A lower bound of the floor is at most its authority. -/
+theorem floorAuth_lb_valid (γf : GName) (f k : Nat) :
+    floorAuth (GF := GF) γf f -∗ monoNatLbOwn γf k -∗ ⌜k ≤ f⌝ := by
+  iintro Ha Hk
+  iunfold floorAuth at Ha
+  icases Ha with ⟨Ha, -⟩
+  ihave %hv := monoNatLbOwn_valid γf 1 f k $$ Ha Hk
+  ipureintro; exact hv.2
 
 end floorDefs
 
