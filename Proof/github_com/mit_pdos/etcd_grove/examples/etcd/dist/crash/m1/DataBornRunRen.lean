@@ -3,6 +3,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornMemberInstall
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornRemove
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentPending
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -499,6 +500,103 @@ theorem bornInstall_openStep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB)
   isplitl [Hpv]
   · isimp only [daRenDone]; iexact Hpv
   iexists (some (uint.nat j), some D); iexact Hpv'
+
+private theorem live_open_masks (p : GoString) :
+    let E := ((((⊤ : CoPset) ∖ ↑(dbNs p)) ∖ ↑osN) ∖ ↑osShN) ∖ ↑dataBN
+    (↑cmtN : CoPset) ⊆ E ∧ (↑memberUN : CoPset) ⊆ E ∖ ↑cmtN := by
+  intro E
+  have hm : (↑memberUN : CoPset) ## ↑cmtN := by
+    unfold memberUN cmtN bN; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have hd : (↑memberUN : CoPset) ## ↑(dbNs p) := by
+    unfold memberUN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have h1 : (↑bN : CoPset) ## ↑(dbNs p) := by
+    unfold bN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
+  have h2 : (↑(dbNs p) : CoPset) ## ↑bN := fun q h => h1 q ⟨h.2, h.1⟩
+  have hc : (↑(dbNs p) : CoPset) ## ↑cmtN := by
+    unfold cmtN; exact ndot_preserve_disjoint_r _ h2
+  have ins : ∀ q, q ∈ osAuMask ∖ ↑dataBN → q ∉ (↑(dbNs p) : CoPset) → q ∈ E := by
+    intro q h hdb
+    obtain ⟨h, hd⟩ := LawfulSet.mem_diff.1 h
+    obtain ⟨h, hs⟩ := LawfulSet.mem_diff.1 h
+    obtain ⟨h, ho⟩ := LawfulSet.mem_diff.1 h
+    exact LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2
+      ⟨LawfulSet.mem_diff.2 ⟨h, hdb⟩, ho⟩, hs⟩, hd⟩
+  constructor
+  · intro q hq
+    exact ins q (writer_install_mask q hq) (fun h => hc q ⟨h, hq⟩)
+  intro q hq
+  exact LawfulSet.mem_diff.2 ⟨ins q (member_run_mask q hq) (fun h => hd q ⟨hq, h⟩), fun h => hm q ⟨hq, h⟩⟩
+
+set_option maxHeartbeats 2800000 in
+/-- I-S, I-B, I-L. The existing-file operation under the data store's
+mask. Supply the new commit payload with the file. On retry restore both
+owners. Only on success retire the old timer, advance the floor, clear
+the taken row and record the installed image in the member. -/
+theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (γd γf γc ρ ρ' γc' : GName)
+    (WLb : Nat → IProp GF) (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j))
+    (R : Roots) (j : w64) (J old i : Ino) (hs h : NamesH) (d : DA) (D : Data)
+    (hlive : Robust.dbLive D) (hok : runRenOk (some j) d.ren (renImageB d.ren d.snaps))
+    (hz : true = d.ren.isSome) (hi : h.cur !! go!"db" = some (.file i))
+    (γB : BNames) (B : BParams) (W Pk Pkh : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
+    (gic gout γt : GName) (Hk : Data → IProp GF)
+    (A A' : IProp GF) [Timeless A] (u : Nat) (hu : u < uint.nat j) (path : GoString) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
+    let E := ((((⊤ : CoPset) ∖ ↑(dbNs path)) ∖ ↑osN) ∖ ↑osShN) ∖ ↑dataBN;
+    let P := runDbB c L g R WLb J old hs (some j) d.ren (renImageB d.ren d.snaps);
+    let N := fun q : Qp => osNames (L := atCtxD L) J (.only [go!"db"]) (.own q) h;
+    let V := fun a : DA => iprop(dataAbsU γd (1 : Qp).half a ∗
+      ghostVar g.γpv (1 : Qp).half (a.prov, a.db) ∗
+      ∃ p : Option Nat × Option Data, ghostVar g.γpv (1 : Qp).half p);
+    let K := fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb d.prov Dl Dn);
+    let K' := iprop(srvRetired ρ' ∨ A' ∗ kbStageB c γc' g.γb (some (uint.nat j)) D D);
+    let T := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗ srvLive ρ' ∗
+      monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ A');
+    let S := iprop(V d ∗ P ∗ N Qp.quarter ∗ token γt ∗ T ∗
+      takeRowB g γf WLb (some j) ∗ recRowB g.γrc γf WLb d);
+    ⊢ bornInstallReceipt c L γd j -∗ srvImageM c.γ j D -∗
+      ghostMapElem g.γT j DFrac.discard D -∗ nameCrash h J go!"db" (durNamed i) -∗
+      cmtInvKcH γB B W Pk Pkh Pr old K IC Out gic gout γt Hk -∗ bootClosed g.γb -∗
+      S -∗ notCrashed ={E, ∅}=∗
+      N Qp.threeQuarters ∗ bbolt.openFileC h go!"db" D ∗ K' ∗ notCrashed ∗
+      ((N Qp.threeQuarters -∗ bbolt.openFileC h go!"db" D -∗ K' ={∅, E}=∗ S) ∧
+       (∀ (o : Option (Nat × Nat × Ino)) (i' : Ino), ⌜crIno go!"db" h o i'⌝ -∗
+        crOut J (.only [go!"db"]) go!"db" h (.own Qp.threeQuarters) o ={∅, E}=∗
+        ⌜o = none ∧ i' = i⌝ ∗ V (daRenDone (uint.nat j) D d) ∗ N (1 : Qp).half ∗ N Qp.quarter ∗
+        token γt ∗ srvRetired ρ ∗ A ∗ srvLive ρ' ∗ floorCeilB γf γc' (uint.nat j) ∗
+        takeRowB g γf WLb none ∗ recRowB g.γrc γf WLb (daRenDone (uint.nat j) D d) ∗
+        optLb WLb (some (uint.nat j)) ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k))) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro E P N V K K' T S
+  unfold S
+  iintro Hrec Himg Hlit Hdur Hinv Hcl ⟨HV, HP, Hq, Ht, HT, Htake, Hrow⟩ Hnc
+  imod writer_install_open c γf γc g.γb ρ ρ' γc' d.prov γB B W Pk Pkh Pr old IC Out gic gout γt Hk
+    A A' D u (uint.nat j) (Nat.le_of_lt hu) E (live_open_masks path).1
+    $$ [$Hinv $Ht $Hnc $Hcl $HT] with ⟨Hnc, Hprep⟩
+  imod bornInstall_openStep c L g γd WLb R j J old i hs h d D hlive hok hz hi
+    (E ∖ ↑cmtN) (live_open_masks path).2 $$ Hrec Himg Hlit Hdur HV HP Hq Hnc
+    with ⟨%hj, #Hd, #Hw, Hnames, Hfile, Hnc, Hmember⟩
+  icases Hprep $$ %hj Hd with ⟨HK, Htimer⟩
+  imodintro
+  iframe Hnames Hfile HK Hnc
+  isplit
+  · iintro Hnames Hfile HK
+    icases Hmember with ⟨Hab, -⟩
+    icases Htimer with ⟨Habort, -⟩
+    imod Hab $$ Hnames Hfile with ⟨HV, HP, Hq⟩
+    imod Habort $$ HK with ⟨Ht, HT⟩
+    imodintro; iframe HV HP Hq Ht HT Htake Hrow
+  iintro %o %i' %hcr Hout
+  icases Hmember with ⟨-, Hco⟩
+  icases Htimer with ⟨-, Hcommit⟩
+  imod Hco $$ %o %i' %hcr Hout with ⟨%ho, HV, Hhalf, Hq⟩
+  imod Hcommit with ⟨Ht, #Hret, HA, Hl', Hf, #Hlb⟩
+  imodintro
+  iframe HV Hhalf Hq Ht Hret HA Hl' Hf
+  isplitr; · ipureintro; exact ho
+  iapply bornInstall_rows g γf WLb hW j (by omega) D d $$ [$Htake $Hrow $Hlb $Hw]
 
 end arms
 end Perennial.EtcdGrove.etcd_dist.Skel
