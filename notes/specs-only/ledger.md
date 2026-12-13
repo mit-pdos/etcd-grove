@@ -45071,3 +45071,19 @@ v6.1 X04 ("choose both fresh code handles once"; X01/F32's `Pending.inputs`). No
   Specializing the producer to names witnessed by that handle would remove this obstruction.
   Coordinate any change to the shared interface with Data. No definition, caller type or
   trust-boundary change in this check.
+
+## 2026-12-12 — W02, certify the generation in the snapshot-store handle (#92 7662516148) — before the edit
+
+- **Defect proved at 1072482a2a3.** `bootCert.law` requested an unconditional certificate
+  at every possible data name, even zero. The old FDU premise entails Iris false.
+- **Decision.** At `bootstrapBackend_member` the boot thread holds `D.isDataStoreUS γd`
+  from the snapshot open. Use that handle to obtain `D.openCertU γd`, returning the handle
+  unchanged for the actual call. The law in `skel/Specs/BootOps.lean` becomes
+  `∀ γd, D.isDataStoreUS γd ⊢ D.isDataStoreUS γd ∗ D.openCertU γd`. This weakens the
+  producer obligation to actual generations. The caller has the required resource already.
+  For FDU the certificate must use the same DataGU as the handle, by gnAt_agree. Keep
+  the old zero-name counterexample explicitly about the old unguarded formula.
+- **Scope.** I-F, I-B. The hook still owes the actual per-generation backend certificate.
+  No change to trusted code, backend opening specifications or the final theorem. Thread
+  the already available FIPS-off fact from the X04 diagnostic's outer wrapper to the real
+  fresh constructor and narrow its one outstanding W02 diagnostic row to the G1 walk.
