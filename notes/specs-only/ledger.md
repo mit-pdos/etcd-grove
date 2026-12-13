@@ -50654,3 +50654,34 @@ membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.spec
   4. `skel/RealWalkLinked.lean`: pass `bootstrappedCluster.wp_FinalizePr` in `X04.fresh_walk`.
 - **Why still true of Go.** `MustCreateBackendBuckets` creates absent membership buckets empty, preserving `srvPr γr k0 γA.ph.ls` (`SrvPrFinalize.srvPr_rbUpdS_memBkts`); `bootstrappedBackend.Close` never reads `Pr`.
 - **Direction & risk.** Strictly untrusted defs/proofs; `DataUI`, `Finalize.spec`, `bootstrappedBackend.Close.spec`, and `etcdBootCOff_img`'s closure are unchanged.
+
+## `dataU.bootstrapBackend.spec` takes the link certificate (`DataUI.openLinkU`); the born open's provenance (Data/K1 lead 36, 2026-12-13)
+
+- **Spec.** `skel/Specs/BootOps.lean` (`DataUI`, `dataU.bootstrapBackend.spec`), `skel/Specs/BootFreshRows.lean`
+  (`bootstrap.specFresh`), the walk (`skel/BootFreshWalk.lean` `bootstrapBackend_member`, `skel/BootFreshWalkG.lean`
+  `bootstrap.wp_freshWalk`), the realizations `FDU` (`m1/DataU.lean`) and `FDB` (`m1/DataBornFreshUI.lean`).
+- **Defect.** `dataU.bootstrapBackend.spec` quantifies the caller's link `Lk`, but the born store's open
+  (`OpenCertLaw.openCertB_bootOpenLawL`) needs of it the link certificate `bootLinkCert Lk γr k0` with the raft log's
+  invariant and empty prefix (`srvRaftLogInv γr.raft`, `srvRLogLb γr.raft []`) at read names of the member's raft at a
+  first start. No store can give these: they are the caller's (`ilTLink` has them, `bootLinkCert_il`).
+- **Change (coordinator's ruling 2, #92 7670308064).** `DataUI` gains `openLinkU : TLink GF → IProp GF` (persistent):
+  what the store's open needs of the caller's link. `dataU.bootstrapBackend.spec`'s pre takes `D.openLinkU Lk`; the walk
+  and `bootstrap.specFresh` pass it up (their pre takes `(R.FD L).openLinkU Lk`). `FDU.openLinkU := True`;
+  `FDB.openLinkU := openLinkB c L`: `∃ γr k0`, the first start's read-name facts (`γr.raft.raft = c.γ`, `pre = []`,
+  `ai0 = 0`, `kv.c0 = 0`), `srvRaftLogInv γr.raft`, `srvRLogLb γr.raft []`, `bootLinkCert Lk γr k0` (moved from
+  `OpenCertLaw` to `DataBornFreshUI`, unchanged). Discharged at `ilTLink` by the X04 linking (codex-1).
+- **Not refutable.** At `ilTLink γr k0 γl` with the raft log's invariant allocated at the empty log of a first start,
+  `bootLinkCert_il` gives the certificate; the facts are the first start's read names.
+- **Polarity.** A stronger premise on untrusted holes (`walkF.hyps.bb`, `BornOps(Open).bb`, `bootstrap.specFresh`'s
+  callers); no axiom or trusted model; `DataUI` gains a field (closure check at the push).
+
+- **Finding (step 1, the born open).** The open's crash mode `openSeedMd c γc g.γb r …` fixes the payload's provenance
+  `r` before `bootstrapBackend` runs, and the `ropen`/`run` arms pin `r = d.prov` at the commit; `FDB`'s handle
+  (`isDataStoreUB`: the store and code's view half at `rest none none`) gives code no stable knowledge of `d.prov` (both
+  halves of `dataAbsU` sit in shared invariants). **Decision (B):** the `rest` arm states `⌜n = 0 → d.prov = none⌝`
+  (I-F/I-S: at the boot rest of a fresh start the backend is not a renamed image; every crash outcome has `prov = none`,
+  `dataCrashP`, and the initial state too), so the fresh open (which needs stage 0, `kbStageB_open`) opens at `r := none`.
+  Producers to adjust: the `rest`-arm allocations at `n = 0` (`dataOpenB_boot*`: the image's `prov = none` from the
+  crash law, or `armU` strengthened), the crash lemmas into `rest`, the `rest`-arm code steps (they keep `d.prov`).
+  Rejected: (A) a new `DataGB` ghost variable of the provenance with a code half (a structure change across the born
+  store and the restart handles, for a fact that is constant at the boot rest).
