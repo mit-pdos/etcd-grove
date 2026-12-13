@@ -37,9 +37,10 @@ abbrev config.ServerConfig.VerifyBootstrap.spec : Prop :=
     (urls : GoString → List _root_.Perennial.net.url.URL) (peer : List _root_.Perennial.net.url.URL),
   (m.domList.map (fun k => (urls k).length)).sum ≤ 2 ^ 62 →
   (∀ k, (m.lookup k).isSome → ∀ u ∈ urls k, http.urlRootPlain u) → types.urlsMapStrLen m urls < 2 ^ 61 →
-  -- (pending-callees, 2026-12-11, ledger) every entry in `URL.String()` order: `advertiseMatchesCluster`'s
-  -- in-place `urls.Sort()` (`config.go:263`) then stores nothing into the read-only slices
-  (∀ k, (m.lookup k).isSome → config.urlsSorted (urls k)) →
+  -- (m1-adv, 2026-12-11, ledger "advertiseMatchesCluster: unprovable over the real code") the member advertises
+  -- exactly its entry, one plain `http://host:port` URL (`config.advOk`: `advertiseMatchesCluster`'s premise; until
+  -- that day every entry sorted, `config.urlsSorted`, which left its DNS path open)
+  ((m.lookup cfg.Name').isSome → config.advOk peer (urls cfg.Name')) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Name" p ↦□ cfg.Name' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"InitialPeerURLsMap" p ↦□ cfg.InitialPeerURLsMap' ∗
       structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"PeerURLs" p ↦□ cfg.PeerURLs' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Logger" p ↦□ cfg.Logger' ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"DiscoveryCfg" p ↦□ cfg.DiscoveryCfg' ∗
       cfg.InitialPeerURLsMap' ↦$□ m ∗ ([∗map] k ↦ sl ∈ m, sl ↦*□ urls k) ∗ cfg.PeerURLs' ↦*□ peer ∗

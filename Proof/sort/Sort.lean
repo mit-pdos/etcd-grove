@@ -38,6 +38,18 @@ theorem sort.«Sort».wp_proof : sort.«Sort».spec (GF := GF) (hG := hG) := by
   have := Hsorted i j a b ha hb hij
   simpa using this
 
+/-- `sort.Sort` of at most one element, over its code (m1-adv, 2026-12-11): `Len()`, then `n <= 1` returns. -/
+theorem sort.«Sort».wp_proofShort : sort.«Sort».specShort (GF := GF) (hG := hG) := by
+  intro x P n hn
+  wp_start as ⟨#HLen, HP⟩
+  wp_auto
+  wp_apply HLen $$ [HP] as HP
+  · iexact HP
+  wp_if_destruct
+  · (try wp_auto)
+    iapply HΦ $$ HP
+  · exfalso; apply Hif; word
+
 end proof
 
 end EtcdGrove

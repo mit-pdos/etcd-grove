@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `net` and `net/netip` with their bodies: retires `netutil.normalizeHost.wp_proof` (2026-12-12, m1-adv, coordinator-E #92)
+
+- **Gap.** Perennial translates neither `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) nor `net/netip`
+  (`ParseAddr`'s IPv4 path, `Addr.String`) with bodies, so etcd's `netutil.normalizeHost`
+  (`pkg/netutil/host_normalize.go:31-50`; no DNS) cannot be proved over the real code.
+- **Needed by.** `advertiseMatchesCluster` (`config.advOk`, I-B) through `URLStringsEqual`, `urlsEqual`,
+  `urlsHostNormalizedEqual`.
+- **Workaround here.** The trust-boundary axiom `netutil.normalizeHost.wp_proof`
+  (`Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`), narrowed to canonical dotted-IPv4 `host:port`
+  (`netutil.ipv4HostPort`, `HostDefs.lean`; ledger 2026-12-12 "adv: `netutil.normalizeHost`'s axiom narrowed");
+  evidence: go1.27.3, 3,000,023 hosts, no counterexample.
+- **Proposed change.** Translate those functions of `net` and `netip` with their bodies in Perennial (with their
+  helpers: `netip.parseIPv4Fields`, `IP.String`'s dotted-decimal path), give them specs on the IPv4 path, and prove
+  `normalizeHost` here over them; the axiom then goes. Status: not proposed yet.
+
 ### A sum over a duplicate-free sublist (2026-12-09, #90 C′ step 2)
 
 - **Gap.** No lemma (core, Batteries, Perennial) that `(l1.map f).sum ≤ (l2.map f).sum` for duplicate-free `l1`
@@ -6067,3 +6082,20 @@ locally** in `InvWalCrash.lean`, clearly marked: `rnCommitFrozen γ c := own γ 
 (`MonoNat.both_dfrac_valid`). **The general fix**: `monoNatAuthOwn` over a `DFrac` (or a `monoNatAuthDiscarded`),
 with `mono_nat_own_persist : monoNatAuthOwn γ q n ==∗ monoNatAuthDiscarded γ n`, its `Persistent` instance, and
 `monoNatLbOwn_le_discarded`. Status: recorded; to propose on a Perennial branch once G5 is green (coordinator).
+
+## `sort.Sort` of sorted input stores nothing; `context.WithTimeout(context.TODO(), d)` (2026-12-11, m1-adv)
+
+**Found by** `config.ServerConfig.advertiseMatchesCluster` (`server/config/config.go:261-267`), proved on the m1-adv
+branch. (1) `urls.Sort()` sorts the configuration's own entry of `InitialPeerURLsMap` in place, a slice the proof holds
+read-only (`↦*□`). Perennial's `sort.Sort` spec asks for a `Swap` that stores, so no spec says that on input already in
+order (by `Less`) `sort.Sort` stores nothing (insertion sort swaps only on `Less(data[j], data[j-1])`; pdqsort's first
+round sees `increasingHint` and `partialInsertionSort` returns without a swap). **Worked around** locally:
+`sort.Sort.specShort` (`Spec/sort/Sort.lean`, proved in `Proof/sort/Sort.lean` over the code): a list of at most one
+element, where `Sort` returns after `Len()`; the deployments give each member one URL (`config.advOk`). **The general
+fix**: a `sort.Sort` spec over a read-only receiver whose `Len`/`Less` say the data is sorted, with no `Swap` called.
+(2) Perennial proves `WithCancel(TODO())` (`wp_WithCancel_TODO_of`) and `WithTimeout(Background())`
+(`wp_WithTimeout_Background`) but not `WithTimeout(TODO())`. **Worked around** by a local copy of Perennial's
+`Background()` proof with `TODO()` (`Proof/context/WithTimeoutTodo.lean`: `deadlineSpec_todo`,
+`wp_propagateCancel_todo_any_of`, `isParentCtx`'s `TODO()` case, all Perennial's). **The general fix**: the `TODO()`
+cases of `WithDeadlineCause`/`WithDeadline`/`WithTimeout` in `Perennial/Proof/context/WithDeadlineBackground.lean`
+(the same proof, parametrized by the empty parent). Not proposed yet.

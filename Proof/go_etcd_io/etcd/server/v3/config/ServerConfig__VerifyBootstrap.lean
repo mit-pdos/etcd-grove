@@ -49,7 +49,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
     (hDisc : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
     (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) := by
-  intro p cfg m urls peer Hsum Hplain Hbytes Hsorted
+  intro p cfg m urls peer Hsum Hplain Hbytes Hadv
   wp_start as ⟨#Hname, #Hmapf, #Hpeerf, #Hlgf, #Hdcf, #Hm, #Hurls, #Hpeer, #Hzlg⟩
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
@@ -74,7 +74,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
   rcases Herr1 with Hne | ⟨-, Hin⟩
   · exact absurd rfl Hne
   try wp_auto
-  wp_apply hAdv p cfg m urls peer (fun hk => ⟨Hplain _ hk, Hsorted _ hk⟩) $$ [] as %err2 -
+  wp_apply hAdv p cfg m urls peer Hin (Hadv Hin) $$ [] as %err2 -
   · iframe #
   try wp_auto
   wp_if_destruct

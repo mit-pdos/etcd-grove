@@ -7,8 +7,10 @@
 # (`http.URLStringAny_spec`).
 # (claim #34 stage 2, 2026-11-25) `URLsMap.String` (`VerifyBootstrap`'s), the ids' sort (`MemberIDs`)
 # (prove-idfs, 2026-11-27) `IDFromString`, proved over `strconv.ParseUint`.
+# (m1-adv, 2026-12-11) `URLs.Sort` (`advertiseMatchesCluster`'s `urls.Sort()`) and the `sort.Interface` methods
+# `sort.Sort` calls on a `URLs` (there and in `netutil.urlsEqual`)
 translate = ["!*", "URLs.Len", "URLs.StringSlice", "ID.String", "_", "URLsMap.String", "IDSlice.Len",
-  "IDSlice.Less", "IDSlice.Swap", "IDFromString"]
+  "IDSlice.Less", "IDSlice.Swap", "IDFromString", "URLs.Less", "URLs.Swap", "URLs.Sort"]
 # (unit N4, 2026-10-17: `net/url`, so that `URLs` is translated)
 imports = ["!*", "net/url", "strconv", "fmt", "sort", "strings"]
 

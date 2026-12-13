@@ -1,0 +1,22 @@
+# (m1-adv, 2026-12-11) `URLStringsEqual` (`advertiseMatchesCluster`'s, `server/config/config.go:267`) with its
+# body and the bodies of what it calls on two lists of equal URLs: `stringsToURLs` (`url.Parse` of each),
+# `urlsEqual` (the length check, `sort.Sort` of both, the comparison) and `urlsHostNormalizedEqual`. The
+# rest names only: `normalizeHost` (over `net.SplitHostPort`, `net.ParseIP`, `IP.String`, which no project
+# translates with bodies: a trust-boundary axiom, `Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`)
+# and the resolution path `urlsEqual` takes only on unequal URLs (`resolveTCPAddrs`, `resolveURL`, DNS).
+translate = ["!*", "URLStringsEqual", "stringsToURLs", "urlsEqual", "urlsHostNormalizedEqual",
+  "urlsToStrings"]
+imports = ["!*", "context", "fmt", "net/url", "sort", "go.uber.org/zap", "go.etcd.io/etcd/client/pkg/v3/types"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+# --- skipped package variables (mit-pdos/etcd-grove#23) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a reference to
+# one from translated code, so no verified code reads them.
+[[skip]]
+names = ["resolveTCPAddr", "errNoDefaultRoute", "errNoDefaultHost", "errNoDefaultInterface"]
+reason = """
+`resolveTCPAddr` (`= resolveTCPAddrDefault`, a function value) is read only by `resolveURL`, and the
+`errNoDefault*` (`fmt.Errorf` of a constant, routes_linux.go) only by the default-route functions: all names
+only, never called by the translated functions."""
