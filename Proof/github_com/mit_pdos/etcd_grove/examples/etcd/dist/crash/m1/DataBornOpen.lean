@@ -362,12 +362,6 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
             ghostMapElem (GF := GF) γrc k DFrac.discard v) e) $$ Hrcs
       iintro !> %k %hk
       ileft; ipureintro; exact (rcOfSnaps_lookup d.snaps k).1 hk
-    isplitl [HγT]
-    · iunfold takeRowB
-      iexists (∅ : GMap w64 Unit)
-      iframe HγT
-      iintro !> %k %hk
-      exact absurd (GMap.lookup_empty k) hk
     iexists n0
     -- (P1) the stage's two halves: the representation's and, at rest, the arm's
     have hsp := ((monoNatAuthOwn_fractional (GF := GF) γb n0).fractional (1 : Qp).half (1 : Qp).half)
@@ -376,6 +370,12 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iframe Hbit Hpf
     iexists (BornPh.rest none)
     iframe Hv1
+    isplitl [HγT]
+    · iunfold takeRowB
+      iexists (∅ : GMap w64 Unit)
+      iframe HγT
+      iintro !> %k %hk
+      exact absurd (GMap.lookup_empty k) hk
     isimp only [dataBodyB]
     iframe Hc Hpay Hbit2
     -- (Data/K1 step 4, lead 8) the fresh path's guard at the pinned WAL: the stage is 0 beside a WAL with no record

@@ -361,7 +361,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #HB0, #HpR, Hq⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Htr, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -378,11 +378,12 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   isplitr; · ipureintro; exact hf
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow Htr
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs, hs)))
   iframe Hv'
+  isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
   isimp only [dataBodyB]
   iframe Hc HK Hst
   iexists w0'
@@ -402,7 +403,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Htr, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -416,11 +417,12 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow Htr
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs0, h')))
   iframe Hv'
+  isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
   isimp only [dataBodyB]
   iframe Hc HK Hw
 
@@ -438,7 +440,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, Hh, #HN⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, -, -, Hrow, Htr, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, -, -, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   imod ghostVar_update_halves (BornPh.rest none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
@@ -467,11 +469,11 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   isplitr; · simp only [DA.removed, optLb]; ipureintro; trivial
   isplitr; · simp only [DA.removed, optLb]; ipureintro; trivial
   isplitl [Hrow]; · iapply (recRowB_snaps g.γrc γf WLb (d := d) (d' := d.removed) rfl) $$ Hrow
-  iframe Htr
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest none)
   iframe Hv'
+  isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
   isimp only [dataBodyB]
   iframe Hc Hw
   isimp only [show d.removed.db = none from rfl, orow_none]

@@ -600,8 +600,9 @@ theorem restDBRP_monoRmF (c : DataNU) (img : GooseLocalGS GF → w64 → backend
 
 /-- `dataRunB`'s state has nothing pending and no rename. -/
 theorem dataRunB_saved (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (o : Prop) (r : Option Nat)
-    (L : GooseLocalGS GF) (d : DA) (KB : backend.Data → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
-    ⊢ dataRunB c img o r L d KB Rm -∗ dataRunB c img o r L d KB Rm ∗ ⌜d.pend = none ∧ d.ren = none⌝ := by
+    (L : GooseLocalGS GF) (d : DA) (KB : backend.Data → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (ko : Option (w64 × backend.Data)) :
+    ⊢ dataRunB c img o r L d KB Rm ko -∗ dataRunB c img o r L d KB Rm ko ∗ ⌜d.pend = none ∧ d.ren = none⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro H
   iunfold dataRunB at H
@@ -649,7 +650,9 @@ the floor and the saved images. (Data/K1 P2) The payload's rows at the actual pa
 post is `RestDBRP` at `noRecord w'`; the pending data's row at no provenance is the payload's (D1 (c) issue 6). (Ledger
 303b2db0e62, ruling 2 option (i)) The snapshot directory is at the live removal law `rmLiveB γf WLb`, so the crash keeps
 the held images the filter `S Dl` selects, each refuted for removal by the payload (`Hnr`), and drops the others, each
-at most `Dl`'s index (`hS`): `dcur` and the outcome are at `{d with snaps := snapsKeep (S Dl) d.snaps}`. -/
+at most `Dl`'s index (`hS`): `dcur` and the outcome are at `{d with snaps := snapsKeep (S Dl) d.snaps}`. (Ledger "the
+live install's lend", data-r5 lead 4) At any install in flight `x`: the lend record revives the taken image, and the
+taken-index row turns every other removal fact into the live law (`takeRowB_rmW`). -/
 theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) {o : Nat} (w w' : Robust.WalAbs)
@@ -658,14 +661,14 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hrc : rcAtF γf g.γrc) (hgn : gnAtB g γf) (S : backend.Data → Nat → Prop)
-    (hS : ∀ Dl j, ¬ S Dl j → j ≤ uint.nat (metaIdx Dl)) :
+    (hS : ∀ Dl j, ¬ S Dl j → j ≤ uint.nat (metaIdx Dl)) (x : Option w64) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d .run -∗ recRowB g.γrc γf WLb d -∗
-      takeRowB g γf WLb none -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.run x) -∗ recRowB g.γrc γf WLb d -∗
+      takeRowB g γf WLb x -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
         iprop(□ (∀ (k : w64) (Dl Dn : backend.Data), ⌜d.snaps !! uint.nat k ≠ none⌝ -∗ ⌜S Dl (uint.nat k)⌝ -∗
           kbStageB c γf g.γb d.prov Dl Dn -∗ rmLiveB γf WLb k -∗ False))) -∗
@@ -683,25 +686,17 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
           (daRest { d with snaps := snapsKeep (S Dl) d.snaps } Dl D') := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #Hdet #Hwlw #Hc0 #Hcr #Hgd #Hh Hb Hrow Htr #Hnr #HSD Hin Hic
-  imod bornRun_revive c img eqD L γf g WLb o d w' $$ Hgd Hh Hb with HF
+  imod bornRun_revive c img eqD L γf g WLb o d w' x $$ Hgd Hh Hb with HF
   iunfold bornRunF at HF
-  icases HF with ⟨Hrun, #Hlb⟩
-  icases dataRunB_saved c img (noRecord w') d.prov L d (kbStageB c γf g.γb d.prov) (rmTB γf WLb) $$ Hrun
+  icases HF with ⟨⟨%ko, %hko, Hrun⟩, #Hlb⟩
+  icases dataRunB_saved c img (noRecord w') d.prov L d (kbStageB c γf g.γb d.prov) (rmTB γf WLb) ko $$ Hrun
     with ⟨Hrun, %hpr⟩
-  -- (ledger d5730d0312c) a held image's removal refuted through the taken-index row: no install in flight, so a take's
-  -- pin is the live law's
-  ihave #Hnr' : □ (∀ (k : w64) (Dl Dn : backend.Data), ⌜d.snaps !! uint.nat k ≠ none⌝ -∗ ⌜S Dl (uint.nat k)⌝ -∗
-      kbStageB c γf g.γb d.prov Dl Dn -∗ takeRowB g γf WLb none -∗ rmTB γf WLb k -∗ False) $$ []
-  · iintro !> %k %Dl %Dn %hk %hS HK Ht Hrm
-    icases takeRowB_none_live g γf WLb k hgn $$ Ht Hrm with ⟨-, Hl⟩
-    iapply Hnr $$ %k %Dl %Dn %hk %hS HK Hl
-  imod runB_crash Q L L' V' c img eqD (noRecord w') d.prov d R (kbStageB c γf g.γb d.prov) (rmTB γf WLb) S
-    (takeRowB g γf WLb none) hfs hdf hQ $$ Himg Hdet Hcr Hnr' Htr Hrun Hin Hic
-    with ⟨%Dl, %Dn, %D', %hD', HK, Htr, HR⟩
-  icases restDBRP_monoRmF c img eqD (noRecord w') d.prov (rmTB γf WLb) (rmLiveB γf WLb) (takeRowB g γf WLb none) L'
-      { d with db := some D', snaps := snapsKeep (S Dl) d.snaps } $$ [] Htr HR with ⟨-, HR⟩
-  · iintro !> %k Ht Hrm
-    iapply takeRowB_none_live g γf WLb k hgn $$ Ht Hrm
+  -- (ledgers d5730d0312c, "the live install's lend") the removal facts weakened to the live law through the
+  -- taken-index row, away from the install in flight, whose image the lend record revives
+  imod runB_crash Q L L' V' c img eqD (noRecord w') d.prov d R (kbStageB c γf g.γb d.prov) (rmTB γf WLb)
+    (rmLiveB γf WLb) ko S hfs hdf hQ $$ Himg Hdet Hcr [Htr] Hnr Hrun Hin Hic
+    with ⟨%Dl, %Dn, %D', %hD', HK, HR⟩
+  · iapply takeRowB_rmW g γf WLb x ko hgn hko $$ Htr
   icases kbStageB_pre c γf g.γb d.prov Dl Dn $$ HK with ⟨HK, #Hpre⟩
   icases kbStageB_crash c γf g.γb d.prov Dl Dn w' $$ HK Hgd with ⟨HK, Hfl⟩
   iunfold dsKBP at HK
@@ -1579,7 +1574,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
   imod Hclose $$ [Htok] with -
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, Hrow, Htr, %n, Hbit, -, %ph, -, Hb⟩
+  icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, Hrow, %n, Hbit, -, %ph, -, Htr, Hb⟩
   ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
   subst e
   -- (G5, I-DLb) the commit lower bounds at the rename and the provenance; `dcur`'s are `d`'s in every arm
@@ -1625,9 +1620,10 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     iframe Hc0 HR
     isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
     iexact Hwl
-  | run =>
+  | run x =>
+    isimp only [BornPh.inst] at Htr
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C A A2 SD hfs hdf hQ hSD (gnAtB_rcAtF hgn) hgn
-        (fun Dl j => uint.nat (metaIdx Dl) < j) (fun Dl j h => by omega)
+        (fun Dl j => uint.nat (metaIdx Dl) < j) (fun Dl j h => by omega) x
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HSD Hin Hic
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, HR⟩
     · iintro !> %k %Dl %Dn %_ %hk HK Hrm

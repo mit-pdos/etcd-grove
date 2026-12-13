@@ -65,14 +65,16 @@ inductive BornPh where
   | rest (v : Option (Ino × NamesH × NamesH))
   | ropen
   | ren (j : Nat)
-  | run
+  /-- (ledger "the live install's lend", data-r5 lead 4; I-S) at the live install in flight `x` (the image a live take
+  lent, `none` when none): one arm, its install row (`lendBB`) and the taken-index row (`takeRowB`) indexed by it. -/
+  | run (x : Option w64)
 
-/-- The sub-state's code (`ren j` at the odd numbers, `rest v` at the even numbers from 8). -/
+/-- The sub-state's code (`rest v` at the multiples of 4, `run x` at 2 modulo 4, `ren j` at 3 modulo 4, `ropen` 1). -/
 def BornPh.code : BornPh → Nat
-  | .rest v => 2 * (3 + (Pos.Countable.encode v).toNat)
-  | .ropen => 2
-  | .run => 4
-  | .ren j => 2 * j + 1
+  | .rest v => 4 * (Pos.Countable.encode v).toNat
+  | .ropen => 1
+  | .run x => 4 * (Pos.Countable.encode x).toNat + 2
+  | .ren j => 4 * j + 3
 
 theorem BornPh.code_inj {p q : BornPh} (h : p.code = q.code) : p = q := by
   cases p <;> cases q <;> simp only [BornPh.code] at h <;> first | rfl | omega | (congr 1; omega) |
@@ -80,6 +82,12 @@ theorem BornPh.code_inj {p q : BornPh} (h : p.code = q.code) : p = q := by
 
 noncomputable instance BornPh.countable : Pos.Countable BornPh :=
   .ofInjective (fun p => Pos.Countable.encode p.code) (fun _ _ h => BornPh.code_inj (Pos.encode_inj h))
+
+/-- (ledger "the live install's lend", data-r5 lead 4; I-S) **The live install in flight at a sub-state**: `run x`'s
+`x`, none elsewhere. -/
+def BornPh.inst : BornPh → Option w64
+  | .run x => x
+  | _ => none
 
 /-- **A born store generation's ghost names** (I-B): the store invariant's crashed-side token `γt` (`tokD`), the
 view `γv` (a `BornPh`, halves: the body's and code's, so a code step knows the body's sub-state), and (β, ledger
@@ -505,6 +513,47 @@ theorem takeRowB_none_live (g : DataGB) (γf : GName) (WLb : Nat → IProp GF) (
   · iunfold takeRowB; iexists T; iframe Ha Hrow
   · iexact Hl
 
+/-- (I-S; ledger "the live install's lend", data-r5 lead 4) **The removal facts weakened to the live law, away from the
+install in flight**: the row's authority reads a take's pin (`snapCrash.kidx ko = x`, the index the lend record revives,
+`runB_crash`'s `HW`). -/
+theorem takeRowB_rmW (g : DataGB) (γf : GName) (WLb : Nat → IProp GF) (x : Option w64)
+    (ko : Option (w64 × backend.Data)) (hg : gnAtB g γf) (hko : snapCrash.kidx ko = x) :
+    ⊢ takeRowB (GF := GF) g γf WLb x -∗
+      ∀ S : w64 → Prop, □ (∀ i, ⌜S i⌝ → rmTB γf WLb i) -∗
+        □ (∀ i, ⌜S i ∧ snapCrash.kidx ko ≠ some i⌝ → rmLiveB γf WLb i) := by
+  iintro H %S #HA %i
+  iunfold takeRowB at H
+  icases H with ⟨%T, Ha, #Hrow⟩
+  by_cases hS : S i
+  · ihave #Hi := HA $$ %i %hS
+    iunfold rmTB at Hi
+    icases Hi with (#Hl | ⟨%g', %hg', #Ht⟩)
+    · iintro !> -; iexact Hl
+    obtain rfl := gnAtB_agree hg' hg
+    iunfold takenB at Ht
+    ihave %hl := ghost_map_lookup $$ Ha Ht
+    have hk : T !! i ≠ none := by simp [hl]
+    icases Hrow $$ %i %hk with (%h | #Hl)
+    · iintro !> %hi
+      exact absurd (hko.trans h) hi.2
+    · iintro !> -; iexact Hl
+  · iintro !> %h
+    exact absurd h.1 hS
+
+/-- (I-S; ledger "the live install's lend", data-r5 lead 4) **What the store keeps of an image a live install took**, at
+the install in flight `x = some j` (nothing at `none`): the other half of the claim on `<j>.snap.db` in the snapshot
+directory `js` (the take lent the first to code, `storage.snapHeld_lend`), the directory's path at the roots `R`, the
+name's durable crash promise, the settled durable file and the image's pin. The run arm's install row; at a crash, the
+revival kit (`lendBB_read`, then `runB_crash`'s `lendRB`). -/
+def lendBB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roots) : Option w64 → IProp GF
+  | none => iprop(emp)
+  | some j =>
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+    iprop(∃ (Dj : backend.Data) (js i : Ino) (h : NamesH), ⌜h.cur !! snap.snapDBName j = some (.file i)⌝ ∗
+      osPathS (L := Robust.atCtxD L) R (config.snapDirOf c.dd) DFrac.discard js ∗
+      osNames (L := Robust.atCtxD L) js (.only [snap.snapDBName j]) (DFrac.own (1 : Qp).half) h ∗
+      nameCrash h js (snap.snapDBName j) (durNamed i) ∗ bbolt.fileHoldsMDurS i Dj ∗ imgPinB g j Dj)
+
 /-- (β, I-S; ledger 303b2db0e62, coordinator ruling 2 option (i)) **The generation's snapshot directory's handles at
 `(γk, γl, γh)`** (the registry `g.γS`'s): its invariant at the generation's removal facts `rmTB γf WLb` (ledger
 d5730d0312c: the live removal law, a saved index whose file is gone having the floor and the WAL's bound, a held image
@@ -726,7 +775,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           imgPinB g k Ds ∗ £ 1 ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E ∗
           dataRootCB c L R))
-  | .run =>
+  | .run x =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
         (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γt γk γl γh : GName),
@@ -739,7 +788,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           snapCallCB L (c.toN R) ∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
           Robust.dataPinK g.γK (γt, i0, d.prov) ∗ Robust.dataPinK g.γS (γk, γl, γh) ∗ token γt ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
-          dataRootCB c L R) ∗
+          lendBB c L g R x ∗ dataRootCB c L R) ∗
         ([∗map] j ↦ D' ∈ d.snaps, ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k D') ∗
         □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))))
 
@@ -764,7 +813,8 @@ theorem optLb_some (WLb : Nat → IProp GF) (j : Nat) : optLb WLb (some j) ⊢ W
 
 /-- **The born store's representation** (I-B): the abstract state's half at `γd` (the member invariant holds the
 other), the view's half at the sub-state, and the body there; (G5) the commit lower bounds `WLb` at the rename and the
-provenance (`optLb`); (ledger d5730d0312c) the taken-index row, no install in flight (`takeRowB … none`); (ledger 42423a0f48c, Data/K1 step 4; I-B, I-F) half the authority of the data's one-way stage
+provenance (`optLb`); (ledger d5730d0312c) the taken-index row at the sub-state's install in flight (`takeRowB … ph.inst`, ledger "the live
+install's lend": a live take's index is the run arm's `x`); (ledger 42423a0f48c, Data/K1 step 4; I-B, I-F) half the authority of the data's one-way stage
 counter `g.γb` at `n` (Data/K1 P1: the other half is the `rest` arm's, or the running backend's payload's, `kbStageB`,
 in the open's record, the commit invariant or the `ren` arm) (0: the boot rest of a fresh start, where the removal window may be open; 1: opened at boot; 2:
 `Finalize` ran; 3: closed at the narrowing at `Start`, minting `bootClosed g.γb` for the WAL's first record), the body's
@@ -774,9 +824,8 @@ def dataRepB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : Go
     (γd γf : GName) (WLb : Nat → IProp GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ optLb WLb d.ren ∗ optLb WLb d.prov ∗ recRowB g.γrc γf WLb d ∗
-    takeRowB g γf WLb none ∗
     ∃ n : Nat, monoNatAuthOwn g.γb (1 : Qp).half n ∗ preFinB g.γpf g.γb n ∗
-    ∃ ph : BornPh, ghostVar g.γv (1 : Qp).half ph ∗ dataBodyB c eqD L γf g WLb n d ph)
+    ∃ ph : BornPh, ghostVar g.γv (1 : Qp).half ph ∗ takeRowB g γf WLb ph.inst ∗ dataBodyB c eqD L γf g WLb n d ph)
 
 /-- **The born store's invariant** (`ImgR.Specs.dataOpen`'s `DS`; persistent; I-B): the representation, or the crashed
 side with the token `g.γt` (`tokD`; the crash law spends it closing the invariant); the names carried by the floor's name
@@ -879,6 +928,10 @@ instance dataRenName_timelessB (L : GooseLocalGS GF) (J i0 is : Ino) (xr : Nat) 
     Timeless (Robust.dataRenName (hG := ⟨G, Robust.atCtxD L⟩) J i0 is xr er) := by
   unfold Robust.dataRenName nameCrash; infer_instance
 
+instance lendBB_timeless (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roots) (x : Option w64) :
+    Timeless (lendBB c L g R x) := by
+  cases x <;> simp only [lendBB] <;> (try unfold nameCrash bbolt.fileHoldsMDurS) <;> infer_instance
+
 set_option synthInstance.maxSize 65536 in
 set_option synthInstance.maxHeartbeats 8000000 in
 set_option maxHeartbeats 8000000 in
@@ -963,11 +1016,13 @@ def bornRenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     idPfxInv c.gen c.pfx)
 
 /-- (β) **The `run` arm's full form**: `dataRunB` at the payload and (ledger d5730d0312c) the generation's removal facts
-`rmTB γf WLb`, and the floor's lower bound at the open's data. -/
+`rmTB γf WLb`, with (ledger "the live install's lend", data-r5 lead 4) the lend record of the install in flight `x`
+(`lendRB` at an image whose index is `x`), and the floor's lower bound at the open's data. -/
 def bornRunF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF)
-    (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (o : Prop) (d : DA) : IProp GF :=
-  iprop(dataRunB c img o d.prov L d (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; kbStageB c γf g.γb d.prov)
-      (rmTB γf WLb) ∗
+    (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (o : Prop) (d : DA) (x : Option w64) : IProp GF :=
+  iprop((∃ ko : Option (w64 × backend.Data), ⌜snapCrash.kidx ko = x⌝ ∗
+      dataRunB c img o d.prov L d (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; kbStageB c γf g.γb d.prov)
+        (rmTB γf WLb) ko) ∗
     (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
       iprop(□ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))))))
 
@@ -1252,15 +1307,45 @@ theorem bornRen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iframe Hik
   ipureintro; exact hf.2.2.2.2.2.2
 
+/-- (ledger "the live install's lend", data-r5 lead 4) **The lend record's pin read**: `lendRB` at the image the pin
+names. -/
+theorem lendBB_read (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF)
+    (g : DataGB) (R : Roots) (x : Option w64) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    imgRdB img L g ∗ lendBB c L g R x ⊢
+      imgRdB img L g ∗ ∃ ko : Option (w64 × backend.Data), ⌜snapCrash.kidx ko = x⌝ ∗ lendRB c img L R ko := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  rcases x with _ | j
+  · simp only [lendBB]
+    iintro ⟨Hrd, -⟩
+    iframe Hrd
+    iexists none
+    simp only [lendRB]
+    isplitr
+    · ipureintro; rfl
+    · iempintro
+  · simp only [lendBB]
+    iintro ⟨Hrd, %Dj, %js, %i, %h, %hh, #Hp, Hn, #Hnc, Hf, #Hpin⟩
+    icases imgPinB_read img L g j Dj $$ [Hrd Hpin] with ⟨Hrd, #Hi⟩
+    · iframe Hrd Hpin
+    iframe Hrd
+    iexists some (j, Dj)
+    isplitr
+    · ipureintro; rfl
+    simp only [lendRB]
+    iexists js, i, h
+    iframe Hp Hn Hnc Hf Hi
+    ipureintro; exact hh
+
 /-- (β) **The `run` arm with the handles is its full form**, at (ledger d5730d0312c) the generation's removal facts
 `rmTB γf WLb`: one of its later credits reads the registries (the commit invariant, the generation's snapshot
 directory's invariant, the records' images' certificates). -/
 theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
-    (o : Nat) (d : DA) (w' : Robust.WalAbs) :
+    (o : Nat) (d : DA) (w' : Robust.WalAbs) (x : Option w64) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d .run ={⊤}=∗
-        bornRunF c img L γf g WLb (noRecord w') d := by
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.run x) ={⊤}=∗
+        bornRunF c img L γf g WLb (noRecord w') d x := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
   iintro #Hgd #Hh H
@@ -1269,7 +1354,7 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iunfold restHB at Hrest
   icases Hrest with ⟨#Hos, #Hab, #Hid, %R0, %M0, #HpR0, #HpM0, #Hsh, #Himgs⟩
   icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hroot⟩, #Hsn, #Hfl⟩
+    Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hroot⟩, #Hsn, #Hfl⟩
   ihave %eR := dataPin_agreeB g.γR R R0 $$ HpR HpR0
   subst eR
   iinv Hinv with Hrb Hclose
@@ -1297,6 +1382,8 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     iintro !>
     iexists M0
     iframe HpM0 Himgs
+  icases lendBB_read c img L g R x $$ [Hrd Hlend] with ⟨Hrd, %ko, %hko, Hlend⟩
+  · iframe Hrd Hlend
   iunfold imgRdB at Hrd
   icases Hrd with ⟨HrI, -⟩
   imod Hclose $$ [HrI HrO HrK HrS] with -
@@ -1318,12 +1405,14 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   · iframe Hroot Hos Hab Hsh
   iunfold bornRunF
   iframe Hfl
+  iexists ko
+  isplitr; · ipureintro; exact hko
   iunfold dataRunB
   iframe Hid
   isplitr; · ipureintro; exact hpr
-  isplitl [Hcd Htd Hcm Htm Hsc Hdbn Htok Hc1 Hc2 Hkeep Hroot]
+  isplitl [Hcd Htd Hcm Htm Hsc Hdbn Htok Hc1 Hc2 Hkeep Hlend Hroot]
   · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, kbStageIC c g.γb, Out, gic, gout, γt
-    iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hc1 Hci Htok Hc2 Hkeep Hroot
+    iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hc1 Hci Htok Hc2 Hkeep Hlend Hroot
     isplitr; · ipureintro; exact hf
     iintro !> %Dl %Dn HK
     icases kbStageB_atLaw c γf g.γb d.prov w' $$ Hgd with #Hlaw

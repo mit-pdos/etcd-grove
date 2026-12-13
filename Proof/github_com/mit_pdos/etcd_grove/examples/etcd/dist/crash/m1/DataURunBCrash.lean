@@ -13,6 +13,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestDCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawRevive
 
 @[expose] public section
 
@@ -66,17 +67,34 @@ variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [go.BasicI
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- (I-S; ledger "the live install's lend", data-r5 lead 4) **What the store keeps of an image a live install took**, at
+`ko = some (j, Dj)` (nothing at `none`): the other half of the claim on `<j>.snap.db` in the snapshot directory `js`
+(code holds the first, `snapHeldQ … ½`: `storage.snapHeld_lend`), the directory's path at the roots `R`, the name's
+durable crash promise, the settled durable file and the image's certificate. At a crash before the rename it is the
+revival kit (`snapCrash.reviveG`, in `runB_crash`): the file goes back among the directory's files. -/
+def lendRB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (R : Roots) :
+    Option (w64 × backend.Data) → IProp GF
+  | none => iprop(emp)
+  | some (j, Dj) =>
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+    iprop(∃ (js i : Ino) (h : NamesH), ⌜h.cur !! snap.snapDBName j = some (.file i)⌝ ∗
+      osPathS (L := Robust.atCtxD L) R (config.snapDirOf c.dd) DFrac.discard js ∗
+      osNames (L := Robust.atCtxD L) js (.only [snap.snapDBName j]) (DFrac.own (1 : Qp).half) h ∗
+      nameCrash h js (snap.snapDBName j) (durNamed i) ∗ bbolt.fileHoldsMDurS i Dj ∗ □ img L j Dj)
+
 /-- **A born store's running rows** (I-B, I-L, I-S, I-F; the `.run true` arm's durable part, see the module docstring):
 no pending data and no rename; the data root's rights, the durable spine and the first start's probes as `RestDB`'s;
 `db` naming the file `i0` of the **open** backend, whose commit invariant at the payload `KB` (I-L: `dsKB` for the store)
 and its token and later credit the body holds (`dataBkOpen`'s, `backend.dbCrash`'s), and (ledger 2026-12-11,
 "`RestDB`/`RestDR`/`dataRunB` take the provenance `r`") the payload's image certificates at `r` at the boot-window guard `o` (`dbCertP`; Data/K1 P2, 2026-12-12: the commit owner's stage share decides it, so the born store states it beside the crashed WAL, `kbStageB_atLaw`, where until then it was strict, `dbCertS`, ledger c8397ab880); the snapshot directory's invariant
-at the removal facts `Rm` and its later credit (`snapDirKeep`); for each received image `j ∈ d.snaps`, its index saved
+at the removal facts `Rm` and its later credit (`snapDirKeep`), and (ledger "the live install's lend", data-r5 lead 4)
+what the store keeps of an image a live install took (`lendRB … ko`); for each received image `j ∈ d.snaps`, its index saved
 in the snapshot map with the image's certificate (I-S: `SaveDBFrom` returned before the store recorded it,
 `snap/db.go:39-98`, `rafthttp/http.go:279,307`); the request-id prefix's invariant. (Ledger 303b2db0e62) Which held
 images a removal fact is refuted for is the crash's argument (`runB_crash`'s filter), not a row. -/
 def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (o : Prop) (r : Option Nat)
-    (L : GooseLocalGS GF) (d : DA) (KB : backend.Data → backend.Data → IProp GF) (Rm : w64 → IProp GF) : IProp GF :=
+    (L : GooseLocalGS GF) (d : DA) (KB : backend.Data → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (ko : Option (w64 × backend.Data)) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
     (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γb : BNames) (P : BParams) (W Pk : IProp GF)
@@ -90,44 +108,74 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
       £ 1 ∗ cmtInvKc γb P W Pk i0 KB IC Out gic gout γt ∗ token γt ∗
       □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertP c.γ o r Dl ∗ dbCertP c.γ o r Dn) ∗
-      £ 1 ∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) Rm ∗
+      £ 1 ∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) Rm ∗ lendRB c img L R ko ∗
       dataRootU c L R) ∗
     □ (∀ (j : Nat) (D' : backend.Data), ⌜d.snaps !! j = some D'⌝ →
         ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved c.γsd k ∗ □ img L k D') ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
+/-- (ledger "the live install's lend", data-r5 lead 4) **The lend record is the revival kit**: its half claim on
+`<j>.snap.db`, read against the crash (`nameCrash_crash`), names the lent file there (the name was durable). -/
+theorem lendRB_revive (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool) (V' : Hist)
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (R : Roots) (ko : Option (w64 × backend.Data)) :
+    ⊢ osSharedInv (L := atCtxD L) R -∗ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' -∗
+      lendRB c img L R ko ={⊤}=∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ∗
+        snapCrash.reviveG (hG := ⟨G, atCtxD L⟩) R (config.snapDirOf c.dd) V' (img L) ko := by
+  rcases ko with _ | ⟨j, Dj⟩
+  · simp only [lendRB, snapCrash.reviveG]
+    iintro #Hsi Hr -
+    imodintro
+    isplitl [Hr]
+    · iexact Hr
+    · iempintro
+  · iintro #Hsi Hr Hl
+    simp only [lendRB]
+    icases Hl with ⟨%js, %i, %h, %hh, #Hp, Hn, #Hnc, Hf, #Hi⟩
+    imod nameCrash_crash Q (atCtxD L) (atCtxD L') Dx tt V' R js (snap.snapDBName j) (DFrac.own (1 : Qp).half) h
+      (durNamed i) ⊤ (by simp) $$ Hsi Hr Hn Hnc with ⟨%hv, Hr, Hn⟩
+    unfold durNamed at hv
+    imodintro
+    iframe Hr
+    simp only [snapCrash.reviveG]
+    iexists js, DFrac.discard, h, i
+    iframe Hp Hn Hf Hi
+    ipureintro; exact hv
+
 /-- **The running born store crosses a crash** (see the module docstring): `RestDBRP` (at the guard `o`) at `L'` at the
 state with `db` the file the crash left, one of the payload's pair (`KB Dl Dn` given back to the client), and (ledger
 303b2db0e62) the held images the filter `S Dl` selects, each of which the payload refutes the removal of (`Hnr`: a
-held image above the floor is on disk; ledger d5730d0312c: reading the frame `F`, the taken-index authority, which it
-gives back), at **any** removal row `Rm'` (`RestDB` beside any WAL `w` is the instance
-`Rm' := rmLawW w _`).
+held image above the floor is on disk), at **any** removal row `Rm'` (`RestDB` beside any WAL `w` is the instance
+`Rm' := rmLawW w _`). (Ledger "the live install's lend", data-r5 lead 4) A lent image `ko` (`lendRB`) is revived among
+the directory's files (`snapDir_crashRawMK`), and the removal facts are weakened once into `Rm'` away from it (`HW`, a
+wand that may own what refutes them: the born store's taken-index authority).
 `Hdet`: images certified at one index agree up to `eqD` (the store's: K1's level, `Img_of_imageOn`). As
 `restDB_crash`, the file system's configuration (`hfs`) and the length bound (`hdf`) are the deployment's; `hQ` is
 `etcdCQ`'s first conjunct. -/
 theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (o : Prop) (r : Option Nat) (d : DA) (R : Roots) (KB : backend.Data → backend.Data → IProp GF) (Rm : w64 → IProp GF)
-    (S : backend.Data → Nat → Prop) (F : IProp GF)
+    (o : Prop) (r : Option Nat) (d : DA) (R : Roots) (KB : backend.Data → backend.Data → IProp GF)
+    (Rm Rm' : w64 → IProp GF) (ko : Option (w64 × backend.Data)) (S : backend.Data → Nat → Prop)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗
+      (∀ S' : w64 → Prop, □ (∀ i, ⌜S' i⌝ → Rm i) -∗ □ (∀ i, ⌜S' i ∧ snapCrash.kidx ko ≠ some i⌝ → Rm' i)) -∗
       □ (∀ (k : w64) (Dl Dn : backend.Data), ⌜d.snaps !! uint.nat k ≠ none⌝ -∗ ⌜S Dl (uint.nat k)⌝ -∗ KB Dl Dn -∗
-        F -∗ Rm k -∗ False) -∗ F -∗
-      dataRunB c img o r L d KB Rm -∗ dataInU L L' Q R c.dd V' -∗
+        Rm' k -∗ False) -∗
+      dataRunB c img o r L d KB Rm ko -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗ F ∗
-        RestDBRP c img eqD o r Rm L' { d with db := some D', snaps := snapsKeep (S Dl) d.snaps } := by
+      ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
+        RestDBRP c img eqD o r Rm' L' { d with db := some D', snaps := snapsKeep (S Dl) d.snaps } := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
-  iintro #Himg #Hdet #Hcr #Hnr HFr HR Hin Hic
+  iintro #Himg #Hdet #Hcr HW #Hnr HR Hin Hic
   iunfold dataRunB at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt,
     ⟨%hrd, %ssd, %ssm, %sss, %hln, %hi⟩, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hlc1, Hci, Htk, #HKc, Hlc2, Hkeep,
-    Hroot⟩, #Hsv, #Hid⟩
+    Hlend, Hroot⟩, #Hsv, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
   iunfold dataInU at Hin
@@ -193,10 +241,10 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       iprop(∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i D')
       iprop(∃ (M' : GMap w64 backend.Data) (E : GMap w64 Unit),
-        snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rm M' E)
+        snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rm' M' E)
       hrd hfs hV2 hw h1m htd htm (hJs jd hrd) hsd hfit (hD jd hrd)
   simp only [DataNU.toN_R, DataNU.toN_dd] at h3
-  imod h3 $$ Hr Hsi Hsi' HJs Hown Hsp [Hlc1 Hci Htk] [] [Hlc2 Hkeep]
+  imod h3 $$ Hr Hsi Hsi' HJs Hown Hsp [Hlc1 Hci Htk] [] [Hlc2 Hkeep Hlend HW]
     with ⟨%D', HP, Hf', #Hsp', #Hsm', #Hsdm', Hjd', Ht1, Hjm', Ht2, Hcall', HdbN, Hr⟩
   · iframe Hlc1 Hci Htk
   · iintro %Dx %hDx Hr ⟨Hlc, Hci, Htk⟩
@@ -218,11 +266,12 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     iframe HK Hf
     ipureintro; exact hD2
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
-    imod snapCrash.snapDir_crashRawM (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
-        (config.snapDirOf c.dd) c.γsd (img L) (img L') Rm Rm hJ
+    -- (ledger "the live install's lend") the lend record, its name read across the crash: the revival kit
+    imod lendRB_revive Q L L' Dx true V' c img R0 ko $$ Hsi Hr Hlend with ⟨Hr, Hkit⟩
+    imod snapCrash.snapDir_crashRawMK (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
+        (config.snapDirOf c.dd) c.γsd (img L) (img L') Rm Rm' ko hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
-        $$ Hlc2 Hkeep Hcr [] Himg Hk Hsi Hr Hdo Hslots with ⟨%D4, %M, %M', %E, %hM', Hraw', Hr⟩
-    · iintro !> %j H; iexact H
+        $$ Hlc2 Hkeep Hcr HW Himg Hk Hsi Hr Hdo Hslots Hkit with ⟨%D4, %M, %M', %E, -, Hraw', Hr⟩
     imodintro
     iexists D4
     iframe Hr
@@ -235,9 +284,9 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   · rcases hD0 with rfl | rfl
     · iapply (dbCertP_gen G L L' c.γ o r _) $$ Hl
     · iapply (dbCertP_gen G L L' c.γ o r _) $$ Hn
-  icases snapCrash.snapDirRawM_savedAll_dom (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rm M' E
-      iprop(KB Dl Dn ∗ F) (fun j => snapsKeep (S Dl) d.snaps !! j) eqD $$ [] Hdet [] [HK HFr] Hraw'
-      with ⟨Hraw', ⟨HK, HFr⟩, %hsn⟩
+  icases snapCrash.snapDirRawM_savedAll_dom (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rm' M' E
+      iprop(KB Dl Dn) (fun j => snapsKeep (S Dl) d.snaps !! j) eqD $$ [] Hdet [] [HK] Hraw'
+      with ⟨Hraw', HK, %hsn⟩
   · iintro !> %j %D' %hj
     have hj' := (snapsKeep_some hj).2
     icases Hsv $$ %j %D' %hj' with ⟨%k, %hk, #Hs, #Hi⟩
@@ -247,16 +296,16 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     · iapply (show snapSaved (hG := ⟨G, atCtxD L⟩) c.γsd k ⊢ snapSaved (hG := ⟨G, atCtxD L'⟩) c.γsd k from by
         unfold snapSaved; exact .rfl) $$ Hs
     iintro !>; iapply Himg $$ Hi
-  · iintro !> %k %hk ⟨HK, HFr⟩ Hrm
+  · iintro !> %k %hk HK Hrm
     have hk' : snapsKeep (S Dl) d.snaps !! uint.nat k ≠ none := hk
     rw [snapsKeep_lookup] at hk'
     by_cases hS : S Dl (uint.nat k)
     · rw [if_pos hS] at hk'
-      iapply Hnr $$ %k %Dl %Dn %hk' %hS HK HFr Hrm
+      iapply Hnr $$ %k %Dl %Dn %hk' %hS HK Hrm
     · rw [if_neg hS] at hk'; exact absurd rfl hk'
-  · iframe HK HFr
+  · iexact HK
   icases snapCrash.snapDirRawM_savedE (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
-    Rm M' E $$ Hraw' with ⟨Hraw', #HsE⟩
+    Rm' M' E $$ Hraw' with ⟨Hraw', #HsE⟩
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
   ihave Hroot := dataRootU_of L' c R0 hRok $$ Hos Hab Hsi' Hpath [Hsp']
   · iright; iexists jd, js; iframe Hsp'; ipureintro; exact hrd
@@ -264,7 +313,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   icases touchLeft_kindK L' _ $$ Ht2 with ⟨%ht2, Ht2⟩
   imodintro
   iexists Dl, Dn, D0
-  iframe HK HFr
+  iframe HK
   isplitr; · ipureintro; exact hD0
   iunfold RestDBRP
   isplitr; · ipureintro; exact hpr
