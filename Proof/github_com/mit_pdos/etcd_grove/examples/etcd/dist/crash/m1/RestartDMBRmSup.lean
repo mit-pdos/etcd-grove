@@ -67,7 +67,7 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     iunfold runHBAt at Hrh
     icases Hrh with ⟨%P, %W, %Pk, %gic, %gout, #Hci⟩
     iunfold cmtInvKc at Hci
-    icases Hci with ⟨-, -, -, -, -, #Hg, #Hsv, -⟩
+    icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
     iapply (srvKVSyncedAt_cap E ai d i cl γA r.2.2.2 gout hbk ⊤) $$ [Hsync Hst Hg Hsv]
     iframe Hsync Hst Hg Hsv
   imod (bornRunCode_rmSup c img eqD L γd γf WLb hW d.γB i (uint.nat ai)) $$ [Htk Hcap] Hnc with
