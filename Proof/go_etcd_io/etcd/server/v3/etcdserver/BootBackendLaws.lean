@@ -90,12 +90,14 @@ leaves the window at its first step (`hook_set_au`, `ci_advance_au`), and a swap
 backend's committed keys (`ReadTx`) and the batch transaction's buffered ones (the unlocked reads) are
 `π.m0`. Not provable from the backend's proved model, which says nothing of what `ReadTx` reads of the
 hook's keys (`CindexBackend.lean`), nor from the protocol's invariant, which keeps only bounds of the
-stored index, not this history. (T3-open lead 4, 2026-12-13) At every batch-lock resource `Pr` of the
+stored index, not this history. (D67 lead 7, ledger 7b8931285ad) Beside the invariant, the package facts
+`isPkgInit etcdserver`, which the reads' callee specs need. (T3-open lead 4, 2026-12-13) At every batch-lock resource `Pr` of the
 opened backend's `isBackend`: the argument never reads it. (D67 lead 6, ledger 2eac123972d) At names whose committed
 hook keys' name is the backend's (`π.hkc = γB.hkc`, `rfl` at every open at `futPhys`): the boot view's loan of the
 protocol's half is the client's half of the opened backend's (`MetaViewBackend.lean`). -/
 abbrev bootstrapBackend.metaSnap.law : Prop :=
-  ∀ (cl : Cluster) (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF), inv applyN (consInv (GF := GF) γA Rw Lk) ⊢
+  ∀ (cl : Cluster) (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF),
+    inv applyN (consInv (GF := GF) γA Rw Lk) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧
           π.hkc = γB.hkc⌝ -∗
@@ -113,7 +115,7 @@ in `InvRunRes.lean`): at the trivial image row, the meta reads with a reader slo
 theorem bootstrapBackend.metaSnap.rows (hMS : bootstrapBackend.metaSnap.law (GF := GF)) (cl : Cluster)
     (γA : ApplyNames) (Lk : TLink GF := TLink.triv)
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ⊢
+    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧
           π.hkc = γB.hkc⌝ -∗
@@ -123,8 +125,8 @@ theorem bootstrapBackend.metaSnap.rows (hMS : bootstrapBackend.metaSnap.law (GF 
           backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b Pr -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) := by
-  iintro #Hinv
-  ihave #H := hMS cl γA TRow.triv Lk $$ Hinv
+  iintro ⟨#Hinv, #Hpkg⟩
+  ihave #H := hMS cl γA TRow.triv Lk $$ [$Hinv $Hpkg]
   iintro !> %π %γB %P %D %Hp Hk Hf
   icases H $$ %π %γB %P %D %Hp Hk Hf with ⟨Hk, Hf, HW⟩
   iframe Hk Hf
