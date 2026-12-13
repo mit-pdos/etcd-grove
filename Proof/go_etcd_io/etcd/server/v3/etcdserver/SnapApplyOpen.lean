@@ -402,7 +402,7 @@ theorem snap_createR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : ba
     (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
     (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) :
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
       ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
@@ -440,7 +440,8 @@ theorem snap_createR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : ba
   ispecialize HIr $$ %γB
   ispecialize HQ $$ %γB
   have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ metaRaftTermOf D = (futPhys π0 γB).rk0 ∧
-      (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn := ⟨hP, hm, hr, rfl, rfl⟩
+      (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn ∧ (futPhys π0 γB).hkc = γB.hkc :=
+    ⟨hP, hm, hr, rfl, rfl, rfl⟩
   icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
   ispecialize HmB $$ %(Ir γB) %(Q γB)
   ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) (Q γB) (m := π0.m0) $$ [Hk HIr HQ HL Hck1]
