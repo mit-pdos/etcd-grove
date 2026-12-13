@@ -50779,3 +50779,16 @@ the trivial ones take `openPreR_of_openPre`.
 - This strengthens the untrusted intermediate postcondition and supplies more to
   the backend proof. It requires no particular value of p, no new ghost allocation,
   and no change to the trusted models or the final statement.
+
+## I-R. Positive-term evidence for released Raft replies (G2, 2026-12-13)
+
+A follower's pending outbox lacks durable evidence before enter. For the ordinary
+Ready cut, retain the fact from cutClose_set that the cut's maps contain a campaign
+key at the current term. Use that key only when the batch supplies durFrags. The
+leader fast path can use the existing isLeader campaign record immediately.
+At positive terms either source yields enteredPositive for the sender, a persistent
+fragment of reCamp that contradicts the initial durable state. Include MsgAppResp
+and MsgHeartbeatResp in replicationFrom so that the actual source can be used.
+These changes strengthen untrusted postconditions using existing I-R resources.
+They require no new ghost ownership, change to the trusted model, restriction to
+static mode or change to the final theorem.
