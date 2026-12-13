@@ -50970,3 +50970,28 @@ the trivial ones take `openPreR_of_openPre`.
   - The pin row: besides `dataOpenB` (`hdbw`), the removal's close (`bornRep_close`, `bornFinal`) moves `d` to
     `d.removed` (`db = none`), so it takes the boot pin `walBootPin γf w0` and `noRecord w0` (its caller,
     `removeBackendDurably`'s proof, has both).
+
+## I-F, I-B. The open's arms hold the member level as the rest arm does: its facts per crash, in the member link's copy (Data/K1 lead 46, 2026-12-13)
+- **Spec:** the born store's `ropen`, `ren` and `running` arms (`dataBodyB`, `m1/DataBorn.lean`), `RestDBX`
+  (`m1/DataBornCrash.lean`) and `dataRunB` (`m1/DataURunBCrash.lean`): each states `probeSettled jm hm` and
+  `dataLeftNamesU jd jm hd hm` of the member directory `jm` (its claim `.except [snap]` at `hm`).
+- **Defect:** both are unconditional (`∀ K`), and nothing gives them on the fresh path, where `TouchDirAll` makes
+  `member` in the same generation as the open (`bootstrap.go:67`, then `:69`, `:101`). A directory made at `x` knows its
+  names only at a crash keeping `x` (`osNames_newDir_fresh`, `GooseLang/Ext/Fs/TreeSharedNewDir.lean:84`: `∀ K, K x →
+  hJ.valAfter J K b' = none`; at a `K` dropping `x` its names are `hJ.boot`'s, unknown). The rest arm says so: the
+  member level is `lvlRow … top := true` with the link's copy (`gc = some snap`), the `snap` level `top := false`
+  (`restCB`), so its facts are `linkFacts`, per crash keeping the durable `member` link. So the rest → `ropen` move
+  (bornOpenGlue) cannot produce `probeSettled jm hm` from the rest arm. On a restart the claims are fresh (`namesOf`,
+  settled), which is why the crash lemmas never met it.
+- **Evidence:** `restCB` (`DataBorn.lean` ~723), `lvlRow_some` (`DataURestWCrash.lean:48`), `lvlOwnP`
+  (`DataURestW.lean:385`: `false => True`), `linkFacts` (`:392`), `lvlFactK_new` (`DataBornMk.lean:39`).
+- **Change (decided):** in the three arms, `RestDBX` and `dataRunB`, replace `probeSettled jm hm ∧ dataLeftNamesU jd jm
+  hd hm` by the rest arm's own facts: `lvlOwnP jd hd member true` (the data directory, a root: `probeSettled jd hd` and
+  its names) and the member link's persistent copy `linkCopy L jd member (some snap) (jm, hm)`. The crash lemmas read
+  `lvlFactK jm hm snap K` at the crash's `K` from the copy, the `K` keeping the durable link (`osSpineDur jd [member] jm`'s
+  `nameCrash` at its commit bound), as `restDBwP_crash` does for the rest arm. No new arm, no cell: the facts the rest arm
+  already holds stay in one form across the open. After a crash the claims are `namesOf`, settled, and the copy is
+  rebuilt (`linkCopy_of_spine`).
+- **Status:** recorded; not coded (lead 46 stopped at the statement). Consumers: `bornROpen_crash`/`_revive`,
+  `bornRun_crash`/`_revive`, `bornRen_crash`/`_revive`, `restDBX_crash`, `runB_crash`, and the destructs in `RecvBody`,
+  `DataBornRmSup`, `RestartDataProbe`.
