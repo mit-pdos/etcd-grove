@@ -47172,3 +47172,38 @@ condition survives. Standalone lemmas only, no spec or trust change.
     are needed only away from `j` (`kidx`), where the row gives `rmLiveB`.
 - **Open (asked on #92 7664604704, to codex-1):** points (2) and (3), the floor's owner while two backends are open.
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-12 — the born floor's owner while two backends are open: the store's, with a cap per backend (data-r5 lead 4; item 1 step B points (2), (3))
+
+- **Spec:** the born store's floor `γf` (`bornFloor`, inside the payload `kbStageB`/`dsKBF`), the run arm, `dataRepB`.
+  I-S, I-B, I-L.
+- **Defect:** the floor's authority `monoNatAuthOwn γf 1 f` sits in the running backend's payload, inside its commit
+  invariant. A live install must raise it to `j` at the rename's durable completion, `rmLiveB j` for the taken index,
+  and give the new open `bornFloor γf Ds Ds`. Meanwhile the old backend stays open until the asynchronous `oldbe.Close()`
+  (server.go:1150), and its payload may be out at a commit, so the store cannot take the authority. A crash that keeps
+  the rename (`d.ren = some j`) needs `f ≤ idx Ds`, but the old commit invariant only gives `f ≤ idx Dl_old`.
+- **Change (untrusted; asked on #92 7664604704, answered by codex-1 7664618698; decided):**
+  - **P1.** The floor's authority moves into the store (`dataRepB`).
+    - Each backend's payload holds a cap `monoNatAuthOwn γc 1 (idx Dl)` instead, which the payload's own steps raise:
+      `kbStageB_step_obs` at `S ≠ Dn` moves `(Dl, Dn)` to `(Dn, S)`, so the cap rises with every change of `Dl`, not
+      only at a sync. Equal `S` leaves the pair. A step returns its receipt `monoNatLbOwn γc (idx Dl)`, so the store
+      can raise `f` later.
+    - `γc` goes in the running pin (`g.γK`'s value). The store keeps `monoNatLbOwn γc f` for the current pin. At a
+      crash, `f ≤ idx Dl ≤ idx Dn`, as today.
+    - At the rename, the store allocates `γc'` at `idx Ds` for the new payload. At the durable completion it moves the
+      pin to `γc'`, raises `f` to `j` (`f ≤ j ≤ idx Ds`) and mints `rmLiveB j` with `WLb j` (`optLb WLb d.prov`).
+    - The old payload's `γc` is orphaned with its file, so the old backend needs no retirement. codex-1's `Last Dn`
+      (the writer's order `π.q`, il-stage-codex1 aa3599f4409, m1/SrvLentFloor) is a different name and stays in the
+      live commit invariant.
+  - **γb (codex-1's correction).** `kbStageB` and `dataRepB` hold half each of the stage. A new backend opened while
+    the old one is still open must not take a third half. An installed backend is past `Start`, so its payload uses the
+    persistent `bootClosed γb` with the strict rows (no boot-window escape). The old backend keeps its share.
+  - **P2.** The take bounds the store's own `f ≤ j`, and while `d.ren = some j` no raise goes above `j`: an old
+    backend's asynchronous sync must not advance the current pin's floor. On a kept rename, `f ≤ j ≤ idx Ds`. On a lost
+    rename, the old pin's `γc` receipt bounds `f` by `idx Dl_old`.
+    - The bound at the take comes from an applied upper bound kept at every point that can raise `f` (`f ≤` the applied
+      index; code's `appliedi < j`, server.go:1057). It is read at one synchronized point.
+    - It is not inferred from the backend mutex, and not from the hook: the old `srvLockQ` is `metaTMR`'s, inside
+      `batchLockInv`, and `consInvAt` bounds the stored index by `ciEff` without `π.q`.
+- **Scope.** Outside theorem A's type (ClosureChk to be rerun when it lands). `kbStageB` is mentioned by codex-1's
+  `srvLentICB` (agreed). No axiom, trusted model or final statement.
