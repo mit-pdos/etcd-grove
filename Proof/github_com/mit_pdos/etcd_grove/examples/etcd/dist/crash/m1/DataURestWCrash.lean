@@ -45,20 +45,23 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- A level at the child's value `some`: the claim off the child, the durable link. -/
-theorem lvlRow_some (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (x : Ino × NamesH) :
-    lvlRow L j h child (some x) = iprop(⌜probeSettled j h ∧
+theorem lvlRow_some (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (x : Ino × NamesH)
+    {w : Bool} :
+    lvlRow L j h child (some x) w = iprop(⌜probeSettled j h ∧
         (∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child])⌝ ∗
-      osNames (L := atCtxD L) j (.except [child]) (DFrac.own 1) h ∗ touchLeft (hG := ⟨G, atCtxD L⟩) h ∗
+      osNames (L := atCtxD L) j (.except [child]) (lvlDq w) h ∗
+      lvlTouch L h w ∗
       osSpineDur (hG := ⟨G, atCtxD L⟩) j [child] x.1) := by
   unfold lvlRow
   simp only [Option.toList_some, List.map_cons, List.map_nil, orow_some, reduceCtorEq, false_implies,
     _root_.and_true]
 
 /-- A level at the child's value `none`: the whole claim, the child absent. -/
-theorem lvlRow_none (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) :
-    lvlRow L j h child none = iprop(⌜probeSettled j h ∧
+theorem lvlRow_none (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) {w : Bool} :
+    lvlRow L j h child none w = iprop(⌜probeSettled j h ∧
         (∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) ∧ h.cur !! child = none⌝ ∗
-      osNames (L := atCtxD L) j (.except []) (DFrac.own 1) h ∗ touchLeft (hG := ⟨G, atCtxD L⟩) h ∗ iprop(emp)) := by
+      osNames (L := atCtxD L) j (.except []) (lvlDq w) h ∗
+      lvlTouch L h w ∗ iprop(emp)) := by
   unfold lvlRow
   simp only [Option.toList_none, List.map_nil, orow_none, _root_.forall_const]
 
@@ -140,7 +143,8 @@ theorem lvlRow_raise (L : GooseLocalGS GF) (R : Roots) (j J : Ino) (h : NamesH) 
     · rw [valAfter_restrict_notW h j _ K b hbm] at hb'; cases hb'
   iframe H2
   isplitl [Ht]
-  · rw [touchLeft_congr (h := h.restrict j (.except [child])) (h' := h) L (restrictN_lookup _ _ _ htm)]; iexact Ht
+  · simp only [lvlTouch]
+    rw [touchLeft_congr (h := h.restrict j (.except [child])) (h' := h) L (restrictN_lookup _ _ _ htm)]; iexact Ht
   rw [osSpineDur_cons]
   iexists h.restrict j (.only [child]), x.1
   iframe H1
@@ -203,9 +207,9 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     {o o' : Prop} (ho : o → o') (Wu Wu' : Ino × NamesH → Option NamesH → Prop) (W : Prop)
     (hWo : ∀ s u, Wu s u → u ≠ none → W) (hW' : ∀ s, Wu' s none) (Rm Rm' Rmr : w64 → IProp GF) (d : DA) (R : Roots)
-    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
+    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) {P : Option ProbeW} :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, Rm k -∗ Rm' k) -∗ □ (∀ k, Rm' k -∗ Rmr k) -∗
-      RestDBwP c img eqD o Wu Rm L d -∗ dataInU L L' Q R c.dd V' -∗
+      RestDBwP c img eqD o Wu Rm L d P -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       RestDBwP c img eqD o' Wu' Rm' L' d ∨ (⌜W ∧ d.db ≠ none⌝ ∗ RestDBwP c img eqD o' Wu' Rmr L' d.removed) := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
@@ -215,7 +219,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro #Himg #HRm #HRr HR Hin Hic
   iunfold RestDBwP at HR
-  icases HR with ⟨%hpr, ⟨%R0, %jd, %hd, %om, %os, %M, %E, ⟨%hrd, %hmo, %hne, %hsn1⟩, Hl0, Hl1, Hos, Hroot⟩,
+  icases HR with ⟨%hpr, ⟨%R0, %jd, %hd, %om, %os, %M, %E, ⟨%hrd, %hmo, %hne, %hsn1, -⟩, Hl0, Hl1, Hos, Hroot⟩,
     #Hid⟩
   iunfold dataRootW at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
@@ -235,10 +239,9 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   · ---------------------------------------------------------------- depth 0: no `member`
     obtain rfl : os = none := hmo rfl
     rw [lvlRow_none]
-    icases Hl0 with ⟨⟨%ssd, %hn0, %hm0⟩, Hcd, Htd, -⟩
+    icases Hl0 with ⟨⟨%ssd, %hn0, %hm0⟩, Hcd, -, -⟩
     isimp only [orow_none] at Hos
-    ihave %htp := touchLeft_kind L hd $$ Htd
-    ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [], hd), DFrac.own 1)] $$ [Hcd]
+    ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [], hd), lvlDq (probeAt P false))] $$ [Hcd]
     · iunfold osClaims
       iapply BigSepL.bigSepL_cons.2
       isplitl [Hcd]; · iexact Hcd
@@ -259,7 +262,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     isplitr; · ipureintro; exact hpr
     iframe Hid'
     iexists R0, jd, namesOf V' jd (.except []), none, none, M, E
-    isplitr; · ipureintro; exact ⟨hrd, hmo, hne, hsn1⟩
+    isplitr; · ipureintro; exact ⟨hrd, hmo, hne, hsn1, probeAgree_none _ _ _ _⟩
     rw [lvlRow_none]
     isplitl [Hjd Ht1]
     · iframe Hjd Ht1
@@ -276,17 +279,15 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   rcases os with _ | ⟨js, hs⟩
   · ---------------------------------------------------------------- depth 1: `member` at `jm`, no `snap`
     rw [lvlRow_some]
-    icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, Htd, #Hsdm⟩
+    icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, -, #Hsdm⟩
     isimp only [orow_none] at Hos
     isimp only [orow_some, lvlRow_none] at Hl1
-    icases Hl1 with ⟨⟨%ssm, %hn1, %hs0⟩, Hcm, Htm, -⟩
-    ihave %htp := touchLeft_kind L hd $$ Htd
-    ihave %htpm := touchLeft_kind L hm $$ Htm
+    icases Hl1 with ⟨⟨%ssm, %hn1, %hs0⟩, Hcm, -, -⟩
     imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') Dc true V' R0 ⊤ (by simp) [go!"member"] jd jm
       $$ Hsi Hr Hsdm with ⟨%hwk, Hr⟩
     have hjm1 : V'.now.entry jd go!"member" = some (.dir jm) := walk_one hwk
-    ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), DFrac.own 1),
-        ((jm, NameSet.except [], hm), DFrac.own 1)] $$ [Hcd Hcm]
+    ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), lvlDq (probeAt P false)),
+        ((jm, NameSet.except [], hm), lvlDq (probeAt P true))] $$ [Hcd Hcm]
     · iunfold osClaims
       iapply BigSepL.bigSepL_cons.2
       isplitl [Hcd]; · iexact Hcd
@@ -330,7 +331,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     isplitr; · ipureintro; exact hpr
     iframe Hid'
     iexists R0, jd, namesOf V' jd (.except [go!"member"]), some (jm, namesOf V' jm (.except [])), none, M, E
-    isplitr; · ipureintro; exact ⟨hrd, fun _ => rfl, hne, hsn1⟩
+    isplitr; · ipureintro; exact ⟨hrd, fun _ => rfl, hne, hsn1, probeAgree_none _ _ _ _⟩
     rw [lvlRow_some]
     isplitl [Hjd Ht1]
     · iframe Hjd Ht1 Hsdm'
@@ -355,10 +356,10 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     rw [orow_none]; iexact Hcp
   ---------------------------------------------------------------- depth 2: `member/snap` at `js`
   rw [lvlRow_some]
-  icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, Htd, #Hsdm⟩
+  icases Hl0 with ⟨⟨%ssd, %hn0⟩, Hcd, -, #Hsdm⟩
   isimp only [orow_some] at Hos
   isimp only [orow_some, lvlRow_some] at Hl1
-  icases Hl1 with ⟨⟨%ssm, %hn1⟩, Hcm, Htm, #Hsm⟩
+  icases Hl1 with ⟨⟨%ssm, %hn1⟩, Hcm, -, #Hsm⟩
   icases Hos with ⟨%u, %nl, ⟨%huW, %sss⟩, #Hcl0, #Hsp, -, Hwin, Hdbr, Hraw⟩
   -- (Data/K1 step 4) the claim's commit bound, and the claim on `db` the store holds: whole, or half in the window
   ihave #Hlbn : osCommitLb (L := atCtxD L) nl $$ []
@@ -390,10 +391,8 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   ihave Hown : Robust.dataSnapOwnJ L' (c.toN R0) $$ [Hcp]
   · iunfold Robust.dataSnapOwnJ; iframe Hos'; simp only [DataNU.toN_R, DataNU.toN_dd]; rw [hk]; iexact Hcp
   -- the probes, as the settled claims keep them
-  ihave %htd0 := touchLeft_kind L hd $$ Htd
-  ihave %htm0 := touchLeft_kind L hm $$ Htm
-  ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), DFrac.own 1),
-      ((jm, NameSet.except [go!"snap"], hm), DFrac.own 1), ((js, NameSet.only [go!"db"], hwc), dqw)]
+  ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), lvlDq (probeAt P false)),
+      ((jm, NameSet.except [go!"snap"], hm), lvlDq (probeAt P true)), ((js, NameSet.only [go!"db"], hwc), dqw)]
       $$ [Hcd Hcm Hdbn]
   · iunfold osClaims
     iapply BigSepL.bigSepL_cons.2
@@ -535,7 +534,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   have hln' := dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2
   isplitr
   · ipureintro
-    refine ⟨hrd, fun hn => by simp at hn, fun _ => by simp, ?_⟩
+    refine ⟨hrd, fun hn => by simp at hn, fun _ => by simp, ?_, probeAgree_none _ _ _ _⟩
     intro j D' hj
     rw [hpx.2.2] at hj
     obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn1 j D' hj
@@ -629,7 +628,7 @@ theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   iframe Hid
   iexists R, jd', hd, some (jm, hm), some (js, hs), M, E
   isplitr
-  · ipureintro; exact ⟨hR, fun h => by simp at h, fun _ => by simp, hsn1⟩
+  · ipureintro; exact ⟨hR, fun h => by simp at h, fun _ => by simp, hsn1, probeAgree_none _ _ _ _⟩
   iframe
   icases touchLeft_kindK L hd $$ Htd with ⟨%htd, Htd⟩
   icases touchLeft_kindK L hm $$ Htm with ⟨%htm, Htm⟩
@@ -678,7 +677,7 @@ theorem restDBRP_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   iframe Hid
   iexists R, jd', hd, some (jm, hm), some (js, hs), M, E
   isplitr
-  · ipureintro; exact ⟨hR, fun h => by simp at h, fun _ => by simp, hsn1⟩
+  · ipureintro; exact ⟨hR, fun h => by simp at h, fun _ => by simp, hsn1, probeAgree_none _ _ _ _⟩
   iframe
   icases touchLeft_kindK L hd $$ Htd with ⟨%htd, Htd⟩
   icases touchLeft_kindK L hm $$ Htm with ⟨%htm, Htm⟩

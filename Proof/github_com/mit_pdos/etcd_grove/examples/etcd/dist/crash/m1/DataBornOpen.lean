@@ -176,7 +176,7 @@ theorem restCB_facts (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
     ipureintro; exact hss
   iframe Hcert
   iintro !> %j %D' %hj
-  obtain ⟨k, D'', hk, hE, -, -⟩ := hsn j D' hj
+  obtain ⟨k, D'', hk, hE, -, -⟩ := hsn.1 j D' hj
   iexists k
   isplitr; · ipureintro; exact hk
   iapply HE $$ %k %hE
@@ -287,8 +287,8 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
       · iunfold preFinB; ileft; iframe Hpf; iapply monoNatLbOwn_le 2 (by omega) $$ Hblb
       · ileft; ipureintro; exact hw
   imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
-  imod ghostVar_alloc (GF := GF) (BornPh.rest none) with ⟨%γv, Hv⟩
-  icases (ghostVar_split_half (GF := GF) γv 1 (BornPh.rest none)).1 $$ Hv with ⟨Hv1, Hv2⟩
+  imod ghostVar_alloc (GF := GF) (BornPh.rest none none) with ⟨%γv, Hv⟩
+  icases (ghostVar_split_half (GF := GF) γv 1 (BornPh.rest none none)).1 $$ Hv with ⟨Hv1, Hv2⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := w64 × backend.Data) with ⟨%γI, HI⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × Option Nat) with ⟨%γO, HO⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat)
@@ -370,7 +370,7 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     rw [Qp.half_add_half] at hsp
     icases hsp.1 $$ Hbit with ⟨Hbit, Hbit2⟩
     iframe Hbit Hpf
-    iexists (BornPh.rest none)
+    iexists (BornPh.rest none none)
     iframe Hv1
     isimp only [dataBodyB]
     iframe Hc Hpay Hbit2
