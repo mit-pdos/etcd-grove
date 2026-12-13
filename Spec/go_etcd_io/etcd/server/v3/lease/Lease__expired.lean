@@ -7,6 +7,7 @@ over `Remaining.spec` (ledger `notes/specs-only/ledger.md`, 2026-12-06; `notes/l
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseRealTime
+public import Proof.go_etcd_io.etcd.server.v3.lease.NoExpiryCond
 
 @[expose] public section
 
@@ -50,14 +51,18 @@ If the result is `false` (lease timing stage B, 2026-12-08: the bound form, for 
 seal): for a bound `r` of the clock the caller holds (`machineClockLb r`), `notExpiredLb e r` (`r` is below the
 expiry's monotonic value `e.ext + startNano`, if it has one; or the bit `nx` is `true`).
 
-Proved (`Proof/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) over `Remaining.spec`; until
+(#90 lease timing, D1 (a) P3a1) The bit's premise is the shared no-expiry condition `noExpiryCond start cap`
+(`leasesNoExpiry`, or the run bound with the TTL cap), with the tie `remCondTie` for the share it lends.
+Proved (`Proof/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) over `RemainingCond.spec`; until
 S5 stage A an axiom, whose clock content `time.Until.atomicSpec` now gives
 (`notes/axiom-review/lease-expired-payload.md`). -/
 abbrev lease.Lease.expired.spec : Prop :=
-  ∀ (nx : Bool), (nx = true → leasesNoExpiry) → ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp) (e : _root_.Perennial.time.Time)
+  ∀ (start : Nat) (cap nx : Bool), (nx = true → lease.noExpiryCond start cap) →
+  ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp) (e : _root_.Perennial.time.Time)
     (oa : Option Clock.ClockAnchor) (r : w64) (T : IProp GF), leaseSlotRight γl T →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ isLeaseObj γl l ∗
-      leaseMetaAt γl id l q e oa ∗ T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ machineClockLb r }}
+      leaseMetaAt γl id l q e oa ∗ T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ machineClockLb r ∗
+      lease.remCondTie cap nx (some (DFrac.own q.half, e)) }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
   {{ (b : Bool), RET #b; leaseMetaAt γl id l q e oa ∗ T ∗
       ⌜b = true → nx = false⌝ ∗

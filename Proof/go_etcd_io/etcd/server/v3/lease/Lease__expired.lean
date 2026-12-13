@@ -8,7 +8,7 @@ lessor's `e`) and the lease's anchor. Until then the trust boundary `lease.Lease
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__expired
-public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
+public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__RemainingCond
 
 @[expose] public section
 
@@ -30,14 +30,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 theorem lease.Lease.expired.wp_proof
-    (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG)) :
+    (hRem : lease.Lease.RemainingCond.spec (GF := GF) (hG := hG)) :
     lease.Lease.expired.spec (GF := GF) (hG := hG) := by
-  intro nx hnx γl l id q e oa r T hT
-  wp_start as ⟨#Hlo, Hml, Htt, %Hb, #Hr0⟩
+  intro start cap nx hnx γl l id q e oa r T hT
+  wp_start as ⟨#Hlo, Hml, Htt, %Hb, #Hr0, Htie⟩
   iunfold leaseMetaAt at Hml
   icases Hml with ⟨#HID, #Ht, #Hrc, Hr, ⟨He, #Hanc⟩, #Hg⟩
   wp_auto
-  wp_apply (hRem nx hnx γl l (some (DFrac.own q.half, e)) oa r T hT) $$ [$Hpkg $Hlo $Htt He $Hanc $Hr0]
+  wp_apply (hRem start cap nx hnx γl l (some (DFrac.own q.half, e)) oa r T hT) $$ [$Hpkg $Hlo $Htt He $Hanc $Hr0 $Htie]
     as %d ⟨Htt, He, %e', %Htie, Hrem, #Hlbd, #Hat⟩
   · isplitr
     · ipureintro; exact Hb

@@ -30,8 +30,13 @@ theorem lease.lessor.findExpiredLeases.wp_proof
     (hEE : lease.lessor.expireExists.spec (GF := GF) (hG := hG))
     (hExp : lease.Lease.expired.spec (GF := GF) (hG := hG)) :
     lease.lessor.findExpiredLeases.spec (GF := GF) (hG := hG) := by
-  intro lp lm np γl dm dn q M ri limit
-  wp_start as ⟨Hlm, HM, Hnp, Hn, #Hri, #Hlos, Hmeta, Htt, %Htb⟩
+  intro start cap lp lm np γl dm dn q M ri limit
+  wp_start as ⟨Hlm, HM, Hnp, Hn, #Hri, #Hlos, Hmeta, Htt, %Htb, Hsrc⟩
+  iunfold lease.runTieSrc at Hsrc
+  icases Hsrc with #Hsrc
+  -- (#90 D1a P3a1) the bit: the shared no-expiry condition, decided classically
+  obtain ⟨nxb, hnxb⟩ : ∃ b : Bool, (b = true ↔ lease.noExpiryCond start cap) :=
+    ⟨@decide _ (Classical.propDecidable _), @decide_eq_true_iff _ (Classical.propDecidable _)⟩
   wp_auto
   wp_apply (wp_slice_make3 (V := Loc) (W64 0) (W64 16) (by word)) as %s0 ⟨Hs0, Hc0, -⟩
   (try wp_auto)
@@ -40,7 +45,7 @@ theorem lease.lessor.findExpiredLeases.wp_proof
       "Hlm" ∷ lF go!"leaseMap" lp ↦{dm} lm ∗ "HM" ∷ lm ↦${dm} M ∗
       "Hnp" ∷ lF go!"leaseExpiredNotifier" lp ↦{dn} np ∗ "Hn" ∷ notifierAt np 1 ∗
       "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗ "Htt" ∷ levelTok leaseLvl ∗
-      "%Hps" ∷ ⌜(ps ≠ [] → ¬ leasesNoExpiry) ∧ ∀ p ∈ ps, ∃ id, M.lookup id = some p⌝)
+      "%Hps" ∷ ⌜(ps ≠ [] → ¬ lease.noExpiryCond start cap) ∧ ∀ p ∈ ps, ∃ id, M.lookup id = some p⌝)
     $$ [leases Hs0 Hc0 Hlm HM Hnp Hn Hmeta Htt]
   · iexists s0, (List.replicate (sint.nat (W64 0)) (zero_val Loc))
     iframe
@@ -87,9 +92,32 @@ theorem lease.lessor.findExpiredLeases.wp_proof
   ihave #Hlo := BigSepM.bigSepM_lookup (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hid $$ Hlos
   icases (leaseMeta_at γl id l q).1 $$ Hml with ⟨%e, %oa, Hml, Hxe⟩
   imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
-  -- (nx, D1) `expired()` at the bit the deployment premise decides (classically): its true answer refutes it
-  wp_apply (hExp (@decide leasesNoExpiry (Classical.propDecidable _)) (fun h => @of_decide_eq_true _ (Classical.propDecidable _) h)
-      γl l id q e oa clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, %Hb, -⟩
+  -- (nx, D1; #90 D1a P3a1) `expired()` at the condition's bit: its true answer refutes the condition. The tie, by
+  -- the disjunct that holds: `leasesNoExpiry` (the single-member examples), the run bound (`runTieSrc`), or neither
+  -- (the bit off)
+  ihave ⟨Htie, Hml⟩ : iprop(lease.remCondTie (GF := GF) cap nxb (some (DFrac.own q.half, e)) ∗
+      leaseMetaAt γl id l q e oa) $$ [Hml]
+  · by_cases hL : leasesNoExpiry
+    · isplitl []
+      · iapply (lease.remCondTie_simple (GF := GF) cap nxb _ (fun _ => hL))
+      · iexact Hml
+    by_cases hR : ClockStepSat (etcdLeaseRS start) ∧ cap = true
+    · have h1 : nxb = true := hnxb.2 (Or.inr hR)
+      subst h1
+      icases Hsrc $$ %hR %hL %id %l %e %oa Hml with ⟨Hml, Hrt⟩
+      isplitl [Hrt]
+      · iunfold lease.remCondTie; iright; iexact Hrt
+      · iexact Hml
+    · have h0 : nxb = false := by
+        cases nxb
+        · rfl
+        · exact absurd (hnxb.1 rfl) (by unfold lease.noExpiryCond; exact fun h => h.elim hL hR)
+      subst h0
+      isplitl []
+      · iapply (lease.remCondTie_simple (GF := GF) cap false _ (fun h => nomatch h))
+      · iexact Hml
+  wp_apply (hExp start cap nxb hnxb.1 γl l id q e oa clockMinReading _ (.inl rfl))
+      $$ [$Hmin0 $Hpkg $Hlo $Hml $Htt $Htie] as %b ⟨Hml, Htt, %Hb, -⟩
   · ipureintro; exact Htb
   ihave Hml : leaseMeta (GF := GF) γl id l q $$ [Hml Hxe]
   · iapply (leaseMeta_at γl id l q).2; iexists e, oa; iframe Hml Hxe
@@ -101,8 +129,8 @@ theorem lease.lessor.findExpiredLeases.wp_proof
     (try iexists s, ps)
     (try iframe)
     ipureintro; exact Hps
-  have hNE : ¬ leasesNoExpiry := @of_decide_eq_false _ (Classical.propDecidable _) (Hb rfl)
-  have Hps' : ((ps ++ [l]) ≠ [] → ¬ leasesNoExpiry) ∧ ∀ p ∈ ps ++ [l], ∃ id, M.lookup id = some p := by
+  have hNE : ¬ lease.noExpiryCond start cap := fun h => nomatch ((hnxb.2 h).symm.trans (Hb rfl))
+  have Hps' : ((ps ++ [l]) ≠ [] → ¬ lease.noExpiryCond start cap) ∧ ∀ p ∈ ps ++ [l], ∃ id, M.lookup id = some p := by
     refine ⟨fun _ => hNE, fun p hp => ?_⟩
     rcases List.mem_append.1 hp with hp | hp
     · exact Hps.2 p hp

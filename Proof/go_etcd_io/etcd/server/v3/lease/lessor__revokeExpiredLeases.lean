@@ -24,6 +24,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -90,10 +91,14 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   imod (notif_ropen lp γl np (DFrac.own sync.rfrac.half) ⊤ (fun _ _ => CoPset.mem_full))
     $$ [$Hnp $Hns $Htok] with ⟨Hnp, Hn, Hnp2, Hntk⟩
   imodintro
-  wp_apply (hFind lp lm np γl (DFrac.own sync.rfrac) (DFrac.own sync.rfrac.half) sync.rfrac M ri _)
+  -- (#90 lease-timing, D1a P3b) OPEN: the condition's left disjunct only (`cap = false`: `noExpiryCond` is
+  -- `leasesNoExpiry`); P3b passes the boot's `start` and `γk.lt.cap`, with the lessor's `runTieSrc`
+  wp_apply (hFind 0 false lp lm np γl (DFrac.own sync.rfrac) (DFrac.own sync.rfrac.half) sync.rfrac M ri _)
     $$ [$Hpkg $Hlm $HM $Hnp $Hn $Hri $Hls $Hmeta $Htt]
     as %sl ⟨Hlm, HM, Hnp, Hn, Hmeta, Htt, %ps, Hsl, Hslc, %Hps⟩
-  · ipureintro; exact Htb
+  · isplitr
+    · ipureintro; exact Htb
+    iapply (lease.runTieSrc_false (GF := GF) γl sync.rfrac 0)
   iapply fupd_wp
   imod (notif_rclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hn $Hnp2 $Hntk] with ⟨Hns, Htok⟩
   imodintro
@@ -133,7 +138,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   imodintro
   ihave HP : iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA sl) $$ [Hpay]
   · isplitr
-    · ipureintro; exact Hps.1 hps
+    · ipureintro; exact lease.not_leasesNoExpiry_of_not_noExpiryCond (Hps.1 hps)
     iunfold expiredLeases
     iexists ps
     iframe Hsl Hpay

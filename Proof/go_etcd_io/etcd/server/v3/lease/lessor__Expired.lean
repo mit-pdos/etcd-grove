@@ -213,9 +213,13 @@ theorem lease.lessor.Expired.wp_proof
     all_goals (try (exfalso; apply Hnn; assumption))
     all_goals (try (exfalso; apply Hnn; symm; assumption))
     · imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
-      wp_apply (hExp nx hnx γl l id _ e oa clockMinReading (lessorLoan γl) (.inr rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Hloan]
+      -- (#90 D1a P3a1) the bit on only under `leasesNoExpiry`: the condition's left disjunct (`cap = false`)
+      wp_apply (hExp 0 false nx (fun h => lease.noExpiryCond_left (hnx h)) γl l id _ e oa clockMinReading
+          (lessorLoan γl) (.inr rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Hloan]
         as %ex ⟨Hml, Hloan, %Hex, Hreal⟩
-      · ipureintro; exact Hbound
+      · isplitr
+        · ipureintro; exact Hbound
+        iapply (lease.remCondTie_simple (GF := GF) false nx _ hnx)
       -- (#90 r44) the seal, under the lock
       iapply fupd_wp
       imod (lessor.Expired.seal γl M dc _ id c ex e oa clockMinReading nx Hex) $$ [$Hrdi $Hlc $Htm $Hxe $Hc $Hnx $Hreal]

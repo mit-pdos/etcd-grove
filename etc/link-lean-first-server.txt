@@ -923,7 +923,11 @@ lease_newLessor+At: lease_newLeaseExpiredNotifier lease_lessor__initAndRecover l
 lease_lessor__runLoop: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop lease_lessor__revokeExpiredLeases lease_lessor__checkpointScheduledLeases
 lease_lessor__revokeExpiredLeases: lease_lessor__isPrimary lease_lessor__findExpiredLeases
 lease_lessor__findExpiredLeases: lease_lessor__expireExists lease_Lease__expired
-lease_Lease__expired: lease_Lease__Remaining
+lease_Lease__expired: lease_Lease__RemainingCond
+# (#90 D1a P3a1) the shared no-expiry condition: `Remaining` (leasesNoExpiry) or `RemainingRun` (the run bound)
+lease_Lease__RemainingCond: lease_Lease__Remaining lease_Lease__RemainingRun
+lease_Lease__RemainingRun: time_Time__IsZero =_root_.Perennial.EtcdGrove.time.Until.wp_atomic lease_Remaining_pos
+lease_Remaining_pos: =_root_.Perennial.EtcdGrove.time.Until.wp_atomic
 lease_lessor__expireExists: lease_LeaseExpiredNotifier__Len lease_LeaseExpiredNotifier__Peek lease_LeaseExpiredNotifier__Unregister lease_LeaseExpiredNotifier__RegisterOrUpdate
 lease_LeaseExpiredNotifier__Len:
 lease_LeaseExpiredNotifier__Peek: lease_LeaseExpiredNotifier__Len
