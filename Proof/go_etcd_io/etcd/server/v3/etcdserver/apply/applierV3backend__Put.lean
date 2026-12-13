@@ -154,8 +154,9 @@ theorem apply.applierV3backend.Put.wp_proof
   icases Hif with ⟨Hau, Hw0⟩
   ihave Hkb : txn.kvBackend E.γ (1 : Qp).half B (E.Pk B) E.f $$ [Hbk Hhk]
   · iunfold txn.kvBackend; iframe Hbk Hhk
-  ihave Hcs : txn.csA (E.Pk B) E.f Pre Q $$ [HPre Htr]
-  · iunfold txn.csA; iframe HPre Htr
+  -- (D67 step 3b, the chain) the contract's lent read is the storage's (`storageBL_etcd`)
+  ihave Hcs : txn.csA (E.Pk B) E.f Pre Q (mvcc.api.storageBL B) $$ [HPre Htr]
+  · iunfold txn.csA; rw [mvcc.api.storageBL_etcd]; iframe HPre Htr
   iStructNamed Hopts
   wp_auto
   wp_apply hTODO

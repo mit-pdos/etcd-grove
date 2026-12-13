@@ -95,8 +95,10 @@ contract if `b`, else only `Pre` (no backend write: an entry already in the back
 The cluster's writers (`SetVersion`, `UpdateAttributes`, `SetDowngradeInfo`: `if shouldApplyV3 {
 c.be.MustSave...ToBackend(...) }`) and, through them, the appliers' cluster methods and
 `dispatch` take it (unit 2: `apply.Apply` without `v3` writes nothing). -/
-def cPre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
-  if b then csContractA P f Pre Q Post else Pre
+def cPre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    -- (I-L; D67 step 3b, the chain) the hook's run lent `BL`, as `csContractA`'s
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  if b then csContractA P f Pre Q Post BL else Pre
 
 /-- What a writer under `cPre b` returns: with `b`, `Post` (it took the batch lock and wrote) or `Pre`
 with `φ` (it took no lock: `φ` is the caller's statement that the call changed none of the models it
@@ -105,8 +107,8 @@ without `b`, `Pre` (nothing reaches the backend). -/
 def cPost (b : Bool) (Pre Post : IProp GF) (φ : Prop) : IProp GF :=
   if b then iprop(Post ∨ (Pre ∗ ⌜φ⌝)) else Pre
 
-theorem cPre_pre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
-    cPre b P f Pre Q Post ⊢ Pre := by
+theorem cPre_pre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) {BL : Loc → backend.RView → IProp GF} :
+    cPre b P f Pre Q Post BL ⊢ Pre := by
   cases b
   · simp only [cPre, Bool.false_eq_true, ↓reduceIte]; iintro H; iexact H
   · simp only [cPre, ↓reduceIte]; exact csContract_pre P f Pre Q Post
@@ -665,7 +667,7 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-          cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
+          cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
           ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
@@ -673,14 +675,14 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
       {{ RET #(); cPost b Pre Post (restSetVersion b s r = r) ∗ bkRT B ∗ BT B ∗ RO (restSetVersion b s r) }}) ∗
     □ (∀ (id : w64) (attr : etcdserver.api.membership.Attributes) (cus : List GoString) (b : Bool)
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
-      {{ cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           attr.ClientURLs' ↦*□ cus ∗ ⌜(r.mem.lookup id).isSome = true⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"UpdateAttributes")) (Val #id)) (Val #attr)) (Val #b))
       {{ RET #(); cPost b Pre Post (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r = r) ∗ bkRT B ∗ BT B ∗
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))
@@ -701,7 +703,7 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-          cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
+          cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
           ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
@@ -709,14 +711,14 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
       {{ RET #(); cPost b Pre Post (restSetVersion b s r = r) ∗ bkRT B ∗ BT B ∗ RO (restSetVersion b s r) }}) ∗
     □ (∀ (id : w64) (attr : etcdserver.api.membership.Attributes) (cus : List GoString) (b : Bool)
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
-      {{ cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           attr.ClientURLs' ↦*□ cus ∗ ⌜(r.mem.lookup id).isSome = true⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"UpdateAttributes")) (Val #id)) (Val #attr)) (Val #b))
       {{ RET #(); cPost b Pre Post (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r = r) ∗ bkRT B ∗ BT B ∗
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))

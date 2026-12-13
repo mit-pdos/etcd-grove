@@ -32,7 +32,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-/-- **`Authenticate`, over the store's backend `be` and a frame `F`** (C1's A2, 2026-10-28): the
+/-- **`Authenticate`, over the store's backend `be` and a frame `F`** (C1's A2, 2026-10-28; D67, 2026-12-13: with the
+no-write continuation, `Pre` alone in place of `csContractA P f Pre Q Post BL`, as `Authenticate` writes nothing): the
 proof of `Authenticate.spec` and `Authenticate.specTB`, which differ in the write resource's halves
 of the flag and the cache (`authWR`'s, `authWRxB`'s at their values): `Authenticate` reads neither
 (`IsAuthEnabled` reads the flag under `enabledMu`'s read lock), so they are the frame `F`. Its error
@@ -45,12 +46,12 @@ theorem auth.authStore.Authenticate.wp_core
     (h_Check : zap.Logger.Check.spec (GF := GF) (hG := hG))
     (h_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG))
     (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb F : IProp GF)
-    (hs : List AuthState) (Pre Q Post : IProp GF) (ctx : GoInterface) (username password : GoString)
+    (hs : List AuthState) (Pre Post : IProp GF) (ctx : GoInterface) (username password : GoString)
     (be : AuthBackend) (BL : Loc → backend.RView → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
         enabledRd st M ∗ authOwn M hs ∗
         (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (BL := BL)) ∗ T ∗ F ∗
-        srvApi.csContractA P f Pre Q Post BL ∗ authnCtx M ctx }}
+        Pre ∗ authnCtx M ctx }}
       (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
         (Val #ctx)) (Val #username)) (Val #password))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ enabledRd st M ∗
@@ -83,7 +84,7 @@ theorem auth.authStore.Authenticate.wp_core
     (try wp_auto)
     iapply HΦ
     isplitl [Hcs]
-    · iapply csContract_noWrite $$ Hcs
+    · iright; iexact Hcs
     iframe Hen Hown
     iframe Hbe Hbeok HT HF
     isplitr
@@ -100,7 +101,8 @@ theorem auth.authStore.Authenticate.wp_core
   subst Htpi
   (try wp_auto)
   -- `GetUser` is the backend's read transaction: the hook does not run (`Pre` kept)
-  ihave HPost := csContract_noWrite P f Pre Q Post $$ Hcs
+  ihave HPost : iprop(Post ∨ Pre) $$ [Hcs]
+  · iright; iexact Hcs
   wp_bind (App (Val #(methods bi.ty go!"GetUser" bi.v)) (Val #username))
   iapply HGetUser $$ %hs %username [$HT $Hown]
   inext
@@ -361,8 +363,11 @@ theorem auth.authStore.Authenticate.wp_proof
   iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx⟩ HΦ
   iunfold authWR at HWR
   icases HWR with ⟨⟨%be, Hbe⟩, HT, Henh, Hca⟩
+  -- the no-write core: the hook's run and the close are not needed
+  iunfold srvApi.csContractA at Hcs
+  icases Hcs with ⟨Hcs, -, -⟩
   iapply (auth.authStore.Authenticate.wp_core h_IsAuthEnabled h_Revision h_redactToken h_String
-      h_Check h_Write st R M P f T Wb iprop(enabledHalf st M ∗ cacheHalf st M) hs Pre Q Post ctx
+      h_Check h_Write st R M P f T Wb iprop(enabledHalf st M ∗ cacheHalf st M) hs Pre Post ctx
       username password be BL) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Henh Hca]
   · iframe Henh Hca
   inext
@@ -380,18 +385,20 @@ theorem auth.authStore.Authenticate.wp_tieB
     (h_Check : zap.Logger.Check.spec (GF := GF) (hG := hG))
     (h_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG)) :
     auth.authStore.Authenticate.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post ctx username password b0 sc0 be BL
+  intro st R M P f T Wb hs Pre ctx username password b0 sc0 be
   iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx⟩ HΦ
   iunfold authWRxB at HWR
   icases HWR with ⟨Hbe, HT, Hfl, #Hev, Hca, #Hsn⟩
   iapply (auth.authStore.Authenticate.wp_core h_IsAuthEnabled h_Revision h_redactToken h_String
-      h_Check h_Write st R M P f T Wb iprop(flagAt st M b0 ∗ cacheAt st M sc0) hs Pre Q Post ctx
-      username password be BL) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Hfl Hca]
+      h_Check h_Write st R M P f T Wb iprop(flagAt st M b0 ∗ cacheAt st M sc0) hs Pre Pre ctx
+      username password be (fun _ _ => iprop(True))) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Hfl Hca]
   · iframe Hfl Hca
   inext
   iintro %resp %err ⟨HPP, Hen, Hown, Hbe, HT, ⟨Hfl, Hca⟩, #He, Hau⟩
   iapply HΦ
-  iframe HPP Hen Hown Hau He
+  iframe Hen Hown Hau He
+  isplitl [HPP]
+  · icases HPP with (HPP | HPP) <;> iexact HPP
   iunfold authWRxB; iframe Hbe HT Hfl Hev Hca Hsn
 
 end proof

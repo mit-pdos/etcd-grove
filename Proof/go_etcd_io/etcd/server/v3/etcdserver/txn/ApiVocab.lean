@@ -176,8 +176,10 @@ hook). ((S), 2026-12-08, d6 §13.12.11) The hook only: its `Q` goes to the commi
 `Q -∗ commitAU … (|={⊤}=> P ∗ R)`), which gives the lock's invariant back after the commit, as Go's
 `End` does (until then a closing wand `Q ={⊤}=∗ P ∗ Post` here, which `End` could run before the
 commit). -/
-def txn.csA (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF) : IProp GF :=
-  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q)
+def txn.csA (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF)
+    -- (I-L; D67 step 3b, the chain) the hook's run lent `BL` (the specs: the storage's read, `storageBL`)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q BL)
 
 /-- **The writer's backend**: a share of the store's backend `B` (batch-lock invariant `P`) and its
 hook `f` (persistent). -/

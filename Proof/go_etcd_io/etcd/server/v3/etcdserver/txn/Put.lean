@@ -117,8 +117,6 @@ theorem txn.Put.wp_proof
   obtain ⟨kty, kvv, rfl, -, hWriteC, -⟩ := Hsh
   (try wp_auto)
   -- `kv.Write(trace)`
-  -- (D67 step 3b) boundary: the hook's contract at the default lends the storage's read
-  ihave Htr := mvcc.api.hookRun_lend _ _ _ _ (mvcc.api.storageBL B) $$ Htr
   wp_apply (hWriteC γ trace false q B P Pre Q f _) $$ [$Hkv $Hrd $Htrc $Hbk $Hhook $Hpre $Htr $Hau]
     as %t ⟨Htrc, Hbk, ⟨%σ₀, Htx, ⟨%Hreach0, %Hitems, Hilok, Hcommit⟩⟩, HQ⟩
   · ipureintro; exact Ht

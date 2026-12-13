@@ -130,11 +130,13 @@ theorem apply.uberApplier.Apply.wp_admin
     · iapply apply.rdLend_kvOwnPre
     imodintro
     iintro %Φ' ⟨Hres, Ha, Hkv, Htt, Ho, Hrc, Hwb, HW, Hx⟩ HΦ'
-    iapply (hD AG E Ch p opts x.chain (.ok ai) r rq skip v3 x.log Pre Q Post (apply.principalOf rq) W γa hs Own)
+    iapply (hD AG E Ch p opts x.chain (.ok ai) r rq skip v3 x.log Pre Q Post (apply.principalOf rq) W γa hs Own T apply.noRd)
       $$ [Hres Ha Hkv Htt Ho Hrc Hwb HW Hx]
     · iframe #
       iframe Hres Ha Hkv Htt Ho Hrc Hwb HW Hx
-      ipureintro; exact ⟨Hok, HcE⟩
+      ipureintro
+      obtain ⟨h1, h2, h3, h4, h5⟩ := Hok
+      exact ⟨⟨h1, h2, h3, h4, h5, fun _ => rfl⟩, HcE⟩
     inext
     iintro %ar ⟨Htt, Hrt, Hres, Ha, Hrest⟩
     iapply HΦ'

@@ -48,7 +48,7 @@ theorem apply.applierV3backend.LeaseCheckpoint.wp_proof
   ihave IH : iprop(∃ (n : w64) (c0 : Loc),
       "i" ∷ i_ptr ↦ n ∗ "c" ∷ c_ptr ↦ c0 ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (ps.length : Int)⌝ ∗
-      "Hst" ∷ ((⌜n = W64 0⌝ ∗ srvApi.csContractA (E.Pk B) E.f Pre Q Post ∗ apply.bkWT B ∗ E.RW) ∨
+      "Hst" ∷ ((⌜n = W64 0⌝ ∗ srvApi.csContractA (E.Pk B) E.f Pre Q Post (apply.bkRd B) ∗ apply.bkWT B ∗ E.RW) ∨
         (⌜n ≠ W64 0⌝ ∗ (Post ∨ Pre)))) $$ [i c Hcs Hwt HRW]
   · iexists W64 0, _
     simp only [named]
@@ -90,8 +90,6 @@ theorem apply.applierV3backend.LeaseCheckpoint.wp_proof
     wp_auto
     rw [Hli]
     wp_auto
-    -- D67 3b: boundary (the chain's contract at the default) until the chain carries the read
-    ihave Hcs := srvApi.csContractA_lend _ _ _ _ _ (backend.rtHeldBL B.γB B.P B.be) $$ Hcs
     wp_apply HCk $$ [$Hcs $HRW $Hwt $Hrt $Htie] as %err ⟨HPP, Hrt, Htie, -, #HeI⟩
     · ipureintro; exact Hlen1.2 cm (by simp)
     cases err with

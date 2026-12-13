@@ -169,6 +169,8 @@ theorem apply.newApplierV3Backend.wp_proof
     simp only [apply.respMethods, List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl
+    -- (D67 step (B)) the method's lent read (`respBL m`) at the method
+    all_goals try simp (config := {decide := true}) only [apply.respBL, ↓reduceIte]
     all_goals simp (config := {decide := true}) only [apply.reqFacts, ↓reduceIte]
     · icases Hpre with ⟨Htt, HR, Hm, #Hsp⟩
       iapply (hLeaseCheckpoint E Ch p r log Pre Q Post info) $$ [HR Hm Htt] HΦ'
