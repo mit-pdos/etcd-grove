@@ -52804,3 +52804,19 @@ owner; the WAL side's rows discharged at the member but the loop's view.** Untru
   code) needs the store to distinguish pre- from post-handover crashes (`walU_lentCore` reads the view; the keep's crash
   drops it): a new kit arm or a change of the pre-handover crash's post. Brought to the coordinator; not edited.
 Decision: as above (WAL lead 24).)
+### 2026-12-13 · I-B, I-R · Preserve the fresh backend's identity through NewServer (#92 7676876434)
+
+- The old `bootFreshK.law` separated the backend handover handle from `bootOkKP`'s
+  `d : mvcc.KBReal`. The unindexed `Ko` in `NewServer.specFreshK` then hid the backend
+  and inode that supplied the ticket. At the consumer, an independently chosen
+  backend would have no reason to match the server's `BkTie`.
+- `dataU.serverRows.law` returns the handover handle at the same `d.γB` and `i0`
+  as `newPostKM`. Thread those names through bootstrap and the last-step
+  handover update. Give the caller the indexed result, the equation relating the
+  server's `BkTie` to this backend, and the persisted `DataDir` field.
+- The seam assembles the rows together. The core constructs the environment with
+  `srvBkTie {d with cm := true}`, uses `i0` for the built row and persists the
+  configuration before the handover. These are the sources of all three facts.
+- Decision for the untrusted intermediate contracts only. The server rows and
+  fresh success posts are stronger. The handover callback must preserve the
+  input indices in the result chosen by its caller. No trusted edit.
