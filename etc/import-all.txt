@@ -58,6 +58,12 @@ allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_
 # contents, taken raw; closed with the crash token), and `snapDirRaw_alloc` builds the next generation's invariant and
 # body from the raw form
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
+# (#92 born store on robust-int, 2026-12-11/12; listed by z4-land-prep, awaiting the coordinator's review with robust-int's
+# land request) `SnapDirRaw`'s two splits (beside it so that its importers do not rebuild), opening the same sealed
+# `snapDirInvK`/`snapDirBody` as it: `snapDirRawM_saved` (a saved index names a file, D10 Q2) and `snapDirRawM_crashK`
+# (the raw directory crosses a crash reviving one lent index, D1 (c))
+allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
+allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawRevive
 
 # (wal-link L2, T1, 2026-11-17; `notes/axiom-review/releasesnapdbs.md`) the snapshot directory's take:
 # `snapDirInv` (sealed in `rafthttp.Net`, above) and the take token `storage.snapHeld` (sealed here),
