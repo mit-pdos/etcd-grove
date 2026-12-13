@@ -50825,3 +50825,19 @@ the trivial ones take `openPreR_of_openPre`.
 - **Not refutable.** Weakens a pure conjunct of the rest arm; every existing `bornWin` producer (`bornWin_none`, the lend
   at `h = s.2`, the focus at `n = 0`) meets it.
 - **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition.
+
+## I-B, I-F. The restart's code handle carries `bootClosed` (Data/K1 lead 41, 2026-12-13)
+
+- **Spec.** The member contract's `CodeD` (`skel/RealRowsLinked.lean`'s `extra`), W06's `M`/`S` and `hBackend`'s `S`
+  (`m1/RestartSnapshotLinked.lean`); new `CodeDBc` beside `CodeDB` (`m1/DataBorn.lean`).
+- **Defect.** The born open's restart update (`bornOpenGlue`'s payload update at a restart) must know the data's stage
+  is closed (`n ≥ 3`): then `n < 2 → preCreateB` is vacuous and the guard `n < 3` is false (`dbCertS`). The rest arm
+  only says `noRecord w0 → n = 0`, and W06's `S` held nothing on the stage. `dataOpenB_pin` gives `□ (⌜¬ noRecord w⌝ →
+  bootClosed g.γb)`, and the restart's producer (`RealRowsLinked.dataOpen`) knows `¬ noRecord w`, but dropped it.
+- **Change (decided, untrusted).** The member contract's `CodeD` (only the restart's open produces it; the fresh path
+  uses `isDataStoreUB`) becomes `CodeDBc`: `CodeDB`'s content and `□ bootClosed g.γb` at the same `g`. `CodeDBc_split`
+  lends `CodeDB` out and back (TouchDirAll of the data directory), the `g`s agreeing through `gnAtB`. W06's `M` and `S`
+  carry `□ bootClosed g.γb`. `CodeDB` (fresh and restart's shared lemmas) is unchanged.
+- **Not refutable.** Produced at `RealRowsLinked.dataOpen` from `dataOpenB_boot_pin`'s guard and its `hnr : ¬ noRecord w`.
+- **Polarity.** Untrusted: a stronger restart handle for the backend's producer. No axiom or trusted model. ClosureChk of
+  `etcdBootCOff_img`'s type to be run (the member contract's `CodeD` may be in its closure).
