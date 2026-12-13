@@ -21,6 +21,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBorn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornStage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorDefs
 
 @[expose] public section
 
@@ -39,24 +40,6 @@ open Iris Iris.BI Iris.ProofMode Iris.Std backend
 section retire
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-
-/-- (I-S) The invariants' namespace of the retired floors. -/
-def floorRetN : Namespace := nroot.@"floorRet"
-
-/-- (I-S) **A record index the opened data certifies** (`dataOpenB_pin`'s `hA`): `0`, at most the held backend's
-stored index, or a held received image. -/
-def openOk (d : DA) (j : Nat) : Prop :=
-  j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none
-
-/-- (I-S) **The floor `γf` retired at the crash that left `d`**: its authority frozen at `f`, its receipt map frozen
-at `rc`, every index at most `f` and every receipt in `rc` `openOk` of `d`. Persistent. -/
-def floorRet (γf : GName) (d : DA) : IProp GF :=
-  iprop(∃ (f : Nat) (γrc : GName) (rc : GMap w64 Unit),
-    inv floorRetN (monoNatAuthOwn γf 1 f) ∗ inv floorRetN (ghostMapAuth γrc 1 rc) ∗
-    ⌜rcAtF γf γrc ∧ (∀ j, j ≤ f → openOk d j) ∧ ∀ k, rc !! k ≠ none → openOk d (uint.nat k)⌝)
-
-instance floorRet_persistent (γf : GName) (d : DA) : Persistent (floorRet (GF := GF) γf d) := by
-  unfold floorRet; infer_instance
 
 /-- (I-S; WAL lead 40) **`openOk` reads only the data's backend and snaps**: the same at any `d'` agreeing on them
 (the `{… with prov := none}` successors of the crash cores, and a rest crash before the next open). -/

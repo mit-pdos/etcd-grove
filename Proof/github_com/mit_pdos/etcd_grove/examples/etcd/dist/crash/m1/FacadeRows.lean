@@ -366,7 +366,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
   unfold memberShareD memberDistFacts memberSliceOf
   rw [Hauth]
   iintro Hshare Hfs
-  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
+  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -, Hfr, -⟩
   -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
   icases Hslice with ⟨Hslice, -⟩
   iunfold etcdstart.memberSlice at Hslice
@@ -382,7 +382,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
   imod hFiles L m σ hL hm Hσ $$ Hfs with ⟨Hw, H0⟩
   have hR := hRest L
   simp only [memberClD, memberClOf, ImgR.bootOnly, ImgR.ofParts] at hR
-  imod hR $$ H0 Ht Hsd with HdR
+  imod hR $$ H0 Ht Hsd Hfr with HdR
   -- the member's prefix is good (`Deployment.WellFormed`'s `idsLow`)
   have hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))) := by
     have hidmem : d.ids.getD i (W64 0) ∈ d.ids := by

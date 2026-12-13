@@ -215,11 +215,11 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   imod (etcd_dist.peerRegInv_alloc (Gg := G) ⊤) with ⟨%gr, #Hgr⟩
   imod (putget_addr peer client
       (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa, 0⟩) id gr (etcdstart.dir1 peer id) { γ with reg := reg id })
+        fun _ => γa, 0, etcd_dist.ClusterNames.frNone, etcd_dist.ClusterNames.frNone⟩) id gr (etcdstart.dir1 peer id) { γ with reg := reg id })
     $$ Hreg Hs with ⟨#Ha', #Hpg'⟩
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa, 0⟩
+        fun _ => γa, 0, etcd_dist.ClusterNames.frNone, etcd_dist.ClusterNames.frNone⟩
   iunfold memberShareIf
   iunfold clientShareIf
   isplitl [Hsl Hspr Hl Ha]
@@ -249,7 +249,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
     · ipureintro; rfl
     iexists γf
     rw [show (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa, 0⟩).kv = γk
+        fun _ => γa, 0, etcd_dist.ClusterNames.frNone, etcd_dist.ClusterNames.frNone⟩).kv = γk
       from rfl]
     iexact Hinv
 

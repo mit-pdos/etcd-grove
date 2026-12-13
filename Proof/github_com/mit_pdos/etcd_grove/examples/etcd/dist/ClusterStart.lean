@@ -73,9 +73,20 @@ structure ClusterNames [GooseExts] where
   every member's peer address serves the raft protocol of (`etcd_dist.peerAddrG`, `memberNet`); `clusterStartD`
   allocates it, the other starts pass `0` -/
   net : GName
+  /-- (I-S; WAL lead 50, 2026-12-13, codex-1 #92 7678499324) per member id, the name of its data store's floor
+  registry (`DataNU.γr`, `m1/DataFloorDefs.lean`'s `floorReg`): `clusterStartDCK` allocates it with its empty
+  authority in the member's share (`memberShareD`), injective over all of `w64`; the other starts pass `frNone` -/
+  fr : w64 → GName
+  /-- (I-W; WAL lead 52's torn flag, codex-1 #92 7678944429, a family separate from `fr`) per member id, the name of
+  its WAL's torn flag (a `MonoNat`, 0 clear, 1 set): `clusterStartDCK` allocates it with its authority at 0 in the
+  member's share (`memberShareD`); the other starts pass `frNone` -/
+  tornF : w64 → GName
 
 /-- The constant lessor names of the starts that allocate none (`DistView.ofKV`'s). -/
 def ClusterNames.lsNone : w64 → GName := fun _ => 0
+
+/-- The constant floor registry (and torn flag) names of the starts that allocate none (no crash-store member). -/
+def ClusterNames.frNone : w64 → GName := fun _ => 0
 
 /-- The constant auth names of the starts that allocate none (`DistView.ofKV`'s). -/
 def ClusterNames.auNone : w64 → EtcdGrove.auth.AuthNames := fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
@@ -224,7 +235,7 @@ theorem memberSlices_of (ms : List ClusterMember) (ps : List w64) (ctxs : List (
         (xsOf (ms.map (·.id)) idx (idPfxOf (W16 (uint.Z id)))) (idx id) (cok id) (rev id) (reg id) id) ∗
       ([∗list] id ∈ ms.map (·.id), spRight (GF := GF) γk id) ⊢
       [∗list] m ∈ ms, memberSliceOf (GF := GF)
-        (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩ : ClusterNames) (ms.map (·.id)) ps ctxs bl
+        (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0, ClusterNames.frNone, ClusterNames.frNone⟩ : ClusterNames) (ms.map (·.id)) ps ctxs bl
         m.id := by
   rw [BigSepL.bigSepL_map, BigSepL.bigSepL_map]
   exact BigSepL.bigSepL_sep_eqv.2
@@ -269,17 +280,17 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
     · iexact Hsl
     · iexact Hspr
   ihave Hs : [∗list] m ∈ m0 :: ms', memberSliceOf (GF := GF)
-      (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩ : ClusterNames)
+      (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0, ClusterNames.frNone, ClusterNames.frNone⟩ : ClusterNames)
       ((m0 :: ms').map (·.id)) ps ctxs (LogEntry.toEntries boot 0) m.id ∗ addrUnset m.client $$ [Hsl Hc]
   · iapply BigSepL.bigSepL_sep_eqv.2
     isplitl [Hsl]
     · iexact Hsl
     · iexact Hc
-  imod (members_svc_start S5 (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩ : ClusterNames)
+  imod (members_svc_start S5 (⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0, ClusterNames.frNone, ClusterNames.frNone⟩ : ClusterNames)
       (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) (m0 :: ms'))
     $$ Hreg Hf Hpf Hs with ⟨Hms, #Hcs⟩
   imodintro
-  iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0⟩
+  iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ClusterNames.lsNone, ClusterNames.auNone, 0, ClusterNames.frNone, ClusterNames.frNone⟩
   isplitr
   · ipureintro
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ

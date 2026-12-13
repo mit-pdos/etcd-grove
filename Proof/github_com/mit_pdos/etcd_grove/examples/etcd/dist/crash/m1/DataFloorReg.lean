@@ -41,28 +41,6 @@ section reg
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
-/-- (I-S) **A conversion between two floors**: a certificate at `γo` is, after opening the retired floors'
-invariants, one at `γc`. Persistent. -/
-def floorConv (γs γo γc : GName) : IProp GF :=
-  iprop(□ ∀ x : w64, bkImage.srvSnapSd γs γo x ={↑floorRetN}=∗
-    Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γc) (uint.nat x))
-
-instance floorConv_persistent (γs γo γc : GName) : Persistent (floorConv (GF := GF) γs γo γc) := by
-  unfold floorConv; infer_instance
-
-/-- (I-S) **`γf` is a floor of the member whose registry is `γr`.** Persistent. -/
-def floorMem (γr γf : GName) : IProp GF :=
-  iprop(ghostMapElem γr γf DFrac.discard ())
-
-instance floorMem_persistent (γr γf : GName) : Persistent (floorMem (GF := GF) γr γf) := by
-  unfold floorMem; infer_instance
-
-/-- (I-S) **The member's floor registry at its current floor `γc`** (held by the data store owner): the registry's
-authority, `γc` registered, and each registered floor's membership with its conversion to `γc`. -/
-def floorReg (γr γs γc : GName) : IProp GF :=
-  iprop(∃ S : GMap GName Unit, ghostMapAuth γr 1 S ∗ ⌜S !! γc = some ()⌝ ∗
-    □ ∀ γo, ⌜S !! γo = some ()⌝ → floorMem γr γo ∗ floorConv γs γo γc)
-
 /-- (I-S) **The member's `QF`**: the old-floor arm, a certificate at a floor of this member, or the bare saved arm. -/
 def memberQF (γr γs γf : GName) (x : w64) : IProp GF :=
   iprop((bkImage.srvSnapSd γs γf x ∗ floorMem γr γf) ∨ snapSaved γs x)
@@ -314,25 +292,6 @@ with later generations (`inv N (P ∨ crashed ∗ Q)`, `Perennial/GooseLang/NotC
 generation reads it with the crash token (`inv_nc_acc`: the D1 scan, `floorInvB_scanK`); the crash takes it out
 (`floorInvB_take`), leaving the crash side with a half of the store's abstract state `dataAbsU γd`, which the crash
 law holds twice over (its own share and the store's representation's half), so only one crash law takes it. -/
-
-/-- (I-S) The namespace of the registry's invariant, disjoint from the retired floors' (`floorRetN`). -/
-def floorRegN : Namespace := nroot.@"floorReg"
-
-theorem floorRetN_floorRegN_disj : (↑floorRetN : CoPset) ## ↑floorRegN := by
-  unfold floorRetN floorRegN
-  exact ndot_ne_disjoint nroot (by decide)
-
-/-- (I-S) **The member's registry, held by the open store at its floor `γf`** (`γr` the member's registry, `γs` its
-snapshot directory's receipts, `γd` the store's abstract state): the registry's set `S`, fixed for the generation (only
-an open registers), with its table outside, and inside the invariant its authority, or, once the generation crashed
-and the crash law took it out, a half of the store's abstract state. Persistent. -/
-def floorInvB (γr γs γd γf : GName) : IProp GF :=
-  iprop(∃ S : GMap GName Unit,
-    inv floorRegN iprop(ghostMapAuth γr 1 S ∨ (crashed ∗ ∃ d : DA, dataAbsU γd (1 : Qp).half d)) ∗
-    ⌜S !! γf = some ()⌝ ∗ □ ∀ γo, ⌜S !! γo = some ()⌝ → floorMem γr γo ∗ floorConv γs γo γf)
-
-instance floorInvB_persistent (γr γs γd γf : GName) : Persistent (floorInvB (GF := GF) γr γs γd γf) := by
-  unfold floorInvB; infer_instance
 
 /-- (I-S) **At the open**: the registry, moved to the open's floor, goes into the store's invariant. -/
 theorem floorInvB_alloc (E : CoPset) (γr γs γd γf : GName) :

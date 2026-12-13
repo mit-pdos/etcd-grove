@@ -52,6 +52,10 @@ structure DataNU [GooseExts] where
   confAt : List LogEntry → Conf
   confOf : backend.Data → Conf
   γ : SrvRaft
+  /-- (I-S; WAL lead 50, 2026-12-13, codex-1 #92 7678499324) the member's floor registry (`floorReg`,
+  `m1/DataFloorDefs.lean`): fixed for the member's life (`ClusterNames.fr` at its id), so the same after any number of
+  crashes before `Start`. -/
+  γr : GName
 
 /-- The raft cluster of a member's data names: its server raft names' (`γ.cl`). -/
 abbrev DataNU.cl [GooseExts] (c : DataNU) : Cluster := c.γ.cl
