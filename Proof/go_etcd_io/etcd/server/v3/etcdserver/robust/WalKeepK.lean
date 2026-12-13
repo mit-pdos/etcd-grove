@@ -270,7 +270,7 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
         ⌜StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ -∗
         walSnapCert γn.cl σ -∗ isCommittedLogLb γn.cl l -∗ Proto (walAbsOfHist h.md Hc Hc.length)) :
     letI := srvStor (GF := GF) γn;
-    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
+    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb (walHandedNz νk.ν)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS) CW CD
       RestW Proto := by
@@ -281,13 +281,15 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
     iprop(∃ (Hs : WalHist) (n j : Nat), ⌜Hc = Hs.take j ∧ n ≤ j ∧ j ≤ Hs.length⌝ ∗
       walReadsCommitted γn.cl νk.sd 0 Hs ∗ RestW (walAbsOfHist h.md Hc Hc.length) ∗
       -- (I-W; G5) the keep's commit bound, frozen, with its facts
-      ∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
-        ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝)
+      (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+        ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) ∗
+      -- (I-W; WAL lead 65) the frozen handed log's wand
+      □ (walHandedNz νk.ν -∗ ⌜Robust.walNz (Hs.take n) ≠ []⌝))
   imod (rnDurK_crashW_law_holds γn id νk h ⊤ Φ CoPset.subseteq_top srvClusterN_rnDurKN
       walHistKN_sub_top_rnDurKN) $$
       Hinv Hcl Hlc Hcr Htk Hct [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, -, -, #Hl⟩ | Htk2)
-  · iintro %Hs %n %hz #Hf #Hhc #Hfz - Hr Hsy
+  · iintro %Hs %n %hz #Hf #Hhc #Hfz #Hnz - Hr Hsy
     iunfold walSlotFacts at Hf
     ihave #Hrc : walReadsCommitted γn.cl νk.sd 0 Hs $$ []
     · rw [← hrk]; iapply Hf $$ %γw %md Hh
@@ -300,13 +302,13 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
     iintro %σ %hσ
     ihave HR := HR $$ %σ %hσ
     iexists Hs, n, j
-    iframe Hrc Hfz
+    iframe Hrc Hfz Hnz
     isplitr
     · ipureintro; exact ⟨rfl, hj⟩
     have hlen : (Hs.take j).length = j := by simp; omega
     rw [hlen]; iexact HR
   · obtain ⟨hh, hb, hda, hrf, hrd⟩ := hf
-    icases HΦ with ⟨%Hs, %n, %j, %hc, #Hrc, HR, %c, #Hfz, %hcb⟩
+    icases HΦ with ⟨%Hs, %n, %j, %hc, #Hrc, HR, ⟨%c, #Hfz, %hcb⟩, #Hnz⟩
     obtain ⟨hcb, hcm, hnl, hdef⟩ := hcb
     obtain ⟨rfl, hnj, hj⟩ := hc
     ihave HP := hProto S σ l (Hs.take j) $$ HS Hv [] Hsc Hl
@@ -325,13 +327,21 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
       isplitr
       · have hClb : (skelK (GF := GF) γn.cl).Clb C = isCommittedLogLb γn.cl C := rfl
         rw [hClb]; iexact HC
-      imodintro
-      iintro %j' Hw
-      ihave #Hl := (hWLb j') $$ Hw
-      ihave %hle := rnCommitFrozen_lb νk.γc c j' $$ Hfz Hl
-      ipureintro
-      simp only [skelK_αw]
-      exact etcd_dist.Skel.walDurCommitGe_of_bnd h.md hcb hcm hnl hdef hle
+      isplitr
+      · imodintro
+        iintro %j' Hw
+        ihave #Hl := (hWLb j') $$ Hw
+        ihave %hle := rnCommitFrozen_lb νk.γc c j' $$ Hfz Hl
+        ipureintro
+        simp only [skelK_αw]
+        exact etcd_dist.Skel.walDurCommitGe_of_bnd h.md hcb hcm hnl hdef hle
+      · -- (I-W; WAL lead 65) a non-empty handed log: the synced prefix writes a record
+        imodintro
+        iintro #Hhn
+        ihave %hnz := Hnz $$ Hhn
+        ipureintro
+        simp only [skelK_αw, walAbsOfHist, walOf_made]
+        exact ⟨_, _, _, rfl, List.length_pos_iff.2 hnz⟩
     · ipureintro
       refine ⟨by simp [walAbsOfHist], ⟨?_, ?_⟩, ?_⟩
       · intro md' H m he

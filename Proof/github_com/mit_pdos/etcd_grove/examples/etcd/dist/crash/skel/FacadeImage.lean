@@ -243,7 +243,10 @@ abbrev ImgR.walCrash (L : GooseLocalGS GF) (SD WLb : Nat → IProp GF) (WK tokW 
   ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
     L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    walKeep_crash.spec R.K SD WLb WK iprop(£ 1 ∗ tokW) (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)
+    -- (I-W; WAL lead 65) `HN := False` here: the realization does not yet name the keep's handed log at the
+    -- member's floor (the next step: an `HN L γf` named through the pin slot, as `WLb L γf`)
+    walKeep_crash.spec R.K SD WLb iprop(False) WK iprop(£ 1 ∗ tokW) (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L')
+      (R.ProtoX L)
 
 /-- **The data store's crash law at the realization** (K3; ruling (A), 2026-12-11, the data side's R1; kveq's ledger
 entry): `dataStoreR_crash.spec` at generation `L`, for every crash of `L` into a generation `L'` of the deployment's Go
@@ -553,7 +556,7 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
     (γd γc γt γa : GName) (k : Nat) (SD WLb : Nat → IProp GF) (WK tokW DS tokD : IProp GF) [Persistent WK]
     [Persistent DS]
     (hW : letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-      walKeep_crash.spec R.K SD WLb WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L))
+      walKeep_crash.spec R.K SD WLb iprop(False) WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L))
     (hD : letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
       dataStoreR_crash.spec R.K γd SD WLb DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
@@ -608,7 +611,7 @@ abbrev ImgR.runCrash.law (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
     ∀ (γd γc γt γa : GName) (k : Nat) (SD WLb : Nat → IProp GF) (WK tokW DS tokD : IProp GF), Persistent WK →
     Persistent DS →
     (letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-      walKeep_crash.spec R.K SD WLb WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)) →
+      walKeep_crash.spec R.K SD WLb iprop(False) WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)) →
     (letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
       dataStoreR_crash.spec R.K γd SD WLb DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')) →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;

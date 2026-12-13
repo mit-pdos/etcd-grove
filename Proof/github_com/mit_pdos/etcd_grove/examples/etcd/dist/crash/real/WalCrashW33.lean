@@ -29,7 +29,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvAnyStor (GF := GF);
-    walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb
+    walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb iprop(False)
       iprop(storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗
         isCluster cl srvClusterN ∗ □ ∀ j, WLb j -∗ rnCommitLb γb j)
       iprop(£ 1 ∗ token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id x)
@@ -56,7 +56,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     have hk := walKeep_crashK_img L L' ℓ Q hQ V' γn id νk h 1 (rnCommitLb νk.γc) (fun _ => by iintro H; iexact H)
     unfold walKeep_crash.spec at hk
     imod hk $$ [] [Hlc Htk Hnode Hstop Hct] HCW Hcr with
-      ⟨%w, %w', %C, %A, %hok, #HC, #HA, #Hlaw, ⟨Hr, %hmeta⟩, HX, HD⟩
+      ⟨%w, %w', %C, %A, %hok, #HC, #HA, #Hlaw, -, ⟨Hr, %hmeta⟩, HX, HD⟩
     · iframe Hdur Hcl
       iexists γw, md
       iframe Hhand
@@ -89,7 +89,9 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     · ipureintro; exact hok
     isplitr
     rotate_left
-    · isplitl; · iexact Hr
+    · isplitr
+      · imodintro; iintro Hf0; iexfalso; iexact Hf0
+      isplitl; · iexact Hr
       ipureintro; exact hsaved
     imodintro
     iintro %j Hj
@@ -125,6 +127,8 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
       ipureintro
       exact ⟨walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hle,
         fun _ => walRestOkR_syncedPos_law_holds _ _ _ _ _ hok⟩
+    isplitr
+    · imodintro; iintro Hf0; iexfalso; iexact Hf0
     isplitl [HK Hr]
     · isplitl
       · iapply HK $$ %w' Hr

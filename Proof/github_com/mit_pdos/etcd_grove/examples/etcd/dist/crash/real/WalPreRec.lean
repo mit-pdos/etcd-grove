@@ -684,7 +684,7 @@ theorem walKeep_crashK_imgP (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvStor (GF := GF) γn;
-    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
+    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb (walHandedNz νk.ν)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
         (crashed (hC := (atCtx L).goose_crashGS) -∗ |={⊤}=> walLentImgK L ℓ h m ∗ walPreKeepR h γn id νk QF))

@@ -680,7 +680,8 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
   icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft, #Hrc, #Hbc, Hslot⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   iunfold walCommitLb at Hlbc
-  ihave %Hpv0 := mono_list_auth_lb_valid νk.ν.cm 1 (entL vk) l $$ Hcm Hlbc
+  ihave ⟨Hcm, %Hpv1⟩ := walCmK_lb νk (entL vk) l $$ Hcm Hlbc
+  have Hpv0 : True ∧ l <+: entL vk := ⟨trivial, Hpv1⟩
   have Hpv : True ∧ l <+: vk.1.l := ⟨trivial, Hpv0.2.trans (entL_prefix Hpo)⟩
   obtain ⟨Hσ', Hok1⟩ := walOwnSnapStepK vk.1 σ md l e Hpv.2 Hpos He Ht Hview
   icases Hslot with ⟨>Hslot, Hcmt⟩
@@ -836,7 +837,10 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
   · rw [← Hst2]; iexact HrS
   imod (ghostVar_update_halves ((((v', none) : WalViewK), fl) : WalViewK × Bool) νk.ν.view _ _) $$ Hv Hv0 with ⟨Hv, Hv0⟩
   -- (WAL lead 59) the handed log's authority moves to the entered log here, not at the `Save`
+  ihave ⟨Hcm, Hnc⟩ := walCmK_live νk _ $$ Hcm Hnc
   imod (monoListAuthOwn_update (GF := GF) (γ := νk.ν.cm) (l := entL (v', some (v, γb, pos))) v'.l Hpfx) $$ Hcm with ⟨Hcm, #Hcl'⟩
+  ihave Hcm : walCmK νk (entL ((v', none) : WalViewK)) $$ [Hcm]
+  · rw [show entL ((v', none) : WalViewK) = v'.l from rfl]; iunfold walCmK; ileft; iexact Hcm
   icases Hsync with (#Hsy' | ⟨⟨%hs0, #Hop⟩, %Himp⟩)
   · have Hho' : HistOkK (v', none) Hs (max n (pos + 1)) := histOk_enter Hho hlast (Or.inl rfl)
     ihave #Hhc' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd Hs n (max n (pos + 1)) (Nat.le_max_left _ _) $$ Hhc
@@ -995,6 +999,8 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), f) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
   let νk : WalNamesK GF :=
     ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu, γb, γh, fun _ _ => iprop(True), bc, 0⟩
+  ihave Hca : walCmK νk (entL ((v, none) : WalViewK)) $$ [Hca]
+  · rw [show entL ((v, none) : WalViewK) = v.l from rfl]; iunfold walCmK; ileft; iexact Hca
   have hr : recsOf v σ = σ := by unfold recsOf; rw [Hpn]
   imod (inv_alloc rnDurKN E iprop(rnDurBodyK γn id νk h ∨
       (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
@@ -1096,6 +1102,8 @@ theorem rnDurK_allocH_law_holds : rnDurK_allocH.law (GF := GF) := by
   · iunfold walAbsPartK; iframe Hg2; ipureintro; exact hcn
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
   let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu, γb, γh, walAbsPartK γw md, bc, 0⟩
+  ihave Hca : walCmK νk (entL ((v, none) : WalViewK)) $$ [Hca]
+  · rw [show entL ((v, none) : WalViewK) = v.l from rfl]; iunfold walCmK; ileft; iexact Hca
   have hr : recsOf v σ = σ := by unfold recsOf; rw [Hpn]
   imod (inv_alloc rnDurKN ⊤ iprop(rnDurBodyK γn id νk h ∨
       (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
@@ -1422,6 +1430,8 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γb, Hb, -⟩
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
   let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu, γb, γh, walAbsPartK γw md, bc, k⟩
+  ihave Hca : walCmK νk (entL ((v, none) : WalViewK)) $$ [Hca]
+  · rw [show entL ((v, none) : WalViewK) = v.l from rfl]; iunfold walCmK; ileft; iexact Hca
   iunfold walAbsPartK at Hab
   icases Hab with ⟨Hg, %hc⟩
   imod (inv_alloc rnDurKN ⊤ iprop(rnDurBodyK γn id νk h ∨
@@ -1505,6 +1515,8 @@ theorem rnRestartAllocKS_law_holds : rnRestartAllocKS.law (GF := GF) := by
   -- (I-W; G5) the keep's commit bound: the store's boot authority, at `c0`
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
   let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu, γb, γh, walAbsPartK γw md, bc, 0⟩
+  ihave Hca : walCmK νk (entL ((v, none) : WalViewK)) $$ [Hca]
+  · rw [show entL ((v, none) : WalViewK) = v.l from rfl]; iunfold walCmK; ileft; iexact Hca
   iunfold walAbsPartK at Hab
   icases Hab with ⟨Hg, %hc⟩
   imod (inv_alloc rnDurKN E iprop(rnDurBodyK γn id νk h ∨

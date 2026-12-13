@@ -220,7 +220,7 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     (rnCommitLb νk.γc) (fun _ => by iintro H; iexact H)
   unfold walKeep_crash.spec at hk
   imod hk $$ [Hinv Hcl Hh] [Hlc Htk Hnt Hst Himg] HCW0 Hcr with
-    ⟨%w1, %w2, %C', %A', %hok, Hlb', #Hcert, #Hbounds, ⟨Hrest', %hsb⟩, Hpx, Hcd⟩
+    ⟨%w1, %w2, %C', %A', %hok, Hlb', #Hcert, #Hbounds, -, ⟨Hrest', %hsb⟩, Hpx, Hcd⟩
   · iframe Hinv Hcl Hh
   · iframe Hlc Htk Hnt Hst
     iintro -
@@ -240,6 +240,8 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     rw [← hcl]
     iapply Hbounds $$ %j
     iapply Hconv $$ %j Hj
+  isplitr
+  · imodintro; iintro Hf0; iexfalso; iexact Hf0
   isplitl [Hrest']
   · isplitl
     · iExactEq Hrest'; rw [hctx']

@@ -147,7 +147,7 @@ theorem walOpen (a : Inputs) :
         Fs.osInv (L := atCtx L') $$ [HCW]
     · iExactEq HCW; rw [hctx']; rfl
     imod walKeep_crashR_img L L' ℓ Q hQ V' area γw γb xc cl id sd (walLbF (P := skelP) walOf γf) $$
-      Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hrest', Hpx, Hcd⟩
+      Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hhn, Hrest', Hpx, Hcd⟩
     imodintro
     iexists w1, w2, C', A'
     isplitr
@@ -158,6 +158,8 @@ theorem walOpen (a : Inputs) :
     · iExactEq Hcert; rfl
     isplitl [Hbounds]
     · iExactEq Hbounds; rfl
+    isplitl [Hhn]
+    · iExactEq Hhn; rfl
     isplitl [Hrest']
     · iExactEq Hrest'; rw [hctx']; rfl
     isplitl [Hpx]

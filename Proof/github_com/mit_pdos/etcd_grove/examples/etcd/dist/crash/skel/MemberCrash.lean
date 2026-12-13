@@ -127,7 +127,7 @@ w'` directly; the WAL area's crash consumes the whole input and hands back the d
 it gave `RestW w'` from `crashed` alone, which only a WAL with no `Save` meets.) (G5, ledger cd51ae7529/5a7264a25f,
 E 7648647972: `WLb j`, a lower bound on the WAL's durable commit as the data store receives it, bounds every crash of
 `w`, `walDurCommitGe`, and a positive one is synced, `walSyncedPos`.) -/
-abbrev walKeep_crash.spec (SD : Nat → IProp GF) (WLb : Nat → IProp GF) (WK tokW CW CD : IProp GF)
+abbrev walKeep_crash.spec (SD : Nat → IProp GF) (WLb : Nat → IProp GF) (HN : IProp GF) (WK tokW CW CD : IProp GF)
     (RestW Proto : WalAbs → IProp GF) : Prop :=
   ⊢ WK -∗ tokW -∗ CW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w w' : WalAbs) (C : List K.P.Ent) (A : List Nat),
@@ -136,6 +136,9 @@ abbrev walKeep_crash.spec (SD : Nat → IProp GF) (WLb : Nat → IProp GF) (WK t
         -- (I-W; G5, ledger cd51ae7529, E 7648647972) the WAL's commit lower bounds, as the data store holds them
         (□ ∀ j, WLb j -∗ ⌜Perennial.EtcdGrove.Skel.Model.walDurCommitGe (K.αw w) j ∧
           (0 < j → Perennial.EtcdGrove.Skel.Model.walSyncedPos (K.αw w))⌝) ∗
+        -- (I-W; WAL lead 65, ledger "The keep's crash reads a non-empty handed log") `HN`, a non-empty handed log
+        -- (the real keep's `walHandedNz ν`), makes the crashed WAL's synced prefix write a record
+        (□ (HN -∗ ⌜Perennial.EtcdGrove.Skel.Model.walSyncedPos (K.αw w)⌝)) ∗
         RestW w' ∗ Proto w' ∗ CD
 
 /-- **A created member's crash** (the facade's law (3), component level; I-R, I-W, I-B, I-S, I-F). From the member
@@ -149,7 +152,7 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
     (γw γd γc γt γa : GName) (k : Nat) (SD WLb : Nat → IProp GF) (WK tokW CW CD CI : IProp GF)
     (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : WalAbs → DA → IProp GF)
     [hDS : Persistent DS] [hWK : Persistent WK]
-    (hW : walKeep_crash.spec K SD WLb WK tokW CW CD RestW Proto)
+    {HN : IProp GF} (hW : walKeep_crash.spec K SD WLb HN WK tokW CW CD RestW Proto)
     (hD : dataStoreR_crash.spec K γd SD WLb DS tokD iprop(CD ∗ CI) RestD) :
     ⊢ memberInvU (GF := GF) K RH WH RU FU cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
       WK -∗ DS -∗
@@ -172,7 +175,7 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU FU : IProp GF) (cl
   imod Ha
   imod Hc0 with #Hc0
   imod Hmk with %hmk
-  imod hW $$ Hw HtW HCW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, #Hwlb, HRw, HP, HCD⟩
+  imod hW $$ Hw HtW HCW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, #Hwlb, -, HRw, HP, HCD⟩
   -- (G5) `Hwlb`, the keep's commit lower bounds' wand: the data post's `WLb j` feeds it (`WDOk`)
   obtain ⟨hne, hwok, hwc⟩ := hw
   imod hD w w' d C0 A.domList A2 hmk hwc $$ Hwlb Hc0 Hds Hd Hr2 HtD [HCD HCI] Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, #Hdlb, HRd⟩

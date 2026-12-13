@@ -1377,6 +1377,85 @@ theorem walCommitK_freeze (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) :
       iright; iframe Hf Hcr
     · iexists c; iframe Hf; ipureintro; exact hb
 
+/-- (I-W; WAL lead 65) **The handed log's authority, frozen at the crash** (persistent): `monoListAuthOwn` discarded,
+so a lower bound `walCommitLb ν l` still checks `l <+:` the frozen log once the generation crashed
+(`rnCmFrozen_lb`). -/
+def rnCmFrozen (γ : GName) (l : List LogEntry) : IProp GF :=
+  own γ (Iris.MonoList.auth DFrac.discard (l.map encodeO))
+
+instance rnCmFrozen_persistent (γ : GName) (l : List LogEntry) : Persistent (rnCmFrozen (GF := GF) γ l) := by
+  unfold rnCmFrozen; infer_instance
+
+open Iris.ProofMode in
+/-- A lower bound is a prefix of the frozen log. -/
+theorem rnCmFrozen_lb (γ : GName) (l1 l2 : List LogEntry) :
+    ⊢ rnCmFrozen (GF := GF) γ l1 -∗ monoListLbOwn γ l2 -∗ ⌜l2 <+: l1⌝ := by
+  unfold rnCmFrozen monoListLbOwn
+  iintro H1 H2
+  icombine H1 H2 gives %Hvalid
+  ipureintro
+  exact map_encodeO_prefix ((Iris.MonoList.both_dfrac_valid _ _ _).mp Hvalid).2
+
+/-- (I-W; WAL lead 65) **The keep's handed log is non-empty** (persistent): a lower bound of the handed log's
+authority `ν.cm` at a non-empty log. What a snapshot's floor raise holds (the snapshot's index is in its handed log),
+and what the keep's crash turns into a synced writing record (`walKeep_crash.spec`'s `HN`). -/
+def walHandedNz (ν : WalNames GF) : IProp GF := iprop(∃ l : List LogEntry, walCommitLb ν l ∗ ⌜l ≠ []⌝)
+
+instance walHandedNz_persistent (ν : WalNames GF) : Persistent (walHandedNz (GF := GF) ν) := by
+  unfold walHandedNz; infer_instance
+
+/-- (I-W; WAL lead 65) **The handed log's authority in the live body**: whole, or frozen once the generation crashed
+(as `walCommitK`). Only `rnDurK_enter.law` moves it, and it holds `notCrashed`. -/
+def walCmK (νk : WalNamesK GF) (l : List LogEntry) : IProp GF :=
+  iprop(monoListAuthOwn νk.ν.cm 1 l ∨ (rnCmFrozen νk.ν.cm l ∗ crashed))
+
+instance walCmK_timeless (νk : WalNamesK GF) (l : List LogEntry) : Timeless (walCmK (GF := GF) νk l) := by
+  unfold walCmK rnCmFrozen monoListAuthOwn; infer_instance
+
+open Iris.ProofMode in
+/-- A lower bound is a prefix of the body's handed log, in either arm. -/
+theorem walCmK_lb (νk : WalNamesK GF) (l1 l2 : List LogEntry) :
+    ⊢ walCmK νk l1 -∗ monoListLbOwn νk.ν.cm l2 -∗ walCmK νk l1 ∗ ⌜l2 <+: l1⌝ := by
+  iintro H #Hl
+  iunfold walCmK at H
+  icases H with (Ha | ⟨#Hf, #Hcr⟩)
+  · ihave %hp := mono_list_auth_lb_valid νk.ν.cm 1 l1 l2 $$ Ha Hl
+    isplitl [Ha]
+    · iunfold walCmK; ileft; iexact Ha
+    · ipureintro; exact hp.2
+  · ihave %hp := rnCmFrozen_lb νk.ν.cm l1 l2 $$ Hf Hl
+    isplitl
+    · iunfold walCmK; iright; iframe Hf Hcr
+    · ipureintro; exact hp
+
+open Iris.ProofMode in
+/-- **The live arm** (`notCrashed` refutes the frozen one). -/
+theorem walCmK_live (νk : WalNamesK GF) (l : List LogEntry) :
+    ⊢ walCmK νk l -∗ notCrashed -∗ monoListAuthOwn νk.ν.cm 1 l ∗ notCrashed := by
+  iintro H Hnc
+  iunfold walCmK at H
+  icases H with (Ha | ⟨-, Hcr⟩)
+  · iframe Ha Hnc
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+
+open Iris.ProofMode in
+/-- **Freezing the handed log at the crash.** -/
+theorem walCmK_freeze (νk : WalNamesK GF) (l : List LogEntry) :
+    ⊢ walCmK νk l ∗ crashed ==∗ walCmK νk l ∗ rnCmFrozen νk.ν.cm l := by
+  iintro ⟨H, #Hcr⟩
+  iunfold walCmK at H
+  icases H with (Ha | ⟨#Hf, -⟩)
+  · unfold monoListAuthOwn
+    imod (own_update νk.ν.cm _ _ (Iris.MonoList.auth_persist (DFrac.own 1) _)) $$ Ha with #Hf
+    imodintro
+    isplitl
+    · iunfold walCmK; iright; iframe Hcr; unfold rnCmFrozen; iexact Hf
+    · unfold rnCmFrozen; iexact Hf
+  · imodintro
+    isplitl
+    · iunfold walCmK; iright; iframe Hf Hcr
+    · iexact Hf
+
 /-- **The live body** (see the file header) at the WAL `h`: the crash-aware view `vk` (half; the
 other the loop's), the handed log's authority, the history `Hs` (its share `walHistShK νk.γs ½`, v6 §2.2 step 2:
 the history's authority `walHistH` is the WAL's owner's, `walHistAccK`) and the records `σ` it reads
@@ -1393,7 +1472,7 @@ loop's half at `true` finds the empty history here; a `Save`/`SaveSnap` sets it 
 what the crash images hold. -/
 def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : IProp GF :=
   iprop(∃ (vk : WalViewK) (σ : StorContents) (Hs : WalHist) (n : Nat) (f : Bool),
-    ghostVar νk.ν.view (1 : Qp).half (vk, f) ∗ monoListAuthOwn νk.ν.cm 1 (entL vk) ∗
+    ghostVar νk.ν.view (1 : Qp).half (vk, f) ∗ walCmK νk (entL vk) ∗
     dghostVar νk.tkn (DFrac.own 1) () ∗ walHistShK νk.γs (1 : Qp).half Hs ∗ ⌜f = true → Hs = [] ∧ vk = (walView0, none)⌝ ∗
     walSnapCert γn.cl (recsOf vk.1 σ) ∗
     (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
@@ -1850,6 +1929,8 @@ abbrev rnDurK_crashW.law : Prop :=
         -- `walDurCommitGe` of `walAbsOfHist md Hs n` (`HistOkK0`'s monotone commits, reads defined from `n` on)
         (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
           ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
+        -- (I-W; WAL lead 65) the handed log frozen: a non-empty one makes the synced prefix write a record
+        (□ (walHandedNz νk.ν -∗ ⌜Robust.walNz (Hs.take n) ≠ []⌝)) -∗
         walBcK νk.bc Hs -∗
         walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
           walHistH h Hs true ∗
