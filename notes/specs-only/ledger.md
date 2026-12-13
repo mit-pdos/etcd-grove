@@ -54802,3 +54802,43 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   the `ErrSnapOutOfDate` branch is unchanged. At the member `Hn` stays `True` (`modeAt`'s field) until lead 79's raise
   takes `floorNz γf`; then `RestartSeam` gains the producer (the fresh seam's live shot `walPinK`, the restart's boot
   arm).
+
+## I-W, I-S. The T3 torn flag in the restart store: the mint permit, the mint under `wp_ncfupd_post`, and the flag set only with the files at rest (WAL lead 78, 2026-12-13)
+
+- **Spec (refines WAL lead 75's plan, `wal/HANDOFF.md` "WAL lead 75" step 3; codex-1 #92 7680849075, 7679150493).**
+  - The bind record names the member's flag and a per-store **mint permit**: `storeBindR γw γb x := ∃ γd γf γT γm, dghostVar (auxOf γw).2.2.2.1 □ (γd, γf, γb, γT :: γm :: x.toList)`, with `tornNmR γw γT γm` (the same record, `x` hidden) and its agreement. m1's fresh record writes `0 :: 0 :: νk.x.toList` (m1 has no restart store).
+  - The restart store holds the flag in every phase, one fact (`storeFlagR a γw p Hs0 H`): `∃ γT γm n, tornNmR γw γT γm ∗ monoNatAuthOwn γT 1 n ∗ ⌜n ≤ 1⌝ ∗ (⌜n = 1⌝ → ⌜p.2 = none ∧ H = Hs0 ∧ walNz Hs0 ≠ []⌝ ∗ walTornI a.dir p.1 ∗ token γm)`: set only before the handle step, with the files at rest (no drop record), and the permit deposited in the store.
+  - The code's closed handle `walCodeRC` holds `∃ γT γm, tornNmR γw γT γm ∗ (token γm ∨ monoNatLbOwn γT 1)`: the permit (flag clear, and it stays clear while the code holds it) or the flag's lower bound.
+  - **Mint** (`walKeepR_vse`'s torn arm): under `wp_ncfupd_post` (the post's update with `notCrashed`, as lead 72's `restart_wal_vseF`), the permit goes into the store, `n := 1`, and the code gets the lower bound (`tornScanR` carries it for the data side's `NRB`).
+  - **Open** (`openWALFromSnapshot.wp_storeR`): takes `token γm ∨ □ walTornI a.dir i` in place of reading the flag; `ReadAll` at `Pt := (permit held)`. The lent calls before a successful `ReadAll` (Open, ReadAll, Close, Repair; and the scan's VSE) use a lens with one phase (`Ph := Unit`), which never changes the store's history; the drop lens (`Ph := Bool`, `false → true`) has the permit in its witness, so the flag is clear when the drop record is written. The handle step takes the permit: the flag is `0` from then on.
+  - `walKeepR_open` takes `if nr then (∃ γT γm, tornNmR γw γT γm ∗ monoNatLbOwn γT 1) else True` and returns `⌜nr = false⌝`: with the lower bound, the permit is refuted (the store holds it when `n = 1`), and the code's lower bound gives the torn fact at the store's incarnation.
+- **Why.** Lead 75's plan had three gaps, found while porting:
+  1. "`Pt := newest ∧ flag clear`" is not a `Prop` (`ReadAll`'s `Pt` is pure), and "the flag stays clear because only the `walCodeR` holder mints" is not provable from a persistent `storeInvR`: anything holding the invariant could set it between `ReadAll` and the handle step. The permit makes it exclusive.
+  2. The drop record (`RecordSnapshotDrop`, `dr = true`) can be written while the flag is set unless the drop lens is gated: a crash of dropped, partly synced files does not keep the torn tag (`walTornI_crash_restS` needs the files synced to their end). With the flag set only at `H = Hs0`, the pre-handoff crash uses `tornFlagR_crash_set` (lead 62's `walRestTornAt_crash`) at the history at rest.
+  3. The mint follows the scan's call, where there is no step left for `wp_notCrashed_acc`; `wp_ncfupd_post` gives the update with `notCrashed`.
+- **Polarity.** Untrusted: definitions in theorem A's closure (I-W, I-S); no axiom mentions `storeBindR`, `walCodeRC` or `storeCoreTR` (to be confirmed by the tcb check and both closures).
+- **Decision.** Taken (untrusted; no approval needed). The NR interface with agy-1 is unchanged: `NR := fun _ _ => monoNatLbOwn (c.tornF (memberIdD d i)) 1`.
+
+## I-W, I-S. The T3 flag linked through the member: crash outputs, `PreW`, `codeW`, the restart's `nr` (WAL lead 81, 2026-12-13)
+
+- **Spec (continues ledger 76945e7c228).**
+  - `storeR_crashR` gives, beside the crash token, the store's names of the flag (`∃ γT γm, tornNmR γw γT γm`) and its
+    authority for the next generation: clear after the handoff (`storeFlagR_handed`); before it, at the next generation's
+    incarnation `0` of the files at rest (`tornFlagR γT {a with W := W'} 0 Hc`, beside `walRestRepHI … 0 Hc w'`), set when
+    it was set (`H = Hs0`, no drop record, so `walFilesK_torn_crash` keeps the files whole and torn) and clear otherwise.
+    `walKeep_crashR_imgR`/`_postR` take `γT` (and `∃ γm, tornNmR γw γT γm` in `WK`) and give `RestW := walRestWM … γT`.
+  - `walRestRepHI_saved_crash`: the member's at-rest crash (`restTransfer`) carries the flag with the saved files
+    (clear, or set and torn at incarnation `0`); an unsaved WAL's flag is clear (`walRestRepHI_set`).
+  - The member's `PreW` is `WalU.PreW L γw ∗ monoNatAuthOwn (c.tornF id) 1 0`: the unborn WAL's clear authority, from
+    `RestW` at `alloc` (an `armU` WAL is unsaved, so `walRestWM_rest` gives `n = 0`) to `crashU`/`crashR`/`crashRS` and
+    to the fresh keep's `tokW` (the handover). The first image takes it from `memberShareD` (`facade_firstT`).
+  - `codeW` and `walOpen`'s `WK` gain `∃ γm, tornNmR γw (c.tornF id) γm` (from `storeR_allocW33R`).
+  - `restart_wal_open` no longer refutes `nr = true` by `NR = False`: it passes `NRB`'s witness as the flag's lower bound
+    (`member_nrLb : NR L w ⊢ monoNatLbOwn (c.tornF id) 1`) to `walKeepR_open`, whose `⌜nr = false⌝` it returns.
+- **Not done: `NR` itself.** The member's `NR` stays `ImgR.ofParts`'s `False`: with `NR := monoNatLbOwn (c.tornF id) 1`,
+  `X04.dataOpen`'s `NR` arm (`WDOk ∨ NR`) needs the data side's `W*` port (agy-1, #92 7680924407/7681009565), which is
+  not on this branch. The switch is then one line plus `nrPers`/`nrCrash` (persistence) and `nrBlank` (`walRestWM_nr`,
+  `notBlank_of_walSavedAbs`, both proved here), and `member_nrLb` becomes `.rfl`.
+- **Polarity.** Untrusted: theorem A's closure (I-W, I-S); no axiom, trusted model or final statement changes (to be
+  confirmed by the tcb check and both closures).
+- **Decision.** Taken (untrusted; no approval needed).

@@ -511,6 +511,26 @@ theorem walRestRepHI_set (a : WalA GF) (i : Nat) (Hc : WalHist) (w : WalAbs) :
   · simp only [walRestRepHI, walRestRepAt]
     iintro ⟨Hf, -⟩; iexact Hf
 
+omit sem wal_sem package_sem in
+/-- (WAL lead 78) A saved WAL's representation at a named incarnation is the saved arm. -/
+theorem walRestRepHI_at (a : WalA GF) (i : Nat) (Hc : WalHist) (w : WalAbs) (hs : walSavedAbs w) :
+    walRestRepHI a i Hc w ⊢ walRestRepAt a i Hc w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · cases hs
+  · cases hs
+  simp only [walRestRepHI, walRestRepAt]
+  iintro Hf; iexact Hf
+
+omit sem wal_sem package_sem in
+/-- (WAL lead 78) The saved arm is the representation at its incarnation. -/
+theorem walRestRepAt_HI (a : WalA GF) (i : Nat) (Hc : WalHist) (w : WalAbs) :
+    walRestRepAt a i Hc w ⊢ walRestRepHI a i Hc w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
+  · simp only [walRestRepAt]; iintro H; iexfalso; iexact H
+  simp only [walRestRepHI, walRestRepAt]
+  iintro Hf; iexact Hf
+
 include sem wal_sem in
 /-- (I-W) **`storeR_allocW33` from the at-rest WAL with its record** (`walRestWR`'s parts at the ambient generation):
 `storeR_allocW33At` at the record's area and history, and the store's record `storeRecR` (ruling 3). -/
@@ -518,30 +538,31 @@ theorem storeR_allocW33R (ℓ : WalU.WalLoc) (a : WalA GF) (Hc : WalHist) (cl : 
     (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF) (γd γf : GName) (w : WalAbs)
     (S : RaftState) (σ : StorContents) (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
     (hσ : w.contents? = some σ) (hb : savedBootR cl id w)
-    (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) :
-    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walAreaRest (GF := GF) a ℓ -∗ walRestRepH a Hc w -∗
-      walPreRecR a cl QF Hc -∗ walDangR cl QF Hc -∗ skelClb (GF := GF) cl C -∗
+    (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) (i : Nat)
+    (γT : GName) :
+    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walAreaRest (GF := GF) a ℓ -∗ walRestRepHI a i Hc w -∗
+      tornFlagR γT a i Hc -∗ walPreRecR a cl QF Hc -∗ walDangR cl QF Hc -∗ skelClb (GF := GF) cl C -∗
       (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
       □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
       ∃ (γw : GName), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
         token (GF := GF) (WalU.auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗
         walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗ storeRecR a γw cl QF ∗ ∃ i : Nat,
           ghostVar (GF := GF) (WalU.auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hc S ∗
-          tornAtR γw a i ∗ ⌜∃ md, w = walAbsOfHist md Hc Hc.length⌝ := by
-  iintro Hb Har Hrep #Hrec #Hdg #HC #HA HS #Hci
-  icases walRestRepH_at a Hc w hs $$ Hrep with ⟨%i, Hrep⟩
-  imod storeR_allocW33At ℓ a i Hc cl id sd γd γf w S σ C A E hs hσ hb hW γb x $$ Hb Har Hrep HC HA HS Hci with
-    ⟨%γw, Hbind, Hw, Hh, Htk, Hsd, Hinv, Hkeep, Hfr, Hpend, Hpin, #Hhist, Htorn, %hwa⟩
+          tornAtR γw a i ∗ ⌜∃ md, w = walAbsOfHist md Hc Hc.length⌝ ∗ codeFlagR γw ∗ (∃ γm, tornNmR γw γT γm) := by
+  iintro Hb Har Hrep Hfl #Hrec #Hdg #HC #HA HS #Hci
+  ihave Hrep := walRestRepHI_at a i Hc w hs $$ Hrep
+  imod storeR_allocW33At ℓ a i Hc cl id sd γd γf w S σ C A E hs hσ hb hW γb x γT $$ Hb Har Hrep Hfl HC HA HS Hci with
+    ⟨%γw, Hbind, Hw, Hh, Htk, Hsd, Hinv, Hkeep, Hfr, Hpend, Hpin, #Hhist, Htorn, %hwa, Hcf, Hnm⟩
   imodintro
   iexists γw
   iframe Hbind Hw Hh Htk Hsd Hinv Hkeep Hfr Hpend
-  isplitr [Hpin Htorn]
+  isplitr [Hpin Htorn Hcf Hnm]
   · iunfold storeRecR
     iexists Hc
     iframe Hrec Hdg
     iapply histSR_histAtR γw Hc S $$ Hhist
   iexists i
-  iframe Hpin Hhist Htorn
+  iframe Hpin Hhist Htorn Hcf Hnm
   ipureintro; exact hwa
 
 /-- (I-W) **`walPreKeepR`'s record half at the handoff** (WAL lead 10): the store's record (`storeRecR`, at its history
@@ -645,36 +666,84 @@ theorem walRestRep_H (a : WalA GF) (w : WalAbs) : WalU.walRestRep a w ⊢ ∃ Hc
     iframe Hf
     ipureintro; exact hp
 
-/-- (I-W; WAL lead 57) **The member's at-rest WAL** (`ImgR.RestW` at the member): `WalU.walRestW` at a history `Hc`
-of its representation, with `walRestWR`'s record of that history (`walPreRecR`, `walDangR`, `walSelfR`) for a saved
-WAL. A WAL without a `Save` (`.none`, the blank images) is never opened by a restart (`walOpen` takes `walSavedAbs`),
-and its next images are blank again or the fresh store's crash (`walKeep_crashK_imgBFR`, whose record needs no old
-one): it needs no record. One fact in every phase: the record is a fact about saved WALs. -/
-def walRestWM (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs) : IProp GF :=
-  iprop(∃ (a : WalA GF) (Hc : WalHist), WalU.walAreaRest a ℓ ∗ walRestRepH a Hc w ∗
+/-- (I-W, I-S; WAL lead 57, WAL lead 78) **The member's at-rest WAL** (`ImgR.RestW` at the member): `WalU.walRestW` at a
+history `Hc` and incarnation `i` of its representation (`walRestRepHI`), the member's torn flag `γT` at the same area,
+incarnation and history (`tornFlagR`: set only at a torn incarnation with a history that wrote something), and
+`walRestWR`'s record of that history (`walPreRecR`, `walDangR`, `walSelfR`) for a saved WAL. A WAL without a `Save` (`.none`,
+the blank images) is never opened by a restart (`walOpen` takes `walSavedAbs`), and its next images are blank again or the
+fresh store's crash: it needs no record, and its flag is clear (`walRestRepHI_set`). One fact in every phase. -/
+def walRestWM (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs) : IProp GF :=
+  iprop(∃ (a : WalA GF) (Hc : WalHist) (i : Nat), WalU.walAreaRest a ℓ ∗ walRestRepHI a i Hc w ∗ tornFlagR γT a i Hc ∗
     (⌜walSavedAbs w⌝ -∗ walPreRecR a cl QF Hc ∗ walDangR cl QF Hc ∗ walSelfR cl QF Hc))
 
 omit sem wal_sem package_sem in
-/-- The member's at-rest WAL forgets its record. -/
-theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs) :
-    walRestWM ℓ cl QF w ⊢ WalU.walRestW ℓ w := by
+/-- The member's at-rest WAL forgets its record, and gives back its flag's authority: clear unless the WAL is saved. -/
+theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs) :
+    walRestWM ℓ cl QF γT w ⊢ WalU.walRestW ℓ w ∗ ∃ n, monoNatAuthOwn γT 1 n ∗ ⌜¬ walSavedAbs w → n = 0⌝ := by
   iunfold walRestWM
-  iintro ⟨%a, %Hc, Har, Hrep, -⟩
-  iunfold WalU.walRestW
-  iexists a
-  iframe Har
-  iapply walRestRepH_rep a Hc w $$ Hrep
+  iintro ⟨%a, %Hc, %i, Har, Hrep, Hfl, -⟩
+  icases tornFlagR_cases γT a i Hc $$ Hfl with (Ha | ⟨Ha, -, %hz⟩)
+  · isplitl [Har Hrep]
+    · iunfold WalU.walRestW
+      iexists a
+      iframe Har
+      iapply walRestRepH_rep a Hc w
+      iapply (walRestRepH_iff a Hc w).2
+      iexists i; iexact Hrep
+    iexists 0; iframe Ha; ipureintro; intro; rfl
+  · ihave Hset := walRestRepHI_set a i Hc w $$ [Hrep]
+    · iframe Hrep; ipureintro; exact hz
+    ihave %hsv : ⌜walSavedAbs w⌝ $$ [Hset]
+    · rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRestRepAt]
+      · iexfalso; iexact Hset
+      · iexfalso; iexact Hset
+      · ipureintro; trivial
+    isplitl [Har Hset]
+    · iunfold WalU.walRestW
+      iexists a
+      iframe Har
+      iapply walRestRepH_rep a Hc w
+      iapply (walRestRepH_iff a Hc w).2
+      iexists i
+      iapply walRestRepAt_HI a i Hc w $$ Hset
+    iexists 1; iframe Ha; ipureintro; intro h; exact absurd hsv h
 
 omit sem wal_sem package_sem in
-/-- A WAL without a `Save` is the member's at-rest WAL with no record. -/
-theorem walRestWM_of_unsaved (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs)
-    (hs : ¬ walSavedAbs w) : WalU.walRestW ℓ w ⊢ walRestWM ℓ cl QF w := by
+/-- (WAL lead 81; `ImgR.Specs.nrBlank` at the member) **The flag's lower bound names a saved WAL**: set, the flag's
+history wrote something (`tornFlagR_lb`), so the files at rest are the saved arm (`walRestRepHI_set`). -/
+theorem walRestWM_nr (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs) :
+    walRestWM ℓ cl QF γT w ∗ monoNatLbOwn γT 1 ⊢ walRestWM ℓ cl QF γT w ∗ ⌜walSavedAbs w⌝ := by
+  iintro ⟨Hw, #Hlb⟩
+  iunfold walRestWM at Hw
+  icases Hw with ⟨%a, %Hc, %i, Har, Hrep, Hfl, Hrec⟩
+  icases tornFlagR_lb γT a i Hc $$ Hfl Hlb with ⟨Hfl, -, %hz⟩
+  ihave Hset := walRestRepHI_set a i Hc w $$ [Hrep]
+  · iframe Hrep; ipureintro; exact hz
+  ihave %hsv : ⌜walSavedAbs w⌝ $$ [Hset]
+  · rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRestRepAt]
+    · iexfalso; iexact Hset
+    · iexfalso; iexact Hset
+    · ipureintro; trivial
+  isplitl
+  · iunfold walRestWM
+    iexists a, Hc, i
+    iframe Har Hfl Hrec
+    iapply walRestRepAt_HI a i Hc w $$ Hset
+  ipureintro; exact hsv
+
+omit sem wal_sem package_sem in
+/-- A WAL without a `Save` with the flag clear is the member's at-rest WAL with no record. -/
+theorem walRestWM_of_unsaved (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs)
+    (hs : ¬ walSavedAbs w) : WalU.walRestW ℓ w ∗ monoNatAuthOwn γT 1 0 ⊢ walRestWM ℓ cl QF γT w := by
   iunfold WalU.walRestW
-  iintro ⟨%a, Har, Hrep⟩
+  iintro ⟨⟨%a, Har, Hrep⟩, Ha⟩
   icases walRestRep_H a w $$ Hrep with ⟨%Hc, Hrep⟩
+  icases (walRestRepH_iff a Hc w).1 $$ Hrep with ⟨%i, Hrep⟩
   iunfold walRestWM
-  iexists a, Hc
+  iexists a, Hc, i
   iframe Har Hrep
+  isplitl [Ha]
+  · iapply tornFlagR_clear γT a i Hc $$ Ha
   iintro %h
   exact (hs h).elim
 
@@ -890,30 +959,39 @@ theorem walKeep_crashK_imgP (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
   iintro HS Hv %hf #Hsc #Hl
   iapply (raftProtoX_of_crashW γn.cl id S σ l Hc h.md hf) $$ HS Hv Hsc Hl
 
-/-- (WAL lead 57) `walRestWR` is the member's at-rest WAL (`walRestWM`) at generation `L'`. -/
+/-- (WAL lead 57, WAL lead 78) `walRestWR` with the flag clear is the member's at-rest WAL (`walRestWM`) at generation
+`L'`. -/
 theorem walRestWM_of_R (L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF)
-    (w : WalAbs) :
-    walRestWR L' ℓ cl QF w ⊢ walRestWM (hG := ⟨G, atCtx L'⟩) ℓ cl QF w := by
+    (γT : GName) (w : WalAbs) :
+    walRestWR L' ℓ cl QF w ∗ monoNatAuthOwn γT 1 0 ⊢ walRestWM (hG := ⟨G, atCtx L'⟩) ℓ cl QF γT w := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L'⟩
   iunfold walRestWR
-  iintro ⟨%a, %Hc, Har, Hrep, #Hr, #Hd, #Hs⟩
+  iintro ⟨⟨%a, %Hc, Har, Hrep, #Hr, #Hd, #Hs⟩, Ha⟩
+  icases (walRestRepH_iff a Hc w).1 $$ Hrep with ⟨%i, Hrep⟩
   iunfold walRestWM
-  iexists a, Hc
+  iexists a, Hc, i
   iframe Har Hrep
+  isplitl [Ha]
+  · iapply tornFlagR_clear γT a i Hc $$ Ha
   iintro -
   iframe Hr Hd Hs
 
-/-- (WAL lead 57) A saved member's at-rest WAL is `walRestWR`. -/
-theorem walRestWM_saved (L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF)
-    (w : WalAbs) (hs : walSavedAbs w) :
-    walRestWM (hG := ⟨G, atCtx L'⟩) ℓ cl QF w ⊢ walRestWR L' ℓ cl QF w := by
+/-- (WAL lead 78) **A torn WAL at rest with its record is the member's at-rest WAL with the flag set**: the files at
+incarnation `i` and history `Hc` (`walRestRepAt`), the flag set there (`tornFlagR_crash_set`'s output), and the record. -/
+theorem walRestWM_of_torn (L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF)
+    (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) (w : WalAbs) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L'⟩;
+    WalU.walAreaRest a ℓ ∗ walRestRepAt a i Hc w ∗ tornFlagR γT a i Hc ∗ walPreRecR a cl QF Hc ∗ walDangR cl QF Hc ∗
+      walSelfR cl QF Hc ⊢ walRestWM ℓ cl QF γT w := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L'⟩
+  iintro ⟨Har, Hrep, Hfl, #Hr, #Hd, #Hs⟩
   iunfold walRestWM
-  iintro ⟨%a, %Hc, Har, Hrep, Hr⟩
-  ihave ⟨#Hr, #Hd, #Hs⟩ := Hr $$ %hs
-  iunfold walRestWR
-  iexists a, Hc
-  iframe Har Hrep Hr Hd Hs
+  iexists a, Hc, i
+  iframe Har Hfl
+  isplitl [Hrep]
+  · iapply walRestRepAt_HI a i Hc w $$ Hrep
+  iintro -
+  iframe Hr Hd Hs
 
 end img
 
@@ -1142,7 +1220,7 @@ theorem tornScanR_RP (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl 
     (QF : GName → w64 → IProp GF) : tornScanR γw l s cl QF ⊢ tornScanRP γw l s cl QF := by
   iintro Ht
   iunfold tornScanR at Ht
-  icases Ht with ⟨-, %a, %i, %Hs, %d, %H0, %os, -, -, #Hpr, #Hp, %hf⟩
+  icases Ht with ⟨-, %a, %i, %Hs, %d, %H0, %os, -, -, #Hpr, #Hp, %hf, -⟩
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hf
   subst h2
   iunfold tornScanRP

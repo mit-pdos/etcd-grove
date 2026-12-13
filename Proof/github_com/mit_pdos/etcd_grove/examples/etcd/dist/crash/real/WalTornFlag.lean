@@ -29,94 +29,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- **The T3 torn flag's authority with its invariant** (I-W, I-S): the flag `γT` is clear (`0`) or set (`1`); set, the
-incarnation `i` of the area `a` is torn and the history `Hc` wrote something (`walNz Hc ≠ []`, codex-1's strengthening:
-it excludes `walRestRepH`'s blank arms). Held by the WAL's owner beside the files at the same `a`, `i`, `Hc`. -/
-def tornFlagR (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) : IProp GF :=
-  iprop(∃ n : Nat, monoNatAuthOwn γT 1 n ∗ ⌜n ≤ 1⌝ ∗
-    (⌜n = 1⌝ → (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) ∗
-      ⌜walNz Hc ≠ []⌝))
-
-instance tornFlagR_timeless (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
-    Timeless (tornFlagR γT a i Hc) := by
-  letI := a.ext; letI := a.semOk; letI := a.has
-  unfold tornFlagR; infer_instance
-
-/-- **The clear flag at any area, incarnation and history** (the fresh boot's: `memberShareD`'s
-`monoNatAuthOwn (c.tornF id) 1 0`, and a clear flag across a crash). -/
-theorem tornFlagR_clear (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
-    monoNatAuthOwn (GF := GF) γT 1 0 ⊢ tornFlagR γT a i Hc := by
-  iintro Ha
-  iunfold tornFlagR
-  iexists 0
-  iframe Ha
-  isplitr
-  · ipureintro; omega
-  iintro %h; exact absurd h (by omega)
-
-/-- **The flag is clear, or set with its facts** (the two cases are different facts: a torn incarnation or not). -/
-theorem tornFlagR_cases (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
-    tornFlagR (GF := GF) γT a i Hc ⊢ monoNatAuthOwn γT 1 0 ∨
-      monoNatAuthOwn γT 1 1 ∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) ∗
-        ⌜walNz Hc ≠ []⌝ := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro H
-  iunfold tornFlagR at H
-  icases H with ⟨%n, Ha, %hn, Hs⟩
-  rcases (by omega : n = 0 ∨ n = 1) with rfl | rfl
-  · ileft; iexact Ha
-  · iright
-    icases Hs $$ %rfl with ⟨Ht, %hz⟩
-    iframe Ha Ht
-    ipureintro; exact hz
-
-/-- **The mint** (`walKeepR_vse`'s torn arm): a torn incarnation with a nonempty writing history sets the flag, and
-gives its lower bound (the non-return witness). -/
-theorem tornFlagR_mint (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) (hz : walNz Hc ≠ []) :
-    ⊢ tornFlagR (GF := GF) γT a i Hc -∗
-      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) ==∗
-      tornFlagR γT a i Hc ∗ monoNatLbOwn γT 1 := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro H #Ht
-  iunfold tornFlagR at H
-  icases H with ⟨%n, Ha, %hn, -⟩
-  imod mono_nat_own_update (γ := γT) 1 hn $$ Ha with ⟨Ha, #Hlb⟩
-  imodintro
-  iframe Hlb
-  iunfold tornFlagR
-  iexists 1
-  iframe Ha
-  isplitr
-  · ipureintro; omega
-  iintro -
-  iframe Ht
-  ipureintro; exact hz
-
-/-- **The set flag read at its lower bound** (the open's `nr = true` arm and the owner-side `nrBlank`): the torn fact and
-the nonempty history, the flag handed back. -/
-theorem tornFlagR_lb (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
-    ⊢ tornFlagR (GF := GF) γT a i Hc -∗ monoNatLbOwn γT 1 -∗
-      tornFlagR γT a i Hc ∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) ∗
-        ⌜walNz Hc ≠ []⌝ := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro H #Hlb
-  iunfold tornFlagR at H
-  icases H with ⟨%n, Ha, %hn, Hs⟩
-  ihave %hv := monoNatLbOwn_valid γT 1 n 1 $$ Ha Hlb
-  have h1 : n = 1 := by omega
-  ihave ⟨#Ht, %hz⟩ := Hs $$ %h1
-  iframe Ht
-  isplitl
-  · iunfold tornFlagR
-    iexists n
-    iframe Ha
-    isplitr
-    · ipureintro; exact hn
-    iintro -
-    iframe Ht
-    ipureintro; exact hz
-  ipureintro; exact hz
-
 /-- **A set flag crosses a crash with its files** (`walRestTornAt_crash`): at the new generation's incarnation `0`, the
 same history and abstract state, still set. With `tornFlagR_clear` for a clear flag, the owner's flag crosses every
 crash before `Start`. -/
@@ -142,6 +54,7 @@ theorem tornFlagR_crash_set (γT : GName) (a : WalA GF) (W' : WalFs.WalGS GF) (i
   iintro -
   iframe Ht'
   ipureintro; exact hz
+
 
 end tornFlag
 

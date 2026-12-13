@@ -62,6 +62,47 @@ theorem storeR_snapshotCert (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w6
   rw [← hw0]
   iexact Hcert
 
+/-- (I-W, I-S; WAL lead 78) **The mint at the store** (`walKeepR_vse`'s torn arm): with the code's witness at the closed
+phase (the files at rest, no drop record) and the permit, a torn incarnation sets the member's flag in the store; the
+permit goes into the store and the code gets the lower bound. -/
+theorem storeR_mint (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
+    (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist) (γT γm : GName) :
+    storeInvR a γw cl nid sd sloc -∗ histAtR γw Hs0 -∗ storeWtR γw i md Hs0 false -∗ tornNmR γw γT γm -∗ token γm -∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) -∗
+    notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ storeWtR γw i md Hs0 false ∗ monoNatLbOwn γT 1 := by
+  iintro #Hsi #Hh Hw #Hnm Htk #Ht Hnc
+  have hE : (↑walStoreRN : CoPset) ⊆ ⊤ := CoPset.subseteq_top
+  iunfold storeWtR at Hw
+  icases Hw with ⟨Hpin, Hwc⟩
+  iunfold storeInvR at Hsi
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  imod (storeRest_elim a γw cl nid sd i) $$ Hpin Hi with ⟨Hpin, (Hb | #Hcr)⟩
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases Hb with ⟨%w, %Hs1, %S0, %γsh, %Hcur, Hws, Hrep, #Hh1, Hct, Hs, #Hcert, #Hgs, H1, H2, HR, Hpend⟩
+  ihave #Hh1' := histSR_histAtR γw Hs1 S0 $$ Hh1
+  icases histAtR_agree γw _ _ $$ Hh Hh1' with %hh
+  subst hh
+  icases walAbsU_agree γw _ _ _ _ $$ Hwc Hws with %hw
+  subst hw
+  icases walRepRS_toRows a cl S0 i md Hs0 false Hcur $$ Hrep with ⟨%heq, %hnz, #Htie, HT⟩
+  ihave Hrep := walRepRS_ofRows a cl S0 i md Hs0 false hnz $$ [HT]
+  · iframe Htie HT
+  subst Hcur
+  iunfold storeCtR at Hct
+  icases Hct with ⟨Hct, Hf⟩
+  imod storeFlagR_mint a γw γT γm ((i, none) : PinR) Hs0 _ ⟨rfl, by simp, hnz⟩ $$ Hf Hnm Htk Ht with ⟨Hf, #Hlb⟩
+  imod Hclose $$ [Hws Hrep Hct Hf Hs H1 H2 HR Hpend] with -
+  · inext; ileft
+    iapply storeRest_intro a γw cl nid sd i (wOfR md Hs0 false) Hs0 S0 γsh (if false = true then walRestartHist Hs0 else Hs0)
+    iframe Hws Hrep Hs Hh1 Hcert Hgs H1 H2 HR Hpend
+    iunfold storeCtR; iframe Hct Hf
+  imodintro
+  iframe Hnc Hlb
+  iunfold storeWtR; iframe Hpin Hwc
+
 /-- I-S. WOk covers the last normalized read's base. The exact list
 returned by a clean scan has that base as its newest pair. -/
 theorem storeCertR_newest (cl : Cluster) (sd : w64 → IProp GF) (md : Robust.WalMeta)
@@ -167,7 +208,8 @@ theorem tornRows_pin {H H0 : List (WalOpG WalEnt)} {os : WalHist} {p : w64 × w6
 original history and file facts for the data-side proof at a changed index: the scan's history a prefix of the
 pre-crash history `H0` and each record pinned at its own prefix of `H0` (`tornRowPin`; ledger 2026-12-13, W06 torn
 arm), at the area and incarnation of the store's torn record (`tornAtR`), and (WAL lead 72) the store's record at
-that area and history (`walPreRecR a cl QF Hs`, `walCodeRC`'s `storeRecR`), which `tornScanRP` reads. -/
+that area and history (`walPreRecR a cl QF Hs`, `walCodeRC`'s `storeRecR`), which `tornScanRP` reads; (WAL lead 78) and the
+member's torn flag's lower bound (the non-return witness `NR`, minted here), at the store's names. -/
 def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl : Cluster) (QF : GName → w64 → IProp GF) :
     IProp GF :=
   iprop(tornRR γw ∗ ∃ (a : WalA GF) (i : Nat) (Hs : WalHist) (d : WalDur)
@@ -178,7 +220,8 @@ def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl : Clust
     ⌜(∃ m al, WalOpG.snap m al ∈ H0 ∧ (m.Index', m.Term') = s) ∧
       walSrvHist d.H = Hs ∧ d.cut = 0 ∧
       l = walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut ∧
-      walNzH d.H <+: walNzH H0 ∧ ∀ o ∈ os, tornRowPin d.H H0 o⌝)
+      walNzH d.H <+: walNzH H0 ∧ ∀ o ∈ os, tornRowPin d.H H0 o⌝ ∗
+    ∃ γT γm : GName, tornNmR γw γT γm ∗ monoNatLbOwn γT 1)
 
 /-- I-W and I-S. Expose both the exact record list and the selected
 certificate on the clean path. A torn result retains its suffix witness. The list is never empty (its zero pair,
@@ -205,10 +248,11 @@ theorem walKeepR_vse
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
         walCodeR ℓ cl nid sd sloc QF γw ∗ scanResultR γw sd cl QF sl err }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hc⟩ HΦ
+  iapply wp_ncfupd_post _ _ rfl
   iunfold walCodeR at Hc
   icases Hc with ⟨%i, Hc⟩
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, ⟨%Hs0, %md, Hwc, #Hh⟩, #Htr, #Hsrec⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, ⟨%Hs0, %md, Hwc, #Hh⟩, #Htr, #Hsrec, Hcf⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Haf
   icases Haf with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
@@ -224,7 +268,7 @@ theorem walKeepR_vse
   imodintro
   isplitl [Hnc]
   · iexact Hnc
-  ihave #Hlent := storeR_filesLent a γw cl nid sd i md Hs0 $$ Hsi Hh
+  ihave #Hlent := storeR_filesLentU a γw cl nid sd i md Hs0 $$ Hsi Hh
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
   have hkw : Fs.callKey a.R a.dir = Fs.callKey a.R a.r := by
     obtain ⟨-, hd⟩ := hia
@@ -234,8 +278,8 @@ theorem walKeepR_vse
   icases WalFs.osCallPerm_halfSplit _ 1 $$ Hcp with ⟨Hcp1, Hcp2⟩
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
   wp_apply (Robust.wal.ValidSnapshotEntries.wp_filesLent hVSE walStoreRN
-      (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True))
-      lg a i (storeFactsR md Hs0 false) 1 false hia hca hpf walStoreRN_sub_walAuMask
+      (fun _ : Unit => storeWtR γw i md Hs0 false) (fun _ : Unit => storeRowsTR a i md Hs0 false) (fun _ => iprop(True))
+      lg a i (storeFactsR md Hs0 false) 1 () hia hca hpf walStoreRN_sub_walAuMask
       (storeRowsTR_unl a i md Hs0 false))
     $$ [Htok Hcp1 Hpath Hres Hcp2 Hw] as %sl %err ⟨Hfh, Hare, Hw, %x, %hx, Hr⟩
   · iframe Hzap Hlent Hw
@@ -244,9 +288,10 @@ theorem walKeepR_vse
     iunfold walAreaHeld
     iframe Hao Hpath Hres Hcp2
     ipureintro; exact ⟨hia, hca, hpf⟩
-  iapply HΦ
-  isplitl [Hfh Hare Hw]
-  · iunfold walFilesH at Hfh
+  -- the code's handle, given its witness and its side of the flag
+  ihave Hmk : storeWtR γw i md Hs0 false -∗ codeFlagR γw -∗ walCodeR ℓ cl nid sd sloc QF γw $$ [Hfh Hare]
+  · iintro Hw Hcf
+    iunfold walFilesH at Hfh
     icases Hfh with ⟨Htok, Hcp1⟩
     iunfold walAreaHeld at Hare
     icases Hare with ⟨-, Hpath, Hres, Hcp2, -⟩
@@ -258,19 +303,21 @@ theorem walKeepR_vse
     iexists i
     iunfold walCodeRC
     iexists a
-    iframe Hsi Hak Hpin Htr Hsrec
+    iframe Hsi Hak Hpin Htr Hsrec Hcf
     isplitr [Hwc]
     · iunfold walAreaFreshAK
       iframe Hpath Hres Hcp Htok Hao Hdd
       ipureintro; exact ⟨hdℓ, hia, hca, hsp⟩
     iexists Hs0, md
     rw [← hw0]; iframe Hwc Hh
-  iunfold scanResultR
   by_cases herr : err = GoInterface.nil
-  case neg => ileft; ipureintro; exact herr
-  iright
-  isplitr
-  · ipureintro; exact herr
+  case neg =>
+    iapply ncfupd_ret
+    iapply HΦ
+    isplitl [Hmk Hw Hcf]
+    · iapply Hmk $$ Hw Hcf
+    iunfold scanResultR
+    ileft; ipureintro; exact herr
   obtain ⟨d,rfl,σ,id,cid,_,hf,hcut,_⟩ := hx
   have hmap : walSrvHist d.H = Hs0 := by simpa using hf.1
   have hread : walRead Hs0 = some σ := by simpa using hf.2.1
@@ -282,10 +329,18 @@ theorem walKeepR_vse
   icases Hr with (%hne | ⟨%d', %ps, %hd', #Hsl, Hr⟩)
   · exact absurd herr hne
   cases hd'
-  iexists ps
-  iframe Hsl
   icases Hr with (Hs | ⟨#Ht, %H0, %os, #Hpre, %hp, Hs⟩)
-  · iexists (walValidSnaps Hs0 0)
+  · iapply ncfupd_ret
+    iapply HΦ
+    isplitl [Hmk Hw Hcf]
+    · iapply Hmk $$ Hw Hcf
+    iunfold scanResultR
+    iright
+    isplitr
+    · ipureintro; exact herr
+    iexists ps
+    iframe Hsl
+    iexists (walValidSnaps Hs0 0)
     isplitr
     · imodintro; ileft; iunfold snapsRR; iexists Hs0; iframe Hh; ipureintro; rfl
     isplitl [Hs]
@@ -298,46 +353,77 @@ theorem walKeepR_vse
       · ipureintro; rfl
       ileft
       iapply storeCertR_newest cl sd md Hs0 σ p hnz hread hs $$ Hcert
-  · ihave #HtR := tornRR_intro γw a i $$ Htr Ht
-    let l := walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut
-    iexists l
-    isplitr
-    · imodintro; iright; iexact HtR
-    isplitl [Hs]
-    · iunfold walSnapsAt at Hs; iunfold recRR; iexact Hs
-    cases hs : walNewestPair l with
-    | none =>
-      have hl : l ≠ [] := by
-        show walValidSnaps _ d.cut ≠ []
-        rw [hcut]; exact walValidSnaps_zero_ne_nil _
-      exact absurd (walNewestPair_none.1 hs) hl
-    | some p =>
-      iexists p
+  -- (WAL lead 78) the torn arm: the mint (the permit into the store, the lower bound to the code), or the lower bound
+  iintro Hnc
+  ihave Hm : |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ storeWtR γw i md Hs0 false ∗ codeFlagR γw ∗
+      (∃ γT γm : GName, tornNmR γw γT γm ∗ monoNatLbOwn γT 1) $$ [Hnc Hw Hcf]
+  · iunfold codeFlagR at Hcf
+    icases Hcf with ⟨%γT, %γm, #Hnm, (Htk | #Hlb)⟩
+    · imod storeR_mint a γw cl nid sd i md Hs0 γT γm $$ Hsi Hh Hw Hnm Htk Ht Hnc with ⟨Hnc, Hw, #Hlb⟩
+      imodintro
+      iframe Hnc Hw
       isplitr
-      · ipureintro; rfl
-      by_cases he : walNewestPair (walValidSnaps Hs0 0) = some p
-      · ileft
-        iapply storeCertR_newest cl sd md Hs0 σ p hnz hread he $$ Hcert
-      by_cases hz : uint.nat p.1 = 0
-      · ileft; iunfold SDK; ileft; ipureintro; exact hz
-      have hnew : walNewestPair (walValidSnaps (d.H.map WalOpG.toM ++ os) 0) = some p := by
-        simpa [l, hcut] using hs
-      have hold : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) 0) ≠ some p := by
-        rw [hcut] at hel
-        rw [hel]
-        exact he
-      have hsrc := torn_newest_origin hp hz hnew hold
-      have hpin := tornRows_pin hp hnew hold
-      iright
-      iunfold storeRecR at Hsrec
-      icases Hsrec with ⟨%Hs1, #Hh1, #Hpr, -⟩
-      icases histAtR_agree γw _ _ $$ Hh Hh1 with %he1
-      subst he1
-      iunfold tornScanR
-      iframe HtR
-      iexists a, i, Hs0, d, H0, os
-      iframe Htr Hh Hpr Hpre
-      ipureintro; exact ⟨hsrc,hmap,hcut,rfl,hpin⟩
+      · iunfold codeFlagR; iexists γT, γm; iframe Hnm; iright; iexact Hlb
+      iexists γT, γm; iframe Hnm Hlb
+    · imodintro
+      iframe Hnc Hw
+      isplitr
+      · iunfold codeFlagR; iexists γT, γm; iframe Hnm; iright; iexact Hlb
+      iexists γT, γm; iframe Hnm Hlb
+  imod Hm with ⟨Hnc, Hw, Hcf, #Hlbn⟩
+  imodintro
+  iframe Hnc
+  iapply HΦ
+  isplitl [Hmk Hw Hcf]
+  · iapply Hmk $$ Hw Hcf
+  iunfold scanResultR
+  iright
+  isplitr
+  · ipureintro; exact herr
+  iexists ps
+  iframe Hsl
+  ihave #HtR := tornRR_intro γw a i $$ Htr Ht
+  let l := walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut
+  iexists l
+  isplitr
+  · imodintro; iright; iexact HtR
+  isplitl [Hs]
+  · iunfold walSnapsAt at Hs; iunfold recRR; iexact Hs
+  cases hs : walNewestPair l with
+  | none =>
+    have hl : l ≠ [] := by
+      show walValidSnaps _ d.cut ≠ []
+      rw [hcut]; exact walValidSnaps_zero_ne_nil _
+    exact absurd (walNewestPair_none.1 hs) hl
+  | some p =>
+    iexists p
+    isplitr
+    · ipureintro; rfl
+    by_cases he : walNewestPair (walValidSnaps Hs0 0) = some p
+    · ileft
+      iapply storeCertR_newest cl sd md Hs0 σ p hnz hread he $$ Hcert
+    by_cases hz : uint.nat p.1 = 0
+    · ileft; iunfold SDK; ileft; ipureintro; exact hz
+    have hnew : walNewestPair (walValidSnaps (d.H.map WalOpG.toM ++ os) 0) = some p := by
+      simpa [l, hcut] using hs
+    have hold : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) 0) ≠ some p := by
+      rw [hcut] at hel
+      rw [hel]
+      exact he
+    have hsrc := torn_newest_origin hp hz hnew hold
+    have hpin := tornRows_pin hp hnew hold
+    iright
+    iunfold storeRecR at Hsrec
+    icases Hsrec with ⟨%Hs1, #Hh1, #Hpr, -⟩
+    icases histAtR_agree γw _ _ $$ Hh Hh1 with %he1
+    subst he1
+    iunfold tornScanR
+    iframe HtR
+    iexists a, i, Hs0, d, H0, os
+    iframe Htr Hh Hpr Hpre
+    isplitr
+    · ipureintro; exact ⟨hsrc,hmap,hcut,rfl,hpin⟩
+    iexact Hlbn
 
 #print axioms walKeepR_vse
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR

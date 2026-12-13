@@ -69,24 +69,24 @@ private theorem rest_saved_ctx (L : GooseLocalGS etcdDistGF) (ℓ : WalU.WalLoc)
 
 /-- I-W. (WAL lead 64) The member's at-rest WAL of a saved WAL reads no local Go values. -/
 private theorem restWM_saved_ctx (L : GooseLocalGS etcdDistGF) (ℓ : WalU.WalLoc) (cl : Cluster)
-    (QF : GName → w64 → IProp etcdDistGF) (w : WalAbs) (hs : walSavedAbs w) :
-    walRestWM (hG := ⟨G, L⟩) ℓ cl QF w = walRestWM (hG := ⟨G, atCtx L⟩) ℓ cl QF w := by
+    (QF : GName → w64 → IProp etcdDistGF) (γT : GName) (w : WalAbs) (hs : walSavedAbs w) :
+    walRestWM (hG := ⟨G, L⟩) ℓ cl QF γT w = walRestWM (hG := ⟨G, atCtx L⟩) ℓ cl QF γT w := by
   rcases w with _ | ⟨md, _ | ⟨s, H⟩, m⟩
   · cases hs
   · cases hs
   simp only [walRestWM, area_ctx L]
   rfl
 
-/-- I-W. (WAL lead 64) `walRestW_pins` at the representation with its history named. -/
-private theorem walRestRepH_pins (L : GooseLocalGS etcdDistGF) (a : WalA etcdDistGF) (Hc : WalHist) (cl : Cluster) (w : WalAbs) (d : DA)
+/-- I-W. (WAL lead 64, WAL lead 81) `walRestW_pins` at the representation with its history and incarnation named. -/
+private theorem walRestRepHI_pins (L : GooseLocalGS etcdDistGF) (a : WalA etcdDistGF) (iw : Nat) (Hc : WalHist) (cl : Cluster) (w : WalAbs) (d : DA)
     (x : DiskImage) (m : Perennial.EtcdGrove.Skel.Model.MemberDur skelP)
     (hs : walSavedAbs w) (hm : recover skelP (walOf w) (dataAOf d) = some m)
     (hx : recRelSkel (.image x) m) (hf : walReadFacts x.σ) :
-    walRestRepH a Hc w ⊢ ⌜w.contents? = some x.σ⌝ ∗ walRestRepH a Hc w := by
+    walRestRepHI a iw Hc w ⊢ ⌜w.contents? = some x.σ⌝ ∗ walRestRepHI a iw Hc w := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Hrep
-  icases walRestRepH_at a Hc w hs $$ Hrep with ⟨%i, Hrep⟩
-  icases walRestRepAt_facts a i Hc w $$ Hrep with ⟨%hr, Hrep⟩
+  ihave Hrep := walRestRepHI_at a iw Hc w hs $$ Hrep
+  icases walRestRepAt_facts a iw Hc w $$ Hrep with ⟨%hr, Hrep⟩
   isplitr
   · ipureintro
     obtain ⟨σ, he, hf'⟩ := hr
@@ -97,14 +97,7 @@ private theorem walRestRepH_pins (L : GooseLocalGS etcdDistGF) (a : WalA etcdDis
     rw [hd] at hx
     rw [recRelSkel_pins hx hf hf']
     exact he
-  rcases w with _ | ⟨md, _ | ⟨c0, H⟩, m'⟩
-  · cases hs
-  · cases hs
-  simp only [walRestRepAt, walRestRepH]
-  icases Hrep with ⟨%σ, %id, %cid, Hf, %hp⟩
-  iexists i, σ, id, cid
-  iframe Hf
-  ipureintro; exact hp
+  iapply walRestRepAt_HI a iw Hc w $$ Hrep
 
 /-- I-W. The recovered abstract state identifies the original read at
 the immutable raw history, including after silent operations. -/
@@ -167,18 +160,18 @@ theorem walOpen (a : Inputs) :
   · iExactEq Himg; rfl
   ihave Hbox : □ Perennial.EtcdGrove.wal.crashImageR cl x.S x.σ $$ []
   · imodintro; iexact Hci
-  ihave Hrest0 : walRestWR L ℓ cl (qfM c d bl i L) w $$ [Hrest]
-  · iapply walRestWM_saved L ℓ cl (qfM c d bl i L) w hs
-    iExactEq Hrest; exact restWM_saved_ctx L ℓ cl (qfM c d bl i L) w hs
-  iunfold walRestWR at Hrest0
-  icases Hrest0 with ⟨%area, %Hs, Har, Hrep, #Hrec, #Hdg, -⟩
+  ihave Hrest0 : walRestWM (hG := ⟨G, atCtx L⟩) ℓ cl (qfM c d bl i L) (c.tornF id) w $$ [Hrest]
+  · iExactEq Hrest; exact restWM_saved_ctx L ℓ cl (qfM c d bl i L) (c.tornF id) w hs
+  iunfold walRestWM at Hrest0
+  icases Hrest0 with ⟨%area, %Hs, %iw, Har, Hrep, Hfl, Hrec0⟩
+  icases Hrec0 $$ %hs with ⟨#Hrec, #Hdg, -⟩
   icases crashK.crashImageR_facts cl x.S x.σ $$ Hci with ⟨-, %hf⟩
-  icases walRestRepH_pins (L := L) area Hs cl w dd x m hs hm hx hf $$ Hrep with ⟨%hr, Hrep⟩
+  icases walRestRepHI_pins (L := L) area iw Hs cl w dd x m hs hm hx hf $$ Hrep with ⟨%hr, Hrep⟩
   imod mono_nat_own_alloc (GF := etcdDistGF) x.σ.commit with ⟨%γb, Hb, #Hlb⟩
   imod storeR_allocW33R (sloc := (memberClD c d bl).γ.snapLoc id) ℓ area Hs cl id sd (qfM c d bl i L) γd γf w x.S x.σ C A E
-    hs hr hbootSaved hw γb xc $$ Hb Har Hrep Hrec Hdg HC Hsd HS Hbox with
+    hs hr hbootSaved hw γb xc iw (c.tornF id) $$ Hb Har Hrep Hfl Hrec Hdg HC Hsd HS Hbox with
       ⟨%γw, #Hbind, Habs, Hwh, Htk, #HsdAt, #Hinv, #Hkeep, Hfresh, Halloc, #Hsrec,
-        %n, Hpin, #Hhist, #Htorn, %ha⟩
+        %n, Hpin, #Hhist, #Htorn, %ha, Hcf, %γm, #Hnm⟩
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
   imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert, -⟩
@@ -208,7 +201,8 @@ theorem walOpen (a : Inputs) :
   let WK : IProp etcdDistGF :=
     iprop(memberRowsD c d bl i ∗ storeInvR area γw cl id sd ((memberClD c d bl).γ.snapLoc id) ∗ WalU.walAreaKeepU ℓ area ∗
       storeBindR γw γb xc ∗ isCluster cl srvClusterN ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗
-      storeRecR area γw cl (qfM c d bl i L) ∗ walPreConvR sd ((memberClD c d bl).γ.snapLoc id) (qfM c d bl i L))
+      storeRecR area γw cl (qfM c d bl i L) ∗ walPreConvR sd ((memberClD c d bl).γ.snapLoc id) (qfM c d bl i L) ∗
+      (∃ γm, tornNmR γw (c.tornF id) γm))
   let tokW : IProp etcdDistGF := iprop(token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id xc)
   imodintro
   iexists γw, γr, WK, tokW
@@ -223,7 +217,7 @@ theorem walOpen (a : Inputs) :
         Fs.osInv (L := atCtx L') $$ [HCW]
     · iExactEq HCW; rw [hctx']; rfl
     imod walKeep_crashR_imgR L L' ℓ Q hQ V' area γw γb xc cl id sd ((memberClD c d bl).γ.snapLoc id)
-      (walLbF (P := skelP) walOf γf) (qfM c d bl i L) (floorNz γf) $$
+      (walLbF (P := skelP) walOf γf) (qfM c d bl i L) (floorNz γf) (c.tornF id) $$
       Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hhn, Hrest', Hpx, Hcd⟩
     imodintro
     iexists w1, w2, C', A'
@@ -239,7 +233,6 @@ theorem walOpen (a : Inputs) :
     · iExactEq Hhn; rfl
     isplitl [Hrest']
     · icases Hrest' with ⟨Hr, %hsb⟩
-      ihave Hr := walRestWM_of_R L' ℓ cl (qfM c d bl i L) w2 $$ Hr
       isplitl [Hr]
       · iExactEq Hr; rw [hctx']; rfl
       · ipureintro; exact hsb
@@ -256,6 +249,7 @@ theorem walOpen (a : Inputs) :
   isplitr
   · unfold WK
     iframe Hrows Hinv Hkeep Hbind Hcl Hconvert Hsrec Hcv
+    iexists γm; iexact Hnm
   isplitl [Htk Hct]
   · unfold tokW
     iframe Htk Hct
@@ -274,7 +268,9 @@ theorem walOpen (a : Inputs) :
         imodintro; iexact Hat
       · isplitr
         · imodintro; iexact Htorn
+        isplitr
         · imodintro; iexact Hsrec
+        iexact Hcf
     · iframe Halloc
       iexists Hs, x.S, γb, xc
       obtain ⟨hnz, hσ⟩ := original_read w Hs x.σ ha hr
@@ -284,7 +280,9 @@ theorem walOpen (a : Inputs) :
       isplitr
       · rw [hσ]; iExactEq Hci; rfl
       iframe Hbind Hslot Hconvert Hrows
-      iexists γd; iexact HsdAt
+      isplitr
+      · iexists γd; iexact HsdAt
+      iexists γm; iExactEq Hnm; rfl
   · unfold realCodeR
     iexists γb, xc
     isplitr

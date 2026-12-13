@@ -32,7 +32,7 @@ theorem freshSlotsR (γw γsd γf : GName) (ν : WalNamesK GF) (h : WalH GF) :
   icases H with ⟨⟨%p0, Hp⟩, ⟨%v, Hb⟩, %w, Hr⟩
   imod ghostVar_update p $$ Hp with Hp
   icases (ghostVar_split_half (auxOf γw).2.1 1 p).1 $$ Hp with ⟨Hp, Hc⟩
-  imod dghostVar_update (γsd, γf, ν.γc, ν.x.toList) (auxOf γw).2.2.2.1 v $$ Hb with Hb
+  imod dghostVar_update (γsd, γf, ν.γc, (0 : GName) :: (0 : GName) :: ν.x.toList) (auxOf γw).2.2.2.1 v $$ Hb with Hb
   imod dghostVar_persist (auxOf γw).2.2.2.1 1 _ $$ Hb with #Hb
   let a := h.toWalA
   imod (saved_prop_alloc (GF := GF)
@@ -47,9 +47,9 @@ theorem freshSlotsR (γw γsd γf : GName) (ν : WalNamesK GF) (h : WalH GF) :
   imodintro
   iframe Hp Hc
   isplitr
-  · iunfold storeBindR; iexists γsd, γf; iexact Hb
+  · iunfold storeBindR; iexists γsd, γf, 0, 0; iexact Hb
   isplitr
-  · iunfold sdAtR; iexists ν.γc, ν.x.toList; iexact Hb
+  · iunfold sdAtR; iexists ν.γc, (0 : GName) :: (0 : GName) :: ν.x.toList; iexact Hb
   isplitr
   · iunfold allocatedR; iexists ([] : WalHist), RaftState.init, γt, γa, ν.γs; iframe Hrec Ha
   isplitr
