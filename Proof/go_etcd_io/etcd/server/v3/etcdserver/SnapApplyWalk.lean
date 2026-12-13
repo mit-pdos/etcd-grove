@@ -870,6 +870,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases lease.ltOwn_facts _ _ $$ HLtN with ⟨HLtN, #HlbN, -, -⟩
   ihave #HdomN : ltDomAt γr (uint.nat γr.raft.ai0 + A'.length) (recs.map (·.1)) $$ []
   · iunfold ltPsi at HLpsi
+    icases HLpsi with ⟨#HLpsi, -⟩
     iunfold ltDomAt
     iexact HLpsi
   ihave #HmkN : ltMarkIf E γr sv.Metadata'.Index' $$ []

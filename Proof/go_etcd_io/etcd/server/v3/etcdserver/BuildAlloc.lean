@@ -341,6 +341,7 @@ theorem ltMarkIf_init (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (a0 : Nat)
     iapply ltMark_init _ γr a [(0, a0, D)] (0, a0, D) rfl ha h0
     iframe Hlb
     iunfold ltPsi at Hp
+    icases Hp with ⟨#Hp, -⟩
     iunfold ltDomAt
     iexact Hp
 
@@ -371,6 +372,7 @@ theorem srvIndices_alloc (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : C
     iapply ltMarkIf_init E γr (W64 0) (uint.nat γr.raft.ai0) [] (by rw [hai]) (by simp [hai])
     iframe HlLb
     iapply ltPsi_start
+    iexact HL
   icases buildMonoNatHalves γr.applied 0 $$ Hap with ⟨Hap1, Hap2⟩
   icases buildMonoNatHalves γr.committed 0 $$ Hcm with ⟨Hcm1, Hcm2⟩
   icases buildGhostVarHalves γr.pend false $$ Hpend with ⟨Hp1, Hp2⟩

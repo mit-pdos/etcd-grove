@@ -40535,3 +40535,46 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `SnapApplyWalk` 872: they drop the new conjunct). No axiom's text names `ltPsi`; the fingerprints of the axioms
      that reach `srvAppliedBodyM` move again (pre side, Session 33's 7). Then `leaseRenewAsPrimary.spec`'s not-found
      arm `+ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id)` by the design's case split and (1).
+- **Session 37 (2026-12-13): the walk of Session 35's 11 moved fingerprints (all pre); the auth question at the
+  keep-alive's not-found site.**
+  1. **The walk** (`/shared/tmp/lease-rnf-walk.md`; `tmp/rnf4-walk.py`, `tmp/rnf4-side.py` over `tmp/rnf-t1` and
+     `tmp/rnf3-t1`). `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `RequestProgress_dist`, `Serve_dist`,
+     `Watch_dist`, `authd.Lease_{GrantOn,LeasesOn,RevokeOn,TimeToLiveOn}_dist`, `authd.WatchOn_dist`: the one origin is
+     `lease.onceChanInv` (the payload `□ P`), the new definitions `ltRevAnc` (and `ltAncLb` for 7); the rest of each
+     cone's change (`onceRecv`, `revokeRecv`, `revokeCloser`, `lessorStopRecv`, `demoteOuter`, `leaseMeta`, and for 4
+     `leaseRevokers`, `confPtrOk`) follows from them. Every one is **pre (inv)**: through the lessor's lock invariant
+     (`lessorRd`/`lessorMu`, from the client's KV facts) or the server's read fields (`isServerReadM ->
+     srvReadFieldsAtM -> srvLeaseConfInv`, `apply.isApplyLessor -> leaseRevokers`). No post reaches them; no axiom
+     text changed.
+  2. **The auth question (no edits).** Facts, from `tmp/rnf3-t1/tcb.json` (`tmp/rnf4-reach.py`) and the sources:
+     - **`leaseEndedK` is untrusted intermediate today.** No axiom and no `sorry` reaches `v3rpc.leaseEndedK`, `kaDn`,
+       `kaStreamSpec` or `renewPromise`; the only roots whose statements name them are v3rpc's own `wp_LeaseKeepAlive`,
+       `wp_leaseKeepAlive` (Link) and `clientPortTable_ok`, `clientPort_covered`, `client_port_mediated`,
+       `leaseKeepAlive_handler` (v3rpc `Results`), which no `TopLevelRobustness` statement uses (only
+       `ClientPortTable.lean` and `Results.lean` name them). It becomes trusted with E2 (the 2026-12-12 chain entry):
+       `etcdLeaseSvc`'s revocable-mode keep-alive entry, which `Serve_dist` claims (post); E2 is not implemented yet
+       (no `etcdLeaseKADnV` in the tree). `etcdLeaseSvc` is served only by the auth-off table (`etcdSvc`'s `Γ.auth =
+       false` branch), whose member proof (`ServeDistOff`, `memberUpL`) has `ρ.kv.au = false`.
+     - **Auth on is reachable at the site, and the proof does not know `γk.au` there.** `LeaseServer.leaseKeepAlive.spec`
+       is generic in `γk` and in `au` (`raftLeaseRenew au …`, instantiated `au := ρ.kv.au` at the link,
+       `raftLeaseRenew_of_server`); nothing fixes `γk.au`. In Go an auth-on member runs the same handler, and with auth
+       on a lease revoked by an authorized client answers a keep-alive with TTL `0` (`gsInvK` admits that revoke with
+       no `revokedK`: `newRevokedOk`'s `⌜γk.au = true⌝` arm). So at the not-found site the proof can only reach
+       `⌜γk.au = true⌝ ∨ revokedK γk id` (`revokedK_of_logRevoked`).
+     - **Recommendation: (i).** `leaseEndedK γk id := ⌜γk.au = true⌝ ∨ □ (revokeTokK γk id -∗ expiryEvK γk id)`
+       (persistent; `leaseEndedK_of_revoked` unchanged in use, it takes the right disjunct, and a new
+       `leaseEndedK_au` for the left). It is untrusted, so no approval; the handler spec keeps covering auth-on
+       members. E2's entry text (trusted, still to come) keeps the strong form `□ (revokeTokK -∗ expiryEvK)`, and the
+       member-meets-entry lemma discharges the left disjunct with `ρ.kv.au = false`, which the auth-off member's
+       `memberUpL` gives (check `kvCongr` keeps `au` when E2 is implemented). Not (ii): the site is not auth-off (a
+       premise `γk.au = false` on `leaseKeepAlive.spec` would drop the auth-on members from v3rpc's handler results).
+       Not (iii): making auth-on revokes carry evidence needs the auth-on revoke path (the axiom
+       `authd.Lease_RevokeOn_dist`, and the auth-on tables) to give or consume `revokeTokK`: an axiom's text and a
+       new post, so a STOP case, for nothing the auth-off theorem needs.
+  3. **`ltPsi`'s committed prefix (Session 36, 2, as proposed; untrusted, #92 7658355232).** `ltPsi γr (a, D)` is now
+     `(□ ∀ P, … ) ∗ ∃ P0, srvRLogLb γr.raft P0 ∗ ⌜ai0 + |P0| = a⌝`. `srvLtEv_ltPsi` gives `srvLtEv`'s `P0`,
+     `ltPsi_restart` its `A`; `ltPsi_start` takes `srvRLogLb γr.raft []` (NewServer, NewServerLent: from `Hsrl`'s
+     `srvRaftLogInv`; ServerOn, BuildAlloc: their `HL`); the readers (AppliedOn, BuildAlloc, SnapApplyWalk) drop the new
+     conjunct. Targeted VM build (`tmp/rnf4-b1.sh`: KVAuthModel and the 15 modules that name `ltPsi`): green
+     (`tmp/rnf2-rnf4b1.log`, 12469 jobs). Not run: the full build and the rows (expected: Session 33's 7 move again,
+     pre side).

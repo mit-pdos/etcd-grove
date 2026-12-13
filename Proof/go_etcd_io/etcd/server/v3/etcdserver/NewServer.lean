@@ -875,6 +875,10 @@ theorem NewServer.wp_proofGAtA_keeps
     -- (#90 LT) the first anchor's certificate: no lease at the start index (`ltPsi_start`)
     isplitr
     · imodintro; rw [List.map_nil]; iapply (ltPsi_start (GF := GF) ρ.rd)
+      ihave #Hsrl' := Hsrl
+      iunfold srvRaftLogInv at Hsrl'
+      icases Hsrl' with ⟨-, -, #H, -⟩
+      iexact H
     isplitr
     · ipureintro; exact Nat.le_trans Hbnd (by decide)
     iexact Hlslot

@@ -244,6 +244,7 @@ theorem ltCert_domAt (γl : GName) (γr : ReadNames) (x : lease.LtAnc) :
   icases Hiff with ⟨-, #Hfrom⟩
   ihave #H := Hfrom $$ HΨ
   iunfold ltPsi at H
+  icases H with ⟨#H, -⟩
   iunfold ltDomAt
   iexact H
 

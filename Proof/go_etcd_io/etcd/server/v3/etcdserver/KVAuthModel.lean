@@ -1850,10 +1850,12 @@ theorem kvInvOn_keysLive (γ : ServerRaftNames) (γk : KVNames) (B : List EntryM
 
 /-- (#90 keepAliveOnce LT, coordinator-E #84 7644658959; `/shared/tmp/lease-lt-design.md`) **The server's certificate
 of a lease-map anchor** `(a, D)` (the saved predicate `NewServer`/`NewServerR` give `lease.NewLessor`): every committed
-prefix after the start through the raft index `a` has the lease domain `D` (`kvLeases`, `kvInv`'s table). -/
+prefix after the start through the raft index `a` has the lease domain `D` (`kvLeases`, `kvInv`'s table); (#90
+keepAliveOnce R (3), ledger Session 36, 2) and such a committed prefix exists. -/
 def ltPsi (γr : ReadNames) (aD : Nat × List w64) : IProp GF :=
-  iprop(□ ∀ P : List EntryModel, srvRLogLb γr.raft P -∗ ⌜uint.nat γr.raft.ai0 + P.length = aD.1⌝ -∗
-    ⌜∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ aD.2⌝)
+  iprop((□ ∀ P : List EntryModel, srvRLogLb γr.raft P -∗ ⌜uint.nat γr.raft.ai0 + P.length = aD.1⌝ -∗
+    ⌜∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ aD.2⌝) ∗
+    ∃ P0 : List EntryModel, srvRLogLb γr.raft P0 ∗ ⌜uint.nat γr.raft.ai0 + P0.length = aD.1⌝)
 
 instance ltPsi_persistent (γr : ReadNames) (aD : Nat × List w64) : Persistent (ltPsi (GF := GF) γr aD) := by
   unfold ltPsi; infer_instance
@@ -1865,6 +1867,12 @@ theorem srvLtEv_ltPsi (γr : ReadNames) (i : Nat) (D D' : List w64) (hD : ∀ k,
   iunfold srvLtEv at HE
   icases HE with ⟨%P0, #HP0, %h0⟩
   iunfold ltPsi
+  isplitr
+  rotate_left
+  · iexists P0
+    isplitr
+    · iexact HP0
+    · ipureintro; exact h0.1
   imodintro
   iintro %P #HP %hl
   ihave %Hpf := srvRLogLb_prefix γr.raft P P0 $$ [$HP $HP0]
@@ -1931,8 +1939,16 @@ theorem srvLtFix.ltLaw {γr : ReadNames} {E : apply.AEnv GF} (h : srvLtFix γr E
     iframe Hpin Hev
 
 /-- (LT, ledger Session 12) **A first start's anchor**: at the start index, no lease (`kvFold`'s empty table). -/
-theorem ltPsi_start (γr : ReadNames) : ⊢ ltPsi (GF := GF) γr (uint.nat γr.raft.ai0, []) := by
+theorem ltPsi_start (γr : ReadNames) :
+    srvRLogLb (GF := GF) γr.raft [] ⊢ ltPsi (GF := GF) γr (uint.nat γr.raft.ai0, []) := by
+  iintro #H0
   iunfold ltPsi
+  isplitr
+  rotate_left
+  · iexists []
+    isplitr
+    · iexact H0
+    · ipureintro; simp
   imodintro
   iintro %P - %hl
   ipureintro
@@ -1949,6 +1965,12 @@ theorem ltPsi_restart (γr : ReadNames) (A : List EntryModel) (D : List w64) (hp
     srvRLogLb (GF := GF) γr.raft A ⊢ ltPsi γr (uint.nat γr.raft.ai0 + A.length, D) := by
   iintro #HA
   iunfold ltPsi
+  isplitr
+  rotate_left
+  · iexists A
+    isplitr
+    · iexact HA
+    · ipureintro; rfl
   imodintro
   iintro %P #HP %hl
   ihave %Hpf := srvRLogLb_prefix γr.raft P A $$ [$HP $HA]
