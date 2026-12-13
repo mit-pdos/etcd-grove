@@ -8,7 +8,12 @@ crash facts are stated per crash (`lvlFactK`) and held by the link above it, gua
 the `mkdir` the guard gives `K x` (`linkPend_mk`), and `K x` gives the new level's facts (`lvlFactK_new`); probe steps
 keep them at each crash (`lvlFactK_step`).
 
-Defs tier: pure lemmas. -/
+(Data/K1 lead 28) The window's steps on the store: the `mkdir` (`restCB_mkFocus` on the rest arm, `bornMkLend` the
+lender `TouchDirAll`'s `.absent` takes, at `¾`: the store's half of the link claim and the quarter in code's lender
+state `mkLdB`) and the link's close (`restCB_linkClose`: the joined claim, committed, the durable link).
+`dataBornTouchMember_wp` (`DataBornFDB.lean`) is the call over them.
+
+Defs tier: lemmas; no proof of a Go function's `wp_proof`. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornTouch
@@ -208,6 +213,117 @@ theorem restCB_mkFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pro
       iapply lvlRow_newB L J hJ go!"snap" hJcur $$ HJ
     iexact Hroot
 
+/-- (Data/K1 lead 28) The data root's rights without a snapshot directory, the member link's window closed: half the
+root's path back (the call permission stays lent to the probe window). -/
+theorem dataRootCBw_linkClose (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (jd : Ino) (hr : (c.dd, jd) ∈ R)
+    (q : Option Qp) (pk : Bool) (hpk : pk = true) :
+    dataRootCBw c L R none q pk ∗ osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own (1 : Qp).half) jd ⊢
+      dataRootCBw c L R none q false := by
+  subst hpk
+  iintro ⟨H, Hp2⟩
+  iunfold dataRootCBw at H
+  icases H with ⟨%jd0, Hp, Hc⟩
+  icases osPathS_rootInoW L R c.dd _ jd0 jd hr $$ Hp with ⟨%ej, Hp⟩
+  obtain ⟨rfl, -⟩ := ej
+  iunfold dataRootCBw
+  iexists jd0
+  iframe Hc
+  iapply (osPathS_halvesP L R c.dd jd0).2
+  iframe Hp Hp2
+
+/-- (I-F; Data/K1 lead 28, ledger "the mkdir window", addendum 4 (b)) **The member link's window closed** (after
+`TouchDirAll`'s success): code's half of the link claim (its two quarters) joins the store's, naming the member
+directory `J`, every entry of it committed (`osCommitLb n`, `h'.next ≤ n`); the joined claim, discarded, is the
+durable link (`osSpineDur jd [member] J`, returned: `memberMadeB`'s) and the rest link's copy, whose facts of the member
+level are the pending claim's (`linkFacts`); half the root's path back. The probe window `P` (lending the call
+permission whole) is kept. -/
+theorem restCB_linkClose (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop)
+    (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA)
+    (P : Option ProbeW) (hq : probeQ P = some 1) (R' : Roots) (hR : RootsOk R') (jd J : Ino) (hr : (c.dd, jd) ∈ R')
+    (h' : NamesH) (n : Nat) (hJ : h'.cur !! go!"member" = some (.dir J)) (hn : h'.next ≤ n) {Em : CoPset}
+    (hE : ↑osShN ⊆ Em) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    ⊢ osSharedInv (L := Robust.atCtxD L) R' -∗ Robust.dataPin γR R' -∗
+      restCB c eqD o W Rm L γR γM d P (some false) -∗
+      osPathS (L := Robust.atCtxD L) R' c.dd (DFrac.own (1 : Qp).half) jd -∗
+      osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h' -∗
+      osCommitLb (L := Robust.atCtxD L) n ={Em}=∗
+      restCB c eqD o W Rm L γR γM d P ∗ osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) jd [go!"member"] J := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro #Hsi #HpR' H Hp Hq #Hlb
+  iunfold restCB at H
+  icases H with ⟨%hpr, %R, %jd', %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  ihave %eR := dataPin_agreeB γR R' R $$ HpR' HpR
+  subst eR
+  have ej := roots_root_unique R' hR c.dd jd jd' hr hf.1
+  subst ej
+  have e0 : linkAt (some false) false = true := rfl
+  obtain rfl : os = none := hf.2.2.2.2.2.1 e0
+  isimp only [e0, lvlRow_pend] at Hl0
+  icases Hl0 with ⟨%hp0, Hcd, Ht, %h1, %hl1, Hc1⟩
+  ihave %e := osNames_agree (L := Robust.atCtxD L) jd (.only [go!"member"]) _ _ h1 h' $$ Hc1 Hq
+  subst e
+  obtain ⟨hm, rfl⟩ : ∃ hm, om = some (J, hm) := by
+    have := hl1.1.1
+    rw [hJ] at this
+    rcases om with _ | ⟨J', hm⟩
+    · cases this
+    · simp only [Option.map_some, Option.some.injEq, Node.dir.injEq] at this
+      exact ⟨hm, by rw [this]⟩
+  ihave Hw := (osNames_halvesB L jd (.only [go!"member"]) h1).2 $$ [Hc1 Hq]
+  · iframe Hc1 Hq
+  imod osNames_histCoh (L := Robust.atCtxD L) R' jd (.only [go!"member"]) _ h1 hE $$ Hsi Hw with ⟨Hw, %hc⟩
+  imod crashK.osNames_persist jd (.only [go!"member"]) _ _ $$ Hw with #Hw
+  have hmem : (NameSet.only [go!"member"]).Mem go!"member" := by simp [NameSet.Mem]
+  have hcl : CrashLeaves h1 jd go!"member" (· = some (.dir J)) n := by
+    intro K hK
+    show h1.valAfter jd K go!"member" = some (.dir J)
+    rw [valAfter_congr_ents h1 jd K (fun _ => True) go!"member"
+      (fun xe hxe => ⟨fun _ => trivial, fun _ => hK xe hxe (Nat.lt_of_lt_of_le (hc.1 xe hxe) hn)⟩),
+      hc.2 (fun _ => True) (fun _ _ => trivial) go!"member" hmem, hJ]
+  ihave #Hsp : osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) jd [go!"member"] J $$ []
+  · rw [osSpineDur_cons]
+    iexists h1, J
+    iframe Hw
+    isplitr; · ipureintro; exact hJ
+    isplitl
+    · iunfold nameCrash
+      iexists n
+      iframe Hlb
+      ipureintro; exact hcl
+    · rw [osSpineDur_nil]; ipureintro; rfl
+  imodintro
+  iframe Hsp
+  iunfold restCB
+  isplitr; · ipureintro; exact hpr
+  iexists R', jd, hd, some (J, hm), none, M, E
+  isplitr
+  · ipureintro
+    exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ⟨hf.2.2.2.2.1, ⟨fun _ => rfl, rfl⟩⟩⟩
+  iframe HpR HpM Hos
+  isplitl [Hcd Ht]
+  · iapply lvlRow_wk L jd hd go!"member" (some (J, hm)) (probeAt P false) (probeAt P false) false (linkAt none false)
+      rfl rfl
+    rw [lvlRow_some]
+    iframe Hcd Ht Hsp
+    isplitr; · ipureintro; exact hp0.1
+    simp only [linkCopy]
+    iexists h1
+    iframe Hw
+    ipureintro; exact hl1.2
+  isplitl [Hl1]
+  · isimp only [orow_some] at Hl1
+    isimp only [orow_some]
+    iapply lvlRow_wk L J hm go!"snap" none (probeAt P true) (probeAt P true) (linkAt (some false) true)
+      (linkAt none true) rfl rfl $$ Hl1
+  have hw : winQ P none = some 1 := hq
+  rw [hw]
+  have e1 : linkAt none false = false := rfl
+  rw [e1]
+  rw [show (some 1 : Option Qp) = winQ P (some false) from rfl]
+  iapply dataRootCBw_linkClose c L R' jd hr (winQ P (some false)) (linkAt (some false) false) rfl
+  iframe Hroot Hp
+
 end restMk
 
 section repMk
@@ -281,6 +397,65 @@ theorem mkLdB_some (L : GooseLocalGS GF) (g : DataGB) (jd : Ino) (h : NamesH) (n
     mkLdB L g jd h = iprop(osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half.half) h ∗
       ⌜restrictN (.only [go!"member"]) h.cur = h.cur⌝ ∗ emp) := by
   unfold mkLdB; rw [hn]
+
+/-- After the `mkdir`, the lender's state is code's quarter. -/
+theorem mkLdB_quarter (L : GooseLocalGS GF) (g : DataGB) (jd : Ino) (h : NamesH) (n : Node)
+    (hn : h.cur !! go!"member" = some n) :
+    mkLdB L g jd h ⊢ osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half.half) h := by
+  rw [mkLdB_some L g jd h n hn]
+  iintro ⟨H, -, -⟩
+  iexact H
+
+/-- A spine's path is a clean absolute path (`osPathS_cleanAbsT` at a generation's context). -/
+theorem osPathS_cleanAbsB (L : GooseLocalGS GF) (R : Roots) (d : GoString) (dq : DFrac) (j : Ino) :
+    osPathS (L := Robust.atCtxD L) R d dq j ⊢ osPathS (L := Robust.atCtxD L) R d dq j ∗ ⌜filepath.CleanAbs d⌝ := by
+  unfold osPathS
+  iintro ⟨%r, %j0, %cs, %h, Hs⟩
+  obtain ⟨hR, hr, hcs, rfl⟩ := h
+  isplitl [Hs]
+  · iexists r, j0, cs; iframe; ipureintro; exact ⟨hR, hr, hcs, rfl⟩
+  · ipureintro; exact WalFs.cleanAbs_joinPath hR hr hcs
+
+theorem nameOk_memberB : NameOk go!"member" := by unfold NameOk; decide
+
+/-- The born store's invariant's namespace is not the shared file system's. -/
+theorem osShN_sub_dataBNc : (↑osShN : CoPset) ⊆ (⊤ : CoPset) \ ↑dataBN := by
+  have h2 : (↑dataBN : CoPset) ## ↑Fs.osShN := by unfold dataBN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h2 q ⟨hn, hq⟩⟩
+
+/-- **The rest arm's window closed on the representation, by an update** (I-B; `bornRep_closeG` with the close an
+update at `E` giving code `Y`). -/
+theorem bornRep_closeU (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
+    (γd γf : GName) (WLb : Nat → IProp GF) (v : Option (Ino × NamesH × NamesH)) (p p' : Option ProbeW)
+    (k k' : Option LinkW) (X Y : IProp GF) {E : CoPset}
+    (hC : ∀ n d, restCB c eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) L g.γR g.γM d p k ∗ X ⊢ |={E}=>
+      (restCB c eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) L g.γR g.γM d p' k' ∗ Y)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest v p k) ∗ X ⊢ |={E}=>
+      (dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest v p' k') ∗ Y) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro ⟨Hrep, Hv, Hx⟩
+  iunfold dataRepB at Hrep
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
+  subst hph
+  isimp only [dataBodyB] at Hb
+  icases Hb with ⟨Hc, Hw⟩
+  imod hC n d $$ [Hc Hx] with ⟨Hc, Hy⟩
+  · iframe Hc Hx
+  imod ghostVar_update_halves (BornPh.rest v p' k') g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imodintro
+  iframe Hv Hy
+  iunfold dataRepB
+  iexists d
+  iframe Hd Hl1 Hl2 Hrow Hrel
+  iexists n
+  iframe Hn Hpf
+  iexists (BornPh.rest v p' k')
+  iframe Hv'
+  isimp only [dataBodyB]
+  iframe Hc Hw
 
 /-- The lent fraction: the store's half and the lender state's quarter. -/
 theorem qp_quarters : (1 : Qp).half.half + ((1 : Qp).half + (1 : Qp).half.half) = 1 := by

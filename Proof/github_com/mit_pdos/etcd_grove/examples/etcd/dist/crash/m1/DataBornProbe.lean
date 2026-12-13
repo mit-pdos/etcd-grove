@@ -646,6 +646,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
         Robust.dataPin γR R ∗
         osPathS (L := Robust.atCtxD L) R c.dd DFrac.discard jd ∗
         osPathS (L := Robust.atCtxD L) R (child c.dd go!"member") DFrac.discard jm ∗
+        osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) jd [go!"member"] jm ∗
         osNames (L := Robust.atCtxD L) jm (probeN go!"snap" b) (DFrac.own (1 : Qp).half) hm ∗
         WalFs.tmpEnt (hG := ⟨G, Robust.atCtxD L⟩) (hm.cur !! go!".touch") ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ∗
@@ -730,6 +731,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
     iframe HpR Hh Ht Hq
     isplitr; · iapply rootPathB L R c.dd jd hR hf.1
     isplitr; · iapply memberPathB L R c.dd jd jm hR hf.1 $$ HsM
+    isplitr; · iexact HsM
     iunfold restCB
     isplitr; · ipureintro; exact hpr
     iexists R, jd, hd, some (jm, hm), none, M, E
@@ -752,6 +754,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
     iframe HpR Hh Ht Hq
     isplitr; · iapply rootPathB L R c.dd jd hR hf.1
     isplitr; · iapply memberPathB L R c.dd jd jm hR hf.1 $$ HsM
+    isplitr; · iexact HsM
     iunfold restCB
     isplitr; · ipureintro; exact hpr
     iexists R, jd, hd, some (jm, hm), some s, M, E

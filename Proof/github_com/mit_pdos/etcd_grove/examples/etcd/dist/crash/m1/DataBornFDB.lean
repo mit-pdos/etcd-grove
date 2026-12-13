@@ -16,7 +16,7 @@ Defs tier: theorems over the Go calls that take their callees' specs as hypothes
 `dataU.touchData_holds` at `FDU`); no `wp_proof`. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornTouch
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornMk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFreshUI
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornRemove
 
@@ -177,6 +177,274 @@ theorem memberMadeB_lvl (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roo
     have := hlp.1
     rw [he.2, hJ] at this
     cases this
+
+/-- (I-F, I-B; Data/K1 lead 28, ledger "the mkdir window") **`TouchDirAll(cfg.MemberDir())` over the born store at
+rest** (`bootstrap.go:67`; `dataU.touchMember.spec`'s content at `FDB`): from code's view at `rest none none`,
+* the member directory missing (`bornRep_probeLendM`'s left disjunct): code holds half the member link claim, naming
+  nothing, and calls `TouchDirAll`'s `.absent` at a quarter, its other quarter in the lender's state (`mkLdB`), the
+  store lending its half with it to the `mkdir` (`bornMkLend`) and the new directory's probe (at the link window). On
+  success the link closes (`restCB_linkClose`: the joined claim, committed, is the durable link) and then the probe
+  window (`restCB_probeCloseM`); on an error the window stays open and code keeps nothing (the walk exits);
+* the member directory present: its probe window (`bornProbeLend`, `restCB_probeCloseM`), the durable link the
+  store's.
+On success code's view is back at `rest none none` with `memberMadeB`. -/
+theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (g : DataGB) :
+    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+    {{ (err : GoInterface), RET #err;
+        (⌜err = GoInterface.nil⌝ ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ memberMadeB c L g) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro %Φ ⟨#Hpkg, #Hz, #Hs, Hv⟩ HΦ
+  ihave #Hh := dataStoreB_hand c img eqD L g γd γf WLb $$ Hs
+  iunfold dataHandB at Hh
+  icases Hh with ⟨#Hrest, -⟩
+  iunfold restHB at Hrest
+  icases Hrest with ⟨#Hos, #Hab, -, %R', %M0, #HpR', -, #Hsi, -⟩
+  ihave #Hs2 := Hs
+  iunfold dataStoreB at Hs2
+  icases Hs2 with ⟨#Hinv, %hst, -⟩
+  obtain ⟨-, -, hfit⟩ := hst
+  have hlen : (child c.dd go!"member").length < 2 ^ 60 := by
+    have h6 : (go!"member" : GoString).length = 6 := by decide
+    have := hfit.1
+    simp only [child, List.length_append, List.length_cons, h6]
+    omega
+  have hE := osShN_sub_dataBNc
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod bornRep_probeLendM c eqD L g γd γf WLb R' hE $$ Hsi HpR' Hrep Hv
+    with (⟨%jd, %h1, %hf, Hp, Hh, Hq, Hrep, Hv⟩ |
+      ⟨%R, %jd, %jm, %hm, %b, %q, %hr, #HpR, #HpD, #HpM, #HsM, Hh, Ht, Hq, Hrep, Hv⟩)
+  · -------------------------------------------------- the member directory missing: the `mkdir`
+    imod Hclose $$ [Hrep] with -
+    · inext; ileft; iexact Hrep
+    obtain ⟨hr, hR, hn, hlp⟩ := hf
+    icases osPathS_cleanAbsB L R' c.dd _ jd $$ Hp with ⟨Hp, %hclA⟩
+    have hfr := osNames_frac (L := atCtxD L) jd (.only [go!"member"]) (1 : Qp).half.half (1 : Qp).half.half h1
+    rw [Qp.half_add_half] at hfr
+    icases hfr.1 $$ Hh with ⟨Hq1, Hq2⟩
+    ihave #HL := bornMkLend c img eqD L g γd γf WLb R' hR jd hr $$ [Hs HpR']
+    · iframe Hs HpR'
+    imod (osLogLb_0 (L := atCtxD L)) with #Hlb0
+    imodintro
+    iframe Hnc
+    iapply wp_ncfupd_post _ _ rfl
+    have hT1 := hT cfg.Logger' R' (child c.dd go!"member") (.absent jd c.dd go!"member" 0)
+      (DFrac.own (1 : Qp).half) 1 (.only [go!"member"]) (1 : Qp).half.half ((1 : Qp).half + (1 : Qp).half.half) h1
+      (mkLdB L g jd) (mkLdJB g) hlen qp_quarters ⟨rfl, nameOk_memberB, rfl, hn, _, rfl⟩
+    simp only [TouchAt.ino, TouchAt.base] at hT1
+    rw [← hdd, WalFs.join_child hclA nameOk_memberB]
+    wp_apply hT1 $$ [Hp Hq Hq1 Hq2 Hv] as %err ⟨#Hfe, Hp, Hq, %h', Hh, HLd, Hres⟩
+    · rw [mkLdB_none L g jd h1 hn]
+      iframe Hp Hq Hq1 Hq2 Hv HL Hlb0
+      iframe #
+      ipureintro; exact hlp.2.2
+    icases Hres with (⟨%hne, Hfe', -, -⟩ | ⟨%he, %hJ, %J, %n, %hpost, HJ, HLdJ, #Hcn⟩)
+    · ------------------------------------------------ an error: the window stays open
+      iintro Hnc
+      imodintro
+      iframe Hnc
+      iapply HΦ
+      iright
+      isplitr; · ipureintro; exact hne
+      iexact Hfe'
+    obtain ⟨hmJ, -, hnx, -, hJcur, -⟩ := hpost
+    ihave Hl := mkLdB_quarter L g jd h' _ hmJ $$ HLd
+    have hfr' := osNames_frac (L := atCtxD L) jd (.only [go!"member"]) (1 : Qp).half.half (1 : Qp).half.half h'
+    rw [Qp.half_add_half] at hfr'
+    ihave Hh := hfr'.2 $$ [Hh Hl]
+    · iframe Hh Hl
+    iunfold mkLdJB at HLdJ
+    have ht : hJ.cur !! go!".touch" = none := by rw [hJcur]; rfl
+    iintro Hnc
+    imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+    imod Hi with (Hrep | ⟨#Hcr, -⟩)
+    rotate_left
+    · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+    imod bornRep_closeU (E := (⊤ : CoPset) \ ↑dataBN) c eqD L g γd γf WLb none (some (true, hJ, 1, J, false))
+      (some (true, hJ, 1, J, false)) (some false) none
+      iprop(osSharedInv (L := atCtxD L) R' ∗ Robust.dataPin g.γR R' ∗
+        osPathS (L := atCtxD L) R' c.dd (DFrac.own (1 : Qp).half) jd ∗
+        osNames (L := atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h' ∗
+        osCommitLb (L := atCtxD L) n)
+      (osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member"] J)
+      (fun n' d => by
+        iintro ⟨Hc, Hsi', Hpin, Hpa, Hn', Hl'⟩
+        iapply restCB_linkClose c eqD (n' < 3) (bornWin none n') (rmLiveB γf WLb) L g.γR g.γM d
+          (some (true, hJ, 1, J, false)) rfl R' hR jd J hr h' n hmJ hnx hE $$ Hsi' Hpin Hc Hpa Hn' Hl')
+      $$ [Hrep HLdJ Hp Hh] with ⟨Hrep, Hv, #Hsp⟩
+    · iframe Hrep HLdJ Hp Hh Hsi HpR' Hcn
+    imod bornRep_closeG (k := none) (k' := none) c eqD L g γd γf WLb none (some (true, hJ, 1, J, false)) none
+      iprop(Robust.dataPin g.γR R' ∗
+        osNames (L := atCtxD L) J (.except []) (DFrac.own (1 : Qp).half) hJ ∗
+        WalFs.tmpEnt (hG := ⟨G, atCtxD L⟩) (hJ.cur !! go!".touch") ∗
+        osCallPerm (L := atCtxD L) (callKey R' c.dd) 1)
+      (fun n' d => by
+        iintro ⟨Hc, Hx⟩
+        have hcl := restCB_probeCloseM c eqD (n' < 3) (bornWin none n') (rmLiveB γf WLb) L g.γR g.γM d hJ 1 J false R'
+        simp only [probeN, Bool.false_eq_true, ↓reduceIte] at hcl
+        iapply hcl $$ [Hc Hx]
+        icases Hx with ⟨H1, H2, H3, H4⟩
+        iframe Hc H1 H2 H3 H4) $$ [Hrep Hv HJ Hq] with ⟨Hrep, Hv⟩
+    · iframe Hrep Hv HJ Hq HpR'
+      rw [ht]
+      simp only [WalFs.tmpEnt]
+      try iempintro
+    imod Hclose $$ [Hrep] with -
+    · inext; ileft; iexact Hrep
+    imodintro
+    iframe Hnc
+    iapply HΦ
+    ileft
+    isplitr; · ipureintro; exact he
+    iframe Hv
+    iunfold memberMadeB
+    iexists R', jd, J
+    iframe HpR' Hsp
+    ipureintro; exact hr
+  · -------------------------------------------------- the member directory present: its probe
+    imod Hclose $$ [Hrep] with -
+    · inext; ileft; iexact Hrep
+    icases dataPin_agreeB g.γR R' R $$ HpR' HpR with %eR
+    subst eR
+    icases osPathS_cleanAbsB L R' c.dd _ jd $$ HpD with ⟨-, %hclA⟩
+    icases osPathS_callKey (L := atCtxD L) R' c.dd _ jd $$ HpD with ⟨-, %hck⟩
+    ihave #HL := bornProbeLend c img eqD L g γd γf WLb true go!"snap" q jm b
+      (fun n d h => restCB_probeFocusM c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g.γR g.γM d h q jm b) $$ Hs
+    imod (osLogLb_0 (L := atCtxD L)) with #Hlb0
+    imodintro
+    iframe Hnc
+    iapply wp_ncfupd_post _ _ rfl
+    have hT1 := hT cfg.Logger' R' (child c.dd go!"member") (.dir jm 0) DFrac.discard q (probeN go!"snap" b)
+      (1 : Qp).half (1 : Qp).half hm (fun h => ghostVar g.γv (1 : Qp).half (BornPh.rest none (some (true, h, q, jm, b))))
+      (fun _ _ => iprop(True)) hlen (Qp.half_add_half 1) (probeN_touch _ b (by decide))
+    simp only [TouchAt.ino, TouchAt.base] at hT1
+    rw [hck] at hT1
+    rw [← hdd, WalFs.join_child hclA nameOk_memberB]
+    wp_apply hT1 $$ [Hq Hh Ht Hv] as %terr ⟨#Hfe, -, Hq, %h', Hh, Hv, Ht', %hpo, -⟩
+    · iframe Hq Hh Ht Hv
+      iframe #
+    iintro Hnc
+    imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+    imod Hi with (Hrep | ⟨#Hcr, -⟩)
+    rotate_left
+    · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+    imod bornRep_closeG (k := none) (k' := none) c eqD L g γd γf WLb none (some (true, h', q, jm, b)) none
+      iprop(Robust.dataPin g.γR R' ∗
+        osNames (L := atCtxD L) jm (probeN go!"snap" b) (DFrac.own (1 : Qp).half) h' ∗
+        WalFs.tmpEnt (hG := ⟨G, atCtxD L⟩) (h'.cur !! go!".touch") ∗
+        osCallPerm (L := atCtxD L) (callKey R' c.dd) q)
+      (fun n' d => by
+        iintro ⟨Hc, Hx⟩
+        iapply restCB_probeCloseM c eqD (n' < 3) (bornWin none n') (rmLiveB γf WLb) L g.γR g.γM d h' q jm b R' $$
+          [Hc Hx]
+        icases Hx with ⟨H1, H2, H3, H4⟩
+        iframe Hc H1 H2 H3 H4) $$ [Hrep Hv Hh Ht' Hq] with ⟨Hrep, Hv⟩
+    · iframe Hrep Hv Hh Ht' Hq HpR'
+    imod Hclose $$ [Hrep] with -
+    · inext; ileft; iexact Hrep
+    imodintro
+    iframe Hnc
+    iapply HΦ
+    cases terr with
+    | ok e =>
+      iright
+      isplitr
+      · ipureintro; intro hc; cases hc
+      iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+    | nil =>
+      ileft
+      isplitr; · ipureintro; rfl
+      iframe Hv
+      iunfold memberMadeB
+      iexists R', jd, jm
+      iframe HpR' HsM
+      ipureintro; exact hr.1
+
+/-- (I-F, I-B; Data/K1 lead 28; the posted client of `dataBornTouchMember_wp`) **`TouchDirAll(cfg.MemberDir())` at the
+pre-open handle**: from `isDataStoreUB` (at `FDB`, `isDataStoreUD`), on success the handle back with the member
+directory made at the store pinned to `γd` (agy-1's γd-keyed `memberMadeUB`'s content, #92 7666910684); on an error
+the error's printability. -/
+theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (γd : GName) :
+    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        isDataStoreUB c img eqD L γd }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+    {{ (err : GoInterface), RET #err;
+        (⌜err = GoInterface.nil⌝ ∗ isDataStoreUB c img eqD L γd ∗
+          ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ memberMadeB c L g) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
+  iunfold isDataStoreUB at Hst
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
+  wp_apply (dataBornTouchMember_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
+    as %err Her
+  · try iframe Hpkg Hz
+    try iframe #
+    iexact Hv
+  iapply HΦ
+  icases Her with (⟨%he, Hv, #Hm⟩ | ⟨%he, Hfe⟩)
+  · ileft
+    isplitr; · ipureintro; exact he
+    isplitl [Hv]
+    · iunfold isDataStoreUB
+      iexists γf, g
+      iframe Hpin Hs Hv
+      ipureintro; exact hg
+    iexists γf, g
+    iframe Hpin Hm
+    ipureintro; exact hg
+  · iright
+    isplitr; · ipureintro; exact he
+    iexact Hfe
+
+/-- **`dataU.touchMember.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:67`): over
+`dataBornTouchMemberUB_wp`, the made member directory dropped (`FDB.isDataStoreUM = isDataStoreUB` until agy-1's
+`isDataStoreUB ∗ memberMadeUB` lands). -/
+theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    dataU.touchMember.spec (FDB c img eqD p L) cfg := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  intro γd
+  simp only [FDB]
+  iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
+  wp_apply (dataBornTouchMemberUB_wp L hT c img eqD cfg hdd γd) $$ [Hst] as %err Her
+  · try iframe Hpkg Hz
+    try iframe #
+    iexact Hst
+  iapply HΦ
+  icases Her with (⟨%he, Hst, -⟩ | ⟨%he, Hfe⟩)
+  · ileft
+    isplitr; · ipureintro; exact he
+    iexact Hst
+  · iright
+    isplitr; · ipureintro; exact he
+    iexact Hfe
 
 theorem dataMB_sub : dataMB ⊆ (⊤ : CoPset) \ ↑dataBN := by
   intro x hx

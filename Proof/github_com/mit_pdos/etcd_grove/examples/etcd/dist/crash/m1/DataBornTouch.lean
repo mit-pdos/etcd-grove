@@ -14,7 +14,8 @@ the view's half:
 
 `dataBornTouchData_wp`: `TouchDirAll(cfg.DataDir)` from `CodeDB` (the data directory always exists in the rest arm).
 The member directory's call (`TouchDirAll(cfg.MemberDir())`) needs the missing directory's `mkdir` window (ledger
-2a7fc657596) besides the existing one's (`restCB_probeLendM`): not yet here.
+2a7fc657596) besides the existing one's (`restCB_probeLendM`): `dataBornTouchMember_wp` (`DataBornFDB.lean`, over
+`DataBornMk.lean`'s window steps).
 
 Defs tier: lemmas and the triples over the store's parts; no proof of a Go function's `wp_proof`. -/
 module
@@ -172,6 +173,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
         Robust.dataPin g.γR R ∗
         osPathS (L := Robust.atCtxD L) R c.dd DFrac.discard jd ∗
         osPathS (L := Robust.atCtxD L) R (child c.dd go!"member") DFrac.discard jm ∗
+        osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) jd [go!"member"] jm ∗
         osNames (L := Robust.atCtxD L) jm (probeN go!"snap" b) (DFrac.own (1 : Qp).half) hm ∗
         WalFs.tmpEnt (hG := ⟨G, Robust.atCtxD L⟩) (hm.cur !! go!".touch") ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ∗
@@ -185,7 +187,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   imod restCB_probeLendM c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g.γR g.γM d R' hE $$ Hsi HpR' Hc
-    with (⟨%jd, %h1, %hf, Hp, Hh, Hq, Hc⟩ | ⟨%R, %jd, %jm, %hm, %b, %q, %hr, #HpR, #HpD, #HpM, Hh, Ht, Hq, Hc⟩)
+    with (⟨%jd, %h1, %hf, Hp, Hh, Hq, Hc⟩ | ⟨%R, %jd, %jm, %hm, %b, %q, %hr, #HpR, #HpD, #HpM, #HsM, Hh, Ht, Hq, Hc⟩)
   · imod ghostVar_update_halves (BornPh.rest none none (some false)) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
     imodintro
     ileft
@@ -205,7 +207,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
     imodintro
     iright
     iexists R, jd, jm, hm, b, q
-    iframe HpR HpD HpM Hh Ht Hq Hv
+    iframe HpR HpD HpM HsM Hh Ht Hq Hv
     isplitr; · ipureintro; exact hr
     iunfold dataRepB
     iexists d
