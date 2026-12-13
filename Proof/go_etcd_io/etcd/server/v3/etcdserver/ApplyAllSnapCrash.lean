@@ -685,9 +685,13 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
           iunfold taReplayField at HreplayField
           icases HreplayField with ⟨%terms, #Hterms⟩
           (try wp_auto)
+          -- (C2, member-start lead 17) the snapshot's conf state the voters' (`epCsVoters`), the merged message's `V`
+          ihave #HcvIs : epCsIs cs' (Membership.simple γr.raft.raft.cfg) $$ []
+          · rw [← epCsVoters_eq]; iexact Hcv
           wp_apply (hCM s m sm sv.Metadata'.Term' sv.Metadata'.Index' (ciEff γ' st'.k) terms null cs' fv.lg kv' be dq RC RC'
-              RS RS' Qd γr.raft (by rw [hci']; exact Int.le_refl _) hmo.2.1
-              (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩))
+              RS RS' Qd γr.raft γr.raft.raft.cfg (by rw [hci']; exact Int.le_refl _) hmo.2.1
+              (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩)
+              ((GMap.elem_of_subseteq _ _).2 fun _ h => h))
             $$ [Hlr Hkc HRC Hbeo Hbs HRCS Hm HgT]
             as %mg ⟨Hlr, HRS', Hbeo, HgT, %rc, %Dm, %cm, #Hmg, #Hml, #HszC, #Hcsom, %Hcml, Hrs, HQd⟩
           · iframe #; iframe Hlr Hkc HRC Hbeo Hbs HRCS Hm HgT
@@ -716,8 +720,10 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
           · iframe Hcsom Hc0
           subst Hcc
 
+          ihave %Hcfgv := srvRaftLogInv_cfg γr.raft $$ Hrli
           imod srv_merged_sent γr A' sv.Metadata'.Index' sv.Metadata'.Term' cm γn.id ct sm sn hpos
-              hi61 (by have := hmo.2.1; omega) hlenZ hltA Hcs0 Hty hsn (by word)
+              hi61 (by have := hmo.2.1; omega) hlenZ hltA γr.raft.raft.cfg Hcfgv.1
+              ((GMap.elem_of_subseteq _ _).2 fun _ h => h) (fun _ => rfl) Hcs0 Hty hsn (by word)
               (by have := hnI; have := uint_nat_eq sv.Metadata'.Index'; omega)
             $$ [Hrli HA' Hsm Hct] with #Hsm'
           · iframe Hrli HA' Hsm Hct

@@ -676,23 +676,6 @@ theorem srv_csF2 (cs : ConfStateM) (vs : GSet w64) (h : confStateIs cs (Membersh
     show (WalEnc.snapEnc (walSnapCanon md al)).length < 2 ^ 40
     exact walSnapCanon_enc_len md al (by omega)
 
-/-- **The server's cluster: a non-empty set of fewer than `2^16` voters** (`srvRaftLogInv`'s). -/
-theorem srvRaftLogInv_cfg (γ : ServerRaftNames) :
-    srvRaftLogInv (GF := GF) γ ⊢ ⌜γ.raft.cfg ≠ ∅ ∧ GMap.size γ.raft.cfg < 2 ^ 16⌝ := by
-  iintro #H
-  iunfold srvRaftLogInv at H
-  icases H with ⟨-, -, -, -, -, -, %Hv⟩
-  obtain ⟨hne, hnd, -, hlen⟩ := Hv
-  ipureintro
-  unfold SrvRaft.cfg
-  refine ⟨?_, by rw [GMap.size_list_to_set _ hnd]; exact hlen⟩
-  intro h
-  obtain ⟨p, ps', hp⟩ := List.exists_cons_of_ne_nil hne
-  have : p ∈ GMap.listToSet γ.raft.vs :=
-    (GMap.elem_of_list_to_set p _).2 (by rw [hp]; exact List.mem_cons_self ..)
-  rw [h] at this
-  exact (GMap.not_elem_of_empty p) this
-
 /-- **A valid snapshot past the boot log, its metadata as the WAL's `SaveSnap` takes it** (F2): at the
 server's cluster, a snapshot at or past the boot log (`hb`; `snapshotValid` reports the conf state only
 there) has the voters' conf state (`srv_confAt_simple`): not the zero one, its record below layer 1's
