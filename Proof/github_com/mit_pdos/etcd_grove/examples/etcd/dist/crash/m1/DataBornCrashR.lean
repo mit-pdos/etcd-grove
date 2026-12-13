@@ -256,7 +256,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
       $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
-      with (⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩ | ⟨-, HR⟩)
+      with (⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, -, HR⟩ | ⟨-, HR⟩)
     rotate_left
     · imodintro
       iexists { d with db := none, pend := none, ren := none, prov := none }
@@ -288,7 +288,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
-      with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
+      with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
       ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
       ihave Hk := HL $$ %k Hrm
@@ -379,7 +379,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
       $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
-      with (⟨%Dl, %Dn, %D', %C', #HC', %hok, -, HR⟩ | ⟨-, HR⟩)
+      with (⟨%Dl, %Dn, %D', %C', #HC', %hok, -, -, HR⟩ | ⟨-, HR⟩)
     rotate_left
     · imodintro
       iexists { d with db := none, pend := none, ren := none, prov := none }, C
@@ -407,7 +407,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
         (fun j' => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j')
         hfs hdf hM (fun _ => .rfl) (gnAtB_rcAtF hgn)
       $$ Himg Hdet Hwlw Hh Hb Hrow HA2 Hin Hic
-      with ⟨%d', %hok, HR⟩
+      with ⟨%d', %hok, -, HR⟩
     ihave HR := restDB_w c img eqD (.made md [] 0) L' _ $$ HR
     iunfold RestDBw at HR
     have hr' : ∀ k, d'.prov = some k → k = 0 := by
@@ -439,7 +439,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
-      with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, HR⟩
+      with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
       ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
       ihave Hk := HL $$ %k Hrm
