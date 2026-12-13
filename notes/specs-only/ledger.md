@@ -44334,3 +44334,9 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
   Asked codex-1 on #92 (7662541447). D replaces the two facts with the answer.
 - **Polarity / reach:** premise side of theorem A; no axiom, trusted text or final statement.
 - **Decision:** member-start lead 15 (untrusted; no approval needed).
+
+## 2026-12-12 — #92 C2, I-R I-N, reported membership of a boot-window snapshot (zeldovich-codex-1)
+- **Defect.** A replay batch can end inside bootstrap. The physical snapshot then names only the applied voters. snapshotValid, snapAtOk and the dynamic clause of raftSnapCert previously demanded the whole committed membership. See 7662541447 and nonissues/etcd-boot-batch-snapshot-partial-confstate.md.
+- **Evidence.** StepCDS needs the snapshot's fold only on actual restore. That exit requires both an index beyond commit and a nonmatching term. Every founder has the boot terms above its commit (ownStepGhost_bootTerms), and isMessage_snap_bootTerm forces the wire term to agree. RawNode exposes a pending snapshot only past bootstrap (snapLocOk). Local restart supplies its own confView, including bootPend, separately from storage's SV.
+- **Change.** Keep the committed prefix, actual configuration fold, registry, list bounds and well-formedness. Guard equality of the reported dynamic configuration with that fold at the end of bootstrap or later. Require StepCDS to use it only under its actual restore guard. Add the boot-aware certificate maker and preserve the ordinary maker. Local storage may report a boot prefix. Static certificates are unchanged.
+- **Polarity.** The dynamic reporter obligation is weaker before bootstrap completes. Consumers must establish the guard. No change to trusted text or intended final theorem. Check the closure and tcb before landing.
