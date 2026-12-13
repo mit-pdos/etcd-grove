@@ -73,7 +73,7 @@ theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   · iunfold lvlRow
     isplitr
     · ipureintro
-      refine ⟨probeSettled_of_settled hset ht, fun K b hb => ?_, fun _ => hm⟩
+      refine ⟨⟨probeSettled_of_settled hset ht, fun K b hb => ?_⟩, fun _ => hm⟩
       rw [hset K b] at hb
       exact hin b hb
     simp only [lvlOff, lvlLink, Option.toList_none, List.map_nil, orow_none]

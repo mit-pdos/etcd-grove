@@ -156,12 +156,13 @@ theorem commitLbOr_max (L : GooseLocalGS GF) (n N : Nat) :
 
 /-- A level row depends on its child only through the child's directory. -/
 theorem lvlRow_some_fst (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : GoString) (x : Ino × NamesH)
-    (y : NamesH) : lvlRow L j h0 child (some x) ⊢ lvlRow L j h0 child (some (x.1, y)) := by
+    (y : NamesH) {top : Bool} : lvlRow L j h0 child (some x) false false top ⊢
+      lvlRow L j h0 child (some (x.1, y)) false false top := by
   unfold lvlRow
-  simp only [lvlOff, lvlLink, orow_some, Option.toList_some, List.map_cons, List.map_nil]
+  simp only [lvlOff, lvlLink, linkCopy, orow_some, Option.toList_some, List.map_cons, List.map_nil]
   iintro ⟨%hp, Hn, Ht, Hs⟩
   iframe Hn Ht Hs
-  ipureintro; exact ⟨hp.1, hp.2.1, fun h => by cases h⟩
+  ipureintro; exact ⟨hp.1, fun h => by cases h⟩
 
 /-- The data root's rights depend on the snapshot directory only through its directory. -/
 theorem dataRootCBw_some_fst (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (x : Ino × NamesH) (y : NamesH) :
@@ -297,7 +298,7 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   · iframe Hh Hh2
   ihave #HN' := commitLbOr_max L nl N $$ [Hcl HN]
   · iframe Hcl HN
-  ihave Hl1 : orow om (fun m => lvlRow L m.1 m.2 go!"snap" (some (js, h))) iprop(emp) $$ [Hl1]
+  ihave Hl1 : orow om (fun m => lvlRow L m.1 m.2 go!"snap" (some (js, h)) false false false) iprop(emp) $$ [Hl1]
   · rcases om with _ | m
     · isimp only [orow_none] at Hl1
       isimp only [orow_none]

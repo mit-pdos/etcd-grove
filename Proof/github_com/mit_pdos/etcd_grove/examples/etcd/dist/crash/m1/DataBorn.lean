@@ -615,8 +615,8 @@ def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
         probeAgree P jd hd om os K⌝ ∗
       Robust.dataPin γR R ∗ Robust.dataPin γM M ∗
-      lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) ∗
-      orow om (fun m => lvlRow L m.1 m.2 go!"snap" os (probeAt P true) (linkAt K true)) iprop(emp) ∗
+      lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) true (some go!"snap") ∗
+      orow om (fun m => lvlRow L m.1 m.2 go!"snap" os (probeAt P true) (linkAt K true) false) iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           snapCallCB L (c.toN R) ∗
@@ -825,15 +825,22 @@ instance dataRootCB_timeless (c : DataNU) (L : GooseLocalGS GF) (R : Roots) : Ti
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
+instance linkCopy_timeless (L : GooseLocalGS GF) (j : Ino) (child : GoString) (gc : Option GoString)
+    (x : Ino × NamesH) : Timeless (linkCopy L j child gc x) := by
+  cases gc <;> simp only [linkCopy] <;> infer_instance
+
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 1000000 in
 instance lvlLink_timeless (L : GooseLocalGS GF) (j : Ino) (child : GoString) (o : Option (Ino × NamesH))
-    (pk : Bool) : Timeless (lvlLink L j child o pk) := by
+    (gc : Option GoString) (pk : Bool) : Timeless (lvlLink L j child o gc pk) := by
   haveI := fun j cs j' => Robust.osSpineDur_timeless (hG := ⟨G, Robust.atCtxD L⟩) j cs j'
   cases pk <;> simp only [lvlLink] <;> infer_instance
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
 instance lvlRow_timeless (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString)
-    (o : Option (Ino × NamesH)) (w : Bool) (pk : Bool) : Timeless (lvlRow L j h child o w pk) := by
+    (o : Option (Ino × NamesH)) (w : Bool) (pk : Bool) (top : Bool) (gc : Option GoString) :
+    Timeless (lvlRow L j h child o w pk top gc) := by
   unfold lvlRow; cases w <;> simp only [lvlTouch] <;> infer_instance
 
 set_option synthInstance.maxSize 4096 in

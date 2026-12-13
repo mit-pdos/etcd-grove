@@ -147,11 +147,11 @@ directory exists (`om ≠ none`). At `om = none` the level holds the whole claim
 nothing (`linkPend`), and either meets the discarded `.only [member]` claim naming a directory (`osNames_overlap`).
 Mask: `osShN`; no later credit. -/
 theorem memberMadeB_lvl (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roots) (hR : RootsOk R) (jd : Ino)
-    (hrd : (c.dd, jd) ∈ R) (hd : NamesH) (om : Option (Ino × NamesH)) (w pk : Bool) {E : CoPset}
-    (hE : ↑osShN ⊆ E) :
+    (hrd : (c.dd, jd) ∈ R) (hd : NamesH) (om : Option (Ino × NamesH)) (w pk : Bool) {top : Bool}
+    {gc : Option GoString} {E : CoPset} (hE : ↑osShN ⊆ E) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ osSharedInv (L := atCtxD L) R -∗ Robust.dataPin g.γR R -∗ memberMadeB c L g -∗
-      lvlRow L jd hd go!"member" om w pk ={E}=∗ ⌜om ≠ none⌝ ∗ lvlRow L jd hd go!"member" om w pk := by
+      lvlRow L jd hd go!"member" om w pk top gc ={E}=∗ ⌜om ≠ none⌝ ∗ lvlRow L jd hd go!"member" om w pk top gc := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hsi #HpR #Hm Hl
   iunfold memberMadeB at Hm
@@ -172,7 +172,7 @@ theorem memberMadeB_lvl (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roo
       $$ Hsi Hc Hn with ⟨%he, -, -⟩
     exact absurd he.1 (by simp)
   · isimp only [lvlRow_pend] at Hl
-    icases Hl with ⟨%hp, Hc, Ht, %h1, %hlp, Hk⟩
+    icases Hl with ⟨%hp, Hc, Ht, %h1, ⟨%hlp, -⟩, Hk⟩
     imod osNames_overlap R jd _ _ _ _ _ _ go!"member" hm hm hE $$ Hsi Hk Hn with ⟨%he, -, -⟩
     have := hlp.1
     rw [he.2, hJ] at this

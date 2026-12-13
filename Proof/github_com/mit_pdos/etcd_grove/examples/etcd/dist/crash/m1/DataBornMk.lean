@@ -29,38 +29,6 @@ open Fs
 section pure
 variable [GooseExts]
 
-/-- (I-F; Data/K1 lead 26, ledger "the mkdir window", addendum 4) **A spine level's crash facts at one crash `K`**:
-every name but the probe's as it is now, the probe a file or nothing, and only the probe and the child ever named
-(`lvlRow`'s facts, `probeSettled` and the names, at one `K`). -/
-def lvlFactK (j : Ino) (h : NamesH) (child : GoString) (K : Nat → Prop) : Prop :=
-  (∀ b, b ≠ go!".touch" → h.valAfter j K b = h.cur !! b) ∧ touchP (h.valAfter j K) ∧
-    ∀ b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]
-
-/-- `lvlRow`'s facts give the per-crash ones at every crash. -/
-theorem lvlFactK_of {j : Ino} {h : NamesH} {child : GoString} (hs : probeSettled j h)
-    (hn : ∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) (K : Nat → Prop) :
-    lvlFactK j h child K :=
-  ⟨(hs K).1, (hs K).2, hn K⟩
-
-/-- (I-F) **A probe step keeps a level's facts at each crash** (`probeSettled_step`, per `K`). -/
-theorem lvlFactK_step {j : Ino} {h h' : NamesH} {child : GoString} {K : Nat → Prop} (hok : touchOk j h h')
-    (hf : lvlFactK j h child K) : lvlFactK j h' child K := by
-  obtain ⟨hv1, hv2, -⟩ := jsStep_val hok
-  have hcur : ∀ b, b ≠ go!".touch" → h'.cur !! b = h.cur !! b := by
-    intro b hb
-    rcases hok with hh | ⟨x, e, c, hh, -, -, hwr, hc, -⟩
-    · subst hh; rfl
-    · subst hh; exact hc b (fun hw => hb (hwr b hw))
-  refine ⟨fun b hb => by rw [hv1 K b hb, hf.1 b hb, hcur b hb], ?_, fun b hb => ?_⟩
-  · rcases hv2 K with e | e
-    · have := hf.2.1
-      unfold touchP at this ⊢
-      rw [e]; exact this
-    · exact e
-  · by_cases hbt : b = go!".touch"
-    · subst hbt; simp
-    · rw [hv1 K b hbt] at hb; exact hf.2.2 b hb
-
 /-- (I-F) **A new directory's facts at a crash keeping its `mkdir`** (`mkNew`'s): empty now and at the crash. -/
 theorem lvlFactK_new {J : Ino} {hJ : NamesH} {x : Nat} (child : GoString) (hcur : hJ.cur = ∅)
     (hv : ∀ K : Nat → Prop, K x → ∀ b, hJ.valAfter J K b = none) {K : Nat → Prop} (hK : K x) :
