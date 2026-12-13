@@ -47915,3 +47915,11 @@ callback receives the old storeCertR and establishes the new one.
 Abort preserves the old certificate, and the allocated case contradicts
 the pending ticket before touching the private durability resources.
 The history accessor retains the open handle's length lower bound.
+
+## W06 rows retain the committed boot prefix at C12 exit
+
+I-CU, I-W. The input of walCatchUpCU already includes the bound on
+the boot length. Keep it in the concrete CU post alongside the existing
+catch-up bound. The no-op returns the same read. Both writes set the
+commit to the strictly larger applied index. The generic CU interface
+and caller assumptions do not change.
