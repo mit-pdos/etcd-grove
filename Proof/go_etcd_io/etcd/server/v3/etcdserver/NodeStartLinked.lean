@@ -12,6 +12,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTermsFromStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridgeLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootApplyCC
 
 @[expose] public section
 
@@ -69,7 +71,7 @@ theorem raftNode_of_StartNode
   letI := srvStor (GF := GF) γr
   iintro %Φ Hpre HΦ
   iNamed Hpre
-  obtain ⟨Hcfg, Hhb, Hnodup, H0, Hpslen, Hvs, Hwal, Hfit, HtrC⟩ := Hraft
+  obtain ⟨Hcfg, Hhb, Hnodup, H0, Hpslen, Hvs, Hwal, Hfit, HtrC, Hids0⟩ := Hraft
   imod (dghostVar_alloc (GF := GF) (A := GName) default) with ⟨%pin, HpinW⟩
   ihave Hbs := srvMem_bootStorage wp_InitialState wp_Snapshot wp_LastIndex wp_FirstIndex wp_Term
       wp_Entries γr bv.storage' γs E.γr.cursor pin
@@ -83,7 +85,7 @@ theorem raftNode_of_StartNode
   iapply wp_fupd
   wp_apply (wp_bnr E γr b ss wal cl sd dq bv cv lok γs [] hw pv ps ctxs
     (fun K => iprop(memStorInvT bv.storage' γs γr.cl K (srvStoredOrigin γr.cl E.γr.cursor pin 0) ∗
-      memStorMeta bv.storage' γs (HardStateM.mk (W64 0) (W64 0) (W64 0)))) .fresh sdK sdO ln (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin 0) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
+      memStorMeta bv.storage' γs (HardStateM.mk (W64 0) (W64 0) (W64 0)))) .fresh γr.boot.length sdK sdO ln (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin 0) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
     $$ [Hb Hc Hbs Hpeers Hvac Hwrec]
     as %r Hpost
   · iframe #; iframe Hb Hc Hpeers
@@ -115,11 +117,11 @@ theorem raftNode_of_StartNode
       · iExactEq Hnboot; rfl
       iExactEq Hvac; rfl
   icases Hpost with ⟨%n, %γw, %f, %st, %terms, %Hnames, #Hnode, Hrun, #Hpin, Hbpost, #Hidri, #Hsti, Hrd1, Hrd2,
-    #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, Hwapp, -, Hown, ⟨#Hminv, Hmeta⟩⟩
+    #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, #Hbcw, Hwapp, -, Hown, ⟨#Hminv, Hmeta⟩⟩
   simp only [rnBootPost, RNBoot.P]
   icases Hbpost with ⟨#Hsfresh, Hdrv, Hncfg⟩
   simp only [RNBoot.a0, RNBoot.t0, RNBoot.commit0, RNBoot.snap0] at Hnames
-  obtain ⟨Hwnode, Hwid, Hwnl, Hwpre, Hwms, Hwγs, Hwwal, Hwsd, Hwsdo, Hwss, Hwa0, Hwt0, Hwc0, Hws0⟩ := Hnames
+  obtain ⟨Hwnode, Hwid, Hwnl, Hwpre, Hwms, Hwγs, Hwwal, Hwsd, Hwsdo, Hwss, Hwa0, Hwt0, Hwc0, Hws0, Hwk0⟩ := Hnames
   imod dghostVar_update n.installs pin default $$ HpinW with HpinW
   imod dghostVar_persist pin 1 n.installs $$ HpinW with #Hloc
   ihave #Hattach : srvAttachedMem bv.storage' γs γr.cl γw.key E.γr.cursor γw.nl γw.snap0 $$ []
@@ -155,12 +157,18 @@ theorem raftNode_of_StartNode
     refine srvCfgOk_nil _ (fun h0 => H0 ((GMap.elem_of_list_to_set _ _).1 h0)) ?_
     rw [GMap.size_list_to_set ps Hnodup]
     omega
+  -- (I-N; member-start lead 13) the view's membership row: the boot log's members, the voters
+  have hcfgN0 : srvCfgOkN (W64 0) γw.node.boot γw.k0 [] ⟨0, Membership.simple γw.node.cfg⟩ := by
+    refine ⟨by simp, ?_⟩
+    rw [Hwk0, Hwnode]
+    show _ = Membership.simple (srvMemIds (W64 0) γr.boot γr.boot.length [])
+    rw [Hids0]
   ihave Happly := rnApplyTok_of_start γw $$ [Hcons Hcum0]
   · iframe Hcons Hcum0
   ihave Hpre : rnLoopTokPreK γw $$ [Hdrv Hncfg Hrun1 Hprod Hcum]
   · iunfold rnLoopTokPreK
     isplitr
-    · ipureintro; exact ⟨Hwpre, Hwa0, Hwt0, Hwc0, Hws0, hcfg0⟩
+    · ipureintro; exact ⟨Hwpre, Hwa0, Hwt0, Hwc0, Hws0, hcfg0, hcfgN0⟩
     rw [Hwnode, Hwnl, Hwms]
     iframe Hdrv Hrun1 Hprod Hcum
     unfold SrvRaft.cfg
@@ -188,7 +196,7 @@ theorem raftNode_of_StartNode
   iexists γw, rv
   isplitr
   · ipureintro
-    refine ⟨Hwnode, Hwid, Hwpre, Hwms, Hwγs, Hwwal, Hwsd, Hwsdo, Hwss, Hwa0, Hwt0, Hws0, Hrvlg, ?_, ?_, ?_, ?_⟩ <;> rw [Hrvcfg]
+    refine ⟨Hwnode, Hwid, Hwpre, Hwms, Hwγs, Hwwal, Hwsd, Hwsdo, Hwss, Hwa0, Hwt0, Hws0, Hwk0, Hrvlg, ?_, ?_, ?_, ?_⟩ <;> rw [Hrvcfg]
     all_goals first | rfl | simp only [rnNodeIface, Hwnl]
   ihave #Hsti' : isWalStorage rv.raftNodeConfig'.storage' γw.wal.h γw.ss $$ []
   · rw [Hrvcfg]; iexact Hsti
@@ -198,7 +206,7 @@ theorem raftNode_of_StartNode
   · rw [Hrvcfg]; iexact Hrd2
   ihave #Hdur' : rnDurInvK γw.node γw.id γw.walK γw.wal.h $$ []
   · rw [Hwnode, Hwid, Hwwal]; iexact Hdur
-  iframe Hsti' Hrd1' Hrd2' Hr Hmu Happly Hb Hpeers Hattach Hmeta Hsc Hwapp Hdur' Hown'
+  iframe Hsti' Hrd1' Hrd2' Hr Hmu Happly Hb Hpeers Hattach Hmeta Hsc Hwapp Hdur' Hown' Hbcw
   isplitr
   · iapply rnStepIfc_of_isNode γw (wp_Step γw.node) (wp_ReportUnreachable γw.node)
       (wp_ReportSnapshot γw.node) (by rw [Hwnode]; exact HtrC)
@@ -214,7 +222,7 @@ theorem raftNode_of_StartNode
   ihave #Hni : isRaftNodeIfc E γw (rnNodeIface γw) $$ []
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
-      (wp_ApplyConfChange γw.node)
+      (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'
@@ -243,7 +251,10 @@ theorem raftNode_of_StartNode
     $$ [Htrf Hlts Hreplay Hmu' Hdtok] with ⟨#Hrn, Hdone, #Hnodef, #Htrf⟩
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
-    · iunfold rnRestartOk; ileft; ipureintro; exact ⟨Hwa0, Hwt0, Hwc0, Hws0⟩
+    · iunfold rnRestartOk
+      isplitr
+      · ipureintro; rw [Hwk0, Hwnode]; exact Nat.le_max_left _ _
+      ileft; ipureintro; exact ⟨Hwa0, Hwt0, Hwc0, Hws0⟩
     simp only [Hrvcfg]
     iframe Hidri Hsti Htri Hmsi
     isplitr
@@ -309,12 +320,12 @@ theorem raftNode_of_RestartNode
     (wp_ApplyConfChange : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
       node.ApplyConfChange.spec (GF := GF) (hG := hG)) :
     NodeStartSpecR (GF := GF) := by
-  intro γr E b ss wal cl sd dq bv cv lok γs hw pv ctxs issued σ cs S m A₀ sdK sdO
+  intro γr E b ss wal cl sd dq bv cv lok γs hw pv ctxs issued σ cs S m A₀ k0 sdK sdO
   letI : MemStorReg GF := ⟨γr.reg⟩
   letI := srvStor (GF := GF) γr
   iintro %Φ Hpre HΦ
   iNamed Hpre
-  obtain ⟨Hcfg, Hhb, Hwal, Hfit, H0, Hsz, Hba, Hac, Hboot, Hhold, Hterm, Hcs, Hcsb, Hnsm⟩ := Hraft
+  obtain ⟨Hcfg, Hhb, Hwal, Hfit, H0, Hsz, Hba, Hac, Hboot, Hhold, Hterm, Hcs, Hcsb, Hnsm, Hk0b⟩ := Hraft
   have Hbc : σ.b ≤ σ.commit := Hhold.2.2.2.2.2.1
   -- (2026-11-24, d6 step 3; raft's option D) raft's configuration point, at or below the stored
   -- commit (`RestartNode.spec`'s): the backend's consistent index, or the stored commit if the WAL's
@@ -364,7 +375,7 @@ theorem raftNode_of_RestartNode
   wp_apply (wp_bnr E γr b ss wal cl sd dq bv cv lok γs [] hw pv [] ctxs
     (fun K => iprop(memStorInvT bv.storage' γs γr.cl K (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) ∗ memStorMeta bv.storage' γs σ.hs ∗
       memSnapNone γs (walSnapCS σ cs)))
-    (.restart σ cs S (min A₀.length σ.commit) (Membership.simple γr.cfg) A₀) sdK sdO none (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
+    (.restart σ cs S (min A₀.length σ.commit) (Membership.simple γr.cfg) A₀) k0 sdK sdO none (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
     $$ [Hb Hc Hrest Hval Hpeers HrS Hvac Hwrec]
     as %r Hpost
   · iframe #; iframe Hb Hc Hpeers
@@ -405,13 +416,13 @@ theorem raftNode_of_RestartNode
     iunfold confView; ileft
     iExactEq Hconf'; rfl
   icases Hpost with ⟨%n, %γw, %f, %st, %terms, %Hnames, #Hnode, Hrun, #Hpin, Hbpost, #Hidri, #Hsti, Hrd1, Hrd2,
-    #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, Hwapp, -, Hown, ⟨#Hminv, Hmeta, Hsnone⟩⟩
+    #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, #Hbcw, Hwapp, -, Hown, ⟨#Hminv, Hmeta, Hsnone⟩⟩
   iunfold rnBootOwn at Hown
   icases Hown with ⟨Hwview, Hwstop, -⟩
   simp only [rnBootPost, RNBoot.P]
   icases Hbpost with ⟨%l, #Hl, %Hll, Hdrv, Hncfg, #Hst0⟩
   simp only [RNBoot.a0, RNBoot.t0, RNBoot.commit0, RNBoot.snap0] at Hnames
-  obtain ⟨Hwnode, Hwid, Hwnl, Hwpre, Hwms, Hwγs, Hwwal, Hwsd, Hwsdo, Hwss, Hwa0, Hwt0, Hwc0, Hws0⟩ := Hnames
+  obtain ⟨Hwnode, Hwid, Hwnl, Hwpre, Hwms, Hwγs, Hwwal, Hwsd, Hwsdo, Hwss, Hwa0, Hwt0, Hwc0, Hws0, Hwk0⟩ := Hnames
   imod dghostVar_update n.installs pin default $$ HpinW with HpinW
   imod dghostVar_persist pin 1 n.installs $$ HpinW with #Hloc
   ihave #Hattach : srvAttachedMem bv.storage' γs γr.cl γw.key E.γr.cursor γw.nl γw.snap0 $$ []
@@ -471,9 +482,19 @@ theorem raftNode_of_RestartNode
     rw [hghost, Hwnode]
     exact ⟨Nat.min_le_left _ _, rfl,
       ⟨γr.cfg, rfl, fun _ h => h, fun _ h1 h2 => absurd h1 h2, H0, Hsz⟩⟩
+  -- (I-N; member-start lead 13) the view's membership row: the applied members' ids at `A₀` are the voters
+  imod srvMemIds_cfg_inv ⟨γr, [], W64 0⟩ k0 A₀ ⊤ (by simp) (by simpa using Hk0b) $$ [Hlinv HA0] with %HidsA
+  · iframe Hlinv HA0
+  simp only [List.nil_append] at HidsA
+  have hcfgvN : srvCfgOkN (W64 0) γw.node.boot γw.k0 (rnGhost γw (A₀.take σ.b))
+      ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ := by
+    rw [hghost, Hwnode, Hwk0]
+    refine ⟨Nat.min_le_left _ _, ?_⟩
+    show _ = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀)
+    rw [HidsA]
   ihave ⟨Hloop, Happly⟩ := rnToks_of_restart γw (A₀.take σ.b) σ.hs S
       ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ Hwpre hidx (by rw [Hwc0]; exact Nat.le_refl _)
-      (by simp [rnLogOf, Hwpre, Hws0, Nat.min_eq_left Hba]) hcfgv (by rw [Hwt0])
+      (by simp [rnLogOf, Hwpre, Hws0, Nat.min_eq_left Hba]) hcfgv hcfgvN (by rw [Hwt0])
     $$ [Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0 Hwview]
   · rw [Hsrv, Hwnode, Hwnl, Hwms, Hwγs]
     ihave Hwview' : rnWalViewK γw.walK ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none) $$ [Hwview]
@@ -484,7 +505,7 @@ theorem raftNode_of_RestartNode
   iexists γw, rv
   isplitr
   · ipureintro
-    refine ⟨Hwnode, Hwid, Hwpre, Hwms, Hwγs, Hwwal, Hwsd, Hwsdo, Hwss, Hwa0, Hwt0, Hwc0, Hws0, Hrvlg, ?_, ?_, ?_, ?_⟩ <;>
+    refine ⟨Hwnode, Hwid, Hwpre, Hwms, Hwγs, Hwwal, Hwsd, Hwsdo, Hwss, Hwa0, Hwt0, Hwc0, Hws0, Hwk0, Hrvlg, ?_, ?_, ?_, ?_⟩ <;>
       rw [Hrvcfg]
     all_goals first | rfl | simp only [rnNodeIface, Hwnl]
   ihave #Hsti' : isWalStorage rv.raftNodeConfig'.storage' γw.wal.h γw.ss $$ []
@@ -495,7 +516,7 @@ theorem raftNode_of_RestartNode
   · rw [Hrvcfg]; iexact Hrd2
   ihave #Hdur' : rnDurInvK γw.node γw.id γw.walK γw.wal.h $$ []
   · rw [Hwnode, Hwid, Hwwal]; iexact Hdur
-  iframe Hsti' Hrd1' Hrd2' Hr Hmu Hloop Happly Hb Hpeers Hattach Hmeta Hsnone Hsc Hwstop Hwapp Hdur'
+  iframe Hsti' Hrd1' Hrd2' Hr Hmu Hloop Happly Hb Hpeers Hattach Hmeta Hsnone Hsc Hwstop Hwapp Hdur' Hbcw
   isplitr
   · iapply rnStepIfc_of_isNode γw (wp_Step γw.node) (wp_ReportUnreachable γw.node)
       (wp_ReportSnapshot γw.node) (by rw [Hwnode]; exact HtrC)
@@ -509,7 +530,7 @@ theorem raftNode_of_RestartNode
   ihave #Hni : isRaftNodeIfc E γw (rnNodeIface γw) $$ []
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
-      (wp_ApplyConfChange γw.node)
+      (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv' : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'
@@ -541,7 +562,10 @@ theorem raftNode_of_RestartNode
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
     · -- the restart data: the restart disjunct
-      iunfold rnRestartOk; iright
+      iunfold rnRestartOk
+      isplitr
+      · ipureintro; rw [Hwk0, Hwnode, Hwa0]; simpa using Hk0b
+      iright
       isplitr
       · ipureintro; rw [Hwpre, Hws0, Hwa0, Hwc0]; exact ⟨rfl, Hba, Hac, by rw [Hwnode]; exact Hnsm⟩
       isplitr

@@ -16,6 +16,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleShared
 public import GooseLang.Ext.Fs.FilteredSem
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 
 @[expose] public section
 
@@ -112,7 +113,9 @@ when `Sio` misses an inode, and then the caller holds the whole share: an I/O fa
 flush, the fdatasync, a `Seek` or the cut): the update has committed (`Q d`); the handle is lost (its
 encoder may have written part of a frame; a write after a failed one would break the per-byte crash
 invariant, plan §3), and with it the purge right and the lock token. `walMustSync`/`walSyncedLb` assume
-`unsafeNoSync` false (the handle says so). -/
+`unsafeNoSync` false (the handle says so). The update is crash-aware (2026-12-12, v6 §2.2, `notes/specs-only/ledger.md`):
+built given the generation's `notCrashed`, which its commit gives back, so that a client whose state rests on a
+crash-aware invariant can open it inside; a plain update gives one (`WAL.Save.au_nc`). -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp) (hp : Loc)
     (hs : HardStateM) (sl : GoSlice) (esL : List Loc) (es : List EntryM) (sized : Bool)
@@ -121,9 +124,10 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.spec (P : WalPbIn GF) (Mr 
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗ ⌜walCov Sio ∨ q = 1⌝ ∗
       P.hsIn hp hs ∗ sl ↦*□ esL ∗ walEntsIn P esL es ∗ ⌜∀ e ∈ es, uint.nat e.Index' < 2 ^ 64 - 1⌝ ∗
       ⌜∀ e ∈ es, (Mr.encEntry e).length < 2 ^ 40⌝ ∗
-      (⌜saveBatchBytes Mr es ≤ maxSaveBatch⌝ -∗
+      (⌜saveBatchBytes Mr es ≤ maxSaveBatch⌝ -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-          <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [(WalOpG.save hs es).toRaw] }, COMM Q d }>) }}
+          <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [(WalOpG.save hs es).toRaw] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Save")) (Val #hp)) (Val #sl))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗
@@ -131,6 +135,21 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.spec (P : WalPbIn GF) (Mr 
           (⌜walMustSync (d.H.map WalOpG.toM) hs es⌝ -∗ WalFs.walSyncedLb dir γ.inc (d.H.length + 1))) ∨
       (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d) ∨
       (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < saveBatchBytes Mr es⌝ ∗ walOpenWS Sio P Mr w dir γ q) }}
+
+open Iris.ProofMode in
+/-- **A plain update is `WAL.Save.spec`'s crash-aware one** (`au_frameComm` at `R := notCrashed`, as
+`wal.Exist.au_nc`): what a plain client passes (2026-12-12, v6 §2.2, `notes/specs-only/ledger.md`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.au_nc (dir : GoString) (i : Nat) (sized : Bool)
+    (o : WalOpG WalEnt) (Q : WalDur → IProp GF) :
+    (AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir i { d with H := d.H ++ [o] }, COMM Q d }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir i { d with H := d.H ++ [o] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) := by
+  iintro Hau
+  iapply au_frameComm
+  iexact Hau
 
 end spec
 

@@ -115,7 +115,7 @@ theorem facadeI_alloc (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (
     ∀ (L : GooseLocalGS etcdDistGF) (w : Robust.WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L w -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L dd ={E}=∗
+        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L w dd ={E}=∗
         ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗
           ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walProbeU γw ∗
           ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walInvU γw ∗

@@ -163,8 +163,10 @@ theorem walHandleIn_append (P : WalPbIn GF) (Mr : WalMarshal) (R : Roots) (jr : 
     (tm : Fs.OsMeta → List Fs.ByteG → Prop := TailMeta) (htm : ∀ m bs, tm m bs → NoRzW m) :
     ⊢ walAreaOk walCodec Mr R jr r -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       walHandleIn (W := W) P Mr w dir h tm -∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir i { d with H := d.H ++ [o] }, COMM Q d }>) -∗ ⧖ (h.H.length + 1) -∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+          <{ walDiskAtI (W := W) dir i { d with H := d.H ++ [o] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) -∗ ⧖ (h.H.length + 1) -∗
       |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
         walHandleIn (W := W) P Mr w dir { h with H := h.H ++ [o], rest := (opDs Mr (wop h.H o)).length } tm ∗
         walLenLb (W := W) w dir i (h.H.length + 1) ∗ (∃ d : WalDur, Q d ∗ ⌜d.H = h.H⌝) ∗
@@ -200,9 +202,8 @@ theorem walHandleIn_append (P : WalPbIn GF) (Mr : WalMarshal) (R : Roots) (jr : 
   imod walTail_append walCodec Mr R jr r w dir h.inc h.γ
     ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG) o sized Q hfit' hox
     h.ino m rfl rfl (htm m bs hm.2.1)
-    $$ Hinv Hnc Hk [Hv] Hw Hm [Hau] Hst with ⟨Hnc, Hk, Hv, Hw, Hlb, HQ, %hcp, Hm⟩
+    $$ Hinv Hnc Hk [Hv] Hw Hm Hau Hst with ⟨Hnc, Hk, Hv, Hw, Hlb, HQ, %hcp, Hm⟩
   · unfold tailVar; iexact Hv
-  · iapply au_frameComm; iexact Hau
   have hc : ∀ b ∈ h.cuts, b ≤ h.H.length := fun b hb => by
     simpa using walCutPos_le (hcp.1 b hb)
   have eh : ({ h with H := h.H ++ [o], rest := (opDs Mr (wop h.H o)).length } : WalHS) =

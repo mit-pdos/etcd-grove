@@ -330,13 +330,14 @@ theorem raftProtoX_of_durAt {cl : Cluster} {id : w64} {S : RaftState} {σ : Stor
 records' validity), or the stop's take. -/
 theorem rnDurK_crash_raftDurAt (hlaw : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
     (h : WalH GF) (E : CoPset) (Φ : WalHist → StorContents → IProp GF)
-    (hE : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    (hE : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN)
+    (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN) :
     letI := srvStor (GF := GF) γn;
     ⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
       nodeCrashTok γn.cl id νk.x -∗
       (∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗
-        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
+        ⌜n = 0 → snapLone Hs⌝ -∗ walBcK νk.bc Hs -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
@@ -347,7 +348,7 @@ theorem rnDurK_crash_raftDurAt (hlaw : rnDurK_crash.law (GF := GF)) (γn : SrvRa
       rnTakenK νk := by
   letI := srvStor (GF := GF) γn
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
-  imod hlaw γn id νk h E Φ hE hE2 $$ Hinv Hcl Hlc Hcr Htk Hct Hwal with
+  imod hlaw γn id νk h E Φ hE hE2 hE3 $$ Hinv Hcl Hlc Hcr Htk Hct Hwal with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, Hsd, Hdv, #Hl⟩ | Ht)
   · imodintro
     ileft

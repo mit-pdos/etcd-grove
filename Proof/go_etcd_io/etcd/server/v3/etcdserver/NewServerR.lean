@@ -369,9 +369,11 @@ theorem NewServer.wp_proofRG
   icases HclG with ⟨#HisC, -, -, -, -, -, -, -, %HbLenG, -⟩
   have HbLen' : γ.cl.bootLen = γ.boot.length := HbLenG
   have Hbp' : 0 < γ.cl.bootLen := by have h := Hbp; rw [HρRaft] at h; exact h
-  imod raftState_logView γ.cl _ S _ $$ [HisC HrS] with ⟨HrS, %fp, %Hfp, -, -⟩
+  imod raftState_logView γ.cl _ S _ $$ [HisC HrS] with ⟨HrS, %fp, %Hfp, -, #HcLogS⟩
   · iframe HisC HrS
   have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
+  -- (I-W; ledger 5fcb33bfa0e, option (b)) the records' read committed where raft's durable state is
+  have HrcS : ReadCmt σ (strip ((fp ++ S.ents).take (uint.nat S.commit))) := ReadCmt.of_holds Hsw.1 Hfp.1 Hfp.2.2
   clear Hfp
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
@@ -759,27 +761,34 @@ theorem NewServer.wp_proofRG
   · rw [Hrid]; iexact Hvac
   ihave HrS : raftState γ.cl cv.ID' S $$ [HrS]
   · rw [Hrid]; iexact HrS
-  ihave Hwrec : rnRestartWal γ.cl (γ.snapLoc cv.ID') hw σ $$ [Hwrec]
-  · rw [Hrid]; iexact Hwrec
+  -- (I-W; ledger 5fcb33bfa0e, option (b)) the handover from the files' history: the share and the abstract state
+  -- allocated, the reads from the history's end committed (its only read, raft's durable state's)
+  icases Hwrec with ⟨%Hs', Hwh, #Hwsy, %Hwp, #Hwdg⟩
+  ihave #Hwdur0 := walSnapDurTriv_of_read (GF := GF) Hwp.2.1
+  imod (rnRestartWal_allocRK ⊤ γ.cl (γ.snapLoc id) hw hw.md (fun _ => iprop(True)) σ Hs' _ Hwp HrcS)
+    $$ Hwh Hwsy Hwdg HcLogS Hwdur0 with ⟨%γhs, %γab, Hwrec, #Hwacc⟩
+  ihave Hwrec : (∃ (γhs γab : GName) (mdw : Robust.WalMeta) (k : Nat),
+      rnRestartWal γ.cl (γ.snapLoc cv.ID') hw γhs (walAbsPartK γab mdw) (fun _ => iprop(True)) σ k ∗
+      walHistAccK hw γhs (walAbsPartK γab mdw) γ.cl (fun _ => iprop(True)) k) $$ [Hwrec]
+  · rw [Hrid]; iexists γhs, γab, hw.md, Hs'.length; iframe Hwrec Hwacc
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
   ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
   · iintro !> %j -; itrivial
   -- and the records' snapshot durable at it
-  icases rnRestartWal_snapDurTriv γ.cl _ hw σ $$ Hwrec with ⟨Hwrec, #Hwdur0⟩
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
-      σ cs S mb A (fun _ => iprop(True)) (fun _ => iprop(True)))
+      σ cs S mb A γ.boot.length (fun _ => iprop(True)) (fun _ => iprop(True)))
     $$ [Hbv Hc Hrest Hpeers Hvac HrS Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp⟩
+      Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwstop, Hwapp⟩
   · iframe Hbv Hc Hrest Hpeers Hvac HrS Hwrec
     iframe #
     ipureintro
     exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm⟩, Hγsz, Hwvok⟩
+      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm, Nat.le_max_left _ _⟩, Hγsz, Hwvok⟩
   clear Hrcfg
   (try wp_auto)
   -- the configuration, field by field from here on
@@ -1624,7 +1633,7 @@ theorem NewServer.wp_proofRG
   wp_apply h37 as -
   · iframe Hcid
   (try wp_auto)
-  obtain ⟨Hrn1, Hrn5, Hrn6, Hrn7, Hrn8, Hrnν, Hrnsd, Hrnsdo, Hrnss, Hrna0, Hrnt0, Hrnc0, Hrns0, Hrn10, Hrn11, Hrn12, Hrn13,
+  obtain ⟨Hrn1, Hrn5, Hrn6, Hrn7, Hrn8, Hrnν, Hrnsd, Hrnsdo, Hrnss, Hrna0, Hrnt0, Hrnc0, Hrns0, Hrnk0, Hrn10, Hrn11, Hrn12, Hrn13,
     Hrn14⟩ := Hrnames
   -- (2026-10-27) the cluster's kind, at the wrapper's names
   ihave #Hkind : srvClusterOk γrn.srv $$ []
@@ -1667,14 +1676,14 @@ theorem NewServer.wp_proofRG
       first | exact Hsteq.symm | exact Hsteq.2.symm
     rw [Hsteq']
     iframe Hrd2 Hsws
-    iframe Hwapp Hdur
+    iframe Hwapp Hdur Hbcw
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
     ipureintro; exact Hrnsdo
   ihave Hwtl : rnWalTokL γrn (srvRAddr s) $$ [Hwtl Hwstop Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokL
-    iframe Hwtl
+    iframe Hwtl Hbcw
     iframe Hwstop
     iunfold rnFixed at Hfix
     iNamed Hfix
@@ -2213,8 +2222,15 @@ theorem NewServer.wp_proofRG
   -- `|A.take σ.b| = σ.b`, the base's term (`restart_snapOnceR`, `restart_lastTerm`)
   ihave %HlastT := restart_lastTerm γ A σ (by omega) (walReadFacts_F3 σ Hwrf) $$ [HA0 Hcert]
   · iframe HA0 Hcert
+  -- (I-N; member-start lead 15) the applied members at `A` are the voters (`k0` the boot log's length; step D
+  -- feeds `restart_snapOnceR` from `bootConfRows_of_image` instead)
+  imod srvMemIds_cfg_inv ⟨γ, [], W64 0⟩ γrn.k0 A ⊤ (by simp) (by rw [Hrnk0]; exact Nat.le_max_left _ _)
+    $$ [Hsrl0 HA0] with %HidsR
+  · iframe Hsrl0; first | iexact HA0 | (rw [← HρRaft]; iexact HA0)
+  simp only [List.nil_append] at HidsR
   ihave ⟨%msR, #HmsR, HsnapR⟩ := restart_snapOnceR h85 _ γrn (srvRAddr s) bv.storage' γs σ cs
-      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; exact Hcsv) (by rw [HρRaft]; exact Hcfg20)
+      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcsv)
+      (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcfg20)
       $$ Hpkg Hrn [] Hmsnone [Hcursor]
   · rw [Hrn1]; iExactEq Hminv; rfl
   · iExactEq Hcursor; rfl
@@ -2382,7 +2398,8 @@ theorem NewServer.wp_proofRG
       isplitr
       · ipureintro
         refine ⟨trivial, Hdisk.1, Hmmap, Hbuq, ?_, Hdirps.1, Hdisk.2, HbP,
-          Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, by rw [HρRaft], by omega, Hddl⟩
+          Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, by rw [HρRaft], by omega, Hddl,
+          Hbco.2.2.2.2.2.2.1⟩
         rw [HρRaft, Hid]; exact Hsloc
       isplitr
       · iExactEq Hsdir
@@ -3338,7 +3355,8 @@ theorem NewServer.wp_proofRG
         rw [Hrvs, GMap.elem_of_list_to_set] at hf
         exact (Hdirps.1 f).2 hf
       ipureintro
-      refine ⟨⟨fun f hf hne => ?_, ?_⟩, ?_⟩
+      -- (2026-12-12, member-start lead 10) the cover over the members, from the voters' (members ⊆ voters)
+      refine ⟨srvPeersCover_and_of_cfg _ _ _ _ _ _ (fun f hf hne => ?_) ?_, ?_⟩
       · apply Hcov f _ (by rw [Hid] at hne; exact hne)
         rw [netRh_member, Hγn.2]
         rw [hργ] at hf

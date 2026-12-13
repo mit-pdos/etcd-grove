@@ -6,7 +6,7 @@ definition (import tiers). It is `NewServer.specRAt` (`NewServerRAt.lean`) with 
 seams `K : RestartSeam` (`NewServerRestartCoreDefs.lean`; I-R, I-W, I-B, I-S, I-CU): `bootstrap`'s contract
 `bootContractRC`, the seam's `Pb`, and the law `restartFactsLaw` that makes raft's restart input, raft's state's facts,
 the snapshot directory and the stop's directory row of `bootstrap`'s extra post; its post is `specRAt`'s at the
-crash-aware start mode `K.mode` (`srvBuiltRCL (some K.mode)` with the loop's WAL share in keep mode,
+crash-aware start mode at the server and raft's restart commit `K.modeAt srv γrn.commit0` (`srvBuiltRCL (some …)` with the loop's WAL share in keep mode,
 `srvStop.keepL … K.RD`), with raft's restart's extra output `K.Qo`, the stop's WAL token and the rest `K.Qs`. After
 d4-hsc P-NSR's `NewServer.specRLent` (branch `d4-hsc-nsr/2026-12-11`), without its lend. Piece 6 realizes `ImgR.BuiltR`
 as this post's rows.
@@ -192,8 +192,8 @@ abbrev NewServer.specRCore : Prop :=
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m false →
   bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
   N + 7 + bootWB ≤ backend.wbInit →
-  -- the snapshot install's ticket monotone in the applied index (`srvSnapOwnL_mono`, the crash-aware `Start`'s)
-  SrvLent.TkMono K.mode →
+  -- (ledger 2026-12-12 (a) change 1) the facts law's ticket bound to the server once it is allocated
+  RestartSeam.bind.law K cfg.DataDir' →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
       "Hγa" ∷ srvAuthNamesFresh γa ∗
@@ -238,7 +238,7 @@ abbrev NewServer.specRCore : Prop :=
           (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF) (k0 : Nat),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
             mvcc.api.mvccLeases E.γ = γl ∧
-            γrn.wal.h = h ∧
+            γrn.wal.h = h ∧ γrn.id = id ∧
             -- (k0, ledger `c365634be0`, I-R) the recovered members: the boot prefix applied at the image's index
             k0 = min (uint.nat γA.m0.1) γ.boot.length⌝ ∗
           -- raft's restart's extra output, the stop's WAL token, and what the facts law left
@@ -246,7 +246,7 @@ abbrev NewServer.specRCore : Prop :=
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part at the crash-aware start mode, the loop's WAL share in keep mode
-          srvBuiltRCL (some K.mode) (.on γa) srv γA ci TM E ρ ρ.rd k0
+          srvBuiltRCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv)) ∗

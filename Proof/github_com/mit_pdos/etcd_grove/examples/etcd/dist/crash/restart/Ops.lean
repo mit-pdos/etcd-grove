@@ -38,6 +38,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvRowsFromImage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFinalizeR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaRT0
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
@@ -57,6 +59,12 @@ namespace Skel
 
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
+/-- **The restart WAL store's namespace** (I-W: the WAL keep at a restart is the store invariant here, raftcrash's
+`storeInvR`): the mask the restart laws `walR.toC.law`, `walR.rows.law` and `imgRestart.law` may open (ledger
+`7a924ef013f`, S4's restart half). Same name and value as raftcrash-real's `WalKeepR.walStoreRN`, which drops its copy
+at the merge. -/
+abbrev walStoreRN : Namespace := nroot .@ "etcdWalStoreR"
+
 section ifaces
 
 /-- **The open WAL's families at a restart** (I-W, I-R, I-S, I-CU; raftcrash's to realize, over the WAL keep's
@@ -73,8 +81,8 @@ representation `WalU`):
   in the keep until `RestartNode`'s handover takes it, coordinator 2026-12-11 on C12);
 * `readR γw w hp esl mp`: the **read-back** at `w` (`ReadAll`'s hard state at `hp`, entries in `esl`, the metadata
   record at `mp`): what `bootstrapWALFromSnapshot` stores in the `bootstrappedWAL` record (`bootstrap.go:696-705`);
-* `WOh γw w`: the open WAL **handed off** to `serverstorage.NewStorage` (`bootstrap.go` `bootstrapStorage`, `:231`; the
-  raft node's storage, `newRaftNode`), what `codeR_restart.law` takes. -/
+* `WOh γw w h σ Hs i`: the open WAL **handed off** to `serverstorage.NewStorage` (`bootstrap.go` `bootstrapStorage`, `:231`; the
+  raft node's storage, `newRaftNode`), at the handle, read, history and applied index returned by catch-up. -/
 structure RestartWI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
   sdAt : GName → GName → GName → IProp GF
   sdAt_persistent : ∀ γw γd γf, Persistent (sdAt γw γd γf)
@@ -82,7 +90,7 @@ structure RestartWI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   recR_persistent : ∀ γw p i t, Persistent (recR γw p i t)
   WO : GName → Loc → w64 × w64 → IProp GF
   readR : GName → Loc → Loc → GoSlice → Loc → IProp GF
-  WOh : GName → Loc → IProp GF
+  WOh : GName → Loc → WalH GF → StorContents → WalHist → w64 → IProp GF
   /-- (I-W; G1's amendment, ledger `d78495886e`/`3e233edf7e`) **the WAL's valid snapshot pairs are exactly `l`**, the
   `ValidSnapshotEntries` slice's records' `(GetIndex, GetTerm)` in slice order (raftcrash: pure in content, `l =
   walValidSnaps B.Hs 0` at the realization's fixed history). -/
@@ -244,12 +252,6 @@ abbrev walR.close.spec (W : RestartWI GF) : Prop :=
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; True }}
 
-/-- **The open WAL's hand-off** (I-W, I-R; `bootstrapStorage`, `bootstrap.go:231-240`, then `newRaftNode`'s storage):
-the walk's open WAL becomes the form `codeR_restart.law` takes. A ghost step (no Go call: the record's field moves);
-raftcrash's text may refine it. -/
-abbrev walR.handover.law (W : RestartWI GF) : Prop :=
-  ∀ (γw : GName) (w : Loc) (p : w64 × w64), ⊢ W.WO γw w p -∗ W.WOh γw w
-
 /-- **C12, `bwal.catchUpWithBackend(cfg, be)` at a restart** (I-CU, I-W, I-R; walcu's provisional text, 2026-12-11,
 via the coordinator; walcu `6943b2ee1c` proves its pieces; `bootstrap.go:782-839`): on the open WAL `WO γw v.w' w S`
 (walcu's form: the WAL's abstract state `w` and raft's restart state `S`, which stays in it and moves at `RestartNode`
@@ -286,7 +288,10 @@ the coordinator): the families, fixed by the store's names `γd γf` before `boo
 post is at and that the member's seam `KS L γw γd γf` is built from:
 * `Qd γd γf i Dn`: the open data store's rows after `bootstrapBackend`, beyond `bootOkRK`'s, at the backend file's
   inode `i` and the data `Dn` now open (what the seam's `Qb` carries; I-B);
-* `RD`, `Tk`, `Mem`, `Rm`: the crash-aware start mode's rows (`SrvLent`) at the names (I-B, I-S);
+* `RD`, `Tk`, `Mem`, `Rm`: the crash-aware start mode's rows (`SrvLent`) at the names (I-B, I-S), `Tk` the ticket as
+  the facts law hands it (before `NewServer` allocates the server);
+* `TkS`: the mode's ticket at the server `s` and raft's restart commit `c0` (ledger 2026-12-12 (a) change 1: the mode
+  indexed by `(s, c0)`, `RestartSeam.modeAt`; I-B, I-S);
 * `dFacts`: the store's part of `restartFactsLaw` (I-S): from `Qd`, code's share of the backend path at `J`, the
   install ticket at `(i, J)` and the applied index, the start mode's directory row and the snapshot directory's
   invariant at the removal facts. -/
@@ -294,8 +299,34 @@ structure RestartDM [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   Qd : GName → GName → Fs.Ino → backend.Data → IProp GF
   RD : GName → GName → IProp GF
   Tk : GName → GName → Fs.Ino → Fs.Ino → w64 → IProp GF
+  TkS : GName → GName → Loc → Nat → Fs.Ino → Fs.Ino → w64 → IProp GF
   Mem : GName → GName → Loc → ReadNames → w64 → Nat → Prop
   Rm : GName → GName → w64 → IProp GF
+
+/-- **The backend constructor's post with idle tracked-bucket ownership (`rbOwnIn`) preserved** (I-B, I-CU, W68):
+exact twin of `bootBackendNewM` keeping `rbOwnIn` (which `NewAlloc.lean:840` allocates as `rbPartF ... (fun _ => false)`)
+before weakening to `rbOwn`, so `catchUpWithBackend`'s `buildConfStateFromV3store` can read the idle `members` /
+`members_removed` buckets with a single borrowed reader slot (before `cluster.Finalize`).
+`bootBackendNewIn_to_M` converts it to `bootBackendNewM` via `bootNewPostIn_newPostK`. -/
+def bootBackendNewIn (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg ∗
+    backend.rbClaimToks d.γB d.P membership.memberBkts ∗
+    dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D))
+
+/-- Converting `bootBackendNewIn` to `bootBackendNewM` (1-line wrapper around `bootNewPostIn_newPostK`). -/
+theorem bootBackendNewIn_to_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    bootBackendNewIn (GF := GF) cl N γA d D tg Ir Q ⊢ bootBackendNewM cl N γA d D tg Ir Q := by
+  unfold bootBackendNewIn
+  iintro ⟨Hn, Hcm, Hck⟩
+  iunfold bootBackendNewM
+  iframe Hck
+  iapply bootNewPostIn_newPostK
+  iframe Hn Hcm
 
 /-- **D1, `bootstrapBackend(cfg, true)` at an image, as one call** (I-B, I-S, I-W, I-CU; DRAFT for kveq; re-cut of
 `RestartHyps` 2026-12-11, approved by the coordinator: the twin of M1's `dataU.bootstrapBackend.spec`; replaces the
@@ -309,14 +340,13 @@ only what `bootstrapBackend` reads: the backend's inode `i`, its data `Dn` (the 
 it at the newest valid record's index), the provenance `r`, the snapshot argument's pair.
 
 Post on success: the WAL handle back; the record `bk` (`specRestartAtM`'s rows `bootBackendRowsRX` with the path row
-at the crash tag `some i` already taken by the store's path law, and `bootBackendNewM`); the snapshot argument `so`
-that `walR.open.spec` takes (zero, or a valid record's pair with its `recR`); the image's certificate `dbCert` and
-the data store's record `SD` at its index; the open backend `BR`/`MR` that C12 takes; the image facts
+at the crash tag `some i` already taken by the store's path law, and `bootBackendNewIn`); the snapshot argument `so`
+that `walR.open.spec` takes (zero, or a valid record's pair with its `recR`); the image's certificate `dbCert`,
+the data store's record `SD` at its index, and `bootMetaAtRT0`; the image facts
 `bootContractRC` states at the stopped incarnation's names `ρo` (pinned, `kvPin`, in the pre), with `imageRestAtOn`
 and the membership row `confRowW`; and the store's rows `DM.Qd γd γf i Dn`. (kveq's settled text, 2026-12-11: no
 `bootLen ≤ metaIdx Dn`, false of a backend committed inside the bootstrap batch.) On an error: an exit arm (`Panic`s are `AngelicExit`). -/
 abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
-    (BR MR : GName → GoInterface → backend.Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) : Prop :=
   -- (2026-12-12, audit #92 7653374664 (3)) at the walk's cluster names `γ` (`RestartHyps`'), not under the `∀`
   ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
@@ -340,10 +370,12 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
           backend.wbTok d.γB ∗
           bootBackendRowsRX cfg bk γA cil d γ.cl
             (∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) (Lk := Lk) ∗
-          bootBackendNewM γ.cl N γA d Dn (some i) (Ir := Ir) ∗
-          -- the certificate, the store's record at the index, C12's inputs
+          bootBackendNewIn γ.cl N γA d Dn (some i) (Ir := Ir) ∗
+          -- the certificate, the store's record at the index, and the pre-`SetRaftTerm` meta-read observation
+          -- (W68 2026-12-12: `realBRAt` is borrowed from `bootBackendRowsRX ∗ bootBackendNewIn` inside
+          -- `walFromSnapR_wp` and returned intact, never duplicated beside `bootBackendNewIn`'s `bOpen 1`)
           □ RestartTmp.dbCert γ r Dn ∗ □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
-          BR γd bk.be' Dn ∗ MR γd bk.be' Dn ∗
+          bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗
           -- the image facts `bootContractRC` states, at the open index and the stopped incarnation's names (kveq's
           -- settled text, 2026-12-11: `imageRestAtOn` in place of `imageRestAt`; the membership as the data stores it,
           -- `confRowW`: matching, one conf change ahead, or inside the boot prefix)
@@ -369,6 +401,55 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
           (∃ mb : Membership, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
           DM.Qd γd γf i Dn) }}
 
+/-- **Which directory a restart's `TouchDirAll` probes** (I-F): the data directory (`bootstrap.go:63`) or the member
+directory (`:67`, `cfg.MemberDir()`). -/
+inductive DataDirSel
+  | data
+  | member
+
+/-- The selected directory's path under the data directory `dd`. -/
+def DataDirSel.path (dd : GoString) : DataDirSel → GoString
+  | .data => dd
+  | .member => path.joinModel [dd, go!"member"]
+
+/-- **`TouchDirAll(cfg.Logger, d)` of the data or member directory at a restart, as a data-store call** (I-F, I-B;
+ledger 2026-12-12 "the data store's directory operations at a restart", Data/K1 lead 17; codex-1 #92 7662908908):
+`bootstrap.go:63-68`. The data and member directories, their probe names `.touch` included, are the data store's
+(the born store's `rest` arm), so the call is served by the store from its invariant, not by claims lent to the
+walk. From the code's data handle: the handle back, and an error (printable, for the walk's `%w`) or `nil`. -/
+abbrev dataR.touchDir.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd γf : GName) (s : DataDirSel),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+      R.CodeD hG.goose_localGS γd γf }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+      (Val #(s.path cfg.DataDir')))
+  {{ (err : GoInterface), RET #err; R.CodeD hG.goose_localGS γd γf ∗
+      ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }}
+
+/-- **`bootstrapSnapshot(cfg)` at a restart, as a data-store call** (I-S, I-F; ledger 2026-12-12 "the data store's
+directory operations at a restart", Data/K1 lead 17): `bootstrap.go:214-257` (`TouchDirAll(cfg.SnapDir())`, the
+three `RemoveMatchFile`s, `snap.New`). The snapshot directory is the data store's (raw in its arms until `run`), so
+the call is served by the store. From the code's data handle: the snapshotter of the snapshot directory and the
+handle back. (The snapshot directory's invariant is D1's post's, `DM.Qd`, from the `run` arm's handle.) -/
+abbrev dataR.bootstrapSnapshot.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd γf : GName),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      R.CodeD hG.goose_localGS γd γf }}
+    (App (Val (@! bootstrapSnapshot)) (Val #cfg))
+  {{ (ss : Loc), RET #ss; snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ R.CodeD hG.goose_localGS γd γf }}
+
+/-- **`IsDirWriteable(cfg.MemberDir())` after the open, as a data-store call** (I-F, I-B; ledger 2026-12-12 "the
+data store's directory operations at a restart", Data/K1 lead 17; codex-1 #92 7662916439): `bootstrapClusterWithWAL`
+(`bootstrap.go:90`) probes the member directory, whose `.touch` is the data store's. From the open store's rows
+`DM.Qd` (D1's post): `fmtErrorOkOrNil err` and the rows back on every outcome (an error leaves a probe file, which the
+store admits). -/
+abbrev dataR.memberWritable.spec (DM : RestartDM GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd γf : GName) (i : Fs.Ino) (D : backend.Data),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ DM.Qd γd γf i D }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable))
+      (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ DM.Qd γd γf i D }}
+
 /-- **The bootstrapped WAL record's read rows** (I-W, I-R): what `bootstrap`'s cluster, storage and raft steps read of
 the record `v` after the catch-up, at the records `σ` and the WAL's member and cluster ids: the snapshot argument at
 `σ`'s base pair (owned: `bootstrap` sets its `ConfState`), the metadata (read-only), the hard state and the entries
@@ -390,12 +471,16 @@ the metadata read-only at the member's id beside it (the function's log line rea
 catch-up, which may replace the record's), and the keep's tie of raft's restart state to the WAL's last read
 (`wal.crashImageR`, C12's pre; ledger `b366ee4bed`) and the last read's certificate at the data store's names
 (`walReadOk`, G2, ledger `ff60a98f1c`), and the read's base at most the open's snapshot index (G1's amendment,
-`a7af6c2420`). A ghost step. -/
+`a7af6c2420`). The certificates are at the data store's names the keep is tied to (`W.sdAt γw γd γf`, ledger
+`0365d995619`, S1: at untied names the law is false from a positive snapshot). A ghost step at any mask holding the WAL
+store's invariant (ledger `7a924ef013f`, S4). -/
 abbrev walR.toC.law (R : ImgR GF) (W : RestartWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) : Prop :=
-  ∀ (γw γd γf : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC),
-    W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp ∗ snapOptCC sp (DFrac.own 1) so ⊢ |==>
+  ∀ (E : CoPset) (γw γd γf : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC),
+    (↑walStoreRN : CoPset) ⊆ E →
+    W.sdAt γw γd γf ∗ W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp ∗
+      snapOptCC sp (DFrac.own 1) so ⊢ |={E}=>
       ∃ (wa : Robust.WalAbs) (S : RaftState) (cid : w64),
         WOc γw (bootstrappedWAL.mk cfg.Logger' true w hp esl sp mp) wa S ∗ mp ↦□ snapshotMetadata.mk id cid ∗
         □ wal.crashImageR cl S (walLastRead wa) ∗
@@ -408,7 +493,8 @@ by the coordinator; corrected 2026-12-11 by the coordinator and raftcrash): from
 fact, in C12's post), an open WAL `h` at the record's handle with `wal.restartOkL` at the member's id and some cluster
 id, the area's share, the record's read rows `walRecRows`, the read's facts and the hand-off form `WOh` (which keeps
 raft's state for `codeR_restart.law`). Every use of the keep's contents is here, so that the `raftOpen`→`walOpen`
-merge (E) stays inside this law. A ghost step (no Go call).
+merge (E) stays inside this law. A ghost step (no Go call) at any mask holding the WAL store's invariant (ledger
+`7a924ef013f`, S4).
 
 The read's facts: `walReadFacts σ`, a zero base term at base 0, a positive term past index 0, and what `CU w i` gives, the backend index within the
 records' base and commit. **Not** here (coordinator 2026-12-11): `bootLen ≤ σ.commit` is false of a WAL holding only a
@@ -418,16 +504,16 @@ walk's one premise `hBootLen`. `i = 0 ∨ σ.hs.Term' ≠ 0` is the keep's (raft
 abbrev walR.rows.law (W : RestartWI GF) (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (CU : Robust.WalAbs → w64 → Prop) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (cl : Cluster) :
     Prop :=
-  ∀ (γw : GName) (v : bootstrappedWAL) (w : Robust.WalAbs) (S : RaftState) (i : w64),
-    CU w i →
-    WOc γw v w S ⊢ |==> ∃ (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
+  ∀ (E : CoPset) (γw : GName) (v : bootstrappedWAL) (w : Robust.WalAbs) (S : RaftState) (i : w64),
+    (↑walStoreRN : CoPset) ⊆ E → CU w i →
+    WOc γw v w S ⊢ |={E}=> ∃ (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
       wal.restartOkL cfg id cid v.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗ walRecRows id cid σ v ∗
       ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧
         (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
         -- (ledger `cd060c2ad5`, I-W) the read's hard state commits the boot log (`Bootstrap` commits it; the first
         -- `Ready` saves `Commit = bootLen` with the boot entries in one `Save`)
         cl.bootLen ≤ σ.commit⌝ ∗
-      W.WOh γw v.w'
+      W.WOh γw v.w' h σ Hs i
 
 /-! C12's handle laws (`CatchUpWI`, walcu's text of 2026-12-12; ledger `b366ee4bed`): the open WAL `WOc` split into
 the handle `WOw` and the record's rows at the WAL's last read, and the seven calls `catchUpWithBackend` makes on it. -/
@@ -479,10 +565,10 @@ and raft's commit certificate at the saved raft term, (a) raft's commit is below
 abbrev cu.raftView.law (C : CatchUpWI GF) (cl : Cluster) : Prop :=
   ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (l : List LogEntry)
     (ci : Nat) (e : LogEntry) (rt c : w64) (E : CoPset),
-  ↑srvClusterN ⊆ E → 0 < ci → ci < 2 ^ 64 → l[ci - 1]? = some e → uint.Z S.base.index' < ci →
+  ↑srvClusterN ⊆ E → ↑(nroot .@ "etcdWalStoreR") ⊆ E → 0 < ci → ci < 2 ^ 64 → l[ci - 1]? = some e → uint.Z S.base.index' < ci →
   ci ≤ uint.nat c → rt ≠ W64 0 →
-  C.WOw γw wl w S σ ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN rt c ⊢
-    |={E}=> C.WOw γw wl w S σ ∗
+  C.WOw γw wl w S σ ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN rt c ⊢
+    |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ C.WOw γw wl w S σ ∗
       ⌜plogTermAt S.base S.ents (W64 ci) ≠ some e.term → uint.nat S.commit < ci⌝ ∗
       (⌜plogTermAt S.base S.ents (W64 ci) = some e.term⌝ -∗
         ∃ fp : List EntryM, ⌜FullOk S.base fp ∧ ci ≤ (fp ++ S.ents).length⌝ ∗
@@ -618,7 +704,6 @@ WAL's calls over the code's handle and the open WAL's rows after the catch-up (r
 `bootstrapBackend` at its restart mode `DM` (D1, kveq), C12 (walcu) and `codeR_restart.law` (raftcrash), at the
 generation `hG.goose_localGS`, the member's configuration `cfg`, cluster names `γ` and id `id`. -/
 structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM : RestartDM GF)
-    (BR MR : GName → GoInterface → backend.Data → IProp GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) : Prop where
   wExist : walR.Exist.spec R cfg
@@ -627,10 +712,17 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM 
   wDirW : walR.dirW.spec R cfg
   wOpen : walR.open.spec R W cfg
   wClose : walR.close.spec W
-  wHandover : walR.handover.law W
   wToC : walR.toC.law R W WOc γ.cl cfg id
   wRows : walR.rows.law W WOc CU cfg id γ.cl
-  dBoot : dataR.bootstrapBackend.spec R W DM BR MR cfg γ
+  dTouch : dataR.touchDir.spec R cfg
+  dSnap : dataR.bootstrapSnapshot.spec R cfg
+  dProbe : dataR.memberWritable.spec DM cfg
+  /-- I-S. D61 establishes the live snapshot directory handle when the store begins running. -/
+  dSnapDir : ∀ (γd γf : GName) (i : Fs.Ino) (D : backend.Data),
+    DM.Qd γd γf i D ⊢ DM.Qd γd γf i D ∗
+      ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
+        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+  dBoot : dataR.bootstrapBackend.spec R W DM cfg γ
   catchUp : T.catchUp hG.goose_localGS cfg
   codeRRestart : T.codeRRestart hG.goose_localGS
 

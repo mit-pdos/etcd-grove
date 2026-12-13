@@ -68,6 +68,9 @@ def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
   Qd γd γf i Dn := iprop(bornRunCode c img eqD L γd γf (WLb L γf) i ∗ monoNatLbOwn γf (uint.nat (metaIdx Dn)))
   RD _ _ := iprop(True)
   Tk γd γf i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) i
+  -- (integrator r4, member-start's (a) change 1) the ticket at the server and raft's restart commit: the born
+  -- store's run code does not read them, so it is `Tk`'s row at every `(s, c0)`
+  TkS γd γf _ _ i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) i
   Mem _ _ _ γr nid _ := γr.raft.raft.snapLoc nid = some c.γsd
   Rm _ γf k := rmLiveB γf (WLb L γf) k
 
@@ -113,7 +116,7 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- (I-B) **The restart walk's seam at the born store has a monotone ticket** (`imgRestart.law`'s
-`SrvLent.TkMono (KS L γw γd γf).mode` at `KS := KSwalk … (restartDMB …)`). -/
+`SrvLent.TkMono ((KS L γw γd γf).modeAt s c0)` at every server `s` and restart commit `c0`, at `KS := KSwalk … (restartDMB …)`). -/
 theorem KSwalk_restartDMB_tkMono (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
@@ -122,8 +125,9 @@ theorem KSwalk_restartDMB_tkMono (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (L : GooseLocalGS GF) (γw γd γf : GName) :
-    SrvLent.TkMono (KSwalk R W (restartDMB c img eqD WLb) Pr Qo Qs cfg γ id L γw γd γf).mode :=
-  restartDMB_tkMono c img eqD WLb L γd γf
+    ∀ (s : Loc) (c0 : Nat),
+      SrvLent.TkMono ((KSwalk R W (restartDMB c img eqD WLb) Pr Qo Qs cfg γ id L γw γd γf).modeAt s c0) :=
+  fun _ _ _ _ _ _ _ => .rfl
 
 end seam
 

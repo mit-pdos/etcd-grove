@@ -53,6 +53,28 @@ abbrev bootstrapClusterWithWAL.spec : Prop :=
         ⌜bc.nodeID' = mt.nodeID' ∧ bc.remotes' = slice.nil⌝ ∗
         clusterBuiltR bc.cl' cfg mt.nodeID' mt.clusterID') }}
 
+/-- I-B. Probe at the run handle, which is needed only after success. -/
+abbrev runProbe (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF) : Prop :=
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Q }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ (⌜err ≠ GoInterface.nil⌝ ∨ Q) }}
+
+/-- I-B. The cluster uses only the run handle at the member probe. -/
+abbrev clusterWithRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF) : Prop :=
+  ∀ (mp : Loc) (dqm : DFrac)
+    (mt : snapshotMetadata),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      ⌜cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' ≠ []⌝ ∗
+      zapLoggerOk cfg.Logger' ∗ Q ∗
+      mp ↦{dqm} mt }}
+    (App (App (Val (@! bootstrapClusterWithWAL)) (Val #cfg)) (Val #mp))
+  {{ (c : Loc) (err : GoInterface), RET (PairV #c #err); mp ↦{dqm} mt ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+      Q ∗
+      ∃ bc : bootstrappedCluster, c ↦ bc ∗
+        ⌜bc.nodeID' = mt.nodeID' ∧ bc.remotes' = slice.nil⌝ ∗
+        clusterBuiltR bc.cl' cfg mt.nodeID' mt.clusterID') }}
+
 end spec
 
 end EtcdGrove
