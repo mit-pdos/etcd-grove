@@ -319,7 +319,8 @@ example (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) 
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ RestDBw c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ γf, walBootPin γf w -∗
-        □ ∀ j, ⌜d.prov = some j ∨ Skel.Model.walDurCommitGe (walOf w) j⌝ -∗ WLb γf j) -∗
+        □ ∀ j, ⌜d.prov = some j ∨
+          (Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))⌝ -∗ WLb γf j) -∗
       (□ ∀ γf j, WLb γf j -∗
         ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
