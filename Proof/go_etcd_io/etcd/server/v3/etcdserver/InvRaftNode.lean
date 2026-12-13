@@ -587,12 +587,23 @@ campaign of the node up to its restored term `t0` (`cmtBefore`, made by `raftSta
 restart holds the durable state at `t0`, `NodeStartLinked`), which `raftState_leadAgree` takes at each
 *enter*. -/
 def rnRestartOk (γ : RNNames GF) : IProp GF :=
-  iprop(⌜γ.a0 = [] ∧ γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0⌝ ∨
+  -- (I-N; member-start lead 15, 2026-12-12) the boot members recovered (`k0`) or the backend's log cover the boot
+  -- log: a first start's `k0` is its length, a restart's backend is past it while the restart contract has
+  -- `bootLen ≤ i` (step D replaces this conjunct: ledger "C2: `epCsAt` at the applied members")
+  iprop(⌜γ.node.boot.length ≤ max γ.k0 γ.a0.length⌝ ∗
+    (⌜γ.a0 = [] ∧ γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0⌝ ∨
     -- (auth-lease S4, 2026-11-16) a restart only outside the cluster's no-snapshot mode
     -- (`RestartNode`'s)
     (⌜γ.pre = [] ∧ γ.snap0 ≤ γ.a0.length ∧ γ.a0.length ≤ γ.commit0 ∧ ¬ clusterNoSnap γ.node.cl⌝ ∗
       srvRLogLb γ.srv γ.a0 ∗ nodeStartTerm γ.nl γ.t0 ∗
-      cmtBefore γ.node.cl γ.id γ.t0 (γ.a0.map EntryModel.toLE)))
+      cmtBefore γ.node.cl γ.id γ.t0 (γ.a0.map EntryModel.toLE))))
+
+/-- (I-N; member-start lead 15) The boot log covered by the recovered boot members or the restart point's log. -/
+theorem rnRestartOk_bootK0 (γ : RNNames GF) :
+    rnRestartOk (GF := GF) γ ⊢ ⌜γ.node.boot.length ≤ max γ.k0 γ.a0.length⌝ := by
+  unfold rnRestartOk
+  iintro #⟨%h, -⟩
+  ipureintro; exact h
 
 instance rnRestartOk_persistent (γ : RNNames GF) : Persistent (rnRestartOk (GF := GF) γ) := by
   unfold rnRestartOk; infer_instance
@@ -603,7 +614,7 @@ theorem rnRestart_cmtBefore (γ : RNNames GF) :
     rnRestartOk (GF := GF) γ ⊢ ⌜γ.a0 ≠ []⌝ -∗ cmtBefore γ.node.cl γ.id γ.t0 (γ.a0.map EntryModel.toLE) := by
   unfold rnRestartOk
   iintro #Hr %hne
-  icases Hr with (%Ha | ⟨-, -, -, #Hcb⟩)
+  icases Hr with ⟨-, (%Ha | ⟨-, -, -, #Hcb⟩)⟩
   · exact absurd Ha.1 hne
   · iexact Hcb
 
@@ -614,7 +625,7 @@ theorem rnRestartOk_a0_le (γ : RNNames GF) (c : Nat) (hc : γ.commit0 ≤ c) :
     rnRestartOk (GF := GF) γ ⊢ ⌜γ.a0.length ≤ c⌝ := by
   unfold rnRestartOk
   iintro #Hr
-  icases Hr with (%Ha | ⟨%Ha, -⟩)
+  icases Hr with ⟨-, (%Ha | ⟨%Ha, -⟩)⟩
   · ipureintro; rw [Ha.1]; exact Nat.zero_le _
   · ipureintro; exact Nat.le_trans Ha.2.2.1 hc
 
@@ -624,7 +635,7 @@ theorem rnRestartOk_mode (γ : RNNames GF) :
     rnRestartOk (GF := GF) γ ⊢ ⌜clusterNoSnap γ.node.cl → γ.a0 = []⌝ := by
   unfold rnRestartOk
   iintro #Hr
-  icases Hr with (%Ha | ⟨%Ha, -⟩)
+  icases Hr with ⟨-, (%Ha | ⟨%Ha, -⟩)⟩
   · ipureintro; intro _; exact Ha.1
   · ipureintro; intro hm; exact absurd hm Ha.2.2.2
 

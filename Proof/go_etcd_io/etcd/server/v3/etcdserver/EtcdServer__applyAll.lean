@@ -103,7 +103,7 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
     Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, #Hlci, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR, #Hsup⟩
   iunfold epReplayCfg at HbootField
   icases HbootField with ⟨%boot, HbootField, #HbootCfg⟩
-  obtain ⟨hM, hRB, Hms, Hai1, Hok, hEok, hEpk, hdv, hAL, hAT, Hdisk, hciA, hcia, hg0, hγn, hpre, hnA, hbase, hbootLog, hnsw⟩ := hP
+  obtain ⟨hM, hRB, Hms, Hai1, Hok, hEok, hEpk, hdv, hAL, hAT, Hdisk, hciA, hcia, hg0, hγn, hpre, hnA, hbase, hbootLog, hnsw, hbk0⟩ := hP
   have hon : E.authOn = C.isOn := by rw [apply.AEnv.authOn_eq, hM, AuthC.mode_isOn]
   -- (the auth component's stage 2c) the slot's rows at the mode's
   ihave #Hsrv := (isServerM_C C s γ ci TM E ρ γr).2 $$ HsrvC
@@ -401,14 +401,29 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
       iframe HlbB
       ipureintro; exact ⟨by rw [← hlenA]; try word, hltA⟩
     ihave ⟨#Hfz, #Hft⟩ := srv_frozen_of_terms γs (A ++ unapplied ai ms) ai' at' hlenA hltA $$ Hfts
-    ihave #Hecs : iprop(⌜uint.Z ai' = 0⌝ ∨ epCsCfg γr cs') $$ []
+    -- (I-N; member-start lead 15) the applied members at the batch's end are the voters (`hbk0`: the boot log
+    -- covered), so `ep.confState` reports them
+    ihave #HlbGh : srvRLogLb γr.raft (ghostOf rp (A ++ unapplied ai ms)) $$ []
+    · rcases hcmp with h | h
+      · rw [ghostOf_in rp _ h]; iexact HlbDisk
+      · rw [ghostOf_past rp _ h.length_le]; iexact HlbB
+    ihave Hecs : iprop(|={⊤}=> (⌜uint.Z ai' = 0⌝ ∨ epCsCfg γr cs')) $$ []
     · by_cases hL : A ++ unapplied ai ms = []
-      · ileft; ipureintro
+      · imodintro; ileft; ipureintro
         have h0 := congrArg List.length hL
         simp only [List.length_nil] at h0
         rw [h0] at hlenA; word
-      · iright; iunfold epCsCfg; rw [← hρr]
-        iapply epCsAt_ne _ _ _ (by unfold ghostOf; exact List.append_ne_nil_of_left_ne_nil hL _) $$ Hcv'
+      · have hbl : γr.raft.raft.boot.length ≤ max γn.k0 (γr.raft.pre ++ ghostOf rp (A ++ unapplied ai ms)).length := by
+          have hg := ghostOf_length rp (A ++ unapplied ai ms)
+          rw [hpre, List.nil_append, ← hγn]
+          rw [hbootLog] at hbk0
+          omega
+        iunfold epCsCfg; rw [← hρr] at hbl ⊢
+        imod epCsAt_voters_inv ρ.raft γn.k0 _ cs' ⊤ (by simp)
+          (by unfold ghostOf; exact List.append_ne_nil_of_left_ne_nil hL _) hbl $$ [Hrli HlbGh Hcv'] with #H
+        · rw [hρr]; iframe Hrli HlbGh Hcv'
+        imodintro; iright; iexact H
+    imod Hecs with #Hecs
     -- `s.snapshotIfNeededAndCompactRaftLog(ep)`
     have hS1 := hSINC.1 s E ρ.wait γ ci b γr ep st' ai' at' cs' a' t' x' mst γs nk γp
       (w + (unapplied ai ms).length) TM ρ sa' q γn Rm Rt (if ms.isEmpty then rtm else rtMax rtm rt)

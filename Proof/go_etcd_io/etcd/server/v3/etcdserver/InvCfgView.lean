@@ -615,7 +615,8 @@ theorem dvView_cc (s : Loc) (γs : ServerRaftNames) (k0 : Nat) (dv : Option Node
             (γs.pre ++ L).length m.toLE m' ∧
           srvCCBoot (srvRule kc0 γs.raft.boot) γs.raft.vs (srvLE γs (L ++ m :: rest)) v (γs.pre ++ L).length
             m.toLE (membership.ccRaftEff (restModel kc0 γs.raft.boot (γs.pre ++ L)).bk cm) ∧
-          m' = Membership.simple γs.raft.cfg⌝ ∗
+          m' = Membership.simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m]))) ∧
+          srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m])) ⊆ γs.raft.cfg⌝ ∗
         (dvCCPost γs dv (γs.pre ++ L).length m' -∗ dvView γs k0 dv (L ++ [m]) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) γs.raft; nodeRunning n γs.raft.cl srvClusterN (1 : Qp).half))) := by
   unfold dvView dvRes dvCCPre dvCCPost
   rcases dv with _ | n
@@ -653,7 +654,7 @@ theorem dvView_cc (s : Loc) (γs : ServerRaftNames) (k0 : Nat) (dv : Option Node
       cases h
       rw [hlog]
       refine ⟨Hpre, ⟨fun M => srvRule_cc_at kc0 γs.raft.boot (γs.pre ++ L) m rest cm Hty Hdec Hwi M,
-        fun x hx => ?_, fun x hx => ?_⟩, Hpost.2.1⟩
+        fun x hx => ?_, fun x hx => ?_⟩, ?_⟩
       · -- (I-N) the view's membership the applied members' (`srvCfgOkN`), which hold the first voters
         rw [Hok.2.2]
         simpa [Membership.simple] using Hcov x hx
@@ -662,6 +663,9 @@ theorem dvView_cc (s : Loc) (γs : ServerRaftNames) (k0 : Nat) (dv : Option Node
         unfold membership.ccRaftEff
         rw [if_pos hval]
         exact ⟨(Hcm : ccApplyOk _ cm).1, hid⟩
+      · -- (I-N; member-start lead 15) `m'`, the voters', is the applied members' after the entry
+        rw [← List.append_assoc, hids, ← hV]
+        exact ⟨Hpost.2.1, (GMap.elem_of_subseteq _ _).2 fun _ h => h⟩
     iintro ⟨Hc', Hrun'⟩
     iframe Hrun'
     iexists ⟨(γs.pre ++ L).length + 1, m'⟩

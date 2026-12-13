@@ -393,12 +393,15 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold srvDynLog at Hdl'
   icases Hdl' with %Hlid
   imod epCsVoters_of_snap γr.raft sv cs' nid hpos hi61 Hlid $$ Hrli Hcert Hcso with #Hcv
-  ihave #Hecs : epCsAt ρ.raft A' cs' $$ []
-  · iunfold epCsAt; iright; rw [hρr]; iexact Hcv
   ihave %hltA := lastTermIs_of_snap γr.raft sv A' hpos hi61 (by rw [hraft]) Hif.len $$ Hrli Hcert HA'
   have hlenP : (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' := by
     rw [hraft]; simp only [List.nil_append]
     have := Hif.len; have := uint_nat_eq sv.Metadata'.Index'; omega
+  -- (I-N; member-start lead 15) the snapshot past the boot log: the applied members at `A'` are the voters
+  ihave Hecs0 := epCsAt_of_voters_inv ρ.raft γn.k0 A' cs' ⊤ (by simp) (by
+      rw [hρr, hlenP]; have := hboot; have := uint_nat_eq sv.Metadata'.Index'; omega) $$ [Hrli HA' Hcv]
+  · rw [hρr]; iframe Hrli HA' Hcv
+  imod Hecs0 with #Hecs
   -- (2026-12-12, restartwalk) the members at `A'` the image's (`hcatch`), the boot members (`Hpeer`)
   have hmo : srvMemOk γr.raft γr.kv.c0 k0 A' := by
     have hks : ∀ k, ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A')).mem !! k).isSome =
