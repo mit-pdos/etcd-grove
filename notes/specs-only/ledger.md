@@ -407,6 +407,26 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   the additional indices. The existing close owner keeps the full open token through error.
 - **Decision.** Accepted for the internal fresh path in #92. No new ghost state, trusted
   statement, or deployment assumption.
+## 2026-12-13 — W02, I-B/I-F, prove the born store's open update
+
+- **Spec.** `bornOpenGlue.law`, `dataU.bootstrapBackend_holdsB`,
+  `X04.fresh_backend_fdb` and `X04.fresh_linked_fdb`.
+- **Defect.** The open update quantifies over arbitrary WAL lower-bound
+  predicates while the store invariant's credit-free opening uses timeless
+  lower bounds. Four credits are already committed to registering the recovery
+  record and constructing the three-credit open state. An abort must restore
+  all four.
+- **Evidence.** The actual `walLbF` row is timeless. The checked open update
+  handles either the fresh client transaction or a closed restart with an
+  existing file. The aborted update restores the store and all input resources.
+  The committed update pins the actual inode and preserves the opened index
+  as the removal ceiling.
+- **Change.** State the internal law over timeless WAL lower bounds. Prove it
+  from the existing resources and remove the `hGlue` argument at both fresh
+  callers. The member acquires no new premise.
+- **Decision.** Accepted for #92. No trusted statements, ghost state or
+  deployment assumptions change.
+
 ## 2026-12-13 — W02, I-B/I-S, use the opener's ceiling on both paths
 
 - **Spec.** Supersedes the fresh ceiling change at Finalize. `backendB` holds
