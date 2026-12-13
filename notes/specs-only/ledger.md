@@ -51042,3 +51042,17 @@ the crash token's exact names and discards the prefix end. Keep precisely
 that invariant in `dirHB`. Code obtains the full `snapDirInvH`, including the
 prefix end, by `snapDirPre_open`. This preserves the original crash ticket
 without equating the two packages' existential witnesses.
+
+### I-B, I-F. Keep the result of the backend name check at first start
+A successful first start with `beExist' = true` skips directory sync.
+The output frame in that case owns the current name. The born store needs
+the prior file witness to show this name was durable. Empty backend data
+alone cannot distinguish absence from an existing empty file.
+
+Retain both implications from the existing `Exist` premise in the
+proof-local first-start result `bootstrapBackend.specFirstExist`. Derive
+the original backend proof by forgetting the second implication. Also
+retain both directions of the fractional name check in
+`bootstrapBackend.existHalfIff.law`, using the error already supplied
+by `os.Stat.wp_absentS` on an absent name. Link both proofs at the real
+member. No changes to the original specs, their inputs, or restart.
