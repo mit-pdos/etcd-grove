@@ -51591,3 +51591,22 @@ was ported on `rdOf`.
   `authenticate_wp_specTBNW`, `authnClauseNW_of_authInvTB`, `authenticate_wp_specXNW` (with lead 3's `hook_mode`).
 - **Polarity.** The no-write specs ask less of the caller (no hook run, no close) and give the same; the store's
   proof is today's but two lines. No axiom, trusted text or final statement involved.
+
+## 2026-12-13 — D67 4b+3c step 1: the admin dispatch chain carries the caller's lent read for `Authenticate` (branch `z4-t3-d67/2026-12-12`; D67 lead 5 under zeldovich-proving-3; RECORD, before the edit)
+
+Implements step 1 of cafb37fb865 ("the mode is the request restriction `au`").
+
+- **No-write `Authenticate`, production.** `authStore.Authenticate.wp_core`, `Authenticate.specTB` and `isAuthStepsX`'s
+  `Authenticate` clause take the caller's `Pre` alone (given back) in place of `csContractA P f Pre Q Post BL`;
+  `applierV3backend.Authenticate.specX` takes `mPre … BLf` at any `BLf`. Verbatim from the rule-1 scratch
+  (`d67/l4/AuModeExp.lean`). The plain `authStore.Authenticate.spec` and `isAuthStore`'s clause (`Contracts`,
+  `AuthDerive`) are unchanged: the plain spec is proved over the no-write core (its `csContractA` destructured, the hook
+  run and close dropped).
+- **The chain.** `adminTriples` quantifies a lent read `BLf` with the premise `ar.blOk BLf` (`AdminReq.blOk`: any for
+  `.authenticate`, `noRd` for the eleven writers); `dispatch.adminSpec`, `uberApplier.Apply.adminSpecL`, `uberAdmC`,
+  `Apply.adminSpecL`, `adminEntryOn.spec` (and `adminEntryOn_win`) take `BLf` with the pure premise
+  `needAdminPermission rq = true → BLf = noRd`, beside the existing `needAdminPermission rq = true → AG`, their
+  `kvOwnPre`/`bkToks` at `BLf`. Every caller passes `noRd` for now (`fun _ => rfl`); arm ~2823 of `applyEntryNormal`
+  moves to `bkRd` in P5.
+- **Polarity.** Each spec is the old one at `BLf := noRd`; the producers prove more (any `BLf` for `Authenticate`).
+  Untrusted; no axiom, trusted text or final statement involved.
