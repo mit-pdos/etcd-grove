@@ -48472,3 +48472,36 @@ Client: `seams_rmOpt`, `SrvLent.rmOpt (some ((seams …).modeAt s c0))`
 by `bornTicket_rmOpt`.
 
 No trusted text, axiom or final-statement definition changes.
+
+## P0: one snapshot-directory invariant at a first start, #92 7667284344
+
+I-S, I-F. data-r5 lead 11, 2026-12-13. Defect: at a first start,
+`dataU.serverRows.law` (and `bootFreshK.law`'s post) hands the server the
+snapshot directory's handle at a second removal counter, `snapDirInvH …
+(snapRmM γrm)` with `monoNatAuthOwn γrm ½ 0`, while the store's own
+invariant (`isDataStoreOB`, the restart mode `restartDMB.Rm`) is at the
+born store's removal facts `rmTB γf (WLb γf)`. Two thresholds for one
+directory, so `builtRF_of_fresh`'s `srvSnapROL K.Rm` (the mode's removal
+facts) could not come from the fresh core, which built `srvSnapRO … γt`.
+
+Change (statement posted 7667284344, no objection):
+- `DataUI` gains `pinF : GName → GName → IProp` (with `pinF_persistent`,
+  `pinF_agree`: the store's names `γd` pin one floor `γf`) and
+  `Rm : GName → GName → w64 → IProp` (the removal facts at that floor).
+  `FDB`: `pinF := bornPinD`, `Rm _ γf := rmTB γf (walLbF walOf γf)`, the
+  row `isDataStoreOB` and `restartDMB.Rm` already hold. `FDU` (M1,
+  retiring): `pinF γd γm := ⌜∃ g, gnAt g γd ∧ g.γrm = γm⌝`, `Rm _ γm :=
+  snapRmM γm`.
+- `dataU.serverRows.law`'s and `bootFreshK.law`'s directory row becomes
+  `∃ γf, (R.FD L).pinF γd γf ∗ □ snapDirInvH … ((R.FD L).Rm γd γf)`. The
+  half authority of `γrm` goes (no second counter).
+- `srvSnapBootF t q …` becomes `srvSnapBootF t Rm …` := `srvSnapROL Rm …
+  ∗ srvSnapResM …` (no counter), and `srvBuiltGF`'s `q` becomes `Rm`.
+  `NewServer.specFreshCore`'s post: `∃ γf, (R.FD L).pinF γds γf ∗
+  srvBuiltGF (some i0) ((R.FD L).Rm γds γf) …`.
+- `builtRF_of_fresh`/`srvBuiltRCL_of_gapF`/`srvSnapBootL_of_F` take
+  `srvBuiltGF (some i0) K.Rm …` and no separate `srvSnapROL K.Rm`: the
+  fresh mode's `Rm` is `(R.FD L).Rm γd γf` at the pinned floor.
+
+No trusted text, axiom or final-statement definition changes. Premise
+side of theorem A only.
