@@ -53077,6 +53077,58 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Polarity:** untrusted (defs). The `ClusterNames`/`memberSlice` part moves theorem A's closure (a field and a
   conjunct); checked at that commit.
 - **Evidence:** `DataFloorReg.lean` (`floorInvB*`), targeted check.
+## 2026-12-13 — T3 non-return: the torn witness carried across a crash (branch `wal-nonret/2026-12-13`; WAL lead 41 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** the WAL library's crash interface and torn invariant: `Crash.lean`'s `walStart` (its torn authority) and
+  `walCrashCl` (a torn transfer beside the clean one), `Ghost.lean`'s `walGhost_init` (a torn set `Tb` at incarnation 0),
+  `Inv.lean`'s `tornIn` (gains `TornLo`) and `walLentRes_init` (a torn set at the start).
+- **Defect:** `walTornI` is per generation. `walStart` starts the new torn authority empty (`walTornAuth ∅ ∅ Cb`), and
+  `walCrashCl` carries only clean tags. So the T3 witness (WAL lead 38, #92 7677817398) has no carrier across a crash, and
+  the next restart's `ReadAll` cannot be shown to fail (codex-1 #92 7677838146).
+- **Change:**
+  - `crashTo_start` gains the torn conjunct: a synced history at an exact last segment crashes to a `TailTorn` boot layout
+    (`crash_tail_old`, `crash_tail_torn`).
+  - `tornIn` gains `TornLo`: `TornAt` on `old.take lo` from `z0`. At an exact tail it is `TailTorn`'s. It is what a crash
+    keeps in a resize window (Repair's truncate on a torn tail).
+  - `walStart`'s torn authority becomes `walTornAuth Tb ∅ Cb` with `tornIn` of every `d ∈ Tb`.
+  - `walCrashCl` gains `walCutAuth c`, frozen, and `□ (∀ d dd, ⌜d ∈ Tc ∧ c ≠ some d ∧ s.wal !! d = some dd ∧
+    dd.m = dd.H.length ∧ (s'.wal !! d).isSome⌝ -∗ walTornI W' d 0)`.
+  - The client lemma: `walTornI` at the current incarnation, a synced `walDiskAtI` and the lock token's `walCutFrag none`
+    give `walTornI (W := W') dir 0`.
+- **Polarity:** untrusted (the WAL library's invariant and crash lemma; no axiom, trusted model or final statement). A
+  stronger crash post: clients gain a fact.
+- **Evidence:** WAL lead 38's Go test (`nonissues/etcd-wal-torn-type-revives-dangling-snapshot.md`, branch
+  `wal-t3/2026-12-13`): the bytes are identical at every restart. `ByteOk`: an unwritten byte past the stream crashes to
+  `old`'s. The pure step (`crash_tail_torn`) is compiled.
+
+## 2026-12-13 — T3 non-return, amended: `TornLo` folded into `TornHandle`, on the handle's bytes (branch `wal-nonret/2026-12-13`; WAL lead 47 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `Inv.lean`'s `TornHandle` (amends the entry above: no separate `TornLo` conjunct in `tornIn`).
+- **Defect:** as above: in a resize window a crash keeps only the bytes below the last segment's `g.om.lo`, and
+  `TornHandle` (the handle's bytes from `z0` meet a `Type`-0 record) does not say the record lies below `lo`.
+- **Change:** `TornHandle` reads the handle's bytes below `lo`: `TornAt C ((g.bs.take g.om.lo).map (·.1)) z0 c` (was
+  `g.bs.map (·.1)`). The old form follows (`TornAt.of_take`), so every `TornHandle → TornHandle'` statement keeps its
+  text; only the proofs at the sites that move `lo` change (a resize's announce lowers it to `min lo tg`, where the
+  truncate's own fact `TornAt (bs.take tg)` already holds; its landing keeps it). Stated on the handle's bytes, not on
+  `old`: past the stream every byte is unwritten, so a crash keeps exactly its value (`ByteOk`), in an exact tail and
+  in a window alike, and the crash lemma needs no separate window case.
+- **Polarity:** untrusted (the WAL library's invariant); a stronger invariant conjunct.
+- **Evidence:** `ByteOk` below `lo` (`TailLast`, `TailWin`), `OsMeta.announce`'s `lo := min m.lo tg`.
+
+## 2026-12-13 — T3 non-return: the transfer contract without the lock's `walCutFrag` (branch `wal-nonret/2026-12-13`; WAL lead 47 under zeldovich-proving-3; RECORD, amends the two entries above)
+
+- **Spec:** `Crash.lean`'s `walCrashCl` and the client lemma `walTornI_crash_keep`; `CrashPure.lean`'s `CrashGood`,
+  `crashGood_exists`, `walCrash_pure` (take the cut flag `c` and `DirKeysOk`'s no-alternative clause).
+- **Defect:** the first entry's client lemma took the old generation's `walCutFrag none`, which is the lock's and not the
+  restart caller's (codex-1, #92 7678422430).
+- **Change:** `walCrashCl` freezes `walCutAuth c` and carries `□ (∀ d, ⌜d ∈ Tc ∧ c ≠ some d ∧ (∃ dd, s.wal !! d = some dd ∧
+  dd.H.length ≤ dd.m) ∧ (s'.wal !! d).isSome⌝ -∗ walTornI W' d 0)`. The client lemma rules out the pending cut inside the WAL
+  proof (codex-1's `walCut_excludes_torn`, from `walCutAuth c`, `walDiskAtI dir i d`, `walTornI dir i`); it takes the WAL
+  named (`walNamed dir i`, so that it survives the crash, as `walDiskAt_crash_clean_named_keep`) and synced
+  (`d.H.length ≤ d.m`), and gives back `walCrashWal` and the old view. `walCrash_pure`'s torn conjunct: with no cut pending
+  on `dir` (`DirKeysOk`'s `CrashOkA … none`), a synced `TailTorn ∧ TornHandle` crashes to a `TailTorn` boot layout with
+  the same history.
+- **Polarity:** untrusted (the WAL library's crash lemma); a stronger crash post.
 ### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
 
 Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.
@@ -53284,3 +53336,16 @@ Decision: as above (WAL lead 45).
 - **Why.** Lead 48's decision on `γr` (above; codex-1 #92 7678499324): a per-member name, fixed before the first rest, whose empty authority stays in the member's share until the first registration. This follows the `ls` pattern; `memberSlice` and `clusterAllocNC` are unchanged, so the non-crash starts are not touched. The non-dist starts pass `ClusterNames.frNone`.
 - **Polarity.** The record field and the share's conjunct are on the premise side. Proved code allocates them, and no axiom mentions them. The tcb check and the closures are reported in the #92 post.
 - **Decision.** Taken (untrusted; no approval needed).
+### 2026-12-13 — Pending WAL cut and the torn incarnation (I-W)
+
+W06 needs to exclude the cut's fallback layout for the directory whose
+current incarnation is torn. The closed crash view has walDiskAtI and
+walTornI. Its old lock token can be in the middle of a call. Retain the
+clean fact from the newly cut zero tail in walCutAuth at the successful
+rename, indexed by half the cutting handle's incarnation share. The
+handle keeps the matching half through directory sync. There the halves
+agree and recover its whole share. In a crash, the disk view agrees
+with the invariant's share and a torn tag contradicts that clean fact.
+This constrains only the pending directory, does not forbid concurrent
+cuts elsewhere, and uses the existing incarnation and torn authorities.
+The change in walInvBody's closure needs E review before landing.

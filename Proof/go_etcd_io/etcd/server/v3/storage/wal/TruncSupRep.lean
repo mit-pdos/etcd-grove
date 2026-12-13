@@ -194,7 +194,7 @@ theorem walInvBody_tornB (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     · obtain ⟨d', la, h1, h2, h3, h4⟩ := ht
       rw [hd] at h1; cases h1
       rw [hl] at h2; cases h2
-      have h5 := h4 g0 hg
+      have h5 := h4.full g0 hg
       rw [h3.1] at h5
       exact .inl h5
     · obtain ⟨d', la, h1, h2, h3, -, h4⟩ := ht
@@ -386,13 +386,25 @@ theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     ihave Hb := Hclose $$ %(rzSeg g0 true tg n) %wr
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, tg)⟩ : SegFl)]> F) [] [Htok Hbt] Hv'
     · ipureintro
-      refine ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR', fun _ _ _ _ _ hTH g hg => ?_,
+      refine ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR', fun _ _ _ hb ht hTH g hg => ?_,
         fun _ _ _ _ _ _ hHH g hg => ?_⟩
-      · simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or,
+      · -- the handle below `lo`: the announce lowers `lo` to `min lo tg`; below `tg` the run is torn (`RepTieP`)
+        simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or,
           Option.some.injEq] at hg
         subst hg
-        rw [rzSeg_vals]
-        exact hTH g0 hg0l
+        have hlo : (rzSeg g0 true tg n).om.lo = min g0.om.lo tg := rfl
+        rw [hlo, List.map_take, rzSeg_vals]
+        by_cases hle : g0.om.lo ≤ tg
+        · rw [Nat.min_eq_left hle, ← List.map_take]
+          exact hTH g0 hg0l
+        · rw [Nat.min_eq_right (by omega), ← List.map_take, hys]
+          have e1 : (tailLay lay pre (rzSeg g0 true tg n) wr).z0 = wr := by
+            simp only [tailLay]; rw [ht.1, hS', hwrl']
+          have e2 : chainEnd walCodec 0#32 (recsOfSegs walCodec Mr d.metadata
+              (segsOf (histM d) (tailLay lay pre (rzSeg g0 true tg n) wr).cuts)) = tailCrc Mr H md cuts := by
+            simp only [tailLay, tailCrc, histM, hH, hmd, hcuts]
+          rw [e1, e2]
+          exact hY.2.2 hb
       · simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or,
           Option.some.injEq] at hg
         subst hg

@@ -211,6 +211,70 @@ theorem crash_tail_zeros {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : Wa
         · exact h0
       · exact hzfc z hz b hzb hb
 
+/-- **The torn record survives the crash of the handle below `lo`** (#92 7677838146, the non-return route;
+`TornHandle`): every byte of the crashed file in `[z0, lo)` is the handle's value there (`ByteOk` below `lo`, in an
+exact tail and in a window alike, `WalAbsD.lastWin`: a byte past the stream is never written, so its one candidate is
+its value), the file at least `lo` long (`FileCrashedR`), so the reader of the crashed file from `z0` meets the
+`Type`-0 record the reader of the handle's bytes below `lo` met there (`walDecodeFrom_congr_ge`, `TornAt.of_take`). -/
+theorem crash_tail_tornH {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
+    {g : SegG} {f : Fs.OsFile} {c : w32} (habs : WalAbsD C Mr d lay ents) (hg : lay.segs.getLast? = some g)
+    (hfc : FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (some f))
+    (hz : lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length)
+    (ht : TornAt C ((g.bs.take g.om.lo).map (·.1)) lay.z0 c) :
+    TornAt C f.contents lay.z0 c := by
+  obtain ⟨-, hflo, -, hrun, -, -⟩ := hfc f rfl
+  obtain ⟨hso, hwr, -, -, hbytes, -, -, -, -⟩ := habs.lastWin g hg
+  have hlob : g.om.lo ≤ g.bs.length := (habs.metas g (List.mem_of_getLast? hg)).2.2.1
+  generalize segStream C Mr d lay.cuts lay.cuts.length = S at hz hwr hbytes
+  -- every byte of the crashed file in `[z0, lo)` is the handle's value
+  have hv : ∀ b, lay.z0 ≤ b → (hb : b < g.om.lo) → f.cache b = (g.bs[b]'(by omega)).1 := by
+    intro b hzb hb
+    have hbg : b < g.bs.length := by omega
+    have hB := hbytes b (g.bs[b]'hbg) (List.getElem?_eq_getElem hbg) hb
+    rw [show decide (b < lay.so) = false by simp; omega,
+      show decide (b < S.length) = false by simp; omega,
+      show decide (b < lay.wr) = false by simp; omega] at hB
+    simp only [ByteOk, Bool.false_eq_true, ite_false] at hB
+    obtain ⟨ex, h1, -, h3, h4⟩ := hB
+    rw [show ex = [] by simpa using h3] at h1
+    rcases hrun (0, DFrac.own (1 : Qp).half, g.bs) (List.mem_singleton_self _) b hbg
+      (by simp only [Nat.zero_add]; omega) with ⟨s, hs⟩ | ⟨hl, -⟩
+    · simp only [Nat.zero_add] at hs
+      rw [h1, List.mem_singleton] at hs
+      simp only [Prod.mk.injEq] at hs
+      rw [hs.1, h4]
+    · simp only [Nat.zero_add] at hl; omega
+  have hlen : (f.contents.take g.om.lo).length = ((g.bs.take g.om.lo).map (·.1)).length := by
+    simp only [List.length_take, List.length_map, contents_length]; omega
+  have hq : ∀ q, lay.z0 ≤ q →
+      (f.contents.take g.om.lo).drop q = ((g.bs.take g.om.lo).map (·.1)).drop q := by
+    intro q hq
+    apply List.ext_getElem (by simp only [List.length_drop]; omega)
+    intro i h1 h2
+    simp only [List.length_drop, List.length_take, contents_length] at h1
+    simp only [List.getElem_drop, List.getElem_take, List.getElem_map]
+    have hb : q + i < f.size := by omega
+    have e1 := contents_getD f (q + i) hb
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [contents_length]; exact hb),
+      Option.getD_some] at e1
+    rw [e1, hv (q + i) (by omega) (by omega)]
+  apply TornAt.of_take (t := g.om.lo)
+  unfold TornAt at ht ⊢
+  rw [walDecodeFrom_congr_ge C true lay.z0 c hlen hq]
+  exact ht
+
+/-- **A boot layout's handle is torn where the layout is** (T3 non-return): at a generation's start the last segment is
+exact, its bytes `old`'s, durable (`WalsStart`), so `TornHandle` is `TailTorn`'s second conjunct. -/
+theorem tornHandle_of_boot {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
+    (hl : ∀ g, lay.segs.getLast? = some g → g.bs = lay.old.map durB ∧ SegExact g)
+    (ht : TailTorn C Mr d lay) : TornHandle C Mr d lay := by
+  intro g hg
+  obtain ⟨hbs, hx⟩ := hl g hg
+  have e : (lay.old.map durB).map (·.1) = lay.old := by
+    rw [List.map_map]; exact (List.map_congr_left (fun x _ => rfl)).trans (List.map_id _)
+  rw [hx.1, List.take_length, hbs, e]
+  exact ht.2
+
 /-- **One WAL across a crash**: from its static relation and the `CrashTo` its crash condition
 gives, the WAL gone (only if not `named`, its name absent), or its crashed state `d'` and the next
 generation's layout. -/
@@ -236,7 +300,11 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
       (d.H = [] → TailZeros lay →
         (∀ g, lay.segs.getLast? = some g →
           FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (fo g.ino)) →
-        TailZeros lay') := by
+        TailZeros lay') ∧
+      (d.m = d.H.length → TailTorn C Mr d lay → TornHandle C Mr d lay →
+        (∀ g, lay.segs.getLast? = some g →
+          FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (fo g.ino)) →
+        d'.H = d.H ∧ TailTorn C Mr d' lay') := by
   rcases hct with hl | ⟨q, I, hent, hq, hinos, himg, hlastI, hpur, hint, hlast⟩
   · exact Or.inl hl
   right
@@ -299,7 +367,7 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
   have hpreS : S <+: f0.contents := hpre0
   have hSlen : S.length ≤ f0.contents.length := hpreS.length_le
   refine ⟨d', crashLay fo lay q S.length (crashTgtR C Mr d lay I) (crashPre C Mr d lay), ⟨Or.inr ⟨I, segStart lay.cuts (lay.first + q), walImgS_walImg himg,
-    hpur, rfl⟩, himg⟩, rfl, rfl, hent, ?abs, ?fit, rfl, rfl, rfl, ?lastbs, ?sub, ?inos, rfl, ?names, rfl, ?tz⟩
+    hpur, rfl⟩, himg⟩, rfl, rfl, hent, ?abs, ?fit, rfl, rfl, rfl, ?lastbs, ?sub, ?inos, rfl, ?names, rfl, ?tz, ?torn⟩
   case abs =>
     constructor
     · -- names
@@ -490,6 +558,25 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
     have hf0c := hfc g0 hg0
     rw [hf0] at hf0c
     exact crash_tail_zeros habs hg0 hZ hf0c b (by rw [← hSe]; exact hzb) hbo
+  case torn =>
+    -- a synced history: the image is the history, the stream the old one, `old` kept past it
+    intro hm ht hth hx
+    have hI : I = d.H := by
+      obtain ⟨j, h1, h2, hIe⟩ := himg
+      rw [hIe]; exact List.take_of_length_le (by omega)
+    refine ⟨hI, ?_⟩
+    have hfc := hx g0 hg0
+    rw [hf0] at hfc
+    have hSe : S = segStream C Mr d lay.cuts lay.cuts.length := by
+      rw [hS, hI]
+    have e : WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d'.metadata (segsOf (histM d') lay.cuts)) =
+        WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)) := by
+      simp [d', histM, hI]
+    refine ⟨rfl, ?_⟩
+    show TornAt C (crashLay fo lay q S.length (crashTgtR C Mr d lay I) (crashPre C Mr d lay)).old S.length
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d'.metadata (segsOf (histM d') lay.cuts)))
+    rw [hold, e, hSe, ← ht.1]
+    exact crash_tail_tornH habs hg0 hfc ht.1 (hth g0 hg0)
 
 /-! ## All the WALs -/
 
@@ -612,7 +699,7 @@ theorem inArea_name {r dir nm nm' : GoString} (h : InArea r dir nm) (h' : InArea
 
 /-- What the crash leaves of the WAL in `dir` (`d` its state): its crashed state and next layout. -/
 def CrashGood (C : WalCodec) (Mr : WalMarshal) (jr : Ino) (s : AbsDiskState)
-    (Ls : GMap GoString WalLay) (m' : Tree) (st' : Fs.OsState) (dir : GoString) (d : WalDur)
+    (Ls : GMap GoString WalLay) (m' : Tree) (st' : Fs.OsState) (c : Option GoString) (dir : GoString) (d : WalDur)
     (o : Option (WalDur × WalLay)) : Prop :=
   (walCrash d (o.map Prod.fst) ∧ ∀ d', o.map Prod.fst = some d' → walImgS d.H d.m d'.H) ∧
   (o = none → ∃ nm, InArea s.area dir nm ∧ m'.entry jr nm = none) ∧
@@ -631,7 +718,9 @@ def CrashGood (C : WalCodec) (Mr : WalMarshal) (jr : Ino) (s : AbsDiskState)
       ∀ g ∈ lay'.segs, ∃ g1 ∈ lay.pg ++ lay.segs, g1.name = g.name ∧ g1.ino = g.ino) ∧
   (∀ d' lay', o = some (d', lay') → ∀ lay, Ls !! dir = some lay → d.H = [] → TailZeros lay →
     TailZeros lay') ∧
-  (∀ d' lay', o = some (d', lay') → ∀ lay, Ls !! dir = some lay → lay'.pre = lay.pre ∨ lay'.pre = d.H)
+  (∀ d' lay', o = some (d', lay') → ∀ lay, Ls !! dir = some lay → lay'.pre = lay.pre ∨ lay'.pre = d.H) ∧
+  (∀ d' lay', o = some (d', lay') → ∀ lay, Ls !! dir = some lay → c ≠ some dir → d.m = d.H.length →
+    TailTorn C Mr d lay → TornHandle C Mr d lay → d'.H = d.H ∧ TailTorn C Mr d' lay')
 
 theorem crashGood_exists (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
     (s : AbsDiskState) (Ls : GMap GoString WalLay) (cl : List Claim) (n : Nat) (m' : Tree)
@@ -642,9 +731,12 @@ theorem crashGood_exists (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       (Named m' g.ino → (st'.fs.files !! g.ino).isSome) ∧
       ∃ f, st.fs.files !! g.ino = some f ∧ (∀ b (y : ByteG), g.bs[b]? = some y → f.cand b = y.2) ∧
         ∀ b c, g.om.size ≤ b → g.om.pc b = some c → f.cand b = c)
+    (c : Option GoString)
+    (hdk : ∀ dir d lay, s.wal !! dir = some d → Ls !! dir = some lay → c ≠ some dir →
+      CrashOkA C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) none cl n)
     (dir : GoString) (d : WalDur) (hd : s.wal !! dir = some d) :
-    ∃ o, CrashGood C Mr jr s Ls m' st' dir d o := by
-  obtain ⟨lay, nm, hj, hLs, hin, hjr, hnm, -, -, ⟨ents0, habs⟩, ⟨alt, halt, hcok⟩, -⟩ := hok.1 dir d hd
+    ∃ o, CrashGood C Mr jr s Ls m' st' c dir d o := by
+  obtain ⟨lay, nm, hj, hLs, hin, hjr, hnm, -, habsL, ⟨ents0, habs⟩, ⟨alt, halt, hcok⟩, -⟩ := hok.1 dir d hd
   -- the crash condition is the full layout's (the segments removed since the last directory sync back)
   have hf : ∀ g ∈ (unpurge lay.pg lay).segs, _ := fun g hg => hfiles g (mem_segsAll_all hLs hg)
   have hw1G := w1G_of_W1 C st st' m' (unpurge lay.pg lay) hw1 htree
@@ -653,33 +745,64 @@ theorem crashGood_exists (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       exact ⟨f, hf1, segBytesX_cand (habs.metas g hg).1 hc hpc⟩)
   have hct := hcok m' (fun i => st'.fs.files !! i) hreg (fun g hg => (hf g hg).1)
     (fun g hg hin => (hf g hg).2.1 (named_of_mem_walInos hin)) hw1G
+  -- with no cut pending on `dir`, no alternative (`DirKeysOk`): the full layout's `CrashTo`
+  have hctN : c ≠ some dir →
+      CrashTo C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) m' (fun i => st'.fs.files !! i) := fun hc => by
+    rcases hdk dir d lay hd hLs hc m' (fun i => st'.fs.files !! i) hreg (fun g hg => (hf g hg).1)
+      (fun g hg hin => (hf g hg).2.1 (named_of_mem_walInos hin)) hw1G with h | ⟨_, h, -⟩
+    · exact h
+    · cases h
   -- the layout whose `CrashTo` the crash gives: the full one, or the one before a pending cut's rename
   -- (with an empty history, the full one: there is one segment, no strict prefix to fall back to)
-  obtain ⟨lay0, ents0, habs0, hjr0, hnm0, hj0, hpre, hct0, htz0, hpr0⟩ : ∃ lay0 ents0,
+  obtain ⟨lay0, ents0, habs0, hjr0, hnm0, hj0, hpre, hct0, htz0, hpr0, hfull⟩ : ∃ lay0 ents0,
       WalAbsD C Mr (walFullD d lay.pg lay) lay0 ents0 ∧
       lay0.jr = lay.jr ∧ lay0.nm = lay.nm ∧ lay0.j = lay.j ∧ lay0.segs <+: (unpurge lay.pg lay).segs ∧
       CrashTo C Mr (walFullD d lay.pg lay) lay0 m' (fun i => st'.fs.files !! i) ∧
-      (d.H = [] → TailZeros lay → TailZeros lay0) ∧ lay0.pre = lay.pre := by
+      (d.H = [] → TailZeros lay → TailZeros lay0) ∧ lay0.pre = lay.pre ∧
+      (c ≠ some dir → lay0 = unpurge lay.pg lay) := by
+    by_cases hc : c ≠ some dir
+    · exact ⟨unpurge lay.pg lay, _, habs, rfl, rfl, rfl, List.prefix_refl _, hctN hc, fun _ hZ => hZ, rfl,
+        fun _ => rfl⟩
     rcases hct with h | ⟨l0, hl0, h⟩
-    · exact ⟨unpurge lay.pg lay, _, habs, rfl, rfl, rfl, List.prefix_refl _, h, fun _ hZ => hZ, rfl⟩
+    · exact ⟨unpurge lay.pg lay, _, habs, rfl, rfl, rfl, List.prefix_refl _, h, fun _ hZ => hZ, rfl,
+        fun _ => rfl⟩
     · obtain ⟨⟨e0, ha0⟩, h1, h2, hj', h3⟩ := halt l0 hl0
-      refine ⟨l0, e0, ha0, h1, h2, hj', h3.1, h, fun hH _ => absurd h3.2.1 ?_, h3.2.2⟩
+      refine ⟨l0, e0, ha0, h1, h2, hj', h3.1, h, fun hH _ => absurd h3.2.1 ?_, h3.2.2, fun h' => absurd h' hc⟩
       have := (ha0.segs_of_nil hH).2.1
       have := (habs.segs_of_nil hH).2.1
       omega
   rcases crashTo_start C Mr (walFullD d lay.pg lay) lay0 _ m' (fun i => st'.fs.files !! i) habs0
     (fun g hg => (hf g (hpre.subset hg)).2.1) hct0 with ⟨hn, he⟩ | ⟨d', lay', hc, hjr', hnm', he, hrest⟩
   · refine ⟨none, ⟨Or.inl ⟨hn, rfl⟩, fun _ h => by cases h⟩, fun _ => ⟨nm, hin, ?_⟩,
-      fun _ _ h => (by cases h), fun _ _ h => (by cases h), fun _ _ h => (by cases h)⟩
+      fun _ _ h => (by cases h), fun _ _ h => (by cases h), fun _ _ h => (by cases h),
+      fun _ _ h => (by cases h)⟩
     rw [← hjr, ← hnm, ← hjr0, ← hnm0]; exact he
   · refine ⟨some (d', { lay' with pg := [] }), ⟨hc.1, fun d1 h1 => by cases h1; exact hc.2⟩,
       fun h => (by cases h), fun d1 l1 h => ?_, fun d1 l1 h lay1 hl1 hH hZ => ?tz,
-      fun d1 l1 h lay1 hl1 => ?pre⟩
+      fun d1 l1 h lay1 hl1 => ?pre, fun d1 l1 h lay1 hl1 hc hm ht hth => ?torn⟩
+    case torn =>
+      -- (T3 non-return) no cut pending: the full layout crashed (`crashTo_start`'s torn conjunct)
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      rw [hLs] at hl1; cases hl1
+      have e := hfull hc
+      subst e
+      have hlast : (unpurge lay.pg lay).segs.getLast? = lay.segs.getLast? := by
+        simp only [unpurge_segs]; rw [List.getLast?_append]
+        cases e : lay.segs.getLast? with
+        | none => exact absurd (List.getLast?_eq_none_iff.1 e) habsL.nonempty
+        | some g => rfl
+      obtain ⟨hH', ht'⟩ := hrest.2.2.2.2.2.2.2.2.2.2.2.2 hm
+        ((TailTorn.congr (d' := walFullD d lay.pg lay) rfl rfl ht).congr_lay rfl rfl rfl)
+        (TornHandle.congr_lay (lay := lay) (lay' := unpurge lay.pg lay) rfl rfl hlast
+          (TornHandle.congr (d' := walFullD d lay.pg lay) rfl rfl hth))
+        (fun g hg => (hf g (List.mem_of_getLast? hg)).1)
+      exact ⟨hH', ht'.congr_lay rfl rfl rfl⟩
     case tz =>
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       rw [hLs] at hl1; cases hl1
-      exact hrest.2.2.2.2.2.2.2.2.2.2.2 hH (htz0 hH hZ)
+      exact hrest.2.2.2.2.2.2.2.2.2.2.2.1 hH (htz0 hH hZ)
         (fun g hg => (hf g (hpre.subset (List.mem_of_getLast? hg))).1)
     case pre =>
       simp only [Option.some.injEq, Prod.mk.injEq] at h
@@ -693,7 +816,7 @@ theorem crashGood_exists (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       · exact Or.inr rfl
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    obtain ⟨ha, hfit, h1, h2, h3, h4, hsub, h5, hj6, h6, -, -⟩ := hrest
+    obtain ⟨ha, hfit, h1, h2, h3, h4, hsub, h5, hj6, h6, -, -, -⟩ := hrest
     refine ⟨nm, hin, by rw [← hjr, ← hjr0, ← hjr'], by rw [← hnm, ← hnm0, ← hnm'],
       by rw [← hjr, ← hnm, ← hjr0, ← hnm0]; exact he, ha.setPg [], hfit,
       h1, h2, h3, h4, ⟨lay, hLs, hsub.trans (hpre.sublist.map _)⟩, fun g hg => ?_, fun lay1 hl1 => ?_⟩
@@ -772,7 +895,10 @@ theorem walCrash_pure (C : WalCodec) (_hC : C.Ok) (Mr : WalMarshal) (R : Roots) 
       FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (st'.fs.files !! g.ino) ∧
       (Named m' g.ino → (st'.fs.files !! g.ino).isSome) ∧
       ∃ f, st.fs.files !! g.ino = some f ∧ (∀ b (y : ByteG), g.bs[b]? = some y → f.cand b = y.2) ∧
-        ∀ b c, g.om.size ≤ b → g.om.pc b = some c → f.cand b = c) :
+        ∀ b c, g.om.size ≤ b → g.om.pc b = some c → f.cand b = c)
+    (c : Option GoString)
+    (hdk : ∀ dir d lay, s.wal !! dir = some d → Ls !! dir = some lay → c ≠ some dir →
+      CrashOkA C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) none cl n) :
     ∃ (s' : AbsDiskState) (Ls' : GMap GoString WalLay), walStCrashS s s' ∧ s'.area = s.area ∧
       walKeysInArea s' ∧ WalsStart C Mr R jr s' Ls' m' ∧ ((segsAll Ls').map (·.ino)).Nodup ∧
       (∀ dir lay, Ls' !! dir = some lay → ∀ g ∈ lay.segs, g.ino ∈ (segsAll Ls).map (·.ino) ∧
@@ -780,15 +906,18 @@ theorem walCrash_pure (C : WalCodec) (_hC : C.Ok) (Mr : WalMarshal) (R : Roots) 
       (∀ dir lay', Ls' !! dir = some lay' → ∃ lay, Ls !! dir = some lay ∧ lay'.j = lay.j) ∧
       (∀ dir d lay lay', s.wal !! dir = some d → Ls !! dir = some lay → Ls' !! dir = some lay' →
         d.H = [] → TailZeros lay → TailZeros lay') ∧
+      (∀ dir d lay lay', s.wal !! dir = some d → Ls !! dir = some lay → Ls' !! dir = some lay' →
+        lay'.pre = lay.pre ∨ lay'.pre = d.H) ∧
       ∀ dir d lay lay', s.wal !! dir = some d → Ls !! dir = some lay → Ls' !! dir = some lay' →
-        lay'.pre = lay.pre ∨ lay'.pre = d.H := by
+        c ≠ some dir → d.m = d.H.length → TailTorn C Mr d lay → TornHandle C Mr d lay →
+        ∃ d', s'.wal !! dir = some d' ∧ d'.H = d.H ∧ TailTorn C Mr d' lay' := by
   classical
-  let G := CrashGood C Mr jr s Ls m' st'
+  let G := CrashGood C Mr jr s Ls m' st' c
   let F : GoString → WalDur → Option (WalDur × WalLay) := fun dir d =>
     if h : ∃ o, G dir d o then Classical.choose h else none
   have hF : ∀ dir d, s.wal !! dir = some d → G dir d (F dir d) := by
     intro dir d hd
-    have h := crashGood_exists C Mr R jr s Ls cl n m' st st' hok hreg htree hw1 hfiles dir d hd
+    have h := crashGood_exists C Mr R jr s Ls cl n m' st st' hok hreg htree hw1 hfiles c hdk dir d hd
     show G dir d (if h : ∃ o, G dir d o then Classical.choose h else none)
     rw [dite_eq_left h]
     exact Classical.choose_spec h
@@ -830,7 +959,7 @@ theorem walCrash_pure (C : WalCodec) (_hC : C.Ok) (Mr : WalMarshal) (R : Roots) 
         simp only [Option.map_some, Option.some.injEq] at h
         exact ⟨d, p.1, rfl, by rw [hFd, ← h]⟩
   refine ⟨s', Ls', ⟨⟨rfl, rfl, fun dir d hd => ?_, fun dir hd => ?_⟩, fun dir d d' hd hd' => ?_⟩, rfl, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_,
-    fun dir lay' h => ?_, ?tzc, ?prec⟩
+    fun dir lay' h => ?_, ?tzc, ?prec, ?tornc⟩
   case tzc =>
     -- F-Z across the crash, for a WAL with an empty history
     intro dir d lay lay' hd hLs hLs' hH hZ
@@ -842,7 +971,14 @@ theorem walCrash_pure (C : WalCodec) (_hC : C.Ok) (Mr : WalMarshal) (R : Roots) 
     intro dir d lay lay' hd hLs hLs'
     obtain ⟨d0, d', hd0, hFd⟩ := hsomeL dir lay' hLs'
     rw [hd] at hd0; cases hd0
-    exact (hF dir d hd).2.2.2.2 d' lay' hFd lay hLs
+    exact (hF dir d hd).2.2.2.2.1 d' lay' hFd lay hLs
+  case tornc =>
+    -- (T3 non-return) a synced torn WAL with no cut pending: its crashed state and boot layout torn
+    intro dir d lay lay' hd hLs hLs' hc hm ht hth
+    obtain ⟨d0, d', hd0, hFd⟩ := hsomeL dir lay' hLs'
+    rw [hd] at hd0; cases hd0
+    obtain ⟨hH, ht'⟩ := (hF dir d hd).2.2.2.2.2 d' lay' hFd lay hLs hc hm ht hth
+    exact ⟨d', by rw [hs', hd]; simp [hFd], hH, ht'⟩
   rotate_right
   · -- each new layout's directory is an old layout's
     obtain ⟨d, d', hd, hFd⟩ := hsomeL dir lay' h

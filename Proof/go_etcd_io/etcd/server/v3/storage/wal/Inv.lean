@@ -1062,6 +1062,7 @@ def TornOk (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoStri
 
 variable {tt : TornTag → GoString → Prop}
 
+omit [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [GoGlobalContext] in
 theorem TailTorn.congr {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay : WalLay}
     (hH : d'.H = d.H) (hmd : d'.metadata = d.metadata) (h : TailTorn C Mr d lay) :
     TailTorn C Mr d' lay := by
@@ -1072,6 +1073,7 @@ theorem TailTorn.congr {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay : W
     simp [histM, hH, hmd]
   unfold TailTorn; rw [e, e']; exact h
 
+omit [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [GoGlobalContext] in
 /-- `TailTorn` reads only the layout's `z0`, `cuts` and `old`. -/
 theorem TailTorn.congr_lay {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay lay' : WalLay}
     (hz : lay'.z0 = lay.z0) (hc : lay'.cuts = lay.cuts) (ho : lay'.old = lay.old) (h : TailTorn C Mr d lay) :
@@ -1081,11 +1083,29 @@ theorem TailTorn.congr_lay {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay la
 /-- **The tail's handle is torn** ((T) of `notes/axiom-review/w1-typebytes-design.md` §29.1.3, §30.1, kept by
 (B') §31.2): the last segment's bytes, read from `z0` at the chain's CRC, meet a `Type`-0 record. At an exact tail
 they are `old` (so this is `TailTorn`'s second conjunct); `Repair`'s truncate keeps it by its bit (`repTie`), and
-the window's fdatasync (`syncLayP`) needs it to keep `TailTorn`. -/
+the window's fdatasync (`syncLayP`) needs it to keep `TailTorn`. Read below the segment's least crash size `lo`
+(T3 non-return, WAL lead 47's ledger entry): what a crash keeps of the handle, in an exact tail and in a resize window
+alike (`crash_tail_tornH`); a resize's announce lowers `lo` to `min lo tg`, where its own fact holds. -/
 def TornHandle (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
   ∀ g, lay.segs.getLast? = some g →
-    TornAt C (g.bs.map (·.1)) lay.z0 (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+    TornAt C ((g.bs.take g.om.lo).map (·.1)) lay.z0
+      (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
 
+omit [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [GoGlobalContext] in
+/-- **A tear below `t` is a tear below every `t' ≥ t`.** -/
+theorem TornAt.take_mono {C : WalCodec} {img : List w8} {off : Nat} {c : w32} {t t' : Nat} (ht : t ≤ t')
+    (h : TornAt C (img.take t) off c) : TornAt C (img.take t') off c := by
+  apply TornAt.of_take (t := t)
+  rw [List.take_take, Nat.min_eq_left ht]; exact h
+
+omit [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [GoGlobalContext] in
+/-- **The handle's whole bytes are torn** (`TornHandle`'s form before it read below `lo` only). -/
+theorem TornHandle.full {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} (h : TornHandle C Mr d lay) :
+    ∀ g, lay.segs.getLast? = some g →
+      TornAt C (g.bs.map (·.1)) lay.z0 (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) :=
+  fun g hg => TornAt.of_take (t := g.om.lo) (by rw [← List.map_take]; exact h g hg)
+
+omit [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [GoGlobalContext] in
 theorem TornHandle.congr {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay : WalLay}
     (hH : d'.H = d.H) (hmd : d'.metadata = d.metadata) (h : TornHandle C Mr d lay) :
     TornHandle C Mr d' lay := by
@@ -1094,6 +1114,7 @@ theorem TornHandle.congr {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay :
     simp [histM, hH, hmd]
   unfold TornHandle; rw [e']; exact h
 
+omit [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [GoGlobalContext] in
 /-- `TornHandle` reads only the layout's `z0`, `cuts` and last segment. -/
 theorem TornHandle.congr_lay {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay lay' : WalLay}
     (hz : lay'.z0 = lay.z0) (hc : lay'.cuts = lay.cuts) (hg : lay'.segs.getLast? = lay.segs.getLast?)
@@ -1107,7 +1128,7 @@ theorem tornHandle_of_idle {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : 
     TornHandle C Mr d lay := by
   intro g hg
   have h := tornAt_of_tailLast (habs.lastEx hi.1 g hg) hi.2.1 ht
-  rw [ht.1, ← hi.2.1]; exact h
+  rw [(hi.1 g hg).1, List.take_length, ht.1, ← hi.2.1]; exact h
 
 /-- **The directories whose layout is torn** (W1 Type bytes, design §15.3): `TornOk`'s predicate, the `tt`
 `walTailsRes` passes to `walLentRes`. -/
@@ -1686,8 +1707,9 @@ instance walLentRes_timeless (T : GMap GoString GName) (Ls : GMap GoString WalLa
 
 theorem walLentRes_init (T : GMap GoString GName) (Ls : GMap GoString WalLay)
     (hz : ∀ dir lay, T !! dir ≠ none → Ls !! dir = some lay → TailZeros lay) (hz0 : IdleZ0 T Ls)
-    (Cc : GSet GoString) (hc : ∀ d ∈ Cc, tt .clean d) :
-    walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ ∅ Cc ∗ walPreRes (W := W) Ls ⊢ walLentRes (W := W) T Ls tt := by
+    (Tb Cc : GSet GoString) (ht : ∀ d ∈ Tb, tt .torn d) (hTb : ∀ d ∈ Tb, T !! d = none)
+    (hc : ∀ d ∈ Cc, tt .clean d) :
+    walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) Tb ∅ Cc ∗ walPreRes (W := W) Ls ⊢ walLentRes (W := W) T Ls tt := by
   unfold walLentRes
   iintro ⟨Ha, Htz, Hpr⟩
   iexists ∅
@@ -1697,10 +1719,10 @@ theorem walLentRes_init (T : GMap GoString GName) (Ls : GMap GoString WalLay)
   isplitr
   · ipureintro; exact hz0
   isplitl [Htz]
-  · unfold walTornRes; iexists ∅, ∅, Cc, ∅; iframe Htz; ipureintro
-    exact ⟨fun d => by simp [GMap.not_elem_of_empty], fun d h => absurd h (GMap.not_elem_of_empty d),
-      tornReg_empty T, hc, fun d h => absurd h (GMap.not_elem_of_empty d),
-      fun d h => absurd h (GMap.not_elem_of_empty d)⟩
+  · unfold walTornRes; iexists Tb, ∅, Cc, Tb; iframe Htz; ipureintro
+    exact ⟨fun d => by simp [GMap.not_elem_of_empty], ht,
+      fun d => ⟨fun h => Or.inl (hTb d h), fun γ k t h => by rw [GMap.lookup_empty] at h; cases h⟩, hc,
+      fun d h => absurd h (GMap.not_elem_of_empty d), fun d h => absurd h (GMap.not_elem_of_empty d)⟩
   iframe Hpr
   iapply BigSepM.bigSepM_empty.2; iempintro
 
