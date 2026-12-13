@@ -93,10 +93,11 @@ theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   · iexists V; iexact Hpin
 
 /-- I-S. Inserting a received image preserves every running resource.
-Overwrite only the row for the same index if it already exists. -/
+Only a missing index needs a new image. -/
 theorem recv_body_insert (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA) (ph : BornPh)
-    (hr : match ph with | .running .. => True | _ => False) (j : w64) (V : backend.Data) :
+    (hr : match ph with | .running .. => True | _ => False) (j : w64) (V : backend.Data)
+    (hj : d.snaps !! uint.nat j = none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ dataBodyB c eqD L γf g WLb n d ph -∗ snapSaved c.γsd j -∗ imgPinB g j V -∗
       dataBodyB c eqD L γf g WLb n (daRecv (uint.nat j) V d) ph := by
@@ -109,20 +110,14 @@ theorem recv_body_insert (c : DataNU) (eqD : backend.Data → backend.Data → P
   iapply BigSepM.bigSepM_insert_delete.2
   isplitr
   · iexists j, V; iframe Hs Hp; ipureintro; exact ⟨rfl, fun _ h => h⟩
-  cases hj : d.snaps !! uint.nat j with
-  | none =>
-    have he : GMap.delete (uint.nat j) d.snaps = d.snaps := by
-      apply GMap.ext_iff'.2
-      intro t
-      by_cases ht : t = uint.nat j
-      · subst t; rw [GMap.lookup_delete, hj]
-      · rw [GMap.lookup_delete_ne _ (Ne.symm ht)]
-    have he2 : Iris.Std.delete d.snaps (uint.nat j) = d.snaps := he
-    rw [he2]
-    iexact Hsn
-  | some D =>
-    icases (BigSepM.bigSepM_delete (Φ := fun t D => iprop(∃ (k : w64) (V : backend.Data),
-      ⌜uint.nat k = t ∧ ∀ D0, eqD D0 V → eqD D0 D⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k V)) hj).1 $$ Hsn with ⟨-, Hrest⟩
-    iexact Hrest
+  have he : GMap.delete (uint.nat j) d.snaps = d.snaps := by
+    apply GMap.ext_iff'.2
+    intro t
+    by_cases ht : t = uint.nat j
+    · subst t; rw [GMap.lookup_delete, hj]
+    · rw [GMap.lookup_delete_ne _ (Ne.symm ht)]
+  have he2 : Iris.Std.delete d.snaps (uint.nat j) = d.snaps := he
+  rw [he2]
+  iexact Hsn
 
 end Perennial.EtcdGrove.etcd_dist.Skel

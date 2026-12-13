@@ -78,8 +78,9 @@ private theorem recv_evidence (c : DataNU) (img : GooseLocalGS GF → w64 → ba
   iright; iexact Hl
 
 /-- I-S. A saved index yields the WAL hook at the same data generation.
-In the presence of a live image we update both halves of the data state
-and issue its receipt. A release already certifies the index by the floor. -/
+An existing entry already supports the receipt. Keep its data intact even
+if another image is saved at the same index during a live rename. Only
+a new entry requires a member update. A release suffices via the floor. -/
 theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (γ : SrvRaft) (RH WH RU FU : IProp GF)
@@ -100,6 +101,23 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   imod Hacc $$ Hnc with ⟨Hnc, >Hi, Hclose⟩
   iunfold dataRepB at Hi
   icases Hi with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrec, %n, Hn, Hpf, %ph, Hv, Hrow, Hb⟩
+  by_cases hj : d.snaps !! uint.nat j ≠ none
+  · imod recRowB_record g.γrc γf WLb d d j (gnAtB_rcAtF hg.1) (fun _ h => h) hj $$ Hrec
+      with ⟨Hrec, #Hrc⟩
+    imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb] with -
+    · inext
+      iunfold dataRepB
+      iexists d
+      iframe Hd Hl1 Hl2 Hpv Hrec
+      iexists n
+      iframe Hn Hpf
+      iexists ph
+      iframe Hv Hrow Hb
+    imodintro
+    iframe Hnc
+    iintro !>
+    iapply srvSnapSd_of_rec c.γsd γf j $$ [$Hrc $Hsv]
+  have hmiss : d.snaps !! uint.nat j = none := Classical.byContradiction hj
   imod recv_body_running c eqD L γf g WLb n d ph (img L) (rmTB γf WLb)
     $$ Hdir Hb Hnc with ⟨Hnc, Hb, %hr⟩
   imod recv_evidence c img eqD L g γf WLb hg.1 n d ph j
@@ -108,7 +126,7 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   · isimp only [hImg] at Hi
     imod recv_member_record γ RH WH RU FU id γw γd γc γt γa c.γsd γf g hg.1 WLb k j V d
       _ recv_member_mask $$ Hmi Hav Hi Hsv Hd Hrec Hnc with ⟨Hnc, Hd, Hrec, -, #Hsd⟩
-    ihave Hb := recv_body_insert c eqD L γf g WLb n d ph hr j V $$ Hb Hsv Hp
+    ihave Hb := recv_body_insert c eqD L γf g WLb n d ph hr j V hmiss $$ Hb Hsv Hp
     imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb] with -
     · inext
       iunfold dataRepB
