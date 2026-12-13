@@ -140,11 +140,11 @@ theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundL
   iintro #Hpkg #Hrt
   iunfold bootstrapContract
   imodintro
-  iintro %Lk %Ir %Φ !> Hpre HΦ
+  iintro %Lk %Ir %rd %Φ !> Hpre HΦ
   icases Hpre with ⟨%Hpure, Hz, Hfg, Hv, Hro, Hms, Hwal, Htp, HLB, HIr⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
-  iapply (hb hC cfg U γ N Lk Ir h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
+  iapply (hb hC cfg U γ N Lk Ir rd h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
     [Hz Hfg Hv Hro Hms Hwal Htp HLB HIr] HΦ
   isplitr
   · iexact Hrt

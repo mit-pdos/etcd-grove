@@ -59,7 +59,7 @@ abbrev bootstrapBackend.specRestartAt (nt : Bool)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
     (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI)
     (Ds : backend.Data) (ms : MetaCI) (R' : IProp GF) (Rk : IProp GF)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF),
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (Q : backend.BNames → w64 → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
   -- (S6) the files maybe torn: a backend file, the member's WAL directory, the revival's open
@@ -97,7 +97,7 @@ abbrev bootstrapBackend.specRestartAt (nt : Bool)
           bkl ↦ bk ∗ ⌜(bk.beExist' = false → D = ∅) ∧ bootBackendDataR γA Dn⌝ ∗
           (∃ co : Option CSC, ownSnapCC bk.snapshot' (DFrac.own 1)
             ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
-          bootBackendRowsR cfg bk γA cil d cl (Lk := Lk) ∗ bootBackendNew cl N γA d Dn (Ir := Ir) (Q := Q) ∗
+          bootBackendRowsR cfg bk γA cil d cl (Lk := Lk) (rd := rd) ∗ bootBackendNew cl N γA d Dn (Ir := Ir) (Q := Q) ∗
           backend.wbTok d.γB ∗
           ((⌜uint.Z σ.base.index' ≤ uint.Z m0.1 ∧ Dn = D ∧ γA.m0 = m0⌝ ∗
               (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
@@ -115,10 +115,10 @@ token trivial: the revival's take given for free, the torn outcome refuted by `n
 theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True))
       (fun _ => iprop(False)) := by
-  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q h1 h2 h3 h4 _ hQ
+  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir rd Q h1 h2 h3 h4 _ hQ
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, -, HRk, -, HLB, HIr,
     HQ⟩ HΦ
-  wp_apply (bootstrapBackend.spec_T h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl Lk Ir Q iprop(True) .plain ∅
+  wp_apply (bootstrapBackend.spec_T h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl Lk Ir rd Q iprop(True) .plain ∅
       (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 hQ (fun h => nomatch h))
     $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HQ] as %bkl %err Hr
   · try dsimp only
@@ -145,7 +145,7 @@ abbrev bootstrapBackend.specRestartT : Prop :=
 /-- **`bootBackendRowsR` with the backend path's row `Hp`** (`bootBackendRowsR` is `Hp := bPath d.γB.db path`,
 `bootBackendRowsR_X`): the crash-mode arm leaves the open's output (`openOutM … md`) there instead. -/
 def bootBackendRowsRX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
-    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Hp : IProp GF) (Lk : TLink GF := TLink.triv) :
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Hp : IProp GF) (Lk : TLink GF := TLink.triv) (rd : Bool := false) :
     IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
@@ -161,7 +161,7 @@ def bootBackendRowsRX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk 
     "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
     "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
       -- (I-R; D67 lead 10) the names' meta-read mode, `consInv_alloc`'s
-      γA.rd = false⌝ ∗
+      γA.rd = rd⌝ ∗
     "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
@@ -184,9 +184,9 @@ def bootBackendRowsRX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk 
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
 
 theorem bootBackendRowsR_X (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
-    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Lk : TLink GF := TLink.triv) :
-    bootBackendRowsR (GF := GF) cfg bk γA cil d cl Lk =
-      bootBackendRowsRX cfg bk γA cil d cl (backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')) Lk := rfl
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Lk : TLink GF := TLink.triv) (rd : Bool := false) :
+    bootBackendRowsR (GF := GF) cfg bk γA cil d cl Lk rd =
+      bootBackendRowsRX cfg bk γA cil d cl (backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')) Lk rd := rfl
 
 -- `bootBackendNewM`, `bootBackendNew_M` and `bootIcLaw` moved to `bootstrapBackend.lean` (hNS H7, N4: the first-start
 -- arm states them), unchanged.
@@ -268,7 +268,7 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
     (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI)
     (Ds : backend.Data) (ms : MetaCI) (R' : IProp GF) (Rk : IProp GF)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (Q : backend.BNames → w64 → IProp GF)
     -- the open modes: the first open's file input, mode, frame and stopped frame; the caller's recovery resource;
     -- the snapshot opens' path fractions and mode families over their pair index and data
     -- (hNS H7, N4) the first open's mode without the inode, at the kept file's inode `i0` (the open's output pinned
@@ -348,7 +348,7 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
                 (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                   (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync' (fun _ => Qc0) i0
                   md0)
-                (Lk := Lk) ∗
+                (Lk := Lk) (rd := rd) ∗
               bootBackendNewM cl N γA d Dn (md0.at i0).tagOf (Ir := Ir) (Q := Q) ∗
               (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
                 ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') c1 js F R')) ∨
@@ -360,7 +360,7 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
                   (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                     (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
                     (QcJ σ.base.index') i1 (bmJ σ.base.index' Ds is))
-                  (Lk := Lk) ∗
+                  (Lk := Lk) (rd := rd) ∗
                 bootBackendNewM cl N γA d Dn ((bmJ σ.base.index' Ds is).at i1).tagOf (Ir := Ir) (Q := Q)))) ∨
       (⌜err = GoInterface.nil ∧ nt = false⌝ ∗ walAreaHeld a qp ∗ FwT a id cid σ Hs ∗
         ∃ (bk : bootstrappedBackend) (s : w64 × w64), bkl ↦ bk ∗ ⌜uint.Z σ.base.index' < uint.Z s.1⌝ ∗
@@ -429,8 +429,8 @@ theorem bkTakeQ_of_whole (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
 
 /-- `bootBackendRowsRX` is monotone in its path row. -/
 theorem bootBackendRowsRX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
-    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Hp Hp' : IProp GF) (Lk : TLink GF) :
-    (Hp -∗ Hp') ∗ bootBackendRowsRX cfg bk γA cil d cl Hp Lk ⊢ bootBackendRowsRX cfg bk γA cil d cl Hp' Lk := by
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Hp Hp' : IProp GF) (Lk : TLink GF) (rd : Bool := false) :
+    (Hp -∗ Hp') ∗ bootBackendRowsRX cfg bk γA cil d cl Hp Lk rd ⊢ bootBackendRowsRX cfg bk γA cil d cl Hp' Lk rd := by
   unfold bootBackendRowsRX
   iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18⟩
   iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H18
@@ -447,7 +447,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
     (h : bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk) :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q h1 h2 h3 h4 h5 hQ
+  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir rd Q h1 h2 h3 h4 h5 hQ
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB,
     HIr, HQ⟩ HΦ
   have hprem2 := hprem
@@ -459,7 +459,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
   · iintro %hlt
     iapply (snapHeldQ_one _ _ _).2
     iapply HRS $$ %hlt
-  wp_apply (h cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q
+  wp_apply (h cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir rd Q
       (backend.fileHolds (config.backendPathOf cfg.DataDir') D) .plain 0 (fun _ => iprop(True)) iprop(True) iprop(True)
       iprop(True) 1 none (fun i => onFs (bbolt.fileHoldsMDurS i Ds)) 1 none
       (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ Dj i => onFs (bbolt.fileHoldsMDurS i Dj))
@@ -508,10 +508,10 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     · ipureintro; exact hpure
     icases Hc with (⟨%hk, -, Hrows, Hnew, Hs⟩ | ⟨%hr, HR', Hren, %is, %i1, Hrows, Hnew⟩)
     · try simp only [BModeF.at, BMode.tagOf]
-      rw [bootBackendRowsR_X cfg bk γA cil d cl Lk, bootBackendNew_M]
+      rw [bootBackendRowsR_X cfg bk γA cil d cl Lk rd, bootBackendNew_M]
       iframe Hnew
       isplitl [Hrows]
-      · iapply bootBackendRowsRX_mono
+      · iapply (bootBackendRowsRX_mono _ _ _ _ _ _ _ _ _ rd)
         iframe Hrows
         simp only [openOutM]
         iintro ⟨Hp, -⟩
@@ -523,10 +523,10 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
       iapply (snapHeldQ_one _ _ _).1
       iapply Hs $$ %hlt
     · try simp only [BModeF.at, BMode.tagOf]
-      rw [bootBackendRowsR_X cfg bk γA cil d cl Lk, bootBackendNew_M]
+      rw [bootBackendRowsR_X cfg bk γA cil d cl Lk rd, bootBackendNew_M]
       iframe Hnew
       isplitl [Hrows]
-      · iapply bootBackendRowsRX_mono
+      · iapply (bootBackendRowsRX_mono _ _ _ _ _ _ _ _ _ rd)
         iframe Hrows
         simp only [openOutM]
         iintro ⟨Hp, -⟩

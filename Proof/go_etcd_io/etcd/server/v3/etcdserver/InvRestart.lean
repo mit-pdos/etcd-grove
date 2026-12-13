@@ -754,7 +754,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
     (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
-    (γo : Option backend.BNames := none) : IProp GF :=
+    (γo : Option backend.BNames := none) (rd : Bool := false) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -938,7 +938,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- reader's open share back (`applyMeta_share`)
     "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
       -- (I-R; D67 lead 10) the names' meta-read mode, `consInv_alloc`'s
-      γA.rd = false⌝ ∗
+      γA.rd = rd⌝ ∗
     -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of a
     -- backend the apply thread opens (`applySnapshot`'s `OpenSnapshotBackend`) at the protocol's
     -- names `π`, over an image whose meta keys are `π.m0`, at its fresh keys and payment rights
@@ -1044,15 +1044,15 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  bootOkRK cfg γ id N dir σ Hs i L D M b none Rw Lk Ir
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (rd : Bool := false) : IProp GF :=
+  bootOkRK cfg γ id N dir σ Hs i L D M b none Rw Lk Ir (rd := rd)
 
 theorem bootOkR_eq (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (Rw : TRow GF) (Lk : TLink GF)
-    (Ir : backend.BNames → IProp GF) :
-    bootOkR (GF := GF) cfg γ id N dir σ Hs i L D M b Rw Lk Ir =
-      bootOkRK cfg γ id N dir σ Hs i L D M b none Rw Lk Ir := rfl
+    (Ir : backend.BNames → IProp GF) (rd : Bool := false) :
+    bootOkR (GF := GF) cfg γ id N dir σ Hs i L D M b Rw Lk Ir rd =
+      bootOkRK cfg γ id N dir σ Hs i L D M b none Rw Lk Ir (rd := rd) := rfl
 
 /-- **`bootstrap`'s contract on a stopped member's data directory** (DRAFT, R2c; L3; a premise, as
 `bootstrapContract`): with the configuration's URLs, the storage registry's authority, and the
@@ -1136,7 +1136,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
       (M : GMap Loc MemStorNamesRec) (a : WalA GF)
-      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       -- (B4) a base at index 0 has term 0 (`bootstrapRaft`'s; the crash contract's)
       (σ.b = 0 → σ.base.term' = W64 0) ∧
@@ -1194,14 +1194,14 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (rd := rd) (Ir := Ir) ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}) ∗
   -- the `.snap.db` recovery (R3-34; `bootstrapCrashContract.recover`'s, with the changes of the first case)
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
       (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF)
-      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       -- (G14) the old backend's meta keys at its stored term: `bootstrapBackend` opens it before the recovery
       metaIs D (i, metaTermOf D) ∧
@@ -1252,7 +1252,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (Ir := Ir) ∗ R' ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (rd := rd) (Ir := Ir) ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}))

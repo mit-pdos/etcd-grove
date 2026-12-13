@@ -475,7 +475,7 @@ theorem NewServer.wp_proofGAtA_keeps
   iunfold bootstrapContractF at Hboot'
   -- (d6 §13.12.3 step (i), 2026-12-06) the contract quantifies the link and row; the server's are trivial
   -- (d6 round (B) B2, part 1) at the server's link `srvLink γ ρ.lw`, half the fresh late slot as its boot part
-  ispecialize Hboot' $$ %(srvLink γ ρ.lw) %(fun _ => iprop(True))
+  ispecialize Hboot' $$ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) %(!ρ.rd.kv.au)
   iunfold srvLateFresh at Hlw
   ihave ⟨HlwB, HlwK⟩ := dghostVar_halves ρ.lw (none : Option SrvLate) $$ Hlw
   -- (keepfix (c)) the contract's `srvTermPos γ.cl`, from the server's raft names (`srvRaftLogInv`)
@@ -2562,7 +2562,7 @@ theorem NewServer.wp_proofGAtA_keeps
     unfold srvFieldsBuiltNA srvLeadInv
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
-    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => absurd (h.symm.trans HγB.2.2.2.2) (by decide)⟩, d.γB, _, rfl, rfl,
+    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => by simpa using HγB.2.2.2.2.symm.trans h⟩, d.γB, _, rfl, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`

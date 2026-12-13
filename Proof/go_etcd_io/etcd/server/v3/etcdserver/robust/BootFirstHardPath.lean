@@ -236,7 +236,7 @@ theorem bootFirstG.haveBackend_hard
   icases Hh with ⟨Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, HLB, HIr⟩
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  wp_apply (hBB cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir (fun _ _ => iprop(True)) h1 h2 h3 h4
+  wp_apply (hBB cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir false (fun _ _ => iprop(True)) h1 h2 h3 h4
       (fun h => nomatch h) bootQMono_true)
     $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HQt] as %bkl %err Hr
   · iframe Hfg Hfile Hfiles Harea HRS HLB HIr HQt; try iframe #
@@ -416,7 +416,7 @@ theorem bootFirstG.haveBackend_torn
   icases Hh with ⟨Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, #Hph, HRk, Hrev, HLB, HIr⟩
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  wp_apply (hBBT γd img Rm cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir (fun _ _ => iprop(True)) h1 h2 h3 h4
+  wp_apply (hBBT γd img Rm cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir false (fun _ _ => iprop(True)) h1 h2 h3 h4
       (fun _ => ⟨hDne, hWd, hso⟩) bootQMono_true)
     $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HRk Hrev HQt] as %bkl %err Hr
   · iframe Hfg Hfile Hfiles Harea HRS HLB HIr HRk Hrev HQt; try iframe #
@@ -572,7 +572,7 @@ theorem bootFirstG.haveBackend_torn0
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
   wp_apply (hBB cfg N cl a id cid walFresh [] qp D m0 ∅ (walFresh.base.index', W64 0) iprop(True) iprop(True)
-      Lk Ir (fun _ _ => iprop(True)) h1 h2 h3 h4 (fun h => nomatch h) bootQMono_true)
+      Lk Ir false (fun _ _ => iprop(True)) h1 h2 h3 h4 (fun h => nomatch h) bootQMono_true)
     $$ [Hfg Hfile Hfiles Harea HLB HIr HQt] as %bkl %err Hr
   · iframe Hfg Hfile Hfiles Harea HLB HIr HQt; try iframe #
     isplitr

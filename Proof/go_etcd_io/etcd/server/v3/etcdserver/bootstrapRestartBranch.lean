@@ -199,7 +199,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartBranchAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ cfg U γ id N dir ps σ Hs i L D M a Rk γd img Rm Lk Ir hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
+  intro _ cfg U γ id N dir ps σ Hs i L D M a Rk γd img Rm Lk Ir rd hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir Hpure Hsot
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
@@ -372,7 +372,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     word
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir
+  wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir rd
       (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) bootQMono_true)
       $$ [Hfg Hvoff Hbf Hfw Harea HRk Htake HLB HIr HQt] as %bkl %berr Hb
   · iframe Hfg Hvoff Hbf Hfw Harea HLB HIr HQt; try iframe #
@@ -448,11 +448,11 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   have Hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit' := by
     rw [Hm0eq]; exact Hic
   wp_apply (bootRestart.walFromSnap_wp hBW cfg bkl bk co a id cid σ Hs qp γA cil d γ.cl N D Hfnc
-      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
+      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir rd) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
     as %bwl %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, Hrows, Hnew, Harea, Hmp, Hhs, %σr, %esL, -, #Hesl, Hents, Hreo,
       %Hσr⟩
   · iframe Hbk Hsnap Hfw Harea Hrows Hnew; try iframe #
-  icases bootBackendRowsRAt_pure cfg bk γA cil d γ.cl σ.hs.Term' Lk $$ Hrows with ⟨Hrows, %Hbe⟩
+  icases bootBackendRowsRAt_pure cfg bk γA cil d γ.cl σ.hs.Term' Lk rd $$ Hrows with ⟨Hrows, %Hbe⟩
   obtain ⟨Hbe1, HbeM, HbeR, HbeC⟩ := Hbe
   icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
   try wp_auto
@@ -644,7 +644,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort
     (restMemAt_dir γ.boot L ps _ dir Hst Hlog Hpsnd Hdir)
     (memBootUrls_dir ps γ.boot dir Hlog Hdir) rfl Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
+    hcs HbD (by rw [Hm0eq]) Lk Ir rd $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     iexact HprtOk
   imod Hok
@@ -698,7 +698,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartRecoverAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a Rk γd img Rm Lk Ir hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
+  intro _ cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a Rk γd img Rm Lk Ir rd hFw Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir HmD
     Hbeq Hpure
   obtain ⟨Hij, Hjb, -, Hrf, -, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, -, HDne, Hbnd⟩ := Hpure
   have Hjbase : j = σ.base.index' := by
@@ -877,7 +877,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) := imageRestAt_metaIs HI
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir
+  wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir rd
       (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩) bootQMono_true)
       $$ [Hfg Hvoff Hbf Hfw Harea Hsh HRk Htake HLB HIr HQt]
       as %bkl %berr Hb
@@ -954,11 +954,11 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   have Hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit' := by
     rw [Hm0eq]; exact Hrf.2.2.1
   wp_apply (bootRestart.walFromSnap_wp hBW cfg bkl bk co a id cid σ Hs qp γA cil d γ.cl N Ds Hfnc
-      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
+      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir rd) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
     as %bwl %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, Hrows, Hnew, Harea, Hmp, Hhs, %σr, %esL, -, #Hesl, Hents, Hreo,
       %Hσr⟩
   · iframe Hbk Hsnap Hfw Harea Hrows Hnew; try iframe #
-  icases bootBackendRowsRAt_pure cfg bk γA cil d γ.cl σ.hs.Term' Lk $$ Hrows with ⟨Hrows, %Hbe⟩
+  icases bootBackendRowsRAt_pure cfg bk γA cil d γ.cl σ.hs.Term' Lk rd $$ Hrows with ⟨Hrows, %Hbe⟩
   obtain ⟨Hbe1, HbeM, HbeR, HbeC⟩ := Hbe
   icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
   try wp_auto
@@ -1161,7 +1161,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
     qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort' hdir'
     (memUrls_dir_of_sorted _ _ dir hsort' hdir') (by rw [Hmfull]; funext k; exact Hst k) Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
+    hcs HbD (by rw [Hm0eq]) Lk Ir rd $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     iexact HprtOk
   imod Hok

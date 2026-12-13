@@ -409,7 +409,7 @@ theorem NewServer.wp_proofRG
           monoNatAuthOwn γt 1 ct' ∗ memStorCells M ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γt (uint.nat j + 1)) ∗
-          bootOkR cfg γ id N dir σ Hs i' A' D' M b (Lk := srvLink γ ρ.lw)) -∗ Φ (PairV #b #err)) -∗
+          bootOkR cfg γ id N dir σ Hs i' A' D' M b (Lk := srvLink γ ρ.lw) (rd := !ρ.rd.kv.au)) -∗ Φ (PairV #b #err)) -∗
       WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Hlc1 Hsd0]
   · iintro %Φ ⟨Hz, Hf, Hv, Hcr, Htk, HlwB⟩ HΦ
     icases Hrow with (%Hrow | Hrow)
@@ -435,7 +435,7 @@ theorem NewServer.wp_proofRG
       have HbA0 : γ.boot.length ≤ A₀.length := by rw [← HiA, ← HbLen']; exact Hbl
       simp only at Hcio
       rw [Nat.min_eq_right HbA0, restModelAt_full _ _ _ _ (Nat.le_refl _)] at Hcio
-      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) %(!ρ.rd.kv.au) [] [] []
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
           Hbwb, Hpurl, Hvot, ⟨Hcvl, Hcio⟩, Hterm i₀ Hsw.2, Hbnd⟩
@@ -578,7 +578,7 @@ theorem NewServer.wp_proofRG
       rw [Nat.min_eq_right Hboot0, restModelAt_full _ _ _ _ (Nat.le_refl _)] at HcioJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
-        %(fun _ => iprop(True)) [] [] [] []
+        %(fun _ => iprop(True)) %(!ρ.rd.kv.au) [] [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
           Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, ⟨HcvlJ, HcioJ⟩, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
@@ -2794,7 +2794,7 @@ theorem NewServer.wp_proofRG
     unfold srvFieldsBuilt srvLeadInv
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
-    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => absurd (h.symm.trans HγB.2.2.2.2) (by decide)⟩, d.γB, _, rfl, rfl,
+    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => by simpa using HγB.2.2.2.2.symm.trans h⟩, d.γB, _, rfl, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`

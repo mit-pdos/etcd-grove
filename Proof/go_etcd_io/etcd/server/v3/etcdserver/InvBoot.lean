@@ -378,7 +378,7 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) (rd : Bool := false) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -567,7 +567,7 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- reader's open share back (`applyMeta_share`)
     "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
       -- (I-R; D67 lead 10) the names' meta-read mode, `consInv_alloc`'s
-      γA.rd = false⌝ ∗
+      γA.rd = rd⌝ ∗
     -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of a
     -- backend the apply thread opens (`applySnapshot`'s `OpenSnapshotBackend`) at the protocol's
     -- names `π`, over an image whose meta keys are `π.m0`, at its fresh keys and payment rights
@@ -687,13 +687,13 @@ had before hNS H3 (`bootOk_eq`, `rfl`; coordinator-E #84 7469560227 Q2). -/
 def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  bootOkK cfg γ id ctxs N dir b none Rw Lk Ir
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (rd : Bool := false) : IProp GF :=
+  bootOkK cfg γ id ctxs N dir b none Rw Lk Ir (rd := rd)
 
 theorem bootOk_eq (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (Rw : TRow GF) (Lk : TLink GF)
-    (Ir : backend.BNames → IProp GF) :
-    bootOk (GF := GF) cfg γ id ctxs N dir b Rw Lk Ir = bootOkK cfg γ id ctxs N dir b none Rw Lk Ir := rfl
+    (Ir : backend.BNames → IProp GF) (rd : Bool := false) :
+    bootOk (GF := GF) cfg γ id ctxs N dir b Rw Lk Ir rd = bootOkK cfg γ id ctxs N dir b none Rw Lk Ir (rd := rd) := rfl
 
 /-- **The configuration's URLs, as `bootstrap` reads them** (D19r (F), 2026-10-18): the peer and
 client URL slices and the initial cluster's map (member name to its peer URLs' slice), with their
@@ -778,7 +778,7 @@ gives (`Lk.B`, `∀ γB, Ir γB`), as the `bootstrap.spec*` axioms: until then a
 def bootstrapContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) :
     IProp GF :=
-  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
       ({{ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         -- (sweep repairs 1, L4) a zap logger
@@ -798,7 +798,7 @@ def bootstrapContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U :
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-          bootOk cfg γ id ctxs N dir b (Lk := Lk) (Ir := Ir) }}))
+          bootOk cfg γ id ctxs N dir b (Lk := Lk) (rd := rd) (Ir := Ir) }}))
 
 instance bootstrapContract_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
@@ -813,7 +813,7 @@ other members' peer addresses, not yet served). -/
 def bootstrapContractF (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
     (dir : w64 → List GoString) : IProp GF :=
-  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
       ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
@@ -828,7 +828,7 @@ def bootstrapContractF (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
         R ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-          bootOk cfg γ id ctxs N dir b (Lk := Lk) (Ir := Ir)) }}))
+          bootOk cfg γ id ctxs N dir b (Lk := Lk) (rd := rd) (Ir := Ir)) }}))
 
 instance bootstrapContractF_persistent (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -848,8 +848,8 @@ theorem bootstrapContractF_of (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.co
   iunfold bootstrapContract at H
   iunfold bootstrapContractF
   imodintro
-  iintro %Lk %Ir %Φ !> ⟨HR, Hpre⟩ HΦ
-  iapply H $$ %Lk %Ir Hpre
+  iintro %Lk %Ir %rd %Φ !> ⟨HR, Hpre⟩ HΦ
+  iapply H $$ %Lk %Ir %rd Hpre
   iintro !> %b %err Hpost
   iapply HΦ
   iframe

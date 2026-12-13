@@ -85,7 +85,7 @@ abbrev bootstrapBackend.specFirstExist : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat)
     (cl : Cluster)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (Q : backend.BNames → w64 → IProp GF)
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF) (HkOk : (backend.BNames → backend.Data → IProp GF) → Prop)
     (Fx : IProp GF) (mf : BModeF HasLC.hasLC GF) (D0 : backend.Data)
     (Qc0 Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : Prop),
@@ -115,7 +115,7 @@ abbrev bootstrapBackend.specFirstExist : Prop :=
           (Hk : backend.BNames → backend.Data → IProp GF),
           bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D
             ∧ (bk.beExist' = false → D0 = ∅) ∧ (bk.beExist' = true → xb)⌝ ∗ ⌜HkOk Hk⌝ ∗
-          bootBackendRows cfg bk γA cil d cl (Lk := Lk)
+          bootBackendRows cfg bk γA cil d cl (Lk := Lk) (rd := rd)
             (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
               (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
               (bootQoS bk.beExist' Qo0 Qs0) i0 mf (fun _ => Pr γA) (fun _ => Hk d.γB)) ∗

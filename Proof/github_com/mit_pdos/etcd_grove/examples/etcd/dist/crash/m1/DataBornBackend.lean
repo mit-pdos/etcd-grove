@@ -399,7 +399,7 @@ theorem dataU.bootstrapBackend_holdsB
   · iintro !> %γB %a %b %hab -
     imodintro; itrivial
   ihave #Hsync := syncFrames cfg c γc g.γb r gic gout γo js A ⟨cf, hcf⟩
-  have hS := hspec cfg p.N c.cl Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
+  have hS := hspec cfg p.N c.cl Lk Ir false BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
     md D0 (fun _ => A) Qo Qs (odb ≠ none) hlen hcfg hwb hdbo bootQMono_true
     (bornExistHalf hEx cfg js hs odb D0 hname hdata)

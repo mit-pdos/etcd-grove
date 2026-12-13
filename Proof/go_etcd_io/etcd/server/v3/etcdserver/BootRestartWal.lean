@@ -127,16 +127,16 @@ theorem bootRestart.walFromSnap_wp [inj : go.BasicIntoValInj]
     (d : mvcc.KBReal) (cl : Cluster) (N : Nat) (Dn : backend.Data)
     (hf : cfg.ForceNewCluster' = false) (hns : cfg.UnsafeNoFsync' = false) (hdir : a.dir = cfg.DedicatedWALDir')
     (hdne : a.dir ≠ []) (hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit') (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (rd : Bool := false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bkl ↦ bk ∗ ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ ∗
         walFilesRT a id cid σ Hs ∗ walAreaHeld a qp ∗
-        bootBackendRowsR cfg bk γA cil d cl Lk ∗ bootBackendNew cl N γA d Dn Ir }}
+        bootBackendRowsR cfg bk γA cil d cl Lk rd ∗ bootBackendNew cl N γA d Dn Ir }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
     {{ (bw w hp : Loc) (esl : GoSlice) (mp : Loc), RET (PairV #bw #(GoInterface.nil));
         bw ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp ∗ bkl ↦ bk ∗
         ownSnapCC bk.snapshot' (DFrac.own 1) ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩ ∗
-        bootBackendRowsRAt cfg bk γA cil d cl σ.hs.Term' Lk ∗ bootBackendNew cl N γA d Dn Ir ∗
+        bootBackendRowsRAt cfg bk γA cil d cl σ.hs.Term' Lk rd ∗ bootBackendNew cl N γA d Dn Ir ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr)) ∗
         mp ↦ snapshotMetadata.mk id cid ∗ hsOpt hp σ.hs ∗
