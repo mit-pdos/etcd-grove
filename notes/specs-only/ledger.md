@@ -53032,3 +53032,14 @@ Decision: as above (WAL lead 65, under codex-1's scope 7679300621).
 - Untrusted (defs tier, I-W); a definition move in theorem A's closure (ClosureChk at the push). No axiom, trusted text
   or final statement moves.
 Decision: as above (codex-1's ruling 7680496759; interface posted to lead 71, 7680610594).
+- **Amendment (WAL lead 73, same day; codex-1 #92 7680658731, "skip preallocating a restart list name"):** the restart
+  open (`walLbF_set`, `WalOpenLinked.walOpen`) shoots the slot at tag `0` (`walPinPend_set0`), like the pre-Start
+  freeze: a restart generation's slot names no live list, so `walPinNz γf` is refuted there (`□ (walPinNz γf -∗ False)`
+  in the restart keep's `WK`), and `storeBindR`, `storePendingR` and `rnRestartAllocKS.law` are **unchanged** (the
+  pre-allocation above is dropped). `real/WalCrashW33{,R}` take a generic `HN` with `□ (HN -∗ False)` in their keep.
+  The live shot (`walPinPend_setK`, `νk.ν.cm`) is the first start's (`walLbF_setFresh`, `RealFreshLinked`, `WalP1Gate`).
+  `dataStoreR_crash.spec`'s implementers that do not read the wand take it and drop it (`dataBorn_crash_holds` gains a
+  generic `HN`; its handover instantiates `walPinNz γf`). **Open (next):** codex-1's boot arm — the member's `HN` covers
+  both arms of lead 71's `floorNz` (the restart keep proves the wand for any `HN` from `hBoot.2 hb`, `hb : 0 <
+  cl.bootLen` retained beside the restart log into `storeAnchorR`; the first start refutes the boot arm by the unsynced
+  boot pin); the restart `WK`'s refutation then goes.
