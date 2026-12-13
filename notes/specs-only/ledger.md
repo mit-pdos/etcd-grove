@@ -44310,3 +44310,27 @@ spec passed in as in NodeBridge. No existing statement or trusted text changes.
 Prove the third confRowW case from the members image at the applied prefix,
 with its confView and the snapshot configuration bound. Add standalone
 BootConfRows lemmas only. No existing statement or trusted row changes.
+
+## 2026-12-12 — C2: `epCsAt` at the applied members (I-N; member-start lead 15)
+
+- **Specs:** `epCsAt` (InvApplier), `dvView_cc`/`dvView_ccR`'s `m'`, `rnRestartOk` (InvRaftNode), `EtcdServer.apply.specAt`,
+  `applyEntries.specBatchAt`, `applyAll.specBatch`/`specSnapM` (their `epCsAt`), and the run-side carriers (`RunOn`,
+  `InvRunRes`, `RunResL`, `StopShutdown`, `AuthCompRows`, `NewServerRFacts`).
+- **Defect:** `epCsAt γs L cs := ⌜L = []⌝ ∨ epCsVoters γs cs` is false inside the bootstrap batch at a restart (raft's
+  answer is the recovered prefix's conf state); `dvView_cc` returned `m' = simple cfg` (staged by lead 14).
+- **Change:** `epCsAt γs k0 L cs := ⌜L = []⌝ ∨ epCsIs cs (simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L)))`,
+  as posted to codex-1 (#92 7662119190). `dvView_cc` returns `m' = simple (srvMemIds … (γs.pre ++ (L ++ [m])))`;
+  `EtcdServer__apply` produces `epCsAt` from raft's answer (`epCsIs csl m'`), a normal entry and a refused change keep it
+  (`srvMemIds_snoc_normal`, `srvMemIds_snoc_cc`). `apply`/`applyEntries` carry it at the view's `kv`, `applyAll` and `run`
+  at `γn.k0`. Consumers that need the voters (the snapshot paths: `snapshotIfNeeded`'s `epCsCfg`, `createMergedSnapshot`)
+  get them from `srvMemIds_cfg_inv`, i.e. `bootLen ≤ max k0 |pre ++ L|`: a received snapshot is past the boot log
+  (`specSnapM`'s premise); a snapshot of the applied prefix takes a new pure premise of `applyAll.specBatch`,
+  `bootLen ≤ max γn.k0 (A ++ unapplied ai ms).length`, which `run` discharges from `rnRestartOk`'s new conjuncts (fresh arm:
+  `γ.k0 = γ.node.boot.length`; restart arm: `γ.node.boot.length ≤ max γ.k0 γ.a0.length`, from `NodeStartSpecR`'s premise
+  of lead 13).
+- **Open (step D):** the restart arm's conjunct and `applyAll`'s premise hold only while the restart contract has
+  `bootLen ≤ i`. Inside the boot window, Go can snapshot at a batch end `ai' < bootLen` with the prefix's ConfState
+  (`nonissues/etcd-boot-batch-snapshot-partial-confstate.md`), which `snapshotCert_make` (at `confAt`) cannot certify.
+  Asked codex-1 on #92 (7662541447). D replaces the two facts with the answer.
+- **Polarity / reach:** premise side of theorem A; no axiom, trusted text or final statement.
+- **Decision:** member-start lead 15 (untrusted; no approval needed).
