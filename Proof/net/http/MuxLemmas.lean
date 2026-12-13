@@ -108,6 +108,11 @@ end lemmas
 
 /-! ### `route` picks the longest matching pattern (#90 R2) -/
 
+section routing
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+
+
 /-- `route`'s step. -/
 def routeStep (best : Option GoString) (p : GoString) : Option GoString :=
   match best with
@@ -264,14 +269,14 @@ theorem muxRoute_leases_ne_none {pats : List GoString} {R : HReq} (hp : go!"/lea
     unfold slashRedir
     rw [hcont]
     simp only [Bool.not_true, Bool.and_false, Bool.false_and]
-  have hc : cleanPath go!"/leases" = true := by decide
+  have hc : cleanPath go!"/leases" = true := by first | decide +kernel | rfl
   have hcond : (slashRedir pats R.path || (R.meth != go!"CONNECT" && !cleanPath R.path)) = false := by
     rw [hR, hs, hc]
     simp
   unfold muxRoute
   simp only [hcond, Bool.false_eq_true, ↓reduceIte]
   rw [hR]
-  exact route_ne_none hp (by decide)
+  exact route_ne_none hp (by first | decide | decide +kernel)
 
 /-- A mux with `/leases` registered routes no request to `/leases` to `/`. -/
 theorem muxRoute_root_ne_leases {pats : List GoString} {R : HReq} (hp : go!"/leases" ∈ pats)
@@ -280,6 +285,8 @@ theorem muxRoute_root_ne_leases {pats : List GoString} {R : HReq} (hp : go!"/lea
   have hl := route_longest (route_of_muxRoute h) hp (by rw [hR]; decide)
   revert hl
   decide
+
+end routing
 
 section dispatch
 variable [GooseExts] [GooseSemantics] [GooseInterp]
