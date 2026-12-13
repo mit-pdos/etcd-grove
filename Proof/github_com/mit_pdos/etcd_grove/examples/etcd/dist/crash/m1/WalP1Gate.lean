@@ -23,6 +23,10 @@ the first `Save`, at a zero-write (torn or blank) cut and at a retained nonempty
 * **The interface** (`P1Iface`): the step laws whose producers do not exist yet, each with its producer, and the gate
   (`walP1_gate`, proved over them): from the first boot's rest to the crash's endpoint, for both cuts, at the real hook
   `sdOf γf` and the commit name `γb = νk.γc` the bind pinned.
+* **The crash in the keep's form** (`walP1Crash.spec`, T1 lead 22): the WAL keep's crash law `walKeep_crash.spec`
+  itself (the form of `walKeep_crashK_img0`), its next generation's WAL `walRestW` with the cut it came from
+  (`walP1Cut`), which the floor splits. `m1/WalP1GateReal.lean` proves it at the real WAL from `walKeep_crashK_img0`
+  and a named producer of `walLentImgK0` (`walStartLent0.law`).
 
 Defs tier: definitions, lemmas and a composition over stated laws; no proof of a Go function. -/
 module
@@ -31,6 +35,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFreshUI
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalULentImg0
 
 @[expose] public section
 
@@ -46,7 +51,7 @@ namespace Skel
 namespace WalP1Gate
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (WalAbs walAbsOfHist walNz)
+open Perennial.EtcdGrove.Robust (WalAbs walAbsOfHist walNz SDK)
 open WalKeepR (savedBootR walSavedAbs savedMetaR)
 
 /-! ## The one fact (I-W) -/
@@ -208,13 +213,33 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **The next generation's ghost state** (I-W; T1 lead 22), wrapped so that it is not a local instance beside the
+section's `hG` (the crashing generation): an explicit `HeapGS` binder would be one, and instance search would pick it. -/
+structure NextGen (GF : BundledGFunctors) where
+  hG : HeapGS HasLC.hasLC GF
+
+/-- **The gate's crash: the WAL keep's crash law** (I-W, I-R; P1.d', T1 lead 22): `walKeep_crash.spec` at K1's
+skeleton (`skelK cl`), the kit's certificates (`SDK νk.sd`) and commit bounds (`rnCommitLb νk.γc`), the keep
+`WK` the store after `Start`'s bind (`Lent`, the lend's discarded slot naming `md`, the shot slot), raft's crashed state
+`Proto`, and the next generation's (`ng`) at-rest WAL `walRestW` with the cut it came from (`walP1Cut F md`: the kit's
+history `Hs` with `F Hs n`, a cut `j` from its synced mark). `walKeep_crashK_img0` has this form (at
+`F := walSnapHistR`), and `m1/WalP1GateReal.lean`'s `walP1Crash_real` proves it from that law. -/
+abbrev walP1Crash.spec (ng : NextGen GF) (ℓ : WalU.WalLoc) (cl : Cluster)
+    (Lent : GName → GName → WalNamesK GF → IProp GF) (TokW CW CD : IProp GF) (Proto : WalAbs → IProp GF)
+    (F : WalHist → Nat → Prop) : Prop :=
+  ∀ γw γf (νk : WalNamesK GF) (md : Robust.WalMeta),
+    walKeep_crash.spec (skelK (GF := GF) cl) (SDK νk.sd) (rnCommitLb νk.γc)
+      iprop(Lent γw γf νk ∗ walHandedK νk γw md ∗ walPinF γf (γw, νk.γc)) TokW CW CD
+      (fun w => iprop(WalU.walRestW (hG := ng.hG) ℓ w ∗ ⌜walP1Cut F md w⌝)) Proto
+
 /-- **P1's step laws along a first boot** (I-W, I-R; ledger W45 Addendum 4), stated where their producers do not exist
 yet. The phases' resources are abstract (`Unborn`, `Created`, `Lent`): what the gate checks is how the names flow
 (`γd`, `γf`, the hook `sdOf γf`, `γw`, the boot pin, the slot, `νk`, `γb = νk.γc`) and which halves and facts each law
-takes and gives. The next generation's resources are at the section's `hG` (the crash's own `crashed` is `Crashed`).
+takes and gives. The crash is the current generation's (`hG`, its `crashed`); the next generation's resources are at
+`ng` (T1 lead 22; until then at `hG`, with the crash's `crashed` an abstract `Crashed`).
 Producers: `alloc` data + T1 (P1.b'), `create` T1, `lend` codex-1 + T1 (P1.c'), `crash` T1 (P1.d') over codex-1's
 fresh-kit crash law, `floor` codex-1 (finding G2). -/
-structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) where
+structure P1Iface (ng : NextGen GF) (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) where
   /-- The first boot's at-rest input (the member's WAL and data at rest). -/
   Boot : IProp GF
   /-- The data store's snapshot certificates at the generation `γf` (the real hook,
@@ -225,11 +250,12 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
   Lent : GName → GName → WalNamesK GF → IProp GF
   /-- The vacancy's crash token at `x` (realization: `nodeCrashTok cl id x`, from the armed vacancy). -/
   VacTok : CrashNames → IProp GF
-  /-- The crash's inputs and leftover (`walKeep_crash.spec`'s `tokW`, `CW`, `CD`) and the old generation's `crashed`. -/
+  /-- The crash's inputs and leftover (`walKeep_crash.spec`'s `tokW`, `CW`, `CD`). -/
   TokW : IProp GF
   CW : IProp GF
   CD : IProp GF
-  Crashed : IProp GF
+  /-- Raft's crashed state at the next generation's WAL (`walKeep_crash.spec`'s `Proto`; realization `raftProtoX cl id`). -/
+  Proto : WalAbs → IProp GF
   /-- What raft's durability knows of the fresh kit's history at a crash, at the synced mark. -/
   FreshHist : WalHist → Nat → Prop
   /-- **Allocation** (P1.b'; data + T1): the data store first; its `γf` and original boot pin, at a WAL with no synced
@@ -246,17 +272,14 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
   lend : ∀ γw γf md x, ⊢ Created γw γf md -∗ walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0) -∗ VacTok x
     ={E}=∗ ∃ νk : WalNamesK GF, ⌜νk.sd = (fun j => sdOf γf j) ∧ νk.rk = 0 ∧ νk.x = x⌝ ∗
       walHandedK νk γw md ∗ rnCommitLb νk.γc 0 ∗ WalKeepR.allocatedR γw ∗ Lent γw γf νk
-  /-- **The crash halfway through the first `Save`** (P1.d'; T1 over codex-1's fresh-kit crash law): the live store
-  after `Start`'s bind (the shot slot), the crash's inputs and `crashed` give the leftover, the next generation's area
-  rows, and the files the crash keeps at a cut `j` from the synced mark `n`, with the kit's history `FreshHist`. The
-  area's closing at any representation is `WalU.walU_crashAreaR`'s (G3: the area's rows, not `walRestRep`). The lend's
-  discarded slot `walHandedK νk γw md` names `md` (codex-1, #92 7667180217: without it nothing ties `md` to the store, and
-  the promised `md = walMetaEnc id cid` is false); the producer agrees it with the store slot's `h.md`. -/
-  crash : ∀ γw γf (νk : WalNamesK GF) md, ⊢ Lent γw γf νk -∗ walHandedK νk γw md -∗ walPinF γf (γw, νk.γc) -∗ TokW -∗
-      CW -∗ Crashed
-    ={⊤}=∗ CD ∗ ∃ (a' : WalA GF) (cid : w64) (Hs : WalHist) (n j : Nat) (σ : StorContents),
-      ⌜md = walMetaEnc id cid ∧ FreshHist Hs n ∧ n ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ ∗
-      WalU.walAreaRest a' ℓ ∗ walFilesK a' id cid 0 σ (Hs.take j) false
+  /-- **The crash halfway through the first `Save`** (P1.d'; T1 lead 22: the WAL keep's crash law, `walP1Crash.spec`): the
+  live store after `Start`'s bind (`Lent` and the shot slot), the crash's inputs and `crashed` give the keep's post: the
+  kit's state and its crash, K1's slice, the certificates, the commit bounds' law, the leftover, raft's crashed state,
+  and the next generation's at-rest WAL with the cut it came from (the kit's history with `FreshHist`, a cut from the
+  synced mark). The lend's discarded slot `walHandedK νk γw md` names `md` (codex-1, #92 7667180217); the producer agrees
+  it with the store slot's `h.md` (`walStartLent0.law`). Until T1 lead 22 this field gave the area's rows and the files
+  at the cut, and the gate closed them (`walP1_cutRest`); `walKeep_crashK_img0` closes them itself. -/
+  crash : walP1Crash.spec ng ℓ cl Lent TokW CW CD Proto FreshHist
   /-- **The first-write floor** (finding G2; codex-1, raft's durability at the fresh kit: a founder's first `Ready`
   commits the bootstrap entries, `raft.StartNode`, and commits only grow): every prefix of the kit's history from the
   synced mark on that holds a write reads at least the boot commit. No present invariant states it: the kit's boot
@@ -273,23 +296,26 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
 /-- **The gate** (W45 P1; codex-1's first integration test): `Create` → `StartNode` → `Start` → a crash halfway through
 the first `Save`. From the first boot's rest, the vacancy's token, the crash's inputs and `crashed`: the names fixed at
 allocation (`γf`, the boot pin) and at the lend (`νk` at the real hook `sdOf γf`, `γb = νk.γc`, the slot shot at
-`(γw, γb)` with the data bound's conversion), the crash's leftover, and the next generation's WAL at the cut's state
-`w'`, at one of the two endpoints:
+`(γw, γb)` with the data bound's conversion), the crash's leftover, raft's crashed state, and the next generation's
+(`ng`) WAL at the cut's state `w'`, at one of the endpoints:
 - a **zero-write cut** (torn or blank first `Save`): `w' = made md [] 0`, `WalU.walRestW` (its torn disjunct
   `walFilesZ` allowed, no clean assumption), the fresh boot's input (`walU_alloc`'s `hu`);
 - a **retained nonempty cut**: `WalU.walRestW ℓ w'` with `walSavedAbs w'`, its contents and `savedBootR cl id w'`:
   W33's `storeR_allocW33` premises, the restart path's input (with the new generation's boot authority);
 - a **snapshot-only cut** (G2, ledger W45 Addendum 6): `WalU.walRestW ℓ w'` with `walSavedAbs w'` reading `walFresh`, Go's
-  real restart at commit 0 and no voters. No present restart law takes it (Addendum 6 names them). -/
-theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I : P1Iface (GF := GF) ℓ cl id E)
-    (x : CrashNames) :
-    ⊢ I.Boot -∗ I.VacTok x -∗ I.TokW -∗ I.CW -∗ I.Crashed ={E}=∗ |={⊤}=>
+  real restart at commit 0 and no voters. No present restart law takes it (Addendum 6 names them).
+(T1 lead 22) The crash is the WAL keep's crash law (`walP1Crash.spec`); its next generation's `walRestW` comes with the
+cut, which the floor splits (`walP1Fact_cut`). -/
+theorem walP1_gate (ng : NextGen GF) (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset)
+    (I : P1Iface (GF := GF) ng ℓ cl id E) (x : CrashNames) :
+    ⊢ I.Boot -∗ I.VacTok x -∗ I.TokW -∗ I.CW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={E}=∗ |={⊤}=>
       ∃ (γd γf γw : GName) (νk : WalNamesK GF) (md : Robust.WalMeta) (w' : WalAbs),
         bornPinD γd γf ∗ ⌜νk.sd = (fun j => I.sdOf γf j) ∧ νk.rk = 0 ∧ νk.x = x⌝ ∗ walHandedK νk γw md ∗
-        walPinF γf (γw, νk.γc) ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗ I.CD ∗
-        ((⌜w' = .made md [] 0⌝ ∗ WalU.walRestW ℓ w') ∨
-          (∃ σ : StorContents, ⌜walSavedAbs w' ∧ w'.contents? = some σ ∧ savedBootR cl id w'⌝ ∗ WalU.walRestW ℓ w') ∨
-          (⌜walSavedAbs w' ∧ w'.contents? = some walFresh⌝ ∗ WalU.walRestW ℓ w')) := by
+        walPinF γf (γw, νk.γc) ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗ I.CD ∗ I.Proto w' ∗
+        ((⌜w' = .made md [] 0⌝ ∗ WalU.walRestW (hG := ng.hG) ℓ w') ∨
+          (∃ σ : StorContents, ⌜walSavedAbs w' ∧ w'.contents? = some σ ∧ savedBootR cl id w'⌝ ∗
+            WalU.walRestW (hG := ng.hG) ℓ w') ∨
+          (⌜walSavedAbs w' ∧ w'.contents? = some walFresh⌝ ∗ WalU.walRestW (hG := ng.hG) ℓ w')) := by
   iintro HB Hv Ht Hcw Hcr
   imod I.alloc $$ HB with ⟨%γd, %γf, %γw, %w0, #Hbd, #Hbp, %hns, Hpend, Hu⟩
   imod I.create γw γf $$ Hu with ⟨%md, %hmd, Hc, Hhalf⟩
@@ -298,37 +324,32 @@ theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I
   imod walPinPend_set γf (γw, νk.γc) $$ Hpend with #Hpin
   ihave #Hconv := walLbF_conv_fresh γf γw νk.γc w0 hns $$ Hpin Hbp H0
   imodintro
-  imod I.crash γw γf νk md $$ Hl Hh Hpin Ht Hcw Hcr with ⟨HCD, %a', %cid, %Hs, %n, %j, %σ, %hc, Har, HF⟩
-  obtain ⟨hmd', hfh, hnj, hj, hσ⟩ := hc
+  have hk := I.crash γw γf νk md
+  imod hk $$ [Hl] Ht Hcw Hcr with ⟨%w, %w', %C, %A, -, -, -, -, ⟨Hrep, %hcut⟩, HP, HCD⟩
+  · iframe Hl Hh Hpin
+  obtain ⟨Hs, n, j, σ, hfh, hnj, hj, hσ, rfl⟩ := hcut
   obtain ⟨hnl, hfl⟩ := I.floor Hs n hfh
   have hf : walP1Fact cl id md Hs n 0 := ⟨hmd, hnl, fun h => absurd h (Nat.lt_irrefl 0), hfl⟩
-  icases walP1_cutRest a' cl id cid md hmd' Hs n 0 j σ hf hnj hj hσ $$ HF with ⟨Hrep, %hend⟩
   imodintro
   iexists γd, γf, γw, νk, md, walAbsOfHist md (Hs.take j) j
-  iframe Hbd Hh Hpin Hconv HCD
+  iframe Hbd Hh Hpin Hconv HCD HP
   isplitr
   · ipureintro; exact hνk
-  rcases hend with ⟨he, -⟩ | ⟨hs, hcs, hsb | hfr⟩
+  rcases walP1Fact_cut hf hnj hj hσ with ⟨-, he, -⟩ | ⟨-, hs, hcs, hsb | hfr⟩
   · ileft
     isplitr
     · ipureintro; exact he
-    iunfold WalU.walRestW
-    iexists a'
-    iframe Har Hrep
+    iexact Hrep
   · iright; ileft
     iexists σ
     isplitr
     · ipureintro; exact ⟨hs, hcs, hsb⟩
-    iunfold WalU.walRestW
-    iexists a'
-    iframe Har Hrep
+    iexact Hrep
   · iright; iright
     subst hfr
     isplitr
     · ipureintro; exact ⟨hs, hcs⟩
-    iunfold WalU.walRestW
-    iexists a'
-    iframe Har Hrep
+    iexact Hrep
 
 #print axioms walP1_gate
 
