@@ -60,24 +60,33 @@ theorem EtcdServer.wp_applyAllSnapL [ExtSemantics clockExt] [ClockSemOk] [HasExt
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) :=
   EtcdServer.applyAll.wp_proofSnapCrash L hLA (EtcdServer.wp_applySnapshotSnapL L) EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec EtcdServer.wp_createMergedSnapshotMessage) EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
 
-/-- **`run` at a lent first start**, linked: `run.wp_proofG (some L) srvStopLeft` with the stop's cleanup at the crash
-mode (`stop_cleanup_crash`) and the apply loop's specs at the mode as hypotheses. -/
-theorem EtcdServer.wp_runL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (L : SrvLent GF)
-    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L))
-    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L)) :
-    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft :=
-  EtcdServer.run.wp_proofG (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
+/-- I-L. Link the run loop at the installed protocol. The three callees
+that touch the apply invariant all use the very same selector. -/
+theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
+    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links)
+    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
+  EtcdServer.run.wp_proofLink links (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
     (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
       backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
       mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
-      srvTermPos_of_cluster_holds auth.authStore.wp_Close L)
+      srvTermPos_of_cluster_holds auth.authStore.wp_Close links L)
     hAB hAS EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
     schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
     notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
     EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
     schedule.Scheduler.wp_Schedule
+
+/-- I-L. Plain-link instance of the linked run proof. -/
+theorem EtcdServer.wp_runL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (L : SrvLent GF)
+    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L))
+    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L)) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft :=
+  EtcdServer.wp_runL_of_jobs (fun γr _ lw => srvLink γr.raft.raft lw) L
+    hAB hAS
 
 /-- I-L. The apply loop and its caller use the same link for every server and boot prefix. -/
 theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
