@@ -1573,7 +1573,7 @@ theorem lk_lock (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (
       isBackend d.γB d.P W Pk d.be Pr ∗ bF go!"batchTx" d.be ↦□ t ∗ realInv γ d s0 q0 ∗
       □ (Hk -∗ plHookAt d.γB dq f ∗ (plHookAt d.γB dq f -∗ Hk)) ⊢
       ∀ (Pre Q Post : IProp GF),
-        {{ srvApi.csContractA Pk f Pre Q Post ∗ auth.authWTok γ.γc ∗ Hk }}
+        {{ srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ auth.authWTok γ.γc ∗ Hk }}
           (App (Val #(methods (btIface t).ty go!"LockInsideApply" (btIface t).v)) (Val #()))
         {{ RET #(); ∃ st : auth.AuthState, lkT γ d q0 W Pk Hk Pr st Post ∗
             bkSw γ (1 : Qp).half auth.AuthSess.init ∗ auth.authLockI (.on γ.γa) st }} := by
@@ -1602,14 +1602,14 @@ theorem lk_lock (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (
     iexists st'
     iframe Hsw HI
     iunfold lkT; iexists bs'; iframe Hl HR
-  · ihave Hhr := mvcc.api.hookRun_triple _ _ _ _ hf $$ Hhr
+  · ihave Hhr := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hhr
     iapply wp_fupd
     wp_apply (hLI d.γB d.P W Pk Pr d.be t q0 dq f Pre Q)
       $$ [$Hb $Ht $Hq $Hpl $Hpre Hhr] as ⟨%bs, Hl, %Hfree, HW, HQ, HPr, Hq, Hpl⟩
     · iright
       isplitr
       · ipureintro; exact hf
-      iapply backend.hookBL_of_triple $$ Hhr
+      iexact Hhr
     imod Hfin $$ HQ with ⟨HPk, HPost⟩
     ihave HHk := Hplb $$ Hpl
     imod lk_claim γ d q0 W Pk Hk Pr Post cs hs rc w st Hbr bs Hfree $$ [$Hl $HW $HPk $HPost $Hq $HHk $Hlq $Hro $Hbt $Hsw $HPr]
@@ -1928,7 +1928,7 @@ theorem real_batchTxLkR
       schema.abtF go!"tx" l ↦□ (GoInterface.ok (btIface t) : GoInterface) ∗ schema.abtF go!"lg" l ↦□ lg ∗
       □ (Hk -∗ plHookAt d.γB dq f ∗ (plHookAt d.γB dq f -∗ Hk)) ⊢
       auth.authBatchTxLkR (abtIface l) (.on γ.γa) Pk f T (wbTok d.γB)
-        (lkT γ d q0 W Pk Hk Pr) (fun w => bkSw γ (1 : Qp).half w) RbA := by
+        (lkT γ d q0 W Pk Hk Pr) (fun w => bkSw γ (1 : Qp).half w) RbA (backend.rtHeldBL d.γB d.P d.be) := by
   iintro ⟨#Hp1, #Hp2, #Hb, #Ht, #Hinv, #Htx, #Hlg, #Hhk⟩
   ihave ⟨#Hrd, #HGUX, #HGRX⟩ := lk_reads hUR hFE hID hName hSafe hGU hGR hEn hRev hGA γ d q0 W Pk Hk Pr l t lg
     $$ [$Hp1 $Hp2 $Hb $Ht $Htx $Hlg]
@@ -1940,7 +1940,7 @@ theorem real_batchTxLkR
   isplitr
   · iintro !> %Pre %Q %Post !> %Φ ⟨Hcs, HT⟩ HΦ
     icases hT.1 $$ HT with ⟨HT, HHk⟩
-    wp_apply (hLk l (btIface t) iprop(srvApi.csContractA Pk f Pre Q Post ∗ auth.authWTok γ.γc ∗ Hk) _)
+    wp_apply (hLk l (btIface t) iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ auth.authWTok γ.γc ∗ Hk) _)
       $$ [$Hp2 $Htx Hcs HT HHk] as H
     · iframe Hcs HT HHk
       iapply Hlock
@@ -2389,7 +2389,7 @@ theorem real_getAllRoles
       isBackend d.γB d.P W Pk d.be Pr ∗ realInv γ d s0 q0 ∗ ablOn abl d.be lg ∗
       □ (Hk -∗ plHookAt d.γB dq f ∗ (plHookAt d.γB dq f -∗ Hk)) ⊢
       □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF),
-        {{ srvApi.csContractA Pk f Pre Q Post ∗ T ∗ wbTok d.γB ∗ wbTok d.γB ∗ auth.authOwn (.on γ.γa) hs }}
+        {{ srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ T ∗ wbTok d.γB ∗ wbTok d.γB ∗ auth.authOwn (.on γ.γa) hs }}
           (App (Val #(methods (ablIface abl).ty go!"GetAllRoles" (ablIface abl).v)) (Val #()))
         {{ (s : GoSlice), RET #s; Post ∗ T ∗ auth.authOwn (.on γ.γa) hs ∗
             ∃ sta : auth.AuthState, ⌜auth.histLast (.on γ.γa) hs sta⌝ ∗ auth.rolesOut s sta }}) := by
@@ -2408,7 +2408,7 @@ theorem real_getAllRoles
       auth.authLockI (.on γ.γa) st ∗ wbTok d.γB ∗ wbTok d.γB)
   iapply wp_fupd
   wp_apply (hGARs abl (schema.beIface d.be) lg
-      iprop(srvApi.csContractA Pk f Pre Q Post ∗ auth.authWTok γ.γc ∗ Hk ∗ wbTok d.γB ∗ wbTok d.γB ∗
+      iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ auth.authWTok γ.γc ∗ Hk ∗ wbTok d.γB ∗ wbTok d.γB ∗
         auth.authOwn (.on γ.γa) hs ∗ dghostVar γp (DFrac.own 1) null)
       (fun m => garLk γp d.γB d.P d.be (Z m) m)
       (fun m => unC γ d q0 Hk (X m) (wbTok d.γB))
@@ -2538,7 +2538,7 @@ theorem real_wbackendOkR
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P W Pk d.be Pr ∗ realInv γ d s0 q0 ∗ ablOn abl d.be lg ∗
       □ (Hk -∗ plHookAt d.γB dq f ∗ (plHookAt d.γB dq f -∗ Hk)) ⊢
-      auth.authWBackendOkR (authBkIface abl) (.on γ.γa) Pk f T (wbTok d.γB) RbA := by
+      auth.authWBackendOkR (authBkIface abl) (.on γ.γa) Pk f T (wbTok d.γB) RbA (backend.rtHeldBL d.γB d.P d.be) := by
   iintro ⟨#Hp1, #Hp2, #Hb, #Hinv, #Habl, #Hhk⟩
   ihave #Hgar := real_getAllRoles hGARs hBT hLI hUL hCm hUR hID hName hSafe hRB γ d s0 q0 W Pk Hk Pr abl lg dq f T hT
     $$ [$Hp1 $Hp2 $Hb $Hinv $Habl $Hhk]
@@ -2931,6 +2931,8 @@ theorem real_wBoot
         iprop(auth.authWTok γ.γc ∗ plHook d.γB func.nil) (wbTok d.γB) RbA := by
   iintro ⟨#Hp1, #Hp2, #Hb, #Hinv, #Habl⟩
   icases isBackend_b d.γB d.P W Pk d.be Pr $$ Hb with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -, -, -, -, %HPw⟩
+  -- (D67 step 3b) at the unset hook nothing reads: the real contract's lent read dropped
+  iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL d.γB d.P d.be))
   iapply real_wbackendOkR hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 W Pk (plHook d.γB func.nil) Pr HPw hP abl lg
     (DFrac.own (1 : Qp).half) func.nil _ .rfl RbA hRbA
   iframe #

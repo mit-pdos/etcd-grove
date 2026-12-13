@@ -32,12 +32,12 @@ auth-schema-fix F1): whether the latest state's user `user` has the role
 authority and the write resource kept. -/
 abbrev auth.authStore.HasRole.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (Pre Q Post : IProp GF) (user role : GoString),
+    (hs : List AuthState) (Pre Q Post : IProp GF) (user role : GoString) (BL : Loc → backend.RView → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      authOwn M hs ∗ authWR st M P f T Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post }}
+      authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL }}
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"HasRole")) (Val #user))
       (Val #role))
-  {{ (b : Bool), RET #b; Post ∗ authOwn M hs ∗ authWR st M P f T Wb ∗
+  {{ (b : Bool), RET #b; Post ∗ authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗
       ⌜∃ sta : AuthState, histLast M hs sta ∧
         (b = true ↔ ∃ u : User, sta.users !! user = some u ∧ role ∈ u)⌝ }}
 

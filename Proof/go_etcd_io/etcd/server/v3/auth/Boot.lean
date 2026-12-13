@@ -213,10 +213,10 @@ batch lock's contract `P f` with the write token `T`, and `CreateAuthBuckets` as
 keeping `T` and spending one write-back token `Wb` (auth-schema-fix F1). The read side is of fresh backend names `γc`, with their whole currency (the auth-on
 snapshot plan's Prove step, 2026-11-03: the read contract is per backend). -/
 def authSchemaBoot (ab : GoInterface) (bi : GoInterfaceOk) (γt γf : GName) (R P : IProp GF)
-    (f : GoFunc) (T Wb : IProp GF) : IProp GF :=
+    (f : GoFunc) (T Wb : IProp GF) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∀ γa : AuthNames, ⌜γa.tok = γt ∧ γa.fresh = γf⌝ -∗ authLockI (.on γa) bootState -∗
     |==> ((∃ γc : AuthBkNames, authBackendOk ab R (.on γa) γc ∗ authCur γc 1) ∗
-      authWBackendOkR ab (.on γa) P f T Wb ∗
+      authWBackendOkR ab (.on γa) P f T Wb (BL := BL) ∗
       □ ({{ T ∗ Wb }} (App (Val #(methods bi.ty go!"CreateAuthBuckets" bi.v)) (Val #()))
         {{ RET #(); T }})))
 
@@ -261,15 +261,17 @@ theorem newAuthStore_boot
     (h_metrics : auth.authStore.setupMetricsReporter.spec (GF := GF) (hG := hG))
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (lg : Loc) (ab tp : GoInterface) (cost : w64) (bi : GoInterfaceOk) (γt γf γy : GName)
-    (R P : IProp GF) (f : GoFunc) (T Wb A Pre Q Post : IProp GF) :
+    (R P : IProp GF) (f : GoFunc) (T Wb A Pre Q Post : IProp GF)
+    -- (D67 step 3b) the batch lock's read lent to the contract's hook (ledger 4ca16693ab7)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOk lg ∗
-        ⌜ab = GoInterface.ok bi⌝ ∗ authSchemaBoot ab bi γt γf R P f T Wb ∗
-        T ∗ Wb ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗ tokenProviderBoot tp γt γf A ∗ A }}
+        ⌜ab = GoInterface.ok bi⌝ ∗ authSchemaBoot ab bi γt γf R P f T Wb BL ∗
+        T ∗ Wb ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL ∗ tokenProviderBoot tp γt γf A ∗ A }}
       (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
         (Val #ab)) (Val #tp)) (Val #cost))
     {{ (st : GoInterface), RET #st; ∃ (γa : AuthNames) (stp : Loc),
         ⌜γa.tok = γt ∧ γa.fresh = γf ∧ γa.rdy = γy⌝ ∗ ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗
-        authWR stp (.on γa) P f T Wb ∗ tpAdmin stp (.on γa) ∗ Post ∗
+        authWR stp (.on γa) P f T Wb (BL := BL) ∗ tpAdmin stp (.on γa) ∗ Post ∗
         authOwn (.on γa) [bootState, bump bootState] ∗ capAuth γa [bootState, bump bootState] ∗
         ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
           enabledRd stp (.on γa) ∗ cacheRd stp (.on γa) ∗ beRd stp R (.on γa)) }} := by
@@ -294,7 +296,7 @@ theorem newAuthStore_boot
   wp_apply (newAuthStore_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg ab tp cost bi
       γa γc R P f T Wb A Pre Q Post [bootState] bootState rfl bootState_permsFit
       ⟨bootState, List.mem_singleton_self _, rfl⟩ (Int.toNat sync.rwmutex.actualMaxReaders)
-      (Nat.le_refl _))
+      (Nat.le_refl _) BL)
       $$ [$Hpkg $Hrd Hbk $Hcu $Hw $Hcr $HT $Hw1 $Hw2 $Hw3 $Hw4 $Hcs $HtpA $HA $Hown $Hcur $Hcn']
     as %st ⟨%stp, %hs', %Hst, #Hinv, HWR, HtpAd, HPost, Hown', %Hhs, -, -, Hslots⟩
   · iframe; isplitr
@@ -307,7 +309,7 @@ theorem newAuthStore_boot
     · exact absurd rfl h0
     · simpa using h1
   subst Hhs'
-  ihave HWR := authWRAt_authWR stp (.on γa) P f T Wb ab $$ HWR
+  ihave HWR := authWRAt_authWR stp (.on γa) P f T Wb ab BL $$ HWR
   iapply HΦ
   iexists γa, stp
   iframe Hinv HWR HtpAd HPost Hown' Hslots Hcap
