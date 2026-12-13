@@ -190,7 +190,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hsi #HpR' Hrep Hv
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -205,11 +205,14 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
     isplitr; · ipureintro; exact hf
     iunfold dataRepB
     iexists d
-    iframe Hd Hl1 Hl2 Hrow Hrel
+    iframe Hd Hl1 Hl2 Hrow
     iexists n
     iframe Hn Hpf
     iexists (BornPh.rest none none (some (false, none)))
     iframe Hv'
+    isimp only [BornPh.run, BornPh.inst]
+    isimp only [BornPh.inst] at Htr
+    iframe Htr
     isimp only [dataBodyB]
     iframe Hc Hw
   · imod ghostVar_update_halves (BornPh.rest none (some (true, hm, q, jm, b))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
@@ -220,11 +223,14 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
     isplitr; · ipureintro; exact hr
     iunfold dataRepB
     iexists d
-    iframe Hd Hl1 Hl2 Hrow Hrel
+    iframe Hd Hl1 Hl2 Hrow
     iexists n
     iframe Hn Hpf
     iexists (BornPh.rest none (some (true, hm, q, jm, b)))
     iframe Hv'
+    isimp only [BornPh.run, BornPh.inst]
+    isimp only [BornPh.inst] at Htr
+    iframe Htr
     isimp only [dataBodyB]
     iframe Hc Hw
 

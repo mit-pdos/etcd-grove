@@ -548,6 +548,18 @@ theorem rawRow_savedE (S : Option (Ino × NamesH)) (R : Roots) (sd : GoString) (
   · exact snapDirRawM_savedE R sd γd img Rm M E
   · exact snapDirRawPin_savedE R sd γd img Rm M E J h
 
+/-- (I-S; Data/K1 lead 35) **The raw row's saved-index authority, at any pin** (the row consumed). -/
+theorem rawRow_auth (S : Option (Ino × NamesH)) (R : Roots) (sd : GoString) (γd : GName)
+    (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) :
+    rawRow S R sd γd img Rm M E ⊢ ghostMapAuth γd 1 E := by
+  rcases S with _ | ⟨J, h⟩
+  · unfold rawRow snapDirRawM
+    iintro ⟨%J, %h, %F, -, -, Hauth, -⟩
+    iexact Hauth
+  · unfold rawRow snapDirRawPin
+    iintro ⟨%F, -, Hauth, -⟩
+    iexact Hauth
+
 /-- (I-S; ledger d5730d0312c) **Removal facts converted under a frame, over a finite map's keys**: the stored facts at
 the keys of `m`, each turned into `Rm'` by a step that reads and gives back `F` (a map's authority read against a
 pin). -/
