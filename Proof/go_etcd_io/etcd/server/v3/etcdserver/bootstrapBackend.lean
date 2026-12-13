@@ -9,6 +9,7 @@ open token gathered whole). (fsdir, 2026-12-09) Both arms join the fork's new `i
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFirstExistLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
@@ -1839,49 +1840,6 @@ theorem bkPreImage_metaIs {D : backend.Data} (h : bkImage.bkPreImage D) : metaIs
 
 theorem bkPreImage_rk {D : backend.Data} (h : bkImage.bkPreImage D) : metaRaftTermOf D = none := by
   unfold metaRaftTermOf; rw [bkPreImage_dget h]
-
-/-- I-B, I-F. The first-start case keeps both facts returned by the name check. The caller
-needs the second one to establish durability when this call skips directory sync. -/
-abbrev bootstrapBackend.specFirstExist : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat)
-    (cl : Cluster)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
-    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF) (HkOk : (backend.BNames → backend.Data → IProp GF) → Prop)
-    (Fx : IProp GF) (mf : BModeF HasLC.hasLC GF) (D0 : backend.Data)
-    (Qc0 Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : Prop),
-  cfg.DataDir'.length < 2 ^ 60 →
-  bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
-  bootQMono Q →
-  ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
-    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
-    {{ (b : Bool), RET #b; Fx ∗ ⌜(b = false → D0 = ∅) ∧ (b = true → xb)⌝ }}) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      zapLoggerOk cfg.Logger' ∗
-      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-      srvTermPos cl ∗
-      (⌜bkImage.bkPreImage D0⌝ ∗ Fx ∗
-        (Fx -∗ £ 1 -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
-          backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 Qc0 Qo0 P W Pk mf) ∗
-        bootOpenLaw cl (bootP (storage.openLimit cfg)) mf D0 Lk Ir Q Pr HkOk ∗
-        (∀ γB : backend.BNames, Q γB (W64 0)) ∗
-        bootSyncLaw mf Qo0 Qs0) ∗
-      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
-    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
-  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
-        ⌜err ≠ GoInterface.nil ∧ xb⌝ ∨
-        ⌜err = GoInterface.nil⌝ ∗
-        ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino)
-          (Hk : backend.BNames → backend.Data → IProp GF),
-          bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D
-            ∧ (bk.beExist' = false → D0 = ∅) ∧ (bk.beExist' = true → xb)⌝ ∗ ⌜HkOk Hk⌝ ∗
-          bootBackendRows cfg bk γA cil d cl (Lk := Lk)
-            (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-              (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
-              (bootQoS bk.beExist' Qo0 Qs0) i0 mf (fun _ => Pr γA) (fun _ => Hk d.γB)) ∗
-          bootBackendNewM cl N γA d D (mf.at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr γA) (Hk := Hk d.γB) ∗
-            backend.wbTok d.γB ∗ £ 1 }}
 
 set_option maxRecDepth 100000 in
 theorem bootstrapBackend.wp_proofFirstExist

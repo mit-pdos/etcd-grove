@@ -7,7 +7,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertLaw
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentStartup
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFirstExistLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
 
 @[expose] public section

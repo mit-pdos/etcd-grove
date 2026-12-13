@@ -8,6 +8,7 @@ As `bootstrapBackendExistNamed.wp_proof`. Lean-first.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFirstExistLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHalf
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.Exist
 public import Proof.os.StatS
@@ -32,15 +33,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- I-F. The fractional name check also rules out absence on a positive answer. -/
-abbrev bootstrapBackend.existHalfIff.law : Prop :=
-  ∀ (p : GoString) (N : Fs.NameSet) (j : Fs.Ino) (q : Qp) (h : Fs.NamesH),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
-      bootstrapBackend.existHalfPre p N j q h }}
-    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #p))
-  {{ (x : Bool), RET #x; bootstrapBackend.existHalfPre p N j q h ∗
-      ⌜∀ (d b : GoString), p = Fs.child d b → NameOk b → (x = false ↔ h.cur !! b = none)⌝ }}
 
 theorem bootstrapBackendExistHalf.wp_proofIff
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
