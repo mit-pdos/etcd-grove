@@ -179,7 +179,8 @@ theorem walLent_createAU (h : WalH GF) (γl γs : GName) (i : Nat) (o : Option W
       ghostVar γs (1 : Qp).half (i, o) -∗
       AU <{ ∃∃ (i' : Nat) (o' : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i' o' ∗ ⌜wal.ExistFalseOk o'⌝ }>
         @ WalFs.walAuMask, ∅
-        <{ WalFs.walDiskAtI (W := h.W) h.dir i' (walDurFresh md) ∗ WalFs.walCleanI (W := h.W) h.dir i',
+        <{ WalFs.walDiskAtI (W := h.W) h.dir i' (walDurFresh md) ∗ WalFs.walCleanI (W := h.W) h.dir i' ∗
+            WalFs.walPreZ (W := h.W) h.dir,
           COMM dghostVar γl (DFrac.own (1 : Qp).half) () ∗
             ghostVar γs (1 : Qp).half (i', some (walDurFresh md)) }>) := by
   letI := h.ext; letI := h.semOk; letI := h.has
@@ -208,7 +209,7 @@ theorem walLent_createAU (h : WalH GF) (γl γs : GName) (i : Nat) (o : Option W
       ipureintro; exact hd
     imodintro
     iframe Ht Hs2
-  · iintro ⟨Hd, #Hcln1⟩
+  · iintro ⟨Hd, #Hcln1, -⟩
     imod Hclose with -
     imod ghostVar_update_halves (GF := GF) (i, some (walDurFresh md)) γs _ _ $$ Hs1 Hs2 with ⟨Hs1, Hs2⟩
     imod Hcl $$ [Hd Hs1] with -

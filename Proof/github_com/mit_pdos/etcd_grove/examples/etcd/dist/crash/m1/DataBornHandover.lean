@@ -118,8 +118,13 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       iframe Hbit Hpf3
       iexists BornPh.run u rp
       isimp only [dataBodyB] at Hbody
+      icases Hbody with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf, Hrest⟩, Hsn, Hfl⟩
       isimp only [dataBodyB]
-      iframe Hv2 Htr Hbody
+      iframe Hv2 Htr Hsn Hfl
+      isplitr; · ipureintro; exact hpr
+      iexists R, jd, jm, js, i0', hd, hm, hs, γt', γk, γl, γh, γc', nl
+      iframe Hrest
+      ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1, by decide⟩
     imodintro
     iframe Hv Ho Hnc HR Hcl
   · ihave #Hlb : monoNatLbOwn g.γb n $$ [Hbit]
@@ -190,7 +195,7 @@ theorem dataBorn_crash_holds (Q : OsState → OsState → Prop) (L L' : GooseLoc
       ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝ $$ []
   · iintro !>; iexact Hwlw
   imod dataStoreB_crashCore Q L L' V' c img eqD g γd γf SD WLb hQ hSD hImg hDet d C A A2 w w' hM hcG
-      $$ Hwlw' Hgd Hop HC HDS Hda HSD Htok Hcd Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
+      $$ Hwlw' Hgd Hop HC HDS Hda HSD Htok Hcd Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, -, Hdr⟩
   imodintro
   iexists dcur, d', C'
   iframe HC' Hdr

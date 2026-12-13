@@ -480,6 +480,9 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       imod walTailsRes_mintClean C Mr (createSt s dir md) (<[dir := lay]> Ls) (GMap.delete g.ino F) dir Il
         ⟨lay, by rw [GMap.lookup_insert_eq], hZ0⟩ $$ Htl HIl with ⟨Htl, #Hcln, HIl⟩
       ihave HLk := HLk $$ HIl
+      -- (option (A), WAL lead 39) the directory's layouts have `pre = []` from now on (`walPreZ`)
+      imod walTailsRes_preZAdd C Mr (createSt s dir md) (<[dir := lay]> Ls) (GMap.delete g.ino F) dir
+        (fun la hla => by rw [GMap.lookup_insert_eq] at hla; cases hla; exact hpre) $$ Htl with ⟨Htl, #Hpz⟩
       -- the client's commit, with the incarnation recorded clean (hNS H7, N6)
       isimp only [hIv] at Hcln
       imod Hco $$ %() [HM HIv] with HQ
@@ -490,7 +493,7 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
           ipureintro
           simp only [createSt, GMap.lookup_insert_eq]
           exact ⟨walDurLe_refl _, hIv⟩
-        · iexact Hcln
+        · iframe Hcln Hpz
       -- the new WAL's locked range registered at 0 (unit `locks`, session 5)
       imod walGhost_lksSet (createSt s dir md) _ ∅ (<[dir := 0]> ∅)
         (LksOk.single (d := walDurFresh md) (by simp [createSt]) (Nat.zero_le _)) $$ Hg Htf with ⟨Hg, Htf⟩

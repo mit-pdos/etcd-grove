@@ -201,20 +201,21 @@ instance walTornRun_timeless (a : WalA GF) (i : Nat) (x : Option (List w8)) (md 
 `Create`'s empty history (`wal.go:279-283`: `walHistH h [] true`, clean). At the pin `(i, p)`: the incarnation `i` of
 `dir` (`Exist`'s and `Unsaved`'s updates name it before the call, `wal/Exist.lean`) and whether a WAL is there (`p`:
 `Exist`'s `true` under F3 says so, `bootstrap.go:75-89`); the open arm only once `Create` committed (the handed bit
-`c`). A WAL with `Save`s is never the fresh store's (`False`): the fresh path runs only on a WAL with none (`SkelK.armU`,
+`c`). (WAL lead 49, option (A)'s carry) A clean WAL the rename created this generation (the pin's `x` set) carries
+`walPreZ` (`Create`'s commit mints it), and so does the open arm: the lent residue's crash needs it. A WAL with `Save`s is never the fresh store's (`False`): the fresh path runs only on a WAL with none (`SkelK.armU`,
 `ImgR.bootOnly`'s `RestW`); a saved WAL is opened by `ImgR.Specs.walOpen`. -/
 def walRunRep (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : Option (List w8)) : WalAbs → IProp GF
   | .none => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗ ⌜(∀ d, o = some d → walNoWriteD d) ∧ o.isSome = p ∧
         ∀ md, x = some md → ∃ d, o = some d ∧ d.metadata = md⌝ ∗
-        (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨
+        (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ (⌜x = none⌝ ∨ WalFs.walPreZ a.dir) ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨
           ⌜x = none ∧ ∀ d, o = some d → d.named = false⌝))
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0 ∧ p = true⌝ ∗ ((⌜c = none⌝ ∗ ((∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md ∧ (x.isSome = true → d.named = true)⌝) ∨
           walTornRun a i x md)) ∨
         (∃ h : WalH GF, ⌜c = some (h.γ.inc, h.γh, h.md)⌝ ∗ walHistH h [] true ∗ WalFs.walCleanI a.dir h.γ.inc ∗
-          ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
+          WalFs.walPreZ a.dir ∗ ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
   | .made _ (_ :: _) _ => iprop(False)
 
 instance walRestRep_timeless (a : WalA GF) (w : WalAbs) : Timeless (walRestRep a w) := by
@@ -241,7 +242,10 @@ theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) (hu : w = .none ∨ ∃ md 
     · ipureintro; exact ⟨ho, rfl, fun _ h => by cases h⟩
     icases Hc with (%hn | ⟨#Hcl, %hs⟩ | %hu)
     · ileft; ipureintro; exact hn
-    · iright; ileft; iframe Hcl; ipureintro; exact hs
+    · iright; ileft; iframe Hcl
+      isplitr
+      · ileft; ipureintro; first | rfl | trivial
+      ipureintro; exact hs
     · iright; iright; ipureintro; exact ⟨by trivial, hu⟩
   · simp only [walRestRep, walRunRep]
     iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%i, %σ, %id, %cid, HZ, %hmd⟩)⟩
@@ -413,7 +417,7 @@ ledger "W02's `hWh`: P1 fails …") Without W33's reserved slots (`w33SlotsU`): 
 def storeLent (a : WalA GF) (γw : GName) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (x : Option (List w8)) (h : WalH GF), ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
-    WalFs.walCleanI a.dir i ∗
+    WalFs.walCleanI a.dir i ∗ WalFs.walPreZ a.dir ∗
     WalFs.walCrashTok ∗ ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
     ghostVar (auxOf γw).2.2.1 (1 : Qp).half (some (h.γ.inc, h.γh, h.md) : HandV) ∗
     ⌜h.toWalA = a ∧ h.γ.inc = i ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)
@@ -454,7 +458,7 @@ theorem storeLent_none (a : WalA GF) (γw : GName) :
     ⊢ storeLent a γw -∗ ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) -∗ False := by
   iintro Hl Hc
   iunfold storeLent at Hl
-  icases Hl with ⟨%i, %x, %h, -, -, -, -, Hc', -⟩
+  icases Hl with ⟨%i, %x, %h, -, -, -, -, -, Hc', -⟩
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hc Hc' with %he
   cases he
 
@@ -888,7 +892,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
       isplitr
       · ipureintro; intro d hd; cases hd
       ileft; ipureintro; rfl
-    · icases Hcl with (%he | ⟨#Hcl, %hns⟩ | %hu)
+    · icases Hcl with (%he | ⟨#Hcl, -, %hns⟩ | %hu)
       · cases he
       · have hd := hns d rfl
         ihave Hd : WalFs.walDiskAtI (W := a.W) a.dir i d $$ [Hd]
@@ -924,7 +928,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
     simp only [walRestRep]
     isplitr
     · ipureintro; trivial
-    icases Hr with (⟨-, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | HT)⟩ | ⟨%h, -, HH, #Hcl, %hh⟩)
+    icases Hr with (⟨-, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | HT)⟩ | ⟨%h, -, HH, #Hcl, -, %hh⟩)
     · -- closed
       ileft
       icases WalFs.walNamed_crash_keep a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩

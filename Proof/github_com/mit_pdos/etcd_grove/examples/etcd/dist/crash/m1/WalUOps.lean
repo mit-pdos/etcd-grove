@@ -133,7 +133,7 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     iframe Hd
     isplitr
     · ipureintro; exact ⟨ho.2.1, ho.1, fun h => by cases h⟩
-    icases Hcl with (%hn | ⟨#Hcl, %hs⟩ | %hu)
+    icases Hcl with (%hn | ⟨#Hcl, #Hz, %hs⟩ | %hu)
     · isplitr
       · ileft; ipureintro; exact hn
       iintro Hd
@@ -149,7 +149,7 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
       iframe Hd
       isplitr
       · ipureintro; exact ho
-      iright; ileft; iframe Hcl; ipureintro; exact hs
+      iright; ileft; iframe Hcl Hz; ipureintro; exact hs
     · isplitr
       · iright; iright; ipureintro; trivial
       iintro Hd
@@ -774,6 +774,8 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
           · -- clean content: the renamed WAL clean too
             ihave #Hcl1 := Hwc $$ Hcl
             iright; ileft; iframe Hcl1
+            isplitr
+            · ileft; ipureintro; first | rfl | trivial
             ipureintro; intro d' hd'; cases hd'
             obtain ⟨h1, h2, h3, h4, h5⟩ := hs d rfl
             exact ⟨h1, h2, h3, h4, h5⟩

@@ -12,6 +12,7 @@ Defs tier: every callee spec is a hypothesis. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepR
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalPreRecDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUOps
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Unsaved
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteableNET

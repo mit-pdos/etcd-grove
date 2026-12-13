@@ -1572,9 +1572,16 @@ theorem preKeep_same {Ls : GMap GoString WalLay} {dir : GoString} {lay lay' : Wa
     (hl : Ls !! dir = some lay) (hp : lay'.pre = lay.pre) : PreKeep Ls dir lay' :=
   Or.inr ⟨lay, hl, hp⟩
 
-/-- (TORN step 3) **The pre-crash histories' authority, tied to the layouts** (`walLentRes`' conjunct). -/
+/-- (I-W, option (A), WAL lead 39) **Every layout of a directory of `Z` has `pre = []`** (`walPreZ`'s authority; the
+elements are `[]`). -/
+def PreZ (Z : GMap GoString (List (WalOpG WalEnt))) (Ls : GMap GoString WalLay) : Prop :=
+  ∀ d h, Z !! d = some h → h = [] ∧ ∀ lay, Ls !! d = some lay → lay.pre = []
+
+/-- (TORN step 3) **The pre-crash histories' authority, tied to the layouts** (`walLentRes`' conjunct); (option (A),
+WAL lead 39) and `walPreZ`'s authority, the directories whose layouts have `pre = []` (`PreZ`). -/
 def walPreRes (Ls : GMap GoString WalLay) : IProp GF :=
-  iprop(∃ P : GMap GoString (List (WalOpG WalEnt)), walPreAuth (W := W) P ∗ ⌜PreTie P Ls⌝)
+  iprop((∃ P : GMap GoString (List (WalOpG WalEnt)), walPreAuth (W := W) P ∗ ⌜PreTie P Ls⌝) ∗
+    ∃ Z : GMap GoString (List (WalOpG WalEnt)), walPreZAuth (W := W) Z ∗ ⌜PreZ Z Ls⌝)
 
 omit G L in
 instance walPreRes_timeless (Ls : GMap GoString WalLay) : Timeless (walPreRes (W := W) Ls) := by
@@ -1634,17 +1641,26 @@ omit G L in
 theorem walPreRes_mono (Ls Ls' : GMap GoString WalLay) (h : PreMono Ls Ls') :
     walPreRes (W := W) Ls ⊢ walPreRes (W := W) Ls' := by
   unfold walPreRes
-  iintro ⟨%P, Ha, %hP⟩
-  iexists P
-  iframe Ha
+  iintro ⟨⟨%P, Ha, %hP⟩, %Z, Hz, %hZ⟩
+  isplitl [Ha]
+  · iexists P
+    iframe Ha
+    ipureintro
+    intro d lay' hl'
+    refine ⟨fun ht' => ?_, ?_⟩
+    · obtain ⟨lay, hl, ht, hp⟩ := h.1 d lay' hl' ht'
+      rw [hp]; exact hP.tgt hl ht
+    · rcases h.2 d lay' hl' with hp | ⟨lay, hl, hp⟩
+      · exact Or.inl hp
+      · rw [hp]; exact (hP d lay hl).2
+  iexists Z
+  iframe Hz
   ipureintro
-  intro d lay' hl'
-  refine ⟨fun ht' => ?_, ?_⟩
-  · obtain ⟨lay, hl, ht, hp⟩ := h.1 d lay' hl' ht'
-    rw [hp]; exact hP.tgt hl ht
-  · rcases h.2 d lay' hl' with hp | ⟨lay, hl, hp⟩
-    · exact Or.inl hp
-    · rw [hp]; exact (hP d lay hl).2
+  intro d x hx
+  refine ⟨(hZ d x hx).1, fun lay' hl' => ?_⟩
+  rcases h.2 d lay' hl' with hp | ⟨lay, hl, hp⟩
+  · exact hp
+  · rw [hp]; exact (hZ d x hx).2 lay hl
 
 theorem oldTgt_nil {lay : WalLay} (h : lay.tgt = []) : oldTgt lay = [] := by
   unfold oldTgt; split <;> simp [h]
@@ -2673,10 +2689,10 @@ theorem walTailsRes_preGet (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
     ⊢ walTailsRes (W := W) C Mr s Ls F ==∗
       walTailsRes (W := W) C Mr s Ls F ∗ ∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝ := by
   unfold walTailsRes walLentRes walPreRes
-  iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, Htr, ⟨%P, Hpa, %hP⟩, Hbig⟩
+  iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, Htr, ⟨⟨%P, Hpa, %hP⟩, Hpz⟩, Hbig⟩
   imod walPreAuth_get P dir lay.pre $$ Hpa with ⟨%P', %H1, Hpa, #Hh, %hP'⟩
   imodintro
-  isplitl [Ha Hm HLa Htr Hpa Hbig]
+  isplitl [Ha Hm HLa Htr Hpa Hpz Hbig]
   · iexists T
     iframe Ha Hm
     isplitr
@@ -2684,7 +2700,7 @@ theorem walTailsRes_preGet (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
     isplitr
     · ipureintro; exact Hi
     iexists M
-    iframe HLa Htr Hbig
+    iframe HLa Htr Hbig Hpz
     isplitr
     · ipureintro; exact HZ
     isplitr
@@ -2705,6 +2721,36 @@ theorem walTailsRes_preGet (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
   rcases hP'.2 with h | ⟨h, -⟩
   · rw [e] at h; cases h; rfl
   · rw [e] at h; cases h
+
+/-- (I-W, option (A), WAL lead 39) **`walPreZ` of a directory whose layout has `pre = []`** (`Create`'s, after its
+commit): `dir` joins `walPreZ`'s authority, and `PreZ` stays (`PreKeep` keeps it afterwards). -/
+theorem walTailsRes_preZAdd (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) (hl : ∀ lay, Ls !! dir = some lay → lay.pre = []) :
+    ⊢ walTailsRes (W := W) C Mr s Ls F ==∗ walTailsRes (W := W) C Mr s Ls F ∗ walPreZ (W := W) dir := by
+  unfold walTailsRes walLentRes walPreRes
+  iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, Htr, ⟨Hpa, %Z, Hz, %hZ⟩, Hbig⟩
+  imod walPreZ_add Z dir (fun h hh => (hZ dir h hh).1) $$ Hz with ⟨%Z', Hz, #Hd, %hZ'⟩
+  imodintro
+  iframe Hd
+  iexists T
+  iframe Ha Hm
+  isplitr
+  · ipureintro; exact Ho
+  isplitr
+  · ipureintro; exact Hi
+  iexists M
+  iframe HLa Htr Hbig Hpa
+  isplitr
+  · ipureintro; exact HZ
+  isplitr
+  · ipureintro; exact HZ0
+  iexists Z'
+  iframe Hz
+  ipureintro
+  intro d x hx
+  rcases hZ' d x hx with h | ⟨rfl, rfl⟩
+  · exact hZ d x h
+  · exact ⟨rfl, hl⟩
 
 /-- `walTailsRes_tornLook` under a disjunction: `P`, or `dir` torn in the invariant. -/
 theorem walTailsRes_tornOr (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)

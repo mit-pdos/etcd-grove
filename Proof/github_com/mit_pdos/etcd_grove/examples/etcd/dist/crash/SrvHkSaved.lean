@@ -76,7 +76,7 @@ def hkSaved (γr : ReadNames) (k0 n0 n : Nat) (P : backend.BParams) (S : backend
     (hkSavedRows γr k0 S ∨ ⌜n < 3 ∧ bootWin S⌝) ∗
     (∃ m : Membership, confAt γr.raft.raft.cl (uint.nat (metaIdx S)) m ∗
       confRowW γr.raft.raft.cl (metaIdx S) S m) ∗
-    dsRt γr.raft.raft.cl none S ∗ ⌜n < 2 → metaIdx S = W64 0 ∧ bkPreImageU S⌝)
+    dsRt γr.raft.raft.cl none S ∗ ⌜n = 0 → metaIdx S = W64 0 ∧ bkPreImageU S⌝)
 
 /-- I-L. Tie the log witnesses before combining their rows. The membership
 window k0 can be shorter than the boot log, since only bucket equality is
@@ -128,7 +128,7 @@ theorem hkSaved_project (γ : SrvRaft) (γr : ReadNames) (k0 n0 n : Nat)
     srvRaftLogInv (GF := GF) γr.raft ∗ hkSaved γr k0 n0 n P S ⊢
       (srvImageOn γ (metaIdx S) S ∨ ⌜n < 3 ∧ bootWin S⌝) ∗
       (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx S)) m ∗ confRowW γ.cl (metaIdx S) S m) ∗
-      dsRt γ.cl none S ∗ ⌜n < 2 → metaIdx S = W64 0 ∧ bkPreImageU S⌝ := by
+      dsRt γ.cl none S ∗ ⌜n = 0 → metaIdx S = W64 0 ∧ bkPreImageU S⌝ := by
   have he : γr.raft.raft.cl = γ.cl := by rw [hbase]
   unfold hkSaved
   rw [he]

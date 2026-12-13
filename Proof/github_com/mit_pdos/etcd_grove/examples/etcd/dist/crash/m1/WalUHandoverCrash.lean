@@ -149,7 +149,7 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
   simp only [WalU.depNamesU, Prod.mk.injEq] at hrec
   obtain ⟨rfl, rfl, -, -⟩ := hrec
   iunfold WalU.storeLent at Hl
-  icases Hl with ⟨%i, %x, %h0, -, -, Hct, -, -, -⟩
+  icases Hl with ⟨%i, %x, %h0, -, -, #Hz, Hct, -, -, -⟩
   imod Hclose $$ [Hpre] with -
   · inext; iright; iframe Hcr Hpre
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) h.R $$ []
@@ -167,7 +167,8 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
   · iexact Hct
   isplitr
   · iexact Hla
-  iexact Hsh
+  iframe Hsh
+  iexact Hz
 
 /-- (I-W, I-R; WAL lead 11's `hoExtractX`, ported by WAL lead 13) **The fresh handover's read of the lender** (one
 credit): with the crash's token `γK` (refuting arm `C`) and the persistent refutation of the WAL's unlent evidence

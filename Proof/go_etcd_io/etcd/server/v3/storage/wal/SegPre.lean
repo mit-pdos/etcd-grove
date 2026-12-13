@@ -356,22 +356,22 @@ theorem walLastHS_ne_prefix {A B : List (WalOpG WalEnt)} (hp : A <+: B)
   rw [List.map_append]
   exact walLastHS_ne_append _ _ h
 
-/-- (TORN-6) `RecOfOp` against a longer prefix's last state. -/
-theorem recOfOp_prefix {Mr : WalMarshal} {A B : List (WalOpG WalEnt)} (hp : A <+: B) {y : WalRec}
-    {o : WalOpG WalEnt} (h : RecOfOp Mr (walLastHS (B.map WalOpG.toM)) y o) :
-    RecOfOp Mr (walLastHS (A.map WalOpG.toM)) y o := by
-  obtain ⟨p, hm, hne⟩ := h
-  exact ⟨p, hm, fun hA => hne (walLastHS_ne_prefix hp hA)⟩
+/-- (TORN-6, I-W) `pinned` at a shorter covered prefix. -/
+theorem pinned_prefix {Mr : WalMarshal} {I J H : List (WalOpG WalEnt)} (hp : I <+: J) {y : WalRec}
+    (h : pinned Mr J H y) : pinned Mr I H y := by
+  obtain ⟨A, B, o, e, hpA, hn, hm, hne⟩ := h
+  exact ⟨A, B, o, e, (walNzH_prefix hp).trans hpA, hn, hm, fun hI => hne (walLastHS_ne_prefix hp hI)⟩
 
-/-- **The last segment's records past a prefix's are the records of the operations past it** (TORN): with
+/-- **The last segment's records past a prefix's are pinned records of the operations past it** (TORN): with
 the cuts in the prefix `I`, the last segment's records of `I` are a prefix of those of `I ++ Y`, and each
-record past them is a record of one of `Y`'s operations that write something. -/
-theorem lastSegRecs_suffix (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat)
+record past them is a record of one of `Y`'s operations that write something, written after its own prefix
+of `I ++ Y` (`pinned`). -/
+theorem lastSegRecs_pinned (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat)
     (I : List (WalOpG WalEnt)) (hc : ∀ b ∈ cuts, b ≤ I.length) :
     ∀ Y : List (WalOpG WalEnt),
       lastSegRecs C Mr { d with H := I } cuts <+: lastSegRecs C Mr { d with H := I ++ Y } cuts ∧
       ∀ z ∈ (lastSegRecs C Mr { d with H := I ++ Y } cuts).drop (lastSegRecs C Mr { d with H := I } cuts).length,
-        ∃ o ∈ walNzH Y, RecOfOp Mr (walLastHS (I.map WalOpG.toM)) z o := by
+        pinned Mr I (I ++ Y) z := by
   intro Y
   obtain ⟨R, rfl⟩ : ∃ R, Y = R.reverse := ⟨Y.reverse, by simp⟩
   induction R with
@@ -397,8 +397,9 @@ theorem lastSegRecs_suffix (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts :
     refine ⟨hp.trans (List.prefix_append _ _), fun z hz => ?_⟩
     rw [List.drop_append_of_le_length hp.length_le, List.mem_append] at hz
     rcases hz with hz | hz
-    · obtain ⟨o', ho', hr⟩ := hm z hz
-      exact ⟨o', by rw [walNzH_append]; exact List.mem_append_left _ ho', hr⟩
+    · obtain ⟨A, B, q, h, hpA, hn, hr, hne⟩ := hm z hz
+      refine ⟨A, B ++ [o], q, ?_, hpA, hn, hr, hne⟩
+      rw [← List.append_assoc, h, List.append_assoc, List.cons_append]
     · have hzX : z ∈ X := hz
       rw [hX] at hzX
       have hmem : (z.typ, z.data) ∈ opDs Mr (wop (I ++ Y) o) := by
@@ -416,10 +417,9 @@ theorem lastSegRecs_suffix (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts :
             | snap m al => simp [walZeroB] at e
             | drop hs => simp [walZeroB] at e
           rw [hnil] at hmem; cases hmem
-      refine ⟨o, ?_, ⟨_, hmem, fun hI => walLastHS_ne_prefix (List.prefix_append I Y) hI⟩⟩
-      rw [walNzH_append]
-      apply List.mem_append_right
-      simp [walNzH, hnz]
+
+      exact ⟨I ++ Y, [], o, by simp, walNzH_prefix (List.prefix_append I Y), hnz, hmem,
+        fun hI => walLastHS_ne_prefix (List.prefix_append I Y) hI⟩
 
 
 end segpre

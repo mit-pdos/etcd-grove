@@ -192,11 +192,13 @@ abbrev walR.Unsaved.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.S
 `recR`, and of the **newest** pair `s` (`walNewestPair`, `recoverSnapshot`'s `newestSnapshotEntry`, the only record Go
 uses) the data store's certificate `SD` of its index (C9, ruling (B): the WAL keep holds every read's base, at the
 certificates `sdAt` names), or, on a torn WAL, the bound `s.1 ≤ m` by the opened backend's index `m` (the data side's
-D1 turns it into `SD` with its floor `γf`; ledger 2026-12-12 "VSE (V1)"). `m` is a value: the pre has the backend's
-boot-window meta reads at it (`bootMetaAt`, what the torn law reads), not the data store's ghost. An error is returned
-by `recoverSnapshot` and `bootstrap` (an exit arm). The handle back. -/
+D1 turns it into `SD` with its floor `γf`; ledger 2026-12-12 "VSE (V1)"), or, torn, the bare saved fact `Sv s.1` (the
+member's `snapSaved` of its snapshot directory: its `.snap.db` saved, with no receipt; ledger 2026-12-13 "W06's VSE torn
+arm widened by the bare saved fact": the recovery's take needs only it, `bornOpen_savedAbove`). `m` is a value: the pre
+has the backend's boot-window meta reads at it (`bootMetaAt`, what the torn law reads), not the data store's ghost. An
+error is returned by `recoverSnapshot` and `bootstrap` (an exit arm). The handle back. -/
 abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Sv : w64 → IProp GF) : Prop :=
   ∀ (γw γd γf : GName) (m : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
       W.sdAt γw γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗
@@ -212,7 +214,7 @@ abbrev walR.ValidSnapshotEntries.spec (R : ImgR GF) (W : RestartWI GF)
           (⌜walNewestPair l = none⌝ ∨
             ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
               (□ R.SD hG.goose_localGS γd γf (uint.nat s.1) ∨
-               □ W.tornR γw ∗ ⌜uint.nat s.1 ≤ uint.nat m⌝))) }}
+               □ W.tornR γw ∗ (⌜uint.nat s.1 ≤ uint.nat m⌝ ∨ □ Sv s.1)))) }}
 
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` at an image** (I-W; `bootstrap.go:107`): no error arm (the store's
 no-error premise, `Fs.FsNoErr`/`FsNoErrOn`, coordinator 2026-12-11 for raftcrash's F3); the handle back. -/

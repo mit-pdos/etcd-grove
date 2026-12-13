@@ -480,7 +480,14 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
     iintro _ Hw Hd
     iapply hAlloc L w dd E hE $$ Hw Hd
   preT := hPreT
-  crashU := fun L L' V' γw γd q w dd hL hL' _ _ => hCrashU L L' V' γw γd q w dd hL hL'
+  crashU := fun L L' V' γw γd q w dd hL hL' C hU => by
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    iintro #HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13
+    imod hCrashU L L' V' γw γd q w dd hL hL' $$ H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 with ⟨%w', %d', %hc, Hw, Hd⟩
+    imodintro
+    iexists w', d', C
+    iframe HC Hw Hd
+    ipureintro; exact hIfCrashU C w w' dd d' hU hc.1 hc.2
   crashR := fun L L' V' γw γd q dd C A hL hL' hM => by
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
     iintro #HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
