@@ -47678,3 +47678,13 @@ least the old realizations. No change to the final statement, an axiom or truste
   restart" (d)), not built now.
 - **Scope.** The born store's representation; outside A's type (ClosureChk). No axiom, trusted model or final
   statement moves.
+- **Addendum (Data/K1 lead 30, same day): the new snapshot directory's row names no `db`.** The `os = none` branch's row
+  of the directory a pending `snap` link names (`orow (linkNew K) …`, "the snap link window" item 4) gains
+  `⌜x.2.cur !! db = none⌝`: the crash case that keeps the link builds the snapshot row at `d.db = none` (`dbRowP`'s
+  `none` branch needs the crashed `db` absent; `linkFacts`' `lvlFactK js hs db K` gives it from the claim's `db` now).
+  Its producer (the snap level's `mkdir`, `hJ.cur = ∅`, and probe steps, which touch only `.touch`) keeps it. Untrusted
+  (I-F); no producer existed yet.
+- **Addendum: the probeAgree conjunct lifted** ("the snap link window" item 2): `linkAt K true = true → os = none ∧
+  om ≠ none ∧ P = none`; the snap window's crash case (`restDBwP_crash`, `Kw = some (true, ow)`) is proved: the link
+  lost, depth 1 (the member level whole at `.except []`); kept, depth 2, the snapshot row from the new generation's
+  fresh claims (`dataSnapOpenU`, `snapDirRawNA_fresh`, `snapDirRaw_joinNA`, `snapDirRaw_iff_M`).
