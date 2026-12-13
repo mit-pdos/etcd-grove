@@ -3236,21 +3236,30 @@ end ghostInv
 
 /-! ## A generation's start -/
 
-/-- **The boot's clean keys** (`hNT`, WT-1's route (1)): `(d, 0) ↦ false` for each `d` of `Cb`, the WALs whose layout
-at the generation's start has F-Z. -/
-def cleanMap0 (Cb : GSet GoString) : GMap (GoString × Nat) TornTag :=
-  ⟨fun k => if k.2 = 0 ∧ (Cb.lookup k.1).isSome then some .clean else none, by
-    obtain ⟨l, hl⟩ := Cb.finite
-    refine ⟨l.map (fun d => (d, 0)), fun k h => ?_⟩
-    by_cases hk : k.2 = 0 ∧ (Cb.lookup k.1).isSome
-    · obtain ⟨a, b⟩ := k
-      simp only at hk
-      obtain ⟨rfl, hk2⟩ := hk
-      exact List.mem_map.2 ⟨a, hl a hk2, rfl⟩
-    · simp [hk] at h⟩
+/-- **The boot's torn and clean keys** (`hNT`, WT-1's route (1); T3 non-return, WAL lead 47; I-W): `(d, 0) ↦ torn` for
+each `d` of `Tb`, the WALs torn at the crash whose boot layout is torn (`walCrash_pure`'s torn conjunct), and
+`(d, 0) ↦ clean` for each `d` of `Cb` (not in `Tb`), the WALs whose layout at the generation's start has F-Z. -/
+def bootMap0 (Tb Cb : GSet GoString) : GMap (GoString × Nat) TornTag :=
+  ⟨fun k => if k.2 = 0 then (if (Tb.lookup k.1).isSome then some .torn
+      else if (Cb.lookup k.1).isSome then some .clean else none) else none, by
+    obtain ⟨l, hl⟩ := Tb.finite
+    obtain ⟨l', hl'⟩ := Cb.finite
+    refine ⟨(l ++ l').map (fun d => (d, 0)), fun k h => ?_⟩
+    obtain ⟨a, b⟩ := k
+    simp only at h
+    by_cases hb : b = 0
+    · subst hb
+      simp only [if_true] at h
+      by_cases ht : (Tb.lookup a).isSome
+      · exact List.mem_map.2 ⟨a, List.mem_append_left _ (hl a ht), rfl⟩
+      · by_cases hc : (Cb.lookup a).isSome
+        · exact List.mem_map.2 ⟨a, List.mem_append_right _ (hl' a hc), rfl⟩
+        · simp [ht, hc] at h
+    · simp [hb] at h⟩
 
-theorem cleanMap0_lookup (Cb : GSet GoString) (k : GoString × Nat) :
-    cleanMap0 Cb !! k = if k.2 = 0 ∧ (Cb !! k.1).isSome then some .clean else none := rfl
+theorem bootMap0_lookup (Tb Cb : GSet GoString) (k : GoString × Nat) :
+    bootMap0 Tb Cb !! k = if k.2 = 0 then (if (Tb !! k.1).isSome then some .torn
+      else if (Cb !! k.1).isSome then some .clean else none) else none := rfl
 
 section init
 variable {GF : BundledGFunctors} {hlc : HasLC} [GooseExts] [GooseInterp] [G : GooseGlobalGS hlc GF]
@@ -3259,14 +3268,14 @@ variable {GF : BundledGFunctors} {hlc : HasLC} [GooseExts] [GooseInterp] [G : Go
 invariant's part, the program's map at `s.wal`, `s`'s fact, the lock token and the crash token; the
 WALs' step bound carried over (`walStepsLb`: a crash keeps a prefix of each history). -/
 theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (s : AbsDiskState) (hk : walKeysInArea s)
-    (Cb : GSet GoString) (P0 : GMap GoString (List (WalOpG WalEnt))) :
+    (Tb Cb : GSet GoString) (hTC : ∀ d, d ∈ Tb → d ∉ Cb) (P0 : GMap GoString (List (WalOpG WalEnt))) :
     ⊢@{IProp GF} walStepsLb s -∗ |==> ∃ W : WalGS GF, ⌜W.roots = R⌝ ∗ walGhost (W := W) s ∗ walOwn (W := W) s.wal ∗
       walIncQ (W := W) ∅ ∗ walPastI (W := W) (s, ∅) ∗ walUnlockedTok (W := W) ∗ walCrashTok (W := W) ∗
       walCreatingAuth (W := W) ∅ ∗ walTailsAuth (W := W) ∅ ∗ walParkAuth (W := W) true ∗
       walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗ walOutAuth (W := W) WalOut.empty ∗
       walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗ walSplitFrag (W := W) [] ∗
-      walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ ∅ Cb ∗ □ (∀ d, ⌜d ∈ Cb⌝ -∗ walCleanI (W := W) d 0) ∗
-      walPreAuth (W := W) P0 := by
+      walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) Tb ∅ Cb ∗ □ (∀ d, ⌜d ∈ Cb⌝ -∗ walCleanI (W := W) d 0) ∗
+      □ (∀ d, ⌜d ∈ Tb⌝ -∗ walTornI (W := W) d 0) ∗ walPreAuth (W := W) P0 := by
   iintro #Hstp
   imod absDisk_local_init hPre s hk with ⟨%hA, Hctx, Hst⟩
   letI := hA.absDiskAllG
@@ -3288,7 +3297,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γlk, Hlk⟩
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γI, HI⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := GoString × Nat) (V := TornTag)) with ⟨%γtz, Htz⟩
-  imod ghost_map_insert_persist_big (GF := GF) (cleanMap0 Cb) (fun _ _ h => by simp at h) $$ Htz
+  imod ghost_map_insert_persist_big (GF := GF) (bootMap0 Tb Cb) (fun _ _ h => by simp at h) $$ Htz
     with ⟨Htz, #Htze⟩
   rw [GMap.map_union_empty] at *
   imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := List (WalOpG WalEnt))) with ⟨%γpre, Hpre⟩
@@ -3377,22 +3386,39 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
       iexists ∅; iexact HIr
     · isplitl [Htz HItz]
       · unfold walTornAuth walIncS
-        iexists cleanMap0 Cb, ∅
+        iexists bootMap0 Tb Cb, ∅
         iframe Htz HItz Htze
         ipureintro
         refine ⟨⟨fun d => ?_, fun d => ?_, fun d => ?_⟩, fun d i b h => ?_⟩
-        · rw [cleanMap0_lookup]; simp [GMap.not_elem_of_empty]
-        · rw [cleanMap0_lookup]; simp [GMap.not_elem_of_empty]
-        · rw [cleanMap0_lookup, GMap.mem_iff]; cases Cb !! d <;> simp
-        · rw [cleanMap0_lookup] at h
-          by_cases hc : i = 0 ∧ (Cb !! d).isSome
-          · rw [hc.1]; exact Nat.zero_le _
+        · rw [bootMap0_lookup, GMap.mem_iff]; cases Tb !! d <;> cases Cb !! d <;> simp
+        · rw [bootMap0_lookup]; simp only [GMap.not_elem_of_empty, false_iff]
+          cases Tb !! d <;> cases Cb !! d <;> simp
+        · rw [bootMap0_lookup, GMap.mem_iff]
+          have h := hTC d
+          rw [GMap.mem_iff, GMap.mem_iff] at h
+          cases e1 : Tb !! d <;> cases e2 : Cb !! d <;> simp_all
+        · rw [bootMap0_lookup] at h
+          by_cases hc : i = 0
+          · rw [hc]; exact Nat.zero_le _
           · simp only [hc, ite_false] at h; cases h
       · isplitr
         · iintro !> %d %hd
           unfold walCleanI
-          have hl : cleanMap0 Cb !! (d, 0) = some .clean := by
-            rw [cleanMap0_lookup, (GMap.mem_iff _ _).1 hd]; simp
+          have hl : bootMap0 Tb Cb !! (d, 0) = some .clean := by
+            have hn : (Tb !! d).isSome = false := by
+              have h := hTC d
+              rw [GMap.mem_iff, GMap.mem_iff] at h
+              cases e : Tb !! d
+              · rfl
+              · exact absurd ((GMap.mem_iff _ _).1 hd) (h (by rw [e]; rfl))
+            rw [bootMap0_lookup, (GMap.mem_iff _ _).1 hd]; simp [hn]
+          iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : TornTag) =>
+            iprop(k ↪[γtz]□ u)) hl) $$ Htze
+        isplitr
+        · iintro !> %d %hd
+          unfold walTornI
+          have hl : bootMap0 Tb Cb !! (d, 0) = some .torn := by
+            rw [bootMap0_lookup, (GMap.mem_iff _ _).1 hd]; simp
           iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : TornTag) =>
             iprop(k ↪[γtz]□ u)) hl) $$ Htze
         · unfold walPreAuth
