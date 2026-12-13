@@ -22,6 +22,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseRenewAs
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Lookup
 public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerUrls
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RenewForward
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__FeatureEnabled
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
@@ -294,9 +296,9 @@ local macro "renew_forward" : tactic => `(tactic| (
     · exact absurd rfl Hne
   subst Hln
   -- (#90 R2) the leader's network: each URL `http://` and a raft host, and the network's renewal registry
-  ihave ⟨%γn, -, #Hreg, #Hhosts⟩ := srvLeaderUrls_hosts _ _ $$ Hlurls
-  ihave #Hτf : lease.realTimeLbX (GF := GF) none $$ []
-  · iunfold lease.realTimeLbX; itrivial
+  ihave ⟨%γn, %HγnN, #Hreg, #Hhosts⟩ := srvLeaderUrls_hosts _ _ $$ Hlurls
+  -- (#90 R2) the member's tie to the cluster's KV-names pin, which unwraps the network's promise
+  ihave #Htie := isServerReqM_kvTie _ _ _ _ $$ Hq
   (try wp_auto)
   -- `if err := s.checkLeaseRenew(ctx, id); err != nil { return 0, err }`
   wp_apply (hChk s E γl ctx1 _ tok ρ.kv.au id n m) $$ [HRD Htok] as %cerr ⟨%Hcau, HRD, Htok, #Hce, Hcok⟩
@@ -336,16 +338,17 @@ local macro "renew_forward" : tactic => `(tactic| (
     icases ownSlice_elem_acc (sint.Z j) u _ DFrac.discard urls Hj.1 Hu $$ Hurls with ⟨#Hue, -⟩
     (try wp_auto)
     -- `ttl, err := leasehttp.RenewHTTP(cctx, id, lurl, s.peerRt)`
-    -- (#90 R2) `RenewHTTP` at the leader's host `h` and raft's protocol there (`RenewHTTP.spec`), no send time (`none`)
+    -- (#90 R2) `RenewHTTP` at the leader's host `h` and raft's protocol there (`RenewHTTP.spec`), at the caller's
+    -- send time `oτ0` (`realTimeLbX oτ0`, `Hτ`)
     ihave ⟨%h, %Hhu, #Hpa⟩ := Hhosts $$ %u %(List.mem_of_getElem? Hu)
     wp_apply (hHttp cctx _ id (u ++ go!"/leases") h rt (raftProto (netRh γn)) γn.rnw lease.realTimeLbX
-        γn.N.renewP none (by rw [Hhu.1, List.append_assoc]) Hhu.2 (leasehttp.raftProto_renewProtoOk (netRh γn)))
+        γn.N.renewP oτ0 (by rw [Hhu.1, List.append_assoc]) Hhu.2 (leasehttp.raftProto_renewProtoOk (netRh γn)))
         $$ [] as %ttl %herr Hh
     · iframe #
       iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx
     (try wp_auto)
     -- `if err == nil || errorspkg.Is(err, lease.ErrLeaseNotFound) { return ttl, err }`
-    icases Hh with (⟨%Hhn, -⟩ | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)
+    icases Hh with (⟨%Hhn, Hnil⟩ | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)
     · subst Hhn
       (try wp_auto)
       wp_for_post
@@ -361,9 +364,19 @@ local macro "renew_forward" : tactic => `(tactic| (
       · ipureintro; rfl
       isplitl []
       · iexact Hchk1
-      -- #90 keepAliveOnce SORRY (forwarded): R2's `RenewHTTP` promise (`/shared/tmp/lease-renew-r2.md` §2: its nil
-      -- arm gives `renewP id τ0 ttl`, this promise verbatim, and a positive TTL), with Phase B and R2.
-      sorry
+      isplitl []
+      · -- #90 keepAliveOnce SORRY (forwarded TTL): R2's `RenewHTTP` nil arm gives the promise but not `0 < ttl`
+        -- (`raftProto`'s `/leases` `200` clause, `leaseKABodyOk`/`leaseProtoOk`, says nothing of the TTL); the leader's
+        -- handler has it (`leaseRenewAsPrimary.spec`'s nil arm): a trusted-text extension of R2, not proposed yet.
+        sorry
+      -- (#90 R2) the forwarded promise: `RenewHTTP`'s nil arm at the network's `renewP`, unwrapped at the member's KV
+      -- names through its tie (`srvNet_renewP_elim`), is `LeaseRenew.spec`'s (`renewPromiseK_nilArm`)
+      iapply renewPromiseK_nilArm ρ.kv id ttl oτ0
+      iintro %τ0 %hτ
+      ihave Hp := Hnil $$ %τ0 %hτ
+      iapply srvNet_renewP_elim ρ.raft.raft ρ.kv id (τ0 : Rat) ttl $$ Htie
+      rw [← HγnN]
+      iexact Hp
     rotate_left
     · -- (mapkeys, 2026-11-26) a library's error, not `ErrLeaseNotFound`: `errors.Is` is `false`
       rcases herr with hei | _
