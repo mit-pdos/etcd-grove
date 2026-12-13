@@ -467,13 +467,14 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       (fun _ => mvcc.api.mvccW gx') (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P))
       (snapOpenK γr.raft.raft.cl γ π0 d.P D) d.γB.db iprop(True) (1 : Qp).half (some (1 : Qp).half) js
       (fun i' => iprop(⌜i' = isrc⌝)) srvRowShare (some srvRowShare) J
-      (fun _ => bm) Qc Qo Qr
+      (fun _ => bm) Qc Qo Qr (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
       hdd hsmo.1 Robust.srvRowShare_fracRest Robust.srvRowShare_fracRest
       $$ [HSsrc Hpath Hcreate Hren Hnf Hlc123]
     as %be %err ⟨-, -, Hres⟩
   · iframe #; iframe HSsrc Hpath
     isplitl [Hcreate]
     · iintro %isR
+      iapply storage.openPreR_of_openPre
       iunfold storage.openPre
       iframe Hfg Hhooks Hvoff Hcfgl
       isplitr
