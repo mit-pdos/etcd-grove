@@ -47778,3 +47778,28 @@ f() {{ Q ∗ rtHeldBL … }}`, frame lemma `backend.hookBL_of_triple`). Found wh
   `applySnapshot`). Checked: no such tie exists today (`srvShare`, InvApplier:1465, holds only `mvccBackend γm ¼ …`).
 - **Polarity.** As eae4cda9b37: hook producers are given more; every other producer owes a frame, which the default gives.
   No axiom, no trusted text; `hookRun`, `csContractA`, `hookSpec` are not in theorem A's closure today.
+
+## 2026-12-13 — D67 steps 3b/3c: codex-1's design review applied to 4ca16693ab7 (T3, lead 7; RECORD, before any layer-2 edit)
+
+codex-1's review (`/shared/tmp/zeldovich-codex-1/stage1-backend-review.md`, item 6), relayed by the coordinator. 4ca16693ab7 is
+amended as follows; nothing of it is built yet.
+
+- **Names of the actual backend.** `applyBackend`'s pinned names are the tuple `(γB, P, bl)` of the current `srvBeOwn`
+  backend `d` (`γB = d.γB ∧ P = d.P ∧ bl = d.be`), not only `opn`/`cls`. The equality is established where `NewServer*` and
+  `applySnapshot` set both `ci.be` and `s.be`, and carried across the swap (`srv_be_swap`, `ci_swap_au`) and across
+  `srvShare`'s lend-token case (the share lent does not drop the tie: the tie is persistent, kept beside it).
+- **Default only where nobody reads.** The defaulted `BL := True` of `hookRun`/`csContractA` is used only by callers whose
+  hook is known not to read (nil hooks; storages other than the server's). Every server path that runs the server's hook
+  under the batch lock (schema `Must*`, lessor, mvcc storage and `writeCtxM`, auth through its existential backend, and the
+  hook itself) carries the real `backend.rtHeldBL d.γB d.P d.be`. A producer of the server's contract at the default is a
+  defect, not a frame.
+- **The reader given back on every outcome.** Each spec on the read path gives `rtHeldBL` (the lent read) back in all its
+  outcomes, success and error: the hook arm's post, `metaReader`'s BL clause (the token returned with the result),
+  `wp_ci_unsafeGet`, `hookSpec`'s post, and any spec on the path with an error return. The hook running under the batch
+  lock takes no read lock (`RLock`).
+- **`hkc` is the committed mirror, not `hkd`.** 3c's BL read is tied by `rtHeldBL_hkc` to `γB.hkc` (the batch lock's ¼ of
+  the committed pair, 3a), and `bootView` lends the committed half `ghostVar γ.ph.hkc ½` under `read_boot_au` (mask
+  `⊤ ∖ ↑applyN`, the reader slot kept) and takes it back. F2's `hkd` (the mutable current keys, which differ from `hkc`
+  between commits) is never used for these reads.
+- **3c's law.** `bootstrapBackend.metaSnap.law` and `.rows` gain the premise `π.hkc = γB.hkc` and take the caller's `Pr`
+  for `isBackend` in place of its default (`futPhys` sets `hkc` by construction).
