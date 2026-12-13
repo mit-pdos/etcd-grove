@@ -9,7 +9,7 @@ boot backend's physical names `π0` are allocated:
 * the private commit row is seeded INSIDE the open callback, at the callback's actual names `(i0, γB)` and
   `π := futPhys π0 γB`: the callback lends the lock generation's floor authority `srvLockQ π0.q π0.m0.1` to
   `srvFloor_seed` (`Last := srvFloorLast π0.q`, `Last D0`, the law at `Pr γB`, `Hk γB`) and then gives the same authority
-  to the server's fresh-names update (`snap_create`'s), which puts it in the lock's `metaTMR` (`openSeed_fresh`,
+  to the server's fresh-names update (`snap_create`'s), which puts it in the lock's `metaTMR` (`openSeed_at`,
   `openSeed_snapCreate`);
 * the hooks' contract at `Pr`: `hooksOk_server_futR` with the certificate wand at every `Pr` (`lkCertW_frameTrue`) when
   the hooks certify nothing (`openSeed_hooksTrue`); a real `Hk` takes `hooksOk_server_futR`'s `hHs`/`hHk` (the save
@@ -33,6 +33,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CommitSaveAuL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenBackend
@@ -130,19 +132,69 @@ abbrev openSeedPk (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BPara
     (Q : BNames → w64 → IProp GF) (γB : BNames) : IProp GF :=
   batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))
 
-/-- I-L, I-B. **The open callback at the actual names** (point 1 of the T3-open HANDOFF): from the server's fresh-names
-update as a function of the lock floor's authority (`Hmk`), the stage law (interface hypothesis), the empty prefix's
-bound and the lock's counter half, the callback `openPreR` takes at `Pr := openSeedPr γr k0 π0`, the caller's `Hk`,
-with `Last := srvFloorLast π0.q` seeded by `srvFloor_seed` at the callback's `γ` and `futPhys π0 γ`, the authority then
-given to `Hmk`. -/
-theorem openSeed_fresh (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Data → Data → IProp GF)
+/-- I-L. Initialize the batch lock from the received file at the receiver's
+start window. The caller keeps the other half of the same counter for the
+apply link. The image certificate supplies the prefix and the bucket contents. -/
+theorem srvPr_recv (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (D : Data) (j : w64)
+    (γls : GName) (hpre : γr.raft.pre = []) (hstart : γr.raft.ai0 = W64 0)
+    (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
+    (hlog0 : γr.kv.log0 = [[], []]) :
+    srvImageM (GF := GF) γr.raft.raft j D ∗ srvRaftLogInv γr.raft ∗ kvInv γr.raft γr.kv ∗
+      monoNatAuthOwn γls (1 : Qp).half (uint.nat j) ⊢ srvPr γr k0 γls (rbData d.P D) := by
+  iintro ⟨#Himg, #Hlog, #Hkv, Hls⟩
+  ihave %hmt := kvInv_mt γr.raft γr.kv $$ Hkv
+  iunfold srvImageM at Himg
+  iunfold srvImageOn at Himg
+  icases Himg with ⟨⟨%k, %hk, #Hdb⟩, -⟩
+  iunfold dbImageOn at Hdb
+  icases Hdb with ⟨%A, %u, #Hlb, %him, -⟩
+  have er : γr.raft = ⟨γr.raft.raft, [], W64 0⟩ := by rw [← hpre, ← hstart]
+  ihave #HA : srvRLogLb (GF := GF) γr.raft A $$ []
+  · rw [er]; iexact Hlb
+  ihave %hbk := restModelAt_bk_inv γr k0 A (by simp [hc0, hstart]) $$ [Hlog HA]
+  · iframe Hlog HA
+  obtain ⟨hlen, ⟨_, _, hr, ha⟩, _⟩ := him
+  have he : uint.nat j = A.length := by
+    simp only [show uint.Z (W64 0) = 0 from rfl, Int.zero_add] at hlen
+    word
+  iunfold srvPr
+  iexists A
+  iframe HA
+  isplitl [Hls]
+  · rw [← he]; iexact Hls
+  ipureintro
+  obtain ⟨h0, h1, h2, h3⟩ := hk
+  have hf : kvFold k A = kvFold γr.kv A := by
+    unfold kvFold; rw [h0, h1, h2, hc0, hch, hlog0]
+  left
+  constructor
+  · obtain ⟨f, hft, hb⟩ := hr
+    simp only [List.nil_append] at hft hb
+    have ht : kvLeases k A = kvLeases γr.kv (γr.raft.pre ++ A) := by
+      unfold kvLeases; rw [hpre, List.nil_append, hf]
+    rw [ht, h3, ← hmt] at hft
+    refine ⟨f, hft, fun n hn hna => ?_⟩
+    rw [rbData_real_lookup d D n hn, hb n hn hna, ht, restLeasesWith_bk_congr _ _ _ _ hbk,
+      hpre, List.nil_append, hc0, h0]
+  · have hae : kvAuth k A = (srvImgModelOn γr A).2.2.2.2 := by
+      unfold kvAuth
+      rw [hf]
+      unfold kvFold claimMask
+      exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
+    rw [hae] at ha
+    exact authBucketsAt_rbData d D _ ha
+
+/-- I-L, I-B. The open callback at the actual names. First start supplies
+the boot window and live install supplies the received image's committed
+view. Lend the floor authority to the commit seed before giving it to the
+server's fresh-names update. -/
+theorem openSeed_at (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Data → Data → IProp GF)
     (Out : Data → IProp GF) (gic gout γt : GName)
     (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (hP : ciKeys P) (W : IProp GF) (Ir : BNames → IProp GF)
     (Q : BNames → w64 → IProp GF) (K : BNames → IProp GF) (γr : ReadNames) (k0 : Nat)
-    (Hk : BNames → Data → IProp GF) (D : Data) (hm : metaIs D π0.m0) (hpreD : bkImage.bkPreImage D)
-    (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = W64 0) :
+    (Hk : BNames → Data → IProp GF) (D : Data) (hm : metaIs D π0.m0) :
     ⊢ □ (∀ γB : BNames, liveStageR c γb γB P W (openSeedPk c.cl γA π0 P Ir Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)) -∗
-      srvRLogLb (GF := GF) γr.raft [] -∗ monoNatAuthOwn π0.ls (1 : Qp).half 0 -∗ srvLockQ π0.q π0.m0.1 -∗
+      srvPr (GF := GF) γr k0 π0.ls (rbData P D) -∗ srvLockQ π0.q π0.m0.1 -∗
       -- (D67 step 2c) with the client's half of the committed hook keys in and its law out (`snap_create`'s)
       (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ hkcOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
         W ∗ openSeedPk c.cl γA π0 P Ir Q γB ∗ K γB ∗ hkcLaw γB P W (openSeedPk c.cl γA π0 P Ir Q γB)) -∗
@@ -151,7 +203,7 @@ theorem openSeed_fresh (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Dat
         kbIcMR P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q)
           ((openSeedMd c γf γb r IC Out gic gout γt).at i0) γ D (openSeedPr γr k0 π0 γ) (Hk γ) ∗
         openSeedPr γr k0 π0 γ (rbData P D) ∗ hkcLaw γ P W (openSeedPk c.cl γA π0 P Ir Q γ) := by
-  iintro #Hst #Hlb Hls HQ Hmk %i0 %γ Hin
+  iintro #Hst Hpr HQ Hmk %i0 %γ Hin
   ihave #Hstγ := Hst $$ %γ
   icases srvFloor_seed c γf γb r γA (futPhys π0 γ) γ P hP W (Ir γ) (Q γ) (openSeedPr γr k0 π0 γ) (Hk γ) D hm
     $$ [HQ Hstγ] with ⟨HQ, %Last, %hLt, HL0, #Hlaw⟩
@@ -159,16 +211,14 @@ theorem openSeed_fresh (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Dat
   imod Hmk $$ HQ %γ Hin with ⟨HW, HPk, HK, Hhl⟩
   imodintro
   iframe HW HPk HK Hhl
-  isplitr [Hls]
+  isplitr [Hpr]
   · isimp only [openSeedMd, BModeF.at, kbIcMR]
     iexists Last
     iframe HL0 Hlaw
     ipureintro; exact hLt
-  iunfold openSeedPr
-  iapply srvPr_bootWin γr k0 π0.ls (rbData P D) hpre hc0 (bootWinOk_rbData_pre P hpreD)
-  iframe Hlb Hls
+  iunfold openSeedPr; iexact Hpr
 
-/-- I-L, I-B. **`bootstrapBackend`'s own fresh-names update fits `openSeed_fresh`'s `Hmk`**: `snap_create` at the
+/-- I-L, I-B. **`bootstrapBackend`'s own fresh-names update fits `openSeed_at`'s `Hmk`**: `snap_create` at the
 first start's resources, with the floor authority left as the wand's argument (the authority the first start allocates
 at `π0.q`, `srvLockQ_alloc`), so the callback can lend it to the seed first. -/
 theorem openSeed_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (D : Data) (W : IProp GF)
@@ -226,7 +276,7 @@ theorem openSeed_hooksTrue
 
 set_option maxHeartbeats 800000 in
 /-- I-L, I-B. **The concrete call**: `storage.OpenBackend(cfg, hooks)` at `bootstrapBackend`'s first open, in the born
-store's crash mode, at `Pr := openSeedPr γr k0 π0` and the caller's `Hk`, with the callback of `openSeed_fresh`. The
+store's crash mode, at `Pr := openSeedPr γr k0 π0` and the caller's `Hk`, with the callback of `openSeed_at`. The
 post's commit invariant (`openOutM`'s `cmtInvKc`) holds the private row seeded at `D` and its law at `Pr`/`Hk`. -/
 theorem wp_openSeed [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hOB : storage.OpenBackend.spec (GF := GF) (hG := hG))
@@ -261,8 +311,9 @@ theorem wp_openSeed [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
             (Hk γ) (openSeedPr γr k0 π0 γ) }} := by
   iintro #Hpkg Hfile #Hzl Hg %Hvoff #Hh #Hst #Hlb Hls HQ Hmk
   icases srvFloor_open π0.q D π0.m0 hm $$ HQ with ⟨HQ, #HLD⟩
-  ihave Hcb := openSeed_fresh c γf γb r IC Out gic gout γt γA π0 P hP W Ir Q K γr k0 Hk D hm hpreD hpre hc0
-    $$ Hst Hlb Hls HQ Hmk
+  ihave Hpr := srvPr_bootWin γr k0 π0.ls (rbData P D) hpre hc0 (bootWinOk_rbData_pre P hpreD) $$ [$Hlb $Hls]
+  ihave Hcb := openSeed_at c γf γb r IC Out gic gout γt γA π0 P hP W Ir Q K γr k0 Hk D hm
+    $$ Hst Hpr HQ Hmk
   wp_apply (hOB cfg h P D (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) K (openSeedMd c γf γb r IC Out gic gout γt)
     Qc Qo (openSeedPr γr k0 π0) Hk) $$ [Hfile Hg Hcb] as %b %γ %i0 ⟨Hnew, -, -, Hout⟩
   · iframe Hfile
