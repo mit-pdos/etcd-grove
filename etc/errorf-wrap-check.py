@@ -64,6 +64,10 @@ REVIEWED = {
     # `wp_Errorf_errorfIs`, the generated initializers) or are axioms (ErrorfStrs,
     # `wp_Errorf_setArgs`, `wp_Errorf_labelArgs`; ErrorfSlice until 2026-11-24), so none is listed. A new step into the model's
     # unfolding is still refused until reviewed here.
+    # (#90 lease-timing, 2026-12-13) a proved Perennial theorem over the existing `fmt` model (`fmt.Errorf`
+    # at a byte-slice argument), no trusted text; reviewed by coordinator-E (#91 7643305864; ruling #84
+    # 7663340294); reached by `EtcdServer.wp_LeaseRenew`, `leasehttp.wp_RenewHTTP`, ...
+    'Perennial.fmt.Errorf.wp_proof_bytes',
 }
 
 # generated init proof (file): why its steps into its package initializer's `fmt.Errorf` calls are
