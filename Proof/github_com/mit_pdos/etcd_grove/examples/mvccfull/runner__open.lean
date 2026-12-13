@@ -213,7 +213,8 @@ theorem runner.open.wp_proof
       · ipureintro; exact hitems
       cases u <;> simp only [Bool.false_eq_true, ↓reduceIte]
       · itrivial
-      · ihave Hhr : api.hookRun (GF := GF) iprop(True) func.nil iprop(True) iprop(True) $$ []
+      · ihave Hhr : api.hookRun (GF := GF) iprop(True) func.nil iprop(True) iprop(True)
+            (storageBL (etcdStorage (mvccfull.rcKB γB bnb gx (limOf cfg)))) $$ []
         · iapply (api.hookRun_nil _ _ _).2; iintro _; imodintro; itrivial
         ihave Hwd : (iprop(True) ={⊤}=∗ (iprop(True) ∗ iprop(True) : IProp GF)) $$ []
         · iintro -; imodintro; isplit <;> itrivial

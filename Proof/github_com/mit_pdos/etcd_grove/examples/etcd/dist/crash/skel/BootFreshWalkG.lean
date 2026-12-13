@@ -411,7 +411,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       wp_auto
       wp_apply hC.hInfo
       · iexact Hzlg
-      wp_apply (hOH γw bkl) $$ [HFh2] as %bw %e Hf
+      wp_apply (hOH Hnf γw bkl) $$ [HFh2] as %bw %e Hf
       · iframe HFh2; try iframe #
       iexfalso; iexact Hf
   subst Hv

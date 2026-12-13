@@ -435,11 +435,14 @@ theorem NewServer.wp_proofFreshCore
         "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
         "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
         -- (W02, ledger 2026-12-12) the fresh keep's handover, run at the last step
-        "Hho" ∷ (token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
+        -- (WAL lead 11, 2026-12-13) two credits (the handover opens the member invariant and raft's lender) and the refutation of the WAL's
+        -- unlent evidence (from raft's lend's take-back `Qa`)
+        "Hho" ∷ (£ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗
+          token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
             (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg) -∗
-          (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
-            (.made (walMetaEnc id cid) [] 0)) -∗
+          -- (ruling (C), WAL lead 6, 2026-12-13: until then the code's half of the WAL's abstract state, which raft's
+          -- lend now takes, `codeR_lend.law`)
           (R.FD L).isDataStoreO γds -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
           notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko) ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
@@ -467,6 +470,13 @@ theorem NewServer.wp_proofFreshCore
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
+        -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook") the received-snapshot row at the
+        -- seam's hook `Sd` (`NodeStartSpec`'s `#Hsdr`, `seamRecvRow`), from receipt 0 and the opened data store, which
+        -- it gives back
+        "#Hsdr" ∷ □ (Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗ (R.FD L).isDataStoreO γds -∗
+          (R.FD L).isDataStoreO γds ∗
+          □ (∀ j : w64, □ (∀ γd' : GName, ⌜γ.snapLoc id = some γd'⌝ -∗ snapSaved γd' j) -∗
+            £ 1 -∗ |NC={⊤}=> □ Sd j)) ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
         "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
         "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -619,7 +629,9 @@ theorem NewServer.wp_proofFreshCore
   have HnoCmp : mvcc.noCmpData D := noCmpData_of_metaEmpty HmEmpty
   ihave Hthr := thr_fresh γA Hci.2 $$ Hthr
   iStructNamed Hbc
-  wp_auto
+  -- (WAL lead 11) three credits: raft's lend's (the mark's crash token) and the fresh keep's handover's two (`Hho`:
+  -- the member invariant, raft's lender)
+  wp_auto_lc 3
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -667,7 +679,27 @@ theorem NewServer.wp_proofFreshCore
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
   -- (G2) raft's lend from the pre-handover arm (`codeR_lend.law`: FIX's `fresh_startNode`, `CodeR` lend-shaped), at the
   -- vacancy's arm `x`
-  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec, HkT⟩
+  -- (ruling (C), WAL lead 6) with the code's half of the WAL's abstract state: raft's durability is allocated handed
+  -- (WAL lead 11; ruling 1) with the vacancy, the cluster, `notCrashed` and a credit: the lender at the vacancy's arm
+  ihave #HclL : isCluster (GF := GF) γ.cl srvClusterN $$ []
+  · ihave #Hsrl' := Hsrl
+    iunfold srvRaftLogInv at Hsrl'
+    icases Hsrl' with ⟨-, #Hcl0, -⟩
+    iunfold srvClusterOk at Hcl0
+    icases Hcl0 with ⟨#Hc, -⟩
+    iExactEq Hc
+    rw [HρRaft]
+  icases Hnboot with ⟨HnbB, HvacA⟩
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst Sd cid0 HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL HkA HclL HvacA
+      Hnc Hlc1
+    with ⟨%Qr, %Qa, Hwrec, HkT, HvacA, Hnc, #HQaU⟩
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  ihave Hnboot : iprop(nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ nodeVacantA γ.cl id x) $$ [HnbB HvacA]
+  · iframe HnbB HvacA
   ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
       rnStartVac γ cv.ID' (some ⟨x, Qr, Qa⟩)) $$ [Hnboot]
   · rw [← Hrvs, Hrid]; simp only [rnStartVac]; iexact Hnboot
@@ -683,18 +715,18 @@ theorem NewServer.wp_proofFreshCore
   ihave %Hids0 : ⌜srvMemIds (W64 0) γ.boot γ.boot.length [] = γ.cfg⌝ $$ []
   · ihave %H := srvMemIds_boot_cfg _ _ (Nat.le_refl _) $$ Hsrl
     ipureintro; simpa [HρRaft] using H
-  -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
-  ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
-      £ 1 -∗ |NC={⊤}=> □ iprop(True)) $$ []
-  · iintro !> %j #- - Hnc !>
-    iframe Hnc
-    try (iintro !>; itrivial)
+  -- (d6 (3b) step 2; ledger "the fresh core starts raft at the seam's snapshot hook") the received snapshot's row at
+  -- the seam's hook `Sd` (`NodeStartSpec`'s premise), from the caller's `#Hsdr` at receipt 0 and the opened store
+  icases Hsdr $$ H0 HkD with ⟨HkD, #Hsdr1⟩
+  ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd' : GName, ⌜γ.snapLoc cv.ID' = some γd'⌝ -∗ snapSaved γd' j) -∗
+      £ 1 -∗ |NC={⊤}=> □ Sd j) $$ []
+  · rw [Hrid]; iexact Hsdr1
   -- (d4-hsc core) raft's lend, from `bootstrap`'s extra post (`Hlend`): `rnBootWal` at `some l`
-  ihave Hwrec : rnBootWal γ cv.ID' hw (fun _ => iprop(True)) (some ⟨x, Qr, Qa⟩) .fresh $$ [Hwrec]
+  ihave Hwrec : rnBootWal γ cv.ID' hw Sd (some ⟨x, Qr, Qa⟩) .fresh $$ [Hwrec]
   · simp only [rnBootWal]; rw [Hrid]; iexact Hwrec
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
     bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv ps ctxs ρ.ids.issued
-    (fun _ => iprop(True)) Sd (some ⟨x, Qr, Qa⟩))
+    Sd Sd (some ⟨x, Qr, Qa⟩))
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, #Hbcw, Hwapp, Hown⟩
   · iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec
@@ -708,6 +740,9 @@ theorem NewServer.wp_proofFreshCore
   -- (hNS H4) the solo start's loop token, stop and crash tokens (`rnStartOwn` at `none`)
   iunfold rnStartOwn at Hown
   icases Hown with ⟨Hloop, %HwkX, HQa⟩
+  -- (WAL lead 11) the take-back refutes the WAL's unlent evidence; `Hho` takes it with the second credit
+  ihave #HnU := HQaU $$ HQa
+  ihave Hho := Hho $$ Hlc2 Hlc3 HnU
   (try wp_auto)
   -- the configuration, field by field from here on
   iStructNamed cfg
@@ -1542,7 +1577,7 @@ theorem NewServer.wp_proofFreshCore
     iframe Hwapp Hdur Hbcw
     -- (d6 (3b) step 2; W45 Addendum 7) the own snapshot's evidence the caller's hook `Sd`, the WAL's hook trivial
     isplitr
-    · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
+    · iintro !> %j Hj; rw [Hrnsd, ← Hrnsdo]; iexact Hj
     isplitr; · ipureintro; exact Hrnsdo
     iintro !> %j -
     itrivial
@@ -2561,8 +2596,7 @@ theorem NewServer.wp_proofFreshCore
   -- (W02, ledger 2026-12-12) the fresh keep's handover at the `return`, the last non-value step
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod Hho $$ HkT H0 HkW [HkA] HkD Hnc with ⟨Hnc, HKo⟩
-  · iexists cid0; iexact HkA
+  imod Hho $$ HkT H0 HkW HkD Hnc with ⟨Hnc, HKo⟩
   imodintro
   isplitl [Hnc]
   · iexact Hnc
@@ -2602,7 +2636,7 @@ theorem NewServer.wp_proofFreshCore
     iexists ({ d with cm := true } : mvcc.KBReal), bk.beHooks', lgh0, d.gx
     iframe Hbh0 HhkAt beHooks
     isplitr
-    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2, rfl, rfl⟩
+    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2.1, rfl, rfl, HγB.2.2.1, HγB.2.2.2⟩
     isplitl
     · iExactEq HBS; rfl
     · iintro !> %D -

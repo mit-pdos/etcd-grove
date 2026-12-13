@@ -174,7 +174,8 @@ def hookPost (mp : Loc) (i : w64) : IProp GF :=
 /-- **The member's hook `f`** (persistent; `newMember`'s closure): its triple at every index, under
 the batch lock (invariant `True`: the tester's backend has none). -/
 def hookOk (mp : Loc) (f : GoFunc) : IProp GF :=
-  iprop(⌜f ≠ func.nil⌝ ∗ □ ∀ i s, mvcc.api.hookRun iprop(True) f (hookPre mp i s) iprop(True ∗ hookPost mp i))
+  iprop(⌜f ≠ func.nil⌝ ∗ □ ∀ i s (BL : Loc → backend.RView → IProp GF),
+    mvcc.api.hookRun iprop(True) f (hookPre mp i s) iprop(True ∗ hookPost mp i) BL)
 
 /-- **The census before the backend's `Close`** (a backend `bk` the store used): with the lessor's
 write right's open share, the half the writer keeps and the store's rest (`storageRest`: from the

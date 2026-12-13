@@ -588,9 +588,7 @@ theorem walDataB_crashL (ℓ : WalU.WalLoc) (c : DataNU)
       skelClb c.γ.cl C -∗
       dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) -∗
       WalU.preW γw -∗ dataTokB L g -∗ walPinPend γf -∗ walBootPin γf w0 -∗
-      WalU.walLentR ℓ γw h -∗ rnDurInvK γ id νk h -∗
-      token (GF := GF) νk.tk -∗ token (GF := GF) νk.ν.stop -∗
-      ghostVar (GF := GF) νk.ν.view (1 : Qp).half (rnViewK0, true) -∗
+      WalU.walLentR ℓ γw h νk -∗ rnDurInvK γ id νk h -∗
       dataAbsU γd q dd -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtxD L)) (Fs.gooseOsGS (L := atCtxD L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
@@ -601,10 +599,10 @@ theorem walDataB_crashL (ℓ : WalU.WalLoc) (c : DataNU)
         raftState γ.cl id RaftState.init := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   letI := srvStor (GF := GF) γ
-  iintro #Himg #Hdet #HC #HDS Hpw Htok Hpend #Hbp Hlr #Hd Htk Hst Hv Hda Hl1 #Hcr Hrest Hic #Hos
+  iintro #Himg #Hdet #HC #HDS Hpw Htok Hpend #Hbp Hlr #Hd Hda Hl1 #Hcr Hrest Hic #Hos
   ihave ⟨%R, #Hsh, -⟩ := dataStoreB_osSharedInv c img eqD L g γd γf _ $$ HDS
   imod WalU.walU_lentCore L L' ℓ etcdCQ (fun st st' h => h.2) V' R γw γ id νk h
-      $$ Hpw Hlr Hd Htk Hst Hv Hl1 Hcr Hos Hsh Hrest with ⟨Hrs, %md, Hwr, Hin⟩
+      $$ Hpw Hlr Hd Hl1 Hcr Hos Hsh Hrest with ⟨Hrs, %md, Hwr, Hin⟩
   imod walLbF_freeze_wand γf w0 (.made md [] 0) hw0 $$ Hpend Hbp with #Hwlw
   imod dataStoreB_crashCoreR etcdCQ L L' V' c img eqD g γd γf (walLbF (P := skelP) walOf γf)
       (fun _ _ h => h.1) q dd C A md hM
@@ -637,7 +635,7 @@ theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
       WalU.walHandedU (GF := GF) γw -∗ dataAbsU γd q dd -∗
       ((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = c.γ.cl⌝ ∗
           raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF))
-            (WalU.walLentR ℓ) γw ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK) ∨
+            (WalU.walLentR ℓ) γw x ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK) ∨
         token (GF := GF) γs) -∗
       token (GF := GF) γs -∗ isCluster c.γ.cl srvClusterN -∗ £ 2 -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗
@@ -660,7 +658,7 @@ theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
   · rw [hcl]; iexact Hcl
   imod raftCrashPreR (hG := hG) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw x
       $$ Hcl' Hcr Hinv Hntok HK Hl1 with ⟨Hvac, Hr⟩
-  icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd, Htk, Hst, Hv⟩)
+  icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd⟩)
   · imod walDataB_crashR ℓ c img eqD hdd L L' V' γw γd γf g q w0 dd C A hw0 hM
         $$ Himg Hdet HC Hwi HDS Hpw HU Hwh Htok Hpend Hbp Hda Hcr Hrest Hic Hos
         with ⟨%md, %d', %C', #HC', %hU, Hwr, Hdr⟩
@@ -672,7 +670,7 @@ theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
     rw [hcl] at *
     iframe Hrs Hvac
   · imod walDataB_crashL ℓ c img eqD hdd L L' V' γw γd γf g q w0 dd C A γ id νk h hw0 hM
-        $$ Himg Hdet HC HDS Hpw Htok Hpend Hbp Hlr Hd Htk Hst Hv Hda Hl2 Hcr Hrest Hic Hos
+        $$ Himg Hdet HC HDS Hpw Htok Hpend Hbp Hlr Hd Hda Hl2 Hcr Hrest Hic Hos
         with ⟨%md, %d', %C', #HC', %hU, Hwr, Hdr, Hrs⟩
     imodintro
     iexists md, d', C'

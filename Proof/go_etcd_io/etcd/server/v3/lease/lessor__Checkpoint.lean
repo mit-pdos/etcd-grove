@@ -35,7 +35,7 @@ theorem lease.lessor.Checkpoint.wp_proof
     (hPrim : lease.lessor.isPrimary.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Checkpoint.spec (GF := GF) (hG := hG) := by
-  intro lp γl id rem P f T Ln R Rb RbP rb Pre Q Post
+  intro lp γl id rem P f T Ln R Rb RbP rb Pre Q Post BL
   wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hcs, Hwtk, Hln, Hrtk, HRb, HRbP, %Hrem0⟩
   subst Hrem0
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -101,7 +101,7 @@ theorem lease.lessor.Checkpoint.wp_proof
       ihave Hln := Hln $$ Hb
       ihave HRbP := HRbP $$ %t
       wp_apply (hPersist l b P f T R Rb RbP rb Pre Q Post id t (W64 0) DFrac.discard DFrac.discard
-        (DFrac.own 1))
+        (DFrac.own 1) BL)
         $$ [$Hpkg $Hbk $Hcs $Hwtk $Hrtk $HRb $HRbP $HID $Httl $Hrem] as ⟨HPost, Hrtk, HRb, -, -, Hrem⟩
       wp_join_done
       iframe le l Hrem Hrtk Hln

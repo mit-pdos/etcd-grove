@@ -61,9 +61,10 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames) (ai : w64)
     (A : List EntryModel) (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data)
     (hM : E.authMode = .on γa) (hlen : uint.Z ai = A.length)
-    (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
+    (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []])
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
-      isServerM s γ ci TM E ρ γr ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) ∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
       |={⊤}=> kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by

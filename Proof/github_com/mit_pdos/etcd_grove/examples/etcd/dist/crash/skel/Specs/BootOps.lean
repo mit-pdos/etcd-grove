@@ -257,9 +257,10 @@ abbrev walU.dirWHard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
 /-- **`bootstrapWALFromSnapshot(cfg, bkl)` at a torn first `Save` does not return** (`bootstrap.go:111`, `:861-869`;
 robust `bootFirstG.haveTorn.law`): `openWALFromSnapshot`'s `ReadAll` fails at the torn tail (a `Type`-0 record or a
 hard stop), and the call `Fatal`s (`AngelicExit`), also after `Repair`. The post is `False` as `haveTorn.law`'s: a
-realization proves it from `openWALFromSnapshot.spec` at `hard`. -/
+realization proves it from `openWALFromSnapshot.spec` at `hard`. (Ledger W45 Addendum 11) At `cfg.UnsafeNoFsync`
+off (`bootCfgOk`'s), as `walR.open.spec`: `openWALFromSnapshot` calls `SetUnsafeNoFsync` before `ReadAll` otherwise. -/
 abbrev walU.openHard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γw : GName) (bkl : Loc),
+  cfg.UnsafeNoFsync' = false → ∀ (γw : GName) (bkl : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       W.walHardBU γw bkl }}
     (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))

@@ -483,7 +483,7 @@ theorem sentMsg_localSnapshotLeader (γ : Cluster) (N : Namespace) (id : w64) (s
   ihave #Hl := sentMsg_snapshotLeader γ N id st ht $$ H
   unfold sentMsg ApiImpl.sentMsg isRaftMsg
   icases H with ⟨-, ⟨-, -, -, %Hfr, -⟩, -⟩
-  rw [← Hfr (Or.inr ht)]
+  rw [← Hfr (Or.inr (Or.inl ht))]
   iexact Hl
 
 /-- Election safety excludes a node restoring a snapshot from another leader
@@ -1189,6 +1189,18 @@ enters it from the cut (`readyEnterAt_live`, at a crash `readyEnterAt_crash`). -
 @[no_expose] def readyEnterAt (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
     (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt) : IProp GF :=
   ApiImpl.readyEnterAtI n γ N id st st' ms wp
+
+open Iris.ProofMode in
+/-- I-R. The post-batch hard state of every Ready commits the boot batch. -/
+theorem readyEnterAt_boot (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt) :
+    readyEnterAt (GF := GF) n γ N id st st' ms wp ⊢
+      ⌜γ.bootLen ≤ uint.nat st'.hardState.Commit'⌝ := by
+  unfold readyEnterAt ApiImpl.readyEnterAtI Cluster.bootLen
+  iintro ⟨%γn, %ds, %es, %L, %W, %E0, %nb, %Hp, -⟩
+  ipureintro
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, hf⟩ := Hp
+  exact hf
 
 /-- (#66 landing point A) At `WritePt.init`, the batch's *enter*. -/
 theorem readyEnterAt_init (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)

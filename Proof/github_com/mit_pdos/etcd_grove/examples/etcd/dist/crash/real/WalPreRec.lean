@@ -204,13 +204,16 @@ instance walPreKeepR_persistent (h : WalH GF) (γn : SrvRaft) (id : w64) (νk : 
   unfold walPreKeepR; infer_instance
 
 /-- (I-W) **`WalU.walRestRep` with its history named** (`Hc`, the at-rest history the area's record is stated at): the
-saved arm's files at `Hc`; the blank arm's disk at a history whose server records are `Hc`; `.none` at `Hc = []`.
-Forgetting `Hc` gives `walRestRep` (`walRestRepH_rep`). -/
+saved arm's files at `Hc`; the blank arm's disk at a history whose server records are `Hc`, or (G1, ledger W45
+Addendum 9) the torn blank arm's closed files at `Hc` (`walFilesZ` with its history named: nothing written); `.none` at
+`Hc = []`. Forgetting `Hc` gives `walRestRep` (`walRestRepH_rep`). -/
 def walRestRepH (a : WalA GF) (Hc : WalHist) : WalAbs → IProp GF
-  | .none => iprop(Perennial.EtcdGrove.Robust.walRepC a .none ∗ ⌜Hc = []⌝)
+  | .none => iprop(Perennial.EtcdGrove.Robust.walNoneT a ∗ ⌜Hc = []⌝)
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(⌜m = 0⌝ ∗ ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
-        WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md ∧ walSrvHist d.H = Hc⌝)
+      iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
+        WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md ∧ walSrvHist d.H = Hc⌝) ∨
+        (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ Hc false ∗
+          ⌜walNz Hc = [] ∧ md = walMetaEnc id cid⌝)))
   | .made md (c :: H) m =>
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ Hc false ∗
         ⌜md = walMetaEnc id cid ∧ m = (walNz Hc).length ∧ c :: H = walReadsOf Hc⌝)
@@ -222,12 +225,22 @@ theorem walRestRepH_rep (a : WalA GF) (Hc : WalHist) (w : WalAbs) :
     iintro ⟨H, -⟩; iexact H
   · simp only [walRestRepH, WalU.walRestRep]
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    iintro ⟨%hm, %i, %d, Hd, Hc, Hn, %hd⟩
+    iintro ⟨%hm, Hr⟩
     isplitr
     · ipureintro; exact hm
-    iexists i, d
-    iframe Hd Hc Hn
-    ipureintro; exact ⟨hd.1, hd.2.1⟩
+    icases Hr with (⟨%i, %d, Hd, Hc, Hn, %hd⟩ | ⟨%i, %σ, %id, %cid, Hf, %hz⟩)
+    · ileft
+      iexists i, d
+      iframe Hd Hc Hn
+      ipureintro; exact ⟨hd.1, hd.2.1⟩
+    · iright
+      iexists i, σ, id, cid
+      isplitl
+      · iunfold Perennial.EtcdGrove.Robust.walFilesZ
+        iexists Hc
+        iframe Hf
+        ipureintro; exact hz.1
+      · ipureintro; exact hz.2
   · simp only [walRestRepH, WalU.walRestRep]
     iintro ⟨%i, %σ, %id, %cid, Hf, %hp⟩
     iexists i, σ, id, cid, Hc

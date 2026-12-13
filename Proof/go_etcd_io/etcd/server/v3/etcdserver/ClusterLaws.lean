@@ -243,7 +243,7 @@ theorem clusterApplyRest_of
       ihave HrbP := backend.rbOwnIn_part (GF := GF) kb.γB membership.clusterBkts r.bk $$ HrbC
       wp_apply (hSV c γcv b0 v x s (functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])
           true lg cid n (DFrac.own 1) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(srvApi.csContractA Pk f Pre Q Post ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
+          iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts r.bk)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x)))
@@ -354,7 +354,7 @@ theorem clusterApplyRest_of
       ihave HrbP := backend.rbOwnIn_part (GF := GF) kb.γB membership.clusterBkts r.bk $$ HrbC
       wp_apply (hUA c (membership.rcStatic Uc) r.mem id mm attr cus true (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(srvApi.csContractA Pk f Pre Q Post ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
+          iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts r.bk)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id)
@@ -438,7 +438,7 @@ theorem clusterApplyRest_of
       simp only [apply.cPre, apply.cPost, ↓reduceIte]
       wp_apply (hSD c (membership.rcStatic Uc) dg di true (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(srvApi.csContractA Pk f Pre Q Post ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
+          iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts rb)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut rb go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di))))

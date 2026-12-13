@@ -64,14 +64,17 @@ theorem walRunRep_some_md (a : WalA GF) (i : Nat) (p : Bool) (v : Nat × GName �
 
 /-- **The handle's metadata is the code's** (I-W; `wal.go:279-283`): the store's invariant, open (its crashed arm
 refuted by `notCrashed`), has the handed bit at the handle's record (`handQ`) and the store's half of `walAbsU` at
-`made md [] 0`, in either lend state; the code's half pins `md`. -/
+`made md [] 0`; the code's half pins `md`. (Ruling (C), WAL lead 6) The lent store has no half left (raft's durability
+holds both): the handle's pin half refutes it (`pinU_three`). -/
 theorem walU_handle_md (a : WalA GF) (γw : GName) (h : WalH GF) (md : List w8) :
     ⊢ storeInv a γw -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ handQ γw h -∗
+      ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (h.γ.inc, true, true, some h.md) -∗
       walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0) ={⊤}=∗
       ⌜h.md = md⌝ ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ handQ γw h ∗
+      ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (h.γ.inc, true, true, some h.md) ∗
       walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro #Hsi Hnc Hq Hw
+  iintro #Hsi Hnc Hq Hp Hw
   iunfold storeInv at Hsi
   imod inv_acc (show (↑walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi with ⟨Hi, Hclose⟩
   imod Hi with (Hb | ⟨#Hcr, -⟩)
@@ -95,30 +98,15 @@ theorem walU_handle_md (a : WalA GF) (γw : GName) (h : WalH GF) (md : List w8) 
       iframe Hw0 Hrep Hct Hs Hhs
       ipureintro; exact hc
     imodintro
-    iframe Hnc Hw
+    iframe Hnc Hw Hp
     isplitr
     · ipureintro; exact hmd
     iunfold handQ; iexact Hq
-  · iunfold storeLent at Hl
-    icases Hl with ⟨%i, %x, %h0, Hw0, #Hcl, Hct, Hs, Hhs, %hl⟩
-    ihave %e := walAbsU_agree γw _ _ _ _ $$ Hw Hw0
-    iunfold handQ at Hq
-    icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhs Hq with %he
-    imod Hclose $$ [Hw0 Hct Hs Hhs Hk] with -
-    · inext; ileft; iunfold storeBody; iright
-      iframe Hk
-      iunfold storeLent
-      iexists i, x, h0
-      iframe Hw0 Hcl Hct Hs Hhs
-      ipureintro; exact hl
-    imodintro
-    iframe Hnc Hw
-    isplitr
-    · ipureintro
-      simp only [Option.some.injEq, Prod.mk.injEq] at he
-      simp only [Perennial.EtcdGrove.Robust.WalAbs.made.injEq] at e
-      exact he.2.2.symm.trans e.1.symm
-    iunfold handQ; iexact Hq
+  · -- (ruling (C)) the lent store holds the pin's two halves; the handle's is a third
+    iunfold storeLent at Hl
+    icases Hl with ⟨%i, %x, %h0, Hp0, -, -, Hs, -⟩
+    iexfalso
+    iapply pinU_three γw _ _ _ $$ Hp Hp0 Hs
 
 /-- **The server's rows of the created WAL** (G2's `walU.serverRows.law` at the realization, its configuration premise
 `R.cfgOk cfg` unfolded to the store's directories: `cfg.DataDir'` the data directory, `cfg.DedicatedWALDir'` the WAL
@@ -135,9 +123,9 @@ theorem walU_serverRows (ℓ : WalLoc) (cfg : go_etcd_io.etcd.server.v3.config.S
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) := by
   iintro Hnc Hh Hw
   iunfold walHandleU at Hh
-  icases Hh with ⟨%h, %hh, Hop, Hpu, Hrows, #Hsi, #Hkp, Hq⟩
+  icases Hh with ⟨%h, %hh, Hop, Hpu, Hrows, #Hsi, #Hkp, Hq, Hp⟩
   obtain ⟨hw, hok, hia, hca⟩ := hh
-  imod walU_handle_md h.toWalA γw h _ $$ Hsi Hnc Hq Hw with ⟨%hmd, Hnc, Hq, Hw⟩
+  imod walU_handle_md h.toWalA γw h _ $$ Hsi Hnc Hq Hp Hw with ⟨%hmd, Hnc, Hq, Hp, Hw⟩
   ihave #Hao : (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
       WalFs.walAreaOk walCodec walSrvMr h.R h.jr h.r) $$ [Hop]
   · iunfold storage.walOpen at Hop
@@ -166,9 +154,9 @@ theorem walU_serverRows (ℓ : WalLoc) (cfg : go_etcd_io.etcd.server.v3.config.S
   isplitl [Hrows]
   · iapply walAreaHeld_intro h.toWalA 1 hia hca
     iframe Hao Hrows
-  isplitl [Hq]
+  isplitl [Hq Hp]
   · iunfold walHistLendU
-    iframe Hq Hsi Hkp
+    iframe Hq Hsi Hkp Hp
     ipureintro; exact hok
   · iunfold walHandleHoU
     iexists h

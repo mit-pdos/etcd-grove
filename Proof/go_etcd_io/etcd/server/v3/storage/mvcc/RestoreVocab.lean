@@ -125,6 +125,7 @@ def mvcc.storeBackendTR (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : 
     (mvcc.kbRecs γ.kb γ.bucket r) r (mvcc.storePutOk γ) (mvcc.delKey γ) (mvcc.storeW s γ)
     (mvcc.kbWi γ.kb) iprop(True) (mvcc.storeCmp γ) P (mvcc.hookFn γ) (mvcc.storeReq γ) (mvcc.storeSyn γ) (mvcc.storeRb γ)
     (mvcc.storeBt γ) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (mvcc.kbMWv γ.kb γ.bucket) (mvcc.kbHookNilAt γ.kb) (mvcc.storeOpen γ)
+    (BL := mvcc.kbBL γ.kb)
 
 theorem mvcc.storeBackendTR_empty (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : IProp GF) :
     mvcc.storeBackendTR (GF := GF) b s γ P mvcc.CmpRecs.empty = mvcc.storeBackendT b s γ P := by
@@ -269,7 +270,7 @@ def mvcc.resumeCtxM (d' : mvcc.KBReal) (r : mvcc.CmpRecs) (P : IProp GF) (hk : O
   if r.resumes then
     iprop(X ∗ mvcc.kbReq (some d') X (fun _ => Y) ∗
       match hk with
-      | some f => iprop(mvcc.bkHookIs d'.γB f ∗ mvcc.csContract P f Pre Q Post)
+      | some f => iprop(mvcc.bkHookIs d'.γB f ∗ mvcc.csContractL P f Pre Q Post (mvcc.kbBL (some d')))
       | none => iprop(mvcc.kbHookNilAt (some d') dq ∗ Pre ∗ (P ∗ Pre ={⊤}=∗ P ∗ Post)))
   else iprop(True)
 
@@ -308,7 +309,7 @@ theorem mvcc.resumeCtxM_lock (γ' : mvcc.StoreNames) (d' : mvcc.KBReal) (r : mvc
   isplitl [Hh]
   · cases hk with
     | some f =>
-      rw [mvcc.lockCtxM_some]
+      rw [mvcc.lockCtxM_some, hk']
       icases Hh with ⟨#Hf, Hcs⟩
       iframe Hcs
       iunfold mvcc.hookOk

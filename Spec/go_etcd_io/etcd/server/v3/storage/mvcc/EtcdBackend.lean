@@ -212,6 +212,11 @@ then opaque at `True`, which left the client no hook to set, no lessor and no `K
   iprop(backend.isStopChansE γB P b ∗ K γB ∗ backend.plHook γB func.nil ∗
     backend.rbOwn γB (backend.rbData P D) ∗ backend.rdPool γB P b ∗ backend.rdAuth γB P b)
 
+/-- (D67 step 3b) **The read the real backend's storage lends its hook** is its batch-lock read (`rtHeldBL`). -/
+theorem storageBL_etcd (bk : KBReal) :
+    storageBL (GF := GF) (etcdStorage bk) = backend.rtHeldBL bk.γB bk.P bk.be := by
+  unfold storageBL etcdStorage; rfl
+
 end vocab
 
 section gen

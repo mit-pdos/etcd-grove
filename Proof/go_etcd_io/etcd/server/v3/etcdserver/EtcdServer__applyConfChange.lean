@@ -27,6 +27,7 @@ public import Spec.go_uber_org.zap.Bool
 public import Spec.go_uber_org.zap.Error
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.TransportFull
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestMemId
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -367,7 +368,8 @@ local macro "succ_tail" : tactic => `(tactic| (
       · ipureintro; exact Hfnn
       iunfold srvApi.csContractA
       iframe Hp Hu
-      rw [mvcc.api.hookRun, if_neg Hfnn]
+      iapply mvcc.api.hookRun_lend  -- (D67 step 3b, the chain) the hook framed through: lend once
+      iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ Hfnn)
       iexact Hhook
     iapply HΦ'
     iframe
@@ -851,7 +853,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   · iPkgInit
   -- the backend at the batch lock `E.Pk d` and its frozen hook `E.f` (R8: the caller's, in place of
   -- `mvcc.hookOk` from the uber applier), the hook's triple
-  rw [mvcc.api.hookRun, if_neg Hfnn]
+  ihave Hhook := mvcc.api.hookRun_triple _ _ _ _ Hfnn $$ Hhook
   icases Hhook with #Hhook
   wp_apply (hValid cl cc (DFrac.own 1) (DFrac.own 1) m true
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩

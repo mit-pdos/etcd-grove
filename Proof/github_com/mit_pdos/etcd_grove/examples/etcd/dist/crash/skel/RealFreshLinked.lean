@@ -14,6 +14,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshMaps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornHandover
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshPinLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RecvRow
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalCrashBF
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUHandoverCrash
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -60,7 +63,7 @@ theorem dataPfxB :
     dataPfx.law (member c d bl i a) (memberDataNU c d bl i).gen (memberDataNU c d bl i).pfx := by
   intro L γd
   simp only [member, ImgR.ofParts, parts, FDB]
-  iintro H
+  iintro ⟨H, -⟩
   iunfold isDataStoreUB at H
   icases H with ⟨%γf, %g, -, -, Hs, -⟩
   iunfold dataStoreB at Hs
@@ -130,6 +133,121 @@ theorem dataHandover
   rw [hcd, hlbEq]
   iexact Hcode
 
+/-- I-S, I-W (ledger "the fresh core starts raft at the seam's snapshot hook"; member-start lead 26, #92 7667720521).
+**The received-snapshot row at the member's first start** (`ImgR.freshRecv.spec`): `recv_row` at the member's data
+names, image and lower bound, over the born store's opened handle `isDataStoreOB` (its floor agrees with the pin's,
+`bornPinD_agree`; its directory row is `snapDirInvB` through `snapDirInvH_bare`), at the seam's hook `Sd`, which is
+`srvSnapSd γsd γf` (`hsd`: `rfl` at `X04.seams`). -/
+theorem freshRecv
+    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
+    ImgR.freshRecv.spec (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c (memberIdD d i) := by
+  intro L r γw γds γc γmt γma γp γst γf hloc
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  haveI : ∀ j, Timeless (walLbF (GF := etcdDistGF) (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j) :=
+    fun j => walLbF_timeless (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j
+  rw [hsd]
+  have hFD : (member c d bl i a).FD L =
+      FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L := rfl
+  rw [hFD]
+  dsimp only [FDB]
+  iintro #Hmi #Hpin0 #Hav HO'
+  iunfold isDataStoreOB at HO'
+  icases HO' with ⟨%γf', %g, #Hpin', %hg, #Hst, #Hdir⟩
+  ihave %ef := bornPinD_agree (GF := etcdDistGF) γds γf γf' $$ Hpin0 Hpin'
+  subst ef
+  isplitr
+  · ihave HO2 : isDataStoreOB (memberDataNU c d bl i) (image c d bl) sameImage L γds $$ []
+    · iunfold isDataStoreOB
+      iexists γf, g
+      iframe Hpin' Hst Hdir
+      ipureintro; exact hg
+    iexact HO2
+  ihave #Hdir' := snapDirInvH_bare _ _ _ _ $$ Hdir
+  ihave #Hr := recv_row (memberDataNU c d bl i) (image c d bl) sameImage L g γds γf
+    (walLbF (GF := etcdDistGF) (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf) { c.γ with reg := r }
+    (RHf (G := G) (member c d bl i a) L γw γp γst) ((member c d bl i a).WH L γw) ((member c d bl i a).U L γw)
+    (preFinB_U (GF := etcdDistGF) γds) (memberIdD d i) γw γc γmt γma 0 rfl hloc $$ [] Hav Hst Hdir'
+  · iExactEq Hmi; rfl
+  iunfold Perennial.EtcdGrove.seamRecvRow at Hr
+  iexact Hr
+
+/-- I-W, I-R (W02's `hWh`, step 4 of WAL lead 11's plan; WAL lead 13). **The fresh keep's crash law at the member**
+(`ImgR.walCrash` at `member c d bl i a`): the keep `WK` is the lender's arm-B facts at the deposit `νk` (`hoExtract`),
+the member's rows, the WAL commit conversion at the floor `γf`, the lender and the lend's record `lendRecP`; `tokW` is
+the crash's token `γK`, the node's crash token at `νk.x` and the WAL store's crash token. At the crash the lender's
+arm B gives the deposit's tokens and the lent residue (`walU_freshKeepCrash`), and lead 8's `walKeep_crashK_imgBF`
+(over `walKeep_crashKBF.law`, codex-1's, named) gives every cut `savedBootR` at the member. The three ties are
+premises here: the cluster, the deposit's snapshot hook at the member's `srvSnapSd γsd γf`, and the WAL's metadata
+at the member's id. -/
+theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
+    (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
+    (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γn : SrvRaft) (νk : WalNamesK etcdDistGF)
+    (h : WalH etcdDistGF) (γB γK γw : GName) (x : CrashNames) :
+    letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    letI := srvStor (GF := etcdDistGF) γn;
+    γn.cl = (memberClD c d bl).γ.cl →
+    νk.sd = bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf →
+    (∃ cid, h.md = walMetaEnc (memberIdD d i) cid) →
+    ImgR.walCrash (member c d bl i a) L ((member c d bl i a).SD L γd γf) ((member c d bl i a).WLb L γf)
+      iprop(memberRowsD c d bl i ∗ rnDurInvK γn (memberIdD d i) νk h ∗ isCluster γn.cl srvClusterN ∗
+        (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
+        (□ ∀ j, walLbF (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗
+        raftLendInv γn (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
+          (WalU.walLentR (memberWalLoc (memberNameD d i))) γw x ∗
+        lendRecP (memberWalLoc (memberNameD d i)) γw h νk)
+      iprop(token (GF := etcdDistGF) γK ∗ nodeCrashTok γn.cl (memberIdD d i) νk.x ∗ WalU.preW γw) := by
+  intro hcl hsd hmd
+  letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI := srvStor (GF := etcdDistGF) γn
+  intro L' Q V' hL' hQ
+  have hctx' : atCtx L' = L' := by unfold atCtx; rw [← hL']
+  rw [show (member c d bl i a).WLb L γf = fun j => walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j
+    from funext fun j => hlb L γf j]
+  dsimp only [walKeep_crash.spec, member, ImgR.ofParts, parts, memberParts, extra, realExtra, WalU.RestW, realSD]
+  iintro ⟨#Hmem, #Hinv, #Hcl, #Hh, #Hconv, #Hlend, #Hrp⟩ ⟨Hlc, HK, Hnt, Hpre⟩ HCW #Hcr
+  imod walU_freshKeepCrash L (memberWalLoc (memberNameD d i)) γn (memberIdD d i) γB γK γw x h νk
+    $$ Hlend Hrp HK Hpre Hcr with ⟨Htk, Hst, Himg⟩
+  ihave HCW0 : Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
+      Fs.osInv (L := atCtx L') $$ [HCW]
+  · iExactEq HCW; rw [hctx']; rfl
+  have hk := walKeep_crashK_imgBF hBF L L' (memberWalLoc (memberNameD d i)) Q hQ V' γn (memberIdD d i) νk h 0 hmd
+    (rnCommitLb νk.γc) (fun _ => by iintro H; iexact H)
+  unfold walKeep_crash.spec at hk
+  imod hk $$ [Hinv Hcl Hh] [Hlc Htk Hnt Hst Himg] HCW0 Hcr with
+    ⟨%w1, %w2, %C', %A', %hok, Hlb', #Hcert, #Hbounds, ⟨Hrest', %hsb⟩, Hpx, Hcd⟩
+  · iframe Hinv Hcl Hh
+  · iframe Hlc Htk Hnt Hst
+    iintro -
+    imodintro
+    iexact Himg
+  imodintro
+  iexists w1, w2, C', A'
+  isplitr
+  · ipureintro; exact hok
+  isplitl [Hlb']
+  · rw [hcl]; iExactEq Hlb'; rfl
+  isplitr
+  · rw [← hsd]; iexact Hcert
+  isplitr
+  · imodintro
+    iintro %j Hj
+    rw [← hcl]
+    iapply Hbounds $$ %j
+    iapply Hconv $$ %j Hj
+  isplitl [Hrest']
+  · isplitl
+    · iExactEq Hrest'; rw [hctx']
+    · ipureintro
+      rw [hcl] at hsb; exact hsb
+  isplitl [Hpx]
+  · unfold realProtoX
+    isplitl [Hpx]
+    · rw [← hcl]; iExactEq Hpx; rfl
+    · iexact Hmem
+  · iExactEq Hcd; rfl
+
 /-- I-F, I-R, I-M. First start up to the actual handover, given this member’s bootstrap walk. -/
 theorem fresh_of_bootstrap [π : NetProtoGS]
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -140,7 +258,10 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       bootstrap.specFresh (member c d bl i a) L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L)
-    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a)) :
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
+    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
@@ -168,6 +289,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       intro L γw γd
       simp only [member, ImgR.ofParts, parts, memberParts, WalU.PreW]
       exact ⟨inferInstance, PreDB_timeless _ _⟩)
+    (freshRecv c d bl i a hsd)
 
 end X04
 end member

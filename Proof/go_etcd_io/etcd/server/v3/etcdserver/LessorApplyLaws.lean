@@ -35,6 +35,8 @@ theorem lessorApplyOk_at (lp : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoF
       (backend.rbPart d.γB (· = go!"lease")) := by
   iintro ⟨#Hok, #Hb, #Hh, %Hf, #Hl⟩
   iunfold lessorApplyOk at Hok
+  -- (D67 3b) `lessorApplyOk` lends `d`'s read; this caller's hook does not read
+  iapply lease.lessorBackend_unlend (BL := backend.rtHeldBL d.γB d.P d.be)
   -- (D11 (b) slice 4) at the default client resource, whose put right is `True`
   iapply lease.lessorBackend_RbP_mono
   isplitl

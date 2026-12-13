@@ -302,7 +302,10 @@ of the view at `rnViewK0` and the fresh flag (`rnWalViewKF … true`), the durab
 (hNS H4 (4b), 2026-12-08) The second part takes the first part's closing `Qr`: a lender that holds raft's state in
 an invariant whose row only a phase moves (the keep slot's) needs its phase to find the state at the read, and the
 whole phase to move the row at the allocation, so the read hands the phase on to the allocation (two independent
-parts could not order them). -/
+parts could not order them). (Ruling (C), WAL lead 6, 2026-12-13; I-W, I-R) The allocation is handed
+(`rnFreshAllocK_holds`): the give also hands out both halves of the WAL's abstract state at `.made md [] 0` (the code's and
+the store's), and the binder gets the handed slot's facts at the allocated `νk` (`walHandedK νk γw md`, `νk.ab`,
+`rk = 0`), so the lender's `Qa` can keep them for the WAL keep's crash (`walKeep_crashK`). -/
 def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF)
     (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF) : IProp GF :=
   letI := srvStor (GF := GF) γr
@@ -311,7 +314,10 @@ def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd :
       AU <{ ∃∃ S : RaftState, ▷ raftState γr.cl id S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑srvClusterN, ∅
         <{ raftState γr.cl id S, COMM notCrashed ∗ Qr }>) ∗
     (Qr -∗ |NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗
+      ∃ (γw : GName) (md : Robust.WalMeta), ghostVar γw (1 : Qp).half (Robust.WalAbs.made md [] 0) ∗
+        ghostVar γw (1 : Qp).half (Robust.WalAbs.made md [] 0) ∗
       ∀ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ -∗
+        ⌜νk.ab = walAbsPartK γw md ∧ νk.rk = 0⌝ -∗ walHandedK νk γw md -∗
         rnDurInvK γr id νk h -∗ rnWalViewKF νk rnViewK0 true -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗ Qa νk))
 
 /-- (hNS H4, 2026-12-07; coordinator-E #84 7475584992, Q-G: `bootstrappedRaft.newRaftNode.spec` generalized in place,

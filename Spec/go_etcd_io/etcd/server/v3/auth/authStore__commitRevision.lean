@@ -37,9 +37,9 @@ abbrev auth.authStore.commitRevision.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
     (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF)
     (sta : AuthState) (X : IProp GF)
-    (hs : List AuthState) (st0 : AuthState),
+    (hs : List AuthState) (st0 : AuthState) (BL : Loc → backend.RView → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      authBatchTxLk ti M P f T Wb Lk Sw ∗ Lk sta X ∗ authOwnF M hs ∗ capNext M hs (bump sta) ∗
+      authBatchTxLk ti M P f T Wb Lk Sw (BL := BL) ∗ Lk sta X ∗ authOwnF M hs ∗ capNext M hs (bump sta) ∗
       ⌜histLast M hs st0 ∧ sta.revision = st0.revision ∧ sta.revision + 1 < 2 ^ 64 ∧
         (M.isOn = true → M ≠ .any → permKeysOk sta) ∧ (M.isOn = false → M ≠ .any → sta.enabled = false)⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"commitRevision"))

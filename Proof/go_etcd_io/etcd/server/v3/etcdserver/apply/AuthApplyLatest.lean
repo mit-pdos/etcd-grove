@@ -338,7 +338,7 @@ theorem rangePostL_rangePost (E : AEnv GF) (c : Chain) (a : GoInterface)
   iexists oc; iframe HR; ipureintro; exact H.1
 
 /-- `auth_reject_kvPostF` with the outcome's property. -/
-theorem auth_reject_kvPostFL (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc)
+theorem auth_reject_kvPostFL {BL : Loc → backend.RView → IProp GF} (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc)
     (inner : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel)
     (log F : mvcc.Log) (R : Outcome → IProp GF)
     (P Pre Q Post : IProp GF) (X : Outcome → Prop) (hk : authChecks (dispatchKind rq) = true)
@@ -347,7 +347,7 @@ theorem auth_reject_kvPostFL (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc)
     structFieldRef authApplierV3 go!"applierV3" p ↦□ inner ⊢
       R (.rejected .auth) -∗ kvOwn E log -∗
       structFieldRef authApplierV3 go!"authInfo" p ↦ info -∗
-      chainResAny c inner -∗ srvApi.csContractA P E.f Pre Q Post -∗
+      chainResAny c inner -∗ srvApi.csContractA P E.f Pre Q Post BL -∗
       kvPostFL E (.auth on c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info rq
         log F R Pre Post X N := by
   iintro #Happ HR Hkv Hinfo Hres Hcs

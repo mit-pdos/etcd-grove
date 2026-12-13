@@ -1365,20 +1365,21 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
         rnHsC γ p' (L ++ ce') ∗
         ⌜srvIdxOkW E.γr.raft.ai0 (L ++ ce')⌝ ∗
         -- (S1) raft's commit never drops (`readyRest_commit_mono`), for the loop's fact
-        ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit'⌝) ∨
+        ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit' ∧ γ.node.cl.bootLen ≤ uint.nat p'.Commit'⌝) ∨
       -- (2026-10-30, the repair: snapshots allowed) a `Ready` with a snapshot
       (∃ (es' A' : List EntryModel) (p' : HardStateM) (l : SnapLoan) (S' : RaftState)
           (r' : StateType) (ms : List QMsg),
         rnReadySnap E γ rd L es' A' p p' l S S' r r' ms ∗ rnBusySP γ L A' es' p p' l S S' r r' ms ∗
         rnHsC γ p' A' ∗
-        ⌜srvIdxOkW E.γr.raft.ai0 A'⌝ ∗ ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit'⌝)) := by
+        ⌜srvIdxOkW E.γr.raft.ai0 A'⌝ ∗ ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit' ∧ γ.node.cl.bootLen ≤ uint.nat p'.Commit'⌝)) := by
   letI := srvStor (GF := GF) γ.node
   iintro #Henv #Hbr #Hrok Hcfg Hgot
   iunfold readyGot at Hgot
   icases Hgot with ⟨%ce, %es, %h, %Lo, %ms, %ss, #Hsource, #Hce, #Hcom, ⟨%sts, #Hrs, #Hrsok⟩, Hrest, Hlead,
     Henter, #Hdlb0, #Hhsc⟩
-  -- (2026-11-29, #66) the server writes the batch in one write: *enter* at the write point
-  -- `WritePt.init`
+  -- I-W. Retain the boot commit before projecting the one-write enter capability.
+  ihave %HbootFloor := readyEnterAt_boot γ.nl γ.node.cl srvClusterN γ.id _ _ ms WritePt.init $$ Henter
+  -- (2026-11-29, #66) the server writes the batch in one write at `WritePt.init`.
   ihave Henter := readyEnterAt_init γ.nl γ.node.cl srvClusterN γ.id _ _ ms $$ Henter
   ihave #HmsgSrc : □ (∀ q : QMsg, ⌜q ∈ ms⌝ -∗ rnMessageSource γ q) $$ []
   · iintro !> %q %hq
@@ -1611,7 +1612,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
       · ileft; ipureintro; rw [hA']; simpa only [strip, List.length_map] using Hz
       · iright; iframe Hc; ipureintro; rw [hA']
         exact ⟨by simpa only [strip, List.length_map] using Hle.1, Hle.2 Hbpos⟩
-    ipureintro; exact ⟨HLiW, Hcm⟩
+    ipureintro; exact ⟨HLiW, Hcm, HbootFloor⟩
   | none =>
   simp only [NodeDriverState.afterReady]
   ihave #Hfits : readyFits γ.node.cl srvClusterN $$ []
@@ -1785,7 +1786,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     · ileft; ipureintro; rw [Hdel]; simpa only [List.length_append] using Hz
     · iright; iframe Hc; ipureintro; rw [Hdel]
       exact ⟨by simpa only [List.length_append] using Hle.1, Hle.2 Hbpos⟩
-  ipureintro; exact ⟨HLiW, Hcm⟩
+  ipureintro; exact ⟨HLiW, Hcm, HbootFloor⟩
 
 /-! ## The other components -/
 
