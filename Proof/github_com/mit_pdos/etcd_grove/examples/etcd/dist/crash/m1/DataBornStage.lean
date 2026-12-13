@@ -200,11 +200,12 @@ theorem preFinB_lb (γpf γb : GName) (q : Qp) (n : Nat) :
   icases monoNatLbOwn_valid γb q n 2 $$ Ha Hl with %h2
   ipureintro; omega
 
-/-- (I-L, I-B) **D10's payload with its rows at the guard `o`** (`dsKB` at `o = True`). -/
+/-- (I-L, I-B) **D10's payload at the guard `o`**. Both certificates refer to the actual bytes. Only
+a change visible to K1 requires a pending certificate independent of the snapshot's provenance. -/
 def dsKBP (γ : SrvRaft) (o : Prop) (r : Option Nat) (Dl Dn : backend.Data) : IProp GF :=
   iprop(∃ C : List LogEntry, skelClb γ.cl C ∗
     ⌜Img skelP C (dataOf Dl) ∧ Img skelP C (dataOf Dn) ∧ uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn)⌝ ∗
-    dbCertP γ o r Dl ∗ dbCertP γ o r Dn ∗ (⌜Dn ≠ Dl⌝ → dbCertP γ o none Dn))
+    dbCertP γ o r Dl ∗ dbCertP γ o r Dn ∗ (⌜dataOf Dn ≠ dataOf Dl⌝ → dbCertP γ o none Dn))
 
 /-- (I-L, I-B) **A commit's certificate at the guard `o`** (`dsIC` at `o = True`). -/
 def dsICP (γ : SrvRaft) (o : Prop) (Dn S : backend.Data) : IProp GF :=
@@ -386,7 +387,8 @@ theorem dsKBP_of_dsKB (γ : SrvRaft) {o : Prop} (ho : o) (r : Option Nat) (Dl Dn
   isplitr; · iapply (dbCertP_true γ ho r Dl).2 $$ Hl
   isplitr; · iapply (dbCertP_true γ ho r Dn).2 $$ Hn
   iintro %hne
-  ihave #Hx := Hnn $$ %hne
+  have hbytes : Dn ≠ Dl := fun e => hne (congrArg dataOf e)
+  ihave #Hx := Hnn $$ %hbytes
   iapply (dbCertP_true γ ho none Dn).2 $$ Hx
 
 /-- (I-F) **The stage's whole authority as its two shares** (the representation's and the `rest` arm's). -/
@@ -482,16 +484,22 @@ theorem kbStageB_open_at1 (c : DataNU) (γf γb γc : GName) (r : Option Nat) (D
 
 /-- I-L, I-B, I-F. At the stage held by the payload, move the pair using the new image
 certified at this same stage. Both the access law and a direct observation can supply this row. -/
-theorem kbStageB_step_at (c : DataNU) (γc γb : GName) (r : Option Nat) (Dl Dn S : Data)
+theorem kbStageB_step_rows (c : DataNU) (γc γb : GName) (r : Option Nat) (Dl Dn S : Data)
     (n : Nat) (hpre : n = 0 → preCreateB Dl ∧ preCreateB Dn) (hpS : n = 0 → preCreateB S) :
     monoNatAuthOwn (GF := GF) γb (1 : Qp).half n -∗ dsKBP c.γ (n < 3) r Dl Dn -∗
-    monoNatAuthOwn γc 1 (uint.nat (metaIdx Dl)) -∗ dsICP c.γ (n < 3) Dn S ==∗ kbStageB c γc γb r Dn S := by
-  iintro Ha HK Hf Hic
+    monoNatAuthOwn γc 1 (uint.nat (metaIdx Dl)) -∗ dbCertP c.γ (n < 3) r S -∗
+    (⌜dataOf S ≠ dataOf Dn⌝ → dbCertP c.γ (n < 3) none S) -∗
+    ⌜uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)⌝ ==∗ kbStageB c γc γb r Dn S := by
+  iintro Ha HK Hf #HS Hdiff %hle
   iunfold dsKBP at HK
   icases HK with ⟨%C, #Hc, %hM, #Hl, #Hn, #Hnn⟩
-  iunfold dsICP at Hic
-  icases Hic with ⟨%C', #Hc', ⟨%hI, %hle⟩, #HS0⟩
-  ihave #HS := dbCertP_none_r c.γ (n < 3) r S $$ HS0
+  ihave #Hcopy := HS
+  iunfold dbCertP at Hcopy
+  icases Hcopy with ⟨-, ⟨%m, #Hconf, -⟩, -⟩
+  icases confAt_committed c.γ.cl _ m $$ Hconf with ⟨%C', #Hlb, %hb⟩
+  have hI := (Img_dataOf_iff C' S).2 hb
+  ihave #Hc' : skelClb c.γ.cl C' $$ []
+  · iunfold skelClb; iexact Hlb
   have hlaw : ⊢ skelClb (GF := GF) c.γ.cl C -∗ skelClb c.γ.cl C' -∗ ⌜C <+: C' ∨ C' <+: C⌝ :=
     skelK_Clb_cmp (GF := GF) c.γ.cl C C'
   icases hlaw $$ Hc Hc' with %hcmp
@@ -503,23 +511,27 @@ theorem kbStageB_step_at (c : DataNU) (γc γb : GName) (r : Option Nat) (Dl Dn 
   isplitr [Hf]
   · iunfold dsKBP
     obtain ⟨hl, hn, ho⟩ := hM
-    by_cases hS : S = Dn
-    · subst hS
-      iexists C; iframe Hc; isplitr
-      · ipureintro; exact ⟨hn, hn, Nat.le_refl _⟩
-      · isplitl; iexact Hn; isplitl; iexact Hn
-        iintro %h; exact absurd rfl h
-    · rcases hcmp with hp | hp
-      · iexists C'; iframe Hc'; isplitr
-        · ipureintro; exact ⟨Skel.Model.Img_prefix hp hn, hI, hle⟩
-        · isplitl; iexact Hn; isplitl; iexact HS
-          iintro -; iexact HS0
-      · iexists C; iframe Hc; isplitr
-        · ipureintro; exact ⟨hn, Skel.Model.Img_prefix hp hI, hle⟩
-        · isplitl; iexact Hn; isplitl; iexact HS
-          iintro -; iexact HS0
+    rcases hcmp with hp | hp
+    · iexists C'; iframe Hc' Hdiff; isplitr
+      · ipureintro; exact ⟨Skel.Model.Img_prefix hp hn, hI, hle⟩
+      · isplitl; iexact Hn; iexact HS
+    · iexists C; iframe Hc Hdiff; isplitr
+      · ipureintro; exact ⟨hn, Skel.Model.Img_prefix hp hI, hle⟩
+      · isplitl; iexact Hn; iexact HS
   · isplitr; · ipureintro; exact fun h => ⟨(hpre h).2, hpS h⟩
     iexact Hf
+
+/-- I-B. An ordinary independent commit certificate supplies both rows. -/
+theorem kbStageB_step_at (c : DataNU) (γc γb : GName) (r : Option Nat) (Dl Dn S : Data)
+    (n : Nat) (hpre : n = 0 → preCreateB Dl ∧ preCreateB Dn) (hpS : n = 0 → preCreateB S) :
+    monoNatAuthOwn (GF := GF) γb (1 : Qp).half n -∗ dsKBP c.γ (n < 3) r Dl Dn -∗
+    monoNatAuthOwn γc 1 (uint.nat (metaIdx Dl)) -∗ dsICP c.γ (n < 3) Dn S ==∗ kbStageB c γc γb r Dn S := by
+  iintro Ha HK Hf Hic
+  iunfold dsICP at Hic
+  icases Hic with ⟨%C, -, ⟨-, %hle⟩, #HS0⟩
+  ihave #HS := dbCertP_none_r c.γ (n < 3) r S $$ HS0
+  iapply kbStageB_step_rows c γc γb r Dl Dn S n hpre hpS $$ Ha HK Hf HS [] %hle
+  iintro -; iexact HS0
 
 /-- **(2) A commit** (`kbStepI`'s shape at the live stage, the provenance kept as `dsKB_step`'s): the producer's obligation is a certificate at the guard of
 the stage it reads off the commit owner's share (`dsICP c.γ (n < 3) Dn S`, and `S` pre-`Create` below 2), given once at
@@ -698,7 +710,7 @@ store's crash law takes it (`dataRunB`'s law at `noRecord w'`). -/
 theorem kbStageB_atLaw (c : DataNU) (γf γb : GName) (r : Option Nat) (w' : Perennial.EtcdGrove.Robust.WalAbs) :
     □ (⌜¬ noRecord w'⌝ → bootClosed γb) ⊢
       □ (∀ (Dl Dn : backend.Data), kbStageB (GF := GF) c γf γb r Dl Dn -∗ kbStageB c γf γb r Dl Dn ∗
-        dbCertAt c.γ w' r Dl ∗ dbCertAt c.γ w' r Dn ∗ (⌜Dn ≠ Dl⌝ → dbCertAt c.γ w' none Dn)) := by
+        dbCertAt c.γ w' r Dl ∗ dbCertAt c.γ w' r Dn ∗ (⌜dataOf Dn ≠ dataOf Dl⌝ → dbCertAt c.γ w' none Dn)) := by
   iintro #Hw
   iintro !> %Dl %Dn HK
   iunfold kbStageB at HK
@@ -707,7 +719,7 @@ theorem kbStageB_atLaw (c : DataNU) (γf γb : GName) (r : Option Nat) (w' : Per
   icases HK with ⟨%C, #Hc, %hI, #Hl, #Hn, #Hnn⟩
   icases dbCertP_bit_crash c.γ γb _ n w' r Dl $$ Ha Hw Hl with ⟨Ha, #Hl'⟩
   icases dbCertP_bit_crash c.γ γb _ n w' r Dn $$ Ha Hw Hn with ⟨Ha, #Hn'⟩
-  by_cases hne : Dn ≠ Dl
+  by_cases hne : dataOf Dn ≠ dataOf Dl
   · ihave #Hx := Hnn $$ %hne
     icases dbCertP_bit_crash c.γ γb _ n w' none Dn $$ Ha Hw Hx with ⟨Ha, #Hx'⟩
     iframe Hl' Hn'

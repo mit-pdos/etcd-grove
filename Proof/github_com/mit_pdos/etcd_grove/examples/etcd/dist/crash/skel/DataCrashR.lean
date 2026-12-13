@@ -8,7 +8,7 @@ rename. Here, over the concrete directory `DA` and its image `dataAOf` (`skelP`;
 amendment)"):
 
 * `daRest d0 Dl D'`: the directory at rest after a crash that left the backend `D'` (received images kept; the
-  provenance kept if `D' = Dl`, the durable data, else `none`);
+  provenance kept if `dataOf D' = dataOf Dl`, else `none`);
 * `dataAbsCrash_keep`: a crash at the record `(Dl, Dn)` leaving `Dl` or `Dn` is K1's `dataAbsCrash` through `αd`;
 * `dataAbsCrash_ren`: a crash with the rename of `j` in flight leaving the image is K1's `dataAbsCrash` (its third case);
 * `MOk_daRest`: K1's `MOk` crosses either (`MOk_crash`).
@@ -38,10 +38,11 @@ variable [GooseExts]
 
 /-- **The directory at rest after a crash that left the backend `D'`** of the crash record whose durable data is `Dl`
 (I-B: no pending data, no rename in flight; the received images kept, `snap/db.go:39-80` writes each durably; I-S: the
-provenance kept with the durable data, `none` for the pending commit's, K1's `dataAbsCrash`, ledger route (i)). -/
+provenance follows K1's durable image). Even if pending bytes survive, equal projections allow the durable
+arm of `dataAbsCrash`. The physical file and its certificate always use the surviving bytes. -/
 def daRest (d0 : DA) (Dl D' : backend.Data) : DA :=
   open Classical in
-  { d0 with db := some D', pend := none, ren := none, prov := if D' = Dl then d0.prov else none }
+  { d0 with db := some D', pend := none, ren := none, prov := if dataOf D' = dataOf Dl then d0.prov else none }
 
 /-- **The rename's crash outcome** (I-S; `backend.go:70-77`): the image `<j>.snap.db` became `db`. -/
 def daRestRen (d0 : DA) (j : Nat) (Ds : backend.Data) : DA :=
@@ -50,17 +51,20 @@ def daRestRen (d0 : DA) (j : Nat) (Ds : backend.Data) : DA :=
 /-- **A crash keeps the durable or the pending data** (I-B; `tx.go:615-624`): through `αd`, K1's `dataAbsCrash`. -/
 theorem dataAbsCrash_keep (d0 : DA) {Dl Dn D' : backend.Data} (hD : D' = Dl ∨ D' = Dn) :
     Skel.Model.dataAbsCrash skelP (dataAOf (daCur d0 Dl Dn)) (dataAOf (daRest d0 Dl D')) := by
-  by_cases he : Dn = Dl
-  · have hD' : D' = Dl := by
-      rcases hD with h | h
-      · exact h
-      · exact h.trans he
-    subst hD'
-    left; simp [dataAOf, daCur, daRest, he]
-  · rcases hD with rfl | rfl
-    · left; simp [dataAOf, daCur, daRest, he]
-    · right; left
-      exact ⟨dataOf D', by simp [dataAOf, daCur, he], by simp [dataAOf, daCur, daRest, he]⟩
+  by_cases he : dataOf D' = dataOf Dl
+  · left
+    simp [daRest, dataAOf, daCur, he]
+  have hn : D' ≠ Dl := fun e => he (congrArg dataOf e)
+  have hDn := hD.resolve_left hn
+  subst Dn
+  right; left
+  exact ⟨dataOf D', by simp [dataAOf, daCur, hn], by simp [dataAOf, daCur, daRest, he]⟩
+
+/-- I-S. Recovery cannot introduce a new provenance on a file commit. -/
+theorem daRest_prov (d : DA) (Dl D' : backend.Data) {j : Nat}
+    (hj : (daRest d Dl D').prov = some j) : d.prov = some j := by
+  by_cases he : dataOf D' = dataOf Dl <;> simp [daRest, he] at hj
+  exact hj
 
 /-- **A crash with the rename of the received image `j` in flight may leave the image** (I-S; `backend.go:70-77`):
 through `αd`, K1's `dataAbsCrash`'s third case. -/

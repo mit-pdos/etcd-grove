@@ -146,7 +146,7 @@ record comes from the seam's floor (`SDK (srvSnapSd γd γf)`, D9), `snapsHas`/`
 `dbCert`") Both data carry their image certificate `dbCert` (`skel/DbCert.lean`), at the provenance `r` of the
 session's renamed image (`WDOk`'s; a commit point's new data holds it at any `r`, `dbCert_none`). (ledger 2026-12-12,
 kveq-c's issue 6) A pending data distinct from the durable one is a commit point's: it keeps its certificate without
-provenance (`dsIC`'s), which a crash leaving it (`daRest`, `prov = none`) needs. -/
+provenance (`dsIC`'s). The born store uses this extra certificate only when the K1 projection changes. -/
 def dsKB (γ : SrvRaft) (r : Option Nat) (Dl Dn : backend.Data) : IProp GF :=
   iprop(∃ C : List LogEntry, skelClb γ.cl C ∗
     ⌜Img skelP C (dataOf Dl) ∧ Img skelP C (dataOf Dn) ∧
