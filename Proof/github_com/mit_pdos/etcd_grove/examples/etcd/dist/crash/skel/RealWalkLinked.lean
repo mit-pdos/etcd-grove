@@ -18,6 +18,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DataBornSnapshotLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartMemOkSLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaSnapLaw
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornBackend
 
@@ -381,7 +382,7 @@ pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` 
 `bh`, `ohs`), `bb`'s two open inputs (`hUL`: `bootstrapBackend.metaUnlocked.law`, W02 `hMS`'s unlocked reads, D67 3c;
 `hGlue`: `bornOpenGlue.law`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
 `X04.walHandover`, WAL lead 19) with W18' (`hcw`), the loop's WAL view `hView` (`freshSeamV.law`, WAL, open), and the
-startup obligations `hStart` (the shared store guarantee and the run proof at the installed writer link). The ticket
+startup obligations `hStart` (the shared install step and the run proof at the installed writer link). The ticket
 comes from the pinned handover at the server’s actual backend. The seam’s WAL rows (`freshSeamW`,
 `freshSeamR`) are discharged at `X04.seams` (`hKS`). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
@@ -424,7 +425,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hKS : a.seams = seams G π bl c d i)
     -- (WAL lead 24) the loop's WAL view at the started node (WAL, open: the lend's give deposits it in the store's kit)
     (hView : freshSeamV.law (member c d bl i a))
-    (hStart : freshSeamMem.law a.seams ∧
+    (hStart : bornInstall c d bl i ∧
       ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       SrvLent.startOk ((a.seams L γw γd γf).modeAt s c0) →
@@ -437,7 +438,8 @@ theorem fresh_linked_fdb [π : NetProtoGS]
         (fun ht => fresh_backend_fdb c d bl i a L ht hb (hUL L hl) hGlue))
       (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb π hKS) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
-    (freshSeamR c d bl i a π hKS) hView hStart.1 (fun L γw γd γf γil s c0 hok =>
+    (freshSeamR c d bl i a π hKS) hView
+    (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
         (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)

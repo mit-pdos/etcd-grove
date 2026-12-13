@@ -843,7 +843,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           Robust.dataPinK g.γO (i0, D, γo, d.prov, γc) ∗ token γo ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
           □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E ∗
-          floorRowB γf γc ∗ dataRootCB c L R))
+          floorCeilB γf γc (uint.nat (metaIdx D)) ∗ dataRootCB c L R))
   | .ren j =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(∃ (Dn Ds : backend.Data), ⌜d.pend = .none ∧ d.ren = some j ∧ d.db = some Dn ∧ d.snaps !! j = some Ds ∧
@@ -1415,6 +1415,7 @@ theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   · iframe Hroot Hos Hab Hsh
   iunfold recHB at Hrec
   icases Hrec with ⟨%Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
+  ihave Hfr := floorCeilB_row γf γc (uint.nat (metaIdx D)) $$ Hfr
   iunfold bornROpenF
   iframe Hid
   isplitr; · ipureintro; exact hpr

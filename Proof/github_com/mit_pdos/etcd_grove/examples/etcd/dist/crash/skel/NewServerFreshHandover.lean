@@ -767,8 +767,8 @@ abbrev freshSeamV.law (R : ImgR etcdDistGF) : Prop :=
     ⊢ R.CodeWF L γw γf wh ={⊤}=∗ R.CodeWF L γw γf wh ∗ ∃ f : Bool, rnWalViewKF γrn.walK rnViewK0 f
 
 /-- I-M, I-S. **The member guarantee at the start's modes** (WAL lead 24, ledger "W02's `freshSeam.law` split by
-owner"; codex-1's / D67's: `seams_memOkS` over `bornStoreLaws.law`): `startOk`'s last conjunct at every mode of the
-generation, as the restart walk's `hloan`. -/
+owner"; codex-1's / D67's: `seams_memOkS` over `bornInstall`): `startOk`'s last conjunct at every mode of the
+generation, shared with restart. -/
 abbrev freshSeamMem.law (KS : RestartSeams etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;

@@ -434,7 +434,7 @@ theorem dataU.bootstrapBackend_holdsB
   -- The existing-file branch uses the prior-file witness to justify skipping sync.
   imod bornROpen_runName c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js i0 γo γc r odb D0
     d.γB (config.snapDirOf cfg.DataDir') htrans $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
-      with ⟨Hnc, Hn, -, -, #HsiO, #Hk, %u, Hvw⟩
+      with ⟨Hnc, Hn, -, -, #HsiO, #Hk, Hvw⟩
   · iExactEq Hname; rfl
   isimp only [md, openSeedMd, BModeF.at, BMode.tagOf] at Hnew
   iunfold bootBackendNewM at Hnew
@@ -468,8 +468,9 @@ theorem dataU.bootstrapBackend_holdsB
     iexists R, q.half
     iframe HpR Hq2 Hss
   iunfold backendB
-  iexists γf, g, (γo, i0, r, γc), u, d.γB, d.be, d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
-  isimp only [Bool.false_eq_true, ↓reduceIte]
+  iexists γf, g, (γo, i0, r, γc), d.γB, d.be, d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
+  have hzero : uint.nat (metaIdx D0) = 0 := by rw [preCreateB_metaIdx hpre]; rfl
+  isimp only [hzero] at Hvw
   iframe Hpin Hs Hvw Hk Hci
   isplitr; · ipureintro; exact hg
   -- Close owns the sole open token. Finalize keeps the lock predicates and hook.

@@ -177,7 +177,7 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
   -- hOpsOpen (`rows`, `bh`, `ohs` in `X04.BornOpsOpen`), hUL (`bootstrapBackend.metaUnlocked.law`: W02 `hMS`'s
   -- unlocked reads, the rest proved by `metaSnap_of_unlocked`, D67 lead 7), hGlue (`bornOpenGlue.law`), hBF
   -- (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19), hView
-  -- (`freshSeamV.law`, the loop WAL view), hStart (memOkS and the installed writer run). The backend ticket
+  -- (`freshSeamV.law`, the loop WAL view), hStart (bornInstall and the installed writer run). The backend ticket
   -- comes from the pinned handover. W18 (hcw) and the seam (hKS, X04.freshSeamW,
   -- `X04.freshSeamR`) by definition.
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl)
