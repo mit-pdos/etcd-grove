@@ -36,7 +36,9 @@ abbrev ctx.spec : Prop :=
   {{ (c : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (cancel : GoFunc),
       RET (PairV #(interface.ok c) #cancel);
       □ (∀ Φ : val → IProp GF, True -∗ ▷ (True -∗ Φ #()) -∗ WP (App (Val #cancel) (Val #())) {{ Φ }}) ∗
-      ctxOk c cd ∗ ctxErrClient c cd }}
+      ctxOk c cd ∗ ctxErrClient c cd ∗
+      -- (#90 E3, ledger Session 56) a context `WithCancel` takes (`keepAliveOnce`'s child)
+      _root_.Perennial.context.isContext c cd }}
 
 end spec
 

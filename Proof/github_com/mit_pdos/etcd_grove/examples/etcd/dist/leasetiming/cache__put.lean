@@ -153,7 +153,7 @@ theorem cache.put.wp_proof
     ihave Hau := ltNode_ownPutAu γ γn Γ x hk1 hin v.lease' v.val' (txnWireOf (oTxn x.Key' x.Val' v.lease'))
       (by rw [oTxn_wire]) (by rw [oTxn_wire]; exact ⟨_, rfl⟩)
       (fun σ h => oTxn_guard σ x.Key' x.Val' v.lease' h) Ψ $$ Hinv Hupd Hel
-    wp_apply (wp_ctx hAs) as %pctx %pcd %pcancel ⟨#Hpcancel, #Hpctx, #Hpce⟩
+    wp_apply (wp_ctx hAs) as %pctx %pcd %pcancel ⟨#Hpcancel, #Hpctx, #Hpce, -⟩
     (try wp_auto)
     -- `Else(OpGet(own(k)))`'s operation
     wp_apply wp_own

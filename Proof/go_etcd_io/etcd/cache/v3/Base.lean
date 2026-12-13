@@ -1849,7 +1849,12 @@ abbrev rpctypesInit : IProp GF :=
     (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□
         interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
-      statusErrOk (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)))
+      statusErrOk (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)) ∗
+    -- (#90 E3, ledger Session 56) `ErrLeaseNotFound` (`Error(ErrGRPCLeaseNotFound)`), an `EtcdError`: the client's
+    -- `KeepAliveOnce` returns it on a `TTL ≤ 0` reply
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrLeaseNotFound ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x))
 
 instance rpctypes_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=

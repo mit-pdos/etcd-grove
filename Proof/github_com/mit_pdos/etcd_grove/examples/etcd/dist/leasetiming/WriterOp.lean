@@ -193,7 +193,7 @@ theorem WriterOp.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
     imodintro
     ihave #Hau := ltNode_readAu γ γn Γ i hk0 hin Φ γt $$ Hinv HL
-    wp_apply (wp_ctx hAs) as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce⟩
+    wp_apply (wp_ctx hAs) as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -⟩
     (try wp_auto)
     have hsz : opSizeOk (opGetModel i.Key' []) :=
       opSizeOk_opGetModel (K := 70) (E := 0) (V := 0) (optsKeep_nil _ _ _) (ltRegKeys_length hin.1)
@@ -305,7 +305,7 @@ theorem WriterOp.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     simp only [ltIsWrite, hk0', decide_false, Bool.not_false, ↓reduceIte]
     ihave Hau := ltNode_putAu γ γn Γ i hk1 hin (txnWireOf (wTxn i.Key' i.Val')) (by rw [wTxn_wire]; rfl)
       (by rw [wTxn_wire]; rfl) (fun σ h => wTxn_guard σ i.Key' i.Val' h) Φ $$ Hinv Hupd
-    wp_apply (wp_ctx hAs) as %pctx %pcd %pcancel ⟨#Hpcancel, #Hpctx, #Hpce⟩
+    wp_apply (wp_ctx hAs) as %pctx %pcd %pcancel ⟨#Hpcancel, #Hpctx, #Hpce, -⟩
     (try wp_auto)
     wp_apply (wp_OpPut i.Key' i.Val' slice.nil []) as %op1 #Hop1
     · iframe #

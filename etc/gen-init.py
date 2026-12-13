@@ -2787,6 +2787,8 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             # (kvscw-tw20, #84, 2026-12-06) `ErrInvalidSortOption`, an `EtcdError` grpc's `status` accepts
             # (its `statusErrOk` only inside `HISO`: a bare `statusErrOk` hypothesis misleads `iframe #`)
             'ipersist HErrInvalidSortOption',
+            # (#90 E3, ledger Session 56) `ErrLeaseNotFound`, an `EtcdError` (the client's `KeepAliveOnce`)
+            'ipersist HErrLeaseNotFound',
             'ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
             '    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□',
             '      interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',

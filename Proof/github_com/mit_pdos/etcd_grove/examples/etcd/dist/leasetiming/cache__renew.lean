@@ -122,7 +122,7 @@ theorem cache.renew.wp_proof
     ihave #Hanc0 : cacheAnchor (GF := GF) ⟨mono0, τ0, s'⟩ $$ []
     · iunfold cacheAnchor
       iframe #
-    wp_apply (wp_ctx hAs) as %kctx %kcd %kcancel ⟨#Hkcancel, #Hkctx, #Hkce⟩
+    wp_apply (wp_ctx hAs) as %kctx %kcd %kcancel ⟨#Hkcancel, #Hkctx, #Hkce, #Hkic⟩
     (try wp_auto)
     rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_KeepAliveOnce_unfold.method_unfold]
     wp_pures

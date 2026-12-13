@@ -88,7 +88,7 @@ macro_rules
       · iunfold cacheAnchor
         iframe #
       -- `Grant`
-      wp_apply (wp_ctx hAs) as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce⟩
+      wp_apply (wp_ctx hAs) as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -⟩
       (try wp_auto)
       rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Grant_unfold.method_unfold]
       wp_pures
@@ -127,7 +127,7 @@ macro_rules
       ihave #Hvu := Hvu $$ %τ0 %rfl
       -- the acquisition's Txn
       wp_auto
-      wp_apply (wp_ctx hAs) as %tctx %tcd %tcancel ⟨#Htcancel, #Htctx, #Htce⟩
+      wp_apply (wp_ctx hAs) as %tctx %tcd %tcancel ⟨#Htcancel, #Htctx, #Htce, -⟩
       (try wp_auto)
       -- `Else(OpGet(k))`
       wp_apply (wp_OpGet x.Key' slice.nil []) as %op3 #Hop3

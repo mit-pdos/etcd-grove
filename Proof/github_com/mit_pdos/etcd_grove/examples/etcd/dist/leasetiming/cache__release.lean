@@ -94,7 +94,7 @@ theorem cache.release.wp_proof
     imod ltOwn_release γ γn Γ v.lease' (x.Key', v.val') ⊤ (by simp) $$ Hinv Hel with #Hrel
     imodintro
     ihave #Hau := ltNode_revokeAu γ γn Γ v.lease' $$ Hinv Hrel
-    wp_apply (wp_ctx hAs) as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce⟩
+    wp_apply (wp_ctx hAs) as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce, -⟩
     (try wp_auto)
     rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Revoke_unfold.method_unfold]
     wp_pures

@@ -46,7 +46,7 @@ theorem ctx.wp_proof
   wp_apply wp_Background
   (try wp_auto)
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
-    as %c %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
+    as %c %cd %cancel ⟨#Hcancel, #Hctx, #Hce, #Hic, -⟩
   (try wp_auto)
   iapply HΦ
   iframe #
