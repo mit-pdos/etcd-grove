@@ -1420,6 +1420,7 @@ etcdserver_removeBackendDurably: config_ServerConfig__BackendPath =_root_.Perenn
 # snapshotter's constructor and `OpenSnapshotBackend`
 config_ServerConfig__SnapDir: filepath_Join config_ServerConfig__MemberDir
 storage_RecoverSnapshotBackend: schema_ReadConsistentIndex SnapshotMetadata__GetIndex+CC zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
+storage_RecoverSnapshotBackend+Pr: schema_ReadConsistentIndex SnapshotMetadata__GetIndex+CC zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
 # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go; InvSnapSend.lean,
 # SnapSendBranch.lean): `newSnapshotReaderCloser`, `createMergedSnapshotMessage`
 # and `sendMergedSnap` with their bodies; the trust boundary: `io.Pipe` and its writer's
