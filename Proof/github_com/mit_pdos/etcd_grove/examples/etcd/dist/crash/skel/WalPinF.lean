@@ -37,13 +37,15 @@ open Iris Iris.BI Iris.ProofMode Perennial.EtcdGrove.Robust
 section slot
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 
-/-- **The slot's convention on `γf`** (I-W): `γf` carries the boot pin's `γb` and the slot's `γp`. -/
-def pinAtF (γf γp : GName) : Prop := ∃ γb c k, γf = gnEnc (gnPair γb (gnPair γp c)) k
+/-- **The slot's convention on `γf`** (I-W): `γf` carries `γp` in the second slot of `gnEnc` (`gnEnc c (gnEnc γp k)`),
+orthogonal to `DataGB.code` (`c = gnPair γb (gnPair γrc …)`), so `walBootPin`, `rcAtF`, and `pinAtF` coexist on one
+`γf` with no change to `DataGB`. -/
+def pinAtF (γf γp : GName) : Prop := ∃ c k, γf = gnEnc c (gnEnc γp k)
 
 theorem pinAtF_uniq {γf γp1 γp2 : GName} (h1 : pinAtF γf γp1) (h2 : pinAtF γf γp2) : γp1 = γp2 := by
-  obtain ⟨b1, c1, k1, rfl⟩ := h1
-  obtain ⟨b2, c2, k2, h⟩ := h2
-  exact (gnPair_inj (gnPair_inj (gnEnc_inj _ _ _ _ h).2).2).1
+  obtain ⟨c1, k1, rfl⟩ := h1
+  obtain ⟨c2, k2, h⟩ := h2
+  exact (gnEnc_inj _ _ _ _ (gnEnc_inj _ _ _ _ h).1).2
 
 /-- **The slot, shot** (I-W, persistent): the generation `γf`'s WAL keep is the store `κ.1` with commit bound `κ.2`.
 Set once, by the holder of `walPinPend γf`; never changed. -/
@@ -115,10 +117,28 @@ theorem walPinPend_of {γf γp : GName} (h : pinAtF γf γp) :
   iframe H
   ipureintro; exact h
 
-/-- The slot's convention is the boot pin's: a `γf` that carries `γp` carries the boot pin's `γb`. -/
-theorem pinAtF_bootPin {γf γb γp c k : Nat} (h : γf = gnEnc (gnPair γb (gnPair γp c)) k) :
-    pinAtF γf γp ∧ ∃ c' k', γf = gnEnc (gnPair γb c') k' :=
-  ⟨⟨γb, c, k, h⟩, ⟨gnPair γp c, k, h⟩⟩
+/-- The slot's convention is orthogonal to the code `c`: `fun γf => ∃ k, γf = gnEnc c (gnEnc γp k)` is infinite and
+gives both `pinAtF γf γp` and `∃ k', γf = gnEnc c k'`. -/
+theorem pinAtF_infinite_at (c γp : Nat) : PredInfinite (fun γf => ∃ k, γf = gnEnc c (gnEnc γp k)) := by
+  have hmax : ∀ (l : List Nat) (x : Nat), x ∈ l → x ≤ l.foldr max 0 := by
+    intro l
+    induction l with
+    | nil => intro _ h; cases h
+    | cons y ys ih =>
+      intro x hx
+      rcases List.mem_cons.1 hx with rfl | h
+      · exact Nat.le_max_left _ _
+      · exact Nat.le_trans (ih x h) (Nat.le_max_right _ _)
+  intro xs
+  refine ⟨gnEnc c (gnEnc γp (xs.foldr max 0 + 1)), ⟨_, rfl⟩, fun hm => ?_⟩
+  have h1 := hmax xs _ hm
+  have h2 := gnEnc_ge c (gnEnc γp (xs.foldr max 0 + 1))
+  have h3 := gnEnc_ge γp (xs.foldr max 0 + 1)
+  omega
+
+theorem pinAtF_bootPin {γf γb c' γp k : Nat} (h : γf = gnEnc (gnPair γb c') (gnEnc γp k)) :
+    pinAtF γf γp ∧ ∃ c'' k', γf = gnEnc (gnPair γb c'') k' :=
+  ⟨⟨gnPair γb c', k, h⟩, ⟨c', gnEnc γp k, h⟩⟩
 
 end slot
 
@@ -138,6 +158,10 @@ def walLbF (αw : WalAbs → Perennial.EtcdGrove.Skel.Model.WalAbsG P.Md (Perenn
 
 instance walLbF_persistent (αw : WalAbs → Perennial.EtcdGrove.Skel.Model.WalAbsG P.Md (Perennial.EtcdGrove.Skel.Model.RS P)) (γf : GName) (j : Nat) :
     Persistent (walLbF (GF := GF) αw γf j) := by
+  unfold walLbF rnCommitLb; infer_instance
+
+instance walLbF_timeless (αw : WalAbs → Perennial.EtcdGrove.Skel.Model.WalAbsG P.Md (Perennial.EtcdGrove.Skel.Model.RS P)) (γf : GName) (j : Nat) :
+    Timeless (walLbF (GF := GF) αw γf j) := by
   unfold walLbF rnCommitLb; infer_instance
 
 end lb

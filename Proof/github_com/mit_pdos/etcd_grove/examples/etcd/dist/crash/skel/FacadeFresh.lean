@@ -294,6 +294,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
   preRT : ∀ L γs, Timeless (R.PreR L γs)
   crashU : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (w : WalAbs) (dd : DA),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
+    ∀ (C : List R.K.P.Ent), R.K.armU C w dd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.U L γw -∗
       (R.FD L).preFinU γd -∗ walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
@@ -302,27 +303,33 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗
       ∃ (w' : WalAbs) (d' : DA), ⌜walAbsCrash w w' ∧ dataCrashPU R.K dd d'⌝ ∗ R.RestW L' w' ∗ R.RestD L' w' d')
-  crashR : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (dd : DA),
+  crashR : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (dd : DA)
+      (C : List R.K.P.Ent) (A : List Nat),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
+    Skel.Model.MOk C (R.K.αd dd) A →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗ R.U L γw -∗
+    (⊢ R.K.Clb C -∗ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗ R.U L γw -∗
       dataAbsU γd q dd -∗ £ 4 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗
-      ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP R.K dd d'⌝ ∗
+      ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA) (C' : List R.K.P.Ent),
+        R.K.Clb C' ∗ ⌜R.K.armU C' (.made md [] 0) d'⌝ ∗
         R.RestW L' (.made md [] 0) ∗ R.RestD L' (.made md [] 0) d')
-  crashRS : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd γs : GName) (q : Qp) (dd : DA),
+  crashRS : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd γs : GName) (q : Qp) (dd : DA)
+      (C : List R.K.P.Ent) (A : List Nat),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
+    Skel.Model.MOk C (R.K.αd dd) A →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗
+    (⊢ R.K.Clb C -∗ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗
       dataAbsU γd q dd -∗ R.RH L γw γs -∗ R.PreR L γs -∗ token (GF := etcdDistGF) γs -∗ isCluster R.cl srvClusterN -∗ £ 4 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗
-      ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP R.K dd d'⌝ ∗
+      ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA) (C' : List R.K.P.Ent),
+        R.K.Clb C' ∗ ⌜R.K.armU C' (.made md [] 0) d'⌝ ∗
         R.RestW L' (.made md [] 0) ∗ R.RestD L' (.made md [] 0) d' ∗
         raftState R.cl R.id RaftState.init ∗ nodeVacant R.cl R.id)
   ifCrashU : IF_crashU.law R.K
@@ -479,7 +486,7 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     imod memberInvU_crash R.K _ _ _ _ R.cl R.id γw γd γc γt γa $$ Hmi Ht Hcr Hl1
       with (⟨%w, %dd, %C, Hw, Hd, #HC, %hU, Hpf, Hr⟩ | ⟨%dd, %A, %C, Hd, #HC, %hM, Hwh, Hr⟩)
     · icases Hr with ⟨Hr, HU⟩
-      imod h.crashU L L' V' γw γd qQ w dd hL hL' $$ Hwi Hdi HPw HPd HU Hpf Hw Hd Hl4 Hcr Hrest Hid Hos
+      imod h.crashU L L' V' γw γd qQ w dd hL hL' C hU $$ Hwi Hdi HPw HPd HU Hpf Hw Hd Hl4 Hcr Hrest Hid Hos
         with ⟨%w', %d', %hc, Hw', Hd'⟩
       imod memberRaftU_crash R.cl R.id $$ Hcl Hcr Hr with ⟨Hrs, Hvac⟩
       imod h.protoIn L L' $$ Hrows Hrs Hvac with Hp
@@ -491,36 +498,38 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
       iframe HC Hw' Hd'
       ipureintro
       exact diskFresh_of_armU R.K R.RecRel h.relFresh (h.ifCrashU C w w' dd d' hU hc.1 hc.2)
-    · ihave Hcases : |={⊤}=> ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP R.K dd d'⌝ ∗
+    · ihave Hcases : |={⊤}=> ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA) (C' : List R.K.P.Ent),
+          R.K.Clb C' ∗ ⌜R.K.armU C' (.made md [] 0) d'⌝ ∗
           R.RestW L' (.made md [] 0) ∗ R.RestD L' (.made md [] 0) d' ∗ raftState R.cl R.id RaftState.init ∗ nodeVacant R.cl R.id
           $$ [Hwi Hdi HPw HPd Hwh Hd Hl4 Hrest Hid Hos Hr Hrp]
       · icases Hr with (Hr | Hr)
         · -- `StartNode` has not run: the stores' crash (the WAL unlent, `U`), raft's part through `nodeCrash`
           icases Hr with ⟨Hr, HU⟩
-          imod h.crashR L L' V' γw γd (1 : Qp).half dd hL hL' $$ Hwi Hdi HPw HPd Hwh HU Hd Hl4 Hcr Hrest Hid Hos
-            with ⟨%md, %d', %hc, Hw', Hd'⟩
+          imod h.crashR L L' V' γw γd (1 : Qp).half dd C A.domList hL hL' hM
+              $$ HC Hwi Hdi HPw HPd Hwh HU Hd Hl4 Hcr Hrest Hid Hos
+            with ⟨%md, %d', %C', #HC', %hU', Hw', Hd'⟩
           imod memberRaftU_crash R.cl R.id $$ Hcl Hcr Hr with ⟨Hrs, Hvac⟩
           imodintro
-          iexists md, d'
-          iframe Hw' Hd' Hrs Hvac
-          ipureintro; exact hc
+          iexists md, d', C'
+          iframe HC' Hw' Hd' Hrs Hvac
+          ipureintro; exact hU'
         · -- after `StartNode`: the cell holds `PreR` (its `γp` is the mark's)
           iunfold RHf at Hr
           icases Hr with ⟨Hrh, Htp2⟩
           icases Hrp with (Htp | ⟨HpR, Hts⟩)
           · iexfalso; iapply token_exclusive $$ Htp Htp2
-          · iapply h.crashRS L L' V' γw γd γs (1 : Qp).half dd hL hL' $$ Hwi Hdi HPw HPd Hwh Hd Hrh HpR Hts Hcl Hl4 Hcr
-              Hrest Hid Hos
-      imod Hcases with ⟨%md, %d', %hc, Hw', Hd', Hrs, Hvac⟩
+          · iapply h.crashRS L L' V' γw γd γs (1 : Qp).half dd C A.domList hL hL' hM
+              $$ HC Hwi Hdi HPw HPd Hwh Hd Hrh HpR Hts Hcl Hl4 Hcr Hrest Hid Hos
+      imod Hcases with ⟨%md, %d', %C', #HC', %hU', Hw', Hd', Hrs, Hvac⟩
       imod h.protoIn L L' $$ Hrows Hrs Hvac with Hp
       imodintro
       iexists γm, MemberDur.fresh
       iframe Hp
       iunfold diskI
-      iexists (.made md [] 0), d', C
-      iframe HC Hw' Hd'
+      iexists (.made md [] 0), d', C'
+      iframe HC' Hw' Hd'
       ipureintro
-      exact diskFresh_of_armU R.K R.RecRel h.relFresh (h.ifCrashR C A.domList dd d' md hM hc)
+      exact diskFresh_of_armU R.K R.RecRel h.relFresh hU'
   · -- live: the WAL's and the data's live keeps
     icases (lc_split (n := 1) (m := 4)).1 $$ Hlc with ⟨Hl1, Hl4⟩
     -- (W77) 4 = 1 (`protoCrash`, `hRun`) + 1 (the WAL keep's, `ImgR.walCrash`) + 2 unused

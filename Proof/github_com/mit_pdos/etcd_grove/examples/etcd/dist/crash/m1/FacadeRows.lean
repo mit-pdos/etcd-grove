@@ -477,12 +477,27 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
     iintro _ Hw Hd
     iapply hAlloc L w dd E hE $$ Hw Hd
   preT := hPreT
-  crashU := hCrashU
-  crashR := hCrashR
+  crashU := fun L L' V' γw γd q w dd hL hL' _ _ => hCrashU L L' V' γw γd q w dd hL hL'
+  crashR := fun L L' V' γw γd q dd C A hL hL' hM => by
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    iintro #HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
+    imod hCrashR L L' V' γw γd q dd hL hL' $$ H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 with ⟨%md, %d', %hp, Hw, Hd⟩
+    imodintro
+    iexists md, d', C
+    iframe HC Hw Hd
+    ipureintro; exact hIfCrashR C A dd d' md hM hp
   ifCrashU := hIfCrashU
   ifCrashR := hIfCrashR
   preRT := hPreRT
-  crashRS := hCrashRS
+  crashRS := fun L L' V' γw γd γs q dd C A hL hL' hM => by
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    iintro #HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15
+    imod hCrashRS L L' V' γw γd γs q dd hL hL' $$ H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15
+      with ⟨%md, %d', %hp, Hw, Hd, Hrs, Hvac⟩
+    imodintro
+    iexists md, d', C
+    iframe HC Hw Hd Hrs Hvac
+    ipureintro; exact hIfCrashR C A dd d' md hM hp
   runAlloc := facade_runAlloc Q c d bl i
 
 /-- **The boot-only hypotheses, assembled** (`ImgR.BootHyps` over `ImgR.ofParts Q c d bl i`): the fresh path's

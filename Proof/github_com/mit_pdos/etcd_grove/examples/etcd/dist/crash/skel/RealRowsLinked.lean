@@ -216,7 +216,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
   ifCrashR := skelK_IF_crashR (memberClD c d bl).γ.cl
   runAlloc := facade_runAlloc (parts c d bl i a) c d bl i
   crashU := by
-    intro L L' V' γw γd q w dd hL hL'
+    intro L L' V' γw γd q w dd hL hL' _ _
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
     have hc := facadeI_crashU c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0)
       (extra c d bl i a) (image_gen c d bl) L L' V' γw γd q w dd hL hL'
@@ -232,37 +232,37 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     ipureintro
     exact hp
   crashR := by
-    intro L L' V' γw γd q dd hL hL'
+    intro L L' V' γw γd q dd C A hL hL' hM
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
     have hc := facadeI_crashR c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0)
       (extra c d bl i a) (image_gen c d bl) L L' V' γw γd q dd hL hL'
     simp only [ImgR.bootOnly, ImgR.ofParts, parts, member] at hc ⊢
-    iintro H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
+    iintro HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
     imod hc $$ H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 with ⟨%w', %d', %hp, ⟨-, Hw⟩, Hd⟩
     have hl := liftData c d bl i a L' (.made w' [] 0) d'
     simp only [member, parts] at hl
     ihave Hd := hl $$ Hd
     imodintro
-    iexists w', d'
-    iframe Hw Hd
+    iexists w', d', C
+    iframe HC Hw Hd
     ipureintro
-    exact hp
+    exact skelK_IF_crashR (memberClD c d bl).γ.cl C A dd d' w' hM hp
   crashRS := by
-    intro L L' V' γw γd γs q dd hL hL'
+    intro L L' V' γw γd γs q dd C A hL hL' hM
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
     have hc := facadeI_crashRS c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0)
       (extra c d bl i a) (image_gen c d bl) L L' V' γw γd γs q dd hL hL'
     simp only [ImgR.bootOnly, ImgR.ofParts, parts, member] at hc ⊢
-    iintro H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15
+    iintro HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15
     imod hc $$ H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 with ⟨%w', %d', %hp, ⟨-, Hw⟩, Hd, Hs, Hv⟩
     have hl := liftData c d bl i a L' (.made w' [] 0) d'
     simp only [member, parts] at hl
     ihave Hd := hl $$ Hd
     imodintro
-    iexists w', d'
-    iframe Hw Hd Hs Hv
+    iexists w', d', C
+    iframe HC Hw Hd Hs Hv
     ipureintro
-    exact hp
+    exact skelK_IF_crashR (memberClD c d bl).γ.cl C A dd d' w' hM hp
 
 /-- I-F, I-W. W49 at the member's actual directory. L02's two file laws remain
 conditional. This proof cannot supply the disputed recursive deletion law. -/
