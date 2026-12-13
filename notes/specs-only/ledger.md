@@ -53015,3 +53015,16 @@ running half, the caller's file resource and the member receipt at the
 taken index for directory sync. Both paths retain the newly registered
 image in the store's snapshot map. No change to SrvStore.install.law,
 the invariant, trusted statements or any caller premise.
+
+### 2026-12-13 — Identify the journaled image at directory sync (I-S, I-F, I-B)
+
+The running ticket for a taken index has the same value before and
+after rename. Sync receives a durable destination name, but the ticket
+alone cannot show that the store still records a pending rename. Tie a
+bit in the existing running view to d.ren.isSome and update both halves
+on the filesystem result. A retry keeps it clear. A successful rename
+sets it and retains the existing immutable entry at g.γT in runDbB so
+the sync reader can identify the exact payload. Use the directory and
+name claims to identify the physical replacement. Keep the same owner
+and crash cases, with no additional ghost name, caller obligation,
+trusted statement or change to SrvStore.install.law.
