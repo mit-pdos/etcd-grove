@@ -195,7 +195,7 @@ theorem dataBorn_crash_holds (Q : OsState → OsState → Prop) (L L' : GooseLoc
       ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝ $$ []
   · iintro !>; iexact Hwlw
   imod dataStoreB_crashCore Q L L' V' c img eqD g γd γf SD WLb hQ hSD hImg hDet d C A A2 w w' hM hcG
-      $$ Hwlw' Hgd Hop HC HDS Hda HSD Htok Hcd Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, -, Hdr⟩
+      $$ Hwlw' Hgd Hop HC HDS Hda HSD Htok Hcd Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, -, Hdr, -⟩
   imodintro
   iexists dcur, d', C'
   iframe HC' Hdr

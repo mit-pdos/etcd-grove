@@ -92,7 +92,7 @@ def extra (a : Inputs) : MemberExtra etcdDistGF :=
 and raft parts from `memberParts`. -/
 def parts (a : Inputs) : ImgR.Parts etcdDistGF :=
   { memberParts c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a) with
-    RestD := fun L w dd => RestDBw (memberDataNU c d bl i) (image c d bl) sameImage w L dd
+    RestD := fun L w dd => RestDBwF (memberDataNU c d bl i) (image c d bl) sameImage w L dd
     FD := FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
     PreD := PreDB }
 
@@ -109,16 +109,17 @@ theorem initialDirectory :
       c d bl i (RD0U (memberDataNU c d bl i)) := by
   intro L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro H0 Ht ⟨%γsd, %he, Ha⟩ -
+  iintro H0 Ht ⟨%γsd, %he, Ha⟩ Hfr
   have hs : (memberDataNU c d bl i).γsd = γsd := by
     simp only [memberDataNU, he, Option.getD_some]
   subst γsd
   have hh : ⊢ RD0U (memberDataNU c d bl i) L -∗
       idPfxTok (memberClD c d bl).gen (idPfxOf (W16 (uint.Z (memberIdD d i)))) -∗
-      ghostMapAuth (memberDataNU c d bl i).γsd 1 (∅ : GMap w64 Unit) ={⊤}=∗
+      ghostMapAuth (memberDataNU c d bl i).γsd 1 (∅ : GMap w64 Unit) -∗
+      ghostMapAuth (memberDataNU c d bl i).γr 1 (∅ : GMap GName Unit) ={⊤}=∗
       (parts c d bl i a).RestD (atCtx L) .none DA.fresh :=
     restFirstB (G := G) (memberDataNU c d bl i) (image c d bl) sameImage L
-  imod hh $$ H0 Ht Ha with H
+  imod hh $$ H0 Ht Ha Hfr with H
   imodintro
   iExactEq H
   rfl
@@ -535,7 +536,7 @@ theorem restTransferD (hname : (memberNameD d i).length ≤ 200) :
   ihave Hic := (show idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := ⟨fl', lctx, nh', gs', th', cr'⟩))
       ⊢ idIssueCrashStart (gooseIdIssueGS (L := Robust.atCtxD (atCtx L)))
       (gooseIdIssueGS (L := Robust.atCtxD ⟨fl', lctx, nh', gs', th', cr'⟩)) from .rfl) $$ Hic
-  imod restDBw_crash_same Q (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
+  imod restDBwF_crash_same Q (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
       (image c d bl) sameImage w dd Rd etcd_theFs hdf $$ [] Hd Hin Hic with Hd'
   · iapply image_gen
   imodintro
@@ -590,7 +591,7 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
     iframe Hcw Hrep
   have e := Perennial.EtcdGrove.Robust.walAbsCrash_of_rest hr hwc
   subst w'
-  imod restDBw_crash_same Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
+  imod restDBwF_crash_same Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
       (image c d bl) sameImage w dd R0 etcd_theFs hdf $$ [] Hd [Hin] Hic with Hd'
   · iapply image_gen
   · iapply (show WalU.dataIn (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ Qc R0 (memberWalLoc (memberNameD d i)).dd V' ⊢

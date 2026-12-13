@@ -18,7 +18,7 @@ Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBorn
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorRetire
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorReg
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestWCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DataCrashR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
@@ -1746,6 +1746,26 @@ theorem bornRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
 
 /-! ## The born store's crash law -/
 
+/-- (I-S; WAL lead 60) **The crash law takes the registry back** (`floorInvB_take`), reading the representation's half
+of the store's abstract state against the crash law's half first. -/
+theorem floorInvB_takeEq (L : GooseLocalGS GF) (γr γs γd γf : GName) (d0 d : DA) {q : Qp} :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    floorInvB γr γs γd γf ∗ crashed ∗ dataAbsU γd (1 : Qp).half d0 ∗ dataAbsU γd q d ⊢
+      |={⊤}=> floorReg γr γs γf ∗ ⌜d = d0⌝ := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro ⟨#Hfi, #Hcr, Hw, Hda⟩
+  iunfold dataAbsU at Hw Hda
+  icombine Hw Hda gives %h
+  obtain ⟨-, he⟩ := h
+  subst he
+  imod floorInvB_take ⊤ CoPset.subseteq_top γr γs γd γf q d0 d0 $$ [Hfi Hcr Hw Hda] with ⟨Hreg, -⟩
+  · iframe Hfi Hcr
+    iunfold dataAbsU
+    iframe Hw Hda
+  imodintro
+  iframe Hreg
+  ipureintro; rfl
+
 /-- **The born store's crash law, unfolded** (D1, D10; `dataStoreR_crash.spec` at `dataStoreB`, at the WAL's crash
 `w` to `w'` as ledger a2f99606a30 item 2 states it: `hcG` and the WAL crash's `WLb` wand): the invariant opened (its
 body timeless), the crashed side refuted by the token and closed with it, the abstract state agreeing with the member's
@@ -1777,11 +1797,11 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
           Skel.Model.dataAbsCrash skelP (dataAOf dcur) (dataAOf d')⌝ ∗
         (□ ∀ j, ⌜dcur.ren = some j ∨ dcur.prov = some j⌝ -∗ WLb j) ∗
         (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorRet γf d' True) ∗
-        RestDBw c img eqD w' L' d' := by
+        RestDBw c img eqD w' L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hwlw #Hgd #Hop #Hc0 #HDS Hda #HSD Htok Hcd #Hcr
   iunfold dataStoreB at HDS
-  icases HDS with ⟨#Hinv, %hpure, #Hh⟩
+  icases HDS with ⟨#Hinv, %hpure, #Hh, #Hfi⟩
   obtain ⟨hgn, hfs, hdf⟩ := hpure
   iunfold dataTokB at Htok
   iinv Hinv with Hb Hclose
@@ -1792,7 +1812,9 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, Hpv, Hrow, %n, Hbit, -, %ph, -, Htr, Hb⟩
-  ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
+  -- (I-S; WAL lead 60) the registry back from the store's invariant
+  imod floorInvB_takeEq L c.γr c.γsd γd γf d0 d $$ [Hfi Hcr Hw Hda] with ⟨Hfreg, %e⟩
+  · iframe Hfi Hcr Hw Hda
   subst e
   -- (G5, I-DLb) the commit lower bounds at the rename and the provenance; `dcur`'s are `d`'s in every arm
   ihave #Hwl : □ (∀ j, ⌜d.ren = some j ∨ d.prov = some j⌝ -∗ WLb j) $$ []
@@ -1811,7 +1833,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
       with ⟨%hok, #HFR, HR⟩
     imodintro
     iexists d, d, C
-    iframe Hc0 HR HFR
+    iframe Hc0 HR HFR Hfreg
     isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
     iexact Hwl
   | ropen =>
@@ -1828,7 +1850,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
     imodintro
     iexists daCur d Dl Dn, daRest d Dl D', C'
-    iframe HC' HR HFR
+    iframe HC' HR HFR Hfreg
     isplitr; · ipureintro; exact ⟨hok.1, hok.2.1 hM, hok.2.2.1⟩
     iintro !> %j %hj
     iapply Hwl
@@ -1841,7 +1863,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     ihave HR := restDB_w c img eqD w' L' _ $$ HR
     imodintro
     iexists d, d', C
-    iframe Hc0 HR HFR
+    iframe Hc0 HR HFR Hfreg
     isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
     iexact Hwl
   | running x p u r =>
@@ -1856,7 +1878,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     imodintro
     iexists daCur { d with snaps := snapsKeep (fun j => uint.nat (metaIdx Dl) < j) d.snaps } Dl Dn,
       daRest { d with snaps := snapsKeep (fun j => uint.nat (metaIdx Dl) < j) d.snaps } Dl D', C'
-    iframe HC' HR HFR
+    iframe HC' HR HFR Hfreg
     isplitr; · ipureintro; exact ⟨hok.1, hok.2.1 hM, hok.2.2.1⟩
     iintro !> %j %hj
     iapply Hwl

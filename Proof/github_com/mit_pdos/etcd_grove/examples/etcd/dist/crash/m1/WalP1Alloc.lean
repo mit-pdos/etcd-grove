@@ -53,7 +53,7 @@ def bootR (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
   iprop(∃ (Cl : List LogEntry) (w : WalAbs) (dd : DA),
     ⌜(skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).armU Cl w dd⌝ ∗
     skelClb (memberClD c d bl).γ.cl Cl ∗ WalU.RestW (memberWalLoc (memberNameD d i)) L w ∗
-    RestDBw (memberDataNU c d bl i) img eqD w L dd)
+    RestDBwF (memberDataNU c d bl i) img eqD w L dd)
 
 /-- **What the allocation leaves for `Create`** (I-W, I-F; `P1Iface.Unborn` at member `i`): `allocB_stores_pinned`'s
 results but the pins and the pending slot, with the data store's token (`PreDB`'s `dataTokB`) at the generation `γf`. -/

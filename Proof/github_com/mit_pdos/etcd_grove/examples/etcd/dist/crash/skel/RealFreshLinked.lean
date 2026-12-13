@@ -69,7 +69,7 @@ theorem dataPfxB :
   iunfold isDataStoreUB at H
   icases H with ⟨%γf, %g, -, -, Hs, -⟩
   iunfold dataStoreB at Hs
-  icases Hs with ⟨-, -, Hh⟩
+  icases Hs with ⟨-, -, Hh, -⟩
   iunfold dataHandB at Hh
   icases Hh with ⟨Hr, -⟩
   iunfold restHB at Hr

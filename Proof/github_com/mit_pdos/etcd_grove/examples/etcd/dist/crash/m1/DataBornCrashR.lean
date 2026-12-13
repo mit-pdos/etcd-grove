@@ -211,7 +211,7 @@ theorem dataStoreB_osSharedInv (c : DataNU) (img : GooseLocalGS GF → w64 → b
       ∃ R : Roots, osSharedInv (L := atCtxD L) R ∗ ⌜DirFits c.dd ∧ ∃ cx, theFs GF = some cx⌝ := by
   iintro #HDS
   iunfold dataStoreB at HDS
-  icases HDS with ⟨-, %hp, #Hh⟩
+  icases HDS with ⟨-, %hp, #Hh, -⟩
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrh, -⟩
   iunfold restHB at Hrh
@@ -241,11 +241,11 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
         ⌜C <+: C' ∧ (dataCrashCU d d' ∨
           ∃ D D', d.db = some D ∧ ¬ bkPreImageU D ∧
             d' = { d with db := some D', pend := none, ren := none, prov := none } ∧
-            Skel.Model.Img skelP C' (dataOf D'))⌝ ∗ RestDBw c img eqD w' L' d' := by
+            Skel.Model.Img skelP C' (dataOf D'))⌝ ∗ RestDBw c img eqD w' L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #Hdet #Hwlw #Hc0 Hpf0 #HDS Hda Htok Hcd #Hcr
   iunfold dataStoreB at HDS
-  icases HDS with ⟨#Hinv, %hpure, #Hh⟩
+  icases HDS with ⟨#Hinv, %hpure, #Hh, #Hfi⟩
   obtain ⟨hgn, hfs, hdf⟩ := hpure
   iunfold dataTokB at Htok
   iinv Hinv with Hb Hclose
@@ -256,7 +256,9 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
-  ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
+  -- (I-S; WAL lead 60) the registry back from the store's invariant
+  imod floorInvB_takeEq L c.γr c.γsd γd γf d0 d $$ [Hfi Hcr Hw Hda] with ⟨Hfreg, %e⟩
+  · iframe Hfi Hcr Hw Hda
   subst e
   ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
   icases Hcd with ⟨⟨%R, Hin⟩, Hic⟩
@@ -272,7 +274,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
       with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
     iexists d', C
-    iframe Hc0 HR
+    iframe Hc0 HR Hfreg
     ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
   | ropen js0 γo0 γc0 odb =>
     icases dataBodyB_ropen_stage1 c eqD L γf g WLb n d js0 γo0 γc0 odb $$ Hb with ⟨Hb, %hnot1⟩
@@ -284,7 +286,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     rotate_left
     · imodintro
       iexists { d with db := none, pend := none, ren := none, prov := none }, C
-      iframe Hc0 HR
+      iframe Hc0 HR Hfreg
       ipureintro
       exact ⟨List.prefix_refl C, .inl ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩⟩
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
@@ -298,6 +300,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
       iexists { daRest d Dl D' with prov := none }, C
       iframe Hc0
       isplitr; · ipureintro; exact ⟨List.prefix_refl C, .inl (dataCrashCU_rest d hok.2.2.2.1 hpre)⟩
+      iframe Hfreg
       iunfold RestDBw
       rw [rmLawW_unprov]
       iexact HR
@@ -317,6 +320,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
       · ipureintro
         refine ⟨hok.1, .inr ⟨D0, D', hdb0, hnb0, ?_, hID'⟩⟩
         cases d; simp [daRest]
+      iframe Hfreg
       iunfold RestDBw
       rw [rmLawW_unprov]
       iexact HR
@@ -357,6 +361,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     iexists { daRest d Dl D' with prov := none }, C
     iframe Hc0
     isplitr; · ipureintro; exact ⟨List.prefix_refl C, .inl (dataCrashCU_rest d hok.2.2.2 hpre)⟩
+    iframe Hfreg
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
@@ -384,14 +389,14 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
       crashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
       ∃ (d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
         ⌜C <+: C' ∧ (skelK (GF := GF) c.γ.cl).armU C' (.made md [] 0) d'⌝ ∗
-        RestDBw c img eqD (.made md [] 0) L' d' := by
+        RestDBw c img eqD (.made md [] 0) L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hw' : noRecord (.made md [] 0) := rfl
   have hcG : Skel.Model.walAbsCrashG (walOf (.made md [] 0)) (walOf (.made md [] 0)) :=
     walOf_crash ⟨0, Nat.le_refl 0, Nat.le_refl 0, rfl⟩
   iintro #Himg #Hdet #Hwlw #Hc0 #HDS Hda Htok Hcd #Hcr
   iunfold dataStoreB at HDS
-  icases HDS with ⟨#Hinv, %hpure, #Hh⟩
+  icases HDS with ⟨#Hinv, %hpure, #Hh, #Hfi⟩
   obtain ⟨hgn, hfs, hdf⟩ := hpure
   iunfold dataTokB at Htok
   imod inv_acc (show (↑dataBN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hb, Hclose⟩
@@ -402,7 +407,9 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, Hpv, Hrow, %n, Hbit, -, %ph, -, Htr, Hb⟩
-  ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
+  -- (I-S; WAL lead 60) the registry back from the store's invariant
+  imod floorInvB_takeEq L c.γr c.γsd γd γf d0 d $$ [Hfi Hcr Hw Hda] with ⟨Hfreg, %e⟩
+  · iframe Hfi Hcr Hw Hda
   subst e
   ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
   ihave %hren0 := optLb_noRecord WLb hcG hw' d.ren $$ Hwlw Hlr
@@ -419,7 +426,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
         $$ Himg HL Hh Hb Hin Hic with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
     iexists d', C
-    iframe Hc0 HR
+    iframe Hc0 HR Hfreg
     ipureintro
     exact ⟨List.prefix_refl C, armU_of_MOk_dataCrashCU (GF := GF) c.γ.cl md hM hcu⟩
   | ropen =>
@@ -431,7 +438,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     rotate_left
     · imodintro
       iexists { d with db := none, pend := none, ren := none, prov := none }, C
-      iframe Hc0 HR
+      iframe Hc0 HR Hfreg
       ipureintro
       exact ⟨List.prefix_refl C, armU_of_MOk_dataCrashCU (GF := GF) c.γ.cl md hM
         ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩⟩
@@ -447,6 +454,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     isplitr
     · ipureintro
       exact ⟨hok.1, armU_of_MOk_dataAbsCrash (GF := GF) c.γ.cl md (hok.2.1 hM) hok.2.2.1⟩
+    iframe Hfreg
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
@@ -478,6 +486,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     isplitr
     · ipureintro
       exact ⟨List.prefix_refl C, armU_of_MOk_dataAbsCrash (GF := GF) c.γ.cl md hok.1 hok.2⟩
+    iframe Hfreg
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
@@ -508,6 +517,7 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     isplitr
     · ipureintro
       exact ⟨hok.1, armU_of_MOk_dataAbsCrash (GF := GF) c.γ.cl md (hok.2.1 hM) hok.2.2.1⟩
+    iframe Hfreg
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
@@ -545,7 +555,7 @@ theorem walDataB_crashU (ℓ : WalU.WalLoc) (c : DataNU)
       ∃ (w' : WalAbs) (d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
         ⌜C <+: C' ∧ (skelK (GF := GF) c.γ.cl).armU C' w' d' ∧
           (w' = .none ∨ ∃ md, w' = .made md [] 0)⌝ ∗
-        WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ w' ∗ RestDBw c img eqD w' L' d' := by
+        WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ w' ∗ RestDBw c img eqD w' L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hren : dd.ren = none := ((skelK_armU_iff c.γ.cl C w dd).1 hU).2.2.2.1
   iintro #Himg #Hdet #HC #Hwi #HDS Hpw Hun Htok Hpend #Hbp Hpf Hw Hda #Hcr Hrest Hic #Hos
@@ -612,7 +622,7 @@ theorem walDataB_crashR (ℓ : WalU.WalLoc) (c : DataNU)
       Fs.osInv (L := atCtxD L') ={⊤}=∗
       ∃ (md : WalMeta) (d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
         ⌜C <+: C' ∧ (skelK (GF := GF) c.γ.cl).armU C' (.made md [] 0) d'⌝ ∗
-        WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ (.made md [] 0) ∗ RestDBw c img eqD (.made md [] 0) L' d' := by
+        WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ (.made md [] 0) ∗ RestDBw c img eqD (.made md [] 0) L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #Hdet #HC #Hwi #HDS Hpw Hun Hwh Htok Hpend #Hbp Hda #Hcr Hrest Hic #Hos
   ihave ⟨%R, #Hsh, -⟩ := dataStoreB_osSharedInv c img eqD L g γd γf _ $$ HDS
@@ -660,7 +670,7 @@ theorem walDataB_crashL (ℓ : WalU.WalLoc) (c : DataNU)
       Fs.osInv (L := atCtxD L') ={⊤}=∗
       ∃ (md : WalMeta) (d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
         ⌜C <+: C' ∧ (skelK (GF := GF) c.γ.cl).armU C' (.made md [] 0) d'⌝ ∗
-        WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ (.made md [] 0) ∗ RestDBw c img eqD (.made md [] 0) L' d' ∗
+        WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ (.made md [] 0) ∗ RestDBw c img eqD (.made md [] 0) L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf) ∗
         raftState γ.cl id RaftState.init := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   letI := srvStor (GF := GF) γ
@@ -671,7 +681,7 @@ theorem walDataB_crashL (ℓ : WalU.WalLoc) (c : DataNU)
   imod walLbF_freeze_wand γf w0 (.made md [] 0) hw0 $$ Hpend Hbp with #Hwlw
   imod dataStoreB_crashCoreR etcdCQ L L' V' c img eqD g γd γf (walLbF (P := skelP) walOf γf)
       (fun _ _ h => h.1) q dd C A md hM
-      $$ Himg Hdet Hwlw HC HDS Hda Htok [Hin Hic] Hcr with ⟨%d', %C', #HC', %hU, Hdr⟩
+      $$ Himg Hdet Hwlw HC HDS Hda Htok [Hin Hic] Hcr with ⟨%d', %C', #HC', %hU, Hdr, Hfr⟩
   · iframe Hic
     iexists R
     iunfold WalU.dataIn at Hin
@@ -680,7 +690,7 @@ theorem walDataB_crashL (ℓ : WalU.WalLoc) (c : DataNU)
     iexact Hin
   imodintro
   iexists md, d', C'
-  iframe HC' Hwr Hdr Hrs
+  iframe HC' Hwr Hdr Hfr Hrs
   ipureintro; exact hU
 
 /-- **`FreshSpecs.crashRS` at the born store**: composes `raftCrashPreR` (1 credit) with `walDataB_crashR` (arm A,
@@ -710,7 +720,7 @@ theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
       Fs.osInv (L := atCtxD L') ={⊤}=∗
       ∃ (md : WalMeta) (d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
         ⌜C <+: C' ∧ (skelK (GF := GF) c.γ.cl).armU C' (.made md [] 0) d'⌝ ∗
-        WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ (.made md [] 0) ∗ RestDBw c img eqD (.made md [] 0) L' d' ∗
+        WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ (.made md [] 0) ∗ RestDBw c img eqD (.made md [] 0) L' d' ∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorReg c.γr c.γsd γf) ∗
         raftState c.γ.cl id RaftState.init ∗ nodeVacant c.γ.cl id := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -727,20 +737,20 @@ theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
   icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd⟩)
   · imod walDataB_crashR ℓ c img eqD hdd L L' V' γw γd γf g q w0 dd C A hw0 hM
         $$ Himg Hdet HC Hwi HDS Hpw HU Hwh Htok Hpend Hbp Hda Hcr Hrest Hic Hos
-        with ⟨%md, %d', %C', #HC', %hU, Hwr, Hdr⟩
+        with ⟨%md, %d', %C', #HC', %hU, Hwr, Hdr, Hfr⟩
     imodintro
     iexists md, d', C'
-    iframe HC' Hwr Hdr
+    iframe HC' Hwr Hdr Hfr
     isplitr
     · ipureintro; exact hU
     rw [hcl] at *
     iframe Hrs Hvac
   · imod walDataB_crashL ℓ c img eqD hdd L L' V' γw γd γf g q w0 dd C A γ id νk h hw0 hM
         $$ Himg Hdet HC HDS Hpw Htok Hpend Hbp Hlr Hd Hda Hl2 Hcr Hrest Hic Hos
-        with ⟨%md, %d', %C', #HC', %hU, Hwr, Hdr, Hrs⟩
+        with ⟨%md, %d', %C', #HC', %hU, Hwr, Hdr, Hfr, Hrs⟩
     imodintro
     iexists md, d', C'
-    iframe HC' Hwr Hdr
+    iframe HC' Hwr Hdr Hfr
     isplitr
     · ipureintro; exact hU
     rw [hcl] at *
