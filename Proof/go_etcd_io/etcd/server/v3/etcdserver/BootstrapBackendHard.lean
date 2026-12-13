@@ -440,11 +440,11 @@ private theorem hard_save_run
     isplitr; · itrivial
     isplitr; · itrivial
     isplitr; · itrivial
-    ipureintro; exact ⟨hmS, by trivial, by trivial, hookRun_refl P st0⟩
+    ipureintro; exact ⟨hmS, by trivial, by trivial, hookRun_refl P st0, fun _ _ _ => True.intro⟩
   iapply (hSave cil γci (fun k t rt => iprop(⌜k = m0.1 ∧ t = m0.2 ∧ rt = W64 0⌝))
       (btIface t) (hookTM γB P b st0 γi γt γr) (token γi) (token γt) (token γr)
       m0 (metaRaftTermOf D0))
-      $$ [$Hcpkg $Hci $Hw $Hrw $HTM0 $Hti $Htt $Htr]
+      $$ [$Hcpkg $Hci $HTM0 $Hti $Htt $Htr]
   imod inv_acc bhCiN_sub_ci $$ HciInv with ⟨Hidx, Hcl⟩
   imod Hidx with (Hidx | Hidx)
   · imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ _ from LawfulSet.empty_subset)) with Hmc
@@ -457,10 +457,12 @@ private theorem hard_save_run
     · inext; ileft; iexact Hidx
     imodintro
     isplitr; · ipureintro; intro h; exact absurd rfl h
+    isplitr; · iintro !> %_; iframe Hw Hrw
     iintro %tv %rtv - HTM
     iunfold hookTM at HTM
     icases HTM with ⟨%st1, %ui, %ut, %ur, Hl1, Hhk1, -, -, -, %Hmf⟩
-    obtain ⟨hma, hrt1, hcl1, hrun1⟩ := Hmf
+    obtain ⟨hma, hrt1, hcl1, hrun1, hz1⟩ := Hmf
+    have hsz := hookTM_saveAtZero st0 st1 m0 (W64 0) tv rtv hmS hma (by rw [hrtS]; exact hz1)
     have hma' : metaAfterSave m0 (W64 0) tv = m0 := by simp [metaAfterSave]
     have hrt' : rtAfterSave (metaRaftTermOf D0) (W64 0) rtv = metaRaftTermOf D0 := by simp [rtAfterSave]
     rw [hma'] at hma; rw [hrt'] at hrt1
@@ -477,7 +479,7 @@ private theorem hard_save_run
     · imodintro; iunfold hardHk
       isplitr; · iexists γsw, γonce; iframe Hpin Hsw
       iexists path; ipureintro; exact hns
-    ipureintro; exact hookSaveStep_of_run hH hrun1
+    ipureintro; exact hookSaveStep_of_run hH ⟨hrun1, hsz⟩
   · imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ _ from LawfulSet.empty_subset)) with Hmc
     imodintro
     iexists m0.1
@@ -488,10 +490,12 @@ private theorem hard_save_run
     · inext; iright; iexact Hidx
     imodintro
     isplitr; · ipureintro; intro _; exact Int.le_refl _
+    isplitr; · iintro !> %_; iframe Hw Hrw
     iintro %tv %rtv (%h0 | %hp) HTM
     · iunfold hookTM at HTM
       icases HTM with ⟨%st1, %ui, %ut, %ur, Hl1, Hhk1, -, -, -, %Hmf⟩
-      obtain ⟨hma, hrt1, hcl1, hrun1⟩ := Hmf
+      obtain ⟨hma, hrt1, hcl1, hrun1, hz1⟩ := Hmf
+      have hsz := hookTM_saveAtZero st0 st1 m0 m0.1 tv rtv hmS hma (by rw [hrtS]; exact hz1)
       have hma' : metaAfterSave m0 m0.1 tv = m0 := by simp [metaAfterSave, h0]
       have hrt' : rtAfterSave (metaRaftTermOf D0) m0.1 rtv = metaRaftTermOf D0 := by simp [rtAfterSave, h0]
       rw [hma'] at hma; rw [hrt'] at hrt1
@@ -508,11 +512,12 @@ private theorem hard_save_run
       · imodintro; iunfold hardHk
         isplitr; · iexists γsw, γonce; iframe Hpin Hsw
         iexists path; ipureintro; exact hns
-      ipureintro; exact hookSaveStep_of_run hH hrun1
+      ipureintro; exact hookSaveStep_of_run hH ⟨hrun1, hsz⟩
     · obtain ⟨-, rfl, rfl⟩ := hp
       iunfold hookTM at HTM
       icases HTM with ⟨%st1, %ui, %ut, %ur, Hl1, Hhk1, -, -, -, %Hmf⟩
-      obtain ⟨hma, hrt1, hcl1, hrun1⟩ := Hmf
+      obtain ⟨hma, hrt1, hcl1, hrun1, hz1⟩ := Hmf
+      have hsz := hookTM_saveAtZero st0 st1 m0 m0.1 m0.2 (W64 0) hmS hma (by rw [hrtS]; exact hz1)
       have hma' : metaAfterSave m0 m0.1 m0.2 = m0 := by
         rcases m0 with ⟨m0i, m0t⟩
         unfold metaAfterSave; split <;> (try split) <;> simp_all
@@ -532,7 +537,7 @@ private theorem hard_save_run
       · imodintro; iunfold hardHk
         isplitr; · iexists γsw, γonce; iframe Hpin Hsw
         iexists path; ipureintro; exact hns
-      ipureintro; exact hookSaveStep_of_run hH hrun1
+      ipureintro; exact hookSaveStep_of_run hH ⟨hrun1, hsz⟩
 
 private theorem hardHooksOk
     (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
