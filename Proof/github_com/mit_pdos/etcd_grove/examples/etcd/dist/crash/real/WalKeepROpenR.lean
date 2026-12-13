@@ -44,8 +44,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The code's handle on the restart store** (`ImgR.CodeW`'s realization at a restart; I-W): `walCodeRC` at the
 WAL's incarnation. -/
-def walCodeR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (γw : GName) : IProp GF :=
-  iprop(∃ i : Nat, walCodeRC ℓ γw cl nid sd i)
+def walCodeR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName) (γw : GName) : IProp GF :=
+  iprop(∃ i : Nat, walCodeRC ℓ γw cl nid sd sloc i)
 
 /-- **`RestartWI.newestR`'s realization: `pair` is the newest valid pair of the store's history at rest** (I-W;
 `recoverSnapshot`'s `newestSnapshotEntry`): read off the store's record `histAtR`. Persistent. -/
@@ -100,11 +100,11 @@ result, `bootstrap.go:848-889`), opened at the pair `p`, the newest valid pair o
 tie) and of the abstract state (with the drop record, `wOfR … true`), the handle's `wal.restartOkL` at the member's
 configuration `cfg`, the area's share `walAreaHeld`, the generic owner's persistent handle and the history and physical
 length bounds needed for catch-up. -/
-def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
+def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (w : Loc) (p : w64 × w64) (md : Robust.WalMeta) : IProp GF :=
   iprop(∃ (a : WalA GF) (h : WalH GF) (σ : StorContents) (id cid : w64) (Hs0 : WalHist) (qp : Qp),
     ⌜h.toWalA = a ∧ h.md = md ∧ md = walMetaEnc id cid ∧ some p = walNewestPair (walValidSnaps Hs0 0)⌝ ∗
-    storeInvR a γw cl nid sd ∗ WalU.walAreaKeepU ℓ a ∗ histAtR γw Hs0 ∗
+    storeInvR a γw cl nid sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ histAtR γw Hs0 ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
     walAbsU (GF := GF) γw (1 : Qp).half (wOfR h.md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0 ∗
     walAreaHeld a qp ∗
@@ -169,13 +169,13 @@ theorem walKeepR_open
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hℓ : ℓ.dir = cfg.DedicatedWALDir')
     (γw : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC) (hnf : cfg.UnsafeNoFsync' = false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        snapOptCC sp dq so ∗ walCodeR ℓ cl nid sd γw ∗
+        snapOptCC sp dq so ∗ walCodeR ℓ cl nid sd sloc γw ∗
         □ (newestRR γw (snapPairOf (so.map SnapC.model)) ∨ tornRR γw) }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
         ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ ∃ md : Robust.WalMeta,
-        walWOR ℓ cl nid sd cfg γw w (snapPairOf (so.map SnapC.model)) md ∗ readRR γw w hp esl mp md }} := by
+        walWOR ℓ cl nid sd sloc cfg γw w (snapPairOf (so.map SnapC.model)) md ∗ readRR γw w hp esl mp md }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, Hc, #Hor⟩ HΦ
   iunfold walCodeR at Hc
   icases Hc with ⟨%i, Hc⟩

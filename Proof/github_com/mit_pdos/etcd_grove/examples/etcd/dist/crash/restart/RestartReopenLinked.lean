@@ -77,7 +77,7 @@ private theorem reopen_owner (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (B : WalHist) (id cid : w64) (σ : StorContents)
     (hmd : h.md = walMetaEnc id cid) (hr : walRead B = some σ) (hc : walNeedsDrop B = false) :
     letI := h.ext; letI := h.semOk; letI := h.has;
-    ⊢ storeInvR h.toWalA γw cl nid sd -∗ histGsR γw γs -∗
+    ⊢ storeInvR h.toWalA γw cl nid sd sloc -∗ histGsR γw γs -∗
       walHistInvK h γs (walAbsPartK γw h.md) -∗ walHistShLbK γs B -∗
       reopenAcc h.toWalA h.γ.inc (reopenFacts id cid σ) (reopenWt γw h B) := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W

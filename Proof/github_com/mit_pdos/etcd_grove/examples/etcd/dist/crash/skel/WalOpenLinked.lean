@@ -131,7 +131,7 @@ theorem walOpen (a : Inputs) :
   imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert⟩
   ihave #Hat := histSR_histAtR γw Hs x.S $$ Hhist
   let WK : IProp etcdDistGF :=
-    iprop(memberRowsD c d bl i ∗ storeInvR area γw cl id sd ∗ WalU.walAreaKeepU ℓ area ∗
+    iprop(memberRowsD c d bl i ∗ storeInvR area γw cl id sd ((memberClD c d bl).γ.snapLoc id) ∗ WalU.walAreaKeepU ℓ area ∗
       storeBindR γw γb xc ∗ isCluster cl srvClusterN ∗ □ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j)
   let tokW : IProp etcdDistGF := iprop(token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id xc)
   imodintro

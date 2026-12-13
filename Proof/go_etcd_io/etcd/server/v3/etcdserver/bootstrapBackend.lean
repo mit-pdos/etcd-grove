@@ -495,7 +495,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   have hlim1 := hcfg.2.2.1
   obtain ⟨hbr, hciK, hhP, hWf, -, hlpP, halP, hauP, hauuP, haurP, hmbP, hmrP, hclP⟩ :=
     bootKB_P (Classical.ofNonempty) null gx (storage.openLimit cfg) hlim0 hlim1
-  ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ Hinv
+  ihave #HesPkg1 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ [$Hinv $HesPkg1]
   have hr0 : metaRaftTermOf D = π0.rk0 := rfl
   ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
     (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir0) (Q := Q0) $$ HmS Hpr0 Hinv Hpd0 HmtBa HckB HlateW HIr0 HQ0 Hq0
@@ -658,7 +660,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   · iframe HckN HqN
   ihave HlsN : lsOwn (GF := GF) πN $$ [HlsN0]
   · iunfold lsOwn; iexact HlsN0
-  ihave #HmSA := bootstrapBackend.metaSnap.rows hMS cl γA Lk $$ HinvA
+  ihave #HesPkg2 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HmSA := bootstrapBackend.metaSnap.rows hMS cl γA Lk $$ [$HinvA $HesPkg2]
   ihave #HhooksN := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA πN cil
     (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx2) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := IrN) (Q := QN)
     (hQ := hQNm)
@@ -1310,7 +1314,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       let γA2 := γA.withPh (futPhys πN γB2)
       ihave #HinvA2 : inv applyN (consInv (GF := GF) γA2 TRow.triv Lk) $$ []
       · rw [show consInv (GF := GF) γA2 TRow.triv Lk = consInv γ0 TRow.triv Lk from rfl]; iexact Hinv
-      ihave #HmSA2 := bootstrapBackend.metaSnap.rows hMS cl γA2 Lk $$ HinvA2
+      ihave #HesPkg3 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+      · iPkgInit
+      ihave #HmSA2 := bootstrapBackend.metaSnap.rows hMS cl γA2 Lk $$ [$HinvA2 $HesPkg3]
       -- the load's supply at the snapshot's index: its pair (`HRSp`) and the boot index, minted before the
       -- boot ends
       iunfold applyThread at Hst
@@ -1921,7 +1927,9 @@ theorem bootstrapBackend.wp_proofFirstExist
     have hlim1 := hcfg.2.2.1
     obtain ⟨hbr, hciK, hhP, hWf, -, hlpP, halP, hauP, hauuP, haurP, hmbP, hmrP, hclP⟩ :=
       bootKB_P (Classical.ofNonempty) null gx (storage.openLimit cfg) hlim0 hlim1
-    ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ Hinv
+    ihave #HesPkg4 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+    · iPkgInit
+    ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ [$Hinv $HesPkg4]
     have hm0 : metaIs D0 π0.m0 := bkPreImage_metaIs hpre
     have hr0 : metaRaftTermOf D0 = π0.rk0 := bkPreImage_rk hpre
     ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []
@@ -1972,7 +1980,9 @@ theorem bootstrapBackend.wp_proofFirstExist
       -- the certificate, the floor's authority lent and returned
       imod Hcert $$ %i0 %γ Hq0 with ⟨Hq0, Hic⟩
       -- the meta reads at the open's `Pr` (`metaSnap.rows` at the caller's `Pr`), taken while the fresh names are held
-      ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk (Pr (γ0.withPh (futPhys π0 γ))) $$ Hinv
+      ihave #HesPkg5 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+      · iPkgInit
+      ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk (Pr (γ0.withPh (futPhys π0 γ))) $$ [$Hinv $HesPkg5]
       icases HmSP $$ %(futPhys π0 γ) %γ %(bootP (storage.openLimit cfg)) %D0 [] Hhk Hbf with ⟨Hhk, Hbf, HmW⟩
       · ipureintro; exact ⟨hciK, hm0, hr0, rfl, rfl, rfl⟩
       -- (D67 step 2c) the client's half of the committed hook keys to the protocol, its law back

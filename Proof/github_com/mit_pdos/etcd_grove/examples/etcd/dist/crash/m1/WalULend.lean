@@ -44,17 +44,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (copy of the facade's `walHistLendS.law`, with the hSC lead's revisions of 2026-12-11: the unlent evidence `U`,
 `lentR` indexed by the lent WAL; option (b), ledger W45 Addendum 11: the close takes the durability's exclusive kit,
 the deposit, which the store keeps, and `lentR` names its durability `νk`) **The created WAL's empty history, lent at
-the durability's allocation**. -/
+the durability's allocation**. (WAL lead 17, 2026-12-13; ledger "W02's `hWh`: P1 fails …", A) The give also
+returns the store's persistent records `Bk γw γf νk` at the data store's floor `γf` the lend names (the realization's:
+`freshRecU`, W33's slots set once). -/
 abbrev walHistLendW.law (lend : GName → WalH GF → IProp GF) (U : GName → IProp GF)
-    (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γ : SrvRaft) (id : w64) (Nw : Namespace) : Prop :=
-  ∀ (γw : GName) (h : WalH GF) (E : CoPset), ↑Nw ⊆ E →
+    (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (Bk : GName → GName → WalNamesK GF → IProp GF)
+    (γ : SrvRaft) (id : w64) (Nw : Namespace) : Prop :=
+  ∀ (γw : GName) (h : WalH GF) (γf : GName) (E : CoPset), ↑Nw ⊆ E →
     letI := srvStor (GF := GF) γ;
     ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ U γw -∗ lend γw h ={E, E \ ↑Nw}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ▷ walHistH h [] true ∗
       -- (ruling (C), WAL lead 6) the store's half of the abstract state, for raft's handed allocation
       walAbsU (GF := GF) γw (1 : Qp).half (.made h.md [] 0) ∗
       ∀ νk : WalNamesK GF, token (GF := GF) νk.tk -∗ token (GF := GF) νk.ν.stop -∗ rnWalViewKF νk rnViewK0 true
-        ={E \ ↑Nw, E}=∗ lentR γw h νk
+        ={E \ ↑Nw, E}=∗ lentR γw h νk ∗ □ Bk γw γf νk
 
 /-- **The lend** (`bootstrap.go:677-681`; I-R, I-W): the store's invariant at the lent WAL's area, open (its crashed arm
 refuted by `notCrashed`, its lent arm by the unlent evidence `γk`), is at the open representation of a WAL with the
@@ -62,9 +65,10 @@ lend's incarnation, history authority and metadata (the handed bit's agreement w
 lend's (`walHistH_congr`); at the close the store moves to its lent state (`storeLent`) with the deposit
 (`storeKitU`: the durability's exclusive kit, ledger W45 Addendum 11), the lend record discarded at the kit's names,
 and its not-lent token `γn` goes out with the closing, in `walLentR` with a copy of the record. -/
-theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) :
-    walHistLendW.law (walHistLendU (GF := GF) ℓ) (walUnlentU (GF := GF)) (walLentR (GF := GF) ℓ) γ id walStoreUN := by
-  intro γw h E hE
+theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) (γsd : GName) :
+    walHistLendW.law (walHistLendU (GF := GF) ℓ) (walUnlentU (GF := GF)) (walLentR (GF := GF) ℓ)
+      (fun γw γf νk => freshRecU (GF := GF) γw γsd γf νk) γ id walStoreUN := by
+  intro γw h γf E hE
   letI := srvStor (GF := GF) γ
   iintro Hnc Hun Hl
   iunfold walHistLendU at Hl
@@ -127,6 +131,9 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) :
   icases Hun with ⟨%v, Hun⟩
   imod dghostVar_update (depNamesU νk) (auxUOf γw).2.1 v $$ Hun with Hun
   imod dghostVar_persist (auxUOf γw).2.1 1 _ $$ Hun with #Hrec
+  -- (WAL lead 17) W33's slots, filled once at the deposit and the floor `γf`; the lent store keeps the crash token
+  icases Hct with ⟨Hct, Hslots⟩
+  imod (w33SlotsU_fresh γw γsd γf νk) $$ Hslots with #Hfr
   imod Hclose $$ [Hp Hcl Hct Hs Hhs Htk Hst Hvw] with -
   · inext; ileft; iunfold storeBody; iright
     isplitr [Htk Hst Hvw]
@@ -144,6 +151,7 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) :
       iframe Htk Hst Hv Hok
       iexact Hrec
   imodintro
+  iframe Hfr
   iunfold walLentR
   iframe Hn Hsi Hkp Hrec Hla
   iunfold handQ
@@ -204,7 +212,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   obtain ⟨htk, hst, hvw, -⟩ := hnm
   subst htk hst hvw
   iunfold storeLent at Hl
-  icases Hl with ⟨%i, %x, %h0, -, #Hcl, ⟨Hct, -⟩, -, Hhs, %hl⟩
+  icases Hl with ⟨%i, %x, %h0, -, #Hcl, Hct, -, Hhs, %hl⟩
   iunfold handQ at Hq
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhs Hq with %he
   simp only [Option.some.injEq, Prod.mk.injEq] at he

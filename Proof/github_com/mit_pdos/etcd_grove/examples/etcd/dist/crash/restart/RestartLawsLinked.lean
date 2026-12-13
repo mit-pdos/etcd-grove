@@ -45,7 +45,7 @@ theorem restart_catch_laws (a : Inputs) :
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI := srvStor (GF := etcdDistGF) c.γ
   exact ⟨split_holds _, made_holds _ _ _, raftView_holds _ _ _, restart_saveRaise c d bl i L cfg a,
-    restart_snap c d bl i L cfg, restart_saveSnap c d bl i L cfg a, restart_sync c d bl i L cfg,
+    restart_snap c d bl i L cfg a, restart_saveSnap c d bl i L cfg a, restart_sync c d bl i L cfg,
     restart_close c d bl i L cfg, restart_reopen c d bl i L cfg⟩
 
 end X04

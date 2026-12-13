@@ -69,7 +69,7 @@ theorem walU_lentImgK0_of_lent (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γw : 
   simp only [WalU.depNamesU, Prod.mk.injEq] at hrec
   obtain ⟨rfl, rfl, -, -⟩ := hrec
   iunfold WalU.storeLent at Hl
-  icases Hl with ⟨%i, %x, %h0, -, -, ⟨Hct, -⟩, -, -, -⟩
+  icases Hl with ⟨%i, %x, %h0, -, -, Hct, -, -, -⟩
   imod Hclose $$ [Hpre] with -
   · inext; iright; iframe Hcr Hpre
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) h.R $$ []

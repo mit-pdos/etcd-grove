@@ -19,12 +19,12 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 frame F can mention the whole raw history and the handle. Sync preserves both.
 When all normalized reads are synced, Close can recover the physical bound
 at the full raw length. The snapshot suffix and closed families come from C. -/
-def catchUpPinned (C : CatchUpWI GF) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
+def catchUpPinned (C : CatchUpWI GF) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName)
     (F : GName → WalH GF → WalHist → RaftState → StorContents → IProp GF) : CatchUpWI GF :=
   { C with WOw := fun γw wl w S σ =>
       iprop(∃ (h : WalH GF) (γs : GName) (H : WalHist) (n : Nat),
         ⌜wl = h.w ∧ w = walAbsOfHist h.md H n⌝ ∗
-        storeInvR h.toWalA γw cl nid sd ∗ histGsR γw γs ∗
+        storeInvR h.toWalA γw cl nid sd sloc ∗ histGsR γw γs ∗
         walHistInvK h γs (walAbsPartK γw h.md) ∗ walHistShLbK γs H ∗
         storage.walOpen h 1 ∗ (letI := h.W; WalFs.walLenLb h.w h.dir h.γ.inc H.length) ∗
         ghostVar (WalU.auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
@@ -37,10 +37,10 @@ even if some raw operations wrote no record. -/
 theorem sync_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (C : CatchUpWI GF) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
     (F : GName → WalH GF → WalHist → RaftState → StorContents → IProp GF) :
-    cu.sync.law (catchUpStore (catchUpPinned C cl nid sd F) cl nid) := by
+    cu.sync.law (catchUpStore (catchUpPinned C cl nid sd sloc F) cl nid) := by
   intro γw wl w S σ
   simp only [catchUpStore, catchUpPinned]
-  iintro %Φ ⟨#Hpkg, %a, %sd', %Hs, #Hsi, #Hsr, Hp, Hcode, -⟩ HΦ
+  iintro %Φ ⟨#Hpkg, %a, %sd', %sloc', %Hs, #Hsi, #Hsr, Hp, Hcode, -⟩ HΦ
   icases Hcode with ⟨%h, %γs, %H, %n, %he, #Hinv, #Hgs, #Hown, #Hlb, Hw, #Hn, Hpin, Ha, HF, -⟩
   obtain ⟨rfl, rfl⟩ := he
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat
@@ -53,7 +53,7 @@ theorem sync_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · ipureintro; exact herr
   iexists (walAbsOfHist h.md H H.length)
   isplitl
-  · iexists a, sd', Hs
+  · iexists a, sd', sloc', Hs
     iframe Hsi Hsr Hp
     isplitl
     · iexists h, γs, H, H.length
