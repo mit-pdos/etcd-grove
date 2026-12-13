@@ -108,7 +108,7 @@ theorem leaseEndedK_au (γk : KVNames) (id : w64) (h : γk.au = true) :
 /-- (#90 keepAliveOnce) **What `revokedK_of_logRevoked` gives ends the lease.** -/
 theorem leaseEndedK_of_au_or_revoked (γk : KVNames) (id : w64) :
     (⌜γk.au = true⌝ ∨ revokedK (GF := GF) γk id) ⊢ leaseEndedK γk id := by
-  iintro [%h | #Hr]
+  iintro (%h | #Hr)
   · iapply leaseEndedK_au γk id h
   · iapply leaseEndedK_of_revoked γk id
     iexact Hr
