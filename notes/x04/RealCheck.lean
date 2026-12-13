@@ -170,12 +170,13 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
       ∀ cfg, (realR d π bl c i).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FW L) cfg) :
     newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i := by
-  -- (W02 on `DataBorn` / `FDB`): `td` (`touchData_holdsB`), `rm` (`removeBackendDurably_holdsB` over `snapUB` and
+  -- (W02 on `DataBorn` / `FDB`): `td` (`touchData_holdsB`), `tm` (`touchMember_holdsB`), `rm` (`removeBackendDurably_holdsB` over `snapUB` and
   -- `etcdFsNoErr`), `snapIs` (`snapIs_holdsB`), `fin` (`dataBorn.finalize_wp`), `close` (`dataBorn.backendClose_wp`),
   -- and D59 at the pinned floor (`X04.dataHandoverPin`, W45 Addendum 7) are all discharged via `X04.fresh_linked_fdb`.
   -- Remaining named inputs: hWE/hRA (osmodel-int), hAdv (link-holes-adv), hCert (`bootCert.law` at `FDB`, T3-open),
-  -- hOpsOpen (`tm`, `sn`, `bb`, `rows` in `X04.BornOpsOpen`), hWh (W45, T1 lead 14/15), hSeam (`freshSeam.law`).
+  -- hOpsOpen (`sn`, `bb`, `rows`, `bh`, `oh` in `X04.BornOpsOpen`), hWh (W45, T1 lead 14/15), hSeam (`freshSeam.law`).
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)
+    (fun _ _ _ _ => rfl)
     Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to

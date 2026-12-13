@@ -101,7 +101,7 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
-  intro γ id h x γw γd γc γt γa γh γp γcl γs hcl hid
+  intro γ id h x γw γd γc γt γa γh γp γcl γs sd hcl hid
   subst hid
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   iintro #Hmi #Hcell Hth Hts #H0 Hl
@@ -223,7 +223,7 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
     (WalU.walUnlentU (GF := etcdDistGF)) (hUT := fun γ => by unfold WalU.walUnlentU; infer_instance)
     (WalU.walLentR (memberWalLoc (memberNameD d i))) γ (memberIdD d i) WalU.walStoreUN
     (WalU.walU_histLend (memberWalLoc (memberNameD d i)) γ (memberIdD d i)) raftLendN_walStoreUN
-    γB γK γw h x (fun _ => iprop(True)) $$ Hinv HB Hl
+    γB γK γw h x sd $$ Hinv HB Hl
 
 /-- **`codeR_lend.law` at the boot-only realization of the member's parts** (E9; I-R, I-W; `bootstrap.go:677-681`), at
 the generation `L` the heap is at (`hG := ⟨G, atCtx L⟩`), at the deployment's local context (as `crashU`/`crashR`). See the module's docstring. -/
