@@ -1868,14 +1868,14 @@ rules out the stop's taken state), and the durability invariant; `run` gives it 
 `raftNode.stop` (`rnStopBag`). (wal-link L3) With the apply thread's reader token of the storage's lock
 (`walStorRd`, `NewStorage`'s second), which its `SaveSnap` and `Release` take, and the storage's contract
 (`isRaftNode`'s, which the apply thread's snapshot path does not otherwise hold). -/
-def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp) : IProp GF :=
+def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp)
+    (Own : w64 → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ st : GoInterface, rnStorageAddr r ↦□ st ∗ storage.walOpen γ.wal.h q ∗
     token γ.wal.app ∗ rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗ walStorRd st γ.wal.h ∗
     isWalStorage st γ.wal.h γ.ss ∗
-    -- (d6 (3b) step 2, 2026-12-07: until then the T6 placeholder `γ.walK.sd = fun _ => True`) the own
-    -- snapshot's hook: the server's evidence `γ.sdo j` gives the snapshot directory's durability `walK.sd j`;
-    -- the evidence itself still trivial (`γ.sdo = fun _ => True`) until (3b)'s step 5 deposits it
-    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝ ∗
+    -- The synced local snapshot at the mode's index supplies the node's
+    -- own evidence. The apply thread converts it to WAL durability.
+    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = Own⌝ ∗
     -- (I-W; v6 §2.2 step 2 phase 2) the durability's boot-bit guard, which the apply thread's own `SaveSnap` takes
     -- (`rnDurK_ownSnap.law`)
     □ γ.walK.bc)

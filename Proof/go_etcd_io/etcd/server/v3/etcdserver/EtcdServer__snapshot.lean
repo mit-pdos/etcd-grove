@@ -121,7 +121,7 @@ theorem EtcdServer.snapshot.wp_proof
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt rt k0 Hloop Hci Hrel
+  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
   all_goals (
@@ -343,7 +343,7 @@ theorem EtcdServer.snapshot.wp_proof
     obtain ⟨tc, Hmeta⟩ := Hmeta
     ihave #Hrms' := Hrms
     iunfold srvRmSup at Hrms'
-    imod Hrms' $$ [] HRt with ⟨HRt, #Hrmf⟩
+    imod Hrms' $$ [] HRt with ⟨HRt, #HownAi, #Hrmf⟩
     · iunfold srvKVSyncedAt
       iexists B, Dc, ciEff γ st.k, tc
       isplitr
@@ -506,9 +506,9 @@ theorem EtcdServer.snapshot.wp_proof
       ihave #HsvW : snapshotValid γn.node.cl (SnapshotM.mk [] (memSnapMade ai at' c []).Metadata') $$ []
       · rw [Hγn]; iExactEq HsvS; rfl
       -- (P5) the snapshot directory's durability at the index (`WalNamesK.sd`), by `rnWalTokA`'s
-      -- own-snapshot hook (d6 (3b) step 2) at the server's evidence, trivial until (3b)'s step 5
+      -- own-snapshot hook at the exact index covered by the synced commit
       ihave #Hsdi : □ γn.walK.sd (memSnapMade ai at' c []).Metadata'.Index' $$ []
-      · iintro !>; iapply Hsdo; rw [Hsdo1]; dsimp only; itrivial
+      · iintro !>; iapply Hsdo; rw [Hsdo1]; iExactEq HownAi; rfl
       ihave HAU := rnDurK_ownSnap_law_holds γn.node γn.id γn.walK γn.wal.h (memSnapMade ai at' c []).Metadata'
         lw e al (by simpa [memSnapMade] using hpos') (by simpa [memSnapMade] using He)
         (by simpa [memSnapMade] using Het) (by have h1 := Hfv.1; have h2 := Hfv.2.2.2.2.1; omega)
@@ -537,7 +537,7 @@ theorem EtcdServer.snapshot.wp_proof
         · exact h
         · exact absurd (Hrel.1 γn.ss) h
       subst hrerr
-      ihave Hwt : rnWalTokA γn (srvRAddr s) q $$ [Hwo Hwap Hrdw]
+      ihave Hwt : rnWalTokA γn (srvRAddr s) q Own $$ [Hwo Hwap Hrdw]
       · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hbc; ipureintro; exact Hsdo1
       (try wp_auto)
       wp_apply hGI pm DFrac.discard (memSnapMade ai at' c []).Metadata' $$ [] as -
