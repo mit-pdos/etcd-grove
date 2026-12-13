@@ -33,7 +33,8 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
       walAbsU γw (1 : Qp).half (walAbsOfHist h.md Hl n) -∗
       (∀ (H : WalHist) (m : Nat),
         ⌜Hl <+: H ∧ walNz Hl = walNz H ∧ walRestOkR Hs0 h.md H m (walAbsOfHist h.md H m)⌝ -∗
-        keepTie cl S H m -∗ keepTie cl S (H ++ [o]) m ∗
+        keepTie cl S H m -∗ storeCertR cl sd (walAbsOfHist h.md H m) -∗
+        keepTie cl S (H ++ [o]) m ∗ storeCertR cl sd (walAbsOfHist h.md (H ++ [o]) m) ∗
         ⌜walRestOkR Hs0 h.md (H ++ [o]) m (walAbsOfHist h.md (H ++ [o]) m)⌝ ∗ Q H) -∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ H : WalHist, walHistH h H true }> @ WalFs.walAuMask, ∅
@@ -69,7 +70,7 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
   rotate_left
   · iexfalso; iapply allocPendR_allocatedR γw _ $$ Hpend Ha
   iunfold walRepRS at Hrep
-  icases Hrep with (⟨%σ, %dr, %hbad, -⟩ | %hp)
+  icases Hrep with (⟨%σ, %dr, %hbad, -⟩ | ⟨%hp, #Hcert⟩)
   · simp at hbad
   have hmd := hp.2 h.γ.inc h.γh h.md rfl
   iunfold storePreR at Hpre
@@ -104,7 +105,7 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
       iframe Hprev
       isplitl [Hct Hs]
       · iunfold storeCoreTR; iframe Hct Hs Hsr Hgs
-        iunfold walRepRS; iright; ipureintro; exact hp
+        iunfold walRepRS; iright; iframe Hcert; ipureintro; exact hp
       iunfold storeRaftRL; ileft; iframe HS
       iunfold storePreR; iframe Hp Hsh Ht
       ipureintro; rw [← hmd]; exact hok
@@ -121,7 +122,8 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
     have hlen := congrArg List.length hreads
     rw [Robust.walReadsOf_length, Robust.walReadsOf_length] at hlen
     have hnz := List.IsPrefix.eq_of_length (Robust.walNz_prefix hpre) hlen
-    icases Hstep $$ %H %m [] Ht with ⟨#Ht', %hok', HQ⟩
+    isimp only [← hmd] at Hcert
+    icases Hstep $$ %H %m [] Ht Hcert with ⟨#Ht', #Hcert', %hok', HQ⟩
     · ipureintro; exact ⟨hpre, hnz, hok⟩
     imod walHistShK_update_halves γs H (H ++ [o]) (List.prefix_append _ _) $$ Hsh Hsh2 with ⟨Hsh, Hsh2⟩
     imod ghostVar_update_halves (WalAbs.made h.md (walReadsOf (H ++ [o])) c) γw _ _
@@ -138,7 +140,9 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
       iframe Hprev
       isplitl [Hct Hs]
       · iunfold storeCoreTR; iframe Hct Hs Hsr Hgs
-        iunfold walRepRS; iright; ipureintro; exact hp
+        iunfold walRepRS; iright; isplitr
+        · ipureintro; exact hp
+        rw [← hmd]; iexact Hcert'
       iunfold storeRaftRL; ileft; iframe HS
       iunfold storePreR; iframe Hp Hsh Ht'
       ipureintro; rw [← hmd]; exact hok'
@@ -164,7 +168,7 @@ theorem c12_read_eq {Hl H : WalHist} {σ : StorContents} (hnz : walNz Hl = walNz
   rw [← Robust.walLastHS_walNz, ← hnz, Robust.walLastHS_walNz]
   exact hd md al (List.mem_filter.1 hmem).1
 
-/-- I-CU. The raise callback for storeR_appendAU. The boot image justifies
+/-- I-CU. The keepTie part of the raise callback for storeR_appendAU. The boot image justifies
 the new end's commit bound. The old prefixes stay at their existing mark. -/
 theorem c12_raise (cl : Cluster) (S : RaftState) (md : Robust.WalMeta) (Hs0 Hl : WalHist)
     (σ : StorContents) (st : HardStateM) (hr : walRead Hl = some σ) (hd : walNoDangling Hl)
