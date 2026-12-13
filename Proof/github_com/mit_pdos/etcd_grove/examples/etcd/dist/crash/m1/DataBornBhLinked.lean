@@ -571,7 +571,7 @@ private theorem bornOpenGlueHard
   icases Hin with ⟨#Hs, Hv, Hpc, Htok, Hlc, Hcap, #Htie, #HstG, Hau⟩
   ihave #Hs' := Hs
   iunfold dataStoreB at Hs'
-  icases Hs' with ⟨#Hinv, -, #Hhand⟩
+  icases Hs' with ⟨#Hinv, -, #Hhand, -⟩
   imod inv_acc (dataBN_sub_openMaskB path) $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with (Hrep | ⟨#Hcr, -⟩)
   rotate_left
@@ -911,7 +911,7 @@ theorem walU_backendHard_FDB
   icases (osCallPerm_halves (callKey R c.dd) q).1 $$ Hq with ⟨Hq, -⟩
   ihave #Hs' := Hs
   iunfold dataStoreB at Hs'
-  icases Hs' with ⟨-, ⟨-, %hfs, %hfit⟩, #Hh⟩
+  icases Hs' with ⟨-, ⟨-, %hfs, %hfit⟩, #Hh, -⟩
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
   iunfold restHB at Hrest
