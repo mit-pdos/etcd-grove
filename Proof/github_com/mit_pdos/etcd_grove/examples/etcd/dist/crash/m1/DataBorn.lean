@@ -467,11 +467,14 @@ theorem recRowB_release (γrc γf : GName) (WLb : Nat → IProp GF) (d d' : DA) 
 /-- (β) **A running backend's handles at `(γt, i0, r)`** (the run registry `g.γK`'s): its commit invariant at the token
 `γt`, the file `i0`, the payload's provenance `r` (`cmtInvKc` at `kbStageB c γf γs r` and, Data/K1 P3, the certificate
 `kbStageIC c γs`). (Ledger 303b2db0e62) The snapshot directory's handles are the generation's (`dirHB`), not the
-backend's. -/
+backend's. (Ledger "rmOpt's store side", data-r5 lead 7; I-S) Its sync output is the cap's receipt at the synced data
+(`kbSyncI`: a sync raises the payload's cap `x.2.2.2` to the synced data's stored index), what the snapshot's floor raise
+reads (`srvKVSyncedAt_cap`, `bornRunCode_rmSup`). -/
 def runHB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName),
-    cmtInvKc γb P W Pk x.2.1 (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs) Out gic gout x.1)
+  iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (gic gout : GName),
+    cmtInvKc γb P W Pk x.2.1 (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
+      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1)
 
 instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) :
     Persistent (runHB c L γf γs x) := by
@@ -1432,7 +1435,7 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     iframe HrI HrO HrK HrS
   imodintro
   iunfold runHB at Hrun
-  icases Hrun with ⟨%γb, %P, %W, %Pk, %Out, %gic, %gout, #Hci⟩
+  icases Hrun with ⟨%γb, %P, %W, %Pk, %gic, %gout, #Hci⟩
   iunfold dirHB at Hdir
   icases Hdir with ⟨#Hsdi, -⟩
   ihave Hkeep : snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
@@ -1453,7 +1456,8 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iframe Hid
   isplitr; · ipureintro; exact ⟨hpr.1, hpr.2.1⟩
   isplitl [Hcd Htd Hcm Hsc Hdbn Htok Hc1 Hc2 Hkeep Hlend Hroot]
-  · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, kbStageIC c g.γb, Out, gic, gout, γt
+  · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, kbStageIC c g.γb,
+      (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D))), gic, gout, γt
     iframe H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hc1 Hci Htok Hc2 Hkeep Hlend Hroot
     isplitr; · ipureintro; exact hf
     iintro !> %Dl %Dn HK
