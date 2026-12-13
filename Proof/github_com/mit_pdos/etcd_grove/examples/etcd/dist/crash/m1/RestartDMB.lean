@@ -14,9 +14,10 @@ context, `Robust.atCtxD L`, so the restart walk's seam takes the mode per genera
   are not read: the born store pins its running backend by inode, so the ticket is monotone, `restartDMB_tkMono`).
 * `RD`: nothing (the born body's `run` arm holds the data root itself; no separate stop-image directory row).
 * `Mem L γd γf s γr nid c0`: the raft node's snapshot location for the member is the store's snapshot directory.
-* `Rm L γd γf`: (ledger 303b2db0e62, coordinator ruling 2 option (i), on 97b96341d27) the live removal law
-  `rmLiveB γf (WLb L γf)` (the floor and the WAL's bound), which the generation's snapshot directory's invariant is at
-  (`dirHB`), every arm's removal row: `rmOpt` gives it below the applied index without a per-index release witness.
+* `Rm L γd γf`: (ledger 303b2db0e62, coordinator ruling 2 option (i), on 97b96341d27; ledger d5730d0312c) the
+  generation's removal facts `rmTB γf (WLb L γf)`: the live removal law (the floor and the WAL's bound), which `rmOpt`
+  gives below the applied index without a per-index release witness, or a live install's take; the generation's
+  snapshot directory's invariant is at them (`dirHB`).
 
 The live SD evidence (`restartDMB_sd`): `Qd` gives the record certificate `SDK (srvSnapSd γsd γf)` at the open data's
 stored index, by the floor (`srvSnapSd`'s second disjunct).
@@ -69,14 +70,14 @@ def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) : RestartDM GF where
   Qd γd γf i Dn := iprop(bornRunCode c img eqD L γd γf (WLb L γf) i ∗ monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
-    snapDirInvH (hG := ⟨G, Robust.atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) (rmLiveB γf (WLb L γf)))
+    snapDirInvH (hG := ⟨G, Robust.atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
   RD _ _ := iprop(True)
   Tk γd γf i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) i
   -- (integrator r4, member-start's (a) change 1) the ticket at the server and raft's restart commit: the born
   -- store's run code does not read them, so it is `Tk`'s row at every `(s, c0)`
   TkS γd γf _ _ i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) i
   Mem _ _ _ γr nid _ := γr.raft.raft.snapLoc nid = some c.γsd
-  Rm _ γf k := rmLiveB γf (WLb L γf) k
+  Rm _ γf k := rmTB γf (WLb L γf) k
 
 /-- (I-S) **The live SD evidence**: the open data's stored index is certified (`srvSnapSd`'s floor disjunct). -/
 theorem restartDMB_sd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)

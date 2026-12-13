@@ -304,11 +304,13 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iapply BigSepM.bigSepM_impl $$ H
     iintro !> %k %v %_ H
     iapply ghostMapElem_persist $$ H) $$ Hrcs with #Hrcs
+  -- (ledger d5730d0312c; I-S) the generation's taken-index map, empty
+  imod ghost_map_alloc (GF := GF) (∅ : GMap w64 Unit) with ⟨%γT, HγT, -⟩
   -- (G5 shape (B), step 2) the boot pin of the at-rest WAL, its name carried by `γf`
   imod walBootPin_alloc (GF := GF) w with ⟨%γB, #HB⟩
   obtain ⟨f0, hf0⟩ : ∃ f0 : Nat, ∀ D, d.db = some D → f0 = uint.nat (metaIdx D) :=
     ⟨(d.db.map fun D => uint.nat (metaIdx D)).getD 0, fun D h => by simp [h]⟩
-  imod mono_nat_own_alloc_strong (GF := GF) (gnAtB ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS⟩) f0
+  imod mono_nat_own_alloc_strong (GF := GF) (gnAtB ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩) f0
     (gnAtB_infinite _) with ⟨%γf, %hg, Hauth, #Hlb⟩
   -- (audit finding 2, ledger 7af8890ff93) the pin exists at `γf` now: the inherited provenance's `WLb γf`
   have hrc := gnAtB_rcAtF hg
@@ -329,13 +331,13 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   ihave HO := dataReg_emptyB γO (recHB c L γf γb) $$ HO
   ihave HK := dataReg_emptyB γK (runHB c L γf γb) $$ HK
   ihave HS := dataReg_emptyB γS (dirHB c img L γf (WLb γf)) $$ HS
-  imod inv_alloc dataHNB E (dataHBB c img L γf (WLb γf) ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS⟩) $$ [HI HO HK HS] with #Hreg
+  imod inv_alloc dataHNB E (dataHBB c img L γf (WLb γf) ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩) $$ [HI HO HK HS] with #Hreg
   · inext
     iunfold dataHBB
     iframe HI HO HK HS
   ihave Hpay := bornPay_alloc c L γf d Cl f0 hf0 hImg $$ Hcl Hc0 Hauth
-  imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS⟩ γd γf (WLb γf) ∨
-      (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token γt)) $$ [Hd Hv1 Hc Hpay Hbit Hpf Hrc] with #Hinv
+  imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩ γd γf (WLb γf) ∨
+      (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token γt)) $$ [Hd Hv1 Hc Hpay Hbit Hpf Hrc HγT] with #Hinv
   · inext
     ileft
     iunfold dataRepB
@@ -360,6 +362,12 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
             ghostMapElem (GF := GF) γrc k DFrac.discard v) e) $$ Hrcs
       iintro !> %k %hk
       ileft; ipureintro; exact (rcOfSnaps_lookup d.snaps k).1 hk
+    isplitl [HγT]
+    · iunfold takeRowB
+      iexists (∅ : GMap w64 Unit)
+      iframe HγT
+      iintro !> %k %hk
+      exact absurd (GMap.lookup_empty k) hk
     iexists n0
     -- (P1) the stage's two halves: the representation's and, at rest, the arm's
     have hsp := ((monoNatAuthOwn_fractional (GF := GF) γb n0).fractional (1 : Qp).half (1 : Qp).half)
@@ -374,14 +382,14 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iexists w
     iframe HBf
     ipureintro; exact hn0.2
-  ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS⟩ γd γf (WLb γf) $$ []
+  ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩ γd γf (WLb γf) $$ []
   · iunfold dataStoreB
     iframe Hinv
     isplitr; · ipureintro; exact ⟨hg, hfs, hdf⟩
     iunfold dataHandB
     iframe Hh Hreg
   imodintro
-  iexists γf, ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS⟩
+  iexists γf, ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩
   iframe HDS
   isplitr
   · iintro !> %j %hj
@@ -419,7 +427,7 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iexact Htok
   iframe Hpfo
   iunfold CodeDB
-  iexists ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS⟩
+  iexists ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT⟩
   iframe HDS Hv2
 
 /-- **The inherited provenance's `WLb` from the boot pin** ((b); ledger 7af8890ff93, audit finding 2; I-S, I-W):
