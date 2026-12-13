@@ -195,6 +195,30 @@ theorem fresh_linked [π : NetProtoGS]
   exact (bootCert_FDU_iff (memberDataNU c d bl i) (image c d bl)
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) L).2 (hCert L hl ht)
 
+/-- I-F, I-B, I-W. Use the advertised-URL proof and the two linked OS
+operations at the same member. The backend snapshot law and the guarded
+open certificate are the two remaining inputs to this constructor. -/
+theorem fresh_linked_ops [π : NetProtoGS]
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hMS : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      bootstrapBackendMetaSnap.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      let u := memberDataNU c d bl i
+      let im := image c d bl L
+      ∀ (γd : GName) (g : DataGU), gnAt g γd →
+        dataStoreInvU u im g γd ∗ dataCodePreUS u im g ⊢
+        (dataStoreInvU u im g γd ∗ dataCodePreUS u im g) ∗
+        □ ∀ lim : w64, openCertDefU (memberClD c d bl).γ.cl lim g) :
+    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
+  exact fresh_linked c d bl i a Hd Hcls hb he hfips hs
+    (fun L _ _ => config.ServerConfig.wp_advertiseMatchesCluster (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    hMS hCert (fun L hl _ => create c d bl i a L hl)
+
 end X04
 end member
 end Perennial.EtcdGrove.etcd_dist.Skel
