@@ -239,7 +239,7 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     iframe Hsn Hfl
     isplitr; · ipureintro; exact ⟨hpr.1, hpr.2, fun _ h => by cases h⟩
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
-    isimp only [runMemberRest, lendBB]
+    isimp only [runMemberRest, hpr.2, runDbB, runLendB, lendBB]
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hroot
     isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, fun h => hn1 h hpre⟩
     iframe Hfr

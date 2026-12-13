@@ -51,7 +51,7 @@ install, read the image registry at the install's pin instead. -/
 private theorem recv_evidence (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (hg : gnAtB g γf)
-    (n : Nat) (d : DA) (ph : BornPh) (j : w64) :
+    (n : Nat) (d : DA) (ph : BornPh) (j : w64) (hmiss : d.snaps !! uint.nat j = none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ dataHandB c img L γf WLb g -∗
       snapDirInvB (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
@@ -68,7 +68,7 @@ private theorem recv_evidence (c : DataNU) (img : GooseLocalGS GF → w64 → ba
     iframe Hnc Hrow Hb
     ileft; iexists V; iframe Hi Hp
   icases recv_taken L g γf WLb ph.inst hg j $$ Hrow Hrm with ⟨Hrow, (%hx | #Hl)⟩
-  · icases recv_body_lent c eqD L γf g WLb n d ph j hx $$ Hb with ⟨Hb, %V, #Hp⟩
+  · icases recv_body_lent c eqD L γf g WLb n d ph j hx hmiss $$ Hb with ⟨Hb, %V, #Hp⟩
     imod recv_pin_read c img L γf WLb g j V $$ Hhand Hp Hlc with #Hi
     imodintro
     iframe Hnc Hrow Hb
@@ -78,8 +78,9 @@ private theorem recv_evidence (c : DataNU) (img : GooseLocalGS GF → w64 → ba
   iright; iexact Hl
 
 /-- I-S. A saved index yields the WAL hook at the same data generation.
-In the presence of a live image we update both halves of the data state
-and issue its receipt. A release already certifies the index by the floor. -/
+An existing entry already supports the receipt. Keep its data intact even
+if another image is saved at the same index during a live rename. Only
+a new entry requires a member update. A release suffices via the floor. -/
 theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (γ : SrvRaft) (RH WH RU FU : IProp GF)
@@ -100,15 +101,32 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   imod Hacc $$ Hnc with ⟨Hnc, >Hi, Hclose⟩
   iunfold dataRepB at Hi
   icases Hi with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrec, %n, Hn, Hpf, %ph, Hv, Hrow, Hb⟩
+  by_cases hj : d.snaps !! uint.nat j ≠ none
+  · imod recRowB_record g.γrc γf WLb d d j (gnAtB_rcAtF hg.1) (fun _ h => h) hj $$ Hrec
+      with ⟨Hrec, #Hrc⟩
+    imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb] with -
+    · inext
+      iunfold dataRepB
+      iexists d
+      iframe Hd Hl1 Hl2 Hpv Hrec
+      iexists n
+      iframe Hn Hpf
+      iexists ph
+      iframe Hv Hrow Hb
+    imodintro
+    iframe Hnc
+    iintro !>
+    iapply srvSnapSd_of_rec c.γsd γf j $$ [$Hrc $Hsv]
+  have hmiss : d.snaps !! uint.nat j = none := Classical.byContradiction hj
   imod recv_body_running c eqD L γf g WLb n d ph (img L) (rmTB γf WLb)
     $$ Hdir Hb Hnc with ⟨Hnc, Hb, %hr⟩
-  imod recv_evidence c img eqD L g γf WLb hg.1 n d ph j
+  imod recv_evidence c img eqD L g γf WLb hg.1 n d ph j hmiss
     $$ Hhand Hdir Hsv Hlc Hrow Hb Hnc with ⟨Hnc, Hrow, Hb, Hresult⟩
   icases Hresult with (⟨%V, #Hi, #Hp⟩ | #Hl)
   · isimp only [hImg] at Hi
     imod recv_member_record γ RH WH RU FU id γw γd γc γt γa c.γsd γf g hg.1 WLb k j V d
       _ recv_member_mask $$ Hmi Hav Hi Hsv Hd Hrec Hnc with ⟨Hnc, Hd, Hrec, -, #Hsd⟩
-    ihave Hb := recv_body_insert c eqD L γf g WLb n d ph hr j V $$ Hb Hsv Hp
+    ihave Hb := recv_body_insert c eqD L γf g WLb n d ph hr j V hmiss $$ Hb Hsv Hp
     imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb] with -
     · inext
       iunfold dataRepB
