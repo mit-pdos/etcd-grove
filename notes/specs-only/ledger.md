@@ -54202,3 +54202,21 @@ No new phase, ghost name, caller premise or trusted statement.
   generation's marks are raised (`raiseM`).
 - **Decision:** add; the owner (WAL lead 56's flag in `RestW`/keep) holds `walRestTornAt` and calls `walRestTornAt_crash`
   in `restTransfer`. Untrusted, premise side; counted open until the store consumes it.
+
+## 2026-12-13 — W02 `hBF` sender, stage 3: `PrvalsOk` gains the `active` clause (branch `wal-bf/2026-12-13`; WAL lead 67 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Defect:** `maybeSendSnapshot` sends a `MsgSnap` to a peer whose `pr.RecentActive` is set, but nothing ties the
+  flag to the peer's evidence (`peerEvidence`, recorded in `NGhost.pe` by stage 2), so `sentMsg_peer` (lead 46's plan,
+  #92 7677743476) has no producer.
+- **Spec (raft-internal):** `PrvalsOk s` gains per tracked peer `PrActOk s v p`: at a leader stepping as one
+  (`s.stepfn = stepFuncOf .leader`), `p.active = true → v = s.lead ∨ (s.gh.pe !! v).isSome` (guarded by `stepfn`
+  because `reset` clears `lead` at a leader that already stepped down, before it rewrites the progress). `ResetPr`
+  gains `p.active = false` (Go: the `Progress{}` literal); `PrKeptAt`'s kept arm gains `p'.active = p.active` (the
+  `Changer` copies the struct). The tracker write lemmas (`ownRaftPhysC_pr_upd(V)`) take the written key's clause;
+  `stepLeader`'s `MsgAppResp`/`MsgHeartbeatResp` writes read `raft.Step`'s `PeRec` (a new `stepLeader` premise);
+  CheckQuorum's `PrvalsClr` clears flags (free); `becomeLeader`'s own slot is `v = s.lead`.
+  `switchToConfig`'s per-value premise gains the clause; `initProgress`'s fresh peers (`RecentActive: true`) are the
+  ones `applyConfChange`'s callers must have recorded (its premise; producer: two distinct committed configurations,
+  codex-1's `physical_step_of_env`/`peerEvidence_insert`, static mode trivially): a follow-up entry fixes its form.
+- **Polarity:** untrusted (raft's internal invariant and specs). No axiom, trusted model or final statement; `tcb
+  --check` at the push (rows reaching `ownRaftPhys`' `Hprok` may move by the definition's body).
