@@ -52,13 +52,19 @@ theorem EtcdServer.waitAppliedIndex.wp_proof [ExtSemantics clockExt] [ClockSemOk
   · iPkgInit
   ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Herr
-  icases Hei with ⟨-, #Hev, -⟩
+  icases Hei with ⟨-, #Hev, #Hcells⟩
   ihave #NTW := EtcdGrove.errorsNewVars_mem
     (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutWaitAppliedIndex)
     (m := go!"etcdserver: request timed out, waiting for the applied index took too long")
     (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) $$ Hev
   ihave #LTW := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NTW
   ihave ⟨%eTW, #HeTW, #HaTW⟩ := errVarLeaf_get _ $$ LTW
+  ihave #VStop := EtcdGrove.errVarIn_of_cells (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped) (m := go!"etcdserver: server stopped")
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eStop $$ Hcells HeStop
+  ihave #VTW := EtcdGrove.errVarIn_of_cells (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutWaitAppliedIndex) (m := go!"etcdserver: request timed out, waiting for the applied index took too long")
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eTW $$ Hcells HeTW
   iunfold stopChan at Hstc
   icases Hstc with ⟨%γst, #Hstc⟩
   wp_auto_lc 2
@@ -115,7 +121,9 @@ theorem EtcdServer.waitAppliedIndex.wp_proof [ExtSemantics clockExt] [ClockSemOk
     iright
     isplitr
     · ipureintro; intro h; cases h
-    iexact HaStop
+    isplitr
+    · iexact HaStop
+    iexact VStop
   iapply BigAndL.bigAndL_cons.2
   isplit
   · -- the timeout: `ErrTimeoutWaitAppliedIndex`
@@ -133,7 +141,9 @@ theorem EtcdServer.waitAppliedIndex.wp_proof [ExtSemantics clockExt] [ClockSemOk
     iright
     isplitr
     · ipureintro; intro h; cases h
-    iexact HaTW
+    isplitr
+    · iexact HaTW
+    iexact VTW
   iapply BigAndL.bigAndL_nil.2
   itrivial
 

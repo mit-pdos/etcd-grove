@@ -93,7 +93,7 @@ private theorem ka_dn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames
     (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) (j : Nat) (q : KaReqM)
     (id ttl : w64) (hid : q.id = id) :
     v3rpc.kaStreamSpec s E γl γk γs tok Dn ∗ upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗
-      ((⌜ttl = W64 0⌝ ∗ v3rpc.leaseEndedK γk id) ∨
+      ((⌜ttl = W64 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ v3rpc.leaseEndedK γk id)) ∨
        (⌜0 < sint.Z ttl⌝ ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
         (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb id .write) ∗
         v3rpc.renewPromise γk q.oτ id ttl)) ⊢
@@ -269,7 +269,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     ihave %Hrn0 := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamed «$r0»
     iunfold v3rpc.renewAns at Hans
-    icases Hans with (⟨%He, Hchk, %Hpos, Hprm⟩ | ⟨%Hne, #Hae⟩)
+    icases Hans with (⟨%He, Hchk, %Hpos, Hprm⟩ | ⟨%Hne, #Hae, Hev⟩)
     · subst He
       wp_apply hIs (· = GoInterface.nil) (fun _ => False) GoInterface.nil (GoInterface.ok eNF)
         (fun tii h => by cases h; exact HNFl.1) (by intro ii tii h; cases h) $$ [] as %b ⟨%Hb, -, -⟩
@@ -297,6 +297,33 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     · cases rerr with
       | nil => exact absurd rfl Hne
       | ok ei =>
+        icases Hev with (Hev | #Hnl)
+        rotate_left
+        · -- (#90 keepAliveOnce) `errors.Is(err, ErrLeaseNotFound)` is `false` (`notLeaseNotFound`'s tree)
+          iunfold leasehttp.notLeaseNotFound at Hnl
+          ihave #Hnm := Hnl $$ %eNF HNF
+          iunfold errors.noMatchTree at Hnm
+          icases Hnm with ⟨%S, %M, #Htree, %HS, -⟩
+          have hpt : ptrTarget (GoInterface.ok eNF) := fun tii h => by cases h; exact HNFl.1
+          wp_apply hIs S M _ (GoInterface.ok eNF) hpt HS.2.1 $$ [] as %b ⟨-, -, %Hb⟩
+          · iframe #; ipureintro; exact HS.1
+          have hb : b = false := by
+            cases b
+            · rfl
+            · exfalso
+              obtain ⟨ii, hS, hii⟩ := Hb eNF rfl HNFl.1 Hne rfl
+              obtain ⟨hne, hM⟩ := HS.2.2 ii hS
+              rcases hii with h | h
+              · exact hne h
+              · exact hM h
+          subst hb
+          wp_auto
+          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e -
+          · iapply srvErrIs_of_applyErrIs _ Hne $$ Hae
+          (try wp_auto)
+          wp_for_post
+          iapply HΦ
+          iframe; iframe #
         ihave #HIsT := applyErrIs_tree _ $$ Hae
         ihave ⟨%S0, %M0, #Ht0, %HS0⟩ := HIsT $$ %(GoInterface.ok eNF)
         wp_apply hIs S0 M0 (GoInterface.ok ei) (GoInterface.ok eNF)
@@ -305,11 +332,20 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
         · iframe #; ipureintro; exact HS0.1
         cases b with
         | true =>
-          -- #90 keepAliveOnce SORRY (not-found): `errors.Is(err, ErrLeaseNotFound)`: the lease has ended for a
-          -- holder of its revoke right (`leaseEndedK`). Design (A), E #84 7640449379, `/shared/tmp/lease-notfound-q.md`:
-          -- a revocation consumes `revokeTokK` or carries `expiryEvK`; `LeaseRenew`'s not-found arms carry it.
-          ihave #Hend : v3rpc.leaseEndedK γk v.ID' $$ []
-          · sorry
+          -- (#90 keepAliveOnce) `errors.Is(err, ErrLeaseNotFound)`: for a request with a grant witness and
+          -- revocable leases, the lease has ended (auth on, or revoked: `renewAns`'s error arm), design (A),
+          -- E #84 7640449379, `/shared/tmp/lease-notfound-q.md`
+          ihave #Hend : iprop(□ (⌜q.oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ v3rpc.leaseEndedK γk v.ID')) $$ [Hev]
+          · by_cases h1 : q.oPg.isSome = true
+            · by_cases h2 : γk.lm = .revocable
+              · ihave #Hor := v3rpc.leaseEndedK_of_au_or_revoked γk v.ID' $$ [Hev]
+                · iapply Hev $$ %h1 %h2
+                iintro !> %_ %_
+                iexact Hor
+              · iintro !> %_ %h2'
+                exact absurd h2' h2
+            · iintro !> %h1' %_
+              exact absurd h1' h1
           ihave HDn : Dn Ld.length (v.ID', W64 0) $$ []
           · rw [Hlen]
             iapply (ka_dn s E γl γk γs _ Dn L.length q v.ID' (W64 0) Hqv)

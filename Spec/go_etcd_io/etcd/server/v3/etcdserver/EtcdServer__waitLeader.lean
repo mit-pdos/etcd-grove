@@ -6,6 +6,8 @@ lease-renew plan (`notes/lease-renew-plan.md`, 2026-11-01), vocabulary `LeaseRea
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.errors.Base
+public import Proof.errors.NewVarCell
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 
 @[expose] public section
@@ -57,7 +59,8 @@ abbrev EtcdServer.waitLeader.spec : Prop :=
           (urls : List GoString), m ↦□ v ∗ v.RaftAttributes'.PeerURLs' ↦*□ urls ∗
           -- (lease 7(b) Phase A, 2026-12-09) every peer URL plain (`http://` and a host:port, no path)
           ⌜∀ u ∈ urls, types.plainPeerURL u⌝) ∨
-      (⌜m = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
+      (⌜m = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+        errVarIn go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs err) }}
 
 end spec
 

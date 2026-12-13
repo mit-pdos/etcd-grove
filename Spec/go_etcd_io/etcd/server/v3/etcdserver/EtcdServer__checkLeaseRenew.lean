@@ -58,7 +58,8 @@ abbrev EtcdServer.checkLeaseRenew.spec : Prop :=
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"checkLeaseRenew"))
       (Val #(GoInterface.ok ctx))) (Val #id))
-  {{ (err : GoInterface), RET #err; E.RD ∗ levelTok lease.lessorLvl ∗ applyErrIs err ∗
+  {{ (err : GoInterface), RET #err; ⌜err ≠ GoInterface.nil → au = true⌝ ∗
+      E.RD ∗ levelTok lease.lessorLvl ∗ applyErrIs err ∗
       (∀ _ : err = GoInterface.nil, leaseCheckFrom (srvTLSId s) E tok n
         (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write)) }}
 

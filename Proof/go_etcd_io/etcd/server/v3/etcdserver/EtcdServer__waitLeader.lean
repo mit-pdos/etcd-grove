@@ -67,13 +67,19 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
   · iPkgInit
   ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Herr
-  icases Hei with ⟨-, #Hev, -⟩
+  icases Hei with ⟨-, #Hev, #Hcells⟩
   ihave #NNL := EtcdGrove.errorsNewVars_mem
     (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoLeader)
     (m := go!"etcdserver: no leader")
     (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) $$ Hev
   ihave #LNL := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NNL
   ihave ⟨%eNL, #HeNL, #HaNL⟩ := errVarLeaf_get _ $$ LNL
+  ihave #VStop := EtcdGrove.errVarIn_of_cells (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped) (m := go!"etcdserver: server stopped")
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eStop $$ Hcells HeStop
+  ihave #VNL := EtcdGrove.errVarIn_of_cells (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoLeader) (m := go!"etcdserver: no leader")
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eNL $$ Hcells HeNL
   iunfold stopChan at Hstc
   icases Hstc with ⟨%γst, #Hstc⟩
   ihave #Hctx' := Hctx
@@ -153,7 +159,9 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
       iright
       isplitr
       · ipureintro; exact ⟨rfl, fun h => by cases h⟩
-      iexact HaStop
+      isplitr
+      · iexact HaStop
+      iexact VStop
     iapply BigAndL.bigAndL_cons.2
     isplit
     · -- the context done: `ErrNoLeader`
@@ -171,7 +179,9 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
       iright
       isplitr
       · ipureintro; exact ⟨rfl, fun h => by cases h⟩
-      iexact HaNL
+      isplitr
+      · iexact HaNL
+      iexact VNL
     iapply BigAndL.bigAndL_nil.2
     itrivial
   · -- a leader
@@ -188,7 +198,9 @@ theorem EtcdServer.waitLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [Has
       iright
       isplitr
       · ipureintro; exact ⟨rfl, fun h => by cases h⟩
-      iexact HaNL
+      isplitr
+      · iexact HaNL
+      iexact VNL
     · iapply HΦ
       ileft
       isplitr

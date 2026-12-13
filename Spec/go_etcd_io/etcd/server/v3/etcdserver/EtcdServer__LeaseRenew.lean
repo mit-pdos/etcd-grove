@@ -10,6 +10,8 @@ public import Code.net.http
 public import Proof.context.LibKeys
 public import Proof.net.http.NetCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewErr
 
 @[expose] public section
 
@@ -91,7 +93,9 @@ abbrev EtcdServer.LeaseRenew.spec : Prop :=
           (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write) ∗ ⌜0 < sint.Z ttl⌝ ∗
           (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ∃ e : w64,
             validUntilUnderK ρ.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
+       (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+         ((⌜oPg.isSome⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ⌜ρ.kv.au = true⌝ ∨ revokedK ρ.kv id) ∨
+          leasehttp.notLeaseNotFound err))) }}
 
 end spec
 

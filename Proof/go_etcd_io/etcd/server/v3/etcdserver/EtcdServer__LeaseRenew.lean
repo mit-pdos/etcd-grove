@@ -99,7 +99,7 @@ private theorem noLeader_statusErrOk :
 set_option hygiene false in
 /-- A return of an error (`err ≠ nil`, `Herr : applyErrIs err`): the span's `End`, then the
 postcondition. -/
-local macro "renew_err" Herr:ident : tactic => `(tactic| (
+local macro "renew_err" Herr:ident Hn:ident : tactic => `(tactic| (
   (try wp_auto)
   (try wp_for_post)
   (try wp_apply Hcancel)
@@ -111,12 +111,14 @@ local macro "renew_err" Herr:ident : tactic => `(tactic| (
   iright
   isplitr
   · ipureintro; nofun
-  iexact $Herr))
+  isplitr
+  · iexact $Herr
+  first | (iright; iexact $Hn) | (ileft; iexact $Hn)))
 
 set_option hygiene false in
 /-- A return of the leader's block (`err ≠ nil`, `Herr : applyErrIs err`) at the join after it
 (`wp_join` at `if s.isLeader()`): the join's return disjunct. -/
-local macro "renew_ret" Herr:ident : tactic => `(tactic| (
+local macro "renew_ret" Herr:ident Hn:ident : tactic => `(tactic| (
   (try wp_auto)
   iright
   isplitr
@@ -127,7 +129,9 @@ local macro "renew_ret" Herr:ident : tactic => `(tactic| (
   iright
   isplitr
   · ipureintro; nofun
-  iexact $Herr))
+  isplitr
+  · iexact $Herr
+  first | (iright; iexact $Hn) | (ileft; iexact $Hn)))
 
 set_option hygiene false in
 /-- The switch on the done child's error `cerr` when it is `nil` or etcd's no-leader error
@@ -141,7 +145,7 @@ local macro "renew_switch_weak" : tactic => `(tactic| (
   cases b1 with
   | true =>
     (try wp_auto)
-    renew_err HeToE
+    renew_err HeToE NTo
   | false =>
     (try wp_auto)
     -- `case errorspkg.Is(err, context.Canceled): return -1, errors.ErrCanceled`
@@ -151,7 +155,7 @@ local macro "renew_switch_weak" : tactic => `(tactic| (
     cases b2 with
     | true =>
       (try wp_auto)
-      renew_err HeCanE
+      renew_err HeCanE NCan
     | false =>
       (try wp_auto)
       -- `default: s.Logger().Warn("Unexpected lease renew context error", zap.Error(err))`
@@ -168,7 +172,7 @@ local macro "renew_switch_weak" : tactic => `(tactic| (
       wp_apply hWarn w.lg $$ []
       · iframe #
       (try wp_auto)
-      renew_err HeCanE))
+      renew_err HeCanE NCan))
 
 set_option hygiene false in
 /-- The forwarding to the leader (from `cctx, cancel := context.WithTimeout(...)` on). -/
@@ -224,6 +228,15 @@ local macro "renew_forward" : tactic => `(tactic| (
     icases HsEV with ⟨-, -, -, #HECan, #HETo, -⟩
     ihave ⟨%eCan, #HeCan, #HeCanE⟩ := errVarLeaf_get _ $$ HECan
     ihave ⟨%eTo, #HeTo, #HeToE⟩ := errVarLeaf_get _ $$ HETo
+    -- (#90 keepAliveOnce) the two are `etcdserver/errors`' variables, not `ErrLeaseNotFound`
+    ihave #VCan := EtcdGrove.errVarIn_of_cells (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+      (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCanceled) (m := go!"etcdserver: request cancelled")
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eCan $$ Hcells HeCan
+    ihave #NCan := leasehttp.notLeaseNotFound_of_errVarIn _ hlE _ $$ CLNF VCan
+    ihave #VTo := EtcdGrove.errVarIn_of_cells (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+      (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout) (m := go!"etcdserver: request timed out")
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eTo $$ Hcells HeTo
+    ihave #NTo := leasehttp.notLeaseNotFound_of_errVarIn _ hlE _ $$ CLNF VTo
     ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
     · iPkgInit
     ihave #HsoL := noLeader_statusErrOk $$ Prt
@@ -245,7 +258,7 @@ local macro "renew_forward" : tactic => `(tactic| (
     cases b1 with
     | true =>
       (try wp_auto)
-      renew_err HeToE
+      renew_err HeToE NTo
     | false =>
       (try wp_auto)
       -- `case errorspkg.Is(err, context.Canceled): return -1, errors.ErrCanceled`
@@ -255,7 +268,7 @@ local macro "renew_forward" : tactic => `(tactic| (
       cases b2 with
       | true =>
         (try wp_auto)
-        renew_err HeCanE
+        renew_err HeCanE NCan
       | false =>
         -- the default case: `err` is one of the two
         iunfold _root_.Perennial.context.isCtxErr at HcE
@@ -271,19 +284,22 @@ local macro "renew_forward" : tactic => `(tactic| (
   wp_apply (hWl s E ρ γr cctx _) $$ [] as %ldr %lerr Hl
   · iframe #; try (iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx)
   (try wp_auto)
-  icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain⟩ | ⟨%Hln, #Hle⟩)
+  icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain⟩ | ⟨%Hln, #Hle, #Hlv⟩)
   rotate_left
   · obtain ⟨rfl, Hne⟩ := Hln
+    ihave #NLe := leasehttp.notLeaseNotFound_of_errVarIn _ hlE _ $$ CLNF Hlv
     rcases lerr with lei | _
-    · renew_err Hle
+    · renew_err Hle NLe
     · exact absurd rfl Hne
   subst Hln
   (try wp_auto)
   -- `if err := s.checkLeaseRenew(ctx, id); err != nil { return 0, err }`
-  wp_apply (hChk s E γl ctx1 _ tok ρ.kv.au id n m) $$ [HRD Htok] as %cerr ⟨HRD, Htok, #Hce, Hcok⟩
+  wp_apply (hChk s E γl ctx1 _ tok ρ.kv.au id n m) $$ [HRD Htok] as %cerr ⟨%Hcau, HRD, Htok, #Hce, Hcok⟩
   · iframe #; iframe HRD Htok; ipureintro; exact Hbound
   rcases cerr with cei | _
-  · renew_err Hce
+  · ihave #Hcev : iprop(⌜oPg.isSome⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ⌜ρ.kv.au = true⌝ ∨ revokedK ρ.kv id) $$ []
+    · iintro %_ %_; ileft; ipureintro; exact Hcau (by nofun)
+    renew_err Hce Hcev
   ihave #Hchk1 := Hcok $$ %rfl
   (try wp_auto)
   ihave %Hul := ownSlice_len $$ Hurls
@@ -386,7 +402,11 @@ local macro "renew_forward" : tactic => `(tactic| (
     | true =>
       (try wp_auto)
       wp_for_post
-      renew_err Hhe
+      -- #90 keepAliveOnce SORRY (forwarded 404): pending the R2 extension approved by E #84 7667650367
+      -- (`/shared/tmp/lease-fwd404.md`): the leader's `404` is its `ErrLeaseNotFound`, which `revokedK`
+      ihave #Hfw : iprop(⌜oPg.isSome⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ⌜ρ.kv.au = true⌝ ∨ revokedK ρ.kv id) $$ []
+      · sorry
+      renew_err Hhe Hfw
     | false =>
       (try wp_auto)
       wp_for_post
@@ -417,9 +437,10 @@ local macro "renew_wait" : tactic => `(tactic| (
   wp_apply (hWai s E ρ γr) as %werr Hw
   · iframe #
   rcases werr with wei | _
-  · icases Hw with (%Hwn | ⟨%Hwn, #Hwe⟩)
+  · icases Hw with (%Hwn | ⟨%Hwn, #Hwe, #Hwv⟩)
     · cases Hwn
-    renew_ret Hwe
+    ihave #NWa := leasehttp.notLeaseNotFound_of_errVarIn _ hlE _ $$ CLNF Hwv
+    renew_ret Hwe NWa
   iclear Hw
   (try wp_auto)))
 
@@ -427,10 +448,12 @@ set_option hygiene false in
 /-- The leader's tail: `checkLeaseRenew`, then the lessor's `Renew`; on `ErrNotPrimary`, the fall
 through to the forwarding (the join's first disjunct). -/
 local macro "renew_leader_tail" : tactic => `(tactic| (
-  wp_apply (hChk s E γl ctx1 _ tok ρ.kv.au id n m) $$ [HRD Htok] as %cerr ⟨HRD, Htok, #Hce, Hcok⟩
+  wp_apply (hChk s E γl ctx1 _ tok ρ.kv.au id n m) $$ [HRD Htok] as %cerr ⟨%Hcau, HRD, Htok, #Hce, Hcok⟩
   · iframe #; iframe HRD Htok; ipureintro; exact Hbound
   rcases cerr with cei | _
-  · renew_ret Hce
+  · ihave #Hcev : iprop(⌜oPg.isSome⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ⌜ρ.kv.au = true⌝ ∨ revokedK ρ.kv id) $$ []
+    · iintro %_ %_; ileft; ipureintro; exact Hcau (by nofun)
+    renew_ret Hce Hcev
   ihave #Hchk1 := Hcok $$ %rfl
   (try wp_auto)
   -- (lease timing S5 stage B, 2026-12-06) the fork's `leaseRenewAsPrimary(ctx, id)`, at the span's
@@ -449,7 +472,7 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
     first | (rw [leaseCtx_true]; done) | (rw [leaseCtx_true]; exact .rfl)) $$ Hlc
   icases Hlc with ⟨-, -, Hetok⟩
   (try wp_auto)
-  icases Hre with (⟨%Hrn, %Htpos, Hprm⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, -⟩)
+  icases Hre with (⟨%Hrn, %Htpos, Hprm⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, #Hnfev⟩)
   · subst Hrn
     (try wp_auto)
     iright
@@ -472,9 +495,13 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
     subst Hre
     first
       | (ihave %Hee := typedPointsto_agree_wand _ _ _ _ _ $$ He HNP
-         injection Hee with Hee; subst e; ihave #Hre' := HNPe)
+         injection Hee with Hee; subst e; ihave #Hre' := HNPe; ihave #Hn' := NLnp)
       | (ihave %Hee := typedPointsto_agree_wand _ _ _ _ _ $$ He HNF
-         injection Hee with Hee; subst e; ihave #Hre' := HNFe)
+         injection Hee with Hee; subst e; ihave #Hre' := HNFe
+         ihave #Hn' := (show iprop(⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+             ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id) ⊢
+           iprop(⌜oPg.isSome⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ⌜ρ.kv.au = true⌝ ∨ revokedK ρ.kv id) by
+             rw [hkv]) $$ Hnfev)
     (try wp_auto)
     -- `if !errorspkg.Is(err, lease.ErrNotPrimary) { return -1, err }`
     ihave #HT := applyErrIs_tree _ $$ Hre'
@@ -484,7 +511,7 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
     · iframe #; ipureintro; exact HS.1
     (try wp_auto)
     cases b with
-    | false => renew_ret Hre'
+    | false => renew_ret Hre' Hn'
     | true =>
       (try wp_auto)
       renew_fall)))
@@ -578,6 +605,29 @@ theorem EtcdServer.LeaseRenew.wp_proof
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave ⟨⟨%eNP, #HNP, #HNPe, %HNPl⟩, ⟨%eNF, #HNF, #HNFe, %HNFl⟩⟩ := renewErrs $$ Hlp
+  -- (#90 keepAliveOnce) what tells the errors `LeaseRenew` returns apart from `ErrLeaseNotFound`: the
+  -- lessor's cells, and `etcdserver/errors`' (`notLeaseNotFound_of_errVarIn`)
+  ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hlp
+  icases Hli with ⟨-, -, -, -, -, -, -, #CLNF, -, -, -, #CLNP⟩
+  ihave #VNP := EtcdGrove.errVarIn_of
+    (l := [(go_etcd_io.etcd.server.v3.lease.ErrNotPrimary, go!"not a primary lessor")])
+    (List.mem_singleton_self _) eNP $$ CLNP HNP
+  ihave #NLnp := leasehttp.notLeaseNotFound_of_errVarIn
+    [(go_etcd_io.etcd.server.v3.lease.ErrNotPrimary, go!"not a primary lessor")]
+    (fun p hp => by
+      rw [List.mem_singleton] at hp; subst hp
+      exact (by decide : go!"not a primary lessor" ≠ go!"lease not found")) _ $$ CLNF VNP
+  ihave #Herrp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Herrp
+  icases Hei with ⟨-, -, #Hcells⟩
+  have hlE : ∀ p ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs, p.2 ≠ go!"lease not found" := by
+    intro p hp heq
+    have h : go!"lease not found" ∉ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs.map Prod.snd := by
+      simp only [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs, List.map_cons, List.map_nil]; decide
+    apply h; rw [← heq]; exact List.mem_map_of_mem hp
   ihave #Hlr' := Hlr
   iunfold srvLessorRd at Hlr'
   icases Hlr' with ⟨%lp, #Hlf, #Hinv⟩
@@ -601,7 +651,9 @@ theorem EtcdServer.LeaseRenew.wp_proof
             (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write) ∗ ⌜0 < sint.Z ttl⌝ ∗
             (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ∃ e : w64,
               validUntilUnderK ρ.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨
-         (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err)))))
+         (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+           ((⌜oPg.isSome⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ⌜ρ.kv.au = true⌝ ∨ revokedK ρ.kv id) ∨
+            leasehttp.notLeaseNotFound err))))))
     with [«$res0» «$res1» s id ctx HRD Htok Hetok Hlgr Hrrd]
   · renew_fall
   · (try wp_auto)
@@ -615,7 +667,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
     cases b with
     | false =>
       (try wp_auto)
-      renew_ret HNPe
+      renew_ret HNPe NLnp
     | true =>
     (try wp_auto)
     -- `if s.FeatureEnabled(features.FastLeaseKeepAlive)`

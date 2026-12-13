@@ -128,6 +128,38 @@ theorem errVarApart_cells (g m : GoString) (l : List (GoString × GoString))
   ihave #HX := errVarCells_mem (GF := GF) hmem $$ Hl
   iapply errVarApart_of g X' m m' (fun h => hne _ hmem h.symm) $$ Hg HX
 
+/-- **`err` is the error of one of `l`'s variables** (persistent; lease-timing #90, session 45): an
+`errors.New` pointer whose message cell holds that variable's message. What a caller needs to tell
+an error a function returned from a variable of another package (`notLeaseNotFound_of_errVarIn`). -/
+def errVarIn (l : List (GoString × GoString)) (err : GoInterface) : IProp GF :=
+  iprop(∃ (X m : GoString) (x : Loc), ⌜(X, m) ∈ l ∧
+    err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x⌝ ∗
+    errStrCell x m)
+
+instance errVarIn_persistent (l : List (GoString × GoString)) (err : GoInterface) :
+    Persistent (errVarIn (GF := GF) l err) := by
+  unfold errVarIn; infer_instance
+
+/-- The error `X` holds, of `(X, m) ∈ l`, is one of `l`'s. -/
+theorem errVarIn_of {l : List (GoString × GoString)} {X m : GoString} (h : (X, m) ∈ l)
+    (e : GoInterfaceOk) :
+    errVarCell (GF := GF) X m ⊢ globalAddr X ↦□ GoInterface.ok e -∗ errVarIn l (GoInterface.ok e) := by
+  unfold errVarCell errVarIn
+  iintro ⟨%x, #Hx, #Hc⟩ #He
+  icombine He Hx gives %heq
+  iexists X, m, x
+  isplitr
+  · ipureintro; exact ⟨h, heq⟩
+  iexact Hc
+
+/-- `errVarIn_of` from the cells of the whole list. -/
+theorem errVarIn_of_cells {l : List (GoString × GoString)} {X m : GoString} (h : (X, m) ∈ l)
+    (e : GoInterfaceOk) :
+    errVarCells (GF := GF) l ⊢ globalAddr X ↦□ GoInterface.ok e -∗ errVarIn l (GoInterface.ok e) := by
+  iintro #Hl #He
+  ihave #Hc := errVarCells_mem (GF := GF) h $$ Hl
+  iapply errVarIn_of h e $$ Hc He
+
 end defs
 
 section wp

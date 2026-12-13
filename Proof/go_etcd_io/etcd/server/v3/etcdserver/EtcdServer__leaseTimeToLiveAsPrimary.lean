@@ -408,7 +408,7 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [ExtSemantics clockExt] [Cl
   wp_apply (hWai s E ρ γr) as %werr Hw
   · iframe #
   rcases werr with wei | _
-  · icases Hw with (%Hwn | ⟨%Hwn, #Hwe⟩)
+  · icases Hw with (%Hwn | ⟨%Hwn, #Hwe, -⟩)
     · cases Hwn
     (try wp_auto)
     ttl_req_back

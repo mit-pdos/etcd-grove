@@ -5,6 +5,8 @@ lease-renew plan (`notes/lease-renew-plan.md`, 2026-11-01), vocabulary `LeaseRea
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.errors.Base
+public import Proof.errors.NewVarCell
 
 @[expose] public section
 
@@ -33,14 +35,16 @@ with the request side's and the read side's server facts: `nil`, or `ErrStopped`
 **Why it is faithful.** A `select` over `s.ApplyWaitCommit()` (a channel of the applied-index wait
 registry), `s.stopping` and `time.After(applyTimeout)`: `nil`, `errors.ErrStopped` or
 `errors.ErrTimeoutWaitAppliedIndex` (the `etcdserver/errors` package's `errors.New` values,
-whose `applyErrIs` its initializer gives). It writes nothing the model sees. -/
+whose `applyErrIs` its initializer gives; `errVarIn`: one of that package's variables, which
+is what tells it apart from `lease.ErrLeaseNotFound`). It writes nothing the model sees. -/
 abbrev EtcdServer.waitAppliedIndex.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"waitAppliedIndex")) (Val #()))
   {{ (err : GoInterface), RET #err;
-      ⌜err = GoInterface.nil⌝ ∨ (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
+      ⌜err = GoInterface.nil⌝ ∨ (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+        errVarIn go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs err) }}
 
 end spec
 

@@ -32,6 +32,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthReqDerive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Proof.net.http.NetCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewErr
 
 @[expose] public section
 
@@ -131,12 +132,14 @@ instance renewPromise_persistent (γk : KVNames) (oτ0 : Option Nat) (id ttl : w
   unfold renewPromise; infer_instance
 
 /-- **The `j`th response `r` of a keep-alive stream** (persistent; K4): it answers the `j`th request
-`q` (its ID); (#90 keepAliveOnce) a TTL `0` says the lease has ended (`leaseEndedK`), a positive TTL carries the
+`q` (its ID); (#90 keepAliveOnce) a TTL `0` says the lease has ended (`leaseEndedK`) when `q` carries a grant
+witness (`q.oPg`) and leases are revocable (session 45: of a request without one, a lease never granted
+may be not found, which says nothing), a positive TTL carries the
 renewal's verdict at `q`'s bounds for the token `tok` and its promise at `q`'s send time (`renewPromise`). -/
 def kaDn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γs : StreamNames) (tok : Option GoString)
     (j : Nat) (r : w64 × w64) : IProp GF :=
   iprop(∃ q : KaReqM, upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗ ⌜r.1 = q.id⌝ ∗
-    ((⌜r.2 = W64 0⌝ ∗ leaseEndedK γk q.id) ∨
+    ((⌜r.2 = W64 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ leaseEndedK γk q.id)) ∨
      (⌜0 < sint.Z r.2⌝ ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
        (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb q.id .write) ∗
        renewPromise γk q.oτ q.id r.2)))
@@ -164,14 +167,17 @@ instance kaStreamSpec_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γ
 /-- **The server's `LeaseRenew` answer** for a caller with the token `tok`, with the lower bounds `n`, `m`, for
 the lease `id`: `nil` and the key check's verdict (`.write`), or a non-nil `applyErrIs` error
 (`EtcdServer.LeaseRenew.spec`'s); (#90 keepAliveOnce) on `nil`, a positive TTL and the renewal's promise at the
-send time `oτ0` (at the KV names `γk`). -/
+send time `oτ0` (at the KV names `γk`); on an error, (session 45) for a caller with a grant witness (`oPg`) and
+revocable leases, auth on or the lease revoked, unless `errors.Is(err, lease.ErrLeaseNotFound)` is `false`. -/
 def renewAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (tok : Option GoString) (n m : Nat)
-    (oτ0 : Option Nat) (id ttl : w64) (err : GoInterface) : IProp GF :=
+    (oτ0 : Option Nat) (oPg : Option (List EntryModel)) (id ttl : w64) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ leaseCheckFrom (srvTLSId s) E tok n
       (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write) ∗ ⌜0 < sint.Z ttl⌝ ∗
       (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
         ∃ e : w64, validUntilUnderK γk id e (promiseUntilK (τ0 : Rat) ttl))) ∨
-    (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err))
+    (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+      ((⌜oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id) ∨
+        leasehttp.notLeaseNotFound err)))
 
 /-- **The server's `LeaseRenew`** (the keep-alive's contract, persistent; see the file header). (k8s
 7f-4, Addendum T-k) At a weak context (`srvCtxWeak`, the caller lending `levelTok v3rpc.ctxErrLvl`,
@@ -188,7 +194,7 @@ def raftLeaseRenew (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk 
           srvRLogLb γrr Pg ∗ ⌜id ∈ logRevGrantIds γk.lm Pg⌝) }}
       (App (App (Val (srvM s go!"LeaseRenew")) (Val #(GoInterface.ok ci))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); S' ∗ levelTok v3rpc.ctxErrLvl ∗
-        renewAns s E γl γk tok n m oτ0 id ttl err }})
+        renewAns s E γl γk tok n m oτ0 oPg id ttl err }})
 
 instance raftLeaseRenew_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames)
     (γrr : ServerRaftNames) (S' : IProp GF) : Persistent (raftLeaseRenew au s E γl γk γrr S') := by

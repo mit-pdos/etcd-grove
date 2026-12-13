@@ -67,6 +67,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
   | false =>
     (try wp_auto)
     iapply HΦ
+    isplitr
+    · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
     iframe HRD Htok
     isplitl []
     · iapply applyErrIs_nil
@@ -74,6 +76,16 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
     iunfold leaseCheckFrom
     ileft; iexact Hen
   | true =>
+  -- a disabled caller (`au = false`) sees auth disabled: this arm is not its
+  iapply fupd_wp
+  ihave Hat : iprop(|={⊤}=> ⌜au = true⌝) $$ []
+  · cases au
+    · ihave Hf := Hdis $$ %rfl %n Hen
+      imod Hf with %Hf
+      exact Hf.elim
+    · imodintro; ipureintro; rfl
+  imod Hat with %Hat
+  imodintro
   (try wp_auto)
   -- `authInfo, err := s.AuthInfoFromCtx(ctx)`
   wp_apply (hAI s _ E.RD E.authMode cca ctx cd n tok) $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, -⟩
@@ -83,6 +95,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
   rcases err with ei | _
   · (try wp_auto)
     iapply HΦ
+    isplitr
+    · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
     iframe HRD Htok Herr
     iintro %h; cases h
   (try wp_auto)
@@ -92,6 +106,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
     subst Han
     (try wp_auto)
     iapply HΦ
+    isplitr
+    · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
     iframe HRD Htok HUEe
     iintro %h; cases h
   ihave #Hp := authInfoIs_pointsto a user rev' $$ Hai0
@@ -111,6 +127,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
   rotate_left
   · (try wp_auto)
     iapply HΦ
+    isplitr
+    · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
     iframe HRD Htok
     isplitl []
     · iapply applyErrIs_nil
@@ -156,6 +174,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
     (try wp_auto)
     wp_if_destruct
     · iapply HΦ
+      isplitr
+      · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
       iframe HRD Htok
       isplitl []
       · iapply applyErrIs_nil
@@ -168,6 +188,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
       iunfold leaseKeysVerdictFrom
       ileft; iexact Habs
     · iapply HΦ
+      isplitr
+      · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
       iframe HRD Htok
       iframe HORe
       iintro %h; cases h
@@ -240,6 +262,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
       (try wp_auto)
       wp_for_post
       iapply HΦ
+      isplitr
+      · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
       iframe HRD Htok
       iunfold authApplyErrIs at Herr3
       icases Herr3 with ⟨#Herr3, -⟩
@@ -256,6 +280,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
   (try wp_auto)
   wp_if_destruct
   · iapply HΦ
+    isplitr
+    · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
     iframe HRD Htok
     isplitl []
     · iapply applyErrIs_nil
@@ -272,6 +298,8 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
     iexists ks
     iframe Hkf Hcls
   · iapply HΦ
+    isplitr
+    · ipureintro; first | exact fun h => absurd rfl h | exact fun _ => Hat
     iframe HRD Htok
     iframe HORe
     iintro %h; cases h

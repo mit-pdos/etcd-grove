@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 public import Proof.net.http.Boundary
+public import Proof.errors.NewVarCell
 
 @[expose] public section
 
@@ -88,6 +89,66 @@ axiom leasehttp.transportErr_notLeaseNotFound (ctx : GoInterfaceOk)
       leasehttp.notLeaseNotFound err
 
 end law
+
+section lemmas
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
+
+open Iris.ProofMode
+
+/-- **An `*errors.errorString` of a message other than `"lease not found"` is not
+`lease.ErrLeaseNotFound`**, as `errors.Is` sees it: a leaf with no `Is` method, apart from
+`ErrLeaseNotFound`'s error (their message cells differ). -/
+theorem leasehttp.errStr_notLeaseNotFound (x : Loc) (msg : GoString)
+    (hm : msg ≠ go!"lease not found") :
+    EtcdGrove.errVarCell (GF := GF) go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound
+        go!"lease not found" ⊢
+      errStrCell x msg -∗
+      leasehttp.notLeaseNotFound
+        (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
+  iintro #Hc #Hx
+  unfold leasehttp.notLeaseNotFound
+  iintro !> %e #He
+  iunfold EtcdGrove.errVarCell at Hc
+  icases Hc with ⟨%y, #Hy, #Hyc⟩
+  icombine He Hy gives %heq
+  ihave %hne := errStrCell_ne x y msg _ hm $$ Hx Hyc
+  have hl := EtcdGrove.errorString_leaf x
+  unfold errors.noMatchTree
+  iexists (· = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x),
+    (fun _ => False)
+  isplitr
+  · iapply _root_.Perennial.errors.errorIsTree_leaf _ _ _ hl.2.1 hl.2.2
+  isplitr
+  · ipureintro
+    refine ⟨rfl, _root_.Perennial.errors.treeTyped_pointer _ _ hl.1, ?_⟩
+    intro ii hii
+    refine ⟨?_, id⟩
+    rw [hii, heq]
+    intro h
+    injection h with h
+    injection h with _ hv
+    exact hne (go.intoVal_inj (V := Loc) hv)
+  · iintro !> %ii %_
+    itrivial
+
+/-- **An error of a list of `errors.New` variables none of whose messages is `"lease not found"` is not
+`lease.ErrLeaseNotFound`** (`errStr_notLeaseNotFound` at its cell; lease-timing #90, session 45). -/
+theorem leasehttp.notLeaseNotFound_of_errVarIn (l : List (GoString × GoString))
+    (hl : ∀ p ∈ l, p.2 ≠ go!"lease not found") (err : GoInterface) :
+    EtcdGrove.errVarCell (GF := GF) go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound
+        go!"lease not found" ⊢
+      errVarIn l err -∗ leasehttp.notLeaseNotFound err := by
+  iintro #Hc #Hin
+  iunfold errVarIn at Hin
+  icases Hin with ⟨%X, %m, %x, %hh, #Hx⟩
+  obtain ⟨hm, rfl⟩ := hh
+  iapply leasehttp.errStr_notLeaseNotFound x m (hl _ hm) $$ Hc Hx
+
+end lemmas
 
 end EtcdGrove
 end Perennial
