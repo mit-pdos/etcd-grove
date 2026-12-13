@@ -578,8 +578,8 @@ at `memApplyGo`'s answer. -/
 theorem ownResult_pair (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
     (o : ConfChangeIM) (m : Membership) (r : Option CCState) (cfg : tracker.Config) (trk : Loc)
     (err : GoInterface) (hg : CCGood (stOf m))
-    (hr : ccApplyM (ccV2Of o).1 (ccV2Of o).2 (stOf m) = r) :
-    ownResult (GF := GF) chg base r cfg trk err ⊢
+    (hr : ccApplyM (ccV2Of o).1 (ccV2Of o).2 (stOf m) = r) {A : w64 → Prop} :
+    ownResult (GF := GF) chg base r cfg trk err A ⊢
       (∃ m', ⌜err = interface.nil ∧ memApplyGo o m = some m'⌝ ∗ cfgPairBody cfg trk m') ∨
         ⌜err ≠ interface.nil ∧ memApplyGo o m = none⌝ := by
   cases r with

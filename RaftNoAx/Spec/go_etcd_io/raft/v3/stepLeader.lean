@@ -473,6 +473,10 @@ abbrev stepLeader.spec : Prop :=
   -- the leader's own entries (F2); not the leader's own response (`Advance`'s), whose `Progress` sends nothing
   (m.Type' = MsgAppResp → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
      (s.gh.ak !! (m.From', s.term)).isSome) →
+  -- (2026-12-13, W02 `hBF` stage 3) a reply from another node has its sender recorded in `NGhost.pe`
+  -- (`raft.Step`'s `PeRec`, recorded by its network caller from the reply's `replyEntered`): what sets the
+  -- sender's `active` flag (`PrvalsOk`'s `PrActOk`)
+  (m.Type' = MsgAppResp ∨ m.Type' = MsgHeartbeatResp → m.From' ≠ id → (s.gh.pe !! m.From').isSome = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       -- (stage R4) the message, as `Step` received it: its entry pointers owned for a

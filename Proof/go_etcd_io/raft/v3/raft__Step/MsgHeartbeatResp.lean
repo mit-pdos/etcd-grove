@@ -50,7 +50,9 @@ theorem wp_Step_MsgHeartbeatResp {nc : Bool} (_P : raft.Step.Postulates (GF := G
       (ctx ≠ [] → uint.Z (leToU64 (ctx.take 8))
                     ≤ uint.Z s.rd.ro.confirmed + (s.rd.ro.pending.length : Int)) ∧
       -- (2026-10-25, T-M M2c) the configuration has a voter (`ghostRest_voters_ne`)
-      c.voters ≠ ∅) :
+      c.voters ≠ ∅)
+    -- (2026-12-13, W02 `hBF` stage 3) the sender recorded (`PeRec`; `stepLeader`'s premise)
+    (Hpe : PeRec id m s) :
     m.Type' = MsgHeartbeatResp →
     m.To' = id →
     m.Term' ≠ W64 0 →
@@ -96,7 +98,7 @@ theorem wp_Step_MsgHeartbeatResp {nc : Bool} (_P : raft.Step.Postulates (GF := G
       obtain ⟨recv, Hrecv, Hstep⟩ := Href
       exact ⟨Hend, Hwf', ⟨[], recv, .inl rfl, Hrecv, Hstep⟩, Herr, Hfr, Htm⟩
     · have Hteq : m.Term' = s.term := by word
-      wp_apply (wp_Step_MsgHeartbeatResp_eq _P _Q c r id s ml m sn ctx rs ents R Hlrd Hty Hto Hterm Hteq Hfnz
+      wp_apply (wp_Step_MsgHeartbeatResp_eq _P _Q c r id s ml m sn ctx rs ents R Hlrd Hpe Hty Hto Hterm Hteq Hfnz
         Hfid Hwf) $$ [$Hpkg $Hphys $Hm $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Href, %Herr, %Hfr, %Htm, HG⟩
       try phys_out
       iapply HΦ $$ %err %s'

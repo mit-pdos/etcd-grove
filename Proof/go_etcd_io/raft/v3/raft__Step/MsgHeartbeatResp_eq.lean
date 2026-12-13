@@ -51,7 +51,9 @@ theorem wp_Step_MsgHeartbeatResp_eq {nc : Bool} (_P : raft.Step.Postulates (GF :
       (ctx ≠ [] → uint.Z (leToU64 (ctx.take 8))
                     ≤ uint.Z s.rd.ro.confirmed + (s.rd.ro.pending.length : Int)) ∧
       -- (2026-10-25, T-M M2c) the configuration has a voter (`ghostRest_voters_ne`)
-      c.voters ≠ ∅) :
+      c.voters ≠ ∅)
+    -- (2026-12-13, W02 `hBF` stage 3) the sender recorded (`PeRec`; `stepLeader`'s premise)
+    (Hpe : PeRec id m s) :
     m.Type' = MsgHeartbeatResp →
     m.To' = id →
     m.Term' ≠ W64 0 →
@@ -176,7 +178,7 @@ theorem wp_Step_MsgHeartbeatResp_eq {nc : Bool} (_P : raft.Step.Postulates (GF :
         (fun Hc => by rw [Hty] at Hc; exact absurd Hc (by w32_ne))
         (fun _ => (Hlrd Hrole Hteq).2)
         (fun Hc => by rw [Hty] at Hc; exact absurd Hc (by w32_ne))
-      (by p3_tac) Hgok.2.1 Hgok.2.2.2.1 Hgok.2.2.2.2 (by xtr_tac) (by ltr_tac) (by xs_tac) (by xtx_tac) (by xta_tac) (by aka_tac) $$ [$Hphys $Hrc00 Hm $HG $Hlg] as %err %s' %dropped ⟨Hphys, -, %Hres, Herrn, HGo⟩
+      (by p3_tac) Hgok.2.1 Hgok.2.2.2.1 Hgok.2.2.2.2 (by xtr_tac) (by ltr_tac) (by xs_tac) (by xtx_tac) (by xta_tac) (by aka_tac) (by pe_tac) $$ [$Hphys $Hrc00 Hm $HG $Hlg] as %err %s' %dropped ⟨Hphys, -, %Hres, Herrn, HGo⟩
     · isplitl [Hm]
       · iapply msgIn_nonprop (by rw [Hty]; w32_ne) $$ Hm
       · iintro %Hc; exfalso; rw [Hty] at Hc; exact absurd Hc (by w32_ne)

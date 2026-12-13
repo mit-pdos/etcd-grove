@@ -131,7 +131,7 @@ theorem confchange.Changer.LeaveJoint.wp_proof
   have Hdom : ∀ k, (prs' !! k).isSome ↔ (pvs !! k).isSome := Hdom0
   icases typedPointsto_not_null_dup _ _ _ $$ cfg with ⟨Hcfgp, %Hcnn⟩
   iStructNamed Hcfgp
-  ihave Hnew : ([∗map] k ↦ pv ∈ pvs, ownNewPr chg pvs k pv) $$ []
+  ihave Hnew : ([∗map] k ↦ pv ∈ pvs, ownNewPr chg pvs k pv (fun _ => False)) $$ []
   · iapply ownNewPr_copies
   ihave Hln := ownIdsetC_Q _ _ _ $$ Hln
   -- `for id := range cfg.LearnersNext { nilAwareAdd(&cfg.Learners, id); trk[id].IsLearner = true }`
@@ -146,7 +146,7 @@ theorem confchange.Changer.LeaveJoint.wp_proof
       "trk" ∷ trk_ptr ↦ trk ∗
       "Htrk" ∷ trk ↦$ prs' ∗
       "Hprs" ∷ ([∗map] _k ↦ pr;pv ∈ prs';pvsI, pr ↦ pv) ∗
-      "Hnew" ∷ ([∗map] k ↦ pv ∈ pvsI, ownNewPr chg pvs k pv) ∗
+      "Hnew" ∷ ([∗map] k ↦ pv ∈ pvsI, ownNewPr chg pvs k pv (fun _ => False)) ∗
       "%HLI" ∷ ⌜∀ k, k ∈ LI ↔ k ∈ c.learners ∨ k ∈ keys.take i.toNat⌝ ∗
       "%HpvsI" ∷ ⌜∀ k, pvsI !! k = if k ∈ keys.take i.toNat then
         (pvs !! k).map (fun pv => { pv with IsLearner' := true }) else pvs !! k⌝))
@@ -237,7 +237,7 @@ theorem confchange.Changer.LeaveJoint.wp_proof
       "trk" ∷ trk_ptr ↦ trk ∗
       "Htrk" ∷ trk ↦$ prsI ∗
       "Hprs" ∷ ([∗map] _k ↦ pr;pv ∈ prsI;pvsI2, pr ↦ pv) ∗
-      "Hnew" ∷ ([∗map] k ↦ pv ∈ pvsI2, ownNewPr chg pvs k pv) ∗
+      "Hnew" ∷ ([∗map] k ↦ pv ∈ pvsI2, ownNewPr chg pvs k pv (fun _ => False)) ∗
       "%Hp1" ∷ ⌜∀ k, prsI !! k = if k ∈ keys.take i.toNat ∧ k ∉ c.incoming ∧
         k ∉ c.learners ∪ c.learnersNext then none else prs' !! k⌝ ∗
       "%Hp2" ∷ ⌜∀ k, pvsI2 !! k = if k ∈ keys.take i.toNat ∧ k ∉ c.incoming ∧

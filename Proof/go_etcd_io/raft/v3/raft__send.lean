@@ -149,11 +149,15 @@ local macro "sent_tac " "[" args:Lean.Parser.Tactic.simpLemma,* "]" ft:term : ta
     | (simp only [Hty1]; rw [Hty]; exact Option.some_ne_none _)
   -- (antithesis parity B1, Q3) not a transfer message: `XQOk` vacuous (case (c) by hand)
   · refine XQOk.of_ne (fun h => by simp only [Hty1, $args,*] at h; exact absurd h (by tyd))
-      (fun h => by simp only [Hty1, $args,*] at h; exact absurd h (by tyd)) ?_
+      (fun h => by simp only [Hty1, $args,*] at h; exact absurd h (by tyd)) ?_ ?_
     -- (2026-12-01, #66 T2 phase 4b: F3) an append's or snapshot's term (`SendOk`'s, `SnapOut`'s)
     first
     | (apply MsgF3Q.of_ne <;> intro h <;> (try simp only [Hty1, $args,*] at h) <;> revert h <;> tyd <;> done)
     | f3_tac
+    -- (W02 `hBF`, stage 4) a snapshot's destination a recorded peer (`SnapOut`'s `Hpes`)
+    first
+    | (intro h <;> (try simp only [Hty1, $args,*] at h) <;> revert h <;> tyd <;> done)
+    | (intro _; first | exact Hpes | (simp only [Hto1]; exact Hpes) | (simp only; rw [Hto1]; exact Hpes))
   -- (2026-11-24, the lifetime law) a `MsgSnap` past the attachment's term floor (`SendOk`'s `Hlt0`)
   · intro h; simp only [Hty1, Hte1, $args,*] at h ⊢
     all_goals first | exact Hlt0 | exact absurd h (by tyd) | trivial))
@@ -577,7 +581,7 @@ theorem raft.send.wp_proof
     -- snapshot's, `absSnapFrom`, at the message's snapshot `sv`.
     have Hs := Hsrc (by rw [HSnap]; tyne) (by rw [HSnap]; tyne) (by rw [HSnap]; tyne)
     subst Hs
-    obtain ⟨sv, rfl, rfl, Hf3s⟩ := Hsn HSnap
+    obtain ⟨sv, rfl, rfl, Hf3s, Hpes⟩ := Hsn HSnap
     getters [HSnap, Hmterm, Hself]
     send_tail ownRaftPhysC_msgs
     ihave Hphys := Hback $$ %q' %ml %_ %_ Hf Hq Hq_cap Hm [] [] [] [] [] []
@@ -629,7 +633,9 @@ theorem raft.send.wp_proof
           -- (F3) neither an append nor a snapshot
           MsgF3Q.of_ne
             (fun h => by rcases Htt with h' | h' <;> (try simp only [Hty1] at h) <;> rw [h'] at h <;> exact absurd h (by tyd))
-            (fun h => by rcases Htt with h' | h' <;> (try simp only [Hty1] at h) <;> rw [h'] at h <;> exact absurd h (by tyd))⟩,
+            (fun h => by rcases Htt with h' | h' <;> (try simp only [Hty1] at h) <;> rw [h'] at h <;> exact absurd h (by tyd)),
+          -- (W02 `hBF`, stage 4) not a snapshot
+          fun h => by rcases Htt with h' | h' <;> (try simp only [Hty1] at h) <;> rw [h'] at h <;> exact absurd h (by tyd)⟩,
         fun h => ?_⟩
       · rcases Htt with h | h <;> rw [h] <;> simp [sentShapeTypes]
       · rcases Htt with h' | h' <;> rw [h'] at h <;> exact absurd h (by tyd)

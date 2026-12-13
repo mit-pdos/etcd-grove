@@ -41,13 +41,37 @@ theorem RawNode.ApplyConfChange.wp_proof
   intro γ rn id rs c o dq k0 e0 cs0 Hap0 Hdyn HtrG
   wp_start as H
   iNamed H
-  iNamed Hrn
+  icases ownRawNode_mode γ rn id rs $$ Hrn with ⟨%Hmd, Hrn⟩
   have Hmode : (∃ dec c0 h0 h1, rs.mode = .dyn dec c0 h0 h1) ∨ rs.mode = .static := by
-    cases rs.mode with
+    cases hmd : rs.mode with
     | static => exact .inr rfl
     | dyn dec c0 h0 h1 => exact .inl ⟨dec, c0, h0, h1, rfl⟩
   rcases Hmode with ⟨dec, c0, h0, h1, hm⟩ | hm
   · have Hpre := Hdyn dec c0 h0 h1 hm
+    -- (2026-12-13, W02 `hBF` stage 3) a dynamic node records the new configuration's ids when it
+    -- changes: the old and the new configurations are committed and distinct (`peerEvidence`)
+    ihave Hrn : ownRawNodeWith (fun s => cs0.cfg ≠ rs.cfg.cfg →
+        ∀ j, j ∈ cs0.cfg.ids → (s.gh.pe !! j).isSome = true) γ rn id rs $$ [Hrn]
+    · by_cases hne : cs0.cfg = rs.cfg.cfg
+      · ihave Hrn := ownRawNode_with_true γ rn id rs $$ Hrn
+        iapply ownRawNodeWith_mono _ _ (fun _ _ h => absurd hne h) $$ Hrn
+      · ihave #HM0 := decLb_empty (GF := GF) γ
+        icases ownRawNode_applyConf_cfgs γ rn id rs dec c0 h0 h1 hm k0 e0 cs0 _ ∅ Hpre.1 rs.delivered
+            (.inr rfl) (Hpre.2.mono_dec (effDec_base dec ∅)) $$ HM0 Hrn with ⟨⟨#Hc1, #Hc2⟩, Hrn⟩
+        ihave Hrn := ownRawNode_peRecSet γ rn id rs (fun _ => cs0.cfg.ids) (fun _ _ => rfl) $$ [] Hrn
+        · imodintro
+          iintro %j -
+          iunfold peerEvidence
+          iright
+          iexists rs.cfg.cfg, cs0.cfg
+          iframe Hc1 Hc2
+          ipureintro; exact fun h => hne h.symm
+        iapply ownRawNodeWith_mono _ _ (fun _ h _ => h) $$ Hrn
+    iunfold ownRawNodeWith at Hrn
+    iNamed Hrn
+    have hdy0 : rs.mode.isDyn = true := by rw [hm]; rfl
+    have Hpe : ApplyCCPe cf cs0 id s := fun hl _ hne v hv _ =>
+      Hφ (by rw [Hcftie.cfg hdy0]; exact hne) v hv
     icases ownRaftPhysC_logwf cf rnv.raft' id s $$ Hphys with ⟨%Hlw, Hphys⟩
     have HDc : (rs.delivered.length : Int) ≤ uint.Z s.logst.committed := by
       rw [Hdlen]; have := uint_Z_nonneg s.logst.applying; omega
@@ -61,7 +85,7 @@ theorem RawNode.ApplyConfChange.wp_proof
           cs0 v2 m.asV2 (DFrac.own 1) rs.delivered ds (.inl ⟨Hpre.1, Hpre.2.mono_dec (effDec_base dec ds)⟩) s cf fp rnv sv hprev steps Hwf Hin
           Hasync Hdlen Hunp Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs HDc
           (fun l hl => (Hloan.2.2.1 l hl).2.2.2.2.2.2.1.length_le) (fun _ => Nat.le_refl _)
-          Hgtr HtrG (Hcftie := Hcftie)
+          Hgtr HtrG (Hcftie := Hcftie) (Hpe := Hpe)
         $$ [$Hrn $Hphys $Hghost $Hsdrf $Hsoft $Hhard $Hsteps $Hsteps_cap $Hpend $Hdeliv $Hstrecs
           $Hloanc $Hsloc $Hhist $Hledger $Hch $Hlc1 $Hdur $Hdd] as %cs %xs %os %ls %lns ⟨Hrn, -, Hcs, %Hcs0⟩
       try wp_auto
@@ -89,7 +113,7 @@ theorem RawNode.ApplyConfChange.wp_proof
           cs0 p m dq rs.delivered ds (.inl ⟨Hpre.1, Hpre.2.mono_dec (effDec_base dec ds)⟩) s cf fp rnv sv hprev steps Hwf Hin
           Hasync Hdlen Hunp Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs HDc
           (fun l hl => (Hloan.2.2.1 l hl).2.2.2.2.2.2.1.length_le) (fun _ => Nat.le_refl _)
-          Hgtr HtrG (Hcftie := Hcftie)
+          Hgtr HtrG (Hcftie := Hcftie) (Hpe := Hpe)
         $$ [$Hrn $Hphys $Hghost $Hsdrf $Hsoft $Hhard $Hsteps $Hsteps_cap $Hpend $Hdeliv $Hstrecs
           $Hloanc $Hsloc $Hhist $Hledger $Hch $Hlc1 $Hdur $Hdd] as %cs %xs %os %ls %lns ⟨Hrn, Hch, Hcs, %Hcs0⟩
       try wp_auto
@@ -108,6 +132,11 @@ theorem RawNode.ApplyConfChange.wp_proof
         (b := false)]
       iframe Hrn
       ipureintro; exact ⟨Hcs0.1, Hcs0.2.1, Hcs0.2.2.1, Hcs0.2.2.2, trivial⟩
+  -- (2026-12-13, W02 `hBF` stage 3) a static node records the new configuration's ids (`ApplyCCPe`)
+  ihave Hrn := ownRawNode_peRecStatic γ rn id rs
+    (fun s => ccNewIds (ccV2Of o).1 (ccV2Of o).2 γ.reCfg (domSet s.progress)) (fun _ _ => rfl) $$ Hrn
+  iunfold ownRawNodeWith at Hrn
+  iNamed Hrn
   have Hm := hm
   have Hap0 := Hap0 hm
   icases ownRawNode_static_open γ rs Hm fp ds cf rnv.raft' id s $$ Hphys Hghost with
@@ -133,7 +162,10 @@ theorem RawNode.ApplyConfChange.wp_proof
       icases ownRaftPhys_lastTerm γ.reCfg rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.spec_simple (raft.applyConfChange.untraced wp_raft_applyConfChange)) γ.reCfg rnv.raft'
-          id s v2 m.asV2 (DFrac.own 1) lrn' Hd' Hsz' Hn Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt Hin (by tr_none)
+          id s v2 m.asV2 (DFrac.own 1) lrn' Hd' Hsz' Hn Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt
+          (applyCCPe_of_rec fun k hk => Hφ (Hmd.1 hm) k (by
+            rw [ccNewIds_of (t := (ccV2Of (.v1 m)).1) (ccs := (ccV2Of (.v1 m)).2) Hn]; exact hk))
+          Hin (by tr_none)
         $$ [$Hphys $Hch] as %cs %xs %ls %s' ⟨Hphys, -, Hcs, %Hcs0, %Hok, %Hdom'⟩
       iapply (wp_ncfupd _ _ (by rfl))
       unfold ncfupd
@@ -189,6 +221,7 @@ theorem RawNode.ApplyConfChange.wp_proof
       wp_apply +noauto (raft.applyConfChange.untraced wp_raft_applyConfChange) (CfgM.simple γ.reCfg (domSet s.progress \ γ.reCfg))
           rnv.raft' id s v2 m.asV2 (DFrac.own 1) c' (by rw [cfgStateC_simple]; exact Happ) Hsz' Hltz (fun hl => by rw [Hwf.1, hl])
           (fun _ => Hin') Hli2 Hlt
+          (applyCCPe_of_rec fun k hk => Hφ (Hmd.1 hm) k (by rw [ccNewIds_of Happ']; exact hk))
         (by tr_none) $$ [$Hphys $Hch] as %cs %xs %os %ls %lns %s' ⟨Hphys, -, Hcs, %Hcs0, %Hok⟩
       try wp_auto
       iapply HΦ $$ %cs %(ConfStateM.mk xs ls os lns c'.cfg.autoLeave)
@@ -231,7 +264,10 @@ theorem RawNode.ApplyConfChange.wp_proof
       icases ownRaftPhys_lastTerm γ.reCfg rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.spec_simple (raft.applyConfChange.untraced wp_raft_applyConfChange)) γ.reCfg rnv.raft'
-          id s p m dq lrn' Hd' Hsz' Hn Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt Hin (by tr_none)
+          id s p m dq lrn' Hd' Hsz' Hn Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt
+          (applyCCPe_of_rec fun k hk => Hφ (Hmd.1 hm) k (by
+            rw [ccNewIds_of (t := (ccV2Of (.v2 m)).1) (ccs := (ccV2Of (.v2 m)).2) Hn]; exact hk))
+          Hin (by tr_none)
         $$ [$Hphys $Hch] as %cs %xs %ls %s' ⟨Hphys, Hch, Hcs, %Hcs0, %Hok, %Hdom'⟩
       iapply (wp_ncfupd _ _ (by rfl))
       unfold ncfupd
@@ -287,6 +323,7 @@ theorem RawNode.ApplyConfChange.wp_proof
       wp_apply +noauto (raft.applyConfChange.untraced wp_raft_applyConfChange) (CfgM.simple γ.reCfg (domSet s.progress \ γ.reCfg))
           rnv.raft' id s p m dq c' (by rw [cfgStateC_simple]; exact Happ) Hsz' Hltz (fun hl => by rw [Hwf.1, hl])
           (fun _ => Hin') Hli2 Hlt
+          (applyCCPe_of_rec fun k hk => Hφ (Hmd.1 hm) k (by rw [ccNewIds_of Happ']; exact hk))
         (by tr_none) $$ [$Hphys $Hch] as %cs %xs %os %ls %lns %s' ⟨Hphys, Hch, Hcs, %Hcs0, %Hok⟩
       try wp_auto
       iapply HΦ $$ %cs %(ConfStateM.mk xs ls os lns c'.cfg.autoLeave)

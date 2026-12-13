@@ -453,6 +453,13 @@ theorem MsgF3Q.of_ne {s : NState} {st : MsgSt} (h1 : st.msg.Type' ≠ MsgApp)
     (h2 : st.msg.Type' ≠ MsgSnap) : MsgF3Q s st :=
   ⟨fun h => absurd h h1, fun h => absurd h h2⟩
 
+/-- I-R. (W02 `hBF`, stage 4, 2026-12-13: `queuedPeer`) **A queued snapshot's destination is a recorded
+peer**: in `NGhost.pe`, whose members have `peerEvidence` (`xfW`'s `peW`). `send` records it (`SnapOut`) from
+`maybeSendSnapshot`'s read of `pr.RecentActive` and the tracker's active-peer clause (`PrvalsOk`); `pe` only
+grows. What a `Ready` gives each `MsgSnap` it hands out (`wirePeer`, `releasedRaftMsg`). -/
+def SnapPeerQ (s : NState) (st : MsgSt) : Prop :=
+  st.msg.Type' = MsgSnap → (s.gh.pe !! st.msg.To').isSome
+
 /-- (antithesis parity B1, Q3) **An untyped queued message's facts**: a `MsgTimeoutNow` is the node's
 own (`sendTimeoutNow`: `From` unset, so `send` puts the node's id) at a term past `0` (a leader's,
 `SendOk`'s transfer clause); a `MsgTimeoutNow` or a stamped `MsgTransferLeader` (a follower's
@@ -471,7 +478,9 @@ def XQOk (id : w64) (s : NState) (st : MsgSt) : Prop :=
   (st.msg.Type' = MsgTransferLeader → st.msg.From' = id ∨ (s.gh.xsrc !! st.msg.From').isSome) ∧
   -- (2026-12-01, #66 T2 phase 4b: F3) an append's entries, a snapshot, of its term, or its
   -- destination recorded (`NGhost.ak`)
-  MsgF3Q s st
+  MsgF3Q s st ∧
+  -- (W02 `hBF`, stage 4, 2026-12-13) a snapshot's destination a recorded peer (`NGhost.pe`)
+  SnapPeerQ s st
 
 /-- (Q3) The term raised (and (option (b)) the timeout records kept; the sender records kept; (F3)
 the append records kept). -/
@@ -482,15 +491,27 @@ theorem XQOk.mono {id : w64} {s s' : NState} {st : MsgSt} (Ht : uint.Z s.term �
     (Hf : ∀ f, (s.gh.xsrc !! f).isSome → (s'.gh.xsrc !! f).isSome := by
       first | exact fun _ h => h | (intro f h; simp_all))
     (Ha : ∀ p, (s.gh.ak !! p).isSome → (s'.gh.ak !! p).isSome := by
-      first | exact fun _ h => h | (intro p h; simp_all)) : XQOk id s' st :=
+      first | exact fun _ h => h | (intro p h; simp_all))
+    (Hp : ∀ k, (s.gh.pe !! k).isSome → (s'.gh.pe !! k).isSome := by
+      first | exact fun _ h => h | (intro k h; simp_all)) : XQOk id s' st :=
   ⟨H.1, fun h => ⟨(H.2.1 h).1, Int.le_trans (H.2.1 h).2 Ht⟩, fun h => Hx _ (H.2.2.1 h),
-   fun h => (H.2.2.2.1 h).imp (fun h => h) (Hf _), H.2.2.2.2.mono Ha⟩
+   fun h => (H.2.2.2.1 h).imp (fun h => h) (Hf _), H.2.2.2.2.1.mono Ha,
+   fun h => Hp _ (H.2.2.2.2.2 h)⟩
+
+/-- (F3) A queued message's `MsgF3Q`. -/
+theorem XQOk.f3 {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) : MsgF3Q s st :=
+  H.2.2.2.2.1
+
+/-- (W02 `hBF`, stage 4) A queued snapshot's destination a recorded peer. -/
+theorem XQOk.peer {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) : SnapPeerQ s st :=
+  H.2.2.2.2.2
 
 /-- (Q3) Not a transfer message: nothing to say but (F3) its own `MsgF3Q`. -/
 theorem XQOk.of_ne {id : w64} {s : NState} {st : MsgSt} (h1 : st.msg.Type' ≠ MsgTimeoutNow)
-    (h2 : st.msg.Type' ≠ MsgTransferLeader) (hf : MsgF3Q s st) : XQOk id s st :=
+    (h2 : st.msg.Type' ≠ MsgTransferLeader) (hf : MsgF3Q s st) (hp : SnapPeerQ s st) :
+    XQOk id s st :=
   ⟨fun h => absurd h h1, fun h => h.elim (fun h => absurd h h1) (fun h => absurd h.1 h2),
-   fun h => absurd h h1, fun h => absurd h h2, hf⟩
+   fun h => absurd h h1, fun h => absurd h h2, hf, hp⟩
 
 /-- (option (b)) A timeout record added (`ownRaftPhysC_xt_record`). -/
 theorem XQOk.xt_insert {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) (p : w64 × w64) :
@@ -513,11 +534,20 @@ theorem XQOk.xsrc_insert {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st)
 /-- (F3) An append record added (`ownRaftPhysC_ak_record`). -/
 theorem XQOk.ak_insert {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) (p : w64 × w64) :
     XQOk id { s with gh := { s.gh with ak := insert p s.gh.ak } } st := by
-  refine ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.mono fun k hk => ?_⟩
+  refine ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1.mono fun k hk => ?_, H.2.2.2.2.2⟩
   show ((<[p := ()]> s.gh.ak) !! k).isSome = true
   by_cases hp : p = k
   · rw [hp, GMap.lookup_insert]; rfl
   · rw [GMap.lookup_insert_ne _ _ hp]; exact hk
+
+/-- (W02 `hBF`, stage 4) A peer record added (`ownRaftPhysC_pe_record`). -/
+theorem XQOk.pe_insert {id : w64} {s : NState} {st : MsgSt} (H : XQOk id s st) (k : w64) :
+    XQOk id { s with gh := { s.gh with pe := insert k s.gh.pe } } st := by
+  refine ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, fun h => ?_⟩
+  show ((<[k := ()]> s.gh.pe) !! st.msg.To').isSome = true
+  by_cases hp : k = st.msg.To'
+  · rw [hp, GMap.lookup_insert]; rfl
+  · rw [GMap.lookup_insert_ne _ _ hp]; exact H.2.2.2.2.2 h
 
 /-- **The queued messages' facts** (`ownRaftPhys`'s `Hxf`, at the state `s` and the queued messages
 `l`; raft-final, 2026-10-29, U7: the design's §2.2, in every cluster): every queued message has the
@@ -632,12 +662,14 @@ theorem XfOk.of_fields {id : w64} {s s' : NState} {l : List QMsg} (H : XfOk id s
     (hlt : s'.lt = s.lt := by first | rfl | simp_all)
     (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption)
     (hxsrc : s'.gh.xsrc = s.gh.xsrc := by first | rfl | assumption | simp_all)
-    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption | simp_all) : XfOk id s' l := by
+    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption | simp_all)
+    (hpe : s'.gh.pe = s.gh.pe := by first | rfl | assumption | simp_all) : XfOk id s' l := by
   obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10⟩ := H
   refine ⟨H1, H2, fun m hm h1 => ?_, fun h => ?_, fun h => H5 (htr ▸ h),
     fun h => by rw [hlt]; exact H6 (hxs ▸ h),
     fun m hm => (H7 m hm).mono (by rw [ht]; exact Int.le_refl _) (fun _ h => by rw [hxt]; exact h)
-      (fun _ h => by rw [hxsrc]; exact h) (fun _ h => by rw [hak]; exact h), ?_, fun h => ?_,
+      (fun _ h => by rw [hxsrc]; exact h) (fun _ h => by rw [hak]; exact h)
+      (fun _ h => by rw [hpe]; exact h), ?_, fun h => ?_,
     fun m hm h => ?_⟩
   · rw [hx]; exact H3 m hm h1
   · rw [ht]; rw [hr] at h; exact H4 h
@@ -694,6 +726,11 @@ theorem XfOk.ak_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l)
 theorem XfOk.xsrc_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) (f : w64) :
     XfOk id { s with gh := { s.gh with xsrc := insert f s.gh.xsrc } } l :=
   ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, H.2.2.2.2.2.1, fun m hm => (H.xq m hm).xsrc_insert f, H.life⟩
+
+/-- (W02 `hBF`, stage 4) A peer record added (`ownRaftPhysC_pe_record`). -/
+theorem XfOk.pe_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) (k : w64) :
+    XfOk id { s with gh := { s.gh with pe := insert k s.gh.pe } } l :=
+  ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, H.2.2.2.2.2.1, fun m hm => (H.xq m hm).pe_insert k, H.life⟩
 
 /-- A message queued: its own facts. -/
 theorem XfOk.snoc {id : w64} {s : NState} {l : List QMsg} {q : QMsg} (H : XfOk id s l)
@@ -1444,7 +1481,7 @@ theorem prAkW_prKept (s : NState) (prs : GMap w64 Loc) (pvs : GMap w64 Progress)
   iintro !> %v %p %Hg
   obtain ⟨h1, h2, h3, h4⟩ := Hg
   simp only at h1 h2 h3 h4
-  rcases H v p h3 with ⟨p0, Hp0, hm, hn, -, hst⟩ | ⟨-, hn, -, hst⟩
+  rcases H v p h3 with ⟨p0, Hp0, hm, hn, -, hst, -⟩ | ⟨-, hn, -, hst⟩
   · ihave #Hv := H0 $$ %v %p0 %(⟨h1, h2, Hp0, h4⟩ : _ ∧ _ ∧ _ ∧ _)
     iapply prAkV_transfer s { s with progress := prs, prvals := pvs } v v p0 p rfl
       (fun c Hc => (Hc.fields hn hm hst).congr rfl rfl rfl) $$ Hv
@@ -1792,7 +1829,7 @@ set_option hygiene false in
 /-- The pure premises of `ownRaftPhysCV_intro` after a field access: each is a
 hypothesis of the opened predicate up to computation, or holds by computation. -/
 local macro "phys_pure" : tactic =>
-  `(tactic| first | assumption | rfl | exact Htick | exact Hout_term | exact Hgh_out | exact Hgh_unst | exact Hvoter | exact Hprok | exact Hnsl | exact Hxf | exact Hxf.lt_zero | exact Hxf.lt_set _ Hxs | exact Hlq | exact Hhld | exact ⟨fun h => ⟨rfl, (Hxf.1 h).2⟩, Hxf.2⟩ | exact ⟨fun h => absurd (Hxo.symm.trans h) (by decide), Hxf.2⟩ | exact ⟨rfl, fun h => Hid_nz h.symm⟩ | exact ⟨rfl, Hx⟩)
+  `(tactic| first | assumption | rfl | exact Htick | exact Hout_term | exact Hgh_out | exact Hgh_unst | exact Hvoter | exact Hprok | exact Hprok.of_off rfl rfl rfl rfl Hhl | exact Hprok.of_off rfl rfl rfl rfl Hhf | exact Hnsl | exact Hxf | exact Hxf.lt_zero | exact Hxf.lt_set _ Hxs | exact Hlq | exact Hhld | exact ⟨fun h => ⟨rfl, (Hxf.1 h).2⟩, Hxf.2⟩ | exact ⟨fun h => absurd (Hxo.symm.trans h) (by decide), Hxf.2⟩ | exact ⟨rfl, fun h => Hid_nz h.symm⟩ | exact ⟨rfl, Hx⟩)
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -2328,7 +2365,11 @@ theorem ownRaftPhysC_pe_record (r : Loc) (id : w64) (s : NState) (k : w64) :
     msgsAA lok
     Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward Hmms HnoCCV HnoCheckQuorum HnoLearner
     HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok Htl Hlogp Htick HmsgsAA_ok Hout_term Hgh_out Hgh_unst
-    Hvoter Hprok Hnsl Hxf Hlq Hhld
+    Hvoter (Hprok.of_fields rfl rfl rfl rfl (fun _ h => ⟨h, rfl, fun v hv => by
+      show ((<[k := ()]> s.gh.pe : GMap w64 Unit) !! v).isSome = true
+      by_cases hk : k = v
+      · subst hk; rw [GMap.lookup_insert_eq]; rfl
+      · rw [GMap.lookup_insert_ne _ _ hk]; exact hv⟩)) Hnsl (Hxf.pe_insert k) Hlq Hhld
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 /-- (antithesis parity B1, transfer source) **A sender record added** (a ghost step, `NGhost.xsrc`):
@@ -2837,7 +2878,8 @@ computation. -/
 theorem raft.wp_store_stateC (r : Loc) (id : w64) (s : NState) (ro : PRole)
     (Hro : ro ≠ .follower → ro ≠ .leader → id ∈ V)
     (Hpc : ro = .preCandidate → s.prevote = true := by intro h; cases h)
-    (Hpr : ro = .leader → ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p := by intro h; cases h)
+    (Hpr : ro = .leader → ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p ∧ PrActOk s v p := by
+      intro h; cases h)
     -- (raft-final, 2026-10-29, U7) a leader or candidate past term `0` (`XfOk`'s last clause)
     (Hrt : (ro = .leader ∨ ro = .candidate) → s.term ≠ W64 0 := by
       intro h; rcases h with h | h <;> cases h)
@@ -3054,6 +3096,23 @@ theorem ownRaftPhysC_pr (r : Loc) (id : w64) (s : NState) (to : w64) (pr : Loc)
   ihave Htrk := Hpb $$ Hp
   iapply Hback $$ Htrkf Htrk
 
+/-- I-R. **The active-peer fact** (2026-12-13, W02 `hBF` stage 3; agreed with stage 4, #92 7680093889): at a
+leader stepping as one, a peer other than the node whose `RecentActive` flag is set is recorded in `NGhost.pe`
+(`PrvalsOk`'s `PrActOk`, `HldOk`). What `maybeSendSnapshot` reads before `BecomeSnapshot` (`queuedPeer`). -/
+theorem ownRaftPhysC_activePeer (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) (to : w64)
+    (p : Progress) (Hl : s.role = .leader) (Hs : s.stepfn = stepFuncOf .leader) (Hne : to ≠ id)
+    (Hv : s.prvals !! to = some p) (Ha : p.active = true) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜(s.gh.pe !! to).isSome = true⌝ ∗ ownRaftPhysCV c V r id s := by
+  iintro Hphys
+  icases ownRaftPhysC_prvals_ok c r id s $$ Hphys with ⟨%Hok, -, Hphys⟩
+  icases ownRaftPhysC_hld c r id s $$ Hphys with ⟨%Hhl, Hphys⟩
+  iframe Hphys
+  ipureintro
+  rcases Hok.lookup_active Hl Hv Hs Ha with h | h
+  · exact absurd (h.trans (Hhl Hl Hs)) Hne
+  · exact h
+
 /-- The same, given back at new values, which the state then records -- for a write
 (`SentEntries`). (2026-12-01, T2 (A)) F2 as `prAkV`, its floor not chosen: for a write that raises it
 (`maybeSendSnapshot`'s `BecomeSnapshot`); `ownRaftPhysC_pr_upd` fixes it. -/
@@ -3071,6 +3130,9 @@ theorem ownRaftPhysC_pr_updV (r : Loc) (id : w64) (s : NState) (to : w64) (pr : 
       (∀ p', ownProgress pr p' -∗ ⌜p'.learner = p.learner⌝ -∗
          ⌜s.role = .leader → PrOkN s.gh.ns s.logst p'⌝ -∗
          □ (⌜s.role = .leader ∧ s.stepfn = stepFuncOf .leader ∧ to ≠ id⌝ -∗ prAkV s to p') -∗
+         -- (2026-12-13, W02 `hBF` stage 3) the `active` flag set only where it was, at the node
+         -- itself, or at a recorded peer (`PrActOk`)
+         ⌜PrActUpd id s to p p'⌝ -∗
          ownRaftPhysCV c V r id { s with prvals := <[to := p']> s.prvals }) := by
   iintro Hphys %Hlk %Hv
   icases ownRaftPhysC_prvals_ok c r id s $$ Hphys with ⟨%Hok, %Hnw, Hphys⟩
@@ -3089,7 +3151,7 @@ theorem ownRaftPhysC_pr_updV (r : Loc) (id : w64) (s : NState) (to : w64) (pr : 
   have Heq : p = p' := Option.some.inj (Hv.symm.trans Hv')
   subst Heq
   iframe Hp
-  iintro %p'' Hp %Hl %Hok' #Hak'
+  iintro %p'' Hp %Hl %Hok' #Hak' %Hact
   ihave Htrk := Hpb $$ %p'' Hp %Hl
   ihave #Hak'' : □ (⌜s.role = .leader ∧ s.stepfn = stepFuncOf .leader ∧ to ≠ s.lead⌝ -∗
       prAkV (GF := GF) s to p'') $$ []
@@ -3098,7 +3160,7 @@ theorem ownRaftPhysC_pr_updV (r : Loc) (id : w64) (s : NState) (to : w64) (pr : 
     iapply Hak'
     ipureintro; exact ⟨h1, h2, by rw [← Hhl h1 h2]; exact h3⟩
   ihave #Hf2' := prAkW_insert s to p'' $$ Hf2 Hak''
-  iapply Hback $$ Htrkf Htrk %(Hok.insert Hok') Hf2'
+  iapply Hback $$ Htrkf Htrk %(Hok.insert Hok' (fun hl => Hact.prActOk Hhl (Hok.lookup_active hl Hv) hl)) Hf2'
 
 /-- The same, given back at new values, which the state then records -- for a write
 (`SentEntries`). (2026-12-01, T2 (A)) F2 at the peer's floor `cf` (`prAkV`), kept for the new value. -/
@@ -3114,6 +3176,7 @@ theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : L
       (∀ p', ownProgress pr p' -∗ ⌜p'.learner = p.learner⌝ -∗
          ⌜s.role = .leader → PrOkN s.gh.ns s.logst p'⌝ -∗
          ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk cf s to p'⌝ -∗
+         ⌜PrActUpd id s to p p'⌝ -∗
          ownRaftPhysCV c V r id { s with prvals := <[to := p']> s.prvals }) := by
   iintro Hphys %Hlk %Hv
   icases ownRaftPhysC_pr_updV c r id s to pr p $$ Hphys %Hlk %Hv with ⟨%Hok, #Hak, %Hnw, Hp, Hback⟩
@@ -3129,8 +3192,8 @@ theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : L
     isplitr
     · ipureintro; exact Hnw
     iframe Hp
-    iintro %p' Hp %Hl %Hok' %Hak'
-    iapply Hback $$ %p' Hp %Hl %Hok'
+    iintro %p' Hp %Hl %Hok' %Hak' %Hact
+    iapply Hback $$ %p' Hp %Hl %Hok' [] %Hact
     iintro !> %Hg'
     iunfold prAkV
     iexists cf
@@ -3142,8 +3205,8 @@ theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : L
     isplitr
     · ipureintro; exact Hnw
     iframe Hp
-    iintro %p' Hp %Hl %Hok' %Hak'
-    iapply Hback $$ %p' Hp %Hl %Hok'
+    iintro %p' Hp %Hl %Hok' %Hak' %Hact
+    iapply Hback $$ %p' Hp %Hl %Hok' [] %Hact
     iintro !> %Hg'
     exact absurd Hg' Hg
 
@@ -3706,7 +3769,7 @@ theorem ownRaftPhysC_view (r : Loc) (id : w64) (s : NState) :
             ⌜s.role = .leader → uint.Z (logLast s.logst) ≤ uint.Z (logLast ls')⌝ -∗
             -- (2026-11-30, T2 stage 2: F2) at a leader stepping as one, its terms kept and `NGhost.ak`
             ⌜s.role = .leader → s.stepfn = stepFuncOf .leader →
-              TermsKept s.term s.logst ls' ∧ g.ak = s.gh.ak⌝ -∗
+              TermsKept s.term s.logst ls' ∧ g.ak = s.gh.ak ∧ g.pe = s.gh.pe⌝ -∗
             -- (2026-10-19, D21 M2r) the modes' facts of the new queues
             ⌜XfOk id { s with outbox := o, logst := ls', gh := g, rd := rd' } (ms1' ++ ms2')⌝ -∗
             qSrcs g.sn (ms1' ++ ms2') (· ∈ ls'.ksn) -∗
@@ -3787,14 +3850,17 @@ theorem ownRaftPhysC_view (r : Loc) (id : w64) (s : NState) :
   ihave Hr := Hback $$ %sl1' %sl2' %rs' HfTerm HfVote Hfrs Hflog Hfst Hfm Hfma Hfld
   ihave #Hf2 := prAkW_transfer (GF := GF) s { s with outbox := o, logst := ls', gh := g, rd := rd' }
     (fun v p' h1 h2 h3 h4 => ⟨(Hkv' h1 h2).1.2.2.2, p', h1, h2, h3, h4, fun c H =>
-      (H.kept (Hkv' h1 h2).1).congr rfl rfl (Hkv' h1 h2).2⟩) $$ Hf2
+      (H.kept (Hkv' h1 h2).1).congr rfl rfl (Hkv' h1 h2).2.1⟩) $$ Hf2
   try (ihave #Hf2 := prAkW_congr (GF := GF) s { s with outbox := o, logst := ls', gh := g, rd := rd' } rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2)
   iapply ownRaftPhysCV_intro c _ _ _ { s with outbox := o, logst := ls', gh := g, rd := rd' }
       { rv with msgs' := sl1', msgsAfterAppend' := sl2', readStates' := rs' } ms1' ms2' lok
     Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward
     (fun h => Hmms (by rw [← Hrd'.2.2]; exact h)) HnoCCV HnoCheckQuorum HnoLearner
     HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok (by simp only; rw [Hgtr]; exact Htl) Hlogp Htick HmsgsAA_ok' Hout_term' Hg1 Hg2 Hvoter
-    ((Hprok.mono_log Hle').of_fields rfl rfl rfl Hgns.1) Hnsl Hxf' Hlq' Hhld
+    ((Hprok.mono_log Hle').of_fields rfl rfl rfl Hgns.1 (fun hl hs => ⟨hs, rfl, fun v hv => by
+      have he : g.pe = s.gh.pe := ((Hkv' hl hs).2.2)
+      show (g.pe !! v).isSome = true
+      rw [he]; exact hv⟩)) Hnsl Hxf' Hlq' Hhld
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox' Hnscap Hscert' Hf2
 
 

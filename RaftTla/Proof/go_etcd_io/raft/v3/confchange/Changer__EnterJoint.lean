@@ -189,13 +189,22 @@ theorem confchange.Changer.EnterJoint.wp_proof
       tracker.Config) (DFrac.own 1) (⟨c.incoming, c.incoming, c.learners, c.learnersNext, false⟩ : CfgM)
       vin mout Harr2 (by simpa using Hal) $$ Hin [Hmout] Hl Hln
     unfold ownIdsetC; iright; iframe Hmout; ipureintro; exact Hi0
-  ihave Hnew := ownNewPr_copies (GF := GF) chg pvs
+  ihave Hnew := ownNewPr_copies (GF := GF) (A := fun k => l.length ≤ 1 → pvs !! k = none) chg pvs
   ihave Hw := ownWork_intro chg pvs cfg_ptr trk
     (⟨(⟨c.incoming, c.incoming, c.learners, c.learnersNext, false⟩ : CfgM), flagsOf pvs⟩ : CCState)
     _ prs' pvs rfl $$ Hcfgp Hc0 Htrk Hcopies Hnew
   -- `c.apply(&cfg, trk, ccs...)`
   wp_auto
-  wp_apply wp_Changer_apply c_ptr cfg_ptr trk chg pvs _ ccs ls l _ _ Hmi $$ [$c $Hccs $Hcl $Hw]
+  wp_apply wp_Changer_apply c_ptr cfg_ptr trk chg pvs _ ccs ls l _ _ (fun k => l.length ≤ 1 → pvs !! k = none)
+      (fun k => by
+        by_cases hl : l.length ≤ 1
+        · cases hk : pvs !! k with
+          | none => exact .inl (fun _ => rfl)
+          | some pv =>
+            refine .inr ⟨hl, ?_⟩
+            show k ∈ flagsOf pvs
+            rw [flagsOf_mem, hk]; rfl
+        · exact .inl (fun h => absurd h hl)) Hmi $$ [$c $Hccs $Hcl $Hw]
     as %err2 ⟨c, Hccs, Hres⟩
   have Hej : enterJointM autoLeave l { cfg := c, prs := flagsOf pvs } =
       match (applyM l (⟨(⟨c.incoming, c.incoming, c.learners, c.learnersNext, false⟩ : CfgM), flagsOf pvs⟩ : CCState)) with

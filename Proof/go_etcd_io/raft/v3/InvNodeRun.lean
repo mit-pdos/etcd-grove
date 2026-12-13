@@ -124,7 +124,7 @@ theorem ownRaftPhys_lead (c : CfgM) (r : Loc) (id : w64) (s : NState) :
   iintro Hl Ht
   ihave H := Hclose $$ %sl1 %sl2 %ms1 %ms2 %s.outbox %s.logst %s.gh %rss %s.rd Ht Hf_Vote
     Hf_readStates HreadStates HreadStates_cap %(⟨rfl, rfl, rfl⟩ : _ ∧ _ ∧ _) Hf_raftLog Hf_state Hl Hf_msgs Hmsgs Hmsgs_cap Hf_msgsAA HmsgsAA HmsgsAA_cap Houtbox
-    %HmsgsAA_ok %Hout_term %Hgh_out %(Hgh_unst.1) %(⟨rfl, Hgh_unst.2.1, fun _ h => h⟩) %(fun _ => Int.le_refl _) %(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl⟩) %Hxf Hscert %(rfl : s.gh.tr = s.gh.tr) %Hlq Hlog
+    %HmsgsAA_ok %Hout_term %Hgh_out %(Hgh_unst.1) %(⟨rfl, Hgh_unst.2.1, fun _ h => h⟩) %(fun _ => Int.le_refl _) %(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl, rfl⟩) %Hxf Hscert %(rfl : s.gh.tr = s.gh.tr) %Hlq Hlog
   iapply ownRaftPhysC_eq c r id _ _ (by cases s; rfl) $$ H
 
 /-- The raft struct out of the node (`r` is the node's raft pointer), and back. -/
@@ -506,7 +506,7 @@ theorem ownRawNodeReady_abandon_keep (γ : RaftNames) (rn : Loc) (id : w64) (rs 
     %(⟨fun h => (of_decide_eq_true h).imp (fun x => x) Hrsn, Hgh_unst.1.2⟩ : GhLogOk g s.logst)
     %(⟨rfl, fun _ => ⟨rfl, rfl, rfl, Int.le_refl _⟩, fun _ h => h⟩ :
       g.ns = s.gh.ns ∧ LogNsKeep s s.logst ∧ ∀ m ∈ s.outbox, m ∈ s.outbox)
-    %(fun _ => Int.le_refl _) %(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl⟩) %(Hxf.of_fields rfl rfl rfl) Hscert %(rfl : g.tr = s.gh.tr) %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
+    %(fun _ => Int.le_refl _) %(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl, rfl⟩) %(Hxf.of_fields rfl rfl rfl) Hscert %(rfl : g.tr = s.gh.tr) %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
   ihave #Hdeliv : isCommitted γ rs.delivered $$ []
   · iapply isCommitted_mono γ rs.delivered (rs.delivered ++ ce) (List.prefix_append _ _)
       $$ Hcommitted
@@ -720,6 +720,210 @@ theorem ownRawNode_peRec (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (
     isplitl [Hghost]
     · iexact Hghost
     iexact H
+
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) `ownRawNode` as `ownRawNodeWith` of a true fact. -/
+theorem ownRawNode_with_true (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) :
+    ownRawNode (GF := GF) γ rn id rs ⊢ ownRawNodeWith (fun _ => True) γ rn id rs := by
+  iintro H
+  iunfold ownRawNode at H
+  iunfold ownRawNodeWith
+  icases H with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, %steps, %gc, H⟩
+  iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
+  isplitr
+  · ipureintro; trivial
+  iexact H
+
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) **A peer with evidence recorded** in `NGhost.pe` (as
+`ownRawNode_peRec`, for any id), keeping a fact `φ` that recording keeps. -/
+theorem ownRawNodeWith_peIns (φ : NState → Prop) (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
+    (k : w64) (Hφ : ∀ s, φ s → φ { s with gh := { s.gh with pe := insert k s.gh.pe } }) :
+    ⊢ □ (⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ k) -∗ ownRawNodeWith φ γ rn id rs -∗
+      ownRawNodeWith (fun s => φ s ∧ (s.gh.pe !! k).isSome = true) γ rn id rs := by
+  iintro #Hev H
+  iunfold ownRawNodeWith at H
+  iunfold ownRawNodeWith
+  icases H with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, %steps, %gc, %Hφs, Hrn, Hphys, Hghost, H⟩
+  ihave Hphys := ownRaftPhysC_pe_record (c := cf) (V := cf.voters) rnv.raft' id s k $$ Hphys
+  ihave Hghost := ownStepGhost_pe_record γ _ cf id s k $$ Hev Hghost
+  iexists { s with gh := { s.gh with pe := insert k s.gh.pe } }, cf, fp, ds, rnv, sv, hprev, steps, gc
+  isplitr
+  · ipureintro
+    refine ⟨Hφ s Hφs, ?_⟩
+    show ((<[k := ()]> s.gh.pe : GMap w64 Unit) !! k).isSome = true
+    rw [GMap.lookup_insert]; rfl
+  isplitl [Hrn]
+  · iexact Hrn
+  isplitl [Hphys]
+  · iexact Hphys
+  isplitl [Hghost]
+  · iexact Hghost
+  iNamed H
+  ihave #Hstrecs := ackInv_pe γ rs s (insert k s.gh.pe) $$ Hstrecs
+  ihave Hledger := restoreLedger_pe γ id rs.sn s (insert k s.gh.pe) $$ Hledger
+  ihave #Hdur := durTie_pe γ id rs s (insert k s.gh.pe) $$ Hdur
+  ihave Hrntr := rnTrace_pe γ rnv.raft' id cf rs.delivered s (insert k s.gh.pe) $$ Hrntr
+  simp only [named]
+  iframe Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
+  ipureintro
+  have Hstok' := stepsOk_mono_le s { s with gh := { s.gh with pe := insert k s.gh.pe } }
+    rs.steps (Int.le_refl _) ⟨rfl, rfl⟩ (Int.le_refl _) rfl (Int.le_refl _) Hstok
+  exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok', Htrm, Hstor, Hpvoff, Hrs_out,
+    Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie⟩
+
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) **The ids of a list recorded** in `NGhost.pe`, with evidence
+for every id, keeping a fact `φ` that recording keeps. -/
+theorem ownRawNodeWith_peRecList (φ : NState → Prop) (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
+    (Hφ : ∀ s k, φ s → φ { s with gh := { s.gh with pe := insert k s.gh.pe } }) (L : List w64) :
+    ⊢ □ (∀ k, ⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ k) -∗ ownRawNodeWith φ γ rn id rs -∗
+      ownRawNodeWith (fun s => φ s ∧ ∀ k ∈ L, (s.gh.pe !! k).isSome = true) γ rn id rs := by
+  induction L with
+  | nil =>
+    iintro - H
+    iunfold ownRawNodeWith at H
+    iunfold ownRawNodeWith
+    icases H with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, %steps, %gc, %Hφs, H⟩
+    iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
+    isplitr
+    · ipureintro; exact ⟨Hφs, fun k hk => by cases hk⟩
+    iexact H
+  | cons k L IH =>
+    have Hstab : ∀ s, (φ s ∧ ∀ j ∈ L, (s.gh.pe !! j).isSome = true) →
+        (φ { s with gh := { s.gh with pe := insert k s.gh.pe } } ∧
+          ∀ j ∈ L, (({ s with gh := { s.gh with pe := insert k s.gh.pe } } : NState).gh.pe !! j).isSome = true) := by
+      intro s hs
+      refine ⟨Hφ s k hs.1, fun j hj => ?_⟩
+      show ((<[k := ()]> s.gh.pe : GMap w64 Unit) !! j).isSome = true
+      by_cases hkj : k = j
+      · subst hkj; rw [GMap.lookup_insert_eq]; rfl
+      · rw [GMap.lookup_insert_ne _ _ hkj]; exact hs.2 j hj
+    iintro #Hev H
+    ihave H := IH $$ Hev H
+    ihave H := ownRawNodeWith_peIns _ γ rn id rs k Hstab $$ [] H
+    · imodintro; iapply Hev
+    iunfold ownRawNodeWith at H
+    iunfold ownRawNodeWith
+    icases H with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, %steps, %gc, %Hφs, H⟩
+    iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
+    isplitr
+    · ipureintro
+      refine ⟨Hφs.1.1, fun j hj => ?_⟩
+      rcases List.mem_cons.1 hj with rfl | hj
+      · exact Hφs.2
+      · exact Hφs.1.2 j hj
+    iexact H
+
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) **The ids of a set read off the node's state recorded** in
+`NGhost.pe` (`X` not reading `pe`), with evidence for every id: what `raft.applyConfChange`'s callers
+do before the call (`ApplyCCPe`), `X` covering the new configuration's ids. -/
+theorem ownRawNode_peRecSet (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
+    (X : NState → GSet w64) (HX : ∀ s k, X { s with gh := { s.gh with pe := insert k s.gh.pe } } = X s) :
+    ⊢ □ (∀ k, ⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ k) -∗ ownRawNode γ rn id rs -∗
+      ownRawNodeWith (fun s => ∀ k, k ∈ X s → (s.gh.pe !! k).isSome = true) γ rn id rs := by
+  iintro #Hev H
+  ihave H := ownRawNode_with_true γ rn id rs $$ H
+  iunfold ownRawNodeWith at H
+  icases H with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, %steps, %gc, -, H⟩
+  ihave H : ownRawNodeWith (GF := GF) (fun s' => X s' = X s) γ rn id rs $$ [H]
+  · iunfold ownRawNodeWith
+    iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
+    isplitr
+    · ipureintro; rfl
+    iexact H
+  ihave H := ownRawNodeWith_peRecList _ γ rn id rs (fun s' k h => (HX s' k).trans h)
+    (elements (X s)) $$ Hev H
+  iunfold ownRawNodeWith at H
+  iunfold ownRawNodeWith
+  icases H with ⟨%s', %cf', %fp', %ds', %rnv', %sv', %hprev', %steps', %gc', %Hφs, H⟩
+  iexists s', cf', fp', ds', rnv', sv', hprev', steps', gc'
+  isplitr
+  · ipureintro
+    intro k hk
+    rw [Hφs.1] at hk
+    exact Hφs.2 k ((GMap.elem_of_elements _ _).2 hk)
+  iexact H
+
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) `ApplyCCPe` at a simple configuration whose ids a recorded set
+covers. -/
+theorem applyCCPe_simple {c : CfgM} {cfg lrn' : GSet w64} {id : w64} {s : NState}
+    (X : GSet w64) (Hc : ∀ k, k ∈ cfg → k ∈ X) (Hl : ∀ k, k ∈ lrn' → k ∈ X)
+    (Hpe : ∀ k, k ∈ X → (s.gh.pe !! k).isSome = true) : ApplyCCPe c (cfgState cfg lrn') id s := by
+  intro _ _ _ v hv _
+  have e : (cfgState cfg lrn').cfg.ids = cfg ∪ lrn' := by
+    show (CfgM.simple cfg lrn').ids = _
+    unfold CfgM.ids; rw [CfgM.voters_simple]; rfl
+  rw [e] at hv
+  rcases (GMap.elem_of_union _ _ _).1 hv with h | h
+  · exact Hpe v (Hc v h)
+  · exact Hpe v (Hl v h)
+
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) The ids of the configuration a change gives at a node of the
+static cluster `cfg` tracking `prs` (empty if the model refuses it): what a static `ApplyConfChange` records. -/
+def ccNewIds (t : raftpb.ConfChangeTransition) (ccs : List ConfChangeSingleM) (cfg prs : GSet w64) :
+    GSet w64 :=
+  match ccApplyM t ccs (cfgState cfg (prs \ cfg)) with
+  | some c' => c'.cfg.ids
+  | none => ∅
+
+theorem ccNewIds_of {t : raftpb.ConfChangeTransition} {ccs : List ConfChangeSingleM} {cfg prs : GSet w64}
+    {c' : CCState} (h : ccApplyM t ccs (cfgState cfg (prs \ cfg)) = some c') :
+    ccNewIds t ccs cfg prs = c'.cfg.ids := by
+  simp [ccNewIds, h]
+
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) `ApplyCCPe` from every id of the new configuration recorded. -/
+theorem applyCCPe_of_rec {c : CfgM} {c' : CCState} {id : w64} {s : NState}
+    (Hpe : ∀ k, k ∈ c'.cfg.ids → (s.gh.pe !! k).isSome = true) : ApplyCCPe c c' id s :=
+  fun _ _ _ v hv _ => Hpe v hv
+
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) A weaker fact of `ownRawNodeWith`. -/
+theorem ownRawNodeWith_mono (φ ψ : NState → Prop) (H : ∀ s, φ s → ψ s) (γ : RaftNames) (rn : Loc)
+    (id : w64) (rs : RNState) :
+    ownRawNodeWith (GF := GF) φ γ rn id rs ⊢ ownRawNodeWith ψ γ rn id rs := by
+  iintro Hw
+  iunfold ownRawNodeWith at Hw
+  iunfold ownRawNodeWith
+  icases Hw with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, %steps, %gc, %Hφs, Hw⟩
+  iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
+  isplitr
+  · ipureintro; exact H s Hφs
+  iexact Hw
+
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) In a static cluster every id has `peerEvidence`
+(`cfgCommitted` holds of any configuration). -/
+theorem peerEvidence_static (γ : RaftNames) (Hst : γ.reDyn = none) (k : w64) :
+    ⊢ peerEvidence (GF := GF) γ k := by
+  iunfold peerEvidence
+  iright
+  iexists cfgM ∅ ∅, { cfgM ∅ ∅ with autoLeave := true }
+  iunfold cfgCommitted
+  isplitr
+  · ileft; ipureintro; exact Hst
+  isplitr
+  · ileft; ipureintro; exact Hst
+  ipureintro
+  intro h
+  have := congrArg CfgM.autoLeave h
+  simp [cfgM] at this
+
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) **A static node records a set of ids** read off its state
+(`ownRawNode_peRecSet` with `peerEvidence_static`); a dynamic one records nothing. -/
+theorem ownRawNode_peRecStatic (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
+    (X : NState → GSet w64) (HX : ∀ s k, X { s with gh := { s.gh with pe := insert k s.gh.pe } } = X s) :
+    ownRawNode (GF := GF) γ rn id rs ⊢
+      ownRawNodeWith (fun s => γ.reDyn = none → ∀ k, k ∈ X s → (s.gh.pe !! k).isSome = true) γ rn id rs := by
+  iintro H
+  by_cases Hst : γ.reDyn = none
+  · ihave H := ownRawNode_peRecSet γ rn id rs X HX $$ [] H
+    · imodintro; iintro %k -; iapply peerEvidence_static γ Hst k
+    iapply ownRawNodeWith_mono _ _ (fun s h _ => h) $$ H
+  · ihave H := ownRawNode_with_true γ rn id rs $$ H
+    iapply ownRawNodeWith_mono _ _ (fun s _ h => absurd h Hst) $$ H
 
 /-- `r.Step(m)` on a message from the network, `r` the node's raft struct: the tail of
 `RawNode.Step` (its guards are `run`'s own code). (2026-10-16, stage R5: the message is the
@@ -1661,7 +1865,9 @@ theorem wp_applyConf_dyn
     -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`)
     (Hglq : s.gh.lq = [] := by tr_keep)
     -- (2026-12-04, raft boot-pending route (A)) `ownRawNode`'s configuration tie
-    (Hcftie : RNTie γ rs gc cf s) :
+    (Hcftie : RNTie γ rs gc cf s)
+    -- (2026-12-13, W02 `hBF` stage 3) the new configuration's peers recorded (`ApplyCCPe`)
+    (Hpe : ApplyCCPe cf cs' id s) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
         rawNodeOwn rn rnv ∗ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
         ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s ∗
@@ -1749,7 +1955,7 @@ theorem wp_applyConf_dyn
       (fun h => by
         rcases h with h | h
         · exact absurd h Hnc
-        · exact absurd h Hnpc) Hli2 Hlt
+        · exact absurd h Hnpc) Hli2 Hlt Hpe
     (by tr_none) $$ [$Hphys $Hch] as %cs %xs %os %ls %lns %s' ⟨Hphys, Hch, Hcs, %Hcs0, %Hok⟩
   unfold ncfupd
   iintro Hnc
@@ -2003,6 +2209,12 @@ theorem wp_rn_raft_applyConfChange
   iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hccs, Hlc⟩ HΦ
   icases ownRawNode_mode γ rn id rs $$ Hrn with ⟨%Hmd, Hrn⟩
   have Hm : rs.mode = .static := Hmd.2 Hst
+  -- (2026-12-13, W02 `hBF` stage 3) the tracked ids and the voters recorded (`ApplyCCPe`): a static
+  -- cluster has evidence for every id
+  ihave Hrn := ownRawNode_peRecSet γ rn id rs (fun s => γ.reCfg ∪ domSet s.progress) (fun _ _ => rfl)
+    $$ [] Hrn
+  · imodintro; iintro %k -; iapply peerEvidence_static γ Hst k
+  iunfold ownRawNodeWith at Hrn
   iNamed Hrn
   ihave #Hr' := rawNodeOwn_raft rn rnv $$ Hrn
   icombine Hr Hr' gives %Heq
@@ -2020,7 +2232,9 @@ theorem wp_rn_raft_applyConfChange
   icases ownRaftPhys_lastTerm γ.reCfg rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
   ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
   wp_apply +noauto (raft.applyConfChange.spec_simple wp_raft_applyConfChange) γ.reCfg rnv.raft' id
-      s cc ccm DFrac.discard lrn' Hd' Hsz' Hn' Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt Hin (by tr_none)
+      s cc ccm DFrac.discard lrn' Hd' Hsz' Hn' Hltz (fun hl => by rw [Hwf.1, hl]) Hli2 Hlt
+      (applyCCPe_simple _ (fun k hk => GMap.elem_of_union_l _ hk)
+        (fun k hk => GMap.elem_of_union_r _ (Hlp k hk)) Hφ) Hin (by tr_none)
     $$ [$Hphys $Hccs] as %cs %xs %ls %s' ⟨Hphys, Hccs, Hcs, %Hcs0, %Hok, %Hdom'⟩
   unfold ncfupd
   iintro Hnc
@@ -2065,6 +2279,137 @@ theorem ownRawNode_borrow_in (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
     Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Htrk Hnl
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hcl Hsloc Hhist Hledger Hlw Hxw Hdur Hdd
 
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) **The configurations around a committed conf entry are
+committed** (dynamic mode): the ghost configuration `g.cfg`, kept from the applied index to the entry `k`
+of a committed log `D`, and `gc'`, the one the entry's decision makes of it (`cfgCommitted`: the folds of
+`D.take k` and `D.take (k + 1)`). Two distinct ones are `peerEvidence` for any id: what a dynamic
+`applyConfChange`'s caller records the new configuration's ids with (`ApplyCCPe`). -/
+theorem ownStepGhost_applyConf_cfgs (γ : RaftNames) (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0)
+    (g : RGh) (c : CfgM) (id : w64) (s : NState) (D : List EntryM) (k : Nat) (e : EntryM)
+    (op' : CCOp) (gc' : CCState)
+    (Hlen : (D.length : Int) ≤ uint.Z s.logst.committed)
+    (Hk1 : g.cidx ≤ k) (Hk2 : k < D.length) (Hke : D[k]? = some e) (Hconf : IsConfEnt e)
+    (Hnoc : CfgKeep (effDec dec g.decs) D g.cidx k g.cfg)
+    (Hdec : effDec dec g.decs (D.take k) e = some (.apply op'))
+    (Hstep' : ccStepB op' g.cfg = some gc') :
+    ⊢ isCommitted (GF := GF) γ D -∗ ownStepGhost γ (.dyn dec c0 h0 g) c id s -∗
+      (cfgCommitted γ g.cfg.cfg ∗ cfgCommitted γ gc'.cfg) ∗ ownStepGhost γ (.dyn dec c0 h0 g) c id s := by
+  iintro #HDd Hghost
+  icases ownStepGhost_deliv γ dec c0 h0 g c id s D Hlen $$ HDd Hghost with ⟨%Hdp, Hghost⟩
+  icases (ownStepGhost_dyn γ dec c0 h0 g c id s).1 $$ Hghost with ⟨%HDc, #HM, Hgr, #Hcl⟩
+  have HD := HDc.1
+  iunfold ownRaftGhostR at Hgr
+  icases Hgr with ⟨Hg, %HI, #Hfr⟩
+  have H0 : cfgFold (effDec dec g.decs) c0 (D.take g.cidx) = some g.cfg := by
+    have h := HI.cfg
+    obtain ⟨t, ht⟩ := Hdp
+    have e1 : (rOf s g).full.take (rOf s g).cidx = D.take g.cidx := by
+      show (rOf s g).full.take g.cidx = _
+      rw [← ht, List.take_append_of_le_length (by omega)]
+    rw [e1] at h
+    exact h
+  have Hk : cfgFold (effDec dec g.decs) c0 (D.take k) = some g.cfg := Hnoc.fold Hk1 H0
+  have Hk' : cfgFold (effDec dec g.decs) c0 (D.take (k + 1)) = some gc' := by
+    rw [show D.take (k + 1) = D.take k ++ [e] by rw [List.take_add_one, Hke]; rfl, cfgFold_snoc, Hk,
+      Option.bind_some]
+    unfold entStep
+    rw [ite_eq_left Hconf, Hdec, Option.bind_some]
+    exact Hstep'
+  isplitr
+  · isplitr
+    · iunfold cfgCommitted
+      iright
+      iexists D.take k, g.decs
+      isplitr
+      · iapply isCommitted_mono γ (D.take k) D (List.take_prefix _ _) $$ HDd
+      isplitr
+      · iexact HM
+      ipureintro
+      unfold CfgAt; rw [HD]; simp [DynCfg.ofFold, Hk]
+    · iunfold cfgCommitted
+      iright
+      iexists D.take (k + 1), g.decs
+      isplitr
+      · iapply isCommitted_mono γ (D.take (k + 1)) D (List.take_prefix _ _) $$ HDd
+      isplitr
+      · iexact HM
+      ipureintro
+      unfold CfgAt; rw [HD]; simp [DynCfg.ofFold, Hk']
+  iapply (ownStepGhost_dyn γ dec c0 h0 g c id s).2
+  isplitr
+  · ipureintro; exact HDc
+  isplitr
+  · iexact HM
+  isplitl [Hg]
+  · iunfold ownRaftGhostR
+    iframe Hg Hfr
+    ipureintro; exact HI
+  iexact Hcl
+
+open Iris.ProofMode in
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) **A dynamic change's two configurations committed**, read off
+the node (`ownStepGhost_applyConf_cfgs`) at a node not boot-pending, under `DynCCPreOp`: the node's
+configuration `rs.cfg` and the change's result `cs'`. -/
+theorem ownRawNode_applyConf_cfgs (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
+    (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (h1 : CCGood c0) (hm : rs.mode = .dyn dec c0 h0 h1)
+    (k : Nat) (e : EntryM) (cs' : CCState) (op : CCOp) (M : DecMap) (hb : rs.bpend = false)
+    (D : List EntryM) (HDs : D = rsDlv rs ∨ D = rs.delivered)
+    (Hpre : DynCCPreOp (effDec dec M) D rs.capplied rs.cfg op k e cs') :
+    ⊢ decLb (GF := GF) γ M -∗ ownRawNode γ rn id rs -∗
+      (cfgCommitted γ rs.cfg.cfg ∗ cfgCommitted γ cs'.cfg) ∗ ownRawNode γ rn id rs := by
+  iintro #HM H
+  iNamed H
+  have hdy : rs.mode.isDyn = true := by rw [hm]; rfl
+  icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, gc, fp, ds⟩ cf id s M
+    $$ [$HM $Hghost] with ⟨%Hsub, Hghost⟩
+  have HsubM : M ⊆ ds ∪ M := by
+    rcases Hsub with h | h
+    · exact h
+    · rw [hm] at h; cases h
+  have Hpre' := Hpre.mono_dec (effDec_mono dec HsubM)
+  icases ownRaftPhysC_logwf cf rnv.raft' id s $$ Hphys with ⟨%Hlw, Hphys⟩
+  ihave #HDd0 : isCommitted γ (rsDlv rs) $$ []
+  · unfold rsDlv
+    cases hs : rs.slent with
+    | none => iexact Hdeliv
+    | some l => icases Hloanc with ⟨#H, -⟩; iexact H
+  have HDc0 : ((rsDlv rs).length : Int) ≤ uint.Z s.logst.committed := by
+    unfold rsDlv
+    cases hs : rs.slent with
+    | none => rw [Hdlen]; have := uint_Z_nonneg s.logst.applying; omega
+    | some l =>
+      obtain ⟨-, -, Hi, -, -, -, -, Hdl, -⟩ := Hloan.2.2.1 l hs
+      simp only; rw [Hdl]; have := uint_Z_nonneg l.snap.Metadata'.Index'; omega
+  ihave #HDd : isCommitted γ D $$ []
+  · rcases HDs with rfl | rfl
+    · iexact HDd0
+    · iexact Hdeliv
+  have HDc : (D.length : Int) ≤ uint.Z s.logst.committed := by
+    rcases HDs with rfl | rfl
+    · exact HDc0
+    · rw [Hdlen]; have := uint_Z_nonneg s.logst.applying; omega
+  have he : gc = rs.cfg := Hcftie.gc_eq hb hdy
+  obtain ⟨Hk1, Hk2, Hke, Hconf, Hnoc, ⟨op', Hdec, Hstep'⟩, -⟩ := Hpre'
+  let g : RGh := ⟨rs.capplied, gc, fp, ds ∪ M⟩
+  ihave Hghost : ownStepGhost γ (.dyn dec c0 h0 g) cf id s $$ [Hghost]
+  · rw [show (GMode.dyn dec c0 h0 g) = rs.mode.toG { (⟨rs.capplied, gc, fp, ds⟩ : RGh) with decs := ds ∪ M }
+      by rw [hm]; rfl]
+    iexact Hghost
+  icases ownStepGhost_applyConf_cfgs γ dec c0 h0 g cf id s D k e op' cs' HDc Hk1 Hk2 Hke Hconf
+      (by show CfgKeep _ _ _ _ gc; rw [he]; exact Hnoc) Hdec (by show ccStepB op' gc = _; rw [he]; exact Hstep')
+    $$ HDd Hghost with ⟨⟨#Hc1, #Hc2⟩, Hghost⟩
+  isplitr
+  · isplitr
+    · rw [← he]; iexact Hc1
+    · iexact Hc2
+  ihave Hghost : ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds ∪ M⟩) cf id s $$ [Hghost]
+  · iExactEq Hghost
+    rw [hm]; rfl
+  iapply ownRawNode_intro_tr γ rn id rs s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap
+    Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
+
 /-- `r.applyConfChange(cc)` on the node's raft struct in the dynamic mode (2026-10-15, stage N;
 `node.run`'s `confc` arm): `wp_applyConf_dyn` on `ownRawNode`, the changes read-only. -/
 theorem wp_rn_raft_applyConfChange_dyn
@@ -2098,7 +2443,37 @@ theorem wp_rn_raft_applyConfChange_dyn
         ⌜xs ≡ₚ elements cs'.cfg.incoming ∧ os ≡ₚ elements cs'.cfg.outgoing ∧
           ls ≡ₚ elements cs'.cfg.learners ∧ lns ≡ₚ elements cs'.cfg.learnersNext⌝ }} := by
   iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hccs, Hlc, #HM⟩ HΦ
+  -- (2026-12-13, W02 `hBF` stage 3) when the configuration changes, its ids recorded (`ApplyCCPe`): the
+  -- old and the new configurations are committed and distinct, `peerEvidence` for any id
+  ihave Hrn : ownRawNodeWith (fun s => rs.bpend = false → cs'.cfg ≠ rs.cfg.cfg →
+      ∀ j, j ∈ cs'.cfg.ids → (s.gh.pe !! j).isSome = true) γ rn id rs $$ [Hrn]
+  · by_cases hb : rs.bpend = false
+    · by_cases hne : cs'.cfg = rs.cfg.cfg
+      · ihave Hrn := ownRawNode_with_true γ rn id rs $$ Hrn
+        iapply ownRawNodeWith_mono _ _ (fun _ _ _ h => absurd hne h) $$ Hrn
+      · have Hpb : DynCCPreOp (effDec dec M) (rsDlv rs) rs.capplied rs.cfg (ccm.transition, ccm.changes)
+            k e cs' := by
+          rcases Hpre with ⟨-, h⟩ | ⟨h, -⟩
+          · exact h
+          · rw [hb] at h; cases h
+        icases ownRawNode_applyConf_cfgs γ rn id rs dec c0 h0 h1 hm k e cs' (ccm.transition, ccm.changes) M hb (rsDlv rs) (.inl rfl) Hpb $$ HM Hrn
+          with ⟨⟨#Hc1, #Hc2⟩, Hrn⟩
+        ihave Hrn := ownRawNode_peRecSet γ rn id rs (fun _ => cs'.cfg.ids) (fun _ _ => rfl) $$ [] Hrn
+        · imodintro
+          iintro %j -
+          iunfold peerEvidence
+          iright
+          iexists rs.cfg.cfg, cs'.cfg
+          iframe Hc1 Hc2
+          ipureintro; exact fun h => hne h.symm
+        iapply ownRawNodeWith_mono _ _ (fun _ h _ _ => h) $$ Hrn
+    · ihave Hrn := ownRawNode_with_true γ rn id rs $$ Hrn
+      iapply ownRawNodeWith_mono _ _ (fun _ _ h => absurd h hb) $$ Hrn
+  iunfold ownRawNodeWith at Hrn
   iNamed Hrn
+  have hdy0 : rs.mode.isDyn = true := by rw [hm]; rfl
+  have Hpe : ApplyCCPe cf cs' id s := fun hl _ hne v hv _ =>
+    Hφ (Hcftie.bpend_of_nonfol hdy0 (fun h => by rw [hl] at h; cases h)) (by rw [Hcftie.cfg hdy0]; exact hne) v hv
   -- (2026-10-28, the decision switch) the decisions join the ghost part
   icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, gc, fp, ds⟩ cf id s M
     $$ [$HM $Hghost] with ⟨%Hsub, Hghost⟩
@@ -2128,7 +2503,7 @@ theorem wp_rn_raft_applyConfChange_dyn
       DFrac.discard (rsDlv rs) ds Hpre' s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap Hstok
       Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs HDc
       (fun l hl => by simp [rsDlv, hl])
-      (fun hl => by simp [rsDlv, hl]) Hgtr HtrG (Hcftie := Hcftie)
+      (fun hl => by simp [rsDlv, hl]) Hgtr HtrG (Hcftie := Hcftie) (Hpe := Hpe)
     $$ [$Hpkg $Hrn $Hphys $Hghost $Hsdrf $Hsoft $Hhard $Hsteps $Hsteps_cap $Hpend $Hdeliv
       $Hstrecs $Hloanc $Hsloc $Hhist $Hledger $Hccs $Hlc $HDd $Hdur $Hdd]
   inext

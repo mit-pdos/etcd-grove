@@ -564,6 +564,21 @@ destination (`sentMsg_peer`); a fixed configuration turns it into `enteredByClus
 instance (γ : Cluster) (k : w64) : Persistent (nodePeerEvidence (GF := GF) γ k) := by
   unfold nodePeerEvidence; infer_instance
 
+/-- I-R. (W02 `hBF`, stage 4, 2026-12-13) **A sent `MsgSnap`'s destination is a peer**: in a bootstrapped
+cluster, its sender's evidence of the destination (`nodePeerEvidence`), recorded when the sender's tracker
+saw the peer active (`maybeSendSnapshot`'s `pr.RecentActive`, `NGhost.pe`) and handed out with the
+message by its `Ready` (`wirePeer`). -/
+theorem sentMsg_peer (γ : Cluster) (N : Namespace) (src : w64) (st : MsgSt) :
+    sentMsg (GF := GF) γ N src st ⊢
+      □ (⌜0 < γ.bootLen ∧ st.msg.Type' = MsgSnap⌝ -∗ nodePeerEvidence γ st.msg.To') := by
+  unfold sentMsg nodePeerEvidence Cluster.bootLen
+  iintro Hs
+  iunfold ApiImpl.sentMsg at Hs
+  icases Hs with ⟨-, -, -, -, -, -, -, #Hw⟩
+  iunfold wirePeer at Hw
+  iintro !> %h
+  iapply Hw $$ %(And.intro (List.ne_nil_of_length_pos h.1) h.2)
+
 /-- (open) **A snapshot of index `i` local to the node `id`** (2026-11-01, J8a; raft's `snapLocal`):
 with a directory (`Cluster.snapLoc γ id = some γd`) the index saved there (`nodeSnapLocal_of_elem`,
 `nodeSnapLocal_elem`), and nothing otherwise (`nodeSnapLocal_none`). What `node.Step` takes of a

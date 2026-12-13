@@ -818,7 +818,9 @@ theorem wp_applyConf_dyn_g
     -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`)
     (Hglq : s.gh.lq = [] := by tr_keep)
     -- (2026-12-04, raft boot-pending route (A)) `ownRawNode`'s configuration tie
-    (Hcftie : RNTie γ rs gc cf s) :
+    (Hcftie : RNTie γ rs gc cf s)
+    -- (2026-12-13, W02 `hBF` stage 3) the new configuration's peers recorded (`ApplyCCPe`)
+    (Hpe : ApplyCCPe cf cs' id s) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
         rawNodeOwn rn rnv ∗ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
         ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s ∗
@@ -934,7 +936,7 @@ theorem wp_applyConf_dyn_g
       (fun h => by
         rcases h with h | h
         · exact absurd h Hnc
-        · exact absurd h Hnpc) Hli2 Hlt
+        · exact absurd h Hnpc) Hli2 Hlt Hpe
       (fun hs => by
         have hγ : γ.reTrace ≠ none := Hgtr ▸ hs
         obtain ⟨Htcb, -, -⟩ := Htr hγ
@@ -1119,7 +1121,37 @@ theorem wp_rn_raft_applyConfChange_dyn_g
         ⌜xs ≡ₚ elements cs'.cfg.incoming ∧ os ≡ₚ elements cs'.cfg.outgoing ∧
           ls ≡ₚ elements cs'.cfg.learners ∧ lns ≡ₚ elements cs'.cfg.learnersNext⌝ }} := by
   iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hccs, Hlc, #HM⟩ HΦ
+  -- (2026-12-13, W02 `hBF` stage 3) when the configuration changes, its ids recorded (`ApplyCCPe`): the
+  -- old and the new configurations are committed and distinct, `peerEvidence` for any id
+  ihave Hrn : ownRawNodeWith (fun s => rs.bpend = false → cs'.cfg ≠ rs.cfg.cfg →
+      ∀ j, j ∈ cs'.cfg.ids → (s.gh.pe !! j).isSome = true) γ rn id rs $$ [Hrn]
+  · by_cases hb : rs.bpend = false
+    · by_cases hne : cs'.cfg = rs.cfg.cfg
+      · ihave Hrn := ownRawNode_with_true γ rn id rs $$ Hrn
+        iapply ownRawNodeWith_mono _ _ (fun _ _ _ h => absurd hne h) $$ Hrn
+      · have Hpb : DynCCPreOp (effDec dec M) (rsDlv rs) rs.capplied rs.cfg (ccm.transition, ccm.changes)
+            k e cs' := by
+          rcases Hpre with ⟨-, h⟩ | ⟨h, -⟩
+          · exact h
+          · rw [hb] at h; cases h
+        icases ownRawNode_applyConf_cfgs γ rn id rs dec c0 h0 h1 hm k e cs' (ccm.transition, ccm.changes) M hb (rsDlv rs) (.inl rfl) Hpb $$ HM Hrn
+          with ⟨⟨#Hc1, #Hc2⟩, Hrn⟩
+        ihave Hrn := ownRawNode_peRecSet γ rn id rs (fun _ => cs'.cfg.ids) (fun _ _ => rfl) $$ [] Hrn
+        · imodintro
+          iintro %j -
+          iunfold peerEvidence
+          iright
+          iexists rs.cfg.cfg, cs'.cfg
+          iframe Hc1 Hc2
+          ipureintro; exact fun h => hne h.symm
+        iapply ownRawNodeWith_mono _ _ (fun _ h _ _ => h) $$ Hrn
+    · ihave Hrn := ownRawNode_with_true γ rn id rs $$ Hrn
+      iapply ownRawNodeWith_mono _ _ (fun _ _ h => absurd h hb) $$ Hrn
+  iunfold ownRawNodeWith at Hrn
   iNamed Hrn
+  have hdy0 : rs.mode.isDyn = true := by rw [hm]; rfl
+  have Hpe : ApplyCCPe cf cs' id s := fun hl _ hne v hv _ =>
+    Hφ (Hcftie.bpend_of_nonfol hdy0 (fun h => by rw [hl] at h; cases h)) (by rw [Hcftie.cfg hdy0]; exact hne) v hv
   -- (2026-10-28, the decision switch) the decisions join the ghost part
   icases ownStepGhost_absorbM γ rs.mode ⟨rs.capplied, gc, fp, ds⟩ cf id s M
     $$ [$HM $Hghost] with ⟨%Hsub, Hghost⟩
@@ -1149,7 +1181,7 @@ theorem wp_rn_raft_applyConfChange_dyn_g
       DFrac.discard (rsDlv rs) ds Hpre' s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap Hstok
       Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs HDc
       (fun l hl => by simp [rsDlv, hl])
-      (fun hl => by simp [rsDlv, hl]) Hgtr Hkeep Htr (Hcftie := Hcftie)
+      (fun hl => by simp [rsDlv, hl]) Hgtr Hkeep Htr (Hcftie := Hcftie) (Hpe := Hpe)
     $$ [$Hpkg $Hrn $Hphys $Hghost $Hsdrf $Hsoft $Hhard $Hsteps $Hsteps_cap $Hpend $Hdeliv
       $Hstrecs $Hloanc $Hsloc $Hhist $Hledger $Hccs $Hlc $HDd $Hdur $Hrntr $Hdd]
   inext

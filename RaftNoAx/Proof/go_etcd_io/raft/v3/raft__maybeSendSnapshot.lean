@@ -137,6 +137,21 @@ theorem raft.maybeSendSnapshot.wp_proof
   ihave #Hv := prAkW_lookup s to pp ⟨Hlead, Hsf, Hpl, by rw [Hhl Hlead Hsf]; exact Hto⟩ $$ Hf2
   iunfold prAkV at Hv
   icases Hv with ⟨%cf, #Hcf, %Hpk⟩
+  -- (W02 `hBF`, stage 4) a recently active peer is a recorded one (`NGhost.pe`): the tracker's
+  -- active-peer clause (`ownRaftPhysC_activePeer`, stage 3; the leader itself excluded by `to ≠ id`)
+  icases (by
+      by_cases hra : pv.RecentActive' = true
+      · iintro H
+        icases ownRaftPhysC_activePeer c r id s to pp Hlead Hsf Hto Hpl
+          (by rw [← ((progressAbs_Some _ _ _).1 Habs).2.2.2.2.2.2.2.2]; exact hra) $$ H with ⟨%h, H⟩
+        iframe H
+        ipureintro; exact fun _ => h
+      · iintro H
+        iframe H
+        ipureintro; exact fun h => absurd h hra :
+      ⊢ ownRaftPhysCV (GF := GF) c c.voters r id s -∗
+        ⌜pv.RecentActive' = true → (s.gh.pe !! to).isSome = true⌝ ∗ ownRaftPhysCV c c.voters r id s)
+    $$ Hphys with ⟨%Hpes, Hphys⟩
   ihave #Hcn : storPast (GF := GF) s.logst.storage (max cf n) $$ []
   · by_cases hle : cf ≤ n
     · rw [Int.max_eq_right hle]; iexact Hn
@@ -237,7 +252,7 @@ theorem raft.maybeSendSnapshot.wp_proof
           exact H.becomeSnapshot Hnw (by
             obtain ⟨⟨-, -, Hcle⟩, -⟩ := Hcmb
             rw [Hnw.logLast_Z]; omega))
-      Hak'
+      Hak' %(PrActUpd.of_eq (by simp))
     wp_apply raft.wp_load_idC $$ Hphys as Hphys
     wp_raft_logC
     -- `&pb.Message{To: new(to), Type: pb.MsgSnap.Enum(), Snapshot: snapshot}`: the message owns
@@ -297,7 +312,7 @@ theorem raft.maybeSendSnapshot.wp_proof
       Or.inr (Or.inr (Or.inl (Or.inl ⟨rfl, rfl, rfl, rfl, Hto, Hns, Htz, Hlt0⟩)))
     wp_apply wp_raft_send c r id _ «$a0_ptr» mm [] (some sv) [] []
         [absSnapFrom mm id s.term sv sv.Metadata'.ConfState'.lists] (Or.inl rfl) Hok
-        (fun _ => ⟨sv, rfl, rfl, Hf3⟩) (fun h => absurd h (by simp [mm, MsgApp])) rfl (by tr_none) $$ [$Hphys $Hm] as Hphys
+        (fun _ => ⟨sv, rfl, rfl, Hf3, Hpes Hra⟩) (fun h => absurd h (by simp [mm, MsgApp])) rfl (by tr_none) $$ [$Hphys $Hm] as Hphys
     · -- (D22 S-b′3) the snapshot's certificate, from `raftLog.snapshot`
       iapply Hcert
     iapply HΦ $$ %true %([absSnapFrom mm id s.term sv sv.Metadata'.ConfState'.lists] : List Msg)

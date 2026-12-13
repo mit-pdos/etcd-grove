@@ -591,6 +591,7 @@ theorem RawNode.Bootstrap.wp_proof
         (by intro h; rcases h with h | h <;> rw [Hskr] at h <;> cases h)
         (by intro _ h; rw [Hskr] at h; cases h)
         (by intro h; rw [Hskr] at h; cases h)
+        (by intro h; rw [Hskr] at h; cases h)
       (fun _ => Hskr) $$ [$Hphys $Hcc2 $Hgate] as %cs %xs %os %ls %lns %sk' ⟨Hphys, -, -, -, %Hok, Hcap⟩
     obtain ⟨prs', pvs', Hsk'⟩ := applyCCOkC_nonleader _ _ _ _ Hok (by rw [Hskr]; decide)
     wp_for_post
