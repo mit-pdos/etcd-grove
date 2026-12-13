@@ -47848,3 +47848,30 @@ of raft's state is then served by the durability invariant
   committed from 0 (`νk.rk = 0`), as `storeDurR` requires.
 No trusted text, axiom or theorem A statement changes. Theorem A's
 closure does not reach `NodeStartSpecRK` (lead 19's ClosureChk).
+
+## Member/Start lead 21: NodeStartSpecRK at the seam's own snapshot hook, #92 7665523071 (2)
+
+I-S, I-W. Date 2026-12-13. codex-1's answer (2): `seams`' `Pr` is at the
+seam's own `γf`, and the node's WAL durability hook is
+`sdK := bkImage.srvSnapSd γsd γf` (`storeDurR` fixes `νk.sd` to it), so
+`codeR_restart.lawSeam` is false at the core's trivial hook `True`.
+- `NodeStartSpecRK γr id sdK Pr Qo`: `sdK` becomes a parameter (it was
+  quantified, so every caller could pick it). Its two hook premises
+  `#Hsdr` (a received snapshot saved at the member's directory is at
+  `sdK`) and `#Hwdur` (`walSnapDur sdK σ`) leave the pre: at
+  `srvSnapSd` `#Hsdr`'s form is false (a saved `.snap.db` without the
+  data store's receipt `snapRecF γf j` is not `srvSnapSd`), and the
+  hook's evidence is the seam's, about the seam's stores. The prover of
+  `NodeStartSpecRK` takes it from `Pr` (at X04's seam: `seamPr`, codex-1's
+  hook track: the local SaveSnap evidence and the records' certificates).
+- `NewServer.specRCore`'s premise stays at the trivial hook,
+  `NodeStartSpecRK γ id (fun _ => True) K.Pr K.Qo` (the core no longer
+  builds `Hsdr0`/`Hwdur0`). Found: the core cannot pass a real hook yet.
+  Its post (`InvRaftNode`'s server row, :1876) needs
+  `□ ∀ j, γ.sdo j -∗ γ.walK.sd j` with `⌜γ.sdo = fun _ => True⌝`, which
+  is false at `srvSnapSd`. The hook moves to `srvSnapSd γsd γf` once that
+  row carries the server's own-snapshot evidence ((3b) step 5, the hook
+  track). Until then `newServer_law_image`'s and `X04.hyps`' `hNS`, and
+  RealCheck's `W61_lawSeam`, stay at the trivial hook, and are false at
+  X04's seam (as at lead 20).
+No trusted text, axiom or theorem A statement changes.
