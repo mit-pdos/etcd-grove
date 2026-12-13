@@ -44355,3 +44355,8 @@ Carry them through both walk posts and re-use the actual srvRLogLb and
 length in the adapter. Remove the unused wHandover field which bypassed
 the read. This changes the internal store producer and keeps the public
 restart consumer and the trusted statement unchanged.
+
+## 2026-12-12 — #92 W06 I-B generation in the restart adapter (zeldovich-codex-1)
+Adopt Data/K1's per-generation DM (be43c5ba2f4, #92 7662677191) at
+KSwalk and restartWalk_adapter. Instantiate the existing walk at DM L,
+the same generation as the store in codeImg.
