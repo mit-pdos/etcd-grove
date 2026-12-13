@@ -876,18 +876,31 @@ theorem revokedK_of_gone (γr : ReadNames) (γl : GName) (id : w64) (hlm : γr.k
     have hn : id ∉ (kvLeases γr.kv Pg).ids := fun h => hout ((hx id).1 ((hcx id).2 ((hcg id).1 h)))
     iapply (revokedK_of_logRevoked γr.raft γr.kv Pg id hlm (hrev Pg (List.prefix_refl _) hn)) $$ Hinv Hr HPg
 
-/-- (#90 lease-timing, the TTL tie, ledger Session 62) **THE KV FACT, open: a committed log's grants are at
-`MaxLeaseTTL` in a deployment that grants only it (`γk.lt.cap`), and the cluster's minimum TTL is at most it** (`ttlNxLog`, with `kvLeases_ttlNx`
-for its table). The one point the server's TTL pin (`srvWlt`, `srvGrantTtlEv`) takes the KV leg from: the parallel
-session (`.wt/ttl`) proves it from `kvInv`'s conjuncts (the committed log's `ttlNxLog`, from `reqPropOkL`'s TTL conjunct
-and the grant permit; the minimum's bound). Until then `sorry`. -/
-/-- (#90 lease-timing, ledger Session 63) **OPEN (pure): `ttlNxLog` passes to a committed prefix** given as
+/-- (#90 lease-timing, ledger Session 63) **`ttlNxLog` passes to a committed prefix** given as
 `srvRLog_lb`'s `opsOf` prefix (an entry dropped by `opsOf`, a filler or an empty `ConfChangeV2`, has no data, so
 `ttlNxEntry` holds of it vacuously; `logRevGrantIds_opsOf`'s argument). -/
 theorem ttlNxLog_of_opsPrefix (nx : Bool) (A L : List EntryModel) (hL : ttlNxLog nx L)
     (hp : opsOf (A.map EntryModel.toLE) <+: L.map EntryModel.toLE) : ttlNxLog nx A := by
-  sorry
+  intro m hm
+  by_cases hd : m.data = []
+  · intro _ _ hne; exact absurd hd hne
+  have hmem : m.toLE ∈ opsOf (A.map EntryModel.toLE) := by
+    unfold opsOf
+    refine List.mem_filter.2 ⟨List.mem_map.2 ⟨m, hm, rfl⟩, ?_⟩
+    simp [LogEntry.isFiller, LogEntry.isEmptyV2, EntryModel.toLE, hd]
+  obtain ⟨m', hm', he⟩ := List.mem_map.1 (hp.subset hmem)
+  have ht : m'.typ = m.typ := congrArg LogEntry.type he
+  have hdd : m'.data = m.data := congrArg LogEntry.data he
+  have h' := hL m' hm'
+  unfold ttlNxEntry at h' ⊢
+  rw [← ht, ← hdd]
+  exact h'
 
+/-- (#90 lease-timing, the TTL tie, ledger Session 62) **THE KV FACT: a committed log's grants are at
+`MaxLeaseTTL` in a deployment that grants only it (`γk.lt.cap`), and the cluster's minimum TTL is at most it** (`ttlNxLog`, with `kvLeases_ttlNx`
+for its table). The one point the server's TTL pin (`srvWlt`, `srvGrantTtlEv`) takes the KV leg from: proved from
+`kvInv`'s conjuncts (the committed log's `ttlNxLog`, from `reqPropOkL`'s TTL conjunct and the grant permit; the
+minimum's bound, `kvInv_capMt`). -/
 theorem kv_ttlNx_lb (γ : ServerRaftNames) (γk : KVNames) (P : List EntryModel) :
     ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ P ={⊤}=∗
       ⌜(γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000) ∧ ttlNxLog γk.lt.cap P⌝ := by
