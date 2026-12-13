@@ -1184,10 +1184,11 @@ instance ltAncLb_timeless (γl : GName) (ans : List LtAnc) : Timeless (ltAncLb (
 
 /-- (#90 keepAliveOnce R (2), ledger Session 35) **A revoked lease's anchors** (persistent; `revokec`'s payload,
 which `Revoke` proves before it closes the channel): a lower bound of the anchors ending in `y` and `x`, both
-certified, with `id` in `y`'s domain and not in `x`'s (the revoke's own anchor). -/
+certified, with `id` in `y`'s domain and not in `x`'s (the revoke's own anchor); (ledger Session 38) `y`'s index
+below `x`'s (the anchors' order, `ltOwn`'s), so that `y`'s committed prefix is a prefix of `x`'s. -/
 def ltRevAnc (γl : GName) (id : w64) : IProp GF :=
   iprop(∃ (ans : List LtAnc) (y x : LtAnc), ltAncLb γl (ans ++ [y, x]) ∗ ltCert γl y ∗ ltCert γl x ∗
-    ⌜id ∈ y.2.2 ∧ id ∉ x.2.2⌝)
+    ⌜id ∈ y.2.2 ∧ id ∉ x.2.2 ∧ y.2.1 < x.2.1⌝)
 
 instance ltRevAnc_persistent (γl : GName) (id : w64) : Persistent (ltRevAnc (GF := GF) γl id) := by
   unfold ltRevAnc ltCert; infer_instance
@@ -3231,8 +3232,10 @@ theorem ltOwn_revAnc (γl : GName) (ans : List LtAnc) (xa xn : LtAnc) (id : w64)
     ltOwn (GF := GF) γl (ans ++ [xn]) ⊢ ltOwn γl (ans ++ [xn]) ∗ ltRevAnc γl id := by
   obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.1 hxa
   iintro Ho
-  icases ltOwn_facts γl _ $$ Ho with ⟨Ho, #Hlb, -, #Hc⟩
+  icases ltOwn_facts γl _ $$ Ho with ⟨Ho, #Hlb, %hpw, #Hc⟩
   iframe Ho
+  have hord : xa.2.1 < xn.2.1 :=
+    ((List.pairwise_append.1 hpw).2.2 xa (by simp) xn (by simp)).2
   ihave #Hca : ltCert γl xa $$ []
   · iapply (BigSepL.bigSepL_mem (PROP := IProp GF) (by simp : xa ∈ ys ++ [xa] ++ [xn])) $$ Hc
   ihave #Hcn : ltCert γl xn $$ []
@@ -3243,7 +3246,7 @@ theorem ltOwn_revAnc (γl : GName) (ans : List LtAnc) (xa xn : LtAnc) (id : w64)
   isplitr
   · rw [← he]; iexact Hlb
   iframe Hca Hcn
-  ipureintro; exact ⟨hin, hout⟩
+  ipureintro; exact ⟨hin, hout, hord⟩
 
 /-- (#90 pg53, S8c) **A TTL record from the pin**: what the pin `Wt` holds of `(γl, id, t)` is a record. -/
 theorem ttlRec_of_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :

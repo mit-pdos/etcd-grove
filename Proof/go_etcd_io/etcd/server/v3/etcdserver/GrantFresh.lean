@@ -681,6 +681,90 @@ theorem revokedK_of_logRevoked (γ : ServerRaftNames) (γk : KVNames) (Q : List 
   imodintro
   iexact Hev
 
+/-- (#90 keepAliveOnce R (3), ledger Session 38) **The KV invariant's base log has no lease** (`kvInv`'s pure
+conjunct, read and closed). -/
+theorem kvInv_log0NoLease (γ : ServerRaftNames) (γk : KVNames) :
+    ⊢ kvInv (GF := GF) γ γk ={⊤}=∗ ⌜mvcc.LogNoLease γk.log0⌝ := by
+  iintro #Hinv
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo, Hgs⟩
+  iunfold srvRLog at HL
+  imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo Hgs; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  exact Hok.2.2.2.2.2.1.2
+
+instance ltPsi_timeless (γr : ReadNames) (aD : Nat × List w64) : Timeless (ltPsi (GF := GF) γr aD) := by
+  unfold ltPsi; infer_instance
+
+/-- (#90 keepAliveOnce R (3), ledger Session 38) **An anchor's certificate at the server's handle is `ltPsi` at it**
+(the saved predicates agree under a later; `ltPsi` is timeless). -/
+theorem ltCert_ltPsi (γl : GName) (γr : ReadNames) (x : lease.LtAnc) :
+    lease.ltPsiPin (GF := GF) γl (ltPsi γr) ∗ lease.ltCert γl x ⊢ ▷ ltPsi γr x.2 := by
+  iintro ⟨#Hpin, #Hc⟩
+  iunfold lease.ltPsiPin at Hpin
+  iunfold lease.ltCert at Hc
+  iunfold lease.ltCertAt at Hc
+  icases Hpin with ⟨%γt, #Hp, #Hs⟩
+  icases Hc with ⟨%γt', %Ψ, #Hp', #Hs', #HΨ⟩
+  ihave %Eq := lease.lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst Eq
+  ihave #Hag := saved_pred_agree γt.ψ DFrac.discard DFrac.discard (ltPsi γr) Ψ x.2 $$ Hs Hs'
+  inext
+  ihave #Hiff := internalEq_iff _ _ $$ Hag
+  icases Hiff with ⟨-, #Hfrom⟩
+  ihave #H := Hfrom $$ HΨ
+  iexact H
+
+/-- (#90 keepAliveOnce R (3), ledger Session 38) **A revoked lease's anchors give its revocation** (or auth is on),
+with no grant witness: `ltRevAnc`'s anchors `y`, `x` (`y.a < x.a`) have committed prefixes `Py`, `Px` (`ltPsi`'s),
+so `Py <+: Px` (`srvRLogLb_prefix`); `id` is live at `Py`, so granted in it (`kvLeases_grant_fresh`), and not at `Px`:
+`id ∈ logRevokedIds γk Px`, and `revokedK_of_logRevoked`. -/
+theorem revokedK_of_revAnc (γr : ReadNames) (γl : GName) (id : w64) (hlm : γr.kv.lm = .revocable) :
+    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ lease.ltPsiPin γl (ltPsi γr) -∗
+      lease.ltRevAnc γl id ={⊤}=∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id := by
+  iintro #Hinv #Hr #Hpin #Hra
+  iunfold lease.ltRevAnc at Hra
+  icases Hra with ⟨%ans, %y, %x, -, #Hcy, #Hcx, %hyx⟩
+  obtain ⟨hiny, houtx, hlt⟩ := hyx
+  ihave Hy := ltCert_ltPsi γl γr y $$ [Hpin Hcy]
+  · iframe Hpin Hcy
+  ihave Hx := ltCert_ltPsi γl γr x $$ [Hpin Hcx]
+  · iframe Hpin Hcx
+  icases Hy with >#Hy
+  icases Hx with >#Hx
+  iunfold ltPsi at Hy
+  iunfold ltPsi at Hx
+  icases Hy with ⟨#HyD, %Py, #HPy, %hPy⟩
+  icases Hx with ⟨#HxD, %Px, #HPx, %hPx⟩
+  ihave %hy := HyD $$ HPy %hPy
+  ihave %hx := HxD $$ HPx %hPx
+  ihave %Hpf := srvRLogLb_prefix γr.raft Py Px $$ [$HPy $HPx]
+  have hpre : Py <+: Px := by
+    rcases Hpf with h | h
+    · exact h
+    · have := h.length_le; omega
+  imod kvInv_log0NoLease γr.raft γr.kv $$ Hinv with %h0
+  have hidRev : id ∈ logRevokedIds γr.kv Px := by
+    have hg : id ∈ logRevGrantIds γr.kv.lm Py := by
+      apply Classical.byContradiction
+      intro hn
+      exact kvLeases_grant_fresh γr.kv Py h0 hlm id hn ((hy id).2 hiny)
+    have hg' : id ∈ logRevGrantIds γr.kv.lm Px := by
+      obtain ⟨R, hR⟩ := hpre
+      rw [← hR]
+      unfold logRevGrantIds at hg ⊢
+      rw [List.filterMap_append]
+      exact List.mem_append_left _ hg
+    have hout : id ∉ (kvLeases γr.kv Px).ids := fun h => houtx ((hx id).1 h)
+    unfold logRevokedIds
+    exact List.mem_filter.2 ⟨hg', by simpa using hout⟩
+  iapply (revokedK_of_logRevoked γr.raft γr.kv Px id hlm hidRev) $$ Hinv Hr HPx
+
 /-- (#90 S8c, 5e texts 3 and 4′, ledger pg70; pg74) **A grant entry's evidence at the KV invariant**: for a committed
 grant `m` after `A`, the server's grant evidence (`srvGrantEv`) at the claim `kvClaim γk A` and TTL evidence
 (`srvGrantTtlEv`) of its grant `g`, given (in a revocable deployment) that the table after `m` holds `g`

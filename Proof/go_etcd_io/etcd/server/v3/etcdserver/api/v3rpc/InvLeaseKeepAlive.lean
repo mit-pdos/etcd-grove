@@ -75,9 +75,12 @@ instance kaUpOk_persistent (E : apply.AEnv GF) (γl : GName) (Up : Nat → KaReq
   unfold kaUpOk; infer_instance
 
 /-- (#90 keepAliveOnce) **Lease `id` has ended, for a holder of its revoke right** (persistent): the server's
-not-found evidence (a keep-alive's TTL `0`, `ErrLeaseNotFound`), at the KV names `γk`. -/
+not-found evidence (a keep-alive's TTL `0`, `ErrLeaseNotFound`), at the KV names `γk`. With auth on
+(`γk.au = true`) a revoke by an authorized client is admitted with no evidence (`gsInvK`'s `newRevokedOk`), so
+there the server knows only the mode (ledger Session 37, 2, recommendation (i)); the auth-off entry discharges the
+left disjunct by its member's `γk.au = false`. -/
 def leaseEndedK (γk : KVNames) (id : w64) : IProp GF :=
-  iprop(□ (revokeTokK γk id -∗ expiryEvK γk id))
+  iprop(⌜γk.au = true⌝ ∨ □ (revokeTokK γk id -∗ expiryEvK γk id))
 
 instance leaseEndedK_persistent (γk : KVNames) (id : w64) : Persistent (leaseEndedK (GF := GF) γk id) := by
   unfold leaseEndedK; infer_instance
@@ -87,10 +90,28 @@ theorem leaseEndedK_of_revoked (γk : KVNames) (id : w64) :
     revokedK (GF := GF) γk id ⊢ leaseEndedK γk id := by
   iintro #Hr
   iunfold leaseEndedK
+  iright
   imodintro
   iintro Ht
   iapply kvRevoked_expiryEv γk id
   iframe Hr Ht
+
+/-- (#90 keepAliveOnce) **With auth on, the not-found answer says only the mode** (`leaseEndedK`'s left
+disjunct). -/
+theorem leaseEndedK_au (γk : KVNames) (id : w64) (h : γk.au = true) :
+    ⊢ leaseEndedK (GF := GF) γk id := by
+  iunfold leaseEndedK
+  ileft
+  ipureintro
+  exact h
+
+/-- (#90 keepAliveOnce) **What `revokedK_of_logRevoked` gives ends the lease.** -/
+theorem leaseEndedK_of_au_or_revoked (γk : KVNames) (id : w64) :
+    (⌜γk.au = true⌝ ∨ revokedK (GF := GF) γk id) ⊢ leaseEndedK γk id := by
+  iintro [%h | #Hr]
+  · iapply leaseEndedK_au γk id h
+  · iapply leaseEndedK_of_revoked γk id
+    iexact Hr
 
 /-- (#90 keepAliveOnce) **A renewal's promise** (persistent): in the revocable mode, under S3, at the send time
 `τ0` the caller gave (`oτ0 = some τ0`), the lease `id` valid until `promiseUntilK τ0 ttl` (`leaseRenewAsPrimary`'s
