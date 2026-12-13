@@ -338,7 +338,8 @@ def walHardStopU (ℓ : WalLoc) (γw : GName) : IProp GF :=
 /-- (I-W, I-F) **`walHardBU` at a hard stop** (`walHardStopU` with `bootstrapBackend`'s record, as `walHardBU`). -/
 def walHardStopBU (ℓ : WalLoc) (γw : GName) (bkl : Loc) : IProp GF :=
   iprop(walHardStopU ℓ γw ∗ ∃ (bdq : DFrac) (bb : go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend)
-    (sdq : DFrac) (so : Option SnapC), bkl ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so)
+    (sdq : DFrac) (so : Option SnapC), bkl ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so ∗
+    ⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝)
 
 /-- (I-W, I-F) **OPEN LAW (a hypothesis, never an axiom; T1's): `bootstrapWALFromSnapshot` at a hard stop does not
 return** (`bootstrap.go:111`, `:861-869`): `ReadAll` fails at the hard stop and the call `Fatal`s, also after `Repair`
@@ -438,7 +439,7 @@ theorem walU_openHard
   ihave Hw : hardWt (GF := GF) γw i m x .handle $$ [Hpin Hhd]
   · iunfold hardWt
     iframe Hpin Hhd
-  icases Hbk with ⟨%bdq, %bb, %sdq, %so, Hbp, Hsnap⟩
+  icases Hbk with ⟨%bdq, %bb, %sdq, %so, Hbp, Hsnap, -⟩
   wp_apply (EtcdGrove.bootstrapWALFromSnapshot.wp_tornLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
       hRepair hRepairH hDrop hUnm
       walStoreUN (hardWt (GF := GF) γw i m x) (hardRows a γw i m x) hardRowsP

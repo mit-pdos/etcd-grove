@@ -37,7 +37,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 
 /-- **The boot members' ids are the voters** (`srvBootLogOk`: the boot log saves one member per voter). -/
-theorem memBoot_isSome_iff (ps : List w64) (boot : List EntryM) (hps : srvBootLogOk ps boot) (k : w64) :
+private theorem memBoot_isSome_iff (ps : List w64) (boot : List EntryM) (hps : srvBootLogOk ps boot) (k : w64) :
     ((memBoot boot).lookup k).isSome = true ↔ k ∈ ps := by
   have hids := bootSaved_ids ps boot hps
   constructor
@@ -112,7 +112,7 @@ theorem kvInv_c0_le (γ : ServerRaftNames) (γk : KVNames) :
 (the server `isServerM`, the image's committed log `srvRLogLb γr.raft A'`, and the pure `hiA`, `hmemb`, `himg`,
 `hA'.2`, `hvoters`), the configuration at the snapshot's index `j` and `confRowW`'s first case at it: every conf
 state a restart builds from the image's `members` bucket is that configuration. -/
-theorem snap_confRows (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+theorem snap_confRows (Lk : TLink GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (j : w64) (P : backend.BParams) (D : backend.Data)
     (A' : List EntryModel) (memI : GMap w64 apply.MemberM)
     (hiA : uint.Z j = uint.Z γr.raft.ai0 + A'.length)
@@ -120,7 +120,7 @@ theorem snap_confRows (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
     (himg : membership.clusterImageOk (backend.rbData P D) memI)
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     (hvoters : membership.allVoters memI) :
-    ⊢ isServerM (GF := GF) s γ ci TM E ρ γr -∗ srvRLogLb γr.raft A' ={⊤}=∗
+    ⊢ isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) -∗ srvRLogLb γr.raft A' ={⊤}=∗
       ∃ m : Membership, confAt γr.raft.raft.cl (uint.nat j) m ∗ confRowW γr.raft.raft.cl j D m := by
   iintro #Hsrv #HA
   iunfold isServerM at Hsrv

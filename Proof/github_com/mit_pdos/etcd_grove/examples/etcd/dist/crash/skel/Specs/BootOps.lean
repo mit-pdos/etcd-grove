@@ -112,7 +112,7 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   its own pre is unprovable, its callee spending a write-back token from a finite budget) the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
   `bootstrapBackend`, at the link `Lk` and row `Ir` its open allocated the consistent index's and the commit
   invariants at (batch 3 item 8, G2's F-Lk: G2's `serverRows` must say at which link/row the backend's rows are);
-* `backendHoU γd bk Lk Ir`: the open backend's handover part (data helper's D3 finding, lead 2026-12-11; the WAL's
+* `backendHoU γd bk Lk Ir cfg γB i0`: the open backend's handover part (data helper's D3 finding, lead 2026-12-11; the WAL's
   `walHandleHoU` precedent): G2's `dataU.serverRows.law` consumes `backendU` and returns this, handing the backend's
   open token `bOpen γB 1` to `NewServer`'s core (its reader pool, its error paths' `Close`, the built rows); it keeps
   the store's view and crash pieces, not `bOpen`, and `ImgR.dataHandover.spec` takes it at `Start`. `backendClose` and
@@ -145,7 +145,7 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   isDataStoreO : GName → IProp GF
   dataInvU : GName → IProp GF
   backendU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → Bool → IProp GF
-  backendHoU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → IProp GF
+  backendHoU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → backend.BNames → Fs.Ino → IProp GF
   snapU : GName → Loc → IProp GF
   finU : GName → Loc → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → IProp GF
   openCertU : GName → IProp GF
@@ -236,12 +236,19 @@ abbrev walU.Unsaved.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (⌜¬ (b = true ∧ err = GoInterface.nil)⌝ ∗ W.walHardU γw) }}
 
 /-- **`bootstrapBackend(cfg, true)` at a torn first `Save`** (`bootstrap.go:101`; robust `bootFirstG.haveBackend.law`):
-on `walHardU` and the data store's handle, an error, or `walHardBU` at the record `bkl`. -/
+on `walHardU` and the data store's handle (with the snapshotter, certificate, link, bounds, configuration, disk premises
+and credits mirroring `dataU.bootstrapBackend.spec`), an error, or `walHardBU` at the record `bkl`. -/
 abbrev walU.backendHard.spec (W : WalUI GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Prop :=
-  ∀ γw γd : GName,
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (γw γd : GName) (ss : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      W.walHardU γw ∗ D.isDataStoreUS γd }}
+      ⌜bootCfgOk cfg ∧ cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
+        storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗
+      W.walHardU γw ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ D.openLinkU Lk ∗ Lk.B ∗
+      (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ W.walHardBU γw bkl }}

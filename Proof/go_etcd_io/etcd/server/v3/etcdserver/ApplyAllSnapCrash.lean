@@ -185,12 +185,12 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   · rw [show S.img = srvImageM γr.raft.raft from funext fun j => funext fun Dj => hImgEq j Dj]; iexact Hdinv
   -- the image's file out of the store's directory, lent (`SrvStore.take.law`: the ticket in flight, the image's
   -- certificate, code's half of the source's claim)
-  wp_auto_lc 1
+  wp_auto_lc 2
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   have ht := htake d.γB i0 J ag sv.Metadata'.Index' hag' hc0'
   rw [HddS'] at ht
-  imod ht $$ Hlc1 HSTk Hsaved Hnc
+  imod ht $$ Hlc1 Hlc2 HSTk Hsaved Hnc
     with ⟨Hnc, %D, %js, %isrc, HLT, #HimgD, HSheld⟩
   imodintro
   iframe Hnc

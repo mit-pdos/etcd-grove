@@ -1,6 +1,8 @@
 /- I-F, I-S. Touch and bootstrap the restart snapshot directory at the pinned WAL floor. -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartMemOkSLinked
+
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSnapCore
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDataLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
@@ -171,12 +173,9 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
         (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
       R.cfgOk cfg →
       dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S true)
-    (hloan : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (s : Loc) (j : Nat),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      let M := (seams G π bl c d i L γw γd γf).modeAt s j
-      M.memOkS) :
+    (hInstall : bornInstall c d bl i) :
     imgRestart.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i := by
-  apply restart_linked c d bl i a Hd hs hWE _ hloan
+  apply restart_linked c d bl i a Hd hs hWE _ (seams_memOkS c d bl i π hInstall)
   intro L cfg r
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

@@ -7,7 +7,7 @@ member-start lead 7, 2026-12-12; I-R, I-W, I-B, I-S, I-CU). `NewServer`'s first-
 (`restart/NewServerRestartBuilt.lean`). This module turns the former into the latter, at any seam `K`, from the inputs the
 first start's row lacks:
 * `srvSnapBootL_of_F`: the snapshot path's boot rows at the mode `some L` from `srvSnapBootF` at the mode's removal
-  facts `L.Rm` (P0: the data store's, one invariant) and the install ticket's provider at the applied index `0`;
+  facts `L.Rm` (P0: the data store's, one invariant) and the install ticket tied to E.BkTie at the applied index `0`;
 * `srvBuiltRCL_of_gapF`: `srvBuiltRCL (some L)` (the restart's built part, `a0 = []`, `t0 = 0`) from `srvBuiltGF (some i0)
   L.Rm`, the build gap, the loop's WAL view (`rnWalViewKF … rnViewK0 f`) and the snapshot inputs above (the slot-free form of
   `isServerBuiltC_of_gapL`: the stop's slot is `Start`'s, `srvStop.slot_introL` from `builtRF`'s keep);
@@ -49,17 +49,19 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (I-B, I-S) **A first start's snapshot boot rows at the mode**: the rows of `srvSnapBootF (some i0) L.Rm` (the
-release evidence at the mode's removal facts, P0) and the install ticket at the applied index `0` from its provider. -/
+release evidence at the mode's removal facts, P0) and the install ticket at the applied index `0` from the backend designated by E.BkTie. -/
 theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (γA : ApplyNames) :
     srvSnapBootF (GF := GF) (some i0) L.Rm s ci E γr γA ∗
-        (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
-          backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ⊢
+        (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, L.Tk D.γB i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
   rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
   unfold srvSnapBootF srvSnapResM srvBkPathM
   iintro ⟨⟨#Hro, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, Htk⟩
-  ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB %(config.backendPathOf dd) %J Hp
+  icases Htk with ⟨%D, %hD, Htk⟩
+  have hDeq : D = d := srvBkTie_inj (GF := GF) D d (hD.symm.trans Htie)
+  subst D
+  ihave Htk := Htk $$ %J
   isplitr
   · iexact Hro
   iexists i0, J, d, al, dd
@@ -69,7 +71,7 @@ theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
 /-- (I-R, I-W, I-B, I-S, I-CU) **A first start's built part as the restart's, at the mode** (`isServerBuiltC_of_gapL`
 without the stop's slot, from `srvBuiltGF` at the mode's removal facts): from `NewServer`'s first-start built part
 `srvBuiltGF (some i0) L.Rm` and its build gap, the loop's WAL view that raft's lend parks (`rnWalViewKF … rnViewK0 f`)
-and the install ticket's provider, the restart's built part `srvBuiltRCL (some L)` at
+and the ticket tied to the actual backend, the restart's built part `srvBuiltRCL (some L)` at
 the empty applied log (`γn.a0 = []`, `γn.t0 = 0`, the first start's) with the loop's keep-mode share. -/
 theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
@@ -77,8 +79,7 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
     (hC : E.authMode = (AuthC.on γa).mode) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
     srvBuiltGF (some i0) L.Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb Lk ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗
-        (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
-          backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ⊢
+        (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, L.Tk D.γB i0 J (W64 0)) ⊢
       srvBuiltRCL (some L) (.on γa) s γ ci TM E ρ γr (γr.raft.raft.boot.length) Er γn b ai₀ at₀ c₀ x₀ N
         (rnWalTokLK γn (srvRAddr s)) Lk := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
@@ -165,8 +166,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
         (2 ^ 48 - 1) K.Sd K.Cb (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) ∗
       srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗
-      (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
-        backend.bPathQ γB.db p srvRowShare J ∗ K.TkS srv γrn.commit0 γB i0 J (W64 0)) ∗
+      (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, K.TkS srv γrn.commit0 D.γB i0 J (W64 0)) ∗
       srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
       srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
       srvReadyCloser srv E ∗

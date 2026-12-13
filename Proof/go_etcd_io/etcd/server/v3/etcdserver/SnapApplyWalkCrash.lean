@@ -13,6 +13,7 @@ counter `dataLive_dur` raised); the old backend closed at its tag. Defs tier (th
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.SnapConfRows
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyWalk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvStore
@@ -200,6 +201,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (hCRec : membership.RaftCluster.Recover.spec (GF := GF) (hG := hG))
     (memI : GMap w64 apply.MemberM)
     (himg : membership.clusterImageOk (backend.rbData d.P D) memI)
+    (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the apply thread's in-memory ones
     -- (`r0`'s) by id and peer URLs: `RaftCluster.Recover.spec`'s premise (its named limit: static membership)
     -- (k0, ledger 2026-12-12, (a′)) the image's members' peer URLs the boot members' (the lock's `U`), and at most
@@ -457,12 +459,21 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   ihave ⟨%smo, #Hsmo, %hsmo⟩ := smOpt_smOptCC smp DFrac.discard sv.Metadata' $$ Hsm
   -- (M6b-6; data-r5 lead 13) the store's install (`SrvStore.install.law`): the rename's update, the new open's mode, its
   -- file input and commit law, and, from its output, the ticket back and the removal facts
-  have hjD : uint.nat sv.Metadata'.Index' ≤ S.idx D := by rw [hIM D _ hmeta]; exact Nat.le_refl _
+  -- The first notify already certifies this snapshot. The rename can
+  -- become durable before Release, so supply the receipt at install.
+  iunfold rnWalTokA at HwT
+  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #HbcA⟩
+  ihave #HCbS : iprop(□ S.Cb (uint.nat sv.Metadata'.Index')) $$ []
+  · iintro !>; rw [← hCb]; iapply Hcb $$ HcLb
+  have hjD : uint.nat sv.Metadata'.Index' = S.idx D := (hIM D _ hmeta).symm
+  have hjpos : 0 < uint.nat sv.Metadata'.Index' := by word
   have hDl : Robust.dbLive D := dbLive_of_metaIs hmeta hne
   have hI := hinst γr.raft.raft.cl γ π0 d.P gx' i0 J sv.Metadata'.Index' D d.γB.db (fun i' => iprop(⌜i' = isrc⌝))
-    (config.snapDirOf cfg.DataDir') hic hDl hjD (by rw [hSdd]; rfl)
+    (config.snapDirOf cfg.DataDir') hic hDl hjpos hjD hP.2.2.1 (by rw [hSdd]; rfl)
   rw [hSdd] at hI
-  imod hI $$ HLT with ⟨%bm, %Qc, %Qo, %Qr, %hbm, Hren, Hnf, #HIc, Hout⟩
+  imod snap_confRows Lk s γ ci TM E ρ γr sv.Metadata'.Index' d.P D A' memI hiA hmemb.1 himg hmem hvoters
+    $$ Hsrv HA' with Hrows
+  imod hI $$ HCbS Hrows HLT with ⟨%bm, %Qc, %Qo, %Qr, %hbm, Hren, Hnf, #HIc, Hout⟩
   icombine Hlc1 Hlc2 as Hlc12
   icombine Hlc12 Hlc3 as Hlc123
   wp_apply hOSB cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' smo d.P D
@@ -1161,8 +1172,6 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (M6b-6) the store's removal counter at the index plus one (`dataLive_dur`'s lower bound, `dataRmG`'s first disjunct)
   -- (wal-link L3) the WAL contract's `Release` law, at the apply thread's share (`rnWalTokA`): the
   -- records read (`rnDur_read_au`), the snapshot's record from `notifyc`'s first receive
-  iunfold rnWalTokA at HwT
-  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #HbcA⟩
   icombine Hstpf Hst0 gives %Hsteq
   have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -1184,10 +1193,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   wp_apply HRel $$ [Hwo Hrdw HRAU] as %rerr ⟨Hwo, Hrdw, -, -, Hwap, %Hrerr⟩
   · iframe Hwo Hrdw HRAU Hwrec; iframe #
     iintro !> %j %hj
-    -- (data-r5 lead 13) the install's removal facts at the WAL's receipt (`rnWalTokA`'s `Hcb` at `rnSnapSent1`'s commit)
-    ihave HCbS : S.Cb (uint.nat sv.Metadata'.Index') $$ []
-    · rw [← hCb]; iapply Hcb $$ HcLb
-    iapply HRmF $$ HCbS %j
+    iapply HRmF $$ %j
     ipureintro; word
   have hrerr : rerr = GoInterface.nil := by
     rcases Hrerr with h | h

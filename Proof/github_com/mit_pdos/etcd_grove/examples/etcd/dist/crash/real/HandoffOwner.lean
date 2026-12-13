@@ -111,7 +111,7 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
   · simp at hbad
   have hmd := hp.2 h.γ.inc h.γh h.md rfl
   iunfold storePreR at Hpre
-  icases Hpre with ⟨Hp, Hsh, -, %hok⟩
+  icases Hpre with ⟨Hp, Hsh, -, -, %hok⟩
   rw [← hmd] at hok
   ihave %hpre := walHistShK_lb_agree γs _ H Hl $$ Hsh Hlb
   iunfold bootPendingR at Hp
