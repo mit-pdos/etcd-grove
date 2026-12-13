@@ -44340,3 +44340,14 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
 ## 2026-12-12 — G10 W74, recover the StateType record (#92 7656546404)
 
 - **I-W, I-R.** Add a derived bridge from the guarded early publication evidence at a member to the existing raftProtoX over the same member's surviving WAL. Derive walHasState, then instantiate the existing saved-commit lemma with its independent walSavesBoot premise. Prove the general fold fact on histories, including dropped snapshots. No new premise on an existing statement, no assumption of the publication evidence at any network boundary, and no reach or polarity change to theorem A.
+
+## 2026-12-12 — W72 and W74, founder evidence at committed entries and surviving WAL cuts
+
+On the server's committed log the leader configuration is the voters' even
+when a follower had replayed a strict boot prefix. Derive the guard of the exact
+Simple proof from the committed change and the ghost configuration at its own
+index, independently of the old srvCfgOk row. At receipt use the protocol's
+entered acknowledgements, tied to the actual source or snapshot destination, to
+derive a surviving WAL state at that member. Keep any conditions on the
+acknowledgements explicit. These are consequences of existing contracts. No
+change to message predicates, protocols, trusted text or final statements.
