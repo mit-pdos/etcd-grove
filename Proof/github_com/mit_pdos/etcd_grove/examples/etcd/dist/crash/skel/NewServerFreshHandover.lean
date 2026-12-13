@@ -44,24 +44,25 @@ private theorem fresh_member_id [GooseExts] [GooseSemantics] [GooseInterp]
   iexact FHmid
 
 set_option maxHeartbeats 1000000 in
-/-- I-W. Install the seam's durable commit translation in the apply
-thread's WAL half. All other fields stay at the same link and floor. -/
+/-- I-W. Install the seam's durable commit translation and its floor-raise witness's conversion (WAL lead 84) in the
+apply thread's WAL half. All other fields stay at the same link and floor. -/
 private theorem srvBuiltGF_with_cb [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
     [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (t : Option Fs.Ino) (q : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF)
-    (Lk : TLink GF) (Cb : Nat → IProp GF) :
+    (Lk : TLink GF) (Cb : Nat → IProp GF) (Hn : IProp GF) :
     srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own (Lk := Lk) ⊢
       □ (∀ j : Nat, rnCommitLb γn.walK.γc j -∗ Cb j) -∗
-      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb (Lk := Lk) := by
+      □ (∀ l : List LogEntry, Perennial.EtcdGrove.walCommitLb γn.wal l -∗ ⌜l ≠ []⌝ -∗ Hn) -∗
+      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) := by
   unfold srvBuiltGF
   iintro ⟨Hci, Hlp, Hfb, Hreqb, Hrdb, Hrunb, Hcrun, Hsab, Hai, Hkvi, Hti, Hci', Hrn, HEr,
-    Hrunh, Hwth, Hrest⟩ #Hcb
+    Hrunh, Hwth, Hrest⟩ #Hcb #Hhn
   iframe Hci Hlp Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hkvi Hti Hci' Hrn HEr Hrunh Hrest
   iunfold rnWalTokA at Hwth
-  icases Hwth with ⟨%st, Hst, Hwo, Hwap, Hdur, Hrdw, Hsave, Hsdo, Hown, -, Hbc, Hhn⟩
+  icases Hwth with ⟨%st, Hst, Hwo, Hwap, Hdur, Hrdw, Hsave, Hsdo, Hown, -, Hbc, -⟩
   iunfold rnWalTokA
   iexists st
   iframe Hst Hwo Hwap Hdur Hrdw Hsave Hsdo Hown Hcb Hbc Hhn
@@ -218,6 +219,8 @@ def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       (KS L γw γd γf).Qo γrn -∗ (KS L γw γd γf).Qs i0 γrn.wal.h -∗ (KS L γw γd γf).RD -∗
       rnWalViewKF γrn.walK rnViewK0 f -∗
       □ (∀ j : Nat, rnCommitLb γrn.walK.γc j -∗ (KS L γw γd γf).Cb j) -∗
+      -- (I-W; WAL lead 84) the node's non-empty log converts to the mode's floor-raise witness
+      □ (∀ l : List LogEntry, Perennial.EtcdGrove.walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ (KS L γw γd γf).Hn) -∗
       R.BuiltR L srv ρ E₀ lg γn id .none γl)
 
 /-- I-F, I-W, I-B, I-R, I-S. At the return of NewServer, after the fresh keep's handover, which the core runs at its
@@ -705,7 +708,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     iapply Hvw $$ %γrn.walK %γrn.wal.h
     rw [hrh]; iexact HRn
   iunfold freshComplete
-  iintro %f %hk %hStart HQo HQs HRD Hview #Hcb
+  iintro %f %hk %hStart HQo HQs HRD Hview #Hcb #Hhn
   ihave Htk : iprop(∃ d0 : mvcc.KBReal, ⌜E.BkTie = srvBkTie d0⌝ ∗
       ∀ J : Fs.Ino, (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).TkS srv γrn.commit0 d0.γB i0 J (W64 0)) $$ [Hcd]
   · iexists D
@@ -738,7 +741,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     iExactEq Hmw; rfl
 
   ihave Hbg := srvBuiltGF_with_cb _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-    (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Cb $$ Hbg Hcb
+    (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Cb (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Hn $$ Hbg Hcb Hhn
   isimp only [← hk.2.2, ← hγ] at Hbg
   iapply (builtRF_of_fresh (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf)
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
@@ -758,7 +761,8 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
 /-- I-W, I-R, I-S, I-B. **W27's own rows at a first start** (WAL lead 24, ledger "W02's `freshSeam.law` split by
 owner"): at the core's raft names (the member's up to the registry `r`, which `freshReturn` carries) and the started
 node's snapshot location `γsd`, the seam's start facts but the member guarantee (`TkMono`, `rmOpt`), its member fact
-`Mem`, its removal facts the data store's (`Rm`), the commit receipt's conversion (`cb.law`) and the directory row
+`Mem`, its removal facts the data store's (`Rm`), the commit receipt's conversion (`cb.law`), the floor-raise
+witness's (`hn.law`, WAL lead 84) and the directory row
 `RD`. Pure in the generation's names: no resource is read. At X04: `X04.freshSeamR`, from `X04.seams`' definitions. -/
 abbrev freshSeamR.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName) (γ0 : SrvRaft) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
@@ -769,7 +773,7 @@ abbrev freshSeamR.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd
         SrvLent.rmOpt (GF := etcdDistGF) (some ((KS L γw γd γf).modeAt s c0))) ∧
       (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0 ∧
       (KS L γw γd γf).Rm = (R.FD L).Rm γd γf ∧ RestartSeam.cb.law (KS L γw γd γf) ∧
-      (⊢ (KS L γw γd γf).RD)
+      RestartSeam.hn.law (KS L γw γd γf) ∧ (⊢ (KS L γw γd γf).RD)
 
 /-- I-M, I-S. **The member guarantee at the start's modes** (WAL lead 24, ledger "W02's `freshSeam.law` split by
 owner"; codex-1's / D67's: `seams_memOkS` over `bornInstall`): `startOk`'s last conjunct at every mode of the
@@ -827,15 +831,16 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KS : RestartSeams 
   icases Hret with ⟨%γw, %γd, %γf, %wh, %cfg', %γrn, %i0, %ci, %E, %γil, %hr, Hcw, #HRn, Hview, Hfin⟩
   obtain ⟨hid, hsl, hcok, r, hreg⟩ := hr
   imod (hSW ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf wh γrn i0) $$ Hcw HRn with ⟨Hcw, HQo, HQs⟩
-  obtain ⟨hTR, hmem, hrm, hcb, hRD⟩ := hSR ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf γrn r hreg hsl
+  obtain ⟨hTR, hmem, hrm, hcb, hhn, hRD⟩ := hSR ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf γrn r hreg hsl
   have hok : ∀ s c0, SrvLent.startOk ((KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).modeAt s c0) := fun s c0 =>
     ⟨(hTR s c0).1, (hTR s c0).2, hS ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf s c0⟩
   ihave HRD : (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).RD $$ []
   · iapply hRD
   icases hcb i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hcb⟩
+  icases hhn i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hhn⟩
   iunfold freshComplete at Hfin
   ihave HB := Hfin $$ %true %(And.intro hok (And.intro hmem hrm))
-    %(fun s c0 => hStart ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil s c0 (hok s c0)) HQo HQs HRD Hview Hcb
+    %(fun s c0 => hStart ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil s c0 (hok s c0)) HQo HQs HRD Hview Hcb Hhn
   imodintro
   iapply HΦ
   iright

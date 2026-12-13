@@ -63,6 +63,7 @@ def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM 
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
     (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
+    (Hn : GooseLocalGS GF → GName → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) : RestartSeams GF :=
   fun L γw γd γf =>
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -84,7 +85,8 @@ def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM 
       Rm := (DM L).Rm γd γf
       Qs := Qs L γw γd γf
       Sd := Sd L γf
-      Cb := (DM L).Cb γd γf }
+      Cb := (DM L).Cb γd γf
+      Hn := Hn L γf }
 
 /-- I-R, I-B. The walk can use the fresh storage registry from the
 identity allocation and the concrete member configuration. The seam
@@ -94,9 +96,10 @@ theorem KSwalk_member (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF →
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
     (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
+    (Hn : GooseLocalGS GF → GName → IProp GF)
     (cfg cfg' : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) (r : GName)
     (heq : cfg.DataDir' = cfg'.DataDir') :
-    KSwalk R W DM Pr Qo Qs Sd cfg { γ with reg := r } id = KSwalk R W DM Pr Qo Qs Sd cfg' γ id := by
+    KSwalk R W DM Pr Qo Qs Sd Hn cfg { γ with reg := r } id = KSwalk R W DM Pr Qo Qs Sd Hn cfg' γ id := by
   unfold KSwalk
   rw [heq]
   rfl

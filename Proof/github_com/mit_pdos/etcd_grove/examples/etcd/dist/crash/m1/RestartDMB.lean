@@ -202,10 +202,11 @@ theorem KSwalk_restartDMB_tkMono (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
     (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
+    (Hn : GooseLocalGS GF → GName → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (L : GooseLocalGS GF) (γw γd γf : GName) :
     ∀ (s : Loc) (c0 : Nat),
-      SrvLent.TkMono ((KSwalk R W (restartDMB c img eqD WLb γ0) Pr Qo Qs Sd cfg γ id L γw γd γf).modeAt s c0) :=
+      SrvLent.TkMono ((KSwalk R W (restartDMB c img eqD WLb γ0) Pr Qo Qs Sd Hn cfg γ id L γw γd γf).modeAt s c0) :=
   fun _ _ γB i _ a a' hle => by
     simp only [KSwalk, RestartSeam.modeAt, restartDMB]
     iintro ⟨H, Hdd⟩
@@ -223,10 +224,11 @@ theorem KSwalk_restartDMB_bind (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
     (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
+    (Hn : GooseLocalGS GF → GName → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (L : GooseLocalGS GF) (γw γd γf : GName) (dd : GoString) (hdd : dd = c.dd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-    RestartSeam.bind.law (KSwalk R W (restartDMB c img eqD WLb γ0) Pr Qo Qs Sd cfg γ id L γw γd γf) dd := by
+    RestartSeam.bind.law (KSwalk R W (restartDMB c img eqD WLb γ0) Pr Qo Qs Sd Hn cfg γ id L γw γd γf) dd := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   intro s c0 γB i J a
   simp only [KSwalk, restartDMB]

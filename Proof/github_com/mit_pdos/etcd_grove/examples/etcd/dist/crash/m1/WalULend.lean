@@ -147,7 +147,7 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) (γsd : GName) :
     · iunfold storeKitU
       iunfold rnWalViewKF at Hvw
       icases Hvw with ⟨Hv, Hok⟩
-      iexists νk.tk, νk.ν.stop, νk.ν.view, νk.ν.ok
+      iexists νk.tk, νk.ν.stop, νk.ν.view, νk.ν.ok, νk.ν.cm
       iframe Htk Hst Hrec
       ileft; iframe Hv Hok
   imodintro
@@ -207,7 +207,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   · iexfalso; iunfold lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
   -- (ledger W45 Addendum 11) the deposit, at the lent token's names
   iunfold storeKitU at Hkit
-  icases Hkit with ⟨%tk, %st, %vw, %ok, #Hr2, Htk, Hst, (⟨Hv, -⟩ | Hrel2)⟩
+  icases Hkit with ⟨%tk, %st, %vw, %ok, %cm, #Hr2, Htk, Hst, (⟨Hv, -⟩ | Hrel2)⟩
   rotate_left
   · -- (WAL lead 26) not released: `preW`'s release token
     iexfalso; iunfold relArm at Hrel Hrel2; iapply token_exclusive $$ Hrel Hrel2

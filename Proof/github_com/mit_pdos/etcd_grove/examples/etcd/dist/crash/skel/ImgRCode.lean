@@ -112,14 +112,15 @@ after lead 15's "P1 fails at `storeInvR`'s allocation"): no `storeInvR` exists b
 handle is the lent store's own records: the WAL handle at the Go pointer `h` (`walHandleHoU`, the store `γw`'s), and,
 at raft's deposit `νk` and the lent WAL `wh` (the lender's arm B), the store's binding to the snapshot directory `γsd`
 at the floor `γf`, its binding to `νk`'s commit bound and crash names, its allocated history, the area's persistent
-part, the generation's shot WAL pin at `(γw, νk.γc)` and raft's handed mark. Persistent. These are `seamQo`/`seamQs`'s
+part, the generation's live WAL pin at `(γw, νk.ν.cm, νk.γc)` (WAL lead 84: `walPinK`, was its projection `walPinF`),
+raft's handed mark and the lend record at `νk` (`depRecU`, which ties `νk.ν.cm` to the started node's log). Persistent. These are `seamQo`/`seamQs`'s
 records at `(νk, wh)`; that `νk` and `wh` are the started node's (`γrn.walK`, `γrn.wal.h`) is `freshSeam.law`'s
 caller tie, not this handle's. -/
 def codeWFL (ℓ : WalU.WalLoc) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) (h : Loc) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(WalU.walHandleHoU ℓ γw h ∗ ∃ (νk : WalNamesK GF) (wh : WalH GF),
     sdAtR γw γsd γf ∗ storeBindR γw νk.γc νk.x ∗ allocatedR γw ∗ WalU.walAreaKeepU ℓ wh.toWalA ∗
-    walPinF γf (γw, νk.γc) ∗ walHandedK νk γw wh.md)
+    walPinK γf γw νk.ν.cm νk.γc ∗ walHandedK νk γw wh.md ∗ WalU.depRecU γw νk)
 
 instance codeWFL_persistent (ℓ : WalU.WalLoc) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) (h : Loc) :
     Persistent (codeWFL (G := G) ℓ γsd L γw γf h) := by

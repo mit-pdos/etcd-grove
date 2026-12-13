@@ -122,7 +122,8 @@ identifies the started node's deposit to the handover's release (`lendRecP_view`
 def memberRn (ℓ : WalU.WalLoc) (γsd : GName) : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF :=
   fun L γw γf νk h => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     iprop(WalU.freshRecU (GF := GF) γw γsd γf νk ∗ WalU.walAreaKeepU ℓ h.toWalA ∗ walHandedK νk γw h.md ∗
-      dghostVar (GF := GF) (WalU.auxUOf γw).2.1 DFrac.discard (WalU.depNamesU νk))
+      -- (I-W; WAL lead 84) the lend record at the deposit: names the started node's committed log (`depRecU_agree`)
+      WalU.depRecU γw νk)
 
 instance memberRn_persistent (ℓ : WalU.WalLoc) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName)
     (νk : WalNamesK GF) (h : WalH GF) :

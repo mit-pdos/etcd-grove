@@ -417,7 +417,7 @@ its own binding (`walPinF γf (γw, u.γc)` with `storeBindR γw u.γc u.x`, `Qs
 `memberRn` at the started node (`γrn.walK`, `γrn.wal.h`) give its binding, the area at its WAL and the handed mark.
 `hQ` names the seam's `Qo`/`Qs` (at RealCheck's inputs, `X04.seams`'s by definition). -/
 theorem freshSeamW
-    (hQ : ∀ L γw γd γf, (a.seams L γw γd γf).Qo = seamQo L γw ∧
+    (hQ : ∀ L γw γd γf, (a.seams L γw γd γf).Qo = seamQo L γw γf ∧
       (a.seams L γw γd γf).Qs = seamQs d i L γw γd γf)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h) :
@@ -437,12 +437,25 @@ theorem freshSeamW
   isplitr
   · iexact Hc
   iunfold codeWFL at Hc
-  icases Hc with ⟨-, %u, %g, #Hsd, #Hbu, #Ha, -, #Hp, -⟩
+  icases Hc with ⟨-, %u, %g, #Hsd, #Hbu, #Ha, -, #HpK, -, #Hdu⟩
+  ihave #Hp := walPinK_F γf γw u.ν.cm u.γc $$ HpK
   iunfold memberRn at HRn
-  icases HRn with ⟨#Hfr, #Harea, #Hhd, -⟩
+  icases HRn with ⟨#Hfr, #Harea, #Hhd, #Hdn⟩
   icases freshRecU_recs (G := G) L γw (memberDataNU c d bl i).γsd γf γrn.walK $$ Hfr with ⟨-, #Hb, -⟩
+  -- (I-W; WAL lead 84, codex-1's caller tie) the two lend records at `γw` name one committed log: the handover's
+  -- deposit `u` (the live pin's) is the started node's
+  ihave %hcm := WalU.depRecU_agree γw u γrn.walK $$ Hdu Hdn
   isplitr
   · iunfold seamQo; iframe Ha Hb Hhd
+    iintro !> %l #Hl %hl
+    iunfold Perennial.EtcdGrove.walCommitLb at Hl
+    iapply floorNz_handed
+    iunfold walPinNz
+    iexists γw, u.γc, u.ν.cm, l
+    iframe HpK
+    isplitr
+    · rw [hcm]; iexact Hl
+    ipureintro; exact hl
   iunfold seamQs
   isplitr
   · iexists (memberDataNU c d bl i).γsd; iexact Hsd
@@ -461,7 +474,7 @@ theorem freshSeamR (π : NetProtoGS) (hKS : a.seams = seams G π bl c d i) :
   intro srv ρ γw γd γf γrn r hr hsl
   rw [hKS]
   refine ⟨fun s c0 => ⟨seams_tkMono c d bl i π L γw γd γf s c0, seams_rmOpt c d bl i π L γw γd γf s c0⟩,
-    ⟨⟨r, hr⟩, ?_⟩, rfl, seams_cb c d bl i π L γw γd γf, ?_⟩
+    ⟨⟨r, hr⟩, ?_⟩, rfl, seams_cb c d bl i π L γw γd γf, seams_hn c d bl i π L γw γd γf, ?_⟩
   · rw [hr] at hsl; exact hsl
   · show ⊢ (iprop(True) : IProp etcdDistGF)
     ipureintro; trivial

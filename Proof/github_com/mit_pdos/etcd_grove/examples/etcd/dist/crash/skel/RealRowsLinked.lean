@@ -80,7 +80,8 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
       -- node's WAL commit converts to the generation's bound `walLbF γf`
       walPinF γf (γw, γb) ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
-      ∃ g : GName, WalKeepR.sdAtR γw g γf)
+      -- (I-W; WAL lead 84) the restart's floor-raise witness, by the boot arm (`floorNz_restart`): the seam's `Hn`
+      ((∃ g : GName, WalKeepR.sdAtR γw g γf) ∗ floorNz γf))
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
