@@ -138,14 +138,14 @@ generation, and expose a synchronized abstract state at the handle's
 metadata. The image here is W33's crash image, before catch-up. -/
 theorem seam_open_owner (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN ⊆ E ∖ ↑walStoreRN)
     (γw γf g γb : GName) (xc : CrashNames) (S : RaftState) (Hs : WalHist)
-    (wl : Loc) (pair : w64 × w64) (hnz : Robust.walNz Hs ≠ []) :
+    (wl : Loc) (pair : w64 × w64) (md : Robust.WalMeta) (hnz : Robust.walNz Hs ≠ []) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     sdAtR γw g γf ∗ storeBindR γw γb xc ∗ histSR γw Hs S ∗ allocPendR γw (1 : Qp).half ∗
       walWOR (memberWalLoc (memberNameD d i)) c.γ.cl (memberIdD d i)
-        (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) cfg γw wl pair ∗
+        (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) cfg γw wl pair md ∗
       wal.crashImageR c.γ.cl S ((walRead Hs).getD walFresh) ∗ notCrashed (hC := L.goose_crashGS) ⊢
     |={E}=> notCrashed (hC := L.goose_crashGS) ∗
-      ∃ (md : Robust.WalMeta) (B : List StorContents) (σ : StorContents),
+      ∃ (B : List StorContents) (σ : StorContents),
         (catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)).WOw γw wl (.made md B B.length) S σ ∗
         ⌜walRead Hs = some σ ∧ σ = walLastRead (.made md B B.length) ∧
           σ.base = entryID.mk pair.2 pair.1⌝ := by
@@ -158,7 +158,7 @@ theorem seam_open_owner (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHist
   ihave #Hat := histSR_histAtR γw Hs S $$ Hr
   icases histAtR_agree γw Hs Hs' $$ Hat Hh with %heq
   subst Hs'
-  obtain ⟨rfl, _, hpair⟩ := he
+  obtain ⟨rfl, rfl, _, hpair⟩ := he
   icases (wal.restartOkL_share cfg mid cid wl h σ Hs).1 $$ Hok with
     ⟨Hop, Hpur, %hw, %hr, -, %hdir, #Hsyn, -⟩
   let H := walRestartHist Hs
@@ -177,7 +177,7 @@ theorem seam_open_owner (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHist
     Hinv Hgs Hown Hlb Hsyn Hnc Hp Hpin Hw with ⟨Hnc, Hp, Hpin, Hw⟩
   imodintro
   iframe Hnc
-  iexists h.md, B, σ
+  iexists B, σ
   rw [hw']
   isplitl
   · iapply seam_open_wrap c d bl i L cfg γw wl _ S σ

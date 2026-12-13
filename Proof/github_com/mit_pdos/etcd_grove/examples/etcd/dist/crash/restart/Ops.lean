@@ -76,7 +76,7 @@ representation `WalU`):
   2026-12-11) (`openWALFromSnapshot`'s `wal.Open` then `ReadAll`, `bootstrap.go:848`),
   exclusive: the handle's room, and the keep's tie to raft's restart state (I-CU: the state the catch-up raises stays
   in the keep until `RestartNode`'s handover takes it, coordinator 2026-12-11 on C12);
-* `readR γw w hp esl mp`: the **read-back** at `w` (`ReadAll`'s hard state at `hp`, entries in `esl`, the metadata
+* `readR γw w hp esl mp md`: the **read-back** at `w` (`ReadAll`'s hard state at `hp`, entries in `esl`, the metadata
   record at `mp`): what `bootstrapWALFromSnapshot` stores in the `bootstrappedWAL` record (`bootstrap.go:696-705`);
 * `WOh γw w h σ Hs i`: the open WAL **handed off** to `serverstorage.NewStorage` (`bootstrap.go` `bootstrapStorage`, `:231`; the
   raft node's storage, `newRaftNode`), at the handle, read, history and applied index returned by catch-up. -/
@@ -85,8 +85,8 @@ structure RestartWI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   sdAt_persistent : ∀ γw γd γf, Persistent (sdAt γw γd γf)
   recR : GName → Loc → w64 → w64 → IProp GF
   recR_persistent : ∀ γw p i t, Persistent (recR γw p i t)
-  WO : GName → Loc → w64 × w64 → IProp GF
-  readR : GName → Loc → Loc → GoSlice → Loc → IProp GF
+  WO : GName → Loc → w64 × w64 → Robust.WalMeta → IProp GF
+  readR : GName → Loc → Loc → GoSlice → Loc → Robust.WalMeta → IProp GF
   WOh : GName → Loc → WalH GF → StorContents → WalHist → w64 → IProp GF
   /-- (I-W; G1's amendment, ledger `d78495886e`/`3e233edf7e`) **the WAL's valid snapshot pairs are exactly `l`**, the
   `ValidSnapshotEntries` slice's records' `(GetIndex, GetTerm)` in slice order (raftcrash: pure in content, `l =
@@ -239,13 +239,14 @@ abbrev walR.open.spec (R : ImgR GF) (W : RestartWI GF)
     (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
   {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
       RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
-      ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp }}
+      ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
+      ∃ md : Robust.WalMeta, W.WO γw w (snapPairOf (so.map SnapC.model)) md ∗ W.readR γw w hp esl mp md }}
 
 /-- **`bwal.w.Close()` on the catch-up's error path** (I-W; `bootstrap.go:707`): the open WAL closed; `bootstrap`
 returns the catch-up's error (an exit arm), so nothing comes back to the walk (the keep holds the crash's share). -/
 abbrev walR.close.spec (W : RestartWI GF) : Prop :=
-  ∀ (γw : GName) (w : Loc) (p : w64 × w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ W.WO γw w p }}
+  ∀ (γw : GName) (w : Loc) (p : w64 × w64) (md : Robust.WalMeta),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ W.WO γw w p md }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; True }}
 
@@ -484,9 +485,9 @@ store's invariant (ledger `7a924ef013f`, S4). -/
 abbrev walR.toC.law (R : ImgR GF) (W : RestartWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) : Prop :=
-  ∀ (E : CoPset) (γw γd γf : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC) (r : Option Nat),
+  ∀ (E : CoPset) (γw γd γf : GName) (w hp : Loc) (esl : GoSlice) (sp mp : Loc) (so : Option SnapC) (r : Option Nat) (md : Robust.WalMeta),
     (↑walStoreRN : CoPset) ⊆ E → (↑srvClusterN : CoPset) ⊆ E → (↑walHistKN : CoPset) ⊆ E ∖ ↑walStoreRN → recoveredSnapShape so →
-    W.sdAt γw γd γf ∗ W.WO γw w (snapPairOf (so.map SnapC.model)) ∗ W.readR γw w hp esl mp ∗
+    W.sdAt γw γd γf ∗ W.WO γw w (snapPairOf (so.map SnapC.model)) md ∗ W.readR γw w hp esl mp md ∗
       snapOptCC sp (DFrac.own 1) so ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       £ 1 ∗ isCluster cl srvClusterN ∗ (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j) ⊢ |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       ∃ (wa : Robust.WalAbs) (S : RaftState) (cid : w64),
