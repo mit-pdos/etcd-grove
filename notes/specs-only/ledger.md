@@ -48496,3 +48496,41 @@ trailing empty `Save` (the review's second test), then the ports.)
 - **Open, posted with the `SrvLentAt` statement.** The server's backend `d` in `srvSnapResL` and the ticket's
   `runHB`'s `γb` are tied by nothing (`SrvLent.Tk` takes only `i J ai`); `srvKVSyncedAt_cap` needs `bModeGout d.γB gout`.
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+(Addendum 5, 2026-12-13, T1 lead 13. **G3 done; G1's port scoped; a defect in the gate's `floor` law (G2); P1.b' needs
+no DataBorn edit.** Untrusted throughout; no statement in theorem A's closure moves (`WalU`'s names are not in it).
+- **G3 (done, no spec change):** `WalU.walU_crashAreaR` closes the area's crash at its rows (`walAreaRest { a with W :=
+  W' } ℓ`, with the crash view and `dataIn`); `walU_crashAreaD` keeps its statement and is now derived from it, so
+  codex-1's callers (`real/WalKeepImg`, `real/WalCrashW33`) are unchanged.
+- **G1 (scoped, not yet edited): the torn blank arm is a port of the robust store's area-D handling into `WalU`, not
+  a one-line widening.** Adding `walFilesZ` to `walRestRep`'s and `walRunRep`'s blank arms (as `walRestRepP1`) reaches
+  every consumer of the unhanded view: `walRunRep_of_rest`/`_view`/`_crash`, `walStore_viewAU`/`walStore_clean`
+  (`viewQ`'s `walNoSaveD` becomes `walNoWriteD`; no clean token on the torn arm), `walU_exist`, `walU_unsaved`,
+  `walU_discard` (`WalUOps`). At the torn arm `wal.Unsaved.spec` gives `(true, nil)` only without `walTornI`/
+  `walDecStopI` (no clean token, F12 clause), so: on `(true, nil)` the discard runs on a WAL not known clean (port of
+  `Robust.walPhC_win`/`walDiscAU1D`/`walDiscAU2D`, `WalFreshDiscardDirty.lean`, window crash `walNoneT`); otherwise
+  `FW.walHardU γw` becomes the torn area's files with the pin's witness (`walFilesRH ∨ walFilesTorn`, as
+  `wal.Unsaved.wp_tornA2`'s second arm) and `walHardBU` `bootFirstG.tornFh1`/`hardFh1`'s; `WalUInst`'s
+  `backendHard`/`dirWHard`/`openHard` then take the robust layer's `bootFirstG.haveBackend_torn0`/`haveDirW_torn`/
+  `haveTorn_torn` callees as hypotheses, which `RealWalkLinked` passes (`BootFirstHardPathLinked`'s linked results).
+  `FW.walHardU := False` is therefore needed to change and is safe (FW is not in A's closure; the skeleton's hard
+  branch, `BootFreshWalkG:252`, already composes it). This is the next T1 step.
+- **G2 defect (in T1's `P1Iface.floor`, found reading Go):** the law is false at a **snapshot-only cut**. etcd's raft
+  loop writes the snapshot record before the hard state (`server/etcdserver/raft.go:255-264` at the fork: `SaveSnap`,
+  which syncs, then `Save`), and `walRead` drops a snapshot record above the last saved commit (`WalHist.lean:142`,
+  `walKeep (walLastHS I).Commit'`), which is 0 before any `Save`. So a founder whose first `Ready` carries a received
+  snapshot and that crashes between the two calls leaves a prefix with `walNz ≠ []` that reads commit 0 < `bootLen`.
+  Reachable if a peer's `MsgSnap` is stepped before the first `Ready` is taken (node.run's select). The floor must
+  therefore be stated over the written prefixes that hold a hard state (or route the snapshot-only image to Go's
+  actual restart: `ValidSnapshotEntries` keeps no snapshot above commit 0, so the member restarts from an empty raft
+  log). codex-1's G2; the first-received-snapshot test (the gate's second test) will state it.
+- **Joiners are out of scope:** every member is a founder of a static cluster: `examples/etcd/dist/server/server.go:163`
+  (`NewCluster: true`), `server/MemberDefs.lean:142` (`NewCluster' := true`), `ServeDist.lean:69-70` (built under
+  `bootCfgFresh`, the initial membership all voters).
+- **P1.b' needs no DataBorn edit:** `dataInvB γd` (persistent, body exposed) is `∃ γf g w0, bornPinD γd γf ∗
+  ⌜gnAtB g γf ∧ noRecord w0 ∧ ¬ walSyncedPos (walOf w0)⌝ ∗ dataStoreB … ∗ walBootPin γf w0`, and `walPinPend γf`
+  reaches `walHandover` through `dataHandover`'s `PinT` (`real/WalExtra:105`). So a WAL allocation run after
+  `dataAllocB_pinned` takes `γf` and the boot pin by opening `dataInvB`; the composition goes in a T1 file. Asked of
+  the data side (agy-1): keep `dataInvB`'s and `dataAllocB_pinned`'s shapes through the opener P0 port, or name the
+  replacement.
+Decision: G3 landed; G1 next (as scoped above); the gate's `floor` to be restated with codex-1 at the second test.)
