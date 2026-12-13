@@ -709,6 +709,29 @@ theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 �
     iexists 1; iframe Ha; ipureintro; intro h; exact absurd hsv h
 
 omit package_sem in
+/-- (WAL lead 81; `ImgR.Specs.nrBlank` at the member) **The flag's lower bound names a saved WAL**: set, the flag's
+history wrote something (`tornFlagR_lb`), so the files at rest are the saved arm (`walRestRepHI_set`). -/
+theorem walRestWM_nr (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs) :
+    walRestWM ℓ cl QF γT w ∗ monoNatLbOwn γT 1 ⊢ walRestWM ℓ cl QF γT w ∗ ⌜walSavedAbs w⌝ := by
+  iintro ⟨Hw, #Hlb⟩
+  iunfold walRestWM at Hw
+  icases Hw with ⟨%a, %Hc, %i, Har, Hrep, Hfl, Hrec⟩
+  icases tornFlagR_lb γT a i Hc $$ Hfl Hlb with ⟨Hfl, -, %hz⟩
+  ihave Hset := walRestRepHI_set a i Hc w $$ [Hrep]
+  · iframe Hrep; ipureintro; exact hz
+  ihave %hsv : ⌜walSavedAbs w⌝ $$ [Hset]
+  · rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRestRepAt]
+    · iexfalso; iexact Hset
+    · iexfalso; iexact Hset
+    · ipureintro; trivial
+  isplitl
+  · iunfold walRestWM
+    iexists a, Hc, i
+    iframe Har Hfl Hrec
+    iapply walRestRepAt_HI a i Hc w $$ Hset
+  ipureintro; exact hsv
+
+omit package_sem in
 /-- A WAL without a `Save` with the flag clear is the member's at-rest WAL with no record. -/
 theorem walRestWM_of_unsaved (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs)
     (hs : ¬ walSavedAbs w) : WalU.walRestW ℓ w ∗ monoNatAuthOwn γT 1 0 ⊢ walRestWM ℓ cl QF γT w := by

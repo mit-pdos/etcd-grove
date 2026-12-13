@@ -90,6 +90,13 @@ def walSavedAbs : WalAbs → Prop
   | .made _ (_ :: _) _ => True
   | _ => False
 
+/-- (WAL lead 81) A saved `w` is not blank (the converse of `walSavedAbs_of_notBlank`; `ImgR.Specs.nrBlank`'s fact). -/
+theorem notBlank_of_walSavedAbs {w : WalAbs} (h : walSavedAbs w) :
+    ¬ Perennial.EtcdGrove.Skel.Model.allBlank skelP (Perennial.EtcdGrove.Skel.Model.hist (walOf w)) := by
+  unfold Perennial.EtcdGrove.Skel.Model.allBlank
+  intro hb
+  rcases walOf_hist_nil.1 hb with rfl | ⟨md, m, rfl⟩ <;> simp [walSavedAbs] at h
+
 /-- `walOpen`'s premise (`¬ allBlank (hist (αw w))`, an image's WAL) gives a saved `w`: the allocation's fact. -/
 theorem walSavedAbs_of_notBlank {w : WalAbs}
     (h : ¬ Perennial.EtcdGrove.Skel.Model.allBlank skelP (Perennial.EtcdGrove.Skel.Model.hist (walOf w))) :

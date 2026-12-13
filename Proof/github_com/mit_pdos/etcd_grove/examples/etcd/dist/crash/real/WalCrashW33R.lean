@@ -232,15 +232,16 @@ theorem walRecCut (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (cl
       rwa [htk] at h1
     · iframe Hq Htl Hconv
 
-/-- I-W. (WAL lead 25) `walRestRep_ofPrefix` with the history named (`walRestRepH` at the kept cut `H.take j`). -/
-theorem walRestRepH_ofPrefix (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (H : WalHist)
+/-- I-W. (WAL lead 25, WAL lead 81) `walRestRep_ofPrefix` with the history and the incarnation named (`walRestRepHI` at
+the new generation's incarnation `0` and the kept cut `H.take j`): the files a crash leaves are at incarnation `0`. -/
+theorem walRestRepHI_ofPrefix (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (H : WalHist)
     (m j : Nat) (hnz : Robust.walNz (H.take m) ≠ []) (hok : walOkFrom m H) (hj : m ≤ j ∧ j ≤ H.length) :
     (∀ σ' : StorContents, ⌜walRead (H.take j) = some σ' ∧ walCommitLe (H.take j) ∧ walCommitMono (H.take j) ∧
         walIdxLe (2 ^ 61 - 1) (H.take j) ∧ SnapPos (H.take j)⌝ -∗
       walFilesK { a with W := W' } id cid 0 σ' (H.take j) false) ⊢
       ∃ w' σ', ⌜Robust.walAbsCrash (walAbsOfHist (walMetaEnc id cid) H m) w' ∧ walRead (H.take j) = some σ' ∧
           w'.contents? = some σ'⌝ ∗
-        walRestRepH { a with W := W' } (H.take j) w' := by
+        walRestRepHI { a with W := W' } 0 (H.take j) w' := by
   iintro Hf
   obtain ⟨hr', hcl', hmo', hix', hsp'⟩ := hok j hj.1 hj.2
   obtain ⟨σ', hσ'⟩ := Option.isSome_iff_exists.1 hr'
@@ -267,11 +268,49 @@ theorem walRestRepH_ofPrefix (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.Wa
       exact Robust.walReadsOf_getLast? (by
         have h0 := List.length_pos_iff.2 hnz
         exact List.ne_nil_of_length_pos (Nat.lt_of_lt_of_le h0 hmono')) hσ'
-  simp only [walRestRepH]
-  iexists 0, σ', id, cid
+  simp only [walRestRepHI]
+  iexists σ', id, cid
   iframe HK
   ipureintro
   refine ⟨?_, ?_, ?_⟩ <;> first | trivial | rfl | exact hcH.symm
+
+/-- I-W. (WAL lead 25) `walRestRep_ofPrefix` with the history named (`walRestRepH` at the kept cut `H.take j`). -/
+theorem walRestRepH_ofPrefix (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (H : WalHist)
+    (m j : Nat) (hnz : Robust.walNz (H.take m) ≠ []) (hok : walOkFrom m H) (hj : m ≤ j ∧ j ≤ H.length) :
+    (∀ σ' : StorContents, ⌜walRead (H.take j) = some σ' ∧ walCommitLe (H.take j) ∧ walCommitMono (H.take j) ∧
+        walIdxLe (2 ^ 61 - 1) (H.take j) ∧ SnapPos (H.take j)⌝ -∗
+      walFilesK { a with W := W' } id cid 0 σ' (H.take j) false) ⊢
+      ∃ w' σ', ⌜Robust.walAbsCrash (walAbsOfHist (walMetaEnc id cid) H m) w' ∧ walRead (H.take j) = some σ' ∧
+          w'.contents? = some σ'⌝ ∗
+        walRestRepH { a with W := W' } (H.take j) w' := by
+  iintro Hf
+  icases walRestRepHI_ofPrefix L2 a W' id cid H m j hnz hok hj $$ Hf with ⟨%w', %σ', %hw, Hr⟩
+  iexists w', σ'
+  isplitr
+  · ipureintro; exact hw
+  iapply (walRestRepH_iff _ _ w').2
+  iexists 0; iexact Hr
+
+/-- I-W, I-CU. (WAL lead 25, WAL lead 81) `walRestRep_ofPrefixT` with the history and the incarnation `0` named. -/
+theorem walRestRepHI_ofPrefixT (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64)
+    (cl : Cluster) (S0 : RaftState) (H : WalHist) (m j : Nat) (hnz : Robust.walNz (H.take m) ≠ [])
+    (hok : walOkFrom m H) (hj : m ≤ j ∧ j ≤ H.length) :
+    Perennial.EtcdGrove.etcd_dist.Robust.keepTie (GF := GF) cl S0 H m ∗
+      (∀ σ' : StorContents, ⌜walRead (H.take j) = some σ' ∧ walCommitLe (H.take j) ∧ walCommitMono (H.take j) ∧
+        walIdxLe (2 ^ 61 - 1) (H.take j) ∧ SnapPos (H.take j)⌝ -∗
+      walFilesK { a with W := W' } id cid 0 σ' (H.take j) false) ⊢
+      ∃ w' σ', ⌜Robust.walAbsCrash (walAbsOfHist (walMetaEnc id cid) H m) w' ∧ w'.contents? = some σ'⌝ ∗
+        walRestRepHI { a with W := W' } 0 (H.take j) w' ∗
+        (wal.crashImageR (GF := GF) cl S0 σ' ∨ Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf cl S0 σ') := by
+  iintro ⟨#Ht, Hf⟩
+  icases walRestRepHI_ofPrefix L2 a W' id cid H m j hnz hok hj $$ Hf with ⟨%w', %σ', %hw, Hr⟩
+  iunfold Perennial.EtcdGrove.etcd_dist.Robust.keepTie at Ht
+  icases Ht $$ %j %hj with ⟨%σ0, %hσ0, #Hd⟩
+  have he : σ0 = σ' := Option.some.inj (hσ0.symm.trans hw.2.1)
+  subst he
+  iexists w', σ0
+  iframe Hr Hd
+  ipureintro; exact ⟨hw.1, hw.2.2⟩
 
 /-- I-W, I-CU. (WAL lead 25) `walRestRep_ofPrefixT` with the history named. -/
 theorem walRestRepH_ofPrefixT (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64)
@@ -363,7 +402,10 @@ theorem ownerCrashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS 
 gives the next generation's at-rest representation with its history named and its record (`walRecCut`): the files arm
 from `walPreH_crash` at the kept files, the owner arm from `ownerCrashR`. The store's record (`storeRecR`: the at-rest
 history's record and dangling records) and the member's conversions (`walPreConvR`) are its new premises; the
-post-handoff disjunct is `storeR_crash`'s. -/
+post-handoff disjunct is `storeR_crash`'s. (WAL lead 81) Each arm also gives the member's torn flag for the next
+generation, at the names the store's record binds (`tornNmR`): clear after the handoff (`storeFlagR_handed`), and before
+it at the next generation's incarnation of the files at rest (`tornFlagR`), set when it was set (the files are at rest,
+`H = Hs0`, and torn: `walFilesK_torn_crash` keeps them whole) and clear otherwise. -/
 theorem storeR_crashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS GF]
     (L2 : GooseLocalGS GF) (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64)
     (sd : w64 → IProp GF) (sloc : Option GName) (QF : GName → w64 → IProp GF) (E : CoPset)
@@ -371,8 +413,9 @@ theorem storeR_crashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashG
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W;
     ⊢ storeInvR a γw cl nid sd sloc -∗ token (GF := GF) (WalU.auxOf γw).1 -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) -∗ £ 1 -∗ storeRecR a γw cl QF -∗ walPreConvR sd sloc QF ={E}=∗
-      WalFs.walCrashTok ∗ (□ allocatedR γw ∗
-          (∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl nid sd cl.bootLen (storeAnchorR Hs0 nid sloc)) ∨
+      WalFs.walCrashTok ∗ ∃ γT γm : GName, tornNmR γw γT γm ∗ ((□ allocatedR γw ∗
+          (∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl nid sd cl.bootLen (storeAnchorR Hs0 nid sloc)) ∗
+          monoNatAuthOwn γT 1 0) ∨
         ∃ (Hs0 H : WalHist) (md : Robust.WalMeta) (m : Nat),
           ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝ ∗
           bootPendingR γw cl nid Hs0 md ∗ storeCertR cl sd (walAbsOfHist md H m) ∗
@@ -380,7 +423,7 @@ theorem storeR_crashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashG
             isCluster cl srvClusterN -∗ nodeVacant cl nid ={E}=∗
             nodeVacant cl nid ∗ ∃ w' σ' S',
               ⌜Robust.walAbsCrash (walAbsOfHist md H m) w' ∧ w'.contents? = some σ'⌝ ∗
-              (∃ Hc : WalHist, walRestRepH { a with W := W' } Hc w' ∗
+              (∃ (Hc : WalHist) (i : Nat), walRestRepHI { a with W := W' } i Hc w' ∗ tornFlagR γT { a with W := W' } i Hc ∗
                 walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } cl QF Hc ∗
                 walDangR (hG := ⟨hG.goose_globalGS, L2⟩) cl QF Hc ∗
           walSelfR (hG := ⟨hG.goose_globalGS, L2⟩) cl QF Hc) ∗
@@ -399,15 +442,22 @@ theorem storeR_crashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashG
   iunfold storeCoreTR at Hb
   icases Hb with ⟨Hrep, #Hsr, -, Hct, -⟩
   iunfold storeCtR at Hct
-  icases Hct with ⟨Hct, -⟩
+  icases Hct with ⟨Hct, Hfl⟩
+  icases storeFlagR_cases a γw p Hs0 H $$ Hfl with ⟨%γT, %γm, #Hnm, Hfl⟩
   imodintro
   iframe Hct
+  iexists γT, γm
+  iframe Hnm
   iunfold storeRaftR at HR
-  icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha, Hd⟩)
+  icases HR with (⟨HS, Hpre⟩ | ⟨%hp2, #Ha, Hd⟩)
   rotate_left
   · ileft; iframe Ha
-    iexists Hs0; iframe Hd
-    iapply histSR_histAtR γw Hs0 S $$ Hsr
+    isplitl [Hd]
+    · iexists Hs0; iframe Hd
+      iapply histSR_histAtR γw Hs0 S $$ Hsr
+    icases Hfl with (Hfa | ⟨-, %hf1, -⟩)
+    · iexact Hfa
+    · exact absurd hf1.1 hp2
   iunfold storePreR at Hpre
   icases Hpre with ⟨Hp, Hsh, #Ht, #Hcer, %hok⟩
   iunfold storeRecR at Hsrec
@@ -428,7 +478,7 @@ theorem storeR_crashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashG
   all_goals
     iframe Hcert
     iintro %W' Hcs #Hcl Hv
-  · obtain ⟨-, rfl, rfl, -⟩ := hp
+  · obtain ⟨-, rfl, rfl, hdn⟩ := hp
     iunfold walFilesK at HK
     icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
     icases WalFs.walPreH_crash a.W W' a.dir p.1 d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H0, #Hp0, #Hor⟩
@@ -446,22 +496,67 @@ theorem storeR_crashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashG
       iexists d
       iframe Hd Hn Hsy
       ipureintro; exact hf
-    icases walFilesK_crashP a W' id cid p.1 σ Hs0 dr $$ [Hcs HK] with ⟨%j, %hj, Hf⟩
-    · iframe Hcs HK
-    icases walRestRepH_ofPrefixT L2 a W' id cid cl S _ Hs0.length j hok.2.2.1 hok.2.1 hj $$
-      [Hf] with ⟨%w', %σ', %hw, Hrest, Himg⟩
-    · iframe Ht Hf
-    icases walRecCut L2 a W' cl QF sd sloc Hs0 _ H0 j hok.2.2.2.2.1 hmH hj.1 $$ [] with ⟨#Hr2, #Hd2, #Hs2⟩
-    · iframe Hdg Hrec Hcer Hcv Hp0 Hor'
-    imod Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf_crash raftBootFixC_law cl nid S σ' E hC $$ Hcl Hv HS Himg with ⟨Hv, %S', HS, Himg⟩
-    imodintro
-    iframe Hv
-    iexists w', σ', S'
-    iframe HS Himg
-    isplitr
-    · ipureintro; exact hw
-    iexists _
-    iframe Hrest Hr2 Hd2 Hs2
+    icases Hfl with (Hfa | ⟨Hfa, %hf1, #Htn⟩)
+    · -- the flag clear: any crash of the files, the flag clear at the next generation's incarnation
+      icases walFilesK_crashP a W' id cid p.1 σ Hs0 dr $$ [Hcs HK] with ⟨%j, %hj, Hf⟩
+      · iframe Hcs HK
+      icases walRestRepHI_ofPrefixT L2 a W' id cid cl S _ Hs0.length j hok.2.2.1 hok.2.1 hj $$
+        [Hf] with ⟨%w', %σ', %hw, Hrest, Himg⟩
+      · iframe Ht Hf
+      icases walRecCut L2 a W' cl QF sd sloc Hs0 _ H0 j hok.2.2.2.2.1 hmH hj.1 $$ [] with ⟨#Hr2, #Hd2, #Hs2⟩
+      · iframe Hdg Hrec Hcer Hcv Hp0 Hor'
+      imod Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf_crash raftBootFixC_law cl nid S σ' E hC $$ Hcl Hv HS Himg with ⟨Hv, %S', HS, Himg⟩
+      imodintro
+      iframe Hv
+      iexists w', σ', S'
+      iframe HS Himg
+      isplitr
+      · ipureintro; exact hw
+      iexists _, 0
+      iframe Hrest Hr2 Hd2 Hs2
+      iapply tornFlagR_clear γT _ 0 _ $$ Hfa
+    · -- the flag set: the files are at rest (no drop record) and torn, so the crash keeps them whole and torn
+      have hdr : dr = false := by
+        cases dr
+        · rfl
+        · exfalso
+          have h1 := congrArg List.length hf1.2.1
+          simp [walRestartHist, hdn rfl] at h1
+      subst hdr
+      have htk : (if false = true then walRestartHist Hs0 else Hs0).take Hs0.length = Hs0 := by simp
+      have hr0 : walRead Hs0 = some σ := by have := hf.1.2.1; simpa using this
+      ihave ⟨-, Hf, #Htn'⟩ := walFilesK_torn_crash a W' p.1 id cid σ Hs0 $$ [Hcs HK Htn]
+      · iframe Hcs HK Htn
+      icases walRestRepHI_ofPrefixT L2 a W' id cid cl S _ Hs0.length Hs0.length hok.2.2.1 hok.2.1
+        ⟨Nat.le_refl _, by simp⟩ $$ [Hf] with ⟨%w', %σ', %hw, Hrest, Himg⟩
+      · iframe Ht
+        iintro %σ1 %hσ1
+        rw [htk] at hσ1 ⊢
+        have e1 : σ1 = σ := Option.some.inj (hσ1.1.symm.trans hr0)
+        subst e1
+        iexact Hf
+      icases walRecCut L2 a W' cl QF sd sloc Hs0 _ H0 Hs0.length hok.2.2.2.2.1 hmH (Nat.le_refl _) $$ [] with
+        ⟨#Hr2, #Hd2, #Hs2⟩
+      · iframe Hdg Hrec Hcer Hcv Hp0 Hor'
+      imod Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf_crash raftBootFixC_law cl nid S σ' E hC $$ Hcl Hv HS Himg with ⟨Hv, %S', HS, Himg⟩
+      imodintro
+      iframe Hv
+      iexists w', σ', S'
+      iframe HS Himg
+      isplitr
+      · ipureintro; exact hw
+      iexists _, 0
+      iframe Hrest Hr2 Hd2 Hs2
+      rw [htk]
+      iunfold tornFlagR
+      iexists 1
+      iframe Hfa
+      isplitr
+      · ipureintro; omega
+      iintro -
+      isplitl
+      · iexact Htn'
+      · ipureintro; exact hf1.2.2
   · iunfold storeOwnerR at Hown
     icases Hown with (%hno | ⟨%h, %he, #Hsy, #Hinv⟩)
     · exact absurd hno hp.1
@@ -469,12 +564,21 @@ theorem storeR_crashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashG
     have hmd := hp.2 h.γ.inc h.γh h.md rfl
     rw [← hmd] at hok
     imod ownerCrashR L2 h W' γs γw cl sd sloc QF nid id cid S Hs0 H m E hE hC hmd hok $$
-      Hinv Hsh Ht Hsy Hcs Hdg Hrec Hcer Hcv Hcl Hv HS with ⟨-, Hv, %w', %σ', %S', %hw, Hrest, HS, Himg⟩
+      Hinv Hsh Ht Hsy Hcs Hdg Hrec Hcer Hcv Hcl Hv HS with
+        ⟨-, Hv, %w', %σ', %S', %hw, ⟨%Hc, Hrest, #Hr2, #Hd2, #Hs2⟩, HS, Himg⟩
+    icases Hfl with (Hfa | ⟨-, %hf1, -⟩)
+    rotate_left
+    · exact absurd hf1.1 hp.1
+    icases (walRestRepH_iff _ Hc w').1 $$ Hrest with ⟨%i, Hrest⟩
     imodintro
     iframe Hv
     iexists w', σ', S'
-    iframe Hrest HS Himg
-    ipureintro; rw [← hmd]; exact hw
+    iframe HS Himg
+    isplitr
+    · ipureintro; rw [← hmd]; exact hw
+    iexists Hc, i
+    iframe Hrest Hr2 Hd2 Hs2
+    iapply tornFlagR_clear γT _ i Hc $$ Hfa
 
 end recR
 
@@ -491,7 +595,7 @@ next generation's at-rest WAL with its record (`walRestWR`), saved at the member
 theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
     (a : WalA GF) (γw γb : GName) (x : CrashNames) (cl : Cluster) (id : w64)
-    (sd : w64 → IProp GF) (sloc : Option GName) (WLb : Nat → IProp GF) (QF : GName → w64 → IProp GF) :
+    (sd : w64 → IProp GF) (sloc : Option GName) (WLb : Nat → IProp GF) (QF : GName → w64 → IProp GF) (γT : GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvAnyStor (GF := GF);
@@ -499,16 +603,16 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
       iprop(WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗ isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j) ∗
         storeRecR a γw cl QF ∗ walPreConvR sd sloc QF)
       iprop((letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCrashTok) ∗
-        nodeCrashTok cl id x ∗
+        monoNatAuthOwn γT 1 0 ∗ nodeCrashTok cl id x ∗
         ∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0 id sloc))
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L'))
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V')
-      (fun w => iprop(walRestWR L' ℓ cl QF w ∗ ⌜savedBootR cl id w⌝)) (raftProtoX cl id) := by
+      (fun w => iprop(walRestWM (hG := ⟨G, atCtx L'⟩) ℓ cl QF γT w ∗ ⌜savedBootR cl id w⌝)) (raftProtoX cl id) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : CrashGS GF := (atCtx L).goose_crashGS
   letI := srvAnyStor (GF := GF)
-  iintro ⟨#Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv⟩ ⟨Hct, Hnode, %Hs0, #Hat, Hd⟩ HCW #Hcr
+  iintro ⟨#Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv⟩ ⟨Hct, Hfa, Hnode, %Hs0, #Hat, Hd⟩ HCW #Hcr
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) a.R $$ []
   · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L a (a.has.sem_eq.symm.trans Hf.sem_eq)
     iunfold WalU.walAreaKeepU at Hkp
@@ -559,7 +663,9 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   · ipureintro; exact hok
   isplitr
   rotate_left
-  · isplitl; · iexact Hr
+  · isplitl [Hr Hfa]
+    · iapply walRestWM_of_R L' ℓ _ QF γT _ $$ [Hr Hfa]
+      iframe Hr Hfa
     ipureintro; exact hsaved
   imodintro
   iintro %j Hj
@@ -574,35 +680,37 @@ the record**: `walKeep_crashR_img` at `RestW := walRestWR` (the next generation'
 theorem walKeep_crashR_imgR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
     (a : WalA GF) (γw γb : GName) (x : CrashNames) (cl : Cluster) (id : w64)
-    (sd : w64 → IProp GF) (sloc : Option GName) (WLb : Nat → IProp GF) (QF : GName → w64 → IProp GF) :
+    (sd : w64 → IProp GF) (sloc : Option GName) (WLb : Nat → IProp GF) (QF : GName → w64 → IProp GF) (γT : GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvAnyStor (GF := GF);
     walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb
       iprop(storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗
         isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j) ∗
-        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF)
+        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF ∗ (∃ γm, tornNmR γw γT γm))
       iprop(£ 1 ∗ token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id x)
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L'))
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V')
-      (fun w => iprop(walRestWR L' ℓ cl QF w ∗ ⌜savedBootR cl id w⌝)) (raftProtoX cl id) := by
+      (fun w => iprop(walRestWM (hG := ⟨G, atCtx L'⟩) ℓ cl QF γT w ∗ ⌜savedBootR cl id w⌝)) (raftProtoX cl id) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : CrashGS GF := (atCtx L).goose_crashGS
   letI := srvAnyStor (GF := GF)
-  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
+  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv, %γm0, #Hnm0⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) a.R $$ []
   · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L a (a.has.sem_eq.symm.trans Hf.sem_eq)
     iunfold WalU.walAreaKeepU at Hkp
     icases Hkp with ⟨-, #Hai⟩
     iexact Hai
   imod storeR_crashR (atCtx L') a γw cl id sd sloc QF ⊤ CoPset.subseteq_top CoPset.subseteq_top
-    CoPset.subseteq_top $$ Hi Htk Hcr Hlc Hrec Hcv with ⟨Hct, (⟨-, Hpost⟩ | Hpre)⟩
-  · have hk := walKeep_crashR_postR L L' ℓ Q hQ V' a γw γb x cl id sd sloc WLb QF
+    CoPset.subseteq_top $$ Hi Htk Hcr Hlc Hrec Hcv with ⟨Hct, %γT', %γm', #Hnm, (⟨-, Hpost, Hfa⟩ | Hpre)⟩
+  all_goals ihave %hnm := tornNmR_agree γw γT γT' γm0 γm' $$ Hnm0 Hnm
+  all_goals obtain ⟨rfl, rfl⟩ := hnm
+  · have hk := walKeep_crashR_postR L L' ℓ Q hQ V' a γw γb x cl id sd sloc WLb QF γT
     unfold walKeep_crash.spec at hk
-    iapply hk $$ [] [Hct Hnode Hpost] HCW Hcr
+    iapply hk $$ [] [Hct Hnode Hpost Hfa] HCW Hcr
     · iframe Hkp Hbind Hcl Hconvert Hrec Hcv
-    · iframe Hct Hnode Hpost
+    · iframe Hct Hnode Hpost Hfa
   · icases Hpre with ⟨%Hs0, %H, %md, %m, %hok, Hp, #Hcert, Hcb⟩
     iunfold bootPendingR at Hp
     icases Hp with ⟨Hp, %hboot⟩
@@ -614,7 +722,7 @@ theorem walKeep_crashR_imgR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
     imod nodeCrash cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Hnode with Hv
     icases HCW with ⟨Hrest, #Hos⟩
     imod WalU.walU_crashAreaR L L' ℓ Q hQ V' a.R a $$ Hkp Hct Hcr Hos Hsh Hrest with ⟨Hin, %W', Hcw, Har⟩
-    imod Hcb $$ %W' Hcw Hcl Hv with ⟨Hv, %w', %σ', %S', %hw, ⟨%Hc, Hr, #Hr2, #Hd2, #Hs2⟩, HS, Himg⟩
+    imod Hcb $$ %W' Hcw Hcl Hv with ⟨Hv, %w', %σ', %S', %hw, ⟨%Hc, %i, Hr, Hfl, #Hr2, #Hd2, #Hs2⟩, HS, Himg⟩
     iunfold storeCertR at Hcert
     icases Hcert with ⟨%C, %A, #HC, %hW, #HA⟩
     imodintro
@@ -633,11 +741,14 @@ theorem walKeep_crashR_imgR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
       ipureintro
       exact ⟨walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hle,
         fun _ => walRestOkR_syncedPos_law_holds _ _ _ _ _ hok⟩
-    isplitl [Har Hr]
+    isplitl [Har Hr Hfl]
     · isplitl
-      · iunfold walRestWR
-        iexists { a with W := W' }, Hc
+      · iunfold walRestWM
+        iexists { a with W := W' }, Hc, i
         iframe Har Hr
+        isplitl [Hfl]
+        · iExactEq Hfl; rfl
+        iintro -
         isplitl
         · iexact Hr2
         isplitl
