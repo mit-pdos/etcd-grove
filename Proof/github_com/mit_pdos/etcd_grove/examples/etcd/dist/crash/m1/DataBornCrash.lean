@@ -2494,10 +2494,22 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
         imod bornRunRen_pending Q L L' V' c img eqD γf g WLb w w' hcG d R C A A2 SD hfs hdf hQ hSD
             hgn k p u r hren hM
           $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr HSD Hin Hic
-          with ⟨%dcur, %d', %C', %f, #HC', %hok, -, -, HR⟩
+          with ⟨%dcur, %d', %C', %f, #HC', %hok, Ha, Hrow, HR⟩
+        -- (WAL lead 63; codex-1 #92 7679823036) the retired floor at `pw := walSyncedIn (walOf w')`: the recovered
+        -- DB `D` bounds every index at most `f`; a held image is below `D`'s index or retained; `¬ pw` contradicts `hsy`
+        obtain ⟨hsy, D, hdb, hf, hs⟩ := hok.2.2.2.2.2
+        imod floorRet_freezeAt ⊤ γf g.γrc WLb f d d' (walSyncedIn (walOf w')) (gnAtB_rcAtF hgn)
+            (fun j hj => .inr (.inl ⟨D, hdb, by omega⟩)) (fun _ => hsy)
+            (fun j hj => ⟨(hs j hj).elim (fun h => .inr (.inl ⟨D, hdb, h⟩)) (fun h => .inr (.inr h)),
+              fun hn => absurd hsy hn⟩)
+          $$ [Ha Hrow] with #HFR
+        · iframe Ha Hrow
+          iintro !> %k -
+          ipureintro; exact hsy
+        ihave #HFR := floorRet_mono γf d' (pw := walSyncedIn (walOf w')) (pw' := True) (fun _ => trivial) $$ HFR
         imodintro
         iexists dcur, d', C'
-        iframe HC' HR
+        iframe HC' HR HFR Hfreg
         isplitr; · ipureintro; exact ⟨hok.1, hok.2.1, hok.2.2.1⟩
         rw [hok.2.2.2.1, hok.2.2.2.2.1]
         iexact Hwl
