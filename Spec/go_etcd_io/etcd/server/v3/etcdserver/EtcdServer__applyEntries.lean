@@ -66,7 +66,8 @@ every write transaction's `Unlock` may write back, costing one of the backend's 
 tokens, `backend.wbTok`). **The KV model** (2026-10-14, unit T1): the apply thread at the committed
 raft log `A` through `ai` (`kvApplied`), the entries above `ai` committed after it (`kvBatch`), at
 `A` and those entries after. -/
-abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :=
+abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (ep ap : Loc) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64)
     (rac : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
@@ -83,7 +84,7 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
   -- is applied (`apply`'s)
   (unapplied ai ms = [] ∨ rt ≠ W64 0) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr ∗ batchWaitOk ρ E ms ∗
+      isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) ∗ batchWaitOk ρ E ms ∗
       taEntriesAddr ap ↦□ es ∗ taRaftAdvancedCAddr ap ↦□ rac ∗ es ↦*□ ents ∗ entriesAt ents ms ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗
       epCsAt ρ.raft kv (ghostOf rp A) cs ∗
@@ -122,8 +123,9 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
 (`specBatchAt`; R2d'a swap batch 3, 2026-11-06: the restart form, which replaces the first-start
 form, its instance at `rp = RestartPt.first`, `g = ai`; stronger than it at every caller with
 `ai0 ≤ ciEff`, which every existing caller has: `applyAll` supplies `ai ≤ ciEff`). -/
-abbrev EtcdServer.applyEntries.specBatch : Prop :=
-  EtcdServer.applyEntries.specBatchAt (GF := GF) (hG := hG) (· ≠ .any)
+abbrev EtcdServer.applyEntries.specBatch
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
+  EtcdServer.applyEntries.specBatchAt (GF := GF) (hG := hG) (· ≠ .any) links
 
 /-- (2026-11-01, J8a-5) **No entries** (a snapshot batch's, `rnApSnap`: raft hands out no committed
 entries with a snapshot): `applyEntries` returns at once (its `len(apply.entries) == 0` check). -/

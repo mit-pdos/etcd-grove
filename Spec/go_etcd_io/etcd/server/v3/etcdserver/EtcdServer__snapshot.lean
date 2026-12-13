@@ -57,7 +57,8 @@ the apply thread's state as the old `spec` said; the storage's stored snapshot p
   start's store gives only after the commit), and `Release` not failing (`storage.releaseOk`, as
   `applySnapshot`'s `snapOpensOk`).
 The applier row is `spec`'s, `srvApplyKVCore` (E3p; merged onto lean 2026-10-27). -/
-abbrev EtcdServer.snapshot.spec : Prop :=
+abbrev EtcdServer.snapshot.spec
+    (link : ReadNames → GName → TLink GF := fun γr lw => srvLink γr.raft.raft lw) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γw : GName) (b : GoInterface) (ep : Loc)
     (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV) (toDisk : Bool)
@@ -77,7 +78,7 @@ abbrev EtcdServer.snapshot.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, given back (`ConsistentIndex`'s)
       ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗
+      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) ∗ isServerApplyAll s γr ∗
       srvSnapState s ep ms γs ai sl ∗ srvSnapFrozen γs (uint.nat ai) ∗ (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
       srvSnapStor ms γs γr nk ai at' ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `Release`'s directory at the removal facts `Rm`, the facts below `ai`
