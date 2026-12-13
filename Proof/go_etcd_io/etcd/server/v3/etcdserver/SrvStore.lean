@@ -68,7 +68,7 @@ J)` and the image `j` saved in the store's snapshot directory, above the applied
 the directory `js`, naming the inode `isrc`, the file lent to the store). -/
 abbrev SrvStore.take.law (S : SrvStore GF) (c0 : Nat) : Prop :=
   ∀ (γB : BNames) (i J : Fs.Ino) (ai j : w64), uint.nat ai < uint.nat j → c0 < uint.nat j →
-    ⊢ £ 1 -∗ S.Tk γB i J ai -∗ snapSaved S.γsd j -∗
+    ⊢ £ 1 -∗ £ 1 -∗ S.Tk γB i J ai -∗ snapSaved S.γsd j -∗
       |NC={⊤}=> ∃ (Dj : Data) (js isrc : Fs.Ino), S.Tkn i J j Dj ∗ □ S.img j Dj ∗
         storage.snapHeldQ (snap.snapDBPath (config.snapDirOf S.dd) j) (1 : Qp).half js
           (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)

@@ -103,12 +103,12 @@ update of the store's invariant gives the ticket back (its ceiling raised), the 
 removal facts below `a` given the WAL's commit bound at `a` (codex-1's `Cb`). -/
 theorem bornRunCode_rmSup (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    [∀ j, Timeless (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (γB : BNames) (i : Ino) (a : Nat) :
+    [∀ j, Timeless (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (γB : BNames) (i : Ino) (a : Nat) (idx : w64) (ha : a ≤ uint.nat idx) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    bornRunCode c img eqD L γd γf WLb γB i ∗
+    bornRunCode c img eqD L γd γf WLb γB i idx ∗
       (∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runHBAt c L γf γs r γB -∗
         |={⊤}=> monoNatLbOwn r.2.2.2 a)
-      ⊢ |NC={⊤}=> (bornRunCode c img eqD L γd γf WLb γB i ∗ monoNatLbOwn γf a ∗
+      ⊢ |NC={⊤}=> (bornRunCode c img eqD L γd γf WLb γB i idx ∗ monoNatLbOwn γf a ∗
         □ (□ WLb a -∗ ∀ j : w64, ⌜uint.nat j < a⌝ -∗ rmTB γf WLb j)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrun, Hcap⟩ Hnc
@@ -130,7 +130,7 @@ theorem bornRunCode_rmSup (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iunfold bornRunCode
   iexists g, max u a, r
   iframe Hs Hv Hrh
-  ipureintro; exact hx
+  ipureintro; exact ⟨hx.1, hx.2.1, by have := hx.2.2; omega⟩
 
 end rmSup
 

@@ -45,7 +45,7 @@ def bornSrvStore (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   img := imgS
   idx D := uint.nat (bkImage.metaIdxOf D)
   Rm := rmTB γf (WLb L γf)
-  Tk γB i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) γB i
+  Tk γB i _ a := bornRunCode c img eqD L γd γf (WLb L γf) γB i a
   Tkn := Tkn
   Cb := WLb L γf
   icLaw := icLaw
