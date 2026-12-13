@@ -47599,3 +47599,12 @@ least the old realizations. No change to the final statement, an axiom or truste
   lemmas go first, in a new module (`m1/DataBornMk.lean`), and the `lvlRow`/`lvlLink` change after them.
   (c) `linkPend` gains `restrictN (.only [child]) h1.cur = h1.cur`, so that `mkNames` (the lender's state) and `mkOutN`
   (the claim it gets back) agree on the link claim (as `osNamesLendMk_own`'s `restrictN_insert_self`).
+- **Addendum 5 (lead 28, 2026-12-13).** Done as addendum 4 decided, with three details. (a) The lender's state
+  `mkLdB L g jd h` carries `⌜restrictN (.only [member]) h.cur = h.cur⌝` beside code's quarter: the step needs it to
+  turn `mkOutN`'s restricted history into `mkNames` (`restrictN_insert_self`), and the step does not see the store's
+  `linkPend`. Code supplies it from `linkPend`'s new conjunct (c) at the call. (b) `restCB_probeLendM` (and
+  `bornRep_probeLendM`) also give, when the member directory exists, the store's durable link `osSpineDur jd [member] jm`
+  (persistent), so `TouchDirAll(MemberDir)` over an existing directory gives `memberMadeB` too. (c) The member probe in
+  the `mkdir` window runs at `K = some false`: `restCB_probeFocusM` takes any `K`, and `lvlRow_some_stepK` steps the
+  pending link's `linkFacts`. An error leaves the window open (the entry's decision 4); `dataBornTouchMember_wp`'s error
+  arm gives back nothing. Untrusted; outside A's type.
