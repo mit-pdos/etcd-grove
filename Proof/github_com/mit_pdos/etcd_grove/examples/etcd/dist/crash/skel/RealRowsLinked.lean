@@ -74,6 +74,9 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
     ∃ (Hs : WalHist) (S : RaftState) (γb : GName) (xc : CrashNames),
       WalKeepR.histSR γw Hs S ∗ ⌜Perennial.EtcdGrove.Robust.walNz Hs ≠ []⌝ ∗
       wal.crashImageR c.γ.cl S ((walRead Hs).getD walFresh) ∗ WalKeepR.storeBindR γw γb xc ∗
+      -- (I-W; ledger "The restart mode's commit receipt is the generation's WAL bound") the open's shot pin, so the
+      -- node's WAL commit converts to the generation's bound `walLbF γf`
+      walPinF γf (γw, γb) ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       ∃ g : GName, WalKeepR.sdAtR γw g γf)
 

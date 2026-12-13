@@ -753,7 +753,8 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (γo : Option backend.BNames := none) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -1025,7 +1026,10 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- I-F. The crash store owns the directory names throughout. Plain restart returns the claims.
     "HrDirs" ∷ (match hw with
       | none => srvRestartDirs cfg.DataDir'
-      | some _ => ⌜cfg.DataDir'.length < 2 ^ 60⌝))
+      | some _ => ⌜cfg.DataDir'.length < 2 ^ 60⌝) ∗
+    -- (I-B; data-r5 lead 9, ledger "The install ticket indexed by the backend's names") the backend names `γo` names,
+    -- when given, are the opened backend's: the restart contract states its seam's rows at them
+    "%HγBo" ∷ ⌜∀ γ' : backend.BNames, γo = some γ' → d.γB = γ'⌝)
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque

@@ -44,11 +44,11 @@ loop handed is the apply side's `A` (review M2). The image's order is at the bac
 index, which equals `|pre ++ A|` once every job ran and the backend's last commit saved the index:
 R2b-3c's. -/
 abbrev raftNode.stop.spec : Prop :=
-  ∀ (E : RNEnv GF) (γ : RNNames GF) (r : Loc) (A : List EntryModel) (Own : w64 → IProp GF),
+  ∀ (E : RNEnv GF) (γ : RNNames GF) (r : Loc) (A : List EntryModel) (Own : w64 → IProp GF) (Cb : Nat → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isRaftNode E γ r ∗
       E.ST ∗
       (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗
-      rnWalTokA γ r (1 : Qp).half Own ∗ rnStopClaim γ ∗ rnApplyTok γ A ∗
+      rnWalTokA γ r (1 : Qp).half Own Cb ∗ rnStopClaim γ ∗ rnApplyTok γ A ∗
       -- (G2 route (b), 2026-12-02) the stop's claim on the WAL, which it sends on `stopped` for `onStop`'s
       -- `Close` (`rnStopBag`): in process `run` keeps it from the loop's share (`rnWalTokL_keep`), in keep
       -- mode the member's stop request brings it

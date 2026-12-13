@@ -1,0 +1,103 @@
+/- Lean-first (no Rocq counterpart).
+
+**`SrvLent.rmOpt` at the born store's ticket** (I-S, I-B, I-W; data-r5 lead 9, ledger "The install ticket indexed by
+the backend's names"): a start mode whose ticket is the born store's run row (`bornRunCode … γB i`, the restart mode's
+`Tk`/`TkS`, `RestartDMB.lean`), whose removal facts are the generation's (`rmTB γf WLb`), whose local hook `Own` follows
+from the floor's lower bound and whose WAL bound `Cb` gives `WLb` has the floor raise at the durable commit
+(`SrvLent.rmOpt`). The server's sync at the applied index `ai` (`srvKVSyncedAt E ai`) reaches the ticket's commit
+invariant because both are at the backend's names `d.γB` (`srvSnapResL` passes them to the ticket): its sync output
+gives the cap's receipt at `ai` (`srvKVSyncedAt_cap`), and the store raises the floor to it (`bornRunCode_rmSup`).
+
+Defs tier: definitions and lemmas; no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornRmSup
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SnapOwnSynced
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend
+
+section rmOpt
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (I-S, I-B, I-W) **The floor raise at a born ticket** (see the module docstring): at a start mode `Ld` whose ticket at
+every backend's names `γB` is the born store's run row at `γB`, whose removal facts include the generation's, whose local
+hook follows from the floor's lower bound and whose WAL bound gives the generation's (persistent, downward closed)
+`WLb`, the mode's removal supply holds. -/
+theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    [∀ j, Timeless (WLb j)] [∀ j, Persistent (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (Ld : SrvLent GF)
+    (Px : IProp GF) [Persistent Px]
+    (hTk : ∀ (γB : BNames) (i J : Ino) (a : w64), Ld.Tk γB i J a = iprop(bornRunCode c img eqD L γd γf WLb γB i ∗ Px))
+    (hRm : ∀ j, rmTB (GF := GF) γf WLb j ⊢ Ld.Rm j)
+    (hOwn : ∀ ai : w64, letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      monoNatLbOwn (GF := GF) γf (uint.nat ai) ⊢ Ld.Own ai)
+    (hCb : ∀ n, Ld.Cb n ⊢ WLb n) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    SrvLent.rmOpt (GF := GF) (some Ld) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  intro s E γA cl a ai hle
+  iunfold srvRmSup
+  iintro !> #Hsync Hres Hnc
+  simp only [srvSnapResL]
+  icases Hres with ⟨%i, %J, %d, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk⟩
+  ihave Htk : iprop(bornRunCode c img eqD L γd γf WLb d.γB i ∗ Px) $$ [Htk]
+  · rw [← hTk d.γB i J a]; iexact Htk
+  icases Htk with ⟨Htk, #Hpx⟩
+  -- the cap's receipt at `ai`, from the server's sync at the ticket's own backend `d.γB`
+  ihave Hcap : iprop(∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runHBAt c L γf γs r d.γB -∗
+      |={⊤}=> monoNatLbOwn r.2.2.2 (uint.nat ai)) $$ []
+  · iintro %γs %r #Hrh
+    iunfold runHBAt at Hrh
+    icases Hrh with ⟨%P, %W, %Pk, %gic, %gout, #Hci⟩
+    iunfold cmtInvKc at Hci
+    icases Hci with ⟨-, -, -, -, -, #Hg, #Hsv, -⟩
+    iapply (srvKVSyncedAt_cap E ai d i cl γA r.2.2.2 gout hbk ⊤) $$ [Hsync Hst Hg Hsv]
+    iframe Hsync Hst Hg Hsv
+  imod (bornRunCode_rmSup c img eqD L γd γf WLb hW d.γB i (uint.nat ai)) $$ [Htk Hcap] Hnc with
+    ⟨Hnc, Htk, #Hlb, #Hrm⟩
+  · iframe Htk Hcap
+  imodintro
+  iframe Hnc
+  isplitl [Hbo Hp Htk]
+  · iexists i, J, d, al, dd
+    iframe Hst Hbo Hal Hdd Hp Hbf
+    isplitr
+    · ipureintro; exact hbk
+    rw [hTk d.γB i J a]
+    iframe Htk Hpx
+  isplitr
+  · iintro !>
+    iapply (hOwn ai) $$ Hlb
+  iintro !> HCb %j %hj
+  ihave #HWb := (hCb (uint.nat ai)) $$ HCb
+  iapply (hRm j)
+  iapply Hrm $$ [HWb] %j
+  · iexact HWb
+  ipureintro
+  have := uint_nat_eq j
+  have := uint_nat_eq ai
+  omega
+
+end rmOpt
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial

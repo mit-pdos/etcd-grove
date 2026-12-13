@@ -2,8 +2,8 @@
 
 **The start mode of P10** (d4-hSC, 2026-12-11; #92 7608759900): `Option (SrvLent GF)`, `none` at a plain start and
 `some L` at a lent (crash-mode) first start, `L` holding what code keeps of a lent start that the plain rows do not
-name: the stop image's directory row `L.RD`, the snapshot install's ticket `L.Tk i J ai` (at the current backend's
-inode `i`, the directory `J` of code's share of its path and the applied index `ai`), and what the member guarantees of
+name: the stop image's directory row `L.RD`, the snapshot install's ticket `L.Tk γB i J ai` (at the current backend's
+names `γB` and inode `i`, the directory `J` of code's share of its path and the applied index `ai`), and what the member guarantees of
 them, `L.Mem` (a `Prop`: the data store's vocabulary sits above `applyAll`'s spec in the import graph). Shared by piece 1 (`SnapOwnL.lean`:
 the rows at the mode, `srvSnapResL`/`srvSnapOwnL` here) and piece 2 (`applySnapshot.specSnapM`/`applyAll.specSnapM` at the mode; the member's ticket
 `srvLiveTkS`, `SnapLiveDefs.lean`). Defs tier.
@@ -28,7 +28,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 /-- **What code keeps at a lent first start beyond the plain rows** (see the file header). -/
 structure SrvLent (GF : BundledGFunctors) where
   RD : IProp GF
-  Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
+  /-- (I-B, I-S) The install ticket at the backend's names, its inode, code's path directory and the applied index. -/
+  Tk : backend.BNames → Fs.Ino → Fs.Ino → w64 → IProp GF
   /-- What the member guarantees of the mode at the server `s`, its read names, member id and raft's restart commit
   (`applyAll.specSnapM (some L)`'s premise; at the member, its data store: `SrvLentAt`, `SnapLiveDefs.lean`). -/
   Mem : Loc → ReadNames → w64 → Nat → Prop
@@ -36,6 +37,13 @@ structure SrvLent (GF : BundledGFunctors) where
   Rm : w64 → IProp GF
   /-- I-S, I-W. What the synced backend supplies at the local snapshot's own index. -/
   Own : w64 → IProp GF
+  /-- I-W. The durable WAL commit receipt needed for removing older snapshots. -/
+  Cb : Nat → IProp GF
+
+/-- I-W. Mode-specific form of the durable commit receipt, trivial at a plain start. -/
+def SrvLent.cbOpt {GF : BundledGFunctors} : Option (SrvLent GF) → Nat → IProp GF
+  | none => fun _ => iprop(True)
+  | some L => L.Cb
 
 /-- I-S, I-W. The local SaveSnap hook throughout an apply job, trivial at a plain start. -/
 def SrvLent.ownOpt {GF : BundledGFunctors} : Option (SrvLent GF) → w64 → IProp GF
@@ -44,7 +52,7 @@ def SrvLent.ownOpt {GF : BundledGFunctors} : Option (SrvLent GF) → w64 → IPr
 
 /-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
 def SrvLent.TkMono {GF : BundledGFunctors} (L : SrvLent GF) : Prop :=
-  ∀ (i J : Fs.Ino) (a a' : w64), uint.Z a ≤ uint.Z a' → L.Tk i J a ⊢ L.Tk i J a'
+  ∀ (γB : backend.BNames) (i J : Fs.Ino) (a a' : w64), uint.Z a ≤ uint.Z a' → L.Tk γB i J a ⊢ L.Tk γB i J a'
 
 /-- `SrvLent.TkMono` at the mode (trivial at `none`). -/
 def SrvLent.monoOpt {GF : BundledGFunctors} :
@@ -65,7 +73,7 @@ open go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
 /-- **`srvSnapRes` at the start mode and the applied index `ai`**: today's at `none` (`srvSnapResL_none`, `ai` unused);
 at a lent start `srvSnapResM (some i)`'s rows at the current backend's inode `i`, the directory `J` of code's share of
-the path exposed, and the ticket `L.Tk i J ai`. -/
+the path exposed, and the ticket `L.Tk d.γB i J ai` at its names. -/
 def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
     (ai : w64) : IProp GF :=
   match lent with
@@ -75,7 +83,7 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
       srvStopChansM (some i) cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J ai)
+      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)
 
 theorem srvSnapResL_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai : w64) :
     srvSnapResL (GF := GF) none s E γA cl ai = srvSnapRes s E γA cl := rfl

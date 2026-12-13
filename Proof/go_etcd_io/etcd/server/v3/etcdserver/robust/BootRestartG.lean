@@ -596,7 +596,8 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
     (hUb : U = membership.memUrls (memBoot γ.boot))
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
     (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) (Lk : TLink GF)
-    (Ir : backend.BNames → IProp GF) :
+    (Ir : backend.BNames → IProp GF) (γo : Option backend.BNames := none)
+    (hγo : ∀ γ' : backend.BNames, γo = some γ' → d.γB = γ' := by intro _ h; cases h) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
       transport.peerRtOk bs.prt' ∗
@@ -611,7 +612,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
       -- (claim tie step 4) the apply thread's half of the backend's claim ghost (`bootOkRK`'s `Hck`)
       dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
       ⌜cfg.DataDir'.length < 2 ^ 60⌝ ⊢
-    |={⊤}=> bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
+    |={⊤}=> bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) (γo := γo) := by
   subst hUb
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
@@ -673,7 +674,9 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   · ipureintro; exact HγB
   isplitr
   · ipureintro; exact Hbe
-  ipureintro; exact ⟨hm0, hi, hrk0⟩
+  isplitr
+  · ipureintro; exact ⟨hm0, hi, hrk0⟩
+  ipureintro; exact hγo
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
 /-- **The restart branch, the backend kept** (`bootstrapCrashContractK.kept` over a lens and an open mode; see the

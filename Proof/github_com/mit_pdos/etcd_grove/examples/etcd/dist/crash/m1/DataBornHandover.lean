@@ -51,7 +51,7 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 if `n ≥ 3`, reads `bootClosed g.γb` directly. -/
 theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf γc : GName) (g : DataGB) (u : Nat)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (rp : GName × Ino × Option Nat × GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (γB : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Ino) (r : Option Nat)
     (Out : backend.Data → IProp GF) (gic gout γt : GName) (q : Qp) (R : IProp GF)
     (hobs : ∀ Dl Dn : backend.Data,
@@ -62,11 +62,11 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.run u) -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
       monoNatLbOwn g.γb 2 -∗
       cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γt -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ R ={⊤}=∗
-      ghostVar g.γv (1 : Qp).half (BornPh.run u) ∗ bOpen γB q ∗
+      ghostVar g.γv (1 : Qp).half (BornPh.run u rp) ∗ bOpen γB q ∗
       notCrashed (hC := (atCtxD L).goose_crashGS) ∗ R ∗ bootClosed g.γb := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -112,7 +112,7 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       iframe Hw Hlr Hlp Hrow
       iexists 3
       iframe Hbit Hpf3
-      iexists BornPh.run u
+      iexists BornPh.run u rp
       isimp only [dataBodyB] at Hbody
       isimp only [dataBodyB]
       iframe Hv2 Htr Hbody
@@ -130,7 +130,7 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       iframe Hw Hlr Hlp Hrow
       iexists n
       iframe Hbit Hpf
-      iexists BornPh.run u
+      iexists BornPh.run u rp
       iframe Hv2 Htr Hbody
     imodintro
     iframe Hv Ho Hnc HR Hcl
@@ -244,7 +244,7 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iframe Htok Hpend
   iunfold codeDFB
   iexists g, x, γB, u
-  iframe HDS Hv Hx Hbh
+  iframe HDS Hv Hbh
 
 end handover
 

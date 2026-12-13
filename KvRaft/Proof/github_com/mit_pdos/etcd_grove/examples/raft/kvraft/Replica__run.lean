@@ -1108,7 +1108,7 @@ theorem Replica.run.wp_proof
             iframe Hc Hdl
             ipureintro; omega
         wp_apply wp_Advance n γ.r.cluster kdRaftN id _ es none v rfl (fun _ h => by cases h)
-            (fun hp => by have h1 := hp.1; rw [HbootL] at h1; omega)
+            (fun _ hp => by have h1 := hp.1; rw [HbootL] at h1; omega)
           $$ [$HrP $Hic $HisNode $Hdrv $Hrcpt $Hcfg Hsk] as Hadv
         · ileft; iexact Hsk
         icases Hadv with (⟨Hdrv, #Hal', Hcfg⟩ | ⟨#Hstop, -⟩)
@@ -1751,7 +1751,7 @@ theorem Replica.run.wp_proof
       ihave Hrcpt := kd_snapReceipt st ρ.ms ρ.γs lo es $$ Hrec Hs HcpS Hdum Hb HendB
       wp_apply wp_Advance n γ.r.cluster kdRaftN id _ es (some lo) v rfl
           (fun l' h => by cases h; exact Hdlen)
-          (fun hp => by have h1 := hp.1; rw [HbootL] at h1; omega)
+          (fun _ hp => by have h1 := hp.1; rw [HbootL] at h1; omega)
         $$ [$HrP $Hic $HisNode $Hdrv Hrcpt $Hcfg] as Hadv
       · simp only [advReceipt]
         iframe Hrcpt Hcert

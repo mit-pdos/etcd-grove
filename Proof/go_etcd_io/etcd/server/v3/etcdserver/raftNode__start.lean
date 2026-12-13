@@ -646,7 +646,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · simp only [snapOpt]; iexact Hc1M
           simp only [Option.elim, hidx0] at Hb0
           subst Hb0
-          wp_auto
+          wp_auto_lc 1
           -- `r.storage.SaveSnap(raftSnap)` (its metadata's pointers set: `ownSnapS`), `lg.Fatal` on an
           -- error
           ihave ⟨%pm1, %uf1, #HM1, #Hm1⟩ := srv_ownSnapS_metaC _ _ $$ Hc1
@@ -675,10 +675,13 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               first | (rw [HEnR] at h; rw [h]; exact Hd) | (rw [← HEnR] at h; rw [h]; exact Hd)
             iapply (nodeSnapLocal_elem γ.node.cl γ.id γd hsl)
             iexact HsnLoc
-          -- (P5; d6 (3b) step 2: until then by the T6 placeholder `walK.sd = True`) the snapshot directory's
-          -- durability at the index, by `isRaftNode`'s received-snapshot hook
-          ihave #Hsdi : □ γ.walK.sd l.snap.Metadata'.Index' $$ []
-          · iintro !>; iapply Hsd; iexact Hss
+          -- I-S. The file is saved. Let the live store record it before
+          -- the WAL update. Its persistent receipt belongs to this generation.
+          iapply wp_ncfupd _ _ rfl
+          iintro HncS
+          imod Hsd $$ %l.snap.Metadata'.Index' Hss Hlc1 HncS with ⟨HncS, #Hsdi⟩
+          imodintro
+          iframe HncS
           ihave HAU := rnDurK_saveSnap_law_holds γ.node γ.id γ.walK γ.wal.h _ l.snap.Metadata' true HwSnap
             (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) $$ Hdur Hwv HsvW Hsdi Hss Hbc
           ihave HAU := rnDurK_au_hist γ.node γ.id γ.walK γ.wal.h _ _ $$ Hdur HAU
