@@ -181,6 +181,10 @@ private theorem node.ReadIndex.wp_raw
     isplitr
     · iapply msgF3s_of_ne γ.raft _ (by simp [MsgApp]) (by simp [MsgSnap])
     isplitr
+    · unfold replyEntered
+      iintro !> %h
+      exfalso; simp [MsgAppResp, MsgHeartbeatResp] at h
+    isplitr
     · imodintro
       iintro %h
       exfalso; simp [MsgSnap] at h

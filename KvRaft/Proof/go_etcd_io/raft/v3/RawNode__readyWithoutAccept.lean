@@ -568,7 +568,7 @@ theorem RawNode.readyWithoutAccept.wp_proof
     intro q Hq
     rw [Hpvoff.2.1]
     have := Hpvoff.2.2.1
-    rcases Hout_term q (Hsub q Hq) with h | h <;> omega
+    rcases Hout_term q (Hsub q Hq) with h | ⟨h, -⟩ <;> omega
   -- the `MsgReadIndex`s handed out: at most the outbox's read-index requests (2026-10-13)
   have Hrdc : rdCountM ((ms1 ++ nonself id ms2).map QMsg.st) ≤ rdCount s.outbox :=
     outboxRelP_rdCount _ _ _ _ Houtbox

@@ -184,12 +184,12 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
       isplitr
       · simp only [loanRet, Hsl]; iempintro
       isplitr
-      · ipureintro; exact ⟨Hstor.1, Hunst, fun _ => rfl⟩
+      · ipureintro; exact ⟨⟨Hstor.1, Hstor.2.2⟩, Hunst, fun _ => rfl⟩
       ipureintro; exact fun _ h => HA' h
     isplitr
     · iexists xf
       isplitr
-      · simp only; rw [← Hstor.2]; iexact Hfw
+      · simp only; rw [← Hstor.2.1]; iexact Hfw
       ipureintro
       have := Hpfx.2.length_le
       simp only at Hx
@@ -236,7 +236,7 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
         · simp only [loanRet, Hsl]; rw [Hstor.1]; iexact Hrcpt
         have H1 : rs.slent = none → rs.unpersisted = [] := fun h => by rw [Hsl] at h; cases h
         isplitr
-        · ipureintro; exact ⟨Hstor.1, Hunst, H1⟩
+        · ipureintro; exact ⟨⟨Hstor.1, Hstor.2.2⟩, Hunst, H1⟩
         ipureintro; exact fun h => by rw [Hsl] at h; cases h
       isplitr
       · itrivial
@@ -276,7 +276,7 @@ theorem advance_complete (γ : NodeNames) (rn : Loc) (id : w64) (ds : List Entry
         · simp only [loanRet, Hsl]; rw [Hstor.1]; iexact Hrcpt
         have H1 : rs.slent = none → rs.unpersisted = [] := fun h => by rw [Hsl] at h; cases h
         isplitr
-        · ipureintro; exact ⟨Hstor.1, Hunst, H1⟩
+        · ipureintro; exact ⟨⟨Hstor.1, Hstor.2.2⟩, Hunst, H1⟩
         ipureintro; exact fun h => by rw [Hsl] at h; cases h
       isplitr
       · itrivial
