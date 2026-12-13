@@ -134,7 +134,7 @@ theorem restart_rows (hb : 0 < c.γ.cl.bootLen) :
   simp only [seamWI]
   iexists T, γf
   iframe Hpend Hlog Hkeep
-  ipureintro; exact ⟨hread.1, hread.2.1, hcommit⟩
+  ipureintro; exact ⟨hread.1, hread.2.1, hcommit, hb⟩
 
 end X04
 end member

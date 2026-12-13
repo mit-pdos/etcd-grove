@@ -10,6 +10,7 @@ certificate).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashPure
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashNz
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
 
@@ -317,6 +318,18 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   imod (walCommitK_freeze νk Hs n) $$ [Hcmt] with ⟨Hcmt, Hfz⟩
   · iframe Hcmt Hcr
   icases Hfz with ⟨%c, #Hfz, %hcb⟩
+  -- (I-W; WAL lead 65) the handed log frozen at the crash: a non-empty lower bound makes the synced prefix write a
+  -- record (`histOk_entL_nz`, both pending cuts)
+  imod (walCmK_freeze νk (entL vk)) $$ [Hcm] with ⟨Hcm, #Hcmf⟩
+  · iframe Hcm Hcr
+  ihave #Hnz : □ (walHandedNz νk.ν -∗ ⌜Robust.walNz (Hs.take n) ≠ []⌝) $$ []
+  · imodintro
+    unfold walHandedNz walCommitLb
+    iintro ⟨%l, #Hl, %hl⟩
+    ihave %hp := rnCmFrozen_lb νk.ν.cm (entL vk) l $$ Hcmf Hl
+    ipureintro
+    refine histOk_entL_nz Hho Hpo Hview.2.2.2.2.1 (fun h0 => hl ?_)
+    rw [h0] at hp; exact List.prefix_nil.mp hp
   -- the WAL's crash, with the history read in place at the owner (its crash clause, given the body's half)
   ihave Hcb : (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
       ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) $$ [Hfz]
@@ -330,7 +343,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
     with ⟨Hr, %j, %Hj, HΦ⟩
   · ipureintro; exact hE3
   · iintro Hh
-    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hhc Hcb Hbc Hh Hsy
+    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hhc Hcb Hnz Hbc Hh Hsy
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
@@ -416,7 +429,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   intro γn id νk h E Φ hE hE2 hE3
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
   iapply (rnDurK_crashW_law_holds γn id νk h E Φ hE hE2 hE3) $$ Hinv Hcl Hlc Hcr Htk Hct
-  iintro %Hs %n %hz - - - Hbc Hr Hsy
+  iintro %Hs %n %hz - - - - Hbc Hr Hsy
   iapply Hwal $$ %Hs %n %hz Hbc Hr Hsy
 
 end defs

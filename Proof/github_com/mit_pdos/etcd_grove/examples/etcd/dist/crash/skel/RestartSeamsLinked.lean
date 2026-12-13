@@ -127,7 +127,7 @@ def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config
       (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (c.γ.snapLoc (memberIdD d i)) cfg γw w pair md)
     readR := readRR
     WOh := fun γw w h σ Hs j => iprop(∃ (S : RaftState) (γf : GName),
-      ⌜w = h.w ∧ walRead Hs = some σ ∧ uint.nat j ≤ σ.commit⌝ ∗
+      ⌜w = h.w ∧ walRead Hs = some σ ∧ uint.nat j ≤ σ.commit ∧ 0 < c.γ.cl.bootLen⌝ ∗
       seamPending c d bl i L γw γf h σ S ∗ seamLog c L S ∗
       WalU.walAreaKeepU (memberWalLoc (memberNameD d i)) h.toWalA)
     snapsR := snapsRR
@@ -135,12 +135,13 @@ def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config
     tornR := tornRR
     newestR_of_snaps := newestRR_of_snaps }
 
-/-- I-R, I-W. The armed vacancy joins the open WAL at node allocation. -/
+/-- I-R, I-W. The armed vacancy joins the open WAL at node allocation. (WAL lead 77) The restart rows' `0 < bootLen`
+travels with it to the handoff's anchor. -/
 def seamBasePr (L : GooseLocalGS etcdDistGF) (γw γf : GName) (h : WalH etcdDistGF)
     (σ : StorContents) (S : RaftState) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop((∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ nodeVacantA c.γ.cl (memberIdD d i) xc) ∗
-    £ 2 ∗ seamPending c d bl i L γw γf h σ S)
+    £ 2 ∗ seamPending c d bl i L γw γf h σ S ∗ ⌜0 < c.γ.cl.bootLen⌝)
 
 /-- I-S. A received snapshot at the member's directory can be recorded
 at this generation's floor. The receiver supplies the credit when it uses
@@ -501,7 +502,7 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   iintro %i0 %h %σ %Hs %j %A %D %γB %J HQ Hp Hlc
   ihave Hlc2 := lc_weaken 2 (by decide) $$ Hlc
   isimp only [seams, seamWI, seamDM, restartDMB] at HQ
-  icases HQ with ⟨%hidx, #HA, ⟨%w, %S, %γf', %_, Hpend, Hlog, Harea⟩, HQd, -, Hdir⟩
+  icases HQ with ⟨%hidx, #HA, ⟨%w, %S, %γf', %hwo, Hpend, Hlog, Harea⟩, HQd, -, Hdir⟩
   iunfold ksSnapDir at Hdir
   icases Hdir with ⟨%γs, %hsl, Hdir⟩
   icases seam_receive c d bl i a L γw γd γf γB i0 D ⟨γs, hsl⟩ $$ [$Hm HQd] with ⟨HQd, Hrecv⟩
@@ -538,6 +539,7 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   · iframe Hrecv
     iunfold seamBasePr
     iframe Hvac Hlc2 Hpend
+    ipureintro; exact hwo.2.2.2
   iexists γs
   isplitr
   · ipureintro; exact hsl

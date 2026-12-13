@@ -30,6 +30,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.F
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepBorn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalFloorNz
 
 @[expose] public section
 
@@ -107,6 +108,8 @@ def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List
   -- member's registry, which the WAL keeps' conversions into `memberQF` read (`walPreConvR`'s floor)
   PinT := fun L γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     iprop(walPinPend γf ∗ floorMem (memberDataNU c d bl i).γr γf)
+  -- (I-W; WAL lead 73) the slot's live shot with a non-empty lower bound of its list name
+  HN := fun _ γf => floorNz γf
 
 /-- The realization's protocol state is `raftProtoP` at the rows (E1). -/
 theorem realE_protoP (cl : Cluster) (id : w64) (rows : IProp GF) (L : GooseLocalGS GF) (ds : MemberDur) :

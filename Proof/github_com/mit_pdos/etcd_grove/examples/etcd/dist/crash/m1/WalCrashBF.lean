@@ -156,7 +156,7 @@ abbrev walKeep_crashKBF.law : Prop :=
       ⊢ raftState γn.cl id S -∗ nodeVacant γn.cl id -∗
         ⌜StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ -∗
         walSnapCert γn.cl σ -∗ isCommittedLogLb γn.cl l -∗ Proto (walAbsOfHist h.md Hc Hc.length)) →
-    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
+    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb (walHandedNz νk.ν)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS) CW CD RestW Proto
 
@@ -311,7 +311,7 @@ theorem walKeep_crashK_imgBFR (hBF : walKeep_crashKBF.law (GF := GF))
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvStor (GF := GF) γn;
-    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
+    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb (walHandedNz νk.ν)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
         (walPreConvR νk.sd (γn.snapLoc id) QF ∗ (crashed (hC := (atCtx L).goose_crashGS) -∗ |={⊤}=> walLentImgK0 L ℓ h m)))

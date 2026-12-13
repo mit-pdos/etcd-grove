@@ -179,11 +179,11 @@ handover at `EtcdServer.Start` (`fresh_handover`), which the boot-only program n
 after `NewServer`, `examples/etcd/dist/server/server.go:125-127`): unreachable there. -/
 theorem bootOnly_runCrash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (Q : Fs.OsState → Fs.OsState → Prop) : ImgR.runCrash.law (ImgR.bootOnly R) Q := by
-  intro L L' V' γm RH' RU' FU' γw γr hL hL' hRH γd γc γt γa k SD WLb WK tokW DS tokD _ _ hW hD
+  intro L L' V' γm RH' RU' FU' γw γr hL hL' hRH γd γc γt γa k SD WLb HN WK tokW DS tokD _ _ hW hD
   iintro - - HWK - - HtW - - #Hcr - - -
   ihave HCW : (ImgR.bootOnly R).CrW L L' Q V' $$ []
   · dsimp only [ImgR.bootOnly]; itrivial
-  imod hW $$ HWK HtW HCW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, -, HP, -⟩
+  imod hW $$ HWK HtW HCW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, -, -, HP, -⟩
   iexfalso
   dsimp only [ImgR.bootOnly]
   iexact HP
@@ -212,7 +212,7 @@ theorem bootOnly_crash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
   ihave Hl1 := lc_weaken 1 (by unfold Robust.crashCredits; omega) $$ Hlc
   ihave HtW1 : iprop(£ 1 ∗ tokW) $$ [Hl1 HtW]
   · iframe Hl1 HtW
-  imod hW L' Q V' hL' hQ $$ HWK HtW1 HCW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, -, HP, -⟩
+  imod hW L' Q V' hL' hQ $$ HWK HtW1 HCW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, -, -, HP, -⟩
   iexfalso
   dsimp only [ImgR.bootOnly]
   iexact HP

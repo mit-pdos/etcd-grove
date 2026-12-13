@@ -158,7 +158,7 @@ theorem walLbF_freeze_zero (γf : GName) (w0 : WalAbs) (hw0 : ¬ Skel.Model.walS
   iintro Hpend #Hbp
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γc, Ha, -⟩
   imod rnCommit_freeze γc 0 $$ Ha with #Hfr
-  imod walPinPend_set γf (0, γc) $$ Hpend with #Hpin
+  imod walPinPend_set0 γf 0 γc $$ Hpend with ⟨#Hpin, -⟩
   imodintro
   iintro !> %j Hlb
   iunfold walLbF at Hlb

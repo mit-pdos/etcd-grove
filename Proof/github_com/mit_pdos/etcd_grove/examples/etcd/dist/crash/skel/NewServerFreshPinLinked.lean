@@ -46,7 +46,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
         ⌜Persistent DS ∧
           ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
             (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
-            dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf)
+            dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
               DS tokD
               iprop((∃ R, dataInU L L' Q R c.dd V') ∗
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
@@ -72,7 +72,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   isplitr
   · ipureintro
     refine ⟨inferInstance, fun L' Q V' hQ => ?_⟩
-    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf)
+    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
       hQ (hSD γf) (hImg L') (hDet L')
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl
@@ -153,9 +153,10 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     rw [hlbEq]
     have hcr' := hcr w1 w' d1 C1 A1 A2 hM1 hcG
     dsimp only [dataStoreR_crash.spec, skelK] at hcr'
-    iintro #Hwlw HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
-    imod hcr' $$ [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
+    iintro #Hwlw #Hhn HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
+    imod hcr' $$ [] [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
     · iintro !>; iexact Hwlw
+    · iintro !>; iexact Hhn
     · iExactEq HC; simp only [memberDataNU]
     · iunfold dataAbsU at Hd1; iunfold dataAbsU; iexact Hd1
     · iintro !>; iExactEq Hsd2; rfl

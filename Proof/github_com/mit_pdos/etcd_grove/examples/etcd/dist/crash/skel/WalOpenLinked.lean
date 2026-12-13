@@ -4,6 +4,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalOpenPins
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCrashW33
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.CrashImageKRFHolds
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalFloorNz
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -134,7 +135,7 @@ theorem walOpen (a : Inputs) :
     recover R.K.P (R.K.αw w) (R.K.αd d) = some m → R.RecRel (.image x) m →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.PinT L γf -∗ R.ProtoP L (.image x) ={E}=∗
-      ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
+      ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) (R.HN L γf) WK tokW⌝ ∗
         R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L γw (.image x) := by
   intro R L E γd γf w dd C A x m hn hw hm hx
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -180,7 +181,7 @@ theorem walOpen (a : Inputs) :
         %n, Hpin, #Hhist, #Htorn, %ha⟩
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
-  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert⟩
+  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert, -⟩
   -- (WAL lead 64) the member's conversions at this generation's floor `γf` (`floorMem` from `PinT`)
   ihave #Hcv : walPreConvR sd ((memberClD c d bl).γ.snapLoc id) (qfM c d bl i L) $$ []
   · iunfold walPreConvR
@@ -222,8 +223,8 @@ theorem walOpen (a : Inputs) :
         Fs.osInv (L := atCtx L') $$ [HCW]
     · iExactEq HCW; rw [hctx']; rfl
     imod walKeep_crashR_imgR L L' ℓ Q hQ V' area γw γb xc cl id sd ((memberClD c d bl).γ.snapLoc id)
-      (walLbF (P := skelP) walOf γf) (qfM c d bl i L) $$
-      Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hrest', Hpx, Hcd⟩
+      (walLbF (P := skelP) walOf γf) (qfM c d bl i L) (floorNz γf) $$
+      Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hhn, Hrest', Hpx, Hcd⟩
     imodintro
     iexists w1, w2, C', A'
     isplitr
@@ -234,6 +235,8 @@ theorem walOpen (a : Inputs) :
     · iExactEq Hcert; rfl
     isplitl [Hbounds]
     · iExactEq Hbounds; rfl
+    isplitl [Hhn]
+    · iExactEq Hhn; rfl
     isplitl [Hrest']
     · icases Hrest' with ⟨Hr, %hsb⟩
       ihave Hr := walRestWM_of_R L' ℓ cl (qfM c d bl i L) w2 $$ Hr

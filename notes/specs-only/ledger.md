@@ -54674,3 +54674,105 @@ the theorem statements fixed. The first writer still needs a retirement mechanis
     (the raft node's physical invariant, `ownRaftPhys`), on both sides (5 of its 7 wands): a raft invariant gaining
     a clause (the leader's active peers are recorded) that its proof establishes and preserves.
   - None reaches `ApplyCCPe` or the `Changer` predicates. All are within the known 19; no trusted text changed.
+### 2026-12-13 · I-W · The keep's handed-log authority at the entered log (WAL lead 59; codex-1 #92 7679058312)
+
+- **Defect** (WAL lead 53, #92 7679045384): `rnDurBodyK` held `monoListAuthOwn ν.cm 1 vk.1.l`, and `rnDurK_save.law`
+  moved it to the pending batch's log `v'.l` at the `Save`, handing `walCommitLb ν v'.l` before the *enter*. While a
+  batch is pending at `pos` with the synced mark `n ≤ pos`, `crashOk` reads the old view `v0`; a lower bound
+  `walCommitLb ν lw` then proves only `lw <+: v'.l`, not `lw <+: v0.l`, so a crash cannot conclude from a handed
+  `lw ≠ []` that the synced prefix writes a record (W06's floor producer).
+- **Change:** `entL vk` (the view's log, or the pending batch's starting one). The body's authority is at `entL vk`;
+  `PendOkK` gains `v0.l <+: vk.1.l` (from `WalSaveStep`). `rnDurK_save.law`'s post drops `walCommitLb νk.ν v'.l`;
+  `rnDurK_enter.law`'s post gains it (the authority updated there, by the prefix). `rnDurK_ownSnap` reads
+  `l <+: entL vk <+: vk.1.l`. The two real callers (`raftNode__start`) bind `Hwlb` at the *enter* (its first uses,
+  `rnWalHanded_intro`, are after it). The existing `walSyncedLb 1` post stays for its other consumers.
+- Untrusted (defs tier, I-W); in theorem A's closure as a definition move (ClosureChk at the push). No axiom,
+  trusted text or final statement moves.
+Decision: as above (codex-1 7679058312; WAL lead 59).
+### 2026-12-13 · I-W · The keep's crash reads a non-empty handed log (WAL lead 65; codex-1 #92 7679058312, 7679300621)
+
+- **Defect** (W06 `restartFloorBound.law`, lead 55's `floorRet_freezeAt`): the data store's crash arms need `0 < f →
+  walSyncedIn (walOf w')` for the retired floor `f`; the floor row will hold `0 < f → □ walHandedNz ν` (a handed
+  `walCommitLb ν l`, `l ≠ []`, the snapshot's own), but `walKeep_crash.spec` gave no way to turn that into a fact of
+  the crashed WAL `w`: the body's authority `monoListAuthOwn ν.cm 1 (entL vk)` stays in the invariant and can grow
+  after the crash, so no persistent wand could read a lower bound against it.
+- **Change:** `walHandedNz ν := ∃ l, walCommitLb ν l ∗ ⌜l ≠ []⌝` (persistent). The body's slot becomes `walCmK νk
+  (entL vk)`: the authority whole, or (`rnCmFrozen`, discarded) frozen with `crashed`, as `walCommitK`. Only the
+  enter law updates it (it holds `notCrashed`); the save law's lower-bound check reads either arm. `rnDurK_crashW.law`
+  freezes it and gives its callback `□ (walHandedNz νk.ν -∗ ⌜walNz (Hs.take n) ≠ []⌝)` (by `histOk_entL_nz`).
+  `walKeep_crash.spec` gains a parameter `HN` and the post conjunct `□ (HN -∗ ⌜walSyncedPos (K.αw w)⌝)`;
+  `walKeep_crashK` proves it at `HN := walHandedNz νk.ν`; generic users pass it through.
+- Untrusted (defs tier, I-W); a definition move in theorem A's closure (ClosureChk at the push). No axiom, trusted text
+  or final statement moves.
+Decision: as above (WAL lead 65, under codex-1's scope 7679300621).
+### 2026-12-13 · I-W · The slot pins the keep's list name; the member names `HN` (WAL lead 73; codex-1 #92 7680496759)
+
+- **Defect** (W06, the floor's positive case; lead 65's `HN := False` at `ImgR.walCrash`, `real/WalCrashW33{,R}`):
+  `walHandedNz νk.ν` reads the list name `νk.ν.cm`, but the generation's one-shot slot `walPinF γf (γw, νk.γc)` pins
+  only the store and the monotone *nat* commit bound, so nothing at the member (which knows only `γf`) names the
+  keep's list; a bare `∃ cm` would admit a foreign log.
+- **Change:** the slot's payload binds the list name in the same cell (no second cell): `walPinT γf κ` the raw shot,
+  `walPinF γf κ := ∃ t, walPinT γf (gnPair κ.1 t, κ.2)` (the projection; old readers unchanged),
+  `walPinK γf γw cm γc := walPinT γf (gnPair γw (cm+1), γc)` (the live shot), tag `0` for `DataBornCrashR`'s
+  pre-Start freeze (disjoint from every live shot). `walPinNz γf := ∃ γw γc cm l, walPinK γf γw cm γc ∗
+  monoListLbOwn cm l ∗ ⌜l ≠ []⌝` (persistent; lead 71's `floorNzK`). `storeBindR`'s record binds the list name too
+  (`storeBindK γw γc cm x`; `storeBindR` its projection); the restart open pre-allocates it (`monoListAuthOwn γcm 1
+  []` in `storePendingR`) and `rnRestartAllocKS.law` (and `…KT`) take that authority and give `νk.ν.cm = γcm`, as
+  they do `νk.γc = γb`. `ImgR` gains a field `HN L γf` (real instance `walPinNz γf`); `ImgR.walCrash` is at `R.HN L
+  γf`, the keep's `WK` holding `□ (HN L γf -∗ walHandedNz νk.ν)` (by `walPinK_agree`). `dataStoreR_crash.spec` gains
+  `HN` and the premise `□ (HN -∗ ⌜walSyncedPos (K.αw w)⌝)` beside the `WLb` wand; `member_crash` passes the keep's.
+- Untrusted (defs tier, I-W); a definition move in theorem A's closure (ClosureChk at the push). No axiom, trusted text
+  or final statement moves.
+Decision: as above (codex-1's ruling 7680496759; interface posted to lead 71, 7680610594).
+- **Amendment (WAL lead 73, same day; codex-1 #92 7680658731, "skip preallocating a restart list name"):** the restart
+  open (`walLbF_set`, `WalOpenLinked.walOpen`) shoots the slot at tag `0` (`walPinPend_set0`), like the pre-Start
+  freeze: a restart generation's slot names no live list, so `walPinNz γf` is refuted there (`□ (walPinNz γf -∗ False)`
+  in the restart keep's `WK`), and `storeBindR`, `storePendingR` and `rnRestartAllocKS.law` are **unchanged** (the
+  pre-allocation above is dropped). `real/WalCrashW33{,R}` take a generic `HN` with `□ (HN -∗ False)` in their keep.
+  The live shot (`walPinPend_setK`, `νk.ν.cm`) is the first start's (`walLbF_setFresh`, `RealFreshLinked`, `WalP1Gate`).
+  `dataStoreR_crash.spec`'s implementers that do not read the wand take it and drop it (`dataBorn_crash_holds` gains a
+  generic `HN`; its handover instantiates `walPinNz γf`). **Open (next):** codex-1's boot arm — the member's `HN` covers
+  both arms of lead 71's `floorNz` (the restart keep proves the wand for any `HN` from `hBoot.2 hb`, `hb : 0 <
+  cl.bootLen` retained beside the restart log into `storeAnchorR`; the first start refutes the boot arm by the unsynced
+  boot pin); the restart `WK`'s refutation then goes.
+
+### 2026-12-13 · I-S, I-W · The open's positive floor at commit; the rest arm's synced boot WAL (WAL lead 79; codex-1 #92 7681107537, 7681022972)
+
+- **Spec:** (1) `bornOpen_restFloor`'s commit wand takes `□ (⌜0 < metaIdx D⌝ → floorNz γf)`; the abort arm is
+  unchanged. Its caller (`DataBornBhLinked`, the open's commit continuation) discharges it after `bornClient_open`'s
+  stage: the `preCreateB` arm has `metaIdx D = 0` (`bkPreImageU_metaIdx`); the `bootClosed` arm has `3 ≤ n`, so the
+  rest arm's `noRecord w0 → n = 0 ∨ n = 1` excludes `noRecord w0`, and the boot disjunct holds at the pinned `w0`.
+  (2) The rest arm of `dataBodyB` gains `¬ noRecord w0 → walSyncedPos (walOf w0)` beside its boot pin (the at-rest
+  mark, carried from the allocation). (3) `dataOpenB_pin(_raw)` take `¬ noRecord w → walSyncedIn (walOf w)` (the
+  caller's `RestW` gives `w.rest`, `walSyncedIn_of_rest`). (4) Merge of WAL lead 73 into the r18 head:
+  `dataStoreR_crashN.spec` takes lead 73's `HN` wand as `dataStoreR_crash.spec` does; `floorNzK` folds into lead 73's
+  `walPinNz` (one definition).
+- **Defect:** lead 71's finding (#92 7681094833): the rest arm allows `noRecord w0 ∧ n = 1`, where the open raised the
+  floor to `metaIdx D` with no WAL record. codex-1: that open cannot commit there; the obligation belongs at the commit.
+- **Evidence:** codex-1 #92 7681107537 (the ruling); lead 70's `walRestWM` → `walRestRep_rest` chain for `w.rest`.
+- **Proposed change:** as above. Polarity: untrusted (internal invariants and laws); no axiom, trusted model or final
+  statement.
+- **Decision:** adopted (codex-1 #92 7681107537).
+### 2026-12-13 · I-W · The member's `HN` is `floorNz γf`, both arms; the restart keep reads it from its boot bound (WAL lead 77; codex-1 #92 7680658731, 7681013406, 7681022972)
+
+- **Defect** (lead 71, #92 after 7680991219): `ImgR.HN L γf := walPinNz γf` covers only the handed arm. A restart
+  generation's floor can be positive with no live `walPinNz` (its slot is shot at tag `0`), so the floor rows' witness
+  `floorNz γf := (∃ w0, walBootPin γf w0 ∗ ⌜walSyncedPos (walOf w0)⌝) ∨ walPinNz γf` does not reach the cores through
+  `□ (walPinNz γf -∗ ⌜walSyncedPos …⌝)`; the restart keep's `□ (HN -∗ False)` stood in for the boot arm.
+- **Change:**
+  1. `floorNz` (with `floorNz_boot`, `floorNz_handed`, `floorNz_fresh`, `walSyncedPos_restart`) moves into a new defs
+     module `skel/WalFloorNz` (imports `WalPinF`, `Maps`), below `ImgR`'s realization; lead 71's `DataFloorDefs`
+     imports it and drops its own `floorNz`/`floorNzK` (`floorNzK = walPinNz`, agreed). Real `ImgR.HN L γf := floorNz γf`.
+  2. `storeAnchorR` gains `0 < γn.cl.bootLen` (rule 2: the restart rows' `hb`, carried): `seamWI.WOh`'s pure conjunct
+     gains `0 < c.γ.cl.bootLen` (produced by `restart_rows`, which takes `hb`), `seamBasePr` gains it (`seams_facts`),
+     and `seamHandoff` deposits it in the anchor.
+  3. `real/WalCrashW33{,R}`: the keep's `□ (HN -∗ False)` goes; the wand is proved for **any** `HN`: post-handoff by
+     `hBoot.2 hb` (the anchor's `hb`), pre-handoff by `walRestOkR_syncedPos_law_holds`. `WalOpenLinked`'s restart `WK`
+     drops `□ (walPinNz γf -∗ False)` (and `walLbF_set` its output).
+  4. The first start's keep holds `□ (floorNz γf -∗ walHandedNz νk.ν)` (`floorNz_fresh`: boot arm refuted at the
+     unsynced boot pin `hns`, handed arm by `walPinNz_handed`), replacing `□ (walPinNz γf -∗ walHandedNz νk.ν)`.
+  5. The restart open's boot pin is at a synced WAL (`walSyncedPos_restart`: `w = walAbsOfHist md Hs |Hs|`, `walNz Hs ≠
+     []`), so `floorNz γf` holds there by its boot arm (`floorNz_boot`): the producer the floor rows read at a restart.
+- Untrusted (defs tier, I-W/I-S); theorem A's closure moves (ClosureChk at the push). No axiom, trusted text or final
+  statement moves.
+Decision: as above (codex-1's rulings 7680658731, 7681022972).

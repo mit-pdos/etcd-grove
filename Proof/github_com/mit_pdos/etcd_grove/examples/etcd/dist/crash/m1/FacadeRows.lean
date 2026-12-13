@@ -141,6 +141,8 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   WB : GooseLocalGS GF → GName → Robust.WalAbs → IProp GF
   /-- The right to set `WLb`'s slot (`ImgR.PinT`; I-W, D25). -/
   PinT : GooseLocalGS GF → GName → IProp GF
+  /-- The generation's handed non-empty log through the slot (`ImgR.HN`; I-W, WAL lead 73). -/
+  HN : GooseLocalGS GF → GName → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -181,6 +183,7 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   PinT := Q.PinT
   -- (I-S; ledger "T3 restart consumer") the WAL's non-return witness: none until WAL lead 41's (`wal-nonret`) lands
   NR := fun _ _ => iprop(False)
+  HN := Q.HN
   Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 

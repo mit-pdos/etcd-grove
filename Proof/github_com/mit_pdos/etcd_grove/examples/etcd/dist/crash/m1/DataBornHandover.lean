@@ -22,6 +22,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFreshUI
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeFresh
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalFloorNz
 
 @[expose] public section
 
@@ -199,13 +200,13 @@ def crashCoreF.law : Prop :=
 delegates to `dataStoreB_crashCore`. -/
 theorem dataBorn_crash_holds (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (hcore : crashCoreF.law (GF := GF)) (g : DataGB) (γd γf : GName) (SD WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (hcore : crashCoreF.law (GF := GF)) (g : DataGB) (γd γf : GName) (SD WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (HN : IProp GF)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hImg : ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd SD WLb
+    dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd SD WLb HN
       (dataKeepB c img eqD L g γd γf WLb) (dataTokB L g)
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
@@ -213,7 +214,7 @@ theorem dataBorn_crash_holds (Q : OsState → OsState → Prop) (L L' : GooseLoc
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro w w' d C A A2 hM hcG
   dsimp only [skelK]
-  iintro #Hwlw HC #HDS Hda #HSD Htok Hcd #Hcr
+  iintro #Hwlw - HC #HDS Hda #HSD Htok Hcd #Hcr
   iunfold dataKeepB at HDS
   icases HDS with ⟨#HDS, #Hcl⟩
   ihave #Hgd : □ (⌜¬ noRecord w'⌝ → bootClosed g.γb) $$ []
@@ -256,7 +257,7 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
         ⌜Persistent DS ∧
           ∀ (L' : GooseLocalGS GF) (Q : OsState → OsState → Prop) (V' : Hist),
             (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
-            dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf)
+            dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
               DS tokD
               iprop((∃ R, dataInU L L' Q R c.dd V') ∗
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
@@ -278,7 +279,7 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   isplitr
   · ipureintro
     refine ⟨inferInstance, fun L' Q V' hQ => ?_⟩
-    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf)
+    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
       hQ (hSD γf) (hImg L') (hDet L')
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl

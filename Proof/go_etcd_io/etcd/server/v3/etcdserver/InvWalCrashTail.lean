@@ -264,6 +264,8 @@ theorem rnRestartAllocKT_law_holds : rnRestartAllocKT.law (GF := GF) := by
   imod (dghostVar_persist γu 1 _) $$ Hu with #Hu
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
   let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu, γb, γh, walAbsPartK γw md, bc, 0⟩
+  ihave Hca : walCmK νk (entL ((v, none) : WalViewK)) $$ [Hca]
+  · rw [show entL ((v, none) : WalViewK) = v.l from rfl]; iunfold walCmK; ileft; iexact Hca
   iunfold walAbsPartK at Hab
   icases Hab with ⟨Hg, %hc⟩
   imod (inv_alloc rnDurKN E iprop(rnDurBodyK γn id νk h ∨

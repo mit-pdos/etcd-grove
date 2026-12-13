@@ -139,9 +139,11 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     -- (WAL lead 57) the lender's snapshot location at the member's (`memberRH`'s lender arm), for the conversions
     γn.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd →
     ImgR.walCrash (member c d bl i a) L ((member c d bl i a).SD L γd γf) ((member c d bl i a).WLb L γf)
+      ((member c d bl i a).HN L γf)
       iprop(memberRowsD c d bl i ∗ rnDurInvK γn (memberIdD d i) νk h ∗ isCluster γn.cl srvClusterN ∗
         (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
         (□ ∀ j, walLbF (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗
+        (□ (floorNz γf -∗ walHandedNz νk.ν)) ∗
         raftLendInv γn (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
           (WalU.walLentR (memberWalLoc (memberNameD d i)))
           (fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
@@ -158,7 +160,7 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   rw [show (member c d bl i a).WLb L γf = fun j => walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j
     from funext fun j => hlb L γf j]
   dsimp only [walKeep_crash.spec, member, ImgR.ofParts, parts, memberParts, extra, realExtra, WalU.RestW, realSD]
-  iintro ⟨#Hmem, #Hinv, #Hcl, #Hh, #Hconv, #Hlend, #Hrp, #Hfm⟩ ⟨Hlc, HK, Hnt, Hpre⟩ HCW #Hcr
+  iintro ⟨#Hmem, #Hinv, #Hcl, #Hh, #Hconv, #Hnz, #Hlend, #Hrp, #Hfm⟩ ⟨Hlc, HK, Hnt, Hpre⟩ HCW #Hcr
   imod walU_freshKeepCrash L (memberWalLoc (memberNameD d i)) γn (memberIdD d i) γB γK γw x h νk
     $$ Hlend Hrp HK Hpre Hcr with ⟨Htk, Hst, Himg⟩
   ihave HCW0 : Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
@@ -191,7 +193,7 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     (rnCommitLb νk.γc) (qfM c d bl i L) (fun _ => by iintro H; iexact H)
   unfold walKeep_crash.spec at hk
   imod hk $$ [Hinv Hcl Hh] [Hlc Htk Hnt Hst Himg] HCW0 Hcr with
-    ⟨%w1, %w2, %C', %A', %hok, Hlb', #Hcert, #Hbounds, ⟨Hrest', %hsb⟩, Hpx, Hcd⟩
+    ⟨%w1, %w2, %C', %A', %hok, Hlb', #Hcert, #Hbounds, #Hhn, ⟨Hrest', %hsb⟩, Hpx, Hcd⟩
   · iframe Hinv Hcl Hh
   · iframe Hlc Htk Hnt Hst Hcv
     iintro -
@@ -211,6 +213,12 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     rw [← hcl]
     iapply Hbounds $$ %j
     iapply Hconv $$ %j Hj
+  isplitr
+  · imodintro
+    iintro Hn
+    rw [← hcl]
+    iapply Hhn
+    iapply Hnz $$ Hn
   isplitl [Hrest']
   · ihave Hrest' := WalKeepR.walRestWM_of_R L' (memberWalLoc (memberNameD d i)) γn.cl (qfM c d bl i L) w2 $$ Hrest'
     isplitl
@@ -283,7 +291,8 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   ihave Hpin2 : walPinPend (GF := etcdDistGF) γf ∗ floorMem (memberDataNU c d bl i).γr γf $$ [Hpin]
   · iExactEq Hpin; rfl
   icases Hpin2 with ⟨Hpin', #Hfm⟩
-  imod WalKeepR.walLbF_setFresh hns γf γw νk.γc $$ Hb0 H0' Hpin' with ⟨#Hpf, #Hconv⟩
+  imod WalKeepR.walLbF_setFresh hns γf γw νk.ν.cm νk.γc $$ Hb0 H0' Hpin' with ⟨#Hpf, #Hconv, #HpK⟩
+  ihave #Hnz := floorNz_fresh γf γw νk.γc νk.ν hns $$ Hb0 HpK
   have hk' := freshKeep_walCrash c d bl i a hBF hlb L γd γf γn νk wh γB γK γw x hcl hsd' hmd hsl
   obtain ⟨hrk0, hrkx⟩ := hrk
   subst hrkx
@@ -291,6 +300,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   iexists iprop(memberRowsD c d bl i ∗ rnDurInvK γn (memberIdD d i) νk wh ∗ isCluster γn.cl srvClusterN ∗
         (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
         (□ ∀ j, walLbF (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗
+        (□ (floorNz γf -∗ walHandedNz νk.ν)) ∗
         raftLendInv γn (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
           (WalU.walLentR (memberWalLoc (memberNameD d i)))
           (fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
@@ -303,7 +313,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   isplitl [Hrows]
   · isplitl [Hrows]
     · iExactEq Hrows; rfl
-    iframe Hd Hcl Hconv Hlend Hrp Hfm
+    iframe Hd Hcl Hconv Hnz Hlend Hrp Hfm
     iexists γw, wh.md
     iframe Hhd
     ipureintro; exact hrk0
