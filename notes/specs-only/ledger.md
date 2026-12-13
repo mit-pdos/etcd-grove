@@ -407,6 +407,23 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   the additional indices. The existing close owner keeps the full open token through error.
 - **Decision.** Accepted for the internal fresh path in #92. No new ghost state, trusted
   statement, or deployment assumption.
+
+## 2026-12-13 — W02/W06, I-S/I-W, give the live install its WAL receipt before rename
+
+- **Spec.** `SrvStore.install.law` and the apply thread in `SnapApplyWalkCrash`.
+- **Defect.** A pending rename needs `optLb WLb (some j)` at the crash cut.
+  The completed rename needs that same receipt to close `takeRowB` and
+  `recRowB`. The previous law allowed the caller to supply the receipt
+  only at Release. It also allowed zero or an image with a later stored index.
+- **Evidence.** The first notify receive gives `rnSnapSent1` before
+  `OpenSnapshotBackend`. The WAL token translates its lower bound to
+  `S.Cb`. The walk already proves positivity, the exact index from
+  `hIM` and `hmeta`, and the backend's actual CI keys.
+- **Change.** Pass these facts to the install. Return removal facts directly.
+  This narrows the internal operation to the calls made by the checked walk.
+  Both fresh and restart take the same operation. No new premise on either.
+- **Decision.** Accepted in #92 for the stage 1 install proof.
+
 ## 2026-12-13 — W02, I-B/I-F, prove the born store's open update
 
 - **Spec.** `bornOpenGlue.law`, `dataU.bootstrapBackend_holdsB`,
