@@ -52871,6 +52871,26 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Polarity:** untrusted. No axiom, trusted model or final statement; no WAL definition changes (`QF` stays a
   parameter there).
 - **Evidence:** `DataFloorReg.lean`, targeted build green (kernel-checked), no `sorry`.
+
+## 2026-12-13 — The registry's owner and name (branch `wal-floor/2026-12-13`; WAL lead 48 under zeldovich-proving-3; RECORD)
+
+- **Spec:** where `floorReg` lives between an open and the next crash, and where the member's registry name `γr`
+  comes from (lead 43's open question; codex-1 #92 7678422430).
+- **Defect:** `floorReg` is owner-held, but the open store's state is an invariant (`dataStoreB`'s `dataBN`, opened by
+  every operation and by the crash law), and the D1 scan holds no store resource: a code-held `floorReg` is lost at a
+  crash between the open and the scan (crash before Start), and the scan had no way to read it.
+- **Change:** the owner is the open store's invariant `floorInvB γr γs γd γf := inv floorRegN (floorReg γr γs γf ∨
+  crashed ∗ ∃ d, dataAbsU γd ½ d)` (Perennial's `inv N (P ∨ crashed ∗ Q)`, `NotCrashed.lean`): allocated at the open
+  (`floorInvB_alloc`), read at D1 with the crash token (`floorInvB_scanK`, an `|NC={E}=>` update: the scan
+  continuation needs no linear `Own` in `WPre`/`WPost`), taken out by the crash law (`floorInvB_take`: the crash
+  side's half and the crash law's two shares of `dataAbsU γd` exclude a second taker, `dataAbsU_halves_excl`), back
+  into `RestDBw` (next: `∃ γf0, floorRet γf0 d ∗ floorReg c.γr c.γsd γf0`). One place in every phase: rest
+  (`RestDBw`), open (`floorInvB`, beside `dataBN`), crash (moved by the crash law). `γr`: a per-member data name
+  (`DataNU.γr`, read by `memberDataNU` from a per-member family of `ClusterNames` allocated with the member's slice),
+  since `QF` is fixed in the member's `codeW` (lead 49's W06 switch), so no joint owner over `RestW` and `RestD`.
+- **Polarity:** untrusted (defs). The `ClusterNames`/`memberSlice` part moves theorem A's closure (a field and a
+  conjunct); checked at that commit.
+- **Evidence:** `DataFloorReg.lean` (`floorInvB*`), targeted check.
 ### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
 
 Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.
