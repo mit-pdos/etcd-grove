@@ -104,6 +104,57 @@ instance dsKBF_timeless (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : bac
     Timeless (dsKBF (GF := GF) c γf r Dl Dn) := by
   unfold dsKBF; infer_instance
 
+/-- (I-S; ledger "The floor is 0 at the boot rest") **The floor at rest**: `bornFloor`'s, and 0 when `z` (the `rest`
+arm's `n = 0`: the boot rest, before this generation's open). -/
+def bornFloorZ (γf : GName) (z : Prop) (Dl Dn : backend.Data) : IProp GF :=
+  iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdx Dl) ∧ f ≤ uint.nat (metaIdx Dn) ∧ (z → f = 0)⌝)
+
+instance bornFloorZ_timeless (γf : GName) (z : Prop) (Dl Dn : backend.Data) :
+    Timeless (bornFloorZ (GF := GF) γf z Dl Dn) := by
+  unfold bornFloorZ; infer_instance
+
+/-- (I-L, I-S; ledger "The floor is 0 at the boot rest") **The `rest` arm's payload**: `dsKBF`'s, its floor 0 when `z`. -/
+def dsKBFZ (c : DataNU) (γf : GName) (z : Prop) (r : Option Nat) (Dl Dn : backend.Data) : IProp GF :=
+  iprop(dsKB c.γ r Dl Dn ∗ bornFloorZ γf z Dl Dn)
+
+instance dsKBFZ_timeless (c : DataNU) (γf : GName) (z : Prop) (r : Option Nat) (Dl Dn : backend.Data) :
+    Timeless (dsKBFZ (GF := GF) c γf z r Dl Dn) := by
+  unfold dsKBFZ; infer_instance
+
+theorem bornFloorZ_floor (γf : GName) (z : Prop) (Dl Dn : backend.Data) :
+    bornFloorZ (GF := GF) γf z Dl Dn ⊢ bornFloor γf Dl Dn := by
+  iintro H
+  iunfold bornFloorZ at H
+  icases H with ⟨%f, Ha, %h⟩
+  iunfold bornFloor
+  iexists f
+  iframe Ha
+  ipureintro; exact ⟨h.1, h.2.1⟩
+
+theorem dsKBFZ_dsKBF (c : DataNU) (γf : GName) (z : Prop) (r : Option Nat) (Dl Dn : backend.Data) :
+    dsKBFZ (GF := GF) c γf z r Dl Dn ⊢ dsKBF c γf r Dl Dn := by
+  iintro H
+  iunfold dsKBFZ at H
+  icases H with ⟨Hk, Hf⟩
+  iunfold dsKBF
+  iframe Hk
+  iapply bornFloorZ_floor $$ Hf
+
+/-- At a false `z`, `dsKBF` is the rest payload. -/
+theorem dsKBF_dsKBFZ (c : DataNU) (γf : GName) (z : Prop) (hz : ¬ z) (r : Option Nat) (Dl Dn : backend.Data) :
+    dsKBF (GF := GF) c γf r Dl Dn ⊢ dsKBFZ c γf z r Dl Dn := by
+  iintro H
+  iunfold dsKBF at H
+  icases H with ⟨Hk, Hf⟩
+  iunfold bornFloor at Hf
+  icases Hf with ⟨%f, Ha, %h⟩
+  iunfold dsKBFZ
+  iframe Hk
+  iunfold bornFloorZ
+  iexists f
+  iframe Ha
+  ipureintro; exact ⟨h.1, h.2, fun h' => absurd h' hz⟩
+
 
 /-- (I-F, D3-13; Data/K1 step 4, ledger fdcd861410f) **A pre-`Create` backend**: stored index 0 and `∅` or the meta
 bucket alone: what `bootstrapBackend`'s commits leave (`bootstrap.go:322-345`), before `wal.Create` (`:118`) and

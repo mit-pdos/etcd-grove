@@ -448,9 +448,9 @@ theorem bornRest_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     exact ⟨MOk_bornRestNone d hM hpr.1 hpr.2 hdb, dataAbsCrash_rest hpr.1 hpr.2⟩
   | some D =>
     isimp only [orow_some] at HK
-    iunfold dsKBF at HK
+    iunfold dsKBFZ at HK
     icases HK with ⟨-, Hfl⟩
-    iunfold bornFloor at Hfl
+    iunfold bornFloorZ at Hfl
     icases Hfl with ⟨%f, Ha, %hf⟩
     icases restDBwP_rm_monoNat c img eqD (n < 3) (bornWin v n) γf WLb f L d $$ Ha HR with ⟨Ha, HR⟩
     ihave #HL : □ (∀ k, rmLiveF WLb f k -∗ rmLawW w' d k) $$ []

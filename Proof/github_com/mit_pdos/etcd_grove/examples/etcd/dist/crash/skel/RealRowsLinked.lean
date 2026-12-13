@@ -420,7 +420,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C A
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
-      etcd_theFs hdf hImg hA hdbw
+      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       hp (fun _ h1 h2 => ⟨h1, h2⟩) $$ Hrd [Hcl] Hda'
       with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩

@@ -461,16 +461,17 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   icases Hb with ⟨Hc, HK, Hw⟩
   ihave Hc := restCB_close c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN]
   · iframe Hc Hh HN
-  ihave HK : iprop(∃ f : Nat, monoNatAuthOwn (GF := GF) γf 1 f) $$ [HK]
+  -- (ledger "The floor is 0 at the boot rest") the floor kept, 0 at stage 0
+  ihave HK : iprop(∃ f : Nat, monoNatAuthOwn (GF := GF) γf 1 f ∗ ⌜n = 0 → f = 0⌝) $$ [HK]
   · rcases hdb : d.db with _ | D
     · isimp only [hdb, orow_none] at HK
       iexact HK
     · isimp only [hdb, orow_some] at HK
-      iunfold dsKBF at HK
+      iunfold dsKBFZ at HK
       icases HK with ⟨-, Hf⟩
-      iunfold bornFloor at Hf
-      icases Hf with ⟨%f, Hf, -⟩
-      iexists f; iexact Hf
+      iunfold bornFloorZ at Hf
+      icases Hf with ⟨%f, Hf, %hf⟩
+      iexists f; iframe Hf; ipureintro; exact hf.2.2
   imodintro
   iframe Hv Hpc
   iexists d
