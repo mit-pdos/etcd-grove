@@ -77,6 +77,17 @@ theorem gnPair_inj {a b a' b' : Nat} (h : gnPair a b = gnPair a' b') : a = a' �
   simp only [Prod.mk.injEq] at h'
   exact h'
 
+/-- (I-S; ledger 87151a29347) **`γrc` is the recorded-receipt map's name the code `γf` carries**: the second slot of
+`γf`'s code (`DataGB.code = gnPair γB (gnPair γrc …)`), so the WAL's snapshot hook (`srvSnapSd`), given `γf` only,
+names the data store's receipts. -/
+def rcAtF (γf γrc : GName) : Prop := ∃ b c k, γf = gnEnc (gnPair b (gnPair γrc c)) k
+
+/-- Two receipt names at one `γf` agree. -/
+theorem rcAtF_agree {γf a a' : GName} (h : rcAtF γf a) (h' : rcAtF γf a') : a = a' := by
+  obtain ⟨b, c, k, rfl⟩ := h
+  obtain ⟨b', c', k', h'⟩ := h'
+  exact (gnPair_inj (gnPair_inj (gnEnc_inj _ _ _ _ h').2).2).1
+
 /-! ## The pin -/
 
 section pin

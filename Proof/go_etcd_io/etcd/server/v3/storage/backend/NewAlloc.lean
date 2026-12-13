@@ -49,7 +49,8 @@ theorem rv0_safe (P : BParams) (D : Data) : safeRv P (rv0 D) := by
 
 theorem st0_freeOk (P : BParams) (D : Data) (tx : Loc) (hP : P.Wf) : freeOk P (st0 D tx) := by
   have hview : viewOf P (st0 D tx) = dget D := ovB_empty _ _ _ (fun i => bkOf_empty i)
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ => rfl, ?_, fun _ _ _ _ _ => rfl⟩, ?_, rfl, ?_,
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ => rfl, ?_, fun _ _ _ _ _ => rfl,
+    fun n k _ _ => by show vOf P (D, rb0) n k = dget D n k; unfold vOf; exact congrFun (congrFun (ovB_empty _ _ _ (fun i => bkOf_empty i)) n) k⟩, ?_, rfl, ?_,
     rfl, fun _ _ => rfl⟩
   · intro id es h; simp [st0] at h
   · intro id es h; simp [st0, rb0] at h
@@ -561,7 +562,7 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
     (recInv γ.db i0 D KB gh P W Pk IC Out gic gout γt ∗ ghostVar gh 1 ()) ∗
       (kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out) ∗
-      kbIcLaw γ P (W γ) (Pk γ) KB IC ∗ bModeGic γ gic ∗ bModeGout γ gout ∗ cmtFresh γ P D ⊢
+      kbCmtLaw γ P (W γ) (Pk γ) KB ∗ bModeGic γ gic ∗ bModeGout γ gout ∗ cmtFresh γ P D ⊢
       |={⊤}=> cmtInvM γ P (W γ) (Pk γ)
         (BMode.crash i0 KB IC Out gic gout γt rfl hKBt : BMode HasLC.hasLC GF) := by
   iintro ⟨⟨#Hri, Htok⟩, ⟨#Hks, #Hsy, #Hsp, #Hso⟩, #Hl, #Hg, #Hgo, Hf⟩
@@ -775,10 +776,12 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
       iframe Hfklb Hfkv
       ipureintro
       exact fkOkRvG_of Hok0
-    · iexists 0, ((0, okData P D) : Nat × OkVals)
-      iframe Hoklb Hokv
-      ipureintro
-      exact okOkRvG_of Hokg0
+    · isplitl
+      · iexists 0, ((0, okData P D) : Nat × OkVals)
+        iframe Hoklb Hokv
+        ipureintro
+        exact okOkRvG_of Hokg0
+      · ipureintro; exact hkRdV_empty P D
   ihave Hfkb : fkHalf γ P (st0 D wtx) $$ [Hfkb Hfkdb Hdlsb Hokb]
   · unfold fkHalf fkHalfF fkVR fkdOwn dlsOwn okHalf okOpen
     isplitl [Hfkb Hfkdb Hdlsb]

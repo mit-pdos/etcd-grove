@@ -123,49 +123,58 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
 /-- **The indexer's save** in the hook's contract (`hooksSpec`'s shape), leaving room for the
-`confState` put (`hookSaveStep`). -/
-def saveSpec (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (ix : GoInterfaceOk) :
+`confState` put (`hookSaveStep`). (I-L step 5b, ledger 2026-12-12) The lock's view-indexed resource `Pr` lent to the
+save and returned at the view it leaves, and the save's certificate `□ Hk st'.S` of the data it leaves
+(`backend.hooksSpec`'s; defaults trivial: the contract before step 5b). -/
+def saveSpec (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (ix : GoInterfaceOk)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    (Hk : Data → IProp GF := fun _ => iprop(True)) :
     IProp GF :=
   iprop(□ ∀ (st : BSess) (stop : Bool) (m u : Nat),
-    {{ batchLocked γ P b st ∗ Pk ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
+    {{ batchLocked γ P b st ∗ Pk ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
       (App (Val #(methods ix.ty go!"UnsafeSave" ix.v))
         (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) #t)))
-    {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ payIn γ st stop m u ∗
-        ⌜hookSaveStep P st st'⌝ }})
+    {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Pr (rbData P st'.S) ∗ □ Hk st'.S ∗
+        payIn γ st stop m u ∗ ⌜hookSaveStep P st st'⌝ }})
 
 instance saveSpec_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc)
-    (ix : GoInterfaceOk) : Persistent (saveSpec γ P Pk b t ix) := by
+    (ix : GoInterfaceOk) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
+    Persistent (saveSpec γ P Pk b t ix Pr Hk) := by
   unfold saveSpec; infer_instance
 
 /-- **The indexer's save serving a commit's request** `X ⇒ Y` (D22 the stored-index window,
-2026-10-23; `backend.hooksReq`'s shape): `saveSpec` with a frame the save transforms. -/
+2026-10-23; `backend.hooksReq`'s shape): `saveSpec` with a frame the save transforms. (I-L step 5b) With the lock's
+`Pr` lent and the certificate `□ Hk st'.S`, as `saveSpec`. -/
 def saveReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (ix : GoInterfaceOk)
-    (X Y : IProp GF) : IProp GF :=
+    (X Y : IProp GF) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(□ ∀ (st : BSess) (stop : Bool) (m u : Nat),
-    {{ batchLocked γ P b st ∗ Pk ∗ X ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
+    {{ batchLocked γ P b st ∗ Pk ∗ X ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
       (App (Val #(methods ix.ty go!"UnsafeSave" ix.v))
         (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) #t)))
-    {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y ∗ payIn γ st stop m u ∗
-        ⌜hookSaveStep P st st'⌝ }})
+    {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y ∗ Pr (rbData P st'.S) ∗ □ Hk st'.S ∗
+        payIn γ st stop m u ∗ ⌜hookSaveStep P st st'⌝ }})
 
 instance saveReq_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc)
-    (ix : GoInterfaceOk) (X Y : IProp GF) : Persistent (saveReq γ P Pk b t ix X Y) := by
+    (ix : GoInterfaceOk) (X Y : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
+    Persistent (saveReq γ P Pk b t ix X Y Pr Hk) := by
   unfold saveReq; infer_instance
 
 /-- The save with no request. -/
 theorem saveReq_of_saveSpec (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc)
-    (ix : GoInterfaceOk) :
-    saveSpec γ P Pk b t ix ⊢ saveReq γ P Pk b t ix iprop(True) iprop(True) := by
+    (ix : GoInterfaceOk) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    (Hk : Data → IProp GF := fun _ => iprop(True)) :
+    saveSpec γ P Pk b t ix Pr Hk ⊢ saveReq γ P Pk b t ix iprop(True) iprop(True) Pr Hk := by
   iintro #Hs
   unfold saveSpec saveReq
-  iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, -, %Hpre, Hpay⟩ HΦ
-  iapply Hs $$ %st %stop %m %u [Hl HPk Hpay]
-  · iframe Hl HPk Hpay
+  iintro !> %st %stop %m %u %Φ !> ⟨Hl, HPk, -, HPr, %Hpre, Hpay⟩ HΦ
+  iapply Hs $$ %st %stop %m %u [Hl HPk HPr Hpay]
+  · iframe Hl HPk HPr Hpay
     ipureintro; exact Hpre
-  iintro !> ⟨%st', Hl, HPk, Hpay, %Hst⟩
+  iintro !> ⟨%st', Hl, HPk, HPr, #HHk, Hpay, %Hst⟩
   iapply HΦ
   iexists st'
-  iframe Hl HPk Hpay
+  iframe Hl HPk HPr HHk Hpay
   ipureintro; exact Hst
 
 /-- **The number of ids a conf state lists** (its four lists; stage S1b, 2026-11-17): what bounds

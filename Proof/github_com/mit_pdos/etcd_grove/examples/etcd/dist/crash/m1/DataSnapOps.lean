@@ -4,24 +4,28 @@ v6 snapshot track, #92 7656194727, 7656423597, 7658242303). Lean-first side modu
 
 Connects `SnapDirEntryDir` (`snapDirBodyE`), `DataBorn` (`bornFloor`, `dsKBF`), and `MemberR`
 (`armR_serve`, `refreeze_law`, `renStart_law`, `renDone_law`, `recv_law`, `release_law`):
-1. **Concrete `DA` transitions and `dataAOfR` (`αd`) commutation lemmas**:
+1. **Concrete `DA` transitions and `dataAOf` (`αd`, `skel/Maps.lean`) commutation lemmas** (integrator round 4: ported
+   from the retired `MapsR.dataAOfR` to the skeleton's view `skelK cl`):
    - D62 (`daRefreeze`): `ForceCommit` / own-snapshot `KV().Commit()` / `Close` refreeze (`refreezePre_of_da`),
      plus `bornFloor_refreeze` advancing `γf` to `metaIdx V` and minting `monoNatLbOwn γf j`.
    - D63 (`daRenStart`, `daRenDone`): `OpenSnapshotBackend` rename start and directory fsync
      (`renStartPre_of_da`, `renDonePre_of_da`), plus `bornFloor_renDone` advancing `γf` to `metaIdx Ds`.
    - D64 (`daRecv`, `daRelease`): `SaveDBFrom` receive (`recvPre_of_da`) and `ReleaseSnapDBs` release
      (`releasePre_of_da`).
-2. **Live removal gate `bornRmLive`** (replaces `DataBorn:967-1044`'s zero-half refutation):
-   `bornRmLive γf WLb k := ⌜0 < uint.nat k⌝ ∗ □ WLb (uint.nat k) ∗ monoNatLbOwn γf (uint.nat k)`.
-   - `bornRmLive_to_bornRmD`: against `bornFloor γf Dl Dn`, proves `bornRmD { d with db := some D' } k`
-     for either crash outcome `D' ∈ {Dl, Dn}` without forbidding `Release`.
-   - `bornRmLive_to_srvSnapSd`: right disjunct of `bkImage.srvSnapSd c.γsd γf k` for `Release` racing `fsyncDir`.
+2. **The live removal law and the receipt row** (integrator round 4: one owner each, the data store's `rmLiveB`
+   (`DataURestW`) and `recRowB` (`DataBorn`, ledger 87151a29347), replacing this module's `bornRmLive`/`bornRmD`):
+   - `rmLiveB_floor_le`: against `bornFloor γf Dl Dn`, either crash outcome's stored index covers the removed `k`.
+   - `rmLiveB_to_srvSnapSd`, `srvSnapSd_of_rec`: `srvSnapSd`'s two disjuncts (below the floor; recorded and saved).
+   - `recRowB_da*`: the receipt row across each transition (`recRowB_record` at the receive,
+     `recRowB_release` at the rename's completion and the release).
 3. **End-to-end `armR_serve` wrappers** (`serve_refreeze`, `serve_renStart`, `serve_renDone`,
    `serve_recv`, `serve_release`) instantiating `MemberR.armR_serve` directly on `DA`.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBorn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornStage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MemberR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirEntryDir
@@ -41,7 +45,7 @@ namespace Skel
 open Iris Iris.BI Iris.ProofMode Fs backend snapEntry
 open Perennial.EtcdGrove.Skel.Model (Img durOut snapsHas setSnap releaseSnaps renamed eraseSnap)
 
-/-! ### Part 1: Concrete `DA` transitions and K1 `αd` (`dataAOfR`) commutation -/
+/-! ### Part 1: Concrete `DA` transitions and K1 `αd` (`dataAOf`) commutation -/
 
 section pure
 variable [GooseExts]
@@ -88,23 +92,18 @@ theorem daReleaseSnaps_lookup (m : GMap Nat backend.Data) (j0 k : Nat) :
 def daRelease (j0 : Nat) (d : DA) : DA :=
   { d with snaps := daReleaseSnaps d.snaps j0 }
 
-variable {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
+/-- **D62 commutation**: `dataAOf` commutes with `daRefreeze`. -/
+theorem dataAOf_refreeze (V : backend.Data) (d : DA) :
+    dataAOf (daRefreeze V d) = { dataAOf d with db := some (dataOf V), pend := none } := rfl
 
-/-- **D62 commutation**: `dataAOfR` commutes with `daRefreeze`. -/
-theorem dataAOfR_refreeze (V : backend.Data) (d : DA) :
-    dataAOfR (confAt := confAt) confOf (daRefreeze V d) =
-      { dataAOfR (confAt := confAt) confOf d with db := some (dataOfR confOf V), pend := none } := rfl
+/-- **D63 start commutation**: `dataAOf` commutes with `daRenStart`. -/
+theorem dataAOf_renStart (j : Nat) (d : DA) :
+    dataAOf (daRenStart j d) = { dataAOf d with ren := some j } := rfl
 
-/-- **D63 start commutation**: `dataAOfR` commutes with `daRenStart`. -/
-theorem dataAOfR_renStart (j : Nat) (d : DA) :
-    dataAOfR (confAt := confAt) confOf (daRenStart j d) =
-      { dataAOfR (confAt := confAt) confOf d with ren := some j } := rfl
-
-/-- **D63 done commutation**: `dataAOfR` commutes with `daRenDone`. -/
-theorem dataAOfR_renDone (j : Nat) (Ds : backend.Data) (d : DA) :
-    dataAOfR (confAt := confAt) confOf (daRenDone j Ds d) =
-      Skel.Model.renamed (dataAOfR (confAt := confAt) confOf d) j (dataOfR confOf Ds) := by
-  unfold dataAOfR daRenDone Skel.Model.renamed eraseSnap
+/-- **D63 done commutation**: `dataAOf` commutes with `daRenDone`. -/
+theorem dataAOf_renDone (j : Nat) (Ds : backend.Data) (d : DA) :
+    dataAOf (daRenDone j Ds d) = Skel.Model.renamed (dataAOf d) j (dataOf Ds) := by
+  unfold dataAOf daRenDone Skel.Model.renamed eraseSnap
   simp only [Option.map_some, Option.map_none]
   congr 1
   funext k
@@ -112,24 +111,20 @@ theorem dataAOfR_renDone (j : Nat) (Ds : backend.Data) (d : DA) :
   · subst hkj; simp
   · simp [hkj, Ne.symm hkj]
 
-/-- **D64 receive commutation**: `dataAOfR` commutes with `daRecv`. -/
-theorem dataAOfR_recv (j : Nat) (V : backend.Data) (d : DA) :
-    dataAOfR (confAt := confAt) confOf (daRecv j V d) =
-      { dataAOfR (confAt := confAt) confOf d with
-        snaps := setSnap (dataAOfR (confAt := confAt) confOf d).snaps j (dataOfR confOf V) } := by
-  unfold dataAOfR daRecv setSnap
+/-- **D64 receive commutation**: `dataAOf` commutes with `daRecv`. -/
+theorem dataAOf_recv (j : Nat) (V : backend.Data) (d : DA) :
+    dataAOf (daRecv j V d) = { dataAOf d with snaps := setSnap (dataAOf d).snaps j (dataOf V) } := by
+  unfold dataAOf daRecv setSnap
   congr 1
   funext k
   by_cases hkj : k = j
   · subst hkj; simp [GMap.lookup_insert_eq_iff]
   · simp [GMap.lookup_insert_eq_iff, ite_eq_right (Ne.symm hkj), hkj]
 
-/-- **D64 release commutation**: `dataAOfR` commutes with `daRelease`. -/
-theorem dataAOfR_release (j0 : Nat) (d : DA) :
-    dataAOfR (confAt := confAt) confOf (daRelease j0 d) =
-      { dataAOfR (confAt := confAt) confOf d with
-        snaps := releaseSnaps (dataAOfR (confAt := confAt) confOf d).snaps j0 } := by
-  unfold dataAOfR daRelease releaseSnaps
+/-- **D64 release commutation**: `dataAOf` commutes with `daRelease`. -/
+theorem dataAOf_release (j0 : Nat) (d : DA) :
+    dataAOf (daRelease j0 d) = { dataAOf d with snaps := releaseSnaps (dataAOf d).snaps j0 } := by
+  unfold dataAOf daRelease releaseSnaps
   congr 1
   funext k
   rw [daReleaseSnaps_lookup]
@@ -137,131 +132,95 @@ theorem dataAOfR_release (j0 : Nat) (d : DA) :
   · simp [hlt]
   · simp [hlt]
 
-/-- **D62 precondition helper**: discharges `MemberR.refreezePre` from concrete `DA` facts. -/
-theorem refreezePre_of_da {GF : BundledGFunctors} (K : SkelK GF)
-    (hP : K.P = skelPB Conf confAt) (hα : ∀ d, K.αd d = hP ▸ dataAOfR (confAt := confAt) confOf d)
-    (C1 : List K.P.Ent) (j : Nat) (V : backend.Data) (d : DA)
-    (hImg : Img K.P C1 (hP ▸ dataOfR confOf V))
-    (hdb : ∀ D0, d.db = some D0 → uint.nat (metaIdx D0) ≤ uint.nat (metaIdx V))
-    (hp : d.pend = none) (hren : d.ren = none) (hj : j ≤ uint.nat (metaIdx V)) :
-    refreezePre K C1 j (hP ▸ dataOfR confOf V) (daRefreeze V) d := by
-  rcases K with ⟨P, αw, αd, Clb, hClb, hClbT⟩
-  dsimp only at hP hα C1 hImg ⊢
-  subst hP
-  unfold refreezePre; dsimp only at hα hImg ⊢
-  refine ⟨by rw [hα, hα, dataAOfR_refreeze], hImg, ?_, by rw [hα]; exact hren, hj⟩
-  intro D0 hD0
-  rw [hα] at hD0
-  rcases hD0 with h | h
-  · simp only [dataAOfR_db, Option.map_eq_some_iff] at h
-    obtain ⟨D1, hD1, rfl⟩ := h
-    exact hdb D1 hD1
-  · simp only [dataAOfR_pend, hp, Option.map_none] at h
-    cases h
-
-/-- **D63 rename-start precondition helper**: discharges `MemberR.renStartPre` from concrete `DA` facts. -/
-theorem renStartPre_of_da {GF : BundledGFunctors} (K : SkelK GF)
-    (hP : K.P = skelPB Conf confAt) (hα : ∀ d, K.αd d = hP ▸ dataAOfR (confAt := confAt) confOf d)
-    (j : Nat) (Ds : backend.Data) (d : DA)
-    (hsn : d.snaps.lookup j = some Ds)
-    (hdb : ∀ D0, d.db = some D0 → uint.nat (metaIdx D0) < j)
-    (hp : d.pend = none) :
-    renStartPre K j (daRenStart j) d := by
-  rcases K with ⟨P, αw, αd, Clb, hClb, hClbT⟩
-  dsimp only at hP hα ⊢
-  subst hP
-  unfold renStartPre; dsimp only at hα ⊢
-  refine ⟨by rw [hα, hα, dataAOfR_renStart], ⟨dataOfR confOf Ds, by rw [hα]; simp [hsn]⟩, ?_⟩
-  intro D0 hD0
-  rw [hα] at hD0
-  rcases hD0 with h | h
-  · simp only [dataAOfR_db, Option.map_eq_some_iff] at h
-    obtain ⟨D1, hD1, rfl⟩ := h
-    exact hdb D1 hD1
-  · simp only [dataAOfR_pend, hp, Option.map_none] at h
-    cases h
-
-/-- **D63 rename-done precondition helper**: discharges `MemberR.renDonePre` from concrete `DA` facts. -/
-theorem renDonePre_of_da {GF : BundledGFunctors} (K : SkelK GF)
-    (hP : K.P = skelPB Conf confAt) (hα : ∀ d, K.αd d = hP ▸ dataAOfR (confAt := confAt) confOf d)
-    (j : Nat) (Ds : backend.Data) (d : DA)
-    (hren : d.ren = some j) (hsn : d.snaps.lookup j = some Ds) :
-    renDonePre K j (daRenDone j Ds) d := by
-  rcases K with ⟨P, αw, αd, Clb, hClb, hClbT⟩
-  dsimp only at hP hα ⊢
-  subst hP
-  unfold renDonePre; dsimp only at hα ⊢
-  exact ⟨dataOfR confOf Ds, by rw [hα]; exact hren, by rw [hα]; simp [hsn],
-    by rw [hα, hα, dataAOfR_renDone]⟩
-
-/-- **D64 receive precondition helper**: discharges `MemberR.recvPre` from concrete `DA` facts. -/
-theorem recvPre_of_da {GF : BundledGFunctors} (K : SkelK GF)
-    (hP : K.P = skelPB Conf confAt) (hα : ∀ d, K.αd d = hP ▸ dataAOfR (confAt := confAt) confOf d)
-    (C1 : List K.P.Ent) (j : Nat) (V : backend.Data) (d : DA)
-    (hImg : Img K.P C1 (hP ▸ dataOfR confOf V)) (hj : j ≤ uint.nat (metaIdx V)) :
-    recvPre K C1 j (hP ▸ dataOfR confOf V) (daRecv j V) d := by
-  rcases K with ⟨P, αw, αd, Clb, hClb, hClbT⟩
-  dsimp only at hP hα C1 hImg ⊢
-  subst hP
-  unfold recvPre; dsimp only at hα hImg ⊢
-  exact ⟨by rw [hα, hα, dataAOfR_recv], hImg, hj⟩
-
-/-- **D64 release precondition helper**: discharges `MemberR.releasePre` from concrete `DA` facts. -/
-theorem releasePre_of_da {GF : BundledGFunctors} (K : SkelK GF)
-    (hP : K.P = skelPB Conf confAt) (hα : ∀ d, K.αd d = hP ▸ dataAOfR (confAt := confAt) confOf d)
-    (j0 : Nat) (d : DA)
-    (hdb : ∀ D0, d.db = some D0 → j0 ≤ uint.nat (metaIdx D0))
-    (hp : d.pend = none) (hren : ∀ k, d.ren = some k → j0 ≤ k) :
-    releasePre K j0 (daRelease j0) d := by
-  rcases K with ⟨P, αw, αd, Clb, hClb, hClbT⟩
-  dsimp only at hP hα ⊢
-  subst hP
-  unfold releasePre; dsimp only at hα ⊢
-  refine ⟨by rw [hα, hα, dataAOfR_release], ?_, by intro k hk; rw [hα] at hk; exact hren k hk⟩
-  intro D0 hD0
-  rw [hα] at hD0
-  rcases hD0 with h | h
-  · simp only [dataAOfR_db, Option.map_eq_some_iff] at h
-    obtain ⟨D1, hD1, rfl⟩ := h
-    exact hdb D1 hD1
-  · simp only [dataAOfR_pend, hp, Option.map_none] at h
-    cases h
+/-- The backends `dataAOf` holds, by their stored index (`durOut_dataAOf`). -/
+theorem durOut_dataAOf_ci {d : DA} {D : Skel.Model.Data skelP} (h : Skel.Model.durOut skelP (dataAOf d) D) :
+    ∃ D0, (d.db = some D0 ∨ d.pend = some D0) ∧ D.ci = uint.nat (metaIdx D0) := by
+  obtain ⟨D0, h0, rfl⟩ := durOut_dataAOf.mp h
+  exact ⟨D0, h0, rfl⟩
 
 end pure
 
-/-! ### Part 2: Floor transitions (D62, D63) and Live Removal Gate `bornRmLive` (D64, replaces DataBorn:967-1044) -/
+/-! ### Part 1b: the `MemberR` preconditions at the skeleton's view `skelK cl` -/
+
+section preK
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- **D62 precondition helper**: discharges `MemberR.refreezePre` at `skelK cl` from concrete `DA` facts. -/
+theorem refreezePre_of_da (cl : Cluster) (C1 : List LogEntry) (j : Nat) (V : backend.Data) (d : DA)
+    (hImg : Img skelP C1 (dataOf V))
+    (hdb : ∀ D0, d.db = some D0 → uint.nat (metaIdx D0) ≤ uint.nat (metaIdx V))
+    (hp : d.pend = none) (hren : d.ren = none) (hj : j ≤ uint.nat (metaIdx V)) :
+    refreezePre (skelK (GF := GF) cl) C1 j (dataOf V) (daRefreeze V) d := by
+  refine ⟨dataAOf_refreeze V d, hImg, ?_, hren, hj⟩
+  intro D hD
+  obtain ⟨D0, h0, hci⟩ := durOut_dataAOf_ci hD
+  rw [hci]
+  rcases h0 with h | h
+  · exact hdb D0 h
+  · rw [hp] at h; cases h
+
+/-- **D63 rename-start precondition helper**: discharges `MemberR.renStartPre` at `skelK cl`. -/
+theorem renStartPre_of_da (cl : Cluster) (j : Nat) (Ds : backend.Data) (d : DA)
+    (hsn : d.snaps.lookup j = some Ds)
+    (hdb : ∀ D0, d.db = some D0 → uint.nat (metaIdx D0) < j)
+    (hp : d.pend = none) :
+    renStartPre (skelK (GF := GF) cl) j (daRenStart j) d := by
+  refine ⟨dataAOf_renStart j d, ⟨dataOf Ds, by simp [skelK_αd, hsn]⟩, ?_⟩
+  intro D hD
+  obtain ⟨D0, h0, hci⟩ := durOut_dataAOf_ci hD
+  rw [hci]
+  rcases h0 with h | h
+  · exact hdb D0 h
+  · rw [hp] at h; cases h
+
+/-- **D63 rename-done precondition helper**: discharges `MemberR.renDonePre` at `skelK cl`. -/
+theorem renDonePre_of_da (cl : Cluster) (j : Nat) (Ds : backend.Data) (d : DA)
+    (hren : d.ren = some j) (hsn : d.snaps.lookup j = some Ds) :
+    renDonePre (skelK (GF := GF) cl) j (daRenDone j Ds) d :=
+  ⟨dataOf Ds, hren, by simp [skelK_αd, hsn], dataAOf_renDone j Ds d⟩
+
+/-- **D64 receive precondition helper**: discharges `MemberR.recvPre` at `skelK cl`. -/
+theorem recvPre_of_da (cl : Cluster) (C1 : List LogEntry) (j : Nat) (V : backend.Data) (d : DA)
+    (hImg : Img skelP C1 (dataOf V)) (hj : j ≤ uint.nat (metaIdx V)) :
+    recvPre (skelK (GF := GF) cl) C1 j (dataOf V) (daRecv j V) d :=
+  ⟨dataAOf_recv j V d, hImg, hj⟩
+
+/-- **D64 release precondition helper**: discharges `MemberR.releasePre` at `skelK cl`. -/
+theorem releasePre_of_da (cl : Cluster) (j0 : Nat) (d : DA)
+    (hdb : ∀ D0, d.db = some D0 → j0 ≤ uint.nat (metaIdx D0))
+    (hp : d.pend = none) (hren : ∀ k, d.ren = some k → j0 ≤ k) :
+    releasePre (skelK (GF := GF) cl) j0 (daRelease j0) d := by
+  refine ⟨dataAOf_release j0 d, ?_, hren⟩
+  intro D hD
+  obtain ⟨D0, h0, hci⟩ := durOut_dataAOf_ci hD
+  rw [hci]
+  rcases h0 with h | h
+  · exact hdb D0 h
+  · rw [hp] at h; cases h
+
+end preK
+
+/-! ### Part 2: Floor transitions (D62, D63), the live removal law `rmLiveB` (D64) and the receipt row `recRowB` -/
 
 section floorAndRm
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **Live removal gate** (I-S, I-N, D64; replaces `DataBorn:967-1044`'s zero-half refutation):
-a snapshot file `<k>.snap.db` may be unlinked in a live run once `0 < k`, the WAL commits cover `k`
-(`□ WLb k`), and the backend's durable floor covers `k` (`monoNatLbOwn γf k`). -/
-def bornRmLive (γf : GName) (WLb : Nat → IProp GF) (k : w64) : IProp GF :=
-  iprop(⌜0 < uint.nat k⌝ ∗ □ WLb (uint.nat k) ∗ monoNatLbOwn γf (uint.nat k))
-
-instance bornRmLive_persistent (γf : GName) (WLb : Nat → IProp GF) (k : w64) :
-    Persistent (bornRmLive (GF := GF) γf WLb k) := by
-  unfold bornRmLive; infer_instance
-
-instance bornRmLive_timeless (γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (k : w64) :
-    Timeless (bornRmLive (GF := GF) γf WLb k) := by
-  unfold bornRmLive; infer_instance
-
-/-- **`bornRmLive` discharges `bornRmD` at crash** (I-S, D64; replaces `DataBorn:967-1044`):
-against `bornFloor γf Dl Dn`, any crash outcome `D' ∈ {Dl, Dn}` has `uint.nat k ≤ uint.nat (metaIdx D')`,
-yielding `bornRmD { d with db := some D' } k` with zero refutation of `Release`. -/
-theorem bornRmLive_to_bornRmD (γf : GName) (WLb : Nat → IProp GF) (d : DA)
-    (Dl Dn D' : backend.Data) (k : w64) (hD' : D' = Dl ∨ D' = Dn) :
-    bornFloor (GF := GF) γf Dl Dn ∗ bornRmLive γf WLb k ⊢
-      bornFloor γf Dl Dn ∗ bornRmD { d with db := some D' } k ∗ □ WLb (uint.nat k) := by
+/-- **The live removal law bounds the index by either crash outcome** (I-S, D64): against `bornFloor γf Dl Dn`,
+`rmLiveB γf WLb k` (`DataURestW`, the one owner of the live form) gives `uint.nat k ≤ uint.nat (metaIdx D')` for
+either outcome `D' ∈ {Dl, Dn}`, without forbidding `Release`. -/
+theorem rmLiveB_floor_le (γf : GName) (WLb : Nat → IProp GF) (Dl Dn D' : backend.Data) (k : w64)
+    (hD' : D' = Dl ∨ D' = Dn) :
+    bornFloor (GF := GF) γf Dl Dn ∗ rmLiveB γf WLb k ⊢
+      bornFloor γf Dl Dn ∗ ⌜uint.nat k ≤ uint.nat (metaIdx D')⌝ ∗ □ WLb (uint.nat k) := by
   iintro ⟨Hfl, Hrm⟩
   iunfold bornFloor at Hfl
   icases Hfl with ⟨%f, Hauth, %hf⟩
-  iunfold bornRmLive at Hrm
-  icases Hrm with ⟨%hk0, #Hwlb, #Hlb⟩
+  iunfold rmLiveB at Hrm
+  icases Hrm with ⟨#Hwlb, %hk0, #Hlb⟩
   ihave %hle := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Hauth Hlb
   have hkd : uint.nat k ≤ uint.nat (metaIdx D') := by
     have hkf : uint.nat k ≤ f := hle.2
@@ -269,16 +228,23 @@ theorem bornRmLive_to_bornRmD (γf : GName) (WLb : Nat → IProp GF) (d : DA)
   iframe Hwlb
   isplitl [Hauth]
   · iunfold bornFloor; iexists f; iframe Hauth; ipureintro; exact hf
-  · iunfold bornRmD; ipureintro; intro D0 hD0; simp at hD0; subst hD0; exact hkd
+  · ipureintro; exact hkd
 
-/-- **`bornRmLive` implies `bkImage.srvSnapSd`'s floor disjunct** (I-S, D64):
-when a racing `ReleaseSnapDBs` unlinks `<k>.snap.db` before `SaveDBFrom`'s `fsyncDir(sd)`,
-`bornRmLive` directly produces `bkImage.srvSnapSd γd γf k`. -/
-theorem bornRmLive_to_srvSnapSd (γd γf : GName) (WLb : Nat → IProp GF) (k : w64) :
-    bornRmLive (GF := GF) γf WLb k ⊢ bkImage.srvSnapSd γd γf k := by
-  unfold bornRmLive bkImage.srvSnapSd
-  iintro ⟨-, -, Hlb⟩
+/-- **The live removal law gives `srvSnapSd`'s floor disjunct** (I-S, D64; ledger 87151a29347's shape): a released
+index (`Release` racing `SaveDBFrom`'s `fsyncDir`) needs no receipt. -/
+theorem rmLiveB_to_srvSnapSd (γd γf : GName) (WLb : Nat → IProp GF) (k : w64) :
+    rmLiveB (GF := GF) γf WLb k ⊢ bkImage.srvSnapSd γd γf k := by
+  iintro H
+  ihave #Hlb := rmLiveB_lb γf WLb k $$ H
+  unfold bkImage.srvSnapSd
   iright; iexact Hlb
+
+/-- **A recorded and saved index is `srvSnapSd`'s first disjunct** (I-S; ledger 87151a29347). -/
+theorem srvSnapSd_of_rec (γd γf : GName) (k : w64) :
+    bkImage.snapRecF (GF := GF) γf k ∗ snapSaved γd k ⊢ bkImage.srvSnapSd γd γf k := by
+  iintro ⟨Hr, Hs⟩
+  unfold bkImage.srvSnapSd
+  ileft; iframe Hr Hs
 
 /-- **D62 floor raise at refreeze (`ForceCommit` / own-snapshot `KV().Commit()` / `Close`)** (I-S, I-B):
 once the committed data `V` is durable (`Dl = Dn = V`), advances `bornFloor γf` to `uint.nat (metaIdx V)`
@@ -312,17 +278,88 @@ theorem bornFloor_renDone (γf : GName) (Dl Dn Ds : backend.Data)
 
 /-- **D64 live `Release` gate constructor** (I-S, I-N): from `0 < uint.nat k`, `□ WLb (uint.nat k)`,
 and a floor lower bound `monoNatLbOwn γf j0` with `uint.nat k ≤ j0` (as after `bornFloor_refreeze`
-or `bornFloor_renDone`), produces `bornRmLive γf WLb k`. -/
-theorem bornRmLive_of_floor (γf : GName) (WLb : Nat → IProp GF) (j0 : Nat) (k : w64)
+or `bornFloor_renDone`), produces the live removal law `rmLiveB γf WLb k`. -/
+theorem rmLiveB_of_floor (γf : GName) (WLb : Nat → IProp GF) (j0 : Nat) (k : w64)
     (hk0 : 0 < uint.nat k) (hle : uint.nat k ≤ j0) :
-    □ WLb (uint.nat k) ∗ monoNatLbOwn (GF := GF) γf j0 ⊢ bornRmLive γf WLb k := by
-  unfold bornRmLive
+    □ WLb (uint.nat k) ∗ monoNatLbOwn (GF := GF) γf j0 ⊢ rmLiveB γf WLb k := by
+  unfold rmLiveB
   iintro ⟨#Hw, #Hlb⟩
   iframe Hw
   isplitr; · ipureintro; exact hk0
   iapply monoNatLbOwn_le (uint.nat k) hle $$ Hlb
 
 end floorAndRm
+
+section receipts
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-! The receipt row `recRowB` (I-S; ledger 87151a29347; its producers `recRowB_record`/`recRowB_release`, the data
+store's) across the snapshot track's transitions: refreeze and rename start keep the held images; a rename's
+completion and a release owe the live removal law for the recorded indices they drop; a receive records its index. -/
+
+/-- **D62/D63 start**: refreeze and rename start keep the held images. -/
+theorem recRowB_daRefreeze (γrc γf : GName) (WLb : Nat → IProp GF) (V : backend.Data) (d : DA) :
+    recRowB (GF := GF) γrc γf WLb d ⊢ recRowB γrc γf WLb (daRefreeze V d) :=
+  recRowB_snaps γrc γf WLb rfl
+
+theorem recRowB_daRenStart (γrc γf : GName) (WLb : Nat → IProp GF) (j : Nat) (d : DA) :
+    recRowB (GF := GF) γrc γf WLb d ⊢ recRowB γrc γf WLb (daRenStart j d) :=
+  recRowB_snaps γrc γf WLb rfl
+
+/-- **D63 done**: the renamed image leaves the held set; its recorded index is owed the live removal law (the
+floor reached it at the rename's fsync, `bornFloor_renDone`). -/
+theorem recRowB_daRenDone (γrc γf : GName) (WLb : Nat → IProp GF) (j : Nat) (Ds : backend.Data) (d : DA) :
+    recRowB (GF := GF) γrc γf WLb d ∗ □ (∀ k : w64, ⌜uint.nat k = j⌝ -∗ rmLiveB γf WLb k) ⊢
+      recRowB γrc γf WLb (daRenDone j Ds d) := by
+  iintro ⟨H, #Hj⟩
+  iapply recRowB_release γrc γf WLb d (daRenDone j Ds d) $$ H
+  iintro !> %k %hs %hn
+  by_cases hkj : uint.nat k = j
+  · iapply Hj $$ %k %hkj
+  · exfalso
+    have : (d.snaps.delete j) !! uint.nat k = none := hn
+    rw [GMap.lookup_delete_iff, if_neg (Ne.symm hkj)] at this
+    exact hs this
+
+/-- **D64 release**: the released images leave the held set; each recorded one is owed the live removal law. -/
+theorem recRowB_daRelease (γrc γf : GName) (WLb : Nat → IProp GF) (j0 : Nat) (d : DA) :
+    recRowB (GF := GF) γrc γf WLb d ∗
+      □ (∀ k : w64, ⌜uint.nat k < j0⌝ -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ -∗ rmLiveB γf WLb k) ⊢
+      recRowB γrc γf WLb (daRelease j0 d) := by
+  iintro ⟨H, #Hrel⟩
+  iapply recRowB_release γrc γf WLb d (daRelease j0 d) $$ H
+  iintro !> %k %hs %hn
+  by_cases hlt : uint.nat k < j0
+  · iapply Hrel $$ %k %hlt %hs
+  · exfalso
+    have : (daReleaseSnaps d.snaps j0).lookup (uint.nat k) = none := hn
+    rw [daReleaseSnaps_lookup, if_neg hlt] at this
+    exact hs this
+
+/-- **D64 receive**: the received image `V` at `uint.nat k` joins the held set and the store records `k`: its
+receipt at `γf` (`snapRecF`), which with `SaveDBFrom`'s `snapSaved` is `srvSnapSd` (`srvSnapSd_of_rec`). -/
+theorem recRowB_daRecv (γrc γf : GName) (WLb : Nat → IProp GF) (k : w64) (V : backend.Data) (d : DA)
+    (hrc : rcAtF γf γrc) :
+    recRowB (GF := GF) γrc γf WLb d ⊢ |==>
+      (recRowB γrc γf WLb (daRecv (uint.nat k) V d) ∗ bkImage.snapRecF γf k) := by
+  have hgrow : ∀ j : Nat, d.snaps !! j ≠ none → (daRecv (uint.nat k) V d).snaps !! j ≠ none := by
+    intro j hj
+    show (d.snaps.insert (uint.nat k) V) !! j ≠ none
+    rw [GMap.lookup_insert_eq_iff]
+    split
+    · simp
+    · exact hj
+  have hnew : (daRecv (uint.nat k) V d).snaps !! uint.nat k ≠ none := by
+    show (d.snaps.insert (uint.nat k) V) !! uint.nat k ≠ none
+    rw [GMap.lookup_insert_eq_iff]; simp
+  iintro H
+  iapply recRowB_record γrc γf WLb d (daRecv (uint.nat k) V d) k hrc hgrow hnew $$ H
+
+end receipts
 
 /-! ### Part 3: End-to-end `armR_serve` wrappers for D62, D63, D64 -/
 

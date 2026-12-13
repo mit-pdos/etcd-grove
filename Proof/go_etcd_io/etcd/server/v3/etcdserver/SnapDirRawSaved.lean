@@ -229,6 +229,82 @@ instance snapDirRawM_timeless (R : Roots) (sd : GoString) (γd : GName) (img : w
   unfold snapDirRawM
   infer_instance
 
+/-- (I-S, D64) **Every recorded image in `S` names a file of the raw directory when `U` refutes removal on `dom S`**:
+generalizes `snapDirRawM_savedAll` to allow removals of indices outside `S` (released snapshots). -/
+theorem snapDirRawM_savedAll_dom (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) (U : IProp GF)
+    (S : Nat → Option Data) (eqD : Data → Data → Prop) :
+    ⊢ □ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
+          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D') -∗
+      □ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝) -∗
+      □ (∀ k : w64, ⌜S (uint.nat k) ≠ none⌝ -∗ U -∗ Rm k -∗ False) -∗ U -∗ snapDirRawM R sd γd img Rm M E -∗
+      snapDirRawM R sd γd img Rm M E ∗ U ∗
+        ⌜∀ (j : Nat) (D' : Data), S j = some D' →
+          ∃ (k : w64) (D'' : Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ := by
+  have hone : ∀ (j : Nat) (D' : Data), S j = some D' →
+      (iprop((□ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
+          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D')) ∗
+        (□ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝)) ∗
+        (□ (∀ k : w64, ⌜S (uint.nat k) ≠ none⌝ -∗ U -∗ Rm k -∗ False)) ∗ snapDirRawM R sd γd img Rm M E ∗ U) ⊢
+        ⌜∃ (k : w64) (D'' : Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝) := by
+    intro j D' hj
+    iintro ⟨#Hsv, #Hdet, #Hnr, Hraw, HU⟩
+    icases Hsv $$ %j %D' %hj with ⟨%k, %hk, #Hs, #Hi⟩
+    icases snapDirRawM_saved R sd γd img Rm M E k U $$ [] HU Hs Hraw with ⟨-, -, %D'', ⟨%hE, %hM⟩, #Hi''⟩
+    · iintro HU HR
+      have hne : S (uint.nat k) ≠ none := by rw [hk, hj]; simp
+      iapply Hnr $$ %k %hne HU HR
+    ihave %he := Hdet $$ %k %D'' %D' Hi'' Hi
+    ipureintro; exact ⟨k, D'', hk, hE, hM, he⟩
+  have hall : iprop((□ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
+          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D')) ∗
+        (□ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝)) ∗
+        (□ (∀ k : w64, ⌜S (uint.nat k) ≠ none⌝ -∗ U -∗ Rm k -∗ False)) ∗ snapDirRawM R sd γd img Rm M E ∗ U) ⊢
+      ⌜∀ (j : Nat) (D' : Data), S j = some D' →
+        ∃ (k : w64) (D'' : Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ := by
+    refine (BI.forall_intro fun (j : Nat) => BI.forall_intro fun (D' : Data) => ?_).trans
+      ((BI.forall_mono fun _ => BI.pure_forall.2).trans BI.pure_forall.2)
+    by_cases hj : S j = some D'
+    · exact (hone j D' hj).trans (BI.pure_mono fun h _ => h)
+    · iintro -; ipureintro; intro h; exact absurd h hj
+  iintro #Hsv #Hdet #Hnr HU Hraw
+  icases (BI.and_intro hall .rfl) $$ [Hraw HU] with ⟨%h, ⟨-, -, -, Hraw, HU⟩⟩
+  · iframe Hsv Hdet Hnr Hraw HU
+  iframe Hraw HU
+  ipureintro; exact h
+
+/-- (I-S, D64) **Extract the monotone floor bound `uint.nat i ≤ f` into `snapDirRawM`'s removal row** without
+consuming `monoNatAuthOwn γf 1 f`. -/
+theorem snapDirRawM_rm_monoNat (R : Roots) (sd : GoString) (γd γf : GName) (f : Nat)
+    (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF)
+    (M : GMap w64 Data) (E : GMap w64 Unit) :
+    ⊢ □ (∀ k, Rm k -∗ monoNatLbOwn (GF := GF) γf (uint.nat k)) -∗
+      monoNatAuthOwn (GF := GF) γf 1 f -∗
+      snapDirRawM R sd γd img Rm M E -∗
+      monoNatAuthOwn (GF := GF) γf 1 f ∗
+      snapDirRawM R sd γd img (fun k => iprop(Rm k ∗ ⌜uint.nat k ≤ f⌝)) M E := by
+  iintro #HrmF Hauth H
+  iunfold snapDirRawM at H
+  icases H with ⟨%J, %h, %F, Hd, Ht, Ha, %hF, HM, HF, #HE, #HR⟩
+  by_cases hbad : ∃ i : w64, E !! i ≠ none ∧ M !! i = none ∧ ¬ (uint.nat i ≤ f)
+  · obtain ⟨i, hE, hM, hgt⟩ := hbad
+    iexfalso
+    have hEM : E !! i ≠ none ∧ M !! i = none := ⟨hE, hM⟩
+    ihave Hri := HR $$ %i %hEM
+    ihave #Hlb := HrmF $$ %i Hri
+    ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat i) $$ Hauth Hlb
+    ipureintro; omega
+  · iframe Hauth
+    iunfold snapDirRawM
+    iexists J, h, F
+    iframe Hd Ht Ha HM HF HE
+    isplitr; · ipureintro; exact hF
+    iintro !> %i %hi
+    ihave Hri := HR $$ %i %hi
+    iframe Hri
+    ipureintro
+    exact Classical.byContradiction fun hgt => hbad ⟨i, hi.1, hi.2, hgt⟩
+
 end gdefs
 
 end snapCrash

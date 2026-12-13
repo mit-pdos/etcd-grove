@@ -3,7 +3,7 @@
 invariant `cmtInvKc` (`InvBackend.lean`, "The crash mode"), whose committed half is bbolt's crash record
 `dbCrashKeep` (C-I1). The record lends its half at its version (`dbCrashKeep_take`), bbolt's `Tx.Commit` gives the
 data back at the next version, and the record takes it back (`dbCrashKeep_putStep`; `_putSame` on an abort), the
-client payload `KB` moved by its step law (`kbStepI`, with the certificate of the new data, K-15; T10's `kbStep.law` without the batch lock's view, which a payload
+client payload `KB` moved by its one-update commit law (`kbCmtLaw`, lead 12, #92; until then `kbStepI` with the certificate of the new data, K-15; T10's `kbStep.law` without the batch lock's view, which a payload
 reading the committed data will add). `batchTx__commit.lean`'s plain commit point, `kvGlue_Tx__Commit_kv`'s
 ordinary case, is the model. Lean-first (no Rocq counterpart).
 -/
@@ -47,7 +47,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     (gic gout : GName) (γt : GName) (D S : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F S n)
     (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
     cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
-        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ∗ certKR γ P W Pkh Pr F D S IC Hk ⊢
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ∗ certKR γ P W Pkh Pr F S Hk ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltSynced γ.db ν ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
            COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗
@@ -56,7 +56,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   iauintro
   unfold atomic_acc
   iunfold cmtInvKcH at Hinv
-  icases Hinv with ⟨#Hstep, -, #Hlaw, -, -, -, -, #Hinv⟩
+  icases Hinv with ⟨-, -, #Hlaw, -, -, -, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyK at Hb
@@ -114,11 +114,8 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iintro ⟨-, -, Hw⟩
     imod Hcl with -
     imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
-    imod certKR_get γ P W Pkh Pr F KB Dl D S IC $$ [$Hlaw $Hcert $HK $Hi] with ⟨HK, Hi, #Hic⟩
+    imod certKR_step γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $HK $Hi] with ⟨HK, Hi⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
-    iunfold kbStepI at Hstep
-    icases Hstep with #Hstep
-    imod Hstep $$ %Dl %D %S HK Hic with HK
     imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
     · inext
       ileft
@@ -274,7 +271,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     (gic gout : GName) (γt : GName) (D S : Data)
     (F : IProp GF) (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
     cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
-        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ∗ F ∗ certKR γ P W Pkh Pr F D S IC Hk ⊢
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ∗ F ∗ certKR γ P W Pkh Pr F S Hk ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltSynced γ.db ν ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
            COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ ∗ F }> := by
@@ -282,7 +279,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
   iauintro
   unfold atomic_acc
   iunfold cmtInvKcH at Hinv
-  icases Hinv with ⟨#Hstep, -, #Hlaw, -, -, -, -, #Hinv⟩
+  icases Hinv with ⟨-, -, #Hlaw, -, -, -, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyK at Hb
@@ -339,11 +336,8 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     iintro ⟨-, -, Hw⟩
     imod Hcl with -
     imod opn_stop_cmt γ $$ [$Hopn $Hsp] with #Hbs
-    imod certKR_get γ P W Pkh Pr F KB Dl D S IC $$ [$Hlaw $Hcert $HK $HF] with ⟨HK, HF, #Hic⟩
+    imod certKR_step γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $HK $HF] with ⟨HK, HF⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
-    iunfold kbStepI at Hstep
-    icases Hstep with #Hstep
-    imod Hstep $$ %Dl %D %S HK Hic with HK
     icases recTokF_halves γ $$ Hct with ⟨Hct, Hct2⟩
     imod Hclose $$ [Hh Hhole HK Hct2] with -
     · inext

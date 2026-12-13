@@ -94,6 +94,21 @@ def bootWin (D : backend.Data) : Prop :=
   (∀ n ∈ mvcc.restBuckets, bootBkOk n (D.lookup n)) ∧
   (D.lookup mvcc.keyName = none ∨ D.lookup mvcc.keyName = some ∅)
 
+/-- (ledger 2026-12-12, "At rest, the data directory is indexed by the WAL", a2f99606a30) **No `Save` of the WAL `w`
+wrote a record** (I-F; K1's class of `w`: absent or blank, `Unsaved`'s answer, `unsaved.go:36-94`): recovery from `w`
+discards the backend (`bootstrap.go:89-94`). -/
+def noRecord (w : Perennial.EtcdGrove.Robust.WalAbs) : Prop := Skel.Model.hist (walOf w) = []
+
+/-- A crash keeps no record that did not exist (`walAbsCrash`: a prefix survives). -/
+theorem noRecord_crash {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w')
+    (h : noRecord w) : noRecord w' := by
+  unfold noRecord at h ⊢
+  rw [walOf_hist_nil] at h ⊢
+  rcases h with rfl | ⟨md, m, rfl⟩
+  · cases hc; exact .inl rfl
+  · obtain ⟨j, -, hj, rfl⟩ := hc
+    exact .inr ⟨md, j, by simp⟩
+
 end pin
 
 section defs
@@ -195,6 +210,137 @@ theorem srvImageOn_at (γ : SrvRaft) (γk' : KVNames) (hp : kvPin γ γk') (i : 
   refine ⟨by have : uint.Z (W64 0) = 0 := rfl; simp only at hi; omega, (kvPin_imageRestAtOn hk' hp _ _ _ _ _).1 (by simpa using hr), hs, ?_⟩
   rw [← kvPin_claim hk' hp]; simpa using hc
 
+/-- (ledger 2026-12-12, 42423a0f48c; I-B, I-F) **A backend's image row with its boot-window guard `o`**: the network's
+image certificate at the stored index, or, while `o` holds, a state of the first start's boot window; with the
+membership and raft-term rows. `o` is `noRecord w` beside the WAL `w` at rest (`dbCertAt`) and the data's bit open
+(`n < 3`, the stage counter's window: below `bootClosed`) in the born store. Monotone in `o` (`dbCertP_mono`). -/
+def dbCertP (γ : SrvRaft) (o : Prop) (r : Option Nat) (D : backend.Data) : IProp GF :=
+  iprop((srvImageOn γ (metaIdx D) D ∨ ⌜o ∧ bootWin D⌝) ∗
+    (∃ m : Membership, confAt γ.cl (uint.nat (metaIdx D)) m ∗ confRowW γ.cl (metaIdx D) D m) ∗
+    dsRt γ.cl r D)
+
+instance dbCertP_persistent (γ : SrvRaft) (o : Prop) (r : Option Nat) (D : backend.Data) :
+    Persistent (dbCertP (GF := GF) γ o r D) := by
+  haveI : ∀ m, Persistent (confRowW (GF := GF) γ.cl (metaIdx D) D m) := fun m => by
+    unfold confRowW; infer_instance
+  unfold dbCertP; infer_instance
+
+/-- The guard only weakens. -/
+theorem dbCertP_mono (γ : SrvRaft) {o o' : Prop} (h : o → o') (r : Option Nat) (D : backend.Data) :
+    dbCertP (GF := GF) γ o r D ⊢ dbCertP γ o' r D := by
+  unfold dbCertP
+  exact sep_mono (or_mono .rfl (pure_mono fun h' => ⟨h h'.1, h'.2⟩)) .rfl
+
+/-- At a false guard, the strict certificate. -/
+theorem dbCertP_false (γ : SrvRaft) {o : Prop} (ho : ¬ o) (r : Option Nat) (D : backend.Data) :
+    dbCertP (GF := GF) γ o r D ⊣⊢ dbCertS γ r D := by
+  unfold dbCertP dbCertS
+  refine ⟨sep_mono (or_elim .rfl (pure_elim' fun h => absurd h.1 ho)) .rfl, sep_mono or_intro_l .rfl⟩
+
+/-- At a true guard, the commit point's certificate. -/
+theorem dbCertP_true (γ : SrvRaft) {o : Prop} (ho : o) (r : Option Nat) (D : backend.Data) :
+    dbCertP (GF := GF) γ o r D ⊣⊢ dbCert γ r D := by
+  unfold dbCertP dbCert
+  refine ⟨sep_mono (or_mono .rfl (pure_mono fun h => h.2)) .rfl,
+    sep_mono (or_mono .rfl (pure_mono fun h => ⟨ho, h⟩)) .rfl⟩
+
+/-- (ledger 2026-12-12, a2f99606a30, 42423a0f48c) **The image row of a backend beside the WAL `w`** (I-B, I-F, I-S):
+`dbCertP` at the guard `noRecord w`: the data is an image of what recovery from `w` rebuilds: the network's image
+certificate at its stored index, or, while no `Save` of `w` wrote a record, a state of the first start's boot window
+(recovery then discards it; every creator force-commits before `s.start`, `server.go:358-402`, `alarms.go:121`, whose
+raft loop writes the first record, carrying `bootClosed`); with the membership and raft-term rows. `dbCert` and
+`dbCertS` are its instances (`dbCertAt_noRecord`, `dbCertAt_saved`). -/
+def dbCertAt (γ : SrvRaft) (w : Perennial.EtcdGrove.Robust.WalAbs) (r : Option Nat) (D : backend.Data) : IProp GF :=
+  dbCertP γ (noRecord w) r D
+
+instance dbCertAt_persistent (γ : SrvRaft) (w : Perennial.EtcdGrove.Robust.WalAbs) (r : Option Nat) (D : backend.Data) :
+    Persistent (dbCertAt (GF := GF) γ w r D) := by
+  unfold dbCertAt; infer_instance
+
+/-- (ledger 2026-12-12, 42423a0f48c, as refined by the Data/K1 step 4 entries, fdcd861410f; I-B, I-F) **The data's
+boot window is closed**: the persistent lower bound 3 of the data store's one-way stage counter `γb` (0: the boot rest
+of a fresh start, where `removeBackendDurably` may run; 1: the backend opened at boot (`bootstrapBackend`), the window
+still open and every commit pre-`Create`; 2: `Finalize` ran (`bootstrap.go:126`), the window still open; 3: closed at
+the narrowing at `Start`; the born store keeps the authority). The WAL's certificate carries
+`⌜¬ noRecord w⌝ → bootClosed γb` (its first record write takes it), so a WAL with a record implies the window closed. -/
+def bootClosed (γb : GName) : IProp GF := monoNatLbOwn γb 3
+
+instance bootClosed_persistent (γb : GName) : Persistent (bootClosed (GF := GF) γb) := by
+  unfold bootClosed; infer_instance
+
+instance bootClosed_timeless (γb : GName) : Timeless (bootClosed (GF := GF) γb) := by
+  unfold bootClosed; infer_instance
+
+/-- (Data/K1 step 4 entry; I-B, I-F) **The data store left its boot rest**: the stage counter `γb`'s lower bound 1
+(the backend opened at boot, or a restart's store, allocated closed). No removal window is open past it: the born
+store's rest arm holds `removeBackendDurably`'s window only at stage 0. -/
+def bootOpened (γb : GName) : IProp GF := monoNatLbOwn γb 1
+
+instance bootOpened_persistent (γb : GName) : Persistent (bootOpened (GF := GF) γb) := by
+  unfold bootOpened; infer_instance
+
+instance bootOpened_timeless (γb : GName) : Timeless (bootOpened (GF := GF) γb) := by
+  unfold bootOpened; infer_instance
+
+/-- A closed window is past the boot rest. -/
+theorem bootOpened_of_closed (γb : GName) : bootClosed (GF := GF) γb ⊢ bootOpened γb := by
+  unfold bootClosed bootOpened
+  iintro H
+  iapply monoNatLbOwn_le 1 (by omega) $$ H
+
+/-- The stage counter's authority at `n` beside `bootOpened`: `n` is past the boot rest. -/
+theorem bootOpened_pos (γb : GName) (q : Qp) (n : Nat) :
+    monoNatAuthOwn (GF := GF) γb q n ∗ bootOpened γb ⊢ monoNatAuthOwn γb q n ∗ ⌜0 < n⌝ := by
+  iintro ⟨Ha, #Hc⟩
+  iunfold bootOpened at Hc
+  icases monoNatLbOwn_valid γb q n 1 $$ [Ha] Hc with %h
+  · iexact Ha
+  iframe Ha
+  ipureintro; have := h.2; omega
+
+/-- (42423a0f48c) **The joint crash outcome**: the data's stage at `n` and the WAL's half at `w` give `n < 3 → noRecord w`
+(the window open means the WAL has no record). -/
+theorem bootBit_noRecord (γb : GName) (q : Qp) (n : Nat) (w : Perennial.EtcdGrove.Robust.WalAbs) :
+    monoNatAuthOwn (GF := GF) γb q n ∗ □ (⌜¬ noRecord w⌝ → bootClosed γb) ⊢ ⌜n < 3 → noRecord w⌝ := by
+  iintro ⟨Ha, #Hw⟩
+  by_cases hw : noRecord w
+  · ipureintro; exact fun _ => hw
+  · ihave #Hc := Hw $$ %hw
+    iunfold bootClosed at Hc
+    icases monoNatLbOwn_valid γb q n 3 $$ Ha Hc with %h
+    ipureintro; intro h0; have := h.2; omega
+
+/-- (42423a0f48c) **The born store's row becomes the at-rest row at a crash**: the data's bit at `n`, its row at the
+guard `n < 3`, and the WAL's half at the crashed `w'` give the row beside `w'`. -/
+theorem dbCertP_bit_crash (γ : SrvRaft) (γb : GName) (q : Qp) (n : Nat) (w' : Perennial.EtcdGrove.Robust.WalAbs)
+    (r : Option Nat) (D : backend.Data) :
+    monoNatAuthOwn (GF := GF) γb q n -∗ □ (⌜¬ noRecord w'⌝ → bootClosed γb) -∗ dbCertP γ (n < 3) r D -∗
+      monoNatAuthOwn γb q n ∗ dbCertAt γ w' r D := by
+  iintro Ha #Hw Hc
+  ihave %h := bootBit_noRecord γb q n w' $$ [Ha]
+  · isplitl [Ha]
+    · iexact Ha
+    · iexact Hw
+  iframe Ha
+  iunfold dbCertAt
+  iapply dbCertP_mono γ h r D $$ Hc
+
+/-- Beside a WAL with a record, the image row is the strict certificate. -/
+theorem dbCertAt_saved (γ : SrvRaft) {w : Perennial.EtcdGrove.Robust.WalAbs} (hw : ¬ noRecord w) (r : Option Nat)
+    (D : backend.Data) : dbCertAt (GF := GF) γ w r D ⊣⊢ dbCertS γ r D :=
+  dbCertP_false γ hw r D
+
+/-- Beside a WAL without a record, the image row is the commit point's certificate. -/
+theorem dbCertAt_noRecord (γ : SrvRaft) {w : Perennial.EtcdGrove.Robust.WalAbs} (hw : noRecord w) (r : Option Nat)
+    (D : backend.Data) : dbCertAt (GF := GF) γ w r D ⊣⊢ dbCert γ r D :=
+  dbCertP_true γ hw r D
+
+/-- The image row crosses the WAL's crash. -/
+theorem dbCertAt_crash (γ : SrvRaft) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w') (r : Option Nat) (D : backend.Data) :
+    dbCertAt (GF := GF) γ w r D ⊢ dbCertAt γ w' r D :=
+  dbCertP_mono γ (noRecord_crash hc) r D
+
 end defs
 
 section gen
@@ -221,6 +367,21 @@ theorem dbCertS_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
       dbCertS (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ r D := by
   unfold dbCertS
   exact sep_mono (srvImageM_gen G L L' γ (metaIdx D) D) .rfl
+
+/-- `dbCertP` likewise. -/
+theorem dbCertP_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
+    (γ : SrvRaft) (o : Prop) (r : Option Nat) (D : backend.Data) :
+    dbCertP (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ o r D ⊢
+      dbCertP (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ o r D := by
+  unfold dbCertP
+  exact sep_mono (or_mono (srvImageM_gen G L L' γ (metaIdx D) D) .rfl) .rfl
+
+/-- `dbCertAt` likewise. -/
+theorem dbCertAt_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
+    (γ : SrvRaft) (w : Perennial.EtcdGrove.Robust.WalAbs) (r : Option Nat) (D : backend.Data) :
+    dbCertAt (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ w r D ⊢
+      dbCertAt (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ w r D :=
+  dbCertP_gen G L L' γ (noRecord w) r D
 
 end gen
 

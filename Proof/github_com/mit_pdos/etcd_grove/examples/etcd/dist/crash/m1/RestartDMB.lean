@@ -1,0 +1,137 @@
+/- Lean-first (no Rocq counterpart).
+
+**The born store's restart mode** (I-B, I-S, I-L; Data/K1 lead 15, 2026-12-12; ledger "`RestartDM` at the born
+store"; for D61, `dataR.bootstrapBackend.spec`, and W06's `imgRestart.law`): the families `RestartDM` (restart/Ops.lean)
+asks of the data store, at the born store's parameters (its names `c`, the image certificates `img`, the snapshot files'
+equality `eqD`, the WAL's commit lower bounds `WLb`) and a generation `L` (the store's rows are at its generation's
+context, `Robust.atCtxD L`, so the restart walk's seam takes the mode per generation: `KSwalk`'s `DM L`).
+
+* `Qd L γd γf i Dn` (`bornRunCode`): code's side of the born store running a backend at the inode `i` (the store at the
+  names `γf` carries, `gnAtB`; its invariant `dataStoreB`; code's half of the view at `run`; the running backend's pin
+  `g.γK` at the inode `i`) and the floor's lower bound at the open data's stored index.
+* `Tk L γd γf i J ai`: the same at the inode `i` (the install's ticket; the directory `J` and the applied index `ai`
+  are not read: the born store pins its running backend by inode, so the ticket is monotone, `restartDMB_tkMono`).
+* `RD`: nothing (the born body's `run` arm holds the data root itself; no separate stop-image directory row).
+* `Mem L γd γf s γr nid c0`: the raft node's snapshot location for the member is the store's snapshot directory.
+* `Rm L γd γf`: the born store's live removal facts `rmLiveB γf (WLb L γf)` (the `rest` arm's, `SnapDirRawSaved`'s).
+
+The live SD evidence (`restartDMB_sd`): `Qd` gives the record certificate `SDK (srvSnapSd γsd γf)` at the open data's
+stored index, by the floor (`srvSnapSd`'s second disjunct).
+
+Producer obligations (open, named here): D61 at `R.CodeD = CodeDB c img eqD` and `R.SD = SDK (srvSnapSd c.γsd γf)`
+(`realSD`): `dataR.bootstrapBackend.spec R W (restartDMB c img eqD WLb hG.goose_localGS)`.
+
+Defs tier: definitions and lemmas; no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBorn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.KSwalk
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode Fs backend
+
+section mode
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (I-B, I-L) **Code's side of the born store running a backend at the inode `i`** (`RestartDM.Qd`, `Tk`'s rows):
+the store's names `g` carried by `γf`, its invariant, code's half of the view at `run` and the running backend's pin at
+the inode `i` (`g.γK`, `runHB`'s registry). -/
+def bornRunCode (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (i : Ino) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(∃ (g : DataGB) (x : GName × Ino × Option Nat × GName × GName × GName × GName),
+    ⌜gnAtB g γf ∧ x.2.1 = i⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
+    ghostVar g.γv (1 : Qp).half BornPh.run ∗ Robust.dataPinK g.γK x)
+
+/-- (I-B, I-S, I-L) **The born store's restart mode** at the generation `L` (see the module docstring). -/
+def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) : RestartDM GF where
+  Qd γd γf i Dn := iprop(bornRunCode c img eqD L γd γf (WLb L γf) i ∗ monoNatLbOwn γf (uint.nat (metaIdx Dn)))
+  RD _ _ := iprop(True)
+  Tk γd γf i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) i
+  -- (integrator r4, member-start's (a) change 1) the ticket at the server and raft's restart commit: the born
+  -- store's run code does not read them, so it is `Tk`'s row at every `(s, c0)`
+  TkS γd γf _ _ i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) i
+  Mem _ _ _ γr nid _ := γr.raft.raft.snapLoc nid = some c.γsd
+  Rm _ γf k := rmLiveB γf (WLb L γf) k
+
+/-- (I-S) **The live SD evidence**: the open data's stored index is certified (`srvSnapSd`'s floor disjunct). -/
+theorem restartDMB_sd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (γd γf γsd : GName) (i : Ino) (Dn : backend.Data) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
+    (restartDMB c img eqD WLb L).Qd γd γf i Dn ⊢
+      Robust.SDK (bkImage.srvSnapSd γsd γf) (uint.nat (metaIdx Dn)) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  simp only [restartDMB]
+  iintro ⟨-, #Hlb⟩
+  iunfold Robust.SDK
+  iright
+  iexists metaIdx Dn
+  isplitr
+  · ipureintro; rfl
+  iintro !>
+  iunfold bkImage.srvSnapSd
+  iright
+  iexact Hlb
+
+/-- (I-B) **The born ticket is monotone** in the applied index (it does not read it): the restart walk's mode
+`SrvLent.TkMono` (`imgRestart.law`'s conclusion). -/
+theorem restartDMB_tkMono (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (γd γf : GName) :
+    ∀ (i J : Ino) (a a' : w64), uint.Z a ≤ uint.Z a' →
+      (restartDMB c img eqD WLb L).Tk γd γf i J a ⊢ (restartDMB c img eqD WLb L).Tk γd γf i J a' := by
+  intro i J a a' _
+  exact .rfl
+
+end mode
+
+section seam
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (I-B) **The restart walk's seam at the born store has a monotone ticket** (`imgRestart.law`'s
+`SrvLent.TkMono ((KS L γw γd γf).modeAt s c0)` at every server `s` and restart commit `c0`, at `KS := KSwalk … (restartDMB …)`). -/
+theorem KSwalk_restartDMB_tkMono (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
+    (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
+    (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (L : GooseLocalGS GF) (γw γd γf : GName) :
+    ∀ (s : Loc) (c0 : Nat),
+      SrvLent.TkMono ((KSwalk R W (restartDMB c img eqD WLb) Pr Qo Qs cfg γ id L γw γd γf).modeAt s c0) :=
+  fun _ _ _ _ _ _ _ => .rfl
+
+end seam
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial

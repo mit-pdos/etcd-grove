@@ -175,7 +175,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   iunfold srvLiveTkS at HTk
   icases HTk with ⟨#HdS, HLk, #Hopen⟩
   iunfold srvLiveTk at HLk
-  icases HLk with ⟨%HSp, #HSs, #HSb, #HSwb, #HSroots, HSa, HSv, ⟨%x0, HStf, %hx0⟩, #HSdinv, HSstep, HSsync⟩
+  icases HLk with ⟨%HSp, #HSs, #HSb, #HSwb, #HSroots, HSa, HSv, ⟨%x0, HStf, %hx0⟩, #HSdinv, #HSstep, HSsync⟩
   -- the store's data directory is the configuration's (the server's field, `srvLiveTkS`'s row)
   icombine Hcfdd HdS gives %HddS
   have HddS' : S.c.dd = cfg.DataDir' := by first | exact HddS.symm | exact HddS
@@ -206,7 +206,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   · iunfold Robust.dataImgG at HimgD; iexact HimgD
   imod HKD0 with HKD
   -- `srvLiveTaken`: what `applySnapshot`'s crash arm takes
-  ihave HLT : srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D $$ [HSa HSv HStl HSheld HSstep HSsync]
+  ihave HLT : srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D $$ [HSa HSv HStl HSheld HSsync]
   · iunfold srvLiveTaken
     rw [← HddS']
     isplitr
@@ -215,11 +215,16 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
     isplitl [HStl]
     · iexists x0; iframe HStl; ipureintro; exact hx0'
     iexists js, isrc; iexact HSheld
-  -- the client's certificate law at the apply protocol's lock (`srvLentIC.law`)
+  -- the client's certificate law at the apply protocol's lock (`srvLentIC.law`), as the one-update commit law
+  -- `applySnapshot` takes (backend-il lead 12's `kbCmtLaw`; integrator round 4: `kbCmtLaw_of_ic` with the store's
+  -- step law `kbStepI`)
   ihave #HIC : (∀ (π : ApplyPhys) (γB : backend.BNames) (gx : GName),
-      backend.kbIcLaw γB d.P (mvcc.api.mvccW gx)
-        (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc S.cl.IC) $$ []
+      backend.kbCmtLaw γB d.P (mvcc.api.mvccW gx)
+        (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc) $$ []
   · iintro %π %γB %gx
+    iapply backend.kbCmtLaw_of_ic _ _ _ _ _ S.cl.IC
+    isplitr
+    · iexact HSstep
     iapply (hICS γ π γB gx d.P)
   -- the image's facts (`snapRecv_imageOn`): its committed log `A'` extending `A`
   have hai0 : uint.Z ag = uint.Z γr.raft.ai0 + A.length := by

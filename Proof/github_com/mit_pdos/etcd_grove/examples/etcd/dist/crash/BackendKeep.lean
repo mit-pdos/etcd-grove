@@ -27,6 +27,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.Abs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalBootPin
 
 @[expose] public section
 
@@ -70,12 +71,27 @@ theorem metaIdxOf_encMeta {D : Data} {i : w64}
   · simp only [h0, ↓reduceIte]
     rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
 
+/-- (I-S; ledger 87151a29347) **The data store's receipt of the index `j`** at the floor's name `γf`: a persistent
+fragment of the recorded-receipt map whose name `γf`'s code carries (`rcAtF`, the second slot; the map's authority and
+its row are the born data store's, `recRowB`). -/
+def snapRecF (γf : GName) (j : w64) : IProp GF :=
+  iprop(∃ γrc : GName, ⌜etcd_dist.Skel.rcAtF γf γrc⌝ ∗ ghostMapElem γrc j DFrac.discard ())
+
+instance snapRecF_persistent (γf : GName) (j : w64) :
+    Persistent (snapRecF (GF := GF) γf j) := by
+  unfold snapRecF; infer_instance
+
+instance snapRecF_timeless (γf : GName) (j : w64) :
+    Timeless (snapRecF (GF := GF) γf j) := by
+  unfold snapRecF; infer_instance
+
 /-- **The snapshot index `j` is safe to restart from** (K-4, 2026-12-03; the server's `WalNamesK.sd`, the WAL's
-hook for its snapshot records, `walSnapDur`): its `.snap.db` is saved in the member's directory `γd` (a received
-snapshot), or the backend's durable-index floor `γf` reached `j` (the apply thread's own snapshot, made after the
-backend committed at `j`). -/
+hook for its snapshot records, `walSnapDur`): (ledger 87151a29347; I-S) the data store recorded it (`snapRecF`, its
+receipt) and its `.snap.db` is saved in the member's directory `γd` (a received snapshot), or the backend's
+durable-index floor `γf` reached `j` (the apply thread's own snapshot, made after the backend committed at `j`; a
+received snapshot at an index already released). A saved file the store never recorded carries no claim. -/
 def srvSnapSd [HeapGS HasLC.hasLC GF] (γd γf : GName) (j : w64) : IProp GF :=
-  iprop(snapSaved γd j ∨ monoNatLbOwn γf (uint.nat j))
+  iprop((snapRecF γf j ∗ snapSaved γd j) ∨ monoNatLbOwn γf (uint.nat j))
 
 /-- **The server's backend payload** (the crash mode's `KB`): the image of each data a crash can leave; the
 snapshot counter's authority, at most one past the stored index of each data (`snapRowB2`'s `c ≤ i + 1`; K-3's
@@ -449,7 +465,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       cases hm'
       rw [hsd]
       iunfold srvSnapSd at Hj
-      icases Hj with (#Hsv | #Hlbf)
+      icases Hj with (⟨-, #Hsv⟩ | #Hlbf)
       · by_cases hbi : σ.b ≤ uint.nat i
         · ileft; ipureintro; omega
         · iright
