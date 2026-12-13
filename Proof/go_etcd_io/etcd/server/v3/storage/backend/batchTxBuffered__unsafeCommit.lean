@@ -414,8 +414,16 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       -- (I-B; D67 step 1b) the commit moves the readers' committed hook keys to `S`, by the client's law, under
       -- `readTx`'s write lock and before the readers' state moves (the frame's inputs given back at `Pk`)
       ihave Ho := obsInX_gb γ P W Pk Pkh Sv st'.S (dlR P st'.dl) $$ [$Ho $HSv $Hgb]
-      ihave Hlaw := Hhkl $$ %st.C %st'.S %(dlR P st'.dl) Hhkc Ho
-      imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with ⟨Hhkc, Ho⟩
+      -- (D67 step 2) the frame: the paid commit's parts, which refute the fresh payment rights
+      ihave #Hff : iprop(□ ((ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ payIn γ (st.setHw true) false m u) ∗
+          ownToks γ.wb wbInit ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half) false -∗ False)) $$ []
+      · iintro !> ⟨⟨Ha, Hmo, Hpay⟩, Htoks, -⟩
+        iapply fresh_false_parts γ P st' (st.setHw true) _ m u n w u0 Hbg $$ [$Ha $Hmo $Hpay $Htoks]
+      ihave Hlaw := Hhkl $$ %st.C %st'.S %(dlR P st'.dl)
+        %(iprop(ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ payIn γ (st.setHw true) false m u)) Hhkc Ho [Ha Hmo Hpay] Hff
+      · iframe Ha Hmo Hpay
+      imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with
+        ⟨Hhkc, Ho, Ha, Hmo, Hpay⟩
       icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
       ihave HPr : Pr (rbData P st.S) $$ [HPr]
       · rw [← hrb]; iexact HPr
@@ -503,8 +511,12 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     -- (I-B; D67 step 1b) the commit moves the readers' committed hook keys to `S`, by the client's law, under
     -- `readTx`'s write lock and before the readers' state moves (the frame's inputs given back at `Pk`)
     ihave Ho := obsInX_gb γ P W Pk Pkh Sv st'.S (dlR P st'.dl) $$ [$Ho $HSv $Hgb]
-    ihave Hlaw := Hhkl $$ %st.C %st'.S %(dlR P st'.dl) Hhkc Ho
-    imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with ⟨Hhkc, Ho⟩
+    -- (D67 step 2) the frame: the stop, which refutes the fresh payment rights
+    ihave #Hff : iprop(□ (bStopped γ ∗ ownToks γ.wb wbInit ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half) false -∗ False)) $$ []
+    · iintro !> H
+      iapply stopped_fresh_false γ $$ H
+    ihave Hlaw := Hhkl $$ %st.C %st'.S %(dlR P st'.dl) %(bStopped γ) Hhkc Ho Hbs Hff
+    imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with ⟨Hhkc, Ho, -⟩
     icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
     ihave HPr : Pr (rbData P st.S) $$ [HPr]
     · rw [← hrb]; iexact HPr

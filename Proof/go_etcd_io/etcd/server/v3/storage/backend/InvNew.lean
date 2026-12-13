@@ -35,9 +35,7 @@ namespace backend
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.backend
 
-/-- The write-back tokens a new backend provides: the batch lock's budget bounds the read
-buffer's version plus the tokens out below `2 ^ 62` (`bgOk`; the version starts at 0). -/
-def wbInit : Nat := 2 ^ 62 - 1
+-- `wbInit` is `InvBackend`'s (D67 step 2: `hkcLaw` names it).
 
 section preds
 variable [GooseExts] [GooseSemantics] [GooseInterp]
