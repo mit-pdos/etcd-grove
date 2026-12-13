@@ -53093,3 +53093,25 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   the `ErrSnapOutOfDate` branch is unchanged. At the member `Hn` stays `True` (`modeAt`'s field) until lead 79's raise
   takes `floorNz γf`; then `RestartSeam` gains the producer (the fresh seam's live shot `walPinK`, the restart's boot
   arm).
+
+### 2026-12-13 · I-W · The member's start modes carry `Hn := floorNz γf`; the lend record names the deposit's log (WAL lead 84; codex-1 #92 "Verified 285f176eb80")
+
+- **Defect** (lead 80's open step): `RestartSeam.modeAt` sets `SrvLent.Hn := True`, so the floor raise at the lent
+  snapshot (`bornTicket_rmOpt`) has no positive-WAL witness. At a first start the live shot `walPinK γf γw u.ν.cm u.γc`
+  is at the handover's deposit `u` (`codeWFL`'s existential), while the started node's log is `γrn.walK.ν.cm`; nothing
+  ties the two names (`freshSeamW` ties only `γc`/`x` through `storeBindR`), so a pin at `u.ν.cm` alone converts no log
+  at `γrn.wal.cm` (codex-1).
+- **Change:**
+  1. `WalU.depNamesU νk` (the lend record `(auxUOf γw).2.1`'s value) gains `νk.ν.cm`: `(tk, stop, view, [ok, cm])`;
+     `storeKitU` names it (`∃ … cm`). New `WalU.depRecU γw νk` (the discarded record) and `depRecU_agree` (`ν.cm` equal).
+  2. `codeWFL` carries `walPinK γf γw νk.ν.cm νk.γc` (was `walPinF γf (γw, νk.γc)`) and `depRecU γw νk`; `memberRn`
+     (the lend's take-back at the started node) carries `depRecU γw νk`. The tie at the caller (`freshSeamW`):
+     `depRecU_agree` gives `u.ν.cm = γrn.walK.ν.cm`.
+  3. `RestartSeam` gains `Hn : IProp GF` (I-W), `modeAt` passes it, and `RestartSeam.hn.law` (as `cb.law`): `Qs ∗ Qo ⊢
+     … ∗ □ (∀ l, walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ Hn)`. The restart core takes it (`Hhnw`); the fresh path gets it
+     from `freshSeamR.law` and installs it beside `Cb` (`srvBuiltGF_with_cb`, `freshComplete`).
+  4. At the member `Hn := floorNz γf` (`KSwalk`/`seams`). `seamQo` gains `γf` and the conversion to `floorNz γf`:
+     first start from the tied live shot (`walPinNz` → `floorNz_handed`); restart constant, by the boot arm
+     (`floorNz_restart` at `WalOpenLinked`'s boot pin, carried in `codeW` → `seamBasePr` → `seamHandoff`).
+- Untrusted (defs tier, I-W). No axiom, trusted text or final statement moves (checked at the push).
+Decision: recorded (lead rules: no approval for untrusted changes).
