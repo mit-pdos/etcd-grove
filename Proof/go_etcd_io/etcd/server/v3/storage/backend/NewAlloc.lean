@@ -376,7 +376,9 @@ theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) (m cm : GoMap) 
   icases (rbAt_half_split _ m ∅ (rv0 D).2).1 $$ Hrbw with ⟨Hrb, HrbB⟩
   icases (typedPointsto_half_split _ cm 1).1 $$ Hcm with ⟨Hcm, HcmB⟩
   icases (typedPointsto_half_split _ rtx 1).1 $$ Hrtx with ⟨Hrtx, HrtxB⟩
-  isplitr [HrbB HcmB HrtxB HlB]
+  icases gv_quarters γ.hkc _ $$ Hhkc with ⟨Hhkc, HhkcB⟩
+  ihave %Hhk := fkRd_hkRdV γ P (rv0 D) $$ Hfk
+  isplitr [HrbB HcmB HrtxB HlB HhkcB]
   rotate_left
   · unfold rtPhB
     iexists m, ∅, cm
@@ -385,7 +387,7 @@ theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) (m cm : GoMap) 
     iframe; iframe #
     ipureintro
     exact ⟨fun id x es h => by simp [rv0, rb0] at h, fun id es h => by simp [rv0, rb0] at h,
-      fun i es h => by simp [rv0, rb0] at h⟩
+      fun i es h => by simp [rv0, rb0] at h, Hhk⟩
   unfold rtRes rtResAt rtRest rtCore rtIntv wgOpen clnPart
   iexists ⟨rtx, wg, γw, γo, γt, 0, false, true, true⟩, rv0 D, H0 D, vData P (rv0 D), m, ∅, cm
   iframe Hrb

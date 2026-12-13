@@ -169,7 +169,8 @@ structure BNames where
   keys' values at the open (`okOpen`) -/
   okv : GName
   /-- (I-B; D67 step 1b, ledger f03f6432e96) `ghostVar` of the **committed data's hook keys** (`hkData P C`, `C`
-  the readers' committed data): half `readTx.mu`'s (inside `clnPart`, split among the readers, as `rbr`), half the
+  the readers' committed data): a quarter split among readers (`clnPart`), a quarter in the batch lock
+  (`rtPhB`), and half the
   client's (`hkcOwn`), which a commit moves through the client's law (`hkcLaw`) -/
   hkc : GName
 
@@ -522,7 +523,7 @@ def hkOwn (γ : BNames) (d : GMap (GoString × GoString) GoString) : IProp GF :=
   ghostVar γ.hkd (1 : Qp).half d
 
 /-- (I-B; D67 step 1b) **The client's half of the committed data's hook keys**: readers holding `readTx`'s read lock
-see committed data whose hook keys are `d` (`rtHeld_hkc`). Its other half is `readTx.mu`'s (`clnPart`); a commit
+see committed data whose hook keys are `d` (`rtHeld_hkc`). The other half is split between `clnPart` and `rtPhB`. A commit
 moves both through the client's law (`hkcLaw`). -/
 def hkcOwn (γ : BNames) (d : GMap (GoString × GoString) GoString) : IProp GF :=
   ghostVar γ.hkc (1 : Qp).half d
@@ -1378,7 +1379,7 @@ R5a); and (A1 of `auth-schema-srv`, 2026-11-17) its share of the tracked buckets
 (`rbrHalves`); and (I-B, D67 step 1b) its share of the committed data's hook keys (`γ.hkc`, `hkcOwn`). -/
 def clnPart (γ : BNames) (P : BParams) (q : Qp) (rd : RdSt) (rv : RView) : IProp GF :=
   iprop(ghostVar γ.cln q.half rd.cln ∗ ⌜rd.cln = true → rbClean P rv.2⌝ ∗ rbrHalves γ P q rv ∗
-    ghostVar γ.hkc q.half (hkData P rv.1))
+    ghostVar γ.hkc q.half.half (hkData P rv.1))
 
 instance clnPart_timeless (γ : BNames) (P : BParams) (q : Qp) (rd : RdSt) (rv : RView) :
     Timeless (clnPart (GF := GF) γ P q rd rv) := by
@@ -1437,13 +1438,15 @@ def rtRes (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) : IProp GF :=
 the readers' state `rv` and the interval's bbolt transaction `rtx`: half of the read buffer, of the buckets map's
 and of the transaction's fields (`readTx.mu`'s resource holds the other halves, `rtResAt`), a quarter of the
 interval's transaction (`readTx.mu` ½, the `WaitGroup`'s pool and receipts ¼: `wgBody`) and the interval's
-invariant. A write-locker of `readTx` (only the batch lock's holder: the commit, `Unlock`'s write-back) joins it in. -/
+invariant. I-B, D67 step 3a. Its quarter of the committed hook keys agrees with a client's half, and
+`hkRdV` ties the buffered lookup to those keys. A write-locker of `readTx` (only the batch lock's holder: the commit, `Unlock`'s write-back) joins it in. -/
 def rtPhB (γ : BNames) (P : BParams) (rt : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap),
     rbAt (rbufOf (baseOf rt)) (DFrac.own (1 : Qp).half) m Pb rv.2 ∗
     rbktOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} cm ∗ rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} rtx ∗
     txLive rtx γ.db (1 : Qp).half.half (bbolt.TxView.ro rv.1) ∗ □ intvInv γ P rtx cm rv.1 ∗
-    ⌜bksOk Pb rv.2.bks ∧ rv.2.Wf ∧ idsOk P rv.2.bks⌝)
+    ghostVar γ.hkc (1 : Qp).half.half (hkData P rv.1) ∗
+    ⌜bksOk Pb rv.2.bks ∧ rv.2.Wf ∧ idsOk P rv.2.bks ∧ hkRdV P rv⌝)
 
 /-- (I-B; D67 step 1c, ledger 1df751cf45e) **The batch lock's holder's view of the shared read transaction**, read
 without `RLock` (Go's `UnsafeConsistentIndex` from the post-lock hook: `readTx.UnsafeRange.specBL`): the batch

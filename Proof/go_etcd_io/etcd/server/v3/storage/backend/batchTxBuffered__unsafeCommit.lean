@@ -230,8 +230,8 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   ihave HphB : rtPhB γ P rt rtxB (st.C, st.R) $$ [HphB]
   · rw [show st.C = st'.C by rw [hC, setHw_C], show st.R = st'.R by rw [hR, setHw_R]]
     iexact HphB
-  icases rtRes_cm_join γ P rt st.C st.R rtx rtxB cm wg mR PbR $$ [$Hrtx $Hcm $HRB $Hrb $HphB]
-    with ⟨Hrtx, Hcm, HRB, Hrb⟩
+  icases rtRes_cm_join γ P rt st.C st.R rtx rtxB cm wg mR PbR $$ [$Hrtx $Hcm $HRB $Hrb $Hhkc $HphB]
+    with ⟨Hrtx, Hcm, HRB, Hrb, Hhkc⟩
   ihave HRB : ownRB (rbufOf (baseOf rt)) st'.R $$ [HRB]
   · rw [hR, setHw_R]
     iexact HRB
