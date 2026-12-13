@@ -612,7 +612,7 @@ def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop
       ⌜(c.dd, jd) ∈ R ∧ (om = none → os = none) ∧ ((d.db ≠ none ∨ d.snaps ≠ ∅) → os ≠ none) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
-        probeAgree P jd hd om os⌝ ∗
+        probeAgree P jd hd om os K⌝ ∗
       Robust.dataPin γR R ∗ Robust.dataPin γM M ∗
       lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os (probeAt P true) (linkAt K true)) iprop(emp) ∗

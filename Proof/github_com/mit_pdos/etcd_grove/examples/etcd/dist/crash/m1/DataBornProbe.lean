@@ -371,7 +371,8 @@ theorem restCB_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data → 
   icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   icases lvlRow_probeLendN L jd hd go!"member" om $$ Hl0 with ⟨Hl0, Hh, Ht⟩
   have hagree : probeAgree (some (false, hd, (1 : Qp).half, jd, om.isSome)) jd hd om os := by
-    intro x hx; cases hx; exact ⟨fun _ => ⟨rfl, rfl, rfl⟩, fun h => by cases h⟩
+    refine ⟨fun x hx => ?_, fun h => (by cases h), rfl⟩
+    cases hx; exact ⟨fun _ => ⟨rfl, rfl, rfl⟩, fun h => by cases h⟩
   rcases os with _ | s
   · icases dataRootCBw_lendN c L R $$ Hroot with ⟨Hq, Hroot, %hR⟩
     iexists R, jd, hd, om.isSome, (1 : Qp).half
@@ -401,7 +402,8 @@ theorem restCB_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data → 
     isplitr
     · ipureintro
       refine ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ?_⟩
-      intro x hx; cases hx; exact ⟨fun _ => ⟨rfl, rfl, rfl⟩, fun h => by cases h⟩
+      refine ⟨fun x hx => ?_, fun h => (by cases h), rfl⟩
+      cases hx; exact ⟨fun _ => ⟨rfl, rfl, rfl⟩, fun h => by cases h⟩
     iframe HpR HpM
     isplitl [Hl0]
     · iapply lvlRow_w L jd hd go!"member" om true (probeAt (some (false, hd, q, jd, om.isSome)) false) rfl $$ Hl0
@@ -429,7 +431,7 @@ theorem restCB_probeFocusD (c : DataNU) (eqD : backend.Data → backend.Data →
   iintro H
   iunfold restCB at H
   icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
-  obtain ⟨hhd, hjd, hb⟩ := (hf.2.2.2.2 _ rfl).1 rfl
+  obtain ⟨hhd, hjd, hb⟩ := (hf.2.2.2.2.1 _ rfl).1 rfl
   subst hhd hjd hb
   ihave Hl0 := lvlRow_w L jd hd go!"member" om (probeAt (some (false, hd, q, jd, om.isSome)) false) true rfl $$ Hl0
   icases lvlRow_probeFocusN L jd hd go!"member" om (by decide) $$ Hl0 with ⟨Hh, Hk⟩
@@ -442,7 +444,8 @@ theorem restCB_probeFocusD (c : DataNU) (eqD : backend.Data → backend.Data →
   isplitr
   · ipureintro
     refine ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ?_⟩
-    intro x hx; cases hx; exact ⟨fun _ => ⟨rfl, rfl, rfl⟩, fun h => by cases h⟩
+    refine ⟨fun x hx => ?_, fun h => (by cases h), rfl⟩
+    cases hx; exact ⟨fun _ => ⟨rfl, rfl, rfl⟩, fun h => by cases h⟩
   iframe HpR HpM Hos Hroot
   isplitl [Hl0]
   · iapply lvlRow_w L jd h' go!"member" om true (probeAt (some (false, h', q, jd, om.isSome)) false) rfl $$ Hl0
@@ -466,7 +469,7 @@ theorem restCB_probeCloseD (c : DataNU) (eqD : backend.Data → backend.Data →
   icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   ihave %eR := dataPin_agreeB γR R R' $$ HpR HpR'
   subst eR
-  obtain ⟨hhd, hjd, hb⟩ := (hf.2.2.2.2 _ rfl).1 rfl
+  obtain ⟨hhd, hjd, hb⟩ := (hf.2.2.2.2.1 _ rfl).1 rfl
   subst hhd hjd hb
   ihave Hl0 := lvlRow_w L jd hd go!"member" om (probeAt (some (false, hd, q, jd, om.isSome)) false) true rfl $$ Hl0
   ihave Hl1 := orowLvl_w L om os go!"snap" (probeAt (some (false, hd, q, jd, om.isSome)) true)
@@ -570,7 +573,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
     isplitr
     · ipureintro
       refine ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ?_⟩
-      intro x hx; cases hx; exact ⟨(fun h => by simp at h), fun _ => ⟨rfl, rfl⟩⟩
+      refine ⟨fun x hx => ?_, fun h => (by cases h), rfl⟩; cases hx; exact ⟨(fun h => by simp at h), fun _ => ⟨rfl, rfl⟩⟩
     iframe HpR HpM Hos Hroot
     isplitl [Hl0]
     · iapply lvlRow_w L jd hd go!"member" (some (jm, hm)) (probeAt none false)
@@ -592,7 +595,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
     isplitr
     · ipureintro
       refine ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, ?_⟩
-      intro x hx; cases hx; exact ⟨(fun h => by simp at h), fun _ => ⟨rfl, rfl⟩⟩
+      refine ⟨fun x hx => ?_, fun h => (by cases h), rfl⟩; cases hx; exact ⟨(fun h => by simp at h), fun _ => ⟨rfl, rfl⟩⟩
     iframe HpR HpM
     isplitl [Hl0]
     · iapply lvlRow_w L jd hd go!"member" (some (jm, hm)) (probeAt none false)
@@ -620,7 +623,7 @@ theorem restCB_probeFocusM (c : DataNU) (eqD : backend.Data → backend.Data →
   iintro H
   iunfold restCB at H
   icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
-  obtain ⟨hom, hb⟩ := (hf.2.2.2.2 _ rfl).2 rfl
+  obtain ⟨hom, hb⟩ := (hf.2.2.2.2.1 _ rfl).2 rfl
   simp only at hom hb
   subst hom hb
   isimp only [orow_some] at Hl1
@@ -636,7 +639,7 @@ theorem restCB_probeFocusM (c : DataNU) (eqD : backend.Data → backend.Data →
   isplitr
   · ipureintro
     refine ⟨hf.1, (fun hn => by cases hn), hf.2.2.1, hf.2.2.2.1, ?_⟩
-    intro x hx; cases hx; exact ⟨(fun h => by simp at h), fun _ => ⟨rfl, rfl⟩⟩
+    refine ⟨fun x hx => ?_, fun h => (by cases h), rfl⟩; cases hx; exact ⟨(fun h => by simp at h), fun _ => ⟨rfl, rfl⟩⟩
   iframe HpR HpM Hos Hroot
   isplitl [Hl0]
   · iapply lvlRow_w L jd hd go!"member" (some (J, h')) (probeAt (some (true, h, q, J, os.isSome)) false)
@@ -661,7 +664,7 @@ theorem restCB_probeCloseM (c : DataNU) (eqD : backend.Data → backend.Data →
   icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   ihave %eR := dataPin_agreeB γR R R' $$ HpR HpR'
   subst eR
-  obtain ⟨hom, hb⟩ := (hf.2.2.2.2 _ rfl).2 rfl
+  obtain ⟨hom, hb⟩ := (hf.2.2.2.2.1 _ rfl).2 rfl
   simp only at hom hb
   subst hom hb
   isimp only [orow_some] at Hl1

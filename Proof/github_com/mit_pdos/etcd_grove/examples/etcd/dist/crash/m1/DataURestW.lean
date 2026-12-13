@@ -463,19 +463,6 @@ fraction `q` lent). -/
   | some x => x.1 == m
   | none => false
 
-/-- (I-F; Data/K1 lead 19) **The probe window agrees with the spine**: the probed level (`x.1`) is the directory
-`x.2.2.2.1` with the claim `x.2.1`, its child present exactly when `x.2.2.2.2` (so code knows the level's names), and a
-probed member directory exists. -/
-def probeAgree (P : Option ProbeW) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) : Prop :=
-  ∀ x, P = some x → (x.1 = false → hd = x.2.1 ∧ jd = x.2.2.2.1 ∧ om.isSome = x.2.2.2.2) ∧
-    (x.1 = true → om = some (x.2.2.2.1, x.2.1) ∧ os.isSome = x.2.2.2.2)
-
-/-- (I-F; Data/K1 lead 19) The call-permission fraction the probe window `P` lent. -/
-@[reducible] def probeQ (P : Option ProbeW) : Option Qp :=
-  match P with
-  | some x => some x.2.2.1
-  | none => none
-
 /-- (I-F; Data/K1 lead 24, ledger "the mkdir window") **A link window's value**: the level whose child's link
 `TouchDirAll` is making (`false`: the data directory's `member`, `true`: the member directory's `snap`). The link
 claim's history is not in it: code's half of the claim agrees with the level's. -/
@@ -487,6 +474,25 @@ abbrev LinkW : Type := Bool
   | some x => x == m
   | none => false
 
+/-- (I-F; Data/K1 lead 19) **The probe window agrees with the spine**: the probed level (`x.1`) is the directory
+`x.2.2.2.1` with the claim `x.2.1`, its child present exactly when `x.2.2.2.2` (so code knows the level's names), and a
+probed member directory exists. (Data/K1 lead 25, ledger "the mkdir window", addendum 2) **The link window agrees with
+the spine**: while the member link is pending (`linkAt K false`) there is no snapshot directory (a crash may take the
+member directory away, which is sound only with no backend and no image below it, `hne`), and the snapshot link is
+never pending at rest (`linkAt K true = false`: the snapshot directory's row holds its durable spine, so a pending
+`snap` link has no place in it; `bootstrapSnapshot`'s window decides its own shape). -/
+def probeAgree (P : Option ProbeW) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH))
+    (K : Option LinkW := none) : Prop :=
+  (∀ x, P = some x → (x.1 = false → hd = x.2.1 ∧ jd = x.2.2.2.1 ∧ om.isSome = x.2.2.2.2) ∧
+    (x.1 = true → om = some (x.2.2.2.1, x.2.1) ∧ os.isSome = x.2.2.2.2)) ∧
+  (linkAt K false = true → os = none) ∧ linkAt K true = false
+
+/-- (I-F; Data/K1 lead 19) The call-permission fraction the probe window `P` lent. -/
+@[reducible] def probeQ (P : Option ProbeW) : Option Qp :=
+  match P with
+  | some x => some x.2.2.1
+  | none => none
+
 /-- (I-F; Data/K1 lead 24) The data root's call-permission fraction lent: whole in a link window (`TouchDirAll`'s
 `mkdir` takes it), else the probe window's. -/
 @[reducible] def winQ (P : Option ProbeW) (K : Option LinkW) : Option Qp :=
@@ -497,7 +503,7 @@ abbrev LinkW : Type := Bool
 @[simp] theorem probeAt_none (m : Bool) : probeAt none m = false := rfl
 
 theorem probeAgree_none (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) : probeAgree none jd hd om os :=
-  fun _ h => by cases h
+  ⟨fun _ h => (by cases h), fun h => (by cases h), rfl⟩
 
 /-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338, 42423a0f48c) **The data
 directory in generation `L`, at the image row's boot-window guard `o`, the removal window's guard `W` (on the snapshot
@@ -519,7 +525,7 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       ⌜(c.dd, jd) ∈ R ∧ (om = none → os = none) ∧ ((d.db ≠ none ∨ d.snaps ≠ ∅) → os ≠ none) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
-        probeAgree P jd hd om os⌝ ∗
+        probeAgree P jd hd om os K⌝ ∗
       lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os (probeAt P true) (linkAt K true)) iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
