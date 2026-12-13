@@ -68,9 +68,9 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [BornPh.run, dataBodyB] at Hb
-  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #H1, #H2, #H3,
+  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
     Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
-  have hr : r.2.2.2 = γc := by rw [hf.2.2.2.2.2.2]
+  have hr : r.2.2.2 = γc := by rw [hf.2.2.2.2]
   rw [hr]
   ihave Hfr := floorCeilB_mono γf γc u (max u a) (Nat.le_max_left u a) $$ Hfr
   imod floorCeilB_raise γf γc (max u a) a (Nat.le_max_right u a) $$ Hfr Hlb with ⟨Hfr, #Hf⟩
@@ -92,7 +92,7 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   isplitr
   · ipureintro; exact ⟨hpr.1, hpr.2.1, fun j h => by cases h⟩
   iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
-  iframe HpR H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
+  iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
   ipureintro; exact hf
 
 /-- (I-S, I-B; ledger "the running backend's pin in the view", data-r5 lead 8) **The store side of `SrvLent.rmOpt` at

@@ -90,6 +90,8 @@ theorem apply.applierV3backend.LeaseCheckpoint.wp_proof
     wp_auto
     rw [Hli]
     wp_auto
+    -- D67 3b: boundary (the chain's contract at the default) until the chain carries the read
+    ihave Hcs := srvApi.csContractA_lend _ _ _ _ _ (backend.rtHeldBL B.γB B.P B.be) $$ Hcs
     wp_apply HCk $$ [$Hcs $HRW $Hwt $Hrt $Htie] as %err ⟨HPP, Hrt, Htie, -, #HeI⟩
     · ipureintro; exact Hlen1.2 cm (by simp)
     cases err with

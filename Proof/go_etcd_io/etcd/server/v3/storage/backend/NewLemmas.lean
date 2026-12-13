@@ -229,11 +229,11 @@ theorem rtIntv_frac (γ : BNames) (P : BParams) (rd : RdSt) (cm : GoMap) (D : Da
 theorem clnPart_frac (γ : BNames) (P : BParams) (rd : RdSt) (rv : RView) (q1 q2 : Qp) :
     clnPart (GF := GF) γ P (q1 + q2) rd rv ⊣⊢ clnPart γ P q1 rd rv ∗ clnPart γ P q2 rd rv := by
   unfold clnPart
-  rw [Qp_half_add]
+  rw [Qp_half_add, Qp_half_add]
   constructor
   · iintro ⟨Hc, %Hp, Hr, Hk⟩
     icases ghostVar_split γ.cln _ q1.half q2.half $$ Hc with ⟨Hc1, Hc2⟩
-    icases ghostVar_split γ.hkc _ q1.half q2.half $$ Hk with ⟨Hk1, Hk2⟩
+    icases ghostVar_split γ.hkc _ q1.half.half q2.half.half $$ Hk with ⟨Hk1, Hk2⟩
     icases (rbrHalves_frac γ P rv q1 q2).1 $$ Hr with ⟨Hr1, Hr2⟩
     isplitl [Hc1 Hr1 Hk1]
     · iframe; ipureintro; exact Hp

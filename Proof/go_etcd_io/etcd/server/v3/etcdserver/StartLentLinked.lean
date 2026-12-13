@@ -49,35 +49,68 @@ theorem EtcdServer.wp_applyAllBatchL [ExtSemantics clockExt] [ClockSemOk] [HasEx
 
 /-- **`applySnapshot`'s crash arm**, linked: `applySnapshot.wp_proof_snapCrash` at `Link.lean`'s callees
 (`wp_applySnapshot`'s, mvcc's open and restore at the mode). -/
+theorem EtcdServer.wp_applySnapshotSnapLink [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (hLink : ∀ γr k0 lw, SnapLink γr lw (links γr k0 lw)) :
+    ∀ L : SrvLent GF, EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links :=
+  EtcdServer.applySnapshot.wp_proof_snapCrash links hLink wp_IsEmptySnap EtcdServer.wp_Logger zap.Logger.wp_Info EtcdServer.wp_loadLeaseClaim EtcdServer.wp_leaseDemote backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange zap.wp_Uint64 raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm storage.wp_OpenSnapshotBackend storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket consistentIndex.wp_SetBackend lease.lessor.wp_Recover (EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link consistentIndex.wp_ConsistentApplyingIndex consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex) backend.backend.wp_SetTxPostLockInsideApplyHook consistentIndex.wp_ConsistentIndex schema.wp_NewAlarmBackend v3alarm.AlarmStore.wp_Recover schema.wp_NewAuthBackend schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackend backend.backend.wp_Close membership.RaftCluster.wp_Recover rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID membership.RaftCluster.wp_MembersMem EtcdServer.wp_NewUberApplier lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot v3alarm.AlarmStore.wp_Get auth.authStore.wp_Recover traceutil.wp_TODO mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds mvcc.api.mvccApi_backendRestM_open_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+
+/-- I-L. Plain server instance of the crash snapshot walk. -/
 theorem EtcdServer.wp_applySnapshotSnapL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     ∀ L : SrvLent GF, EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) :=
-  EtcdServer.applySnapshot.wp_proof_snapCrash wp_IsEmptySnap EtcdServer.wp_Logger zap.Logger.wp_Info EtcdServer.wp_loadLeaseClaim EtcdServer.wp_leaseDemote backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange zap.wp_Uint64 raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm storage.wp_OpenSnapshotBackend storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket consistentIndex.wp_SetBackend lease.lessor.wp_Recover EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook consistentIndex.wp_ConsistentIndex schema.wp_NewAlarmBackend v3alarm.AlarmStore.wp_Recover schema.wp_NewAuthBackend schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackend backend.backend.wp_Close membership.RaftCluster.wp_Recover rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID membership.RaftCluster.wp_MembersMem EtcdServer.wp_NewUberApplier lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot v3alarm.AlarmStore.wp_Get auth.authStore.wp_Recover traceutil.wp_TODO mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds mvcc.api.mvccApi_backendRestM_open_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+  EtcdServer.wp_applySnapshotSnapLink (fun γr _ lw => srvLink γr.raft.raft lw)
+    (fun γr _ lw => snapLink_srvLink γr lw)
 
 /-- **`applyAll`'s snapshot arm at a lent first start**, linked: `applyAll.wp_proofSnapCrash` over the mode's tie, at
-`Link.lean`'s callees (`wp_applyAll`'s) and `wp_applySnapshotSnapL`. -/
+`Link.lean`'s callees (`wp_applyAll`'s) and `wp_applySnapshotSnapLink`. -/
+theorem EtcdServer.wp_applyAllSnapLink [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (hLink : ∀ γr k0 lw, SnapLink γr lw (links γr k0 lw))
+    (L : SrvLent GF) (hLA : L.memOkS) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links :=
+  EtcdServer.applyAll.wp_proofSnapCrash links L hLA (EtcdServer.wp_applySnapshotSnapLink links hLink L) EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec EtcdServer.wp_createMergedSnapshotMessage) EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
+
+/-- I-L. Plain specialization of the crash snapshot job. -/
 theorem EtcdServer.wp_applyAllSnapL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (L : SrvLent GF) (hLA : L.memOkS) :
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) :=
-  EtcdServer.applyAll.wp_proofSnapCrash L hLA (EtcdServer.wp_applySnapshotSnapL L) EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec EtcdServer.wp_createMergedSnapshotMessage) EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
+  EtcdServer.wp_applyAllSnapLink (fun γr _ lw => srvLink γr.raft.raft lw)
+    (fun γr _ lw => snapLink_srvLink γr lw) L hLA
 
-/-- **`run` at a lent first start**, linked: `run.wp_proofG (some L) srvStopLeft` with the stop's cleanup at the crash
-mode (`stop_cleanup_crash`) and the apply loop's specs at the mode as hypotheses. -/
-theorem EtcdServer.wp_runL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (L : SrvLent GF)
-    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L))
-    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L)) :
-    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft :=
-  EtcdServer.run.wp_proofG (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
+/-- I-L. Link the run loop at the installed protocol. The three callees
+that touch the apply invariant all use the very same selector. -/
+theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
+    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links)
+    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
+  EtcdServer.run.wp_proofLink links (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
     (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
       backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
       mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
-      srvTermPos_of_cluster_holds auth.authStore.wp_Close L)
+      srvTermPos_of_cluster_holds auth.authStore.wp_Close links L)
     hAB hAS EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
     schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
     notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
     EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
     schedule.Scheduler.wp_Schedule
+
+/-- I-L. The ordinary batch is the only missing job once the selected
+link implements snapshot swap, restore and the new backend's hooks. -/
+theorem EtcdServer.wp_runL_of_batch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (hLink : ∀ γr k0 lw, SnapLink γr lw (links γr k0 lw))
+    (L : SrvLent GF) (hLA : L.memOkS)
+    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
+  EtcdServer.wp_runL_of_jobs links L hAB (EtcdServer.wp_applyAllSnapLink links hLink L hLA)
+
+/-- I-L. Plain-link instance of the linked run proof. -/
+theorem EtcdServer.wp_runL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (L : SrvLent GF)
+    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L))
+    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L)) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft :=
+  EtcdServer.wp_runL_of_jobs (fun γr _ lw => srvLink γr.raft.raft lw) L
+    hAB hAS
 
 /-- I-L. The apply loop and its caller use the same link for every server and boot prefix. -/
 theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
@@ -118,7 +151,8 @@ theorem EtcdServer.wp_StartL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     ∀ L : SrvLent GF, L.startOk →
       EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft := fun L ⟨hmono, hrm, hLA⟩ =>
   EtcdServer.wp_StartL_of_run (fun γr _ lw => srvLink γr.raft.raft lw) L
-    (EtcdServer.wp_runL L (EtcdServer.wp_applyAllBatchL L hmono hrm) (EtcdServer.wp_applyAllSnapL L hLA))
+    (EtcdServer.wp_runL_of_batch (fun γr _ lw => srvLink γr.raft.raft lw)
+      (fun γr _ lw => snapLink_srvLink γr lw) L hLA (EtcdServer.wp_applyAllBatchL L hmono hrm))
 
 end linked
 

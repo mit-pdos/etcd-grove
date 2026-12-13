@@ -108,7 +108,7 @@ theorem osNames_halvesB (L : GooseLocalGS GF) (j : Ino) (N : NameSet) (h : Names
 theorem dbRowP_cur (c : DataNU) (o : Prop) (L : GooseLocalGS GF) (hs : NamesH) (d : DA) :
     dbRowP c o L hs d ⊢ dbRowP c o L hs d ∗
       ⌜(hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)) ∧
-        (d.db = none → hs.cur !! go!"db" = none)⌝ := by
+        (d.db = none ↔ hs.cur !! go!"db" = none)⌝ := by
   iintro H
   iunfold dbRowP at H
   iunfold dbRowP
@@ -118,14 +118,14 @@ theorem dbRowP_cur (c : DataNU) (o : Prop) (L : GooseLocalGS GF) (hs : NamesH) (
     icases H with %h
     isimp only [orow_none]
     isplitr; · ipureintro; exact h
-    ipureintro; exact ⟨.inl h, fun _ => h⟩
+    ipureintro; exact ⟨.inl h, ⟨fun _ => h, fun _ => trivial⟩⟩
   | some D =>
     isimp only [hdb, orow_some] at H
     icases H with ⟨%i, %hi, Hf, Hc⟩
     isimp only [orow_some]
     isplitl [Hf Hc]
     · iexists i; iframe Hf Hc; ipureintro; exact hi
-    ipureintro; exact ⟨.inr ⟨i, hi⟩, fun h => by cases h⟩
+    ipureintro; exact ⟨.inr ⟨i, hi⟩, by simp [hi]⟩
 
 /-- **No snapshot directory is refuted by a call permission of code's**: without it the data root's whole call
 permission is the store's. -/
@@ -183,7 +183,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
     restCB c eqD o (bornWin none n) Rm L γR γM d ∗ Robust.dataPin γR R' ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R' c.dd) q ⊢
       ∃ (js : Ino) (hs : NamesH), ⌜(hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)) ∧
-          callKey R' (config.snapDirOf c.dd) = callKey R' c.dd⌝ ∗
+          callKey R' (config.snapDirOf c.dd) = callKey R' c.dd ∧ (hs.cur !! go!"db" = none ↔ d.db = none)⌝ ∗
         osPathS (L := Robust.atCtxD L) R' (config.snapDirOf c.dd) DFrac.discard js ∗
         osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R' c.dd) q ∗
@@ -214,7 +214,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   ihave #HpJ := snapPathOfRootU R c.dd jd s.1 hR hrd hcl $$ Hsp
   have hck := callKey_snapDirOfU R c.dd jd hR hrd hcl
   iexists s.1, s.2
-  isplitr; · ipureintro; exact ⟨hcur.1, hck⟩
+  isplitr; · ipureintro; exact ⟨hcur.1, hck, hcur.2.symm⟩
   iframe HpJ Hc1 Hq
   iunfold restCB
   isplitr; · ipureintro; exact hpr
@@ -377,7 +377,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   imodintro
   iexists js, hs
   iframe HpJ Hc1 Hq Hv
-  isplitr; · ipureintro; exact hf
+  isplitr; · ipureintro; exact ⟨hf.1, hf.2.1⟩
   iunfold dataRepB
   iexists d
   iframe Hd Hl1 Hl2 Hpv Hrow

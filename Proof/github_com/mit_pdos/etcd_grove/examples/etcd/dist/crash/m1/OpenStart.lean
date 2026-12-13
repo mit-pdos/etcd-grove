@@ -124,8 +124,10 @@ theorem openStart_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys)
       inv applyN (consInv (GF := GF) γA TRow.triv Lk) -∗ token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
       dghostVar π0.ck (DFrac.own 1) (claimOfP P D) -∗ W -∗ (∀ γB : BNames, Ir γB) -∗ (∀ γB : BNames, Q γB π0.m0.1) -∗
       gatePinPend δ -∗
-      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
-        W ∗ openSeedPk cl γA π0 P (openStartIr Ir δ γb) Q γB ∗ openStartK cl γA π0 P D Ir Q δ γb γB) := by
+      -- (D67 step 2c) with the client's half of the committed hook keys in and its law out (`snap_create`'s)
+      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ hkcOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
+        W ∗ openSeedPk cl γA π0 P (openStartIr Ir δ γb) Q γB ∗ openStartK cl γA π0 P D Ir Q δ γb γB ∗
+        hkcLaw γB P W (openSeedPk cl γA π0 P (openStartIr Ir δ γb) Q γB)) := by
   iintro #HmS #Hpr #Hinv Hpd Hmt Hck HW HIr HQ Hpend HL %γB Hin
   imod gatePinPend_set δ γb γB $$ Hpend with #Hpin
   ispecialize HIr $$ %γB
@@ -133,9 +135,9 @@ theorem openStart_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys)
   · iintro %_; iframe HIr Hpin
   imod (snap_create (Rw := TRow.triv) cl γA π0 P D W hm hr hP (Lk := Lk)
     (Ir := fun _ => iprop(Ir γB ∗ gatePin δ γB γb)) (Q := Q))
-    $$ HmS Hpr Hinv Hpd Hmt Hck HW HIr' HQ HL %γB Hin with ⟨HW, HPk, HK⟩
+    $$ HmS Hpr Hinv Hpd Hmt Hck HW HIr' HQ HL %γB Hin with ⟨HW, HPk, HK, Hhl⟩
   imodintro
-  iframe HW HPk
+  iframe HW HPk Hhl
   iunfold openStartK
   iframe Hpin
   iunfold snapOpenK at HK
@@ -168,8 +170,10 @@ theorem wp_openStart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
       □ (∀ γB : BNames, liveStageR c γb γB P W (openSeedPk c.cl γA π0 P (openStartIr Ir δ γb) Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)) -∗
       writeGate γb D -∗
       srvRLogLb (GF := GF) γr.raft [] -∗ monoNatAuthOwn π0.ls (1 : Qp).half 0 -∗ srvLockQ π0.q π0.m0.1 -∗
-      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
-        W ∗ openSeedPk c.cl γA π0 P (openStartIr Ir δ γb) Q γB ∗ (K γB ∗ gatePin δ γB γb)) -∗
+      -- (D67 step 2c) with the client's half of the committed hook keys in and its law out
+      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ hkcOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
+        W ∗ openSeedPk c.cl γA π0 P (openStartIr Ir δ γb) Q γB ∗ (K γB ∗ gatePin δ γB γb) ∗
+        hkcLaw γB P W (openSeedPk c.cl γA π0 P (openStartIr Ir δ γb) Q γB)) -∗
       WP (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h)) {{ v,
         ∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
           ⌜v = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)⌝ ∗

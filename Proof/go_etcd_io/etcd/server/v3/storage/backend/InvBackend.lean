@@ -169,9 +169,14 @@ structure BNames where
   keys' values at the open (`okOpen`) -/
   okv : GName
   /-- (I-B; D67 step 1b, ledger f03f6432e96) `ghostVar` of the **committed data's hook keys** (`hkData P C`, `C`
-  the readers' committed data): half `readTx.mu`'s (inside `clnPart`, split among the readers, as `rbr`), half the
+  the readers' committed data): a quarter split among readers (`clnPart`), a quarter in the batch lock
+  (`rtPhB`), and half the
   client's (`hkcOwn`), which a commit moves through the client's law (`hkcLaw`) -/
   hkc : GName
+
+/-- The write-back tokens a new backend provides: the batch lock's budget bounds the read
+buffer's version plus the tokens out below `2 ^ 62` (`bgOk`; the version starts at 0). -/
+def wbInit : Nat := 2 ^ 62 - 1
 
 section phys
 variable [GooseExts]
@@ -518,7 +523,7 @@ def hkOwn (γ : BNames) (d : GMap (GoString × GoString) GoString) : IProp GF :=
   ghostVar γ.hkd (1 : Qp).half d
 
 /-- (I-B; D67 step 1b) **The client's half of the committed data's hook keys**: readers holding `readTx`'s read lock
-see committed data whose hook keys are `d` (`rtHeld_hkc`). Its other half is `readTx.mu`'s (`clnPart`); a commit
+see committed data whose hook keys are `d` (`rtHeld_hkc`). The other half is split between `clnPart` and `rtPhB`. A commit
 moves both through the client's law (`hkcLaw`). -/
 def hkcOwn (γ : BNames) (d : GMap (GoString × GoString) GoString) : IProp GF :=
   ghostVar γ.hkc (1 : Qp).half d
@@ -1374,7 +1379,7 @@ R5a); and (A1 of `auth-schema-srv`, 2026-11-17) its share of the tracked buckets
 (`rbrHalves`); and (I-B, D67 step 1b) its share of the committed data's hook keys (`γ.hkc`, `hkcOwn`). -/
 def clnPart (γ : BNames) (P : BParams) (q : Qp) (rd : RdSt) (rv : RView) : IProp GF :=
   iprop(ghostVar γ.cln q.half rd.cln ∗ ⌜rd.cln = true → rbClean P rv.2⌝ ∗ rbrHalves γ P q rv ∗
-    ghostVar γ.hkc q.half (hkData P rv.1))
+    ghostVar γ.hkc q.half.half (hkData P rv.1))
 
 instance clnPart_timeless (γ : BNames) (P : BParams) (q : Qp) (rd : RdSt) (rv : RView) :
     Timeless (clnPart (GF := GF) γ P q rd rv) := by
@@ -1433,13 +1438,15 @@ def rtRes (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) : IProp GF :=
 the readers' state `rv` and the interval's bbolt transaction `rtx`: half of the read buffer, of the buckets map's
 and of the transaction's fields (`readTx.mu`'s resource holds the other halves, `rtResAt`), a quarter of the
 interval's transaction (`readTx.mu` ½, the `WaitGroup`'s pool and receipts ¼: `wgBody`) and the interval's
-invariant. A write-locker of `readTx` (only the batch lock's holder: the commit, `Unlock`'s write-back) joins it in. -/
+invariant. I-B, D67 step 3a. Its quarter of the committed hook keys agrees with a client's half, and
+`hkRdV` ties the buffered lookup to those keys. A write-locker of `readTx` (only the batch lock's holder: the commit, `Unlock`'s write-back) joins it in. -/
 def rtPhB (γ : BNames) (P : BParams) (rt : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap),
     rbAt (rbufOf (baseOf rt)) (DFrac.own (1 : Qp).half) m Pb rv.2 ∗
     rbktOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} cm ∗ rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} rtx ∗
     txLive rtx γ.db (1 : Qp).half.half (bbolt.TxView.ro rv.1) ∗ □ intvInv γ P rtx cm rv.1 ∗
-    ⌜bksOk Pb rv.2.bks ∧ rv.2.Wf ∧ idsOk P rv.2.bks⌝)
+    ghostVar γ.hkc (1 : Qp).half.half (hkData P rv.1) ∗
+    ⌜bksOk Pb rv.2.bks ∧ rv.2.Wf ∧ idsOk P rv.2.bks ∧ hkRdV P rv⌝)
 
 /-- (I-B; D67 step 1c, ledger 1df751cf45e) **The batch lock's holder's view of the shared read transaction**, read
 without `RLock` (Go's `UnsafeConsistentIndex` from the post-lock hook: `readTx.UnsafeRange.specBL`): the batch
@@ -2433,6 +2440,48 @@ theorem obsIn_eq (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) :
     iexists X
     iframe
 
+/-- (I-B; D67 step 2, ledger 02e20d94b30) **`hook_fresh_false` from the batch lock's parts** that a paid commit holds
+(the write-back tokens' authority, the write-back counter, the budget `bgOk` of any state `st`, not stopping): every
+write-back token is one too many. What `unsafeCommit` lends the client's law of the committed hook keys (`hkcLaw`'s
+frame). -/
+theorem fresh_false_parts (γ : BNames) (P : BParams) (st st0 : BSess) (free : Bool) (m u n w u0 : Nat)
+    (hbg : bgOk P st free n w u0) :
+    ownTokAuth (GF := GF) γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ payIn γ st0 false m u ∗ ownToks γ.wb wbInit ⊢ False := by
+  iintro ⟨Ha, Hmo, Hpay, Htoks⟩
+  icombine Ha Htoks gives %Hle
+  have h1 := hbg.1
+  have hwv := hbg.2.2.2.2.2.2.2.2.2
+  have hv0 : 0 ≤ uint.Z st.R.ver := by word
+  have hwi : wbInit = 2 ^ 62 - 1 := rfl
+  iunfold payIn at Hpay
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  by_cases hm0 : m = 0
+  · rw [if_pos hm0]
+    iunfold wbTok at Hpay
+    icombine Htoks Hpay as Ht
+    icombine Ha Ht gives %Hle2
+    exfalso
+    omega
+  by_cases hm1 : m = 1
+  · rw [if_neg hm0, if_pos hm1]
+    icases Hpay with ⟨-, #Hlb⟩
+    ihave %Hlw := monoNatLbOwn_valid γ.wbc 1 w (u + 1) $$ Hmo Hlb
+    exfalso
+    omega
+  · rw [if_neg hm0, if_neg hm1]
+    icases Hpay with ⟨-, #Hlb⟩
+    ihave %Hlw := monoNatLbOwn_valid γ.wbc 1 w 1 $$ Hmo Hlb
+    exfalso
+    omega
+
+/-- (D67 step 2) A stopped backend's open flag refutes the clients' half at `false`. -/
+theorem stopped_fresh_false (γ : BNames) :
+    bStopped (GF := GF) γ ∗ ownToks γ.wb wbInit ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half) false ⊢ False := by
+  unfold bStopped
+  iintro ⟨Hs, -, Hop⟩
+  icombine Hs Hop gives %Hv
+  exact absurd Hv.2 (by decide)
+
 /-- (I-B; D67 step 1b, ledger 3a9d5e67cd4) **The mask the client's law of the committed hook keys runs at**: every
 database namespace (`dbNs p`, under `nroot.@"etcdBackendDb"`) and the commit invariant's out. It names no ghost name,
 so a client proves the law for every `γ` (`hkcLaw_inv`); at a commit point (`γ.db.ns = dbNs path`) it is within
@@ -2443,10 +2492,14 @@ def hkcMask : CoPset := (⊤ \ ↑(nroot.@"etcdBackendDb")) \ ↑cmtN
 committed data `C` (`hkcOwn`) and the batch lock's inputs at the new one `S` (`obsInX`), the half back at `S`. A
 commit applies it under `readTx`'s write lock, before the readers' state moves to `S` (`unsafeCommit`), so the
 client's half follows what readers see; a client that reads none of it keeps its half in an invariant of its own
-(`hkcLaw_inv`). From `New`'s fresh-names update; kept by `isBackendX`/`isBackendXH`. -/
+(`hkcLaw_inv`). From `New`'s fresh-names update; kept by `isBackendX`/`isBackendXH`. (D67 step 2, ledger 02e20d94b30)
+The commit also lends a frame `R` that refutes the backend's fresh payment rights (`fresh_false_parts`, or a stop's
+`bStopped`): a client whose half sits with a future backend's deposited rights (the server's `futStash`) refutes the
+law's use there, as `fut_resolve` refutes a hook's. -/
 def hkcLaw (γ : BNames) (P : BParams) (W Pk : IProp GF) : IProp GF :=
-  iprop(□ ∀ (C S : Data) (X : VData), hkcOwn γ (hkData P C) -∗ obsInX γ P W Pk S X -∗
-    |={hkcMask}=> hkcOwn γ (hkData P S) ∗ obsInX γ P W Pk S X)
+  iprop(□ ∀ (C S : Data) (X : VData) (R : IProp GF), hkcOwn γ (hkData P C) -∗ obsInX γ P W Pk S X -∗ R -∗
+    □ (R ∗ ownToks γ.wb wbInit ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half) false -∗ False) -∗
+    |={hkcMask}=> hkcOwn γ (hkData P S) ∗ obsInX γ P W Pk S X ∗ R)
 
 instance hkcLaw_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) :
     Persistent (hkcLaw (GF := GF) γ P W Pk) := by
@@ -2483,7 +2536,7 @@ theorem hkcLaw_inv (γ : BNames) (P : BParams) (W Pk : IProp GF) (d : GMap (GoSt
   imodintro
   iunfold hkcLaw
   imodintro
-  iintro %C %S %X Hr Ho
+  iintro %C %S %X %R Hr Ho HR -
   iinv Hi with Hb Hclose
   all_goals try exact hkcN_mask
   imod Hb with ⟨%d', Hc⟩
@@ -2492,7 +2545,7 @@ theorem hkcLaw_inv (γ : BNames) (P : BParams) (W Pk : IProp GF) (d : GMap (GoSt
   imod Hclose $$ [Hc] with -
   · inext; iexists hkData P S; iexact Hc
   imodintro
-  iframe Hr Ho
+  iframe Hr Ho HR
 
 /-- (D67 step 1b) The batch lock's inputs at the hooks' held resource `Pkh`, given back at `Pk`. -/
 theorem obsInX_gb (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (S : Data) (X : VData) :

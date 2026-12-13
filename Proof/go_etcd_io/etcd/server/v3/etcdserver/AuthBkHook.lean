@@ -49,12 +49,14 @@ instance ablOn_persistent (abl be lg : Loc) : Persistent (ablOn (GF := GF) abl b
   unfold ablOn; infer_instance
 
 /-- **The write contract at every schema auth backend on `d`'s backend, at its frozen hook**
-(`authSchemaSrv`'s E3l/E3n clause), at the backend `γc`'s write token. -/
+(`authSchemaSrv`'s E3l/E3n clause), at the backend `γc`'s write token. (I-A, I-B; D67 step 3b, ledger
+4ca16693ab7/5b4bcc60623) The contract lends its hook `d`'s batch-lock read (`backend.rtHeldBL`), which
+`LockInsideApply` gives the hook and takes back. -/
 def authWAtHook (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) : IProp GF :=
   iprop(□ ∀ (abl' lg' : Loc) (W' Pk' : IProp GF) (f' : GoFunc),
     ablOn abl' d.be lg' -∗ backend.isBackend d.γB d.P W' Pk' d.be -∗ backend.plHookRO d.γB f' -∗
     ⌜f' ≠ func.nil⌝ -∗ auth.authWBackendOkR (authBkIface abl') (.on γa) Pk' f' (auth.authWTok γc)
-      (backend.wbTok d.γB))
+      (backend.wbTok d.γB) (BL := backend.rtHeldBL d.γB d.P d.be))
 
 instance authWAtHook_persistent (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
     Persistent (authWAtHook (GF := GF) γa d γc) := by

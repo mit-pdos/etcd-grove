@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.Lease.persistTo.wp_proof
     (hPut : schema.MustUnsafePutLease.spec (GF := GF) (hG := hG)) :
     lease.Lease.persistTo.spec (GF := GF) (hG := hG) := by
-  intro l b P f T R Rb RbP rb Pre Q Post id t r dq1 dq2 dq3
+  intro l b P f T R Rb RbP rb Pre Q Post id t r dq1 dq2 dq3 BL
   wp_start as ⟨#Hbk, Hcs, HT, HR, HRb, HRbP, Hid, Ht, Hr⟩
   ihave #Hschema : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []

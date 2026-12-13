@@ -42,28 +42,12 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
--- (G2) verbatim from the archive (`origin/d4-hsc-integ/2026-12-11`, `InvBoot.lean:158-183`; D30, coordinator-E #92
--- 7611183093), for the data store's `dataU.serverRows.law` (route (A))
-/-- (D30, 2026-12-11, coordinator-E #92 7611183093; ledger "D30") **Code's share of a lent first start's data and
-member directories, route (A)** (`bootFirstG.snap.law`'s post, `btfSnapDirF.law`'s input; the robust path only,
-`dataHalfK` stays the main tree's): code's halves of the data directory `jd`'s claims but `member` and of the member
-directory `jm`'s but `snap`, and the durable spine `member/snap` to the snapshot directory `js` (`osSpineDur`, each
-name's claim at a discarded fraction with its crash promise), which `bootstrapSnapshot`'s return makes from code's
-halves of `member` and `snap` once both `mkdir`s are committed. No claim on `js`'s names: from the return they are the
-snapshot directory's invariant's (`snapDirInvK`: the names but the snapshot names, and each snapshot name) and `db`'s
-(the store's half and code's, `R0`). `dataHalfK`'s `js` conjunct overlapped the invariant's claims (`NamesCoh.disj`),
-and its whole `member`/`snap` halves left no share for the invariant's and `R0`'s paths. With the root `dd`'s spine
-and call permission and the file system's invariants; the pure part: each directory's names only its probe `.touch`
-(naming nothing) and its child. -/
+/-- I-F. Code's handle for the path to the snapshot directory on the robust first start.
+The born store keeps the root path and both directories’ probe claims for crash recovery. -/
 def dataHalfKA (dd : GoString) : IProp GF :=
-  backend.onFs iprop(∃ (R : Fs.Roots) (dq : DFrac) (qc : Qp) (jd jm js : Fs.Ino) (hd hm : Fs.NamesH),
-    ⌜dd.length < 2 ^ 60 ∧
-      hd.cur !! go!".touch" = none ∧ (∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"]) ∧
-      hm.cur !! go!".touch" = none ∧ (∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"])⌝ ∗
-    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R dd dq jd ∗ Fs.osCallPerm (Fs.callKey R dd) qc ∗
-    Fs.osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
-    Fs.osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
-    osSpineDur jd [go!"member", go!"snap"] js)
+  backend.onFs iprop(∃ (R : Fs.Roots) (js : Fs.Ino), ⌜dd.length < 2 ^ 60⌝ ∗
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗
+    Fs.osPathS R (config.snapDirOf dd) DFrac.discard js)
 
 /-- (D30 (4)) **Code's share of a first start's directories at the selector `ka`**: `dataHalfK` (the main tree's first
 start, `bootstrap.firstK.law`) or `dataHalfKA` (the robust path's lent first start, `bootFirstS`). `bootOkK`'s
@@ -412,7 +396,7 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- token's names (`bootstrap` makes `γA` as `γ0.withPh (futPhys π0 γB)`, `bootstrapBackend.lean`,
     -- and `futPhys` sets them from `γB`): what a `Close` of the backend needs to take the meta
     -- reader's open share back (`applyMeta_share`)
-    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝ ∗
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P⌝ ∗
     -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of a
     -- backend the apply thread opens (`applySnapshot`'s `OpenSnapshotBackend`) at the protocol's
     -- names `π`, over an image whose meta keys are `π.m0`, at its fresh keys and payment rights

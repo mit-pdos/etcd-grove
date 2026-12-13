@@ -54,7 +54,7 @@ abbrev KV.Compact.contractC (ty : go.GoType) (v : val) : Prop :=
       ⌜1 ≤ sint.Z rev⌝ ∗
       traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗ hookIs B f ∗
       X ∗ storageReq B P X Y ∗
-      Pre ∗ hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
+      Pre ∗ hookRun P f Pre Q' (storageBL B) ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
         <{ mvccState γ (if σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)
               then σ.compactTo (sint.Z rev) else σ), COMM Q σ }> }}

@@ -25,7 +25,8 @@ open Iris Iris.BI
 section addrs
 variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
-/-- A field of the membership backend `*membershipBackend` `mb`. -/
+/-- A field of the membership backend `*membershipBackend` `mb`. (I-B; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) The contract's hook
+is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back. -/
 abbrev schema.mbF (n : GoString) (mb : Loc) : Loc :=
   structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend n mb
 
@@ -74,7 +75,7 @@ abbrev schema.membershipBackend.MustSaveMemberToBackend.spec : Prop :=
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) ∗
       schema.mbF go!"lg" mb ↦□ lg ∗ ⌜lg ≠ null⌝ ∗
-      backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
+      backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗
       apply.bkWT d ∗ apply.bkRT d ∗
       backend.isBackend d.γB d.P W P d.be Pr ∗
       backend.rbPart d.γB S bk ∗ membership.memberAt m 1 mm ∗

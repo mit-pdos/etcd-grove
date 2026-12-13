@@ -14,6 +14,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFinalize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornClose
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUHardLent
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.DataBornSnapshotLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -78,6 +81,29 @@ theorem fresh_backend (L : GooseLocalGS etcdDistGF)
     go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
     backend.backend.wp_Close wp_syncBackendDir
 
+/-- I-B, I-F. Keep the name check when linking the born store’s first start. -/
+theorem fresh_backend_exist (L : GooseLocalGS etcdDistGF)
+    (hMS : bootstrapBackendMetaSnap.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    EtcdGrove.bootstrapBackend.specFirstExist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro hT hR
+  exact bootstrapBackend.wp_proofFirstExist config.ServerConfig.wp_BackendPath
+    wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend
+    backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex
+    zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
+    backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
+    schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds hMS
+    backend.backend.wp_Size backend.backend.wp_SizeInUse
+    go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
+    backend.backend.wp_Close wp_syncBackendDir
+
+/-- I-F. Check the database name on code's fractional claim. -/
+theorem fresh_exist_half (L : GooseLocalGS etcdDistGF) :
+    EtcdGrove.bootstrapBackend.existHalfIff.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  exact bootstrapBackendExistHalf.wp_proofIff
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+
 /-- I-W. The member can open inside the WAL store's mask. -/
 theorem member_wal_mask : (↑memberUN : CoPset) ⊆ (WalFs.walAuMask \ ↑WalU.walStoreUN) := by
   have h1 : (↑memberUN : CoPset) ## ↑WalFs.walN := ndot_ne_disjoint nroot (by decide)
@@ -119,26 +145,29 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
   rows (`wp_tornLentG`, as `Robust.walHaveTornW`), the hard-stop arm (`walDecStopI`) awaiting a lent lemma. -/
   oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
 
-/-- I-F, I-B, I-S. The remaining open born-store operations at `FDB` (`bootstrapSnapshot`, `bootstrapBackend`, and G2's
-`dataU.serverRows.law`). The other four `DataUI` operations are already proved at `FDB`: `touchMember`
+/-- I-F, I-B, I-S. The remaining open born-store operations at `FDB` (`bootstrapBackend`, G2's
+`dataU.serverRows.law`, and the two WAL calls `bh`, `ohs`). The other `DataUI` operations are already proved at `FDB`:
+`bootstrapSnapshot` (`X04.fresh_snapshot_fdb`, wired in `bornOps_at_FDB`), `touchMember`
 (`dataU.touchMember_holdsB`, wired in `bornOps_at_FDB`), `touchData` (`dataU.touchData_holdsB`), `removeBackendDurably` (`dataU.removeBackendDurably_holdsB` over `snapUB` and
 `etcdFsNoErr.on`), and `snapIs` (`dataU.snapIs_holdsB`), alongside `Finalize` (`dataBorn.finalize_wp`), `Close`
 (`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandover`). -/
 structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
-  sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
   /-- (G1) `BornOps.bh`. -/
   bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
-  /-- (G1) `BornOps.oh`. -/
-  oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  /-- (G1, ledger W45 Addendum 11) `BornOps.oh`'s hard-stop arm: `bootstrapWALFromSnapshot` at a torn first `Save`
+  whose pin's witness is a hard stop (`walDecStopI`) does not return (`WalU.openHardStop.law`, T1's; its producer a lent
+  `wp_hardLentG`). The torn arm is proved (`WalU.walU_openHard`, over the store's lent rows). -/
+  ohs : ∀ cfg (ℓ : WalU.WalLoc), WalU.openHardStop.law (hG := ⟨G, atCtx L⟩) ℓ cfg
 
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
 /-- I-F, I-B, I-S. **Instantiate `X04.BornOps` at the actual `FDB`**, discharging `rm`
 (`dataU.removeBackendDurably_holdsB` over `FDB.snapU := snapUB` and `etcdFsNoErr.on`) and `snapIs`
-(`dataU.snapIs_holdsB`) and `tm` (`dataU.touchMember_holdsB` over `fileutil.wp_TouchDirAll`), leaving only
-`BornOpsOpen` (`sn`, `bb`, `rows`, `bh`, `oh`). -/
+(`dataU.snapIs_holdsB`), `tm` (`dataU.touchMember_holdsB` over `fileutil.wp_TouchDirAll`), `sn`
+(`X04.fresh_snapshot_fdb`), and `oh` but its hard-stop arm (`WalU.walU_openHard` over the linked WAL callees), leaving
+only `BornOpsOpen` (`bb`, `rows`, `bh`, `ohs`). -/
 theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (hOpen : BornOpsOpen (member c d bl i a) L) :
     BornOps (member c d bl i a) L := by
@@ -153,14 +182,19 @@ theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   refine {
     tm := fun cfg hc => dataU.touchMember_holdsB u im sameImage p L cfg hc.1.symm
       (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
-    sn := hOpen.sn
+    sn := fresh_snapshot_fdb c d bl i a L
     rm := fun cfg hc => dataU.removeBackendDurably_holdsB u im sameImage p L cfg hc.1.symm
       hne wp_removeBackendDurably
     bb := hOpen.bb
     snapIs := fun cfg hc => dataU.snapIs_holdsB u im sameImage p L cfg hc.1.symm
     rows := hOpen.rows
     bh := hOpen.bh
-    oh := hOpen.oh }
+    oh := fun cfg hc hU γw bkl =>
+      WalU.walU_openHard config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
+        raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked
+        srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked
+        wp_unmarshalWALMetadata (memberWalLoc (memberNameD d i)) cfg hc.2 hU
+        (hOpen.ohs cfg (memberWalLoc (memberNameD d i))) γw bkl }
 
 /-- I-F, I-W, I-B. The complete G1 walk at this generation, on the born data store (`FDB`). Its open
 dependencies are the advertised URL check, the open certificate (`bootCert.law`), the WAL creation call and the born
@@ -254,10 +288,10 @@ theorem fresh_linked [π : NetProtoGS]
     (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
     (fun L hl => (hOps L hl).rows) hWh hDhP hsd
 
-/-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `rm`, `snapIs`, `fin`, `close`, and
+/-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `sn`, `rm`, `snapIs`, `fin`, `close`, and
 `hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
-pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`sn`,
-`bb`, `rows`, `bh`, `oh`), `hWh` (W45, T1 lead 14/15), and the startup obligations `hStart` (the seam
+pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`bb`,
+`rows`, `bh`, `ohs`), `hWh` (W45, T1 lead 14/15), and the startup obligations `hStart` (the seam
 `freshSeam.law` and the run proof at its mode with the installed writer link). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)

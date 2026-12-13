@@ -115,10 +115,12 @@ theorem mvcc.store.Write.spec_R (h : mvcc.store.Write.spec (GF := GF) (hG := hG)
   · ileft; iexact Hwt
   ihave Hcb : mvcc.writeCb (GF := GF) γ (fun _ _ => iprop(True)) $$ []
   · iapply mvcc.writeCb_true
+  -- (D67 step 3b) the caller's hook does not read: framed through the lent read
+  ihave #Htr' := mvcc.tripleBL_of_triple P Pre Q f (mvcc.kbBL γ.kb) $$ Htr
   iapply (h s γ trace P Pre Q (some f) DFrac.discard te (-1) iprop(True) _ ow G
       (fun _ _ => iprop(True))) $$ %Φ [Hrd Hwt Hpre Htrc Hfrag Hcb HG]
   · rw [mvcc.writeCtxM_some]
-    iframe Hrd Hwt Hpre Htrc Hfrag Hcb Hh Htr Hx HG; iframe #
+    iframe Hrd Hwt Hpre Htrc Hfrag Hcb Hh Htr' Hx HG; iframe #
     isplitr; · imodintro; itrivial
     ipureintro; exact Ht
   inext
