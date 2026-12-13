@@ -53438,3 +53438,76 @@ with the invariant's share and a torn tag contradicts that clean fact.
 This constrains only the pending directory, does not forbid concurrent
 cuts elsewhere, and uses the existing incarnation and torn authorities.
 The change in walInvBody's closure needs E review before landing.
+## 2026-12-13 — raft's tracker records `RecentActive` again (`Progress.active`), for the snapshot sender's destination evidence (branch `wal-bf/2026-12-13`; WAL lead 35 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** raft's `Progress` record (`Defs.lean`) and `progressAbs`/`progressAbs_Some`/`progressOf`; the internal
+  theorem `wp_stepLeader_checkQuorum` (`stepLeader/CheckQuorum.lean`), whose quorum-active post was `s' = s`.
+- **Defect:** W02's `hBF` needs, at the snapshot's receiver, that the destination of a `MsgSnap` has entered
+  (`enteredPositive`). The sender's only reason is `maybeSendSnapshot`'s `pr.RecentActive` guard, and the record
+  dropped the flag on 2026-10-08 (`07d41f1cfd6`, "no spec reads it"), so no owner after any step can say "flag set →
+  evidence" (lead 31, #92 7677478660).
+- **Change (this entry: the record only, no new invariant yet):** `Progress` gains `active : Bool`, the Go field
+  `RecentActive`; `progressAbs_Some` gains the conjunct `pv.RecentActive' = p.active` (last). The writes change the
+  record: `becomeLeader`'s self slot `{ progressBecomeReplicate p0 with active := true }`, `stepLeader`'s
+  `MsgAppResp`/`MsgHeartbeatResp` `{ p with active := true }` (both existential in their specs' `pvs`), CheckQuorum's
+  `Visit` `{ p with active := false }` for every other peer: `wp_stepLeader_checkQuorum`'s post becomes
+  `∃ pvs, PrvalsClr s.prvals pvs ∧ s' = { s with prvals := pvs }` (new `PrvalsClr`: some flags cleared, nothing else),
+  which `LeaderNonpropResultC`'s CheckQuorum arm already allows (`prvalsMatch` kept). `reset` and `initProgress` read
+  the value (`progressOf`). Next (later entries): the invariant `prvals !! k = some p → p.active → □(reBoot ≠ [] →
+  peerEvidence ρ k)` (I-R), its preservation at these writes, and `queuedPeer`/`wirePeer` (#92 7677710062).
+- **Polarity:** untrusted (raft's internal record and an internal theorem's post, weaker: `s' = s` becomes
+  "some flags cleared"). No axiom, trusted model or final statement.
+- **Evidence:** the Go code: `becomeLeader` (`raft.go`, `pr.RecentActive = true`), `stepLeader`'s two replies,
+  CheckQuorum's `Visit`, `reset`'s literal, `confchange.initProgress` (`RecentActive: true`), and the 2026-10-08 removal
+  commit, which had the field.
+## 2026-12-13 — W02 `hBF` receiver → WAL: the boot floor in `rnDurInvK`, the received snapshot's entered certificate (branch `wal-bf-recv/2026-12-13`; WAL lead 37 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** the WAL keep's `rnDurBodyK` (pure conjunct) and its laws `rnDurK_alloc`/`rnDurK_allocH` (premise),
+  `rnDurK_save` (premise `bootLen ≤ (phsNext v.hs hs).Commit'`), `rnDurK_saveSnap` (premise `0 < uint.Z v.S.term`),
+  `rnRestartAllocK`/`KS`/`KT` (premise `bootLen ≤ σ.commit`), `rnDurK_crashW`'s callback (gains
+  `⌜walBootOrAnchor bootLen Hs n⌝`, which `walKeep_crashK`'s `hRest` may use); raft's node API: `readySnap`,
+  `netP`, `advDep0`/`advRet0` and `stepIn_intro` carry `nodeSnapStepped`/`snapStepped` (the receiver entered at a
+  positive term when it stepped a `MsgSnap` in a boot cluster); the server's `srvNet.P` carries it for the destination;
+  `srvMerged_bundle` takes it from its four callers; new raft vocabulary `peerEvidence`/`nodePeerEvidence` (codex-1's
+  FounderCfg8) with the founder law `nodePeerEvidence_fixed` (a fixed configuration turns peer evidence into the
+  entered certificate).
+- **Defect:** `walKeep_crashKBF.law` (W02's `hBF`, `RealWalkLinked.lean:362`, `RealFreshLinked.lean:186/262`) needs the
+  crash's history to start with the boot `Save` or to be anchored at a commit `≥ bootLen` (`walBootOrAnchor`); nothing
+  in `rnDurInvK` kept it, and a `SaveSnap` as the first write would break it (codex-1's `LoneFloor.lean`: the pure
+  implication is false). The received snapshot's `SaveSnap` is the first write only if the receiver's durable term is
+  `0`; the sender's evidence (`sentMsg`, WAL lead 35's half) excludes that.
+- **Change:** codex-1's `KBF-assembly.patch` (#92 7676616333), with `rnDurK_crashW` itself strengthened (no parallel
+  "probe" law) and `walKeep_crashK` proved from the strengthened form (no duplicate proof). Producers: `Create`'s empty
+  history (`walBootOrAnchor_start`), the restart's read (`walBootOrAnchor_restart`/`_tail`, from `bootLen ≤ σ.commit`,
+  which the restart callers have: `seamHandoff`'s `hboot`, `newRaftNode`'s `Hboot`), the loop's `Save`
+  (`HsaveCommit.2`, already at `raftNode__start`), `SaveSnap` (`rnDurK_received`: the `Ready` snapshot's entered
+  certificate against the durable raft state).
+- **Polarity:** untrusted (WAL keep invariant, its laws' premises, raft's node-API vocabulary). No axiom, trusted model or
+  final statement; `rnDurInvK` and the node API are in no tcb row.
+- **Evidence:** the patch built green on r13 (11367 jobs, 23 standard-three axiom prints, WAL lead 31,
+  `/shared/tmp/zeldovich-proving-3/wal/lead31/k1.out`); the founder argument checked in `FounderCfg8.lean` (fc8.log).
+## 2026-12-13 — W02 `hBF` sender: the tracker's `active` evidence as a recorded set `NGhost.pe` (branch `wal-bf/2026-12-13`; WAL lead 46 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** raft's `NGhost` gains `pe : GMap w64 Unit` (the peers whose evidence is recorded; only grows);
+  `ghostRest`'s `xfW` gains `peW γ s` (every recorded peer has `□(⌜γ.reBoot ≠ []⌝ -∗ peerEvidence γ k)`, beside
+  `akW`); `PrvalsOk` (the leader's pure tracker invariant in `ownRaftPhys`) gains, per peer, `p.active = true →
+  v = s.lead ∨ v ∈ s.gh.pe`; `ResetPr` gains `p.active = false`; `stepLeader` takes `m.From' ∈ s.gh.pe` for
+  `MsgAppResp`/`MsgHeartbeatResp` (as it takes `ak`'s record for F3); `raft.Step` records `m.From'` into `pe` before
+  stepping a reply, from the stepped message's `replyEntered` (carried, rule 2, past `InvNodeRun.lean`'s
+  `wp_raft_Step`); `switchToConfig` takes every peer `initProgress` inserts at a leader recorded (producer: codex-1's
+  `physical_step_of_env`, the configuration arm of `peerEvidence`). `peerEvidence` moves (name and statement
+  unchanged) from `InvRawnodeReady` down to `Protocol/Enter.lean` beside `enteredPositive`, so `ghostRest` can name it.
+- **Defect:** the snapshot sender's `pr.RecentActive` (read by `maybeSendSnapshot`) had no fact behind it (WAL lead 31,
+  #92 7677478660); cf5f6612ed5 made the flag visible (`Progress.active`) but nothing related it to evidence.
+- **Change (design, supersedes lead 35's plan of `peerOk` over `s.prvals` in `ghostRest` with an `ActMono` relation in
+  `LeaderNonpropResultC`'s `∃ pvs` arms):** split the invariant as F3 splits `ak`: a pure physical half (`PrvalsOk`'s
+  clause, kept at the tracker's write lemmas `ownRaftPhysC_pr_upd(V)`/`tracker_prvals`, where each written value is
+  known) and a ghost half over a set that only grows (`peW`, kept by every step that keeps `gh`). No spec's `∃ pvs`
+  needs a new relation; the producers are the three writes that set the flag (`becomeLeader`'s self slot: `v =
+  s.lead`; the replies: `pe` recorded by `raft.Step`; `initProgress`: `pe` recorded at the configuration change).
+  One invariant, no arms. Staged: (1) `pe`, `peW` and the record lemmas; (2) `raft.Step`'s record from
+  `replyEntered`; (3) `PrvalsOk`'s clause and the writes; (4) `queuedPeer`/`wirePeer`/`sentMsg_peer`.
+- **Polarity:** untrusted (raft's ghost record, internal invariants and internal specs' premises). No axiom, trusted
+  model or final statement; `NGhost` is in no tcb row (to be checked with `tcb --check` at the push).
+- **Evidence:** the existing `ak`/`akW` (F3) pattern: `raft__Step.lean:1889-1930` (`ownStepGhost_ak_record`,
+  `ownRaftPhysC_ak_record`), `Spec/.../stepLeader.lean:474`; the write lemmas `InvRaftPhys.lean:2116-2133, 3043-3087`.

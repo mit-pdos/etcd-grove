@@ -29,6 +29,7 @@ module
 
 public import RaftTla.Proof.go_etcd_io.raft.v3.StepLemmasR
 public import RaftTla.Proof.go_etcd_io.raft.v3.Protocol.RefinementDyn
+public import RaftTla.Proof.go_etcd_io.raft.v3.Protocol.Enter
 public import RaftTla.Proof.go_etcd_io.raft.v3.SnapConf
 public import RaftTla.Proof.go_etcd_io.raft.v3.InvStorage
 public import RaftTla.Proof.go_etcd_io.raft.v3.Protocol.LeadWit
@@ -965,12 +966,18 @@ term (`ackFrag`, at some index). -/
 def akW (γ : RaftNames) (s : NState) : IProp GF :=
   iprop([∗map] p ↦ _u ∈ s.gh.ak, ∃ i : w64, ackFrag γ p.1 p.2 i)
 
+/-- I-R. (W02 `hBF`, 2026-12-13) **The recorded peers' evidence** (persistent): every peer in
+`NGhost.pe` has `peerEvidence` in a bootstrapped cluster. What a leader's tracker reads off a peer whose
+`active` flag is set (`PrvalsOk`'s clause), for the snapshot it sends there (`queuedPeer`). -/
+def peW (γ : RaftNames) (s : NState) : IProp GF :=
+  iprop([∗map] k ↦ _u ∈ s.gh.pe, □ (⌜γ.reBoot ≠ []⌝ -∗ peerEvidence γ k))
+
 /-- (antithesis parity B1, option (b)) **The timeout requests' witnesses** (persistent): every
 `(To, Term)` the node recorded in `NGhost.xt` (the `MsgTimeoutNow`s it queued, `XQOk`) has its
 destination's acknowledgement of an index past `0` at that term (durable, `isAcked`). What a `Ready`
 gives each such message (`isRaftMsg`'s timeout clause). -/
 def xfW (γ : RaftNames) (s : NState) : IProp GF :=
-  iprop(([∗map] p ↦ _u ∈ s.gh.xw, isLeader γ p.1 p.2) ∗ xtW γ s ∗ akW γ s)
+  iprop(([∗map] p ↦ _u ∈ s.gh.xw, isLeader γ p.1 p.2) ∗ xtW γ s ∗ akW γ s ∗ peW γ s)
 
 variable [CrashGS GF] in
 instance xtW_persistent (γ : RaftNames) (s : NState) : Persistent (xtW (GF := GF) γ s) := by
@@ -979,6 +986,10 @@ instance xtW_persistent (γ : RaftNames) (s : NState) : Persistent (xtW (GF := G
 variable [CrashGS GF] in
 instance akW_persistent (γ : RaftNames) (s : NState) : Persistent (akW (GF := GF) γ s) := by
   unfold akW; infer_instance
+
+variable [CrashGS GF] in
+instance peW_persistent (γ : RaftNames) (s : NState) : Persistent (peW (GF := GF) γ s) := by
+  unfold peW; infer_instance
 
 variable [CrashGS GF] in
 instance xfW_persistent (γ : RaftNames) (s : NState) : Persistent (xfW (GF := GF) γ s) := by
@@ -1202,14 +1213,16 @@ private theorem xfW_insert (γ : RaftNames) (s : NState) (p : w64 × w64) :
       xtW γ s := rfl
   have ea : akW (GF := GF) γ ({ s with gh := { s.gh with xw := insert p s.gh.xw } } : NState) =
       akW γ s := rfl
-  rw [e, ex, ea]
-  iintro ⟨#Hl, #Hw, #Ht, #Ha⟩
+  have ep : peW (GF := GF) γ ({ s with gh := { s.gh with xw := insert p s.gh.xw } } : NState) =
+      peW γ s := rfl
+  rw [e, ex, ea, ep]
+  iintro ⟨#Hl, #Hw, #Ht, #Ha, #Hp⟩
   isplitl []
   · iapply bigSepM_set_insert (fun (q : w64 × w64) (_ : Unit) => isLeader (GF := GF) γ q.1 q.2)
     isplitl []
     · iexact Hl
     · iexact Hw
-  · iframe Ht Ha
+  · iframe Ht Ha Hp
 
 variable [CrashGS GF] in
 /-- (antithesis parity B1, option (b)) Recording a witnessed pair in `NGhost.xt`. -/
@@ -1222,8 +1235,10 @@ private theorem xtW_insert (γ : RaftNames) (s : NState) (p : w64 × w64) :
   have ew : ({ s with gh := { s.gh with xt := insert p s.gh.xt } } : NState).gh.xw = s.gh.xw := rfl
   have ea : akW (GF := GF) γ ({ s with gh := { s.gh with xt := insert p s.gh.xt } } : NState) =
       akW γ s := rfl
-  rw [e, ew, ea]
-  iintro ⟨#Ha, #Hw, #Ht, #Hk⟩
+  have ep : peW (GF := GF) γ ({ s with gh := { s.gh with xt := insert p s.gh.xt } } : NState) =
+      peW γ s := rfl
+  rw [e, ew, ea, ep]
+  iintro ⟨#Ha, #Hw, #Ht, #Hk, #Hp⟩
   isplitl []
   · iexact Hw
   isplitl []
@@ -1232,7 +1247,7 @@ private theorem xtW_insert (γ : RaftNames) (s : NState) (p : w64 × w64) :
     isplitl []
     · iexact Ha
     · iexact Ht
-  · iexact Hk
+  · iframe Hk Hp
 
 variable [CrashGS GF] in
 /-- (2026-11-30, #66 tier 2, T2 stage 2) Recording a witnessed pair in `NGhost.ak`. -/
@@ -1245,9 +1260,11 @@ private theorem akW_insert (γ : RaftNames) (s : NState) (p : w64 × w64) :
   have ew : ({ s with gh := { s.gh with ak := insert p s.gh.ak } } : NState).gh.xw = s.gh.xw := rfl
   have et : xtW (GF := GF) γ ({ s with gh := { s.gh with ak := insert p s.gh.ak } } : NState) =
       xtW γ s := rfl
-  rw [e, ew, et]
-  iintro ⟨#Ha, #Hw, #Ht, #Hk⟩
-  iframe Hw Ht
+  have ep : peW (GF := GF) γ ({ s with gh := { s.gh with ak := insert p s.gh.ak } } : NState) =
+      peW γ s := rfl
+  rw [e, ew, et, ep]
+  iintro ⟨#Ha, #Hw, #Ht, #Hk, #Hp⟩
+  iframe Hw Ht Hp
   iapply bigSepM_set_insert
     (fun (q : w64 × w64) (_ : Unit) => iprop(∃ i : w64, ackFrag (GF := GF) γ q.1 q.2 i))
   isplitl []
@@ -1308,6 +1325,68 @@ theorem ownStepGhost_ak_record (γ : RaftNames) (md : GMode) (c : CfgM) (id : w6
   iframe Hm Hcl Hw
   iapply akW_insert γ s p
   iframe Ha Hx
+
+variable [CrashGS GF] in
+/-- `bigSepM_set_insert` over a set of ids. -/
+private theorem bigSepM_set_insert1 (Φ : w64 → Unit → IProp GF) (X : GMap w64 Unit) (k : w64) :
+    Φ k () ∗ ([∗map] q ↦ u ∈ X, Φ q u) ⊢ [∗map] q ↦ u ∈ (insert k X : GMap w64 Unit), Φ q u := by
+  by_cases hin : (X !! k).isSome
+  · obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 hin
+    have hid : (insert k X : GMap w64 Unit) = X :=
+      GMap.insert_id _ _ () (by cases u; exact hu)
+    rw [hid]
+    exact sep_elim_right
+  · exact (BigSepM.bigSepM_insert (PROP := IProp GF) (Φ := Φ) (m := X)
+      (i := k) (x := ()) (Option.not_isSome_iff_eq_none.1 hin)).2
+
+variable [CrashGS GF] in
+/-- I-R. (W02 `hBF`) Recording a peer with its evidence in `NGhost.pe`. -/
+private theorem peW_insert (γ : RaftNames) (s : NState) (k : w64) :
+    □ (⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ k) ∗ xfW γ s ⊢
+      xfW γ { s with gh := { s.gh with pe := insert k s.gh.pe } } := by
+  unfold xfW peW
+  have e : ({ s with gh := { s.gh with pe := insert k s.gh.pe } } : NState).gh.pe =
+      (insert k s.gh.pe : GMap w64 Unit) := rfl
+  have ew : ({ s with gh := { s.gh with pe := insert k s.gh.pe } } : NState).gh.xw = s.gh.xw := rfl
+  have et : xtW (GF := GF) γ ({ s with gh := { s.gh with pe := insert k s.gh.pe } } : NState) =
+      xtW γ s := rfl
+  have ea : akW (GF := GF) γ ({ s with gh := { s.gh with pe := insert k s.gh.pe } } : NState) =
+      akW γ s := rfl
+  rw [e, ew, et, ea]
+  iintro ⟨#He, #Hw, #Ht, #Ha, #Hp⟩
+  iframe Hw Ht Ha
+  iapply bigSepM_set_insert1
+    (fun (q : w64) (_ : Unit) => iprop(□ (⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ q)))
+  isplitl []
+  · iexact He
+  · iexact Hp
+
+variable [CrashGS GF] in
+/-- I-R. (W02 `hBF`) **Recording a peer's evidence**: a peer with `peerEvidence` (in a bootstrapped
+cluster) into `NGhost.pe`. What `raft.Step` does before stepping a reply (from its `replyEntered`), so that
+`stepLeader` may set the sender's `active` flag (`PrvalsOk`'s clause). -/
+theorem ownStepGhost_pe_record (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState)
+    (k : w64) :
+    □ (⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ k) -∗ ownStepGhost (GF := GF) γ md c id s -∗
+      ownStepGhost γ md c id { s with gh := { s.gh with pe := insert k s.gh.pe } } := by
+  iintro #He H
+  iunfold ownStepGhost at H
+  icases H with ⟨Hg, Hrest⟩
+  iunfold ghostRest at Hrest
+  icases Hrest with ⟨%Hn, Hm, #Hcl, #Hw, #Hx⟩
+  have hp : toPState { s with gh := { s.gh with pe := insert k s.gh.pe } } = toPState s := rfl
+  have hm : ghostRestM (GF := GF) γ md c id { s with gh := { s.gh with pe := insert k s.gh.pe } } =
+      ghostRestM γ md c id s := by cases md <;> rfl
+  iunfold ownStepGhost
+  rw [hp]
+  iframe Hg
+  iunfold ghostRest
+  rw [hm, hp]
+  isplitr
+  · ipureintro; exact Hn
+  iframe Hm Hcl Hw
+  iapply peW_insert γ s k
+  iframe He Hx
 
 variable [CrashGS GF] in
 variable [CrashGS GF] in
@@ -1618,7 +1697,7 @@ theorem ghost_stepCD (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (m : Me
   · ipureintro
     exact Hnl.step Hng.1 Hot
   rw [show certLink (GF := GF) γ s'.gh.sn = certLink γ s.gh.sn by rw [Hng.1],
-    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW; rw [Hng.1]]
+    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW peW; rw [Hng.1]]
   iframe Hcl Hx
 
 variable [CrashGS GF] in
@@ -1638,13 +1717,14 @@ theorem ownStepGhost_congr (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) {
     (hst : s'.gh.sn = s.gh.sn := by rfl)
     (htr : s'.gh.tr = s.gh.tr := by rfl)
     (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption)
-    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption) :
+    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption)
+    (hpe : s'.gh.pe = s.gh.pe := by first | rfl | assumption) :
     ownStepGhost (GF := GF) γ md c id s ⊢ ownStepGhost γ md c id s' := by
   have hn : NsLink γ s' = NsLink γ s := by
     have ho : s'.outbox = s.outbox := by
       have := congrArg PState.outbox hp; simpa only [toPState] using this
     unfold NsLink OutTr; rw [hg, htr, ho]
-  have hx : xfW (GF := GF) γ s' = xfW γ s := by unfold xfW xtW akW; rw [hxw, hxt, hak]
+  have hx : xfW (GF := GF) γ s' = xfW γ s := by unfold xfW xtW akW peW; rw [hxw, hxt, hak, hpe]
   cases md with
   | static =>
     simp only [ownStepGhost, ghostRest, ghostRestM]; rw [hp, hn, hst, hx]
@@ -1670,11 +1750,12 @@ theorem ghostRest_keep (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) {s s'
     (htr : s'.gh.tr = s.gh.tr := by rfl)
     (hout : ∀ m ∈ s'.outbox, m ∈ s.outbox := by intro _ hm; first | exact hm | simp at hm)
     (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption)
-    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption) :
+    (hak : s'.gh.ak = s.gh.ak := by first | rfl | assumption)
+    (hpe : s'.gh.pe = s.gh.pe := by first | rfl | assumption) :
     ghostRest (GF := GF) γ md c id s ⊢ ghostRest γ md c id s' := by
   have hn : NsLink γ s → NsLink γ s' := fun H =>
     ⟨by rw [hg]; exact H.1, by rw [htr]; exact H.2.1, fun m hm => H.2.2 m (hout m hm)⟩
-  have hx : xfW (GF := GF) γ s' = xfW γ s := by unfold xfW xtW akW; rw [hxw, hxt, hak]
+  have hx : xfW (GF := GF) γ s' = xfW γ s := by unfold xfW xtW akW peW; rw [hxw, hxt, hak, hpe]
   have hlw : leadW (GF := GF) γ id (toPState s') = leadW γ id (toPState s) := by
     have hl' : (toPState s').lead = (toPState s).lead := by
       show (if s'.role = .preCandidate then W64 0 else s'.lead) =
@@ -2005,7 +2086,7 @@ theorem ghost_stepCDS (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m 
   · ipureintro
     exact Hnl.step Hng.1 Hot
   rw [show certLink (GF := GF) γ s'.gh.sn = certLink γ s.gh.sn by rw [Hng.1],
-    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW; rw [Hng.1]]
+    show xfW (GF := GF) γ s' = xfW γ s by unfold xfW xtW akW peW; rw [Hng.1]]
   iframe Hcl Hx
 
 end ghost

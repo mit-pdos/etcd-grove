@@ -464,9 +464,10 @@ inductive PRState where
 /-- A `Progress`, with the state an inductive. `learner` is `IsLearner` (since 2026-10-13,
 reconfiguration stage L; until then the abstraction function below was undefined on a
 learner). `paused` is
-`MsgAppFlowPaused`; `infl` is the window `Inflights` points at. `RecentActive` is not in
-it: no spec states it (checkQuorum, which reads it, is out of scope; `maybeSendSnapshot`
-reads the Go field and case-splits on it). Until 2026-10-08 it was a field. -/
+`MsgAppFlowPaused`; `infl` is the window `Inflights` points at. `active` is `RecentActive`
+(I-R): out of the record from 2026-10-08 (no spec read it) until 2026-12-13, when the sender's
+evidence for a snapshot's destination (`peerOk`, `InvRaftPhys.lean`) came to hang off it: a leader
+sends a `MsgSnap` only to a peer whose flag is set (`maybeSendSnapshot`). -/
 structure Progress where
   matched : w64
   next : w64
@@ -476,6 +477,7 @@ structure Progress where
   paused : Bool
   infl : Inflights
   learner : Bool
+  active : Bool
 
 /-- The tracker, as `ownTracker` is indexed by it: the vote tally, the progress map (id
 to `*Progress` -- physical state, like `NState.log`, because callers hold a raw
@@ -532,7 +534,7 @@ out. (Until 2026-10-13 also `none` on a learner.) -/
 def progressAbs (pv : tracker.Progress) (i : Inflights) : Option Progress :=
   (prstateOfW64 pv.State').map fun st =>
     ⟨pv.Match', pv.Next', pv.sentCommit', st, pv.PendingSnapshot', pv.MsgAppFlowPaused', i,
-      pv.IsLearner'⟩
+      pv.IsLearner', pv.RecentActive'⟩
 
 /-- What `progressAbs pv i = some p` says, field by field. -/
 theorem progressAbs_Some (pv : tracker.Progress) (i : Inflights) (p : Progress) :
@@ -544,19 +546,20 @@ theorem progressAbs_Some (pv : tracker.Progress) (i : Inflights) (p : Progress) 
     pv.sentCommit' = p.sentCommit ∧
     pv.PendingSnapshot' = p.pendingSnapshot ∧
     pv.MsgAppFlowPaused' = p.paused ∧
-    i = p.infl := by
+    i = p.infl ∧
+    pv.RecentActive' = p.active := by
   unfold progressAbs
-  obtain ⟨m, n, sc, st, ps, pa, inf, l⟩ := p
+  obtain ⟨m, n, sc, st, ps, pa, inf, l, ra⟩ := p
   rw [← prstateOfW64_Some]
   cases hs : prstateOfW64 pv.State' with
   | none => simp
   | some st' =>
     simp only [Option.map_some, Option.some.injEq, Progress.mk.injEq]
     constructor
-    · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
-      exact ⟨h8, h4 ▸ rfl, h1, h2, h3, h5, h6, h7⟩
-    · rintro ⟨h8, h4, h1, h2, h3, h5, h6, h7⟩
-      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+    · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+      exact ⟨h8, h4 ▸ rfl, h1, h2, h3, h5, h6, h7, h9⟩
+    · rintro ⟨h8, h4, h1, h2, h3, h5, h6, h7, h9⟩
+      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
 end abs
 
@@ -677,6 +680,36 @@ needs (`ownTracker_lookup`). -/
 
 @[simp] theorem progressMaybeDecrTo_learner (p : Progress) (a b : w64) :
     (progressMaybeDecrTo p a b).2.learner = p.learner := by
+  unfold progressMaybeDecrTo; split <;> (try split) <;> rfl
+
+/-! The `Progress` methods keep `active` (`RecentActive`, I-R, 2026-12-13): only `becomeLeader`,
+`stepLeader`'s replies and CheckQuorum, `reset` and `confchange`'s `initProgress` write it. -/
+
+@[simp] theorem progressResetState_active (p : Progress) (st : PRState) :
+    (progressResetState p st).active = p.active := rfl
+
+@[simp] theorem progressBecomeProbe_active (p : Progress) :
+    (progressBecomeProbe p).active = p.active := rfl
+
+@[simp] theorem progressBecomeReplicate_active (p : Progress) :
+    (progressBecomeReplicate p).active = p.active := rfl
+
+@[simp] theorem progressBecomeSnapshot_active (p : Progress) (i : w64) :
+    (progressBecomeSnapshot p i).active = p.active := rfl
+
+@[simp] theorem progressSentCommit_active (p : Progress) (c : w64) :
+    (progressSentCommit p c).active = p.active := rfl
+
+@[simp] theorem progressSentEntries_active (p : Progress) (e b : w64) :
+    (progressSentEntries p e b).active = p.active := by
+  unfold progressSentEntries; split <;> (try split) <;> rfl
+
+@[simp] theorem progressMaybeUpdate_active (p : Progress) (n : w64) :
+    (progressMaybeUpdate p n).active = p.active := by
+  unfold progressMaybeUpdate; split <;> rfl
+
+@[simp] theorem progressMaybeDecrTo_active (p : Progress) (a b : w64) :
+    (progressMaybeDecrTo p a b).2.active = p.active := by
   unfold progressMaybeDecrTo; split <;> (try split) <;> rfl
 
 section logstate
@@ -1219,6 +1252,11 @@ structure NGhost [GooseExts] where
   (`raft.Step.spec`'s frames: at most `(m.From', s.term)` added), so that `stepLeader` may lower a
   peer's `Next` below the leader's own entries only for a recorded peer (F2). Only grows. -/
   ak : GMap (w64 × w64) Unit := ∅
+  /-- I-R. (W02 `hBF`, 2026-12-13) **The peers whose evidence is recorded**: every `k` here has
+  `□(⌜reBoot ≠ []⌝ -∗ peerEvidence γ k)` (`ghostRest`'s `xfW`, its `peW` part). What a leader's tracker
+  needs before setting a peer's `active` flag (`PrvalsOk`'s clause): `raft.Step` records a reply's sender
+  from its `replyEntered`, a configuration change the peers `initProgress` adds. Only grows. -/
+  pe : GMap w64 Unit := ∅
 
 -- (D22 S-d3a) classical: `SnapTrip`'s `entryID` has no decidable equality
 noncomputable instance [GooseExts] : DecidableEq NGhost := fun a b => Classical.propDecidable (a = b)
@@ -1920,6 +1958,40 @@ theorem prvalsMatch_insert_same (pvs : GMap w64 Progress) (i : w64) (p p' : Prog
   by_cases hk : i = k
   · subst hk; rw [GMap.lookup_insert_eq, Hi]; simp [Hm]
   · rw [GMap.lookup_insert_ne _ _ hk]
+
+/-- I-R. **`b` is `a` with some peers' `active` flag cleared** (2026-12-13): CheckQuorum's `Visit`
+(`pr.RecentActive = false` for every peer but the leader). Every other field is kept. -/
+def PrvalsClr (a b : GMap w64 Progress) : Prop :=
+  ∀ k, b !! k = a !! k ∨ ∃ p, a !! k = some p ∧ b !! k = some { p with active := false }
+
+theorem PrvalsClr.refl (a : GMap w64 Progress) : PrvalsClr a a := fun _ => .inl rfl
+
+/-- One more peer's flag cleared. -/
+theorem PrvalsClr.insert {a b : GMap w64 Progress} (H : PrvalsClr a b) (i : w64) (p : Progress)
+    (hi : b !! i = some p) : PrvalsClr a (<[i := { p with active := false }]> b) := by
+  intro k
+  by_cases hk : i = k
+  · subst hk
+    rw [GMap.lookup_insert_eq]
+    rcases H i with e | ⟨q, hq, e⟩
+    · rw [e] at hi; exact .inr ⟨p, hi, rfl⟩
+    · rw [e] at hi; cases hi; exact .inr ⟨q, hq, rfl⟩
+  · rw [GMap.lookup_insert_ne _ _ hk]; exact H k
+
+theorem PrvalsClr.matched {a b : GMap w64 Progress} (H : PrvalsClr a b) :
+    prvalsMatch b = prvalsMatch a := by
+  apply GMap.map_eq; intro k
+  simp only [prvalsMatch, GMap.fmap_eq, GMap.lookup_fmap]
+  rcases H k with e | ⟨q, hq, e⟩
+  · rw [e]
+  · rw [e, hq]; rfl
+
+theorem PrvalsOk.clr {s : NState} {pvs : GMap w64 Progress} (H : PrvalsOk s)
+    (h : PrvalsClr s.prvals pvs) : PrvalsOk { s with prvals := pvs } := by
+  intro hl v p hp
+  rcases h v with e | ⟨q, hq, e⟩
+  · rw [e] at hp; exact H hl v p hp
+  · rw [e] at hp; cases hp; exact H hl v q hq
 
 /-- What `reset` leaves in `Match` (`raft.go:779-808`): `0` for every peer in the
 progress map, then `lastIndex()` for the node itself. -/

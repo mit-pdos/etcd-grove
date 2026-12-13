@@ -2132,6 +2132,17 @@ theorem ownRaftPhysC_tracker_prvals (c : CfgM) {V : GSet w64} (r : Loc) (id : w6
   ihave Hr := Hback $$ %tv' Hf
   resealC c { s with prvals := pvs' }
 
+/-- I-R. `prAkW` across cleared `active` flags (`PrvalsClr`, CheckQuorum's `Visit`): `PrAk` does not
+read the flag. -/
+theorem prAkW_clr (s : NState) (pvs : GMap w64 Progress) (h : PrvalsClr s.prvals pvs) :
+    prAkW (GF := GF) s ⊢ prAkW { s with prvals := pvs } := by
+  apply prAkW_transfer s { s with prvals := pvs }
+  intro v p' h1 h2 h3 h4
+  rcases h v with e | ⟨q, hq, e⟩
+  · rw [e] at h3; exact ⟨rfl, p', h1, h2, h3, h4, fun c H => H.congr rfl rfl rfl⟩
+  · rw [e] at h3; cases h3
+    exact ⟨rfl, q, h1, h2, hq, h4, fun c H => (H.congr rfl rfl rfl).fields rfl rfl rfl⟩
+
 /-- (2026-12-01, T2 (A)) F2, read out. -/
 theorem ownRaftPhysC_f2 (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
     ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗ prAkW s ∗ ownRaftPhysCV c V r id s := by

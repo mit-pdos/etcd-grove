@@ -45,7 +45,7 @@ variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
 /-- A `Progress` value with `Match` `li` (the node's own after `reset`). -/
 def wonProg (li : w64) : Progress :=
-  ⟨li, W64 0, W64 0, .probe, W64 0, false, ⟨0, 0, 0, 0⟩, false⟩
+  ⟨li, W64 0, W64 0, .probe, W64 0, false, ⟨0, 0, 0, 0⟩, false, false⟩
 
 /-- **A `Progress` map with `reset`'s `Match` values**: every peer's `0`, the node's own `li`, the node
 in it whether or not it was. -/
