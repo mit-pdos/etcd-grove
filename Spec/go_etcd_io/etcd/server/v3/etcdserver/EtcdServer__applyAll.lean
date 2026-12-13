@@ -119,7 +119,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
       -- the store, the storage's invariant at the storage key `nk`, the apply side's half of the WAL token
       srvSnapDisk s γr ∗ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
       (letI : MemStorReg GF := ⟨γr.raft.raft.reg⟩; srvAttachedMem mst γs γr.raft.raft.cl nk γr.cursor γn.nl γn.snap0) ∗
-      rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) ∗
+      rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
       -- (2026-10-31, S1) the batch's raft term `rt` (`apply.raftTerm`, the merge's guard), good for
       -- the log (`rnRtOk`: `0`, or a term committed through at least `n`)
       taRaftTermAddr ap ↦□ rt ∗ taReplayBatch ap γn rt n ∗ rnRtOk γn rt n ∗ srvMergeAttachment s γr γn ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayCfg ep γr.raft rp.A₀.length A.length ∗
@@ -152,7 +152,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
           ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
           kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
           srvRestRM E' γr k0 rp (A ++ unapplied ai ms)) ∗
-        (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) ∗
+        (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
         -- (D22 J1b) the snapshot resources, at the batch's end (route (C): at the ghost index `g'`)
         srvSnapOwnL lent s ci E' γr γ' g' ∗ ciLoadSup γr.raft.raft.cl γ' st' ∗
         ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ unapplied ai ms)).length ∧ loopOk γ' st' ai' ∧
@@ -408,7 +408,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
           srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
           srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ kvAppliedM γr.raft γr.kv A x sa ∗ srvRestRpM E γr A r0 ∗
           srvApRes s γr k0 A ∗ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
-          rnWalTokA γn (srvRAddr s) q L.Own L.Cb ∗
+          rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗
           -- the snapshot path's resources (`srvSnapRO`'s configuration rebuild over
           -- `isServerApplyAll`'s two fields)
           -- (auth on: the store's invariant and snapshot clause are `srvSnapRO`'s row
@@ -446,7 +446,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
             (∃ x' : apply.ApplyKV, srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗
               appliedLogAt γr sv.Metadata'.Index' x'.log ∗
               kvAppliedM γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A') ∗
-            (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q L.Own L.Cb ∗
+            (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗
             srvSnapOwnL (some L) s ci E' γr γ' sv.Metadata'.Index' ∗
             -- (AR-9, 2026-12-02) loaded (`loopOkL`: the swap's load, `snapSt`)
             ⌜loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧

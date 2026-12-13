@@ -77,7 +77,7 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (hC : E.authMode = (AuthC.on γa).mode) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
-    srvBuiltGF (some i0) L.Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb Lk ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+    srvBuiltGF (some i0) L.Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb L.Hn Lk ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗
         (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, L.Tk D.γB i0 J (W64 0)) ⊢
       srvBuiltRCL (some L) (.on γa) s γ ci TM E ρ γr (γr.raft.raft.boot.length) Er γn b ai₀ at₀ c₀ x₀ N
@@ -135,7 +135,7 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
   have HEr3 : Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧ (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) :=
     ⟨h1, h2, h3⟩
   unfold srvBuiltRCL
-  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt]
+  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
   iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
   iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu
   iframe Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
@@ -163,7 +163,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
       srvServeStock srv E ∗ srvWatchBuilt srv E ∗
       srvBuiltGF (some i0) K.Rm srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
-        (2 ^ 48 - 1) K.Sd K.Cb (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) ∗
+        (2 ^ 48 - 1) K.Sd K.Cb iprop(True) (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) ∗
       srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗
       (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, K.TkS srv γrn.commit0 D.γB i0 J (W64 0)) ∗
@@ -187,7 +187,8 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     have hTk : (K.modeAt srv γrn.commit0).Tk = K.TkS srv γrn.commit0 := rfl
     have hOwn : (K.modeAt srv γrn.commit0).Own = K.Sd := rfl
     have hCb : (K.modeAt srv γrn.commit0).Cb = K.Cb := rfl
-    rw [hRm, hTk, hOwn, hCb]
+    have hHn : (K.modeAt srv γrn.commit0).Hn = iprop(True) := rfl
+    rw [hRm, hTk, hOwn, hCb, hHn]
     iframe Hsb Hgap Hview Htk
   ihave #Hli := lease.srvInv_srvInvAt srv E lm $$ Hls
   iunfold builtRF

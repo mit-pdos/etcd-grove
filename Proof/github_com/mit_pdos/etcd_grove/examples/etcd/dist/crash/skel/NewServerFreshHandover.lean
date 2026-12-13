@@ -55,16 +55,16 @@ private theorem srvBuiltGF_with_cb [GooseExts] [GooseSemantics] [GooseInterp]
     (Lk : TLink GF) (Cb : Nat → IProp GF) :
     srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own (Lk := Lk) ⊢
       □ (∀ j : Nat, rnCommitLb γn.walK.γc j -∗ Cb j) -∗
-      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Lk := by
+      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb (Lk := Lk) := by
   unfold srvBuiltGF
   iintro ⟨Hci, Hlp, Hfb, Hreqb, Hrdb, Hrunb, Hcrun, Hsab, Hai, Hkvi, Hti, Hci', Hrn, HEr,
     Hrunh, Hwth, Hrest⟩ #Hcb
   iframe Hci Hlp Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hkvi Hti Hci' Hrn HEr Hrunh Hrest
   iunfold rnWalTokA at Hwth
-  icases Hwth with ⟨%st, Hst, Hwo, Hwap, Hdur, Hrdw, Hsave, Hsdo, Hown, -, Hbc⟩
+  icases Hwth with ⟨%st, Hst, Hwo, Hwap, Hdur, Hrdw, Hsave, Hsdo, Hown, -, Hbc, Hhn⟩
   iunfold rnWalTokA
   iexists st
-  iframe Hst Hwo Hwap Hdur Hrdw Hsave Hsdo Hown Hcb Hbc
+  iframe Hst Hwo Hwap Hdur Hrdw Hsave Hsdo Hown Hcb Hbc Hhn
 
 section pin
 variable [GooseExts] [GooseSemantics] [GooseInterp]

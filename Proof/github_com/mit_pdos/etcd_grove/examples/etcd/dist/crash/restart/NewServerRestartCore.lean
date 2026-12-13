@@ -1413,6 +1413,9 @@ theorem NewServer.wp_proofRCore
   -- (ledger "The restart mode's commit receipt is the generation's WAL bound") the node's WAL commit is the mode's `Cb`
   icases Hcbw i0 hw γrn $$ [HQs HQo] with ⟨HQs, HQo, #Hcbc⟩
   · iframe HQs HQo
+  -- (I-W; WAL lead 80) the floor raise's witness from a non-empty handed log: trivial here
+  ihave #Hhnw : □ (∀ l : List LogEntry, walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ (True : IProp GF)) $$ []
+  · iintro !> %l - -; itrivial
   ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd KL.Cb $$ [Hwth Hwapp Hrd2]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
@@ -1426,7 +1429,7 @@ theorem NewServer.wp_proofRCore
       first | exact Hsteq.symm | exact Hsteq.2.symm
     rw [Hsteq']
     iframe Hrd2 Hsws
-    iframe Hwapp Hdur Hbcw
+    iframe Hwapp Hdur Hbcw Hhnw
     -- (d6 (3b) step 2; member-start lead 22) the own snapshot's evidence is the WAL's hook, both the seam's `KL.Sd`
     isplitr
     · rw [Hrnsd, Hrnsdo]; iintro !> %j Hj; iexact Hj
@@ -2527,7 +2530,8 @@ theorem NewServer.wp_proofRCore
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
   rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = KL.Sd from rfl,
-    show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = KL.Cb from rfl]
+    show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = KL.Cb from rfl,
+    show SrvLent.hnOpt (some (KL.modeAt s γrn.commit0)) = iprop(True) from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI

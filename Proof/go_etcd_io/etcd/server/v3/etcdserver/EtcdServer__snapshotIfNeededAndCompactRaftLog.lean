@@ -40,7 +40,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink
     (hS : EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw)
     (hC : EtcdServer.compactRaftLog.spec (GF := GF) (hG := hG)) :
     EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch (GF := GF) (hG := hG) link raw := by
-  intro s E γw γ ci b γr ep st ai at' cs a t x ms γs nk γp w TM ρ sa q γn Rm Rt Own Cb rt k0 hok hci hrel hsz
+  intro s E γw γ ci b γr ep st ai at' cs a t x ms γs nk γp w TM ρ sa q γn Rm Rt Own Cb Hn rt k0 hok hci hrel hsz
     hγn hpre hnsw
   wp_start as ⟨Hrtm, #Hsrv, #Hsd, #Hal, #Hsdir, HRt, #Hrms, #Hkv, #Hss, #Hsa, #HWP, #HWA, HSS, #Hfz, #Hecs, #Hft, #Hapl, Hai,
     Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt, #Hsup⟩
@@ -96,7 +96,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink
     -- (E3p) `snapshot` takes the row's part shared by both auth modes
     icases srvApplyKVM_core s E γw x sa $$ HKV with ⟨%ua, HKV, HKVk⟩
     first
-      | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x true ms γs nk (W64 0) γp ua q γn Rm Rt Own Cb rt k0
+      | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x true ms γs nk (W64 0) γp ua q γn Rm Rt Own Cb Hn rt k0
             hok hci hrel (by omega) hsz hγn hpre
             $$ [Hrtm HRt Hd Hm Hf Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Hwh Htt]
           as ⟨Hrtm, HRt, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, #Hsup', %hst'⟩
@@ -104,7 +104,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink
            iframe Hrtm HRt Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt
            iunfold srvSnapState; iexists d, m, f; iframe Hd Hm Hf Hms Hslb
            ipureintro; exact Hdm)
-      | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x false ms γs nk (W64 0) γp ua q γn Rm Rt Own Cb rt k0
+      | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x false ms γs nk (W64 0) γp ua q γn Rm Rt Own Cb Hn rt k0
             hok hci hrel (by omega) hsz hγn hpre
             $$ [Hrtm HRt Hd Hm Hf Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Hwh Htt]
           as ⟨Hrtm, HRt, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, #Hsup', %hst'⟩
