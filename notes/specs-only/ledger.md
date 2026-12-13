@@ -53954,3 +53954,21 @@ Decision: as above (codex-1's ruling 7680496759; interface posted to lead 71, 76
   both arms of lead 71's `floorNz` (the restart keep proves the wand for any `HN` from `hBoot.2 hb`, `hb : 0 <
   cl.bootLen` retained beside the restart log into `storeAnchorR`; the first start refutes the boot arm by the unsynced
   boot pin); the restart `WK`'s refutation then goes.
+
+### 2026-12-13 · I-S, I-W · The open's positive floor at commit; the rest arm's synced boot WAL (WAL lead 79; codex-1 #92 7681107537, 7681022972)
+
+- **Spec:** (1) `bornOpen_restFloor`'s commit wand takes `□ (⌜0 < metaIdx D⌝ → floorNz γf)`; the abort arm is
+  unchanged. Its caller (`DataBornBhLinked`, the open's commit continuation) discharges it after `bornClient_open`'s
+  stage: the `preCreateB` arm has `metaIdx D = 0` (`bkPreImageU_metaIdx`); the `bootClosed` arm has `3 ≤ n`, so the
+  rest arm's `noRecord w0 → n = 0 ∨ n = 1` excludes `noRecord w0`, and the boot disjunct holds at the pinned `w0`.
+  (2) The rest arm of `dataBodyB` gains `¬ noRecord w0 → walSyncedPos (walOf w0)` beside its boot pin (the at-rest
+  mark, carried from the allocation). (3) `dataOpenB_pin(_raw)` take `¬ noRecord w → walSyncedIn (walOf w)` (the
+  caller's `RestW` gives `w.rest`, `walSyncedIn_of_rest`). (4) Merge of WAL lead 73 into the r18 head:
+  `dataStoreR_crashN.spec` takes lead 73's `HN` wand as `dataStoreR_crash.spec` does; `floorNzK` folds into lead 73's
+  `walPinNz` (one definition).
+- **Defect:** lead 71's finding (#92 7681094833): the rest arm allows `noRecord w0 ∧ n = 1`, where the open raised the
+  floor to `metaIdx D` with no WAL record. codex-1: that open cannot commit there; the obligation belongs at the commit.
+- **Evidence:** codex-1 #92 7681107537 (the ruling); lead 70's `walRestWM` → `walRestRep_rest` chain for `w.rest`.
+- **Proposed change:** as above. Polarity: untrusted (internal invariants and laws); no axiom, trusted model or final
+  statement.
+- **Decision:** adopted (codex-1 #92 7681107537).
