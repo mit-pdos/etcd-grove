@@ -40693,3 +40693,24 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      forwarded arm, beside the existing one), unless the handler's answer gains it.
   5. So `leaseKeepAlive`'s not-found `sorry` stays (not moved): closing it needs (a) and (b). Untrusted both; no axiom's
      text changes.
+- **Session 43 (2026-12-13): the forwarded 404's design; gap (a) of Session 42 closed (untrusted, #92 7658355232).**
+  1. **The forwarded 404 (design only, `/shared/tmp/lease-fwd404.md`).** The evidence `⌜au⌝ ∨ revokedK` is a fact of the
+     leader's lessor after a read covering the grant, so it must be made at the leader from the witness and come back
+     with the 404. Options: (A) the witness reaches the leader's handler through the request's ticket (`raftProto`'s
+     `/leases` `req`, R2's registry `renewSent γk oτ0` widened to `(oτ0, oPg)`, the witness in cluster coordinates);
+     (B) a `/leases` 404 clause in `raftProto`'s `resp` (so `NewPeerHandler_dist`'s claim) and in R2's `RenewHTTP` post;
+     (C) `kaDn`'s TTL 0 weakened to `leaseEndedK ∨ forwarded`: breaks E2's approved entry (its member lemma must give the
+     strong form at followers too) and `cache.renew`'s assertion 2; (D) the leader proving it without the witness
+     (false of Go: a grant committed after the leader's read), the follower re-reading (code fixed), or the names-only
+     `RenewHTTP` axiom's 404 arm strengthened (false for its premise). **Recommended: (A)+(B), one change, as an
+     extension of R2** (its §1 registry, §2 post, §3 `renewFnOk`; trusted: `raftProto`, `NewPeerHandler_dist`'s claim,
+     R2's `RenewHTTP`: for Frans/E with R2). Until then the forwarded `ErrLeaseNotFound` keeps a marked `sorry`.
+  2. **Gap (a).** `v3rpc.kaUp E γl γk γrr j q`, `kaUpOk E γl γk γrr Up`, `raftLeaseRenew au s E γl γk γrr S'` take the KV
+     names and the server's `ServerRaftNames γrr`; `kaUp` gains `□ ∀ Pg, ⌜q.oPg = some Pg⌝ -∗ ⌜γk.lm = .revocable⌝ -∗
+     srvRLogLb γrr Pg ∗ ⌜q.id ∈ logRevGrantIds γk.lm Pg⌝`; `raftLeaseRenew` a binder `oPg` and the same premise at its
+     `id` (`LeaseRenew.spec`'s verbatim). `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec` take a binder `γrr` after
+     `γk`; the handler passes `q.oPg` (the witness moved to the decoded id by `Hqv`); `raftLeaseRenew_of_server` and
+     `raftLeaseRenew_server` are at `γr.raft` and pass the contract's `oPg` (no more `none`). `ClientPortTable` and
+     `InvGrpcStart` need no edit (the table names the specs as `Prop`s; the grpc registration does not instantiate
+     `kaUpOk`). No producer of `kaUpOk` exists yet (E2's entry will be one; `kaUpZero`'s `none` meets the witness by
+     `cases`).

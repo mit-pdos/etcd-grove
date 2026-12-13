@@ -2138,7 +2138,7 @@ theorem raftLeaseRenew_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
-      raftLeaseRenew ρ.kv.au s E γl ρ.kv
+      raftLeaseRenew ρ.kv.au s E γl ρ.kv γr.raft
         iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) :=
   raftLeaseRenew_of_server EtcdServer.wp_LeaseRenew s E ρ γr γl hT hρ
 

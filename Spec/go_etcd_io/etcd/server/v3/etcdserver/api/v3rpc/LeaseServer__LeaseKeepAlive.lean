@@ -37,15 +37,15 @@ token to the renewals (`levelTok v3rpc.ctxErrLvl`, the contract's weak context),
 the caller's `levelTok v3rpc.ctxErrLvl`, returned. -/
 abbrev v3rpc.LeaseServer.LeaseKeepAlive.spec : Prop :=
   ∀ (p s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (γl : GName) (γk : KVNames)
-    (S' : IProp GF) (st : GoInterface) (γs : StreamNames)
+    (γrr : ServerRaftNames) (S' : IProp GF) (st : GoInterface) (γs : StreamNames)
     (Up : Nat → KaReqM → IProp GF) (Dn : Nat → (w64 × w64) → IProp GF)
     (ci : GoInterfaceOk) (tok : Option GoString) (au : Bool) (cd : context.ContextDesc (IProp GF)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRenew au s E γl γk S' ∗
+      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRenew au s E γl γk γrr S' ∗
       srvStreamIs st γs pbLeaseKeepAliveRequest pbLeaseKeepAliveResponse Up Dn ci cd ∗
       □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗
       v3rpc.kaStreamSpec s E γl γk γs tok Dn ∗
-      v3rpc.kaUpOk E γl Up ∗
+      v3rpc.kaUpOk E γl γk γrr Up ∗
       srvRecvTok (Req := pbLeaseKeepAliveRequest) γs [] ∗
       srvSendTok (Rep := pbLeaseKeepAliveResponse) γs [] ∗ S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl ∗ ⌜5 ≤ threadBound GF⌝ }}
     (App (Val (p @!! go.GoType.PointerType v3rpc.LeaseServer.ty @!! go!"LeaseKeepAlive")) (Val #st))

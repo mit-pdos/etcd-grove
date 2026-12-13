@@ -132,19 +132,17 @@ theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (h
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
-      raftLeaseRenew ρ.kv.au s E γl ρ.kv
+      raftLeaseRenew ρ.kv.au s E γl ρ.kv γr.raft
         iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) := by
+  subst hρ
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hpr⟩
   iunfold raftLeaseRenew
-  iintro %ci %tok %cd %id %n %m %oτ0 !> %Φ ⟨⟨HRD, Htok, Hlg, Hrr⟩, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub,
-    #Hllb, #Hτ⟩ HΦ
-  -- (#90 keepAliveOnce E1) no grant witness through the contract yet (`none`; `kaUp` would carry it)
-  ihave #HPg0 : iprop(□ (∀ Pg : List EntryModel, ⌜(none : Option (List EntryModel)) = some Pg⌝ -∗
-      ⌜γr.kv.lm = .revocable⌝ -∗ srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝)) $$ []
-  · imodintro; iintro %Pg %h; cases h
-  wp_apply (hRn s E ρ γr γl ci cd tok id n m oτ0 none) $$ [HRD Htok Hlg Hrr Hetok]
+  iintro %ci %tok %cd %id %n %m %oτ0 %oPg !> %Φ ⟨⟨HRD, Htok, Hlg, Hrr⟩, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause,
+    #Hpub, #Hllb, #Hτ, #HPg⟩ HΦ
+  -- (#90 keepAliveOnce, gap (a)) the request's grant witness, through the contract (`kaUp`)
+  wp_apply (hRn s E ρ ρ.rd γl ci cd tok id n m oτ0 oPg) $$ [HRD Htok Hlg Hrr Hetok]
     as %ttl %err ⟨HRD, Htok, Hetok, Hlg, Hrr, Hans⟩
-  · iframe; iframe #; ipureintro; exact ⟨hT, hρ⟩
+  · iframe; iframe #; ipureintro; exact ⟨hT, rfl⟩
   iapply HΦ
   iframe
   iunfold renewAns

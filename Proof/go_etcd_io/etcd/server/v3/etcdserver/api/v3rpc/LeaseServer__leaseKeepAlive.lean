@@ -157,7 +157,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hCV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.leaseKeepAlive.spec (GF := GF) (hG := hG) := by
-  intro p s A cid mid E γl γk S' st γs Up Dn ci tok au cd
+  intro p s A cid mid E γl γk γrr S' st γs Up Dn ci tok au cd
   wp_start as ⟨#Hls, #HRn, #Hst, #Htk, #Hspec, #HUp, Hrt, Hstt, HS, HR, HE⟩
   ihave #Hls' := Hls
   iunfold v3rpc.leaseServerAt at Hls'
@@ -256,8 +256,12 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     iunfold v3rpc.kaUpOk at HUp'
     ihave #HUq := HUp' $$ HUpq
     iunfold v3rpc.kaUp at HUq
-    icases HUq with ⟨#Hnb, #Hmb, #Hτq⟩
-    ihave #HRn' := HRn $$ %ci %tok %cd %v.ID' %q.nb %q.mb %q.oτ
+    icases HUq with ⟨#Hnb, #Hmb, #Hτq, #HPgq⟩
+    -- (#90 keepAliveOnce, gap (a)) the request's grant witness, at the decoded id
+    ihave #HPgv : iprop(□ (∀ Pg : List EntryModel, ⌜q.oPg = some Pg⌝ -∗ ⌜γk.lm = .revocable⌝ -∗
+        srvRLogLb γrr Pg ∗ ⌜v.ID' ∈ logRevGrantIds γk.lm Pg⌝)) $$ []
+    · rw [← Hqv]; iexact HPgq
+    ihave #HRn' := HRn $$ %ci %tok %cd %v.ID' %q.nb %q.mb %q.oτ %q.oPg
     wp_apply HRn' $$ [HS HE] as %ttl %rerr ⟨HS, HE, Hans⟩
     · iframe; iframe #
     (try wp_auto)
