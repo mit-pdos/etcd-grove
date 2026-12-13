@@ -45902,3 +45902,15 @@ spec passed in as in NodeBridge. No existing statement or trusted text changes.
 Prove the third confRowW case from the members image at the applied prefix,
 with its confView and the snapshot configuration bound. Add standalone
 BootConfRows lemmas only. No existing statement or trusted row changes.
+
+## 2026-12-12 — W02 at robust-int e5109ce5a14 (I-W, I-F, I-B, I-R, I-S)
+
+Port the guarded boot certificate and its sole consumer from fresh-w02-codex1
+129bc108b08. The old `∀ γd, ⊢ D.openCertU γd` requests a generation at
+zero, refuted by `bootCert_FDU_zero`. Require the certificate at the
+generation identified by `D.isDataStoreUS γd` and return the handle along
+with it. This weakens the producer obligation and preserves the resources
+of `bootstrapBackend_member`. There is no change to the trusted boundary.
+Generalize the lend proof at the real member, so the G1 walk and linked
+first-start constructor use the same crash laws. Use the single built row
+from member-start 2ece213aa0a. Do not restore the retired boot-only branch.
