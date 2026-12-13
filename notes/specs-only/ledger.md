@@ -48792,3 +48792,28 @@ restart) takes lead 24a's membership form: raft's view at `A₀` is `m = simple 
 `crash/skel/RestartNodeLinked.lean`: `X04.lawSeam` (W61, the start at codex-1's `X04.seamStartInputs`) and `X04.core`
 (W07, `NewServer.wp_proofRCore` with `wp_NewServerR`'s linked callees, the tagged close `bootstrappedServer.wp_CloseTag`).
 No interface hypotheses; no trusted text or axiom changes.
+
+## 2026-12-13 — data-r5 lead 13: the commit obligation in the ticket; `applySnapshot.specSnapM (some _)` over `SrvStore` (I-S, I-B, I-L)
+
+**(1) `icLaw`: the resource form** (codex-1 asked in 7668182109, no answer; decided here). `∀ γb r, srvLentICB.law c γf
+γb r γr k0` cannot be the born store's `icLaw`: `γb`/`r` are the store's stage names, known only to its ticket, and the
+law is proved at the ticket's own pair, not at every pair (claims too much). So the obligation stays inside the store:
+the born store's ticket in flight `Tkn` carries `srvLentICB.law` at its own `(c, γf, γb, r)` (step C), and its `icLaw` is
+only the cluster it is met at, `icLaw cl := cl = c.cl`. `SrvStore` is unchanged (`icLaw : Cluster → Prop`, its docstring
+updated). The overlay's `icLaw` stays `srvLentIC.law S`.
+
+**(2) `applySnapshot.specSnapM (some L)`'s crash arm over `SrvStore`.** Binders: `S : SrvData` → `S : SrvStore`; `c0`
+dropped; `hIM` at `S.idx`; new pure premises `S.dd = cfg.DataDir'`, `L.Cb = S.Cb`, `S.icLaw γr.raft.raft.cl` and
+`S.install.law`. Pre: `srvLiveTaken cfg.DataDir' S i0 J j D` → `S.Tkn i0 J j D ∗ □ snapDirInvH (snapDirOf
+cfg.DataDir') S.γsd S.img S.Rm` (what `Release` takes; the caller has it from `srvSnapROL L.Rm` with `SrvLentAtEq`);
+`S.cl.KBc D D` → `S.KB D D`; row (a) (`□ ∀ π γB gx, kbCmtLaw … S.cl.KBc`) dropped: the install's `kbIcM` comes from
+`install.law` (at `icLaw`). Post: `srvSnapAppliedCrash`'s `srvLiveTk dd S c0 is J' j` → `S.Tk d'.γB is J' j` (the
+binder `S : SrvStore`, no `c0`). The walk (`applySnapshot_walkCrash`) gets the same changes; `Release`'s removal facts
+are install's `□ (S.Cb j -∗ ∀ k ≤ j, S.Rm k)` at the WAL receipt `L.Cb j`, from `rnWalTokA`'s `Hcb` and
+`rnSnapSent1`'s `rnCommitLb` (lead 12's risk 1: checked, it holds). Untrusted; the premises are the store's laws,
+which step C proves at the born store.
+
+**(3) `applyAll.specSnapM (some L)`'s proof** (`ApplyAllSnapCrash`) takes `L.memOkS`'s content (`SrvLentAtS` and
+`icLaw`) in place of `SrvLentAt ∧ srvLentIC.law`; the live take is `take.law`. Lead 12's risk 2 (reg in the image
+certificate): `srvImageM` reads no `reg` (`srvImageOn` reads `γ.cl`, `γ.raft.boot`, `γ.mt`), so `srvImageM {γ with
+reg := r} = srvImageM γ` by `rfl`.
