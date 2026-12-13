@@ -122,7 +122,7 @@ theorem bornInstall_log (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (γd γf
     isplitr; · ipureintro; exact Or.inr ⟨rfl, by simp⟩
     isplitl [Hren Hsrc Hfile]
     · iexists D, i, x, renFileEnt J b J go!"db" i hd s
-      iframe Hsrc Hren Hpath Hpin Hcert Hfile
+      iframe Hsrc Hren Hpath Hpin Hlit Hcert Hfile
       isplitr
       · ipureintro; exact ⟨rfl, by rw [hv.2]⟩
       imodintro; iexact Hw
@@ -161,11 +161,13 @@ private theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) 
       notCrashed ={M, ∅}=∗
         (osNames (L := atCtxD L) J (.only [b]) (.own (l1 + (1 : Qp).half)) h ∗
           osNames (L := atCtxD L) J (.only [go!"db"]) (.own (l2 + (1 : Qp).half)) hd) ∗
-        notCrashed ∗ V ∗ ∀ o : Option (Nat × Nat),
+        notCrashed ∗ ∀ o : Option (Nat × Nat),
         renFileOut J J i (.only [b]) (.only [go!"db"]) b go!"db" h hd
           (.own (l1 + (1 : Qp).half)) (.own (l2 + (1 : Qp).half)) o ={∅, M}=∗
         renFileOut J J i (.only [b]) (.only [go!"db"]) b go!"db" h hd (.own l1) (.own l2) o ∗
-        dataRepB c eqD L g γd γf WLb ∗ bornInstallReceipt c L γd j := by
+        dataRepB c eqD L g γd γf WLb ∗
+          ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r o.isSome) ∗
+          bornInstallReceipt c L γd j := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro b M V
   unfold V b
@@ -199,18 +201,21 @@ private theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) 
   imod bornInstall_log c L g γd γf γc WLb R j J i0 i h hd l1 l2 u nl D d hg hfs hlive hs hf.2.2.1 hu hpr.1 hr
     $$ Hmem Himg Hsaved Hpin Hlit Hcert Hw Hpath Hnl Hname Hfile Hfr Hfl Hd Hrow Hnc with ⟨Hnc, Hmove⟩
   imodintro
-  iframe Hsrc Hdst Hnc Hv
+  iframe Hsrc Hdst Hnc
   iintro %o Hout
   imod Hmove $$ %o Hout with ⟨Hout, Hd, Hrow, Hfr, Hren, %hok', Hdbn, Hlend, Hav⟩
   let dr := daRecv (uint.nat j) D d
   let dx := if o.isSome then daRenStart (uint.nat j) dr else dr
   have hx : dx.pend = none ∧ dx.db = d.db ∧ dx.prov = d.prov ∧ dx.snaps = dr.snaps := by
     cases o <;> simp [dx, dr, daRecv, daRenStart, hpr.1]
+  have hz : o.isSome = dx.ren.isSome := by
+    cases o <;> simp [dx, dr, daRecv, daRenStart, hr]
+  imod ghostVar_update_halves (BornPh.running (some j) none u r o.isSome) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iframe Hout
-  isplitr [Hav]
+  isplitr [Hv Hav]
   rotate_left
-  · iunfold bornInstallReceipt; iexact Hav
+  · iframe Hv; iunfold bornInstallReceipt; iexact Hav
   iunfold dataRepB
   iexists dx
   iframe Hd Hren Hrow
@@ -218,11 +223,11 @@ private theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) 
   iframe Hprov Hpv
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.running (some j) none u r)
+  iexists (BornPh.running (some j) none u r o.isSome)
   iframe Hv'
   isimp only [BornPh.inst, dataBodyB]
   iframe Htr
-  isplitr; · ipureintro; exact ⟨hx.1, hok', hpr.2.2⟩
+  isplitr; · ipureintro; exact ⟨hx.1, hok', hpr.2.2.1, hz⟩
   isplitl [Hcd Htd Hcm Hmr Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot]
   · iexists R, jd, jm, J, i0, hd0, hm, hd, γt, γk, γl, γh, γc, nl
     isimp only [hx.2.2.1]
@@ -266,12 +271,13 @@ theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     T ∗ (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗ □ WLb (uint.nat j) ⊢
       renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (config.backendPathOf c.dd)
         γo (some (1 : Qp).half) (some srvRowShare) J F
-        (fun i => iprop(T ∗ bornInstallReceipt c L γd j ∗ F i)) := by
+        (fun i => iprop(bornTakenAt true c img eqD L γd γf WLb old J j D ∗ bornInstallReceipt c L γd j ∗ F i)) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro T hImg
   unfold T
   iintro ⟨Ht, Hconf, #Hw⟩
   iunfold bornTaken at Ht
+  iunfold bornTakenAt at Ht
   icases Ht with ⟨%g, %u, %r, %γB, %hg, #Hs, Hv, #Hmem, #Hrun, #Hpin, #Hlit, #Hi, #Hsaved,
     %R, #HpR, %hok, #HR, #Hpath⟩
   ihave #Himg : srvImageM c.γ j D $$ []
@@ -317,12 +323,12 @@ theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   imod bornInstall_rep c L g γd γf eqD WLb R j J i0 i h hd l1 l2 u r D hg.1 hsto.2.1
       hlive hs ht hok hg.2.2
     $$ Hmem Himg Hsaved Hpin Hlit Hcert Hw HpR HR Hpath Hv Hrep Hsrc Hdst Hnc
-    with ⟨Hnames, Hnc, Hv, Hmove⟩
+    with ⟨Hnames, Hnc, Hmove⟩
   imodintro
   iframe Hnames Hnc
   isplit
   · iintro Hnames
-    imod Hmove $$ %none [Hnames] with ⟨Hout, Hrep, -⟩
+    imod Hmove $$ %none [Hnames] with ⟨Hout, Hrep, Hv, -⟩
     · isimp only [renFileOut, Fs.logOut, Fs.claimOut]; iframe Hnames
     imod Hclose $$ [Hrep] with -
     · inext; ileft; iexact Hrep
@@ -334,14 +340,15 @@ theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     isplitl [Hv]; · iExactEq Hv; rfl
     iexact HF
   iintro %o Hout
-  imod Hmove $$ %o Hout with ⟨Hout, Hrep, Hav⟩
+  imod Hmove $$ %o Hout with ⟨Hout, Hrep, Hv, Hav⟩
   imod Hclose $$ [Hrep] with -
   · inext; ileft; iexact Hrep
   imodintro
   isplitl [Hout]; · iExactEq Hout; rfl
-  iintro %_
+  iintro %ho
+  isimp only [ho] at Hv
   iframe Hav HF
-  iunfold bornTaken
+  iunfold bornTakenAt
   iexists g, u, r, γB
   iframe Hstore Hv Hmem Hrun Hpin Hlit Hsaved
   isplitr; · ipureintro; exact hg
@@ -349,6 +356,62 @@ theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   iexists R
   iframe HpR HR Hpath
   ipureintro; exact hok
+
+/-- I-S, I-B, I-F. At directory sync the taken index fixes the exact
+payload, and agreement on the durable name fixes the inode. Join the
+two shares for the open. The last wand restores the journal on retry. -/
+theorem bornInstall_syncName (c : DataNU) (L : GooseLocalGS GF) (g : DataGB)
+    (WLb : Nat → IProp GF) (R : Roots) (j : w64) (J old i : Ino) (hs h : NamesH)
+    (d : DA) (D : Data)
+    (hok : runRenOk (some j) d.ren (renImageB d.ren d.snaps))
+    (hz : true = d.ren.isSome) (hi : h.cur !! go!"db" = some (.file i)) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
+    let P := runDbB c L g R WLb J old hs (some j) d.ren (renImageB d.ren d.snaps);
+    let N := fun q : Qp => osNames (L := atCtxD L) J (.only [go!"db"]) (.own q) h;
+    P ∗ ghostMapElem g.γT j DFrac.discard D ∗ N srvRowShare ∗ nameCrash h J go!"db" (durNamed i) ⊢
+      ⌜d.ren = some (uint.nat j) ∧ d.snaps.lookup (uint.nat j) = some D ∧
+        uint.nat (metaIdx D) = uint.nat j⌝ ∗
+      nameCrash h J go!"db" (durNamed i) ∗ dbCertS c.γ (some (uint.nat j)) D ∗
+      □ WLb (uint.nat j) ∗ N 1 ∗ bbolt.fileHoldsMDurC i D ∗
+      (N 1 -∗ bbolt.fileHoldsMDurC i D -∗ P ∗ N srvRowShare) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro P N
+  have hr := (Or.resolve_left hok (by intro hr; simp [hr] at hz)).1
+  unfold P N
+  simp only [hr, runDbB, srvRowShare]
+  iintro ⟨⟨%V, %is, %xr, %er, %hv, Hsrc, Hren, #Hp, #Hpin, #Ht, #Hcert, #Hw, Hfile⟩, #Hlit, Hq, #Hdur⟩
+  ihave %he := ghostMapElem_agree j g.γT _ _ V D $$ Ht Hlit
+  subst V
+  iunfold Robust.dataRenName at Hren
+  icases Hren with ⟨%hfs, %hn, Hhalf, #Hboth, %h0, %cd, %hc, #Hprev⟩
+  icases osNames_agree (L := atCtxD L) J (.only [go!"db"]) _ _ hn h $$ Hhalf Hq with %en
+  subst hn
+  have hi' : h.cur !! go!"db" = some (.file is) := by rw [hc.1]; exact hc.2.1
+  have eq := hi'.symm.trans hi
+  simp only [Option.some.injEq, Fs.Node.file.injEq] at eq
+  subst is
+  have hsplit := osNames_frac (GF := GF) (L := atCtxD L) J (.only [go!"db"]) (1 : Qp).half (1 : Qp).half h
+  rw [Qp.half_add_half] at hsplit
+  iframe Hdur Hcert Hfile
+  isplitr; · ipureintro; exact ⟨trivial, hv.1, hv.2⟩
+  isplitr; · imodintro; iexact Hw
+  isplitl [Hhalf Hq]
+  · iapply hsplit.2; iframe Hhalf Hq
+  iintro HbothNames Hfile
+  icases hsplit.1 $$ HbothNames with ⟨Hhalf, Hq⟩
+  iframe Hq
+  iexists D, i, xr, er
+  iframe Hsrc Hp Hpin Ht Hcert Hfile
+  isplitr; · ipureintro; exact hv
+  isplitl [Hhalf]
+  · iunfold Robust.dataRenName
+    isplitr; · ipureintro; exact hfs
+    iexists h
+    iframe Hhalf Hboth
+    iexists h0, cd
+    iframe Hprev
+    ipureintro; exact hc
+  imodintro; iexact Hw
 
 end arms
 end Perennial.EtcdGrove.etcd_dist.Skel
