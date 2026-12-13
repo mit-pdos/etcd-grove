@@ -47750,3 +47750,31 @@ callback receives the old storeCertR and establishes the new one.
 Abort preserves the old certificate, and the allocated case contradicts
 the pending ticket before touching the private durability resources.
 The history accessor retains the open handle's length lower bound.
+
+## 2026-12-13 — D67 step 3b: the lent read reaches the server's hook through `hookRun`/`csContractA` by a defaulted `BL` parameter (branch `z4-t3-d67/2026-12-12`; T3, lead 7; RECORD, refines eae4cda9b37's 3b, before any layer-2 edit)
+
+Layer 1 is built as eae4cda9b37 says (13f9e5bc09a: `LockInsideApply`'s hook arm `□ ∀ rtx rv, {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx rv }}
+f() {{ Q ∗ rtHeldBL … }}`, frame lemma `backend.hookBL_of_triple`). Found while scoping layers 2-4:
+
+- **Scale.** The server's hook triple reaches `LockInsideApply` through `srvApi.csContractA P f Pre Q Post`
+  (`lease/MvccShapes.lean`:89, `Pre ∗ mvcc.api.hookRun P f Pre Q ∗ (Q ={⊤}=∗ P ∗ Post)`), mentioned in 79 files; the auth
+  specs (`authStore__*`) have no backend name in scope (their backend is `authWR`'s existential `be : AuthBackend`). 27 files
+  unfold `hookRun`. eae4cda9b37's form (`hookRun` gains `B` as its first argument) edits all of them.
+- **Decision (untrusted; I-B → I-L).** `hookRun` and `csContractA` take a LAST parameter
+  `(BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True))`; `hookRun`'s non-nil arm is
+  `□ ∀ rtx rv, {{ P ∗ Pre ∗ BL rtx rv }} f() {{ RET #(); Q ∗ BL rtx rv }}` (at the default, a frame of `True`).
+  - A mention that does not unfold is unchanged (the default).
+  - A consumer at `LockInsideApply` of backend `d`: at `BL = backend.rtHeldBL d.γB d.P d.be` passes the arm as is; at the
+    default it frames (a `hookBL_of_triple` at `True`).
+  - Only the server's path carries the real `BL`: schema's `Must*` (`d` in scope), lessor (`Grant`/`Revoke`/`Checkpoint`/
+    `persistTo`) and mvcc's API (`Write`/`Txn`/`ApiCompactChan`/`Restore`) at a sealed `mvcc.api.storageBL B`
+    (`backend.rtHeldBL` of the storage; law `storageBL_real`), and auth through `authWR`/`authWBackendOk`, which take the
+    `BL` with their backend.
+  - `batchTxSpecG` (InvStore:1731) and `writeCtxM` (Api/WriteCtx.lean:41) take the same `BL` (`kbBL γ.kb`).
+- **Layer 4 (server), the open point of eae4cda9b37 decided.** `hookSpec` (InvServer:507) takes `∀ rtx rv` and
+  `rtHeldBL γB P bl rtx rv` in its pre and post at `applyMeta`'s names, which are pinned: `applyBackend γ ci b` carries the
+  names (`applyMetaAt γ γB P bl b`, `applyMeta` keeps its `∃` for the other users), and the apply invariant ties them to
+  `srvBeOwn`'s `dB` (`ci.SetBackend(be)` sets both `ci.be` and `s.be` to the same backend at `NewServer*` and
+  `applySnapshot`). Checked: no such tie exists today (`srvShare`, InvApplier:1465, holds only `mvccBackend γm ¼ …`).
+- **Polarity.** As eae4cda9b37: hook producers are given more; every other producer owes a frame, which the default gives.
+  No axiom, no trusted text; `hookRun`, `csContractA`, `hookSpec` are not in theorem A's closure today.
