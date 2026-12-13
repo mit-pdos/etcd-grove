@@ -92,7 +92,8 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64) (ep : Loc) (cs : Loc)
     (rac : GoChan) (st : ApplyState) (a at0 : w64) (x : apply.ApplyKV) (γr : ReadNames) (k0 : Nat)
-    (rp : RestartPt) (A : List EntryModel) (γp : WTNames) (dv : Option NodeH) (w : Nat) (g : w64)
+    -- (I-N; member-start lead 13) the driver's view's recovered boot members (`RNNames.k0`, the view row's)
+    (kv : Nat) (rp : RestartPt) (A : List EntryModel) (γp : WTNames) (dv : Option NodeH) (w : Nat) (g : w64)
     (sa : auth.AuthState) (rt : w64),
   P E.authMode → receiptBound GF ≤ 2 ^ 48 →
   ms ≠ [] → entriesFrom f0 ms → loopOk γ st (f0 - 1) →
@@ -114,7 +115,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
       kvAppliedM γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM E γr k0 rp A ∗
       kvBatchR γr (ciEff γ st.k) (f0 - 1) rp A ms ∗
       ⌜uint.Z g = uint.Z γr.raft.ai0 + (ghostOf rp A).length⌝ ∗
-      dvView ρ.raft dv (ghostOf rp A) ∗ dvRes s ρ.raft dv (A ++ ms) ∗
+      dvView ρ.raft kv dv (ghostOf rp A) ∗ dvRes s ρ.raft dv (A ++ ms) ∗
       (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
       srvApRes s γr k0 (ghostOf rp A) ∗
       -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
@@ -125,7 +126,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
       (Val #es)) (Val #ep)) (Val #rac))
   {{ (appliedt appliedi : w64) (shouldStop : Bool),
       RET (PairV (PairV #appliedt #appliedi) #shouldStop);
-        srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft dv (ghostOf rp (A ++ ms)) ∗
+        srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft kv dv (ghostOf rp (A ++ ms)) ∗
         (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
         srvApRes s γr k0 (ghostOf rp (A ++ ms)) ∗
         (∃ (st' : ApplyState) (a' at' : w64) (csl : Loc) (g' : w64),

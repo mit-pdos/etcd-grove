@@ -77,10 +77,10 @@ theorem backend.batchTx.UnsafeCreateBucket.wp_proof
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
     backend.batchTx.UnsafeCreateBucket.spec (GF := GF) (hG := hG) := by
   replace hCreate := bbolt.kvGlue_Tx__CreateBucketIfNotExists_kv hCreate
-  intro γ P W Pk b t st bk bi Hn0 Hn1
+  intro γ P W Pk Pr b t st bk bi Hn0 Hn1
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+    ⟨%db, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
   icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩

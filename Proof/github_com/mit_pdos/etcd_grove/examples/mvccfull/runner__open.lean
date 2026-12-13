@@ -122,16 +122,19 @@ theorem runner.open.wp_proof
     intro x hx; have := (hrecs3 x hx).1
     have h36 : sint.Z (W64 3600) = 3600 := by decide
     simp only []; rw [h36]; exact this
+  ihave HU0 := backend.rbUpdS_true (GF := GF) (· = leaseName) (backend.rbData (mvccfull.rcP (limOf cfg)) D)
+    ((backend.rbData (mvccfull.rcP (limOf cfg)) D).insert go!"lease"
+      (((backend.rbData (mvccfull.rcP (limOf cfg)) D).lookup go!"lease").getD ∅))
   wp_apply (wp_NewLessor lg _ _ (mvccfull.rcKB γB bnb gx (limOf cfg)) (mvccW gx) iprop(True)
       (1 : Qp).half (fun _ => iprop(True)) (· = leaseName)
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n)
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-      (fun _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
+      (fun _ _ => iprop(True)) (fun _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
       (fun x hx => (hrecs3 x hx).2) hrecs4
       -- (2026-12-09, r40) the literal's `MinLeaseTTL: 1` in `[0, MaxLeaseTTL]`
       (by dsimp only; decide))
-    $$ [Hnoh Hwb1 Hrbn]
+    $$ [$HU0 Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
       Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
@@ -214,13 +217,14 @@ theorem runner.open.wp_proof
         · iapply (api.hookRun_nil _ _ _).2; iintro _; imodintro; itrivial
         ihave Hwd : (iprop(True) ={⊤}=∗ (iprop(True) ∗ iprop(True) : IProp GF)) $$ []
         · iintro -; imodintro; isplit <;> itrivial
-        ihave Hcq : backend.commitReq (GF := GF) γB (mvccfull.rcP (limOf cfg)) iprop(True) bnb
-            iprop(True) iprop(True) $$ []
-        · iapply backend.commitReq_true
         rw [etcdStorage_hook, etcdStorage_req]
         simp only [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
         iframe
-        ipureintro; simp
+        -- (D11 (b) layer 2) the trivial request: the storage's plain disjunct
+        isplitr
+        · first | itrivial | (ileft; itrivial)
+        first | (ipureintro; simp) |
+          (isplitr <;> first | itrivial | (ipureintro; simp) | (ileft; iintro !> -; itrivial))
     ihave Hplh : backend.plHook γB func.nil $$ [Hpl1 Hhkp]
     · cases u <;> simp only [Bool.false_eq_true, ↓reduceIte]
       · iexact Hpl1
@@ -229,7 +233,7 @@ theorem runner.open.wp_proof
     rw [etcdStorage_val, mvccfull.rcKB_be]
     (try wp_auto)
     -- `m.be.SetTxPostLockInsideApplyHook(m.hook)`, the hook frozen
-    wp_apply (wp_SetHook γB (mvccfull.rcP (limOf cfg)) (mvccW gx) iprop(True) bnb (1 : Qp).half
+    wp_apply (wp_SetHook γB (mvccfull.rcP (limOf cfg)) (mvccW gx) iprop(True) (fun _ => iprop(True)) bnb (1 : Qp).half
         func.nil f) $$ [Hnoh Hplh Hwb2] as ⟨Hnoh, Hplh⟩
     · iframe #; iframe
     imod backend.plHook_persist γB f $$ Hplh with #HhkRO

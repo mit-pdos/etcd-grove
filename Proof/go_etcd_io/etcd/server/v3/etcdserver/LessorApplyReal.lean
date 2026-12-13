@@ -37,9 +37,11 @@ variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 held in a session that changed nothing the readers see, its pending count below the limit (plus one
 after the put, `p`), out of the hook's window; the write-back token, the lock's resource `W`, and
 the batch lock's invariant `Pk` with `X` after a view shift (the critical section's). -/
-def lessorLk (γ : backend.BNames) (P : backend.BParams) (b : Loc) (W Pk : IProp GF) (p : Bool)
+def lessorLk (γ : backend.BNames) (P : backend.BParams) (b : Loc) (W Pk : IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) (p : Bool)
     (X : IProp GF) : IProp GF :=
   iprop(∃ st : backend.BSess, backend.batchLocked γ P b st ∗ backend.wbTok γ ∗ W ∗
+    Pr (backend.rbData P st.S) ∗
     (|={⊤}=> Pk ∗ X) ∗
     ⌜backend.viewSame P st ∧ st.cnt.hw = false ∧
       sint.Z st.pend < sint.Z P.limit + (if p then 1 else 0)⌝)
@@ -56,16 +58,18 @@ theorem lessorBackend_real
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (lp : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF)
     (hlp : mvcc.leaseParams d.P) (hf : f ≠ func.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.plHookRO d.γB f ∗
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.plHookRO d.γB f ∗
       rwLens RW (lease.lessorBeOn lp d.be) ⊢
     lease.lessorBackend lp Pk #f (backend.wbTok d.γB) RW (apply.bkRT d)
-      (backend.rbPart d.γB (· = go!"lease")) := by
+      (backend.rbPart d.γB (· = go!"lease"))
+      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb)) := by
   iintro ⟨#Hbpkg, #Hspkg, #HB, #Hhk, #Hlens⟩
   obtain ⟨hhas, hRB, hhk⟩ := hlp
-  icases backend.isBackend_b d.γB d.P W Pk d.be $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -,
+  icases backend.isBackend_b d.γB d.P W Pk d.be Pr $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -,
     -, -, -, -, %HPw⟩
   ihave Hsi : (go_etcd_io.etcd.server.v3.storage.schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hspkg
@@ -92,10 +96,10 @@ theorem lessorBackend_real
     isplitr
     · ipureintro; rfl
     iintro !> %Φ !> - HΦ
-    wp_apply (hBT d.γB d.P W Pk d.be) $$ [$Hbpkg $HB] as %t #Ht
+    wp_apply (hBT d.γB d.P W Pk Pr d.be) $$ [$Hbpkg $HB] as %t #Ht
     iapply HΦ
     iunfold lease.leaseBatchTx
-    iexists (lessorLk d.γB d.P d.be W Pk)
+    iexists (lessorLk d.γB d.P d.be W Pk Pr)
     isplitr
     · -- `LockInsideApply()`
       iintro !> %g %Pre %Q %Post %Hfg %Φ' !> ⟨Hcs, Hwb, Hrt⟩ HΦ'
@@ -116,15 +120,15 @@ theorem lessorBackend_real
       rw [hrun]
       iunfold apply.bkRT at Hrt
       icases Hrt with ⟨Hrd, Ho⟩
-      wp_apply (hLI d.γB d.P W Pk d.be t backend.rdOpen DFrac.discard f Pre Q)
-        $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+      wp_apply (hLI d.γB d.P W Pk Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
+        $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, HPr, Ho, -⟩
       · iright
         iframe Hrun
         ipureintro; exact hf
       iapply HΦ'
       iunfold lessorLk
       iexists st
-      iframe Hl Hwb HW
+      iframe Hl Hwb HW HPr
       isplitl [HQ Hcl Hrd Ho]
       · ihave HPP := Hcl $$ HQ
         imod HPP with ⟨HPk, HPost⟩
@@ -138,17 +142,23 @@ theorem lessorBackend_real
       exact Hfree.2.1
     isplitr
     · -- `UnsafePut(Lease, key, val)`
-      iintro !> %X %bk' %key %val %kb %vb %r %Φ' !> ⟨%Hkl, HLk, #HL', #Hkey, #Hval, Hrb⟩ HΦ'
+      iintro !> %X %bk' %key %val %kb %vb %r %Φ' !> ⟨%Hkl, HLk, #HL', #Hkey, #Hval, Hrb, HRbP⟩ HΦ'
       icombine HL HL' gives %Hbk'
       subst Hbk'
       iunfold lessorLk at HLk
-      icases HLk with ⟨%st, Hl, Hwb, HW, HX, %Hs⟩
+      icases HLk with ⟨%st, Hl, Hwb, HW, HPr, HX, %Hs⟩
       obtain ⟨hvs, hhw, hpend⟩ := Hs
       simp only [Bool.false_eq_true, ↓reduceIte, Int.add_zero] at hpend
       have hlim := HPw.2.2.1
       have hpend1 : sint.Z st.pend + 1 < 2 ^ 58 := by omega
       icases backend.batchLocked_rbPart d.γB d.P d.be st (· = mvcc.leaseName) r $$ [$Hl $Hrb]
         with ⟨Hl, Hrb, %Hr⟩
+      -- (D11 (b) slice 4) the caller's update of `Pr`, to the session's view after the put
+      have hmod := backend.rbAgree_modify (P := d.P) (S := (· = mvcc.leaseName)) (D := st.S) (bk := r)
+        (n := mvcc.leaseName) (fun bk0 => bk0.insert kb vb) Hr hRB rfl
+      imod (backend.rbUpdS_spend (P := d.P) (S := (· = mvcc.leaseName)) (D0 := st.S)
+        (D1 := (st.put mvcc.leaseBI kb vb false false).S) (bk' := mvcc.rbSet r mvcc.leaseName kb vb)
+        Hr hmod.1 hmod.2) $$ [$HRbP $HPr] with HPr
       ihave Hrb : backend.rbPut d.γB d.P mvcc.leaseBI.name st.S $$ [Hrb]
       · rw [hrp]
         iapply (backend.rbPart_congr d.γB _ (backend.rbData d.P st.S) r (fun n hn => Hr n hn)).2 $$ Hrb
@@ -159,16 +169,17 @@ theorem lessorBackend_real
           rw [show mvcc.leaseName = mvcc.leaseBI.name from rfl, hHB] at h
           simpa using h)
       ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.leaseBI.name kb (mvcc.lease_not_fk kb)
-      wp_apply (hUP d.γB d.P W Pk d.be t st bk mvcc.leaseBI key val kb vb hhas (by rw [Hkl]; decide)
+      wp_apply (hUP d.γB d.P W Pk Pr d.be t st bk mvcc.leaseBI key val kb vb hhas (by rw [Hkl]; decide)
           (by rw [Hkl]; decide) hpend1 (fun h => absurd h (by rw [hSB]; decide))
-          (fun h => absurd h (mvcc.lease_not_fk kb)) (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
+          (fun h => absurd h (mvcc.lease_not_fk kb)) (mvcc.KBReal.P_hv_of_ne d (by decide))
+      (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
           (_hkc := by decide))
         $$ [$Hbpkg $HB $Ht $Hl $Hbk $Hkey $Hval $Hhkp $Hrb $Hfkp] as ⟨Hl, -, Hrb, -⟩
       iapply HΦ'
-      isplitl [Hl Hwb HW HX]
+      isplitl [Hl Hwb HW HX HPr]
       · iunfold lessorLk
         iexists (st.put mvcc.leaseBI kb vb false false)
-        iframe Hl Hwb HW HX
+        iframe Hl Hwb HW HX HPr
         ipureintro
         refine ⟨mvcc.viewSame_putHB HPw hHB hhas hvs, hhw, ?_⟩
         simp only [↓reduceIte]
@@ -195,7 +206,7 @@ theorem lessorBackend_real
     · -- `Unlock()`
       iintro !> %p %X %Φ' !> HLk HΦ'
       iunfold lessorLk at HLk
-      icases HLk with ⟨%st, Hl, Hwb, HW, HX, %Hs⟩
+      icases HLk with ⟨%st, Hl, Hwb, HW, HPr, HX, %Hs⟩
       obtain ⟨hvs, hhw, hpend⟩ := Hs
       have hroom : sint.Z st.pend + d.P.hookMax < 2 ^ 58 := by
         have h1 := HPw.2.2.1
@@ -204,10 +215,10 @@ theorem lessorBackend_real
       ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin d.γB d.P st hvs
       imod HX with ⟨HPk, HX⟩
       -- (`wp_apply` aborts here without a message, as in mvcc's `bt_unlock`: the triple applied by hand)
-      iapply ((backend.batchTxBuffered.Unlock.bare hUL) d.γB d.P W Pk d.be t st X hhw hroom)
-        $$ %Φ' [Hl Hwb HW HPk HX] HΦ'
+      iapply ((backend.batchTxBuffered.Unlock.bareR hUL) d.γB d.P W Pk Pr d.be t st X hhw hroom)
+        $$ %Φ' [Hl Hwb HW HPk HX HPr] HΦ'
       iframe Hbpkg HB Ht Hl Hwb
-      ileft; iframe HW HPk HX Hth; ipureintro; exact Hnw
+      ileft; iframe HW HPk HX Hth HPr; ipureintro; exact Hnw
   · -- the lent part lends `le.b`
     iintro !> HRW
     iunfold rwLens at Hlens
@@ -235,8 +246,8 @@ theorem lessorApplyOk_real
     lessorApplyOk lp := by
   iintro ⟨#Hbpkg, #Hspkg⟩
   iunfold lessorApplyOk
-  iintro !> %d %W %Pk %f %RW %hlp #HB #Hhk %hf #Hlens
-  iapply lessorBackend_real hBT hLI hUP hUL hID hName hSafe lp d W Pk f RW hlp hf
+  iintro !> %d %W %Pk %f %RW %Pr %hlp #HB #Hhk %hf #Hlens
+  iapply lessorBackend_real hBT hLI hUP hUL hID hName hSafe lp d W Pk f RW Pr hlp hf
   iframe #
 
 end real

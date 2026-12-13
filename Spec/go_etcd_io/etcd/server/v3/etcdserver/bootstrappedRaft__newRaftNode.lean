@@ -73,6 +73,8 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
     (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (Q : GName → IProp GF)
     -- (restart S3 item 5, Q35 (a)) how the node boots
     (bt : RNBoot)
+    -- (I-N; member-start lead 12, 2026-12-12) the boot members the generation recovered (`RNNames.k0`), a label
+    (k0 : Nat)
     -- (d6 (3b) steps 1-2, 2026-12-07) the WAL durability's snapshot hook (`WalNamesK.sd`; until then
     -- `True`) and the server's own-snapshot evidence (`RNNames.sdo`)
     (sdK sdO : w64 → IProp GF)
@@ -123,7 +125,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
       ∃ (n : NodeH) (γw : RNNames GF) (f : GoFunc) (st : GoInterface) (terms : GoSlice),
         ⌜γw.node = γr ∧ γw.id = cv.ID' ∧ γw.nl = n ∧ γw.pre = pre ∧ γw.ms = bv.storage' ∧
           γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ γw.a0 = bt.a0 ∧ γw.t0 = bt.t0 ∧ γw.commit0 = bt.commit0 ∧
-          γw.snap0 = bt.snap0⌝ ∗
+          γw.snap0 = bt.snap0 ∧ γw.k0 = k0⌝ ∗
         -- the node API's node and (2026-10-30, the repair) its whole running token
         isNode n γr.cl srvClusterN cv.ID' ∗
         nodeRunning n γr.cl srvClusterN 1 ∗ nodeTagPin γr.cl n SV ∗

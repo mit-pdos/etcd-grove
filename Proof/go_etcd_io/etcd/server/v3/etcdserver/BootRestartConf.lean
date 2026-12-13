@@ -51,7 +51,8 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
           cs.Learners' ↦* (keys.filter (membership.learnerOfBk (backend.rbData d.P D))) }} := by
   iintro %Φ ⟨#Hpkg, %Hlg, Htok, Hn, #HnNC⟩ HΦ
   iunfold bootNewPostIn at Hn
-  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  icases Hn with ⟨#HBS, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
+  ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
   icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P D)).1 $$ HRB
     with ⟨HRm, HRo⟩
   iapply wp_fupd
@@ -61,7 +62,7 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
   icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
   icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1, HO2⟩
   · iframe HOp; iexact HPool
-  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
+  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (fun _ => iprop(True)) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
     as %cs ⟨HkP, Htok, HRm, Hcs⟩
   · iframe HkP Htok HRm HB HnNC
     ipureintro; exact Hlg
@@ -84,7 +85,7 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
     rfl
   iunfold bootNewPool
   iunfold bootNewPoolM
-  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC HOk
+  iframe HBS HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC HOk
   iunfold bootLeft
   iframe Hwb HO
 

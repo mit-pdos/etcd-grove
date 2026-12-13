@@ -156,7 +156,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     (f : Bool)
     (hE : cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ γrn.wal.h = h)
     (hMem : K.Mem srv ρ.rd γrn.id γrn.commit0) :
-    K.Qo γrn ∗ token γrn.wal.stop ∗ K.Qs i0 h ∗
+    K.Qo γrn ∗ K.Qs i0 h ∗
       srvServeStock srv E ∗ srvWatchBuilt srv E ∗
       srvBuiltGF (some i0) q srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
@@ -176,7 +176,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     builtRF K cfg srv ρ E₀ lg γn idm lm γl := by
   obtain ⟨hlg, hag, hγa, hγl, hh⟩ := hE
   have hkv : restartKV ρ.rd.kv [] = bootKVOn := MemberDir.restartKV_nil ρ.rd.kv hlog hch
-  iintro ⟨Hqo, Hstop, Hqs, Hstk, Hwb, Hsb, Hgap, Hview, #HroL, Htk, Hserve, Hsv, Hmc, #Hoff, Hrc, Hnm, Htr, Hslots,
+  iintro ⟨Hqo, Hqs, Hstk, Hwb, Hsb, Hgap, Hview, #HroL, Htk, Hserve, Hsv, Hmc, #Hoff, Hrc, Hnm, Htr, Hslots,
     #Hls, #Hcca, #Hau, Hkeep⟩
   ihave Hsb := srvBuiltRCL_of_gapF (K.modeAt srv γrn.commit0) i0 q f γa srv γA ci TM E ρ ρ.rd _ γrn b
     (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl) $$ [Hsb Hgap Hview HroL Htk]
@@ -189,7 +189,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
   iexists γa, γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data), i0, h,
     ρ.rd.raft.raft.boot.length
   rw [hkv]
-  iframe Hqo Hstop Hqs Hstk Hwb Hsb Hserve Hsv Hmc Hoff Hrc Hnm Htr Hslots Hcca Hau Hkeep
+  iframe Hqo Hqs Hstk Hwb Hsb Hserve Hsv Hmc Hoff Hrc Hnm Htr Hslots Hcca Hau Hkeep
   isplitr
   · ipureintro; exact ⟨hlg, hag, hγa, hγl, hh, hMem, hau⟩
   iexists [], [], (W64 0)

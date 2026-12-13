@@ -31,8 +31,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.lessor.Recover.wp_proof
     (hIR : lease.lessor.initAndRecover.spec (GF := GF) (hG := hG)) :
     lease.lessor.Recover.spec (GF := GF) (hG := hG) := by
-  intro lp γl oldbe d W Pk qo S r rd rd0 L I mono recs U reqOf Lr ε hS hLp hrecs hmono hU hrq hLr hrem0 hcap
-  wp_start as ⟨#Hinv, #Hcfg, #Hmode, HUo, #Hrq, #HTtl, Hbo, Hown, Hrvk, Hro, #Hgr, #HB, Ho, Htoks, Hrb, Heh, #Hee⟩
+  intro lp γl oldbe d W Pk qo S r rd rd0 L I mono recs U reqOf Lr ε Pr hS hLp hrecs hmono hU hrq hLr hrem0 hcap
+  wp_start as ⟨#Hinv, #Hcfg, #Hmode, HUo, #Hrq, #HTtl, Hbo, Hown, Hrvk, Hro, #Hgr, #HB, Ho, Htoks, Hrb, Heh, #Hee, HU⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hinv' := Hinv
@@ -82,8 +82,10 @@ theorem lease.lessor.Recover.wp_proof
   -- `le.initAndRecover()`
   have hS' : S mvcc.leaseName := hS
   have hrecs' : backend.bktEnts ((r.lookup mvcc.leaseName).getD ∅) = recs.map leaseRecEnc := hrecs
-  wp_apply (hIR lp lm' np h hx mt d.γB d.P W Pk d.be qo S r recs hS' hLp hrecs')
-    $$ [$Hpkg $Hb $Hlm $HM' $Hmt $Hnp $Hnot $Hh $Hhq $HB $Ho $Htoks $Hrb]
+  ihave HU : backend.rbUpdS Pr S r (r.insert mvcc.leaseName ((r.lookup mvcc.leaseName).getD ∅)) $$ [HU]
+  · rw [show mvcc.leaseName = (go!"lease" : GoString) from rfl]; iexact HU
+  wp_apply (hIR lp lm' np h hx mt d.γB d.P W Pk d.be qo S r recs Pr hS' hLp hrecs')
+    $$ [$Hpkg $Hb $Hlm $HM' $Hmt $Hnp $Hnot $Hh $Hhq $HB $Ho $Htoks $Hrb $HU]
     as ⟨%ls, %h', %hx', %Hlen, Hb, Hlm, HM', Hrl, #Hr, Hnp, Hnot, Hh, Hhq, Ho, Hrb⟩
   (try wp_auto)
   -- the ghost step: the recovered leases in place of the old ones

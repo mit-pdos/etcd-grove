@@ -104,10 +104,10 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
     backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG) := by
   replace hBucket := bbolt.kvGlue_Tx__Bucket_kvw hBucket
   replace hDelete := bbolt.kvGlue_Bucket__Delete_kv hDelete
-  intro γ P W Pk b t st bk bi key kb dk own
+  intro γ P W Pk Pr b t st bk bi key kb dk own
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+    ⟨%db, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
   icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩

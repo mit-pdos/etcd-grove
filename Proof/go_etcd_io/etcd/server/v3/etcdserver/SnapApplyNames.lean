@@ -97,6 +97,8 @@ variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci 
     (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).BkTie = srvBkTie d' := rfl
 @[simp] theorem snapE_f : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).f = g := rfl
 @[simp] theorem snapE_RD : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).RD = E.RD := rfl
+@[simp] theorem snapE_adminGate :
+    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).adminGate = E.adminGate := rfl
 @[simp] theorem snapE_γrev : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).γrev = E.γrev := rfl
 @[simp] theorem snapE_authMode :
     (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).authMode = E.authMode := rfl

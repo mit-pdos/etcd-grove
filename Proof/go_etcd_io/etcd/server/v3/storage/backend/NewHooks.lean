@@ -37,12 +37,18 @@ theorem backend.NewHooks.wp_proof
   iexists _
   isplitr
   · ipureintro; rfl
-  iintro !> %st %stop %m %u !> %Φ' Hpre HΦ'
-  iapply (hOn γ P Pk b t ⟨f⟩ st stop m u) $$ [Hpre] HΦ'
-  icases Hpre with ⟨Hl, HWR⟩
-  iframe
-  iframe Hf
-  iPkgInit
+  iintro !> %st %stop %m %u !> %Φ' ⟨Hl, HWR, -, Hpre⟩ HΦ'
+  iapply (hOn γ P Pk b t ⟨f⟩ st stop m u) $$ [Hl HWR Hpre]
+  · iframe
+    iframe Hf
+    iPkgInit
+  iintro !> ⟨%st', Hl, HWR, Hpay, %Hs⟩
+  iapply HΦ'
+  iexists st'
+  iframe Hl HWR Hpay
+  isplitr
+  · itrivial
+  ipureintro; exact Hs
 
 end proof
 
