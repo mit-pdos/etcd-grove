@@ -106,12 +106,26 @@ theorem of_nodeStart (start : NodeStartSpecR (GF := GF) (hG := hG)) :
   iNamed Hpre
   iunfold input at Hpr
   icases Hpr with ⟨Hvac, HrS, Hwrec, Hkeep⟩
+  -- (member-start lead 24a) `NodeStartSpecR`'s membership form: the configuration at `A₀` the voters'
+  -- (`srv_confAt_eq_simple`), the applied members' ids the voters (`srvMemIds_cfg_inv`, the boot log within)
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, Hcs, H13, H14, Hk0b⟩ := Hraft
+  imod srv_confAt_eq_simple ⟨γr, [], W64 0⟩ (srvLE ⟨γr, [], W64 0⟩ A₀) A₀.length m
+      (by simp [srvLE]) ⊤ (by simp) (by simp) $$ [$Hlinv $Hconf] with %Hm
+  · iunfold srvRLogLb at HA0; icases HA0 with ⟨#H, -⟩; iexact H
+  imod srvMemIds_cfg_inv ⟨γr, [], W64 0⟩ k0 A₀ ⊤ (by simp) (by simpa using Hk0b) $$ [Hlinv HA0] with %HidsA
+  · iframe Hlinv HA0
+  simp only [List.nil_append] at HidsA
+  ihave #HconfV : confView γr.cl A₀.length m $$ []
+  · iunfold confView; ileft; iexact Hconf
+  have Hcs' : confStateIs cs m := by rw [Hm]; exact Hcs
+  have Hmv : m = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀) := by
+    rw [Hm]; show _ = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀); rw [HidsA]
   wp_apply (start γr E b ss wal cl sd dq bv cv lok γs hw pv ctxs issued σ cs S m A₀ k0 sdK sdO)
     $$ [Hb Hc Hrest Hpeers Hvac HrS Hwrec] as %r ⟨%γw, %rv, %hn, Hpost⟩
   · iframe Hb Hc Hrest Hpeers Hvac HrS Hwrec
     iframe #
     ipureintro
-    exact ⟨Hraft, Hγsz, Hwvok⟩
+    exact ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, Hcs', H13, H14, Hmv⟩, Hγsz, Hwvok⟩
   iapply HΦ
   iexists γw, rv
   isplitr

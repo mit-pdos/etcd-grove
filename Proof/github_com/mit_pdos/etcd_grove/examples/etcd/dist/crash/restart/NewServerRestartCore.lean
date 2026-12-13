@@ -532,7 +532,7 @@ theorem NewServer.wp_proofRCore
     ipureintro
     refine ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs _ Hcsv Hmsz62, Hnsm, by rw [HiA],
+      restart_cs_bound cs _ Hcsv Hmsz62, Hnsm, by rw [HiA], rfl,
       by first | exact Hrid | (rw [Hrid]; first | exact Hid | exact Hid.symm)⟩, Hγsz, Hwvok⟩
   clear Hrcfg
   (try wp_auto)
@@ -1424,7 +1424,9 @@ theorem NewServer.wp_proofRCore
     -- (d6 (3b) step 2; member-start lead 22) the own snapshot's evidence is the WAL's hook, both the seam's `KL.Sd`
     isplitr
     · rw [Hrnsd, Hrnsdo]; iintro !> %j Hj; iexact Hj
-    ipureintro; exact Hrnsdo
+    isplitr; · ipureintro; exact Hrnsdo
+    iintro !> %j -
+    itrivial
   -- (P-NSR) the loop's share without the stop's token (`rnWalTokLK`): the token is the lender's
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokLK
@@ -2519,7 +2521,8 @@ theorem NewServer.wp_proofRCore
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
-  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = KL.Sd from rfl]
+  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = KL.Sd from rfl,
+    show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = (fun _ => iprop(True)) from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI
