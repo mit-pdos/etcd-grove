@@ -108,8 +108,11 @@ private theorem restart_save (γw γf : GName) (wl p : Loc) (w : WalAbs) (S : Ra
   · iframe Hbf Hrok
   let Q := fun H : WalHist => (iprop(⌜Hl <+: H ∧ walRead (H ++ [WalOpG.save st ([] : List EntryM)]) = some σ' ∧
     walNeedsDrop (H ++ [WalOpG.save st ([] : List EntryM)]) = false ∧ walReadsOf (H ++ [WalOpG.save st ([] : List EntryM)]) = walReadsOf Hl ++ [σ']⌝) : IProp etcdDistGF)
+  have hoc : ⊢ walOpCert (GF := etcdDistGF) c.γ.cl sd (.save st []) := by
+    iunfold walOpCert; ipureintro; trivial
+  ihave #Hoc := hoc
   ihave Hau := storeR_appendAU h γs γw c.γ.cl (memberIdD d i) sd S Hs0 Hl n (.save st []) Q $$
-    Hi Hgs Hhist Hinv Hlb Hp Hpin Hw Hstep
+    Hi Hgs Hhist Hinv Hlb Hp Hpin Hw Hoc Hstep
   iapply (write_save h p st (fun H : WalHist => iprop(allocPendR γw (1 : Qp).half ∗
     ghostVar (WalU.auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
     walAbsU γw (1 : Qp).half (.made h.md (walReadsOf (H ++ [WalOpG.save st ([] : List EntryM)])) (walNz (Hl.take n)).length) ∗
@@ -210,7 +213,8 @@ theorem restart_snap (a : Inputs) :
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γw γd' γf' wl w S σ sp pc sm hrise hroom hsize
-  iintro %Φ ⟨-, Hc, Hsp, -, -, -⟩ HΦ
+  simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, seamWI]
+  iintro %Φ ⟨-, Hc, Hsp, #Hsv, ⟨%gd, #HsdL⟩, #HSD⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hc
   icases Hc with ⟨%a, %sd0, %sloc0, %Hs, -, -, Hp, Ho, -⟩
   iunfold seamOpen at Ho
@@ -226,8 +230,18 @@ theorem restart_snap (a : Inputs) :
   let Q := fun H : WalHist => (iprop(⌜Hl <+: H ∧ walRead H = some σ ∧ walNoDangling H ∧
     walReadsOf (H ++ [WalOpG.snap sm false]) = walReadsOf Hl ++ [σ]⌝) : IProp etcdDistGF)
   ihave Hstep := c12_cert_snap c.γ.cl S sd h.md Hs0 Hl σ sm hread hwl.2 hrise hroom
+  -- (WAL lead 22, O) the record's certificate, from `cu.snap.law`'s carried facts: the law's names agree with the
+  -- owner's on `γf`, `R.SD` is `SDK` of the member's hook there, and the index is above the old commit, so positive
+  ihave %hfg := sdAtR_agree γw g γf gd γf' $$ Hsd HsdL
+  obtain ⟨-, hγf⟩ := hfg
+  subst hγf
+  ihave #Hoc : walOpCert c.γ.cl sd (.snap sm false) $$ []
+  · iunfold walOpCert
+    isplitr
+    · iexact Hsv
+    iapply SDK_pos sd sm.Index' (by omega) $$ HSD
   ihave Hau := storeR_appendAU h γs γw c.γ.cl (memberIdD d i) sd S Hs0 Hl n (.snap sm false) Q $$
-    Hi Hgs Hhist Hinv Hlb Hp Hpin Hw Hstep
+    Hi Hgs Hhist Hinv Hlb Hp Hpin Hw Hoc Hstep
   iapply wp_ncfupd_post _ _ rfl
   wp_apply (write_snap h sp pc sm hsize hroom (fun H : WalHist => iprop(allocPendR γw (1 : Qp).half ∗
     ghostVar (WalU.auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗

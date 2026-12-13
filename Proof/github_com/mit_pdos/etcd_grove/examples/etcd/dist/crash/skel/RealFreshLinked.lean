@@ -88,13 +88,13 @@ theorem dataHandover
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
       codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk) :
     ImgR.dataHandover.spec (member c d bl i a) := by
-  intro L E γd bk Lk Ir cfg
+  intro L E γd bk Lk Ir cfg γB i0
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hlbEq : ∀ γf, a.lb L γf = walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf := by
     intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
   iintro HO Hho Hpre
-  imod dataBorn_handover (memberDataNU c d bl i) (image c d bl) sameImage L E γd bk Lk Ir cfg
+  imod dataBorn_handover (memberDataNU c d bl i) (image c d bl) sameImage L E γd bk Lk Ir cfg γB i0
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
@@ -357,17 +357,19 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L)
     (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd))
-    (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
+    (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
-    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
+    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd
+      (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i := by
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
   let x := extra c d bl i a
   exact newServerFresh_to_handover_of_core (member c d bl i a) c d bl i (memberDataNU c d bl i).γsd
-    (memberSdL (G := G) (memberDataNU c d bl i).γsd) (memberRc (G := G) (memberDataNU c d bl i).γsd) Hd Hcls hb he hfips hs
-    (fun L hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a) hB _ _ hL)
+    (memberSdL (G := G) (memberDataNU c d bl i).γsd) (memberRc (G := G) (memberDataNU c d bl i).γsd)
+    (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) Hd Hcls hb he hfips hs
+    (fun L hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a) hB _ _ _ hL)
     (fun L ρ γil r hρ hc => openLinkU_writer_reg c d bl i im sameImage p L ρ ρ.rd.raft.raft.boot.length γil
       (srvLink (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) { c.γ with reg := r } ρ.lw) r hρ hc)
     hW hDs (fun L hl => fresh_walRows c d bl i a L hl)

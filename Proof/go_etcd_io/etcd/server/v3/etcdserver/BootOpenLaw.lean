@@ -112,6 +112,141 @@ theorem bootOpenLaw_of_bootIcLaw (cl : Cluster) (P : BParams) (md : BModeF HasLC
   iintro !> %γB _
   itrivial
 
+/-- I-B, I-L. **The restart opener's certificate contract** (single mode `md`, at any opened stored index `π0.m0.1`):
+`bootOpenLaw` with the lock's counter half seeded at `uint.nat π0.m0.1` (matching `lsOwn_alloc (uint.nat π0.m0.1)` and
+`consLk`'s boot part `lsOwn π0`). At `π0.m0.1 = 0` it coincides with `bootOpenLaw`. -/
+def bootOpenLawR (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF) (D : Data) (Lk : TLink GF)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Pr : ApplyNames → GMap GoString BktData → IProp GF)
+    (HkOk : (BNames → Data → IProp GF) → Prop) : IProp GF :=
+  iprop(□ ∀ (γA : ApplyNames) (π0 : ApplyPhys) (gx : GName) (bh ci lgh : Loc),
+    ⌜metaIs D π0.m0⌝ -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex -∗
+    storage.isBackendHooks bh
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh -∗
+    isCI ci γA.ci (srvCIP cl γA.reg γA.dn) -∗ srvTermPos cl -∗
+    inv applyN (consInv γA TRow.triv Lk) -∗
+    hooksOk P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) (storage.hooksIface bh) ={⊤}=∗
+    ∃ Hk : BNames → Data → IProp GF, ⌜HkOk Hk⌝ ∗
+      hooksOk P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) (storage.hooksIface bh)
+        (fun γB => Pr (γA.withPh (futPhys π0 γB))) Hk ∗
+      □ (∀ (i0 : Fs.Ino) (γB : BNames), srvLockQ π0.q π0.m0.1 ={⊤}=∗ srvLockQ π0.q π0.m0.1 ∗
+        kbIcMR P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) (md.at i0) γB D
+          (Pr (γA.withPh (futPhys π0 γB))) (Hk γB)) ∗
+      □ (∀ γB : BNames, monoNatAuthOwn π0.ls (1 : Qp).half (uint.nat π0.m0.1) -∗
+        Pr (γA.withPh (futPhys π0 γB)) (rbData P D)))
+
+instance bootOpenLawR_persistent (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF) (D : Data) (Lk : TLink GF)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) (Pr : ApplyNames → GMap GoString BktData → IProp GF)
+    (HkOk : (BNames → Data → IProp GF) → Prop) :
+    Persistent (bootOpenLawR (GF := GF) cl P md D Lk Ir Q Pr HkOk) := by
+  unfold bootOpenLawR; infer_instance
+
+/-- I-B. The old certificate law `bootIcLaw` gives `bootOpenLawR` at `Pr := True`, `HkOk := (· = True)`. -/
+theorem bootOpenLawR_of_bootIcLaw (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF) (D : Data)
+    (Lk : TLink GF) (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) :
+    □ (∀ i0 : Fs.Ino, bootIcLaw cl P (md.at i0) Q) ⊢
+      bootOpenLawR (GF := GF) cl P md D Lk Ir Q (fun _ _ => iprop(True))
+        (fun Hk => Hk = fun _ _ => iprop(True)) := by
+  iintro #Hl
+  iunfold bootOpenLawR
+  iintro !> %γA %π0 %gx %bh %ci %lgh %_ _ _ _ _ _ _ _ _ #Hh
+  imodintro
+  iexists (fun _ _ => iprop(True))
+  isplitr
+  · ipureintro; rfl
+  iframe Hh
+  isplitr
+  · iintro !> %i0 %γB Hq
+    imodintro
+    iframe Hq
+    ihave Hl0 := Hl $$ %i0
+    iunfold bootIcLaw at Hl0
+    ihave Hk := Hl0 $$ %γA %π0 %γB %gx %Ir
+    iapply kbIcM_R $$ Hk
+  iintro !> %γB _
+  itrivial
+
+/-- I-B, I-L. **The snapshot opener's certificate contract** (mode family `bm : Fs.Ino → BModeF`, for
+`OpenSnapshotBackend` / `RecoverSnapshotBackend`): chooses one `Hk` independent of the renamed inode `is`, and supplies
+`kbIcMR` at every `(is, i0, γB)`. -/
+def bootOpenLawRF (cl : Cluster) (P : BParams) (bm : Fs.Ino → BModeF HasLC.hasLC GF) (D : Data) (Lk : TLink GF)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Pr : ApplyNames → GMap GoString BktData → IProp GF)
+    (HkOk : (BNames → Data → IProp GF) → Prop) : IProp GF :=
+  iprop(□ ∀ (γA : ApplyNames) (π0 : ApplyPhys) (gx : GName) (bh ci lgh : Loc),
+    ⌜metaIs D π0.m0⌝ -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex -∗
+    storage.isBackendHooks bh
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh -∗
+    isCI ci γA.ci (srvCIP cl γA.reg γA.dn) -∗ srvTermPos cl -∗
+    inv applyN (consInv γA TRow.triv Lk) -∗
+    hooksOk P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) (storage.hooksIface bh) ={⊤}=∗
+    ∃ Hk : BNames → Data → IProp GF, ⌜HkOk Hk⌝ ∗
+      hooksOk P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) (storage.hooksIface bh)
+        (fun γB => Pr (γA.withPh (futPhys π0 γB))) Hk ∗
+      □ (∀ (is i0 : Fs.Ino) (γB : BNames), srvLockQ π0.q π0.m0.1 ={⊤}=∗ srvLockQ π0.q π0.m0.1 ∗
+        kbIcMR P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) ((bm is).at i0) γB D
+          (Pr (γA.withPh (futPhys π0 γB))) (Hk γB)) ∗
+      □ (∀ γB : BNames, monoNatAuthOwn π0.ls (1 : Qp).half (uint.nat π0.m0.1) -∗
+        Pr (γA.withPh (futPhys π0 γB)) (rbData P D)))
+
+instance bootOpenLawRF_persistent (cl : Cluster) (P : BParams) (bm : Fs.Ino → BModeF HasLC.hasLC GF) (D : Data)
+    (Lk : TLink GF) (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Pr : ApplyNames → GMap GoString BktData → IProp GF)
+    (HkOk : (BNames → Data → IProp GF) → Prop) :
+    Persistent (bootOpenLawRF (GF := GF) cl P bm D Lk Ir Q Pr HkOk) := by
+  unfold bootOpenLawRF; infer_instance
+
+/-- I-B. The old certificate law `bootIcLaw` gives `bootOpenLawRF` at `Pr := True`, `HkOk := (· = True)`. -/
+theorem bootOpenLawRF_of_bootIcLaw (cl : Cluster) (P : BParams) (bm : Fs.Ino → BModeF HasLC.hasLC GF) (D : Data)
+    (Lk : TLink GF) (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) :
+    □ (∀ (is i0 : Fs.Ino), bootIcLaw cl P ((bm is).at i0) Q) ⊢
+      bootOpenLawRF (GF := GF) cl P bm D Lk Ir Q (fun _ _ => iprop(True))
+        (fun Hk => Hk = fun _ _ => iprop(True)) := by
+  iintro #Hl
+  iunfold bootOpenLawRF
+  iintro !> %γA %π0 %gx %bh %ci %lgh %_ _ _ _ _ _ _ _ _ #Hh
+  imodintro
+  iexists (fun _ _ => iprop(True))
+  isplitr
+  · ipureintro; rfl
+  iframe Hh
+  isplitr
+  · iintro !> %is %i0 %γB Hq
+    imodintro
+    iframe Hq
+    ihave Hl0 := Hl $$ %is %i0
+    iunfold bootIcLaw at Hl0
+    ihave Hk := Hl0 $$ %γA %π0 %γB %gx %Ir
+    iapply kbIcM_R $$ Hk
+  iintro !> %γB _
+  itrivial
+
+/-- I-B. `bootOpenLawRF` is covariant in `HkOk`. -/
+theorem bootOpenLawRF_weaken_HkOk (cl : Cluster) (P : BParams) (bm : Fs.Ino → BModeF HasLC.hasLC GF) (D : Data)
+    (Lk : TLink GF) (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Pr : ApplyNames → GMap GoString BktData → IProp GF)
+    {HkOk HkOk' : (BNames → Data → IProp GF) → Prop} (h : ∀ Hk, HkOk Hk → HkOk' Hk) :
+    bootOpenLawRF (GF := GF) cl P bm D Lk Ir Q Pr HkOk ⊢
+      bootOpenLawRF cl P bm D Lk Ir Q Pr HkOk' := by
+  iintro #Hl
+  iunfold bootOpenLawRF at Hl
+  iunfold bootOpenLawRF
+  iintro !> %γA %π0 %gx %bh %ci %lgh %hm #Hp1 #Hp2 #Hp3 #Hp4 #Hbh #Hci #Htp #Hinv #Hh
+  imod Hl $$ %γA %π0 %gx %bh %ci %lgh %hm Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hinv Hh
+    with ⟨%Hk, %hHk, #HhkR, #Hcert, #Hseed⟩
+  imodintro
+  iexists Hk
+  iframe HhkR Hcert Hseed
+  ipureintro; exact h Hk hHk
+
 end law
 
 end EtcdGrove

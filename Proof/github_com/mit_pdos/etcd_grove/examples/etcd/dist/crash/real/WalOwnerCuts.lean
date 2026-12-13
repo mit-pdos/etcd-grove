@@ -148,7 +148,7 @@ theorem storeR_sync (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN �
   · simp at hbad
   have hmd := hp.2 h.γ.inc h.γh h.md rfl
   iunfold storePreR at Hpre
-  icases Hpre with ⟨Hp, Hsh, #Ht, %hok⟩
+  icases Hpre with ⟨Hp, Hsh, #Ht, #Hcs, %hok⟩
   rw [← hmd] at hok
   ihave %hpre := walHistShK_lb_agree γs _ H Hl $$ Hsh Hlb
   have hm : m ≤ H.length := hok.2.2.2.1
@@ -176,7 +176,7 @@ theorem storeR_sync (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN �
       · ipureintro; exact hp
       iapply storeCertR_mark cl sd (walMetaEnc id cid) H m (max m Hl.length); iexact Hcert
     iunfold storeRaftR; ileft; iframe HS
-    iunfold storePreR; iframe Hp Hsh Ht
+    iunfold storePreR; iframe Hp Hsh Ht Hcs
     ipureintro; rw [← hmd]; exact hok'
   have hcount : (walNz (H.take (max m Hl.length))).length = (walNz Hl).length := by
     have hle := Robust.walNz_take_mono H (Nat.le_max_right m Hl.length)
@@ -328,7 +328,7 @@ theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS
     iexists Hs0; iframe Hd
     iapply histSR_histAtR γw Hs0 S $$ Hsr
   iunfold storePreR at Hpre
-  icases Hpre with ⟨Hp, Hsh, #Ht, %hok⟩
+  icases Hpre with ⟨Hp, Hsh, #Ht, -, %hok⟩
   iright
   iexists Hs0, H, (walMetaEnc id cid), m
   isplitr

@@ -18,7 +18,7 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- (I-B, I-F) **The born store's first open** (#92 7672396020). The rest arm at the open's view `(js, hs, hs)` and the pair view `(p, odb)`, the open's token `γo`, four
+/-- (I-B, I-F) **The born store's first open** (#92 7672396020). For the store's timeless WAL lower bounds, the rest arm at the open's view `(js, hs, hs)` and the pair view `(p, odb)`, the open's token `γo`, four
 credits, the backend's cap `γc` at the opened data's stored index, the payload's tie at `odb = none`, and either the
 fresh client's update (`openStep`, at a pre-`Create` datum) or (restart) a present backend with the stage closed, give
 the first open's update over the payload `kbStageB c γc g.γb p`, whose output `Qu` the caller names from the `ropen`
@@ -26,7 +26,7 @@ view at `(p, some D)` and the client's committed update (or the restart's presen
 def bornOpenGlue.law : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF)
+    (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (js : Ino) (hs : NamesH) (p : Option Nat) (odb : Option backend.Data) (D : backend.Data) (γo γc : GName)
     (Out : backend.Data → IProp GF) (gic gout : GName) (isRestart : Bool) (Q : DA → Unit → IProp GF),
     odb = some D ∨ (odb = none ∧ D = ∅) →

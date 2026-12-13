@@ -1,0 +1,68 @@
+/- I-L. The linked batch and run loop at the installed writer. -/
+module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshot
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.cindex
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage go_etcd_io.etcd.server.v3.etcdserver
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org go_etcd_io.raft.v3
+
+section linked
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open etcd_dist.Skel
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+
+/-- I-L. Run the batch at the writer using the installed apply loop.
+The image window k0 stays fixed even when the recovered voter count differs. -/
+theorem EtcdServer.wp_writerBatch (γil : GName) (L : SrvLent GF) (hok : L.startOk)
+    (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) :=
+  EtcdServer.applyAll.wp_proofBatchLink _ (some L) hok.1 hok.2.1 EtcdServer.wp_applySnapshot
+    (EtcdServer.applyEntries.wp_proofBatchLink _ raftpb.Entry.wp_GetIndex ha)
+    EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency
+    (fun k0 => EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink _
+      EtcdServer.wp_shouldSnapshotToDisk EtcdServer.wp_shouldSnapshotToMemory
+      (EtcdServer.snapshot.wp_proofLink _ (fun γ γr lw => lkMoveK_writer γ γr.raft.raft lw γr k0 γil)
+        EtcdServer.wp_Logger EtcdServer.wp_MemberID types.ID.wp_String EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law
+        MemoryStorage.wp_CreateSnapshot errors.wp_Is consistentIndex.wp_ConsistentIndex
+        wp_verifyConsistentIndexIsLatest raftpb.SnapshotMetadata.wp_GetIndex zap.Logger.wp_Info
+        zap.wp_Uint64 zap.wp_String zap.wp_Bool
+        storage.BackendHooks.wp_OnPreCommitUnsafe
+        consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
+        schema.bucket.wp_ID schema.bucket.wp_Name
+        schema.bucket.wp_IsSafeRangeBucket
+        srvTermPos_of_cluster_holds) EtcdServer.wp_compactRaftLog)
+    raftpb.Message.wp_GetTerm EtcdServer.wp_createMergedSnapshotMessage EtcdServer.wp_sendMergedSnap
+    raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law
+    mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+    mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
+    mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot
+    storage.BackendHooks.wp_OnPreCommitUnsafe
+    consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
+    schema.bucket.wp_ID schema.bucket.wp_Name
+    schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
+
+/-- I-L. Combine the writer batch with the snapshot branch of run. -/
+theorem EtcdServer.wp_writerRun (γil : GName) (L : SrvLent GF) (hok : L.startOk)
+    (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) :=
+  EtcdServer.wp_runL_of_batch _ (fun γr k0 lw => snapLink_writer γr lw k0 γil) L hok.2.2
+    (EtcdServer.wp_writerBatch γil L hok ha)
+
+end linked
+end EtcdGrove
+end Perennial

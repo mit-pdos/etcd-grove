@@ -105,7 +105,7 @@ private theorem reopen_owner (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid
   rotate_left
   · iexfalso; iapply allocPendR_allocatedR γw _ $$ Hpend Ha
   iunfold storePreR at Hpre
-  icases Hpre with ⟨Hp, Hsh, #Ht, %hok⟩
+  icases Hpre with ⟨Hp, Hsh, #Ht, #Hcs, %hok⟩
   ihave %hpre := walHistShK_lb_agree γs _ H B $$ Hsh Hlb
   iunfold walHistInvK at Hown
   imod inv_acc hE $$ Hown with ⟨Hi, Hdone⟩
@@ -157,7 +157,7 @@ private theorem reopen_owner (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid
     isplitl [Hrep Hct Hs]
     · iunfold storeCoreTR; iframe Hrep Hsr Hgs Hct Hs
     iunfold storeRaftR; ileft; iframe HS
-    iunfold storePreR; iframe Hp Hsh Ht
+    iunfold storePreR; iframe Hp Hsh Ht Hcs
     ipureintro; exact hok
   imodintro
   iframe Hnc

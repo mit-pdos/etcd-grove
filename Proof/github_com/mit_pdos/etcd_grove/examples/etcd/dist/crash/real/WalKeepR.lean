@@ -400,6 +400,118 @@ def bootPendingR (γw : GName) (cl : Cluster) (id : w64) (Hs0 : WalHist) (md : R
 instance bootPendingR_timeless (γw : GName) (cl : Cluster) (id : w64) (Hs0 : WalHist) (md : Robust.WalMeta) :
     Timeless (bootPendingR (GF := GF) γw cl id Hs0 md) := by unfold bootPendingR; infer_instance
 
+/-- (I-W; WI-2 (c) owner arm O, WAL lead 21's design, ledger 2026-12-13) **The restart store's certificates of the history
+it writes past its history at rest `Hs0`**: the read of `Hs0` with its snapshot's index durable at the store's hook `sd`
+(`walSnapDur`), and every record of the store's history `H` after `Hs0` certified (`walHistCerts`: catch-up's snapshot
+record valid, its index at `sd`). The base of the scan record (`walHistCertsKQ`) that the owner's crash gives the next
+generation, at `|Hs0|`. The same in every phase: at rest the tail is `[]` or the drop record. Persistent. -/
+def storeCertsR (cl : Cluster) (sd : w64 → IProp GF) (Hs0 H : WalHist) : IProp GF :=
+  iprop(∃ σ0 : StorContents, ⌜walRead Hs0 = some σ0⌝ ∗ walSnapDur sd σ0 ∗
+    walHistCerts cl sd (H.drop Hs0.length))
+
+instance storeCertsR_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs0 H : WalHist) :
+    Persistent (storeCertsR cl sd Hs0 H) := by
+  unfold storeCertsR; infer_instance
+
+instance storeCertsR_timeless (cl : Cluster) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (Hs0 H : WalHist) :
+    Timeless (storeCertsR cl sd Hs0 H) := by
+  have : ∀ o, Timeless (walOpCert (GF := GF) cl sd o) := by
+    intro o; cases o <;> unfold walOpCert <;> infer_instance
+  unfold storeCertsR walHistCerts walSnapDur; infer_instance
+
+/-- A positive index's `SDK` is the hook itself. -/
+theorem SDK_pos (sd : w64 → IProp GF) (x : w64) (hx : 0 < uint.nat x) :
+    Perennial.EtcdGrove.Robust.SDK sd (uint.nat x) ⊢ □ sd x := by
+  iintro H
+  iunfold Perennial.EtcdGrove.Robust.SDK at H
+  icases H with (%h0 | ⟨%y, %hy, #Hy⟩)
+  · exact absurd h0 (by omega)
+  have : y = x := by word
+  subst this
+  iexact Hy
+
+/-- (I-W) **The store's certificate covers the read of its history at rest**, at the hook `sd` itself: `storeCertR`
+holds `SDK sd` of every read of the store's history (`pendingRead`'s argument), and the read's snapshot is a record of
+`Hs`, so its index is positive (`SnapPos`). -/
+theorem storeCertR_snapDur (cl : Cluster) (sd : w64 → IProp GF) (md : Robust.WalMeta) (Hs H : WalHist) (m : Nat)
+    (σ : StorContents) (hpre : Hs <+: H) (hnz : Robust.walNz Hs ≠ []) (hr : walRead Hs = some σ)
+    (hsp : SnapPos Hs) :
+    storeCertR cl sd (walAbsOfHist md H m) ⊢ walSnapDur sd σ := by
+  have hmem : rsOf σ ∈ Perennial.EtcdGrove.Skel.Model.hist (walOf (walAbsOfHist md H m)) := by
+    have hσ : σ ∈ Robust.walReadsOf Hs := List.mem_of_getLast? (Robust.walReadsOf_getLast? hnz hr)
+    rw [List.prefix_iff_eq_take.1 hpre, Robust.walReadsOf_take] at hσ
+    simp only [walAbsOfHist, walOf_made, Perennial.EtcdGrove.Skel.Model.hist]
+    exact List.mem_map_of_mem (List.mem_of_mem_take hσ)
+  iunfold storeCertR
+  iintro ⟨%C, %A, -, %hW, #HA⟩
+  obtain ⟨-, hrecs⟩ := hW.2 _ hmem
+  iunfold walSnapDur
+  rcases walRead_snapSrc hr with ⟨-, hn⟩ | ⟨sm, al, hin, hm, hb⟩
+  · ileft; ipureintro; exact hn
+  iright; iexists sm
+  isplitr; · ipureintro; exact hm
+  iapply SDK_pos sd sm.Index' (hsp sm al hin)
+  iapply HA $$ %(uint.nat sm.Index')
+  ipureintro
+  rw [hb]
+  exact hrecs σ.b (by simp [rsOf])
+
+/-- (I-W) **At rest, the store's certificates follow from its certificate and its facts** (the producer at allocation
+and at every closing at rest, `storeRest_intro`): the synced mark is `|Hs0|`, so `walOkFrom` reads `Hs0` with its
+snapshot records positive, and the tail is `[]` or the drop record (certificate `True`). -/
+theorem storeCertsR_rest (cl : Cluster) (sd : w64 → IProp GF) (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist)
+    (w : WalAbs) (dr : Bool) (hok : walRestOkR Hs0 md H Hs0.length w)
+    (hH : H = (if dr then walRestartHist Hs0 else Hs0)) :
+    storeCertR cl sd (walAbsOfHist md H Hs0.length) ⊢ storeCertsR cl sd Hs0 H := by
+  obtain ⟨-, hfrom, hnz, hlen, hpre, -⟩ := hok
+  have htk : H.take Hs0.length = Hs0 := (List.prefix_iff_eq_take.1 hpre).symm
+  obtain ⟨hsome, -, -, -, hsp⟩ := hfrom Hs0.length (Nat.le_refl _) hlen
+  rw [htk] at hsome hsp hnz
+  obtain ⟨σ0, hr⟩ := Option.isSome_iff_exists.1 hsome
+  iintro #Hc
+  iunfold storeCertsR
+  iexists σ0
+  isplitr; · ipureintro; exact hr
+  isplitr
+  · iapply storeCertR_snapDur cl sd md Hs0 H Hs0.length σ0 hpre hnz hr hsp $$ Hc
+  have htail : H.drop Hs0.length = [] ∨ ∃ hs, H.drop Hs0.length = ([] : WalHist) ++ [.drop hs] := by
+    rw [hH]
+    split
+    · unfold walRestartHist
+      split
+      · right; exact ⟨walLastHS Hs0, by simp⟩
+      · left; simp
+    · left; simp
+  have hnil : ⊢ walHistCerts (GF := GF) cl sd [] := by
+    iunfold walHistCerts
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  rcases htail with ht | ⟨hs, ht⟩ <;> rw [ht]
+  · iapply hnil
+  iunfold walHistCerts
+  iapply (BigSepL.bigSepL_snoc (Φ := fun _ (o : WalOp) => walOpCert (GF := GF) cl sd o)).2
+  isplitl
+  · iapply BigSepL.bigSepL_nil.2; iempintro
+  · iunfold walOpCert; ipureintro; trivial
+
+/-- (I-W) **An appended record's certificate extends the store's certificates.** -/
+theorem storeCertsR_snoc (cl : Cluster) (sd : w64 → IProp GF) (Hs0 H : WalHist) (o : WalOp)
+    (hle : Hs0.length ≤ H.length) :
+    storeCertsR cl sd Hs0 H ∗ walOpCert cl sd o ⊢ storeCertsR cl sd Hs0 (H ++ [o]) := by
+  iintro ⟨#Hc, #Ho⟩
+  iunfold storeCertsR at Hc
+  icases Hc with ⟨%σ0, %hr, #Hd, #Ht⟩
+  iunfold storeCertsR
+  iexists σ0
+  iframe Hd
+  isplitr; · ipureintro; exact hr
+  rw [List.drop_append_of_le_length hle]
+  iunfold walHistCerts at Ht
+  iunfold walHistCerts
+  iapply (BigSepL.bigSepL_snoc (Φ := fun _ (o : WalOp) => walOpCert (GF := GF) cl sd o)).2
+  isplitl
+  · iexact Ht
+  · iexact Ho
+
 /-- **The store's one fact before the handoff** (I-W, I-CU, I-R; v6 §2.2 step 4 as built, "Invariant first"), the same
 in every phase (at rest, dropped, open at the handle): the store's pending half of raft's handoff; the client's half
 of the WAL history's share at the store's history `H`; the per-cut image `keepTie cl S0 H m` (every cut a crash may
@@ -407,10 +519,11 @@ keep, from the synced mark `m` on, reads records holding raft's restart state `S
 after C12's raised `Save`); and the shared fact `walRestOkR` (the history at rest `Hs0` a synced prefix of `H`, every
 prefix from `m` on well formed, a write by `m`). Its other half of the share is the owner's (`walRepRS` at rest,
 `walHistInvK` at the handle), so `H` is the WAL's history. `Timeless`. -/
-def storePreR (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist)
-    (m : Nat) : IProp GF :=
+def storePreR (γw γs : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) (S0 : RaftState) (Hs0 : WalHist)
+    (md : Robust.WalMeta) (H : WalHist) (m : Nat) : IProp GF :=
   iprop(bootPendingR γw cl id Hs0 md ∗ walHistShK γs (1 : Qp).half H ∗
-    Perennial.EtcdGrove.etcd_dist.Robust.keepTie cl S0 H m ∗ ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝)
+    Perennial.EtcdGrove.etcd_dist.Robust.keepTie cl S0 H m ∗ storeCertsR cl sd Hs0 H ∗
+    ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝)
 
 /-- I-W, I-R. The durability handoff deposits its invariant, receipt, tokens,
 synced lower bound and one step credit. The boot authority is reused by the
@@ -460,7 +573,7 @@ for the disjunction: whether `newRaftNode` has run is a program fact; the move i
 after it raft's durability vouches for the history (`rnDurInvK`), not the store. -/
 def storeRaftR (a : WalA GF) (sd : w64 → IProp GF) (sloc : Option GName) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) : IProp GF :=
-  iprop((raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗
+  iprop((raftState cl id S0 ∗ storePreR γw γs cl id sd S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗
     storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0 id sloc))
 
 /-- **The restart store's record of its torn status at rest** (I-W; ledger 2026-12-12, piece 4 amendment 6): the
@@ -592,15 +705,16 @@ instance storeCoreTR_timeless (a : WalA GF) (γw γs : GName) (cl : Cluster) (sd
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold storeCoreTR; infer_instance
 
-instance storePreR_timeless (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
-    (H : WalHist) (m : Nat) : Timeless (storePreR (GF := GF) γw γs cl id S0 Hs0 md H m) := by
+instance storePreR_timeless (γw γs : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
+    (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
+    (H : WalHist) (m : Nat) : Timeless (storePreR (GF := GF) γw γs cl id sd S0 Hs0 md H m) := by
   unfold storePreR; infer_instance
 
 /-- **Raft's conjunct, opened** (I-R, I-W): `storeRaftR` with the later stripped from the timeless parts; raft's state
 keeps its `▷` (sealed, its body holds an `inv`). -/
 def storeRaftRL (a : WalA GF) (sd : w64 → IProp GF) (sloc : Option GName) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) : IProp GF :=
-  iprop((▷ raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗
+  iprop((▷ raftState cl id S0 ∗ storePreR γw γs cl id sd S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗
     ▷ storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0 id sloc))
 
 /-- **Opening the store's body** (I-W, I-R; ledger piece 4 amendment 12 (c), v6 §2.2 step 4 as built): raft's state is
@@ -1039,7 +1153,7 @@ theorem storeRest_elim (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd
   rotate_left
   · exact absurd rfl hbad
   iunfold storePreR at Hpre
-  icases Hpre with ⟨Hp, H1, #Ht, %hok⟩
+  icases Hpre with ⟨Hp, H1, #Ht, -, %hok⟩
   iunfold walRepRS at Hrep
   icases Hrep with (⟨%σ, %dr, %hph, Hf, H2, Hw, #Hcert⟩ | ⟨%hbad, -⟩)
   rotate_left
@@ -1091,6 +1205,8 @@ theorem storeRest_intro (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (s
   iunfold storePreR
   isimp only [savedMetaR_hist] at Hp
   iframe Hp H1 Ht
+  isplitr
+  · iapply storeCertsR_rest cl sd Hs0 (walMetaEnc mid mcid) H _ dr hok hph.1 $$ Hcert
   ipureintro; exact hok
 
 /-- **The closed files are the store's representation at rest** (I-W; `storeR_allocW33`'s start, ledger piece 4
