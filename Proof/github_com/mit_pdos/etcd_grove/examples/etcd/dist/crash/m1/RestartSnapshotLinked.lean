@@ -159,6 +159,7 @@ variable [π : NetProtoGS]
 receives the actual output of the snapshot call. Neither prefix call
 is required of the backend producer. -/
 theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
       ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
@@ -171,6 +172,10 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
         dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗ □ bootClosed g.γb ∗
         ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
         (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
+      -- (W06 C2, as `BornOps.bb`/`fresh_backend_fdb`) the generation's thread bound (`imgRestart.law`'s premise)
+      -- and the receipt bound (`hb`, `Stage1.Ctx`'s at the caller): `bootstrapBackend`'s instances
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      receiptBound etcdDistGF ≤ etcdSteps →
       R.cfgOk cfg →
       dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S)
     (hInstall : bornInstall c d bl i) :
@@ -180,9 +185,9 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   dsimp only
-  intro hc
+  intro ht hc
   obtain ⟨M, hM, hS⟩ := restart_data_prefix c d bl i a L cfg hc
-  exact ⟨M, _, hM, hS, hBackend L cfg r hc⟩
+  exact ⟨M, _, hM, hS, hBackend L cfg r ht hb hc⟩
 
 end X04
 end member

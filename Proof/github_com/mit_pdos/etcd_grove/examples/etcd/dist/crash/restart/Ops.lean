@@ -357,6 +357,9 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
     (S : GName → GName → IProp GF) : Prop :=
   -- (2026-12-12, audit #92 7653374664 (3)) at the walk's cluster names `γ` (`RestartHyps`'), not under the `∀`
   ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  -- (W06 C2, 2026-12-13) the budget the opened backend's write buffer has room for (`bootstrapBackend`'s
+  -- `N + 7 + bootWB ≤ wbInit`); the walk carries it, `restart_linked` checks it at `N = 2^48 - 1`
+  N + 7 + bootWB ≤ backend.wbInit →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗ ⌜RestartTmp.kvPin γ ρo.rd.kv⌝ ∗
