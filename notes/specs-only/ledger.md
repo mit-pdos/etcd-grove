@@ -45398,3 +45398,20 @@ Refines step (1) of 2e9bc49fa34 after reading the backend's commit and read path
   untrusted. No axiom, no trusted text.
 - **Order.** 1b (ghost, law, readers' law; one atomic change: the commit cannot move the readers' half without the
   law), then 1c, then step 2 (protocol half), step 3 (the law). Each with a full build and a ClosureChk.
+
+## 2026-12-12 — W02, first-start transitions in the born data representation (#92 7662516148) — before the edit
+
+- **Gap.** The four transitions of the boot counter in `m1/DataBornStage.lean` operate
+  on individual resources. The member needs the data store's actual representation
+  and the backend payload at the same stage, with the durable/pending pair allowed
+  to change between commits.
+- **Decision.** Prove local updates in `m1/DataBornFresh.lean` (I-F, I-B, I-L, I-S)
+  for the open's physical post, Finalize, and the narrowing at Start. The opened
+  representation indexes its data at the actual opened image and returns the code's
+  half of the sub-state. Finalize reads the existing bootOpened lower bound and
+  consumes the existing one-shot. At Start the actual pair's strict images refine
+  the payload under the code's sub-state and the store's other half. Keep all
+  receipts and release facts unchanged. No extra cell or token.
+- **Scope.** This checkpoint addresses the data-side steps inside an update. The
+  caller must still supply the physical post at the open and the actual pair at
+  Finalize and Start. No change to any shared API, trusted definition or theorem A.
