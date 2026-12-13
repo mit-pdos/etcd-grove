@@ -117,7 +117,7 @@ theorem D29_dataOpen :
     ⊢ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
-  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (floor_mem bl c d i) (fun _ _ _ => rfl)
+  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (floor_mem bl c d i Hd Hcls hb he hs) (fun _ _ _ => rfl)
 
 /-- W33. Filled at the actual member by X04.walOpen. -/
 theorem W33_walOpen :
@@ -186,7 +186,8 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
   -- `X04.freshSeamR`) by definition.
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl)
     (fun _ _ _ _ => rfl)
-    Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry (fun _ _ _ _ => rfl)
+    Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry
+    (floor_mem bl c d i Hd Hcls hb he hs) (fun _ _ _ _ => rfl)
     rfl sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
