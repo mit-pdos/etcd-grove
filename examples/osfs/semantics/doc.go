@@ -11,9 +11,11 @@
 // The functions are illustrations: nothing calls them, and no Goose
 // translation or proof covers this package (models_test.go runs the
 // measurements the model_*.go files cite). Every claim is about the target
-// configuration C (env_config.go); the measurements cited were made on C with
+// configuration C (env_config.go); most cited measurements were made on C with
 // the scripts in notes/axiom-review/fs-config/ (and fs-v2-f3/, fs-v2-r4/,
-// fs-v2-r6/).
+// fs-v2-r6/), while newer pending-review entries may record non-C host runs
+// awaiting a C run (each file's doc comment notes whether its measurement ran
+// on C or non-C).
 //
 // The rule (CLAUDE.md): every change to the trusted semantics adds or updates
 // the file of the decision it changes, in the same commit.
@@ -26,7 +28,7 @@
 //	env_durable_at_first_start.go durable at first start (F2)        FsInit (fs_semantics.initLocal, fsSemWithS.initLocal)
 //	env_names_fit_at_first_start.go  every name fits NAME_MAX at     NamesFit, FsInit; FsTreeWf.fits (untrusted)
 //	                              first start (2026-12-12, #92 2a′;
-//	                              measured; pending review)
+//	                              measured non-C, pending C run & review)
 //	env_fresh_process.go          a first start has nothing open      FsInit (proc = ProcState.empty), fs_semantics.initLocal, fsSemWithS.initLocal
 //	env_restarts.go               restarts are machine crashes       OsCrash := MachineCrash
 //	env_restart_env.go            a restart keeps the environment    MachineCrash (st'.env = st.env), osLocalCrashStart

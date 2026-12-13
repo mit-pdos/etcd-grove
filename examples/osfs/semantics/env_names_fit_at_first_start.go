@@ -53,10 +53,11 @@ import (
 //     configuration C; still to be run on C with
 //     run-models-on-c.sh -run '^TestNamesFitAtFirstStart$'.
 //
-// Client: os.RemoveAll.specSubSNE (Spec/os/RemoveAllNE.lean; not proved yet), which
-// wal.Create.specNE takes for the RemoveAll of a leftover dir.tmp (nested,
-// after a crash in an earlier Create or a Discard); bootstrapNewWAL panics on
-// Create's error (server/etcdserver/bootstrap.go:894-897).
+// Client: os.RemoveAll.specSubSNE (Spec/os/RemoveAllNE.lean; proved in
+// Proof/os/RemoveAllSubNE.lean), which wal.Create.specNE takes for the
+// RemoveAll of a leftover dir.tmp (nested, after a crash in an earlier Create
+// or a Discard); bootstrapNewWAL panics on Create's error
+// (server/etcdserver/bootstrap.go:894-897).
 func NamesFitAtFirstStart(dir string) {
 	// Before the program starts, x.tmp holds entries the program did not
 	// create (or a previous run did, before a crash).
