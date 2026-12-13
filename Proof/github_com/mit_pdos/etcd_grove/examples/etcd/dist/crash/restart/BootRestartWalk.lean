@@ -225,7 +225,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
         bootBackendRowsRX cfg bk γA cil d γ.cl Hp Lk ∗
         bootBackendNewIn γ.cl N γA d Dn (some i0) (Ir := Ir) ∗
         bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗ □ RestartTmp.dbCert γ r Dn ∗
-        (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
+        (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
         □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
     {{ (bw : Loc), RET (PairV #bw #(GoInterface.nil));
