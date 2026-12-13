@@ -52814,3 +52814,23 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Polarity:** untrusted (WAL-proof ghost state and an intermediate spec's post gaining a persistent conjunct; `Create`
   proves it). `WalGS` gains a field: the trust base's rows that mention `WalGS` may move (the record-field class); reported
   with the `tcb --check` rows. No axiom, trusted model or final statement.
+
+## 2026-12-13 — option (A) carried to the fresh store: `walPreZ` in the created arms and the lent residue; the fresh producer of `walRestWR` (branch `z4-t1-torn/2026-12-13`; WAL lead 49 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** the fresh WAL store's representation `WalU.walRunRep` (`m1/WalU.lean`: the `.none` arm's clean disjunct and
+  the open arm at `made md [] 0`), its lent arm `WalU.storeLent`, the lent residue `walLentImgK0`
+  (`m1/WalULentImg0.lean`); new `walP1_cutRestH`, `walU_lentImg_restBFR`, `walKeep_crashK_imgBFR` (`m1/WalCrashBF.lean`).
+- **Defect (rule 2, codex-1 #92 7672974785):** `Create`'s commit gives `walPreZ dir` (WAL lead 39, `ff676528248`), and
+  `WalUCreate`'s rename update drops it (`iintro %u ⟨Hd', #Hcl', -⟩`). The lent residue's crash then cannot build the
+  next generation's record (`walRestWR`): without `walPreZ` the new pre-crash history may be the generation's own
+  element, which nothing certifies.
+- **Change:** carry it. The `.none` arm's clean disjunct gains `⌜x = none⌝ ∨ walPreZ dir` (the pin's `x` is set only by
+  the rename's commit, which mints it); the open arm and `storeLent` gain `walPreZ dir`; `walLentImgK0` gains it (from
+  `storeLent`; `walLentImgK_to0` takes it). New: `walU_lentImg_restBFR`/`walKeep_crashK_imgBFR`, the fresh crash law at
+  `RestW := walRestWR … QF ∗ savedBootR`, the record from `walHistH_preCrashZ` (new pre-crash history: the crashed one,
+  certified by raft's owner's `walHistCertsK` at the member's conversions `walPreConvR νk.sd (snapLoc id) QF`, carried in
+  the keep's token beside the residue; or `[]`). `walKeep_crashKBF.law` is unchanged (generic in `RestW`, as lead 37's
+  `walKeep_crashKBF_law_holds` needs). The old `walU_lentImg_restBF`/`walKeep_crashK_imgBF` stay until the `RestW`
+  switch at the member, which retires them.
+- **Polarity:** untrusted (WAL-proof representation and residue gaining a persistent conjunct their producers have). No
+  axiom, trusted model or final statement.
