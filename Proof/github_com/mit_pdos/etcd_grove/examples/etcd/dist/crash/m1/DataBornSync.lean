@@ -359,7 +359,7 @@ theorem bornROpen_run_closed (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs #Hcl Hv Hpv #Hrun Hlc Hcode Hdur Hnc
   iunfold dataStoreB at Hs
-  icases Hs with ⟨#Hinv, %hstore, #Hhand⟩
+  icases Hs with ⟨#Hinv, %hstore, #Hhand, -⟩
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := hstore.2.1
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc

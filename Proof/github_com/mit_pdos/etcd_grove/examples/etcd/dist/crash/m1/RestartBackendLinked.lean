@@ -208,7 +208,7 @@ theorem dataR.bootstrapBackend_holdsB
   icases Hsnap with ⟨%R0, %q, #HpR, Hq, -⟩
   ihave #Hs' := Hs
   iunfold dataStoreB at Hs'
-  icases Hs' with ⟨-, ⟨%hg, %hfs, %hfit⟩, #Hh⟩
+  icases Hs' with ⟨-, ⟨%hg, %hfs, %hfit⟩, #Hh, -⟩
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
   iunfold restHB at Hrest
