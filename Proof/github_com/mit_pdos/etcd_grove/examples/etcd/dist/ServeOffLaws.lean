@@ -69,8 +69,9 @@ abbrev Serve_dist.kvNR.law : Prop :=
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
         srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
-        -- (kvnr G1a, il half, 2026-12-10; im's with G1d) the log interceptor refuses nothing
+        -- (kvnr G1a, il half, 2026-12-10; im half with G1d) the log and prometheus interceptors refuse nothing
         srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
+        srvInterceptorNR im iprop(True) v3rpc.learnerReqOk ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         kvWlIsM ρ.kv.au ρ.kv wl ⊢
       □ (grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
