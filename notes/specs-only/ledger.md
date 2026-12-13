@@ -47403,3 +47403,16 @@ durability's store binding and the recorded data floor. Keep exclusive
 raft state inside its owner throughout. Separate the proof that the
 handoff supplies the constructor's rows from the C12 operations that
 produce the handoff. No change to a trusted declaration or theorem A.
+
+## W27 retains the W33 floor record, #92 7664627008 A
+
+I-W, I-S. W33 receives sdAtR γw γd γf from store allocation, but
+X04.codeW drops it. Merely retaining storeBindR hides both γd and γf,
+and storeInvR contains an opaque invariant, so the caller cannot supply
+W.sdAt in KSwalk.Pb. Retain the discarded binding at the actual floor
+in CodeW. Its interface does not name γd. The member's certificates use
+the fixed snapshot location and γf only, so existentially hiding γd
+is sufficient. walR.open.spec is universal in γf. Pack its floor with
+the physical open, and use sdAtR_agree against the walk's floor.
+This strengthens only the concrete code post, at the existing W33
+producer, which already receives the evidence. No trusted rows change.
