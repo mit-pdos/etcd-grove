@@ -36,7 +36,7 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMapLockErr Sio)]
 `metaWalC m`, which the premise asks to be the marshaller's of the model (`Mr.encSnap m.model`: the conf
 state's content as the marshaller encodes it, `al` the history's presence bit; `notes/wal-link-scope.md` F2, discharged where `Mr` is fixed,
 L3). Otherwise `WAL.SaveSnapshot.spec` (its `shared` state) at `m.model`, the conf state present iff `m`'s
-is. -/
+is (its update crash-aware, `WAL.SaveSnapshot.au_nc`). -/
 abbrev storage.storage.SaveSnap.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (p ss : Loc) (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp)
     (sn mp : Loc) (dq : DFrac) (m : SnapMetaC) (al sized : Bool) (Q : WalDur → IProp GF),
@@ -47,8 +47,10 @@ abbrev storage.storage.SaveSnap.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :
       ⌜walCov Sio → DirFits dir ∧ ∀ b, Sio.path (child dir b)⌝ ∗
       ⌜m.model.Index' = W64 0 ∨ m.confState.isSome = true⌝ ∗ ⌜uint.nat m.model.Index' < 2 ^ 64 - 1⌝ ∗
       ⌜(Mr.encSnap m.model al).length < 2 ^ 40⌝ ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap m.model al] }, COMM Q d }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap m.model al] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty @!! go!"SaveSnap")) (Val #sn))
   {{ (err : GoInterface), RET #err; storageRd p w ∗ sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗
       ((⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗

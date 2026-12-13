@@ -77,8 +77,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_shared
     (wp_LError : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (Q : WalDur → IProp GF) :
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ 1 ∗ WalFs.walPurgeW w dir ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d }> @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir γ.inc d, COMM Q d }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir γ.inc d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Close"))
       (Val #()))
   {{ (err : GoInterface), RET #err;

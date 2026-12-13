@@ -232,6 +232,7 @@ theorem walCloseLaw (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) :
   intro w dir γ γt ino j X hj H md cuts wr m bs b b' Q i hTM hwr hb hb'
   iintro #Hinv Hnc Hk Hv Hm Hbs #Hdk Hpk Hn Htb Htb' Ho Htf Hnf Hopen Hpw #Hsy Hau
   imod walInv_open walCodec Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
+  ispecialize Hau $$ Hnc
   ihave Hau := atomic_update_mask_weaken walAuMask_sub_top' $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -249,7 +250,7 @@ theorem walCloseLaw (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) :
     rw [hM0] at h1
     obtain ⟨ds, hds, hle1⟩ := (walOptLe_some_iff _ _).1 h1
     exact ⟨ds, hds, walDurLe_trans hle0 hle1⟩
-  imod Hcommit $$ [HM HI] with HQ
+  imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
   · iexists M, I
     iframe HM HI
     ipureintro; exact ⟨HMd, hiI⟩

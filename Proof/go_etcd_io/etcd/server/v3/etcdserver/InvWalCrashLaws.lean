@@ -260,11 +260,13 @@ theorem raftState_commitLog [StorageModel GF] (cl : Cluster) (id : w64) (S : Raf
 
 /-- (C11) **The crash, with the WAL slot's facts** (`rnDurK_crashW.law`; see its statement). -/
 theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
-  intro γn id νk h E Φ hE hE2
+  intro γn id νk h E Φ hE hE2 hE3
   letI := srvStor (GF := GF) γn
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, #Hacc⟩
+  iunfold walHistAccK at Hacc
+  icases Hacc with ⟨-, -, #Hcrash, -⟩
   imod inv_acc (E := E) hE $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hs, Ha, Ho, #Htn⟩)
@@ -274,7 +276,8 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
     · inext; iright; iframe Hs Ha Ho Htn
     imodintro; iright; iunfold rnTakenK; iexact Htn
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, Hslot⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, #Hrc, #Hbc,
+    Hslot⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
   obtain ⟨⟨-, -, Hcrh, Hhr, -, Hcm⟩, -⟩ := Hho0
@@ -283,15 +286,25 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   · iexfalso; iapply token_exclusive $$ Htk Htk'
   -- (C11) the slot's facts, the slot kept
   icases Hslot with ⟨Hslot, Hcmt⟩
-  imod (walSlotK_facts γn.cl νk Hs n) $$ Hslot with ⟨Hslot, #Hfacts⟩
+  ihave #Hfacts := walSlotFacts_of γn.cl νk Hs $$ Hrc
   -- (I-W; G5) the keep's commit bound frozen at the crash
   imod (walCommitK_freeze νk Hs n) $$ [Hcmt] with ⟨Hcmt, Hfz⟩
   · iframe Hcmt Hcr
   icases Hfz with ⟨%c, #Hfz, %hcb⟩
-  -- the WAL's crash, with the history borrowed
-  imod Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts [] Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
+  -- the WAL's crash, with the history read in place at the owner (its crash clause, given the body's half)
+  ihave Hcb : (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+      ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) $$ [Hfz]
   · iexists c; iframe Hfz; ipureintro
     exact ⟨hcb, Hcm, Hho.1.1, fun k h1 h2 => let ⟨σ0, h0, _⟩ := Hcrh k h1 h2; ⟨σ0, h0⟩⟩
+  imod Hcrash $$ %(E \ ↑rnDurKN) %Hs
+      %(iprop(∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+        ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
+            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
+          Φ (Hs.take j) σ)) [] Hr [Hwal Hcb]
+    with ⟨Hr, %j, %Hj, HΦ⟩
+  · ipureintro; exact hE3
+  · iintro Hh
+    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hcb Hbc Hh Hsy
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
@@ -310,7 +323,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   imod Hclose $$ [Hv Hcm Htn Hr Hhh Htk Hslot Hcmt] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists vk, σ, Hs, n, fv
-    iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr
+    iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hrc Hbc
     isplitr
     · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
     isplitl [Htk]
@@ -374,11 +387,11 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
 
 /-- **The crash** (`rnDurK_crash.law`; see its statement): `rnDurK_crashW.law`'s, the slot's facts unused. -/
 theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
-  intro γn id νk h E Φ hE hE2
+  intro γn id νk h E Φ hE hE2 hE3
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
-  iapply (rnDurK_crashW_law_holds γn id νk h E Φ hE hE2) $$ Hinv Hcl Hlc Hcr Htk Hct
-  iintro %Hs %n %hz - - Hr Hsy
-  iapply Hwal $$ %Hs %n %hz Hr Hsy
+  iapply (rnDurK_crashW_law_holds γn id νk h E Φ hE hE2 hE3) $$ Hinv Hcl Hlc Hcr Htk Hct
+  iintro %Hs %n %hz - - Hbc Hr Hsy
+  iapply Hwal $$ %Hs %n %hz Hbc Hr Hsy
 
 end defs
 

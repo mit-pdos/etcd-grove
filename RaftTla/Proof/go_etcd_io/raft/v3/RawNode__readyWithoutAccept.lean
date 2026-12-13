@@ -752,7 +752,10 @@ theorem RawNode.readyWithoutAccept.wp_proof
       obtain ⟨xh, Hxh⟩ := _root_.id Hhas
       have Hfp0' : FullOk (snapTrip svs svs.Metadata'.ConfState'.lists).sid fp0 := by
         show FullOk (snapId svs) fp0; rw [← Hpv]; exact Hfp
-      icases raftSnapCert_decs γ _ fp0 xh Hxh Hfp0' $$ Hcr Hfr0 with ⟨%Mc, #HMc, %HMf⟩
+      ihave #Hsite : snapLocOk γ id (some (snapId svs)) $$ []
+      · rw [← Hss]; iexact Hsloc
+      ihave ⟨⟨-,%Hafter⟩,-⟩ := (snapLocOk_some γ id (snapId svs)).1 $$ Hsite
+      icases raftSnapCert_decs γ _ fp0 xh Hxh Hfp0' (by omega) $$ Hcr Hfr0 with ⟨%Mc, #HMc, %HMf⟩
       iexists some ⟨SN, svs, s.logst.fl, fp0, Mc⟩
       simp only [rdSnapRel, rdSnapOut, loanDec]
       iframe Hsv1 Hsv2 Hfp0 HMc

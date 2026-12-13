@@ -727,8 +727,8 @@ denotes that the dynamic model admits after `fp'` (`Adm`), a `StepR` witness to 
 the configuration afterwards `c'` (`cn` after a restore, `c` otherwise). Unlike `StepCD`, the
 ghost part may change wholesale (`StepR.snapRestore`'s configuration index, configuration and
 full prefix). (2026-10-28, stage U3c) The configuration state `cs'` and its admissibility only
-under `hid` (the `ConfState` naming the node: a restore's, `SnapRestores`; a refused snapshot's
-certificate says nothing, `raftSnapCert`); the ghost part keeps its configuration index and
+on the install exit (`hid`, index above commit, and no matching local term, `SnapRestores`).
+A boot-window snapshot cannot take this exit even if its lists name this node; the ghost part keeps its configuration index and
 configuration (`StepR.snapRestore` keeps them), and all of it at a pre-candidate (a restore makes a
 follower). -/
 def StepCDS (c c' cn : CfgM) (hid : Prop) (id : w64) (B : Int) (sid : entryID) (s : NState)
@@ -736,7 +736,8 @@ def StepCDS (c c' cn : CfgM) (hid : Prop) (id : w64) (B : Int) (sid : entryID) (
   StepC c id B (toPState s) recv (toPState s') ∧
   ∀ (Adm : List EntryM → CCState → Prop) (dec : CCDec) (g : RGh) (fp' : List EntryM)
     (cs' : CCState), (g.cfg.cfg = c ∨ BootFol s) → FullOk sid fp' → SnapAgree s g fp' →
-    (hid → cs'.cfg = cn ∧ Adm fp' cs') →
+    (hid → uint.Z (toPState s).commit < uint.Z sid.index' →
+      ¬ PlogMatches (toPState s).base (toPState s).log sid → cs'.cfg = cn ∧ Adm fp' cs') →
     ∃ g', (g.cfg.cfg = c → g'.cfg.cfg = c') ∧ g'.cidx = g.cidx ∧ g'.cfg = g.cfg ∧ (s'.role = .preCandidate → g' = g) ∧
       StepR Adm dec id B (rOf s g) recv (rOf s' g')
 
@@ -754,6 +755,7 @@ theorem StepCDS.frame {c cn : CfgM} {hid : Prop} {id : w64} {sid : entryID} {s :
 theorem StepCDS.trans_frame {c c' cn : CfgM} {hid : Prop} {id : w64} {sid : entryID} {s s1 s' : NState}
     {r1 r2 : List Msg} (h1 : StepCF c id (toPState s) r1 (toPState s1)) (hf : RFrame s s1)
     (hlc : (toPState s1).log = (toPState s).log ∧ (toPState s1).commit = (toPState s).commit)
+    (hbase : (toPState s1).base = (toPState s).base)
     (h2 : StepCDS c c' cn hid id B sid s1 r2 s')
     -- (2026-12-04, boot-pending) the frame step keeps a boot-pending follower
     (hb : BootFol s → BootFol s1) : StepCDS c c' cn hid id B sid s (r1 ++ r2) s' := by
@@ -762,7 +764,7 @@ theorem StepCDS.trans_frame {c c' cn : CfgM} {hid : Prop} {id : w64} {sid : entr
     have e1 : (rOf s1 g).full = (rOf s g).full := by
       unfold RState.full rOf; rw [hlc.1]
     unfold SnapAgree; rw [e1, hlc.2]; exact hag
-  obtain ⟨g', hc', hci, hcf, hpc, H2⟩ := h2.2 Adm dec g fp' cs' (hc.imp (fun h => h) hb) hfp hag1 hA
+  obtain ⟨g', hc', hci, hcf, hpc, H2⟩ := h2.2 Adm dec g fp' cs' (hc.imp (fun h => h) hb) hfp hag1 (by rw [hlc.2, hbase, hlc.1]; exact hA)
   refine ⟨g', hc', hci, hcf, hpc, .trans _ _ _ _ _ ?_ H2⟩
   rw [rOf_frame s s1 g hf]
   rcases hc with hc | hfol

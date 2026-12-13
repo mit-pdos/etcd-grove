@@ -153,15 +153,17 @@ theorem walInvBody_handleLook (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
     ipureintro; exact ⟨Har, HW, HWC, Hab, HNm, Hdko, HAt, Hbd⟩
   · iexact Hk
 
-/-- **`ReleaseLockTo`'s commit** (see the file header). -/
+/-- **`ReleaseLockTo`'s commit** (see the file header); the client's update crash-aware (2026-12-12, ledger,
+crash-aware `Release`). -/
 theorem walInv_releaseLks (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (a : w64) (Pre : WalDur → Prop) (Q : WalDur → IProp GF) (ic : Nat)
     (ii : Nat) (Ik : GMap GoString Nat) (hii : incOf Ik dir = ii) (j : Ino) (X : List GoString)
     (hj0 : NamesH) (γ : GName) (tg : TailG) (γt : GName) (b : Nat) (hcl : tg.2.2.1.length < 2 ^ 64) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ notCrashed (hC := L.goose_crashGS) -∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ }> @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir ic { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) a) },
-          COMM Q d }>) -∗
+      (notCrashed (hC := L.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ }> @ walAuMask, ∅
+          <{ walDiskAtI (W := W) dir ic { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) a) },
+            COMM notCrashed (hC := L.goose_crashGS) ∗ Q d }>) -∗
       walDirKey (W := W) dir ii j X -∗ walIncQ (W := W) Ik -∗
       osNames (L := L) j (.except X) (DFrac.own (1 : Qp).half) hj0 -∗
       walTailKey (W := W) dir γ -∗ tailVar (W := W) γ tg -∗
@@ -181,6 +183,7 @@ theorem walInv_releaseLks (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
   obtain ⟨⟨d, lay, hd, habs, hsn, hnd, htH, htc⟩, hlks⟩ := hlook
   obtain ⟨d1, hd1, hbu⟩ := hlks dir b (GMap.lookup_insert_eq _ _ _)
   rw [hd] at hd1; cases hd1
+  ispecialize Hau $$ Hnc
   ihave Hau := atomic_update_mask_weaken walAuMask_sub_top' $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -202,7 +205,7 @@ theorem walInv_releaseLks (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
   let p := walReleasePos (dc.H.map WalOpG.toM) a
   imod walInvBody_unl C Mr R jr r s dir p M $$ Hb HM with ⟨-, Hb, HM, -⟩
   have hsd' := unlSt_lookup_self s dir p d hd
-  imod Hcommit $$ [HM HI] with HQ
+  imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
   · iexists (unlSt s dir p).wal, I
     iframe HM HI
     ipureintro

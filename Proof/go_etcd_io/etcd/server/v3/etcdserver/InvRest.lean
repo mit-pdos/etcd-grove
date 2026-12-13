@@ -683,6 +683,35 @@ theorem restReqOk_of_attr (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A : Lis
   intro hk a ha'
   exact hmc hG _ ((ha ht hne rq hdec hk) a ha')
 
+/-- A normal entry keeps the members' ids (moved here from `InvApRes.lean`, 2026-12-12, member-start lead 11:
+`InvCfgView`'s membership row, invariant **I-N**, uses it). -/
+theorem restEntry_normal_memKeys (c0 : w64) (m : EntryModel) (r : apply.RestM) (ht : m.typ = W32 0)
+    (k : w64) : ((restEntry c0 m r).mem !! k).isSome = (r.mem !! k).isSome := by
+  unfold restEntry
+  rw [if_pos ht]
+  split
+  · rfl
+  · split
+    · rename_i rq _
+      unfold apply.restAfter
+      split
+      · unfold apply.restSetVersion; split <;> rfl
+      · split
+        · rename_i a _
+          unfold apply.restUpdateAttrs
+          split
+          · rfl
+          · rename_i mm hl
+            have hins : ((r.mem.insert a.memberID (mm.withAttrs a)) !! k).isSome = (r.mem !! k).isSome := by
+              by_cases hk : a.memberID = k
+              · subst hk; rw [GMap.lookup_insert, hl]; rfl
+              · rw [GMap.lookup_insert_ne _ _ hk]
+            split
+            · exact hins
+            · exact hins
+        · rfl
+    · rfl
+
 end present
 
 section defs

@@ -73,7 +73,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
     (hCovers : replayTerms.covers.spec (GF := GF) (hG := hG))
     (hTermAt : replayTerms.termAt.spec (GF := GF) (hG := hG)) :
     EtcdServer.createMergedSnapshotMessage.spec (GF := GF) (hG := hG) := by
-  intro s ml st snapt snapi ci backendTerm terms boot cs lg kv be dq RC RC' RS RS' Qd γs Hsz20 Hsh
+  intro s ml st snapt snapi ci backendTerm terms boot cs lg kv be dq RC RC' RS RS' Qd γs V Hsz20 Hsh hVsub
   wp_start as ⟨#Hlgf, #Hlgnn, Hlr, #Hkvf, Hkc, HRC, Hbef, Hbs, HRS, Hm, #Huf, #Hcs, Htok⟩
   (try wp_auto)
   wp_apply hLg s lg $$ [Hlr] as ⟨-, Hlr⟩
@@ -126,7 +126,8 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ backend.snapOpenQ sp D γd 1 ∗
     snapi_ptr ↦ (if uint.Z snapi < uint.Z ci then ci else snapi) ∗
     snapt_ptr ↦ (if uint.Z snapi < uint.Z ci then backendTerm else snapt) ∗
-    ∃ chosen : Loc, confState_ptr ↦ chosen ∗ epCsVoters γs chosen ∗
+    ∃ chosen : Loc, confState_ptr ↦ chosen ∗
+      epCsIs chosen (Membership.simple (if uint.Z snapi < uint.Z ci then γs.raft.cfg else V)) ∗
       ⌜¬uint.Z snapi < uint.Z ci → chosen = cs⌝)))
     $$ [Hsn Hreplay snapi snapt confState]
   · wp_if_destruct
@@ -136,6 +137,8 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
       icases Hmeta with ⟨%useBoot, Hdecision, Hsource⟩
       have hnz : ci ≠ W64 0 := by word
       simp only [hnz, ahead, ↓reduceIte]
+      -- ahead of the apply cursor: the backend image's members, the voters (`epCsVoters`)
+      simp only [← epCsVoters_eq]
       (try wp_auto)
       wp_bind (If _ _ (Val #false))
       iapply (wp_wand (Φ := fun v => iprop(⌜v = #useBoot⌝))) $$ [Hdecision]
@@ -253,8 +256,12 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   · iPkgInit
   -- `proto.Clone(confState)`: the clone holds `c`, owned (nil for nil)
   -- (raft-entsize [r3c]) the voters' conf state, of at most `2 ^ 20` ids
-  iunfold epCsVoters at Hchosen
+  iunfold epCsIs at Hchosen
   icases Hchosen with ⟨%c, #Hc0, %Hci⟩
+  have hsV : GMap.size (if uint.Z snapi < uint.Z ci then γs.raft.cfg else V) ≤ 2 ^ 20 := by
+    split
+    · exact Hsz20
+    · exact Nat.le_trans (GMap.subseteq_size hVsub) Hsz20
   ihave #Hc : csOpt chosen DFrac.discard c $$ []
   · iunfold csOpt; iright; iexact Hc0
   have Hclen : (c.Voters' ++ c.Learners' ++ c.VotersOutgoing' ++ c.LearnersNext').length ≤ 2 ^ 20 := by

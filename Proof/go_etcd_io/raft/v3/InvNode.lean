@@ -1676,6 +1676,15 @@ theorem Membership.applyChange_addVoter (vs : GSet w64) (cm : ConfChangeM) :
     Membership.applyChange (.v1 cm) (Membership.simple vs) = some (Membership.simple vs) :=
   ApiImpl.memApply_addVoter vs cm
 
+/-- (2026-12-12, member-start lead 11) A legacy `AddNode` of a new voter adds it, within the ids' bound (what a
+replayed bootstrap entry does at a restart inside the bootstrap batch, and the first start's at the empty
+membership). -/
+theorem Membership.applyChange_addNew (vs : GSet w64) (cm : ConfChangeM) :
+    cm.type = W32 0 → cm.nodeId ≠ W64 0 → GMap.size (<[cm.nodeId := ()]> vs : GSet w64) < 2 ^ 62 →
+    Membership.applyChange (.v1 cm) (Membership.simple vs) =
+      some (Membership.simple (<[cm.nodeId := ()]> vs)) :=
+  ApiImpl.memApply_addNew vs cm
+
 /-- A legacy `RemoveNode` of a voter, not the last, removes it. -/
 theorem Membership.applyChange_removeVoter (vs : GSet w64) (cm : ConfChangeM) :
     cm.type = W32 1 → cm.nodeId ≠ W64 0 → cm.nodeId ∈ vs →

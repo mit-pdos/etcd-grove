@@ -73,12 +73,12 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200)
       Perennial.EtcdGrove.Skel.Model.hist ((ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).K.αw w) = [] →
       letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
       ⊢ (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestW L0 w -∗
-        (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L0 dd -∗
+        (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L0 w dd -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestW L' w ∗
-        (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L' dd := by
+        (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L' w dd := by
   intro L0 L L' Qc V' w dd hL0 hL' hQ hh
   subst hL0
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'

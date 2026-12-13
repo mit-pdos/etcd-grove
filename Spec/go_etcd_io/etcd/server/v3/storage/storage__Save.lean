@@ -31,7 +31,7 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMapLockErr Sio)]
 
 /-- **`st.Save(s, ents)`** of the storage `p` over the WAL `w` (`storageOver`), with a reader token
 (`storageRd`, given back): under `st.mux`'s read lock, `w.Save(s, ents)`, whose triple (`WAL.Save.spec`)
-this is otherwise. -/
+this is otherwise (its update crash-aware, `WAL.Save.au_nc`). -/
 abbrev storage.storage.Save.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (p ss : Loc) (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp)
     (hp : Loc) (hs : HardStateM) (sl : GoSlice) (esL : List Loc) (es : List EntryM) (sized : Bool)
@@ -41,9 +41,10 @@ abbrev storage.storage.Save.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
       ⌜walCov Sio → DirFits dir ∧ ∀ b, Sio.path (child dir b)⌝ ∗
       P.hsIn hp hs ∗ sl ↦*□ esL ∗ walEntsIn P esL es ∗ ⌜∀ e ∈ es, uint.nat e.Index' < 2 ^ 64 - 1⌝ ∗
       ⌜∀ e ∈ es, (Mr.encEntry e).length < 2 ^ 40⌝ ∗
-      (⌜saveBatchBytes Mr es ≤ maxSaveBatch⌝ -∗
+      (⌜saveBatchBytes Mr es ≤ maxSaveBatch⌝ -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-          <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [(WalOpG.save hs es).toRaw] }, COMM Q d }>) }}
+          <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [(WalOpG.save hs es).toRaw] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty @!! go!"Save")) (Val #hp)) (Val #sl))
   {{ (err : GoInterface), RET #err; storageRd p w ∗
       ((⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗

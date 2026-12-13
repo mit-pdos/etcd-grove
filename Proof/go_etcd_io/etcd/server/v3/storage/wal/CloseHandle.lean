@@ -109,7 +109,8 @@ key (at the handle's incarnation `i`), the pipeline's key (`walPipeKey`, from `p
 goes back with the names), the pipeline names' claims (`b`, `b'`: the pipeline's leftover name and the one the handle kept,
 both of `walTmps`), the record of what is out, the lock holder's halves (the tails' authority with
 this tail, no registration pending), the ghost handle with the lock token (`walOpenW`), the purge right
-and the history synced; the client's update. Gives the update's `Q d` (committed unchanged), the
+and the history synced; the client's update, crash-aware (handed this step's `notCrashed`, which its
+commit gives back; 2026-12-12, `notes/specs-only/ledger.md`). Gives the update's `Q d` (committed unchanged), the
 history synced in `d`'s terms, and the free lock token. The unregistration must establish the WAL's
 `TailIdle` (`walTailsRes`'s `WalTailIdle`, `Inv.lean`): the record's `wr` is the tail stream's end (all
 written) and `TailMetaS m bs` (synced: `lo = size = hi`, every byte durable) gives the layout's
@@ -128,8 +129,8 @@ def WalCloseLaw (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoS
     walOutFrag (W := W) ⟨[ino], [(j, .except X)], [dir]⟩ -∗
     walTailsFrag (W := W) (<[dir := γt]> (∅ : GMap GoString GName)) -∗ walNamesFrag (W := W) none -∗
     walOpenWI (W := W) w dir i -∗ walPurgeW (W := W) w dir -∗ walSyncedLb (W := W) dir i H.length -∗
-    (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d }> @ walAuMask, ∅
-      <{ walDiskAtI (W := W) dir i d, COMM Q d }>) ={⊤}=∗
+    (notCrashed (hC := L.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d }> @ walAuMask, ∅
+      <{ walDiskAtI (W := W) dir i d, COMM notCrashed (hC := L.goose_crashGS) ∗ Q d }>) ={⊤}=∗
     notCrashed (hC := L.goose_crashGS) ∗
       ∃ d, Q d ∗ walSyncedLb (W := W) dir i d.H.length ∗ walUnlockedTok (W := W)
 

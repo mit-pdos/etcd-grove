@@ -22,6 +22,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.NewServerFacade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.EtcdBootCOff
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 
 @[expose] public section
 
@@ -252,7 +253,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) true lg γn (memberIdD d i) .none := by
         apply server.MainLogger.startB_exists
         intro x
-        have h6 := hSt ⟨fl, lctx, nh, gs, th, cr⟩ x.1 x.2 lg rfl EtcdServer.wp_Start Hrb48
+        have h6 := hSt ⟨fl, lctx, nh, gs, th, cr⟩ x.1 x.2 lg rfl EtcdServer.wp_Start (by intro _ _ _ _; exact EtcdServer.wp_StartL) Hrb48
         subst hγn
         exact h6
       iapply (server.MainLogger.wp_runB (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)

@@ -7,6 +7,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplyAll
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedOn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRmSup
 
 @[expose] public section
 
@@ -29,7 +30,7 @@ snapshot is due, `snapshot` and `compactRaftLog`; the applied index, term and co
 the backend are left as they are, the protocol's state keeps `loopOk` and `ciEff`. The applier row
 in the environment's auth mode (`srvApplyKVM`, the model's auth state `sa` on; `specOff`
 and `specOn` its corollaries), kept. It takes what `snapshot` takes (`isServerM`, `srvSnapDisk`,
-`appliedAtLeast`, `srvSnapDir` with the removal counter at least `ai` (restart S6a), the server's KV over the store, `srvSnapStor`, the consistent index past `ai`,
+`appliedAtLeast`, `srvSnapDirR` with its removal facts' supply (`srvRmSup`, consumed after the commit; d4-hSC lentstart, 2026-12-11, ledger: until then `srvSnapDir` with the removal counter at least `ai`, restart S6a), the server's KV over the store, `srvSnapStor`, the consistent index past `ai`,
 `releaseOk`, `walSaveOk`, the WAL's open token) and the node's applied index past `ai`
 (`compactRaftLog`'s).
 
@@ -42,7 +43,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
     (ep : Loc) (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (γp : WTNames) (w : Nat)
     (TM : MetaCI → IProp GF) (ρ : ReqNames)
-    (sa : auth.AuthState) (q : Qp) (γn : RNNames GF) (γm : GName) (rt : w64),
+    (sa : auth.AuthState) (q : Qp) (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64) (k0 : Nat),
   loopOk γ st ai →
   -- (2026-10-30, the repair: snapshots allowed) what `snapshot` takes (its spec, lean's
   -- `specFull`): the consistent index past `ai`, `Release` not failing
@@ -61,14 +62,16 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, given back (`ConsistentIndex`'s)
       ciRaftTerm γ.ci rt ∗
       isServerM s γ ci TM E ρ γr ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
-      -- (restart S6a) `snapshot`'s `Release`'s directory, its removal counter at least `ai`
-      srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai) ∗
+      -- (restart S6a; d4-hSC lentstart) `snapshot`'s `Release`'s directory at the removal facts `Rm`, supplied
+      -- after the commit (`srvRmSup`), the supply's resource `Rt` given back
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvSnapStor ms γs γr nk ai at' ∗
       isServerApplyAll s γr ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ srvSnapState s ep ms γs ai (W64 0) ∗
       srvSnapFrozen γs (uint.nat ai) ∗
-      -- (2026-10-31) `ep.confState` the voters' (or nothing applied: no snapshot is due at `0`), the
+      -- (2026-10-31) `ep.confState` the applied members' at `ai` (or nothing applied: no snapshot is due at `0`; C2,
+      -- member-start lead 17: from the generation's `k0` recovered boot members, until then the voters'), the
       -- entry at `ai` frozen at `at'` (`snapshot`'s)
-      (⌜uint.Z ai = 0⌝ ∨ epCsCfg γr cs) ∗ srvFrozenTerm γs ai at' ∗
+      (⌜uint.Z ai = 0⌝ ∨ epCsCfg γr k0 ai cs) ∗ srvFrozenTerm γs ai at' ∗
       -- (D19i part 1; 2026-10-30, the repair: in place of the storage's floor) the node's (on the storage of key `nk`)
       -- applied index past the applied index (`raftAdvancedC`'s, `Compact`'s `J.B`)
       (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
@@ -81,7 +84,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
       ciLoadSup γr.raft.raft.cl γ st }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"snapshotIfNeededAndCompactRaftLog"))
       (Val #ep))
-  {{ RET #(); ciRaftTerm γ.ci rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai (W64 0) ∗ srvSnapFrozen γs (uint.nat ai) ∗
+  {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai (W64 0) ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa ∗ rnWalTokA γn (srvRAddr s) q ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗ ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 

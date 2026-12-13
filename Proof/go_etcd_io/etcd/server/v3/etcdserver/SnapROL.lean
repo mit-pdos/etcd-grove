@@ -61,7 +61,10 @@ def srvSnapROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : R
       -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes, which
       -- `OpenSnapshotBackend`'s `BackendPath()` needs (`filepath.Join`'s premise): at a first start
       -- from `bootCfgFresh`'s `DirFits`, at a restart from the image's WAL area (`srvFiles_dataDir_len`)
-      cfg.DataDir'.length < 2 ^ 60⌝ ∗
+      cfg.DataDir'.length < 2 ^ 60 ∧
+      -- (#92 (H), 2026-12-11, E 7615873257) the database syncing (`OpenSnapshotBackend`'s open at the configuration's
+      -- `UnsafeNoFsync`, which the crash-mode open takes; the producers' `bootCfgOk`)
+      cfg.UnsafeNoFsync' = false⌝ ∗
     -- the configuration's fields the snapshot path reads, its feature gate
     -- (premise-fixes-6: until then `cfg.Logger' ≠ null` in the pure part) a zap logger
     srvCfgFieldAddr s go!"Logger" ↦□ cfg.Logger' ∗ zapLoggerOk cfg.Logger' ∗

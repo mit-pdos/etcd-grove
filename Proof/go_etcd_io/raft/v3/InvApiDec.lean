@@ -637,16 +637,17 @@ theorem snapMade_elem_impl (γ : Cluster) (S : List SnapRec) (s : SnapRec) :
   rw [this]; exact Hs'S
 
 /-- **Certifying a snapshot of a committed prefix** (`InvNodeRule`'s `snapshotCert_make`): its
-configuration the membership after the prefix (`confAtU`), over the decisions that fold it. -/
+registry records the true membership after the prefix (`confAtU`). The physical tracker
+must report that membership from the end of bootstrap on. -/
 theorem snapshotCert_make_impl (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E)
     (l : List LogEntry) (i t : w64) (d : List w8) (m : Membership) (cs : ConfStateM)
     (S : List SnapRec) :
     l.length = uint.nat i → Option.map LogEntry.term l.getLast? = some t →
-    SnapListsOk ⟨⟨t, i⟩, cs.lists, m.autoLeave, d⟩ → confStateIs cs m →
+    SnapListsOk ⟨⟨t, i⟩, cs.lists, cs.AutoLeave', d⟩ → (γ.raft.reBoot.length ≤ l.length → confStateIs cs m) →
     ⊢ isClusterU (GF := GF) γ N -∗ isCommittedLogLb γ l -∗ confAtU γ l.length m -∗
       ownSnapsMadeU γ S ={E}=∗
       ownSnapsMadeU γ (S ++ [⟨l.length, m, d⟩]) ∗
-      snapshotCert γ N ⟨⟨t, i⟩, cs.lists, m.autoLeave, d⟩ := by
+      snapshotCert γ N ⟨⟨t, i⟩, cs.lists, cs.AutoLeave', d⟩ := by
   intro Hlen Hlast Hok Hcs
   iintro #Hc #Hlb #Ha Hown
   ihave #Ha' := Ha
@@ -671,16 +672,20 @@ theorem snapshotCert_make_impl (γ : Cluster) (N : Namespace) (E : CoPset) (HE :
     exact HE p (nclose_subseteq N "raft" p (nclose_subseteq (N .@ "raft") "log" p hp))
   imod api_lb_committed γ N E HE l $$ Hci Hlb with ⟨%L, %HL, #HLc⟩
   imod api_committed_lb γ N E HE L $$ Hci HLc with ⟨-, %Hidx⟩
-  have Hal : cs.VotersOutgoing' = [] → m.autoLeave = false := fun h => Hok.2.2.2.2.2.2.1 h
-  have Hcfg := cfgM_of_confStateIs cs m t i d Hcs Hal
-  have HD : (DynCfg.ofFold noDec (stOf c0) h0).fold M L =
-      some (SnapTrip.cfgM ⟨⟨t, i⟩, cs.lists, m.autoLeave, d⟩) := by
-    rw [hm.fold _ hd M L, HL, Hfold, Hcfg]; rfl
+  have HD : (DynCfg.ofFold noDec (stOf c0) h0).fold M L = some (cfgOf m) := by
+    rw [hm.fold _ hd M L, HL, Hfold]; rfl
+  have Hcfg : γ.raft.reBoot.length ≤ L.length →
+      cfgOf m = SnapTrip.cfgM ⟨⟨t,i⟩, cs.lists, cs.AutoLeave', d⟩ := by
+    intro hb
+    have hc := Hcs (by rw [← HL, strip_length]; exact hb)
+    have he := hc.2.2.2.2
+    rw [he]
+    exact (cfgM_of_confStateIs cs m t i d hc (fun h => he ▸ Hok.2.2.2.2.2.2.1 h)).symm
   have HLlen : L.length = uint.nat i := by rw [← Hlen, ← HL, strip_length]
   have HLlast : L.getLast?.map EntryM.Term' = some t := by
     rw [← Hlast, ← HL]; unfold strip; rw [List.getLast?_map, Option.map_map]; rfl
-  imod raftSnapCert_make_dyn γ.raft E L ⟨⟨t, i⟩, cs.lists, m.autoLeave, d⟩ _ M HlogN hd HLlen
-    HLlast Hok HD $$ Hcinv HLc HM with #Hcert
+  imod raftSnapCert_make_dyn γ.raft E L ⟨⟨t, i⟩, cs.lists, cs.AutoLeave', d⟩ _ M HlogN hd HLlen
+    HLlast Hok ⟨_,HD,Hcfg⟩ $$ Hcinv HLc HM with #Hcert
   unfold ownSnapsMadeU
   icases Hown with ⟨%gr, %K, %HK, Hau, #HS⟩
   imod monoListAuthOwn_update_app [(i, d)] $$ Hau with ⟨Hau, #Hlb'⟩
@@ -703,7 +708,7 @@ theorem snapshotCert_make_impl (γ : Cluster) (N : Namespace) (E : CoPset) (HE :
   isplitr
   · ipureintro
     refine ⟨Hidx, HLlen, Hsok _ _, fun _ => ⟨HLlast, Hok, fun D' HD' => ?_⟩⟩
-    rw [hd] at HD'; cases HD'; exact HD
+    rw [hd] at HD'; cases HD'; exact ⟨_,HD,Hcfg⟩
   unfold snapRegOk
   rw [HK.1]
   iexists K ++ [(i, d)]
@@ -716,7 +721,7 @@ theorem snapshotCert_made_impl (γ : Cluster) (N : Namespace) (k : SnapTrip) :
       ∃ (l : List LogEntry) (m : Membership), isCommittedLogLb γ l ∗ confAtU γ l.length m ∗
         snapMadeU γ ⟨l.length, m, k.dat⟩ ∗
         ⌜l.length = uint.nat k.sid.index' ∧ Option.map LogEntry.term l.getLast? = some k.sid.term' ∧
-          k.cl.Is m ∧ k.al = m.autoLeave⌝ := by
+          (γ.raft.reBoot.length ≤ l.length → k.cl.Is m ∧ k.al = m.autoLeave)⌝ := by
   unfold isClusterU
   iintro ⟨⟨%Hu, -⟩, #Hk⟩
   obtain ⟨⟨c0, g, hm⟩, -⟩ := Hu
@@ -726,14 +731,16 @@ theorem snapshotCert_made_impl (γ : Cluster) (N : Namespace) (k : SnapTrip) :
   icases Hk with ⟨-, %L, %M, #Hlb, #HM, %HL, #Hr⟩
   obtain ⟨-, Hlen, -, Hat⟩ := HL
   obtain ⟨Hlast, Hok, Hfd⟩ := Hat Hreg
-  have HD := Hfd _ hd
+  obtain ⟨c,HD,Hcfg⟩ := Hfd _ hd
   rw [hm.fold _ hd M L] at HD
   cases Hf : decFold M c0 (strip L) with
   | none => rw [Hf] at HD; cases HD
   | some m =>
     rw [Hf] at HD
-    have Hm : k.cfgM = cfgOf m := (Option.some.inj HD).symm
-    obtain ⟨Hcl, Hal⟩ := lists_of_cfgM k m Hok Hm
+    have Hm : γ.raft.reBoot.length ≤ (strip L).length → k.cl.Is m ∧ k.al = m.autoLeave := by
+      intro hb
+      rw [strip_length] at hb
+      exact lists_of_cfgM k m Hok ((Hcfg hb).symm.trans (Option.some.inj HD).symm)
     have Hsl : (strip L).length = uint.nat k.sid.index' := by rw [strip_length, Hlen]
     ihave #Ha : confAtU γ (strip L).length m $$ []
     · unfold confAtU
@@ -755,7 +762,7 @@ theorem snapshotCert_made_impl (γ : Cluster) (N : Namespace) (k : SnapTrip) :
         iframe HK Ha
         ipureintro; exact ⟨Hg, Hin, Hsl.symm, rfl⟩
       ipureintro
-      refine ⟨Hsl, ?_, Hcl, Hal⟩
+      refine ⟨Hsl, ?_, Hm⟩
       rw [← Hlast]; unfold strip; rw [List.getLast?_map, Option.map_map]; rfl
 
 end names

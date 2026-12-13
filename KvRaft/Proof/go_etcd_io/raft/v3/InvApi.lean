@@ -1647,11 +1647,11 @@ variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
 /-- (2026-10-28, stage U2) What raft's `snapAtOk` says of the committed prefix `L` of the
 snapshot `k`'s length, in a cluster that keeps a registry of the snapshots made: its last term is
-`k`'s, `k`'s lists are well formed and denote the mode's configuration of `L` -- (2026-10-28, the
+`k`'s, `k`'s lists are well formed and from the end of bootstrap denote the mode's configuration of `L` -- (2026-10-28, the
 decision switch) its fold over the decisions `M`. -/
 def SnapAtPure (γr : RaftNames) (k : SnapTrip) (L : List EntryM) (M : DecMap) : Prop :=
   γr.reSnapReg ≠ none → L.getLast?.map EntryM.Term' = some k.sid.term' ∧ SnapListsOk k ∧
-    ∀ D, γr.dyn = some D → D.fold M L = some k.cfgM
+    ∀ D, γr.dyn = some D → ∃ c, D.fold M L = some c ∧ (γr.reBoot.length ≤ L.length → c = k.cfgM)
 
 /-- **The snapshot `k` is certified** for the cluster: raft's configuration certificate, and its
 data what the cluster admits of a committed log as long as its index, which the client knows.

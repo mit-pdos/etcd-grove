@@ -60,9 +60,11 @@ variable (R : ImgR GF)
 /-- **`NewServer(cfg)` at a first start, the core's triple** (G2; `NewServer.wp_proofFreshCore`'s conclusion, verbatim,
 `NewServerFreshCore.lean`, at its seam and lend laws): from `codeFresh`'s pieces, the run's request/KV parts at `ρ`
 and the start's facts, `NewServer(cfg)` (`server.go:296-441`) fails with the thread token, or builds the crash-aware
-member's rows (`builtCF`'s) with the Start kit's code-side rows (the code's handover token, receipt 0, the WAL handle's
-and backend's handover parts, the code's WAL half at `Create`'s commit, the opened data store). Law (4)'s wrapper
-(`NewServerFreshLaw4.lean`) takes it; `NewServerFreshCoreLinked.lean` proves it. -/
+member's rows (`builtCF`'s) with the fresh keep's handover inputs (the code's handover token, receipt 0, the WAL handle's
+and backend's handover parts, the code's WAL half at `Create`'s commit, the opened data store), which the handover at the
+end of `NewServer` takes (`fresh_handover`; until 2026-12-12 `Start` took them, as the facade row's Start kit, and the
+boot-only realization's law (4), `NewServerFreshLaw4.lean`, deleted then, took this triple).
+`NewServerFreshCoreLinked.lean` proves it. -/
 abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
     -- `hG`'s, not at `L`

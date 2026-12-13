@@ -163,7 +163,7 @@ are the run's: raft's durability invariant and its crash tokens (`srvDurKeep`), 
 (the crash view from `memberWal_crash`). -/
 theorem walRepR_born_rnDurK (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
     (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat) (E : CoPset)
-    (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN) :
     letI := srvStor (GF := GF) γn
     (⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
       nodeCrashTok γn.cl id νk.x -∗
@@ -172,9 +172,9 @@ theorem walRepR_born_rnDurK (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (
           Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half)) ={E}=∗
       (∃ (Hc : WalHist) (σ : StorContents), walBornC h W' md m Hc ∗ ⌜walRead Hc = some σ⌝) ∨ rnTakenK νk) := by
   iintro Hinv Hcl Hlc Hcr Htk Hnct Hw
-  ihave Hcb := walRepR_born_crash h W' md m (E \ ↑rnDurKN) $$ Hw
-  ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ $$ Hcb
-  imod hR γn id νk h E (fun Hc _ => walBornC h W' md m Hc) hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hnct Hcb with
+  ihave Hcb := walRepR_born_crash h W' md m ((E \ ↑rnDurKN) \ ↑walHistKN) $$ Hw
+  ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ _ $$ Hcb
+  imod hR γn id νk h E (fun Hc _ => walBornC h W' md m Hc) hE1 hE2 hE3 $$ Hinv Hcl Hlc Hcr Htk Hnct Hcb with
     (⟨%S, %σ, %l, %Hc, HΦ, -, -, %hp, -, -, -, -⟩ | Ht)
   · imodintro
     ileft

@@ -68,7 +68,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
     (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) := by
   have hGI := wp_entryAt_GetIndex hGI
-  intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 rp A γp dv w g sa rt hM hRB Hms
+  intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 kv rp A γp dv w g sa rt hM hRB Hms
     Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0
   unfold EtcdServer.apply.spec EtcdServer.apply.specAt at hApply
   wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup⟩
@@ -84,7 +84,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       apply List.eq_nil_of_length_eq_zero
       rw [← Hlen2, Hlen.1]; rw [Hif]; rfl
     subst hms
-    ihave #Hcv2 : epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai [])) cs $$ []
+    ihave #Hcv2 : epCsAt ρ.raft kv (ghostOf rp (A ++ unapplied ai [])) cs $$ []
     · rw [show A ++ unapplied ai [] = A by simp [unapplied]]; iexact Hcv
     iapply HΦ
     iframe Hfs Hrtm
@@ -200,7 +200,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       iapply Hbc
       ipureintro; exact List.mem_of_mem_drop hm
     wp_apply hApply s γ ci TM E ρ b (slice.slice es Loc off es.len) (ents.drop k) (ms.drop k)
-      (ai + 1) ep cs rac st a t x γr k0 rp A γp dv w g sa rt hM hRB hne' hfrom' hok'
+      (ai + 1) ep cs rac st a t x γr k0 kv rp A γp dv w g sa rt hM hRB hne' hfrom' hok'
       (by rw [show ai + 1 - 1 = ai by word]; exact Hci) hEok hEpk hdv hrt0
       $$ [Hrtm Hst Hbe Happ Hcs Hcv Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as %appt %appi %stop ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %a', %at', %csl, %g', Hst, HtokR, Hbe, Happ, Hcs, #Hcv', Hlr, Hgr, Hmr, Hao, #HWA',
@@ -224,7 +224,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       have : uint.Z f0 + k ≤ uint.Z f0 + ms.length - 1 := by omega
       omega
     wp_auto
-    ihave #Hcv2 : epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai ms)) csl $$ []
+    ihave #Hcv2 : epCsAt ρ.raft kv (ghostOf rp (A ++ unapplied ai ms)) csl $$ []
     · rw [hun]; iexact Hcv'
     iapply HΦ
     iframe Hfs Hrtm
@@ -260,7 +260,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       apply List.drop_of_length_le
       have : ¬ uint.Z ai + 1 - uint.Z f0 < ents.length := by rw [← hoff, ← hlenu]; exact Hif
       omega
-    ihave #Hcv2 : epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai ms)) cs $$ []
+    ihave #Hcv2 : epCsAt ρ.raft kv (ghostOf rp (A ++ unapplied ai ms)) cs $$ []
     · rw [hun, List.append_nil]; iexact Hcv
     iapply HΦ
     iframe Hfs Hrtm
