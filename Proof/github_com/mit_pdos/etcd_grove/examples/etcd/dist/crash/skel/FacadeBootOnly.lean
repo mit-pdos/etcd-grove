@@ -69,8 +69,8 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
     RecRel := fun ds m => ds = .fresh ∧ m = .fresh
     CodeW := fun _ _ _ => iprop(False)
     CodeD := fun _ _ _ => iprop(False)
-    CodeR := fun L ds => match ds with
-      | .fresh => R.CodeR L .fresh
+    CodeR := fun L γw ds => match ds with
+      | .fresh => R.CodeR L γw .fresh
       | .image _ => iprop(False)
     CodeWF := fun _ _ _ _ => iprop(False)
     CodeDF := fun _ _ _ _ => iprop(False)

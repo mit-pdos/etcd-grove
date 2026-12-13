@@ -21458,3 +21458,4 @@ Closed 2026-12-07 (branch `i88b-fdp/2026-12-07`): one spec per level, `syscall.F
 - 2026-12-12 (**#92 W33 W77** zeldovich-codex-1, WalCrashW33) walKeep_crashR_img proved at the migrated store with one external credit. The open phase preserves snapshot certificates and the live receipt carries the actual durability resources and credit. Named and full builds passed, tier 191.
 - 2026-12-12 (**#92 W33** on w33-open-codex1/2026-12-12. Integrated T1 W77 and pins aa026fefa09 with the migrated store 13d56f7c9f9. The walOpen producer remains open.)
 - 2026-12-12 (**#92 W33** on w33-open-codex1/2026-12-12. X04.walOpen fills hole 8 with one crash credit via 8a1d6962d8e. W27 remains parametric.)
+- 2026-12-12 (**#92 T1 recovery** on facade-t1-codex1/2026-12-12. Combined T1 77a5ad6a043, facade 04fcddecb1c and W33 22b3e4f7b25. X04 uses the WAL alongside the directory through every transfer and crash. RealCheck consumes X04.walOpen.)
