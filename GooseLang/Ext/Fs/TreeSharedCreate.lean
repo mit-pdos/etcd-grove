@@ -45,7 +45,7 @@ theorem file_of_entry {st : OsState} (hw : FsTreeWf st) {j : Ino} {b : GoString}
 theorem fsTreeWf_addFd {X : OsState} (hw : FsTreeWf X) {fd : w64} {d : OsFd}
     (hfd : X.proc.dfds !! fd = none) :
     FsTreeWf (X.setProc { X.proc with fds := <[fd := d]> X.proc.fds }) := by
-  refine ⟨hw.roots, hw.hist, hw.dfds, fun fd' h' => ?_, hw.files_lt⟩
+  refine ⟨hw.roots, hw.hist, hw.dfds, fun fd' h' => ?_, hw.files_lt, hw.fits⟩
   show X.proc.dfds !! fd' = none
   by_cases he : fd = fd'
   · subst he; exact hfd
@@ -55,8 +55,8 @@ theorem fsTreeWf_addFd {X : OsState} (hw : FsTreeWf X) {fd : w64} {d : OsFd}
 
 /-- **The state after a create is well formed** (any directory fds: they only note the create). -/
 theorem fsTreeWf_created {st : OsState} (hw : FsTreeWf st) (k : Nat) {j : Ino} {b : GoString}
-    (s0 : Nat) (hj : Reach st.fs.roots st.tree j) (hb : NameOk b) (he : st.tree.entry j b = none) :
-    FsTreeWf (createdSt st k j b s0) := by
+    (s0 : Nat) (hj : Reach st.fs.roots st.tree j) (hb : NameOk b) (he : st.tree.entry j b = none)
+    (hfb : PathFits b) : FsTreeWf (createdSt st k j b s0) := by
   have hnf := files_next_none hw
   have hnn : ¬ Named st.tree st.fs.nextIno := by
     intro hnm
@@ -68,7 +68,7 @@ theorem fsTreeWf_created {st : OsState} (hw : FsTreeWf st) (k : Nat) {j : Ino} {
   have htw := treeWf_create (treeWf_now hw) hj hb he hnn
   have hfilesC : ∀ i, (createdSt st k j b s0).fs.files !! i =
       if st.fs.nextIno = i then some newFile else st.fs.files !! i := fun i => files_setFile _ _ _ _
-  refine fsTreeWf_meta hw rfl rfl rfl (fun i f hf => ?_) (Nat.le_succ _) htw (fun i hi => ?_)
+  refine fsTreeWf_meta hw (o := .create j b st.fs.nextIno) hfb rfl rfl rfl (fun i f hf => ?_) (Nat.le_succ _) htw (fun i hi => ?_)
     (fun j' hj' => ?_) (fun fd df h => ?_) (fun fd h => ?_) (fun i hi => ?_)
   · rw [hfilesC]; split
     · exact ⟨_, rfl⟩
@@ -146,9 +146,9 @@ theorem openCreateStep_cases [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] 
     (∃ i fd, st.tree.entry j b = some (.file i) ∧ FdFree st fd ∧ e' = osRes (#fd) 0 ∧
       st' = (st.metaEnd k).setProc { (st.metaEnd k).proc with
         fds := <[fd := openFd i fl]> (st.metaEnd k).proc.fds }) ∨
-    (st.tree.entry j b = none ∧ ∃ e : w64, e ≠ 0 ∧ e' = osRes (#(-1 : w64)) e ∧
+    (st.tree.entry j b = none ∧ PathFits b ∧ ∃ e : w64, e ≠ 0 ∧ e' = osRes (#(-1 : w64)) e ∧
       st' = createdSt st k j b s0) ∨
-    (st.tree.entry j b = none ∧ ∃ fd, FdFree st fd ∧ e' = osRes (#fd) 0 ∧
+    (st.tree.entry j b = none ∧ PathFits b ∧ ∃ fd, FdFree st fd ∧ e' = osRes (#fd) 0 ∧
       st' = (createdSt st k j b s0).setProc { (createdSt st k j b s0).proc with
         fds := <[fd := openFd st.fs.nextIno fl]> (createdSt st k j b s0).proc.fds }) := by
   simp only [IsFsStep] at Hst
@@ -161,7 +161,7 @@ theorem openCreateStep_cases [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] 
   obtain ⟨-, hres⟩ := hres
   have hl : (st.metaEnd k).lookup (child d b) = st.tree.entry j b := lookup_child hw.roots hp hb
   have hpar : (st.metaEnd k).parent (child d b) = some (j, b) := parent_child hp hb
-  rcases hres with ⟨-, -, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, -, rfl, hst⟩
+  rcases hres with ⟨hfp, -, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, -, rfl, hst⟩
   · unfold OpenEffect at heff
     rw [hl] at heff
     cases hen : st.tree.entry j b with
@@ -170,7 +170,7 @@ theorem openCreateStep_cases [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] 
       obtain ⟨-, j', b', hp', rfl, rfl⟩ := heff
       rw [hpar] at hp'; cases hp'
       right; right; right
-      refine ⟨rfl, fd, hfree, rfl, ?_⟩
+      refine ⟨rfl, pathFits_of_parent hfp hpar, fd, hfree, rfl, ?_⟩
       rw [hst]; rfl
     | some n =>
       rw [hen] at heff
@@ -185,7 +185,7 @@ theorem openCreateStep_cases [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] 
         right; left
         refine ⟨i, fd, rfl, hfree, rfl, ?_⟩
         rw [hst]; rfl
-  · rcases hst with rfl | ⟨-, tgt, heff⟩
+  · rcases hst with rfl | ⟨hfp, tgt, heff⟩
     · left; exact ⟨e, he, rfl, rfl⟩
     · unfold OpenEffect at heff
       rw [hl] at heff
@@ -195,7 +195,7 @@ theorem openCreateStep_cases [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] 
         obtain ⟨-, j', b', hp', rfl, rfl⟩ := heff
         rw [hpar] at hp'; cases hp'
         right; right; left
-        exact ⟨rfl, e, he, rfl, rfl⟩
+        exact ⟨rfl, pathFits_of_parent hfp hpar, e, he, rfl, rfl⟩
       | some n =>
         rw [hen] at heff
         cases n with
@@ -322,15 +322,15 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
     intro st e' st' hw _ hcall _ hp hat Hst Hsem
     have hPe := hpe st e' st' hw hcall hp (hentE st hat) Hst Hsem
     rcases openCreateStep_cases hcr (htrE st hat) hw hcall hp hb (hndE st hat) Hst with
-      ⟨e, -, rfl, rfl⟩ | ⟨i, fd, -, hfree, rfl, rfl⟩ | ⟨hen, e, -, rfl, rfl⟩ | ⟨hen, fd, hfree, rfl, rfl⟩
+      ⟨e, -, rfl, rfl⟩ | ⟨i, fd, -, hfree, rfl, rfl⟩ | ⟨hen, hfb, e, -, rfl, rfl⟩ | ⟨hen, hfb, fd, hfree, rfl, rfl⟩
     · exact ⟨_, rfl, fsTreeWf_metaEnd hw k,
         .inl ⟨endedT_metaEnd st k, _, _, rfl, (fun h => by cases h), hPe _ _ rfl⟩⟩
     · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_metaEnd hw k) hfree.2.2.1,
         .inl ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, (fun h => by cases h), fun h => absurd rfl h⟩⟩
-    · exact ⟨_, rfl, fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen,
+    · exact ⟨_, rfl, fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen hfb,
         .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen,
           hPe _ _ rfl⟩⟩
-    · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen)
+    · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen hfb)
           (createdSt_dfds_none hfree.2.2.1),
         .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen,
           fun h => absurd rfl h⟩⟩
@@ -346,7 +346,7 @@ theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (
         osWorld (L := L) st' Γb' Γm' Γf' Γt' hh' ∗ ocGift (L := L) fl h.cur b st.fs.nextIno w lg := by
     intro st e' st' hh hh' Γb Γm Γf Γt w lg hw _ hcall _ hp hat Hst hew _ hend hlog Hr Hfr
     rcases openCreateStep_cases hcr (htrE st hat) hw hcall hp hb (hndE st hat) Hst with
-      ⟨e, he, rfl, rfl⟩ | ⟨i, fd, hen, hfree, rfl, rfl⟩ | ⟨hen, e, he, rfl, rfl⟩ | ⟨hen, fd, hfree, rfl, rfl⟩
+      ⟨e, he, rfl, rfl⟩ | ⟨i, fd, hen, hfree, rfl, rfl⟩ | ⟨hen, -, e, he, rfl, rfl⟩ | ⟨hen, -, fd, hfree, rfl, rfl⟩
     · cases lg with
       | true => exact absurd (hlog rfl) (fun h' => not_loggedT_same h' rfl)
       | false =>

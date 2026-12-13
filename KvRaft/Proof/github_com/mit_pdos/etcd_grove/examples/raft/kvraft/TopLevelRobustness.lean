@@ -556,7 +556,7 @@ theorem exampleFs_rootForm : Fs.RootForm go!"/var/lib/kvraft" :=
   ⟨[go!"var", go!"lib", go!"kvraft"], by simp, by decide, by decide⟩
 
 theorem exampleFs_init : Fs.FsInit exampleFs := by
-  refine ⟨rfl, rfl, fun _ h => h, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨rfl, rfl, fun _ h => h, ?_, ?_, ?_, ?_, ?_, ?_, fun j b n h => by rw [exampleFs_entry] at h; cases h⟩
   · refine ⟨by simp [exampleFs], by simp [exampleFs], fun r hr => ?_⟩
     simp only [exampleFs, List.mem_singleton] at hr
     subst hr

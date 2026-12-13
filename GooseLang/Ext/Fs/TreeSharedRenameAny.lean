@@ -44,14 +44,14 @@ theorem renameDirStep_cases {st : OsState} {d bs bt : GoString} {j J : Ino}
     (hsrc : st.tree.entry j bs = some (.dir J)) (hne : child d bs ≠ child d bt)
     (Hst : IsFsStep "Rename" (PairV (osTokV k) (PairV (#(child d bs)) (#(child d bt)))) st e' st') :
     ∃ e : w64, e' = Val (#e) ∧ ((st' = st.metaEnd k ∧ e ≠ 0) ∨
-      (st' = (st.metaEnd k).metaDo (.rename j bs j bt (.dir J) (st.tree.entry j bt)) s0 ∧
+      (st' = (st.metaEnd k).metaDo (.rename j bs j bt (.dir J) (st.tree.entry j bt)) s0 ∧ PathFits bt ∧
         (st.tree.entry j bt = none ∨
           ∃ J2, st.tree.entry j bt = some (.dir J2) ∧ ∀ c, st.tree.entry J2 c = none))) := by
   simp only [IsFsStep] at Hst
   obtain ⟨s1, t1, k', start, hv, -, -, -, hk', -, hres⟩ := Hst
   obtain ⟨rfl, rfl, rfl⟩ := tokPair_inj hv
   have hse := calls_start hcall hk'; simp only [Prod.mk.injEq] at hse; rw [hse.1] at hres
-  rcases hres with ⟨-, -, hok, o, ho, hr⟩ | ⟨-, hst, -, -, -⟩ | ⟨e, he, rfl, rfl⟩
+  rcases hres with ⟨-, hft, hok, o, ho, hr⟩ | ⟨-, hst, -, -, -⟩ | ⟨e, he, rfl, rfl⟩
   · have hss : st.lookup (child d bs) = some (.dir J) := by
       rw [lookup_child hw.roots hd hbs]; exact hsrc
     have htt : st.lookup (child d bt) = st.tree.entry j bt := lookup_child hw.roots hd hbt
@@ -64,15 +64,16 @@ theorem renameDirStep_cases {st : OsState} {d bs bt : GoString} {j J : Ino}
       · exact .inl (htt ▸ h0)
       · exact .inr ⟨J2, htt ▸ hJ2, hJ2e⟩
     obtain ⟨js, bs', jt, bt', n', h1, h2, h3, rfl⟩ := ho
+    have hfb := pathFits_of_parent hft h2
     rw [parent_child hd hbs] at h1; rw [parent_child hd hbt] at h2
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h2)
     rw [hss] at h3; cases h3
     rw [htt] at hr
     rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩
-    · exact ⟨0, rfl, .inr ⟨rfl, hemp⟩⟩
+    · exact ⟨0, rfl, .inr ⟨rfl, hfb, hemp⟩⟩
     · exact ⟨e, rfl, .inl ⟨rfl, he⟩⟩
-    · exact ⟨e, rfl, .inr ⟨rfl, hemp⟩⟩
+    · exact ⟨e, rfl, .inr ⟨rfl, hfb, hemp⟩⟩
   · exact absurd hst hne
   · exact ⟨e, rfl, .inl ⟨rfl, he⟩⟩
 
@@ -114,14 +115,14 @@ theorem wp_osRenameDirAnyS (R : Roots) (d bs bt : GoString) (j J : Ino) (N : Nam
       st.lookup d = some (.dir j) → ClaimsAt st cl →
       IsFsStep "Rename" (PairV (osTokV k) (PairV (#(child d bs)) (#(child d bt)))) st e' st' →
       ∃ e : w64, e' = Val (#e) ∧ ((st' = st.metaEnd k ∧ e ≠ 0) ∨
-        (st' = (st.metaEnd k).metaDo o s0 ∧ (st.tree.entry j bt = none ∨
+        (st' = (st.metaEnd k).metaDo o s0 ∧ PathFits bt ∧ (st.tree.entry j bt = none ∨
           ∃ J2, st.tree.entry j bt = some (.dir J2) ∧ ∀ c, st.tree.entry J2 c = none))) := by
     intro st e' st' hw hcall hp hat Hst
     obtain ⟨e, he, hr⟩ := renameDirStep_cases hw hcall hp hbs hbt (hsrcE st hat) hneq Hst
     refine ⟨e, he, ?_⟩
-    rcases hr with h1 | ⟨h1, h2⟩
+    rcases hr with h1 | ⟨h1, hfb, h2⟩
     · exact .inl h1
-    · exact .inr ⟨by rw [h1, htgtE st hat], h2⟩
+    · exact .inr ⟨by rw [h1, htgtE st hat], hfb, h2⟩
   have hlt : ∀ st, FsTreeWf st → st.lookup d = some (.dir j) →
       ∀ x, x ∈ o.apply st.tree → x < ((st.metaEnd k).metaDo o s0).fs.nextIno := by
     intro st hw hp x hx
@@ -130,17 +131,17 @@ theorem wp_osRenameDirAnyS (R : Roots) (d bs bt : GoString) (j J : Ino) (N : Nam
     · exact hlt _ (mem_of_reach htw (reach_of_lookup hp))
     · exact hlt _ (mem_of_reach htw (reach_of_lookup hp))
     · exact hlt _ hx
-  have hwf' : ∀ st, FsTreeWf st → st.lookup d = some (.dir j) → ClaimsAt st cl →
+  have hwf' : ∀ st, FsTreeWf st → st.lookup d = some (.dir j) → ClaimsAt st cl → PathFits bt →
       (st.tree.entry j bt = none ∨
         ∃ J2, st.tree.entry j bt = some (.dir J2) ∧ ∀ c, st.tree.entry J2 c = none) →
       FsTreeWf ((st.metaEnd k).metaDo o s0) := by
-    intro st hw hp hat ht
+    intro st hw hp hat hfb ht
     obtain ⟨htw, -, -⟩ := wf_tree hw
     have hss : st.lookup (child d bs) = some (.dir J) := by
       rw [lookup_child hw.roots hp hbs]; exact hsrcE st hat
     have hnot : ¬ BelowP st.tree J j := fun hb =>
       not_isUnder_child_self d bs (isUnder_of_belowP hw.roots htw hss hp hb)
-    exact (loggedFrom_metaDo st k s0 o).wf hw
+    exact (loggedFrom_metaDo st k s0 o hfb).wf hw
       (treeWf_renameDir htw (reach_of_lookup hp) (reach_of_lookup hp) hbt (hsrcE st hat)
         (fun h0 => hne h0.2) ht hnot _ _)
       (named_rename _ _ _ _ _ _ _) (hlt st hw hp)
@@ -175,17 +176,17 @@ theorem wp_osRenameDirAnyS (R : Roots) (d bs bt : GoString) (j J : Ino) (N : Nam
         hsole rfl k' s' hk' (by rw [← hR]; exact callKey_of_sameRoot hw.roots hs)), filesSame_metaEnd st k⟩)
     (fun st e' st' hw _ hcall _ hp hat Hst => by
       obtain ⟨e, rfl, hr⟩ := hcases st e' st' hw hcall hp hat Hst
-      rcases hr with ⟨rfl, he⟩ | ⟨rfl, ht⟩
+      rcases hr with ⟨rfl, he⟩ | ⟨rfl, hfb, ht⟩
       · exact ⟨_, rfl, fsTreeWf_metaEnd hw k, .inl ⟨endedT_metaEnd st k, e, rfl, fun _ => he,
           (fun h0 => by cases h0)⟩⟩
-      · exact ⟨_, rfl, hwf' st hw hp hat ht, .inr ⟨(loggedFrom_metaDo st k s0 o).toT, e, rfl,
+      · exact ⟨_, rfl, hwf' st hw hp hat hfb ht, .inr ⟨(loggedFrom_metaDo st k s0 o hfb).toT, e, rfl,
           (fun h0 => by cases h0), fun _ => hRtgt st hat ht⟩⟩)
     (fun st e' st' h h' Γb Γm Γf Γt w lg hw hR hcall hsole hp hat Hst _ _ _ _ Hr Hfr => by
       have hs : FilesSame st st' := by
         obtain ⟨e, -, hr⟩ := hcases st e' st' hw hcall hp hat Hst
-        rcases hr with ⟨rfl, -⟩ | ⟨rfl, -⟩
+        rcases hr with ⟨rfl, -⟩ | ⟨rfl, hfb, -⟩
         · exact filesSame_metaEnd st k
-        · exact (loggedFrom_metaDo st k s0 o).same
+        · exact (loggedFrom_metaDo st k s0 o hfb).same
       iintro Hw
       imod osWorld_filesSame hs Hr Hfr $$ Hw with Hw
       imodintro

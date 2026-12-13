@@ -62,7 +62,7 @@ theorem fsOneRoot_reach (r : GoString) {j : Ino}
 /-- **`fsOneRoot r` is an initial state** (`FsInit`) when `r` is a root's form: canonical and
 absolute. -/
 theorem fsInit_fsOneRoot (r : GoString) (hr : RootForm r) : FsInit (fsOneRoot r) := by
-  refine ⟨rfl, rfl, fun _ h => h, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨rfl, rfl, fun _ h => h, ?_, ?_, ?_, ?_, ?_, ?_, fun j b n he => by simp [fsOneRoot_entry] at he⟩
   · refine ⟨by simp [fsOneRoot], by simp [fsOneRoot], ?_⟩
     intro x hx
     simp only [fsOneRoot, List.mem_singleton] at hx
@@ -239,7 +239,7 @@ theorem fsRoots_root (rs : List GoString) {r : GoString} (h : r ∈ rs) :
 none in another's tree. -/
 theorem fsInit_fsRoots (rs : List GoString) (hnd : rs.Nodup) (hf : ∀ r ∈ rs, RootForm r)
     (hu : ∀ r ∈ rs, ∀ r' ∈ rs, r ≠ r' → ¬ IsUnder r r') : FsInit (fsRoots rs) := by
-  refine ⟨rfl, rfl, fun _ h => h, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨rfl, rfl, fun _ h => h, ?_, ?_, ?_, ?_, ?_, ?_, fun j b n he => by simp [fsRoots_entry] at he⟩
   · refine ⟨by simp only [fsRoots, rootsFrom_fst]; exact hnd, rootsFrom_snd_nodup _ _, ?_⟩
     intro x hx
     have hx1 : x.1 ∈ rs := rootsFrom_mem_fst hx

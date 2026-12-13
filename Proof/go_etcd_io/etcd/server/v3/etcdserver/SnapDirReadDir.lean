@@ -111,7 +111,7 @@ theorem os.File.Readdirnames.wp_snapPin (f : Loc) (fd : w64) (name : GoString) (
   · ipureintro; exact hpf
   iintro Hcl -
   icases Hv with (⟨%b, %hv, Hosfd⟩ | ⟨%hv, Hosfd⟩ | ⟨%e, %hv, Hosfd⟩)
-  · obtain ⟨rfl, hb, hbr⟩ := hv
+  · obtain ⟨rfl, hb, hbr, -⟩ := hv
     try wp_auto
     ihave %hsl := ownSlice_len _ _ _ $$ Hsl
     by_cases hbig : sint.Z (W64 17592186044416) ≤ sint.Z sl0.len

@@ -174,9 +174,9 @@ theorem wp_osUnlinkatS (R : Roots) (d b : GoString) (j i : Ino) (dq : DFrac) (fd
     · rw [hent st hat] at hfi
       cases Option.some.inj hfi
       rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', 0, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', 0, rfl, by simp⟩⟩
       · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', e, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', e, rfl, by simp⟩⟩
     · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
   have htree : ∀ st, FsTreeWf st → st.fs.roots = R → PathFd st d j fd → ClaimsAt st cl →
       TreeWf R (o.apply st.tree) ∧ (∀ i, Named (o.apply st.tree) i → Named st.tree i) ∧
@@ -308,9 +308,9 @@ theorem wp_osRmdiratS (R : Roots) (d b : GoString) (j J : Ino) (dq : DFrac) (fd 
     · rw [hent st hat] at hJ'
       cases Option.some.inj hJ'
       rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', 0, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', 0, rfl, by simp⟩⟩
       · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', e, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', e, rfl, by simp⟩⟩
     · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
   have htree : ∀ st, FsTreeWf st → st.fs.roots = R → P st → ClaimsAt st cl →
       TreeWf R (o.apply st.tree) ∧ (∀ i, Named (o.apply st.tree) i → Named st.tree i) ∧
