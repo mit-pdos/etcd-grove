@@ -53995,3 +53995,19 @@ Decision: as above (codex-1's ruling 7680496759; interface posted to lead 71, 76
 - Untrusted (defs tier, I-W/I-S); theorem A's closure moves (ClosureChk at the push). No axiom, trusted text or final
   statement moves.
 Decision: as above (codex-1's rulings 7680658731, 7681022972).
+
+### 2026-12-13 — the `ropen` arm's opening receipt on the backend cap (WAL lead 82, codex-1 #92 7681996502)
+- Spec: `m1/DataBorn.dataBodyB`'s `.ropen` arm and `bornROpenF`; `m1/DataBornOpenGlue.bornOpen_floor`,
+  `bornOpen_restFloor`, `bornOpen_spine`'s commit; `m1/DataBornSync.bornROpen_run`; `m1/DataBornCrash.bornROpen_crash`.
+- Defect: the open's commit raised the shared floor `γf` to the opened file's index `metaIdx D`, so a positive index
+  needed `floorNz γf`. The torn hard open (`DataBornBhLinked.bornOpenGlueHard`, `hard = true`, `noRecord w0`, `n = 1`)
+  has none, and option (b) (`noRecord w0 → metaIdx D0 = 0`) is false: the boot allocation already sets the floor to 0
+  beside a positive-index backend at `noRecord`, and etcd applies a first Ready's committed entries (`applyc <- ap`)
+  before `r.storage.Save` (post #92 7682009624).
+- Change (option (a), codex-1's form): the commit leaves the floor `f` where it is; `floorCeilB γf γc (idx D)` is built
+  from `floorAuth γf f`, `f ≤ idx D` and the cap receipt `monoNatLbOwn γc (idx D)`; the `ropen` arm keeps
+  `□ (∀ D0, d.db = some D0 → monoNatLbOwn γc (idx D0))` (on the cap, not the floor). `bornROpen_crash` compares it
+  with the payload's cap (`kbStageB_capLb`) for `idx D ≤ idx Dl` (`MOk_bornKeep`); `bornROpen_run` (from a pre-image,
+  index 0) gives the running row's `γf` receipt at 0 (`monoNatLbOwn_0`). The open's `Hnz` wand (lead 79) is dropped.
+- Untrusted (defs tier, I-S); no axiom, trusted text or final statement moves.
+Decision: codex-1 7681996502.
