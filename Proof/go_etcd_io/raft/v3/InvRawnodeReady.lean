@@ -2778,7 +2778,7 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   imod ownRaftGhost_cut E γ id (toPState s) x qf g (readyDurable rs.dur (phsNext rs.phs hrd0) L es)
     [] (toPState s).outbox rs.dur HE HC (by simp) Hp' Hv' Hc' Hbc (by simp)
     $$ Hdf Hnc Hlive Hfree Hghost [Hdd]
-    with ⟨Hnc, Hlive, Hdd, #Hcw, -, %W, Hpb, Hghost, #Hout', Hcr, Htk⟩
+    with ⟨Hnc, Hlive, Hdd, #Hcw, -, %W, %Hkey, Hpb, Hghost, #Hout', Hcr, Htk⟩
   · iExactEq Hdd; first | rfl | simp
   ihave Hdd : cview γ id CrashNames.d (1 : Qp).half
       (if true then readyDurable ({ rs with bw := W } : RNState).dur

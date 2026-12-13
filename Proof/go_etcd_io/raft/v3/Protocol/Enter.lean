@@ -700,7 +700,7 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
       cview γ id CrashNames.d (1 : Qp).half D ={E}=∗
       notCrashed ∗ genView γ id x q g ∗ cview γ id CrashNames.d (1 : Qp).half S' ∗
       cutWitV γ id D s.base s.log ∗ ⌜uint.Z D.term ≤ uint.Z s.term⌝ ∗
-      ∃ W, pendBatchAt γ id g n S' W ∗ slotTail γ id g (n + 1) ∗
+      ∃ W, ⌜(W.camps !! s.term).isSome⌝ ∗ pendBatchAt γ id g n S' W ∗ slotTail γ id g (n + 1) ∗
         ownRaftGhost γ id { s with outbox := o' } md ∗
         ([∗list] m ∈ out, □ (durFrags γ id W -∗ isMessage γ m)) ∗
         rdCred γ (rdCount s.outbox - rdCount o') ∗ msgsTks γ out := by
@@ -818,6 +818,7 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
   isplitr; · iexact Hcw
   isplitr; · ipureintro; exact Hdle
   iexists virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term)
+  isplitr; · ipureintro; exact cutClose_set (virtL E0 Q) πc s.term
   iframe Hcr Htk Houtw'
   isplitl [Hpf]
   · unfold pendBatchAt
@@ -872,7 +873,7 @@ theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {
       cview γ id CrashNames.d (1 : Qp).half D ={E}=∗
       notCrashed ∗ genView γ id x q g ∗ cview γ id CrashNames.d (1 : Qp).half S' ∗
       cutWitV γ id D s.base s.log ∗ ⌜uint.Z D.term ≤ uint.Z s.term⌝ ∗
-      ∃ W, pendBatch γ id g S' W ∗
+      ∃ W, ⌜(W.camps !! s.term).isSome⌝ ∗ pendBatch γ id g S' W ∗
         ownRaftGhost γ id { s with outbox := o' } md ∗
         ([∗list] m ∈ out, □ (durFrags γ id W -∗ isMessage γ m)) ∗
         rdCred γ (rdCount s.outbox - rdCount o') ∗ msgsTks γ out := by
@@ -882,11 +883,12 @@ theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {
   icases Hfree with ⟨%n, Htl, #Hhd⟩
   imod ownRaftGhost_cutQ E γ id s x q g n S' o' out D HE HC Hp Ht Hv Hc Hbc Hself
     $$ Hdf Hnc Hlive Htl Hown Hdr
-    with ⟨Hnc, Hlive, Hdr, #Hcw, %Hdle, %W, Hpb, Htl, Hown, Hout, Hcr, Htk⟩
+    with ⟨Hnc, Hlive, Hdr, #Hcw, %Hdle, %W, %Hkey, Hpb, Htl, Hown, Hout, Hcr, Htk⟩
   imodintro
   iframe Hnc Hlive Hdr Hcw
   isplitr; · ipureintro; exact Hdle
   iexists W
+  isplitr; · ipureintro; exact Hkey
   iframe Hown Hout Hcr Htk
   unfold pendBatch
   iexists n
