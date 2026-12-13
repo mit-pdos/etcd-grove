@@ -78,6 +78,29 @@ theorem fresh_backend (L : GooseLocalGS etcdDistGF)
     go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
     backend.backend.wp_Close wp_syncBackendDir
 
+/-- I-B, I-F. Keep the name check when linking the born store’s first start. -/
+theorem fresh_backend_exist (L : GooseLocalGS etcdDistGF)
+    (hMS : bootstrapBackendMetaSnap.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    EtcdGrove.bootstrapBackend.specFirstExist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro hT hR
+  exact bootstrapBackend.wp_proofFirstExist config.ServerConfig.wp_BackendPath
+    wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend
+    backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex
+    zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
+    backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
+    schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds hMS
+    backend.backend.wp_Size backend.backend.wp_SizeInUse
+    go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
+    backend.backend.wp_Close wp_syncBackendDir
+
+/-- I-F. Check the database name on code's fractional claim. -/
+theorem fresh_exist_half (L : GooseLocalGS etcdDistGF) :
+    EtcdGrove.bootstrapBackend.existHalfIff.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  exact bootstrapBackendExistHalf.wp_proofIff
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+
 /-- I-W. The member can open inside the WAL store's mask. -/
 theorem member_wal_mask : (↑memberUN : CoPset) ⊆ (WalFs.walAuMask \ ↑WalU.walStoreUN) := by
   have h1 : (↑memberUN : CoPset) ## ↑WalFs.walN := ndot_ne_disjoint nroot (by decide)
