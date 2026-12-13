@@ -52735,3 +52735,23 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   Pass both to the take and preserve its ticket, file and certificate result.
 - Decision for this untrusted intermediate premise only. The caller pays one
   extra credit. The backend state, snapshot predicates and Go code are unchanged.
+
+### I-B, I-S. A live take must be above the current ceiling (#92, codex-1)
+
+The old bornRunCode existential hid u, even from the caller proving
+SrvStore.take. In particular the same ticket was usable at applied index
+zero after raising the floor to a positive index. snapSaved persists after
+removal. An already removed file cannot in general be taken again.
+
+Keep u at most the ticket's applied index. Qd uses the opened database's
+meta index. A fresh ticket starts at zero, and raising the floor after
+sync preserves the bound because the synced index is no larger than
+the applied one. A new install needs the bound at the installed index.
+This strengthens the open and install producers, weakens the take
+precondition for the provider and preserves ticket monotonicity.
+
+Use the existing takeRowB authority, image registry and run phase halves
+to record the take. The taken ticket names the same backend, data and
+index. The concrete install still needs the durable rename and writer
+proof. No extra law is assumed for the take, no new ghost names are
+needed, and the final deployment and robustness statement are unchanged.
