@@ -220,6 +220,8 @@ theorem apply.newApplierV3Capped.wp_proof
     simp only [apply.respMethods, List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl
+    -- (D67 step (B)) the method's lent read (`respBL m`) at the method
+    all_goals try simp (config := {decide := true}) only [apply.respBL, ↓reduceIte]
     all_goals
       rw [method_unfold (t := go.GoType.PointerType applierV3Capped.ty)]
       wp_call

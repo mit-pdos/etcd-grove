@@ -42,14 +42,18 @@ request goroutines (`srvStartReaders`, the leader-change notifier's readers), an
 `start`'s right to stop the server (`srvStopRight`; a caller that never stops drops it).
 (G2 keep mode, 2026-12-02) At either stop mode `K` (`run.spec`'s): the loop's share `rnWalTokLM K`, and
 the stop right's requests `srvStopReqK K`, carrying the WAL stop's claim in keep mode; at `K = false`, the spec
-before. -/
-abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone) : Prop :=
+before. (I-L) The caller selects the protocol link at the server's raft and late slot.
+The same link stays in the apply invariant through startup and the run loop. -/
+abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
+    (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
+    (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
-      isServerBuiltCL lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s)) ∗ threadTok ∗
+      isServerBuiltCL lent (.on γa) s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s))
+        (links γr k0 ρ.lw) ∗ threadTok ∗
       srvLgReader s ∗ srvLgReader s ∗
       -- (D19i part 2) the storage version monitor's backend access (`NewServer`'s)
       srvSVRes s E ∗

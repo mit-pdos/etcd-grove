@@ -408,7 +408,8 @@ queued message was a pre-vote response, so `RawNode.Advance` kept the node's ter
 keeps it within the ceiling, which `node.go`'s budget covers.) (Stage R4: on the message's
 scalars.) -/
 def OutTermOk (t tc : w64) (m : MessageM) : Prop :=
-  uint.Z m.Term' ≤ uint.Z t ∨ uint.Z m.Term' ≤ uint.Z tc
+  uint.Z m.Term' ≤ uint.Z t ∨
+    (uint.Z m.Term' ≤ uint.Z tc ∧ m.Type' ≠ MsgAppResp ∧ m.Type' ≠ MsgHeartbeatResp)
 
 theorem OutTermOk.mono {t t' tc : w64} {m : MessageM}
     (Ht : uint.Z t ≤ uint.Z t') (H : OutTermOk t tc m) : OutTermOk t' tc m :=
@@ -733,7 +734,7 @@ theorem XfOk.snoc {id : w64} {s : NState} {l : List QMsg} {q : QMsg} (H : XfOk i
 /-- (2026-10-17) The ceiling raised. -/
 theorem OutTermOk.mono_tc {t tc tc' : w64} {m : MessageM}
     (Ht : uint.Z tc ≤ uint.Z tc') (H : OutTermOk t tc m) : OutTermOk t tc' m :=
-  H.elim .inl (fun h => .inr (Int.le_trans h Ht))
+  H.elim .inl (fun h => .inr ⟨Int.le_trans h.1 Ht, h.2⟩)
 
 /-! ### Hard and soft states (from the old `InvRawnode.lean`, stage R4)
 

@@ -87,9 +87,11 @@ theorem v3alarm.AlarmStore.Activate.wp_proof
     subst heq
     try rw [_root_.decide_eq_true rfl]
     (try wp_auto)
-    wp_apply (hPut abl d Pk f Pre Q Post bk W m' _ hbk hhas (by exact hat) rfl)
+    wp_apply (hPut abl d Pk f Pre Q Post bk W m' _ (fun _ => iprop(True)) hbk hhas (by exact hat) rfl)
       $$ [$Hspkg $Hb0 $Hhk $Hcs $Hwt $Hrt $HB $Hrb $Hro] as ⟨HPost, Hrt, Hrb⟩
-    · ipureintro; exact Hf
+    · isplit
+      · ipureintro; exact Hf
+      iapply backend.rbUpdS_true
     ihave Hrb := backend.rbOwnIn_part d.γB _ _ $$ Hrb
     (try wp_auto)
     wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hbe]

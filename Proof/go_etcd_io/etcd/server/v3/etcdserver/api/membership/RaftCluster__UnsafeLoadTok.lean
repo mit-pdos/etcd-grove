@@ -36,7 +36,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proofTok
     (hMR : schema.membershipBackend.MustReadMembersFromBackend.specTok (GF := GF) (hG := hG))
     (hDI : schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.UnsafeLoad.specTok (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem' mp0 rp0 vp0 dp0 qo Himg Hcl Hm1 Hm2
+  intro c d W Pk Pr r mem' mp0 rp0 vp0 dp0 qo Himg Hcl Hm1 Hm2
   have Himg0 := Himg
   obtain ⟨-, -, hI3, hI4, hI5⟩ := Himg0
   have hRB : d.P.RB go!"cluster" = true := by
@@ -65,12 +65,12 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proofTok
     with ⟨HRBm, HRBc⟩
   (try wp_auto)
   -- `c.be.ClusterVersionFromBackend()`: the caller's reader slot and open share
-  wp_apply (hCV mbl d.γB d.P W Pk d.be qo r hRB Hcl hparse) $$ [Ho Hrd HRBc HTokc]
+  wp_apply (hCV mbl d.γB d.P W Pk Pr d.be qo r hRB Hcl hparse) $$ [Ho Hrd HRBc HTokc]
     as %v ⟨Ho, Hrd, HRBc, HTokc, Hv⟩
   · iframe #; iframe
   (try wp_auto)
   -- `c.members, c.removed = c.be.MustReadMembersFromBackend()`
-  wp_apply (hMR mbl lg d W Pk r qo (membership.clusterImageOk_membersDecode r mem' Himg) Hm1 Hm2)
+  wp_apply (hMR mbl lg d W Pk Pr r qo (membership.clusterImageOk_membersDecode r mem' Himg) Hm1 Hm2)
     $$ [Hrd Ho HRBm] as %mp %rp ⟨Hrd, Ho, HRBm, Hmr, Hrm⟩
   · iframe #; iframe
     ipureintro; exact Hlgnn
@@ -79,7 +79,7 @@ theorem membership.RaftCluster.UnsafeLoad.wp_proofTok
   imod membership.membersReadT_memAt mp r mem' Himg $$ Hmr with ⟨%ml, Hml, %Hdom, Hmems⟩
   (try wp_auto)
   -- `c.downgradeInfo = c.be.DowngradeInfoFromBackend()`
-  wp_apply (hDI mbl d.γB d.P W Pk d.be qo r hRB Hcl hdg) $$ [Ho Hrd HRBc HTokc]
+  wp_apply (hDI mbl d.γB d.P W Pk Pr d.be qo r hRB Hcl hdg) $$ [Ho Hrd HRBc HTokc]
     as ⟨Ho, Hrd, HRBc, HTokc⟩
   · iframe #; iframe
   (try wp_auto)

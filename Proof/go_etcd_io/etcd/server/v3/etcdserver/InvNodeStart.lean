@@ -302,7 +302,10 @@ of the view at `rnViewK0` and the fresh flag (`rnWalViewKF … true`), the durab
 (hNS H4 (4b), 2026-12-08) The second part takes the first part's closing `Qr`: a lender that holds raft's state in
 an invariant whose row only a phase moves (the keep slot's) needs its phase to find the state at the read, and the
 whole phase to move the row at the allocation, so the read hands the phase on to the allocation (two independent
-parts could not order them). -/
+parts could not order them). (Ruling (C), WAL lead 6, 2026-12-13; I-W, I-R) The allocation is handed
+(`rnFreshAllocK_holds`): the give also hands out both halves of the WAL's abstract state at `.made md [] 0` (the code's and
+the store's), and the binder gets the handed slot's facts at the allocated `νk` (`walHandedK νk γw md`, `νk.ab`,
+`rk = 0`), so the lender's `Qa` can keep them for the WAL keep's crash (`walKeep_crashK`). -/
 def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF)
     (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF) : IProp GF :=
   letI := srvStor (GF := GF) γr
@@ -311,7 +314,10 @@ def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd :
       AU <{ ∃∃ S : RaftState, ▷ raftState γr.cl id S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑srvClusterN, ∅
         <{ raftState γr.cl id S, COMM notCrashed ∗ Qr }>) ∗
     (Qr -∗ |NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗
+      ∃ (γw : GName) (md : Robust.WalMeta), ghostVar γw (1 : Qp).half (Robust.WalAbs.made md [] 0) ∗
+        ghostVar γw (1 : Qp).half (Robust.WalAbs.made md [] 0) ∗
       ∀ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ -∗
+        ⌜νk.ab = walAbsPartK γw md ∧ νk.rk = 0⌝ -∗ walHandedK νk γw md -∗
         rnDurInvK γr id νk h -∗ rnWalViewKF νk rnViewK0 true -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗ Qa νk))
 
 /-- (hNS H4, 2026-12-07; coordinator-E #84 7475584992, Q-G: `bootstrappedRaft.newRaftNode.spec` generalized in place,
@@ -333,9 +339,10 @@ at `restart σ cs S a m A₀`, `RestartNode`'s (the configuration, `rnRestartCfg
 configuration point `a` between the restored base and commit, the bootstrap log within the commit,
 `cs` reporting `m`, the storage holding `S`; the storage as `RestartNode` reads it, `restartStorage`
 at `σ`, `cs` and `Applied = 0`, with the frame `Q`; the cluster, its receipts' bound, the id vacant,
-the durable state `S`, the configuration `m` at `a`). (hNS H4, 2026-12-07) At a lent first start (`some l`),
-the vacancy armed at `l.x` by the caller, the durable state lent (`rnBootWal`'s `rnFreshLendK`); a restart is
-not lent (`False`). -/
+the durable state `S`, the configuration view `confView` of `m` at `a`). (hNS H4, 2026-12-07) At a lent first start (`some l`),
+the vacancy armed at `l.x` by the caller, the durable state lent (`rnBootWal`'s `rnFreshLendK`). (member-start lead 20,
+ledger 2026-12-13; I-R, I-W) At an owner-held restart (`some l`), the plain restart's premises without raft's durable
+state, which the durability allocated before the call holds (`rnBootWal`), and with the vacancy armed at `l.x`. -/
 def rnBootPre (γr : SrvRaft) (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk)
     (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (Q : GName → IProp GF)
     (SV : SnapshotM → IProp GF) :
@@ -355,7 +362,16 @@ def rnBootPre (γr : SrvRaft) (bv : bootstrappedRaft) (cv : Config) (lok : GoInt
         ⟨HardStateM.mk (W64 0) (W64 0) (W64 0), none, entryID.mk (W64 0) (W64 0), []⟩
         memSnapEmpty.Metadata'.ConfState' 0 Q SV ∗
       nodeBoot γr.cl srvClusterN ps ctxs cv.ID' ∗ nodeVacantA γr.cl cv.ID' l.x)
-  | some _, .restart .. => iprop(False)
+  | some l, .restart σ cs S a m _ =>
+    letI := srvStor (GF := GF) γr
+    iprop(⌜rnRestartCfg bv cv lok pv ∧ σ.b ≤ a ∧ a ≤ σ.commit ∧ γr.cl.bootLen ≤ σ.commit ∧
+        confStateIs cs m ∧ StorageHoldsHF S σ ∧ ¬ clusterNoSnap γr.cl⌝ ∗
+      (∀ Φ : val → IProp GF, ▷ (∀ out : GoSlice,
+          out ↦*□ (σ.ents.map EntryModel.ofM).foldl replayAddEntry [] ∗
+            restartStorage γr.cl (memStorIface bv.storage') σ cs 0 Q SV -∗ Φ #out) -∗
+        WP (App (Val (@! replayTermsFromStorage)) (Val #bv.storage')) {{ Φ }}) ∗
+      isCluster γr.cl srvClusterN ∗ readyFits γr.cl srvClusterN ∗ nodeVacantA γr.cl cv.ID' l.x ∗
+      confView γr.cl a m)
   | none, .restart σ cs S a m _ =>
     letI := srvStor (GF := GF) γr
     iprop(⌜rnRestartCfg bv cv lok pv ∧ σ.b ≤ a ∧ a ≤ σ.commit ∧ γr.cl.bootLen ≤ σ.commit ∧
@@ -367,7 +383,10 @@ def rnBootPre (γr : SrvRaft) (bv : bootstrappedRaft) (cv : Config) (lok : GoInt
             restartStorage γr.cl (memStorIface bv.storage') σ cs 0 Q SV -∗ Φ #out) -∗
         WP (App (Val (@! replayTermsFromStorage)) (Val #bv.storage')) {{ Φ }}) ∗
       isCluster γr.cl srvClusterN ∗ readyFits γr.cl srvClusterN ∗ (∃ x, nodeVacantA γr.cl cv.ID' x) ∗
-      raftState γr.cl cv.ID' S ∗ confAt γr.cl a m)
+      raftState γr.cl cv.ID' S ∗
+      -- (restartwalk G3, 2026-12-11, ledger "the restart contract at a backend below the boot log…") the configuration
+      -- view raft's `RestartNode` takes: `m` at `a`, or boot-pending at `a` (`bootPend`, a backend inside the boot batch)
+      confView γr.cl a m)
 
 /-- (restart S3 item 5, Q35 (a), r2db §4.3, 2026-11-11) **What the node's start gives of the boot
 `bt`**, for the node `n` and the storage's key `K`: at `fresh`, `StartNode`'s (made by `StartNode`,
@@ -403,33 +422,45 @@ history (`wal.bootOk_startK`; it reads as `walFresh`); at a restart, the restart
 view's handed log committed, and (d6 (3b) step 1, 2026-12-07) the records' snapshot durable at the
 snapshot hook `sd` the durability is allocated with (`walSnapDur sd σ`; at `sd = True` it follows from
 `rnRestartWal`, `rnRestartWal_snapDurTriv`). (hNS H4, 2026-12-07) At a lent first start (`some l`), the lend
-(`rnFreshLendK`: raft's durable state and the empty history, the allocation's outputs to the lender); a restart is
-not lent (`rnBootPre`'s `False`). -/
+(`rnFreshLendK`: raft's durable state and the empty history, the allocation's outputs to the lender). (member-start
+lead 20, ledger 2026-12-13; I-R, I-W) At an owner-held restart (`some l`), the durability already allocated at the
+boot's view (by the owner, before the call: raft's durable state in its body, `RestartNode` reading it there,
+`durOwn_restartAU`), the loop's half of the view, the apply thread's token, the handed log's lower bound, and `l.Qa`. (v6 §2.2 step 2, items 5 and 7) The restart's handover holds the history's share at
+some `γs` and the code's half of the WAL's abstract state at `γw`, `md`, with the owner's access law at that companion
+(`rnRestartAllocK.law`'s inputs). -/
 def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) (sd : w64 → IProp GF) :
     Option (RNLend GF) → RNBoot → IProp GF
   | none, .fresh => walHistH h [] true
   | some l, .fresh => rnFreshLendK γr id h l.x sd l.Qr l.Qa
-  | some _, .restart .. => iprop(emp)
+  | some l, .restart σ _ S _ _ A₀ =>
+    iprop(∃ νk : WalNamesK GF, ⌜νk.x = l.x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γr id νk h ∗ □ νk.bc ∗
+      rnWalViewKF νk (⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩, none) false ∗ token νk.ν.app ∗
+      walCommitLb νk.ν (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) ∗ l.Qa νk)
   | none, .restart σ _ S _ _ A₀ =>
-    iprop(rnRestartWal γr.cl (γr.snapLoc id) h σ ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
+    iprop((∃ (γs γw : GName) (md : Robust.WalMeta) (k : Nat), rnRestartWal γr.cl (γr.snapLoc id) h γs (walAbsPartK γw md) sd σ k ∗
+        walHistAccK h γs (walAbsPartK γw md) γr.cl sd k) ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
       walSnapCert γr.cl σ ∗ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) ∗ walSnapDur sd σ)
 
 /-- (CS-5, 2026-12-02) **What a first start keeps for the generation's crash**: at `fresh`, the crash-aware
 durability's crash token (`token νk.tk`, `rnDurK_alloc_fresh`'s) and raft's arm's crash token
-(`nodeCrashTok`, `nodeVacant_arm`'s at the arm `νk.x`); at a restart nothing yet (the restart's
-allocation, `rnRestartAllocK.law`, drops them: the crash arm's later). -/
+(`nodeCrashTok`, `nodeVacant_arm`'s at the arm `νk.x`); at a restart the durability's crash token (`token νk.tk`,
+kept by the restart's allocation `rnRestartAllocK.law`, ledger 2026-12-12 (c); I-R, I-W), for the durability owner
+`durOwnR` (ledger 2026-12-12 (d)). -/
 def rnBootKeep (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) : RNBoot → IProp GF
   | .fresh => iprop(token νk.tk ∗ nodeCrashTok γr.cl id νk.x)
-  | .restart .. => iprop(emp)
+  | .restart .. => iprop(token νk.tk)
 
 /-- (hNS H4, 2026-12-07) **What the start gives the caller of the WAL's crash-aware durability, but for the
 invariant, the arm, the apply thread's token and the log's bound**: the caller's own (`none`) the loop's half of the
 view at the boot's view and fresh flag, the stop's token and the first start's crash tokens (`rnBootKeep`); at a lent
 first start (`some l`) these went to the lender (`rnFreshLendK`'s `Qa`), and the caller gets the lend's closing
-`Qa νk` (hNS H4 (4b): `Qr` went to the lend's second part), with the durability's arm the caller's `l.x`. -/
-def rnBootOwn (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) (bt : RNBoot) : Option (RNLend GF) → IProp GF
-  | none => iprop(rnWalViewKF νk (bt.view γr, none) bt.isFresh ∗ token νk.ν.stop ∗ rnBootKeep γr id νk bt)
-  | some l => iprop(⌜νk.x = l.x⌝ ∗ l.Qa νk)
+`Qa νk` (hNS H4 (4b): `Qr` went to the lend's second part), with the durability's arm the caller's `l.x`; (member-start
+lead 20) at an owner-held restart, also the loop's half of the view the caller brought (`rnBootWal`), back. -/
+def rnBootOwn (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) : RNBoot → Option (RNLend GF) → IProp GF
+  | bt, none => iprop(rnWalViewKF νk (bt.view γr, none) bt.isFresh ∗ token νk.ν.stop ∗ rnBootKeep γr id νk bt)
+  | .fresh, some l => iprop(⌜νk.x = l.x⌝ ∗ l.Qa νk)
+  | .restart σ cs S a m A₀, some l =>
+    iprop(⌜νk.x = l.x⌝ ∗ rnWalViewKF νk ((RNBoot.restart σ cs S a m A₀).view γr, none) false ∗ l.Qa νk)
 
 end defs
 

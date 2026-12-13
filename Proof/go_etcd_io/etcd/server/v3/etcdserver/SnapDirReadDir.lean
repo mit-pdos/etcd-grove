@@ -2,7 +2,7 @@
 **`fileutil.ReadDir` of the snapshot directory under its pinned claim** (F1 option 2, phase B, 2026-12-04; for
 `bootstrapSnapDirClean.spec`'s `RemoveMatchFile`): `Proof/os/NsS.lean`'s `os.File.Readdirnames.wp_dirS`, with the claim
 held whole in the snapshot directory's invariant and pinned by the caller (`snapPin`, `SnapDirSteps.lean`) instead of a
-fraction held by the caller: each `DirReadNext` step is taken with the invariant opened (`wp_snapPin_step`, a later
+fraction held by the caller: each `DirReadNext` step is taken with the invariant opened (`wp_pin_step`, a later
 credit from the iteration's pure steps), at the pinned history `h`, which the read does not change. So a name of the
 claim is returned iff `h.cur` has it, as in the unpinned spec; with `snapPin_cur`, every name returned is at most 255
 bytes (`ReadDir.wp_snapPin`): a claim's by the name-length fact, the others are `snap.snapDirNames`'. `ReadDir`'s body is
@@ -47,13 +47,13 @@ variable [os.Assumptions]
 /-- `f.Readdirnames(n)`, `n ≤ 0`, of a shared directory fd of the pinned directory `J`, not yet read: every name
 returned is valid; a name of the claim is returned iff the pinned history has it, at most once; or an error. -/
 theorem os.File.Readdirnames.wp_snapPin (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
-    (R : Roots) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (R : Roots) (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
     (J : Ino) (h : NamesH) (n : w64) (hn : sint.Z n ≤ 0) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ os.ownFile (GF := GF) f fd name dqf ∗
-        os.ownOff (GF := GF) f (W64 0) ∗ osDirFdS fd J .idle ∗ snapPin sd γd img Rm J h }}
+        os.ownOff (GF := GF) f (W64 0) ∗ osDirFdS fd J .idle ∗ P J h }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Readdirnames")) (Val #n))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); os.ownFile f fd name dqf ∗
-        snapPin sd γd img Rm J h ∗
+        P J h ∗
         ((∃ names : List GoString, ⌜err = interface.nil ∧ (∀ b ∈ names, NameOk b) ∧
               (∀ b, Nsd.Mem b → ((h.cur !! b).isSome ↔ b ∈ names)) ∧
               (∀ b, Nsd.Mem b → names.count b ≤ 1) ∧ names.length ≤ 2 ^ 44⌝ ∗ sl ↦* names ∗
@@ -100,9 +100,9 @@ theorem os.File.Readdirnames.wp_snapPin (f : Loc) (fd : w64) (name : GoString) (
   try wp_auto
   wp_stub os.fsDirReadNext.impl
   wp_bind (ExternalOp _ _ (Val _))
-  iapply (wp_snapPin_step "DirReadNext" _ sd γd img Rm J h) $$ Hlc1 Hcl
+  iapply (wp_pin_step "DirReadNext" _ sd N P hP J h) $$ Hlc1 Hcl
   iintro %nb Hnm %hpf
-  iapply wp_osDirReadNextS R fd J Nsd r0 rs fresh (DFrac.own 1) h hfr hr0 osN_snapDirN osShN_snapDirN'
+  iapply wp_osDirReadNextS R fd J Nsd r0 rs fresh (DFrac.own 1) h hfr hr0 hP.1 hP.2.1
     $$ Hinv Hsi Hosfd Hnm
   iintro %v Hnm ⟨%r0', %hr1, %hr2, Hv⟩
   iexists h
@@ -111,7 +111,7 @@ theorem os.File.Readdirnames.wp_snapPin (f : Loc) (fd : w64) (name : GoString) (
   · ipureintro; exact hpf
   iintro Hcl -
   icases Hv with (⟨%b, %hv, Hosfd⟩ | ⟨%hv, Hosfd⟩ | ⟨%e, %hv, Hosfd⟩)
-  · obtain ⟨rfl, hb, hbr⟩ := hv
+  · obtain ⟨rfl, hb, hbr, -⟩ := hv
     try wp_auto
     ihave %hsl := ownSlice_len _ _ _ $$ Hsl
     by_cases hbig : sint.Z (W64 17592186044416) ≤ sint.Z sl0.len
@@ -205,14 +205,14 @@ spine and call permission back. -/
 theorem fileutil.ReadDir.wp_snapPin
     (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
     (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
-    (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
     (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp)
     (hshort : ∀ b, Nsd.Mem b → h.cur !! b ≠ none → b.length ≤ 255) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ osInv (GF := GF) ∗
-        osSharedInv R ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗ snapPin sd γd img Rm J h }}
+        osSharedInv R ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗ P J h }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir)) (Val #sd)) (Val #slice.nil))
     {{ (r : GoSlice) (err : GoInterface), RET (PairV #r #err); osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
-        snapPin sd γd img Rm J h ∗
+        P J h ∗
         ((∃ rs : List GoString, ⌜err = interface.nil ∧ ∀ b ∈ rs, NameOk b ∧ b.length ≤ 255⌝ ∗ r ↦* rs) ∨
          ⌜err ≠ interface.nil⌝) }} := by
   iintro %Φ ⟨#Hpkg, #Hinv, #Hsi, Hp, Hperm, Hpin⟩ HΦ
@@ -225,13 +225,13 @@ theorem fileutil.ReadDir.wp_snapPin
     have := h.2.2.2; omega
   have wpOpen : ∀ Φ : val → IProp GF,
       ⊢ iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv ∗ osSharedInv R ∗ osPathS R sd dq J ∗
-          osCallPerm (callKey R sd) qc ∗ snapPin sd γd img Rm J h) -∗
+          osCallPerm (callKey R sd) qc ∗ P J h) -∗
         (∀ (f : Loc) (err : GoInterface),
           ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd sd (DFrac.own 1) ∗
               iprop(os.ownOff f (W64 0) ∗ osDirFdS fd J .idle ∗ osInv) ∗
-              iprop(osSharedInv R ∗ snapPin sd γd img Rm J h ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc)) ∨
+              iprop(osSharedInv R ∗ P J h ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc)) ∨
            (⌜err ≠ interface.nil⌝ ∗ iprop(True) ∗
-              iprop(osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗ snapPin sd γd img Rm J h))) -∗
+              iprop(osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗ P J h))) -∗
           Φ (PairV #f #err)) -∗
         WP (App (Val (@! os.Open)) (Val #sd)) {{ Φ }} := by
     intro Φ
@@ -247,17 +247,17 @@ theorem fileutil.ReadDir.wp_snapPin
       ipureintro; exact herr.1
   have wpRead : ∀ (f : Loc) (fd n : w64) (Φ : val → IProp GF), ⊢ ⌜sint.Z n ≤ 0⌝ -∗
       os.ownFile f fd sd (DFrac.own 1) -∗ iprop(os.ownOff f (W64 0) ∗ osDirFdS fd J .idle ∗ osInv) -∗
-      iprop(osSharedInv R ∗ snapPin sd γd img Rm J h ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc) -∗
+      iprop(osSharedInv R ∗ P J h ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc) -∗
       (∀ (r : GoSlice) (err : GoInterface), os.ownFile f fd sd (DFrac.own 1) -∗
         iprop(osInv ∗ ∃ ph, osDirFdS fd J ph) -∗
-        iprop(osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗ snapPin sd γd img Rm J h) -∗
+        iprop(osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗ P J h) -∗
         ((∃ names : List GoString, ⌜err = interface.nil ∧ OkN names⌝ ∗ r ↦* names) ∨
          (⌜err ≠ interface.nil⌝ ∗ iprop(True))) -∗ Φ (PairV #r #err)) -∗
       WP (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Readdirnames")) (Val #n))
         {{ Φ }} := by
     intro f fd n Φ
     iintro %hn Hf ⟨Hoff, Hfd, #Hinv⟩ ⟨#Hsi, Hpin, Hp, Hperm⟩ HΦ
-    wp_apply os.File.Readdirnames.wp_snapPin f fd sd (DFrac.own 1) R sd γd img Rm J h n hn
+    wp_apply os.File.Readdirnames.wp_snapPin f fd sd (DFrac.own 1) R sd N P hP J h n hn
       $$ [Hf Hoff Hfd Hpin] as %r %err ⟨Hf, Hpin, Hr⟩
     · iframe; isplitl [] <;> iassumption
     icases Hr with (⟨%names, %hr, Hr, Hfd⟩ | ⟨⟨%e, %he, #Herr⟩, %r0, %rs, Hfd⟩)

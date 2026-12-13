@@ -374,7 +374,7 @@ theorem isAuthSteps_of_authInv
   · ipureintro; rfl
   isplitr
   · iintro !> %hs %Pre %Q %Post %Φ !> ⟨%Hon, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hw3, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hEnable st R M P f T Wb hs Pre Q Post) $$ [Ho HW HA Hw1 Hw2 Hw3 Hcs]
+    iapply (hEnable st R M P f T Wb hs Pre Q Post (fun _ _ => iprop(True))) $$ [Ho HW HA Hw1 Hw2 Hw3 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hon
       ipureintro; exact Hok
@@ -385,7 +385,7 @@ theorem isAuthSteps_of_authInv
     iframe #
   isplitr
   · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Ho, ⟨HW, HA⟩, Hw1, Hw2, Hw3, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hDisable st R M P f T Wb hs Pre Q Post) $$ [Ho HW HA Hw1 Hw2 Hw3 Hcs]
+    iapply (hDisable st R M P f T Wb hs Pre Q Post (fun _ _ => iprop(True))) $$ [Ho HW HA Hw1 Hw2 Hw3 Hcs]
     · iframe; iframe #; ipureintro; exact Hok
     iintro !> ⟨HA, HW, %en, HPP, #Hv, Hout⟩
     iapply HΦ
@@ -393,7 +393,7 @@ theorem isAuthSteps_of_authInv
     iframe #
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %name %nob %Φ !> ⟨#Hr, #Hsure, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hUserAdd st R M P f T Wb hs Pre Q Post r name nob) $$ [Ho HW Hw1 Hw2 Hcs]
+    iapply (hUserAdd st R M P f T Wb hs Pre Q Post r name nob (fun _ _ => iprop(True))) $$ [Ho HW Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -404,7 +404,7 @@ theorem isAuthSteps_of_authInv
     iframe #
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨#Hr, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hUserDelete st R M P f T Wb hs Pre Q Post r name) $$ [Ho HW HA Hw1 Hw2 Hcs]
+    iapply (hUserDelete st R M P f T Wb hs Pre Q Post r name (fun _ _ => iprop(True))) $$ [Ho HW HA Hw1 Hw2 Hcs]
     · iframe; iframe #; ipureintro; exact Hok
     iintro !> %resp %err ⟨HA, HPP, HW, Hresp, %en, #Hv, Hout⟩
     icases adminOut_applyErrIs M hs _ _ err $$ [$Hpkg $Hout] with ⟨Hout, #Ha⟩
@@ -413,7 +413,7 @@ theorem isAuthSteps_of_authInv
     iframe #
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %Φ !> ⟨#Hr, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hUserChangePassword st R M P f T Wb hs Pre Q Post r name pw hpw) $$ [Ho HW HA Hw1 Hw2 Hcs]
+    iapply (hUserChangePassword st R M P f T Wb hs Pre Q Post r name pw hpw (fun _ _ => iprop(True))) $$ [Ho HW HA Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -424,7 +424,7 @@ theorem isAuthSteps_of_authInv
     iframe #
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨#Hr, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hRoleAdd st R M P f T Wb hs Pre Q Post r name) $$ [Ho HW Hw1 Hw2 Hcs]
+    iapply (hRoleAdd st R M P f T Wb hs Pre Q Post r name (fun _ _ => iprop(True))) $$ [Ho HW Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -436,7 +436,7 @@ theorem isAuthSteps_of_authInv
 
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %name %role %Φ !> ⟨#Hr, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hUserRevokeRole st R M P f T Wb hs Pre Q Post r name role) $$ [Ho HW Hw1 Hw2 Hcs]
+    iapply (hUserRevokeRole st R M P f T Wb hs Pre Q Post r name role (fun _ _ => iprop(True))) $$ [Ho HW Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -447,7 +447,7 @@ theorem isAuthSteps_of_authInv
     iframe #
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %role %key %rangeEnd %Φ !> ⟨#Hr, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hRoleRevokePermission st R M P f T Wb hs Pre Q Post r role key rangeEnd) $$ [Ho HW Hw1 Hw2 Hcs]
+    iapply (hRoleRevokePermission st R M P f T Wb hs Pre Q Post r role key rangeEnd (fun _ _ => iprop(True))) $$ [Ho HW Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -458,7 +458,7 @@ theorem isAuthSteps_of_authInv
     iframe #
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %role %Φ !> ⟨#Hr, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap, %Hnm⟩ HΦ
-    iapply (hRoleDelete st R M P f T Wb hs Pre Q Post r role) $$ [Ho HW Hw1 Hw2 Hcs]
+    iapply (hRoleDelete st R M P f T Wb hs Pre Q Post r role (fun _ _ => iprop(True))) $$ [Ho HW Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hok
       ipureintro; exact Hnm
@@ -469,7 +469,7 @@ theorem isAuthSteps_of_authInv
     iframe #
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %user %role %Φ !> ⟨#Hr, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hb, %Hok, #Hcap⟩ HΦ
-    iapply (hUserGrantRole st R M P f T Wb hs Pre Q Post r user role) $$ [Ho HW Hw1 Hw2 Hcs]
+    iapply (hUserGrantRole st R M P f T Wb hs Pre Q Post r user role (fun _ _ => iprop(True))) $$ [Ho HW Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       isplitr
@@ -481,7 +481,7 @@ theorem isAuthSteps_of_authInv
     iframe
     iframe #
   · iintro !> %hs %Pre %Q %Post %r %name %w %Φ !> ⟨#Hr, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hRoleGrantPermission st R M P f T Wb hs Pre Q Post r name w) $$ [Ho HW Hw1 Hw2 Hcs]
+    iapply (hRoleGrantPermission st R M P f T Wb hs Pre Q Post r name w (fun _ _ => iprop(True))) $$ [Ho HW Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok

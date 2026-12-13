@@ -29,12 +29,12 @@ once. (hNS H7, N4) At the backend's mode tag `t` (`isStopChansM … t`; `none`, 
 backend's `Close` leaves its record in the commit invariant (`backend.backend.Close.spec` is mode-generic). -/
 abbrev bootstrappedBackend.Close.spec : Prop :=
   ∀ (s : Loc) (bk : bootstrappedBackend)
-    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (t : Option Fs.Ino),
+    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be : Loc) (t : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       s ↦□ bk ∗
       ⌜bk.be' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
-      backend.isBackend γ P W Pk be ∗ backend.isStopChansM γ P W Pk be t ∗ backend.bOpen γ 1 }}
+      backend.isBackend γ P W Pk be Pr ∗ backend.isStopChansM γ P W Pk be t Pr ∗ backend.bOpen γ 1 }}
     (App (Val (s @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
   {{ RET #(); True }}
 

@@ -218,7 +218,7 @@ theorem walFilesRT_walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents
     rw [walNewestPair_none, hcut] at hs
     simp [walValidSnaps] at hs
   | some s =>
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := hfc
     have hb := walFilesFacts_base_cut0 (s := s) ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs.symm⟩ hcut
     have hs' : s = basePair σ := by
       unfold basePair; rw [hb]
@@ -271,9 +271,9 @@ def bootBackendRowsRAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk
     "Hrt" ∷ ciRaftTerm γA.ci t ∗
     "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
     "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
-    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝ ∗
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P⌝ ∗
     "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
@@ -310,6 +310,8 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (sto : bootstrappedStorage) (bk : bootstrappedBackend) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
     (bv : bootstrappedRaft) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cid : w64) (cs : ConfStateM)
     (ps : List w64) {U : w64 → Option (List GoString)}
+    -- (k0, ledger 2026-12-12, (a′)) the lock's URL map the boot members' (`bootOkR`'s `HclBe` at it)
+    (hUb : U = membership.memUrls (memBoot γ.boot))
     (hM : M !! bv.storage' = none)
     (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
@@ -339,6 +341,7 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootOkR`'s `HrDirs`)
       srvRestartDirs cfg.DataDir' ⊢
     |==> bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) := by
+  subst hUb
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hr, Hrauth, Hcl, #Hmembers, #Hrcd, Hbe, Hnew,
@@ -387,7 +390,9 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   · ipureintro; exact HγB
   isplitr
   · ipureintro; exact Hbe
-  ipureintro; exact ⟨hm0, hi, hrk0⟩
+  isplitr
+  · ipureintro; exact ⟨hm0, hi, hrk0⟩
+  ipureintro; intro _ h; cases h
 
 end boot
 

@@ -50,8 +50,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option maxHeartbeats 0 in
 /-- **`Start.spec`**, in both auth modes (the auth component's 2c, 2026-11-04: one proof over the
 component `C`; until then `wp_proofOff` and `wp_proofOn`, one per mode). -/
-theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
-    (hStart : EtcdServer.start.spec (GF := GF) (hG := hG) lent IL)
+theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    (links : ReadNames → Nat → GName → TLink GF)
+    (hStart : EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links)
     (hGA : EtcdServer.GoAttach.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hAdj : EtcdServer.adjustTicks.spec (GF := GF) (hG := hG))
@@ -66,21 +67,24 @@ theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
     (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
-    EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL := by
-  intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+    EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL links := by
+  intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
   iunfold srvMonitorRes at Hlgd
   icases Hlgd with ⟨Hlgd, HtrA, #Hie⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   -- (2026-11-02, the cluster-rows stage) the member id field, a voter: the monitors' permission
-  icases isServerBuiltCL_mid lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
+  icases isServerBuiltCL_mid lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _
+    (Lk := links γr k0 ρ.lw) $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
   -- (prove-ps2-srv) the raft wrapper's contract, for `adjustTicks`
-  icases isServerBuiltCL_rn lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
+  icases isServerBuiltCL_rn lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _
+    (Lk := links γr k0 ρ.lw) $$ Hb with ⟨Hb, #HrnS⟩
   -- (lease timing S5 stage B, 2026-12-07) the `lead` field's invariant, for `leasePrimaryLoop`
-  icases isServerBuiltCL_lead lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HleadI⟩
+  icases isServerBuiltCL_lead lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _
+    (Lk := links γr k0 ρ.lw) $$ Hb with ⟨Hb, #HleadI⟩
   wp_auto
-  wp_apply hStart K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
+  wp_apply hStart K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
   · iframe #; iframe Hb; ipureintro; exact ⟨hm, hRB, Hrb, Hai0⟩
   iunfold srvStarted at Hst
@@ -272,6 +276,28 @@ theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   iexists γw
   iunfold srvStartReaders
   iframe Hreq Hrd Hlb Hgr Hlg Hrds Hwgs Hlcs Hright
+
+/-- I-L. The original Start proof at the default server link. -/
+theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    (hStart : EtcdServer.start.spec (GF := GF) (hG := hG) lent IL)
+    (hGA : EtcdServer.GoAttach.spec (GF := GF) (hG := hG))
+    (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
+    (hAdj : EtcdServer.adjustTicks.spec (GF := GF) (hG := hG))
+    (hPub : EtcdServer.publishV3.spec (GF := GF) (hG := hG))
+    (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
+    (hPurge : EtcdServer.purgeFile.spec (GF := GF) (hG := hG))
+    (hMFD : monitorFileDescriptor.spec (GF := GF) (hG := hG))
+    (hMCV : EtcdServer.monitorClusterVersions.spec (GF := GF) (hG := hG))
+    (hMSV : EtcdServer.monitorStorageVersion.spec (GF := GF) (hG := hG))
+    (hRL : read.Read.LinearizableReadLoop.spec (GF := GF) (hG := hG))
+    (hKVH : EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG))
+    (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
+    (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
+    (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
+    EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL :=
+  EtcdServer.Start.wp_proofLink (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw)
+    hStart hGA hLg hAdj hPub hReqT hPurge hMFD hMCV hMSV
+    hRL hKVH hCH hDG hLPL
 
 end proof
 

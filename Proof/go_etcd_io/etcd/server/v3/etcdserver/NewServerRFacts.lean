@@ -595,11 +595,13 @@ image's committed log `A` (`srvRest`'s), from the tracked buckets after the cons
 (`restartBk_eq`), the cluster's members at the image's, the objects' backend parts `H`, and, in a
 cluster that grants leases, the lessor's live-set half, permits, requests and ever-set half; the
 applied table's ids empty in a cluster that grants none (`hng`), so that `srvIds` is the table's. -/
-theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (D : Data)
+theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (D : Data)
     (d : mvcc.KBReal) (M : auth.AuthMode) (hM : M = .off) (cl : Loc) (H : IProp GF)
     (c0 : w64) (boot : List EntryM)
     (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
+    -- (k0, ledger 2026-12-12) a restart's start index past the boot log (`lean`'s restart: `bootLen ≤ i`)
+    (hk0 : boot.length ≤ k0)
     (HbkR : bkRestAtL γr.kv γr.raft.raft.boot (γr.raft.pre ++ A) D) (hmt : E.mt = γr.kv.lt.mt)
     (hng : E.lg = false → (appliedTable γr A).ids = []) :
     rbOwnIn d.γB (kitSet M)
@@ -607,7 +609,7 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
       membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
       apply.ltHalf E (appliedTable γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗
-      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestB E γr A := by
+      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestB E γr k0 A := by
   obtain ⟨f, hf, hb⟩ := HbkR
   have hT : srvIds E (appliedTable γr A).ids = (appliedTable γr A).ids := by
     unfold srvIds; cases h : E.lg
@@ -621,6 +623,7 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   · ipureintro; intro _; rw [hmt]; exact hf
   rw [hpre, List.nil_append] at hb ⊢
   rw [hc0, hboot] at hb ⊢
+  rw [restModelAt_full _ _ _ _ hk0]
   iframe HL HG HQ
   isplitl [Hrb Hmem HH]
   · rw [hRO]
@@ -651,11 +654,13 @@ image's committed log `A` (`srvRest`'s), from the tracked buckets after the cons
 (`restartBk_eq`), the cluster's members at the image's, the objects' backend parts `H`, and, in a
 cluster that grants leases, the lessor's live-set half, permits, requests and ever-set half; the
 applied table's ids empty in a cluster that grants none (`hng`), so that `srvIds` is the table's. -/
-theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (D : Data)
+theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (D : Data)
     (d : mvcc.KBReal) (M : auth.AuthMode) (cl : Loc) (H : IProp GF)
     (c0 : w64) (boot : List EntryM)
     (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
+    -- (k0, ledger 2026-12-12) a restart's start index past the boot log (`lean`'s restart: `bootLen ≤ i`)
+    (hk0 : boot.length ≤ k0)
     (HbkR : bkRestAtNAL E.mt (appliedTableM γr A) γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D)
     (hng : E.lg = false → (appliedTableM γr A).ids = []) :
     rbOwnIn d.γB (kitSet M)
@@ -663,7 +668,7 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
       membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
       apply.ltHalf E (appliedTableM γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
-      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestMB E γr A := by
+      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestMB E γr k0 A := by
   obtain ⟨f, hf, hb⟩ := HbkR
   have hT : srvIds E (appliedTableM γr A).ids = (appliedTableM γr A).ids := by
     unfold srvIds; cases h : E.lg
@@ -677,6 +682,7 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
   · ipureintro; intro _; exact hf
   rw [hpre, List.nil_append] at hb ⊢
   rw [hc0, hboot] at hb ⊢
+  rw [restModelAt_full _ _ _ _ hk0]
   iframe HL HG HQ
   isplitl [Hrb Hmem HH]
   · rw [hRO]
@@ -720,13 +726,15 @@ theorem srvReqs_of_recs (E : apply.AEnv GF) (T : LeaseTable) (recs : List (w64 �
 /-- (Restart S6 B2, the post's `srvApRes`) **The members' bounds at a restart**: `srvMemOk` at the
 committed log `A` from a first start's (`srvMemOk_boot`), the members' ids at `A` the boot's (the
 peer URLs at `A` the boot's, `restart_peerURLs`, give the same ids). -/
-theorem srvMemOk_of_keys (γs : ServerRaftNames) (c0 : w64) (A : List EntryModel)
-    (h0 : srvMemOk γs c0 [])
+theorem srvMemOk_of_keys (γs : ServerRaftNames) (c0 : w64) {k0 : Nat} (A : List EntryModel)
+    (hk0 : γs.raft.boot.length ≤ k0) (h0 : srvMemOk γs c0 k0 [])
     (hk : ∀ f, ((restModel c0 γs.raft.boot (γs.pre ++ A)).mem.lookup f).isSome =
       ((restModel c0 γs.raft.boot (γs.pre ++ [])).mem.lookup f).isSome) :
-    srvMemOk γs c0 A := by
+    srvMemOk γs c0 k0 A := by
   unfold srvMemOk srvMemCover at *
-  exact ⟨fun k h => h0.1 k (by rw [← hk]; exact h), h0.2.1, fun k h => by rw [hk]; exact h0.2.2 k h⟩
+  simp only [restModelAt_full _ _ _ _ hk0] at *
+  exact ⟨fun k h => h0.1 k (by rw [← hk]; exact h), h0.2.1,
+    fun _ k h => by rw [hk]; exact h0.2.2 (Nat.le_trans hk0 (Nat.le_max_left _ _)) k h⟩
 
 /-- (Restart S6 B2, P3) **The indices at a restart**: `srvIndices_allocM`'s at the mode off, the apply
 thread's ghost applied index at the image's `i` (`uint.Z i = |A|`), its log `kvModel A`'s (Go's
@@ -873,13 +881,16 @@ records' certificate and the server's log, from which the exact answer did not f
 theorem restart_snapOnceR [MemStorReg GF] (wp_Snapshot : MemoryStorage.Snapshot.spec (GF := GF) (hG := hG))
     (E : RNEnv GF) (γ : RNNames GF) (r ms0 : Loc) (γs : MemStorNames) (σ : StorContents)
     (cs : ConfStateM) (γr : ServerRaftNames) (A : List EntryModel) (Hms0 : γ.ms = ms0) (hboot : γ.snap0 = σ.b)
-    (hb : σ.b ≤ A.length) (hcs : confStateIs cs (Membership.simple γr.raft.cfg))
-    (hsz : GMap.size γr.raft.cfg ≤ 2 ^ 20) :
+    (hb : σ.b ≤ A.length)
+    -- (I-N; member-start lead 15) the records' conf state the applied members' at `A` from the node's `k0` boot
+    -- members (inside the boot batch the recovered prefix, `bootConfRows_of_image`; past it the voters)
+    (hcs : confStateIs cs (Membership.simple (srvMemIds (W64 0) γr.raft.boot γ.k0 (γr.pre ++ A))))
+    (hsz : GMap.size (srvMemIds (W64 0) γr.raft.boot γ.k0 (γr.pre ++ A)) ≤ 2 ^ 20) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver -∗
       isRaftNode E γ r -∗ srvAttachedMem ms0 γs γ.node.cl γ.key E.γr.cursor γ.nl γ.snap0 -∗ memSnapNone γs (walSnapCS σ cs) -∗ monoNatAuthOwn E.γr.cursor 1 0 -∗
       ∃ ms : Loc, rnRaftStorageAddr r ↦□ ms ∗
         rnSnapOnceR (MemStorReg.memStorRegName (GF := GF)) γ.node.cl γ.key ms γs
-          (W64 (A.take σ.b).length) σ.base.term' γr A E.γr.cursor γ.nl γ.snap0 := by
+          (W64 (A.take σ.b).length) σ.base.term' γr γ.k0 A E.γr.cursor γ.nl γ.snap0 := by
   subst Hms0
   iintro #Hpkg #Hrn #Hinv Hnone Hcursor
   ihave #Hinv0 := Hinv
@@ -925,8 +936,8 @@ theorem restart_snapOnceR [MemStorReg GF] (wp_Snapshot : MemoryStorage.Snapshot.
     exact Nat.le_refl _
   · iapply (epCsOk_of_csOptA _ (walSnapCS σ cs).Metadata'.ConfState'
       (by simpa [walSnapCS] using csIdCount_simple_le cs _ hcs hsz)) $$ Hcs
-  · iapply epCsAt_voters
-    iunfold epCsVoters
+  · iunfold epCsAt; iright
+    iunfold epCsIs
     iexists (walSnapCS σ cs).Metadata'.ConfState'
     isplitl []
     · iapply csPts_of_csOptA pc (walSnapCS σ cs).Metadata'.ConfState' Hnn.2 $$ Hcs

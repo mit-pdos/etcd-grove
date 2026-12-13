@@ -35,12 +35,12 @@ caller's `Pre` comes back unwritten only from the return before the batch lock, 
 (`en = true`). -/
 abbrev auth.authStore.AuthEnable.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (Pre Q Post : IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗ ⌜M.isOn = true⌝ ∗ authOwn M hs ∗ authWR st M P f T Wb ∗ Wb ∗ Wb ∗ Wb ∗ tpAdmin st M ∗ srvApi.csContractA P f Pre Q Post ∗
+    (hs : List AuthState) (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗ ⌜M.isOn = true⌝ ∗ authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗ Wb ∗ Wb ∗ Wb ∗ tpAdmin st M ∗ srvApi.csContractA P f Pre Q Post BL ∗
       ⌜∀ en : Bool, stepOk M hs (stepOf (authEnableF en))⌝ ∗
       (□ ∀ en : Bool, capNextM M hs (stepOf (authEnableF en))) }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"AuthEnable")) (Val #()))
-  {{ (err : GoInterface), RET #err; tpAdmin st M ∗ authWR st M P f T Wb ∗
+  {{ (err : GoInterface), RET #err; tpAdmin st M ∗ authWR st M P f T Wb (BL := BL) ∗
       ∃ en : Bool, (Post ∨ (Pre ∗ ⌜en = true⌝)) ∗ enabledVerdict M en ∗ adminOut M hs (stepOf (authEnableF en)) noExtra err }}
 
 end spec

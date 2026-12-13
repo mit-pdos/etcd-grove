@@ -237,14 +237,14 @@ def srvUberOn (s : Loc) : IProp GF :=
     srvUberBase s ua E (srvApi.srvChan γA lw) -∗
     (∀ γc : auth.AuthBkNames, ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
         apply.uberKVC ua E (srvApi.srvChan γA lw) (.quota .backend) (auth.latestResC stl (.on γa) γc)) ∗
-    (∀ (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF), ⌜E.Pk = fun _ => Pk⌝ -∗
+    (∀ (G : Prop) (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF), ⌜E.Pk = fun _ => Pk⌝ -∗
         □ (apply.bkWTFor E -∗ Wb) -∗
         srvAuthStoreAddr s ↦□ auth.authIface stl -∗
         apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
-          (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD -∗
+          (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD G -∗
         apply.uberAdmC ua E (srvApi.srvChan γA lw) (adminWC stl bel γa Pk E.f T Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-          (auth.latestResC stl (.on γa) T)))
+          (auth.latestResC stl (.on γa) T) G))
 
 instance srvUberOn_persistent (s : Loc) : Persistent (srvUberOn (GF := GF) s) := by
   unfold srvUberOn; infer_instance
@@ -307,18 +307,18 @@ theorem srvUberOn_kv {γA : ApplyNames} {lw : GName} (s : Loc) (E : apply.AEnv G
 row's store, backend and write token. -/
 theorem srvUberOn_adm {γA : ApplyNames} {lw : GName} (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface)
     (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (hM : E.authMode = .on γa)
-    (hPk : E.Pk = fun _ => Pk) :
+    (hPk : E.Pk = fun _ => Pk) {G : Prop} :
     srvUberOn (GF := GF) s ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗
       □ (apply.bkWTFor E -∗ Wb) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
-        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD ⊢
+        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD G ⊢
       apply.uberAdmC ua E (srvApi.srvChan γA lw) (adminWC stl bel γa Pk E.f T Wb)
         (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-        (auth.latestResC stl (.on γa) T) := by
+        (auth.latestResC stl (.on γa) T) G := by
   iintro ⟨#H, #Hb, #Hf, #Hc, #Hsteps⟩
   iunfold srvUberOn at H
   ihave ⟨-, #Had⟩ := H $$ %E %γa %ua %γA %lw %hM Hb
-  iapply Had $$ %stl %bel %T %Pk %Wb %hPk Hc Hf Hsteps
+  iapply Had $$ %G %stl %bel %T %Pk %Wb %hPk Hc Hf Hsteps
 
 end uber
 

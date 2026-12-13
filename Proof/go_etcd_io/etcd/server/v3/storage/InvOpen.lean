@@ -125,20 +125,60 @@ def openPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterfa
   iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
     (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     -- (hNS H7, N4) at the inode the open reports
-    hooksOk P W Pk h ∗ (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
-      kbIcM P W Pk (md.at i0) γ) ∗
+    -- (I-B/I-L; D67 step 2c, ledger 02e20d94b30) and the client's half of the committed hook keys (`hkcOwn`), traded
+    -- for the client's law (`hkcLaw`: the server's moves the protocol's half, `srvHkcLaw`; a creator that reads none of
+    -- it keeps its half in an invariant of its own, `fresh_hkc`)
+    hooksOk P W Pk h ∗ (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+      W γ ∗ Pk γ ∗ K γ ∗ kbIcM P W Pk (md.at i0) γ ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off (the new backend's `isBackend` carries it)
     ⌜EtcdVerifyOff (GF := GF)⌝)
 
-/-- (K-16) A plain-mode creator's fresh-names update: `kbIcM` is `emp` in plain mode. -/
+/-- (backend-il item (i), ledger 2026-12-12 "the backend opener at a caller's `Pr` and `Hk`"; I-B, I-L) **`openPre` at
+the batch lock's view-indexed resource `Pr` and the hooks' certificate `Hk`** (functions of the backend's names): the
+hooks' contract at them (`hooksOk … Pr Hk`), and the fresh-names update gives the commit invariant's private row and
+law at them (`kbIcMR`, at the opened data `D`) and the lock's initial `Pr γ (rbData P D)`. `openPre` is its form at the
+trivial ones (`openPreR_of_openPre`). -/
+def openPreR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
+    (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) : IProp GF :=
+  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
+    (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+    -- (D67 step 2c) with the client's half of the committed hook keys and its law, as `openPre`
+    hooksOk P W Pk h Pr Hk ∗ (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+      W γ ∗ Pk γ ∗ K γ ∗ kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
+    ⌜EtcdVerifyOff (GF := GF)⌝)
+
+/-- (backend-il item (i)) **`openPre` is `openPreR` at the trivial `Pr` and `Hk`** (`kbIcM_R`). -/
+theorem openPreR_of_openPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
+    (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF) :
+    openPre (GF := GF) cfg h P D W Pk K md ⊢
+      openPreR cfg h P D W Pk K md (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) := by
+  iunfold openPre
+  iunfold openPreR
+  iintro ⟨%Hc, #Hzl, Hg, #Hh, Hmk, %Hvoff⟩
+  iframe Hzl Hg Hh
+  isplitr
+  · ipureintro; exact Hc
+  isplitl [Hmk]
+  · iintro %i0 %γ Hin
+    imod Hmk $$ %i0 %γ Hin with ⟨HW, HPk, HK, HM, Hl⟩
+    imodintro
+    iframe HW HPk HK Hl
+    iapply kbIcM_R P W Pk (md.at i0) γ D (fun _ => iprop(True)) (fun _ => iprop(True)) $$ HM
+  ipureintro; exact Hvoff
+
+/-- (K-16) A plain-mode creator's fresh-names update: `kbIcM` is `emp` in plain mode. (D67 step 2c) With the client's
+half of the committed hook keys and its law. -/
 theorem freshK_plain (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
-    (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ⊢
-      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
-        kbIcM P W Pk ((BModeF.plain : BModeF HasLC.hasLC GF).at i0) γ) := by
+    (∀ γ : BNames, hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ hkcLaw γ P (W γ) (Pk γ)) ⊢
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ kbIcM P W Pk ((BModeF.plain : BModeF HasLC.hasLC GF).at i0) γ ∗
+        hkcLaw γ P (W γ) (Pk γ)) := by
   iintro Hmk %i0 %γ Hin
-  imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
+  imod Hmk $$ %γ Hin with ⟨HW, HPk, HK, Hl⟩
   imodintro
-  iframe HW HPk HK
+  iframe HW HPk HK Hl
   simp only [BModeF.at, kbIcM]
   itrivial
 
@@ -155,10 +195,12 @@ theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : 
   iframe Hg Hh Hvoff Hzl
   isplitr
   · ipureintro; exact Hc
-  iintro %i0 %γ ⟨Hk, Hf⟩
+  iintro %i0 %γ ⟨Hk, Hc, Hf⟩
+  -- (D67 step 2c) the creator reads nothing of the committed hook keys
+  imod hkcLaw_inv γ P (W γ) (Pk γ) (hkData P D) $$ Hc with #Hl
   imod Hmk $$ %γ Hk with ⟨HW, HPk⟩
   imodintro
-  iframe HW HPk Hf
+  iframe HW HPk Hf Hl
   simp only [BModeF.at, kbIcM]
   itrivial
 
@@ -167,9 +209,13 @@ claim on the file's name `path` (`bPath`) and the crash laws' token when the dat
 before); in crash mode, the commit invariant holding bbolt's crash record and the payload (`cmtInvKc`), the
 caller's `Qc` and the directory's side of the name (`nameDirF`) (`backend.New.spec`'s `newOutM`). -/
 def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool)
-    (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) : BModeF HasLC.hasLC GF → IProp GF
+    (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) (md : BModeF HasLC.hasLC GF)
+    -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the commit invariant at the opener's `Pr` and `Hk`
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  match md with
   | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOpts γ.db))
-  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt ∗ (∃ oc, Qo (oc, i0)) ∗
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt (Hk γ) (Pr γ) ∗ (∃ oc, Qo (oc, i0)) ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b))
 
 end preds

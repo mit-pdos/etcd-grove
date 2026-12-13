@@ -92,16 +92,15 @@ theorem backend.crtBuf_ready (γ : BNames) (P : BParams) (rv : RView) (idx : Nat
 theorem backend.backend.ConcurrentReadTx.wp_proof
     (hcopy : backend.txReadBuffer.unsafeCopy.spec (GF := GF) (hG := hG)) :
     backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b q qo vd
+  intro γ P W Pk Pr b q qo vd
   wp_start as ⟨#Hb, Htok, Hbv, Hopen⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   unfold rdTok
   icases Htok with ⟨%rt, #Hrt, Hmu, Hcr, Hbm⟩
   ihave #Hb' := Hb
-  unfold isBackend isBackendX
-  icases Hb' with ⟨%t, %rt2, %tm, %db, %lg, %h, -, #Hrt2, -, -, -, -, -, #Htm, -, -, -, #Hg,
-    #Hcm, #Hci, -, -, -, %HPwf, -⟩
+  unfold isBackend isBackendXH
+  icases Hb' with ⟨%t, %rt2, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, #Hrt2, -, -, -, -, -, #Htm, -, -, -, -, #Hg, #Hcm, #Hci, -, -, -, %HPwf, -⟩
   icombine Hrt Hrt2 gives %Heq
   subst Heq
   wp_auto
@@ -146,11 +145,11 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
         cacheEnt γ P bufp rv.2.ver) ∗
       cbufOf b ↦ bpc ∗ cverOf b ↦ vc ∗
       (⌜bpc = Loc.null⌝ ∨ cacheEnt γ P bpc vc) ∗ sync.ownMutex (cmuOf b) ∗
-      rbAt (rbufOf (baseOf rt)) (DFrac.own sync.rfrac) m Pb rv.2 ∗ b_ptr ↦ b)
+      rbAt (rbufOf (baseOf rt)) (DFrac.own sync.rfrac.half) m Pb rv.2 ∗ b_ptr ↦ b)
     with [buf Hcb Hcv0 HCc Hml Hrbt Hrbv Hrbb b isStaleCache curCache]
     as ⟨%bufp, %bpc, %vc, buf, Hnew, Hcb, Hcv0, HCc, Hml, Hrb, b⟩
   · -- an empty cache: a copy of the read buffer
-    ihave Hrb : rbAt (rbufOf (baseOf rt)) (DFrac.own sync.rfrac) m Pb rv.2 $$ [Hrbt Hrbv Hrbb]
+    ihave Hrb : rbAt (rbufOf (baseOf rt)) (DFrac.own sync.rfrac.half) m Pb rv.2 $$ [Hrbt Hrbv Hrbb]
     · unfold rbAt; iframe
     wp_apply hcopy $$ [$Hrb] as %c ⟨Hrb, %Hc0, %Pc, Hbks⟩
     wp_join_done
@@ -165,7 +164,7 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
     · -- a stale cache: a copy, outside the cache's lock
       wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hml Hcb Hcv0 HCc]
       · iexists bp, cver; iframe
-      ihave Hrb : rbAt (rbufOf (baseOf rt)) (DFrac.own sync.rfrac) m Pb rv.2 $$ [Hrbt Hrbv Hrbb]
+      ihave Hrb : rbAt (rbufOf (baseOf rt)) (DFrac.own sync.rfrac.half) m Pb rv.2 $$ [Hrbt Hrbv Hrbb]
       · unfold rbAt; iframe
       wp_apply hcopy $$ [$Hrb] as %c ⟨Hrb, %Hc0, %Pc, Hbks⟩
       wp_apply sync.Mutex.wp_Lock $$ [$Hcm] as ⟨Hml, HC⟩

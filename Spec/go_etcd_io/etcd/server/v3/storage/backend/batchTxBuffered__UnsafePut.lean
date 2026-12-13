@@ -35,7 +35,9 @@ bucket, `rbPut` (since decision 3, 2026-11-01, of its bucket only; a holder of `
 raises it to at least `1`, which the post does not say, no caller needing it), and a well-formed
 value (`P.FV`, question 4, 2026-10-29: so the backend's bit `fkV` stays true); in a safe-range
 bucket a well-formed key (`P.KV`), and at a hook's own key a well-formed value (`P.HV`; the
-backend-model predicate stage, 2026-12-05: so `fkV` and `hvV` stay true), and not a deleted entry (`st.dl`; the user's decision, 2026-11-04, probe M2: the deleted entries
+backend-model predicate stage, 2026-12-05: so `fkV` and `hvV` stay true), a non-ok hook key (`P.hk` but not
+`P.ok`: etcd's consistent index, term and raft term) only in the hook's window (`st.cnt.hw`; I-L `hkSC`, 2026-12-12: so
+the writer's such keys stay the committed ones outside the window), and not a deleted entry (`st.dl`; the user's decision, 2026-11-04, probe M2: the deleted entries
 stay missing from the writer's contents). A value above `MaxValueSize` makes bbolt fail and the backend's `lg.Fatal`
 exit: the call does not return (`nonissues/etcd-backend-put-value-too-large-fatal.md`). A key may be put
 again in one session: the write-back keeps the last value (the fork's fix, etcd-io/etcd#21987;
@@ -44,14 +46,15 @@ until 2026-10-18 the premise `kb ∉ … ∨ wbDupOk st bi.id` excluded it,
 session's), with the part of either kind (`k`: the claimed part `rbPutR`, only in a claimed session, the
 write recorded as the bucket's claimed write `st.cw`); `c = k = false` is the statement until A1.4. -/
 abbrev backend.batchTxBuffered.UnsafePut.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo) (key value : GoSlice) (kb vb : GoString),
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo) (key value : GoSlice) (kb vb : GoString),
   P.has bi → 0 < kb.length → kb.length ≤ maxKeySize →
   sint.Z st.pend + 1 < 2 ^ 58 →
   (P.SB bi.name = true → (∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) ∧
     st.dl.lookup (bi.name, kb) = none ∧ P.KV kb) →
   (fkKey bi.name kb → P.FV vb) → (P.hk bi.name kb = true → P.HV kb vb) →
+  (P.hk bi.name kb = true → P.ok bi.name kb = false → st.cnt.hw = true) →
   ∀ (c k : Bool) {_hkc : k ≤ c},
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ key ↦*□ kb ∗ value ↦*□ vb ∗ hkPut γ P bi.name kb st.S ∗ rbPut γ P bi.name st.S k ∗ fkPut γ bi.name kb }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ key ↦*□ kb ∗ value ↦*□ vb ∗ hkPut γ P bi.name kb st.S ∗ rbPut γ P bi.name st.S k ∗ fkPut γ bi.name kb }}
     (App (App (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafePut")) (Val #bk)) (Val #key)) (Val #value))
   {{ RET #(); batchLocked γ P b (st.put bi kb vb false k) c ∗ hkPut γ P bi.name kb (st.put bi kb vb false k).S ∗
       rbPut γ P bi.name (st.put bi kb vb false k).S k ∗ fkPut γ bi.name kb }}

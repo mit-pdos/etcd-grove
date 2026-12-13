@@ -135,18 +135,23 @@ theorem reg_register (γ : BNames) (P : BParams) (W Pk : IProp GF) (qo : Qp) (R 
 **Registering an observation** (see the file header): with the backend open (so not stopped), `R`
 and its observation's wand go into the commit invariant under a fresh key, at the current count `n`;
 the registrant keeps the key's element and its halves of the saved `R` and observation
-(`regTok`), and a lower bound `n` of the counter. -/
-theorem reg_registerK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (qo : Qp) (R : IProp GF) (Q : ObsQ) :
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
+(`regTok`), and a lower bound `n` of the counter. (D11 (b) layer 2) At the law's held resource `Pkh` and
+client invariant `Pr` (`cmtInvKcH`): only the invariant is read. -/
+theorem reg_registerK (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (qo : Qp) (R : IProp GF) (Q : ObsQ)
+    {Hk : Data → IProp GF} :
+    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
       |NC={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
   iintro ⟨#Hinv, Hopen, HR, #Hw⟩ Hnc
-  iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+  iunfold cmtInvKcH at Hinv
+  icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hh, HK, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl, Hh, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · iexfalso
     iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
@@ -160,13 +165,13 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino
   icases savedPred_halves γΨ _ $$ HsQ with ⟨HsQ1, HsQ2⟩
   imod ghost_map_insert i ((γR, γΨ, c) : GName × GName × Nat) hi $$ Hm with ⟨Hm, Hel⟩
   ihave #Hlb := monoNatLbOwn_get gc 1 c $$ Hc
-  imod Hclose $$ [Hh HK Hc Hm Hes HR HsR2 HsQ2 Hct] with -
+  imod Hclose $$ [Hh HK Hlast Hc Hm Hes HR HsR2 HsQ2 Hct] with -
   · inext
     ileft
-    iunfold cmtBodyK
+    iunfold cmtBodyLast
     ileft
     iexists Dc, Dl
-    iframe Hh HK Hfk0 Hct
+    iframe Hh HK Hlast Hfk0 Hct
     iunfold cmtRegs
     iexists gm, gc, c, M.insert i (γR, γΨ, c)
     iframe Hn Hc Hm
@@ -190,14 +195,15 @@ theorem reg_registerK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino
   iexists gm, gc
   iframe Hn Hlb
 
-/-- (G1) **Registering an observation in the backend's mode**. -/
-theorem reg_registerM (γ : BNames) (P : BParams) (W Pk : IProp GF) {md : BMode HasLC.hasLC GF} (qo : Qp) (R : IProp GF)
-    (Q : ObsQ) :
-    cmtInvM γ P W Pk md ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
+/-- (G1) **Registering an observation in the backend's mode** (D11 (b) layer 2: at any `Pkh`, `Pr`). -/
+theorem reg_registerM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    {md : BMode HasLC.hasLC GF} (qo : Qp) (R : IProp GF)
+    (Q : ObsQ) {Hk : Data → IProp GF} :
+    cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
       |NC={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
   cases md with
   | plain => exact (reg_register γ P W Pk qo R Q).trans ncfupd_of_fupd
-  | crash i0 KB IC Out gic gout γt _ _ => exact reg_registerK γ P W Pk i0 KB IC Out gic gout γt qo R Q
+  | crash i0 KB IC Out gic gout γt _ _ => exact reg_registerK γ P W Pk Pkh Pr i0 KB IC Out gic gout γt qo R Q (Hk := Hk)
 
 /-- **Taking an armed registration out** (see the file header), at any mask, from the registry at the
 committed data `Dc` (under the commit invariant's later): with the registrant's element and a lower

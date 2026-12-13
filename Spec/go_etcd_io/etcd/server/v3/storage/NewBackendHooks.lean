@@ -30,6 +30,13 @@ abbrev storage.NewBackendHooks.spec : Prop :=
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.NewBackendHooks)) (Val #lg)) (Val #(GoInterface.ok ix)))
   {{ (bh : Loc), RET #bh; isBackendHooks bh ix lg }}
 
+/-- I-F. Allocate the hook before releasing the setter, initially clean. -/
+abbrev storage.NewBackendHooks.specG : Prop :=
+  ∀ (R : IProp GF) (lg : Loc) (ix : GoInterfaceOk),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.NewBackendHooks)) (Val #lg)) (Val #(GoInterface.ok ix)))
+  {{ (bh : Loc), RET #bh; isBackendHooksG R bh ix lg }}
+
 end spec
 
 end EtcdGrove

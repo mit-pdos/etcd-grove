@@ -1,18 +1,21 @@
 /-
-**The server's answers with no refusal, for `Range` and a read-only `Txn`** (hServe kvNR, 2026-12-10;
+**The server's answers with no refusal, for `Range` and `Txn`** (hServe kvNR, 2026-12-10;
 proof-internal, no statement of the repository changes): `srvKVAnsNR`, the server's answers
-`srvKVAnsM` with a failed `Range`'s and a failed read-only `Txn`'s error rows giving no refusal
-(`nrErr`) and their messages no refusal's description; the other rows are `srvKVAnsM`'s. At an
-auth-off member with its TLS fallback off, `raftKV`'s `Range` and `Txn` conjuncts hold at it
-(`kvRangeOk_of_serverNR`, `kvTxnOk_of_serverNR`: `kvRangeOk_of_serverM`'s and `kvTxnOk_of_serverM`'s
-proofs, keeping the specs' reasons, `rangeWhyOut`/`txnWhyOut`, which `KVNoRefusalOff.lean` turns
-into `nrErr`).
+`srvKVAnsM` with a failed `Range`'s and a failed `Txn`'s error rows giving no refusal (`nrErr`, a
+`Txn`'s `nrErrL` at its pass-through hint) and their messages no refusal's description; the other rows
+are `srvKVAnsM`'s. At an auth-off member with its TLS fallback off, `raftKV`'s `Range` and `Txn`
+conjuncts hold at it (`kvRangeOk_of_serverNR`, `kvTxnOk_of_serverNR`: `kvRangeOk_of_serverM`'s and
+`kvTxnOk_of_serverM`'s proofs, keeping the specs' reasons, `rangeWhyOut`/`txnWhyOut`, which
+`KVNoRefusalOff.lean` turns into `nrErr`; a writing transaction's, `txnErrOkM`'s, by
+`txnErrOkM_nrOff`: the apply's error no auth store's, `kvApplyErrAt` (hServe G3′, 2026-12-12), the
+proposal's auth failure impossible with the flag never read `true`, `propFailIs`' reason (G2)).
 
 Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.KVNoRefusalOff
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.CmpErrUnlisted
 
 @[expose] public section
 
@@ -31,9 +34,23 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **The server's answers with no refusal from `Range` or a read-only `Txn`**: `srvKVAnsM`'s, a
-failed `Range`'s or read-only `Txn`'s error giving no refusal (`nrErr`), its message no refusal's
-description. -/
+/-- **`err` gives no refusal, unless `togRPCError` was told `L`** (persistent; I-N, the serving
+path's answers; hServe kvNR, 2026-12-12): `nrErr`'s two halves, the passed-through half only where
+`togRPCError` may pass `err` through (`¬ L`, `grpcErrOut`'s first arm): protobuf's marshal errors, a
+put's or writing transaction's hint `L`, are never passed through, and have no description a user reads
+there. -/
+def nrErrL (L : Prop) (err : GoInterface) : IProp GF :=
+  iprop(notAuthKey err ∗ □ (ctxPassed err -∗ ⌜¬ L⌝ -∗ ∃ m : GoString,
+    go_etcd_io.etcd.cache.v3.descIs err m ∗ ⌜m ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝))
+
+instance nrErrL_persistent (L : Prop) (err : GoInterface) : Persistent (nrErrL (GF := GF) L err) := by
+  unfold nrErrL; infer_instance
+
+/-- **The server's answers with no refusal** (I-N): `srvKVAnsM`'s, a failed `Range`'s error giving no
+refusal (`nrErr`), a failed `Put`'s, `DeleteRange`'s or `Txn`'s at its pass-through hint (`nrErrL`), its
+message no refusal's description; a `DeleteRange`'s hint, `srvKVAnsM`'s `False`, the marshal errors', as
+a `Put`'s (2026-12-12: a proposal's marshal error, no leaf, may be passed through, so the row needs
+the hint to give no refusal). -/
 def srvKVAnsNR (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (wl : Option KVWl) (c : w64) (F : mvcc.Log) (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     KVAns GF where
@@ -42,41 +59,26 @@ def srvKVAnsNR (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
   ok := (srvKVAnsM on s E ρ γr wl c F d n tok).ok
   err q e := match q with
     | .range o => iprop((srvKVAnsM on s E ρ γr wl c F d n tok).err (.range o) e ∗ nrErr e)
+    | .put o => iprop((srvKVAnsM on s E ρ γr wl c F d n tok).err (.put o) e ∗
+        nrErrL ((srvKVAnsM on s E ρ γr wl c F d n tok).passL (.put o) e) e)
+    | .deleteRange o => iprop((srvKVAnsM on s E ρ γr wl c F d n tok).err (.deleteRange o) e ∗
+        nrErrL (proto.marshalErrIs e) e)
     | .txn cs ts es => iprop((srvKVAnsM on s E ρ γr wl c F d n tok).err (.txn cs ts es) e ∗
-        □ (∀ t, ⌜txnModelOf cs ts es = some t ∧ txn.txnReadonly t = true⌝ → nrErr e))
-    | q => (srvKVAnsM on s E ρ γr wl c F d n tok).err q e
+        nrErrL ((srvKVAnsM on s E ρ γr wl c F d n tok).passL (.txn cs ts es) e) e)
   errP q m := match q with
     | .range o => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.range o) m ∧
         m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
+    | .put o => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.put o) m ∧
+        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
+    | .deleteRange o => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.deleteRange o) m ∧
+        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
     | .txn cs ts es => (srvKVAnsM on s E ρ γr wl c F d n tok).errP (.txn cs ts es) m ∧
-        (∀ t, txnModelOf cs ts es = some t → txn.txnReadonly t = true →
-          m ∉ go_etcd_io.etcd.cache.v3.refusalDescs)
-    | q => (srvKVAnsM on s E ρ γr wl c F d n tok).errP q m
-  passL := (srvKVAnsM on s E ρ γr wl c F d n tok).passL
+        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs
+  passL q e := match q with
+    | .deleteRange _ => proto.marshalErrIs e
+    | q => (srvKVAnsM on s E ρ γr wl c F d n tok).passL q e
   revR := (srvKVAnsM on s E ρ γr wl c F d n tok).revR
 
-
-/-- **GAP (kvnr, 2026-12-10): a writing `Txn`'s error is no refusal at an auth-off member** (a named
-hypothesis of `Serve_dist.kvNR_law_holds_of`, not proved). What `togRPCError` makes of the server's
-error `e` for a transaction that is not read-only (`srvKVAnsM`'s row: `txnErrOk`, a proposal's
-failure `propFailIs` among them) has no refusal's description. True of etcd (with auth disabled,
-`apply/auth.go:244-274`, `v3_server.go:1106-1108`: no auth error), but not derivable from today's
-rows: `propFailIs`'s auth disjunct does not record that it needs auth enabled (ledger draft G2,
-`modelOutM false`'s `.rejected .auth`, G3). To be proved when G2/G3 land. -/
-abbrev txnWriteNR.law : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
-    (F : mvcc.Log) (d : KVDep GF) (n : Nat) (tok : Option GoString) (cs : List CmpModel)
-    (ts es : List ReqOp) (e err : GoInterface),
-    ρ.kv.au = false → ¬ (∃ t, txnModelOf cs ts es = some t ∧ txn.txnReadonly t = true) →
-    e ≠ GoInterface.nil → err ≠ GoInterface.nil →
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
-        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
-        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
-      (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).err (.txn cs ts es) e -∗
-      grpcErrOut ((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).errP (.txn cs ts es)) e err
-        ((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e) -∗
-      |={⊤}=> (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).err (.txn cs ts es) e ∗
-        go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err
 
 end defs
 
@@ -119,28 +121,6 @@ theorem nrErr_txnWhyOut_offAt [_root_.Perennial.context.Assumptions] (on : Bool)
       txnWhyOut s E.authMode n tok t err ={⊤}=∗ nrErr err := by
   subst hon
   exact nrErr_txnWhyOut_off s E γr n tok t err hne
-
-/-- **An auth variable's `Error()`** returns a message of `auth.authErrTexts` (its cell). -/
-theorem errMsgP_of_authErrVarIsP (P : GoString → Prop)
-    (hP : ∀ m ∈ go_etcd_io.etcd.server.v3.auth.authErrTexts, P m) (err : GoInterface)
-    (hne : err ≠ GoInterface.nil) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      authErrVarIs err -∗ errMsgP err P := by
-  iintro #Pa #Hau
-  iunfold authErrVarIs at Hau
-  icases Hau with (%Hn | ⟨%g, %e, %Hg, #Hge, %He⟩)
-  · exact absurd Hn hne
-  subst He
-  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
-  ihave Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Pa
-  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
-  ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
-  ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
-  have ht : m ∈ go_etcd_io.etcd.server.v3.auth.authErrTexts := by
-    rw [← go_etcd_io.etcd.server.v3.auth.authErrMsgs_snd]
-    exact List.mem_map_of_mem (f := Prod.snd) hmem
-  iapply errMsgP_of_newVar _ _ _ (hP m ht) $$ Hnv Hge
 
 /-- **A failed `Range`'s message** (`rangeErrOut`) is `rangeErrMsgOk` and no refusal's description
 (`errMsgP_of_rangeErrOut`'s cases, at the stronger property). -/
@@ -269,6 +249,378 @@ theorem errMsgUnlisted_of_txnRoErrIsNR (err : GoInterface) (hne : err ≠ GoInte
     ipureintro
     exact ⟨notMem_of_prefix _ _ _ (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide),
       notMem_of_prefix _ _ _ (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)⟩
+
+/-! ### A writing `Txn`'s error at an auth-off member (hServe kvNR, 2026-12-12) -/
+
+local macro "p2_tac" : tactic => `(tactic| ((try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
+
+/-- `nrErr` is `nrErrL` at every hint. -/
+theorem nrErrL_of_nrErr (L : Prop) (err : GoInterface) : nrErr (GF := GF) err ⊢ nrErrL L err := by
+  iintro #H
+  iunfold nrErr at H
+  icases H with ⟨#Hk, #Hd⟩
+  iunfold nrErrL
+  iframe Hk
+  iintro !> - -
+  iexact Hd
+
+/-- `nrErrL` is monotone in its hint. -/
+theorem nrErrL_mono (L L' : Prop) (h : L → L') (err : GoInterface) :
+    nrErrL (GF := GF) L err ⊢ nrErrL L' err := by
+  iintro #H
+  iunfold nrErrL at H
+  icases H with ⟨#Hk, #Hd⟩
+  iunfold nrErrL
+  iframe Hk
+  iintro !> #Hc %hn
+  iapply Hd $$ Hc %(fun hl => hn (h hl))
+
+/-- **What `togRPCError` made of an error giving no refusal at its hint `L`** has no refusal's
+description (`grpcErrOut_notDescIn`'s cases; the pass-through arm comes with `¬ L`). -/
+theorem grpcErrOut_nrL (P : GoString → Prop)
+    (hP : ∀ m, P m → m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (e err : GoInterface) (L : Prop)
+    (hne : err ≠ GoInterface.nil) :
+    grpcErrOut (GF := GF) P e err L ⊢ nrErrL L e -∗
+      go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err := by
+  iintro #G #Hn
+  iunfold nrErrL at Hn
+  icases Hn with ⟨#Hna, #Hct⟩
+  iunfold grpcErrOut at G
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
+  iunfold go_etcd_io.etcd.cache.v3.notDescIn
+  isplitr
+  · ipureintro; exact hne
+  icases Hbr with (⟨%Hee, #Hcp, %HnL⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
+  · subst Hee
+    iapply Hct $$ Hcp %HnL
+  · ihave ⟨%mv, #Dv, Hr⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk_refusal $$ HM %Hmap
+    iexists mv
+    iframe Dv
+    icases Hr with (%Hr | ⟨%X, %HX, #Hk⟩)
+    · ipureintro; exact Hr
+    · iunfold notAuthKey at Hna
+      ihave %Hne := Hna $$ %X %e %HX Hk
+      exact absurd rfl Hne
+  · iexists mfb
+    iframe Dfb
+    ipureintro; exact hP _ Hfb
+
+/-- **An `etcdserver/errors` variable's error**, of a message no auth refusal variable's, no refusal's
+and no KV refusal's, gives no refusal and has that message. -/
+theorem nrU_errVarIs (X m : GoString) (err : GoInterface)
+    (hmem : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (h1 : m ∉ authRefusalMsgs) (h2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs)
+    (h3 : m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      txn.errVarIs X err -∗
+      nrErr err ∗ errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
+        □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
+  iintro #Pa #Pe #H
+  iunfold txn.errVarIs at H
+  icases H with ⟨%e, #Hx, %He⟩
+  rw [He]
+  ihave %hM := notMarshal_of_errorsVar X m hmem _ $$ Pe Hx
+  isplitl []
+  · iapply nrErr_errorsVar X m _ hmem h1 h2 $$ Pa Pe Hx
+  isplitl []
+  · ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Pe
+    icases Hei with ⟨-, #Hev, -⟩
+    ihave #Hnv := EtcdGrove.errorsNewVars_mem hmem $$ Hev
+    iapply errMsgUnlisted_of_errMsgP
+    iapply errMsgP_of_newVar _ _ _ ⟨h3, h2⟩ $$ Hnv Hx
+  iintro !> %h; exact absurd h hM
+
+/-- A protobuf marshal error is an interface value of another type than `*errors.errorString`. -/
+theorem marshal_okTy (err : GoInterface) (h : proto.marshalErrIs err) :
+    ∃ ei : GoInterfaceOk, err = GoInterface.ok ei ∧
+      ei.ty ≠ go.GoType.PointerType _root_.Perennial.errors.errorString.ty := by
+  rcases h with h | ⟨t, l, h, ht⟩
+  · simp only [interface.mkOk] at h
+    refine ⟨_, h, ?_⟩
+    unfold google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty
+    intro h'; cases h'
+  · simp only [interface.mkOk] at h
+    refine ⟨_, h, ?_⟩
+    intro h'; injection h' with h'; exact ht h'
+
+/-- **A KV write's apply error at an auth-off member** (`kvApplyErrIs`) gives no refusal and has a
+message no KV refusal's nor refusal's, unless a map key (all of them are). -/
+theorem nrU_kvApplyErrIs (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      kvApplyErrIs err -∗
+      nrErr err ∗ errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
+        □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
+  iintro #Pl #Pm #Pa #Pe #H
+  iunfold kvApplyErrIs at H
+  icases H with (#Hc | #Hn | #Hk)
+  · iapply nrU_errVarIs _ go!"etcdserver: corrupt cluster" err
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe Hc
+  · iapply nrU_errVarIs _ go!"etcdserver: no space" err
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe Hn
+  · isplitl []
+    · iapply nrErr_checkErrIs err $$ Pl Pm Pa Pe Hk
+    iunfold txn.checkErrIs at Hk
+    icases Hk with (#Hl | #Hk | ⟨%ef, #Hf, %He⟩ | ⟨%ec, #Hcc, %He⟩)
+    · iunfold txn.errVarIs at Hl
+      icases Hl with ⟨%e, #Hx, %He⟩
+      rw [He]
+      ihave %hM := notMarshal_of_leaseNotFound _ $$ Pl Hx
+      isplitl []
+      · iapply errMsgUnlisted_of_listed go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound _ _
+          (by simp [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals]) $$ Hx
+      iintro !> %h; exact absurd h hM
+    · iunfold txn.errVarIs at Hk
+      icases Hk with ⟨%e, #Hx, %He⟩
+      rw [He]
+      ihave %hM := notMarshal_of_errorsVar _ _ (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) _ $$ Pe Hx
+      isplitl []
+      · iapply errMsgUnlisted_of_listed go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound _ _
+          (by simp [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals]) $$ Hx
+      iintro !> %h; exact absurd h hM
+    · rw [He]
+      ihave %hM := notMarshal_of_mvccReadErr _ $$ Pm [Hf]
+      · ileft; iexact Hf
+      isplitl []
+      · iapply errMsgUnlisted_of_listed go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev _ _
+          (by simp [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals]) $$ Hf
+      iintro !> %h; exact absurd h hM
+    · rw [He]
+      ihave %hM := notMarshal_of_mvccReadErr _ $$ Pm [Hcc]
+      · iright; iexact Hcc
+      isplitl []
+      · iapply errMsgUnlisted_of_listed go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted _ _
+          (by simp [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals]) $$ Hcc
+      iintro !> %h; exact absurd h hM
+
+/-- **A proposal's failure at an auth-off member** (`propFailIs` in the environment's mode) gives no
+refusal but at the marshal hint, and has a message no KV refusal's nor refusal's: the auth store's
+failure needs the flag read `true` (G2's reason), which the read view refutes (`readOff_verdict`). -/
+theorem nrU_propFailIs_off [_root_.Perennial.context.Assumptions] (s : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      isPkgInit (PROP := IProp GF) pkg_id.context -∗
+      isServerReqM false s E ρ -∗ isServerReadM false s E γr -∗
+      propFailIs E.authMode err ={⊤}=∗
+      nrErrL (proto.marshalErrIs err) err ∗
+        errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+          m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
+        □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
+  iintro #Pr #Pa #Pe #Pc #Hsrv #Hsrd #H
+  iunfold propFailIs at H
+  icases H with (#H | ⟨#Hau, #Hwhy⟩ | #H | #H | #H | #H | #H)
+  · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: too many requests" err
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+    imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+  · iunfold isServerReqM at Hsrv
+    icases Hsrv with ⟨-, ⟨-, %Hon⟩, -⟩
+    ihave ⟨%n, #Hv⟩ := Hwhy $$ %Hon
+    ihave %Hγ := isServerReadM_authOn false s E γr $$ Hsrd
+    obtain ⟨γa, hγa⟩ := Hγ
+    ihave #Hv' : auth.enabledVerdictFrom (.on γa) n true $$ [Hv]
+    · rw [← hγa]; iexact Hv
+    imod (readOff_verdict s E γr γa n hγa) $$ Hsrd Hv' with HF
+    iexfalso; iexact HF
+  · iunfold marshalErrIs at H
+    icases H with ⟨-, #Hnc, %hM, #HmP⟩
+    obtain ⟨ei, rfl, hty⟩ := marshal_okTy err hM
+    imodintro
+    isplitl []
+    · iunfold nrErrL
+      isplitl []
+      · iapply notAuthKey_of_ty ei hty $$ Pa
+      iintro !> - %hn
+      exact absurd hM hn
+    isplitl []; rotate_left
+    · iintro !> -; iexact Hnc
+    iapply errMsgUnlisted_of_errMsgP
+    iapply errMsgP_mono _ _ _ ?_ $$ HmP
+    intro m hm
+    rcases hm with rfl | ⟨s, rfl⟩
+    · exact ⟨by p2_tac, by p2_tac⟩
+    · exact ⟨notMem_of_prefix _ _ _ (by p2_tac), notMem_of_prefix _ _ _ (by p2_tac)⟩
+  · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: request is too large" err
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+    imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+  · iunfold raftPropErrIs at H
+    icases H with (%Hn | #Hs | #Hd | #Hc)
+    · exact absurd Hn hne
+    · ihave ⟨#CS, -⟩ := raftPropErrCells $$ Pr
+      imodintro
+      isplitl []
+      · iapply nrErrL_of_nrErr
+        iapply nrErr_of_errVarCell _ _ err (by unfold authRefusalMsgs; decide) (by p2_tac) $$ Pa CS Hs
+      ihave %hM := notMarshal_of_cell _ _ _ $$ CS Hs
+      isplitl []; rotate_left
+      · iintro !> %h; exact absurd h hM
+      ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ CS
+      iapply errMsgUnlisted_of_errMsgP
+      iapply errMsgP_of_newVar _ _ _ ⟨by p2_tac, by p2_tac⟩ $$ Hnv Hs
+    · ihave ⟨-, #CD⟩ := raftPropErrCells $$ Pr
+      imodintro
+      isplitl []
+      · iapply nrErrL_of_nrErr
+        iapply nrErr_of_errVarCell _ _ err (by unfold authRefusalMsgs; decide) (by p2_tac) $$ Pa CD Hd
+      ihave %hM := notMarshal_of_cell _ _ _ $$ CD Hd
+      isplitl []; rotate_left
+      · iintro !> %h; exact absurd h hM
+      ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ CD
+      iapply errMsgUnlisted_of_errMsgP
+      iapply errMsgP_of_newVar _ _ _ ⟨by p2_tac, by p2_tac⟩ $$ Hnv Hd
+    · imodintro
+      isplitl []
+      · iapply nrErrL_of_nrErr
+        ihave #Hc' := Hc
+        iunfold context.isCtxErr at Hc'
+        icases Hc' with (⟨#HcV, -⟩ | ⟨#HdV, -⟩)
+        · iapply nrErr_ctxVar err $$ Pc Pa [HcV]; ileft; iexact HcV
+        · iapply nrErr_ctxVar err $$ Pc Pa [HdV]; iright; iexact HdV
+      ihave %hM := notMarshal_of_isCtxErr _ $$ Hc
+      isplitl []; rotate_left
+      · iintro !> %h; exact absurd h hM
+      iapply errMsgUnlisted_of_errMsgP
+      iapply errMsgP_of_isCtxErr _ ⟨⟨by p2_tac, by p2_tac⟩, ⟨by p2_tac, by p2_tac⟩⟩ $$ Hc
+  · iunfold ctxPropErrIs at H
+    icases H with (#H | #H | #H | #H)
+    · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: request cancelled" err
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+        (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+      imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+    · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: request timed out" err
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+        (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+      imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+    · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _
+        go!"etcdserver: request timed out, possibly due to previous leader failure" err
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+        (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+      imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+    · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _
+        go!"etcdserver: request timed out, possibly due to connection lost" err
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+        (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+      imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+  · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: server stopped" err
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+    imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+
+/-- **A failed compaction's error at an auth-off member gives no refusal** but at the marshal hint
+(hServe G4′, 2026-12-12; `kvServer.Compact.spec`'s server arm): the proposal's (`nrU_propFailIs_off`),
+mvcc's two (`nrErr_mvccVar`), `ErrCorrupt` (`nrU_errVarIs`). -/
+theorem nrL_cmpErrIs_off [_root_.Perennial.context.Assumptions] (s : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc -∗
+      isPkgInit (PROP := IProp GF) pkg_id.context -∗
+      isServerReqM false s E ρ -∗ isServerReadM false s E γr -∗
+      cmpErrIs E.authMode err ={⊤}=∗ nrErrL (proto.marshalErrIs err) err := by
+  iintro #Pr #Pa #Pe #Pm #Pc #Hsrv #Hsrd #H
+  iunfold cmpErrIs at H
+  icases H with (#H | #H | #H | #H)
+  · imod (nrU_propFailIs_off s E ρ γr err hne) $$ Pr Pa Pe Pc Hsrv Hsrd H with ⟨#Hn, -, -⟩
+    imodintro; iexact Hn
+  · iunfold txn.errVarIs at H
+    icases H with ⟨%e, #Hx, %He⟩
+    rw [He]
+    imodintro
+    iapply nrErrL_of_nrErr
+    iapply nrErr_mvccVar _ $$ Pm Pa [Hx]
+    iright; iexact Hx
+  · iunfold txn.errVarIs at H
+    icases H with ⟨%e, #Hx, %He⟩
+    rw [He]
+    imodintro
+    iapply nrErrL_of_nrErr
+    iapply nrErr_mvccVar _ $$ Pm Pa [Hx]
+    ileft; iexact Hx
+  · ihave ⟨#Hn, -, -⟩ := nrU_errVarIs _ go!"etcdserver: corrupt cluster" err
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
+      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
+    imodintro; iapply nrErrL_of_nrErr $$ Hn
+
+/-- Which error a writing transaction failed with, at the setting `false`: the apply's, one of
+`kvApplyErrIs` (`kvApplyErrAt`), or the proposal's (`propFailIs`). -/
+theorem txnErrOkM_why_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) :
+    txnErrOkM (GF := GF) false s E ρ tok F t Q err ⊢ kvApplyErrIs err ∨ propFailIs E.authMode err := by
+  unfold txnErrOkM
+  iintro ⟨%tw, -, (⟨%hm, %rq', -, -, -, -, #Hk⟩ | ⟨-, #Hp, -⟩)⟩
+  · ileft
+    iunfold kvApplyErrAt at Hk
+    iapply Hk; ipureintro; rfl
+  · iright; iexact Hp
+
+/-- **A KV write's error at an auth-off member gives no refusal** but at the marshal hint, its message
+is no KV refusal's nor refusal's, and it is a marshal error only with `notCtxTree` (`srvKVAnsM.passL`'s
+hint): the apply's (`kvApplyErrIs`, `nrU_kvApplyErrIs`) or the proposal's (`nrU_propFailIs_off`). -/
+theorem writeFail_nrOff [_root_.Perennial.context.Assumptions] (on : Bool) (hon : on = false)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (err : GoInterface)
+    (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc -∗
+      isPkgInit (PROP := IProp GF) pkg_id.context -∗
+      isServerReqM on s E ρ -∗ isServerReadM on s E γr -∗
+      (kvApplyErrIs err ∨ propFailIs E.authMode err) ={⊤}=∗
+      nrErrL (proto.marshalErrIs err) err ∗
+        errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+          m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
+        □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
+  subst hon
+  iintro #Pr #Pa #Pe #Pl #Pm #Pc #Hsrv #Hsrd #Hw
+  icases Hw with (#Hk | #Hp)
+  · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_kvApplyErrIs err $$ Pl Pm Pa Pe Hk
+    imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+  · iapply nrU_propFailIs_off s E ρ γr err hne $$ Pr Pa Pe Pc Hsrv Hsrd Hp
+
+/-- `kvApplyErrAt` at a setting known to be off. -/
+theorem kvApplyErrIs_of_at (au : Bool) (hau : au = false) (err : GoInterface) :
+    kvApplyErrAt (GF := GF) au err ⊢ kvApplyErrIs err := by
+  iintro #H
+  iunfold kvApplyErrAt at H
+  iapply H; ipureintro; exact hau
+
+/-- **A writing transaction's error at an auth-off member gives no refusal** but at the marshal hint,
+and its message is no KV refusal's nor refusal's (`writeFail_nrOff`); the error outcome kept. -/
+theorem txnErrOkM_nrOff [_root_.Perennial.context.Assumptions] (on : Bool) (hon : on = false)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (tok : Option GoString)
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface)
+    (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc -∗
+      isPkgInit (PROP := IProp GF) pkg_id.context -∗
+      isServerReqM on s E ρ -∗ isServerReadM on s E γr -∗
+      txnErrOkM on s E ρ tok F t Q err ={⊤}=∗
+      txnErrOkM on s E ρ tok F t Q err ∗ nrErrL (proto.marshalErrIs err) err ∗
+        errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+          m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) := by
+  subst hon
+  iintro #Pr #Pa #Pe #Pl #Pm #Pc #Hsrv #Hsrd H
+  ihave ⟨H, #Hw⟩ := persistent_entails_left (txnErrOkM_why_off s E ρ tok F t Q err) $$ H
+  iframe H
+  imod (writeFail_nrOff false rfl s E ρ γr err hne) $$ Pr Pa Pe Pl Pm Pc Hsrv Hsrd Hw
+    with ⟨#Hn, #Hu, -⟩
+  imodintro; iframe Hn Hu
 
 /-- **`raftKV`'s `Range` conjunct in the server's auth mode, from `EtcdServer.Range.spec`** (in a
 mode other than `.any`, with the store's range check as the server keeps it, `srvAuthLb`). -/
@@ -414,15 +766,17 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       (fun h hm => by rw [h]; exact hdrBoundM_tok s E _ hm)
       ⟨hq, hpl⟩ ⟨hsh, hkn⟩ $$ Hdep
     simp only [hro, Bool.false_eq_true, ↓reduceIte] at hT
+    iapply wp_fupd
     wp_apply hT $$ [Hlt Hcred Hrc Hdep] as %resp %err ⟨Hlt, Hrc, Hres⟩
     · iframe #; iframe Hlt Hcred Hrc Hdep
       isplitr
       · simp only [traceutil.ownTraceOpt]; itrivial
       ipureintro; exact ⟨fun h => h.elim, fun _ => Hdp t hm, Hrw t hm hro⟩
-    iapply HΦ
-    iunfold kvAnswer
     icases Hres with (⟨%Herr, Hok', #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
-    · obtain ⟨rfl, Hrn⟩ := Herr
+    · imodintro
+      iapply HΦ
+      iunfold kvAnswer
+      obtain ⟨rfl, Hrn⟩ := Herr
       iunfold txnAppliedOk at Hok'
       simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
       icases Hok' with ⟨%tw, %hm', %rq', %t', %x, %x', %l, %skip, %Hst, ⟨#Hout, %Hnil⟩, Hhdr, #Hrtc, #Hcert, HMint, #Hwit,
@@ -478,9 +832,6 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       try (ipureintro; exact Hwf)
       try (ipureintro; trivial)
     · obtain ⟨-, Hne⟩ := Hre
-      iright
-      isplitr
-      · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
       -- (kvscw, #84) the error's `Error()` is no KV refusal's description, unless it is a map key
       ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
       · iPkgInit
@@ -492,21 +843,27 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       · iPkgInit
       ihave #Pm : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
       · iPkgInit
+      ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+      · iPkgInit
+      -- (hServe kvNR, 2026-12-12) at an auth-off member, no refusal (`txnErrOkM_nrOff`)
+      imod (txnErrOkM_nrOff ρ.kv.au hau s E ρ γr tok F t (opDepQ d) err Hne)
+        $$ Pr Pa Pe Pl Pm Pc Hsrv Hsrd Hfail with ⟨Hfail, #HnrL, #HmU2⟩
+      imodintro
+      iapply HΦ
+      iunfold kvAnswer
+      iright
+      isplitr
+      · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
       ihave ⟨Hfail, #Hhint⟩ := txnErrOkM_hint _ _ _ _ _ _ _ _ _ Hne $$ Pr Pa Pe Pl Pm Hfail
       isplitr
       · iintro !> %hL
         obtain ⟨t', ht', -, hM⟩ := hL
         iapply Hhint; ipureintro; exact hM
-      ihave ⟨Hfail, #HmU⟩ := txnErrOkM_unlisted _ _ _ _ _ _ _ _ _ Hne $$ Pr Pa Pe Hfail
       ihave ⟨Hfail, #HpS⟩ := txnErrOkM_pass _ _ _ _ _ _ _ _ _ Hne $$ Pr Pa Pe Pl Pm Hfail
       isplitr
-      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨h, fun t' ht' hr' => by
-          rw [hm] at ht'; cases ht'; rw [hro] at hr'; cases hr'⟩) $$ HmU
+      · iapply errMsgUnlisted_mono _ _ _ (fun m h => h) $$ HmU2
       isplitl; rotate_left
-      · iintro !> %t' %ht'
-        exfalso
-        obtain ⟨ht', hr'⟩ := ht'
-        rw [hm] at ht'; cases ht'; rw [hro] at hr'; cases hr'
+      · iapply nrErrL_mono _ _ (fun hM => ⟨t, hm, hro, hM⟩) $$ HnrL
       try simp only
       iframe Hrc Hlt
       iexists t
@@ -594,11 +951,10 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
         rw [hm] at ht'; cases ht'; rw [hro] at hr'; cases hr'
       isplitr
       · iapply errMsgUnlisted_mono _ (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
-            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) _ (fun m h => ⟨h.1, fun _ _ _ => h.2⟩)
+            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) _ (fun m h => h)
         iapply errMsgUnlisted_of_txnRoErrIsNR _ Hne $$ Pa Pe HeR
       isplitl; rotate_left
-      · iintro !> %t' -
-        iexact HNR
+      · iapply nrErrL_of_nrErr $$ HNR
       try simp only
       iframe Hrc Hlt
       iexists t
@@ -607,6 +963,327 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       simp only [hro, ↓reduceIte]
       iframe Hcred HeR
 
+
+
+/-- **`raftKV`'s `Put` conjunct at `srvKVAnsNR`** (hServe kvNR, 2026-12-12): `kvPutOk_of_serverM`'s
+proof, at an auth-off member the error giving no refusal at the marshal hint and its message none of
+the refusals' (`writeFail_nrOff`: the apply's error no auth store's, `kvApplyErrAt`; the proposal's
+auth failure impossible, G2). -/
+theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
+    (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
+    (d : KVDep GF) (n : Nat) (tok : Option GoString) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ⊢
+      kvPutOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) := by
+  iintro ⟨#Hpkg, #Hsrv, #Hsrd⟩
+  ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
+  iunfold kvPutOk
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
+  simp only [srvKVAnsNR, srvKVAnsM]
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin⟩
+  iunfold srvCall at Hcall
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, -, Hcred, Hrd⟩
+  subst Hci
+  ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
+  iapply wp_fupd
+  wp_apply hPut s E ρ wl ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
+  · iframe #; iframe Hrd Hard Hcred
+    isplitr
+    · ipureintro; exact hd.2
+    iapply putPermitM_of_dep ρ.kv.au s E ρ γr tok d o _ ?hGb wl hd $$ Hdep
+    case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
+  ihave Hrc := Hrc $$ Hard
+  icases Hres with (⟨%Herr, %hm, %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hrtc, #Hcert, HMint, #Hwit, Hcok,
+    Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩, #Hhb, #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
+  · imodintro
+    iapply HΦ
+    iunfold kvAnswer
+    obtain ⟨Hstep, ⟨l, rfl⟩, HFx⟩ := Hst
+    subst Herr
+    ihave HQv : iprop(∃ lt, ⌜ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
+    · iexists ltq; iframe HQv; ipureintro; exact Hltq.1
+    simp only [apply.putOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
+    icases Hpo with ⟨#Hresp, -⟩
+    ihave #Hresp' := Hresp
+    iunfold txn.putResponseIs at Hresp'
+    icases Hresp' with ⟨%Hrn, %h, %pk, #Hhf, %Hhn, #Hrev, -⟩
+    iunfold apply.appliedHdr at Hhdr
+    icases Hhdr with ⟨Hown, %Hlen⟩
+    ileft
+    isplitr
+    · ipureintro; exact ⟨trivial, Hrn⟩
+    iexists h, W64 (x.log.length : Int)
+    ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h (W64 (x.log.length : Int)) (mvcc.api.mvccReaders E.γ 1)
+      (w64_rev_ne_zero _ (by omega) (by have := Hlen.2; omega)) $$ [$Hown]
+    · iframe #; ipureintro; exact Hhn
+    iframe Hhf2 Hw Hri
+    iframe Hrc
+    isplitl; rotate_left
+    · iintro %hon
+      ihave ⟨%L, %Hga, #HpAf⟩ := Hgate $$ %hon
+      iunfold writeGrantOn
+      iexists hm, L
+      iframe HpAf
+      isplitr
+      · ipureintro; exact Hga
+      rw [hon]
+      iapply hdrBoundM_tok $$ Hhb
+    iunfold putAppliedOk
+    iframe Hrd
+    iunfold putApplied
+    iexists hm, x, x', l, skip
+    iframe Hrtc Hcert HMint Hwit Hcok Hrcpt HQv
+    isplitr
+    · ipureintro; exact ⟨Hstep, rfl, HFx, Hlen.1, Hlen.2⟩
+    simp only [apply.putOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
+    iframe Hresp
+    try (ipureintro; exact Hwf)
+  · obtain ⟨rfl, Hne⟩ := Hre
+    ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+    · iPkgInit
+    ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
+    · iPkgInit
+    ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+    · iPkgInit
+    ihave #Pl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
+    · iPkgInit
+    ihave #Pm : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
+    · iPkgInit
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    icases Hfail with (⟨%hm, Herr, -, HrR, #HkA⟩ | ⟨#HpE, Hdep⟩)
+    · ihave #Hk := kvApplyErrIs_of_at _ hau err $$ HkA
+      ihave #Hw : iprop(kvApplyErrIs err ∨ propFailIs E.authMode err) $$ []
+      · ileft; iexact Hk
+      imod (writeFail_nrOff ρ.kv.au hau s E ρ γr err Hne) $$ Pr Pa Pe Pl Pm Pc Hsrv Hsrd Hw with
+        ⟨#HnrL, #HmU2, -⟩
+      imodintro
+      iapply HΦ
+      iunfold kvAnswer
+      iright
+      isplitr
+      · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
+      simp only
+      iframe Hrc HmU2 HnrL
+      iunfold putErrOk
+      iframe Hrd
+      iunfold putErr
+      ihave HmM := persistent_entails_left
+        (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+          isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+          isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
+          appliedErr E (apply.withHeader (irrPut o) hm) F err))
+        (Q := iprop(⌜¬ proto.marshalErrIs err⌝))
+        (by iintro ⟨#Pa, #Pe, #Pl, H⟩; iapply notMarshal_of_appliedErrPut E o hm F err Hne $$ Pa Pe Pl H)
+        $$ [Herr]
+      · iframe Pa Pe Pl Herr
+      icases HmM with ⟨⟨-, -, -, Herr⟩, %hM⟩
+      ihave HpS := persistent_entails_left
+        (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+          isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+          isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
+          appliedErr E (apply.withHeader (irrPut o) hm) F err))
+        (Q := passSrcIs err)
+        (by iintro ⟨#Pa, #Pe, #Pl, H⟩; iapply passSrcIs_of_appliedErrPut E o hm F err Hne $$ Pa Pe Pl H)
+        $$ [Herr]
+      · iframe Pa Pe Pl Herr
+      icases HpS with ⟨⟨-, -, -, Herr⟩, #HpS⟩
+      iframe HpS
+      isplitr
+      · iintro !> %h; exact absurd h hM
+      isplitl [Herr]
+      · ileft; iexists hm; iexact Herr
+      ileft; iexact HrR
+    · icases Hdep with ⟨#HpF, Hdep⟩
+      ihave #Hw : iprop(kvApplyErrIs err ∨ propFailIs E.authMode err) $$ []
+      · iright; iexact HpF
+      imod (writeFail_nrOff ρ.kv.au hau s E ρ γr err Hne) $$ Pr Pa Pe Pl Pm Pc Hsrv Hsrd Hw with
+        ⟨#HnrL, #HmU2, -⟩
+      imodintro
+      iapply HΦ
+      iunfold kvAnswer
+      iright
+      isplitr
+      · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
+      simp only
+      iframe Hrc HmU2 HnrL
+      iunfold putErrOk
+      iframe Hrd
+      iunfold putErr
+      isplitr
+      · iapply marshalHint_of_propErrIs $$ Pr Pa Pe HpE
+      isplitl [Hdep]
+      · iright; iframe HpF Hdep
+      isplitl []
+      · iright; iexact HpE
+      iapply passSrcIs_of_propErrIs $$ Pr Pa Pe HpE
+
+/-- **`raftKV`'s `DeleteRange` conjunct at `srvKVAnsNR`** (hServe kvNR, 2026-12-12): as
+`kvPutOk_of_serverNR`, from `kvDeleteOk_of_serverM`'s proof; the marshal hint (`srvKVAnsNR.passL`)
+from `writeFail_nrOff`. -/
+theorem kvDeleteOk_of_serverNR [_root_.Perennial.context.Assumptions]
+    (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
+    (d : KVDep GF) (n : Nat) (tok : Option GoString) (hau : ρ.kv.au = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ⊢
+      kvDeleteOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) := by
+  iintro ⟨#Hpkg, #Hsrv, #Hsrd⟩
+  ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
+  iunfold kvDeleteOk
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
+  simp only [srvKVAnsNR, srvKVAnsM]
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin⟩
+  iunfold srvCall at Hcall
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, -, Hcred, Hrd⟩
+  subst Hci
+  ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
+  iapply wp_fupd
+  wp_apply hDel s E ρ wl ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
+  · iframe #; iframe Hrd Hard Hcred
+    isplitr
+    · ipureintro; exact hd.2
+    iapply deletePermitM_of_dep ρ.kv.au s E ρ γr tok d o _ ?hGb wl hd $$ Hdep
+    case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
+  ihave Hrc := Hrc $$ Hard
+  icases Hres with (⟨%Herr, %hm, %rq', %op', %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hrtc, #Hcert, HMint, #Hwit,
+    Hcok, Hrcpt, %Hwf, HQv, #Hhb, #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
+  · imodintro
+    iapply HΦ
+    iunfold kvAnswer
+    obtain ⟨Hwire, Hop', Hnz, Hstep, ⟨l, rfl⟩, HFx⟩ := Hst
+    have Hrq : rq' = apply.withHeader (irrDeleteRange o) hm := Hwire
+    subst Herr
+    simp only [apply.deleteOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
+    icases Hpo with ⟨#Hresp, -⟩
+    ihave #Hresp' := Hresp
+    iunfold txn.deleteRangeResponseIs at Hresp'
+    icases Hresp' with ⟨%Hrn, %h, %sl, %ps, #Hhf, %Hhn, #Hrev, -⟩
+    iunfold apply.appliedHdr at Hhdr
+    icases Hhdr with ⟨Hown, %Hlen⟩
+    ileft
+    isplitr
+    · ipureintro; exact ⟨trivial, Hrn⟩
+    iexists h, W64 ((mvcc.writeRev x.log (txn.delChanges (mvcc.stateAfter x.log) op') : Nat) : Int)
+    ihave ⟨#Hhf2, Hw, Hri⟩ := hdr_of_own _ h _ (mvcc.api.mvccReaders E.γ 1)
+      (writeRev_ne_zero _ _ Hlen.1 (by have := Hlen.2; omega)) $$ [$Hown]
+    · iframe #; ipureintro; exact Hhn
+    iframe Hhf2 Hw Hri
+    iframe Hrc
+    isplitl; rotate_left
+    · iintro %hon
+      ihave ⟨%L, %Hga, #HpAf⟩ := Hgate $$ %hon
+      iunfold writeGrantOn
+      iexists hm, L
+      rw [← Hrq]
+      iframe HpAf
+      isplitr
+      · ipureintro; exact Hga
+      rw [hon]
+      iapply hdrBoundM_tok $$ Hhb
+    iunfold deleteAppliedOk
+    iframe Hrd
+    iunfold deleteApplied
+    iexists hm, rq', op', x, x', l, skip
+    ihave HQv : iprop(∃ lt, ⌜ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
+    · icases HQv with ⟨%ltq, %Hltq, HQv⟩
+      iexists ltq; iframe HQv; ipureintro; exact Hltq
+    iframe Hrtc Hcert HMint Hwit Hcok Hrcpt HQv
+    isplitr
+    · ipureintro; exact ⟨Hwire, Hop', Hnz, Hstep, rfl, HFx, Hlen.1, Hlen.2⟩
+    simp only [apply.deleteOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
+    iframe Hresp
+    try (ipureintro; exact Hwf)
+  · obtain ⟨rfl, Hne⟩ := Hre
+    ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+    · iPkgInit
+    ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
+    · iPkgInit
+    ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+    · iPkgInit
+    ihave #Pl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
+    · iPkgInit
+    ihave #Pm : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
+    · iPkgInit
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    icases Hfail with (⟨%hm, %rq', %Hw, Herr, -, #HkA⟩ | ⟨#HpF, Hdep⟩)
+    · ihave #Hk := kvApplyErrIs_of_at _ hau err $$ HkA
+      ihave #Hw : iprop(kvApplyErrIs err ∨ propFailIs E.authMode err) $$ []
+      · ileft; iexact Hk
+      imod (writeFail_nrOff ρ.kv.au hau s E ρ γr err Hne) $$ Pr Pa Pe Pl Pm Pc Hsrv Hsrd Hw with
+        ⟨#HnrL, #HmU2, #Hh⟩
+      imodintro
+      iapply HΦ
+      iunfold kvAnswer
+      iright
+      isplitr
+      · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
+      simp only
+      isplitr
+      · iexact Hh
+      isplitr
+      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2⟩) $$ HmU2
+      iframe Hrc HnrL
+      iunfold deleteErrOk
+      iframe Hrd
+      iunfold deleteErr
+      ileft; iexists hm, rq'; iframe Herr; ipureintro; exact Hw
+    · ihave #Hw : iprop(kvApplyErrIs err ∨ propFailIs E.authMode err) $$ []
+      · iright; iexact HpF
+      imod (writeFail_nrOff ρ.kv.au hau s E ρ γr err Hne) $$ Pr Pa Pe Pl Pm Pc Hsrv Hsrd Hw with
+        ⟨#HnrL, #HmU2, #Hh⟩
+      imodintro
+      iapply HΦ
+      iunfold kvAnswer
+      iright
+      isplitr
+      · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
+      simp only
+      isplitr
+      · iexact Hh
+      isplitr
+      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨trivial, h.2⟩) $$ HmU2
+      iframe Hrc HnrL
+      iunfold deleteErrOk
+      iframe Hrd
+      iunfold deleteErr
+      iright; iframe HpF Hdep
+
+/-- **A KV answer's error row with no refusal at a hint** (`kvOut`'s error arm, at a request `q` whose
+error row carries `nrErrL` at its pass-through hint, and whose fallback message is no refusal's): no
+refusal (`grpcErrOut_nrL`). -/
+theorem kvOut_nrL (A : KVAns GF) (q : KVReq) (B : GoInterface → IProp GF)
+    (hE : ∀ e, A.err q e = iprop(B e ∗ nrErrL (A.passL q e) e))
+    (hP : ∀ m, A.errP q m → m ∉ go_etcd_io.etcd.cache.v3.refusalDescs)
+    (cid mid : w64) (hf resp : Loc) (err : GoInterface) :
+    kvOut (GF := GF) A cid mid q hf resp err ⊢
+      kvOut A cid mid q hf resp err ∗
+      (⌜err = GoInterface.nil⌝ ∨
+        go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) := by
+  iintro Ho
+  iunfold kvOut at Ho
+  icases Ho with (⟨%Hok, Hr⟩ | ⟨%Herr, %e, %Hne, HA, #Hgo⟩)
+  · isplitl
+    · iunfold kvOut; ileft; iframe; ipureintro; exact Hok
+    ileft; ipureintro; exact Hok.1
+  · rw [hE]
+    icases HA with ⟨HA, #Hnr⟩
+    isplitl [HA]
+    · iunfold kvOut; iright
+      isplitr
+      · ipureintro; exact Herr
+      iexists e
+      isplitr
+      · ipureintro; exact Hne
+      isplitl [HA]
+      · rw [hE]; iframe HA Hnr
+      iexact Hgo
+    iright
+    iapply (grpcErrOut_nrL _ hP e err _ Herr.2) $$ Hgo Hnr
 
 
 /-- **The server's contract at `srvKVAnsNR`** at an auth-off member with its TLS fallback off:
@@ -639,17 +1316,13 @@ theorem raftKV_of_serverNR [_root_.Perennial.context.Assumptions]
     iframe #; ipureintro; exact Hany
   iunfold raftKV at HM
   iunfold raftKV
-  icases HM with ⟨-, #HPut, #HDel, -, #HGet⟩
+  icases HM with ⟨-, -, -, -, #HGet⟩
   isplitr
   · iapply kvRangeOk_of_serverNR hRange s E ρ γr wl c F d n tok hau; iframe #; ipureintro; exact Hany
   isplitr
-  · have h : kvPutOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) =
-        kvPutOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok) := rfl
-    rw [h]; iexact HPut
+  · iapply kvPutOk_of_serverNR hPut s E ρ γr wl c F d n tok hau; iframe #
   isplitr
-  · have h : kvDeleteOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) =
-        kvDeleteOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok) := rfl
-    rw [h]; iexact HDel
+  · iapply kvDeleteOk_of_serverNR hDel s E ρ γr wl c F d n tok hau; iframe #
   isplitr
   · iapply kvTxnOk_of_serverNR hTxn s E ρ γr wl c F d n tok hau; iframe #; ipureintro; exact Hany
   have h : kvGetOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) =
@@ -749,49 +1422,14 @@ theorem kvOut_range_nr (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     iright
     iapply (grpcErrOut_nr _ (fun m h => h.2) e err _ Herr.2) $$ Hgo Hnr
 
-/-- **A read-only `Txn`'s answer at `srvKVAnsNR` is no refusal** (`kvOut_range_nr`'s, at a
-transaction whose model `t` is read-only). -/
-theorem kvOut_txnRo_nr (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (wl : Option KVWl) (c : w64) (F : mvcc.Log) (d : KVDep GF) (n : Nat) (tok : Option GoString)
-    (cid mid : w64) (cs : List CmpModel) (ts es : List ReqOp) (t : TxnModel)
-    (ht : txnModelOf cs ts es = some t) (hro : txn.txnReadonly t = true)
-    (hf resp : Loc) (err : GoInterface) :
-    kvOut (srvKVAnsNR on s E ρ γr wl c F d n tok) cid mid (.txn cs ts es) hf resp err ⊢
-      kvOut (srvKVAnsNR on s E ρ γr wl c F d n tok) cid mid (.txn cs ts es) hf resp err ∗
-      (⌜err = GoInterface.nil⌝ ∨
-        go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) := by
-  iintro Ho
-  iunfold kvOut at Ho
-  icases Ho with (⟨%Hok, Hr⟩ | ⟨%Herr, %e, %Hne, HA, #Hgo⟩)
-  · isplitl
-    · iunfold kvOut; ileft; iframe; ipureintro; exact Hok
-    ileft; ipureintro; exact Hok.1
-  · have hE : (srvKVAnsNR on s E ρ γr wl c F d n tok).err (.txn cs ts es) e =
-        iprop((srvKVAnsM on s E ρ γr wl c F d n tok).err (.txn cs ts es) e ∗
-          □ (∀ t, ⌜txnModelOf cs ts es = some t ∧ txn.txnReadonly t = true⌝ → nrErr e)) := rfl
-    rw [hE]
-    icases HA with ⟨HA, #Hro⟩
-    ihave #Hnr := Hro $$ %t %(And.intro ht hro)
-    isplitl [HA]
-    · iunfold kvOut; iright
-      isplitr
-      · ipureintro; exact Herr
-      iexists e
-      isplitr
-      · ipureintro; exact Hne
-      isplitl [HA]
-      · rw [hE]; iframe HA Hro
-      iexact Hgo
-    iright
-    iapply (grpcErrOut_nr _ (fun m h => h.2 t ht hro) e err _ Herr.2) $$ Hgo Hnr
-
-
-/-- **A `Txn`'s answer at `srvKVAnsNR` is no refusal**, a writing one's by the gap `txnWriteNR.law`
-(`kvOut_txnRo_nr` for a read-only one). -/
-theorem kvOut_txn_nr (hW : txnWriteNR.law (GF := GF)) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+/-- **A `Txn`'s answer at `srvKVAnsNR` is no refusal** (`kvOut`'s error arm: the server's error
+gives no refusal at its pass-through hint, `nrErrL`, and the fallback's message none of the
+refusals'; `grpcErrOut_nrL`). The server's facts are not needed any more (until 2026-12-12 a writing
+transaction's error came from the gap `txnWriteNR.law`, which took them). -/
+theorem kvOut_txn_nr (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log) (d : KVDep GF) (n : Nat)
     (tok : Option GoString) (cid mid : w64) (cs : List CmpModel) (ts es : List ReqOp)
-    (hau : ρ.kv.au = false) (hf resp : Loc) (err : GoInterface) :
+    (_hau : ρ.kv.au = false) (hf resp : Loc) (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
@@ -799,31 +1437,18 @@ theorem kvOut_txn_nr (hW : txnWriteNR.law (GF := GF)) (s : Loc) (E : apply.AEnv 
       |={⊤}=> kvOut (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) cid mid (.txn cs ts es) hf resp err ∗
       (⌜err = GoInterface.nil⌝ ∨
         go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) := by
-  iintro #Hsrv Ho
-  by_cases hro : ∃ t, txnModelOf cs ts es = some t ∧ txn.txnReadonly t = true
-  · obtain ⟨t, ht, hr⟩ := hro
-    imodintro
-    iapply (kvOut_txnRo_nr ρ.kv.au s E ρ γr wl c F d n tok cid mid cs ts es t ht hr hf resp err)
-    iexact Ho
+  iintro - Ho
+  imodintro
   iunfold kvOut at Ho
   icases Ho with (⟨%Hok, Hr⟩ | ⟨%Herr, %e, %Hne, HA, #Hgo⟩)
-  · imodintro
-    isplitl
+  · isplitl
     · iunfold kvOut; ileft; iframe; ipureintro; exact Hok
     ileft; ipureintro; exact Hok.1
   · have hE : (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok).err (.txn cs ts es) e =
         iprop((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).err (.txn cs ts es) e ∗
-          □ (∀ t, ⌜txnModelOf cs ts es = some t ∧ txn.txnReadonly t = true⌝ → nrErr e)) := rfl
+          nrErrL ((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e) e) := rfl
     rw [hE]
-    icases HA with ⟨HA, #Hro⟩
-    have hL : (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e =
-        (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e := rfl
-    rw [hL]
-    ihave #Hgo' := grpcErrOut_mono ((srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok).errP (.txn cs ts es))
-      ((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).errP (.txn cs ts es))
-      (fun m h => by simp only [srvKVAnsNR] at h; exact h.1) e err _ $$ Hgo
-    imod (hW s E ρ γr wl c F d n tok cs ts es e err hau hro Hne Herr.2) $$ Hsrv HA Hgo' with ⟨HA, #Hnr⟩
-    imodintro
+    icases HA with ⟨HA, #Hnr⟩
     isplitl [HA]
     · iunfold kvOut; iright
       isplitr
@@ -832,9 +1457,13 @@ theorem kvOut_txn_nr (hW : txnWriteNR.law (GF := GF)) (s : Loc) (E : apply.AEnv 
       isplitr
       · ipureintro; exact Hne
       isplitl [HA]
-      · rw [hE]; iframe HA Hro
-      rw [hL]; iexact Hgo
-    iright; iexact Hnr
+      · rw [hE]; iframe HA Hnr
+      iexact Hgo
+    iright
+    have hL : (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e =
+        (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e := rfl
+    rw [hL]
+    iapply (grpcErrOut_nrL _ (fun m h => h.2) e err _ Herr.2) $$ Hgo Hnr
 
 end proofs
 

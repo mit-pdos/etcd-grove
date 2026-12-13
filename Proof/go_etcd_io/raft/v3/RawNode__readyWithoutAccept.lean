@@ -567,7 +567,7 @@ theorem RawNode.readyWithoutAccept.wp_proof
     intro q Hq
     rw [Hpvoff.2.1]
     have := Hpvoff.2.2.1
-    rcases Hout_term q (Hsub q Hq) with h | h <;> omega
+    rcases Hout_term q (Hsub q Hq) with h | ⟨h, -⟩ <;> omega
   -- the `MsgReadIndex`s handed out: at most the outbox's read-index requests (2026-10-13)
   have Hrdc : rdCountM ((ms1 ++ nonself id ms2).map QMsg.st) ≤ rdCount s.outbox :=
     outboxRelP_rdCount _ _ _ _ Houtbox
@@ -751,7 +751,10 @@ theorem RawNode.readyWithoutAccept.wp_proof
       obtain ⟨xh, Hxh⟩ := _root_.id Hhas
       have Hfp0' : FullOk (snapTrip svs svs.Metadata'.ConfState'.lists).sid fp0 := by
         show FullOk (snapId svs) fp0; rw [← Hpv]; exact Hfp
-      icases raftSnapCert_decs γ _ fp0 xh Hxh Hfp0' $$ Hcr Hfr0 with ⟨%Mc, #HMc, %HMf⟩
+      ihave #Hsite : snapLocOk γ id (some (snapId svs)) $$ []
+      · rw [← Hss]; iexact Hsloc
+      ihave ⟨⟨-,%Hafter⟩,-⟩ := (snapLocOk_some γ id (snapId svs)).1 $$ Hsite
+      icases raftSnapCert_decs γ _ fp0 xh Hxh Hfp0' (by omega) $$ Hcr Hfr0 with ⟨%Mc, #HMc, %HMf⟩
       iexists some ⟨SN, svs, s.logst.fl, fp0, Mc⟩
       simp only [rdSnapRel, rdSnapOut, loanDec]
       iframe Hsv1 Hsv2 Hfp0 HMc

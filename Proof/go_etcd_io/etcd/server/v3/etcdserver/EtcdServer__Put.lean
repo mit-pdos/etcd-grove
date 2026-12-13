@@ -14,6 +14,7 @@ public import Spec.go_opentelemetry_io.otel.trace.WithAttributes
 public import Spec.go_opentelemetry_io.otel.«attribute».String
 public import Spec.context.WithValue
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyErrOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WrapLemmas
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
 
@@ -278,6 +279,8 @@ theorem EtcdServer.Put.wp_proof
         icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
+          imod appliedErrM_kvApplyErrAt _ s E ρ (irrPut op) hm F _ _ (Or.inl ⟨op, rfl⟩)
+              (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
           imod putRefusedRes_intro false E ρ op hm F _ _ γc Q
               (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by rw [← modelOutM_kvModel false _ _ _ _ _ hmo]; exact .rfl⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
@@ -292,7 +295,7 @@ theorem EtcdServer.Put.wp_proof
           · iexact HaE
           ileft
           iexists hm
-          iframe Herr HrR Hhb
+          iframe Herr HrR Hhb HkA
         · wp_apply HEnd
           (try wp_auto)
           iapply HΦ
@@ -377,6 +380,8 @@ theorem EtcdServer.Put.wp_proof
         icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
+          imod appliedErrM_kvApplyErrAt _ s E ρ (irrPut op) hm F _ _ (Or.inl ⟨op, rfl⟩)
+              (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
           imod putRefusedRes_intro true E ρ op hm F _ _ γc Q
               (fun L lb skip hmo => ⟨_, putQhOn_disp ρ.kv op γc Q hm L lb (.rejected .backend) skip (fun h => by cases h) hmo⟩)
               $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
@@ -391,7 +396,7 @@ theorem EtcdServer.Put.wp_proof
           · iexact HaE
           ileft
           iexists hm
-          iframe Herr HrR Hhb
+          iframe Herr HrR Hhb HkA
         · wp_apply HEnd
           (try wp_auto)
           iapply HΦ

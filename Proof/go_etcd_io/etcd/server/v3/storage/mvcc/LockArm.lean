@@ -41,22 +41,25 @@ Post`; unset, the unset hook `HN` with `LockInsideApply`'s nil arm (`lockNilSpec
 update `P ∗ Pre ∗ HN ={⊤}=∗ P ∗ Post` (the hook given back through it; `P` seen since `KV.Compact.contract`,
 2026-11-06: an API compactor's nil-hook contract updates `P ∗ Pre`). -/
 def lockArmS (bt : GoInterfaceOk) (RT WT W P : IProp GF) (HF : val → IProp GF)
-    (Locked : Puts → IProp GF) (HN : IProp GF) (hk : Option val) (Pre Q Post : IProp GF) :
+    (Locked : Puts → IProp GF) (HN : IProp GF) (hk : Option val) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
     IProp GF :=
   match hk with
-  | some f => iprop(HF f ∗ □ ({{ P ∗ Pre }} (App (Val f) (Val #())) {{ RET #(); Q }}) ∗
+  | some f => iprop(HF f ∗ □ (∀ (rtx : Loc) (rv : backend.RView), {{ P ∗ Pre ∗ BL rtx rv }} (App (Val f) (Val #())) {{ RET #(); Q ∗ BL rtx rv }}) ∗
       (Q ∗ W ={⊤}=∗ P ∗ W ∗ Post))
   | none => iprop(HN ∗ lockNilSpec bt RT WT W P HN Locked ∗ (P ∗ Pre ∗ HN ={⊤}=∗ P ∗ Post))
 
 theorem lockArmS_some (bt : GoInterfaceOk) (RT WT W P : IProp GF) (HF : val → IProp GF)
-    (Locked : Puts → IProp GF) (HN : IProp GF) (f : val) (Pre Q Post : IProp GF) :
-    lockArmS bt RT WT W P HF Locked HN (some f) Pre Q Post =
-      iprop(HF f ∗ □ ({{ P ∗ Pre }} (App (Val f) (Val #())) {{ RET #(); Q }}) ∗
+    (Locked : Puts → IProp GF) (HN : IProp GF) (f : val) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) :
+    lockArmS bt RT WT W P HF Locked HN (some f) Pre Q Post BL =
+      iprop(HF f ∗ □ (∀ (rtx : Loc) (rv : backend.RView), {{ P ∗ Pre ∗ BL rtx rv }} (App (Val f) (Val #())) {{ RET #(); Q ∗ BL rtx rv }}) ∗
         (Q ∗ W ={⊤}=∗ P ∗ W ∗ Post)) := rfl
 
 theorem lockArmS_none (bt : GoInterfaceOk) (RT WT W P : IProp GF) (HF : val → IProp GF)
-    (Locked : Puts → IProp GF) (HN : IProp GF) (Pre Q Post : IProp GF) :
-    lockArmS bt RT WT W P HF Locked HN none Pre Q Post =
+    (Locked : Puts → IProp GF) (HN : IProp GF) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) :
+    lockArmS bt RT WT W P HF Locked HN none Pre Q Post BL =
       iprop(HN ∗ lockNilSpec bt RT WT W P HN Locked ∗ (P ∗ Pre ∗ HN ={⊤}=∗ P ∗ Post)) := rfl
 
 /-- **The critical section's context, by the hook's state at the store** (item 31, switched
@@ -73,7 +76,7 @@ on a store the server never sets a hook on). -/
 def lockCtxM (γ : StoreNames) (P : IProp GF) (hk : Option val) (Pre Q Post : IProp GF)
     (dq : DFrac := DFrac.own (1 : Qp).half) : IProp GF :=
   match hk with
-  | some f => iprop(hookOk γ P f ∗ csContract P f Pre Q Post)
+  | some f => iprop(hookOk γ P f ∗ csContractL P f Pre Q Post (kbBL γ.kb))
   | none => iprop(hookP γ P ∗ kbHookNilAt γ.kb dq ∗ Pre ∗ (P ∗ Pre ={⊤}=∗ P ∗ Post))
 
 /-- What the call gives back of the context (with `Post` or `Pre` beside it). -/
@@ -85,7 +88,7 @@ def lockBackM (γ : StoreNames) (P : IProp GF) (hk : Option val)
 
 theorem lockCtxM_some (γ : StoreNames) (P : IProp GF) (f : val) (Pre Q Post : IProp GF)
     (dq : DFrac) :
-    lockCtxM γ P (some f) Pre Q Post dq = iprop(hookOk γ P f ∗ csContract P f Pre Q Post) := rfl
+    lockCtxM γ P (some f) Pre Q Post dq = iprop(hookOk γ P f ∗ csContractL P f Pre Q Post (kbBL γ.kb)) := rfl
 
 theorem lockBackM_some (γ : StoreNames) (P : IProp GF) (f : val)
     (dq : DFrac) :
@@ -105,7 +108,7 @@ theorem lockCtxM_pre (γ : StoreNames) (P : IProp GF) (hk : Option val) (Pre Q P
     lockCtxM (GF := GF) γ P hk Pre Q Post dq ⊢ lockBackM γ P hk dq ∗ Pre := by
   cases hk with
   | some f =>
-    unfold lockCtxM lockBackM csContract
+    unfold lockCtxM lockBackM csContractL
     iintro ⟨Hh, Hpre, -, -⟩
     iframe Hh Hpre
   | none =>

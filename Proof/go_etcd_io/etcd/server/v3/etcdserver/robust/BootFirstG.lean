@@ -590,7 +590,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     ispecialize Hsync $$ %k
     ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
     · iintro %_; itrivial
-    have hBk := hC.hBack cfg false none N γ.cl Lk Ir (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
+    have hBk := bootstrapBackend.spec_T hC.hBack cfg false none N γ.cl Lk Ir (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
       (Qs0 k) (xb k) Hlen Hcok Hwb Hdb bootQMono_true (fun _ => hBEx k)
     simp only at hBk
     wp_apply hBk
@@ -637,12 +637,13 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       iunfold bootBackendNewM at Hnew
       icases Hnew with ⟨Hnew, -⟩
       iunfold backend.newPostKM at Hnew
-      icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+      icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+      ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
       iunfold bootLeft at Hleft
       icases Hleft with ⟨-, Hopen⟩
       ipersist Hbk
       wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
-        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
       · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
       iapply HΦ; ileft; ipureintro; exact Hne
     subst Heq
@@ -688,14 +689,15 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         | ok fi => exact ⟨fi, rfl⟩
       wp_auto
       iunfold backend.newPostKM at Hnew
-      icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+      icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+      ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
       iunfold bootLeft at Hleft
       icases Hleft with ⟨-, Hopen⟩
       ihave Hbk : (bkl ↦ bk : IProp GF) $$ [Hbk]
       · rw [← hstob]; iexact Hbk
       ipersist Hbk
       wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
-        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
       · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
       iapply HΦ; ileft; ipureintro; exact Hne
     subst Heq
@@ -771,7 +773,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   ispecialize Hsync $$ %k
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  have hBk := hC.hBack cfg false none N γ.cl Lk Ir (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
+  have hBk := bootstrapBackend.spec_T hC.hBack cfg false none N γ.cl Lk Ir (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
     (Qs0 k) (xb k) Hlen Hcok Hwb Hdb bootQMono_true (fun _ => hBEx k)
   simp only at hBk
   wp_apply hBk
@@ -818,12 +820,13 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     iunfold bootBackendNewM at Hnew
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
@@ -869,14 +872,15 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ihave Hbk : (bkl ↦ bk : IProp GF) $$ [Hbk]
     · rw [← hstob]; iexact Hbk
     ipersist Hbk
     wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx)
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hopen]
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq

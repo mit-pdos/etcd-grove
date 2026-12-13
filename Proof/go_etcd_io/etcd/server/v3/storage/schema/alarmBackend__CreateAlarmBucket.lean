@@ -40,8 +40,8 @@ theorem schema.alarmBackend.CreateAlarmBucket.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     schema.alarmBackend.CreateAlarmBucket.spec (GF := GF) (hG := hG) := by
-  intro abl γ P W Pk be qo S r hS hRB hhas
-  wp_start as ⟨#Hbe, #HB, Ho, Hwb, Hrb⟩
+  intro abl γ P W Pk be qo S r Pr hS hRB hhas
+  wp_start as ⟨#Hbe, #HB, Ho, Hwb, Hrb, HU⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
@@ -50,14 +50,15 @@ theorem schema.alarmBackend.CreateAlarmBucket.wp_proof
   ihave #Hbk : backend.isBucket bk mvcc.alarmBI $$ []
   · unfold mvcc.alarmBI
     iapply mvcc.bucketIs_isBucket hID hName hSafe $$ [$Hpkg $HAb]
-  icases backend.isBackend_b γ P W Pk be $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -,
+  icases backend.isBackend_b γ P W Pk be Pr $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -,
     -, -, -, %HPw⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hBT γ P W Pk be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT γ P W Pk Pr be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
-  wp_apply (hLO γ P W Pk be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk⟩, Ho⟩
+  wp_apply (hLO γ P W Pk Pr be t qo) $$ [$Hbpkg $HB $Ht $Ho] as ⟨%st, Hl, %Hfree, ⟨HW, HPk, HPr⟩, Ho⟩
   (try wp_auto)
+  icases backend.batchLocked_rbPart γ P be st S r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %HagS⟩
   -- the alarm bucket's part apart from the rest
   have hsplit : ∀ n, S n ↔ (n = go!"alarm" ∨ (S n ∧ n ≠ go!"alarm")) := by
     intro n; by_cases hn : n = go!"alarm"
@@ -79,7 +80,7 @@ theorem schema.alarmBackend.CreateAlarmBucket.wp_proof
   have hlim := HPw.2.2.1
   have hpend : sint.Z st.pend + 1 < 2 ^ 58 := by have := Hfree.2.1; omega
   -- `tx.UnsafeCreateBucket(Alarm)`: the bucket present
-  wp_apply (hCB γ P W Pk be t st bk mvcc.alarmBI hhas (by decide) (by decide) hpend false false
+  wp_apply (hCB γ P W Pk Pr be t st bk mvcc.alarmBI hhas (by decide) (by decide) hpend false false
       (_hkc := by decide)) $$ [$Hbpkg $HB $Ht $Hl $Hbk $HrbA] as ⟨Hl, HrbA⟩
   (try wp_auto)
   -- the bucket's contents: the part's, empty if absent
@@ -120,10 +121,15 @@ theorem schema.alarmBackend.CreateAlarmBucket.wp_proof
     show sint.Z (st.pend + W64 1) + P.hookMax < 2 ^ 58
     omega
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin γ P _ hvs
-  wp_apply (backend.batchTxBuffered.Unlock.spec_free hUL γ P W Pk be t (st.create mvcc.alarmBI)
+  -- the caller's update of `Pr`, from the session's start to its end (D11 (b) slice 4)
+  have hmod := backend.rbAgree_create (P := P) (S := S) (D := st.S) (bk := r) (n := go!"alarm") HagS hRB hS
+  imod (backend.rbUpdS_spend (P := P) (S := S) (D0 := st.S) (D1 := (st.create mvcc.alarmBI).S)
+    (bk' := r.insert go!"alarm" ((r.lookup go!"alarm").getD ∅)) HagS hmod.1 hmod.2)
+    $$ [$HU $HPr] with HPr
+  wp_apply (backend.batchTxBuffered.Unlock.spec_freeR hUL γ P W Pk Pr be t (st.create mvcc.alarmBI)
       iprop(True) S (r.insert go!"alarm" ((r.lookup go!"alarm").getD ∅)) Hfree.2.2.2.2.1 hroom)
-    $$ [$Hbpkg $HB $Ht $Hl $Hwb $Hrb HW HPk] as ⟨-, Hrb⟩
-  · ileft; iframe HW HPk Hth; ipureintro; exact Hnw
+    $$ [$Hbpkg $HB $Ht $Hl $Hwb $Hrb HW HPk HPr] as ⟨-, Hrb⟩
+  · ileft; iframe HW HPk Hth HPr; ipureintro; exact Hnw
   (try wp_auto)
   iapply HΦ
   iframe Ho Hrb

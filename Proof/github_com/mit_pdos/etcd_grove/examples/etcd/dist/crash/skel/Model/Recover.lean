@@ -33,14 +33,33 @@ def recoverD (σ : RS P) (d : DataAbs P) : Option (Data P) :=
   | some D => if σ.snapIdx ≤ D.ci then some D else d.snaps σ.snapIdx
   | none => none
 
-/-- **`recover`** (design §1): fresh without a `Save` (I-F), else the image of raft's durable state and the chosen
-backend. -/
-def recover : WalAbsG P.Md (RS P) → DataAbs P → Option (MemberDur P)
+open Classical in
+/-- **`recover`** (design §1): fresh without a `Save` that wrote anything (I-F; every read-back state blank, as
+`Unsaved` decides: ledger 2026-12-11, "K1 reads an all-blank WAL history as fresh"), else the image of raft's durable
+state and the chosen backend. -/
+noncomputable def recover : WalAbsG P.Md (RS P) → DataAbs P → Option (MemberDur P)
   | .none, _ => some .fresh
   | .made _ H _, d =>
+    if allBlank P H then some .fresh else
     match H.getLast? with
     | none => some .fresh
     | some σ => (recoverD P σ d).map (MemberDur.image σ)
+
+section recoverEqs
+variable {P}
+
+theorem recover_made_of_blank {md : P.Md} {H : List (RS P)} {m : Nat} {d : DataAbs P} (hb : allBlank P H) :
+    recover P (.made md H m) d = some .fresh := by
+  simp [recover, hb]
+
+theorem recover_made_of_notBlank {md : P.Md} {H : List (RS P)} {m : Nat} {d : DataAbs P} (hb : ¬ allBlank P H) :
+    recover P (.made md H m) d =
+      match H.getLast? with
+      | none => some .fresh
+      | some σ => (recoverD P σ d).map (MemberDur.image σ) := by
+  simp [recover, hb]
+
+end recoverEqs
 
 /-- **Replay** (`server.go:1945-1991` from the backend's `ci`, entries of the WAL): `n` entries after index `lo`,
 read from `ent`. -/
@@ -76,24 +95,23 @@ end lemmas
 section thm
 variable {P}
 
-/-- **Theorem (2), at any node**: at a node satisfying `NodeInv` (in particular after `crash`, at rest: `crash_rest`), `recover` is fresh exactly when the WAL has no `Save`, and otherwise an image whose
+/-- **Theorem (2), at any node**: at a node satisfying `NodeInv` (in particular after `crash`, at rest: `crash_rest`), `recover` is fresh when every read-back state of the WAL is blank, and otherwise an image whose
 raft state `σ` is the WAL's durable state (its last read-back state, I-R) with I-W, whose backend `D` is an `Img`
 (I-B) at or above `σ`'s snapshot (I-S, the `.snap.db` exists when needed), and replay of `σ`'s entries from `D`'s
 consistent index to `σ`'s commit gives the image of the committed log up to `max D.ci σ.commit` (when `D.ci` is
 above the commit the catch-up raises the commit to it, `bootstrap.go:775-842`, and nothing is replayed). -/
 theorem recover_ok {n : Node P} (h : NodeInv P n) :
-    (hist n.w = [] → recover P n.w n.d = some .fresh) ∧
-    ∀ σ, (hist n.w).getLast? = some σ → ∃ D, recover P n.w n.d = some (.image σ D) ∧
+    (allBlank P (hist n.w) → recover P n.w n.d = some .fresh) ∧
+    ∀ σ, (hist n.w).getLast? = some σ → ¬ allBlank P (hist n.w) → ∃ D, recover P n.w n.d = some (.image σ D) ∧
       walOk P n.C σ ∧ Img P n.C D ∧ σ.snapIdx ≤ D.ci ∧
       P.kvEq (replayN P σ.ent D.kv D.ci (σ.commit - D.ci)) (img P (n.C.take (max D.ci σ.commit))) := by
-  refine ⟨fun hH => ?_, fun σ hσ => ?_⟩
+  refine ⟨fun hH => ?_, fun σ hσ hnb => ?_⟩
   · rcases hw : n.w with _ | ⟨md, H, m⟩
     · rfl
-    · rw [hw] at hH; cases hH; rfl
+    · rw [hw] at hH; simp only [hist] at hH; simp [recover, hH]
   · have hσH : σ ∈ hist n.w := List.mem_of_getLast? hσ
     have hwσ := h.iW σ hσH
-    have hne : hist n.w ≠ [] := by intro h0; rw [h0] at hσ; cases hσ
-    obtain ⟨D0, hD0⟩ := Option.ne_none_iff_exists'.mp (h.born hne)
+    obtain ⟨D0, hD0⟩ := Option.ne_none_iff_exists'.mp (h.born hnb)
     -- the chosen backend
     have hpick : ∃ D, recoverD P σ n.d = some D ∧ Img P n.C D ∧ σ.snapIdx ≤ D.ci := by
       simp only [recoverD, hD0]
@@ -111,7 +129,7 @@ theorem recover_ok {n : Node P} (h : NodeInv P n) :
     refine ⟨D, ?_, hwσ, hI, hsi, ?_⟩
     · rcases hw : n.w with _ | ⟨md, H, m⟩
       · rw [hw] at hσ; cases hσ
-      · rw [hw] at hσ; simp only [hist] at hσ; simp [recover, hσ, hD]
+      · rw [hw] at hσ hnb; simp only [hist] at hσ hnb; simp [recover, hσ, hD, hnb]
     · obtain ⟨hcC, hsc, -, hent⟩ := hwσ
       have := replayN_img (C := n.C) σ.ent (σ.commit - D.ci) D.ci D.kv hI.2.1
         (fun k h1 h2 => hent k (by omega) (by omega)) (by have := hI.1; omega)
@@ -127,8 +145,8 @@ run), a crash leads to a node satisfying `NodeInv` at rest, where `recover_ok` a
 theorem crash_recover {n : Node P} (h : NodeInv P n) (w' : WalAbsG P.Md (RS P)) (d' : DataAbs P)
     (hw : walAbsCrashG n.w w') (hd : dataAbsCrash P n.d d') :
     let n' : Node P := { n with w := w', d := d', run := none }
-    (hist n'.w = [] → recover P n'.w n'.d = some .fresh) ∧
-    ∀ σ, (hist n'.w).getLast? = some σ → ∃ D, recover P n'.w n'.d = some (.image σ D) ∧
+    (allBlank P (hist n'.w) → recover P n'.w n'.d = some .fresh) ∧
+    ∀ σ, (hist n'.w).getLast? = some σ → ¬ allBlank P (hist n'.w) → ∃ D, recover P n'.w n'.d = some (.image σ D) ∧
       walOk P n'.C σ ∧ Img P n'.C D ∧ σ.snapIdx ≤ D.ci ∧
       P.kvEq (replayN P σ.ent D.kv D.ci (σ.commit - D.ci)) (img P (n'.C.take (max D.ci σ.commit))) :=
   recover_ok (step_inv h (.crash n w' d' hw hd))

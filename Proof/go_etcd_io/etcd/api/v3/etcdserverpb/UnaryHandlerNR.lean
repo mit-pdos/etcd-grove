@@ -3,7 +3,8 @@
 contracts of `InvGrpcBase.lean` (`grpcHandlerOkMd`, `grpcMethodOkMd`, `srvInterceptorsOk`) with an error
 that is `nil` or has no refusal's description (`notDescIn refusalDescs`, as `grpcRunNRMd`), and their
 lemmas: the interceptor chain (`srvChainWP_of_nr`, from `srvChainWP_of_ok`), a generated unary handler
-(`wp_unaryHandlerNRMd`, from `wp_unaryHandlerOwnMd`), the slots, and the pools' adapter
+(`wp_unaryHandlerOwnNRMd`, from `wp_unaryHandlerOwnMd`, at the owning contract `grpcHandlerOwnNRMd`, hServe
+G4′ 2026-12-12, for `Compact`; `wp_unaryHandlerNRMd` from it), the slots, and the pools' adapter
 (`grpcRunNRMd_of_pools`, from `grpcRunOkMd_of_pools`). Each proof is its original's, the extra
 conjunct carried along. Lean-first (no Rocq counterpart).
 -/
@@ -73,6 +74,51 @@ theorem grpcHandlerNRMd_slot {Req Rep : ProtoMsg GF} (h : val) (S S' F : IProp G
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS', #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
   ihave ⟨HS, HF⟩ := h1 $$ HS'
   iapply Hh $$ %m %Φ %Ψe %ci %cd %r [HS HSpec]
+  · iframe; iframe #
+  inext
+  iintro %resp %err ⟨HS, Hres⟩
+  iapply HΨ
+  iframe Hres
+  iapply h2
+  iframe
+
+/-- **A service method `h` that writes its request meets the metadata-indexed `Spec` with `S` and
+returns no refusal** (persistent; I-N, the serving path's answers; hServe G4′, 2026-12-12, for
+`Compact`): `grpcHandlerOwnOkMd`, the error `errNR`. -/
+def grpcHandlerOwnNRMd {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : GrpcSpecMd Req Rep) :
+    IProp GF :=
+  iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ci : GoInterfaceOk)
+      (cd : context.ContextDesc (IProp GF)) (r : Loc),
+    {{ S ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ Req.recv r m ∗ Req.recvOwn r m ∗
+        grpcSpecAt Spec ci m Φ Ψe }}
+      (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+        S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+        handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }})
+
+instance grpcHandlerOwnNRMd_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+    (Spec : GrpcSpecMd Req Rep) : Persistent (grpcHandlerOwnNRMd h S Spec) := by
+  unfold grpcHandlerOwnNRMd; infer_instance
+
+/-- A method that does not write its request meets the owning contract (`grpcHandlerOkMd_own`'s). -/
+theorem grpcHandlerNRMd_own {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+    (Spec : GrpcSpecMd Req Rep) : grpcHandlerNRMd h S Spec ⊢ grpcHandlerOwnNRMd h S Spec := by
+  iintro #Hh
+  unfold grpcHandlerOwnNRMd
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, -, HSpec⟩ HΨ
+  iunfold grpcHandlerNRMd at Hh
+  iapply Hh $$ %m %Φ %Ψe %ci %cd %r [HS HSpec] HΨ
+  iframe; iframe #
+
+/-- `grpcHandlerNRMd_slot`'s, for `grpcHandlerOwnNRMd`. -/
+theorem grpcHandlerOwnNRMd_slot {Req Rep : ProtoMsg GF} (h : val) (S S' F : IProp GF)
+    (Spec : GrpcSpecMd Req Rep) (h1 : S' ⊢ S ∗ F) (h2 : S ∗ F ⊢ S') :
+    grpcHandlerOwnNRMd h S Spec ⊢ grpcHandlerOwnNRMd h S' Spec := by
+  iintro #Hh
+  unfold grpcHandlerOwnNRMd
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS', #Hctx, #Hrc, #Hr, Ho, HSpec⟩ HΨ
+  ihave ⟨HS, HF⟩ := h1 $$ HS'
+  iapply Hh $$ %m %Φ %Ψe %ci %cd %r [HS Ho HSpec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, Hres⟩
@@ -309,10 +355,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [grpc_sem : google_golang_org.grpc.Assumptions]
 
-/-- **A generated unary handler `h` returns no refusal** (`wp_unaryHandlerOwnMd`'s, at
-`grpcHandlerNRMd` and `srvInterceptorsNR`): `dec`'s error is none (`grpcDecOk`), an interceptor's
+/-- **A generated unary handler `h` of a method that may write its request returns no refusal**
+(`wp_unaryHandlerOwnMd`'s, at `grpcHandlerOwnNRMd` and `srvInterceptorsNR`): `dec`'s error is none (`grpcDecOk`), an interceptor's
 early error none (`srvInterceptorNR`), and the method's none (`grpcHandlerNRMd`). -/
-theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth fullMethod : GoString)
+theorem wp_unaryHandlerOwnNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth fullMethod : GoString)
     {elems : List go.InterfaceElem} [go.UnderlyingDirectedEq srvTy (go.InterfaceType elems)]
     {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V reqTy]
     [FuncUnfold h [] (unaryHandlerImpl srvTy reqTy repTy meth fullMethod)]
@@ -326,7 +372,7 @@ theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth
   go.typeSetContains srv.ty srvTy = true →
   {{ isPkgInit (PROP := IProp GF) pkg ∗
       (□ ∀ l : Loc, l ↦ (zero_val V) -∗ Req.blank l) ∗
-      grpcHandlerNRMd #(methods srv.ty meth srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
+      grpcHandlerOwnNRMd #(methods srv.ty meth srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
       srvInterceptorsNR Q ics Rs ∗
       (□ ∀ l : Loc, Req.recv l m -∗
         Q (interface.mkOk (go.GoType.PointerType reqTy) #l)) ∗
@@ -354,9 +400,9 @@ theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth
     wp_if_destruct
     · simp only [hsrv]
       wp_auto
-      iunfold grpcHandlerNRMd at Hh
+      iunfold grpcHandlerOwnNRMd at Hh
       wp_bind (App (App (Val _) (Val #(GoInterface.ok ci))) (Val #«$r0_ptr»))
-      iapply Hh $$ %m %Φ' %Ψe %ci %cd %«$r0_ptr» [HS HRs HSpec]
+      iapply Hh $$ %m %Φ' %Ψe %ci %cd %«$r0_ptr» [HS HRs HSpec Ho]
       · iframe; iframe #
       inext
       iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hse, #Hnr⟩
@@ -408,9 +454,9 @@ theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth
           wp_auto
           simp only [hsrv]
           wp_auto
-          iunfold grpcHandlerNRMd at Hh
+          iunfold grpcHandlerOwnNRMd at Hh
           wp_bind (App (App (Val _) (Val #(GoInterface.ok ci))) (Val _))
-          iapply Hh $$ %m %Φ' %Ψe %ci %cd %_ [HS HRs HSpec]
+          iapply Hh $$ %m %Φ' %Ψe %ci %cd %_ [HS HRs HSpec Ho]
           · iframe; iframe #
           inext
           iintro %resp %err' ⟨⟨HS, HRs⟩, Hres, Herrd, #Hse, #Hnr⟩
@@ -457,6 +503,40 @@ theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth
       isplitl
       · iapply handlerErrOut_not $$ Hnh
       iright; iexact Hnr0
+
+/-- **A generated unary handler `h` returns no refusal** (`wp_unaryHandlerOwnNRMd`'s, for a method
+that does not write its request, `grpcHandlerNRMd_own`). -/
+theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth fullMethod : GoString)
+    {elems : List go.InterfaceElem} [go.UnderlyingDirectedEq srvTy (go.InterfaceType elems)]
+    {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V reqTy]
+    [FuncUnfold h [] (unaryHandlerImpl srvTy reqTy repTy meth fullMethod)]
+    {pkg : GoString} [IsPkgInit (IProp GF) pkg]
+    (hfm : utf8Valid fullMethod) :
+  ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
+    (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
+    (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
+    (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
+  Req.ty = reqTy → Rep.ty = repTy →
+  go.typeSetContains srv.ty srvTy = true →
+  {{ isPkgInit (PROP := IProp GF) pkg ∗
+      (□ ∀ l : Loc, l ↦ (zero_val V) -∗ Req.blank l) ∗
+      grpcHandlerNRMd #(methods srv.ty meth srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
+      srvInterceptorsNR Q ics Rs ∗
+      (□ ∀ l : Loc, Req.recv l m -∗
+        Q (interface.mkOk (go.GoType.PointerType reqTy) #l)) ∗
+      S ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
+      grpcSrvChainAll ics ui ∗ grpcSpecAt Spec ci m Φ Ψe }}
+    (methodHandlerCall (@! h) #(GoInterface.ok srv) #(GoInterface.ok ci) dec ui)
+  {{ (resp err : GoInterface), RET (PairV #resp #err); S ∗ ([∗list] R ∈ Rs, R) ∗
+      (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
+        ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
+      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }} := by
+  intro Req Rep Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv
+  iintro %Φ ⟨#Pk, #Hb, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΦ
+  ihave #Hh' := grpcHandlerNRMd_own _ iprop(S ∗ [∗list] R ∈ Rs, R) Spec $$ Hh
+  iapply (wp_unaryHandlerOwnNRMd (V := V) (pkg := pkg) h srvTy reqTy repTy meth fullMethod hfm Req Rep
+    Spec srv S ics Rs Q m Φ' Ψe ci cd dec ui hReq hRep hsrv) $$ [HS HRs HSpec] HΦ
+  iframe; iframe #
 
 end proof
 

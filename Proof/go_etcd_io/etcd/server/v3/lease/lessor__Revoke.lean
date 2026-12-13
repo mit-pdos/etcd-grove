@@ -385,7 +385,7 @@ theorem lease.lessor.Revoke.wp_proof
       -- `le.b.BatchTx()`: the backend's batch transaction (`mvccBackend_isBackend.law`)
       ihave ⟨#HisB, Hbk⟩ := (persistent_entails_right (hisB γ q B P)) $$ Hbk
       (try wp_auto)
-      wp_apply (hBT B.γB B.P (mvccW B.gx) P B.be) $$ [$HisB] as %t #Hfld
+      wp_apply (hBT B.γB B.P (mvccW B.gx) P (fun _ => iprop(True)) B.be) $$ [$HisB] as %t #Hfld
       (try wp_auto)
       -- `schema.UnsafeDeleteLease(tx, &leasepb.Lease{ID: l.ID})`: the record's delete inside the
       -- write transaction (`mvccTxn_leaseDelete.law`), which leaves it able only to end

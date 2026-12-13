@@ -90,6 +90,23 @@ theorem readOff_permWhy (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : a
     icases Hpr with ⟨⟨%i, %sf, #Hsf, %hsf⟩, -⟩
     iapply readOff_authStateAt s E γr γa i sf hγa hsf.2 $$ Hr Hsf
 
+/-- **The admin guard's reasons are impossible at an auth-off member** (hServe G4′, 2026-12-12): the
+request side's need an enabled verdict, `auth.adminRefusalFrom` an enabled auth state. -/
+theorem readOff_adminWhy (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (n : Nat)
+    (tok : Option GoString) (err : GoInterface) :
+    isServerReadM (GF := GF) false s E γr ⊢ adminWhy s E.authMode n tok err ={⊤}=∗ False := by
+  iintro #Hr #Hw
+  ihave %hon := isServerReadM_authOn false s E γr $$ Hr
+  obtain ⟨γa, hγa⟩ := hon
+  ihave #Hw' : adminWhy s (.on γa) n tok err $$ [Hw]
+  · rw [← hγa]; iexact Hw
+  iunfold adminWhy at Hw'
+  icases Hw' with (#Hq | ⟨%info, -, #Har⟩)
+  · iapply readOff_reqSideWhy s E γr γa n tok err hγa $$ Hr Hq
+  · iunfold auth.adminRefusalFrom at Har
+    icases Har with ⟨⟨%i, %sf, #Hsf, %hsf⟩, -⟩
+    iapply readOff_authStateAt s E γr γa i sf hγa hsf.2 $$ Hr Hsf
+
 /-- The old-revision reason needs an enabled verdict or the TLS fallback. -/
 theorem readOff_oldRevWhy (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)
     (n : Nat) (tok : Option GoString) (err : GoInterface) (hγa : E.authMode = .on γa) :

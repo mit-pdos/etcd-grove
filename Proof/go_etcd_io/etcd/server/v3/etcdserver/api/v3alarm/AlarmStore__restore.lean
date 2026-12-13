@@ -65,8 +65,9 @@ theorem v3alarm.AlarmStore.restore.wp_proof
   icases Hpl with ⟨#Hrp, Hpo⟩
   wp_auto
   -- `a.be.CreateAlarmBucket()`: the bucket present, the part idle
-  wp_apply (hCAB abl γB P W Pk be qo S r hS hRB hhas) $$ [$Hspkg $Hbb $HB $Ho $Hwb1 $Hrb]
+  wp_apply (hCAB abl γB P W Pk be qo S r (fun _ => iprop(True)) hS hRB hhas) $$ [$Hspkg $Hbb $HB $Ho $Hwb1 $Hrb]
     as ⟨Ho, Hrb⟩
+  · iapply backend.rbUpdS_true
   rw [Hr]
   -- the alarm bucket's idle part apart from the rest
   have hsplit : ∀ n, S n ↔ (n = go!"alarm" ∨ (S n ∧ n ≠ go!"alarm")) := by
@@ -77,7 +78,7 @@ theorem v3alarm.AlarmStore.restore.wp_proof
   icases (backend.rbOwnIn_split γB (· = go!"alarm") (fun n => S n ∧ n ≠ go!"alarm") _
     (fun n h1 h2 => h2.2 h1)).1 $$ Hrb with ⟨HrbA, HrbR⟩
   -- `a.be.GetAllAlarms()`: a record per pair of `Sb`, no error
-  wp_apply (hGAA abl γB P W Pk be qo (r.insert go!"alarm" (alarmBk Sb)) Sb hRB hhas
+  wp_apply (hGAA abl γB P W Pk (fun _ => iprop(True)) be qo (r.insert go!"alarm" (alarmBk Sb)) Sb hRB hhas
       (by rw [GMap.lookup_insert]; rfl) hSb) $$ [$Hspkg $Hbb $HB $Ho $Hrp $Htk $HrbA $Hct]
     as %ms %err ⟨%Herr, ⟨%ps, %ds, Hms, Hps, %Hds⟩, Ho, Htk, HrbA, Hct⟩
   subst Herr
@@ -148,7 +149,7 @@ theorem v3alarm.AlarmStore.restore.wp_proof
     (try wp_auto)
     wp_apply (hFC (go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.mk lg
         (interface.mkOk
-          (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be)) γB P W Pk be qo rfl) $$ [$Hspkg $HB $Ho $Hwb2] as Ho
+          (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be)) γB P W Pk (fun _ => iprop(True)) be qo rfl) $$ [$Hspkg $HB $Ho $Hwb2] as Ho
     (try wp_auto)
     ihave Hrb := (backend.rbOwnIn_split γB (· = go!"alarm") (fun n => S n ∧ n ≠ go!"alarm") _
       (fun n h1 h2 => h2.2 h1)).2 $$ [$HrbA $HrbR]

@@ -136,7 +136,9 @@ theorem real_snap
   · iapply real_backendOk hRTs hRLs hRUs hGUt hGRt hEnt hRevt hGAt γ d s0 q0 abl lg $$ [$Hp2 $Hinv $Habl $Hbe]
   iframe Hcur HT
   isplitr
-  · iunfold authWAtHook at Hwh
+  · -- (D67 step 3b) boundary: the hook's contract lends `d`'s read; `authSchemaSrv` takes it at the default
+    iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL d.γB d.P d.be))
+    iunfold authWAtHook at Hwh
     iapply Hwh $$ %abl %lg %W %Pk %f Habl Hb Hpl %Hf
   iframe Hwh
   isplitr
@@ -244,6 +246,7 @@ theorem real_srv
   · iapply real_bkLend γ d s0 q0 $$ [$Hinv $Hvi]
   isplitr
   · iintro !>
+    ihave #Hcr := crRight_true (GF := GF)
     iapply real_createAuthBuckets hCABs hBT hLO hCB hUL hID hName hSafe hRB γ d s0 q0 W Pk hT abl lg
     iframe #
   iframe HT Hhk

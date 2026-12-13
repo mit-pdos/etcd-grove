@@ -62,3 +62,31 @@ change of the semantics' claim, with its own pass of the experiments below.
 `fs-v2-f3/ordered.sh` (C's `mkfs` and mount, its own crash method: the image copied 3 s after the
 change, periodic writeback off, `commit=1`) gave the unordered append into the end's block: size
 2 reading `00 00`, and with `STALE=1` size 2 reading the stale `07` (`fs-v2.md`, F3).
+
+## The #92 os-model change on C (2026-12-13)
+
+The kernel claims of the os-model change of #92 (`osmodel-v5/2026-12-12`, merged into
+`osmodel-int/2026-12-12` at `34b510d1575`), first measured off C, run on C: Linux 7.0.0-1014-aws
+(Ubuntu's AWS build, x86-64), go1.27.3, `c_mkfs` on a 1 GiB loop image and `c_mount` with no
+options, `check.sh` passing (exit 0) on both images. The tests are `examples/osfs/semantics`'s,
+with `SEMANTICS_C_DIR` the mount (what `run-models-on-c.sh` does; run by hand to keep the image in
+the job's directory). Raw output: `out/osmodel-v5-c-run-2026-12-13-image1-targeted.txt` (the
+targeted tests) and `out/osmodel-v5-c-run-2026-12-13-image2-full.txt` (the whole package, `-v`).
+
+| claim | tests | on C |
+|---|---|---|
+| NamesFit: no name of more than 255 bytes in a tree of C (`env_names_fit_at_first_start.go`) | `TestNamesFitAtFirstStart` | PASS (both images) |
+| RemoveAll's chunks: `Readdirnames(1024)` returns exactly 1024 names while 1024 are left, so a fresh fd's first read of a non-empty directory is not empty and a short chunk is the end; another pass only after a full chunk (`model_os_removeall.go`) | `TestReaddirChunksFreshFd` (added for this run), `TestRemoveAllChunkSizes`, `TestAtRemoveAllChunks`, `TestAtRemoveAllModel`, `TestPathTooLongRemoveAll` | PASS (image 2; image 1 all but `TestAtRemoveAllChunks`, below) |
+| unlinkat/openat of an absent name (never read, or read then removed): `ENOENT`, nothing changed (the model: some errno, nothing changed) | `TestReaddirChunksFreshFd`, `TestRemoveAbsentOrDir` | PASS (both images) |
+| `WriteEmpty`: a zero-byte `write(2)` is `(0, nil)` on a writable fd, `EBADF` on a read-only one, nothing changed (`model_os_writefile.go`) | `TestEmptyWrite` | PASS (both images) |
+
+The whole package on image 2: every test passed but those that need root (`TestNoIoErrPerm*`,
+`TestNoIoErrProtected*`, `TestPermOwner*`: skipped, not run as root; none is about this change).
+
+`TestAtRemoveAllChunks` failed on image 1 (40 of 40 trials: `x` created after the last read,
+`RemoveAll` failing with `ENOTEMPTY`, an outcome the model allows) because it requires one run
+where `x` is removed before an old name, which needs `f0` in the first chunk, and `f0`'s place in
+a directory's read order is fixed by the image's directory hash seed (ext4's htree order,
+`half_md4` seeded by the superblock's hash seed, chosen at random by `mkfs`): on image 1 `f0` was
+at 1926 of 2000, so in the last chunk in every trial. Image 2 (`f0` at 802) gave the run in 40 of
+40 trials. No outcome seen on either image is outside the model.

@@ -12,6 +12,7 @@ Defs tier: every callee spec is a hypothesis. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUCreate
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUHard
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
 
 @[expose] public section
@@ -60,6 +61,19 @@ theorem walU_unsaved_spec
   obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtx L1 := ⟨L, by cases L; subst hL; rfl⟩
   intro γw
   exact walU_unsaved (hG := ⟨G, atCtx L1⟩) (hUn L1) ℓ cfg.DedicatedWALDir' hdir cfg.Logger' γw
+
+/-- (G1, ledger W45 Addendum 9) `IsDirWriteable` at a torn first `Save`, at the skeleton's statement
+(`walU_dirWHard`). `backendHard` (the data side's) and `openHard` are open laws (`BornOps.bh`, `BornOps.oh`). -/
+theorem walU_dirWHard_spec
+    (hW : ∀ (L0 : GooseLocalGS GF), letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L0⟩;
+      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF))
+    (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdir : cfg.DedicatedWALDir' = ℓ.dir) :
+    walU.dirWHard.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
+  obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtx L1 := ⟨L, by cases L; subst hL; rfl⟩
+  intro γw bkl
+  exact walU_dirWHard (hG := ⟨G, atCtx L1⟩) (hW L1) ℓ cfg.DedicatedWALDir' hdir γw bkl
 
 /-- C4 at the skeleton's statement. -/
 theorem walU_discard_spec

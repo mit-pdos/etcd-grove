@@ -12,6 +12,7 @@ takes `auBegin`/`auEnd` and `csContractA`; the server's store invariant and buil
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
 
 @[expose] public section
@@ -85,9 +86,12 @@ def auRestore (γ : MvccName) (σ' : MvccState) (Q : MvccState → IProp GF) : I
       @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ' ∗ ⧖ (mvcc.logCh σ'.log), COMM Q σ }>)
 
 /-- **The critical-section contract** over the API's `hookRun` (one definition: txn's `csA` is it;
-the cross-review's §8: to live beside `hookRun` in the API). -/
-def csContractA (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
-  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗ (Q ={⊤}=∗ P ∗ Post))
+the cross-review's §8: to live beside `hookRun` in the API). (I-L; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623)
+The hook's run lent `BL`, the storage's batch-lock read: the real `rtHeldBL` on every server path, the default `True`
+only where the hook does not read. -/
+def csContractA (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q BL ∗ (Q ={⊤}=∗ P ∗ Post))
 
 end defs
 
@@ -189,6 +193,16 @@ theorem auEnd_wand (γ : MvccName) (σ₀ : MvccState) (pend : List mvcc.Change)
       imod Hco $$ Hy with HY
       imodintro
       iapply Hw $$ HY
+
+omit package_sem in
+/-- (D67 step 3b) **A critical-section contract at the default lends any read** (`hookRun_lend`): the boundary of
+a caller not yet ported to the real read. -/
+theorem csContractA_lend (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    csContractA P f Pre Q Post ⊢ csContractA P f Pre Q Post BL := by
+  unfold csContractA
+  iintro ⟨Hpre, Hrun, Hcl⟩
+  ihave Hrun := mvcc.api.hookRun_lend P f Pre Q BL $$ Hrun
+  iframe
 
 end lemmas
 

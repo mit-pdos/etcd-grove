@@ -83,7 +83,7 @@ theorem walFilesRH_snapTH (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs :
       rw [walNewestPair_none, hcut] at hs
       simp [walValidSnaps] at hs
     | some s =>
-      obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+      obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := hfc
       have hb := walFilesFacts_base_cut0 (s := s) ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs.symm⟩ hcut
       have hs' : s = basePair σ := by
         unfold basePair; rw [hb]
@@ -162,7 +162,7 @@ theorem wal.ValidSnapshotEntries.specFilesAt_H
     iexists ps, walValidSnaps (d.H.map WalOpG.toM) d.cut
     iframe Hsl Hs
     obtain ⟨hfc, hcut, hpur⟩ := hf
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := hfc
     cases hsn : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with
     | none =>
       exfalso
@@ -725,7 +725,7 @@ theorem wal.Unsaved.wp_blankRH
   · ipureintro; exact hbe
   icases Hd12 with (%hno | #Ht | #Hw | %hfs)
   · exfalso
-    exact hno ⟨hbe, d, ho, hH, hf.2.1, hf.2.2⟩
+    exact hno ⟨hbe, d, ho, by rw [hH]; rfl, hf.2.1, hf.2.2⟩
   · iright; ileft
     iunfold walFilesTorn
     iexists i, d

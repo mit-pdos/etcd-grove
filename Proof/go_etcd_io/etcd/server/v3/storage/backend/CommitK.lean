@@ -3,7 +3,7 @@
 invariant `cmtInvKc` (`InvBackend.lean`, "The crash mode"), whose committed half is bbolt's crash record
 `dbCrashKeep` (C-I1). The record lends its half at its version (`dbCrashKeep_take`), bbolt's `Tx.Commit` gives the
 data back at the next version, and the record takes it back (`dbCrashKeep_putStep`; `_putSame` on an abort), the
-client payload `KB` moved by its step law (`kbStepI`, with the certificate of the new data, K-15; T10's `kbStep.law` without the batch lock's view, which a payload
+client payload `KB` moved by its one-update commit law (`kbCmtLaw`, lead 12, #92; until then `kbStepI` with the certificate of the new data, K-15; T10's `kbStep.law` without the batch lock's view, which a payload
 reading the committed data will add). `batchTx__commit.lean`'s plain commit point, `kvGlue_Tx__Commit_kv`'s
 ordinary case, is the model. Lean-first (no Rocq counterpart).
 -/
@@ -40,12 +40,14 @@ the record at `S` (its fallback `D` unless the commit kept the data), every regi
 counter up by one (as `kvGlue_Tx__Commit_kv`'s ordinary case). -/
 theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
+    (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (D S : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F S n)
     (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
-        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ∗ certK γ P W Pk F D S IC ⊢
+    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ∗ certKR γ P W Pkh Pr F S Hk ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltSynced γ.db ν ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
            COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗
@@ -53,17 +55,20 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   iintro ⟨#Hinv, #Hfk, Hs, Hopn, Hi, #Hlb, Hcert⟩ Hnc
   iauintro
   unfold atomic_acc
-  iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨#Hstep, -, #Hlaw, -, -, -, -, #Hinv⟩
+  iunfold cmtInvKcH at Hinv
+  icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, #Hlaw, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
     exact absurd Hcb.2 (by decide)
   haveI := hKBt Dl Dc
+  haveI := htLast Dc
   icases HK with >HK
   ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
   icases Hk with ⟨%ν, Hh, Hhole⟩
@@ -90,13 +95,13 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iintro Hw
     imod Hcl with -
     icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
-    imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
+    imod Hclose $$ [Hh Hhole HK Hlast Hregs Hct] with -
     · inext
       ileft
-      iunfold cmtBodyK
+      iunfold cmtBodyLast
       ileft
       iexists D, Dl
-      iframe HK Hregs Hct
+      iframe HK Hlast Hregs Hct
       iframe #
       iapply dbCrashKeep_putSame γ.db i0 Dl D ν'
       iframe Hhole
@@ -112,18 +117,15 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iintro ⟨-, -, Hw⟩
     imod Hcl with -
     imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
-    imod certK_get γ P W Pk F KB Dl D S IC $$ [$Hlaw $Hcert $HK $Hi] with ⟨HK, Hi, #Hic⟩
+    imod certKR_step_last γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $HK $Hlast $Hi] with ⟨HK, Hlast, Hi⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
-    iunfold kbStepI at Hstep
-    icases Hstep with #Hstep
-    imod Hstep $$ %Dl %D %S HK Hic with HK
-    imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
+    imod Hclose $$ [Hh Hhole HK Hlast Hregs Hct] with -
     · inext
       ileft
-      iunfold cmtBodyK
+      iunfold cmtBodyLast
       ileft
       iexists S, (if S = D then Dl else D)
-      iframe HK Hregs Hct
+      iframe HK Hlast Hregs Hct
       iframe #
       iapply dbCrashKeep_putStep γ.db i0 Dl D S ν'
       iframe Hhole
@@ -141,20 +143,24 @@ registration there, the counter up by one, the record untouched. The batch lock'
 record's. -/
 theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
+    (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
     (γt : GName) (C : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F C n) :
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ bbolt.boltState γ.db (1 : Qp).half C ∗
+    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bbolt.boltState γ.db (1 : Qp).half C ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ⊢
       |NC={⊤}=> bbolt.boltState γ.db (1 : Qp).half C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
         F ∗ cntLb γ (n + 1) := by
   iintro ⟨#Hinv, Hs, Hopn, Hi, #Hlb⟩ Hnc
-  iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+  iunfold cmtInvKcH at Hinv
+  icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
@@ -173,13 +179,13 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     rw [Iris.Std.LawfulSet.mem_diff] at hx ⊢
     exact ⟨CoPset.mem_full, hx.2⟩
   imod ((hA C).trans (fupd_mask_mono hsub)) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
-  imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
+  imod Hclose $$ [Hh Hhole HK Hlast Hregs Hct] with -
   · inext
     ileft
-    iunfold cmtBodyK
+    iunfold cmtBodyLast
     ileft
     iexists C, Dl
-    iframe HK Hregs Hct
+    iframe HK Hlast Hregs Hct
     iframe #
     iapply dbCrashKeep_putSame γ.db i0 Dl C ν'
     iframe Hhole
@@ -199,25 +205,30 @@ state agrees with the record's half), falls back to its own data (`boltCrashHole
 rules out the stopped side. -/
 theorem cmtK_sync [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
+    (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (tx : Loc) (D S : Data) (G : GoString → Nat) :
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
         txLive tx γ.db 1 (wView D S G) ⊢
       |NC={⊤}=> dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ txLive tx γ.db 1 (wView D S G) ∗
         □ Out D := by
   iintro ⟨#Hinv, Hopn, Htx⟩ Hnc
-  iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, #Hsync, -, -, -, -, -, #Hinv⟩
+  iunfold cmtInvKcH at Hinv
+  icases Hinv with ⟨-, #Hsync, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
   iinv Hinv with Hb Hclose
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
     exact absurd Hcb.2 (by decide)
   haveI := hKBt Dl Dc
+  haveI := htLast Dc
   icases HK with >HK
   ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
   icases Hk with ⟨%ν, Hh, Hhole⟩
@@ -236,13 +247,13 @@ theorem cmtK_sync [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt
   iunfold kbSyncI at Hsync
   icases Hsync with #Hsync
   imod Hsync $$ %Dl %D HK with ⟨HK, #Hout⟩
-  imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
+  imod Hclose $$ [Hh Hhole HK Hlast Hregs Hct] with -
   · inext
     ileft
-    iunfold cmtBodyK
+    iunfold cmtBodyLast
     ileft
     iexists D, D
-    iframe HK Hregs Hct
+    iframe HK Hlast Hregs Hct
     iframe #
     iapply dbCrashKeep_putSame γ.db i0 D D ν
     iframe Hhole
@@ -261,29 +272,34 @@ The batch lock's half at `S` is given back, with half the record's token (`recTo
 stays beside the record). -/
 theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
+    (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
     (gic gout : GName) (γt : GName) (D S : Data)
     (F : IProp GF) (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
-    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
-        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ∗ F ∗ certK γ P W Pk F D S IC ⊢
+    cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ∗ F ∗ certKR γ P W Pkh Pr F S Hk ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltSynced γ.db ν ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
            COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ ∗ F }> := by
   iintro ⟨#Hinv, Hs, Hopn, Hsp, HF, Hcert⟩ Hnc
   iauintro
   unfold atomic_acc
-  iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨#Hstep, -, #Hlaw, -, -, -, -, #Hinv⟩
+  iunfold cmtInvKcH at Hinv
+  icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+  iunfold cmtInvLastR at HlastInv
+  icases HlastInv with ⟨%Last, %htLast, #Hlaw, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
+  iunfold cmtBodyLast at Hb
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
     exact absurd Hcb.2 (by decide)
   haveI := hKBt Dl Dc
+  haveI := htLast Dc
   icases HK with >HK
   ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
   icases Hk with ⟨%ν, Hh, Hhole⟩
@@ -310,13 +326,13 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     iintro Hw
     imod Hcl with -
     icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
-    imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
+    imod Hclose $$ [Hh Hhole HK Hlast Hregs Hct] with -
     · inext
       ileft
-      iunfold cmtBodyK
+      iunfold cmtBodyLast
       ileft
       iexists D, Dl
-      iframe HK Hregs Hct
+      iframe HK Hlast Hregs Hct
       iframe #
       iapply dbCrashKeep_putSame γ.db i0 Dl D ν'
       iframe Hhole
@@ -331,16 +347,13 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     iintro ⟨-, -, Hw⟩
     imod Hcl with -
     imod opn_stop_cmt γ $$ [$Hopn $Hsp] with #Hbs
-    imod certK_get γ P W Pk F KB Dl D S IC $$ [$Hlaw $Hcert $HK $HF] with ⟨HK, HF, #Hic⟩
+    imod certKR_step_last γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $HK $Hlast $HF] with ⟨HK, -, HF⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
-    iunfold kbStepI at Hstep
-    icases Hstep with #Hstep
-    imod Hstep $$ %Dl %D %S HK Hic with HK
     icases recTokF_halves γ $$ Hct with ⟨Hct, Hct2⟩
     imod Hclose $$ [Hh Hhole HK Hct2] with -
     · inext
       ileft
-      iunfold cmtBodyK
+      iunfold cmtBodyLast
       iright
       iframe Hbs
       ileft

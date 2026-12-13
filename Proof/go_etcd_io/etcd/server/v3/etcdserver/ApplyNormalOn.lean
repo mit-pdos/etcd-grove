@@ -408,10 +408,10 @@ theorem appliedMono_of_invM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 open Iris.ProofMode in
 /-- **An admin entry leaves the rest buckets** (`restAfter_other`: it sets no cluster field). -/
-theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.adminKindOk rq) :
-    srvRestB E γr A ⊢ srvRestB E γr (A ++ [m]) := by
+    srvRestB E γr k0 A ⊢ srvRestB E γr k0 (A ++ [m]) := by
   obtain ⟨h1, h2⟩ := adminKindOk_noCluster rq hk
   have hg : apply.dispatchKind rq ≠ .leaseGrant := fun h => by
     unfold apply.adminKindOk at hk; rw [h] at hk; exact hk
@@ -507,8 +507,9 @@ theorem reqWaitRM_none (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
 
 /-- The member's registry, from the server's view in the mode (`isServer_waitIs`'s). -/
 theorem isServerM_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
@@ -536,7 +537,7 @@ theorem srvAuthApplyResB_open (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthName
       srvAuthStoreAddr s ↦□ auth.authIface stl ∗ roLendsAuthBe E.RO stl bel ∗
       authWBackendAt bel (.on γa) Pk E.f (auth.authWTok T) Wb ∗
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
-        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD ∗
+        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD E.adminGate ∗
       auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝ ∗
       auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
       (∀ (hs' : List auth.AuthState) (st' : auth.AuthState), auth.authOwnFu γa hs' -∗
@@ -546,8 +547,8 @@ theorem srvAuthApplyResB_open (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthName
   iunfold srvAuthApplyResB at HR
   icases HR with ⟨%stl, %d, %Pk, %HtP, #Hf, HB, #Hlens, #Hro⟩
   obtain ⟨hkb, HPk⟩ := HtP
-  have hB : ∀ st', authApplyResB (GF := GF) E.authMode stl st' d Pk E.f E.RD =
-      authApplyResB (GF := GF) (.on γa) stl st' d Pk E.f E.RD := by intro; rw [hM]
+  have hB : ∀ st', authApplyResB (GF := GF) E.authMode stl st' d Pk E.f E.RD E.adminGate =
+      authApplyResB (GF := GF) (.on γa) stl st' d Pk E.f E.RD E.adminGate := by intro; rw [hM]
   irevert HB
   rw [hB]
   unfold authApplyResB
@@ -594,8 +595,8 @@ theorem srvAuthApplyResB_publish (s : Loc) (ua : GoInterface) (E : apply.AEnv GF
   subst Hst'
   ihave #HPub' : authPublishM (GF := GF) (.on γa) stl $$ []
   · rw [← hM]; iexact HPub
-  have hB : ∀ st', authApplyResB (GF := GF) E.authMode stl st' d Pk E.f E.RD =
-      authApplyResB (GF := GF) (.on γa) stl st' d Pk E.f E.RD := by intro; rw [hM]
+  have hB : ∀ st', authApplyResB (GF := GF) E.authMode stl st' d Pk E.f E.RD E.adminGate =
+      authApplyResB (GF := GF) (.on γa) stl st' d Pk E.f E.RD E.adminGate := by intro; rw [hM]
   irevert HB
   rw [hB]
   unfold authApplyResB
@@ -689,14 +690,14 @@ theorem srv_uberAuthStepsL_at
     (hApplyL : apply.authApplierV3.Apply.specL (GF := GF) (hG := hG))
     (hApply : apply.applierV3backend.Apply.spec (GF := GF) (hG := hG))
     (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) (γa : auth.AuthNames) (stl bel : Loc)
-    (T : auth.AuthBkNames) (Pk Wb : IProp GF) (hM : E.authMode = .on γa) (hPk : E.Pk = fun _ => Pk) :
+    (T : auth.AuthBkNames) (Pk Wb : IProp GF) (hM : E.authMode = .on γa) (hPk : E.Pk = fun _ => Pk) {G : Prop} :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       srvUberBase s ua E Ch ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗ □ (apply.bkWTFor E -∗ Wb) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
-        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD ⊢
+        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD G ⊢
       apply.uberAuthStepsL ua E Ch (adminWC stl bel γa Pk E.f T Wb)
         (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-        (auth.latestResC stl (.on γa) T) := by
+        (auth.latestResC stl (.on γa) T) G := by
   iintro ⟨#Hpkg, #Hb, #Hf, #Hc, #Hsteps⟩
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, -, %stl', %Hau, -, #HL, -⟩
@@ -709,7 +710,7 @@ theorem srv_uberAuthStepsL_at
         (auth.latestResC stl (.on γa) γc)) := by
     rw [hM]; rfl
   iapply (apply.uberAuthStepsL_of_base hUA hRA hUGR hRGP hAE hAD hUD hUC hURR hRD hRRP hAu hApplyL hApply ua E (auth.authIface stl)
-    le (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb) (auth.latestResC stl (.on γa) T))
+    le (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb) (auth.latestResC stl (.on γa) T) (G := G))
   iframe Hpkg Hub
   isplitr
   · ihave #HLc : iprop(□ ∀ γc : auth.AuthBkNames, apply.isAuthStoreL (auth.authIface stl) E.RD

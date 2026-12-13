@@ -14,6 +14,9 @@ verify_Verify: verify_IsVerificationEnabled
 # schema's consistent-index reads and writes (server/storage/schema/cindex.go), see InvCindex.lean.
 schema_UnsafeReadConsistentIndex: binary_bigEndian__Uint64
 schema_ReadConsistentIndex: schema_UnsafeReadConsistentIndex
+# (walcu C12, 2026-12-11) the raft-term key's read (robust-4b's M5 bootfix specs over MetaReadR's `metaReadTxR`)
+schema_UnsafeReadConsistentIndexRaftTerm: binary_bigEndian__Uint64
+schema_ReadConsistentIndexRaftTerm: schema_UnsafeReadConsistentIndexRaftTerm
 schema_unsafeUpdateConsistentIndex: binary_bigEndian__PutUint64 verify_Verify schema_UnsafeReadConsistentIndex
 schema_UnsafeUpdateConsistentIndex: schema_unsafeUpdateConsistentIndex
 schema_UnsafeUpdateConsistentIndexForce: schema_unsafeUpdateConsistentIndex
@@ -90,7 +93,9 @@ ConfState__JSONModelMarshalPtr: raftpb_jencA_ConfState =_root_.Perennial.models_
 json_MarshalConfStatePtr: =_root_.Perennial.encoding.json.Marshal.wp ConfState__JSONModelMarshalPtr
 schema_MustUnsafeSaveConfStateToBackend: json_MarshalConfStatePtr
 storage_NewBackendHooks:
+storage_NewBackendHooks+G:
 storage_BackendHooks__OnPreCommitUnsafe: schema_MustUnsafeSaveConfStateToBackend batchTxBuffered__UnsafePut schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+storage_BackendHooks__OnPreCommitUnsafe+G: schema_MustUnsafeSaveConfStateToBackend batchTxBuffered__UnsafePut schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 # (D43 M5b′, 2026-10-26) `applyConfChange`'s `SetConfState`, with its body
 storage_BackendHooks__SetConfState: proto_CloneConfState
 batchTxBuffered__UnsafePut: @
@@ -229,6 +234,7 @@ pbutil_MustUnmarshalMessage: proto_UnmarshalConfChange proto_UnmarshalIRR
 # (#37 IRR step 2a-ii, 2026-12-05) the `InternalRaftRequest` case, over the instance's linked decoder
 proto_UnmarshalIRR: proto_modelOfTyped =InternalRaftRequest.wp_PbModelUnmarshalDec
 proto_modelOfTyped: @
+# (2026-12-12, ledger 4d3ef33b1ec) `applyConfChange` also calls `AddPeer` of a new peer (the boot batch's replay at a restart inside it)
 # (D43 M5e, 2026-10-26) `applyConfChange`, with its body (it was the trust boundary until
 # then); the membership backend's three writers and reader are the trust boundary (their
 # contracts over the rest model, storage/schema/membershipBackend__*.lean).
@@ -245,7 +251,7 @@ snapshotmeta_ReadMembers: readTx__UnsafeForEach snapshotmeta_MustParseMemberID j
 schema_UnsafeReadMembers: snapshotmeta_ReadMembers schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 schema_membershipBackend__readMembersFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeForEach schema_UnsafeReadMembers schema_mustParseMemberIDFromBytes schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 schema_membershipBackend__MustReadMembersFromBackend: schema_membershipBackend__readMembersFromBackend
-EtcdServer__applyConfChange: EtcdServer__Logger EtcdServer__MemberID RaftCluster__ValidateConfigurationChange RaftCluster__AddMember RaftCluster__PromoteMember RaftCluster__RemoveMember schema_membershipBackend__MustSaveMemberToBackend schema_membershipBackend__MustDeleteMemberFromBackend schema_membershipBackend__MustReadMembersFromBackend storage_BackendHooks__SetConfState consistentIndex__ConsistentApplyingIndex rafthttp_Transport__RemovePeer raftpb_ConfChange__GetType raftpb_ConfChange__GetNodeId json_Unmarshal zap_Logger__Error zap_Bool zap_Error
+EtcdServer__applyConfChange: EtcdServer__Logger EtcdServer__MemberID RaftCluster__ValidateConfigurationChange RaftCluster__AddMember RaftCluster__PromoteMember RaftCluster__RemoveMember schema_membershipBackend__MustSaveMemberToBackend schema_membershipBackend__MustDeleteMemberFromBackend schema_membershipBackend__MustReadMembersFromBackend storage_BackendHooks__SetConfState consistentIndex__ConsistentApplyingIndex rafthttp_Transport__RemovePeer rafthttp_Transport__AddPeer raftpb_ConfChange__GetType raftpb_ConfChange__GetNodeId json_Unmarshal zap_Logger__Error zap_Bool zap_Error
 # The apply thread's small callees, with bodies (proved): the server's leader test and
 # logger (server.go), the notifier (pkg/notify), the election timeout (server/config), the
 # alarm store's Get (api/v3alarm).
@@ -334,6 +340,8 @@ SnapshotMetadata__GetIndex: @
 # (bootstrap restart S4-A, 2026-12-02) at the metadata's wire content (`smOptCC`), for `OpenSnapshotBackend`'s
 # and `RecoverSnapshotBackend`'s metadata, whose conf state may carry unknown fields
 SnapshotMetadata__GetIndex+CC:
+# (walcu C12, 2026-12-12) at the snapshot's wire content (`ownSnapCC`), for `catchUpWithBackend`'s record snapshot
+Snapshot__GetMetadata+CC:
 isHardStateEqual: @
 IsEmptyHardState: @
 IsEmptySnap: @
@@ -359,7 +367,7 @@ raftNode__apply:
 raftNode__onStop:
 raftNode__stop:
 raftNode__processMessages: raftpb_Message__GetTo Message__GetType zap_String zap_Duration zap_Logger__Warn
-raftNode__start: raftNode__tick raftNode__processMessages updateCommittedIndex raftNode__onStop IsEmptySnap IsEmptyHardState HardState__GetCommit HardState__GetTerm Entry__GetType proto_CloneSnapshot zap_Error zap_Logger__Fatal zap_Duration zap_Logger__Warn MemoryStorage__ApplySnapshot =srvApi_wp_MemAppend SnapshotMetadata__GetIndex zap_Uint64 zap_Logger__Info Entry__GetIndex Entry__GetTerm replayTerms__after
+raftNode__start: raftNode__tick raftNode__processMessages updateCommittedIndex raftNode__onStop IsEmptySnap IsEmptyHardState HardState__GetCommit HardState__GetTerm Entry__GetType proto_CloneSnapshot zap_Error zap_Logger__Fatal zap_Duration zap_Logger__Warn MemoryStorage__ApplySnapshot =srvApi_wp_MemAppend SnapshotMetadata__GetIndex zap_Uint64 zap_Logger__Info Entry__GetIndex Entry__GetTerm replayTerms__after =srvMemIds_cfg_law_holds
 # raft.Node's ReadIndex, promoted (the request path's unit 4b): the read loop's raftInterface.
 raftNode__ReadIndex:
 #
@@ -653,7 +661,7 @@ backend_VerifyBackendConsistency: verify_Verify
 # rewired), no longer the trust boundary
 MemoryStorage__CreateSnapshot: @
 verifyConsistentIndexIsLatest: verify_Verify SnapshotMetadata__GetIndex
-EtcdServer__snapshot: EtcdServer__Logger EtcdServer__MemberID types_ID__String EtcdServer__KV =mvcc.api.mvccApi_shapes_law MemoryStorage__CreateSnapshot errors_Is consistentIndex__ConsistentIndex verifyConsistentIndexIsLatest SnapshotMetadata__GetIndex zap_Logger__Info zap_Uint64 zap_String zap_Bool
+EtcdServer__snapshot: EtcdServer__Logger EtcdServer__MemberID types_ID__String EtcdServer__KV =mvcc.api.mvccApi_shapes_law MemoryStorage__CreateSnapshot errors_Is consistentIndex__ConsistentIndex verifyConsistentIndexIsLatest SnapshotMetadata__GetIndex zap_Logger__Info zap_Uint64 zap_String zap_Bool storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =srvTermPos_of_cluster_holds
 # (2026-10-26) translated and proved: the compaction over raft's `MemoryStorage.Compact` (linked
 # in raft's Link)
 MemoryStorage__Compact: @
@@ -1201,6 +1209,7 @@ schema_membershipBackend__MustReadMembersFromBackend+Tok: schema_membershipBacke
 membership_RaftCluster__UnsafeLoad+Tok: schema_membershipBackend__ClusterVersionFromBackend schema_membershipBackend__MustReadMembersFromBackend+Tok schema_membershipBackend__DowngradeInfoFromBackend
 membership_RaftCluster__Recover+Folded: membership_RaftCluster__Recover membership_RaftCluster__UnsafeLoad+Tok membership_RaftCluster__buildMembershipMetric v3_MustParse version_MustDetectDowngrade api_UpdateCapability setIsLearnerMetric types_ID__String_ptr zap_Logger__Info zap_String zap_Strings zap_Bool Version__String version_Cluster prometheus_GaugeVec__With
 bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows membership_RaftCluster__Recover+Folded RaftCluster__Version bootstrappedCluster__databaseFileMissing
+bootstrappedCluster__Finalize+Pr: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows membership_RaftCluster__Recover+Folded RaftCluster__Version bootstrappedCluster__databaseFileMissing
 # (bootstrap restart S3, 2026-11-30) the haveWAL branch's raft record over `MemoryStorage`'s restart arm, and
 # the owned cluster's `Members()` (`bootstrapClusterWithWAL`'s, before any lock invariant). Not linked here:
 # `bootstrapClusterWithWAL` itself (proved), whose `IsDirWriteable` callee is proved at every file-extension
@@ -1341,7 +1350,8 @@ etcdserver_bootstrapWALFromSnapshot+Torn: etcdserver_openWALFromSnapshot
 # probe of a WAL's directory, the WAL unlocked, the WAL invariant lending the probe's steps: `Proof/.../storage/wal/
 # TouchLend.lean`, hNS H7 N2-os item 5 rev. 9), the WAL Link's result at every instance, an `=` term
 etcdserver_bootstrapWalDirWriteable: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable
-etcdserver_bootClusterRowsR: ?
+# (link-holes, 2026-12-12; ledger "rowsR: …") proved over `memIdsOk`, which its callers have of the rest model's members
+etcdserver_bootClusterRowsR:
 # (F12, 2026-12-10, coordinator-E #84 7579604207) `bootClusterImageR` retired: it was false as stated (ledger
 # "`bootClusterImageR.spec` ties no log to the boot log"); the restart branch derives the image tie itself
 # (`image_clusterImageOk`) from the crash/restart contracts' premise (the rest model's own image, `restart_clusterImageOk`)
@@ -1426,6 +1436,7 @@ etcdserver_removeBackendDurably: config_ServerConfig__BackendPath =_root_.Perenn
 # snapshotter's constructor and `OpenSnapshotBackend`
 config_ServerConfig__SnapDir: filepath_Join config_ServerConfig__MemberDir
 storage_RecoverSnapshotBackend: schema_ReadConsistentIndex SnapshotMetadata__GetIndex+CC zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
+storage_RecoverSnapshotBackend+Pr: schema_ReadConsistentIndex SnapshotMetadata__GetIndex+CC zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
 # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go; InvSnapSend.lean,
 # SnapSendBranch.lean): `newSnapshotReaderCloser`, `createMergedSnapshotMessage`
 # and `sendMergedSnap` with their bodies; the trust boundary: `io.Pipe` and its writer's

@@ -45,7 +45,7 @@ theorem DA.crashTo_db [GooseExts] (d : DA) (X : Option backend.Data) : (d.crashT
 theorem dataCrashC_crashTo [GooseExts] {d : DA} {X : Option backend.Data} (hok : dataAbsOkU d)
     (hX : ∀ D, X = some D → bootStageB D ∨ d.dbOut D) :
     dataCrashC d (d.crashTo X) ∧ (d.crashTo X).pend = none := by
-  refine ⟨⟨rfl, hok.2.2, fun D hD => ?_⟩, rfl⟩
+  refine ⟨⟨rfl, hok.2.2.1, hok.2.2.2, fun D hD => ?_⟩, rfl⟩
   rcases hD with h | h
   · exact hX D h
   · cases h
@@ -55,7 +55,7 @@ and a pre-`Create` image. -/
 theorem dataCrashCU_crashTo [GooseExts] {d : DA} {X : Option backend.Data} (hok : dataAbsOkU d)
     (hX : ∀ D, X = some D → (bootStageB D ∧ bkPreImageU D) ∨ d.dbOut D) :
     dataCrashCU d (d.crashTo X) ∧ (d.crashTo X).pend = none := by
-  refine ⟨⟨rfl, hok.2.2, fun D hD => ?_⟩, rfl⟩
+  refine ⟨⟨rfl, hok.2.2.1, hok.2.2.2, fun D hD => ?_⟩, rfl⟩
   rcases hD with h | h
   · exact hX D h
   · cases h
@@ -448,13 +448,16 @@ theorem dataBkU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeep γb.db i0 Dl Dn ∗ KBp (GF := GF) γpf Dl Dn) ∨
       (∃ Dl Dn : backend.Data, dbFileDurC i0 Dn ∗ KBp (GF := GF) γpf Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+    icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+    iunfold cmtInvLastR at HlastInv
+    icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
     iinv Hinv with Hb Hclose
     imod lc_fupd_elim_later $$ Hlc Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)
     rotate_left
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
+    icases cmtBodyLast_forget _ _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -
@@ -1772,9 +1775,9 @@ theorem dataU_crashCoreB (b : Bool) (Q : OsState → OsState → Prop) (hQ : ∀
   iunfold RestDUi
   isplitr
   · ipureintro
-    obtain ⟨hs, hr, hb⟩ := hcr
+    obtain ⟨hs, hr, hp, hb⟩ := hcr
     obtain ⟨hbo, hs0, -⟩ := hok
-    refine ⟨hpend, by rw [hs]; exact hs0, hr, fun D0 hD0 => ?_⟩
+    refine ⟨hpend, by rw [hs]; exact hs0, hr, hp, fun D0 hD0 => ?_⟩
     rcases hb D0 (.inl hD0) with h | h
     · exact h
     · exact hbo D0 h

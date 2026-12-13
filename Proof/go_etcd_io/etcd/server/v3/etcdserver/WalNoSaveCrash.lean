@@ -204,7 +204,7 @@ variable [GooseExts]
 theorem walFilesFactsC_noSave {d : WalDur} (hd : walNoSaveD d) :
     ∃ id cid : w64, walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0 := by
   obtain ⟨hH, hc, ⟨id, cid, hm⟩, hsz, hp⟩ := hd
-  refine ⟨id, cid, ⟨?_, ?_, ?_, ?_, ?_, hm, hsz, ?_⟩, hc, hp⟩
+  refine ⟨id, cid, ⟨?_, ?_, ?_, ?_, ?_, hm, hsz, ?_, SnapPos_nil⟩, hc, hp⟩
   · rw [hH]; rfl
   · simp [walRead, walLive, walFoldChkFrom]
   · intro n τ' h

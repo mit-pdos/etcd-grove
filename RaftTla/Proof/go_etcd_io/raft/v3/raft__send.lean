@@ -125,7 +125,7 @@ local macro "sent_tac " "[" args:Lean.Parser.Tactic.simpLemma,* "]" ft:term : ta
     | (intro h; simp only [Hty1, $args,*] at h; exact absurd h (by tyd))
   -- (2026-10-22, D38a) no responses (the premise)
   · first | exact Hrs | (simp only; exact Hrs)
-  · rintro (h | h) <;> simp only at h ⊢ <;> try rw [Hfr1]
+  · rintro (h | h | h | h) <;> simp only at h ⊢ <;> try rw [Hfr1]
     all_goals first
       | rfl
       | exact Hsrc (by rw [← Hty1, h]; tyne) (by rw [← Hty1, h]; tyne) (by rw [← Hty1, h]; tyne)
@@ -477,7 +477,10 @@ theorem raft.send.wp_proof
       (by rcases Hvoty with h | h | h | h <;> rw [h] <;> tyne)
       (by rcases Hvoty with h | h | h | h <;> rw [h] <;> tyne)
     subst Hs
-    have Hot : OutTermOk s.term s.gh.tc m1 := by rw [OutTermOk, Hte1]; exact Htc
+    have Hot : OutTermOk s.term s.gh.tc m1 := by
+      rw [OutTermOk, Hte1, Hty1]
+      refine Htc.imp_right fun h => ⟨h, ?_, ?_⟩
+      all_goals rcases Hvoty with h | h | h | h <;> rw [h] <;> tyne
     have Hns : ty ≠ .snap := by
       rintro rfl; rcases Hvoty with h | h | h | h <;> rw [h] at Hty <;> exact absurd Hty (by decide)
     have Habs : msgAbs ⟨m1, ents, sn, ctx, rs⟩ (some (absMsg ty m1 ents ctx)) :=
@@ -640,7 +643,7 @@ theorem raft.send.wp_proof
           exact fun e => Hself e.symm
         · exact absurd h' hTL
       · rcases Htt with h' | h' <;> rw [h'] at h <;> exact absurd h (by tyd)
-      · rcases h with h | h <;> rcases Htt with h' | h' <;> rw [h'] at h <;> exact absurd h (by tyd)
+      · rcases h with h | h | h | h <;> rcases Htt with h' | h' <;> rw [h'] at h <;> exact absurd h (by tyd)
       · exact Hxw h
       · -- (2026-11-12, implementation step 3) untraced: the premise refutes a traced node
         obtain ⟨_, htyx, -⟩ := Htsnap (Option.isSome_iff_ne_none.1 htr)

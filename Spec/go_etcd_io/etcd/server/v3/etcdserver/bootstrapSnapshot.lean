@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.os.NamesLend
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TmpClaim
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirClean
 
 @[expose] public section
 
@@ -30,11 +31,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 snapshot directory's handle at `γd img Rm`), or at a first start with the member directory's claim on `snap` lent
 (`.lent`): the roots `R`, the member directory `jm` and its spine's fraction `qm`, code's fraction `q` of the claim
 `(jm, .only [snap])` at `hm` and its lender's `r`, `Ld`, `LdJ` (`osNamesLendMk`), the snapshot directory as found:
-none (`sn = none`), or `(js, hs)` left by an earlier attempt, and a log bound `nl` the call commits (D31). -/
+none (`sn = none`), or `(js, hs)` left by an earlier attempt, and a log bound `nl` the call commits (D31). (Data/K1
+lead 33, ledger "store-held mode, (d)") Or held (`.held`): the snapshot directory exists and its holder's handle `H`
+(at `γd img Rm`) satisfies the prefix's two triples (`bootstrapSnapDirClean.specAt H`), as `snapDirPre` and the open
+handle do; the born store's pin of its raw directory is one. -/
 inductive BootSnapMode (GF : BundledGFunctors)
   | restart (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
   | lent (R : Fs.Roots) (jm : Fs.Ino) (qm : Qp) (hm : Fs.NamesH) (sn : Option (Fs.Ino × Fs.NamesH)) (nl : Nat)
       (q r : Qp) (Ld : Fs.NamesH → IProp GF) (LdJ : Fs.Ino → Fs.NamesH → IProp GF)
+  | held (H : GoString → GName → (w64 → backend.Data → IProp GF) → (w64 → IProp GF) → IProp GF) (γd : GName)
+      (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
 
 section pre
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -70,6 +76,10 @@ item 7 undid amendment A1) and past the given log bound `nl` (D31, #92 761195318
 client/pkg/fileutil/fileutil.go:61/:83 at ffcd2bf6, commits the log's prefix), and (C1 (a)) past every non-`.touch` writer of a new `js` when the call made the directory. What the old `fresh` arm gave (`snapFreeAll`, `fileFree`, `snapDirOwn`,
 `srvRestartDirs`) its callers now rebuild from this post (`bootSnap.snapDir_carve`).
 
+*Held* (Data/K1 lead 33): a handle `H` of the existing directory satisfying the prefix's two triples, and the
+file system's above-root invariant; the snapshotter, and `H` back (the restart arm's proof, which is generic in the
+handle).
+
 *Restart*: the snapshot directory's invariant (`snapDirInvH` of `config.snapDirOf DataDir`) or its prefix
 (`snapDirPre`, a crash image's), and the file system's above-root invariant; the snapshotter, and the open handle at
 the same names. (2026-12-03: the restart arm needs only `DataDir`'s length below `2^60`.)
@@ -82,13 +92,16 @@ and `db`, which none of the three matchers accepts; an error only logs); `snap.N
 `bootstrapSnapDirClean.spec` is the prefix's law. No error result. -/
 abbrev bootstrapSnapshot.specAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (m : BootSnapMode GF) : Prop :=
   cfg.DataDir'.length < 2 ^ 60 →
-  (match m with | .lent .. => Fs.DirFits cfg.DataDir' | .restart .. => True) →
+  (match m with | .lent .. => Fs.DirFits cfg.DataDir' | .restart .. => True | .held .. => True) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
       (match m with
        | .restart γd img Rm =>
           (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∨
             snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗ backend.onFs Fs.osAboveInv
+       | .held H γd img Rm =>
+          ⌜bootstrapSnapDirClean.specAt H⌝ ∗ H (config.snapDirOf cfg.DataDir') γd img Rm ∗
+            backend.onFs Fs.osAboveInv
        | .lent R jm qm hm sn nl q r Ld LdJ =>
           backend.onFs iprop(⌜q + r = 1⌝ ∗
             Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗
@@ -101,6 +114,7 @@ abbrev bootstrapSnapshot.specAt (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
       (match m with
        | .restart γd img Rm => snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm
+       | .held H γd img Rm => H (config.snapDirOf cfg.DataDir') γd img Rm
        | .lent R jm qm hm sn nl q r Ld LdJ =>
           backend.onFs iprop(∃ (hm' : Fs.NamesH) (js : Fs.Ino) (hs : Fs.NamesH) (n : Nat),
             ⌜hm'.cur !! go!"snap" = some (.dir js) ∧

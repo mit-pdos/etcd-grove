@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendRecsSnap
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreImageOpen
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreMoves
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStoreSessReal
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -242,7 +243,7 @@ theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes
     (Pk : IProp GF) (dq : DFrac) (f : GoFunc) (Pre Q' Post X Y : IProp GF) :
     □ backend.isBackend d'.γB d'.P (lateW d'.gx) Pk d'.be ∗
       (if u then iprop(storageHook (etcdStorage d') dq f ∗ ⌜f = func.nil ∨ dq = DFrac.discard⌝ ∗
-        Pre ∗ hookRun Pk f Pre Q' ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗
+        Pre ∗ hookRun Pk f Pre Q' (storageBL (etcdStorage d')) ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗
         storageReq (etcdStorage d') Pk X Y)
        else iprop(True)) ⊢
     ∃ (hkH : Option val) (dqh : DFrac) (PreH QH PostH XH YH : IProp GF),
@@ -263,16 +264,11 @@ theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes
   have hres : r.resumes = true := by rw [hru, hu]
   simp only [↓reduceIte]
   icases Hif with ⟨Hhook, %Hfdq, HPre, Hrun, Hupd, HX, Hreq⟩
-  ihave #Hreq : backend.commitReq (GF := GF) d'.γB d'.P Pk d'.be X Y $$ [Hreq]
-  · iunfold storageReq at Hreq; iexact Hreq
-  ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ []
+  ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ [Hreq]
   · simp only [kbReq]
-    iunfold bkReq
-    iright
-    iexists (lateW d'.gx), Pk
-    iframe Hbk'
-    iapply backend.commitReqD_of_commitReq
-    iexact Hreq
+    -- (D11 (b) layer 2) the storage's request is the real backend's (`bkReq_of_req`)
+    iunfold storageReq at Hreq
+    iapply bkReq_of_req $$ Hreq
   by_cases hf : f = func.nil
   · subst hf
     iexists none, dq, Pre, Q', Post, X, Y
@@ -303,8 +299,8 @@ theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes
     iexists (some #f), DFrac.discard, Pre, Q', Post, X, Y
     unfold resumeCtxM resumeBackM
     simp only [hres, ↓reduceIte]
-    iunfold hookRun at Hrun
-    simp only [hf, ↓reduceIte]
+    unfold storageBL
+    ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
     isplitl [HX HPre Hrun Hupd]
     · iframe HX HreqK
       isplitr
@@ -313,7 +309,7 @@ theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes
         isplitr
         · ipureintro; exact ⟨rfl, hf⟩
         iexact Hhk
-      iunfold csContract
+      iunfold csContractL
       iframe HPre Hrun Hupd
     · iintro ⟨HPost, HY, -⟩
       iframe HPost HY

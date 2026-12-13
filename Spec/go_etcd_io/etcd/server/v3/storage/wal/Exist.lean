@@ -32,9 +32,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **What `Exist` may answer `false` on**: no WAL, or a fresh, unnamed one (`Create` failed after its
-rename and `cleanupWAL` may have moved its directory aside; plan §11, Q4 (b)). -/
+rename and `cleanupWAL` may have moved its directory aside; plan §11, Q4 (b)): fresh, no record written but
+`Create`'s (`walNzH d.H = []`, ledger 2026-12-12). -/
 def wal.ExistFalseOk (o : Option WalDur) : Prop :=
-  o = none ∨ ∃ d, o = some d ∧ d.H = [] ∧ d.named = false
+  o = none ∨ ∃ d, o = some d ∧ WalFs.walNzH d.H = [] ∧ d.named = false
 
 /-- **`Exist(dir)`** (S/util.go:36-42, with the fork's fix `c90b03b56`): `fileutil.ReadDir(dir,
 WithExt(".wal"))`; on an error, `!errors.Is(err, os.ErrNotExist)`, else whether a `.wal` name was read.

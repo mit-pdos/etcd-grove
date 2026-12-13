@@ -111,16 +111,17 @@ theorem rt_metaAny (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
 
 /-- **The held shared read transaction's raw read of `storageVersion`** (limit 1): no value or one, any
 bytes, readable under the reader's token (`svRangeSpec`). -/
-theorem rt_svRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+theorem rt_svRangeP (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp) :
+    (γB : BNames) (P : BParams) (hci : ciKeys P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      isBackend γB P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       svRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
-        (mvcc.rtTok d.γB d.P b rtx rv qo) := by
+        (mvcc.rtTok γB P b rtx rv qo) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   unfold svRangeSpec
   iintro %bk %key %Φ #HM #Hkey Ht HΦ
@@ -130,17 +131,17 @@ theorem rt_svRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   iapply wp_fupd
-  wp_apply (mvcc.rtUR_held hUR d.γB d.P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil
+  wp_apply (mvcc.rtUR_held hUR γB P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil
       schema.svKeyBytes [] DFrac.discard DFrac.discard (W64 1) (by simp) (Or.inl (by simp [rangeLimit]))
-      hci.1) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
-  icases rtHeld_wf d.γB d.P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+      hci.1 Pr) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
+  icases rtHeld_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
   irevert Hout
-  rw [rtRange_single d.P rv mvcc.metaBI schema.svKeyBytes (W64 1) hci.1 HrW]
-  cases hvo : vOf d.P rv mvcc.metaBI.name schema.svKeyBytes with
+  rw [rtRange_single P rv mvcc.metaBI schema.svKeyBytes (W64 1) hci.1 HrW]
+  cases hvo : vOf P rv mvcc.metaBI.name schema.svKeyBytes with
   | none =>
     dsimp only
     iintro Hout
-    imod kvsOutRd_nil _ d.γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
+    imod kvsOutRd_nil _ γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
     imodintro
     iapply HΦ $$ %ks %vs
     isplitr [Hh Ho]
@@ -153,7 +154,7 @@ theorem rt_svRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
   | some v =>
     dsimp only
     iintro Hout
-    imod kvsOutRd_single _ d.γB.db rtx ks vs schema.svKeyBytes v $$ Hout
+    imod kvsOutRd_single _ γB.db rtx ks vs schema.svKeyBytes v $$ Hout
       with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
     imodintro
     iapply HΦ $$ %ks %vs
@@ -168,7 +169,7 @@ theorem rt_svRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
       iintro !> Ht
       iunfold mvcc.rtTok at Ht
       icases Ht with ⟨Hh, Ho⟩
-      icases rtHeld_read d.γB d.P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+      icases rtHeld_read γB P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
       iexists dq, v
       iframe Hs
       iintro Hs
@@ -176,6 +177,19 @@ theorem rt_svRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
       iunfold mvcc.rtTok
       iframe Hh Ho
     · iunfold mvcc.rtTok; iframe
+
+/-- `rt_svRangeP` at a store's names and parameters (`mvcc.KBReal`), at the default `Pr`. -/
+theorem rt_svRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      svRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
+        (mvcc.rtTok d.γB d.P b rtx rv qo) :=
+  rt_svRangeP hUR hID hName hSafe d.γB d.P hci W Pk b rt rtx rv qo
 
 /-- **The held shared read transaction's raw read of the lease-primary claim** (lease timing S5 stage B,
 2026-12-07; limit 0): no value or one, any bytes, readable under the reader's token (`claimRangeSpec`). -/
@@ -269,7 +283,7 @@ theorem bk_metaReadTxAny (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG)
   iintro !> %Φ' !> HL HΦ'
   iunfold mvcc.bkRT at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hrRL d.γB d.P W Pk b rt qo) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hrRL d.γB d.P W Pk (fun _ => iprop(True)) b rt qo) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   icases rtHeld_fkRd d.γB d.P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   ihave %Hwf := hvRd_wf d.γB d.P rv $$ [$Hhv $Hfk]
   iapply HΦ'
@@ -294,7 +308,7 @@ theorem bk_metaReadTxAny (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG)
   iintro !> %Φ'' !> Ht HΦ''
   iunfold mvcc.rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
-  wp_apply (hrRU d.γB d.P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  wp_apply (hrRU d.γB d.P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
   iapply HΦ''
   iunfold mvcc.bkRT
   iframe Hrd Ho
@@ -438,7 +452,7 @@ theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
   iintro !> %Φ' !> ⟨HL, Hfl⟩ HΦ'
   iunfold mvcc.bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hrRL d.γB d.P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hrRL d.γB d.P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   icases rtHeld_okRd d.γB d.P b rtx rv $$ Hh with ⟨Hh, #Hokr⟩
   icases okRd_open d.γB d.P rv 0 (okData d.P D) $$ [$Hfl $Hok $Hokr] with ⟨Hfl, %Hval⟩
   have hok : d.P.ok mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes = true := by
@@ -460,7 +474,7 @@ theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
   iintro !> %Φ'' !> ⟨Ht, Hfl⟩ HΦ''
   iunfold mvcc.rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
-  wp_apply (hrRU d.γB d.P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  wp_apply (hrRU d.γB d.P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
   iapply HΦ''
   iunfold mvcc.bkRTx
   iframe Hrd Ho Hfl

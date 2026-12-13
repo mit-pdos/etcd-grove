@@ -52,7 +52,7 @@ theorem wal.Reopen.specSrv.law_holds : wal.Reopen.specSrv.law (GF := GF) (hG := 
   try dsimp only
   iintro ⟨⟨%i, %d, %d', Hwf, Hpur, Hdisk, Hnamed, Hsyn, Hlen, #Hao, Hcp, %hf, -⟩, Hpath, Hres⟩
   obtain ⟨hfc, hH, hmd, hsz, hcut, hpur, -, hcut0, hpur0⟩ := hf
-  obtain ⟨hsrv, hread, -, -, -, hmeta, hsized, hents⟩ := hfc
+  obtain ⟨hsrv, hread, -, -, -, hmeta, hsized, hents, -⟩ := hfc
   -- the server's reading of the reopened history is the restart history
   have hpd : walPendDrop (d.H.map WalOpG.toM) = walPendDrop Hs := by
     rw [← walPendDrop_srvHist, hsrv]

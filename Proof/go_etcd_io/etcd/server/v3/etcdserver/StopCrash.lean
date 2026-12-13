@@ -68,7 +68,7 @@ theorem srvStop.image_inputsL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.
 vacancy, its durable raft state `S` and the closed WAL's files holding `σ` (nothing purged, maybe torn: `walFilesRT`, at
 a WAL area in `dd`'s WAL directory, with the area's share), the storage registry's authority, the closed backend's inode
 with `Close`'s commit witness at its data `D` (`bClosedM … (some i0)`: the file is in the commit invariant's stopped
-side), code's share of the backend path's claim in the directory `J`, the install's ticket `L.Tk i0 J g` at the stop's ghost
+side), code's share of the backend path's claim in the directory `J`, the install's ticket `L.Tk γB i0 J g` at the stop's ghost
 applied index `g` (unopened, as the stop got it), and the directory row `L.RD`. Every row is one the stop holds; none is invented. -/
 def srvStopLeft (L : SrvLent GF) (γr : ReadNames) (γrn : RNNames GF) (dd : GoString) : IProp GF :=
   iprop((∃ x, nodeVacantA γr.raft.raft.cl γrn.id x) ∗
@@ -79,7 +79,7 @@ def srvStopLeft (L : SrvLent GF) (γr : ReadNames) (γrn : RNNames GF) (dd : GoS
         memStorCells M)) ∗
     (∃ (γB : backend.BNames) (i0 : Fs.Ino) (D : backend.Data) (J : Fs.Ino) (g : w64),
       backend.bClosedM γB (some i0) D ∗ backend.bPathQ γB.db (config.backendPathOf dd) srvRowShare J ∗
-      L.Tk i0 J g) ∗
+      L.Tk γB i0 J g) ∗
     L.RD)
 
 end rows
@@ -95,8 +95,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`s.Cleanup()` at a lent first start's stop** (`stopCleanupImage.spec` at the mode `some L`, the done image the
 leftovers `srvStopLeft`): `stopCleanupImage.spec`'s premises with the apply thread's at the crash mode
 (`applyResStopRL (some L)`) and the keep's cleanup rows `srvStop.restL (some L)`. A `Prop`, for `run`'s proof at the mode. -/
-abbrev stopCleanupImage.specCrash : Prop :=
-  ∀ L : SrvLent GF, stopCleanupImage.spec (GF := GF) (hG := hG) (some L) srvStopLeft
+abbrev stopCleanupImage.specCrash
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
+  ∀ L : SrvLent GF, stopCleanupImage.spec (GF := GF) (hG := hG) (some L) srvStopLeft links
 
 /-- `stopCleanupImage.specCrash`'s proof: `stop_cleanup_image`'s steps up to `Cleanup` (the census, the stop commit's
 request, the auth store closed off) at the crash tag, then the leftovers, with none of the image's steps (no
@@ -117,9 +118,10 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hj : mvcc.api.mvccBackend_join.law (GF := GF))
     (hTP : srvTermPos_of_cluster.law (GF := GF))
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
-    (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
-    stopCleanupImage.specCrash (GF := GF) (hG := hG) := by
-  intro L K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
+    (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG))
+    (links : ReadNames → Nat → GName → TLink GF) :
+    stopCleanupImage.specCrash (GF := GF) (hG := hG) links := by
+  intro L K C k0 rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- the keep's cleanup rows: `Cleanup`'s and the census's parts, the registry, the WAL's directory and area, `L.RD`
@@ -144,7 +146,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
   have hBam : B.E.authMode = .on γa := by rw [hEB]; exact hM'
   have hBγ : B.E.γ = C.E.γ := by rw [hEB]; rfl
-  ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr).2 $$ Hsrv
+  ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw)).2 $$ Hsrv
   ihave #Hsrv' := Hsrv
   iunfold isServerC at Hsrv'
   icases Hsrv' with ⟨%hρ, #HCI, -, ⟨%vf, #Hf⟩, -⟩
@@ -213,13 +215,13 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HAR with ⟨%stl', %d4, %Pk4, %hd4, #Hsf, Har, -, -⟩
   have hd4' : d4 = d := srvBkTie_inj d4 d (hd4.1.symm.trans hBT)
   subst d4
-  ihave Har : authApplyResB (GF := GF) (.on γa) stl' sa d Pk4 B.E.f B.E.RD $$ [Har]
+  ihave Har : authApplyResB (GF := GF) (.on γa) stl' sa d Pk4 B.E.f B.E.RD B.E.adminGate $$ [Har]
   · rw [← hBam]; iexact Har
   simp only [authApplyResB]
   icases Har with ⟨%hs, %P0, %f0, %T, %be0, Hfu, -, -, Hwh, -, Hpub, Htpa, %Hl, -, -, #Hins, -⟩
   iunfold auth.authOwnFu at Hfu
   icases Hfu with ⟨Hown, -⟩
-  imod stop_authOpen B.E C.γr γa hs sa stl' T d B.E.RD hBam hau Hl hrev $$ [Hown Hwh Hpub]
+  imod stop_authOpen B.E C.γr γa hs sa stl' T d B.E.RD hBam hau Hl hrev B.E.adminGate $$ [Hown Hwh Hpub]
     with ⟨HoAuth, %RL, -, -⟩
   · iframe Hrl Hkvi Htie Hown Hwh Hpub Hins
   ihave Hhalf : backend.bOpen d.γB (1 : Qp).half $$ [Hhalf HoAuth]
@@ -275,7 +277,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HCI with ⟨-, #Hci, #Hinv, -⟩
   ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
     d.γB d.P
-    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
+    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (links C.γr k0 C.ρ.lw)
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk Hnh HB Hci Htp Hinv]
   · iframe #
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
@@ -283,7 +285,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iapply wp_fupd
   wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
-      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) v.compactor (applyThread B.γ st) (freezeY B.γ st)
+      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) (fun _ => iprop(True)) (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) iprop(True) v.compactor (applyThread B.γ st) (freezeY B.γ st)
       (some i0)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
     as ⟨-, -, -, -, -, -, %D, -, Hfile⟩
@@ -301,8 +303,8 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold rnWalClosed at Hwc
   icases Hwc with ⟨%st2, #Hst2, Hw⟩
   iunfold rnWalClosedW at Hw
-  icases Hw with ⟨%cidw, %Hsw, Hw, ⟨%Hidx, %Hcl, %Hcm⟩, -⟩
-  ihave Hw := walFilesAt_walFilesRT _ _ _ _ _ Hidx Hcl Hcm $$ Hw
+  icases Hw with ⟨%cidw, %Hsw, Hw, ⟨%Hidx, %Hcl, %Hcm, %Hsp⟩, -⟩
+  ihave Hw := walFilesAt_walFilesRT _ _ _ _ _ Hidx Hcl Hcm Hsp $$ Hw
   -- the backend path's claim at the stop's data directory
   iunfold srvDataDir at Hdd
   icases Hdd with ⟨#Hdd1, -⟩

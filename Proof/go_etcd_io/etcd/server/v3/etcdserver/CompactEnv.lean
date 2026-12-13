@@ -61,7 +61,7 @@ theorem errTreeOk_of_compactOutIs (E : apply.AEnv GF) (resp : Loc) (err : GoInte
     compactOutIs (GF := GF) E resp err ⊢ v3compactor.errTreeOk err := by
   iintro H
   iunfold compactOutIs at H
-  icases H with (⟨%Hok, -⟩ | ⟨-, Herr⟩)
+  icases H with (⟨%Hok, -⟩ | ⟨-, Herr, -⟩)
   · rw [Hok.1]; iapply errTreeOk_nil
   · iapply errTreeOk_of_applyErrIs; iexact Herr
 

@@ -630,9 +630,10 @@ theorem walSaveSnapCH_spec [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (s
     isWalStorage st h ss ⊢
       {{ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ metaRoC mp (srvSnapMetaC md al uf) ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.snap md al]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.snap md al]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (Val #(methods si.ty go!"SaveSnap" si.v)) (Val #sn))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗
@@ -676,26 +677,12 @@ theorem srv_csF2 (cs : ConfStateM) (vs : GSet w64) (h : confStateIs cs (Membersh
     show (WalEnc.snapEnc (walSnapCanon md al)).length < 2 ^ 40
     exact walSnapCanon_enc_len md al (by omega)
 
-/-- **The server's cluster: a non-empty set of fewer than `2^16` voters** (`srvRaftLogInv`'s). -/
-theorem srvRaftLogInv_cfg (γ : ServerRaftNames) :
-    srvRaftLogInv (GF := GF) γ ⊢ ⌜γ.raft.cfg ≠ ∅ ∧ GMap.size γ.raft.cfg < 2 ^ 16⌝ := by
-  iintro #H
-  iunfold srvRaftLogInv at H
-  icases H with ⟨-, -, -, -, -, -, %Hv⟩
-  obtain ⟨hne, hnd, -, hlen⟩ := Hv
-  ipureintro
-  unfold SrvRaft.cfg
-  refine ⟨?_, by rw [GMap.size_list_to_set _ hnd]; exact hlen⟩
-  intro h
-  obtain ⟨p, ps', hp⟩ := List.exists_cons_of_ne_nil hne
-  have : p ∈ GMap.listToSet γ.raft.vs :=
-    (GMap.elem_of_list_to_set p _).2 (by rw [hp]; exact List.mem_cons_self ..)
-  rw [h] at this
-  exact (GMap.not_elem_of_empty p) this
-
-/-- **A valid snapshot's metadata, as the WAL's `SaveSnap` takes it** (F2): at the server's cluster its conf
-state is the voters' (`srv_confAt_simple`): not the zero one, its record below layer 1's bound. -/
-theorem srv_snapshotValid_F2 (γ : ServerRaftNames) (cl : Cluster) (hcl : γ.raft.cl = cl) (sv : SnapshotM) :
+/-- **A valid snapshot past the boot log, its metadata as the WAL's `SaveSnap` takes it** (F2): at the
+server's cluster, a snapshot at or past the boot log (`hb`; `snapshotValid` reports the conf state only
+there) has the voters' conf state (`srv_confAt_simple`): not the zero one, its record below layer 1's
+bound. (I-R; member-start lead 17: the received snapshot's caller supplies `hb`, `rnReadySnap_bootLen`.) -/
+theorem srv_snapshotValid_F2 (γ : ServerRaftNames) (cl : Cluster) (hcl : γ.raft.cl = cl) (sv : SnapshotM)
+    (hb : γ.raft.boot.length ≤ uint.nat sv.Metadata'.Index') :
     letI := srvStor (GF := GF) γ.raft
     srvRaftLogInv (GF := GF) γ ∗ snapshotValid cl sv ⊢
       |={⊤}=> ⌜sv.Metadata'.ConfState' ≠ walCsZero ∧ ∀ al, (walSrvMr.encSnap sv.Metadata' al).length < 2 ^ 40⌝ := by
@@ -703,6 +690,13 @@ theorem srv_snapshotValid_F2 (γ : ServerRaftNames) (cl : Cluster) (hcl : γ.raf
   subst hcl
   iintro ⟨#Hinv, #Hv⟩
   ihave %Hcfg := srvRaftLogInv_cfg γ $$ Hinv
+  ihave %Hbl : iprop(⌜γ.raft.cl.bootLen = γ.raft.boot.length⌝) $$ []
+  · ihave #Hi := Hinv
+    iunfold srvRaftLogInv at Hi
+    icases Hi with ⟨-, #Hcl, -⟩
+    iunfold srvClusterOk at Hcl
+    icases Hcl with ⟨-, -, -, -, -, -, -, -, %Hbl, -⟩
+    ipureintro; exact Hbl
   iunfold snapshotValid at Hv
   icases Hv with ⟨%l, %m, #Hlb, #Hm, -, %Hf⟩
   imod srv_confAt_simple γ l l.length (Nat.le_refl _) ⊤ (fun _ _ => CoPset.mem_full)
@@ -712,7 +706,7 @@ theorem srv_snapshotValid_F2 (γ : ServerRaftNames) (cl : Cluster) (hcl : γ.raf
   · iframe Hm Hs
   subst Heq
   imodintro; ipureintro
-  exact srv_csF2 _ _ Hf.2.2.2.1 Hcfg.1 Hcfg.2 sv.Metadata' rfl
+  exact srv_csF2 _ _ (Hf.2.2.2.1.2 (by rw [Hbl, Hf.1]; exact hb)) Hcfg.1 Hcfg.2 sv.Metadata' rfl
 
 end ghost
 

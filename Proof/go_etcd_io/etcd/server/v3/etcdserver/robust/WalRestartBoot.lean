@@ -41,7 +41,7 @@ rows. Its WAL calls are the lent forms (`Open`, `ReadAll`, `Repair` at the rows'
 `⟨.files true, b⟩`), then the handle step (here the hypothesis `hstep`). If it returns: the plain post with
 `walReopened` replaced by the read's fact (`walReadAllOk` at a state of the kept files), the witness at
 `⟨.handle, b⟩`, and the shot handle `h` with its tie and `wal.restartOkL`. -/
-theorem openWALFromSnapshot.wp_filesLentG
+theorem openWALFromSnapshot.wp_filesLentP
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -66,12 +66,14 @@ theorem openWALFromSnapshot.wp_filesLentG
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace)
     (Wt RowsT RowsP : Ph → IProp GF) (Sl : IProp GF) [Persistent Sl] (a : WalA GF) (id cid : w64) (iw : Nat)
-    (σ : StorContents) (Hs : WalHist) (o0 o1 : Ph) (Post : Loc → IProp GF) (Pt : Prop)
+    (σ : StorContents) (Hs : WalHist) (o0 o1 : Ph) (Post : Loc → IProp GF) (Pt : Prop) (P : WalDur → Prop)
+    (hPm : ∀ d, P d → walCommitMono (d.H.map WalOpG.toM))
+    (hPs : Pt → ∀ d, P d → walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0)
     (hlent : Sl ⊢ srvFilesLent Nk Wt RowsT RowsP)
     (htor : Sl ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(□ (⌜Pt⌝ ∨ WalFs.walTornI a.dir iw))))
-    (hrow : walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) o0)
-    (ho : o0 ≤ o1) (hdrop : walRowDrop RowsT a iw Hs o0 o1) (hPd : iprop(▷ □ RowsP o0) ⊢ iprop(▷ □ RowsP o1))
+    (hrow : walRowUnl RowsT a iw P o0)
+    (ho : o0 ≤ o1) (hdrop : Pt → walRowDrop RowsT a iw Hs o0 o1) (hPd : iprop(▷ □ RowsP o0) ⊢ iprop(▷ □ RowsP o1))
     (hstep : ∀ (w : Loc) (qp : Qp), Pt → (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       Sl ∗ Wt o1 ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       WalFs.walOpenWFI walSrvP walSrvMr w a.dir iw ∗ WalFs.walPurgeW w a.dir ∗
@@ -89,7 +91,7 @@ theorem openWALFromSnapshot.wp_filesLentG
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         snapOptCC sp dq so ∗ walFilesH a ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         iprop(□ (⌜∀ d : WalDur, (walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) →
+         iprop(□ (⌜∀ d : WalDur, P d →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir iw))) ∗
         Wt o0 ∗ Sl ∗ walAreaHeld a qp }}
@@ -220,7 +222,7 @@ theorem openWALFromSnapshot.wp_filesLentG
   · iframe #
   rw [← hdir]
   wp_apply (wal.Open.wp_filesLent hOpen Nk Wt RowsT RowsP cfg.Logger' a iw
-      (fun d => walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) go!"wal" walsnap_ptr
+      P go!"wal" walsnap_ptr
       (snapPairOf (so.map SnapC.model)) qp o0 hia hnm hca hpf hNk hrow)
     $$ [Hpath Hres Hcp Htok Hw] as %w %err ⟨Hpath, Hres, Hw, %x, %hx, Ho⟩
   · iframe; iframe #
@@ -245,9 +247,9 @@ theorem openWALFromSnapshot.wp_filesLentG
   wp_auto
   -- `ReadAll`
   wp_apply (wal.WAL.ReadAll.wp_filesLentT hReadAll Nk Wt RowsT RowsP a iw
-      (fun d => walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) go!"wal" w
+      P go!"wal" w
       (snapPairOf (so.map SnapC.model)) qp (Qp.half 1) o0 Pt hia hca hNk hrow
-      (fun d hd => walFilesFactsC_commitMono hd.1))
+      hPm)
     $$ [Hpath Hcp Hop Hw] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, Hw, %d2, %hd2, Hr⟩
   · iframe; iframe #
   icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%heq2, %hPt, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, -, Hsy,
@@ -318,7 +320,7 @@ theorem openWALFromSnapshot.wp_filesLentG
     ihave Hc2 := Fs.osCallPerm_congr _ hkw $$ Hc2
     ihave Hcp := WalFs.osCallPerm_halfJoin _ 1 $$ Hc2 Hcp
     wp_apply (wal.Repair.wp_filesLent hRepair Nk Wt RowsT RowsP cfg.Logger' a
-        iw (fun d => walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) go!"wal" qp o0
+        iw P go!"wal" qp o0
         hia hnm hca hpf hNk hrow)
       $$ [Hpath Hres Hcp Htok Hw] as %brep ⟨Hpath, Hres, Hcp, Htok, Hw, %-⟩
     · iframe; iframe #
@@ -355,13 +357,14 @@ theorem openWALFromSnapshot.wp_filesLentG
   -- `ReadAll` succeeded: `RecordSnapshotDrop` (to `⟨.files true, b⟩`), then the handle step, then the metadata
   subst heq2
   wp_auto
+  have hd2 := hPs hPt d2 hd2
   have hpd : walPendDrop (d2.H.map WalOpG.toM) = walPendDrop Hs := by
     rw [← walPendDrop_srvHist, hd2.1.1]
   obtain ⟨pd, hpd'⟩ : ∃ pd, walPendDrop (d2.H.map WalOpG.toM) = pd := ⟨_, rfl⟩
   rw [hpd'] at hpd ⊢
   wp_apply (wal.WAL.RecordSnapshotDrop.wp_filesLent hDrop Nk Wt RowsT RowsP a
       iw Hs w pd o0 o1 hpd ho hNk
-      hdrop hPd) $$ [Hwfd Hw] as %err3 ⟨Hw, Hdr⟩
+      (hdrop hPt) hPd) $$ [Hwfd Hw] as %err3 ⟨Hw, Hdr⟩
   · iframe; iframe #
   icases Hdr with (⟨%he3, Hwfi, %d3, %hd3, Hlb⟩ | %hne3)
   rotate_left
@@ -420,6 +423,76 @@ theorem openWALFromSnapshot.wp_filesLentG
   iframe
   ipureintro
   exact ⟨d2, hd2, hrd⟩
+
+/-- `wp_filesLentP` at the rows' kept files' facts (`P := walFilesFactsC id cid σ Hs ∧ cut = 0 ∧ pur = 0`). -/
+theorem openWALFromSnapshot.wp_filesLentG
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hGT : raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG))
+    (hOpen : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr)
+    (hReadAll : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (GF := GF) walSrvP walSrvMr)
+    (hClose : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
+    (hRepair : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.Repair.spec (GF := GF) walSrvMr)
+    (hRepairH : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.Repair.specHeld (GF := GF))
+    (hDrop : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
+    (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
+    [inj : go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace)
+    (Wt RowsT RowsP : Ph → IProp GF) (Sl : IProp GF) [Persistent Sl] (a : WalA GF) (id cid : w64) (iw : Nat)
+    (σ : StorContents) (Hs : WalHist) (o0 o1 : Ph) (Post : Loc → IProp GF) (Pt : Prop)
+    (hlent : Sl ⊢ srvFilesLent Nk Wt RowsT RowsP)
+    (htor : Sl ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(□ (⌜Pt⌝ ∨ WalFs.walTornI a.dir iw))))
+    (hrow : walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) o0)
+    (ho : o0 ≤ o1) (hdrop : walRowDrop RowsT a iw Hs o0 o1) (hPd : iprop(▷ □ RowsP o0) ⊢ iprop(▷ □ RowsP o1))
+    (hstep : ∀ (w : Loc) (qp : Qp), Pt → (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      Sl ∗ Wt o1 ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      WalFs.walOpenWFI walSrvP walSrvMr w a.dir iw ∗ WalFs.walPurgeW w a.dir ∗
+      WalFs.walSyncedLb a.dir iw (walRestartHist Hs).length ∗ WalFs.walLenLb w a.dir iw (walRestartHist Hs).length ∗
+      WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗
+      Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ⊢
+      |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Post w ∗
+        (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+          WalFs.walAreaRes a.jr)))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (sp : Loc) (dq : DFrac) (so : Option SnapC) (qp : Qp)
+    (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask)
+    (hnf : cfg.UnsafeNoFsync' = false) (hdir : a.dir = cfg.DedicatedWALDir') (hdne : a.dir ≠ [])
+    (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r) (hpf : Fs.PathFits a.dir)
+    :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        snapOptCC sp dq so ∗ walFilesH a ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(□ (⌜∀ d : WalDur, (walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) →
+            some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
+          WalFs.walTornI a.dir iw))) ∗
+        Wt o0 ∗ Sl ∗ walAreaHeld a qp }}
+      (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
+    {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
+        RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
+        ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+         WalFs.walAreaRes a.jr)) ∗
+        mp ↦ snapshotMetadata.mk id cid ∗
+        ∃ (σr : StorContents) (esL : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL ∗
+          WalFs.walEntsIn walSrvP esL σr.ents ∗
+          ⌜∃ d : WalDur, (walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) ∧
+            WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut (snapPairOf (so.map SnapC.model)) σr⌝ ∗
+          Post w }} :=
+  openWALFromSnapshot.wp_filesLentP hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm
+    Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 Post Pt _ (fun _ hd => walFilesFactsC_commitMono hd.1) (fun _ _ h => h)
+    hlent htor hrow ho (fun _ => hdrop) hPd hstep cfg sp dq so qp hNk hnf hdir hdne hia hca hpf
 
 
 /-- A hard state that may be `nil` is persistent (`hsRO`'s parts are; as `bootstrapWALFromSnapshot.lean`'s). -/
@@ -716,10 +789,9 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace)
     (Wt RowsT RowsP : Ph → IProp GF) (Sl : IProp GF) [Persistent Sl] (a : WalA GF) (id cid : w64) (iw : Nat)
-    (σ : StorContents) (Hs : WalHist) (o0 o1 : Ph)
+    (P : WalDur → Prop) (o0 : Ph)
     (hlent : Sl ⊢ srvFilesLent Nk Wt RowsT RowsP)
-    (hrow : walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) o0)
-    (ho : o0 ≤ o1) (hdrop : walRowDrop RowsT a iw Hs o0 o1) (hPd : iprop(▷ □ RowsP o0) ⊢ iprop(▷ □ RowsP o1))
+    (hPm : ∀ d, P d → walCommitMono (d.H.map WalOpG.toM)) (hrow : walRowUnl RowsT a iw P o0)
     (htorn : Sl ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(WalFs.walTornI a.dir iw)))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc) (bdq : DFrac)
@@ -731,7 +803,7 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so ∗ walFilesH a ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-         iprop(□ (⌜∀ d : WalDur, (walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) →
+         iprop(□ (⌜∀ d : WalDur, P d →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir iw))) ∗
         Wt o0 ∗ Sl ∗ walAreaHeld a qp }}
@@ -753,9 +825,9 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
   icases typedPointsto_not_null_dup _ _ _ $$ Hbp with ⟨Hbp, %Hbpnn⟩
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
-  wp_apply (openWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
-      hRepairH hDrop hUnm Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 (fun _ => iprop(False)) False hlent htor
-      hrow ho hdrop hPd (fun _ _ h => h.elim) cfg bb.snapshot' sdq so qp hNk hU hD hN hA hC hP)
+  wp_apply (openWALFromSnapshot.wp_filesLentP hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
+      hRepairH hDrop hUnm Nk Wt RowsT RowsP Sl a id cid iw EtcdGrove.walFresh [] o0 o0 (fun _ => iprop(False)) False P
+      hPm (fun h => h.elim) hlent htor hrow (Std.IsPreorder.le_refl o0) (fun h => h.elim) .rfl (fun _ _ h => h.elim) cfg bb.snapshot' sdq so qp hNk hU hD hN hA hC hP)
     $$ [Hsnap Hfh Hw Hheld]
     as %w %hp %esl %sp' %mp ⟨-, -, -, -, %σr, %esL, -, -, -, -, Hf⟩
   · iframe Hlg Hsnap Hfh Hw Hheld Hor HSl

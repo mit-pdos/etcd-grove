@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSnapKit
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Perennial.Ghost.MonoNat
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync
 public import Proof.go_etcd_io.etcd.server.v3.config.Defs
@@ -148,14 +149,18 @@ main session's decision under the user's rule) At a backend whose parameters let
 `Lease` (`mvcc.leaseParams d.P`: the bucket in the table, tracked, none of its keys a hook's; the
 real backend's `UnsafePut` needs the bucket in its table, `batchTxBuffered.UnsafePut.spec`'s
 `P.has bi`, a `Fatal` otherwise): until then at any `d`, which the real backend does not meet.
-Every applier has it (`snap_isApplyLessor`'s `hlp`, the boot's facts, mvccrand's `rcP_lease`). -/
+Every applier has it (`snap_isApplyLessor`'s `hlp`, the boot's facts, mvccrand's `rcP_lease`). (I-B; D67 step 3b,
+ledger 4ca16693ab7/5b4bcc60623) The lock's hook is lent `d`'s batch-lock read (`rtHeldBL`). -/
 def lessorApplyOk (lp : Loc) : IProp GF :=
-  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
+  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF)
+      (Pr : GMap GoString backend.BktData → IProp GF),
     ⌜mvcc.leaseParams d.P⌝ -∗
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗ ⌜f ≠ func.nil⌝ -∗
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗ ⌜f ≠ func.nil⌝ -∗
     rwLens RW (lease.lessorBeOn lp d.be) -∗
     lease.lessorBackend lp Pk #f (backend.wbTok d.γB) RW (apply.bkRT d)
-      (backend.rbPart d.γB (· = go!"lease")))
+      (backend.rbPart d.γB (· = go!"lease"))
+      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb))
+      (backend.rtHeldBL d.γB d.P d.be))
 
 instance lessorApplyOk_persistent (lp : Loc) : Persistent (lessorApplyOk (GF := GF) lp) := by
   unfold lessorApplyOk; infer_instance
@@ -164,9 +169,9 @@ instance lessorApplyOk_persistent (lp : Loc) : Persistent (lessorApplyOk (GF := 
 lease bucket's part of the tracked buckets' client half, the right its put takes (leases T3, L3c,
 2026-10-27; the lease bucket's part since 2026-11-02, the backend-auth-split stage, as
 `lessorApplyOk` now takes it). -/
-theorem srvRestRWH_lessor [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+theorem srvRestRWH_lessor [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {U : w64 → Option (List GoString)}
     (γB : backend.BNames) (al ast lp cl be : Loc) :
-    ⊢ □ (srvRestRWH (GF := GF) γB (srvObjsOn al ast lp cl be) -∗
+    ⊢ □ (srvRestRWH (GF := GF) γB (srvObjsOn al ast lp cl be U) -∗
       lease.lessorBeOn lp be ∗ ∃ r, backend.rbPart γB (· = go!"lease") r) := by
   iintro !> Hrw
   iunfold srvRestRWH at Hrw
@@ -199,15 +204,15 @@ strict M1, 2026-11-06: until then mvcc's `storeRb`, the same) and the lessor's h
 any buckets agreeing with the model's off `lease`. (2026-11-02, the backend-auth-split stage: the
 part of `Lease`, split off `srvRestOwn`'s part of the non-cluster buckets; until then the whole
 client half, given back at any buckets.) -/
-theorem srvRestOwnH_lens_revoke [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+theorem srvRestOwnH_lens_revoke [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {U : w64 → Option (List GoString)}
     (d : mvcc.KBReal) (hlp : mvcc.leaseParams d.P) (M : auth.AuthMode) (al ast lp cl : Loc) :
-    ⊢ □ (∀ rs : apply.RestM, srvRestOwnH (GF := GF) M d.γB cl (srvObjsOn al ast lp cl d.be) rs -∗
+    ⊢ □ (∀ rs : apply.RestM, srvRestOwnH (GF := GF) M d.γB cl (srvObjsOn al ast lp cl d.be U) rs -∗
       backend.rbPart d.γB (· = mvcc.leaseName) rs.bk ∗ ⌜mvcc.leaseParams d.P⌝ ∗
         lease.lessorBeOn lp d.be ∗
         (∀ bk, ⌜∀ n, n ≠ mvcc.leaseName → bk.lookup n = rs.bk.lookup n⌝ -∗
           ⌜(rs.bk.lookup mvcc.leaseName).isSome → (bk.lookup mvcc.leaseName).isSome⌝ -∗
           backend.rbPart d.γB (· = mvcc.leaseName) bk ∗ lease.lessorBeOn lp d.be -∗
-          srvRestOwnH M d.γB cl (srvObjsOn al ast lp cl d.be) { rs with bk := bk })) := by
+          srvRestOwnH M d.γB cl (srvObjsOn al ast lp cl d.be U) { rs with bk := bk })) := by
   have hlc := lease_not_clusterBkts
   have hls : restSet M mvcc.leaseName := restSet_of M _ hlc (by
     simp [auth.authBkts, mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName])
@@ -275,14 +280,16 @@ until then the whole `srvRestRW`, which now holds the auth buckets idle and deco
 only them (`SetDowngradeInfo`, `cluster`). -/
 -- (cluster-writers, 2026-12-08) its wand takes the two cluster buckets in the backend's table, as
 -- `clusterApplyRest`'s (the savers' `UnsafePut`s; `notes/specs-only/ledger.md`)
+-- (k0, (a′), 2026-12-12) the lenses at the cluster's lock's URL map `U`, any (`clusterBeOnU`, `srvObjsOn`'s): the rows
+-- keep the lock's `U` (the version slot's share given back at its own lock)
 def clusterApplyOk (c : Loc) : IProp GF :=
   iprop(□ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-      (RO : apply.RestM → IProp GF) (RW : IProp GF),
+      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString)),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
-    roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOn c d.be)) -∗
-    rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be) -∗
+    roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
+    rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
     apply.isCluster c (fun _ => Pk) f (srvBkTie d) RO RW)
 
 instance clusterApplyOk_persistent (c : Loc) : Persistent (clusterApplyOk (GF := GF) c) := by
@@ -298,12 +305,12 @@ and `bootOkR`'s trusted clause `Hisc`, the rows `isClusterRest` keeps: `SetVersi
 and the `versionChanged` field nil or a notifier (`SetVersion`'s `Notify`). -/
 def clusterApplyRest (c : Loc) : IProp GF :=
   iprop(⌜c ≠ null⌝ ∗ □ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-      (RO : apply.RestM → IProp GF) (RW : IProp GF),
+      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString)),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n ∗ (⌜n = null⌝ ∨ isNotifier n)) -∗
-    roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOn c d.be)) -∗
-    rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be) -∗
+    roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
+    rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
     apply.isClusterRest c (fun _ => Pk) f (srvBkTie d) RO RW)
 
 instance clusterApplyRest_persistent (c : Loc) : Persistent (clusterApplyRest (GF := GF) c) := by
@@ -448,14 +455,17 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
       -- (prove-ps2-members, 2026-11-22) and the membership's buckets, which the cluster's `SetBackend`
       -- takes (`bootOk`'s, the user's approval of 2026-11-22)
       (d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI) ∧
-      E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be) ∧
+      E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
       -- (#30, 2026-11-22) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s, `2 ^ 60`); it
       -- implies the `wbInit - 6` the walk's write-token stock needs
       receiptBound GF ≤ 2 ^ 60 ∧
       -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes, which
       -- `OpenSnapshotBackend`'s `BackendPath()` needs (`filepath.Join`'s premise): at a first start
       -- from `bootCfgFresh`'s `DirFits`, at a restart from the image's WAL area (`srvFiles_dataDir_len`)
-      cfg.DataDir'.length < 2 ^ 60⌝ ∗
+      cfg.DataDir'.length < 2 ^ 60 ∧
+      -- (#92 (H), 2026-12-11, E 7615873257) the database syncing (`OpenSnapshotBackend`'s open at the configuration's
+      -- `UnsafeNoFsync`, which the crash-mode open takes; the producers' `bootCfgOk`)
+      cfg.UnsafeNoFsync' = false⌝ ∗
     -- the configuration's fields the snapshot path reads, its feature gate
     -- (premise-fixes-6: until then `cfg.Logger' ≠ null` in the pure part) a zap logger
     srvCfgFieldAddr s go!"Logger" ↦□ cfg.Logger' ∗ zapLoggerOk cfg.Logger' ∗
@@ -542,7 +552,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
     (γt : GName) (d d' : mvcc.KBReal) (al ast lp cl : Loc)
     (hb : beSucc γ E γ' E') (hkb : E.BkTie = srvBkTie d) (hkb' : E'.BkTie = srvBkTie d')
     (hP : d'.P = d.P)
-    (hRO : E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be)) :
+    (hRO : E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)))) :
     srvSnapRO s ci E γr γt ∗ srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ⊢
     srvSnapRO s ci E' γr γt := by
@@ -558,7 +568,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   icombine Hcl H17 gives %e4
   simp only [auth.authIface, lease.lessorIface, interface_mkOk_inj] at e2 e3
   obtain ⟨hkb0, hdbo, hmm, hbuq, hsl, hdir, hsop, hbr, hci, hhk, hwf, hlim, hlp, halbi, hmbP,
-    -, hrb, hdd⟩ := Hp
+    -, hrb, hdd, hnf⟩ := Hp
   rw [hkb] at hkb0
   obtain rfl := srvBkTie_inj d d0 hkb0
   have e2' : ast = ast0 := by
@@ -572,7 +582,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   isplitr
   · ipureintro
     refine ⟨hkb', hdbo, hmm, hbuq, hsl, hdir, hsop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      hRO, hrb, hdd⟩ <;> rw [hP] <;> assumption
+      hRO, hrb, hdd, hnf⟩ <;> rw [hP] <;> assumption
   have e5 : (E.onBe b P f c RO RW γl γk γo).authMode = E.authMode := rfl
   have e6 : (E.onBe b P f c RO RW γl γk γo).RD = E.RD := rfl
   have e7 : (E.onBe b P f c RO RW γl γk γo).γ = E.γ := rfl
@@ -598,7 +608,9 @@ keepfix (c): at the server's cluster `cl`, the resource `srvBeHooked` names; unt
 what `NewServer` and the snapshot walk open it with. `Cleanup`'s `backend.Close` gives the stopped
 lock's view at them (`bStopView`), which the apply thread's halves observe (the stop image). -/
 def srvStopChans (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) : IProp GF :=
-  iprop(backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be ∗
+  -- (D11 (b) layer 2) the backend at its hooks' held resources (`newPostKM`'s), for the stop commit's request
+  iprop(backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P))
+      (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be ∗
     backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be)
 
 instance srvStopChans_persistent (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
@@ -718,13 +730,13 @@ token, the apply thread's `cmpOwn`; the KV `□ isMvcc` in place of `txn.isKV`. 
 `bFile`, the rest resource by the auth mode.) The mode-indexed form is `SnapApplyDefs`'
 `srvSnapAppliedM`. -/
 def srvSnapApplied (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel)
+    (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel)
     (ss : Loc) (bp : GoString) (γm : GName) (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds)
     (idm : w64) (lp al ast cl : Loc) : IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64),
     ⌜beSucc γ E γ' E' ∧ E'.BkTie = srvBkTie d' ∧ d'.P = d.P ∧
-      E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be) ∧
+      E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
       loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
       x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
       x'.chain = apply.alarmChain E.authOn false false ∧
@@ -734,7 +746,7 @@ def srvSnapApplied (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
     applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvApplyKV s E' ρ.wait γ ρ.lw x' ∗ srvRest E' γr A' ∗
+    srvApplyKV s E' ρ.wait γ ρ.lw x' ∗ srvRest E' γr k0 A' ∗
     -- MERGE-TODO(close): `lean`'s `srvKVCloserW s E'` was here (the KV's closer; over the API, the
     -- apply thread's `mvccOpen E'.γ` in `srvApplyKV`)
     srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (1 : Qp).half ∗

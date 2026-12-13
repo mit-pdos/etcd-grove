@@ -175,7 +175,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
     (h_ByteString : zap.ByteString.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.RoleGrantPermission.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r name w b0 sc0 be
+  intro st R M P f T Wb hs Pre Q Post r name w b0 sc0 be BL
   wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
@@ -542,7 +542,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #rl))
       iapply HPutR $$ %st0 %Post %rl %rr' %(grantPerms ps w) %AuthSess.init [HL Hrc Hsw Hrm]
       · iframe HL Hrc Hsw Hrm; ipureintro; rw [hrn]
-        exact ⟨by decide, List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.2 name (by rw [Hlook]; rfl)),
+        exact ⟨trivial, by decide, List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.2 name (by rw [Hlook]; rfl)),
           Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), hgp, auth.grantPerms_sorted ps w Hsrt0⟩
       inext
       iintro ⟨HL, Hsw, Hrr⟩
@@ -552,7 +552,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       obtain ⟨Hrevfit, Hfit, -⟩ := stepOk_at Hok st0 Hl0
       have Hfit' := (Hfit _ _ hstep rfl).1
       ihave #Hcn := capNextM_use M hs _ st0 _ Hl0 hstep $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 name (grantPerms ps w)) Post hs st0)
+      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 name (grantPerms ps w)) Post hs st0 BL)
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 =>

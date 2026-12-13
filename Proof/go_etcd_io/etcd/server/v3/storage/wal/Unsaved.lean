@@ -89,7 +89,7 @@ local macro "unsaved_putbackP" : tactic => `(tactic| (
   iframe Hnc))
 
 -- A return of `false`, the pin put back, in `wal.Unsaved.wp_proof`: `t` for a soft blank WAL (`UnsSoft`, F12 (D1)),
--- `u` (U1) for an untouched WAL at a tail not torn (`¬ TailTorn → d.H = [] → err = nil → False`).
+-- `u` (U1) for an untouched WAL at a tail not torn (`¬ TailTorn → walNzH d.H = [] → err = nil → False`).
 set_option hygiene false in
 local macro "unsaved_false" t:term "," u:term : tactic => `(tactic| (
   iapply HΦ
@@ -105,7 +105,7 @@ local macro "unsaved_false" t:term "," u:term : tactic => `(tactic| (
   · ipureintro; exact hG _ $t
   isplitr
   · iapply unsaved_clause dir ic (TailTorn walCodec Mr d lay) (TailHard walCodec Mr d lay) _ _ o
-      (¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) (d.H = []) hfreshU
+      (¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) (walNzH d.H = []) hfreshU
       (fun hH hnt hnh _ => hSoftF $t hH hnt hnh) $$ Htorn Hhard
   icases Htorn with (%hnt | #Ht)
   · ileft; ipureintro; exact fun _ he hf => $u hnt (hfreshU hf) he
@@ -286,19 +286,19 @@ theorem wal.Unsaved.wp_proof
   · -- a WAL: every segment pinned
     obtain ⟨hljr, hX, hcoh, habs, hid, hnd, hsn⟩ := hpin
     -- (option 1) a fresh WAL at a clean incarnation: the pinned history is empty too
-    have hfreshU : (∃ dc : WalDur, o = some dc ∧ dc.H = [] ∧ dc.cut = 0 ∧ dc.pur = 0) → d.H = [] := by
+    have hfreshU : (∃ dc : WalDur, o = some dc ∧ walNzH dc.H = [] ∧ dc.cut = 0 ∧ dc.pur = 0) → walNzH d.H = [] := by
       rintro ⟨dc, rfl, hH, -, -⟩
       have h' : walDurLe dc d := hle
-      exact h'.1.symm.trans hH
+      rw [← h'.1]; exact hH
     -- (F12 (D1)) a soft blank WAL (`UnsSoft`); the clean token's zeroed tail is one
-    have hsoftCl : cln = true → d.H = [] → UnsSoft walCodec Mr d lay := fun hc hH =>
+    have hsoftCl : cln = true → walNzH d.H = [] → UnsSoft walCodec Mr d lay := fun hc hH =>
       ⟨hH, tailZeros_not_tailTorn _ _ (htz hc), tailZeros_not_tailHard _ _ (htz hc)⟩
     have hG : ∀ e : GoInterface, (UnsSoft walCodec Mr d lay → ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) →
-        (cln = true → (∃ dc : WalDur, o = some dc ∧ dc.H = [] ∧ dc.cut = 0 ∧ dc.pur = 0) →
+        (cln = true → (∃ dc : WalDur, o = some dc ∧ walNzH dc.H = [] ∧ dc.cut = 0 ∧ dc.pur = 0) →
           (false = true ∧ e = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) :=
       fun _ h hc hf => Or.inr (h (hsoftCl hc (hfreshU hf)))
     have hSoftF : (UnsSoft walCodec Mr d lay → ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) →
-        d.H = [] → ¬ TailTorn walCodec Mr d lay → ¬ TailHard walCodec Mr d lay →
+        walNzH d.H = [] → ¬ TailTorn walCodec Mr d lay → ¬ TailHard walCodec Mr d lay →
           ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p) :=
       fun h hH hnt hnh => h ⟨hH, hnt, hnh⟩
     unfold walPinAllRes
@@ -386,7 +386,7 @@ theorem wal.Unsaved.wp_proof
       simp only [hix, decide_false, Bool.not_false]
       unsaved_putbackP
       (try wp_auto)
-      have hix' : d.H = [] → False := fun hH => absurd (by
+      have hix' : walNzH d.H = [] → False := fun hH => absurd (by
         obtain ⟨sq, hsq⟩ := habs.nameZero hf0 g0 hg0
         have hs1 := (scanWalName_walFileName sq 0).2
         rw [← hsq, hs0.2] at hs1
@@ -402,7 +402,7 @@ theorem wal.Unsaved.wp_proof
       exact ⟨_, _, by rw [hgn, walFileName_walNameStr]⟩
     wp_apply wp_valid lg rn ws (DFrac.own 1) hwsN $$ [Hws] as Hws
     · iframe
-    have hvb : d.H = [] → walSeqOk 0 (ws.map walNameSeq) = true := fun hH => by
+    have hvb : walNzH d.H = [] → walSeqOk 0 (ws.map walNameSeq) = true := fun hH => by
       obtain ⟨-, g, hg⟩ := fresh_one_seg habs hH
       rw [hws, hg]
       simp only [List.map_cons, List.map_nil]
@@ -511,7 +511,7 @@ theorem wal.Unsaved.wp_proof
       rw [rdRest_start, hbs]
       exact unsaved_soft_read walCodec_ok habs hid.1 hid.2.1 hs
     -- (U1) an untouched WAL at a tail not torn: the reader reads `Create`'s records, then a pending entry run
-    have hUR : ¬ TailTorn walCodec Mr d lay → d.H = [] →
+    have hUR : ¬ TailTorn walCodec Mr d lay → walNzH d.H = [] →
         UntRecs Mr d.metadata (rdRest walCodec (fs.map (·.bs)) 0 0#32).recs :=
       fun hnt hH => untouched_recs habs hid.1 hid.2.1 hH hnt _ hbs
     ihave %hnn := decEnv_nonnil IoE eof ueof $$ Hde
@@ -744,7 +744,7 @@ theorem wal.Unsaved.wp_proof
       have := hent hs he
       simp only [List.length_append, List.length_singleton]; omega
     -- (U1) on an untouched WAL at a tail not torn, a record the reader accepts is `Create`'s or an entry record
-    have hUmem : ¬ TailTorn walCodec Mr d lay → d.H = [] → ¬ (rd.typ = crcType ∧ crcRecBad c' rd) →
+    have hUmem : ¬ TailTorn walCodec Mr d lay → walNzH d.H = [] → ¬ (rd.typ = crcType ∧ crcRecBad c' rd) →
         rd.typ = crcType ∨ rd.typ = metadataType ∨ rd.typ = snapshotType ∨ rd.typ = entryType :=
       fun hnt hH hnc => untRecs_typ (hUR hnt hH) (vsLoop_ok hL hgd hnc).1
     have hentE' : ent = true → ∃ x ∈ acc ++ [rd], x.typ = entryType := fun h => by

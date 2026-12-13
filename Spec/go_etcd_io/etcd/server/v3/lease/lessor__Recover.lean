@@ -6,6 +6,7 @@ receiver epochs, S8c (2026-10-24), for `applySnapshot`; until the lease-expiry p
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorRecover
@@ -70,12 +71,15 @@ it), given back: the recovered leases' expiry records are all `forever` (ledger 
 TTL is at most `MaxLeaseTTL` (what `Grant` writes when its lessor's `minLeaseTTL` is: the lessor keeps every live
 lease's TTL in `ttlInv`, which `Promote` reads; ledger 2026-12-09 r38). (#90 pg66, S8c's (B), ledger pg65 (R1),
 coordinator-E #84 7609725506) Each record's TTL record (`lease.ttlRec`) at the lessor's minimum, as `Grant`'s wand: the
-lessor keeps one for every live lease (`ttlTie`), and `Recover`'s leases are the records'. -/
+lessor keeps one for every live lease (`ttlTie`), and `Recover`'s leases are the records'. (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev lease.lessor.Recover.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (oldbe : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (rd rd0 : GoFunc) (L : List w64)
     (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (mono : Bool)
-    (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64) (Lr : List w64) (ε : Nat),
+    (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64) (Lr : List w64) (ε : Nat)
+    (Pr : GMap GoString backend.BktData → IProp GF),
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (mono = true → ∀ id ∈ L, id ∈ recs.map (·.1)) → (∀ id ∈ recs.map (·.1), id ∈ U → id ∈ L) →
@@ -89,8 +93,9 @@ abbrev lease.lessor.Recover.spec : Prop :=
         lease.lF go!"minLeaseTTL" lp ↦□ mt -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL mt tr))) ∗
       lease.lessorBeOn lp oldbe ∗ lease.leaseOwn γl L I ∗ lease.leaseRevokers γl L ∗
       lease.rdOwn γl rd0 ∗ □ ([∗list] id ∈ recs.map (·.1), lease.leaseGranted γl id) ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
-      backend.rbPart d.γB S r ∗ lease.epochHalf γl ε ∗ lease.epochEnded γl ε }}
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
+      backend.rbPart d.γB S r ∗ lease.epochHalf γl ε ∗ lease.epochEnded γl ε ∗
+      backend.rbUpdS Pr S r (r.insert go!"lease" ((r.lookup go!"lease").getD ∅)) }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty @!!
       go!"Recover")) (Val #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)))

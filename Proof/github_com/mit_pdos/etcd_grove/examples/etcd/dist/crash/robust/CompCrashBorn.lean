@@ -101,10 +101,14 @@ theorem walClosedK_unborn (a : WalA GF) (iw : Nat) (Hs : WalHist) (dr : Bool) (i
       simp only [Perennial.EtcdGrove.Robust.walClosedK]
       iintro ⟨%d, %σ, -, -, -, -, %hf⟩
       obtain ⟨-, -, -, -, hm, hc⟩ := hf
-      have e : Hs = [] := List.eq_nil_of_length_eq_zero hm.symm
-      subst e
+      have h0 : Perennial.EtcdGrove.Robust.walNz Hs = [] := List.eq_nil_of_length_eq_zero hm.symm
       exfalso
-      cases dr <;> simp [walRestartHist_nil, Perennial.EtcdGrove.Robust.walReadsOf] at hc
+      have hl := congrArg List.length hc
+      cases dr
+      · simp [Perennial.EtcdGrove.Robust.walReadsOf_length, h0] at hl
+      · by_cases hd : walNeedsDrop Hs = true
+        · exact Perennial.EtcdGrove.Robust.walNz_ne_nil_of_needsDrop hd h0
+        · simp [walRestartHist, hd, Perennial.EtcdGrove.Robust.walReadsOf_length, h0] at hl
 
 /-- **A lent WAL's crash with the history from the code** (slot arm (ii)'s open WAL, before `newRaftNode`): the lent
 residue `walRep_crash` leaves, the history `walHistH h Hs true` the code holds and its synced mark `m0`, with the crash
@@ -123,14 +127,14 @@ theorem compCrash_walLentCode (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta)
   ihave Hb := Perennial.EtcdGrove.Robust.walRepR_born_crash h W' md m E $$ [Hcs Hl Hu Hc]
   · iframe Hcs Hl Hu Hc
   imod Hb $$ %Hs %m0 HH Hm with ⟨-, %j, %hj, Hf⟩
-  obtain ⟨hs, h1, h2, h3⟩ := hok j hj.1 hj.2
+  obtain ⟨hs, h1, h2, h3, h4⟩ := hok j hj.1 hj.2
   obtain ⟨σ, hσ⟩ := Option.isSome_iff_exists.1 hs
   imodintro
   iexists j, σ
   isplitr
   · ipureintro; exact ⟨hj.1, hj.2, hσ⟩
   have hpre : walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) ∧
-      walIdxLe (2 ^ 61 - 1) (Hs.take j) := ⟨hσ, h1, h2, h3⟩
+      walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j) := ⟨hσ, h1, h2, h3, h4⟩
   iapply Hf $$ %σ %hpre
 
 /-- **The WAL store's open arm at a born state** (the run's handle `h` shot, arms (i)/(ii)): the history lent to raft
@@ -171,6 +175,7 @@ theorem compCrash_walBornArm (a : WalA GF) (γk γhw γnm γds : GName) (h : Wal
 (`walHistH_dirIsI_excl`); its stop's arm is refuted by the stop's token (`rnTakenK_stop`). -/
 theorem compCrash_filesK_dur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
     (h : WalH GF) (E : CoPset) (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN)
+    (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN)
     (i : Nat) (σ : StorContents) (id' cid : w64) (Hs : WalHist) :
     letI := srvStor (GF := GF) γn
     (⊢ srvDurKeep γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗
@@ -178,9 +183,9 @@ theorem compCrash_filesK_dur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) 
   iintro Hk #Hcl Hlc #Hcr Hf
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
-  imod hR γn id νk h E (fun _ _ => iprop(False)) hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hf] with
+  imod hR γn id νk h E (fun _ _ => iprop(False)) hE1 hE2 hE3 $$ Hinv Hcl Hlc Hcr Htk Hx [Hf] with
     (⟨%S, %σ', %l, %Hc, HF, -⟩ | Ht)
-  · iintro %Hs' %n %_ Hr -
+  · iintro %Hs' %n %_ - Hr -
     iexfalso
     iunfold walFilesK at Hf
     icases Hf with ⟨%d, Hd, -⟩
@@ -203,7 +208,8 @@ at the new names `W'`) give the next generation's `walBornC` at a kept prefix `H
 bound `l`: `crashImageR_of_rnDurK`'s inputs). -/
 theorem compCrash_bornDur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
     (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat) (E : CoPset)
-    (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN)
+    (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN) :
     letI := srvStor (GF := GF) γn
     (⊢ srvDurKeep γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗
       (letI := h.ext; letI := h.semOk; letI := h.has
@@ -216,9 +222,9 @@ theorem compCrash_bornDur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id
   iintro Hk #Hcl Hlc #Hcr Hw
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
-  ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash h W' md m (E \ ↑rnDurKN) $$ Hw
-  ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ $$ Hcb
-  imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC h W' md m Hc) hE1 hE2 $$
+  ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash h W' md m ((E \ ↑rnDurKN) \ ↑walHistKN) $$ Hw
+  ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ _ $$ Hcb
+  imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC h W' md m Hc) hE1 hE2 hE3 $$
       Hinv Hcl Hlc Hcr Htk Hx Hcb with
     (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
   · imodintro
@@ -243,7 +249,8 @@ residue (with the WAL directory's call permission's half) and the next generatio
 generation). -/
 theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF := GF) (hG := ⟨G, atCtx L⟩))
     (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat)
-    (E : CoPset) (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    (E : CoPset) (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN)
+    (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     letI := srvStor (GF := GF) γn
     (⊢ srvDurKeep (hG := ⟨G, atCtx L⟩) γn id νk h -∗ isCluster (GF := GF) γn.cl srvClusterN -∗ £ 1 -∗
@@ -257,14 +264,15 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
         raftState (GF := GF) γn.cl id S ∗ nodeVacant (GF := GF) γn.cl id ∗
         walSnapCert (hG := ⟨G, atCtx L⟩) γn.cl σ ∗ isCommittedLogLb (GF := GF) γn.cl l) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  rw [Perennial.EtcdGrove.Robust.walLentAt_genEq (G := G) (atCtx L) (atCtx L') h md m]
   iintro Hk #Hcl Hlc #Hcr Hw
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
-  ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash (hG := ⟨G, atCtx L'⟩) h W' md m (E \ ↑rnDurKN) $$ Hw
+  ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash (hG := ⟨G, atCtx L'⟩) h W' md m ((E \ ↑rnDurKN) \ ↑walHistKN) $$ Hw
   imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc)
-      hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hcb] with
+      hE1 hE2 hE3 $$ Hinv Hcl Hlc Hcr Htk Hx [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
-  · iintro %Hs %n %_ Hr #Hsy
+  · iintro %Hs %n %_ - Hr #Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
     imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).2 $$ Hr
@@ -412,19 +420,19 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   · isplitr; · iexact Hhs
     iexact Hwr
   rotate_left
-  · imod compCrash_filesK_dur hR γn id νk h ⊤ (by simp) hE2 i σ0 id0 cid Hs0 $$ Hdk [] Hl1 Hcr Hfk with %hF
+  · imod compCrash_filesK_dur hR γn id νk h ⊤ (by simp) hE2 walHistKN_sub_top_rnDurKN i σ0 id0 cid Hs0 $$ Hdk [] Hl1 Hcr Hfk with %hF
     · rw [hγ]; iexact Hcl
     exact hF.elim
   -- raft's durability crashed with the lent history
   icases (Fs.osCallPerm_halves (L := atCtx L') (Fs.callKey h.R h.dir) 1).1 $$ Hcp with ⟨Hcp1, -⟩
-  imod compCrash_bornDurG L L' hR γn id νk h W' wm (m0 + 1) ⊤ (by simp) hE2 $$ Hdk [] Hl1 Hcr [Hcw Hl Hu Hcp1]
+  imod compCrash_bornDurG L L' hR γn id νk h W' wm (m0 + 1) ⊤ (by simp) hE2 walHistKN_sub_top_rnDurKN $$ Hdk [] Hl1 Hcr [Hcw Hl Hu Hcp1]
     with ⟨%S, %σ, %l, %Hc, Hbc, %hpure, Hrs, Hnv, #Hsc, #Hlb⟩
   · rw [hγ]; iexact Hcl
   · iframe Hcw Hl Hu Hcp1
   obtain ⟨hrd, hS⟩ := hpure
   iunfold Perennial.EtcdGrove.Robust.walBornC at Hbc
   icases Hbc with ⟨Hrc, %hm, -⟩
-  have hne' : Hc ≠ [] := by intro e; subst e; simp at hm
+  have hne' : Perennial.EtcdGrove.Robust.walNz Hc ≠ [] := by intro e; rw [e] at hm; simp at hm
   -- the data rows of the carried payload
   icases dataCarry_bornRows C id L L' N.c (P.cl.at N.γkb) d' (hKB N.γkb) $$ Hcar with ⟨Hcar, %D, %hD, #HrD⟩
   icases HrD with ⟨%γm, HrD⟩

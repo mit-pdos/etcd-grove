@@ -39,8 +39,8 @@ theorem bootStage_dataOf_of_B {D : backend.Data} (h : bootStageB D) : Skel.Model
 
 /-- **Row D6's pure part at the realization's view**: `dataCrashC` gives `dataCrashP` at `skelK cl`. -/
 theorem dataCrashP_of_holds (cl : Cluster) : dataCrashP_of.law (skelK (GF := GF) cl) := by
-  intro d d' ⟨hs, hr, hD⟩
-  refine ⟨?_, ?_, ?_⟩
+  intro d d' ⟨hs, hr, hp, hD⟩
+  refine ⟨?_, ?_, by show (dataAOf d').prov = .none; simp [hp], ?_⟩
   · show (dataAOf d').snaps = (dataAOf d).snaps
     funext j
     simp only [dataAOf_snaps, hs]
@@ -56,8 +56,8 @@ theorem dataCrashP_of_holds (cl : Cluster) : dataCrashP_of.law (skelK (GF := GF)
 /-- (D3-16) **Row D6's pure part before `Finalize`**: `dataCrashCU` gives `dataCrashPU` at `skelK cl`
 (`skelK_dataCrashPU_of`; a concrete boot stage is at stored index 0). -/
 theorem dataCrashPU_of_holds (cl : Cluster) : dataCrashPU_of.law (skelK (GF := GF) cl) := by
-  intro d d' ⟨hs, hr, hD⟩
-  refine skelK_dataCrashPU_of cl hs hr (fun D0 h0 => ?_)
+  intro d d' ⟨hs, hr, hp, hD⟩
+  refine skelK_dataCrashPU_of cl hs hr hp (fun D0 h0 => ?_)
   rcases hD D0 h0 with ⟨hb, hp⟩ | ho
   · left; refine ⟨?_, hp⟩
     have hb' : metaIdx D0 = W64 0 := hb

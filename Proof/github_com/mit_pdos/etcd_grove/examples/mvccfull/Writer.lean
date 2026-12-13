@@ -174,7 +174,8 @@ def hookPost (mp : Loc) (i : w64) : IProp GF :=
 /-- **The member's hook `f`** (persistent; `newMember`'s closure): its triple at every index, under
 the batch lock (invariant `True`: the tester's backend has none). -/
 def hookOk (mp : Loc) (f : GoFunc) : IProp GF :=
-  iprop(⌜f ≠ func.nil⌝ ∗ □ ∀ i s, mvcc.api.hookRun iprop(True) f (hookPre mp i s) iprop(True ∗ hookPost mp i))
+  iprop(⌜f ≠ func.nil⌝ ∗ □ ∀ i s (BL : Loc → backend.RView → IProp GF),
+    mvcc.api.hookRun iprop(True) f (hookPre mp i s) iprop(True ∗ hookPost mp i) BL)
 
 /-- **The census before the backend's `Close`** (a backend `bk` the store used): with the lessor's
 write right's open share, the half the writer keeps and the store's rest (`storageRest`: from the
@@ -605,6 +606,7 @@ theorem inc_open_backend [ThreadBoundLe GF (2 ^ 28)] (hopen : etcdStorage_open.l
   ihave #Hks := mvcc.keySized_all (GF := GF)
   icases backend.newPostK_named γB (mvccfull.rcP lim) (fun _ => mvccW gx) (fun _ => iprop(True))
     backend.bFresh be D $$ Hnew with ⟨#Hb, #Hsc, Hk, Hv, Hh, Hrb, Hrd, Hdl, Hfk, Hsr, -⟩
+  ihave #HbI := backend.isBackendS_isBackend _ _ _ _ _ _ be $$ Hb
   icases (backend.bFresh_eq γB).1 $$ Hk with ⟨Hwb, Ho⟩
   icases (backend.bOpen_one_pool γB).1 $$ Ho with ⟨Hoh, Hpl, Hos⟩
   imod backend.rdToks_pool hT ⊤ γB (mvccfull.rcP lim) be $$ Hrd with ⟨#Hpool, Hrs⟩

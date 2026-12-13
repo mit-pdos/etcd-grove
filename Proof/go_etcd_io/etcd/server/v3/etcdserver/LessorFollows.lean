@@ -234,7 +234,7 @@ theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
   iunfold srvKVInvsU at H
   icases H with ⟨#H', -⟩
   iunfold srvKVInvs at H'
-  icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, %Hm2, #Ht⟩
+  icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, %Hm2, #Ht, -⟩
   iframe Hk Ht
   ipureintro; exact ⟨Hm.2, HNx, Hm2.1⟩
 

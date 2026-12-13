@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendRecsSnap
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreImageOpen
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreMoves
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.BasicLaws
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -338,13 +339,9 @@ theorem watchableStore.Restore.wp_api
     have hres : r.resumes = true := by rw [hru, hu]
     ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ []
     · simp only [kbReq]
-      iunfold bkReq
-      iright
-      iexists (lateW d'.gx), Pk'
-      iframe Hbk'
-      iapply backend.commitReqD_of_commitReq
+      -- (D11 (b) layer 2) the storage's request is the real backend's (`bkReq_of_req`)
       iunfold storageReq at Hreq
-      iexact Hreq
+      iapply bkReq_of_req $$ Hreq
     by_cases hf : f = func.nil
     · -- the hook unset (at any share): the caller's view shift
       subst hf
@@ -377,8 +374,8 @@ theorem watchableStore.Restore.wp_api
       iexists (some #f), DFrac.discard, Pre, Q', Post, X, Y
       unfold resumeCtxM resumeBackM
       simp only [hres, ↓reduceIte]
-      iunfold hookRun at Hrun
-      simp only [hf, ↓reduceIte]
+      unfold storageBL
+      ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
       isplitl [HX HPre Hrun Hupd]
       · iframe HX HreqK
         isplitr
@@ -387,7 +384,7 @@ theorem watchableStore.Restore.wp_api
           isplitr
           · ipureintro; exact ⟨rfl, hf⟩
           iexact Hhk
-        iunfold csContract
+        iunfold csContractL
         iframe HPre Hrun Hupd
       · iintro ⟨HPost, HY, -⟩
         iframe HPost HY
@@ -638,13 +635,9 @@ theorem store.Restore.wp_api
     have hres : r.resumes = true := by rw [hru, hu]
     ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ []
     · simp only [kbReq]
-      iunfold bkReq
-      iright
-      iexists (lateW d'.gx), Pk'
-      iframe Hbk'
-      iapply backend.commitReqD_of_commitReq
+      -- (D11 (b) layer 2) the storage's request is the real backend's (`bkReq_of_req`)
       iunfold storageReq at Hreq
-      iexact Hreq
+      iapply bkReq_of_req $$ Hreq
     by_cases hf : f = func.nil
     · -- the hook unset (at any share): the caller's view shift
       subst hf
@@ -677,8 +670,8 @@ theorem store.Restore.wp_api
       iexists (some #f), DFrac.discard, Pre, Q', Post, X, Y
       unfold resumeCtxM resumeBackM
       simp only [hres, ↓reduceIte]
-      iunfold hookRun at Hrun
-      simp only [hf, ↓reduceIte]
+      unfold storageBL
+      ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
       isplitl [HX HPre Hrun Hupd]
       · iframe HX HreqK
         isplitr
@@ -687,7 +680,7 @@ theorem store.Restore.wp_api
           isplitr
           · ipureintro; exact ⟨rfl, hf⟩
           iexact Hhk
-        iunfold csContract
+        iunfold csContractL
         iframe HPre Hrun Hupd
       · iintro ⟨HPost, HY, -⟩
         iframe HPost HY

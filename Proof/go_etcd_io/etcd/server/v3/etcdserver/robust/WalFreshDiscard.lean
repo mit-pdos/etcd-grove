@@ -217,7 +217,7 @@ theorem walPhC_discView (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64
     cases o with
     | none => exact absurd rfl (hic (by rw [h1]; decide))
     | some d =>
-      icases Hcl with (%hn | #Hcl | %ht)
+      icases Hcl with (%hn | ⟨#Hcl, %hs⟩ | %ht)
       · cases hn
       rotate_left
       · exfalso
@@ -229,14 +229,14 @@ theorem walPhC_discView (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64
       isplitr
       · iexact Hcl
       isplitr
-      · ipureintro; exact ⟨hns d rfl, hcw⟩
+      · ipureintro; exact ⟨hs d rfl, hcw⟩
       iintro Hd
       iexists some d
       isplitl [Hd]
       · iexact Hd
       isplitr
       · ipureintro; exact ⟨hcw, hef, hns, hic⟩
-      iright; ileft; iexact Hcl
+      iright; ileft; iframe Hcl; ipureintro; exact hs
   · simp only [walPhC, walProbeC]
     rw [if_pos h1]
     rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
@@ -294,12 +294,12 @@ theorem walPhC_discWin (a : WalA GF) (i : Nat) (w : WalAbs) (d : WalDur) (hns : 
   · iexact Hd
   isplitr
   · ipureintro
-    refine ⟨?_, Or.inr ⟨_, rfl, hns.1, rfl⟩, fun d' h' => ?_, fun _ => by simp⟩
+    refine ⟨?_, Or.inr ⟨_, rfl, hns.toW.1, rfl⟩, fun d' h' => ?_, fun _ => by simp⟩
     · rcases hcw with h | ⟨md, d', hw, hd', hmd⟩
       · exact Or.inl h
       · cases hd'; exact Or.inr ⟨md, _, hw, rfl, hmd⟩
-    · cases h'; exact hns
-  iright; ileft; iexact Hcl
+    · cases h'; exact hns.toW
+  iright; ileft; iframe Hcl; ipureintro; intro d' h'; cases h'; exact hns
 
 /-- **The end's content** (after `Discard`'s fsync): the checked pin at `(i+2, (0, 1))` at `.none`, no WAL. -/
 theorem walPhC_discEnd (a : WalA GF) (i : Nat) :

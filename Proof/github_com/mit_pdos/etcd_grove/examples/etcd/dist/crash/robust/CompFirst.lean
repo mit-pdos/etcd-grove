@@ -169,8 +169,8 @@ theorem walRepCF_boot (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : Wa
       · ipureintro; intro _; exact hp
       iright; iexact HKn
     · ihave #Hn : iprop(WalFs.walNamed a.dir i) $$ [Hk]
-      · unfold walFilesK
-        icases Hk with ⟨%d, -, #Hn, -, -⟩
+      · unfold Perennial.EtcdGrove.Robust.walFilesZ walFilesK
+        icases Hk with ⟨%Hz, ⟨%d, -, #Hn, -, -⟩, -⟩
         iexact Hn
       ihave Hr : iprop(Perennial.EtcdGrove.Robust.walRestAt a i (.made md [] m)) $$ [Hk]
       · simp only [Perennial.EtcdGrove.Robust.walRestAt, Perennial.EtcdGrove.Robust.walNilAt]

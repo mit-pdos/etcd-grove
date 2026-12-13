@@ -14,6 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.schema.BackendMemberKey
 public import Spec.encoding.json.MarshalMemberPtr
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBkts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonMemberEnc
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -109,8 +110,25 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-set_option maxHeartbeats 1000000 in
-theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
+namespace backend
+
+theorem batchLocked_rb_split (γ : BNames) (P : BParams) (b : Loc) (st : BSess) :
+    batchLocked (GF := GF) γ P b st ⊢
+      rbOwn γ (rbData P st.S) ∗ (rbOwn γ (rbData P st.S) -∗ batchLocked γ P b st) := by
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt trkSide trkHalf
+  iintro ⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, %n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, #Hbr, %Hok⟩, %Hwf⟩
+  icases rbSide_own_split γ P _ _ $$ Hb with ⟨Hb, Hback⟩
+  iframe Hb
+  iintro Hb
+  ihave Hb := Hback $$ Hb
+  iexists t, db
+  iframe
+  iframe #
+  ipureintro; exact ⟨Hok, Hwf⟩
+end backend
+
+set_option maxHeartbeats 1600000 in
+theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
     (hKey : schema.BackendMemberKey.spec (GF := GF) (hG := hG))
     (hMarshal : encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -120,9 +138,9 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
-    schema.membershipBackend.MustSaveMemberToBackend.spec (GF := GF) (hG := hG) := by
-  intro mb lg d P f Pre Q Post S bk m mm W hS _hbm hm
-  wp_start as ⟨#Hbe, #Hlgf, %Hlg, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb, Hmem⟩
+    schema.membershipBackend.MustSaveMemberToBackend.specClose (GF := GF) (hG := hG) := by
+  intro mb lg d P f Pre Q Post S bk m mm W Pr hS _hbm hm
+  wp_start as ⟨#Hbe, #Hlgf, %Hlg, #Hhk, %Hf, Hpre, Hrun, Hwt, Hrt, #HB, Hrb, Hmem, HU⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Hjpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.json $$ []
@@ -131,7 +149,7 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%bm, #HM, -⟩, -, -, -⟩
   ihave #Hbm := schema.members_isBucket hID hName hSafe bm $$ [$Hpkg $HM]
-  icases backend.isBackend_b d.γB d.P W P d.be $$ HB with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -,
+  icases backend.isBackend_b d.γB d.P W P d.be Pr $$ HB with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -,
     -, -, -, %HPw⟩
   -- the bucket's parameters
   have hRBm : d.P.RB mvcc.membersBI.name = true := schema.kb_RB d _ (by decide)
@@ -154,28 +172,23 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
   ihave #Hvs' : (vs ↦*□ apply.memberEnc mm : IProp GF) $$ []
   · rw [← Hjs]; iexact Hvs
   (try wp_auto)
-  wp_apply (hBT d.γB d.P W P d.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d.γB d.P W P Pr d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
-  iunfold srvApi.csContractA at Hcs
-  icases Hcs with ⟨Hpre, Hrun, Hcl⟩
-  have hrun : mvcc.api.hookRun (GF := GF) P f Pre Q =
-      iprop(□ {{ P ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }}) := by
-    unfold mvcc.api.hookRun; exact if_neg Hf
-  rw [hrun]
+  ihave Hrun := mvcc.api.hookRun_lent (GF := GF) P f Pre Q _ Hf $$ Hrun
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P W P d.be t backend.rdOpen DFrac.discard f Pre Q)
-    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, Ho, -⟩
+  wp_apply (hLI d.γB d.P W P Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
+    $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, HPr, Ho, -⟩
   · iright
-    iframe Hrun
-    ipureintro; exact Hf
-  ihave HPP := Hcl $$ HQ
-  imod HPP with ⟨HP, HPost⟩
+    isplitr
+    · ipureintro; exact Hf
+    iexact Hrun
   (try wp_auto)
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
   -- `UnsafePut(Members, mkey, mvalue)`
+  icases backend.batchLocked_rbPart d.γB d.P d.be st S bk $$ [$Hl $Hrb] with ⟨Hl, Hrb, %HagS⟩
   icases schema.rbPart_focus d.γB S bk mvcc.membersBI.name hS $$ Hrb with ⟨Hr, Hback2⟩
   icases backend.batchLocked_rbPart d.γB d.P d.be st (· = mvcc.membersBI.name) bk $$ [$Hl $Hr]
     with ⟨Hl, Hr, %Hag⟩
@@ -197,10 +210,11 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
   have hlen1 : (types.idStr mm.id).length ≤ backend.maxKeySize := by
     have := types.idStr_length mm.id
     unfold backend.maxKeySize; omega
-  wp_apply (hUP d.γB d.P W P d.be t st bm mvcc.membersBI ks vs (types.idStr mm.id)
+  wp_apply (hUP d.γB d.P W P Pr d.be t st bm mvcc.membersBI ks vs (types.idStr mm.id)
       (apply.memberEnc mm) hm hlen0 hlen1 (by omega) (fun h => absurd h (by rw [hSBm]; decide))
       (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
-      (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
+      (mvcc.KBReal.P_hv_of_ne d (by decide))
+      (mvcc.KBReal.P_hw_of_ne d (by decide)) false false
       (_hkc := by decide))
     $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hvs' $Hhkp $Hr $Hfkp] as ⟨Hl, -, Hr, -⟩
   -- the part of `members`, at the entry put
@@ -236,10 +250,17 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
       show sint.Z (st.pend + W64 1) = _; word
     omega
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin d.γB d.P _ hvs
+  -- the caller's update of `Pr`, from the session's start to its end (D11 (b) slice 4)
+  have hmod := backend.rbAgree_modify (P := d.P) (S := S) (D := st.S) (bk := bk) (n := mvcc.membersBI.name)
+    (fun b => b.insert (types.idStr mm.id) (apply.memberEnc mm)) HagS hRBm hS
+  icases backend.batchLocked_rb_split d.γB d.P d.be st1 $$ Hl with ⟨Hrb1, Hback1⟩
+  iunfold backend.rbCloseS at HU
+  imod HU $$ %(backend.rbData d.P st.S) %(backend.rbData d.P st1.S) %HagS %hmod.1 %hmod.2 HQ HPr Hrb1 with ⟨HP, HPost, HPr, Hrb1⟩
+  ihave Hl := Hback1 $$ Hrb1
   iunfold apply.bkWT at Hwt
-  wp_apply (backend.batchTxBuffered.Unlock.spec_free hUL d.γB d.P W P d.be t st1 Post S _
-      Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt $Hrb HW HP HPost] as ⟨HPost, Hrb⟩
-  · ileft; iframe HW HP HPost Hth; ipureintro; exact Hnw
+  wp_apply (backend.batchTxBuffered.Unlock.spec_freeR hUL d.γB d.P W P Pr d.be t st1 Post S _
+      Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt $Hrb HW HP HPost HPr] as ⟨HPost, Hrb⟩
+  · ileft; iframe HW HP HPost Hth HPr; ipureintro; exact Hnw
   (try wp_auto)
   iapply HΦ
   iframe HPost Hmem
@@ -247,6 +268,40 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
   · iunfold apply.bkRT; iframe Hrd Ho
   iExactEq Hrb
   rfl
+
+theorem schema.membershipBackend.MustSaveMemberToBackend.ofClose
+    (h : schema.membershipBackend.MustSaveMemberToBackend.specClose (GF := GF) (hG := hG)) :
+    schema.membershipBackend.MustSaveMemberToBackend.specPlain (GF := GF) (hG := hG) := by
+  intro mb lg d P f Pre Q Post S bk m mm W Pr hS hbm hm
+  iintro %Φ ⟨#Hpkg, #Hbe, #Hlgf, %Hlg, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb, Hmem, HU⟩ HΦ
+  iunfold srvApi.csContractA at Hcs
+  icases Hcs with ⟨Hpre, Hrun, Hcl⟩
+  iapply (h mb lg d P f Pre Q Post S bk m mm W Pr hS hbm hm) $$ [Hpre Hrun Hcl Hwt Hrt Hrb Hmem HU] HΦ
+  iframe Hpkg Hbe Hlgf Hhk Hpre Hrun Hwt Hrt HB Hrb Hmem
+  isplitr
+  · ipureintro; exact Hlg
+  isplitr
+  · ipureintro; exact Hf
+  iunfold backend.rbCloseS
+  iintro %v0 %v1 %h0 %h1 %hoff HQ HPr Hrb1
+  imod Hcl $$ HQ with ⟨HP, HPost⟩
+  iframe HP HPost Hrb1
+  iunfold backend.rbUpdS at HU
+  iapply HU $$ %v0 %v1 %h0 %h1 %hoff HPr
+
+theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
+    (hKey : schema.BackendMemberKey.spec (GF := GF) (hG := hG))
+    (hMarshal : encoding.json.MarshalMemberPtr.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    schema.membershipBackend.MustSaveMemberToBackend.spec (GF := GF) (hG := hG) := by
+  have h := schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose hKey hMarshal hBT hLI hUP hUL hID hName hSafe
+  exact ⟨schema.membershipBackend.MustSaveMemberToBackend.ofClose h, h⟩
 
 end proof
 

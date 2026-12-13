@@ -51,7 +51,7 @@ theorem dataU.backendClose_holds (c : DataNU) (imgF : GooseLocalGS GF → w64 �
   icases HU with ⟨%g, %J, %i0, %γB, %be0, %hg, #Hs, Hv, #Hk, HC, Hst, Hr⟩
   iunfold bkCloseU at HC
   icases HC with ⟨%bk, %P, %W, %Pk, %be, %t, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
-  wp_apply (hClose bkl bk γB P W Pk be t) $$ [Hopen]
+  wp_apply (hClose bkl bk γB P W Pk (fun _ => iprop(True)) be t) $$ [Hopen]
   · iframe Hopen; iframe #; ipureintro; exact Hbe
   iapply HΦ
   iexact HO

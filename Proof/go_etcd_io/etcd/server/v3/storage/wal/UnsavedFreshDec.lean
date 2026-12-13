@@ -141,14 +141,14 @@ theorem fresh_typ {C : WalCodec} {Mr : WalMarshal} (md : List w8) :
 /-- **The fresh WAL's one file**: `Create`'s three records' frames, then zeros, the records fitting. -/
 theorem fresh_files {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
-    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hz : TailZeros lay) (hH : d.H = []) :
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hz : TailZeros lay) (hH : walNzH d.H = []) :
     ∃ n, lay.segs.map segImg = [recFrames C (recsOf C Mr d.metadata []) ++ List.replicate n (0#8)] ∧
       RecsFit C (recsOf C Mr d.metadata []) := by
   obtain ⟨g, n, hg, himg⟩ := fresh_img hab hex hwr hz hH
   have hfit : RecsFit C (recsOf C Mr d.metadata []) := by
     have h := hab.fit
-    rw [fresh_cuts_nil hab hH, histM_nil hH] at h
-    simpa [segsOf, recsOfSegs_single] using h
+    rw [fresh_recsOfSegs hab hH] at h
+    exact h
   exact ⟨n, by rw [hg, List.map_singleton, himg]; rfl, hfit⟩
 
 end pure

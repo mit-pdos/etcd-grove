@@ -87,20 +87,12 @@ abbrev dataCl.law (cl : Cluster) : Prop := ∀ L : GooseLocalGS GF, (R.FD L).cl 
 /-- (K3, facade; row F1) **The realization's member** is the deployment's member `i` (its cluster, its id). -/
 abbrev clId.law (cl : Cluster) (id : w64) : Prop := R.cl = cl ∧ R.id = id
 
-/-- (K3, facade; L8, the lead's ruling) **`R.BuiltC` is `builtCF`** (`Specs/NewServerFreshBuilt.lean`: what
-`NewServer`'s constructors build at a crash-aware first start, `etcdserver/server.go` `NewServer`) at the generation's
-heap `⟨G, atCtx L⟩`. -/
-abbrev builtC.law [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] : Prop :=
-  ∀ (L : GooseLocalGS GF) srv ρ E₀ lg γn idm lm γl,
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    builtCF srv ρ E₀ lg γn idm lm γl ⊢ R.BuiltC L srv ρ E₀ lg γn idm lm γl
-
-/-- (K1/B9, maps; I-R) **The empty committed log is a lower bound** (`skelClb_nil`, `Maps.lean:244`): the Start kit's
+/-- (K1/B9, maps; I-R) **The empty committed log is a lower bound** (`skelClb_nil`, `Maps.lean:244`): the fresh handover's
 `Clb C` at `C = []` (`Create`'s WAL has no entry, `wal.go:181`). -/
 abbrev clbNil.law : Prop := ⊢ R.K.Clb []
 
 /-- (K1/B7, maps; `wal.go:181` `Create`'s index-0 snapshot record, no `Save`) **The created, unsaved WAL is born and
-K1's slice at any committed bound** (the Start kit's `⌜αw w ≠ none ∧ WOk C (αw w) [0]⌝`, `builtI`): proved at the
+K1's slice at any committed bound** (the fresh handover's `⌜αw w ≠ none ∧ WOk C (αw w) [0]⌝`, `builtI`): proved at the
 skeleton's maps (`walOf`, `NewServerFreshMaps.lean`). -/
 abbrev αwMadeNil.law : Prop :=
   ∀ (md : WalMeta) (C : List R.K.P.Ent) (A : List Nat),

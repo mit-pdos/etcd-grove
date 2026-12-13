@@ -21,6 +21,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalSnapPos
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecs
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 
@@ -159,6 +161,52 @@ theorem walHistH_opAt_agree (h : WalH GF) (Hs : WalHist) (sized : Bool) (pos : N
     have hpre : walSrvHist H0 <+: walSrvHist d.H := by
       unfold walSrvHist; exact (hv.2.map _).map _
     exact prefix_getElem? hpre hp
+
+/-- (Ledger 2026-12-11, "option 4 amended (A)") **A lower bound of the open WAL `h`'s history** (persistent): `Hp` a
+prefix of the history `h`'s records hold (`monoListLbOwn` at `h.γh`, `walOpAt`'s); `[]` always. The lent arm's: the
+abstract mark counts the operations that wrote a record (`walNz`), so the store keeps, with the synced raw mark `p`, a
+prefix of the history that has at least `m` of them below `p` (I-W: the abstract mark is synced;
+`robust/WalStore.lean`'s `walLentAt`). -/
+def walHistLb (h : WalH GF) (Hp : WalHist) : IProp GF :=
+  iprop(⌜Hp = []⌝ ∨ ∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗ ⌜Hp <+: walSrvHist H0⌝)
+
+instance walHistLb_persistent (h : WalH GF) (Hp : WalHist) : Persistent (walHistLb h Hp) := by
+  unfold walHistLb; infer_instance
+
+instance walHistLb_timeless (h : WalH GF) (Hp : WalHist) : Timeless (walHistLb h Hp) := by
+  unfold walHistLb; infer_instance
+
+/-- `walHistLb` does not depend on the generation's local state. -/
+theorem walHistLb_genEq {G : GooseGlobalGS HasLC.hasLC GF} (L L' : GooseLocalGS GF) (h : WalH GF) (Hp : WalHist) :
+    walHistLb (hG := ⟨G, L⟩) h Hp = walHistLb (hG := ⟨G, L'⟩) h Hp := by
+  unfold walHistLb; rfl
+
+theorem walHistH_lb (h : WalH GF) (Hs : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ⊢ walHistH h Hs sized ∗ walHistLb h Hs := by
+  letI := h.W
+  unfold walHistH walHistLb
+  iintro ⟨%d, Hd, Ha, #Hn, %hf⟩
+  ihave #Hl := monoListLbOwn_get h.γh 1 d.H $$ Ha
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · iright; iexists d.H; iframe Hl; ipureintro; rw [hf.2.2.2.1]; exact List.prefix_refl _
+
+theorem walHistH_lb_agree (h : WalH GF) (Hs Hp : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ∗ walHistLb h Hp ⊢ walHistH h Hs sized ∗ ⌜Hp <+: Hs⌝ := by
+  letI := h.W
+  unfold walHistH walHistLb
+  iintro ⟨⟨%d, Hd, Ha, #Hn, %hf⟩, (%h0 | ⟨%H0, #Hl, %hp⟩)⟩
+  · isplitl [Hd Ha]
+    · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+    · ipureintro; subst h0; exact List.nil_prefix
+  ihave %hv := mono_list_auth_lb_valid h.γh 1 d.H H0 $$ Ha Hl
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · ipureintro
+    rw [← hf.2.2.2.1]
+    have hpre : walSrvHist H0 <+: walSrvHist d.H := by
+      unfold walSrvHist; exact (hv.2.map _).map _
+    exact hp.trans hpre
 
 /-- (4(b) steps 5-6, A3) **The history's durable state, after the handle is gone** (catch-up's case (B): after
 `Close(.shared)`, the files the store keeps closed, `walFilesK`): `walHistH`'s durable state at the handle's
@@ -379,6 +427,56 @@ theorem walHistH_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM)
     imodintro
     iframe HQ Hlb
 
+/-- (2026-12-12, v6 §2.2, `notes/specs-only/ledger.md`; I-W) **A plain update of the history is a crash-aware one**
+(`au_frameComm` at `R := notCrashed`): what a plain client of the contract's `Save`/`SaveSnap` (`isWalStorage`'s laws,
+`walSaveH.law`, `walSaveSnapH.law`) passes. -/
+theorem walHistH_au_nc (h : WalH GF) (sized : Bool) (o : WalOp) (Q : WalHist → IProp GF) :
+    (AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }> @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [o]) sized, COMM Q Hs }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }> @ WalFs.walAuMask, ∅
+          <{ walHistH h (Hs ++ [o]) sized, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) := by
+  iintro Hau
+  iapply au_frameComm
+  iexact Hau
+
+/-- (2026-12-12, v6 §2.2; I-W) **`walHistH_saveAU`, crash-aware**: the history's crash-aware update as layer 1's
+crash-aware one (`storage.Save.spec`'s), the generation's `notCrashed` passed through. -/
+theorem walHistH_saveAU_nc (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : List EntryC)
+    (Q : WalHist → IProp GF)
+    (hc : ∀ c ∈ cs, ufWire entrySchema c.uf ∧ entrySize c < 2 ^ 48 ∧ (sized = true → entSizeOk c)) :
+    (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+        @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc { d with H := d.H ++ [(WalOpG.save hs (cs.map walEntW)).toRaw] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q (walSrvHist d.H) }>) := by
+  iintro Hau Hnc
+  ispecialize Hau $$ Hnc
+  iapply (walHistH_saveAU h sized hs cs (fun Hs => iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs)) hc)
+  iexact Hau
+
+/-- (2026-12-12, v6 §2.2; I-W) **`walHistH_saveSnapAU`, crash-aware** (`storage.SaveSnap.spec`'s update), the
+generation's `notCrashed` passed through. -/
+theorem walHistH_saveSnapAU_nc (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM) (al : Bool)
+    (Q : WalHist → IProp GF) :
+    (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+        @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [WalOpG.snap m al]) sized, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc { d with H := d.H ++ [WalOpG.snap m al] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q (walSrvHist d.H) ∗ monoListLbOwn h.γh (d.H ++ [WalOpG.snap m al]) }>) := by
+  iintro Hau Hnc
+  ispecialize Hau $$ Hnc
+  ihave Hau := walHistH_saveSnapAU h sized m al (fun Hs => iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs)) $$ Hau
+  iapply walAupd_wand_post
+  iframe Hau
+  isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iintro %_ ⟨⟨Hnc, HQ⟩, Hlb⟩
+  iframe
+
 /-- (P5 (b)) **An update of the records, as one of the history** (the contract's `Save`/`SaveSnap` are over
 `walHistH`; the laws over `walRecs` derive from them): the records are the history's eager fold
 (`walRecs_iff_hist`), and at the commit the fold's step `hstep` gives the new records; the caller's `Q`
@@ -476,6 +574,25 @@ theorem walHistH_releaseAU (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) (Q : 
     iexists { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) m.Index') }
     iframe Hd Ha Hn
     ipureintro; exact hf
+
+/-- (2026-12-12, ledger: crash-aware `Release`) **`walHistH_releaseAU`, crash-aware** (the generation's `notCrashed`
+handed through): what the WAL contract's crash-aware `Release` law (`walRelease_law`) passes on. -/
+theorem walHistH_releaseAU_nc (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) (Q : IProp GF) :
+    walSnapRec h i m ∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+          <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗
+            ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨m.ConfState', m.Index', m.Term'⟩ al)) ∧ i < i + 1⌝ }>
+          @ WalFs.walAuMask, ∅
+          <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc
+              { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) m.Index') },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) := by
+  iintro ⟨#Hw, Hau⟩ Hnc
+  ispecialize Hau $$ Hnc
+  iapply (walHistH_releaseAU h i m iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q))
+  iframe Hw Hau
 
 /-- (etcd_safe P5s, 2026-11-28; was `walRecsH_closeAU` on `etcd-safe-crash-p5s`, ported to `walHistH`) **An
 identity update over the history turned into `Close`'s** (layer 1's update over the WAL's durable state, which

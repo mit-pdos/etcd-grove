@@ -139,9 +139,9 @@ with no claim on what that makes durable, and closes).
   stuck while another is in flight on the same file (a restriction on programs, sound by
   construction: every client writes each file from one thread; Linux serializes a buffered write
   and a truncate on `i_rwsem` anyway); an `open` with `O_TRUNC` is such a first step. An empty
-  `pwrite` is stuck too (Go's `WriteAt` never issues one; Go's `Write` does, and the `os` model's
-  empty `Write` makes no extension step, as a zero-byte `write(2)` of an ext4 file changes nothing:
-  `File.Write.impl`). A mapped load that could see a change in flight is stuck (a
+  `pwrite` is stuck too (Go's `WriteAt` never issues one; Go's `Write` does, a zero-byte `write(2)`,
+  which is `WriteEmpty`, a step of its own that changes nothing: `models/os/model.go`, `Write`). A
+  mapped load that could see a change in flight is stuck (a
   hole), and a racing `pread` or `fstat` returns any mix. Path calls
   (`CallBegin` … step) overlap, except that a rename of a directory is stuck while another path
   call in its root's tree is in flight, and a rename across roots is stuck: Linux walks a path a
@@ -820,6 +820,13 @@ excludes that failure (`examples/osfs/semantics/assumption_no_io_err.go`: `TestN
 def PathFits (p : GoString) : Prop :=
   p.length < 4096 ∧ ∀ q : GoString, q <:+: p → q.length = 256 → slashB ∈ q
 
+/-- **Every name of the tree `m` fits** (`PathFits` of each entry's name: a name holding no `/`, at most
+255 bytes) (invariant I-F: a fresh boot's `wal.Create` removes a leftover `dir.tmp`). The tree a
+machine first starts with holds no longer name (`FsInit`): ext4 cannot store one
+(`examples/osfs/semantics/env_names_fit_at_first_start.go`), and no step adds one (each step that
+adds an entry has no success unless its path fits). -/
+def NamesFit (m : Tree) : Prop := ∀ j b n, m.entry j b = some n → PathFits b
+
 /-- The token of an in-flight change, an opaque value of the extension: a program cannot forge one,
 and there are always fresh ones. -/
 abbrev osTokV (t : Nat) : val := ExtV (extVal fsExt t)
@@ -1122,6 +1129,17 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
        st.proc.fds !! fd = none ∧ (∃ df, st.proc.dfds !! fd = some df) ∧ e' = Val (#(1 : w64)) ∨
        st.proc.fds !! fd = none ∧ st.proc.dfds !! fd = none ∧ st.proc.ofds !! fd = some () ∧
          e' = Val (#(2 : w64)))
+  /- **A zero-byte `write(2)`** (Go's `Write` of an empty slice issues one: `poll.FD.Write`): `#fd ↦
+  #errno`, any errno (`0` included), on any fd, nothing changing (2026-12-11, etcd-grove#92, pending
+  review). It is a step only so that `NoIoErr` can speak of it (`IoCovers`'s `WriteEmpty`: on a
+  writable fd of a covered file it has errno 0); the semantics itself allows every outcome, as the
+  `os` model's empty `Write` did before (a `gomodel.ChooseUint64` errno, which no assumption on steps
+  reaches). POSIX `write()`: "If nbyte is zero and the file is a regular file, the write() function may
+  detect and return errors as described below. In the absence of errors, or if error detection is not
+  performed, the write() function shall return zero and have no other results." Go example:
+  `examples/osfs/semantics/model_os_writefile.go` (measured, `TestEmptyWrite`: `(0, nil)` on a writable
+  fd, `EBADF` on a read-only one, the size unchanged). -/
+  | "WriteEmpty" => ∃ (fd e : w64), v = #fd ∧ st' = st ∧ e' = Val (#e)
   /- `fsync(fd)` of a directory outside the roots' trees (`ofds`, `Open`'s outside case):
   `#fd ↦ #errno`, any errno (`0` included), nothing changing: the model makes no claim about what
   it makes durable (on C it commits the journal of the directory's filesystem, which is no less
@@ -1454,14 +1472,17 @@ def OsCrash (st st' : OsState) : Prop := MachineCrash st st'
 /-- A state a program may start in: the process has nothing open; nothing logged or committed; the
 roots and the tree well formed; every inode the tree names is a file, every file named (no orphan
 at boot) and all of it on disk (the environment's "durable at first start"), none larger than
-`maxBytes` (no file of C is, `data_maxbytes.go`); every inode in use below `nextIno`. -/
+`maxBytes` (no file of C is, `data_maxbytes.go`); every inode in use below `nextIno`; every name of
+the tree at most `NAME_MAX` (`NamesFit`: ext4 holds no longer one, `env_names_fit_at_first_start.go`;
+2026-12-12, #92). -/
 def FsInit (st : OsState) : Prop :=
   st.proc = ProcState.empty ∧ st.fs.metaLog = [] ∧ (∀ y, ¬ st.fs.committed y) ∧
   RootsOk st.fs.roots ∧ TreeWf st.fs.roots st.fs.treeDur ∧
   (∀ i, Named st.fs.treeDur i → st.fs.files !! i ≠ none) ∧
   (∀ i f, st.fs.files !! i = some f → Named st.fs.treeDur i ∧
     ∃ img sz, sz ≤ maxBytes ∧ f = OsFile.ofDisk img sz) ∧
-  (∀ i, i ∈ st.fs.files → i < st.fs.nextIno) ∧ (∀ j, j ∈ st.fs.treeDur → j < st.fs.nextIno)
+  (∀ i, i ∈ st.fs.files → i < st.fs.nextIno) ∧ (∀ j, j ∈ st.fs.treeDur → j < st.fs.nextIno) ∧
+  NamesFit st.fs.treeDur
 
 /-- The Linux file extension's semantics: its steps, its crashes (`OsCrash`), and the states a
 machine's first process starts in (`FsInit`, its `initLocal`, since 2026-11-22: the environment's

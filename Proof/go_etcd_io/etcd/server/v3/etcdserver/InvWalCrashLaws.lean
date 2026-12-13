@@ -158,12 +158,38 @@ theorem walHistCerts_take (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) 
   iunfold walHistCerts
   iexact Hc1
 
-/-- (Item 3, 2026-11-28) The empty history has no dangling snapshot record. -/
-theorem walDanglingValid_nil (cl : Cluster) (sl : Option GName) : ⊢ walDanglingValid (GF := GF) cl sl [] := by
+/-- I-W. Extending a WAL cannot revive a dropped snapshot in the
+prefix. A snapshot live in the result either was live in that prefix
+or belongs to the suffix. -/
+theorem walLive_snap_append_cases {A B : WalHist} {m : SnapshotMetadataM} {al : Bool}
+    (h : WalOpG.snap m al ∈ walLive (A ++ B)) :
+    WalOpG.snap m al ∈ walLive A ∨ WalOpG.snap m al ∈ B := by
+  obtain ⟨i, hi, hd⟩ := walLive_getElem?_of_mem h
+  by_cases hlt : i < A.length
+  · left
+    rw [List.getElem?_append_left hlt] at hi
+    rw [List.drop_append_of_le_length (by omega)] at hd
+    unfold walDropsAfter at hd
+    rw [List.any_append, Bool.or_eq_false_iff] at hd
+    exact walLive_mem_of_getElem? hi hd.1
+  · right
+    rw [List.getElem?_append_right (by omega)] at hi
+    exact List.mem_iff_getElem?.2 ⟨_, hi⟩
+
+/-- I-W. A restart at a history with no dangling live records needs
+no certificate for snapshots that have already been dropped. -/
+theorem walDanglingValid_of_noDangling (cl : Cluster) (sl : Option GName) (H : WalHist)
+    (h : walNoDangling H) : ⊢ walDanglingValid (GF := GF) cl sl H := by
   iunfold walDanglingValid
   imodintro
   iintro %m %al %hm
-  exact absurd hm.1 (by simp)
+  exact False.elim (Nat.not_lt.mpr (h m al hm.1) hm.2)
+
+/-- (Item 3, 2026-11-28) The empty history has no dangling snapshot record. -/
+theorem walDanglingValid_nil (cl : Cluster) (sl : Option GName) : ⊢ walDanglingValid (GF := GF) cl sl [] := by
+  exact walDanglingValid_of_noDangling cl sl [] (by
+    intro m al hm
+    simp [walLive] at hm)
 
 /-- (Item 3, 2026-11-28) **The body's certificates give each crash prefix's dangling records valid**: a
 dangling snapshot record of a prefix `Hs.take j` (`n ≤ j`) is in the base's history `Hs.take k`, where it
@@ -184,9 +210,9 @@ theorem walHistCertsK_dangling (cl : Cluster) (sl : Option GName) (sd : w64 → 
   iintro %m %al %hm
   obtain ⟨hmem, hlt⟩ := hm
   obtain ⟨d, hd⟩ : ∃ d, j = k + d := ⟨j - k, by omega⟩
-  have hmem' : WalOpG.snap m al ∈ Hs.take k ++ (Hs.drop k).take d := by
+  have hmem' : WalOpG.snap m al ∈ walLive (Hs.take k ++ (Hs.drop k).take d) := by
     rw [← List.take_add, ← hd]; exact hmem
-  rcases List.mem_append.1 hmem' with h1 | h2
+  rcases walLive_snap_append_cases hmem' with h1 | h2
   · iapply Hdk
     ipureintro
     exact ⟨h1, by omega⟩
@@ -260,11 +286,13 @@ theorem raftState_commitLog [StorageModel GF] (cl : Cluster) (id : w64) (S : Raf
 
 /-- (C11) **The crash, with the WAL slot's facts** (`rnDurK_crashW.law`; see its statement). -/
 theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
-  intro γn id νk h E Φ hE hE2
+  intro γn id νk h E Φ hE hE2 hE3
   letI := srvStor (GF := GF) γn
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, #Hacc⟩
+  iunfold walHistAccK at Hacc
+  icases Hacc with ⟨-, -, #Hcrash, -⟩
   imod inv_acc (E := E) hE $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hs, Ha, Ho, #Htn⟩)
@@ -274,7 +302,8 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
     · inext; iright; iframe Hs Ha Ho Htn
     imodintro; iright; iunfold rnTakenK; iexact Htn
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, Hslot⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, #Hrc, #Hbc,
+    Hslot⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
   obtain ⟨⟨-, -, Hcrh, Hhr, -, Hcm⟩, -⟩ := Hho0
@@ -282,16 +311,33 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
   -- (C11) the slot's facts, the slot kept
-  imod (walSlotK_facts γn.cl νk Hs n) $$ Hslot with ⟨Hslot, #Hfacts⟩
-  -- the WAL's crash, with the history borrowed
-  imod Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
+  icases Hslot with ⟨Hslot, Hcmt⟩
+  ihave #Hfacts := walSlotFacts_of γn.cl νk Hs $$ Hrc
+  -- (I-W; G5) the keep's commit bound frozen at the crash
+  imod (walCommitK_freeze νk Hs n) $$ [Hcmt] with ⟨Hcmt, Hfz⟩
+  · iframe Hcmt Hcr
+  icases Hfz with ⟨%c, #Hfz, %hcb⟩
+  -- the WAL's crash, with the history read in place at the owner (its crash clause, given the body's half)
+  ihave Hcb : (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+      ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) $$ [Hfz]
+  · iexists c; iframe Hfz; ipureintro
+    exact ⟨hcb, Hcm, Hho.1.1, fun k h1 h2 => let ⟨σ0, h0, _⟩ := Hcrh k h1 h2; ⟨σ0, h0⟩⟩
+  imod Hcrash $$ %(E \ ↑rnDurKN) %Hs
+      %(iprop(∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+        ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
+            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
+          Φ (Hs.take j) σ)) [] Hr [Hwal Hcb]
+    with ⟨Hr, %j, %Hj, HΦ⟩
+  · ipureintro; exact hE3
+  · iintro Hh
+    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hhc Hcb Hbc Hh Hsy
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
   -- (R3-38) and its saved commits monotone, `HistOkK`'s of the whole history, prefix-closed
   have hrd2 : walRead (Hs.take j) = some σ'' ∧ walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) ∧
-      walIdxLe (2 ^ 61 - 1) (Hs.take j) :=
-    ⟨hrd, Hhr.2 j hnj hjl, walCommitMono_take Hcm j, walIdxLe_take Hhr.1 j⟩
+      walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j) :=
+    ⟨hrd, Hhr.2 j hnj hjl, walCommitMono_take Hcm j, walIdxLe_take Hhr.1 j, SnapPos_take j Hho.2.2⟩
   ihave HΦ := HΦ $$ %σ'' %hrd2
   have hrf : walReadFacts σ'' :=
     walReadFacts_of_read hrd (walIdxLe_take Hhr.1 j) (Hhr.2 j hnj hjl)
@@ -300,15 +346,15 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   -- (item 3, 2026-11-28) the crashed prefix's dangling snapshot records valid, for the crash image
   ihave #Hdg := walHistCertsK_dangling γn.cl (γn.snapLoc id) νk.sd Hs n j hnj hjl $$ Hhc
   -- close with the crash's side
-  imod Hclose $$ [Hv Hcm Htn Hr Hhh Htk Hslot] with -
+  imod Hclose $$ [Hv Hcm Htn Hr Hhh Htk Hslot Hcmt] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists vk, σ, Hs, n, fv
-    iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr
+    iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hrc Hbc
     isplitr
     · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
     isplitl [Htk]
     · iright; iframe Hcr Htk
-    iexact Hslot
+    iframe Hslot Hcmt
   have hN : ↑srvClusterN ⊆ E := fun p hp => (Iris.Std.LawfulSet.mem_diff.1 (hE2 p hp)).1
   obtain ⟨v, pb⟩ := vk
   cases pb with
@@ -367,11 +413,11 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
 
 /-- **The crash** (`rnDurK_crash.law`; see its statement): `rnDurK_crashW.law`'s, the slot's facts unused. -/
 theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
-  intro γn id νk h E Φ hE hE2
+  intro γn id νk h E Φ hE hE2 hE3
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
-  iapply (rnDurK_crashW_law_holds γn id νk h E Φ hE hE2) $$ Hinv Hcl Hlc Hcr Htk Hct
-  iintro %Hs %n %hz - Hr Hsy
-  iapply Hwal $$ %Hs %n %hz Hr Hsy
+  iapply (rnDurK_crashW_law_holds γn id νk h E Φ hE hE2 hE3) $$ Hinv Hcl Hlc Hcr Htk Hct
+  iintro %Hs %n %hz - - - Hbc Hr Hsy
+  iapply Hwal $$ %Hs %n %hz Hbc Hr Hsy
 
 end defs
 

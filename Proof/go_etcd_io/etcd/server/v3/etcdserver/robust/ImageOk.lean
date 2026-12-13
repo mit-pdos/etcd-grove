@@ -100,7 +100,7 @@ theorem imageOk_of_snapDur (k : SrvKN GF) (dd : GoString) (σ : StorContents) (D
       cases hm'
       rw [hsd]
       iunfold srvSnapSd at Hj
-      icases Hj with (#Hsv | #Hlbf)
+      icases Hj with (⟨-, #Hsv⟩ | #Hlbf)
       · by_cases hbi : σ.b ≤ uint.nat i
         · ileft; ipureintro; omega
         · iright

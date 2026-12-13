@@ -76,7 +76,7 @@ at `v3 = false`, which takes it). -/
 abbrev EtcdServer.applyEntryNormal.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
-    (γr : ReadNames) (ot : Option GName) (v : w64) (A : List EntryModel) (sa : auth.AuthState)
+    (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (sa : auth.AuthState)
     (A₀ : List EntryModel) (r : apply.RestM) (rt : w64),
   E.authMode ≠ .any →
   -- (keepfix (c) step 1) the apply thread's mirror of the raft term field (given back), not 0 (inside a
@@ -94,8 +94,8 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
         appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
-        kvAppliedM γr.raft γr.kv A x sa ∗ srvRestM E γr A ∗
-        ⌜srvMemCover γr.raft γr.kv.c0 A⌝ ∗
+        kvAppliedM γr.raft γr.kv A x sa ∗ srvRestM E γr k0 A ∗
+        ⌜srvMemCover γr.raft γr.kv.c0 k0 A⌝ ∗
         srvRLogLb γr.raft (A ++ [m]) ∗
         ⌜uint.Z v = uint.Z γr.raft.ai0 + A.length ∧ uint.Z γr.kv.c0 < uint.Z m.index⌝ ∗
         ⌜uint.Z m.index = uint.Z v + 1⌝ ∗
@@ -122,7 +122,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
           srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗ ⌜entryStep (srvClaimM γr A) m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
           kvAppliedM γr.raft γr.kv (A ++ [m]) x' sa' ∗
-          srvRestM E γr (A ++ [m])) ∗
+          srvRestM E γr k0 (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
           ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩) ∗
         srvTokRights E m.index)

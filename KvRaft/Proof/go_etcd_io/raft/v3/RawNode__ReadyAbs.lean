@@ -324,7 +324,8 @@ theorem RawNode.Ready.wp_absProof
         with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
       imodintro
       iframe Hnc Hd Hl Hf Hfr
-      iapply bigSepL_wand_pers (durFrags (GF := GF) γ id W) (fun q : QMsg => isRaftMsg γ id q.st) ms
+      iapply releasedRaftMsgs_forget γ id ms
+      iapply bigSepL_wand_pers (durFrags (GF := GF) γ id W) (fun q : QMsg => releasedRaftMsg γ id q.st) ms
         $$ Hmw Hfr
     -- (2026-11-30, S0's RawNode staging) at a crash, to a write point (`rawReady_crash`)
     · iintro %E %q' %D %HE %Hpt #Hc Htok ⟨Hd, Hl⟩
@@ -332,7 +333,9 @@ theorem RawNode.Ready.wp_absProof
       iapply rawReady_crash E γ id x q' g rs.dur (phsNext rs.phs h) L es W D _ HE Hdtv Hpt
         $$ Hdrd Hc Htok Hd Hl Hpb
   isplitr
-  · iexact Hml
+  · iintro %hl
+    iapply releasedRaftMsgs_forget γ id ms
+    iapply Hml $$ %hl
   isplitr
   · iapply (BigSepL.bigSepL_mono (Φ := fun _ (q : QMsg) =>
         iprop(⌜mtypeOf q.st.msg.Type' = none⌝ -∗ isRaftMsg (GF := GF) γ id q.st))

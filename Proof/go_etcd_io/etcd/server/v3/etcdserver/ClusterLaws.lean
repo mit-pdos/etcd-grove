@@ -130,10 +130,10 @@ theorem clusterApplyOk_of
   iunfold clusterApplyOk
   iunfold clusterApplyRest at Hrest
   icases Hrest with ⟨%hnn, #Hrest⟩
-  iintro !> %M %d %W %Pk %f %RO %RW HB Hf Hfn Hhas ⟨%n, #Hvc⟩ HRO HRW
+  iintro !> %M %d %W %Pk %f %RO %RW %U HB Hf Hfn Hhas ⟨%n, #Hvc⟩ HRO HRW
   ihave %Heq := typedPointsto_agree_wand _ _ _ _ _ $$ Hvc0 Hvc
   subst Heq
-  ihave #Hr := Hrest $$ %M %d %W %Pk %f %RO %RW HB Hf Hfn Hhas [] HRO HRW
+  ihave #Hr := Hrest $$ %M %d %W %Pk %f %RO %RW %U HB Hf Hfn Hhas [] HRO HRW
   · iexists n0; iframe #
   iapply isCluster_of hV hID c cid hnn
   iframe #
@@ -181,7 +181,7 @@ theorem clusterApplyRest_of
   iunfold clusterApplyRest
   isplitr
   · ipureintro; exact hnn
-  iintro !> %M %kb %W %Pk %f %RO %RW #HB #Hf %Hfn %Hhas ⟨%n, #Hvc, #Hnot⟩ #HRO #HRW
+  iintro !> %M %kb %W %Pk %f %RO %RW %U #HB #Hf %Hfn %Hhas ⟨%n, #Hvc, #Hnot⟩ #HRO #HRW
   iunfold apply.isClusterRest
   isplitr
   · -- `SetVersion`
@@ -193,12 +193,13 @@ theorem clusterApplyRest_of
     ihave ⟨⟨Hown, Hcb⟩, Hback⟩ := HRO $$ %r HROr
     iunfold srvRestOwn at Hown
     icases Hown with ⟨HrbC, HrbO, Hmem, %Hok⟩
-    iunfold clusterBeOn at Hcb
-    icases Hcb with ⟨Hbf, Happ⟩
+    iunfold clusterBeOnU at Hcb
+    icases Hcb with ⟨Hbf, %γcv, %b0, #HcvU, Hgv⟩
     iunfold clusterBeField at Hbf
     icases Hbf with ⟨%mbl, %lg', %Hlg'nn, Hbe, #Hmbe, #Hmlg⟩
-    iunfold membership.rcVerApp at Happ
-    icases Happ with ⟨%γcv, %b0, Happ⟩
+    -- (k0, (a′)) the version slot's share at the lock's own `U`, given back there
+    ihave Happ : membership.rcVerAppAt (GF := GF) c γcv b0 $$ [Hgv]
+    · iunfold membership.rcVerAppAt; iframe Hgv; iexists U; iexact HcvU
     have hnorm : apply.semverNorm s = semver.render x := by simp [apply.semverNorm, Hps]
     ihave #HUC : (□ ({{ True }}
         (App (App (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])) (Val #lg))
@@ -233,16 +234,16 @@ theorem clusterApplyRest_of
       iframe HrbC HrbO Hmem
       isplitr
       · ipureintro; exact Hok
-      iunfold clusterBeOn
+      iunfold clusterBeOnU
       isplitl [Hbe]
       · iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
-      iunfold membership.rcVerApp; iexists γcv, true; iexact Happ
+      iunfold membership.rcVerAppAt at Happ; icases Happ with ⟨-, Hgv⟩; iexists γcv, true; iframe HcvU Hgv
     · -- with `shouldApplyV3`: the version saved, by the server's saver
       simp only [apply.cPre, apply.cPost, ↓reduceIte]
       ihave HrbP := backend.rbOwnIn_part (GF := GF) kb.γB membership.clusterBkts r.bk $$ HrbC
       wp_apply (hSV c γcv b0 v x s (functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])
           true lg cid n (DFrac.own 1) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(srvApi.csContractA Pk f Pre Q Post ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
+          iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts r.bk)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x)))
@@ -256,9 +257,11 @@ theorem clusterApplyRest_of
         iframe Hcs Hwt Hrt HrbP
         iunfold membership.beSaveVerOk
         iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', HrbP'⟩, -⟩ HΦ'
-        wp_apply (hMSCV mbl kb Pk f Pre Q Post membership.clusterBkts r.bk v DFrac.discard x W
-            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' HrbP'] as ⟨HPost, Hrt', HrbC', -⟩
-        · iframe Hcs' Hwt' Hrt' HrbP'
+        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts r.bk
+          (apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x))
+        wp_apply (hMSCV mbl kb Pk f Pre Q Post membership.clusterBkts r.bk v DFrac.discard x W (fun _ => iprop(True))
+            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' HrbP' HU0] as ⟨HPost, Hrt', HrbC', -⟩
+        · iframe HU0 Hcs' Hwt' Hrt' HrbP'
           iframe #
           try (ipureintro; exact Hfn)
         iapply HΦ'
@@ -272,7 +275,7 @@ theorem clusterApplyRest_of
       isplitr
       · iunfold srvBkTie; ipureintro; rfl
       iapply Hback
-      iunfold clusterBeOn
+      iunfold clusterBeOnU
       isplitl [HrbC HrbO Hmem]
       · have hbk : ∀ m, ¬ membership.clusterBkts m →
             r.bk.lookup m = (apply.restSetVersion true s r).bk.lookup m := by
@@ -287,7 +290,7 @@ theorem clusterApplyRest_of
         iframe
       isplitl [Hbe]
       · iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
-      iunfold membership.rcVerApp; iexists γcv, true; iexact Happ
+      iunfold membership.rcVerAppAt at Happ; icases Happ with ⟨-, Hgv⟩; iexists γcv, true; iframe HcvU Hgv
   isplitr
   · -- `UpdateAttributes`
     iintro !> %id %attr %cus %b %B %Pre %Q %Post %r !> %Φ ⟨Hcs, Hwt, Hrt, HBT, #Hcus, %Hin, HROr⟩ HΦ
@@ -298,7 +301,7 @@ theorem clusterApplyRest_of
     ihave ⟨⟨Hown, Hcb⟩, Hback⟩ := HRO $$ %r HROr
     iunfold srvRestOwn at Hown
     icases Hown with ⟨HrbC, HrbO, Hmem, %Hok⟩
-    iunfold clusterBeOn at Hcb
+    iunfold clusterBeOnU at Hcb
     icases Hcb with ⟨Hbf, Happ⟩
     iunfold clusterBeField at Hbf
     icases Hbf with ⟨%mbl, %lg', %Hlg'nn, Hbe, #Hmbe, #Hmlg⟩
@@ -339,7 +342,7 @@ theorem clusterApplyRest_of
       · iunfold srvBkTie; ipureintro; rfl
       iapply Hback
       rw [hra]
-      iunfold clusterBeOn
+      iunfold clusterBeOnU
       isplitl [HrbC HrbO Hmem]
       · iunfold srvRestOwn
         iframe HrbC HrbO Hmem
@@ -351,7 +354,7 @@ theorem clusterApplyRest_of
       ihave HrbP := backend.rbOwnIn_part (GF := GF) kb.γB membership.clusterBkts r.bk $$ HrbC
       wp_apply (hUA c (membership.rcStatic Uc) r.mem id mm attr cus true (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(srvApi.csContractA Pk f Pre Q Post ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
+          iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts r.bk)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id)
@@ -364,9 +367,11 @@ theorem clusterApplyRest_of
         iintro %m
         iunfold membership.beSaveOk
         iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', HrbP'⟩, Hm⟩ HΦ'
-        wp_apply (hMSM mbl lg' kb Pk f Pre Q Post membership.clusterBkts r.bk m (mm.withAttrs a) W
-            (Or.inl (Or.inl rfl)) hmb Hhas.1) $$ [Hcs' Hwt' Hrt' HrbP' Hm] as ⟨HPost, Hrt', HrbC', Hm⟩
-        · iframe Hcs' Hwt' Hrt' HrbP' Hm
+        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts r.bk
+          (apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id) (apply.memberEnc (mm.withAttrs a)))
+        wp_apply (hMSM.1 mbl lg' kb Pk f Pre Q Post membership.clusterBkts r.bk m (mm.withAttrs a) W (fun _ => iprop(True))
+            (Or.inl (Or.inl rfl)) hmb Hhas.1) $$ [Hcs' Hwt' Hrt' HrbP' Hm HU0] as ⟨HPost, Hrt', HrbC', Hm⟩
+        · iframe HU0 Hcs' Hwt' Hrt' HrbP' Hm
           iframe #
           ipureintro; exact ⟨Hlg'nn, Hfn⟩
         iapply HΦ'
@@ -381,7 +386,7 @@ theorem clusterApplyRest_of
       · iunfold srvBkTie; ipureintro; rfl
       iapply Hback
       rw [hra]
-      iunfold clusterBeOn
+      iunfold clusterBeOnU
       isplitl [HrbC HrbO Hmem]
       · have hbk : ∀ m, ¬ membership.clusterBkts m →
             r.bk.lookup m = (({ r with mem := r.mem.insert id (mm.withAttrs a) } : apply.RestM).putIn
@@ -405,7 +410,7 @@ theorem clusterApplyRest_of
     ihave ⟨⟨Hrw, Hcb⟩, Hback⟩ := HRW $$ HRWr
     iunfold srvClusterRW at Hrw
     icases Hrw with ⟨%rb, Hrb, %Hpres⟩
-    iunfold clusterBeOn at Hcb
+    iunfold clusterBeOnU at Hcb
     icases Hcb with ⟨Hbf, Happ⟩
     iunfold clusterBeField at Hbf
     icases Hbf with ⟨%mbl, %lg', %Hlg'nn, Hbe, #Hmbe, #Hmlg⟩
@@ -424,7 +429,7 @@ theorem clusterApplyRest_of
       isplitr
       · iunfold srvBkTie; ipureintro; rfl
       iapply Hback
-      iunfold clusterBeOn
+      iunfold clusterBeOnU
       iframe Happ
       isplitl [Hrb]
       · iunfold srvClusterRW; iexists rb; iframe Hrb; ipureintro; exact Hpres
@@ -433,7 +438,7 @@ theorem clusterApplyRest_of
       simp only [apply.cPre, apply.cPost, ↓reduceIte]
       wp_apply (hSD c (membership.rcStatic Uc) dg di true (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(srvApi.csContractA Pk f Pre Q Post ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
+          iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts rb)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut rb go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di))))
@@ -444,9 +449,11 @@ theorem clusterApplyRest_of
         iframe Hcs Hwt Hrt Hrb
         iunfold membership.beSaveDgOk
         iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', Hrb'⟩, #Hd⟩ HΦ'
-        wp_apply (hMSD mbl kb Pk f Pre Q Post membership.clusterBkts rb dg DFrac.discard di W
-            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' Hrb'] as ⟨HPost, Hrt', HrbC', -⟩
-        · iframe Hcs' Hwt' Hrt' Hrb'
+        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts rb
+          (apply.bkPut rb go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di))
+        wp_apply (hMSD mbl kb Pk f Pre Q Post membership.clusterBkts rb dg DFrac.discard di W (fun _ => iprop(True))
+            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' Hrb' HU0] as ⟨HPost, Hrt', HrbC', -⟩
+        · iframe HU0 Hcs' Hwt' Hrt' Hrb'
           iframe #
           try (ipureintro; exact Hfn)
         iapply HΦ'
@@ -460,7 +467,7 @@ theorem clusterApplyRest_of
       isplitr
       · iunfold srvBkTie; ipureintro; rfl
       iapply Hback
-      iunfold clusterBeOn
+      iunfold clusterBeOnU
       iframe Happ
       isplitl [HrbC]
       · iunfold srvClusterRW

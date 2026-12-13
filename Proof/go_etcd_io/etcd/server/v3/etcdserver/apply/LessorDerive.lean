@@ -274,7 +274,7 @@ theorem isApplyLessor_of_lessorInv
       lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
         lease.lessorBackend lp (Pk B) #f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
-          (backend.rbPart B.γB (· = mvcc.leaseName))) ∗
+          (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True)) (backend.rtHeldBL B.γB B.P B.be)) ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ RW -∗ BT B ∗ lease.lessorBeOn lp B.be ∗
         ∃ r, backend.rbPart B.γB (· = mvcc.leaseName) r ∗
           (∀ r', ⌜(r.lookup mvcc.leaseName).isSome → (r'.lookup mvcc.leaseName).isSome⌝ -∗
@@ -302,9 +302,12 @@ theorem isApplyLessor_of_lessorInv
     icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hGrant lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
-      (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) rs.bk
-      Pre Q Post U w ε τ0) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
+      (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True)) rs.bk
+      Pre Q Post U w ε τ0 (backend.rtHeldBL B.γB B.P B.be)) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
     · iframe; iframe #
+      -- (D11 (b) slice 4) the put right, `True` here
+      iintro - %_ -
+      itrivial
     iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU⟩ |
       ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mtg, #Hmt, #Ht, Hrb, HU, #Hreq⟩⟩)⟩
     · iapply HΦ
@@ -369,8 +372,13 @@ theorem isApplyLessor_of_lessorInv
     icases HRW $$ %B HBT Hrw with ⟨HBT, Hbe, %r, HRb, Hcl⟩
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hCk lp (mvccLeases γ) id rem (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
-      (backend.rbPart B.γB (· = mvcc.leaseName)) r Pre Q Post) $$ [Hcs Hwt Hrt Hbe HRb]
-    · iframe; iframe #; ipureintro; exact Hrem0
+      (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True)) r Pre Q Post
+      (backend.rtHeldBL B.γB B.P B.be))
+      $$ [Hcs Hwt Hrt Hbe HRb]
+    · iframe; iframe #
+      isplitr
+      · iintro %_; itrivial
+      ipureintro; exact Hrem0
     iintro !> %err ⟨Hrt, Hbe, %He, HPP⟩
     subst He
     iapply HΦ

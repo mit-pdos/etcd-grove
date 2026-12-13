@@ -147,9 +147,9 @@ theorem putUserRec_noPw (st : AuthState) (ur : UserRec) (k : GoString) :
 def addUser (st : AuthState) (name : GoString) (nob : Bool) : AuthState :=
   { putUser st name [] with noPwUsers := setNoPw st.noPwUsers name nob }
 
-/-- `UnsafeDeleteUser`. -/
+/-- `UnsafeDeleteUser`: the user record goes, and with it its `NoPassword` option (ledger 2026-12-11). -/
 def delUser (st : AuthState) (name : GoString) : AuthState :=
-  { st with users := GMap.delete name st.users }
+  { st with users := GMap.delete name st.users, noPwUsers := GMap.delete name st.noPwUsers }
 
 /-- `UnsafePutRole` of a record of the name with the permissions. -/
 def putRole (st : AuthState) (name : GoString) (ps : Role) : AuthState :=

@@ -32,12 +32,12 @@ key (`fkKey`: the `meta` bucket, the M2 storage plan's items 27/29, 2026-10-30);
 session's), with the part of either kind (`k`: the claimed part `rbPutR`, only in a claimed session, the
 write recorded as the bucket's claimed write `st.cw`); `c = k = false` is the statement until A1.4. -/
 abbrev backend.batchTxBuffered.UnsafeDeleteBucket.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo),
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo),
   P.has bi → bi.name ≠ [] → sint.Z st.pend + 1 < 2 ^ 58 → P.SB bi.name = false →
   (∀ k, P.hk bi.name k = false) →
   (∀ k, ¬ fkKey bi.name k) →
   ∀ (c kc : Bool) {_hkc : kc ≤ c},
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ rbPut γ P bi.name st.S kc }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ rbPut γ P bi.name st.S kc }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafeDeleteBucket")) (Val #bk))
   {{ RET #(); batchLocked γ P b (st.delBucket bi kc) c ∗ rbPut γ P bi.name (st.delBucket bi kc).S kc }}
 

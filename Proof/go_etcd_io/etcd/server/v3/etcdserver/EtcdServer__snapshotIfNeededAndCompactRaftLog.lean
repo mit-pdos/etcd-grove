@@ -32,15 +32,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
+theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink
+    (link : ReadNames → GName → TLink GF)
+    (raw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
     (hD : EtcdServer.shouldSnapshotToDisk.spec (GF := GF) (hG := hG))
     (hM : EtcdServer.shouldSnapshotToMemory.spec (GF := GF) (hG := hG))
-    (hS : EtcdServer.snapshot.spec (GF := GF) (hG := hG))
+    (hS : EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw)
     (hC : EtcdServer.compactRaftLog.spec (GF := GF) (hG := hG)) :
-    EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch (GF := GF) (hG := hG) := by
-  intro s E γw γ ci b γr ep st ai at' cs a t x ms γs nk γp w TM ρ sa q γn γm rt hok hci hrel hsz
+    EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch (GF := GF) (hG := hG) link raw := by
+  intro s E γw γ ci b γr ep st ai at' cs a t x ms γs nk γp w TM ρ sa q γn Rm Rt Own Cb rt k0 hok hci hrel hsz
     hγn hpre hnsw
-  wp_start as ⟨Hrtm, #Hsrv, #Hsd, #Hal, #Hsdir, #Hrmlb, #Hkv, #Hss, #Hsa, #HWP, #HWA, HSS, #Hfz, #Hecs, #Hft, #Hapl, Hai,
+  wp_start as ⟨Hrtm, #Hsrv, #Hsd, #Hal, #Hsdir, HRt, #Hrms, #Hkv, #Hss, #Hsa, #HWP, #HWA, HSS, #Hfz, #Hecs, #Hft, #Hapl, Hai,
     Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt, #Hsup⟩
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
@@ -67,7 +69,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
   · -- nothing due: return
     (try wp_auto)
     iapply HΦ
-    iframe Hrtm
+    iframe Hrtm HRt
     iexists st
     iframe Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt Hsup
     isplitl [Hd Hm Hf]
@@ -86,7 +88,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
            have := Hdm.1
            have : 0 ≤ uint.Z d := by word
            omega)
-    ihave #Hecs' : epCsCfg γr cs $$ []
+    ihave #Hecs' : epCsCfg γr k0 ai cs $$ []
     · icases Hecs with (%Hai0 | #H)
       · exfalso; omega
       · iexact H
@@ -94,20 +96,20 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
     -- (E3p) `snapshot` takes the row's part shared by both auth modes
     icases srvApplyKVM_core s E γw x sa $$ HKV with ⟨%ua, HKV, HKVk⟩
     first
-      | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x true ms γs nk (W64 0) γp ua q γn γm rt
+      | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x true ms γs nk (W64 0) γp ua q γn Rm Rt Own Cb rt k0
             hok hci hrel (by omega) hsz hγn hpre
-            $$ [Hrtm Hd Hm Hf Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Hwh Htt]
-          as ⟨Hrtm, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, #Hsup', %hst'⟩
+            $$ [Hrtm HRt Hd Hm Hf Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Hwh Htt]
+          as ⟨Hrtm, HRt, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, #Hsup', %hst'⟩
          · iframe #
-           iframe Hrtm Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt
+           iframe Hrtm HRt Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt
            iunfold srvSnapState; iexists d, m, f; iframe Hd Hm Hf Hms Hslb
            ipureintro; exact Hdm)
-      | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x false ms γs nk (W64 0) γp ua q γn γm rt
+      | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x false ms γs nk (W64 0) γp ua q γn Rm Rt Own Cb rt k0
             hok hci hrel (by omega) hsz hγn hpre
-            $$ [Hrtm Hd Hm Hf Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Hwh Htt]
-          as ⟨Hrtm, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, #Hsup', %hst'⟩
+            $$ [Hrtm HRt Hd Hm Hf Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Hwh Htt]
+          as ⟨Hrtm, HRt, %st', HSS, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, Htt, #Hsup', %hst'⟩
          · iframe #
-           iframe Hrtm Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt
+           iframe Hrtm HRt Hai Hat Hcs Hst Hbe Happ Hlr HKV Hwt Htt
            iunfold srvSnapState; iexists d, m, f; iframe Hd Hm Hf Hms Hslb
            ipureintro; exact Hdm)
     iunfold srvSnapState at HSS
@@ -125,7 +127,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
     (try wp_auto)
     ihave HKV := HKVk $$ HKV
     iapply HΦ
-    iframe Hrtm
+    iframe Hrtm HRt
     iexists st'
     iframe Hai Hat Hcs Hst Hbe Happ Hlr HKV Hfz Hwt Htt Hsup'
     isplitl [Hd Hm Hf]
@@ -134,6 +136,15 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
       · ipureintro; exact Hdm'
       iapply memSnapLb_mono γs _ _ (by simp) $$ Hslb'
     ipureintro; exact hst')
+
+/-- I-L. The plain server instance of the batch link. -/
+theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
+    (hD : EtcdServer.shouldSnapshotToDisk.spec (GF := GF) (hG := hG))
+    (hM : EtcdServer.shouldSnapshotToMemory.spec (GF := GF) (hG := hG))
+    (hS : EtcdServer.snapshot.spec (GF := GF) (hG := hG))
+    (hC : EtcdServer.compactRaftLog.spec (GF := GF) (hG := hG)) :
+    EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch (GF := GF) (hG := hG) :=
+  EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink (fun γr lw => srvLink γr.raft.raft lw) (fun _ _ _ => iprop(True)) hD hM hS hC
 
 /-- `specNoop`: neither check fires at the snapshot indices. -/
 theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofNoop

@@ -6130,3 +6130,13 @@ fix**: a `sort.Sort` spec over a read-only receiver whose `Len`/`Less` say the d
 `wp_propagateCancel_todo_any_of`, `isParentCtx`'s `TODO()` case, all Perennial's). **The general fix**: the `TODO()`
 cases of `WithDeadlineCause`/`WithDeadline`/`WithTimeout` in `Perennial/Proof/context/WithDeadlineBackground.lean`
 (the same proof, parametrized by the empty parent). Not proposed yet.
+## MonoNat: discard the authority (2026-12-12, G5, raftcrash)
+
+**Found by** the WAL keep's commit bound (ledger 5a7264a25f): at a crash, the keep discards the authority
+`monoNatAuthOwn γ 1 c`, so that lower bounds minted before the crash still check `j ≤ c` afterwards.
+`Perennial/Ghost/MonoNat.lean` has no persistent/discarded authority and no lemma to discard it. **Worked around
+locally** in `InvWalCrash.lean`, clearly marked: `rnCommitFrozen γ c := own γ (MonoNat.auth DFrac.discard
+(MaxNat.ofNat c))`, `rnCommit_freeze` (Iris's `MonoNat.auth_persist` via `own_update`), and `rnCommitFrozen_lb`
+(`MonoNat.both_dfrac_valid`). **The general fix**: `monoNatAuthOwn` over a `DFrac` (or a `monoNatAuthDiscarded`),
+with `mono_nat_own_persist : monoNatAuthOwn γ q n ==∗ monoNatAuthDiscarded γ n`, its `Persistent` instance, and
+`monoNatLbOwn_le_discarded`. Status: recorded; to propose on a Perennial branch once G5 is green (coordinator).

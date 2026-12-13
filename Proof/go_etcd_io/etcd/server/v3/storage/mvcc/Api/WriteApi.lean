@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.EndSteps
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.Instance
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnHandle
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__Write
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -133,9 +134,9 @@ theorem store.Write.wp_api (hW : mvcc.store.Write.spec (GF := GF) (hG := hG)) :
       iunfold kbHookNilAt
       rw [← hf]; iexact Hhk
     · iexists (some #f), DFrac.discard
-      rw [writeCtxM_some]
-      iunfold hookRun at Hrun
-      simp only [hf, ↓reduceIte]
+      rw [writeCtxM_some, StoreNames.withPhys_kb, hpk]
+      unfold storageBL
+      ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
       icases Hrun with #Hrun
       iframe Hpre Hrun
       iunfold hookOk

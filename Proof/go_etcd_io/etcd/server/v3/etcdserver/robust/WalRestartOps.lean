@@ -235,20 +235,27 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   · iframe Hai Ht
   imod walHdl_shootQ γhw h $$ [Hp Hp' Hq] with #HS
   · iframe Hp Hp' Hq
-  have hrep : ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗ walRep h o.w := by
+  have hrep : ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc o.Hs.length -∗ walHistLb h (walRestartHist o.Hs) -∗
+      walRep h o.w := by
     rw [ho]
     simp only [walRep]
-    iintro #Hsy1
+    iintro #Hsy1 #Hlb
     ileft
     unfold walLentAt
-    iframe Hsy1
+    isplitl []
+    · iexists o.Hs.length, walRestartHist o.Hs
+      iframe Hsy1 Hlb
+      ipureintro
+      refine ⟨walRestartHist_length_ge o.Hs, ?_⟩
+      simp only [walRestartHist_take, hm, Nat.le_refl]
     ipureintro
     exact ⟨hhmd.trans hmd.symm, o.ic.1, o.ic.2, hmd⟩
-  ihave #Hsy1 : WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m $$ []
+  ihave #Hsy1 : WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc o.Hs.length $$ []
   · subst ha
-    rw [hinc, hm]
+    rw [hinc]
     iexact Hsy0
-  ihave Hrep := hrep $$ Hsy1
+  icases walHistH_lb h _ true $$ HH with ⟨HH, #Hlb⟩
+  ihave Hrep := hrep $$ Hsy1 Hlb
   imod Hclose $$ [Hw' Hrep HX] with -
   · inext; ileft; iexists o.w
     iframe Hw' HX
