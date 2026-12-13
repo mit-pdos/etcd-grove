@@ -51640,3 +51640,31 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
 - **Polarity.** `bootView` gives the reader more and asks its producers for more; they give it from the invariant. The
   law and its carried copies take a premise, so they claim less, and theorem A's premise `hMS` is weaker. No axiom, no
   trusted text, and no change to the final statement. Its closure is to be checked.
+## 2026-12-13 — D67 layers 4b+3c: the mode `ApplyNames.rd`, folded into the meta reads' batch-lock resource and the hook's contract (branch `d67-mode/2026-12-13`; D67 lead 8 under zeldovich-proving-3; RECORD, before the edit)
+
+Lead 3's P1-P5 with lead 4's mode `rdOfAu γr.kv.au` (`= !au`; stage 1: `au = false`, so `rd = true`), on top of lead 5
+(no-write `Authenticate`, the admin chain's `BLf`) and lead 6 (the `hkc` loan in `bootView`, the law's tie).
+
+- **P1, the mode.** `ApplyNames.rd : Bool`, a last field outside `ph`, so `withPh` keeps it (the mode is fixed across
+  snapshot replacement). `consInv_alloc(R)` take `rd` and post `γ.rd = rd`.
+- **P2/P3, the 3c conclusion, folded in (lead 4's idea, in place of the scratch's separate `bootMetaAtM`/`applyMetaM`).**
+  The reads without `RLock` hold `metaBL γ γB P bl rtx rv := token γ.pend ∗ metaSlot γB P bl ∗ (if γ.rd then
+  backend.rtHeldBL γB P bl rtx rv else emp)`, and `bootMetaAt`/`applyMetaAt` say `□ ∀ rtx rv, isMetaBackend b …
+  (bootView γ) (metaSlot γB P bl) (metaBL γ γB P bl rtx rv)`. At `γ.rd = false` this is today's (an unused `∀` and an
+  `emp`); at `γ.rd = true` it is the scratch's `bootMetaAt3c` (`ulBL3c`). So `metaSnap.law`, its carried copies and
+  every repacking of the two keep their text: one invariant, no arms in the consumers; only the sites that instantiate
+  `isMetaBackend` pick `rtx rv`. The law's conclusion at `γA.rd = true` is the unlocked read `rtBL_metaView` (lead 6)
+  produces.
+- **The `hkc` tie is not carried in `applyMeta`.** The scratch's `applyMetaM true` carried `γ.ph.hkc = γB.hkc` but no
+  step used it (`wp_ci_unsafeGet3c` only repacks it); the law's discharge has it as its own premise (lead 6). Dropped:
+  fewer producer obligations, nothing lost.
+- **P4, the hook.** `hookSpec γ` is `if γ.rd then` the 4b form (the scratch's `hookSpecM true`: the read lent at the
+  backend `bl` with `b = srvBeIface bl`, `backend.rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv`, given back) `else` today's.
+  The hook's proof is the scratch's `hook_mode` (`hook_off` at `true`).
+- **P5, the producers.** The tie `γ.rd = rdOfAu γr.kv.au` beside `srvEnvOk`. `hook_pre` at `γ.rd = true` is the
+  scratch's `producer_off` (4a's pins), at `false` today's lend. `applyEntryNormal`'s `Authenticate` arm passes
+  `apply.bkRd` (lead 5's chain); the admin-permission arm is closed at `γ.rd = true` by `admin_arm_excluded`.
+- **Polarity.** `bootMetaAt`/`applyMetaAt` at `γ.rd = true` promise less of the unlocked read (more in its
+  precondition): the law and its carried copies claim less; theorem A's premise `hMS` is weaker. `hookSpec` at
+  `γ.rd = true` asks the caller for the lent read: the hook's spec promises less, its producers provide more. Untrusted;
+  any `tcb --check` row move is reported with its polarity.
