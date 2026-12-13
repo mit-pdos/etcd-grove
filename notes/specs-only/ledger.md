@@ -48449,3 +48449,26 @@ Obligation, on the producer of the mode's `Cb` (`applySnapshot`/
 `dc8f84ab362`): `WLb L γf n`, the generation's durable WAL bound. That
 path already produces the fresh mode's `Cb`. No trusted text, axiom or
 final-statement definition changes. Premise side of theorem A only.
+
+Addendum (same day): how the restart builds `Cb`. The restart core
+builds `rnWalTokA … KL.Sd KL.Cb`. Its conversion `rnCommitLb
+γrn.walK.γc j -∗ Cb j` comes from a new seam law, `RestartSeam.cb.law K`
+(`K.Qs i0 h ∗ K.Qo γrn ⊢ K.Qs i0 h ∗ K.Qo γrn ∗ □ ∀ j, rnCommitLb
+γrn.walK.γc j -∗ K.Cb j`). It is a premise of `NewServer.specRCore`
+and a conjunct of `imgRestart.law`, beside `bind.law`. This is the
+review's (7666614421) "use the actual walPinF γf (γw, νk.γc) and
+rnCommitLb to construct Cb".
+
+At the member (`seams_cb`, proved):
+- The WAL open's pin `walPinF γf (γw, γb)`, which `walOpen` already
+  shot (`walLbF_set`) and then dropped, is kept in `codeW` beside
+  `storeBindR γw γb xc`.
+- `seams_facts` passes it into `seamQs`.
+- `storeBindR_agree` against `seamQo`'s `storeBindR γw γrn.walK.γc`
+  makes `γb` the node's commit name. The pin's arm of `walLbF` then
+  gives `seamLb γf`.
+
+Client: `seams_rmOpt`, `SrvLent.rmOpt (some ((seams …).modeAt s c0))`
+by `bornTicket_rmOpt`.
+
+No trusted text, axiom or final-statement definition changes.
