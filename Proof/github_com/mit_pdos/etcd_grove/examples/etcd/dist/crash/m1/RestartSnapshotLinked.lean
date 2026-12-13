@@ -170,7 +170,7 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
     (hloan : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (s : Loc) (j : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       let M := (seams G π bl c d i L γw γd γf).modeAt s j
-      M.memOk) :
+      M.memOkS) :
     imgRestart.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i := by
   apply restart_linked c d bl i a Hd hs hWE _ hloan
   intro L cfg r
