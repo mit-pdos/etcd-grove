@@ -50685,3 +50685,23 @@ membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.spec
   crash law, or `armU` strengthened), the crash lemmas into `rest`, the `rest`-arm code steps (they keep `d.prov`).
   Rejected: (A) a new `DataGB` ghost variable of the provenance with a code half (a structure change across the born
   store and the restart handles, for a fact that is constant at the boot rest).
+
+- **Addendum (Data/K1 lead 37, 2026-12-13): (B)'s producer obligation is not dischargeable; (B) superseded by (A').**
+  - **Evidence.** Coded (B) (the `rest` arm's `⌜n = 0 → d.prov = none⌝`): every module but `DataBornOpen` builds; the
+    one obligation is at `dataOpenB_pin`'s allocation at `n0 = 0`, i.e. `noRecord w → d.prov = none`. Its fresh callers
+    (`dataAllocB_pinned`, `allocB_stores_pinned`, the hole `alloc` of `RealRowsLinked`) have only `(skelK cl).armU C w
+    dd`, and arm U's `WDOk` allows `prov = some 0` at an unborn WAL (ledger G4: "Not `prov = none`: … `NodeInv` at an
+    unborn WAL does not exclude `prov = some 0`"). Strengthening `armU` needs it of `diskI .fresh`, whose producer
+    `imgR_runCrash` gets the disk from `member_crash`, i.e. from K1's `dataAbsCrash`, whose rename arm sets
+    `prov := some j` (at a blank WAL, `WDOk` forces `j = 0`, but does not exclude it). So the slack is K1's (a rename of a
+    snapshot at index 0 before any `Save`), and closing it means K1's model, `dataStoreR_crash.spec`'s post or
+    `member_crash`'s: far outside the born store, for a state Go never reaches.
+  - Also, (B)'s "constant at the boot rest" does not hold: `DA.removed` (the `Remove` step, which runs only at `n = 0`)
+    sets `prov := none`.
+  - **Decision (A').** The provenance gets code's view. `DataGB` gains `γpv`. `dataRepB` holds `ghostVar g.γpv ½ d.prov`
+    in every arm. Code holds the other half in its handles (`CodeDB`, `isDataStoreUB`), allocated by `dataOpenB_pin`
+    at the actual `d.prov` (no premise). `Remove`, which holds code's half, updates both to `none`. The open reads `r`
+    from code's half before the call (`openSeedMd c γc g.γb r …`), and the arm's half gives `r = d.prov` at the commit.
+    I-F/I-S. One fact in one place (the representation), not an arm.
+  - **Polarity.** Untrusted defs only. `DataGB` gains a field (the record-field class, if a tcb row moves).
+    `DataUI` and the facade's specs are unchanged.
