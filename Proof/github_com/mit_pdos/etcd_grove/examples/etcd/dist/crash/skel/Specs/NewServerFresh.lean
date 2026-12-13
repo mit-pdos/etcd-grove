@@ -26,6 +26,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootFreshRows
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentWrite
+
 @[expose] public section
 
 set_option linter.unusedVariables false
@@ -82,7 +84,7 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
       (γa : auth.AuthNames)
       -- (G2) the skeleton's names: the unborn stores, the member invariant's, the fresh cell's and the code's tokens,
       -- the vacancy's arm, the boot share's data state
-      (γw γds γc γmt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA)
+      (γw γds γc γmt γma γh γp γcl γst γil : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA)
       -- (W02, ledger 2026-12-12 "the fresh keep's handover at NewServer's last step") what the handover gives
       (Ko : IProp GF)
       -- (I-S, I-W; W45 Addendum 7, P1.b′) the server's own-snapshot hook (`RNNames.sdo`, `newRaftNode`'s `sdO`), the
@@ -136,7 +138,7 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
         -- handover parts, the code's WAL half at `Create`'s commit and the opened data store
         "Hho" ∷ (token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
-            (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True)) cfg) -∗
+            (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg) -∗
           (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
             (.made (walMetaEnc id cid) [] 0)) -∗
           (R.FD L).isDataStoreO γds -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
@@ -161,6 +163,8 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
         "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
         "Hlw" ∷ srvLateFresh ρ ∗
+        "HilFlag" ∷ dghostVar γil (DFrac.own 1) false ∗
+        "#HilOpen" ∷ (R.FD L).openLinkU (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
@@ -181,10 +185,10 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
-            (∃ γf : GName, (R.FD L).pinF γds γf ∗
+            (∃ γf : GName, (R.FD L).pinF γds γf ∗ dghostVar γil DFrac.discard true ∗
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N Sd) ∗
+              (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗

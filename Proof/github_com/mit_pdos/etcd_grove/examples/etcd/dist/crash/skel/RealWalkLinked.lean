@@ -2,6 +2,7 @@
 cluster and backend proofs to their actual dependencies, so the walk
 does not depend on the old bootstrap filesystem or torn-WAL laws. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealFreshLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUCertCheck
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBoot
@@ -235,7 +236,8 @@ theorem fresh_linked [π : NetProtoGS]
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `rm`, `snapIs`, `fin`, `close`, and
 `hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
 pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`tm`,
-`sn`, `bb`, `rows`), `hWh` (W45, T1 lead 14/15), and `hSeam` (`freshSeam.law`, Member/Start + T1). -/
+`sn`, `bb`, `rows`), `hWh` (W45, T1 lead 14/15), and the startup obligations `hStart` (the seam
+`freshSeam.law` and the run proof at its mode with the installed writer link). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
@@ -264,13 +266,22 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hOpsOpen : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       BornOpsOpen (member c d bl i a) L)
     (hWh : ImgR.walHandover.spec (member c d bl i a))
-    (hSeam : freshSeam.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd) :
+    (hStart : freshSeam.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd ∧
+      ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      SrvLent.startOk ((a.seams L γw γd γf).modeAt s c0) →
+        EtcdServer.run.spec (GF := etcdDistGF) (some ((a.seams L γw γd γf).modeAt s c0)) srvStopLeft
+          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
   newServerFresh_law_of_handover _ _ _ c d bl i
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl))
       (fun L hl _ => hCreate hWE hRA L hl) hWh (dataHandoverPin c d bl i a hlb hcd))
-    hSeam
+    hStart.1 (fun L γw γd γf γil s c0 hok =>
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
+        (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)
+        ((a.seams L γw γd γf).modeAt s c0) (hStart.2 L γw γd γf γil s c0 hok))
 
 end X04
 end member

@@ -79,21 +79,46 @@ theorem EtcdServer.wp_runL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
     schedule.Scheduler.wp_Schedule
 
+/-- I-L. The apply loop and its caller use the same link for every server and boot prefix. -/
+theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links) :
+    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
+  EtcdServer.start.wp_proofLink (lent := some L) (IL := srvStopLeft) links
+    EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList
+    wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID
+    EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster
+    prometheus.GaugeVec.wp_With hRun EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
+    EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
+    EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
+
+/-- I-L. Link both startup calls to the running server at the selected link. -/
+theorem EtcdServer.wp_StartL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links) :
+    EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
+  EtcdServer.Start.wp_proofLink (lent := some L) (IL := srvStopLeft) links
+    (EtcdServer.wp_startL_of_run links L hRun) EtcdServer.wp_GoAttach EtcdServer.wp_Logger
+    EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile
+    wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
+    read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash
+    EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop
+
 /-- **`start` at a lent first start**, linked (`Link.lean`'s `wp_start` with `wp_runL` for `wp_run`). -/
 theorem EtcdServer.wp_startL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (L : SrvLent GF)
     (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L))
     (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft :=
-  EtcdServer.start.wp_proof EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With (EtcdServer.wp_runL L hAB hAS) EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
+  EtcdServer.wp_startL_of_run (fun γr _ lw => srvLink γr.raft.raft lw) L (EtcdServer.wp_runL L hAB hAS)
 
 /-- **`Start` at a lent first start**, linked (`Link.lean`'s `wp_Start` with `wp_startL` for `wp_start`): for every lent
 mode `L`, at the mode's facts `SrvLent.startOk` (its ticket's monotonicity, its floor raise and the member guarantee's content). -/
 theorem EtcdServer.wp_StartL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     ∀ L : SrvLent GF, L.startOk →
       EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft := fun L ⟨hmono, hrm, hLA⟩ =>
-  EtcdServer.Start.wp_proof (EtcdServer.wp_startL L (EtcdServer.wp_applyAllBatchL L hmono hrm)
-    (EtcdServer.wp_applyAllSnapL L hLA)) EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop
+  EtcdServer.wp_StartL_of_run (fun γr _ lw => srvLink γr.raft.raft lw) L
+    (EtcdServer.wp_runL L (EtcdServer.wp_applyAllBatchL L hmono hrm) (EtcdServer.wp_applyAllSnapL L hLA))
 
 end linked
 
