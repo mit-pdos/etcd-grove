@@ -270,11 +270,9 @@ theorem muxRoute_leases_ne_none {pats : List GoString} {R : HReq} (hp : go!"/lea
     rw [hcont]
     simp only [Bool.not_true, Bool.and_false, Bool.false_and]
   have hc : cleanPath go!"/leases" = true := by
-    first
-      | (simp [cleanPath, cleanSegs, List.splitOn, List.splitOnP, List.splitOnP.go]; done)
-      | (unfold cleanPath; simp [List.splitOn, List.splitOnP, List.splitOnP.go, cleanSegs]; done)
-      | (simp (config := {decide := true}) [cleanPath, cleanSegs, List.splitOn, List.splitOnP, List.splitOnP.go])
-      | decide +kernel
+    unfold cleanPath
+    rw [List.splitOn_eq_singleton_of_beq_eq_false (by first | decide | (intro x hx; simp at hx; rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> decide) | simp)]
+    first | decide | rfl | simp [cleanSegs]
   have hcond : (slashRedir pats R.path || (R.meth != go!"CONNECT" && !cleanPath R.path)) = false := by
     rw [hR, hs, hc]
     simp
