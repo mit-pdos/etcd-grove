@@ -48292,3 +48292,11 @@ the newly opened backend's names. Producer obligation (D61, open):
 the born store's `bootstrapBackend` holds `runHBAt` at the backend it
 registers. No trusted text, axiom or final-statement definition changes;
 theorem A's premise side only.
+Tie (codex-1's stage-1 review, #92 7666614421, point 2): the restart
+contract's success post names the backend it opened, `∃ γB,
+bootOkRK … (γo := some γB) ∗ K.Qb γB …`, where `bootOkRK`'s new
+optional `γo` adds `⌜∀ γ', γo = some γ' → d.γB = γ'⌝` (default `none`:
+no claim). `restartFactsLaw` takes the seam's `Qb γB` and code's path
+share at `γB.db` for that same `γB` (no free `DBNames`), and returns
+`K.Tk γB i0 J i`; `bind.law` and `TkS` at the same `γB`. The cap wand of
+`bornRunCode_rmSup` is at the ticket's `γB` only.
