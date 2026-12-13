@@ -40436,3 +40436,24 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      made in `SnapApplyPost` from `Recover`'s post (`ltOwn (ans ++ [(j, ai0 + |A'|, D)])`, `ltOwn_facts`) and the
      certificate `HLc` the caller passed (`applySnapshot`, `ltCertAt` at `ai0 + |A'|`: `ltCert_domAt`, `ltMark_init`);
      the jump's wand then ignores the old mark. Then `ltMark_of_applied`.
+- **Session 33 (2026-12-13): B9's snapshot jump, and LT's law `ltMark_of_applied`.**
+  1. **The jump's mark is the restored lessor's (implementation choice, untrusted: #92 7658355232).** Ledger Session 32,
+     5's plan, with one change: the mark is built in the walk (`applySnapshot_walk`, `SnapApplyWalk.lean`), not in
+     `SnapApplyPost`, since the walk alone has `Recover`'s new last anchor at the image's index exactly (`snapWalkPost`
+     keeps only `srvLtAt`, whose last anchor is at most there). The walk takes the image's domain `ltPsi γr (ai0 + |A'|,
+     recs.map fst)` as a persistent premise beside `HLc` (both `applySnapshot` sites prove it by `ltPsi_restart`, as they
+     did inside `HLc`); after `Recover`, `ltOwn_facts` gives the anchors' lower bound and `ltMarkIf_of_last`
+     (InvRequest, `ltMark_init` by the cluster) the mark at `sv.Index`. `snapWalkPost` gains `ltMarkIf E γr sv.Index`,
+     `srvSnapAppliedG` gains `ltMarkIf E' γr sv.Index` (after `srvRestM`; `SnapApplyPost` restates it at `snapE`,
+     `ltMarkIf_env`), and `ApplyAllSnap`'s jump gives `applied_jumpM` the wand that drops the old mark (`R = True`).
+     The crash path (`snapWalkPostCrash`, `srvSnapAppliedCrash`) does not jump the applied index and is unchanged.
+     Checked before editing: no axiom of `lt21-t1/tcb.json` reaches `srvSnapAppliedG` or `SnapApplyPost`.
+  2. **`ltMark_of_applied` (AppliedOn).** `E.lg = true → srvAppliedInvM s E γr -∗ appliedAtLeast γr c ={⊤}=∗ ∃ a,
+     ⌜c ≤ a⌝ ∗ ltMark (mvccLeases E.γ) γr a`: the invariant's ghost index is at least `c` (`monoNatLbOwn_valid`), the
+     floor's mark at it or one past it (`appliedFloor_mark`). Not used yet (the keepAliveOnce chain's next step).
+  3. **Full VM build green** (sessions 18-20 together). `tcb-report.py --check` and the lease-timing collection's
+     `--check` against `tmp/lt21-rows.txt` (2026-12-12, before session 17): the same 38 rows, no NEW or GONE; the
+     fingerprints moved on the 7 axioms that reach `srvAppliedBodyM` (`leaseTimeToLive`, `monitorClusterVersions`,
+     `monitorStorageVersion`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, `etcd_noRefusal`), the 4 known
+     `ltOwn`/`ltAnc` readers among them, all pre side (Session 30's walk); no axiom reaches `srvSnapAppliedG`,
+     `SnapApplyPost` or `snapWalkPost`. Baselines not updated (the rows are the chain's, recorded when it lands).
