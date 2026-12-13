@@ -158,12 +158,13 @@ theorem newStore_of_storage
       restoreRegM d' ∗ kbWT (some d') ∗ kbWT (some d') ∗ kbSRM (some d') ∗
       kbWTSupplyM (some d') ∗
       ([∗list] _x ∈ List.replicate nReaders (), kbRT (some d')) ∗
-      □ backend.isBackend d'.γB d'.P (lateW d'.gx) Pk d'.be ∗
+      □ (∃ Pr : GMap GoString backend.BktData → IProp GF, backend.isBackend d'.γB d'.P (lateW d'.gx) Pk d'.be Pr) ∗
       □ (⧗ 1 ={⊤}=∗ backend.wbTok d'.γB) := by
   iintro ⟨#Hbpkg, #Hsch, Hfor⟩
   iunfold mvccStorageFor at Hfor
   icases Hfor with ⟨%bk, %D, %Hf, #Hrc, #Hb, #Hrp, #Hsz, Hv, Hdl, Hfk, Hsr, Hrs, Hrg, Hw1, Hw2, #Hsup,
     Hopen⟩
+  icases Hb with ⟨%PrB, #Hb, #HU⟩
   obtain ⟨hB, hP, hcm, himg, hlp⟩ := Hf
   subst hB
   obtain ⟨r, hkim, hrc, hru, -⟩ := snap.imageOk_keyImageM himg
@@ -184,11 +185,11 @@ theorem newStore_of_storage
   ihave Himg := restoreImageM_of_openOn bk γb ([[], []] ++ R) r D hcm hP hkim hwfD $$ [Hv Hfk]
   · iframe Hv Hfk
   ihave #Hsz1 := Hsz $$ %bk.γB %bk.be
-  ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk γb r hsign
+  ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk γb r hsign (Pr := PrB)
     $$ [$Hbpkg $Hsch $Hb $Hsz1]
   ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
-    hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi
-    $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfv]
+    hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi (Pr := PrB)
+    $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfv $HU]
   ihave Hrts := imgRdToks bk.γB bk.P bk.be nReaders $$ [Hrs Hopen]
   · iframe Hrs Hopen
   rw [show (storageVal bk : GoInterface) = interface.mkOk
@@ -206,8 +207,8 @@ theorem newStore_of_storage
     rw [hfx]
     iintro Hfix
     ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
-      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi r hsign
-      $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv]
+      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi r hsign PrB
+      $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU]
     iapply HbkTR $$ %s %γ
     ipureintro; exact hγ
   isplitr
@@ -234,14 +235,15 @@ theorem newStore_of_storage
   isplitl [Hrts]
   · have hkrt : kbRT (GF := GF) (some bk) = bkRTx bk.γB bk.P bk.be := by unfold kbRT bkRTx; rfl
     rw [hkrt]; iexact Hrts
-  iframe Hb Hsup
+  iframe Hsup
+  imodintro; iexists PrB; iexact Hb
 
 /-- **The resumed compaction's context, from the API's** (the API constructors' `if u then …`, as
 `watchableStore.Restore.wp_api` builds it): none; the hook unset (the caller's view shift); the hook
 set and frozen (the caller's triple). Back: the hook's share, `Post` and `Y` when resumed. -/
 theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes = u)
     (Pk : IProp GF) (dq : DFrac) (f : GoFunc) (Pre Q' Post X Y : IProp GF) :
-    □ backend.isBackend d'.γB d'.P (lateW d'.gx) Pk d'.be ∗
+    □ (∃ Pr : GMap GoString backend.BktData → IProp GF, backend.isBackend d'.γB d'.P (lateW d'.gx) Pk d'.be Pr) ∗
       (if u then iprop(storageHook (etcdStorage d') dq f ∗ ⌜f = func.nil ∨ dq = DFrac.discard⌝ ∗
         Pre ∗ hookRun Pk f Pre Q' (storageBL (etcdStorage d')) ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗
         storageReq (etcdStorage d') Pk X Y)

@@ -57,7 +57,10 @@ theorem etcdStorage_open.law_holds : etcdStorage_open.law (GF := GF) := by
     · ipureintro; exact ⟨rfl, hP, hcm, Himg, hlp⟩
     iunfold mvccW at HnB
     iunfold mvccWReg at Hreg
-    iframe Hrc HnB HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
+    iframe Hrc
+    isplitr
+    · iexists _; iframe HnB; iapply rbUpdAll_true
+    iframe HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
   · iunfold backendRest
     iframe HnK HnH HnRB HnPool HnRA
     iapply backend.isStopChansE_intro

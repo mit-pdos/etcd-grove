@@ -259,7 +259,8 @@ persistent `isBackend` at `mvccW bk.gx` (the registration name the backend was o
 batch lock's invariant `Pk`. -/
 abbrev mvccBackend_isBackend.law : Prop :=
   ∀ (γ : MvccName) (q : Qp) (bk : KBReal) (Pk : IProp GF),
-    mvccBackend (GF := GF) γ q (etcdStorage bk) Pk ⊢ □ backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be
+    mvccBackend (GF := GF) γ q (etcdStorage bk) Pk ⊢
+      □ ∃ Pr : GMap GoString backend.BktData → IProp GF, backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr
 
 /-- **What the client keeps of an opened backend, opened** (the tester's migration, 2026-11-06, G1:
 decided by the coordinator): `backendRest`'s parts, `newPostKP`'s beyond the store's: the stop
