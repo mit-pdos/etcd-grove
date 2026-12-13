@@ -53863,3 +53863,15 @@ lsOwn_alloc, leaving the other half for the apply link. Share the open
 callback with the first start by taking the established srvPr at its
 input. This gives the floor seed and the batch lock the same image and
 physical names. No new cell, parent premise or trusted statement.
+
+### 2026-12-13 — Retire the outgoing backend at the live file open (I-B, I-L, I-S)
+
+The filesystem needs the incoming payload before it decides whether the
+open commits. Return notCrashed when accessing the outgoing commit
+invariant. Keep that invariant open across the member and file update,
+at the same pair. Use the old stage half and the reserved cap to present
+the incoming payload. A retry gets this payload back, restores the old
+stage, guard and cap and returns all reserved resources unchanged. Only
+success may leave the old timer a retirement receipt, release its guard
+and raise the floor at the reserved cap. No new invariant or parent
+premise. The live and retired alternatives refer to the file's identity.
