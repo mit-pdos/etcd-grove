@@ -52769,3 +52769,26 @@ owner; the WAL side's rows discharged at the member but the loop's view.** Untru
   code) needs the store to distinguish pre- from post-handover crashes (`walU_lentCore` reads the view; the keep's crash
   drops it): a new kit arm or a change of the pre-handover crash's post. Brought to the coordinator; not edited.
 Decision: as above (WAL lead 24).)
+
+(2026-12-13, WAL lead 26 (zeldovich-proving-3's W02, `wal-handover/2026-12-13`). **W02's `hView`: the started node's WAL
+view released at the handover (option (a)).** Untrusted (WalU's store, `ImgR.walHandover.spec`, `memberRn`, `freshReturn`,
+`X04.fresh_linked_fdb`'s hypotheses); no axiom, trusted model or final statement.
+- **Need:** `freshSeamV.law` (lead 24) is refutable (`X04.noArbitraryView`, codex-1 7676832499): it states the loop's view at
+  an arbitrary `γrn`. The started node's own view sits in the WAL store's kit from the lend's give on (`WalU.storeKitU`,
+  Addendum 11), which the pre-handover crash reads (`walU_lentCore`: the view pins the durability's fresh flag, so its
+  history is empty and raft is at `init`, `crashRS`'s guarantee).
+- **Change (codex-1's ruling 7677097155, option (a) of 7677057568; rule-1 scratch `.x/L26A.lean`):** `WalU.AuxU` gains a
+  fourth name, the release token `γrel`, allocated by `walU_alloc`. `preW γw := token γt ∗ token γrel` (the pre-handover
+  part; its consumers pass it through), `preWT γw := token γt` (the post-handover crash's). The kit holds
+  `(view ∗ ok) ∨ token γrel`: the give fills the left arm; `walU_lentCore` refutes the right arm with `preW`'s `γrel`
+  (`crashRS` unchanged); the keep's crash (`walU_freshKeepCrash`, now at `preWT`) reads neither. `hoExtract` releases the
+  view inside the lender's arm B (its `lendArm` refutes the store's core arm, `γt` its crashed arm), closing the kit at
+  `γrel`. `memberRn` gains the lend record discarded at `depNamesU νk` (the give makes it), which identifies the started
+  node's deposit: `ImgR.walHandover.spec` takes `Rn` and returns `∀ νk wh, □ Rn L γw γf νk wh -∗ rnWalViewKF νk rnViewK0
+  true`; the core's hook carries it to `freshReturn`, which holds `rnWalViewKF γrn.walK rnViewK0 true`.
+  `freshSeamV.law` and `fresh_linked_fdb`'s `hView` go. Stated reason for the arm: the view's one-way move at `Start`
+  (what crash recovery may assume before and after the release); `γrel` is a fixed store name.
+- **Rejected (b):** the pre-handover crash without the view cannot pin `rnDurBodyK`'s fresh flag, so `crashRS`'s post
+  (`made md [] 0`, `raftState … init`) would weaken to any history and its consumers (`diskI`/`MemberDur.fresh`,
+  `facadeB_crashRS_stores`) break.
+Decision: (a), codex-1 (7677097155).)
