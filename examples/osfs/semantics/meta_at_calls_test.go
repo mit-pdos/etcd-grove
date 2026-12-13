@@ -2,7 +2,7 @@
 
 package semantics
 
-// Measurements behind meta_at_calls.go, on configuration C (env_config.go): run-models-on-c.sh
+// Measurements behind meta_at_calls.go, on the stock-ext4 configuration (env_config.go): run-models-on-stock-ext4.sh
 // runs them with the other models' tests (`-run 'TestAtCalls|TestAtRemoveAllModel|TestAtRemoveAllChunks'`).
 
 import (
@@ -264,7 +264,7 @@ func TestAtRemoveAllModel(t *testing.T) {
 // is fixed per file system (ext4's hash order, seeded by the superblock's hash seed, random at
 // mkfs), not per trial: on an image where it is not, every trial ends with x left and the test
 // fails without any outcome outside the model; rerun on a fresh image (2026-12-13:
-// notes/axiom-review/fs-config/README.md, "The #92 os-model change on C").
+// notes/axiom-review/fs-config/README.md, "The #92 os-model change on the stock-ext4 configuration").
 func TestAtRemoveAllChunks(t *testing.T) {
 	dir, err := filepath.Abs(extDir(t))
 	if err != nil {

@@ -34,7 +34,7 @@ the WAL's files among them, under concurrent work), and P2 changes the resize ma
 by `ftruncate` and `fallocate` (`wp_osResizeStart`, `rsTok`/`rsDone`/`rsUndone`, a kind for
 `fallocate`). Drafts below.
 
-## What ext4 does (Linux v7.0, configuration C: 4 KiB pages = blocks, `data=ordered`, delalloc)
+## What ext4 does (Linux v7.0, the stock-ext4 configuration: 4 KiB pages = blocks, `data=ordered`, delalloc)
 
 Source: v7.0 from kernel.org (`eof-page/fetch-src.sh v7.0 DIR`); line numbers at v7.0.
 
@@ -71,9 +71,9 @@ Source: v7.0 from kernel.org (`eof-page/fetch-src.sh v7.0 DIR`); line numbers at
   `last_block_in_file` rounds the size up to a block): a stale tail on disk is in the page cache
   (visible through a mapping, `none` below), never through `read(2)`.
 - `pagecache_isize_extended` returns at once with 4 KiB blocks (`mm/truncate.c:850`, `bsize >=
-  PAGE_SIZE`): on C the zeroing is ext4's own (the calls above).
+  PAGE_SIZE`): on the stock-ext4 configuration the zeroing is ext4's own (the calls above).
 
-## Measured on C (`eof-page/eof.sh WORKDIR SCENARIO`, results in `eof-page/results/`)
+## Measured on the stock-ext4 configuration (`eof-page/eof.sh WORKDIR SCENARIO`, results in `eof-page/results/`)
 
 Every scenario starts from a synced file of size `SZ` (5000; 9000 for `zerotoend`) whose block
 holding EOF holds `41` below the size and the stale `53` past it on disk (planted: written to the
@@ -206,7 +206,7 @@ the new end keep their zero) and by `fallocate`, and turned by a sync into `zf :
 of `pageUp size`. With P1, `FileCrashedR` gives "a candidate, or zero at or past `m.lo`": the
 tail's unsynced bytes may be zero, which W1 already treats as a torn record. Without P2 the WAL's
 proof cannot exclude a stale frame past `lenf` (the plan's item 3), with no premise that Linux makes
-true short of the model change: no fork change is needed (the code is right on C).
+true short of the model change: no fork change is needed (the code is right on the stock-ext4 configuration).
 
 ## Dispositions (2026-11-13, branch `wal-p12`; the coordinator's decisions, the user away: both **pending the user's review**)
 

@@ -20,11 +20,11 @@ CH=${2:?change}
 FS=${3:-ext4}
 mkdir -p "$D/mnt" "$D/mnt2"
 IMG=$D/img.$FS
-# configuration C (../fs-config/README.md); FS=xfs is a contrast outside C
+# the stock-ext4 configuration (../fs-config/README.md); FS=xfs is a contrast outside the stock-ext4 configuration
 . "$(dirname "$0")/../fs-config/mkfs-mount.sh"
 rm -f "$IMG.crash"
-if [ "$FS" = ext4 ]; then LOOP=$(c_mkfs "$IMG"); OPTS=commit=300; c_mount "$LOOP" "$D/mnt" $OPTS
-  c_check "$D/mnt" || exit 1
+if [ "$FS" = ext4 ]; then LOOP=$(stock_mkfs "$IMG"); OPTS=commit=300; stock_mount "$LOOP" "$D/mnt" $OPTS
+  stock_check "$D/mnt" || exit 1
 else rm -f "$IMG"; truncate -s 512M "$IMG"; LOOP=$(sudo losetup --find --show "$IMG")
   sudo mkfs.xfs -q -f "$LOOP"; OPTS=nouuid; sudo mount -o $OPTS "$LOOP" "$D/mnt"; fi
 sudo chmod 777 "$D/mnt"
@@ -38,7 +38,7 @@ if [ "${STALE:-0}" = 1 ]; then
   mv "$IMG.pre" "$IMG"
   LOOP=$(sudo losetup --find --show "$IMG")
   if [ "$FS" = ext4 ]; then
-    c_recover "$LOOP"
+    stock_recover "$LOOP"
     BLK=$(sudo debugfs -R "bmap /f 0" "$LOOP" 2>/dev/null | tail -1)
     echo "$FS: start: block 0 at $BLK: raw $(sudo dd if="$IMG" bs=4096 skip="$BLK" count=1 2>/dev/null | od -An -tx1 -N2)"
   fi
@@ -64,7 +64,7 @@ sudo sysctl -q vm.dirty_writeback_centisecs="$OLD"
 sudo umount "$D/mnt"; sudo losetup -d "$LOOP"
 LOOP2=$(sudo losetup --find --show "$IMG.crash")
 if [ "$FS" = ext4 ]; then
-  c_recover "$LOOP2"
+  stock_recover "$LOOP2"
   SZ=$(sudo debugfs -R 'stat /f' "$LOOP2" 2>/dev/null | awk '/Size:/ {print $NF; exit}')
   echo "$FS: crash image: size $SZ; extents: $(sudo debugfs -R 'ex /f' "$LOOP2" 2>/dev/null | tail -n +2 | tr -s ' ' | tr '\n' ';')"
   for L in 0 1; do

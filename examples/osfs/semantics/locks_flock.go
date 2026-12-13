@@ -29,7 +29,7 @@ import (
 // fallback (lock_flock.go) when the kernel has no OFD locks.
 // Excluded: two descriptions holding conflicting flock locks.
 //
-// Why: measured on C (locks_test.go: TestLocksFlock); fs/locks.c:
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksFlock); fs/locks.c:
 // flock_lock_inode returns -EAGAIN only on a conflict without FL_SLEEP (a
 // conflict the model may not see: a description another process keeps alive
 // past its close, locks_spurious_eagain.go, so the model allows EAGAIN from a

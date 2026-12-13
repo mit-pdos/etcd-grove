@@ -1,6 +1,6 @@
-# fs-v2-r6 e2e: a torn page on disk from one aligned 4096-byte pwrite, on configuration C
+# fs-v2-r6 e2e: a torn page on disk from one aligned 4096-byte pwrite, on the stock-ext4 configuration
 
-**Date:** 2026-11-11. **Result: caught.** On configuration C (`../../fs-config/README.md`: Linux
+**Date:** 2026-11-11. **Result: caught.** On the stock-ext4 configuration (`../../fs-config/README.md`: Linux
 7.0.0-38-generic, ext4 made by `mkfs-mount.sh` with its defaults, default mount, every filesystem
 passing `check.sh`), a Go program (go1.27.3) that overwrites page 0 of a file with one
 `os.File.WriteAt` of 4096 bytes at offset 0, from a heap buffer at `addr % 4096 = 0xd10`
@@ -13,7 +13,7 @@ writeback of the file in a tight loop (`sync_file_range(SYNC_FILE_RANGE_WRITE)`)
 
 Rate: 7 to 14 such images in every run of 40-120 s with 8 writers (5 runs, 49 images in total), each
 matching one writeback that bpftrace saw take the folio inside its torn window. Separately, and
-much more often, a second mechanism tears pages on C with **aligned** buffers and **no**
+much more often, a second mechanism tears pages on the stock-ext4 configuration with **aligned** buffers and **no**
 compaction (B below): 1.3-2.2 % of the page's writebacks.
 
 ## What tears, and why it reaches the disk
@@ -33,7 +33,7 @@ back leaves the torn page on disk.
 "Writeback locks the folio and so cannot start in the middle of its copy (the no-mixed-writeback
 assumption: the device writes the sectors as they are when writeback took the page)". ext4 unlocks
 the folio once it is marked under writeback, before the device reads its data, and on a device
-without `stable_writes` (C's: `/sys/block/vda/queue/stable_writes` is 0 on this machine, as on a
+without `stable_writes` (the stock-ext4 configuration's: `/sys/block/vda/queue/stable_writes` is 0 on this machine, as on a
 plain NVMe/virtio disk; the loop and dm devices here are 0 too) `write_begin` does not wait for
 writeback (`folio_wait_stable` waits only for a stable-writes mapping). So the next `pwrite` copies
 into the folio while the device's copy of it is in progress, and the device gets a mix of two
@@ -43,8 +43,8 @@ back (a page rewritten before it was synced). It also tears sector 0.
 
 `STABLE=1` sets the dm device's `stable_writes` before the mount (ext4 then marks the mapping
 stable and `write_begin` waits for writeback): this removes B and isolates A. It is a property of
-the device, not of a mount or `mkfs` option, but it is not C's device (C's do not require stable
-writes), so A is also shown on C exactly (`STABLE=0`), told apart from B by its signature (one cut,
+the device, not of a mount or `mkfs` option, but it is not the stock-ext4 configuration's device (its devices do not require stable
+writes), so A is also shown on the stock-ext4 configuration exactly (`STABLE=0`), told apart from B by its signature (one cut,
 at 752, new prefix) and by bpftrace's count of writebacks inside a torn window.
 
 ## Setup
@@ -66,15 +66,15 @@ at 752, new prefix) and by bpftrace's count of writebacks inside a torn window.
   page), its window (until the next `write_end` with `copied > 0`), and writebacks
   (`ext4_bio_write_folio`) of the folio while it is torn (`@wb_torn`, `WB-TORN` lines).
   `mig.bt` (diagnostic): migrations of the writers' pages (`try_to_migrate_one` on their mm).
-- `e2e.sh WORKDIR SKEW SECS [ROUNDS] [NW] [NSYNC]`: per round, `c_mkfs`, `c_mount`, `tearw init`,
+- `e2e.sh WORKDIR SKEW SECS [ROUNDS] [NW] [NSYNC]`: per round, `stock_mkfs`, `stock_mount`, `tearw init`,
   `sync`, unmount, a copy as the base image; then `dm-log-writes` over the loop device (log on a
-  20 GiB sparse file), `c_mount` of the dm device, `c_check` (must pass), tear.bt, the compaction
+  20 GiB sparse file), `stock_mount` of the dm device, `stock_check` (must pass), tear.bt, the compaction
   loop, NSYNC syncers and NW writers for SECS seconds; unmount; `scan.py`.
 - `scan.py`: every write in the log is a crash point (dm-log-writes logs writes in completion
   order; the base plus the log's writes up to and including one is a state a crash of a
   flush-honouring device can leave). Each write of a file's page-0 block is checked (torn: more than
   one byte value; mixed sector: a run boundary not a multiple of 512). For the first MAXIMG torn
-  points (source-boundary cuts first) it builds the image, recovers it exactly as `c_recover` does
+  points (source-boundary cuts first) it builds the image, recovers it exactly as `stock_recover` does
   (`mount -t ext4`, which replays the journal, then `umount`), mounts it read-only, reads each
   file's page 0 through ext4 and runs `boot`.
 - What the log holds: dm-log-writes copies each write bio's data when it maps the bio (in the
@@ -90,8 +90,8 @@ first 20 others). "writes" are `ext4_da_write_end` calls (a torn write makes 2-3
 | run | config | writes | tears in the page cache (cut 752) | writebacks in a torn window | page-0 writebacks logged | torn on disk: A (cut 752, new prefix) | torn on disk: other (B) | booted images |
 |---|---|---|---|---|---|---|---|---|
 | `S2` | skew 0xd10, STABLE=1, compaction, 8 writers, 1 syncer, 120 s | 158.3 M | 15 | 7 | 2,409,254 | **7** | 0 | 3: all panic (`torn sector 1`) |
-| `C1` | the same, STABLE=0 (C exactly) | 268.6 M | 37 | 14 | 3,394,522 | **14** | 50,764 (50,179 with a mixed sector) | 3 A images: all panic |
-| `C2` | C exactly, 3 rounds x 40 s | 3 x ~114 M | 37 / 30 / 19 | 11 / 8 / 9 | 1.22 M / 1.24 M / 1.22 M | **11 / 7 / 10** | 16,330 / 16,213 / 15,311 | 1 A image per round: all panic |
+| `C1` | the same, STABLE=0 (stock-ext4 exactly) | 268.6 M | 37 | 14 | 3,394,522 | **14** | 50,764 (50,179 with a mixed sector) | 3 A images: all panic |
+| `C2` | stock-ext4 exactly, 3 rounds x 40 s | 3 x ~114 M | 37 / 30 / 19 | 11 / 8 / 9 | 1.22 M / 1.24 M / 1.22 M | **11 / 7 / 10** | 16,330 / 16,213 / 15,311 | 1 A image per round: all panic |
 | `B1` | skew 0 (aligned), **no compaction**, STABLE=0, 30 s | 70.3 M | 0 | 0 | 749,451 | 0 | **16,707** (15,833 with a mixed sector) | 2: both panic (`torn sector 0`, `torn sector 1`) |
 | `S0` | skew 0, STABLE=1, compaction, 120 s (control for A) | 147.9 M | 0 (24 copies faulted at byte 0) | 0 | 2,325,725 | 0 | 0 | - |
 | `A3` | skew 0xd10, compaction, no syncer, 4 writers, 30 s (page-cache rate only) | 31.7 M | 10 | - | - | - | - | - |
@@ -99,7 +99,7 @@ first 20 others). "writes" are `ext4_da_write_end` calls (a torn write makes 2-3
 A typical A image (`S2`, after log write 10564): f3's page 0 reads `0xce` in bytes 0-751 and
 `0xcd` in 752-4095 after recovery; `boot` prints the other files' records and
 `panic: .../f3: torn sector 1: byte 512 = 0xce, byte 752 = 0xcd`. In `S2` every on-disk A tear is
-one of the 7 writebacks bpftrace saw inside a torn window, and nothing else is torn. On C exactly
+one of the 7 writebacks bpftrace saw inside a torn window, and nothing else is torn. On the stock-ext4 configuration exactly
 (`C1`, `C2`) the A counts are within one of `@wb_torn` (B can disturb a caught A page, or produce a
 752 cut by chance: `C1` has one old-prefix 752 cut).
 
@@ -129,10 +129,10 @@ any run that caught a tear on disk.
   held (`S0`: aligned buffers, 0 mid-page tears in 1.5·10⁸ writes).
 - B (no stable pages): `NoTear.lean`'s "Writeback locks the folio and so cannot start in the
   middle of its copy" does not give "the device writes the sectors as they are when writeback took
-  the page": on C the folio is unlocked under writeback and rewritten while the device reads it.
+  the page": on the stock-ext4 configuration the folio is unlocked under writeback and rewritten while the device reads it.
   The images have mixed sectors (sector 0 included) with page-aligned buffers and no compaction.
   `fs-v2.md` already records "No mixed writeback" as an accepted assumption that "ordinary hardware
-  does not justify"; this measures it false on C for a program that rewrites a page before it is
+  does not justify"; this measures it false on the stock-ext4 configuration for a program that rewrites a page before it is
   synced. Whether a client of the semantics (minibolt, walfs) ever rewrites a page while its
   previous write may be under writeback was not checked here.
 
@@ -144,7 +144,7 @@ filesystem with room for the log (5-15 GB a run; `/tmp` is tmpfs here):
 ```
 H=notes/axiom-review/fs-v2-r6/e2e
 STABLE=1 $H/e2e.sh /tmp/e2e 3344 120 1 8 1            # S2: A alone
-$H/e2e.sh /tmp/e2e 3344 120 1 8 1                     # C1: C exactly
+$H/e2e.sh /tmp/e2e 3344 120 1 8 1                     # C1: stock-ext4 exactly
 MAXIMG=1 $H/e2e.sh /tmp/e2e 3344 40 3 8 1             # C2
 COMPACT=0 MAXIMG=2 $H/e2e.sh /tmp/e2e 0 30 1 8 1      # B1: B alone
 STABLE=1 MAXIMG=2 $H/e2e.sh /tmp/e2e 0 120 1 8 1      # S0: aligned control

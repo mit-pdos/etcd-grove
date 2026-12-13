@@ -17,16 +17,16 @@ D=${1:?workdir}; EXT=${2:?ext}
 mkdir -p "$D"
 sudo umount "$D/mnt" "$D/mnt2" 2>/dev/null
 IMG=$D/c.img
-L=$(c_mkfs "$IMG")
-c_mount "$L" "$D/mnt" commit=300
-c_check "$D/mnt" || exit 1
+L=$(stock_mkfs "$IMG")
+stock_mount "$L" "$D/mnt" commit=300
+stock_check "$D/mnt" || exit 1
 F=$D/mnt/f
 printf '\x00' > "$F"; sync "$F"; sudo sync
 xfs_io -c "pwrite -S 0x07 1 1" -c "sync_range -abw 0 0" "$F" >/dev/null
 sudo cp --sparse=always "$IMG" "$IMG.crash"
 sudo umount "$D/mnt"; sudo losetup -d "$L"
 L2=$(sudo losetup --find --show "$IMG.crash")
-c_mount "$L2" "$D/mnt2"
+stock_mount "$L2" "$D/mnt2"
 F2=$D/mnt2/f
 B=$(sudo debugfs -R "bmap /f 0" "$L2" 2>/dev/null | tail -1)
 echo "recovered: size $(stat -c %s "$F2"), block $B on disk: $(sudo dd if="$L2" bs=4096 skip="$B" count=1 2>/dev/null | od -An -tx1 -N4)"

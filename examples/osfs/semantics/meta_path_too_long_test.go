@@ -2,7 +2,7 @@
 
 package semantics
 
-// Measurements behind meta_path_too_long.go, on configuration C (env_config.go): run-models-on-c.sh
+// Measurements behind meta_path_too_long.go, on the stock-ext4 configuration (env_config.go): run-models-on-stock-ext4.sh
 // runs them with the other models' tests (`-run TestPathTooLong`).
 
 import (

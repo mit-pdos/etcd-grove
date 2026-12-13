@@ -3,10 +3,10 @@
 package semantics
 
 // Measurements behind the trusted models' Go examples (model_*.go), on
-// configuration C (env_config.go): run-models-on-c.sh makes and mounts a C
+// the stock-ext4 configuration (env_config.go): run-models-on-stock-ext4.sh makes and mounts a stock-ext4
 // filesystem with notes/axiom-review/fs-config/mkfs-mount.sh, checks it with
 // check.sh (its output is the record) and runs these tests in it
-// ($SEMANTICS_C_DIR). Run with plain `go test`, they use a directory under the
+// ($SEMANTICS_STOCK_EXT4_DIR). Run with plain `go test`, they use a directory under the
 // working directory, not $TMPDIR (often a tmpfs).
 
 import (
@@ -24,11 +24,15 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// extDir is a fresh directory under $SEMANTICS_C_DIR (a configuration-C mount made by
-// run-models-on-c.sh) or, if unset, under the working directory, removed after the test.
+// extDir is a fresh directory under $SEMANTICS_STOCK_EXT4_DIR (a stock-ext4 mount made by
+// run-models-on-stock-ext4.sh; its name until 2026-12-13, $SEMANTICS_C_DIR, is still read) or, if
+// unset, under the working directory, removed after the test.
 func extDir(t *testing.T) string {
 	t.Helper()
-	base := os.Getenv("SEMANTICS_C_DIR")
+	base := os.Getenv("SEMANTICS_STOCK_EXT4_DIR")
+	if base == "" {
+		base = os.Getenv("SEMANTICS_C_DIR")
+	}
 	if base == "" {
 		base = "."
 	}
@@ -300,7 +304,7 @@ func TestRemoveAllChunkSizes(t *testing.T) {
 	}
 }
 
-// model_os_removeall.go (the chunk claims of 2026-12-11, #92; added and passed on C 2026-12-13):
+// model_os_removeall.go (the chunk claims of 2026-12-11, #92; added and passed on the stock-ext4 configuration 2026-12-13):
 // on a fresh directory fd (os.Open, as Go's openDirAt), Readdirnames(1024) returns exactly 1024
 // names while at least 1024 are left unread and every name left otherwise, so the first read of a
 // non-empty directory is never empty (DirReadNext from .idle: the end only once every present name
@@ -486,7 +490,7 @@ func TestMkdirAllAboveRoot(t *testing.T) {
 }
 
 // model_os_stat_above.go and model_os_open_above.go: at "/" and at a root's parent (an
-// ancestor of a directory of C), Stat and Lstat succeed with a directory; a read-only open
+// ancestor of a directory of the stock-ext4 configuration), Stat and Lstat succeed with a directory; a read-only open
 // succeeds, its fsync and close return 0; the directory is unchanged; a writable open fails with
 // EISDIR. Lstat of a symlink to a directory sees a symlink, Stat a directory.
 func TestStatOpenAboveRoot(t *testing.T) {
@@ -640,7 +644,7 @@ func TestEnoent(t *testing.T) {
 		go churn(d, k)
 	}
 	// up to 3000 rounds, at least 200, within a time budget: each round reads the 2000-entry
-	// directory under eight churners, slow on C's ext4 (2026-11-20's run on C seemed to hang)
+	// directory under eight churners, slow on the stock-ext4 configuration's ext4 (2026-11-20's run on the stock-ext4 configuration seemed to hang)
 	const maxRounds, minRounds, budget = 3000, 200, 20 * time.Second
 	start := time.Now()
 	fails, rounds := 0, 0

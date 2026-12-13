@@ -28,7 +28,7 @@ import (
 // os.RemoveAll's Unlinkat/Rmdirat/Openat of it (os.RemoveAll.specSubSNE).
 //
 // Excluded (under the assumption): a first start whose tree holds a name of
-// 256 bytes or more. Allowed: every tree an ext4 file system of C holds.
+// 256 bytes or more. Allowed: every tree an ext4 file system of the stock-ext4 configuration holds.
 // The model's steps are unchanged: this only narrows the initial states, so
 // it claims less (an adequacy statement over FsInit covers fewer starts).
 //
@@ -48,11 +48,11 @@ import (
 //     name (open O_CREAT, openat, mkdir, mkdirat, mkfifo, symlink, link,
 //     linkat, rename, renameat2 with RENAME_NOREPLACE) fails with
 //     ENAMETOOLONG on a 256-byte name and succeeds on a 255-byte one, and
-//     getdents returns the 255-byte names whole. Passed on C on 2026-12-13
+//     getdents returns the 255-byte names whole. Passed on the stock-ext4 configuration on 2026-12-13
 //     (Linux 7.0.0-1014-aws, x86-64, a mkfs.ext4-default loop image mounted
 //     with the defaults, check.sh passing; go1.27.3): raw output
-//     notes/axiom-review/fs-config/out/osmodel-v5-c-run-2026-12-13-*.txt.
-//     (First passed off C, on ext4 rw,noatime, Linux 7.3.5, 2026-12-12.)
+//     notes/axiom-review/fs-config/out/osmodel-v5-stock-ext4-run-2026-12-13-*.txt.
+//     (First passed off the stock-ext4 configuration, on ext4 rw,noatime, Linux 7.3.5, 2026-12-12.)
 //
 // Client: os.RemoveAll.specSubSNE (Spec/os/RemoveAllNE.lean; proved in
 // Proof/os/RemoveAllSubNE.lean), which wal.Create.specNE takes for the
@@ -63,7 +63,7 @@ func NamesFitAtFirstStart(dir string) {
 	// Before the program starts, x.tmp holds entries the program did not
 	// create (or a previous run did, before a crash).
 	err := os.RemoveAll(dir + "/x.tmp")
-	// Linux on C: every name under x.tmp has at most 255 bytes, so every
+	// Linux on the stock-ext4 configuration: every name under x.tmp has at most 255 bytes, so every
 	// unlinkat/openat/rmdir of RemoveAll names one that fits, and with no
 	// I/O error (NoIoErr) RemoveAll returns nil.
 	// model: FsInit's NamesFit gives the same; without it, a name of 256

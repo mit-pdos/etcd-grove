@@ -47,11 +47,11 @@ import (
 // ext4_add_entry also refuses a matching entry (ext4_find_dest_de: -EEXIST).
 // The check and the creation are thus under one lock: a concurrent link,
 // create or rename of the same name serialises on it. Filesystem-independent
-// (VFS), so C (ext4) adds nothing. Measured: meta_link_test.go,
+// (VFS), so the stock-ext4 configuration (ext4) adds nothing. Measured: meta_link_test.go,
 // TestLinkNeverReplaces (EEXIST, the existing inode, nlink 1 and bytes
 // unchanged) and TestLinkRaceOneWins (5000 rounds of two goroutines linking
 // their own files to one name: exactly one success every round, the name the
-// winner's inode, the other ErrExist), run on C through run-models-on-c.sh
+// winner's inode, the other ErrExist), run on the stock-ext4 configuration through run-models-on-stock-ext4.sh
 // on fk-lean2 (Linux 7.0.0-1017-aws; check.sh: "is C", ext4, block size
 // 4096, data=ordered, delalloc, dioread_nolock, barrier), 2026-11-28: both
 // PASS, the race 5000 rounds, first link won 12, second 4988, never both,

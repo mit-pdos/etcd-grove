@@ -159,8 +159,8 @@ func TestDirRenameScopedToRoot(t *testing.T) {
 		}
 	}
 	// Root B's workers run at least iters sequences each, and go on until root A has made
-	// minRenames directory renames (root A fsyncs its directory each round, which on C's ext4 is
-	// much slower than B's sequences: 2026-11-20's run on C saw 26 renames while B ran 3000
+	// minRenames directory renames (root A fsyncs its directory each round, which on the stock-ext4 configuration's ext4 is
+	// much slower than B's sequences: 2026-11-20's run on the stock-ext4 configuration saw 26 renames while B ran 3000
 	// sequences), within a time budget.
 	const workers, iters, minRenames = 4, 3000, 400
 	const budget = 2 * time.Minute
@@ -205,7 +205,7 @@ func TestDirRenameScopedToRoot(t *testing.T) {
 // tree (SameRoot s t). The test reports the count; it fails only if the setup
 // fails. The attack measured 296 of 20000 at depth 1900 on ext4.
 // L4_CROSS_ITERS (default 2000) and L4_CROSS_DEPTH (default 1900) tune it;
-// L4_CROSS_EXPECT=1 (the configuration-C run) asserts a positive count.
+// L4_CROSS_EXPECT=1 (the stock-ext4 run) asserts a positive count.
 func TestCrossRootRenameExcluded(t *testing.T) {
 	base := extDir(t)
 	a, c := base+"/A", base+"/C"

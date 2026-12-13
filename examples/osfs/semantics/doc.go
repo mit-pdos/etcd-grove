@@ -11,24 +11,24 @@
 // The functions are illustrations: nothing calls them, and no Goose
 // translation or proof covers this package (models_test.go runs the
 // measurements the model_*.go files cite). Every claim is about the target
-// configuration C (env_config.go); the measurements cited were made on C with
+// the stock-ext4 configuration (env_config.go); the measurements cited were made on the stock-ext4 configuration with
 // the scripts in notes/axiom-review/fs-config/ (and fs-v2-f3/, fs-v2-r4/,
 // fs-v2-r6/); each file's doc comment names the run (the #92 entries of
-// 2026-12-11/12, first measured off C, were run on C on 2026-12-13, Linux
-// 7.0.0-1014-aws: notes/axiom-review/fs-config/out/osmodel-v5-c-run-2026-12-13-*).
+// 2026-12-11/12, first measured off the stock-ext4 configuration, were run on the stock-ext4 configuration on 2026-12-13, Linux
+// 7.0.0-1014-aws: notes/axiom-review/fs-config/out/osmodel-v5-stock-ext4-run-2026-12-13-*).
 //
 // The rule (CLAUDE.md): every change to the trusted semantics adds or updates
 // the file of the decision it changes, in the same commit.
 //
 // Environment assumptions (hypotheses of the adequacy statement):
 //
-//	env_config.go                 the target configuration C         Impl.lean header, pageIn
+//	env_config.go                 the target stock-ext4 configuration         Impl.lean header, pageIn
 //	env_device_no_garbage.go      a device write leaves old or new   CrashFile (candidates only)
 //	env_no_failed_writeback.go    no failed writeback (F1)           Fsync (failure: no change), ReadSees
 //	env_durable_at_first_start.go durable at first start (F2)        FsInit (fs_semantics.initLocal, fsSemWithS.initLocal)
 //	env_names_fit_at_first_start.go  every name fits NAME_MAX at     NamesFit, FsInit; FsTreeWf.fits (untrusted)
 //	                              first start (2026-12-12, #92 2a′;
-//	                              measured on C 2026-12-13; pending review)
+//	                              measured on the stock-ext4 configuration 2026-12-13; pending review)
 //	env_fresh_process.go          a first start has nothing open      FsInit (proc = ProcState.empty), fs_semantics.initLocal, fsSemWithS.initLocal
 //	env_restarts.go               restarts are machine crashes       OsCrash := MachineCrash
 //	env_restart_env.go            a restart keeps the environment    MachineCrash (st'.env = st.env), osLocalCrashStart
@@ -113,7 +113,7 @@
 // of the trust-boundary axiom snap.Snapshotter.SaveDBFrom.wp_proof and of
 // snapDirInvH (branch etcd-safe-crash-delta-now/2026-11-27; 2026-11-28;
 // meta_link_test.go holds the live measurements, notes/axiom-review/fs-link/
-// the crash harness; both run on C, notes/axiom-review/fs-link/results.md):
+// the crash harness; both run on the stock-ext4 configuration, notes/axiom-review/fs-link/results.md):
 //
 //	meta_link_no_replace.go       link never replaces: EEXIST,       SaveDBFrom.wp_proof (the keep), snapDirBody
 //	                              atomic with the creation (i)       (fileFreeDur → snapFileAt)
@@ -148,7 +148,7 @@
 //	                              (pending review, 2026-11-17)
 //
 // Trusted models of the Go wrappers (drafts of 2026-11-13, pending review;
-// models_test.go holds their measurements, run on C by run-models-on-c.sh):
+// models_test.go holds their measurements, run on the stock-ext4 configuration by run-models-on-stock-ext4.sh):
 //
 //	model_syscall_fallocate.go    syscall.Fallocate as unix's        syscall.lean: Fallocate.impl
 //	model_syscall_fcntlflock.go   OFD commands; F_OFD_GETLK on any   syscall.lean: FcntlFlock.impl
@@ -163,12 +163,12 @@
 //	model_os_removeall.go         RemoveAll over dir-fd calls        model.go: RemoveAll, modelRemoveAllFrom;
 //	                              (2026-12-06), rename-free; Go's    Unlinkat, Rmdirat, Openat
 //	                              1024-name chunks and passes
-//	                              (2026-12-11, #92; measured on C
+//	                              (2026-12-11, #92; measured on the stock-ext4 configuration
 //	                              2026-12-13; pending review)
 //	model_os_writefile.go         WriteFile; an empty Write: the     model.go: File.Write; Impl.lean:
 //	                              zero-byte write(2), errno 0 on a   WriteEmpty; Assumptions.lean: IoCovers
 //	                              writable fd under NoIoErr          (WriteEmpty); WriteFile
-//	                              (2026-12-11, #92; measured on C
+//	                              (2026-12-11, #92; measured on the stock-ext4 configuration
 //	                              2026-12-13; pending review)
 //	model_os_write_error.go       a failed Write: the landed count,  os.lean: File.Write.impl
 //	                              the offset moved past it
@@ -181,24 +181,24 @@
 // trust-boundary axiom bootstrap.wp_proof_dist over wal.bootResLeftD (BootLeft.lean's
 // memberAreasLeft, three cases; notes/etcd-crash-b4-trusted.md, "Case (C)"), condition 1 of #50
 // comment 7416967665. Measured by walcrash/ (main.go: etcd's real NewServer, a ptrace kill at the
-// entry of the first fsync after the first rename; run-on-c.sh: kills K, power losses P0/P1 on
-// fs-config's C filesystems); results in notes/axiom-review/b4-walcrash/results.md:
+// entry of the first fsync after the first rename; run-on-stock-ext4.sh: kills K, power losses P0/P1 on
+// fs-config's the stock-ext4 configuration filesystems); results in notes/axiom-review/b4-walcrash/results.md:
 //
 //	walcrash: create-{K,P0,P1}    wal.Create killed between rename   allowed and covered: case (C), walAreaUnnamedA
 //	                              and the parent's fsync; the        (walAreaBlankA without WalFs.walNamed) with
 //	                              restart takes the fresh branch,    dataAreaLeftA … false; bootOk as at a fresh
-//	                              its state equal to a fresh start's start (measured on C, 2026-12-04: K, P0, P1)
+//	                              its state equal to a fresh start's start (measured on the stock-ext4 configuration, 2026-12-04: K, P0, P1)
 //	walcrash: discard-{K,P0,P1}   wal.Discard (bootstrap's) killed   allowed and covered: case (C) (Discard's AU₁,
 //	                              between rename and syncDir; the    unnamed at ic+1, db removed first); same
-//	                              same check                         (measured on C, 2026-12-04: K, P0, P1)
+//	                              same check                         (measured on the stock-ext4 configuration, 2026-12-04: K, P0, P1)
 //	walcrash: wn1                 WN-1: a populated db, Create, a    excluded: case (C) pairs walAreaUnnamedA with
 //	                              Discard killed after its rename:   dataAreaLeftA … false only; dropping walNamed
 //	                              Exist false, no removal, the       from walAreaBlankA (case (B), any db) would
-//	                              populated db kept by the fresh     admit it (measured on C, 2026-12-04: a
+//	                              populated db kept by the fresh     admit it (measured on the stock-ext4 configuration, 2026-12-04: a
 //	                              branch (Key bucket non-empty)      counterexample, the outcome is FS-independent)
 //	walcrash: wt1                 WT-1: a blank WAL whose first      excluded: walAreaBlankA's never-torn wand
 //	                              state record's Type byte is torn   □ (walTornI dir i -∗ False) stays (measured
-//	                              (built: C's whole sectors and one  on C, 2026-12-04: Unsaved errors, the WAL is
+//	                              (built: stock-ext4's whole sectors and one  on the stock-ext4 configuration, 2026-12-04: Unsaved errors, the WAL is
 //	                              page never give this tear): the    kept, RecoverSnapshotBackend fails,
 //	                              restart branch, Logger.Panic       Logger.Panic, exit 2)
 //
@@ -227,7 +227,7 @@
 //	                              (assumed, measured as support:     NoMapLockErr.lean:
 //	                              TestNoIoErrOpenAbsent; user,       noIoErr_noMapLockErr_keeps)
 //	                              2026-11-23, claim #34)
-//	                              + C's permissions: search (also    NoIoErr's docstring, Impl.lean's
+//	                              + the stock-ext4 configuration's permissions: search (also    NoIoErr's docstring, Impl.lean's
 //	                              of ancestors)/write, file write,   "Environment" (env_config.go)
 //	                              no sticky, immutable, append-only,
 //	                              protected_symlinks/regular,
@@ -243,7 +243,7 @@
 //	                              paths that do not fit (user,       PathFits
 //	                              2026-11-19; TestLocksProcReaderEagain,
 //	                              TestNoIoErrNameTooLong)
-//	                              + C's fd limits: no EMFILE/ENFILE  NoIoErr's docstring, Impl.lean's
+//	                              + the stock-ext4 configuration's fd limits: no EMFILE/ENFILE  NoIoErr's docstring, Impl.lean's
 //	                              on open and openat (assumed;       "Environment" (env_config.go)
 //	                              contrast:
 //	                              TestNoIoErrEmfile; user, 2026-11-19)

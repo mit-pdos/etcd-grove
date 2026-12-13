@@ -46,7 +46,7 @@ which program steps are taken. Its sanity facts (`EnvFacts.lean`): a perfect clo
 every state a reading it allows exists, as long as the boot's monotonic clock stays below `2^60` ns and the
 wall clock before 2125.
 
-What it excludes, and its evidence (measured on configuration C, cited, or assumed): `examples/clockdrift/doc.go`
+What it excludes, and its evidence (measured on the stock-ext4 configuration, cited, or assumed): `examples/clockdrift/doc.go`
 and `results.md` (ρ = 10% is chronyd's own range, `ADJ_TICK` ±10%; #90 7461295694).
 -/
 module

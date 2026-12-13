@@ -67,7 +67,7 @@ only those three sizes).
 ## (b) Evidence
 
 Already recorded before this note: ext4's source (`ext4_setattr` sets `i_disksize` in one journal
-handle, `data_truncate_size_exact.go`), and two measurements on C of 2026-11-25:
+handle, `data_truncate_size_exact.go`), and two measurements on the stock-ext4 configuration of 2026-11-25:
 `notes/axiom-review/fs-config/trunc-size.sh` (40 power losses during a loop of non-aligned truncates:
 every size the synced one or a target, all 8 seen; counts per size not kept) and the fifth C-I1
 reviewer's (40 power losses of a mix with appends: in the model's set; its script is not in the tree).
@@ -97,7 +97,7 @@ Scripts: `notes/axiom-review/fs-config/trunc-size.sh` (unchanged), `trunc-grow.s
 
 ## The joint review's conditions (#50, 18:04Z; `int2-joint-review/2026-11-28`, section C)
 
-The independent joint review found that `szCrash` excludes no size reachable on C, and that only
+The independent joint review found that `szCrash` excludes no size reachable on the stock-ext4 configuration, and that only
 bbolt's crash proof needs it (`XsAl`: whole-page sizes between `DB.grow`'s `Truncate` and its
 `Sync`), which (a) above confirms. Its conditions:
 
@@ -111,11 +111,11 @@ bbolt's crash proof needs it (`XsAl`: whole-page sizes between `DB.grow`'s `Trun
 * **(C2) `trunc-size.sh`'s raw output saved**: done, `fs-config/out/trunc-size-2026-11-28.txt` (the
   2026-11-28 run of 200; the 2026-11-25 run of 40 kept only its summary in the example).
 * **(C3) the rule pinned to C**: done in `data_truncate_size_exact.go` ("Configuration"): claimed for
-  C only, not with `fast_commit`, `inline_data`, `data=journal` or `nodelalloc` (none measured). The
-  trusted text in `Impl.lean` already scopes every rule to C (its header); a sentence naming these
+  the stock-ext4 configuration only, not with `fast_commit`, `inline_data`, `data=journal` or `nodelalloc` (none measured). The
+  trusted text in `Impl.lean` already scopes every rule to the stock-ext4 configuration (its header); a sentence naming these
   four in `OsFile.szCrash`'s docstring is left to the semantics' owner (this note is read-only on Lean).
 
-Configuration caveat: the runs used fk-lean1's AWS kernel (`7.0.0-1017-aws`); C's table named
-`7.0.0-38-generic` (since 2026-11-29, S7e: C's kernel row reads "any 7.0.* build, as `check.sh`
+Configuration caveat: the runs used fk-lean1's AWS kernel (`7.0.0-1017-aws`); the stock-ext4 configuration's table named
+`7.0.0-38-generic` (since 2026-11-29, S7e: the stock-ext4 configuration's kernel row reads "any 7.0.* build, as `check.sh`
 checks" and names both builds measured, `fs-config/README.md`). `check.sh` accepts any `7.0.*` (and passed: ext4 defaults, 4 KiB blocks,
 `data=ordered`, `delalloc`). This machine (`systemd-nspawn`, no loop devices) cannot run them.

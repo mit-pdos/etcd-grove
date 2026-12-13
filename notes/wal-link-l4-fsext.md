@@ -1,7 +1,7 @@
 # WAL link L4: the scoped directory rename (trusted text proposal)
 
 **Date:** 2026-11-17. **Branch:** `wal-link`. **Status:** revision 2 APPROVED BY THE USER, 2026-11-17, via etcd-grove-03 (second attack: SURVIVES, its two wording
-MINORs folded); applied on `wal-link`. **Condition met:** the configuration-C run ("Open obligation" below) was done by the
+MINORs folded); applied on `wal-link`. **Condition met:** the stock-ext4 run ("Open obligation" below) was done by the
 user on the host, 2026-11-17, and the user decided it meets the landing condition (via etcd-grove-03). History: Revision 1 was attacked independently (etcd-grove-03, 2026-11-17): BLOCKER, a cross-root rename walks its
 target's root ("Revision 2" below); revision 2 takes fix (b), decided by etcd-grove-03, and folds the three MINORs.
 Next: a short second attack, then the user. Scope: `notes/wal-link-scope.md` §4.3 (F-b), §5 (L4).
@@ -44,10 +44,10 @@ happen between them.
   directory rename inside B, open through the moved directory, unlink, rmdir, mkdir of an existing name, rmdir of a
   missing one) and check each result against the sequential outcome: 4 x 3000 sequences against 1350 directory
   renames, no deviation (2.3 s; again 1444 renames, 2.5 s). **Where:** this machine's root filesystem (ext4, Linux 7.0.0-1014-aws), not a
-  `c_mkfs` image: the container has no loop devices (`losetup: … failed to set up loop device`) and no
+  `stock_mkfs` image: the container has no loop devices (`losetup: … failed to set up loop device`) and no
   `/proc/fs/ext4` (so `check.sh` cannot run). The claim is about the VFS's path walk, not ext4's on-disk format,
-  so the mount options C fixes do not bear on it; a run on a `c_mkfs` image should be added where loop devices exist.
-  Command: `cd examples/osfs/semantics && SEMANTICS_C_DIR=<dir on ext4> GOWORK=off go test -count=1 -run
+  so the mount options the stock-ext4 configuration fixes do not bear on it; a run on a `stock_mkfs` image should be added where loop devices exist.
+  Command: `cd examples/osfs/semantics && SEMANTICS_STOCK_EXT4_DIR=<dir on ext4> GOWORK=off go test -count=1 -run
   TestDirRenameScopedToRoot -v .`
 
 ## Revision 2: the attack's blocker and fix (b)
@@ -127,27 +127,27 @@ and `Create` rename within one WAL directory and its parent, which P2 puts in on
    Allowed: a directory rename in root A while a call in root B is in flight; Excluded: the overlap within one
    root's tree; Why: the evidence above, the test cited); `doc.go`'s row updated.
 
-## The configuration-C run: DONE (2026-11-17, by the user on the host; meets the landing condition)
+## The stock-ext4 run: DONE (2026-11-17, by the user on the host; meets the landing condition)
 
-The warm-dcache run of item 1 below, on the host (`check.sh` confirmed configuration C: kernel 7.0.0-1014-aws, ext4,
+The warm-dcache run of item 1 below, on the host (`check.sh` confirmed the stock-ext4 configuration: kernel 7.0.0-1014-aws, ext4,
 4096-byte blocks, default options: `data=ordered`, `dioread_nolock`, `delalloc`, `barrier`, `commit=5`, ...):
-`L4_CROSS_EXPECT=1 ./run-models-on-c.sh -run 'TestDirRenameScopedToRoot|TestCrossRootRenameExcluded' -v`:
+`L4_CROSS_EXPECT=1 ./run-models-on-stock-ext4.sh -run 'TestDirRenameScopedToRoot|TestCrossRootRenameExcluded' -v`:
 
 - `TestDirRenameScopedToRoot` PASS: root A 5426 directory renames; root B 4 workers x 3000 sequences of 15 path calls; no
   deviation from the sequential outcomes.
 - `TestCrossRootRenameExcluded` PASS: 9 of 2000 cross-root renames succeeded at a path no tree had (depth 1900): the
-  excluded race is real on C.
+  excluded race is real on the stock-ext4 configuration.
 
 The user decided (2026-11-17, via etcd-grove-03) that this run meets the WAL link's landing condition. Items 2 and 3 below
 (cold dcache, a large hashed B directory) are optional extras, not a landing condition.
 
 ### The plan as it was (the attack's; this container cannot run it)
 
-No `/dev/loop*` and no `/proc/fs/ext4` here, so neither `c_mkfs` nor `check.sh` runs. On a machine with loop devices:
+No `/dev/loop*` and no `/proc/fs/ext4` here, so neither `stock_mkfs` nor `check.sh` runs. On a machine with loop devices:
 
-1. `examples/osfs/semantics/run-models-on-c.sh -run 'TestDirRenameScopedToRoot|TestCrossRootRenameExcluded' -v`
-   (makes and mounts a C image, records `check.sh`, runs both tests in it). Expected: the first passes with no
-   deviation; the second reports a positive count (the excluded race is real on C).
+1. `examples/osfs/semantics/run-models-on-stock-ext4.sh -run 'TestDirRenameScopedToRoot|TestCrossRootRenameExcluded' -v`
+   (makes and mounts a stock-ext4 image, records `check.sh`, runs both tests in it). Expected: the first passes with no
+   deviation; the second reports a positive count (the excluded race is real on the stock-ext4 configuration).
 2. Each test with a **warm** and a **cold** dcache: run once, then `sync; echo 2 > /proc/sys/vm/drop_caches` (dentries
    and inodes) before a second run, so that the walks take `lookup_slow` (`d_alloc_parallel`) as well as RCU walks.
 3. A **large hashed B directory**: before the workers start, fill each worker's `m/n/o` parent (and root B) with

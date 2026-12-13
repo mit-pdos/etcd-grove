@@ -3,7 +3,7 @@
 // under <k>.snap.db, the temporary removed, the directory fsynced), followed by the raft loop's
 // SaveSnap of k (a record appended to a WAL file in another directory and fdatasynced), and the
 // release of old .snap.db files (os.Remove without a directory sync, as ReleaseSnapDBs), on
-// configuration C. Each step is logged to LOG (outside the crashing device) so that a power
+// the stock-ext4 configuration. Each step is logged to LOG (outside the crashing device) so that a power
 // loss's image can be checked (snapdb-crash.sh):
 //
 //   - every <k>.snap.db present holds exactly the bytes written for k (never torn or partial);

@@ -1,6 +1,6 @@
 #!/bin/bash
 # run.sh TAG SC N R KMAX [SYNCFS_US=3000] [GAP_US=50] [HOG=busy_us:sleep_us, e.g. 5000:500, or none]
-# One run: fresh ext4 (configuration C mkfs/mount defaults + commit=1) on a loop device behind
+# One run: fresh ext4 (the stock-ext4 configuration mkfs/mount defaults + commit=1) on a loop device behind
 # dm-log-writes (log on a 2nd loop device), pfx workload with the B thread + jbd2 kthread + hog on CPU
 # $CPUB, bpftrace, then replay.py at every flush/FUA point. Cleans up exactly the devices it made.
 set -u

@@ -1,4 +1,4 @@
-# Clock drift on C: measured 2026-12-06 (16:11-16:12 UTC)
+# Clock drift on the stock-ext4 configuration: measured 2026-12-06 (16:11-16:12 UTC)
 
 Machine: EC2 m7a.4xlarge (AMD EPYC 9R14), kernel 7.0.0-1014-aws, clock source
 `tsc` (also available: kvm-clock, hpet, acpi_pm), chronyd 4.8 the only time
@@ -28,6 +28,6 @@ slow oscillator: the kernel's `freq` word and the measured rate agree to
 0.001 ppm. After correction, CLOCK_MONOTONIC's error against the NTP
 reference is the residual, 0.000 +/- 0.007 ppm.
 
-Not measured (configuration, read from files): C's chrony.conf sets no
+Not measured (configuration, read from files): the stock-ext4 configuration's chrony.conf sets no
 `maxslewrate`, so chronyd's default 83333.333 ppm applies, and chronyd sets
 the rate through ADJ_TICK | ADJ_FREQUENCY (range +/-10%). See doc.go.

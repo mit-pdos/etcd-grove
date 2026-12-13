@@ -28,8 +28,8 @@ All references are at the fork `upamanyus/etcd` `94728676f` (the pinned etcd).
   and the restart restores the snapshot again.
 - Excluding the mixed state (source gone, destination old) needs the file system to keep or drop a rename as a whole at
   a crash. ext4 does: a rename is one jbd2 transaction, committed whole and in order. That is this repository's
-  configuration C (Linux 7.0, ext4 with defaults), recorded as the environment assumption
-  `examples/osfs/semantics/env_journal_order.go` (measured on C, `notes/axiom-review/fs-v2-r5.md` B1) and, for
+  the stock-ext4 configuration (Linux 7.0, ext4 with defaults), recorded as the environment assumption
+  `examples/osfs/semantics/env_journal_order.go` (measured on the stock-ext4 configuration, `notes/axiom-review/fs-v2-r5.md` B1) and, for
   `wal.Create`, `examples/osfs/semantics/meta_wal_create.go`.
 - A file system without that ordering may not meet it.
 
@@ -38,7 +38,7 @@ No test: found by code reading while specifying the snapshot restore's crash beh
 
 ## Proof
 
-no: the proofs are for configuration C, whose semantics (the file extension's `MachineCrash` over journal order,
+no: the proofs are for the stock-ext4 configuration, whose semantics (the file extension's `MachineCrash` over journal order,
 `DirSync`'s commit of every logged operation) keep the rename whole; `OpenSnapshotBackend.spec`'s crash-aware form (M′)
 names that assumption and its semantics example (the coordinator's ruling, 2026-12-09: only promises the man page
 disclaims are removed from the semantics).

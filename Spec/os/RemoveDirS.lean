@@ -4,7 +4,7 @@
 `Unlink`), then, if it failed, `rmdir(2)` (`Rmdir`), each attempt after its own `CallBegin`, each retried
 on `EINTR`. The `unlink` of a directory fails with no effect; the `rmdir` removes an empty directory (or fails,
 perhaps after removing it: an `EINTR` retry then finds the name gone) and fails with no effect on a non-empty
-one (Linux's `ENOTEMPTY`, measured on C, `examples/osfs/semantics/meta_open_excl_test.go`,
+one (Linux's `ENOTEMPTY`, measured on the stock-ext4 configuration, `examples/osfs/semantics/meta_open_excl_test.go`,
 `TestRemoveAbsentOrDir`). (`examples/bbolt/etcdapi`'s `server.snapshot`, which removes any old `snap` before it
 creates a fresh one; with `Spec/os/Remove.lean`'s specs for a file and `Spec/os/RemoveAbsentS.lean`'s for a
 name holding nothing.)

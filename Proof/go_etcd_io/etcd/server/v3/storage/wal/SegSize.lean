@@ -4,7 +4,7 @@
 
 The decoder's reads need `|g.bs| + 2^12 < 2^62` for every segment a reader opens
 (`walDecFiles_mk`). No invariant conjunct holds it: the bound is the model's (no file is larger than
-ext4's `s_maxbytes` on configuration C, `maxBytes = 0xffffffff000`), read off a segment's `OsMeta`
+ext4's `s_maxbytes` on the stock-ext4 configuration, `maxBytes = 0xffffffff000`), read off a segment's `OsMeta`
 before a step (`Fs.wp_osMeta_size`, `GooseLang/Ext/Fs/Specs.lean`). It bounds the page cache's size,
 `g.om.size`, which a pinned segment has equal to `|g.bs|` (`WalAbsD.metas`); read at the step, nothing
 has to keep it across writes, resizes or crashes (the bound on `g.om.hi` the thirteenth session's design

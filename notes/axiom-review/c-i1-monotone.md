@@ -23,7 +23,7 @@ bbolt at the fork's `ea5656d` (P13's init fix; `e1fae5c` is the `WriteTo` fix ci
 - **Sufficiency.** Under the restated premise, a slot that validates after a crash is, byte for byte, its
   durable state or the meta being written. With that, `dbCrash` holds of every image tried, the
   double-crash revival included.
-- **Truth on C, for bbolt's file** (corrected 2026-11-26). Not "no tear at all": one `pwrite` can be cut at an
+- **Truth on the stock-ext4 configuration, for bbolt's file** (corrected 2026-11-26). Not "no tear at all": one `pwrite` can be cut at an
   arbitrary byte even from a page-aligned source (`MADV_COLLAPSE`, measured in the page cache;
   `notes/axiom-review/cstar-independent.md`). A cut inside the field bytes over torn residue can rebuild an older
   meta with no collision (`notes/axiom-review/t1b-options.md`), which the premise excludes. The exclusion holds only
@@ -31,7 +31,7 @@ bbolt at the fork's `ea5656d` (P13's init fix; `e1fae5c` is the `WriteTo` fix ci
   - The meta lies inside sector 0.
   - A completed `fdatasync` comes between any two writes of a slot, so mechanism B is absent.
 - **Two docstring errors.**
-  - "The 64-byte form is false on C" is wrong for bbolt's file (item D1).
+  - "The 64-byte form is false on the stock-ext4 configuration" is wrong for bbolt's file (item D1).
   - "(B) never reaches a meta slot" is wrong for defrag's temporary database, which the member-level
     instantiation covers (item D2).
 - **Scope finding** (predates this change). `hA1`'s `∀ i0` applies the premise to every file of the run.
@@ -81,7 +81,7 @@ whole bbolt-written meta or an invalid slot. So every generation starts in a sta
    - The revival image is F with checksum bytes taken from W' that complete `C(F)`.
    - Under the new premise this image has its fields as of 0. Its checksum bytes must then be as of 0, which
      gives T1's checksum, which is invalid. The image is **excluded**.
-   - It is also not producible on C: an older field byte next to a newer checksum byte needs mechanism B
+   - It is also not producible on the stock-ext4 configuration: an older field byte next to a newer checksum byte needs mechanism B
      (below). The 56-byte form admitted it, so `dbCrash` was false of the model under that form, as the
      motivation says.
 2. **Three or more generations.** Each crash leaves the torn slot invalid, or makes it whole W (then current,
@@ -129,7 +129,7 @@ whole bbolt-written meta or an invalid slot. So every generation starts in a sta
      - `writeMeta` writes a zeroed page buffer with the header and meta set;
      - `initImage`, and the zero pages of `init`'s first write;
      - `WriteTo`'s zeroed buffer.
-   - No crash image, in the model or on C, validates there. `metaOk`'s probe clauses hold.
+   - No crash image, in the model or on the stock-ext4 configuration, validates there. `metaOk`'s probe clauses hold.
    - The data pages a double-invalid probe would reach are unreachable: at most one slot is invalid (attack 2).
    - **Blocked by the code**; the premise need not mention the probe regions.
 7. **Commit point and size windows.**
@@ -141,7 +141,7 @@ whole bbolt-written meta or an invalid slot. So every generation starts in a sta
    is value-equal to W, and the premise admits it with `m = n`. `Open` then picks W, which is `Dn`.
    **Harmless.**
 
-## Truth on configuration C
+## Truth on the stock-ext4 configuration
 
 - **The numbers check.**
   - `results/S0.txt` logs 2,325,853 writes and `S2.txt` 2,409,382. That is 4,735,235 crash points, of which
@@ -156,7 +156,7 @@ whole bbolt-written meta or an invalid slot. So every generation starts in a sta
   - After a reboot the page is read clean from disk.
   - After a kill (which the model treats as a crash) the next `Open` `fdatasync`s before any commit
     (`db.go:326`), and that sync waits for any writeback the killed process left.
-  - So on C (`STABLE=0`) the slot behaves as under `STABLE=1`. During the copy the folio is locked (writeback
+  - So on the stock-ext4 configuration (`STABLE=0`) the slot behaves as under `STABLE=1`. During the copy the folio is locked (writeback
     cannot take it), except in A's short-copy window.
 - **Stronger than the docstring needs.**
   - `writeMeta`'s buffer is `make([]byte, 4096)`, Go's 4096-byte size class: two objects per 8 KiB span, so
@@ -164,7 +164,7 @@ whole bbolt-written meta or an invalid slot. So every generation starts in a sta
   - The aligned control `S0` shows no tear in 2.3 M crash points.
   - The 64 meta bytes are page bytes 16-80, inside sector 0, so a device tearing at sector granularity
     cannot split them.
-  - So on C a bbolt meta slot after a crash is its old or its new value. The premise's allowance for prefix
+  - So on the stock-ext4 configuration a bbolt meta slot after a crash is its old or its new value. The premise's allowance for prefix
     tears is conservative, which is harmless.
 - **Two unsynced writes of a meta page.** None in the database while a record exists:
   - `WriteTo` writes elsewhere;
@@ -194,7 +194,7 @@ Not checked: whether `durCrash` also satisfies `W1` (the joint premise of `membe
 
 ## Required docstring fixes
 
-- **D1: "Why not stronger" is wrong for bbolt's file.** Today it says: "the 64-byte form is false on C: a
+- **D1: "Why not stronger" is wrong for bbolt's file.** Today it says: "the 64-byte form is false on the stock-ext4 configuration: a
   prefix cut inside the checksum plus a one-byte coincidence validates a slot of two changes".
   - The coincidence makes each torn checksum byte equal to W's. `valAt` is a value, so the image is "all 64
     bytes as of `s`" and satisfies the 64-byte form.
@@ -246,7 +246,7 @@ Not checked: whether `durCrash` also satisfies `W1` (the joint premise of `membe
 - A Lean counterexample: none in reach. Every attack on bbolt's file is blocked by the premise, by the code
   (probe zeros, `needsInit`, `e1fae5c`) or by `FsNoErrAll`.
 - S1 is argued only: no WAL payload was computed and no tear was measured.
-- A power-loss measurement of bbolt's own meta writes on C. The argument for them rests on S0 (aligned
+- A power-loss measurement of bbolt's own meta writes on the stock-ext4 configuration. The argument for them rests on S0 (aligned
   buffers, no tear) and on the sync discipline.
 - `W1` and `BoltCrashWhole` together, for one `Q`.
 - `fileRcpt`'s receipt across generations, still open from review 3.

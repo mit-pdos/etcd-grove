@@ -18,7 +18,7 @@ full). A logged write of the page is classified:
 
 Crash images: every point whose write is not ok (the first MAXIMG), and NSAMPLE ordinary points
 spread over the log (a check of the pipeline and of durability). Each is built, recovered as a boot
-does (a kernel mount and an unmount: c_recover), mounted read-write, and every WAL checked by
+does (a kernel mount and an unmount: stock_recover), mounted read-write, and every WAL checked by
 `walw check` (etcd's bootstrap: Open, ReadAll, Repair on io.ErrUnexpectedEOF) with the last index
 whose synced Save had returned (the writer's last mark "s<j>:<idx>" before the point).
 
@@ -214,7 +214,7 @@ if order and walw:
             lo = sh('losetup', '--find', '--show', snap).stdout.strip()
             mnt = os.path.join(wd, 'crashmnt')
             os.makedirs(mnt, exist_ok=True)
-            sh('mount', '-t', 'ext4', lo, mnt)  # c_recover: journal replay, orphan cleanup
+            sh('mount', '-t', 'ext4', lo, mnt)  # stock_recover: journal replay, orphan cleanup
             sh('umount', mnt)
             sh('mount', '-t', 'ext4', lo, mnt)
             out = []

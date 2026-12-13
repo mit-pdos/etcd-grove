@@ -74,17 +74,17 @@ laws: holding the fresh writer at `Dn` after a returned commit, the file of `i0`
    `iOld` (its timer, `CommitAndStop` in `oldbe.Close()`): its record follows, true of `iOld`'s bytes whether or
    not a name survives. Real ext4 makes the rename and `iOld`'s orphaning one journal handle (`ext4_rename`), so a
    recovered tree either names `iOld` as `db` (and `snap.db` names `iNew` again), or names `iNew` as `db` with
-   `iOld` deleted by orphan cleanup; never `db` naming a half-deleted `iOld`. **Measured on C** (below).
+   `iOld` deleted by orphan cleanup; never `db` naming a half-deleted `iOld`. **Measured on the stock-ext4 configuration** (below).
 5. **Crashes in the rename window before the directory sync.** The model leaves either entry (only `DirSync`
    commits a name; on Linux an `fsync` of either file can also commit the rename's journal transaction, which the
    model allows as one of its outcomes). The restated laws take no position on the name, so both outcomes are
-   covered by `Named`. **Measured on C** (below).
+   covered by `Named`. **Measured on the stock-ext4 configuration** (below).
 6. **`_new` on a file renamed after its open** (record made on `iOld` after it lost `db`, from the resync). True:
    the resync's premise is a fresh writer at `Dn` of `γ`, and the disk of `boltIno γ` is `Dn` regardless of names.
 7. **Inode reuse across the restatement.** Unchanged from review 4: the model's `nextIno` only grows within a
    generation and records are of one generation (`dbCrash` consumes them with `crashed`).
 
-## Measured on configuration C (2026-11-25)
+## Measured on the stock-ext4 configuration (2026-11-25)
 
 `c-i1-nopath/` (`main.go`, the Go module `renamewindow` with bbolt at the pin `ca88bb6a`, Go 1.27.3;
 `rename-window.sh`, the method of `fs-config/trunc-size.sh`: `dmsetup suspend --nolockfs` at a random moment, the
@@ -93,7 +93,7 @@ opened and committing `n = 1, 2, …` with filler values (so the file grows: `DB
 bbolt `DIR/snap.db` renamed onto `DIR/db` after 0-200 ms; the directory synced 200-1500 ms later. The check: before
 `RENAMED` `db` is the old file, after `DIRSYNC` the new one, in between either, with `snap.db` present exactly
 when `db` is the old file; the file `db` names holds the last returned commit, the one before it, or the
-announced one (the restated `dbCrash`'s set). Run on fk-lean2 (Linux 7.0.0-1017-aws, `check.sh`: C).
+announced one (the restated `dbCrash`'s set). Run on fk-lean2 (Linux 7.0.0-1017-aws, `check.sh`: the stock-ext4 configuration).
 
 | series | crashes | before the rename | in the window: `db` old / new | after the directory sync | BAD |
 |---|---|---|---|---|---|
@@ -130,4 +130,4 @@ names. Outputs: `c-i1-nopath/results-2026-11-25.txt`.
 
 A Lean counterexample (none was in reach: every attack above is blocked by a resource, not by an argument); a
 power loss inside `oldbe.Close()`'s `CommitAndStop` (the same commit path as the measured timer commits); xfs or
-other configurations (outside C).
+other configurations (outside the stock-ext4 configuration).

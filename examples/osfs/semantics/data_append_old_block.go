@@ -21,7 +21,7 @@ import (
 // Allowed: after the crash below, size 1 (00); size 2 with 00 05; and size 2
 // with 00 00 or 00 <stale byte>: the new size without the data.
 //
-// Why: measured on configuration C (notes/axiom-review/fs-v2-f3/ordered.sh
+// Why: measured on the stock-ext4 configuration (notes/axiom-review/fs-v2-f3/ordered.sh
 // append-alloc: size 2 reading 00 00; with STALE=1, the block holding 00 07
 // on disk, size 2 reading 00 07). A write into an allocated block updates the
 // size at write_end, and the next journal commit can carry it without the

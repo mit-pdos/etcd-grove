@@ -19,13 +19,13 @@ import (
 // Lean: Impl.lean: LockKind, OsFd.lk, LockConflict.
 //
 // Allowed: below, both locks succeed.
-// Excluded: nothing a Linux run does on C: making the kinds conflict would
+// Excluded: nothing a Linux run does on the stock-ext4 configuration: making the kinds conflict would
 // exclude that run.
 //
-// Why: measured on C (locks_test.go: TestLocksFlockVsOFD); fs/locks.c keeps
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksFlockVsOFD); fs/locks.c keeps
 // flock locks and POSIX/OFD locks on separate lists of the inode's lock
 // context (flc_flock, flc_posix) and checks a request against its own list.
-// (NFS, and some other filesystems, make flock emulate fcntl locks; not C.)
+// (NFS, and some other filesystems, make flock emulate fcntl locks; not the stock-ext4 configuration.)
 func FlockVsOFD(dir string) {
 	a, _ := os.OpenFile(dir+"/LOCK", os.O_RDWR|os.O_CREATE, 0o600)
 	b, _ := os.OpenFile(dir+"/LOCK", os.O_RDWR, 0o600)

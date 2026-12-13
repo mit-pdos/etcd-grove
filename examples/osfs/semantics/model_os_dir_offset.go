@@ -22,7 +22,7 @@ import (
 //
 // Excluded (the model has no outcome, Go has one): the three calls below.
 //
-// Why: measured (TestDirOffset on C: after Readdirnames(-1) to the end,
+// Why: measured (TestDirOffset on the stock-ext4 configuration: after Readdirnames(-1) to the end,
 // Seek(0, io.SeekCurrent) returns 2^63-1 on ext4, where the model's off was
 // still 0) and documented (Linux fs/ext4/dir.c, ext4_dir_llseek: an htree
 // directory's offsets are hash cookies and its end is EXT4_HTREE_EOF_64BIT,

@@ -46,8 +46,8 @@
 - **Option (A) approved by the user and done** (b744596bd8, trusted text, ledger third 2026-11-20 entry): `LockStep`
   takes the call (`self`) and a wait outcome (blocking request in conflict steps to itself); `ErrnoZero "OfdLock"`,
   `MapLockOk "Flock"` count the wait; `locks_blocking.go`/`doc.go`; lock calls no longer `FsRetOp`. Attack: no
-  refutation (questions.md a6); its text gaps fixed. Go test for the user on C:
-  `examples/osfs/semantics/run-models-on-c.sh -run 'TestLocksBlocking'` (not run by us).
+  refutation (questions.md a6); its text gaps fixed. Go test for the user on the stock-ext4 configuration:
+  `examples/osfs/semantics/run-models-on-stock-ext4.sh -run 'TestLocksBlocking'` (not run by us).
 - **Witnesses done** (questions.md "a6 forms"): OFD/flock lock calls (`wp_osOfdLockW`, `wp_osFlockW`,
   `NoMapLockErrSpecs.lean`), `FcntlFlock.wp_lock`, `Flock.spec`, `fileutil.lockPostW` (LockFile.spec,
   createNewWALFile.specLocked), shared opens (`wp_osOpenFileSW`, `NoErrSpecsTrunc.lean`: `wp_osOpenCreateSW`,
@@ -220,5 +220,5 @@
   `DirFits`) is a trusted-text change: a STOP before doing it.
 - Item 3 (`rnNewStorageOk_holds`, `RnNewStorage.lean`): its `hS : ∀ h : WalH GF, walStorSpecs h` needs
   `WAL.Save.spec`/`SaveSnapshot.spec` linked for every `Sio`, i.e. `cut.specNoErr` proved (item 2); wal-fsfix's
-  handoff also names `Create.specNoErr` (a STOP: directory read permission in C's model): to be confirmed when
+  handoff also names `Create.specNoErr` (a STOP: directory read permission in the stock-ext4 configuration's model): to be confirmed when
   item 2 is done.

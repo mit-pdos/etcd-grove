@@ -314,7 +314,7 @@ shared-mode specs already exclude it for a directory reachable through a claim,
 `wp_osDirReadNextChildS`). `noIoErr_keeps` extended (`lockStep_maps`; the reads change only `dfds`). Go
 example `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`) (excluded/allowed lists, the further assumptions: memory for lock records,
 no other process locking, no fatal signal), measurement `premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`) (support only; for
-the user's run on C with `run-models-on-c.sh`).
+the user's run on the stock-ext4 configuration with `run-models-on-stock-ext4.sh`).
 
 **Not covered, though named in the approval:** `LstatDir` (its outcome `isDir = 0` is both a
 non-directory and a failed `lstat` of a directory: no success to name; the WAL's `os.Rename`s target
@@ -366,14 +366,14 @@ a file. **Stopped for the decision** (the coordinator's instruction).
 - Checked, no gap: lock errnos without a conflict (`ENOLCK`/memory; `EINTR`/`EDEADLK` need a conflict;
   `EBADF`/`EINVAL` stuck in the model), `getdents64` on live and dead directories (`ENOENT` kept),
   `noIoErr_keeps`, the excluded/allowed lists, not covering `LstatDir`/`PathKind`/`FdKind`. Nit: add "no LSM
-  denies a lock" (`security_file_lock`) to C's environment.
+  denies a lock" (`security_file_lock`) to the stock-ext4 configuration's environment.
 - No proof uses (a) yet.
 
 ## Session 5 (2026-11-19 u, branch `wal-link`): item 3 narrowed (`PathErrno`); F1's approved fix blocked by bbolt; F2 a known gap
 
 **Decided by etcd-grove-03** (`questions.md`): (a)'s form accepted (`LstatDir`/`PathKind`/`FdKind` left out;
 `ENOENT` a success of a directory read); **F2 recorded as a known model gap, no fix now** (below); the nit
-"no security module denies a lock" added to configuration C's environment (`Impl.lean`, `env_config.go`).
+"no security module denies a lock" added to the stock-ext4 configuration's environment (`Impl.lean`, `env_config.go`).
 
 **F2, a known model gap** (not fixed, 2026-11-19): `NoIoErr` with `Unlink` covered excludes the runs where
 Go's `os.RemoveAll` of a directory of more than 1024 entries meets a concurrent creation (its chunked passes
@@ -388,7 +388,7 @@ before its end) instead of spurious `ENOENT`. Recorded in `notes/audit.md`.
 the semantics has no success (the cases are disjoint from the successes, but the model's `#` is not known
 injective on `w64`, so the guard keeps `noIoErr_keeps` provable). `noIoErr_good` (`NoIoErr.lean`) gives the
 kept step; `noIoErr_pathErrno` (`NoIoErrSpecs.lean`) is what specs use. Go example: `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`)
-(`NoIoErrPathErrno`), measurement `TestNoIoErrPathErrno` (passes here, not yet on C).
+(`NoIoErrPathErrno`), measurement `TestNoIoErrPathErrno` (passes here, not yet on the stock-ext4 configuration).
 
 **F1's approved fix (Close stuck while the description holds a lock and a live mapping exists) breaks bbolt
 non-mechanically: STOPPED, not implemented.** `DB.close` (`Proof/go_etcd_io/bbolt/Open/Close.lean`) runs
@@ -404,7 +404,7 @@ Options in the session-u report.
 
 ### The independent attack on item 3 (`PathErrno`) and on the bbolt claim (2026-11-19 u, read-only subagent, axiom skill)
 
-Measured on this machine (kernel 7.0.0-1014-aws, `/shared` ext4 `idmapped,discard,commit=30`, uid 0: not C);
+Measured on this machine (kernel 7.0.0-1014-aws, `/shared` ext4 `idmapped,discard,commit=30`, uid 0: not the stock-ext4 configuration);
 program `/shared/tmp/wallink-attack2/prog/main.go`.
 - **A1, premise false of real runs (also of `NoIoErr` before item 3):** the model bounds neither name nor path
   length (`NameOk`, `CanonBelow`, `TreeName`, `lookup`). A 256-byte name or a path over `PATH_MAX` gets
@@ -445,9 +445,9 @@ Then the user split the work: these go to the follow-up branch `wal-fsfix` (brie
   NOT yet rebuilt over it (nothing there names `"Close"`'s state; to check with the follow-up's build).
   Consequence for later no-error lock specs: proving no conflict now also needs "no held description of the
   inode" (e.g. from the file's whole `osMeta` with no maps plus an invariant tying `mapDesc` keys to `maps`).
-  Go example `locks_mmap_close.go`, measurement `TestLocksMmapKeepsDescription` (passes here; not yet on C);
+  Go example `locks_mmap_close.go`, measurement `TestLocksMmapKeepsDescription` (passes here; not yet on the stock-ext4 configuration);
   `locks_close_crash.go`'s false "Excluded" fixed; doc.go row.
-- **A2, done (trusted text only):** C's permissions in `Impl.lean`'s Environment, `NoIoErr`'s docstring,
+- **A2, done (trusted text only):** The stock-ext4 configuration's permissions in `Impl.lean`'s Environment, `NoIoErr`'s docstring,
   `env_config.go`, `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`); contrast measurement `TestNoIoErrPermissions` (EACCES as nobody, measured
   here; immutable/append-only EPERM where `FS_IOC_SETFLAGS` is permitted, not here).
 - **A3, done:** "only ENOENT guarantees that os.RemoveAll returns nil".
@@ -513,14 +513,14 @@ Programs and logs `/shared/tmp/walfsfix-attack4/`; target d1b49ad308 (read-only 
   fdinfo reader.
 - Holding: LockStep without the EAGAIN clause (no text/proof relies on it; EDEADLK impossible; EINTR/ENOLCK in the
   failure arm), the blocking-only coverage, `PathFits` (exactly PATH_MAX/NAME_MAX for canonical absolute paths),
-  the permission list (ETXTBSY gone on 7.0; leases/inotify only wait; others outside C), MapDesc; the new tests pass
+  the permission list (ETXTBSY gone on 7.0; leases/inotify only wait; others outside the stock-ext4 configuration), MapDesc; the new tests pass
   (but the noted skips).
 
 ## Session 8 (2026-11-19 w): the user's decisions on the attack of session 7
 
 **Decided by the user (via etcd-grove-03)**, with a stopping rule (after one final attack, a corner the WAL's or
 bbolt's proofs do not reach is recorded as a known model gap, not fixed):
-- **F1'**: environment clause of configuration C, "no fd is closed while a lock call on it is in flight"
+- **F1'**: environment clause of the stock-ext4 configuration, "no fd is closed while a lock call on it is in flight"
   (`Impl.lean`'s "Environment", "Locks", `LockStep`, `Close`'s comment; `NoIoErr`'s docstring, "Fds and locks";
   `env_config.go`). Go example of the excluded run `env_no_close_during_lock.go`; measured `TestLocksCloseDuringLock`
   (4/4: OFD and flock, released by close or unlock: the call on the closed fd returns 0). The WAL (`LockFile`/
@@ -546,7 +546,7 @@ not fixed:
 1. a leaked locked `*os.File`: Go's finalizer closes it and releases its locks, the model keeps them (refutes
    `LockStep` for such a program; `TrustedCode/os.lean`'s "finalizer (D5) unrelated" is false since locks; the WAL and
    bbolt never leak a file);
-2. read permission on directories missing from C's permissions (`EACCES` from `os.Open` of a `-wx` directory):
+2. read permission on directories missing from the stock-ext4 configuration's permissions (`EACCES` from `os.Open` of a `-wx` directory):
    **becomes reachable once `Create.specNoErr` covers its `OpenDir`/`ReadDir`** — to fix (one wording) before that
    proof relies on it;
 3. `ETXTBSY` for an open for writing of an executing file (real on 7.0; session 7's "gone on 7.0" was a flawed run);
@@ -557,9 +557,9 @@ Holding (the attack's checks): no `ENOENT` from `open` racing `rename` replacing
 requests wait; no `EDEADLK`; flock/OFD independent; `MapDesc` with fd reuse); the remaining errnos of the covered fd
 calls are the environment's; `PathFits`; `PathErrno`'s order (but 4); `model.stat` consistent under `NoIoErr`.
 
-## Session 9 (2026-11-20, branch `wal-fsfix`): the configuration-C runs
+## Session 9 (2026-11-20, branch `wal-fsfix`): the stock-ext4 runs
 
-The user ran `examples/osfs/semantics/run-models-on-c.sh` on C (Linux 7.0, ext4 defaults, loop device; `check.sh`'s
+The user ran `examples/osfs/semantics/run-models-on-stock-ext4.sh` on the stock-ext4 configuration (Linux 7.0, ext4 defaults, loop device; `check.sh`'s
 line heads each log). Logs: `notes/axiom-review/noioerr-c-runs/`.
 - **Run 1, at f5823538f2** (`run1-f5823538f2.out`): every lock test (`TestLocksProcReaderEagain`,
   `TestLocksCloseDuringLock` included), `TestCrossRootRenameExcluded`, `TestNoIoErr{Locks,Readdir,PathErrno,
@@ -571,11 +571,11 @@ line heads each log). Logs: `notes/axiom-review/noioerr-c-runs/`.
   fsync made 26 renames: now B runs until A made 400); `TestEnoent` (bounded: 200-3000 rounds within 20 s); the
   script's cleanup on Ctrl-C (process group, INT/TERM, unmount retried then lazy, failures printed).
 - **Run 2, at 768dbff487** (`run2-768dbff487.out`): every test passes (`TestDirRenameScopedToRoot`: 402 renames
-  in A). Skipped: `TestNoIoErrProtectedRegular` (`fs.protected_regular` is 0 on that host). Configuration C does
-  not fix that sysctl (`notes/axiom-review/fs-config/README.md` names none), and C's claim does not depend on it:
+  in A). Skipped: `TestNoIoErrProtectedRegular` (`fs.protected_regular` is 0 on that host). The stock-ext4 configuration does
+  not fix that sysctl (`notes/axiom-review/fs-config/README.md` names none), and the stock-ext4 configuration's claim does not depend on it:
   the environment clause (`Impl.lean`'s "Environment", `env_config.go`) assumes the sysctl denies nothing, which a
   setting of 0 makes true outright; the test is only the contrast (why it is an assumption where the sysctl is
-  set), measured where it is set: not on this host. `TestEnoent`'s bounded form was not in the run (untested on C).
+  set), measured where it is set: not on this host. `TestEnoent`'s bounded form was not in the run (untested on the stock-ext4 configuration).
 
 ## Session 10 (2026-11-20, branch `wal-fsfix`): the user's decisions of 2026-11-20 implemented; the attack on them
 
@@ -597,7 +597,7 @@ Programs and outputs: `/shared/tmp/walfsfix-attack9/` (`symlen/`, `joinfit/`).
    `FsStepSat (NoMapLockErr Sio)` too (`fileutil`'s flock fallback, `TrustedCode/syscall.lean`).
 2. **`PathFits`/`PathFitsLemmas`**: survives (4096-byte paths rejected; windows = no component over 255; only
    canonical absolute paths reach a covered step; a root under symlinked ancestors resolving to 6049 bytes gave no
-   `ENAMETOOLONG` on ext4 and tmpfs of this host: to rerun on C before a trusted text cites it).
+   `ENAMETOOLONG` on ext4 and tmpfs of this host: to rerun on the stock-ext4 configuration before a trusted text cites it).
 3. **`bootCfgFresh`'s `DirFits`, `bootOk`'s `PathFits`**: survives; but `config.snapDirOf` is opaque, so the
    `PathFits` of the snapshot and backend paths in `bootOk`'s claims is ASSERTED by the assumed contract, not
    implied by its precondition (true of Go: `SnapDir` is `filepath.Join(d, "member", "snap")`; `joinfit/` checked
@@ -626,14 +626,14 @@ Text fixes: the snappaths test's stale `snapDBPathOf`; `CleanFits.lean`'s header
 gives a path that fits": only the window property is kept, the length is `snapDirOf_fits`'s); `PathFits.lean`'s
 "`Clean` lengthens nothing" (not of `""`). `SpecPlan`'s `Config.snapDirOf` stays opaque (its own namespace).
 
-## Session 12 (2026-11-21, branch `wal-item3`): the configuration-C run of `TestLocksBlocking`
+## Session 12 (2026-11-21, branch `wal-item3`): the stock-ext4 run of `TestLocksBlocking`
 
-The user ran `examples/osfs/semantics/run-models-on-c.sh -run 'TestLocksBlocking'` on C (2026-11-20; the test of
+The user ran `examples/osfs/semantics/run-models-on-stock-ext4.sh -run 'TestLocksBlocking'` on the stock-ext4 configuration (2026-11-20; the test of
 option (A), b744596bd8: a blocking lock request in conflict waits, `locks_blocking.go`). **Run 3**
 (`notes/axiom-review/noioerr-c-runs/run3-locks-blocking-b744596bd8.out`, the terminal's colour escapes stripped):
-`check.sh` confirms C (kernel 7.0.0-1014-aws, ext4, block size 4096, the default options); `TestLocksBlocking`
+`check.sh` confirms the stock-ext4 configuration (kernel 7.0.0-1014-aws, ext4, block size 4096, the default options); `TestLocksBlocking`
 passes (0.41 s): the waiting `F_OFD_SETLKW` and `flock(LOCK_EX)` return nil once the holder's fd is closed, and
-the signals meanwhile never made them return. `locks_blocking.go`'s "measured on configuration C" now has its run.
+the signals meanwhile never made them return. `locks_blocking.go`'s "measured on the stock-ext4 configuration" now has its run.
 
 ## Decision (2026-12-04, etcd-grove-03, #50 7402275073): `EFBIG` under coverage, the stuck handle (unit `wal-stuck`)
 

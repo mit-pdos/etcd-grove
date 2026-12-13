@@ -50,7 +50,7 @@ that the crashed durable tree still name `i0` (`Named V'.now i0`); the caller re
 extension's own crash facts. `BoltCrashWhole`: acceptable only as an interim premise; its docstring now has
 the weak forms the review asks (a validating meta equals one write on its checksummed bytes; sizes from a
 sync or a `Truncate` completed or in flight); still to be defined, checked satisfiable and backed by a
-configuration-C example before the owner packet. `dbOpts`: acceptable if produced from `isBolt`'s read-only
+stock-ext4 example before the owner packet. `dbOpts`: acceptable if produced from `isBolt`'s read-only
 field facts. Open: `fileHoldsM`'s receipt of the in-flight txid (the record should carry it). These last fixes
 are not re-reviewed.
 
@@ -89,7 +89,7 @@ the Go code (bbolt pin `ca88bb6a`, etcd's backend), not the author's conclusions
   bbolt `db.go:191-192`; defrag reopens with `b.bopts`; only its temporary database has `NoSync`).
 - The file extension's change (an `ftruncate`'s crash size exact): **survives** (`ext4_setattr` in one handle;
   `i_disksize` moves through intermediate sizes only for writeback and `fallocate`; the range from `i_disksize` to
-  `i_size` stays inside `szCrash`). The reviewer measured on C a loop mixing delayed-allocation appends, an in-place
+  `i_size` stays inside `szCrash`). The reviewer measured on the stock-ext4 configuration a loop mixing delayed-allocation appends, an in-place
   write and truncates up, down and to the same size, 40 power losses: every recovered size in the model's set
   (besides `notes/axiom-review/fs-config/trunc-size.sh`, 40 crashes of pure truncates, all targets).
 

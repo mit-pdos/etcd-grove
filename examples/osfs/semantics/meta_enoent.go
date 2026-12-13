@@ -54,7 +54,7 @@ import (
 // ext4_dx_readdir) are EIO, EFSCORRUPTED, ENOMEM, not ENOENT (kernel source,
 // read for Linux 7.0's ext4; not exhaustively measured).
 //
-// Measured on C (models_test.go, TestEnoent, run by run-models-on-c.sh): open
+// Measured on the stock-ext4 configuration (models_test.go, TestEnoent, run by run-models-on-stock-ext4.sh): open
 // of a missing name, and of a name under a missing or removed directory, fails
 // with ENOENT; open of a present directory and of a file in it, and
 // Readdirnames of the directory (made large enough for an htree index, so

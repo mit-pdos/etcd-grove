@@ -617,7 +617,7 @@ Module `SrvInv.lean` (defs tier); spec texts `Spec/.../etcdapi/{Server,etcdOptio
   ∈ {D_jx, D_n}`, `j' ∈ {jx, n} ≥ δ`, new log `durPre evs j'` (`stEnd_durPre`), dur list grows to it (`durPre_mono`).
 - **Asks for the bbolt lead** (also in the ledger entry): (1) `Open.spec`'s `.inv` update as `ncAU` (a plain AU cannot
   be built over `P ∨ crashed ∗ _`); (2) at an absent name, the create's durability in `Open`'s post (it syncs the file,
-  which commits the create on configuration C); (3, statement) the top-level bounds `2 ^ 30`/`2 ^ 63` exceed `Open`'s
+  which commits the create on the stock-ext4 configuration); (3, statement) the top-level bounds `2 ^ 30`/`2 ^ 63` exceed `Open`'s
   `2 ^ 29`/`2 ^ 62` (pending Upamanyu). **Levels (B10, not landed)**: `s.mu` at level 0, `db` at 1, `sdb` at 2; no text
   here names a level yet.
 - **Ask (1) landed, `srvOpenAU.law` to restate (H21, 2026-12-06; decided: coordinator-E OK on #88 request 7452877193,

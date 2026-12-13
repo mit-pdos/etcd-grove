@@ -12,7 +12,7 @@ import (
 // Decision: none of its own: the byte-level crash rule
 // (data_crash_candidates.go) allows any mix of a byte's candidates. The model
 // has no "no mixed writeback" assumption (which this replaced: measured false
-// on C).
+// on the stock-ext4 configuration).
 //
 // Lean: Impl.lean: CrashFile; Tests.lean: crash_mix.
 //
@@ -20,11 +20,11 @@ import (
 // 3, at arbitrary bytes, sector 0 included.
 // Excluded: a byte that is none of 1, 2 and 3.
 //
-// Why: measured on C (notes/axiom-review/fs-v2-r6/e2e/, run B1: aligned
+// Why: measured on the stock-ext4 configuration (notes/axiom-review/fs-v2-r6/e2e/, run B1: aligned
 // buffer, no compaction, 16,707 torn images in 749,451 writebacks, 15,833 of
 // them with a mixed sector). ext4 unlocks a folio once its writeback has
 // started, before the device has read it; on a device without stable pages
-// (C's virtio disk, its loop and dm devices: stable_writes = 0) the next pwrite
+// (the stock-ext4 configuration's virtio disk, its loop and dm devices: stable_writes = 0) the next pwrite
 // changes the folio during the transfer (LWN "Stable pages", 2011: "Current
 // kernels will, in most situations, allow a process to modify a page while the
 // writeback operation is in progress."). A successful fsync between the writes

@@ -23,7 +23,7 @@ import (
 // Why: documented (go1.27.3 src/os/file_unix.go, file.close: pfd.Close's
 // increfAndClose fails once the poll.FD is closing and returns
 // poll.ErrFileClosing, which close maps to ErrClosed in a PathError with the
-// file's name; no system call) and measured on C (TestCloseTwice). etcd's
+// file's name; no system call) and measured on the stock-ext4 configuration (TestCloseTwice). etcd's
 // wal.Create reaches it: renameWALUnlock's w.Close() closes the tail's locked
 // file, a failed second rename returns an error, and Create's deferred
 // f.Close() closes it again.

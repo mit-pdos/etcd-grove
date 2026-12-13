@@ -63,7 +63,7 @@ import (
 // go1.27.3 src/os/dir_unix.go, readdir: `for n != 0`, n counting down from
 // the request, so Readdirnames(1024) returns 1024 names unless it reaches the
 // end, or fails, first; removeall_at.go:87-153, reqSize, respSize, numErr);
-// measured on C for entries whose path does not fit (meta_at_calls_test.go,
+// measured on the stock-ext4 configuration for entries whose path does not fit (meta_at_calls_test.go,
 // TestAtRemoveAllModel; meta_path_too_long_test.go, TestPathTooLongRemoveAll)
 // and for Go's chunks under a concurrent create (TestAtRemoveAllChunks);
 // measured (models_test.go, TestRemoveAllChunkSizes) for trees around the chunk
@@ -76,8 +76,8 @@ import (
 // removals returns exactly the names left, and that unlinkat (with and without
 // AT_REMOVEDIR) and openat of an absent name, or of one a chunk returned but
 // since removed, fail with ENOENT and change nothing. Both, and
-// TestAtRemoveAllChunks, passed on C on 2026-12-13 (Linux 7.0.0-1014-aws:
-// notes/axiom-review/fs-config/out/osmodel-v5-c-run-2026-12-13-*.txt).
+// TestAtRemoveAllChunks, passed on the stock-ext4 configuration on 2026-12-13 (Linux 7.0.0-1014-aws:
+// notes/axiom-review/fs-config/out/osmodel-v5-stock-ext4-run-2026-12-13-*.txt).
 // etcd's wal.Create removes a stale dir.tmp with RemoveAll (and defers
 // another), and its renameWAL removes the WAL directory before renaming
 // dir.tmp to it.

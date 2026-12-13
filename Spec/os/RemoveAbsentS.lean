@@ -11,7 +11,7 @@ specs for a name holding a file.)
 * `os.Remove.specAbsentS`: `d/b` holds nothing. The error is non-nil, and the claim unchanged. The error
   is a `*PathError` of a nonzero errno `e` (`os.errnoPathErr`): Go's `Remove` (`file_unix.go`) keeps
   `unlink`'s errno when `rmdir` fails with `ENOTDIR`, `rmdir`'s otherwise. Linux's is `ENOENT` (measured
-  on C, `examples/osfs/semantics/meta_open_excl_test.go`, `TestRemoveAbsentOrDir`); the semantics allows
+  on the stock-ext4 configuration, `examples/osfs/semantics/meta_open_excl_test.go`, `TestRemoveAbsentOrDir`); the semantics allows
   any nonzero errno for a failing `unlink`/`rmdir`, and `NoIoErr`'s `PathErrno` gives `ENOENT` where the
   file system does not fail on `d/b` (`FsNoErrAt`), which the post states: what `errors.Is(err,
   os.ErrNotExist)` needs (`removeBackendDurably`, hNS H7, N3 rev. 3).

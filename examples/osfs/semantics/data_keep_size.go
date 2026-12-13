@@ -22,7 +22,7 @@ import (
 // size 4097 with zeros from byte 1 on (the size committed, the unwritten
 // extent not yet converted).
 //
-// Why: measured on configuration C (notes/axiom-review/fs-config/crash.sh
+// Why: measured on the stock-ext4 configuration (notes/axiom-review/fs-config/crash.sh
 // keep-size: a 4096-byte synced file, fallocate -k 4096 4096 synced, pwrite at
 // 4096, journal on disk and data delayed: size 4097 reading 00 at 4096). etcd
 // uses KEEP_SIZE only through fileutil.Preallocate(…, extendFile=false); its

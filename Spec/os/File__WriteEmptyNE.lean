@@ -2,7 +2,7 @@
 
 **`f.Write(b)` of an empty `b` on a writable fd, with no error**: `(0, nil)`, nothing changed. What Go does:
 `poll.FD.Write` issues a zero-byte `write(2)`, which on Linux answers 0 on an fd open for writing
-(measured on configuration C: `examples/osfs/semantics/model_os_writefile.go`, `TestEmptyWrite`: `(0, nil)`
+(measured on the stock-ext4 configuration: `examples/osfs/semantics/model_os_writefile.go`, `TestEmptyWrite`: `(0, nil)`
 on a writable fd, `EBADF` only on a read-only one). What `fileutil.IsDirWriteable`'s probe
 (`os.WriteFile(dir/.touch, []byte(""), 0600)`, opened `O_WRONLY|O_CREATE|O_TRUNC`) needs for
 `fileutil.CreateDirAll.specNE`.

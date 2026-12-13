@@ -80,7 +80,7 @@
   `--packages=/shared/tmp/manifest-3af.json`. `.lake/build` seeded from wal-link's at lean 94ea36b029 (merged: c7b7c8d8f1).
 - **The user's decisions of 2026-11-20** (questions.md, ledger "2026-11-20: the error-free open/rename specs need
   the paths to fit"): (1) member-name bound in `bootCfgFresh`, `PathFits` premises up the stack; (2) flock out of
-  `NoIoErr` (NoMapLockErr covers it). Config-C runs recorded (noioerr.md session 9; both pass after 768dbff487).
+  `NoIoErr` (NoMapLockErr covers it). Stock-ext4 runs recorded (noioerr.md session 9; both pass after 768dbff487).
 - **Done, uncommitted-then-committed in the WIP commit after this handoff** (not yet built past `GooseLang/Ext/Fs`):
   - trusted text: `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`) (no `"Flock"` in `IoCovers`, docstrings), Go texts `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`), `doc.go`;
   - `NoMapLockErr.lean`'s `noIoErr_noMapLockErr_keeps` back to "disjoint but open"; `NoIoErr.lean` Flock case gone;
@@ -134,8 +134,8 @@
 - Then: full build, tcb --check --update, collections, interfaces; cut.specNoErr (reuse `wp_osRenameFileSNE` etc.;
   `LockFile`'s blocking flock is named by both NoIoErr and NoMapLockErr now: a twin of trusted coverage, see report);
   rnNewStorageOk_holds; Create.specNoErr is a STOP (directory read permission, final attack finding 2).
-- Config-C run at f5823538f2 done by the user (`/shared/tmp/walfsfix-cmodels/t.out`): the failures were harness
-  bugs, fixed in 768dbff487 (Go/scripts only). Rerun for the user: commit 768dbff487, `examples/osfs/semantics/run-models-on-c.sh -v
+- Stock-ext4 run at f5823538f2 done by the user (`/shared/tmp/walfsfix-cmodels/t.out`): the failures were harness
+  bugs, fixed in 768dbff487 (Go/scripts only). Rerun for the user: commit 768dbff487, `examples/osfs/semantics/run-models-on-stock-ext4.sh -v
   -run '^(TestNoIoErrPermissions|TestNoIoErrPermAncestor|TestNoIoErrPermFileWrite|TestNoIoErrProtectedSymlinks|TestDirRenameScopedToRoot|TestEnoent)$'`.
 - Pitfalls: Go tests here as root; `/shared` idmapped; no loop devices in this container.
 
@@ -156,12 +156,12 @@
   the try: NoIoErr.lean (`fsStepV_of_ne` + `noIoErr_good`), Impl.lean's Mmap comment (both), TreeSharedStep/
   TreeSpecsMeta (HEAD + `hM`); TreeSharedLog/TreeSharedCreate need pc threaded through lean's Q variants.
 - Next after the merge: tcb --check --update, collections, interfaces; cut.specNoErr (reuse lean's
-  `wp_osRenameFileSNE` etc.: no twins), Create.specNoErr (needs directory READ permission in C's permissions
+  `wp_osRenameFileSNE` etc.: no twins), Create.specNoErr (needs directory READ permission in the stock-ext4 configuration's permissions
   first: final attack finding 2, a STOP), rnNewStorageOk_holds.
-- Config-C run for the user: commit f5823538f2, filter
+- Stock-ext4 run for the user: commit f5823538f2, filter
   `^(TestLocks|TestNoIoErr|TestDirRenameScopedToRoot|TestCrossRootRenameExcluded)` (report).
 - Pitfalls: Go tests here as root; `/shared` idmapped (permission tests on /dev/shm); no loop devices in this
-  container (run-models-on-c.sh must run on a host with them).
+  container (run-models-on-stock-ext4.sh must run on a host with them).
 
 ## History (2026-11-19 w)
 
@@ -180,4 +180,4 @@
   gains conjuncts), then cut.specNoErr (needs PathFits of the WAL paths: a dir-length premise), Create.specNoErr,
   rnNewStorageOk_holds (brief: wal-link's notes/wal-fsfix-brief.md).
 - Pitfalls: df on /shared is tight (~30 GB free after the seed); Go tests here as root; `/shared` is idmapped
-  (lchown → EOVERFLOW: run permission tests with SEMANTICS_C_DIR on /dev/shm); os.Chmod needs os.ModeSticky, not 0o1000.
+  (lchown → EOVERFLOW: run permission tests with SEMANTICS_STOCK_EXT4_DIR on /dev/shm); os.Chmod needs os.ModeSticky, not 0o1000.

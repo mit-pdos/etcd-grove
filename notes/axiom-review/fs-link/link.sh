@@ -1,5 +1,5 @@
 #!/bin/bash
-# fs-link: run one linkops scenario (snap.SaveDBFrom's calls) on a filesystem of configuration C
+# fs-link: run one linkops scenario (snap.SaveDBFrom's calls) on a filesystem of the stock-ext4 configuration
 # behind dm-log-writes, then lreplay.py rebuilds the disk at every flush/FUA point of the log (the
 # states a crash can leave on a device that honours flushes), recovers each by a kernel mount (as
 # a boot), and checks it against the SaveDBFrom axiom's link assumptions
@@ -15,9 +15,9 @@ D=${1:?workdir}; SC=${2:?scenario}; OPTS=${3:-commit=1}; SLEEP=${4:-}
 mkdir -p "$D"
 sudo umount "$D/mnt" 2>/dev/null; sudo dmsetup remove lklw 2>/dev/null
 (cd "$H" && GOTOOLCHAIN=go1.27.3 go build -o "$D/linkops" linkops.go) || exit 1
-L=$(c_mkfs "$D/c.img")
+L=$(stock_mkfs "$D/c.img")
 # the starting state, made durable before the log starts
-c_mount "$L" "$D/mnt"
+stock_mount "$L" "$D/mnt"
 R=$D/mnt
 case $SC in
   snapsave-exist) printf 'old' > "$R/0000000000000005.snap.db" ;;
@@ -28,8 +28,8 @@ rm -f "$D/log.img"; truncate -s 2G "$D/log.img"
 LL=$(sudo losetup --find --show "$D/log.img")
 SZ=$(sudo blockdev --getsz "$L")
 echo "0 $SZ log-writes $L $LL" | sudo dmsetup create lklw
-c_mount /dev/mapper/lklw "$D/mnt" "$OPTS"
-c_check "$D/mnt" || exit 1
+stock_mount /dev/mapper/lklw "$D/mnt" "$OPTS"
+stock_check "$D/mnt" || exit 1
 sudo dmsetup message lklw 0 mark start
 sudo env LWMARK=lklw "$D/linkops" "$D/mnt" "$SC" $SLEEP > "$D/ops.$SC.txt" || exit 1
 sleep 3

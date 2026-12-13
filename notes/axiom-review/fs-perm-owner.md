@@ -1,7 +1,7 @@
 # Review: the trusted os model's owner-permission stuck points (etcd-grove#88)
 
 Reviewer H48 (not the author: H45 wrote the change). Skill `axiom`. 2026-12-06. Reading, Go
-measurements on configuration C, no Lean run. Read only: no repository file edited.
+measurements on the stock-ext4 configuration, no Lean run. Read only: no repository file edited.
 
 ## What was reviewed
 
@@ -18,7 +18,7 @@ Branch `i88w-perm/2026-12-06` (worktree `/shared/etcd-grove-wt/i88w-perm`):
 - The semantic part of the merge `ff27258b29` (`Spec/os`, `Proof/os`): lean's new
   `os.OpenFile.specCreateExclS/Snc` take the same perm premise, and their proofs start with
   `wp_create_perm (os.CreatePermOk_of_perm _ hpm)`. Consistent with the rest.
-- In passing, `33ece06905` (configuration C: the process umask has no owner bits; held for
+- In passing, `33ece06905` (the stock-ext4 configuration: the process umask has no owner bits; held for
   review), since the docstring claim reviewed here depends on it.
 
 ## Verdict
@@ -32,18 +32,18 @@ Branch `i88w-perm/2026-12-06` (worktree `/shared/etcd-grove-wt/i88w-perm`):
   extension's `Mkdir` only through `syscall.Mkdir` (behind the new check). No translated code can
   change a mode, an owner, a uid or the umask.
 - **Gap G1 (environment, analogous to the umask):** a default POSIX ACL on a covered directory
-  overrides both the umask and the owner bits the models require. Measured on C as nobody: under a
+  overrides both the umask and the owner bits the models require. Measured on the stock-ext4 configuration as nobody: under a
   parent with default ACL `user::r-x`, a create with perm 0o600 makes a 0o400 file (reopen O_RDWR:
   `EACCES`), `Mkdir(0o700)` makes a 0o500 directory (create in it: `EACCES`), and `MkdirAll(…/a/b/c,
-  0o700)` itself fails with `EACCES`. C mounts ext4 with `acl` (the default, `check.sh` shows it), and
-  neither C nor `NoIoErr` excludes default ACLs. So "the program's own calls cannot undo" the owner's
+  0o700)` itself fails with `EACCES`. The stock-ext4 configuration mounts ext4 with `acl` (the default, `check.sh` shows it), and
+  neither the stock-ext4 configuration nor `NoIoErr` excludes default ACLs. So "the program's own calls cannot undo" the owner's
   access is false in such an environment. The clause still holds as a premise there would be false, so
   every theorem would be vacuous for that run: the same situation the umask clause of `33ece06905`
   fixes for the umask. Proposed fix below.
 - Not too strong for any verified program (question 3). It is stricter than Go in one case nobody uses
   (an `O_CREATE` open of an existing file with an owner-less perm, which Go performs without changing
   the mode).
-- The example measures every claim it makes on C as a non-root user. The `0o750` directories
+- The example measures every claim it makes on the stock-ext4 configuration as a non-root user. The `0o750` directories
   (`walfs`'s `dirswap.go`), `0o640`, `MkdirAll`'s intermediate directories and the group/other bits
   are measured below, not in the example.
 
@@ -83,7 +83,7 @@ Branch `i88w-perm/2026-12-06` (worktree `/shared/etcd-grove-wt/i88w-perm`):
 | A13 | A directory needs x to be traversed | Covered by `0o700`. Measured (example): 0o600 (no x) gives `EACCES` on create in it and on lookup below it. Files need no x. |
 | A14 | `0o750`, `0o711` modes | Allowed by the model, and they work: measured create in it, list it, both fine. |
 | A15 | umask with owner bits | Covered only by `33ece06905`'s environment clause (held). Measured by the example. |
-| **A16** | **A default ACL on a covered directory (environment)** | **Gap G1.** Measured: see the verdict. The umask is ignored under a default ACL, and its `user::` entry masks the owner bits. Neither C nor `NoIoErr` says anything about default ACLs. |
+| **A16** | **A default ACL on a covered directory (environment)** | **Gap G1.** Measured: see the verdict. The umask is ignored under a default ACL, and its `user::` entry masks the owner bits. Neither the stock-ext4 configuration nor `NoIoErr` says anything about default ACLs. |
 | A17 | Access ACLs on environment files | Not new. `ACL_USER_OBJ` is the owner's mode bits, so the existing clause (the process may read and write every covered file) already covers them. |
 | A18 | Idmapped mount, LSM, seccomp, fanotify | Already excluded by the clause. |
 | A19 | Other parts' copies of `os` | None. The parts (`WalTester`, `Bbolt`, `Hraft`, `KvRaft`, the Paxos parts) resolve `_root_.Perennial.os.*`, the main `Code/os.lean`. |
@@ -107,14 +107,14 @@ Every translated create and mkdir, found by sweeping each `FuncResolve os.{OpenF
 
 All of them pass the check.
 
-The only behaviour Go has and the model lacks that a C deployment could use is A6: an `O_CREATE` open of an
+The only behaviour Go has and the model lacks that a stock-ext4 deployment could use is A6: an `O_CREATE` open of an
 existing file with an owner-less perm. No translated program does it. Root is also affected (with
 `CAP_DAC_OVERRIDE`, root would be fine with any perm), but the model being stricter there is sound.
 
-## Q4: does the example measure each claim on C as non-root?
+## Q4: does the example measure each claim on the stock-ext4 configuration as non-root?
 
 Yes for every claim it makes. The h45 log (`measure-permowner-go1.27.3.txt`) shows `check.sh` reporting
-C (kernel 7.0.0-1018-gcp, ext4, `data=ordered`), go1.27.3, and helpers running as uid/gid 65534. It
+the stock-ext4 configuration (kernel 7.0.0-1018-gcp, ext4, `data=ordered`), go1.27.3, and helpers running as uid/gid 65534. It
 measures:
 
 - files with perm 0, 0o400 and 0o200: reopen `EACCES`; 0o600, 0o644 and 0o666 work;
@@ -134,7 +134,7 @@ each case's call as nobody through a re-exec, with umask 0o022. The default ACL 
 `system.posix_acl_default` xattr: `user::r-x`, `group::rwx`, `other::rwx`.
 
 It ran on the VM through `/shared/tmp/vm-build.sh` (`VM_CMD`), on a filesystem made by
-`fs-config/mkfs-mount.sh`. `check.sh` said C (kernel 7.0.0-1018-gcp, ext4, options incl. `acl`), with
+`fs-config/mkfs-mount.sh`. `check.sh` said the stock-ext4 configuration (kernel 7.0.0-1018-gcp, ext4, options incl. `acl`), with
 go1.27.3. Full output: `/shared/tmp/zeldovich-coordinator/issue88w/h48/measure.txt`.
 
 ```
@@ -162,7 +162,7 @@ E. (setup error, see A12: no setgid bit set; not evidence)
 
 ## Proposed fix for G1 (not applied)
 
-Add to configuration C's permissions environment (`env_config.go`, `Assumptions.lean`'s docstring, next to
+Add to the stock-ext4 configuration's permissions environment (`env_config.go`, `Assumptions.lean`'s docstring, next to
 the umask sentence):
 
 > No covered directory has a default ACL (`system.posix_acl_default`) whose `user::` entry lacks read,
@@ -175,4 +175,4 @@ is names only). Add the contrast to `meta_perm_owner_test.go`.
 
 ## Proposed README row (`notes/axiom-review/README.md`)
 
-| [fs-perm-owner](fs-perm-owner.md) | the trusted os model's owner-permission stuck points (etcd-grove#88, `aa9d4f3a00` + merge `ff27258b29`): `models/os/model.go`'s `modelCreatePerm` (`OpenFile` with `O_CREATE`, `perm&0o600 != 0o600`: stuck) and `models/syscall/model.go`'s `Mkdir` (below a root, `mode&0o700 != 0o700`: stuck); the specs' perm premises; the `NoIoErr` permissions docstring | **survives; one environment gap (G1)** (2026-12-06, fresh non-author review H48, `axiom` skill; Go on C as nobody, go1.27.3; no Lean run): sound, since stuck only removes behaviours; the only routes to the extension's `O_CREAT` `Open` and `Mkdir` are checked; chmod/fchmod/chown/setuid/umask/setxattr/`Create`/`CreateTemp`/`MkdirTemp` are names only with no spec; `MkdirAll` passes `perm` to every level (measured); group/other bits are correctly ignored (measured 0o066/0o077 `EACCES`); 0o640/0o750/0o711 work; every translated create/mkdir passes; stricter than Go only for `O_CREATE` of an existing file (unused). **G1**: a default ACL on a covered directory overrides the umask and the owner bits (`user::r-x`: 0o600 → 0o400, 0o700 → 0o500, `EACCES`), and C (mounted with `acl`) does not exclude it; proposed environment clause beside `33ece06905`'s umask (not applied) |
+| [fs-perm-owner](fs-perm-owner.md) | the trusted os model's owner-permission stuck points (etcd-grove#88, `aa9d4f3a00` + merge `ff27258b29`): `models/os/model.go`'s `modelCreatePerm` (`OpenFile` with `O_CREATE`, `perm&0o600 != 0o600`: stuck) and `models/syscall/model.go`'s `Mkdir` (below a root, `mode&0o700 != 0o700`: stuck); the specs' perm premises; the `NoIoErr` permissions docstring | **survives; one environment gap (G1)** (2026-12-06, fresh non-author review H48, `axiom` skill; Go on the stock-ext4 configuration as nobody, go1.27.3; no Lean run): sound, since stuck only removes behaviours; the only routes to the extension's `O_CREAT` `Open` and `Mkdir` are checked; chmod/fchmod/chown/setuid/umask/setxattr/`Create`/`CreateTemp`/`MkdirTemp` are names only with no spec; `MkdirAll` passes `perm` to every level (measured); group/other bits are correctly ignored (measured 0o066/0o077 `EACCES`); 0o640/0o750/0o711 work; every translated create/mkdir passes; stricter than Go only for `O_CREATE` of an existing file (unused). **G1**: a default ACL on a covered directory overrides the umask and the owner bits (`user::r-x`: 0o600 → 0o400, 0o700 → 0o500, `EACCES`), and the stock-ext4 configuration (mounted with `acl`) does not exclude it; proposed environment clause beside `33ece06905`'s umask (not applied) |

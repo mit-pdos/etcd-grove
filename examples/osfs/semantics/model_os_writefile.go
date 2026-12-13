@@ -51,8 +51,8 @@ import (
 // and the environment's: EIO, ENOSPC, EDQUOT, EINTR, EPERM (a sealed file,
 // not one of the roots'), which NoIoErr assumes away) and measured (TestEmptyWrite: (0, nil) on a writable
 // fd, EBADF on a read-only one, the size and the offset unchanged; passed on
-// C on 2026-12-13, Linux 7.0.0-1014-aws:
-// notes/axiom-review/fs-config/out/osmodel-v5-c-run-2026-12-13-image2-full.txt).
+// the stock-ext4 configuration on 2026-12-13, Linux 7.0.0-1014-aws:
+// notes/axiom-review/fs-config/out/osmodel-v5-stock-ext4-run-2026-12-13-image2-full.txt).
 // etcd's fileutil.IsDirWriteable writes an empty file with WriteFile (from
 // TouchDirAll, the WAL's directory check: wal.Create's CreateDirAll).
 func WriteEmptyFile(dir string) {

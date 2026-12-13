@@ -1,4 +1,4 @@
-// Measurements of real os.(*File).Write after an error, on configuration C (axiom review
+// Measurements of real os.(*File).Write after an error, on the stock-ext4 configuration (axiom review
 // os-write-error, 2026-12-04). Usage: oswmeas enospc DIR | oswmeas multichunk DIR
 package main
 

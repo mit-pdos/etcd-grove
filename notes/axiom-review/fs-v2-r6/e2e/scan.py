@@ -6,7 +6,7 @@ to and including it (dm-log-writes logs writes in completion order, so this is a
 flush-honouring device can leave). The block of page 0 of each file f<j> (BLOCKS, 4 KiB block
 numbers) is checked in every write that covers it: torn if it holds more than one byte value. For
 the first MAXIMG torn points the image is built, recovered as a boot does (a kernel mount, which
-replays the journal, then an unmount: c_recover of fs-config/mkfs-mount.sh), mounted read-only, page
+replays the journal, then an unmount: stock_recover of fs-config/mkfs-mount.sh), mounted read-only, page
 0 of each file read through the filesystem, and BOOT (boot.go) run on it.
 
 Usage: scan.py BASE.img LOGFILE BLOCKS WORKDIR SKEW [MAXIMG] [BOOT]
@@ -134,7 +134,7 @@ if todo:
             lo = sh('losetup', '--find', '--show', snap).stdout.strip()
             mnt = os.path.join(wd, 'crashmnt')
             os.makedirs(mnt, exist_ok=True)
-            # c_recover: a kernel mount (journal replay, orphan cleanup) and an unmount
+            # stock_recover: a kernel mount (journal replay, orphan cleanup) and an unmount
             sh('mount', '-t', 'ext4', lo, mnt)
             sh('umount', mnt)
             sh('mount', '-t', 'ext4', '-o', 'ro', lo, mnt)

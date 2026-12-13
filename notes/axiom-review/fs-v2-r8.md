@@ -11,13 +11,13 @@ and the clients `examples/osfs/{bboltfs,crashlog,walfs}/*.go` for the stuck rule
 `size`, `sizeLo`/`sizeHi` re-read against ext4 v7.0 and the round 4-7 measurements; every
 trusted `os` model compared with the Go source line by line, looking for a path where the model
 answers without asking the extension (no stuck step, no errno) while Go or Linux answers
-otherwise. One kernel experiment, on C through `fs-config/mkfs-mount.sh` and `check.sh`:
+otherwise. One kernel experiment, on the stock-ext4 configuration through `fs-config/mkfs-mount.sh` and `check.sh`:
 `fs-v2-r8/run.sh WORKDIR` runs `fs-v2-r8/gocheck/` (output below). `lake build
 GooseLang.Ext.Fs.Tests` passes, with no `sorry` (three `if_pos` deprecation warnings).
 
 ## Verdict
 
-**The crash rule and the per-byte state: no outcome of Linux on C found that they exclude, and
+**The crash rule and the per-byte state: no outcome of Linux on the stock-ext4 configuration found that they exclude, and
 no exploitable extra behaviour.** Round 7's fixes hold. `CacheOk` is proved for the start, all 27
 step cases and the crash, and at most one change per file makes the announced values exactly
 what lands. The stuck rules (one change per file, no empty `pwrite`, a mapped load or `mmap`
@@ -25,7 +25,7 @@ racing a change) are met by every client. The metadata half is unchanged since r
 diff `e017084588..HEAD` touches no metadata rule, only docstrings and `FsInit`'s variable name.
 
 **The trusted `os` model has three refutable gaps** (R1-R3). In each, `Seek`, `Write` or `Read`
-returns success without making any extension call, where Go 1.27.3 on C returns an error every
+returns success without making any extension call, where Go 1.27.3 on the stock-ext4 configuration returns an error every
 time. So a three-line Go program that panics on that error gets a proof that it never panics.
 No client reaches them: walfs seeks to 0, to the end and to an offset `Seek` returned, never
 past 64 KiB, and no client writes an empty buffer or uses a closed file. They are still false
@@ -33,7 +33,7 @@ claims of the trust base. The rest are clarity items.
 
 | # | severity | finding | where |
 |---|---|---|---|
-| R1 | unsound (no client reaches it) | `Seek(off, SEEK_SET/SEEK_CUR)` to any `n < 2^62` succeeds in the model; ext4 on C refuses every `n > 2^44 - 4096` (`s_maxbytes`) with `EINVAL`, measured. The `offMax` docstring says Linux fails only past the model's bound | `TrustedCode/os.lean:335-339, 353-375` |
+| R1 | unsound (no client reaches it) | `Seek(off, SEEK_SET/SEEK_CUR)` to any `n < 2^62` succeeds in the model; ext4 on the stock-ext4 configuration refuses every `n > 2^44 - 4096` (`s_maxbytes`) with `EINVAL`, measured. The `offMax` docstring says Linux fails only past the model's bound | `TrustedCode/os.lean:335-339, 353-375` |
 | R2 | unsound (no client reaches it) | `File.Write` of an empty buffer on an `O_RDONLY` file returns `(0, nil)` in the model; Go issues `write(fd, p, 0)` and Linux answers `EBADF`, measured | `os.lean:388-404` (via `WriteAt`'s `len = 0` return, 316) |
 | R3 | unsound (no client reaches it) | after `Close`: an empty `Write`, an empty `Read` and a `Seek` with `SEEK_SET`/`SEEK_CUR` succeed in the model; Go returns `ErrClosed` (`fdmu` lock / `incref`), measured. The module docstring says a closed file is stuck | `os.lean:24-27, 353-375, 388-404, 414-421` |
 | F4 | doc-only / simplification | `open(O_TRUNC)` of a busy file is not stuck: its success branch is impossible, its failure branch with no effect is allowed. Sound (Linux serializes the truncate after the write), but the header, `OpenEffect`'s docstring and `data_inflight_changes.go` say "stuck" | `Impl.lean:57-60, 486-498, 584-593` |
@@ -51,7 +51,7 @@ deterministically. The `offMax` docstring (335-338) gives the reason "past it Li
 fails (`EINVAL` past the filesystem's maximum file size ...)". But ext4's maximum is far below
 2^62.
 
-**Linux on C.** `ext4_llseek` → `generic_file_llseek_size(..., maxbytes = s_maxbytes, ...)` →
+**Linux on the stock-ext4 configuration.** `ext4_llseek` → `generic_file_llseek_size(..., maxbytes = s_maxbytes, ...)` →
 `vfs_setpos`, which returns `-EINVAL` for `offset > maxsize`. For an extent file with 4 KiB blocks,
 `ext4_max_size` gives `(2^32 - 1) · 4096 = 2^44 - 4096`. Measured (`fs-v2-r8/run.sh`, `TestSeekPastMaxBytes`):
 
@@ -71,14 +71,14 @@ if err != nil { return }
 if _, err := f.Seek(1<<50, io.SeekStart); err != nil { panic("seek") }
 ```
 
-Go on C panics every time. In the model, the `Seek` is pure code over the `file` cell, so a WP
+Go on the stock-ext4 configuration panics every time. In the model, the `Seek` is pure code over the `file` cell, so a WP
 proof of no panic takes a `wp_apply` of `OpenFile` and symbolic execution of `Seek.impl`.
 
-**Writes past the bound are fine.** `WriteAt` at 2^50 gives `EFBIG` on C (measured: "file too
+**Writes past the bound are fine.** `WriteAt` at 2^50 gives `EFBIG` on the stock-ext4 configuration (measured: "file too
 large"). The model allows success or any errno there, a superset that a proof cannot use.
 `Truncate` and `Fallocate` past the bound are the same.
 
-**Fix.** Use C's bound in `Seek.impl`: `EINVAL` for `n > 0xffffffff000`, Linux's exact answer,
+**Fix.** Use the stock-ext4 configuration's bound in `Seek.impl`: `EINVAL` for `n > 0xffffffff000`, Linux's exact answer,
 measured, deterministic. Alternatively, a "not modelled" panic at that bound. Then correct the
 `offMax` docstring: its bound stays for `Write`/`Read`, where the model is a superset anyway.
 Better still, for uniformity: the header's discipline says "every step that makes a system call
@@ -235,7 +235,7 @@ depends on a crash behaviour not measured in rounds 4-6.
 ## Dispositions (2026-11-11, fork S3)
 
 - **R1, fixed.** `File.Seek.impl` returns `EINVAL` for a result past `model.seekMax =
-  0xffffffff000` (ext4's `s_maxbytes` on C, measured here); `model.offMax` stays only as the
+  0xffffffff000` (ext4's `s_maxbytes` on the stock-ext4 configuration, measured here); `model.offMax` stays only as the
   overflow guard (its docstring corrected). Kept deterministic: `lseek` on a regular file fails
   only with `EINVAL` (or `EOVERFLOW`, out of reach below `seekMax`).
 - **R2, fixed (not modelled).** An empty `File.Write` panics in the model ("not modelled"): Go

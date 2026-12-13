@@ -18,10 +18,10 @@ the name, and a client that needs it syncs the directory after `Open` (etcdapi's
 2026-12-09) or creates the file and syncs the directory before it. Without that, bbolt relies on behavior
 `fsync(2)` disclaims ("Calling fsync() does not necessarily ensure that the entry in the directory
 containing the file has also reached disk. For that an explicit fsync() on a file descriptor for the
-directory is also needed."); not observed on C (measured below: on ext4 the file's `fdatasync` commits the
+directory is also needed."); not observed on the stock-ext4 configuration (measured below: on ext4 the file's `fdatasync` commits the
 journal transaction that created its name). etcd's own reliance on it for `member/snap/db` is
 `etcd-backend-name-lost-restart-panic.md` (fixed in the goosed fork, 2026-12-09), for its member directory
-`etcd-member-dir-not-synced.md`. No test fails: on C the name survives, and a fault-injecting file system
+`etcd-member-dir-not-synced.md`. No test fails: on the stock-ext4 configuration the name survives, and a fault-injecting file system
 that drops it would need a device-mapper or FUSE target (`/dev`), outside what this repository's tests may
 touch.
 
@@ -40,7 +40,7 @@ A fix in bbolt would be an `fsync` of the parent directory after `Open` creates 
 after `init` lays it out), as etcd's WAL does for its own files (`fileutil.Fsync` of the
 directory in `wal.Create`).
 
-**Measured on configuration C** (2026-12-04, `TestNewFileNameSurvivesPowerLoss` in
+**Measured on the stock-ext4 configuration** (2026-12-04, `TestNewFileNameSurvivesPowerLoss` in
 [`bbolt-create-dir-not-synced/name_test.go`](bbolt-create-dir-not-synced/name_test.go), a module of
 its own at the goosed fork `upamanyus/bbolt@c7bf5a9`, go1.27.3, Linux 7.0, run as root): ext4 with
 mkfs's and mount's defaults on dm-flakey over a loop device; a fresh directory made durable, a child
@@ -50,7 +50,7 @@ remounted), and the directory is never synced. The file and its commit survived 
 trials (`BOLTNAME_MODE=commit`); after `Open` alone the file survived in 100 of 100 (`open`); the
 control, a plain file written with no sync at all, was gone in 100 of 100 (`unsynced`), so the power
 loss is real. ext4's `fdatasync` of the new file commits the journal transaction that created its
-name, as the paragraph above says: on C this is not a bug. It was a gap between C and the Linux file
+name, as the paragraph above says: on the stock-ext4 configuration this is not a bug. It was a gap between the stock-ext4 configuration and the Linux file
 extension's model, whose `Fsync` of a file "committed no name", which made `netscw_robust`
 unprovable over the model without the program syncing the directory itself
 (`notes/bbolt-netscw-proof-plan.md`, F2).
@@ -60,4 +60,4 @@ unprovable over the model without the program syncing the directory itself
 to match the measurement above; that promise is disclaimed by fsync(2), so it was removed
 (`examples/osfs/semantics/meta_file_fsync.go`, ledger 2026-12-09): a file's `Fsync` commits no name, and
 the "Proof" section above holds as written (`named = false` until the client syncs the directory). The
-measurement stays as evidence that C behaves better than the model, not as a promise.
+measurement stays as evidence that the stock-ext4 configuration behaves better than the model, not as a promise.

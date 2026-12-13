@@ -1039,11 +1039,11 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   `Openat` under a directory fd). `IoCovers` covers those only under `PathFits b` (`Impl.lean`, R2), and nothing bounds
   the names of the tree: `TreeWf` gives `NameOk` only, and `FsInit` says nothing of lengths. So, for all the model
   knows, a name under `dir.tmp` of 256 bytes or more makes every call on it fail with no I/O error, and `RemoveAll`
-  returns an error under `FsNoErr`. On ext4 of configuration C no such name exists (one-byte `name_len` with the
+  returns an error under `FsNoErr`. On ext4 of the stock-ext4 configuration no such name exists (one-byte `name_len` with the
   `filetype` feature; every call that adds a name fails with `ENAMETOOLONG` at 256 bytes).
 - **Evidence.** wRemove's report (`/shared/tmp/zeldovich-proving-3/m1left/wRemove.md`, section 2, gap 2(2));
   `examples/osfs/semantics/env_names_fit_at_first_start.go` and its test `TestNamesFitAtFirstStart` (passes on the
-  host's ext4 under go1.27.3; configuration C pending Upamanyu).
+  host's ext4 under go1.27.3; the stock-ext4 configuration pending Upamanyu).
 - **Proposed change.** Option 2a′: a trusted `NamesFit m` (every entry's name has `PathFits`) next to `PathFits` in
   `Impl.lean`, and `FsInit` gains `NamesFit st.fs.treeDur` (fewer initial states: claims less). Untrusted: a field
   `fits` of `FsTreeWf` (the durable tree's names fit and every logged operation's added name fits), preserved by every
@@ -1052,7 +1052,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   hypothesis from the `Link` and from `walU_create_specL`. Rejected: (2a) the bound inside `TreeWf`/`NameOk` (same
   trusted claim, three times the edit), (2b) a deployment premise on the WAL directory's names (a new premise of
   theorem A).
-- **Decision.** Pending: Upamanyu (configuration C) and E, then Frans (trusted semantics), with the rest of the
+- **Decision.** Pending: Upamanyu (the stock-ext4 configuration) and E, then Frans (trusted semantics), with the rest of the
   `osmodel-v5` packet (`/shared/tmp/zeldovich-proving-3/osmodel/PACKET.md`).
 
 ## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
@@ -5038,7 +5038,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   data after". Frames are 8-byte aligned, so no sector boundary falls between the `Type` field (frame offsets 8-9)
   and the data (offset 10 ≡ 2 mod 8).
 - **Evidence.** The encoder pads each record to a multiple of 8, and the length word is 8 bytes.
-  `GooseLang/Ext/Fs/Assumptions.lean`: one `pwrite` can reach disk torn mid-sector on configuration C.
+  `GooseLang/Ext/Fs/Assumptions.lean`: one `pwrite` can reach disk torn mid-sector on the stock-ext4 configuration.
 - **Change.** Before:
   ```
   * a tear confined to the record's `Type` field (a frame spanning a sector boundary, the type's
@@ -5052,7 +5052,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     record to a multiple of 8), so bytes 8-9 lie in one aligned word of one sector: no sector boundary
     falls between the type and the data, and the tear is one inside a sector, which the file model
     allows (`GooseLang/Ext/Fs/Assumptions.lean`: one `pwrite` can reach disk torn mid-sector on
-    configuration C; `nonissues/etcd-wal-torn-type-byte-unbootable.md`). (Until 2026-12-08 this item
+    the stock-ext4 configuration; `nonissues/etcd-wal-torn-type-byte-unbootable.md`). (Until 2026-12-08 this item
     said "a frame spanning a sector boundary", which the alignment rules out: hNS H7 rev. 4, coordinator-E
     #84 7504721482.)
   ```
@@ -5137,7 +5137,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Defect.**
   - Rev. 3 said a torn first `Save` ends in a `ReadAll` error, without the `Logger.Fatal` it becomes
     (`bootstrap.go:686-687`) or WT-1's `Logger.Panic`.
-  - It claimed sector-atomic disks exclude the tear, which configuration C contradicts (`Assumptions.lean`).
+  - It claimed sector-atomic disks exclude the tear, which the stock-ext4 configuration contradicts (`Assumptions.lean`).
   - W1's docstring places the torn `Type` at a sector boundary, which frame alignment rules out.
 - **Evidence.** Coordinator-E's review, items 2-3; `examples/osfs/semantics/doc.go:187-191`;
   `notes/axiom-review/b4-walcrash/results.md:26,59`.
@@ -13637,7 +13637,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   (3) *`false` on a present WAL.* `Exist` returns `false` when `ReadDir` fails with an error
   `errors.Is(_, os.ErrNotExist)` accepts. `fsExt` lets every failing system call return any errno, `ENOENT`
   included (`IsFsStep` "Open", "Readdir"), so the model has runs where `Exist` of a present, named WAL
-  returns `false`: the old post (`false → o = none`) is false of the model, though true on configuration C
+  returns `false`: the old post (`false → o = none`) is false of the model, though true on the stock-ext4 configuration
   (Linux's `open(2)` returns `ENOENT` only for a missing component; `getdents64` only on a removed
   directory, which a WAL directory under the area discipline is not).
 - **Evidence.** `GooseLang/Ext/Fs/Impl.lean`, "Environmental failure is a nondeterministic errno"; the W12
@@ -13735,7 +13735,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   buffer), and its bound covers a cut's headers (the metadata may reach 2^41 bytes).
 - **Withdrawn (2026-11-14, `wal-maxb14`).** The model now bounds every file at ext4's `s_maxbytes`
   (`fsExt`'s `maxBytes = 0xffffffff000`, a trusted semantics change pending the user's review:
-  `examples/osfs/semantics/data_maxbytes.go`, measured on configuration C). A write never lands a byte at or
+  `examples/osfs/semantics/data_maxbytes.go`, measured on the stock-ext4 configuration). A write never lands a byte at or
   past it, so the tail's written stream stays below it by the writes' success alone, and nothing needs a
   bound on the stream before the write: `Save` is back to the per-entry premise of "no bound on the records'
   size" (needed by the frame encoding, not by the offsets), the handle's stream-end fact
@@ -13753,7 +13753,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   records, and no constant bound on the stream holds across them (`SaveSnapshot.wp_proof`'s `sorry`, W6 log,
   thirteenth session); the batch premise only moved the problem.
 - **Evidence.** W6 log, thirteenth and fourteenth sessions; ext4's `s_maxbytes` (`ext4_max_size`,
-  `generic_write_check_limits`, `inode_newsize_ok`, `vfs_fallocate`), measured on C (`TestMaxBytes`).
+  `generic_write_check_limits`, `inode_newsize_ok`, `vfs_fallocate`), measured on the stock-ext4 configuration (`TestMaxBytes`).
 - **Change (made).** The model: `PWriteFinish` lands nothing at or past `maxBytes`; `FtruncateFinish`,
   `FallocFinish` land no target past it; `CrashFile`, `FsInit` sizes at most it (`OsWf.sizes`). Clients get
   it through `PwCut` (a write's landed end) and `wp_osMeta_size` (any `OsMeta`'s size, before a step). The
@@ -20451,7 +20451,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the `.touch` probe, which `IsDirWriteable` writes and removes) to be below a commit index the caller holds.
   The post said only `h'.next ≤ n`.
 - **Evidence.** The proof of `bootSnap.snapDir_carve` (`BootSnapCarve.lean`); Go: `TouchDirAll` ends with
-  `IsDirWriteable`'s fsync of the directory (fileutil.go), committing the journal (ext4, configuration C).
+  `IsDirWriteable`'s fsync of the directory (fileutil.go), committing the journal (ext4, the stock-ext4 configuration).
 - **Proposed change.** The post's pure part gains `∀ xe ∈ hJ.ents, ∀ b, b ≠ ".touch" → xe.2.1.op.Writes J b →
   xe.1 < n`, proved from `osNames_histCoh` (a strengthening: no caller loses anything). `SpecPlan/` has no such
   vocabulary; nothing to change there.
@@ -20670,7 +20670,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Defect.** The snapshot install renames `<k>.snap.db` onto `db` while the old backend still commits (Go's
   `applySnapshot` closes the old backend only after `kv.Restore`), so a record holding the name cannot exist through
   the install; and the crash law never used the name (`dbCrash` takes `Named V'.now i0` and concludes about the inode).
-- **Evidence.** `notes/axiom-review/c-i1-nopath.md` (`axiom` skill: survives; rename window measured on configuration C,
+- **Evidence.** `notes/axiom-review/c-i1-nopath.md` (`axiom` skill: survives; rename window measured on the stock-ext4 configuration,
   0 bad of 140 crashes).
 - **Proposed change.** The record without `path`/`bPath`: **`dbCrashKeep_new` loses a premise** (`bPath γ path`) and
   **`dbCrashKeep_close` returns less** (no `bPath γ path`); `_announce`, `_half`, `_clear`, `dbCrash` lose the argument.
@@ -23764,7 +23764,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`⌜∀ b, (except snapDirNames).Mem b → ∀ K, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none →
   b.length ≤ 255⌝`); with the claim's coherence (`HistCoh`) every current entry's name is. True of Go: etcd writes in
   this claim only `tmp…` names (`os.CreateTemp(dir, "tmp")`, `snap/db.go:40`) and `.touch`; the canonical
-  `%016x.snap.db` names are not in it; and ext4 on configuration C refuses a component over 255 bytes
+  `%016x.snap.db` names are not in it; and ext4 on the stock-ext4 configuration refuses a component over 255 bytes
   (`ENAMETOOLONG`, `TestNoIoErrNameTooLong`). Kept by a removal (it writes no name) and by `.touch`'s create (6 bytes);
   a crash's fresh claim gets it from the old claim and the crash, as the no-directory fact.
 - **Decision.** coordinator-E, #50 7426054433 (option (a): the fact in `snapDirOwnAt`, beside the no-directory fact;
@@ -25989,7 +25989,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.**
   - `notes/etcd-crash-b4-trusted.md` §2-§4: the Go reading.
   - `notes/axiom-review/b4-bootstrap-dist-three-case.md`: a fresh axiom review.
-  - `examples/osfs/semantics/walcrash`, measured on configuration C (`notes/axiom-review/b4-walcrash/results.md`).
+  - `examples/osfs/semantics/walcrash`, measured on the stock-ext4 configuration (`notes/axiom-review/b4-walcrash/results.md`).
 - **Change.**
   - `bootstrap.specDist`: the pre widens (`wal.bootRes ⊢ wal.bootResLeftD`, `wal.bootRes_bootResLeftD`), so the
     trusted claim is stronger. It is interim until #85 proves the first-start path. `bootstrap.specDist_of_spec` is
@@ -30799,9 +30799,9 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `openFileDb_shared`/`openFileDbC_shared`/`openFileDbCN_shared`.
 - **Defect.** Not a spec defect: the trusted model changed (coordinator-E, #88 7460073313, option (a)): a create
   whose `perm` lacks owner read or write and a `mkdir` whose mode lacks owner read, write or search are stuck, because
-  a non-root program making one falsifies configuration C's permissions clause by its own action (EACCES on its next
+  a non-root program making one falsifies the stock-ext4 configuration's permissions clause by its own action (EACCES on its next
   open or walk), which made its theorems vacuous. The specs now carry what the model needs.
-- **Evidence.** `examples/osfs/semantics/meta_perm_owner.go` (measured as nobody on C). Sweep of every translated
+- **Evidence.** `examples/osfs/semantics/meta_perm_owner.go` (measured as nobody on the stock-ext4 configuration). Sweep of every translated
   create/mkdir/chmod (2026-12-06): perms 0o600, 0o644, 0o666; modes 0o700, 0o750; no translated chmod. So every
   caller discharges the premise from a literal.
 - **Strength.** Weaker specs (one more premise), met by every verified program.
@@ -31768,7 +31768,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   nothing of the create's durability: a caller (the etcdapi server's opening → live step, `srvOpened.law`) cannot show
   that a crash keeps the name `db`. `osCommitLb n` (a committed prefix) cannot express it: `Open`'s `fdatasync` of the
   new file commits the create's entry `x` (and what it follows), not the prefix up to `x`.
-- **Evidence.** bbolt never syncs the directory (`nonissues/bbolt-create-dir-not-synced.md`); on configuration C a
+- **Evidence.** bbolt never syncs the directory (`nonissues/bbolt-create-dir-not-synced.md`); on the stock-ext4 configuration a
   file's fdatasync commits the journal transaction that created its name, and the trusted `Fsync` step models it
   (`OsState.commitCreated`, `Impl.lean`; `examples/osfs/semantics/meta_file_fsync.go`, measured). Design:
   `/shared/tmp/zeldovich-coordinator/issue88w/h53/DESIGN.md` (route A).
@@ -39452,7 +39452,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Defect:** the trusted semantics promise more than the documented interface: fsync(2), "Calling fsync() does not
   necessarily ensure that the entry in the directory containing the file has also reached disk. For that an explicit
   fsync() on a file descriptor for the directory is also needed." The promise was justified by measurement on
-  configuration C (`notes/axiom-review/fs-newname/results.md`), which the PI ruled insufficient: "if fsync explicitly says
+  the stock-ext4 configuration (`notes/axiom-review/fs-newname/results.md`), which the PI ruled insufficient: "if fsync explicitly says
   that's not guaranteed, then our specs should not guarantee it. you should treat it as a bug and fix it."
 - **Evidence:** the fsync(2) man page (Linux man-pages, NOTES/DESCRIPTION); scope `/shared/tmp/zeldovich-proving-3/fsdir/scope.md`.
   Users of the promise: bbolt `Open` (never syncs the directory: library, the caller's job), the examples etcdapi and netscw
@@ -39489,7 +39489,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   claim could not join it onto code's lent fraction.
 - **Evidence:** fork `94728676f`, `server/storage/backend.go:66-79` (`DBFilePath` :67, `os.Rename` :71, `syncDir` :75,
   `OpenBackend` :78), :113-125 (`RecoverSnapshotBackend`), `server/etcdserver/bootstrap.go:331,502-535`; `SaveDBFrom`
-  (`api/snap/db.go:39-96`) makes `<j>.snap.db` durable before the WAL's record; configuration C's journal order
+  (`api/snap/db.go:39-96`) makes `<j>.snap.db` durable before the WAL's record; the stock-ext4 configuration's journal order
   (`examples/osfs/semantics/env_journal_order.go`, `nonissues/etcd-rename-crash-atomic-journal-order.md`). Go test
   `TestRestartCrashInSnapshotBackendRename` (both crash images boot at consistent index 10): PASS
   (`/shared/tmp/etcd-grove-d4/osbcrash/PROPOSAL.md` §1).
@@ -39552,7 +39552,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   effects (removal fact, counter) run there. Plain callers at `c1 = 1, s1 = none` and the durable file:
   `spec_plain`'s statement unchanged. The docstring states the one environment assumption the caller's crash
   resolution rests on: a crash keeps or loses the rename as a whole, never the source gone with `db` old
-  (`examples/osfs/semantics/env_journal_order.go`, configuration C's journal-order assumption, not a man-page
+  (`examples/osfs/semantics/env_journal_order.go`, the stock-ext4 configuration's journal-order assumption, not a man-page
   promise; `nonissues/etcd-rename-crash-atomic-journal-order.md`). Robust side, design (B): `snapDirBody`
   unchanged; the lend leaves `j ∈ E ∖ M` with `dataRmG`'s new "lent" disjunct; the data store keeps `s1`, the name's
   crash promise and the file; its crash resolves source and `db` against one cut and revives `j` (source present) or
@@ -39586,7 +39586,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     source, `durNamed i0` at `db`).
   - A crash then resolves the two names against one kept set (`crashRest_region'` over both claims, the pure
     `crashLeaves_ren_pair` from `RegionCrashed`'s definition): source present with `db` old, or source gone with `db`
-    new. No new premise; config C's journal order enters only through the Fs extension's `RegionCrashed`.
+    new. No new premise; the stock-ext4 configuration's journal order enters only through the Fs extension's `RegionCrashed`.
   - Evidence: `gapL_revLost` false in reachable runs (crash between the take and the durable rename).
   - Decision: the lend plan (`mprime-lend-plan.md`), accepted by the H7 lead 2026-12-09. None of these definitions is in
     A/DCC/R's TCB.
@@ -39784,7 +39784,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   and the store's `dataH`'s `osSharedInv c.R` give `R = c.R` (`osRoots_agree`), and then `js = J` against the store's spine
   (`lendRoots_js_eq`). Go (etcd fork `94728676f`, `server/storage/backend.go:71-75`): `OpenSnapshotBackend` renames
   `<j>.snap.db` onto `db`, then syncs the directory. A crash between them keeps the rename whole or loses it
-  (configuration C's journal order, `nonissues/etcd-rename-crash-atomic-journal-order.md`). The next boot reads the WAL
+  (the stock-ext4 configuration's journal order, `nonissues/etcd-rename-crash-atomic-journal-order.md`). The next boot reads the WAL
   snapshot `j` again (`bootstrap.go:331` → `recoverSnapshot` → `RecoverSnapshotBackend`, `backend.go:109-118`):
   - lost: `j > ci`, so it redoes the rename;
   - kept: `j ≤ ci`, so it keeps the backend.
@@ -40632,7 +40632,7 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
     (`:302-320`, backend only), then `Discard`; `unsaved.go:105-121` is `RemoveAll(dir.tmp)`, `Rename`, `syncDir(parent)`.
   - So the next boot reads the same bytes, unless a kill left dirty pages and a power loss then drops them.
   - Even then, `(false, nil)` on a WAL with nothing saved needs a record a tear cannot add (`unsaved.go:78-85`), or a
-    Type-byte tear after entry records (`:71-73`). Configuration C excludes that tear (`examples/osfs/semantics/doc.go`,
+    Type-byte tear after entry records (`:71-73`). The stock-ext4 configuration excludes that tear (`examples/osfs/semantics/doc.go`,
     "walcrash: wt1"); the per-byte model's W1 Type exemption (2026-12-01) allows it.
   - In Lean, (B) would need a "not torn" fact from `Unsaved`'s `(true, nil)` (a change to `wal.Unsaved.spec`'s U1)
     and a crash lemma carrying it to the new incarnation (`walUnn_crash_none` keeps the WAL at incarnation 0). That is

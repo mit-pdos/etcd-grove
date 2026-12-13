@@ -232,8 +232,8 @@
   `20261119-080329-2994864` (b5ba70baa2); since then only lean-checks (NoIoErr, NoIoErrSpecs: 0 errors).
 - **Done (a50580df93):** item 3 narrowed: `PathErrno` (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`); ENOENT/EISDIR/ENOTEMPTY, asked only
   when no errno-0 outcome exists), `noIoErr_good`/`noIoErr_keeps` (`NoIoErr.lean`), `noIoErr_pathErrno`
-  (`NoIoErrSpecs.lean`); Go example `NoIoErrPathErrno` + `TestNoIoErrPathErrno` (passes here, not on C), doc.go;
-  C's environment: no LSM denies a lock (`Impl.lean`, `env_config.go`); F1/F2 rows in `notes/audit.md`; F2 a known
+  (`NoIoErrSpecs.lean`); Go example `NoIoErrPathErrno` + `TestNoIoErrPathErrno` (passes here, not on the stock-ext4 configuration), doc.go;
+  the stock-ext4 configuration's environment: no LSM denies a lock (`Impl.lean`, `env_config.go`); F1/F2 rows in `notes/audit.md`; F2 a known
   gap (noioerr.md session 5). questions.md: the user's approval, 03's decisions, the form of (2), the OPEN F1 item.
 - **STOPPED (F1):** the approved form (Close stuck while the description holds a lock and a mapping of the file
   is live) makes `DB.close.spec_owned` unprovable (munmap fails keeping the map, funlock fails keeping the lock,
@@ -255,7 +255,7 @@
 - **Done:** 7934a6240e Hm1 (A) reverted (CloneConfState conjunct, callers' .2.1, its Go test; RaftNoAx copies
   stay regenerated); 3778c95957 `NoIoErr` (a): `IoCovers` + `Flock`/`OfdLock`/`DirReadNext`, `ErrnoZero
   "DirReadNext"` keeps `ENOENT`, `noIoErr_keeps` extended (lean-check 0 errors), Go example + measurement
-  `premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`) (passes here, not C); d9fd3d9ae6 noioerr.md session 4 (item 3 needed by Create).
+  `premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`) (passes here, not the stock-ext4 configuration); d9fd3d9ae6 noioerr.md session 4 (item 3 needed by Create).
 - **Attack** (noioerr.md, "The independent attack on (a)"): F1 refutation (lock outlives close under a live
   mmap; pre-existing in `Impl.lean`, (a) makes any error excluded); F2 premise false of real runs (RemoveAll
   chunking vs `Unlink` coverage; pre-existing). No proof uses (a).
@@ -825,7 +825,7 @@
 
 - **Branch** `wal-link` in `/shared/etcd-grove-wallink`; `.lake/package-overrides.json` = `/shared/tmp/manifest-c6b.json`
   (switch both to `manifest-6d3.json` after merging lean once the 6d365ee1a pin bump lands). Coordinator: etcd-grove-03.
-- **Done:** L0-L2, L4 trusted text (History). **The configuration-C run is DONE and meets the landing condition** (the user,
+- **Done:** L0-L2, L4 trusted text (History). **The stock-ext4 run is DONE and meets the landing condition** (the user,
   2026-11-17; `notes/wal-link-l4-fsext.md`). **L4 phase A** (this commit): the fs library and its direct clients over the
   new `CallBegin`/`calls`/`Rename` with the **global** permission unchanged: ghost call maps hold `CallV := (Nat ×
   GoString) × Qp` (start, path, fraction); `osCall`/`osCallS`/`osGuardS` carry the path; CallBegin specs take `p`;
@@ -869,7 +869,7 @@
   `k' = k ∨ ¬ st.SameRoot s p'`, environment clause, docstrings), `os.lean` (11 sites pass their path; Stat/RemoveAll
   docstrings), Go `meta_dir_rename_stuck.go`, `meta_rename_cross_root.go`, `doc.go`, `meta_rename_scoped_test.go`
   (`L4_CROSS_EXPECT=1` asserts a positive count).
-- **OPEN OBLIGATION (the user's condition):** no land before the configuration-C run (`notes/wal-link-l4-fsext.md`,
+- **OPEN OBLIGATION (the user's condition):** no land before the stock-ext4 run (`notes/wal-link-l4-fsext.md`,
   "Open obligation"); etcd-grove-03 arranges it.
 - **State:** the fs library does NOT build at this head: first errors `GooseLang/Ext/Fs/Ghost.lean:505,1167,1172`
   (`TreeCoh.calls`, `TreeCohS.calls/gcalls/cover` over the old `calls : GMap Nat Nat`) and `Tests.lean:720,735,952`
@@ -888,7 +888,7 @@
 - **Build the fs library:** `mods=$(ls GooseLang/Ext/Fs/*.lean | sed 's|/|.|g; s|\.lean$||'); LEAN_NUM_THREADS=4
   /shared/tmp/build-slot.sh lake --packages=/shared/tmp/manifest-c6b.json build $mods` (~10 min when Ghost is reached).
 - **Pitfalls:** as in the previous START HERE (gen-link/gen-init Perennial link; goose flags; tcb `--reuse`); semantics
-  tests here: `SEMANTICS_C_DIR=/shared/tmp/wallink/l4-c` (no loop devices for `run-models-on-c.sh`).
+  tests here: `SEMANTICS_STOCK_EXT4_DIR=/shared/tmp/wallink/l4-c` (no loop devices for `run-models-on-stock-ext4.sh`).
 
 
 ### START HERE (2026-11-17, L3/L4 start; STOP at L4's trusted text)
@@ -901,9 +901,9 @@
 - **L4 trusted text (STOPPED, hard stop (a)):** `notes/wal-link-l4-fsext.md`: `CallBegin` takes its path, `calls`
   records it, each call step names it, `Rename`'s directory stuck clause scoped to the source's and target's roots
   (`OsState.SameRoot`), 11 `os.lean` sites; Go evidence `examples/osfs/semantics/meta_rename_scoped_test.go`
-  (passes on this machine's ext4; no loop devices here, so not on a `c_mkfs` image). Not applied to Impl/os.lean.
+  (passes on this machine's ext4; no loop devices here, so not on a `stock_mkfs` image). Not applied to Impl/os.lean.
 - **Revision 2 (after the attack's BLOCKER, fix (b) `SameRoot s t`):** the note's "Revision 2"; excluded case
-  `TestCrossRootRenameExcluded` (13/2000 here), `meta_rename_cross_root.go` + `doc.go`; configuration-C run open.
+  `TestCrossRootRenameExcluded` (13/2000 here), `meta_rename_cross_root.go` + `doc.go`; stock-ext4 run open.
 - **Next, in order (after the verdict):** apply L4's text (+ `meta_dir_rename_stuck.go`, `doc.go`); the fs library's
   per-root `osCallPerm r q`; layer 1 per-area `WalGS`. L3: planned form, the server's WAL vocabulary over an explicit
   handle record (`w`, `dir`, `WalGS`, `WalShN`, the fs instances as fields), so no server module or `NewServer.spec`
@@ -914,7 +914,7 @@
   /shared/perennial-c6b39d4f8`, then `rm`); gen-init needs `PERENNIAL_DIR=/shared/perennial-c6b39d4f8`. goose:
   `PATH=/usr/local/go/bin:$PATH etc/goose.py --project etcd --src etcd=/shared/tmp/wallink/etcd --perennial
   /shared/perennial-c6b39d4f8`. tcb: `etc/tcb-report.py --reuse --collection F --check --update` after one full run.
-  `run-models-on-c.sh` fails here (no `/dev/loop*`); run semantics tests with `SEMANTICS_C_DIR=/shared/tmp/...`.
+  `run-models-on-stock-ext4.sh` fails here (no `/dev/loop*`); run semantics tests with `SEMANTICS_STOCK_EXT4_DIR=/shared/tmp/...`.
 - **Check:** `TMPDIR=/shared/tmp LAKE_OPTS=--packages=/shared/tmp/manifest-c6b.json etc/lean-check.py --max-open 2 FILE`.
   **Build:** `/shared/tmp/build-slot.sh lake --packages=/shared/tmp/manifest-c6b.json build TARGET`.
 

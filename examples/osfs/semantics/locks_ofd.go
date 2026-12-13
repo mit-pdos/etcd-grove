@@ -40,7 +40,7 @@ import (
 // lock with no conflict in the model was excluded until 2026-11-19, wrongly:
 // locks_spurious_eagain.go.)
 //
-// Why: measured on C (locks_test.go: TestLocksOFDConflict,
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksOFDConflict,
 // TestLocksOFDRemoveThenClose, TestLocksOFDSameDescription,
 // TestLocksOFDMisuse); fs/locks.c: posix_lock_inode returns -EAGAIN only on
 // a conflicting lock, held by some description (one the process closed among

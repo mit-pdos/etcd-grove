@@ -17,7 +17,7 @@ Go 1.27.3's `os/file_unix.go` (`openFileNolog`, `Remove`), the Go example
 `examples/osfs/semantics/meta_open_excl.go` and its test, and the author's measurement
 (`/shared/tmp/zeldovich-coordinator/issue88w/h43/measure-openexcl-go1.27.3.txt`).
 
-**Verdict: SOUND for configuration C, with caveats (survives). No counterexample program was found.**
+**Verdict: SOUND for the stock-ext4 configuration, with caveats (survives). No counterexample program was found.**
 None of the caveats below is specific to `O_EXCL`.
 
 ## The claim, in plain words
@@ -40,7 +40,7 @@ behaviour without `O_EXCL` is unchanged.
 
 ## Attacks tried
 
-| # | Attack | Linux/ext4 on C | Model | Result |
+| # | Attack | Linux/ext4 on the stock-ext4 configuration | Model | Result |
 |---|---|---|---|---|
 | A1 | `O_CREAT\|O_EXCL` onto an existing file | `EEXIST`, nothing changed (author: inode, size, bytes) | success excluded by `lookup p = some`; failure with `st' = st0` (and `OpenEffect` of a file without trunc is `st0`) | contained |
 | A2 | onto an empty or a non-empty directory | `EEXIST` (author) | success excluded; `OpenEffect` with `creat` on a dir is `False`, so `st' = st0` | contained |
@@ -52,7 +52,7 @@ behaviour without `O_EXCL` is unchanged.
 | A8 | `EINTR` | none in 20000 raw opens under a `SIGUSR1` storm (`TestSignalsNoEintr`); Go retries `EINTR` anyway (`ignoringEINTR`) | failure may be `EINTR` with the create done; the `os` model retries, and the retry then fails (`excl`) | the model is **more permissive** than Linux: `OpenFile` can return an error with the file created. Sound; `specCreateExclS` documents it (`o` may be `some` on error) |
 | A9 | `ENOSPC`/`EDQUOT`/`EIO`/`ENOMEM`, or failure after the inode is created (`may_open`/`vfs_open`/LSM `file_open` after `FMODE_CREATED`) | possible on a real system (no inode, full directory without `large_dir`, ...) | failure with any errno, with or without the create | contained (a superset) |
 | A10 | `ENOENT` when the name exists | impossible: the existence check is under the directory lock | `e = ENOENT → st0.lookup p = none` | consistent with Linux |
-| A11 | Linux success where the model has none (the name exists but Linux creates or opens it) | none found. `do_open` returns `-EEXIST` when `O_EXCL` is set and the call did not create the file; `build_open_flags` adds `O_NOFOLLOW` semantics for the trailing component; ext4 without casefold compares names bytewise (C excludes casefold) | | none |
+| A11 | Linux success where the model has none (the name exists but Linux creates or opens it) | none found. `do_open` returns `-EEXIST` when `O_EXCL` is set and the call did not create the file; `build_open_flags` adds `O_NOFOLLOW` semantics for the trailing component; ext4 without casefold compares names bytewise (the stock-ext4 configuration excludes casefold) | | none |
 | A12 | the step placement (path walked one component at a time) | | unchanged from `O_CREAT`: a directory rename is stuck while another path call in the root is in flight | contained (no new risk) |
 | A13 | `O_EXCL` without `O_CREAT` | ignored for regular files and directories (author: opens an existing file, `ENOENT` on an absent name) | stuck | conservative: no proof can cover it. `grep`: no axiom or trusted spec in `Spec/`/`Proof/`/`GooseLang/` names `O_EXCL` other than the two proved specs, which require `OpenExclOk`. `etc/tcb-baseline.txt` is unchanged by the branch |
 | A14 | `O_CREAT\|O_EXCL\|O_TRUNC` | `EEXIST`, no truncation (author) | stuck | conservative, and rightly left out: had it been admitted, the failure disjunct's `OpenEffect` with `trunc` would allow a truncation, which is still sound (more behaviours) but would need the `BusyAt` premise to be re-examined |
@@ -100,15 +100,15 @@ parent a directory. The postcondition says:
 - otherwise an error with outcome `none` or `some`, documented as "a non-nil error does not mean nothing
   was created" (a superset of Linux; A8/A9).
 
-The statement matches Linux on C. It is weaker than Linux in two places: the errno is not pinned, and an
+The statement matches Linux on the stock-ext4 configuration. It is weaker than Linux in two places: the errno is not pinned, and an
 error does not rule out a create. Both weaknesses are deliberate and documented. No pure fact in it is
-false on C.
+false on the stock-ext4 configuration.
 
 **`Spec/os/RemoveAbsentS.lean` (`os.Remove.specAbsentS`).** Go's `Remove` calls `unlink` and then
 `rmdir`, each retried on `EINTR`, and returns an error when both fail (go1.27.3 `os/file_unix.go:357-387`;
 the model matches). On an absent name both fail with no effect: Linux gives `ENOENT` (measured,
 `TestRemoveAbsentOrDir`), and the model gives any errno with no change. The postcondition says only
-`err ≠ nil` and that the claim is unchanged: true on C. The premise `N.Mem b`, with the claim keeping `b`
+`err ≠ nil` and that the claim is unchanged: true on the stock-ext4 configuration. The premise `N.Mem b`, with the claim keeping `b`
 absent, excludes a concurrent create, which is what makes "both fail" true.
 
 ## Not tried
@@ -123,9 +123,9 @@ absent, excludes a concurrent create, which is what makes "both fail" true.
 
 - `notes/axiom-review/fs-open-excl/oexcl_review_test.go`, `go.mod`, `run.sh`: run on the VM with
   `VM_CMD='export GOTOOLCHAIN=go1.27.3; notes/axiom-review/fs-open-excl/run.sh -v' /shared/tmp/vm-build.sh`,
-  on C via `fs-config/mkfs-mount.sh` and `check.sh`. 5 tests, all PASS.
+  on the stock-ext4 configuration via `fs-config/mkfs-mount.sh` and `check.sh`. 5 tests, all PASS.
 - `notes/axiom-review/fs-open-excl/output-go1.27.3.txt`: the output, including `check.sh`'s
-  confirmation of C (kernel 7.0.0-1018-gcp).
+  confirmation of the stock-ext4 configuration (kernel 7.0.0-1018-gcp).
 
 This reviewer was asked not to edit `notes/axiom-review/README.md`, so its index row
 ("fs-open-excl (no report yet) ... review pending") still needs updating to point here, with the
@@ -134,4 +134,4 @@ verdict **survives**.
 
 ## Lead's note on caveat 2 (2026-12-06)
 
-Configuration C does not say the process runs as root (`notes/axiom-review/fs-config/README.md`, `env_config.go`'s permissions clause state the permissions as a property of the environment, not a uid). So caveat 2 is a finding on the existing model, recorded in `notes/audit.md` ("The file model ignores `perm`"); coordinator-E decided its fix on #88 (7460073313: the os model stuck on a create below `0o600`, a mkdir below `0o700`; 7460198442: C's environment states `umask & 0o700 = 0`), on its own branch.
+The stock-ext4 configuration does not say the process runs as root (`notes/axiom-review/fs-config/README.md`, `env_config.go`'s permissions clause state the permissions as a property of the environment, not a uid). So caveat 2 is a finding on the existing model, recorded in `notes/audit.md` ("The file model ignores `perm`"); coordinator-E decided its fix on #88 (7460073313: the os model stuck on a create below `0o600`, a mkdir below `0o700`; 7460198442: the stock-ext4 configuration's environment states `umask & 0o700 = 0`), on its own branch.

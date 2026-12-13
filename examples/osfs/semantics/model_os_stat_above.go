@@ -34,7 +34,7 @@ import (
 // errno, the extension's environmental failure), so it reaches the root's
 // parent and above; before this the model was stuck there (the extension's
 // Open is stuck off the roots' trees) and TouchDirAll had no proof.
-// Measured on C (models_test.go, TestStatOpenAboveRoot): Stat and Lstat of
+// Measured on the stock-ext4 configuration (models_test.go, TestStatOpenAboveRoot): Stat and Lstat of
 // "/" and of a root's parent succeed with a directory and change nothing (the
 // directory's inode, link count and modification time as before); Lstat of
 // a symlink to a directory sees a symlink, Stat a directory. Documented:

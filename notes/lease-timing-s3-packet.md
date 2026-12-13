@@ -78,14 +78,14 @@ trace). With S2's recorded real times as the labelling, the two are the same con
 
 `rho = 1/10` (`GooseLang/Ext/Clock/RealTime.lean`; the workload's `rhoPpm = 100000`,
 `examples/etcd/dist/leasetiming/leasetiming.go`). Upamanyu's answer (#90 7461295694): the more realistic choice.
-It holds for the target configuration C as configured: chronyd adjusts the clock through `adjtimex`'s
-`ADJ_TICK | ADJ_FREQUENCY`, whose range is ±10%, and C's `chrony.conf` sets no `maxslewrate`, so chronyd's
+It holds for the target stock-ext4 configuration as configured: chronyd adjusts the clock through `adjtimex`'s
+`ADJ_TICK | ADJ_FREQUENCY`, whose range is ±10%, and the stock-ext4 configuration's `chrony.conf` sets no `maxslewrate`, so chronyd's
 default 83333.333 ppm applies, below 10% (`examples/clockdrift/results.md`, "Not measured (configuration,
 read from files)"). The measured oscillator error is far smaller (4.994 ppm, corrected to a residual of
 0.000 ± 0.007 ppm: `results.md`'s table). What remains assumed (`examples/clockdrift/doc.go`): chronyd is the only
 `adjtimex` writer, no kernel PLL beyond chronyd's use of it, no suspension within a boot, the oscillator
 within ρ. ρ is one named constant: the lease proof's chain is margin-free, so a tighter ρ later (a slew cap on
-C, a measured bound) changes the constant and the workload's margin, with no re-proof.
+the stock-ext4 configuration, a measured bound) changes the constant and the workload's margin, with no re-proof.
 
 The margin it implies: `marginPpm = ⌈2ρ/(1 − ρ)⌉ = 222223` (22.2%; `TestMargin` checks it is the least
 `m` with `m·(10⁶ − ρ) ≥ 2ρ·10⁶`). A cache relying on a lease of TTL `t` from its read `t0` serves until
@@ -227,7 +227,7 @@ The header's paragraph "**The environment assumptions**" gains, after the crash 
 > **The clocks** (`Clock.EnvAssumption`, `GooseLang/Ext/Clock/EnvAssumption.lean`; for a deployment with a
 > `LeaseTiming` workload, #90): every clock reading that is not its boot's first advanced the machine's
 > monotonic clock by between 0.9 and 1.1 times the real time since the boot's previous reading (ρ = 10%,
-> chronyd's range on configuration C; real time is S2's, recorded with each reading and never observed by a
+> chronyd's range on the stock-ext4 configuration; real time is S2's, recorded with each reading and never observed by a
 > program), every reading's monotonic value is positive, and every reading's wall clock is between 1885 and
 > 2157 (so that `time.Now` keeps its monotonic reading). An execution in which a reading breaks this is covered
 > up to that reading.

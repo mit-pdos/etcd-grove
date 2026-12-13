@@ -24,7 +24,7 @@ now carries it, `49bf5160f`, with the directory syncs `533e06e9c` and the unsave
 
 No execution found in which `bootstrap` panics, gets stuck, or succeeds in a state other than `bootOkR … σ j Ls Ds`
 while the premises hold. Every attack is blocked by a premise or by Go's own order; the kernel facts the case relies
-on hold on configuration C (two measured, below). One docstring fix (not soundness), and two obligations that belong
+on hold on the stock-ext4 configuration (two measured, below). One docstring fix (not soundness), and two obligations that belong
 to the caller (T10's `snapRowB2`), recorded below.
 
 ## Go's path in this case
@@ -68,14 +68,14 @@ the file extension's `NoIoErr`/`FsNoErr` premises (the pin branch proved `syncDi
    journal transaction renames: either `db` names the old inode and `<j>.snap.db` names `Ds` again (this case again,
    the same `D`: nothing commits to the old file after the apply thread stopped, its timer commits only flush applied
    entries at or below `i`), or `db` names `Ds`'s inode and `<j>.snap.db` is gone (the first case at `i = j = σ.b`:
-   the fork opens the new backend only after the sync, so `Ds` is untouched). Measured on C by
+   the fork opens the new backend only after the sync, so `Ds` is untouched). Measured on the stock-ext4 configuration by
    [c-i1-nopath](c-i1-nopath.md) (series 2, the fork's order: 60 power losses, the rename whole or lost, `snap.db`
    present exactly when `db` is the old file). **Covered**; a crash inside `bootstrap`'s own recovery lands in one
    of the two cases (the law itself is a crash-free triple: the crash condition of `bootstrap` is the caller's).
 3. **A torn or partial `.snap.db`.** Excluded by the premise (`fileAt`: `fileHoldsM`, a whole database). Whether a
    crash can leave one under the name is the caller's claim; `SaveDBFrom` writes a `tmp*` file, `fsync`s it, then
    `link`s it under `<k>.snap.db` (`snap/db.go:42-87`), so the name exists only after the data is durable.
-   **Measured on C** (`c-i2-snapdb/`, below): no recovered name ever held a torn or partial file; a torn
+   **Measured on the stock-ext4 configuration** (`c-i2-snapdb/`, below): no recovered name ever held a torn or partial file; a torn
    temporary stays under `tmp*`, which `bootstrapSnapshot` removes.
 4. **Several `.snap.db` files.** Go opens exactly `<j>.snap.db` (`DBFilePath(j)`); the others are untouched by
    `bootstrap` (`bootstrapSnapshot` removes names starting `tmp`/`db.tmp` and ending `.snap`, never `.snap.db`).
@@ -138,7 +138,7 @@ and update the file header's fork (`768ecf158` → the pin `e94f33b50`, which ca
   `createMergedSnapshotMessage` must send a database whose consistent index is the message's index. If it could be
   above, Go would still succeed (`kvindex ≥ j`) but the premise could not be met.
 
-## Measured on configuration C (2026-11-25)
+## Measured on the stock-ext4 configuration (2026-11-25)
 
 `c-i2-snapdb/` (`main.go`, the Go module `snapdbcrash`, no dependencies, built with go1.27.1; `snapdb-crash.sh`, the
 method of `c-i1-nopath/rename-window.sh`: `dmsetup suspend --nolockfs` at a random moment, image and step log copied,
@@ -147,7 +147,7 @@ writes it (a `tmp*` file of 64 KiB-6 MiB of PRNG bytes, `fsync`, `link` to `<k>.
 directory `fsync`), then the raft loop's `SaveSnap(k)` (an 8-byte record appended to a WAL file in another directory,
 `fdatasync`), then `ReleaseSnapDBs` of `k - 2` (`os.Remove`, no directory sync). The check: every `<k>.snap.db`
 present holds exactly `k`'s bytes, and every `k` whose directory sync returned or whose WAL record survived, and that
-was not released, has its file. Run on fk-lean2 (Linux 7.0.0-1017-aws, `check.sh`: C).
+was not released, has its file. Run on fk-lean2 (Linux 7.0.0-1017-aws, `check.sh`: the stock-ext4 configuration).
 
 | series | crashes | crash with a torn `tmp*` left | BAD |
 |---|---|---|---|
@@ -161,4 +161,4 @@ survived) was missing; crashes mid-write left only a `tmp*` file (37 of 80), nev
 ## Not tried
 
 A Lean counterexample (no Go execution to build one on); `bootstrap`'s crash condition (the law is a crash-free
-triple); configurations outside C; a running cluster's `createMergedSnapshotMessage` index (caller's obligation).
+triple); configurations outside the stock-ext4 configuration; a running cluster's `createMergedSnapshotMessage` index (caller's obligation).

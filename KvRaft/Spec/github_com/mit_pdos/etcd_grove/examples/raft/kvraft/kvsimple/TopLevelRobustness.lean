@@ -48,7 +48,7 @@ no connection; the files as on disk).
 
 **The extensions are fixed**: the net extension and the Linux file extension (`kvraftExts`). Their
 environment, in prose: one replica per file system, nothing else touches its tree, and a crashed
-replica's file system is synced before it restarts (configuration C: Linux 7.0, ext4 with its
+replica's file system is synced before it restarts (the stock-ext4 configuration: Linux 7.0, ext4 with its
 defaults); the net extension's closed world (no process outside the deployment listens at or dials
 the replicas' addresses).
 

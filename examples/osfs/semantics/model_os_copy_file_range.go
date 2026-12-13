@@ -27,7 +27,7 @@ import (
 // write: its announcement, page cuts, crash candidates), and both offsets move
 // by the count written; an errno with nothing written is returned; the end of
 // the source gives 0. The kernel-version check (supportCopyFileRange, Linux >=
-// 5.3) is true on C. readFrom, copyFileRange and spliceToFile are Go's bodies
+// 5.3) is true on the stock-ext4 configuration. readFrom, copyFileRange and spliceToFile are Go's bodies
 // with the poll.FD (absent from the model's file layout) replaced: they are
 // trusted.
 //
@@ -47,10 +47,10 @@ import (
 // not the source's at its offset, or writing them elsewhere than the
 // destination's offset; offsets moved by other than the count; a 0 count
 // before the source's end (Linux >= 5.19 never reports one, the kernel commit
-// handleCopyFileRangeErr cites; on C it would make Go's loop stop early).
+// handleCopyFileRangeErr cites; on the stock-ext4 configuration it would make Go's loop stop early).
 //
-// Why: measured on configuration C (models_test.go TestCopyFileRange, run by
-// run-models-on-c.sh, 2026-11-14, kernel 7.0.0-38): copy_file_range of 12388
+// Why: measured on the stock-ext4 configuration (models_test.go TestCopyFileRange, run by
+// run-models-on-stock-ext4.sh, 2026-11-14, kernel 7.0.0-38): copy_file_range of 12388
 // bytes from offset 100 of a 12488-byte file to offset 50 of another returns
 // 12388, the source's offset 12488 and the destination's 12438 after it, the
 // bytes those of the source; at the source's end it returns 0; on one file
