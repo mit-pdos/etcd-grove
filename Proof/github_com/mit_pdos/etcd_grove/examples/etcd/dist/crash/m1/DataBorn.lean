@@ -632,7 +632,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
       iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
         (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (D : backend.Data) (M : GMap w64 backend.Data)
             (E : GMap w64 Unit) (γo : GName),
-          ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
+          ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
             d.db = some D ∧ hs.cur !! go!"db" = some (.file i0) ∧
             (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
               ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
@@ -652,7 +652,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx Ds) ∧ uint.nat (metaIdx Dn) ≤ j⌝ ∗
         (∃ (R : Roots) (jd jm js i0 is : Ino) (hd hm : NamesH) (xr : Nat) (er : Fs.LogEntry)
             (M : GMap w64 backend.Data) (E : GMap w64 Unit) (Dl : backend.Data) (k : w64) (dq : DFrac),
-          ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ dataLeftNamesU jd jm hd hm ∧
+          ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ dataLeftNamesU jd jm hd hm ∧
             (∀ (k : w64), uint.nat k = j → M !! k = none) ∧
             (∀ (j' : Nat) (D' : backend.Data), j' ≠ j → d.snaps !! j' = some D' →
               ∃ (k : w64) (D'' : backend.Data), uint.nat k = j' ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
@@ -674,7 +674,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
         (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γt γrm γk γl γh : GName),
-          ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
+          ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
             hs.cur !! go!"db" = some (.file i0)⌝ ∗
           Robust.dataPin g.γR R ∗
           osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
@@ -864,7 +864,7 @@ def bornROpenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
     (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (D : backend.Data) (M : GMap w64 backend.Data)
         (E : GMap w64 Unit) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
         (gic gout γo : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
+      ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
         d.db = some D ∧ hs.cur !! go!"db" = some (.file i0) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
@@ -890,7 +890,7 @@ def bornRenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx Ds) ∧ uint.nat (metaIdx Dn) ≤ j⌝ ∗
     (∃ (R : Roots) (jd jm js i0 is : Ino) (hd hm : NamesH) (xr : Nat) (er : Fs.LogEntry)
         (M : GMap w64 backend.Data) (E : GMap w64 Unit) (Dl : backend.Data),
-      ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ dataLeftNamesU jd jm hd hm ∧
+      ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ dataLeftNamesU jd jm hd hm ∧
         (∀ (k : w64), uint.nat k = j → M !! k = none) ∧
         (∀ (j' : Nat) (D' : backend.Data), j' ≠ j → d.snaps !! j' = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j' ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
