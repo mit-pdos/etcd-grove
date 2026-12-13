@@ -309,7 +309,7 @@ directory's length bound (`hdf`) are the deployment's. `restDBw_crash` is it bes
 theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     {o o' : Prop} (ho : o → o') (Wu Wu' : Ino × NamesH → Option NamesH → Prop) (W : Prop)
-    (hWo : ∀ s u, Wu s u → u ≠ none → W) (hW' : ∀ s, Wu' s none) (Rm Rm' Rmr : w64 → IProp GF) (d : DA) (R : Roots)
+    (hWo : ∀ s u, Wu s u → u ≠ none → W ∨ u = some s.2) (hW' : ∀ s, Wu' s none) (Rm Rm' Rmr : w64 → IProp GF) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) {P : Option ProbeW} {Kw : Option LinkW}
     {Sp : Option (Ino × NamesH)} :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, Rm k -∗ Rm' k) -∗ □ (∀ k, Rm' k -∗ Rmr k) -∗
@@ -924,7 +924,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       iexists hs, DFrac.own 1; iframe Hwin; ipureintro; exact ⟨rmWinH_refl js hs, .inr rfl⟩
     · isimp only [orow_some] at Hwin
       icases Hwin with ⟨%hr, Hwin⟩
-      iexists hu, DFrac.own (1 : Qp).half; iframe Hwin; ipureintro; exact ⟨hr, .inl (hWo _ _ huW (by simp))⟩
+      iexists hu, DFrac.own (1 : Qp).half; iframe Hwin; ipureintro; exact ⟨hr, (hWo _ _ huW (by simp)).imp id (fun e => by simpa using e)⟩
   icases Hwc with ⟨%hwc, %dqw, %hwin, Hdbn⟩
   -- the spine at the crashed tree
   imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') Dc true V' R0 ⊤ (by simp) [go!"member", go!"snap"] jd js
@@ -1134,7 +1134,7 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iunfold RestDBw at HR
   iunfold RestDBw
   imod restDBwP_crash Q L L' V' c img eqD (noRecord_crash hc) noWin noWin False
-    (fun _ _ h hu => hu h) (fun _ => rfl) (rmLawW w d) (rmLawW w' d)
+    (fun _ _ h hu => (hu h).elim) (fun _ => rfl) (rmLawW w d) (rmLawW w' d)
     (rmLawW w' d.removed) d R hfs hdf $$ Himg [] [] HR Hin Hic with (H | ⟨%hF, -⟩)
   · iintro !> %k H
     iapply rmLawW_crash hc; iexact H

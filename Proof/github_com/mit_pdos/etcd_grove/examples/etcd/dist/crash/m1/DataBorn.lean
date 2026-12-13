@@ -749,22 +749,24 @@ def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop
 /-- (I-F, I-B; Data/K1 step 4, lead 8) **The born store's removal window, as the view's value `v` sets it**: the
 window value `u` of the claim on the snapshot directory's `db`, at the row `s = (js, hs0)` (its rest claim `hs0`), is the
 view's (`none`, or `some (js, hs0, hw)` while `removeBackendDurably` runs: code holds the claim's other half at `hw`,
-`hs0` what it lent from), and the window is open only at the boot rest
-`n = 0`. The view's value is what code knows of the window (its half of `g.γv`), as `ren j`'s index. -/
+`hs0` what it lent from). (Ledger, ruling (a), Data/K1 lead 41) The window's value means "code holds half the `db`
+claim": it may be open at any stage while the claim is the rest claim (`u = some s.2`: the born open's take, at a
+restart too); a claim moved off the rest claim (the unlink's) needs the boot rest `n = 0`. The view's value is what
+code knows of the window (its half of `g.γv`), as `ren j`'s index. -/
 def bornWin (v : Option (Ino × NamesH × NamesH)) (n : Nat) (s : Ino × NamesH) (u : Option NamesH) : Prop :=
-  u.map (fun hw => (s.1, s.2, hw)) = v ∧ (v ≠ none → n = 0)
+  u.map (fun hw => (s.1, s.2, hw)) = v ∧ (v ≠ none → n = 0 ∨ u = some s.2)
 
 theorem bornWin_none (n : Nat) (s : Ino × NamesH) : bornWin none n s none := ⟨rfl, fun h => absurd rfl h⟩
 
 theorem bornWin_open {v : Option (Ino × NamesH × NamesH)} {n : Nat} {s : Ino × NamesH} {u : Option NamesH}
     (h : bornWin v n s u)
-    (hu : u ≠ none) : v ≠ none ∧ n = 0 := by
+    (hu : u ≠ none) : (v ≠ none ∧ n = 0) ∨ u = some s.2 := by
   obtain ⟨hw, hn⟩ := h
   have hv : v ≠ none := by
     cases u with
     | none => exact absurd rfl hu
     | some hw' => rw [← hw]; simp
-  exact ⟨hv, hn hv⟩
+  exact (hn hv).imp (fun h0 => ⟨hv, h0⟩) id
 
 /-! ### The body (timeless) -/
 

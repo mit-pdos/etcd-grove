@@ -529,7 +529,7 @@ theorem restDBw_crash_same [HasExt idIssueExt] (Q : OsState → OsState → Prop
   iunfold RestDBw at HR
   iunfold RestDBw
   imod restDBwP_crash Q L L' V' c img eqD (fun h => h) noWin noWin False
-    (fun _ _ h hu => hu h) (fun _ => rfl) (rmLawW w d) (rmLawW w d)
+    (fun _ _ h hu => (hu h).elim) (fun _ => rfl) (rmLawW w d) (rmLawW w d)
     (rmLawW w d.removed) d R hfs hdf $$ Himg [] [] HR Hin Hic with (H | ⟨%hF, -⟩)
   · iintro !> %k H; iexact H
   · iintro !> %k H

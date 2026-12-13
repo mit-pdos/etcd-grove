@@ -54,7 +54,7 @@ theorem bornWin_none_eq {n : Nat} {s : Ino × NamesH} {u : Option NamesH} (h : b
   | some _ => simp at hw
 
 theorem bornWin_some_eq {n : Nat} {js : Ino} {hs0 h : NamesH} {s : Ino × NamesH} {u : Option NamesH}
-    (hb : bornWin (some (js, hs0, h)) n s u) : u = some h ∧ s = (js, hs0) ∧ n = 0 := by
+    (hb : bornWin (some (js, hs0, h)) n s u) : u = some h ∧ s = (js, hs0) ∧ (n = 0 ∨ h = hs0) := by
   obtain ⟨hw, hn⟩ := hb
   have hn0 := hn (by simp)
   cases u with
@@ -62,14 +62,15 @@ theorem bornWin_some_eq {n : Nat} {js : Ino} {hs0 h : NamesH} {s : Ino × NamesH
   | some hw' =>
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hw
     obtain ⟨h1, h2, h3⟩ := hw
-    exact ⟨by rw [h3], by rw [← h1, ← h2], hn0⟩
+    subst h1 h2 h3
+    exact ⟨rfl, rfl, hn0.imp id (fun e => by simpa using e)⟩
 
 theorem bornWin_some_none {n : Nat} {x : Ino × NamesH × NamesH} {s : Ino × NamesH} :
     ¬ bornWin (some x) n s none := by
   rintro ⟨hw, -⟩; simp at hw
 
-theorem bornWin_lent {n : Nat} (hn : n = 0) (s : Ino × NamesH) (h : NamesH) :
-    bornWin (some (s.1, s.2, h)) n s (some h) := ⟨by simp, fun _ => hn⟩
+theorem bornWin_lent {n : Nat} (s : Ino × NamesH) (h : NamesH) (hn : n = 0 ∨ h = s.2) :
+    bornWin (some (s.1, s.2, h)) n s (some h) := ⟨by simp, fun _ => hn.imp id (congrArg some)⟩
 
 /-- The window across the unlink: the claim `hw'` the unlink's outcome left keeps `rmWinH` from the rest claim. -/
 theorem rmWinH_rmOut {js : Ino} {hs0 h : NamesH} (i : Ino) (o : Option (Nat × Nat)) (hr : rmWinH js hs0 h) :
@@ -174,9 +175,9 @@ theorem dataRootCBw_some_fst (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (x :
   iexists jd; iframe Hp Hs
 
 /-- **T1, the window opened** (`v : none → some (js, hs, hs)`): at the view `none` the claim on `db` is whole; code
-takes half, the stage 0 (`hn`, from the fresh path's guard). Code's call permission (`callKey R' c.dd`) refutes a
+takes half, at any stage (ruling (a): the claim is the rest claim). Code's call permission (`callKey R' c.dd`) refutes a
 missing snapshot directory; code gets the snapshot directory's path (`snapPathOfRootU`) and the call key's equality. -/
-theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (n : Nat) (hn : n = 0)
+theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (n : Nat)
     (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) (R' : Roots) (q : Qp) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     restCB c eqD o (bornWin none n) Rm L γR γM d ∗ Robust.dataPin γR R' ∗
@@ -223,7 +224,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   isimp only [orow_some]
   iexists some s.2, nl
   iframe Hcl Hsp Hdbr Hraw
-  isplitr; · ipureintro; exact ⟨bornWin_lent hn s s.2, hss⟩
+  isplitr; · ipureintro; exact ⟨bornWin_lent s s.2 (.inr rfl), hss⟩
   isplitl [Hqc]
   · iunfold snapCallCB
     isplitr; · ipureintro; exact hsc
@@ -234,8 +235,9 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   ipureintro; exact rmWinH_refl _ _
 
 /-- **T2, the unlink's step on the window** (the AU's body): at the view `some (js, hs0, h)` the store's half of the
-claim is at code's `h`; it comes back at any claim that keeps the window's law from the rest claim. -/
-theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (n : Nat)
+claim is at code's `h`; it comes back at any claim that keeps the window's law from the rest claim. (Ruling (a)) A claim
+moved off the rest claim needs the boot rest `hn`. -/
+theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop) (n : Nat) (hn : n = 0)
     (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA) (js : Ino) (hs0 h : NamesH) :
     restCB c eqD o (bornWin (some (js, hs0, h)) n) Rm L γR γM d ⊢
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗
@@ -252,7 +254,7 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
     exact absurd (hME.2.2 (js, hs0)) bornWin_some_none
   isimp only [orow_some] at Hos
   icases Hos with ⟨%u, %nl, ⟨%hW, %hss⟩, #Hcl, #Hsp, Hsc, Hdbn, Hdbr, Hraw⟩
-  obtain ⟨rfl, rfl, hn0⟩ := bornWin_some_eq hW
+  obtain ⟨rfl, rfl, -⟩ := bornWin_some_eq hW
   iunfold rmWinRow at Hdbn
   isimp only [orow_some] at Hdbn
   icases Hdbn with ⟨%hr, Hh⟩
@@ -266,7 +268,7 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
   isimp only [orow_some]
   iexists some h', nl
   iframe Hcl Hsp Hsc Hdbr Hraw
-  isplitr; · ipureintro; exact ⟨bornWin_lent hn0 (js, hs0) h', hss⟩
+  isplitr; · ipureintro; exact ⟨bornWin_lent (js, hs0) h' (.inl hn), hss⟩
   iunfold rmWinRow
   isimp only [orow_some]
   iframe Hh'
@@ -291,7 +293,7 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
     exact absurd (hME.2.2 (js, hs0)) bornWin_some_none
   isimp only [orow_some] at Hos
   icases Hos with ⟨%u, %nl, ⟨%hW, %hss⟩, #Hcl, #Hsp, Hsc, Hdbn, -, Hraw⟩
-  obtain ⟨rfl, rfl, hn0⟩ := bornWin_some_eq hW
+  obtain ⟨rfl, rfl, -⟩ := bornWin_some_eq hW
   iunfold rmWinRow at Hdbn
   isimp only [orow_some] at Hdbn
   icases Hdbn with ⟨-, Hh2⟩
@@ -347,13 +349,12 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **T1 on the representation** (I-B, I-F): at the view `rest none`, on the fresh path (code's boot pin `w0` has no
-record, so the stage is 0 by the rest arm's guard), code's call permission takes half the claim on the snapshot
-directory's `db`, the view at `rest (some (js, hs, hs))`. -/
+/-- **T1 on the representation** (I-B, I-F): at the view `rest none`, at any stage (ruling (a)), code's call permission
+takes half the claim on the snapshot directory's `db`, the view at `rest (some (js, hs, hs))`. -/
 theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
-    (γd γf : GName) (WLb : Nat → IProp GF) (w0 : Robust.WalAbs) (hw0 : noRecord w0) (R : Roots) (q : Qp) :
+    (γd γf : GName) (WLb : Nat → IProp GF) (R : Roots) (q : Qp) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ walBootPin γf w0 ∗
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
         Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ⊢ |==>
       ∃ (js : Ino) (hs : NamesH), ⌜(hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)) ∧
           callKey R (config.snapDirOf c.dd) = callKey R c.dd⌝ ∗
@@ -362,16 +363,14 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
         osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ∗
         dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro ⟨Hrep, Hv, #HB0, #HpR, Hq⟩
+  iintro ⟨Hrep, Hv, #HpR, Hq⟩
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
-  icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
-  have hn0 : n = 0 := hn (ew ▸ hw0)
-  icases restCB_lend c eqD (n < 3) n hn0 (rmLiveB γf WLb) L g.γR g.γM d R q $$ [Hc HpR Hq]
+  icases restCB_lend c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d R q $$ [Hc HpR Hq]
     with ⟨%js, %hs, %hf, #HpJ, Hc1, Hq, Hc⟩
   · iframe Hc HpR Hq
   imod ghostVar_update_halves (BornPh.rest (some (js, hs, hs)) none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
@@ -394,24 +393,29 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   ipureintro; exact hn
 
 /-- **T2 on the representation** (the unlink's AU body): at the view `rest (some (js, hs0, h))` the store's half of
-the claim is at `h`; it comes back at any `h'` keeping the window's law, the view at `rest (some (js, hs0, h'))`. -/
+the claim is at `h`; it comes back at any `h'` keeping the window's law, the view at `rest (some (js, hs0, h'))`.
+(Ruling (a)) On the fresh path (code's boot pin `w0` has no record), the stage is 0 by the rest arm's guard: the claim
+may move off the rest claim. -/
 theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
-    (γd γf : GName) (WLb : Nat → IProp GF) (js : Ino) (hs0 h : NamesH) :
+    (γd γf : GName) (WLb : Nat → IProp GF) (w0 : Robust.WalAbs) (hw0 : noRecord w0) (js : Ino) (hs0 h : NamesH) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) ⊢
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) ∗
+        walBootPin γf w0 ⊢
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗
         ∀ h' : NamesH, ⌜rmWinH js hs0 h → rmWinH js hs0 h'⌝ -∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h' ==∗
           dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h')) none) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro ⟨Hrep, Hv⟩
+  iintro ⟨Hrep, Hv, #HB0⟩
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
-  icases Hb with ⟨Hc, HK, Hw⟩
-  icases restCB_winFocus c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h $$ Hc with ⟨Hh, Hk⟩
+  icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
+  icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
+  have hn0 : n = 0 := hn (ew ▸ hw0)
+  icases restCB_winFocus c eqD (n < 3) n hn0 (rmLiveB γf WLb) L g.γR g.γM d js hs0 h $$ Hc with ⟨Hh, Hk⟩
   iframe Hh
   iintro %h' %hh Hh'
   ihave Hc := Hk $$ %h' %hh Hh'
@@ -427,7 +431,10 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hv'
   isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
   isimp only [dataBodyB]
-  iframe Hc HK Hw
+  iframe Hc HK Hst
+  iexists w0'
+  iframe HB0'
+  ipureintro; exact hn
 
 /-- **T3 on the representation** (I-B, I-F): code's half back at a claim with no `db`, settled below the larger of the
 store's bound and code's `N`: the window closed (the view at `rest none`), and the abstract state handed to the client's
@@ -492,15 +499,17 @@ invariant opened inside (`osAuMask`), the half lent (`bornRep_focus`); at the co
 outcome `rmOutHoU js i h o`. -/
 theorem bornRmAU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js : Ino) (hs0 h : NamesH) (i : Ino) :
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (w0 : Robust.WalAbs) (hw0 : noRecord w0) (js : Ino)
+    (hs0 h : NamesH) (i : Ino) :
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) -∗
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ walBootPin γf w0 -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) -∗
       osAUnc (L := Robust.atCtxD L) (osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h)
         (rmFileOutN js (.only [go!"db"]) go!"db" i h (DFrac.own (1 : Qp).half))
         (fun o => iprop(ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, rmOutHoU js i h o)) none))) := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro #Hs Hv
+  iintro #Hs #HB0 Hv
   iunfold dataStoreB at Hs
   icases Hs with ⟨#Hinv, -, -⟩
   iapply osAUnc_coiter _ _ _ (iprop(ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none))) osAuMask $$ [] [Hv]
@@ -513,8 +522,8 @@ theorem bornRmAU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   imod Hi with (Hrep | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  icases bornRep_focus c eqD L g γd γf WLb js hs0 h $$ [Hrep Hv] with ⟨Hh, Hk⟩
-  · iframe Hrep Hv
+  icases bornRep_focus c eqD L g γd γf WLb w0 hw0 js hs0 h $$ [Hrep Hv] with ⟨Hh, Hk⟩
+  · iframe Hrep Hv HB0
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
   iintro Hclose
   isplitl [Hh]
@@ -646,9 +655,9 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
   imod Hi with (Hrep | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  imod bornRep_lend c eqD L g γd γf WLb w0 hw0 R' q $$ [Hrep Hv HB0 HpR Hq]
+  imod bornRep_lend c eqD L g γd γf WLb R' q $$ [Hrep Hv HpR Hq]
     with ⟨%js, %hs, ⟨%hen, %hck⟩, #HpJ, Hcl, Hq, Hrep, Hv⟩
-  · iframe Hrep Hv HB0 HpR Hq
+  · iframe Hrep Hv HpR Hq
   imod Hclose $$ [Hrep] with -
   · inext; ileft; iexact Hrep
   imod osNames_restrictCur R' js (.only [go!"db"]) _ hs CoPset.subseteq_top $$ Hsi Hcl with ⟨Hcl, %hrc⟩
@@ -683,7 +692,7 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     iframe HpR
     iapply osCallPerm_congr q hck $$ Hq
   · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
-    ihave Hau1 := bornRmAU c img eqD L g γd γf WLb js hs hs i $$ Hs Hv
+    ihave Hau1 := bornRmAU c img eqD L g γd γf WLb w0 hw0 js hs hs i $$ Hs HB0 Hv
     wp_apply (hS _ hmem (Qp.half_add_half 1) hfit) $$ [Hq Hcl Hau1]
       as %err ⟨-, -, Hq, %herr, Hpost⟩
     · iframe Hz Hos Hsi HpJ Hq Hcl
@@ -742,19 +751,19 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- (I-B, I-F, I-W; D77) **No reset beside a WAL with a record**: the data's stage authority (any share) beside the
-WAL's guard at a WAL `w` with a record admits no open removal window (`bornWin`'s value is `none`): the guard gives
-`bootClosed`, so the stage is at least 3, and the window is open only at stage 0. -/
+WAL's guard at a WAL `w` with a record admits no moved claim in the removal window (ruling (a): an open window holds
+the rest claim `s.2`): the guard gives `bootClosed`, so the stage is at least 3, and only stage 0 moves the claim. -/
 theorem bornWin_closed (γb : GName) (q : Qp) (n : Nat) (w : Perennial.EtcdGrove.Robust.WalAbs) (hw : ¬ noRecord w) :
     monoNatAuthOwn (GF := GF) γb q n ∗ □ (⌜¬ noRecord w⌝ → bootClosed γb) ⊢
-      ⌜∀ v s u, bornWin v n s u → v = none⌝ := by
+      ⌜∀ v s u, bornWin v n s u → u = none ∨ u = some s.2⌝ := by
   iintro H
   ihave %h := bootBit_noRecord γb q n w $$ H
   ipureintro
   intro v s u hb
   have h3 : ¬ n < 3 := fun hn => hw (h hn)
   rcases Classical.em (v = none) with hv | hv
-  · exact hv
-  · exact absurd (hb.2 hv) (by omega)
+  · left; obtain ⟨hw', -⟩ := hb; subst hv; cases u <;> simp_all
+  · exact .inr ((hb.2 hv).resolve_left (by omega))
 
 /-- **P01 (a): crash after the first apply, either cut** (see the section header): from the fresh boot rest, the
 three bumps, the first apply's commit at the stage it reads (`kbStageIC`), then beside any surviving WAL `w'` whose
@@ -767,7 +776,7 @@ example (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (D S : backend.Data
       dbCertAt c.γ w' r D ∗ dbCertAt c.γ w' r S ∗
       (⌜¬ noRecord w'⌝ -∗ dbCertS c.γ r S ∗
         ∀ (γb' : GName) (q : Qp) (n' : Nat), monoNatAuthOwn γb' q n' -∗
-          □ (⌜¬ noRecord w'⌝ → bootClosed γb') -∗ ⌜∀ v s u, bornWin v n' s u → v = none⌝) := by
+          □ (⌜¬ noRecord w'⌝ → bootClosed γb') -∗ ⌜∀ v s u, bornWin v n' s u → u = none ∨ u = some s.2⌝) := by
   iintro Ha HK Ht #Hi HP
   imod kbStageB_open c γf γb r D hD $$ [Ha HK] with ⟨%γc, Hs, HK, -, -⟩
   · iframe Ha HK
