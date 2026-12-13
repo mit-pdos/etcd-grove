@@ -45848,3 +45848,24 @@ representation, a model, or an axiom. The actual producers must maintain the row
 - **Defect.** The store fixes BModeF.crash's KB before allocation of the generation's π.q. Backend-il lead 14 found that a kbFloorB using π.q cannot serve as that payload. Storing a general boxed hook at the previous data would also require eliminating a later in the commit update.
 - **Isolated law and proofs.** At an open choose a timeless row Last indexed by committed data. Keep Last Dc beside the live commit record at Dc. The commit law consumes Last Dn separately from KB Dl Dn and returns Last S at the new head. Sync preserves the same row. For the server Last is the stored index's lower bound at π.q, obtained from the opening's metaIs and srvLockQ. The live observation of the post-hook meta keys and the lock authority gives order and the next lower bound. Its current database evidence stays inside the same update. No stage claim is made absent that evidence.
 - **Polarity.** The open supplies a persistent lower bound and the live commit advances it. KB, IC, sync and the hook's external result do not change. Existing backend definitions and trusted declarations are untouched. This file proves the local laws required by the subsequent backend port.
+
+## 2026-12-12 — D67 step 2c (the protocol half) as built (branch `z4-t3-d67/2026-12-12`; T3, seventh lead; RECORD, carries out 02e20d94b30)
+
+Carries out 02e20d94b30 with no change to its design. These are the statements as written:
+- **`openPre`'s update** (`storage/InvOpen.lean`, I-B/I-L) now takes `hkcOwn γ (hkData P D)` beside `hkOwn`/`bFresh`. It
+  returns `hkcLaw γ P (W γ) (Pk γ)` last, after `kbIcM`. This is the shape of `New`'s step 1b update (`fresh_hkc`), so
+  `storage.newBackend` no longer converts. `freshK_plain` takes and returns the law in the same position. `openPre_keep`
+  keeps the half in an invariant of its own (`hkcLaw_inv`).
+- **`snap_create`** (`SnapApplyOpen`, I-L): the update also takes `hkcOwn γB (hkData P D)` and makes it the protocol's
+  half at the opened index. The fact is `hkcOk π0.m0 π0.m0.1` with `c = π0.m0`, through `hkMetaIs_of_metaIs`
+  (CindexBackend, from `metaIs D π0.m0` and `ciKeys`); `ci_announce` deposits it. The update also returns the server's
+  law `srvHkcLaw` at the announced names. `bootIcLaw_fresh` (bootstrapBackend) carries both.
+- **`srvHkcLaw`** (`SnapApplyOpen`, I-L), `inv applyN (consInv γ Rw Lk) ⊢ (⌜γ.m0.1 = 0⌝ ∨ □ srvCIPair cl γ.m0.1
+  γ.m0.2) -∗ hkcLaw γB P W (batchLockInv γ (metaTMR cl γ.ph γB P Ir Q))`, given `ciKeys P` and `γ.ph.{hkc,bwb,bopn} =
+  γB.*`. Proved as the 02e20d94b30 sketch, with these helpers:
+  - `applyN_hkcMask`;
+  - `metaTMR_hkS`: the stored pair is the one `S`'s hook keys hold, and it is certified;
+  - `hkc_term`: `meta_commit_win`'s term argument, but at `mm.1 = m0.1` instead of the window;
+  - `regdF_retired`: a non-current lock's names are retired, or the lock is a future whose rights the frame refutes.
+- Polarity: as 02e20d94b30. `openPre`'s update owes more (the law) and is given more (the half). No axiom and no trusted
+  text are involved.
