@@ -47620,3 +47620,14 @@ open. Retain W33's original crash image at the immutable raw history
 next to histSR, and the fact that the history has a writing operation.
 The at-rest WAL is saved and its contents are already identified in
 walOpen. This is persistent evidence about the original state only.
+
+## W06/W27 keep the armed vacancy and synced read together (#92 7665281271)
+
+I-R, I-W, I-CU. Index the internal CodeR row by the open WAL name.
+W33 arms the vacancy at the crash token's name, then packages that very
+vacancy with storeBindR after allocating the store. Keep this binding
+through restartFactsLaw. Pass two of the four available credits to Pr.
+Use sdAtR agreement to retain the installed snapshot floor in Pr and
+retain the full-length sync and history bounds at the successful read.
+The fresh path ignores the additional index. No change to the disk
+image, trusted model, or final theorem.
