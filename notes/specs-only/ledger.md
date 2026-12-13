@@ -47565,3 +47565,14 @@ least the old realizations. No change to the final statement, an axiom or truste
   value is nothing, depth 0 follows (the member claim is dropped). If it is the directory, depth 1 follows, with the
   link from the crashed entry (`crashK.osNames_fresh_dur`). Untrusted: these are the born store's representation,
   outside A's type.
+- **Addendum 3 (lead 25, 2026-12-13).** (a) The view's `rest` gets its third value: `BornPh.rest v p (k : Option
+  LinkW := none)`, with `dataBodyB`'s rest arm at `restCB … d p k`, and `bornRest_join`, `bornRest_crash` and
+  `bornRest_crashU` taking `k`. This is lead 24's (c); it builds now that the crash takes any `K`. (b) `TouchDirAll`'s
+  `.absent` takes the parent's spine at an own fraction (`∃ qd, dq = own qd`), and the store holds the data root's
+  path whole. So `dataRootW`/`dataRootCBw` take `(pk : Bool := false)`, with the path at `lvlDq pk`, and the rest
+  formula passes `linkAt K false`: while the member link is pending, half the path is lent to code
+  (`dataRootCBw_lendAll`, which lends the root's whole call permission and half its path). (c) The free left disjunct
+  of `restCB_probeLendM` (no users) becomes the `mkdir` branch, now an update under `osSharedInv R' ∗ dataPin γR R'`
+  at a mask holding `osShN`. When the member directory is missing, the data level's claim splits at `member`
+  (`osNames_split`), and its `.only [member]` claim is halved. Code gets one half (`linkPend … none`), half the root's
+  path, and the call permission 1, at `restCB … d none (some false)`. Untrusted, outside A's type.
