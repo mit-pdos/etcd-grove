@@ -111,6 +111,8 @@ abbrev Serve_dist.servesOff.law : Prop :=
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
     (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF),
   Γ.auth = false → leasePeersOk → ρ.kv.au = false → (Γ.kv.lm ≠ .none → mvcc.api.mvccLeases E.γ = Γ.ls mid) →
+  -- (#90 R2, ledger 2026-12-13) in the revocable mode, the peer addresses route `/leases` to the lease handler
+  (Γ.kv.lm = .revocable → ρ.rd.raft.raft.lr = true) →
   kvCongr ρ.rd.kv Γ.kv → srvLevels (GF := GF) → grpcRepliesFit →
   (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

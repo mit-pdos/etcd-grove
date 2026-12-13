@@ -207,6 +207,7 @@ theorem kaEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (hk : kvCongr ρ.kv γk) (hau : ρ.kv.au = false) (hlm : ρ.kv.lm = .revocable)
     (Hsreg : v3rpc.leaseSReg q ∈ sregs) (Hnd : ((regs ++ sregs).map Prod.fst).Nodup)
     (hT : threadBound GF ≤ 2 ^ 30 - 1) (HL : srvLevels (GF := GF)) (hρ : ρ.rd = γr)
+    (hlr : ρ.raft.raft.lr = true)
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (Hms : v3rpc.ServerMethodSets) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -225,7 +226,7 @@ theorem kaEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   imodintro
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
-  ihave #Hkr := v3rpc.etcd_ka_served_chain q lp s A cid mid E ρ γr γl ims is hT HL hρ hA Hms.lease_impl $$ []
+  ihave #Hkr := v3rpc.etcd_ka_served_chain q lp s A cid mid E ρ γr γl ims is hT HL hρ hlr hA Hms.lease_impl $$ []
   · iframe #
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hkr
   icases Hst with ⟨#Hrun, #Hspec⟩
@@ -716,6 +717,7 @@ run pools), then the view's entries from them (`leaseEnts_none`/`_mono`/`_rev`).
 theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (A : v3rpc.KVAns GF) (ims is : GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc) (lm : lease.Mode) (hρ : ρ.rd = γr) (hm : γr.kv.lm = lm)
+    (hlr : lm = .revocable → ρ.raft.raft.lr = true)
     (γk : KVNames) (hk : kvCongr ρ.kv γk)
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1) (hP : leasePeersOk)
@@ -895,7 +897,7 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     ihave #Hprt := lease.srvInv_peerRt s E .revocable $$ Hli
     ihave #Hka := kaEnt_served ql pl s A lcid lmid E ρ γr (mvcc.api.mvccLeases E.γ) γk [il, im, iu] ims is
         regs sregs hk hau (by have h := congrArg ReadNames.kv hρ; exact (congrArg KVNames.lm h).trans hm)
-        HLs hnd HT HL hρ hA Hms $$ []
+        HLs hnd HT HL hρ (hlr rfl) hA Hms $$ []
     · iframe #
     imodintro
     iintro !> %name %ent %he
@@ -922,7 +924,7 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] :
     Serve_dist.servesOff.law (GF := GF) (hG := hG) := by
-  intro h_kvNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hau hls hk HL Hfit
+  intro h_kvNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hau hls hlrL hk HL Hfit
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have Hrb62 : receiptBound GF ≤ 2 ^ 62 :=
     Nat.le_trans Hrb48 (Nat.pow_le_pow_right (by decide) (by decide))
@@ -974,7 +976,7 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
     · iexact Him
     iexact HilNR
   -- the Lease entries
-  imod (leaseEnts_served s E ρ ρ.rd C.A ims is regs sregs il im iu Γ.kv.lm rfl hlm Γ.kv hk
+  imod (leaseEnts_served s E ρ ρ.rd C.A ims is regs sregs il im iu Γ.kv.lm rfl hlm hlrL Γ.kv hk
       (by rw [hA]; rfl) hau Hrb48 HT hP HL hnd Hms) $$ [] with #Hlse
   · rw [← hlm]
     iframe #

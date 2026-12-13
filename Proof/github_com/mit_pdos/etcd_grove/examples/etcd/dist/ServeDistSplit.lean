@@ -32,7 +32,7 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
   intro _ _ π s a ρ E₀ lg γn mid Γ wl Hau
   cases hA : Γ.auth
   · wp_start_folded as Hpre
-    icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
+    icases Hpre with ⟨Hz, %Hp, %HlrT, Hm, #Hpin, Ha⟩
     obtain ⟨h1, h2, h3, h4, h5, -⟩ := Hp
     ihave #Hpin' : kvWlIsM Γ.auth Γ.kv wl $$ []
     · rw [hA]; iexact Hpin
@@ -40,13 +40,14 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
     · iframe Hpkg Hz Ha Hpin'
       isplitr
       · ipureintro; exact ⟨h1, h2, h3, h4, h5⟩
+      isplitr; · ipureintro; exact HlrT
       simp only [Bool.false_eq_true, ↓reduceIte]
       iexact Hm
     iintro !> %err -
     iapply HΦ
     ipureintro; trivial
   · wp_start_folded as Hpre
-    icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
+    icases Hpre with ⟨Hz, %Hp, %HlrT, Hm, #Hpin, Ha⟩
     obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
     have h6' : ρ.rd.kv.hist = Γ.kv.hist := by
       rcases h6 with h | h
@@ -58,6 +59,7 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
     · iframe Hpkg Hz Ha Hpin'
       isplitr
       · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6'⟩
+      isplitr; · ipureintro; exact HlrT
       simp only [↓reduceIte]
       iexact Hm
     iintro !> %err -

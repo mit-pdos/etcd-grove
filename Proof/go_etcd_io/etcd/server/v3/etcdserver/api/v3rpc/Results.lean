@@ -2137,13 +2137,14 @@ theorem leaseKeepAlive_handler [HasExt reflectExt] :
 
 /-- **The renewal contract, discharged** (`raftLeaseRenew_of_server` at the linked result). -/
 theorem raftLeaseRenew_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (γl : GName) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hρ : ρ.rd = γr) :
+    (γl : GName) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hρ : ρ.rd = γr)
+    (hlr : ρ.raft.raft.lr = true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
       raftLeaseRenew ρ.kv.au s E γl ρ.kv
         iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) :=
-  raftLeaseRenew_of_server EtcdServer.wp_LeaseRenew s E ρ γr γl hT hρ
+  raftLeaseRenew_of_server EtcdServer.wp_LeaseRenew s E ρ γr γl hT hρ hlr
 
 /-- **`LeaseServer.LeaseKeepAlive` is a stream method** (`grpcStreamHandlerOk`; #90 E2, ledger Session 52):
 at the slot `levelTok ctxErrLvl` (lent to the stream's weak context, returned), the client's content
@@ -2189,7 +2190,7 @@ resources borrowed from the run pools (`kaLoopRes_of_pools`: `srvRevokeBuilt`'s 
 theorem ka_streamHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (q lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (γl : GName) (hT : threadBound GF ≤ 2 ^ 30 - 1) (HL : srvLevels (GF := GF))
-    (hρ : ρ.rd = γr) (hA : A.revR = mvcc.api.mvccReaders E.γ 1) :
+    (hρ : ρ.rd = γr) (hlr : ρ.raft.raft.lr = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.quotaLeaseServerAt q
@@ -2220,7 +2221,7 @@ theorem ka_streamHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     iintro ⟨⟨⟨Hrd, H0, Hlg, Hrr⟩, Hmv, H4⟩, Hlt, Hbm⟩
     iframe
   iintro ⟨#Hinit, #Hsinit, #Hq, #Hat, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #Hb, #Hrp⟩
-  ihave #HL := raftLeaseRenew_server s E ρ γr γl hT hρ $$ [H1 H2 H3 H4 H5 H6 H7]
+  ihave #HL := raftLeaseRenew_server s E ρ γr γl hT hρ hlr $$ [H1 H2 H3 H4 H5 H6 H7]
   · iframe #
   ihave ⟨%γ₁, %γ₂, #Hp1, #Hp2⟩ := srvRevokeBuilt_runPools s E $$ Hb
   iunfold srvRunPool at Hrp
@@ -2251,7 +2252,7 @@ theorem etcd_kaMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
     (h1 : S ⊢ iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F))
     (h2 : iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F) ⊢ S)
     (hT : threadBound GF ≤ 2 ^ 30 - 1) (HL : srvLevels (GF := GF))
-    (hρ : ρ.rd = γr) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hρ : ρ.rd = γr) (hlr : ρ.raft.raft.lr = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
     (hset : go.typeSetContains
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty)
       etcdserverpb.LeaseServer.ty = true) :
@@ -2270,7 +2271,7 @@ theorem etcd_kaMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) (ics ++ [icW])
         S (v3rpc.kaUp E γl ρ.kv) (fun md => v3rpc.kaSpec s E γl ρ.kv (auth.mdTokenOf md)) := by
   iintro ⟨#Hpb, #Hinit, #Hsinit, #Hq, #Hat, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #Hb, #Hrp, #Hics, #HicW⟩
-  ihave #Hh := ka_streamHandlerOk q lp s A cid mid E ρ γr γl hT HL hρ hA
+  ihave #Hh := ka_streamHandlerOk q lp s A cid mid E ρ γr γl hT HL hρ hlr hA
     $$ [Hinit Hsinit Hq Hat H1 H2 H3 H4 H5 H6 H7 Hb Hrp]
   · iframe #
   unfold grpcStreamMethodOk
@@ -2355,7 +2356,7 @@ theorem etcd_ka_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
     (h1 : srvStreamBundle s E γr ⊢ iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F))
     (h2 : iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F) ⊢ srvStreamBundle s E γr)
     (hT : threadBound GF ≤ 2 ^ 30 - 1) (HL : srvLevels (GF := GF))
-    (hρ : ρ.rd = γr) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hρ : ρ.rd = γr) (hlr : ρ.raft.raft.lr = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
     (hset : go.typeSetContains
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty)
       etcdserverpb.LeaseServer.ty = true) :
@@ -2373,7 +2374,7 @@ theorem etcd_ka_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
         □ ∀ md γs, m.spec md γs (m.dn md γs) := by
   iintro ⟨#Hpb, #Hinit, #Hsinit, #Hq, #Hat, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #Hb, #Hrp, #Hics, #HicW⟩
   ihave #Hok := etcd_kaMethodOk q lp s A cid mid E ρ γr γl ics Rs icW RW (srvStreamBundle s E γr) F
-    h1 h2 hT HL hρ hA hset $$ [Hpb Hinit Hsinit Hq Hat H1 H2 H3 H4 H5 H6 H7 Hb Hrp Hics HicW]
+    h1 h2 hT HL hρ hlr hA hset $$ [Hpb Hinit Hsinit Hq Hat H1 H2 H3 H4 H5 H6 H7 Hb Hrp Hics HicW]
   · iframe #
   ihave #Hrun := srvStreamRunOk_of_pools (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse)
     s E γr (@! etcdserverpb._Lease_LeaseKeepAlive_Handler)
@@ -2427,7 +2428,7 @@ theorem etcd_ka_served_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     (q lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (γl : GName) (im is : GoFunc)
     (hT : threadBound GF ≤ 2 ^ 30 - 1) (HL : srvLevels (GF := GF))
-    (hρ : ρ.rd = γr) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
+    (hρ : ρ.rd = γr) (hlr : ρ.raft.raft.lr = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
     (hset : go.typeSetContains
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty)
       etcdserverpb.LeaseServer.ty = true) :
@@ -2445,7 +2446,7 @@ theorem etcd_ka_served_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         □ ∀ md γs, m.spec md γs (m.dn md γs) := by
   have hb := srvStreamBundle_kaSlot (GF := GF) s E γr
   have h := etcd_ka_served q lp s A cid mid E ρ γr γl [im] [iprop(True)] is (levelTok 0) _ hb.1 hb.2
-    hT HL hρ hA hset
+    hT HL hρ hlr hA hset
   simp only [List.cons_append, List.nil_append] at h
   iintro ⟨#Hpb, #Hinit, #Hsinit, #Hq, #Hat, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #Hb, #Hrp, #Him, #His⟩
   iapply h

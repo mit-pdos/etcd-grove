@@ -43,7 +43,7 @@ theorem Serve_dist.wp_proofOff
     (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
     Serve_dist.specOff (GF := GF) (hG := hG) := by
   intro hTB hRB π s a ρ E₀ lg γn mid Γ wl hA hlp
-  wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
+  wp_start_folded as ⟨Hz, %Hp, %HlrT, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold etcdstart.memberUpL at Hm
@@ -72,7 +72,7 @@ theorem Serve_dist.wp_proofOff
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA hlp Hau
-        (fun _ => Hls) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+        (fun _ => Hls) (fun _ => HlrT) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
       iframe #
       iunfold etcdAddrAtW
@@ -135,7 +135,7 @@ theorem Serve_dist.wp_proofOffNone
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ none γn gs lis cid mid' R hA hlp Hau
-        (fun h => absurd hlmN h) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+        (fun h => absurd hlmN h) (fun h => by rw [hlmN] at h; cases h) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
       iframe #
       iunfold etcdAddrAtW

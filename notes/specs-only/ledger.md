@@ -42235,3 +42235,20 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `srvNet_nfP_vac`), dist's sets `lr := true`; `LeaseRenew.spec` gains `oPg.isSome → ρ.raft.raft.lr = true`, so the
   follower side (`srvNet_nfP_elim`, which now takes `γ.lr = true`) excludes the vacuous disjunct.
 - **Decision.** Approved: E #84 7680380773 (the two trusted edits exactly).
+
+### 2026-12-13 #90 R2: `Serve_dist.spec` gains `⌜ρ.rd.raft.raft.lr = true⌝` (BLOCKED at the auth-on discharge)
+
+- **Spec.** `Serve_dist.spec` (`Spec/.../etcd/dist/ServeDist.lean`, the statement of the axiom `Serve_dist.wp_proof`).
+- **Defect.** Nothing in its pre (`memberUpL`, `etcdAddrAtW`, `kvCongr`, `srvPeerCtl`) fixes `ρ.rd.raft.raft.lr`, so the
+  auth-off half's keep-alive chain (`servesOff.law` -> `leaseEnts_served` -> `kaEnt_served` -> `etcd_ka_served_chain` ->
+  ... -> `raftLeaseRenew_of_server`) cannot meet `LeaseRenew.spec`'s new premise `oPg.isSome → ρ.raft.raft.lr = true`
+  (entry above), and `LeaseRenew.wp_proof`'s forwarded-404 `lr = false` arm stays a `sorry`.
+- **Proposed change.** `⌜ρ.rd.raft.raft.lr = true⌝` in the pre, both auth cases; the halves `specOff`/`specOn` the
+  same; `servesOff.law` takes `Γ.kv.lm = .revocable → ρ.rd.raft.raft.lr = true` (vacuous for `specCanonOffNone`).
+- **Decision.** Approved: E #84 7682751453. **Not dischargeable as approved** (session r2r, 2026-12-13): an auth-on
+  cluster has `lr = false` by construction (`etcdstart.clusterAllocNC`'s `Hlr : on = true → lr = false`, from
+  `srvClusterBootOn_allocG`, `NewServerAllocOn.lean`), so `MainLogger.wp_proof`'s auth-on `Serve` call cannot give
+  `lr = true`; and dist's start `clusterStartDC` (`server/ClusterStartD.lean:538`) and putget's
+  (`putget/TopLevelRobustness.lean:200`) allocate at the default `lr := false` (only `ClusterStart.lean:263` sets
+  `true`). Needs a new decision: the premise guarded `Γ.auth = false →` (and `clusterStartDC` at `lr := !d.cfg.auth`,
+  putget at `lr := true`), or auth-on allocations with `lr = true`.

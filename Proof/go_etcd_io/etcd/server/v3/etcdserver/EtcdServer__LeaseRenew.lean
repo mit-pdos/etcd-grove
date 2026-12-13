@@ -449,11 +449,9 @@ local macro "renew_forward" : tactic => `(tactic| (
       · iintro %hs %hl
         cases hlr : ρ.raft.raft.lr with
         | false =>
-          -- #90 R2 SORRY (forwarded 404, `γ.lr = false`): where the peer addresses do not route `/leases` to the
-          -- lease handler, the network's not-found evidence is vacuous (`srvNet_nfP_vac`), and the leader's mux
-          -- answers a forwarded renewal `404` (`ErrLeaseNotFound`) of a live lease. Needs `LeaseRenew.spec` to take
-          -- `oPg.isSome → ρ.raft.raft.lr = true` (`ltr2-handoff.md`, r2g's item 4), threaded to its callers.
-          sorry
+          -- (#90 R2, ledger 2026-12-13 (iv-b)) excluded: a grant witness means the peer addresses route `/leases`
+          -- to the lease handler (`LeaseRenew.spec`'s premise `oPg.isSome → ρ.raft.raft.lr = true`)
+          exact absurd (HlrT hs) (by simp [hlr])
         | true =>
           ihave Hn : iprop((srvNet ρ.raft.raft).nfP id) $$ []
           · rw [← HγnN]
@@ -598,7 +596,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γl ctx cd tok id n m oτ0 oPg
   wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
-    Htok, Hlgr, Hrrd, %Hbound, #Hprt, %Hρ, #Hτ, #HPg⟩
+    Htok, Hlgr, Hrrd, %Hbound, #Hprt, %Hρ, %HlrT, #Hτ, #HPg⟩
   have hkv : ρ.kv = γr.kv := by simp only [ReqNames.kv, Hρ]
   ihave #HpoolB := lease.lessorRdPoolB_intro γl Hbound $$ Hpool
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)

@@ -69,7 +69,8 @@ and returns `ErrCanceled`.
 `nil`, a positive TTL and, in the revocable mode, under S3, the lease valid until `promiseUntilK τ0 ttl` at the send
 time (`leaseRenewAsPrimary`'s promise on the leader; `RenewHTTP`'s on a follower, R2). (#90 keepAliveOnce E1) The
 caller's grant witness `oPg` (a keep-alive request's `KaReqM.oPg`), passed to `leaseRenewAsPrimary` on the leader: in
-the revocable mode, (ledger Session 46) `id`'s grant seen committed at the KV level (`grantSeenK`). -/
+the revocable mode, (ledger Session 46) `id`'s grant seen committed at the KV level (`grantSeenK`). (#90 R2, ledger 2026-12-13 (iv-b)) With a grant witness, the peer addresses route `/leases` to the
+lease handler (`oPg.isSome → ρ.raft.raft.lr = true`), so a forwarded `404` carries the not-found evidence. -/
 abbrev EtcdServer.LeaseRenew.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -82,7 +83,7 @@ abbrev EtcdServer.LeaseRenew.spec : Prop :=
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       http.netCtxOkC ctx ∗ v3rpc.ctxCauseOk ctx ∗ E.RD ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
       srvLgReader s ∗ srvReadReader s γr ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      srvPeerRt s ∗ ⌜ρ.rd = γr⌝ ∗ lease.realTimeLbX oτ0 ∗
+      srvPeerRt s ∗ ⌜ρ.rd = γr⌝ ∗ ⌜oPg.isSome → ρ.raft.raft.lr = true⌝ ∗ lease.realTimeLbX oτ0 ∗
       □ (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ grantSeenK γr.kv id) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseRenew"))
       (Val #(GoInterface.ok ctx))) (Val #id))

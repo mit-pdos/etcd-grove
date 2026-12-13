@@ -87,6 +87,8 @@ abbrev Serve_dist.spec : Prop :=
       zapLoggerOk lg ∗
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
+      -- (#90 R2, ledger 2026-12-13) the peer addresses route `/leases` to the lease handler (dist's `lr := true`)
+      ⌜ρ.rd.raft.raft.lr = true⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid)
         else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid)) ∗
@@ -112,6 +114,7 @@ abbrev Serve_dist.specOff : Prop :=
       zapLoggerOk lg ∗
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv⌝ ∗
+      ⌜ρ.rd.raft.raft.lr = true⌝ ∗
       etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
       kvWlIsM Γ.auth Γ.kv wl ∗
@@ -133,6 +136,7 @@ abbrev Serve_dist.specOn : Prop :=
       zapLoggerOk lg ∗
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist⌝ ∗
+      ⌜ρ.rd.raft.raft.lr = true⌝ ∗
       etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
       kvWlIsM Γ.auth Γ.kv wl ∗

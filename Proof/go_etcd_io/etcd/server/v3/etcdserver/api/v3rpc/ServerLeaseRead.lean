@@ -128,7 +128,8 @@ facts, its peer round tripper (`srvPeerRt`) and the spec's thread bound; (#90 ke
 promises at the request names' KV names (`ρ.rd = γr`). -/
 theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
-    (hT : threadBound GF ≤ 2 ^ 30 - 1) (hρ : ρ.rd = γr) :
+    (hT : threadBound GF ≤ 2 ^ 30 - 1) (hρ : ρ.rd = γr)
+    (hlr : ρ.raft.raft.lr = true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
@@ -142,7 +143,7 @@ theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (h
   -- (#90 keepAliveOnce, gap (a)) the request's grant witness, through the contract (`kaUp`)
   wp_apply (hRn s E ρ ρ.rd γl ci cd tok id n m oτ0 oPg) $$ [HRD Htok Hlg Hrr Hetok]
     as %ttl %err ⟨HRD, Htok, Hetok, Hlg, Hrr, Hans⟩
-  · iframe; iframe #; ipureintro; exact ⟨hT, rfl⟩
+  · iframe; iframe #; ipureintro; exact ⟨hT, rfl, fun _ => hlr⟩
   iapply HΦ
   iframe
   iunfold renewAns
