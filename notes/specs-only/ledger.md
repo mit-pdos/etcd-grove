@@ -47162,3 +47162,11 @@ At the real member use RestDR at the supplied WAL, eliminating the existential p
 An old unindexed row embeds by ignoring the new argument. As recorded in a2f99606a30 the
 additional crash evidence makes the data post easier to establish, so theorem A covers at
 least the old realizations. No change to the final statement, an axiom or trusted text.
+
+## 2026-12-12 • I-F, I-B, I-S • `FreshSpecs.alloc` takes `R.K.Clb C`; born fresh-path first/alloc (`DataBornAlloc`) (#92 7664315563, 7664322394, zeldovich-agy-1)
+
+- **Spec (`FreshSpecs.alloc`, `skel/FacadeFresh.lean:284-292`):** gains `R.K.Clb C -∗` (untrusted facade premise weakening, same polarity as `5a7ca5fb6d3`: `imgR_bootFresh` already unpacks `#HC : R.K.Clb C` from `diskI` at `:399`). Needed so `DataBorn`'s `dataOpenB` (`bornPay_alloc`) can build `dsKBF` when `dd.db = some D` at `noRecord w`.
+- **Realization (`m1/DataBornOpen.lean`, new `m1/DataBornAlloc.lean`):**
+  - `rmLiveB_of_lawS` and `dataOpenB`/`provLb_of_boot`/`dataOpenB_boot` carry `0 < j → walSyncedPos (walOf w)` on the `walDurCommitGe (walOf w) j` disjunct (`rmLawW` already holds `walSyncedIn (walOf w)`), so `walLbF walOf` fits `dataOpenB_boot` at `noRecord w` (where `walDurCommitGe` holds vacuously).
+  - `restFirstB` turns `RD0U` + `idPfxTok` + `ghostMapAuth γsd 1 ∅` into `RestDBw ... .none DA.fresh`; `dataAllocB` allocates `DataBorn` at stage `0` with `token g.γpf` from `RestDBw` + `armU` + `skelClb`; `allocB_stores` pairs it with `WalU.walU_alloc`.
+- **Scope:** untrusted facade and realization only; no axiom, trusted model text, or final statement touched.
