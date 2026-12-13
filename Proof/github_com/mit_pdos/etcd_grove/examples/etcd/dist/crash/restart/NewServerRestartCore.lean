@@ -124,25 +124,6 @@ private theorem bootNewPoolM_hvV [go_etcd_io.etcd.server.v3.storage.backend.Assu
   iframe
   iexact Hv
 
-/-- The data directory shorter than `2 ^ 60` bytes, read off the restart's directory claims (`srvSnapRO`'s; the plain
-restart read it off the stopped image's files). -/
-private theorem srvRestartDirs_len (dd : GoString) :
-    srvRestartDirs (GF := GF) dd ⊢ srvRestartDirs dd ∗ ⌜dd.length < 2 ^ 60⌝ := by
-  unfold srvRestartDirs bootFs.restartDir
-  rcases hc : backend.theFs GF with _ | c
-  · rw [backend.onFs_none hc, backend.onFs_none hc]
-    iintro ⟨H, -⟩
-    iexfalso
-    iexact H
-  · rw [backend.onFs_some hc, backend.onFs_some hc]
-    iintro ⟨⟨%R, %J, %dq, %hJ, %qc, %hl, H⟩, H2⟩
-    isplitl
-    · iframe H2
-      iexists R, J, dq, hJ, qc
-      iframe H
-      ipureintro; exact hl
-    · ipureintro; exact hl
-
 /-- Four credits are `£ 4` (the lend law's). -/
 private theorem lc4_of : ⊢ (£ 1 : IProp GF) -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 4 := by
   iintro H1 H2 H3 H4
@@ -518,7 +499,8 @@ theorem NewServer.wp_proofRCore
   ihave #HkvI : kvInv ρ.rd.raft ρ.rd.kv $$ []
   · iexact Hkvinv
   -- (P-NSR) the data directory's length, off the directories' claims (`srvSnapRO`'s)
-  icases srvRestartDirs_len _ $$ HrDirs with ⟨HrDirs, %Hddl⟩
+  ihave %Hddl : ⌜cfg.DataDir'.length < 2 ^ 60⌝ $$ [HrDirs]
+  · iexact HrDirs
   -- (P-NSR) what code makes of `bootstrap`'s extra post (`restartFactsLaw`): raft's state facts, the vacancy and the
   -- restart lend, code's path share back, the install's ticket, the snapshot directory, the stop's row `KL.RD`
   ihave Hpath : iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)
@@ -527,7 +509,7 @@ theorem NewServer.wp_proofRCore
   icases Hpath with ⟨%J, Hpath⟩
   ihave Hlc := lc4_of $$ Hlc1 Hlc2 Hlc3 Hlc4
   iunfold restartFactsLaw at Hfacts
-  imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb HrDirs Hpath Hlc with
+  imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb Hpath Hlc with
     ⟨%S, Hwsi, %Hlf, #HcatS, Hpr, Hpath, HTki, ⟨%γd, %Hsloc, #Hsdir⟩, HRD, HQs⟩
   obtain ⟨Hwvok, Hpw, Hplw, Hdag⟩ := Hlf
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, -⟩

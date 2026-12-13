@@ -522,7 +522,9 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
       exact diskFresh_of_armU R.K R.RecRel h.relFresh (h.ifCrashR C A.domList dd d' md hM hc)
   · -- live: the WAL's and the data's live keeps
     icases (lc_split (n := 1) (m := 4)).1 $$ Hlc with ⟨Hl1, Hl4⟩
-    icases (lc_split (n := 1) (m := 3)).1 $$ Hl4 with ⟨Hl2, -⟩
+    -- (W77) 4 = 1 (`protoCrash`, `hRun`) + 1 (the WAL keep's, `ImgR.walCrash`) + 2 unused
+    icases (lc_split (n := 1) (m := 3)).1 $$ Hl4 with ⟨Hl2, Hl3⟩
+    icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨HlW, -⟩
     imod lc_fupd_elim_later $$ Hl1 Hlive with Hlive
     icases Hlive with ⟨%γf, %WK, %tokW, %DS, %tokD, %hsp, HWK, HDS, HtW, HtD, #H0, -⟩
     obtain ⟨hWKp, hDSp, hW, hD⟩ := hsp
@@ -530,10 +532,12 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     haveI := hDSp
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
+    ihave HtW1 : iprop(£ 1 ∗ tokW) $$ [HlW HtW]
+    · iframe HlW HtW
     iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) ((R.FD L).preFinU γd) γw γs hL hL'
-      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) (R.WLb L γf) WK tokW DS tokD hWKp hDSp
+      (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 (R.SD L γd γf) (R.WLb L γf) WK iprop(£ 1 ∗ tokW) DS tokD hWKp hDSp
       (hW L' etcdCQ V' hL' (fun _ _ h => h.2)) (hD L' etcdCQ V' hL' (fun _ _ h => h.2) (fun _ _ h => h.1))
-      $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
+      $$ Hmi H0 HWK HDS Ht HtW1 HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
     iexfalso; iapply token_exclusive $$ Htl Htl2
 
