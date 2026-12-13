@@ -15,6 +15,7 @@ theorem gnAt_ne_zero (g : DataGU) (γd : GName) (h : gnAt g γd) : γd ≠ 0 := 
   obtain ⟨k, rfl⟩ := h
   exact Nat.ne_of_gt (Nat.lt_of_le_of_lt (Nat.zero_le k) (gnEnc_ge g.code k))
 
+section handle
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
@@ -72,5 +73,46 @@ theorem bootCert_FDU_iff (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     · iexists g
       iframe Hcert
       ipureintro; exact hg
+
+end handle
+
+open backend go_etcd_io.raft.v3
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- I-F, I-B. A consequence of the precise open certificate requested by W02.
+Before Finalize it constrains every batch observation at the selected mask,
+even for arbitrary backend names. No old database pair has to be supplied. -/
+theorem openCertDefU_before_finalize
+    (cl : Cluster) (lim : w64) (g : DataGU) (i0 : Ino)
+    (γA : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName)
+    (Ir : BNames → IProp GF) (S : Data) (X : VData) :
+    let P := bootP lim
+    let O := obsInX γB P (mvcc.api.mvccW gx)
+      (batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir γB))) S X
+    openCertDefU cl lim g -∗ preFinG g.γpf -∗ O ={(⊤ ∖ ↑γB.db.ns) ∖ ↑cmtN}=∗
+      preFinG g.γpf ∗ O ∗ ⌜bootStageB S ∧ bkPreImageU S⌝ := by
+  intro P O
+  iintro #Hcert Hp Ho
+  iunfold openCertDefU at Hcert
+  ihave #Hlaw := Hcert $$ %i0
+  iunfold bootIcLaw at Hlaw
+  ihave #Hc := Hlaw $$ %γA %π %γB %gx %Ir
+  isimp only [kbIcM, mfU, BModeF.at] at Hc
+  iunfold kbCmtLaw at Hc
+  ihave #Hstep := Hc $$ %(∅ : Data) %(∅ : Data) %S %X
+  imod Hstep $$ [] [Ho] [] with ⟨HK, Ho⟩
+  · iunfold KBp
+    isplitr
+    · ipureintro; exact ⟨bootStageB_empty, bootStageB_empty⟩
+    iright; ipureintro; exact ⟨Or.inl rfl, Or.inl rfl⟩
+  · iexact Ho
+  · iintro !>; itrivial
+  iunfold KBp at HK
+  icases HK with ⟨%hidx, (Hs | %hpre)⟩
+  · iexfalso; iapply preFinG_finShotG $$ [Hp Hs]; iframe Hp Hs
+  imodintro
+  iframe Hp Ho
+  ipureintro; exact ⟨hidx.2, hpre.2⟩
 
 end Perennial.EtcdGrove.etcd_dist.Skel
