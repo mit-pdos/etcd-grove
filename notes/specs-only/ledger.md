@@ -48817,3 +48817,14 @@ which step C proves at the born store.
 `icLaw`) in place of `SrvLentAt ∧ srvLentIC.law`; the live take is `take.law`. Lead 12's risk 2 (reg in the image
 certificate): `srvImageM` reads no `reg` (`srvImageOn` reads `γ.cl`, `γ.raft.boot`, `γ.mt`), so `srvImageM {γ with
 reg := r} = srvImageM γ` by `rfl`.
+
+**(4) amendments found by the walk's port** (same lead, same day). `SrvStore.install.law`: the new open's mode is one
+`bm : BModeF` (was a family over the renamed inode, which `OpenSnapshotBackend`'s post pairs with a second inode the law
+could not name), with `⌜∀ i, (bm.at i).tagOf = some i⌝` (the walk's post needs the crash tag at the new inode), and its
+commit law and output at every inode `i`. `SrvStore.KB` dropped: the client's payload at the image is part of the ticket
+in flight `Tkn` (`install.law` takes `Tkn` alone; `applySnapshot.specSnapM (some _)` drops its `S.KB D D` row and takes
+`∃ js isrc, snapHeldQ …` beside `S.Tkn`, the take's half claim, which `Tkn` does not hold). `SrvLent.memOk` (over
+`SrvData`) is replaced by `SrvLent.memOkS` in `startOk`, `wp_applyAllSnapL` and `restart_linked`'s `hloan`.
+**The overlay instance is not built:** theorem A's member is the born store; an instance of `SrvStore` at the overlay
+(`SrvLentAt` + `srvLentIC.law`) would be used by nothing (no special-case theorems). `SrvLentAt`, `srvLiveTkS`,
+`srvLiveTaken` and `srvLentIC.law` are now unused by any proof (cleanup candidates).
