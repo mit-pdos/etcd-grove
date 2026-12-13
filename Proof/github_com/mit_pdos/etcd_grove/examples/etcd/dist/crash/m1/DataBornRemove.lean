@@ -414,7 +414,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
   icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
-  have hn0 : n = 0 := hn (ew ▸ hw0)
+  have hn0 : n = 0 := hn.1 (ew ▸ hw0)
   icases restCB_winFocus c eqD (n < 3) n hn0 (rmLiveB γf WLb) L g.γR g.γM d js hs0 h $$ Hc with ⟨Hh, Hk⟩
   iframe Hh
   iintro %h' %hh Hh'
@@ -441,16 +441,17 @@ store's bound and code's `N`: the window closed (the view at `rest none`), and t
 update, the representation back at `d.removed` (the floor's authority alone: no `db`), and (decision (A')) code's
 half of the provenance's view `γpv` set with the representation's to `d.removed.prov = none`. -/
 theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
-    (γd γf : GName) (WLb : Nat → IProp GF) (js : Ino) (hs0 h : NamesH) (N : Nat) (pv : Option Nat × Option backend.Data)
+    (γd γf : GName) (WLb : Nat → IProp GF) (w0 : Robust.WalAbs) (hw0 : noRecord w0) (js : Ino) (hs0 h : NamesH)
+    (N : Nat) (pv : Option Nat × Option backend.Data)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) ∗
         osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ commitLbOr L N ∗
-        ghostVar g.γpv (1 : Qp).half pv ⊢ |==>
+        ghostVar g.γpv (1 : Qp).half pv ∗ walBootPin γf w0 ⊢ |==>
       (ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ ghostVar g.γpv (1 : Qp).half ((none, none) : Option Nat × Option backend.Data) ∗
         ∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ (dataAbsU γd (1 : Qp).half d.removed -∗ dataRepB c eqD L g γd γf WLb)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro ⟨Hrep, Hv, Hh, #HN, Hpc⟩
+  iintro ⟨Hrep, Hv, Hh, #HN, Hpc, #HB0⟩
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d, Hd, -, -, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
@@ -458,7 +459,8 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   imod ghostVar_update_halves (BornPh.rest none none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imod ghostVar_update_halves ((none, none) : Option Nat × Option backend.Data) g.γpv _ _ $$ Hpc Hpv with ⟨Hpc, Hpv⟩
   isimp only [dataBodyB] at Hb
-  icases Hb with ⟨Hc, HK, Hw⟩
+  icases Hb with ⟨Hc, HK, Hst, %w0', #HB0', %hn⟩
+  icases walBootPin_agree γf w0 w0' $$ HB0 HB0' with %ew
   ihave Hc := restCB_close c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN]
   · iframe Hc Hh HN
   -- (ledger "The floor is 0 at the boot rest") the floor kept, 0 at stage 0
@@ -490,9 +492,14 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hv'
   isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
   isimp only [dataBodyB]
-  iframe Hc Hw
-  isimp only [show d.removed.db = none from rfl, orow_none]
-  iexact HK
+  iframe Hc Hst
+  isplitl [HK]
+  · isimp only [show d.removed.db = none from rfl, orow_none]
+    iexact HK
+  -- (ledger "The born store's `ropen` arm", item 5) no backend now, beside the WAL without a record
+  iexists w0'
+  iframe HB0'
+  ipureintro; exact ⟨hn.1, fun _ => ew ▸ hw0⟩
 
 /-- **The unlink's `osAUnc` from the born store** (T2): code's half of the view at `rest (some (js, hs0, h))`, with
 the store's invariant, gives `removeBackendDurably.spec`'s update on the store's half of the claim at `h`: the
@@ -554,12 +561,13 @@ theorem bornRmAU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
 (`bornRep_close`) and the client's update commits at `d.removed`, inside the born store's invariant. -/
 theorem bornFinal (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js : Ino) (hs0 h : NamesH) (N : Nat) (pv : Option Nat × Option backend.Data)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (w0 : Robust.WalAbs) (hw0 : noRecord w0) (js : Ino)
+    (hs0 h : NamesH) (N : Nat) (pv : Option Nat × Option backend.Data)
     (Q : DA → Unit → IProp GF)
     (M : CoPset) (hM : M ⊆ (⊤ : CoPset) \ ↑dataBN)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ notCrashed (GF := GF) -∗ dataStoreB c img eqD L g γd γf WLb -∗
+    ⊢ notCrashed (GF := GF) -∗ dataStoreB c img eqD L g γd γf WLb -∗ □ walBootPin γf w0 -∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) -∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h -∗ commitLbOr L N -∗
       ghostVar g.γpv (1 : Qp).half pv -∗
@@ -569,15 +577,16 @@ theorem bornFinal (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
         ghostVar g.γpv (1 : Qp).half ((none, none) : Option Nat × Option backend.Data) ∗ ∃ d, Q d () := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro Hnc #Hs Hv Hh #HN Hpc Hau
+  iintro Hnc #Hs #HB0 Hv Hh #HN Hpc Hau
   iunfold dataStoreB at Hs
   icases Hs with ⟨#Hinv, -, -⟩
   imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with (Hrep | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  imod bornRep_close c eqD L g γd γf WLb js hs0 h N pv hcur hset $$ [Hrep Hv Hh HN Hpc] with ⟨Hv, Hpc, %d, Hd, Hback⟩
-  · iframe Hrep Hv Hh HN Hpc
+  imod bornRep_close c eqD L g γd γf WLb w0 hw0 js hs0 h N pv hcur hset $$ [Hrep Hv Hh HN Hpc]
+    with ⟨Hv, Hpc, %d, Hd, Hback⟩
+  · iframe Hrep Hv Hh HN Hpc HB0
   ihave Hacc := osAUncX_unfold _ _ _ M $$ Hau
   unfold osAUncXPre
   imod (fupd_mask_subseteq hM) with Hmc
@@ -682,8 +691,8 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     ihave #H0 : commitLbOr L 0 $$ []
     · iunfold commitLbOr; ileft; ipureintro; rfl
     iintro Hnc
-    imod bornFinal c img eqD L g γd γf WLb js hs hs 0 pv Q M hM hdb
-      (fun nl h => settledLb_mono (Nat.le_max_left nl 0) h) $$ Hnc Hs Hv Hcl H0 Hpc Hau with ⟨Hnc, Hv, Hpc, HQ⟩
+    imod bornFinal c img eqD L g γd γf WLb w0 hw0 js hs hs 0 pv Q M hM hdb
+      (fun nl h => settledLb_mono (Nat.le_max_left nl 0) h) $$ Hnc Hs HB0 Hv Hcl H0 Hpc Hau with ⟨Hnc, Hv, Hpc, HQ⟩
     imodintro
     iframe Hnc
     iapply HΦ
@@ -717,8 +726,8 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     ihave #HN : commitLbOr L n $$ []
     · iunfold commitLbOr; iright; iexact Hn'
     iintro Hnc
-    imod bornFinal c img eqD L g γd γf WLb js hs (rmOutHoU js i hs (some (y, s))) n pv Q M hM hcur' hset'
-      $$ Hnc Hs Hv Hcl HN Hpc Hau with ⟨Hnc, Hv, Hpc, HQ⟩
+    imod bornFinal c img eqD L g γd γf WLb w0 hw0 js hs (rmOutHoU js i hs (some (y, s))) n pv Q M hM hcur' hset'
+      $$ Hnc Hs HB0 Hv Hcl HN Hpc Hau with ⟨Hnc, Hv, Hpc, HQ⟩
     imodintro
     iframe Hnc
     iapply HΦ

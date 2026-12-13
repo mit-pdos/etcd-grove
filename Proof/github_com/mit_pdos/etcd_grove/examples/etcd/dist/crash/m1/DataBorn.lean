@@ -805,14 +805,18 @@ the crash lemmas' own. Each arm with its handles is the arm's full form (`bornRe
 `bornRunF`: `bornRest_join`, `bornROpen_revive`, `bornRen_revive`, `bornRun_revive`). (Coordinator 2026-12-12, option
 (A); I-S, I-W) An index saved whose `.snap.db` is gone meets the removal law's live form `rmLiveB γf WLb` (the WAL's
 commit lower bound `WLb`, which the store keeps across the WAL's moves; `RestDB`'s `rmLawW w d` at the open,
-`rmLiveB_of_law`, and back beside the crashed WAL at the crash, `rmLawW_of_live`). -/
+`rmLiveB_of_law`, and back beside the crashed WAL at the crash, `rmLawW_of_live`). (I-B, I-W; ledger "The born store's
+`ropen` arm", Data/K1 lead 44, item 5) The rest arm's pin row: the boot WAL `w0` without a record only at the boot rest,
+and a data without a backend only beside such a WAL (`dataOpenB`'s `hdbw`, K1's `Node.born`), so a restart (stage 3)
+always finds the backend. `ropen`'s pending fact `dbPendB` (ledger, same entry) allows the crash to lose the open's
+create only at stage 0. -/
 def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
     (WLb : Nat → IProp GF) (n : Nat) (d : DA) : BornPh → IProp GF
   | .rest v p k s => iprop(restCB c eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) L g.γR g.γM d p k s ∗
       orow d.db (fun D => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBFZ c γf (n = 0) d.prov D D)
         iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜n = 0 → f = 0⌝) ∗
       monoNatAuthOwn g.γb (1 : Qp).half n ∗
-      ∃ w0 : Robust.WalAbs, walBootPin γf w0 ∗ ⌜noRecord w0 → n = 0⌝)
+      ∃ w0 : Robust.WalAbs, walBootPin γf w0 ∗ ⌜(noRecord w0 → n = 0) ∧ (d.db = none → noRecord w0)⌝)
   | .ropen =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
