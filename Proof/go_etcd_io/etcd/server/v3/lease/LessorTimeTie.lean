@@ -1173,7 +1173,8 @@ theorem xPayload_grant (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .gra
   unfold xPayload; rw [hk]
 
 theorem xPayload_renew (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .renew) :
-    xPayload (GF := GF) γl id x = iprop(True) := by
+    xPayload (GF := GF) γl id x =
+      iprop(∃ b : w64 × Nat, xAnchor b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝) := by
   unfold xPayload; rw [hk]
 
 /-- (#90 pg104) A promote entry's payload's `Wp`. -/
@@ -1204,7 +1205,7 @@ theorem xPayload_wit (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .grant
   rcases hk with hk | hk
   · exact xPayload_grant_wit γl id x hk
   · unfold xPayload; rw [hk]
-    iintro ⟨-, H⟩
+    iintro ⟨-, H, -⟩
     iexact H
 
 /-- (#90 pg95, ledger pg93 (c′); pg104, ledger pg103 T-pg103a) **No `.grant` or `.promote` entry of an id no snapshot
@@ -1895,7 +1896,8 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     (hm : if xvMono w then m = sint.Z w.2 + sint.Z a.s else 2 ^ 62 ≤ m)
     (tt : Int) (ht0 : 0 ≤ tt) (ht : tt ≤ 946080000) (hs0 : 0 ≤ sint.Z a.s)
     (hstrip : xS3 → ¬ xvMono w →
-      sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w) (c : Nat) :
+      sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w) (c : Nat)
+    (hnw : xS3 → sint.Z a.mono + sint.Z tw * 1000000000 ≤ m) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
       leaseAnchor (some a) ∗ epochLb γl c ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 w ∗
@@ -1970,7 +1972,8 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
       · ihave Hk := xAnchor_keep (GF := GF) y.a (a.mono, a.τ) m $$ [$Hya $Hax]
         iexact Hk
       isplitr
-      · rw [xPayload_renew γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) rfl]; itrivial
+      · rw [xPayload_renew γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) rfl]
+        iexists (a.mono, a.τ); iframe Hax; ipureintro; exact hnw
       ipureintro
       rcases hcase with ⟨hyt, hym⟩ | hnone
       · have g := renew_ok (a := (a.mono, a.τ)) (m := m) (t := sint.Z tw) hy hyep hyt hyE hym
@@ -2120,7 +2123,7 @@ theorem lessorTimeMuT_renewMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
           (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
             τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
   iintro H
-  imod (lessorTimeMuT_renew γl M dc id l tw v w a m E hE hMl hdc hS hv hw hlater hm tt ht0 ht hs0 hstrip c) $$ H
+  imod (lessorTimeMuT_renew γl M dc id l tw v w a m E hE hMl hdc hS hv hw hlater hm tt ht0 ht hs0 hstrip c hnw) $$ H
     with ⟨Hmu, Hx, %ε, %x, %h, #Hlb, #Hwv, %hx⟩
   ihave Hm := renewMint (GF := GF) γl id ε x h tw (a.mono, a.τ) m
     ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1, hx.2.2.2.2.1⟩ hnw $$ Hlb
@@ -2215,7 +2218,11 @@ theorem lessorTimeMuT_renewKeepMint (γl : GName) (M : GMap w64 Loc) (dc : GoCha
       · ihave Hk := xAnchor_keep (GF := GF) y.a (a.mono, a.τ) m $$ [$Hya $Hax]
         iexact Hk
       isplitr
-      · rw [xPayload_renew γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) rfl]; itrivial
+      · rw [xPayload_renew γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) rfl]
+        iexists (a.mono, a.τ); iframe Hax; ipureintro
+        -- the kept deadline is unreachable (`y.m ≥ 2^62`), past every reading of the boot under S3
+        intro hS3; have h2 := (Hmo hS3).2; try simp only at h2
+        show sint.Z a.mono + sint.Z tw * 1000000000 ≤ m; omega
       ipureintro
       have g := renewKeep_ok (a := (a.mono, a.τ)) (m := m) (t := sint.Z tw) hy hyep hyE hm1 hm2
       exact ⟨g.1, fun _ _ => g.2.1, fun τs _ D _ => g.2.2 τs D⟩
@@ -2865,8 +2872,30 @@ theorem lastInEpoch_below {h : List XEntry} {ε : Nat} (hb : epochBelow ε h) : 
   simp [lastInEpoch, he]
 
 theorem xPayload_promote (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .promote) :
-    xPayload (GF := GF) γl id x = iprop(lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) := by
+    xPayload (GF := GF) γl id x = iprop(lessorWp γl id x.ep ∗
+      (∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) ∗
+      ∃ b : w64 × Nat, xAnchor b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝) := by
   unfold xPayload; rw [hk]
+
+/-- (#90 Session 62, `extend ≥ 0`) **Every entry's deadline is past a reading of the boot by its TTL**, under S3: a
+grant entry's anchor's (`Grant`'s `hnw`), a promote or renew entry's some reading (`xPayload`). What `Remaining_pos`
+asks of the lease's expiry: a reading `b` (`xAnchor`: of this boot, after the run's start) with `b.mono + t·10⁹ ≤ m`. -/
+theorem xPayload_ext (γl : GName) (id : w64) (x : XEntry) :
+    xAnchor (GF := GF) x.a ∗ xPayload γl id x ⊢
+      ∃ b : w64 × Nat, xAnchor b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝ := by
+  cases hk : x.kind with
+  | grant =>
+    rw [xPayload_grant γl id x hk]
+    iintro ⟨#Ha, ⟨⟨%τ0, %h, -⟩, -⟩⟩
+    iexists x.a; iframe Ha; ipureintro; exact h.2
+  | promote =>
+    rw [xPayload_promote γl id x hk]
+    iintro ⟨-, -, -, H⟩
+    iexact H
+  | renew =>
+    rw [xPayload_renew γl id x hk]
+    iintro ⟨-, H⟩
+    iexact H
 
 /-- (#90 pg96, S9's close) **The sealed segment's first entry, a `.grant`, is a refresh token of it** (`renewTok`
 names its segment; `closeOkK_of_seal`'s `hgr` bounds the grant promise through it, `renewTok_le_seal`). -/
@@ -2955,6 +2984,54 @@ theorem xhistLb_entryOk (γl : GName) (id : w64) (h : List XEntry) (x : XEntry) 
     ipureintro; exact HSlH
   imodintro
   ipureintro; exact Hxe
+/-- (#90 Session 62, `extend ≥ 0`) **An entry of a lower bound of the history has its deadline past a reading of the
+boot by its TTL** (`xPayload_ext`), read off the time invariant, after a step: what `Lease.Remaining`'s caller gives
+`Remaining_pos` (with `xhistOk_ttl_nx`'s TTL). -/
+theorem xhistLb_ext (γl : GName) (id : w64) (h : List XEntry) (x : XEntry) (E : CoPset) (hE : ↑lessorTimeN ⊆ E)
+    (hx : x ∈ h) :
+    lessorRdInv (GF := GF) γl ∗ xhistLb γl id h ⊢
+      |={E}=> ▷ ∃ b : w64 × Nat, xAnchor b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝ := by
+  unfold lessorRdInv xhistLb
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, %γh, #Hp, #He, #Hlb⟩⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  iinv Hti with Hb Hclose
+  all_goals (try exact hE)
+  iunfold lessorTimeInv at Hb
+  icases Hb with ⟨%H, %Sl, %Ee, %Es, %f, >Hxh, >Hsl, >Hee, >Hes, >Hfz, Hbs, >%HSlH, Hsls, Hwss⟩
+  ihave %HH := ghost_map_lookup $$ Hxh He
+  ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+  icases (BigSepM.bigSepM_lookup_acc HH).1 $$ Hbs with ⟨Hb, Hacc⟩
+  icases Hb with ⟨%hc, >Hi, Hok, >%Hslf⟩
+  ihave %Hpre := mono_list_auth_lb_valid γh _ hc h $$ Hi Hlb
+  iunfold xhistOk at Hok
+  icases Hok with ⟨>%Hpure, #Hl, Hsa⟩
+  ihave Hx := (later_mono (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+      xPayload γl id y ∗ ttlRec γl id y.t)) (Hpre.2.subset hx))) $$ Hl
+  icases Hx with ⟨Hx0, -⟩
+  icases Hx0 with ⟨-, #Ha, #Hpl, -⟩
+  ihave #Hb : ▷ (∃ b : w64 × Nat, xAnchor (GF := GF) b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝) $$ []
+  · inext; iapply (xPayload_ext (GF := GF) γl id x); isplitl []
+    · iexact Ha
+    iexact Hpl
+  ihave Hbs := Hacc $$ [Hi Hsa]
+  · inext
+    iexists hc
+    iframe Hi
+    isplitl [Hsa]
+    · iunfold xhistOk
+      isplitr
+      · ipureintro; exact Hpure
+      iframe Hl Hsa
+    ipureintro; exact Hslf
+  imod Hclose $$ [Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss] with -
+  · inext
+    iunfold lessorTimeInv
+    iexists H, Sl, Ee, Es, f
+    iframe Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss
+    ipureintro; exact HSlH
+  imodintro
+  iexact Hb
 /-- (#90 r22) **A history's state during `Promote`'s appends**: once the lease is done (`dn`, its `.promote` entry
 appended), the tie at the new epoch `ε` and `promoteFacts`; before, no entry of `ε`. (#90 r25, r26) Once done, the
 last entry is a `.promote` entry of `ε` (`Promote`'s, the last append), whose anchor reading is at most `mb` under
@@ -3006,7 +3083,8 @@ theorem lessorTimeMuQ_promote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
     (hxe : x.ep = ε) (hxk : x.kind = .promote) (hxok : entryOk x) (hxa : x.a = a) (hxt : x.t = sint.Z tw)
     (hxm : if xvMono v then x.m = sint.Z v.2 + sint.Z s0 else 2 ^ 62 ≤ x.m)
     (hfl : C → floorOk τs D x) (hw : xS3 → v ≠ xvForever)
-    (hwall : C → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v) (h0 : List XEntry) :
+    (hwall : C → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v) (h0 : List XEntry)
+    (hext : xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuQ γl M dc ε C τs D mb Dn ∗ xexpFrag γl id 1 v ∗
       lsF go!"ttl" l ↦□ tw ∗ globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xAnchor a ∗ lessorWp γl id ε ∗
       (∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) ∗ xhistLb γl id h0 ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
@@ -3055,7 +3133,11 @@ theorem lessorTimeMuQ_promote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
       isplitr
       · rw [xPayload_promote γl id x hxk, hxe]; isplitr
         · iexact Hwp
-        iexact Hwit
+        isplitr
+        · iexact Hwit
+        iexists x.a; isplitr
+        · rw [hxa]; iexact Hax
+        ipureintro; exact hext
       ipureintro
       refine ⟨hxok, fun S hS => ?_, fun τs' ms' D' hS => ?_⟩
       · rw [hxe, hfresh] at hS; cases hS
@@ -3600,7 +3682,7 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     (hxm : if xvMono v then x.m = sint.Z v.2 + sint.Z s0 else 2 ^ 62 ≤ x.m)
     (hfl : C → floorOk τs D x) (hw : xS3 → v ≠ xvForever)
     (hwall : C → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v)
-    (hC3 : C → xS3) (hv0 : C → xvMono v0 ∧ sint.Z v0.2 + sint.Z s0 ≤ x.m) :
+    (hC3 : C → xS3) (hv0 : xS3 → xvMono v0 ∧ sint.Z v0.2 + sint.Z s0 ≤ x.m) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuQ γl M dc ε C τs D mb Dn ∗ xexpFrag γl id 1 v0 ∗
       lsF go!"ttl" l ↦□ tw ∗ globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xAnchor a ∗ lessorWp γl id ε ∗
       (∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
@@ -3626,13 +3708,17 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
   icases Hb with ⟨#He, %h1, Hm, %Hq⟩
   obtain ⟨⟨htie, hbelow⟩, hpf, z, hz, hze, hzk, hzmb⟩ := Hq.1 hdn
   have hzl : lastInEpoch h1 ε = some z := by rw [← hze]; exact lastInEpoch_of_getLast hz
-  have hzm : C → z.m ≤ x.m := by
-    intro hC
-    obtain ⟨hmo, hle⟩ := hv0 hC
-    rcases htie v0 Hl (hC3 hC) with hF | ⟨hnm, -⟩ | ⟨-, -, y, hy, -, hym, -⟩
+  -- (#90 Session 62) under S3 (not only `C`): `z`'s deadline at most `x`'s, with the same TTL (the tie's)
+  have hzmS : xS3 → z.m ≤ x.m ∧ z.t = x.t := by
+    intro hS
+    obtain ⟨hmo, hle⟩ := hv0 hS
+    rcases htie v0 Hl hS with hF | ⟨hnm, -⟩ | ⟨-, -, y, hy, -, hym, hyt⟩
     · rw [hF] at hmo; exact absurd hmo xvMono_forever
     · exact absurd hmo hnm
-    · rw [hz] at hy; cases hy; omega
+    · rw [hz] at hy; cases hy
+      refine ⟨by omega, ?_⟩
+      rw [hxt, hyt, HTt]; rfl
+  have hzm : C → z.m ≤ x.m := fun hC => (hzmS (hC3 hC)).1
   iunfold epochEsMuP at Hes
   icases Hes with ⟨%Es0, Hes, %HEs0, %HCW, HeeM⟩
   have hfresh : Es0.lookup ε = none := by
@@ -3663,7 +3749,12 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
       isplitr
       · rw [xPayload_promote γl id x hxk, hxe]; isplitr
         · iexact Hwp
-        iexact Hwit
+        isplitr
+        · iexact Hwit
+        ihave #Hzb := xPayload_ext γl id z $$ [$Hza $Hzp]
+        icases Hzb with ⟨%b, #Hb, %hb⟩
+        iexists b; iframe Hb; ipureintro
+        intro hS; have h1 := hb hS; have h2 := hzmS hS; rw [← h2.2]; omega
       isplitr
       · ipureintro
         refine ⟨hxok, fun S hS => ?_, fun τs' ms' D' hS => ?_⟩

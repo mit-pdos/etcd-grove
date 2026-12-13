@@ -428,6 +428,25 @@ theorem lease.lessor.Promote.wp_proof
         refine promote_floor_first_at Hd0 (sint_range64 d).2 (Hpair hS) Hsa.1 ?_ hns
         rw [Hs0a]; exact hm
       have hw : xS3 → xv e' ≠ xvForever := fun hS => Hnf (hS _) (hcapk hS).1
+      -- (#90 Session 62) under S3 the entry's deadline is past its reading by the TTL (`extend ≥ 0`)
+      have hext : xS3 → sint.Z (promoteEntry εn (ra.mono, ra.τ)
+          (if xvMono (xv e') then sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62) (sint.Z (Tw k))).a.1 +
+          (promoteEntry εn (ra.mono, ra.τ) (if xvMono (xv e') then sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62)
+            (sint.Z (Tw k))).t * 1000000000 ≤
+          (promoteEntry εn (ra.mono, ra.τ) (if xvMono (xv e') then sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62)
+            (sint.Z (Tw k))).m := by
+        intro hS
+        have hc := hcapk hS
+        have hmono : e'.hasMono = true := Hin (hS _) Hd0 HdM hc.1 hc.2
+        have hv : xvMono (xv e') := (xvMono_xv e').2 hmono
+        obtain ⟨hm, -⟩ := Hs3a (hS _) hmono
+        have hm' : sint.Z (xv e').2 + sint.Z s0 =
+            sint.Z ra.mono + addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (Tw k))) := by
+          rw [Hs0a]; exact hm
+        have hge := promote_ext_ge (D := sint.Z d) (t := sint.Z (Tw k)) Hd0 hc.1 hc.2
+        show sint.Z ra.mono + sint.Z (Tw k) * 1000000000 ≤
+          (if xvMono (xv e') then sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62)
+        rw [if_pos hv]; omega
       have hwall : (xS3 ∧ nx = false) → xS3 → xv e' ≠ xvForever → ¬ xvMono (xv e') → xWall (xv e') :=
         fun hC _ _ hnv => absurd ((xvMono_xv e').2 (Hin (hC.1 _) Hd0 HdM (hcapk hC.1).1 (hcapk hC.1).2)) hnv
       ihave #Hwk : lessorWp (GF := GF) γl k εn $$ []
@@ -444,7 +463,7 @@ theorem lease.lessor.Promote.wp_proof
           (promoteEntry εn (ra.mono, ra.τ) (if xvMono (xv e') then sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62)
             (sint.Z (Tw k)))
           ⊤ (fun _ _ => CoPset.mem_full) hdn Hr0a (Int.le_refl _) Ho Hcnn rfl rfl rfl rfl rfl
-          (by by_cases hv : xvMono (xv e') <;> simp [hv]) hfl hw hwall h0)
+          (by by_cases hv : xvMono (xv e') <;> simp [hv]) hfl hw hwall h0 hext)
         $$ [$Hrdi $Htm $Hxe $Httl $Hs0 $Hxa $Hwk $Hwitk $Hlb0 $HtRk] with ⟨Htm, Hxe, -⟩
       ihave Htm : iprop((⌜p + 1 = 0⌝ ∗ (∃ dc0 : GoChan, lessorTimeMuT (GF := GF) γl M dc0 1) ∗ epochHalf γl ε) ∨
           (∃ sa : w64 × Nat, xAnchor sa ∗ ⌜X ≤ (sa.2 : Rat)⌝ ∗ ⌜sint.Z sa.1 ≤ sint.Z ra.mono ∧ (xS3 → 1 ≤ sint.Z sa.1)⌝ ∗
@@ -656,9 +675,9 @@ theorem lease.lessor.Promote.wp_proof
       with ⟨%E, Hex, HmE, %HfE⟩
     -- (#90 r19, r42) **the bridge**: under S3 (the class `C` of the time share: S3 and `nx` false), the
     -- keyed sort's premises hold (every lease's TTL in the cap, its remaining TTL `0`, the extension in range)
-    have Hbridge : (xS3 ∧ nx = false) → lease.promoteSortC ls s0 E (sint.Z mT) := fun hC =>
-      lease.promote_bridge (fun p hp => (HfE p hp).1) hC.1 Hd0 HdM (fun p hp => by
-        have h := (HfE p hp).2 hC.1
+    have Hbridge : xS3 → lease.promoteSortC ls s0 E (sint.Z mT) := fun hS =>
+      lease.promote_bridge (fun p hp => (HfE p hp).1) hS Hd0 HdM (fun p hp => by
+        have h := (HfE p hp).2 hS
         rw [HRm p.2, lease.addedTTL_zero]
         simp only [maxLeaseTTLZ]
         exact h)
@@ -868,12 +887,11 @@ theorem lease.lessor.Promote.wp_proof
       -- `2^42` leases, a target of at least 746, the gap from below `promoteLoop_gap`), the entry at the reading plus
       -- the sum meets the floor (`promoteLoop_floor_piled`), and it is at least the first loop's monotonic expiry
       -- (`firstFact`, `promoteLoop_piled_ge_first`)
-      have hpile : (xS3 ∧ nx = false) → -(2 ^ 60) ≤ addDurationSatZ (sint.Z dl) (sint.Z d) ∧ S < maxI64 ∧ sint.Z ra.mono - sint.Z ra.s + S < 2 ^ 63 ∧
+      have hpile : xS3 → -(2 ^ 60) ≤ addDurationSatZ (sint.Z dl) (sint.Z d) ∧ S < maxI64 ∧ sint.Z ra.mono - sint.Z ra.s + S < 2 ^ 63 ∧
           floorOk (sa.2 : Rat) (sint.Z d) (promoteEntry εn (ra.mono, ra.τ) (sint.Z ra.mono + S) (sint.Z t)) ∧
           xvMono (xv (E a.2)) ∧ sint.Z (xv (E a.2)).2 + sint.Z s0 ≤ sint.Z ra.mono + S := by
-        intro hC
-        have hS := hC.1
-        have hCs := Hbridge hC
+        intro hS
+        have hCs := Hbridge hS
         have hr1 : 2 ≤ sint.Z rr := by have := Hrrb.1; omega
         have hr2 : sint.Z rr ≤ 1333333333 := Hrrb.2
         have hs1 : 1 ≤ sint.Z sa.1 := Hsa.2 hS
@@ -934,10 +952,10 @@ theorem lease.lessor.Promote.wp_proof
         · rw [if_neg hv]; omega
       have hfl : (xS3 ∧ nx = false) → floorOk (sa.2 : Rat) (sint.Z d)
           (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)) := fun hC =>
-        floorOk_promoteEntry_mono (hpile hC).2.2.2.1 (hxge hC.1)
-      have hv0 : (xS3 ∧ nx = false) → xvMono (xv (E a.2)) ∧
-          sint.Z (xv (E a.2)).2 + sint.Z s0 ≤ (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)).m := fun hC =>
-        ⟨(hpile hC).2.2.2.2.1, Int.le_trans (hpile hC).2.2.2.2.2 (hxge hC.1)⟩
+        floorOk_promoteEntry_mono (hpile hC.1).2.2.2.1 (hxge hC.1)
+      have hv0 : xS3 → xvMono (xv (E a.2)) ∧
+          sint.Z (xv (E a.2)).2 + sint.Z s0 ≤ (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)).m := fun hS =>
+        ⟨(hpile hS).2.2.2.2.1, Int.le_trans (hpile hS).2.2.2.2.2 (hxge hS)⟩
       have hxm : if xvMono (xv e') then (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)).m =
           sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62 ≤ (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)).m := by
         show if xvMono (xv e') then xm = sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62 ≤ xm
@@ -958,7 +976,7 @@ theorem lease.lessor.Promote.wp_proof
           · exact absurd ((xvMono_xv e').2 h) hnv
         -- (#90 r57) the extension `addDurationSat(delay, extend)` is at least `−2^60` (`promote_ext_piled_ge`), which
         -- the refresh's wall post takes under S3's 1970 floor
-        exact Hwl (hS _) (hpile hC).1 (hcapt hS).1 hnm (hpile hC).2.2.1
+        exact Hwl (hS _) (hpile hS).1 (hcapt hS).1 hnm (hpile hS).2.2.1
       -- (#90 r42) the piled lease's `.promote` entry, appended after its first (`lessorTimeMuQ_repromote`)
       ihave #Hwk : lessorWp (GF := GF) γl a.2 εn $$ []
       · iapply HWp; ipureintro; simp [hM]

@@ -525,6 +525,19 @@ theorem promote_ext_piled_ge {dl D : Int} (hdl : dl = maxI64 ∨ -(2 ^ 60) ≤ d
   have hmn : minI64 = -9223372036854775808 := rfl
   rcases h1 with ⟨h, -⟩ | ⟨h, -, -⟩ | ⟨h, h'⟩ <;> rw [h] <;> omega
 
+/-- (#90 Session 62, `extend ≥ 0`) **A refresh by a non-negative extension sets the deadline at least the TTL past its
+reading**: `addDurationSat(D, ttlDuration(t)) ≥ t·10⁹` for `0 ≤ D` and `t` in fix12's cap (saturated, it is
+`maxI64`, past the cap's `946080000·10⁹`). `Promote`'s first loop (`refresh(extend)`, `D` its `extend`). -/
+theorem promote_ext_ge {D t : Int} (hD0 : 0 ≤ D) (ht0 : 0 ≤ t) (ht : t ≤ 946080000) :
+    t * 1000000000 ≤ addDurationSatZ D (ttlDurationZ t) := by
+  have hT : ttlDurationZ t = t * 1000000000 := by
+    simp only [ttlDurationZ, clampI64, maxI64, minI64]; omega
+  rw [hT]
+  have h1 := addDurationSatZ_cases D (t * 1000000000)
+  have hmx : maxI64 = 9223372036854775807 := rfl
+  have hmn : minI64 = -9223372036854775808 := rfl
+  rcases h1 with ⟨h, -⟩ | ⟨h, -, -⟩ | ⟨h, h'⟩ <;> rw [h] <;> omega
+
 /-- (#90 r41) **`floorOk` of a `.promote` entry at a larger monotonic value** (`reachBound` grows with it): a piled
 refresh without a monotonic reading records its entry at a value raised past `2^62` (the tie's unreachable form), whose
 floor follows from the unraised one's. -/

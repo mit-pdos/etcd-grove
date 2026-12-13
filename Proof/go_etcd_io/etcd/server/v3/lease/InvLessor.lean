@@ -1370,13 +1370,17 @@ def xS3 : Prop :=
 time (#90 pg89, ledger pg85 G1) and (#90 pg91, ledger pg90 U1) under S3 its deadline `Grant`'s `hnw` (its reading's
 monotonic value plus its TTL at most `m`), and (#90 pg95, ledger pg93 (c′)) a snapshot of the reader history where `id`
 is live (the grant's, made before the entry), a promote entry `Wp γl id ε` and (#90 pg104, ledger pg103 T-pg103a) the same
-witness (`Promote`'s last snapshot, whose map has `id`). -/
+witness (`Promote`'s last snapshot, whose map has `id`). (#90 Session 62, `extend ≥ 0`) Under S3 every entry's deadline
+is past a reading `b` of the boot by its TTL (`xPayload_ext`): a first-loop promote entry's its anchor (`extend` is
+not negative), a piled one's the first loop's (the pile-up `delay` may be negative, but the piled deadline is at least
+the first one, `promoteLoop_piled_ge_first`), a renew entry's the refresh's (`keepAnchor` may keep an older anchor). -/
 def xPayload (γl : GName) (id : w64) (x : XEntry) : IProp GF :=
   match x.kind with
   | .grant => iprop((∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat) ∧ (xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m)⌝ ∗
       lessorWg γl id x.ep τ0) ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝)
-  | .promote => iprop(lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝)
-  | .renew => iprop(True)
+  | .promote => iprop(lessorWp γl id x.ep ∗ (∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) ∗
+      ∃ b : w64 × Nat, xAnchor b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝)
+  | .renew => iprop(∃ b : w64 × Nat, xAnchor b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝)
 
 instance xPayload_persistent (γl : GName) (id : w64) (x : XEntry) :
     Persistent (xPayload (GF := GF) γl id x) := by

@@ -42117,6 +42117,29 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `Grant`/`Renew` (`refresh(0)`) and `Promote` (`refresh(extend)`, `0 ≤ extend` from `lessorCfg`'s `D` and the
      pile-up delay after fix10) from `Lease.refresh.spec`'s monotonic post; with checkpointing off `remainingTTL` is
      `0`, so `refresh` adds `ttl` (needs a lessor fact `remainingTTL = 0` of every live lease, not yet stated).
+- **Session 62 (2026-12-13): `extend ≥ 0`, Session 61's item 5 (#90, packet §4's last bullet; branch
+  `lease-timing-ext/2026-12-14`). Decided: in the payload, with an anchor of its own, under S3.**
+  1. **Not `entryOk`.** `entryOk` is a pure fact of `LessorTime.lean`, below `xS3` (`InvLessor.lean`), and the
+     bound holds only under S3 (without it `refresh` may saturate, or give no monotonic reading: the entry's `m` is
+     then the tie's unreachable `≥ 2^62`, not past `a.mono + t·10⁹`). And a `.renew` entry's anchor is `keepAnchor
+     y.a a m`: when it keeps `y.a` (the last entry's), nothing relates `m` to `y.a` with the lease's TTL (the new
+     deadline is the new reading's `a.mono + t·10⁹` or later, `hnw`; `y.a` may be later than `a` in monotonic time
+     as far as the invariant knows: no real-time order of the two readings is kept). So the fact goes to the
+     payload (`xPayload`, which is where `Grant`'s `hnw` already is: `xS3 → sint.Z x.a.1 + x.t·10⁹ ≤ x.m`).
+  2. **The form.** `.promote` arm gains `⌜xS3 → sint.Z x.a.1 + x.t * 10^9 ≤ x.m⌝` (the refresh's reading is the
+     anchor); `.renew` arm (`True` until now) becomes `∃ b, xAnchor b ∗ ⌜xS3 → sint.Z b.1 + x.t * 10^9 ≤ x.m⌝` (`b`
+     the refresh's reading `a`, `hnw`, whichever anchor `keepAnchor` picked). `Remaining`'s caller reads
+     `lease.xhistLb_ext`: an entry of the history has some reading `b` of the boot (`xAnchor b`, so its
+     `realTimeLb`) with `xS3 → b.mono + x.t·10⁹ ≤ x.m`, after a step. `Remaining_pos` needs no more of the anchor
+     than a reading of the boot whose real time is past the run's start.
+  3. **The makers.** `Grant`: unchanged (`hnw`). `Renew`: `lessorTimeMuT_renew` and `lessorTimeMuT_renewKeepMint`
+     take `hnw` (`lessor__Renew` has it: `renewNoWrap`). `Promote`'s two loops (`lessorTimeMuQ_promote`,
+     `lessorTimeMuQ_repromote`) take `hext : xS3 → sint.Z a.1 + x.t·10⁹ ≤ x.m`, from `Lease.refresh.spec`'s
+     unsaturated monotonic post (`Hs3a`) with `0 ≤ extend` (`Hd0`) and the pile-up `0 ≤ delay`. The refresh adds
+     `ttl`, not a checkpointed remainder: `leaseMeta` already holds `remainingTTL ↦ 0` (`InvLessor.lean`, the
+     lessor's lease cells: `Grant` writes `0`, `Checkpoint` only `0`), which `Promote` reads (`HRm`). No new
+     lessor fact is needed for it.
+  4. No statement, axiom or trusted text changes: `xPayload` is a defs-tier definition of the lessor's invariant.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
