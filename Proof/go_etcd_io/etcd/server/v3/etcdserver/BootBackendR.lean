@@ -8,6 +8,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaRT0
 
 @[expose] public section
 
@@ -52,6 +53,8 @@ def bootBackendRowsR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk :
     -- (bootstrap restart S5, 2026-12-03, seventh session) the persistent part of the meta reads at the backend's
     -- names, for the restart's `bootstrapWALFromSnapshot` (its reads at the pure view, `bootMetaAt_gate`)
     "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
+    -- (I-CU; W68 lead 3, ledger 2026-12-13) the RT0 observation of the opened backend (`bootstrapBackend.metaRT0.law`)
+    "#HbootRT0" ∷ bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗
     "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
       -- (I-R; D67 lead 10) the names' meta-read mode, `consInv_alloc`'s
       γA.rd = rd⌝ ∗

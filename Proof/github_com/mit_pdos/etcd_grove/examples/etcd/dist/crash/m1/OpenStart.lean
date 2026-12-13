@@ -110,7 +110,7 @@ row): at the callback's actual `γB`, the pending pin is set to `(γB.hkd, γb)`
 `fun _ => Ir γB ∗ gatePin δ γB γb`, which is `openStartIr Ir δ γb γB` at that `γB`; so no pin is claimed at any other
 name. -/
 theorem openStart_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (D : Data) (W : IProp GF)
-    (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (Lk : TLink GF)
+    (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (hrs : π0.rs = γA.ci.rs) (Lk : TLink GF)
     (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) (δ γb : GName) :
     ⊢ □ (∀ (π : ApplyPhys) (γB : BNames) (P : BParams) (D : Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
@@ -133,7 +133,7 @@ theorem openStart_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys)
   ispecialize HIr $$ %γB
   ihave HIr' : iprop(∀ _γ : BNames, Ir γB ∗ gatePin δ γB γb) $$ [HIr]
   · iintro %_; iframe HIr Hpin
-  imod (snap_create (Rw := TRow.triv) cl γA π0 P D W hm hr hP (Lk := Lk)
+  imod (snap_create (Rw := TRow.triv) cl γA π0 P D W hm hr hP hrs (Lk := Lk)
     (Ir := fun _ => iprop(Ir γB ∗ gatePin δ γB γb)) (Q := Q))
     $$ HmS Hpr Hinv Hpd Hmt Hck HW HIr' HQ HL %γB Hin with ⟨HW, HPk, HK, Hhl⟩
   imodintro

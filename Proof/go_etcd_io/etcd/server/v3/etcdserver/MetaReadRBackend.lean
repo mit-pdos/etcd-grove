@@ -62,18 +62,19 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
+    (γB : BNames) (P : BParams) (hci : ciKeys P) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
     (D : backend.Data) (Frame : IProp GF)
-    (hv : vOf d.P rv mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes =
+    (hv : vOf P rv mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes =
       dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      isBackend γB P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       metaRangeSpecR
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
         (fun x => iprop(⌜x = metaRaftTermOf D⌝))
-        iprop(mvcc.rtTok d.γB d.P b rtx rv qo ∗ Frame) := by
+        iprop(mvcc.rtTok γB P b rtx rv qo ∗ Frame) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
   unfold metaRangeSpecR
   iintro %bk %key %Φ #HM #Hkey ⟨Ht, HFr⟩ HΦ
@@ -83,18 +84,18 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   iapply wp_fupd
-  wp_apply (mvcc.rtUR_held hUR d.γB d.P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil
+  wp_apply (mvcc.rtUR_held hUR γB P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil
       go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes [] DFrac.discard DFrac.discard (W64 0) (by simp)
-      (Or.inl (by simp [rangeLimit])) hci.1)
+      (Or.inl (by simp [rangeLimit])) hci.1 Pr)
       $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
-  icases rtHeld_wf d.γB d.P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  icases rtHeld_wf γB P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
   irevert Hout
-  rw [rtRange_single d.P rv mvcc.metaBI go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes (W64 0) hci.1 HrW]
-  cases hvo : vOf d.P rv mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes with
+  rw [rtRange_single P rv mvcc.metaBI go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes (W64 0) hci.1 HrW]
+  cases hvo : vOf P rv mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes with
   | none =>
     dsimp only
     iintro Hout
-    imod kvsOutRd_nil _ d.γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
+    imod kvsOutRd_nil _ γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
     imodintro
     have hmr : metaRaftTermOf D = none := by
       unfold metaRaftTermOf; rw [← hv, hvo]
@@ -106,7 +107,7 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
   | some v =>
     dsimp only
     iintro Hout
-    imod kvsOutRd_single _ d.γB.db rtx ks vs go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes v $$ Hout
+    imod kvsOutRd_single _ γB.db rtx ks vs go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes v $$ Hout
       with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
     imodintro
     by_cases h16 : v.length = 16
@@ -128,7 +129,7 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
         iintro !> ⟨Ht, HFr⟩
         iunfold mvcc.rtTok at Ht
         icases Ht with ⟨Hh, Ho⟩
-        icases rtHeld_read d.γB d.P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+        icases rtHeld_read γB P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
         iexists dq
         rw [hv_eq]
         iframe Hs
@@ -149,7 +150,7 @@ theorem rt_metaRangeR (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := h
         iintro !> ⟨Ht, HFr⟩
         iunfold mvcc.rtTok at Ht
         icases Ht with ⟨Hh, Ho⟩
-        icases rtHeld_read d.γB d.P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+        icases rtHeld_read γB P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
         iexists dq, v
         isplitr; · ipureintro; exact h16
         iframe Hs

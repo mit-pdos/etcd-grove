@@ -76,7 +76,7 @@ theorem bootView_agree (γ : ApplyNames) (γB : BNames) (P : BParams) (hhkc : γ
     R ∗ bootView γ m ⊢ R ∗ bootView γ m ∗ ⌜hkMetaIs (hkData P D) m⌝ := by
   iintro ⟨HR, Hv⟩
   iunfold bootView at Hv
-  icases Hv with ⟨Hv, %d, Hd, %Hm⟩
+  icases Hv with ⟨Hv, %d, Hd, %Hm, #Hrr⟩
   ihave Hd : hkcOwn γB d $$ [Hd]
   · iunfold hkcOwn; rw [← hhkc]; iexact Hd
   icases (hR d) $$ [$HR $Hd] with ⟨HR, Hd, %Heq⟩
@@ -87,7 +87,7 @@ theorem bootView_agree (γ : ApplyNames) (γB : BNames) (P : BParams) (hhkc : γ
     iexists d
     iunfold hkcOwn at Hd
     rw [hhkc]
-    iframe Hd
+    iframe Hd Hrr
     ipureintro; exact Hm
   ipureintro; exact Heq ▸ Hm
 
@@ -226,7 +226,7 @@ theorem rtBL_metaView (hURB : backend.readTx.UnsafeRange.specBL (GF := GF) (hG :
   imod HAU with ⟨%m, Hv, Hcl⟩
   -- the loan: `rtHeldBL_hkc` gives the agreement and `hkRdV`
   iunfold bootView at Hv
-  icases Hv with ⟨Hv, %d, Hd, %Hm⟩
+  icases Hv with ⟨Hv, %d, Hd, %Hm, #Hrr⟩
   ihave Hd : hkcOwn γB d $$ [Hd]
   · iunfold hkcOwn; rw [← hhkc]; iexact Hd
   icases rtHeldBL_hkc γB P b rtx rv d $$ [$Hh $Hd] with ⟨Hh, Hd, %Hag⟩
@@ -239,7 +239,7 @@ theorem rtBL_metaView (hURB : backend.readTx.UnsafeRange.specBL (GF := GF) (hG :
     iexists (hkData P rv.1)
     iunfold hkcOwn at Hd
     rw [hhkc]
-    iframe Hd
+    iframe Hd Hrr
     ipureintro; exact Hm
   imod Hcl $$ Hv with HΨ
   irevert Hout

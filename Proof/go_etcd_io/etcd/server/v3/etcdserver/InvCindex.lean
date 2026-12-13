@@ -59,6 +59,7 @@ of the term each spend a token (`PTi`, `PTt`): the real backend's pre-commit hoo
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
+public import Perennial.Ghost.DGhostVar
 
 @[expose] public section
 
@@ -125,6 +126,10 @@ structure CINames where
   pk : GName
   /-- (keepfix (c)) `ghostVar w64`: the raft term (half in `ciPairInv`, half the apply thread's `ciRaftTerm`) -/
   rt : GName
+  /-- (I-CU; W68, ledger 2026-12-13) `dghostVar Bool`: the raft term's history, a one-shot cell: `false`, owned whole
+  by the apply thread's `ciRaftTerm`, while the raft term has been 0 since the CI's creation; `true`, discarded, once
+  it has been non-zero (`rsA`, `rsP`) -/
+  rs : GName
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -138,8 +143,66 @@ def ciIdx (γ : CINames) (k : w64) : IProp GF := ghostVar γ.idx (1 : Qp).half k
 instance ciIdx_timeless (γ : CINames) (k : w64) : Timeless (ciIdx (GF := GF) γ k) := by
   unfold ciIdx; infer_instance
 
-/-- (keepfix (c)) The apply thread's view of the raft term field. -/
-def ciRaftTerm (γ : CINames) (rt : w64) : IProp GF := ghostVar γ.rt (1 : Qp).half rt
+/-- (I-CU; W68) **The cell shot**: the CI's raft term has been non-zero (persistent). -/
+def rsSet (g : GName) : IProp GF := dghostVar g DFrac.discard true
+
+instance rsSet_persistent (g : GName) : Persistent (rsSet (GF := GF) g) := by unfold rsSet; infer_instance
+instance rsSet_timeless (g : GName) : Timeless (rsSet (GF := GF) g) := by unfold rsSet; infer_instance
+
+/-- (I-CU; W68) **The cell pending**: the CI's raft term has been 0 since its creation (exclusive). -/
+def rsPend (g : GName) : IProp GF := dghostVar g (DFrac.own 1) false
+
+instance rsPend_timeless (g : GName) : Timeless (rsPend (GF := GF) g) := by unfold rsPend; infer_instance
+
+/-- (I-CU; W68) The apply thread's part of the cell at the raft term `rt`: pending at 0, shot otherwise. -/
+def rsA (g : GName) (rt : w64) : IProp GF := iprop((⌜rt = W64 0⌝ ∗ rsPend g) ∨ (⌜rt ≠ W64 0⌝ ∗ rsSet g))
+
+instance rsA_timeless (g : GName) (rt : w64) : Timeless (rsA (GF := GF) g rt) := by unfold rsA; infer_instance
+
+/-- (I-CU; W68) The pair mutex's part of the cell at the raft term `rt`: 0, or the cell shot (persistent). -/
+def rsP (g : GName) (rt : w64) : IProp GF := iprop(⌜rt = W64 0⌝ ∨ rsSet g)
+
+instance rsP_persistent (g : GName) (rt : w64) : Persistent (rsP (GF := GF) g rt) := by unfold rsP; infer_instance
+instance rsP_timeless (g : GName) (rt : w64) : Timeless (rsP (GF := GF) g rt) := by unfold rsP; infer_instance
+
+/-- (I-CU; W68) The pending cell refutes the shot. -/
+theorem rs_pend_set (g : GName) : rsPend (GF := GF) g ∗ rsSet g ⊢ False := by
+  unfold rsPend rsSet
+  iintro ⟨H1, H2⟩
+  icases dghostVar_agree g false _ true _ $$ H1 H2 with %H
+  exact absurd H (by decide)
+
+/-- (I-CU; W68) **The raft term raised** (`SetRaftTerm`, `rtMax`): the apply thread's part moves to the raised term,
+shooting the cell when the term first becomes non-zero; the pair mutex gets its part at the raised term. -/
+theorem rs_raise (g : GName) (rt r : w64) (E : CoPset) :
+    ⊢ rsA (GF := GF) g rt ={E}=∗ rsA g (rtMax rt r) ∗ rsP g (rtMax rt r) := by
+  unfold rsA rsP
+  iintro (⟨%h0, Hp⟩ | ⟨%h0, #Hs⟩)
+  · by_cases hm : rtMax rt r = W64 0
+    · imodintro
+      isplitl [Hp]
+      · ileft; iframe Hp; ipureintro; exact hm
+      · ileft; ipureintro; exact hm
+    · iunfold rsPend at Hp
+      imod dghostVar_update true g false $$ Hp with Hp
+      imod dghostVar_persist g 1 true $$ Hp with #Hs
+      imodintro
+      isplitr
+      · iright; isplitr; · ipureintro; exact hm
+        iunfold rsSet; iexact Hs
+      · iright; iunfold rsSet; iexact Hs
+  · have hm : rtMax rt r ≠ W64 0 := by
+      have h : rt ≠ W64 0 ∨ r ≠ W64 0 := Or.inl h0
+      unfold rtMax
+      split <;> rename_i hl <;> intro h0 <;> subst h0 <;> rcases h with h | h <;>
+        first | exact h rfl | (apply h; word) | (exfalso; word)
+    imodintro
+    isplitr
+    · iright; iframe Hs; ipureintro; exact hm
+    · iright; iexact Hs
+
+/-- (keepfix (c)) The apply thread's view of the raft term field; (I-CU; W68) with its part of the history cell. -/
+def ciRaftTerm (γ : CINames) (rt : w64) : IProp GF := iprop(ghostVar γ.rt (1 : Qp).half rt ∗ rsA γ.rs rt)
 
 instance ciRaftTerm_timeless (γ : CINames) (rt : w64) : Timeless (ciRaftTerm (GF := GF) γ rt) := by
   unfold ciRaftTerm; infer_instance
@@ -159,10 +222,13 @@ def ciInv (ci : Loc) (γ : CINames) : IProp GF :=
 
 /-- (keepfix-d) **The pair mutex's invariant**: the term field, the other half of the index's
 second mirror, and the client's pair predicate `P` of the stored pair when its index is not 0.
-(keepfix (c)) Also the raft term field with its mirror's other half; the predicate is of the triple. -/
+(keepfix (c)) Also the raft term field with its mirror's other half; the predicate is of the triple. (I-CU; W68) And
+the history cell's part at the raft term (`rsP`). -/
 def ciPairInv (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) : IProp GF :=
   iprop(∃ k t rt : w64, ghostVar γ.pk (1 : Qp).half k ∗ ciTermAddr ci ↦ t ∗
-    ciRaftTermAddr ci ↦ rt ∗ ghostVar γ.rt (1 : Qp).half rt ∗ (⌜k = W64 0⌝ ∨ □ P k t rt))
+    ciRaftTermAddr ci ↦ rt ∗ ghostVar γ.rt (1 : Qp).half rt ∗ (⌜k = W64 0⌝ ∨ □ P k t rt) ∗
+    -- (I-CU; W68) the history cell at the raft term
+    rsP γ.rs rt)
 
 /-- The mutex's half of the backend field. -/
 def ciLockInv (ci : Loc) : IProp GF :=

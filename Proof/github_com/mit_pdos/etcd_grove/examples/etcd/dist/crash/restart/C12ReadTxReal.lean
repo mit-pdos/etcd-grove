@@ -10,9 +10,10 @@ and ZERO TCB row moves:
 * `realBRAt`: holds the linear borrowed resources (`metaSlot d.γB d.P d.be`, `rbOwnIn memberBkts`,
   `rbClaimToks memberBkts`, `applyThread γA ⟨k, γA.m0.1, 0, false⟩`, `ciRaftTerm γA.ci 0`) plus
   persistent `consInv`, `isBackend`, and pure data/decode facts.
-* `realMRAt`: persistent `bootMetaAtRT0 γA d.γB d.P d.be be` (pre-`SetRaftTerm` observation).
+* `realMRAt`: persistent `bootMetaAtRT0 γA d.γB d.P d.be be` (pre-`SetRaftTerm` observation, locked reads at a
+  window state, W68 lead 3).
 * `mrReadTx_realAt`: proves `Robust.mrReadTx.law (realBRAt ...) (realMRAt ...)` using
-  `bootMetaAtRT0_gate` + `metaReadTxR_frame` + `metaReadTxR_equiv_RT`, returning every linear
+  `bootMetaAtRT0` + `metaReadTxR_frame` + `metaReadTxR_equiv_RT`, returning every linear
   resource intact in `BR` on `RUnlock`.
 * `bcsBuild_realAt`: proves `Robust.bcsBuild.law (realBRAt ...)` directly from
   `MetaReadRBackend.buildConfStateFromV3store_slot` (single reader slot, returning `BR` intact).
@@ -114,7 +115,7 @@ private theorem m0_eq_of_metaIs {D : backend.Data} {m0 : MetaCI}
     rw [List.take_of_length_le (by simp [u64Be_length]), beToU64_u64Be]
 
 /-- **W68 Part 1: `Robust.mrReadTx.law` proved over `realBRAt` and `realMRAt`** (I-B, I-CU, W68):
-uses `bootMetaAtRT0_gate` (pre-`SetRaftTerm` observation, keeping `Model2.okKey` untouched for `hkSC`)
+uses `bootMetaAtRT0` at the window state (pre-`SetRaftTerm` observation, keeping `Model2.okKey` untouched for `hkSC`)
 and frames the extra linear reader resources (`rbOwnIn`, `rbClaimToks`) into `metaReadTxR` so
 `RT = realBRAt` directly and every linear resource is returned intact on `RUnlock`. -/
 theorem mrReadTx_realAt (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (k : w64) (Lk : TLink GF) :
@@ -140,14 +141,16 @@ theorem mrReadTx_realAt (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (
     have hwin : bootWinSt γA ⟨k, γA.m0.1, W64 0, false⟩ := ⟨rfl, Hk.symm⟩
     have hm0eq : γA.m0 = (Skel.metaIdx D, metaTermOf D) := m0_eq_of_metaIs Hbd.1 Hm0i
     iunfold realMRAt at HMR
-    ihave #Hmb := bootMetaAtRT0_gate γA d.γB d.P d.be (GoInterface.ok bi) ⟨k, γA.m0.1, W64 0, false⟩ hwin (Lk := Lk)
-      $$ Hcons HMR
-    iunfold isMetaBackendR at Hmb
+    ihave #HMR' := HMR
+    iunfold bootMetaAtRT0 at HMR'
+    icases HMR' with ⟨%Hb0, #HMa⟩
+    ihave #Hmb := HMa $$ %(⟨k, γA.m0.1, W64 0, false⟩ : ApplyState) %hwin
+    iunfold isMetaBackendRL at Hmb
     icases Hmb with ⟨%bi', %Hbi', #HR⟩
-    have hbieq : bi' = bi := by
-      cases Hbi'; rfl
-    subst bi'
-    wp_apply HR as %rt ⟨#Htx, -⟩
+    obtain rfl : bi = bi' := by
+      have h := Hb0.trans Hbi'
+      injection h
+    wp_apply HR as %rt #Htx
     -- Frame `rbOwnIn ∗ rbClaimToks` onto `metaReadTxR` and equivalence `RT` to `realBRAt`!
     ihave #HtxF := metaReadTxR_frame rt (⊤ \ ↑applyN) (pureMeta γA.m0)
       iprop(iprop(metaSlot d.γB d.P d.be ∗ ciRaftTerm γA.ci (W64 0)) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
@@ -286,7 +289,7 @@ theorem borrowBR_realAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     · iframe HRBm HRBo
     isplitl [Hat Happ Hown Hrt HmetaB Hlate Hpath]
     · iunfold bootBackendRowsRX
-      iframe Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+      iframe Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HbootRT0 HmetaSnap HhkAt Hbfile
       isplitr; · ipureintro; exact Hci
       isplitl [Hat]
       · iexists k; iframe Hat Hsup; ipureintro; exact hk
