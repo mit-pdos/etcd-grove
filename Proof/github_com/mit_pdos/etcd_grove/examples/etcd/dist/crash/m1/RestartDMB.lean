@@ -56,17 +56,17 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- (I-B, I-L) **Code's side of the born store running a backend at the inode `i`** (`RestartDM.Qd`, `Tk`'s rows):
 the store's names `g` carried by `γf`, its invariant, code's half of the view at `run` (at some ceiling `u`, ledger
-"P2": code's bound on it is the server ticket's, step D) and the running backend's pin at
-the inode `i` (`g.γK`, `runHB`'s registry), and (ledger "rmOpt's store side", data-r5 lead 7) a persistent copy of the
-pinned backend's handles (`runHB`: its commit invariant, whose sync output is the cap's receipt), read without the
-registry. -/
+"P2": code's bound on it is the server ticket's, step D) at the running backend's pin `r` at the inode `i` (ledger
+"the running backend's pin in the view", data-r5 lead 8: the arm's registry entry is at the same `r`), and (ledger
+"rmOpt's store side", data-r5 lead 7) a persistent copy of the pinned backend's handles (`runHB`: its commit
+invariant, whose sync output is the cap's receipt), read without the registry. -/
 def bornRunCode (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (i : Ino) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (g : DataGB) (x : GName × Ino × Option Nat × GName) (u : Nat),
-    ⌜gnAtB g γf ∧ x.2.1 = i⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.run u) ∗ Robust.dataPinK g.γK x ∗ runHB c L γf g.γb x)
+  iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
+    ⌜gnAtB g γf ∧ r.2.1 = i⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.run u r) ∗ runHB c L γf g.γb r)
 
 /-- (I-B, I-S, I-L) **The born store's restart mode** at the generation `L` (see the module docstring). -/
 def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
