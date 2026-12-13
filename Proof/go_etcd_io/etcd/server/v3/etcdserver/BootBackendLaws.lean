@@ -91,11 +91,14 @@ backend's committed keys (`ReadTx`) and the batch transaction's buffered ones (t
 `π.m0`. Not provable from the backend's proved model, which says nothing of what `ReadTx` reads of the
 hook's keys (`CindexBackend.lean`), nor from the protocol's invariant, which keeps only bounds of the
 stored index, not this history. (T3-open lead 4, 2026-12-13) At every batch-lock resource `Pr` of the
-opened backend's `isBackend`: the argument never reads it. -/
+opened backend's `isBackend`: the argument never reads it. (D67 lead 6, ledger 2eac123972d) At names whose committed
+hook keys' name is the backend's (`π.hkc = γB.hkc`, `rfl` at every open at `futPhys`): the boot view's loan of the
+protocol's half is the client's half of the opened backend's (`MetaViewBackend.lean`). -/
 abbrev bootstrapBackend.metaSnap.law : Prop :=
   ∀ (cl : Cluster) (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF), inv applyN (consInv (GF := GF) γA Rw Lk) ⊢
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧
+          π.hkc = γB.hkc⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc)
@@ -112,7 +115,8 @@ theorem bootstrapBackend.metaSnap.rows (hMS : bootstrapBackend.metaSnap.law (GF 
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     inv applyN (consInv (GF := GF) γA TRow.triv Lk) ⊢
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧
+          π.hkc = γB.hkc⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),

@@ -323,7 +323,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- are `π.m0`, from its fresh keys and payment rights (until then of any backend at any names
            -- with `π.m0` the snapshot's, false); (keepfix (c), S2) `srvMetaSnap`'s text, at `metaTMR`
            □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-             ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+             ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
              backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
              backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
              ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
@@ -571,7 +571,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- are `π.m0`, from its fresh keys and payment rights (until then of any backend at any names
            -- with `π.m0` the snapshot's, false); (keepfix (c), S2) `srvMetaSnap`'s text, at `metaTMR`
            □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-             ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+             ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
              backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
              backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
              ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
