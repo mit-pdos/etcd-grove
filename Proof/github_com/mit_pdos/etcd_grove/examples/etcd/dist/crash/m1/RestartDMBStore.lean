@@ -5,9 +5,10 @@ over the store's interface"): the fields of `SrvStore` (`etcdserver/SrvStore.lea
 (`restartDMB`) at the generation `L` and the names `γd γf`: its directories `c.dd`/`c.γsd`, the meta index reader, the
 removal facts `rmTB γf (WLb L γf)` and receipt `WLb L γf` (`restartDMB.Rm`/`Cb`), the ticket `bornRunCode … γB i`
 (`restartDMB.Tk`). The image certificate `imgS` (at the member, the server's `srvImageM` at the read names), the ticket
-in flight `Tkn`, the client's payload `KB` and the commit obligation `icLaw` are parameters: step C of the live install
+in flight `Tkn` (with the client's payload at the image) and the commit obligation `icLaw` are parameters: step C of the live install
 defines them with the born store's take, rename, open and durable laws (`SrvStore.take.law`, `SrvStore.install.law`);
-the commit obligation is `srvLentICB.law` at the store's `(c, γf, γb, r)` (codex-1's T3-open alignment). Defs tier. -/
+the commit obligation `srvLentICB.law` at the store's `(c, γf, γb, r)` is carried by `Tkn`, and `icLaw` is the
+cluster's equation (data-r5 lead 13, ledger 2026-12-13). Defs tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDMB
@@ -37,7 +38,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 def bornSrvStore (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γd γf : GName) (imgS : w64 → Data → IProp GF)
-    (Tkn : Ino → Ino → w64 → Data → IProp GF) (KB : Data → Data → IProp GF) (icLaw : Cluster → Prop) :
+    (Tkn : Ino → Ino → w64 → Data → IProp GF) (icLaw : Cluster → Prop) :
     SrvStore GF where
   dd := c.dd
   γsd := c.γsd
@@ -46,7 +47,6 @@ def bornSrvStore (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   Rm := rmTB γf (WLb L γf)
   Tk γB i _ _ := bornRunCode c img eqD L γd γf (WLb L γf) γB i
   Tkn := Tkn
-  KB := KB
   Cb := WLb L γf
   icLaw := icLaw
 
@@ -54,10 +54,10 @@ def bornSrvStore (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
 theorem bornSrvStore_idx (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γd γf : GName) (imgS : w64 → Data → IProp GF)
-    (Tkn : Ino → Ino → w64 → Data → IProp GF) (KB : Data → Data → IProp GF) (icLaw : Cluster → Prop)
+    (Tkn : Ino → Ino → w64 → Data → IProp GF) (icLaw : Cluster → Prop)
     (D' : Data) (m : MetaCI)
     (h : metaIs D' m) :
-    (bornSrvStore c img eqD WLb L γd γf imgS Tkn KB icLaw).idx D' = uint.nat m.1 := by
+    (bornSrvStore c img eqD WLb L γd γf imgS Tkn icLaw).idx D' = uint.nat m.1 := by
   show uint.nat (bkImage.metaIdxOf D') = uint.nat m.1
   rw [bkImage.metaIdxOf_encMeta h.1]
 

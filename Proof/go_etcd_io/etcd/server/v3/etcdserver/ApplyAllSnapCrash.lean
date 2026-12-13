@@ -11,12 +11,11 @@ the client's payload at the image `S.cl.KBc D D` from the ticket's OPEN row (`sr
 `applySnapshot.specSnapM (some L)` in place of the plain arm, its post `srvSnapAppliedCrash` rebuilt into
 `srvSnapOwnL (some L)` (the ticket back at the new backend's inode and directory, `srvSnapROL_succ`).
 
-Ported to `lean` on 2026-12-12 (Member/Start lead 4, coordinator's ruling: the narrow port, from branch
-`d4-hsc-aasnap/2026-12-11` at `1a29868da0b`; the generator rerun on `lean`'s `ApplyAllSnap.lean`, which now takes `k0`).
-The member premise `hLA` stays inline (a `Prop` on `L`; no new lent mode, loan or `SrvLent` field). **Open obligation:**
-`hLA`'s second half, `srvLentIC.law S γr.raft.raft.cl` (`ApplyAllSnapCrashDefs.lean`), is owed by the data owner
-(kveq-data) and proved nowhere yet; the restart's member guarantee must deliver it (ledger 2026-12-12 (a), amended
-`91ecb94b7af`). The database's fsync `hnf` is `srvSnapROL`'s conjunct (#92 (H), ledger 2026-12-11, E 7615873257).
+Ported to `lean` on 2026-12-12 (Member/Start lead 4, from branch `d4-hsc-aasnap/2026-12-11` at `1a29868da0b`).
+(data-r5 lead 13, 2026-12-13, ledger "the commit obligation in the ticket") Over the store's interface: the member
+premise is `L.memOkS` (`SrvStore.lean`: a store `S` with `SrvLentAtS` and its commit obligation at the cluster), the take
+is `S`'s `take.law`, and `applySnapshot`'s crash arm takes `S.Tkn` and `S.install.law`. The database's fsync `hnf` is
+`srvSnapROL`'s conjunct (#92 (H), ledger 2026-12-11, E 7615873257).
 -/
 module
 
@@ -52,14 +51,13 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
 /-- **`applyAll.specSnapM` at a crash-mode (lent) member** (M6b-6 follow-up; see the file header): at the mode `some L`
-whose member guarantee `L.Mem` gives the member's data store `S` (`SrvLentAt`: the ticket `L.Tk` is `srvLiveTkS s S c0`,
-the removal facts the store's, the member's snapshot location the store's directory, the store's image certificate
-the server's, the client's index reader the meta index) and the client's certificate law at the apply protocol's lock
-(`srvLentIC.law`, `applySnapshot.specSnapM (some _)`'s row (a); its discharge: E's P15 2+3 redesign of the certificate,
-#92 7615595371, or d6's `kbIcLaw_srvICF`). The database's fsync (`hnf`) is the bundle's (`srvSnapROL`, #92 (H)). -/
+whose member guarantee `L.Mem` gives the member's data store `S` over its interface (`L.memOkS`: `SrvLentAtS`, the
+ticket `L.Tk` the store's beside the server's DataDir field, the removal facts and receipt the store's, the member's
+snapshot location the store's directory, the store's image certificate the server's, the client's index reader the meta
+index, the store's take and install laws; and its commit obligation at the cluster). The database's fsync (`hnf`) is the
+bundle's (`srvSnapROL`, #92 (H)). -/
 theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
-    (hLA : ∀ (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat), L.Mem s γr nid c0 →
-      ∃ S : SrvData GF, SrvLentAt L.Tk L.Rm s γr nid c0 S ∧ srvLentIC.law S γr.raft.raft.cl)
+    (hLA : L.memOkS)
     (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L))
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
@@ -94,8 +92,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
     sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   -- (M6b-6) the member's data store `S` (`SrvLentAt`) and its certificate law
-  obtain ⟨S, hLAt, hICS⟩ := hLA s γr nid γn.commit0 hMem
-  obtain ⟨hTk, hRm, hloc, hImgEq, hIM⟩ := hLAt
+  obtain ⟨S, ⟨hEq, htake, hinst⟩, hic⟩ := hLA s γr nid γn.commit0 hMem
+  obtain ⟨hTk, hRm, hCb, hloc, hImgEq, hIM⟩ := hEq
   simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
   cases hM : E.authMode with
   | any => exact absurd hM hany
@@ -134,7 +132,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   subst hsa
   -- the snapshot path's resources: the bundle, the counter, the backend's own
   icases Hso with ⟨#Hro0, Hsres⟩
-  ihave #Hro : srvSnapROL (dataRmG S.c S.g) s ci E γr $$ []
+  ihave #Hro : srvSnapROL S.Rm s ci E γr $$ []
   · rw [← hRm]; iexact Hro0
   ihave #Hro' := Hro
   iunfold srvSnapROL at Hro'
@@ -169,63 +167,36 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   -- (the bundle's rows were unfolded before the mode's case split, which rewrote `E.authMode` in them)
   ihave Hbo : backend.bOpen d.γB (srvOpenQ E.authMode) $$ [Hbo]
   · rw [hM]; iexact Hbo
-  -- the ticket is the member's (`SrvLentAt`): the data store's rows
-  ihave HTk : srvLiveTkS s S γn.commit0 i0 J ag $$ [HTk0]
+  -- (data-r5 lead 13) the ticket is the member's store's (`SrvLentAtEq`), beside the server's DataDir field at it
+  ihave HTk : iprop(S.Tk d.γB i0 J ag ∗ srvCfgFieldAddr s go!"DataDir" ↦□ S.dd) $$ [HTk0]
   · rw [← hTk]; iexact HTk0
-  iunfold srvLiveTkS at HTk
-  icases HTk with ⟨#HdS, HLk, #Hopen⟩
-  iunfold srvLiveTk at HLk
-  icases HLk with ⟨%HSp, #HSs, #HSb, #HSwb, #HSroots, HSa, HSv, ⟨%x0, HStf, %hx0⟩, #HSdinv, #HSstep, HSsync⟩
-  -- the store's data directory is the configuration's (the server's field, `srvLiveTkS`'s row)
+  icases HTk with ⟨HSTk, #HdS⟩
+  -- the store's data directory is the configuration's
   icombine Hcfdd HdS gives %HddS
-  have HddS' : S.c.dd = cfg.DataDir' := by first | exact HddS.symm | exact HddS
+  have HddS' : S.dd = cfg.DataDir' := by first | exact HddS.symm | exact HddS
   -- the member's snapshot directory is the store's
-  have hγd : γd = S.c.γd := Option.some.inj (hsl.symm.trans hloc)
+  have hγd : γd = S.γsd := Option.some.inj (hsl.symm.trans hloc)
   subst hγd
-  -- the live take's ceiling below the image: `x0 ≤ max commit0 g`, `g < i`, `commit0 < i`
-  have hx0' : x0 < uint.nat sv.Metadata'.Index' := by
-    have : uint.nat ag < uint.nat sv.Metadata'.Index' := by word
-    omega
-  ihave #HSdB : snapDirInvB (config.snapDirOf S.c.dd) S.c.γd (Robust.dataImgG S.c S.cl S.g) (dataRmG S.c S.g) $$ []
-  · rw [show Robust.dataImgG S.c S.cl S.g = S.cl.imgC from rfl]
-    iapply snapDirInvH_bare; iexact HSdinv
-  -- the image's file out of the store's directory, lent (`dataLiveTake`: the ticket in flight, the live mark, code's half
-  -- of the source's claim, the image's certificate)
+  -- the image above the applied index and raft's restart commit (the live take's premises)
+  have hag' : uint.nat ag < uint.nat sv.Metadata'.Index' := by word
+  have hc0' : γn.commit0 < uint.nat sv.Metadata'.Index' := by omega
+  -- the snapshot directory at the store's fields (`SrvLentAtEq`: the image certificate the server's)
+  ihave #Hsdinv : snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm $$ []
+  · rw [show S.img = srvImageM γr.raft.raft from funext fun j => funext fun Dj => hImgEq j Dj]; iexact Hdinv
+  -- the image's file out of the store's directory, lent (`SrvStore.take.law`: the ticket in flight, the image's
+  -- certificate, code's half of the source's claim)
   wp_auto_lc 1
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  imod Robust.dataLiveTake S.c S.cl S.g S.γt sv.Metadata'.Index' x0 hx0'
-      $$ Hlc1 HSs HSb HSwb HSdB Hsaved HStf Hnc with ⟨Hnc, %D, %js, %isrc, HStl, #HSlm, HSheld, #HimgD, -, -⟩
+  have ht := htake d.γB i0 J ag sv.Metadata'.Index' hag' hc0'
+  rw [HddS'] at ht
+  imod ht $$ Hlc1 HSTk Hsaved Hnc
+    with ⟨Hnc, %D, %js, %isrc, HLT, #HimgD, HSheld⟩
   imodintro
   iframe Hnc
-  -- the image's certificate in the mode `on` (`SrvLentAt`'s `imgC = srvImageM`)
+  -- the image's certificate in the mode `on` (`SrvLentAtEq`'s `img = srvImageM`)
   ihave #Himg : srvImageOn γr.raft.raft sv.Metadata'.Index' D $$ []
-  · rw [← srvImageM_on, ← hImgEq]; iunfold Robust.dataImgG at HimgD; iexact HimgD
-  -- the client's payload at the image (the ticket's OPEN row)
-  ihave HKD0 := Hopen $$ %sv.Metadata'.Index' %D []
-  · iunfold Robust.dataImgG at HimgD; iexact HimgD
-  imod HKD0 with HKD
-  -- `srvLiveTaken`: what `applySnapshot`'s crash arm takes
-  ihave HLT : srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D $$ [HSa HSv HStl HSheld HSsync]
-  · iunfold srvLiveTaken
-    rw [← HddS']
-    isplitr
-    · ipureintro; exact ⟨rfl, HSp.2⟩
-    iframe HSs HSb HSwb HSroots HSa HSv HSlm HimgD HSdinv HSstep HSsync
-    isplitl [HStl]
-    · iexists x0; iframe HStl; ipureintro; exact hx0'
-    iexists js, isrc; iexact HSheld
-  -- the client's certificate law at the apply protocol's lock (`srvLentIC.law`), as the one-update commit law
-  -- `applySnapshot` takes (backend-il lead 12's `kbCmtLaw`; integrator round 4: `kbCmtLaw_of_ic` with the store's
-  -- step law `kbStepI`)
-  ihave #HIC : (∀ (π : ApplyPhys) (γB : backend.BNames) (gx : GName),
-      backend.kbCmtLaw γB d.P (mvcc.api.mvccW gx)
-        (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc) $$ []
-  · iintro %π %γB %gx
-    iapply backend.kbCmtLaw_of_ic _ _ _ _ _ S.cl.IC
-    isplitr
-    · iexact HSstep
-    iapply (hICS γ π γB gx d.P)
+  · rw [← srvImageM_on, ← hImgEq]; iexact HimgD
   -- the image's facts (`snapRecv_imageOn`): its committed log `A'` extending `A`
   have hai0 : uint.Z ag = uint.Z γr.raft.ai0 + A.length := by
     rw [hraft]; have := hAL; word
@@ -318,7 +289,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp S
-      γn.commit0 i0 J hIM hnf Hif.halarm
+      i0 J hIM HddS' hCb hic hinst hnf Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
       Hif.pre (by
@@ -359,10 +330,11 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's (`srvSnapRO`'s at `E.mt`, `srvLpFix`)
   have hmtE : E.mt = ρ.kv.lt.mt := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv0; exact srvLpFix.mt h
+  clear htake hinst ht
   ihave #HlpMt' : lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt $$ []
   · rw [← hmtE]; iexact HlpMt
   wp_apply hS
-    $$ [Hrtm Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr HLT HKD Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
+    $$ [Hrtm Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr HLT HSheld Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
       Hbo HthT HwalT]
     as ⟨Hrtm, Hsapp, Hnr1, HthT, HbootField, HwalT⟩
   · iframe #; iframe
@@ -499,10 +471,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
     iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
     isplitr
     · ipureintro; exact hkb'
-    rw [hTk]
-    iunfold srvLiveTkS
-    rw [HddS']
-    iframe Hcfdd HLtk Hopen
+    rw [hTk, HddS']
+    iframe Hcfdd HLtk
   iunfold epConfState at Hcs
   icases Hcs with ⟨Hcs, #Hcsok⟩
   -- the step's end, shared by the selects' branches: the apply thread at a state `stF` of the
