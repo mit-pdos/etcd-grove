@@ -48284,3 +48284,19 @@ amended as follows; nothing of it is built yet.
 - **Open, posted with the `SrvLentAt` statement.** The server's backend `d` in `srvSnapResL` and the ticket's
   `runHB`'s `γb` are tied by nothing (`SrvLent.Tk` takes only `i J ai`); `srvKVSyncedAt_cap` needs `bModeGout d.γB gout`.
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-13 — D67 step 3b, the bottom of the server path: schema `Must*`, alarm, cluster writers, lessor `Grant`/`Checkpoint`/`persistTo`, `ApplyLeasePrimary` take the real read (branch `z4-t3-d67/2026-12-12`; T3, lead 8; RECORD, implements 4ca16693ab7/5b4bcc60623, before the edit is committed)
+
+- **Specs that lock the server's backend `d` themselves** take the contract at `BL := backend.rtHeldBL d.γB d.P d.be` and pass
+  `LockInsideApply` the arm as is (`mvcc.api.hookRun_lent`; no frame): schema's six `Must*` writers, `v3alarm.AlarmStore.Activate`/
+  `Deactivate`, `EtcdServer.ApplyLeasePrimary`; the apply package's views of them at the tie's `B`: `apply.isAlarmStore`
+  (`Activate`/`Deactivate`), `apply.lpOk` (`ApplyLeasePrimary`).
+- **The lessor** names no backend: `lease.leaseBatchTx`/`leaseBackend`/`lessorBackend` take a last `BL` (default `True`), its
+  `LockInsideApply` triple's contract at `BL`; `lessor.Grant.spec`, `lessor.Checkpoint.spec`, `Lease.persistTo.spec` quantify `BL`
+  (last binder) and take contract and backend at it. The server's instance is at `d`'s read: `lessorApplyOk` (SnapRO) and its
+  proof `lessorBackend_real`; `apply.isApplyLessor`'s `Grant`/`Checkpoint` clauses at the tie's `B`.
+- **Boundary, temporary.** The apply chain (`mPre*`/`cPre`/`csContractK`) still carries the contract at the default; the consumers
+  lend it at their call (`srvApi.csContractA_lend`, `hookRun_lend`: a default contract is one whose hook does not read, framed).
+  Each such line goes when the chain carries the read (after auth and mvcc), then the producers frame `hookSpec` (layer 4).
+- **Polarity.** The changed specs ask less of their caller (a lent arm is implied by the plain one), so each proved spec claims more,
+  and `isApplyLessor`/`isAlarmStore`/`lpOk`/`lessorApplyOk`, being sets of such triples, are stronger. No axiom or trusted text.
