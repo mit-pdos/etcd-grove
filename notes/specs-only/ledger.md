@@ -40622,3 +40622,21 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      tie's lessor `γlT` (`claimMineTie`, existential), while the mark and the pin are at `mvccLeases E.γ`: needs
      `γlT = mvccLeases E.γ` (an agreement of `lessorInv` at one `lp`, or the tie stating the name).
   3. **Full build of `0ceabff5ac`:** GREEN (`tmp/rnf6-t1/`, buildexit 0; `tcb-report.py --check`: only the known `sorry`s). Rows (`rnf6-rows.sh`, 38): no NEW, no GONE; the 11 fingerprints of Session 35 move (`EtcdServer.leaseTimeToLive`, `rangeStream`, `etcd_dist.{NewPeerHandler,RequestProgress,Serve,Watch}_dist`, `authd.Lease_{Grant,Leases,Revoke,TimeToLive}On_dist`, `authd.WatchOn_dist`), all on the **PRE** side, origin `lease.ltRevAnc` alone (its new order conjunct; `tmp/rnf6-walk.out`, `rnf6-side.out`), pre-approved (#84 7665957583). `leaseEndedK` reaches no axiom. Nothing post.
+- **Session 40 (2026-12-13): gaps (a) and (b) of Session 39 closed (untrusted, #92 7658355232).**
+  1. **(a)** `srvReadFieldsAtM` (`ReadOn.lean`) gains, as its last conjunct, `⌜srvLtFix γr E⌝ ∗ lease.ltPsiPin
+     (mvccLeases E.γ) (ltPsi γr)` (the write side's `srvFieldsAtM` conjunct 23). Its one producer, `EtcdServer.start`,
+     takes it from the built fields (`srvFieldsBuilt`'s `Flt`). New projections `isServerReadM_ltFix`,
+     `isServerReadM_ltPin`; the two full-length patterns (`isServerReadM_au`, `isServerReadM_authOn`) gain a `-`.
+  2. **(b)** The own claim's tie states the lessor's name: `claimMineTie γk s m γl0` (`∃ lp γl, ⌜γl = γl0⌝ ∗ …`), and
+     `srvLeaseClaimInv s γcl γk γl0`, `srvLeaseFacts s γk γcl lg γl0`, `srvLR s γk γcl γbe γlv lg γl0 B` carry it; at
+     a server it is `mvccLeases E.γ` (`srvLpFix`'s `LR`; `NewServer*`'s literals at `mvccLeases γm`; the read and write
+     views, `srvReadFieldsAtM`, `srvFieldsAtM`, `srvFieldsAt`, `srvReadFieldsAt`, `srvFieldsBuilt*`, `LrLend`). `leasePromote` stores
+     the tie at its own `γl` (its spec's `srvLeaseClaimInv … γl`; the apply thread's `lessorEpoch` is at
+     `mvccLeases E.γ`). The specs that only read the invariant (`loadLeaseClaim`, `leaseDemote`,
+     `LeaseClaimCurrent`) take a new last binder `γl0`; the `LeasePrimaryOps` triples a section variable `{γl0}`.
+     `leaseRenewAsPrimary` now gets `HγlT : γlT = mvccLeases E.γ` from the tie (unused yet: R (4)).
+  3. Not started: R (4)'s `oPg` premise and the not-found arm (Session 39, 2), R (5).
+  4. **Full VM build of `c712b9aef1`: GREEN** (`tmp/rnf7-t1/`, buildexit 0; the `--check`s exit 1 as in session 26, the
+     known `sorry`s). Rows (38, no NEW/GONE): against `rnf6-t1`, 4 fingerprints move (`EtcdServer.leaseTimeToLive`,
+     `rangeStream`, `etcd_dist.NewPeerHandler_dist`, `Serve_dist`: the `isServerReadM` reachers), all on the **PRE**
+     side, via `srvLtFix`, `lease.ltPsiPin`, `claimMineTie`, `srvLeaseClaimInv` (`tmp/rnf7-side.out`). Nothing post.
