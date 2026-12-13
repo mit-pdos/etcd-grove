@@ -50711,3 +50711,10 @@ store cannot meet ((5)). Change (decided, untrusted; OSB is proved over `OpenBac
 `(Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)`, `openPreR … (bm is) Pr Hk` in the
 pre, `newPostKM … Pr Hk` and `openOutM … Pr Hk` in the success post, exactly `OpenBackend.spec`'s change. Callers at
 the trivial ones take `openPreR_of_openPre`.
+
+## I-F, I-S. W06's restart prefix carries code's provenance half (Data/K1 lead 39, 2026-12-13)
+
+- Spec: `X04.restart_data_prefix`'s `M`/`S` and `restart_after_snapshot`'s `hBackend` `S` (`m1/RestartSnapshotLinked.lean`, robust-int 187bf6cf4d7).
+- Defect: at decision (A') (26c49c2f1bd) `CodeDB` holds code's half of `DataGB.γpv`; the prefix dropped it, so `restart_data_prefix` failed to build after the merge.
+- Change: `M` and `S` gain `∗ ∃ p, ghostVar g.γpv ½ p` (the same framing as codex-1's local ledger entry 0982b4329ec, #92 7670825673). This is an untrusted intermediate that is stronger for the backend producer, with no new allocation.
+- Decision: done (a99550d6976).
