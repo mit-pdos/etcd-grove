@@ -500,6 +500,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
     :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         R.CodeW hG.goose_localGS γw γf ∗ R.CodeD hG.goose_localGS γd γf ∗ W.sdAt γw γd γf ∗
+        memberReceipt R hG.goose_localGS γw γd ∗
         threadTok ∗ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -528,13 +529,15 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
             ⌜i = metaIdx D⌝ ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗ DM.Qd γd γf γB i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec)) }} := by
   have Hk0 : ρo.rd.kv.c0 = W64 0 := hPin.1
   haveI : Persistent (W.sdAt γw γd γf) := W.sdAt_persistent γw γd γf
-  wp_start as ⟨Hcw, Hcd, #Hsd0, Htok, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, #Htp, HLB, #HIr, #Hsrl, #Hkv⟩
+  haveI : Persistent (memberReceipt R hG.goose_localGS γw γd) := by
+    unfold memberReceipt memberInvU snapAvailR; infer_instance
+  wp_start as ⟨Hcw, Hcd, #Hsd0, #Hrcpt, Htok, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, #Htp, HLB, #HIr, #Hsrl, #Hkv⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iassumption
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
   have Hwne : cfg.DedicatedWALDir' ≠ [] := by
     rw [Hwd]; unfold srvWalDirOf; simp
-  wp_auto_lc 6
+  wp_auto_lc 7
   ipersist cfg
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
@@ -684,7 +687,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
   ihave Hlc34 := (lc_split (n := 1) (m := 1)).2 $$ [$Hlc3 $Hlc4]
   ihave Hlc56 := (lc_split (n := 1) (m := 1)).2 $$ [$Hlc5 $Hlc6]
   ihave Hlc14 := (lc_split (n := 2) (m := 2)).2 $$ [$Hlc12 $Hlc34]
-  ihave HlcBoot := (lc_split (n := 4) (m := 2)).2 $$ [$Hlc14 $Hlc56]
+  ihave Hlc16 := (lc_split (n := 4) (m := 2)).2 $$ [$Hlc14 $Hlc56]
+  ihave HlcBoot := (lc_split (n := 6) (m := 1)).2 $$ [$Hlc16 $Hlc7]
   wp_apply (hBoot ρo N γw γd γf Lk Ir HN) $$ [Hfg Hvoff HlcBoot Hcd Hcw Hsd0 HLB] as %bkl %berr Hb
   · iframe Hfg Hvoff HlcBoot Hcd Hcw Hsd0 HLB; iframe #
     ipureintro; exact ⟨Hcok, hPin⟩

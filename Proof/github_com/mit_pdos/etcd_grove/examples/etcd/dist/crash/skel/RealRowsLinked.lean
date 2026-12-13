@@ -79,6 +79,7 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
       -- (I-W; ledger "The restart mode's commit receipt is the generation's WAL bound") the open's shot pin, so the
       -- node's WAL commit converts to the generation's bound `walLbF γf`
       walPinF γf (γw, γb) ∗
+      (rnCommitLb γb ((walRead Hs).getD walFresh).commit ∗ ⌜walRead Hs = some ((walRead Hs).getD walFresh)⌝) ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       ∃ g : GName, WalKeepR.sdAtR γw g γf)
 

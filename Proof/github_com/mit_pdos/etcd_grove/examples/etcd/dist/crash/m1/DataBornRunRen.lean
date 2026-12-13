@@ -137,11 +137,16 @@ def bornInstallReceipt (c : DataNU) (L : GooseLocalGS GF) (γd : GName) (j : w64
   iprop(∃ (RH WH RU FU : IProp GF) (id : w64) (γw γc γt γa : GName),
     memberInvU (skelK c.γ.cl) RH WH RU FU c.γ.cl id γw γd γc γt γa ∗ snapAvailR γa (uint.nat j))
 
+instance bornInstallReceipt_persistent (c : DataNU) (L : GooseLocalGS GF) (γd : GName) (j : w64) :
+    Persistent (bornInstallReceipt c L γd j) := by
+  unfold bornInstallReceipt
+  infer_instance
+
 set_option maxHeartbeats 4000000 in
 /-- I-S, I-B, I-F. Lend the two names from the actual running store.
 The code still owns a present source, so no rename is pending. Close
 the store with the exact image on both outcomes, including retries. -/
-private theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
+theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (eqD : Data → Data → Prop) (WLb : Nat → IProp GF) (R : Roots) (j : w64) (J i0 i : Ino)
     (h hd : NamesH) (l1 l2 : Qp) (u : Nat) (r : GName × Ino × Option Nat × GName) (D : Data)
     (hg : gnAtB g γf) (hfs : ∃ cf, theFs GF = some cf) (hlive : Robust.dbLive D)

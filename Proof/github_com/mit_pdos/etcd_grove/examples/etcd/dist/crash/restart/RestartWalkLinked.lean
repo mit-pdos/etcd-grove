@@ -93,9 +93,13 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     change @ThreadGS.threadBound etcdDistGF L.goose_threadGS ≤ 2 ^ 28
     rw [ht]
     exact Nat.le_refl _
+  haveI : ∀ γw γd, Persistent (memberReceipt (member c d bl i (pinInputs a)) L γw γd) := fun _ _ => by
+    unfold memberReceipt memberInvU snapAvailR; infer_instance
+  have hLat : atCtx L = L := by
+    cases L; simp only [atCtx] at hL ⊢; subst hL; rfl
   iintro ⟨#Hpkg, #Hcf, Hcode⟩
   imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok) $$ [$Hcf $Hcode] with
-    ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, Hrcpt⟩
+    ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, #Hrcpt⟩
   imodintro
   iunfold etcdstart.clusterFacts at Hcf
   icases Hcf with ⟨#Hrl, -⟩
@@ -128,6 +132,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     (fun L γw => seamPr c d bl i L γw γf) seamQo (seamQs d i)
     (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
     L hL (iprop(True)) Hbnd walkR.callees_linked true H hCU $$ [$Hpkg $Hrf]
+  · iExactEq Hrcpt; rw [hLat]
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro

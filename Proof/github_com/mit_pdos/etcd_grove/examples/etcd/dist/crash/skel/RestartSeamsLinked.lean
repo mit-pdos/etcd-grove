@@ -415,14 +415,61 @@ theorem seam_open_record (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
       ∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ walPinF γf (γw, γb) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcm, #Hcv, #Hrows, #Hrec⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec
+    iframe Hr Hnz Hci Hb Hpn Hcm Hcv Hrows Hrec
   iframe Hrec
   iexists γb, xc
   iframe Hb Hpn
+
+/-- I-W. On the clean WAL arm (`newestRR γw p`), the history's snapshot index is bounded by the
+read hard state's commit, yielding `walLbF walOf γf (uint.nat p.1)` from `codeW`'s persistent
+`rnCommitLb` and `walPinF` without consuming `codeW`. -/
+theorem codeW_newest_walLbF (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗
+      □ (∀ p : w64 × w64, WalKeepR.newestRR γw p -∗ walLbF (P := skelP) walOf γf (uint.nat p.1)) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  unfold codeW
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, ⟨#Hlb, %hread⟩, #Hcv, #Hrows, #Hrec⟩
+  isplitl
+  · iframe Hw Ha
+    iexists Hs, S, γb, xc
+    iframe Hr Hnz Hci Hb Hpn Hlb Hcv Hrows Hrec
+    ipureintro; exact hread
+  ihave #Hat := WalKeepR.histSR_histAtR γw Hs S $$ Hr
+  iintro !> %p Hnw
+  iunfold WalKeepR.newestRR at Hnw
+  icases Hnw with ⟨%Hs0, #Hat0, %hp⟩
+  ihave %heq := WalKeepR.histAtR_agree γw Hs0 Hs $$ Hat0 Hat
+  subst Hs0
+  have hmem := walNewestPair_mem hp.symm
+  have hle : uint.nat p.1 ≤ ((walRead Hs).getD walFresh).commit := by
+    have hhs := walRead_hs_eq hread
+    unfold StorContents.commit
+    rw [hhs]
+    unfold walValidSnaps at hmem
+    simp only [↓reduceIte, List.mem_append, List.mem_singleton, List.mem_filterMap] at hmem
+    rcases hmem with rfl | ⟨o, -, ho⟩
+    · simp
+    · cases o with
+      | snap m al =>
+        simp only at ho
+        split at ho
+        · cases ho; omega
+        · cases ho
+      | save _ _ => cases ho
+      | drop _ => cases ho
+  iunfold walLbF
+  ileft
+  iexists (γw, γb)
+  iframe Hpn
+  iunfold rnCommitLb at Hlb
+  simp only
+  iunfold rnCommitLb
+  iapply monoNatLbOwn_le (uint.nat p.1) hle $$ Hlb
 
 /-- I-S, I-M. Match the restart ticket and the opened directory to the
 member's own data store. Only persistent evidence leaves the ticket. -/
@@ -545,11 +592,11 @@ theorem seam_code_rows (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
     codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ memberRowsD c d bl i := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcm, #Hcv, #Hrows, #Hrec⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec
+    iframe Hr Hnz Hci Hb Hpn Hcm Hcv Hrows Hrec
   iexact Hrows
 
 /-- I-W, I-B. Compare a recovered backend's provenance with the

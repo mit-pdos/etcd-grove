@@ -122,10 +122,23 @@ theorem walOpen (a : Inputs) :
   icases crashK.crashImageR_facts cl x.S x.σ $$ Hci with ⟨-, %hf⟩
   icases walRestW_pins ℓ cl w dd x m hs hm hx hf $$ Hrest0 with ⟨%hr, Hrest⟩
   imod mono_nat_own_alloc (GF := etcdDistGF) x.σ.commit with ⟨%γb, Hb, #Hlb⟩
-  imod storeR_allocW33 ℓ cl id sd γd γf w x.S x.σ C A E hs hr hbootSaved hw γb xc $$
-    Hb Hrest HC Hsd HS Hbox with
-      ⟨%γw, %area, #Hbind, Habs, Hwh, Htk, #HsdAt, #Hinv, #Hkeep, Hfresh, Halloc,
-        %n, %Hs, Hpin, #Hhist, #Htorn, %ha⟩
+  iunfold WalU.walRestW at Hrest
+  icases Hrest with ⟨%area, Har, Hrep⟩
+  ihave Hrep : ∃ i Hs, walRestRepAt area i Hs w $$ [Hrep]
+  · iapply (walRestRep_at (GF := etcdDistGF) area w hs).1; iexact Hrep
+  icases Hrep with ⟨%n, %Hs, Hrep⟩
+  icases walRestRepAt_abs area n Hs w $$ Hrep with ⟨%ha, Hrep⟩
+  icases walRestRepAt_read area n Hs w $$ Hrep with ⟨%hrd, Hrep⟩
+  have hread : walRead Hs = some x.σ := by
+    obtain ⟨σ1, h1⟩ := Option.isSome_iff_exists.1 hrd.2
+    obtain ⟨md, hmd⟩ := ha
+    have hhr := hr
+    rw [hmd, Robust.walAbsOfHist_contents md _ hrd.1 h1] at hhr
+    rw [h1, hhr]
+  imod storeR_allocW33At ℓ area n Hs cl id sd γd γf w x.S x.σ C A E hs hr hbootSaved hw γb xc $$
+    Hb Har Hrep HC Hsd HS Hbox with
+      ⟨%γw, #Hbind, Habs, Hwh, Htk, #HsdAt, #Hinv, #Hkeep, Hfresh, Halloc,
+        Hpin, #Hhist, #Htorn, -⟩
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
   imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert⟩
@@ -198,7 +211,12 @@ theorem walOpen (a : Inputs) :
       · ipureintro; exact hnz
       isplitr
       · rw [hσ]; iExactEq Hci; rfl
-      iframe Hbind Hslot Hconvert Hrows
+      iframe Hbind Hslot
+      isplitr
+      · isplitr
+        · rw [hσ]; iexact Hlb0
+        · ipureintro; rw [hσ]; exact hread
+      iframe Hconvert Hrows
       iexists γd; iexact HsdAt
   · unfold realCodeR
     iexists γb, xc
