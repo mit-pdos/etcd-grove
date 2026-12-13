@@ -51014,3 +51014,36 @@ the trivial ones take `openPreR_of_openPre`.
   writer link the live producer owes the I-L close and the swap producer
   owes the new physical image bound. This adds no assumption that a plain
   link entails a writer link. No trusted change or final theorem change.
+
+## I-L, I-B. The writer's registration stays in the lock, as a pending slot, not supplied by the committer (T3-open lead 9, 2026-12-13; amends ledger (6) `7a1f999e354` and T3-open lead 7's follow-up)
+
+- **Spec:** `SrvStore.install.law`'s commit conjunct (ledger (6)) and the generation law it is to be met with
+  (`cmtLastLawR_generation`/`_registered`, `m1/SrvLentGeneration.lean`, `m1/SrvLentHeld.lean`).
+- **Defect 1 (ledger (6)):** (6) passes `Q γB i := Q0 i ∗ heldWriter …` into the walk's lock. The lock is made by
+  `snap_create` (`SnapApplyOpen.lean:72-91`), which takes `∀ γB, Q γB m0` before `OpenSnapshotBackend` picks `γB`.
+  `heldWriter γr π bk` owns a share of `mvccBackend γm q (etcdStorage bk)` for the new backend (its `be`, allocated by the
+  open) and the store's ghost fractions, which exist only after `Restore`. So it cannot be supplied then (T3-open lead 7,
+  post-memok-2).
+- **Defect 2 (lead 7's proposed fix, "the committing writer supplies `heldWriter` at commit time and gets it back"):** not
+  every commit has a writer. `backend.run`'s timer commits (`backend__run.lean`, callee `batchTxBuffered.commit.spec`)
+  while no apply holds the store. The commit law is fired by the backend's commit on the hook's output, from `Pk` alone
+  (`cmtInvLastR`, `hooksSpecH`: the hook trades `Pk` for `Pkh ∗ Sv`). A persistent hook can get the registration only from
+  `Pk` or from an invariant. So the registration must be reachable from the lock: a committer-supplied `R` is refuted by
+  the periodic commit.
+- **Evidence:** the above files. `cmt_alloc_crash_last` and every opener fix `Pkh := Pk` (`cmtInvLastR_alloc … (Pk γ)
+  (Pk γ)`, `NewAlloc.lean`). `obsInX_held`/`heldWriter_release` already read `R` out of the lock's `Q ∗ R`.
+- **Change (decided, untrusted, not yet coded):** the lock keeps the registration, in a pending slot:
+  `Q γB i := Q0 γB i ∗ wrSlot ω γB i`, where
+  `wrSlot ω γB i := ∃ bk, ⌜bk.γB = γB⌝ ∗ wrPin ω bk ∗ (heldWriter γr π bk i ∨ preReg ω D i)`.
+  - `wrPin ω bk` is a pending pin like `gatePinPend`/`openStartIr` (`m1/OpenStart.lean`). It is allocated before the open
+    (`gx'` is: `SnapApplyWalkCrash:417`) and set once the open returns `be`.
+  - `preReg ω D i := ⌜i = m0⌝ ∗ □ hkSavedRows γr k0 D` (the snapshot image's own rows, persistent at creation). It holds
+    until `Restore` registers the store on the new backend, under the lock.
+  - `cmtLastLawR_generation`'s `R` becomes `wrSlot`. Its `preReg` arm uses the persistent rows; its `heldWriter` arm is
+    today's `heldWriter_rows`. The law has one statement on the boot and the restart path.
+  - `heldWriter_release` stays the give-back to the plain lock.
+- **Also needed, independent of the slot:** `hkSaved_project`/`hkSavedRows_image` and `srvHk_rest_saved` hold only at the
+  boot read names `γr.raft = ⟨c.γ, [], 0⟩` (`hz : ai0 = 0`). The restart's (`γr.raft.raft = {c.γ with reg := r}`, a
+  compacted prefix `pre`, `ai0 ≠ 0`) needs the conclusion over `pre ++ A`, not `srvImageOn c.γ`. This is a new theorem;
+  the boot one is its instance.
+- **Status:** recorded; no code yet. The lemmas are codex-1's; T3-open lead 9 asked on #92 (no objection yet).
