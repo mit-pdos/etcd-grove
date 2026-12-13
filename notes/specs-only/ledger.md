@@ -51317,6 +51317,17 @@ the trivial ones take `openPreR_of_openPre`.
   - **Repair (additive):** the pin `(auxUOf γw).1`'s second half, which `Create`'s end update dropped, is returned by
     `createQ2`. It is kept in `walHandleU` and `walHistLendU`, and moved into `storeLent` at the lend. A handle's pin half
     plus the lent store's two then refute the lent arm.
-- **Rule 1:** `.x/L6Rule1.lean` (scratch). The give's binder at `rnFreshAllocK_holds`'s νk builds
-  `walKeep_crashK_img0`'s `WK` (`rnDurInvK ∗ isCluster ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝`) at that same νk.
-- **Status:** in progress.
+- **`ImgR.walHandover.spec`** (W02's open `hWh`; `fresh_handover`, `fresh_handoverAt` follow): drops the code's half
+  `walAbsU γw ½ w`, and with it the state `w`, the receipts `A` and the premises `αw w ≠ none`, `WOk C (αw w) A`. The code
+  no longer owns `w`, so nothing ties it to the WAL. The keep is to be built from raft's lender (lead 5's sketch, next).
+  This strengthens an open hypothesis; its consumer is only `RealFreshLinked`/`RealWalkLinked`'s `hWh`.
+  `NewServerFreshHandover`'s `hMade` (`αwMadeNil.law`) is now unused there.
+- **Leaf lenders** (`robust/CompLendFresh.lean`'s `compLendGive`/`compLend`/`compLend_bootWal`, `SrvKeepFlip.lean`'s
+  `srvKeepFirst_lendN`; nothing imports either module) take the two halves as an explicit premise: their lenders hold
+  no WAL abstract state.
+- **Rule 1:** passed. `.x/L6Rule1.lean` (scratch, uncommitted; a copy is at
+  `/shared/tmp/zeldovich-proving-3/wal/lead6/L6Rule1.lean`). The give's binder at `rnFreshAllocK_holds`'s νk builds
+  `walKeep_crashK_img0`'s `WK` (`rnDurInvK ∗ isCluster ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝`) at that same νk,
+  and `walKeep_crashK_img0` applies there.
+- **Status:** done, `f9c88df32d9` (full build green). The keep's construction from the lender (lead 5's sketch: `Qa`
+  or the lender's arm B recording `walHandedK`/`rk = 0` and `x`) is next.
