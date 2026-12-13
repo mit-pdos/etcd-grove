@@ -71,9 +71,9 @@ open and purge rights during reopen. The disk owner stays installed. -/
 def seamClosed (γw : GName) (w : WalAbs) (S : RaftState) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(∃ (h : WalH etcdDistGF) (H : WalHist),
-    seamOwner c d bl i L cfg γw h w S (walLastRead w) H H.length ∗
+    ⌜walNeedsDrop H = false⌝ ∗ seamOwner c d bl i L cfg γw h w S (walLastRead w) H H.length ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
-     iprop(WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half)))
+     iprop(WalFs.walUnlockedTok ∗ Fs.osCallPerm (L := atCtx L) (Fs.callKey h.R h.dir) (1 : Qp).half)))
 
 /-- I-CU. catchUpStore adds the pending half in the open arm. The two
 other arms carry that same half until the open arm is restored. -/
