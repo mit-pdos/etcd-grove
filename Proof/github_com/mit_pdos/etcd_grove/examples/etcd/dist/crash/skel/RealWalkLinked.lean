@@ -340,6 +340,22 @@ theorem freshSeamW
   iexists u.γc, u.x
   iframe Hbu Hp
 
+/-- I-W, I-R, I-S, I-B. **W27's own rows at a first start, at the member** (`freshSeamR.law`; WAL lead 24, ledger
+"W02's `freshSeam.law` split by owner"): at `X04.seams` (`hKS`, `rfl` at RealCheck's inputs) they are the restart's:
+`seams_tkMono`, `seams_rmOpt`, `seams_cb`; `Mem` from the core's raft names (`freshReturn`'s) and the node's snapshot
+location; `Rm` the born store's (`rfl`); `RD` is `True`. -/
+theorem freshSeamR (π : NetProtoGS) (hKS : a.seams = seams G π bl c d i) :
+    freshSeamR.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c.γ := by
+  intro L hL
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro srv ρ γw γd γf γrn r hr hsl
+  rw [hKS]
+  refine ⟨fun s c0 => ⟨seams_tkMono c d bl i π L γw γd γf s c0, seams_rmOpt c d bl i π L γw γd γf s c0⟩,
+    ⟨⟨r, hr⟩, ?_⟩, rfl, seams_cb c d bl i π L γw γd γf, ?_⟩
+  · rw [hr] at hsl; exact hsl
+  · show ⊢ (iprop(True) : IProp etcdDistGF)
+    ipureintro; trivial
+
 /-- I-B, I-F. The backend field of `BornOps` at the real member (moved here from `DataBornBackendLinked.lean`, D67
 lead 7): `dataU.bootstrapBackend_holdsB` over `fresh_backend_exist` (W02's `hMS` proved but for its unlocked reads,
 `hUL`), `fresh_exist_half` and the born store's open glue (`hGlue`). -/
@@ -364,8 +380,10 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
 pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
 `bh`, `ohs`), `bb`'s two open inputs (`hUL`: `bootstrapBackend.metaUnlocked.law`, W02 `hMS`'s unlocked reads, D67 3c;
 `hGlue`: `bornOpenGlue.law`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
-`X04.walHandover`, WAL lead 19) with W18' (`hcw`), and the startup obligations `hStart` (the seam
-`freshSeam.law` and the run proof at its mode with the installed writer link). -/
+`X04.walHandover`, WAL lead 19) with W18' (`hcw`), the loop's WAL view `hView` (`freshSeamV.law`, WAL, open), and the
+startup obligations `hStart` (the seam's other owners' rows `freshSeam.law`: `memOkS`, codex-1's / D67's, and `TkS`,
+data/backend's; and the run proof at its mode with the installed writer link). The seam's WAL rows (`freshSeamW`,
+`freshSeamR`) are discharged at `X04.seams` (`hKS`). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
@@ -403,9 +421,11 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
-    -- (WAL lead 23) the seam's `Qo`/`Qs` named (`rfl` at RealCheck's inputs): `freshSeamW` gives them at the started node
-    (hQ : ∀ L γw γd γf, (a.seams L γw γd γf).Qo = seamQo L γw ∧
-      (a.seams L γw γd γf).Qs = seamQs d i L γw γd γf)
+    -- (WAL leads 23, 24) the seam is `X04.seams` (`rfl` at RealCheck's inputs): `freshSeamW` gives its `Qo`/`Qs` at the
+    -- started node, `freshSeamR` its own rows
+    (hKS : a.seams = seams G π bl c d i)
+    -- (WAL lead 24) the loop's WAL view at the started node (WAL, open: the lend's give deposits it in the store's kit)
+    (hView : freshSeamV.law (member c d bl i a))
     (hStart : freshSeam.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd ∧
       ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -418,7 +438,8 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb (hUL L hl) hGlue))
       (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb hcd) hsd)
-    (freshSeamW c d bl i a hQ hcw) hStart.1 (fun L γw γd γf γil s c0 hok =>
+    (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
+    (freshSeamR c d bl i a π hKS) hView hStart.1 (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
         (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)

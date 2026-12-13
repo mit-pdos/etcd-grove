@@ -176,13 +176,14 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
   -- Remaining named inputs: hWE/hRA (osmodel-int), hAdv (link-holes-adv), hCert (`bootCert.law` at `FDB`, T3-open),
   -- hOpsOpen (`rows`, `bh`, `ohs` in `X04.BornOpsOpen`), hUL (`bootstrapBackend.metaUnlocked.law`: W02 `hMS`'s
   -- unlocked reads, the rest proved by `metaSnap_of_unlocked`, D67 lead 7), hGlue (`bornOpenGlue.law`), hBF
-  -- (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19), hStart
-  -- (`freshSeam.law` without `Qo`/`Qs`, which `X04.freshSeamW` gives at the started node, WAL lead 23, and the run
-  -- proof); W18' (`hcw`) and the seam's `Qo`/`Qs` (`hQ`) by definition.
+  -- (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19), hView
+  -- (`freshSeamV.law`, the loop's WAL view: WAL, open), hStart (`freshSeam.law`: `freshSeamMem.law`, codex-1's / D67's,
+  -- and `freshSeamTk.law`, data/backend's; and the run proof); W18' (`hcw`) and the seam (`hKS`: `X04.freshSeamW`,
+  -- `X04.freshSeamR`) by definition.
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)
     (fun _ _ _ _ => rfl)
     Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry sorry (fun _ _ _ _ => rfl)
-    (fun _ _ _ _ => ⟨rfl, rfl⟩) sorry
+    rfl sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
 the full post. -/
