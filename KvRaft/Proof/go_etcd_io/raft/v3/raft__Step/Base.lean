@@ -328,6 +328,22 @@ macro "aka_tac" : tactic => `(tactic| first
         Perennial.EtcdGrove.MsgAppResp])))
 
 set_option hygiene false in
+/-- (2026-12-13, W02 `hBF` stage 3) `stepLeader.spec`'s sender-record premise (`PeRec`), as `aka_tac`: the
+arm's `Hpe`, or vacuous by the message type. -/
+macro "pe_tac" : tactic => `(tactic| first
+  | exact Hpe
+  | (intro Hc _; exfalso; rcases Hc with Hc | Hc <;> first
+    | (rw [Hty] at Hc; exact absurd Hc (by w32_ne))
+    | (rcases Hty3 with h | h | h <;> rw [h] at Hc <;> exact absurd Hc (by w32_ne))
+    | (rcases Hty3 with h | h | h | h <;> rw [h] at Hc <;> exact absurd Hc (by w32_ne))
+    | (rcases Hty with ⟨h, -⟩ | ⟨h, -⟩ <;> rw [h] at Hc <;> exact absurd Hc (by w32_ne))
+    | (rcases Hty with h | h <;> rw [h] at Hc <;> exact absurd Hc (by w32_ne))
+    | (rcases Hty with h | h | h <;> rw [h] at Hc <;> exact absurd Hc (by w32_ne))
+    | (simp_all [Perennial.EtcdGrove.MsgTransferLeader, Perennial.EtcdGrove.MsgProp,
+        Perennial.EtcdGrove.MsgReadIndex, Perennial.EtcdGrove.MsgApp, Perennial.EtcdGrove.MsgHeartbeat,
+        Perennial.EtcdGrove.MsgAppResp, Perennial.EtcdGrove.MsgHeartbeatResp])))
+
+set_option hygiene false in
 /-- (2026-10-22, D38a) `stepFollower`'s premise that a forwarded message (`MsgProp`, `MsgReadIndex`,
 `MsgTransferLeader`) has no responses, at a branch that steps another type: vacuous, by the branch's
 type hypothesis (as `notsnap_tac`). -/

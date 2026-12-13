@@ -501,7 +501,7 @@ theorem sendFacts_of (γ : AntNames) (id : w64) (st : MsgSt) (q : Msg) (habs : a
       sendFacts γ st := by
   iintro ⟨#Hrr, Ht, #Hs⟩
   iunfold releasedRaftMsg at Hrr
-  icases Hrr with ⟨#Hr, #Hre⟩
+  icases Hrr with ⟨#Hr, #Hre, -⟩
   ihave #Hm := isRaftMsg_isMessage_s γ.raft.raftNames id st q habs hns $$ Hr
   ihave #Hf3 := isRaftMsg_f3_s γ.raft.raftNames id st q habs hns $$ Hr
   iunfold sendFacts

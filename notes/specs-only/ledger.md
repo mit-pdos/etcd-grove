@@ -54616,3 +54616,61 @@ the theorem statements fixed. The first writer still needs a retirement mechanis
   ordinary stage commits, and rename outcomes. For a live snapshot writer the private last-commit row
   carries the opening lower bound in addition to the lock receipt. A strict advance past the opening
   index still needs the term witness. No change to K1, WAL durability, public statements or trust assumptions.
+
+## 2026-12-13 — W02 `hBF` sender, stage 3: `ApplyCCPe` without the multi-change disjunct (branch `wal-bf/2026-12-13`; WAL lead 76 under zeldovich-proving-3; RECORD, before the edit; supersedes the previous entry's `ApplyCCPe` form and its "Dynamic, multi-change" caller line)
+
+- **Defect (in the previous entry):** the remove/re-add case (`[RemoveNode 5, AddNode 5]`, unchanged `cfg`) is not
+  reachable through `raft.applyConfChange`: `enterJointOf t n` (CCModel.lean:311) dispatches any batch with `1 < n` to
+  `EnterJoint`, never to `Simple` (raftpb.lean:673–674; codex-1, #92 7680739438). So the `1 < ccm.changes.length`
+  disjunct of `ApplyCCPe`, and the dynamic premise it would have needed, are not owed.
+- **Spec (raft-internal):** `ApplyCCPe c c' id s := s.role = .leader → s.stepfn = stepFuncOf .leader → c'.cfg ≠ c →
+  ∀ v ∈ c'.cfg.ids, v ≠ id → (s.gh.pe !! v).isSome` (the `ccm` argument goes). In `applyConfChange.spec_proof`:
+  on the `Simple` branch `Hej` gives `ccm.changes.length ≤ 1` (the negated test of `enterJointOf`); on the
+  `EnterJoint` branch the configuration changes (`enterJointM` makes the old incoming voters, non-empty, the outgoing
+  ones, which were empty). Both as codex-1's `ccApplyM_same_short` (#92 7681010740: `Happ0` and an unchanged `cfg`
+  give `ccm.changes.length ≤ 1`; with `enterJointM_changes_cfg`, in `CCApply.lean`). `LeaveJoint`'s `A` is `False`.
+- **With stage 4 (lead 69):** `raft.maybeSendSnapshot.wp_proof` drops its named premise `ownRaftPhysC_activePeer` and
+  uses stage 3's lemma (InvRaftPhys) directly; the `Link`s are unchanged.
+- **Callers:** no new premise on the dynamic path and none at the RawNode API (`DynCCPre` unchanged). The dynamic
+  callers give `ApplyCCPe` from the two committed configurations when `c'.cfg ≠ c`.
+- **Polarity:** untrusted (raft's internal specs). No axiom, trusted model or final statement.
+## 2026-12-13 — W02 `hBF` sender, stage 4: a queued `MsgSnap`'s destination is a recorded peer, and the released message carries its evidence (branch `wal-bf4/2026-12-13`; WAL lead 69 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Defect:** the receiver's half of `hBF` needs, at a sent `MsgSnap`, the sender's evidence that its destination
+  is a peer (`peerEvidence`, lead 37's `sentMsg_peer` agreement, #92 7677743476); nothing from `send` to the
+  `Ready` carries it.
+- **Spec:** `SnapOut` (`raft.send`'s `MsgSnap` premise) gains `(s.gh.pe !! m.To').isSome`; `XQOk` gains a last
+  conjunct `SnapPeerQ s st` (a queued `MsgSnap`'s destination in `NGhost.pe`; `XQOk.mono`/`XfOk.of_fields` take
+  `pe`'s growth/equality as they do `ak`'s, `XfOk.pe_insert` for `ownRaftPhysC_pe_record`); `releasedRaftMsg` and
+  `ApiImpl.sentMsg` gain `wirePeer γ st := □ (⌜γ.reBoot ≠ [] ∧ st.msg.Type' = MsgSnap⌝ -∗ peerEvidence γ st.msg.To')`,
+  produced at the `Ready`'s release from `XfOk`'s `SnapPeerQ` and `xfW`'s `peW`; InvNode's sealed API gains
+  `sentMsg_peer : sentMsg γ N src st ⊢ □ (⌜0 < γ.bootLen ∧ st.msg.Type' = MsgSnap⌝ -∗ nodePeerEvidence γ st.msg.To')`.
+  `maybeSendSnapshot`'s spec is unchanged: its proof reads the destination's record from the tracker's
+  active-peer clause (stage 3's `PrvalsOk.lookup_active`, WAL lead 67) at `pr.RecentActive = true`, and
+  `to ≠ s.lead` from `HldOk` and its `to ≠ id`.
+- **No new assumption:** `pe`'s members carry `peerEvidence` already (`peW` in `xfW`, stage 1); the destination's
+  membership is read off the tracker where Go reads `RecentActive` (`raft.go`'s `maybeSendSnapshot`).
+- **Polarity:** untrusted (raft's internal invariants and specs, the RawNode/node API's message facts). No axiom,
+  trusted model or final statement; `ApiImpl.sentMsg` gaining a conjunct may move a `tcb --check` row through a
+  trust-boundary spec that mentions `sentMsg`: checked with a closure check at the push.
+
+## 2026-12-13 — W02 `hBF` sender, stages 3+4 merged: `tcb --check` rows and their polarity (branch `wal-bf/2026-12-13`; WAL lead 76 under zeldovich-proving-3; RECORD)
+
+- **Check** (`lead76/f2.log`): full build 0 errors, 142 `sorry`; `tcb --check` 19 CHANGED, 0 NEW/GONE, the same 19 names as
+  `lead46/rows.txt` and r19's `int-r19-2.rows`. Against `lead46/rows.txt` exactly lead 69's 7 rows moved (approved by
+  E, #92 reply to 7680698058): `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}.wp_proof`,
+  `etcd_dist.{NewPeerHandler,Serve}_dist.wp_proof`, `etcd_noRefusal`. Six have lead 69's fingerprints; `leaseTimeToLive`
+  moves on (stage 3's `PrvalsOk`/`PrActOk`). Against r19 the four `bootstrap.*` rows also differ, at lead 46's values
+  (r19's branch, not this change).
+- **Polarity** (`PolL76.lean`, PolClos68's method, names `XQOk`, `SnapPeerQ`, `wirePeer`, `releasedRaftMsg`,
+  `ApiImpl.sentMsg`, `PrvalsOk`, `PrActOk`, `ApplyCCPe`, the `Changer` predicates):
+  - `monitorClusterVersions`, `monitorStorageVersion`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`: only
+    `ApiImpl.sentMsg` and `wirePeer`, through the first wand only (the network payload `srvNet.P`, which the axiom
+    both takes and returns); the other wands reach none. Claims more of what a sent raft message carries (its
+    destination's peer evidence), and asks it of the senders as well.
+  - `etcd_noRefusal` (`Perennial.EtcdGrove.etcd_noRefusal`, `api/v3rpc/NoRefusal.lean`; no top-level wand): its closure
+    reaches `ApiImpl.sentMsg` and `wirePeer` only, the same network payload.
+  - `leaseTimeToLive`: also `XQOk`/`SnapPeerQ`/`releasedRaftMsg` (lead 69's `readyCut` path) and now `PrvalsOk`/`PrActOk`
+    (the raft node's physical invariant, `ownRaftPhys`), on both sides (5 of its 7 wands): a raft invariant gaining
+    a clause (the leader's active peers are recorded) that its proof establishes and preserves.
+  - None reaches `ApplyCCPe` or the `Changer` predicates. All are within the known 19; no trusted text changed.

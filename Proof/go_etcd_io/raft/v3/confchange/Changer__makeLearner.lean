@@ -31,7 +31,7 @@ theorem confchange.Changer.makeLearner.wp_proof
     (wp_confchange_outgoing : confchange.outgoing.spec (GF := GF) (hG := hG))
     (wp_confchange_nilAwareAdd : confchange.nilAwareAdd.spec (GF := GF) (hG := hG)) :
     confchange.Changer.makeLearner.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s id dq Hmi
+  intro p cfgp trk chg base s id dq A HA Hmi
   wp_start as ⟨Hp, Hw⟩
   icases ownWork_elim _ _ _ _ _ $$ Hw with
     ⟨%cfg, %prs, %pvs, Hcfgp, Hc, Htrk, Hprs, %Hflags, Hnew⟩
@@ -55,7 +55,7 @@ theorem confchange.Changer.makeLearner.wp_proof
       · rfl
       · exact absurd (by rw [GMap.mem_iff, h]; rfl) Hid
     ihave Hw := ownWork_intro chg base cfgp trk s cfg prs pvs Hflags $$ Hcfgp Hc Htrk Hprs Hnew
-    wp_apply wp_Changer_initProgress c_ptr cfgp trk chg base s id true _ Hid Hmi
+    wp_apply wp_Changer_initProgress c_ptr cfgp trk chg base s id true _ A Hid (HA Hid) Hmi
       $$ [$c $Hw] as ⟨c, Hw⟩
     iapply HΦ
     iframe Hp

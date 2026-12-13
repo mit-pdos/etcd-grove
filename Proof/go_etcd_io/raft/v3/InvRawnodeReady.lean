@@ -112,9 +112,20 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
-/-- I-R. The ordinary message facts together with the release-time evidence. -/
+/-- I-R. (W02 `hBF`, stage 4, 2026-12-13: `wirePeer`) **A released snapshot's destination is a peer**: in a
+bootstrapped cluster, a `MsgSnap`'s destination has `peerEvidence`, from the sender's queued record
+(`XQOk`'s `SnapPeerQ`: `NGhost.pe`) and its witnesses (`xfW`'s `peW`). What the receiver's half of
+`hBF` reads off a sent message (`sentMsg_peer`). -/
+def wirePeer (γ : RaftNames) (st : MsgSt) : IProp GF :=
+  iprop(□ (⌜γ.reBoot ≠ [] ∧ st.msg.Type' = MsgSnap⌝ -∗ peerEvidence γ st.msg.To'))
+
+instance wirePeer_pers (γ : RaftNames) (st : MsgSt) : Persistent (wirePeer (GF := GF) γ st) := by
+  unfold wirePeer; infer_instance
+
+/-- I-R. The ordinary message facts together with the release-time evidence: the reply's sender
+entered (`replyEntered`) and (W02 `hBF`, stage 4) a snapshot's destination a peer (`wirePeer`). -/
 def releasedRaftMsg (γ : RaftNames) (id : w64) (st : MsgSt) : IProp GF :=
-  iprop(isRaftMsg γ id st ∗ replyEntered γ st)
+  iprop(isRaftMsg γ id st ∗ replyEntered γ st ∗ wirePeer γ st)
 
 instance releasedRaftMsg_pers (γ : RaftNames) (id : w64) (st : MsgSt) :
     Persistent (releasedRaftMsg (GF := GF) γ id st) := by
@@ -155,26 +166,29 @@ theorem ownRaftGhost_leader_entered (γ : RaftNames) (id : w64) (s : PState) {md
 theorem releasedRaftMsgs_of_source (γ : RaftNames) (id t tc : w64) (ms : List QMsg)
     (ht : ∀ q ∈ ms, OutTermOk t tc q.st.msg) :
     ⊢ (□ (⌜γ.reBoot ≠ [] ∧ 0 < uint.Z t⌝ -∗ enteredPositive (GF := GF) γ id)) -∗
+      ([∗list] q ∈ ms, wirePeer γ q.st) -∗
       ([∗list] q ∈ ms, isRaftMsg γ id q.st) -∗
       [∗list] q ∈ ms, releasedRaftMsg γ id q.st := by
   induction ms with
   | nil =>
-    iintro - -
+    iintro - - -
     iapply BigSepL.bigSepL_nil.2
     iempintro
   | cons q ms ih =>
-    iintro #Hsrc Hms
+    iintro #Hsrc Hwp Hms
     icases BigSepL.bigSepL_cons.1 $$ Hms with ⟨#Hq, Hms⟩
+    icases BigSepL.bigSepL_cons.1 $$ Hwp with ⟨#Hw, Hwp⟩
     iapply BigSepL.bigSepL_cons.2
-    isplitr [Hms]
+    isplitr [Hms Hwp]
     · unfold releasedRaftMsg replyEntered
       isplitr; · iexact Hq
+      isplitr; rotate_left; · iexact Hw
       iintro !> %hr
       iunfold isRaftMsg at Hq
       icases Hq with ⟨%hs, -, -, %hf, -⟩
       rw [hf (.inr (.inr hr.2))]
       iapply Hsrc $$ %(And.intro hr.1 ((ht q (by simp)).reply_pos hs hr.2))
-    · iapply ih (fun m hm => ht m (List.mem_cons_of_mem _ hm)) $$ Hsrc Hms
+    · iapply ih (fun m hm => ht m (List.mem_cons_of_mem _ hm)) $$ Hsrc Hwp Hms
 
 /-- Untraced and traced RawNode clients may forget the extra evidence. -/
 theorem releasedRaftMsgs_forget (γ : RaftNames) (id : w64) (ms : List QMsg) :
@@ -182,7 +196,7 @@ theorem releasedRaftMsgs_forget (γ : RaftNames) (id : w64) (ms : List QMsg) :
       [∗list] q ∈ ms, isRaftMsg γ id q.st := by
   iintro H
   iapply (BigSepL.bigSepL_mono (Φ := fun _ (q : QMsg) => releasedRaftMsg (GF := GF) γ id q.st)
-    fun _ => by unfold releasedRaftMsg; iintro ⟨H, -⟩; iexact H) $$ H
+    fun _ => by unfold releasedRaftMsg; iintro ⟨H, -, -⟩; iexact H) $$ H
 
 end
 
@@ -1270,7 +1284,7 @@ def ownRaftPhysReady (c : CfgM) (r : Loc) (id : w64) (s : NState) (msl : GoSlice
         ⌜s.role = .leader → uint.Z (logLast s.logst) ≤ uint.Z (logLast ls')⌝ -∗
         -- (2026-11-30, T2 stage 2: F2) at a leader stepping as one, its terms kept and `NGhost.ak`
         ⌜s.role = .leader → s.stepfn = stepFuncOf .leader →
-          TermsKept s.term s.logst ls' ∧ g.ak = s.gh.ak⌝ -∗
+          TermsKept s.term s.logst ls' ∧ g.ak = s.gh.ak ∧ g.pe = s.gh.pe⌝ -∗
         ⌜XfOk id { s with outbox := o, logst := ls', gh := g, rd := rd' } (ms1' ++ ms2')⌝ -∗
         qSrcs g.sn (ms1' ++ ms2') (· ∈ ls'.ksn) -∗
         ⌜g.tr = s.gh.tr⌝ -∗
@@ -1854,7 +1868,7 @@ theorem ownRawNodeReady_abandon (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
     %(⟨fun h => .inl (of_decide_eq_true h), Hgh_unst.1.2⟩ : GhLogOk g s.logst)
     %(⟨rfl, fun _ => ⟨rfl, rfl, rfl, Int.le_refl _⟩, fun _ h => h⟩ :
       g.ns = s.gh.ns ∧ LogNsKeep s s.logst ∧ ∀ m ∈ s.outbox, m ∈ s.outbox)
-    %(fun _ => Int.le_refl _) %(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl⟩) %(Hxf.of_fields rfl rfl rfl) Hscert %(rfl : g.tr = s.gh.tr) %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
+    %(fun _ => Int.le_refl _) %(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl, rfl⟩) %(Hxf.of_fields rfl rfl rfl) Hscert %(rfl : g.tr = s.gh.tr) %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
   ihave #Hdeliv : isCommitted γ rs.delivered $$ []
   · iapply isCommitted_mono γ rs.delivered (rs.delivered ++ ce) (List.prefix_append _ _)
       $$ Hcommitted
@@ -2433,6 +2447,41 @@ theorem ownRaftGhost_snap_keep (γ : RaftNames) (id : w64) (ps : PState) {md : B
       iintro #H %Hty
       iapply outMsgOk_snapDst γ id ps πc (virt V πc) _ Hty $$ H) $$ Hout
 
+/-- (raft-final, 2026-10-29) The transfer records' witnesses (`xfW`), read out of `ghostRest`: what a
+`Ready`'s messages' `isRaftMsg` takes (`outboxRelP_isRaftMsgs`); (W02 `hBF`, stage 4) and
+a snapshot's `wirePeer` (`wirePeers_of_q`). Moved here from `LemmasReadyR`. -/
+theorem ghostRest_xfW (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState) :
+    ghostRest (GF := GF) γ md c id s ⊢ xfW γ s ∗ ghostRest γ md c id s := by
+  unfold ghostRest
+  iintro ⟨%Hn, H, #Hl, #Hw, #Hx⟩
+  iframe Hl H Hw Hx
+  ipureintro; exact Hn
+
+/-- I-R. (W02 `hBF`, stage 4) The queued snapshots' `wirePeer`, from the queue's `SnapPeerQ` and
+`xfW`'s `peW`. -/
+theorem wirePeers_of_q (γ : RaftNames) (s : NState) (ms : List QMsg)
+    (Hp : ∀ q ∈ ms, SnapPeerQ s q.st) :
+    xfW (GF := GF) γ s ⊢ [∗list] q ∈ ms, wirePeer (GF := GF) γ q.st := by
+  induction ms with
+  | nil =>
+    iintro -
+    iapply BigSepL.bigSepL_nil.2
+    iempintro
+  | cons q ms ih =>
+    iintro #Hxf
+    iapply BigSepL.bigSepL_cons.2
+    isplitr
+    · unfold wirePeer
+      iintro !> %hb
+      obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hp q List.mem_cons_self hb.2)
+      unfold xfW peW
+      icases Hxf with ⟨-, -, -, #Hpe⟩
+      ihave #Hk := (BigSepM.bigSepM_lookup (Φ := fun (k : w64) _ =>
+          iprop(□ (⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ k)))
+        (i := q.st.msg.To') hu) $$ Hpe
+      iapply Hk $$ %hb.1
+    · iapply (ih (fun q' hq' => Hp q' (List.mem_cons_of_mem _ hq'))) $$ Hxf
+
 /-- The storage's hand-out for the entries a computed `Ready` hands out (2026-10-10): the
 right to append them, ahead of `acceptReady` (`ownRaftLog_handout`). `node.go` runs it in
 the atomic update of `readyc <- rd`, giving the right to the application with the `Ready`;
@@ -2876,11 +2925,16 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
     intro q hq
     obtain ⟨_, hp, hs⟩ := Hmslen
     exact Hout_term q (hs.subset (hp.mem_iff.mpr (List.mem_append_left _ hq)))
+  -- (W02 `hBF`, stage 4) a snapshot's destination a peer (`wirePeer`), from the queues' `SnapPeerQ`
+  -- and `xfW`'s `peW`
+  icases ghostRest_xfW γ _ _ id s $$ Hrest with ⟨#Hxw, Hrest⟩
+  ihave #Hwp := wirePeers_of_q γ s ms
+    (fun q hq => (Hxf.xq q (Hmslen.subset (List.mem_append_left _ hq))).peer) $$ Hxw
   -- the messages handed out: behind the batch's fragments, and at role leader at once
   ihave #Hmw : iprop([∗list] q ∈ ms, □ (durFrags γ id W -∗ releasedRaftMsg γ id q.st)) $$ []
   · iapply bigSepL_wand_distrib
     iintro !> #Hf
-    iapply releasedRaftMsgs_of_source γ id _ _ ms HreadyTerm $$ [] []
+    iapply releasedRaftMsgs_of_source γ id _ _ ms HreadyTerm $$ [] Hwp []
     · iintro !> %hb
       iapply enteredPositive_of_durFrags γ id W _ hb.2 Hkey $$ Hf
     iapply Hmsgl
@@ -2895,7 +2949,7 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
     rcases Hssl.2 Hr with hms | hl
     · rw [hms]; iapply BigSepL.bigSepL_nil.2; iempintro
     · ihave #Hpos := HleaderEntered $$ %((proleRole_leader _).2 hl)
-      iapply releasedRaftMsgs_of_source γ id _ _ ms HreadyTerm $$ Hpos []
+      iapply releasedRaftMsgs_of_source γ id _ _ ms HreadyTerm $$ Hpos Hwp []
       iapply Hmsgl
       rw [show s.outbox = (toPState s).outbox from rfl]
       iapply Hlo $$ %((proleRole_leader _).2 hl)

@@ -30,15 +30,18 @@ retarget, stage R2: `ccs` a slice of `*pb.ConfChangeSingle` pointers `ls`, each 
 change in `l`, read through the getters; was a slice of the struct values `l`.) -/
 abbrev confchange.Changer.apply.spec : Prop :=
   ∀ (p cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
-    (s : CCState) (ccs : GoSlice) (ls : List Loc) (l : List ConfChangeSingleM) (dq dqs : DFrac),
+    (s : CCState) (ccs : GoSlice) (ls : List Loc) (l : List ConfChangeSingleM) (dq dqs : DFrac) (A : w64 → Prop),
+  -- (2026-12-13, W02 `hBF` stage 3) the fresh keys' condition: any key, or with at most one change an
+  -- untracked one (one change re-adds no id it removed)
+  (∀ k, A k ∨ (l.length ≤ 1 ∧ k ∈ s.prs)) →
   (0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
-      ccs ↦*{dqs} ls ∗ ([∗list] q;c ∈ ls;l, ccsRO q c) ∗ ownWork chg base cfgp trk s }}
+      ccs ↦*{dqs} ls ∗ ([∗list] q;c ∈ ls;l, ccsRO q c) ∗ ownWork chg base cfgp trk s A }}
     (App (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"apply")) (Val #cfgp)) (Val #trk)) (Val #ccs))
   {{ (err : GoInterface), RET #err; p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗
       match applyM l s with
       | none => ⌜err ≠ interface.nil⌝
-      | some s' => ⌜err = interface.nil⌝ ∗ ownWork chg base cfgp trk s' }}
+      | some s' => ⌜err = interface.nil⌝ ∗ ownWork chg base cfgp trk s' A }}
 
 end spec
 

@@ -109,6 +109,9 @@ private theorem resetInv_prvalsOk (id : w64) (s : NState) (term : w64) (pvs : GM
   intro Hl v p Hv
   simp only [resetTo0] at Hl Hv ⊢
   obtain ⟨H1, H2⟩ := H.2 v p Hv
+  -- (2026-12-13, stage 3) the `active` clause is vacuous: `reset` runs at a leader that has stored
+  -- `stepFollower`
+  refine ⟨?_, fun hs => absurd hs (Hw Hl)⟩
   by_cases HD : v ∈ D
   · refine (H1 HD).prOkN Hnw (fun hns => ?_)
     obtain ⟨q, hq⟩ : ∃ q, s.prvals !! v = some q := by
@@ -283,7 +286,8 @@ theorem raft.reset.wp_proof
       fun I hl => PrOkN.of_reset_vals Hnw (by simp only [progressOf]; rw [Hli']) (.inl rfl) rfl rfl
         (HliP hl)
     ihave Hphys := HI $$ Htrkf [Htrk]
-      %(PrvalsOk.insert (pvs := <[i := p]> pvs0) Hok1 (fun hl => Hfresh _ hl)) []
+      %(PrvalsOk.insert (pvs := <[i := p]> pvs0) Hok1 (fun hl => Hfresh _ hl)
+        (fun hl hs _ => absurd hs (Hrstep hl))) []
     · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Htrk
       rfl
     · iapply prAkW_vacuous; intro hl hf; exact Hrstep hl hf
@@ -328,7 +332,7 @@ theorem raft.reset.wp_proof
           (by simp only [progressOf]; rw [Habs2.2.2.2.2.2.1, ← Option.some.inj Hp2]; rfl)
           (by simp only [progressOf]; rw [← Option.some.inj Hp2]; rfl)
           (HliP hl)
-      ihave Hphys := HI $$ Htrkf [Htrk] %(PrvalsOk.insert Hok2 (fun hl => Hown _ hl)) []
+      ihave Hphys := HI $$ Htrkf [Htrk] %(PrvalsOk.insert Hok2 (fun hl => Hown _ hl) (fun hl hs _ => absurd hs (Hrstep hl))) []
       · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Htrk
         rfl
       · iapply prAkW_vacuous; intro hl hf; exact Hrstep hl hf
@@ -343,12 +347,13 @@ theorem raft.reset.wp_proof
       · ipureintro
         simp only [GMap.insert_insert]
         refine resetInv_step _ _ _ _ _ _ _ _ Hinv0 Hpvi ?_
-        refine ⟨?_, ?_, ?_, ?_⟩
+        refine ⟨?_, ?_, ?_, ?_, ?_⟩
         · simp only [progressOf]; rw [Habs2.2.2.2.1, ← Option.some.inj Hp2]
           simp only [progressOf]; rw [Hli']
         · simp only [progressOf, ite_eq_left Hii]; exact Hli2'
         · simp only [progressOf]; rw [Habs2.2.2.2.2.2.1, ← Option.some.inj Hp2]; rfl
         · simp only [progressOf]; rw [← Option.some.inj Hp2]; rfl
+        · simp only [progressOf]; rw [Habs2.2.2.2.2.2.2.2.2, ← Option.some.inj Hp2]; rfl
       iintro %tvx %pvsx Hf Ht %Hokx
       ihave Hphys := HI $$ %tvx %pvsx Hf [Ht] %Hokx []
       · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Ht
@@ -368,7 +373,7 @@ theorem raft.reset.wp_proof
       · ipureintro
         simp only [GMap.insert_insert]
         refine resetInv_step _ _ _ _ _ _ _ _ Hinv0 Hpvi ?_
-        refine ⟨?_, ?_, rfl, rfl⟩
+        refine ⟨?_, ?_, rfl, rfl, rfl⟩
         · simp only [progressOf]; rw [Hli']
         · simp only [progressOf, ite_eq_right Hii]
       iintro %tvx %pvsx Hf Ht %Hokx

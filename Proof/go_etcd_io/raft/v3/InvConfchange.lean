@@ -341,21 +341,21 @@ values the `Changer` started from) with only `IsLearner` changed, or a fresh one
 (`initProgress`) with its fresh `Inflights`. A copy shares the original's `Inflights`
 pointer (`checkAndCopy`'s `ppr := *pr`), so its ring is whatever owns the original's. -/
 def ownNewPr (chg : confchange.Changer) (base : GMap w64 tracker.Progress) (id : w64)
-    (pv : tracker.Progress) : IProp GF :=
+    (pv : tracker.Progress) (A : w64 → Prop := fun _ => True) : IProp GF :=
   iprop(⌜∃ pv0, base !! id = some pv0 ∧ pv = { pv0 with IsLearner' := pv.IsLearner' }⌝ ∨
-    (⌜FreshPr chg pv⌝ ∗
+    (⌜FreshPr chg pv ∧ A id⌝ ∗
       ownInflights pv.Inflights' (inflightsNew chg.Tracker'.MaxInflight'
         chg.Tracker'.MaxInflightBytes')))
 
 /-- A progress map a `Changer` builds, in state `p` (each id's `IsLearner`): the map, the
 `Progress` objects it points at (owned), and what each is (`ownNewPr`). -/
 def ownPrsW (chg : confchange.Changer) (base : GMap w64 tracker.Progress) (trk : Loc)
-    (p : GMap w64 Bool) : IProp GF :=
+    (p : GMap w64 Bool) (A : w64 → Prop := fun _ => True) : IProp GF :=
   iprop(∃ (prs : GMap w64 Loc) (pvs : GMap w64 tracker.Progress),
     "Htrk" ∷ trk ↦$ prs ∗
     "Hprs" ∷ ([∗map] _k ↦ pr;pv ∈ prs;pvs, pr ↦ pv) ∗
     "%Hflags" ∷ ⌜flagsOf pvs = p⌝ ∗
-    "Hnew" ∷ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv))
+    "Hnew" ∷ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv A))
 
 /-- The `Config` in the variable `cfgp` (a `Changer` method's local, passed by pointer to
 `apply`, `makeVoter`, ...), owned, representing `c`. -/
@@ -365,18 +365,19 @@ def ownCfgAt (cfgp : Loc) (c : CfgM) : IProp GF :=
 /-- The state a `Changer` method works on: the `Config` at `cfgp` and the progress map
 `trk`. -/
 def ownWork (chg : confchange.Changer) (base : GMap w64 tracker.Progress) (cfgp trk : Loc)
-    (s : CCState) : IProp GF :=
-  iprop(ownCfgAt cfgp s.cfg ∗ ownPrsW chg base trk s.prs)
+    (s : CCState) (A : w64 → Prop := fun _ => True) : IProp GF :=
+  iprop(ownCfgAt cfgp s.cfg ∗ ownPrsW chg base trk s.prs A)
 
 /-- What a `Changer` method returns, `(cfg, trk, err)`, for the model's answer `r`: an
 error (non-`nil`) on `none`; on `some s`, `nil` with a fresh configuration and progress
 map in state `s`. -/
 def ownResult (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
-    (r : Option CCState) (cfg : tracker.Config) (trk : Loc) (err : GoInterface) : IProp GF :=
+    (r : Option CCState) (cfg : tracker.Config) (trk : Loc) (err : GoInterface)
+    (A : w64 → Prop := fun _ => True) : IProp GF :=
   match r with
   | none => iprop(⌜err ≠ interface.nil⌝)
   | some s => iprop(⌜err = interface.nil⌝ ∗ ownCfgCC cfg (DFrac.own 1) s.cfg ∗
-      ownPrsW chg base trk s.prs)
+      ownPrsW chg base trk s.prs A)
 
 end defs
 
@@ -409,14 +410,15 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
+variable {A : w64 → Prop}
 
 theorem ownWork_elim (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
     (cfgp trk : Loc) (s : CCState) :
-    ownWork (GF := GF) chg base cfgp trk s ⊢ ∃ (cfg : tracker.Config) (prs : GMap w64 Loc)
+    ownWork (GF := GF) chg base cfgp trk s A ⊢ ∃ (cfg : tracker.Config) (prs : GMap w64 Loc)
       (pvs : GMap w64 tracker.Progress),
       cfgp ↦ cfg ∗ ownCfgCC cfg (DFrac.own 1) s.cfg ∗ trk ↦$ prs ∗
       ([∗map] _k ↦ pr;pv ∈ prs;pvs, pr ↦ pv) ∗ ⌜flagsOf pvs = s.prs⌝ ∗
-      ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv) := by
+      ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv A) := by
   unfold ownWork ownCfgAt ownPrsW
   iintro ⟨⟨%cfg, Hcfgp, Hc⟩, ⟨%prs, %pvs, Htrk, Hprs, %Hflags, Hnew⟩⟩
   iexists cfg, prs, pvs
@@ -428,8 +430,8 @@ theorem ownWork_intro (chg : confchange.Changer) (base : GMap w64 tracker.Progre
     (pvs : GMap w64 tracker.Progress) (Hflags : flagsOf pvs = s.prs) :
     ⊢ (cfgp ↦ cfg : IProp GF) -∗ ownCfgCC cfg (DFrac.own 1) s.cfg -∗ trk ↦$ prs -∗
       ([∗map] _k ↦ pr;pv ∈ prs;pvs, pr ↦ pv) -∗
-      ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv) -∗
-      ownWork chg base cfgp trk s := by
+      ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv A) -∗
+      ownWork chg base cfgp trk s A := by
   iintro Hcfgp Hc Htrk Hprs Hnew
   unfold ownWork ownCfgAt ownPrsW
   isplitl [Hcfgp Hc]
@@ -443,7 +445,7 @@ theorem ownWork_intro (chg : confchange.Changer) (base : GMap w64 tracker.Progre
 fresh one). -/
 theorem ownNewPr_set_learner (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
     (id : w64) (pv : tracker.Progress) (b : Bool) :
-    ownNewPr (GF := GF) chg base id pv ⊢ ownNewPr chg base id { pv with IsLearner' := b } := by
+    ownNewPr (GF := GF) chg base id pv A ⊢ ownNewPr chg base id { pv with IsLearner' := b } A := by
   unfold ownNewPr
   iintro (%H | ⟨%Hf, Hinfl⟩)
   · ileft; ipureintro
@@ -460,13 +462,13 @@ theorem ownNewPr_set_learner (chg : confchange.Changer) (base : GMap w64 tracker
 theorem ownPrs_borrow (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
     (prs : GMap w64 Loc) (pvs : GMap w64 tracker.Progress) (id : w64) (pr : Loc)
     (pv : tracker.Progress) (hpr : prs !! id = some pr) (hpv : pvs !! id = some pv) :
-    ([∗map] _k ↦ pr;pv ∈ prs;pvs, pr ↦ pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv) ⊢
+    ([∗map] _k ↦ pr;pv ∈ prs;pvs, pr ↦ pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv A) ⊢
       (pr ↦ pv : IProp GF) ∗ (∀ b : Bool, pr ↦ { pv with IsLearner' := b } -∗
         ([∗map] _k ↦ pr;pv ∈ prs;(<[id := { pv with IsLearner' := b }]> pvs), pr ↦ pv) ∗
-        ([∗map] k ↦ pv ∈ (<[id := { pv with IsLearner' := b }]> pvs), ownNewPr chg base k pv)) := by
+        ([∗map] k ↦ pv ∈ (<[id := { pv with IsLearner' := b }]> pvs), ownNewPr chg base k pv A)) := by
   iintro ⟨Hprs, Hnew⟩
   icases (BigSepM2.bigSepM2_delete hpr hpv).1 $$ Hprs with ⟨Hpr, Hprs⟩
-  icases (BigSepM.bigSepM_delete (Φ := fun k pv => ownNewPr (GF := GF) chg base k pv) hpv).1 $$
+  icases (BigSepM.bigSepM_delete (Φ := fun k pv => ownNewPr (GF := GF) chg base k pv A) hpv).1 $$
     Hnew with ⟨Hn, Hnew⟩
   iframe Hpr
   iintro %b Hpr
@@ -482,7 +484,7 @@ theorem ownPrs_borrow (chg : confchange.Changer) (base : GMap w64 tracker.Progre
   simp only [pm_insert_gmap] at H1
   rw [e1, e2] at H1
   have H2 := (BigSepM.bigSepM_insert (PROP := IProp GF)
-    (Φ := fun k pv => ownNewPr (GF := GF) chg base k pv) (m := GMap.delete id pvs)
+    (Φ := fun k pv => ownNewPr (GF := GF) chg base k pv A) (m := GMap.delete id pvs)
     (x := { pv with IsLearner' := b }) (GMap.lookup_delete _ _))
   simp only [pm_insert_gmap] at H2
   rw [e2] at H2
@@ -496,9 +498,9 @@ theorem ownPrs_borrow (chg : confchange.Changer) (base : GMap w64 tracker.Progre
 /-- Untrack an id: its `Progress` leaves the progress map's resources (it is garbage). -/
 theorem ownPrs_delete (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
     (prs : GMap w64 Loc) (pvs : GMap w64 tracker.Progress) (id : w64) :
-    ([∗map] _k ↦ pr;pv ∈ prs;pvs, pr ↦ pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv) ⊢
+    ([∗map] _k ↦ pr;pv ∈ prs;pvs, pr ↦ pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv A) ⊢
       ([∗map] _k ↦ pr;pv ∈ GMap.delete id prs;GMap.delete id pvs, (pr ↦ pv : IProp GF)) ∗
-      ([∗map] k ↦ pv ∈ GMap.delete id pvs, ownNewPr chg base k pv) := by
+      ([∗map] k ↦ pv ∈ GMap.delete id pvs, ownNewPr chg base k pv A) := by
   iintro ⟨Hprs, Hnew⟩
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
   have Hdom : (prs !! id).isSome ↔ (pvs !! id).isSome := Hdom0 id
@@ -513,14 +515,14 @@ theorem ownPrs_delete (chg : confchange.Changer) (base : GMap w64 tracker.Progre
   · obtain ⟨pv, hpv⟩ : ∃ pv, pvs !! id = some pv :=
       Option.isSome_iff_exists.1 (Hdom.1 (by rw [hpr]; rfl))
     icases (BigSepM2.bigSepM2_delete hpr hpv).1 $$ Hprs with ⟨-, Hprs⟩
-    icases (BigSepM.bigSepM_delete (Φ := fun k pv => ownNewPr (GF := GF) chg base k pv) hpv).1 $$
+    icases (BigSepM.bigSepM_delete (Φ := fun k pv => ownNewPr (GF := GF) chg base k pv A) hpv).1 $$
       Hnew with ⟨-, Hnew⟩
     simp only [pm_delete_gmap]
     iframe
 
 /-- `checkAndCopy`'s copies, as a `Changer`'s result: each a copy of the tracker's. -/
 theorem ownNewPr_copies (chg : confchange.Changer) (pvs : GMap w64 tracker.Progress) :
-    ⊢ ([∗map] k ↦ pv ∈ pvs, ownNewPr (GF := GF) chg pvs k pv) := by
+    ⊢ ([∗map] k ↦ pv ∈ pvs, ownNewPr (GF := GF) chg pvs k pv A) := by
   refine BigSepM.bigSepM_intro (P := iprop(emp)) (fun {k v} h => ?_)
   unfold ownNewPr
   iintro -
@@ -530,9 +532,9 @@ theorem ownNewPr_copies (chg : confchange.Changer) (pvs : GMap w64 tracker.Progr
 
 theorem ownNewPr_elim (chg : confchange.Changer) (base : GMap w64 tracker.Progress) (k : w64)
     (pv : tracker.Progress) :
-    ownNewPr (GF := GF) chg base k pv ⊢
+    ownNewPr (GF := GF) chg base k pv A ⊢
       ⌜∃ pv0, base !! k = some pv0 ∧ pv = { pv0 with IsLearner' := pv.IsLearner' }⌝ ∨
-      (⌜FreshPr chg pv⌝ ∗ ownInflights pv.Inflights' (inflightsNew chg.Tracker'.MaxInflight'
+      (⌜FreshPr chg pv ∧ A k⌝ ∗ ownInflights pv.Inflights' (inflightsNew chg.Tracker'.MaxInflight'
         chg.Tracker'.MaxInflightBytes')) := by
   unfold ownNewPr; iintro H; iexact H
 
@@ -544,20 +546,20 @@ theorem ownNewPr_transfer (chg : confchange.Changer) (base : GMap w64 tracker.Pr
     (R Q : w64 → tracker.Progress → IProp GF)
     (Hcopy : ∀ k pv0 pv, base !! k = some pv0 →
       pv = { pv0 with IsLearner' := pv.IsLearner' } → R k pv0 ⊢ Q k pv)
-    (Hfresh : ∀ k pv, FreshPr chg pv →
+    (Hfresh : ∀ k pv, FreshPr chg pv → A k →
       ownInflights pv.Inflights' (inflightsNew chg.Tracker'.MaxInflight'
         chg.Tracker'.MaxInflightBytes') ⊢ Q k pv)
     (pvs : GMap w64 tracker.Progress) :
-    ([∗map] k ↦ pv ∈ base, R k pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv) ⊢
+    ([∗map] k ↦ pv ∈ base, R k pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv A) ⊢
       [∗map] k ↦ pv ∈ pvs, Q k pv := by
   suffices H : ∀ (pvs P : GMap w64 tracker.Progress),
       (∀ k pv0, (pvs !! k).isSome → base !! k = some pv0 → P !! k = some pv0) →
-      ([∗map] k ↦ pv ∈ P, R k pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv) ⊢
+      ([∗map] k ↦ pv ∈ P, R k pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv A) ⊢
         [∗map] k ↦ pv ∈ pvs, Q k pv from H pvs base (fun _ _ _ h => h)
   intro pvs
   refine GMap.map_ind (P := fun pvs => ∀ (P : GMap w64 tracker.Progress),
       (∀ k pv0, (pvs !! k).isSome → base !! k = some pv0 → P !! k = some pv0) →
-      ([∗map] k ↦ pv ∈ P, R k pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv) ⊢
+      ([∗map] k ↦ pv ∈ P, R k pv) ∗ ([∗map] k ↦ pv ∈ pvs, ownNewPr chg base k pv A) ⊢
         [∗map] k ↦ pv ∈ pvs, Q k pv) ?_ ?_ pvs
   · intro P _
     iintro ⟨-, -⟩
@@ -565,7 +567,7 @@ theorem ownNewPr_transfer (chg : confchange.Changer) (base : GMap w64 tracker.Pr
     iempintro
   · intro k pv m Hk IH P HP
     iintro ⟨HP', Hm⟩
-    icases (BigSepM.bigSepM_insert (Φ := fun k pv => ownNewPr (GF := GF) chg base k pv) Hk).1 $$
+    icases (BigSepM.bigSepM_insert (Φ := fun k pv => ownNewPr (GF := GF) chg base k pv A) Hk).1 $$
       Hm with ⟨Hn, Hm⟩
     iapply (BigSepM.bigSepM_insert (Φ := Q) Hk).2
     have Hne : ∀ k', (m !! k').isSome → k ≠ k' := by
@@ -586,7 +588,7 @@ theorem ownNewPr_transfer (chg : confchange.Changer) (base : GMap w64 tracker.Pr
         simp only [pm_delete_gmap]
         iexact HP'
     · isplitl [Hinfl]
-      · iapply Hfresh k pv Hf $$ Hinfl
+      · iapply Hfresh k pv Hf.1 Hf.2 $$ Hinfl
       · have HP2 : ∀ k' pv0', (m !! k').isSome → base !! k' = some pv0' → P !! k' = some pv0' :=
           fun k' pv0' hk' hb =>
             HP k' pv0' (by rw [GMap.lookup_insert_ne _ _ (Hne k' hk')]; exact hk') hb

@@ -384,7 +384,7 @@ theorem sentMsg_replaceSnapshot_impl (γ : Cluster) (N : Namespace) (src : w64) 
   intro HE Hty Hsn Hix Hc Hl Hlt
   iintro #Hs #Hca #Hlb #Hk
   unfold sentMsg
-  icases Hs with ⟨#Hci, #Hrm, #Htlb, -, #Hpool, %HU, #Hentered⟩
+  icases Hs with ⟨#Hci, #Hrm, #Htlb, -, #Hpool, %HU, #Hentered, #Hwire⟩
   ihave #Hci' := Hci
   iunfold clusterInv at Hci'
   icases Hci' with ⟨%HNs, #Hcinv, -, -⟩
@@ -495,8 +495,11 @@ theorem sentMsg_replaceSnapshot_impl (γ : Cluster) (N : Namespace) (src : w64) 
     ipureintro; rfl
   isplitr; · iexact Hpool
   isplitr; · ipureintro; exact HU
-  unfold replyEntered
-  iexact Hentered
+  isplitr
+  · unfold replyEntered
+    iexact Hentered
+  unfold wirePeer
+  iexact Hwire
 
 /-- No conf entry in a range of the delivered log is none in raft's. -/
 theorem noConfIn_of_strip (ds : List EntryM) (lo hi : Nat) (H : NoConfChangeIn (strip ds) lo hi) :

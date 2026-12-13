@@ -40,7 +40,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 /-- `raft.wp_store_stateC` at the value the Go code stores (raft-final P2a: at a term past `0`,
 `XfOk`'s last clause; the premise added, the lemma being private). -/
 private theorem wp_store_state_leader (c : CfgM) (r : Loc) (id : w64) (s : NState)
-    (Hcfg : id ∈ c.voters) (Hpr : ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p)
+    (Hcfg : id ∈ c.voters) (Hpr : ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p ∧ PrActOk s v p)
     (Ht : s.term ≠ W64 0) (Ht0 : uint.Z s.gh.sn.t0 < uint.Z s.term)
     (Hhs : s.stepfn = stepFuncOf .leader → s.lead = id)
     (Hpa : s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p → v ≠ s.lead → PrAk 0 s v p) :
@@ -93,7 +93,7 @@ theorem raft.becomeLeader.wp_proof
   wp_apply wp_store_state_leader c r id
       { resetTo { s with stepfn := functions stepLeader [] } s.term with
           prvals := pvs, ticking := true, lead := id }
-      Hcfg (fun v p hv => (Hrp v p hv).prOkN Hnw Hli1) Hnz Hlt0 (fun _ => rfl)
+      Hcfg (fun v p hv => ⟨(Hrp v p hv).prOkN Hnw Hli1, PrActOk.of_inactive (Hrp v p hv).2.2.2.2⟩) Hnz Hlt0 (fun _ => rfl)
       (by intro _ v p hv _; exact ResetPr.prAk (Hrp v p hv) Hnw) $$ Hphys as Hphys
   -- the state is now `becomeLeaderPre` up to the order of the record updates
   ihave Hphys : ownRaftPhysCV c c.voters r id { becomeLeaderPre id s with prvals := pvs } $$ [Hphys]
@@ -135,7 +135,9 @@ theorem raft.becomeLeader.wp_proof
         have Hp0 : pvs !! id = some p0 := by rw [← hs1] at Hpv0; exact Hpv0
         obtain ⟨-, hm, -, -⟩ := Hrp id p0 Hp0
         rw [hm, if_pos rfl]
-        exact Hli1 (by rw [← hs1] at hns; exact hns)))) Hf2'
+        exact Hli1 (by rw [← hs1] at hns; exact hns)))
+      -- (2026-12-13, stage 3) the node's own flag: `r.lead` is the node
+      (fun _ _ _ => .inl (by rw [← hs1]; first | rfl | simp [becomeLeaderPre, resetTo, resetTo0]))) Hf2'
   -- `r.pendingConfIndex = r.raftLog.lastIndex()`
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
   icases ownRaftPhysC_log_same c r id _ $$ Hphys with ⟨Hlog, Hback⟩
