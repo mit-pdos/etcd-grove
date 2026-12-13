@@ -45400,3 +45400,22 @@ condition survives. Standalone lemmas only, no spec or trust change.
   `kbStageB_step_obs` with the hook's observation (`kbStageB_hook`'s shape, hook-cert-codex1).
 - **Scope.** Definitions and proofs of the backend's crash mode and their clients; no axiom, trusted model or final
   statement. ClosureChk and tcb --check to confirm.
+
+## 2026-12-12 — I-L, the batch lock's floor as a fixed row of `metaTMR` at `ApplyPhys.q` (backend-il lead 13, #92) — before the edit
+
+- **Spec and defect.** `kbIcLaw_floor` and `srvLentICB.law` read the stored index's floor (`srvLockQ γq`,
+  ledger "I-L step 5, the server's lock at `srvLockQ`") from `metaTMR`'s caller-chosen row `Q`. The server's actual
+  batch lock sits at `Q := True`, because `bootstrapBackend.spec` takes `Q` before the call allocates the backend's
+  physical names `π` and so cannot name a per-generation floor. Nothing ties the law's `γq` to the real lock, so the
+  law has no producer at the real lock.
+- **Change (decided, untrusted; record-field class).** `ApplyPhys` gains a field `q : GName`, the lock generation's
+  floor (I-L), allocated wherever a backend's `π` is (`srvLockQ_alloc` at its opened stored index `m0.1`). The
+  placeholder `π` of `consInv_allocR` reuses `bwb`, as `ck` does, since it never carries `metaTMR`. `metaTMR` gains
+  the FIXED conjunct `srvLockQ π.q m.1`, beside `Q m.1` (the batch lock's own resource: one place, no arm), and every
+  save moves it as it moves `Q` (`srvLockQ_hQ`). `srvLockQ`'s definition and its pure lemmas move to `InvApply`.
+  `kbIcLaw_floor` reads the fixed row at `γq := π.q` for every `Q`. `srvLentICB.law`/`.stage` drop the `γq` binder
+  and are at `Q := True` and floor `π.q`. `Q` (default True) and the ~158 default sites, as well as
+  `bootstrapBackend.spec`, are unchanged.
+- **Scope.** Definitions and proofs (InvApply, CindexBackend, the `π` allocation sites, KBStep, SrvLentICB). No
+  axiom, trusted model or final statement. Rows whose fingerprint moves only through `ApplyPhys` gaining `q` are in
+  the approved record-field class (LEAD-RULES), shown with a closure check. Any other row stops for approval.
