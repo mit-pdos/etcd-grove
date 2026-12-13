@@ -48750,3 +48750,40 @@ No trusted text, axiom or theorem A statement changes.
   2. Delete `DataBornFreshUI.cmtInvKc_upd_KB_open`; port `dataBorn.finalize_stage`, `dataBorn.finalize_wp`, and `dataBorn_narrow` to `backend.cmtInvKc_updKB_open` (`CmtUpdOpen.lean`, `cmtInvLastR`, framing `Last Dc` unchanged at 0 credits) at any `(Hk, Pr)`, and tighten `backendRowsB`/`backendB` to the concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`.
   3. Wire `FDB.snapU := snapUB c L` and `FDB.isDataStoreUM := fun γd => isDataStoreUB c img eqD L γd ∗ memberMadeUB c L γd`, with compiled minimal clients (`dataU.snapIs_holdsB`, `isDataStoreUM_codeB`, and `openCertB_openSeed_finalize_narrow_client` exercising `openCertB` → `OpenSeed.wp_openSeed` → `dataBorn.finalize_stage` → `dataBorn_narrow`).
 - **Scope.** Outside theorem A's type (ClosureChk) and TCB. No axiom, trusted text, or final statement changed.
+
+## T3-open lead 4: `bootstrapBackend.spec`'s first-start certificate is the opener's lent-authority contract (`bootOpenLaw`), #92 7666489398, 7667239628
+
+I-B, I-L. Date 2026-12-13. Replaces, in the first-start arm only, `□ ∀ i0, bootIcLaw cl P (mf.at i0) Q` (a
+boxed law at every `γA π γB gx Ir'`, `kbIcM` at `Hk := True`, the lock's `Pr` implicitly `True`; T1's W02 defect)
+by the contract the open callback actually meets, lined up with agy-1's `openCertB` (databorn-cert-last
+`4378c9b35fe`): what it is fed with is what `bootstrapBackend` allocates before `OpenBackend`, and what it
+produces is what `openPreR` needs.
+- New spec parameters: `Pr : ApplyNames → GMap GoString BktData → IProp GF` (the batch lock's view-indexed
+  resource, at the post-swap apply names `γA.withPh (futPhys π0 γB)`; the server's caller takes
+  `fun γ => srvPr γr k0 γ.ph.ls`, which is how the arm gains `γr`, `k0` and the empty-log facts: they are the
+  caller's, used in its seeding clause) and `HkOk : (BNames → Data → IProp GF) → Prop` (what the caller needs of
+  the hook certificate the law selects).
+- `bootOpenLaw cl P md D Lk Ir Q Pr HkOk` (Spec, etcdserver vocabulary only): `□ ∀ γA π0 gx bh ci lgh`, given
+  `metaIs D π0.m0`, the four package inits, the hooks (`isBackendHooks bh ci lgh`), `isCI`, `srvTermPos`, the apply
+  invariant `consInv γA TRow.triv Lk` and the trivial hooks contract (`hooksOk … True True`, which the opener
+  proves from its callee specs), a `={⊤}=∗` update to `∃ Hk, ⌜HkOk Hk⌝ ∗ hooksOk … (Pr ∘ names) Hk ∗` the
+  certificate wand `□ ∀ i0 γB, srvLockQ π0.q π0.m0.1 ={⊤}=∗ srvLockQ π0.q π0.m0.1 ∗ kbIcMR … (md.at i0) γB D
+  (Pr …) (Hk γB)` (it **borrows** the lock floor's authority and returns it: the same authority then goes to
+  `snap_create`, so it is not requested twice, codex-1 review item 2) `∗` the seeding `□ ∀ γB, monoNatAuthOwn
+  π0.ls ½ 0 -∗ Pr … (rbData P D)` (the lock's counter half the first start used to drop).
+- `Hk` is existential (agy-1, 7667239628: a caller-universal `Hk` admits `True`, which cannot give `liveStageR`
+  at `n = 3`); the post says `∃ Hk, ⌜HkOk Hk⌝ ∗ bootBackendNewM … (Pr := Pr γA) (Hk := Hk d.γB)`.
+  `bootBackendNewM` gains `Pr`/`Hk` (defaults `True`; `bootBackendNew` unchanged).
+- Old callers (main-tree `bootstrap`, E/BootFirstKOpen, robust/BootFirstG, DataUBackendFx/FS, the restart arm)
+  go through `bootstrapBackend.specT`, the previous statement, derived by `bootstrapBackend.spec_T` at
+  `Pr := True`, `HkOk := (· = True)` (`bootOpenLaw_of_bootIcLaw`: `kbIcM_R`, the given trivial hooks). Only the
+  direction old ⇒ new is claimed. The restart arm keeps `bootIcLaw`.
+- The server's instance (m1, `OpenCertLaw.lean`): `openCertB` + `lkCertW_il` + `srvFloor_seed` +
+  `srvPr_bootWin` give `bootOpenLaw` at `Pr γ := srvPr γr k0 γ.ph.ls`, `HkOk := fun _ => True`.
+- Retires T3-cert's deferred `bootIcFresh` proposal (ledger `79e1f9e0bed`, `z4-t3-cert`): its one-shot update at
+  arbitrary `i0 γA π γB gx` without `D`, `Pr`, `Hk` or the lent authority is superseded by `bootOpenLaw`.
+- Interface (stated, not done here): the generation pin's `Ir` must be produced inside the callback
+  (`openStart_snapCreate`), so the arm's `∀ γB, Ir γB` becomes an update at the callback's `γB` in a later step;
+  `generationHk`/`registeredHk` should take `srvHk ∨ applyRetired` and discharge the retired arm with `srvLive`
+  (codex-1's files, proposed on #92).
+Untrusted: a proved function's spec, outside theorem A's closure (ClosureChk below); no axiom or trusted text.
