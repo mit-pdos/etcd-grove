@@ -44762,3 +44762,32 @@ Implements f03f6432e96's 1c. The owners are unchanged; this entry fixes the shap
   resource halves. Readers hold a smaller share, and writers must hold the batch lock to write-lock `readTx` (they
   already do). No axiom, no trusted text. Theorem A's closure moves (`batchPhys`, `rdTok`, `rtHeld`, `isBackendX(H)`'s
   guard).
+
+## 2026-12-12 — D67 step 1c: 38389a47309's placement of the batch lock's half is blocked by the pre-commit hook (branch `z4-t3-d67/2026-12-12`; T3, fourth lead; RECORD, supersedes the "split" bullet of 38389a47309)
+
+Found while implementing 38389a47309. No code landed (the attempt's diff is kept outside the tree,
+`/shared/tmp/zeldovich-4/tracks/t3/d67-1c-attempt.diff`).
+
+- **The conflict.** 38389a47309 puts the batch lock's half `rtHalfB` in `batchPhys`, so `batchLocked` holds it in every
+  phase. But Go runs the pre-commit hook inside `readTx`'s write lock: `batchTxBuffered.commit` takes `readTx.Lock()`,
+  then `unsafeCommit` calls `hooks.OnPreCommitUnsafe(t)` before `readTx.reset()`. The proof (`unsafeCommit.wp_proof`)
+  opens the readers' whole state (`rtRes_cm_open`, needs `rtRes … 1`) before the hook. It must: it resets `γ.rvs`'s
+  window flag, which needs the readers' share, so it can hand the hook a `batchLocked` at `win = false`. With the half
+  joined into `rtRes 1` there, the `batchLocked` the hook takes cannot hold the half. Any placement inside
+  `batchLocked` (`batchPhys`, `batchGhostAt`, `batchLockedAt`) has the same conflict.
+- **Options** (untrusted; the next lead decides):
+  - (A) **Non-uniform split, local to the backend.** The batch lock keeps only the physical half: the read buffer,
+    `rtx`/`buckets` fields, its `txLive` share, and a `txMu` slot. Its state agreement comes from its own `γ.rvs` half,
+    which it already has. The ghost parts (`γ.rd`, `γ.rvs`, `γ.cur`, `γ.hist`, `clnPart`) stay whole with the mutex.
+    `rtRes_cm_open` then splits in two: a ghost open before the hook, which needs only the mutex's part and leaves
+    `batchLocked` whole for the hook, and a physical join after it, when Go's `reset`/`commit`/`begin` change the
+    fields. `rtRes` and the ReadSide lemmas (`cm_open`/`cm_close*`, the write-back) are restated on the two parts.
+    Readers' fractions change as in 38389a47309.
+  - (B) **The half beside `batchLocked`, held by the lock's holder.** `batchTx.Lock`/`LockInsideApply` give
+    `batchLocked ∗ rtHalfB`, and `Unlock`/`Commit` take both. The post-lock hook gets both. The pre-commit hook gets
+    `batchLocked` alone, since the holder has the half joined at that point. One owner (the holder) in every phase, but
+    every client of the batch lock (mvcc, schema, the server's apply and hooks) must frame the half through.
+  - Recommendation: (A). It stays inside the backend, and no client spec moves. (B) changes client-facing specs that
+    other leads' proofs use.
+- **Unchanged:** f03f6432e96's finding (the BL read has no rule; `metaSnap.law` needs one); 38389a47309's `rtResM`,
+  readers' `rtHeld` fraction, and `rtHeldBL`/`specBL` shapes.
