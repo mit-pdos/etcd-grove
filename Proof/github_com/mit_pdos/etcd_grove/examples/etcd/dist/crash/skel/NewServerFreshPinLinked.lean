@@ -3,7 +3,7 @@
 pre-open handle (`isDataStoreUB`) and its pre-handover part (`PreDB`) carry from `dataAllocB_pinned` on.
 * `dataBorn_handoverAt`: agy-1's `dataBorn_handover` (`m1/DataBornHandover`) with the pin as an input and the floor it
   names as the output's (`bornPinD_agree`); the same proof, DataBorn unchanged.
-* `X04.dataHandoverPin`: the law at the member, as `X04.dataHandover` (`RealFreshLinked`). Linking tier (it reads the
+* `X04.dataHandoverPin`: the law at the member (`X04.dataHandover`, unused, deleted by WAL lead 64). Linking tier (it reads the
   member's realization, `RealRowsLinked`). -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
@@ -52,7 +52,9 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
               (fun w' d' => RestDBw c img eqD w' L' d')⌝ ∗
         DS ∗ tokD ∗
         bornRunCode c img eqD L γd γf (walLbF (P := skelP) walOf γf) γB i0 (W64 0) ∗
-        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
+        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
+        -- (WAL lead 64) the born store at `γf` (its floor's membership, `bornStoreFloor.law`)
+        ∃ (g : DataGB) (WLb : Nat → IProp GF), dataStoreB c img eqD L g γd γf WLb := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hpin _ Hho Hpre
   iunfold backendHoB at Hho
@@ -80,7 +82,11 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
     iframe HDS Hv Hrun
     ipureintro; exact ⟨hgn, hi, Nat.zero_le _⟩
   icases Hwb with ⟨%w0, #Hb0, %hw0⟩
-  iexists w0; iframe Hb0; ipureintro; exact hw0.2
+  iexists w0; iframe Hb0
+  isplitr
+  · ipureintro; exact hw0.2
+  iexists g, _
+  iexact HDS
 
 end handoverAt
 
@@ -101,8 +107,8 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a :
 
 /-- I-B, I-L, I-S (W45 Addendum 7, P1.b′). **D59 at the member's pinned floor** (`ImgR.dataHandoverPin.spec` on `FDB`):
 the pin `bornPinD γd γf` (`isDataStoreUB`'s), and `dataBorn_handoverAt` at the member's snapshot names, image and lower
-bound, as `X04.dataHandover`. -/
-theorem dataHandoverPin
+bound. -/
+theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (π : NetProtoGS) (hKS : a.seams = seams G π bl c d i) :
     ImgR.dataHandoverPin.spec (member c d bl i a) a.seams := by
@@ -157,7 +163,9 @@ theorem dataHandoverPin
     isplitr
     · ipureintro; exact hok
     iExactEq Hdr; rfl
-  iframe HDS Htok Hpend
+  icases Hwb with ⟨%w0, #Hb0, %hw0, %g, %WLb, #Hst⟩
+  ihave #Hfm := hFl (image c d bl) sameImage L g γd γf WLb $$ Hst
+  iframe HDS Htok
   isplitl [Hcode]
   · iunfold freshTicket
     iintro %cfg' %srv %c0 %J %hc #Hdd
@@ -167,7 +175,10 @@ theorem dataHandoverPin
     isplitl [Hcode]
     · iExactEq Hcode; rfl
     · iExactEq Hdd; rw [heq]
-  icases Hwb with ⟨%w0, #Hb0, %hw0⟩
+  isplitl [Hpend]
+  · isplitl [Hpend]
+    · iexact Hpend
+    · iExactEq Hfm; rfl
   iexists w0
   iframe Hb0
   ipureintro; exact hw0

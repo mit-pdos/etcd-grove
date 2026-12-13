@@ -102,6 +102,10 @@ theorem D28_restTransferD :
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ R.RestD L' w d :=
   X04.restTransferD c d bl i (inputs π bl c d i) (memberNameD_len d i Hd)
 
+/-- (WAL lead 64) The born store's floor membership (`X04.bornStoreFloor.law`): open until WAL lead 63's registry
+(`wal-floor`) keeps `floorReg_open`'s `floorMem` at the open (`Stage1.Holes.floor`). -/
+theorem floor_mem : X04.bornStoreFloor.law (memberDataNU c d bl i) := by sorry
+
 /-- D29 (filled: `X04.dataOpen`, `DataBorn` + `RestDBw` at `W24_lb`). -/
 theorem D29_dataOpen :
     let R := realR d π bl c i
@@ -113,7 +117,7 @@ theorem D29_dataOpen :
     ⊢ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
-  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (fun _ _ _ => rfl)
+  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (floor_mem bl c d i) (fun _ _ _ => rfl)
 
 /-- W33. Filled at the actual member by X04.walOpen. -/
 theorem W33_walOpen :

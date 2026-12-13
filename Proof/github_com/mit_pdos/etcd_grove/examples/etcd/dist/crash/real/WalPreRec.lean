@@ -408,6 +408,7 @@ def walRestRepH (a : WalA GF) (Hc : WalHist) : WalAbs → IProp GF
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ Hc false ∗
         ⌜md = walMetaEnc id cid ∧ m = (walNz Hc).length ∧ c :: H = walReadsOf Hc⌝)
 
+omit sem wal_sem package_sem in
 theorem walRestRepH_rep (a : WalA GF) (Hc : WalHist) (w : WalAbs) :
     walRestRepH a Hc w ⊢ WalU.walRestRep a w := by
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
@@ -547,6 +548,7 @@ theorem walPreKeepR_of (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName �
     iframe H1 H2
     ipureintro; exact hs
 
+omit sem wal_sem package_sem in
 /-- (I-W) **`WalU.walRestRep` with its history named**: every at-rest representation is `walRestRepH` at some history
 (the converse of `walRestRepH_rep`). -/
 theorem walRestRep_H (a : WalA GF) (w : WalAbs) : WalU.walRestRep a w ⊢ ∃ Hc, walRestRepH a Hc w := by
@@ -591,6 +593,7 @@ def walRestWM (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp G
   iprop(∃ (a : WalA GF) (Hc : WalHist), WalU.walAreaRest a ℓ ∗ walRestRepH a Hc w ∗
     (⌜walSavedAbs w⌝ -∗ walPreRecR a cl QF Hc ∗ walDangR cl QF Hc ∗ walSelfR cl QF Hc))
 
+omit sem wal_sem package_sem in
 /-- The member's at-rest WAL forgets its record. -/
 theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs) :
     walRestWM ℓ cl QF w ⊢ WalU.walRestW ℓ w := by
@@ -601,6 +604,7 @@ theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 �
   iframe Har
   iapply walRestRepH_rep a Hc w $$ Hrep
 
+omit sem wal_sem package_sem in
 /-- A WAL without a `Save` is the member's at-rest WAL with no record. -/
 theorem walRestWM_of_unsaved (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs)
     (hs : ¬ walSavedAbs w) : WalU.walRestW ℓ w ⊢ walRestWM ℓ cl QF w := by

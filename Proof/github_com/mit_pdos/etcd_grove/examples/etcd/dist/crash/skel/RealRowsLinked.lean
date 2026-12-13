@@ -18,6 +18,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestTransfer
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalPreRec
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCrashW33R
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorReg
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -82,6 +85,15 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       ∃ g : GName, WalKeepR.sdAtR γw g γf)
 
+/-- I-W, I-S. The member's cross-generation certificate form (`QF`; ledger "the member's RestW keeps a saved WAL's
+cross-generation record"): `memberQF` at the member's registry and snapshot directory. -/
+def qfM (L : GooseLocalGS etcdDistGF) : GName → w64 → IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  memberQF (memberDataNU c d bl i).γr (memberDataNU c d bl i).γsd
+
+/-- The member's `QF` reads only global ghost state: it is the same at every generation. -/
+theorem qfM_gen (L L' : GooseLocalGS etcdDistGF) : qfM c d bl i L = qfM c d bl i L' := rfl
+
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
   realExtra c d bl i (codeW c d bl i)
@@ -100,8 +112,23 @@ def parts (a : Inputs) : ImgR.Parts etcdDistGF :=
 retains the member ID in its bytes and a commit covering the bootstrap prefix. -/
 def member (a : Inputs) : ImgR etcdDistGF :=
   { ImgR.ofParts (parts c d bl i a) c d bl i with
-    RestW := fun L w => let Q := parts c d bl i a; iprop(Q.RestW L w ∗
-      ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) w⌝) }
+    RestW := fun L w => letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+      iprop(WalKeepR.walRestWM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (qfM c d bl i L) w ∗
+        ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) w⌝) }
+
+/-- The early crashes' images have no `Save`. -/
+theorem unsaved_of {w : WalAbs} (h : w = .none ∨ ∃ md, w = .made md [] 0) : ¬ WalKeepR.walSavedAbs w := by
+  rcases h with rfl | ⟨md, rfl⟩ <;> intro h <;> exact h
+
+/-- (I-S; WAL lead 64, ledger "the member's pending slot carries the floor's membership"; codex-1 #92 7679742562)
+**The born store at its floor `γf` has `γf` in its member's registry.** A named premise until WAL lead 63
+(`wal-floor`) keeps the persistent `floorMem` that `floorReg_open` returns at the open; NOT provable at today's
+`dataStoreB` (no registry slot). -/
+def bornStoreFloor.law (M : DataNU) : Prop :=
+  ∀ (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (eqD : backend.Data → backend.Data → Prop)
+    (L : GooseLocalGS etcdDistGF) (g : DataGB) (γd γf : GName) (WLb : Nat → IProp etcdDistGF),
+    dataStoreB (G := G) M img eqD L g γd γf WLb ⊢
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; floorMem M.γr γf)
 
 variable (a : Inputs)
 theorem initialDirectory :
@@ -207,7 +234,10 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     iintro Hs Hf
     imod hf $$ Hs Hf with ⟨H1, H2, ⟨-, Hw⟩, Hd, H3, H4⟩
     imodintro
-    iframe H1 H2 Hw Hd H3 H4
+    iframe H1 H2 Hd H3 H4
+    isplitl [Hw]
+    · iapply WalKeepR.walRestWM_of_unsaved _ _ _ WalAbs.none (fun h => h)
+      iExactEq Hw; rfl
     ipureintro; intro _ he; contradiction
   ifFirst := skelK_ifFirst (memberClD c d bl).γ.cl
   protoOut := facade_protoOut (parts c d bl i a) c d bl i
@@ -268,6 +298,8 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
       rcases hp.2.2 with rfl | ⟨md, rfl⟩ <;> intro _ he <;> contradiction
     isplitl [HC']
     · iExactEq HC'; simp only [memberDataNU]
+    ihave Hwr := WalKeepR.walRestWM_of_unsaved (hG := ⟨G, L0'⟩) (memberWalLoc (memberNameD d i))
+      (memberClD c d bl).γ.cl (qfM c d bl i L0') w' (unsaved_of hp.2.2) $$ Hwr
     iframe Hwr Hdr Hsave
     ipureintro
     exact hp.2.1
@@ -304,6 +336,8 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     iexists md, d', C'
     ihave Hsave : ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) (.made md [] 0)⌝ $$ []
     · ipureintro; intro _ he; contradiction
+    ihave Hwr := WalKeepR.walRestWM_of_unsaved (hG := ⟨G, L0'⟩) (memberWalLoc (memberNameD d i))
+      (memberClD c d bl).γ.cl (qfM c d bl i L0') (.made md [] 0) (unsaved_of (.inr ⟨md, rfl⟩)) $$ Hwr
     iframe Hwr Hdr Hsave
     isplitl [HC']
     · iExactEq HC'; simp only [memberDataNU]
@@ -353,6 +387,8 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     iexists md, d', C'
     ihave Hsave : ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) (.made md [] 0)⌝ $$ []
     · ipureintro; intro _ he; contradiction
+    ihave Hwr := WalKeepR.walRestWM_of_unsaved (hG := ⟨G, L0'⟩) (memberWalLoc (memberNameD d i))
+      (memberClD c d bl).γ.cl (qfM c d bl i L0') (.made md [] 0) (unsaved_of (.inr ⟨md, rfl⟩)) $$ Hwr
     iframe Hwr Hdr Hsave
     isplitl [HC']
     · iExactEq HC'; simp only [memberDataNU]
@@ -362,6 +398,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     · iExactEq Hrs; simp only [memberDataNU]
     · iExactEq Hvac; simp only [memberDataNU]
 
+include sem in
 /-- I-F, I-W, I-B. W41/D39/D40 (hole #9): combined WAL + born data store allocation at the actual member. -/
 theorem alloc (Hd : d.WellFormed) :
     let R := member c d bl i a
@@ -376,12 +413,17 @@ theorem alloc (Hd : d.WellFormed) :
   letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
   dsimp only [R, member, ImgR.ofParts, parts, memberParts, skelK]
   iintro Hcl ⟨Hw, -⟩ Hd0
+  ihave Hw : WalU.RestW (memberWalLoc (memberNameD d i)) L w $$ [Hw]
+  · iunfold WalU.RestW
+    iapply WalKeepR.walRestWM_rest (hG := ⟨G, L⟩) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl
+      (qfM c d bl i L) w
+    iexact Hw
   iapply allocB_stores_pinned c d bl i (image c d bl) sameImage
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ Hd L w dd E C hU $$ Hcl Hw Hd0
 
 /-- I-B, I-S, I-W. D29 (hole #7): `ImgR.Specs.dataOpen` on `DataBorn` + `RestDBw` at the actual member
 (with `a.lb` equal to `walLbF walOf`, as W24 chooses). -/
-theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
+theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j) :
     let R := member c d bl i a
     ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd : GName) (w : WalAbs) (dd : DA) (C : List R.K.P.Ent)
@@ -445,7 +487,11 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   iexists γf
   isplitr; · iexact Hsd
   isplitr; · iexact Hbp
-  isplitl [Hpend]; · iexact Hpend
+  isplitl [Hpend]
+  · ihave #Hfm := hFl (image c d bl) sameImage L g γd γf _ $$ HDS
+    isplitl [Hpend]
+    · iexact Hpend
+    · iExactEq Hfm; rfl
   let DS : IProp etcdDistGF :=
     dataKeepB (memberDataNU c d bl i) (image c d bl) sameImage L g γd γf
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf)
@@ -572,29 +618,56 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
       ⊢ idIssueCrashStart (gooseIdIssueGS (L := Robust.atCtxD (atCtx L)))
       (gooseIdIssueGS (L := Robust.atCtxD ⟨fl', lctx, nh', gs', th', cr'⟩)) from .rfl) $$ Hic
   ihave #Hcr := (show crashed (hC := L.goose_crashGS) ⊢ crashed (hC := (atCtx (atCtx L)).goose_crashGS) from .rfl) $$ Hcr
-  iunfold WalU.walRestW at Hw
-  icases Hw with ⟨%a, Har, Hrep⟩
+  iunfold WalKeepR.walRestWM at Hw
+  icases Hw with ⟨%a, %Hc, Har, Hrep, Hrec⟩
   iunfold WalU.walAreaRest at Har
   icases Har with ⟨%hp, #Hai, Hak, Hct⟩
   icases WalU.walAreaFreshAK_facts a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hfa, Hak⟩
   icases WalU.walAreaFreshAK_rb a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hrb, -⟩
-  ihave %hr := WalU.walRestRep_rest a w $$ Hrep
   icases (BI.and_intro .rfl (restDBw_si (memberDataNU c d bl i) (image c d bl) sameImage w (atCtx L) dd)) $$ Hd with ⟨Hd, #Hsi⟩
   icases Hsi with ⟨%R0, #Hsi0⟩
-  imod WalU.walU_crashArea (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ (memberWalLoc (memberNameD d i)) Qc hQ V' R0 a w
-      $$ [] Hct [Hrep] Hcr Hos Hsi0 Hrest with ⟨%w', %hwc, Hwr, Hin⟩
+  imod WalU.walU_crashAreaR (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ (memberWalLoc (memberNameD d i)) Qc hQ V' R0 a
+      $$ [] Hct Hcr Hos Hsi0 Hrest with ⟨Hin, %W', Hcw, Har⟩
   · iunfold WalU.walAreaKeepU
     iframe Hai
     ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
-  · iintro %W' Hcw
-    imodintro
-    iexists w
-    isplitr
-    · ipureintro; exact WalU.walAbsCrash_refl_rest hr
-    iapply WalU.walRestRep_crash (atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) a W' w
-    iframe Hcw Hrep
-  have e := Perennial.EtcdGrove.Robust.walAbsCrash_of_rest hr hwc
-  subst w'
+  have hctxL : atCtx ⟨fl', lctx, nh', gs', th', cr'⟩ = (⟨fl', lctx, nh', gs', th', cr'⟩ : GooseLocalGS etcdDistGF) := rfl
+  ihave Hwr : WalKeepR.walRestWM (hG := ⟨G, ⟨fl', lctx, nh', gs', th', cr'⟩⟩) (memberWalLoc (memberNameD d i))
+      (memberClD c d bl).γ.cl (qfM c d bl i ⟨fl', lctx, nh', gs', th', cr'⟩) w $$ [Hcw Har Hrep Hrec]
+  · by_cases hs : WalKeepR.walSavedAbs w
+    · ihave ⟨#Hr, #Hdg, #Hs⟩ := Hrec $$ %hs
+      rcases w with _ | ⟨md, _ | ⟨c0, H⟩, m⟩
+      · exact hs.elim
+      · exact hs.elim
+      icases WalKeepR.walRestRepH_saved_crash (atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) a W'
+        (memberClD c d bl).γ.cl (qfM c d bl i (atCtx L)) 0 Hc md c0 H m $$ [Hcw Hrep] with ⟨Hrep', #Hr'⟩
+      · iframe Hcw Hrep Hr Hs
+      iunfold WalKeepR.walRestWM
+      iexists { a with W := W' }, Hc
+      isplitl [Har]
+      · iExactEq Har; rfl
+      isplitl [Hrep']
+      · iExactEq Hrep'; rfl
+      iintro -
+      isplitr
+      · iExactEq Hr'; rfl
+      isplitr
+      · iExactEq Hdg; rfl
+      · iExactEq Hs; rfl
+    · iclear Hrec
+      ihave Hrep := WalKeepR.walRestRepH_rep a Hc w $$ Hrep
+      ihave Hrep' := WalU.walRestRep_crash (atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) a W' w $$ [Hcw Hrep]
+      · iframe Hcw Hrep
+      icases WalKeepR.walRestRep_H (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) { a with W := W' } w $$ Hrep'
+        with ⟨%Hc', Hrep'⟩
+      iunfold WalKeepR.walRestWM
+      iexists { a with W := W' }, Hc'
+      isplitl [Har]
+      · iExactEq Har; rfl
+      isplitl [Hrep']
+      · iExactEq Hrep'; rfl
+      iintro %h
+      exact (hs h).elim
   imod restDBw_crash_same Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i)
       (image c d bl) sameImage w dd R0 etcd_theFs hdf $$ [] Hd [Hin] Hic with Hd'
   · iapply image_gen
@@ -602,7 +675,9 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
         dataInU (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ Qc R0 (memberDataNU c d bl i).dd V' from .rfl)
     iexact Hin
   imodintro
-  iframe Hwr Hsaved
+  iframe Hsaved
+  isplitl [Hwr]
+  · iExactEq Hwr; rfl
   iexact Hd'
 
 /-- I-M. The fully assembled six fields. The walk and canonical Start are consumed
