@@ -202,6 +202,61 @@ theorem seam_open_owner (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHist
   ipureintro
   exact ⟨hr, hrw, hb⟩
 
+/-- I-W, I-CU. At C12 exit the record's metadata pointer and the
+synchronized abstract mark identify the handle's IDs and the complete
+raw mark. Keep the physical open separate from the pending owner's
+half, exactly as required by the constructor and its later handoff. -/
+theorem seam_rows_owner (γw : GName) (v : bootstrappedWAL) (w : WalAbs) (S : RaftState)
+    (cid : w64) (hm : walMetaAt w (memberIdD d i) cid) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    catchUpRecord (catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)) γw v w S ∗
+      v.meta' ↦□ snapshotMetadata.mk (memberIdD d i) cid ⊢
+      ∃ (h : WalH etcdDistGF) (Hs : WalHist) (γf : GName) (S' : RaftState),
+        wal.restartOkL cfg (memberIdD d i) cid v.w' h (walLastRead w) Hs ∗
+        (∃ qp, walAreaHeld h.toWalA qp) ∗ walRecRows (memberIdD d i) cid (walLastRead w) v ∗
+        ⌜v.w' = h.w ∧ walRead Hs = some (walLastRead w) ∧ walReadFacts (walLastRead w)⌝ ∗
+        seamPending c d bl i L γw γf h (walLastRead w) S' ∗
+        WalU.walAreaKeepU (memberWalLoc (memberNameD d i)) h.toWalA := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  simp only [catchUpRecord, catchUpStore, seamCatch, seamOpen]
+  iintro ⟨⟨⟨%a, %sd, %Hs, -, -, Hp, ⟨%h, %H, %m, %hw, Ho, Hop, Hpur, -⟩, -⟩, Hrows⟩, #Hmeta⟩
+  iunfold seamOwner at Ho
+  icases Ho with ⟨%γf, %γs, %g, %γb, %xc, %Hs0, %q, %hr, #Hi, #Hr, #Hgs, #Hsd, #Hb, #Hown, -,
+    Hw, Hpin, #Hkeep, Harea, #Hsyn, %S', Hfix, #Himg⟩
+  obtain ⟨hdir, hle, hread, he, -, hstrict⟩ := hr
+  obtain ⟨B, hb⟩ := hm
+  have hmk := seam_synced_end _ _ _ _ _ (hb.symm.trans he) hle hstrict
+  subst m
+  have hmd : h.md = walMetaEnc (memberIdD d i) cid := (WalAbs.made.inj (hb.symm.trans he)).1.symm
+  obtain ⟨hwl, hclean⟩ := hw
+  change walNeedsDrop H = false at hclean
+  icases crashK.crashImageR_facts c.γ.cl S' (walLastRead w) $$ Himg with ⟨-, %hf⟩
+  iexists h, H, γf, S'
+  isplitl [Hop Hpur]
+  · iapply (wal.restartOkL_share cfg (memberIdD d i) cid v.w' h (walLastRead w) H).2
+    rw [walRestartHist_noDrop hclean]
+    iframe Hop Hpur Hsyn
+    iunfold walMetaIs
+    ipureintro; exact ⟨hwl, hread, hmd, hdir, hf⟩
+  isplitl [Harea]
+  · iexists q; iexact Harea
+  isplitl [Hrows]
+  · iunfold walRecRows
+    iunfold walRecRowsC at Hrows
+    icases Hrows with ⟨Hsnap, Hrest⟩
+    iframe Hsnap Hmeta Hrest
+  isplitr
+  · ipureintro; exact ⟨hwl.symm, hread, hf⟩
+  iframe Hkeep
+  iunfold seamPending
+  iexists Hs0, S, γs, w
+  iframe Hi Hr Hgs Hp Hown Hw Hpin Himg Hfix
+  isplitr
+  · iexists g; iexact Hsd
+  isplitr
+  · iexists γb, xc; iexact Hb
+  ipureintro; rfl
+
 end X04
 end member
 end Perennial.EtcdGrove.etcd_dist.Skel
