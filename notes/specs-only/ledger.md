@@ -53886,3 +53886,14 @@ record's own handover to the commit invariant. Both ordinary recovery
 and recovery during a subsequent rename consume the token once and
 recover the same durable pair and payload. Code still needs the actual
 commit handle to use the writer. No new parent premise or ghost name.
+
+### 2026-12-13 · I-B, I-L · Bind the live writer to its crash record
+
+The running view and open record carry the same optional retirement
+name. Plain restart records have no name. A live replacement keeps
+exclusive ownership of its live right with its crash pin. On crash the
+record returns either retirement or the guard with the original stage.
+The matching live right rules out retirement. During the next install
+code can extract that right and can restore it on abort. Existing
+take and rename steps preserve the name. No extra ghost allocation,
+change to the final theorem, or new parent premise.
