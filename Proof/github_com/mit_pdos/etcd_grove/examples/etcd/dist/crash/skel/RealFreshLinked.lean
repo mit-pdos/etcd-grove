@@ -62,7 +62,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       bootstrap.specFresh (member c d bl i a) L) :
-    newServerFresh.toHandover (member c d bl i a) a.seams c d bl i := by
+    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
   let x := extra c d bl i a

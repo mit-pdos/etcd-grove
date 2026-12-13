@@ -7,6 +7,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.FacadeRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshSeam
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FreshBuiltRF
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartGlue
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootDist
 public import Proof.go_etcd_io.raft.v3.BootMarshal
@@ -27,6 +28,19 @@ open Iris Iris.BI Iris.ProofMode Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 open Perennial.EtcdGrove.Robust (MemberDur)
 
+/-- I-R. The core's built server exposes the raft member's read-only ID. -/
+private theorem fresh_member_id [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
+    [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (t : Option Fs.Ino) (q : Qp) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ⊢ srvMemberIDAddr s ↦□ γn.id := by
+  iintro H
+  iunfold srvBuiltGF at H
+  iNamedPrefix H "F"
+  iexact FHmid
+
 section law4
 
 variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
@@ -41,24 +55,15 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
-/-- I-F, I-W, I-B, I-R, I-S. At the return of NewServer, before the
-stores' handover. The constructor owns the actual open handles and
-the data directory share. The remaining wand uses the names chosen by
-the stores and finishes the common built row at the empty applied log. -/
-def freshReturn (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
+
+/-- I-F, I-R, I-B, I-W, I-S. The single built row once the running
+resources at the floor chosen by the stores have been supplied. -/
+def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF)
-    (lg : Loc) (γn : NetNames etcdDistGF) (id : w64) (γl : GName) : IProp etcdDistGF :=
+    (lg : Loc) (γn : NetNames etcdDistGF) (id : w64) (γl : GName)
+    (γw γd : GName) (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ (γw γd γa γh γp γcl γs : GName) (hl bk : Loc)
-      (Lk : TLink etcdDistGF) (w : Robust.WalAbs)
-      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-      (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF),
-    ⌜R.cfgOk cfg ∧ R.K.αw w ≠ .none ∧ Perennial.EtcdGrove.Skel.Model.WOk [] (R.K.αw w) [0]⌝ ∗
-    freshCell R L γw γd γa γh γp γcl γs ∗ token (GF := etcdDistGF) γh ∗
-    snapAvailR (GF := etcdDistGF) γa 0 ∗ R.K.Clb [] ∗ (R.FW L).walHandleHoU γw hl ∗
-    walAbsU (GF := etcdDistGF) γw (1 : Qp).half w ∗ (R.FD L).isDataStoreO γd ∗
-    (R.FD L).backendHoU γd bk Lk (fun _ => iprop(True)) cfg ∗ dataHalfKA cfg.DataDir' ∗
-    ∀ (γf : GName) (f : Bool),
+  iprop(∀ (γf : GName) (f : Bool),
       ⌜(∀ s c0, SrvLent.startOk ((KS L γw γd γf).modeAt s c0)) ∧
         (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0⌝ -∗
       (KS L γw γd γf).Qo γrn -∗ (KS L γw γd γf).Qs i0 γrn.wal.h -∗ (KS L γw γd γf).RD -∗
@@ -67,9 +72,64 @@ def freshReturn (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         backend.bPathQ db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 i0 J (W64 0)) -∗
       R.BuiltR L srv ρ E₀ lg γn id .none γl)
 
+/-- I-F, I-W, I-B, I-R, I-S. At the return of NewServer, before the
+stores' handover. The constructor owns the actual open handles and
+the data directory share. The remaining wand uses the names chosen by
+the stores and finishes the common built row at the empty applied log. -/
+def freshReturn (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName)
+    (L : GooseLocalGS etcdDistGF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF)
+    (lg : Loc) (γn : NetNames etcdDistGF) (id : w64) (γl : GName) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(∃ (γw γd γa γh γp γcl γs : GName) (hl bk : Loc)
+      (Lk : TLink etcdDistGF) (w : Robust.WalAbs)
+      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+      (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF),
+    ⌜γrn.id = id ∧ ρ.rd.raft.raft.snapLoc γrn.id = some γsd ∧ R.cfgOk cfg ∧ R.K.αw w ≠ .none ∧ Perennial.EtcdGrove.Skel.Model.WOk [] (R.K.αw w) [0]⌝ ∗
+    freshCell R L γw γd γa γh γp γcl γs ∗ token (GF := etcdDistGF) γh ∗
+    snapAvailR (GF := etcdDistGF) γa 0 ∗ R.K.Clb [] ∗ (R.FW L).walHandleHoU γw hl ∗
+    walAbsU (GF := etcdDistGF) γw (1 : Qp).half w ∗ (R.FD L).isDataStoreO γd ∗
+    (R.FD L).backendHoU γd bk Lk (fun _ => iprop(True)) cfg ∗ dataHalfKA cfg.DataDir' ∗
+    freshComplete R KS L srv ρ E₀ lg γn id γl γw γd γrn i0 ci E)
+
+/-- I-W, I-B, I-S. Apply the two store transitions to the concrete
+constructor resources at the generation's notCrashed step. The data
+store chooses the floor used by the WAL and by the common built row. -/
+theorem freshReturn_handover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
+    (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.spec R)
+    [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
+    (γsd : GName) (L : GooseLocalGS etcdDistGF) (hl : L.goose_go_local_context = lctx)
+    (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF) (lg : Loc)
+    (γn : NetNames etcdDistGF) (id : w64) (γl : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    ⊢ freshReturn R KS γsd L srv ρ E₀ lg γn id γl -∗ notCrashed (hC := L.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := L.goose_crashGS) ∗
+      ∃ (γw γd γf : GName) (wh bk : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+        (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF),
+        ⌜γrn.id = id ∧ ρ.rd.raft.raft.snapLoc γrn.id = some γsd ∧ R.cfgOk cfg⌝ ∗
+        R.CodeWF L γw γf wh ∗ R.CodeDF L γd γf bk ∗ dataHalfKA cfg.DataDir' ∗
+        freshComplete R KS L srv ρ E₀ lg γn id γl γw γd γrn i0 ci E := by
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hl
+  subst lc
+  let L : GooseLocalGS etcdDistGF := ⟨fl, lctx, nh, gs, th, cr⟩
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+  iintro H Hnc
+  iunfold freshReturn at H
+  icases H with ⟨%γw, %γd, %γa, %γh, %γp, %γcl, %γs, %wh, %bk, %Lk, %w, %cfg, %γrn, %i0, %ci, %E,
+    %h, #Hcell, Hth, #H0, #HC, Hwh, Hw, Hds, Hbk, Hdir, Hfinish⟩
+  obtain ⟨hr, hs, hc, hne, hw⟩ := h
+  imod (fresh_handover R hWh hDh L ⊤ CoPset.subseteq_top γw γd γa γh γp γcl γs wh bk Lk
+    (fun _ => iprop(True)) w [] cfg hne hw) $$ Hcell Hth Hnc H0 HC Hwh Hw Hds Hbk
+    with ⟨Hnc, %γf, Hcw, Hcd⟩
+  imodintro
+  iframe Hnc
+  iexists γw, γd, γf, wh, bk, cfg, γrn, i0, ci, E
+  iframe Hcw Hcd Hdir Hfinish
+  ipureintro; exact ⟨hr, hs, hc⟩
+
 /-- I-F. The member's first NewServer call through the success boundary
 where the running store rows are needed. -/
-abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (c : ClusterNames) (d : Deployment)
+abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName) (c : ClusterNames) (d : Deployment)
     (boot : List LogEntry) (i : Nat) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
@@ -85,7 +145,7 @@ abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (ImgR.IB R).code γm L .fresh -∗
       server.MainLogger.nsStepB
-        (fun srv ρ E₀ γl => freshReturn R KS L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) γl)
+        (fun srv ρ E₀ γl => freshReturn R KS γsd L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) γl)
         (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
 
 set_option maxHeartbeats 3200000 in
@@ -118,7 +178,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hCfg : cfgOk.law R d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd) :
-    newServerFresh.toHandover R KS c d bl i := by
+    newServerFresh.toHandover R KS γsd c d bl i := by
   intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -405,7 +465,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- On success package the common built row at the seam chosen by handover.
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h, %HE, Hth, #H0,
-    ⟨%hl, %bkl, Hho, Hbk⟩, ⟨%cid, HwA⟩, HdsO, Hstk, Hwb, Hbg, Hgap, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli,
+    ⟨%hl, %bkl, Hho, Hbk⟩, ⟨%cid, HwA⟩, HdsO, Hstk, Hwb, Hbg, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli,
     Httl, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
@@ -426,13 +486,25 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
     γrn, i0, ci, E
+  ihave ⟨Hbg, #Hrid⟩ := BI.persistent_entails_left
+    (fresh_member_id _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) $$ Hbg
+  ihave #Hnm0 := Hnm
+  iunfold srvNetMember at Hnm0
+  icases Hnm0 with ⟨⟨%γsd', #Hproc⟩, -⟩
+  iunfold srvProcOk at Hproc
+  icases Hproc with ⟨%ll, %cc, %st', %rr, -, -, #Hnid, -⟩
+  icombine Hrid Hnid gives %hid
   isplitr
-  · ipureintro; exact ⟨hCfgOk, hMade _ _ _⟩
+  · ipureintro
+    refine ⟨hid, ?_, hCfgOk, hMade _ _ _⟩
+    rw [hid, hγ]
+    exact hRows'
   iunfold srvStop.keepL at Hkeep
   icases Hkeep with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hdir⟩
   iframe Hcell Hth H0 Hho HwA HdsO Hbk Hdir
   isplitr
   · iapply hClb
+  iunfold freshComplete
   iintro %γf %f %hk HQo HQs HRD Hview #HroL Htk
   iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu

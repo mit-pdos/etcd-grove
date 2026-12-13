@@ -188,7 +188,7 @@ theorem fresh_linked [π : NetProtoGS]
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg) :
-    newServerFresh.toHandover (member c d bl i a) a.seams c d bl i := by
+    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
   apply fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
   intro L hl ht
   apply fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hMS L hl ht) _ (hCreate L hl ht)
