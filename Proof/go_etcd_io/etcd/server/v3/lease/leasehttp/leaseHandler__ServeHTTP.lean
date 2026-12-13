@@ -160,10 +160,10 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
   have Hresp : ∀ st w, st ∈ [W64 400, W64 405, W64 408, W64 413, W64 500] → ⊢ (H.proto a).resp R γk st w :=
     fun st w hst => (Hproto R Hpath).2.1 γk st w
       (by
-        simp only [List.mem_cons, List.mem_singleton] at hst
-        simp only [leasehttp.leaseErrStatuses, List.mem_cons, List.mem_singleton]
-        rcases hst with h | h | h | h | h <;> simp [h])
-      (fun h4 => by subst h4; revert hst; decide)
+        simp only [List.mem_cons] at hst
+        simp only [leasehttp.leaseErrStatuses, List.mem_cons]
+        rcases hst with h | h | h | h | h | h <;> simp_all)
+      (fun h4 => absurd (h4 ▸ hst) (by decide))
   have Hresp404 : ∀ w, R.path ≠ go!"/leases" → ⊢ (H.proto a).resp R γk (W64 404) w :=
     fun w hne => (Hproto R Hpath).2.1 γk (W64 404) w (by simp [leasehttp.leaseErrStatuses]) (fun _ => hne)
   have Hrh0 : (H.proto a).rhdr R [] := (Hproto R Hpath).2.2.2.2.1
@@ -269,7 +269,9 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
           icases Hli with ⟨#HNF, -, -, -, -, -, -, -, -, -, -⟩
           iunfold EtcdPb.leaseKeepAliveReqOwnC at Hc
           iunfold EtcdPb.leaseKeepAliveReqOwnAt at Hc
-          icases Hc with ⟨%sc, %qv, Hq, ⟨-, %Hqv⟩, %Hsc⟩
+          icases Hc with ⟨%sc, %qv, Hq, HqV, %Hsc⟩
+          iunfold EtcdPb.leaseKeepAliveReqOwnV at HqV
+          icases HqV with ⟨-, %Hqv⟩
           iStructNamed Hq
           wp_auto
           wp_apply hCtx r R (GoInterface.ok ri) $$ [$HR0] as %ctx #Hctx
