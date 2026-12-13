@@ -409,10 +409,11 @@ def dbRowW (c : DataNU) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalG
   dbRowP c (noRecord w) L hs d
 
 /-- (I-F; Data/K1 lead 19) **The data root's call permission before a snapshot directory exists**: whole, or (`some q`,
-while code probes a level with the fraction `q` lent) the rest of it. -/
+while code probes a level with the fraction `q` lent) the rest of it. (Data/K1 lead 20) The rest is nothing when the
+whole is lent (`q = 1`: `TouchDirAll`'s `mkdir` of a missing member directory takes the whole permission). -/
 @[reducible] def rootPermW (L : GooseLocalGS GF) (R : Roots) (dd : GoString) : Option Qp → IProp GF
   | none => osCallPerm (L := Robust.atCtxD L) (callKey R dd) 1
-  | some q => iprop(∃ qs : Qp, ⌜qs + q = 1⌝ ∗ osCallPerm (L := Robust.atCtxD L) (callKey R dd) qs)
+  | some q => iprop(⌜q = 1⌝ ∨ ∃ qs : Qp, ⌜qs + q = 1⌝ ∗ osCallPerm (L := Robust.atCtxD L) (callKey R dd) qs)
 
 /-- (I-F) **The data root's rights at rest at the snapshot directory `os`**: `dataRootU`'s, the root's whole call
 permission before the snapshot directory exists, its durable spine after. -/
