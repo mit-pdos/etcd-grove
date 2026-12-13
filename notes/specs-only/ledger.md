@@ -51269,3 +51269,32 @@ the trivial ones take `openPreR_of_openPre`.
     over `isDataStoreOB` (`bornPinD_agree`, `snapDirInvH_bare`), given `(a.seams L γw γd γf).Sd = srvSnapSd γsd γf`
     (`rfl` at `X04.seams`, a new hypothesis `hsd` of `fresh_of_bootstrap`, `fresh_linked`, `fresh_linked_fdb`).
 - **Status:** done, `9665a63ac7a` (full build green; A's and `etcd_robust.spec`'s closures and the tcb rows unmoved by it).
+
+## I-W, I-R. StartNode's lend gives raft's durability unhanded and drops `rk = 0`: hWh's keep has no producer (WAL lead 5, 2026-12-13)
+- **Spec:** `rnFreshLendK`'s give (`InvNodeStart.lean:306`; its copies `rnLendGiveS`, `m1/FacadeRaft.lean:163`)
+  quantifies the allocated durability `νk` with only `⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝`. Its one real producer,
+  `bootstrappedRaft.newRaftNode` at `ln = some l` (`bootstrappedRaft__newRaftNode.lean:122-126`), allocates with
+  `rnDurK_alloc_freshE`, which gives `νk.ab = (fun _ _ => True) ∧ νk.rk = 0` and the WAL slot unhanded
+  (`walSlotK`'s first arm), and passes on only `Hνk3` (x, sd, h).
+- **Defect (rule-1 test of `ImgR.walHandover.spec` over WalU, the same `νk` at `Hho` and at the crash):** the WAL
+  keep's crash (`walKeep_crashK`, `walKeep_crashK_img0`) needs `∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝` in `WK`.
+  (1) `rk = 0` is known at the allocation and dropped at the give (`Hνk3`). (2) `walHandedK` cannot be produced for that
+  `νk` at any later step: it is `νk.γu` discarded at `some (γw, md)`, and the slot reaches that arm only with
+  `⌜νk.ab = walAbsPartK γw md⌝`, while `νk.ab` is fixed to `True` at the allocation. So lead 4's repair (rulings 1-3:
+  `nodeVacantA` in `codeR_lend.law`, the handover opening `memberInvU`, the bind slot) cannot close `hWh`. The P1 gate's
+  `P1Iface.lend` (`m1/WalP1Gate.lean:244-248`) already states StartNode's lend as handed (`walHandedK νk γw md`,
+  `rk = 0`, the code's `walAbsU` half consumed, `walP1_fresh`/`rnFreshAllocK_holds`). The real lend path does not
+  produce that.
+- **Options:**
+  - (C, recommended: the gate's design) the lend allocates handed. `rnFreshLendK`'s give also takes `γw md` and the
+    two `walAbsU` halves at `.made md [] 0` (the code's from the core's `HkA`, which then leaves `Hho`; the store's out of
+    `storeLent`), and `newRaftNode` uses `rnFreshAllocK_holds`. The give's binder carries
+    `⌜νk.rk = 0 ∧ νk.ab = walAbsPartK γw md⌝ ∗ walHandedK νk γw md`, so `Qa νk` can hold them for both consumers (`hWh`,
+    `P1Iface.lend`).
+  - (A+B) keep the lend unhanded. (B) The give's binder carries `⌜νk.rk = 0⌝` (`Hνk` has it). (A) `walSlotFacts`
+    (`InvWalCrash.lean:1769`) drops its `walHandedK` key. Its only producer, `walSlotFacts_of`, already builds it from
+    the body's unconditional `walReadsCommitted`. `walKeep_crashK`'s `WK` then drops `∃ γw md, walHandedK`. This is
+    smaller, but it contradicts `P1Iface.lend`/`crash`, which use `walHandedK` to name `md` (#92 7667180217).
+- **Decision:** none yet. The choice spans the gate (WAL lead 3), the server's lend (`rnFreshLendK`,
+  `newRaftNode`; not in WAL lead 5's edit list from codex-1, #92 7673355635) and `hWh`, so it goes to the coordinator
+  and codex-1. No interface expanded (codex-1: "test the same νk at both Hho and the crash before expanding").
