@@ -1413,6 +1413,51 @@ theorem walDiskAt_crash_clean_keep0 (dir : GoString) (i : Nat) (d : WalDur) (hH 
   ipureintro
   exact ⟨hCc, ⟨dr, hdr, by rw [← hle.1]; exact hH⟩, by rw [hs']; rfl⟩
 
+/-- **A torn incarnation across a crash** (T3 non-return, #92 7678377776, WAL lead 47; I-W): a named, synced WAL whose
+incarnation `i` met a torn type has its incarnation `0` torn at the new generation (`walCrashCl`'s torn transfer: torn at
+the crash, synced, no cut pending — `walCut_excludes_torn`, from the frozen cut flag and the old view, no lock token —
+and named, so it survives). The crash view and the old view are given back, for the `_keep` lemmas. With
+`WAL.ReadAll.spec` at `Pt := False`, no `ReadAll` of incarnation `0` succeeds. -/
+theorem walTornI_crash_keep (dir : GoString) (i : Nat) (d : WalDur) (hm : d.H.length ≤ d.m) :
+    ⊢@{IProp GF} walCrashWal W W' -∗
+      walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗ walTornI (W := W) dir i -∗
+      walCrashWal W W' ∗ walDiskAtI (W := W) dir i d ∗ walTornI (W := W') dir 0 := by
+  iintro Hcw Hd #Hn #Ht
+  unfold walCrashWal walCrashCl
+  icases Hcw with ⟨%s, %s', %hc, Hg, HM', HI', #HP', ⟨%Tc, %Hc, %Cc, %c, Htc, Hcp, #Hw, #Hwt⟩, Hpre⟩
+  by_cases he : c = some dir
+  · icases walCut_excludes_torn (W := W) c dir i d $$ Hcp Hd Ht with %hne
+    iexfalso; ipureintro; exact hne he
+  unfold walDiskAtI walDirIsI walNamed
+  icases Hd with ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
+  icases Hn with ⟨%q, %Iq, #Hq, %Hdq⟩
+  subst hi
+  icases walTornAuth_lookup (W := W) Tc Hc Cc dir Iv $$ Htc Ht HI with ⟨%hTc, Htc, HI⟩
+  icases walOwn_agree (W := W) s M $$ Hg HM with %HMs
+  icases walGhost_inc (W := W) s Iv $$ Hg HI with ⟨Hg, HI⟩
+  icases walPastI_ghost_le (W := W) s Iv (q, Iq) $$ Hg Hq with %Hlq
+  obtain ⟨he2, dq, hdq, hnq⟩ := Hdq.cur (p := (q, Iq)) Hlq
+  obtain ⟨d2, h2, -, -, hn2⟩ := Hlq.2.2.2 dir dq hdq he2.symm
+  obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
+  obtain rfl : d2 = dr := by rw [hdr] at h2; exact (Option.some.inj h2).symm
+  have hnamed : d2.named = true := hn2 hnq
+  obtain ⟨-, -, hcw, -⟩ := hc.1
+  rcases hcw dir d2 hdr with ⟨hnf, -⟩ | ⟨I, k, -, -, hs'⟩
+  · rw [hnamed] at hnf; cases hnf
+  ihave Hg := walGhostI_ghost (W := W) s Iv $$ Hg
+  isplitl [Hg HM' HI' Htc Hcp Hpre]
+  · iexists s, s'
+    iframe Hg HM' HI' HP' Hpre
+    isplitr
+    · ipureintro; exact hc
+    iexists Tc, Hc, Cc, c
+    iframe Htc Hcp Hw Hwt
+  isplitl [HM HI]
+  · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, rfl⟩
+  iapply Hwt
+  ipureintro
+  exact ⟨hTc, he, ⟨d2, hdr, by rw [← hle.1]; exact Nat.le_trans hm hle.2.2.2.2.2.2.1⟩, by rw [hs']; rfl⟩
+
 /-- **A named, clean WAL with the empty history across a crash** (`hNT`, WT-1's route (1)): as
 `walDiskAt_crash_named_keep` at the bound `0` (the WAL survives: it is named), without the synced mark, and its
 incarnation `0` at the new generation recorded clean (`walCrashCl`). -/
