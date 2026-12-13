@@ -47620,3 +47620,21 @@ open. Retain W33's original crash image at the immutable raw history
 next to histSR, and the fact that the history has a writing operation.
 The at-rest WAL is saved and its contents are already identified in
 walOpen. This is persistent evidence about the original state only.
+
+## #92 7665505012 W06 close and reopen
+
+I-W, I-CU. The closed C12 handle preserves the open handle's clean
+history fact (no pending snapshot drop). Close is a history identity,
+so reopen need not move any durable state. Keep the call permission
+at the same Go context as the call, explicitly using atCtx L.
+The original closed predicate inferred L from the binder.
+
+## #92 7665505012 C12 SaveSnapshot call
+
+I-W, I-CU. cu.snap needs a snapshot index below 2^61, a canonical
+encoding at absent AutoLeave, and the WAL record size bound. Preserve
+the wire equality in walSnapOwnInP and pass the two bounds at cu.snap.
+The caller has a literal without unknown fields. Its membership at the
+certified commit is the nonempty bounded simple configuration, and
+readyFits bounds the committed log. Return these facts with the
+snapshot certificate. No extra hypothesis reaches the restart caller.
