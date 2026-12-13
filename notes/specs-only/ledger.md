@@ -49751,6 +49751,19 @@ spec of a Go function, no final statement.
   invariant closed crashed with `preW` (as `walU_lentCore`). The roots' shared invariant is `walAreaInv_shared` of the
   area's persistent part. Lead 22 takes it as the interface for `walKeep_crashK_img0`'s input.
 Decision: as above (T1).)
+(Addendum 13, 2026-12-13, WAL lead 2 (zeldovich-proving-3's WI-2 (a), `z4-t1-p1c/2026-12-13`). **The producer returns
+the deposit's crash tokens, before the edit.** Untrusted (defs tier), no spec of a Go function, no final statement.
+- **Need**: `WalP1GateReal.walStartLent0.law` (T1 lead 22) gives the keep's crash inputs `token νk.tk ∗ token νk.ν.stop`
+  beside the residue. Since Addendum 11 both are in the lent store's kit (`storeKitU`), which only the crash can take
+  out (the store's invariant has no lent arm without it). So the producer must hand them out where it closes the store
+  crashed.
+- **Change**: `walU_lentImgK0_of_lent : walLentR ℓ γw h νk -∗ preW γw -∗ crashed ={⊤}=∗ token νk.tk ∗ token νk.ν.stop ∗
+  walLentImgK0 L ℓ h 0`. `crashed` moves from an inner wand to a premise (it is persistent; every caller holds it at the
+  crash). The kit's names agree with `νk`'s by the lend record (`dghostVar_agree` of the kit's discarded copy and
+  `walLentR`'s, both at `depNamesU νk`). The kit's view half and `ok` are dropped at the crash.
+- **Consequence**: `walStartLent0.law` takes `crashed` as a premise too and gives the tokens and the residue together
+  (the gate's `walP1Crash_real` has `crashed` in hand: its spec's last premise).
+Decision: as above (WAL lead 2).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
