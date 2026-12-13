@@ -59,8 +59,9 @@ abbrev node.Advance.spec : Prop :=
   st.handling = some (es, L) →
   (∀ l, L = some l → l.dlv.length = uint.nat l.snap.Metadata'.Index') →
   -- ((2026-12-04, boot-pending; ledger entry of that date) a boot-pending node's `applied` passes
-  -- the bootstrap log's next entry only through `node.ApplyConfChange`)
-  (bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied) →
+  -- the bootstrap log's next entry only through `node.ApplyConfChange`; (2026-12-13, member-start lead 24a) after a
+  -- `Ready` without a snapshot only: a snapshot replaces the view, `confAt` at its index)
+  (L = none → bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isCluster γ N ∗ isNode n γ N id ∗
       nodeDriver n γ N st ∗ advReceipt st.storage st.delivered.length es L ∗ nodeConfig n γ N v ∗
       -- (raft-final, 2026-10-29, the design's A1, review 1's H1) the conf entries skipped only after a

@@ -190,7 +190,7 @@ theorem node.Advance.boot_pending (advance : node.Advance.spec (GF := GF) (hG :=
         nodeAppliedLb γ st.key st.delivered.length ∗ nodeConfig n γ N v) ∨
         (nodeStopped n γ N ∗ nodeDriver n γ N { st with handling := none }) }} := by
   have hle := hb.covered_le hnd hc
-  have hw := advance n γ N id st es none v hh (fun _ he => by cases he) (fun _ => hle)
+  have hw := advance n γ N id st es none v hh (fun _ he => by cases he) (fun _ _ => hle)
   simp only [Nat.max_eq_left hle] at hw
   iintro %Φ ⟨Hpkg,Hcl,Hnode,Hd,Ha,Hcfg⟩ HΦ
   iapply hw $$ [Hpkg Hcl Hnode Hd Ha Hcfg] HΦ
