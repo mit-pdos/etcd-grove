@@ -94,7 +94,8 @@ abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
 guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them),
 and the local `SaveSnap` evidence the seam's snapshot hook `K.Sd` (member-start lead 22; I-S, I-W). -/
 def RestartSeam.modeAt (K : RestartSeam GF) (s : Loc) (c0 : Nat) : SrvLent GF :=
-  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd⟩
+  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd,
+    fun _ => iprop(True)⟩
 
 /-- **The ticket's bind at the server** (I-B, I-S; ledger 2026-12-12 (a) change 1, the coordinator's "law turning the
 pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `s` with its data directory field at
@@ -227,6 +228,9 @@ abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (sdK : w64 → IProp GF)
           -- (I-N; member-start lead 23a, step D) the recovered boot members: the first `min |A₀| bootLen` (until then
           -- (lead 13) `γr.boot.length ≤ max k0 A₀.length`, false inside the bootstrap batch)
           k0 = min A₀.length γr.boot.length ∧
+          -- (I-N; member-start lead 23a) raft's view the recovered members' ids (`srvMemIds`: the voters past the
+          -- bootstrap batch, the boot prefix inside it; the node's `srvCfgOkN` row)
+          m = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀) ∧
           -- (member-start lead 19, F) the member the seam is at
           cv.ID' = id⌝ ∗
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗

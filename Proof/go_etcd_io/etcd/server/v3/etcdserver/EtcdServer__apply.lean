@@ -851,6 +851,9 @@ theorem EtcdServer.apply.wp_proofOn
         -- (I-N; member-start lead 14, codex-1's `srvMemIds_cc_inv`) the applied members hold the first voters, and at a
         -- bootstrap position the entry's change is that voter's, validated: what raft's boot-pending law takes
         imod srvMemIds_cc_inv γr.raft kv (A ++ ms.take (sint.nat j)) m cm Hdec $$ [$Hrli $HlbJ] with %HccBoot
+        -- (I-N; member-start lead 24a) the applied members' ids before and after the entry, `vs.take (max kv n)`
+        imod srvMemIds_rlog γr.raft kv (A ++ ms.take (sint.nat j)) $$ [$Hrli $HlbL] with %HWJ
+        imod srvMemIds_rlog γr.raft kv (A ++ ms.take (sint.nat j) ++ [m]) $$ [$Hrli $HlbJ] with %HWJ'
         -- (T4 of `notes/ttlhttp-plan.md`) with a view, a fresh start (`dvOk`: `pre = []`, `c0 = 0`), and the
         -- members' peer URLs the same before and after the entry (`committed_peerURLs_eq`)
         have hfr : ∀ γn, dv = some γn → γr.raft.pre = [] ∧ γr.kv.c0 = W64 0 := fun γn h => by
@@ -907,8 +910,10 @@ theorem EtcdServer.apply.wp_proofOn
           m cm h1 Hdec (fun γn h => by
             obtain ⟨-, -, hpre, hai, -⟩ := hdv.2 γn h
             obtain ⟨-, hkc⟩ := hfr γn h
-            refine ⟨Hcb cm Hdec, by rw [hρr]; exact Hlid, ?_, by rw [hρr]; exact Hnr,
-              by rw [hρr]; exact HccBoot.1, by rw [hρr, hkc]; exact HccBoot.2⟩
+            refine ⟨Hcb cm Hdec, by rw [hρr]; exact Hlid, ?_,
+              by rw [hρr, ← HWJ.2.1]; exact HWJ.1,
+              by rw [hρr, ← HWJ'.2.1]; exact HWJ'.1,
+              by rw [hρr, hkc]; exact HccBoot.2⟩
             · apply withIdx_toLE
               rw [hpre, List.nil_append]
               have := srvIdxOkW_prefix _ _ _ HidxJ (List.prefix_append _ _)

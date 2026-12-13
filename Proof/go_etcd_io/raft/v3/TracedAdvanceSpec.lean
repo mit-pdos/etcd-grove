@@ -36,7 +36,7 @@ abbrev node.Advance.tracedSpec : Prop :=
     (L : Option SnapLoan) (v : ConfigView) (ms : List QMsg),
   st.handling = some (es, L) →
   (∀ l, L = some l → l.dlv.length = uint.nat l.snap.Metadata'.Index') →
-  (bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied) →
+  (L = none → bootPend γ v.applied v.membership → st.delivered.length ≤ v.applied) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isCluster γ N ∗ isNode n γ N id ∗
       nodeDriver n γ N st ∗ advReceipt st.storage st.delivered.length es L ∗ nodeConfig n γ N v ∗
       (match L with

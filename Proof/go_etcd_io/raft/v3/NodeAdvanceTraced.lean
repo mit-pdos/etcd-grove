@@ -332,7 +332,7 @@ private theorem node.wp_Advance_impl
               rw [Hmd] at hm
               cases hm
               exact HK
-            · have := Hbp Hbp1
+            · have := Hbp rfl Hbp1
               rw [Hdl] at this
               iapply cfgKeepIn_le _ _ _ _ this
           · rw [Hdl] at Hle
@@ -384,8 +384,8 @@ private theorem node.wp_Advance_impl
   icases nodeTabOk_agree γ n γn γn2 $$ Htb Htab2 with %Hnm
   ihave Hcf := nodeCfg_names γn2 γn Hnm.symm _ _ $$ Hcf
   iapply (hA γn id n ds es v.applied (stOf v.membership) st.hardState L ms
-      (fun _ hv => by
-        have h := Hbp (bootPend_of_V (by rw [← Hnok.1]; exact hv))
+      (fun hL hv => by
+        have h := Hbp hL (bootPend_of_V (by rw [← Hnok.1]; exact hv))
         rw [← Hds, strip_length] at h
         exact h))
       $$ [Hclaim Htok Hrc Hcf Hdur2 Hbw Hfree]
