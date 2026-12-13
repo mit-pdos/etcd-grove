@@ -132,14 +132,14 @@ buckets of the parameters (what `hkSaved_project` needs). Stage-specific, used i
 is kept. Open: the backend's (backend-il item 2: the key bucket's MVCC row at the saved prefix, the membership row and
 `dsRt` at `S`, and the evidence below stage 3/2 that a commit is in the boot window / pre-`Create`). -/
 abbrev srvLentICB.saved (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) : Prop :=
-  ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx γq : GName) (P : BParams), ciKeys P →
+  ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName) (P : BParams), ciKeys P →
     ⊢ iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ srvHk γr k0 (uint.nat π.m0.1) P S -∗
       monoNatAuthOwn γb (1 : Qp).half n -∗
       obsInX (GF := GF) γB P (mvcc.api.mvccW gx)
-        (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X -∗
+        (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True))) S X -∗
       |={(⊤ \ ↑γB.db.ns) \ ↑cmtN}=> monoNatAuthOwn γb (1 : Qp).half n ∗
         obsInX γB P (mvcc.api.mvccW gx)
-          (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X ∗
+          (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True))) S X ∗
         hkSaved γr k0 (uint.nat π.m0.1) n P S ∗ □ srvRaftLogInv γr.raft ∗
         ⌜∀ b ∈ mvcc.restBuckets, P.RB b = true⌝)
 
@@ -149,8 +149,8 @@ live observation, through the hook's fixed-stage projection `hkSaved_project`. -
 theorem srvLentICB_stage_of_saved (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName)
     (hbase : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
     (h : srvLentICB.saved (GF := GF) c γr k0 γb) : srvLentICB.stage (GF := GF) c γr k0 γb := by
-  intro γ π γB gx γq P hP
-  have hs := h γ π γB gx γq P hP
+  intro γ π γB gx P hP
+  have hs := h γ π γB gx P hP
   iintro
   ihave #Hs := hs
   iintro !> %S %X %n #Hk Ha Ho
