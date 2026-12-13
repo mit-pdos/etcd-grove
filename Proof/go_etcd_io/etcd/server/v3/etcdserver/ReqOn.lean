@@ -882,7 +882,7 @@ theorem reqPropOkM_true_write (γ : ServerRaftNames) (γk : KVNames)
   · ipureintro
     exact ⟨Or.inl (plainReqL_of_plainReq _ _ ⟨hp.1, putgetKind_header _ _ hp.2⟩), hop,
       rqShape_mono _ _ hs, rfl, hc0, fun _ hk => absurd hk
-        (plainReqL_nonGrant _ _ (plainReqL_of_plainReq _ _ ⟨hp.1, putgetKind_header _ _ hp.2⟩))⟩
+        (plainReqL_nonGrant γk.lm _ (plainReqL_of_plainReq γk.lm _ ⟨hp.1, putgetKind_header _ _ hp.2⟩))⟩
   rw [grantIdOwn_withHeader]
   iapply grantIdOwn_plain γk rq hp
 
