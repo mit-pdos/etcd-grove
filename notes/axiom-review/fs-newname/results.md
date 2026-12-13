@@ -1,4 +1,4 @@
-# fs-newname: a new file's fsync commits its name, measured on C (2026-12-04)
+# fs-newname: a new file's fsync commits its name, measured on the stock-ext4 configuration (2026-12-04)
 
 The claim behind the Linux file extension's `Fsync` (`GooseLang/Ext/Fs/Impl.lean`, `commitCreated`;
 `examples/osfs/semantics/meta_file_fsync.go`): a successful `fsync` or `fdatasync` of a regular file
@@ -10,7 +10,7 @@ every crash point of every run; without a sync (the control) it was there at non
 **Host.** an AWS x86_64 machine, kernel `7.0.0-1014-aws`, go1.27.3. `check.sh` on every
 filesystem: "is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options rw, ..., dioread_nolock,
 nodiscard, delalloc, journal_checksum, barrier, auto_da_alloc, ..., commit=60, ..., data=ordered,
-...)". `commit=60` (C allows any `commit=` interval) so that no periodic commit lands the create's
+...)". `commit=60` (the stock-ext4 configuration allows any `commit=` interval) so that no periodic commit lands the create's
 transaction before the sync does. Filesystems made by `fs-config/mkfs-mount.sh` on loop devices
 (1 GiB images, `mkfs.ext4` defaults).
 
@@ -49,7 +49,7 @@ are zeros and the data).
 
 **Why** (Linux 7.0 source, `fs/ext4`): `ext4_sync_file` → `ext4_fsync_journal`, which for a regular
 file waits for the commit of `commit_tid = datasync ? ei->i_datasync_tid : ei->i_sync_tid`
-(`ext4_fc_commit` → `jbd2_complete_transaction`, `fast_commit` being off on C); `__ext4_new_inode`
+(`ext4_fc_commit` → `jbd2_complete_transaction`, `fast_commit` being off on the stock-ext4 configuration); `__ext4_new_inode`
 sets both to the creating handle's transaction (`ext4_update_inode_fsync_trans(handle, inode, 1)`,
 `ialloc.c`), the transaction in which `ext4_create` also adds the directory entry
 (`ext4_add_nondir`, same handle), and later updates only raise them; jbd2 commits transactions in

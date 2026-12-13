@@ -46,7 +46,7 @@ import (
 // Why: it is the WAL's own assumption. etcd relies on the record's CRC to
 // reject a torn tail (decoder.go:133-150), so it assumes no CRC32-C
 // collision on torn data (WAL W3, notes/decisions.md). Measured as support,
-// in simulated crash models rather than on C: the W4c CP1 runs of the WAL
+// in simulated crash models rather than on the stock-ext4 configuration: the W4c CP1 runs of the WAL
 // tester (examples/etcd/wal; kill, ordered, posix and kill-then-power-loss
 // models, about 11,000 restarts, 9 of 9 runs with 0 violations, 2026-11-12,
 // notes/wal-w4c-handoff.md). Assumed beyond that. Nothing is assumed of bytes
@@ -68,13 +68,13 @@ import (
 // satisfiable at every crash: etcdCQ_exists (the crash keeping every file as
 // of its last sync satisfies both conjuncts, w1_durCrash). Evidence: as above
 // for collisions (assumed, the CRC's; measured as support by the WAL
-// tester). Beyond collisions it excludes real crashes on C, argued, not
+// tester). Beyond collisions it excludes real crashes on the stock-ext4 configuration, argued, not
 // measured (notes/axiom-review/w1-etcdfssem.md): a frame whose unflushed
 // rest is zeros over the last sync's zeros, written back in part before a
 // power loss (attack 2: for etcd the image equals that of a crash after the
 // encoder's next flush, which W1 allows), and, for a program other than
 // etcd's, any .wal file written otherwise than by etcd's encoder (attack 4:
-// a program reading back such a frame can panic on C yet be provable). So
+// a program reading back such a frame can panic on the stock-ext4 configuration yet be provable). So
 // on etcdCQ W1 is a claim about the deployment's programs, as BoltCrashDb is:
 // a program run under etcdFsSem writes .wal files only through etcd's WAL.
 //

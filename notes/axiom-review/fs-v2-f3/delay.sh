@@ -7,7 +7,7 @@
 # an external device with no delay. A synced one-byte file 00; pwrite 07 at OFF; writeback started
 # without waiting (sync_file_range -w); the journal commits every second. After 4 s, copies of both
 # devices' backing files are the crash: the journal's writes are in its copy, the data's are not.
-# The copy is recovered (c_recover: a kernel mount with the journal copy, as a boot) and its size and bytes printed.
+# The copy is recovered (stock_recover: a kernel mount with the journal copy, as a boot) and its size and bytes printed.
 set -u
 . "$(dirname "$0")/../fs-config/mkfs-mount.sh"
 D=${1:?workdir}
@@ -18,8 +18,8 @@ rm -f "$DI" "$JI" "$DI.crash" "$JI.crash"
 truncate -s 512M "$DI"; truncate -s 64M "$JI"
 DL=$(sudo losetup --find --show "$DI"); JL=$(sudo losetup --find --show "$JI")
 sudo mke2fs -q -F -O journal_dev -b 4096 "$JL"
-# C's mkfs.ext4 defaults, but an external journal (so dm-delay can delay the data alone; crash.sh
-# in ../fs-config does the same with C's internal journal)
+# the stock-ext4 configuration's mkfs.ext4 defaults, but an external journal (so dm-delay can delay the data alone; crash.sh
+# in ../fs-config does the same with the stock-ext4 configuration's internal journal)
 sudo mkfs.ext4 -q -F -b 4096 -J device="$JL" "$DL"
 SZ=$(sudo blockdev --getsz "$DL")
 sudo dmsetup create f3delay --table "0 $SZ delay $DL 0 0 $DL 0 10000 $DL 0 0"
@@ -41,7 +41,7 @@ sudo sysctl -q vm.dirty_writeback_centisecs="$OLD"
 python3 -c 'import time; time.sleep(8)'
 sudo umount "$D/mnt"; sudo dmsetup remove f3delay; sudo losetup -d "$DL" "$JL"
 DL2=$(sudo losetup --find --show "$DI.crash"); JL2=$(sudo losetup --find --show "$JI.crash")
-c_recover "$DL2" journal_path="$JL2"
+stock_recover "$DL2" journal_path="$JL2"
 echo "crash image: size $(sudo debugfs -R 'stat /f' "$DL2" 2>/dev/null | awk '/Size:/ {print $NF; exit}'); extents: $(sudo debugfs -R 'ex /f' "$DL2" 2>/dev/null | tail -n +2 | tr -s ' ' | tr '\n' ';')"
 sudo mount -o journal_path="$JL2" "$DL2" "$D/mnt2"
 F2=$D/mnt2/f

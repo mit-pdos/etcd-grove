@@ -1,5 +1,5 @@
 // Command renamewindow drives the T10 rename window of C-I1 (dbCrash without the path) on
-// configuration C: an old bbolt database at DIR/db keeps committing while a second, synced bbolt
+// the stock-ext4 configuration: an old bbolt database at DIR/db keeps committing while a second, synced bbolt
 // file DIR/snap.db is renamed onto DIR/db (etcd's OpenSnapshotBackend), the new file opened by the
 // name and committing too, and, after a delay, the directory synced (the fork's syncDir). Each step
 // is logged to LOG (outside the crashing device) so that a power loss's image can be checked against

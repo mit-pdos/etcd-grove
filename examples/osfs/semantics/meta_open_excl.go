@@ -61,7 +61,7 @@ import (
 // an existing file; the model's failure disjunct would allow OpenEffect's
 // truncation, so that combination would need its own rule).
 //
-// Measured on C (meta_open_excl_test.go, run by run-models-on-c.sh with Go
+// Measured on the stock-ext4 configuration (meta_open_excl_test.go, run by run-models-on-stock-ext4.sh with Go
 // 1.27.3, 2026-12-06; raw logs /shared/tmp/zeldovich-coordinator/issue88w/h43/):
 // TestOpenExcl: os.OpenFile(name, O_RDWR|O_CREATE|O_EXCL, 0o600) onto an
 // existing file (its inode, size and bytes unchanged), an empty directory, a

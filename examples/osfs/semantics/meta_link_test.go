@@ -4,8 +4,8 @@ package semantics
 
 // Measurements behind the link(2) examples (meta_link_no_replace.go,
 // meta_link_shared_inode.go): what os.Link does to an existing name, under a
-// race of two links to one name, and to the inode it names. Run on C by
-// run-models-on-c.sh ($SEMANTICS_C_DIR); the crash states (meta_link_crash.go)
+// race of two links to one name, and to the inode it names. Run on the stock-ext4 configuration by
+// run-models-on-stock-ext4.sh ($SEMANTICS_STOCK_EXT4_DIR); the crash states (meta_link_crash.go)
 // are measured by notes/axiom-review/fs-link/.
 
 import (

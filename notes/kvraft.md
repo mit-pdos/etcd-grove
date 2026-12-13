@@ -37,7 +37,7 @@ reconfigurations and disruptions are kvdurable's, unchanged where they could be:
 - **Crashes are real.** A replica's process is SIGKILLed at a random time, then either:
   - *kill*: its filesystem is synced (`sync -f`) before it restarts, the restart `fsExt`'s "Restarts"
     assumption allows (`notes/decisions.md`, "One file semantics, fsExt; power loss only");
-  - *power*: its machine's disk loses power. Every replica has an ext4 of its own (configuration C:
+  - *power*: its machine's disk loses power. Every replica has an ext4 of its own (the stock-ext4 configuration:
     `mkfs.ext4` defaults on a 1 GiB sparse image, default mount) on a dm-flakey device over a loop
     device; a power loss is xfstests' `_flakey_drop_and_remount`: `dmsetup suspend --nolockfs`, the table
     switched to `drop_writes`, unmount (the dirty pages and last journal commits are dropped), the table

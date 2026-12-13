@@ -22,7 +22,7 @@
   runs can produce.
 
 There was no new Linux experiment. No finding depends on a kernel behaviour that rounds 4-8 did
-not measure on C.
+not measure on the stock-ext4 configuration.
 
 ## Verdict
 
@@ -36,7 +36,7 @@ fixes, the branch is ready for the user's review as the final artifact.
   - **F4:** an `O_TRUNC` `Open` of a busy file is stuck in the step.
   - **F5:** `Mmap` no longer has the busy guard.
   - **F8:** `Stamp0` is in `CacheCand`, and `sectorWhole_reachable` is proved.
-- **P1 holds in every real crash of `BootMinibolt` on C.** This is a fact, not only a
+- **P1 holds in every real crash of `BootMinibolt` on the stock-ext4 configuration.** This is a fact, not only a
   low-probability assumption:
   - P1 holds trivially for every file the program does not change (`p1_untouched`, proved).
   - For `dir/db`, no byte-wise mix of the slot states minibolt can leave validates, except those
@@ -86,7 +86,7 @@ No.
 - So P1 restricts only `dir/db`. Stating it for every file loses nothing, and the doc's reason ("a
   checksum collision, holding of any") can be replaced by this exact one.
 
-### True of real runs on C
+### True of real runs on the stock-ext4 configuration
 
 For `dir/db`, the values a slot byte can take between two successful syncs come from at most two
 slot states. Reading `minibolt.go`:
@@ -127,7 +127,7 @@ it should. Every validating crash image of a slot is therefore one of the two st
 A short write retried by Go's `WriteAt` loop splits the page between two stamps. `valAt` at the
 later stamp still gives the whole new state.
 
-So P1 removes no crash that Linux on C can produce in a `BootMinibolt` run, given the semantics'
+So P1 removes no crash that Linux on the stock-ext4 configuration can produce in a `BootMinibolt` run, given the semantics'
 device assumption: a byte is old or new, never garbage.
 
 ### Satisfiable from every reachable state, and not vacuous
@@ -173,7 +173,7 @@ file over a slot. The change is fine.
   `Tests.lean` do (and `fs-v2-r7/otrunc_race.lean`).
 - **Satisfiable** in every reachable state: `sectorWhole_reachable` per file. `durCrash` above
   also satisfies it with `m = 0`, for the whole state.
-- **False of C in general**, as the known limitation says.
+- **False of the stock-ext4 configuration in general**, as the known limitation says.
 
 ## The hypotheses (question 4)
 

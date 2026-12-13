@@ -169,7 +169,7 @@ The new `RestEnc` target says: after a crash, a record the reader accepts past t
 - a record of an operation of the pre-crash history past the image's prefix (`TgtPre`).
 
 None of the five axioms establishes this. The WAL's proved crash step does (`crashTo_start`), over the file extension's
-trusted crash semantics (`GooseLang/Ext/Fs`, configuration C). In Go terms: the bytes past the frames the next
+trusted crash semantics (`GooseLang/Ext/Fs`, the stock-ext4 configuration). In Go terms: the bytes past the frames the next
 generation finds are either bytes the previous generation `pwrite`d (its ops' frames, a suffix of the last segment's
 records) or bytes that were already there (the old tail, carried as `oldTgt`); ext4 invents no non-zero records.
 The axioms only receive this (Restart's pre) or hand out layouts where it is vacuous (Create's zeros, ZeroToEnd's).

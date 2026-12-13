@@ -262,7 +262,7 @@ it (the single-process theorems, `etcd_safe_nocrash`, `putget_safe`: `Robust []`
 unchanged).
 
 **Risk.** Review `notes/axiom-review/w1-etcdfssem.md` (suspect, by design): `W1` excludes real crashes beyond CRC
-collisions: an intended frame whose zero tail is still in the encoder's buffer (real on C; for etcd byte-identical
+collisions: an intended frame whose zero tail is still in the encoder's buffer (real on the stock-ext4 configuration; for etcd byte-identical
 to an allowed later crash image), and a torn `Type` field over stale nonzero bytes (not produced by etcd's file
 handling). It covers every `.wal` file on a member's machine, so it is a claim about the deployment's programs
 (only etcd's member runs there), not about Linux. Satisfiable (`W1Sat`), so no execution is cut short by it.
@@ -622,7 +622,7 @@ premise `BoltCrashWhole I`. C-I2/C-I3 as laws (`bootstrapCrashContract.law`, `bo
 2. Write `BoltCrashWhole` out as a definition: only while the file is an open bbolt database with no extending
    write since its last sync; a validating meta page equals the page's page-cache contents at some moment since
    the last sync (FNV-64 collision as an explicit probabilistic premise); check some `Q` refining `OsCrash`
-   satisfies it; a configuration-C example in `examples/osfs/semantics/`. Move the size part (an extending
+   satisfies it; a stock-ext4 example in `examples/osfs/semantics/`. Move the size part (an extending
    `ftruncate` crashes to the old or the target size) into the file extension's `CrashFile` (a trusted change).
 3. `dbOpts`' producer: in bbolt `Open`'s postcondition behind γ's ghost names (not an entailment from persistent
    field cells), with `UnsafeNoFsync = false` from the Go configuration. Until then all C-I1 laws are vacuous.
@@ -718,7 +718,7 @@ Not bumped in `etc/goose.py`.
   (the sizes a crash may leave: the synced size, an `ftruncate`'s/`O_TRUNC`'s target exactly, every size a `pwrite` or
   `fallocate` passed through) and `CrashFile`'s third size clause (with a change in flight, an `ftruncate`'s target).
   ext4 sets a truncate's `i_disksize` in one journal handle. Example `examples/osfs/semantics/data_truncate_size_exact.go`
-  (indexed in `doc.go`; `data_resize_chunks.go` narrowed to `fallocate`), measured on C by
+  (indexed in `doc.go`; `data_resize_chunks.go` narrowed to `fallocate`), measured on the stock-ext4 configuration by
   `notes/axiom-review/fs-config/trunc-size.sh` (40 power losses, every size a target) and by the reviewer (a mix with
   appends, 40 more). Test `Tests.crash_trunc_size_exact`. It removes behaviours only: no proof constructing a crash
   broke but the tests' witnesses (`crashFile_of` takes the new clause, by default from `sz = f.size`/`f.sizeLo`).

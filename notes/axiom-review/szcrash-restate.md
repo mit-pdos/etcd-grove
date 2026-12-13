@@ -14,7 +14,7 @@ paragraphs (the crash rule and writeback's zeroing). In short:
 
 - `OsFile`: `sizeLo : Nat`, `sizeHi : Nat`, `szCrash : Nat → Prop := fun _ => True` become
   `crashSizes : Nat → Prop` (a set as its predicate: there is no Mathlib, so no `Set`). The docstring
-  keeps the configuration-C pinning and the 700-crash evidence citation.
+  keeps the stock-ext4 pinning and the 700-crash evidence citation.
 - `ofDisk img sz`: `crashSizes := fun s => s = sz` (`{sz}`).
 - `synced`: `crashSizes := fun s => s = f.size` (`{f.size}`).
 - `land c e sz`: `crashSizes := fun s => f.crashSizes s ∨ (if c.kind.isTrunc then s = sz else
@@ -93,7 +93,7 @@ and proves, on every pair reached from a boot:
 - **The truncate rule** is not new in this restatement (it came with `szCrash`, `37a88a324f`); against
   the rule before it (any size in `[sizeLo, sizeHi]`), a landed or in-flight `ftruncate` no longer
   admits the sizes strictly between its old size and its target. Example and evidence:
-  `examples/osfs/semantics/data_truncate_size_exact.go` (measured, configuration C; 700 crashes,
+  `examples/osfs/semantics/data_truncate_size_exact.go` (measured, the stock-ext4 configuration; 700 crashes,
   `notes/axiom-review/fs-szcrash-evidence.md`).
 
 Statement-vocabulary changes outside the extension (to report in the vocab diff):
@@ -143,7 +143,7 @@ states the restatement admits exactly what the old rule did (`Equiv.lean`).
   Lean names, outcomes, evidence (kernel source and the runs above); `data_sizes_since_sync.go`'s
   headline and its `doc.go` row now state the whole rule (synced size, truncate targets, pwrite and
   fallocate ranges); `doc.go` rows for the two new files.
-- **C3 (kernel of the evidence): done.** `fs-config/README.md`'s C kernel row read `7.0.0-38-generic`;
+- **C3 (kernel of the evidence): done.** `fs-config/README.md`'s the stock-ext4 configuration kernel row read `7.0.0-38-generic`;
   it now reads "Linux 7.0, any 7.0.* build, as `check.sh` checks" and names both builds measured
   (`7.0.0-38-generic`, `7.0.0-1017-aws`); `fs-szcrash-evidence.md`'s caveat points to it. The examples
   citing the 2026-11-28/29 runs already name `7.0.0-1017-aws`.

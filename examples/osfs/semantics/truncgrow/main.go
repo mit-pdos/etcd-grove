@@ -1,7 +1,7 @@
 //go:build linux
 
 // Command truncgrow is the workload of notes/axiom-review/fs-config/trunc-grow.sh,
-// the crash test of data_truncate_grow_whole_pages.go (configuration C).
+// the crash test of data_truncate_grow_whole_pages.go (the stock-ext4 configuration).
 //
 //	truncgrow grow FILE    the file synced at 16384 bytes, then forever, with no sync:
 //	                       ftruncate it up a page at a time to 16384+4096*j

@@ -39,10 +39,10 @@ import (
 // opens and fsyncs the parent of every directory TouchDirAll's Exist loop
 // found missing, and that loop may climb above the root (model_os_stat_above.go);
 // before this the model was stuck there. No claim about durability is made: on
-// C an fsync of a directory commits its filesystem's whole journal
+// the stock-ext4 configuration an fsync of a directory commits its filesystem's whole journal
 // (ext4_force_commit), which on the roots' filesystem commits their trees'
 // operations too, but an ancestor may be on another filesystem; claiming
-// nothing is weaker than either. Measured on C (models_test.go,
+// nothing is weaker than either. Measured on the stock-ext4 configuration (models_test.go,
 // TestStatOpenAboveRoot): open("/", O_RDONLY|O_CLOEXEC) and open of a root's
 // parent succeed, fsync of either returns 0, close returns 0, and the
 // directory is unchanged; open of "/" with O_WRONLY or O_RDWR fails with

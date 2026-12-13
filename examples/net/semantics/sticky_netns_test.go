@@ -28,7 +28,7 @@ import (
 // survive), then the error with nothing unread (SIOCINQ 0), of kind sys, then EOF
 // on every later Read; Writes (0, EPIPE). So a read error other than a deadline's
 // comes only once nothing is unread, and no byte follows it; the sys errors a
-// Read can return on configuration C are ECONNRESET (TestStickyReset,
+// Read can return on the stock-ext4 configuration are ECONNRESET (TestStickyReset,
 // TestStickyKilledPeer, TestResetInNetwork), ETIMEDOUT and EHOSTUNREACH (here).
 func TestStickyTimedOut(t *testing.T) {
 	netnsTest(t, func(t *testing.T, n *netnsTopo) {

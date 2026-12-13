@@ -1,7 +1,7 @@
 #!/bin/bash
-# Check a mounted filesystem, and this process's environment, against the target configuration C
-# (README.md); exit 1, listing each difference, if it is not C.
-# Usage: check.sh MOUNTPOINT [--allow OPT]...   (--allow: an option the experiment contrasts with C)
+# Check a mounted filesystem, and this process's environment, against the target stock-ext4 configuration
+# (README.md); exit 1, listing each difference, if it is not the stock-ext4 configuration.
+# Usage: check.sh MOUNTPOINT [--allow OPT]...   (--allow: an option the experiment contrasts with the stock-ext4 configuration)
 set -u
 M=${1:?mountpoint}; shift
 ALLOW=" "
@@ -29,5 +29,5 @@ BS=$(echo "$H" | awk -F: '/^Block size/ {gsub(/ /, "", $2); print $2}')
 FEAT=" $(echo "$H" | awk -F: '/^Filesystem features/ {print $2}') "
 for f in has_journal extent; do case "$FEAT" in *" $f "*) ;; *) say "$f" "feature $f missing" ;; esac; done
 for f in bigalloc fast_commit casefold inline_data; do case "$FEAT" in *" $f "*) say "$f" "feature $f set" ;; esac; done
-[ $bad = 0 ] && echo "check: $M is C (kernel $(uname -r), ext4, block size $BS, options${KOPT%,})"
+[ $bad = 0 ] && echo "check: $M is the stock-ext4 configuration (kernel $(uname -r), ext4, block size $BS, options${KOPT%,})"
 exit $bad

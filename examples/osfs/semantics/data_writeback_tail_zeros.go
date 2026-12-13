@@ -28,7 +28,7 @@ import (
 // the page cache's value past the size then, their candidate as of the sync).
 // Excluded: nothing new; the model used to exclude the 00 above (unsound).
 //
-// Why: measured on configuration C (notes/axiom-review/eof-page/eof.sh
+// Why: measured on the stock-ext4 configuration (notes/axiom-review/eof-page/eof.sh
 // pl-wb-zero, results/power-loss.txt: the journal linear, every other block
 // behind dm-delay; size 5020 reading 00 at 5010..5019 both 4 s and 26 s after
 // the change). ext4_bio_write_folio (fs/ext4/page-io.c:476-483, v7.0): "The

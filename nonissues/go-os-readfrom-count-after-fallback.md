@@ -18,7 +18,7 @@ only the fallback's count: the bytes of the first rounds are in the destination 
 the `n` that `io.Copy` returns.
 
 **Why not an issue:** reachable only if the kernel returns one of those errnos after a successful
-round of the same copy, which on configuration C (Linux 7.0, ext4) needs an I/O error part way
+round of the same copy, which on the stock-ext4 configuration (Linux 7.0, ext4) needs an I/O error part way
 (`EIO`); the comments of `handleCopyFileRangeErr` assume those errnos come only before any data.
 etcd's one `io.Copy` of files (`wal.Repair`, `repair.go`) discards the count. Found by code
 reading while modelling `copy_file_range` (`notes/wal-fsext-plan.md`, "io.Copy log"); no test

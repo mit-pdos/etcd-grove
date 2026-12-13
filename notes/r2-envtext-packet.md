@@ -9,7 +9,7 @@ The new operations are calls on a directory fd naming an entry: `unlinkat(fd, b,
 (`Openat`). `NoIoErr` covers them as it covers the other calls on a directory fd (`DirSync`,
 `DirClose`, `DirReadNext`): on an fd of a covered directory, by inode (`S.ino st df.ino`), and only
 on a name that fits (`PathFits b`: at most 255 bytes). Where the semantics has a success, a covered
-call has errno 0; where it has none, `PathErrno` fixes Linux's errno in two cases (measured on C,
+call has errno 0; where it has none, `PathErrno` fixes Linux's errno in two cases (measured on the stock-ext4 configuration,
 `examples/osfs/semantics/meta_at_calls_test.go`): `EISDIR` for `unlinkat` without `AT_REMOVEDIR` of a
 directory, `ENOTEMPTY` for `unlinkat(AT_REMOVEDIR)` of a non-empty directory.
 
@@ -27,7 +27,7 @@ What it newly excludes (on covered directories, names that fit): a failing `unli
 any errno other than `EISDIR`/`ENOTEMPTY` in the two `PathErrno` cases. Not excluded: anything on a
 name of 256 bytes or more (`ENAMETOOLONG`), anything on an fd of an uncovered directory.
 
-## The packet held for Upamanyu and Frans: FIVE held items (each its own commit; contrasts measured on C unless said)
+## The packet held for Upamanyu and Frans: FIVE held items (each its own commit; contrasts measured on the stock-ext4 configuration unless said)
 
 1. **`IoCovers`/`ErrnoZero`/`PathErrno` cover the `*at` calls** (`e380eef469`, H51; C2 docstring
    `f6af2e566b`; branch `i88w-r2fs/2026-12-06`). Contrast: `meta_at_calls_test.go` `TestAtCalls`
@@ -85,7 +85,7 @@ index ef6e7d9b7a..b919d20433 100644
  empty directory, both only where the entry exists; `Open` without `O_CREAT` only where the path
 @@ -226,15 +229,19 @@ no signal interrupts these calls; and no other process locks or unlocks them, th
  already takes the roots' files to be the process's own, `examples/osfs/semantics/locks_ofd.go`)
- (`examples/osfs/semantics/assumption_no_io_err.go`). **Permissions** (configuration C's environment,
+ (`examples/osfs/semantics/assumption_no_io_err.go`). **Permissions** (the stock-ext4 configuration's environment,
  `Impl.lean`'s "Environment"; 2026-11-19, the user's approvals via etcd-grove-03): the process may search
 -every ancestor of a root and search and write every covered directory, and read and write every covered
 -file (no `EACCES`, on the walk or on an `open` for writing), no covered directory's sticky bit denies a
@@ -109,7 +109,7 @@ index ef6e7d9b7a..b919d20433 100644
 @@ -242,7 +249,8 @@ or search (`models/os/model.go`'s `modelCreatePerm`, `models/syscall/model.go`'s
  2026-12-06), and no translated code can `chmod` (`examples/osfs/semantics/meta_perm_owner.go`: measured as
  a non-root user, such modes give `EACCES` on the later `open` or walk).
- **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
+ **Fds and locks** (the stock-ext4 configuration's environment too; 2026-11-19, the user's decisions on the attack's
 -findings F2' and F1'): at every `open` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
 +findings F2' and F1'): at every `open` and `openat` (`os.RemoveAll` holding one fd per directory level,
 +this bounds the depth of the trees it removes) the process holds fewer fds than its `RLIMIT_NOFILE` soft limit

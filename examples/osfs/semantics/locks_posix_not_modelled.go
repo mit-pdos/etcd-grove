@@ -24,7 +24,7 @@ import (
 // F_OFD_SETLK/F_OFD_SETLKW, examples/osfs/walfs F_OFD_SETLK).
 // Excluded: nothing a proved program does.
 //
-// Why: measured on C (locks_test.go: TestLocksPosixPerProcess: two F_SETLK
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksPosixPerProcess: two F_SETLK
 // write locks through two opens in one process both succeed; an OFD lock
 // conflicts with the process's lock; closing one of the fds releases it);
 // fcntl(2), "Advisory record locking".

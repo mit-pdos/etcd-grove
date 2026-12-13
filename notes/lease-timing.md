@@ -186,14 +186,14 @@ Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue bod
 ### 2026-12-06: ρ = 10%, the margin ⌈2ρ/(1−ρ)⌉ = 222223 ppm
 
 - **Before.** `rhoPpm = 500`, presented as "Linux's NTP slew bound", margin 1001 ppm.
-- **Defect.** No such bound on the target configuration C: chronyd sets `CLOCK_MONOTONIC`'s rate through
-  `ADJ_TICK | ADJ_FREQUENCY` (±10%) and slews at up to its default `maxslewrate` (83333 ppm), and C's
+- **Defect.** No such bound on the target stock-ext4 configuration: chronyd sets `CLOCK_MONOTONIC`'s rate through
+  `ADJ_TICK | ADJ_FREQUENCY` (±10%) and slews at up to its default `maxslewrate` (83333 ppm), and the stock-ext4 configuration's
   chrony.conf sets none; the kernel bounds no rate below about 22% (`examples/clockdrift/doc.go`, with
   measurements, citations and what is assumed).
-- **After.** `rhoPpm = 100000` (chronyd's range on C as configured; the other clauses assumed), margin
-  222223 ppm: a client relies on a 10 s lease for about 7.78 s of its own clock. C is not changed.
+- **After.** `rhoPpm = 100000` (chronyd's range on the stock-ext4 configuration as configured; the other clauses assumed), margin
+  222223 ppm: a client relies on a 10 s lease for about 7.78 s of its own clock. The stock-ext4 configuration is not changed.
 - **ρ is one named constant.** `drift_chain` is margin-free (`GooseLang/Ext/Clock/DriftLemmas.lean`), so
-  a tighter ρ later (a slew cap on C, or a measured bound) is a one-line change of the constant and of
+  a tighter ρ later (a slew cap on the stock-ext4 configuration, or a measured bound) is a one-line change of the constant and of
   the workload's margin, with no re-proof.
 - **Decision.** Upamanyu, relayed by coordinator-E, #90 7461295694 ("do whatever is more realistic").
 

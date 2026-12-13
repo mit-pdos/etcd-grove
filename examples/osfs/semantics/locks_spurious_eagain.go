@@ -32,7 +32,7 @@ import (
 // only other description the process had, is closed and no mapping holds it.
 // Excluded: nothing new (the change only allows more).
 //
-// Why: measured on C (locks_test.go: TestLocksProcReaderEagain; first on this
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksProcReaderEagain; first on this
 // host by the attack, /shared/tmp/wallink-attack3/procrace, 200000 rounds: OFD
 // 837 and 6261, flock 3312 and 18583 EAGAINs with the reader, 0 without):
 // another process reading /proc/<pid>/fdinfo/<fd> (or readlink of

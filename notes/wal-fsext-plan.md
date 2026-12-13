@@ -2218,13 +2218,13 @@ holds some mode). Nothing proves the new models yet.
   kernel call they reach for file-to-file copies on Linux, `copy_file_range(2)` (via `internal/poll`), has no `fsExt`
   step. Plan: translate those (the `io` part a Perennial configuration change, or the part's copy), add an `fsExt`
   `CopyFileRange` step modelled as a `pwrite` of the source's bytes (crash candidates as a write's), with a Go example
-  measured on C — that step pending the user's review. The hypothesis below stands until then.
+  measured on the stock-ext4 configuration — that step pending the user's review. The hypothesis below stands until then.
   **Done in part (`wal-copy1`, 2026-11-14, "io.Copy log" at the end):** the part's `os` translates the dispatch
   (`File.ReadFrom`/`WriteTo`, `writeTo`, `generic*`, `getPollFDAndNetwork`, ...) and `poll.handleCopyFileRangeErr`;
   `copy_file_range(2)` is modelled with no new `fsExt` step, as the extension's `PRead` then `PWriteStart`/
   `PWriteFinish` (`model.copyFileRangeRound`, **pending the user's review**, with three Go bodies made trusted because
   they touch `pfd`, absent from the trusted `file` layout; `examples/osfs/semantics/model_os_copy_file_range.go`,
-  measured on C). `io.Copy`/`copyBuffer` still have no bodies (Perennial's `io`), so the hypothesis stays until
+  measured on the stock-ext4 configuration). `io.Copy`/`copyBuffer` still have no bodies (Perennial's `io`), so the hypothesis stays until
   Perennial translates them (`notes/perennial-changes.md`, "`io.Copy`/`copyBuffer` without bodies").
 - **`io.Copy(bf, f)` of two `*os.File`s** (`wal-repair19`, 2026-11-14; **a missing trusted model, pending the
   user**): `Repair` copies the torn segment into its `.broken` file with `io.Copy`, which on `*os.File` goes through
@@ -2249,7 +2249,7 @@ holds some mode). Nothing proves the new models yet.
   `File.Close.impl` (`LinuxFs/TrustedCode/os.lean`) returns `model.pathError "close" name (load os.ErrClosed)`
   without a system call when the fd field is -1 (only `Close` sets it), as Go's `file.close` does (`pfd.Close`'s
   `increfAndClose` fails, `poll.ErrFileClosing` mapped to `ErrClosed`). Go example
-  `examples/osfs/semantics/model_os_close_twice.go`, **measured on configuration C** (`TestCloseTwice`:
+  `examples/osfs/semantics/model_os_close_twice.go`, **measured on the stock-ext4 configuration** (`TestCloseTwice`:
   `&PathError{"close", name, ErrClosed}`, and a file opened after the first close, which may reuse the fd number,
   stays open). The WIP also makes the part's `io/fs` and `os` facts record `ErrClosed` as `fmtErrorOk`
   (`etc/gen-init.py`'s `LFS_IOFS`/`LFS_OS`, `errorString_fmtErrorOk` of internal/oserror's error;
@@ -2271,10 +2271,10 @@ holds some mode). Nothing proves the new models yet.
 **Pending the user's review (trusted or axiomatic), all off `lean`:** the `cleanupWAL` hypotheses `time.Time.Format.specBroken`, `fmt.SprintfBroken.spec` and the review item `fmt.ErrorfAny.spec` (2026-11-14, above); the closed-file `(*os.File).Close` model (2026-11-14, `File.Close.impl`'s fd -1 branch, above; merged on `wal-create19`); the trusted model `walpb.Record.Reset.impl` (2026-11-14, `wal-leaf2`: `*x = Record{}`, the message-state store left out; its docstring, the "Leaf specs log (branch `wal-leaf2`)"); the `io.Copy`-of-`*os.File` hypothesis of
 `Repair` (2026-11-14, above); the `io.ReadFull` axiom's restatement
 with the reader's error evidence (2026-11-14, `wal-readall17`, above); the file-size bound of `fsExt` (2026-11-14, `Impl.lean`'s
-`maxBytes`, ext4's `s_maxbytes` on C: `PWriteFinish`, `FtruncateFinish`, `FallocFinish`, `CrashFile`, `FsInit`;
-`examples/osfs/semantics/data_maxbytes.go`, measured on C; W6 log, fourteenth session); the `ENOENT` rule of `fsExt`
+`maxBytes`, ext4's `s_maxbytes` on the stock-ext4 configuration: `PWriteFinish`, `FtruncateFinish`, `FallocFinish`, `CrashFile`, `FsInit`;
+`examples/osfs/semantics/data_maxbytes.go`, measured on the stock-ext4 configuration; W6 log, fourteenth session); the `ENOENT` rule of `fsExt`
 (2026-11-14, `Impl.lean`'s `ENOENT`, `Open`/`DirReadNext`; `examples/osfs/semantics/meta_enoent.go`,
-measured on C; the W7-W12 log); the fork fixes (§8,
+measured on the stock-ext4 configuration; the W7-W12 log); the fork fixes (§8,
 `notes/wal-fsext-fork/`); W1 (the crash premise, `LinuxFs/.../wal/W1.lean`; the open question of torn
 non-`Data` bytes, under investigation on `wal-bytemix`; amended 2026-11-14 so a resize's zeros do not
 write a frame, restated exactly over the recorded resize stamps by `wal-tc4`, §2.5; it still excludes the rare crash
@@ -3724,7 +3724,7 @@ advanced (frontier `sorry`s unchanged). Note: the stream-end fact `< 2^43` is go
 - *Setup*: `wal-int` `7aba861836`, then `73051f23a6` (`wal-leaf2`) and later `wal-int` merged; seed
   `agent-a0e31bc0a52d6aa5b`, traces unshared, `GooseLang`/`LinuxFs` builds copied.
 - **Task 1 (the closed-file `Close`): model change made on `wal-create18-closewip`, not merged** (§10: Go
-  example measured on C; the part's `ErrClosed` fact). It breaks the four open-fd `Close` proofs, which cannot
+  example measured on the stock-ext4 configuration; the part's `ErrClosed` fact). It breaks the four open-fd `Close` proofs, which cannot
   refute `fd = -1`: options (a)-(c) in §10, pending the coordinator. `specClosed` stays a hypothesis.
 - **Task 4 done (the coordinator's direction, and `wal-leaf1`'s `.touch` finding; ledger)**: `specTmp`'s
   `valAfter … = none` clause dropped; `walCreate_osAUnc` takes `osCommitLb m` with `J`'s entries below `m` and
@@ -4621,7 +4621,7 @@ bound.**
   succeed past ext4's `s_maxbytes` (only `offMax = 2^62` is a hard stop), so nothing bounds the tail at all, and
   `walHandleIn`'s existing `sz ≤ 0xffffffff000` is unmaintainable too. `SaveSnapshot.wp_proof` now has one `sorry`
   (its post's `< 2 ^ 43`). Options: (a) the model's write fails (`EFBIG`) past `s_maxbytes` (a trusted
-  restriction [user], measurable on configuration C; then the tail's written bytes stay `≤ 0xffffffff000` by the
+  restriction [user], measurable on the stock-ext4 configuration; then the tail's written bytes stay `≤ 0xffffffff000` by the
   writes' success, the pending ones `≤ 2 ^ 18`, and neither the batch premise nor the handle fact is needed);
   (b) a per-lifetime budget of `SaveSnapshot`s (receipts, as the cuts budget) with a bound on each snapshot record
   (`2 ^ 40` makes the product too large: the record's real size is tens of bytes, so a much smaller premise).
@@ -4654,13 +4654,13 @@ bound.**
 **W6, fourteenth session (branch `wal-maxb14`, 2026-11-14): ext4's `s_maxbytes` in the model; the stream bounds
 withdrawn; `SaveSnapshot` without `sorry`.**
 - *The semantics change (task 1; trusted, decided provisionally by the coordinator, **pending the user's review**,
-  §10)*: `Impl.lean`'s `maxBytes := 0xffffffff000` (configuration C's `s_maxbytes`: `ext4_max_size` gives
+  §10)*: `Impl.lean`'s `maxBytes := 0xffffffff000` (the stock-ext4 configuration's `s_maxbytes`: `ext4_max_size` gives
   `(2^32 - 1) << 12` for extent files with 4 KiB blocks). `PWriteFinish` adds `(k = 0 ∨ off + k ≤ maxBytes)` (a
   write starting at or past it lands nothing, one crossing it is cut there: a page cut, since `maxBytes` is
   page-aligned); `FtruncateFinish`/`FallocFinish` land a resize (whole, or `fallocate`'s prefix) only if
   `c.target ≤ maxBytes`, else only the failure with no change; `CrashFile` adds `sz ≤ maxBytes`; `FsInit` adds
   it of every file at the first start. Go example `examples/osfs/semantics/data_maxbytes.go` (indexed in
-  `doc.go`), **measured on C** by `models_test.go`'s `TestMaxBytes` (`run-models-on-c.sh -run TestMaxBytes`,
+  `doc.go`), **measured on the stock-ext4 configuration** by `models_test.go`'s `TestMaxBytes` (`run-models-on-stock-ext4.sh -run TestMaxBytes`,
   kernel 7.0.0-38, `check.sh` passed): `pwrite(100 bytes at max-1) = 1` (size `max`), `pwrite` at `max` =
   `EFBIG` with nothing landed, Go's `WriteAt` crossing it `(0, EFBIG)`, `ftruncate(max)` ok, `ftruncate(max+1)` =
   `EFBIG` with the size unchanged, `fallocate(0, max-4096, 8192)` and the same with `KEEP_SIZE` = `EFBIG`
@@ -6411,7 +6411,7 @@ wait for the write up to `E`); `TailMetaW.tailMetaL` in, `TailMetaL.fin` out. Th
   fresh unnamed WAL). Ledger entry 2026-11-14.
 - **Model finding [user]: `Exist` may answer `false` on a present WAL in the model.** `false` comes from
   `errors.Is(err, os.ErrNotExist)` on `ReadDir`'s error, and `fsExt` lets a failing `open`/`getdents` return
-  any errno, `ENOENT` included. On configuration C, `open(2)` gives `ENOENT` only for a missing component and
+  any errno, `ENOENT` included. On the stock-ext4 configuration, `open(2)` gives `ENOENT` only for a missing component and
   `getdents64` only on a removed directory. The proof takes the hypothesis `fileutil.ReadDir.specChildIs`
   (`ExistCallees.lean`: a present directory's read fails only with an error `errors.Is` does not take for
   `os.ErrNotExist`), unprovable until the model says "`ENOENT` only when the path does not resolve" for
@@ -6494,8 +6494,8 @@ wait for the write up to `E`); `TailMetaW.tailMetaL` in, `TailMetaL.fin` out. Th
   (the stuck clause), the path did not resolve at that instant (or just after the `rmdir` that killed
   the walk's directory), and the call does nothing else before returning, so the step may sit there;
   `iterate_dir` (`fs/readdir.c`) answers `ENOENT` exactly for `IS_DEADDIR`, which is permanent. Go
-  example `examples/osfs/semantics/meta_enoent.go` (indexed in `doc.go`); **measured on C**
-  (`run-models-on-c.sh`, `check.sh` passed): `TestEnoent`, `ENOENT` for a missing name, under a missing
+  example `examples/osfs/semantics/meta_enoent.go` (indexed in `doc.go`); **measured on the stock-ext4 configuration**
+  (`run-models-on-stock-ext4.sh`, `check.sh` passed): `TestEnoent`, `ENOENT` for a missing name, under a missing
   and under a removed directory, and from `Readdirnames` of a removed directory; 3000 rounds of `Open`
   of a present directory and of a file in it and `Readdirnames` of a 2000-entry (htree) directory,
   under 8 goroutines creating/renaming/removing siblings, never failed. ext4's own lookup/readdir
@@ -6981,7 +6981,7 @@ blocked on a W1-level finding (below); task 3 (`Repair.wp_proof`) not started.
   the frame read there is not one of the image's. Proposals: (a) **W1 extended** (trusted, the user's): no frame past
   the stream passes the CRC in the image's bytes past the stream with any suffix from a block boundary zeroed (the
   shrinking truncate's crash outcomes), then a kind-`true` shrinking supply at `wr` (`rzStart_pureP`'s form with that
-  W1); (b) the evidence first: an `examples/osfs/semantics/` case measuring whether ext4 on configuration C can leave
+  W1); (b) the evidence first: an `examples/osfs/semantics/` case measuring whether ext4 on the stock-ext4 configuration can leave
   the zeroed block tail without the size change (if it cannot, the model's truncate outcomes could be narrowed instead). The offset snag is separate and small: `walTailP`/`walTailW` carry
   `ownOff f wr`, `Repair`'s offset after `io.Copy` is the file's end; a `Truncate` spec over the tail with the offset
   framed (`specWalTail`'s proof does not touch the offset) or the predicates' offset as a parameter.
@@ -7837,7 +7837,7 @@ gap 4 done.**
    `PollFD`) → `genericReadFrom` (file.go:204) → `io.Copy(fileWithoutReadFrom{bf}, src')` → `copyBuffer`'s loop with a
    32 KiB buffer over `File.Read`/`File.Write` (both modelled).
 
-Measured on C (strace, `TestCopyFileRangeIoCopy`): a 9900-byte rest is `copy_file_range(4, NULL, 7, NULL, 2147479552,
+Measured on the stock-ext4 configuration (strace, `TestCopyFileRangeIoCopy`): a 9900-byte rest is `copy_file_range(4, NULL, 7, NULL, 2147479552,
 0) = 9900` then `= 0`; an empty source `copy_file_range(...) = 0` then `read(8, "", 32768) = 0`. No `sendfile`/`splice`.
 
 **What is translated, what is trusted** (`8b93163b63`): the part's `os.toml` translates `File.ReadFrom`, `File.WriteTo`,
@@ -7848,7 +7848,7 @@ Measured on C (strace, `TestCopyFileRangeIoCopy`): a 9900-byte rest is `copy_fil
 Trusted (`LinuxFs/TrustedCode/os.lean`, **pending the user's review**): `File.readFrom`, `File.copyFileRange`,
 `File.spliceToFile` (Go's bodies, but they read `f.appendMode` and pass `&f.pfd`, absent from the trusted `file`
 layout), `rawConn.Control/Read/Write` (panics: `pfd.RawRead`, never reached here), and the system call
-`model.copyFileRangeRound` with `model.pollCopyFileRange` (poll's loop, `supportCopyFileRange()` true on C).
+`model.copyFileRangeRound` with `model.pollCopyFileRange` (poll's loop, `supportCopyFileRange()` true on the stock-ext4 configuration).
 `goose.py --check --project bboltfs` passes; `gen-init --check` unchanged.
 
 **Decision (provisional, coordinator's to confirm, then the user's): no new `fsExt` step.** One `copy_file_range`
@@ -7856,11 +7856,11 @@ round is the existing `PRead` of up to `max` bytes at the source's offset, then 
 read at the destination's offset, both offsets (the trusted `file.off` cells) moved by the count written; an errno
 with nothing written is returned; at the source's end 0. So `Impl.lean` is unchanged and every existing write/read
 lemma (page cuts, crash candidates, announce/land, `PwCut`) applies to the copy; no world rebuild of `GooseLang`. Why
-it is a superset of Linux on C (the docstring and `model_os_copy_file_range.go`): ext4 has no `remap_file_range`, so
+it is a superset of Linux on the stock-ext4 configuration (the docstring and `model_os_copy_file_range.go`): ext4 has no `remap_file_range`, so
 `vfs_copy_file_range` copies by `splice_copy_file_range` → `do_splice_direct`, a page-cache read and a
 `generic_perform_write` (pwrite's path); finer interleavings with writers of the source are sequences of rounds
 (`PRead`'s short counts); every errno with nothing copied (`EINVAL` on overlapping ranges of one file, measured) is a
-`PRead` errno. `TestCopyFileRange` on C: 12388 bytes from offset 100 to offset 50, both offsets advanced by the count,
+`PRead` errno. `TestCopyFileRange` on the stock-ext4 configuration: 12388 bytes from offset 100 to offset 50, both offsets advanced by the count,
 the bytes the source's; 0 at the end; `EINVAL` with nothing changed on overlapping ranges.
 
 **Finding** (`nonissues/go-os-readfrom-count-after-fallback.md`): after a partial copy, an `EIO`/`EINVAL`/... round

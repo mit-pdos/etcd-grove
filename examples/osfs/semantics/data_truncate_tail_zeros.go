@@ -34,7 +34,7 @@ import (
 // sync kept the page cache's stale tail as the bytes' candidate; and which
 // Linux shows without the ftruncate, pl-append in eof-page.md).
 //
-// Why: measured on configuration C (notes/axiom-review/eof-page/eof.sh, a file
+// Why: measured on the stock-ext4 configuration (notes/axiom-review/eof-page/eof.sh, a file
 // of size 5000 whose block holding EOF holds the stale 53 past 5000 on disk):
 // trunc-eq (ftruncate(5000)), trunc-down (4500), trunc-up-in (6000) and
 // trunc-up-past (9192) read 00 past the new size through a mapping and leave

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Run models_test.go on a filesystem of configuration C (env_config.go): make and mount one with
+# Run models_test.go on a filesystem of the stock-ext4 configuration (env_config.go): make and mount one with
 # notes/axiom-review/fs-config/mkfs-mount.sh, check it with check.sh (its output is the record of
 # the configuration the measurements were made on), run the tests in it, unmount. Needs sudo
 # (losetup, mkfs.ext4, mount, dumpe2fs).
 #
-#   examples/osfs/semantics/run-models-on-c.sh [go test args...]
+#   examples/osfs/semantics/run-models-on-stock-ext4.sh [go test args...]
 set -eu
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$HERE/../../../notes/axiom-review/fs-config/mkfs-mount.sh"
@@ -39,11 +39,11 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-DEV=$(c_mkfs "$W/c.img")
-c_mount "$DEV" "$W/mnt"
-c_check "$W/mnt"
+DEV=$(stock_mkfs "$W/c.img")
+stock_mount "$DEV" "$W/mnt"
+stock_check "$W/mnt"
 cd "$HERE"
 # its own process group, so that cleanup can stop it and every child
-SEMANTICS_C_DIR="$W/mnt" setsid go test -count=1 "$@" . &
+SEMANTICS_STOCK_EXT4_DIR="$W/mnt" setsid go test -count=1 "$@" . &
 GOPID=$!
 wait "$GOPID"

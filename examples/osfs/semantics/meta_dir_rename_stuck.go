@@ -37,7 +37,7 @@ import (
 // never passes through this root's tree (roots are not nested, and no root's
 // ancestor resolves into another root's tree). Measured:
 // meta_rename_scoped_test.go, TestDirRenameScopedToRoot (no deviation on
-// this machine's ext4; the configuration-C run is an open obligation of the
+// this machine's ext4; the stock-ext4 run is an open obligation of the
 // note). Needed for etcd: the k members of one process each have their WAL
 // under their own root, and member j's wal.Create renames its directory while
 // member j-1's WAL appends and cuts.

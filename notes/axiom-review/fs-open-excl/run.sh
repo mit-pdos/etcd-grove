@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run oexcl_review_test.go on a filesystem of configuration C (as run-models-on-c.sh does).
+# Run oexcl_review_test.go on a filesystem of the stock-ext4 configuration (as run-models-on-stock-ext4.sh does).
 #   notes/axiom-review/fs-open-excl/run.sh [go test args...]
 set -eu
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -8,8 +8,8 @@ W=$(mktemp -d); chmod 0755 "$W"
 DEV=
 cleanup() { st=$?; mountpoint -q "$W/mnt" && sudo umount "$W/mnt"; [ -n "$DEV" ] && sudo losetup -d "$DEV"; rm -rf "$W"; exit $st; }
 trap cleanup EXIT
-DEV=$(c_mkfs "$W/c.img")
-c_mount "$DEV" "$W/mnt"
-c_check "$W/mnt"
+DEV=$(stock_mkfs "$W/c.img")
+stock_mount "$DEV" "$W/mnt"
+stock_check "$W/mnt"
 cd "$HERE"
-SEMANTICS_C_DIR="$W/mnt" go test -count=1 "$@" .
+SEMANTICS_STOCK_EXT4_DIR="$W/mnt" go test -count=1 "$@" .

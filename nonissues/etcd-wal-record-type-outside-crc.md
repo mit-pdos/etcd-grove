@@ -21,7 +21,7 @@ repair.
 
 **Why not an issue:** no real crash image; it needs a tear of one byte inside an aligned 8-byte word
 (bytes 8-15 of a frame hold the Type tag, the Type and the start of the CRC field), which the
-measured tear mechanisms on configuration C (a copy cut short at a source page boundary, which keeps
+measured tear mechanisms on the stock-ext4 configuration (a copy cut short at a source page boundary, which keeps
 a prefix of the write; pages written back independently, at 4 KiB boundaries) do not leave. It is
 allowed by the per-byte crash model of `GooseLang/Ext/Fs` ("Byte-level crash candidates").
 Shown on constructed images at the fork's `f15d88841` and at upstream main `1b969e26a2c6`

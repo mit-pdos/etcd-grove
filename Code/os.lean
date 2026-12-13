@@ -1845,7 +1845,7 @@ noncomputable def genericReadFrom.impl [GooseExts] [GoGlobalContext] : val :=
     on), and the offset has moved by nn (each successful write(2) moved f_pos; the failing one, which
     returns -1, moved nothing, whatever the extension lets it land): the model returns nn and sets the
     offset to off + nn (2026-12-04, unit wal-stuck: until then any count and an unknown offset, -1;
-    examples/osfs/semantics/model_os_write_error.go, measured on C). WriteAt differs, as Go's does: it
+    examples/osfs/semantics/model_os_write_error.go, measured on the stock-ext4 configuration). WriteAt differs, as Go's does: it
     drops the count on an error. A short count with no error does not happen: poll.FD.Write loops until
     all of b is written or a call fails (internal/poll/fd_unix.go:391-404 in go1.27.3: it returns nn
     only at nn = len(b), with an error, or with io.ErrUnexpectedEOF for a write(2) of 0 bytes; os's
@@ -5039,7 +5039,7 @@ noncomputable def modelMode.impl [GooseExts] [GoGlobalContext] : val :=
     write (perm&0o600 != 0o600), whether or not the name exists; otherwise it does nothing. Go creates
     such a file (open(2) applies perm, under the umask, only to the new inode; the creating fd keeps
     the access mode it asked for), but every later open of it for reading and writing by a non-root
-    process fails with EACCES: the program itself would falsify configuration C's permissions clause
+    process fails with EACCES: the program itself would falsify the stock-ext4 configuration's permissions clause
     (the process may read and write every file of the roots' trees; env_config.go,
     GooseLang/Ext/Fs/Assumptions.lean's NoIoErr), on which the extension's semantics rests. Stuck, the
     model has no behaviour for such a program, so no theorem about it can be proved (etcd-grove#88,
@@ -5628,7 +5628,7 @@ noncomputable def modelOpenDirAtLoop.impl [GooseExts] [GoGlobalContext] : val :=
     pass follows exactly when the last chunk did not reach the end, i.e. was full, as Go's
     `respSize < reqSize` (a chunk that reached the end has fewer than 1024 names; a full one did not
     read the end). So a name created by another thread during a pass may be read, and removed, by a
-    later pass before an old name that a later chunk reads (measured on C: meta_at_calls.go,
+    later pass before an old name that a later chunk reads (measured on the stock-ext4 configuration: meta_at_calls.go,
     TestAtRemoveAllChunks; 2026-12-06, #88, review notes/axiom-review/fs-r2-pathfits.md, F1: until then
     a pass read the whole directory, and covered Go's chunks only through the steps' failures with no
     effect). (2026-12-11, etcd-grove#92: until then a chunk could also end early at any name, by
@@ -5939,7 +5939,7 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- modelCopyFileRangeRound is one copy_file_range(src, NULL, dst, NULL, max, 0) (poll.copyFileRange's
     unix.CopyFileRange, file offsets used and updated) between the files dst and src: (n, errno). On
-    configuration C (ext4, no remap_file_range) Linux copies through the page cache: it reads the
+    the stock-ext4 configuration (ext4, no remap_file_range) Linux copies through the page cache: it reads the
     source from its offset and writes what it read at the destination's offset (the path of
     pwrite(2)), returns the count written (short on an error after progress, or the error with
     nothing written), and advances both offsets by it. The model is that read and that write (fsPRead,
@@ -6176,7 +6176,7 @@ noncomputable def modelHandleCopyFileRangeErr.impl [GooseExts] [GoGlobalContext]
     	}
     	return written, true, nil
 
-    supportCopyFileRange() (KernelVersionGE(5, 3)) is true on configuration C (Linux 7.0).
+    supportCopyFileRange() (KernelVersionGE(5, 3)) is true on the stock-ext4 configuration (Linux 7.0).
     copyFileRange's writeLock/readLock (fdMutex, failing only on a closed file) are not modelled (as
     Read/Write do not lock either); one round is modelCopyFileRangeRound, EINTR retried.
 

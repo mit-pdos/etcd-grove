@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs oswmeas (main.go) on fresh C filesystems (fs-config's mkfs-mount.sh, check.sh), under strace;
+# Runs oswmeas (main.go) on fresh stock-ext4 filesystems (fs-config's mkfs-mount.sh, check.sh), under strace;
 # needs sudo and strace. Output of 2026-12-04: ../run2-c.out.
 set -eu
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -11,10 +11,10 @@ GOTOOLCHAIN=go1.27.3 go build -o oswmeas .
 for case in enospc multichunk; do
   W=$(mktemp -d)
   size=1G; [ $case = multichunk ] && size=3G
-  DEV=$(c_mkfs "$W/c.img" $size)
-  c_mount "$DEV" "$W/mnt"
+  DEV=$(stock_mkfs "$W/c.img" $size)
+  stock_mount "$DEV" "$W/mnt"
   echo "=== $case (image $size)"
-  c_check "$W/mnt"
+  stock_check "$W/mnt"
   if [ $case = enospc ]; then
     avail=$(df -B1 --output=avail "$W/mnt" | tail -1)
     fallocate -l $((avail - 8*1024*1024)) "$W/mnt/filler"

@@ -2,8 +2,8 @@
 
 package semantics
 
-// Measurement behind env_names_fit_at_first_start.go, for configuration C (env_config.go):
-// run-models-on-c.sh -run '^TestNamesFitAtFirstStart$' (passed on C on 2026-12-13: see the example).
+// Measurement behind env_names_fit_at_first_start.go, for the stock-ext4 configuration (env_config.go):
+// run-models-on-stock-ext4.sh -run '^TestNamesFitAtFirstStart$' (passed on the stock-ext4 configuration on 2026-12-13: see the example).
 
 import (
 	"errors"
@@ -17,7 +17,7 @@ import (
 
 // TestNamesFitAtFirstStart: every system call that adds a directory entry fails with ENAMETOOLONG on
 // a 256-byte name and succeeds on a 255-byte one, and a directory read returns the 255-byte names
-// whole: no call of the program (or of anyone else) puts a longer name in a tree of C.
+// whole: no call of the program (or of anyone else) puts a longer name in a tree of the stock-ext4 configuration.
 func TestNamesFitAtFirstStart(t *testing.T) {
 	dir := extDir(t)
 	if err := os.WriteFile(dir+"/src", []byte("s"), 0o600); err != nil {

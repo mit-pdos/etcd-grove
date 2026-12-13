@@ -27,7 +27,7 @@ import (
 // Excluded: any other size, e.g. 20008, a page boundary between 20007 and S,
 // or S-1.
 //
-// Why: documented in the source and measured on configuration C. ext4_setattr
+// Why: documented in the source and measured on the stock-ext4 configuration. ext4_setattr
 // (fs/ext4/inode.c, Linux 7.0) sets i_disksize to the new size in one journal
 // handle, which recovery replays whole or not at all; a shrink's freeing of
 // the blocks past it (ext4_truncate, possibly over several transactions) runs

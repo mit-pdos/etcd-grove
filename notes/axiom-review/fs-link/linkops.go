@@ -1,5 +1,5 @@
 // fs-link: the metadata calls of etcd's snap.SaveDBFrom (server/etcdserver/api/snap/db.go,
-// fork 30df685e4), run on a filesystem of configuration C under dm-log-writes (link.sh), so that
+// fork 30df685e4), run on a filesystem of the stock-ext4 configuration under dm-log-writes (link.sh), so that
 // lreplay.py can rebuild the disk at every flush/FUA point and check each crash image against the
 // assumptions of the SaveDBFrom axiom (examples/osfs/semantics/meta_link_*.go). Each call is
 // printed as "OP name begin_ns end_ns err"; a dm-log-writes mark follows each returned call.

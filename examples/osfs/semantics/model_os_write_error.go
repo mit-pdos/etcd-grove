@@ -33,8 +33,8 @@ import (
 // stays.
 // Excluded: an offset other than off + n after the error.
 //
-// Why: measured on configuration C (models_test.go TestWriteErrorOffset, run
-// by run-models-on-c.sh; the run's output in this file's commit message and
+// Why: measured on the stock-ext4 configuration (models_test.go TestWriteErrorOffset, run
+// by run-models-on-stock-ext4.sh; the run's output in this file's commit message and
 // notes/axiom-review/os-write-error/). From the source: Go's os.(*File).Write
 // (file.go) returns poll.FD.Write's count with its error; FD.Write
 // (internal/poll/fd_unix.go) accumulates nn over write(2) calls and returns
