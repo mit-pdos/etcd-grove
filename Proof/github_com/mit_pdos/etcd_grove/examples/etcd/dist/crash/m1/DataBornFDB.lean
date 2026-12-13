@@ -7,10 +7,8 @@ realization `FDB` (`DataBornFreshUI.lean`, agy-1's step 3), each over the repres
 
 * `dataU.touchData_holdsB`: `TouchDirAll(cfg.DataDir)` (`bootstrap.go:63`) over `dataBornTouchData_wp`: the pre-open
   handle `isDataStoreUB` in, the same handle back on success (no abstract change), a printable error otherwise.
-* `snapHB`/`snapUB` (Data/K1 lead 23, proposed #92 7666083999 as `FDB.snapU`; codex-1 agreed on `snapHB`'s shape,
-  7666105875): the snapshotter handle `bootstrapSnapshot` gives; `snapUB_is` is `dataU.snapIs.law`'s content.
-* `dataBornRemoveFDB_wp`: `removeBackendDurably(cfg)` (`bootstrap.go:93`) over `dataBornRemove_wp`, from
-  `isDataStoreUB ∗ snapUB` (`dataU.removeBackendDurably.spec` at `FDB` once `FDB.snapU := snapUB c L`).
+* `dataU.removeBackendDurably_holdsB`: `removeBackendDurably(cfg)` (`bootstrap.go:93`) over `dataBornRemove_wp` and
+  `FDB.snapU := snapUB c L`, committing `d ↦ d.removed` at `FDB.M = dataMB`.
 
 Defs tier: theorems over the Go calls that take their callees' specs as hypotheses (as `DataUTouchS.lean`'s
 `dataU.touchData_holds` at `FDU`); no `wp_proof`. -/
@@ -86,25 +84,6 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
     iframe Hpin Hs' Hv'
     ipureintro; exact hst.1
 
-/-- (I-S, I-F; Data/K1 lead 23, #92 7666083999, codex-1 7666105875) **The born store's snapshotter handle, its common
-core** (first start and restart): the data roots' pin `g.γR` at `R`, code's fraction `q` of the root's call permission
-(once `member/snap` exists the rest arm keeps the other part in its snapshot row, `snapCallCB`/`dataSnapCall`, at the
-same key: `callKey R (snapDirOf c.dd) = callKey R c.dd`; at `os = none` the root's whole permission is the rest arm's
-`rootPermW`, so code's fraction says the snapshot directory exists), and the snapshotter over `member/snap`
-(`bootstrap.go:256`, `snap.New`). -/
-def snapHB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (ss : Loc) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := atCtxD L) (callKey R c.dd) q ∗
-    snap.isSnapshotter ss (config.snapDirOf c.dd))
-
-/-- (I-S, I-F; Data/K1 lead 23) **The born store's snapshotter handle at a first start** (`DataUI.snapU` of `FDB`, as
-proposed): `snapHB` at the store pinned to `γd` (`bornPinD`, `gnAtB`), with the boot WAL pin at no record (`noRecord w0`:
-the first start's; the restart specialization takes `snapHB` without it, codex-1 7666058090). -/
-def snapUB (c : DataNU) (L : GooseLocalGS GF) (γd : GName) (ss : Loc) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (γf : GName) (g : DataGB) (w0 : WalAbs), bornPinD γd γf ∗ ⌜gnAtB g γf ∧ noRecord w0⌝ ∗
-    □ walBootPin γf w0 ∗ snapHB c L g ss)
-
 /-- (I-S) `dataU.snapIs.law`'s content at `snapUB`: the snapshotter over the member's snapshot directory, the handle
 kept. -/
 theorem snapUB_is (c : DataNU) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -126,20 +105,6 @@ theorem snapUB_is (c : DataNU) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.serv
   iunfold snapHB
   iexists R, q
   iframe HpR Hq Hss
-
-/-- (I-F; Data/K1 leads 23, 25; codex-1 7666210147, the posted `isDataStoreUM := isDataStoreUB ∗ memberMadeB`)
-**The member directory made** (persistent): the data directory `jd`, a root of the machine's roots pinned at the store's
-`g.γR`, names `member` durably (`osSpineDur jd [member] jm`: the discarded `.only [member]` claim naming `jm` and its
-crash promise). `touchMember`'s post; `bootstrapSnapshot`'s core reads the rest arm's member level as present from it
-(`memberMadeB_lvl`). -/
-def memberMadeB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (R : Roots) (jd jm : Ino), Robust.dataPin g.γR R ∗ ⌜(c.dd, jd) ∈ R⌝ ∗
-    osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member"] jm)
-
-instance memberMadeB_persistent (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) :
-    Persistent (memberMadeB c L g) := by
-  unfold memberMadeB; infer_instance
 
 /-- (I-F; Data/K1 lead 25) **`memberMadeB`'s client: the rest arm's member level is present** (the minimal consumer
 posted with it): against the data directory's level row (`lvlRow … member om w pk`) at the same pinned roots, the member
@@ -453,27 +418,22 @@ theorem dataMB_sub : dataMB ⊆ (⊤ : CoPset) \ ↑dataBN := by
   obtain ⟨-, hx3⟩ := Iris.Std.LawfulSet.mem_diff.1 hx1
   exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, hx3⟩
 
-/-- **`removeBackendDurably(cfg)` at the born store's first-start handles** (I-F, I-B; `bootstrap.go:93`, W02's D53/D54):
-from the pre-open handle `isDataStoreUB` and the snapshotter handle `snapUB` (the same store by `bornPinD_agree`,
-`gnAtB_agree`), `dataBornRemove_wp` at the boot WAL pin (`noRecord w0`) and code's call permission, under the
-deployment's no-error premise on the backend path (`hne`); both handles back, and the client's update `d ↦ d.removed`
-committed. With `FDB.snapU := snapUB c L` this is `dataU.removeBackendDurably.spec (FDB …)` at `FDB.M = dataMB`. -/
-theorem dataBornRemoveFDB_wp (L : GooseLocalGS GF)
-    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; EtcdGrove.removeBackendDurably.spec (GF := GF))
-    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop)
+/-- **`dataU.removeBackendDurably.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:93`, W02):
+from `FDB.isDataStoreUS` (`isDataStoreUB`) and `FDB.snapU` (`snapUB`), equates `(γf, g)` via `bornPinD_agree` /
+`gnAtB_agree` and applies `dataBornRemove_wp` at `FDB.M = dataMB` under `FsNoErrOn (backendPathsOf c.dd)`, returning
+both handles and the committed update `d ↦ d.removed`. -/
+theorem dataU.removeBackendDurably_holdsB (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (hne : FsNoErrOn (backendPathsOf c.dd)) (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) :
-    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        isDataStoreUB c img eqD L γd ∗ snapUB c L γd ss ∗
-        osAUncX (L := atCtxD L) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
-          (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMB }}
-      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
-    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ isDataStoreUB c img eqD L γd ∗ snapUB c L γd ss ∗
-        ∃ d, Q d () }} := by
+    (hne : FsNoErrOn (backendPathsOf c.dd))
+    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; EtcdGrove.removeBackendDurably.spec (GF := GF)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    dataU.removeBackendDurably.spec (FDB c img eqD p L) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  intro γd ss Q
+  simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, Hst, Hsn, Hau⟩ HΦ
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
@@ -486,13 +446,9 @@ theorem dataBornRemoveFDB_wp (L : GooseLocalGS GF)
   icases Hh with ⟨%R, %q, #HpR, Hq, #Hss⟩
   wp_apply (dataBornRemove_wp L hspec c img eqD g γd γf (walLbF (P := skelP) walOf γf) w0 hw0 cfg hdd hne dataMB
       dataMB_sub Q) $$ [Hv Hq Hau] as %err ⟨%he, Hv, ⟨%R', %q', #HpR', Hq'⟩, HQ⟩
-  · try iframe Hpkg Hz
-    try iframe #
+  · try iframe #
     iframe Hv Hau
-    first
-      | (iexists q; iframe Hq)
-      | (iexists R, q; iframe HpR Hq)
-      | iframe Hq
+    iexists q; iframe Hq
   iapply HΦ
   isplitr; · ipureintro; exact he
   isplitl [Hv]

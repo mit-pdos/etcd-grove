@@ -163,6 +163,58 @@ theorem hooksOk_server_fut
   · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γ)) Rw Lk = consInv γA Rw Lk from rfl]; iexact Hinv
   iframe Hbpkg Hsch Hcpkg Hb Ht Hci Htp Hinv' Hrl
 
+/-- (backend-il items (i)+(ii), ledger 2026-12-12 "the backend opener at a caller's `Pr` and `Hk`"; I-B, I-L) **The
+server's hooks' contract for the backend `applySnapshot` opens, at the lock's `Pr` and the hooks' certificate `Hk`**:
+`hooksOk_server_fut` with the indexer's save lent the lock's `Pr γB` and certifying `Hs γB` from the commit's
+certificate `Hc γB` (or the generation retired, `ci_saveSpecC`'s `hHk`), and `Hs` at the save's data giving `Hk` at the
+data the hook leaves (`hHk`, over `hookLastStep`); the lock's certificate wands `lkCertW` at every backend's names. -/
+theorem hooksOk_server_futR
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (ci : Loc) (P : backend.BParams)
+    (W : backend.BNames → IProp GF) (bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF)
+    (Hc : backend.BNames → GMap GoString backend.BktData → w64 → IProp GF)
+    (Hs Hk : backend.BNames → backend.Data → IProp GF)
+    (hHs : ∀ (γB : backend.BNames) (S : backend.Data) (m : MetaCI), metaIs S m →
+      (iprop(□ (Hc γB (backend.rbData P S) m.1 ∨ applyRetired (γA.withPh (futPhys π0 γB)))) : IProp GF) ⊢ □ Hs γB S)
+    (hHk : ∀ (γB : backend.BNames) (st1 st' : backend.BSess), hookLastStep st1 st' →
+      (iprop(□ Hs γB st1.S) : IProp GF) ⊢ □ Hk γB st'.S)
+    (Lk : TLink GF := TLink.triv) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (hQ : ∀ γB : backend.BNames, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b) := by
+      exact fun _ => metaTMR_Q_true) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      storage.isBackendHooks bh
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
+          #ci⟩ lgh ∗
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
+      □ (∀ γB : backend.BNames, lkCertW (γA.withPh (futPhys π0 γB)) Lk (Pr γB) (Hc γB)) ⊢
+      backend.hooksOk P W
+        (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)))
+        (storage.hooksIface bh) Pr Hk := by
+  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hci, #Htp, #Hinv, #Hlc⟩
+  iapply hooksOk_backendHooksR hOn P W _ bh _ lgh hH Pr Hs Hk hHk
+  iframe Hspkg Hbpkg Hsch Hh
+  iintro !> %γ %b %t Hb #Ht
+  inext
+  ihave #Hrl : regdOrLink (γA.withPh (futPhys π0 γ)) γ $$ []
+  · iunfold regdOrLink; iright; ipureintro; exact ⟨rfl, rfl⟩
+  iapply ci_saveSpecC (Rw := Rw) cl hSave hPut hUR hID hName hSafe (γA.withPh (futPhys π0 γ)) ci γ P (W γ) _ b
+    t hP hH Lk (Ir γ) (Q γ) (hQ γ) (Pr γ) (Hc γ) (Hs γ) (hHs γ) (Pr γ)
+  ihave #Hinv' : inv applyN (consInv (γA.withPh (futPhys π0 γ)) Rw Lk) $$ []
+  · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γ)) Rw Lk = consInv γA Rw Lk from rfl]; iexact Hinv
+  ihave #Hlcγ := Hlc $$ %γ
+  iframe Hbpkg Hsch Hcpkg Hb Ht Hci Htp Hinv' Hrl Hlcγ
+
 end backend
 
 end EtcdGrove

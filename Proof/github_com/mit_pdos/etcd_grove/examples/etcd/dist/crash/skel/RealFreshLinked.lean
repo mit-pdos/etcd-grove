@@ -1,0 +1,171 @@
+/- W02. Assemble the constructor at X04's member. The first-start proof
+preserves the actual crash and handover predicates, including at a member
+that can later restart from an image. The bootstrap walk is the remaining
+callee of this link. -/
+module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshCoreLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshHandover
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeLend
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUServerRows
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalURows
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshWalkG
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshMaps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornHandover
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshPinLinked
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 320000
+noncomputable section
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (MemberDur WalAbs DiskImage)
+open Perennial.EtcdGrove.Skel.Model (MOk WOk recover)
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  etcdFsSemOk
+section member
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+
+namespace X04
+variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
+
+/-- I-F, I-W. The WAL's rows after a successful first bootstrap (G2's `walU.serverRows.law`). The configuration pins
+the same member directory on both sides. (The data store's, on `FDB`, are `BornOps.rows`, the Data/K1 lead's.) -/
+theorem fresh_walRows (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    walU.serverRows.law (member c d bl i a) L := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro cfg id cid γw w hc
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  simp only [member, parts, ImgR.ofParts, memberParts, WalU.FW]
+  exact WalU.walU_serverRows (GF := etcdDistGF) (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) (memberWalLoc (memberNameD d i)) cfg id cid γw w hc.1 hc.2
+    (hc.2.trans (congrArg srvWalDirOf hc.1.symm))
+
+/-- I-F, I-N (R1, G2f). The born store's pre-open handle carries the member's request-id prefix invariant
+(`isDataStoreUB` → `dataStoreB` → `dataHandB` → `restHB`). -/
+theorem dataPfxB :
+    dataPfx.law (member c d bl i a) (memberDataNU c d bl i).gen (memberDataNU c d bl i).pfx := by
+  intro L γd
+  simp only [member, ImgR.ofParts, parts, FDB]
+  iintro H
+  iunfold isDataStoreUB at H
+  icases H with ⟨%γf, %g, -, -, Hs, -⟩
+  iunfold dataStoreB at Hs
+  icases Hs with ⟨-, -, Hh⟩
+  iunfold dataHandB at Hh
+  icases Hh with ⟨Hr, -⟩
+  iunfold restHB at Hr
+  icases Hr with ⟨-, -, Hp, -⟩
+  iexact Hp
+
+/-- I-B (G2h). The born store's apply cluster is the member's (`FDB.cl = p.cl`). -/
+theorem dataClB : dataCl.law (member c d bl i a) (memberClD c d bl).γ.cl := fun _ => rfl
+
+/-- I-B, I-L, I-S. **D59 at the member** (`ImgR.dataHandover.spec` on `FDB`): agy-1's `dataBorn_handover` (the
+opened store's handle, the backend's handover part `backendHoB` with `bootClosed`, and `PreDB`) at the member's
+snapshot names, image and lower bound (`walLbF`, W24); the crash law at the next generation's `RestDBw`. The code
+handle `CodeDF` and the lower bound `lb` are the inputs' (`codeDFB`, D19; `walLbF`, W24). -/
+theorem dataHandover
+    (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
+    (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
+      codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk) :
+    ImgR.dataHandover.spec (member c d bl i a) := by
+  intro L E γd bk Lk Ir cfg
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  have hlbEq : ∀ γf, a.lb L γf = walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf := by
+    intro γf; funext j; exact hlb L γf j
+  dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
+  iintro HO Hho Hpre
+  imod dataBorn_handover (memberDataNU c d bl i) (image c d bl) sameImage L E γd bk Lk Ir cfg
+      (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
+      (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
+      (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
+      $$ HO Hho Hpre with ⟨%γf, %DS, %tokD, %hDS, HDS, Htok, Hcode, Hpend⟩
+  imodintro
+  iexists γf, DS, tokD
+  isplitr
+  · ipureintro
+    refine ⟨hDS.1, ?_⟩
+    intro L' Q V' hL' _ hQb
+    obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+    simp only at hL'
+    subst lc'
+    let L0' : GooseLocalGS etcdDistGF := ⟨fl', lctx, nh', gs', th', cr'⟩
+    have hcr := hDS.2 L0' Q V' hQb
+    haveI : Persistent DS := hDS.1
+    intro w1 w' d1 C1 A1 A2 hM1 hcG
+    dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, skelK]
+    rw [hlbEq]
+    have hcr' := hcr w1 w' d1 C1 A1 A2 hM1 hcG
+    dsimp only [dataStoreR_crash.spec, skelK] at hcr'
+    iintro #Hwlw HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
+    imod hcr' $$ [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
+    · iintro !>; iexact Hwlw
+    · iExactEq HC; simp only [memberDataNU]
+    · iunfold dataAbsU at Hd1; iunfold dataAbsU; iexact Hd1
+    · iintro !>; iExactEq Hsd2; rfl
+    · iExactEq Hcd; rfl
+    imodintro
+    iexists dcur, d', C'
+    iframe Hrp
+    isplitl [HC']
+    · iExactEq HC'; simp only [memberDataNU]
+    isplitr
+    · ipureintro; exact hok
+    iExactEq Hdr; rfl
+  iframe HDS Htok Hpend
+  rw [hcd, hlbEq]
+  iexact Hcode
+
+/-- I-F, I-R, I-M. First start up to the actual handover, given this member’s bootstrap walk. -/
+theorem fresh_of_bootstrap [π : NetProtoGS]
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      bootstrap.specFresh (member c d bl i a) L)
+    (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L)
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a)) :
+    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
+  let im := image c d bl
+  let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
+  let x := extra c d bl i a
+  exact newServerFresh_to_handover_of_core (member c d bl i a) c d bl i (memberDataNU c d bl i).γsd Hd Hcls hb he hfips hs
+    (fun L hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a) hB hL)
+    hW hDs (fun L hl => fresh_walRows c d bl i a L hl)
+    (fun L hl => facadeI_codeRLend_at c d bl i im p (W64 0) x (member c d bl i a) L hl)
+    (fun L => proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    mvcc.api.mvccApi_names_nonempty_law_holds
+    (facadeL_run c d bl i im p (W64 0) x)
+    (facadeL_rowsSnap c d bl i im p (W64 0) x)
+    (dataPfxB c d bl i a)
+    (facadeL_clId c d bl i im p (W64 0) x)
+    (dataClB c d bl i a)
+    a.seams (builtR_law_of_E (member c d bl i a) a.seams (by intros; rfl))
+    (facadeL_clbNil c d bl i im p (W64 0) x)
+    walOf_madeNil
+    (facadeL_cfgOk c d bl i im p (W64 0) x)
+    (facadeL_dataNamesOk c d bl i im p (W64 0) x)
+    hWh hDhP
+    (by
+      intro L γw γd
+      simp only [member, ImgR.ofParts, parts, memberParts, WalU.PreW]
+      exact ⟨inferInstance, PreDB_timeless _ _⟩)
+
+end X04
+end member
+end Perennial.EtcdGrove.etcd_dist.Skel

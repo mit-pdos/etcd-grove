@@ -82,7 +82,12 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
       (γa : auth.AuthNames)
       -- (G2) the skeleton's names: the unborn stores, the member invariant's, the fresh cell's and the code's tokens,
       -- the vacancy's arm, the boot share's data state
-      (γw γds γc γmt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA),
+      (γw γds γc γmt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA)
+      -- (W02, ledger 2026-12-12 "the fresh keep's handover at NewServer's last step") what the handover gives
+      (Ko : IProp GF)
+      -- (I-S, I-W; W45 Addendum 7, P1.b′) the server's own-snapshot hook (`RNNames.sdo`, `newRaftNode`'s `sdO`), the
+      -- caller's: the seam's `K.Sd` at the floor the data store pinned
+      (Sd : w64 → IProp GF),
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ.rule = srvRule (W64 0) γ.boot →
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
@@ -126,6 +131,16 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
         "Hbpre" ∷ Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0 ∗
         "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
         "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
+        -- (W02, ledger 2026-12-12) the fresh keep's handover (`fresh_handover`), run at `NewServer`'s last step, where
+        -- `notCrashed` is available: from the code's handover token, receipt 0, the WAL handle's and the backend's
+        -- handover parts, the code's WAL half at `Create`'s commit and the opened data store
+        "Hho" ∷ (token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
+          (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
+            (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True)) cfg) -∗
+          (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
+            (.made (walMetaEnc id cid) [] 0)) -∗
+          (R.FD L).isDataStoreO γds -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+          notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko) ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -161,22 +176,15 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
             (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF),
             ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
               γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
-            -- (L8) the Start kit's code-side rows (the fresh keep's handover at `Start`, `fresh_handover`): the code's
-            -- handover token, the WAL handle's handover part and the backend's handle at the open's link and row, the
-            -- code's half of the WAL's abstract state at `Create`'s commit, the data store after the open
-            token (GF := GF) γh ∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 ∗
-            (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
-              (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True)) cfg) ∗
-            (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
-              (.made (walMetaEnc id cid) [] 0)) ∗
-            (R.FD L).isDataStoreO γds ∗
+            -- (W02, ledger 2026-12-12) what the fresh keep's handover `Hho` gave at the last step
+            Ko ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
             (∃ γf : GName, (R.FD L).pinF γds γf ∗
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N) ∗
+              (W64 0) bootKVOn N Sd) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗

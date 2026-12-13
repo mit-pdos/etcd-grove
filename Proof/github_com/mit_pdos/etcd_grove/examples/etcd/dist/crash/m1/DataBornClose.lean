@@ -56,7 +56,7 @@ theorem dataBorn.backendClose_wp (c : DataNU) (img : GooseLocalGS GF → w64 →
   intro γd bkl Lk Ir cfg fin
   iintro %Φ ⟨#Hpkg, HO, HU⟩ HΦ
   iunfold backendB at HU
-  icases HU with ⟨%γf, %g, %x, %u, %γB, %be0, %P0, %W0, %Pk0, %Out0, %gic0, %gout0,
+  icases HU with ⟨%γf, %g, %x, %u, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
     #Hbd, %hgn, #Hs, Hv, #Hx, #Hop, #Hci, HC, Hr⟩
   iunfold bkCloseU at HC
   icases HC with ⟨%bk, %P, %W, %Pk, %be, %t, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
