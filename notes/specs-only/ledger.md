@@ -44379,3 +44379,25 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
 - **Polarity / reach:** premise side of theorem A (internal lemmas gain or keep premises their callers discharge); no
   axiom, trusted text or final statement.
 - **Decision:** coordinator (zeldovich-proving-3), recorded by member-start lead 17.
+
+## 2026-12-12 — Step 1b: the apply thread's snapshot at the applied members (I-N, I-R; member-start lead 17)
+
+- **Specs:** `epCsCfg` (InvApplyAll), `EtcdServer.snapshot.spec`, `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`
+  (a `k0` binder), `EtcdServer.createMergedSnapshotMessage.spec`/`specCaughtUp` (a `V` binder and `V ⊆ cfg`), the
+  internal `srv_snap_cert_lb`/`srv_snap_cert`/`srv_snap_make`/`srv_merged_sent`/`wp_srv_createSnapshot` (SnapCert),
+  `epCsVoters_of_snap`/`snap_csIdCount` (SnapRecvFacts: `boot.length ≤ index`).
+- **Defect:** `ep.confState` was required to report the voters (`epCsCfg := epCsVoters`) at every snapshot of the
+  applied prefix and every merged snapshot message. At a restart inside the boot batch Go's `ep.confState` reports the
+  recovered boot prefix (`epCsAt`, lead 15), so the voters' row is false there; lead 15 kept it with two temporary facts
+  (`rnRestartOk`'s top-level bootK0 conjunct, `applyAll.specBatch`'s bootK0 premise).
+- **Change:** `epCsCfg γr k0 ai cs := ∃ A, srvRLogLb γr.raft A ∗ ⌜ai ≤ |A|⌝ ∗ epCsIs cs (simple (srvMemIds 0 boot k0
+  (pre ++ A)))` (the ghost applied log, at least `ai` long). `srvMemIds_snapOk` (from `srvMemIds_rlog`): those ids are
+  not empty, among the voters, and the voters once the boot log is covered; `epCsCfg_snapOk` packages it.
+  `srv_snap_cert_lb` certifies through `snapshotCert_make_boot` at the voters' `confAt`, at any simple membership `V`
+  with those three facts (`SnapListsOk` from `Membership.Valid.snapListsOk` at `V`). The merged message takes
+  `epCsIs cs (simple V)` with `V ⊆ cfg` and reports `simple (if ahead then cfg else V)` (ahead of the apply cursor the
+  backend image's members, as before). Callers at the voters (a received snapshot's conf state, the catch-up snapshot)
+  pass `V = cfg`; `applyAll`'s batch takes `epCsCfg` from `epCsAt` at the ghost log, without `hbk0`.
+- **Polarity / reach:** premise side of theorem A (intermediate specs: weaker preconditions, the same or weaker
+  posts); no axiom, trusted text or final statement.
+- **Decision:** member-start lead 17 (untrusted; no approval needed).
