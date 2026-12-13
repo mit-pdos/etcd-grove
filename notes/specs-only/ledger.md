@@ -48733,6 +48733,36 @@ no DataBorn edit.** Untrusted throughout; no statement in theorem A's closure mo
   the data side (agy-1): keep `dataInvB`'s and `dataAllocB_pinned`'s shapes through the opener P0 port, or name the
   replacement.
 Decision: G3 landed; G1 next (as scoped above); the gate's `floor` to be restated with codex-1 at the second test.)
+
+(Addendum 6, 2026-12-13, T1 lead 14. **G2 decided: the snapshot-only cut is routed to the real restart; the gate's
+`crash` law tied to the handed slot.** Untrusted throughout (defs tier, `m1/WalP1Gate`); nothing in theorem A's closure.
+- **Evidence** (codex-1, #92 7667180217; `/shared/tmp/zeldovich-proving-3/wal-p1-codex1/snapshot-cut.md`): five Go runs at
+  the example pins, the receiver in isolation: a founder handed a `MsgSnap` before its first `Ready`, cut after `SaveSnap`
+  and before `Save`, restarts with `Unsaved` false, `ValidSnapshotEntries` = `[0]`, `RestartNode` at term/commit 0 with
+  no voters; a later heartbeat persists a term-only hard state at commit 0. No honest static sender path is established
+  (the leader's `RecentActive` guard, `raft.go:686`), but raft's Lean leader step abstracts `RecentActive` away
+  (`stepLeader/CheckQuorum.lean:17`), so the model reaches the cut. Recorded as
+  `nonissues/etcd-first-ready-snapshot-only-wal-restarts-empty.md` (blocks-proof: yes).
+- **Decision (coordinator, 2026-12-13):** do not prove the cut unreachable. `P1Iface.floor` is restated to what is true:
+  every written prefix from the synced mark reads at least the boot commit, **or reads `walFresh`** (commit 0, no entries,
+  the snapshot record dropped by `walRead`'s keep filter, `WalHist.lean:142`). `walP1Fact`'s last conjunct takes the same
+  disjunction; `walP1Fact_cut` and `walP1_cutRest` split a written cut into **saved with `savedBootR`** (W33's input) or
+  **saved reading `walFresh`** (the snapshot-only image); `walP1_gate` gains that third endpoint: `WalU.walRestW ℓ w'` with
+  `walSavedAbs w'` and `w'.contents? = some walFresh`, the real restart's input, with no boot floor.
+- **The restart path cannot consume that endpoint as stated** (finding, for the restart owners): W33's allocation takes
+  `savedBootR` (`real/WalKeepR.lean:52`, `real/WalCrashW33.lean`); raft's restart arm `rnBootWal … .restart`
+  (`InvNodeStart.lean:361`) and `newRaftNode`'s restart spec (`NodeStart.lean:984`) take `γr.cl.bootLen ≤ σ.commit` and a
+  configuration `confStateIs cs (Membership.simple γr.cfg)` (the image restores no voters); C12's
+  `walCatchUpCU` and the restart core take `γ.cl.bootLen ≤ (walLastRead w).commit` (`restart/BootRestartWalk.lean:151`,
+  `restart/NewServerRestartCore.lean:400-403`). All assume the boot batch is in the restarted state. A founder restarted
+  empty needs a raft-level restart law at `RaftState` without the boot batch (the node is not yet a voter of its own
+  view, and acknowledged nothing).
+- **Gate correction (codex-1, same post):** `P1Iface.crash` promised `md = walMetaEnc id cid` with no input naming `md`
+  (the empty byte list a counterexample); it now takes `walHandedK νk γw md` (the lend's discarded slot, `#Hh`, passed by
+  `walP1_gate`), so its producer ties the store slot's `md` to `h.md` by `dghostVar_agree`. The fresh arm of
+  `real/WalKeepR.storeDurR` (`:418-426`: nonempty synced prefix and `bootLen`) must take the empty history at mark 0 and
+  bound 0 for a fresh deposit (codex-1's file; asked of codex-1).
+Decision: as above; the restart's consumption of the commit-0 image goes to the restart owners with the laws named.)
 ## 2026-12-12 W27 at the X04 member, #92 7664627008 A (codex-1)
 
 I-W, I-R, I-B, I-S, I-CU. Instantiate RestartSeams without changing
