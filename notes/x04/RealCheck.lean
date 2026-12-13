@@ -108,9 +108,8 @@ theorem D29_dataOpen :
     ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
       (A : List Nat),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (Perennial.EtcdGrove.Skel.Model.hist (R.K.αw w)) → MOk C (R.K.αd d) A →
-    Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d) →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
+    ⊢ (⌜Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d)⌝ ∨ R.NR L w) -∗ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
   X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (fun _ _ _ => rfl)
