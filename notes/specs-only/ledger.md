@@ -52746,3 +52746,22 @@ first is pre-Create. The batch lock must preserve the fact at the actual data th
 * Only untrusted intermediate specs and proofs change. No change to the Go model, trusted
   assumptions or final theorem. Scratch checks at ff485b0baf6 include both real save paths,
   configuration writes, the writer certificate and release to ordinary `isBackendS`.
+
+### I-F, I-L. Delay the backend writer to the index actually read (W02, 2026-12-13)
+
+At a first start, acquiring the batch lock does not confer permission to release arbitrary
+backend data. Requiring the ordinary unrestricted backend before the index read in
+`ci_saveSpecC` would require precisely that permission. In Go, both schema updates return
+without reading or writing the transaction when the index is zero. Their Lean proofs already
+take that branch before touching either writer.
+
+* The three intermediate schema contracts (`unsafeUpdateConsistentIndex`,
+  `UnsafeUpdateConsistentIndex` and `UnsafeUpdateConsistentIndexRaftTerm`) take a writer
+  under the nonzero-index condition. The force caller supplies its ordinary writer.
+* `consistentIndex.UnsafeSave` obtains these two conditional writers from the atomic
+  index-read continuation. The actual freeze caller supplies the old writers there. In
+  the ordinary hook, `commit_save_auL` at the nonzero index gives a link certificate or
+  retirement, either of which releases the guarded backend for the two updates.
+* The pre-commit configuration write uses the same condition from its dirty flag. No
+  new Go assumption or trusted spec. Existing users of an ordinary backend can supply it
+  regardless of the index. These are intermediate producer and caller changes only.
