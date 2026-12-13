@@ -96,7 +96,7 @@ def liveStageR (c : DataNU) (γb : GName) (γB : BNames) (P : BParams) (W Pk : I
   iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ Hk S -∗ monoNatAuthOwn γb (1 : Qp).half n -∗
     obsInX γB P W Pk S X -∗ Pr (rbData P S) -∗ |={(⊤ \ ↑γB.db.ns) \ ↑cmtN}=>
     monoNatAuthOwn γb (1 : Qp).half n ∗ obsInX γB P W Pk S X ∗ Pr (rbData P S) ∗
-      dbCertP c.γ (n < 3) none S ∗ ⌜n < 2 → preCreateB S⌝)
+      dbCertP c.γ (n < 3) none S ∗ ⌜n = 0 → preCreateB S⌝)
 
 instance liveStageR_persistent (c : DataNU) (γb : GName) (γB : BNames) (P : BParams) (W Pk : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
@@ -110,7 +110,7 @@ theorem liveStageR_frame (c : DataNU) (γb : GName) (γB : BNames) (P : BParams)
     (□ ∀ (S : Data) (X : VData) (n : Nat), □ Hk S -∗ monoNatAuthOwn γb (1 : Qp).half n -∗
       obsInX γB P W Pk S X -∗ |={(⊤ \ ↑γB.db.ns) \ ↑cmtN}=>
       monoNatAuthOwn γb (1 : Qp).half n ∗ obsInX γB P W Pk S X ∗
-        dbCertP c.γ (n < 3) none S ∗ ⌜n < 2 → preCreateB S⌝) ⊢
+        dbCertP c.γ (n < 3) none S ∗ ⌜n = 0 → preCreateB S⌝) ⊢
     liveStageR c γb γB P W Pk Pr Hk := by
   unfold liveStageR
   iintro #Hs !> %S %X %n #Hh Ha Ho Hr

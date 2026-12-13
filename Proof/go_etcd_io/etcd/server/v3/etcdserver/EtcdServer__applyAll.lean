@@ -60,15 +60,16 @@ slot `C` (the auth component's stage 2c), its rows at the mode's (`AuthCompRows`
 none off) and its image certified by `merged_imageC`. The same-term branch opens the
 frozen backend at its durable index, including during replay. -/
 theorem EtcdServer.applyAll.wp_proofBatchLink
-    (links : ReadNames → Nat → GName → TLink GF) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
+    (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
     (hrm : SrvLent.rmOpt lent)
     (hASnap : EtcdServer.applySnapshot.spec (GF := GF) (hG := hG))
-    (hAE : EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links)
+    (hAE : EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs)
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hV : backend.VerifyBackendConsistency.spec (GF := GF) (hG := hG))
     (hSINC : ∀ k0 : Nat, EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
-      (GF := GF) (hG := hG) (fun γr lw => links γr k0 lw))
+      (GF := GF) (hG := hG) (fun γr lw => links γr k0 lw) (fun γr ls => prs γr k0 ls))
     -- (2026-10-31, S1) the merge branch: the message's getters, the merge, the send, and what
     -- the snapshot window takes (`mergedCreate_window`)
     (hGT : raftpb.Message.GetTerm.spec (GF := GF) (hG := hG))
@@ -95,7 +96,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     -- and `s.consistIndex.SetRaftTerm(apply.raftTerm)`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links := by
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs := by
   have hCMpast := EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM
   intro s γ ci TM C E ρ γr k0 b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc w nk
     q γn rt n rp g rtm hrtP hbt
@@ -107,7 +108,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
   obtain ⟨hM, hRB, Hms, Hai1, Hok, hEok, hEpk, hdv, hAL, hAT, Hdisk, hciA, hcia, hg0, hγn, hpre, hnA, hbase, hbootLog, hnsw⟩ := hP
   have hon : E.authOn = C.isOn := by rw [apply.AEnv.authOn_eq, hM, AuthC.mode_isOn]
   -- (the auth component's stage 2c) the slot's rows at the mode's
-  ihave #Hsrv := (isServerM_C C s γ ci TM E ρ γr (links γr k0 ρ.lw)).2 $$ HsrvC
+  ihave #Hsrv := (isServerM_C C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)).2 $$ HsrvC
   ihave HKV := (srvApplyKVM_C C s E ρ.wait x sa).2 $$ HKV
   ihave HtokR : srvTokRights E (ciEff γ st.k) $$ [HtokR]
   · rw [srvTokRights_eq C E _ hM]; iexact HtokR
@@ -617,7 +618,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
               · iframe Hrli' HlbB
               imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' (A ++ unapplied ai ms) x' ρ.wait γp ua kv hbkAt Hst''.1 srvTermPos_of_cluster_holds tk
-                  (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw)
+                  (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
               · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
@@ -679,7 +680,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
               ihave Hmi : |={⊤}=> kvAppliedM γr.raft γr.kv (A ++ unapplied ai ms) x' sa' ∗
                   □ (srvNet (GF := GF) γr.raft.raft).img ai' D $$ [Hka]
               · iapply (merged_imageC C s γ ci TM E ρ γr ai' (A ++ unapplied ai ms) x' sa' D hM hlenZ
-                  Hkv0 (links γr k0 ρ.lw))
+                  Hkv0 (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls))
                 iframe Hsrv Hka Hmimg
                 ipureintro; exact Hst3.1
               imod Hmi with ⟨Hka, #Himg⟩
@@ -737,7 +738,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
                 $$ HlbDisk
               imod mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' rp.A₀ x' ρ.wait γp ua kv _
-                  ((restReplay_bk γr rp _).trans hbkA0) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw)
+                  ((restReplay_bk γr rp _).trans hbkA0) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
               · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
@@ -800,7 +801,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
                 · iframe Hrli' HlbDisk Hsm Hct
                 ihave Hmi : |={⊤}=> kvAppliedM γr.raft γr.kv rp.A₀ x' sa' ∗
                     □ (srvNet (GF := GF) γr.raft.raft).img (ciEff γ st''.k) D $$ [Hka]
-                · iapply merged_imageC C s γ ci TM E ρ γr (ciEff γ st''.k) rp.A₀ x' sa' D hM hciLen Hkv0 (links γr k0 ρ.lw)
+                · iapply merged_imageC C s γ ci TM E ρ γr (ciEff γ st''.k) rp.A₀ x' sa' D hM hciLen Hkv0 (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
                   iframe Hsrv Hka Hmimg
                   ipureintro; exact Hst3.1
                 imod Hmi with ⟨Hka, #Himg⟩
@@ -894,7 +895,7 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent :=
-  EtcdServer.applyAll.wp_proofBatchLink (fun γr _ lw => srvLink γr.raft.raft lw) lent hmono hrm hASnap hAE.1
+  EtcdServer.applyAll.wp_proofBatchLink (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) lent hmono hrm hASnap hAE.1
     hBk hLg hV (fun _ => hSINC.1) hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave
     hPut hUR hID hName hSafe hIES hSRT
 

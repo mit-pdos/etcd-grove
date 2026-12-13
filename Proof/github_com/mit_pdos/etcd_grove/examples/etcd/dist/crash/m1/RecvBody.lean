@@ -80,7 +80,7 @@ theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   simp only [dataBodyB, lendBB]
   iintro ⟨%hf, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hr,
     HpR, Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hnl, Hpk, Hps, Htok, Htk, Hc1, Hc2, Hc3,
-    ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
+    ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin, #HtkImage⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
   isplitr []
   · iframe Hsn Hfl
     isplitr; · ipureintro; exact hf
@@ -88,7 +88,7 @@ theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hfr Hroot
     isplitr; · ipureintro; exact hr
     iexists V, js', i, h
-    iframe Hp Hn Hcr Hf Hpin
+    iframe Hp Hn Hcr Hf Hpin HtkImage
     ipureintro; exact hcur
   · iexists V; iexact Hpin
 

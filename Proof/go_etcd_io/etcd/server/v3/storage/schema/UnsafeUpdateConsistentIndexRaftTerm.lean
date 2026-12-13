@@ -37,7 +37,6 @@ theorem schema.UnsafeUpdateConsistentIndexRaftTerm.wp_proof
     ⟨%rk, #Hrk, #Hrkb⟩, -⟩
   ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
   · iPkgInit
-  unfold metaRtWriter
   wp_auto
   wp_if_destruct
   · -- `index == 0`: nothing is written
@@ -45,6 +44,8 @@ theorem schema.UnsafeUpdateConsistentIndexRaftTerm.wp_proof
     simp only [rtAfterSave, _root_.true_or, ↓reduceIte]
     iexact HTM
   have hi : idx ≠ W64 0 := by intro h; subst h; simp at Hif
+  ihave #Hw := Hw $$ %hi
+  iunfold metaRtWriter at Hw
   (try wp_auto)
   wp_if_destruct
   · -- `raftTerm == 0`: nothing is written

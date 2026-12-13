@@ -93,7 +93,9 @@ ConfState__JSONModelMarshalPtr: raftpb_jencA_ConfState =_root_.Perennial.models_
 json_MarshalConfStatePtr: =_root_.Perennial.encoding.json.Marshal.wp ConfState__JSONModelMarshalPtr
 schema_MustUnsafeSaveConfStateToBackend: json_MarshalConfStatePtr
 storage_NewBackendHooks:
+storage_NewBackendHooks+G:
 storage_BackendHooks__OnPreCommitUnsafe: schema_MustUnsafeSaveConfStateToBackend batchTxBuffered__UnsafePut schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+storage_BackendHooks__OnPreCommitUnsafe+G: schema_MustUnsafeSaveConfStateToBackend batchTxBuffered__UnsafePut schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 # (D43 M5b′, 2026-10-26) `applyConfChange`'s `SetConfState`, with its body
 storage_BackendHooks__SetConfState: proto_CloneConfState
 batchTxBuffered__UnsafePut: @

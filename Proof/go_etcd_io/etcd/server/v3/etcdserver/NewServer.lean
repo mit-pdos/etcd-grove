@@ -2536,7 +2536,7 @@ theorem NewServer.wp_proofGAtA_keeps
     isplitr
     · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2.1, rfl, rfl, HγB.2.2.1, HγB.2.2.2.1⟩
     isplitl
-    · iExactEq HBS; rfl
+    · iapply srvHookLock_plain; iExactEq HBS; rfl
     · iintro !> %D -
       inext
       itrivial

@@ -39,7 +39,8 @@ spec, whose proof closed the snapshot branch with SNAPSHOT-SORRY #11, and this o
 2026-10-31, #11: `applyAll` uses this one, the other is gone. The snapshot track's S6: until then
 the KV commit contract with `RC`, post `RC ∨ RC'`.) -/
 abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
-    (link : ReadNames → GName → TLink GF := fun γr lw => srvLink γr.raft.raft lw) : Prop :=
+    (link : ReadNames → GName → TLink GF := fun γr lw => srvLink γr.raft.raft lw)
+    (raw : ReadNames → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ => iprop(True)) : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γw : GName) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (γr : ReadNames)
     (ep : Loc) (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (γp : WTNames) (w : Nat)
@@ -62,7 +63,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, given back (`ConsistentIndex`'s)
       ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
+      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) (PrW := raw γr γ.ph.ls) ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `snapshot`'s `Release`'s directory at the removal facts `Rm`, supplied
       -- after the commit (`srvRmSup`), the supply's resource `Rt` given back
       srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt Own Cb ∗

@@ -273,10 +273,11 @@ instance srvAtomicsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/
 def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF := fun _ => iprop(True))
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     IProp GF :=
   iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
-    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf) ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf PrW) ∗
     srvAtomicsM s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
@@ -285,15 +286,16 @@ def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
 
 instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF)
-    (Lk : TLink GF) :
-    Persistent (isServerM s γ ci TM E ρ γr Pf Lk) := by
+    (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF) :
+    Persistent (isServerM s γ ci TM E ρ γr Pf Lk PrW) := by
   unfold isServerM; infer_instance
 
 /-- (no-mode N3 m5a) **A server runs with auth on.** -/
 theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ ⌜E.authMode.isOn = true⌝ := by
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢ ⌜E.authMode.isOn = true⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, -, -, -, -, -, %h⟩
@@ -303,10 +305,11 @@ theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
 absurd (the `AuthC.off` arms). -/
 theorem isServerM_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (P : IProp GF) (h : E.authMode.isOn = false)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ P := by
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢ P := by
   iintro #H
-  ihave %h' := isServerM_isOn s γ ci TM E ρ γr Lk $$ H
+  ihave %h' := isServerM_isOn s γ ci TM E ρ γr Lk PrW $$ H
   rw [h] at h'; cases h'
 
 /-- **The current backend's open-token names are the protocol's** (`srvBeHooked_names`). -/
@@ -325,8 +328,9 @@ theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
 /-- (#90 pg64) **The server's minimum lease TTL is its KV names'** (`srvEnvOk`'s `srvLpFix.mt`). -/
 theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨%hρ, -, -, ⟨%v, #Hf⟩, -⟩
@@ -340,8 +344,9 @@ theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
 KV invariants' raft log invariant, in either auth mode). -/
 theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc) (γ : ApplyNames)
     (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ srvTermPos γr.raft.raft.cl := by
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢ srvTermPos γr.raft.raft.cl := by
   iintro #Hsrv
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, -, #Hat, -⟩
@@ -358,8 +363,9 @@ theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc)
 prefix `L ++ [m]` of the server's log gives the consistent index's pair predicate of `(m.index, m.term)`
 (`srvRLogLb_ciPair`, the start index from the KV invariants' `srvRaftLogInv`). -/
 theorem isServerM_ciPair (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (L : List EntryModel) (m : EntryModel) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (L : List EntryModel) (m : EntryModel) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
       srvCIPair γr.raft.raft.cl m.index m.term := by
   iintro #Hsrv #HL
   iunfold isServerM at Hsrv
@@ -419,6 +425,22 @@ def kvAppliedM (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (x : apply.ApplyKV) (st : auth.AuthState) : IProp GF :=
   kvAppliedOn γ γk A x st (kvLeases γk A)
 
+
+/-- **The applied auth state is the applied log's** (`kvAppliedOn`'s model). -/
+theorem kvAppliedOn_sa (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyKV)
+    (sa : auth.AuthState) :
+    kvAppliedOn (GF := GF) γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ ⌜sa = kvAuth γr.kv A⌝ := by
+  iintro H
+  iunfold kvAppliedOn at H
+  icases H with ⟨Hl, %Hch⟩
+  iunfold kvAppliedLOn at Hl
+  icases Hl with ⟨H1, H2, H3, %He⟩
+  isplitl
+  · iunfold kvAppliedOn; iunfold kvAppliedLOn; iframe H1 H2 H3; ipureintro; exact ⟨He, Hch⟩
+  ipureintro
+  unfold kvAuth
+  rw [← He]
 
 theorem kvAppliedM_true (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (x : apply.ApplyKV) (st : auth.AuthState) :

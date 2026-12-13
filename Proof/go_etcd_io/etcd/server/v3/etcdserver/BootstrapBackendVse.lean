@@ -217,7 +217,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
     (Pr0 : ApplyNames → GMap GoString backend.BktData → IProp GF)
     (HkOk0 : (backend.BNames → backend.Data → IProp GF) → Prop)
-    (Fx : IProp GF) (md0 : BModeF HasLC.hasLC GF) (i0 : Fs.Ino)
+    (Fx : IProp GF) (md0 : BModeF HasLC.hasLC GF)
     (Qu0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qc0 QcS Qs Kp : IProp GF) (xb : Prop)
     (c2 : Qp) (s2 : Option Qp)
     (bmJ : w64 → Data → Fs.Ino → BModeF HasLC.hasLC GF)
@@ -240,8 +240,8 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
       ⌜metaIs D m0⌝ ∗
       WPre ∗ Fx ∗
-      (Fx -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
-        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qu0 (fun x => iprop(⌜x.2 = i0⌝ ∗ Qc0))
+      (Fx -∗ £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
+        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qu0 (fun _ => Qc0)
           P W Pk md0) ∗
       bootOpenLawR cl (bootP (storage.openLimit cfg)) md0 D Lk Ir Q Pr0 HkOk0 ∗
       bootSyncLaw md0 (fun _ => Qc0) (fun _ => QcS) ∗
@@ -255,7 +255,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
           ⌜metaIs Dj (p.1, metaTermOf Dj)⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
           bootOpenLawRF cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir Q Pr1 HkOk1 ∗
           (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB p.1) ∗
-          (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF)
+          (∀ (i0 : Fs.Ino) (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF)
             (γA0 : ApplyNames) (π0 : ApplyPhys) (Hk0 : BNames → Data → IProp GF),
             ⌜HkOk0 Hk0⌝ -∗ Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
               openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0
@@ -268,7 +268,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       ⌜err ≠ GoInterface.nil⌝ ∨
       (⌜err = GoInterface.nil⌝ ∗ WPost ∗
         ((PostEmpty ∗ Rk ∗ Kp ∗
-          ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal)
+          ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (i0 : Fs.Ino)
             (Hk : backend.BNames → backend.Data → IProp GF),
             bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ (bk.beExist' = false → D = ∅) ∧ (bk.beExist' = true → xb) ∧
               bootBackendDataR γA D ∧ γA.m0 = m0⌝ ∗ ⌜HkOk0 Hk⌝ ∗
@@ -286,7 +286,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
               ⟨none, some ⟨co, some p.1, some p.2, []⟩, []⟩) ∗
             backend.wbTok d.γB ∗
             ((⌜uint.Z p.1 ≤ uint.Z m0.1 ∧ Dn = D ∧ γA.m0 = m0⌝ ∗ Rk ∗ Kp ∗
-                ∃ Hk : backend.BNames → backend.Data → IProp GF, ⌜HkOk0 Hk⌝ ∗
+                ∃ (i0 : Fs.Ino) (Hk : backend.BNames → backend.Data → IProp GF), ⌜HkOk0 Hk⌝ ∗
                 bootBackendRowsRX cfg bk γA cil d cl
                   (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                     (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
@@ -1165,11 +1165,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk rd := by
-  intro _ _ N cl D m0 Rk Lk Ir Q Pr0 HkOk0 Fx md0 ik Qu0 Qc0 QcS Qs Kp xb c2 s2 bmJ QuJ QcJ QrJ Pr1 HkOk1 RecPost
+  intro _ _ N cl D m0 Rk Lk Ir Q Pr0 HkOk0 Fx md0 Qu0 Qc0 QcS Qs Kp xb c2 s2 bmJ QuJ QcJ QrJ Pr1 HkOk1 RecPost
     hdd hdne hcfg hN hdbo hfr hQm hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hm0, HWpre, Hfile, HnewF, #HolL0, Hlaw, #Hstop, #HstopS, HKp, #Hpr0, HRk, Htw, HLB, HIr, HQ⟩
   wp_auto
-  wp_apply wp_with_defer as %defer defer
+  wp_apply (lc := 2) wp_with_defer as %defer defer
   ipersist cfg
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
@@ -1248,12 +1248,12 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
         (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
       (snapOpenKR cl γ0 π0 (bootP (storage.openLimit cfg)) D Ir Q (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))))
-      md0 Qu0 (fun x => iprop(⌜x.2 = ik⌝ ∗ Qc0))
+      md0 Qu0 (fun _ => Qc0)
       (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0)
-      $$ [Hfile HnewF Hcreate Hq0 Hls0P]
+      $$ [Hfile HnewF Hlc1 Hcreate Hq0 Hls0P]
     as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
-  · isplitl [Hfile HnewF]
-    · iapply HnewF $$ Hfile
+  · isplitl [Hfile HnewF Hlc1]
+    · iapply HnewF $$ Hfile Hlc1
     iunfold storage.openPreR
     iframe Hfg HhkR0 Hvoff Hzlg
     isplitr
@@ -1267,8 +1267,6 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     imodintro
     iframe HW HPk HK Hic0 HPr0 Hlaw
   (try wp_auto)
-  icases openOutM_pin $$ Hpath with ⟨%htag, Hpath⟩
-  rw [htag]
   iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ b (Pr0 (γ0.withPh (futPhys π0 γB))) $$ HnBS
@@ -1280,7 +1278,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (fun _ => mvcc.api.mvccW gx)
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
         (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
-      cfg.UnsafeNoFsync' (fun _ => if beE then Qc0 else QcS) ik md0
+      cfg.UnsafeNoFsync' (fun _ => if beE then Qc0 else QcS) io md0
       (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0 ∗
       "err" ∷ err_ptr ↦ GoInterface.nil)
     with [Hpath Hlaw err] as ⟨Hpath, err⟩
@@ -1428,13 +1426,13 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
   wp_apply (hRS b bh cil beE (srvCIP cl γ0.reg γ0.dn) γA ⟨m0.1, m0.1, W64 0, false⟩ (W64 0) γB
       (bootP (storage.openLimit cfg)) (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx)
       (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
-      iprop(True) iprop(True) (md0.at ik).tagOf cl (bootP (storage.openLimit cfg))
+      iprop(True) iprop(True) (md0.at io).tagOf cl (bootP (storage.openLimit cfg))
       iprop(backend.bOpen γB (1 : Qp).half ∗ backend.rdOpenRest γB ∗
         (openOutM (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg))
           (fun _ => mvcc.api.mvccW gx)
           (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
             (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
-          cfg.UnsafeNoFsync' (fun _ => if beE then Qc0 else QcS) ik md0
+          cfg.UnsafeNoFsync' (fun _ => if beE then Qc0 else QcS) io md0
           (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0 ∗ Kp) ∗
         (if beE then iprop(True) else metaSlot γB (bootP (storage.openLimit cfg)) b) ∗ Rk)
       Lk c2 s2
@@ -1552,7 +1550,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       ihave HcreateJ := snap_createR (Rw := TRow.triv) cl γA πJ (bootP (storage.openLimit cfg)) Dj
         (mvcc.api.mvccW gxJ) hmJ rfl hciK (Lk := Lk) (Ir := Ir) (Q := Q)
         (Pr := fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))) $$ HmSJ HprJ HinvA HpdJ HmtJa HckJ HlateWJ HIrJ HQJ
-      ihave Hbun := Hbw $$ %γB %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx)
+      ihave Hbun := Hbw $$ %io %γB %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx)
         %(fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
             (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
         %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gxJ)
@@ -1658,7 +1656,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx)
         (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
         (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) iprop(True)
-        (Pr0 (γ0.withPh (futPhys π0 γB))) (Hk0 γB) b iprop(True) iprop(True) (md0.at ik).tagOf)
+        (Pr0 (γ0.withPh (futPhys π0 γB))) (Hk0 γB) b iprop(True) iprop(True) (md0.at io).tagOf)
       $$ [Hop1] as %ec -
     · iframe HnBS HnSC Hop1 Hcr
     (try wp_auto)
@@ -1695,7 +1693,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       iframe HWpost
       ileft
       iframe Hpe HRk HKp
-      iexists _, γA, cil, bootKB γB b gx (storage.openLimit cfg), Hk0
+      iexists _, γA, cil, bootKB γB b gx (storage.openLimit cfg), io, Hk0
       iframe «$r0»
       isplitr; · ipureintro; exact ⟨rfl, hbeE.1, hbeE.2, ⟨hm0, rfl⟩, rfl⟩
       isplitr; · ipureintro; exact hHk0
@@ -1804,7 +1802,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx)
           (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
           (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) iprop(True)
-          (Pr0 (γ0.withPh (futPhys π0 γB))) (Hk0 γB) b iprop(True) iprop(True) (md0.at ik).tagOf) $$ [Hop1] as %ec2 -
+          (Pr0 (γ0.withPh (futPhys π0 γB))) (Hk0 γB) b iprop(True) iprop(True) (md0.at io).tagOf) $$ [Hop1] as %ec2 -
         · iframe HnBS HnSC Hop1 Hcr2
         (try wp_auto)
         iapply HΦ
@@ -1828,7 +1826,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         iframe HWpost
         ileft
         iframe Hpe HRk HKp
-        iexists _, γA, cil, bootKB γB b gx (storage.openLimit cfg), Hk0
+        iexists _, γA, cil, bootKB γB b gx (storage.openLimit cfg), io, Hk0
         iframe «$r0»
         isplitr; · ipureintro; exact ⟨rfl, hbeE.1, hbeE.2, ⟨hm0, rfl⟩, rfl⟩
         isplitr; · ipureintro; exact hHk0
@@ -1918,7 +1916,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         ileft
         iframe HRk HKp
         isplitr; · ipureintro; exact ⟨hle, rfl, rfl⟩
-        iexists Hk0
+        iexists io, Hk0
         isplitr; · ipureintro; exact hHk0
         ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := fun _ => QcS) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
           (W := fun _ => mvcc.api.mvccW gx)
@@ -2024,7 +2022,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx)
             (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
             (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) iprop(True)
-            (Pr0 (γ0.withPh (futPhys π0 γB))) (Hk0 γB) b iprop(True) iprop(True) (md0.at ik).tagOf) $$ [Hop1] as %ec2 -
+            (Pr0 (γ0.withPh (futPhys π0 γB))) (Hk0 γB) b iprop(True) iprop(True) (md0.at io).tagOf) $$ [Hop1] as %ec2 -
           · iframe HnBS HnSC Hop1 Hcr2
           (try wp_auto)
           iapply HΦ
@@ -2056,7 +2054,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           ileft
           iframe HRk HKp
           isplitr; · ipureintro; exact ⟨hle, rfl, rfl⟩
-          iexists Hk0
+          iexists io, Hk0
           isplitr; · ipureintro; exact hHk0
           ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := fun _ => Qc0) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
             (W := fun _ => mvcc.api.mvccW gx)
