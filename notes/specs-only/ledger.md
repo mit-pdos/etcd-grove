@@ -52248,3 +52248,29 @@ directory proofs at the member.
   freezes, `walLbF_freeze_*`); `dataHandoverAt.spec` returns `∃ w0, R.WB L γf w0 ∗ ⌜¬ walSyncedPos (R.K.αw w0)⌝`, and
   `walHandover.spec` takes it. `walLbF_setFresh`: with `¬ walSyncedPos (walOf w0)` the boot arm only gives `j = 0`, and
   `rnCommitLb νk.γc 0` comes from `rnDurInvK`'s authority (or `monoNatLbOwn_0`).
+
+## I-W, I-R, I-S. W02's `hWh`: A and D realized on raft's lender; the receipt is a pair of law families (WAL lead 17, 2026-12-13)
+
+- **Parent:** W02's `hWh` (`ImgR.walHandover.spec`, consumed by `fresh_of_bootstrap` and `fresh_linked_fdb`); lead 15's
+  entry above (steps 1-2 of its order). Still open after this entry; no trusted text moves.
+- **Defect in lead 15's design (rule 1, found at the core's call):** `codeR_lend.law` taking `γf` and a family the
+  *core* supplies cannot tie the deposit's hook to `srvSnapSd γsd γf`: raft's lender is allocated by the realization
+  (`memberRH`, at `StartNode`) before the core's hook is known, so its arm B can only record a hook family the
+  realization fixes. Decision: `codeR_lend.law R SdL Rc L` takes two families the realization chooses, the hook
+  `SdL L γf` it lends at and the persistent receipt `Rc L γw γf` its take-back gives; its binder `sd` becomes the floor
+  `γf`. The core (`NewServer.specFreshK R SdL Rc L`) takes `γf` and `Sd = SdL L γf` beside its caller's `Sd`; `Hho`
+  takes `□ Rc L γw γf`; `ImgR.walHandover.spec R Rc` takes `Rc L γw γf`; `newServerFresh_to_handover_of_core` takes
+  `SdL`, `Rc` and `(KS L γw γd γf).Sd = SdL L γf` (at the member: `hsd`, already a premise of `fresh_of_bootstrap`).
+  Member: `SdL := memberSdL γsd` (`srvSnapSd γsd`), `Rc := memberRc γsd` (`∃ νk, WalU.freshRecU γw γsd γf νk`).
+- **A, as realized:** `raftLendInv` takes `Bk` (the store's records the give returns) and `SdF` (the hook family);
+  arm B records `∃ γf, □ Bk γw γf νk ∗ ⌜νk.sd = SdF γf⌝`. The WAL's lend laws (`walHistLendS/W.law`) take `Bk` and
+  `γf`; the give returns `□ Bk γw γf νk`. W33's slots are filled at the give by `WalU.w33SlotsU_fresh` into
+  `WalU.freshRecU γw γsd γf νk` (bind record at `(γsd, γf, νk.γc, νk.x)`, history record at `[]`, `RaftState.init`,
+  `νk.γs` and a shot one-shot: `sdAtR`, `storeBindR`, `allocatedR` unfold from it; the torn record is not set, W18'
+  does not read it). `WalU.storeLent` keeps the area's crash token without `w33SlotsU` (`walULentCore`,
+  `walU_freshKeepCrash`, `walU_lentImgK0` read only the token). Defined in `WalU`, below `WalKeepR`, since
+  `WalULend` is in `WalKeepR`'s importers' cone.
+- **D:** arm B records `walHandedK νk γw h.md` and `⌜∃ cid, h.md = walMetaEnc id cid⌝`; `codeR_lendR` takes `cid` (the
+  code's half at `walMetaEnc id cid`) and `hwe` gives `walMetaEnc id cid = h.md`.
+- **Theorem A's closure:** `memberRH` (the member's `RH`) gains `γsd` and the two families, so the closure of
+  `etcdBootCOff_img`'s type changes there (untrusted: theorem A is intermediate); checked by ClosureChk with the commit.
