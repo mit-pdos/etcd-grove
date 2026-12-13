@@ -22,7 +22,7 @@ open go_etcd_io.etcd.server.v3.storage.schema
 any keys. This includes the members bucket read by v3ConfStateIs. -/
 theorem preCreateB_window {D : Data} (h : preCreateB D) :
     bootWin D ∧ D.lookup go!"members" = none := by
-  refine ⟨⟨h.1, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨h.1, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rcases h.2 with rfl | rfl <;> simp [dget]
   · rcases h.2 with rfl | rfl <;> simp [dget]
   · rcases h.2 with rfl | rfl <;> simp [dget]
@@ -35,6 +35,7 @@ theorem preCreateB_window {D : Data} (h : preCreateB D) :
   · rcases h.2 with rfl | rfl
     · left; simp
     · left; rw [GMap.lookup_insert_ne _ _ (by decide : metaName ≠ mvcc.keyName)]; simp
+  · rcases h.2 with rfl | rfl <;> exact ⟨by simp [dget, encMeta], by simp [dget, encMeta]⟩
   · rcases h.2 with rfl | rfl
     · simp
     · rw [GMap.lookup_insert_ne _ _ (by decide : metaName ≠ go!"members")]; simp
