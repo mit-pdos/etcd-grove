@@ -105,7 +105,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
     infer_instance
   iintro Hpr Hnc #Hcl #Hsnap #Hl #Himg
   iunfold seamBasePr at Hpr
-  icases Hpr with ⟨⟨%γb, %xc, #Hbind, Hvac⟩, Hlc, Hp⟩
+  icases Hpr with ⟨⟨%γb, %xc, #Hbind, Hvac⟩, Hlc, Hp, %hb⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hl1, Hl2⟩
   iunfold seamPending at Hp
   icases Hp with ⟨%Hs0, %S0, %γs, %w, #Hinv, #Hsr, #Hgs, -, -, Hp, #Ho, Hw, Hpin,
@@ -165,7 +165,8 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
       ipureintro
       obtain ⟨-, -, hnzm, hmH, hs0, hs0m⟩ := hok
       exact ⟨rfl, rfl, hsd, hrk, Nat.max_le.2 ⟨hle, hmH⟩,
-        ⟨rfl, storeAnchorR_of hnzm hs0 hs0m (Nat.le_max_right _ _)⟩, hmd⟩
+        ⟨rfl, (storeAnchorR_of hnzm hs0 hs0m (Nat.le_max_right _ _)).1,
+          (storeAnchorR_of hnzm hs0 hs0m (Nat.le_max_right _ _)).2, hb⟩, hmd⟩
     unfold Φ
     iexists ν
     iframe Hvac Hdur Hview Happ Hcommit Hcb Hb Hhand

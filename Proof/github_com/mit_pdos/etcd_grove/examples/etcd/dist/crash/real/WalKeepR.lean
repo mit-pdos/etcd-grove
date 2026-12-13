@@ -547,10 +547,12 @@ def storeDurR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 �
 rule-2 carry): `storeDurR`'s anchor, at the store's history at rest `Hs0`: the synced prefix `Hp.take n` of the lent
 handle's history has a record and extends `Hs0`, so the cross-generation record stated at `Hs0` holds at the handle;
 and (WAL lead 12, the coordinator's ruling on lead 10's option (a)) the node's snapshot location is the member's `sl`,
-so the lent history's certificates convert to the member's cross-generation form. -/
+so the lent history's certificates convert to the member's cross-generation form; and (WAL lead 77, codex-1 #92
+7680658731) the cluster's boot log is non-empty (`0 < γn.cl.bootLen`, the restart rows' `hb`, carried), so the keep's
+boot bound gives a synced record at the crash (`hBoot.2 hb`). -/
 def storeAnchorR (Hs0 : WalHist) (id : w64) (sl : Option GName) :
     SrvRaft → WalNamesK GF → WalH GF → Robust.WalMeta → WalHist → Nat → Prop :=
-  fun γn _ _ _ Hp n => γn.snapLoc id = sl ∧ Robust.walNz (Hp.take n) ≠ [] ∧ Hs0 <+: Hp.take n
+  fun γn _ _ _ Hp n => γn.snapLoc id = sl ∧ Robust.walNz (Hp.take n) ≠ [] ∧ Hs0 <+: Hp.take n ∧ 0 < γn.cl.bootLen
 
 /-- The anchor at any synced mark `n` past the store's own mark `m` (`walRestOkR`'s facts at `m`). -/
 theorem storeAnchorR_of {Hs0 H : WalHist} {m n : Nat} (hnz : Robust.walNz (H.take m) ≠ []) (hpre : Hs0 <+: H)

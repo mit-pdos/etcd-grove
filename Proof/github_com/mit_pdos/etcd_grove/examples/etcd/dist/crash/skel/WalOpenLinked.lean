@@ -4,6 +4,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalOpenPins
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCrashW33
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.CrashImageKRFHolds
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalFloorNz
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -128,13 +129,11 @@ theorem walOpen (a : Inputs) :
         %n, %Hs, Hpin, #Hhist, #Htorn, %ha⟩
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
-  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert, #HnoNz⟩
+  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert, -⟩
   ihave #Hat := histSR_histAtR γw Hs x.S $$ Hhist
   let WK : IProp etcdDistGF :=
     iprop(memberRowsD c d bl i ∗ storeInvR area γw cl id sd ((memberClD c d bl).γ.snapLoc id) ∗ WalU.walAreaKeepU ℓ area ∗
-      storeBindR γw γb xc ∗ isCluster cl srvClusterN ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗
-      -- (I-W; WAL lead 73) a restart's slot names no live list (tag `0`, `walLbF_set`)
-      □ (walPinNz γf -∗ False))
+      storeBindR γw γb xc ∗ isCluster cl srvClusterN ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j))
   let tokW : IProp etcdDistGF := iprop(token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id xc)
   imodintro
   iexists γw, γr, WK, tokW
@@ -148,7 +147,7 @@ theorem walOpen (a : Inputs) :
     ihave HCW0 : Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L') $$ [HCW]
     · iExactEq HCW; rw [hctx']; rfl
-    imod walKeep_crashR_img L L' ℓ Q hQ V' area γw γb xc cl id sd (walLbF (P := skelP) walOf γf) (walPinNz γf) $$
+    imod walKeep_crashR_img L L' ℓ Q hQ V' area γw γb xc cl id sd (walLbF (P := skelP) walOf γf) (floorNz γf) $$
       Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hhn, Hrest', Hpx, Hcd⟩
     imodintro
     iexists w1, w2, C', A'
@@ -176,7 +175,7 @@ theorem walOpen (a : Inputs) :
   · ispecialize Hrh $$ %γw; iExactEq Hrh; rfl
   isplitr
   · unfold WK
-    iframe Hrows Hinv Hkeep Hbind Hcl Hconvert HnoNz
+    iframe Hrows Hinv Hkeep Hbind Hcl Hconvert
   isplitl [Htk Hct]
   · unfold tokW
     iframe Htk Hct

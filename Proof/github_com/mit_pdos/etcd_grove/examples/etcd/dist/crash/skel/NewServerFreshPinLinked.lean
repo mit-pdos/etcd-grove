@@ -46,7 +46,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
         ⌜Persistent DS ∧
           ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
             (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
-            dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) (walPinNz γf)
+            dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
               DS tokD
               iprop((∃ R, dataInU L L' Q R c.dd V') ∗
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
@@ -70,7 +70,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   isplitr
   · ipureintro
     refine ⟨inferInstance, fun L' Q V' hQ => ?_⟩
-    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf) (walPinNz γf)
+    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
       hQ (hSD γf) (hImg L') (hDet L')
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl

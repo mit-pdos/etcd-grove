@@ -11,6 +11,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalBootPin
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalFloorNz
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MemberU
@@ -99,19 +100,6 @@ def floorInvB (γr γs γd γf : GName) : IProp GF :=
 
 instance floorInvB_persistent (γr γs γd γf : GName) : Persistent (floorInvB (GF := GF) γr γs γd γf) := by
   unfold floorInvB; infer_instance
-
-/-- (I-S, I-W; WAL lead 71, lead 70's #92 7680431063) **The positive-WAL witness of the floor `γf`**: the generation's
-boot WAL (`walBootPin`) already has a synced record, or the keep's running witness (`walPinNz`, WAL lead 73's; was lead 71's `floorNzK`). The floor rows hold
-`□ (⌜0 < f⌝ → floorNz γf)`; the crash reads it through the member's wand `□ (floorNz γf -∗ ⌜walSyncedPos …⌝)`.
-Persistent. -/
-def floorNz (γf : GName) : IProp GF :=
-  iprop((∃ w0 : Perennial.EtcdGrove.Robust.WalAbs, walBootPin γf w0 ∗ ⌜Skel.Model.walSyncedPos (walOf w0)⌝) ∨ walPinNz γf)
-
-instance floorNz_persistent (γf : GName) : Persistent (floorNz (GF := GF) γf) := by
-  unfold floorNz; infer_instance
-
-instance floorNz_timeless (γf : GName) : Timeless (floorNz (GF := GF) γf) := by
-  unfold floorNz; infer_instance
 
 /-- (I-S; WAL lead 71) **The floor's authority with its positive-WAL witness**: the authority of the floor `γf` at `f`
 and, once `f` is positive, `floorNz γf` (the floor rows' form: every raise to a positive floor brings `floorNz`). -/

@@ -474,7 +474,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
       fun j => walLbF_timeless (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j
     have hcr := dataBorn_crash_holds Q L L0' V' (memberDataNU c d bl i) (image c d bl) sameImage hcore g γd γf
       (fun j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
-      (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf) (walPinNz γf)
+      (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf) (floorNz γf)
       hQb (fun _ => .rfl) (image_gen c d bl L L0')
       (by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L0'⟩) (memberClD c d bl).γ)
     intro w1 w' d1 C1 A1 A2 hM1 hcG

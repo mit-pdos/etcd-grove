@@ -495,7 +495,7 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
     letI := srvAnyStor (GF := GF);
     walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb HN
       iprop(WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗ isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j) ∗
-        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF ∗ □ (HN -∗ False))
+        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF)
       iprop((letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCrashTok) ∗
         nodeCrashTok cl id x ∗
         ∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0 id sloc))
@@ -506,7 +506,7 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : CrashGS GF := (atCtx L).goose_crashGS
   letI := srvAnyStor (GF := GF)
-  iintro ⟨#Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv, #HnoN⟩ ⟨Hct, Hnode, %Hs0, #Hat, Hd⟩ HCW #Hcr
+  iintro ⟨#Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv⟩ ⟨Hct, Hnode, %Hs0, #Hat, Hd⟩ HCW #Hcr
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) a.R $$ []
   · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L a (a.has.sem_eq.symm.trans Hf.sem_eq)
     iunfold WalU.walAreaKeepU at Hkp
@@ -516,7 +516,7 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   icases Hd with ⟨%asm, %γn, %νk, %h, %md, %Hp, %n, %he, #Hbind', #Hdur, #Hhand, Htk, Hstop, #Hsyn, #Hlb, Hlc, #Hboot⟩
   ihave %he' := storeBindR_agree γw γb νk.γc x νk.x $$ Hbind Hbind'
   obtain ⟨rfl, rfl⟩ := he'
-  obtain ⟨rfl, rfl, rfl, hrk, hn, ⟨hsl, hnz, hanc⟩, cid, hmd⟩ := he
+  obtain ⟨rfl, rfl, rfl, hrk, hn, ⟨hsl, hnz, hanc, hb⟩, cid, hmd⟩ := he
   subst hsl
   have hk := walKeep_crashK_imgP L L' ℓ Q hQ V' γn id νk h 1 (rnCommitLb νk.γc) QF (fun _ => by iintro H; iexact H)
   unfold walKeep_crash.spec at hk
@@ -558,7 +558,7 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   isplitr
   rotate_left
   · isplitr
-    · imodintro; iintro Hn; iexfalso; iapply HnoN $$ Hn
+    · imodintro; iintro -; ipureintro; exact hBoot.2 hb
     isplitl; · iexact Hr
     ipureintro; exact hsaved
   imodintro
@@ -581,7 +581,7 @@ theorem walKeep_crashR_imgR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
     walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb HN
       iprop(storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗
         isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j) ∗
-        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF ∗ □ (HN -∗ False))
+        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF)
       iprop(£ 1 ∗ token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id x)
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L'))
@@ -590,7 +590,7 @@ theorem walKeep_crashR_imgR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : CrashGS GF := (atCtx L).goose_crashGS
   letI := srvAnyStor (GF := GF)
-  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv, #HnoN⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
+  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) a.R $$ []
   · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L a (a.has.sem_eq.symm.trans Hf.sem_eq)
     iunfold WalU.walAreaKeepU at Hkp
@@ -601,7 +601,7 @@ theorem walKeep_crashR_imgR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
   · have hk := walKeep_crashR_postR L L' ℓ Q hQ V' a γw γb x cl id sd sloc WLb QF HN
     unfold walKeep_crash.spec at hk
     iapply hk $$ [] [Hct Hnode Hpost] HCW Hcr
-    · iframe Hkp Hbind Hcl Hconvert Hrec Hcv HnoN
+    · iframe Hkp Hbind Hcl Hconvert Hrec Hcv
     · iframe Hct Hnode Hpost
   · icases Hpre with ⟨%Hs0, %H, %md, %m, %hok, Hp, #Hcert, Hcb⟩
     iunfold bootPendingR at Hp
@@ -634,7 +634,7 @@ theorem walKeep_crashR_imgR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
       exact ⟨walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hle,
         fun _ => walRestOkR_syncedPos_law_holds _ _ _ _ _ hok⟩
     isplitr
-    · iintro !> Hn; iexfalso; iapply HnoN $$ Hn
+    · iintro !> -; ipureintro; exact walRestOkR_syncedPos_law_holds _ _ _ _ _ hok
     isplitl [Har Hr]
     · isplitl
       · iunfold walRestWR
