@@ -339,7 +339,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
           · isplitr
             · iintro %_; iexact Hrt
             iintro %j %hj; cases hj
-          ipureintro; exact ⟨Or.inl Hgp, Hshape, hop, rfl⟩
+          ipureintro; exact ⟨Or.inl ⟨Hgp, leaseGrant_ttlCap ρ.kv i ttl⟩, Hshape, hop, rfl⟩
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)

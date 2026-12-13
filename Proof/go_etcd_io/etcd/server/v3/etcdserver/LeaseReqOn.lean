@@ -43,6 +43,14 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 theorem irrLeaseGrant_kind (id ttl : w64) : apply.dispatchKind (irrLeaseGrant id ttl) = .leaseGrant := by
   simp [apply.dispatchKind, irrLeaseGrant, apply.irrEmpty]
 
+/-- (#90 lease-timing, ledger Session 63) **OPEN: the grant permit's TTL fact** (`ttlCapReq`: in a deployment that
+grants only `MaxLeaseTTL`, `γk.lt.cap`, a grant's TTL is it). The KV leg (`kvInv`'s `ttlNxLog`) takes it at the two
+grant producers (`EtcdServer.LeaseGrant`'s proposal, auth off; `leaseGrantPermit_reqPropOk`, auth on); the next step
+moves it into `leaseGrantPermitM` (`⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝`, trivial at every deployment so far,
+`cap = false`), and this `sorry` goes. -/
+theorem leaseGrant_ttlCap (γk : KVNames) (id ttl : w64) : ttlCapReq γk.lt.cap (irrLeaseGrant id ttl) := by
+  sorry
+
 /-- **A revocable-mode grant's write grant tells its update the id is fresh** (auth-lease S4, the
 thaw of 2026-11-18): no key had the lease `id` at any revision up to the state `σ` it fires at. -/
 theorem writeGrantG_grant_fresh (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
@@ -422,7 +430,7 @@ theorem leaseGrantPermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
         grantOutK γk (apply.withHeader (irrLeaseGrant id ttl) hm) τ0 γg L) := rfl
   rw [hq]
   iapply reqPropOkM_true_writeL γ γk Gb' (irrLeaseGrant id ttl) (.leaseGrant id ttl) (Q id) γc γg τ0 L₀
-    (Or.inr (Or.inl hg)) hop (rqShape_grant _ _ hg) rfl $$ [$Hrt $HL₀ $Hau $Hgo]
+    (Or.inr (Or.inl hg)) hop (rqShape_grant _ _ hg) rfl (leaseGrant_ttlCap γk id ttl) $$ [$Hrt $HL₀ $Hau $Hgo]
 
 /-- **A revocation's permit is its proposal in the mode `on`.** -/
 theorem leaseRevokePermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
@@ -444,7 +452,8 @@ theorem leaseRevokePermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrLeaseRevoke id) (by rw [hk]; decide)
   ihave #Hrt := rtLbImpl_of_kind (GF := GF) γk (irrLeaseRevoke id) 0 (by rw [hk]; decide)
   iapply reqPropOkM_true_writeL γ γk Gb' (irrLeaseRevoke id) (.leaseRevoke id) Q γc γc 0 L₀
-    (Or.inr (Or.inr hr)) hop (rqShape_revoke _ _ hr) rfl $$ [$Hrt $HL₀ $Hau $Hgo]
+    (Or.inr (Or.inr hr)) hop (rqShape_revoke _ _ hr) rfl (ttlCapReq_of_nonGrant _ _ (by rw [hk]; decide))
+    $$ [$Hrt $HL₀ $Hau $Hgo]
 
 /-- **A grant's success, in the auth mode `on`**: off (#90, ledger 2026-12-07) the
 response's lease `id` and the client's result `Q id` at the state of a committed prefix `L` before the

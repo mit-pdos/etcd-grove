@@ -280,6 +280,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (commitOkOn_plain _ _ _ _ L e d rq hed hdec hplain)
           (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainReq_nonCmp _ hplain)) (by omega)
           (hae e hed hplain.2)
+          (ttlNxEntry_nonGrant _ e d rq hed hdec (plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)))
       imodintro
       iintro !>
       itrivial
@@ -323,7 +324,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
       isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
       obtain ⟨het, hed, hidx, hsz⟩ := He
       have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
-      have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2 hau)
+      have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2.1 hau)
       imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
       imod Hcommit $$ [Hc] with #HQ
       · iunfold etcdKV; isplitl [Hc]
@@ -368,6 +369,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (commitOkOn_L _ _ _ _ L e d rq hed hdec (Or.inl hplain))
           (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainReqL_nonCmp _ _ hplain)) (by omega)
           (hae e hed (plainReqL_facts _ rq hplain).2.2)
+          (ttlNxEntry_nonGrant _ e d rq hed hdec (plainReqL_nonGrant _ _ hplain))
       have hσ : kvModelSt γk L = σ := Hag
       imodintro
       iintro !>
@@ -414,7 +416,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
       isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
       obtain ⟨het, hed, hidx, hsz⟩ := He
       have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
-      have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2 hau)
+      have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2.1 hau)
       imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
       imod Hcommit $$ [Hc] with HQ
       · iunfold etcdKV; isplitl [Hc]
@@ -459,6 +461,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (commitOkOn_L _ _ _ _ L e d rq hed hdec (Or.inl hplain))
           (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainReqL_nonCmp _ _ hplain)) (by omega)
           (hae e hed (plainReqL_facts _ rq hplain).2.2)
+          (ttlNxEntry_nonGrant _ e d rq hed hdec (plainReqL_nonGrant _ _ hplain))
       have hσ : kvModelSt γk L = σ := Hag
       imod kvRes_alloc γc Q σ _ $$ HQ with #HQ
       imodintro
@@ -511,7 +514,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     (hau : γk.au = false) (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat)
     (hform : (grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧
       rqShape γk.lm rq)
-    (hop : reqKVOp rq = some op) :
+    (hop : reqKVOp rq = some op) (httl : ttlCapReq γk.lt.cap rq) :
     ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
       (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) -∗ grantIdOwn γk rq -∗
       grantDepOwn γk rq -∗ kvAu1 γk (kvOpStep op) Q -∗
@@ -579,7 +582,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
     obtain ⟨het, hed, hidx, hsz⟩ := He
     have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
-    have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2 hau)
+    have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2.1 hau)
     imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
     imod Hcommit $$ [Hc] with HQ
     · iunfold etcdKV; isplitl [Hc]
@@ -692,6 +695,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         (fun _ rq' h' => by
           rw [hed, hdec] at h'; cases h'
           rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
+        (ttlNxEntry_of_req _ e d rq hed hdec httl)
     imodintro
     iintro !>
     iframe Hout
@@ -749,7 +753,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     have hidxe : uint.Z γk.c0 < uint.Z e.index := by
       have := Hok.2.2.2.1
       omega
-    have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2 hau)
+    have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2.1 hau)
     ihave HG := (kvGrantDepM_off γk L hau).1 $$ HG
     iunfold kvGrantDep at HG
     icases HG with ⟨HG, HD⟩
@@ -873,6 +877,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         (fun _ rq' h' => by
           rw [hed, hdec] at h'; cases h'
           rw [hkk]; decide)
+        (ttlNxEntry_nonGrant _ e d rq hed hdec (by rw [hkk]; decide))
     imodintro
     iintro !>
     itrivial
@@ -954,6 +959,7 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
         (fun _ rq' h' => by
           rw [hdec'] at h'; cases h'
           rw [hkk]; decide)
+        (ttlNxEntry_nonGrant _ e d rq hed hdec (plainP_nonGrant γk.lm _ (Or.inr hform.1)))
     imodintro
     iintro !>
     itrivial
@@ -985,7 +991,8 @@ theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq 
     · -- (#90) a client's grant or revocation
       obtain ⟨hg, hs, hop, hQ⟩ := Hg
       subst hQ
-      iapply (kv_prop_au_leaseC_off γ γk d rq hd hdec hk id γf hid E hE hau op Q γc γg τ0 ⟨hg, hs⟩ hop)
+      iapply (kv_prop_au_leaseC_off γ γk d rq hd hdec hk id γf hid E hE hau op Q γc γg τ0
+        ⟨hg.imp_left And.left, hs⟩ hop (ttlCapReq_of_leaseForm _ _ rq hg))
         $$ Hinv Hcl Hreg Hτ Hgo Hdep Hau Hgv
     · -- the server's expiry revocation
       obtain ⟨hr, hcl, hs, hQ⟩ := Hx

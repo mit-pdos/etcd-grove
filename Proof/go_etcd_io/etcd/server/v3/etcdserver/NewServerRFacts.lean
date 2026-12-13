@@ -378,7 +378,7 @@ theorem restart_ttlPin (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft.
         srvWlt γr.kv γl id (sint.Z (lease.grantTTL mt tr))) := by
   iintro #Hkv #Hr #HA
   -- (#90 lease-timing, the TTL tie) the applied table's TTLs at the cap when `γk.lt.cap` (the KV fact, `kv_ttlNx_lb`)
-  imod kv_ttlNx_lb γr.raft γr.kv A $$ Hkv HA with %hnxL
+  imod kv_ttlNx_lb γr.raft γr.kv A $$ Hkv Hr HA with %hnxL
   have htab : ∀ q ∈ appliedTableM γr A, γr.kv.lt.cap = true → sint.Z q.2 = 946080000 := by
     rw [appliedTableM_true, hpre, List.nil_append]
     exact kvLeases_ttlNx γr.kv _ A hnxL.2

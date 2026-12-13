@@ -909,7 +909,7 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- (#90 lease-timing, ledger Session 61, item 2: the KV leg of the TTL tie) **A committed entry's grant is at
-`MaxLeaseTTL` in a no-expiry deployment** (pure): when `nx` (`lease.nxOf γk.lm γk.au`), a normal entry with data whose
+`MaxLeaseTTL` in a no-expiry deployment** (pure): when `nx` (`γk.lt.cap`, the deployment's cap flag, #84 7680057691), a normal entry with data whose
 request is a grant asks for TTL `946080000`. Vacuous for every other entry. -/
 def ttlNxEntry (nx : Bool) (m : EntryModel) : Prop :=
   nx = true → m.typ = W32 0 → m.data ≠ [] → ∀ (rq : apply.IRRModel) (g : apply.LeaseGrantModel),
@@ -939,6 +939,33 @@ theorem ttlNxLog_snoc (nx : Bool) (L : List EntryModel) (e : EntryModel) (h : tt
 
 theorem ttlNxLog_prefix (nx : Bool) {A L : List EntryModel} (h : ttlNxLog nx L) (hp : A <+: L) :
     ttlNxLog nx A := fun m hm => h m (hp.subset hm)
+
+/-- (#90 lease-timing, ledger Session 63) **A proposed request's TTL fact** (`ttlNxEntry`'s, per request): when `cap`
+(`γk.lt.cap`), a grant asks for TTL `946080000`. The grant forms of `reqPropOkL` and `reqPropOkOn` carry it. -/
+def ttlCapReq (cap : Bool) (rq : apply.IRRModel) : Prop :=
+  cap = true → apply.dispatchKind rq = .leaseGrant → ∀ g : apply.LeaseGrantModel, rq.leaseGrant = some g →
+    sint.Z g.ttl = 946080000
+
+theorem ttlCapReq_of_nonGrant (cap : Bool) (rq : apply.IRRModel) (hk : apply.dispatchKind rq ≠ .leaseGrant) :
+    ttlCapReq cap rq := fun _ h => absurd h hk
+
+/-- An entry whose request meets `ttlCapReq` meets `ttlNxEntry`. -/
+theorem ttlNxEntry_of_req (nx : Bool) (m : EntryModel) (d : List w8) (rq : apply.IRRModel)
+    (hd : m.data = d) (hdec : apply.irrDecode d = some rq) (h : ttlCapReq nx rq) : ttlNxEntry nx m := by
+  intro hnx _ _ rq' g h' hk hg
+  rw [hd, hdec] at h'
+  cases h'
+  exact h hnx hk g hg
+
+/-- `reqPropOkL`'s first form's request meets `ttlCapReq` (a grant by its conjunct, a revocation by its kind). -/
+theorem ttlCapReq_of_leaseForm (cap : Bool) (lm : lease.Mode) (rq : apply.IRRModel)
+    (h : (grantPropOk lm rq ∧ ttlCapReq cap rq) ∨ (revokePropOk lm rq ∧ rq.leaseRevokeClaim = W64 0)) :
+    ttlCapReq cap rq := by
+  rcases h with h | h
+  · exact h.2
+  · intro _ hk
+    rw [h.1.2.1] at hk
+    cases hk
 
 /-- **What a committed compaction entry `m` after the log `A` claims** (pure; M2's apply side,
 item 5): in M2's scope (`compactPropOk`: neither skipped nor rejected by `Apply`; review round 1's
@@ -2491,8 +2518,8 @@ its claim not `0`), its result trivial, with a later credit and the expiry evide
 2026-12-08: what its commit needs to fire the lease's deposit). -/
 def reqPropOkL (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) : IProp GF :=
   iprop((∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat),
-      ⌜(grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧ rqShape γk.lm rq ∧
-        reqKVOp rq = some op ∧ Qr = fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)⌝ ∗
+      ⌜((grantPropOk γk.lm rq ∧ ttlCapReq γk.lt.cap rq) ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧
+        rqShape γk.lm rq ∧ reqKVOp rq = some op ∧ Qr = fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)⌝ ∗
       (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗
       grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q ∗
       -- (#90 keepAliveOnce N, ledger Session 7) a client's revocation carries its permit's right to the commit

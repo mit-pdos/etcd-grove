@@ -653,7 +653,11 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     -- (#90 pg64) the member's minimum lease TTL the cluster's (`kvInv`'s last conjunct)
     (hmt : γk.lt.mt = γs.raft.mt)
     -- (#90 pg77 (d)) the KV names' promotion extension not negative (`kvInv`'s last conjunct)
-    (hD : 0 ≤ γk.lt.D) :
+    (hD : 0 ≤ γk.lt.D)
+    -- (#90 lease-timing, ledger Session 63) in a cap deployment the minimum TTL at most `MaxLeaseTTL` (`kvInv`'s
+    -- last conjunct); every deployment so far has `cap = false`
+    (hcapmt : γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000 := by
+      first | exact fun h => nomatch h | assumption) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) -∗
       monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl -∗
@@ -717,10 +721,12 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧
       kvLogSmall γk (bootEntries bootLog) ∧ cmpLogOk γk (bootEntries bootLog) ∧
-      (γk.au = false → noAdminAbove γk.c0 (bootEntries bootLog)) := by
+      (γk.au = false → noAdminAbove γk.c0 (bootEntries bootLog)) ∧
+      ttlNxLog γk.lt.cap (bootEntries bootLog) := by
     refine ⟨?_, ?_, ?_, ?_, hch, ⟨hlog, hln⟩, hrl, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩,
       fun i m hm h0 => absurd h0 (by rw [hty m (List.mem_of_getElem? hm)]; decide),
-      fun _ m hm _ h0 => absurd h0 (by rw [hty m hm]; decide)⟩
+      fun _ m hm _ h0 => absurd h0 (by rw [hty m hm]; decide),
+      fun m hm _ h0 => absurd h0 (by rw [hty m hm]; decide)⟩
     · intro m hm h0
       rw [hty m hm] at h0
       exact absurd h0 (by decide)
@@ -761,7 +767,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γs.ai0 L ∧
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
         (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
-        cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
+        cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L) ∧ ttlNxLog γk.lt.cap L⌝ ∗
       kvWork γs.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L))
     $$ [HL Hv1 Hh Hd1 Heo Hsp Hgs Hgo Hrt] with #Hinv
   · inext
@@ -800,7 +806,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       rw [hd0]; iexact Hd1
   imodintro
   iframe Hinv Hsh Hlti Hhv Hv2
-  ipureintro; exact ⟨hmt, hD⟩
+  ipureintro; exact ⟨hmt, hD, hcapmt⟩
 
 end lemmasHF
 

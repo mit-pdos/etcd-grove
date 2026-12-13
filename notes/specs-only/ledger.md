@@ -42222,3 +42222,10 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
 - **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
 - **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
+- **Session 63 (2026-12-13): the TTL tie's KV leg keyed on `γk.lt.cap` (#90; coordinator's decision, #84 7680057691:
+  `leasegrant` runs mono at TTL 600, so not `nxOf`).** Defect: `kvInv` said nothing of committed grants' TTLs, so the
+  server pin's `kv_ttlNx_lb` was a `sorry`. Change (untrusted, no axiom or POST touched): `kvInv` gains
+  `ttlNxLog γk.lt.cap L` and `cap → sint.Z mt ≤ 946080000`; `reqPropOkL`'s grant form and `reqPropOkOn`'s write form
+  gain `ttlCapReq γk.lt.cap rq`. Left: the permit's TTL fact (`leaseGrant_ttlCap`, a marked `sorry` at the two grant
+  producers, to move into `leaseGrantPermitM`) and the pure `ttlNxLog_of_opsPrefix`. Decision: approved by the
+  coordinator's brief; WIP, unbuilt (`scratch/ltttl4-handoff.md`).
