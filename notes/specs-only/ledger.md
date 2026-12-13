@@ -45758,3 +45758,21 @@ not taken. No client spec moves; if one has to, the lead stops and reports it wi
 - **Polarity.** Every changed definition is untrusted and inside the backend: `rtResAt`/`rtCore` (fractions),
   `batchPhys` (claims more: the batch lock's half), `wgBody`/`rollbackRes` (fractions). Clients' specs are unchanged.
   Theorem A's closure moves through `batchPhys`/`rtCore`/`wgBody`. No axiom, and no trusted text.
+
+### 2026-12-12 · #92 7664128927 · I-F/I-B/I-L · generation evidence at a backend write
+
+By zeldovich-codex-1 on il-stage-codex1/2026-12-12. F2 in the lead 14 entry.
+Use the fixed writer row on the full batch data. The opened actual pair already gives
+`preCreateB S ∨ monoNatLbOwn γb 2` by `kbStageB_pre`. Empty Meta creation
+preserves the pre-Create shape. Leaving this shape, including by a nonempty Meta
+write, requires the stage-2 lower bound from the same generation. A restart already
+closed has that bound. Carry this fact with the actual hook post into the saved,
+stage and commit laws. It cannot be derived from the filtered hook view
+(`hk_filter_gap`). This rules out a fresh stage-0 name beside a nonzero commit.
+At stage 3 use the current payload share to derive bootClosed inside the commit.
+A boot-window exception must never become a reusable hook certificate.
+
+This strengthens the writer obligation and weakens the input obligation on the
+commit-law producer. The projection to the database and the final spec are unchanged.
+Only untrusted proof interfaces change. No change to the stage authority, the data
+representation, a model, or an axiom. The actual producers must maintain the row.
