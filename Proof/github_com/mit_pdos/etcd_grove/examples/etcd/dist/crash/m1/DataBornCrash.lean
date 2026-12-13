@@ -788,13 +788,13 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hrc : rcAtF γf g.γrc) (hgn : gnAtB g γf) (S : backend.Data → Nat → Prop)
     (hS : ∀ Dl j, ¬ S Dl j → j ≤ uint.nat (metaIdx Dl)) (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat)
-    (r : GName × Ino × Option Nat × GName) (logged : Bool) (hren : d.ren = none) :
+    (r : GName × Ino × Option Nat × GName) (logged : Bool) (owner : Option GName) (hren : d.ren = none) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u r logged) -∗ recRowB g.γrc γf WLb d -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u r logged owner) -∗ recRowB g.γrc γf WLb d -∗
       takeRowB g γf WLb x -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
         iprop(□ (∀ (γc : GName) (k : w64) (Dl Dn : backend.Data), ⌜d.snaps !! uint.nat k ≠ none⌝ -∗
@@ -815,7 +815,7 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
           (daRest { d with snaps := snapsKeep (S Dl) d.snaps } Dl D') := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #Hdet #Hwlw #Hc0 #Hcr #Hgd #Hh Hb Hrow Htr #Hnr #HSD Hin Hic
-  imod bornRun_revive c img eqD L γf g WLb o d w' x p u r logged hren $$ Hgd Hh Hb with HF
+  imod bornRun_revive c img eqD L γf g WLb o d w' x p u r logged owner hren $$ Hgd Hh Hb with HF
   iunfold bornRunF at HF
   icases HF with ⟨⟨%γc, %ko, %hko, Hfr, Hrun⟩, #Hlb⟩
   icases dataRunB_saved c img eqD (noRecord w') d.prov L d (kbStageB c γc g.γb d.prov) (rmTB γf WLb) ko $$ Hrun
@@ -2260,7 +2260,7 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hgn : gnAtB g γf) (k : w64) (p : Option (Ino × NamesH)) (u : Nat)
-    (r : GName × Ino × Option Nat × GName) (logged : Bool) (hren : d.ren ≠ none)
+    (r : GName × Ino × Option Nat × GName) (logged : Bool) (owner : Option GName) (hren : d.ren ≠ none)
     (hM : MOk (P := skelP) C (dataAOf d) A) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
@@ -2268,7 +2268,7 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
       (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running (some k) p u r logged) -∗ recRowB g.γrc γf WLb d -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running (some k) p u r logged owner) -∗ recRowB g.γrc γf WLb d -∗
       takeRowB g γf WLb (some k) -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
@@ -2299,7 +2299,7 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK, HrS⟩
-  icases runPinB_read c L γf g γt i0 d.prov γc $$ [HrO HrK Hpk] with ⟨HrO, HrK, Hci⟩
+  icases runPinB_read c L γf g γt i0 d.prov γc owner $$ [HrO HrK Hpk] with ⟨HrO, HrK, Hci⟩
   · iframe HrO HrK Hpk
   ihave ⟨HrS, #Hdir⟩ := Robust.dataReg_lookup g.γS (dirHB c img L γf WLb) (γk, γl, γh) $$ [HrS]
   · iframe HrS Hps
@@ -2450,7 +2450,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     iframe Hc0 HR HFR
     isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
     iexact Hwl
-  | running x p u r logged =>
+  | running x p u r logged owner =>
     isimp only [BornPh.inst] at Htr
     by_cases hren : d.ren = none
     case neg =>
@@ -2461,7 +2461,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
         exact absurd hs.2.1 hren
       | some k =>
         imod bornRunRen_pending Q L L' V' c img eqD γf g WLb w w' hcG d R C A A2 SD hfs hdf hQ hSD
-            hgn k p u r logged hren hM
+            hgn k p u r logged owner hren hM
           $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr HSD Hin Hic
           with ⟨%dcur, %d', %C', %f, #HC', %hok, Ha, Hrow, HR⟩
         -- (I-S) the floor retired beside the data the pending rename leaves: its indices at most `D`'s, the kept
@@ -2481,7 +2481,7 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
         rw [hok.2.2.2.1, hok.2.2.2.2.1]
         iexact Hwl
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C A A2 SD hfs hdf hQ hSD (gnAtB_rcAtF hgn) hgn
-        (fun Dl j => uint.nat (metaIdx Dl) < j) (fun Dl j h => by omega) x p u r logged hren
+        (fun Dl j => uint.nat (metaIdx Dl) < j) (fun Dl j h => by omega) x p u r logged owner hren
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HSD Hin Hic
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, #HFR, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %hk Hfr HK Hrm

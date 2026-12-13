@@ -82,4 +82,34 @@ theorem srvKVSyncedAt_cap (E : apply.AEnv GF) (ai : w64) (d : mvcc.KBReal)
     have := uint_nat_eq ai
     omega) $$ Hlb
 
+/-- I-B. The same sync read with a retirable backend. -/
+theorem srvKVSyncedAt_live (E : apply.AEnv GF) (ai : w64) (d : mvcc.KBReal)
+    (i : Ino) (cl : Cluster) (γA : ApplyNames) (ρ γc gout : GName)
+    (hbk : E.BkTie = srvBkTie d) (F : CoPset) :
+    srvKVSyncedAt E ai ∗ srvStopChansM (some i) cl γA d ∗ bModeGout d.γB gout ∗
+      savedPredOwn gout DFrac.discard (fun D => iprop(srvRetired (GF := GF) ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)))) ⊢
+      |={F}=> (srvRetired ρ ∨ monoNatLbOwn γc (uint.nat ai)) := by
+  iintro ⟨Hsync, Hstop, #Hg, #Hsaved⟩
+  iunfold srvKVSyncedAt at Hsync
+  icases Hsync with ⟨%b, %D, %k, %t, %hs, #HD⟩
+  have he := srvBkTie_inj b d (hs.1.symm.trans hbk)
+  subst b
+  iunfold srvStopChansM at Hstop
+  icases Hstop with ⟨-, Hch⟩
+  iunfold isStopChansM at Hch
+  icases Hch with ⟨%sc, %dc, %γs, %γd, Hch⟩
+  iunfold isStopChansAtM at Hch
+  icases Hch with ⟨-, -, -, -, -, #Htag⟩
+  imod bSynced_out d.γB i gout (fun D => iprop(srvRetired (GF := GF) ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)))) D F
+    $$ [$Htag $Hg $Hsaved $HD] with Hout
+  imodintro
+  icases Hout with (#Hr | #Hlb)
+  · ileft; iexact Hr
+  iright
+  iapply monoNatLbOwn_le (uint.nat ai) (by
+    rw [metaIdx_of_metaIs hs.2.1]
+    have := uint_nat_eq k
+    have := uint_nat_eq ai
+    omega) $$ Hlb
+
 end Perennial.EtcdGrove.etcd_dist.Skel
