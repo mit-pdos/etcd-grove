@@ -104,9 +104,9 @@ theorem leasehttp.RenewHTTP.wp_proof
     (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
     (hErrorfB : _root_.Perennial.fmt.Errorf.spec_bytes (GF := GF) (hG := hG)) :
     leasehttp.RenewHTTP.spec (GF := GF) (hG := hG) := by
-  intro ctx cd id url host rt P γr K rp oτ0 hurl hhost hlaw
-  obtain ⟨hlStr, hlReq, hlProm, hlDec⟩ := hlaw
-  wp_start as ⟨#Hde, #Hnc, #Hcc, #Hrt, #Hpa, #Hreg, HK⟩
+  intro ctx cd id url host rt P γr K rp oτ0 nf gw og hurl hhost hog hlaw
+  obtain ⟨hlStr, hlReq, hlProm, hlDec, hl404⟩ := hlaw
+  wp_start as ⟨#Hde, #Hnc, #Hcc, #Hrt, #Hpa, #Hreg, HK, #Hgw⟩
   wp_auto
   wp_apply wp_alloc as %lq Hlq
   -- `proto.Marshal(&pb.LeaseKeepAliveRequest{ID: int64(id)})`: the request frozen
@@ -196,11 +196,12 @@ theorem leasehttp.RenewHTTP.wp_proof
   obtain ⟨t, Hrteq⟩ := Hrteq
   subst Hrteq
   ihave #Hrtk := Hrtall $$ %(⟨fun _ => P⟩ : http.HttpNet GF)
-  imod (leasehttp.renew_ticket_alloc γr oτ0 none ⊤ (fun _ _ => CoPset.mem_full)) $$ Hreg with ⟨%γk, Htk, #Hrg, #Hrs⟩
+  imod (leasehttp.renew_ticket_alloc γr oτ0 og ⊤ (fun _ _ => CoPset.mem_full)) $$ Hreg with ⟨%γk, Htk, #Hrg, #Hrs⟩
   ihave #Hpreq : P.req (leasehttp.renewHReq host
       (pbEncC (EtcdPb.pbLeaseKeepAliveReqC (GF := GF)) ⟨id, []⟩)) γk $$ [HK]
   · iapply hlReq
-    iframe Hrg HK
+    iframe Hrg HK Hgw
+    ipureintro; intro i hi; rw [hog i hi]; rfl
   wp_apply (hDo ⟨fun _ => P⟩ «$r0_ptr» _
       ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩ cr req' (leasehttp.renewHReq host
       (pbEncC (EtcdPb.pbLeaseKeepAliveReqC (GF := GF)) ⟨id, []⟩)) γk
@@ -287,7 +288,14 @@ theorem leasehttp.RenewHTTP.wp_proof
     iright; ileft
     isplitr
     · ipureintro; exact nofun
-    iexact Hae
+    isplitr
+    · iexact Hae
+    -- (#90 R2, the forwarded `404`) the answer's evidence at the ticket's grant witness (`renewProtoOk`'s fifth law)
+    imodintro
+    iintro %i %hi
+    subst hi
+    iapply hl404 host _ γk bs oτ0 i
+    iframe Hw Hrg
   try wp_auto
   wp_if_destruct
   rotate_left

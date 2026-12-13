@@ -54,6 +54,17 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
 
+/-- (#90 R2, the forwarded `404`) The forwarded renewal's grant witness: `some id` when `b` (the caller's witness is
+there and the lease mode revocable), else none. -/
+private noncomputable def renewOg (b : Prop) (id : w64) : Option w64 :=
+  @ite _ b (Classical.propDecidable b) (some id) none
+
+private theorem renewOg_some {b : Prop} {id i : w64} (h : renewOg b id = some i) : b ∧ i = id := by
+  unfold renewOg at h
+  split at h
+  · injection h with h; exact ⟨by assumption, h.symm⟩
+  · cases h
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -341,14 +352,28 @@ local macro "renew_forward" : tactic => `(tactic| (
     -- (#90 R2) `RenewHTTP` at the leader's host `h` and raft's protocol there (`RenewHTTP.spec`), at the caller's
     -- send time `oτ0` (`realTimeLbX oτ0`, `Hτ`)
     ihave ⟨%h, %Hhu, #Hpa⟩ := Hhosts $$ %u %(List.mem_of_getElem? Hu)
+    -- (#90 R2, the forwarded `404`) the ticket's grant witness: the caller's (`HPg`) at the network's names (`Htie`)
+    ihave #Hgw : iprop(□ (∀ i : w64, ⌜renewOg (oPg.isSome = true ∧ ρ.kv.lm = .revocable) id = some i⌝ -∗
+        γn.N.grantW i)) $$ []
+    · imodintro
+      iintro %i %hi
+      obtain ⟨⟨hs, hl⟩, hi'⟩ := renewOg_some hi
+      rw [hi', HγnN]
+      iapply srvNet_grantW_intro ρ.raft.raft ρ.kv id $$ Htie
+      rw [hkv]
+      have hl' : γr.kv.lm = .revocable := by rw [← hkv]; exact hl
+      ihave Hg := HPg $$ %hs %hl'
+      iexact Hg
     wp_apply (hHttp cctx _ id (u ++ go!"/leases") h rt (raftProto (netRh γn)) γn.rnw lease.realTimeLbX
-        γn.N.renewP oτ0 (by rw [Hhu.1, List.append_assoc]) Hhu.2 (leasehttp.raftProto_renewProtoOk (netRh γn)))
+        γn.N.renewP oτ0 γn.N.nfP γn.N.grantW (renewOg (oPg.isSome = true ∧ ρ.kv.lm = .revocable) id)
+        (by rw [Hhu.1, List.append_assoc]) Hhu.2 (fun i hi => (renewOg_some hi).2)
+        (leasehttp.raftProto_renewProtoOk (netRh γn)))
         $$ [] as %ttl %herr Hh
     · iframe #
       iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx
     (try wp_auto)
     -- `if err == nil || errorspkg.Is(err, lease.ErrLeaseNotFound) { return ttl, err }`
-    icases Hh with (⟨%Hhn, %Hpos, Hnil⟩ | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)
+    icases Hh with (⟨%Hhn, %Hpos, Hnil⟩ | ⟨%Hhn, #Hhe, #Hnf⟩ | ⟨%Hhn, #Hhx⟩)
     · subst Hhn
       (try wp_auto)
       wp_for_post
@@ -418,10 +443,27 @@ local macro "renew_forward" : tactic => `(tactic| (
     | true =>
       (try wp_auto)
       wp_for_post
-      -- #90 keepAliveOnce SORRY (forwarded 404): pending the R2 extension approved by E #84 7667650367
-      -- (`/shared/tmp/lease-fwd404.md`): the leader's `404` is its `ErrLeaseNotFound`, which `revokedK`
+      -- (#90 R2, the forwarded `404`) `RenewHTTP`'s `ErrLeaseNotFound` arm: the network's not-found evidence at the
+      -- ticket's grant witness `id` (`Hnf`), unwrapped at the member's KV names (`srvNet_nfP_elim`, `Htie`)
       ihave #Hfw : iprop(⌜oPg.isSome⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ⌜ρ.kv.au = true⌝ ∨ revokedK ρ.kv id) $$ []
-      · sorry
+      · iintro %hs %hl
+        cases hlr : ρ.raft.raft.lr with
+        | false =>
+          -- #90 R2 SORRY (forwarded 404, `γ.lr = false`): where the peer addresses do not route `/leases` to the
+          -- lease handler, the network's not-found evidence is vacuous (`srvNet_nfP_vac`), and the leader's mux
+          -- answers a forwarded renewal `404` (`ErrLeaseNotFound`) of a live lease. Needs `LeaseRenew.spec` to take
+          -- `oPg.isSome → ρ.raft.raft.lr = true` (`ltr2-handoff.md`, r2g's item 4), threaded to its callers.
+          sorry
+        | true =>
+          ihave Hn : iprop((srvNet ρ.raft.raft).nfP id) $$ []
+          · rw [← HγnN]
+            iapply Hnf
+            ipureintro
+            unfold renewOg
+            exact if_pos ⟨hs, hl⟩
+          ihave H := srvNet_nfP_elim ρ.raft.raft ρ.kv id hlr $$ Htie
+          ispecialize H $$ Hn %hl
+          iexact H
       renew_err Hhe Hfw
     | false =>
       (try wp_auto)

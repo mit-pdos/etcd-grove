@@ -41,16 +41,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 abbrev leasehttp.RenewHTTP.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (url host : GoString)
     (rt : GoInterface) (P : http.Proto GF) (γr : GName) (K : Option Nat → IProp GF)
-    (rp : w64 → Rat → w64 → IProp GF) (oτ0 : Option Nat),
-  url = go!"http://" ++ host ++ go!"/leases" → http.urlHostOk host → leasehttp.renewProtoOk P γr K rp →
+    (rp : w64 → Rat → w64 → IProp GF) (oτ0 : Option Nat) (nf gw : w64 → IProp GF) (og : Option w64),
+  url = go!"http://" ++ host ++ go!"/leases" → http.urlHostOk host → (∀ i, og = some i → i = id) →
+  leasehttp.renewProtoOk P γr K rp nf gw →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp ∗
       v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
-      transport.peerRtOk rt ∗ http.httpProtoAt host P ∗ leasehttp.renewRegInv γr ∗ K oτ0 }}
+      transport.peerRtOk rt ∗ http.httpProtoAt host P ∗ leasehttp.renewRegInv γr ∗ K oτ0 ∗
+      □ (∀ i : w64, ⌜og = some i⌝ -∗ gw i) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP))
       (Val #(GoInterface.ok ctx))) (Val #id)) (Val #url)) (Val #rt))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err);
       (⌜err = GoInterface.nil⌝ ∗ ⌜0 < sint.Z ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp id (τ0 : Rat) ttl) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err) ∨
+      (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ □ (∀ i : w64, ⌜og = some i⌝ -∗ nf i)) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ leasehttp.notLeaseNotFound err) }}
 
 end spec
