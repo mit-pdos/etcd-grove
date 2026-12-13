@@ -47936,3 +47936,8 @@ mode's `Own` the same.
   from the snapshot's sync (codex-1's commit law at the actual floor and
   hook, #92 7665896145), where it owed `True`.
 No trusted text, axiom or theorem A statement changes (ClosureChk below).
+
+## 2026-12-13 — #92 7666255732, I-W and I-R, one-way restart handoff (zeldovich-codex-1)
+
+- Prove the transition from storePreR to storeDurR using the existing store invariant, the two pending halves and the actual bound history. The code history is only a prefix. Compare abstract reads and return the store's history share and file-history lower bound at the actual history. Do not assume raw histories equal, or extend the sync mark through a non-writing suffix.
+- Consume the allocation receipt once under the store mask. Give the real boot counter and raft state to the allocator and restore the store with its durability receipt. New proof lemmas only in real/HandoffOwner. The separate proposal on walDanglingValid is held for the coordinator.
