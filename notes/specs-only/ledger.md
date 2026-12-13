@@ -41766,6 +41766,35 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      keep-alive served chain (none exists yet, as `v3rpc.etcd_watch_served_chain` for `Watch`); interim, a marked
      `sorry` (untrusted). Left with it: the view-to-member conversions (`leaseKAUpV γk ⊢ kaUp` at `kvCongr` names,
      `kaDn ⊢ etcdLeaseKADnV γk` at `au = false`, `upAt = kaUpAtV` and `realTimeLbX = realTimeLbXG` by `rfl`).
+- **Session 48 (2026-12-13): E2's member arm, the keep-alive served chain: a contract gap found, no Lean change.**
+  1. **Defect.** The member's keep-alive handler cannot be run under the server's stream chain `[ims, is]` with the
+     renewal contract as discharged. `raftLeaseRenew_server` fixes the per-call resources
+     `S' := E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr`, so `LeaseServer.LeaseKeepAlive.spec` needs a
+     `levelTok 0` during the handler. The stream run's bundle `srvStreamBundle` (`RunAdapt.lean`) holds exactly one
+     `levelTok 0`, and the chain gives it to etcd's stream interceptor `is` (`srvStreamInterceptorWOk is (levelTok 0)`),
+     whose contract (`InvGrpcStream.lean:1261`) keeps `R` across the handler call: the handler's WP is entered without
+     `R` and `R` comes back only in its post (`R -∗ Ψ v`). The unary contract `srvInterceptorOk` (`InvGrpcBase.lean:865`)
+     lends `R` back to the handler (`R -∗ WP handler {{ … R ∗ (R -∗ Ψ v) }}`), which is how the unary lease handlers get
+     their level-0 token. Watch never needed it (its handler takes `mvccReaders 1 ∗ levelTok 4` only).
+  2. **Evidence.** `etcd_watchMethodOk` (`v3rpc/Results.lean:1752`) frames the interceptors' `HRs` into
+     `srvStreamChainWP_of_okW` and gets them back only after the handler; `srvStreamBundle_watchSlot` splits the bundle
+     into the handler's `mvccReaders 1 ∗ levelTok 4`, the interceptors' `[True, levelTok 0]` and the rest (`srvLgReader`,
+     `srvLeadTimeReader ∗ E.RD`, `srvReadReader ∗ srvBemuReader`): every other part of `S'` is in the rest, only
+     `levelTok 0` is missing.
+  3. **Proposed change (untrusted, for the coordinator to choose).** (a) Give `srvStreamInterceptorWOk` the unary shape:
+     the handler continuation takes `R` and returns it (`R -∗ WP (streamHandlerCall …) {{ … R ∗ (R -∗ Ψ v) }}`), then
+     re-prove `newStreamInterceptor` (its `IsCapabilityEnabled` check runs before the handler, so it should not need
+     `R` during it), `srvStreamChainWP_of_okW` and the watch chain (which just passes `R` through). Or (b) a second
+     `levelTok 0` in the stream bundle (`srvStreamBundle` and the pools that build it: `srvStreamRunOk_of_pools`). Or
+     (c) discharge `raftLeaseRenew` at a level-4 `S'` if `EtcdServer.LeaseRenew` can take its level from the loop's
+     `levelTok v3rpc.ctxErrLvl` (not checked). (a) is the smallest and matches the unary contract.
+  4. **Still to build after the fix** (none of it exists yet): a spec and proof of the generated
+     `_Lease_LeaseKeepAlive_Handler` (as `_Watch_Watch_Handler`'s, `Spec/…/etcdserverpb/`, linked); the promoted
+     `quotaLeaseServer.LeaseKeepAlive` as a `grpcStreamHandlerOk` (as `v3rpc.quotaLease_ttlHandlerOk`); a
+     `ka_streamHandlerOk` from `LeaseServer.LeaseKeepAlive.spec` (as `watch_streamHandlerOk`), its method and run
+     contracts (as `etcd_watchMethodOk`, `etcd_watch_served`), the chain (as `etcd_watch_served_chain`); the
+     conversions of the handoff's step 2; and the plumbing: `leaseEnts_rev`/`leaseEnts_served` take the stream's sreg
+     (`v3rpc.leaseSReg ql ∈ sregs`) and `ims is` with their contracts, passed by `Serve_dist.servesOff_law_holds`.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
