@@ -145,7 +145,7 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
   bb : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
     ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   snapIs : ∀ cfg, R.cfgOk cfg → dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
-  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L true
   /-- (G1, ledger W45 Addendum 9) `bootstrapBackend(cfg, true)` at a torn first `Save`: the WAL store kept
   (`WalU.walHardU`), the data store's handle; an error or the record (`WalU.walHardBU`). The data side's (Data/K1;
   robust's twin `btfTornOpen.law`). -/
@@ -161,7 +161,7 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
 `etcdFsNoErr.on`), and `snapIs` (`dataU.snapIs_holdsB`), alongside `Finalize` (`dataBorn.finalize_wp`), `Close`
 (`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandover`). -/
 structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
-  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L true
   /-- (G1) `BornOps.bh`. -/
   bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
   /-- (G1, ledger W45 Addendum 11) `BornOps.oh`'s hard-stop arm: `bootstrapWALFromSnapshot` at a torn first `Save`

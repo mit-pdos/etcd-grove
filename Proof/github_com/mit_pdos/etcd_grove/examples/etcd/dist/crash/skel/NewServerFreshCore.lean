@@ -367,7 +367,7 @@ theorem NewServer.wp_proofFreshCore
     -- (G2) the skeleton: the generation `L` the heap is at, the realization `R`, the WAL's lend `WL` and the stop image's
     -- directory row `RD`, and the three named laws (`skel/Specs/NewServerFresh.lean`)
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
-    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L)
+    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true)
     (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
     (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc L) :
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
@@ -401,6 +401,8 @@ theorem NewServer.wp_proofFreshCore
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
     ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
     ρ.rd.kv.log0 = [[], []] →
+    -- (D67 lead 12; stage 1, auth off, as `NewServer.specRCore`) the boot's meta-read mode `!au = true`
+    ρ.rd.kv.au = false →
     mvcc.batchLimitOk cfg.CompactionBatchLimit' →
     v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
     v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
@@ -517,7 +519,7 @@ theorem NewServer.wp_proofFreshCore
             srvStop.keepL srv cfg E γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir')) }} := by
   haveI := Hp.1
   letI : GooseLocalGS GF := hG.goose_localGS
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Ko Sd γf HSdL HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Ko Sd γf HSdL HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hau Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -2677,7 +2679,7 @@ theorem NewServer.wp_proofFreshCore
     unfold srvFieldsBuiltNA srvLeadInv
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
-    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => absurd (h.symm.trans HγB.2.2.2.2) (by decide)⟩, d.γB, _, rfl, rfl,
+    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun _ => Hau⟩, d.γB, _, rfl, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`

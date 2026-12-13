@@ -35,7 +35,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 (`codeR_lend.law`). -/
 theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
-    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L)
+    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true)
     (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
     (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc L) :
     Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc L :=
