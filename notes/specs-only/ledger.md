@@ -48635,3 +48635,7 @@ own row (`InvRaftNode:2617`) and lead 24b's `seamRecvRow` are already `□ ∀ j
 that form (a weaker premise of a proved spec: claims more). Callers at `sdK = True` (`NewServer`, `NewServerR`,
 `NewServerLent`, the fresh core) prove it trivially. The restart's `NodeStartSpecR` (`:1014`) is unchanged here (its seam
 path goes through `seamRecv.law`). No trusted text or axiom changes.
+Addendum (same day, zeldovich-4 #92 7667579530: "fresh and restart"): the restart's `NodeStartSpecR` (`:1014`) takes the
+same form. Its callers: `NewServerR` (trivial hook) and `CodeRRestartLinked.of_nodeStart`, whose own law keeps the
+stronger old premise and converts before the call (statement unchanged). Generic producer at a live generation:
+`restart/RecvRow.recv_row` (`recv_store` at the WAL hook `srvSnapSd γsd γf`, in `seamRecvRow`'s form).
