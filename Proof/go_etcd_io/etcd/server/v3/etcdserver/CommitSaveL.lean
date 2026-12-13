@@ -72,11 +72,14 @@ theorem ilCommitR_split (γr : ReadNames) (k0 : Nat) (γls : GName) (n0 : Nat) (
   imodintro
   iexact Hc
 
-/-- **The wand at I-L's link** (`ilTLink`), from the lock side's `srvPr` at the current backend's counter and the view
-`v` the commit persists, and the server's raft-log invariant (persistent). -/
-theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) (v : GMap GoString backend.BktData) :
+/-- I-L. A link that lends its live counter and accepts it back at the
+same state certifies the commit. The boot case uses only the shared
+counter in `consLk`, so the link's own boot resource stays intact. -/
+theorem il_commitW_at (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (L : TLink GF)
+    (hL : ∀ s, L.IL γ.ph s ⊢ ilLk γr k0 γ.ph.ls s ∗ (ilLk γr k0 γ.ph.ls s -∗ L.IL γ.ph s))
+    (v : GMap GoString backend.BktData) :
     srvRaftLogInv (GF := GF) γr.raft ∗ srvPr γr k0 γ.ph.ls v ⊢
-      commitLkW γ (ilTLink γr k0 γb) (ilCommitR γr k0 γ.ph.ls (uint.nat γ.ph.m0.1) v) := by
+      commitLkW γ L (ilCommitR γr k0 γ.ph.ls (uint.nat γ.ph.m0.1) v) := by
   iintro ⟨#Hinv, Hpr⟩
   iunfold commitLkW
   iintro %s %m %hpd %hok %hge HL
@@ -100,14 +103,27 @@ theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) 
       unfold commitOk at hok; rw [Hp] at hok; exact uint_Z_inj.mp (by omega)
     iright; iexists A; iframe HA; ipureintro; exact ⟨hag.2.symm, by rw [hm], hrA⟩
   · -- the live part: `il_commit`
-    rw [ilTLink_IL]
+    icases hL s $$ Hl with ⟨Hl, Hclose⟩
     icases il_commit γr k0 γ.ph.ls s m hpd hok v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, Hc⟩
     imodintro
-    isplitl [Hl]
-    · iunfold consLk; iright; iframe Hbe; rw [ilTLink_IL]; iexact Hl
+    isplitl [Hl Hclose]
+    · iunfold consLk; iright; iframe Hbe; iapply Hclose $$ Hl
     iunfold ilCommitR
     iframe Hpr
     ileft; iexact Hc
+
+/-- **The wand at I-L's link** (`ilTLink`), from the lock side's `srvPr` at the current backend's counter and the view
+`v` the commit persists, and the server's raft-log invariant (persistent). -/
+theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) (v : GMap GoString backend.BktData) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvPr γr k0 γ.ph.ls v ⊢
+      commitLkW γ (ilTLink γr k0 γb) (ilCommitR γr k0 γ.ph.ls (uint.nat γ.ph.m0.1) v) := by
+  apply il_commitW_at γ γr k0 _ _ v
+  intro s
+  rw [ilTLink_IL]
+  iintro Hl
+  iframe Hl
+  iintro Hl
+  iexact Hl
 
 /-- (I-L, step 5b) **The server's lock certifies its commits** (`lkCertW`): at I-L's link, the lock side's `srvPr` at
 the backend's counter, I-L's certificate `ilCert` at the backend's opened stored index (`il_commitW`,
