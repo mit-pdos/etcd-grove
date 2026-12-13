@@ -44,8 +44,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The code's handle on the restart store** (`ImgR.CodeW`'s realization at a restart; I-W): `walCodeRC` at the
 WAL's incarnation. -/
-def walCodeR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName) (γw : GName) : IProp GF :=
-  iprop(∃ i : Nat, walCodeRC ℓ γw cl nid sd sloc i)
+def walCodeR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName)
+    (QF : GName → w64 → IProp GF) (γw : GName) : IProp GF :=
+  iprop(∃ i : Nat, walCodeRC ℓ γw cl nid sd sloc QF i)
 
 /-- **`RestartWI.newestR`'s realization: `pair` is the newest valid pair of the store's history at rest** (I-W;
 `recoverSnapshot`'s `newestSnapshotEntry`): read off the store's record `histAtR`. Persistent. -/
@@ -169,7 +170,7 @@ theorem walKeepR_open
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hℓ : ℓ.dir = cfg.DedicatedWALDir')
     (γw : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC) (hnf : cfg.UnsafeNoFsync' = false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        snapOptCC sp dq so ∗ walCodeR ℓ cl nid sd sloc γw ∗
+        snapOptCC sp dq so ∗ walCodeR ℓ cl nid sd sloc QF γw ∗
         □ (newestRR γw (snapPairOf (so.map SnapC.model)) ∨ tornRR γw) }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
@@ -180,7 +181,7 @@ theorem walKeepR_open
   iunfold walCodeR at Hc
   icases Hc with ⟨%i, Hc⟩
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, ⟨%Hs0, %md, Hwc, #Hh⟩, #Htr⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, ⟨%Hs0, %md, Hwc, #Hh⟩, #Htr, -⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Haf
   icases Haf with ⟨%hpa, #Hao, -, Hpath, Hres, Hcp, Htok⟩

@@ -166,7 +166,7 @@ theorem restart_toC (a : Inputs) (ha : a.lb = seamLb c d bl) :
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro E γw γd γf wl hp esl sp mp so r md hW _ hE hso
   simp only [seamWI, member, ImgR.ofParts, parts, memberParts, extra, realExtra, ha]
-  iintro ⟨⟨%g0, #Hsd0⟩, ⟨%γf', %g, %γb, %xc, %Hs, %S, #Hsd, #Hb, #Hcv, #Hr, %hnz, #Hi, Hp, Ho⟩,
+  iintro ⟨⟨⟨%g0, #Hsd0⟩, -⟩, ⟨%γf', %g, %γb, %xc, %Hs, %S, #Hsd, #Hb, #Hcv, #Hr, %hnz, #Hi, Hp, Ho⟩,
     Hrd, Hsnap, Hnc, Hlc, -, #Hlb⟩
   ihave %he := sdAtR_agree γw g0 γf g γf' $$ Hsd0 Hsd
   obtain ⟨_, rfl⟩ := he

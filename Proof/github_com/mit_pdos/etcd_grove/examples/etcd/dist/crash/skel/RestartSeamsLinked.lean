@@ -107,11 +107,14 @@ def seamLog (L : GooseLocalGS etcdDistGF) (S : RaftState) : IProp etcdDistGF :=
       isCommittedLogLb c.γ.cl (strip ((fp ++ S.ents).take (uint.nat S.commit))))
 
 /-- I-W, I-R. The WAL operations read the same record as the code handle.
-The success row fixes the pointer, read history and applied index. -/
+The success row fixes the pointer, read history and applied index. (I-S; WAL lead 72) `sdAt` also carries the data
+store's floor registry at the walk's names (`floorInvB`, `dataStoreB`'s), which the scan reads with the crash token
+(`floorInvB_scanK`, `X04.restart_wal_vseF`). -/
 def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     : RestartWI etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  { sdAt := fun γw _ γf => iprop(∃ g : GName, sdAtR (GF := etcdDistGF) γw g γf)
+  { sdAt := fun γw γd γf => iprop((∃ g : GName, sdAtR (GF := etcdDistGF) γw g γf) ∗
+      floorInvB (memberDataNU c d bl i).γr (memberDataNU c d bl i).γsd γd γf)
     sdAt_persistent := by intros; infer_instance
     recR := recRR
     recR_persistent := by intros; infer_instance

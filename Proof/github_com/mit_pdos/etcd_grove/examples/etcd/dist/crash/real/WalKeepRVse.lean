@@ -166,11 +166,13 @@ theorem tornRows_pin {H H0 : List (WalOpG WalEnt)} {os : WalHist} {p : w64 × w6
 /-- I-W. The torn scanner saw records from a pre-crash suffix. Retain the
 original history and file facts for the data-side proof at a changed index: the scan's history a prefix of the
 pre-crash history `H0` and each record pinned at its own prefix of `H0` (`tornRowPin`; ledger 2026-12-13, W06 torn
-arm), at the area and incarnation of the store's torn record (`tornAtR`). -/
-def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) : IProp GF :=
+arm), at the area and incarnation of the store's torn record (`tornAtR`), and (WAL lead 72) the store's record at
+that area and history (`walPreRecR a cl QF Hs`, `walCodeRC`'s `storeRecR`), which `tornScanRP` reads. -/
+def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl : Cluster) (QF : GName → w64 → IProp GF) :
+    IProp GF :=
   iprop(tornRR γw ∗ ∃ (a : WalA GF) (i : Nat) (Hs : WalHist) (d : WalDur)
       (H0 : List (WalOpG WalEnt)) (os : WalHist),
-    tornAtR γw a i ∗ histAtR γw Hs ∗
+    tornAtR γw a i ∗ histAtR γw Hs ∗ walPreRecR a cl QF Hs ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      WalFs.walPreH a.dir H0) ∗
     ⌜(∃ m al, WalOpG.snap m al ∈ H0 ∧ (m.Index', m.Term') = s) ∧
@@ -181,13 +183,14 @@ def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) : IProp GF 
 /-- I-W and I-S. Expose both the exact record list and the selected
 certificate on the clean path. A torn result retains its suffix witness. The list is never empty (its zero pair,
 `walValidSnaps_zero_ne_nil`, clean or torn), so the newest pair is always `some`. -/
-def scanResultR (γw : GName) (sd : w64 → IProp GF) (sl : GoSlice) (err : GoInterface) : IProp GF :=
+def scanResultR (γw : GName) (sd : w64 → IProp GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (sl : GoSlice)
+    (err : GoInterface) : IProp GF :=
   iprop(⌜err ≠ GoInterface.nil⌝ ∨
     ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
       ∃ l : List (w64 × w64), □ (snapsRR γw l ∨ tornRR γw) ∗
         ([∗list] p; it ∈ ps; l, recRR γw p it.1 it.2) ∗
         ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
-          (SDK sd (uint.nat s.1) ∨ tornScanR γw l s))
+          (SDK sd (uint.nat s.1) ∨ tornScanR γw l s cl QF))
 
 /-- I-W. The actual ValidSnapshotEntries call over the restart store,
 using the same incarnation, closed pin, history and abstract half as Open. -/
@@ -197,15 +200,15 @@ theorem walKeepR_vse
     [go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64)
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (lg : Loc) (γw : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-        walCodeR ℓ cl nid sd sloc γw }}
+        walCodeR ℓ cl nid sd sloc QF γw }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(ℓ.dir)))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-        walCodeR ℓ cl nid sd sloc γw ∗ scanResultR γw sd sl err }} := by
+        walCodeR ℓ cl nid sd sloc QF γw ∗ scanResultR γw sd cl QF sl err }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hc⟩ HΦ
   iunfold walCodeR at Hc
   icases Hc with ⟨%i, Hc⟩
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, ⟨%Hs0, %md, Hwc, #Hh⟩, #Htr⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, ⟨%Hs0, %md, Hwc, #Hh⟩, #Htr, #Hsrec⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Haf
   icases Haf with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
@@ -255,7 +258,7 @@ theorem walKeepR_vse
     iexists i
     iunfold walCodeRC
     iexists a
-    iframe Hsi Hak Hpin Htr
+    iframe Hsi Hak Hpin Htr Hsrec
     isplitr [Hwc]
     · iunfold walAreaFreshAK
       iframe Hpath Hres Hcp Htok Hao Hdd
@@ -326,10 +329,14 @@ theorem walKeepR_vse
       have hsrc := torn_newest_origin hp hz hnew hold
       have hpin := tornRows_pin hp hnew hold
       iright
+      iunfold storeRecR at Hsrec
+      icases Hsrec with ⟨%Hs1, #Hh1, #Hpr, -⟩
+      icases histAtR_agree γw _ _ $$ Hh Hh1 with %he1
+      subst he1
       iunfold tornScanR
       iframe HtR
       iexists a, i, Hs0, d, H0, os
-      iframe Htr Hh Hpre
+      iframe Htr Hh Hpr Hpre
       ipureintro; exact ⟨hsrc,hmap,hcut,rfl,hpin⟩
 
 #print axioms walKeepR_vse
