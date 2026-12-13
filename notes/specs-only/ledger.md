@@ -52748,3 +52748,17 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** WAL lead 38's Go test (`nonissues/etcd-wal-torn-type-revives-dangling-snapshot.md`, branch
   `wal-t3/2026-12-13`): the bytes are identical at every restart. `ByteOk`: an unwritten byte past the stream crashes to
   `old`'s. The pure step (`crash_tail_torn`) is compiled.
+
+### 2026-12-13 — Pending WAL cut and the torn incarnation (I-W)
+
+W06 needs to exclude the cut's fallback layout for the directory whose
+current incarnation is torn. The closed crash view has walDiskAtI and
+walTornI. Its old lock token can be in the middle of a call. Retain the
+clean fact from the newly cut zero tail in walCutAuth at the successful
+rename, indexed by half the cutting handle's incarnation share. The
+handle keeps the matching half through directory sync. There the halves
+agree and recover its whole share. In a crash, the disk view agrees
+with the invariant's share and a torn tag contradicts that clean fact.
+This constrains only the pending directory, does not forbid concurrent
+cuts elsewhere, and uses the existing incarnation and torn authorities.
+The change in walInvBody's closure needs E review before landing.
