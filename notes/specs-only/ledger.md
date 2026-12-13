@@ -52988,3 +52988,10 @@ Decision: as above (WAL lead 24).)
   selector from the apply loop to run. BatchClose and BatchModel check the two close steps and the
   empty normal and rejected configuration rows. The explicit remaining callee is the installed apply
   loop. These are intermediate specifications and proofs. No trusted model or final statement changes.
+
+### 2026-12-13 · I-W, I-B, I-F. W02 `bh` through `oh`/`ohs` at `FDB` (stage 1 distinction + `snapPairOf = (0, 0)` in `walHardBU`/`walHardStopBU`)
+
+Assigned by `zeldovich-codex-1` (`#92` 7677097155) on `agy-r13-bh/2026-12-13` off `6d7b99fbb36`:
+- Add `⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝` to `WalU.walHardBU` and `WalU.walHardStopBU` (`WalU.lean`, `WalUHard.lean`, `WalUHardLent.lean`), and discharge `openHardStop.law` (`ohs`) via a lent hard-stop proof (`wp_hardLentG` twin of `wp_tornLentG`), eliminating `ohs` from `BornOpsFDB`.
+- Refine `DataBorn`'s `kbStageB` / `kbStageIC` (`DataBornStage.lean`, `DataHookStage.lean`) to distinguish stage `0` (`preCreateB`) from stage `1` (`w ≠ .none` made-empty/existing-db: `bootStageB`, or exact no-op `D' = D` when `metaIdx D ≠ 0` so `D !! "meta" ≠ none`), keeping `u = 0` at `Finalize` directly from `bootStageB` and checking `DataBornCrash*` and `IF_crashU.law` (`FacadeFresh.lean`, `MapsLaws.lean`) so strict `dataCrashCU`/`dataCrashPU` stays enforced at `w = .none` / stage `0`.
+- Keep `Hb : bootPreU γd γc d0` in `BootFreshWalkG.lean` arm 3, pass `osAUncX (openStep)` and `£ 4` into `walU.backendHard.spec`, and discharge `bh` at `FDB` in a new `m1/DataBornBh.lean` consuming `WalUHardVse.walHardU_vse` and `BootstrapBackendVse.bootstrapBackend.wp_proofVse`.
