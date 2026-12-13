@@ -50,7 +50,7 @@ theorem writer_pending_hook (γ : ApplyNames) (Rw : TRow GF) (Lk : TLink GF)
     $$ [$Hr $Hml $Ha $Hret $Hdead] with ⟨%hmem, -, -, Hret, -⟩
   have hm : γ.ph ∈ l := List.mem_of_mem_drop hmem
   iunfold retiredInv at Hret
-  icases (BigSepL.bigSepL_mem_acc hm) $$ Hret with ⟨⟨%mr, -, -, #Hdone⟩, -⟩
+  icases (BigSepL.bigSepL_mem_acc hm) $$ Hret with ⟨⟨%mr, -, -, #Hdone, -⟩, -⟩
   icases dghostVar_agree γ.ph.wr false _ true _ $$ Hw Hdone with %he
   exact absurd he (by decide)
 
