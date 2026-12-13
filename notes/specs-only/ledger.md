@@ -53005,3 +53005,13 @@ A concurrent receive at another index preserves that entry. The ordinary
 crash reader handles d.ren = none. For a live rename join the same handles
 and use bornRunRen_recover. Empty WAL cases exclude positive live renames.
 No new phase, ghost name, caller premise or trusted statement.
+
+### 2026-12-13 — Live rename at the store's filesystem update (I-S, I-B, I-F)
+
+Use the existing running half in bornTaken to serve the backend renStep.
+Open the store and the member before lending the joined names. A retry
+restores the two names and the same take. A completed move keeps the
+running half, the caller's file resource and the member receipt at the
+taken index for directory sync. Both paths retain the newly registered
+image in the store's snapshot map. No change to SrvStore.install.law,
+the invariant, trusted statements or any caller premise.
