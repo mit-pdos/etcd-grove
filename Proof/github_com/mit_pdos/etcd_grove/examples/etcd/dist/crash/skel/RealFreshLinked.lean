@@ -14,6 +14,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshMaps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornHandover
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshPinLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RecvRow
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -130,6 +131,46 @@ theorem dataHandover
   rw [hcd, hlbEq]
   iexact Hcode
 
+/-- I-S, I-W (ledger "the fresh core starts raft at the seam's snapshot hook"; member-start lead 26, #92 7667720521).
+**The received-snapshot row at the member's first start** (`ImgR.freshRecv.spec`): `recv_row` at the member's data
+names, image and lower bound, over the born store's opened handle `isDataStoreOB` (its floor agrees with the pin's,
+`bornPinD_agree`; its directory row is `snapDirInvB` through `snapDirInvH_bare`), at the seam's hook `Sd`, which is
+`srvSnapSd γsd γf` (`hsd`: `rfl` at `X04.seams`). -/
+theorem freshRecv
+    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
+    ImgR.freshRecv.spec (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c (memberIdD d i) := by
+  intro L r γw γds γc γmt γma γp γst γf hloc
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  haveI : ∀ j, Timeless (walLbF (GF := etcdDistGF) (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j) :=
+    fun j => walLbF_timeless (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j
+  rw [hsd]
+  have hFD : (member c d bl i a).FD L =
+      FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L := rfl
+  rw [hFD]
+  dsimp only [FDB]
+  iintro #Hmi #Hpin0 #Hav HO'
+  iunfold isDataStoreOB at HO'
+  icases HO' with ⟨%γf', %g, #Hpin', %hg, #Hst, #Hdir⟩
+  ihave %ef := bornPinD_agree (GF := etcdDistGF) γds γf γf' $$ Hpin0 Hpin'
+  subst ef
+  isplitr
+  · ihave HO2 : isDataStoreOB (memberDataNU c d bl i) (image c d bl) sameImage L γds $$ []
+    · iunfold isDataStoreOB
+      iexists γf, g
+      iframe Hpin' Hst Hdir
+      ipureintro; exact hg
+    iexact HO2
+  ihave #Hdir' := snapDirInvH_bare _ _ _ _ $$ Hdir
+  ihave #Hr := recv_row (memberDataNU c d bl i) (image c d bl) sameImage L g γds γf
+    (walLbF (GF := etcdDistGF) (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf) { c.γ with reg := r }
+    (RHf (G := G) (member c d bl i a) L γw γp γst) ((member c d bl i a).WH L γw) ((member c d bl i a).U L γw)
+    (preFinB_U (GF := etcdDistGF) γds) (memberIdD d i) γw γc γmt γma 0 rfl hloc $$ [] Hav Hst Hdir'
+  · iExactEq Hmi; rfl
+  iunfold Perennial.EtcdGrove.seamRecvRow at Hr
+  iexact Hr
+
 /-- I-F, I-R, I-M. First start up to the actual handover, given this member’s bootstrap walk. -/
 theorem fresh_of_bootstrap [π : NetProtoGS]
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -140,7 +181,10 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       bootstrap.specFresh (member c d bl i a) L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L)
-    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a)) :
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
+    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
@@ -168,6 +212,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       intro L γw γd
       simp only [member, ImgR.ofParts, parts, memberParts, WalU.PreW]
       exact ⟨inferInstance, PreDB_timeless _ _⟩)
+    (freshRecv c d bl i a hsd)
 
 end X04
 end member

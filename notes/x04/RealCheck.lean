@@ -176,6 +176,7 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
   -- Remaining named inputs: hWE/hRA (osmodel-int), hAdv (link-holes-adv), hCert (`bootCert.law` at `FDB`, T3-open),
   -- hOpsOpen (`tm`, `sn`, `bb`, `rows` in `X04.BornOpsOpen`), hWh (W45, T1 lead 14/15), hSeam (`freshSeam.law`).
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl)
+    (fun _ _ _ _ => rfl)
     Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
