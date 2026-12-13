@@ -51298,3 +51298,25 @@ the trivial ones take `openPreR_of_openPre`.
 - **Decision:** none yet. The choice spans the gate (WAL lead 3), the server's lend (`rnFreshLendK`,
   `newRaftNode`; not in WAL lead 5's edit list from codex-1, #92 7673355635) and `hWh`, so it goes to the coordinator
   and codex-1. No interface expanded (codex-1: "test the same νk at both Hho and the crash before expanding").
+
+## I-W, I-R. StartNode's lend allocates handed: ruling (C) applied (WAL lead 6, 2026-12-13)
+- **Decision on the entry above:** (C), the coordinator's ruling on #92. WAL lead 6 does it on `wal-handover/2026-12-13`,
+  with the file list on #92 7673832029.
+- **Spec changes:**
+  - `rnFreshLendK`'s give (`InvNodeStart.lean`) returns, with raft's state and the WAL's empty history,
+    `∃ γw md`, and both halves `ghostVar γw ½ (.made md [] 0)`. Its binder gains `⌜νk.ab = walAbsPartK γw md ∧ νk.rk = 0⌝`,
+    `walHandedK νk γw md` and `rnCommitLb νk.γc 0` (the outputs `P1Iface.lend` names). `newRaftNode`'s proof allocates
+    with `rnFreshAllocK_holds`.
+  - `codeR_lend.law` (`skel/Specs/NewServerFresh.lean`) takes the code's half `walAbsU γw ½ (.made (walMetaEnc id cid)
+    [] 0)`, which therefore leaves the core's `Hho`.
+  - WalU's lent store `storeLent` no longer holds the store's half: it goes to raft at the lend (`walHistLendS.law`'s
+    give returns it).
+- **Finding (the WalU edit cannot be purely additive):** `walU_handle_md` (`m1/WalURows.lean:68`, `walU_serverRows`'
+  md tie) agreed the code's half with `storeLent`'s half in the lent arm. With that half gone, no `γw` fraction is left to
+  refute the lent arm: raft holds both halves inside `rnDurInvK`.
+  - **Repair (additive):** the pin `(auxUOf γw).1`'s second half, which `Create`'s end update dropped, is returned by
+    `createQ2`. It is kept in `walHandleU` and `walHistLendU`, and moved into `storeLent` at the lend. A handle's pin half
+    plus the lent store's two then refute the lent arm.
+- **Rule 1:** `.x/L6Rule1.lean` (scratch). The give's binder at `rnFreshAllocK_holds`'s νk builds
+  `walKeep_crashK_img0`'s `WK` (`rnDurInvK ∗ isCluster ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝`) at that same νk.
+- **Status:** in progress.
