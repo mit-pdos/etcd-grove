@@ -130,7 +130,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
       iintro %Pg %hPg; cases hPg
     iapply HΦ'
     iframe Htk Hrd
-    icases Hre with (⟨%Hn, Hnil⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, -⟩)
+    icases Hre with (⟨%Hn, %_, Hnil⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, -⟩)
     · subst Hn
       isplitr
       · unfold leasehttp.handlerErrOk; ileft; ipureintro; rfl
