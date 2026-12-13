@@ -59,16 +59,16 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
   simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
-  wp_apply (dataBornTouchData_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd) $$ [Hv]
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
+  wp_apply (dataBornTouchData_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd) $$ [Hv Hpc]
     as %err ⟨Hc, Her⟩
   · try iframe Hpkg Hz
     try iframe #
     iunfold CodeDB
     iexists g
-    iframe Hs Hv
+    iframe Hs Hv Hpc
   iunfold CodeDB at Hc
-  icases Hc with ⟨%g', #Hs', Hv'⟩
+  icases Hc with ⟨%g', #Hs', Hv', Hpc'⟩
   ihave #Hs2 := Hs'
   iunfold dataStoreB at Hs2
   icases Hs2 with ⟨-, %hst, -⟩
@@ -81,7 +81,7 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
     isplitr; · ipureintro; exact he
     iunfold isDataStoreUB
     iexists γf, g'
-    iframe Hpin Hs' Hv'
+    iframe Hpin Hs' Hv' Hpc'
     ipureintro; exact hst.1
 
 /-- (I-S) `dataU.snapIs.law`'s content at `snapUB`: the snapshotter over the member's snapshot directory, the handle
@@ -363,7 +363,7 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
   wp_apply (dataBornTouchMember_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
     as %err Her
   · try iframe Hpkg Hz
@@ -373,10 +373,10 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
   icases Her with (⟨%he, Hv, #Hm⟩ | ⟨%he, Hfe⟩)
   · ileft
     isplitr; · ipureintro; exact he
-    isplitl [Hv]
+    isplitl [Hv Hpc]
     · iunfold isDataStoreUB
       iexists γf, g
-      iframe Hpin Hs Hv
+      iframe Hpin Hs Hv Hpc
       ipureintro; exact hg
     iexists γf, g
     iframe Hpin Hm
@@ -438,7 +438,7 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
   simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, Hst, Hsn, Hau⟩ HΦ
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
   iunfold snapUB at Hsn
   icases Hsn with ⟨%γf', %g', %w0, #Hpin', ⟨%hg', %hw0⟩, #HB0, Hh⟩
   ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
@@ -447,17 +447,18 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
   iunfold snapHB at Hh
   icases Hh with ⟨%R, %q, #HpR, Hq, #Hss⟩
   wp_apply (dataBornRemove_wp L hspec c img eqD g γd γf (walLbF (P := skelP) walOf γf) w0 hw0 cfg hdd hne dataMB
-      dataMB_sub Q) $$ [Hv Hq Hau] as %err ⟨%he, Hv, ⟨%R', %q', #HpR', Hq'⟩, HQ⟩
+      dataMB_sub Q) $$ [Hv Hpc Hq Hau] as %err ⟨%he, Hv, Hpc, ⟨%R', %q', #HpR', Hq'⟩, HQ⟩
   · try iframe #
-    iframe Hv Hau
+    iframe Hv Hpc Hau
     iexists q; iframe Hq
   iapply HΦ
   isplitr; · ipureintro; exact he
-  isplitl [Hv]
+  isplitl [Hv Hpc]
   · iunfold isDataStoreUB
     iexists γf, g
     iframe Hpin Hs Hv
-    ipureintro; exact hg
+    isplitr; · ipureintro; exact hg
+    iexists none; iexact Hpc
   iframe HQ
   iunfold snapUB
   iexists γf, g, w0

@@ -183,8 +183,12 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     · iapply zapLoggerOk_orNil
       iexact Hlg
     try wp_auto
-    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c1 s1 js F c2 s2 J bm Qc Qo Qr hdd rfl hc1 hc2)
-      $$ [$Hpkg $Hss $Hmdp $Hsm $Hheld $Hpath $Hopre $Hst $Hkn] as %be %err ⟨Hmdp, Hsm, Hres⟩
+    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c1 s1 js F c2 s2 J bm Qc Qo Qr
+        (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) hdd rfl hc1 hc2)
+      $$ [$Hpkg $Hss $Hmdp $Hsm $Hheld $Hpath Hopre $Hst $Hkn] as %be %err ⟨Hmdp, Hsm, Hres⟩
+    · iintro %is
+      iapply openPreR_of_openPre
+      iapply Hopre
     try wp_auto
     iapply HΦ
     iframe Hmdp Hsm

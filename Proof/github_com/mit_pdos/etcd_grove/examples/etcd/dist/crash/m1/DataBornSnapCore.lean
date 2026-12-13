@@ -93,7 +93,7 @@ theorem bornSnapPin_openLaw (c : DataNU) (img : GooseLocalGS GF → w64 → back
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -128,12 +128,12 @@ theorem bornSnapPin_openLaw (c : DataNU) (img : GooseLocalGS GF → w64 → back
     iframe Hp Hcp Hnm Hlb
     ipureintro; exact hph'
   imod ghostVar_update_halves (BornPh.rest none none none (some (J, h'))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
-  imod Hclose $$ [Hd Hl1 Hl2 Hrow Hn Hpf Hv' Htr Hw Hl0 Hl1' Hsc Hdbn Hdbr Hraw Hroot] with -
+  imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrow Hn Hpf Hv' Htr Hw Hl0 Hl1' Hsc Hdbn Hdbr Hraw Hroot] with -
   · inext
     ileft
     iunfold dataRepB
     iexists d
-    iframe Hd Hl1 Hl2 Hrow
+    iframe Hd Hl1 Hl2 Hpv Hrow
     iexists n
     iframe Hn Hpf
     iexists (BornPh.rest none none none (some (J, h')))
@@ -171,7 +171,7 @@ theorem bornRep_snapUnpin (c : DataNU) (eqD : backend.Data → backend.Data → 
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hrep Hv Ht
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -183,7 +183,7 @@ theorem bornRep_snapUnpin (c : DataNU) (eqD : backend.Data → backend.Data → 
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest none none)
@@ -406,7 +406,7 @@ theorem dataBornSnapshotUB_wp (L : GooseLocalGS GF)
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro %Φ ⟨#Hpkg, #Hz, Hst, %γf', %g', #Hpin', %hg', #Hm⟩ HΦ
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
   ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
   subst ef
   obtain rfl := gnAtB_agree hg hg'
@@ -416,10 +416,10 @@ theorem dataBornSnapshotUB_wp (L : GooseLocalGS GF)
     try iframe #
     iexact Hv
   iapply HΦ
-  isplitl [Hv]
+  isplitl [Hv Hpc]
   · iunfold isDataStoreUB
     iexists γf, g
-    iframe Hpin Hs Hv
+    iframe Hpin Hs Hv Hpc
     ipureintro; exact hg
   iexists γf, g
   iframe Hpin Hh

@@ -8,8 +8,8 @@ from `Start.wp_proof` and `start.wp_proof` at the mode over `run.wp_proofG (some
 mode's two facts: the ticket monotone (`SrvLent.TkMono`) and the store's floor raise at the snapshot's durable commit
 (`SrvLent.rmOpt (some L)`, `SnapOwnLSnap.lean`: the P15 2+3 batch's law, a hypothesis until it lands); its snapshot
 arm at the mode, `applyAll.specSnapM (some L)`, is `applyAll.wp_proofSnapCrash` over `applySnapshot.wp_proof_snapCrash`
-(`wp_applyAllSnapL`), over the member guarantee's content `SrvLent.memOk` (`SrvLentOk.lean`: the member's store with
-its certificate law `srvLentIC.law`). `wp_StartL` takes the three facts as `SrvLent.startOk L`.
+(`wp_applyAllSnapL`), over the member guarantee's content `SrvLent.memOkS` (`SrvStore.lean`: the member's store over its
+interface, with its commit obligation). `wp_StartL` takes the three facts as `SrvLent.startOk L`.
 
 Hand-written (gen-link links `wp_Start` only at `none`); a linking module by its name (`*Linked`, `etc/tier-check.py`).
 -/
@@ -56,7 +56,7 @@ theorem EtcdServer.wp_applySnapshotSnapL [ExtSemantics clockExt] [ClockSemOk] [H
 /-- **`applyAll`'s snapshot arm at a lent first start**, linked: `applyAll.wp_proofSnapCrash` over the mode's tie, at
 `Link.lean`'s callees (`wp_applyAll`'s) and `wp_applySnapshotSnapL`. -/
 theorem EtcdServer.wp_applyAllSnapL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (L : SrvLent GF) (hLA : L.memOk) :
+    (L : SrvLent GF) (hLA : L.memOkS) :
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) :=
   EtcdServer.applyAll.wp_proofSnapCrash L hLA (EtcdServer.wp_applySnapshotSnapL L) EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec EtcdServer.wp_createMergedSnapshotMessage) EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
 

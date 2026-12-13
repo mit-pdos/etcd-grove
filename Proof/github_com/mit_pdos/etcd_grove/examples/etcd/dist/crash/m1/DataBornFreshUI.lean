@@ -299,13 +299,14 @@ def backendHoB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
     Robust.dataPinK g.γK x ∗ bkHandleHoU bkl γB ∗ bootClosed g.γb)
 
 /-- **The born store's initial pre-open handle** (`DataUI.isDataStoreU`): `dataStoreB` at `(γf, g)` bound to `γd` via
-`bornPinD`, with code's initial view `ghostVar g.γv ½ (.rest none none)`. -/
+`bornPinD`, with code's initial view `ghostVar g.γv ½ (.rest none none)` and (decision (A')) code's half of the
+provenance's view `γpv`. -/
 def isDataStoreUB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.rest none none))
+    ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ ∃ p : Option Nat, ghostVar g.γpv (1 : Qp).half p)
 
 /-- (I-S, I-F; Data/K1 lead 23/25, #92 7666083999, 7666881615) **The born store's snapshotter handle, common core**
 (first start and restart): the data roots' pin `g.γR` at `R`, code's fraction `q` of the root's call permission
@@ -485,7 +486,7 @@ theorem isDataStoreUM_codeB (c : DataNU) (img : GooseLocalGS GF → w64 → back
   simp only [FDB]
   iintro ⟨Hst, #Hm⟩
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
   iunfold memberMadeUB at Hm
   icases Hm with ⟨%γf', %g', #Hpin', %hg', #Hmb⟩
   ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
@@ -496,7 +497,7 @@ theorem isDataStoreUM_codeB (c : DataNU) (img : GooseLocalGS GF → w64 → back
   isplitr; · ipureintro; exact hg
   iunfold CodeDB
   iexists g
-  iframe Hs Hv
+  iframe Hs Hv Hpc
 
 theorem FDB_M (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) :
@@ -565,7 +566,7 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   icases Hpf with (%hnn | Hpf)
   · exact absurd hw hnn
   iunfold CodeDB at Hcode
-  icases Hcode with ⟨%g', #HDS', Hv⟩
+  icases Hcode with ⟨%g', #HDS', Hv, Hpc⟩
   iunfold dataStoreB at HDS'
   icases HDS' with ⟨-, %hgn', -⟩
   have hg' : g' = g := gnAtB_agree hgn'.1 hgn
@@ -580,7 +581,7 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   · iunfold PreDB; iexists γf, g; iframe Hbd Htok Hpend; ipureintro; exact hgn
   isplitl [Hpf]
   · iunfold preFinB_U; iexists γf, g; iframe Hbd Hpf; ipureintro; exact hgn
-  · iunfold isDataStoreUB; iexists γf, g; iframe Hbd HDS Hv; ipureintro; exact hgn
+  · iunfold isDataStoreUB; iexists γf, g; iframe Hbd HDS Hv Hpc; ipureintro; exact hgn
 
 end handles
 
