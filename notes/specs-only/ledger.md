@@ -48271,3 +48271,24 @@ I-B, I-S. The matching running store and its take ceiling are behind
 a crash invariant. Use an NC update at the synced backend to access
 them. The running thread supplies and recovers notCrashed at that
 program point. The two receipts and the removal threshold stay fixed.
+
+## The install ticket indexed by the backend's names, #92 7666241552
+
+I-B, I-S. data-r5 lead 9, 2026-12-13. `SrvLent.Tk i J ai` names the
+backend's inode but not its names `BNames`. rmOpt at the restart reads
+the server's sync output `bModeGout d.γB gout` (`srvKVSyncedAt_cap`) and
+needs the ticket's commit invariant at the same `d.γB`, which an inode
+does not fix. Change: `SrvLent.Tk : BNames → Ino → Ino → w64 → IProp`,
+`srvSnapResL (some L)` passing its `d.γB`, `TkMono` at every names.
+The restart mode follows: `RestartDM.Qd γd γf γB i Dn`, `Tk γd γf γB i J
+ai`, `TkS γd γf s c0 γB i J ai`; `dataR.bootstrapBackend.spec`'s post
+states `DM.Qd γd γf d.γB i Dn` at the backend it opened, and the seam
+and walk carry `γB` to the ticket. At the born store (`restartDMB`),
+code's run row `bornRunCode … γB i` holds the running backend's commit
+invariant at `γB` (`runHBAt … r γB`; the registry's `runHB` is its
+`∃ γB` form, unchanged). The overlay's ticket (`srvLiveTkS`) ignores
+the names. The live install's `run` law (step C) returns the ticket at
+the newly opened backend's names. Producer obligation (D61, open):
+the born store's `bootstrapBackend` holds `runHBAt` at the backend it
+registers. No trusted text, axiom or final-statement definition changes;
+theorem A's premise side only.
