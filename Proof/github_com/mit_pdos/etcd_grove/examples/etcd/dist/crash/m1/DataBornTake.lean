@@ -262,25 +262,6 @@ theorem bornInstall_directory (c : DataNU) (L : GooseLocalGS GF) (R : Roots)
     $$ HR Hpp HR Hsp
   ipureintro; exact ⟨hj, he⟩
 
-/-- I-L. The take ticket keeps the installed handle at the same
-retirement name as the running view, including the actual writer guard. -/
-def runWriterB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
-    (r : GName × Ino × Option Nat × GName) (γB : BNames) (owner : Option GName) : IProp GF :=
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  match owner with
-  | none => runHBAt c L γf γs r γB
-  | some ρ =>
-    iprop(∃ (P : BParams) (W Pk Pkh A : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-      (IC : Data → Data → IProp GF) (Out Hk : Data → IProp GF) (gic gout : GName),
-      ⌜Timeless A⌝ ∗ cmtInvKcH γB P W Pk Pkh Pr r.2.1
-        (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c r.2.2.2 γs r.2.2.1 Dl Dn))
-        IC Out gic gout r.1 Hk)
-
-instance runWriterB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
-    (r : GName × Ino × Option Nat × GName) (γB : BNames) (owner : Option GName) :
-    Persistent (runWriterB c L γf γs r γB owner) := by
-  cases owner <;> simp only [runWriterB] <;> infer_instance
-
 /-- I-S, I-B. The in-flight ticket keeps the old backend's handle and run pin,
 the member receipt, the image and its pin, the directory path and the matching half of the store's new phase. -/
 def bornTakenAt (logged : Bool) (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
@@ -297,27 +278,21 @@ def bornTakenAt (logged : Bool) (c : DataNU) (img : GooseLocalGS GF → w64 → 
 /-- I-S. At take the source is still present. The rename changes this same view. -/
 abbrev bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :=
-  fun i J j D => bornTakenAt false c img eqD L γd γf WLb i J j D none
+  fun i J j D => iprop(∃ owner : Option GName, bornTakenAt false c img eqD L γd γf WLb i J j D owner)
 
-/-- I-S, I-L. Take a saved image while retaining the writer and its
-retirement name for the rename. The original backend has no name. -/
-theorem bornSrvStore_takeAt (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+/-- I-S, I-B. The live take at the store used by the running server. -/
+theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
-    (ic : Cluster → Prop) (c0 : Nat) (owner : Option GName) :
+    (ic : Cluster → Prop) (c0 : Nat) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    let S := bornSrvStore c img eqD WLb L γd γf (img L)
-      (fun i J j D => bornTakenAt false c img eqD L γd γf (WLb L γf) i J j D owner) ic
-    SrvStore.take.law { S with Tk := fun γB i _ ai =>
-      iprop((∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
-        ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat ai⌝ ∗ dataStoreB c img eqD L g γd γf (WLb L γf) ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner) ∗
-        runWriterB c L γf g.γb r γB owner) ∗ bornMember c L γd) } c0 := by
+    SrvStore.take.law (bornSrvStore c img eqD WLb L γd γf (img L)
+      (bornTaken c img eqD L γd γf (WLb L γf)) ic) c0 := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  intro S γB i J ai j haj _
-  simp only [S, bornSrvStore]
+  intro γB i J ai j haj _
+  simp only [bornSrvStore, bornActive, bornRunCode, bornTaken]
   iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
-  icases Htk with ⟨Htk, #Hmem⟩
+  icases Htk with ⟨⟨%owner, Htk⟩, #Hmem⟩
   icases Htk with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrun⟩
   have hj := Nat.lt_of_le_of_lt hx.2.2 haj
   imod bornTake_directory c img eqD L γd γf (WLb L γf) g γB J $$ [$Hs $Hpath] with ⟨Hpath, Hdir⟩
@@ -327,20 +302,11 @@ theorem bornSrvStore_takeAt (c : DataNU) (img : GooseLocalGS GF → w64 → Data
   iframe Hnc Hpath
   iexists D, js, isrc
   iframe Himg Hsrc
+  iexists owner
   iunfold bornTakenAt
   iexists g, u, r, γB
   iframe Hs Hv Hmem Hrun Hip Hlit Himg Hsv Hdir
   ipureintro; exact ⟨hx.1, hx.2.1, hj⟩
-
-/-- I-S, I-B. The live take at the store used by the running server. -/
-theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
-    (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
-    (ic : Cluster → Prop) (c0 : Nat) :
-    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    SrvStore.take.law (bornSrvStore c img eqD WLb L γd γf (img L)
-      (bornTaken c img eqD L γd γf (WLb L γf)) ic) c0 :=
-  bornSrvStore_takeAt c img eqD WLb L γd γf ic c0 none
 
 end take
 end Skel

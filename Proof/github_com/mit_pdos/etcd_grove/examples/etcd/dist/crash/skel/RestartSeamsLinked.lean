@@ -526,7 +526,9 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   iexists S
   isimp only [seams, seamPr, seamQs, seamDM, restartDMB]
   iunfold bornActive
-  iframe Hstop Hcat Hp Hrun Hmember Harea Hrec Hpin
+  ihave HrunEx : iprop(∃ owner : Option GName, bornRunCode (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf) γB i0 j owner) $$ [Hrun]
+  · iexists (none : Option GName); iexact Hrun
+  iframe Hstop Hcat Hp HrunEx Hmember Harea Hrec Hpin
   isplitr
   · ipureintro; exact hs
   isplitl [Hvac Hlc2 Hpend Hrecv]

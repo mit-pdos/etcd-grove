@@ -366,7 +366,7 @@ theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (γo : DBNames) (F : Ino → IProp GF) (dsn : GoString)
     (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    let T := bornTaken c img eqD L γd γf WLb old J j D;
+    let T := bornTakenAt false c img eqD L γd γf WLb old J j D none;
     img L = srvImageM c.γ →
     T ∗ (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗ □ WLb (uint.nat j) ⊢
       renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (config.backendPathOf c.dd)
@@ -612,6 +612,52 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
   iframe HV Hhalf Hq Ht Hret HA Hl' Hf
   isplitr; · ipureintro; exact ho
   iapply bornInstall_rows g γf WLb hW j (by omega) D d $$ [$Htake $Hrow $Hlb $Hw]
+
+/-- I-S, I-L. Close the ticket from the actual post of the replacement
+open. The commit handle, including the registered sync output, comes
+from the opener at its fresh backend name. The store contributes its
+matching half of the running phase through Qo. -/
+theorem bornInstall_return (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
+    (WLb : Nat → IProp GF) (g : DataGB) (hg : gnAtB g γf)
+    (j : w64) (J : Ino) (γt γc ρ gic gout : GName)
+    (A : IProp GF) [Timeless A] (P : BParams) (W Pk : BNames → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
+    let path := config.backendPathOf c.dd;
+    let K := fun (Dl Dn : Data) => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb (some (uint.nat j)) Dl Dn);
+    let Out := fun D : Data => iprop(srvRetired ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)));
+    let bm : BModeF .hasLC GF := .crash K (kbStageIC c g.γb) Out gic gout γt rfl
+      (fun _ _ => by unfold K; infer_instance);
+    let Qo := fun x : Option (Nat × Nat × Ino) × Ino =>
+      iprop(ghostVar g.γv (1 : Qp).half
+          (BornPh.running none none (uint.nat j) (γt, x.2, some (uint.nat j), γc) false (some ρ)) ∗
+        onFs (nameAtFQJ path srvRowShare x.2 J) ∗
+        □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k));
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bornMember c L γd -∗
+      ∀ (i : Ino) (γB : BNames), storage.openOutM path γB P W Pk false Qo i bm Pr Hk -∗
+      £ 2 -∗ notCrashed ={⊤}=∗ notCrashed ∗ bornActive c img eqD L γd γf WLb γB i j ∗
+        onFs (nameAtFQJ path srvRowShare i J) ∗
+        □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro path K Out bm Qo
+  simp only [bm, storage.openOutM, Qo]
+  iintro #Hs #Hm %i %γB ⟨#Hci, ⟨%oc, Hv, Hp, #Hrm⟩, -⟩ - Hnc
+  imodintro
+  iframe Hnc Hp Hrm
+  iunfold bornActive
+  iframe Hm
+  iexists (some ρ)
+  iunfold bornRunCode
+  iexists g, (uint.nat j), (γt, i, some (uint.nat j), γc)
+  iframe Hs Hv
+  isplitr
+  · ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
+  isimp only [runWriterB]
+  iexists P, (W γB), (Pk γB), (Pk γB), A, (Pr γB), (kbStageIC c g.γb), (Hk γB), gic, gout
+  isplitr
+  · ipureintro; infer_instance
+  iExactEq Hci; rfl
 
 end arms
 end Perennial.EtcdGrove.etcd_dist.Skel
