@@ -252,7 +252,9 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
         □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
           ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
           leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-          ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+          ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl) ∗
+    (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 404⌝ →
+      □ ∀ (oτ0 : Option Nat) (i : w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 (some i) -∗ Rh.γn.N.nfP i))
     iintro
     isplitr
     · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun h => absurd h hk0⟩

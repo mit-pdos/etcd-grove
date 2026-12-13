@@ -138,7 +138,9 @@ theorem raftProto_req_snap (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) :
     (⌜R.meth = go!"POST" ∧ R.path = snapPath ∧ clusterHdrOk R.hdr⌝ → snapReq Rh R γk) ∗
     ⌜raftLeaseReqOk R⌝ ∗
     (⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ →
-      ∃ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 ∗ lease.realTimeLbX oτ0)) ⊢ _
+      ∃ (oτ0 : Option Nat) (og : Option w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 og ∗ lease.realTimeLbX oτ0 ∗
+        ⌜∀ i, og = some i → R.body = EtcdPb.leaseKeepAliveReqEnc ⟨i, []⟩⌝ ∗
+        (∀ i : w64, ⌜og = some i⌝ -∗ Rh.γn.N.grantW i))) ⊢ _
   iintro ⟨-, -, Hs, -, -⟩
   iexact Hs
 
