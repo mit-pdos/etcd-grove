@@ -311,8 +311,8 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   iexists R, jd, hd, om, some (js, h), M, E
   isplitr
   · ipureintro
-    refine ⟨hf.1, fun hom => absurd (hf.2.1 hom) (by simp), fun _ => by simp, fun j D' hj => ?_⟩
-    exact hf.2.2.2 j D' (by simpa [DA.removed] using hj)
+    refine ⟨hf.1, fun hom => absurd (hf.2.1 hom) (by simp), fun _ => by simp, fun j D' hj => ?_, probeAgree_none _ _ _ _⟩
+    exact hf.2.2.2.1 j D' (by simpa [DA.removed] using hj)
   iframe HpR HpM Hl0 Hl1 Hroot
   isimp only [orow_some]
   iexists none, max nl N
@@ -350,14 +350,14 @@ directory's `db`, the view at `rest (some (js, hs, hs))`. -/
 theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
     (γd γf : GName) (WLb : Nat → IProp GF) (w0 : Robust.WalAbs) (hw0 : noRecord w0) (R : Roots) (q : Qp) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none) ∗ walBootPin γf w0 ∗
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ walBootPin γf w0 ∗
         Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ⊢ |==>
       ∃ (js : Ino) (hs : NamesH), ⌜(hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)) ∧
           callKey R (config.snapDirOf c.dd) = callKey R c.dd⌝ ∗
         osPathS (L := Robust.atCtxD L) R (config.snapDirOf c.dd) DFrac.discard js ∗
         osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ∗
-        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs))) := by
+        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #HB0, #HpR, Hq⟩
   iunfold dataRepB at Hrep
@@ -371,7 +371,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   icases restCB_lend c eqD (n < 3) n hn0 (rmLiveB γf WLb) L g.γR g.γM d R q $$ [Hc HpR Hq]
     with ⟨%js, %hs, %hf, #HpJ, Hc1, Hq, Hc⟩
   · iframe Hc HpR Hq
-  imod ghostVar_update_halves (BornPh.rest (some (js, hs, hs))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.rest (some (js, hs, hs)) none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iexists js, hs
   iframe HpJ Hc1 Hq Hv
@@ -381,7 +381,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.rest (some (js, hs, hs)))
+  iexists (BornPh.rest (some (js, hs, hs)) none)
   iframe Hv'
   isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
   isimp only [dataBodyB]
@@ -395,11 +395,11 @@ the claim is at `h`; it comes back at any `h'` keeping the window's law, the vie
 theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
     (γd γf : GName) (WLb : Nat → IProp GF) (js : Ino) (hs0 h : NamesH) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h))) ⊢
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) ⊢
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗
         ∀ h' : NamesH, ⌜rmWinH js hs0 h → rmWinH js hs0 h'⌝ -∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h' ==∗
-          dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h'))) := by
+          dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h')) none) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
@@ -412,7 +412,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hh
   iintro %h' %hh Hh'
   ihave Hc := Hk $$ %h' %hh Hh'
-  imod ghostVar_update_halves (BornPh.rest (some (js, hs0, h'))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.rest (some (js, hs0, h')) none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iframe Hv
   iunfold dataRepB
@@ -420,7 +420,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.rest (some (js, hs0, h')))
+  iexists (BornPh.rest (some (js, hs0, h')) none)
   iframe Hv'
   isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
   isimp only [dataBodyB]
@@ -433,9 +433,9 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
     (γd γf : GName) (WLb : Nat → IProp GF) (js : Ino) (hs0 h : NamesH) (N : Nat)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h))) ∗
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) ∗
         osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ commitLbOr L N ⊢ |==>
-      (ghostVar g.γv (1 : Qp).half (BornPh.rest none) ∗
+      (ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
         ∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ (dataAbsU γd (1 : Qp).half d.removed -∗ dataRepB c eqD L g γd γf WLb)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, Hh, #HN⟩
@@ -443,7 +443,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   icases Hrep with ⟨%d, Hd, -, -, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  imod ghostVar_update_halves (BornPh.rest none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.rest none none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hw⟩
   ihave Hc := restCB_close c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN]
@@ -471,7 +471,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   isplitl [Hrow]; · iapply (recRowB_snaps g.γrc γf WLb (d := d) (d' := d.removed) rfl) $$ Hrow
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.rest none)
+  iexists (BornPh.rest none none)
   iframe Hv'
   isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
   isimp only [dataBodyB]
@@ -487,16 +487,16 @@ theorem bornRmAU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js : Ino) (hs0 h : NamesH) (i : Ino) :
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h))) -∗
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) -∗
       osAUnc (L := Robust.atCtxD L) (osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h)
         (rmFileOutN js (.only [go!"db"]) go!"db" i h (DFrac.own (1 : Qp).half))
-        (fun o => iprop(ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, rmOutHoU js i h o))))) := by
+        (fun o => iprop(ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, rmOutHoU js i h o)) none))) := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hs Hv
   iunfold dataStoreB at Hs
   icases Hs with ⟨#Hinv, -, -⟩
-  iapply osAUnc_coiter _ _ _ (iprop(ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h))))) osAuMask $$ [] [Hv]
+  iapply osAUnc_coiter _ _ _ (iprop(ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none))) osAuMask $$ [] [Hv]
   rotate_left
   · iexact Hv
   iintro !> Hv
@@ -542,11 +542,11 @@ theorem bornFinal (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ notCrashed (GF := GF) -∗ dataStoreB c img eqD L g γd γf WLb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h))) -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) -∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h -∗ commitLbOr L N -∗
       osAUncX (L := Robust.atCtxD L) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q M -∗
-      |={⊤}=> notCrashed ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none) ∗ ∃ d, Q d () := by
+      |={⊤}=> notCrashed ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ ∃ d, Q d () := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro Hnc #Hs Hv Hh #HN Hau
@@ -607,12 +607,12 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         dataStoreB c img eqD L g γd γf WLb ∗ □ walBootPin γf w0 ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.rest none) ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
         (∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q) ∗
         osAUncX (L := Robust.atCtxD L) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
           (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q M }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
-    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none) ∗
+    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
         (∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q) ∗
         ∃ d, Q d () }} := by
   letI : GooseLocalGS GF := Robust.atCtxD L

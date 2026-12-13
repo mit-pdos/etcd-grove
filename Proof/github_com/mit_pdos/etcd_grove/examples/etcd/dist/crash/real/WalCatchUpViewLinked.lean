@@ -67,22 +67,18 @@ theorem raftView_holds (C : CatchUpWI GF) (cl : Cluster) (id : w64) :
     exact Iris.Std.LawfulSet.mem_diff.2 ⟨hE p hp, fun hw => hd p ⟨srvClusterN_sub p hp, hw⟩⟩
   iunfold storeInvR at Hinv
   imod inv_acc hW $$ Hinv with ⟨Hi, Hclose⟩
-  imod lc_fupd_elim_later $$ Hlc Hi with (Hcore | Hlent | ⟨#Hcr, -⟩)
+  imod lc_fupd_elim_later $$ Hlc Hi with (Hcore | ⟨#Hcr, -⟩)
   rotate_left
-  · iunfold storeLentR at Hlent
-    icases Hlent with ⟨%h, %m, -, -, -, -, Ha⟩
-    iexfalso
-    iapply allocPendR_allocatedR γw _ $$ Hp Ha
   · iexfalso
     iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeCoreR at Hcore
-  icases Hcore with ⟨%w', %p, %Hs', %S', Hbody, Hraft⟩
+  icases Hcore with ⟨%p, %Hs', %S', %γsh, %mid, %mcid, %Hcur, %m, Hbody, #Hown, Hraft⟩
   iunfold storeCoreTR at Hbody
-  icases Hbody with ⟨Habs, Hrep, #Hsr, Hct, Hpin, #Hcert⟩
+  icases Hbody with ⟨Hrep, #Hsr, #Hgs, Hct, Hpin⟩
   icases histSR_agree γw _ _ _ _ $$ Hhist Hsr with %he
   obtain ⟨rfl, rfl⟩ := he
   iunfold storeRaftR at Hraft
-  icases Hraft with (⟨Hrs, Hpend⟩ | Ha)
+  icases Hraft with (⟨Hrs, Hpend⟩ | ⟨-, Ha, -⟩)
   rotate_left
   ·
     iexfalso
@@ -106,14 +102,15 @@ theorem raftView_holds (C : CatchUpWI GF) (cl : Cluster) (id : w64) :
       iintro %heq'
       exact absurd heq' heq
   imod Hview with ⟨Hrs, Hlog⟩
-  imod Hclose $$ [Habs Hrep Hct Hpin Hrs Hpend] with -
+  imod Hclose $$ [Hrep Hct Hpin Hrs Hpend] with -
   · inext
     ileft
     iunfold storeCoreR
-    iexists w', p, Hs, S
+    iexists p, Hs, S, γsh, mid, mcid, Hcur, m
+    iframe Hown
     isplitr [Hrs Hpend]
     · iunfold storeCoreTR
-      iframe Habs Hrep Hsr Hct Hpin Hcert
+      iframe Hrep Hsr Hgs Hct Hpin
     · iunfold storeRaftR
       ileft
       iframe

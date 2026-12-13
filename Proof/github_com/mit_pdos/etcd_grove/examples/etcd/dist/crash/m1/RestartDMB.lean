@@ -63,7 +63,7 @@ def bornRunCode (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ (g : DataGB) (x : GName × Ino × Option Nat),
     ⌜gnAtB g γf ∧ x.2.1 = i⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.run none) ∗ Robust.dataPinK g.γK x)
+    ghostVar g.γv (1 : Qp).half BornPh.run ∗ Robust.dataPinK g.γK x)
 
 /-- (I-B, I-S, I-L) **The born store's restart mode** at the generation `L` (see the module docstring). -/
 def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)

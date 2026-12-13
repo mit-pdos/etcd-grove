@@ -33,15 +33,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 current apply metadata, independently of the retained replay terms. -/
 abbrev EtcdServer.createMergedSnapshotMessage.specCaughtUp : Prop :=
   ∀ (s ml : Loc) (st : MsgSt) (snapt snapi ci : w64) (terms : GoSlice) (boot cs lg : Loc) (kv be : GoInterface) (dq : DFrac)
-    (RC RC' RS RS' : IProp GF) (Qd : backend.Data → IProp GF) (γs : ServerRaftNames),
+    (RC RC' RS RS' : IProp GF) (Qd : backend.Data → IProp GF) (γs : ServerRaftNames) (V : GSet w64),
   uint.Z ci ≤ uint.Z snapi → GMap.size γs.raft.cfg ≤ 2 ^ 20 → st.ents = [] ∧ st.ctx = [] ∧ st.resps = [] →
+  -- (C2, member-start lead 17) `confState` the applied members' `V` (among the voters; until then the voters')
+  V ⊆ γs.raft.cfg →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗
       srvKVAddr s ↦□ kv ∗ srvKVCommitOk kv RC RC' ∗ RC ∗
       srvBeAddr s ↦{dq} be ∗ srvBeSnapOk be RS RS' (fun D =>
         iprop(Qd D ∗ ⌜∃ term : w64, metaIs D (ci, term)⌝)) ∗ (RC' -∗ RS) ∗
       msgOwn ml (DFrac.own 1) st ∗ pbMsg go_etcd_io.raft.v3.raftpb.Message ml [] ∗
-      epCsVoters γs cs ∗ threadTok }}
+      epCsIs cs (Membership.simple V) ∗ threadTok }}
     (App (App (App (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!!
       go!"createMergedSnapshotMessage")) (Val #ml)) (Val #snapt)) (Val #snapi)) (Val #cs)) (Val #terms)) (Val #boot))
   {{ (mg : Loc), RET #mg; srvLgReader s ∗ RS' ∗ srvBeAddr s ↦{dq} be ∗ threadTok ∗
@@ -110,8 +112,10 @@ def replayImageMetadata (γs : ServerRaftNames) (D : backend.Data) (boot : Loc)
 restart window and the apply cursor once replay has caught up. -/
 abbrev EtcdServer.createMergedSnapshotMessage.spec : Prop :=
   ∀ (s ml : Loc) (st : MsgSt) (snapt snapi ci backendTerm : w64) (terms : GoSlice) (boot cs lg : Loc) (kv be : GoInterface) (dq : DFrac)
-    (RC RC' RS RS' : IProp GF) (Qd : backend.Data → IProp GF) (γs : ServerRaftNames),
+    (RC RC' RS RS' : IProp GF) (Qd : backend.Data → IProp GF) (γs : ServerRaftNames) (V : GSet w64),
   GMap.size γs.raft.cfg ≤ 2 ^ 20 → st.ents = [] ∧ st.ctx = [] ∧ st.resps = [] →
+  -- (C2, member-start lead 17) `confState` the applied members' `V` (among the voters; until then the voters')
+  V ⊆ γs.raft.cfg →
   let ahead := uint.Z snapi < uint.Z ci
   let labelIndex := if ahead then ci else snapi
   let labelTerm := if ahead then backendTerm else snapt
@@ -122,14 +126,16 @@ abbrev EtcdServer.createMergedSnapshotMessage.spec : Prop :=
         iprop(Qd D ∗ ∃ stored : w64, ⌜metaIs D (ci, stored)⌝ ∗
           (⌜ahead⌝ -∗ replayImageMetadata γs D boot terms ci stored backendTerm))) ∗ (RC' -∗ RS) ∗
       msgOwn ml (DFrac.own 1) st ∗ pbMsg go_etcd_io.raft.v3.raftpb.Message ml [] ∗
-      epCsVoters γs cs ∗ threadTok }}
+      epCsIs cs (Membership.simple V) ∗ threadTok }}
     (App (App (App (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!!
       go!"createMergedSnapshotMessage")) (Val #ml)) (Val #snapt)) (Val #snapi)) (Val #cs)) (Val #terms)) (Val #boot))
   {{ (mg : Loc), RET #mg; srvLgReader s ∗ RS' ∗ srvBeAddr s ↦{dq} be ∗ threadTok ∗
       ∃ (rc : GoInterface) (D : backend.Data) (c : ConfStateM),
         mergedMsg mg ml rc ∗ msgOwn ml DFrac.discard (mergedSt st c labelIndex labelTerm) ∗
         msgSzC False ml (mergedSt st c labelIndex labelTerm) ∗
-        (⌜¬ahead⌝ -∗ csOpt cs DFrac.discard c) ∗ ⌜confStateIs c (Membership.simple γs.raft.cfg)⌝ ∗
+        -- the backend image's members (the voters) ahead of the apply cursor, else `confState`'s
+        (⌜¬ahead⌝ -∗ csOpt cs DFrac.discard c) ∗
+        ⌜confStateIs c (Membership.simple (if ahead then γs.raft.cfg else V))⌝ ∗
         ⌜(c.Voters' ++ c.Learners' ++ c.VotersOutgoing' ++ c.LearnersNext').length ≤ 2 ^ 20⌝ ∗
         (∃ T : Nat, ⧖ T ∗
           backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)) ∗

@@ -327,16 +327,30 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- (I-F; Data/K1 lead 19) The fraction of a spine level's claim the level holds: whole, or half while code probes it. -/
+@[reducible] def lvlDq : Bool → DFrac
+  | true => DFrac.own (1 : Qp).half
+  | false => DFrac.own 1
+
+/-- (I-F; Data/K1 lead 19) The probe leftover a spine level holds: its own, or none while code probes it. -/
+@[reducible] def lvlTouch (L : GooseLocalGS GF) (h : NamesH) : Bool → IProp GF
+  | true => iprop(emp)
+  | false => touchLeft (hG := ⟨G, Robust.atCtxD L⟩) h
+
 /-- (I-F; coordinator 2026-12-12, option (ii)) **One level of the data directory's spine at rest**: the directory `j`
 with its whole claim `h` but the child's name when the child `o` exists (the durable link to it, `osSpineDur j [child]`,
 holds that name), settled but for its probe name (`probeSettled`, Data/K1 lead 17), its probe leftover, only `.touch` and `child` ever named in it, and the child absent when
 `o = none`. The spine's depth is the value `o` (the child's directory and claim, or none): a level exists exactly when
-the level above names it. -/
-def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH)) : IProp GF :=
+the level above names it. (Data/K1 lead 19, ledger "the born store's probe window") While code probes the level
+(`w`), the level holds half its claim at the claim `h` now and no probe leftover: code holds the other half and the
+leftover (`tmpEnt`), and each probe step keeps the pure facts (`touchOk`, `probeSettled_step`). -/
+def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH))
+    (w : Bool := false) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜probeSettled j h ∧ (∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) ∧
       (o = none → h.cur !! child = none)⌝ ∗
-    osNames (L := Robust.atCtxD L) j (.except (o.toList.map fun _ => child)) (DFrac.own 1) h ∗ touchLeft h ∗
+    osNames (L := Robust.atCtxD L) j (.except (o.toList.map fun _ => child)) (lvlDq w) h ∗
+    lvlTouch L h w ∗
     orow o (fun x => osSpineDur j [child] x.1) iprop(emp))
 
 /-- (I-F; Data/K1 step 4) **A claim's names settled below the commit bound `n`**: a crash keeping every entry below
@@ -394,18 +408,55 @@ def dbRowW (c : DataNU) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalG
     IProp GF :=
   dbRowP c (noRecord w) L hs d
 
+/-- (I-F; Data/K1 lead 19) **The data root's call permission before a snapshot directory exists**: whole, or (`some q`,
+while code probes a level with the fraction `q` lent) the rest of it. (Data/K1 lead 20) The rest is nothing when the
+whole is lent (`q = 1`: `TouchDirAll`'s `mkdir` of a missing member directory takes the whole permission). -/
+@[reducible] def rootPermW (L : GooseLocalGS GF) (R : Roots) (dd : GoString) : Option Qp → IProp GF
+  | none => osCallPerm (L := Robust.atCtxD L) (callKey R dd) 1
+  | some q => iprop(⌜q = 1⌝ ∨ ∃ qs : Qp, ⌜qs + q = 1⌝ ∗ osCallPerm (L := Robust.atCtxD L) (callKey R dd) qs)
+
 /-- (I-F) **The data root's rights at rest at the snapshot directory `os`**: `dataRootU`'s, the root's whole call
 permission before the snapshot directory exists, its durable spine after. -/
-def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino × NamesH)) : IProp GF :=
+def dataRootW (c : DataNU) (L : GooseLocalGS GF) (R : Roots) (os : Option (Ino × NamesH)) (q : Option Qp := none) :
+    IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(osInv (L := Robust.atCtxD L) ∗ osAboveInv (L := Robust.atCtxD L) ∗ osSharedInv (L := Robust.atCtxD L) R ∗
     ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
-      orow os (fun s => osSpineDur jd [go!"member", go!"snap"] s.1)
-        (osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1))
+      orow os (fun s => osSpineDur jd [go!"member", go!"snap"] s.1) (rootPermW L R c.dd q))
 
 /-- (I-F; Data/K1 step 4, lead 8) **No removal window**: the window guard of the directory at rest (`RestDBw`) -- the
 claim on `db` whole (`u = none`) at every snapshot directory. -/
 def noWin (s : Ino × NamesH) (u : Option NamesH) : Prop := u = none
+
+/-- (I-F; Data/K1 lead 19) **A probe window's value**: the level probed (`false`: the data directory, `true`: the member
+directory), its claim now, the call-permission fraction lent, the level's directory, and whether its child exists. -/
+abbrev ProbeW : Type := Bool × NamesH × Qp × Ino × Bool
+
+/-- (I-F; Data/K1 lead 19) **Whether code probes the level `m`** (`false`: the data directory, `true`: the member
+directory) at the probe window `P` (`none`, or `some (m, h, q)`: the level `m`, its claim `h` now, the call-permission
+fraction `q` lent). -/
+@[reducible] def probeAt (P : Option ProbeW) (m : Bool) : Bool :=
+  match P with
+  | some x => x.1 == m
+  | none => false
+
+/-- (I-F; Data/K1 lead 19) **The probe window agrees with the spine**: the probed level (`x.1`) is the directory
+`x.2.2.2.1` with the claim `x.2.1`, its child present exactly when `x.2.2.2.2` (so code knows the level's names), and a
+probed member directory exists. -/
+def probeAgree (P : Option ProbeW) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) : Prop :=
+  ∀ x, P = some x → (x.1 = false → hd = x.2.1 ∧ jd = x.2.2.2.1 ∧ om.isSome = x.2.2.2.2) ∧
+    (x.1 = true → om = some (x.2.2.2.1, x.2.1) ∧ os.isSome = x.2.2.2.2)
+
+/-- (I-F; Data/K1 lead 19) The call-permission fraction the probe window `P` lent. -/
+@[reducible] def probeQ (P : Option ProbeW) : Option Qp :=
+  match P with
+  | some x => some x.2.2.1
+  | none => none
+
+@[simp] theorem probeAt_none (m : Bool) : probeAt none m = false := rfl
+
+theorem probeAgree_none (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) : probeAgree none jd hd om os :=
+  fun _ h => by cases h
 
 /-- (I-F, I-B, I-S; see the module docstring; ledger a2f99606a30 as corrected by e3d5bc7d338, 42423a0f48c) **The data
 directory in generation `L`, at the image row's boot-window guard `o`, the removal window's guard `W` (on the snapshot
@@ -419,23 +470,24 @@ removal leaves its unlink logged and committed) and, while `removeBackendDurably
 received image (I-F: every backend and image lives in `member/snap`). -/
 def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF)
-    (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+    (L : GooseLocalGS GF) (d : DA) (P : Option ProbeW := none) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
     (∃ (R : Roots) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) (M : GMap w64 backend.Data)
         (E : GMap w64 Unit),
       ⌜(c.dd, jd) ∈ R ∧ (om = none → os = none) ∧ ((d.db ≠ none ∨ d.snaps ≠ ∅) → os ≠ none) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
-          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
-      lvlRow L jd hd go!"member" om ∗
-      orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
+          ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
+        probeAgree P jd hd om os⌝ ∗
+      lvlRow L jd hd go!"member" om (probeAt P false) ∗
+      orow om (fun m => lvlRow L m.1 m.2 go!"snap" os (probeAt P true)) iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           Robust.dataSnapCall L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
-      dataRootW c L R os) ∗
+      dataRootW c L R os (probeQ P)) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
 /-- (I-F, I-B, I-S; ledger a2f99606a30 as corrected by e3d5bc7d338) **The data directory at rest in generation `L`,

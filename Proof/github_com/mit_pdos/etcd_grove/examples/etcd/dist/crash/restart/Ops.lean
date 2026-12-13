@@ -81,8 +81,8 @@ representation `WalU`):
   in the keep until `RestartNode`'s handover takes it, coordinator 2026-12-11 on C12);
 * `readR γw w hp esl mp`: the **read-back** at `w` (`ReadAll`'s hard state at `hp`, entries in `esl`, the metadata
   record at `mp`): what `bootstrapWALFromSnapshot` stores in the `bootstrappedWAL` record (`bootstrap.go:696-705`);
-* `WOh γw w`: the open WAL **handed off** to `serverstorage.NewStorage` (`bootstrap.go` `bootstrapStorage`, `:231`; the
-  raft node's storage, `newRaftNode`), what `codeR_restart.law` takes. -/
+* `WOh γw w h σ Hs i`: the open WAL **handed off** to `serverstorage.NewStorage` (`bootstrap.go` `bootstrapStorage`, `:231`; the
+  raft node's storage, `newRaftNode`), at the handle, read, history and applied index returned by catch-up. -/
 structure RestartWI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
   sdAt : GName → GName → GName → IProp GF
   sdAt_persistent : ∀ γw γd γf, Persistent (sdAt γw γd γf)
@@ -90,7 +90,7 @@ structure RestartWI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   recR_persistent : ∀ γw p i t, Persistent (recR γw p i t)
   WO : GName → Loc → w64 × w64 → IProp GF
   readR : GName → Loc → Loc → GoSlice → Loc → IProp GF
-  WOh : GName → Loc → IProp GF
+  WOh : GName → Loc → WalH GF → StorContents → WalHist → w64 → IProp GF
   /-- (I-W; G1's amendment, ledger `d78495886e`/`3e233edf7e`) **the WAL's valid snapshot pairs are exactly `l`**, the
   `ValidSnapshotEntries` slice's records' `(GetIndex, GetTerm)` in slice order (raftcrash: pure in content, `l =
   walValidSnaps B.Hs 0` at the realization's fixed history). -/
@@ -251,12 +251,6 @@ abbrev walR.close.spec (W : RestartWI GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ W.WO γw w p }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; True }}
-
-/-- **The open WAL's hand-off** (I-W, I-R; `bootstrapStorage`, `bootstrap.go:231-240`, then `newRaftNode`'s storage):
-the walk's open WAL becomes the form `codeR_restart.law` takes. A ghost step (no Go call: the record's field moves);
-raftcrash's text may refine it. -/
-abbrev walR.handover.law (W : RestartWI GF) : Prop :=
-  ∀ (γw : GName) (w : Loc) (p : w64 × w64), ⊢ W.WO γw w p -∗ W.WOh γw w
 
 /-- **C12, `bwal.catchUpWithBackend(cfg, be)` at a restart** (I-CU, I-W, I-R; walcu's provisional text, 2026-12-11,
 via the coordinator; walcu `6943b2ee1c` proves its pieces; `bootstrap.go:782-839`): on the open WAL `WO γw v.w' w S`
@@ -519,7 +513,7 @@ abbrev walR.rows.law (W : RestartWI GF) (WOc : GName → bootstrappedWAL → Rob
         -- (ledger `cd060c2ad5`, I-W) the read's hard state commits the boot log (`Bootstrap` commits it; the first
         -- `Ready` saves `Commit = bootLen` with the boot entries in one `Save`)
         cl.bootLen ≤ σ.commit⌝ ∗
-      W.WOh γw v.w'
+      W.WOh γw v.w' h σ Hs i
 
 /-! C12's handle laws (`CatchUpWI`, walcu's text of 2026-12-12; ledger `b366ee4bed`): the open WAL `WOc` split into
 the handle `WOw` and the record's rows at the WAL's last read, and the seven calls `catchUpWithBackend` makes on it. -/
@@ -718,9 +712,16 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (T : RestartText GF) (DM 
   wDirW : walR.dirW.spec R cfg
   wOpen : walR.open.spec R W cfg
   wClose : walR.close.spec W
-  wHandover : walR.handover.law W
   wToC : walR.toC.law R W WOc γ.cl cfg id
   wRows : walR.rows.law W WOc CU cfg id γ.cl
+  dTouch : dataR.touchDir.spec R cfg
+  dSnap : dataR.bootstrapSnapshot.spec R cfg
+  dProbe : dataR.memberWritable.spec DM cfg
+  /-- I-S. D61 establishes the live snapshot directory handle when the store begins running. -/
+  dSnapDir : ∀ (γd γf : GName) (i : Fs.Ino) (D : backend.Data),
+    DM.Qd γd γf i D ⊢ DM.Qd γd γf i D ∗
+      ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
+        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
   dBoot : dataR.bootstrapBackend.spec R W DM cfg γ
   catchUp : T.catchUp hG.goose_localGS cfg
   codeRRestart : T.codeRRestart hG.goose_localGS
