@@ -279,10 +279,11 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
   | ropen js0 γo0 γc0 odb =>
     icases dataBodyB_ropen_stage1 c eqD L γf g WLb n d js0 γo0 γc0 odb $$ Hb with ⟨Hb, %hnot1⟩
+    ihave #HpwT := floorPw_true (GF := GF) γf WLb
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
-      $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw') (pw := True)
+      $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic HpwT
       with (⟨%Dl, %Dn, %D', %C', #HC', %hok, #Hpre, -, HR⟩ | ⟨-, HR⟩)
     rotate_left
     · imodintro
@@ -332,10 +333,12 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
   | running x p u r logged =>
     icases dataBodyB_running_ne1 c eqD L γf g WLb n d x p u r logged $$ Hb with ⟨Hb, %hne1⟩
     isimp only [BornPh.inst] at Htr
+    ihave #HpwT := floorPw_true (GF := GF) γf WLb
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged hren
-      $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged hren True
+        (fun _ _ _ => trivial)
+      $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic HpwT
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
       ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
@@ -448,10 +451,11 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     ipureintro
     exact ⟨List.prefix_refl C, armU_of_MOk_dataCrashCU (GF := GF) c.γ.cl md hM hcu⟩
   | ropen =>
+    ihave #HpwT := floorPw_true (GF := GF) γf WLb
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb (.made md [] 0) (.made md [] 0) hcG d R C A []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
-      $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw') (pw := True)
+      $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic HpwT
       with (⟨%Dl, %Dn, %D', %C', #HC', %hok, -, -, HR⟩ | ⟨-, HR⟩)
     rotate_left
     · imodintro
@@ -477,10 +481,11 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     rw [rmLawW_unprov]
     iexact HR
   | ren j =>
+    ihave #HpwT := floorPw_true (GF := GF) γf WLb
     imod bornRen_crash Q L L' V' c img eqD γf g WLb (.made md [] 0) (.made md [] 0) hcG d j R C A []
         (fun j' => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j')
-        hfs hdf hM (fun _ => .rfl) (gnAtB_rcAtF hgn)
-      $$ Himg Hdet Hwlw Hh Hb Hrow HA2 Hin Hic
+        hfs hdf hM (fun _ => .rfl) (gnAtB_rcAtF hgn) True (fun _ _ => trivial)
+      $$ Himg Hdet Hwlw Hh Hb Hrow HA2 Hin Hic HpwT
       with ⟨%d', %hok, -, HR⟩
     ihave HR := restDB_w c img eqD (.made md [] 0) L' _ $$ HR
     iunfold RestDBw at HR
@@ -515,10 +520,12 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
       isimp only [dataBodyB] at Hb
       icases Hb with ⟨%hpr, -⟩
       exact absurd (runRenOk_none_of_zero hpr.2.1 hpr.2.2.1 hren0) hren
+    ihave #HpwT := floorPw_true (GF := GF) γf WLb
     imod bornRun_crash Q L L' V' c img eqD γf g WLb (.made md [] 0) (.made md [] 0) hcG d R C A []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged hren
-      $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged hren True
+        (fun _ _ _ => trivial)
+      $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic HpwT
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
       ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw

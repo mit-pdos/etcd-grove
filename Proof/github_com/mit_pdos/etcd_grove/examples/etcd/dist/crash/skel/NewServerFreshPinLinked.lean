@@ -70,7 +70,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   isplitr
   · ipureintro
     refine ⟨inferInstance, fun L' Q V' hQ => ?_⟩
-    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
+    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf)
       hQ (hSD γf) (hImg L') (hDet L')
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl
