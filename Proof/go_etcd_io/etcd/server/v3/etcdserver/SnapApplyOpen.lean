@@ -307,7 +307,7 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
     (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
       ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
@@ -351,7 +351,8 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
   ispecialize HIr $$ %γB
   ispecialize HQ $$ %γB
   have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ metaRaftTermOf D = (futPhys π0 γB).rk0 ∧
-      (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn := ⟨hP, hm, hr, rfl, rfl⟩
+      (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn ∧ (futPhys π0 γB).hkc = γB.hkc :=
+    ⟨hP, hm, hr, rfl, rfl, rfl⟩
   icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
   ispecialize HmB $$ %(Ir γB) %(Q γB)
   ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) (Q γB) (m := π0.m0) $$ [Hk HIr HQ HL Hck1]
@@ -380,9 +381,9 @@ and payment rights (`OpenBackend`'s `openPre` wand arguments), with the protocol
 `bootOk`'s `#Hmeta` is this step's output at `bootstrap`'s open (names-only, so `bootOk` states it). -/
 theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
     (D : backend.Data) (hP : ciKeys P) (hm : metaIs D γA.m0) (hr : metaRaftTermOf D = γA.rk0)
-    (hwb : γA.ph.bwb = γB.wb) (hopn : γA.ph.bopn = γB.opn) :
+    (hwb : γA.ph.bwb = γB.wb) (hopn : γA.ph.bopn = γB.opn) (hhkc : γA.ph.hkc = γB.hkc) :
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
       ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
@@ -403,7 +404,7 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) := by
   iintro #HmS #Hpr Hpend Hmt #Hreg HL Hck Hk Hfr
   have hc : ciKeys P ∧ metaIs D γA.ph.m0 ∧ metaRaftTermOf D = γA.ph.rk0 ∧ γA.ph.bwb = γB.wb ∧
-      γA.ph.bopn = γB.opn := ⟨hP, hm, hr, hwb, hopn⟩
+      γA.ph.bopn = γB.opn ∧ γA.ph.hkc = γB.hkc := ⟨hP, hm, hr, hwb, hopn, hhkc⟩
   icases HmS $$ %γA.ph %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
   ispecialize HmB $$ %(iprop(True) : IProp GF) %(fun _ => (iprop(True) : IProp GF))
   iframe Hfr HmB
