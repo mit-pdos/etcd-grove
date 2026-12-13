@@ -94,7 +94,7 @@ local macro "bu_free0" hb:term:max hf:term:max : tactic => `(tactic| (
       ileft
       iexists st.clrCw, db
       isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu]
-      · iapply (show batchPhys (GF := GF) γ b t db st ⊢ batchPhys γ b t db st.clrCw from .rfl)
+      · iapply (show batchPhys (GF := GF) γ P b t db st ⊢ batchPhys γ P b t db st.clrCw from .rfl)
         unfold batchPhys
         iexists hk
         iframe
@@ -293,7 +293,13 @@ private theorem unlock_coreC
       icombine Ha Htok gives %Hle
       imod ownTokAuth_sub 1 γ.wb n $$ Ha Htok with Ha
       imod mono_nat_own_update (w + 1) (by omega) $$ Hmo with ⟨Hmo, #Hlb1⟩
-      icases rtRes_wb_open γ P rt st.C st.R $$ [$Hrr $Hrvs] with ⟨HRB, %HRok, Hwb, Hrvs⟩
+      -- (I-B; D67 step 1c) the batch lock's physical half joined in for the write-back
+      icases Hmu with ⟨Hmu, #Hbdb, HrB⟩
+      unfold rtBL rtHeldBL
+      icases HrB with ⟨%rtxB, %rtB, %tmB, #HrtB, HphB, #HtmB, HslB⟩
+      icombine Hrt HrtB gives %HeqB
+      subst HeqB
+      icases rtRes_wb_open γ P rt st.C st.R rtxB $$ [$Hrr $HphB $Hrvs] with ⟨HRB, %HRok, Hwb, Hrvs⟩
       ihave %hbb := bufRc_bufBound st $$ Hbr
       wp_apply (hWB (wbOf t) st.W (rbufOf (backend.baseOf rt)) st.R Hwf.1 Hwf.2.1 (fun i => hbb i)) $$ [$HW $HRB]
         as ⟨HW, HRB⟩
@@ -315,7 +321,14 @@ private theorem unlock_coreC
         (unlockOk_wb Hbg.2.2.2.2.2.2.2.2.2.2.1) $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_wb_close_same γ P rt st.W st.C st.R (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) Hwf.2.2.1 hver hsame
         hsafe (rbClean_writeback Hnw)) $$ [$Hci $Hwb $HRB $Hrvs $Hfkr $Hupd]
-        with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩⟩
+        with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, HB⟩
+      ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
+          rtBL γ P b (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
+      · unfold rtBL rtHeldBL
+        icases HB with ⟨%x, HB⟩
+        iframe Hmu Hbdb
+        iexists x, rt, tmB
+        iframe; iframe #
       ihave Hv : batchViewQ γ P (wbSt P st) $$ [Hv]
       · unfold batchViewQ; rw [wbSt_C, wbSt_R, hsame]
         icases Hv with ⟨%L, Hq, %Hd⟩
@@ -376,7 +389,13 @@ private theorem unlock_coreC
       icombine Ha Htok gives %Hle
       imod ownTokAuth_sub 1 γ.wb n $$ Ha Htok with Ha
       imod mono_nat_own_update (w + 1) (by omega) $$ Hmo with ⟨Hmo, #Hlb1⟩
-      icases rtRes_wb_open γ P rt st.C st.R $$ [$Hrr $Hrvs] with ⟨HRB, %HRok, Hwb, Hrvs⟩
+      -- (I-B; D67 step 1c) the batch lock's physical half joined in for the write-back
+      icases Hmu with ⟨Hmu, #Hbdb, HrB⟩
+      unfold rtBL rtHeldBL
+      icases HrB with ⟨%rtxB, %rtB, %tmB, #HrtB, HphB, #HtmB, HslB⟩
+      icombine Hrt HrtB gives %HeqB
+      subst HeqB
+      icases rtRes_wb_open γ P rt st.C st.R rtxB $$ [$Hrr $HphB $Hrvs] with ⟨HRB, %HRok, Hwb, Hrvs⟩
       ihave %hbb := bufRc_bufBound st $$ Hbr
       wp_apply (hWB (wbOf t) st.W (rbufOf (backend.baseOf rt)) st.R Hwf.1 Hwf.2.1 (fun i => hbb i)) $$ [$HW $HRB]
         as ⟨HW, HRB⟩
@@ -402,8 +421,15 @@ private theorem unlock_coreC
           (unlockOk_wb Hbg.2.2.2.2.2.2.2.2.2.2.1) $$ [$Hhkd $HRr $Hacc]
         imod (rtRes_wb_close γ P rt st.W st.C st.R vd L0 (relog P vd st) true
           (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) Hwf.2.2.1 hver hsafe)
-          $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, -⟩
+          $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, -, HB⟩
         · simp only [↓reduceIte]; itrivial
+        ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
+            rtBL γ P b (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
+        · unfold rtBL rtHeldBL
+          icases HB with ⟨%x, HB⟩
+          iframe Hmu Hbdb
+          iexists x, rt, tmB
+          iframe; iframe #
         ihave Hhkd := trkSide_congr γ P (wbSt P st) ({ wbSt P st with win := true }) rfl rfl rfl
           (fun _ _ => rfl) rfl true (fun h => h) $$ Hhkd
         ihave Hv : batchViewQ0 γ P ({ wbSt P st with win := true }) $$ [Hv]
@@ -450,8 +476,15 @@ private theorem unlock_coreC
           (unlockOk_wb Hbg.2.2.2.2.2.2.2.2.2.2.1) $$ [$Hhkd $HRr $Hacc]
         imod (rtRes_wb_close γ P rt st.W st.C st.R vd L0 (relog P vd st) false
           (iprop(trkSide γ P (wbSt P st) true ∗ Rr)) Hwf.2.2.1 hver hsafe)
-          $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbvw⟩
+          $$ [$Hci $Hwb $HRB $Hrvs $Hv $Hbv $Hfkr $Hupd] with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbvw, HB⟩
         · simp only [Bool.false_eq_true, ↓reduceIte]; rw [hvf]; iexact Hrel
+        ihave Hmu : iprop(sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗ bDB γ db ∗
+            rtBL γ P b (st.C, writebackR st.W st.R)) $$ [Hmu HB HslB]
+        · unfold rtBL rtHeldBL
+          icases HB with ⟨%x, HB⟩
+          iframe Hmu Hbdb
+          iexists x, rt, tmB
+          iframe; iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         ihave Hv : batchViewQ γ P (wbSt P st) $$ [Hv]
         · unfold batchViewQ; rw [wbSt_C, wbSt_R]; iexists _; iframe Hv; ipureintro

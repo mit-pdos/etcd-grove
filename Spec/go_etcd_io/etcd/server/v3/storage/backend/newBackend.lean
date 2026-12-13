@@ -63,8 +63,8 @@ abbrev backend.newBackend.spec : Prop :=
       hooksOk P W Pk cfg.Hooks' ∗
       -- (sweep repairs 1, B4) `ETCD_VERIFY` off (the new backend's `isBackend` carries it)
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
-        kbIcM P W Pk (md.at i0) γ) ∗
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+        kbIcM P W Pk (md.at i0) γ ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
       threadTok }}
     (App (Val (@! newBackend)) (Val #cfg))
   {{ (r : val), RET r; (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino), ⌜r = #b⌝ ∗ newPostKM γ P W Pk K b D (md.at i0).tagOf ∗

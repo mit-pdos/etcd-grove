@@ -47,6 +47,7 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
   iintro %Φ ⟨Hpk, Hzl, Hf, Hc, Hh, Hv, Hmk, Ht⟩ HΦ
   iapply h' $$ [Hpk Hzl Hf Hc Hh Hv Hmk Ht]
   · iframe Hpk Hzl Hf Hc Hh Hv Ht
+    iapply fresh_hkc P D W Pk K (fun (_ : Fs.Ino) γ => kbIcM P W Pk (.plain : BMode HasLC.hasLC GF) γ)
     iintro %i0 %γ Hin
     imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
     imodintro

@@ -41,6 +41,21 @@ abbrev backend.readTx.UnsafeRange.spec : Prop :=
   {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeldF γ P b rtx rv p ∗
       key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd γ.db rtx keys vals (rtRange rv bi kb eb limit) }}
 
+/-- (I-B; D67 step 1c, ledger 1df751cf45e) `rt.UnsafeRange(bucket, key, endKey, limit)` **by the batch lock's
+holder, without `RLock`** (Go: `cindex.UnsafeConsistentIndex` → `schema.UnsafeReadConsistentIndex(be.ReadTx())`,
+from the post-lock hook `getTxPostLockInsideApplyHook`, under the batch lock): the batch lock's physical half of the
+shared read transaction (`rtHeldBL`, out of the held lock by `batchLocked_rtHeldBL`, at the readers' state
+`(st.C, st.R)`) in place of `rtHeldF`; `rtRange` of the readers' state, as `readTx.UnsafeRange.spec`. Race-free:
+the read buffer and the transaction change only under `readTx.Lock()`, which only the batch lock's holder takes. -/
+abbrev backend.readTx.UnsafeRange.specBL : Prop :=
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) (rv : RView) (bk : GoInterface) (bi : BucketInfo) (key endKey : GoSlice) (kb eb : GoString) (dk de : DFrac) (limit : w64),
+  (endKey = slice.nil ↔ eb = []) → (sint.Z (rangeLimit eb limit) ≤ 1 ∨ bi.safe = true) → P.has bi →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeldBL γ P b rtx rv ∗ isBucket bk bi ∗
+      key ↦*{dk} kb ∗ endKey ↦*{de} eb }}
+    (App (App (App (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"UnsafeRange")) (Val #bk)) (Val #key)) (Val #endKey)) (Val #limit))
+  {{ (keys vals : GoSlice), RET (PairV #keys #vals); rtHeldBL γ P b rtx rv ∗
+      key ↦*{dk} kb ∗ endKey ↦*{de} eb ∗ kvsOutRd γ.db rtx keys vals (rtRange rv bi kb eb limit) }}
+
 end spec
 
 end EtcdGrove

@@ -701,7 +701,7 @@ theorem wp_rdAdd (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw γo γt : 
     ipureintro
     rw [qsum_insert outs k pool.half hk]
     have := Hn.2
-    show pool.val / 2 + (qsum outs + pool.val / 2) = 1 / 2
+    show pool.val / 2 + (qsum outs + pool.val / 2) = 1 / 4
     grind
   imodintro
   iapply HΦ
@@ -883,7 +883,7 @@ theorem rtHeld_clean (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (q :
       rtHeld γ P b rtx rv ∗ bViewC γ q vd true ∗ ⌜rbClean P rv.2⌝ ∗ thinV γ (vData P rv) vd := by
   unfold rtHeld rtResAt rtRest rtCore clnPart bViewC viewQ
   iintro ⟨⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, ⟨Hview, #Hth⟩, Hrd, Hrvs,
-    Hcur, ⟨Hcln, %Hcl, Hrbr⟩, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx,
+    Hcur, ⟨Hcln, %Hcl, Hrbr, Hhkc⟩, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx,
     Hcr⟩, Hv, Hcw, Hc⟩
   icombine Hcln Hc gives %Hag
   have hc : rd.cln = true := Hag.2
@@ -891,7 +891,7 @@ theorem rtHeld_clean (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (q :
   have hL : L = vd := Hvw.2
   subst hL
   iframe Hv Hcw
-  isplitl [Hrt Hrl Hrb Hcm Hview Hrd Hrvs Hcur Hcln Hrbr Hhist Hrtxf Hwgf Hpo Hiv Hcr]
+  isplitl [Hrt Hrl Hrb Hcm Hview Hrd Hrvs Hcur Hcln Hrbr Hhkc Hhist Hrtxf Hwgf Hpo Hiv Hcr]
   · iexists rt, rd, H, L
     iframe Hrt Hrl Hcr
     isplitl
@@ -904,6 +904,28 @@ theorem rtHeld_clean (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (q :
   isplitr
   · ipureintro; exact Hcl hc
   iexact Hth
+
+/-- (I-B; D67 step 1b, ledger f03f6432e96) **A held shared read transaction sees the client's committed hook keys**:
+the client's half `hkcOwn γ d` agrees with the reader's share of `γ.hkc`, at its committed data's hook keys. -/
+theorem rtHeld_hkc (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView)
+    (d : GMap (GoString × GoString) GoString) :
+    rtHeld (GF := GF) γ P b rtx rv ∗ hkcOwn γ d ⊢
+      rtHeld γ P b rtx rv ∗ hkcOwn γ d ∗ ⌜d = hkData P rv.1⌝ := by
+  unfold rtHeld rtResAt rtRest rtCore clnPart hkcOwn
+  iintro ⟨⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
+    Hcur, ⟨Hcln, %Hcl, Hrbr, Hhkc⟩, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx,
+    Hcr⟩, Hk⟩
+  icombine Hk Hhkc gives %Hag
+  isplitl [Hrt Hrl Hrb Hcm Hview Hrd Hrvs Hcur Hcln Hrbr Hhkc Hhist Hrtxf Hwgf Hpo Hiv Hcr]
+  · iexists rt, rd, H, L
+    iframe Hrt Hrl Hcr
+    isplitl
+    · iexists m, Pb, cm
+      iframe; iframe #
+      ipureintro; exact ⟨Hok, Hcl, Hf⟩
+    ipureintro; exact Hrtx
+  iframe Hk
+  ipureintro; exact Hag.2
 
 /-- A held shared read transaction's state keeps the safe-range discipline (`safeRv`: in a
 safe-range bucket, bbolt's keys below the read buffer's). -/
@@ -1030,10 +1052,10 @@ theorem rtHeldF_rbRd (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) (p :
       rtHeldF γ P b rtx rv p ∗ rbRd γ n q v ∗ ⌜rvBkt P rv n = v⌝ := by
   unfold rtHeldF rtResAt rtRest rtCore clnPart rbRd
   iintro ⟨⟨%rt, %rd, %H, %L, #Hrt, Hrl, ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs,
-    Hcur, ⟨Hcln, %Hcl, Hrbr⟩, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩,
+    Hcur, ⟨Hcln, %Hcl, Hrbr, Hhkc⟩, Hhist, Hrtxf, Hwgf, %Hf, #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩, %Hrtx, Hcr⟩,
     %Hn, Hc⟩
   icases rbrHalves_agree γ P sync.rfrac rv n q.half v Hn $$ [$Hrbr $Hc] with ⟨Hrbr, Hc, %Heq⟩
-  isplitl [Hrt Hrl Hrb Hcm Hview Hrd Hrvs Hcur Hcln Hrbr Hhist Hrtxf Hwgf Hpo Hiv Hcr]
+  isplitl [Hrt Hrl Hrb Hcm Hview Hrd Hrvs Hcur Hcln Hrbr Hhkc Hhist Hrtxf Hwgf Hpo Hiv Hcr]
   · iexists rt, rd, H, L
     iframe Hrt Hrl Hcr
     isplitl

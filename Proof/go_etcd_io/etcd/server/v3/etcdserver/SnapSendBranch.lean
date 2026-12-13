@@ -348,12 +348,12 @@ theorem isBackendNH_of_hooksAt (γ : backend.BNames) (P : backend.BParams) (W Pk
   iunfold backend.isBackendS at Hb
   iunfold backend.hooksAt at Hh
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h', #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, -, -, #H11, #H12,
-    #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, ⟨%md, #Hc, #Htg⟩⟩
+    #H13, #H14, #H15, #H16, #H17, #H18, %H19, #H20, %H21, #Hhkc, ⟨%md, #Hc, #Htg⟩⟩
   iunfold backend.isBackendNH
   iintro !>
   iexists t, rt, tm, db, lg
   ihave #Hc' := backend.cmtInvM_of_MH_true γ P W Pk md $$ Hc
-  iframe H1 H2 H3 H4 H5 Hh H7 H8 H11 H12 H13 H14 H15 H16 H17 H18 H20
+  iframe H1 H2 H3 H4 H5 Hh H7 H8 H11 H12 H13 H14 H15 H16 H17 H18 H20 Hhkc
   isplitr
   · ipureintro; exact H19
   isplitr

@@ -190,6 +190,14 @@ theorem rbAt_frac (txr : Loc) (m : GoMap) (Pb : BksPhys) (R : RBuf) (q1 q2 : Qp)
     · iframe
     iframe
 
+/-- (D67 step 1c) The read buffer in two halves. -/
+theorem rbAt_half_split (txr : Loc) (m : GoMap) (Pb : BksPhys) (R : RBuf) :
+    rbAt (GF := GF) txr (DFrac.own 1) m Pb R ⊣⊢
+      rbAt txr (DFrac.own (1 : Qp).half) m Pb R ∗ rbAt txr (DFrac.own (1 : Qp).half) m Pb R := by
+  have h := rbAt_frac (GF := GF) txr m Pb R (1 : Qp).half (1 : Qp).half
+  rw [Qp.half_add_half] at h
+  exact h
+
 theorem rtIntv_frac (γ : BNames) (P : BParams) (rd : RdSt) (cm : GoMap) (D : Data) (q1 q2 : Qp)
     (p1 : Qp := q1.half) (p2 : Qp := q2.half) :
     rtIntv (GF := GF) γ P (q1 + q2) rd cm D (p1 + p2) ⊣⊢
@@ -223,14 +231,16 @@ theorem clnPart_frac (γ : BNames) (P : BParams) (rd : RdSt) (rv : RView) (q1 q2
   unfold clnPart
   rw [Qp_half_add]
   constructor
-  · iintro ⟨Hc, %Hp, Hr⟩
+  · iintro ⟨Hc, %Hp, Hr, Hk⟩
     icases ghostVar_split γ.cln _ q1.half q2.half $$ Hc with ⟨Hc1, Hc2⟩
+    icases ghostVar_split γ.hkc _ q1.half q2.half $$ Hk with ⟨Hk1, Hk2⟩
     icases (rbrHalves_frac γ P rv q1 q2).1 $$ Hr with ⟨Hr1, Hr2⟩
-    isplitl [Hc1 Hr1]
+    isplitl [Hc1 Hr1 Hk1]
     · iframe; ipureintro; exact Hp
     · iframe; ipureintro; exact Hp
-  · iintro ⟨⟨Hc1, %Hp, Hr1⟩, ⟨Hc2, -, Hr2⟩⟩
+  · iintro ⟨⟨Hc1, %Hp, Hr1, Hk1⟩, ⟨Hc2, -, Hr2, Hk2⟩⟩
     icombine Hc1 Hc2 as Hc
+    icombine Hk1 Hk2 as Hk
     ihave Hr := (rbrHalves_frac γ P rv q1 q2).2 $$ [Hr1 Hr2]
     · iframe
     iframe
@@ -239,8 +249,8 @@ theorem clnPart_frac (γ : BNames) (P : BParams) (rd : RdSt) (rv : RView) (q1 q2
 /-- `rtResAt`'s body at fixed witnesses. -/
 def rtW (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) (rd : RdSt) (rv : RView)
     (H : GMap (w64 × Nat) RView) (m : GoMap) (Pb : BksPhys) (cm : GoMap) (L : VData) : IProp GF :=
-  iprop(rbAt (rbufOf (baseOf rt)) (DFrac.own q) m Pb rv.2 ∗ ⌜bksOk Pb rv.2.bks⌝ ∗
-    rbktOf (baseOf rt) ↦{DFrac.own q} cm ∗ rtRest γ P rt q rd rv cm H (L := L))
+  iprop(rbAt (rbufOf (baseOf rt)) (DFrac.own q.half) m Pb rv.2 ∗ ⌜bksOk Pb rv.2.bks⌝ ∗
+    rbktOf (baseOf rt) ↦{DFrac.own q.half} cm ∗ rtRest γ P rt q rd rv cm H (L := L))
 
 theorem rtW_frac (γ : BNames) (P : BParams) (rt : Loc) (rd : RdSt) (rv : RView)
     (H : GMap (w64 × Nat) RView) (m : GoMap) (Pb : BksPhys) (cm : GoMap) (L : VData) (q1 q2 : Qp) :
@@ -251,15 +261,15 @@ theorem rtW_frac (γ : BNames) (P : BParams) (rt : Loc) (rd : RdSt) (rv : RView)
   constructor
   · iintro ⟨Hrb, %Hok, Hcm, Hv, Hrd, Hrvs, Hcur, Hcln, Hh, Hrtx, Hwg, %Hp, #Hha, #Hcv, #Hpo, #Hrdt,
       Hin, #Hfk⟩
-    icases (rbAt_frac _ m Pb rv.2 q1 q2).1 $$ Hrb with ⟨Hrb1, Hrb2⟩
-    icases (typedPointsto_frac_add _ cm q1 q2).1 $$ Hcm with ⟨Hcm1, Hcm2⟩
+    icases (rbAt_frac _ m Pb rv.2 q1.half q2.half).1 $$ Hrb with ⟨Hrb1, Hrb2⟩
+    icases (typedPointsto_frac_add _ cm q1.half q2.half).1 $$ Hcm with ⟨Hcm1, Hcm2⟩
     icases (viewQ_split γ q1.half.half q2.half.half _ L).1 $$ Hv with ⟨Hv1, Hv2⟩
     icases ghostVar_split γ.rd rd q1 q2 $$ Hrd with ⟨Hrd1, Hrd2⟩
     icases ghostVar_split γ.rvs _ q1.half q2.half $$ Hrvs with ⟨Hrvs1, Hrvs2⟩
     icases ghostVar_split γ.cur _ q1.half q2.half $$ Hcur with ⟨Hcur1, Hcur2⟩
     icases (clnPart_frac γ P rd rv q1 q2).1 $$ Hcln with ⟨Hcln1, Hcln2⟩
     icases ((ghostMapAuth_fractional γ.hist H).fractional q1 q2).1 $$ Hh with ⟨Hh1, Hh2⟩
-    icases (typedPointsto_frac_add _ rd.rtx q1 q2).1 $$ Hrtx with ⟨Hrtx1, Hrtx2⟩
+    icases (typedPointsto_frac_add _ rd.rtx q1.half q2.half).1 $$ Hrtx with ⟨Hrtx1, Hrtx2⟩
     icases (typedPointsto_frac_add _ rd.wg q1 q2).1 $$ Hwg with ⟨Hwg1, Hwg2⟩
     icases (rtIntv_frac γ P rd cm rv.1 q1 q2).1 $$ Hin with ⟨Hin1, Hin2⟩
     isplitl [Hrb1 Hcm1 Hv1 Hrd1 Hrvs1 Hcur1 Hcln1 Hh1 Hrtx1 Hwg1 Hin1]
@@ -272,9 +282,9 @@ theorem rtW_frac (γ : BNames) (P : BParams) (rt : Loc) (rd : RdSt) (rv : RView)
   · iintro ⟨⟨Hrb1, %Hok, Hcm1, Hv1, Hrd1, Hrvs1, Hcur1, Hcln1, Hh1, Hrtx1, Hwg1, %Hp, #Hha, #Hcv,
       #Hpo, #Hrdt, Hin1, #Hfk⟩, ⟨Hrb2, -, Hcm2, Hv2, Hrd2, Hrvs2, Hcur2, Hcln2, Hh2, Hrtx2, Hwg2, -, -,
       -, -, -, Hin2, -⟩⟩
-    ihave Hrb := (rbAt_frac _ m Pb rv.2 q1 q2).2 $$ [Hrb1 Hrb2]
+    ihave Hrb := (rbAt_frac _ m Pb rv.2 q1.half q2.half).2 $$ [Hrb1 Hrb2]
     · iframe
-    ihave Hcm := (typedPointsto_frac_add _ cm q1 q2).2 $$ [Hcm1 Hcm2]
+    ihave Hcm := (typedPointsto_frac_add _ cm q1.half q2.half).2 $$ [Hcm1 Hcm2]
     · iframe
     ihave Hv := (viewQ_split γ q1.half.half q2.half.half _ L).2 $$ [Hv1 Hv2]
     · iframe
@@ -285,7 +295,7 @@ theorem rtW_frac (γ : BNames) (P : BParams) (rt : Loc) (rd : RdSt) (rv : RView)
     · iframe
     ihave Hh := ((ghostMapAuth_fractional γ.hist H).fractional q1 q2).2 $$ [Hh1 Hh2]
     · iframe
-    ihave Hrtx := (typedPointsto_frac_add _ rd.rtx q1 q2).2 $$ [Hrtx1 Hrtx2]
+    ihave Hrtx := (typedPointsto_frac_add _ rd.rtx q1.half q2.half).2 $$ [Hrtx1 Hrtx2]
     · iframe
     ihave Hwg := (typedPointsto_frac_add _ rd.wg q1 q2).2 $$ [Hwg1 Hwg2]
     · iframe
