@@ -47620,3 +47620,45 @@ takes 7 named inputs (hWE, hRA, hAdv, hCert, hOps, hWh, hSeam) instead of 8.
 (Addendum, same day: `touchData` at `FDB` is proved, kveq-data's `dataU.touchData_holdsB` (`ced73cf20b0`, merged), so
 `BornOps` keeps `touchMember`, `bootstrapSnapshot`, `removeBackendDurably`, `bootstrapBackend`, `snapIs` and `rows`; none
 is discharged through `FDB.snapU = False`.)
+
+## 2026-12-13 — W45 (`ImgR.walHandover.spec`) at the member: not provable at its statement and instances (T1 lead 9, #92)
+
+I-W, I-R. Defect, found while proving W45 for W02 (`notes/x04/RealCheck.lean`'s `hWh`, at `realR d π bl c i` =
+`X04.member … (inputs …)`). No spec edited yet; this entry records the defect and the proposed change.
+
+**Defect 1: the post's `R.CodeWF L γw γf h` cannot be made at an unborn `γw`.** At the member `CodeWF` is W18's
+`codeWFM` = `walCodeOR ℓ γw cl nid sd h` (`skel/ImgRCode.lean`), which holds `storeInvR a γw cl nid sd`
+(`real/WalKeepR.lean`). Every arm of `storeInvR`'s body but the crashed one needs ghost state at `auxOf γw`'s slots
+with W33's types: `histRecR` = `dghostVar (auxOf γw).2.2.2.2` (in `storeCoreTR`'s `histSR`, `storePendingR`,
+`allocatedR`), `storeBindR` = `dghostVar (auxOf γw).2.2.2.1` (`storeDurR`), the pin `ghostVar (auxOf γw).2.1` at
+`PinR`. The spec's `γw` is the unborn store's: `walHandleHoU γw h` is `storeInv h.toWalA γw` (`m1/WalU.lean`), and
+`walU_alloc` chose `γw` among the names encoding `(γt, γs, γc, γk, γn)` it had just allocated as `token`, `ghostVar`
+at `Nat × Bool × Bool × Option (List w8)`, `ghostVar` at `HandV`, `token`, `token`. So those slots exist with other
+types, and no update allocates ghost state at a prescribed name (`storeR_allocW33` allocates the slots first and picks
+`γw` after, for this reason). The crashed arm needs `crashed`, which a live handover does not have. Hence no producer
+can give `R.CodeWF L γw γf h` at the spec's `γw` (whatever else it is given).
+
+**Defect 2: the crash law's raft part is not among the inputs.** `ImgR.walCrash`'s post gives `R.ProtoX L w'`
+(`realProtoX`: `raftProtoX cl id w'`, raft's state at the crashed WAL); the member's `protoCrash`
+(`realE_protoCrashS`) drops `RH`, so the WAL keep alone must produce it. At a first start after `StartNode`, raft's
+durability kit (`rnDurInvK`, `token νk.tk`, `token νk.ν.stop`, the history's owner) is in `raftLendInv`'s arm `B`
+(`m1/FacadeRaft.lean`), which only a crash empties (arm `C`, `crashed ∗ token γK`), and `γK` with `nodeCrashTok` is in
+`memberRH`'s fresh arm (`m1/FacadeInst.lean`), held by the member invariant, not by the handover. `walHandover`'s
+inputs (`walHandleHoU`, `walAbsU ½`, `PreW` = the unborn store's crash token, `Clb C`, `PinT γf`) reach neither, and
+`fresh_handover` drops `PreR` (at the member `True`). The same kit makes `storeInvR`'s handed-off arm (`storeDurR`)
+impossible to fill at `Start` even at a fresh name: it is raft's lender's until a crash.
+
+**Proposed change** (for the WAL owner and the coordinator; touches the facade, `memberRH`/`PreR`, the fresh crash
+laws and W18; not made here):
+- (P1, preferred, "invariant first") one WAL store from the allocation: `walU_alloc` allocates the run store's slots
+  (W33's `storeInvR` at `auxOf γw`), the unborn store's states become its phases, and `StartNode`'s lend deposits raft's
+  durability into the store's handed-off arm (`storeDurR`, as `newRaftNode` does at a restart) instead of
+  `raftLendInv`'s arm `B`. Then `walHandover` is a pin step (`walLbF_set`) on a store that already holds raft's kit, and
+  W18's `walCodeOR` is the right handle on both paths.
+- (P2, smaller) keep two stores: `walHandover.spec` takes raft's pre-handover part `R.PreR L γs` (fresh_handover passes
+  it instead of dropping it), the member's `PreR` holds `γK` and `nodeCrashTok` (moved out of `memberRH`'s fresh arm;
+  `crashRS` already takes both `RH` and `PreR`), the keep is `raftLendInv` + the lent unborn store (crash: arm `B`'s
+  kit through `walKeep_crashK_born`, the store's residue through `walU_lentCore`), and the post's `CodeWF` is a fresh
+  handle (W18 re-chosen on the fresh path: the lent store and the lend's arm `B`), with `γw` unchanged. This keeps two
+  representations after `Start`, which LEAD-RULES' "invariant first" disfavors.
+Decision: open (WAL owner / coordinator). RealCheck keeps `hWh` a named input of W02.
