@@ -741,7 +741,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update (`walSaveRn_spec`)
           ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _ _ $$ Hsti
           wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-          icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨#HhLbP, Hwv, #Hwlb, -, #HhLb, %Hsv⟩, #HlenS, -⟩ |
+          icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨#HhLbP, Hwv, -, #HhLb, %Hsv⟩, #HlenS, -⟩ |
             ⟨%Herr, -, -⟩)
           rotate_left
           · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
@@ -832,7 +832,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           unfold ncfupd
           iintro Hnc
           imod rnDurK_enter_law_holds γ.node γ.id γ.walK γ.wal.h _ _ γb Hs.length γ.nl _ _ qms (1 : Qp).half
-              $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp [Hsynced] with ⟨Hnc, Hwv, Hbdrv, #Hsent, Hrun, #HhSy⟩
+              $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp [Hsynced] with ⟨Hnc, Hwv, Hbdrv, #Hsent, Hrun, #HhSy, #Hwlb⟩
           · ileft; iexact Hsynced
           -- (I-W; G5, ledger d772f26b3d) the keep's commit bound raised to the synced prefix's commit
           -- (`rnDurK_commitLb.law`), at least the snapshot's index
@@ -1632,13 +1632,12 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             (fun Hs => iprop(walHistLb γ.wal.h (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) ∗
               (rnWalViewK γ.walK ((⟨S', p', none, srvLE γ.srv (L' ++ ce)⟩ : WalView),
                 some ((⟨S, p, none, srvLE γ.srv L'⟩ : WalView), γb, Hs.length)) ∗
-              walCommitLb γ.walK.ν (srvLE γ.srv (L' ++ ce)) ∗
               monoListIdxOwn γ.walK.γs Hs.length (WalOpG.save hs.toM (es.map EntryModel.toM)) ∗
               walHistShLbK γ.walK.γs (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) ∗
               ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) = some σ') ∧
                 walLastHS Hs = p⌝))) $$ Hsti
         wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨-, Hwv, #Hwlb, #Hop, -, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
+        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨-, Hwv, #Hop, -, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
         rotate_left
         · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
           rcases err with ei | _
@@ -1685,7 +1684,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             rw [HSeq, hes, Hp']
             exact imgOk_commitOnly hms Hsv.2 ht hv HwStep.2.1
         imod rnDurK_enter_law_holds γ.node γ.id γ.walK γ.wal.h _ _ γb Hs.length γ.nl _ _ qms (1 : Qp).half
-            $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp Hcase with ⟨Hnc, Hwv, Hbusy, #Hsent, Hrun, #HhSy⟩
+            $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp Hcase with ⟨Hnc, Hwv, Hbusy, #Hsent, Hrun, #HhSy, #Hwlb⟩
         ihave Hbusy : rnBusyN γ L' ce es p' S' r' $$ [Hbusy]
         · iunfold rnBusyN; iexact Hbusy
         ihave Hwv : rnWalView γ ⟨S', p', none, srvLE γ.srv (L' ++ ce)⟩ $$ [Hwv]

@@ -88,6 +88,8 @@ structure MemberExtra (GF : BundledGFunctors) where
   WB : GooseLocalGS GF → GName → Robust.WalAbs → IProp GF
   /-- The right to set `WLb`'s slot (`ImgR.PinT`; I-W, D25). -/
   PinT : GooseLocalGS GF → GName → IProp GF
+  /-- The generation's handed non-empty log through the slot (`ImgR.HN`; I-W, WAL lead 73). -/
+  HN : GooseLocalGS GF → GName → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -183,6 +185,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   WLb := X.WLb
   WB := X.WB
   PinT := X.PinT
+  HN := X.HN
 
 end inst
 

@@ -303,8 +303,9 @@ theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I
   imod I.alloc $$ HB with ⟨%γd, %γf, %γw, %w0, #Hbd, #Hbp, %hns, Hpend, Hu⟩
   imod I.create γw γf $$ Hu with ⟨%md, %hmd, Hc, Hhalf⟩
   imod I.lend γw γf md x $$ Hc Hhalf Hv with ⟨%νk, %hνk, #Hh, #H0, #Hrc, Hl⟩
-  -- `Start`'s bind: the slot shot at the store and the kit's commit names (`walPinPend_set`), zero boot bound
-  imod walPinPend_set γf (γw, νk.γc) $$ Hpend with #Hpin
+  -- `Start`'s bind: the slot shot live at the store, the kit's list name and commit names (`walPinPend_setK`), zero
+  -- boot bound
+  imod walPinPend_setK γf γw νk.ν.cm νk.γc $$ Hpend with ⟨-, #Hpin⟩
   ihave #Hconv := walLbF_conv_fresh γf γw νk.γc w0 hns $$ Hpin Hbp H0
   imodintro
   imod I.crash γw γf νk md $$ Hl Hh Hpin Ht Hcw Hcr with ⟨HCD, %a', %cid, %Hs, %n, %j, %σ, %hc, Har, HF⟩

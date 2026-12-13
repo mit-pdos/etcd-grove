@@ -32,17 +32,22 @@ theorem walBoot_le {C : List LogEntry} {A : List Nat} {w : WalAbs} {σ : StorCon
     have h := hb md _ m rfl ys.length (by simp) hm
     simpa [List.getElem_append_right, rsOf] using h
 
-/-- I-W. Both sources of the data store's bound have the same meaning after the pin is set. -/
+/-- I-W. Both sources of the data store's bound have the same meaning after the pin is set. (WAL lead 73, ledger "The
+slot pins the keep's list name") A restart's open shoots the slot at tag `0`: no live list name, so `walPinNz γf` is
+refuted; a restart generation's floor reads the boot pin's at-rest WAL instead (lead 70's plan). -/
 theorem walLbF_set [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] {C : List LogEntry} {A : List Nat} {w : WalAbs} {σ : StorContents}
     (hok : WOk (P := skelP) C (walOf w) A) (hr : w.contents? = some σ)
     (γf γw γb : GName) :
     ⊢ walBootPin (GF := GF) γf w -∗ rnCommitLb γb σ.commit -∗ walPinPend γf ==∗
-      walPinF γf (γw, γb) ∗ □ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j := by
+      walPinF γf (γw, γb) ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ □ (walPinNz γf -∗ False) := by
   iintro #Hboot #Hlb Hpend
-  imod walPinPend_set γf (γw, γb) $$ Hpend with #Hpin
+  imod walPinPend_set0 γf γw γb $$ Hpend with ⟨#Hpin, #HpinK⟩
   imodintro
   isplitr
   · iexact Hpin
+  isplitr
+  rotate_left
+  · iexact HpinK
   imodintro
   iintro %j H
   iunfold walLbF at H
@@ -58,14 +63,17 @@ theorem walLbF_set [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] {C : List 
 at an unsynced WAL (`PreDB`'s), so `walLbF`'s boot arm gives only `j = 0`, which the keep's commit bound has from the
 start (`monoNatLbOwn_0`). -/
 theorem walLbF_setFresh {w : WalAbs} (hns : ¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (P := skelP) (walOf w))
-    (γf γw γb : GName) :
+    (γf γw cm γb : GName) :
     ⊢ walBootPin (GF := GF) γf w -∗ rnCommitLb γb 0 -∗ walPinPend γf ==∗
-      walPinF γf (γw, γb) ∗ □ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j := by
+      walPinF γf (γw, γb) ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ walPinK γf γw cm γb := by
   iintro #Hboot #Hlb Hpend
-  imod walPinPend_set γf (γw, γb) $$ Hpend with #Hpin
+  imod walPinPend_setK γf γw cm γb $$ Hpend with ⟨#HpinK, #Hpin⟩
   imodintro
   isplitr
   · iexact Hpin
+  isplitr
+  rotate_left
+  · iexact HpinK
   imodintro
   iintro %j H
   iunfold walLbF at H

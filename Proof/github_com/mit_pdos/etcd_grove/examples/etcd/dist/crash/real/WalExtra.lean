@@ -103,6 +103,8 @@ def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List
   WLb := WLb
   WB := WB
   PinT := fun _ γf => walPinPend γf
+  -- (I-W; WAL lead 73) the slot's live shot with a non-empty lower bound of its list name
+  HN := fun _ γf => walPinNz γf
 
 /-- The realization's protocol state is `raftProtoP` at the rows (E1). -/
 theorem realE_protoP (cl : Cluster) (id : w64) (rows : IProp GF) (L : GooseLocalGS GF) (ds : MemberDur) :
