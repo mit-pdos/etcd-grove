@@ -170,7 +170,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Unsaved.spec (GF := GF) walSrvMr)
-    (hBack : ∀ x, bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw (Ph x) (Tk x))
+    (hBack : ∀ x (rd : Bool), bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw (Ph x) (Tk x) rd)
     (hWD : bootstrapWalDirWriteable.spec (GF := GF) (hG := hG))
     (hBW : bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG))
     (hBWT : nt = false → bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG))
@@ -372,7 +372,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     word
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir rd
+  wp_apply (hBack x rd cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir
       (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) bootQMono_true)
       $$ [Hfg Hvoff Hbf Hfw Harea HRk Htake HLB HIr HQt] as %bkl %berr Hb
   · iframe Hfg Hvoff Hbf Hfw Harea HLB HIr HQt; try iframe #
@@ -669,7 +669,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Unsaved.spec (GF := GF) walSrvMr)
-    (hBack : ∀ x, bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw (Ph x) (Tk x))
+    (hBack : ∀ x (rd : Bool), bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw (Ph x) (Tk x) rd)
     (hWD : bootstrapWalDirWriteable.spec (GF := GF) (hG := hG))
     (hBW : bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG))
     (hBWT : nt = false → bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG))
@@ -877,7 +877,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) := imageRestAt_metaIs HI
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir rd
+  wp_apply (hBack x rd cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir
       (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩) bootQMono_true)
       $$ [Hfg Hvoff Hbf Hfw Harea Hsh HRk Htake HLB HIr HQt]
       as %bkl %berr Hb

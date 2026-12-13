@@ -54,12 +54,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   torn incarnation), so the new backend's resources are dropped. -/
 abbrev bootstrapBackend.specRestartAt (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF) : Prop :=
+    (Tk : w64 → IProp GF)
+    -- (I-R; D67 lead 12) the boot's meta-read mode, a parameter (as `specFirstExist rd`): a proof at `rd` takes
+    -- `metaSnap.lawAt rd`, proved at `rd = true` (`metaSnap_rdTrue`); the robust walks' instances at `false`
+    (rd : Bool := false) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
     (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI)
     (Ds : backend.Data) (ms : MetaCI) (R' : IProp GF) (Rk : IProp GF)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (Q : backend.BNames → w64 → IProp GF),
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
   -- (S6) the files maybe torn: a backend file, the member's WAL directory, the revival's open
@@ -112,10 +115,10 @@ abbrev bootstrapBackend.specRestartAt (nt : Bool)
 
 /-- **The non-torn restart arm is `bootstrapBackend.spec`'s** (its instance at `nt`, `walFilesR`, the torn input and
 token trivial: the revival's take given for free, the torn outcome refuted by `nt`). -/
-theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (hG := hG)) :
+theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (hG := hG)) (rd : Bool) :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True))
-      (fun _ => iprop(False)) := by
-  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir rd Q h1 h2 h3 h4 _ hQ
+      (fun _ => iprop(False)) rd := by
+  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q h1 h2 h3 h4 _ hQ
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, -, HRk, -, HLB, HIr,
     HQ⟩ HΦ
   wp_apply (bootstrapBackend.spec_T h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl Lk Ir rd Q iprop(True) .plain ∅
@@ -136,9 +139,9 @@ the directory's handle (at the data directory), the revival's token `snapSaved �
 `recoverSnapshot.specT` is `recoverSnapshot.specAt`'s). It replaced `bootstrapBackend.tornObl` (false of Go as stated,
 deleted) in both cases of the crash contract's core. Proved: `bootstrapBackend.wp_proofRestartT`. -/
 abbrev bootstrapBackend.specRestartT : Prop :=
-  ∀ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
+  ∀ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (rd : Bool),
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) false walFilesRT
-      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) rd
 
 /-! ### The restart arm in any open mode (B4-R R4, 2026-12-06, ledger "`bootstrapBackend.specRestartAtM`") -/
 
@@ -263,12 +266,12 @@ law at every `js`; the revival's `∃ js` with its bundle. -/
 abbrev bootstrapBackend.specRestartAtM (nt : Bool)
     (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF) : Prop :=
+    (Tk : w64 → IProp GF) (rd : Bool := false) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
     (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI)
     (Ds : backend.Data) (ms : MetaCI) (R' : IProp GF) (Rk : IProp GF)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (Q : backend.BNames → w64 → IProp GF)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
     -- the open modes: the first open's file input, mode, frame and stopped frame; the caller's recovery resource;
     -- the snapshot opens' path fractions and mode families over their pair index and data
     -- (hNS H7, N4) the first open's mode without the inode, at the kept file's inode `i0` (the open's output pinned
@@ -443,11 +446,11 @@ True`, `c2 = 1`, `s2 = none`, the rename's output the snapshot file): `Exist` by
 `bkRecParts_plain`, the posts by `bootBackendRowsR_X`, `bootBackendNew_M`, dropping `dbOpts`. -/
 theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF)
+    (Tk : w64 → IProp GF) (rd : Bool)
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
-    (h : bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk) :
-    bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
-  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir rd Q h1 h2 h3 h4 h5 hQ
+    (h : bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk rd) :
+    bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk rd := by
+  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q h1 h2 h3 h4 h5 hQ
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB,
     HIr, HQ⟩ HΦ
   have hprem2 := hprem
@@ -459,7 +462,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
   · iintro %hlt
     iapply (snapHeldQ_one _ _ _).2
     iapply HRS $$ %hlt
-  wp_apply (h cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir rd Q
+  wp_apply (h cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q
       (backend.fileHolds (config.backendPathOf cfg.DataDir') D) .plain 0 (fun _ => iprop(True)) iprop(True) iprop(True)
       iprop(True) 1 none (fun i => onFs (bbolt.fileHoldsMDurS i Ds)) 1 none
       (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ Dj i => onFs (bbolt.fileHoldsMDurS i Dj))

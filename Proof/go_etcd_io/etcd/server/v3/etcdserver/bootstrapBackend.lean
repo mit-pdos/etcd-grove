@@ -356,7 +356,7 @@ caller's laws (`bkRecParts`), and the posts at the open's output (`bootBackendRo
 theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF)
+    (Tk : w64 → IProp GF) (rd : Bool)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
@@ -376,7 +376,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
-    (hMS : bootstrapBackend.metaSnap.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
     (hRS : recoverSnapshot.specAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
@@ -388,8 +388,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
-  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir rd Q Fx md0 ik Qu0 Qc0 Qs Kp c1 s1 F c2 s2 bmJ QuJ QcJ QrJ hdd
+    bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk rd := by
+  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q Fx md0 ik Qu0 Qc0 Qs Kp c1 s1 F c2 s2 bmJ QuJ QcJ QrJ hdd
     hcfg hN hdbo hnt hfr1 hfr hQm hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hprem, Hfile, HnewF, #HicL0, #HicLJ, #Hstop, HKp, #HrecL, #Hpr0, Hfiles,
     #HFws, #HFwc, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB, HIr, HQ⟩
@@ -497,7 +497,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     bootKB_P (Classical.ofNonempty) null gx (storage.openLimit cfg) hlim0 hlim1
   ihave #HesPkg1 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ [$Hinv $HesPkg1]
+  ihave #HmS := bootstrapBackend.metaSnap.rowsAt hMS cl γ0 hγrd Lk $$ [$Hinv $HesPkg1]
   have hr0 : metaRaftTermOf D = π0.rk0 := rfl
   ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
     (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir0) (Q := Q0) $$ HmS Hpr0 Hinv Hpd0 HmtBa HckB HlateW HIr0 HQ0 Hq0
@@ -662,7 +662,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   · iunfold lsOwn; iexact HlsN0
   ihave #HesPkg2 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #HmSA := bootstrapBackend.metaSnap.rows hMS cl γA Lk $$ [$HinvA $HesPkg2]
+  ihave #HmSA := bootstrapBackend.metaSnap.rowsAt hMS cl γA hγrd Lk $$ [$HinvA $HesPkg2]
   ihave #HhooksN := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA πN cil
     (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx2) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := IrN) (Q := QN)
     (hQ := hQNm)
@@ -1316,7 +1316,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       · rw [show consInv (GF := GF) γA2 TRow.triv Lk = consInv γ0 TRow.triv Lk from rfl]; iexact Hinv
       ihave #HesPkg3 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
       · iPkgInit
-      ihave #HmSA2 := bootstrapBackend.metaSnap.rows hMS cl γA2 Lk $$ [$HinvA2 $HesPkg3]
+      ihave #HmSA2 := bootstrapBackend.metaSnap.rowsAt hMS cl γA2 hγrd Lk $$ [$HinvA2 $HesPkg3]
       -- the load's supply at the snapshot's index: its pair (`HRSp`) and the boot index, minted before the
       -- boot ends
       iunfold applyThread at Hst
@@ -1792,7 +1792,7 @@ arm at every files form** (`bootstrapBackend.specRestartAt nt Fw Ph Tk`), over `
 contract's files, maybe torn, over `recoverSnapshot.specT`). -/
 theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF)
+    (Tk : w64 → IProp GF) (rd : Bool)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
@@ -1812,7 +1812,7 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
-    (hMS : bootstrapBackend.metaSnap.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
     (hRS : recoverSnapshot.specAtM (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
@@ -1825,9 +1825,9 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk :=
-  bootstrapBackend.specRestartAt_of_M nt Fw Ph Tk hExH
-    (bootstrapBackend.wp_proofRestartAtM nt (fun _ => Fw) walFilesTorn Ph Tk hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut
+    bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk rd :=
+  bootstrapBackend.specRestartAt_of_M nt Fw Ph Tk rd hExH
+    (bootstrapBackend.wp_proofRestartAtM nt (fun _ => Fw) walFilesTorn Ph Tk rd hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut
       hUR hID hName hSafe hWA hMS hRS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD)
 
 /-- (hNS H7, N4) **A first start's pre-image reads nothing** (`∅`, or `CreateMetaBucket`'s empty `meta`). -/
@@ -2406,10 +2406,11 @@ theorem bootstrapBackend.wp_proof
   · -- the restart (`haveWAL = true`): `bootstrapBackend.wp_proofRestartAt`'s instance at the files not torn (S6)
     dsimp only
     iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, HQ⟩, HLB, HIr⟩ HΦ
-    wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
-        hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH hRS
+    wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) rd
+        hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA
+        (bootstrapBackend.metaSnap.lawAt_of_law hMS rd) hExH hRS
         hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
-        cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir rd Q hdd hcfg hN hdbo (fun h => nomatch h) hQm)
+        cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir Q hdd hcfg hN hdbo (fun h => nomatch h) hQm)
       $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HQ] as %bkl %err Hr
     · iframe Hfg Hfile Hfiles Harea HRS HLB HIr HQ; try iframe #
       isplitr
@@ -2460,10 +2461,11 @@ theorem bootstrapBackend.wp_proofRestartT
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specRestartT (GF := GF) (hG := hG) := by
-  intro γd img Rm
+  intro γd img Rm rd
   exact bootstrapBackend.wp_proofRestartAt false walFilesRT
-    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
-    hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH
+    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) rd
+    hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA
+    (bootstrapBackend.metaSnap.lawAt_of_law hMS rd) hExH
     (hRS γd img Rm) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
 
 end proof
