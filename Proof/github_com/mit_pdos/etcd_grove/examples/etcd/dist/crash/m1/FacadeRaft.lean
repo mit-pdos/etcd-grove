@@ -243,23 +243,28 @@ the unlent evidence, for the fresh handover):
   the binder's handed facts (`walHandedK`, `rk = 0`, `νk.x = x`). (WAL lead 17, 2026-12-13; ledger "W02's `hWh`: P1
   fails …", A and D) The lend is at the floor `γf`: at the hook `SdF γf`, the store's records `Bk γw γf νk` from the
   give into arm `B` and into the take-back `Qa` (the fresh handover's receipt), and the code's half of the WAL's state at
-  the member's id (`walMetaEnc id cid`), so arm `B` records the lent WAL's metadata at it. -/
+  the member's id (`walMetaEnc id cid`), so arm `B` records the lent WAL's metadata at it. (WAL lead 23) The take-back
+  also keeps the lent token's persistent part `Kp γw h νk` and the handed mark at `h`'s metadata: the node's own WAL rows
+  (`codeR_lend.law`'s `Rn`, which `freshSeamW.law` reads at the started node). -/
 theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp GF) [hUT : ∀ γ, Timeless (U γ)]
     (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (Bk : GName → GName → WalNamesK GF → IProp GF)
     (SdF : GName → w64 → IProp GF) (γ : SrvRaft) (id : w64)
     (Nw : Namespace) (hHL : walHistLendS.law lend U lentR Bk γ id Nw) (hN : (↑raftLendN : CoPset) ⊆ ⊤ \ ↑Nw)
     (hSp : ∀ γw h νk, lentR γw h νk ⊢ lentR γw h νk ∗ □ (U γw -∗ False))
+    -- (WAL lead 23, ledger "W02's `freshSeam.law`: the node's WAL rows carried from the give") a persistent part of
+    -- the lent token, which the take-back keeps at the deposit `νk` and the lent WAL `h`
+    (Kp : GName → WalH GF → WalNamesK GF → IProp GF) (hKp : ∀ γw h νk, lentR γw h νk ⊢ lentR γw h νk ∗ □ Kp γw h νk)
     (γB γK γw : GName) (h : WalH GF) (x : CrashNames) (γf : GName) (cid : w64) :
     ⊢ raftLendInv γ id γB γK U lentR Bk SdF γw x -∗ isCluster (GF := GF) γ.cl srvClusterN -∗ token (GF := GF) γB -∗
       lend γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) -∗
       rnFreshLendK γ id h x (SdF γf) iprop(token (GF := GF) γB ∗ lend γw h ∗
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0))
-        (fun νk => iprop(□ (U γw -∗ False) ∗ □ Bk γw γf νk)) := by
+        (fun νk => iprop(□ (U γw -∗ False) ∗ □ Bk γw γf νk ∗ □ Kp γw h νk ∗ walHandedK νk γw h.md)) := by
   letI := srvStor (GF := GF) γ
   iintro #Hinv #Hcl HB Hl Hw
   iapply rnFreshLendK_ofS γ id h x (SdF γf) iprop(token (GF := GF) γB ∗ lend γw h ∗
     walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0))
-    (fun νk => iprop(□ (U γw -∗ False) ∗ □ Bk γw γf νk))
+    (fun νk => iprop(□ (U γw -∗ False) ∗ □ Bk γw γf νk ∗ □ Kp γw h νk ∗ walHandedK νk γw h.md))
   · -- the read
     iintro !>
     iunfold rnLendReadS
@@ -314,6 +319,7 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp
       imod Hmk
       imod Hwc $$ %νk Htk Hst Hvw with ⟨HL, #HBk⟩
       icases (hSp γw h νk) $$ HL with ⟨HL, #HnU⟩
+      icases (hKp γw h νk) $$ HL with ⟨HL, #HKp⟩
       imod Hclose $$ [HB HL] with -
       · inext; iright; ileft; iexists νk, h; iframe Hd HB HL Hcl
         isplitr
@@ -326,7 +332,11 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp
       imodintro
       isplitr
       · imodintro; iexact HnU
+      isplitr
       · imodintro; iexact HBk
+      isplitr
+      · imodintro; iexact HKp
+      rw [← hmd]; iexact Hhd
     · ihave Hf : ▷ (False : IProp GF) $$ [Hb HB]
       · inext
         icases Hb with ⟨%νk, %h', -, HB2, -⟩
