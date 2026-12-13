@@ -53001,3 +53001,12 @@ Decision: as above (WAL lead 24).)
 - **Prerequisite.** `0 < f → pw` comes from lead 53's floor-row conjunct `0 < f → □ HN` and the keep's `HN` wand. Until that is in, it is a hypothesis of the crash arms.
 - **Polarity.** Untrusted (I-S definitions in theorem A's closure, not in `etcd_robust.spec`'s). No axiom mentions them.
 - **Decision.** Taken (untrusted; codex-1's ruling).
+
+## I-S. The floor registry's carry: `RestDBwF`, `restFirstB`'s zero floor, `dataStoreB`'s `floorInvB` (WAL lead 60, 2026-12-13)
+
+- **Spec.** `m1/DataURestW.lean` gains `RestDBwF c img eqD w L d := RestDBw c img eqD w L d ∗ floorRestW c w d`, with `floorRestW c w d := ∃ γf0, floorRet γf0 d (walSyncedIn (walOf w)) ∗ floorReg c.γr c.γsd γf0` (both global ghost: the same at every generation). The member's rest form (`RealRowsLinked`'s `RestD`), the open's premise and the final crash results switch to it; `RestDBw` itself and its ~40 internal unfoldings are unchanged.
+  - `restFirstB` takes the member's empty registry authority (`ghostMapAuth c.γr 1 ∅`, from `memberShareD`) and registers a zero floor (`floorRet` at `f = 0`, an empty receipt map); `initialDirectory` stops dropping the authority.
+  - `dataStoreB` gains a fourth conjunct `floorInvB c.γr c.γsd γd γf`: the registry's owner while open (lead 48's decision, `acb4d72f881`), minted by the open (`floorConv_ret`, `floorReg_open`, `floorInvB_alloc`) and taken back by the crash cores (`floorInvB_take`).
+- **Why.** W06's `restartFloorBound.law` reads the member's floor registry at the D1 scan (`floorInvB_scanK`); it must be carried from the first rest through every open and crash (codex-1 #92 7678766229, 7679200531: the zero floor stays at `noRecord`; a positive floor carries lead 55's `pw`). A wrapper keeps the change to the interface (rule 2: carry the existing facts; small hunks in files other leads edit).
+- **Polarity.** Untrusted (I-S; theorem A's closure, not `etcd_robust.spec`'s). The registry authority is allocated by proved code (`clusterStartDCK`); no axiom mentions these definitions.
+- **Decision.** Taken (untrusted; no approval needed).
