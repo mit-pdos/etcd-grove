@@ -48434,3 +48434,37 @@ not in theorem A's closure. Any change to `FreshSpecs` would be a closure delta,
 - Not T1's: `freshSeam.law` as stated is unprovable (codex-1; a separate lead takes it).
 Decision: P1.b'-d' as above (codex-1's review). Next T1 step: the gate test's statement, in a new defs/proof module
 beside `m1/WalU`, before editing `WalU`/`WalKeepR`/the lend.)
+
+(Addendum 4, 2026-12-13, T1 lead 12. **The P1 gate** (codex-1's first integration test, the coordinator's P0):
+`m1/WalP1Gate.lean` (defs tier, new; nothing else changed) typechecks Create → StartNode → Start → a crash halfway
+through the first `Save` at both cuts, over the planned P1 interface. `walP1_gate` is proved (standard axioms) over
+`P1Iface`'s laws; the pure and representation steps are proved: the one fact `walP1Fact` (member metadata, mark in the
+history, a positive boot bound has a written synced prefix, every written prefix a crash may keep reads at least the
+boot commit), `walP1Fact_create`, `walP1Fact_cut` (a blank cut forces boot bound 0; a written cut gives W33's
+`walSavedAbs`, contents and `savedBootR`), `walP1_cutRest` (the kept files at the cut to the next generation's rest),
+`walLbF_conv_fresh` (the bind: shot slot + original boot pin at an unsynced WAL + `rnCommitLb γb 0` give
+`□ ∀ j, walLbF γf j -∗ rnCommitLb γb j`; `walLbF_set` not needed). **Verdict: the single-owner design composes at its
+hardest point**, with three defects found, each with its fix:
+- **G1 (T1, spec change, recorded here before any edit): the zero-write cut's representation.** A torn first `Save`
+  leaves `walFilesK … (Hs.take j) false` with `walNz = []` (`walFilesZ`), not clean. `WalU.walRestRep`'s blank arm
+  (`:173`) and `walRunRep`'s (`:191`) demand `walCleanI`: no crash at that cut can produce them. Fix (P1.d'):
+  `walRestRep`'s `.made md [] m` arm gains `walRepC`'s second arm (`walFilesZ` at member metadata), as
+  `WalP1Gate.walRestRepP1` (a strict widening: `walRestRep_p1`; equal on saved states: `walRestWP1_saved`, so W33's
+  `storeR_allocW33` is unaffected); the fresh boot (`walRunRep_of_rest`, `walU_alloc`'s `hu`) takes that arm through
+  `Unsaved`'s hard/error branch (`bootFirstG.haveWAL_hard`), so `FW.walHardU := False` becomes the `walFilesZ` arm.
+- **G2 (codex-1; missing fact): the first-write floor.** At a crash inside the first `Save` the kit's boot authority
+  is 0 (`rnCommitLb νk.γc 0`), so W33's source of `savedBootR` (`storeDurR`'s `rnCommitLb νk.γc cl.bootLen` through the
+  WLb law, `WalCrashW33:78-86`) is not available, and no present invariant says that a written prefix reads at least
+  `cl.bootLen` (`CommitBndK` is about the synced mark; only `InvNodeStart:361` names `bootLen`, for a restart). Fix:
+  raft's durability at the fresh kit states `P1Iface.floor` (every written prefix of the kit's history from the synced
+  mark on reads commit ≥ `cl.bootLen`: a founder's first `Ready` commits the bootstrap entries, `raft.StartNode`, and
+  commits only grow). Not proved for a joiner (no bootstrap entries) or a first `Ready` carrying a received snapshot:
+  codex-1's follow-up cuts.
+- **G3 (T1, mechanical): the area's crash closes only at `walRestRep`.** `walU_crashAreaD`'s closing wand is
+  `∀ w, walRestRep a' w -∗ walRestW ℓ w`; the blank cut needs the area rows themselves (`walAreaRest a' ℓ`), which its
+  proof builds (`WalU:957-975`). Fix: generalize the close to the rows (or to `walRestRepP1`).
+- Interface laws not yet produced (the gate's hypotheses): `alloc` (data + T1, P1.b'), `create` (T1), `lend`
+  (codex-1 + T1, P1.c': both `γw` halves used, the code's here; `allocatedR`-like receipt; `rnCommitLb νk.γc 0`; the
+  vacancy's token at its `x`), `crash` (T1, P1.d', over codex-1's fresh-kit crash law; G3), `floor` (codex-1, G2).
+Decision: P1.b'-d' stand, with G1-G3 added to P1.d'/P1.c'. Next: the first-received-snapshot cut and a restart with a
+trailing empty `Save` (the review's second test), then the ports.)
