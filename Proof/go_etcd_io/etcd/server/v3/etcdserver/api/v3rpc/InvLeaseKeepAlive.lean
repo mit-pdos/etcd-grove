@@ -60,25 +60,24 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The client's content of a keep-alive request** (the registration's `Up`, persistent): its
 ghost bounds vouched for, the auth store's published index `q.nb` (in the server's mode) and the
 lessor's history index `q.mb`; (#90 keepAliveOnce) and real time past its send time `q.oτ`, if any;
-(gap (a), ledger Session 43) and its grant witness `q.oPg`, if any, at the KV names `γk` and the server's raft
-names `γrr` (`EtcdServer.LeaseRenew.spec`'s premise). -/
-def kaUp (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γrr : ServerRaftNames) (_j : Nat) (q : KaReqM) :
+(gap (a), ledger Sessions 43 and 46) and, with a grant witness `q.oPg`, the lease's grant seen committed at the KV
+names `γk` (`grantSeenK`, `EtcdServer.LeaseRenew.spec`'s premise). -/
+def kaUp (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (_j : Nat) (q : KaReqM) :
     IProp GF :=
   iprop(□ auth.authPubLbM E.authMode q.nb ∗ □ lease.lessorLb γl q.mb ∗ lease.realTimeLbX q.oτ ∗
-    □ (∀ Pg : List EntryModel, ⌜q.oPg = some Pg⌝ -∗ ⌜γk.lm = .revocable⌝ -∗
-      srvRLogLb γrr Pg ∗ ⌜q.id ∈ logRevGrantIds γk.lm Pg⌝))
+    □ (⌜q.oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ grantSeenK γk q.id))
 
-instance kaUp_persistent (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γrr : ServerRaftNames) (j : Nat)
-    (q : KaReqM) : Persistent (kaUp (GF := GF) E γl γk γrr j q) := by
+instance kaUp_persistent (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (j : Nat)
+    (q : KaReqM) : Persistent (kaUp (GF := GF) E γl γk j q) := by
   unfold kaUp; infer_instance
 
 /-- **What the client's content gives the server** (persistent): the bounds of each request. -/
-def kaUpOk (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γrr : ServerRaftNames)
+def kaUpOk (E : apply.AEnv GF) (γl : GName) (γk : KVNames)
     (Up : Nat → KaReqM → IProp GF) : IProp GF :=
-  iprop(□ ∀ (j : Nat) (q : KaReqM), Up j q -∗ kaUp E γl γk γrr j q)
+  iprop(□ ∀ (j : Nat) (q : KaReqM), Up j q -∗ kaUp E γl γk j q)
 
-instance kaUpOk_persistent (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (γrr : ServerRaftNames)
-    (Up : Nat → KaReqM → IProp GF) : Persistent (kaUpOk (GF := GF) E γl γk γrr Up) := by
+instance kaUpOk_persistent (E : apply.AEnv GF) (γl : GName) (γk : KVNames)
+    (Up : Nat → KaReqM → IProp GF) : Persistent (kaUpOk (GF := GF) E γl γk Up) := by
   unfold kaUpOk; infer_instance
 
 /-- (#90 keepAliveOnce) **Lease `id` has ended, for a holder of its revoke right** (persistent): the server's
@@ -184,20 +183,19 @@ def renewAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (tok : 
 returned) whose causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`), as
 `EtcdServer.LeaseRenew.spec`. -/
 def raftLeaseRenew (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames)
-    (γrr : ServerRaftNames) (S' : IProp GF) : IProp GF :=
+    (S' : IProp GF) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (id : w64)
       (n m : Nat) (oτ0 : Option Nat) (oPg : Option (List EntryModel)),
     {{ S' ∗ srvCtxWeak ci cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ci ∗
         □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOkC ci ∗
         v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗ lease.realTimeLbX oτ0 ∗
-        □ (∀ Pg : List EntryModel, ⌜oPg = some Pg⌝ -∗ ⌜γk.lm = .revocable⌝ -∗
-          srvRLogLb γrr Pg ∗ ⌜id ∈ logRevGrantIds γk.lm Pg⌝) }}
+        □ (⌜oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ grantSeenK γk id) }}
       (App (App (Val (srvM s go!"LeaseRenew")) (Val #(GoInterface.ok ci))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); S' ∗ levelTok v3rpc.ctxErrLvl ∗
         renewAns s E γl γk tok n m oτ0 oPg id ttl err }})
 
 instance raftLeaseRenew_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames)
-    (γrr : ServerRaftNames) (S' : IProp GF) : Persistent (raftLeaseRenew au s E γl γk γrr S') := by
+    (S' : IProp GF) : Persistent (raftLeaseRenew au s E γl γk S') := by
   unfold raftLeaseRenew; infer_instance
 
 end defs

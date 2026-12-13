@@ -148,33 +148,6 @@ theorem hist_floor_witness (γk : KVNames) (L Lc : List EntryModel) (i j : Nat) 
     have hji : j = i := by omega
     subst hji; left; rw [hi] at hj; exact (Option.some.inj hj).symm
 
-/-- **A committed raft log numbered from the start** (`ai0 = 0`): its entries at indices `1, 2, …`. -/
-def idxEntries (l : List LogEntry) : List EntryModel :=
-  l.mapIdx (fun n e => (⟨e.term, W64 ((n : Int) + 1), e.type, e.data⟩ : EntryModel))
-
-theorem idxEntries_toLE (l : List LogEntry) : (idxEntries l).map EntryModel.toLE = l := by
-  apply List.ext_getElem?
-  intro n
-  simp only [idxEntries, List.getElem?_map, List.getElem?_mapIdx]
-  cases l[n]? <;> rfl
-
-theorem idxEntries_length (l : List LogEntry) : (idxEntries l).length = l.length := by
-  simp [idxEntries]
-
-theorem idxEntries_idx (l : List LogEntry) (hl : (l.length : Int) + 1 < 2 ^ 64) (n : Nat) (m : EntryModel)
-    (h : (idxEntries l)[n]? = some m) : uint.Z m.index = 0 + 1 + n := by
-  unfold idxEntries at h
-  rw [List.getElem?_mapIdx] at h
-  cases he : l[n]? with
-  | none => rw [he] at h; cases h
-  | some e =>
-    rw [he] at h
-    simp only [Option.map_some, Option.some.injEq] at h
-    subst h
-    have hn := (List.getElem?_eq_some_iff.mp he).1
-    simp only
-    word
-
 end pure
 
 section floor
@@ -200,56 +173,6 @@ theorem kvInvOn_c0 (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑
   imodintro
   ipureintro
   exact Hok.2.2.2.1
-
-/-- **A committed prefix covering a lower bound of the requested log** (see the file header, 1). -/
-theorem srvRLogLb_of_reqLogLb (γ : ServerRaftNames) (E : CoPset) (hE0 : ↑srvRaftN ⊆ E) (hC : ↑srvConfN ⊆ E)
-    (L₀ : List EntryModel) :
-    ⊢ srvRaftLogInv (GF := GF) γ -∗ srvReqLogLb γ L₀ ={E}=∗
-      ∃ (A₀ Lf : List EntryModel), srvRLogLb γ A₀ ∗ srvReqLogLb γ Lf ∗
-        ⌜L₀ <+: Lf ∧ opsOf (A₀.map EntryModel.toLE) = Lf.map EntryModel.toLE ∧ uint.Z γ.ai0 = 0 ∧
-          (A₀.length : Int) + 1 < 2 ^ 64⌝ := by
-  have hE : (↑srvLogN : CoPset) ⊆ E := fun p hp => hE0 p (srvLogN_sub p hp)
-  iintro #Hinv #H0
-  ihave %Hai := srvRaftLogInv_facts γ $$ Hinv
-  ihave #Hinv' := Hinv
-  iunfold srvRaftLogInv at Hinv
-  icases Hinv with ⟨#Hli, #Hcl, -, -, %Hpre, -⟩
-  iunfold srvClusterOk at Hcl
-  icases Hcl with ⟨-, -, -, #Hfits, -⟩
-  iunfold srvLogInv at Hli
-  iinv Hli with ⟨%Lf, %P, %F, %R, >Hcore, Hregs⟩ Hclose
-  iunfold srvLogCore at Hcore
-  icases Hcore with ⟨Hown, Hlog, HP, HF, HR, Hfr, %Hfacts⟩
-  ihave #Hlb := monoListLbOwn_get γ.raft.log _ Lf $$ Hlog
-  iunfold srvReqLogLb at H0
-  ihave %Hp0 := mono_list_auth_lb_valid γ.raft.log _ Lf L₀ $$ Hlog H0
-  ihave ⟨Hown, %l, #Hl, %Hops⟩ := ownCommittedOps_get_lb γ.raft.cl _ $$ Hown
-  imod Hclose $$ [Hown Hlog HP HF HR Hfr Hregs] with -
-  · inext
-    iexists Lf, P, F, R
-    iunfold srvLogCore
-    iframe Hown Hlog HP HF HR Hfr Hregs
-    ipureintro; exact Hfacts
-  ihave %Hlen := isCommittedLogLb_length γ.raft.cl srvClusterN l $$ [Hfits Hl]
-  · iframe Hfits Hl
-  have hsrv : srvLE γ (idxEntries l) = l := by
-    unfold srvLE; rw [Hpre, List.nil_append, idxEntries_toLE]
-  have hai0 : uint.Z γ.ai0 = 0 := by rw [Hai, Hpre]; rfl
-  have hidx : ∀ (n : Nat) (m : EntryModel), (idxEntries l)[n]? = some m →
-      uint.Z m.index = uint.Z γ.ai0 + 1 + n := by
-    intro n m h; rw [hai0]; exact idxEntries_idx l Hlen n m h
-  ihave #Hl' : isCommittedLogLb γ.raft.cl (srvLE γ (idxEntries l)) $$ []
-  · rw [hsrv]; iexact Hl
-  imod srvRLogLb_intro γ E hE hC (idxEntries l) hidx $$ Hinv' Hl' with #HA0
-  imodintro
-  iexists idxEntries l, Lf
-  iframe HA0
-  isplitl []
-  · iunfold srvReqLogLb; iexact Hlb
-  ipureintro
-  refine ⟨Hp0.2, ?_, hai0, by rw [idxEntries_length]; exact Hlen⟩
-  rw [idxEntries_toLE, Hops, srvLE_ops_nofill γ Lf Hfacts.2.1]
-  unfold srvLE; rw [Hpre]; rfl
 
 /-- **The floor's `□` conjunct at the member's names** (see the file header, 3). -/
 theorem authFloor_wand (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)

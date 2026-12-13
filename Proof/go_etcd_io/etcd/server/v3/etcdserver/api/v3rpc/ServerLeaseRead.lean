@@ -132,7 +132,7 @@ theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (h
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
-      raftLeaseRenew ρ.kv.au s E γl ρ.kv γr.raft
+      raftLeaseRenew ρ.kv.au s E γl ρ.kv
         iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) := by
   subst hρ
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hpr⟩

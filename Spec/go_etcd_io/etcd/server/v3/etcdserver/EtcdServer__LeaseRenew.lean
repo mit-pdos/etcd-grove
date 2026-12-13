@@ -69,7 +69,7 @@ and returns `ErrCanceled`.
 `nil`, a positive TTL and, in the revocable mode, under S3, the lease valid until `promiseUntilK τ0 ttl` at the send
 time (`leaseRenewAsPrimary`'s promise on the leader; `RenewHTTP`'s on a follower, R2). (#90 keepAliveOnce E1) The
 caller's grant witness `oPg` (a keep-alive request's `KaReqM.oPg`), passed to `leaseRenewAsPrimary` on the leader: in
-the revocable mode, a committed prefix of the raft log granting `id`. -/
+the revocable mode, (ledger Session 46) `id`'s grant seen committed at the KV level (`grantSeenK`). -/
 abbrev EtcdServer.LeaseRenew.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -83,8 +83,7 @@ abbrev EtcdServer.LeaseRenew.spec : Prop :=
       http.netCtxOkC ctx ∗ v3rpc.ctxCauseOk ctx ∗ E.RD ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
       srvLgReader s ∗ srvReadReader s γr ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
       srvPeerRt s ∗ ⌜ρ.rd = γr⌝ ∗ lease.realTimeLbX oτ0 ∗
-      □ (∀ Pg : List EntryModel, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
-        srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝) }}
+      □ (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ grantSeenK γr.kv id) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseRenew"))
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); E.RD ∗

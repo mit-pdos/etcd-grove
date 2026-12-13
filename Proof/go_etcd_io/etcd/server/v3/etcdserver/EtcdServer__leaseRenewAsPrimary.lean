@@ -189,7 +189,7 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.leaseRenewAsPrimary.spec (GF := GF) (hG := hG) := by
   intro s E γr γl et tm w ctx cd id oτ0 au oPg
-  wp_start as ⟨#Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd, #Hτ, Hpg⟩
+  wp_start as ⟨#Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd, #Hτ, #Hpg⟩
   icases lease.lessorRdPoolB_elim γl $$ HpoolB with ⟨-, %Hbound⟩
   ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary _ s E γr $$ Hr
   -- (#90 pg81) the KV invariant, for the mint's `Nodup` and promise invariant; (R (4)) the applied index's
@@ -274,22 +274,24 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     (try wp_auto)
     -- (#90 keepAliveOnce R (4), ledger Session 41) the fresh read's index: with the grant witness `Pg` (in a
     -- revocable deployment), `ai0 + |Pg|` (a word: `srvIdxOkW_fits`), else `0`
-    ihave Hc0 : iprop(|==> ∃ c : w64, committedAtLeast γr c ∗
-        (∀ Pg : List EntryModel, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+    -- (ledger Session 46) the witness is the KV-level `grantSeenK`: the member picks the prefix `Pg` itself
+    -- (`srvRLogLb_of_grantSeen`, at its KV and raft-log invariants)
+    ihave Hc0 : iprop(|={⊤}=> ∃ c : w64, committedAtLeast γr c ∗
+        (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ ∃ Pg : List EntryModel,
           srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg ∧
-            uint.nat γr.raft.ai0 + Pg.length = uint.nat c⌝)) $$ [Hpg]
-    · by_cases hcase : ∃ Pg, oPg = some Pg ∧ γr.kv.lm = .revocable
-      · obtain ⟨Pg, hPg, hlm⟩ := hcase
-        ihave ⟨#HPg, %hgr⟩ := Hpg $$ %Pg %hPg %hlm
+            uint.nat γr.raft.ai0 + Pg.length = uint.nat c⌝)) $$ []
+    · by_cases hcase : oPg.isSome ∧ γr.kv.lm = .revocable
+      · obtain ⟨hs, hlm⟩ := hcase
+        ihave #Hg := Hpg $$ %hs %hlm
+        imod (srvRLogLb_of_grantSeen γr.raft γr.kv id hlm) $$ Hkv Hrl Hg with ⟨%Pg, #HPg, %hgr⟩
         ihave %hidx := srvRLogLb_idx γr.raft Pg $$ HPg
         have hfit := srvIdxOkW_fits γr.raft.ai0 Pg hidx
         imodintro
         iexists (W64 (uint.Z γr.raft.ai0 + Pg.length))
         isplitl []
         · iapply (committedAtLeast_of_rlog γr _ Pg (by word)) $$ HPg
-        iintro %Pg' %hPg' -
-        rw [hPg] at hPg'
-        cases hPg'
+        iintro - -
+        iexists Pg
         iframe HPg
         ipureintro
         exact ⟨hgr, by word⟩
@@ -297,9 +299,11 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
         imodintro
         iexists (W64 0)
         iframe Hz0
-        iintro %Pg' %hPg' %hlm
-        exact absurd ⟨Pg', hPg', hlm⟩ hcase
+        iintro %hs %hlm
+        exact absurd ⟨hs, hlm⟩ hcase
+    iapply fupd_wp
     imod Hc0 with ⟨%c, #Hc, Hcg⟩
+    imodintro
     -- `if _, rerr := s.leaseFreshRead(); rerr != nil { return -1, lease.ErrNotPrimary }`
     wp_apply (hF s E γr et tm _ c) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -, -, Hfa⟩
     · iframe #; iframe Hrrd
@@ -316,8 +320,9 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     ihave HAx : iprop(|={⊤}=> ∃ A : List lease.LtAnc, (⌜A = []⌝ ∨ lease.ltAncLb γlT A) ∗
         ((lease.ltGone γlT A id ∨ lease.ltRevAnc γlT id) -∗ |={⊤}=> rapNF γr id oPg)) $$ [Hcg]
     · by_cases hcase : ∃ Pg, oPg = some Pg ∧ γr.kv.lm = .revocable
-      · obtain ⟨Pg, hPg, hlm⟩ := hcase
-        ihave ⟨#HPg, %hgr⟩ := Hcg $$ %Pg %hPg %hlm
+      · obtain ⟨Pg', hPg, hlm⟩ := hcase
+        have hs : oPg.isSome = true := by rw [hPg]; rfl
+        ihave ⟨%Pg, #HPg, %hgr⟩ := Hcg $$ %hs %hlm
         obtain ⟨hgr, hc⟩ := hgr
         have hlg : E.lg = true := by
           rw [apply.AEnv.lg_eq, ← HElm', hlm]

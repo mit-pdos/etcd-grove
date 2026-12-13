@@ -607,6 +607,57 @@ theorem kv_grantPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     exact List.mem_append_left _ hin
   exact ⟨Pc, hPc.trans (List.prefix_append _ _), hlast, kvLeases_grant_fresh γk Pc h0 hlm id hfreshPc⟩
 
+/-- (#90 E2 (ii-b), ledger Session 46) **A recorded grant-once name is a grant of the log**: in a revocable deployment
+`gsInvK`'s authority of `go` is over exactly the log's revocable grant ids. -/
+theorem gsInvK_go_mem (γk : KVNames) (L : List EntryModel) (id : w64) (γt : GName) (hlm : γk.lm = .revocable) :
+    gsInvK (GF := GF) γk L ∗ id ↪[γk.lt.go]□ γt ⊢ ⌜id ∈ logRevGrantIds γk.lm L⌝ := by
+  unfold gsInvK
+  rw [if_pos hlm]
+  iintro ⟨⟨%G, %O, -, HO, -, %HdO, -⟩, #Hel⟩
+  ihave %Hl := ghost_map_lookup $$ HO Hel
+  ipureintro
+  exact (HdO id).1 (by rw [Hl]; simp)
+
+/-- (#90 E2 (ii-b), ledger Session 46) **A grant seen at the KV level is in a committed prefix**, at the member's
+names: the grant-once name `grantSeenK` is of a grant of the KV invariant's committed requested log `L`
+(`gsInvK_go_mem`), whose lower bound is covered by a committed prefix `Pg` of raft's log (`srvRLogLb_of_reqLogLb`),
+which then has `id` among its grant ids (`logRevGrantIds_opsOf`). -/
+theorem srvRLogLb_of_grantSeen (γ : ServerRaftNames) (γk : KVNames) (id : w64) (hlm : γk.lm = .revocable) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ grantSeenK γk id ={⊤}=∗
+      ∃ Pg : List EntryModel, srvRLogLb γ Pg ∗ ⌜id ∈ logRevGrantIds γk.lm Pg⌝ := by
+  iintro #Hinv #Hr #Hg
+  iunfold grantSeenK at Hg
+  icases Hg with ⟨%γt, #Hel⟩
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo, Hgs⟩
+  iunfold srvRLog at HL
+  ihave #HLb := monoListLbOwn_get γ.raft.log _ L $$ HL
+  ihave %Hmem := gsInvK_go_mem γk L id γt hlm $$ [Hgs Hel]
+  · iframe Hgs Hel
+  imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo Hgs; ipureintro; exact Hok
+  ihave #HLb' : srvReqLogLb γ L $$ []
+  · iunfold srvReqLogLb; iexact HLb
+  imod srvRLogLb_of_reqLogLb γ ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) L $$ Hr HLb'
+    with ⟨%A, %Lf, #HA, -, %Hf⟩
+  imodintro
+  iexists A
+  iframe HA
+  ipureintro
+  have hLf : id ∈ logRevGrantIds γk.lm Lf := by
+    obtain ⟨R, hR⟩ := Hf.1
+    rw [← hR]
+    unfold logRevGrantIds at Hmem ⊢
+    rw [List.filterMap_append]
+    exact List.mem_append_left _ Hmem
+  have hc : (leGrantId γk.lm ∘ EntryModel.toLE) = entryRevGrantId γk.lm :=
+    funext fun m => (entryRevGrantId_toLE γk.lm m).symm
+  rw [logRevGrantIds_opsOf, Hf.2.1, List.filterMap_map, hc]
+  exact hLf
+
 /-- (#90 keepAliveOnce R (3), ledger Sessions 34 (4) and 36) **A revoked grant id's admission** out of the grant
 stamps' invariant (`gsInvK`), which is kept: auth on, or the id revoked with its evidence. -/
 theorem gsInvK_revoked (γk : KVNames) (L : List EntryModel) (id : w64) (hlm : γk.lm = .revocable)

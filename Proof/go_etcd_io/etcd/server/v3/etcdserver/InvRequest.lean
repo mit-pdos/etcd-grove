@@ -1542,6 +1542,23 @@ holder**: its grant-once token's name, recorded at the grant's commit (`grantOut
 def grantedOnceK (γk : KVNames) (id : w64) : IProp GF :=
   iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)
 
+/-- (#90 E2 (ii-b), ledger Session 46) **Lease `id`'s grant has committed** (persistent; heap-free): its grant-once
+token's name is recorded in `γk.lt.go`, minted only at the grant's commit (`grantOutK`), so the KV invariant's
+committed log holds the grant (`gsInvK`; `srvRLogLb_of_grantSeen` turns it into a committed prefix at a member's
+names). The persistent half of `grantedOnceK`; the token stays with the holder. -/
+def grantSeenK (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt)
+
+instance grantSeenK_persistent (γk : KVNames) (id : w64) : Persistent (grantSeenK (GF := GF) γk id) := by
+  unfold grantSeenK; infer_instance
+
+theorem grantSeenK_of_grantedOnce (γk : KVNames) (id : w64) :
+    grantedOnceK (GF := GF) γk id ⊢ grantSeenK γk id := by
+  unfold grantedOnceK grantSeenK
+  iintro ⟨%γt, #Hel, -⟩
+  iexists γt
+  iexact Hel
+
 /-- **Lease `id`'s revoke right** (the KV-level `revokeTok`, keyed by id): the ghost map `γk.rt`'s element at `id`,
 owned whole. -/
 def revokeTokK (γk : KVNames) (id : w64) : IProp GF := id ↪[γk.rt] ()

@@ -42,8 +42,8 @@ or its `ErrLeaseNotFound` (`lessor.Renew`'s errors: what `LeaseRenew` and the ha
 time `oτ0` (`realTimeLbX`), on `nil`, in a revocable deployment under S3, the renewal's promise: for the send time
 `τ0`, the lease `id` is promised valid until `promiseUntilK τ0 ttl` under some claim (`validUntilUnderK`; minted
 from `Renew`'s token at the own claim's lessor, read through the claim tie's pins, and the window's stamp).
-(#90 keepAliveOnce R (4), ledger Sessions 39 and 41) With the caller's optional grant witness `oPg` (in a revocable
-deployment, a committed prefix `Pg` granting `id`), on `ErrLeaseNotFound` the lease is revoked with its evidence
+(#90 keepAliveOnce R (4), ledger Sessions 39, 41 and 46) With the caller's optional grant witness `oPg` (in a revocable
+deployment, the lease's grant seen committed at the KV level, `grantSeenK`), on `ErrLeaseNotFound` the lease is revoked with its evidence
 (`revokedK`), or auth is on: the second `Renew` runs past LT's mark at the fresh read's applied index `ai0 + |Pg|`. -/
 abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γl : GName) (et tm : w64) (w : Bool)
@@ -51,8 +51,7 @@ abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
     (oPg : Option (List EntryModel)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPoolB γl ∗ levelTok lease.lessorLvl ∗
       leaseCtx w ctx cd ∗ srvReadReader s γr ∗ lease.realTimeLbX oτ0 ∗
-      (∀ Pg : List EntryModel, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
-        srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝) }}
+      □ (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ grantSeenK γr.kv id) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseRenewAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗
       levelTok lease.lessorLvl ∗

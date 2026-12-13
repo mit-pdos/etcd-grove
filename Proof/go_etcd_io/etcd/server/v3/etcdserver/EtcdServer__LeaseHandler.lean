@@ -127,7 +127,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
     -- (#90 keepAliveOnce R (4)) no grant witness (`none`: the forwarded renewal has none)
     wp_apply (hRAP s E γr γl et tm false ctx cd id oτ0 _ none) $$ [Htk Hrd Hlc] as %ttl %err ⟨-, Hrd, Htk, Hre⟩
     · iframe #; iframe Htk Hrd Hlc
-      iintro %Pg %hPg; cases hPg
+      iintro !> %hs; cases hs
     iapply HΦ'
     iframe Htk Hrd
     icases Hre with (⟨%Hn, %_, Hnil⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, -⟩)

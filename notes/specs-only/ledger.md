@@ -41727,6 +41727,27 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      the later goals' `au` unsubstituted and broke the loop's `word` steps.
   3. The forwarded `404` (`RenewHTTP`'s `applyErrIs` arm at `errors.Is` true) is a marked `sorry` in
      `LeaseRenew.wp_proof`, pending the R2 extension approved by E #84 7667650367 (`/shared/tmp/lease-fwd404.md`).
+- **Session 46 (2026-12-13): E2 (ii-b), the KV-level grant witness; the member's law and the untrusted rewiring
+  (untrusted, #92 7658355232; design `/shared/tmp/lease-e2-iib.md`).**
+  1. **Defect.** The grant witness `oPg`'s validity is a raft-level fact (`srvRLogLb γrr Pg ∗ ⌜id ∈ logRevGrantIds
+     γk.lm Pg⌝`, Sessions 42-43), which the dist table (`leaseKAUpV`, heap-free, over the KV names only) cannot state,
+     and which forced the server's raft names `γrr` into `kaUp`/`kaUpOk`/`raftLeaseRenew` and the two
+     `LeaseServer.LeaseKeepAlive` specs. Evidence: E2's step 1 (`/shared/tmp/lease-e2-amend.md`, the blocker on
+     `leaseKAUpV`).
+  2. **Change.** The witness is KV-level: `grantSeenK γk id := ∃ γt, id ↪[γk.lt.go]□ γt` (new, `InvRequest.lean`
+     beside `grantedOnceK`, with `grantSeenK_of_grantedOnce`), the persistent half of the grant-once fact the client
+     already holds. The member turns it into a committed prefix itself: `srvRLogLb_of_grantSeen` (new, `GrantFresh.lean`:
+     `kvInv γ γk -∗ srvRaftLogInv γ -∗ grantSeenK γk id ={⊤}=∗ ∃ Pg, srvRLogLb γ Pg ∗ ⌜id ∈ logRevGrantIds γk.lm Pg⌝` at
+     `γk.lm = .revocable`), through `gsInvK_go_mem` (the `go` authority is over the log's grant ids) and
+     `srvRLogLb_of_reqLogLb` (moved down from `dist/AuthOnFloor.lean` to `SrvRaftLog.lean` with `idxEntries`, names
+     and statements unchanged: the converse of `srvReqLogLb_of_rlogLb`).
+  3. **Specs.** `leaseRenewAsPrimary.spec`'s premise `∀ Pg, ⌜oPg = some Pg⌝ -∗ ⌜lm⌝ -∗ srvRLogLb γr.raft Pg ∗ ⌜id ∈
+     …⌝` becomes `□ (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ grantSeenK γr.kv id)` (its proof picks `Pg` by the
+     law; the fresh read's index and the not-found arm unchanged); `LeaseRenew.spec`'s, `kaUp`'s (at `q.id`) and
+     `raftLeaseRenew`'s the same; `γrr` drops out of `kaUp`, `kaUpOk`, `raftLeaseRenew` and
+     `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec` (Session 43's gap (a) ripple, reversed). Posts unchanged;
+     `oPg`'s list is now unused by the server (only `isSome`). No axiom's text changes; the trusted `leaseKAUpV`
+     (`S2Interim.lean`) is not touched here (awaiting E).
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
