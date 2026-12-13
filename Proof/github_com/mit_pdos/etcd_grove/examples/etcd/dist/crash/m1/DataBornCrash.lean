@@ -340,9 +340,7 @@ The filter keeps the source even when the old timer has passed its index. -/
 theorem bornRunRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dc : List Ino)
     (V' : Hist) (c : DataNU) (R : Roots) (k : w64) (js i0 is : Ino) (xr : Nat) (er : Fs.LogEntry)
     (img : w64 → backend.Data → IProp GF) (Ds : backend.Data) (dq : DFrac)
-    (γb : BNames) (P : BParams) (W Pk : IProp GF)
-    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
-    (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : backend.Data → backend.Data → IProp GF) (γt : GName)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (d : DA) (u : Nat) (hu : u < uint.nat k) (hr : d.ren = some (uint.nat k))
     (hs : d.snaps.lookup (uint.nat k) = some Ds) :
@@ -354,7 +352,7 @@ theorem bornRunRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       bornRenSrc c L (uint.nat k) js is xr er -∗ Robust.dataRenName js i0 is xr er -∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) dq js -∗ □ img k Ds -∗
       bbolt.fileHoldsMDurC is Ds -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      cmtInvKc γb P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ token γt ={⊤}=∗
+      runCrashB L i0 KB γt -∗ token γt ={⊤}=∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dc true V' ∗
       ∃ (Dl Dn : backend.Data) (ko : Option (w64 × backend.Data)) (idb : Ino),
         KB Dl Dn ∗ ⌜V'.now.entry js go!"db" = some (.file idb)⌝ ∗
@@ -372,7 +370,7 @@ theorem bornRunRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro d0
   iintro #Hsi Hr Hsrc Hdb Hp #Hi Hs Hlc #Hcr Hci Htk
-  imod bkKc_crash Q L L' true V' γb P W Pk i0 js KB IC Out gic gout γt Hk Pr hQ nec
+  imod runCrashB_file Q L L' true V' i0 js KB γt hQ nec
     $$ Hlc Hcr Hci Htk with ⟨%Dl, %Dn, HK, Hold⟩
   imod bornRen_pairCrash Q L L' Dc true V' c R (uint.nat k) js i0 is xr er $$ Hsi Hr Hsrc Hdb
     with ⟨Hr, %k', ⟨%he, %hpair⟩, %hn, Hn⟩
@@ -1811,9 +1809,7 @@ original live receipt. -/
 theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dc : List Ino)
     (V' : Hist) (c : DataNU) (R : Roots) (k : w64) (js i0 is : Ino) (xr : Nat) (er : Fs.LogEntry)
     (img : w64 → backend.Data → IProp GF) (Ds : backend.Data) (dq : DFrac)
-    (γb : BNames) (P : BParams) (W Pk : IProp GF)
-    (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
-    (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : backend.Data → backend.Data → IProp GF) (γt : GName)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (d : DA) (u : Nat) (hu : u < uint.nat k) (hr : d.ren = some (uint.nat k))
     (hs : d.snaps.lookup (uint.nat k) = some Ds)
@@ -1835,7 +1831,7 @@ theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLoc
       bornRenSrc c L (uint.nat k) js is xr er -∗ Robust.dataRenName js i0 is xr er -∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) dq js -∗ □ img k Ds -∗
       bbolt.fileHoldsMDurC is Ds -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      cmtInvKc γb P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ token γt -∗
+      runCrashB L i0 KB γt -∗ token γt -∗
       osSharedInv (L := atCtxD L') R -∗
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
       Robust.dataSnapOwnJ L' (c.toN R) -∗ osSpineDur jd [go!"member", go!"snap"] js -∗
@@ -1864,8 +1860,7 @@ theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLoc
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro d0
   iintro #Hsi Hr Hsrc Hdb Hp #Hi Hs Hlc #Hcr Hci Htk #Hsi' HJs Hown #Hsp Hlc2 Hkeep Htr #Himg
-  imod bornRunRen_crash Q L L' Dc V' c R k js i0 is xr er img Ds dq γb P W Pk KB IC Out
-      gic gout γt Hk Pr hQ nec d u hu hr hs $$ Hsi Hr Hsrc Hdb Hp Hi Hs Hlc Hcr Hci Htk
+  imod bornRunRen_crash Q L L' Dc V' c R k js i0 is xr er img Ds dq KB γt hQ nec d u hu hr hs $$ Hsi Hr Hsrc Hdb Hp Hi Hs Hlc Hcr Hci Htk
       with ⟨Hr, %Dl, %Dn, %ko, %idb, HK, %hdbV, Hkit, Hfile⟩
   let rem := fun i : w64 => iprop(rmLiveB (GF := GF) γf WLb i ∨ ⌜snapCrash.kidx ko ≠ some k ∧ i = k⌝)
   have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R) jd jm js
@@ -2024,9 +2019,7 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
     (V' : Hist) (c : DataNU) (R R0 : Roots) (k : w64) (jd jm js i0 is : Ino)
     (hd hm : NamesH) (xr : Nat) (er : Fs.LogEntry) (Ds : backend.Data)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (γb : BNames) (P : BParams) (W Pk : IProp GF)
-    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
-    (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (γt : GName)
     (d : DA) (u : Nat) (hu : u < uint.nat k) (hr : d.ren = some (uint.nat k))
     (hs : d.snaps.lookup (uint.nat k) = some Ds) (hi : uint.nat (metaIdx Ds) = uint.nat k)
     (γf γc : GName) (g : DataGB) (SD WLb : Nat → IProp GF) (hg : gnAtB g γf)
@@ -2054,7 +2047,7 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
       bornRenSrc c L (uint.nat k) js is xr er -∗ Robust.dataRenName js i0 is xr er -∗
       osPathS (L := atCtxD L) R0 (config.snapDirOf c.dd) DFrac.discard js -∗ □ img L k Ds -∗
       dbCertS c.γ (some (uint.nat k)) Ds -∗ bbolt.fileHoldsMDurC is Ds -∗
-      £ 1 -∗ cmtInvKc γb P W Pk i0 (kbStageB c γc g.γb d.prov) IC Out gic gout γt Hk Pr -∗ token γt -∗
+      £ 1 -∗ runCrashB L i0 (kbStageB c γc g.γb d.prov) γt -∗ token γt -∗
       £ 1 -∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       dataRootU c L R0 -∗ idPfxInv c.gen c.pfx -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
@@ -2135,8 +2128,8 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
      namesIn_of_off _ _ (by simp)
       (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb))) hfm.2.2⟩
 
-  imod bornRunRen_directory Q L L' Dc V' c R0 k js i0 is xr er (img L) Ds DFrac.discard γb P W Pk
-      (kbStageB c γc g.γb d.prov) IC Out gic gout γt Hk Pr hQ nec d u hu hr hs Js jd jm (img L')
+  imod bornRunRen_directory Q L L' Dc V' c R0 k js i0 is xr er (img L) Ds DFrac.discard
+      (kbStageB c γc g.γb d.prov) γt hQ nec d u hu hr hs Js jd jm (img L')
       γf g WLb hg hrd hfs hV2 hw h1m htd htm (hJs jd hrd) hsd hfit (hD jd hrd)
       $$ Hsi Hr Hsrc Hren Hpath Hik Hfs Hlc Hcr Hci Htk Hsi' HJs Hown Hsp Hlc2 Hkeep Htr Himg
       with ⟨%Dr, %Dl, %Dn, %ko, %idb, %D', %d', %M, %E, HK, %hdbV, ⟨%hac, %hdb', %hout⟩, Hf', Hraw,
@@ -2294,7 +2287,7 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
   iunfold restHB at Hrest
   icases Hrest with ⟨#Hos, #Hab, #Hid, %Rreg, %M0, #HpRreg, #HpM0, #Hsh, #Himgs⟩
   icases H with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, -, -, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, -, Hfr, Hroot, -⟩, #Hsn, #Hfl⟩
+    Hcd, Htd, Hcm, -, -, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, -, Hfr, Hroot, -⟩, #Hsn, #Hfl⟩
   ihave %eR := dataPin_agreeB g.γR R0 Rreg $$ HpR HpRreg
   subst eR
   have hr : d.ren = some (uint.nat k) := (Or.resolve_left hpr.2.1 hren).1
@@ -2306,8 +2299,8 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK, HrS⟩
-  ihave ⟨HrK, #Hrun⟩ := Robust.dataReg_lookup g.γK (runHB c L γf g.γb) (γt, i0, d.prov, γc) $$ [HrK]
-  · iframe HrK Hpk
+  icases runPinB_read c L γf g γt i0 d.prov γc $$ [HrO HrK Hpk] with ⟨HrO, HrK, Hci⟩
+  · iframe HrO HrK Hpk
   ihave ⟨HrS, #Hdir⟩ := Robust.dataReg_lookup g.γS (dirHB c img L γf WLb) (γk, γl, γh) $$ [HrS]
   · iframe HrS Hps
   icases bigSepM_frameB (imgRdB img L g)
@@ -2337,8 +2330,6 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
   · inext
     iunfold dataHBB
     iframe HrI HrO HrK HrS
-  iunfold runHB at Hrun
-  icases Hrun with ⟨%γb, %P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
   iunfold dirHB at Hdir
   ihave Hkeep : snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
   · iunfold snapDirKeep
@@ -2347,8 +2338,7 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
   ihave Hroot := dataRootCB_join c L R0 $$ [Hroot]
   · iframe Hroot Hos Hab Hsh
   iapply bornRunRen_recover Q L L' V' c R R0 k jd jm js i0 is hd hm xr er Ds img eqD
-    γb P W Pk (kbStageIC c g.γb) (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D)))
-    gic gout γt Hk Pr d u hu hr hsD hD.2 γf γc g SD WLb hgn hf.1 hf.2.1 hfs hdf hQ hSD C A A2 w w' hM hcG
+    γt d u hu hr hsD hD.2 γf γc g SD WLb hgn hf.1 hf.2.1 hfs hdf hQ hSD C A A2 w w' hM hcG
     $$ Himg Hdet Hwlw Hgd Hc0 HSD Hw Hfr Hrow Htr Hfl [] Hcpy H2 H3 Hcd Hcm Hsrc Hren Hpath Hik Hcs Hfs
       Hc1 Hci Htok Hc2 Hkeep Hroot Hid Hin Hic Hcr
   iintro !> %j %D' %hj
