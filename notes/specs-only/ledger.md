@@ -51690,3 +51690,17 @@ Lead 2's record (472857eec67's 4b; its patch `d67/l2/ledger/0001-…`) for the t
   (b) The mode's tie in `srvEnvOk` is the implication `γ.rd = true → γk.au = false` (the 2901 admin arm's exclusion,
   `srvEnvOk_au`), not the equation `γ.rd = !γk.au`: the arm needs only this direction, and the boot's `γA.rd` is a
   separate post of the boot (the law's discharge needs `γA.rd = true` from there). Fewer producer obligations.
+- **Amendment (D67 lead 10, 2026-12-13).** (a) The swap's posts (`srvSnapAppliedG`, `srvSnapAppliedCrash`,
+  `srvSnapApplied`) carry the tie as the equation `b' = srvBeIface d'.be` in their pure conjunct (beside the existing
+  `E'.BkTie = srvBkTie d'`), and `srvBeTie E' b'` follows by `srvBeTie_mk` (new, `InvApplier`); simpler than a separate
+  `⌜srvBeTie E' b'⌝` and stronger. Producers (`srvSnapApplied_of_walk`, its crash form) give it by `rfl` (the swap's
+  `b'` is `srvBeIface d'.be` literally). (b) The run loop's `applyResRL` folds it into the `beSucc` pure
+  (`⌜beSucc … ∧ srvBeTie B.E B.b⌝`); `applyResStopRL` drops it (no consumer). The dead `applyRes`/`applyResOn`/
+  `applyResStopR` are left as they are. (c) The start bundles (`applyBuiltNA`, `applyBuilt`, `applyBuiltOn`,
+  `applyBuiltNAOn`, `applyBuiltC`, `applyBuiltR`, `srvRestartAtR(L)`) carry `⌜srvBeTie E b⌝` after `applyBackend γ ci b`;
+  `NewServer*` and the two cores set it by `srvBeTie_mk {d with cm := true} rfl`. (d) Green point before the boot's mode
+  parameter: the eight restatements of the boot's `%HγB` carry `γA.rd = false` (`consInv_alloc`'s default, kept by
+  `bootstrapBackend`), and `srvEnvOk`'s `γ.rd = true → γk.au = false` is discharged by absurdity at the five producer
+  tuples. Not the end state: the next step makes `rd` a parameter of the bootstrap contract (`false` replaced by `rd`,
+  `NewServer` passing `!ρ.rd.kv.au`), which the law needs at `γA.rd = true`. Polarity: premises of the apply-side specs
+  unchanged from lead 9's record; the bundles and boot posts claim more (producer side). Untrusted.
