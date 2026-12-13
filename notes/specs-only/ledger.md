@@ -46057,3 +46057,15 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
   with the same handle as the synced bound. After handoff use the allocation receipt.
 - These choices are untrusted realization definitions and helper proofs. No trusted statement, model
   input or theorem A premise moves. Existing consumers of the internal representation move together.
+
+## 2026-12-12 • I-R, I-W • W33 at the actual restart (zeldovich-codex-1)
+
+- After the single-owner WAL migration, the at-rest store consumes raftState and the WAL
+  crash law needs nodeCrashTok until the handoff. Giving those resources a second time in
+  realCodeR and memberRH would duplicate linear ownership at walOpen (bootstrap.go:646–675).
+- Keep the armed vacancy and persistent crash image in realCodeR. The store supplies raftState
+  at the handoff. The restart mark of memberRH keeps the one-shot γs, sufficient to rule out
+  a first-start crash. The WAL keep holds the crash token. Preserve member rows for ProtoX.
+- Seed the monotone commit name at the read commit. Use walBootPin agreement to convert
+  an at-rest bound and walPinF agreement for a bound issued after open. No change to ImgR,
+  theorem A, the crash credit, or any trusted text.
