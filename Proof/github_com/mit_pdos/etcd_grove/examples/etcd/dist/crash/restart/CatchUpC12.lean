@@ -671,9 +671,10 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
     · iframe
     ihave #Hwpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
     · iPkgInit
-    wp_apply (hL.snap γw v.w' w S σ «$a0_ptr» cs_ptr ⟨c, metaIdx D, metaTermOf D⟩ hcl hsz.1 hsz.2.2) $$ [HWw Hsp]
-      as %err ⟨%herr, Hsp, %w1, HWs, %hw1⟩
-    · iframe HWw Hsp
+    wp_apply (hL.snap γw γd γf v.w' w S σ «$a0_ptr» cs_ptr ⟨c, metaIdx D, metaTermOf D⟩ hcl hsz.1 hsz.2.2)
+      $$ [HWw Hsp] as %err ⟨%herr, Hsp, %w1, HWs, %hw1⟩
+    · iframe HWw Hsp HsdAt HSD
+      iunfold memSnapMade at Hsv; iexact Hsv
     subst herr
     (try wp_auto)
     -- `Save(st, nil)` at the snapshot (`cu.saveSnap`), `Sync()`, `Close()`

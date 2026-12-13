@@ -203,14 +203,14 @@ theorem restart_saveSnap (a : Inputs) :
 
 /-- I-CU. SaveSnapshot appends a record above the old commit and
 synchronizes it. The pending handle keeps the preceding clean read. -/
-theorem restart_snap :
+theorem restart_snap (a : Inputs) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    cu.snap.law (hG := ⟨G, atCtx L⟩)
-      (catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)) := by
+    cu.snap.law (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg)
+      (catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)) c.γ.cl := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro γw wl w S σ sp pc sm hrise hroom hsize
-  iintro %Φ ⟨-, Hc, Hsp⟩ HΦ
+  intro γw γd' γf' wl w S σ sp pc sm hrise hroom hsize
+  iintro %Φ ⟨-, Hc, Hsp, -, -, -⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hc
   icases Hc with ⟨%a, %sd0, %sloc0, %Hs, -, -, Hp, Ho, -⟩
   iunfold seamOpen at Ho

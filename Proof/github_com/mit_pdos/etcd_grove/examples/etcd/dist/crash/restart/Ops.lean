@@ -603,14 +603,18 @@ abbrev cu.saveRaise.law (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF) (cl 
 /-- **Arm B's `SaveSnapshot`** (I-W, I-CU; `bootstrap.go:826`): a snapshot record above the commit; the read is
 unchanged (`keepTie_snap_above`); `SaveSnapshot` syncs itself. The snapshot is owned, its conf state at `pc`, and given
 back at the same `pc` (route O, ledger `76f746ec006`; G8, `d04457605bc`): the catch-up then hands `&cs` to raft's
-`EnsureConfState` through `sn`. Realized by the WAL's pinned owned `SaveSnapshot` (pbfrac-2). -/
-abbrev cu.snap.law (C : CatchUpWI GF) : Prop :=
-  ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp pc : Loc)
+`EnsureConfState` through `sn`. Realized by the WAL's pinned owned `SaveSnapshot` (pbfrac-2). (WAL lead 18, the
+coordinator's ruling after #92 7675654883) The caller's facts of the snapshot, carried for the store's certificate of
+its record: valid in the cluster (`catchUp_snapValid`) and its index certified by the member's hook (`R.SD`, at the
+store's names `W.sdAt`). -/
+abbrev cu.snap.law (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF) (cl : Cluster) : Prop :=
+  ∀ (γw γd γf : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp pc : Loc)
     (md : SnapshotMetadataM),
   σ.commit < uint.nat md.Index' → uint.nat md.Index' < 2 ^ 61 →
   (walSrvMr.encSnap md false).length < 2 ^ 40 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ C.WOw γw wl w S σ ∗
-      walSnapOwnInP sp pc md }}
+      walSnapOwnInP sp pc md ∗ snapshotValid cl (SnapshotM.mk [] md) ∗ W.sdAt γw γd γf ∗
+      □ R.SD hG.goose_localGS γd γf (uint.nat md.Index') }}
     (App (Val (wl @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot"))
       (Val #sp))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walSnapOwnInP sp pc md ∗
@@ -677,7 +681,7 @@ structure CatchUpLaws (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF) (WOc :
   made : cu.made.law C
   raftView : cu.raftView.law C cl
   saveRaise : cu.saveRaise.law R W C cl
-  snap : cu.snap.law C
+  snap : cu.snap.law R W C cl
   saveSnap : cu.saveSnap.law R W C cl
   sync : cu.sync.law C
   close : cu.close.law C
