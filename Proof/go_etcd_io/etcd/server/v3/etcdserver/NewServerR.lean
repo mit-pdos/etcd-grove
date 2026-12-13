@@ -774,8 +774,11 @@ theorem NewServer.wp_proofRG
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
-  ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
-  · iintro !> %j -; itrivial
+  ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+      £ 1 -∗ |NC={⊤}=> □ iprop(True)) $$ []
+  · iintro !> %j #- - Hnc !>
+    iframe Hnc
+    try (iintro !>; itrivial)
   -- (member-start lead 24a) `NodeStartSpecR`'s membership form: raft's view at `A` the applied members' ids from the
   -- whole boot log (the voters, `srvMemIds_cfg_inv`), `confView`'s `confAt` arm
   imod srvMemIds_cfg_inv ⟨γ, [], W64 0⟩ γ.boot.length A ⊤ (by simp) (Nat.le_max_left _ _) $$ [Hsrl0 HA0] with %HidsR

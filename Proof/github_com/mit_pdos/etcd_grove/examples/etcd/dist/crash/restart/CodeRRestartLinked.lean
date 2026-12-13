@@ -120,6 +120,13 @@ theorem of_nodeStart (start : NodeStartSpecR (GF := GF) (hG := hG)) :
   have Hcs' : confStateIs cs m := by rw [Hm]; exact Hcs
   have Hmv : m = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀) := by
     rw [Hm]; show _ = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀); rw [HidsA]
+  -- (member-start lead 26) `NodeStartSpecR`'s received-snapshot row (`isRaftNode`'s form) from this law's stronger one
+  ihave #Hsdr' : □ (∀ j : w64, □ (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+      £ 1 -∗ |NC={⊤}=> □ sdK j) $$ []
+  · iintro !> %j #Hsaved - Hnc !>
+    iframe Hnc
+    iintro !>
+    iapply Hsdr $$ %j Hsaved
   wp_apply (start γr E b ss wal cl sd dq bv cv lok γs hw pv ctxs issued σ cs S m A₀ k0 sdK sdO)
     $$ [Hb Hc Hrest Hpeers Hvac HrS Hwrec] as %r ⟨%γw, %rv, %hn, Hpost⟩
   · iframe Hb Hc Hrest Hpeers Hvac HrS Hwrec

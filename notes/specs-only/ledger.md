@@ -48792,3 +48792,19 @@ restart) takes lead 24a's membership form: raft's view at `A₀` is `m = simple 
 `crash/skel/RestartNodeLinked.lean`: `X04.lawSeam` (W61, the start at codex-1's `X04.seamStartInputs`) and `X04.core`
 (W07, `NewServer.wp_proofRCore` with `wp_NewServerR`'s linked callees, the tagged close `bootstrappedServer.wp_CloseTag`).
 No interface hypotheses; no trusted text or axiom changes.
+
+## Member/Start lead 26: the fresh node start takes the received-snapshot row (2026-12-13; I-S, #92 7667553548 item 2)
+
+Spec: `NodeStartSpec` (`etcdserver/NodeStart.lean`, the first start). Defect: its `#Hsdr` premise demands
+`□ ∀ j, (∀ γd, ⌜snapLoc = some γd⌝ -∗ snapSaved γd j) -∗ sdK j`, a saved file alone giving the WAL hook. At the real
+hook `sdK = srvSnapSd γsd γf` that is unprovable (codex-1, interface.md "Independent blockers" 3): the registration
+needs the live generation's store, one later credit and an NC update (`m1/RecvStore.recv_store`). Evidence: `isRaftNode`'s
+own row (`InvRaftNode:2617`) and lead 24b's `seamRecvRow` are already `□ ∀ j, □ (…snapSaved γd j) -∗ £ 1 -∗ |NC={⊤}=> □ sdK j`;
+`raftNode_of_StartNode_law_holds` only converts the premise into that row (`NodeStartLinked:272`). Change: the premise takes
+that form (a weaker premise of a proved spec: claims more). Callers at `sdK = True` (`NewServer`, `NewServerR`,
+`NewServerLent`, the fresh core) prove it trivially. The restart's `NodeStartSpecR` (`:1014`) is unchanged here (its seam
+path goes through `seamRecv.law`). No trusted text or axiom changes.
+Addendum (same day, zeldovich-4 #92 7667579530: "fresh and restart"): the restart's `NodeStartSpecR` (`:1014`) takes the
+same form. Its callers: `NewServerR` (trivial hook) and `CodeRRestartLinked.of_nodeStart`, whose own law keeps the
+stronger old premise and converts before the call (statement unchanged). Generic producer at a live generation:
+`restart/RecvRow.recv_row` (`recv_store` at the WAL hook `srvSnapSd γsd γf`, in `seamRecvRow`'s form).
