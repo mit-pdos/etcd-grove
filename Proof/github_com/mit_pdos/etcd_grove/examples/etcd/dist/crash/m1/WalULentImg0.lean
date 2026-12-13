@@ -27,6 +27,30 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.et
 open Perennial.EtcdGrove.Robust (walNz walNz_prefix WalAbs walAbsOfHist walAbsOfHist_cons walReadsOf walHistH_crashK walKeep_crashK
   raftProtoX_of_crashW SDK walLentAt)
 
+section cut
+variable [GooseExts]
+
+/-- **Where a crash's next-generation WAL state comes from** (I-W; W45 P1.d', the gate's `crash` in the keep's form,
+T1 lead 22): the state `w` is the cut `j` of the kit's history `Hs`, from its synced mark `n` on, at the member's
+metadata `md`, reading `σ`; `F Hs n` is what the crash law knows of the history and its mark (the
+keep's crash law: `walSnapHistR`; the gate's interface: `P1Iface.FreshHist`). `walRestW` forgets the history, and
+`WalP1Gate`'s floor needs it to split the cut on its writes. -/
+def walP1Cut (F : WalHist → Nat → Prop) (md : Robust.WalMeta) (w : WalAbs) : Prop :=
+  ∃ (Hs : WalHist) (n j : Nat) (σ : StorContents), F Hs n ∧ n ≤ j ∧
+    j ≤ Hs.length ∧ walRead (Hs.take j) = some σ ∧ w = walAbsOfHist md (Hs.take j) j
+
+/-- **What the WAL keep's crash law knows of the history it crashes** (I-W; `walKeep_crashK`'s callback premise): at a
+zero synced mark the history has a snapshot record alone (`snapLone`). -/
+def walSnapHistR (Hs : WalHist) (n : Nat) : Prop := n = 0 → snapLone Hs
+
+/-- A cut state is made at the cut's metadata. -/
+theorem walP1Cut_made {F : WalHist → Nat → Prop} {md : Robust.WalMeta} {w : WalAbs}
+    (h : walP1Cut F md w) : ∃ H m, w = WalAbs.made md H m := by
+  obtain ⟨Hs, _, j, _, _, _, _, _, rfl⟩ := h
+  exact ⟨_, _, rfl⟩
+
+end cut
+
 section img0
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
@@ -57,7 +81,8 @@ theorem walLentImgK_to0 (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (h : WalH GF) 
 `walU_lentImg_rest` without `1 ≤ m`. A cut that kept no write (a torn or blank first `Save`) is `walRestRep`'s torn
 blank arm (`walFilesZ` at `made md [] 0`, G1); a written cut is its saved arm, as before. -/
 theorem walU_lentImg_rest0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
-    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (γn : SrvRaft) (h : WalH GF) (m : Nat) :
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
+    (h : WalH GF) (m : Nat) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI := srvStor (GF := GF) γn;
     ⊢ (crashed (hC := (atCtx L).goose_crashGS) -∗ |={⊤}=> walLentImgK0 L ℓ h m) -∗
@@ -65,12 +90,15 @@ theorem walU_lentImg_rest0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
         Fs.osInv (L := atCtx L')) -∗
       crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V') ∗ ∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
+        ⌜n = 0 → snapLone Hs⌝ -∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
+        (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+          ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
         ={(⊤ \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
           ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
               walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
             WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ (walAbsOfHist h.md (Hs.take j) j) ∗
-              ⌜∃ H m, walAbsOfHist h.md (Hs.take j) j = WalAbs.made h.md H m⌝ := by
+              ⌜walP1Cut walSnapHistR h.md (walAbsOfHist h.md (Hs.take j) j)⌝ := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γn
   iintro HWS ⟨Hrest, #Hos⟩ #Hcr
@@ -81,10 +109,10 @@ theorem walU_lentImg_rest0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   imodintro
   isplitl [Hin]
   · iexists h.R; iexact Hin
-  iintro %Hs %n %_ HH #Hn
+  iintro %Hs %n %hsl - - HH #Hn
   iunfold walLentAt at Hl
   icases Hl with ⟨⟨%p, %Hp, #Hm, #Hlb, %hpm⟩, %hl⟩
-  obtain ⟨-, id, cid, hid⟩ := hl
+  obtain ⟨-, id', cid, hid⟩ := hl
   icases walHistH_lb_agree h Hs Hp true $$ [HH Hlb] with ⟨HH, %hpre⟩
   · iframe HH Hlb
   ihave #Hk2 : (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W;
@@ -92,7 +120,7 @@ theorem walU_lentImg_rest0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   · rcases Nat.le_total n p with hnm | hmn
     · rw [Nat.max_eq_right hnm]; iexact Hm
     · rw [Nat.max_eq_left hmn]; iexact Hn
-  icases walHistH_crashK h W' Hs (max n p) id cid hid $$ [Hcw HH Hk2] with ⟨HH, %j, %hj, Hf⟩
+  icases walHistH_crashK h W' Hs (max n p) id' cid hid $$ [Hcw HH Hk2] with ⟨HH, %j, %hj, Hf⟩
   · iframe Hcw HH Hk2
   imodintro
   iframe HH
@@ -101,6 +129,8 @@ theorem walU_lentImg_rest0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   · ipureintro; exact ⟨by omega, hj.2⟩
   iintro %σ %hσ
   ihave HF := Hf $$ %σ %hσ
+  have hcut : walP1Cut walSnapHistR h.md (walAbsOfHist h.md (Hs.take j) j) :=
+    ⟨Hs, n, j, σ, hsl, by omega, hj.2, hσ.1, rfl⟩
   by_cases hz : walNz (Hs.take j) = []
   · -- (G1) no write kept: the torn blank arm
     have he := Perennial.EtcdGrove.Robust.walAbsOfHist_nz_nil h.md j hz
@@ -111,14 +141,14 @@ theorem walU_lentImg_rest0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
       isplitr
       · ipureintro; trivial
       iright
-      iexists 0, σ, id, cid
+      iexists 0, σ, id', cid
       isplitl
       · iunfold Perennial.EtcdGrove.Robust.walFilesZ
         iexists Hs.take j
         iframe HF
         ipureintro; exact hz
       · ipureintro; exact hid
-    ipureintro; exact ⟨_, _, he⟩
+    ipureintro; exact hcut
   have hne : walNz (Hs.take j) ≠ [] := hz
   obtain ⟨c, H, he⟩ := walAbsOfHist_cons h.md j hne
   have hr : c :: H = walReadsOf (Hs.take j) := by
@@ -129,16 +159,17 @@ theorem walU_lentImg_rest0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   · rw [he]
     iapply HK
     simp only [WalU.walRestRep]
-    iexists 0, σ, id, cid, Hs.take j
+    iexists 0, σ, id', cid, Hs.take j
     iframe HF
     ipureintro
     exact ⟨hid, by rw [List.take_take, Nat.min_self], hr⟩
-  ipureintro; exact ⟨_, _, rfl⟩
+  ipureintro; exact hcut
 
 
 /-- **The WAL keep's crash law at any synced mark** (I-W, I-R; P1.d'): `walKeep_crashK_img` over `walLentImgK0` and
 `walU_lentImg_rest0`, so a first boot's crash inside the first `Save` (mark 0) is covered, its zero-write cut at
-`walRestRep`'s torn blank arm. -/
+`walRestRep`'s torn blank arm. (T1 lead 22) The next generation's state comes with its cut (`walP1Cut`), which the P1
+gate's floor splits on its writes. -/
 theorem walKeep_crashK_img0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (γn : SrvRaft) (id : w64)
     (νk : WalNamesK GF) (h : WalH GF) (m : Nat) (WLb : Nat → IProp GF)
@@ -153,11 +184,11 @@ theorem walKeep_crashK_img0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L'))
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V')
-      (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜∃ H m, w = WalAbs.made h.md H m⌝)) (raftProtoX γn.cl id) := by
+      (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜walP1Cut walSnapHistR h.md w⌝)) (raftProtoX γn.cl id) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γn
-  refine walKeep_crashK γn id νk h (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜∃ H m, w = WalAbs.made h.md H m⌝)) (raftProtoX γn.cl id) _ _ _
-    WLb hWLb (walU_lentImg_rest0 L L' ℓ Q hQ V' γn h m) ?_
+  refine walKeep_crashK γn id νk h (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜walP1Cut walSnapHistR h.md w⌝)) (raftProtoX γn.cl id) _ _ _
+    WLb hWLb (walU_lentImg_rest0 L L' ℓ Q hQ V' γn id νk h m) ?_
   intro S σ l Hc
   iintro HS Hv %hf #Hsc #Hl
   iapply (raftProtoX_of_crashW γn.cl id S σ l Hc h.md hf) $$ HS Hv Hsc Hl
