@@ -47424,3 +47424,12 @@ and are persistent and generation-independent. Keep them also on
 the code side, in X04.codeW next to the floor record. This supplies
 the actual snapshot-location fact needed by W06 dSnapDir and the
 seam's Mem without changing codeImg, Start or the cluster model.
+
+## W27 pins the boot transition to the selected state, #92 7664627008 A
+
+I-R, I-CU. The pending handoff names the state S selected by C12.
+Robust.bootFixOf only states existence of a fix with this crash image.
+Keep its witnesses and S = raftBootFix S0 ci e.term rt together, or
+S = S0 on the unchanged arm. This lets the live boot law update the
+actual durable state using the vacancy from CodeR. The same witnesses
+are available to the existing catch-up step. No change to raft's law.
