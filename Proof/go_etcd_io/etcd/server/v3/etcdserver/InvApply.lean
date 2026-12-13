@@ -127,11 +127,15 @@ structure ApplyPhys where
   index (`uint.nat m0.1`, `lsOwn`); half the batch lock's (`srvPr`), half the apply protocol's link (`consLk`'s boot
   part, then the server link's live part, `ilLk`) -/
   ls : GName
+  /-- (I-L, ledger 2026-12-12 "the batch lock's floor as a fixed row of `metaTMR`") `monoNatAuthOwn`: the lock
+  generation's floor of the stored index (`srvLockQ`), allocated where the backend's names are, at its opened stored
+  index (`srvLockQ_alloc`); the whole authority in the batch lock's resource (`metaTMR`), moved up by every save -/
+  q : GName
 
 instance ApplyPhys.countable : Pos.Countable ApplyPhys :=
   .ofInjective
-    (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls, π.rk0, π.ck, π.ls))
-    (by rintro ⟨a, b, c, d, e, f, g, h, i, j⟩ ⟨a', b', c', d', e', f', g', h', i', j'⟩ hh;
+    (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls, π.rk0, π.ck, π.ls, π.q))
+    (by rintro ⟨a, b, c, d, e, f, g, h, i, j, k⟩ ⟨a', b', c', d', e', f', g', h', i', j', k'⟩ hh;
         have hh := Pos.encode_inj hh; simp_all)
 
 /-- The ghost names of the protocol: the logical ones (`ci`, `st`, `fz`, `cur`, `reg`), fixed for
@@ -481,6 +485,37 @@ def lsOwn (π : ApplyPhys) : IProp GF := monoNatAuthOwn π.ls (1 : Qp).half (uin
 
 instance lsOwn_timeless (π : ApplyPhys) : Timeless (lsOwn (GF := GF) π) := by
   unfold lsOwn monoNatAuthOwn; infer_instance
+
+/-- (I-L) **The server's batch-lock floor at the stored index `a`**: the authority of the lock generation's floor `γq`
+at `a` (`metaTMR`'s fixed row at `π.q`; `kbIcLaw_floor` reads it). -/
+def srvLockQ (γq : GName) (a : w64) : IProp GF := monoNatAuthOwn γq 1 (uint.nat a)
+
+instance srvLockQ_timeless (γq : GName) (a : w64) : Timeless (srvLockQ (GF := GF) γq a) := by
+  unfold srvLockQ monoNatAuthOwn; infer_instance
+
+/-- (I-L) **The floor moves up with every save** (`metaTMR_after_save`). -/
+theorem srvLockQ_hQ (γq : GName) :
+    ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ srvLockQ (GF := GF) γq a ==∗ srvLockQ γq b) := by
+  iintro !> %a %b %hab Ha
+  unfold srvLockQ
+  imod mono_nat_own_update (uint.nat b) (by word) $$ Ha with ⟨Ha, -⟩
+  imodintro
+  iexact Ha
+
+/-- (I-L) **A lock generation's floor, allocated at the stored index `a` it opens at**: the row, and the lower bound the
+data payload keeps (`kbIcLaw_floor`'s `hKB`). -/
+theorem srvLockQ_alloc (a : w64) :
+    ⊢ |==> ∃ γq : GName, srvLockQ (GF := GF) γq a ∗ monoNatLbOwn γq (uint.nat a) := by
+  unfold srvLockQ
+  iapply mono_nat_own_alloc
+
+/-- (I-L) The row's lower bound at its index. -/
+theorem srvLockQ_lb (γq : GName) (a : w64) :
+    srvLockQ (GF := GF) γq a ⊢ srvLockQ γq a ∗ monoNatLbOwn γq (uint.nat a) := by
+  unfold srvLockQ
+  iintro Ha
+  ihave #Hlb := monoNatLbOwn_get γq 1 (uint.nat a) $$ Ha
+  iframe Ha Hlb
 
 /-- (I-L) **Allocating a backend's counter** at the stored index `n`, both halves. -/
 theorem lsOwn_alloc (n : Nat) :
@@ -2196,24 +2231,24 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   imod token_alloc with ⟨%γfz, Hfz⟩
   -- (I-L, the fold) the placeholder backend's counter, at its stored index; the batch lock's half is dropped
   imod (lsOwn_alloc (GF := GF) (uint.nat m0.1)) with ⟨%γls, Hls, -⟩
-  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
+  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
   imod (monoListAuthOwn_update (GF := GF) (γ := greg)
-    [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls⟩ : ApplyPhys)] (List.nil_prefix)) $$ Ha0
+    [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys)] (List.nil_prefix)) $$ Ha0
     with ⟨Ha, #Hlb⟩
   imod (mono_list_own_alloc (GF := GF) ([] : List (ApplyPhys × GName))) with ⟨%γfut, Haf, -⟩
-  ihave #Hidx := monoListIdxOwn_get (γ := greg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls⟩ : ApplyPhys) rfl $$ Hlb
+  ihave #Hidx := monoListIdxOwn_get (γ := greg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys) rfl $$ Hlb
   icases (ghostVar_split_half γst 1 (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState)).1 $$ Hst
     with ⟨Hst1, Hst2⟩
   icases (ghostVar_split_half γmt 1 m0.1).1 $$ Hmt with ⟨Hmt1, Hmt2⟩
-  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls⟩ : ApplyPhys)).1 $$ Hcur
+  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys)).1 $$ Hcur
     with ⟨Hcur1, Hcur2⟩
   ihave Hbt' : dghostVar γbt (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half) false $$ [Hbt]
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hbt
   icases dghostVar_split γbt false _ _ $$ Hbt' with ⟨Hbt1, Hbt2⟩
-  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls⟩⟩ : ApplyNames)
+  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩⟩ : ApplyNames)
   -- (d6 §13.10) the caller's link, in its boot part
   ihave HL : consLk (GF := GF)
-      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls⟩⟩ : ApplyNames) Lk
+      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩⟩ : ApplyNames) Lk
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState) $$ [HB Hls]
   · iunfold consLk; ileft; iframe HB; iunfold lsOwn; iframe Hls; ipureintro; rfl
   isplitr
@@ -2222,7 +2257,7 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   · iapply inv_alloc applyN Ms
     inext
     iunfold consInv
-    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls⟩ : ApplyPhys), ([] : List ApplyPhys),
+    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys), ([] : List ApplyPhys),
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState), m0.1, false
     iframe Hcur1 Hir HL
     isplitl [Hk Hst1 Hmt1 Hwr Hfz]
