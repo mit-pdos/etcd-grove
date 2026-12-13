@@ -52793,3 +52793,24 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   No axiom, trusted model or final statement.
 - **Evidence:** WAL lead 28's scratch `wal/lead28/L28A.lean` (lean-check exit 0; `walSelfR_cut`, `walSelfR_nil`,
   `walRecRest` print only propext, Classical.choice, Quot.sound).
+
+## 2026-12-13 — option (A): a WAL created this generation crashes to its own history or `[]` (`walPreZ`) (branch `z4-t1-torn/2026-12-13`; WAL lead 39 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** the WAL library's crash view `walCrashPre` (`Crash.lean`), `walPreRes` (`Inv.lean`), `Create`'s rename update
+  `walCreateX` (`CreateU.lean`; `wal.Create.spec`, `wal.Create.specSrv` and their clients).
+- **Defect (WAL lead 32, #92 7677606979; codex-1 7677621744):** the fresh member's store, created this generation, crashes
+  to a new `walPreH` that `walPreH_crash` states as `d.H`, `[]`, or the generation's own element `walPreH (W := W) dir H0`.
+  The third arm needs the old record at the image the fresh boot started from (`.none`, or blank then `Discard`), which
+  cannot be certified. In Go it cannot happen: `Create` writes a fresh, preallocated segment, so the new layout's `pre` is
+  `[]` (`CreateAu.lean:240`), and every later layout of the directory keeps `pre = []` (`PreKeep`). `walCrashPre`'s boxed
+  conclusion forgets the layout, and `P !! dir` still names the boot incarnation's element after `Discard`, so the client
+  cannot conclude it.
+- **Change:** `walPreZ dir` (I-W; persistent, a new ghost map `WalGS.γpz`): every layout of `dir` has `pre = []` for the
+  rest of the generation. Its authority `Z` is in `walPreRes` with `∀ d ∈ Z, ∀ lay, Ls !! d = some lay → lay.pre = []`
+  (kept by `PreMono`, so by every layout change and by `Discard`'s delete). `Create`'s rename mints it (`walCreateX`'s
+  post gains `walPreZ dir`). `walCrashPre` freezes `Z` with `P`; its third arm carries `⌜dir ∉ Z⌝` (taken only when the
+  crash layout's `pre ≠ []`; a cut's pending alternative has the same `pre`, `AltOk`). New `walPreH_crashZ`: with
+  `walPreZ dir`, the new element is `d.H` or `[]`. `walPreH_crash`'s statement is unchanged.
+- **Polarity:** untrusted (WAL-proof ghost state and an intermediate spec's post gaining a persistent conjunct; `Create`
+  proves it). `WalGS` gains a field: the trust base's rows that mention `WalGS` may move (the record-field class); reported
+  with the `tcb --check` rows. No axiom, trusted model or final statement.
