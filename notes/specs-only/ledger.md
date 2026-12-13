@@ -47848,3 +47848,16 @@ of raft's state is then served by the durability invariant
   committed from 0 (`νk.rk = 0`), as `storeDurR` requires.
 No trusted text, axiom or theorem A statement changes. Theorem A's
 closure does not reach `NodeStartSpecRK` (lead 19's ClosureChk).
+
+## Local SaveSnap at the synced index, #92 7664956162 and 7665501335
+
+I-W, I-B, I-S. The snapshot call commits its backend before writing
+a local snapshot at ai. A receipt for every j below ai gives no receipt
+at ai. Extend srvRmSup so one invocation at the actual synced commit
+returns the caller's same Rt, a boxed Own ai for SaveSnap and the
+existing removal family for j < ai. Own is an explicit input to both
+snapshot contracts. Index rnWalTokA by that same Own and retain the
+node's equality γ.sdo = Own alongside the conversion to γ.walK.sd and
+the boot guard. Keep plain callers at Own := fun _ => True. The lent
+producer owes the endpoint at its generation's floor. No change to a
+file-system operation, its trusted statement or a removal threshold.
