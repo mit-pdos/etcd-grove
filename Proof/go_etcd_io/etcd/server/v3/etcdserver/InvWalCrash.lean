@@ -95,6 +95,15 @@ def durOf (vk : WalViewK) : RaftState :=
   | none => vk.1.S
   | some (v0, _, _) => v0.S
 
+/-- (I-W; WAL lead 59, codex-1 #92 7679058312) **The entered view's handed log**: the view's, or the pending
+batch's starting one (`durOf`'s log). The body's handed-log authority (`ν.cm`) is at it: a `Save` hands no log
+lower bound until its *enter* (`rnDurK_enter.law`), so a lower bound `walCommitLb ν l` bounds the log the crash
+images up to the pending `Save` hold (`crashOk`). -/
+abbrev entL (vk : WalViewK) : List LogEntry :=
+  match vk.2 with
+  | none => vk.1.l
+  | some (v0, _, _) => v0.l
+
 /-- **Records `σ` a restart may start node of durable state `S` from**: they hold `S` (`StorageHoldsHF`).
 (R3-36, 2026-11-29: until then also "their base within the handed log `l`", false once a restart's dangling
 snapshot record is revived above the handed log (R3-34); the crash law takes the committed log
@@ -132,9 +141,17 @@ def HistReadOk (Hs : WalHist) (n : Nat) : Prop :=
 
 /-- **The pending batch's facts**: the durable log before it agreeing with its handed log (as
 `ViewOk`'s). (P5, 2026-11-25: no longer "at no pending received snapshot": the `Save` after a received
-snapshot's `SaveSnap` starts from the view with that snapshot pending.) -/
+snapshot's `SaveSnap` starts from the view with that snapshot pending.) (I-W; WAL lead 59, #92 7679058312) And
+the handed log before it a prefix of the batch's (`WalSaveStep`'s): the entered log (`entL`) within the view's. -/
 def PendOkK (vk : WalViewK) : Prop :=
-  ∀ v0 γb pos, vk.2 = some (v0, γb, pos) → DurAgrees v0.S v0.l
+  ∀ v0 γb pos, vk.2 = some (v0, γb, pos) → DurAgrees v0.S v0.l ∧ v0.l <+: vk.1.l
+
+/-- The entered log is a prefix of the view's. -/
+theorem entL_prefix {vk : WalViewK} (h : PendOkK vk) : entL vk <+: vk.1.l := by
+  unfold entL
+  match hv : vk.2 with
+  | none => exact List.prefix_refl _
+  | some (v0, γb, pos) => exact (h v0 γb pos hv).2
 
 /-- **The pending batch's `Save` record is in the history.** -/
 def PosOkK (vk : WalViewK) (Hs : WalHist) : Prop :=
@@ -1371,10 +1388,12 @@ owner learns at each append, `walAppendOkK`; until then the handed slot's only) 
 (`walBcK`). (hF0e S3b, #84
 7471796484, (i) with a Bool flag) The view carries a fresh flag `f` beside it (`rnWalViewKF`, the loop's half): while
 it is `true`, nothing was saved and the view is the first start's (`rnViewK0`), so a first start's slot holding the
-loop's half at `true` finds the empty history here; a `Save`/`SaveSnap` sets it `false`. -/
+loop's half at `true` finds the empty history here; a `Save`/`SaveSnap` sets it `false`. (WAL lead 59, #92
+7679058312) The handed log's authority is at the entered log (`entL`), not the pending batch's: its lower bounds bound
+what the crash images hold. -/
 def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : IProp GF :=
   iprop(∃ (vk : WalViewK) (σ : StorContents) (Hs : WalHist) (n : Nat) (f : Bool),
-    ghostVar νk.ν.view (1 : Qp).half (vk, f) ∗ monoListAuthOwn νk.ν.cm 1 vk.1.l ∗
+    ghostVar νk.ν.view (1 : Qp).half (vk, f) ∗ monoListAuthOwn νk.ν.cm 1 (entL vk) ∗
     dghostVar νk.tkn (DFrac.own 1) () ∗ walHistShK νk.γs (1 : Qp).half Hs ∗ ⌜f = true → Hs = [] ∧ vk = (walView0, none)⌝ ∗
     walSnapCert γn.cl (recsOf vk.1 σ) ∗
     (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
@@ -1526,7 +1545,7 @@ reading the saved records (`walRead_of_fold`: their base at or below their commi
 *enter* record saved at `γb` (`rnPendRec`, the loop keeping the saved proposition): at the commit,
 the batch pending at its record's position `|Hs|` (`(v', some (v, γb, |Hs|))`), its record deposited (dropped on the crashed side), the
 handed log committed (`isCommittedLogLb`), and the history `Hs` the `Save` committed at given to the
-loop (`walSaveH.law`'s `Q`), with the handed log's lower bound; (P5) the last saved hard state before
+loop (`walSaveH.law`'s `Q`) (WAL lead 59: no longer the handed log's lower bound, which the *enter* gives); (P5) the last saved hard state before
 the `Save` the view's (`walLastHS Hs = v.hs`: what `raft.MustSync` compared, for a commit-only batch's
 *enter*). (P5 (b)) The update is the contract's, over the history: the invariant's reads give the
 new prefix's (`HistReadsK` at the `Save`'s commit). (v6 §2.2 step 2) Over the history's share and the slot's
@@ -1550,7 +1569,7 @@ abbrev rnDurK_save.law : Prop :=
       AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
         <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.save hs es]) ∗ νk.ab (Hs ++ [WalOpG.save hs es]) c,
           COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.save hs es]) ∗
-            (rnWalViewK νk (v', some (v, γb, Hs.length)) ∗ walCommitLb νk.ν v'.l ∗
+            (rnWalViewK νk (v', some (v, γb, Hs.length)) ∗
             -- (#92 D22, E 7609929119) the `Save`'s record at its position, for the *enter*'s unsynced case
             monoListIdxOwn νk.γs Hs.length (WalOpG.save hs es) ∗
             -- (D14, ledger 2026-12-12) the history through the `Save`'s record, for `rnDurK_commitLb.law`
@@ -1597,7 +1616,10 @@ abbrev rnDurK_enter.law : Prop :=
         readyMsgs γn.cl srvClusterN id ms ∗ nodeRunning n γn.cl srvClusterN q ∗
         -- (#92 D22, local form) a non-empty handed log has the first record synced (`histOk_idle_nil`): the
         -- notifyc payload (`rnWalHanded`)
-        (⌜v'.l = []⌝ ∨ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)))
+        (⌜v'.l = []⌝ ∨ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)) ∗
+        -- (WAL lead 59, #92 7679058312) the handed log's lower bound, from the *enter* on (the body's authority
+        -- at the entered log, `entL`; until 2026-12-13 the `Save`'s)
+        walCommitLb νk.ν v'.l)
 
 /-- **The apply thread's own `SaveSnap`** (`rnDur_ownSnap_au` with the crash side): at an index of a
 handed log `l` it learned, at the term `l` has there; every complete prefix keeps holding the state
