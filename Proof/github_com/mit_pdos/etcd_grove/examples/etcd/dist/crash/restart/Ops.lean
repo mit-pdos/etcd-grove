@@ -538,23 +538,10 @@ def walRecRowsC (σ : StorContents) (v : bootstrappedWAL) : IProp GF :=
 
 /-- **An owned `walpb.Snapshot` at `sp` of metadata `md`, its `ConfState` field at `pc`** (I-W: the catch-up's
 snapshot argument, owned by the calling thread, its conf state `csOwnP pc` included; route O with the pointer pinned,
-ledger `76f746ec006` and `d04457605bc` (G8)). Written field for field as pinsnap's `snapOwnPin sp c sc csc pc`
-(pbfrac-2, `/shared/tmp/zeldovich-proving-3/pinsnap/spec-text.md`): once that lands this is
-`∃ c, snapOwnAnyAt pc sp c ∗ ⌜…⌝`, and the realization of `cu.snap.law` is `SaveSnapshot.specOwnedAt` at `pc`
-(`walSnapOwnAtP Mr pc`, adding `snapEnc c = Mr.encSnap md al`, as the frozen `walSnapAt` has it). -/
+ledger `76f746ec006` and `d04457605bc` (G8)). The caller constructs a literal without AutoLeave,
+with a present bounded configuration. Keep the encoding equality across the call. -/
 def walSnapOwnInP (sp pc : Loc) (md : SnapshotMetadataM) : IProp GF :=
-  iprop(∃ (c : WalEnc.WalSnapC) (sc csc : w32)
-      (st : google_golang_org.protobuf.internal.impl.MessageState) (pi pt : Loc) (us : GoSlice),
-    ⌜sp ≠ null⌝ ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"state"] ↦ st ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Index"] ↦ pi ∗ recCell pi c.index ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"Term"] ↦ pt ∗ recCell pt c.term ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"ConfState"] ↦ pc ∗
-      walCsOwnOpt pc c.confState csc ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* c.uf ∗
-    sp.[go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
-    ⌜ufWire WalEnc.walSnapSchema c.uf⌝ ∗
-    ⌜c.model = md ∧ c.index = some md.Index' ∧ c.term = some md.Term' ∧ c.confState.isSome⌝)
+  walSnapOwnAtP walSrvMr pc sp md false true
 
 /-- **The open WAL's split** (I-W, I-R; ghost): `WOc` is the handle and the record's rows at the last read. -/
 abbrev cu.split.law (C : CatchUpWI GF) (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) :
@@ -606,7 +593,8 @@ back at the same `pc` (route O, ledger `76f746ec006`; G8, `d04457605bc`): the ca
 abbrev cu.snap.law (C : CatchUpWI GF) : Prop :=
   ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp pc : Loc)
     (md : SnapshotMetadataM),
-  σ.commit < uint.nat md.Index' →
+  σ.commit < uint.nat md.Index' → uint.nat md.Index' < 2 ^ 61 →
+  (walSrvMr.encSnap md false).length < 2 ^ 40 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ C.WOw γw wl w S σ ∗
       walSnapOwnInP sp pc md }}
     (App (Val (wl @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot"))
