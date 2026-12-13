@@ -363,23 +363,23 @@ payload, and agreement on the durable name fixes the inode. Join the
 two shares for the open. The last wand restores the journal on retry. -/
 theorem bornInstall_syncName (c : DataNU) (L : GooseLocalGS GF) (g : DataGB)
     (WLb : Nat → IProp GF) (R : Roots) (j : w64) (J old i : Ino) (hs h : NamesH)
-    (d : DA) (D : Data)
+    (d : DA) (D : Data) (q : Qp)
     (hok : runRenOk (some j) d.ren (renImageB d.ren d.snaps))
     (hz : true = d.ren.isSome) (hi : h.cur !! go!"db" = some (.file i)) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
     let P := runDbB c L g R WLb J old hs (some j) d.ren (renImageB d.ren d.snaps);
     let N := fun q : Qp => osNames (L := atCtxD L) J (.only [go!"db"]) (.own q) h;
-    P ∗ ghostMapElem g.γT j DFrac.discard D ∗ N srvRowShare ∗ nameCrash h J go!"db" (durNamed i) ⊢
+    P ∗ ghostMapElem g.γT j DFrac.discard D ∗ N q ∗ nameCrash h J go!"db" (durNamed i) ⊢
       ⌜d.ren = some (uint.nat j) ∧ d.snaps.lookup (uint.nat j) = some D ∧
         uint.nat (metaIdx D) = uint.nat j⌝ ∗
       nameCrash h J go!"db" (durNamed i) ∗ dbCertS c.γ (some (uint.nat j)) D ∗
-      □ WLb (uint.nat j) ∗ N 1 ∗ bbolt.fileHoldsMDurC i D ∗
-      (N 1 -∗ bbolt.fileHoldsMDurC i D -∗ P ∗ N srvRowShare) := by
+      □ WLb (uint.nat j) ∗ N ((1 : Qp).half + q) ∗ bbolt.fileHoldsMDurC i D ∗
+      (N ((1 : Qp).half + q) -∗ bbolt.fileHoldsMDurC i D -∗ P ∗ N q) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro P N
   have hr := (Or.resolve_left hok (by intro hr; simp [hr] at hz)).1
   unfold P N
-  simp only [hr, runDbB, srvRowShare]
+  simp only [hr, runDbB]
   iintro ⟨⟨%V, %is, %xr, %er, %hv, Hsrc, Hren, #Hp, #Hpin, #Ht, #Hcert, #Hw, Hfile⟩, #Hlit, Hq, #Hdur⟩
   ihave %he := ghostMapElem_agree j g.γT _ _ V D $$ Ht Hlit
   subst V
@@ -391,8 +391,7 @@ theorem bornInstall_syncName (c : DataNU) (L : GooseLocalGS GF) (g : DataGB)
   have eq := hi'.symm.trans hi
   simp only [Option.some.injEq, Fs.Node.file.injEq] at eq
   subst is
-  have hsplit := osNames_frac (GF := GF) (L := atCtxD L) J (.only [go!"db"]) (1 : Qp).half (1 : Qp).half h
-  rw [Qp.half_add_half] at hsplit
+  have hsplit := osNames_frac (GF := GF) (L := atCtxD L) J (.only [go!"db"]) (1 : Qp).half q h
   iframe Hdur Hcert Hfile
   isplitr; · ipureintro; exact ⟨trivial, hv.1, hv.2⟩
   isplitr; · imodintro; iexact Hw
@@ -413,6 +412,93 @@ theorem bornInstall_syncName (c : DataNU) (L : GooseLocalGS GF) (g : DataGB)
     iframe Hprev
     ipureintro; exact hc
   imodintro; iexact Hw
+
+set_option maxHeartbeats 3500000 in
+/-- I-S, I-B, I-F. The live open on an existing, durable name. Code
+keeps a quarter outside the update. Hold the member open across the
+filesystem step so that a retry restores its original half as well as
+the file. Only a commit changes the member and the provenance halves. -/
+theorem bornInstall_openStep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB)
+    (γd : GName) (WLb : Nat → IProp GF) (R : Roots) (j : w64) (J old i : Ino)
+    (hs h : NamesH) (d : DA) (D : Data) (hlive : Robust.dbLive D)
+    (hok : runRenOk (some j) d.ren (renImageB d.ren d.snaps))
+    (hz : true = d.ren.isSome) (hi : h.cur !! go!"db" = some (.file i))
+    (M : CoPset) (hN : (↑memberUN : CoPset) ⊆ M) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
+    let P := runDbB c L g R WLb J old hs (some j) d.ren (renImageB d.ren d.snaps);
+    let N := fun q : Qp => osNames (L := atCtxD L) J (.only [go!"db"]) (.own q) h;
+    let V := fun a : DA => iprop(dataAbsU γd (1 : Qp).half a ∗
+      ghostVar g.γpv (1 : Qp).half (a.prov, a.db) ∗
+      ∃ p : Option Nat × Option Data, ghostVar g.γpv (1 : Qp).half p);
+    ⊢ bornInstallReceipt c L γd j -∗ srvImageM c.γ j D -∗
+      ghostMapElem g.γT j DFrac.discard D -∗ nameCrash h J go!"db" (durNamed i) -∗
+      V d -∗ P -∗ N Qp.quarter -∗ notCrashed ={M, ∅}=∗
+      ⌜uint.nat (metaIdx D) = uint.nat j⌝ ∗ dbCertS c.γ (some (uint.nat j)) D ∗
+      □ WLb (uint.nat j) ∗ N Qp.threeQuarters ∗ bbolt.openFileC h go!"db" D ∗ notCrashed ∗
+      ((N Qp.threeQuarters -∗ bbolt.openFileC h go!"db" D ={∅, M}=∗ V d ∗ P ∗ N Qp.quarter) ∧
+       (∀ (o : Option (Nat × Nat × Ino)) (i' : Ino), ⌜crIno go!"db" h o i'⌝ -∗
+        crOut J (.only [go!"db"]) go!"db" h (.own Qp.threeQuarters) o ={∅, M}=∗
+        ⌜o = none ∧ i' = i⌝ ∗ V (daRenDone (uint.nat j) D d) ∗
+        N (1 : Qp).half ∗ N Qp.quarter)) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro P N V
+  unfold P N V
+  simp only [Robust.threeQuarters_half', bbolt.openFileC, hi, bbolt.fileHoldsMDurCI]
+  iintro Hrec #Himg #Hlit #Hdur ⟨Hd, Hpv, %p, Hpv'⟩ Hdb Hq Hnc
+  icases bornInstall_syncName c L g WLb R j J old i hs h d D Qp.quarter hok hz hi
+    $$ [$Hdb $Hlit $Hq $Hdur] with ⟨%hd, -, #Hcert, #Hw, Hnames, Hfile, Hback⟩
+  iunfold bornInstallReceipt at Hrec
+  icases Hrec with ⟨%RH, %WH, %RU, %FU, %id, %γw, %γc, %γt, %γa, #Hmi, #Hav⟩
+  icases recv_image_lb c.γ j D $$ Himg with ⟨%C, #Hlb, -⟩
+  ihave Hau := serve_renDone (skelK c.γ.cl) (skelK_Clb_cmp c.γ.cl) RH WH RU FU c.γ.cl id
+    γw γd γc γt γa (uint.nat j) (uint.nat j) D C M hN $$ Hmi Hav Hlb
+  ihave Hacc := osAUncX_unfold (L := atCtxD L) _ _ _ M $$ Hau
+  unfold osAUncXPre
+  imod Hacc $$ Hnc with ⟨%x, Hα, Hnc, Hcl⟩
+  icases dataAbsU_agree γd _ _ _ _ $$ Hα Hd with %hx
+  subst x
+  imodintro
+  iframe Hcert Hnames Hnc
+  isplitr; · ipureintro; exact hd.2.2
+  isplitr; · imodintro; iexact Hw
+  isplitl [Hfile]; · ileft; iexact Hfile
+  isplit
+  · iintro Hnames (Hfile | ⟨%he, -⟩)
+    · icases Hcl with ⟨Hab, -⟩
+      imod Hab $$ Hα with -
+      ihave ⟨Hdb, Hq⟩ := Hback $$ Hnames Hfile
+      imodintro
+      iframe Hdb Hq Hd Hpv
+      iexists p; iexact Hpv'
+    · exact absurd he (Robust.dbLive_ne hlive)
+  iintro %o %i' %hcr Hout
+  rcases o with _ | ⟨x, s, k⟩
+  case some =>
+    isimp only [crOut] at Hout
+    icases Hout with ⟨%hc, -⟩
+    exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
+  have ei : i' = i := by
+    simp only [crIno, hi, Option.some.injEq, Fs.Node.file.injEq] at hcr
+    exact hcr.symm
+  isimp only [crOut] at Hout
+  icases (osNames_frac (L := atCtxD L) J (.only [go!"db"]) (1 : Qp).half Qp.quarter h).1
+    $$ Hout with ⟨Hhalf, Hq⟩
+  iunfold dataAbsU at Hα Hd
+  imod ghostVar_update_halves (daRenDone (uint.nat j) D d) γd _ _ $$ Hα Hd with ⟨Hα, Hd⟩
+  imod ghostVar_update_halves (some (uint.nat j), some D) g.γpv _ _ $$ Hpv Hpv' with ⟨Hpv, Hpv'⟩
+  icases Hcl with ⟨-, Hco⟩
+  imod Hco $$ %() [Hα] with _
+  · isplitr
+    · ipureintro; exact renDonePre_of_da c.γ.cl _ D d hd.1 hd.2.1
+    iunfold dataAbsU; iexact Hα
+  imodintro
+  iframe Hhalf Hq
+  isplitr; · ipureintro; exact ⟨rfl, ei⟩
+  iunfold dataAbsU
+  iframe Hd
+  isplitl [Hpv]
+  · isimp only [daRenDone]; iexact Hpv
+  iexists (some (uint.nat j), some D); iexact Hpv'
 
 end arms
 end Perennial.EtcdGrove.etcd_dist.Skel
