@@ -358,9 +358,10 @@ theorem allocPendR_shoot (γw : GName) :
   iexists Hs, S0, γt, γa, γs
   iframe Hr Hw
 
-/-- I-W, I-R. The same discarded record as `sdAtR` fixes the commit and crash names. -/
+/-- I-W, I-R. The same discarded record as `sdAtR` fixes the commit and crash names; (I-W, I-S; WAL lead 78) its list
+starts with the member's torn flag `γT` and the store's mint permit `γm` (`tornNmR`). -/
 def storeBindR (γw γb : GName) (x : CrashNames) : IProp GF :=
-  iprop(∃ (γd γf : GName), dghostVar (GF := GF) (auxOf γw).2.2.2.1 .discard (γd, γf, γb, x.toList))
+  iprop(∃ (γd γf γT γm : GName), dghostVar (GF := GF) (auxOf γw).2.2.2.1 .discard (γd, γf, γb, γT :: γm :: x.toList))
 
 instance storeBindR_persistent (γw γb : GName) (x : CrashNames) :
     Persistent (storeBindR (GF := GF) γw γb x) := by
@@ -374,13 +375,49 @@ theorem storeBindR_agree (γw γb γb' : GName) (x x' : CrashNames) :
     ⊢ storeBindR (GF := GF) γw γb x -∗ storeBindR γw γb' x' -∗ ⌜γb = γb' ∧ x = x'⌝ := by
   iintro H1 H2
   iunfold storeBindR at H1 H2
-  icases H1 with ⟨%γd, %γf, H1⟩
-  icases H2 with ⟨%γd', %γf', H2⟩
-  ihave %h := dghostVar_agree (GF := GF) (auxOf γw).2.2.2.1 (γd, γf, γb, x.toList) _
-    (γd', γf', γb', x'.toList) _ $$ H1 H2
+  icases H1 with ⟨%γd, %γf, %γT, %γm, H1⟩
+  icases H2 with ⟨%γd', %γf', %γT', %γm', H2⟩
+  ihave %h := dghostVar_agree (GF := GF) (auxOf γw).2.2.2.1 (γd, γf, γb, γT :: γm :: x.toList) _
+    (γd', γf', γb', γT' :: γm' :: x'.toList) _ $$ H1 H2
   ipureintro
-  simp only [Prod.mk.injEq] at h
-  exact ⟨h.2.2.1, CrashNames.toList_inj h.2.2.2⟩
+  simp only [Prod.mk.injEq, List.cons.injEq] at h
+  exact ⟨h.2.2.1, CrashNames.toList_inj h.2.2.2.2.2⟩
+
+/-- (I-W, I-S; WAL lead 78) **The store's names of the member's torn flag `γT` and of its mint permit `γm`**: the head
+of the bind record's list (`storeBindR`'s, the commit and crash names hidden). Persistent. -/
+def tornNmR (γw γT γm : GName) : IProp GF :=
+  iprop(∃ (γd γf γb : GName) (l : List GName),
+    dghostVar (GF := GF) (auxOf γw).2.2.2.1 .discard (γd, γf, γb, γT :: γm :: l))
+
+instance tornNmR_persistent (γw γT γm : GName) : Persistent (tornNmR (GF := GF) γw γT γm) := by
+  unfold tornNmR; infer_instance
+
+instance tornNmR_timeless (γw γT γm : GName) : Timeless (tornNmR (GF := GF) γw γT γm) := by
+  unfold tornNmR; infer_instance
+
+/-- The store names one flag and one permit. -/
+theorem tornNmR_agree (γw γT γT' γm γm' : GName) :
+    ⊢ tornNmR (GF := GF) γw γT γm -∗ tornNmR γw γT' γm' -∗ ⌜γT = γT' ∧ γm = γm'⌝ := by
+  iintro H1 H2
+  iunfold tornNmR at H1 H2
+  icases H1 with ⟨%γd, %γf, %γb, %l, H1⟩
+  icases H2 with ⟨%γd', %γf', %γb', %l', H2⟩
+  ihave %h := dghostVar_agree (GF := GF) (auxOf γw).2.2.2.1 (γd, γf, γb, γT :: γm :: l) _
+    (γd', γf', γb', γT' :: γm' :: l') _ $$ H1 H2
+  ipureintro
+  simp only [Prod.mk.injEq, List.cons.injEq] at h
+  exact ⟨h.2.2.2.1, h.2.2.2.2.1⟩
+
+/-- The bind record names the flag and the permit. -/
+theorem storeBindR_tornNm (γw γb : GName) (x : CrashNames) :
+    ⊢ storeBindR (GF := GF) γw γb x -∗ ∃ γT γm, tornNmR γw γT γm := by
+  iintro H
+  iunfold storeBindR at H
+  icases H with ⟨%γd, %γf, %γT, %γm, H⟩
+  iexists γT, γm
+  iunfold tornNmR
+  iexists γd, γf, γb, x.toList
+  iexact H
 
 /-- I-W. The pending half and the boot commit authority travel together up to handoff. -/
 def storePendingR (γw : GName) (Hs0 : WalHist) : IProp GF :=
@@ -1444,8 +1481,8 @@ theorem storeR_allocW33At (ℓ : WalU.WalLoc) (a : WalA GF) (i : Nat) (Hs0 : Wal
   imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
   imod (ghostVar_alloc (GF := GF) ((i, none) : PinR)) with ⟨%γs, Hs⟩
   imod (ghostVar_alloc (GF := GF) (some (0, 0, []) : HandV)) with ⟨%γc, Hc⟩
-  imod (dghostVar_alloc (GF := GF) (γd, γf, γb, x.toList)) with ⟨%γk, Hk⟩
-  imod (dghostVar_persist (GF := GF) γk 1 (γd, γf, γb, x.toList)) $$ Hk with #Hk
+  imod (dghostVar_alloc (GF := GF) (γd, γf, γb, (0 : GName) :: (0 : GName) :: x.toList)) with ⟨%γk, Hk⟩
+  imod (dghostVar_persist (GF := GF) γk 1 (γd, γf, γb, (0 : GName) :: (0 : GName) :: x.toList)) $$ Hk with #Hk
   imod (saved_prop_alloc (GF := GF)
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i)
       DFrac.discard DFrac.valid_discard) with ⟨%γtz, #Htz⟩
@@ -1477,7 +1514,7 @@ theorem storeR_allocW33At (ℓ : WalU.WalLoc) (a : WalA GF) (i : Nat) (Hs0 : Wal
   ihave Hp2 : allocPendR γw (1 : Qp).half $$ [Ha2]
   · iunfold allocPendR; iexists Hs0, S, γtz, γa, γsh; iframe HrR Ha2
   ihave #Hbind : storeBindR γw γb x $$ []
-  · iunfold storeBindR; iexists γd, γf; rw [hx]; iexact Hk
+  · iunfold storeBindR; iexists γd, γf, 0, 0; rw [hx]; iexact Hk
   ihave Hpending : bootPendingR γw cl id Hs0 (savedMetaR w) $$ [Hp1 Hb]
   · iunfold bootPendingR
     isplitl
@@ -1523,7 +1560,7 @@ theorem storeR_allocW33At (ℓ : WalU.WalLoc) (a : WalA GF) (i : Nat) (Hs0 : Wal
   isplitl [Ht]
   · rw [hx]; iexact Ht
   isplitr
-  · iunfold sdAtR; iexists γb, x.toList; rw [hx]; iexact Hk
+  · iunfold sdAtR; iexists γb, (0 : GName) :: (0 : GName) :: x.toList; rw [hx]; iexact Hk
   isplitr
   · iexact Hinv
   isplitr

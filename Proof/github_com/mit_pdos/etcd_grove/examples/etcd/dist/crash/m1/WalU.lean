@@ -357,7 +357,7 @@ names (W33's `sdAtR`/`storeBindR`), and the history record `.2.2.2.2` discarded 
 initial state with the deposit's share name and a shot one-shot (W33's `histRecR`, `allocatedR`). Persistent. The
 lend's give sets them (`w33SlotsU_fresh`), when the deposit `νk` is known (`bootstrap.go:677-681`). -/
 def freshRecU (γw γsd γf : GName) (νk : WalNamesK GF) : IProp GF :=
-  iprop(dghostVar (GF := GF) (auxOf γw).2.2.2.1 DFrac.discard (γsd, γf, νk.γc, νk.x.toList) ∗
+  iprop(dghostVar (GF := GF) (auxOf γw).2.2.2.1 DFrac.discard (γsd, γf, νk.γc, (0 : GName) :: (0 : GName) :: νk.x.toList) ∗
     ∃ γt γa : GName, dghostVar (GF := GF) (auxOf γw).2.2.2.2 DFrac.discard
       (([] : WalHist), RaftState.init, γt, γa, νk.γs) ∗ dghostVar (GF := GF) γa DFrac.discard true)
 
@@ -372,7 +372,7 @@ theorem w33SlotsU_fresh (γw γsd γf : GName) (νk : WalNamesK GF) :
   iintro H
   iunfold w33SlotsU at H
   icases H with ⟨-, ⟨%v, Hb⟩, %w, Hr⟩
-  imod dghostVar_update (γsd, γf, νk.γc, νk.x.toList) (auxOf γw).2.2.2.1 v $$ Hb with Hb
+  imod dghostVar_update (γsd, γf, νk.γc, (0 : GName) :: (0 : GName) :: νk.x.toList) (auxOf γw).2.2.2.1 v $$ Hb with Hb
   imod dghostVar_persist (auxOf γw).2.2.2.1 1 _ $$ Hb with #Hb
   imod (dghostVar_alloc (GF := GF) true) with ⟨%γa, Ha⟩
   imod dghostVar_persist γa 1 true $$ Ha with #Ha
