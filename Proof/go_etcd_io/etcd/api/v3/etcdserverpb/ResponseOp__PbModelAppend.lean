@@ -317,9 +317,9 @@ theorem respOpAppend_step
     have hlen : (rangeRespEnc r).length = rangeRespSize r := rangeRespEnc_length _
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
-    all_goals first
-      | (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
-      | (try wp_auto)
+    rotate_left
+    · (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
+    all_goals (try wp_auto)
     first | wp_join_done | skip
     ihave cached : (∃ cv : Bool, cached_ptr ↦ cv) $$ [cached]
     · iexists _; iexact cached
@@ -355,9 +355,9 @@ theorem respOpAppend_step
     have hlen : (putRespEnc r).length = putRespSize r := putRespEnc_length _
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
-    all_goals first
-      | (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
-      | (try wp_auto)
+    rotate_left
+    · (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
+    all_goals (try wp_auto)
     first | wp_join_done | skip
     ihave cached : (∃ cv : Bool, cached_ptr ↦ cv) $$ [cached]
     · iexists _; iexact cached
@@ -393,9 +393,9 @@ theorem respOpAppend_step
     have hlen : (delRangeRespEnc r).length = delRangeRespSize r := delRangeRespEnc_length _
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
-    all_goals first
-      | (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
-      | (try wp_auto)
+    rotate_left
+    · (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
+    all_goals (try wp_auto)
     first | wp_join_done | skip
     ihave cached : (∃ cv : Bool, cached_ptr ↦ cv) $$ [cached]
     · iexists _; iexact cached
@@ -431,9 +431,9 @@ theorem respOpAppend_step
     have hlen : (txnRespEnc t).length = txnRespSize t := txnRespEnc_length _
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
-    all_goals first
-      | (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
-      | (try wp_auto)
+    rotate_left
+    · (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
+    all_goals (try wp_auto)
     first | wp_join_done | skip
     ihave cached : (∃ cv : Bool, cached_ptr ↦ cv) $$ [cached]
     · iexists _; iexact cached
@@ -543,9 +543,9 @@ theorem txnRespAppend_step
       have hlen : (hdrEnc h).length = hdrSize h := hdrEnc_length _
       simp only [List.length_append, hlen] at Hb2l Hb3l
       wp_if_destruct
-      all_goals first
-        | (exfalso; (clear_props_except [hbnd, Hwf, Hsl3, Hll3, hS, hS', hh1, hsz, hk1, hlen, Hb2l, Hb3l, Hif]; word))
-        | (try wp_auto)
+      rotate_left
+      · (exfalso; (clear_props_except [hbnd, Hwf, Hsl3, Hll3, hS, hS', hh1, hsz, hk1, hlen, Hb2l, Hb3l, Hif]; word))
+      all_goals (try wp_auto)
       first | wp_join_done | skip
       iexists _
       rw [respOpAp_uint_nat_of_sint _ _ hk1]
@@ -628,9 +628,8 @@ theorem txnRespAppend_step
     have hlen : (respOpEnc en).length = respOpSize en := respOpEnc_length _
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
-    all_goals first
-      | (exfalso; (clear_props_except [Hwf, hc, h0, hsz, Hkw, hkw, hlen, Hb2l, Hb3l, Hif]; word))
-      | skip
+    rotate_left
+    · (exfalso; (clear_props_except [Hwf, hc, h0, hsz, Hkw, hkw, hlen, Hb2l, Hb3l, Hif]; word))
     try wp_auto
     wp_for_post
     iframe

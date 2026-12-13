@@ -184,7 +184,7 @@ theorem StatusResponse.PbModelAppend.wp_proof
            wp_join_done
            iexists _
            first
-             | (have hkv : uint.nat (b3.len - b2.len) = hdrSize h := by word
+             | (have hkv : uint.nat (b3.len - b2.len) = hdrSize h := by (clear_props_except [Hwf, hkb, hlen, hk1, Hb2l, Hb3l]; word)
                 rw [hkv])
              | (have hkv : uint.nat k1 = hdrSize h := by word
                 rw [hkv])
