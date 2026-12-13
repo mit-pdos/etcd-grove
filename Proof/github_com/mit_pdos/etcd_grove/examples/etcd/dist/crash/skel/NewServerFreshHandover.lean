@@ -3,6 +3,8 @@ The code-side resources are kept together at the return of NewServer.
 The constructor assembles the actual BuiltR once the two stores and
 raft supply their running rows. No Start kit or boot-only member. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentWrite
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.FacadeRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshSeam
@@ -32,14 +34,37 @@ open Perennial.EtcdGrove.Robust (MemberDur)
 private theorem fresh_member_id [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
     [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    (t : Option Fs.Ino) (q : Qp) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (t : Option Fs.Ino) (q : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF) :
-    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own ⊢ srvMemberIDAddr s ↦□ γn.id := by
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF) (Lk : TLink GF) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own (Lk := Lk) ⊢ srvMemberIDAddr s ↦□ γn.id := by
   iintro H
   iunfold srvBuiltGF at H
   iNamedPrefix H "F"
   iexact FHmid
+
+set_option maxHeartbeats 1000000 in
+/-- I-W. Install the seam's durable commit translation in the apply
+thread's WAL half. All other fields stay at the same link and floor. -/
+private theorem srvBuiltGF_with_cb [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
+    [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (t : Option Fs.Ino) (q : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF)
+    (Lk : TLink GF) (Cb : Nat → IProp GF) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own (Lk := Lk) ⊢
+      □ (∀ j : Nat, rnCommitLb γn.walK.γc j -∗ Cb j) -∗
+      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Lk := by
+  unfold srvBuiltGF
+  iintro ⟨Hci, Hlp, Hfb, Hreqb, Hrdb, Hrunb, Hcrun, Hsab, Hai, Hkvi, Hti, Hci', Hrn, HEr,
+    Hrunh, Hwth, Hrest⟩ #Hcb
+  iframe Hci Hlp Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hkvi Hti Hci' Hrn HEr Hrunh Hrest
+  iunfold rnWalTokA at Hwth
+  icases Hwth with ⟨%st, Hst, Hwo, Hwap, Hdur, Hrdw, Hsave, Hsdo, Hown, -, Hbc⟩
+  iunfold rnWalTokA
+  iexists st
+  iframe Hst Hwo Hwap Hdur Hrdw Hsave Hsdo Hown Hcb Hbc
 
 section pin
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -58,11 +83,12 @@ abbrev ImgR.dataHandoverAt.spec (P : GooseLocalGS GF → GName → GName → IPr
         DS ∗ tokD ∗ R.CodeDF L γd γf bk ∗ R.PinT L γf
 
 /-- (I-B, I-S; W45 Addendum 7, P1.b′: the floor is known from the store's allocation on) **D59 at a pinned floor**: some
-persistent pin `P L γd γf` that the data store's pre-open handle (`codeFresh`'s `isDataStoreU γd`) names, and the
+persistent pin `P L γd γf` refining `pinF` that the data store's pre-open handle (`codeFresh`'s `isDataStoreU γd`) names, and the
 store's handover at that floor (`dataHandoverAt.spec`). So a first start knows the floor `γf`, and the seam's snapshot
 hook at it, before `NewServer` starts raft's node. At X04, `P := bornPinD` (`X04.dataHandoverPin`). -/
 abbrev ImgR.dataHandoverPin.spec : Prop :=
   ∃ P : GooseLocalGS GF → GName → GName → IProp GF, (∀ L γd γf, Persistent (P L γd γf)) ∧
+    (∀ L γd γf, P L γd γf ⊢ (R.FD L).pinF γd γf) ∧
     (∀ (L : GooseLocalGS GF) (γd : GName), (R.FD L).isDataStoreU γd ⊢ ∃ γf, P L γd γf) ∧
     ImgR.dataHandoverAt.spec R P
 
@@ -127,16 +153,20 @@ resources at the floor chosen by the stores have been supplied. -/
 def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF)
     (lg : Loc) (γn : NetNames etcdDistGF) (id : w64) (γl : GName)
-    (γw γd γf : GName) (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF) :
-    IProp etcdDistGF :=
+    (γw γd γf : GName) (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF)
+    (γil : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(∀ (f : Bool),
       ⌜(∀ s c0, SrvLent.startOk ((KS L γw γd γf).modeAt s c0)) ∧
-        (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0⌝ -∗
+        (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0 ∧
+        (KS L γw γd γf).Rm = (R.FD L).Rm γd γf⌝ -∗
+      ⌜∀ s c0, EtcdServer.Start.spec (GF := etcdDistGF) (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
+        (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)⌝ -∗
       (KS L γw γd γf).Qo γrn -∗ (KS L γw γd γf).Qs i0 γrn.wal.h -∗ (KS L γw γd γf).RD -∗
-      rnWalViewKF γrn.walK rnViewK0 f -∗ srvSnapROL (KS L γw γd γf).Rm srv ci E ρ.rd -∗
-      (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-        backend.bPathQ db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 i0 J (W64 0)) -∗
+      rnWalViewKF γrn.walK rnViewK0 f -∗
+      □ (∀ j : Nat, rnCommitLb γrn.walK.γc j -∗ (KS L γw γd γf).Cb j) -∗
+      (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
+        backend.bPathQ γB.db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 γB i0 J (W64 0)) -∗
       R.BuiltR L srv ρ E₀ lg γn id .none γl)
 
 /-- I-F, I-W, I-B, I-R, I-S. At the return of NewServer, after the fresh keep's handover, which the core runs at its
@@ -148,10 +178,10 @@ def freshReturn (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GNa
     (lg : Loc) (γn : NetNames etcdDistGF) (id : w64) (γl : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(∃ (γw γd γf : GName) (wh bk : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-      (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF),
+      (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF) (γil : GName),
     ⌜γrn.id = id ∧ ρ.rd.raft.raft.snapLoc γrn.id = some γsd ∧ R.cfgOk cfg⌝ ∗
     R.CodeWF L γw γf wh ∗ R.CodeDF L γd γf bk ∗ dataHalfKA cfg.DataDir' ∗
-    freshComplete R KS L srv ρ E₀ lg γn id γl γw γd γf γrn i0 ci E)
+    freshComplete R KS L srv ρ E₀ lg γn id γl γw γd γf γrn i0 ci E γil)
 
 /-- I-F. The member's first NewServer call through the success boundary
 where the running store rows are needed. -/
@@ -186,6 +216,11 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hSO : Robust.MemberDiskI.StartOk c d bl)
     (hCore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       bootFreshK.law R L → codeR_lend.law R L → NewServer.specFreshK R L)
+    (hOpen : ∀ (L : GooseLocalGS etcdDistGF) (ρ : ReqNames) (γil r : GName),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ρ.rd.raft = ⟨{ c.γ with reg := r }, [], W64 0⟩ → ρ.rd.kv.c0 = W64 0 →
+      srvRaftLogInv (GF := etcdDistGF) ρ.rd.raft ⊢
+        (R.FD L).openLinkU (writerLink (srvLink { c.γ with reg := r } ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
     (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → bootstrap.specFresh R L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L)
@@ -200,7 +235,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hPfx : dataPfx.law R c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))))
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hDataCl : dataCl.law R (memberClD c d bl).γ.cl)
-    (KS : RestartSeams etcdDistGF) (hBuilt : builtR.law R KS) (hClb : clbNil.law R) (hMade : αwMadeNil.law R)
+    (KS : RestartSeams etcdDistGF) (hBuilt : builtR.linkLaw R KS) (hClb : clbNil.law R) (hMade : αwMadeNil.law R)
     (hCfg : cfgOk.law R d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd)
@@ -233,7 +268,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   icases (BI.persistent_entails_left (hPfx ⟨fl, lctx, nh, gs, th, cr⟩ γds)) $$ Hds with ⟨Hds, #Hpi0⟩
   -- (P1.b′, W45 Addendum 7) the floor `γf` the data store pinned at its allocation, named by its pre-open handle: the
   -- seam's snapshot hook at it is raft's own-snapshot hook from `newRaftNode` on
-  obtain ⟨P, hPp, hPin, hDhA⟩ := hDhP
+  obtain ⟨P, hPp, hPinF, hPin, hDhA⟩ := hDhP
   haveI : ∀ L γd γf, Persistent (P L γd γf) := hPp
   icases (BI.persistent_entails_left (hPin ⟨fl, lctx, nh, gs, th, cr⟩ γds)) $$ Hds with ⟨Hds, HPex⟩
   icases HPex with ⟨%γf, #HPf⟩
@@ -300,6 +335,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   have hγ : ρ.rd.raft.raft = { c.γ with reg := γr } := by rw [hraft]
   ihave #Hsrl : srvRaftLogInv ρ.rd.raft $$ []
   · rw [hraft]; iapply (srvRaftLogInv_reg c.γ γr); iexact Hsrl0
+  -- I-L. The opener and the installed writer use this same generation's flag.
+  imod dghostVar_alloc (GF := etcdDistGF) false with ⟨%γil, HilFlag⟩
+  ihave #HilOpen := hOpen ⟨fl, lctx, nh, gs, th, cr⟩ ρ γil γr hraft (hc0'.trans hc0) $$ Hsrl
   ihave #Hpmint : srvPropMint ρ.rd.raft ρ.ids $$ []
   · rw [hraft, ← srvPropMint_congr _ c.γk.ids ρ.ids (by rw [hiss'])]
     iapply (srvPropMint_reg c.γ γr c.γk.ids); iexact Hpm0
@@ -445,7 +483,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } (memberIdD d i)
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
       (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd .none γl γa
-      γw γds γc γmt γma γh γp γcl γst x dd0
+      γw γds γc γmt γma γh γp γcl γst γil x dd0
       (iprop(∃ (hl bkl : Loc), R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
         R.CodeDF ⟨fl, lctx, nh, gs, th, cr⟩ γds γf bkl))
       (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Sd
@@ -464,9 +502,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
       HwbN hClId.1 hClId.2 hCfgOk (hDn _) HbFok hidG.symm (by rw [htok]; exact hctxs.symm)
       (by rw [htok]; exact hdir.symm) Hmem0)
-    $$ [Hγa' Hlh Hls Htok Hws Hds Hbpre Hth Hts Hreg Hnboot Hsh Hwt Hspn Hkvs Hcok2 Hrev Hrdn Hlw]
+    $$ [Hγa' Hlh Hls Htok Hws Hds Hbpre Hth Hts Hreg Hnboot Hsh Hwt Hspn Hkvs Hcok2 Hrev Hrdn Hlw HilFlag]
   · iframe Hbnet Hγa' Htok Hro Hws Hds Hmi Hbpre Hcell Hth Hts Hnboot Hsrl Hidc Hpfxi HNZ0 Hpmint
-      Hrdctx Hsh Hwt Hspn Hcok2 Hrdn Hlw Hnet Hpao Hcci
+      Hrdctx Hsh Hwt Hspn Hcok2 Hrdn Hlw HilFlag HilOpen Hnet Hpao Hcci
     isplitl [Hlh Hls]
     · ihave Hlsl : iprop(ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗
           lease.lessorSlot (Gg := hG.goose_globalGS) γl) $$ [Hlh Hls]
@@ -540,9 +578,14 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   iexists γw, γds, γf, hl, bkl,
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
-    γrn, i0, ci, E
+    γrn, i0, ci, E, γil
+  icases Hbg with ⟨%γf', #Hpin', #HilInstalled, Hbg⟩
+  ihave #Hpin := hPinF ⟨fl, lctx, nh, gs, th, cr⟩ γds γf $$ HPf
+  ihave %heqf := (R.FD ⟨fl, lctx, nh, gs, th, cr⟩).pinF_agree γds γf γf' $$ Hpin Hpin'
+  subst γf'
   ihave ⟨Hbg, #Hrid⟩ := BI.persistent_entails_left
-    (fresh_member_id _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) $$ Hbg
+    (fresh_member_id _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      (writerLink (srvLink { c.γ with reg := γr } ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil)) $$ Hbg
   ihave #Hnm0 := Hnm
   iunfold srvNetMember at Hnm0
   icases Hnm0 with ⟨⟨%γsd', #Hproc⟩, -⟩
@@ -558,12 +601,15 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   icases Hkeep with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hdir⟩
   iframe Hcw Hcd Hdir
   iunfold freshComplete
-  iintro %f %hk HQo HQs HRD Hview #HroL Htk
+  iintro %f %hk %hStart HQo HQs HRD Hview #Hcb Htk
   iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
-      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)))
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+    _ _ _ _ _ _ _ _ (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil))
   isplitr
   · ipureintro; exact ⟨⟨rfl, rfl, rfl, rfl⟩, hk.1⟩
+  isplitr
+  · ipureintro; exact hStart
   -- (G2) the monitors off, from the deployment's configuration (as `MainLogger`'s first start)
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
@@ -580,15 +626,19 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       iexact Hfgc
     iExactEq Hmw; rfl
 
+  ihave Hbg := srvBuiltGF_with_cb _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Cb $$ Hbg Hcb
+  isimp only [← hk.2.2, ← hγ] at Hbg
   iapply (builtRF_of_fresh (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf)
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
     srv ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) lg
     (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl
     (hlog'.trans hlog) (hch'.trans hch) (hau'.trans hcau)
-    γa γA ci TM E γrn b γk τ i0 γrn.wal.h (1 : Qp).half f
-    ⟨rfl, HE.1, HE.2.1, HE.2.2.1, rfl⟩ hk.2)
-  iframe HQo HQs Hstk Hwb Hbg Hgap Hview HroL Htk Hserve Hsv Hoff Hrc Hnm Htokp Hslots Hli Hcca Hauth
+    γa γA ci TM E γrn b γk τ i0 γrn.wal.h f
+    ⟨rfl, HE.1, HE.2.1, HE.2.2.1, rfl⟩ hk.2.1
+    (fun rd k lw => writerLink (srvLink rd.raft.raft lw) rd k γil))
+  iframe HQo HQs Hstk Hwb Hbg Hgap Hview Htk Hserve Hsv Hoff Hrc Hnm Htokp Hslots Hli Hcca Hauth
   isplitl [Hlgm]
   · iunfold srvMonitorCfg; iframe Hmc Hmd Hmf Hlgm Hmw
   iunfold srvStop.keepL
@@ -599,7 +649,7 @@ keep's handover at NewServer's last step"): at `NewServer`'s return, after the f
 live WAL and data handles at the floor `γf` the data store chose and the data directory share, the seam `KS` at those
 names gives, by an update at `⊤` (no `notCrashed`: it runs at the value), the running rows `freshComplete` takes: the
 start facts and the member's snapshot location, raft's `Qo`, the WAL's `Qs`, the data's `RD`, raft's WAL view, the
-snapshot removal row and the backend inode ticket provider. -/
+removal agreement, durable WAL receipt and backend inode ticket provider. -/
 abbrev freshSeam.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -609,17 +659,23 @@ abbrev freshSeam.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd 
     ρ.rd.raft.raft.snapLoc γrn.id = some γsd → R.cfgOk cfg →
     ⊢ R.CodeWF L γw γf wh -∗ R.CodeDF L γd γf bk -∗ dataHalfKA cfg.DataDir' ={⊤}=∗
       ∃ f : Bool, ⌜(∀ s c0, SrvLent.startOk ((KS L γw γd γf).modeAt s c0)) ∧
-        (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0⌝ ∗
+        (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0 ∧
+        (KS L γw γd γf).Rm = (R.FD L).Rm γd γf ∧ RestartSeam.cb.law (KS L γw γd γf)⌝ ∗
       (KS L γw γd γf).Qo γrn ∗ (KS L γw γd γf).Qs i0 γrn.wal.h ∗ (KS L γw γd γf).RD ∗
-      rnWalViewKF γrn.walK rnViewK0 f ∗ srvSnapROL (KS L γw γd γf).Rm srv ci E ρ.rd ∗
-      (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-        backend.bPathQ db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 i0 J (W64 0))
+      rnWalViewKF γrn.walK rnViewK0 f ∗
+      (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
+        backend.bPathQ γB.db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 γB i0 J (W64 0))
 
 /-- I-F, I-M. **Law (4) at a first start** from the constructor through the handover (`toHandover`) and W27's supply
 (`freshSeam.law`): the supply runs at `NewServer`'s value, under the WP's postcondition update (`wp_fupd`). -/
 theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (hH : newServerFresh.toHandover R KS γsd c d bl i) (hS : freshSeam.law R KS γsd) :
+    (hH : newServerFresh.toHandover R KS γsd c d bl i) (hS : freshSeam.law R KS γsd)
+    (hStart : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      SrvLent.startOk ((KS L γw γd γf).modeAt s c0) →
+        EtcdServer.Start.spec (GF := etcdDistGF) (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
+          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
     newServerFresh.law (ImgR.IB R) c d bl i := by
   intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -641,12 +697,15 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KS : RestartSeams 
     ileft
     iexact Herr
   iunfold freshReturn at Hret
-  icases Hret with ⟨%γw, %γd, %γf, %wh, %bk, %cfg', %γrn, %i0, %ci, %E, %hr, Hcw, Hcd, Hdir, Hfin⟩
+  icases Hret with ⟨%γw, %γd, %γf, %wh, %bk, %cfg', %γrn, %i0, %ci, %E, %γil, %hr, Hcw, Hcd, Hdir, Hfin⟩
   obtain ⟨hid, hsl, hcok⟩ := hr
   imod (hS ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf wh bk cfg' γrn i0 ci E hsl hcok) $$ Hcw Hcd Hdir
-    with ⟨%f, %hk2, HQo, HQs, HRD, Hview, #HroL, Htk⟩
+    with ⟨%f, %hk2, HQo, HQs, HRD, Hview, Htk⟩
+  obtain ⟨hok, hmem, hrm, hcb⟩ := hk2
+  icases hcb i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hcb⟩
   iunfold freshComplete at Hfin
-  ihave HB := Hfin $$ %f %hk2 HQo HQs HRD Hview HroL Htk
+  ihave HB := Hfin $$ %f %(And.intro hok (And.intro hmem hrm))
+    %(fun s c0 => hStart ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil s c0 (hok s c0)) HQo HQs HRD Hview Hcb Htk
   imodintro
   iapply HΦ
   iright

@@ -46,17 +46,17 @@ variable (Nx : mvcc.Log → IProp GF) (Cp : Int → IProp GF)
 variable [hNxP : ∀ l, Persistent (Nx l)] [hNxT : ∀ l, Timeless (Nx l)]
 variable [hCpP : ∀ c, Persistent (Cp c)] [hCpT : ∀ c, Timeless (Cp c)]
 
-/-- **A write's end at the server, with the link** (round 2, a5 part 2): `au_end_tie` at the apply thread's eighth
-of the mirror, with the link's eighth (the protocol invariant, the late slot published at `nm`, whose mirror is the
-store's `γs`), the apply thread's part of the protocol at a state `sA` with the entry in flight, and the entry's
-target for a non-empty commit (`srvNxT`). Both steps move the link's eighth with the others; the commit step gives
-the apply thread's part back with, after a non-empty commit, the bump witness. -/
-theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
+/-- I-L. Both write steps use the mirror at the pending state and
+restore it at that state. The link may contain other resources. -/
+theorem au_end_tie_link_at (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
     (γs : KVSNames) (Fr : Prop) (γl : GName) (γt : WTNames) (γA : ApplyNames) (Rw : TRow GF) (γr : SrvRaft)
     (γw : GName) (nm : SrvLate) (hnm : nm.γs = γs) (sA : ApplyState) (hpd : sA.pending = true)
-    (log : mvcc.Log) (c : Int) (pend : List mvcc.Change) (w : Option LWin) :
+    (log : mvcc.Log) (c : Int) (pend : List mvcc.Change) (w : Option LWin)
+    (Lk : TLink GF)
+    (hAt : latePub (GF := GF) γw nm ∗ consInv γA Rw Lk ∗ ghostVar γA.st (1 : Qp).half sA ⊢
+      ghostVar γA.st (1 : Qp).half sA ∗ ixLinkAt γr nm sA ∗ (ixLinkAt γr nm sA -∗ consInv γA Rw Lk)) :
     kvStoreInvG (GF := GF) kv γ Nx Cp γs ⊢ winTieInv Nx Fr γl γs γt -∗
-      inv applyN (consInv γA Rw (srvLink γr γw)) -∗ latePub γw nm -∗
+      inv applyN (consInv γA Rw Lk) -∗ latePub γw nm -∗
       wStQ γs (1 : Qp).half.half.half log c -∗ winTok γt w -∗ Nx (mvcc.commitLog log pend) -∗
       □ (⌜pend ≠ []⌝ -∗ srvNxT γr γw (mvcc.commitLog log pend)) -∗
       ⌜pend ≠ [] → ∀ (s : Nat) (T : GMap LeaseItem w64), w = some (s, T) →
@@ -117,7 +117,7 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
     -- the link's eighth, in the protocol invariant
     iinv HiA with HA HcA
     imod HA with HA
-    icases consInv_srvLink_at γA Rw γr γw nm sA hpd $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
+    icases hAt $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
     icases ixLinkAt_pend γr nm sA $$ Hix with ⟨%x, Hl, Hlb⟩
     ihave %Hagl := ghostVar_agree nm.γs.st _ _ _ _ $$ Hw1 Hl
     subst x
@@ -188,7 +188,7 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
       -- the link's eighth to the committed log: a bump for a non-empty commit
       iinv HiA with HA HcA
       imod HA with HA
-      icases consInv_srvLink_at γA Rw γr γw nm sA hpd $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
+      icases hAt $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
       iunfold unbumpWit at Hu
       icases Hu with ⟨%nmu, #Hpu, Hu⟩
       ihave #Hpub2 : latePub γw nm $$ []
@@ -234,6 +234,28 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
       iunfold winTok
       iunfold applyThread
       iframe Hw1 Hw2 Hwt Hst1 Hcu Hbw
+
+/-- **A write's end at the server, with the link** (round 2, a5 part 2): `au_end_tie` at the apply thread's eighth
+of the mirror, with the link's eighth (the protocol invariant, the late slot published at `nm`, whose mirror is the
+store's `γs`), the apply thread's part of the protocol at a state `sA` with the entry in flight, and the entry's
+target for a non-empty commit (`srvNxT`). Both steps move the link's eighth with the others; the commit step gives
+the apply thread's part back with, after a non-empty commit, the bump witness. -/
+theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
+    (γs : KVSNames) (Fr : Prop) (γl : GName) (γt : WTNames) (γA : ApplyNames) (Rw : TRow GF) (γr : SrvRaft)
+    (γw : GName) (nm : SrvLate) (hnm : nm.γs = γs) (sA : ApplyState) (hpd : sA.pending = true)
+    (log : mvcc.Log) (c : Int) (pend : List mvcc.Change) (w : Option LWin) :
+    kvStoreInvG (GF := GF) kv γ Nx Cp γs ⊢ winTieInv Nx Fr γl γs γt -∗
+      inv applyN (consInv γA Rw (srvLink γr γw)) -∗ latePub γw nm -∗
+      wStQ γs (1 : Qp).half.half.half log c -∗ winTok γt w -∗ Nx (mvcc.commitLog log pend) -∗
+      □ (⌜pend ≠ []⌝ -∗ srvNxT γr γw (mvcc.commitLog log pend)) -∗
+      ⌜pend ≠ [] → ∀ (s : Nat) (T : GMap LeaseItem w64), w = some (s, T) →
+        T = itemsOfLog (mvcc.commitLog log pend)⌝ -∗
+      winWit γl w (itemsOfLog (mvcc.commitLog log pend)) -∗ applyThread γA sA -∗ unbumpWit γw -∗
+        auEnd γ (stAt log c) pend
+          iprop(wStQ γs (1 : Qp).half.half.half (mvcc.commitLog log pend) c ∗ winTok γt w ∗
+            applyThread γA sA ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) := by
+  exact au_end_tie_link_at Nx Cp Hp kv γ γs Fr γl γt γA Rw γr γw nm hnm sA hpd log c pend w
+    (srvLink γr γw) (consInv_srvLink_at γA Rw γr γw nm sA hpd)
 
 /-- **A restore update's payload, weakened.** -/
 theorem auRestore_wand (γ : MvccName) (σ' : MvccState) (Q Q' : MvccState → IProp GF) :

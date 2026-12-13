@@ -48334,37 +48334,23 @@ representation, a model, or an axiom. The actual producers must maintain the row
 - **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
   statement.
 
-## 2026-12-12 — the member directory's pending link, concretely (Data/K1 lead 20) — before the edit
+## 2026-12-13 — P1 in code: the cap in the payload, the floor row in the store (data-r5 lead 5; item 1 step B point (2))
 
-- **Context.** Ledger 2a7fc657596 (the coordinator's ruling): a level's link to its child is durable or pending. Done
-  so far (lead 20, `DataBornProbe.lean`, `DataBornTouch.lean`): the probe window on the whole rest arm for an existing
-  level (`restCB_probeLendD/M`, `_probeFocusD/M`, `_probeCloseD/M`), the lender (`bornProbeLend`) and
-  `TouchDirAll(cfg.DataDir)` (`dataBornTouchData_wp`). `rootPermW (some q)` now admits the whole permission lent
-  (`q = 1`), which the `mkdir` needs (`TouchDirAll.spec`'s `.absent` takes `osCallPerm … 1`).
-- **Decision (untrusted; I-F).** The link is a value of the data level's row, not a new arm:
-  1. `restCB`/`RestDBwP` gain one existential `pm : Bool` (the member link pending), with `pm = true → os = none`;
-     `lvlRow … (pk : Bool := false)`: at `o = some x`, `pk = false` is today's `osSpineDur j [child] x.1`; `pk = true`
-     is the parent's own claim `osNames j (.only [child]) (own 1) h1` with `h1.cur !! child = some (.dir x.1)`, every
-     `valAfter` of it at `child` the new directory or nothing (`mkEnt`'s only), beside today's `.except [child]` claim.
-     At `o = none` the row is unchanged (`.except []`, whole). Every existing producer passes `pk = false`: the change
-     is additive for them (the first-boot `restFirstB`, the crash lemmas' outputs).
-  2. The `mkdir`'s window: T1 for an absent member splits the data level's `.except []` at `member`
-     (`osNames_split`, a fancy update under `osSharedInv`, inside the lend's `inv_acc`), lends the `.only [member]` half
-     and the root's whole permission (`rootPermW (some 1)`); the lender is `osNamesLendMk jd (.only [member]) ½ member
-     Ld LdJ`, whose `mkdir` step moves the store to `pm = true` with the new directory's level at the probe window
-     (`lvlRow J hJ snap none true`, code's half through `LdJ`).
-  3. Close: success (`osCommitLb n`, `h'.next ≤ n`) raises the link (`pk := false`: the `.only` claim discarded,
-     `nameCrash` from the commit bound); an error with `member` naming nothing merges the split back (`osNames_merge`);
-     an error with `member` a directory leaves `pm = true` at rest.
-  4. Crash (`restDBwP_crash`): a pending link crosses by `valAfter K member` of `h1`: the directory (the glue's fresh
-     claim, as for a durable one) or nothing (`om := none`, the data level's claim fresh at `.except []`).
-- **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
-  statement. Touches `DataURestW.lean`/`DataURestWCrash.lean`/`DataBorn.lean`'s rest arm (lead 20's files, #92
-  7664351408); agy-1's producers of the rest arm only gain `pk := false`.
-## 2026-12-12 — #92 W06/D61, I-F I-S I-B, call the data store during restart (zeldovich-codex-1)
-- **Defect.** The walk's duplicate ownership of srvRestartDirs and snapDirPre contradicts the born store. After bootstrapBackend the member-directory probe must use the run handle. See 7663121251 and lead 17's ledger above.
-- **Change.** Take the three data operations at their recorded statements. Generalize the bootstrapClusterWithWAL probe and the cluster caller to a carried code resource. Use the run handle for the writable check, obtained from D61. Obtain the live snapshot directory invariant at Qd. Remove physical directories from the seam's precondition and restartFactsLaw. At bootOkRK for a crash with an open WAL, record the length bound, retaining the original physical row for a plain restart.
-- **Polarity.** The crash walk requires store operations and supplies no exclusive directory claims. The code precondition and result lose those duplicated claims. Existing plain bootstrap and graceful rows remain. No axiom or trusted text change.
+- **Spec:** `kbStageB` (DataBornStage), the `ropen`/`ren`/`run` arms of `dataBodyB`, the record and run pins
+  (`recHB`, `runHB`), `bornRunF`. I-S, I-B, I-L. Implements ledger 41af8b64f80's P1.
+- **Change (untrusted; decided):**
+  - `kbStageB c γc γb r Dl Dn`: its last parameter is now the backend's cap `γc`, and the payload holds
+    `monoNatAuthOwn γc 1 (idx Dl)` in place of `bornFloor γf Dl Dn`. Every step raises it to the new `Dl`.
+  - New `floorRowB γf γc := ∃ f, monoNatAuthOwn γf 1 f ∗ monoNatLbOwn γc f`: the store's floor below the cap of the
+    backend its arm names. The `ropen`, `ren` and `run` arms hold it. The record pin (`g.γO`) and the run pin (`g.γK`)
+    gain the cap's name as their last field, so the arm and the registry agree on `γc`.
+  - The `rest` arm keeps the floor as today (`dsKBF`'s `bornFloor γf D D`, or the bare authority): no backend is open
+    there, so the bound is pure. Reason for the second form: a different fact (no cap exists), not a moved token.
+  - `kbStageB_open` allocates the cap at `idx D` and returns the floor row; `kbStageB_crash` and
+    `kbStageB_rmLive_above` take the floor row and give back `bornFloor γf Dl Dn` (cap ≥ f, `idx Dl ≤ idx Dn`), so the
+    crash lemmas are unchanged past that point.
+- **Not yet:** P2 (`f ≤ j` at the take) and the rename's cap allocation and pin move (steps B/C).
+- **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
 
 ## 2026-12-13 — P1 in code: the cap in the payload, the floor row in the store (data-r5 lead 5; item 1 step B point (2))
 
@@ -50031,29 +50017,6 @@ producer obligations on errors and lets the producer carry facts established
 by successful calls. The client must pass the exact postcondition to each
 subsequent call. No new external assumptions, store resources or changes to
 the image law, crash contract or final theorem.
-
-### 2026-12-13 I-L, apply writer agreement at the current physical backend (zeldovich-codex-1)
-
-Use a single apply invariant at the same state and physical generation for
-the server link and the rest-bucket agreement. The auxiliary writerLink in
-m1/SrvLentWrite pairs their boot facts and their live facts. The boot half
-of the prefix counter occurs once in consLk. The installed flag rules out
-the boot case for a write. During an entry the writer changes the rest view
-and raises the current backend's counter, retaining a lower bound for the
-close. A change preserving all rest buckets preserves srvPr directly.
-The existing backend and server interfaces are unchanged.
-
-## 2026-12-13 — `FDB` born opener certificate (`openCertB`), `cmtInvLastR` port (`DataBornFreshUI`/`Close`/`Finalize`/`Handover`), and `FDB` `snapUB`/`memberMadeUB` (zeldovich-agy-1; #92 7666715520, 7666751813; I-B, I-L, I-F, I-S)
-- **Spec.** `m1/DataBornFreshUI.lean` (`FDB`, `openCertB`, `snapHB`, `snapUB`, `memberMadeB`, `memberMadeUB`, `backendRowsB`, `backendB`), `m1/DataBornClose.lean`, `m1/DataBornFinalize.lean`, `m1/DataBornHandover.lean`. All untrusted defs/proofs; no axiom, trusted model, `etc/tcb-baseline.txt`, or final statement touched.
-- **Defect** (`stage1-backend-review.md` §§1–3, 5; `stage1-w02-review.md` §§3–4; #92 7666715520):
-  1. `FDB.openCertU` still selected legacy `openCertU p.cl` (`DataU.lean:786`), which demands a `DataGU` (`gnAt g γd`) and `mfU g` (`KBp`) that `DataBorn` never allocates.
-  2. `DataBornFreshUI.cmtInvKc_upd_KB_open` unfolded the pre-`Last` `cmtBodyK`; `backendRowsB`/`backendB` still quantified arbitrary `Out` instead of the cap receipt `fun D => monoNatLbOwn γc (uint.nat (metaIdx D))` and defaulted `Hk`/`Pr` to `True`.
-  3. `FDB.snapU` was `fun _ _ => False` and `FDB.isDataStoreUM` lacked `memberMadeUB`.
-- **Decision:**
-  1. Replace `FDB.openCertU` with persistent `openCertB c L γd`: takes `bornPinD γd γf` and `⌜gnAtB g γf⌝` as wand premises (so `bootCert.law (FDB …)` is satisfiable without conjuring `bornPinD` from `emp`, while `isDataStoreUS γd` supplies `(γf, g)` at open time), together with the open's actual `(cfg, P, W, γA, π0, Lk, Ir, Q, bh, ci, lgh, γr, k0, D)` (`ciKeys P`, `storage.hooksParams P`, `P.Wf`, `P.limit = storage.openLimit cfg`, `metaIs D π0.m0`, `bkImage.bkPreImage D`, `γr.raft.raft = c.γ`, `γr.raft.pre = []`, `γr.raft.ai0 = W64 0`, `γr.kv.c0 = W64 0`), constructor facts, held hook `storage.isBackendHooks bh …`, `srvRaftLogInv γr.raft`, `srvRLogLb γr.raft []`, `Q` monotonicity, and `Lk`'s `lkCertW` certifying `restImg` at the stored index `m`, running a `={⊤}=∗` update that existentially selects `Hk : BNames → backend.Data → IProp GF` with `hooksOk P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) (storage.hooksIface bh) (openSeedPr γr k0 π0) Hk` and `□ ∀ γB, liveStageR c g.γb γB P W (openSeedPk c.cl γA π0 P Ir Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)`, directly feeding `OpenSeed.wp_openSeed`. Legacy `FDU.openCertU` is untouched.
-  2. Delete `DataBornFreshUI.cmtInvKc_upd_KB_open`; port `dataBorn.finalize_stage`, `dataBorn.finalize_wp`, and `dataBorn_narrow` to `backend.cmtInvKc_updKB_open` (`CmtUpdOpen.lean`, `cmtInvLastR`, framing `Last Dc` unchanged at 0 credits) at any `(Hk, Pr)`, and tighten `backendRowsB`/`backendB` to the concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`.
-  3. Wire `FDB.snapU := snapUB c L` and `FDB.isDataStoreUM := fun γd => isDataStoreUB c img eqD L γd ∗ memberMadeUB c L γd`, with compiled minimal clients (`dataU.snapIs_holdsB`, `isDataStoreUM_codeB`, and `openCertB_openSeed_finalize_narrow_client` exercising `openCertB` → `OpenSeed.wp_openSeed` → `dataBorn.finalize_stage` → `dataBorn_narrow`).
-- **Scope.** Outside theorem A's type (ClosureChk) and TCB. No axiom, trusted text, or final statement changed.
 ## 2026-12-13 — the running backend's pin in the born store's view (data-r5 lead 8) — before the edit
 
 - **Spec:** `BornPh.running`/`BornPh.run` (DataBorn), `dataBodyB`'s running arm, `bornRunCode` (RestartDMB),
@@ -50099,6 +50062,29 @@ new credit, allocation or assumption is supplied by the walk. Crash tokens remai
 This changes the internal code precondition used by theorem A's newServer hypothesis and the
 matching proven constructor. Check A's closure and the trust rows. No final statement, axiom
 or trusted model is edited.
+
+### 2026-12-13 I-L, apply writer agreement at the current physical backend (zeldovich-codex-1)
+
+Use a single apply invariant at the same state and physical generation for
+the server link and the rest-bucket agreement. The auxiliary writerLink in
+m1/SrvLentWrite pairs their boot facts and their live facts. The boot half
+of the prefix counter occurs once in consLk. The installed flag rules out
+the boot case for a write. During an entry the writer changes the rest view
+and raises the current backend's counter, retaining a lower bound for the
+close. A change preserving all rest buckets preserves srvPr directly.
+The existing backend and server interfaces are unchanged.
+
+## 2026-12-13 — `FDB` born opener certificate (`openCertB`), `cmtInvLastR` port (`DataBornFreshUI`/`Close`/`Finalize`/`Handover`), and `FDB` `snapUB`/`memberMadeUB` (zeldovich-agy-1; #92 7666715520, 7666751813; I-B, I-L, I-F, I-S)
+- **Spec.** `m1/DataBornFreshUI.lean` (`FDB`, `openCertB`, `snapHB`, `snapUB`, `memberMadeB`, `memberMadeUB`, `backendRowsB`, `backendB`), `m1/DataBornClose.lean`, `m1/DataBornFinalize.lean`, `m1/DataBornHandover.lean`. All untrusted defs/proofs; no axiom, trusted model, `etc/tcb-baseline.txt`, or final statement touched.
+- **Defect** (`stage1-backend-review.md` §§1–3, 5; `stage1-w02-review.md` §§3–4; #92 7666715520):
+  1. `FDB.openCertU` still selected legacy `openCertU p.cl` (`DataU.lean:786`), which demands a `DataGU` (`gnAt g γd`) and `mfU g` (`KBp`) that `DataBorn` never allocates.
+  2. `DataBornFreshUI.cmtInvKc_upd_KB_open` unfolded the pre-`Last` `cmtBodyK`; `backendRowsB`/`backendB` still quantified arbitrary `Out` instead of the cap receipt `fun D => monoNatLbOwn γc (uint.nat (metaIdx D))` and defaulted `Hk`/`Pr` to `True`.
+  3. `FDB.snapU` was `fun _ _ => False` and `FDB.isDataStoreUM` lacked `memberMadeUB`.
+- **Decision:**
+  1. Replace `FDB.openCertU` with persistent `openCertB c L γd`: takes `bornPinD γd γf` and `⌜gnAtB g γf⌝` as wand premises (so `bootCert.law (FDB …)` is satisfiable without conjuring `bornPinD` from `emp`, while `isDataStoreUS γd` supplies `(γf, g)` at open time), together with the open's actual `(cfg, P, W, γA, π0, Lk, Ir, Q, bh, ci, lgh, γr, k0, D)` (`ciKeys P`, `storage.hooksParams P`, `P.Wf`, `P.limit = storage.openLimit cfg`, `metaIs D π0.m0`, `bkImage.bkPreImage D`, `γr.raft.raft = c.γ`, `γr.raft.pre = []`, `γr.raft.ai0 = W64 0`, `γr.kv.c0 = W64 0`), constructor facts, held hook `storage.isBackendHooks bh …`, `srvRaftLogInv γr.raft`, `srvRLogLb γr.raft []`, `Q` monotonicity, and `Lk`'s `lkCertW` certifying `restImg` at the stored index `m`, running a `={⊤}=∗` update that existentially selects `Hk : BNames → backend.Data → IProp GF` with `hooksOk P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) (storage.hooksIface bh) (openSeedPr γr k0 π0) Hk` and `□ ∀ γB, liveStageR c g.γb γB P W (openSeedPk c.cl γA π0 P Ir Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)`, directly feeding `OpenSeed.wp_openSeed`. Legacy `FDU.openCertU` is untouched.
+  2. Delete `DataBornFreshUI.cmtInvKc_upd_KB_open`; port `dataBorn.finalize_stage`, `dataBorn.finalize_wp`, and `dataBorn_narrow` to `backend.cmtInvKc_updKB_open` (`CmtUpdOpen.lean`, `cmtInvLastR`, framing `Last Dc` unchanged at 0 credits) at any `(Hk, Pr)`, and tighten `backendRowsB`/`backendB` to the concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`.
+  3. Wire `FDB.snapU := snapUB c L` and `FDB.isDataStoreUM := fun γd => isDataStoreUB c img eqD L γd ∗ memberMadeUB c L γd`, with compiled minimal clients (`dataU.snapIs_holdsB`, `isDataStoreUM_codeB`, and `openCertB_openSeed_finalize_narrow_client` exercising `openCertB` → `OpenSeed.wp_openSeed` → `dataBorn.finalize_stage` → `dataBorn_narrow`).
+- **Scope.** Outside theorem A's type (ClosureChk) and TCB. No axiom, trusted text, or final statement changed.
 ## Local SaveSnap at the synced index, #92 7664956162 and 7665501335
 
 I-W, I-B, I-S. The snapshot call commits its backend before writing
@@ -50568,6 +50554,88 @@ Addendum (same day, zeldovich-4 #92 7667579530: "fresh and restart"): the restar
 same form. Its callers: `NewServerR` (trivial hook) and `CodeRRestartLinked.of_nodeStart`, whose own law keeps the
 stronger old premise and converts before the call (statement unchanged). Generic producer at a live generation:
 `restart/RecvRow.recv_row` (`recv_store` at the WAL hook `srvSnapSd γsd γf`, in `seamRecvRow`'s form).
+## 2026-12-13 — W02 (#12): the fresh walk on DataBorn (`FDB`), D59 at the member (#92 7665628331, T1 lead 8)
+
+I-F, I-B, I-S, I-W. Decision (A) (#92 7665628331) moved `X04.member` onto `DataBorn` (agy-1 `f61e4243d78`): its
+`FD` is `FDB`. The fresh walk (`X04.fresh_walk`, `skel/RealWalkLinked.lean`) moves with it: `Finalize` and the
+error-arm `Close` are agy-1's `dataBorn.finalize_wp`/`dataBorn.backendClose_wp`; the no-WAL check's mask is `FDB`'s
+`dataMB` (`wal_dataB_mask`); the five born-store operations (`touchData`, `touchMember`, `bootstrapSnapshot`,
+`removeBackendDurably`, `bootstrapBackend` at `FDB`, the `skel/Specs/BootOps.lean` statements unchanged), with the two
+laws that read `FDB.snapU` (`snapIs`, G2's `dataU.serverRows.law`), are one interface hypothesis `X04.BornOps R L`
+(the Data/K1 lead's, until `DataBornTouch` lands). `FDB.snapU` is still agy-1's placeholder `False`: `sn` is not
+satisfiable until Data/K1 gives `FDB` its snapshotter handle (and the `isDataStoreUD/UM/US` slots); the statement is
+the intended one, so the hypothesis follows the slot. The old `hMS` (T3's D67) leaves W02: it is an input of the
+born `bootstrapBackend`'s producer. `hCert` is `bootCert.law` at `FDB` (T3's certificate fix). D59
+(`ImgR.dataHandover.spec` at the member) is proved, `X04.dataHandover`, from agy-1's `dataBorn_handover` at the
+inputs' `codeDFB` (D19) and `walLbF` (W24). No `.spec`, no trusted text, nothing of theorem A changes; RealCheck's W02
+takes 7 named inputs (hWE, hRA, hAdv, hCert, hOps, hWh, hSeam) instead of 8.
+(Addendum, same day: `touchData` at `FDB` is proved, kveq-data's `dataU.touchData_holdsB` (`ced73cf20b0`, merged), so
+`BornOps` keeps `touchMember`, `bootstrapSnapshot`, `removeBackendDurably`, `bootstrapBackend`, `snapIs` and `rows`; none
+is discharged through `FDB.snapU = False`.)
+
+## 2026-12-13 — W02 assembly at `FDB`: discharge `rm`/`snapIs` in `BornOps`, thread `Hfips` through `Stage1.realR_hyps` (zeldovich-agy-1; #92 7667280110; I-F, I-B, I-S, I-W)
+- **Spec.** `m1/DataBornFDB.lean` (`dataU.removeBackendDurably_holdsB`), `skel/RealWalkLinked.lean` (`X04.BornOpsOpen`, `X04.bornOps_at_FDB`, `X04.fresh_linked_fdb`), `skel/ThmARealLinked.lean` (`Stage1.Ctx`, `Stage1.realR_hyps`), `notes/x04/RealCheck.lean`. All untrusted; no axiom, trusted model, `etc/tcb-baseline.txt`, or final statement touched.
+- **Decision:**
+  1. Add `dataU.removeBackendDurably_holdsB` in `m1/DataBornFDB.lean` (over `dataBornRemove_wp`, `FDB.snapU := snapUB`, `dataMB_sub`, and `FsNoErrOn (backendPathsOf c.dd)`).
+  2. Instantiate `X04.BornOps` at actual `FDB` via `X04.bornOps_at_FDB` from `X04.BornOpsOpen` (`tm`, `sn`, `bb`, `rows`), discharging `rm` (via `dataU.removeBackendDurably_holdsB` + `wp_removeBackendDurably` + `etcdFsNoErr.on`) and `snapIs` (via `dataU.snapIs_holdsB`), alongside already-proved `td` (`dataU.touchData_holdsB`), `fin` (`dataBorn.finalize_wp`), `close` (`dataBorn.backendClose_wp`), and `hDh` (`X04.dataHandover`).
+  3. Thread `Hfips : crypto.fips140.GodebugFips140Off` from `etcdBootCOff_realOf` through `Stage1.Ctx` / `Stage1.realR_hyps` into `Stage1.W02.law` (`H.fresh`), matching `RealCheck.lean` (`W02_fresh`) with zero change to `etcdBootCOff_realOf`'s or `etcdBootCOff_img`'s statement.
+  4. Keep `X04.create`'s `(hWE, hRA)` signature and `hAdv` as explicit premises in W02 because `osmodel-int/2026-12-12` (`34b510d1575`) and `link-holes-adv/2026-12-12` (`4252715d1f6`) touch trusted files and have not landed on `robust-int`; stop before merging trusted branches and report.
+- **Scope.** Outside `etcdBootCOff_img`'s closure and outside `etc/tcb-baseline.txt`. No trusted text or axiom changed.
+## 2026-12-13 — W45 P1.c′, the deposited durability record (#92 7667291274)
+
+I-W, I-R. One store owns the handed kit, stop and crash rights and one credit.
+Index WalKeepR.storeDurR by the commit lower bound and the pure fact known
+about the deposit (kit, handle, handed metadata, history and mark). Defaults
+retain W33's bootLen and nonempty synced prefix verbatim. Create instead
+pins the actual kit and handle with its own metadata, [] and mark zero at
+bound zero. This deposit says nothing about the cut of a later crash.
+It does not grant savedBootR or weaken the restart path.
+
+Use WalU.w33SlotsU once at the fresh allocation. Fill the history slot
+with Create's history, init, the one-shot and the actual history name.
+Fill the bind slot with the snapshot location, data generation, kit commit
+name and arm. Return the pin halves at the actual handle, the persistent
+allocatedR, sdAtR and storeBindR, and the history owner handle. The server
+retains its view and app token. No additional abstract WAL share is allocated.
+The one-shot may be allocated directly in its final state at this deposit,
+since neither a pending claim nor a history record has been issued yet.
+All changes are to proof-side store representation and clients.
+## W06 derive the successful read's raft view (#92 7665537353)
+
+I-R, I-W, I-CU. Observe the pending state under the store and use
+the certified boot entry to project the committed prefix at the read.
+The seam's order fact concerns the surviving entries, which include
+the read suffix. The existential prefix still witnesses FullOk and
+the committed lower bound. This permits taking the prefix from the
+boot certificate when catch-up replaces the old log. The armed slot
+and the exclusive durable state stay in place until node allocation.
+Use the deployed nonempty boot log for the positive-term fact.
+
+### 2026-12-12 W06 restart directory order (zeldovich-codex-1, I-F, I-B, I-S)
+
+At restart the data store retains its data and directory claims throughout
+bootstrap. Code holds a handle at the same data and WAL generation names
+`γd γf`. A successful member-directory probe establishes that the member
+directory exists. A successful bootstrap of its snapshot directory establishes
+the same fact for the deeper path. The caller uses those facts in that order.
+
+`dataR.touchDir.spec` used to require the initial code handle back even on
+error. Both error arms at `BootRestartWalk` leave bootstrap immediately and
+need only a printable error. Conversely `dataR.bootstrapSnapshot.spec` and
+`dataR.bootstrapBackend.spec` each took an arbitrary initial code handle.
+`restCB` allows a missing member level when there is no backend or snapshot,
+so that premise cannot certify the parent path for the snapshot probe.
+
+Thread two store-defined postconditions through the three restart operations
+in `RestartHyps.dDirs`, at the unchanged `γd γf`. Touching the data directory
+returns the original handle on success. Touching the member directory returns
+`M` on success. Snapshot bootstrap consumes `M` and returns `S` with the
+snapshotter. Backend bootstrap uses `S`. This matches the order of
+`isDataStoreUM` and `isDataStoreUS` in the first-start walk. It relaxes the
+producer obligations on errors and lets the producer carry facts established
+by successful calls. The client must pass the exact postcondition to each
+subsequent call. No new external assumptions, store resources or changes to
+the image law, crash contract or final theorem.
 ## 2026-12-13 — data-r5 lead 13: the commit obligation in the ticket; `applySnapshot.specSnapM (some _)` over `SrvStore` (I-S, I-B, I-L)
 
 **(1) `icLaw`: the resource form** (codex-1 asked in 7668182109, no answer; decided here). `∀ γb r, srvLentICB.law c γf
@@ -50720,6 +50788,126 @@ the update in its pre). At the server's `Pr := srvPr γr k0 γls` the update hol
 creates them empty). Why true of Go: `Finalize`'s one write is `MustCreateBackendBuckets`'s creation of the absent
 membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.specFresh` is a proved callee, not a premise.
 
+## DataBorn `backendRowsB`, `bkCloseB`, `dataBorn.finalize_wp`, and `X04.fresh_walk` off `Pr := True` (agy-1, 2026-12-13)
+
+- **Spec.** `m1/DataBornFreshUI.lean` (`bkCloseB`, `backendRowsB`, `backendB`), `m1/DataBornClose.lean` (`dataBorn.backendClose_wp`), `m1/DataBornFinalize.lean` (`dataBorn.finalize_wp`), and `skel/RealWalkLinked.lean` (`X04.fresh_walk`). All untrusted defs/proofs outside `etcdBootCOff_img`'s closure; no axiom, trusted model, `etc/tcb-baseline.txt`, or final statement touched.
+- **Defect.** `backendRowsB` still kept `newPostKM` and `bootNewPostIn` at default `Pr := True, Hk := True`, `backendB` carried legacy `bkCloseU` at `Pr := True`, and `dataBorn.finalize_wp` / `X04.fresh_walk` took `bootstrappedCluster.Finalize.spec` / `wp_Finalize` at `Pr := True`. Once `bootstrapBackend.spec`'s first-start arm opens at `Pr γ := srvPr γr k0 γ.ph.ls` and existential `Hk` (`OpenCertLaw.openCertB_bootOpenLaw`, `z4-t3-open` `eb60e9e6ee0`), `Pr` cannot be weakened inside the batch mutex, so `FDB`'s `bootstrapBackend`, `Finalize`, and `Close` must carry `Pr := srvPr γr k0 γA.ph.ls` and `Hk` end-to-end.
+- **Change.**
+  1. `m1/DataBornFreshUI.lean`: add `bkCloseB` (like `bkCloseU`, quantifying `Pr : GMap GoString BktData → IProp GF` existentially for `isBackend` and `isStopChansM`, matching `bootstrappedBackend.Close.spec`) and use it in `backendB`; move `backendRowsB` to bind `(γr : ReadNames) (k0 : Nat) (Hk : backend.Data → IProp GF)` and carry `Pr := srvPr γr k0 γA.ph.ls` and `Hk` uniformly across `cmtInvKc`, `newPostKM`, and `bootNewPostIn` (matching `bootstrapBackend.spec`'s post at `bootOpenLaw`).
+  2. `m1/DataBornClose.lean`: unpack `bkCloseB` and pass its `Pr` to `bootstrappedBackend.Close.spec` (which already quantifies `Pr`).
+  3. `m1/DataBornFinalize.lean`: generalize `newPostKM_bootLeft_joinB` and `bootNewPostIn_bootLeft_splitB` over `(Pr, Hk)`; move `dataBorn.finalize_wp` to take `bootstrappedCluster.Finalize.specPr` and discharge its `rbUpdS` precondition via `SrvPrFinalize.srvPr_rbUpdS_memBkts γr k0 γA.ph.ls (backend.rbData d.P D)`.
+  4. `skel/RealWalkLinked.lean`: pass `bootstrappedCluster.wp_FinalizePr` in `X04.fresh_walk`.
+- **Why still true of Go.** `MustCreateBackendBuckets` creates absent membership buckets empty, preserving `srvPr γr k0 γA.ph.ls` (`SrvPrFinalize.srvPr_rbUpdS_memBkts`); `bootstrappedBackend.Close` never reads `Pr`.
+- **Direction & risk.** Strictly untrusted defs/proofs; `DataUI`, `Finalize.spec`, `bootstrappedBackend.Close.spec`, and `etcdBootCOff_img`'s closure are unchanged.
+
+## `dataU.bootstrapBackend.spec` takes the link certificate (`DataUI.openLinkU`); the born open's provenance (Data/K1 lead 36, 2026-12-13)
+
+- **Spec.** `skel/Specs/BootOps.lean` (`DataUI`, `dataU.bootstrapBackend.spec`), `skel/Specs/BootFreshRows.lean`
+  (`bootstrap.specFresh`), the walk (`skel/BootFreshWalk.lean` `bootstrapBackend_member`, `skel/BootFreshWalkG.lean`
+  `bootstrap.wp_freshWalk`), the realizations `FDU` (`m1/DataU.lean`) and `FDB` (`m1/DataBornFreshUI.lean`).
+- **Defect.** `dataU.bootstrapBackend.spec` quantifies the caller's link `Lk`, but the born store's open
+  (`OpenCertLaw.openCertB_bootOpenLawL`) needs of it the link certificate `bootLinkCert Lk γr k0` with the raft log's
+  invariant and empty prefix (`srvRaftLogInv γr.raft`, `srvRLogLb γr.raft []`) at read names of the member's raft at a
+  first start. No store can give these: they are the caller's (`ilTLink` has them, `bootLinkCert_il`).
+- **Change (coordinator's ruling 2, #92 7670308064).** `DataUI` gains `openLinkU : TLink GF → IProp GF` (persistent):
+  what the store's open needs of the caller's link. `dataU.bootstrapBackend.spec`'s pre takes `D.openLinkU Lk`; the walk
+  and `bootstrap.specFresh` pass it up (their pre takes `(R.FD L).openLinkU Lk`). `FDU.openLinkU := True`;
+  `FDB.openLinkU := openLinkB c L`: `∃ γr k0`, the first start's read-name facts (`γr.raft.raft = c.γ`, `pre = []`,
+  `ai0 = 0`, `kv.c0 = 0`), `srvRaftLogInv γr.raft`, `srvRLogLb γr.raft []`, `bootLinkCert Lk γr k0` (moved from
+  `OpenCertLaw` to `DataBornFreshUI`, unchanged). Discharged at `ilTLink` by the X04 linking (codex-1).
+- **Not refutable.** At `ilTLink γr k0 γl` with the raft log's invariant allocated at the empty log of a first start,
+  `bootLinkCert_il` gives the certificate; the facts are the first start's read names.
+- **Polarity.** A stronger premise on untrusted holes (`walkF.hyps.bb`, `BornOps(Open).bb`, `bootstrap.specFresh`'s
+  callers); no axiom or trusted model; `DataUI` gains a field (closure check at the push).
+
+- **Finding (step 1, the born open).** The open's crash mode `openSeedMd c γc g.γb r …` fixes the payload's provenance
+  `r` before `bootstrapBackend` runs, and the `ropen`/`run` arms pin `r = d.prov` at the commit; `FDB`'s handle
+  (`isDataStoreUB`: the store and code's view half at `rest none none`) gives code no stable knowledge of `d.prov` (both
+  halves of `dataAbsU` sit in shared invariants). **Decision (B):** the `rest` arm states `⌜n = 0 → d.prov = none⌝`
+  (I-F/I-S: at the boot rest of a fresh start the backend is not a renamed image; every crash outcome has `prov = none`,
+  `dataCrashP`, and the initial state too), so the fresh open (which needs stage 0, `kbStageB_open`) opens at `r := none`.
+  Producers to adjust: the `rest`-arm allocations at `n = 0` (`dataOpenB_boot*`: the image's `prov = none` from the
+  crash law, or `armU` strengthened), the crash lemmas into `rest`, the `rest`-arm code steps (they keep `d.prov`).
+  Rejected: (A) a new `DataGB` ghost variable of the provenance with a code half (a structure change across the born
+  store and the restart handles, for a fact that is constant at the boot rest).
+
+## I-L, I-B. Preserve the server link at first-start open (codex-1, #92 7670476197, 2026-12-13)
+
+- K36 places the store's link certificate at the caller of bootstrap. The late slot by itself has
+  no physical counter, and its live lend case does not constrain the committed view. The same
+  link must survive open, the post-lock hook, publication, writes and the built server.
+- Use writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil at NewServer.specFreshK
+  and its handover. The caller supplies the fresh install flag and the actual store's openLinkU.
+  The flag is allocated at false. X04.openLinkU_writer discharges the latter at FDB from the
+  initial read names and raft invariant. The hook takes this link and the server's lend half.
+  Publication at the empty prefix installs the counter from lsOwn and returns the installed
+  witness. The same-state mirror update preserves the counter.
+- Index srvBuiltGF by the actual link with the old server link as its default for earlier
+  consumers. Keep the installed witness with the result. The downstream start and replay
+  consumers must retain the link through the life of the running server.
+- Untrusted proof and intermediate contracts only. Strengthens the caller precondition and
+  changes the built row's link. No change to trusted models, axioms or final theorem text.
+
+## I-L. Thread the actual link across the start boundary (#92 7670538413, 7670586494, 2026-12-13)
+
+- A persistent invariant for the product cannot be opened by a caller that only knows
+  how to restore the server component. Preserve the same link at the fresh build, the
+  common built row, Start, start, run and the running server. Generic callers pass the
+  existing server link by default. The fresh path uses the physical writer with the
+  installed flag, boot log length and server late slot. No projection of invariants.
+- Add trailing link parameters to srvBuiltRCL, isServerBuiltCL, isServerC and
+  isServerRunCL. Expose the selected link to builtRF and the startup contracts. The
+  running server still has the same late publication and lend protocol.
+- The member's original raft and its generation's registered raft differ only in reg.
+  Preserve the original read names for the data model, with the log bound transported
+  across that registry change.
+- Untrusted intermediate contracts. Parameterizing preserves existing statements
+  at the default and requires the live writer steps at the product. No weakening of
+  the final claim and no change to trusted code or axioms.
+
+## I-L. Keep the selected startup contract with the built row (#92 7670703781)
+
+- The heap's built row existentially names the link selector alongside the startup law for
+  that same selector and the configuration. This gives one consumer for fresh and restart
+  without converting one apply invariant into another. builtRF uses the selected link at the
+  actual read names, boot log length and late slot. Restart supplies the old linked Start.
+- The actual fresh handover allocates the install flag. X04 supplies openLinkU using the
+  registered member names. Pass the fresh link through the pinned armed handover. At W02's
+  completion, link the selected Start and start to the matching run contract. Keep the
+  writer-specific run call explicit as a callee dependency of W02. The start facts supplied
+  by the seam continue to apply to the same server and restart commit.
+- Untrusted constructors and intermediate statements only. The old restart uses the default
+  selector, with W07 and the final claim unchanged. No new axiom or trusted assumption.
+
+## I-S, I-W. Bind the handover to the pre-open floor and WAL receipt (codex-1, K36)
+
+- The pre-open pin P entails DataUI.pinF at that same floor (bornPinD at FDB). Use
+  pinF_agree with the pin returned in srvBuiltGF. The removal predicate of the selected
+  seam agrees with the store's at that pin. This is the removal predicate already
+  carried by the snapshot directory, replacing the old separate srvSnapROL input.
+- Once Qo and Qs have arrived, the same RestartSeam.cb.law used on restart supplies
+  the WAL receipt for rnWalTokA. Keep all other fields of the built row unchanged.
+  No WAL evidence is required before the handles and seam exist.
+- Untrusted handover inputs only. No change to the final claim or trusted definitions.
+- **Addendum (Data/K1 lead 37, 2026-12-13): (B)'s producer obligation is not dischargeable; (B) superseded by (A').**
+  - **Evidence.** Coded (B) (the `rest` arm's `⌜n = 0 → d.prov = none⌝`): every module but `DataBornOpen` builds; the
+    one obligation is at `dataOpenB_pin`'s allocation at `n0 = 0`, i.e. `noRecord w → d.prov = none`. Its fresh callers
+    (`dataAllocB_pinned`, `allocB_stores_pinned`, the hole `alloc` of `RealRowsLinked`) have only `(skelK cl).armU C w
+    dd`, and arm U's `WDOk` allows `prov = some 0` at an unborn WAL (ledger G4: "Not `prov = none`: … `NodeInv` at an
+    unborn WAL does not exclude `prov = some 0`"). Strengthening `armU` needs it of `diskI .fresh`, whose producer
+    `imgR_runCrash` gets the disk from `member_crash`, i.e. from K1's `dataAbsCrash`, whose rename arm sets
+    `prov := some j` (at a blank WAL, `WDOk` forces `j = 0`, but does not exclude it). So the slack is K1's (a rename of a
+    snapshot at index 0 before any `Save`), and closing it means K1's model, `dataStoreR_crash.spec`'s post or
+    `member_crash`'s: far outside the born store, for a state Go never reaches.
+  - Also, (B)'s "constant at the boot rest" does not hold: `DA.removed` (the `Remove` step, which runs only at `n = 0`)
+    sets `prov := none`.
+  - **Decision (A').** The provenance gets code's view. `DataGB` gains `γpv`. `dataRepB` holds `ghostVar g.γpv ½ d.prov`
+    in every arm. Code holds the other half in its handles (`CodeDB`, `isDataStoreUB`), allocated by `dataOpenB_pin`
+    at the actual `d.prov` (no premise). `Remove`, which holds code's half, updates both to `none`. The open reads `r`
+    from code's half before the call (`openSeedMd c γc g.γb r …`), and the arm's half gives `r = d.prov` at the commit.
+    I-F/I-S. One fact in one place (the representation), not an arm.
+  - **Polarity.** Untrusted defs only. `DataGB` gains a field (the record-field class, if a tcb row moves).
+    `DataUI` and the facade's specs are unchanged.
 **(7) `storage.OpenSnapshotBackend.spec` at the opener's `Pr` and `Hk`** (data-r5 lead 14, 2026-12-13; for (6)). Spec:
 `Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean`. Defect: the only opener without T3-open's `Pr`/`Hk`
 form (backend-il item (i) generalized `OpenBackend.spec`/`newBackend.spec`, ledger 2026-12-12 "the backend opener at a
@@ -50728,3 +50916,13 @@ store cannot meet ((5)). Change (decided, untrusted; OSB is proved over `OpenBac
 `(Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)`, `openPreR … (bm is) Pr Hk` in the
 pre, `newPostKM … Pr Hk` and `openOutM … Pr Hk` in the success post, exactly `OpenBackend.spec`'s change. Callers at
 the trivial ones take `openPreR_of_openPre`.
+
+## I-F, I-S. Preserve the code provenance across W06 (#92 7670825673)
+
+- At K1's 26c49c2f1bd, CodeDB gives the caller half of the provenance at some p.
+  TouchDirAll and snapshot bootstrap preserve that half for the same born store.
+  Carry it alongside the phase view through M and S in X04.restart_data_prefix.
+  The restart backend call in X04.restart_after_snapshot receives the same half.
+- This strengthens the untrusted intermediate postcondition and supplies more to
+  the backend proof. It requires no particular value of p, no new ghost allocation,
+  and no change to the trusted models or the final statement.

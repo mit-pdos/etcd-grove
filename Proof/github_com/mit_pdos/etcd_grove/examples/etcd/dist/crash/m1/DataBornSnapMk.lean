@@ -450,7 +450,7 @@ theorem bornRep_focusOK {T : Type} (c : DataNU) (eqD : backend.Data → backend.
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨Hrep, Hv, Hx⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -465,7 +465,7 @@ theorem bornRep_focusOK {T : Type} (c : DataNU) (eqD : backend.Data → backend.
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest v (p' t) (k' t))
@@ -497,7 +497,7 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hsi #HpR' #Hmm Hrep Hv
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -512,7 +512,7 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
     isplitr; · ipureintro; exact hf
     iunfold dataRepB
     iexists d
-    iframe Hd Hl1 Hl2 Hrow
+    iframe Hd Hl1 Hl2 Hpv Hrow
     iexists n
     iframe Hn Hpf
     iexists (BornPh.rest none none (some (true, none)))
@@ -529,7 +529,7 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
     iframe Hq Ht Hv
     iunfold dataRepB
     iexists d
-    iframe Hd Hl1 Hl2 Hrow
+    iframe Hd Hl1 Hl2 Hpv Hrow
     iexists n
     iframe Hn Hpf
     iexists (BornPh.rest none none none (some (J, h)))
