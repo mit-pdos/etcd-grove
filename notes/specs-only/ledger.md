@@ -52887,6 +52887,14 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   `¬ allBlank (mhist (αw w))`, crash-stable at `w' = w ∨ walAbsCrashG`); `ImgR.dataCrash` takes the N form,
   `dataOpen` takes `(⌜WDOk⌝ ∨ R.NR L w) -∗`. m1's realization sets `NR := False` until lead 41's statement lands; then
   the born store's `optLb`, the restart walk and `pendingBoot` take the second unit.
+- **The walk (WAL lead 52, codex-1 #92 7678766229: "continue the walk against the generation-pinned NR interface"):** the
+  restart walk's provenance bound becomes `R.WLb L γf j ∨ ImgR.NRB R L γf` in `dataR.bootstrapBackend.spec`'s post, the
+  walk's pre (`BootRestartWalk.lean` `walFromSnapR_wp`) and `walR.toC.law`'s input, with `ImgR.NRB R L γf := ∃ w0,
+  □ R.WB L γf w0 ∗ R.NR L w0` (the witness at the generation's boot pin, lead 42's shape, codex-1 7678098866). The
+  post `⌜∀ j, r = some j → j ≤ commit⌝` is unchanged: `walR.toC.law`'s realization (`restart_toC`) refutes the `NRB`
+  arm. m1's `NR` is `False` there until its realization (lead 51's flag proposal, #92 7678798195, pending), so the
+  refutation is counted open with the concrete `NR` and the born store's `optLb (WLb ∨ NRB)`. Untrusted (premise side
+  of theorem A); no axiom, trusted model or final statement.
 ### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
 
 Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.
