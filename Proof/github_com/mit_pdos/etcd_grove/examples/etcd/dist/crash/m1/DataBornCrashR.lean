@@ -635,7 +635,7 @@ theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
       WalU.walHandedU (GF := GF) γw -∗ dataAbsU γd q dd -∗
       ((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = c.γ.cl⌝ ∗
           raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF))
-            (WalU.walLentR ℓ) γw ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK) ∨
+            (WalU.walLentR ℓ) γw x ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK) ∨
         token (GF := GF) γs) -∗
       token (GF := GF) γs -∗ isCluster c.γ.cl srvClusterN -∗ £ 2 -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗

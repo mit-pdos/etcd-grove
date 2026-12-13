@@ -592,13 +592,18 @@ crash law no longer gives back), and the code's live handle.
 `walOpen`'s statement at a first start: the same keep and crash law, the same code handle. (Ruling (C), WAL lead 6,
 2026-12-13; I-W, I-R) No longer the code's half of the abstract state, nor the state `w` it was at (with its premises
 `αw w ≠ none`, `WOk C (αw w) A`): `StartNode`'s lend gave both halves to raft's durability, allocated handed
-(`rnFreshAllocK_holds`), so the keep is built from raft's lender, not from the code's half. -/
+(`rnFreshAllocK_holds`), so the keep is built from raft's lender, not from the code's half. (WAL lead 11, 2026-12-13;
+ledger "The fresh handover reads the keep from raft's lender") It takes raft's mark `RH` (out of the member invariant's
+`RHf`, `fresh_handoverAt`) with the cell's one-shot token `γs`, the persistent refutation of the WAL's unlent evidence and
+a credit, and returns the mark: the realization reads the keep's νk from raft's lender (arm `B`) and closes the mark at
+its arm holding `γs`. It runs inside the member invariant and the cell, at their mask. -/
 abbrev ImgR.walHandover.spec : Prop :=
-  ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γd γf : GName) (h : Loc) (C : List R.K.P.Ent),
+  ∀ (L : GooseLocalGS GF) (γw γd γf γs : GName) (h : Loc) (C : List R.K.P.Ent),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (R.FW L).walHandleHoU γw h -∗ R.PreW L γw -∗ R.K.Clb C -∗ R.PinT L γf ={E}=∗
+    ⊢ (R.FW L).walHandleHoU γw h -∗ R.PreW L γw -∗ R.K.Clb C -∗ R.PinT L γf -∗
+      R.RH L γw γs -∗ token (GF := GF) γs -∗ □ (R.U L γw -∗ False) -∗ £ 1 ={(⊤ \ ↑memberUN) \ ↑freshCellN}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
-        R.CodeWF L γw γf h
+        R.CodeWF L γw γf h ∗ R.RH L γw γs
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
 `NewServer`'s constructors' commits at the boot stage, ci 0, and before the first apply, `raft.go:252`, which runs only
@@ -631,47 +636,6 @@ abbrev ImgR.raftStart.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γs : GName),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ R.rows L -∗ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ R.RH L γw γs ∗ R.PreR L γs ∗ R.CodeR L γw .fresh
-
-/-- **The fresh keep's handover at `Start`** (design §3; I-W, I-B, I-R, I-S; `server.go:531`, before `go s.run()`,
-`:601`): with the code's token `γh` and `notCrashed` (which refute the cell's live and crashed arms), the cell's
-pre-handover parts go to the components' handovers (`walHandover`, `dataHandover`, at the receipt of `Create`'s index-0
-record), raft's pre-handover part (or the StartNode token) is dropped, and the cell becomes live with the keeps and
-their crash laws; the code gets the live handles. -/
-theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.spec R)
-    [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
-    (L : GooseLocalGS GF) (E : CoPset) (hE : (↑freshCellN : CoPset) ⊆ E)
-    (γw γd γa γh γp γl γs : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
-    (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ notCrashed (hC := L.goose_crashGS) -∗
-      snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
-      (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ ∃ γf, R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iintro #Hcell Hth Hnc #H0 #HC Hwh Hds Hbk
-  iunfold freshCell at Hcell
-  imod inv_acc hE $$ Hcell with ⟨Hc, Hclose⟩
-  icases Hc with (⟨HPw, HPd, -⟩ | Hlive | ⟨Hcr, -⟩)
-  rotate_left
-  · ihave Hf : ▷ (False : IProp GF) $$ [Hlive Hth]
-    · inext
-      icases Hlive with ⟨%γf, %WK, %tokW, %DS, %tokD, -, -, -, -, -, -, Hth2⟩
-      iapply token_exclusive $$ Hth Hth2
-    imod Hf
-    iexfalso; iexact Hf
-  · imod Hcr
-    iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  imod HPw
-  imod HPd
-  imod hDh L (E \ ↑freshCellN) γd bk Lk Ir cfg $$ Hds Hbk HPd with ⟨%γf, %DS, %tokD, %hDS, HDS, HtD, HcD, HPT⟩
-  imod hWh L (E \ ↑freshCellN) γw γd γf h C $$ Hwh HPw HC HPT with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
-  imod Hclose $$ [HWK HDS HtW HtD Hth] with -
-  · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
-    ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
-  imodintro
-  iframe Hnc
-  iexists γf
-  iframe HcW HcD
 
 /-- **`StartNode`'s handover in a fresh-booted member** (E9; I-R; `bootstrap.go:677` inside `NewServer`, before
 `Start`): with the code's one-shot StartNode token `γs`, its handover token `γh` (which refutes the cell's live arm),

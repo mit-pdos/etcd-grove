@@ -11,14 +11,16 @@ The law gives neither a credit nor `notCrashed`, so everything runs under the in
   cell's other side and the mark `RHf`, so raft's part is `memberRaftU ∗ U` (I-R, the WAL unlent until here). Raft's
   state and `U` go to the lender (arm `A`); the member invariant keeps the mark `RHf` (the lender with the node's crash
   token and `γK`), the cell `PreR ∗ γs`; the lend is `codeR_lendR` with the WAL's history lend `walU_histLend`;
-* a crashed member invariant or cell (`crashed` is persistent): the lend is vacuous, its read and give refuted by the
-  `notCrashed` they take.
+* a crashed member invariant or cell: refuted by the law's `notCrashed` (WAL lead 11; until then the lend was vacuous).
+(WAL lead 11, 2026-12-13) The mark's crash token's arm `x'` agrees with the code's vacancy arm `x`
+(`nodeVacantA_crashTok_agree`), so the lender is allocated at `x`, and its arm `B` records `νk.x = x`.
 
 Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeInst
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalULend
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUHandoverCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFresh
 
 @[expose] public section
@@ -104,7 +106,7 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
   intro γ id h x γw γd γc γt γa γh γp γcl γs sd cid hcl hid
   subst hid
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
-  iintro #Hmi #Hcell Hth Hts #H0 Hl Hw
+  iintro #Hmi #Hcell Hth Hts #H0 Hl Hw #Hcl Hvac Hnc Hlc
   unfold memberInvU
   imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hmi with ⟨Hi, Hclose⟩
   icases Hi with (Hu | Hr | ⟨#Hcr, Htt⟩)
@@ -116,13 +118,11 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
     imod Hf
     iexfalso; iexact Hf
   rotate_left
-  · -- crashed: the vacuous lend
-    imod Hclose $$ [Htt] with -
-    · inext; iright; iright; iframe Hcr Htt
-    imodintro
-    iexists iprop(▷ crashed (hC := hG.goose_localGS.goose_crashGS)), (fun _ => iprop(True))
-    iframe Hth
-    iapply rnFreshLendK_crashed $$ Hcr
+  · -- crashed: refuted by `notCrashed`
+    ihave Hf : ▷ (False : IProp etcdDistGF) $$ [Hnc]
+    · inext; iapply notCrashed_crashed $$ Hnc Hcr
+    imod Hf
+    iexfalso; iexact Hf
   -- arm `R`
   icases Hr with ⟨%dd, %A, %C, Hr⟩
   icases Hr with ⟨Hd, Ha, Hrs, HC, Hmk, Hwh, Htk, Hr⟩
@@ -137,16 +137,11 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
       iapply token_exclusive $$ Hth Hth2
     imod Hf
     iexfalso; iexact Hf
-  · -- a crashed cell: close both, the vacuous lend
-    imod Hclose2 $$ [Htl] with -
-    · inext; iright; iright; iframe Hcr2 Htl
-    imod Hclose $$ [Hd Ha Hrs HC Hwh Htk Hr] with -
-    · inext; iright; ileft; iexists dd, A, C; iframe Hd Ha Hrs HC Hwh Htk Hr
-      ipureintro; exact hmk
-    imodintro
-    iexists iprop(▷ crashed (hC := hG.goose_localGS.goose_crashGS)), (fun _ => iprop(True))
-    iframe Hth
-    iapply rnFreshLendK_crashed $$ Hcr2
+  · -- a crashed cell: refuted by `notCrashed`
+    ihave Hf : ▷ (False : IProp etcdDistGF) $$ [Hnc]
+    · inext; iapply notCrashed_crashed $$ Hnc Hcr2
+    imod Hf
+    iexfalso; iexact Hf
   -- the cell's pre-handover arm: its token `γp` (the code holds `γs`)
   icases Hrp with (Hrp | Hps)
   rotate_left
@@ -171,7 +166,25 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
   irevert Hrs0 Hnt
   rw [hcl]
   iintro Hrs0 Hnt
-  -- the lender, at raft's state and the WAL's unlent evidence (arm `A`)
+  -- (ruling 1, WAL lead 11) the mark's crash token is at the code's vacancy arm
+  have hCl : (↑srvClusterN : CoPset) ⊆ SDiff.sdiff (SDiff.sdiff ⊤ ↑memberUN) ↑freshCellN :=
+    raftLend_subDiff (raftLend_subDiff CoPset.subseteq_top (fun p h1 h2 => by
+        have h3 := srvClusterN_sub p h1
+        unfold srvRaftN at h3
+        exact ndot_ne_disjoint nroot (show "raft_commit" ≠ "etcdMemberU" by decide) p ⟨h3, h2⟩))
+      (fun p h1 h2 => by
+        have h3 := srvClusterN_sub p h1
+        unfold srvRaftN at h3
+        exact ndot_ne_disjoint nroot (show "raft_commit" ≠ "etcdFreshCell" by decide) p ⟨h3, h2⟩)
+  ihave Hnt : ▷ nodeCrashTok (GF := etcdDistGF) γ.cl M.id x' $$ [Hnt]
+  · iexact Hnt
+  imod lc_fupd_elim_later $$ Hlc Hnt with Hnt
+  ihave Hvac : nodeVacantA (GF := etcdDistGF) γ.cl M.id x $$ [Hvac]
+  · iexact Hvac
+  imod nodeVacantA_crashTok_agree γ.cl srvClusterN M.id x x' _ hCl $$ Hcl Hnc Hvac Hnt
+    with ⟨Hnc, Hvac, Hnt, %hxx⟩
+  subst x'
+  -- the lender, at raft's state and the WAL's unlent evidence (arm `A`), at the arm `x`
   imod token_alloc (GF := etcdDistGF) with ⟨%γB, HB⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γK, HK⟩
   have hEm : (↑raftLendN : CoPset) ⊆ SDiff.sdiff (SDiff.sdiff ⊤ ↑memberUN) ↑freshCellN := raftLend_subDiff (raftLend_subDiff
@@ -179,7 +192,7 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
     (fun p h1 h2 => ndot_ne_disjoint nroot (show "etcdRaftLend" ≠ "etcdFreshCell" by decide) p ⟨h1, h2⟩)
   let Em : CoPset := SDiff.sdiff (SDiff.sdiff ⊤ ↑memberUN) ↑freshCellN
   ihave Hinv : |={Em}=> raftLendInv (sem := sem) (package_sem := package_sem) γ M.id γB γK
-      (WalU.walUnlentU (GF := etcdDistGF)) (WalU.walLentR (memberWalLoc (memberNameD d i))) γw $$ [Hrs0 HU]
+      (WalU.walUnlentU (GF := etcdDistGF)) (WalU.walLentR (memberWalLoc (memberNameD d i))) γw x $$ [Hrs0 HU]
   · iunfold raftLendInv
     iapply inv_alloc
     inext
@@ -207,7 +220,7 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
     isplitr [Hrp]
     · dsimp only [M, ImgR.ofParts, memberParts, memberRH]
       ileft
-      iexists γ, γB, γK, x'
+      iexists γ, γB, γK, x
       iframe Hinv Hnt HK
       ipureintro; exact hcl.symm
     · iexact Hrp
@@ -218,13 +231,17 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
   imodintro
   iexists iprop(token (GF := etcdDistGF) γB ∗ WalU.walHistLendU (memberWalLoc (memberNameD d i)) γw h ∗
       walAbsU (GF := etcdDistGF) γw (1 : Qp).half (.made (walMetaEnc (memberIdD d i) cid) [] 0)),
-    (fun _ => iprop(True))
-  iframe Hth
-  iapply codeR_lendR (sem := sem) (package_sem := package_sem) (WalU.walHistLendU (memberWalLoc (memberNameD d i)))
-    (WalU.walUnlentU (GF := etcdDistGF)) (hUT := fun γ => by unfold WalU.walUnlentU; infer_instance)
-    (WalU.walLentR (memberWalLoc (memberNameD d i))) γ (memberIdD d i) WalU.walStoreUN
-    (WalU.walU_histLend (memberWalLoc (memberNameD d i)) γ (memberIdD d i)) raftLendN_walStoreUN
-    γB γK γw h x sd _ $$ Hinv HB Hl Hw
+    (fun _ => iprop(□ (WalU.walUnlentU (GF := etcdDistGF) γw -∗ False)))
+  iframe Hth Hvac Hnc
+  isplitl [HB Hl Hw]
+  · iapply codeR_lendR (sem := sem) (package_sem := package_sem) (WalU.walHistLendU (memberWalLoc (memberNameD d i)))
+      (WalU.walUnlentU (GF := etcdDistGF)) (hUT := fun γ => by unfold WalU.walUnlentU; infer_instance)
+      (WalU.walLentR (memberWalLoc (memberNameD d i))) γ (memberIdD d i) WalU.walStoreUN
+      (WalU.walU_histLend (memberWalLoc (memberNameD d i)) γ (memberIdD d i)) raftLendN_walStoreUN
+      (fun γw h νk => walLentR_unlentSplit (memberWalLoc (memberNameD d i)) γw h νk)
+      γB γK γw h x sd _ $$ Hinv Hcl HB Hl Hw
+  · iintro !> %νk #HnU
+    iexact HnU
 
 /-- **`codeR_lend.law` at the boot-only realization of the member's parts** (E9; I-R, I-W; `bootstrap.go:677-681`), at
 the generation `L` the heap is at (`hG := ⟨G, atCtx L⟩`), at the deployment's local context (as `crashU`/`crashR`). See the module's docstring. -/

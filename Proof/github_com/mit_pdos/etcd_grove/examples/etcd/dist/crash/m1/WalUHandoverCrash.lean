@@ -61,6 +61,16 @@ theorem walLentR_split (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : Wa
   iunfold lendRecP
   iframe Hsi Hkp Hrec Hla
 
+/-- The lent token keeps its persistent record (WAL lead 11: the fresh handover reads it, and puts the token back). -/
+theorem walLentR_dup (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) :
+    WalU.walLentR ℓ γw h νk ⊢ WalU.walLentR ℓ γw h νk ∗ lendRecP ℓ γw h νk := by
+  iintro H
+  iunfold WalU.walLentR at H
+  icases H with ⟨Hn, Hq, #Hsi, #Hkp, #Hrec, #Hla⟩
+  isplitl [Hn Hq]
+  · iunfold WalU.walLentR; iframe Hn Hq Hsi Hkp Hrec Hla
+  · iunfold lendRecP; iframe Hsi Hkp Hrec Hla
+
 /-- The record refutes the WAL's unlent evidence (the lend record whole against discarded). -/
 theorem lendRecP_unlent (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) :
     ⊢ lendRecP ℓ γw h νk -∗ WalU.walUnlentU γw -∗ False := by
@@ -73,6 +83,17 @@ theorem lendRecP_unlent (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : W
   exfalso
   have h := (DFrac.valid_own_op_discard (q := 1)).1 Hv.1
   exact absurd h (by simp)
+
+/-- (I-W, I-R; WAL lead 11) **The lent token refutes the unlent evidence, persistently** (`codeR_lendR`'s `hSp`, its
+`Qa`). -/
+theorem walLentR_unlentSplit (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) :
+    WalU.walLentR ℓ γw h νk ⊢ WalU.walLentR ℓ γw h νk ∗ □ (WalU.walUnlentU (GF := GF) γw -∗ False) := by
+  iintro H
+  icases walLentR_dup ℓ γw h νk $$ H with ⟨H, #Hr⟩
+  iframe H
+  imodintro
+  iintro Hu
+  iapply lendRecP_unlent ℓ γw h νk $$ Hr Hu
 
 end lrec
 
@@ -88,9 +109,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 token `γK`, the lend's record at `(h, νk)`, the store's crash token and `crashed` give the deposit's crash and stop
 tokens and the store's lent residue at mark 0; the lender and the store are closed crashed. -/
 theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : SrvRaft) (id : w64) (γB γK γw : GName)
-    (h : WalH GF) (νk : WalNamesK GF) :
+    (x : CrashNames) (h : WalH GF) (νk : WalNamesK GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    ⊢ raftLendInv γn id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw -∗ lendRecP ℓ γw h νk -∗
+    ⊢ raftLendInv γn id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw x -∗ lendRecP ℓ γw h νk -∗
       token (GF := GF) γK -∗ WalU.preW γw -∗ crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
       token νk.tk ∗ token νk.ν.stop ∗ walLentImgK0 L ℓ h 0 := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -99,7 +120,7 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
   imod inv_acc (show (↑raftLendN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
   ihave Hx : ▷ (WalU.lendArm (GF := GF) γw ∗ token (GF := GF) γK) $$ [Hi HK]
   · inext
-    icases Hi with (⟨-, HU⟩ | ⟨%νk', %h', -, -, HL⟩ | ⟨-, HK2⟩)
+    icases Hi with (⟨-, HU⟩ | ⟨%νk', %h', -, -, HL, -⟩ | ⟨-, HK2⟩)
     · iexfalso; iapply lendRecP_unlent ℓ γw h νk $$ Hrp HU
     · ihave ⟨Hn, -⟩ := walLentR_split ℓ γw h' νk' $$ HL
       iframe Hn HK

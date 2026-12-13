@@ -78,18 +78,23 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   `γB` and the WAL's lent token `lentR γw h νk` (the lead's crashRS contract, 2026-12-11: the WAL's history lend closes
   into it; the WAL realizes it as an exclusive token naming the deposit it keeps, ledger W45 Addendum 11, which its lent
   crash core takes);
-* `C`: crashed, with the crash's token `γK`. -/
+* `C`: crashed, with the crash's token `γK`.
+(WAL lead 11, 2026-12-13; ledger "The fresh handover reads the keep from raft's lender") Arm `B` also keeps the give's
+handed facts (persistent): the cluster, `walHandedK νk γw md`, `rk = 0` and the vacancy's arm `νk.x = x`, `x` the arm of
+the node's crash token the mark `RH` holds. The fresh handover builds the WAL's keep from them (`walKeep_crashK_img0`'s
+`WK` at this νk). -/
 def raftLendInv (γ : SrvRaft) (id : w64) (γB γK : GName) (U : GName → IProp GF)
-    (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γw : GName) : IProp GF :=
+    (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γw : GName) (x : CrashNames) : IProp GF :=
   letI := srvStor (GF := GF) γ
   inv raftLendN iprop(
     (raftState γ.cl id RaftState.init ∗ U γw) ∨
-    (∃ (νk : WalNamesK GF) (h : WalH GF), rnDurInvK γ id νk h ∗ token (GF := GF) γB ∗ lentR γw h νk) ∨
+    (∃ (νk : WalNamesK GF) (h : WalH GF), rnDurInvK γ id νk h ∗ token (GF := GF) γB ∗ lentR γw h νk ∗
+      isCluster (GF := GF) γ.cl srvClusterN ∗ (∃ md, walHandedK νk γw md) ∗ ⌜νk.rk = 0 ∧ νk.x = x⌝) ∨
     (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) γK))
 
 instance raftLendInv_persistent (γ : SrvRaft) (id : w64) (γB γK : GName) (U : GName → IProp GF)
-    (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γw : GName) :
-    Persistent (raftLendInv (GF := GF) γ id γB γK U lentR γw) := by
+    (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γw : GName) (x : CrashNames) :
+    Persistent (raftLendInv (GF := GF) γ id γB γK U lentR γw x) := by
   unfold raftLendInv; infer_instance
 
 /-- **`StartNode`'s handover** (`ImgR.raftStart.spec`'s body; E9). Raft's initial state and the node's crash token
@@ -100,13 +105,13 @@ instance raftLendInv_persistent (γ : SrvRaft) (id : w64) (γB γK : GName) (U :
 theorem raftStartR (γ : SrvRaft) (id : w64) (E : CoPset) (U : GName → IProp GF)
     (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γw : GName) :
     ⊢ memberRaftU (GF := GF) γ.cl id ∗ U γw ={E}=∗ ∃ (γB γK : GName) (x : CrashNames),
-      raftLendInv γ id γB γK U lentR γw ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK ∗ token (GF := GF) γB := by
+      raftLendInv γ id γB γK U lentR γw x ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK ∗ token (GF := GF) γB := by
   iintro ⟨Hr, HU⟩
   iunfold memberRaftU at Hr
   icases Hr with ⟨Hrs, %x, Htok⟩
   imod token_alloc (GF := GF) with ⟨%γB, HB⟩
   imod token_alloc (GF := GF) with ⟨%γK, HK⟩
-  ihave Hinv : |={E}=> raftLendInv (GF := GF) γ id γB γK U lentR γw $$ [Hrs HU]
+  ihave Hinv : |={E}=> raftLendInv (GF := GF) γ id γB γK U lentR γw x $$ [Hrs HU]
   · iunfold raftLendInv
     iapply inv_alloc
     inext
@@ -127,7 +132,7 @@ theorem raftCrashPreR (γ : SrvRaft) (id : w64) (γB γK : GName) (U : GName →
     (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γw : GName) (x : CrashNames) :
     letI := srvStor (GF := GF) γ;
     ⊢ isCluster (GF := GF) γ.cl srvClusterN -∗ crashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      raftLendInv γ id γB γK U lentR γw -∗ nodeCrashTok γ.cl id x -∗ token (GF := GF) γK -∗ £ 1 ={⊤}=∗
+      raftLendInv γ id γB γK U lentR γw x -∗ nodeCrashTok γ.cl id x -∗ token (GF := GF) γK -∗ £ 1 ={⊤}=∗
       nodeVacant γ.cl id ∗
       ((raftState γ.cl id RaftState.init ∗ U γw) ∨ ∃ (νk : WalNamesK GF) (h : WalH GF), lentR γw h νk ∗
         rnDurInvK γ id νk h) := by
@@ -137,7 +142,7 @@ theorem raftCrashPreR (γ : SrvRaft) (id : w64) (γB γK : GName) (U : GName →
   iunfold raftLendInv at Hinv
   imod inv_acc (show (↑raftLendN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hl1 Hi with Hi
-  icases Hi with (⟨Hrs, HU⟩ | ⟨%νk, %h, #Hd, -, HL⟩ | ⟨-, HK2⟩)
+  icases Hi with (⟨Hrs, HU⟩ | ⟨%νk, %h, #Hd, -, HL, -⟩ | ⟨-, HK2⟩)
   · imod Hclose $$ [HK] with -
     · inext; iright; iright; iframe Hcr HK
     imodintro
@@ -218,23 +223,26 @@ abbrev walHistLendS.law (lend : GName → WalH GF → IProp GF) (U : GName → I
         ={E \ ↑Nw, E}=∗ lentR γw h νk
 
 /-- **The code's lend** (`codeR_lend.law`'s core, for G2's `newRaftNode` at `ln = some l`; constraint C1). The lender
-with the code's token `γB` and the WAL's lend give `rnFreshLendK` at any arm `x` and snapshot hook `sd`, with
-`Qr := token γB ∗ lend γw h` and `Qa := True`:
+at arm `x` with the code's token `γB` and the WAL's lend give `rnFreshLendK` at that arm `x` and any snapshot hook `sd`,
+with `Qr := token γB ∗ lend γw h` and `Qa := □ (U γw -∗ False)` (WAL lead 11: the lent token's split law `hSp` refutes
+the unlent evidence, for the fresh handover):
 * the read: arm `A`'s state under its later, given back (arm `B` refuted by `γB`, arm `C` by `notCrashed`);
 * the give: the WAL's history out (`hHL`), the state out of arm `A`, the allocated durability's exclusive kit into the
-  WAL store (the deposit, `hHL`'s close, ledger W45 Addendum 11), and its receipt into arm `B` with `γB`. -/
+  WAL store (the deposit, `hHL`'s close, ledger W45 Addendum 11), and its receipt into arm `B` with `γB`, the cluster and
+  the binder's handed facts (`walHandedK`, `rk = 0`, `νk.x = x`). -/
 theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp GF) [hUT : ∀ γ, Timeless (U γ)]
     (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γ : SrvRaft) (id : w64)
     (Nw : Namespace) (hHL : walHistLendS.law lend U lentR γ id Nw) (hN : (↑raftLendN : CoPset) ⊆ ⊤ \ ↑Nw)
+    (hSp : ∀ γw h νk, lentR γw h νk ⊢ lentR γw h νk ∗ □ (U γw -∗ False))
     (γB γK γw : GName) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF) (md : Robust.WalMeta) :
-    ⊢ raftLendInv γ id γB γK U lentR γw -∗ token (GF := GF) γB -∗ lend γw h -∗
+    ⊢ raftLendInv γ id γB γK U lentR γw x -∗ isCluster (GF := GF) γ.cl srvClusterN -∗ token (GF := GF) γB -∗ lend γw h -∗
       walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0) -∗
       rnFreshLendK γ id h x sd iprop(token (GF := GF) γB ∗ lend γw h ∗ walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0))
-        (fun _ => iprop(True)) := by
+        (fun _ => iprop(□ (U γw -∗ False))) := by
   letI := srvStor (GF := GF) γ
-  iintro #Hinv HB Hl Hw
+  iintro #Hinv #Hcl HB Hl Hw
   iapply rnFreshLendK_ofS γ id h x sd iprop(token (GF := GF) γB ∗ lend γw h ∗
-    walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0)) (fun _ => iprop(True))
+    walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0)) (fun _ => iprop(□ (U γw -∗ False)))
   · -- the read
     iintro !>
     iunfold rnLendReadS
@@ -284,13 +292,17 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp
       iunfold walAbsU at Hw Hws
       rw [← hwe]
       iframe Hw Hws
-      iintro %νk %hνk %- - #Hd Hvw Htk Hst
+      iintro %νk %hνk %hab #Hhd #Hd Hvw Htk Hst
       imod Hmk
       imod Hwc $$ %νk Htk Hst Hvw with HL
+      icases (hSp γw h νk) $$ HL with ⟨HL, #HnU⟩
       imod Hclose $$ [HB HL] with -
-      · inext; iright; ileft; iexists νk, h; iframe Hd HB HL
+      · inext; iright; ileft; iexists νk, h; iframe Hd HB HL Hcl
+        isplitr
+        · iexists md; iexact Hhd
+        ipureintro; exact ⟨hab.2, hνk.1⟩
       imodintro
-      itrivial
+      iexact HnU
     · ihave Hf : ▷ (False : IProp GF) $$ [Hb HB]
       · inext
         icases Hb with ⟨%νk, %h', -, HB2, -⟩

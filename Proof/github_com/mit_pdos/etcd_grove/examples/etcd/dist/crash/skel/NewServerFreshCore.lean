@@ -435,7 +435,10 @@ theorem NewServer.wp_proofFreshCore
         "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
         "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
         -- (W02, ledger 2026-12-12) the fresh keep's handover, run at the last step
-        "Hho" ∷ (token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
+        -- (WAL lead 11, 2026-12-13) two credits (the handover opens the member invariant and raft's lender) and the refutation of the WAL's
+        -- unlent evidence (from raft's lend's take-back `Qa`)
+        "Hho" ∷ (£ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗
+          token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
             (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg) -∗
           -- (ruling (C), WAL lead 6, 2026-12-13: until then the code's half of the WAL's abstract state, which raft's
@@ -626,7 +629,9 @@ theorem NewServer.wp_proofFreshCore
   have HnoCmp : mvcc.noCmpData D := noCmpData_of_metaEmpty HmEmpty
   ihave Hthr := thr_fresh γA Hci.2 $$ Hthr
   iStructNamed Hbc
-  wp_auto
+  -- (WAL lead 11) three credits: raft's lend's (the mark's crash token) and the fresh keep's handover's two (`Hho`:
+  -- the member invariant, raft's lender)
+  wp_auto_lc 3
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -675,8 +680,26 @@ theorem NewServer.wp_proofFreshCore
   -- (G2) raft's lend from the pre-handover arm (`codeR_lend.law`: FIX's `fresh_startNode`, `CodeR` lend-shaped), at the
   -- vacancy's arm `x`
   -- (ruling (C), WAL lead 6) with the code's half of the WAL's abstract state: raft's durability is allocated handed
-  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst Sd cid0 HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL HkA
-    with ⟨%Qr, %Qa, Hwrec, HkT⟩
+  -- (WAL lead 11; ruling 1) with the vacancy, the cluster, `notCrashed` and a credit: the lender at the vacancy's arm
+  ihave #HclL : isCluster (GF := GF) γ.cl srvClusterN $$ []
+  · ihave #Hsrl' := Hsrl
+    iunfold srvRaftLogInv at Hsrl'
+    icases Hsrl' with ⟨-, #Hcl0, -⟩
+    iunfold srvClusterOk at Hcl0
+    icases Hcl0 with ⟨#Hc, -⟩
+    iExactEq Hc
+    rw [HρRaft]
+  icases Hnboot with ⟨HnbB, HvacA⟩
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst Sd cid0 HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL HkA HclL HvacA
+      Hnc Hlc1
+    with ⟨%Qr, %Qa, Hwrec, HkT, HvacA, Hnc, #HQaU⟩
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  ihave Hnboot : iprop(nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ nodeVacantA γ.cl id x) $$ [HnbB HvacA]
+  · iframe HnbB HvacA
   ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
       rnStartVac γ cv.ID' (some ⟨x, Qr, Qa⟩)) $$ [Hnboot]
   · rw [← Hrvs, Hrid]; simp only [rnStartVac]; iexact Hnboot
@@ -717,6 +740,9 @@ theorem NewServer.wp_proofFreshCore
   -- (hNS H4) the solo start's loop token, stop and crash tokens (`rnStartOwn` at `none`)
   iunfold rnStartOwn at Hown
   icases Hown with ⟨Hloop, %HwkX, HQa⟩
+  -- (WAL lead 11) the take-back refutes the WAL's unlent evidence; `Hho` takes it with the second credit
+  ihave #HnU := HQaU $$ HQa
+  ihave Hho := Hho $$ Hlc2 Hlc3 HnU
   (try wp_auto)
   -- the configuration, field by field from here on
   iStructNamed cfg
