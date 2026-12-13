@@ -693,9 +693,12 @@ theorem srvRaftLogInv_cfg (γ : ServerRaftNames) :
   rw [h] at this
   exact (GMap.not_elem_of_empty p) this
 
-/-- **A valid snapshot's metadata, as the WAL's `SaveSnap` takes it** (F2): at the server's cluster its conf
-state is the voters' (`srv_confAt_simple`): not the zero one, its record below layer 1's bound. -/
-theorem srv_snapshotValid_F2 (γ : ServerRaftNames) (cl : Cluster) (hcl : γ.raft.cl = cl) (sv : SnapshotM) :
+/-- **A valid snapshot past the boot log, its metadata as the WAL's `SaveSnap` takes it** (F2): at the
+server's cluster, a snapshot at or past the boot log (`hb`; `snapshotValid` reports the conf state only
+there) has the voters' conf state (`srv_confAt_simple`): not the zero one, its record below layer 1's
+bound. (I-R; member-start lead 17: the received snapshot's caller supplies `hb`, `rnReadySnap_bootLen`.) -/
+theorem srv_snapshotValid_F2 (γ : ServerRaftNames) (cl : Cluster) (hcl : γ.raft.cl = cl) (sv : SnapshotM)
+    (hb : γ.raft.boot.length ≤ uint.nat sv.Metadata'.Index') :
     letI := srvStor (GF := GF) γ.raft
     srvRaftLogInv (GF := GF) γ ∗ snapshotValid cl sv ⊢
       |={⊤}=> ⌜sv.Metadata'.ConfState' ≠ walCsZero ∧ ∀ al, (walSrvMr.encSnap sv.Metadata' al).length < 2 ^ 40⌝ := by
@@ -703,6 +706,13 @@ theorem srv_snapshotValid_F2 (γ : ServerRaftNames) (cl : Cluster) (hcl : γ.raf
   subst hcl
   iintro ⟨#Hinv, #Hv⟩
   ihave %Hcfg := srvRaftLogInv_cfg γ $$ Hinv
+  ihave %Hbl : iprop(⌜γ.raft.cl.bootLen = γ.raft.boot.length⌝) $$ []
+  · ihave #Hi := Hinv
+    iunfold srvRaftLogInv at Hi
+    icases Hi with ⟨-, #Hcl, -⟩
+    iunfold srvClusterOk at Hcl
+    icases Hcl with ⟨-, -, -, -, -, -, -, -, %Hbl, -⟩
+    ipureintro; exact Hbl
   iunfold snapshotValid at Hv
   icases Hv with ⟨%l, %m, #Hlb, #Hm, -, %Hf⟩
   imod srv_confAt_simple γ l l.length (Nat.le_refl _) ⊤ (fun _ _ => CoPset.mem_full)
@@ -712,7 +722,7 @@ theorem srv_snapshotValid_F2 (γ : ServerRaftNames) (cl : Cluster) (hcl : γ.raf
   · iframe Hm Hs
   subst Heq
   imodintro; ipureintro
-  exact srv_csF2 _ _ Hf.2.2.2.1 Hcfg.1 Hcfg.2 sv.Metadata' rfl
+  exact srv_csF2 _ _ (Hf.2.2.2.1.2 (by rw [Hbl, Hf.1]; exact hb)) Hcfg.1 Hcfg.2 sv.Metadata' rfl
 
 end ghost
 

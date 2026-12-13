@@ -683,7 +683,8 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) $$ Hdur Hwv HsvW Hsdi Hss
           -- (wal-link L3, F2) the received snapshot's metadata canonical: its conf state the voters'
           -- (`srv_snapshotValid_F2`: not the zero one, its record below layer 1's bound)
-          imod srv_snapshotValid_F2 E.γr.raft γ.node.cl (by rw [HEnR]) l.snap $$ [$HRL $HsvV]
+          imod srv_snapshotValid_F2 E.γr.raft γ.node.cl (by rw [HEnR]) l.snap
+            (by rw [HEnR]; word) $$ [$HRL $HsvV]
             with ⟨%HF2z, %HF2e⟩
           have HF2i : uint.nat l.snap.Metadata'.Index' < 2 ^ 64 - 1 := by
             have h := Hb61

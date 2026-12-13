@@ -303,7 +303,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   iunfold srvGoRes at Hgr
   icases Hgr with ⟨HgrW, HthT⟩
   have hposS : 0 < uint.Z sv.Metadata'.Index' := by have := hai; word
-  imod snap_csIdCount γr.raft sv hposS hi61 hsz20 $$ Hrli Hcert with %hcsz
+  imod snap_csIdCount γr.raft sv hposS hi61 hsz20 hboot $$ Hrli Hcert with %hcsz
   -- (k0) the snapshot's entries hold the boot log: the recovered members are the model's (`restModelAt_catch_inv`)
   ihave %hcatch := restModelAt_catch_inv γr k0 A' (by rw [hc0, hraft]; simp)
     (by have := Hif.len; have := hboot; omega) $$ [Hrli HA']
@@ -445,7 +445,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   ihave #Hdl' := Hdl
   iunfold srvDynLog at Hdl'
   icases Hdl' with %Hlid
-  imod epCsVoters_of_snap γr.raft sv cs' nid hpos hi61 Hlid $$ Hrli Hcert Hcso with #Hcv
+  imod epCsVoters_of_snap γr.raft sv cs' nid hpos hi61 Hlid hboot $$ Hrli Hcert Hcso with #Hcv
   ihave %hltA := lastTermIs_of_snap γr.raft sv A' hpos hi61 (by rw [hraft]) Hif.len $$ Hrli Hcert HA'
   have hlenP : (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' := by
     rw [hraft]; simp only [List.nil_append]
