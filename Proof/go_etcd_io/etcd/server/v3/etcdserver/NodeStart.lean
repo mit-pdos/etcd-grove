@@ -869,8 +869,10 @@ abbrev NodeStartSpec : Prop :=
           -- (I-N; member-start lead 13) the boot log's members are the voters (`srvMemIds_boot_cfg`): the first
           -- view's membership row
           srvMemIds (W64 0) γr.boot γr.boot.length [] = γr.cfg⌝ ∗
-        -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s)
-        "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗
+        -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s row; member-start lead 26: for one
+        -- later credit under an NC update, the live generation's registration, `recv_store`)
+        "#Hsdr" ∷ □ (∀ j : w64, □ (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+          £ 1 -∗ |NC={⊤}=> □ sdK j) ∗
         -- (premise-fixes-6) the wrapper's logger a zap logger (`newRaftNode` logs through it)
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
         -- the receiver, the config and its logger
@@ -1011,7 +1013,9 @@ abbrev NodeStartSpecR : Prop :=
           m = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀)⌝ ∗
         -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s), and the records'
         -- snapshot durable at it (`rnBootWal`'s)
-        "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
+        -- (member-start lead 26) `isRaftNode`'s form: one later credit under an NC update (`recv_store`)
+        "#Hsdr" ∷ □ (∀ j : w64, □ (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+          £ 1 -∗ |NC={⊤}=> □ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
         "Hb" ∷ b ↦{dq} bv ∗ "Hc" ∷ bv.config' ↦ cv ∗ "#Hlok" ∷ isLogger lok ∗
         -- the registered `MemoryStorage` as `bootstrappedWAL.MemoryStorage` rebuilds it
