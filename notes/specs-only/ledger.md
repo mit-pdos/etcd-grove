@@ -50868,3 +50868,31 @@ the trivial ones take `openPreR_of_openPre`.
   caller has `A = []`).
 - **Not refutable.** Strengthens a pure conjunct of the rest arm established at every entry above.
 - **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition.
+
+## I-F, I-B. The fresh open does not move the stage; `Finalize` moves it 0 → 2 (Data/K1 lead 43, 2026-12-13; coordinator ruling (D) on #92 7671641539)
+
+- **Spec.** `kbStageB_open`/`_at`/`_at0` (`m1/DataBornStage.lean`), `openStart_pre` (`m1/OpenStart.lean`), the
+  `OpenSeed`/`SrvLentStartup` rehearsals, `backendB` (`m1/DataBornFreshUI.lean`), `dataBorn.finalize_stage` and its
+  clients (`m1/DataBornFinalize.lean`), `kbStageB_finalize`.
+- **Defect (lead 42's finding).** The open's update `dataOpenUpdC` takes the payload at every open phase and may abort.
+  The fresh payload bumped the stage 0 → 1 (whole authority: the rest arm's ½ and the representation's ½); at an abort
+  the rest arm would take its ½ back at `n = 1`, against its `noRecord w0 → n = 0`.
+- **Change.** No bump at the open: the payload `kbStageB` takes the rest arm's ½ at the current `n` (0 at a fresh
+  start; `n < 2 → preCreateB D` holds of a pre-`Create` datum), and an abort returns it unchanged. `Finalize` moves the
+  stage from its `n < 2` (the `Finalize` token's `preFinB_lt`) to 2, as it already did from 1. Stage 1 is no longer
+  reached by the born store; `bootOpened` (lower bound 1) is minted only at `Finalize` (from the lower bound 2) or the
+  narrowing.
+- **The check (ruling (D)'s condition): no consumer needs `bootOpened` between the open and `Finalize`.** Its uses
+  at 28fd58b9a4c: `DbCert` (the definition, `bootOpened_of_closed`, `bootOpened_pos`); `DataBornCrash`
+  (`bornRest_crash`, `dataStoreB_crashCore`: the rest arm's crash, whose only caller is `DataBornHandover`, at a
+  restart, from `bootClosed` by `bootOpened_of_closed`); `DataBornHandover` (the same); `DataBornFinalize`
+  (`finalize_stage` read `n = 1` from it to bump 1 → 2; `n < 2` from `preFinB_lt` suffices for `n → 2`); `DataBornFreshUI`
+  (`backendB` carried it, for `Finalize` only); `OpenStart`, `OpenSeed`, `SrvLentStartup` (carried from
+  `kbStageB_open` to `Finalize`); `DataBornStage` (the open lemmas and the stage tests). The pre-`Finalize` crash laws
+  (`dataStoreB_crashCoreU`, `dataStoreB_crashCoreR`, `bornROpen_crash`, `bornRun_crash`) do not read it, and no arm of
+  `dataBodyB` other than `rest` constrains `n` (the payload's `n < 2 → preCreateB` and guard `n < 3` hold the same at 0
+  and 1). So the check passes; option (N) (a dedicated token) is not needed.
+- **Soundness.** `rest` at `n = 0` is still only before this generation's open's commit (no `ropen`/`running` → `rest`
+  transition in a generation); the rest arm's `noRecord w0 → n = 0` holds at an abort (the stage unchanged).
+- **Not refutable.** Weakens what the open produces; `Finalize`'s new premise `n < 2` is derived, not assumed.
+- **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition (ClosureChk to confirm).
