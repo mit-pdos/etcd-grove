@@ -47416,3 +47416,11 @@ is sufficient. walR.open.spec is universal in γf. Pack its floor with
 the physical open, and use sdAtR_agree against the walk's floor.
 This strengthens only the concrete code post, at the existing W33
 producer, which already receives the evidence. No trusted rows change.
+
+## W27, W06 preserve the member row at W33, #92 7664627008 A
+
+I-R, I-S. The concrete member rows already accompany W33 on entry,
+and are persistent and generation-independent. Keep them also on
+the code side, in X04.codeW next to the floor record. This supplies
+the actual snapshot-location fact needed by W06 dSnapDir and the
+seam's Mem without changing codeImg, Start or the cluster model.
