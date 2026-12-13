@@ -48505,3 +48505,28 @@ Change (statement posted 7667284344, no objection):
 
 No trusted text, axiom or final-statement definition changes. Premise
 side of theorem A only.
+
+## Review point 3: the restart mode's `Mem` names the cluster, `TkS` keeps DataDir, #92 7667431460
+
+I-B, I-S. data-r5 lead 11, 2026-12-13. codex-1's stage-1 review
+(`stage1-design-review.md`:28) found two defects:
+- `restartDMB.Mem` states only `snapLoc nid = some c.γsd`. That cannot
+  determine the cluster or the image `memOk`'s producer needs.
+- `restartDMB.TkS` drops the server's DataDir field that `bind.law` is
+  given.
+
+Change:
+- `restartDMB` gains `γ0 : SrvRaft` (the member's raft names; `seamDM`
+  and `RestartDataLinked` pass `c.γ`).
+- `Mem _ _ _ γr nid _ := (∃ r, γr.raft.raft = { γ0 with reg := r }) ∧
+  γ0.snapLoc nid = some c.γsd`. These are the equalities `seams_mem`
+  already receives.
+- `TkS γd γf s _ γB i _ _ := bornRunCode … γB i ∗ srvCfgFieldAddr s
+  "DataDir" ↦□ c.dd`.
+- `KSwalk_restartDMB_bind`/`seams_bind` take `dd = c.dd` (at
+  `imgRestart.law`, from `R.cfgOk cfg`).
+- `bornTicket_rmOpt`'s `hTk` becomes `Ld.Tk γB i J a = iprop(bornRunCode
+  … γB i ∗ Px)` with `Px` persistent.
+
+No trusted text, axiom or final-statement definition changes. Premise
+side of theorem A only.
