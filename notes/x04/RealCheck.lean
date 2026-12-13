@@ -175,14 +175,14 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
   -- and D59 at the pinned floor (`X04.dataHandoverPin`, W45 Addendum 7) are all discharged via `X04.fresh_linked_fdb`.
   -- Remaining named inputs: hWE/hRA (osmodel-int), hAdv (link-holes-adv), hCert (`bootCert.law` at `FDB`, T3-open),
   -- hOpsOpen (`rows`, `bh`, `ohs` in `X04.BornOpsOpen`), hUL (`bootstrapBackend.metaUnlocked.law`: W02 `hMS`'s
-  -- unlocked reads, the rest proved by `metaSnap_of_unlocked`, D67 lead 7), hGlue (`bornOpenGlue.law`), hBF
+  -- unlocked reads, the rest proved by `metaSnap_of_unlocked`, D67 lead 7), hBF
   -- (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19), hView
   -- (`freshSeamV.law`, the loop WAL view), hStart (bornInstall and the installed writer run). The backend ticket
   -- comes from the pinned handover. W18 (hcw) and the seam (hKS, X04.freshSeamW,
   -- `X04.freshSeamR`) by definition.
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl)
     (fun _ _ _ _ => rfl)
-    Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry sorry (fun _ _ _ _ => rfl)
+    Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry (fun _ _ _ _ => rfl)
     rfl sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to

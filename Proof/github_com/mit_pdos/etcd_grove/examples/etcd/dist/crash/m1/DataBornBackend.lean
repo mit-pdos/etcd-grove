@@ -2,7 +2,7 @@
 the caller's update. The sync branch and the existing-name branch then enter
 running with the same snapshot handle and the same live backend token. -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornOpenLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornOpenGlue
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSync
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertLaw
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
@@ -278,8 +278,7 @@ theorem dataU.bootstrapBackend_holdsB
     (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.specFirstExist (GF := GF))
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
-    (hGlue : bornOpenGlue.law (G := G)) :
+      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     dataU.bootstrapBackend.spec (FDB c img eqD p L) cfg := by
   letI : GooseLocalGS GF := atCtxD L
@@ -365,7 +364,7 @@ theorem dataU.bootstrapBackend_holdsB
       £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (fun _ => A) Qo P W Pk md) $$ [Hv Hpc Ho Hlc Hcap Hau]
   · iintro Hpre Hlc1
-    ihave Hupd := hGlue cfg c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
+    ihave Hupd := bornOpenGlue_holds cfg c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
       gic gout false Q hdata (fun _ => A) hQu $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
     · iframe Hs Hv Hpc Ho Hcap
       isplitl [Hlc Hlc1]
