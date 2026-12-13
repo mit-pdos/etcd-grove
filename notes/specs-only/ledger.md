@@ -48024,3 +48024,6 @@ holds `raftState S` until the allocation), the seam's `Qo` as a one-shot wand at
 `A₀`'s bounds in place of `|A₀| ≤ S.commit`. Raft's view is passed as given: `RestartNode` at `(|A₀|, m)` with the
 premise's `confView` (no `min`, `|A₀| ≤ σ.commit`), `srvCfgOkN` from 23a's `m = simple (srvMemIds 0 boot k0 A₀)`.
 No trusted text, axiom or theorem A statement changes.
+- (same day, follow-up) `NodeStartSpecRK` also states raft's view: `m = Membership.simple (srvMemIds (W64 0) γr.boot
+  k0 A₀)` (I-N, the node's `srvCfgOkN` row at the start). The core passes exactly that `m`; it pins `m` for the
+  prover (lawSeam) inside the bootstrap batch, where `confView`'s `confAt` arm alone would allow the voters.

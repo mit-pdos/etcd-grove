@@ -532,7 +532,7 @@ theorem NewServer.wp_proofRCore
     ipureintro
     refine ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs _ Hcsv Hmsz62, Hnsm, by rw [HiA],
+      restart_cs_bound cs _ Hcsv Hmsz62, Hnsm, by rw [HiA], rfl,
       by first | exact Hrid | (rw [Hrid]; first | exact Hid | exact Hid.symm)⟩, Hγsz, Hwvok⟩
   clear Hrcfg
   (try wp_auto)

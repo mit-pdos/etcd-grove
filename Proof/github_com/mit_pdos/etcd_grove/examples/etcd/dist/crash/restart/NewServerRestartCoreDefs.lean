@@ -228,6 +228,9 @@ abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (sdK : w64 → IProp GF)
           -- (I-N; member-start lead 23a, step D) the recovered boot members: the first `min |A₀| bootLen` (until then
           -- (lead 13) `γr.boot.length ≤ max k0 A₀.length`, false inside the bootstrap batch)
           k0 = min A₀.length γr.boot.length ∧
+          -- (I-N; member-start lead 23a) raft's view the recovered members' ids (`srvMemIds`: the voters past the
+          -- bootstrap batch, the boot prefix inside it; the node's `srvCfgOkN` row)
+          m = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀) ∧
           -- (member-start lead 19, F) the member the seam is at
           cv.ID' = id⌝ ∗
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
