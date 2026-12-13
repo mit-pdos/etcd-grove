@@ -47205,3 +47205,35 @@ At the real member use RestDR at the supplied WAL, eliminating the existential p
 An old unindexed row embeds by ignoring the new argument. As recorded in a2f99606a30 the
 additional crash evidence makes the data post easier to establish, so theorem A covers at
 least the old realizations. No change to the final statement, an axiom or trusted text.
+## 2026-12-12 — W02 at robust-int e5109ce5a14 (I-W, I-F, I-B, I-R, I-S)
+
+Port the guarded boot certificate and its sole consumer from fresh-w02-codex1
+129bc108b08. The old `∀ γd, ⊢ D.openCertU γd` requests a generation at
+zero, refuted by `bootCert_FDU_zero`. Require the certificate at the
+generation identified by `D.isDataStoreUS γd` and return the handle along
+with it. This weakens the producer obligation and preserves the resources
+of `bootstrapBackend_member`. There is no change to the trusted boundary.
+Generalize the lend proof at the real member, so the G1 walk and linked
+first-start constructor use the same crash laws. Use the single built row
+from member-start 2ece213aa0a. Do not restore the retired boot-only branch.
+
+## 2026-12-12 — W02 at the return of NewServer (I-F, I-S, I-B, I-W, I-R)
+
+Keep the successful first-start post up to handover as `freshReturn`.
+It exposes the actual store resources and a linear continuation into
+the shared BuiltR. The continuation takes the chosen floor, the parked
+loop view and the mode's actual resources (`builtRF_of_fresh`), and
+returns BuiltR at those names. `newServerFresh.toHandover` uses this
+post at the existing nsStepB on the original code state. Neither
+the input program nor the final built predicate changes. This proves
+the constructor part and isolates the operations still needed inside
+NewServer. The weaker intermediate post is not law (4).
+
+## 2026-12-12 — W02 at the member's snapshot location (I-R, I-S, I-B, I-W)
+
+Strengthen freshReturn with the ID and snapshot location of the actual
+member. This is the pure member fact in restartDMB. Factor the continuation
+into freshComplete. Check the handover update at the generation's
+notCrashed resource using the existing W45/D59 specs. The constructor's
+post stays independent of those specs. Neither the current newServerFresh
+law nor the final theorem is altered.
