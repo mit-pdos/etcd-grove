@@ -80,11 +80,12 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 
 /-- **`ImgR.CodeWF` at a member** (I-W; W18): `walCodeOR` at the generation's heap in the deployment's context, the
 member's WAL location `ℓ`, cluster `cl` and raft id `nid` (`storeInvR`'s, as `X04.codeW`), with the store's certificates at the data store's floor `γf` and the
-member's snapshot location `γsd` (`bkImage.srvSnapSd γsd γf`, as the restart's `X04.codeW`). -/
-def codeWFM (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (γsd : GName) (sloc : Option GName) (L : GooseLocalGS GF) (γw γf : GName) (h : Loc) :
+member's snapshot location `γsd` (`bkImage.srvSnapSd γsd γf`, as the restart's `X04.codeW`; the store's `sloc` is
+`some γsd`, WAL lead 12). -/
+def codeWFM (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) (h : Loc) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  walCodeOR ℓ γw cl nid (bkImage.srvSnapSd γsd γf) sloc h
+  walCodeOR ℓ γw cl nid (bkImage.srvSnapSd γsd γf) (some γsd) h
 
 end walM
 
