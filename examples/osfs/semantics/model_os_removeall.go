@@ -14,12 +14,17 @@ import (
 // by path), ENOENT being success; then the parent opened (by path); then
 // removeAllFrom over the parent's fd, as Go's: unlinkat the entry; on EISDIR,
 // EPERM or EACCES, passes of "openat the directory; read it in chunks, each
-// any prefix of what is left (Go: 1024 names), removing each chunk's names
-// (recursively, under the directory's fd) before reading the next; close"
-// (the numbers of chunks and of passes arbitrary: Go reads another chunk
-// through the same fd exactly when all of a full chunk's removals failed, and
-// makes another pass exactly when the last chunk was full), then
-// unlinkat(AT_REMOVEDIR); Go's errors (*PathError, with the paths prefixed as
+// the next 1024 names or up to the directory's end (Go's Readdirnames(1024)),
+// removing each chunk's names (recursively, under the directory's fd) before
+// reading the next; close", another pass exactly when the last chunk was full
+// (did not reach the end: Go's respSize == reqSize), then
+// unlinkat(AT_REMOVEDIR); after a full chunk, another chunk through the same
+// fd or not (Go: exactly when all of its 1024 removals failed; the model has
+// both, more outcomes than Go). Since 2026-12-11 (etcd-grove#92, pending
+// review): until then a chunk could end at any name and a pass be the last
+// by a choice (gomodel.Choose), so that a RemoveAll of a non-empty directory
+// could stop with entries left and fail (ENOTEMPTY) with nothing failing,
+// under NoIoErr too, which Go does not. Go's errors (*PathError, with the paths prefixed as
 // Go does). Stuck where the parent's fd is not a directory's (a parent that is
 // a file). A CallBegin taken at the start and ended at the return (by a
 // LstatDir without effect) makes every directory rename by another thread
@@ -28,7 +33,7 @@ import (
 // named by their paths, which under R2 (meta_path_too_long.go) fail where the
 // path does not fit and Go's fd-relative calls do not.
 //
-// Lean: models/os/model.go: RemoveAll, modelRemoveAllFrom, modelUnlinkLoop,
+// Lean: models/os/model.go: RemoveAll, modelRemoveAllFrom, modelReqSize, modelUnlinkLoop,
 // modelRmdirLoop, modelOpenLoop, modelUnlinkatLoop, modelRmdiratLoop,
 // modelOpenDirAtLoop, modelPathErrorPtr, modelPrefixPath (translated,
 // Code/os.lean); the stubs fsUnlinkat, fsRmdirat, fsOpenDirAt, fsWithCall
@@ -47,13 +52,23 @@ import (
 // covered (FsNoErrOn) and the path and its parent covered
 // (assumption_no_io_err.go: the calls below the top are covered by inode).
 // Excluded: d removed while a child of it is not; a rename of a directory by
-// another thread during the call (stuck: never in a proved program).
+// another thread during the call (stuck: never in a proved program); since
+// 2026-12-11, a pass ending, or a chunk ending, before the directory's end
+// with fewer than 1024 names read (so, with no failure and nothing else
+// touching the tree, an error from RemoveAll of a tree of any size:
+// TestRemoveAllChunkSizes).
 //
 // Why: documented (go1.27.3 src/os/removeall_at.go, removeAll and
 // removeAllFrom; src/os/root_unix.go, rootOpenDir, removefileat, removedirat);
+// go1.27.3 src/os/dir_unix.go, readdir: `for n != 0`, n counting down from
+// the request, so Readdirnames(1024) returns 1024 names unless it reaches the
+// end, or fails, first; removeall_at.go:87-153, reqSize, respSize, numErr);
 // measured on C for entries whose path does not fit (meta_at_calls_test.go,
 // TestAtRemoveAllModel; meta_path_too_long_test.go, TestPathTooLongRemoveAll)
-// and for Go's chunks under a concurrent create (TestAtRemoveAllChunks).
+// and for Go's chunks under a concurrent create (TestAtRemoveAllChunks);
+// measured (models_test.go, TestRemoveAllChunkSizes) for trees around the chunk
+// size: nil and nothing left for 0, 1, 1023, 1024, 1025, 2048, 2049 and 3000
+// files, and for a directory of 1500 subdirectories of 2 files each.
 // etcd's wal.Create removes a stale dir.tmp with RemoveAll (and defers
 // another), and its renameWAL removes the WAL directory before renaming
 // dir.tmp to it.

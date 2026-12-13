@@ -6,7 +6,7 @@ and the probe lent by `osNamesLendMk`) where the file system does not fail (`FsN
 `d/.touch` fits (so `d` and `parent` do): `nil`, with the spec's success post. Under `FsNoErr`, `Exist(d)`
 answers `false` and `Exist(parent)` `true` (so the one directory collected is `d`, and the one directory
 synced is `parent`, `syncDir.specNE`), `MkdirAll` creates `name` (`os.MkdirAll.specSNE`), and the probe
-succeeds (`IsDirWriteable.specNE`, whose empty `Write` is the hypothesis `os.File.Write.specEmptyNE`, #92
+succeeds (`IsDirWriteable.specNE`, whose empty `Write` is `os.File.Write.specEmptyNE`, #92
 7629824180). Proved in `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAllAbsentNE.lean`.
 -/
 module

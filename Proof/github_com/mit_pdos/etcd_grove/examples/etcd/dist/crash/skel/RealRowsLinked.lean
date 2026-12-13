@@ -257,20 +257,14 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     ipureintro
     exact hp
 
-/-- I-F, I-W. W49 at the member's actual directory. L02's two file laws remain
-conditional. This proof cannot supply the disputed recursive deletion law. -/
+/-- I-F, I-W. W49 at the member's actual directory (unconditional: `os.File.Write.specEmptyNE`
+and `os.RemoveAll.specSubSNE` are both proved and linked inside `walU_create_specL`). -/
 theorem create
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-    (hRA : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) :
     ∀ cfg, (member c d bl i a).cfgOk cfg →
       walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg := by
   intro cfg hc
-  exact WalU.walU_create_specL hWE hRA (memberWalLoc (memberNameD d i)) L hL cfg hc.2
+  exact WalU.walU_create_specL (memberWalLoc (memberNameD d i)) L hL cfg hc.2
 
 /-- I-F, I-B. D53 and D54 use the same configuration and directory as the constructor. -/
 theorem touch (L : GooseLocalGS etcdDistGF)

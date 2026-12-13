@@ -140,9 +140,9 @@ theorem wp_osRenameDirSNE (Sio : IoSet) [FsStepSat (NoIoErr Sio)] (R : Roots) (d
       exact go.intoVal_inj hz'
     subst he0
     rw [htgtE st hat] at hr
-    rcases hr with ⟨rfl, he⟩ | rfl
+    rcases hr with ⟨rfl, he⟩ | ⟨hfb, rfl⟩
     · exact absurd rfl he
-    · refine ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, fun x hx => ?_, rfl, rfl⟩⟩
+    · refine ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o hfb, fun x hx => ?_, rfl, rfl⟩⟩
       rcases mem_rename _ _ _ _ _ _ _ _ hx with rfl | rfl | hx
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp))
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp))
@@ -205,9 +205,9 @@ theorem wp_osRenameDirSNE (Sio : IoSet) [FsStepSat (NoIoErr Sio)] (R : Roots) (d
     (fun st Γn hR hcoh => pathS_of R d dq j st Γn hR hcoh) hprog hpost
     (fun st e' st' hw _ hcall _ hp hat Hst => by
       obtain ⟨e, rfl, hr⟩ := renameStep_cases hw hcall hp hp hbs hbt (hsrcE st hat) hneq Hst
-      rcases hr with ⟨rfl, -⟩ | rfl
+      rcases hr with ⟨rfl, -⟩ | ⟨hfb, rfl⟩
       · exact filesSame_metaEnd st k
-      · exact (loggedFrom_metaDo st k s0 _).same)
+      · exact (loggedFrom_metaDo st k s0 _ (by exact hfb)).same)
     htree hE hE' Φ $$ Hinv Hsi Hp [Hn] Hk
   · iapply (BigSepL.bigSepL_singleton).2; iexact Hn
   iintro %w Hq Hp Hpost

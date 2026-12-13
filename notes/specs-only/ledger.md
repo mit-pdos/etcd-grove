@@ -787,6 +787,50 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   `find?_id_of_nodup`). `bootClusterRowsR.spec` stays open: it does not say each recovered member is under its own id
   (`membership.memIdsOk`), outside this change.
 - **Decision.** Accepted: the coordinator (packet section (C), recommendation "delete"), 2026-12-11.
+## 2026-12-11: `os.File.Write.specEmptyNE` -- unprovable: its pre lacks `osInv`, which the extension's `WriteEmpty` step needs (branch `m1-wwrite/2026-12-11`, on `osmodel-gaps/2026-12-11`)
+
+- **Spec.** `Spec/os/File__WriteEmptyNE.lean`, `os.File.Write.specEmptyNE` (a hypothesis of the WAL's `Link`,
+  `h_os_File_WriteEmptyNE`, and of `m1/FacadeNsLinked.lean`'s `M1Left.wWrite`). No `SpecPlan/` counterpart.
+- **Defect.** Unprovable once the trusted model's empty `Write` goes through the file extension
+  (`osmodel-gaps/2026-12-11` @ `df48e59d88`, #92 gap 1, `GooseLang/Ext/Fs/WriteEmpty.lean`): the model now takes
+  the extension's step `WriteEmpty`, whose WP (`wp_osWriteEmptyW`) opens the file system's invariant `osInv`, and the
+  spec's pre does not give it (it has `ownFile`, `ownOff`, the slice and `osFd` only).
+- **Evidence.** `os.File.Write.wp_emptyNE` (`Proof/os/OffLong.lean`, on `osmodel-gaps`) proves the spec's
+  statement but for that: its pre is `osInv ∗ osFd fd dq d ∗ ownFile ∗ ownOff ∗ sl ↦* []`. Every other `os.File`
+  spec that steps the extension takes `osInv` (`os.File.Close.spec`, `os.OpenFile.specCreateTruncSncNW`). The one
+  caller, `os.WriteFile.wp_proofEmptySncNNE` (`Proof/os/WriteFileNNE.lean`), has `#Hinv` at the call.
+- **Proposed change (as made).** Add `osInv (GF := GF)` (persistent) to the pre; the post is unchanged. The caller
+  passes `Hinv`. Proved: `os.File.Write.wp_proofEmptyNE` (`Proof/os/File__WriteEmptyNE.lean`) from `wp_emptyNE` and
+  `FsNoErr.on` (the spec's `FsNoErr` gives `wp_emptyNE`'s `FsNoErrIno`). The WAL `Link` regenerated: the hypothesis
+  `h_os_File_WriteEmptyNE` is gone from `walfs.wal.wp_CreateNE` and the four other results that took it;
+  `WalU.walU_create_specL` loses its `hWE`, and `M1Left` its `wWrite`. No statement above the WAL changes.
+- **Decision.** M1 lead, 2026-12-11 (staging branch only; the model change it rests on awaits E's and Upamanyu's
+  approval on #92).
+
+## 2026-12-12: `os.RemoveAll.specSubSNE` -- unprovable: the file extension's names have no NAME_MAX bound, so `NoIoErr` need not cover `RemoveAll`'s `*at` calls of a name it reads (#92 gap 2(2), option 2a′; branch `osmodel-v5/2026-12-12`)
+
+- **Spec.** `Spec/os/RemoveAllNE.lean`, `os.RemoveAll.specSubSNE` (the WAL `Link`'s hypothesis `h_os_RemoveAllSubSNE`
+  of `walfs.wal.wp_CreateNE`; `WalU.walU_create_specL`'s `hRA`). The spec is unchanged: the defect is in the trusted
+  semantics it is stated over. No `SpecPlan/` counterpart.
+- **Defect.** Below `d/b`, `RemoveAll` names each entry by the name a directory read returned (`Unlinkat`, `Rmdirat`,
+  `Openat` under a directory fd). `IoCovers` covers those only under `PathFits b` (`Impl.lean`, R2), and nothing bounds
+  the names of the tree: `TreeWf` gives `NameOk` only, and `FsInit` says nothing of lengths. So, for all the model
+  knows, a name under `dir.tmp` of 256 bytes or more makes every call on it fail with no I/O error, and `RemoveAll`
+  returns an error under `FsNoErr`. On ext4 of configuration C no such name exists (one-byte `name_len` with the
+  `filetype` feature; every call that adds a name fails with `ENAMETOOLONG` at 256 bytes).
+- **Evidence.** wRemove's report (`/shared/tmp/zeldovich-proving-3/m1left/wRemove.md`, section 2, gap 2(2));
+  `examples/osfs/semantics/env_names_fit_at_first_start.go` and its test `TestNamesFitAtFirstStart` (passes on the
+  host's ext4 under go1.27.3; configuration C pending Upamanyu).
+- **Proposed change.** Option 2a′: a trusted `NamesFit m` (every entry's name has `PathFits`) next to `PathFits` in
+  `Impl.lean`, and `FsInit` gains `NamesFit st.fs.treeDur` (fewer initial states: claims less). Untrusted: a field
+  `fits` of `FsTreeWf` (the durable tree's names fit and every logged operation's added name fits), preserved by every
+  step (each step that adds a name already requires `PathFits` of its path) and by a crash (a replayed prefix); the
+  directory read's spec gives `PathFits` of the name it returns. Then prove `os.RemoveAll.wp_proofSubSNE` and drop the
+  hypothesis from the `Link` and from `walU_create_specL`. Rejected: (2a) the bound inside `TreeWf`/`NameOk` (same
+  trusted claim, three times the edit), (2b) a deployment premise on the WAL directory's names (a new premise of
+  theorem A).
+- **Decision.** Pending: Upamanyu (configuration C) and E, then Frans (trusted semantics), with the rest of the
+  `osmodel-v5` packet (`/shared/tmp/zeldovich-proving-3/osmodel/PACKET.md`).
 
 ## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
 

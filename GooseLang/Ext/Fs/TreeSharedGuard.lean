@@ -108,7 +108,7 @@ theorem wp_osCallBeginGuardS' (R : Roots) (p : GoString) (g : Qp) (n : Nat) (hE 
     iframe Has Hadfs Hacs Hcr HAg
     isplitr
     · ipureintro
-      exact ⟨⟨hw.roots, hw.hist, hw.dfds, hw.disj, hw.files_lt⟩, treeCohS_beginGuard hc t' p g h1'⟩
+      exact ⟨⟨hw.roots, hw.hist, hw.dfds, hw.disj, hw.files_lt, hw.fits⟩, treeCohS_beginGuard hc t' p g h1'⟩
     · try unfold callResS
       iapply (BigSepM.bigSepM_insert (Φ := fun (_t : Nat) (x : CallV) =>
         gElem (gooseOsGS (L := L)) (gooseOsGS (L := L)).γperm (callKey st.fs.roots x.1.2) (DFrac.own x.2) ()) hΓg).2
