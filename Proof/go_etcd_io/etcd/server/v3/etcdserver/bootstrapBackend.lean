@@ -1860,7 +1860,7 @@ abbrev bootstrapBackend.specFirstExist : Prop :=
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       srvTermPos cl ∗
       (⌜bkImage.bkPreImage D0⌝ ∗ Fx ∗
-        (Fx -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
+        (Fx -∗ £ 1 -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
           backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 Qc0 Qo0 P W Pk mf) ∗
         bootOpenLaw cl (bootP (storage.openLimit cfg)) mf D0 Lk Ir Q Pr HkOk ∗
         (∀ γB : backend.BNames, Q γB (W64 0)) ∗
@@ -1879,7 +1879,7 @@ abbrev bootstrapBackend.specFirstExist : Prop :=
               (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
               (bootQoS bk.beExist' Qo0 Qs0) i0 mf (fun _ => Pr γA) (fun _ => Hk d.γB)) ∗
           bootBackendNewM cl N γA d D (mf.at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr γA) (Hk := Hk d.γB) ∗
-            backend.wbTok d.γB }}
+            backend.wbTok d.γB ∗ £ 1 }}
 
 set_option maxRecDepth 100000 in
 theorem bootstrapBackend.wp_proofFirstExist
@@ -1916,7 +1916,7 @@ theorem bootstrapBackend.wp_proofFirstExist
   intro _ _ cfg N cl Lk Ir Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm hEx
   · wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, ⟨%hpre, Hfx, HnewF, #HolL, HQ, Hlaw⟩, HLB, HIr⟩
     wp_auto
-    wp_apply wp_with_defer as %defer defer
+    wp_apply (lc := 2) wp_with_defer as %defer defer
     ipersist cfg
     ihave #Hcf := cfg
     iStructNamedSuffix Hcf "F"
@@ -2000,10 +2000,10 @@ theorem bootstrapBackend.wp_proofFirstExist
             applyMetaAt (γ0.withPh (futPhys π0 γ)) γ (bootP (storage.openLimit cfg)) b (interface.mkOk (go.GoType.PointerType
               go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)))
         mf Qc0 Qo0
-        (fun γB => Pr (γ0.withPh (futPhys π0 γB))) Hk) $$ [Hfx HnewF Hcreate Hfg Hq0 HlsP]
+        (fun γB => Pr (γ0.withPh (futPhys π0 γB))) Hk) $$ [Hfx Hlc1 HnewF Hcreate Hfg Hq0 HlsP]
       as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
-    · isplitl [Hfx HnewF]
-      · iapply HnewF $$ Hfx
+    · isplitl [Hfx Hlc1 HnewF]
+      · iapply HnewF $$ Hfx Hlc1
       iunfold storage.openPreR
       iframe Hfg HhkR Hvoff Hzlg
       isplitr
@@ -2217,7 +2217,7 @@ theorem bootstrapBackend.wp_proofFirstExist
         iunfold bootLeft
         iframe HwbL HoAB
       iunfold backend.wbTok
-      iexact Hwb2
+      iframe Hwb2 Hlc2
 
     · -- (hNS H7, N4) the file input held data: `Validate` as on a restart
       -- `beExist`: `be.Size()`, `be.SizeInUse()`, the log line (no effect)
@@ -2369,7 +2369,7 @@ theorem bootstrapBackend.wp_proofFirstExist
           iunfold bootLeft
           iframe HwbL HoAB
         iunfold backend.wbTok
-        iexact Hwb2
+        iframe Hwb2 Hlc2
 
 set_option maxRecDepth 100000 in
 theorem bootstrapBackend.wp_proof
@@ -2412,10 +2412,13 @@ theorem bootstrapBackend.wp_proof
       hOn hSave hPut hUR hID hName hSafe hWA hMS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
       cfg N cl Lk Ir Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm (hEx rfl)
     dsimp only
-    iintro %Φ Hpre HΦ
-    wp_apply hs $$ Hpre as %bkl %err Hr
+    iintro %Φ ⟨H1, H2, H3, H4, H5, ⟨Hp, Hfx, Hnf, Hol, HQ, Hsl⟩, HLB, HIr⟩ HΦ
+    wp_apply hs $$ [H1 H2 H3 H4 H5 Hp Hfx Hnf Hol HQ Hsl HLB HIr] as %bkl %err Hr
+    · iframe H1 H2 H3 H4 H5 Hp Hfx Hol HQ Hsl HLB HIr
+      iintro Hf -
+      iapply Hnf $$ Hf
     iapply HΦ
-    icases Hr with (%hx | ⟨%herr, %bk, %γA, %cil, %d, %D, %i0, %Hk, Hbk, %hp, Hhk, Hrows, Hnew, Hwb⟩)
+    icases Hr with (%hx | ⟨%herr, %bk, %γA, %cil, %d, %D, %i0, %Hk, Hbk, %hp, Hhk, Hrows, Hnew, Hwb, -⟩)
     · ileft; ipureintro; exact hx
     iright
     isplitr
