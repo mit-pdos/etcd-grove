@@ -52480,3 +52480,29 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
   premise `L.goose_go_local_context = lctx` (as `walOpen`'s statement, `FacadeImage`); `fresh_handoverAt` takes the same
   premise, which the core discharges by `rfl` (`⟨fl, lctx, …⟩`), and passes it on. Weaker spec (one more premise), at
   the one call it already held at.
+
+## I-W, I-R. W02's `freshSeam.law`: the node's WAL rows carried from the give, at the started node (WAL lead 23, 2026-12-13)
+
+- **Parent:** W02's `hStart` (`freshSeam.law ∧ run`, a hypothesis of `fresh_linked_fdb`), codex-1's caller tie
+  ("Qs does not rule out the P1 deposit", "W18' works for Qs and Qo"). `freshSeam.law` quantifies over an arbitrary
+  `γrn`; its `Qo γrn`/`Qs i0 γrn.wal.h` need the node's own WAL rows, which no input carries.
+- **Defect:** the first call that drops the tie is `codeR_lend.law`'s take-back: `Qa νk` gives `□ Rc L γw γf` (the
+  member's `∃ νk, freshRecU …`), so the core, which has `Qa γrn.walK` and `γrn.wal.h = hw` at `newRaftNode`'s return,
+  keeps no row at `γrn.walK`/`γrn.wal.h`; `freshReturn` then has nothing to give `freshSeam.law`.
+- **Change (untrusted):**
+  - `codeR_lend.law` and `NewServer.specFreshK` take a realization family `Rn L γw γf νk h` (the node rows); the
+    take-back gives `□ Rn L γw γf νk h` at the lend's `h` and the deposit `νk`; the core's success post gives
+    `□ Rn L γw γf γrn.walK h` (with `γrn.wal.h = h`, already there).
+  - `codeR_lendR` (generic) takes `Kp`/`hKp` (a persistent part of the lent token) and its `Qa νk` gains
+    `□ Kp γw h νk ∗ walHandedK νk γw h.md` (both at hand at the give).
+  - `freshReturn`/`newServerFresh.toHandover` take `Rn`, and `freshReturn` carries `□ Rn L γw γf γrn.walK γrn.wal.h`.
+  - `freshSeam.law` is split: `freshSeamW.law R KS Rn` (new) gives `Qo γrn ∗ Qs i0 γrn.wal.h` from `CodeWF` and the
+    node rows (`CodeWF` returned); `freshSeam.law` keeps the rest of its post (start facts, `RD`, the view, the ticket
+    supply) and no longer owes `Qo`/`Qs`. Weaker obligation for `freshSeam.law`; `newServerFresh_law_of_handover`
+    takes both.
+  - Member: `memberRn ℓ γsd L γw γf νk h := freshRecU γw γsd γf νk ∗ walAreaKeepU ℓ h.toWalA ∗ walHandedK νk γw h.md`
+    (`Kp := lendRecP`, `hKp` from `walLentR_dup`); `X04.freshSeamW` proves `freshSeamW.law` at the member from
+    `codeWFL` (`sdAtR`, `allocatedR`, the pin at its own binding) and `memberRn` (binding, area, handed mark at the
+    node), codex-1's `w18At_after_hide` shape. No tie of `codeWFL`'s Go pointer to `γrn.wal.h` is needed: `Qs`'s area
+    is at `γrn.wal.h`, which `memberRn` gives.
+- **Not changed:** the memOkS, writer and backend rows, Pr/Hk/stage-2 fields (codex-1's); `Rc`, `walHandover.spec`.
