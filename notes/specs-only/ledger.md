@@ -51379,3 +51379,28 @@ pin cannot do it.
     to be tagged;
   - in preconditions (the apply specs): claim less.
   - No axiom, no trusted text. `etcd_robust.spec`'s closure is to be checked at each step (STOP if it moves).
+
+## 2026-12-13 — D67 step (B), KV half: the apply thread's KV arm carries the lent read; the auth-on admin arm keeps its own pre (branch `z4-t3-d67/2026-12-12`; D67 lead 1 under zeldovich-proving-3; RECORD, supersedes 7b971ed33e4's "Lead 9's auth boundary goes in the same step", before the edit is committed)
+
+- **Experiment first** (codex-1's rule 1): `.x/ChainExp.lean` (copy `/shared/tmp/zeldovich-proving-3/d67/ChainExp.lean`)
+  compiles, at 225bda8ae75 (this branch merged with lead 12's 80596dfa916), the producer from layer 4b's `hookSpec` form
+  (472857eec67: `⌜b = srvBeIface bl⌝ ∗ rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv`, given back) to `hookRun … (rtHeldBL d.γB d.P d.be)`
+  as `hook_pre` builds it, with `srvBeHooked`'s pins `γ.ph.bn = d.γB ∧ γ.ph.bP = d.P` (4a) and `b = srvBeIface d.be`
+  (`srvBeTie`, 4b); the move to the tie's `B` (`bkToks_srv`); and the callers: mvcc's `KV.Write` under `txn.Txn` at
+  `storageBL ↑B` (`storageBL_etcd`, no lend) and `applyConfChange`'s `MustSaveMemberToBackend` at `csContractA … (rtHeldBL d)`.
+- **Why not 7b971ed33e4 as written.** Its contracts are hard-wired at `rtHeldBL B`, and the auth-on admin steps share `mPre`,
+  `mPreW` and `kvOwnPre`/`bkToks` (DispatchAdmin, AdminChain, AuthSteps(X), the auth applier methods, `adminEntryOn.spec`). Their
+  `isAuthSteps(X)` cannot take the read (lead 11), and Stage 1 is auth off (`adminAdmitted := False`), so step (A) is not done.
+- **The change** (I-L): `csContractK`, `cPreK` and `cPre` take a last `BL` (default `True`), passed to `hookRun`/`csContractA`.
+  The KV-only preconditions (`mPreAt`, `mPreK`, `mPreKL`, `mPreRestAt`, `mPreRestK`, `mPreV`, `mPreVRest`) are written at
+  `apply.bkRd B := backend.rtHeldBL B.γB B.P B.be` of their `∃ B`. The preconditions the admin arm shares (`mPre`, `mPreRest`,
+  `mPreW`, `mPreWRest`, `kvOwnPre`, `apply.bkToks`) take a last family `BLf : mvcc.KBReal → Loc → backend.RView → IProp GF`,
+  default `apply.noRd` (`True`): the admin arm's text is unchanged; the KV arm's specs (`dispatch.kvSpecL`, `Apply.kvSpecL`,
+  `Apply.specRec`, `uberApplier.Apply.kvSpecL`, and the KV methods' over `mPre`/`mPreW`: `Compaction`, `LeaseGrant`,
+  `LeaseCheckpoint`, `Alarm`) at `BLf := apply.bkRd`. `txn.csA` takes a last `BL`; `txn.{Put,DeleteRange,Txn}.spec` take
+  it at `mvcc.api.storageBL B`. The producers (`applyEntryNormal`'s `hook_pre` on its KV arms, `apply`'s conf-change hook and
+  `applyConfChange`'s) lend once (`hookRun_lend`) until layer 4b gives the real read; the admin arms' `hook_pre` stays at
+  the default. The consumer boundary lends (`csContractA_lend` ×8, `hookRun_lend` ×5 of leads 8 and 10) go.
+- **Polarity.** Each KV-arm spec asks for a contract lending the read, which a plain contract gives (`csContractA_lend`,
+  `hookRun_lend`): the pre asks less of the caller, the spec claims more (ruling 4's class). The admin arm is unchanged.
+  No axiom, no trusted text, no change to the final statement.
