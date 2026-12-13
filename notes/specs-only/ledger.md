@@ -48763,6 +48763,28 @@ Decision: G3 landed; G1 next (as scoped above); the gate's `floor` to be restate
   `real/WalKeepR.storeDurR` (`:418-426`: nonempty synced prefix and `bootLen`) must take the empty history at mark 0 and
   bound 0 for a fresh deposit (codex-1's file; asked of codex-1).
 Decision: as above; the restart's consumption of the commit-0 image goes to the restart owners with the laws named.)
+
+(Addendum 7, 2026-12-13, T1 lead 15. **P1.b′ at the fresh core: the floor taken first; the server's own-snapshot hook
+is the seam's.** Untrusted throughout (defs/proof tier, T1's files); not in theorem A's closure (`NewServer.specFreshK`,
+`freshComplete`, `freshReturn`, the new law are not in it; `codeFresh`, `freshCell`, `ImgR` unchanged).
+- **Defect (found at the merge of robust-int `a8047f0ff67`):** member-start lead 22's `builtRF_of_fresh` takes
+  `srvBuiltGF … K.Sd` (`K.Sd = bkImage.srvSnapSd γsd γf` at X04); W02's core posts `srvBuiltGF` at `Own = True`
+  (`newRaftNode` at `sdO = True`), and `γf` was chosen only by `fresh_handover` at `NewServer`'s end, after `γrn.sdo` is
+  fixed. Full build red at `skel/NewServerFreshHandover.lean:516`.
+- **Change.** (1) `NewServer.specFreshK` (and the core's statement) gains the hook `Sd : w64 → IProp GF`: `newRaftNode`
+  at `sdO := Sd` (so `γrn.sdo = Sd`), `rnWalTokA … Sd`, post `srvBuiltGF … Sd`; `sdK` (the WAL durability's hook) stays
+  `True`. (2) New law `ImgR.dataHandoverPin.spec R` (`skel/NewServerFreshHandover`): some persistent `P L γd γf` named by
+  the pre-open handle (`isDataStoreU γd ⊢ ∃ γf, P L γd γf`) and `dataHandover.spec` at that `γf`
+  (`P L γd γf -∗ …`); it replaces `hDh` in `newServerFresh_to_handover_of_core`, `X04.fresh_of_bootstrap`,
+  `X04.fresh_linked`; `fresh_handoverAt` is `fresh_handover` at the pinned `γf`. At X04, `P := bornPinD`
+  (`isDataStoreUB`, `PreDB` carry it), proved by `dataBorn_handoverAt` (a copy of `dataBorn_handover` taking the pin,
+  `bornPinD_agree`; DataBorn unchanged). (3) `freshComplete` takes that `γf` (was `∀ γf`); `freshSeam.law` unchanged.
+- **Claims:** the core's post is stronger only in naming the hook it is given (any `Sd`); the handover law is a new
+  hypothesis (proved at X04), the old `dataHandover.spec` stays proved. **Not done (open, codex-1's steps 1-4):**
+  `walK.sd` stays `True`: threading the real hook through `rnBootWal (.fresh, some l)` needs `InvNodeStart` (codex-1's)
+  and `newRaftNode`'s received-snapshot premise `snapSaved → sdK`, unprovable generically (codex-1's interface.md,
+  "Independent blockers" 3).
+Decision: as above (T1; posted to the integrator with the alternative, `post-92-t1-w45-6q.md`).)
 ## 2026-12-12 W27 at the X04 member, #92 7664627008 A (codex-1)
 
 I-W, I-R, I-B, I-S, I-CU. Instantiate RestartSeams without changing
