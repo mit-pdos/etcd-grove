@@ -315,6 +315,14 @@ def lessorNx (γl : GName) (b : Bool) : IProp GF :=
 instance lessorNx_persistent (γl : GName) (b : Bool) : Persistent (lessorNx (GF := GF) γl b) := by
   unfold lessorNx; infer_instance
 
+/-- (#90 lease-timing, D1a P3a2a) **The lessor `γl`'s cap bit is `b`** (persistent): its time names' `cap`, through
+the pin (`lessorNx`'s pattern). -/
+def lessorCap (γl : GName) (b : Bool) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ ⌜γt.cap = b⌝)
+
+instance lessorCap_persistent (γl : GName) (b : Bool) : Persistent (lessorCap (GF := GF) γl b) := by
+  unfold lessorCap; infer_instance
+
 end defsHF
 
 section defs
@@ -1587,6 +1595,24 @@ def xWallOn (Z : w64 → Prop) (X : GMap w64 (w64 × w64)) : Prop :=
 
 /-- `xWallOn` for every lease. -/
 abbrev xWallOk (X : GMap w64 (w64 × w64)) : Prop := xWallOn (fun _ => True) X
+
+/-- (#90 lease-timing, D1a P3a2a, ruling (a)) **Under S3, the cap bit and primacy, every record of a lease outside
+`Z` that is not `forever` has a monotonic reading**: the clause that kills `xTie`'s second arm (gap G1,
+`xTie_capped`). Its writers: `Grant` (always in class), `Renew` (at 0, with a capped TTL), `Promote` (under
+`cap = true → xClass …`), the others writing `forever` or removing. -/
+def xMonoCap (cap : Bool) (pr : Prop) (Z : w64 → Prop) (X : GMap w64 (w64 × w64)) : Prop :=
+  xS3 → cap = true → pr → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → ¬ Z id → v ≠ xvForever → xvMono v
+
+/-- (#90 lease-timing, D1a P3a2a) **A capped record's tie is the monotonic arm**: with S3, primacy, a record not
+`forever` with a monotonic reading (`xMonoCap`'s), `xTie` gives the last entry of the current epoch at `ext + s`
+with the TTL. -/
+theorem xTie_capped (s : Int) (ε : Nat) (pr : Prop) (t : Int) (v : w64 × w64) (h : List XEntry) (hS : xS3)
+    (hv : v ≠ xvForever) (hm : xvMono v) (ht : xTie s ε pr t v h) :
+    pr ∧ ∃ x, h.getLast? = some x ∧ x.ep = ε ∧ x.m = sint.Z v.2 + s ∧ x.t = t := by
+  rcases ht hS with h1 | ⟨hnm, -⟩ | ⟨-, hpr, hx⟩
+  · exact absurd h1 hv
+  · exact absurd hm hnm
+  · exact ⟨hpr, hx⟩
 
 end tieDefs
 
@@ -3255,6 +3281,14 @@ theorem ltOwn_revAnc (γl : GName) (ans : List LtAnc) (xa xn : LtAnc) (id : w64)
 theorem lessorNx_pinT (γl : GName) (γt : LessorTimeNames) (b : Bool) :
     lessorPinT (GF := GF) γl γt ∗ lessorNx γl b ⊢ ⌜γt.nx = b⌝ := by
   unfold lessorNx
+  iintro ⟨#Hp, %γt', #Hp', %Hb⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  ipureintro; subst E; exact Hb
+
+/-- (#90 lease-timing, D1a P3a2a) **The bit `lessorCap` names is the pinned time names'**. -/
+theorem lessorCap_pinT (γl : GName) (γt : LessorTimeNames) (b : Bool) :
+    lessorPinT (GF := GF) γl γt ∗ lessorCap γl b ⊢ ⌜γt.cap = b⌝ := by
+  unfold lessorCap
   iintro ⟨#Hp, %γt', #Hp', %Hb⟩
   ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
   ipureintro; subst E; exact Hb

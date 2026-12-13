@@ -128,6 +128,10 @@ structure LessorTimeNames where
   `nx = false`; the opaque `leasesNoExpiry` is reached only at `Remaining`'s spec premise `nx = true →
   leasesNoExpiry`. -/
   nx : Bool
+  /-- (#90 lease-timing, D1a P3a2a) **The lessor's cap bit**, static: `true` only for a lessor of a cluster whose TTLs
+  are capped (`noExpiryCond`'s right disjunct, the `cap` of `lessorTtlPin`'s law). Under it, S3 and primacy, every
+  record not `forever` has a monotonic reading (`xMonoCap`), which refutes `xTie`'s second arm (gap G1). -/
+  cap : Bool
 
 /-! ### Histories -/
 
@@ -1051,15 +1055,15 @@ instance XEntry.countable : Pos.Countable XEntry :=
 instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
   countableOfLeftInverse
     (fun γ : LessorTimeNames =>
-      ((γ.ep, γ.xh, γ.sl, γ.ee), (γ.es, γ.wv, γ.xe, γ.fz, γ.wt, γ.ws), (γ.an, γ.ψ, γ.nx)))
+      ((γ.ep, γ.xh, γ.sl, γ.ee), (γ.es, γ.wv, γ.xe, γ.fz, γ.wt, γ.ws), (γ.an, γ.ψ, γ.nx, γ.cap)))
     (fun p => ⟨p.1.1, p.1.2.1, p.1.2.2.1, p.1.2.2.2, p.2.1.1, p.2.1.2.1, p.2.1.2.2.1, p.2.1.2.2.2.1,
-      p.2.1.2.2.2.2.1, p.2.1.2.2.2.2.2, p.2.2.1, p.2.2.2.1, p.2.2.2.2⟩)
+      p.2.1.2.2.2.2.1, p.2.1.2.2.2.2.2, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
   decidable_of_iff (a.ep = b.ep ∧ a.xh = b.xh ∧ a.sl = b.sl ∧ a.ee = b.ee ∧ a.es = b.es ∧
       a.wv = b.wv ∧ a.xe = b.xe ∧ a.fz = b.fz ∧ a.wt = b.wt ∧ a.ws = b.ws ∧
-      a.an = b.an ∧ a.ψ = b.ψ ∧ a.nx = b.nx)
+      a.an = b.an ∧ a.ψ = b.ψ ∧ a.nx = b.nx ∧ a.cap = b.cap)
     (by cases a; cases b; simp)
 
 end lease
