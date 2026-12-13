@@ -41872,6 +41872,23 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      contracts. `SpecPlan/`'s `LeaseServer__LeaseKeepAlive` (no resources stated) is unaffected.
   4. **Then** (unchanged from Session 50's 4): `ka_streamHandlerOk` at slot `levelTok ctxErrLvl`, the method/run
      contracts, the served chain, the conversions and the wiring into `leaseEnts_rev`/`leaseEnts_served`.
+- **Session 52 (2026-12-13): the keep-alive method's per-metadata stream spec (`kaSpec`) and its stream-handler
+  contract (`ka_streamHandlerOk`), watch's shape.** No defect: new vocabulary and new linked results, nothing
+  existing edited.
+  1. **Spec (new, defs, `InvLeaseKeepAlive.lean`).** `kaSpec s E γl γk tok : StreamSpec pbLeaseKeepAliveResponse :=
+     fun γs Dn => kaStreamSpec s E γl γk γs tok Dn`, registered at `tok := auth.mdTokenOf md` (the counterpart of
+     watch's `watchSpec R W tok`); `streamSpecOk_kaSpec` (its content `kaDn`). The client's content is `kaUp E γl γk`
+     itself (so `kaUpOk` is trivial), as watch registers `watchUp R`.
+  2. **Linked (new, `v3rpc/Results.lean`).** `ka_leaseHandlerOk`: `LeaseServer.LeaseKeepAlive` meets
+     `grpcStreamHandlerOk` at slot `levelTok ctxErrLvl`, content `kaUp`, spec `kaSpec … (auth.mdTokenOf md)`, over
+     `raftLeaseRenew … S'` and `kaLoopRes iprop(S' ∗ A.revR ∗ levelTok ctxErrLvl)` (the stream's token from its
+     metadata, `auth.ctxToken_of_ctxInMD`). `ka_streamHandlerOk`: the same for `quotaLeaseServer`'s promoted method
+     (`quotaLease_kaHandlerOk`), at the server: `raftLeaseRenew_server`'s `S'`, `kaLoopRes` from `kaLoopRes_of_pools`
+     with `srvRevokeBuilt_runPools`' levels 1-2 and `srvRunPool`'s level 3 (`A.revR = mvccReaders E.γ 1`, frame
+     `srvLeadTimeReader s ∗ srvBemuReader s`), `srvLevels` for `6 ≤ T`.
+  3. **Not changed.** No axiom, no trusted text, no existing spec. `SpecPlan/` has no stream-registration spec.
+  4. **Then:** the method/run contracts (as `etcd_watchMethodOk`, `etcd_watch_served`), the served chain, the
+     conversions and the wiring into `leaseEnts_rev`/`leaseEnts_served`.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

@@ -212,6 +212,14 @@ def kaLoopRes (P : IProp GF) : IProp GF :=
 instance kaLoopRes_persistent (P : IProp GF) : Persistent (kaLoopRes P) := by
   unfold kaLoopRes; infer_instance
 
+/-- **The keep-alive method's stream specification** (the registered method's `Spec`; #90 E2, ledger
+Session 52): `kaStreamSpec` at the server's names and the stream's token `tok`, the token its responses'
+checks name; registered at `tok := auth.mdTokenOf md` for the stream's metadata `md` (as watch's
+`watchSpec`). -/
+abbrev kaSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames) (tok : Option GoString) :
+    StreamSpec (GF := GF) pbLeaseKeepAliveResponse :=
+  fun γs Dn => kaStreamSpec s E γl γk γs tok Dn
+
 end defs
 
 section lemmas
@@ -299,6 +307,19 @@ theorem kaLoopRes_of_pools (HT : 6 ≤ threadBound GF) (N₁ N₂ N₃ : Namespa
   iframe H3
   iapply (threadTokFrom_succ (GF := GF) 4 (by omega)).2
   iframe
+
+/-- The keep-alive method's stream specification is satisfiable per stream (`streamSpecOk`): its
+content is `kaDn`. -/
+theorem streamSpecOk_kaSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (γk : KVNames)
+    (tok : Option GoString) : ⊢ streamSpecOk (kaSpec (GF := GF) s E γl γk tok) := by
+  unfold streamSpecOk
+  iintro !> %γs
+  iexists (kaDn s E γl γk γs tok)
+  simp only [kaSpec]; unfold kaStreamSpec
+  iintro !> !> %j %r
+  isplit
+  · iintro H; iexact H
+  · iintro H; iexact H
 
 end lemmas
 
