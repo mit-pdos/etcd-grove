@@ -47936,3 +47936,23 @@ mode's `Own` the same.
   from the snapshot's sync (codex-1's commit law at the actual floor and
   hook, #92 7665896145), where it owed `True`.
 No trusted text, axiom or theorem A statement changes (ClosureChk below).
+
+## Member/Start lead 23a: step D, the restart core inside the bootstrap batch (`bootLen ≤ σ.commit`, k0 := min i bootLen), #92 7665864688
+
+I-R, I-N. Date 2026-12-13. Carries out `581865c880`'s change 1 in the restart core. Defect: `bootContractRC`'s
+post states `γ.cl.bootLen ≤ uint.nat i`, false at a backend committed inside the bootstrap batch (F12,
+`confRowW`'s third arm); codex-1's walk (`RestartWalkAdapter.restartWalk_adapter`) proves
+`γ.cl.bootLen ≤ σ.commit` instead.
+- `bootContractRC`'s post: `γ.cl.bootLen ≤ uint.nat i` → `γ.cl.bootLen ≤ σ.commit`; and one pure conjunct
+  added, `∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map peerURLs = some (dir f)` (the walk's own `Hdir`
+  hypothesis): inside the batch the recovered members are only the first `i` boot members, so the
+  directory's boot URLs (`ccDirOk`'s fourth conjunct) no longer follow from `Members()`' records.
+- `NodeStartSpecRK`'s premise `γr.boot.length ≤ max k0 A₀.length` (false inside the batch at the
+  recovered `k0`) → `k0 = min A₀.length γr.boot.length` (the recovered boot members, I-N). Its prover is
+  the W61 hole (`codeR_restart.lawSeam`, lead 23b); `NodeStartSpecR` is unchanged here (D(d)).
+- The core (`NewServer.wp_proofRCore`): `k0 := min i bootLen` at raft's node start and in the post; raft's
+  view at `(|A|, simple (srvMemIds 0 boot k0 A))`, the members' ids (the voters past the batch, the boot
+  prefix `bootPfx` inside it: `restart_confView`, from `confRowW` or `bootConfRows`); the apply thread's
+  rows at `restModelAt … k0` (`srvRestM_restartAt`, `srvMemOk` and `srvPeersCover` from the window,
+  `ccMembRes` at `ps.take k0`); `restart_snapOnceR` at the same membership.
+No trusted text, axiom or theorem A statement changes.
