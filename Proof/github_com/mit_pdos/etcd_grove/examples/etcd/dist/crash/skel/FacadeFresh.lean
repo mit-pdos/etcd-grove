@@ -282,6 +282,8 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ R.rows L -∗ raftState R.cl R.id RaftState.init -∗ nodeVacant R.cl R.id ={⊤}=∗ R.ProtoP L' .fresh)
   alloc : ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
+    -- (ledger 5a7ca5fb6d3; audit #92 7653374664) only an unborn member is allocated: arm `U`'s pure part
+    ∀ (C : List R.K.P.Ent), R.K.armU C w dd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ R.RestW L w -∗ R.RestD L dd ={E}=∗
       ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).walProbeU γw ∗ (R.FW L).walInvU γw ∗
@@ -407,7 +409,7 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
     iexact Hc
   imod h.protoOut L (⊤ \ ↑Robust.memberRobustN) $$ Hp with ⟨Hrs, Hvac, ⟨%γr, Hreg⟩, #Hrows⟩
   imod h.runAlloc L $$ Hcf Hrows with Hrun
-  imod h.alloc L w dd (⊤ \ ↑Robust.memberRobustN) osShN_sub_robustMaskF $$ HRw HRd
+  imod h.alloc L w dd (⊤ \ ↑Robust.memberRobustN) osShN_sub_robustMaskF C hU $$ HRw HRd
     with ⟨%γw, %γd, Hwa, Hws, Hwi, Hda, Hds, Hdi, HPw, HPd, HU, Hpf⟩
   icases (dataAbsU_half_quarters γd dd).1 $$ Hda with ⟨Hd1, Hd2⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γc, Hc⟩

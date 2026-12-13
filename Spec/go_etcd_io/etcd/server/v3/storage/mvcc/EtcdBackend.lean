@@ -18,7 +18,6 @@ import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Snapshot
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
-import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ImageDet
 
 @[expose] public section
 
@@ -56,13 +55,6 @@ theorem mvccImageOk_fresh (D : backend.Data)
     (hf : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"finishedCompactRev" = none) :
     mvccImageOk D mvccStart.log mvccStart.crev false :=
   snap.imageOk_fresh D hk hs hf
-
-/-- **A backend's bytes determine what `restore()` rebuilds** (I-B, crash-dev B8; `kvstore.go:330-423`): two histories
-a backend is an image of have the same compaction revision, the same length and the same final state. -/
-theorem mvccImageOk_det {D : backend.Data} {L L' : Log} {c c' : Int} {u u' : Bool}
-    (h : mvccImageOk D L c u) (h' : mvccImageOk D L' c' u') :
-    c = c' ∧ L.length = L'.length ∧ stateAfter L = stateAfter L' :=
-  ⟨(imageOk_crev_len h h').1, (imageOk_crev_len h h').2, imageOk_stateAfter_det h h'⟩
 
 end imageOk
 

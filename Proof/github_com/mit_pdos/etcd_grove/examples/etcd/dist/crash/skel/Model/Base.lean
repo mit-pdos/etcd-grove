@@ -34,12 +34,13 @@ raft, used by the invariants I-B/I-L (design §2, "Img"); each law's docstring s
 - `applyE`: the effect of applying one committed entry (`server.go:1935-1991` → `apply.Apply`), in full.
 - `kvEq`: the image equivalence ≈ of design §2 "Img" (a). Compaction freedom (`kvstore_compaction.go:50-96`) is in
   the abstraction of a backend to `KV` (how far the compaction goroutine got is not part of `KV`), so the realization
-  takes ≈ to be the equality (`Model/EqKV.lean`'s `Params.ofEq`). An ≈ blind to the compaction revision is not a
+  takes ≈ to be the equality (the parameters `Params.ofEq`, deleted with the R1 retirement, 2026-12-12). An ≈ blind to the compaction revision is not a
   congruence for apply (`notes/crash-dev/kveq.md`, counterexample 1).
 - `confAt A`: the membership `cl.Recover` reads back after the prefix `A` (the `members`, `members_removed` and
-  `cluster` buckets, `cluster.go:256-260`; I-M), instantiated by `skel/MemConf.lean`'s `memConfAt boot` (2026-12-11,
-  coordinator's ruling; ledger "K1's `Params.confAt` is the membership `cl.Recover` reads back"; until then raft's
-  ConfState, which the restart does not read back; scope S-DG, `notes/crash-dev/scope-S-DG.md`).
+  `cluster` buckets, `cluster.go:256-260`; I-M). The realization keeps it `Unit` (ledger 2026-12-12, "R1 (B1/B8
+  amendment)", superseding the 2026-12-11 plan to instantiate it by `skel/MemConf.lean`'s `memConfAt boot`): K1
+  selects by the stored index only, and the membership a restart reads is the chosen file's certificate's
+  (`restModelAt`/`confRowW`), applied in Iris; raft's ConfState stays separate.
 - `sessions e`: the number of batch-lock sessions applying `e` takes (I-L, `batch_tx.go:111-121`): 0 for an entry that
   writes nothing (CI moved outside the lock, `server.go:1985-1991, 2054-2057`), 1 for every single-session entry,
   one per checkpoint for `LeaseCheckpoint` (`apply/backend.go:99-107`, `lessor.go:367-375`).

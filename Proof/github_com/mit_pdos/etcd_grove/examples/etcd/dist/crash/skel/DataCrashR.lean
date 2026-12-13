@@ -1,10 +1,11 @@
 /- Lean-first (no Rocq counterpart).
 
-**D10: the data store's crash law over the real image, its pure part** (K3 row D10; I-B, I-L, I-S;
+**D10: the data store's crash law over K1's structural view, its pure part** (K3 row D10; I-B, I-L, I-S;
 `notes/crash-dev/obligations.md`, row D10: the prototype `robust/DataCrash.lean` is not reused, only its case
 structure). A crash leaves the backend's crash record's durable or pending data (bbolt's `boltCrashRec`, `tx.go:615-624`),
 or, with a rename of a received image in flight (`backend.go:70-77`), the image; it drops the pending data and the
-rename. Here, over the concrete directory `DA` and its image `dataAOfR`:
+rename. Here, over the concrete directory `DA` and its image `dataAOf` (`skelP`; ledger 2026-12-12, "R1 (B1/B8
+amendment)"):
 
 * `daRest d0 Dl D'`: the directory at rest after a crash that left the backend `D'` (received images kept; the
   provenance kept if `D' = Dl`, the durable data, else `none`);
@@ -34,7 +35,6 @@ open Perennial.EtcdGrove.Skel.Model (Img MOk)
 
 section pure
 variable [GooseExts]
-variable {Conf : Type} {confAt : List LogEntry → Conf} (confOf : backend.Data → Conf)
 
 /-- **The directory at rest after a crash that left the backend `D'`** of the crash record whose durable data is `Dl`
 (I-B: no pending data, no rename in flight; the received images kept, `snap/db.go:39-80` writes each durably; I-S: the
@@ -49,26 +49,26 @@ def daRestRen (d0 : DA) (j : Nat) (Ds : backend.Data) : DA :=
 
 /-- **A crash keeps the durable or the pending data** (I-B; `tx.go:615-624`): through `αd`, K1's `dataAbsCrash`. -/
 theorem dataAbsCrash_keep (d0 : DA) {Dl Dn D' : backend.Data} (hD : D' = Dl ∨ D' = Dn) :
-    Skel.Model.dataAbsCrash (skelPB Conf confAt) (dataAOfR confOf (daCur d0 Dl Dn)) (dataAOfR confOf (daRest d0 Dl D')) := by
+    Skel.Model.dataAbsCrash skelP (dataAOf (daCur d0 Dl Dn)) (dataAOf (daRest d0 Dl D')) := by
   by_cases he : Dn = Dl
   · have hD' : D' = Dl := by
       rcases hD with h | h
       · exact h
       · exact h.trans he
     subst hD'
-    left; simp [dataAOfR, daCur, daRest, he]
+    left; simp [dataAOf, daCur, daRest, he]
   · rcases hD with rfl | rfl
-    · left; simp [dataAOfR, daCur, daRest, he]
+    · left; simp [dataAOf, daCur, daRest, he]
     · right; left
-      exact ⟨dataOfR confOf D', by simp [dataAOfR, daCur, he], by simp [dataAOfR, daCur, daRest, he]⟩
+      exact ⟨dataOf D', by simp [dataAOf, daCur, he], by simp [dataAOf, daCur, daRest, he]⟩
 
 /-- **A crash with the rename of the received image `j` in flight may leave the image** (I-S; `backend.go:70-77`):
 through `αd`, K1's `dataAbsCrash`'s third case. -/
 theorem dataAbsCrash_ren (d : DA) {j : Nat} {Ds : backend.Data} (hr : d.ren = some j) (hs : d.snaps.lookup j = some Ds) :
-    Skel.Model.dataAbsCrash (skelPB Conf confAt) (dataAOfR confOf d) (dataAOfR confOf (daRestRen d j Ds)) := by
+    Skel.Model.dataAbsCrash skelP (dataAOf d) (dataAOf (daRestRen d j Ds)) := by
   right; right
-  refine ⟨j, dataOfR confOf Ds, by simp [dataAOfR, hr], by simp [dataAOfR, hs], ?_⟩
-  simp only [dataAOfR, daRestRen]
+  refine ⟨j, dataOf Ds, by simp [dataAOf, hr], by simp [dataAOf, hs], ?_⟩
+  simp only [dataAOf, daRestRen]
   congr 1
   funext k
   by_cases hk : k = j
@@ -77,15 +77,15 @@ theorem dataAbsCrash_ren (d : DA) {j : Nat} {Ds : backend.Data} (hr : d.ren = so
 
 /-- **`MOk` crosses the crash** (K1 `MOk_crash`), at either outcome. -/
 theorem MOk_daRest (d0 : DA) (C : List LogEntry) (A : List Nat) {Dl Dn D' : backend.Data} (hD : D' = Dl ∨ D' = Dn)
-    (hM : MOk (P := skelPB Conf confAt) C (dataAOfR confOf (daCur d0 Dl Dn)) A) :
-    MOk (P := skelPB Conf confAt) C (dataAOfR confOf (daRest d0 Dl D')) A :=
-  Skel.Model.MOk_crash hM (dataAbsCrash_keep confOf d0 hD)
+    (hM : MOk (P := skelP) C (dataAOf (daCur d0 Dl Dn)) A) :
+    MOk (P := skelP) C (dataAOf (daRest d0 Dl D')) A :=
+  Skel.Model.MOk_crash hM (dataAbsCrash_keep d0 hD)
 
 theorem MOk_daRestRen (d : DA) (C : List LogEntry) (A : List Nat) {j : Nat} {Ds : backend.Data}
     (hr : d.ren = some j) (hs : d.snaps.lookup j = some Ds)
-    (hM : MOk (P := skelPB Conf confAt) C (dataAOfR confOf d) A) :
-    MOk (P := skelPB Conf confAt) C (dataAOfR confOf (daRestRen d j Ds)) A :=
-  Skel.Model.MOk_crash hM (dataAbsCrash_ren confOf d hr hs)
+    (hM : MOk (P := skelP) C (dataAOf d) A) :
+    MOk (P := skelP) C (dataAOf (daRestRen d j Ds)) A :=
+  Skel.Model.MOk_crash hM (dataAbsCrash_ren d hr hs)
 
 end pure
 

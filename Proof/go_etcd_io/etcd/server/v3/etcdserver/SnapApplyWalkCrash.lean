@@ -256,8 +256,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
        backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
        S.cl.KBc D D ∗
        □ (∀ (π : ApplyPhys) (γB : backend.BNames) (gx : GName),
-         backend.kbIcLaw γB d.P (mvcc.api.mvccW gx)
-           (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc S.cl.IC) ∗
+         backend.kbCmtLaw γB d.P (mvcc.api.mvccW gx)
+           (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc) ∗
        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
        -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -494,7 +494,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       imodintro
       iframe HW HPk HK
       simp only [Robust.dataMdO, BModeF.at, backend.kbIcM]
-      iapply Robust.kbIcLaw_dataKB
+      iapply Robust.kbCmtLaw_dataKB
       iapply HIcl
     isplitl [Hren]
     · iintro -
