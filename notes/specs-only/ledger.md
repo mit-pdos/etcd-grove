@@ -52210,3 +52210,41 @@ directory proofs at the member.
 - **Defect D (md tie):** `lendRecP`'s `walLentAt h h.md 0` gives `h.md = walMetaEnc id' cid` at some `id'`; arm B should
   record `h.md = walMetaEnc id cid` at the member's id from the give (`walAbsU_agree` with the code's
   `.made (walMetaEnc id cid) [] 0`, `md` in `walHandedK νk γw md`).
+
+## I-W, I-R, I-S. W02's `hWh`: P1 fails at `storeInvR`'s allocation; W18' for the fresh `CodeWF`; the sd tie's receipt is `sdAtR` (WAL lead 15, 2026-12-13)
+
+- **Parent:** W02's `hWh` (`ImgR.walHandover.spec (member c d bl i a)`, `skel/RealFreshLinked.lean`'s
+  `fresh_of_bootstrap`), lead 13's defects A-D (entry above). Still open; no `.spec`, trusted text or statement of
+  theorem A moves in this entry.
+- **C, P1 tested first (rule 1) and fails at a named call.** P1 deposits into `storeInvR` at the lend so that the fresh
+  `CodeWF` is the restart's `walCodeOR`. The deposit must close `storeInvR`'s body `storeCoreR`, and both arms of its raft
+  conjunct `storeRaftR` carry the restart's boot bound, positive at every member (`srvRaftLogInv_bootLen_pos`):
+  arm 1's `storePreR … [] …` gives `cl.bootLen = 0` (`bootPendingR`'s `cl.bootLen ≤ (walRead []).commit = 0`), and
+  arm 2's `storeDurR a γw cl id sd` is at the default bound and anchor, so it carries `rnCommitLb νk.γc cl.bootLen` and a
+  non-blank synced prefix of the history. Scratch `/shared/tmp/zeldovich-proving-3/wal/lead15/L15P1.lean`
+  (`p1_arm1_fresh`, `p1_arm2_needs`; checked with `lake env lean` at `ef46222d7c8`). A fresh WAL has neither before its
+  first `Save` (`raft.go:269-276`, after `Start`): `walP1_deposit` itself gives `storeDurR … 0 anchor0` and
+  `rnCommitLb ν.γc 0` only. Generalizing `storeInvR`'s bound would edit WAL lead 16's store files and weaken the
+  restart's W33 bound; not done.
+- **Decision (fallback W18'):** the member's `CodeWF` stops being `walCodeOR` (`Stage1.codeWF` changes; ClosureChk on
+  theorem A and on `etcd_robust.spec` required when it lands). The fresh handle is what `freshSeam.law` reads, from the
+  lent store's own records: `sdAtR γw γsd γf`, `storeBindR γw νk.γc νk.x`, `allocatedR γw`, `walAreaKeepU ℓ h.toWalA`,
+  `walPinF γf (γw, νk.γc)`, `walHandedK νk γw h.md`, at the WAL handle `h` (`wh.w = h`). These give `seamQs` and
+  `seamQo` directly. The w33 slots that hold them are in the WAL store's body (`storeLent`'s `w33SlotsU`); the fresh
+  crash drops them (`walU_freshKeepCrash` keeps only `walCrashTok`), so the give fills them once (`freshSlotsR`) and
+  `storeLent` keeps the crash token without the slots. No owner moves; `storeInvR` is untouched.
+- **A (the sd tie), as realized:** the only index the mark `RH` and the handover share is `γw`, so the `γw → γf` record
+  must sit at a name derived from `γw`: the binding slot `(auxOf γw).2.2.2.1`, i.e. `sdAtR γw γsd γf`, which the give
+  sets (above). `raftLendInv` takes the hook family `Sd : GName → GName → w64 → IProp` and arm B records
+  `∃ γsd γf, sdAtR γw γsd γf ∗ ⌜νk.sd = Sd γsd γf⌝`. `codeR_lend.law` takes `γf` and the family and lends at it (the core
+  passes `fun γf => (KS … γf).Sd`, `NewServerFreshHandover:544`). The receipt is a law-level family `Rc L γw γf`
+  (persistent), a parameter of `codeR_lend.law` and `walHandover.spec` chosen by the realization (`sdAtR γw γsd γf` at the
+  member), not an `ImgR` field: `ImgR` and theorem A's closure stay as they are.
+- **D (md tie):** arm B records `⌜∃ cid, h.md = walMetaEnc id cid⌝`; `codeR_lendR` takes `md = walMetaEnc id cid` and
+  `hwe` (the store's `.made h.md [] 0` against the code's) gives it.
+- **B (WLb boot arm):** `walBootPin γf w0` is in `dataInvB`, `snapUB` and the allocation, not in `isDataStoreOB`,
+  `backendHoB` or `PreDB`, which `dataBorn_handoverAt` holds. `PreDB` gains `∃ w0, walBootPin γf w0 ∗
+  ⌜noRecord w0 ∧ ¬ walSyncedPos (walOf w0)⌝` beside its `walPinPend γf` (the pending slot travels with the boot pin it
+  freezes, `walLbF_freeze_*`); `dataHandoverAt.spec` returns `∃ w0, R.WB L γf w0 ∗ ⌜¬ walSyncedPos (R.K.αw w0)⌝`, and
+  `walHandover.spec` takes it. `walLbF_setFresh`: with `¬ walSyncedPos (walOf w0)` the boot arm only gives `j = 0`, and
+  `rnCommitLb νk.γc 0` comes from `rnDurInvK`'s authority (or `monoNatLbOwn_0`).
