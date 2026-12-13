@@ -78,7 +78,7 @@ theorem walInv_cutSynced (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (n : Nat) (hx : x < n) (hw : e.op.Writes j bt) (hwal : walNameP bt = true)
     (hc : c !! bt = some (.file i)) (hti : tg.2.2.2.2.1 = i) :
     ⊢ walInv (L := L) (W := W) walCodec Mr R jr r -∗ notCrashed (hC := L.goose_crashGS) -∗
-      walDirKey (W := W) dir ii j X -∗ walIncQ (W := W) I -∗
+      walDirKey (W := W) dir ii j X -∗ walIncE (W := W) I -∗
       osNames (L := L) j (.except X) dq (hj.log x e c) -∗
       walTailKey (W := W) dir γ -∗ tailVar (W := W) γ tg -∗ walCutFrag (W := W) (some dir) -∗
       osCommitLb (L := L) n ={⊤}=∗
@@ -87,7 +87,7 @@ theorem walInv_cutSynced (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
   subst hii
   iintro #Hinv Hnc #Hkey HI Hq Hk Hv Hcf #Hc
   iapply walInv_step walCodec Mr R jr r
-    iprop(walDirKey (W := W) dir (incOf I dir) j X ∗ osCommitLb (L := L) n ∗ walIncQ (W := W) I ∗
+    iprop(walDirKey (W := W) dir (incOf I dir) j X ∗ osCommitLb (L := L) n ∗ walIncE (W := W) I ∗
       osNames (L := L) j (.except X) dq (hj.log x e c) ∗ walTailKey (W := W) dir γ ∗
       tailVar (W := W) γ tg ∗ walCutFrag (W := W) (some dir))
     iprop(walIncQ (W := W) I ∗ osNames (L := L) j (.except X) dq (hj.log x e c) ∗ walTailKey (W := W) dir γ ∗
