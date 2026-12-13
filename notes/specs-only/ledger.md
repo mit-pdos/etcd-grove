@@ -51033,3 +51033,22 @@ the trivial ones take `openPreR_of_openPre`.
     opened backend's stored index (`srvKB`'s `f ≤ metaIdxOf Dl` at the crash, `bootMetaAt`'s `γA.m0` the same data).
 - **Polarity:** the law is a premise (negative position) of `restart_wal_vse` only; nothing reaches theorem A's closure yet.
 - **Status:** recorded only; no Lean changed. Decision pending (#92, via zeldovich-4).
+
+## 2026-12-13 — `rnDurK_crashW.law`'s and `walKeep_crashK`'s crash callbacks carry raft's owner's history facts (WI-2 (c), WAL lead 1)
+
+- **Spec:** `rnDurK_crashW.law` (`InvWalCrash.lean`), `walKeep_crashK`'s `hRest` (`robust/WalKeepK.lean`), and its producers
+  `walU_lentImg_rest` (`real/WalKeepImg.lean`) and `walKeep_crashK_born` (`robust/WalKeepBorn.lean`).
+- **Defect:** the callback raft's crash law hands the WAL's crash drops the certificates the body holds (`walHistCertsK …
+  Hs n`, `#Hhc` in `rnDurK_crashW_law_holds`), and `walKeep_crashK`'s `hRest` also drops the frozen commit bound with its
+  facts (`#Hfz`). The next generation's record of its pre-crash history (`walPreH`, which a torn scan names) needs both
+  (T1 lead 23's items 1-2, #92 7673026474), and so does the fresh WAL gate's first-write floor (T1 lead 22, 7673041254).
+- **Change (ruling 1 of #92 7673056834, one carry for both):** `rnDurK_crashW.law`'s callback takes `walHistCertsK γn.cl
+  (γn.snapLoc id) νk.sd Hs n` after `walSlotFacts`; `walKeep_crashK`'s `hRest` callback takes the same, then `∃ c,
+  rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧ ∀ k, …⌝` (the bundle `rnDurK_crashW.law`
+  passes), before `walHistH`. Producers ignore them until the record lands. `walBootFirst` joins the bundle once it is in
+  `rnDurInvK`.
+- **Polarity:** both are premises a law's prover supplies (the callback's inputs grow: a weaker obligation on the callback,
+  a stronger one on the law's proof, which already holds both). Untrusted: laws and a theorem's hypothesis, no axiom, no
+  invariant definition.
+- **Evidence:** the scratch module (rule 1) compiling (i) this carry, (ii) the post-handoff crash keeping the
+  cross-generation record from it, and (iii) the torn arm's consumer: `/shared/tmp/zeldovich-proving-3/wal/WI2c.lean`.
