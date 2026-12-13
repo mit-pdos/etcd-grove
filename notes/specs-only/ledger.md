@@ -45803,3 +45803,48 @@ half of `γB.hkc` (`ApplyPhys.hkc = γB.hkc`, as `bwb`/`bopn`).
   more; `consInvAt`/`consFrozen`/`retiredInv`/`futStash`/`bootView` claim more (producers: allocation, swaps,
   announce, commits owe it). `openPre`'s update owes the law. Theorem A's closure moves (`ApplyPhys`, `consInv`,
   `bootView`, `hkcLaw`, `openPre`). No axiom, no trusted text.
+- **What the batch lock holds (I-B).** Only the physical half of the shared read transaction: half of the read buffer
+  (`rbAt` at ½), of the buckets-map field and of the transaction field, a share (¼) of the interval's bbolt transaction
+  (`txLive`) with the interval's invariant, and a slot of `txMu`, over the readers' state `(st.C, st.R)` (`rtHeldBL`, in
+  `batchPhys`, which gains `P`). Its agreement with the readers' state is its own `γ.rvs` half, as before.
+- **What `readTx.mu` guards** stays `rtRes`, with every ghost part whole (`γ.rd`, `γ.rvs`, `γ.cur`, `γ.hist`, `clnPart`).
+  Inside `rtResAt`/`rtCore`, the three physical points-tos are at `q/2`. Readers' `rtHeld`/`rtHeldF` are textually
+  unchanged; a reader holds half the physical share it held before. The interval's `txLive` is split three ways:
+  `readTx.mu` ½ (unchanged, so `rtHeld = rtHeldF … rfrac.half` stays), the batch lock ¼, and the `WaitGroup`'s pool and
+  receipts ¼ (`wgBody`'s `1/2` becomes `1/4`). The rollback gets the batch lock's ¼ back at the commit.
+- **The commit, in Go's order.** `rtRes_cm_open` is the ghost part, before the pre-commit hook. It needs only
+  `readTx.mu`'s resource and leaves `batchLocked` whole for the hook. A new physical merge after the hook (the next
+  step is `readTx.reset`) joins in the batch lock's half: `rtRes_cm_join`. `rtRes_cm_close*` split the new interval
+  back: `rtRes … 1` for the mutex, and a new `rtHeldBL` half for the batch lock (none at a stop). The write-back
+  (`batchTxBuffered.Unlock`, under `readTx.Lock`) joins and splits the read buffer the same way.
+- **The lock holder's read.** `backend.readTx.UnsafeRange.specBL`: `readTx.UnsafeRange.spec` with `rtHeldBL` in place
+  of `rtHeldF`, proved over `baseReadTx.UnsafeRange.spec`. `batchLocked_rtHeldBL` takes it out of `batchLocked`.
+  Go: `cindex.UnsafeConsistentIndex` in `getTxPostLockInsideApplyHook` reads `be.ReadTx()` without `RLock` under the
+  batch lock. Race-free, because only the batch lock's holder takes `readTx.Lock`.
+- **Constructor.** The first interval is split the same way. The batch lock's `txMu` slot is the one the readers'
+  `rdSlotsN` tokens leave.
+- **Polarity.** Every changed definition is untrusted and inside the backend: `rtResAt`/`rtCore` (fractions),
+  `batchPhys` (claims more: the batch lock's half), `wgBody`/`rollbackRes` (fractions). Clients' specs are unchanged.
+  Theorem A's closure moves through `batchPhys`/`rtCore`/`wgBody`. No axiom, and no trusted text.
+
+### 2026-12-12 · #92 7664128927 · I-F/I-B/I-L · generation evidence at a backend write
+
+By zeldovich-codex-1 on il-stage-codex1/2026-12-12. F2 in the lead 14 entry.
+Use the fixed writer row on the full batch data. The opened actual pair already gives
+`preCreateB S ∨ monoNatLbOwn γb 2` by `kbStageB_pre`. Empty Meta creation
+preserves the pre-Create shape. Leaving this shape, including by a nonempty Meta
+write, requires the stage-2 lower bound from the same generation. A restart already
+closed has that bound. Carry this fact with the actual hook post into the saved,
+stage and commit laws. It cannot be derived from the filtered hook view
+(`hk_filter_gap`). This rules out a fresh stage-0 name beside a nonzero commit.
+At stage 3 use the current payload share to derive bootClosed inside the commit.
+A boot-window exception must never become a reusable hook certificate.
+
+This strengthens the writer obligation and weakens the input obligation on the
+commit-law producer. The projection to the database and the final spec are unchanged.
+Only untrusted proof interfaces change. No change to the stage authority, the data
+representation, a model, or an axiom. The actual producers must maintain the row.
+## 2026-12-12 — #92 7664128927 item 4, I-L, I-B, commit order after the backend opens (zeldovich-codex-1)
+- **Defect.** The store fixes BModeF.crash's KB before allocation of the generation's π.q. Backend-il lead 14 found that a kbFloorB using π.q cannot serve as that payload. Storing a general boxed hook at the previous data would also require eliminating a later in the commit update.
+- **Isolated law and proofs.** At an open choose a timeless row Last indexed by committed data. Keep Last Dc beside the live commit record at Dc. The commit law consumes Last Dn separately from KB Dl Dn and returns Last S at the new head. Sync preserves the same row. For the server Last is the stored index's lower bound at π.q, obtained from the opening's metaIs and srvLockQ. The live observation of the post-hook meta keys and the lock authority gives order and the next lower bound. Its current database evidence stays inside the same update. No stage claim is made absent that evidence.
+- **Polarity.** The open supplies a persistent lower bound and the live commit advances it. KB, IC, sync and the hook's external result do not change. Existing backend definitions and trusted declarations are untouched. This file proves the local laws required by the subsequent backend port.
