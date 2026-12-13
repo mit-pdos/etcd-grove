@@ -330,11 +330,20 @@ def keepFresh (L : GooseLocalGS GF) : IProp GF :=
 /-- **What a running generation keeps** (the facade's `keep`): booted at an image, or fresh. -/
 def keepI (L : GooseLocalGS GF) : IProp GF := iprop(keepImg R L ∨ keepFresh R L)
 
+/-- I-M, I-S. The member and its zero-index availability, at exactly the WAL
+and data names that code opens. Both facts persist alongside the crash frame. -/
+def memberReceipt (L : GooseLocalGS GF) (γw γd : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iprop(∃ (γr γc γt γa : GName),
+    memberInvU R.K (R.RH L γw γr) (R.WH L γw) iprop(emp) iprop(emp) R.cl R.id γw γd γc γt γa ∗
+    snapAvailR γa 0)
+
 /-- **The boot program's side at an image** (consumed by the facade's (4) `newServer`, a hypothesis; the restart,
-`bootstrap.go:847-891` and `RestartNode`, `:675`): the open WAL, the open backend, raft's restart state. Only a boot at
+`bootstrap.go:847-891` and `RestartNode`, `:675`): the open WAL, the open backend, raft's restart state and the member receipt. Only a boot at
 an image gives it (`imgR_bootImage`); at `.fresh` it is empty, so (4) at `.fresh` sees only `codeFresh`. -/
 def codeImg (L : GooseLocalGS GF) : MemberDur → IProp GF
-  | .image x => iprop(∃ γw γd γf : GName, R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L γw (.image x))
+  | .image x => iprop(∃ γw γd γf : GName, R.CodeW L γw γf ∗ R.CodeD L γd γf ∗
+      R.CodeR L γw (.image x) ∗ memberReceipt R L γw γd)
   | .fresh => iprop(False)
 
 /-- **The boot program's side at a first start** (I-F, I-R; `bootstrap.go:52-158`, `newRaftNode` → `StartNode`): the
@@ -718,7 +727,12 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iapply Hr; ipureintro; exact (hL 0).2 (List.mem_append_right _ (by simp))
   imodintro
   isplitl [HcW HcD HcR]
-  · simp only [codeI, codeImg]; iexists γw, γd; iframe HcW HcD HcR
+  · simp only [codeI, codeImg]
+    iexists γw, γd, γf
+    iframe HcW HcD HcR
+    iunfold memberReceipt
+    iexists γr, γc, γt, γa
+    iframe Hm H0
   · iunfold keepI; ileft; iunfold keepImg
     iexists γw, γd, γf, γc, γt, γa, γr, 0, WK, tokW, DS, tokD
     iframe Hm H0 HWK HDS Ht HtW HtD

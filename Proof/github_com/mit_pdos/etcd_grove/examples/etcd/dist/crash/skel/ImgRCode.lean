@@ -99,16 +99,15 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The code's handle on the born data store at `run`** (I-B; D19): the store's invariant `dataStoreB` at the names
 `g` (persistent; the crash token `token g.γt` is not here: the member keeps it), code's half of the store's phase at
-`run`, a pin `x` of the running backends' registry `g.γK` (persistent; the body's `run` arm holds the same pin), and
-the backend record `bk`'s persistent handles at some backend names `γB` (`bkHandleHoU`). The restart's `CodeDB` is the
-same row at `rest`, without the backend. -/
+`run` at the running backend's pin `r` (ledger "the running backend's pin in the view", data-r5 lead 8: the body's
+`run` arm holds its registry entry at the same `r`), and the backend record `bk`'s persistent handles at some backend
+names `γB` (`bkHandleHoU`). The restart's `CodeDB` is the same row at `rest`, without the backend. -/
 def codeDFB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (bk : Loc) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (g : DataGB) (x : GName × Fs.Ino × Option Nat × GName × GName × GName × GName) (γB : backend.BNames),
-    dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half BornPh.run ∗
-    Robust.dataPinK g.γK x ∗ bkHandleHoU bk γB)
+  iprop(∃ (g : DataGB) (r : GName × Fs.Ino × Option Nat × GName) (γB : backend.BNames) (u : Nat),
+    dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.run u r) ∗ bkHandleHoU bk γB)
 
 /-- **`ImgR.CodeDF` at a member** (I-B; D19): `codeDFB` at the member's data names, image and `eqD`, with the WAL's
 commit lower bounds at the floor `γf` (the restart's `CodeDB` arguments in `X04.extra`). -/
@@ -125,12 +124,12 @@ theorem codeDFB_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
       ∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ codeDFB c img eqD L γd γf WLb bk := by
   iintro H
   iunfold codeDFB at H
-  icases H with ⟨%g, %x, %γB, #Hs, Hv, #Hp, Hb⟩
+  icases H with ⟨%g, %r, %γB, %u, #Hs, Hv, Hb⟩
   iexists g
   iframe Hs
   iunfold codeDFB
-  iexists g, x, γB
-  iframe Hs Hv Hp Hb
+  iexists g, r, γB, u
+  iframe Hs Hv Hb
 
 end data
 

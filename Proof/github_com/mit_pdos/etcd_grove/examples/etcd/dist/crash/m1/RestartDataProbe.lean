@@ -23,48 +23,52 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {u : Nat} {r : GName × Ino × Option Nat × GName}
 
 /-- I-F. Start the member probe, leaving the running store its half at the same history. -/
 theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half BornPh.run ⊢ |==>
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.run u r) ⊢ |==>
       ∃ (R : Roots) (jd jm : Ino) (hm : NamesH) (q : Qp), ⌜(c.dd, jd) ∈ R ∧ RootsOk R⌝ ∗
         Robust.dataPin g.γR R ∗ osPathS (L := Robust.atCtxD L) R (child c.dd go!"member") DFrac.discard jm ∗
         osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
         WalFs.tmpEnt (hG := ⟨G, Robust.atCtxD L⟩) (hm.cur !! go!".touch") ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ∗
         dataRepB c eqD L g γd γf WLb ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.running (some (jm, hm))) := by
+        ghostVar g.γv (1 : Qp).half (BornPh.running none (some (jm, hm)) u r) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
+  isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [BornPh.run, dataBodyB, runMemberRest] at Hb
-  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, ⟨Hh, Htm⟩, Hsc, Hdbn, #Hpk, Htok, Htk, Hc1, Hc2, Hc3, Hroot⟩, #Hsn, #Hfl⟩
+  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %hf, #HpR, #H1, #H2, #H3,
+    Hcd, Htd, Hcm, ⟨Hh, Htm⟩, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   icases snapCallCB_lend c L R jd hf.1 $$ Hsc with ⟨%q, Hq, Hsc, %hR⟩
   ihave Ht := touchLeft_tmpB L hm $$ Htm
   ihave #Hm := memberPathB L R c.dd jd jm hR hf.1 $$ H1
-  imod ghostVar_update_halves (BornPh.running (some (jm, hm))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.running none (some (jm, hm)) u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iexists R, jd, jm, hm, q
   iframe HpR Hm Hh Ht Hq Hv
   isplitr; · ipureintro; exact ⟨hf.1, hR⟩
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow Hrel
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.running (some (jm, hm)))
+  iexists (BornPh.running none (some (jm, hm)) u r)
   iframe Hv'
+  isimp only [BornPh.run, BornPh.inst]
+  iframe Htr
   isimp only [dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
-  iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh
-  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Htok Htk Hc1 Hc2 Hc3 Hroot
+  iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc
+  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
   isplitr; · ipureintro; exact hf
   isimp only [runMemberRest]
   ipureintro; exact True.intro
@@ -73,39 +77,42 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
 theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) (J : Ino) (h : NamesH) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running (some (J, h))) ⊢
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r) ⊢
       osNames (L := Robust.atCtxD L) J (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h ∗
       ∀ h' : NamesH, ⌜touchOk J h h'⌝ -∗
         osNames (L := Robust.atCtxD L) J (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h' ==∗
-        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running (some (J, h'))) := by
+        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h')) u r) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
+  isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [dataBodyB, runMemberRest] at Hb
-  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hpk, Htok, Htk, Hc1, Hc2, Hc3, Hroot⟩, #Hsn, #Hfl⟩
+  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %hf, #HpR, #H1, #H2, #H3,
+    Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   obtain ⟨ej, eh⟩ := Prod.mk.inj heq
   subst jm; subst hm
   isplitl [Hcm]; · iexact Hcm
   iintro %h' %hok Hcm
-  imod ghostVar_update_halves (BornPh.running (some (J, h'))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.running none (some (J, h')) u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow Hrel
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.running (some (J, h')))
+  iexists (BornPh.running none (some (J, h')) u r)
   iframe Hv'
+  isimp only [BornPh.run, BornPh.inst]
+  iframe Htr
   isimp only [dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
-  iexists R, jd, J, js, i0, hd, h', hs, γt, γk, γl, γh
-  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Htok Htk Hc1 Hc2 Hc3 Hroot
+  iexists R, jd, J, js, i0, hd, h', hs, γt, γk, γl, γh, γc
+  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
   isplitr
   · ipureintro
     obtain ⟨hr, hd0, hm0, hs0, hl, hi⟩ := hf
@@ -117,20 +124,21 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
 theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) (J : Ino) (h : NamesH) (R0 : Roots) (q : Qp) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running (some (J, h))) ∗
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r) ∗
       Robust.dataPin g.γR R0 ∗ osNames (L := Robust.atCtxD L) J (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h ∗
       WalFs.tmpEnt (hG := ⟨G, Robust.atCtxD L⟩) (h.cur !! go!".touch") ∗
       osCallPerm (L := Robust.atCtxD L) (callKey R0 c.dd) q ⊢ |==>
-      (dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half BornPh.run) := by
+      (dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.run u r)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #Hp0, Hh, Ht, Hq⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
+  isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [dataBodyB, runMemberRest] at Hb
-  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %hf, #HpR, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hpk, Htok, Htk, Hc1, Hc2, Hc3, Hroot⟩, #Hsn, #Hfl⟩
+  icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %hf, #HpR, #H1, #H2, #H3,
+    Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   obtain ⟨ej, eh⟩ := Prod.mk.inj heq
   subst jm; subst hm
   ihave %eR := dataPin_agreeB g.γR R0 R $$ Hp0 HpR
@@ -138,21 +146,23 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   ihave Hsc := snapCallCB_close c L R jd hf.1 q $$ [Hsc Hq]
   · iframe Hsc Hq
   ihave Htm := tmp_touchLeftB L h $$ Ht
-  imod ghostVar_update_halves BornPh.run g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.run u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow Hrel
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
-  iexists BornPh.run
+  iexists (BornPh.run u r)
   iframe Hv'
+  isimp only [BornPh.run, BornPh.inst]
+  iframe Htr
   isimp only [BornPh.run, dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
-  iexists R, jd, J, js, i0, hd, h, hs, γt, γk, γl, γh
-  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Htok Htk Hc1 Hc2 Hc3 Hroot
+  iexists R, jd, J, js, i0, hd, h, hs, γt, γk, γl, γh, γc
+  iframe HpR H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
   isplitr; · ipureintro; exact hf
   isimp only [runMemberRest]
   iframe Hh Htm
@@ -164,7 +174,7 @@ theorem bornRunProbe_lend (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataStoreB c img eqD L g γd γf WLb ⊢
       osNamesLend J (.except [go!"snap"]) (1 : Qp).half (touchOk J)
-        (fun h => ghostVar g.γv (1 : Qp).half (BornPh.running (some (J, h)))) := by
+        (fun h => ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r)) := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hs
@@ -172,7 +182,7 @@ theorem bornRunProbe_lend (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   icases Hs with ⟨#Hinv, -, -⟩
   unfold osNamesLend
   iintro !> %A %h %β %β' %hn %hsplit Hv
-  iapply osAUnc_coiter _ _ _ (ghostVar g.γv (1 : Qp).half (BornPh.running (some (J, h)))) osAuMask
+  iapply osAUnc_coiter _ _ _ (ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r)) osAuMask
     $$ [] [Hv]
   rotate_left
   · iexact Hv
@@ -231,7 +241,7 @@ theorem restartDMB_memberWritable (L : GooseLocalGS GF)
   simp only [restartDMB]
   iintro %Φ ⟨#Hpkg, Hrun, Hlb, Hsn⟩ HΦ
   iunfold bornRunCode at Hrun
-  icases Hrun with ⟨%g, %x, %hx, #Hs, Hv, #Hpin⟩
+  icases Hrun with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrh⟩
   ihave #Hh := dataStoreB_hand c img eqD L g γd γf (lb L γf) $$ Hs
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
@@ -268,7 +278,7 @@ theorem restartDMB_memberWritable (L : GooseLocalGS GF)
   iapply wp_ncfupd_post _ _ rfl
   rw [← hdd, WalFs.join_child hcl nameOk_memberT]
   have hw := hWrite (child c.dd go!"member") R jm DFrac.discard (.except [go!"snap"])
-    (1 : Qp).half (1 : Qp).half q h (fun h => ghostVar g.γv (1 : Qp).half (BornPh.running (some (jm, h))))
+    (1 : Qp).half (1 : Qp).half q h (fun h => ghostVar g.γv (1 : Qp).half (BornPh.running none (some (jm, h)) u r))
     hlen (by simp [NameSet.Mem]) (Qp.half_add_half 1)
   wp_apply hw $$ [Hq Hh Hv Ht] as %err ⟨#He, -, Hq, %h', Hh, Hv, Ht, -⟩
   · iframe Hq Hh Hv Ht
@@ -288,8 +298,8 @@ theorem restartDMB_memberWritable (L : GooseLocalGS GF)
   iapply HΦ
   iframe He Hlb Hsn
   iunfold bornRunCode
-  iexists g, x
-  iframe Hs Hv Hpin
+  iexists g, u, r
+  iframe Hs Hv Hrh
   ipureintro; exact hx
 
 end Perennial.EtcdGrove.etcd_dist.Skel
