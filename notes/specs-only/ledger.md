@@ -52704,6 +52704,31 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   premise, which the core discharges by `rfl` (`⟨fl, lctx, …⟩`), and passes it on. Weaker spec (one more premise), at
   the one call it already held at.
 
+## I-W, I-R. W02's `freshSeam.law`: the node's WAL rows carried from the give, at the started node (WAL lead 23, 2026-12-13)
+
+- **Parent:** W02's `hStart` (`freshSeam.law ∧ run`, a hypothesis of `fresh_linked_fdb`), codex-1's caller tie
+  ("Qs does not rule out the P1 deposit", "W18' works for Qs and Qo"). `freshSeam.law` quantifies over an arbitrary
+  `γrn`; its `Qo γrn`/`Qs i0 γrn.wal.h` need the node's own WAL rows, which no input carries.
+- **Defect:** the first call that drops the tie is `codeR_lend.law`'s take-back: `Qa νk` gives `□ Rc L γw γf` (the
+  member's `∃ νk, freshRecU …`), so the core, which has `Qa γrn.walK` and `γrn.wal.h = hw` at `newRaftNode`'s return,
+  keeps no row at `γrn.walK`/`γrn.wal.h`; `freshReturn` then has nothing to give `freshSeam.law`.
+- **Change (untrusted):**
+  - `codeR_lend.law` and `NewServer.specFreshK` take a realization family `Rn L γw γf νk h` (the node rows); the
+    take-back gives `□ Rn L γw γf νk h` at the lend's `h` and the deposit `νk`; the core's success post gives
+    `□ Rn L γw γf γrn.walK h` (with `γrn.wal.h = h`, already there).
+  - `codeR_lendR` (generic) takes `Kp`/`hKp` (a persistent part of the lent token) and its `Qa νk` gains
+    `□ Kp γw h νk ∗ walHandedK νk γw h.md` (both at hand at the give).
+  - `freshReturn`/`newServerFresh.toHandover` take `Rn`, and `freshReturn` carries `□ Rn L γw γf γrn.walK γrn.wal.h`.
+  - `freshSeam.law` is split: `freshSeamW.law R KS Rn` (new) gives `Qo γrn ∗ Qs i0 γrn.wal.h` from `CodeWF` and the
+    node rows (`CodeWF` returned); `freshSeam.law` keeps the rest of its post (start facts, `RD`, the view, the ticket
+    supply) and no longer owes `Qo`/`Qs`. Weaker obligation for `freshSeam.law`; `newServerFresh_law_of_handover`
+    takes both.
+  - Member: `memberRn ℓ γsd L γw γf νk h := freshRecU γw γsd γf νk ∗ walAreaKeepU ℓ h.toWalA ∗ walHandedK νk γw h.md`
+    (`Kp := lendRecP`, `hKp` from `walLentR_dup`); `X04.freshSeamW` proves `freshSeamW.law` at the member from
+    `codeWFL` (`sdAtR`, `allocatedR`, the pin at its own binding) and `memberRn` (binding, area, handed mark at the
+    node), codex-1's `w18At_after_hide` shape. No tie of `codeWFL`'s Go pointer to `γrn.wal.h` is needed: `Qs`'s area
+    is at `γrn.wal.h`, which `memberRn` gives.
+- **Not changed:** the memOkS, writer and backend rows, Pr/Hk/stage-2 fields (codex-1's); `Rc`, `walHandover.spec`.
 ## 2026-12-13 — WI-2 (c) owner arm (O): the restart store carries its base certificate and the certificates of the records after `Hs0` (branch `z4-t1-torn/2026-12-13`; WAL lead 21 under zeldovich-proving-3; RECORD, before the edit)
 
 - **Spec:** `real/WalKeepR.lean`'s `storePreR` (gains `sd`; `storeRaftR`/`storeRaftRL` pass theirs), and
@@ -52741,3 +52766,22 @@ This changes internal producer and consumer obligations. It introduces
 no premise on the robustness result, no new ghost allocation and no
 change to the Go code. The WAL, writer batch and store install proofs
 remain independent obligations.
+(2026-12-13, WAL lead 24 (zeldovich-proving-3's W02, `wal-handover/2026-12-13`). **W02's `freshSeam.law` split by
+owner; the WAL side's rows discharged at the member but the loop's view.** Untrusted (skel defs and linking modules,
+`X04.fresh_linked_fdb`'s hypotheses); no axiom, trusted model or final statement.
+- **Need:** `freshSeam.law` (lead 23: everything but `Qo`/`Qs`) mixed WAL rows within reach (`cb`, `Rm`, `RD`, `Mem`,
+  `startOk`'s `TkMono`/`rmOpt`), the loop's view (WAL, open) and other owners' rows (`memOkS`, `TkS`).
+- **Change:** `freshReturn` takes the member's raft names `γ0` (`c.γ` at `toHandover`) and carries the core's
+  `∃ r, ρ.rd.raft.raft = {γ0 with reg := r}` (rule 2: `hγ` at the core's return, from `srvMemberBoot_allocK`). The
+  law splits into `freshSeamR.law R KS γsd γ0` (pure: `TkMono`, `rmOpt`, `Mem`, `Rm`, `cb.law`, `⊢ RD`; proved at the member
+  by `X04.freshSeamR` from `X04.seams`' definitions), `freshSeamV.law R` (the view, given the code's WAL handle back),
+  `freshSeamMem.law KS` (`memOkS` at every mode, as the restart walk's `hloan`: codex-1's / D67's) and
+  `freshSeamTk.law R KS γsd` (`TkS`'s supply from `CodeDF` and the data directory share: data/backend's);
+  `freshSeam.law := freshSeamMem.law ∧ freshSeamTk.law`. `fresh_linked_fdb` takes `hKS : a.seams = seams G π bl c d i`
+  (`rfl` at RealCheck) in place of `hQ` (derived from it) and `hView : freshSeamV.law`.
+- **Finding (the view):** at the member `freshSeamV.law` has no producer and, as stated, none is possible: the lend's give
+  deposits the loop's half `rnWalViewKF νk rnViewK0 true` in the store's kit (`WalU.storeKitU`, Addendum 11), which only the
+  store's crash opens; `CodeWF` (`codeWFL`) is persistent. Addendum 11's step 6 (the handover releases the view to the
+  code) needs the store to distinguish pre- from post-handover crashes (`walU_lentCore` reads the view; the keep's crash
+  drops it): a new kit arm or a change of the pre-handover crash's post. Brought to the coordinator; not edited.
+Decision: as above (WAL lead 24).)
