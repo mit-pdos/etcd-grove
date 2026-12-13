@@ -40714,3 +40714,30 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `InvGrpcStart` need no edit (the table names the specs as `Prop`s; the grpc registration does not instantiate
      `kaUpOk`). No producer of `kaUpOk` exists yet (E2's entry will be one; `kaUpZero`'s `none` meets the witness by
      `cases`).
+- **Session 44 (2026-12-13): gap (b)'s plan, worked out to the edit; FOUND: `kaDn`'s TTL `0` cannot be unconditional
+  (untrusted, #92 7658355232; no Lean edit this session: budget).**
+  1. **FOUND: `kaDn`'s TTL-`0` arm must be conditional on the witness.** `kaDn` gives a TTL `0` `leaseEndedK γk q.id`
+     for every request, but the server's evidence exists only for `q.oPg = some _` at a revocable cluster (Session 39,
+     2; for `oPg = none`, e.g. `lessor.sendKeepAliveLoop`'s requests, a lagging member answers not-found for a live
+     lease). Proposed: `(⌜r.2 = W64 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ leaseEndedK γk q.id))`, `ka_dn`
+     likewise. No consumer of the arm exists (`kaDn` reaches no axiom, Session 37); E2's member lemma then needs its
+     revocable-mode requests to carry the witness (`Up` giving `q.oPg.isSome`), which E1's `oPg` is for.
+  2. **The error arm** (`renewAns s E γl γk tok n m oτ0 oPg id ttl err`, a new parameter `oPg`; `LeaseRenew.spec` at
+     `ρ.kv`): `⌜err ≠ nil⌝ ∗ applyErrIs err ∗ ((⌜oPg.isSome⌝ -∗ ⌜kv.lm = .revocable⌝ -∗ ⌜kv.au = true⌝ ∨ revokedK kv
+     id) ∨ leasehttp.notLeaseNotFound err)`. The handler case-splits it before `errors.Is`: on `notLeaseNotFound`,
+     `errors.Is` runs on its tree (`b = false`, as `LeaseRenew` does for `RenewHTTP`); on the evidence, on
+     `applyErrIs`'s tree, and `b = true` gives the conditional `leaseEndedK` (`leaseEndedK_of_au_or_revoked`).
+  3. **The producers, per return of `LeaseRenew`**, no new axiom: (i) `ErrNotPrimary` (`ensureLeadership` false,
+     `Renew`'s at `b = false`): `leaseInit`'s cells (`errVarCell ErrNotPrimary`, `errVarCell ErrLeaseNotFound`) and
+     `errStr_notLeaseNotFound`; (ii) `ErrTimeout`/`ErrCanceled`: `errorsInit`'s `errVarCells errorsMsgs` (the
+     `etcdserver/errors` facts DO carry cells; Session 42's "no cell" is of `srvInit`'s `errVarLeaf`s); (iii)
+     `waitAppliedIndex`'s and `waitLeader`'s errors: their specs' error arms gain `errVarIn errorsMsgs err` (new in
+     `NewVarCell.lean`: an `errors.New` error of one of the list's variables, with its cell; `errVarIn_of_cells`), the
+     two other callers `leaseTimeToLiveAsPrimary`, `PromoteMember` drop it (`-`); (iv) `checkLeaseRenew`'s errors (auth
+     errors): its post gains `⌜err ≠ nil → au = true⌝` (provable: past `IsAuthEnabled() = true`, `au = false` meets
+     its premise `enabledVerdictFrom … true ={⊤}=∗ False`), so the left disjunct by `⌜au⌝`; (v) the leader's
+     `ErrLeaseNotFound`: `leaseRenewAsPrimary`'s not-found arm (kept, `rw [hkv]`); (vi) the forwarded
+     `ErrLeaseNotFound` (`RenewHTTP`'s `applyErrIs` arm at `errors.Is` true): a marked `sorry` in
+     `LeaseRenew.wp_proof` (forwarded 404, `/shared/tmp/lease-fwd404.md`), so the new `sorry` is inside the
+     existing `LeaseRenew` row. `errStr_notLeaseNotFound` moves from `leasehttp/TimeToLiveHTTP.lean` (a proof module)
+     to `RenewErr.lean` with `notLeaseNotFound_of_errVarIn`. Exact edit list: `tmp/ltka-rnf-handoff.md` part 12.
