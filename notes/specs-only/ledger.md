@@ -40640,3 +40640,22 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      known `sorry`s). Rows (38, no NEW/GONE): against `rnf6-t1`, 4 fingerprints move (`EtcdServer.leaseTimeToLive`,
      `rangeStream`, `etcd_dist.NewPeerHandler_dist`, `Serve_dist`: the `isServerReadM` reachers), all on the **PRE**
      side, via `srvLtFix`, `lease.ltPsiPin`, `claimMineTie`, `srvLeaseClaimInv` (`tmp/rnf7-side.out`). Nothing post.
+- **Session 41 (2026-12-13): R (4)'s `oPg` premise and the not-found arm of `leaseRenewAsPrimary` (untrusted, #92
+  7658355232).**
+  1. **The spec (Session 39, 2, as planned).** `EtcdServer.leaseRenewAsPrimary.spec` takes a last parameter `oPg :
+     Option (List EntryModel)`, the pre `∀ Pg, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ srvRLogLb γr.raft Pg ∗
+     ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝`, and its not-found arm `… ∗ (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+     ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id)` (`γr.kv.au`: the view's `au`, `isServerReadM_au`). `LeaseRenew` and
+     `LeaseHandler` pass `none` (their pre by `cases`; the arm dropped); the `Link` is unchanged.
+  2. **`ltGone` gains its anchors' order** (`ans.Pairwise (x.1 < y.1 ∧ x.2.1 < y.2.1)`, the lock's `ltOk`'s, which
+     `lessorLtMu_gone` has): the case split needs the mark's last anchor at or below `ltGone`'s (`ltLast_ord`), which a
+     lower bound alone does not give.
+  3. **The proof.** `c := ai0 + |Pg|` (it fits a word, `srvIdxOkW_fits`; `committedAtLeast_of_rlog`) goes to
+     `leaseFreshRead`; at its `appliedAtLeast γr c`, `ltMark_of_applied` (`E.lg` from `srvKVInvsM_rows`: `E.lm =
+     γr.kv.lm = .revocable`) gives the mark's anchors `ans`, passed as the second `Renew`'s `ans0` (at `γlT = mvccLeases
+     E.γ`, the tie's `HγlT`). Its evidence: `ltRevAnc`: `revokedK_of_revAnc` (pin `isServerReadM_ltPin`); `ltGone`: the
+     new `revokedK_of_gone` (GrantFresh): with `x` its last anchor and `Px` its certificate's prefix, if `ai0 + |Pg| ≤
+     x.a` then `Pg <+: Px` and `id ∈ logRevokedIds Px`; else the mark's last anchor is at or below `x` (the order), so
+     `x.a ∈ [xm.a, a]` and the mark's constancy makes `id ∉ xm.D`, then at `Pg` (`c ∈ [xm.a, a]`) `id ∈ logRevokedIds
+     Pg`; both by `revokedK_of_logRevoked`. The first `Renew`'s not-found answer is never returned: `errors.Is` gives
+     `true` on it (its second conjunct), so the `false` branch's arm is absurd.

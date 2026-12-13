@@ -3149,10 +3149,12 @@ theorem ltLast_ord {ansm ans : List LtAnc} {xm x : LtAnc}
 
 /-- (#90 keepAliveOnce R (2)) **A lease out of the lessor's map, anchored** (persistent; `lessor.Renew`'s not-found
 evidence, ledger Session 34): a lower bound `ans` of the lessor `γl`'s anchors extending `ans0`, its last anchor `x`
-with its certificate, and `id` out of `x`'s domain (the map's when it was read, `ltOk_last_dom`). -/
+with its certificate, and `id` out of `x`'s domain (the map's when it was read, `ltOk_last_dom`); (ledger Session 41)
+the anchors' order (`ltOk`'s), so that `ans0`'s last anchor is at or below `x` (`ltLast_ord`). -/
 def ltGone (γl : GName) (ans0 : List LtAnc) (id : w64) : IProp GF :=
   iprop(∃ (ans : List LtAnc) (x : LtAnc), ltAncLb γl ans ∗ ltCert γl x ∗
-    ⌜ans0 <+: ans ∧ ans.getLast? = some x ∧ id ∉ x.2.2⌝)
+    ⌜ans0 <+: ans ∧ ans.getLast? = some x ∧ id ∉ x.2.2 ∧
+      ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 < y.2.1)⌝)
 
 instance ltGone_persistent (γl : GName) (ans0 : List LtAnc) (id : w64) :
     Persistent (ltGone (GF := GF) γl ans0 id) := by
@@ -3195,7 +3197,7 @@ theorem lessorLtMu_gone (γl : GName) (q : Qp) (hs : List LSnap) (ans0 : List Lt
     isplitr
     · iexists γt; iframe Hp Hlb
     iframe Hcx
-    ipureintro; exact ⟨List.nil_prefix, hx, hout⟩
+    ipureintro; exact ⟨List.nil_prefix, hx, hout, Hok.2.1⟩
   · ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
     subst E
     ihave %Hv := mono_list_auth_lb_valid γt.an _ ans ans0 $$ Ha Hlb0
@@ -3205,7 +3207,7 @@ theorem lessorLtMu_gone (γl : GName) (q : Qp) (hs : List LSnap) (ans0 : List Lt
     isplitr
     · iexists γt; iframe Hp Hlb
     iframe Hcx
-    ipureintro; exact ⟨Hv.2, hx, hout⟩
+    ipureintro; exact ⟨Hv.2, hx, hout, Hok.2.1⟩
 
 /-- (#90 keepAliveOnce R (2), ledger Session 35) **`lessorMu`'s history at a map without `id` gives `ltGone`**
 (`lessorLtMu_gone` at its last snapshot `(M, I, T)`), the history kept: `Renew`'s two lookups that miss. -/

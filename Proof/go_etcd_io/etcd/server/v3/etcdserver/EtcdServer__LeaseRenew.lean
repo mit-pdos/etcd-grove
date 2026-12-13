@@ -436,18 +436,20 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
   -- (lease timing S5 stage B, 2026-12-06) the fork's `leaseRenewAsPrimary(ctx, id)`, at the span's
   -- weak context: `Renew` within the primary's acknowledgement window, its errors `Renew`'s
   -- (#90 keepAliveOnce) at the caller's send time `oτ0`
-  wp_apply (hRAP s E γr γl rv.electionTicks rv.tickMs true ctx1 cd id oτ0 _) $$ [Htok Hrrd Hetok]
+  -- (#90 keepAliveOnce R (4)) no grant witness yet (`none`, until `KaReqM`'s E1 ghost reaches `LeaseRenew`)
+  wp_apply (hRAP s E γr γl rv.electionTicks rv.tickMs true ctx1 cd id oτ0 _ none) $$ [Htok Hrrd Hetok]
     as %ttl %rerr ⟨Hlc, Hrrd, Htok, Hre⟩
   · iframe #; iframe Htok Hrrd
     rw [show leaseCtx (GF := GF) true ctx1 cd =
       iprop(srvCtxWeak ctx1 cd ∗ v3rpc.ctxCauseOk ctx1 ∗ levelTok v3rpc.ctxErrLvl) from rfl]
     iframe Hetok; iframe #
+    iintro %Pg %hPg; cases hPg
   ihave Hlc := (show leaseCtx (GF := GF) true ctx1 cd ⊢
       iprop(srvCtxWeak ctx1 cd ∗ v3rpc.ctxCauseOk ctx1 ∗ levelTok v3rpc.ctxErrLvl) by
     first | (rw [leaseCtx_true]; done) | (rw [leaseCtx_true]; exact .rfl)) $$ Hlc
   icases Hlc with ⟨-, -, Hetok⟩
   (try wp_auto)
-  icases Hre with (⟨%Hrn, %Htpos, Hprm⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
+  icases Hre with (⟨%Hrn, %Htpos, Hprm⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, -⟩)
   · subst Hrn
     (try wp_auto)
     iright

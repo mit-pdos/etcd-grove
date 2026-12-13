@@ -41,12 +41,18 @@ or its `ErrLeaseNotFound` (`lessor.Renew`'s errors: what `LeaseRenew` and the ha
 (#90 pg81, S8b: ledger pg46 (A), approved #84 7604536531; route pg78 (A), pg80 (A)) With the caller's optional send
 time `oτ0` (`realTimeLbX`), on `nil`, in a revocable deployment under S3, the renewal's promise: for the send time
 `τ0`, the lease `id` is promised valid until `promiseUntilK τ0 ttl` under some claim (`validUntilUnderK`; minted
-from `Renew`'s token at the own claim's lessor, read through the claim tie's pins, and the window's stamp). -/
+from `Renew`'s token at the own claim's lessor, read through the claim tie's pins, and the window's stamp).
+(#90 keepAliveOnce R (4), ledger Sessions 39 and 41) With the caller's optional grant witness `oPg` (in a revocable
+deployment, a committed prefix `Pg` granting `id`), on `ErrLeaseNotFound` the lease is revoked with its evidence
+(`revokedK`), or auth is on: the second `Renew` runs past LT's mark at the fresh read's applied index `ai0 + |Pg|`. -/
 abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γl : GName) (et tm : w64) (w : Bool)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (oτ0 : Option Nat) (au : Bool),
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (oτ0 : Option Nat) (au : Bool)
+    (oPg : Option (List EntryModel)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPoolB γl ∗ levelTok lease.lessorLvl ∗
-      leaseCtx w ctx cd ∗ srvReadReader s γr ∗ lease.realTimeLbX oτ0 }}
+      leaseCtx w ctx cd ∗ srvReadReader s γr ∗ lease.realTimeLbX oτ0 ∗
+      (∀ Pg : List EntryModel, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+        srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseRenewAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗
       levelTok lease.lessorLvl ∗
@@ -55,7 +61,8 @@ abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
       (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□ GoInterface.ok e ∗
         ⌜err = GoInterface.ok e⌝) ∨
       (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e ∗
-        ⌜err = GoInterface.ok e⌝)) }}
+        ⌜err = GoInterface.ok e⌝ ∗ (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+          ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id))) }}
 
 end spec
 

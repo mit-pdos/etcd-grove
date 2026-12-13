@@ -5,6 +5,9 @@ stage B, #90, 2026-12-06; the first slice, safety): the own claim's `Load`, the 
 tree, `applyErrIs_tree`) a fresh read and a second `Renew`, then the window's wait. Lean-first.
 (#90 pg81, S8b) `Renew` at the own claim's tie (its lessor, pins and epoch bound), and on `nil` the renewal's mint
 (`renewAsPrimary_mint`).
+(#90 keepAliveOnce R (4), ledger Session 41) With the grant witness, the fresh read at `ai0 + |Pg|`, LT's mark there
+(`ltMark_of_applied`) as the second `Renew`'s anchors, and its not-found evidence to `revokedK` (`revokedK_of_gone`,
+`revokedK_of_revAnc`).
 -/
 module
 
@@ -16,6 +19,8 @@ public import Spec.errors.Is
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOpsB
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GrantFresh
 
 @[expose] public section
 
@@ -89,43 +94,69 @@ theorem renewAsPrimary_mint (γs : ServerRaftNames) (γk : KVNames) (γl : GName
   iexists e
   iexact Hvu
 
+/-- (#90 keepAliveOnce R (4), ledger Session 41) The spec's not-found evidence: with a grant witness, in a revocable
+deployment, the lease revoked (or auth on). -/
+abbrev rapNF (γr : ReadNames) (id : w64) (oPg : Option (List EntryModel)) : IProp GF :=
+  iprop(⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id)
+
 set_option hygiene false in
-/-- `Renew`'s post, split: its error (`leaseRenewErr`, persistent) and its nil arm's mint at the tie's lessor
-`γlT` and the claim (`Hmn`, `renewAsPrimary_mint`'s). -/
-local macro "renew_split" : tactic => `(tactic| (
-  ihave ⟨#Hre, Hmn⟩ : iprop(leaseRenewErr (GF := GF) rerr ∗ (⌜rerr = GoInterface.nil⌝ -∗ ⌜0 < sint.Z ttl⌝ ∗ (⌜lease.xS3⌝ -∗
+/-- `Renew`'s post, split: its error (`leaseRenewErr`, persistent), the error with its not-found evidence at the
+anchors `A` passed (`HreE`, persistent), and its nil arm's mint at the tie's lessor `γlT` and the claim (`Hmn`,
+`renewAsPrimary_mint`'s). -/
+local macro "renew_split" A:term : tactic => `(tactic| (
+  ihave ⟨#Hre, #HreE, Hmn⟩ : iprop(leaseRenewErr (GF := GF) rerr ∗
+      (⌜rerr = GoInterface.nil⌝ ∨
+        (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□ GoInterface.ok e ∗
+          ⌜rerr = GoInterface.ok e⌝) ∨
+        (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e ∗
+          ⌜rerr = GoInterface.ok e⌝ ∗ (lease.ltGone γlT $A id ∨ lease.ltRevAnc γlT id))) ∗
+      (⌜rerr = GoInterface.nil⌝ -∗ ⌜0 < sint.Z ttl⌝ ∗ (⌜lease.xS3⌝ -∗
       ∃ (ε n k : Nat) (x : lease.XEntry), lease.renewTok γlT id ε n x ∗ lease.lessorWv γlT k [id] ε ∗
         ⌜uint.nat claim ≤ ε ∧ x.t = sint.Z ttl⌝ ∗ lease.ttlRec γlT id (sint.Z ttl) ∗
         (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝)))) $$ [Hre0]
   · iunfold leaseRenewErr
-    icases Hre0 with (⟨%h, %hpos, Hm⟩ | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0, -⟩)
+    icases Hre0 with (⟨%h, %hpos, Hm⟩ | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0, #Hev⟩)
     · isplitl []
+      · ileft; ipureintro; exact h
+      isplitl []
       · ileft; ipureintro; exact h
       · iintro -; isplitr
         · ipureintro; exact hpos
         · iexact Hm
     · isplitl []
       · iright; ileft; iexists e0; iframe He0; ipureintro; exact he0
+      isplitl []
+      · iright; ileft; iexists e0; iframe He0; ipureintro; exact he0
       · iintro %h; rw [he0] at h; cases h
     · isplitl []
       · iright; iright; iexists e0; iframe He0; ipureintro; exact he0
+      isplitl []
+      · iright; iright; iexists e0; iframe He0 Hev; ipureintro; exact he0
       · iintro %h; rw [he0] at h; cases h))
 
 set_option hygiene false in
 /-- The tail after the (second) `Renew`: `if err != nil { return -1, err }`, then
 `if err := s.waitLeaseAckWindow(ctx, claim); err != nil { return -1, lease.ErrNotPrimary }`,
-`return ttl, nil` (`Hre : leaseRenewErr rerr`); (#90 pg81) on `nil`, the renewal's mint
-(`renewAsPrimary_mint`), the window's post at the caller's `oτ0`. -/
+`return ttl, nil` (`HreX`: the error, its not-found arm with the spec's evidence under an update); (#90 pg81) on
+`nil`, the renewal's mint (`renewAsPrimary_mint`), the window's post at the caller's `oτ0`. -/
 local macro "renew_tail" : tactic => `(tactic| (
-  iunfold leaseRenewErr at Hre
   rcases rerr with rei | _
-  · (try wp_auto)
-    iapply HΦ
-    iframe Hctx Hrrd Htok
-    icases Hre with (%Hn | Hnp | Hnf)
+  · icases HreX with (%Hn | Hnp | ⟨%e0, #He0, %he0, Hnf⟩)
     · cases Hn
-    · iright; ileft; iexact Hnp
-    · iright; iright; iexact Hnf
+    · (try wp_auto)
+      iapply HΦ
+      iframe Hctx Hrrd Htok
+      iright; ileft; iexact Hnp
+    · iapply fupd_wp
+      imod Hnf with Hnf
+      imodintro
+      (try wp_auto)
+      iapply HΦ
+      iframe Hctx Hrrd Htok
+      iright; iright; iexists e0; iframe He0
+      isplitr
+      · ipureintro; exact he0
+      · iexact Hnf
   ihave ⟨%Hpos, Hmn⟩ := Hmn $$ %rfl
   wp_auto_lc 2
   wp_apply (hW s E γr et tm w ctx cd claim oτ0 _) $$ [Hctx] as %werr ⟨Hctx, Hwt⟩
@@ -157,19 +188,23 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     (hRen : lease.lessor.Renew.spec (GF := GF) (hG := hG))
     (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.leaseRenewAsPrimary.spec (GF := GF) (hG := hG) := by
-  intro s E γr γl et tm w ctx cd id oτ0 au
-  wp_start as ⟨#Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd, #Hτ⟩
+  intro s E γr γl et tm w ctx cd id oτ0 au oPg
+  wp_start as ⟨#Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd, #Hτ, Hpg⟩
   icases lease.lessorRdPoolB_elim γl $$ HpoolB with ⟨-, %Hbound⟩
   ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary _ s E γr $$ Hr
-  -- (#90 pg81) the KV invariant, for the mint's `Nodup` and promise invariant
+  -- (#90 pg81) the KV invariant, for the mint's `Nodup` and promise invariant; (R (4)) the applied index's
+  -- invariant, the raft log's, the lease mode's row and the lessor's certificate handle, for the not-found arm
   ihave #Hr2 := Hr
   iunfold isServerReadM at Hr2
   icases Hr2 with ⟨%v, #Hv⟩
   iunfold srvReadFieldsAtM at Hv
-  icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HkvU, -⟩
+  icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #HapI, #HkvU, -⟩
+  ihave %HElm := srvKVInvsM_rows true s E γr $$ HkvU
+  have HElm' : γr.kv.lm = E.lm := (HElm rfl).1
   ihave #Hcore := srvKVInvsM_core s E γr $$ HkvU
   iunfold srvKVCore at Hcore
-  icases Hcore with ⟨#Hkv, -⟩
+  icases Hcore with ⟨#Hkv, -, #Hrl, -⟩
+  ihave #Hpin := isServerReadM_ltPin _ s E γr $$ Hr
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
@@ -208,25 +243,65 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     isplitr
     · ipureintro; exact Hbound
     ileft; ipureintro; rfl
-  renew_split
+  renew_split ([] : List lease.LtAnc)
   (try wp_auto)
   -- `if errorspkg.Is(err, lease.ErrLeaseNotFound)`
   ihave #Hrea := leaseRenewErr_applyErrIs rerr $$ Hlp Hre
   ihave #HT := applyErrIs_tree _ $$ Hrea
   ihave ⟨%S, %M, #Htree, %HS⟩ := HT $$ %(GoInterface.ok eNF)
   have hpt : ptrTarget (GoInterface.ok eNF) := fun tii h => by cases h; exact HNFl.1
-  wp_apply hIs S M _ (GoInterface.ok eNF) hpt (HS.2 hpt) $$ [] as %b -
+  wp_apply hIs S M _ (GoInterface.ok eNF) hpt (HS.2 hpt) $$ [] as %b ⟨-, %Hb2, -⟩
   · iframe #; ipureintro; exact HS.1
   (try wp_auto)
   cases b with
   | false =>
     (try wp_auto)
+    -- (R (4)) the first `Renew`'s not-found answer is not returned: `errors.Is` says `true` on it
+    ihave HreX : iprop(⌜rerr = GoInterface.nil⌝ ∨
+        (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□ GoInterface.ok e ∗
+          ⌜rerr = GoInterface.ok e⌝) ∨
+        (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e ∗
+          ⌜rerr = GoInterface.ok e⌝ ∗ |={⊤}=> rapNF γr id oPg)) $$ []
+    · icases HreE with (%h | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0, -⟩)
+      · ileft; ipureintro; exact h
+      · iright; ileft; iexists e0; iframe He0; ipureintro; exact he0
+      · ihave %Hee := typedPointsto_agree_wand _ _ _ _ _ $$ He0 HNF
+        injection Hee with Hee
+        subst e0
+        exact absurd (Hb2 eNF rfl (hpt eNF rfl) he0) (by simp)
     renew_tail
   | true =>
     (try wp_auto)
+    -- (#90 keepAliveOnce R (4), ledger Session 41) the fresh read's index: with the grant witness `Pg` (in a
+    -- revocable deployment), `ai0 + |Pg|` (a word: `srvIdxOkW_fits`), else `0`
+    ihave Hc0 : iprop(|==> ∃ c : w64, committedAtLeast γr c ∗
+        (∀ Pg : List EntryModel, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+          srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg ∧
+            uint.nat γr.raft.ai0 + Pg.length = uint.nat c⌝)) $$ [Hpg]
+    · by_cases hcase : ∃ Pg, oPg = some Pg ∧ γr.kv.lm = .revocable
+      · obtain ⟨Pg, hPg, hlm⟩ := hcase
+        ihave ⟨#HPg, %hgr⟩ := Hpg $$ %Pg %hPg %hlm
+        ihave %hidx := srvRLogLb_idx γr.raft Pg $$ HPg
+        have hfit := srvIdxOkW_fits γr.raft.ai0 Pg hidx
+        imodintro
+        iexists (W64 (uint.Z γr.raft.ai0 + Pg.length))
+        isplitl []
+        · iapply (committedAtLeast_of_rlog γr _ Pg (by word)) $$ HPg
+        iintro %Pg' %hPg' -
+        rw [hPg] at hPg'
+        cases hPg'
+        iframe HPg
+        ipureintro
+        exact ⟨hgr, by word⟩
+      · imod (committedAtLeast_zero γr) with #Hz0
+        imodintro
+        iexists (W64 0)
+        iframe Hz0
+        iintro %Pg' %hPg' %hlm
+        exact absurd ⟨Pg', hPg', hlm⟩ hcase
+    imod Hc0 with ⟨%c, #Hc, Hcg⟩
     -- `if _, rerr := s.leaseFreshRead(); rerr != nil { return -1, lease.ErrNotPrimary }`
-    imod (committedAtLeast_zero γr) with #Hz0
-    wp_apply (hF s E γr et tm _ (W64 0)) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
+    wp_apply (hF s E γr et tm _ c) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -, -, Hfa⟩
     · iframe #; iframe Hrrd
     rcases ferr with fei | _
     · (try wp_auto)
@@ -234,15 +309,72 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
       iframe Hctx Hrrd Htok
       iright; ileft; iexists eNP; iframe HNP; ipureintro; rfl
     (try wp_auto)
+    ihave #Hfa := Hfa $$ %rfl
+    -- (R (4)) the second `Renew`'s anchors: with the witness, LT's mark at the applied index `≥ c` (at the tie's
+    -- lessor, `HγlT`), whose not-found evidence gives the lease's revocation (`revokedK_of_gone`,
+    -- `revokedK_of_revAnc`); else none
+    ihave HAx : iprop(|={⊤}=> ∃ A : List lease.LtAnc, (⌜A = []⌝ ∨ lease.ltAncLb γlT A) ∗
+        ((lease.ltGone γlT A id ∨ lease.ltRevAnc γlT id) -∗ |={⊤}=> rapNF γr id oPg)) $$ [Hcg]
+    · by_cases hcase : ∃ Pg, oPg = some Pg ∧ γr.kv.lm = .revocable
+      · obtain ⟨Pg, hPg, hlm⟩ := hcase
+        ihave ⟨#HPg, %hgr⟩ := Hcg $$ %Pg %hPg %hlm
+        obtain ⟨hgr, hc⟩ := hgr
+        have hlg : E.lg = true := by
+          rw [apply.AEnv.lg_eq, ← HElm', hlm]
+          all_goals decide
+        imod (ltMark_of_applied s E γr c hlg) $$ HapI Hfa with ⟨%a, %hca, #Hm⟩
+        iunfold ltMark at Hm
+        icases Hm with ⟨%ans, %xm, #Hlb, %hm, #Hcst⟩
+        subst HγlT
+        imodintro
+        iexists ans
+        isplitr
+        · iright; iexact Hlb
+        iintro (#Hg | #Hra)
+        · imod (revokedK_of_gone γr _ id hlm Pg (uint.nat a) ans xm hgr hm.1 (by word)) $$
+            Hkv Hrl Hpin HPg Hcst Hg with #Hv
+          imodintro
+          iintro - -
+          iexact Hv
+        · imod (revokedK_of_revAnc γr _ id hlm) $$ Hkv Hrl Hpin Hra with #Hv
+          imodintro
+          iintro - -
+          iexact Hv
+      · imodintro
+        iexists []
+        isplitr
+        · ileft; ipureintro; rfl
+        iintro -
+        imodintro
+        iintro %hs %hlm
+        exfalso
+        rcases oPg with _ | Pg
+        · cases hs
+        · exact hcase ⟨Pg, rfl, hlm⟩
+    iapply fupd_wp
+    imod HAx with ⟨%A, #HA, HAnf⟩
+    imodintro
     -- `ttl, err = s.lessor.Renew(id)`
-    iclear Hre Hrea HT Htree Hmn
-    wp_apply (hRen lp γlT id oτ0 (uint.nat claim) []) $$ [Htok] as %ttl %rerr ⟨Htok, Hre0⟩
+    iclear Hre HreE Hrea HT Htree Hmn
+    wp_apply (hRen lp γlT id oτ0 (uint.nat claim) A) $$ [Htok] as %ttl %rerr ⟨Htok, Hre0⟩
     · iframe #; iframe Htok
-      isplitr
-      · ipureintro; exact Hbound
-      ileft; ipureintro; rfl
-    renew_split
+      first
+        | (ipureintro; exact Hbound)
+        | (isplitr <;> first | (ipureintro; exact Hbound) | iexact HA)
+    renew_split A
     (try wp_auto)
+    ihave HreX : iprop(⌜rerr = GoInterface.nil⌝ ∨
+        (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□ GoInterface.ok e ∗
+          ⌜rerr = GoInterface.ok e⌝) ∨
+        (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e ∗
+          ⌜rerr = GoInterface.ok e⌝ ∗ |={⊤}=> rapNF γr id oPg)) $$ [HAnf]
+    · icases HreE with (%h | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0, #Hev⟩)
+      · ileft; ipureintro; exact h
+      · iright; ileft; iexists e0; iframe He0; ipureintro; exact he0
+      · iright; iright; iexists e0; iframe He0
+        isplitr
+        · ipureintro; exact he0
+        · iapply HAnf $$ Hev
     renew_tail
 
 end proof

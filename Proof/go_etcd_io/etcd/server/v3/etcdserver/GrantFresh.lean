@@ -765,6 +765,62 @@ theorem revokedK_of_revAnc (γr : ReadNames) (γl : GName) (id : w64) (hlm : γr
     exact List.mem_filter.2 ⟨hg', by simpa using hout⟩
   iapply (revokedK_of_logRevoked γr.raft γr.kv Px id hlm hidRev) $$ Hinv Hr HPx
 
+/-- (#90 keepAliveOnce R (4), ledger Session 41) **A granted lease gone at an anchor past LT's mark is revoked** (or
+auth is on): `id` granted in a committed prefix `Pg` through at most the mark's index `a`, the mark's anchors `ans`
+(last `xm`, its domain constant over the committed prefixes through `[xm.a, a]`), and `ltGone` past them (last anchor
+`x`, `id ∉ x.D`, certified: a committed prefix `Px` through `x.a`). If `ai0 + |Pg| ≤ x.a`, `Pg <+: Px` and `id` is out
+of `Px`'s table; else `xm.a ≤ x.a < ai0 + |Pg| ≤ a` (the anchors' order), so the constancy gives `xm.D = x.D` (at
+`Px`) and `id` out of `Pg`'s table. Either way `id ∈ logRevokedIds`, and `revokedK_of_logRevoked`. -/
+theorem revokedK_of_gone (γr : ReadNames) (γl : GName) (id : w64) (hlm : γr.kv.lm = .revocable)
+    (Pg : List EntryModel) (a : Nat) (ans : List lease.LtAnc) (xm : lease.LtAnc)
+    (hg : id ∈ logRevGrantIds γr.kv.lm Pg) (hlast : ans.getLast? = some xm)
+    (hca : uint.nat γr.raft.ai0 + Pg.length ≤ a) :
+    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ lease.ltPsiPin γl (ltPsi γr) -∗
+      srvRLogLb γr.raft Pg -∗
+      (□ ∀ P : List EntryModel, srvRLogLb γr.raft P -∗
+        ⌜xm.2.1 ≤ uint.nat γr.raft.ai0 + P.length ∧ uint.nat γr.raft.ai0 + P.length ≤ a⌝ -∗
+        ⌜∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ xm.2.2⌝) -∗
+      lease.ltGone γl ans id ={⊤}=∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id := by
+  iintro #Hinv #Hr #Hpin #HPg #Hcst #Hg
+  iunfold lease.ltGone at Hg
+  icases Hg with ⟨%ans', %x, -, #Hcx, %hgx⟩
+  obtain ⟨hpre, hlast', hout, hpw⟩ := hgx
+  have hord := lease.ltLast_ord hpre hlast hlast' hpw
+  ihave Hx := ltCert_ltPsi γl γr x $$ [Hpin Hcx]
+  · iframe Hpin Hcx
+  icases Hx with >#Hx
+  iunfold ltPsi at Hx
+  icases Hx with ⟨#HxD, %Px, #HPx, %hPx⟩
+  ihave %hx := HxD $$ HPx %hPx
+  have hrev : ∀ Q : List EntryModel, Pg <+: Q → id ∉ (kvLeases γr.kv Q).ids → id ∈ logRevokedIds γr.kv Q := by
+    intro Q hQ hn
+    have hg' : id ∈ logRevGrantIds γr.kv.lm Q := by
+      obtain ⟨R, hR⟩ := hQ
+      rw [← hR]
+      unfold logRevGrantIds at hg ⊢
+      rw [List.filterMap_append]
+      exact List.mem_append_left _ hg
+    unfold logRevokedIds
+    exact List.mem_filter.2 ⟨hg', by simpa using hn⟩
+  by_cases hc : uint.nat γr.raft.ai0 + Pg.length ≤ x.2.1
+  · ihave %Hpf := srvRLogLb_prefix γr.raft Pg Px $$ [$HPg $HPx]
+    have hpre' : Pg <+: Px := by
+      rcases Hpf with h | h
+      · exact h
+      · have hl := h.length_le
+        rw [h.eq_of_length (by omega)]
+        exact List.prefix_refl _
+    have hn : id ∉ (kvLeases γr.kv Px).ids := fun h => hout ((hx id).1 h)
+    iapply (revokedK_of_logRevoked γr.raft γr.kv Px id hlm (hrev Px hpre' hn)) $$ Hinv Hr HPx
+  · have hxm : xm.2.1 ≤ x.2.1 := by
+      rcases hord with h | h
+      · subst h; omega
+      · omega
+    ihave %hcx := Hcst $$ HPx %⟨by omega, by omega⟩
+    ihave %hcg := Hcst $$ HPg %⟨by omega, by omega⟩
+    have hn : id ∉ (kvLeases γr.kv Pg).ids := fun h => hout ((hx id).1 ((hcx id).2 ((hcg id).1 h)))
+    iapply (revokedK_of_logRevoked γr.raft γr.kv Pg id hlm (hrev Pg (List.prefix_refl _) hn)) $$ Hinv Hr HPg
+
 /-- (#90 S8c, 5e texts 3 and 4′, ledger pg70; pg74) **A grant entry's evidence at the KV invariant**: for a committed
 grant `m` after `A`, the server's grant evidence (`srvGrantEv`) at the claim `kvClaim γk A` and TTL evidence
 (`srvGrantTtlEv`) of its grant `g`, given (in a revocable deployment) that the table after `m` holds `g`
