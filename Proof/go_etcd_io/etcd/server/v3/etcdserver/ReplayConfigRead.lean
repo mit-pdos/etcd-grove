@@ -16,23 +16,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 theorem replayConfigRead_of_snapshot
     [srvSem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (hUR : backend.snapshot.UnsafeRange.spec (GF := GF) (hG := hG))
-    (γs : ServerRaftNames) (D : backend.Data)
+    (γs : ServerRaftNames) (D : backend.Data) (ci : w64)
     (disk : (∃ bytes, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"confState" = some bytes ∧
-          snapshotDecodesConfState (GF := GF) bytes (epCsVoters γs)) ∨
+          snapshotDecodesConfState (GF := GF) bytes (epCsSnap γs (uint.nat ci))) ∨
       (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"confState" = none ∧
           ∀ lg sp γ, replayMemberRead (GF := GF) γs D lg sp γ)) :
-    replayConfigRead (GF := GF) γs D := by
+    replayConfigRead (GF := GF) γs D ci := by
   intro lg sp γ bk key
   iintro %Φ ⟨#Hschema, #Hbe, #Hb, #Hbytes, Hsn⟩ HΦ
   rcases disk with ⟨bytes, hval, hdecode⟩ | ⟨habs, hm⟩
   · wp_apply snapshot_confState_present_open hUR lg sp γ D 1 bk key bytes _ hval hdecode
       $$ [$Hschema $Hbe $Hb $Hbytes $Hsn] as %p ⟨Hsn, #Hcs⟩
-    ihave %hn : ⌜p ≠ null⌝ $$ []
-    · iunfold epCsVoters at Hcs
-      icases Hcs with ⟨%c, #Hpts, -⟩
-      iunfold csPts at Hpts
-      iNamed Hpts
-      ipureintro; exact Hnn
+    ihave %hn := epCsSnap_nn γs _ p $$ Hcs
     iapply HΦ
     simp only [hn, ↓reduceIte]
     iframe Hsn Hcs

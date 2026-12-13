@@ -79,8 +79,10 @@ def replayMemberRead (γs : ServerRaftNames) (D : backend.Data) (lg sp : Loc) (�
   {{ (mp : Loc), RET (PairV #mp #GoInterface.nil); backend.snapOpenQ sp D γ 1 ∗ replaySnapshotMembers γs mp }}
 
 /-- A modern configuration decodes directly. An absent key makes the frozen
-members available to the translated recovery loop. -/
-def replayConfigRead (γs : ServerRaftNames) (D : backend.Data) : Prop :=
+members available to the translated recovery loop. (I-N, member-start lead 18) The decoded one is a certifiable
+membership at the image's index `ci` (`epCsSnap`: inside the boot batch at a restart the backend's boot prefix; until
+lead 18 the voters', which such an image refutes). -/
+def replayConfigRead (γs : ServerRaftNames) (D : backend.Data) (ci : w64) : Prop :=
   ∀ (lg sp : Loc) (γ : GName) (bucket : GoInterface) (key : GoSlice),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta ∗
     isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ backend.isBucket bucket mvcc.metaBI ∗
@@ -88,7 +90,7 @@ def replayConfigRead (γs : ServerRaftNames) (D : backend.Data) : Prop :=
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.ReadConfState)) (Val #lg))
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp))) (Val #bucket)) (Val #key))
   {{ (p : Loc), RET #p; backend.snapOpenQ sp D γ 1 ∗
-    (if p = null then ⌜replayMemberRead (GF := GF) γs D lg sp γ⌝ else epCsVoters γs p) }}
+    (if p = null then ⌜replayMemberRead (GF := GF) γs D lg sp γ⌝ else epCsSnap γs (uint.nat ci) p) }}
 
 /-- The term at the durable index is either stored in Meta or supplied by the
 immutable log of the job that is sending the snapshot. -/
@@ -108,7 +110,7 @@ def replayImageMetadata (γs : ServerRaftNames) (D : backend.Data) (boot : Loc)
     -- (I-N, member-start lead 18) the replay's boot configuration, a certifiable membership at `ci` (`epCsSnap`;
     -- the recovered boot prefix inside the boot batch at a restart; until lead 18 the voters')
     (if useBoot then epCsSnap γs (uint.nat ci) boot ∗ replaySnapshotTerm terms ci (W64 0) chosen
-     else replaySnapshotTerm terms ci stored chosen ∗ ⌜replayConfigRead (GF := GF) γs D⌝))
+     else replaySnapshotTerm terms ci stored chosen ∗ ⌜replayConfigRead (GF := GF) γs D ci⌝))
 
 /-- The sent index, term and configuration describe the backend image in the
 restart window and the apply cursor once replay has caught up. -/

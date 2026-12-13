@@ -239,8 +239,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
           (try wp_auto)
           iframe Hsn snapi snapt
           iexists cp
-          ihave #Hcfg' := epCsSnap_of_voters γs (uint.nat ci) cp hcfgne $$ Hcfg
-          iframe confState Hcfg'
+          iframe confState Hcfg
           ipureintro; intro hf; exact (hf True.intro).elim
     · have caught : ¬uint.Z snapi < uint.Z ci := by first | exact Hif | word
       simp only [caught, ↓reduceIte]
