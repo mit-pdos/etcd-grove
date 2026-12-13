@@ -65,20 +65,19 @@ theorem srvRLogLb_withIdx (γ : ServerRaftNames) (l : List LogEntry) (E : CoPset
   rw [heq]
   iexact Hl
 
-/-- I-N. On every committed prefix, members are exactly the bootstrap voters
-up to the larger of the recovered and processed indices (saturated by take). -/
-theorem srvMemIds_committed (γ : ServerRaftNames) (k0 : Nat) (l : List LogEntry) :
-    srvRaftLogInv (GF := GF) γ ∗ isCommittedLogLb γ.raft.cl l ⊢
-      |={⊤}=> ⌜srvMemIds (W64 0) γ.raft.boot k0 (withIdx l) =
-          GMap.listToSet (γ.raft.cl.bootVoters.take (max k0 l.length)) ∧
+/-- I-N (member-start lead 16). On every committed log, members are exactly the bootstrap voters up to the larger
+of the recovered and processed indices (saturated by take). -/
+theorem srvMemIds_rlog (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ L ⊢
+      |={⊤}=> ⌜srvMemIds (W64 0) γ.raft.boot k0 (γ.pre ++ L) =
+          GMap.listToSet (γ.raft.cl.bootVoters.take (max k0 (γ.pre ++ L).length)) ∧
         γ.raft.cl.bootVoters = γ.raft.vs ∧ γ.raft.vs.Nodup⌝ := by
   letI := srvStor (GF := GF) γ.raft
-  iintro ⟨#Hinv,#Hl⟩
-  imod srvRLogLb_withIdx γ l ⊤ (by simp) (by simp) $$ [$Hinv $Hl] with #HA
+  iintro ⟨#Hinv,#HA⟩
   ihave #Hi := Hinv
   iunfold srvRaftLogInv at Hi
   icases Hi with ⟨-, #Hcl, -, -, %Hpre, #Hb, %Hok⟩
-  ihave %Hp := srvRLogLb_prefix γ (γ.raft.boot.map EntryModel.ofM) (withIdx l) $$ [$Hb $HA]
+  ihave %Hp := srvRLogLb_prefix γ (γ.raft.boot.map EntryModel.ofM) L $$ [$Hb $HA]
   iunfold srvClusterOk at Hcl
   icases Hcl with ⟨#Hc, -, -, -, -, -, -, -, %Hbl, %Hurl, -, -, %Hbcc⟩
   iunfold srvRLogLb at Hb
@@ -98,8 +97,9 @@ theorem srvMemIds_committed (γ : ServerRaftNames) (k0 : Nat) (l : List LogEntry
       exact ⟨m, hm, hp⟩
   imod bootVoters_ids γ.raft.cl srvClusterN ⊤ γ.raft.vs _ (by simp) Hids
     (by simp [srvLE, Hpre, Hbl]) $$ Hc Hlb with %Hv
-  by_cases h : γ.raft.boot.length ≤ max k0 l.length
-  · imod srvMemIds_cfg_inv γ k0 (withIdx l) ⊤ (by simp)
+  rw [Hpre, List.nil_append]
+  by_cases h : γ.raft.boot.length ≤ max k0 L.length
+  · imod srvMemIds_cfg_inv γ k0 L ⊤ (by simp)
       (by simpa [Hpre, withIdx] using h) $$ [$Hinv $HA] with %Hcfg
     imodintro; ipureintro
     rw [Hpre, List.nil_append] at Hcfg
@@ -107,19 +107,37 @@ theorem srvMemIds_committed (γ : ServerRaftNames) (k0 : Nat) (l : List LogEntry
     rw [Hv, List.take_of_length_le (by rw [← Hbo.1]; exact h)]
     exact Hcfg
   · imodintro; ipureintro
-    have hlen : (withIdx l).length = l.length := by simp [withIdx]
-    have hp : withIdx l <+: γ.raft.boot.map EntryModel.ofM := by
+    have hp : L <+: γ.raft.boot.map EntryModel.ofM := by
       rcases Hp with hp | hp
       · have := hp.length_le
         rw [List.length_map] at this
         omega
       · exact hp
-    have heq : withIdx l = (γ.raft.boot.take l.length).map EntryModel.ofM := by
+    have heq : L = (γ.raft.boot.take L.length).map EntryModel.ofM := by
       obtain ⟨R,hR⟩ := hp
-      rw [List.map_take, ← hR, List.take_left' hlen]
+      rw [List.map_take, ← hR, List.take_left' rfl]
     refine ⟨?_,Hv,Hnd⟩
-    rw [Hv, heq]
-    exact srvMemIds_boot_window _ _ _ _ Hbo Hnd Hurl (fun e he cc hd => Hbcc e he cc hd)
+    have hw := srvMemIds_boot_window _ _ k0 L.length Hbo Hnd Hurl (fun e he cc hd => Hbcc e he cc hd)
+    rw [← heq] at hw
+    rw [Hv]
+    exact hw
+
+/-- I-N. On every committed prefix, members are exactly the bootstrap voters
+up to the larger of the recovered and processed indices (saturated by take). -/
+theorem srvMemIds_committed (γ : ServerRaftNames) (k0 : Nat) (l : List LogEntry) :
+    srvRaftLogInv (GF := GF) γ ∗ isCommittedLogLb γ.raft.cl l ⊢
+      |={⊤}=> ⌜srvMemIds (W64 0) γ.raft.boot k0 (withIdx l) =
+          GMap.listToSet (γ.raft.cl.bootVoters.take (max k0 l.length)) ∧
+        γ.raft.cl.bootVoters = γ.raft.vs ∧ γ.raft.vs.Nodup⌝ := by
+  iintro ⟨#Hinv,#Hl⟩
+  imod srvRLogLb_withIdx γ l ⊤ (by simp) (by simp) $$ [$Hinv $Hl] with #HA
+  ihave #Hi := Hinv
+  iunfold srvRaftLogInv at Hi
+  icases Hi with ⟨-, -, -, -, %Hpre, -⟩
+  imod srvMemIds_rlog γ k0 (withIdx l) $$ [$Hinv $HA] with %h
+  imodintro; ipureintro
+  rw [Hpre, List.nil_append] at h
+  simpa [withIdx] using h
 
 /-- I-N. The applied-members row suffices for Advance's pending guard. -/
 theorem srvMemIds_pending_le (γ : ServerRaftNames) (k0 : Nat) (l : List LogEntry) (v : ConfigView)
@@ -128,6 +146,18 @@ theorem srvMemIds_pending_le (γ : ServerRaftNames) (k0 : Nat) (l : List LogEntr
       |={⊤}=> ⌜bootPend γ.raft.cl v.applied v.membership → max k0 l.length ≤ v.applied⌝ := by
   iintro H
   imod srvMemIds_committed γ k0 l $$ H with %h
+  imodintro; ipureintro
+  intro hb
+  apply hb.covered_le (by rw [h.2.1]; exact h.2.2)
+  rw [hrow, h.1]
+  exact fun x hx => (GMap.elem_of_list_to_set _ _).2 hx
+
+/-- I-N (member-start lead 16). `srvMemIds_pending_le` over a committed server log (`srvRLogLb`): the law
+`srvMemIds_pend.law` (`InvCfgView.lean`), `Advance`'s pending guard at the raft loop's view. -/
+theorem srvMemIds_pend_law_holds : srvMemIds_pend.law (GF := GF) := by
+  intro γ k0 L v hrow
+  iintro H
+  imod srvMemIds_rlog γ k0 L $$ H with %h
   imodintro; ipureintro
   intro hb
   apply hb.covered_le (by rw [h.2.1]; exact h.2.2)

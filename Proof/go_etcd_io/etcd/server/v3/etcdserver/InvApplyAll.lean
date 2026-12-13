@@ -196,15 +196,21 @@ instance srvSnapFrozen_persistent (γs : MemStorNames) (ai : Nat) :
     Persistent (srvSnapFrozen (GF := GF) γs ai) := by
   unfold srvSnapFrozen srvFrozenAt srvFrozenBelow; infer_instance
 
-/-- (2026-10-31, the snapshot track) **`ep.confState` reports the voters** (persistent): a
-read-only conf state of the cluster's simple membership (D3: the membership at every index,
-`srv_confAt_simple`), what `CreateSnapshot` takes non-`nil` and `snapshotCert_make` at the
-membership. In Go `ep.confState` is raft's answer to the last validated conf change
-(`server.go:2052`), or the stored snapshot's (`:808`) or an applied one's (`:1174`).
-`notes/snapshot-sorries-plan.md`, #9. -/
-def epCsCfg (γr : ReadNames) (cs : Loc) : IProp GF := epCsVoters γr.raft cs
+/-- (2026-10-31, the snapshot track; invariant **I-N**, member-start lead 17, 2026-12-12, C2) **`ep.confState` at the
+applied index `ai`** (persistent): a read-only conf state of the applied members' simple membership after a committed
+log `A` at least `ai` long (the ghost applied log, `epCsAt`'s, which a restart's replay keeps ahead of Go's `ai`), from
+the generation's `k0` recovered boot members (`srvMemIds`): the voters past
+the boot log, the recovered prefix inside the bootstrap batch at a restart. What `CreateSnapshot` takes non-`nil` and
+the snapshot's certificate at that membership (`snapshotCert_make_boot`, `srv_snap_cert_lb`). In Go `ep.confState`
+is raft's answer to the last validated conf change (`server.go:2052`), or the stored snapshot's (`:808`) or an
+applied one's (`:1174`). (Until lead 17 the voters', `epCsVoters`, which a restart inside the boot batch refutes:
+`nonissues/etcd-boot-batch-snapshot-partial-confstate.md`.) `notes/snapshot-sorries-plan.md`, #9. -/
+def epCsCfg (γr : ReadNames) (k0 : Nat) (ai : w64) (cs : Loc) : IProp GF :=
+  iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜uint.Z ai ≤ A.length⌝ ∗
+    epCsIs cs (Membership.simple (srvMemIds (W64 0) γr.raft.raft.boot k0 (γr.raft.pre ++ A))))
 
-instance epCsCfg_persistent (γr : ReadNames) (cs : Loc) : Persistent (epCsCfg (GF := GF) γr cs) := by
+instance epCsCfg_persistent (γr : ReadNames) (k0 : Nat) (ai : w64) (cs : Loc) :
+    Persistent (epCsCfg (GF := GF) γr k0 ai cs) := by
   unfold epCsCfg; infer_instance
 
 /-- (2026-10-31, the snapshot track) **The storage's entry at the applied index `ai`, frozen, of
