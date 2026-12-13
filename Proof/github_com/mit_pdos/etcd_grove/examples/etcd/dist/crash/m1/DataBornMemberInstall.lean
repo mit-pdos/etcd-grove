@@ -10,12 +10,53 @@ noncomputable section
 namespace Perennial.EtcdGrove.etcd_dist.Skel
 open Iris Iris.BI Iris.ProofMode Fs backend go_etcd_io.raft.v3
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {GF : BundledGFunctors}
+set_option maxHeartbeats 2000000
+
+section source
+variable [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC GF]
 variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-set_option maxHeartbeats 2000000
+open Iris.Std
+open Perennial.EtcdGrove.Robust (atCtxD)
+
+/-- I-S, I-F. At rename, match the store's source to the ticket both
+by directory and by the data actually taken. A second image at the
+same abstract index need not have identical bytes. -/
+theorem bornInstall_source (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (γf : GName)
+    (WLb : Nat → IProp GF) (R : Roots) (jd js J : Ino) (j : w64) (D : Data)
+    (hok : RootsOk R) (hd : (c.dd, jd) ∈ R) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    takeRowB g γf WLb (some j) ∗ ghostMapElem g.γT j DFrac.discard D ∗
+      osRoots (L := atCtxD L) R ∗ osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J ∗
+      osSpineDur jd [go!"member", go!"snap"] js ∗ lendBB c L g R (some j) ⊢
+      takeRowB g γf WLb (some j) ∗ ⌜J = js⌝ ∗
+      ∃ (i : Ino) (h : NamesH), ⌜h.cur !! snap.snapDBName j = some (.file i)⌝ ∗
+        osNames (L := atCtxD L) J (.only [snap.snapDBName j]) (DFrac.own (1 : Qp).half) h ∗
+        nameCrash h J (snap.snapDBName j) (durNamed i) ∗ bbolt.fileHoldsMDurS i D := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  simp only [lendBB, takeRowB]
+  iintro ⟨⟨%T, Ha, #Hrow⟩, #Hlit, #HR, #Hp, #Hsp, %V, %src, %i, %h, %hcur, #Hs, Hn, Hcr, Hfile, -, #Hv⟩
+  ihave %ht := ghost_map_lookup $$ Ha Hlit
+  ihave %hv := ghost_map_lookup $$ Ha Hv
+  obtain rfl := Option.some.inj (ht.symm.trans hv)
+  ihave %he := bornInstall_directory c L R jd js J src hok hd $$ [$HR $Hp $Hs $Hsp]
+  obtain ⟨hj, rfl⟩ := he
+  isplitl [Ha]
+  · iexists T; iframe Ha Hrow
+  isplitr; · ipureintro; exact hj
+  iexists i, h
+  iframe Hn Hcr Hfile
+  ipureintro; exact hcur
+
+end source
+
+variable [hG : HeapGS .hasLC GF]
+variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- I-S. The running database is below the incoming snapshot. The
 running floor bounds the database even if its name has no image. -/

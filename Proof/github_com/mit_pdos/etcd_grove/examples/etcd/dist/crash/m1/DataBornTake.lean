@@ -37,9 +37,9 @@ private theorem floorExcludesTake [hG : HeapGS .hasLC GF] (γf γc : GName) (WLb
 /-- I-S. The ceiling bound rules out an old removal or take. Record this
 take in the existing map and issue the snapshot directory its receipt. -/
 private theorem markTaken [hG : HeapGS .hasLC GF] (g : DataGB) (γf γc : GName) (WLb : Nat → IProp GF) (u : Nat) (j : w64)
-    (hg : gnAtB g γf) (hj : u < uint.nat j) :
+    (hg : gnAtB g γf) (hj : u < uint.nat j) (D : Data) :
     takeRowB (GF := GF) g γf WLb none ∗ floorCeilB γf γc u ⊢ |==>
-      (takeRowB g γf WLb (some j) ∗ floorCeilB γf γc u ∗ □ rmTB γf WLb j) := by
+      (takeRowB g γf WLb (some j) ∗ floorCeilB γf γc u ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ rmTB γf WLb j) := by
   unfold takeRowB
   iintro ⟨⟨%T, Ha, #Hrow⟩, Hfr⟩
   cases hl : T.lookup j with
@@ -50,17 +50,17 @@ private theorem markTaken [hG : HeapGS .hasLC GF] (g : DataGB) (γf γc : GName)
     iexfalso
     iapply floorExcludesTake γf γc WLb u j hj $$ [$Hfr $Hrm]
   | none =>
-    imod ghost_map_insert_persist j () hl $$ Ha with ⟨Ha, #Hj⟩
+    imod ghost_map_insert_persist j D hl $$ Ha with ⟨Ha, #Hj⟩
     imodintro
-    iframe Hfr
+    iframe Hfr Hj
     isplitl [Ha]
-    · iexists T.insert j ()
+    · iexists T.insert j D
       iframe Ha
       iintro !> %k %hk
       by_cases he : k = j
       · subst he; ileft; ipureintro; rfl
       have hk' : T !! k ≠ none := by
-        have h : (T.insert j ()).lookup k = T.lookup k := GMap.lookup_insert_ne T () (Ne.symm he)
+        have h : (T.insert j D).lookup k = T.lookup k := GMap.lookup_insert_ne T D (Ne.symm he)
         show T.lookup k ≠ none
         rw [← h]; exact hk
       icases Hrow $$ %k %hk' with (%h | Hrm)
@@ -70,7 +70,7 @@ private theorem markTaken [hG : HeapGS .hasLC GF] (g : DataGB) (γf γc : GName)
       iunfold rmTB; iright
       iexists g
       isplitr; · ipureintro; exact hg
-      iunfold takenB; iexact Hj
+      iunfold takenB; iexists D; iexact Hj
 
 private theorem handlesMask : (↑dataHNB : CoPset) ⊆ (⊤ : CoPset) \ ↑dataBN := by
   intro q hq
@@ -106,7 +106,7 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     ⊢ £ 1 -∗ £ 1 -∗ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u r) -∗ snapSaved c.γsd j -∗
       |NC={⊤}=> ∃ (D : Data) (js isrc : Ino),
-        ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗ imgPinB g j D ∗ □ img L j D ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗
         storage.snapHeldQ (snap.snapDBPath (config.snapDirOf c.dd) j) (1 : Qp).half js
           (fun i' => iprop(⌜i' = isrc⌝)) iprop(True) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -139,16 +139,16 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   · iframe HrS Hps
   imod snapDir_takeQ_mask _ dirMask (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) j
       iprop(takeRowB g γf WLb none ∗ floorCeilB γf γc u) iprop(True)
-      (fun _ => iprop(takeRowB g γf WLb (some j) ∗ floorCeilB γf γc u))
-      $$ Hlc2 [] Hsv [Htr Hfr] [] [] Hnc with ⟨Hnc, %Dj, ⟨Htr, Hfr⟩, Hheld, #Himg⟩
+      (fun D => iprop(takeRowB g γf WLb (some j) ∗ floorCeilB γf γc u ∗ ghostMapElem g.γT j DFrac.discard D))
+      $$ Hlc2 [] Hsv [Htr Hfr] [] [] Hnc with ⟨Hnc, %Dj, ⟨Htr, Hfr, #Hlit⟩, Hheld, #Himg⟩
   · iunfold snapDirInvB; iexists γk, γl, γh; iunfold dirHB at Hdir; iexact Hdir
   · iframe Htr Hfr
   · iintro ⟨Htr, Hfr⟩ Hrm
     icases takeRowB_none_live g γf WLb j hg $$ Htr Hrm with ⟨-, Hrm⟩
     iapply floorExcludesTake γf γc WLb u j hj $$ [$Hfr $Hrm]
   · iintro %D H -
-    imod markTaken g γf γc WLb u j hg hj $$ H with ⟨Htr, Hfr, #Hrm⟩
-    imodintro; iframe Htr Hfr Hrm
+    imod markTaken g γf γc WLb u j hg hj D $$ H with ⟨Htr, Hfr, #Hlit, #Hrm⟩
+    imodintro; iframe Htr Hfr Hlit Hrm
   imod Robust.dataReg_add g.γI (imgHB img L) (j, Dj) $$ [HrI] with ⟨HrI, #Hpin⟩
   · iframe HrI; iunfold imgHB; iexact Himg
   imod HcloseH $$ [HrI HrO HrK HrS] with -
@@ -169,7 +169,7 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   ihave Hl : lendBB c L g R (some j) $$ [Hnm Hfile]
   · simp only [lendBB]
     iexists Dj, js', isrc, h
-    iframe Hp Hnm Hnc0 Hfile Hip
+    iframe Hp Hnm Hnc0 Hfile Hip Hlit
     ipureintro; exact hhb
   imod ghostVar_update_halves (BornPh.running (some j) none u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imod Hclose $$ [Hv' Hd Hl1 Hl2 Hpv Hrow Hn Hpf Htr Hcd Htd Hcm Hmr Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot] with -
@@ -191,7 +191,7 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   imodintro
   iframe Hnc
   iexists Dj, js', isrc
-  iframe Hv Hip Himg Hcode
+  iframe Hv Hip Hlit Himg Hcode
 
 /-- I-F. The existing backend path pins the actual directory. Return the
 call permission and file claim intact for OpenSnapshotBackend. -/
@@ -268,7 +268,7 @@ def bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName) (γB : BNames),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗
-    runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
+    runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
     ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J)
 
@@ -289,14 +289,14 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
   have hj := Nat.lt_of_le_of_lt hx.2.2 haj
   imod bornTake_directory c img eqD L γd γf (WLb L γf) g γB J $$ [$Hs $Hpath] with ⟨Hpath, Hdir⟩
   imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj $$ Hlc Hlc2 Hs Hv Hsv Hnc
-    with ⟨Hnc, %D, %js, %isrc, Hv, #Hip, #Himg, Hsrc⟩
+    with ⟨Hnc, %D, %js, %isrc, Hv, #Hip, #Hlit, #Himg, Hsrc⟩
   imodintro
   iframe Hnc Hpath
   iexists D, js, isrc
   iframe Himg Hsrc
   iunfold bornTaken
   iexists g, u, r, γB
-  iframe Hs Hv Hrun Hip Himg Hsv Hdir
+  iframe Hs Hv Hrun Hip Hlit Himg Hsv Hdir
   ipureintro; exact ⟨hx.1, hx.2.1, hj⟩
 
 end take
