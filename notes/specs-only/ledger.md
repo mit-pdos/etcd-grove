@@ -50785,3 +50785,23 @@ the trivial ones take `openPreR_of_openPre`.
 - This strengthens the untrusted intermediate postcondition and supplies more to
   the backend proof. It requires no particular value of p, no new ghost allocation,
   and no change to the trusted models or the final statement.
+
+## I-F, I-B. The open's view: `DataGB.γpv` holds `(d.prov, d.db)` (Data/K1 lead 40, 2026-12-13)
+
+- **Spec.** `dataRepB`, `CodeDB` (`m1/DataBorn.lean`), `isDataStoreUB` (`m1/DataBornFreshUI.lean`), `dataOpenB_pin`'s
+  allocation (`m1/DataBornOpen.lean`), `Remove`'s update (`m1/DataBornRemove.lean`), W06's `M`/`S`
+  (`m1/RestartSnapshotLinked.lean`).
+- **Defect.** The born open's commit (`rest → ropen`, at `newFileM`'s update) is an update at a data `D` the caller names
+  before the call: `bootstrapBackend.spec`'s first-start `D0` and `specRestartAtM`'s `D` are spec parameters, and the
+  update's `openFileC h "db" D` must meet the store's `dbRowP` file `fileHoldsMDurCI i D'` at the commit (`D = D'`).
+  Code holds no knowledge of `d.db`: both halves of `dataAbsU γd` are in shared invariants, the same gap decision (A')
+  closed for `d.prov`. A peek cannot help (nothing pins `d.db` between the peek and the commit).
+- **Change (decided, untrusted).** Extend (A')'s view rather than add a second one: `γpv`'s value is the pair
+  `(d.prov, d.db)` (`dataRepB`'s half `ghostVar g.γpv ½ (d.prov, d.db)`, code's `∃ p : Option Nat × Option Data`). The
+  open reads both `r` and `D` from code's half; agreement gives `(r, some D) = (d.prov, d.db)`. `Remove` sets both
+  halves to `d.removed`'s `(none, none)`. The open's commit (`d ↦ openStep d`) sets them to `(p, some D)`. I-F/I-B: one
+  fact in one place (the representation), every sub-state.
+- **Not refutable.** Allocated at the actual `(d.prov, d.db)`; the only steps that change `d.db` or `d.prov` while the
+  representation's half is held (`Remove`, the open) hold code's half and update both. The running arm's install
+  (`ren`) changes both too; it is not yet ported to the born store and must update `γpv` from a code half when it is.
+- **Polarity.** Untrusted defs; no `DataGB` field added (the value type changes), no axiom or trusted model.
