@@ -1100,7 +1100,7 @@ theorem ci_hook_backend_runC (hSave : consistentIndex.UnsafeSave.spec (GF := GF)
     ihave #Hwr := hookTM_rtWriter hPut hID hName hSafe γ P W Pk b t st γi γt γr hP Hpre (Pb := Pb) $$
       [$Hpkg $Hsch $Hact $Ht]
     iframe Hw Hwr
-  iintro %tm %rtm #HP HTM
+  iintro %tm %rtm #HP #HrsP HTM
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
   have hrb : rbData P st'.S = rbData P st.S := Hm'.2.2.2.1.2.2.2.1
@@ -1439,7 +1439,7 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   isplitr
   · ipureintro; exact Hmono
   isplitr; · iintro !> %_; iframe Hw Hwr
-  iintro %tm %rtm #HP HTM
+  iintro %tm %rtm #HP #HrsP HTM
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
   imod (hook_pairP (Rw := Rw) cl γA mm k tm rtm Hge Hmono Lk) $$ Hinv Hrg Hmt HP with ⟨Hmt, #HP', %Hb⟩

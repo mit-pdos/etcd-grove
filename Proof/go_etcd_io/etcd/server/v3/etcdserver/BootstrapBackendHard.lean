@@ -459,7 +459,7 @@ private theorem hard_save_run
     isplitr; · ipureintro; intro h; exact absurd rfl h
     -- (r16, 471405c3075) the writers come with the linearization point, at a nonzero index
     isplitr; · iintro !> -; iframe Hw Hrw
-    iintro %tv %rtv - HTM
+    iintro %tv %rtv - - HTM
     iunfold hookTM at HTM
     icases HTM with ⟨%st1, %ui, %ut, %ur, Hl1, Hhk1, -, -, -, %Hmf⟩
     obtain ⟨hma, hrt1, hcl1, hrun1, hz1⟩ := Hmf
@@ -494,7 +494,7 @@ private theorem hard_save_run
     isplitr; · ipureintro; intro _; exact Int.le_refl _
     -- (r16, 471405c3075) the writers come with the linearization point, at a nonzero index
     isplitr; · iintro !> -; iframe Hw Hrw
-    iintro %tv %rtv (%h0 | %hp) HTM
+    iintro %tv %rtv (%h0 | %hp) - HTM
     · iunfold hookTM at HTM
       icases HTM with ⟨%st1, %ui, %ut, %ur, Hl1, Hhk1, -, -, -, %Hmf⟩
       obtain ⟨hma, hrt1, hcl1, hrun1, hz1⟩ := Hmf
