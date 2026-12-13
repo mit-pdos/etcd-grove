@@ -49019,6 +49019,28 @@ Untrusted; nothing in theorem A's closure.
   (`codeR_lendR` is already generic), the core at `sdK := Sd` with the row at `Sd` as a hypothesis, discharged at X04
   by `X04.freshRecv` (`recv_row`) after the walk (it needs the opened store's directory row).
 Decision: wait for lead 26's push (task 3) and for P1.c′ steps 1-2 (task 2).)
+
+(Addendum 9, 2026-12-13, T1 lead 17. **G1's design, before the edit: the torn blank arm, crash-safe.** Untrusted
+(defs/proof tier, `m1/WalU*`, `skel/RealWalkLinked`); nothing in theorem A's closure.
+- **Representation.** `WalU.walRestRep`: `.none` is `Robust.walNoneT` (the unnamed WAL a dirty `Discard`'s window
+  leaves, `walUnn_crash_none`); `.made md [] m` gains `walFilesZ` beside the clean arm (`⌜m = 0⌝ ∗ (clean ∨ torn)`, the
+  arm `WalP1Gate.walRestRepP1` added). `walRunRep`: `.none`'s third disjunct, unnamed, `walNoWriteD`, at `x = none`;
+  `.made md [] _`'s unhanded part `⌜c = none⌝ ∗ (clean ∨ torn)`, the torn arm `walFilesZ` (or `walFilesKN` once `Exist`
+  raised the view). The views (`walRunRep_view`, `viewQ`) state `walNoWriteD`, and the clean token only on clean arms.
+- **Discard on torn content needs no window phase in WalU** (unlike `Robust.walDiscAU1D`, whose store moves the abstract
+  state at `AU₂`): WalU commits `w ↦ none` at `AU₁`'s rename, as on clean content, into `.none`'s unnamed disjunct.
+- **`FW.walHardU` is crash-safe, not lead 14's `tornFh1`.** `bootFirstG.haveBackend_torn0`/`haveDirW_torn`/
+  `haveTorn_torn` take the torn files `walFilesTorn` exclusively; the store's crash rebuilds the next generation's
+  `walRestRep` from its invariant (`walRunRep_crash`), so files handed to the code would make the crash unprovable.
+  `walHardU γw` is `walSeenU`'s store (files in the invariant) with the pin's witness `walTornI ∨ walDecStopI` at the
+  pinned incarnation (as `Robust.walWh`, `BtFWalOps.lean:124`); `walHardBU γw bkl` adds `bootstrapBackend`'s record
+  (`Robust.walTornBk`). `dirWHard` is proved over the store's update (`Robust.walDirWritableAU`, as `walHaveDirW`);
+  `openHard`'s torn arm over the store's lent rows (`wp_tornLentG`, as `walHaveTornW`).
+- **Open laws (stated, producers named):** `backendHard` (`bootstrapBackend(cfg, true)` at `walHardU` and
+  `isDataStoreUS`) is the data side's (Data/K1; robust's twin `btfTornOpen.law`), a field `bh` of `BornOpsOpen`.
+  `openHard` at a hard stop (`walDecStopI`) has no lent lemma (`wp_tornLentG` takes `walTornI`; the non-lent
+  `haveTorn_hard` takes the files): T1's, open until a lent `wp_hardLentG` exists.
+Decision: as above (T1).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
