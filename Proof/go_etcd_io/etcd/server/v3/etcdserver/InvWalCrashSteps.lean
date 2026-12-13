@@ -1284,7 +1284,14 @@ theorem walDanglingValid_restartHist (cl : Cluster) (sl : Option GName) (Hs : Wa
   iapply H
   ipureintro
   rw [walLastHS_restartHist] at hm
-  exact ⟨walRestartHist_snap_mem hm.1, hm.2⟩
+  refine ⟨?_, hm.2⟩
+  have hmem := hm.1
+  unfold walRestartHist at hmem
+  split at hmem
+  · rcases walLive_snap_append_cases hmem with h | h
+    · exact h
+    · simp at h
+  · exact hmem
 
 /-- (P5, 2026-11-25) **What the restarted server takes from `wal.restartOk`** (`wal.restartOk_start`'s
 crash-aware form): the open WAL `h` at `w`, the restart's handover of its records (`rnRestartWal`, for

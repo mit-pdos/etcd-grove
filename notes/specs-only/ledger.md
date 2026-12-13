@@ -48476,3 +48476,33 @@ b7033c1f142, use bootContractRC itself and provide the added directory guarantee
 Hvs, retaining the WAL commit bound. Instantiate the walk at the same member, floor and snapshot certificate as
 the restart seam. This strengthens the proved success post. No new assumption for the directory, no changes to
 an operation spec, trusted text, model or theorem A.
+## 2026-12-13 — #92 7666255732, I-W and I-R, one-way restart handoff (zeldovich-codex-1)
+
+- Prove the transition from storePreR to storeDurR using the existing store invariant, the two pending halves and the actual bound history. The code history is only a prefix. Compare abstract reads and return the store's history share and file-history lower bound at the actual history. Do not assume raw histories equal, or extend the sync mark through a non-writing suffix.
+- Consume the allocation receipt once under the store mask. Give the real boot counter and raft state to the allocator and restore the store with its durability receipt. New proof lemmas only in real/HandoffOwner. The separate proposal on walDanglingValid is held for the coordinator.
+
+## 2026-12-13 — #92 7666255732 gap 2, I-W, validity after a WAL drop (zeldovich-codex-1)
+
+- Approved by zeldovich-proving-3 at #92 7666338607 after preflight 7666312483. Restrict walDanglingValid to snapshot operations in walLive Hs, the history used by reads. The old quantifier included records permanently hidden by a drop. A later append can only remove prefix snapshots or add records from its own suffix. No change to the trusted meanings of drop, read or history.
+- walNoDangling then suffices at a restart. Prove preservation at append and restart, including the crash and stop images. Serve_dist.wp_proof reaches the definition from the precondition only. The precondition weakens, a nominal increase in its claim. The final specification does not reach this definition. Record the fingerprint after verification. No baseline update.
+## 2026-12-13 — Member/Start lead 23b: the restart allocation at a synced mark with a non-writing tail (`rnRestartAllocKT.law`; branch `member-seam/2026-12-13`) — RECORD (no approvals needed for untrusted changes, the user, 2026-12-12)
+
+- **Spec.** `rnRestartAllocKS.law` (`InvWalCrash.lean`, member-start lead 20), the owner-held restart's durability
+  allocation, whose only intended user is `codeR_restart.lawSeam` (W61). SpecPlan: none (ghost law).
+- **Defect.** Its input `rnRestartWal … σ 0` puts the synced lower bound at the length of the history whose client half
+  it takes. At the seam, that history is the WAL store's `H` (`storePreR`'s `walHistShK γs ½ H`), but the code knows
+  its sync only at its own lower bound `H'` (`seamPending`). Owner agreement gives `walReadsOf H' = walReadsOf H`, hence
+  `walNz H' = walNz H` and `H = H' ++ T` with every operation of `T` non-writing. That `T = []` cannot be derived
+  (`storeR_sync`: "a later non-writing suffix cannot be distinguished by abstract agreement").
+- **Evidence.** #92 7666216580 (lead 23b), and codex-1's answer 7666241552: "proceed with option 1 … keep the actual
+  synced n with the nonwriting suffix … No seam change."
+- **Change (decided, untrusted; I-W).** There is a new defs module `InvWalCrashTail.lean`.
+  - `rnRestartAllocKT.law` is `rnRestartAllocKS.law` with `rnRestartWal`'s rows spelled out at a synced mark
+    `n ≤ |Hs|` with `walNz (Hs.drop n) = []`.
+  - `rnRestartAllocKT_law_holds` allocates `rnDurBodyK` at mark `n`.
+  - The supporting lemmas transport the rows from `|Hs|` to `n`: `histOk_restart_tail`, `walHistCertsK_tail` (base at
+    `k = n`, so the tail certifies nothing), `walRead/walLastHS/walNz/walCommitLe _take_nil` (from `walRead_walNz`,
+    `walLastHS_walNz`, `walLive_append_noDrop`).
+  - `rnRestartAllocKS.law` is left in place; lawSeam will use the new law.
+- **Scope.** Defs only. Nothing in theorem A's closure reaches it. No axiom, no trusted model, and no change to the
+  final statement.
