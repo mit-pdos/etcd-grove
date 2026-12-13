@@ -254,7 +254,13 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
     (hWLb : ∀ j, WLb j ⊢ rnCommitLb νk.γc j)
     (hRest : letI := srvStor (GF := GF) γn;
       ⊢ WS -∗ CW -∗ crashed ={⊤}=∗ CD ∗ ∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
+        ⌜n = 0 → snapLone Hs⌝ -∗
+        -- (I-W; WI-2 (c), ruling 1 of #92 7673056834) the history facts raft's owner has at the crash
+        -- (`rnDurK_crashW.law`'s): the certificates from the base, and the frozen commit bound with its facts
+        walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
+        (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+          ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
         ={(⊤ \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
           ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
               walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
@@ -281,11 +287,11 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
       walHistKN_sub_top_rnDurKN) $$
       Hinv Hcl Hlc Hcr Htk Hct [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, -, -, #Hl⟩ | Htk2)
-  · iintro %Hs %n %hz #Hf #Hfz - Hr Hsy
+  · iintro %Hs %n %hz #Hf #Hhc #Hfz - Hr Hsy
     iunfold walSlotFacts at Hf
     ihave #Hrc : walReadsCommitted γn.cl νk.sd 0 Hs $$ []
     · rw [← hrk]; iapply Hf $$ %γw %md Hh
-    imod Hcb $$ %Hs %n %hz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
+    imod Hcb $$ %Hs %n %hz Hhc Hfz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
     imodintro
     iframe Hr
     iexists j

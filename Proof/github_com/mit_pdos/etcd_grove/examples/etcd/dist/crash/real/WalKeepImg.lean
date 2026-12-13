@@ -57,7 +57,8 @@ def walLentImgK (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (h : WalH GF) (m : Nat
 
 /-- **`walKeep_crashK`'s `hRest` at the lent residue** (see the module's docstring). -/
 theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
-    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (γn : SrvRaft) (h : WalH GF) (m : Nat) :
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
+    (h : WalH GF) (m : Nat) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI := srvStor (GF := GF) γn;
     ⊢ (crashed (hC := (atCtx L).goose_crashGS) -∗ |={⊤}=> walLentImgK L ℓ h m) -∗
@@ -65,7 +66,9 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
         Fs.osInv (L := atCtx L')) -∗
       crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V') ∗ ∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
+        ⌜n = 0 → snapLone Hs⌝ -∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
+        (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+          ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
         ={(⊤ \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
           ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
               walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
@@ -81,10 +84,10 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
   imodintro
   isplitl [Hin]
   · iexists h.R; iexact Hin
-  iintro %Hs %n %_ HH #Hn
+  iintro %Hs %n %_ - - HH #Hn
   iunfold walLentAt at Hl
   icases Hl with ⟨⟨%p, %Hp, #Hm, #Hlb, %hpm⟩, %hl⟩
-  obtain ⟨-, id, cid, hid⟩ := hl
+  obtain ⟨-, id', cid, hid⟩ := hl
   icases walHistH_lb_agree h Hs Hp true $$ [HH Hlb] with ⟨HH, %hpre⟩
   · iframe HH Hlb
   ihave #Hk2 : (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W;
@@ -92,7 +95,7 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
   · rcases Nat.le_total n p with hnm | hmn
     · rw [Nat.max_eq_right hnm]; iexact Hm
     · rw [Nat.max_eq_left hmn]; iexact Hn
-  icases walHistH_crashK h W' Hs (max n p) id cid hid $$ [Hcw HH Hk2] with ⟨HH, %j, %hj, Hf⟩
+  icases walHistH_crashK h W' Hs (max n p) id' cid hid $$ [Hcw HH Hk2] with ⟨HH, %j, %hj, Hf⟩
   · iframe Hcw HH Hk2
   imodintro
   iframe HH
@@ -121,7 +124,7 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
   · rw [he]
     iapply HK
     simp only [WalU.walRestRep]
-    iexists 0, σ, id, cid, Hs.take j
+    iexists 0, σ, id', cid, Hs.take j
     iframe HF
     ipureintro
     exact ⟨hid, by rw [List.take_take, Nat.min_self], hr⟩
@@ -146,7 +149,7 @@ theorem walKeep_crashK_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γn
   refine walKeep_crashK γn id νk h (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜∃ H m, w = WalAbs.made h.md H m⌝)) (raftProtoX γn.cl id) _ _ _
-    WLb hWLb (walU_lentImg_rest L L' ℓ Q hQ V' γn h m) ?_
+    WLb hWLb (walU_lentImg_rest L L' ℓ Q hQ V' γn id νk h m) ?_
   intro S σ l Hc
   iintro HS Hv %hf #Hsc #Hl
   iapply (raftProtoX_of_crashW γn.cl id S σ l Hc h.md hf) $$ HS Hv Hsc Hl

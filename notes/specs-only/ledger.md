@@ -49809,6 +49809,45 @@ the deposit's crash tokens, before the edit.** Untrusted (defs tier), no spec of
 - **Consequence**: `walStartLent0.law` takes `crashed` as a premise too and gives the tokens and the residue together
   (the gate's `walP1Crash_real` has `crashed` in hand: its spec's last premise).
 Decision: as above (WAL lead 2).)
+(Addendum 14, 2026-12-13, WAL lead 3 (zeldovich-proving-3's WI-2 (a) item 2, `z4-t1-g2/2026-12-13`). **The gate's other
+laws over WalU: no field to realize; their producers are W02's own calls.** A finding and a decision; no spec edited.
+Untrusted (defs tier), no final statement.
+- **Rule 1 check (producer and caller, by their types).** `P1Iface`'s `alloc`, `create`, `lend` are ghost updates. On
+  the real store:
+  * `alloc`: produced (`WalP1Alloc.walP1_alloc_member`, Addendum 12) and, in W02, already done by `FacadeAlloc`
+    (`WalU.walU_alloc`).
+  * `create`: **no ghost realization exists.** The code's half moves to `made md [] 0` only inside `wal.Create`'s
+    commit (`walU_createU`/`walU_createEnd`, the files written), so `Unborn ={E}=∗ Created ∗ walAbsU ½ (made md [] 0)` is
+    unprovable at `unbornR`. Its producer is a WP, `walU_create_specL` (C5), applied at the member in
+    `skel/RealRowsLinked.lean`, on W02's walk (`BootFreshWalk.walCreate_member`).
+  * `lend`: the gate's field is the lend and half of the handover merged, as `WalP1Fresh.walP1_fresh`/`walP1_deposit` do
+    (`rnFreshAllocK_holds` takes both of `γw`'s halves and fills the slot: `walHandedK`, `νk.ab = walAbsPartK`).
+    WalU's lend, `walU_histLend` (consumed in W02 by `FacadeLend`, `facadeI_codeRLend_at`), keeps the store's half in
+    `storeLent` and gives `walLentR`. `rnFreshLendK`'s durability has no slot (`Qa := True`). So the lend field has no
+    WalU producer. Its outputs `walHandedK νk γw md`, `rnCommitLb νk.γc 0` and `allocatedR γw` come from the handover:
+    `ImgR.walHandover.spec`, W02's open `hWh`, which takes the code's half and `PreW`.
+  * More generally, the whole gate (`⊢ Boot -∗ … ={E}=∗ |={⊤}=> walRestW` at a written cut) is a ghost entailment,
+    whereas the real path writes the files with code. So no instance of `P1Iface` at the real resources exists. The gate
+    is the names-flow check it was built as (Addendum 4), not a producer for W02.
+- **Decision.**
+  * No WalU realization of `create`/`lend` and no gate restatement (that would be "moved", Rule 5).
+  * What W02 still needs on the WAL side is `hWh` alone: the handover's slot fill and `ImgR.walCrash`. Owners: step 6
+    (the WAL handover over WalU, being settled with codex-1) and WAL lead 1 (the crash).
+  * The gate's own content that W02 consumes is its crash endpoint: `walP1_cutRest`, `walP1Fact_cut`, and `P1Iface.floor`
+    over `hist`. These stay for `ImgR.walCrash`'s `RestW`/`savedBootR`.
+  * `hist` stays a named interface. Producer: codex-1, `walBootFirst_snoc`'s premise at the fresh kit's appends while
+    `walNz Hs = []`, carried in the durability invariant's history row. Its consumer: WAL lead 1's `hRest` carry,
+    which must bring `walBootFirst cl.bootLen` (or the per-cut pair) to `walKeep_crashK`'s callback (T1 lead 22's
+    finding: that callback is the first call that loses it).
+Decision: as above (WAL lead 3).)
+(Addendum 14, correction, 2026-12-13, WAL lead 3, after the coordinator's ruling "option (C)" (#92 7673678434). **The
+`lend` bullet of Addendum 14 is superseded.** Under (C) the fresh lend allocates handed: `rnFreshLendK`'s give takes
+`γw md` and both `walAbsU` halves (the store's from `storeLent`, the code's moved out of `Hho`); `newRaftNode` allocates
+with `rnFreshAllocK_holds` (`walHandedK νk γw md`, `rk = 0`, `νk.ab = walAbsPartK γw md`). So `P1Iface.lend`'s shape
+(the code's half in, `walHandedK`/`rnCommitLb νk.γc 0` out) is the target of WAL lead 6's work on
+`wal-handover/2026-12-13`, not the handover's. `P1Iface.lend` is unchanged and must agree with lead 6's handed lend. If
+lead 6's give changes that shape (e.g. `allocatedR`, which `walP1_deposit` gets from `w33SlotsU`, now in `storeLent`),
+the field follows it, coordinated on #92. The `create` bullet stands: it is a WP, `walU_create_specL`.)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
@@ -51361,3 +51400,92 @@ the trivial ones take `openPreR_of_openPre`.
   `preW`), and proves `walKeep_crashK_img0`'s spec at that νk, through `walU_freshKeepCrash` at the new arm B.
 - **Not in this entry:** the member's `SD`/`WLb`/`ProtoX` against `SDK νk.sd`/`rnCommitLb νk.γc`/`raftProtoX`, and
   `savedBootR` (WAL lead 8's `freshWalCrash_imgBF`, `walKeep_crashKBF.law`); `hWh` stays open until then.
+## I-W, I-S. `X04.restartTornScan.law`: its `SDK` disjunct is at an untied floor name, and no fact ties a torn scan's pair to a certificate (T1 lead 23, 2026-12-13)
+- **Spec:** `X04.restartTornScan.law` (`m1/BornRestartWalFwLinked.lean`, T3-open lead 6), the premise of `restart_wal_vse`
+  (`walR.ValidSnapshotEntries.spec` at `seamWI`). Untrusted; nothing outside that module uses it.
+- **Defect 1 (the statement):** the law is `∀ γf`, with no premise naming the store's floor (`sdAtR γw _ γf`, or the
+  store's invariant at `srvSnapSd γsd γf`). Its `SDK (srvSnapSd γsd γf) s.1` disjunct needs, for `s.1 ≠ 0`, `snapRecF γf
+  s.1` or `monoNatLbOwn γf s.1` (`BackendKeep.lean:93`), which no resource gives at a name nobody allocated. So the law
+  says no more than its bound form: every positive pair a torn scan selects is at most the opened backend's stored index
+  (`⌜s.1 ≤ γA.m0.1⌝`). That form is far stronger than the server's `wal.ValidSnapshotEntries.tornLaw`
+  (`snapSaved γd s.1 ∨ s.1 ≤ γA.m0.1`): it excludes a received snapshot record the torn tail exposes above the backend.
+  It may still hold of Go (raft's `restore` refuses a snapshot at or below the commit, `raft.go:1877`; `SaveSnapshot`
+  syncs; the raft loop's `Save` after `SaveSnap` is followed by `Sync` before `notifyc`, `etcdserver/raft.go:257-284`),
+  but only by a write-order argument over several generations (the retracted W-SYNC family, ledger "Retraction (the
+  general write-order form)"), not by certificates.
+- **Defect 2 (no producer):** `tornScanR` (`real/WalKeepRVse.lean:145`) gives `s` as a snapshot record of the pre-crash
+  history `H0` (`walPreH a.dir H0`), with the durable history `d.H` and the torn suffix `os`, and nothing else about
+  `H0`: no certificate of its records, no commit monotonicity. The restart store (`storeInvR`, `storeR_allocW33`) holds
+  certificates only of `WOk`'s `A` (the reads' bases), and `walRestW` (`m1/WalU.lean:288`) carries nothing of `H0`.
+  The running owner has what is needed for the last generation's records (`walHistCertsK`: every snapshot record past
+  the base `k` has `□ sd j`, `sd = srvSnapSd γsd γf_old`; the dangling ones of the base have `snapSaved`), but
+  `rnDurK_crash.law`'s callback passes only `walHistH h Hs true`, so the crash forgets it.
+- **Proposed change (not made; needs the owners' agreement, and E's for the fingerprints):**
+  - (a) Restate the law at the member's snapshot directory, as the server's `tornLaw`: `tornScanR γw l s ∗ bootMetaAt γA γB P
+    blk be ⊢ snapSaved γsd s.1 ∨ ⌜uint.nat s.1 ≤ uint.nat γA.m0.1⌝` (`γsd := (memberDataNU c d bl i).γsd`, no `γf`). Its
+    consumer turns `snapSaved` into `R.SD` at the walk's `γf` by the data store's receipt rule (`seamRecv`'s form, `£ 1`
+    and an `NC` update), or Ops' `walR.ValidSnapshotEntries.spec` torn arm takes `snapSaved γd s.1 ∨ ⌜s.1 ≤ m⌝`, as
+    `tornLaw`'s does (ledger V1 put `R.SD` there).
+  - (b) Producer, three parts. (P-W, the WAL/raft owner) `rnDurK_crash.law`'s callback also receives the pre-crash
+    history's certificates (`walHistCertsK`'s `walHistCerts (Hs.drop k)` and `walDanglingValid`), and the m1 crash path
+    records them, keyed by `γw`, at the restart store (beside `tornAtR`), where `tornScanR` exposes them; this changes
+    `InvWalCrash`'s laws, so the five fingerprints over `walAreaOk`'s invariant may move (to list with `etc/tcb-report.py
+    --check` first). (P-V, pure) a torn scan's newest pair that is not the durable newest is a record past the durable
+    history or a live dangling record of it; this needs commit monotonicity of `H0`'s later records, which `tornScanR`
+    does not carry, and the VSE torn post's `∃ p` (a later `Save`'s state as `normOp p`, `p` free) is too weak for it.
+    (P-B, the backend owner, agy-1) a lower bound of the crashed generation's floor `γf_old` is at most the restart's
+    opened backend's stored index (`srvKB`'s `f ≤ metaIdxOf Dl` at the crash, `bootMetaAt`'s `γA.m0` the same data).
+- **Polarity:** the law is a premise (negative position) of `restart_wal_vse` only; nothing reaches theorem A's closure yet.
+- **Status:** recorded only; no Lean changed. Decision pending (#92, via zeldovich-4).
+
+## 2026-12-13 — `rnDurK_crashW.law`'s and `walKeep_crashK`'s crash callbacks carry raft's owner's history facts (WI-2 (c), WAL lead 1)
+
+- **Spec:** `rnDurK_crashW.law` (`InvWalCrash.lean`), `walKeep_crashK`'s `hRest` (`robust/WalKeepK.lean`), and its producers
+  `walU_lentImg_rest` (`real/WalKeepImg.lean`) and `walKeep_crashK_born` (`robust/WalKeepBorn.lean`).
+- **Defect:** the callback raft's crash law hands the WAL's crash drops the certificates the body holds (`walHistCertsK …
+  Hs n`, `#Hhc` in `rnDurK_crashW_law_holds`), and `walKeep_crashK`'s `hRest` also drops the frozen commit bound with its
+  facts (`#Hfz`). The next generation's record of its pre-crash history (`walPreH`, which a torn scan names) needs both
+  (T1 lead 23's items 1-2, #92 7673026474), and so does the fresh WAL gate's first-write floor (T1 lead 22, 7673041254).
+- **Change (ruling 1 of #92 7673056834, one carry for both):** `rnDurK_crashW.law`'s callback takes `walHistCertsK γn.cl
+  (γn.snapLoc id) νk.sd Hs n` after `walSlotFacts`; `walKeep_crashK`'s `hRest` callback takes the same, then `∃ c,
+  rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧ ∀ k, …⌝` (the bundle `rnDurK_crashW.law`
+  passes), before `walHistH`. Producers ignore them until the record lands. `walBootFirst` joins the bundle once it is in
+  `rnDurInvK`.
+- **Polarity:** both are premises a law's prover supplies (the callback's inputs grow: a weaker obligation on the callback,
+  a stronger one on the law's proof, which already holds both). Untrusted: laws and a theorem's hypothesis, no axiom, no
+  invariant definition.
+- **Evidence:** the scratch module (rule 1) compiling (i) this carry, (ii) the post-handoff crash keeping the
+  cross-generation record from it, and (iii) the torn arm's consumer: `/shared/tmp/zeldovich-proving-3/wal/WI2c.lean`.
+
+## 2026-12-13 — the fresh WAL's crash law reaches `member`'s `RestW` (`savedBootR`) through a named `walBootFirst` carry (WAL lead 8)
+
+- **Spec:** new `walKeep_crashKBF.law` (`m1/WalCrashBF.lean`); `walU_lentImg_rest0` (`m1/WalULentImg0.lean`) follows WAL
+  lead 1's carry (its callback takes `walHistCertsK` and the frozen bound, and it takes `id νk`).
+- **Defect:** `walKeep_crashK_img0`'s next-generation state carries only `walP1Cut walSnapHistR` (T1 lead 22), from which
+  `member`'s `RestW` conjunct `savedBootR c.γ.cl id w` is not provable: nothing in the crash callback's bundle ties a
+  written cut's commit to `bootLen` (lead 22's `hfloor`). The bundle lacks the history's `walBootFirst` (the first
+  write is the boot `Save`), which `rnDurInvK` does not carry yet.
+- **Change (coordinator's ruling #92 7673737421; codex-1's shape #92 7673772814):** `walKeep_crashKBF.law` is
+  `walKeep_crashK`'s statement with `⌜walBootFirst γn.cl.bootLen Hs⌝` beside `walHistCertsK` in `hRest`'s bundle, at
+  `hG := ⟨G, atCtx L⟩`. **Moved**, producer codex-1: once `rnDurInvK`'s history row carries `walBootFirst`,
+  `rnDurK_crashW.law`'s callback and `walKeep_crashK`'s `hRest` take it and `walKeep_crashK` proves the law. Over it,
+  `walU_lentImg_restBF` gives `walRestW ∗ ⌜savedBootR γn.cl id w⌝` at every kept cut (`walP1_cutRest_cb`: a blank cut has
+  no contents, a written one has the floor), and `walKeep_crashK_imgBF` the keep's crash law with it. The gate's
+  `P1Iface` is untouched (ruling: not instantiated); lead 22's `WalP1GateReal` (the gate-form `walP1Crash.spec`) is not
+  merged.
+- **Polarity:** a hypothesis (negative position) of `walKeep_crashK_imgBF` and of the rule-1 scratch only; nothing in
+  theorem A's or `etcd_robust.spec`'s closure imports `WalCrashBF`. Untrusted.
+- **Refutability:** the law claims `walBootFirst bootLen` of every kit history at `γn`, including a restarted kit's. It
+  holds only if the restart's history keeps the first-write evidence (a restarted generation's history begins with the
+  crashed cut, `walBootFirst_take`, and a blank cut's restart must again first write the boot `Save`). That carry (through
+  `RestW`, `walRestartHist`/the drop record, into the reallocation) is the open half of codex-1's producer.
+- **Evidence:** `scratch/l8/ConvFreshCrashBF.lean` (rule 1): `ImgR.walCrash` at `member c d bl i (pinInputs a)` from
+  `walKeep_crashK_imgBF`, no `hfloor`.
+- **Amendment (same day, codex-1 #92 7673838145, which supersedes 7673772814):** the bundle's conjunct is the pure
+  `⌜walBootOrAnchor γn.cl.bootLen Hs n⌝` (`walBootFirst b Hs ∨ CommitBndK Hs n b`, at the callback's synced mark `n`),
+  not the whole-history `walBootFirst`. A fresh kit gives the first write; a restarted kit gives its saved commit floor
+  (`walBootOrAnchor_restart`/`_tail`, witnesses at `hRestartAlloc` and `rnRestartAllocKT`), so the restart need not carry
+  first-write evidence through `RestW`/`walRestartHist`, and the refutability note above no longer applies. With the
+  bundle's `CommitBndK Hs n c`, `walCommitMono Hs` and `n ≤ |Hs|`, `walBootOrAnchor_fact` gives `walP1Fact … Hs n c`, and
+  `walP1_cutRest` the endpoint. `walBootOrAnchor` and `walBootOrAnchor_fact` are codex-1's (`g2-codex1/G2Alt.lean`),
+  stated in `m1/WalCrashBF.lean` until the G2 port installs them (then they move there, unchanged).
