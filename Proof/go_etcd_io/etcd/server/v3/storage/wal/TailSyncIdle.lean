@@ -392,8 +392,11 @@ theorem walInvBody_syncIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
           have e : g' = syncTail g0 := by simp [syncLay] at hg'; exact hg'.symm
           subst e
           have e2 : (syncTail g0).bs.map (·.1) = g0.bs.map (·.1) := by simp [syncTail, durB]
-          show TornAt _ ((syncTail g0).bs.map (·.1)) lay.z0 _
-          rw [e2]; exact h g0 (by rw [hs]; simp))
+          have hsz : (syncTail g0).om.lo = (syncTail g0).bs.length := by
+            simp only [syncTail, OsMeta.synced, List.length_map]
+            exact (habs.metas g0 (by rw [hs]; simp)).1
+          show TornAt _ (((syncTail g0).bs.take (syncTail g0).om.lo).map (·.1)) lay.z0 _
+          rw [hsz, List.take_length, e2]; exact TornHandle.full h g0 (by rw [hs]; simp))
         (fun _ h g' hg' => by
           have e : g' = syncTail g0 := by simp [syncLay] at hg'; exact hg'.symm
           subst e

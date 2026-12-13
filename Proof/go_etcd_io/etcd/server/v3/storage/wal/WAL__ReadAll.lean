@@ -387,7 +387,7 @@ theorem readAll_pre_of_ne0 {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents :
       cases h : lay.segs.getLast? with
       | none => exact absurd (List.getLast?_eq_none_iff.1 h) hab.nonempty
       | some g => exact ⟨g, rfl⟩
-    have h2 := hth g hg
+    have h2 := hth.full g hg
     rw [ht.1, ← hwr] at h2
     exact hYnt rfl g hg h2
 
