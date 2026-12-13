@@ -98,7 +98,8 @@ example (γw γd γf : GName) : Persistent (sdAtR (GF := GF) γw γd γf) := inf
 result, `bootstrap.go:848-889`), opened at the pair `p`, the newest valid pair of the store's history at rest
 (amendment 9): the store's invariant and area, its record `histAtR`, the code's halves of the pin (at the handle's
 tie) and of the abstract state (with the drop record, `wOfR … true`), the handle's `wal.restartOkL` at the member's
-configuration `cfg`, and the area's share `walAreaHeld`. -/
+configuration `cfg`, the area's share `walAreaHeld`, the generic owner's persistent handle and the history and physical
+length bounds needed for catch-up. -/
 def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (w : Loc) (p : w64 × w64) : IProp GF :=
   iprop(∃ (a : WalA GF) (h : WalH GF) (σ : StorContents) (id cid : w64) (Hs0 : WalHist) (qp : Qp),
@@ -106,7 +107,9 @@ def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF
     storeInvR a γw cl nid sd ∗ WalU.walAreaKeepU ℓ a ∗ histAtR γw Hs0 ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
     walAbsU (GF := GF) γw (1 : Qp).half (wOfR h.md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0 ∗
-    walAreaHeld a qp ∗ ∃ γs, histGsR γw γs ∗ walHistShLbK γs (walRestartHist Hs0) ∗ walHistInvK h γs (walAbsPartK γw h.md))
+    walAreaHeld a qp ∗
+    ∃ γs, histGsR γw γs ∗ walHistShLbK γs (walRestartHist Hs0) ∗ walHistInvK h γs (walAbsPartK γw h.md) ∗
+      (letI := h.W; WalFs.walLenLb w h.dir h.γ.inc (walRestartHist Hs0).length))
 
 /-- **`RestartWI.readR`'s realization: the read-back** (I-W, I-R; `ReadAll`'s results, `bootstrap.go:696-705`): the
 hard state at `hp`, the entries in `esl`, the metadata record at `mp` of the files' ids, `ReadAll`'s fact at a state of

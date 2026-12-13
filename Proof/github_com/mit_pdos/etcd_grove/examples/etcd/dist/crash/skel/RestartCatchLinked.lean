@@ -154,7 +154,7 @@ theorem seam_open_owner (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHist
   haveI : ∀ j, Timeless (sd j) := by intro j; unfold sd bkImage.srvSnapSd snapSaved; infer_instance
   iintro ⟨#Hsd, #Hb, #Hr, Hp, Ho, #Hi, Hnc⟩
   iunfold walWOR at Ho
-  icases Ho with ⟨%a, %h, %σ, %mid, %cid, %Hs', %q, %he, #Hinv, #Hkeep, #Hh, Hpin, Hw, Hok, Harea, %γs, #Hgs, #Hlb, #Hown⟩
+  icases Ho with ⟨%a, %h, %σ, %mid, %cid, %Hs', %q, %he, #Hinv, #Hkeep, #Hh, Hpin, Hw, Hok, Harea, %γs, #Hgs, #Hlb, #Hown, #Hlen⟩
   ihave #Hat := histSR_histAtR γw Hs S $$ Hr
   icases histAtR_agree γw Hs Hs' $$ Hat Hh with %heq
   subst Hs'
