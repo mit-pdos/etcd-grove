@@ -62,10 +62,9 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
     (ρo : ReqNames) (N : Nat) (dir : w64 → List GoString) (ps : List w64) (γw γd γf : GName)
-    (hPin : RestartTmp.kvPin γ ρo.rd.kv)
     -- the raft names (`specRestartBranchAt`'s)
     (Hvs : γ.vs = ps) (Hvsb : γ.vs = bootGo.ps U cfg.InitialClusterToken')
-    (Hpsne : ps ≠ []) (Hpsnd : ps.Nodup) (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps) (Hlog : srvBootLogOk ps γ.boot)
+    (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps)
     (Hid : id = bootGo.id cfg U) (HidOk : bootGo.idRaftOk cfg U)
     (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
     -- the configuration
@@ -122,6 +121,18 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   intro Hbnd hC H hCU
   simp only [KSwalk, ksSnapDir, Bool.false_eq_true, ↓reduceIte]
   iintro ⟨#Hpkg, #Hrf⟩
+  ihave %Hinputs : iprop(⌜RestartTmp.kvPin γ ρo.rd.kv ∧ ps ≠ [] ∧ ps.Nodup ∧ srvBootLogOk ps γ.boot⌝) $$ []
+  · iunfold etcdstart.memberRestartFacts at Hrf
+    icases Hrf with ⟨%Hρ, -, #Hsrl, -, -, -, -, -, #Hkv, -⟩
+    obtain ⟨hr, h0, hch, hlog, -⟩ := Hρ
+    icases kvInv_mt ρo.rd.raft ρo.rd.kv $$ Hkv with %hmt
+    iunfold srvRaftLogInv at Hsrl
+    icases Hsrl with ⟨-, -, -, -, -, -, %hv⟩
+    rw [hr] at hv hmt
+    ipureintro
+    rw [← Hvs]
+    exact ⟨⟨h0, hch, hlog, hmt⟩, hv.1, hv.2.1, hv.2.2.1⟩
+  obtain ⟨hPin, Hpsne, Hpsnd, Hlog⟩ := Hinputs
   imodintro
   iintro %Lk %Ir
   imodintro

@@ -83,6 +83,20 @@ def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM 
       Rm := (DM L).Rm γd γf
       Qs := Qs L γw γd γf }
 
+/-- I-R, I-B. The walk can use the fresh storage registry from the
+identity allocation and the concrete member configuration. The seam
+depends only on the deployment directory and the shared raft names. -/
+theorem KSwalk_member (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
+    (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
+    (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
+    (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (cfg cfg' : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) (r : GName)
+    (heq : cfg.DataDir' = cfg'.DataDir') :
+    KSwalk R W DM Pr Qo Qs cfg { γ with reg := r } id = KSwalk R W DM Pr Qo Qs cfg' γ id := by
+  unfold KSwalk
+  rw [heq]
+  rfl
+
 end seams
 
 end Skel
