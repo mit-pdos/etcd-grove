@@ -54078,3 +54078,28 @@ copy of that count. Name the stock once at the guard and use the same
 predicate in both constructor proofs. All three take the same tokens
 as before by definitional equality. The thread and reader bounds,
 public specifications and bounds baseline are unchanged.
+
+### 2026-12-13 — Identify the journaled image at directory sync (I-S, I-F, I-B)
+
+The running ticket for a taken index has the same value before and
+after rename. Sync receives a durable destination name, but the ticket
+alone cannot show that the store still records a pending rename. Tie a
+bit in the existing running view to d.ren.isSome and update both halves
+on the filesystem result. A retry keeps it clear. A successful rename
+sets it and retains the existing immutable entry at g.γT in runDbB so
+the sync reader can identify the exact payload. Use the directory and
+name claims to identify the physical replacement. Keep the same owner
+and crash cases, with no additional ghost name, caller obligation,
+trusted statement or change to SrvStore.install.law.
+
+### 2026-12-13 — Live install at the existing file open (I-S, I-B, I-F)
+
+The open receives a quarter of the code claim from dataOpen0K. The
+other quarter stays outside the atomic update. Generalize syncName
+over the supplied fraction and use the three-quarter claim with
+openFileC. Keep the member update open across the operation. On retry,
+recover the settled file using dbLive and return the original journal,
+member state and code quarter. On success, rule out creation from the
+present name, commit daRenDone at the same inode and payload and update
+the two provenance halves. Preserve the store half and return the code
+quarter at that same history. No additional caller or trusted premise.

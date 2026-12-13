@@ -90,7 +90,7 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   isimp only [dataBodyB]
   iframe Hsn Hfl
   isplitr
-  · ipureintro; exact ⟨hpr.1, hpr.2.1, fun j h => by cases h⟩
+  · ipureintro; exact ⟨hpr.1, hpr.2.1, (fun j h => by cases h), hpr.2.2.2⟩
   iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
   iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot
   ipureintro; exact hf
