@@ -51309,3 +51309,52 @@ the trivial ones take `openPreR_of_openPre`.
 - **Status:** recorded; not coded (lead 46 stopped at the statement). Consumers: `bornROpen_crash`/`_revive`,
   `bornRun_crash`/`_revive`, `bornRen_crash`/`_revive`, `restDBX_crash`, `runB_crash`, and the destructs in `RecvBody`,
   `DataBornRmSup`, `RestartDataProbe`.
+
+## 2026-12-13 — D67 layer 4: the hook's backend names, the location tie `ci.be = s.be`, and where each pin lives (branch `z4-t3-l4/2026-12-13`; T3, lead 12; RECORD, before any layer-4 edit)
+
+This refines 4ca16693ab7/5b4bcc60623's layer 4 ("`applyBackend` carries the names `(γB, P, bl)` of `srvBeOwn`'s `d`"). Scoping found that one
+pin cannot do it.
+
+- **What the hook needs.** `hookSpec` (InvServer) must hand the hook the lock holder's lent read at the names that
+  `applyMeta` (inside `applyBackend γ ci b`) uses for the hook's `UnsafeConsistentIndex` read. That read is
+  `rtHeldBL γB P bl rtx rv`. The producer (`applyEntryNormal`'s `hook_pre`, `apply`'s conf-change hook) holds the read of
+  the batch lock's backend `dB` (`srvBeOwn_poolQ`), i.e. `rtHeldBL dB.γB dB.P dB.be`. It must show that `γB = dB.γB`,
+  `P = dB.P` and `bl = dB.be`.
+- **`γB` and `P` can be pinned through `γ.ph`.** `futPhys π0 γB` already copies `γB`'s `wb`/`opn`/`cls`/`hkc` into the
+  protocol's physical names. `ApplyPhys` gains `bn : backend.BNames` (set by `futPhys`) and `bp : GMap GoString w64 × Nat × w64`
+  (the table, hook budget and limit, which determine `KBReal.P`; set in the `π0` literals: `(bootBT, 4, lim)` at
+  bootstrap, `(d.BT, d.hookMax, d.limit)` at the snapshot's swap). `applyMeta` pins `γB = γ.ph.bn ∧ P = γ.ph.bP`. The
+  tie to the server's backend goes into `srvBeHooked` (persistent, at `γ` and `E`, which already pins
+  `γ.ph.bopn/bcls = B.γB.opn/cls`): `γ.ph.bn = B.γB ∧ γ.ph.bP = B.P`. It is set where `srvBeHooked` is made
+  (NewServer, NewServerLent, NewServerR, NewServerRestartCore, NewServerFreshCore, SnapApplyIsServer). On the boot
+  paths its input comes through the boot specs' `HγB` (`bootstrapBackendRestartAt`'s post and the fresh one), which must
+  add `γA.ph.bn = d.γB ∧ γA.ph.bP = d.P`. **Those posts get stronger (holes W06/W02, tagged when built).**
+- **`bl` cannot be pinned through `γ.ph`.** The batch lock's families are `fun γB => batchLockInv (γ0.withPh (futPhys π0 γB)) …`,
+  fixed before `OpenBackend` allocates the backend's location. The hook's `γ` must be the batch lock's `γ` (the
+  registry `γ.reg` and `curOwn` hold the whole `ApplyPhys`), so `γ.ph` cannot record the location. No resource of the
+  backend pins its location by its names either: the backend has no loc-keyed agreement, and `rdTok`, `crTok`, `bmSlot`
+  and `rtHeldBL` agree only through `↦□` on the location's own fields.
+- **So `ci.be = s.be` is a tie of its own, `srvBeTie E b : Prop := ∀ d, E.BkTie = srvBkTie d → b = srvBeIface d.be`.**
+  It is pure in the spec-level `b` (the value of `ci.be`, `applyBackend γ ci b`) and `E` (whose `BkTie` pins `s.be`'s
+  `d`, `srvBkTie_inj`).
+  - Carried as a Lean premise of `applyEntryNormal.spec`, `apply.spec`, `applyEntries.spec` and `applyAll.spec`. In
+    `applyAll`'s post and `applySnapshot`'s post it is a pure conjunct at the new `E'`, `b'`, beside `beSucc`. It also
+    sits in the run loop's bundles (`applyBuilt`, `applyResOn`, …).
+  - Set where Go sets both fields: `NewServer*` (`ci.SetBackend(be)`, `s.be = be`) and `applySnapshot`'s swap
+    (`SnapApplyWalk(Crash)`, which already make `applyBackend` at `d'.be`).
+  - It is persistent and pure, so it survives the swap (re-established with the new `E'`, `b'`) and the lent share
+    (`srvShare`'s token case: it mentions no share).
+- **`hookSpec`'s new form.** `∀ st i t rt b bl rtx rv, {{ … ∗ applyBackend γ ci b ∗ ⌜b = srvBeIface bl⌝ ∗
+  rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv }} f #() {{ … ∗ applyBackend γ ci b ∗ rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv }}`. The read
+  comes back on the post (5b4bcc60623's "reader on every outcome"; the hook has one return). Until 3c changes
+  `applyMetaAt`'s BL to hold the read, the hook's proof frames it.
+- **Order.**
+  - (4a) `ApplyPhys` fields, `applyMeta` pin, `srvBeHooked` tie, boot `HγB` posts.
+  - (4b) `srvBeTie` threaded, `hookSpec` lent, producers at `dB`'s read.
+  - (3c) as 5b4bcc60623.
+  - 4a builds alone. 4b needs lead 11's chain final, so that `bkToks_srv`'s arm is at `dB`'s read.
+- **Polarity.** `applyMeta` and `srvBeHooked` get stronger:
+  - in posts (`bootstrapBackendRestartAt`, NewServer's `srvBuilt*`): claim more, inside Stage1.Holes (W06/W02/W07),
+    to be tagged;
+  - in preconditions (the apply specs): claim less.
+  - No axiom, no trusted text. `etcd_robust.spec`'s closure is to be checked at each step (STOP if it moves).
