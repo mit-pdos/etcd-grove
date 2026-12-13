@@ -49019,6 +49019,41 @@ Untrusted; nothing in theorem A's closure.
   (`codeR_lendR` is already generic), the core at `sdK := Sd` with the row at `Sd` as a hypothesis, discharged at X04
   by `X04.freshRecv` (`recv_row`) after the walk (it needs the opened store's directory row).
 Decision: wait for lead 26's push (task 3) and for P1.c′ steps 1-2 (task 2).)
+
+(Addendum 9, 2026-12-13, T1 P1.c′ lead (`z4-t1-p1c/2026-12-13`). **P1.c′ steps 1-2 not started: blocked; no spec changed,
+no Lean edited.** Untrusted; nothing in theorem A's or `etcd_robust.spec`'s closure (`FreshSpecs.crashRS`,
+`raftLendInv`, `codeR_lend.law`, `rnFreshLendK` are in neither).
+- **(B1) With the loop's view at the code, the pre-Start crash cannot pin the empty WAL, and its law states it does.**
+  `FreshSpecs.crashRS` (`skel/FacadeFresh.lean:320-334`) returns `R.RestW L' (.made md [] 0)` and
+  `raftState R.cl R.id RaftState.init`. Its arm-B proof (`DataBornCrashR.walDataB_crashL` → `WalULend.walU_lentCore`)
+  gets `Hs = []` from one fact: the loop's half `ghostVar νk.ν.view ½ (rnViewK0, true)` against the body's
+  (`rnDurBodyK`'s `f = true → Hs = []`, `InvWalCrash.lean:1375`). Codex-1's step 1 gives that half to the code
+  (`Qa ⊢ rnWalViewKF νk rnViewK0 true`, the core's post). The code also holds `rnDurInvK` and the open WAL, so the proof
+  must allow it to clear the flag and append before `Start`. The deposited stop, `tk` and credit open the body and
+  close it crashed: `stop` refutes the taken arm and `tk` the crashed side. They do not bound `Hs`. `storeDurR`'s anchor
+  (`H = [] ∧ n = 0`) holds at the deposit only: ledger "W45 P1.c′, the deposited durability record", "says nothing about
+  the cut of a later crash". `walCleanI` (`wal/Ghost.lean:955`) means not torn, not no records. So steps 1-2 as
+  specified need `crashRS`'s post widened to a written cut (`walAbsCrash (made md (walReadsOf Hs) c) w'`, raft at the
+  cut): the gate's `crash` law (P1.d′). Its written-cut endpoint needs `savedBootR` or the `walFresh` image (G2,
+  undecided, "leave the restart-path laws and `savedBootR` alone"). Its mark-0 kit also needs a new crash law:
+  `walKeep_crashR_img`'s lent image takes a positive synced prefix (`WalCrashW33.lean:78-86`,
+  `List.length_pos_iff.2 hnz`), so the fresh-kit crash law is not built.
+- **(B2) The deposit's inputs are the unborn store's, and its consumers are outside this branch's files.**
+  `walP1_deposit` (`real/WalFreshDeposit.lean:64-80`) consumes both `walAbsU γw ½` halves and `w33SlotsU γw`. The
+  store's half and the slots are in the unborn store's body: `WalU.storeLent` (`m1/WalU.lean:338-344`) and `storeCore`.
+  So a deposit at the lend changes `storeLent`, `walU_histLend` and `walU_lentCore` (`m1/WalU.lean`, `m1/WalULend.lean`:
+  T1 lead 17's G1 files, excluded). It also changes the arm-B output of `raftCrashPreR`. Its consumers are
+  `DataBornCrashR.facadeB_crashRS_stores:648` (agy-1's, excluded) and `FacadeInst:317`.
+- **Options.** (a) Codex-1's plan as written: run it after G2 is decided and G1 has landed, as one change over `WalU`,
+  `WalULend`, `DataBornCrashR`, `FacadeInst`, `FacadeRaft` and `crashRS`. (b) Recommended, because it does not depend on
+  G2. The store owns the deposit, view included, from the lend until the fresh keep's handover. The handover is `Hho`,
+  NewServer's last step (`NewServerFreshCore:424`). At `Hho` the store releases `rnWalViewKF νk rnViewK0 true` to the
+  code, so the core's post carries it beside `srvBuiltGF` (step 2) and `freshComplete` takes it from there. In Go no
+  `Save` precedes `Start` (`server.go:531`), so `crashRS` keeps its empty-WAL post. `raftLendInv`'s arm B shrinks to the
+  persistent receipt. (b) also changes `storeLent` (`WalU`) and `DataBornCrashR`.
+Decision: none taken here. Steps 1-2 wait for a decision between (a) and (b), and for edit rights on `m1/WalU*` and
+`m1/DataBornCrashR` (or for G1 to land). Posted: `t1/post-92-t1-p1c-1.md`.)
+
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
