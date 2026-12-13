@@ -45619,3 +45619,30 @@ condition survives. Standalone lemmas only, no spec or trust change.
   use these.
 - **Scope.** A defs-module row and lemmas; `recRowB` is inside `dataRepB` (A's closure does not reach it: ClosureChk);
   no axiom, trusted model or final statement.
+
+## 2026-12-12 — `srvLentICB.saved` as stated has no producer: its premises, and its rows by owner (backend-il lead 14, #92) — before the edit
+
+- **Spec and defect.** `srvLentICB.saved c γr k0 γb` (Data/K1 lead 15, aeb9f987e12; restated at lead 13's `metaTMR`,
+  no `γq`, in 525849df5bf) is closed (`⊢`) at every apply names `γ`, phys names `π`, backend `γB` and `ciKeys P`, and
+  its output carries `□ srvRaftLogInv γr.raft` and `∀ b ∈ mvcc.restBuckets, P.RB b = true`. (F1) Neither can be
+  produced: the first is an invariant (nothing in the inputs holds it), the second is a fact about `P` that `ciKeys P`
+  does not give. (F2) Its stage rows are refutable as stated: `γb` is quantified independently of the backend, so a
+  backend whose commit stores a nonzero index, beside a fresh `γb` at stage 0, contradicts `n < 2 → metaIdx S = 0`;
+  likewise `hkSavedRows ∨ (n < 3 ∧ bootWin S)` at a stage below 3 is fine but at stage ≥ 3 needs the strict key row,
+  which nothing links to `γb` either. Neither is assumed anywhere (no consumer), so this is a target fix, not a trust
+  change.
+- **Change (decided, untrusted).** (F1) The chain `saved → stage → law` takes the two as premises: `∀ b ∈
+  mvcc.restBuckets, P.RB b = true` beside `ciKeys P`, and `srvRaftLogInv γr.raft ⊢` in place of `⊢`; `saved`'s output
+  drops them. The law's consumer (the backend's opener, at the real `KBReal` parameters) has both. (One owner per
+  row, coordinator #92 7662682475.) The stored pair's row of `hkSavedRows` (`metaIdx S = 0 ∨ srvCIPair …`) is
+  `metaTMR`'s, proved (`obsInX_ciPair`: `obsInX`'s half of the hook keys agrees with `metaTMR`'s, whose `metaIs` and
+  `metaRkOk` row give it at `S`).
+- **Not decided here (F2; reported to the coordinator).** The stage rows need a link between the data owner's stage
+  `γb` and the backend generation whose commit runs: below stage 2 only `bootstrapBackend`'s meta-bucket commits
+  happen (pre-`Create`), below 3 the key bucket may still be absent (`bootWin`). Options: (a) a fixed row of the
+  batch lock (`metaTMR`'s `Ir`, today `True` in `srvLentICB`) holding the stage's lower bound needed to write a
+  non-meta bucket, so a commit below stage 2 finds only meta writes; (b) the payload `kbStageB`'s own
+  `n < 2 → preCreateB` rows, kept by every writer through the lock. Until then `saved` keeps its stage rows and
+  stays unproved (its consumer `srvLentICB_stage_of_saved` is proved).
+- **Scope.** Statements in a defs module (`m1/SrvLentICB.lean`) that A's type does not reach; no axiom, trusted model
+  or final statement.
