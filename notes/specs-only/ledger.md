@@ -53391,3 +53391,11 @@ existing signature. No Go assumption or change to the stop or run contracts.
     takes, from `lessorApplyOk` at that backend), `srvAlarmStorePr.law` (`isAlarmStore` from `alarmApplyOk`),
     `srvClusterPr.law` (`isCluster` from `clusterApplyOk`). Carried as one W02 field `BornOpsOpen.wrP`
     (`srvWriterStoresPr.law`, their conjunction), threaded as `kitP` is. Open: codex-1's writer laws discharge them.
+- **Amendment (2026-12-13, D67 lead 20, codex-1's ruling #92 7682680713): the three local premises WITHDRAWN** (never
+  committed as code: `WriterStoresPr.lean` deleted before any commit). codex-1 rules out new assumptions in the member:
+  a restricted caller path instead. Kept: auth `Pr`-generic (both `SnapRO` definitions, `authApplyOk_eq` still `rfl`).
+  Added: `rbUpdS_of_granted_noGrant` (`SnapApplyOptsLemmas`): at the guard `srvGrantGuard false on`, a granted lease's
+  `rbUpdS Pr` holds (`guard_of_granted`'s `▷ False` under `rbUpdS`'s update), for `Grant`'s put right in place of
+  `rbUpdS_true`. Still to do (codex-1's split): `Checkpoint`/alarm/`SetDowngradeInfo` through a stage-1 `E.RW := False`
+  (consistently at `srvEnvOk`, `snapE` and the five server environments); `SetVersion`/`UpdateAttributes` with the
+  close proof (`rbCloseS`) carried in `isCluster`'s saver input beside `Hcs`/`HrbP`.
