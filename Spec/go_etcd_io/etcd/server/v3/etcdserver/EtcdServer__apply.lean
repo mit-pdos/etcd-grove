@@ -89,7 +89,8 @@ without, nothing (raft's static mode, or no conf entry in the batch). **The memb
 M5e, 2026-10-26): the apply thread's membership resource (`srvApRes`: the fields and the cluster
 and transport `applyConfChange` writes) from `A` to `A ++ ms`. -/
 abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
-    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64) (ep : Loc) (cs : Loc)
     (rac : GoChan) (st : ApplyState) (a at0 : w64) (x : apply.ApplyKV) (γr : ReadNames) (k0 : Nat)
@@ -106,7 +107,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
   -- `SetConsistentIndex`) is a triple at it
   rt ≠ W64 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) ∗ batchWaitOk ρ E ms ∗
+      isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ batchWaitOk ρ E ms ∗
       es ↦*□ ents ∗ entriesAt ents ms ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a at0 ∗ epConfState ep cs ∗
       epCsAt ρ.raft kv (ghostOf rp A) cs ∗
@@ -152,8 +153,9 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
 its instance at `rp = RestartPt.first`, `g = f0 - 1`; stronger than it at every caller with
 `ai0 ≤ ciEff`, which every existing caller has: `applyAll` supplies `ai ≤ ciEff`). -/
 abbrev EtcdServer.apply.spec
-    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
-  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
+  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links prs
 
 end spec
 

@@ -1,7 +1,7 @@
 /- I-L. The linked batch and run loop at the installed writer. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchPhysical
 
 @[expose] public section
 
@@ -25,6 +25,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open etcd_dist.Skel
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+
+/-- I-L. The actual apply loop with the installed writer and its raw-map invariant.
+The remaining entry handler is exactly the normal-entry handler at the same two indices. -/
+theorem EtcdServer.wp_applyWriter (γil : GName)
+    (hNormal : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG)
+      (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls)) :
+    EtcdServer.apply.spec (GF := GF) (hG := hG)
+      (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls) :=
+  EtcdServer.apply.wp_proofAt _ _ (writerEntryOps γil)
+    zap.Logger.wp_Debug zap.wp_Int' zap.wp_Uint64 zap.wp_Stringer consistentIndex.wp_ConsistentIndex
+    consistentIndex.wp_SetConsistentApplyingIndex consistentIndex.wp_SetConsistentIndex
+    raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm raftpb.Entry.wp_GetType hNormal
+    EtcdServer.wp_setAppliedIndex EtcdServer.wp_setTerm pbutil.wp_MustUnmarshalMessage
+    EtcdServer.wp_applyConfChange raftpb.ConfChange.wp_GetId membership.RaftCluster.wp_Members
+    mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
 
 /-- I-L. Run the batch at the writer using the installed apply loop.
 The image window k0 stays fixed even when the recovered voter count differs. -/

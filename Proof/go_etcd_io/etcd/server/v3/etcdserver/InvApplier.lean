@@ -1362,7 +1362,8 @@ lease's step 4 instantiates `Pf D := monoNatLbOwn pf_m (idx D)` (the persisted-i
 from the crash mode's output (`KeepB`'s `srvOutK`, `srvRecMode`'s) in the crash arms and from a plain-mode invariant
 in the plain ones; every server today states it at the default `True`. -/
 def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
-    (Pf : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Pf : backend.Data → IProp GF := fun _ => iprop(True))
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
       E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
@@ -1381,13 +1382,13 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
     backend.hooksAt B.be (storage.hooksIface bh) ∗
     -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s), for the
     -- commit requests the hooks serve (`commitReq_freeze`)
-    backend.isBackendS B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P))
-      (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) iprop(True) B.be ∗
+    backend.isBackendS B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P))
+      (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) iprop(True) B.be PrW ∗
     □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
-    (Pf : backend.Data → IProp GF) :
-    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf) := by
+    (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
+    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf PrW) := by
   unfold srvBeHooked; infer_instance
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):

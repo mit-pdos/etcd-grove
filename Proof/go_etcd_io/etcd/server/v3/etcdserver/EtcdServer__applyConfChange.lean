@@ -350,27 +350,30 @@ local macro "succ_tail" : tactic => `(tactic| (
   ihave #HbeSave : membership.beSaveOk
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
       («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m)
-      iprop(Pre ∗ (Q ={⊤}=∗ E.Pk d ∗ Post) ∗ apply.bkWT d ∗ apply.bkRT d ∗
+      iprop(Pre ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk ∗ (backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) PrW membership.clusterBkts rs.bk
+          (apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) ∗ apply.bkWT d ∗ apply.bkRT d ∗
         backend.rbPart d.γB membership.clusterBkts rs.bk)
-      iprop(Post ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
+      iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
         (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) $$ []
   · iunfold membership.beSaveOk
-    iintro !> %Φ' !> ⟨⟨Hp, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
-    ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts rs.bk
-      (apply.bkPut rs.bk go!"members" (apply.memberKey (membership.ccMemberAt m).id)
-        (apply.memberEnc (membership.ccMemberAt m)))
-    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (fun _ => iprop(True)) (Or.inl (Or.inl rfl)) Hmem Hmbt)
-      $$ [Hp Hu Hw Ht Hb Hmm HU0] as ⟨Hpo, Ht, Hb, Hmm⟩
-    · iframe HU0; iframe #; iframe
+    iintro !> %Φ' !> ⟨⟨Hp, Hnc, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
+    wp_apply (hSave.2 mbl lgm d (E.Pk d) E.f iprop(Pre ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W PrW (Or.inl (Or.inl rfl)) Hmem Hmbt)
+      $$ [Hp Hnc Hu Hw Ht Hb Hmm] as ⟨⟨Hpo, Hnc⟩, Ht, Hb, Hmm⟩
+    · iframe #; iframe
       isplitr
       · ipureintro; exact Hlgmnn
       isplitr
       · ipureintro; exact Hfnn
-      iunfold srvApi.csContractA
-      iframe Hp Hu
       iapply mvcc.api.hookRun_lend  -- (D67 step 3b, the chain) the hook framed through: lend once
       iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ Hfnn)
-      iexact Hhook
+      imodintro
+      iintro %Φ !> ⟨HP, Hp, Hnc⟩ HΦ
+      iapply Hhook $$ [HP Hp] [Hnc HΦ]
+      · iframe HP Hp
+      inext
+      iintro HQ
+      iapply HΦ
+      iframe HQ Hnc
     iapply HΦ'
     iframe
   simp only [ccMembRes]
@@ -384,19 +387,20 @@ local macro "succ_tail" : tactic => `(tactic| (
   ihave Hrb := backend.rbOwnIn_part (GF := GF) _ _ _ $$ Hrb
   wp_apply (hAdd cl (membership.rcStatic U) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) true lgc cid
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-    iprop(Pre ∗ (Q ={⊤}=∗ E.Pk d ∗ Post) ∗ apply.bkWT d ∗ apply.bkRT d ∗
+    iprop(Pre ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk ∗ (backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) PrW membership.clusterBkts rs.bk
+          (apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) ∗ apply.bkWT d ∗ apply.bkRT d ∗
       backend.rbPart d.γB membership.clusterBkts rs.bk)
-    iprop(Post ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
+    iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
       (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m))))
     U (rcStatic_insert _ _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => hU.2))
-    $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
+    $$ [Hcm Hm Hbef Hpre Hnc Hupd Hwt Hrt Hrb]
     as ⟨Hbef, Hpost⟩
   · iframe #; iframe
     try simp only [↓reduceIte]
     iframe #
     iframe
   try simp only [↓reduceIte]
-  icases Hpost with ⟨⟨Hpo, Hrt, Hrb⟩, Hcm⟩
+  icases Hpost with ⟨⟨Hpo, Hnc, Hrt, Hrb⟩, Hcm⟩
   icases membership.clusterMemIn_acc cl _ _ _ $$ Hcm with ⟨Hmh, Hcmb⟩
   ihave Hmh : membership.memberAt («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (1 : Qp).half (membership.ccMemberAt m) $$ [Hmh]
   · iExactEq Hmh
@@ -590,7 +594,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     (hBool : zap.Bool.spec (GF := GF) (hG := hG))
     (hZErr : zap.Error.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) := by
-  intro s cc ep m cs v3 ci ua E Ch γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
+  intro PrW s cc ep m cs v3 ci ua E Ch γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
     lg bh ix lgh tl lid prs lgc cid k0 A U Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
   cases v3
   · -- (R2d'a, swap batch 1) a replayed `AddNode`: `applyConfChange(cc, ep, false)`
@@ -888,6 +892,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     have hcbS : srvCCBoot γs.raft.rule γs.raft.vs ds vw k e m := by
       have := Hcb
       unfold membership.ccRaftEff at this; rw [if_pos hv] at this; exact this
+    ihave Hupd := Hupd $$ %hv
     raft_cc m with hccS boot hcbS then succ_tail
   · cases err with
     | nil => exact absurd (Herr'.1 rfl) hv
