@@ -298,7 +298,7 @@ theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS
       WalFs.walCrashTok ∗ (□ allocatedR γw ∗ storeDurR a γw cl nid sd ∨
         ∃ (Hs0 H : WalHist) (md : Robust.WalMeta) (m : Nat),
           ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝ ∗
-          storePendingR γw Hs0 ∗ storeCertR cl sd (walAbsOfHist md H m) ∗
+          bootPendingR γw cl nid Hs0 md ∗ storeCertR cl sd (walAbsOfHist md H m) ∗
           ∀ W' : WalFs.WalGS GF, WalFs.walCrashWal a.W W' -∗
             isCluster cl srvClusterN -∗ nodeVacant cl nid ={E}=∗
             nodeVacant cl nid ∗ ∃ w' σ' S',

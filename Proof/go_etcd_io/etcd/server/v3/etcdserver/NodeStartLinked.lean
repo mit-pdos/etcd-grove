@@ -150,11 +150,11 @@ theorem raftNode_of_StartNode
       (1 : Qp).half).1 $$ [Hrun] with ⟨Hrun1, Hrun2⟩
   · rw [Qp.half_add_half]; iexact Hrun
   -- the tokens (hNS H4: the loop's but for its view, `rnLoopTokPreK`; the view joins it at `none`)
-  have hcfg0 : srvCfgOk γw.node.cfg [] ⟨0, Membership.simple γw.node.cfg⟩ := by
+  have hcfg0 : srvCfgBnd γw.node.cfg := by
     rw [Hwnode]
     unfold SrvRaft.cfg
     rw [Hvs]
-    refine srvCfgOk_nil _ (fun h0 => H0 ((GMap.elem_of_list_to_set _ _).1 h0)) ?_
+    refine ⟨fun h0 => H0 ((GMap.elem_of_list_to_set _ _).1 h0), ?_⟩
     rw [GMap.size_list_to_set ps Hnodup]
     omega
   -- (I-N; member-start lead 13) the view's membership row: the boot log's members, the voters
@@ -251,10 +251,7 @@ theorem raftNode_of_StartNode
     $$ [Htrf Hlts Hreplay Hmu' Hdtok] with ⟨#Hrn, Hdone, #Hnodef, #Htrf⟩
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
-    · iunfold rnRestartOk
-      isplitr
-      · ipureintro; rw [Hwk0, Hwnode]; exact Nat.le_max_left _ _
-      ileft; ipureintro; exact ⟨Hwa0, Hwt0, Hwc0, Hws0⟩
+    · iunfold rnRestartOk; ileft; ipureintro; exact ⟨Hwa0, Hwt0, Hwc0, Hws0⟩
     simp only [Hrvcfg]
     iframe Hidri Hsti Htri Hmsi
     isplitr
@@ -268,7 +265,8 @@ theorem raftNode_of_StartNode
     isplitr
     · rw [Hwnode, Hwnl]; iexact Harm
     isplitr
-    · rw [Hwnode, Hwid, Hwsd]; iexact Hsdr
+    · rw [Hwnode, Hwid, Hwsd]
+      iexact Hsdr
     -- the components are the same (`transport` is no component)
     iunfold rnParts at Hparts
     iunfold rnParts
@@ -325,7 +323,7 @@ theorem raftNode_of_RestartNode
   letI := srvStor (GF := GF) γr
   iintro %Φ Hpre HΦ
   iNamed Hpre
-  obtain ⟨Hcfg, Hhb, Hwal, Hfit, H0, Hsz, Hba, Hac, Hboot, Hhold, Hterm, Hcs, Hcsb, Hnsm, Hk0b⟩ := Hraft
+  obtain ⟨Hcfg, Hhb, Hwal, Hfit, H0, Hsz, Hba, Hac, Hboot, Hhold, Hterm, Hcs, Hcsb, Hnsm, Hm⟩ := Hraft
   have Hbc : σ.b ≤ σ.commit := Hhold.2.2.2.2.2.1
   -- (2026-11-24, d6 step 3; raft's option D) raft's configuration point, at or below the stored
   -- commit (`RestartNode.spec`'s): the backend's consistent index, or the stored commit if the WAL's
@@ -336,16 +334,41 @@ theorem raftNode_of_RestartNode
   · iunfold srvRaftLogInv at Hlinv
     icases Hlinv with ⟨-, #Hclok, -⟩
     iapply srvClusterOk_untraced (⟨γr, [], W64 0⟩ : ServerRaftNames) $$ Hclok
-  -- the configuration at the backend's index the voters' (Q39)
-  imod srv_confAt_eq_simple ⟨γr, [], W64 0⟩ (srvLE ⟨γr, [], W64 0⟩ A₀) A₀.length m
-      (by simp [srvLE]) ⊤ (by simp) (by simp) $$ [$Hlinv $Hconf] with %Hm
-  · iunfold srvRLogLb at HA0; icases HA0 with ⟨#H, -⟩; iexact H
-  subst Hm
-  imod srv_confAt_simple ⟨γr, [], W64 0⟩ (srvLE ⟨γr, [], W64 0⟩ A₀) (min A₀.length σ.commit)
-      (by simp [srvLE]; omega) ⊤ (by simp) (by simp) $$ [$Hlinv] with #Hconf'
-  · iunfold srvRLogLb at HA0; icases HA0 with ⟨#H, -⟩; iexact H
+  -- (I-N; member-start lead 24a) raft's view at `A₀`: the applied members' ids, `vs.take (max k0 |A₀|)`
+  -- (`srvMemIds_rlog`), the boot prefix inside the bootstrap batch, the voters past it
+  imod srvMemIds_rlog ⟨γr, [], W64 0⟩ k0 A₀ $$ [Hlinv HA0] with %HW
+  · iframe Hlinv HA0
+  obtain ⟨HW, Hbv, -⟩ := HW
+  simp only [List.nil_append] at HW
+  rw [Hbv] at HW
+  ihave %Hvs0 : ⌜γr.vs ≠ [] ∧ γr.boot.length = γr.vs.length ∧ γr.cl.bootLen = γr.boot.length⌝ $$ []
+  · ihave #Hi := Hlinv
+    iunfold srvRaftLogInv at Hi
+    icases Hi with ⟨-, #Hclok, -, -, -, -, %Hv⟩
+    iunfold srvClusterOk at Hclok
+    icases Hclok with ⟨-, -, -, -, -, -, -, -, %Hbl, -⟩
+    ipureintro; exact ⟨Hv.1, Hv.2.2.1.1, Hbl⟩
+  obtain ⟨Hvsne, Hbvs, Hbl⟩ := Hvs0
+  have HWsub : srvMemIds (W64 0) γr.boot k0 A₀ ⊆ γr.cfg := by
+    rw [HW]
+    refine (GMap.elem_of_subseteq _ _).2 fun x hx => ?_
+    unfold SrvRaft.cfg
+    rw [GMap.elem_of_list_to_set] at hx ⊢
+    exact List.mem_of_mem_take hx
   -- the restarted storage's snapshot valid (D4) and its persistent part, for the frozen terms
-  imod walSnapCS_valid ⟨γr, [], W64 0⟩ σ cs ⊤ (by simp) (by simp) Hterm Hcs Hcsb $$ [$Hlinv $Hcert]
+  imod walSnapCS_valid ⟨γr, [], W64 0⟩ σ cs ⊤ (by simp) (by simp) Hterm (srvMemIds (W64 0) γr.boot k0 A₀)
+      HWsub H0
+      (fun hb hE => by
+        obtain ⟨x, xs, hx⟩ := List.exists_cons_of_ne_nil Hvsne
+        have hin : x ∈ (GMap.listToSet (γr.vs.take (max k0 A₀.length)) : GSet w64) := by
+          rw [GMap.elem_of_list_to_set, hx, show max k0 A₀.length = (max k0 A₀.length - 1) + 1 by omega,
+            List.take_succ_cons]
+          exact List.mem_cons_self ..
+        rw [← HW, hE] at hin
+        exact GMap.not_elem_of_empty _ hin)
+      (fun hb => by
+        rw [HW, List.take_of_length_le (by show γr.vs.length ≤ _; simp only at hb; omega)]; rfl)
+      (by rw [← Hm]; exact Hcs) Hcsb $$ [$Hlinv $Hcert]
     with Hval
   ihave %Hlt := restart_lastTerm γr A₀ σ Hba Hterm $$ [$HA0 $Hcert]
   iunfold memStorRestarted at Hrest
@@ -375,7 +398,7 @@ theorem raftNode_of_RestartNode
   wp_apply (wp_bnr E γr b ss wal cl sd dq bv cv lok γs [] hw pv [] ctxs
     (fun K => iprop(memStorInvT bv.storage' γs γr.cl K (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) ∗ memStorMeta bv.storage' γs σ.hs ∗
       memSnapNone γs (walSnapCS σ cs)))
-    (.restart σ cs S (min A₀.length σ.commit) (Membership.simple γr.cfg) A₀) k0 sdK sdO none (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
+    (.restart σ cs S (min A₀.length σ.commit) m A₀) k0 sdK sdO none (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
     $$ [Hb Hc Hrest Hval Hpeers HrS Hvac Hwrec]
     as %r Hpost
   · iframe #; iframe Hb Hc Hpeers
@@ -413,8 +436,8 @@ theorem raftNode_of_RestartNode
     · iExactEq Hvac; rfl
     isplitl [HrS]
     · iExactEq HrS; rfl
-    iunfold confView; ileft
-    iExactEq Hconf'; rfl
+    rw [Nat.min_eq_left Hac]
+    iExactEq Hconf; rfl
   icases Hpost with ⟨%n, %γw, %f, %st, %terms, %Hnames, #Hnode, Hrun, #Hpin, Hbpost, #Hidri, #Hsti, Hrd1, Hrd2,
     #Hseed, Hbuilt, Hb, Hpeers, #Hdur, #Harm, #Hbcw, Hwapp, -, Hown, ⟨#Hminv, Hmeta, Hsnone⟩⟩
   iunfold rnBootOwn at Hown
@@ -477,23 +500,14 @@ theorem raftNode_of_RestartNode
   have hghost : rnGhost γw (A₀.take σ.b) = A₀ := by
     unfold rnGhost
     rw [Hwpre, Hwa0, List.nil_append, List.length_take, Nat.min_eq_left Hba, List.take_append_drop]
-  have hcfgv : srvCfgOk γw.node.cfg (rnGhost γw (A₀.take σ.b))
-      ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ := by
-    rw [hghost, Hwnode]
-    exact ⟨Nat.min_le_left _ _, rfl,
-      ⟨γr.cfg, rfl, fun _ h => h, fun _ h1 h2 => absurd h1 h2, H0, Hsz⟩⟩
-  -- (I-N; member-start lead 13) the view's membership row: the applied members' ids at `A₀` are the voters
-  imod srvMemIds_cfg_inv ⟨γr, [], W64 0⟩ k0 A₀ ⊤ (by simp) (by simpa using Hk0b) $$ [Hlinv HA0] with %HidsA
-  · iframe Hlinv HA0
-  simp only [List.nil_append] at HidsA
+  have hcfgv : srvCfgBnd γw.node.cfg := by rw [Hwnode]; exact ⟨H0, Hsz⟩
+  -- (I-N; member-start lead 24a) the view's membership row: raft's view the applied members' ids at `A₀` (the premise)
   have hcfgvN : srvCfgOkN (W64 0) γw.node.boot γw.k0 (rnGhost γw (A₀.take σ.b))
-      ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ := by
+      ⟨min A₀.length σ.commit, m⟩ := by
     rw [hghost, Hwnode, Hwk0]
-    refine ⟨Nat.min_le_left _ _, ?_⟩
-    show _ = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀)
-    rw [HidsA]
+    exact ⟨Nat.min_le_left _ _, Hm⟩
   ihave ⟨Hloop, Happly⟩ := rnToks_of_restart γw (A₀.take σ.b) σ.hs S
-      ⟨min A₀.length σ.commit, Membership.simple γr.cfg⟩ Hwpre hidx (by rw [Hwc0]; exact Nat.le_refl _)
+      ⟨min A₀.length σ.commit, m⟩ Hwpre hidx (by rw [Hwc0]; exact Nat.le_refl _)
       (by simp [rnLogOf, Hwpre, Hws0, Nat.min_eq_left Hba]) hcfgv hcfgvN (by rw [Hwt0])
     $$ [Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0 Hwview]
   · rw [Hsrv, Hwnode, Hwnl, Hwms, Hwγs]
@@ -562,10 +576,7 @@ theorem raftNode_of_RestartNode
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
     · -- the restart data: the restart disjunct
-      iunfold rnRestartOk
-      isplitr
-      · ipureintro; rw [Hwk0, Hwnode, Hwa0]; simpa using Hk0b
-      iright
+      iunfold rnRestartOk; iright
       isplitr
       · ipureintro; rw [Hwpre, Hws0, Hwa0, Hwc0]; exact ⟨rfl, Hba, Hac, by rw [Hwnode]; exact Hnsm⟩
       isplitr
@@ -586,7 +597,8 @@ theorem raftNode_of_RestartNode
     isplitr
     · rw [Hwnode, Hwnl]; iexact Harm
     isplitr
-    · rw [Hwnode, Hwid, Hwsd]; iexact Hsdr
+    · rw [Hwnode, Hwid, Hwsd]
+      iexact Hsdr
     iunfold rnParts at Hparts
     iunfold rnParts
     iNamed Hparts

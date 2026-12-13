@@ -292,6 +292,7 @@ theorem storeR_filesLent (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) 
   · inext; ileft
     iapply storeRest_intro a γw cl nid sd i (wOfR md Hs0 o') Hs0 S0 γsh (if o' then walRestartHist Hs0 else Hs0)
     iunfold walAbsU
+    isimp only [show savedMetaR (wOfR md Hs0 o) = savedMetaR (wOfR md Hs0 o') from rfl] at Hpend
     iframe Hws Hrep Hct Hs Hh1 Hcert' Hgs H1 H2 HR Hpend
   imodintro
   iunfold storeWtR
@@ -434,7 +435,8 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
         ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ md = walMetaEnc id cid⌝ ∗
         ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
         walAbsU (GF := GF) γw (1 : Qp).half (wOfR md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0 ∗
-        ∃ γs, histGsR γw γs ∗ walHistShLbK γs (walRestartHist Hs0) ∗ walHistInvK h γs (walAbsPartK γw h.md)) ∗
+        ∃ γs, histGsR γw γs ∗ walHistShLbK γs (walRestartHist Hs0) ∗ walHistInvK h γs (walAbsPartK γw h.md) ∗
+          (letI := h.W; WalFs.walLenLb w h.dir h.γ.inc (walRestartHist Hs0).length)) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
          WalFs.walAreaRes a.jr)) := by
@@ -449,7 +451,7 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   icases Hb with ⟨%wa, %Hs1, %S0, %γsh, %Hcur, Hws, Hrep, #Hh1, Hct, Hs, #Hcert, #Hgs, H1, H2, HR, Hpend⟩
-  icases Hcode with ⟨Hwfi, Hpw, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
+  icases Hcode with ⟨Hwfi, Hpw, #Hsy, #Hlen, #Hao, Hcp, Hpath, Hres⟩
   ihave #Hh1' := histSR_histAtR γw Hs1 S0 $$ Hh1
   icases histAtR_agree γw _ _ $$ Hh Hh1' with %hh
   subst hh
@@ -472,7 +474,7 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
   have hne : Hs0 ≠ [] := by intro h0; apply hnz; rw [h0]; rfl
   have h1 : 1 ≤ Hs0.length := List.length_pos_iff.2 hne
   have h2 : Hs0.length ≤ (walRestartHist Hs0).length := Robust.walRestartHist_length_ge Hs0
-  imod (hStep cfg a id cid i w σ Hs0 qp (E \ ↑walStoreRN) hdir hrf) $$ [Hd Hwfi Hpw Hlen Hcp Hpath Hres]
+  imod (hStep cfg a id cid i w σ Hs0 qp (E \ ↑walStoreRN) hdir hrf) $$ [Hd Hwfi Hpw Hcp Hpath Hres]
     with ⟨%h, Hhist, %hh, Hok, Hcp, Hpath, Hres⟩
   · isplitl [Hd]
     · iunfold walFilesK
@@ -516,6 +518,7 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
     iunfold storeRaftR
     ileft; iframe HR
     iunfold storePreR
+    isimp only [wOfR, walAbsOfHist, savedMetaR, hmd] at Hpend
     iframe Hpend H1
     isplitr
     · have e := keepTie_restart (GF := GF) cl S0 Hs0 true
@@ -531,6 +534,9 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
   isplitr
   · ipureintro; exact ⟨ha, hinc, hem, hmd⟩
   iexists γsh; iframe Hgs Hlb Hown
+  subst hinc
+  subst ha
+  iexact Hlen
 
 end handle
 

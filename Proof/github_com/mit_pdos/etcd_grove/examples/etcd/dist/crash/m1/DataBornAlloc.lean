@@ -56,6 +56,7 @@ theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   iunfold RD0U at H0
   icases H0 with ⟨%R, %jd, %h, %hp, Htl, Hn, #Hos, #Hab, #Hsi, Hp, Hcp⟩
   obtain ⟨hR, hset, hin, hm⟩ := hp
+  icases touchLeft_kindK L h $$ Htl with ⟨%ht, Htl⟩
   imod idPfxInv_alloc c.gen c.pfx ⊤ $$ Ht with #Hpi
   imodintro
   iunfold RestDBw

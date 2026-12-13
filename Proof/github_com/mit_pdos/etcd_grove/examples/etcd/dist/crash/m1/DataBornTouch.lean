@@ -59,9 +59,10 @@ theorem bornRep_focusG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
+  isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   icases hF n d $$ Hc with ⟨Ha, Hk⟩
@@ -73,11 +74,13 @@ theorem bornRep_focusG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow Hrel
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest v (p' h') k)
   iframe Hv'
+  isimp only [BornPh.run, BornPh.inst]
+  iframe Htr
   isimp only [dataBodyB]
   iframe Hc Hw
 
@@ -94,9 +97,10 @@ theorem bornRep_closeG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, Hx⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
+  isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   ihave Hc := hC n d $$ [Hc Hx]
@@ -106,11 +110,13 @@ theorem bornRep_closeG (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow Hrel
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest v p' k')
   iframe Hv'
+  isimp only [BornPh.run, BornPh.inst]
+  iframe Htr
   isimp only [dataBodyB]
   iframe Hc Hw
 
@@ -131,9 +137,10 @@ theorem bornRep_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
+  isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   icases restCB_probeLendD c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g.γR g.γM d $$ Hc
@@ -145,11 +152,13 @@ theorem bornRep_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data →
   isplitr; · ipureintro; exact hr
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow Hrel
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest none (some (false, hd, q, jd, b)))
   iframe Hv'
+  isimp only [BornPh.run, BornPh.inst]
+  iframe Htr
   isimp only [dataBodyB]
   iframe Hc Hw
 

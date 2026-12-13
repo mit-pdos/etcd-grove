@@ -56,21 +56,23 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 `Pb` is `bootstrap.wp_restartWalk`'s pre beyond `bootContractRC`'s, `Qb` its success post beyond it, `Eb` its error
 post beyond it (nothing), the start mode the data store's `DM L` at `γd γf` (the store's families at the generation:
 (Data/K1 lead 15) the born store's rows are at its generation's context, `m1/RestartDMB.lean`), and raft's restart input and output
-raftcrash's (`Pr`, `Qo`, `Qs`, the WAL keep's at `γw`). -/
+raftcrash's (`Pr`, `Qo`, `Qs`, the WAL keep's at `γw`), the snapshot hook `Sd L γf` the data store's at its floor `γf`
+(member-start lead 22; I-S, I-W). -/
 def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
     (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) : RestartSeams GF :=
   fun L γw γd γf =>
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     letI : MemStorReg GF := ⟨γ.reg⟩
     { Pb := iprop(R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ W.sdAt γw γd γf ∗
           memStorCells (∅ : GMap Loc MemStorNamesRec) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩)
-      Qb := fun i0 h σ Hs i A D =>
+      Qb := fun γB i0 h σ Hs i A D =>
         iprop(⌜i = metaIdx D ∧ uint.nat i = A.length ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗
           srvRLogLb ⟨γ, [], W64 0⟩ A ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗
-          (DM L).Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
+          (DM L).Qd γd γf γB i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
           ksSnapDir cfg.DataDir' γ id ((DM L).Rm γd γf) false)
       Eb := iprop(True)
       Pr := Pr L γw
@@ -80,7 +82,9 @@ def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM 
       TkS := (DM L).TkS γd γf
       Mem := (DM L).Mem γd γf
       Rm := (DM L).Rm γd γf
-      Qs := Qs L γw γd γf }
+      Qs := Qs L γw γd γf
+      Sd := Sd L γf
+      Cb := (DM L).Cb γd γf }
 
 /-- I-R, I-B. The walk can use the fresh storage registry from the
 identity allocation and the concrete member configuration. The seam
@@ -89,9 +93,10 @@ theorem KSwalk_member (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF →
     (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
     (cfg cfg' : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) (r : GName)
     (heq : cfg.DataDir' = cfg'.DataDir') :
-    KSwalk R W DM Pr Qo Qs cfg { γ with reg := r } id = KSwalk R W DM Pr Qo Qs cfg' γ id := by
+    KSwalk R W DM Pr Qo Qs Sd cfg { γ with reg := r } id = KSwalk R W DM Pr Qo Qs Sd cfg' γ id := by
   unfold KSwalk
   rw [heq]
   rfl

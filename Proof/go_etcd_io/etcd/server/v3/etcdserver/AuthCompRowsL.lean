@@ -8,7 +8,7 @@ by `rfl` (`…L_none`). New copies, not in place: the swap waits for the coordin
 
 `isServerBuiltC_of_gapL` is `isServerBuiltC_of_gap` at a lent first start: from `NewServer.wp_proofLent`'s built part
 `srvBuiltGL (some i0)`, the loop's WAL view raft's lend parks (`rnWalViewKF … rnViewK0 f`, `rnLoopTok_of_preKF`), the
-snapshot install's ticket at the start (`L.Tk i0 J 0`, from its provider over code's share of the backend's path) and the
+snapshot install's ticket at the start (`L.Tk γB i0 J 0`, from its provider over code's share of the backend's path) and the
 slot at the mode, `start`'s construction premise at the crash mode.
 -/
 module
@@ -71,7 +71,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "%HEr" ∷ ⌜Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
       (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0)⌝ ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half ∗ "Hwtl" ∷ LW ∗
+    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     "%Hslg" ∷ ⌜∃ m : lease.Mode, lease.runCfg (GF := GF) γr.kv.lm m⌝ ∗
     "%Hρrd" ∷ ⌜ρ.rd = γr⌝ ∗
@@ -165,7 +165,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "#Hrn" ∷ isRaftNode Er γn (srvRAddr s) ∗
     "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half ∗ "Hwtl" ∷ LW ∗
+    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     "%Hslg" ∷ ⌜∃ m : lease.Mode, lease.runCfg (GF := GF) γr.kv.lm m⌝ ∗
     "#Hkvf" ∷ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
@@ -268,17 +268,17 @@ theorem srvBuiltRestartRL_first (lent : Option (SrvLent GF)) (C : AuthC) (s : Lo
 /-- (P10, D6) **`start`'s construction premise at a lent first start** (`isServerBuiltC_of_gap` at the crash mode): from
 `NewServer.wp_proofLent`'s built part `srvBuiltGL (some i0)` and its build gap, the loop's WAL view that raft's lend
 parks (`rnWalViewKF … rnViewK0 f`: with `rnLoopTokPreK` it gives the loop's token, `rnLoopTok_of_preKF`), the snapshot
-install's ticket at the start (`L.Tk i0 J 0`: its provider, given code's share of the backend's path at the directory
+install's ticket at the start (`L.Tk γB i0 J 0`: its provider, given code's share of the backend's path at the directory
 `J`, gives it back with the ticket) and the stop's slot at the mode. The loop's share is keep mode's (`rnWalTokLK`, which
 `rnWalTokLM true` is). -/
 theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (hC : E.authMode = (AuthC.on γa).mode) :
-    srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+    srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗ srvSnapROL L.Rm s ci E γr ∗
-        (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-          backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ∗
+        (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
+          backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ∗
         srvStop.slotL (some L) s E γn Er ⊢
       isServerBuiltCL (some L) (.on γa) s γ ci TM E ρ γr (γr.raft.raft.boot.length) Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
@@ -332,6 +332,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   have HEr3 : Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧ (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) :=
     ⟨h1, h2, h3⟩
   unfold isServerBuiltCL srvBuiltRCL
+  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt]
   iframe Hsk
   iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
   iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu

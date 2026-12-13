@@ -66,8 +66,10 @@ theorem dvView_ccR (s : Loc) (γs : ServerRaftNames) (k0 : Nat) (dv : Option Nod
     (Hty : m.typ = W32 1) (Hdec : ccDecodeV1 m.data = some cm)
     (Hdyn : ∀ n, dv = some n → ccApplyOkR γs.raft cm ∧ lid ∈ γs.raft.cfg ∧
       withIdx ((γs.pre ++ L).map EntryModel.toLE) = γs.pre ++ L ∧
-      (∀ x, ¬ RemovedIn (γs.pre ++ L) x) ∧
-      (∀ x ∈ γs.raft.vs.take (γs.pre ++ L).length, x ∈ srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L)) ∧
+      srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L) =
+        GMap.listToSet (γs.raft.vs.take (max k0 (γs.pre ++ L).length)) ∧
+      srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m])) =
+        GMap.listToSet (γs.raft.vs.take (max k0 (γs.pre ++ (L ++ [m])).length)) ∧
       (∀ x, γs.raft.vs[(γs.pre ++ L).length]? = some x →
         cm.nodeId = x ∧ membership.ccValidOn (restModel kc0 γs.raft.boot (γs.pre ++ L)).bk cm = true)) :
     dvView (GF := GF) γs k0 dv L ∗ dvRes s γs dv (L ++ m :: rest) ∗ srvRunH γs dv ⊢

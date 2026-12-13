@@ -54,14 +54,14 @@ theorem restart_identity (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPs
         ⌜kvCongr ρ.rd.kv c.γk ∧ ρ.ids.gen = c.γk.ids.gen⌝ ∗
         memberRestartFacts { c.γ with reg := r } ρ (memberIdD d i) ∗
         (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
-        R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L (.image x) := by
+        R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L γw (.image x) ∗ memberReceipt R L γw γd := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   obtain ⟨Hcok, -⟩ := hs
   simp only [memberClOk, memberClD, memberClOf] at Hcok
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   simp only [codeImg]
-  iintro ⟨#Hcf, %γw, %γd, %γf, HW, HD, HR⟩
+  iintro ⟨#Hcf, %γw, %γd, %γf, HW, HD, HR, Hrcpt⟩
   icases (BI.persistent_entails_left (restart_prefix c d bl i a L γd γf)) $$ HD with ⟨HD, #Hpi0⟩
   iunfold etcdstart.clusterFacts at Hcf
   icases Hcf with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -⟩
@@ -98,7 +98,7 @@ theorem restart_identity (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPs
   · rw [hraft, hiss', hiss]; iapply (srvRdCtxInv_reg c.γ γr c.issued); iexact Hrc0
   imodintro
   iexists γw, γd, γf, γr, ρ
-  iframe HW HD HR
+  iframe HW HD HR Hrcpt
   isplitr
   · ipureintro; exact ⟨hcg, hgen'⟩
   isplitl []

@@ -50,23 +50,23 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 `cmtInvKc_upd_KB_open`, runs the caller's `srvImageOn` observation on `(Dl, Dn)`, and applies `kbStageB_narrow`;
 if `n ≥ 3`, reads `bootClosed g.γb` directly. -/
 theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (g : DataGB)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf γc : GName) (g : DataGB) (u : Nat)
+    (rp : GName × Ino × Option Nat × GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (γB : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Ino) (r : Option Nat)
     (Out : backend.Data → IProp GF) (gic gout γt : GName) (q : Qp) (R : IProp GF)
     (hobs : ∀ Dl Dn : backend.Data,
       letI : GooseLocalGS GF := atCtxD L;
       letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      ⊢ kbStageB c γf g.γb r Dl Dn -∗ R ={((⊤ \ ↑dataBN) \ ↑cmtN)}=∗
-        kbStageB c γf g.γb r Dl Dn ∗ R ∗ srvImageOn c.γ (metaIdx Dl) Dl ∗ srvImageOn c.γ (metaIdx Dn) Dn) :
+      ⊢ kbStageB c γc g.γb r Dl Dn -∗ R ={((⊤ \ ↑dataBN) \ ↑cmtN)}=∗
+        kbStageB c γc g.γb r Dl Dn ∗ R ∗ srvImageOn c.γ (metaIdx Dl) Dl ∗ srvImageOn c.γ (metaIdx Dn) Dn) :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
-      ghostVar g.γv (1 : Qp).half BornPh.run -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
       monoNatLbOwn g.γb 2 -∗
-      cmtInvKc γB P W Pk i0 (kbStageB c γf g.γb r) (kbStageIC c g.γb) Out gic gout γt -∗
+      cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γt -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ R ={⊤}=∗
-      ghostVar g.γv (1 : Qp).half BornPh.run ∗ bOpen γB q ∗
+      ghostVar g.γv (1 : Qp).half (BornPh.run u rp) ∗ bOpen γB q ∗
       notCrashed (hC := (atCtxD L).goose_crashGS) ∗ R ∗ bootClosed g.γb := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -80,20 +80,20 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   imod inv_acc (show (↑dataBN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, >Hrep⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hw, #Hlr, #Hlp, Hrow, Hrel, %n, Hbit, Hpf, %ph, Hv2, Hbody⟩
+  icases Hrep with ⟨%d, Hw, #Hlr, #Hlp, Hrow, %n, Hbit, Hpf, %ph, Hv2, Htr, Hbody⟩
   icombine Hv Hv2 gives %hph
   obtain ⟨-, rfl⟩ := hph
   ihave %hge := monoNatLbOwn_valid g.γb _ n 2 $$ Hbit Hlb2
   rcases Nat.lt_or_ge n 3 with hlt | hge3
   · obtain rfl : n = 2 := by omega
-    imod cmtInvKc_upd_KB_open γB P W Pk i0 (kbStageB c γf g.γb r) (kbStageIC c g.γb) Out gic gout γt q
+    imod cmtInvKc_upd_KB_open γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γt q
         (⊤ \ ↑dataBN) hsubCmt
         iprop(monoNatAuthOwn g.γb (1 : Qp).half 2 ∗ R)
         iprop(monoNatAuthOwn g.γb (1 : Qp).half 3 ∗ R ∗ bootClosed g.γb)
         (fun Dl Dn => by
           iintro HK ⟨Hbit, HR⟩
           imod hobs Dl Dn $$ HK HR with ⟨HK, HR, #Hil, #Hin⟩
-          imod kbStageB_narrow c γf g.γb r Dl Dn $$ Hbit HK Hil Hin with ⟨Hbit, HK, #Hcl⟩
+          imod kbStageB_narrow c γc g.γb r Dl Dn $$ Hbit HK Hil Hin with ⟨Hbit, HK, #Hcl⟩
           imodintro
           iframe HK Hbit HR Hcl)
         $$ Hci Ho Hnc [Hbit HR] with ⟨Ho, Hnc, Hbit, HR, #Hcl⟩
@@ -104,34 +104,34 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       icases Hpf with (Ht | %h2)
       · iunfold preFinB; ileft; iexact Ht
       · exact absurd h2 (by omega)
-    imod Hclose $$ [Hw Hrow Hrel Hbit Hpf3 Hv2 Hbody] with -
+    imod Hclose $$ [Hw Hrow Hbit Hpf3 Hv2 Htr Hbody] with -
     · inext
       ileft
       iunfold dataRepB
       iexists d
-      iframe Hw Hlr Hlp Hrow Hrel
+      iframe Hw Hlr Hlp Hrow
       iexists 3
       iframe Hbit Hpf3
-      iexists BornPh.run
+      iexists BornPh.run u rp
       isimp only [dataBodyB] at Hbody
       isimp only [dataBodyB]
-      iframe Hv2 Hbody
+      iframe Hv2 Htr Hbody
     imodintro
     iframe Hv Ho Hnc HR Hcl
   · ihave #Hlb : monoNatLbOwn g.γb n $$ [Hbit]
     · iapply monoNatLbOwn_get g.γb (1 : Qp).half n $$ Hbit
     ihave #Hcl : bootClosed g.γb $$ []
     · iunfold bootClosed; iapply monoNatLbOwn_le 3 hge3 $$ Hlb
-    imod Hclose $$ [Hw Hrow Hrel Hbit Hpf Hv2 Hbody] with -
+    imod Hclose $$ [Hw Hrow Hbit Hpf Hv2 Htr Hbody] with -
     · inext
       ileft
       iunfold dataRepB
       iexists d
-      iframe Hw Hlr Hlp Hrow Hrel
+      iframe Hw Hlr Hlp Hrow
       iexists n
       iframe Hbit Hpf
-      iexists BornPh.run
-      iframe Hv2 Hbody
+      iexists BornPh.run u rp
+      iframe Hv2 Htr Hbody
     imodintro
     iframe Hv Ho Hnc HR Hcl
 
@@ -226,7 +226,7 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro _ Hho Hpre
   iunfold backendHoB at Hho
-  icases Hho with ⟨%γf, %g, %x, %γB, #Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hcl⟩
+  icases Hho with ⟨%γf, %g, %x, %γB, %u, #Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hcl⟩
   iunfold PreDB at Hpre
   icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend⟩
   ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
@@ -243,8 +243,8 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   · iunfold dataKeepB; iframe HDS Hcl
   iframe Htok Hpend
   iunfold codeDFB
-  iexists g, x, γB
-  iframe HDS Hv Hx Hbh
+  iexists g, x, γB, u
+  iframe HDS Hv Hbh
 
 end handover
 

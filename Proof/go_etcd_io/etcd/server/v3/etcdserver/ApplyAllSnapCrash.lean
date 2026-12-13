@@ -159,7 +159,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
     letI := srvStor (GF := GF) γr.raft.raft
     iapply (nodeSnapLocal_elem γr.raft.raft.cl nid γd (by rw [Hsloc'.1]; exact hsl))
     iexact Hsloc
-  -- (M6b-6) the backend's own resources at the mode: the ticket `L.Tk i0 J ag` at the current backend's inode `i0`
+  -- (M6b-6) the backend's own resources at the mode: the ticket `L.Tk d.γB i0 J ag` at the current backend's names and inode `i0`
   icases Hsres with ⟨%i0, %J, %d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #Hbf0, HTk0⟩
   obtain rfl := srvBkTie_inj d d0 (hkb.symm.trans Hkb0)
   icombine Half Hal0 gives %Hale
@@ -493,7 +493,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
       srvStopChansM (some i) γr.raft.raft.cl γ' d ∗ backend.bOpen d.γB (srvOpenQ E'.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
+      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
   · iframe Hro1
     iexists is, J', d', al, cfg.DataDir'
     iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
@@ -690,13 +690,13 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
           iunfold taReplayField at HreplayField
           icases HreplayField with ⟨%terms, #Hterms⟩
           (try wp_auto)
-          -- (C2, member-start lead 17) the snapshot's conf state the voters' (`epCsVoters`), the merged message's `V`
-          ihave #HcvIs : epCsIs cs' (Membership.simple γr.raft.raft.cfg) $$ []
-          · rw [← epCsVoters_eq]; iexact Hcv
+          -- (I-N, member-start lead 18) the snapshot's conf state the voters' (`epCsVoters`): a certifiable membership
+          ihave %Hcfgv0 := srvRaftLogInv_cfg γr.raft $$ Hrli
+          ihave #HcvIs : epCsSnap γr.raft (uint.nat sv.Metadata'.Index') cs' $$ []
+          · iapply epCsSnap_of_voters γr.raft _ cs' Hcfgv0.1 $$ Hcv
           wp_apply (hCM s m sm sv.Metadata'.Term' sv.Metadata'.Index' (ciEff γ' st'.k) terms null cs' fv.lg kv' be dq RC RC'
-              RS RS' Qd γr.raft γr.raft.raft.cfg (by rw [hci']; exact Int.le_refl _) hmo.2.1
-              (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩)
-              ((GMap.elem_of_subseteq _ _).2 fun _ h => h))
+              RS RS' Qd γr.raft (by rw [hci']; exact Int.le_refl _) hmo.2.1
+              (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩))
             $$ [Hlr Hkc HRC Hbeo Hbs HRCS Hm HgT]
             as %mg ⟨Hlr, HRS', Hbeo, HgT, %rc, %Dm, %cm, #Hmg, #Hml, #HszC, #Hcsom, %Hcml, Hrs, HQd⟩
           · iframe #; iframe Hlr Hkc HRC Hbeo Hbs HRCS Hm HgT

@@ -78,7 +78,7 @@ theorem probeA_round (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
   iexists ms, _
   iframe Hmsl Hrs Hrun
   iapply (RaftLink.node.wp_Advance_traced n γ N id (st.afterReady ce es h none ss) es none v ms Hh
-    (fun _ h => by cases h) (fun hb => absurd hb Hnb)) $$ [Hdrv Hrec Hv Hcl] [Hms]
+    (fun _ h => by cases h) (fun _ hb => absurd hb Hnb)) $$ [Hdrv Hrec Hv Hcl] [Hms]
   · iframe Hi Hc Hn Hdrv Hv Hcl
     simp only [NodeDriverState.afterReady]
     iframe Hrec
