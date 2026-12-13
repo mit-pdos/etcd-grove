@@ -52997,3 +52997,19 @@ Decision: as above (WAL lead 24).)
 - Untrusted (defs tier, I-W); in theorem A's closure as a definition move (ClosureChk at the push). No axiom,
   trusted text or final statement moves.
 Decision: as above (codex-1 7679058312; WAL lead 59).
+### 2026-12-13 · I-W · The keep's crash reads a non-empty handed log (WAL lead 65; codex-1 #92 7679058312, 7679300621)
+
+- **Defect** (W06 `restartFloorBound.law`, lead 55's `floorRet_freezeAt`): the data store's crash arms need `0 < f →
+  walSyncedIn (walOf w')` for the retired floor `f`; the floor row will hold `0 < f → □ walHandedNz ν` (a handed
+  `walCommitLb ν l`, `l ≠ []`, the snapshot's own), but `walKeep_crash.spec` gave no way to turn that into a fact of
+  the crashed WAL `w`: the body's authority `monoListAuthOwn ν.cm 1 (entL vk)` stays in the invariant and can grow
+  after the crash, so no persistent wand could read a lower bound against it.
+- **Change:** `walHandedNz ν := ∃ l, walCommitLb ν l ∗ ⌜l ≠ []⌝` (persistent). The body's slot becomes `walCmK νk
+  (entL vk)`: the authority whole, or (`rnCmFrozen`, discarded) frozen with `crashed`, as `walCommitK`. Only the
+  enter law updates it (it holds `notCrashed`); the save law's lower-bound check reads either arm. `rnDurK_crashW.law`
+  freezes it and gives its callback `□ (walHandedNz νk.ν -∗ ⌜walNz (Hs.take n) ≠ []⌝)` (by `histOk_entL_nz`).
+  `walKeep_crash.spec` gains a parameter `HN` and the post conjunct `□ (HN -∗ ⌜walSyncedPos (K.αw w)⌝)`;
+  `walKeep_crashK` proves it at `HN := walHandedNz νk.ν`; generic users pass it through.
+- Untrusted (defs tier, I-W); a definition move in theorem A's closure (ClosureChk at the push). No axiom, trusted text
+  or final statement moves.
+Decision: as above (WAL lead 65, under codex-1's scope 7679300621).
