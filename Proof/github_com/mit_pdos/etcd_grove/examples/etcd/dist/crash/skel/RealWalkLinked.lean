@@ -110,6 +110,13 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
   bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   snapIs : ∀ cfg, R.cfgOk cfg → dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+  /-- (G1, ledger W45 Addendum 9) `bootstrapBackend(cfg, true)` at a torn first `Save`: the WAL store kept
+  (`WalU.walHardU`), the data store's handle; an error or the record (`WalU.walHardBU`). The data side's (Data/K1;
+  robust's twin `btfTornOpen.law`). -/
+  bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
+  /-- (G1) `bootstrapWALFromSnapshot` at a torn first `Save` does not return. T1's: the torn arm over the store's lent
+  rows (`wp_tornLentG`, as `Robust.walHaveTornW`), the hard-stop arm (`walDecStopI`) awaiting a lent lemma. -/
+  oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
 
 /-- I-F, I-B, I-S. The 4 remaining open born-store operations at `FDB` (`touchMember`, `bootstrapSnapshot`,
 `bootstrapBackend`, and G2's `dataU.serverRows.law`). The other three `DataUI` operations are already proved at `FDB`:
@@ -121,6 +128,10 @@ structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop
   sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+  /-- (G1) `BornOps.bh`. -/
+  bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
+  /-- (G1) `BornOps.oh`. -/
+  oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
 
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
@@ -145,7 +156,9 @@ theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
       hne wp_removeBackendDurably
     bb := hOpen.bb
     snapIs := fun cfg hc => dataU.snapIs_holdsB u im sameImage p L cfg hc.1.symm
-    rows := hOpen.rows }
+    rows := hOpen.rows
+    bh := hOpen.bh
+    oh := hOpen.oh }
 
 /-- I-F, I-W, I-B. The complete G1 walk at this generation, on the born data store (`FDB`). Its open
 dependencies are the advertised URL check, the open certificate (`bootCert.law`), the WAL creation call and the born
@@ -173,9 +186,9 @@ theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     un := fun cfg hc => WalU.walU_unsaved_spec ?_ ℓ L hL cfg hc.2
     dis := fun cfg hc => WalU.walU_discard_spec ?_ ℓ L hL cfg hc.2
     cr := hCreate
-    bh := fun cfg _ => WalU.walU_backendHard_spec ℓ L _ cfg
-    dwh := fun cfg _ => WalU.walU_dirWHard_spec ℓ L cfg
-    oh := fun cfg _ => WalU.walU_openHard_spec ℓ L cfg
+    bh := hOps.bh
+    dwh := fun cfg hc => WalU.walU_dirWHard_spec ?_ ℓ L hL cfg hc.2
+    oh := hOps.oh
     rm := hOps.rm
     bb := hOps.bb
     sn := hOps.sn
@@ -207,6 +220,10 @@ theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
     intro _ _ _ _
     exact walfs.wal.wp_Discard walSrvMr
+  · intro L0
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
+    intro _ _ _
+    exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable
 
 /-- I-F, I-B, I-W. The actual first-start constructor through the handover inputs, on the born data store
 (`FDB`): the open certificate at the opened store's names (`bootCert.law`, T3's), the born store's operations

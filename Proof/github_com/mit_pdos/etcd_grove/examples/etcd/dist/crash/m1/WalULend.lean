@@ -228,6 +228,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
     simp only [walRestRep]
     isplitr
     · ipureintro; trivial
+    ileft
     obtain ⟨hH, hcut, hm', hs, hp⟩ := hd'
     iexists 0, d'
     iframe Hd' Hcl' Hn'
