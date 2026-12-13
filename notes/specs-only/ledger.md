@@ -53853,3 +53853,13 @@ member state and code quarter. On success, rule out creation from the
 present name, commit daRenDone at the same inode and payload and update
 the two provenance halves. Preserve the store half and return the code
 quarter at that same history. No additional caller or trusted premise.
+
+### 2026-12-13 — Live snapshot lock initialization (I-L, I-B)
+
+Use the received file's own srvImageM and the receiver's log invariant
+to establish srvPr for rbData at the actual start window. The index
+is the length of that same committed prefix. Use the lock half from
+lsOwn_alloc, leaving the other half for the apply link. Share the open
+callback with the first start by taking the established srvPr at its
+input. This gives the floor seed and the batch lock the same image and
+physical names. No new cell, parent premise or trusted statement.
