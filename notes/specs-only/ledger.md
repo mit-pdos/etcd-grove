@@ -51683,3 +51683,10 @@ Lead 2's record (472857eec67's 4b; its patch `d67/l2/ledger/0001-…`) for the t
 - **Polarity.** The apply specs take a new premise (claim less); their callers discharge it from the bundles, whose
   producers (`NewServer*`'s posts, the swap's) claim more. Untrusted; no axiom, no trusted text. Any `tcb --check` row
   move is reported with its polarity.
+- **Amendment (D67 lead 9, same day).** (a) `applyConfChange.spec`'s hook run is taken at the member save's lent read
+  (`mvcc.api.hookRun (E.Pk d) E.f Pre Q (backend.rtHeldBL d.γB d.P d.be)`, the `BL` `MustSaveMemberToBackend.spec`'s
+  `csContractA` already lends) in place of the default `True`: the premise is weaker (a run at the default lends any read,
+  `hookRun_lend`), so the spec is stronger; its producer `apply` gives it by `hookSpec_run` at `apply.bkRd dB`.
+  (b) The mode's tie in `srvEnvOk` is the implication `γ.rd = true → γk.au = false` (the 2901 admin arm's exclusion,
+  `srvEnvOk_au`), not the equation `γ.rd = !γk.au`: the arm needs only this direction, and the boot's `γA.rd` is a
+  separate post of the boot (the law's discharge needs `γA.rd = true` from there). Fewer producer obligations.
