@@ -47186,6 +47186,45 @@ condition survives. Standalone lemmas only, no spec or trust change.
   `kbCmtLaw … S.cl.KBc`. Ported in the proof only, by backend-il's own `kbCmtLaw_of_ic` with the store's step law
   `kbStepI S.cl.KBc S.cl.IC` (`srvLiveTaken`'s, persistent): no statement changes (`srvLentIC.law` keeps `kbIcLaw`).
   `RestartDMB`'s `KSwalk_restartDMB_tkMono` restated at member-start's `modeAt s c0` (every `s`, `c0`).
+## 2026-12-12 — the data store's directory operations at a restart: the touches, the snapshot directory, the member probe (Data/K1 lead 17) — before the edit
+
+- **Spec and defect.** The restart walk (`bootstrap.wp_restartWalk`, restart/BootRestartWalk.lean) runs
+  `TouchDirAll(cfg.DataDir)`, `TouchDirAll(cfg.MemberDir())` (`bootstrap.go:63-68`) over `srvRestartDirs` and
+  `bootstrapSnapshot(cfg)` (`:214-257`) over `ksSnapDir … true` (`snapDirPre`), both in `KSwalk.Pb`, and
+  `bootstrapClusterWithWAL` (`:90`) runs `IsDirWriteable(memberDir)` over the probe `bootFs.memberProbe` the second
+  touch gave. At the born store those resources are the store's: its `rest` arm holds the data and member
+  directories' whole claims (`lvlRow`: `.touch` included, `touchLeft`) and the raw snapshot directory
+  (`snapDirRawM`), the `run` arm the same claims. Handing them to the walk is a loan (v6: none). codex-1 agreed
+  (#92 7662908908, 7662916439, 7662968886): the store operates directly.
+- **Change (decided, untrusted; I-F, I-S, I-B).** Three data-store operations over the code's data handle, stated in
+  restart/Ops.lean beside D1 (`dataR.bootstrapBackend.spec`), proved by the data track at the born store; the walk
+  (codex-1) calls them and drops `srvRestartDirs` and `ksSnapDir … true` from `KSwalk.Pb` and `srvRestartDirs` from
+  `restartFactsLaw`:
+  * `dataR.touchDir.spec R cfg`: at a selector `s : DataDirSel` (`data`: `cfg.DataDir`; `member`:
+    `path.joinModel [cfg.DataDir, "member"]`), `TouchDirAll(cfg.Logger, s.path)` from `R.CodeD L γd γf`: the handle
+    back, and an error (`fmtErrorOk`) or `nil`. Two calls, one law.
+  * `dataR.bootstrapSnapshot.spec R cfg`: `bootstrapSnapshot(cfg)` from `R.CodeD L γd γf`: the snapshotter
+    `snap.isSnapshotter ss (config.snapDirOf cfg.DataDir)` and the handle back. The snapshot directory's invariant
+    (`snapDirInvH` at the start mode's `Rm`) is not returned here: D61's post `DM.Qd` gives it from the `run` arm's
+    handle (lead 16's item 6), so the walk's `Qb` takes it from `Qd`.
+  * `dataR.memberWritable.spec DM cfg`: `IsDirWriteable(path.joinModel [cfg.DataDir, "member"])` from
+    `DM.Qd γd γf i D`: `fmtErrorOkOrNil err` and `DM.Qd γd γf i D` back on every outcome (a stronger form of
+    codex-1's `err ≠ nil ∨ Q`: the store keeps its state across the probe; an error leaves a probe file, which
+    `touchLeft` admits).
+- **Realization plan (the data track's; no arm).** (1) The probe names: the data and member directories' claims'
+  settledness is weakened to every name but `.touch` settled, and every crash of `.touch` absent or a file
+  (M1's `touchAllU`, kept by every `touchOk` step); the crash law reads `.touch`'s kind from it (`touch_crash` takes the
+  kind only). (2) The probe window is a value: a ghost variable of the store's names (halves: the representation and
+  code's handle, `CodeDB`/`bornRunCode`) at `none` or `some (s, h)`; while it is `some`, the selected directory's
+  claim is half in the arm at `h` and half in code's call, the store lending each probe step (`osNamesLend … touchOk`)
+  from inside its invariant (`dataBornRemove_wp`'s shape). (3) A missing member directory at `rest` (`lvlRow`'s
+  `om = none`) is made by the touch (`TouchDirAll`'s `.absent` case, as Go does), raising the level. (4) The snapshot
+  directory stays raw in the store from `rest` to `ren` (no invariant before `run`): `bootstrapSnapshot` is proved
+  over a store-lent raw directory (a new restart mode of `bootstrapSnapshot.specAt`, ledgered when written), and the
+  `run` transition allocates the invariant the `run` arm's handle registers.
+- **Scope.** Defs-tier hypotheses and the store's representation; `KSwalk`, `restartFactsLaw` and `bootOkRK` are
+  outside A's type and the final statement (codex-1's DirsChk, 7662968886); `srvRestartDirs` itself stays (A
+  mentions it). No axiom, trusted model or final statement.
 ## 2026-12-12 — v6 §2.2 step 4 as built: where each piece of the restart store lives in every phase (raftcrash lead 20; I-W, I-R, I-CU; refines 5356593aef5; coordinator's ruling on its sub-question)
 
 - **Coordinator's ruling (#92, to lead 20):** the open WAL's owner is the generic `walHistInvK`, allocated at
@@ -47488,6 +47527,147 @@ least the old realizations. No change to the final statement, an axiom or truste
 - **Scope.** `dataRepB`, the `run` arm and `restartDMB` are outside A's type (ClosureChk, leads 15-17); DataGB gains a field
   (the record-field class if a tcb row moves). No axiom, trusted model or final statement.
 
+## 2026-12-12 — the born store's snapshot directory at the live removal law (coordinator ruling 2, option (i); data-r5) — before the edit
+
+- **Spec and defect.** `rmOpt` (the restart walk's `□ ∀ j < ai, DM.Rm γd γf j` at the durable commit) is unprovable at
+  `restartDMB.Rm := rmRunG` (ledger 97b96341d27): the release witness `ghostMapElem γrm k` is disjoint from `d.snaps`
+  (`relRowB`), so a held `j < ai` has no `Rm j`. The coordinator ruled (#92, on 7663920646) option (i): the `run` arm's
+  directory invariant is stated at the live removal law `rmLiveB γf WLb` (floor ∧ `WLb`); a held image is protected only
+  above the floor ("held ∧ above the floor ⇒ on disk"; images at or below it are not needed by `MOk`); the directory's names
+  are the generation's, not the running backend's; `runHB` carries `snapDirOpen γl`.
+- **Change (decided by the ruling, untrusted; I-S, I-B).** (1) `rmRunB`, `rmRunG`, `relRowB` (and its row in `dataRepB`)
+  deleted; `DataGB.γrm` becomes `DataGB.γS`, the generation's registry of the snapshot directory's names `(γk, γl, γh)`
+  (`dataHBB`'s third registry, handle `dirHB`: `inv snapDirN (snapDirInvK … (img L) (rmLiveB γf WLb)) ∗ snapDirOpen γl`),
+  so a live install keeps the directory invariant while the backend's pin changes; the backend pin `g.γK` shrinks to
+  `(γt, i0, prov)` (`runHB`: the commit invariant only). (2) `restartDMB.Rm L γd γf := rmLiveB γf (WLb L γf)` and `Qd`'s
+  handle at it (`restartDMB_snapDir` unchanged in shape). (3) The `run` arm's crash (`runB_crash`, `bornRun_crash`) keeps
+  the held images a refutation covers: `runB_crash` takes a filter `S Dl` and `□ ∀ k Dl Dn, held k → S Dl k → KB Dl Dn -∗
+  Rm k -∗ False` (in place of `dataRunB`'s `U` row) and posts `RestDBRP` at `d.snaps` filtered by `S Dl`; the store's
+  crash core uses `S Dl k := metaIdx Dl < k` (refuted by the payload's floor, `bornFloor`: `rmLiveB k` gives `floor ≥ k`)
+  and `dcur := daCur (d filtered) Dl Dn` (`MOk` kept: a dropped `j ≤ metaIdx Dl ≤ metaIdx Dn` is below every backend
+  left); arm `U`'s crash core (`noRecord w'`) uses `S := True` (`rmLiveB` refuted by the WAL crash's `WLb` wand), so its
+  `dataCrashCU` is unchanged.
+- **Obligation it moves.** lead 18's receive obligation (`relRowB` disjointness) becomes ruling 3's: `daRecv` branches on
+  the index at or below the floor (covered by the floor, not held again).
+- **Scope.** `DataGB`, `dataRepB`, the `run` arm, `runB_crash` and `restartDMB` are outside A's type (ClosureChk, leads
+  15-18). No axiom, trusted model or final statement.
+
+## 2026-12-12 — amendment to 303b2db0e62: `relRowB` and `DataGB.γrm` kept (the coordinator's reconciliation; data-r5)
+
+- The coordinator asked to keep lead 18's generation-owned `γrm` and `relRowB`, and to restate `Rm` per (i) on top of
+  them only if `rmRunG` does not give `rmOpt`. It does not: a held `j < ai` has no release witness, because `relRowB` keeps the
+  map disjoint from `d.snaps`. So `Rm` is `rmLiveB`, as 303b2db0e62 states.
+- **Corrections to 303b2db0e62:**
+  - `relRowB` stays in `dataRepB` (one authority, one owner, allocated empty at the open). It keeps
+    `relRowB_snaps` and loses `relRowB_held`, which was its only reader under `rmRunB`; under (i) nothing reads it.
+  - `DataGB.γrm` stays. `DataGB.γS` is a new field beside it (in place of a rename).
+  - `rmRunB` and `rmRunG` are deleted as stated.
+- **The crash-core call sites** destructure the row and drop it.
+
+## 2026-12-12 — `relRowB` and `DataGB.γrm` deleted (coordinator's ruling on the amendment above; data-r5 lead 3)
+
+- **Spec:** `dataRepB` (the born store's representation, I-B/I-S) and `DataGB` (the generation's names).
+- **Defect:** the amendment kept `relRowB` (the released-key map, disjoint from `d.snaps`) and its name `DataGB.γrm`.
+  Under option (i) nothing reads or writes the map, and its disjointness is existential over `relSet`: every receive
+  step (`daRecv`) adding `j` to `d.snaps` must show `j ∉ relSet` with no way to know `relSet`, an unprovable side
+  condition (data-r5 lead 2's finding, 2026-12-12 late).
+- **Change (ruled by the coordinator, untrusted; I-S, I-B):** `relRowB`, `relRowB_timeless`, `relRowB_snaps`, its row in
+  `dataRepB`, its allocation at the open (`DataBornOpen`) and the field `DataGB.γrm` (and its slot in `DataGB.code`) are
+  deleted; the call sites that destructured the row lose the slot. This supersedes the amendment's "Corrections".
+- **Scope.** `DataGB` and `dataRepB` are outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's removal facts gain a take disjunct (`rmTB`); item 1's live install (data-r5 lead 3)
+
+- **Spec:** the born store's snapshot directory removal facts: `dirHB` (the generation's directory invariant),
+  `restartDMB.Rm` (what `srvSnapROL L.Rm`, `storage.Release` and `SaveDBFrom` see at a lent start), `DataGB`,
+  `dataRepB`. I-S, I-B.
+- **Defect:** under 303b2db0e62 (option (i)) the directory invariant is at `rmLiveB γf WLb` (floor ∧ `WLb`). A live
+  install takes the image `j` out of that invariant (`snapDir_takeQ_mask`: the only producer of the sealed
+  `storage.snapHeldQ` that `OpenSnapshotBackend` renames), and the take must store `□ Rm j` there. With `Rm = rmLiveB`
+  that needs the floor at `j`, but the floor is bounded by the running backend's durable data (`bornFloor`,
+  `metaIdx Dl < j` at an install, server.go:1057). So the take is unprovable. The overlay had the same need: its
+  `dataRmG`'s third disjunct, the live mark `dataLMark` (robust/DataLive.lean, `dataLiveTake`).
+- **Change (untrusted; I-S, I-B):**
+  - `DataGB.γT`, a new field: the generation's taken-index map (`GMap w64 Unit`), with pins
+    `takenB g k := ghostMapElem g.γT k □ ()`.
+  - The removal facts become `rmTB g γf WLb k := rmLiveB γf WLb k ∨ takenB g k`. They apply to `dirHB`'s invariant,
+    `dataRunB`'s directory in the `run` arm, and `restartDMB.Rm` (`g` from `γf` by `gnAtB`).
+  - The row `takeRowB g γf WLb x := ∃ T, ghostMapAuth g.γT 1 T ∗ □ ∀ k ∈ T, ⌜x = some k⌝ ∨ rmLiveB γf WLb k`, where `x`
+    is the install in flight. It sits in `dataRepB` at `x = none` until the `run` arm carries the install (step B).
+  - The take mints `takenB g j` into the invariant only. Code gets no copy, so no `Release` can use it.
+  - A crash at `x = none` converts `rmTB` to `rmLiveB` with the row (`takenB k` ∗ authority ⇒ `k ∈ T` ⇒ `rmLiveB k`).
+    The refutation of a held image's removal (`runB_crash`'s `Hnr`) reads the row's authority as a frame.
+  - At the rename's completion (`daRenDone`, step B) the floor reaches `metaIdx Ds ≥ j`, and `WLb j` is
+    `optLb WLb d.prov`'s. So the in-flight `j` gets `rmLiveB j`, and the row returns to `x = none`.
+- **Why not reuse the receipt map (`recRowB`, `snapRecF`):** receipts are public (`srvSnapSd`). With
+  `Rm ⊇ recorded`, `Release` could remove a held image above the floor, and the crash's held-image refutation fails.
+- **Plan (item 1, in green steps):**
+  - (A) This change at `x = none`: `γT`, `takenB`, `rmTB`, `takeRowB`, the open's allocation, the run crash's
+    conversion, and `restartDMB.Rm`.
+  - (B) The `run` arm with the install in flight (`x = some j`). Lend, then rename rows beside the running pin, with
+    `d.ren = some j` from the rename on. Its crash joins `bornRen_crash`'s pair outcome with `runB_crash`'s commit
+    invariant.
+  - (C) The take, rename, durable and open updates (born counterparts of `dataLiveTake`, `dataLive_renM`,
+    `dataLiveRecOpen` and `dataPostRunL`).
+  - (D) `SrvLentAt` restated over the born store, then `ApplyAllSnapCrash`, `applySnapshot.specSnapM`'s
+    `srvLiveTaken` and `SnapApplyWalkCrash` ported.
+- **Scope.** All of it is outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+  `snapDirInvK` and the snapshot axioms are unchanged: `rmTB` is only a new instance of their `Rm` parameter.
+
+## 2026-12-12 — the live install's lend: the store keeps half the taken file, revived at a crash (data-r5 lead 4; item 1 step B point (1))
+
+- **Spec:** the born store's run arm with an install in flight (`dataRepB`'s `takeRowB … x`, `x = some j`,
+  `d.ren = none`); the snapshot directory's crash with M named (`snapDir_crashRawM`). I-S, I-B.
+- **Defect:** at `x = some j` the take (`snapDir_take*`) left `j ∈ E \ M` in the directory's invariant, with `Rm j`
+  the take's pin `takenB g j`. A crash before the rename then has no removal fact for `j` that converts to the
+  crashed WAL's `rmLawW` (the floor is below `j`), and `j` is still in `d.snaps`, so the crash's directory must hold it.
+- **Change (untrusted; decided under the one-invariant rule):**
+  - The take lends, as the overlay's `dataLiveTake` did (`storage.snapHeld_lend`). Code gets `snapHeldQ … ½ js (· = i)`
+    for `OpenSnapshotBackend` at `c1 = ½`, `s1 = some ½`. The store keeps the lend record in the run arm's install row
+    at `x = some j ∧ d.ren = none`: the other half of `<j>.snap.db`'s claim at the snapshot directory `js`, the name's
+    durable crash promise, the settled file and the image's pin.
+  - The install row is a row of the one run arm, indexed by the data `(x, d.ren)`, not a new arm: nothing at
+    `x = none`, the lend at `x = some j ∧ d.ren = none`, the rename record at `d.ren = some j` (step B point (2)).
+  - At a crash the lend record is the revival kit (`reviveG … (some (j, Dj))`) of a new `snapDir_crashRawMK`
+    (`snapDir_crashRawM` with `bodyCrashK`'s revival, M named, `keepMK`). So `j` returns to M, and the removal facts
+    are needed only away from `j` (`kidx`), where the row gives `rmLiveB`.
+- **Open (asked on #92 7664604704, to codex-1):** points (2) and (3), the floor's owner while two backends are open.
+- **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-12 — the born floor's owner while two backends are open: the store's, with a cap per backend (data-r5 lead 4; item 1 step B points (2), (3))
+
+- **Spec:** the born store's floor `γf` (`bornFloor`, inside the payload `kbStageB`/`dsKBF`), the run arm, `dataRepB`.
+  I-S, I-B, I-L.
+- **Defect:** the floor's authority `monoNatAuthOwn γf 1 f` sits in the running backend's payload, inside its commit
+  invariant. A live install must raise it to `j` at the rename's durable completion, `rmLiveB j` for the taken index,
+  and give the new open `bornFloor γf Ds Ds`. Meanwhile the old backend stays open until the asynchronous `oldbe.Close()`
+  (server.go:1150), and its payload may be out at a commit, so the store cannot take the authority. A crash that keeps
+  the rename (`d.ren = some j`) needs `f ≤ idx Ds`, but the old commit invariant only gives `f ≤ idx Dl_old`.
+- **Change (untrusted; asked on #92 7664604704, answered by codex-1 7664618698; decided):**
+  - **P1.** The floor's authority moves into the store (`dataRepB`).
+    - Each backend's payload holds a cap `monoNatAuthOwn γc 1 (idx Dl)` instead, which the payload's own steps raise:
+      `kbStageB_step_obs` at `S ≠ Dn` moves `(Dl, Dn)` to `(Dn, S)`, so the cap rises with every change of `Dl`, not
+      only at a sync. Equal `S` leaves the pair. A step returns its receipt `monoNatLbOwn γc (idx Dl)`, so the store
+      can raise `f` later.
+    - `γc` goes in the running pin (`g.γK`'s value). The store keeps `monoNatLbOwn γc f` for the current pin. At a
+      crash, `f ≤ idx Dl ≤ idx Dn`, as today.
+    - At the rename, the store allocates `γc'` at `idx Ds` for the new payload. At the durable completion it moves the
+      pin to `γc'`, raises `f` to `j` (`f ≤ j ≤ idx Ds`) and mints `rmLiveB j` with `WLb j` (`optLb WLb d.prov`).
+    - The old payload's `γc` is orphaned with its file, so the old backend needs no retirement. codex-1's `Last Dn`
+      (the writer's order `π.q`, il-stage-codex1 aa3599f4409, m1/SrvLentFloor) is a different name and stays in the
+      live commit invariant.
+  - **γb (codex-1's correction).** `kbStageB` and `dataRepB` hold half each of the stage. A new backend opened while
+    the old one is still open must not take a third half. An installed backend is past `Start`, so its payload uses the
+    persistent `bootClosed γb` with the strict rows (no boot-window escape). The old backend keeps its share.
+  - **P2.** The take bounds the store's own `f ≤ j`, and while `d.ren = some j` no raise goes above `j`: an old
+    backend's asynchronous sync must not advance the current pin's floor. On a kept rename, `f ≤ j ≤ idx Ds`. On a lost
+    rename, the old pin's `γc` receipt bounds `f` by `idx Dl_old`.
+    - The bound at the take comes from an applied upper bound kept at every point that can raise `f` (`f ≤` the applied
+      index; code's `appliedi < j`, server.go:1057). It is read at one synchronized point.
+    - It is not inferred from the backend mutex, and not from the hook: the old `srvLockQ` is `metaTMR`'s, inside
+      `batchLockInv`, and `consInvAt` bounds the stored index by `ciEff` without `π.q`.
+- **Scope.** Outside theorem A's type (ClosureChk to be rerun when it lands). `kbStageB` is mentioned by codex-1's
+  `srvLentICB` (agreed). No axiom, trusted model or final statement.
 ## 2026-12-12 — the born store's probe window: `TouchDirAll`'s probe lent from the `rest` arm (Data/K1 lead 19) — before the edit
 
 - **Spec and defect.** `dataR.touchDir.spec` (Ops.lean, ledger 4261ef42fb2) serves `TouchDirAll(dd)` and
@@ -47638,3 +47818,45 @@ The caller has a literal without unknown fields. Its membership at the
 certified commit is the nonempty bounded simple configuration, and
 readyFits bounds the committed log. Return these facts with the
 snapshot certificate. No extra hypothesis reaches the restart caller.
+## 2026-12-13 — P1 in code: the cap in the payload, the floor row in the store (data-r5 lead 5; item 1 step B point (2))
+
+- **Spec:** `kbStageB` (DataBornStage), the `ropen`/`ren`/`run` arms of `dataBodyB`, the record and run pins
+  (`recHB`, `runHB`), `bornRunF`. I-S, I-B, I-L. Implements ledger 41af8b64f80's P1.
+- **Change (untrusted; decided):**
+  - `kbStageB c γc γb r Dl Dn`: its last parameter is now the backend's cap `γc`, and the payload holds
+    `monoNatAuthOwn γc 1 (idx Dl)` in place of `bornFloor γf Dl Dn`. Every step raises it to the new `Dl`.
+  - New `floorRowB γf γc := ∃ f, monoNatAuthOwn γf 1 f ∗ monoNatLbOwn γc f`: the store's floor below the cap of the
+    backend its arm names. The `ropen`, `ren` and `run` arms hold it. The record pin (`g.γO`) and the run pin (`g.γK`)
+    gain the cap's name as their last field, so the arm and the registry agree on `γc`.
+  - The `rest` arm keeps the floor as today (`dsKBF`'s `bornFloor γf D D`, or the bare authority): no backend is open
+    there, so the bound is pure. Reason for the second form: a different fact (no cap exists), not a moved token.
+  - `kbStageB_open` allocates the cap at `idx D` and returns the floor row; `kbStageB_crash` and
+    `kbStageB_rmLive_above` take the floor row and give back `bornFloor γf Dl Dn` (cap ≥ f, `idx Dl ≤ idx Dn`), so the
+    crash lemmas are unchanged past that point.
+- **Not yet:** P2 (`f ≤ j` at the take) and the rename's cap allocation and pin move (steps B/C).
+- **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-13 — the zero index: a removal at `0` is justified at `1` (data-r5 lead 6; codex-1 #92 7664970398) — before the edit
+
+- **Spec:** `rmLiveB`, `rmLiveF`, `rmLawW` (DataURestW), the born store's removal facts (`rmTB`, `restartDMB.Rm`). I-S, I-W.
+- **Defect (codex-1, #92 7664970398).** `srvRmSup` (SnapRmSup.lean) promises the removal fact `Rm j` for **every**
+  `j < ai`, as `ReleaseSnapDBs.spec` (a trust-boundary axiom) needs, `j = 0` included. The born store's `Rm` is
+  `rmTB`, whose live form `rmLiveB` carried `⌜0 < uint.nat k⌝`: at `j = 0` the supply's premises (the synced commit
+  and its resource) would give `False`, so no producer could exist.
+- **Evidence (Go).** No `0.snap.db` is ever written by etcd: `SaveDBFrom` runs on a received `MsgSnap`, and raft never
+  sends an empty snapshot (`maybeSendSnapshot` panics on `IsEmptySnap`, index `0`). But the proof cannot see it: the
+  image certificate allows index `0` (`srvImageOn`'s `⌜i = W64 0⌝ ∨ srvCIPair …`), and `SaveDBFrom`/`ReleaseSnapDBs`
+  (axioms) and the directory invariant (`snapDirInvH`, in their statements) say nothing of positivity. Proving the entry
+  positive would put a new fact into trusted text (the directory invariant or the axioms) and thread raft's non-empty
+  snapshot through the network protocol. Rejected for that reason.
+- **Change (decided, untrusted).** Keep the index-0 case in the removal law itself: `rmAt k := max 1 (uint.nat k)`, and
+  the WAL half of each removal form is at `rmAt k` (`□ WLb (rmAt k)`; `rmLawW`'s `walDurCommitGe (walOf w) (rmAt k)`),
+  the `⌜0 < uint.nat k⌝` conjunct dropped; the floor half stays at `k` (`monoNatLbOwn γf (uint.nat k)`, `uint.nat k ≤
+  f`, the held `db` reaching `k`). At `k ≥ 1` the forms are the old ones. Go matches: `ReleaseSnapDBs` removes
+  `<j>.snap.db` only for `j < ai`, so `ai ≥ 1 = rmAt 0`, after `SaveSnap` synced the WAL at `ai`
+  (`storage.go:75-81`); a removed `0.snap.db` (if one existed) is covered by the same durable commit as `1.snap.db`.
+  The positive WAL bound still gives the synced record the crash needs (`walSyncedPos`, `rmLiveB_bootClosed`).
+- **Producer consequence.** The supply (rmOpt) gives `rmLiveB j` for `j < ai` from `WLb` at `ai` and the floor at `ai`:
+  it needs `WLb` downward closed at `rmAt j ≤ ai`, as it did for `j ≥ 1`. codex-1 keeps the endpoint `ai` (durable at
+  `ai`, not removable) on the server side.
+- **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.

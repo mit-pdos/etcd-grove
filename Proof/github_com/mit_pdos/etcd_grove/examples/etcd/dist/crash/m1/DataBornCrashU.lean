@@ -233,7 +233,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   imod Hclose $$ [Htok] with -
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hrow, Hrel, %n, Hbit, Hpf, %ph, -, Hb⟩
+  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
   ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
   subst e
   ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
@@ -279,12 +279,21 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     isimp only [dataBodyB] at Hb
     icases Hb with ⟨%Dn, %Ds, %hds, -⟩
     exact absurd (hren.symm.trans hds.2.1) (by simp)
-  | running p =>
+  | running x p =>
+    isimp only [BornPh.inst] at Htr
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) p
-      $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Hrel HA2 Hin Hic
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p
+      $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
+    · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
+      ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
+      ihave Hk := HL $$ %k Hrm
+      iapply (rmLawW_noRecord hw' d k) $$ Hk
+    have ed : ({ d with snaps := snapsKeep (fun _ => True) d.snaps } : DA) = d := by
+      cases d; simp only [snapsKeep_true]
+    simp only [ed] at hok
+    rw [ed]
     icases Hpre with (%hpre | #Hl2)
     rotate_left
     · iexfalso; iapply preFinB_lb g.γpf g.γb _ n $$ Hpf0 Hpf Hbit Hl2

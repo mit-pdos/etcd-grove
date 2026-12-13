@@ -305,6 +305,69 @@ theorem snapDirRawM_rm_monoNat (R : Roots) (sd : GoString) (γd γf : GName) (f 
     ipureintro
     exact Classical.byContradiction fun hgt => hbad ⟨i, hi.1, hi.2, hgt⟩
 
+/-- (I-S; ledger d5730d0312c) **Removal facts converted under a frame, over a finite map's keys**: the stored facts at
+the keys of `m`, each turned into `Rm'` by a step that reads and gives back `F` (a map's authority read against a
+pin). -/
+theorem rmKeys_frame {V : Type} (Rm Rm' : w64 → IProp GF) [∀ i, Persistent (Rm' i)] (F : IProp GF) :
+    ∀ m : GMap w64 V, (□ (∀ i, ⌜m !! i ≠ none⌝ → Rm i)) ∗ □ (∀ i, F -∗ Rm i -∗ F ∗ Rm' i) ∗ F ⊢
+      F ∗ □ (∀ i, ⌜m !! i ≠ none⌝ → Rm' i) := by
+  refine GMap.map_ind ?_ ?_
+  · iintro ⟨-, -, HF⟩
+    iframe HF
+    iintro !> %i %hi
+    exact absurd (GMap.lookup_empty i) hi
+  · intro k v m hk IH
+    iintro ⟨#Hr, #Hm, HF⟩
+    have hkk : (<[k := v]> m) !! k ≠ none := by rw [GMap.lookup_insert]; simp
+    ihave #Hrk := Hr $$ %k %hkk
+    icases Hm $$ %k HF Hrk with ⟨HF, #Hk'⟩
+    icases IH $$ [HF] with ⟨HF, #HIH⟩
+    · iframe HF Hm
+      iintro !> %i %hi
+      have hik : k ≠ i := fun e => by subst e; exact hi hk
+      iapply Hr
+      ipureintro; rw [GMap.lookup_insert_ne m v hik]; exact hi
+    iframe HF
+    iintro !> %i %hi
+    by_cases hik : k = i
+    · subst hik; iexact Hk'
+    · iapply HIH
+      ipureintro; rw [GMap.lookup_insert_ne m v hik] at hi; exact hi
+
+/-- (I-S; ledger d5730d0312c) **`snapDirRawM_monoRm` under a frame**: the removal facts of the indices saved and gone
+converted by a step that reads and gives back `F` (the born store's taken-index authority, `takeRowB`), the new facts
+persistent. -/
+theorem snapDirRawM_monoRmF (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm Rm' : w64 → IProp GF) [∀ i, Persistent (Rm' i)] (M : GMap w64 Data) (E : GMap w64 Unit) (F : IProp GF) :
+    ⊢ □ (∀ i, F -∗ Rm i -∗ F ∗ Rm' i) -∗ F -∗ snapDirRawM R sd γd img Rm M E -∗
+      F ∗ snapDirRawM R sd γd img Rm' M E := by
+  iintro #Hm HFr H
+  iunfold snapDirRawM at H
+  icases H with ⟨%J, %h, %F', Hd, Ht, Ha, %hF, HM, HF, #HE, #HR⟩
+  icases rmKeys_frame (fun i => iprop(⌜M !! i = none⌝ → Rm i)) (fun i => iprop(⌜M !! i = none⌝ → Rm' i)) F E
+    $$ [HFr] with ⟨HFr, #HR'⟩
+  · iframe HFr
+    isplitr
+    · iintro !> %i %hi %hm
+      have hh : E !! i ≠ none ∧ M !! i = none := ⟨hi, hm⟩
+      iapply HR $$ %i %hh
+    iintro !> %i HFr Hr
+    by_cases hm : M !! i = none
+    · ihave Hri := Hr $$ %hm
+      icases Hm $$ %i HFr Hri with ⟨HFr, #Hr'⟩
+      iframe HFr
+      iintro -; iexact Hr'
+    · iframe HFr
+      iintro %hm'; exact absurd hm' hm
+  iframe HFr
+  iunfold snapDirRawM
+  iexists J, h, F'
+  iframe Hd Ht Ha HM HF HE
+  isplitr; · ipureintro; exact hF
+  iintro !> %i %hi
+  obtain ⟨hi1, hi2⟩ := hi
+  iapply HR' $$ %i %hi1 %hi2
+
 end gdefs
 
 end snapCrash
