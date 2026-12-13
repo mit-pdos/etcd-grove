@@ -48020,3 +48020,39 @@ representation, a model, or an axiom. The actual producers must maintain the row
   - Code's knowledge `u ≤ max c0 ai` (the old `dataTakeFree g x0`'s bound) is the server's ticket's (`restartDMB.Tk`,
     step D, with codex-1). Until then `bornRunCode` and `codeDFB` hold the view at some `u` (no bound claimed).
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
+- **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
+  first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
+  (data-r5's `cmtInvKc_upd_KB_open`, `m1/DataBornFreshUI.lean`, which unfolds the pre-`Last` `cmtBodyK`). All proved
+  or defs; none a trust boundary, in `etc/tcb-baseline.txt`, or a final statement.
+- **Defect** (codex-1 stage-1 review, P0 "first exhibit one call that seeds Pr and Last and survives Finalize";
+  `stage1-backend-review.md` items 2, 3, 5). No call site instantiates `openPreR` at a non-trivial `Pr` or a seeded
+  `Last`; `srvFloor_seed` needs the lock authority `srvLockQ π.q π.m0.1` that `snap_create` already consumed before the
+  callback runs (so a seed outside the callback would need the authority twice); and `Finalize`'s stage bump opens the
+  commit invariant as `cmtBodyK`, which no longer is its content.
+- **Decision** (no change to the four constructor specs' binders):
+  * `Pr`/`Hk` stay `BNames`-indexed families, fixed at the `OpenBackend` call. At `bootstrapBackend`'s first open they
+    are chosen after the apply names are allocated: `Pr γB := srvPr γr k0 π0.ls` (`(futPhys π0 γB).ls = π0.ls`), the
+    lock's half of the I-L counter the allocation used to drop (`lsOwn_alloc`'s second half). `Hk` is the caller's.
+  * `Last` is chosen INSIDE the callback, at the callback's actual `(i0, γB)` and `π := futPhys π0 γB`: the callback
+    lends `srvLockQ π0.q π0.m0.1` to `srvFloor_seed` (giving `Last := srvFloorLast π0.q`, `Last D0` and the law at
+    `Pr γB`/`Hk γB`) and then hands the same authority to `snap_create`'s update (one authority, used once). So the
+    callback takes `snap_create`'s update as a function of the authority, not an update already applied to it.
+  * The initial `Pr γB (rbData P D0)` is `srvPr`'s boot-window arm at `A = []`: `srvRLogLb γr.raft []`, the counter
+    half at `0`, `γr.raft.pre = []`, `γr.kv.c0 = 0`, and `bootWinOk (rbData P D0)` from `bkPreImage D0`.
+  * Stated interface hypotheses (not proved here; owners): the stage law `□ ∀ γB, liveStageR c γb γB P W (Pk γB) (Pr γB)
+    (Hk γB)` (Data/agy-1, with the hook certificate; review item 4/5), and the hooks' save transfer
+    `hooksOk_server_futR`'s `lkCertW … (Pr γB) (Hc γB)`, `hHs`, `hHk` (point 3; at `Hc = Hs = Hk = True` they hold, and
+    `lkCertW_frameTrue` proves the certificate wand at every `Pr`).
+  * `Finalize`: new backend lemma `cmtInvKc_updKB_open` (at any `Pr`, `Hk`; `cmtInvLastR`): with `bOpen` and
+    `notCrashed`, a timeless payload update at the running record's `(Dl, Dc)` with zero credits, the private `Last Dc`
+    and the committed data `Dc` unchanged. agy-1 ports `m1/DataBornFreshUI`/`DataBornFinalize`/`DataBornHandover` onto it.
+    The lock side: `Finalize`'s bucket creations keep `srvPr`'s boot-window arm (`srvPrBoot_create`).
+  * New module `m1/OpenSeed.lean` (defs tier): the callback at these choices (`openSeed_fresh`), `openPreR` from it, and
+    the chain open-post → `Finalize`'s update with `Last` kept.
+- **Not done (recorded).** `bootstrapBackend.spec` keeps `Pr := True`: its caller cannot name `π0.ls`, so the spec's
+  first-start arm must take `Pr`/`Hk` as families over the apply phys (or `(γr, k0)`) and the stage law; that and
+  `bootstrappedCluster.Finalize.spec` at `Pr` (its writers carrying `srvPr` through Lock/Unlock) are the next step. The held
+  predicate (`Pkh`/`Sv`, point 2) is not needed by the credit-free update and stays at `Pk`/`True`.
+- **Polarity.** Additive: new lemmas and one defs module; no existing statement changes. No axiom, trusted text, model or
+  final statement.
