@@ -47421,3 +47421,24 @@ law nor the final theorem is altered.
 - **Defect.** The walk's duplicate ownership of srvRestartDirs and snapDirPre contradicts the born store. After bootstrapBackend the member-directory probe must use the run handle. See 7663121251 and lead 17's ledger above.
 - **Change.** Take the three data operations at their recorded statements. Generalize the bootstrapClusterWithWAL probe and the cluster caller to a carried code resource. Use the run handle for the writable check, obtained from D61. Obtain the live snapshot directory invariant at Qd. Remove physical directories from the seam's precondition and restartFactsLaw. At bootOkRK for a crash with an open WAL, record the length bound, retaining the original physical row for a plain restart.
 - **Polarity.** The crash walk requires store operations and supplies no exclusive directory claims. The code precondition and result lose those duplicated claims. Existing plain bootstrap and graceful rows remain. No axiom or trusted text change.
+
+## 2026-12-12 — #92 W02 (#12), I-F I-W I-B, the fresh keep's handover at NewServer's last step (zeldovich-4, T1 lead 7)
+- **Spec.** `NewServer.specFreshK` (`skel/Specs/NewServerFresh.lean`), its proof `NewServer.wp_proofFreshCore`
+  (`skel/NewServerFreshCore.lean`), and `freshReturn`/`newServerFresh.toHandover` (`skel/NewServerFreshHandover.lean`).
+- **Defect.** `newServerFresh.law`'s success post is a plain wand into an arbitrary continuation, but the fresh keep's
+  handover (`fresh_handover`, W45 `ImgR.walHandover.spec`, D59 `ImgR.dataHandover.spec`) consumes `notCrashed`, which is
+  only available at a non-value step (`wp_notCrashed_acc`). The core returned the handover's inputs (the code's
+  handover token, receipt 0, `walHandleHoU`, `backendHoU`, the code's WAL half at `Create`'s commit, `isDataStoreO`) at
+  its value, where nothing can run the handover (codex-1, #92 7664595208 item 4). The facade's own text (`builtI`) says the
+  handover runs at the end of `NewServer`, before `Start`.
+- **Change.** `specFreshK` takes, for any `Ko : IProp`, a precondition `Hho`: the five handover inputs and `notCrashed`
+  give `notCrashed ∗ Ko` by an update at `⊤`; its success post carries `Ko` in place of the five inputs. The core runs
+  `Hho` at its last non-value step (the `return`). `freshReturn` then carries the handover's outputs (`R.CodeWF`,
+  `R.CodeDF` at one `γf`) instead of its inputs; `freshReturn_handover` is replaced by the instantiation of `Ko` with
+  `fresh_handover` (W45, D59, the cell, `Clb`, `αwMadeNil`) in `newServerFresh_to_handover_of_core`, which gains `hWh`,
+  `hDh`. Then `newServerFresh.law` follows from `toHandover` and W27's seam supply (`freshSeam.law`, stated in
+  `skel/RealFreshLawLinked.lean`: from the code handles and the return's rows, an update at `⊤` gives `freshComplete`'s
+  inputs), by `wp_fupd` at the value (no `notCrashed` needed there).
+- **Polarity.** Precondition gains a law the caller proves (`fresh_handover`, already proved); the post claims the
+  handover's outputs, which the caller previously had to obtain itself and could not. No axiom, trusted text or final
+  statement; theorem A unchanged.
