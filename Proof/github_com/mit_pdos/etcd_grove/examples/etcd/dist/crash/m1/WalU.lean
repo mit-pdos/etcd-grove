@@ -371,10 +371,13 @@ def lendArm (γw : GName) : IProp GF := token (GF := GF) (auxUOf γw).2.2
 
 /-- **The store lent** (I-R, I-W; `bootstrap.go:677-681`: `newRaftNode` hands raft's durability the created WAL's
 history, `walHistH h [] true`): `storeCore` at the created, open WAL `h` (`walRunRep`'s open arm) without the history,
-which raft's durable invariant holds now. Timeless. -/
+which raft's durable invariant holds now. Timeless. (Ruling (C), WAL lead 6, 2026-12-13; I-W) Nor the store's half of
+the abstract state: the lend gives it to raft's durability, allocated handed (`rnFreshAllocK_holds`). In its place, the
+pin's second half, which the handle carried (`walHandleU`, `walHistLendU`): with the store's own, it refutes a handle's
+pin half (`pinU_three`), so a lent store cannot meet the handle `walU_handle_md` reads. -/
 def storeLent (a : WalA GF) (γw : GName) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ (i : Nat) (x : Option (List w8)) (h : WalH GF), walAbsU (GF := GF) γw (1 : Qp).half (.made h.md [] 0) ∗
+  iprop(∃ (i : Nat) (x : Option (List w8)) (h : WalH GF), ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
     WalFs.walCleanI a.dir i ∗
     (WalFs.walCrashTok ∗ w33SlotsU γw) ∗ ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
     ghostVar (auxOf γw).2.2.1 (1 : Qp).half (some (h.γ.inc, h.γh, h.md) : HandV) ∗
@@ -419,6 +422,22 @@ theorem storeLent_none (a : WalA GF) (γw : GName) :
   icases Hl with ⟨%i, %x, %h, -, -, -, -, Hc', -⟩
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hc Hc' with %he
   cases he
+
+/-- (I-W; ruling (C)) **Three halves of the pin** cannot coexist. -/
+theorem pinU_three (γw : GName) (v1 v2 v3 : Nat × Bool × Bool × Option (List w8)) :
+    ⊢ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half v1 -∗ ghostVar (auxUOf γw).1 (1 : Qp).half v2 -∗
+      ghostVar (auxUOf γw).1 (1 : Qp).half v3 -∗ False := by
+  iintro H1 H2 H3
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ H1 H2 with %he
+  subst he
+  ihave H := (ghostVar_split_half (GF := GF) (auxUOf γw).1 1 v1).2 $$ [H1 H2]
+  · iframe H1 H2
+  icases ghostVar_valid_2 (auxUOf γw).1 _ _ _ _ $$ H H3 with %hv
+  obtain ⟨hq, -⟩ := hv
+  exfalso
+  have h1 : (1 : Rat) + ((1 : Qp).half).val ≤ 1 := hq
+  have := ((1 : Qp).half).2
+  grind
 
 /-- **The store's invariant**: its body, or after a crash the crash token `γt` (`PreW`). -/
 def storeInv (a : WalA GF) (γw : GName) : IProp GF :=
@@ -544,14 +563,17 @@ def walHandleU (ℓ : WalLoc) (γw : GName) (w : Loc) : IProp GF :=
     (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
      iprop(Fs.osPathS h.R h.r (DFrac.own 1) h.jr ∗ WalFs.walAreaRes h.jr ∗
        Fs.osCallPerm (Fs.callKey h.R h.r) (1 : Qp).half)) ∗
-    storeInv h.toWalA γw ∗ walAreaKeepU ℓ h.toWalA ∗ handQ γw h)
+    storeInv h.toWalA γw ∗ walAreaKeepU ℓ h.toWalA ∗ handQ γw h ∗
+    -- (ruling (C), WAL lead 6) the pin's other half, to the lent store at the lend (`storeLent`)
+    ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (h.γ.inc, true, true, some h.md))
 
 /-- **`walHistLendU`** (`WalUI`; G2's one-shot lend of the created WAL's history to raft's durable invariant at
 `StartNode`, `bootstrap.go:677-681`; the hSC lead's option (i) of 2026-12-11): the handed quarter at
 the open WAL `hw` (which pins its incarnation, history authority and metadata to the store's), and the store's
 invariant at `hw`'s area. -/
 def walHistLendU (ℓ : WalLoc) (γw : GName) (hw : WalH GF) : IProp GF :=
-  iprop(handQ γw hw ∗ storeInv hw.toWalA γw ∗ ⌜ℓ.ok hw.toWalA⌝ ∗ walAreaKeepU ℓ hw.toWalA)
+  iprop(handQ γw hw ∗ storeInv hw.toWalA γw ∗ ⌜ℓ.ok hw.toWalA⌝ ∗ walAreaKeepU ℓ hw.toWalA ∗
+    ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (hw.γ.inc, true, true, some hw.md))
 
 /-- **The WAL's unlent evidence** (`ImgR.U`, the hSC lead's decision (c'') of 2026-12-11; I-R, I-W): the lend record
 `γk`, whole, minted by the store's allocation; it travels with raft's state (`memberInvU`) until `StartNode`'s lend

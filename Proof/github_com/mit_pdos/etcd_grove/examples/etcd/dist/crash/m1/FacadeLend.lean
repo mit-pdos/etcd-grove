@@ -101,10 +101,10 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
-  intro γ id h x γw γd γc γt γa γh γp γcl γs sd hcl hid
+  intro γ id h x γw γd γc γt γa γh γp γcl γs sd cid hcl hid
   subst hid
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
-  iintro #Hmi #Hcell Hth Hts #H0 Hl
+  iintro #Hmi #Hcell Hth Hts #H0 Hl Hw
   unfold memberInvU
   imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hmi with ⟨Hi, Hclose⟩
   icases Hi with (Hu | Hr | ⟨#Hcr, Htt⟩)
@@ -216,14 +216,15 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
   dsimp only [M, ImgR.ofParts, memberParts, WalU.FW]
   iintro #Hinv Hl
   imodintro
-  iexists iprop(token (GF := etcdDistGF) γB ∗ WalU.walHistLendU (memberWalLoc (memberNameD d i)) γw h),
+  iexists iprop(token (GF := etcdDistGF) γB ∗ WalU.walHistLendU (memberWalLoc (memberNameD d i)) γw h ∗
+      walAbsU (GF := etcdDistGF) γw (1 : Qp).half (.made (walMetaEnc (memberIdD d i) cid) [] 0)),
     (fun _ => iprop(True))
   iframe Hth
   iapply codeR_lendR (sem := sem) (package_sem := package_sem) (WalU.walHistLendU (memberWalLoc (memberNameD d i)))
     (WalU.walUnlentU (GF := etcdDistGF)) (hUT := fun γ => by unfold WalU.walUnlentU; infer_instance)
     (WalU.walLentR (memberWalLoc (memberNameD d i))) γ (memberIdD d i) WalU.walStoreUN
     (WalU.walU_histLend (memberWalLoc (memberNameD d i)) γ (memberIdD d i)) raftLendN_walStoreUN
-    γB γK γw h x sd $$ Hinv HB Hl
+    γB γK γw h x sd _ $$ Hinv HB Hl Hw
 
 /-- **`codeR_lend.law` at the boot-only realization of the member's parts** (E9; I-R, I-W; `bootstrap.go:677-681`), at
 the generation `L` the heap is at (`hG := ⟨G, atCtx L⟩`), at the deployment's local context (as `crashU`/`crashR`). See the module's docstring. -/

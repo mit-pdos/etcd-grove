@@ -135,12 +135,12 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
         "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
         -- (W02, ledger 2026-12-12) the fresh keep's handover (`fresh_handover`), run at `NewServer`'s last step, where
         -- `notCrashed` is available: from the code's handover token, receipt 0, the WAL handle's and the backend's
-        -- handover parts, the code's WAL half at `Create`'s commit and the opened data store
+        -- handover parts and the opened data store
         "Hho" ∷ (token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
             (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg) -∗
-          (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
-            (.made (walMetaEnc id cid) [] 0)) -∗
+          -- (ruling (C), WAL lead 6, 2026-12-13: until then the code's WAL half, which raft's lend now takes,
+          -- `codeR_lend.law`)
           (R.FD L).isDataStoreO γds -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
           notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko) ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
@@ -255,16 +255,22 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
 the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend give raft's lend, and the code's handover token back (`fresh_startNode`'s)
 (`rnFreshLendK`, `newRaftNode.spec`'s crash-aware `ln = some _`) at the vacancy's arm `x`: raft's state read in place
 and moved into raft's durability at the allocation, the WAL's empty history with it (`fresh_startNode` with `raftStart`,
-`CodeR L .fresh` lend-shaped). Its take-back `Qa` is the keep's (`RH`/`PreR`'s invariant). -/
+`CodeR L .fresh` lend-shaped). Its take-back `Qa` is the keep's (`RH`/`PreR`'s invariant). (Ruling (C), WAL lead 6,
+2026-12-13) It takes the code's half of the WAL's abstract state (which leaves the handover `Hho`): the lend gives raft both
+halves, and raft's durability is allocated handed (`rnFreshAllocK_holds`). -/
 abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (γ : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (γw γd γc γt γa γh γp γcl γs : GName)
     -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook") the durability's snapshot hook, any
-    (sd : w64 → IProp GF),
+    (sd : w64 → IProp GF)
+    -- (I-W; ruling (C), WAL lead 6, 2026-12-13) the cluster id of the code's half of the WAL's abstract state
+    (cid : w64),
     R.cl = γ.cl → R.id = id →
     ⊢ memberInvU R.K (RHf (G := hG.goose_globalGS) R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa -∗
       freshCell (G := hG.goose_globalGS) R L γw γd γa γh γp γcl γs -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
-      snapAvailR (GF := GF) γa 0 -∗ (R.FW L).walHistLendU γw h ={⊤}=∗
+      snapAvailR (GF := GF) γa 0 -∗ (R.FW L).walHistLendU γw h -∗
+      -- (ruling (C)) the code's half of the WAL's abstract state: the lend allocates raft's durability handed
+      walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ={⊤}=∗
       ∃ (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF),
         rnFreshLendK γ id h x sd Qr Qa ∗ token (GF := GF) γh
 

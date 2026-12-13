@@ -438,8 +438,8 @@ theorem NewServer.wp_proofFreshCore
         "Hho" ∷ (token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
             (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg) -∗
-          (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
-            (.made (walMetaEnc id cid) [] 0)) -∗
+          -- (ruling (C), WAL lead 6, 2026-12-13: until then the code's half of the WAL's abstract state, which raft's
+          -- lend now takes, `codeR_lend.law`)
           (R.FD L).isDataStoreO γds -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
           notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko) ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
@@ -674,7 +674,9 @@ theorem NewServer.wp_proofFreshCore
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
   -- (G2) raft's lend from the pre-handover arm (`codeR_lend.law`: FIX's `fresh_startNode`, `CodeR` lend-shaped), at the
   -- vacancy's arm `x`
-  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst Sd HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec, HkT⟩
+  -- (ruling (C), WAL lead 6) with the code's half of the WAL's abstract state: raft's durability is allocated handed
+  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst Sd cid0 HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL HkA
+    with ⟨%Qr, %Qa, Hwrec, HkT⟩
   ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
       rnStartVac γ cv.ID' (some ⟨x, Qr, Qa⟩)) $$ [Hnboot]
   · rw [← Hrvs, Hrid]; simp only [rnStartVac]; iexact Hnboot
@@ -2568,8 +2570,7 @@ theorem NewServer.wp_proofFreshCore
   -- (W02, ledger 2026-12-12) the fresh keep's handover at the `return`, the last non-value step
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod Hho $$ HkT H0 HkW [HkA] HkD Hnc with ⟨Hnc, HKo⟩
-  · iexists cid0; iexact HkA
+  imod Hho $$ HkT H0 HkW HkD Hnc with ⟨Hnc, HKo⟩
   imodintro
   isplitl [Hnc]
   · iexact Hnc

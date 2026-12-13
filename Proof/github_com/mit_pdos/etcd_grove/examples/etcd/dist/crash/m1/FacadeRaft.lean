@@ -164,7 +164,10 @@ def rnLendGiveS (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd : 
     (Qa : WalNamesK GF → IProp GF) : IProp GF :=
   letI := srvStor (GF := GF) γr
   iprop(Rd -∗ |NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗
+      ∃ (γw : GName) (md : Robust.WalMeta), ghostVar γw (1 : Qp).half (Robust.WalAbs.made md [] 0) ∗
+        ghostVar γw (1 : Qp).half (Robust.WalAbs.made md [] 0) ∗
       ∀ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ -∗
+        ⌜νk.ab = walAbsPartK γw md ∧ νk.rk = 0⌝ -∗ walHandedK νk γw md -∗
         rnDurInvK γr id νk h -∗ rnWalViewKF νk rnViewK0 true -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗ Qa νk)
 
 /-- **The generic lend** (`CompLendFresh.lean`'s `rnFreshLendK_of`, copied): a persistent read accessor and a give
@@ -210,6 +213,7 @@ abbrev walHistLendS.law (lend : GName → WalH GF → IProp GF) (U : GName → I
     letI := srvStor (GF := GF) γ;
     ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ U γw -∗ lend γw h ={E, E \ ↑Nw}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ▷ walHistH h [] true ∗
+      walAbsU (GF := GF) γw (1 : Qp).half (.made h.md [] 0) ∗
       ∀ νk : WalNamesK GF, token (GF := GF) νk.tk -∗ token (GF := GF) νk.ν.stop -∗ rnWalViewKF νk rnViewK0 true
         ={E \ ↑Nw, E}=∗ lentR γw h νk
 
@@ -222,16 +226,19 @@ with the code's token `γB` and the WAL's lend give `rnFreshLendK` at any arm `x
 theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp GF) [hUT : ∀ γ, Timeless (U γ)]
     (lentR : GName → WalH GF → WalNamesK GF → IProp GF) (γ : SrvRaft) (id : w64)
     (Nw : Namespace) (hHL : walHistLendS.law lend U lentR γ id Nw) (hN : (↑raftLendN : CoPset) ⊆ ⊤ \ ↑Nw)
-    (γB γK γw : GName) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF) :
+    (γB γK γw : GName) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF) (md : Robust.WalMeta) :
     ⊢ raftLendInv γ id γB γK U lentR γw -∗ token (GF := GF) γB -∗ lend γw h -∗
-      rnFreshLendK γ id h x sd iprop(token (GF := GF) γB ∗ lend γw h) (fun _ => iprop(True)) := by
+      walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0) -∗
+      rnFreshLendK γ id h x sd iprop(token (GF := GF) γB ∗ lend γw h ∗ walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0))
+        (fun _ => iprop(True)) := by
   letI := srvStor (GF := GF) γ
-  iintro #Hinv HB Hl
-  iapply rnFreshLendK_ofS γ id h x sd iprop(token (GF := GF) γB ∗ lend γw h) (fun _ => iprop(True))
+  iintro #Hinv HB Hl Hw
+  iapply rnFreshLendK_ofS γ id h x sd iprop(token (GF := GF) γB ∗ lend γw h ∗
+    walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0)) (fun _ => iprop(True))
   · -- the read
     iintro !>
     iunfold rnLendReadS
-    iintro ⟨HB, Hl⟩ Hnc
+    iintro ⟨HB, Hl, Hw⟩ Hnc
     iunfold raftLendInv at Hinv
     imod inv_acc raftLendN_cluster $$ Hinv with ⟨Hi, Hclose⟩
     icases Hi with (⟨Hrs, HU⟩ | Hb | Hc)
@@ -244,7 +251,7 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp
       imod Hclose $$ [Hrs HU] with -
       · inext; ileft; iframe Hrs HU
       imodintro
-      iframe Hnc HB Hl
+      iframe Hnc HB Hl Hw
     · ihave Hf : ▷ (False : IProp GF) $$ [Hb HB]
       · inext
         icases Hb with ⟨%νk, %h', -, HB2, -⟩
@@ -259,19 +266,25 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp
       iexfalso; iexact Hf
   · -- the give
     iunfold rnLendGiveS
-    iintro ⟨HB, Hl⟩ Hnc
+    iintro ⟨HB, Hl, Hw⟩ Hnc
     have hNw : (↑Nw : CoPset) ⊆ ⊤ \ ↑raftLendN := raftLend_subDiff CoPset.subseteq_top (fun p h1 h2 =>
       (Iris.Std.LawfulSet.mem_diff.1 (hN p h2)).2 h1)
     iunfold raftLendInv at Hinv
     imod inv_acc (show (↑raftLendN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
     icases Hi with (⟨Hrs, HU⟩ | Hb | Hc)
     · imod HU
-      imod hHL γw h (⊤ \ ↑raftLendN) hNw $$ Hnc HU Hl with ⟨Hnc, Hhist, Hwc⟩
+      imod hHL γw h (⊤ \ ↑raftLendN) hNw $$ Hnc HU Hl with ⟨Hnc, Hhist, Hws, Hwc⟩
+      -- (ruling (C)) the store's half and the code's agree; both go to the handed allocation
+      ihave %hwe := walAbsU_agree γw _ _ _ _ $$ Hw Hws
       imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ (⊤ \ ↑raftLendN) \ ↑Nw from
         Std.LawfulSet.empty_subset)) with Hmk
       imodintro
       iframe Hnc Hrs Hhist
-      iintro %νk %hνk #Hd Hvw Htk Hst
+      iexists γw, md
+      iunfold walAbsU at Hw Hws
+      rw [← hwe]
+      iframe Hw Hws
+      iintro %νk %hνk %- - #Hd Hvw Htk Hst
       imod Hmk
       imod Hwc $$ %νk Htk Hst Hvw with HL
       imod Hclose $$ [HB HL] with -
@@ -290,7 +303,7 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (U : GName → IProp
         iapply notCrashed_crashed $$ Hnc Hcr
       imod Hf
       iexfalso; iexact Hf
-  · iframe HB Hl
+  · iframe HB Hl Hw
 
 end lend
 

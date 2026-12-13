@@ -49,6 +49,9 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
       srvKeepPh γph (1 : Qp).half (.first false false true) -∗
       dghostVar γc DFrac.discard (some (srvOpenKey k)) -∗
       dghostVar γi (DFrac.own (1 : Qp).half) false -∗
+      -- (ruling (C), WAL lead 6, 2026-12-13) the two halves of the WAL's abstract state the handed allocation takes
+      (∃ (γwa : GName) (md : Robust.WalMeta), ghostVar γwa (1 : Qp).half (Robust.WalAbs.made md [] 0) ∗
+        ghostVar γwa (1 : Qp).half (Robust.WalAbs.made md [] 0)) -∗
       rnFreshLendK γ id k.h x sd
         iprop(srvKeepPh γph (1 : Qp).half (.first false false true) ∗ dghostVar γi (DFrac.own (1 : Qp).half) false)
         (fun _ => srvKeepPh γph (1 : Qp).half (.first true true true)) := by
@@ -57,7 +60,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
     have h1 := mask_ndot_ne' nroot "srvKeep" "raft_commit" (by decide) p hp
     rw [Iris.Std.LawfulSet.mem_diff] at h1 ⊢
     exact ⟨h1.1, fun h' => h1.2 (srvClusterN_sub p h')⟩
-  iintro #Hinv Hph #Hγc Hγi
+  iintro #Hinv Hph #Hγc Hγi Hab
   iunfold rnFreshLendK
   isplitl [Hph Hγi]
   · iintro Hnc
@@ -162,7 +165,10 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
     iintro Hclm
     rw [hkh]
     iframe Hnc Hrs Hwh
-    iintro %νk %Hνk #Hdur Hwv Htk Hstop
+    icases Hab with ⟨%γwa, %mda, Hab1, Hab2⟩
+    iexists γwa, mda
+    iframe Hab1 Hab2
+    iintro %νk %Hνk %- - #Hdur Hwv Htk Hstop
     imod Hclm with -
     imod ghostVar_update_halves (SrvKeepPh.first true true true) γph _ _ $$ Hph Hph' with ⟨Hph, Hph'⟩
     imod Hcl $$ [Hlc Hph' Hwk Hdk Htok Hγd Hsp HKb Hcln Hγi Hwv Htk Hstop] with -

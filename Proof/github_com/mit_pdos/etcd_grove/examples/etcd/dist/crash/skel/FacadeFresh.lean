@@ -589,12 +589,14 @@ at `EtcdServer.Start` since 2026-12-11) **The WAL's handover at `Start`** (`serv
 store's own half leaves its unborn invariant, which keeps the mark) with its crash law at the member's data
 directory's certificates `SD L γd` (I-S, C10's ruling (B); until then it also took the records' receipts, which the
 crash law no longer gives back), and the code's live handle.
-`walOpen`'s statement at a first start: the same keep and crash law, the same code handle. -/
+`walOpen`'s statement at a first start: the same keep and crash law, the same code handle. (Ruling (C), WAL lead 6,
+2026-12-13; I-W, I-R) No longer the code's half of the abstract state, nor the state `w` it was at (with its premises
+`αw w ≠ none`, `WOk C (αw w) A`): `StartNode`'s lend gave both halves to raft's durability, allocated handed
+(`rnFreshAllocK_holds`), so the keep is built from raft's lender, not from the code's half. -/
 abbrev ImgR.walHandover.spec : Prop :=
-  ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γd γf : GName) (h : Loc) (w : WalAbs) (C : List R.K.P.Ent) (A : List Nat),
-    R.K.αw w ≠ .none → Skel.Model.WOk C (R.K.αw w) A →
+  ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γd γf : GName) (h : Loc) (C : List R.K.P.Ent),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (R.FW L).walHandleHoU γw h -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗ R.PreW L γw -∗ R.K.Clb C -∗ R.PinT L γf ={E}=∗
+    ⊢ (R.FW L).walHandleHoU γw h -∗ R.PreW L γw -∗ R.K.Clb C -∗ R.PinT L γf ={E}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
         R.CodeWF L γw γf h
 
@@ -638,15 +640,15 @@ their crash laws; the code gets the live handles. -/
 theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.spec R)
     [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
     (L : GooseLocalGS GF) (E : CoPset) (hE : (↑freshCellN : CoPset) ⊆ E)
-    (γw γd γa γh γp γl γs : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (w : WalAbs)
-    (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hne : R.K.αw w ≠ .none) (hW : Skel.Model.WOk C (R.K.αw w) [0]) :
+    (γw γd γa γh γp γl γs : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
-      walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
+      (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
       notCrashed (hC := L.goose_crashGS) ∗ ∃ γf, R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iintro #Hcell Hth Hnc #H0 #HC Hwh Hw Hds Hbk
+  iintro #Hcell Hth Hnc #H0 #HC Hwh Hds Hbk
   iunfold freshCell at Hcell
   imod inv_acc hE $$ Hcell with ⟨Hc, Hclose⟩
   icases Hc with (⟨HPw, HPd, -⟩ | Hlive | ⟨Hcr, -⟩)
@@ -662,7 +664,7 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
   imod HPw
   imod HPd
   imod hDh L (E \ ↑freshCellN) γd bk Lk Ir cfg $$ Hds Hbk HPd with ⟨%γf, %DS, %tokD, %hDS, HDS, HtD, HcD, HPT⟩
-  imod hWh L (E \ ↑freshCellN) γw γd γf h w C [0] hne hW $$ Hwh Hw HPw HC HPT with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
+  imod hWh L (E \ ↑freshCellN) γw γd γf h C $$ Hwh HPw HC HPT with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
   imod Hclose $$ [HWK HDS HtW HtD Hth] with -
   · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
     ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩

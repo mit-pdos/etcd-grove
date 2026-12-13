@@ -169,7 +169,9 @@ def createQ1 (γw : GName) (md : List w8) (Q : Perennial.EtcdGrove.Robust.WalAbs
 WAL's incarnation `j`, history authority and metadata (`walHistLendU` reads it). -/
 def createQ2 (γw : GName) (md : List w8) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) (j : Nat)
     (_wl : Loc) : IProp GF :=
-  iprop((∃ w, Q w ()) ∗ ∃ γh : GName, ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half.half (some (j, γh, md)))
+  iprop((∃ w, Q w ()) ∗ ∃ γh : GName, ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half.half (some (j, γh, md)) ∗
+    -- (ruling (C), WAL lead 6) the pin's other half, for the handle (`walHandleU`)
+    ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (j, true, true, some md))
 
 /-- The made representation's durable name (persistent), and the representation back. -/
 theorem walRunRep_named (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
@@ -504,7 +506,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
       iunfold createQ2
       isplitl [HQ]
       · iexists Perennial.EtcdGrove.Robust.WalAbs.none; iexact HQ
-      iexists γh; iexact Hhd2
+      iexists γh; iframe Hhd2; iexact Hpin
 /-- **`wal.Create(lg, cfg.WALDir(), md)` at the examined, uncreated store** (C5; I-W, I-F; `bootstrap.go`
 `bootstrapNewWAL`, `wal.go:102-283`): from the free WAL name (`isWalStoreU`; after `Discard` freed at the first step,
 `walStore_free`), layer 1's no-error `Create` (`wal.Create.specNE`); the rename's update served by `walU_createU`, the end
@@ -575,7 +577,7 @@ theorem walU_create
     · iunfold WalFs.walHdl; iright; iframe Hwf; ipureintro; exact a.satM
     imod WalFs.walOpenWS_alloc a.Sio walSrvP walSrvMr wl a.dir ⊤ j $$ Hhdl with ⟨%γ, Hws, %hγ⟩
     iunfold createQ2 at HQ
-    icases HQ with ⟨HQ, %γh, Hq⟩
+    icases HQ with ⟨HQ, %γh, Hq, Hp⟩
     imodintro
     iapply HΦ
     isplitr
@@ -595,14 +597,14 @@ theorem walU_create
     isplitl [Hpu]
     · iunfold walPurgeRight; iexact Hpu
     iframe Hpath Hres Hcp Hsi
-    isplitr [Hq]
+    isplitr [Hq Hp]
     · iunfold walAreaKeepU
       iframe Hai
       ipureintro; exact ⟨hp.1, hp.2, ⟨hia, hca, hsp⟩, hrb⟩
     iunfold handQ
     simp only
     rw [hγ]
-    iexact Hq
+    iframe Hq Hp
   · imodintro
     iframe Hnc
     ihave #HU := walU_createU a γw i p x id cid Q $$ Hsi
@@ -619,7 +621,7 @@ theorem walU_create
     · iunfold WalFs.walHdl; iright; iframe Hwf; ipureintro; exact a.satM
     imod WalFs.walOpenWS_alloc a.Sio walSrvP walSrvMr wl a.dir ⊤ j $$ Hhdl with ⟨%γ, Hws, %hγ⟩
     iunfold createQ2 at HQ
-    icases HQ with ⟨HQ, %γh, Hq⟩
+    icases HQ with ⟨HQ, %γh, Hq, Hp⟩
     imodintro
     iapply HΦ
     isplitr
@@ -639,14 +641,14 @@ theorem walU_create
     isplitl [Hpu]
     · iunfold walPurgeRight; iexact Hpu
     iframe Hpath Hres Hcp Hsi
-    isplitr [Hq]
+    isplitr [Hq Hp]
     · iunfold walAreaKeepU
       iframe Hai
       ipureintro; exact ⟨hp.1, hp.2, ⟨hia, hca, hsp⟩, hrb⟩
     iunfold handQ
     simp only
     rw [hγ]
-    iexact Hq
+    iframe Hq Hp
 
 end create
 

@@ -51305,7 +51305,7 @@ the trivial ones take `openPreR_of_openPre`.
 - **Spec changes:**
   - `rnFreshLendK`'s give (`InvNodeStart.lean`) returns, with raft's state and the WAL's empty history,
     `∃ γw md`, and both halves `ghostVar γw ½ (.made md [] 0)`. Its binder gains `⌜νk.ab = walAbsPartK γw md ∧ νk.rk = 0⌝`,
-    `walHandedK νk γw md` and `rnCommitLb νk.γc 0` (the outputs `P1Iface.lend` names). `newRaftNode`'s proof allocates
+    and `walHandedK νk γw md` (not `rnCommitLb νk.γc 0`: no real consumer, codex-1 #92 7673838145). `newRaftNode`'s proof allocates
     with `rnFreshAllocK_holds`.
   - `codeR_lend.law` (`skel/Specs/NewServerFresh.lean`) takes the code's half `walAbsU γw ½ (.made (walMetaEnc id cid)
     [] 0)`, which therefore leaves the core's `Hho`.

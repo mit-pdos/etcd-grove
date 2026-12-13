@@ -98,17 +98,16 @@ theorem fresh_handoverAt (P : GooseLocalGS GF → GName → GName → IProp GF) 
     (hWh : ImgR.walHandover.spec R)
     [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
     (L : GooseLocalGS GF) (E : CoPset) (hE : (↑freshCellN : CoPset) ⊆ E)
-    (γw γd γa γh γp γl γs γf : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (w : Robust.WalAbs)
-    (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hne : R.K.αw w ≠ .none)
-    (hW : Skel.Model.WOk C (R.K.αw w) [0]) :
+    (γw γd γa γh γp γl γs γf : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ P L γd γf -∗ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗
       notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
-      walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
+      (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
       notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iintro HP #Hcell Hth Hnc #H0 #HC Hwh Hw Hds Hbk
+  iintro HP #Hcell Hth Hnc #H0 #HC Hwh Hds Hbk
   iunfold freshCell at Hcell
   imod inv_acc hE $$ Hcell with ⟨Hc, Hclose⟩
   icases Hc with (⟨HPw, HPd, -⟩ | Hlive | ⟨Hcr, -⟩)
@@ -124,7 +123,7 @@ theorem fresh_handoverAt (P : GooseLocalGS GF → GName → GName → IProp GF) 
   imod HPw
   imod HPd
   imod hDhA L (E \ ↑freshCellN) γd γf bk Lk Ir cfg $$ HP Hds Hbk HPd with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD, HPT⟩
-  imod hWh L (E \ ↑freshCellN) γw γd γf h w C [0] hne hW $$ Hwh Hw HPw HC HPT with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
+  imod hWh L (E \ ↑freshCellN) γw γd γf h C $$ Hwh HPw HC HPT with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
   imod Hclose $$ [HWK HDS HtW HtD Hth] with -
   · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
     ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
@@ -537,16 +536,14 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     · iExactEq Hflc; rfl
     isplitr
     · -- (W02, ledger 2026-12-12) the fresh keep's handover, which the core runs at its last step
-      iintro Hth' #H0' Hhb HwA' HdsO' Hnc
+      iintro Hth' #H0' Hhb HdsO' Hnc
       icases Hhb with ⟨%hl, %bkl, Hwh, Hbk⟩
-      icases HwA' with ⟨%cid, HwA'⟩
       haveI : ∀ L γ, Timeless (R.PreW L γ) := fun L γ => (hPreT L γ γ).1
       haveI : ∀ L γ, Timeless (R.PreD L γ) := fun L γ => (hPreT L γ γ).2
       ihave #HC : R.K.Clb [] $$ []
       · iapply hClb
       imod (fresh_handoverAt R P hDhA hWh ⟨fl, lctx, nh, gs, th, cr⟩ ⊤ CoPset.subseteq_top γw γds γma γh γp γcl γst
-        γf hl bkl _ (fun _ => iprop(True)) (.made (walMetaEnc (memberIdD d i) cid) [] 0) [] _
-        (hMade _ [] [0]).1 (hMade _ [] [0]).2) $$ HPf Hcell Hth' Hnc H0' HC Hwh HwA' HdsO' Hbk with ⟨Hnc, Hcw, Hcd⟩
+        γf hl bkl _ (fun _ => iprop(True)) [] _) $$ HPf Hcell Hth' Hnc H0' HC Hwh HdsO' Hbk with ⟨Hnc, Hcw, Hcd⟩
       imodintro
       iframe Hnc
       iexists hl, bkl

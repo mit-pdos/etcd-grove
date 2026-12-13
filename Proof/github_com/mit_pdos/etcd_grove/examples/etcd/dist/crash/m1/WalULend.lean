@@ -51,6 +51,8 @@ abbrev walHistLendW.law (lend : GName → WalH GF → IProp GF) (U : GName → I
     letI := srvStor (GF := GF) γ;
     ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ U γw -∗ lend γw h ={E, E \ ↑Nw}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ▷ walHistH h [] true ∗
+      -- (ruling (C), WAL lead 6) the store's half of the abstract state, for raft's handed allocation
+      walAbsU (GF := GF) γw (1 : Qp).half (.made h.md [] 0) ∗
       ∀ νk : WalNamesK GF, token (GF := GF) νk.tk -∗ token (GF := GF) νk.ν.stop -∗ rnWalViewKF νk rnViewK0 true
         ={E \ ↑Nw, E}=∗ lentR γw h νk
 
@@ -66,7 +68,7 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) :
   letI := srvStor (GF := GF) γ
   iintro Hnc Hun Hl
   iunfold walHistLendU at Hl
-  icases Hl with ⟨Hq, #Hsi, %hok, #Hkp⟩
+  icases Hl with ⟨Hq, #Hsi, %hok, #Hkp, Hp⟩
   ihave #Hsi' := Hsi
   iunfold storeInv at Hsi'
   imod inv_acc hE $$ Hsi' with ⟨Hi, Hclose⟩
@@ -107,21 +109,30 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) :
         | exact hmd'.trans hid
         | (rw [← hmd']; exact hid)
         | (rw [hmd']; exact hid)
+  -- (ruling (C)) the handle's pin half joins the lent store (`storeLent`), at the store's pin
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hp Hs with %hpe
+  ihave Hp : ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (h0.γ.inc, true, true, x) $$ [Hp]
+  · simp only [walIsMade] at hpe
+    rw [← hpe]; iexact Hp
   imodintro
   iframe Hnc
   isplitl [HH]
   · inext; iexact HH
+  isplitl [Hw]
+  · first
+      | (rw [hmd']; iexact Hw)
+      | (rw [← hmd']; iexact Hw)
   iintro %νk Htk Hst Hvw
   iunfold walUnlentU at Hun
   icases Hun with ⟨%v, Hun⟩
   imod dghostVar_update (depNamesU νk) (auxUOf γw).2.1 v $$ Hun with Hun
   imod dghostVar_persist (auxUOf γw).2.1 1 _ $$ Hun with #Hrec
-  imod Hclose $$ [Hw Hcl Hct Hs Hhs Htk Hst Hvw] with -
+  imod Hclose $$ [Hp Hcl Hct Hs Hhs Htk Hst Hvw] with -
   · inext; ileft; iunfold storeBody; iright
     isplitr [Htk Hst Hvw]
     · iunfold storeLent
       iexists h0.γ.inc, x, h0
-      iframe Hw Hcl Hct Hhs
+      iframe Hp Hcl Hct Hhs
       isplitl [Hs]
       · irevert Hs; simp only [walIsMade]; iintro Hs; iexact Hs
       ipureintro
