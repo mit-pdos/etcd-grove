@@ -1057,9 +1057,10 @@ instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
     (fun _ => rfl)
 
 instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
-  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz, a.wt, a.ws), (a.an, a.ψ, a.nx)) =
-      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz, b.wt, b.ws), (b.an, b.ψ, b.nx)))
-    (by cases a; cases b; simp [and_assoc])
+  decidable_of_iff (a.ep = b.ep ∧ a.xh = b.xh ∧ a.sl = b.sl ∧ a.ee = b.ee ∧ a.es = b.es ∧
+      a.wv = b.wv ∧ a.xe = b.xe ∧ a.fz = b.fz ∧ a.wt = b.wt ∧ a.ws = b.ws ∧
+      a.an = b.an ∧ a.ψ = b.ψ ∧ a.nx = b.nx)
+    (by cases a; cases b; simp)
 
 end lease
 end EtcdGrove
