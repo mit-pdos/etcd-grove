@@ -112,17 +112,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
-/-- I-R. A released replication response in a bootstrapped cluster certifies
-the positive-term entry of the member named by its From field. -/
-def replyEntered (γ : RaftNames) (st : MsgSt) : IProp GF :=
-  iprop(□ (⌜γ.reBoot ≠ [] ∧ (st.msg.Type' = MsgAppResp ∨ st.msg.Type' = MsgHeartbeatResp)⌝ -∗
-    enteredPositive γ st.msg.From'))
-
-instance replyEntered_pers (γ : RaftNames) (st : MsgSt) :
-    Persistent (replyEntered (GF := GF) γ st) := by
-  unfold replyEntered
-  infer_instance
-
 /-- I-R. The ordinary message facts together with the release-time evidence. -/
 def releasedRaftMsg (γ : RaftNames) (id : w64) (st : MsgSt) : IProp GF :=
   iprop(isRaftMsg γ id st ∗ replyEntered γ st)

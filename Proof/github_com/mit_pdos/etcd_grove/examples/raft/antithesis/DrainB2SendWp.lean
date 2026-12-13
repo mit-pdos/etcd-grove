@@ -187,7 +187,7 @@ theorem drainMsgs_commonB2 (γ : AntNamesB2) (j : Fin γ.R.N) (I : DrainIterB1) 
       ([∗list] m ∈ I.ms, if early && isRequestTy m.st.msg.Type' then
           msgPtsC (GF := GF) m.loc DFrac.discard DFrac.discard false m.st
         else msgOwnZ (GF := GF) false m.loc (readyDq m.st) m.st) ∗
-      ([∗list] q ∈ I.ms, isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
+      ([∗list] q ∈ I.ms, releasedRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
       ⌜∀ q ∈ I.ms, DrainMsgOkB1 γ.R I.rs.tc q⌝ := by
   cases early
   · simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_and]
@@ -438,8 +438,9 @@ theorem drainSendB2
     have hmem : I.ms[i] ∈ I.ms := List.getElem_mem hi
     obtain ⟨hT, hN, hS⟩ := Hmok I.ms[i] hmem
     have hterm : uint.Z I.ms[i].st.msg.Term' < 2 ^ 61 := by omega
-    ihave #Hrq := BigSepL.bigSepL_lookup (Φ := fun _ q => isRaftMsg (GF := GF) γ.raft.raftNames
+    ihave #Hrr := BigSepL.bigSepL_lookup (Φ := fun _ q => releasedRaftMsg (GF := GF) γ.raft.raftNames
       (AntSim.nodeId j) q.st) (List.getElem?_eq_getElem hi) $$ Hrm
+    ihave #Hrq := releasedRaftMsg_raft γ.raft.raftNames (AntSim.nodeId j) I.ms[i].st $$ Hrr
     ihave %Hsent := isRaftMsg_shape_s γ.raft.raftNames (AntSim.nodeId j) I.ms[i].st $$ Hrq
     ihave %Hres := isRaftMsg_resps γ.raft.raftNames (AntSim.nodeId j) I.ms[i].st $$ Hrq
     ihave Hacc := (BigSepL.bigSepL_lookup_acc (Φ := fun _ (m : QMsg) => sentFormB2 (GF := GF) early m)
@@ -711,7 +712,7 @@ theorem drainSendB2
                 rw [hty, ← hprop, hqe]; rfl
               · iapply sendFacts_of γ.toAntNames (AntSim.nodeId j) I.ms[i].st q habs hns
                   (netFacts_of_pend habs hmq hpq hprop Hsent hnums hterm hs hfw hcc)
-                iframe Hrq Htq
+                iframe Hrr Htq
                 iapply sentW_of_lb γ.toAntNames net₃ q (Hn3.2.1 q List.mem_cons_self)
                 iexact Hlb3
             ihave HpC := frozenMsg_ptsC _ _ $$ Hfq

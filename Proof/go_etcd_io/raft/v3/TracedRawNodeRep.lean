@@ -129,7 +129,8 @@ theorem RawNode.ReportUnreachable.traced
     (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
     (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
     (fun h => absurd h (by msg_ne))
-    (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) $$ [$Hphys $Hghost $Hlc1 Hcr Hm HG Hgates Hclose]
+    (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
+    (PeRec.of_ne (by msg_ne) (by msg_ne)) $$ [$Hphys $Hghost $Hlc1 Hcr Hm HG Hgates Hclose]
   · -- the message: no entries, no `Context`, no snapshot
     have hP : (W32 10 : w32) ≠ MsgProp := by simp [MsgProp]
     simp only [hP, ↓reduceIte, named]

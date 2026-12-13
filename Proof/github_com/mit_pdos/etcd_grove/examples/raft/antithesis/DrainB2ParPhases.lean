@@ -138,7 +138,7 @@ abbrev parReqB2.stmt : Prop :=
       viewFrag γ.toAntNames j v₁ ∗ parCauseB2 γ j dead v₁ cl net₁ xnet₁ ∗ rnTermLB γ.raft I.rs.tc ∗
       I.rd.Messages' ↦* I.ms.map QMsg.loc ∗ ownSliceCap Loc I.rd.Messages' (DFrac.own 1) ∗
       ([∗list] m ∈ I.ms, msgOwnZ false m.loc (readyDq m.st) m.st) ∗
-      ([∗list] m ∈ I.ms, isRaftMsg γ.raft.raftNames (AntSim.nodeId j) m.st) ∗
+      ([∗list] m ∈ I.ms, releasedRaftMsg γ.raft.raftNames (AntSim.nodeId j) m.st) ∗
       ⌜∀ m ∈ I.ms, DrainMsgOkB1 γ.R I.rs.tc m⌝ ∗
       runLive γ q ∗ netAdder c γ.toAntNames q ∗ threadTok ∗
       (∀ (dead' : Bool) (fuse' : w64) (cl' : Loc) (v₂ : AntSim.NodeView) (net₂ : List Msg)

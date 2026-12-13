@@ -274,6 +274,10 @@ abbrev RawNode.Step.form (R : RaftNames → Loc → w64 → RNState → RState �
       -- `"#Hf3"`): an append's entries, a snapshot, of its term, or the node's acknowledgement of the term
       -- entered; `True` for any other message
       "#Hf3" ∷ □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a) ∗
+      -- (W02 `hBF`, stage 2, 2026-12-13) a reply's release evidence (`replyEntered`, the second half of
+      -- `releasedRaftMsg`, which `RawNode.Ready.spec` hands out): the sender is recorded before the step
+      -- (`PeRec`, `raft.Step`'s premise)
+      "#Hreply" ∷ replyEntered γ st ∗
       "#Hmsg" ∷ □ (∀ ty, ⌜mtypeOf st.msg.Type' = some ty⌝ -∗ ⌜ty ≠ .snap⌝ -∗
         isMessage γ (absMsg ty st.msg st.ents st.ctx)) ∗
       "#Hsnap" ∷ □ (⌜st.msg.Type' = MsgSnap⌝ -∗
@@ -554,7 +558,7 @@ abbrev RawNode.Ready.form (R : RaftNames → Loc → w64 → RNState → RState 
         ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗
           notCrashed ∗ ownDurGhost γ id (readyDurable rs.dur (phsNext rs.phs h) L es) ∗
           genView γ id x q' g ∗
-          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∧
+          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st) ∧
         -- (2026-11-30, S0's RawNode staging) **at a crash**: the durable half moves to a write point
         -- of the batch the storage kept (`ReadyCrashPt`: the whole batch, a cut of landing point A,
         -- or a point that writes the `Ready`'s term and vote), with the arm's crash token, giving
@@ -562,7 +566,7 @@ abbrev RawNode.Ready.form (R : RaftNames → Loc → w64 → RNState → RState 
         (∀ (E : CoPset) (q' : Qp) (D : RaftState), ⌜↑(raftN γ) ⊆ E⌝ -∗
           ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗ crashed -∗ raftCrashTok γ id x -∗
           ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id)) ∗
-      "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+      "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st) ∗
       -- (antithesis parity B2, the Antithesis lead's decision, 2026-11-28) a transfer message's
       -- certificate at once, before the write is entered (`asyncForm`'s `#Hearly`, restricted to the
       -- transfer messages: their facts read only the queue's records and the transfer witnesses, not

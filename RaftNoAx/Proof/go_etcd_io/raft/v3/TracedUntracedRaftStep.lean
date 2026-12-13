@@ -190,6 +190,8 @@ abbrev raft.Step.untracedTriple : Prop :=
   -- hooks see a nil logger (`TraceLoggerOkS`); stage 1 replaces this premise by the traced
   -- capability (`trCapB s.gh.tr …`, `TracedHooksDraft.lean`)
   s.gh.tr = none →
+  -- (W02 `hBF`, stage 2) `raft.Step.spec`'s: a reply's sender recorded (`PeRec`)
+  PeRec id m s →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       "Hghost" ∷ ownStepGhost γ md c id s ∗
@@ -378,7 +380,7 @@ ghost state (`stepGates_none`), the caller's `emp`. -/
 theorem raft.Step.untraced (h : raft.Step.spec (GF := GF) (hG := hG)) :
     raft.Step.untracedTriple (GF := GF) (hG := hG) := by
   intro c md γ r id s ml m ents ctx sn rs Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
-    Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr
+    Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr hper
   iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   ihave Hgates := stepGates_none (GF := GF) c r id s m ents sn ctx rs tl
@@ -393,7 +395,7 @@ theorem raft.Step.untraced (h : raft.Step.spec (GF := GF) (hG := hG)) :
     (fun _ => iprop(emp)) Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx
     (fun _ => htr) (fun _ _ => htr) (fun _ _ _ => htr) (fun _ h => absurd htr h)
-    (fun _ => htr) (fun _ h => absurd htr h)
+    (fun _ => htr) (fun _ h => absurd htr h) hper
     $$ [Hphys Hghost Hm Hcred Hlc Hgates]
   · rw [hgi]
     unfold untracedR

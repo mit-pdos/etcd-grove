@@ -339,7 +339,7 @@ theorem wp_step_pending_ns
       (by not_self) (by not_self)
       (RestMsgOk.of_ne ⟨by not_self, by not_self, by not_self, by not_self, by not_self⟩) Hwf
       (GMode.Pre.of_facts Hpf (by not_self) (by not_self) Htie) (fun h => absurd h (by not_self))
-      Htr Hal $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
+      Htr Hal (PeRec.of_self Hfr) $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
     · have hP : m.Type' ≠ MsgProp := by not_self
       simp only [hP, ↓reduceIte, named]
       isplitr
@@ -434,7 +434,7 @@ theorem wp_step_pending_ns
       (fun _ => ⟨(fun _ h => by cases h), Hle, Hsok', Hghoff⟩) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
       (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) Htie) (fun h => absurd h (by msg_ne))
-      Htr Hal $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
+      Htr Hal (PeRec.of_ne (by msg_ne) (by msg_ne)) $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
     · have hP : (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)).Type' ≠ MsgProp := by msg_ne
       simp only [hP, ↓reduceIte, named]
       have Hty0 : mtypeOf (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)).Type' = none := rfl
@@ -502,7 +502,7 @@ theorem wp_step_pending_ns
       (by msg_ne) (fun _ => rfl) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
       (Hpre ce _ rfl rfl) (fun h => absurd h (by msg_ne))
-      Htr Hal $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
+      Htr Hal (PeRec.of_ne (by msg_ne) (by msg_ne)) $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
     · have hP : (applyAckM id).Type' ≠ MsgProp := by msg_ne
       simp only [hP, ↓reduceIte, named]
       have Hty0 : mtypeOf (applyAckM id).Type' = none := rfl

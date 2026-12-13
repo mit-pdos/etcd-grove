@@ -306,7 +306,7 @@ theorem RawNode.Propose.wp_absProof
       (fun _ => rfl) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
       (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
-      (by tr_none) (Hlift md0 hmd0).2 $$ [$Hphys $Hghost $Hlc1 Hm Htk Hcr]
+      (by tr_none) (Hlift md0 hmd0).2 (PeRec.of_ne (by msg_ne) (by msg_ne)) $$ [$Hphys $Hghost $Hlc1 Hm Htk Hcr]
     · prop_frame
       isplitr
       · imodintro
@@ -335,7 +335,7 @@ theorem RawNode.Propose.wp_absProof
       (fun _ => rfl) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
       (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne))
-      (by tr_none) $$ [$Hphys $Hghost $Hlc1 Hm Htk Hcr]
+      (by tr_none) (PeRec.of_ne (by msg_ne) (by msg_ne)) $$ [$Hphys $Hghost $Hlc1 Hm Htk Hcr]
     · prop_frame
       · imodintro
         iintro %Hc

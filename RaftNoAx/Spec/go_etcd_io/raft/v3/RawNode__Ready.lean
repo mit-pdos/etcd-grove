@@ -124,7 +124,7 @@ abbrev RawNode.Ready.spec : Prop :=
       "Henter" ∷ ((∀ (E : CoPset) (q' : Qp), ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗
         ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗
           notCrashed ∗ ownDurGhost γ id (readyDurable rs.dur (phsNext rs.phs h) L es) ∗ genView γ id x q' g ∗
-          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∧
+          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st) ∧
         -- (2026-11-30, S0's RawNode staging) **at a crash**: the durable half moves to a write point
         -- of the batch the storage kept (`ReadyCrashPt`: the whole batch, a cut of landing point A,
         -- or a point that writes the `Ready`'s term and vote), with the arm's crash token, giving
@@ -134,7 +134,7 @@ abbrev RawNode.Ready.spec : Prop :=
           ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id)) ∗
       -- (2026-11-01, durability stage II (k)) at role leader (after the `Ready`'s soft state) the
       -- messages may be sent first (the node API's `readyLeaderMsgs`)
-      "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+      "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st) ∗
       -- (restart S7.3, 2026-11-14) each message's `MsgSnap` facts, outright (`snapToOk`: not to
       -- the node, and in the dynamic mode to an id of a committed configuration; they read only the
       -- committed log and the sender's configuration)

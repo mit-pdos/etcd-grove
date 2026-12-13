@@ -2317,6 +2317,21 @@ theorem ownRaftPhysC_ak_record (r : Loc) (id : w64) (s : NState) (p : w64 × w64
     Hvoter Hprok Hnsl (Hxf.ak_insert p) Hlq Hhld
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
+/-- I-R. (W02 `hBF`, stage 2) **A peer recorded** (a ghost step, `NGhost.pe`): the physical state does
+not read it. `raft.Step`'s network caller does it before the step (the reply's sender, `PeRec`). -/
+theorem ownRaftPhysC_pe_record (r : Loc) (id : w64) (s : NState) (k : w64) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ownRaftPhysCV c V r id { s with gh := { s.gh with pe := insert k s.gh.pe } } := by
+  iintro H
+  iNamed_physC H
+  try (ihave #Hf2 := prAkW_congr (GF := GF) s { s with gh := { s.gh with pe := insert k s.gh.pe } } rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2)
+  iapply ownRaftPhysCV_intro c _ _ _ { s with gh := { s.gh with pe := insert k s.gh.pe } } _ msgs
+    msgsAA lok
+    Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward Hmms HnoCCV HnoCheckQuorum HnoLearner
+    HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok Htl Hlogp Htick HmsgsAA_ok Hout_term Hgh_out Hgh_unst
+    Hvoter Hprok Hnsl Hxf Hlq Hhld
+    $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
+
 /-- (antithesis parity B1, transfer source) **A sender record added** (a ghost step, `NGhost.xsrc`):
 the physical state does not read it. `raft.Step`'s transfer arm does it before the step (the
 forward's `From`, `send`'s transfer clause). -/
