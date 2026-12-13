@@ -369,6 +369,55 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
           (∃ mb : Membership, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
           DM.Qd γd γf i Dn) }}
 
+/-- **Which directory a restart's `TouchDirAll` probes** (I-F): the data directory (`bootstrap.go:63`) or the member
+directory (`:67`, `cfg.MemberDir()`). -/
+inductive DataDirSel
+  | data
+  | member
+
+/-- The selected directory's path under the data directory `dd`. -/
+def DataDirSel.path (dd : GoString) : DataDirSel → GoString
+  | .data => dd
+  | .member => path.joinModel [dd, go!"member"]
+
+/-- **`TouchDirAll(cfg.Logger, d)` of the data or member directory at a restart, as a data-store call** (I-F, I-B;
+ledger 2026-12-12 "the data store's directory operations at a restart", Data/K1 lead 17; codex-1 #92 7662908908):
+`bootstrap.go:63-68`. The data and member directories, their probe names `.touch` included, are the data store's
+(the born store's `rest` arm), so the call is served by the store from its invariant, not by claims lent to the
+walk. From the code's data handle: the handle back, and an error (printable, for the walk's `%w`) or `nil`. -/
+abbrev dataR.touchDir.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd γf : GName) (s : DataDirSel),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+      R.CodeD hG.goose_localGS γd γf }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+      (Val #(s.path cfg.DataDir')))
+  {{ (err : GoInterface), RET #err; R.CodeD hG.goose_localGS γd γf ∗
+      ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }}
+
+/-- **`bootstrapSnapshot(cfg)` at a restart, as a data-store call** (I-S, I-F; ledger 2026-12-12 "the data store's
+directory operations at a restart", Data/K1 lead 17): `bootstrap.go:214-257` (`TouchDirAll(cfg.SnapDir())`, the
+three `RemoveMatchFile`s, `snap.New`). The snapshot directory is the data store's (raw in its arms until `run`), so
+the call is served by the store. From the code's data handle: the snapshotter of the snapshot directory and the
+handle back. (The snapshot directory's invariant is D1's post's, `DM.Qd`, from the `run` arm's handle.) -/
+abbrev dataR.bootstrapSnapshot.spec (R : ImgR GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd γf : GName),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      R.CodeD hG.goose_localGS γd γf }}
+    (App (Val (@! bootstrapSnapshot)) (Val #cfg))
+  {{ (ss : Loc), RET #ss; snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ R.CodeD hG.goose_localGS γd γf }}
+
+/-- **`IsDirWriteable(cfg.MemberDir())` after the open, as a data-store call** (I-F, I-B; ledger 2026-12-12 "the
+data store's directory operations at a restart", Data/K1 lead 17; codex-1 #92 7662916439): `bootstrapClusterWithWAL`
+(`bootstrap.go:90`) probes the member directory, whose `.touch` is the data store's. From the open store's rows
+`DM.Qd` (D1's post): `fmtErrorOkOrNil err` and the rows back on every outcome (an error leaves a probe file, which the
+store admits). -/
+abbrev dataR.memberWritable.spec (DM : RestartDM GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd γf : GName) (i : Fs.Ino) (D : backend.Data),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ DM.Qd γd γf i D }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable))
+      (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ DM.Qd γd γf i D }}
+
 /-- **The bootstrapped WAL record's read rows** (I-W, I-R): what `bootstrap`'s cluster, storage and raft steps read of
 the record `v` after the catch-up, at the records `σ` and the WAL's member and cluster ids: the snapshot argument at
 `σ`'s base pair (owned: `bootstrap` sets its `ConfState`), the metadata (read-only), the hard state and the entries
