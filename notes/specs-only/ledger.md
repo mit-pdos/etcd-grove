@@ -52757,3 +52757,25 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   bbe4a7f1a14. Existing package assumptions are unchanged. The trust preflight over 285 axioms and the
   final statement reaches none of the affected contracts or server views. The intermediate theorem A
   reaches srvBeHooked and srvFieldsAtM at their plain defaults. Leave TLink itself unchanged.
+
+## I-F, I-B, I-L. W02 boot hook writes at the full batch (zeldovich-codex-1, 2026-12-13)
+
+The parent is the first start's `bootCert.law` at FDB. The filtered `rbData` and hook-key rows
+cannot tell an empty backend from one with an extra empty `key` bucket at `bootP`. Only the
+first is pre-Create. The batch lock must preserve the fact at the actual data through each hook.
+
+* `storage.hookSaveStep` gains `saveAtZero`. If the save left no consistent index and there
+  was no term or raft-term key on entry, the full data is unchanged. The actual index, term
+  and raft-term writes establish this in `hookTM`. Both the ordinary and frozen saves return
+  the result. The freeze proof accepts the backend's actual `Pb`, defaulting to the old one.
+* The gated form of the configuration mutex requires a persistent release receipt when dirty.
+  Creation starts clean. Only a released handle can call the existing setter. The gated
+  precommit returns the save fact and either equality with the saved batch or that receipt.
+* The writer link retains the receipt in its live part. Before release the boot counter pins
+  the index to the one opened. A gated batch lock and hook use the complete data at entry
+  and exit. The guard is the pre-Create shape, the release bound or a retired generation.
+  Retirement is resolved at the selected payload. Once released, the guarded contract gives
+  the existing backend and apply contracts by invariant equivalence.
+* Only untrusted intermediate specs and proofs change. No change to the Go model, trusted
+  assumptions or final theorem. Scratch checks at ff485b0baf6 include both real save paths,
+  configuration writes, the writer certificate and release to ordinary `isBackendS`.
