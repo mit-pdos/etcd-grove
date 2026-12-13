@@ -104,11 +104,13 @@ private theorem bbolt.kvGlue_DB__CloseK
       iauintro
       unfold atomic_acc
       iunfold cmtInvKcH at Hinv
-      icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+      icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+      iunfold cmtInvLastR at HlastInv
+      icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
       iinv Hinv with Hb Hclose <;> try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-      iunfold cmtBodyK at Hb
-      icases Hb with (⟨%Dc, %Dl, -, -, -, -, >Hct⟩ | ⟨#Hst, Hb⟩)
+      iunfold cmtBodyLast at Hb
+      icases Hb with (⟨%Dc, %Dl, -, -, -, -, -, >Hct⟩ | ⟨#Hst, Hb⟩)
       · iexfalso
         iapply recTok_recTokF γ
         iframe Htok Hct
@@ -131,7 +133,7 @@ private theorem bbolt.kvGlue_DB__CloseK
         imod Hclose $$ [Hrec HK Htk2] with -
         · inext
           ileft
-          iunfold cmtBodyK
+          iunfold cmtBodyLast
           iright
           iframe Hst
           ileft
@@ -149,7 +151,7 @@ private theorem bbolt.kvGlue_DB__CloseK
         imod Hclose $$ [HK Hf] with -
         · inext
           ileft
-          iunfold cmtBodyK
+          iunfold cmtBodyLast
           iright
           iframe Hst
           iright

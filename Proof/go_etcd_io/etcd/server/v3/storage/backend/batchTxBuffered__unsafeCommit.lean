@@ -93,7 +93,10 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   icombine Ht Ht1 gives %Heq1
   subst Heq1
   imod (rtRes_cm_open γ P rt st.C st.R win) $$ [$Hrr $Hrvs] with
-    ⟨%rtx, %cm, %wg, Hrtx, Hcm, Hwg, HRB, Hrb, HrtCm, Hrvs⟩
+    ⟨%rtx, %cm, %wg, %mR, %PbR, Hrtx, Hcm, Hwg, HRB, Hrb, HrtCm, Hrvs, Hhkc⟩
+  -- (I-B; D67 step 1b) the client's law of the committed hook keys, for the commit point
+  ihave #Hhkl := isBackendS_hkcLaw γ P W Pk Pkh Sv b Pr $$ HbS
+  iunfold hkcLaw at Hhkl
   icases rtCm_rvs γ P st.C st.R win $$ HrtCm with ⟨Hrvs2, HrtCmBack⟩
   imod ghostVar_update_halves (((st.C, st.R) : RView), false) γ.rvs _ _ $$ Hrvs Hrvs2 with
     ⟨Hrvs, Hrvs2⟩
@@ -216,19 +219,30 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   ihave HrtCm : rtCm γ P st'.C st'.R win $$ [HrtCmBack Hrvs2]
   · rw [hC, hR, setHw_C, setHw_R]
     iapply HrtCmBack $$ Hrvs2
+  unfold batchPhys
+  icases Hph with ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu, #Hbdb, HrB⟩
+  -- (I-B; D67 step 1c, ledger 1df751cf45e) the physical merge, after the pre-commit hook (Go: `readTx.reset`
+  -- follows `OnPreCommitUnsafe`): the batch lock's half joined in
+  unfold rtBL rtHeldBL
+  icases HrB with ⟨%rtxB, %rtB, %tmB, #HrtB, HphB, #HtmB, HslB⟩
+  icombine Hrt HrtB gives %HeqB
+  subst HeqB
+  ihave HphB : rtPhB γ P rt rtxB (st.C, st.R) $$ [HphB]
+  · rw [show st.C = st'.C by rw [hC, setHw_C], show st.R = st'.R by rw [hR, setHw_R]]
+    iexact HphB
+  icases rtRes_cm_join γ P rt st.C st.R rtx rtxB cm wg mR PbR $$ [$Hrtx $Hcm $HRB $Hrb $HphB]
+    with ⟨Hrtx, Hcm, HRB, Hrb⟩
   ihave HRB : ownRB (rbufOf (baseOf rt)) st'.R $$ [HRB]
   · rw [hR, setHw_R]
     iexact HRB
-  unfold batchPhys
-  icases Hph with ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu, #Hbdb⟩
   icases Hrb with (Hrb | ⟨%Hnull, #Hbs⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hbs gives %Hcb
     exact absurd Hcb.2 (by decide)
   ihave %Hrnn : ⌜rtx ≠ Loc.null⌝ $$ [Hrb]
-  · unfold rollbackRes
-    icases Hrb with ⟨%γwg, %γw, %γo, %γd, %D, %db1, -, -, -, -, Hl1, -⟩
+  · unfold rollbackRes rollbackRes0
+    icases Hrb with ⟨%D, ⟨%γwg, %γw, %γo, %γd, %db1, -, -, -, -, Hl1, -⟩, -⟩
     iapply txLive_nonnull $$ Hl1
   try wp_auto
   rw [decide_eq_false Hrnn]
@@ -331,6 +345,9 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       icases HF with ⟨Ho, HPr, HSv, -, HoR⟩
       icases lock_of_obsInX γ P W Pkh st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
       ihave HWR := Hgb $$ HSv HWR
+      -- (I-B; D67 step 1b) nothing committed: the readers' committed hook keys stay
+      ihave Hhkc : hkcOwn γ (hkData P st'.C) $$ [Hhkc]
+      · rw [← e2]; iexact Hhkc
       ihave HPr : Pr (rbData P st.S) $$ [HPr]
       · rw [← hrb]; iexact HPr
       unfold btW
@@ -360,11 +377,14 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_cm_closeX γ P rt st'.C st'.C st'.R win false txr cm' wg' Lb L'
         iprop(trkSide γ P (commitSt st' st'.C st'.tx ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
-        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd Hrd Hrs]
-        with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv⟩
+        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd $Hhkc Hrd Hrs]
+        with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, HB⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
         iframe Hrd Hrs; isplitr; · iexists db0; iexact Hdb0
         iframe #
+      -- (I-B; D67 step 1c) the batch lock's physical half of the new interval, with its slot of `txMu`
+      ihave HB : (∃ rtx, rtPhB γ P rt rtx (st'.C, st'.R.reset)) $$ [HB]
+      · iapply ite_false_ent; iexact HB
       imod (commit_ghost γ P (st.setHw true) st' st'.C st'.tx m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg
         (Or.inr ⟨HA.1, rfl⟩) Hdlc Htk Hwf') $$ [$Hpay $Ha $Hmo $Hus $Hopn $Hv $Hrvs $Hhkd $Hfkh $Hbr] with ⟨%cnt', %Hcw, Hg, Hpo⟩
@@ -381,17 +401,22 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       iframe Hown Hg
       try unfold batchPhys
       simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx]
-      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu]
+      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB]
       · iexists hk
         iframe
         iframe #
+        try (icases HB with ⟨%x, HB⟩; iexists x; iframe)
       ipureintro
       exact ⟨hfo, hv, by simp [commitSt], Hs.2.2.2.1⟩
     · try simp only [Bool.false_eq_true, ↓reduceIte]
       icases Hrest with ⟨Hwtx, #Htxdb', Hopn, HF, #Hlb', #Hsyn⟩
       icases HF with ⟨Ho, HPr, HSv, -, HoR⟩
-      icases lock_of_obsInX γ P W Pkh st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
-      ihave HWR := Hgb $$ HSv HWR
+      -- (I-B; D67 step 1b) the commit moves the readers' committed hook keys to `S`, by the client's law, under
+      -- `readTx`'s write lock and before the readers' state moves (the frame's inputs given back at `Pk`)
+      ihave Ho := obsInX_gb γ P W Pk Pkh Sv st'.S (dlR P st'.dl) $$ [$Ho $HSv $Hgb]
+      ihave Hlaw := Hhkl $$ %st.C %st'.S %(dlR P st'.dl) Hhkc Ho
+      imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with ⟨Hhkc, Ho⟩
+      icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
       ihave HPr : Pr (rbData P st.S) $$ [HPr]
       · rw [← hrb]; iexact HPr
       try wp_auto
@@ -418,11 +443,14 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_cm_closeX γ P rt st'.C st'.S st'.R win false txr cm' wg' Lb L'
         iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
-        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd Hrd Hrs]
-        with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv⟩
+        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd $Hhkc Hrd Hrs]
+        with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, HB⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
         iframe Hrd Hrs; isplitr; · iexists db0; iexact Hdb0
         iframe #
+      -- (I-B; D67 step 1c) the batch lock's physical half of the new interval, with its slot of `txMu`
+      ihave HB : (∃ rtx, rtPhB γ P rt rtx (st'.S, st'.R.reset)) $$ [HB]
+      · iapply ite_false_ent; iexact HB
       imod (commit_ghost γ P (st.setHw true) st' st'.S tx' m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg
         (Or.inl rfl) Hdlc Htk Hwf') $$ [$Hpay $Ha $Hmo $Hus $Hopn $Hv $Hrvs $Hhkd $Hfkh $Hbr] with ⟨%cnt', %Hcw, Hg, Hpo⟩
@@ -439,10 +467,11 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       iframe Hown Hg
       try unfold batchPhys
       simp only [commitSt_C, commitSt_R, commitSt_S, commitSt_W, commitSt_pend, commitSt_ndel, commitSt_tx]
-      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu]
+      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu HB HslB]
       · iexists hk
         iframe
         iframe #
+        try (icases HB with ⟨%x, HB⟩; iexists x; iframe)
       ipureintro
       exact ⟨hfo, hv, by simp [commitSt], Hs.2.2.2.1⟩
   · simp only [↓reduceIte]
@@ -471,8 +500,12 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     -- (backend-snapshot B1) the stop's commit stopped the backend and took the commit invariant's half
     icases Hrest with ⟨#Hbs, ⟨%tg, #Htg, Hhalf⟩, HF⟩
     icases HF with ⟨Ho, HPr, HSv, -, HoR⟩
-    icases lock_of_obsInX γ P W Pkh st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
-    ihave HWR := Hgb $$ HSv HWR
+    -- (I-B; D67 step 1b) the commit moves the readers' committed hook keys to `S`, by the client's law, under
+    -- `readTx`'s write lock and before the readers' state moves (the frame's inputs given back at `Pk`)
+    ihave Ho := obsInX_gb γ P W Pk Pkh Sv st'.S (dlR P st'.dl) $$ [$Ho $HSv $Hgb]
+    ihave Hlaw := Hhkl $$ %st.C %st'.S %(dlR P st'.dl) Hhkc Ho
+    imod (fupd_mask_mono (show hkcMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) $$ Hlaw with ⟨Hhkc, Ho⟩
+    icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
     ihave HPr : Pr (rbData P st.S) $$ [HPr]
     · rw [← hrb]; iexact HPr
     ihave Hpre2 : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
@@ -491,7 +524,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       $$ [$Hhkd $HRr $Hacc]
     imod (rtRes_cm_closeX γ P rt st'.C st'.S st'.R win true Loc.null cm' wg' Lb L'
       iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
-      [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd] with ⟨Hrr, -, ⟨Hhkd, HRr⟩, Hvq⟩
+      [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd $Hhkc] with ⟨Hrr, -, ⟨Hhkd, HRr⟩, Hvq, -⟩
     · simp only [↓reduceIte]
       iframe Hbs Hfkr
     imodintro
