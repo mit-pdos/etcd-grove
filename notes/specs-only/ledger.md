@@ -47042,3 +47042,26 @@ condition survives. Standalone lemmas only, no spec or trust change.
 - **New:** `.saved` as `.stage`: no `γq`, `metaTMR c.cl π γB P iprop(True)` (floor `π.q`). Same polarity as backend-il's
   `.stage` change (one floor per phys names instead of any).
 - **Decision:** integrator, mechanical (untrusted; no axiom, trusted model or final statement).
+
+## 2026-12-12 — the born restart mode's snapshot-directory handle: `restartDMB`'s `Qd` and `Rm` bound to W06's `RestartHyps.dSnapDir` (Data/K1 lead 18) — before the edit
+
+- **Spec and defect.** codex-1's W06 walk (3ae6f9080ee, ledger 0c0fb8cf2bf) takes `RestartHyps.dSnapDir : DM.Qd γd γf i D ⊢
+  DM.Qd γd γf i D ∗ ∃ γs, ⌜γ.snapLoc id = some γs⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ)
+  (DM.Rm γd γf)`. At the born store, `restartDMB`'s `Qd` (`bornRunCode` ∗ the floor's bound) has no snapshot-directory
+  handle, and its `Rm` (`rmLiveB γf WLb`) is not the `run` arm's invariant's removal row (`rmRunB γf γrm WLb`, D64: the
+  release witness at the run's released-key map `γrm`, a per-run name in the run registry's pin). `DM.Rm γd γf` cannot
+  name a per-run `γrm`, so no `Qd` of the born store could give `dSnapDir` (two invariants on one directory are refuted by
+  its exclusive claim).
+- **Change (decided, untrusted; I-S, I-B).** (1) The released-key map's name is the generation's: `DataGB.γrm` (carried by
+  `γf`, `gnAtB`), its authority in ONE place, the representation `dataRepB` (`relRowB g.γrm d`: the map disjoint from
+  `d.snaps`, allocated empty at the open), not in the `run` arm (which held it under a per-run name: an arm-held
+  exclusive the next `run` entry could not reach); the `run` arm's pin carries `g.γrm` in its `γrm` slot. (2)
+  `restartDMB.Rm L γd γf k := ∃ g, ⌜gnAtB g γf⌝ ∗ rmRunB γf g.γrm (WLb L γf) k` (by `gnAtB_agree`, the run invariant's
+  row). (3) `restartDMB.Qd` gains `snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (Rm L γd γf)` (persistent; D61's
+  run transition produces it when it allocates the run's snapshot-directory invariant with its open handle). (4) A law
+  `restartDMB_snapDir` gives `dSnapDir` from `c.dd = cfg.DataDir'`, `img L = srvImageM γ` and `γ.snapLoc id = some c.γsd`
+  (the instantiation's facts; `restartDMB.Mem` already states the last for the member).
+- **Obligation it exposes.** A receive step adding an index `j` to `d.snaps` must show `j` unreleased (`relRowB`'s
+  disjointness; the `run` arm already required it, D64). Recorded for the receive wiring (robust-int).
+- **Scope.** `dataRepB`, the `run` arm and `restartDMB` are outside A's type (ClosureChk, leads 15-17); DataGB gains a field
+  (the record-field class if a tcb row moves). No axiom, trusted model or final statement.
