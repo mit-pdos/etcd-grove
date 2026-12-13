@@ -53027,3 +53027,22 @@ Decision: as above (WAL lead 34).
   `lastSegRecs_suffix` go.
 - **Polarity:** untrusted (WAL representation, intermediate WAL spec, restart-store scan record; every one stronger for the
   consumer). No axiom, trusted model or final statement.
+
+## 2026-12-13 — W06's VSE at the floor law: `restart_wal_vseF` (branch `wal-vse/2026-12-13`; WAL lead 45 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Specs:** `m1/BornRestartWalFwLinked.lean`: `restartTornScanP`'s conclusion; new `scanResultRP`, `restartScanRec.law`,
+  `X04.restart_wal_vseF`.
+- **Defect:** `X04.restart_wal_vse` rests on `restartTornScan.law`, whose producer was never in sight (`tornScanR` has no
+  record, and the law fixes the torn pair's certificate without the floor's tie). Its split (WAL leads 26-43) is the WAL's
+  certificate (`tornPreCert_law_holds`, at the pinned row `tornScanRP`) and the floor law `restartFloorBound.law`.
+- **Change:** `restartTornScanP` concludes the three-arm target `SDK (srvSnapSd γsd γf) s ∨ snapSaved γsd s ∨ ⌜s ≤ m⌝`
+  (the shape of the floor law's restatement, codex-1 #92 7678098866; the present two-arm law reaches the last two arms;
+  its only caller is the new variant). The variant `restart_wal_vseF` takes `hF : restartFloorBound.law … QF` in place of
+  `hT`, and maps the arms to the spec's: `SDK` to `R.SD`, saved to `Sv`, the bound to the old torn arm. The record half
+  (`walPreRecR a` at the witness's area `a`) is the named premise `restartScanRec.law`: `walKeepR_vse_linked` at the member
+  with its torn witness also carrying `tornScanRP`. It cannot be taken from `tornScanR` (`tornAtR`'s saved proposition does
+  not determine the area, so a record taken beside it would be refutable at a fresh area); WAL lead 39's `RestW` switch
+  (`storeRecR` in `walCodeRC`) proves it where `walKeepR_vse` destructs the handle, which discharges it. `restart_wal_vse`
+  stays until the switch at W06's use site.
+- **Polarity:** untrusted (linking-tier premises of an open W06 obligation). No axiom, trusted model or final statement.
+Decision: as above (WAL lead 45).
