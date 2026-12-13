@@ -8,7 +8,8 @@
 
 * the open (`restCB_snapOpen`): from the rest arm without a snapshot directory, the member level's claim split off
   `snap` (half the link claim the store's, half code's), a quarter of the data level's kept `member` link lent as the
-  member directory's path, the root's whole call permission lent;
+  member directory's path, the root's whole call permission lent (at the member directory's key, `osCallPerm_child`,
+`bootstrapSnapshot`'s `.lent` pre);
 * the `mkdir` (`restCB_mkFocusS`, the lender `bornMkLendS` at `¾`): the new directory, when made, a value of the
   window (`ow = some (J, hJ)`), its half claim the store's row (`orow (linkNew K) …`);
 * the new directory's probe (`restCB_snapProbeFocus`, in `bornMkLendS`'s probe lender): the row's claim and the
@@ -127,12 +128,12 @@ theorem restCB_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → Pr
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ osSharedInv (L := atCtxD L) R' -∗ Robust.dataPin g.γR R' -∗ memberMadeB c L g -∗
       restCB c eqD o W Rm L g.γR γM d ={Em}=∗
-      (∃ (jm : Ino) (h1 : NamesH), ⌜RootsOk R' ∧ h1.cur !! go!"snap" = none ∧
+      (∃ (jm : Ino) (h1 : NamesH), ⌜RootsOk R' ∧ filepath.CleanAbs c.dd ∧ h1.cur !! go!"snap" = none ∧
           restrictN (.only [go!"snap"]) h1.cur = h1.cur⌝ ∗
         memberAtB c L g.γR jm ∗
         osPathS (L := atCtxD L) R' (child c.dd go!"member") (DFrac.own (1 : Qp).half.half) jm ∗
         osNames (L := atCtxD L) jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h1 ∗
-        osCallPerm (L := atCtxD L) (callKey R' c.dd) 1 ∗
+        osCallPerm (L := atCtxD L) (callKey R' (child c.dd go!"member")) 1 ∗
         restCB c eqD o W Rm L g.γR γM d none (some (true, none))) ∨
       ((∃ (jd js : Ino), ⌜(c.dd, jd) ∈ R'⌝ ∗ osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js) ∗
         restCB c eqD o W Rm L g.γR γM d) := by
@@ -202,11 +203,13 @@ theorem restCB_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → Pr
     refine ⟨h1m, fun K hK => .inl ?_, hrs⟩
     rw [NamesH.valAfter_restrict hm jm _ K _ hmem, hK.1 _ hct]; exact hmn
   isimp only [orow_none, rootPermW] at Hc
+  icases Fs.osCallPerm_child (L := atCtxD L) R' c.dd go!"member" _ jd0 1 $$ Hp Hc with ⟨Hp, Hc⟩
+  icases osPathS_cleanAbsB L R' c.dd _ jd0 $$ Hp with ⟨Hp, %hclA⟩
   imodintro
   ileft
   iexists jm, hm.restrict jm (.only [go!"snap"])
   iframe HpM H1a Hc
-  isplitr; · ipureintro; exact ⟨hR, h1m, hrs⟩
+  isplitr; · ipureintro; exact ⟨hR, hclA, h1m, hrs⟩
   isplitr
   · iunfold memberAtB; iexists R', jd; iframe HpR' Hsp; ipureintro; exact hf.1
   iunfold restCB
@@ -461,12 +464,12 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ osSharedInv (L := atCtxD L) R' -∗ Robust.dataPin g.γR R' -∗ memberMadeB c L g -∗
       dataRepB c eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ={Em}=∗
-      (∃ (jm : Ino) (h1 : NamesH), ⌜RootsOk R' ∧ h1.cur !! go!"snap" = none ∧
+      (∃ (jm : Ino) (h1 : NamesH), ⌜RootsOk R' ∧ filepath.CleanAbs c.dd ∧ h1.cur !! go!"snap" = none ∧
           restrictN (.only [go!"snap"]) h1.cur = h1.cur⌝ ∗
         memberAtB c L g.γR jm ∗
         osPathS (L := atCtxD L) R' (child c.dd go!"member") (DFrac.own (1 : Qp).half.half) jm ∗
         osNames (L := atCtxD L) jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h1 ∗
-        osCallPerm (L := atCtxD L) (callKey R' c.dd) 1 ∗
+        osCallPerm (L := atCtxD L) (callKey R' (child c.dd go!"member")) 1 ∗
         dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some (true, none)))) ∨
       ((∃ (jd js : Ino), ⌜(c.dd, jd) ∈ R'⌝ ∗ osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js) ∗
         dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none)) := by
