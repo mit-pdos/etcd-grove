@@ -47715,3 +47715,27 @@ least the old realizations. No change to the final statement, an axiom or truste
      (`linkPend_mk`, `lvlFactK_new`, `lvlRow_newB`, `lvlRow_wk`) is shared.
 - **Scope.** The born store's representation; outside A's type (ClosureChk). No axiom, trusted model or final
   statement moves.
+
+## 2026-12-13 — the born store's `bootstrapSnapshot` core: its scope is the first start without a snapshot directory (Data/K1 lead 32; coordinator ruling) — before the edit
+- **Spec:** the born store's `bootstrapSnapshot` core (`dataBornSnapshot_wp`, `m1/DataBornSnapCore.lean`, new; the
+  producer of `snapHB` at a first start, W02's fresh arm) and the snap window's close (`restCB_snapClose`,
+  `m1/DataBornSnapClose.lean`, new).
+- **Issue:** the snap window's open (`bornRep_snapOpen`, over `restCB_snapOpen`) has two outcomes: no snapshot directory
+  (`os = none`: the window opens, code calls `bootstrapSnapshot` in its `.lent` mode at `sn = none`), or a snapshot
+  directory left by an earlier attempt (`os = some`: durable, `osSpineDur jd [member, snap] js`; nothing opened). The
+  second needs code to call the data store during the restart with the store lending the raw directory (ledger "call
+  the data store during restart" (d), the store-lent raw-directory restart mode), which does not exist yet.
+- **Decision (coordinator ruling, 2026-12-13; untrusted, I-F, I-S):** the core's precondition covers only the case with
+  no snapshot directory: it takes, beside `CodeDB`'s view at `rest none none` and `memberMadeB`, the persistent fact
+  that the data directory names no durable `member/snap` (`snapAbsentB`: no `osSpineDur jd [member, snap] js` at a root
+  of the pinned roots, as a wand to `False`), which refutes the open's second outcome; the post says so. The
+  existing-directory case waits for the store-lent raw-directory restart mode.
+- **The close (decided; untrusted, I-F, I-S):** no `FsNoErrAll` premise. The new directory's claim is carved into the
+  raw form (`carveFreeR`, `snapDir_carveRaw`: `bootSnap.carveFree`/`snapDir_carveDb` into `snapCrash.freeG emp
+  (rootsIs R)`, `dirR`) and joined with the row's snapshot map authority at `∅` (`snapCrash.snapDirRawM_emptyI`, a new
+  lemma of `SnapDirRaw.lean`); the probe leftover's `onFs` from the store's `∃ cx, theFs GF = some cx`. The member
+  directory's call permission (code's, whole, `bootstrapSnapshot`'s post) splits: `½` back to code at the root's key
+  (`snapHB`), `¼` the row's `snapCallCB`, `¼` `dirR`'s. Code's quarter of the member path and the remaining quarter of
+  the link claim are dropped; the data level's kept quarter (`memberKq (some _) = none`) is released.
+- **Scope.** The born store's representation and code's side; outside A's type (ClosureChk). No axiom, trusted model or
+  final statement moves.
