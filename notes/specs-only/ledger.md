@@ -49041,6 +49041,20 @@ Decision: wait for lead 26's push (task 3) and for P1.c′ steps 1-2 (task 2).)
   `openHard` at a hard stop (`walDecStopI`) has no lent lemma (`wp_tornLentG` takes `walTornI`; the non-lent
   `haveTorn_hard` takes the files): T1's, open until a lent `wp_hardLentG` exists.
 Decision: as above (T1).)
+(Addendum 10, 2026-12-13, T1 lead 17. **G1 as built: what Addendum 9 left open moves.** Untrusted (defs/linking
+tier); nothing in theorem A's closure.
+- **`openHard` is wholly an open law this step**, not only its hard-stop arm: `walU.openHard.spec` at `FW` is the field
+  `oh` of `BornOps`/`BornOpsOpen` (`skel/RealWalkLinked.lean`), T1's. Its torn arm over the store's lent rows
+  (`wp_tornLentG`, as `Robust.walHaveTornW`) is the next step; the hard-stop arm (`walDecStopI`) waits for a lent
+  `wp_hardLentG`.
+- **`backendHard`** is the field `bh` of `BornOps`/`BornOpsOpen` (Data/K1's, Addendum 9).
+- **`dirWHard` is proved** (`m1/WalUHard.lean`, `walU_dirWHard`): the store's crash-aware update at the pinned present WAL
+  (`walStore_dirAU`) under `Robust.walDirWritableAU`; `walU_dirWHard_spec` at the skeleton's statement, linked in
+  `X04.fresh_walk` to the WAL Link's `fileutil.wp_IsDirWriteable`.
+- **`walHardBU` holds `bootstrapBackend`'s record typed** (`bkl ↦ bb`), so it and `FW` take
+  `etcdserver.Assumptions` (every user already has it); `walRestRep` keeps its `HeapGS` parameter (`let _ := hG` in the
+  `.none` arm: `walNoneT` names none), so callers' `(hG := …)` are unchanged.
+Decision: as above (T1).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
