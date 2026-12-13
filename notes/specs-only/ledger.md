@@ -50995,3 +50995,12 @@ the trivial ones take `openPreR_of_openPre`.
 - **Status:** recorded; not coded (lead 46 stopped at the statement). Consumers: `bornROpen_crash`/`_revive`,
   `bornRun_crash`/`_revive`, `bornRen_crash`/`_revive`, `restDBX_crash`, `runB_crash`, and the destructs in `RecvBody`,
   `DataBornRmSup`, `RestartDataProbe`.
+
+### I-F, I-B. RestDBX keeps settled facts after a crash (Data/K1, 2026-12-13)
+The existing `st` guard in `RestDBX` records settlement after the crash. Alongside
+`namesSettled js hs`, keep `lvlOwnP jm hm go!"snap" true` under that guard.
+The live producer `bornROpen_crash` sets `st := False` and needs only the link copy.
+The crash producer `restDBX_crash` sets `st := True` and gets the extra facts from
+`namesOf` at the new generation, using the member link's copy at the same crash cut
+as the other names. The projections `restDB_ofX` and `restDBRP_ofX` then retain
+their settled outputs. No additional client premise or change to the trust boundary.
