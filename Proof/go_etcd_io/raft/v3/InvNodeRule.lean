@@ -580,6 +580,14 @@ instance nodeBootG_persistent (γ : Cluster) (N : Namespace) (vs : List w64) (ct
     (id : w64) (bl : List EntryM) : Persistent (nodeBootG (GF := GF) γ N vs ctxs id bl) := by
   unfold nodeBootG; haveI := ApiImpl.nodeBootUG_persistent (GF := GF) γ N vs ctxs id; infer_instance
 
+/-- I-R. The persistent founder row retains the cluster through every restart. -/
+theorem nodeBootG_cluster (γ : Cluster) (N : Namespace) (vs : List w64) (ctxs : List (List w8))
+    (id : w64) (bl : List EntryM) :
+    nodeBootG (GF := GF) γ N vs ctxs id bl ⊢ isCluster γ N := by
+  unfold nodeBootG ApiImpl.nodeBootUG isCluster
+  iintro ⟨⟨Hcl, -⟩, -⟩
+  iexact Hcl
+
 /-- (etcd-dist D7, 2026-11-23) **`cluster_alloc_ns` with a bootstrap log, over the global ghost state**:
 the same cluster, without `bootMarshal` (a WP at the holder's heap), each voter's `nodeBootG` at the
 bootstrap log's entries in place of its `nodeBoot`. -/

@@ -101,7 +101,7 @@ include sem package_sem in
 the WAL store `γw`'s unlent evidence, arm `B` raft's durability's crash kit with the store's lent token), at some
 `SrvRaft` of the member's cluster, with the node's crash token and the crash's token `γK` (`raftCrashPreR`).
 (1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`walOpen`'s raft half, ledger K1; `bootstrap.go:646-675`
-`bootstrapRaftFromWAL` → raft `RestartNode`): the node's crash token from arming the vacancy, and the code's one-shot
+`bootstrapRaftFromWAL` → raft `RestartNode`): the WAL keep holds the crash token. The restart mark is the one-shot
 token `γs` itself, which `walOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
 refutes it. -/
 def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
@@ -109,7 +109,7 @@ def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF)
   iprop((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗
     raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw ∗ nodeCrashTok γ.cl id x ∗
     token (GF := GF) γK) ∨
-    (token (GF := GF) γs ∗ ∃ x : CrashNames, nodeCrashTok cl id x))
+    token (GF := GF) γs)
 
 include sem package_sem wal_sem in
 /-- **The member's parts** (`ImgR.Parts`): the WAL store's and the data store's realizations at the member's names,
@@ -303,7 +303,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW, memberRH]
   iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - Hts #Hcl Hlc #Hcr Hrest Hic #Hos
-  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | ⟨Hts2, -⟩)
+  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | Hts2)
   rotate_left
   · -- a restart's mark (`walOpen`'s raft half, ledger K1) holds its own one-shot token: the cell's `γs` refutes it
     -- (1b, (c2))

@@ -90,6 +90,24 @@ theorem ownerSync (E : CoPset) (hE : ↑walHistKN ⊆ E) (h : WalH GF) (γs γw 
   · iapply keepTie_raise hm; iexact Htie
   · ipureintro; exact ⟨walRestOkR_sync m' hok hm hm', hr⟩
 
+/-- I-W. Sync changes the mark, preserving the committed reads and certificates. -/
+theorem storeCertR_mark (cl : Cluster) (sd : w64 → IProp GF) (md : Robust.WalMeta)
+    (H : WalHist) (m n : Nat) :
+    storeCertR cl sd (walAbsOfHist md H m) ⊢ storeCertR cl sd (walAbsOfHist md H n) := by
+  iintro Hc
+  iunfold storeCertR at Hc
+  icases Hc with ⟨%C, %A, #HC, %hc, #HA⟩
+  iunfold storeCertR
+  iexists C, A
+  iframe HC HA
+  ipureintro
+  simp only [walAbsOfHist, walOf_made] at hc ⊢
+  refine ⟨?_, hc.2⟩
+  intro md' H' n' he
+  cases he
+  rw [List.length_map, Robust.walReadsOf_length]
+  exact (Robust.walNz_prefix (List.take_prefix _ H)).length_le
+
 /-- I-W, I-CU. Sync without a write at the restart store. The opening step and
 each write give the code a lower bound Hl on the shared history. A later
 non-writing suffix cannot be distinguished by abstract agreement, so compare
@@ -122,11 +140,11 @@ theorem storeR_sync (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN �
   icases histGsR_agree γw _ _ $$ Hgs Hgs' with %he
   subst γsh
   iunfold storeRaftRL at HR
-  icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha⟩)
+  icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha, -⟩)
   rotate_left
   · iexfalso; iapply allocPendR_allocatedR γw _ $$ Hpend Ha
   iunfold walRepRS at Hrep
-  icases Hrep with (⟨%σ, %dr, %hbad, -⟩ | %hp)
+  icases Hrep with (⟨%σ, %dr, %hbad, -⟩ | ⟨%hp, #Hcert⟩)
   · simp at hbad
   have hmd := hp.2 h.γ.inc h.γh h.md rfl
   iunfold storePreR at Hpre
@@ -154,7 +172,9 @@ theorem storeR_sync (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN �
     iframe Hsy'
     isplitl [Hct Hs]
     · iunfold storeCoreTR; iframe Hct Hs Hsr Hgs
-      iunfold walRepRS; iright; ipureintro; exact hp
+      iunfold walRepRS; iright; isplitr
+      · ipureintro; exact hp
+      iapply storeCertR_mark cl sd (walMetaEnc id cid) H m (max m Hl.length); iexact Hcert
     iunfold storeRaftR; ileft; iframe HS
     iunfold storePreR; iframe Hp Hsh Ht
     ipureintro; rw [← hmd]; exact hok'
@@ -275,9 +295,10 @@ theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W;
     ⊢ storeInvR a γw cl nid sd -∗ token (GF := GF) (WalU.auxOf γw).1 -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) -∗ £ 1 ={E}=∗
-      WalFs.walCrashTok ∗ (□ allocatedR γw ∨
+      WalFs.walCrashTok ∗ (□ allocatedR γw ∗ storeDurR a γw cl nid sd ∨
         ∃ (Hs0 H : WalHist) (md : Robust.WalMeta) (m : Nat),
           ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝ ∗
+          storePendingR γw Hs0 ∗ storeCertR cl sd (walAbsOfHist md H m) ∗
           ∀ W' : WalFs.WalGS GF, WalFs.walCrashWal a.W W' -∗
             isCluster cl srvClusterN -∗ nodeVacant cl nid ={E}=∗
             nodeVacant cl nid ∗ ∃ w' σ' S',
@@ -300,18 +321,21 @@ theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS
   imodintro
   iframe Hct
   iunfold storeRaftR at HR
-  icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha⟩)
+  icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha, Hd⟩)
   rotate_left
-  · ileft; iexact Ha
+  · ileft; iframe Ha Hd
   iunfold storePreR at Hpre
-  icases Hpre with ⟨-, Hsh, #Ht, %hok⟩
+  icases Hpre with ⟨Hp, Hsh, #Ht, %hok⟩
   iright
   iexists Hs0, H, (walMetaEnc id cid), m
   isplitr
   · ipureintro; exact hok
-  iintro %W' Hcs #Hcl Hv
+  iframe Hp
   iunfold walRepRS at Hrep
-  icases Hrep with (⟨%σ, %dr, %hp, HK, -⟩ | %hp)
+  icases Hrep with (⟨%σ, %dr, %hp, HK, -, -, #Hcert⟩ | ⟨%hp, #Hcert⟩)
+  all_goals
+    iframe Hcert
+    iintro %W' Hcs #Hcl Hv
   · obtain ⟨-, rfl, rfl, -⟩ := hp
     icases walFilesK_crashP a W' id cid p.1 σ Hs0 dr $$ [Hcs HK] with ⟨%j, %hj, Hf⟩
     · iframe Hcs HK

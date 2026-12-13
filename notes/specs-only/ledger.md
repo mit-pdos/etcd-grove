@@ -46078,3 +46078,18 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
   the witness S from this record. The record also identifies the bound name and
   crash names so the later handoff can use the store's original names.
 - No new resources from the caller, changes to trusted definitions or changes to ImgR.
+### 2026-12-12 — W33, the actual restart owner's access and crash resources (I-W, I-R)
+
+- Recover the history accessor from the handle in the migrated store, at its actual
+  history name and abstract companion. The owner provides the accessor at the
+  store's mask. The code retains its half of the pin.
+- Extend the existing discarded data-name record at allocation by the commit and
+  crash names. Keep the commit authority seeded at the read's commit in the store
+  until handoff. The code and the store still each hold one pending half.
+- Keep the slice and its snapshot certificates during the open phase up to
+  handoff. On handoff deposit the live durability resources, receipt, and a
+  credit from the handoff step for opening the second invariant at crash. The
+  externally supplied W77 credit opens the restart store. The member supplies
+  the persistent conversion from each bound to a bound at this commit name.
+- These changes affect the untrusted realization only. No final premise or
+  trusted specification changes.

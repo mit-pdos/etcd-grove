@@ -78,7 +78,7 @@ theorem raftView_holds (C : CatchUpWI GF) (cl : Cluster) (id : w64) :
   icases histSR_agree γw _ _ _ _ $$ Hhist Hsr with %he
   obtain ⟨rfl, rfl⟩ := he
   iunfold storeRaftR at Hraft
-  icases Hraft with (⟨Hrs, Hpend⟩ | ⟨-, Ha⟩)
+  icases Hraft with (⟨Hrs, Hpend⟩ | ⟨-, Ha, -⟩)
   rotate_left
   ·
     iexfalso

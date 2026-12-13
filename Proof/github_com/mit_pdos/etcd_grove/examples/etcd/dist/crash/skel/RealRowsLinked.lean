@@ -59,11 +59,15 @@ theorem image_gen (L L' : GooseLocalGS etcdDistGF) :
 /-- I-S. Compare exactly what the integrated skelP projection records. -/
 def sameImage (D D' : backend.Data) : Prop := dataOf D = dataOf D'
 
-/-- I-W. walCodeRC takes the WAL incarnation, hidden from the public row. -/
+/-- I-W. Keep the closed-handle resources and the pending right for the later
+Raft handoff. Both are indexed by the store allocated in this generation. -/
 def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ n : Nat, WalKeepR.walCodeRC (memberWalLoc (memberNameD d i)) γw
-    (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) n)
+  iprop((∃ n : Nat, WalKeepR.walCodeRC (memberWalLoc (memberNameD d i)) γw
+    (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) n) ∗
+    WalKeepR.allocPendR γw (1 : Qp).half ∗
+    ∃ (Hs : WalHist) (S : RaftState) (γb : GName) (xc : CrashNames),
+      WalKeepR.histSR γw Hs S ∗ WalKeepR.storeBindR γw γb xc)
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
