@@ -42716,6 +42716,18 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      returns it (its proof had it, `wp_WithTimeout_bg`; done). The specs and the law: next session (untrusted).
   4. **Next (the law, `ClientLaws.lean`).** E3's approved text with the amendment's premise `grantSeenK Γ.kv L`
      (`/shared/tmp/lease-e3-amend.md`; untrusted, #92 7658355232), and item 3's `isContext`.
+- **Session 57 (2026-12-13): the client side of the keep-alive chain, step 2 continued.** One review, one change.
+  1. **Review (Session 56 item 2's fingerprints).** The `ErrLeaseNotFound` conjunct of `rpctypesInit` moved the
+     fingerprints of 12 axioms (`Client.Close`, `NewRaftLoggerZap`, `WithRequireLeader`, `auth.authStore.AuthInfoFromTLS`,
+     `auth.newTokenProviderJWT`, `auth.redactToken`, `context.WithCancelValCtx`, `storage.NewBackendQuota`,
+     `txn.WarnOfExpensiveRequest`, `txn.WarnOfFailedRequest`, `v3rpc.logUnaryRequestStats`, `withVersion`). Each reaches
+     `rpctypesInit` only through the `isPkgInit` of its package in its pre (`r213-fppath.py`; no post names `isPkgInit`
+     or a predicate reaching `rpctypesInit`), and rpctypes' `wp_initialize'` is a theorem
+     (`rpctypes/InitLinked.lean`). Pre-only: the branch fast-forwarded under coordinator-E's standing terms.
+     **Evidence:** `/shared/tmp/lease-rpctypes-walk.md`.
+  2. **Change (Session 56 item 3, the rest).** `lessor.keepAliveOnce.spec`, `lessor.KeepAliveOnce.spec` and
+     `keepAliveOnce.law` take `context.isContext ctx cd` (beside `ctxOk`). Claims less (a stronger pre); the workload's
+     `ctx.spec` gives it, persistent, to `cache.renew`. Untrusted (#92 7658355232).
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

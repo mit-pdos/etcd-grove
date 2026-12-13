@@ -42,7 +42,8 @@ abbrev lessor.keepAliveOnce.spec : Prop :=
       -- what the caller makes of a first response's content: it names the request (`upAt`)
       □ (∀ a md γs Dn, Spec a md γs Dn -∗ □ ∀ r, Dn 0 r -∗
         ∃ q, upAt (Req := pbLeaseKeepAliveRequest) γs 0 q ∗ Φr q r) ∗
-      ctxOk ctx cd ∗ ctxErrClient ctx cd) }}
+      -- (Session 57) `keepAliveOnce`'s `context.WithCancel(ctx)` needs it: its specs take `isContext`
+      ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ _root_.Perennial.context.isContext ctx cd) }}
     (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"keepAliveOnce"))
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
