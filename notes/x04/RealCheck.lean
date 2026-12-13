@@ -100,7 +100,7 @@ theorem D28_restTransferD :
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ R.RestD L' w d :=
   X04.restTransferD c d bl i (inputs π bl c d i) (memberNameD_len d i Hd)
 
-/-- D29. Supply dataOpen at the actual member. -/
+/-- D29 (filled: `X04.dataOpen`, `DataBorn` + `RestDBw` at `W24_lb`). -/
 theorem D29_dataOpen :
     let R := realR d π bl c i
     ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
@@ -110,7 +110,8 @@ theorem D29_dataOpen :
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
-      ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf := by sorry
+      ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
+  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (fun _ _ _ => rfl)
 
 /-- W33. Filled at the actual member by X04.walOpen. -/
 theorem W33_walOpen :
@@ -125,16 +126,17 @@ theorem W33_walOpen :
         R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L γw (.image x) :=
   X04.walOpen c d bl i (inputs π bl c d i)
 
-/-- W41/D39/D40. Supply alloc at the actual member. -/
+/-- W41/D39/D40 (filled: `X04.alloc`, `WalU` + `DataBorn` pinned allocation). -/
 theorem W41_D39_D40_alloc :
     let R := realR d π bl c i
     ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
     ∀ (C : List R.K.P.Ent), R.K.armU C w dd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ R.RestW L w -∗ R.RestD L w dd ={E}=∗
+    (⊢ R.K.Clb C -∗ R.RestW L w -∗ R.RestD L w dd ={E}=∗
       ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).walProbeU γw ∗ (R.FW L).walInvU γw ∗
         dataAbsU γd (1 : Qp).half dd ∗ (R.FD L).isDataStoreU γd ∗ (R.FD L).dataInvU γd ∗
-        R.PreW L γw ∗ R.PreD L γd ∗ R.U L γw ∗ (R.FD L).preFinU γd) := by sorry
+        R.PreW L γw ∗ R.PreD L γd ∗ R.U L γw ∗ (R.FD L).preFinU γd) :=
+  X04.alloc c d bl i (inputs π bl c d i) Hd
 
 /-- W07. Link all callers of the conditional NewServer.wp_proofRCore. -/
 theorem W07_core (π : NetProtoGS) :
@@ -145,11 +147,8 @@ theorem W07_core (π : NetProtoGS) :
 theorem W06_walk :
     imgRestart.law (realR d π bl c i) (inputs π bl c d i).seams c d i := by sorry
 
-/-- W02. Finish the fresh walk, including the W49 and D53/D54 caller obligations. -/
+/-- W02. Finish the fresh walk on `DataBorn` (`FDB`), including W49 and D53/D54 (`DataBornTouch` on `data-r5`). -/
 theorem W02_fresh
-    (hTouch : ∀ (L : GooseLocalGS etcdDistGF) cfg, (realR d π bl c i).cfgOk cfg →
-      dataU.touchData.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FD L) cfg ∧
-      dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FD L) cfg)
     (hCreate : ∀
       (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
         os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
@@ -183,7 +182,7 @@ theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
      W41_D39_D40_alloc bl c d i Hd Hcls hb he hs⟩
     (W07_core bl c d Hd Hcls hb he hs π) (W06_walk bl c d i Hd Hcls hb he hs)
     (W02_fresh bl c d i Hd Hcls hb he hs
-      (X04.touch c d bl i (inputs π bl c d i)) (X04.create c d bl i (inputs π bl c d i)))
+      (X04.create c d bl i (inputs π bl c d i)))
     (W09_W10_start bl c d i Hd Hcls hb he hs)
 
 end member

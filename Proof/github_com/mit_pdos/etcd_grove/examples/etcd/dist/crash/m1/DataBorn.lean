@@ -67,17 +67,20 @@ inductive BornPh where
   | ren (j : Nat)
   /-- (ledger "the live install's lend", data-r5 lead 4; I-S, I-F/I-B) at the live install in flight `x` (the image a
   live take lent, `none` when none) and the member-directory probe `probe` (codex-1's W06): one arm, its install row
-  (`lendBB`) and the taken-index row (`takeRowB`) indexed by `x`, its member row (`runMemberRest`) by `probe`. -/
-  | running (x : Option w64) (probe : Option (Ino × NamesH))
+  (`lendBB`) and the taken-index row (`takeRowB`) indexed by `x`, its member row (`runMemberRest`) by `probe`; (ledger
+  "P2", data-r5 lead 6; I-S) the take's ceiling `u`, the floor at most `u` (`floorCeilB`), and below the install in
+  flight (`x = some j → u < j`): code's half names it, so a take of `j` with `u < j` (code's `appliedi < j`) keeps the
+  floor below `j` until the rename's durable completion raises it to `j`. -/
+  | running (x : Option w64) (probe : Option (Ino × NamesH)) (u : Nat)
 
-/-- I-F/I-B. The ordinary running view: no install in flight, outside a member-directory probe. -/
-abbrev BornPh.run : BornPh := .running none none
+/-- I-F/I-B/I-S. The ordinary running view at the ceiling `u`: no install in flight, outside a member-directory probe. -/
+abbrev BornPh.run (u : Nat) : BornPh := .running none none u
 
 /-- The sub-state's code (odd for rename, 2 for open, disjoint even progressions for rest and run). -/
 def BornPh.code : BornPh → Nat
   | .rest v p => 4 * (1 + (Pos.Countable.encode (v, p)).toNat)
   | .ropen => 2
-  | .running x p => 6 + 4 * (Pos.Countable.encode (x, p)).toNat
+  | .running x p u => 6 + 4 * (Pos.Countable.encode (x, p, u)).toNat
   | .ren j => 2 * j + 1
 
 theorem BornPh.code_inj {p q : BornPh} (h : p.code = q.code) : p = q := by
@@ -85,9 +88,11 @@ theorem BornPh.code_inj {p q : BornPh} (h : p.code = q.code) : p = q := by
   case rest.rest v p v' p' =>
     have e : (Pos.Countable.encode (v, p)).toNat = (Pos.Countable.encode (v', p')).toNat := by omega
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Pos.encode_inj (Pos.Pos_toNat_inj e)); rfl
-  case running.running x p x' p' =>
-    have e : (Pos.Countable.encode (x, p)).toNat = (Pos.Countable.encode (x', p')).toNat := by omega
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Pos.encode_inj (Pos.Pos_toNat_inj e)); rfl
+  case running.running x p u x' p' u' =>
+    have e : (Pos.Countable.encode (x, p, u)).toNat = (Pos.Countable.encode (x', p', u')).toNat := by omega
+    have h := Pos.encode_inj (Pos.Pos_toNat_inj e)
+    simp only [Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl, rfl⟩ := h; rfl
   all_goals first | rfl | omega | (congr 1; omega)
 
 noncomputable instance BornPh.countable : Pos.Countable BornPh :=
@@ -96,7 +101,7 @@ noncomputable instance BornPh.countable : Pos.Countable BornPh :=
 /-- (ledger "the live install's lend", data-r5 lead 4; I-S) **The live install in flight at a sub-state**: `run x`'s
 `x`, none elsewhere. -/
 def BornPh.inst : BornPh → Option w64
-  | .running x _ => x
+  | .running x _ _ => x
   | _ => none
 
 /-- **A born store generation's ghost names** (I-B): the store invariant's crashed-side token `γt` (`tokD`), the
@@ -462,11 +467,14 @@ theorem recRowB_release (γrc γf : GName) (WLb : Nat → IProp GF) (d d' : DA) 
 /-- (β) **A running backend's handles at `(γt, i0, r)`** (the run registry `g.γK`'s): its commit invariant at the token
 `γt`, the file `i0`, the payload's provenance `r` (`cmtInvKc` at `kbStageB c γf γs r` and, Data/K1 P3, the certificate
 `kbStageIC c γs`). (Ledger 303b2db0e62) The snapshot directory's handles are the generation's (`dirHB`), not the
-backend's. -/
+backend's. (Ledger "rmOpt's store side", data-r5 lead 7; I-S) Its sync output is the cap's receipt at the synced data
+(`kbSyncI`: a sync raises the payload's cap `x.2.2.2` to the synced data's stored index), what the snapshot's floor raise
+reads (`srvKVSyncedAt_cap`, `bornRunCode_rmSup`). -/
 def runHB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName),
-    cmtInvKc γb P W Pk x.2.1 (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs) Out gic gout x.1)
+  iprop(∃ (γb : BNames) (P : BParams) (W Pk : IProp GF) (gic gout : GName),
+    cmtInvKc γb P W Pk x.2.1 (kbStageB c x.2.2.2 γs x.2.2.1) (kbStageIC c γs)
+      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1)
 
 instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (x : GName × Ino × Option Nat × GName) :
     Persistent (runHB c L γf γs x) := by
@@ -802,9 +810,9 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           imgPinB g k Ds ∗ £ 1 ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E ∗
           dataRootCB c L R))
-  | .running x p =>
+  | .running x p u =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-      iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
+      iprop(⌜d.pend = .none ∧ d.ren = .none ∧ ∀ j : w64, x = some j → u < uint.nat j⌝ ∗
         (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γt γk γl γh γc : GName),
           ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
             hs.cur !! go!"db" = some (.file i0)⌝ ∗
@@ -815,7 +823,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           snapCallCB L (c.toN R) ∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗
           Robust.dataPinK g.γK (γt, i0, d.prov, γc) ∗ Robust.dataPinK g.γS (γk, γl, γh) ∗ token γt ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
-          lendBB c L g R x ∗ floorRowB γf γc ∗ dataRootCB c L R) ∗
+          lendBB c L g R x ∗ floorCeilB γf γc u ∗ dataRootCB c L R) ∗
         ([∗map] j ↦ D' ∈ d.snaps, ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k D') ∗
         □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))))
 
@@ -1377,9 +1385,9 @@ theorem lendBB_read (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data
 directory's invariant, the records' images' certificates). -/
 theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
-    (o : Nat) (d : DA) (w' : Robust.WalAbs) (x : Option w64) (p : Option (Ino × NamesH)) :
+    (o : Nat) (d : DA) (w' : Robust.WalAbs) (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p) ={⊤}=∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u) ={⊤}=∗
         bornRunF c img L γf g WLb (noRecord w') d x := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
@@ -1427,7 +1435,7 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     iframe HrI HrO HrK HrS
   imodintro
   iunfold runHB at Hrun
-  icases Hrun with ⟨%γb, %P, %W, %Pk, %Out, %gic, %gout, #Hci⟩
+  icases Hrun with ⟨%γb, %P, %W, %Pk, %gic, %gout, #Hci⟩
   iunfold dirHB at Hdir
   icases Hdir with ⟨#Hsdi, -⟩
   ihave Hkeep : snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
@@ -1442,12 +1450,14 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iframe Hfl
   iexists γc, ko
   isplitr; · ipureintro; exact hko
+  ihave Hfr := floorCeilB_row γf γc u $$ Hfr
   iframe Hfr
   iunfold dataRunB
   iframe Hid
-  isplitr; · ipureintro; exact hpr
+  isplitr; · ipureintro; exact ⟨hpr.1, hpr.2.1⟩
   isplitl [Hcd Htd Hcm Hsc Hdbn Htok Hc1 Hc2 Hkeep Hlend Hroot]
-  · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, kbStageIC c g.γb, Out, gic, gout, γt
+  · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, kbStageIC c g.γb,
+      (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D))), gic, gout, γt
     iframe H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hc1 Hci Htok Hc2 Hkeep Hlend Hroot
     isplitr; · ipureintro; exact hf
     iintro !> %Dl %Dn HK

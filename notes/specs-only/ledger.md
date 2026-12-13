@@ -47370,6 +47370,30 @@ At the real member use RestDR at the supplied WAL, eliminating the existential p
 An old unindexed row embeds by ignoring the new argument. As recorded in a2f99606a30 the
 additional crash evidence makes the data post easier to establish, so theorem A covers at
 least the old realizations. No change to the final statement, an axiom or trusted text.
+
+## 2026-12-12 • I-F, I-B, I-S • `FreshSpecs.alloc` takes `R.K.Clb C`; born fresh-path first/alloc (`DataBornAlloc`) (#92 7664315563, 7664322394, zeldovich-agy-1)
+
+- **Spec (`FreshSpecs.alloc`, `skel/FacadeFresh.lean:284-292`):** gains `R.K.Clb C -∗` (untrusted facade premise weakening, same polarity as `5a7ca5fb6d3`: `imgR_bootFresh` already unpacks `#HC : R.K.Clb C` from `diskI` at `:399`). Needed so `DataBorn`'s `dataOpenB` (`bornPay_alloc`) can build `dsKBF` when `dd.db = some D` at `noRecord w`.
+- **Realization (`m1/DataBornOpen.lean`, new `m1/DataBornAlloc.lean`):**
+  - `rmLiveB_of_lawS` and `dataOpenB`/`provLb_of_boot`/`dataOpenB_boot` carry `0 < j → walSyncedPos (walOf w)` on the `walDurCommitGe (walOf w) j` disjunct (`rmLawW` already holds `walSyncedIn (walOf w)`), so `walLbF walOf` fits `dataOpenB_boot` at `noRecord w` (where `walDurCommitGe` holds vacuously).
+  - `restFirstB` turns `RD0U` + `idPfxTok` + `ghostMapAuth γsd 1 ∅` into `RestDBw ... .none DA.fresh`; `dataAllocB` allocates `DataBorn` at stage `0` with `token g.γpf` from `RestDBw` + `armU` + `skelClb`; `allocB_stores` pairs it with `WalU.walU_alloc`.
+- **Scope:** untrusted facade and realization only; no axiom, trusted model text, or final statement touched.
+
+## 2026-12-12 • I-F, I-B, I-W, I-R, I-S • `FreshSpecs.crashU`/`crashR`/`crashRS` weakening, `WalPinF.pinAtF` slot orthogonalization, and `DataBorn` fresh-path ops (`DataBornCrashR`, `DataBornFreshUI`, `DataBornClose`, `DataBornFinalize`, `DataBornHandover`) (#92 7664631426, 7664668182, zeldovich-agy-1)
+
+- **Spec (`FreshSpecs.crashU`/`crashR`/`crashRS`, `skel/FacadeFresh.lean`, approved by T1 #92 7664668182):**
+  - `crashU` takes `∀ (C : List R.K.P.Ent), R.K.armU C w dd →` (already available from `memberI`'s `armU` in `imgR_freshCrash`).
+  - `crashR` and `crashRS` take `(C : List R.K.P.Ent) (A : List Nat)` with `MOk C (R.K.αd dd) A` and `R.K.Clb C -∗`, and return `∃ md d' C', R.K.Clb C' ∗ ⌜R.K.armU C' (.made md [] 0) d'⌝ ∗ …` directly (`imgR_freshCrash` already holds `R.K.Clb C` and `MOk C (R.K.αd dd) A.domList` from `memberI`, and `diskFresh_of_armU` consumes `R.K.Clb C'` + `armU C'`). Untrusted facade premise weakening / post strengthening matching `DataBorn`'s `bornROpen_crash`/`bornRen_crash`/`bornRun_crash` (which return a fresh `C'` with `C <+: C'`); existing `m1/FacadeRows.lean` and `skel/RealRowsLinked.lean` adapted via `hIfCrashR`/`skelK_IF_crashR`.
+- **Defect & fix (`skel/WalPinF.lean`, `m1/DataBornOpen.lean`):**
+  - `WalPinF.pinAtF γf γp` previously encoded `γp` in the second `gnPair` slot of `gnEnc`'s first argument (`gnEnc (gnPair γb (gnPair γp c)) k`), colliding with `WalBootPin.rcAtF γf γrc` (`DataBorn.lean:109` places `g.γrc` in that exact slot), and `dataOpenB` did not allocate `walPinPend γf`.
+  - Orthogonalized `pinAtF γf γp := ∃ c k, γf = gnEnc c (gnEnc γp k)` (second argument of `gnEnc`, disjoint from `DataGB.code`, zero edits to `DataBorn.lean` or `DataGB`), added `pinAtF_infinite_at` and `Timeless (walLbF …)`, and added `alloc_gnAtB_pin` / `dataOpenB_pin` / `dataOpenB_boot_pin` (returning `⌜gnAtB g γf⌝` and `walPinPend γf`, with `dataOpenB`/`dataOpenB_boot` preserved as backwards-compatible wrappers).
+- **Realization (new modules, 0 edits to `DataBorn`/`DataBornProbe`/`DataURestW*`):**
+  - `m1/DataBornCrashR.lean` (Defs): `walLbF_freeze_zero`/`walLbF_freeze_wand` (freezes `walPinPend γf` at `0` beside `¬ walSyncedPos (walOf w0)` so `walLbF walOf γf j → j = 0`), `dataStoreB_crashCoreU_q`, `dataStoreB_crashCoreR` (all four `BornPh` arms via `bornRest_crashU`/`bornROpen_crash`/`bornRen_crash`/`bornRun_crash`), `walDataB_crashU`, `walDataB_crashR`, `walDataB_crashL`, `facadeB_crashRS_stores` (≤ 2 credits of the facade's 4).
+  - `m1/DataBornFreshUI.lean` (Defs): `bornPinD γd γf` (unique `γd ↦ γf` binding), `cmtInvKc_upd_KB_open` (credit-free `bOpen`-guarded timeless `KB` update inside `cmtInvKc`), `dataInvB`, `PreDB`, `preFinB_U`, `finShotB_U`, `isDataStoreOB`, `backendRowsB`, `backendB`, `finB`, `backendHoB`, `dataAllocB_pinned`.
+  - `m1/DataBornClose.lean` (Proof): `dataBorn.backendClose_wp` (`bootstrappedBackend.Close` over `isDataStoreOB`/`backendB`).
+  - `m1/DataBornFinalize.lean` (Proof): `dataBorn.finalize_stage` (credit-free `1 → 2` stage bump via `kbStageB_finalize`) and `dataBorn.finalize_wp` (`bootstrappedCluster.Finalize` first-start arm).
+  - `m1/DataBornHandover.lean` (Defs): `dataBorn_narrow` (credit-free `2 → 3` stage narrowing via `kbStageB_narrow`, minting `bootClosed g.γb`), `dataKeepB`, `dataBorn_crash_holds` (`dataStoreR_crash.spec`), `dataBorn_handover` (`ImgR.dataHandover.spec` producing `codeDFB` + `walPinPend γf`).
+- **Scope:** untrusted facade and realization only; no axiom, trusted model text, or final statement touched.
 ## 2026-12-12 — C2: `epCsAt` at the applied members (I-N; member-start lead 15)
 
 - **Specs:** `epCsAt` (InvApplier), `dvView_cc`/`dvView_ccR`'s `m'`, `rnRestartOk` (InvRaftNode), `EtcdServer.apply.specAt`,
@@ -47504,6 +47528,52 @@ least the old realizations. No change to the final statement, an axiom or truste
 - **Defect.** The walk's duplicate ownership of srvRestartDirs and snapDirPre contradicts the born store. After bootstrapBackend the member-directory probe must use the run handle. See 7663121251 and lead 17's ledger above.
 - **Change.** Take the three data operations at their recorded statements. Generalize the bootstrapClusterWithWAL probe and the cluster caller to a carried code resource. Use the run handle for the writable check, obtained from D61. Obtain the live snapshot directory invariant at Qd. Remove physical directories from the seam's precondition and restartFactsLaw. At bootOkRK for a crash with an open WAL, record the length bound, retaining the original physical row for a plain restart.
 - **Polarity.** The crash walk requires store operations and supplies no exclusive directory claims. The code precondition and result lose those duplicated claims. Existing plain bootstrap and graceful rows remain. No axiom or trusted text change.
+
+## 2026-12-12 • I-M, I-F, I-B, I-W, I-S • Wire `X04.member` onto `DataBorn` (`RestDBw`, `FDB`, `PreDB`), closing X04 #9 (`W41_D39_D40_alloc`) and #7 (`D29_dataOpen`) (#92 7665474247, 7665628331, zeldovich-agy-1)
+
+- **Realization (`m1/DataBornFreshUI.lean`, `skel/RealRowsLinked.lean`, `notes/x04/RealCheck.lean`):**
+  - Added `isDataStoreUB`, `dataMB`, `memberUN_sub_dataMB`, `FDB : DataUI GF`, `FDB_M`, `restDBw_si`, `restDBw_crash_same`, and `allocB_stores_pinned` in `m1/DataBornFreshUI.lean`.
+  - Switched `X04.parts` / `X04.member` off M1's `FDU` / `PreDU` / `RestDR` onto `DataBorn` (`RestDBw`, `FDB`, `PreDB`) directly (T1 Option (A), #92 7665628331), eliminating `RestDU` and `liftData` from `X04.member`:
+    - `X04.initialDirectory` / `X04.fresh.first`: `restFirstB`.
+    - `X04.fresh.crashU`/`crashR`/`crashRS`: `walDataB_crashU`/`walDataB_crashR`/`facadeB_crashRS_stores` via `bornPinD_agree`/`gnAtB_agree`.
+    - `X04.alloc` (**#9 `W41_D39_D40_alloc`**): `allocB_stores_pinned` (`WalU.walU_alloc` + `dataAllocB_pinned`).
+    - `X04.dataOpen` (**#7 `D29_dataOpen`**): `dataOpenB_boot_pin` + `dataBorn_crash_holds` + `srvImageM_hDet` + `image_gen` at `W24_lb`.
+    - `X04.restTransfer` (`W28/D27`) and `X04.restTransferD` (`D28`): `restDBw_si` + `restDBw_crash_same`.
+  - Filled `D29_dataOpen` and `W41_D39_D40_alloc` in `notes/x04/RealCheck.lean` (6 holes → 4 holes: `W27_seams`, `W07_core`, `W06_walk`, `W02_fresh`); D53/D54 (`touchData`/`touchMember` on `FDB`) moved inside `W02_fresh` pending `DataBornTouch`.
+- **Scope:** untrusted realization and diagnostic only; no axiom, trusted model text, or final statement touched; zero edits to `m1/DataBorn.lean`, `m1/DataURestW.lean`, `m1/DataURestWCrash.lean`, or `skel/WalOpenLinked.lean`.
+## 2026-12-12 — C12 Sync at the restart handle (#92, I-W, I-CU)
+
+Carry the physical persistent walLenLb out of storeR_handleStep through the open body to walWOR.
+The open call already has this bound at walRestartHist, and storage.walOpen alone exposes only zero.
+No change to the abstract open law. Give the pre-handoff C12 Sync code the actual pin, full handle,
+abstract half, history lower bound and length lower bound. W63's catchUpStore carries the pending
+half. The frame for the other catch-up data is independent of the abstract mark. Run the store
+transition inside WAL.Sync, before the deferred unlock. The physical result becomes available
+there while a program step still supplies notCrashed. No extra argument for the Go caller, no
+trusted change, no change to the public C12 laws or their placement in the restart walk.
+
+## 2026-12-12 — C12 snapshot index bound in cu.snap.law (#92, I-W, I-CU)
+
+The restart store's walRestOkR requires walOkFrom, including walIdxLe (2 ^ 61 - 1)
+for every snapshot in the current history. The previous cu.snap.law took only a
+strict lower bound relative to the previous commit. walSnapOwnInP records the
+concrete snapshot fields, so an index of 2 ^ 61 would pass those premises while
+failing walIdxLe even on an unchanged read. Add the upper bound as a pure
+precondition to the SaveSnapshot law. This weakens the provider's obligation.
+The sole caller in CatchUpC12 already has bootFixOf for the post-Save state
+at that snapshot. Its wal.crashImageR carries walReadFacts and hence the
+index bound via base ≤ commit ≤ last ≤ 2 ^ 61 - 1. No new caller hypothesis,
+no change to the Go call, no trusted text changed. The proof opens the owner
+and store together at walAuMask for pre-handoff appends.
+
+## C12 append on W33/W77 (#92 7665634356)
+
+I-W, I-CU. A successful append updates the store's durable certificate
+alongside keepTie at the actual history under the same mask. The
+callback receives the old storeCertR and establishes the new one.
+Abort preserves the old certificate, and the allocated case contradicts
+the pending ticket before touching the private durability resources.
+The history accessor retains the open handle's length lower bound.
 ## 2026-12-12 — the born restart mode's snapshot-directory handle: `restartDMB`'s `Qd` and `Rm` bound to W06's `RestartHyps.dSnapDir` (Data/K1 lead 18) — before the edit
 
 - **Spec and defect.** codex-1's W06 walk (3ae6f9080ee, ledger 0c0fb8cf2bf) takes `RestartHyps.dSnapDir : DM.Qd γd γf i D ⊢
@@ -47884,28 +47954,29 @@ handle at the same incarnation, history name and metadata, preserving
 the owner. No change to the caller, trusted specs or invariants.
 ## 2026-12-12 — C12 Sync at the restart handle (#92, I-W, I-CU)
 
-Carry the physical persistent walLenLb out of storeR_handleStep through the open body to walWOR.
-The open call already has this bound at walRestartHist, and storage.walOpen alone exposes only zero.
-No change to the abstract open law. Give the pre-handoff C12 Sync code the actual pin, full handle,
-abstract half, history lower bound and length lower bound. W63's catchUpStore carries the pending
-half. The frame for the other catch-up data is independent of the abstract mark. Run the store
-transition inside WAL.Sync, before the deferred unlock. The physical result becomes available
-there while a program step still supplies notCrashed. No extra argument for the Go caller, no
-trusted change, no change to the public C12 laws or their placement in the restart walk.
+## 2026-12-13 — P2: the take's ceiling in the run view, the floor below it (data-r5 lead 6; item 1 step B point (2), ledger 41af8b64f80's P2) — before the edit
 
-## 2026-12-12 — C12 snapshot index bound in cu.snap.law (#92, I-W, I-CU)
+- **Spec:** `BornPh.running`, the `running` arm of `dataBodyB`, new `floorCeilB` (DataBornStage); `bornRunCode`
+  (RestartDMB), `codeDFB` (ImgRCode). I-S, I-B, I-L.
+- **Need (41af8b64f80's P2).** A live take of the image `j` must know `f < j` (`f` the store's floor), so the rename's
+  durable completion can raise `f` to `j`, and no raise of `f` above `j` may happen while the install is in flight.
+  The bound comes from code (`appliedi < j`, server.go:1057), not from the backend's mutex or hook.
+- **Change (decided, untrusted).**
+  - `BornPh.running x probe u`: the run view gains the **ceiling** `u : Nat`. Code's half of the view names it, so code
+    and the store agree on it at one synchronized point (the view's agreement, inside the store's invariant).
+    `BornPh.run u := .running none none u`.
+  - The `running` arm holds `floorCeilB γf γc u := ∃ f, monoNatAuthOwn γf 1 f ∗ monoNatLbOwn γc f ∗ ⌜f ≤ u⌝` in place
+    of `floorRowB γf γc` (which it implies, `floorCeilB_row`, for the crash). One invariant, the floor at most the
+    ceiling, in the one arm where code moves the floor. The `ropen`/`ren` arms keep `floorRowB` (no code-driven raise
+    there; a different fact, not a moved token).
+  - Every raise of `f` in the `running` arm goes through code's half of the view and keeps `f ≤ u`: the snapshot's
+    raise (rmOpt) raises `u` with it, only at `x = none`; the install's durable completion sets `u := j`, `f := j`.
+    While `x = some j`, `u` does not move, and the take required `u < j`.
+  - Code's knowledge `u ≤ max c0 ai` (the old `dataTakeFree g x0`'s bound) is the server's ticket's (`restartDMB.Tk`,
+    step D, with codex-1). Until then `bornRunCode` and `codeDFB` hold the view at some `u` (no bound claimed).
+- **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
 
-The restart store's walRestOkR requires walOkFrom, including walIdxLe (2 ^ 61 - 1)
-for every snapshot in the current history. The previous cu.snap.law took only a
-strict lower bound relative to the previous commit. walSnapOwnInP records the
-concrete snapshot fields, so an index of 2 ^ 61 would pass those premises while
-failing walIdxLe even on an unchanged read. Add the upper bound as a pure
-precondition to the SaveSnapshot law. This weakens the provider's obligation.
-The sole caller in CatchUpC12 already has bootFixOf for the post-Save state
-at that snapshot. Its wal.crashImageR carries walReadFacts and hence the
-index bound via base ≤ commit ≤ last ≤ 2 ^ 61 - 1. No new caller hypothesis,
-no change to the Go call, no trusted text changed. The proof opens the owner
-and store together at walAuMask for pre-handoff appends.
+## 2026-12-13 — rmOpt's store side: the running backend's sync output is its cap receipt, code's ticket keeps the commit invariant (data-r5 lead 7) — before the edit
 
 ## C12 append on W33/W77 (#92 7665634356)
 
@@ -47961,3 +48032,32 @@ Use sdAtR agreement to retain the installed snapshot floor in Pr and
 retain the full-length sync and history bounds at the successful read.
 The fresh path ignores the additional index. No change to the disk
 image, trusted model, or final theorem.
+- **Spec:** `runHB` (DataBorn), `bornRunCode` (RestartDMB); new `bornRunCode_rmSup` (the store side of `SrvLent.rmOpt` at
+  `restartDMB`). I-S, I-B, I-W.
+- **Need.** W06 (`imgRestart.law` at codex-1's `X04.seams`, whose mode is `restartDMB`'s) needs `SrvLent.startOk`, hence
+  `rmOpt (some L)`: after the snapshot's KV sync at `k ≥ ai`, `□ ∀ j < ai, rmTB γf WLb j`. codex-1's
+  `srvKVSyncedAt_cap` (`m1/SnapOwnSynced.lean`, 22654b6f2af) turns the sync into the backend's cap receipt
+  `monoNatLbOwn γc ai` given `bModeGout γB gout ∗ savedPredOwn gout (fun D => monoNatLbOwn γc (idx D))`.
+- **Defects.**
+  - `runHB`'s commit invariant has its sync output `Out` existential, so nothing ties it to the payload's cap `γc`.
+  - Code reaches `runHB` only through the registry `g.γK` inside `dataHBB`'s invariant. That lookup takes a later credit
+    (`bornRun_revive` spends the arm's), and a ghost-only supply has none.
+- **Change (decided, untrusted).**
+  - `runHB c L γf γs x` fixes `Out := fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))`: the cap receipt at the
+    synced data. `kbSyncI (kbStageB c γc γs r) Out` holds: a sync raises the cap from `idx Dl` to `idx Dn`. Its
+    registration is D61's (the ropen-to-run step, `bootstrapBackend`). Nothing registers a backend today.
+  - `bornRunCode` keeps a persistent copy `runHB c L γf g.γb x` beside the pin `dataPinK g.γK x`, so code reads its own
+    backend's commit invariant without the registry.
+  - `bornRunCode_rmSup` (new): from `bornRunCode … i`, `□ WLb ai` with `WLb` downward closed, and the cap receipt at
+    the pinned backend (a wand over the `runHB` copy, which the server discharges with `srvKVSyncedAt_cap`), an NC update
+    gives back `bornRunCode … i` and `□ ∀ j < ai, rmTB γf WLb j`.
+  - Inside the store's invariant, at `running none p u` (an install in flight is refuted by code's half, `BornPh.run u`),
+    it raises the ceiling to `max u ai`, then the floor to `ai` (`floorCeilB_mono`, `floorCeilB_raise`). Then
+    `rmLiveB γf WLb j` holds for `j < ai`: `lb γf j` from the raise, and `□ WLb (rmAt j)` from `□ WLb ai` (`rmAt j ≤ ai`
+    at `ai ≥ 1`).
+- **Open, posted (#92 7665895170).** `srvRmSup`'s premise has `srvKVSyncedAt E ai` but no WAL commit bound at `ai`, so
+  `□ WLb ai` has no source in `SrvLent.rmOpt` as stated. Go has the fact (`applyAll` waits on `notifyc`, signalled
+  after raft's `storage.Save` of the HardState, before `triggerSnapshot`). Proposed (A): the supply's premise carries it.
+  `srvRmSup`'s update must also be an NC update (`|NC={⊤}=>`), since opening the store's invariant refutes the crashed
+  side with `notCrashed`. Server side: codex-1/T1 to decide. The store side above takes `□ WLb ai` as a premise.
+- **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
