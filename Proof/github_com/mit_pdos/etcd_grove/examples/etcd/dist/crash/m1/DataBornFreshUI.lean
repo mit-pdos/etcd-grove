@@ -254,9 +254,9 @@ def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v
 
 /-- **The born store's open backend handle** (`DataUI.backendU`) at `Finalize`'s stage `fin`:
 carries `dataStoreB`, code's view half at `BornPh.run u x` at the run pin `x` (its registry entry beside it),
-`bootOpened g.γb`, the backend's `cmtInvKc` at `kbStageB c x.2.2.2 g.γb x.2.2.1` (with concrete cap receipt
+the backend's `cmtInvKc` at `kbStageB c x.2.2.2 g.γb x.2.2.1` (with concrete cap receipt
 `Out := fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))` and existential `(Hk, Pr)` over `cmtInvLastR`, for
-`Finalize`'s credit-free `1 → 2` stage bump via `backend.cmtInvKc_updKB_open`), the `Close` pieces `bkCloseB`
+`Finalize`'s credit-free stage bump to 2 via `backend.cmtInvKc_updKB_open`), the `Close` pieces `bkCloseB`
 (at any `Pr`, with `bOpen γB 1`), and at `fin = false` the pre-`Finalize` rows `backendRowsB … false`. -/
 def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
@@ -269,7 +269,7 @@ def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.run u x) ∗
-    Robust.dataPinK g.γK x ∗ bootOpened g.γb ∗
+    Robust.dataPinK g.γK x ∗
     cmtInvKc γB P W Pk x.2.1 (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
     bkCloseB bkl γB ∗

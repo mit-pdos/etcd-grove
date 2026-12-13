@@ -772,16 +772,16 @@ guard the first record write's `bootClosed` gives: the applied pair's rows at `w
 strict row and no reset window at the next generation's stage. -/
 example (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (D S : backend.Data) (hD : preCreateB D)
     (w' : Perennial.EtcdGrove.Robust.WalAbs) :
-    monoNatAuthOwn (GF := GF) γb 1 0 -∗ dsKBF c γf r D D -∗ token γpf -∗
+    monoNatAuthOwn (GF := GF) γb (1 : Qp).half 0 -∗ monoNatAuthOwn γb (1 : Qp).half 0 -∗ dsKBF c γf r D D -∗ token γpf -∗
       srvImageOn c.γ (metaIdx D) D -∗ kbStageIC c γb D S ==∗
       dbCertAt c.γ w' r D ∗ dbCertAt c.γ w' r S ∗
       (⌜¬ noRecord w'⌝ -∗ dbCertS c.γ r S ∗
         ∀ (γb' : GName) (q : Qp) (n' : Nat), monoNatAuthOwn γb' q n' -∗
           □ (⌜¬ noRecord w'⌝ → bootClosed γb') -∗ ⌜∀ v s u, bornWin v n' s u → u = none ∨ u = some s.2⌝) := by
-  iintro Ha HK Ht #Hi HP
-  imod kbStageB_open c γf γb r D hD $$ [Ha HK] with ⟨%γc, Hs, HK, -, -⟩
+  iintro Hs Ha HK Ht #Hi HP
+  imod kbStageB_open c γf γb r D hD 0 (by omega) $$ [Ha HK] with ⟨%γc, HK, -⟩
   · iframe Ha HK
-  imod kbStageB_finalize c γc γb γpf r D D $$ Hs HK Ht with ⟨Hs, HK, -⟩
+  imod kbStageB_finalize c γc γb γpf r D D 0 (by omega) $$ Hs HK Ht with ⟨Hs, HK, -⟩
   imod kbStageB_narrow c γc γb r D D $$ Hs HK Hi Hi with ⟨Hs, HK, #Hc⟩
   -- the first apply's commit, at stage 3 (strict)
   imod kbStageB_step c γc γb r D D S $$ HK HP with HK
