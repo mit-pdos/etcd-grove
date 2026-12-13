@@ -119,13 +119,14 @@ theorem bootstrapBackend_member (D : DataUI GF) (W : WalUI GF) (cfg : go_etcd_io
           bootPreU γd γc (openStep d0) ∗ W.isWalStoreU γw) ∨
         ⌜err ≠ GoInterface.nil⌝ }} := by
   iintro %Φ ⟨#Hpkg, #Hz, %Hcfg, #Hfg, %Hev, #Htp, Hlc, Hs, Hsn, #Hmi, Hb, Hws, HLk, HIr⟩ HΦ
+  ihave ⟨Hs, Hcert⟩ := (hcert γd) $$ Hs
   iapply (hS γd ss (fun _ _ => iprop(bootPreU (GF := GF) γd γc (openStep d0) ∗ W.isWalStoreU γw)) Lk Ir)
-    $$ [Hs Hsn Hb Hws HLk HIr Hlc]
+    $$ [Hs Hsn Hb Hws HLk HIr Hlc Hcert]
   · iframe Hpkg Hz Hfg Htp Hs Hsn HLk HIr Hlc
     isplitr; · ipureintro; exact Hcfg
     isplitr; · ipureintro; exact Hev
     isplitr [Hb Hws]
-    · iapply (hcert γd)
+    · iexact Hcert
     iapply memberU_dataUpdPre K RH WH RU FU (W.isWalStoreU γw) cl id γw γd γc γt γa d0 openStep hop
       (fun d => ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0) hpi D.M hM (fun w => hwn γw w) $$ Hmi Hb Hws
   · inext
