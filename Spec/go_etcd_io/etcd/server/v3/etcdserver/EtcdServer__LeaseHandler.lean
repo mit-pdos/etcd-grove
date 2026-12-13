@@ -54,9 +54,12 @@ abbrev EtcdServer.LeaseHandler.spec : Prop :=
       isServerReqM ρ.kv.au s E ρ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseHandler")) (Val #()))
   {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
-      □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString) (rp : w64 → Rat → w64 → IProp GF),
-        ⌜leasehttp.leaseProtoOk (H.proto a) rp⌝ -∗
+      □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString) (rp : w64 → Rat → w64 → IProp GF)
+          (nf gw : w64 → IProp GF),
+        ⌜leasehttp.leaseProtoOkNF (H.proto a) rp nf gw⌝ -∗
         □ (∀ (id : w64) (τ0 : Rat) (ttl : w64), renewPromiseK γr.kv id τ0 ttl -∗ rp id τ0 ttl) -∗
+        □ (∀ i : w64, (⌜γr.kv.lm = .revocable⌝ -∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv i) -∗ nf i) -∗
+        □ (∀ i : w64, gw i -∗ ⌜γr.kv.lm = .revocable⌝ -∗ grantSeenK γr.kv i) -∗
         http.handlerFor H a iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) pats go!"/leases" h ∗
         http.handlerFor H a iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) pats go!"/leases/internal" h }}
 

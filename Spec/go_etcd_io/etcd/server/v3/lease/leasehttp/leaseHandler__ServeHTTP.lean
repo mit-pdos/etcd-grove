@@ -38,13 +38,15 @@ returns, or panics (`Serve` recovers), with `X` back and the writer
 request knowledge of `a`'s protocol (`□ (H.proto a).req R γk`, what `http.handlerFor` hands every handler), for the
 time-to-live path's request clause (option 1 of #89 7439197748, not yet in `leaseProtoOk`). (#90 R2 texts 3+4,
 2026-12-12) Over a promise `rp`: the handler's `renew` gives it (`renewFnOk`), and a keep-alive `200` carries it at the
-request's send time (`leaseProtoOk`'s keep-alive clause). -/
+request's send time (`leaseProtoOk`'s keep-alive clause). (#90 R2, lease handler, 2026-12-14) Over `leaseProtoOkNF`:
+a keep-alive `404` is an answer only with the not-found evidence `nf` the handler's `renew` gives (`renewFnOk`), at the
+grant witness `gw` the request carries. -/
 abbrev leasehttp.leaseHandler.ServeHTTP.spec : Prop :=
-  ∀ (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (H : http.HttpNet GF) (a : GoString) (h : Loc)
-    (wi : GoInterfaceOk) (r : Loc) (R : http.HReq) (γk : GName) (rd : GoInterface),
-  R.host = a → leasehttp.leasePath R → leasehttp.leaseProtoOk (H.proto a) rp →
+  ∀ (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (nf gw : w64 → IProp GF) (H : http.HttpNet GF) (a : GoString)
+    (h : Loc) (wi : GoInterfaceOk) (r : Loc) (R : http.HReq) (γk : GName) (rd : GoInterface),
+  R.host = a → leasehttp.leasePath R → leasehttp.leaseProtoOkNF (H.proto a) rp nf gw →
   ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp -∗
-    leasehttp.leaseHandlerOk X rp h -∗
+    leasehttp.leaseHandlerOk X rp nf gw h -∗
     http.reqAt r R rd -∗ □ (H.proto a).req R γk -∗ http.bodyReader rd R [] -∗
     http.respWriter H (GoInterface.ok wi) a R γk none [] -∗ http.respHdrs (GoInterface.ok wi) [] -∗
     ⌜go.typeSetContains wi.ty _root_.Perennial.net.http.Flusher.ty = true⌝ -∗ ▷ X -∗

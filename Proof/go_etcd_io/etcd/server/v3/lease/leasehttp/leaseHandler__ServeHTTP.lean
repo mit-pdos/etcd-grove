@@ -139,7 +139,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     (hKIp : PbCodecOk (EtcdPb.pbLeaseIntRespC (GF := GF)))
     (hCtx : http.ReqContextCtx_spec (GF := GF)) :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
-  intro X rp H a h wi r R γk rd Hhost Hpath Hproto
+  intro X rp nf gw H a h wi r R γk rd Hhost Hpath Hproto
   iintro #Hpkg #Hh #HR #Hrq Hbody Hw Hhd %hfl Htok
   iunfold leasehttp.leaseHandlerOk at Hh
   icases Hh with ⟨%hv, #Hhv, #Hwc, #Hrf, #Htf⟩
@@ -155,8 +155,17 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
   iStructNamed Hhv
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  have Hresp : ∀ st w, st ∈ leasehttp.leaseErrStatuses → ⊢ (H.proto a).resp R γk st w :=
-    fun st w hst => (Hproto R Hpath).2.1 γk st w hst
+  -- (#90 R2, lease handler) the error statuses but `404` are answers at any body (`leaseProtoOkNF`); a `404` is
+  -- one off the keep-alive path, and on it only with the not-found evidence (`H404` below)
+  have Hresp : ∀ st w, st ∈ [W64 400, W64 405, W64 408, W64 413, W64 500] → ⊢ (H.proto a).resp R γk st w :=
+    fun st w hst => (Hproto R Hpath).2.1 γk st w
+      (by
+        simp only [List.mem_cons, List.mem_singleton] at hst
+        simp only [leasehttp.leaseErrStatuses, List.mem_cons, List.mem_singleton]
+        rcases hst with h | h | h | h | h <;> simp [h])
+      (fun h4 => by subst h4; revert hst; decide)
+  have Hresp404 : ∀ w, R.path ≠ go!"/leases" → ⊢ (H.proto a).resp R γk (W64 404) w :=
+    fun w hne => (Hproto R Hpath).2.1 γk (W64 404) w (by simp [leasehttp.leaseErrStatuses]) (fun _ => hne)
   have Hrh0 : (H.proto a).rhdr R [] := (Hproto R Hpath).2.2.2.2.1
   cases rd with
   | nil => exact absurd rfl Hrdnn
@@ -232,7 +241,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
           iframe Htok
           unfold http.handlerDone; ileft; iexists _, _; iexact Hw
         | nil =>
-        ihave ⟨%c, Hc, -⟩ := Hdec $$ %rfl
+        ihave ⟨%c, Hc, %Hcw⟩ := Hdec $$ %rfl
         -- `select { case <-h.waitch(): case <-time.After(applyTimeout): 408 }`
         iunfold leasehttp.waitchOk at Hwc
         wp_auto_lc 2
@@ -260,7 +269,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
           icases Hli with ⟨#HNF, -, -, -, -, -, -, -, -, -, -⟩
           iunfold EtcdPb.leaseKeepAliveReqOwnC at Hc
           iunfold EtcdPb.leaseKeepAliveReqOwnAt at Hc
-          icases Hc with ⟨%sc, %qv, Hq, Hqv, %Hsc⟩
+          icases Hc with ⟨%sc, %qv, Hq, ⟨-, %Hqv⟩, %Hsc⟩
           iStructNamed Hq
           wp_auto
           wp_apply hCtx r R (GoInterface.ok ri) $$ [$HR0] as %ctx #Hctx
@@ -268,10 +277,27 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
           -- (#90 R2 texts 3+4) the request's send time, from `a`'s protocol (`leaseProtoOk`'s keep-alive clause)
           have hmP : R.meth = go!"POST" := by assumption
           have hpL : R.path = go!"/leases" := by first | assumption | exact Eq.symm ‹_›
-          ihave ⟨%oτ0, #Hlb, #Hfin⟩ := (Hproto R Hpath).2.2.1 γk hmP hpL $$ Hrq
+          -- (#90 R2, lease handler) and the grant witness `og`, whose id is the body's (`leaseProtoOkNF`)
+          ihave ⟨%oτ0, %og, #Hlb, %Hbt, #Hgw, #Hfin, #H404⟩ := (Hproto R Hpath).2.2.1 γk hmP hpL $$ Hrq
+          -- the body read whole (`EOF`): a witness's id is the decoded request's
+          ihave ⟨-, %Hwhole⟩ := HEof $$ %(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) [] %rfl
+          · unfold http.ioEOF; iexact Heof
+          have hid : ∀ i, og = some i → i = qv.ID' := by
+            intro i hi
+            have hys : ys = R.body := by simpa using Hwhole
+            obtain ⟨-, -, -, huniq⟩ := Hcw
+            have hcc : c = ⟨i, []⟩ :=
+              huniq ⟨i, []⟩ trivial ((EtcdPb.pbLeaseKeepAliveReqC_ufValid _).2 (ufWire_nil _))
+                (by rw [hys, Hbt i hi]; rfl)
+            rw [Hqv.1, hcc]
           iunfold leasehttp.renewFnOk at Hrf
-          wp_apply Hrf $$ [$Htok] as %ttl %rerr ⟨Htok, #Hre, Hprm⟩
+          wp_apply Hrf $$ %ctx %(qv.ID') %oτ0 %(og.isSome) [$Htok] as %ttl %rerr ⟨Htok, #Hre, Hprm, Hnfe⟩
           · iframe #
+            imodintro
+            iintro %hs
+            obtain ⟨i, hi⟩ := Option.isSome_iff_exists.1 hs
+            rw [← hid i hi]
+            iapply Hgw $$ %i %hi
           -- its error: `nil`, or one with an `Error()` and an error tree (`handlerErrOk`)
           iunfold leasehttp.handlerErrOk at Hre
           icases Hre with (%Hn | ⟨%e, %He, #Hm, #Htree⟩)
@@ -322,6 +348,41 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             · iPkgInit
             have Htgt : ∀ tii, GoInterface.ok eNF = GoInterface.ok tii →
                 _root_.Perennial.errors.IsPointerError tii := fun tii h => by cases h; exact HpNF.1
+            -- (#90 R2, lease handler) `renew`'s error: not `ErrLeaseNotFound` (`errors.Is` is `false`), or with the
+            -- not-found evidence at the witness
+            icases Hnfe $$ %(fun h => by cases h) with (#Hnl | #Hnf)
+            · -- not `ErrLeaseNotFound`: `errors.Is` is `false`, `400`
+              iunfold leasehttp.notLeaseNotFound at Hnl
+              ihave #Hnm := Hnl $$ %eNF HeNF
+              iunfold errors.noMatchTree at Hnm
+              icases Hnm with ⟨%S, %M, #Ht, %HS, -⟩
+              wp_auto
+              wp_apply hIs S M (GoInterface.ok e) (GoInterface.ok eNF) Htgt HS.2.1 $$ [] as %bis ⟨-, -, %Hb⟩
+              · iframe #
+                ipureintro; exact HS.1
+              have hb : bis = false := by
+                cases bis
+                · rfl
+                · exfalso
+                  obtain ⟨ii, hS, hii⟩ := Hb eNF rfl HpNF.1 (fun h => by cases h) rfl
+                  obtain ⟨hne, hM⟩ := HS.2.2 ii hS
+                  rcases hii with h | h
+                  · exact hne h
+                  · exact hM h
+              subst hb
+              try wp_auto
+              wp_apply Hm as %msg
+              wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
+              · isplitr
+                · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
+                isplitr
+                · ipureintro; decide
+                simp only [http.hdrsReady]
+                iexists hs'; iframe; ipureintro; exact Hrdy
+              try wp_auto
+              wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
+              iframe Htok
+              unfold http.handlerDone; ileft; iexists _, _; iexact Hw
             iunfold http.errTreeOk at Htree
             ihave ⟨%S, %M, %HS, #Ht⟩ := Htree $$ %(GoInterface.ok eNF) %Htgt
             wp_auto
@@ -343,12 +404,18 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
               wp_apply hClose (GoInterface.ok ri) ri R r' rfl $$ [$Hbody] as %cerr -
               iframe Htok
               unfold http.handlerDone; ileft; iexists _, _; iexact Hw
-            · -- `ErrLeaseNotFound`: `404`
+            · -- `ErrLeaseNotFound`: `404`, an answer with the not-found evidence at the witness's id
               try wp_auto
               wp_apply Hm as %msg
               wp_apply hError H _ a R γk _ (W64 404) $$ [$Hw Hhd] as Hw
               · isplitr
-                · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
+                · imodintro
+                  iapply H404
+                  imodintro
+                  iintro %i %h
+                  rw [hid i h]
+                  iapply Hnf
+                  ipureintro; simp [h]
                 isplitr
                 · ipureintro; decide
                 simp only [http.hdrsReady]
@@ -546,7 +613,13 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
                 wp_apply Hm as %msg
                 wp_apply hError H _ a R γk _ (W64 404) $$ [$Hw Hhd] as Hw
                 · isplitr
-                  · imodintro; iapply Hresp; simp [leasehttp.leaseErrStatuses]
+                  · imodintro
+                    iapply (Hresp404 _ (by
+                      intro h
+                      first
+                      | exact absurd h ‹_›
+                      | exact absurd h.symm ‹_›
+                      | simp_all))
                   isplitr
                   · ipureintro; decide
                   simp only [http.hdrsReady]

@@ -247,18 +247,30 @@ theorem NewPeerHandler_dist.wp_proofG
   · iintro !> %i %τ0 %ttl #Hp
     rw [show (netRh γn).γn.N = srvNet ρ.raft.raft from hN]
     iapply srvNet_renewP_intro ρ.raft.raft ρ.kv i τ0 ttl $$ Htie Hp
-  -- (#90 lease-timing, r2 lease handler) OPEN: the lease handler's `404` at `POST /leases` needs the network's
-  -- not-found evidence (`nfP i`), from its `ErrLeaseNotFound` arm (`srvNet_nfP_intro`); `leaseProtoOk` admits a
-  -- `404` at any lease request today (`leasehttp/Defs.lean`, `leaseErrStatuses`). Was the `hnfD` `sorry`'s third site.
-  have hLpo : leasehttp.leaseProtoOk (raftProto (netRh γn)) (netRh γn).γn.N.renewP := sorry
+  -- (#90 lease-timing, r2 lease handler) the lease handler's `404` at `POST /leases` carries the network's
+  -- not-found evidence (`nfP i`), from the server's `ErrLeaseNotFound` arm through its tie (`srvNet_nfP_intro`), at
+  -- the grant witness the request carries (`grantW i`, unwrapped at the KV's names by `srvNet_grantW_elim`);
+  -- raft's protocol admits it so (`raftProto_leaseProtoOkNF`). Was the `hnfD` `sorry`'s third site.
+  ihave #Hnfc : (□ ∀ i : w64, (⌜ρ.rd.kv.lm = .revocable⌝ -∗ ⌜ρ.rd.kv.au = true⌝ ∨ revokedK ρ.rd.kv i) -∗
+      (netRh γn).γn.N.nfP i) $$ []
+  · iintro !> %i Hp
+    rw [show (netRh γn).γn.N = srvNet ρ.raft.raft from hN]
+    iapply srvNet_nfP_intro ρ.raft.raft ρ.kv i $$ Htie Hp
+  ihave #Hgwc : (□ ∀ i : w64, (netRh γn).γn.N.grantW i -∗ ⌜ρ.rd.kv.lm = .revocable⌝ -∗ grantSeenK ρ.rd.kv i) $$ []
+  · iintro !> %i
+    rw [show (netRh γn).γn.N = srvNet ρ.raft.raft from hN]
+    iintro Hg -
+    iapply srvNet_grantW_elim ρ.raft.raft ρ.kv i $$ Htie Hg
+  have hLpo : leasehttp.leaseProtoOkNF (raftProto (netRh γn)) (netRh γn).γn.N.renewP (netRh γn).γn.N.nfP
+      (netRh γn).γn.N.grantW := leasehttp.raftProto_leaseProtoOkNF (netRh γn)
   ihave #Hleaser := etcdhttp.routeOk_two (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(▷ (levelTok 0 ∗ srvReadReader s ρ.rd)) go!"/leases" go!"/leases/internal" hl $$ [HLlease Hlh]
   · iframe HLlease
     isplitr
     · ipureintro; exact Hlreg
     iintro !> %pats
-    iapply Hlh $$ %(raftHttpNet (netRh γn)) %pa %pats %((netRh γn).γn.N.renewP)
-      %hLpo Hconv
+    iapply Hlh $$ %(raftHttpNet (netRh γn)) %pa %pats %((netRh γn).γn.N.renewP) %((netRh γn).γn.N.nfP)
+      %((netRh γn).γn.N.grantW) %hLpo Hconv Hnfc Hgwc
   ihave #Hhkvr := etcdhttp.routeOk_one (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) hkvPath hh $$ [HLhkv Hhh]
   · iframe HLhkv

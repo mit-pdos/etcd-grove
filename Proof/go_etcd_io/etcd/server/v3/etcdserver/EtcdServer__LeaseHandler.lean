@@ -56,9 +56,9 @@ theorem leasehttp.leasePath_of_muxRoute (pats : List GoString) (R : http.HReq) (
 theorem leasehttp.leaseRoute (hServe : leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG))
     (X : IProp GF) (H : http.HttpNet GF) (a : GoString) (pats : List GoString) (p : GoString) (h : Loc)
     (hp : p = go!"/leases" ∨ p = go!"/leases/internal") (rp : w64 → Rat → w64 → IProp GF)
-    (hP : leasehttp.leaseProtoOk (H.proto a) rp) :
+    (nf gw : w64 → IProp GF) (hP : leasehttp.leaseProtoOkNF (H.proto a) rp nf gw) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp -∗
-      leasehttp.leaseHandlerOk X rp h -∗
+      leasehttp.leaseHandlerOk X rp nf gw h -∗
       http.handlerFor H a iprop(▷ X) pats p
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler.ty)
           #h) := by
@@ -72,7 +72,7 @@ theorem leasehttp.leaseRoute (hServe : leasehttp.leaseHandler.ServeHTTP.spec (GF
   have hlp : leasehttp.leasePath R := by
     unfold leasehttp.leasePath; rw [hpath]; exact hp
   ihave Hb := http.reqBody_fixed H a R γk rd (hP R hlp).1 $$ Hbody
-  ihave Hwp := (hServe X rp H a h wi r R γk rd Hr.1 hlp hP) $$ Hpkg Hh Hra Hreq Hb Hw Hhd %Hfl Hlt
+  ihave Hwp := (hServe X rp nf gw H a h wi r R γk rd Hr.1 hlp hP) $$ Hpkg Hh Hra Hreq Hb Hw Hhd %Hfl Hlt
   iapply wp_wand $$ Hwp
   iintro %v ⟨HX, Hd⟩
   iframe Hd
@@ -98,7 +98,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
   · iPkgInit
   ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Plz
-  icases Hli with ⟨#HNF, -, -, -, -, -, -, -, -, -, #HNP, -⟩
+  icases Hli with ⟨#HNF, -, -, -, -, -, -, #CLNF, -, -, #HNP, #CLNP⟩
   ihave ⟨%et, %tm, #Het, #Htm⟩ := isServerReqM_cfgTicks ρ.kv.au s E ρ $$ Hreq
   ihave #Hlr0 := Hlr
   iunfold srvLessorRd at Hlr0
@@ -115,25 +115,35 @@ theorem EtcdServer.LeaseHandler.wp_proof
     iexists Q
     iexact Hb
   -- `s.leaseRenewAsPrimary`, lent the request's level-0 token and read-loop reader slot
+  -- (#90 R2, lease handler) its not-found evidence and grant witness, at the KV's names
   ihave #Hrf : leasehttp.renewFnOk (GF := GF) iprop(levelTok 0 ∗ srvReadReader s γr) (renewPromiseK γr.kv)
+      (fun i => iprop(⌜γr.kv.lm = .revocable⌝ -∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv i))
+      (fun i => iprop(⌜γr.kv.lm = .revocable⌝ -∗ grantSeenK γr.kv i))
       (methods (go.GoType.PointerType EtcdServer.ty) go!"leaseRenewAsPrimary" #s) $$ []
   · iunfold leasehttp.renewFnOk
-    iintro !> %ctx %id %oτ0 %Φ' !> ⟨#Hc, ⟨Htk, Hrd⟩, #Hτ⟩ HΦ'
+    iintro !> %ctx %id %oτ0 %ob %Φ' !> ⟨#Hc, ⟨Htk, Hrd⟩, #Hτ, #Hgw⟩ HΦ'
     iunfold http.srvReqCtxOk at Hc
     icases Hc with ⟨-, %cd, #Hcx⟩
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
     -- (#90 R2 texts 3+4) the request's send time (`oτ0`, from the protocol's request knowledge; was `none`)
-    -- (#90 keepAliveOnce R (4)) no grant witness (`none`: the forwarded renewal has none)
-    wp_apply (hRAP s E γr γl et tm false ctx cd id oτ0 _ none) $$ [Htk Hrd Hlc] as %ttl %err ⟨-, Hrd, Htk, Hre⟩
+    -- (#90 R2, lease handler) the grant witness the request carries (`ob`; was none)
+    wp_apply (hRAP s E γr γl et tm false ctx cd id oτ0 _ (if ob then some [] else none)) $$ [Htk Hrd Hlc]
+      as %ttl %err ⟨-, Hrd, Htk, Hre⟩
     · iframe #; iframe Htk Hrd Hlc
-      iintro !> %hs; cases hs
+      iintro !> %hs
+      iapply Hgw
+      ipureintro
+      cases ob <;> simp_all
     iapply HΦ'
     iframe Htk Hrd
-    icases Hre with (⟨%Hn, %Hpos, Hnil⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, -⟩)
+    icases Hre with (⟨%Hn, %Hpos, Hnil⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, Hnf4⟩)
     · subst Hn
       isplitr
       · unfold leasehttp.handlerErrOk; ileft; ipureintro; rfl
+      isplitl [Hnil]
+      rotate_left
+      · iintro %hn; exact absurd rfl hn
       iintro -
       isplitr
       · ipureintro; exact Hpos
@@ -154,11 +164,35 @@ theorem EtcdServer.LeaseHandler.wp_proof
     · subst Hre
       isplitr
       · iapply leasehttp.handlerErrOk_of_leaseErrVar _ e $$ HNP He
+      isplitr
       · iintro %hn; cases hn
+      -- `ErrNotPrimary` is not `ErrLeaseNotFound` (`notLeaseNotFound_of_errVarIn`, as `LeaseRenew`'s)
+      iintro -
+      ileft
+      ihave #VNP := EtcdGrove.errVarIn_of
+        (l := [(go_etcd_io.etcd.server.v3.lease.ErrNotPrimary, go!"not a primary lessor")])
+        (List.mem_singleton_self _) e $$ CLNP He
+      iapply leasehttp.notLeaseNotFound_of_errVarIn
+        [(go_etcd_io.etcd.server.v3.lease.ErrNotPrimary, go!"not a primary lessor")]
+        (fun p hp => by
+          rw [List.mem_singleton] at hp; subst hp
+          exact (by decide : go!"not a primary lessor" ≠ go!"lease not found")) _ $$ CLNF VNP
     · subst Hre
       isplitr
       · iapply leasehttp.handlerErrOk_of_leaseErrVar _ e $$ HNF He
+      isplitr
       · iintro %hn; cases hn
+      -- `ErrLeaseNotFound`: the evidence `leaseRenewAsPrimary` gives at the witness
+      iintro -
+      iright
+      cases ob with
+      | false => imodintro; iintro %h; cases h
+      | true =>
+        by_cases hlm : γr.kv.lm = .revocable
+        · icases Hnf4 $$ %(by decide) %hlm with (%Hau | #Hrv)
+          · imodintro; iintro - -; ileft; ipureintro; exact Hau
+          · imodintro; iintro - -; iright; iexact Hrv
+        · imodintro; iintro - %h; exact absurd h hlm
   -- `s.leaseTimeToLiveAsPrimary`, lent the same
   ihave #Htf : leasehttp.ttlFnOk (GF := GF) iprop(levelTok 0 ∗ srvReadReader s γr)
       (methods (go.GoType.PointerType EtcdServer.ty) go!"leaseTimeToLiveAsPrimary" #s) $$ []
@@ -192,16 +226,18 @@ theorem EtcdServer.LeaseHandler.wp_proof
       isplitr
       · ipureintro; exact Hn.2
       iapply leasehttp.handlerErrOk_of_applyErrIs; iexact He
-  wp_apply (hNew iprop(levelTok 0 ∗ srvReadReader s γr) (renewPromiseK γr.kv) _ _ _) as %h #Hh
+  wp_apply (hNew iprop(levelTok 0 ∗ srvReadReader s γr) (renewPromiseK γr.kv)
+      (fun i => iprop(⌜γr.kv.lm = .revocable⌝ -∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv i))
+      (fun i => iprop(⌜γr.kv.lm = .revocable⌝ -∗ grantSeenK γr.kv i)) _ _ _) as %h #Hh
   · iframe #
   iapply HΦ
   isplitr
   · ipureintro; exact http.handlerRegOk_ptr _ h
-  iintro !> %H %a %pats %rp %hP #Hconv
-  ihave #Hh' := leasehttp.leaseHandlerOk_mono _ rp _ h $$ Hconv Hh
+  iintro !> %H %a %pats %rp %nf %gw %hP #Hconv #Hnfc #Hgwc
+  ihave #Hh' := leasehttp.leaseHandlerOk_mono _ rp _ nf _ gw _ h $$ Hconv Hnfc Hgwc Hh
   isplitl
-  · iapply (leasehttp.leaseRoute hServe _ H a pats _ h (Or.inl rfl) rp hP) $$ Hpkgl Hh'
-  · iapply (leasehttp.leaseRoute hServe _ H a pats _ h (Or.inr rfl) rp hP) $$ Hpkgl Hh'
+  · iapply (leasehttp.leaseRoute hServe _ H a pats _ h (Or.inl rfl) rp nf gw hP) $$ Hpkgl Hh'
+  · iapply (leasehttp.leaseRoute hServe _ H a pats _ h (Or.inr rfl) rp nf gw hP) $$ Hpkgl Hh'
 
 end proof
 

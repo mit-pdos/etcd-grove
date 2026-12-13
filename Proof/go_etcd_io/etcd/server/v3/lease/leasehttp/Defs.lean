@@ -23,6 +23,7 @@ handler (`server/lease/leasehttp/http.go:48-165`), mounted by etcd's peer mux at
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewErr
 public import Proof.net.http.ReqContextInterim
 public import Proof.errors.ErrStr
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponse
@@ -118,30 +119,46 @@ back and the error one the handler can classify and print (`handlerErrOk`). Noth
 the TTL: the handler encodes whatever it is. (#90 R2 text 6, 2026-12-12) Called with the request's send time
 `oτ0` (`realTimeLbX oτ0`), its `nil` error carries the renewal promise `rp id τ0 ttl` at `oτ0 = some τ0` (etcd's
 `rp`: the KV's `renewPromiseK`, or the network's `renewP` behind the tie; text 6's `N.renewP`, abstracted; persistent,
-`□`, as the handler's answer that carries it). -/
-def renewFnOk (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (rf : GoFunc) : IProp GF :=
-  iprop(□ ∀ (ctx : GoInterfaceOk) (id : w64) (oτ0 : Option Nat),
-    {{ http.srvReqCtxOk ctx ∗ X ∗ lease.realTimeLbX oτ0 }}
+`□`, as the handler's answer that carries it). (#90 R2, lease handler, 2026-12-14) Called with a flag `ob` whose
+`true` carries the grant witness `gw id` (the request's sender has seen `id`'s grant), its non-`nil` error is one
+`errors.Is` tells apart from `lease.ErrLeaseNotFound` (`notLeaseNotFound`), or carries the not-found evidence `nf id`
+at `ob = true` (etcd's: the lease revoked, or its KV authenticated). -/
+def renewFnOk (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (nf gw : w64 → IProp GF) (rf : GoFunc) :
+    IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (id : w64) (oτ0 : Option Nat) (ob : Bool),
+    {{ http.srvReqCtxOk ctx ∗ X ∗ lease.realTimeLbX oτ0 ∗ □ (⌜ob = true⌝ -∗ gw id) }}
       (App (App (Val #rf) (Val #(GoInterface.ok ctx))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); X ∗ handlerErrOk err ∗
-        (⌜err = GoInterface.nil⌝ -∗ ⌜0 < sint.Z ttl⌝ ∗ □ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp id (τ0 : Rat) ttl) }})
+        (⌜err = GoInterface.nil⌝ -∗ ⌜0 < sint.Z ttl⌝ ∗ □ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp id (τ0 : Rat) ttl) ∗
+        (⌜err ≠ GoInterface.nil⌝ -∗ leasehttp.notLeaseNotFound err ∨ □ (⌜ob = true⌝ -∗ nf id)) }})
 
-instance renewFnOk_persistent (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (rf : GoFunc) :
-    Persistent (renewFnOk (GF := GF) X rp rf) := by
+instance renewFnOk_persistent (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (nf gw : w64 → IProp GF)
+    (rf : GoFunc) : Persistent (renewFnOk (GF := GF) X rp nf gw rf) := by
   unfold renewFnOk; infer_instance
 
-/-- **`renewFnOk` is monotone in the promise** (#90 R2): a function giving `rp'` gives every `rp` it implies. -/
-theorem renewFnOk_mono (X : IProp GF) (rp rp' : w64 → Rat → w64 → IProp GF) (rf : GoFunc) :
-    □ (∀ id τ0 ttl, rp' id τ0 ttl -∗ rp id τ0 ttl) ⊢ renewFnOk X rp' rf -∗ renewFnOk X rp rf := by
-  iintro #Hc #Hf
+/-- **`renewFnOk` is monotone in the promise** (#90 R2): a function giving `rp'` gives every `rp` it implies; and
+in the evidence (`nf'` implies `nf`) and the witness (`gw` implies `gw'`). -/
+theorem renewFnOk_mono (X : IProp GF) (rp rp' : w64 → Rat → w64 → IProp GF) (nf nf' gw gw' : w64 → IProp GF)
+    (rf : GoFunc) :
+    □ (∀ id τ0 ttl, rp' id τ0 ttl -∗ rp id τ0 ttl) ⊢ □ (∀ i, nf' i -∗ nf i) -∗ □ (∀ i, gw i -∗ gw' i) -∗
+      renewFnOk X rp' nf' gw' rf -∗ renewFnOk X rp nf gw rf := by
+  iintro #Hc #Hn #Hg #Hf
   iunfold renewFnOk at Hf
   iunfold renewFnOk
-  iintro !> %ctx %id %oτ0 %Φ !> Hpre HΦ
-  iapply Hf $$ %ctx %id %oτ0 %Φ Hpre
+  iintro !> %ctx %id %oτ0 %ob %Φ !> ⟨Hcx, HX, Hlb, #Hw⟩ HΦ
+  iapply Hf $$ %ctx %id %oτ0 %ob %Φ [Hcx HX Hlb]
+  · iframe Hcx HX Hlb
+    imodintro; iintro %hb; iapply Hg; iapply Hw $$ %hb
   inext
-  iintro %ttl %err ⟨HX, He, Hp⟩
+  iintro %ttl %err ⟨HX, He, Hp, Hnf⟩
   iapply HΦ
   iframe HX He
+  isplitl [Hp]
+  rotate_left
+  · iintro %hn
+    icases Hnf $$ %hn with (#Hl | #Hr)
+    · ileft; iexact Hl
+    · iright; imodintro; iintro %hb; iapply Hn; iapply Hr $$ %hb
   iintro %hn
   ihave ⟨%Ht, #Hp'⟩ := Hp $$ %hn
   isplitr
@@ -175,24 +192,27 @@ instance ttlFnOk_persistent (X : IProp GF) (tf : GoFunc) : Persistent (ttlFnOk (
 /-- **`h` is the lease handler over `waitch`, `renew` and `timeToLive` functions keeping `waitchOk`,
 `renewFnOk` and `ttlFnOk`** (persistent; lease timing S5, 2026-12-06: until then over the lessor of
 `γl`). -/
-def leaseHandlerOk (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (h : Loc) : IProp GF :=
+def leaseHandlerOk (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (nf gw : w64 → IProp GF) (h : Loc) :
+    IProp GF :=
   iprop(∃ hv : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler, h ↦□ hv ∗
-    waitchOk hv.waitch' ∗ renewFnOk X rp hv.renew' ∗ ttlFnOk X hv.timeToLive')
+    waitchOk hv.waitch' ∗ renewFnOk X rp nf gw hv.renew' ∗ ttlFnOk X hv.timeToLive')
 
-instance leaseHandlerOk_persistent (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (h : Loc) :
-    Persistent (leaseHandlerOk (GF := GF) X rp h) := by
+instance leaseHandlerOk_persistent (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (nf gw : w64 → IProp GF)
+    (h : Loc) : Persistent (leaseHandlerOk (GF := GF) X rp nf gw h) := by
   unfold leaseHandlerOk; infer_instance
 
-/-- **`leaseHandlerOk` is monotone in the promise** (`renewFnOk_mono`). -/
-theorem leaseHandlerOk_mono (X : IProp GF) (rp rp' : w64 → Rat → w64 → IProp GF) (h : Loc) :
-    □ (∀ id τ0 ttl, rp' id τ0 ttl -∗ rp id τ0 ttl) ⊢ leaseHandlerOk X rp' h -∗ leaseHandlerOk X rp h := by
-  iintro #Hc #Hh
+/-- **`leaseHandlerOk` is monotone in the promise, the evidence and the witness** (`renewFnOk_mono`). -/
+theorem leaseHandlerOk_mono (X : IProp GF) (rp rp' : w64 → Rat → w64 → IProp GF) (nf nf' gw gw' : w64 → IProp GF)
+    (h : Loc) :
+    □ (∀ id τ0 ttl, rp' id τ0 ttl -∗ rp id τ0 ttl) ⊢ □ (∀ i, nf' i -∗ nf i) -∗ □ (∀ i, gw i -∗ gw' i) -∗
+      leaseHandlerOk X rp' nf' gw' h -∗ leaseHandlerOk X rp nf gw h := by
+  iintro #Hc #Hn #Hg #Hh
   iunfold leaseHandlerOk at Hh
   iunfold leaseHandlerOk
   icases Hh with ⟨%hv, #Hhv, #Hwc, #Hrf, #Htf⟩
   iexists hv
   iframe Hhv Hwc Htf
-  iapply renewFnOk_mono X rp rp' $$ Hc Hrf
+  iapply renewFnOk_mono X rp rp' nf nf' gw gw' $$ Hc Hn Hg Hrf
 
 open Iris.ProofMode in
 /-- **A receive from `waitBcast`** returns, with `□ Q` (as the read loop's `bcastOrClosed_receive`,
