@@ -120,6 +120,23 @@ theorem bootNewPostIn_newPostK (γ : backend.BNames) (P : backend.BParams) (W Pk
   iapply backend.rbOwnIn_part
   iexact H6
 
+/-- (I-B, W06) Inverse of `bootNewPostIn_newPostK` when idle tracked-bucket ownership is preserved (`newPostKMIn`):
+splits `rbClaimToks (fun _ => True)` into `memberBkts` and `¬ memberBkts`. -/
+theorem newPostKMIn_to_bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF)
+    (b : Loc) (D : backend.Data) (tg : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) :
+    backend.newPostKMIn (GF := GF) γ P W Pk K b D tg Pr Hk ⊢
+      bootNewPostIn γ P W Pk K b D tg Pr Hk ∗ backend.rbClaimToks γ P membership.memberBkts := by
+  iunfold backend.newPostKMIn
+  iunfold bootNewPostIn
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12⟩
+  ihave H11 := (backend.rbClaimToks_set γ P (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+    (fun _ => True) (fun n => ⟨fun _ => trivial, fun _ => Classical.em _⟩)).2 $$ H11
+  icases (backend.rbClaimToks_split γ P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+    (fun _ h1 h2 => h2 h1)).1 $$ H11 with ⟨HM, HNM⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 HNM H12 HM
+
 /-- **The version slot of a loaded version**: `c.version` nil (the ghost variable at `false`) or a
 read-only version whose rendering parses (at `true`), at a fresh ghost variable; (AR-8) with the apply
 thread's half of it at the same value. -/

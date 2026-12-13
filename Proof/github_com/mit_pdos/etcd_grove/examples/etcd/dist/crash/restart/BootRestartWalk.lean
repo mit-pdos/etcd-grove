@@ -505,7 +505,8 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
         srvTermPos γ.cl ∗
-        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ }}
+        Lk.B ∗ □ (∀ γB : backend.BNames, Ir γB) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
+        □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
@@ -527,13 +528,13 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
             ⌜i = metaIdx D⌝ ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗ DM.Qd γd γf γB i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec)) }} := by
   have Hk0 : ρo.rd.kv.c0 = W64 0 := hPin.1
   haveI : Persistent (W.sdAt γw γd γf) := W.sdAt_persistent γw γd γf
-  wp_start as ⟨Hcw, Hcd, #Hsd0, Htok, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, #Htp, HLB, HIr, #Hsrl⟩
+  wp_start as ⟨Hcw, Hcd, #Hsd0, Htok, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, #Htp, HLB, #HIr, #Hsrl, #Hkv⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iassumption
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
   have Hwne : cfg.DedicatedWALDir' ≠ [] := by
     rw [Hwd]; unfold srvWalDirOf; simp
-  wp_auto
+  wp_auto_lc 6
   ipersist cfg
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
@@ -679,8 +680,13 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
       · iexact Hzlg
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)`: D1
-  wp_apply (hBoot ρo N γw γd γf Lk Ir HN) $$ [Hfg Hvoff Hcd Hcw Hsd0 HLB HIr] as %bkl %berr Hb
-  · iframe Hfg Hvoff Hcd Hcw Hsd0 HLB HIr; iframe #
+  ihave Hlc12 := (lc_split (n := 1) (m := 1)).2 $$ [$Hlc1 $Hlc2]
+  ihave Hlc34 := (lc_split (n := 1) (m := 1)).2 $$ [$Hlc3 $Hlc4]
+  ihave Hlc56 := (lc_split (n := 1) (m := 1)).2 $$ [$Hlc5 $Hlc6]
+  ihave Hlc14 := (lc_split (n := 2) (m := 2)).2 $$ [$Hlc12 $Hlc34]
+  ihave HlcBoot := (lc_split (n := 4) (m := 2)).2 $$ [$Hlc14 $Hlc56]
+  wp_apply (hBoot ρo N γw γd γf Lk Ir HN) $$ [Hfg Hvoff HlcBoot Hcd Hcw Hsd0 HLB] as %bkl %berr Hb
+  · iframe Hfg Hvoff HlcBoot Hcd Hcw Hsd0 HLB; iframe #
     ipureintro; exact ⟨Hcok, hPin⟩
   icases Hb with (%Hne | Hb)
   · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
