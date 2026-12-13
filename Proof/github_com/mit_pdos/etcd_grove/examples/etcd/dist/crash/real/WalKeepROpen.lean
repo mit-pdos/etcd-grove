@@ -524,6 +524,13 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
     · have e := keepTie_restart (GF := GF) cl S0 Hs0 true
       simp only [↓reduceIte] at e
       iapply e.1; iexact Ht
+    have hokR : walRestOkR Hs0 md (walRestartHist Hs0) Hs0.length
+        (walAbsOfHist md (walRestartHist Hs0) Hs0.length) :=
+      ⟨rfl, hok, by rw [Robust.walRestartHist_take]; exact hnz, h2,
+        List.prefix_iff_eq_take.2 (Robust.walRestartHist_take Hs0).symm, Nat.le_refl _⟩
+    isplitr
+    · isimp only [wOfR, ↓reduceIte] at Hcert
+      iapply storeCertsR_rest cl sd Hs0 md (walRestartHist Hs0) _ true hokR (by simp) $$ Hcert
     ipureintro
     refine ⟨rfl, hok, ?_, h2, List.prefix_iff_eq_take.2 (Robust.walRestartHist_take Hs0).symm, Nat.le_refl _⟩
     rw [Robust.walRestartHist_take]; exact hnz
