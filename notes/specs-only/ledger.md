@@ -47952,3 +47952,8 @@ least the old realizations. No change to the final statement, an axiom or truste
   - Code's knowledge `u ≤ max c0 ai` (the old `dataTakeFree g x0`'s bound) is the server's ticket's (`restartDMB.Tk`,
     step D, with codex-1). Until then `bornRunCode` and `codeDFB` hold the view at some `u` (no bound claimed).
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-13 — #92 7665876144 C, I-L, I-B and I-F, the registered writer (zeldovich-codex-1)
+
+- Prove the live commit step in m1/SrvLentCommit from the saved writer projection, the observed batch and the actual stage. The cap belongs to the backend, while the floor belongs to the lock generation at π.q. Keep the observed batch and writer resources available to the caller.
+- Proof only. No new trusted dependency, contract change or premise on the top-level theorem.
