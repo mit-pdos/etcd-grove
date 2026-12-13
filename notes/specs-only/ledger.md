@@ -54535,3 +54535,33 @@ post must convey the matching running half, directory name share and removal fac
 to storage.openOutM, where the actual commit handle completes the ticket.
 This changes the private realization of Tk and Tkn. Keep SrvStore's laws and
 the theorem statements fixed. The first writer still needs a retirement mechanism.
+
+## 2026-12-13 — W02 `hBF` sender, stage 3 follow-up: `applyConfChange`'s new-peer premise and the `Changer`'s fresh keys (branch `wal-bf/2026-12-13`; WAL lead 74 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Defect:** `switchToConfig.spec` now asks `PrActOk` of every new `Progress`, but a fresh one (`initProgress`,
+  `RecentActive: true`) can sit at an id that is not in `pe`. `applyConfChange.spec` neither records new peers nor says
+  where fresh values sit. In real raft a single `Simple` call can remove and re-add the same id
+  (`[RemoveNode 5, AddNode 5]`: `symdiff = 0`, `c'.cfg = c`). That gives a fresh active `Progress` at an id of the old
+  configuration with no configuration change, so evidence must come from the caller (#92 7680723349).
+- **Spec (raft-internal):**
+  - **`Changer` predicates:** `ownNewPr`/`ownPrsW`/`ownWork`/`ownResult` (InvConfchange) gain a last argument
+    `A : w64 → Prop` (default `fun _ => True`). It is the condition on the key of a fresh value: the fresh disjunct is
+    `⌜FreshPr chg pv ∧ A id⌝ ∗ …`.
+  - **Op specs:** `initProgress.spec` takes `A id`. `makeVoter.spec`/`makeLearner.spec` take `id ∉ s.prs → A id`, any `A`.
+    `apply.spec` takes `∀ k, A k ∨ (l.length ≤ 1 ∧ k ∈ s.prs)`.
+  - **`Simple.spec`'s result:** `ownResult … (fun k => l.length ≤ 1 → pvs !! k = none)`. With at most one change, a fresh
+    value is at an id the tracker did not have (codex-1 7680100750, local to that case). `EnterJoint` passes the default.
+  - **`ownResult_transfer`** (InvApplyConfC) returns, beside `PrKept`, that each new value at `k` keeps an old value's
+    `active` flag or satisfies `A k`.
+  - **`raft.applyConfChange.spec`/`specU`/`tracedSpec`** gain `ApplyCCPe c c' ccm id s`, defined as
+    `s.role = .leader → s.stepfn = stepFuncOf .leader → (c'.cfg ≠ c ∨ 1 < ccm.changes.length) →
+    ∀ v ∈ c'.cfg.ids, v ≠ id → (s.gh.pe !! v).isSome`. The node's own id is `s.lead` by `HldOk`.
+    `EnterJoint`/`LeaveJoint` change `cfg`.
+- **Callers** delete the premise:
+  - **Static** (`reDyn = none`): `cfgCommitted` is trivial, so `peerEvidence` holds for every id. The ids are recorded
+    before the call.
+  - **Bootstrap:** vacuous (a follower).
+  - **Dynamic, `c'.cfg ≠ c`:** two distinct committed configurations give the evidence.
+  - **Dynamic, multi-change with unchanged `cfg`:** becomes a premise of the dynamic callers, surfaced at the RawNode
+    API.
+- **Polarity:** untrusted (raft's internal specs). No axiom, trusted model or final statement.
