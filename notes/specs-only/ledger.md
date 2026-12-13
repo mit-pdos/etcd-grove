@@ -44580,3 +44580,26 @@ Derive a separate codeR_restart.law at that member and WAL. Transfer the keep's
 remaining row on the actual input handle to the resulting node's equal handle.
 Leave all existing contracts and the trusted statement unchanged. Integration
 must produce the vacancy, raft state and rnRestartWal at that same member.
+
+## 2026-12-12 — Step F: the restart core's node start at its own seam and member (I-R, I-W; member-start lead 19)
+
+- **Specs:** `NodeStartSpecRK` (`crash/restart/NewServerRestartCoreDefs.lean`) gains the parameters `γr id` in place of
+  `∀ γr`, and `cv.ID' = id` in `%Hraft`. `NewServer.specRCore` gains the premise `NodeStartSpecRK γ id K.Pr K.Qo`. The
+  proof `NewServer.wp_proofRCore` loses its hypothesis `hNSK : ∀ K, NodeStartSpecRK K.Pr K.Qo`.
+  `newServer_law_image` (`NewServerImageLaw4.lean`) gains
+  `hNS : ∀ L γw γd γf r, NodeStartSpecRK {c.γ with reg := r} (memberIdD d i) (KS L γw γd γf).Pr (KS L γw γd γf).Qo`.
+  `codeR_restart.law` (W61, `CodeRRestartLinked.lean`) gains `NodeStartSpecR`'s `k0` (the binder,
+  `γr.boot.length ≤ max k0 A₀.length` and `γw.k0 = k0`). Its merge did not build without them.
+- **Defect:** `hNSK` asked for raft's node start at every seam: at `Pr = True`, `Qo = False` too, at every member, and
+  at every cluster name. It is false, so nothing could discharge it (codex-1, #92 7664917574). Only the core's own seam
+  `KL`, its `γ` and its `id` are used (the one call, `wp_apply (hNS …)`).
+- **Change:** the core takes the node start for its own seam at its own member, as a premise of `specRCore`.
+  `newServer_law_image` passes it at the member's seam `KS L γw γd γf`, and the realization owes it as `hNS`. That
+  realization is the node law at W27's concrete `seamPr`/`seamQo`, with the owner handoff inside the call (codex-1,
+  #92 7664964854; next, agreed on #92 7665025397). No `Pr`-shape requirement. The snapshot hooks `sdK sdO` stay
+  quantified (codex-1's track).
+- **Polarity / reach:** premise side. `specRCore` claims less only by its added premise, which is a true instance of
+  what used to be a false hypothesis of its proof. Theorem A's closure is checked at the build that lands it
+  (`.x/ClosureChkL19.lean`). No axiom, trusted text or final statement.
+- **Decision:** member-start lead 19 (untrusted; no approval needed). The file split with codex-1 is #92 7664939185 /
+  7664956162.
