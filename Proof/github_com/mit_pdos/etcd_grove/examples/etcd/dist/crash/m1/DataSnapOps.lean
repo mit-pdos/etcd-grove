@@ -215,12 +215,12 @@ either outcome `D' ∈ {Dl, Dn}`, without forbidding `Release`. -/
 theorem rmLiveB_floor_le (γf : GName) (WLb : Nat → IProp GF) (Dl Dn D' : backend.Data) (k : w64)
     (hD' : D' = Dl ∨ D' = Dn) :
     bornFloor (GF := GF) γf Dl Dn ∗ rmLiveB γf WLb k ⊢
-      bornFloor γf Dl Dn ∗ ⌜uint.nat k ≤ uint.nat (metaIdx D')⌝ ∗ □ WLb (uint.nat k) := by
+      bornFloor γf Dl Dn ∗ ⌜uint.nat k ≤ uint.nat (metaIdx D')⌝ ∗ □ WLb (rmAt k) := by
   iintro ⟨Hfl, Hrm⟩
   iunfold bornFloor at Hfl
   icases Hfl with ⟨%f, Hauth, %hf⟩
   iunfold rmLiveB at Hrm
-  icases Hrm with ⟨#Hwlb, %hk0, #Hlb⟩
+  icases Hrm with ⟨#Hwlb, #Hlb⟩
   ihave %hle := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Hauth Hlb
   have hkd : uint.nat k ≤ uint.nat (metaIdx D') := by
     have hkf : uint.nat k ≤ f := hle.2
@@ -276,16 +276,15 @@ theorem bornFloor_renDone (γf : GName) (Dl Dn Ds : backend.Data)
   iframe Hauth
   ipureintro; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
 
-/-- **D64 live `Release` gate constructor** (I-S, I-N): from `0 < uint.nat k`, `□ WLb (uint.nat k)`,
-and a floor lower bound `monoNatLbOwn γf j0` with `uint.nat k ≤ j0` (as after `bornFloor_refreeze`
-or `bornFloor_renDone`), produces the live removal law `rmLiveB γf WLb k`. -/
+/-- **D64 live `Release` gate constructor** (I-S, I-N): from `□ WLb (rmAt k)` (`rmAt k = k` at a positive `k`) and a
+floor lower bound `monoNatLbOwn γf j0` with `uint.nat k ≤ j0` (as after `bornFloor_refreeze` or `bornFloor_renDone`),
+produces the live removal law `rmLiveB γf WLb k`. -/
 theorem rmLiveB_of_floor (γf : GName) (WLb : Nat → IProp GF) (j0 : Nat) (k : w64)
-    (hk0 : 0 < uint.nat k) (hle : uint.nat k ≤ j0) :
-    □ WLb (uint.nat k) ∗ monoNatLbOwn (GF := GF) γf j0 ⊢ rmLiveB γf WLb k := by
+    (hle : uint.nat k ≤ j0) :
+    □ WLb (rmAt k) ∗ monoNatLbOwn (GF := GF) γf j0 ⊢ rmLiveB γf WLb k := by
   unfold rmLiveB
   iintro ⟨#Hw, #Hlb⟩
   iframe Hw
-  isplitr; · ipureintro; exact hk0
   iapply monoNatLbOwn_le (uint.nat k) hle $$ Hlb
 
 end floorAndRm

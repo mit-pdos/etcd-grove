@@ -580,8 +580,8 @@ example (γb γpf : GName) : token (GF := GF) γpf ∗ preFinB γpf γb 2 ⊢ Fa
   · iapply token_exclusive $$ Ht Ht'
   · ipureintro; omega
 
-/-- (D75; I-S, I-W, I-B) **A removal fact closes the boot window**: the live removal law `rmLiveB γf WLb k` (positive `k`,
-the store's WAL bound `WLb k`) beside a well-formed WAL `w` whose bounds `WLb` describe it (the `WLb` wand of the crash
+/-- (D75; I-S, I-W, I-B) **A removal fact closes the boot window**: the live removal law `rmLiveB γf WLb k` (the store's
+WAL bound `WLb (rmAt k)`, positive) beside a well-formed WAL `w` whose bounds `WLb` describe it (the `WLb` wand of the crash
 lemmas) and the WAL's guard `□ (⌜¬ noRecord w⌝ → bootClosed γb)` gives `bootClosed γb`: a positive WAL bound needs a
 synced record, so `w` has a record. One invariant, no per-arm removal row: the removal row is the same `rmLiveB` in
 every arm, and in the resettable stages (below 3: the boot rest where `removeBackendDurably` may run, the opened and
@@ -593,10 +593,10 @@ theorem rmLiveB_bootClosed (γf γb : GName) (WLb : Nat → IProp GF) (w : Peren
       □ (⌜¬ noRecord w⌝ → bootClosed γb) -∗ rmLiveB γf WLb k -∗ bootClosed γb := by
   iintro #Hw #Hg Hl
   iunfold rmLiveB at Hl
-  icases Hl with ⟨#Hk, %h0, -⟩
+  icases Hl with ⟨#Hk, -⟩
   ihave %hw := Hw $$ Hk
   have hr : ¬ noRecord w := by
-    obtain ⟨md, H, m, he, h1⟩ := hw.2 h0
+    obtain ⟨md, H, m, he, h1⟩ := hw.2 (rmAt_pos k)
     have h2 := hwf md H m he
     intro hn
     unfold noRecord at hn
