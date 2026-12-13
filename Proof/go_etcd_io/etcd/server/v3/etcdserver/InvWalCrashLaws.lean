@@ -285,7 +285,7 @@ theorem raftState_commitLog [StorageModel GF] (cl : Cluster) (id : w64) (S : Raf
   omega
 
 /-- (C11) **The crash, with the WAL slot's facts** (`rnDurK_crashW.law`; see its statement). -/
-theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
+theorem rnDurK_crashWF_law_holds : rnDurK_crashWF.law (GF := GF) := by
   intro γn id νk h E Φ hE hE2 hE3
   letI := srvStor (GF := GF) γn
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
@@ -304,7 +304,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   iunfold rnDurBodyK at Hb
   icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, #Hrc, #Hbc,
     Hslot⟩
-  obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
+  obtain ⟨Hview, Hpo, Hho, Hrk, Hfloor⟩ := Hp
   have Hho0 := Hho
   obtain ⟨⟨-, -, Hcrh, Hhr, -, Hcm⟩, -⟩ := Hho0
   icases Hraft with (⟨HrS, Hpend⟩ | ⟨-, Htk'⟩)
@@ -330,7 +330,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
     with ⟨Hr, %j, %Hj, HΦ⟩
   · ipureintro; exact hE3
   · iintro Hh
-    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hhc Hcb Hbc Hh Hsy
+    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts %Hfloor Hhc Hcb Hbc Hh Hsy
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
@@ -351,7 +351,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
     iexists vk, σ, Hs, n, fv
     iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr Hrc Hbc
     isplitr
-    · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
+    · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk, Hfloor⟩
     isplitl [Htk]
     · iright; iframe Hcr Htk
     iframe Hslot Hcmt
@@ -410,6 +410,13 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
       iframe HΦ Hvac Hcert Hsdur Hdg Hl' HrS
       ipureintro
       exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
+
+theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
+  intro γn id νk h E Φ hE hE2 hE3
+  iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
+  iapply (rnDurK_crashWF_law_holds γn id νk h E Φ hE hE2 hE3) $$ Hinv Hcl Hlc Hcr Htk Hct
+  iintro %Hs %n %hz Hfacts - Hhc Hcb Hbc Hr Hsy
+  iapply Hwal $$ %Hs %n %hz Hfacts Hhc Hcb Hbc Hr Hsy
 
 /-- **The crash** (`rnDurK_crash.law`; see its statement): `rnDurK_crashW.law`'s, the slot's facts unused. -/
 theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by

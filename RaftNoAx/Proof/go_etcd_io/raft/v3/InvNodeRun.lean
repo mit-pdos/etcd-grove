@@ -2712,7 +2712,7 @@ armed), or one handed out and its `Advance` awaited (`ac` is `n.advancec`). (D22
 handed out none is lent; `run`'s record of the one handed out names its loan (`rs.slent`). -/
 def headRest (γ : NodeNames) (nv : node) (rs : RNState) (ac rc : GoChan) (rd : Ready) :
     IProp GF :=
-  iprop(termLB γ.bud rs.tc ∗ ⌜rs.storage = γ.stor ∧ (γ.raft.reBoot.length : Int) ≤ uint.Z rs.clb⌝ ∗ runCfg γ rs ∗
+  iprop((termLB γ.bud rs.tc ∗ snapStepped γ.raft γ.id rs.psnap) ∗ ⌜rs.storage = γ.stor ∧ (γ.raft.reBoot.length : Int) ≤ uint.Z rs.clb⌝ ∗ runCfg γ rs ∗
     ((⌜ac = chan.nil ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
         dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rs.delivered, rs.phs) ∗ rofFull γ ∗
         durRest γ rs false ∗
@@ -2730,7 +2730,7 @@ may also be at a fresh `Ready` (`ownRawNodeReady`) or idle with a stale one arme
 fresh one with its snapshot, if any (`L`). -/
 def runMid (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (rd : Ready) : IProp GF :=
   iprop((⌜ac = nv.advancec'⌝ ∗ runHead γ id nv ac rc rd) ∨
-    (⌜ac = chan.nil⌝ ∗ ∃ rs : RNState, termLB γ.bud rs.tc ∗
+    (⌜ac = chan.nil⌝ ∗ ∃ rs : RNState, (termLB γ.bud rs.tc ∗ snapStepped γ.raft γ.id rs.psnap) ∗
       ⌜(rs.storage = γ.stor ∧ (γ.raft.reBoot.length : Int) ≤ uint.Z rs.clb) ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
       dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rs.delivered, rs.phs) ∗ rofFull γ ∗ runCfg γ rs ∗
       durRest γ rs false ∗
@@ -2744,8 +2744,8 @@ theorem headRest_termLB (γ : NodeNames) (nv : node) (rs : RNState) (ac rc : GoC
     ⊢ headRest (GF := GF) γ nv rs ac rc rd -∗ termLB γ.bud rs.tc ∗ headRest γ nv rs ac rc rd := by
   iintro H
   unfold headRest
-  icases H with ⟨#Hlb, H⟩
-  iframe Hlb H
+  icases H with ⟨⟨#Hlb, #Hps⟩, H⟩
+  iframe Hlb Hps H
 
 /-- (D19i part 1) The floor is not raised past `applied` at the loop's head (`runCfg_flw`). -/
 theorem headRest_flw (γ : NodeNames) (nv : node) (rs : RNState) (ac rc : GoChan) (rd : Ready) :
@@ -2792,8 +2792,8 @@ theorem headRest_term (γ : NodeNames) (nv : node) (rs : RNState) (ac rc : GoCha
       headRest γ nv { { rs with tc := tc } with term := t } ac rc rd := by
   iintro H #Hlb
   unfold headRest
-  icases H with ⟨-, %Hst, H⟩
-  iframe Hlb
+  icases H with ⟨⟨-, #Hps⟩, %Hst, H⟩
+  iframe Hlb Hps
   isplitr
   · ipureintro; exact Hst
   iExactEq H
@@ -2803,12 +2803,13 @@ theorem headRest_term (γ : NodeNames) (nv : node) (rs : RNState) (ac rc : GoCha
 node that takes snapshots) a snapshot may be pending. -/
 theorem headRest_step (γ : NodeNames) (nv : node) (rs : RNState) (ac rc : GoChan) (rd : Ready)
     (t tc : w64) (b : Bool) :
-    ⊢ headRest (GF := GF) γ nv rs ac rc rd -∗ termLB γ.bud tc -∗
+    ⊢ headRest (GF := GF) γ nv rs ac rc rd -∗ termLB γ.bud tc -∗ snapStepped γ.raft γ.id b -∗
       headRest γ nv { { rs with tc := tc } with term := t, psnap := rs.psnap || b } ac rc rd := by
-  iintro H #Hlb
+  iintro H #Hlb #Hnew
   unfold headRest
-  icases H with ⟨-, %Hst, Hcfg, H⟩
-  iframe Hlb
+  icases H with ⟨⟨-, #Hps⟩, %Hst, Hcfg, H⟩
+  ihave #Hnext := snapStepped_or γ.raft γ.id rs.psnap b $$ Hps Hnew
+  iframe Hlb Hnext
   isplitr
   · ipureintro; exact Hst
   isplitl [Hcfg]
@@ -2823,7 +2824,7 @@ theorem headRest_step (γ : NodeNames) (nv : node) (rs : RNState) (ac rc : GoCha
 theorem headRest_nil (γ : NodeNames) (nv : node) (rs : RNState) (rc : GoChan) (rd : Ready)
     (Hnn : nv.advancec' ≠ chan.nil) :
     ⊢ headRest (GF := GF) γ nv rs chan.nil rc rd -∗
-      termLB γ.bud rs.tc ∗
+      (termLB γ.bud rs.tc ∗ snapStepped γ.raft γ.id rs.psnap) ∗
       ⌜(rs.storage = γ.stor ∧ (γ.raft.reBoot.length : Int) ≤ uint.Z rs.clb) ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
       dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rs.delivered, rs.phs) ∗ rofFull γ ∗ runCfg γ rs ∗
       durRest γ rs false ∗
@@ -2994,7 +2995,7 @@ theorem runMid_chans (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (r
 theorem runMid_ready (γ : NodeNames) (id : w64) (nv : node) (ac : GoChan) (rd : Ready)
     (Hnn : nv.readyc' ≠ chan.nil) (Hnn' : nv.advancec' ≠ chan.nil) :
     ⊢ runMid (GF := GF) γ id nv ac nv.readyc' rd -∗
-      ⌜ac = chan.nil⌝ ∗ ∃ rs : RNState, termLB γ.bud rs.tc ∗
+      ⌜ac = chan.nil⌝ ∗ ∃ rs : RNState, (termLB γ.bud rs.tc ∗ snapStepped γ.raft γ.id rs.psnap) ∗
         ⌜(rs.storage = γ.stor ∧ (γ.raft.reBoot.length : Int) ≤ uint.Z rs.clb) ∧ rs.steps = [] ∧ rs.unpersisted = [] ∧ rs.slent = none⌝ ∗
         dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rs.delivered, rs.phs) ∗ rofFull γ ∗ runCfg γ rs ∗
         durRest γ rs false ∗
@@ -3026,7 +3027,7 @@ theorem runMid_busy (γ : NodeNames) (id : w64) (nv : node) (rc : GoChan) (rd : 
     (Hnn : nv.advancec' ≠ chan.nil) :
     ⊢ runMid (GF := GF) γ id nv nv.advancec' rc rd -∗
       ∃ (rs : RNState) (d ce : List EntryM), ownRawNode γ.raft nv.rn' id rs ∗
-        termLB γ.bud rs.tc ∗ runCfg γ rs ∗
+        (termLB γ.bud rs.tc ∗ snapStepped γ.raft γ.id rs.psnap) ∗ runCfg γ rs ∗
         ⌜(rs.storage = γ.stor ∧ (γ.raft.reBoot.length : Int) ≤ uint.Z rs.clb) ∧ rc = chan.nil ∧ rs.unst = false ∧ rs.delivered = d ++ ce⌝ ∗
         dghostVar γ.rof (DFrac.own (1 : Qp).half) (d, ce, rs.unpersisted, rs.phs, rs.slent) ∗
         durRest γ rs true := by

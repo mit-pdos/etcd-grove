@@ -143,7 +143,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
     ihave #Hbound := monoNatLbOwn_get γb 1 ((walRead Hs0).getD walFresh).commit $$ Hc
     ihave #Hboot := monoNatLbOwn_le γ.cl.bootLen hboot $$ Hbound
     imod rnRestartAllocKT_law_holds E γ id xc sd h σ S l₀ γs γw h.md iprop(True) γb
-      ((walRead Hs0).getD walFresh).commit H (walNz H).length Hl0.length hv hc0 hle htail
+      ((walRead Hs0).getD walFresh).commit H (walNz H).length Hl0.length hv (Nat.le_trans hboot hc0) hc0 hle htail
       ⟨hix, hread, hcl, hmo, hnd, hsp⟩ $$ Hsh Hab Hsy Hdg Hall Hacc [] Hsnap Hd Hl HS Hc with
         ⟨%ν, %hν, #Hdur, Hview, Hstop, Happ, Hcommit, #Hhand, Htk⟩
     · iintro !>; itrivial

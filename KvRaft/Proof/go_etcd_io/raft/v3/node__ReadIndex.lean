@@ -185,6 +185,10 @@ private theorem node.ReadIndex.wp_raw
       iintro !> %h
       exfalso; simp [MsgAppResp, MsgHeartbeatResp] at h
     isplitr
+    · simp only
+      rw [decide_eq_false (show W32 15 ≠ MsgSnap by simp [MsgSnap])]
+      iapply snapStepped_none
+    isplitr
     · imodintro
       iintro %h
       exfalso; simp [MsgSnap] at h

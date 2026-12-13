@@ -986,6 +986,28 @@ theorem rnReadySnap_bootLen (E : RNEnv GF) (γ : RNNames GF) (rd : Ready) (d es 
   rw [Hbl] at Hb
   omega
 
+/-- I-R. A Ready snapshot on the server's boot cluster certifies the receiver's entry. -/
+theorem rnReadySnap_entered (E : RNEnv GF) (γ : RNNames GF) (rd : Ready) (d es A' : List EntryModel)
+    (p p' : HardStateM) (l : SnapLoan) (S S' : RaftState) (r r' : StateType) (ms : List QMsg) :
+    ⊢ rnEnvOk E γ -∗ rnReadySnap E γ rd d es A' p p' l S S' r r' ms -∗
+      rnReadySnap E γ rd d es A' p p' l S S' r r' ms ∗ enteredByCluster γ.node.cl γ.id := by
+  letI := srvStor (GF := GF) γ.node
+  iintro #Henv H
+  iunfold rnEnvOk at Henv
+  icases Henv with ⟨-, %Hn, -, #Hinv, -⟩
+  ihave %hb := srvRaftLogInv_bootLen_pos E.γr.raft $$ Hinv
+  rw [Hn.1] at hb
+  iunfold rnReadySnap at H
+  icases H with ⟨%ceL, %esL, %msL, %hs, ⟨%S0, %r0, HrS⟩, Hrest⟩
+  icases readySnap_entered γ.node.cl srvClusterN γ.id rd (rnDrvSt γ d p S0 r0)
+    [] (es.map EntryModel.toM) l hb $$ HrS with ⟨#Hentered, HrS⟩
+  iframe Hentered
+  iunfold rnReadySnap
+  iexists ceL, esL, msL, hs
+  iframe Hrest
+  iexists S0, r0
+  iexact HrS
+
 /-- (D22 J6a; 2026-10-30, the repair: until then `False`) **The driver with a snapshot `Ready` in
 hand**: the node API's `nodeDriver` busy with the loan, delivered the snapshot's log `A'`, its view
 after the log before (`rnCfgAt γ d`, replaced by `Advance`'s answer at the snapshot).

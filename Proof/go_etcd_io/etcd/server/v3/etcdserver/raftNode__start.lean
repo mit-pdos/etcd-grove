@@ -248,6 +248,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         iunfold rnBusySP at Hbusy
         icases Hbusy with ⟨Hpend, Hbcv, %Hbs⟩
         obtain ⟨HbA, HbPre, HbD, HbPos, Hb61, Hbwa, Hbc0⟩ := Hbs
+        icases rnReadySnap_entered E γ _ _ _ _ _ _ _ _ _ _ _ _ $$ Henv Hdata with ⟨Hdata, #Hentered⟩
         icases rnReadySnap_bootLen E γ _ _ _ _ _ _ _ $$ Henv Hdata with ⟨Hdata, %Hbb⟩
         iunfold rnReadySnap at Hdata
         icases Hdata with ⟨%ceL, %esL, %msL, %hs, ⟨%S1, %r1, HrSn⟩, %HwSteps, #Hdc, #Hce, #Hcea, %HA', #HC, #HsvV, #Hinstalled, #Hes, #Hesa, #Hesz,
@@ -256,7 +257,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         obtain ⟨-, HLA, Hfit, Hlast, Horder⟩ := HA'
         iunfold readySnap at HrSn
         icases HrSn with ⟨%Hl, Hsn, #HcL, #Hcert, ⟨%k, %old, %Hk, Hlog, Hend⟩, #Hgiven, #HcLbS,
-          ⟨#HsnLoc, #HrestoreSrc⟩, -, %Hrns⟩
+          ⟨#HsnLoc, #HrestoreSrc, -⟩, -, %Hrns⟩
         obtain ⟨-, Hptr, -, -, -, -, -, -, -, Hli⟩ := Hl
         -- the snapshot's log `A'`, `pre ++ A'` the snapshot's index long
         have hlenA : (γ.pre ++ A').length = uint.nat l.snap.Metadata'.Index' := by
@@ -646,7 +647,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · simp only [snapOpt]; iexact Hc1M
           simp only [Option.elim, hidx0] at Hb0
           subst Hb0
-          wp_auto_lc 1
+          wp_auto_lc 2
           -- `r.storage.SaveSnap(raftSnap)` (its metadata's pointers set: `ownSnapS`), `lg.Fatal` on an
           -- error
           ihave ⟨%pm1, %uf1, #HM1, #Hm1⟩ := srv_ownSnapS_metaC _ _ $$ Hc1
@@ -680,10 +681,11 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           iapply wp_ncfupd _ _ rfl
           iintro HncS
           imod Hsd $$ %l.snap.Metadata'.Index' Hss Hlc1 HncS with ⟨HncS, #Hsdi⟩
+          imod rnDurK_received γ.node γ.id γ.walK γ.wal.h _ $$ Hdur Hwv HncS Hlc2 Hentered with ⟨HncS, Hwv, %Hvpos⟩
           imodintro
           iframe HncS
           ihave HAU := rnDurK_saveSnap_law_holds γ.node γ.id γ.walK γ.wal.h _ l.snap.Metadata' true HwSnap
-            (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) $$ Hdur Hwv HsvW Hsdi Hss Hbc
+            (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) Hvpos $$ Hdur Hwv HsvW Hsdi Hss Hbc
           ihave HAU := rnDurK_au_hist γ.node γ.id γ.walK γ.wal.h _ _ $$ Hdur HAU
           -- (wal-link L3, F2) the received snapshot's metadata canonical: its conf state the voters'
           -- (`srv_snapshotValid_F2`: not the zero one, its record below layer 1's bound)
@@ -729,7 +731,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               γ.node.cl.bootLen ≤ uint.nat (phsNext p hs.toM).Commit' := by
             rw [← Hp']; exact Hcm
           ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
-              HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl HsaveCommit.1
+              HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl HsaveCommit.1 HsaveCommit.2
               $$ Hdur Hwv HcLS Hdc Hsp Hrec [] Hbc
           · -- (#92 D22) the received snapshot's record synced by its `SaveSnap` (wal.go:1588)
             iintro %m0 %_
@@ -1618,7 +1620,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             γ.node.cl.bootLen ≤ uint.nat (phsNext p hs.toM).Commit' := by
           rw [← Hp']; exact Hcm
         ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
-            HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl HsaveCommit.1
+            HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl HsaveCommit.1 HsaveCommit.2
             $$ Hdur Hwv HcLv' Hdc Hsp Hrec [] Hbc
         · -- (#92 D22) no received snapshot pending
           iintro %m0 %hm0

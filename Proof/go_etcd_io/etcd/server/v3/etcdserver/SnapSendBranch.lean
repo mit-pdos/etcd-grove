@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyKVCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapCert
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArm
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplayJob
 
 @[expose] public section
 
@@ -481,6 +482,45 @@ theorem srvFrozenTerm_bound (γs : MemStorNames) (ai at' : w64) :
   · cases h
   · have := uint_nat_eq ai; simp only [List.length_singleton] at h; omega
 
+/-- (I-R; W02 `hBF`) **The destination's entered certificate, from the sender's peer evidence**: on the server's
+cluster (fixed membership, `srv_confFixed`), raft's founder law (`nodePeerEvidence_fixed`) turns what a `MsgSnap`'s
+sender certifies of its destination into the receiver's `nodeSnapStepped` (`srvMerged_bundle`'s input). -/
+theorem srv_snapStepped_of_peer (γ : ServerRaftNames) (k : w64) (b : Bool) :
+    letI := srvStor (GF := GF) γ.raft;
+    ⊢ srvRaftLogInv γ -∗ □ (⌜0 < γ.raft.cl.bootLen ∧ b = true⌝ -∗ nodePeerEvidence γ.raft.cl k) ={⊤}=∗
+      nodeSnapStepped γ.raft.cl k b := by
+  letI := srvStor (GF := GF) γ.raft
+  iintro #Hinv #Hp
+  by_cases hc : 0 < γ.raft.cl.bootLen ∧ b = true
+  · ihave #He := Hp $$ %hc
+    ihave #Hfix := srv_confFixed γ ⊤ (fun _ _ => CoPset.mem_full) (fun _ _ => CoPset.mem_full) $$ Hinv
+    iunfold srvRaftLogInv at Hinv
+    icases Hinv with ⟨-, #Hcl, -⟩
+    iunfold srvClusterOk at Hcl
+    icases Hcl with ⟨#Hcl, -, #Hca, -⟩
+    imod nodePeerEvidence_fixed γ.raft.cl srvClusterN _ k $$ Hcl Hca Hfix He with #Hent
+    imodintro
+    iapply nodeSnapStepped_intro
+    iintro !> %_
+    iexact Hent
+  · imodintro
+    iapply nodeSnapStepped_intro
+    iintro !> %h
+    exact absurd h hc
+
+/-- (I-R; W02 `hBF`) **A sent `MsgSnap`'s destination entered** (`srvMerged_bundle`'s input): the sender's evidence
+(`sentMsg_peer`) through `srv_snapStepped_of_peer`. -/
+theorem srv_snapStepped_of_sent (γ : ServerRaftNames) (sid : w64) (st : MsgSt) (hty : st.msg.Type' = MsgSnap) :
+    letI := srvStor (GF := GF) γ.raft;
+    ⊢ srvRaftLogInv γ -∗ sentMsg γ.raft.cl srvClusterN sid st ={⊤}=∗ nodeSnapStepped γ.raft.cl st.msg.To' true := by
+  letI := srvStor (GF := GF) γ.raft
+  iintro #Hinv #Hs
+  ihave #Hp := sentMsg_peer γ.raft.cl srvClusterN sid st $$ Hs
+  iapply srv_snapStepped_of_peer γ st.msg.To' true $$ Hinv
+  iintro !> %hc
+  iapply Hp
+  ipureintro; exact ⟨hc.1, hty⟩
+
 /-- **The merged message as the network's snapshot bundle** (`netSnapBundle`, `sendMergedSnap`'s
 premise): read-only, of a `MsgSnap` the node `sid` sent (`srv_merged_sent`), with new credits (a
 `MsgSnap` is no `MsgProp`, `msgCredits_intro`), the reader's streams of the image `D`, and the
@@ -491,6 +531,7 @@ theorem srvMerged_bundle (γ : SrvRaft) (ml : Loc) (rc : GoInterface) (st : MsgS
     letI := srvStor (GF := GF) γ
     msgOwn ml DFrac.discard (mergedSt st c ai at') ∗ msgSzC False ml (mergedSt st c ai at') ∗
       sentMsg γ.cl srvClusterN sid { st with snap := some (memSnapMade ai at' c []) } ∗
+      nodeSnapStepped γ.cl st.msg.To' true ∗
       (∃ T : Nat, ⧖ T ∗
         backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)) ∗
       □ (srvNet (GF := GF) γ).img ai D ⊢ |==> netSnapBundle (srvNet γ) ml rc := by
@@ -499,7 +540,7 @@ theorem srvMerged_bundle (γ : SrvRaft) (ml : Loc) (rc : GoInterface) (st : MsgS
   letI := srvStor (GF := GF) γ
   rw [show ({ st with snap := some (memSnapMade ai at' c []) } : MsgSt) = mergedSt st c ai at'
     from rfl]
-  iintro ⟨#Hm, #Hsw, #Hs, ⟨%T, #HT, Hrs⟩, #Himg⟩
+  iintro ⟨#Hm, #Hsw, #Hs, #Hpeer, ⟨%T, #HT, Hrs⟩, #Himg⟩
   ihave %Hsh := sentMsg_shape γ.cl srvClusterN sid _ $$ Hs
   imod msgCredits_intro γ.cl srvClusterN (mergedSt st c ai at')
     hP with HO
@@ -510,7 +551,9 @@ theorem srvMerged_bundle (γ : SrvRaft) (ml : Loc) (rc : GoInterface) (st : MsgS
   isplitr
   · iintro !>
     simp only [srvNet]
-    iexists sid; iexact Hs
+    iexists sid; iframe Hs
+    simp only [mergedSt, hty, decide_true]
+    iexact Hpeer
   isplitl [HO]
   · simp only [srvNet]; iexact HO
   ipureintro

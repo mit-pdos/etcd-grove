@@ -712,10 +712,13 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
             obtain ⟨r0, hQ, hr⟩ := Hst3.1
             exact authBucketsAt_congr _ Dm r0 hr hQ
           imod Hmi with ⟨Hka, #Himg'⟩
+          -- (W02 `hBF`) the destination entered: the sender's evidence on the server's fixed cluster
+          imod srv_snapStepped_of_sent γr.raft γn.id
+            { sm with snap := some (memSnapMade sv.Metadata'.Index' sv.Metadata'.Term' cm []) } Hty $$ Hrli Hsm' with #Hstp
           imod srvMerged_bundle γr.raft.raft m rc sm γn.id cm sv.Metadata'.Index'
               sv.Metadata'.Term' Dm Hty
-            $$ [Hml HszC Hsm' Hrs Himg'] with Hbun
-          · iframe Hml HszC Hsm' Hrs Himg'
+            $$ [Hml HszC Hsm' Hstp Hrs Himg'] with Hbun
+          · iframe Hml HszC Hsm' Hstp Hrs Himg'
           (try wp_auto)
           wp_apply (hSMS s mg m rc fv.lg fv.memberID stg tr γNt SN TSN lidt) $$ [Hgr Hlr Hbun]
             as ⟨Hgr, Hlr⟩

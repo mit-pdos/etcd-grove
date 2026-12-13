@@ -2769,7 +2769,7 @@ def readySnap (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (st : NodeD
       nodeAppliedLbU γ st.key (uint.nat l.snap.Metadata'.Index') ∗
       nodeCommitLbU γ st.key (uint.nat l.snap.Metadata'.Index') ∗
       -- (2026-11-01, J8a) the snapshot local to the node (raft's `snapLocal`, `snapLocalMsg`)
-      (snapLocal γ.raft id l.snap.Metadata'.Index' ∗ restoredSnapSource γ.raft id (snapId l.snap)) ∗
+      (snapLocal γ.raft id l.snap.Metadata'.Index' ∗ restoredSnapSource γ.raft id (snapId l.snap) ∗ snapStepped γ.raft id true) ∗
       -- (2026-11-01, J8b) past the bootstrap log: `restore` takes only an index above the commit
       -- index, which starts at the bootstrap log's length
       ⌜(γ.raft.reBoot.length : Int) < uint.Z l.snap.Metadata'.Index'⌝ ∗
@@ -6058,7 +6058,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
     -- (raft-entsize §2, 2026-11-09) the content form (the size fact is for the size law's proof)
     c.model = ⟨st.msg, st.ents, st.snap, st.ctx, []⟩ → c.csUfNil →
     (∀ b, γ.raft.maxData = some b → st.msg.Type' ≠ MsgSnap → msgSizeOk c) →
-    sentMsg (GF := GF) γ N src st ∗
+    sentMsg (GF := GF) γ N src st ∗ snapStepped γ.raft id (decide (st.msg.Type' = MsgSnap)) ∗
       msgPtsCC ml (DFrac.own 1) (DFrac.own 1) true c ∗
       msgCredits γ N st ∗ snapLocalMsg γ id st ∗
       -- (2026-11-12, trace-check implementation step 1: the design's F2) the message's token
@@ -6066,7 +6066,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
     |==> stepIn γ N id ml := by
   intro Hto Hc Hcs Hcsz
   subst Hto
-  iintro ⟨#Hsent, Hm, Htk, #Hloc, Htr⟩
+  iintro ⟨#Hsent, #Hstepped, Hm, Htk, #Hloc, Htr⟩
   icases msgPtsCC_nn $$ Hm with ⟨%Hnn, Hm⟩
   ihave %Hbnd : ⌜st.msg.Type' = MsgSnap →
       ∃ sv, st.snap = some sv ∧ uint.Z sv.Metadata'.Index' < 2 ^ 61⌝ $$ []
@@ -6185,6 +6185,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
     isplitr
     · iexact Hf3
     isplitr; · iexact Hreply
+    isplitr; · iexact Hstepped
     isplitr
     · imodintro
       iintro %Hty
