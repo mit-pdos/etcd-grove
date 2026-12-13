@@ -361,6 +361,8 @@ theorem Member.wp_proof
         (idPfxOf (W16 (uint.Z (memberIdOf pi)))))
       Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs .none lease.runCfg_none hklg (fun h => nomatch h)
       hpo rfl hns {} hlt) $$ Hmarsh Hcf Hsl Hspr with ⟨%ρ, %Hρ, Hmb⟩
+  ihave Hmb := etcdstart.memberBoot_raftEq _ _ _ _ _ _ _ _ $$ Hmb
+  icases Hmb with ⟨%hraftS, Hmb⟩
   have Hcg : kvCongr ρ.rd.kv c.view.kv := Hρ.2.2.2.2.2
   -- the initial cluster's map
   irename i => Hiv
@@ -536,6 +538,9 @@ theorem Member.wp_proof
   · iframe; iframe #
     isplitr
     · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
+    -- (#90 R2 (b)) the peer addresses route `/leases`: the boot's raft names (`memberBoot_raftEq`), `ClusterOk`'s
+    isplitr
+    · ipureintro; rw [hraftS]; exact hlrT
     -- the auth-off branch at the view's lessor `c.ls` and mode `c.γk.lm = .none` (`ClusterOk`'s)
     simp only [etcd_dist.ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
     iexact Hup

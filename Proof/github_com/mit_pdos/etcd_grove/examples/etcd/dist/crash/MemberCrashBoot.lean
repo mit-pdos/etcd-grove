@@ -319,7 +319,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
       have hServeC : ∀ γl : GName, True → server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m
           (memberIdD d i) .none (c.view false) := by
-        intro γl _ s ρ' E₀' γn' Hcg'
+        intro γl _ s ρ' E₀' γn' Hcg' _
         wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
         wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
             true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
@@ -752,7 +752,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · iexact Htok
             iexists ρ, E₀, γl
             isplitr
-            · ipureintro; exact ⟨Hkc.1, trivial, by rw [hraft]; exact Hγn0.1⟩
+            · ipureintro; exact ⟨Hkc.1, trivial, by rw [hraft]; exact Hγn0.1, fun h => nomatch h⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -1184,7 +1184,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · iexact Htok
             iexists ρ, E₀, γl
             isplitr
-            · ipureintro; exact ⟨Hkc.1, trivial, by rw [hraft]; exact Hγn0.1⟩
+            · ipureintro; exact ⟨Hkc.1, trivial, by rw [hraft]; exact Hγn0.1, fun h => nomatch h⟩
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,

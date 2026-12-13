@@ -79,7 +79,7 @@ def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdo
       ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
           ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
-            ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl ∧ γn.N = srvNet ρ.rd.raft.raft⌝ ∗
+            ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl ∧ γn.N = srvNet ρ.rd.raft.raft ∧ (K = false → ρ.rd.raft.raft.lr = true)⌝ ∗
             memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl)) -∗
         Φ (PairV #srv #err)) -∗
     WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }})
@@ -90,6 +90,7 @@ the started member at keep mode `K` and lessor name `γl` (`memberUpLK K … γl
 abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Loc) (m : Member) (idm : w64)
     (lm : lease.Mode) (Γ : DistView) : Prop :=
   ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), kvCongr ρ.rd.kv Γ.kv →
+    (K = false → ρ.rd.raft.raft.lr = true) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         zapLoggerOk lg ∗ etcdstart.memberUpLK K s ρ E₀ lg γn idm lm γl ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
@@ -191,7 +192,7 @@ theorem MainLogger.wp_runC
     (try wp_auto)
     iapply HΦ; itrivial
   subst Herr
-  obtain ⟨Hcg, HPl, HρN⟩ := Hγn
+  obtain ⟨Hcg, HPl, HρN, Hρlr⟩ := Hγn
   -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   (try wp_auto)
@@ -259,7 +260,7 @@ theorem MainLogger.wp_runC
   iintro ⟨-, -⟩
   (try wp_auto)
   -- `etcdstart.Serve(s, c.Client)`: the `Serve` step
-  wp_apply (hServe γl HPl srv ρ E₀ γn Hcg) $$ [Hup] as %serr -
+  wp_apply (hServe γl HPl srv ρ E₀ γn Hcg Hρlr) $$ [Hup] as %serr -
   · isplitr
     · iexact Hzlg
     isplitl [Hup]

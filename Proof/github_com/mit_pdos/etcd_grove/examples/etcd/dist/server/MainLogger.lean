@@ -209,7 +209,7 @@ theorem MainLogger.wp_proof
     -- (P4-11) the run through `MainLogger.wp_runC` at `K = false` and the view's lessor `c.ls idm`: the `Serve` step
     -- from `Serve_dist` (`memberUpLK_false`), the `NewServer` step from `NewServer_dist` (below)
     have hServe : ∀ γl, γl = c.ls idm → MainLogger.serveStepC (GF := GF) (hG := hG) false γl lg m idm lm c.view := by
-      rintro γl rfl s ρ' E₀' γn' Hcg'
+      rintro γl rfl s ρ' E₀' γn' Hcg' Hlr'
       wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
       wp_apply (wp_Serve_dist s m.client ρ' E₀' lg γn' idm c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup]
         as %serr -
@@ -217,6 +217,9 @@ theorem MainLogger.wp_proof
         · iexact Hz
         isplitr
         · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg', Or.inl rfl⟩
+        -- (#90 R2 (b)) the peer addresses route `/leases`: `serveStepC`'s premise at `K = false`
+        isplitr
+        · ipureintro; exact Hlr' rfl
         isplitl [Hup]
         · -- the auth-off branch, at the view's lessor `c.ls idm` and mode `c.γk.lm = lm` (`ClusterOk`'s)
           simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
@@ -462,7 +465,7 @@ theorem MainLogger.wp_proof
       · iexact Htok
       iexists ρ, _, c.ls idm
       isplitr
-      · ipureintro; exact ⟨Hcg, rfl, by rw [hraft]; exact HγnN⟩
+      · ipureintro; exact ⟨Hcg, rfl, by rw [hraft]; exact HγnN, fun _ => by rw [hraft]; first | exact hlrT | simpa using hlrT⟩
       iexact Hmb
     iexact HΦ
   · -- auth on (#50 F7 S2 step 4): the token provider, the member's

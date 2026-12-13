@@ -587,6 +587,19 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
   ipureintro
   exact ⟨Hρ.1, Hρ.2.1, Hρ.2.2.1, Hρ.2.2.2.1, Hρ.2.2.2.2.1, Hρ.2.2.2.2.2.1⟩
 
+/-- A member's raft names are its boot names' (`memberBoot`'s first fact), kept with the boot (#90 R2: the
+`Serve_dist` callers read `ρ.rd.raft.raft.lr` off it). -/
+theorem memberBoot_raftEq (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (m : lease.Mode) (lt : LeaseTimeNames) :
+    memberBoot γ ctxs ρ E₀ Φs id m lt ⊢
+      ⌜ρ.rd.raft.raft = γ⌝ ∗ memberBoot γ ctxs ρ E₀ Φs id m lt := by
+  unfold memberBoot
+  iintro ⟨%h, H⟩
+  isplitr
+  · ipureintro; rw [h.1]
+  iframe H
+  ipureintro; exact h
+
 /-- **A member's `memberBootOn` from the cluster's facts and its slice, auth on** (F7 S2, 2026-11-26;
 `memberBoot_of_slice`'s, over `memberBootOn_ofMC`): the facts at `on = true` (`kvInv`),
 and in the revocable mode no lease expiring (`lease.bootCfg`'s auth row). -/

@@ -50,7 +50,7 @@ its lessor name `γl`), and the network's payload `N` in place of `γn.N` (#90 R
 def MainLogger.nsStepB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
     (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (N : NetPayload GF)
-    (Γ : DistView) : IProp GF :=
+    (Γ : DistView) (K : Bool := true) : IProp GF :=
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
       (pu cu : GoSlice) (fgp : Loc) (Φ : val → IProp GF),
     (⌜cfg = memberCfg cv lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∧ fgp ≠ null ∧
@@ -65,7 +65,7 @@ def MainLogger.nsStepB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IP
       ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
           ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
-            ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl ∧ N = srvNet ρ.rd.raft.raft⌝ ∗ Bt srv ρ E₀ γl)) -∗
+            ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl ∧ N = srvNet ρ.rd.raft.raft ∧ (K = false → ρ.rd.raft.raft.lr = true)⌝ ∗ Bt srv ρ E₀ γl)) -∗
         Φ (PairV #srv #err)) -∗
     WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }})
 
@@ -76,7 +76,7 @@ theorem MainLogger.nsStepC_eq_B (K : Bool) (Pl : GName → Prop)
     (lm : lease.Mode) (Γ : DistView) :
     MainLogger.nsStepC K Pl cv lg pl γn idm lm Γ =
       MainLogger.nsStepB (fun srv ρ E₀ γl => memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl) Pl cv lg
-        pl γn.N Γ := rfl
+        pl γn.N Γ K := rfl
 
 /-- **The start law at a built row `Bt`** (I-F, I-R; `etcdserver/server.go:531` `EtcdServer.Start`): from `Bt` and the
 thread token, `s.Start()` gives the started member `memberUpLK K …` and what `memberBuiltLK_split` gives before `Start`
@@ -157,7 +157,7 @@ theorem MainLogger.wp_runB
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
         kvWlIs Γ.kv none ∗
-        MainLogger.nsStepB Bt Pl cv lg (d.members.map peerOf) γn.N Γ }}
+        MainLogger.nsStepB Bt Pl cv lg (d.members.map peerOf) γn.N Γ K }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
         (Val #lg))
     {{ RET #(); True }} := by
@@ -217,7 +217,7 @@ theorem MainLogger.wp_runB
     (try wp_auto)
     iapply HΦ; itrivial
   subst Herr
-  obtain ⟨Hcg, HPl, HρN⟩ := Hγn
+  obtain ⟨Hcg, HPl, HρN, Hρlr⟩ := Hγn
   -- `s.Start()`: the start law `hStart` (at the built row `Bt`), which also gives what `memberBuiltLK_split` gives
   -- before `Start` at the plain row: the ready channel's receiver share, the peer handler's server's resources
   (try wp_auto)
@@ -284,7 +284,7 @@ theorem MainLogger.wp_runB
   iintro ⟨-, -⟩
   (try wp_auto)
   -- `etcdstart.Serve(s, c.Client)`: the `Serve` step
-  wp_apply (hServe γl HPl srv ρ E₀ γn Hcg) $$ [Hup] as %serr -
+  wp_apply (hServe γl HPl srv ρ E₀ γn Hcg Hρlr) $$ [Hup] as %serr -
   · isplitr
     · iexact Hzlg
     isplitl [Hup]

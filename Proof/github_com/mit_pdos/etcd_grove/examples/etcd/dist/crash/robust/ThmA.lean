@@ -159,7 +159,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
       have hServeC : ∀ γl : GName, True → server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m
           (memberIdD d i) .none (c.view false) := by
-        intro γl _ s ρ' E₀' γn' Hcg'
+        intro γl _ s ρ' E₀' γn' Hcg' _
         wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
         wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
             true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -

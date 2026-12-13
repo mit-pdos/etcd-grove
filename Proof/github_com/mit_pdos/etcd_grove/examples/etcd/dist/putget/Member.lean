@@ -122,13 +122,14 @@ theorem Member.wp_proof
       · iexact Hlh
       iexact Hlslot
     iframe; iframe #
-  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ, %E₀, %γn, Hup, %Hcg⟩)
+  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ, %E₀, %γn, Hup, %HcgL⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
     wp_auto
     iapply HΦ; itrivial
   subst Herr
+  obtain ⟨Hcg, Hlr⟩ := HcgL
   wp_auto
   -- `Serve(s, client)` on a member machine, at the cluster's view (`Serve_dist`)
   -- (FIT (A) step 2) the cluster's workload pin (out of its facts) and the address at `none`
@@ -144,6 +145,9 @@ theorem Member.wp_proof
   · iframe; iframe #
     isplitr
     · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
+    -- (#90 R2 (b)) the peer addresses route `/leases`: the start's (`wp_StartServer1_slice`'s post)
+    isplitr
+    · ipureintro; exact Hlr
     -- the auth-off branch, at the view's lessor `c.ls id` and mode (`Hlm`)
     rw [Hlm]
     simp only [etcd_dist.ClusterNames.view, Bool.false_eq_true, ↓reduceIte]

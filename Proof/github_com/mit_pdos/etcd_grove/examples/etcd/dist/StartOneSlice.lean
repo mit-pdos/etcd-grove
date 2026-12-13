@@ -76,9 +76,9 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
     {{ (s : Loc) (err : GoInterface), RET (PairV #s #err);
         (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF),
-          memberUpL s ρ E₀ lg γn id .none γl ∗ ⌜kvCongr ρ.rd.kv c.γk⌝) }} := by
+          memberUpL s ρ E₀ lg γn id .none γl ∗ ⌜kvCongr ρ.rd.kv c.γk ∧ ρ.rd.raft.raft.lr = true⌝) }} := by
   iintro %Φ ⟨Hlslot, #Hpkg, #Hlgz, Htok, #Hprem, #Hcci, Hstart, #Hcf, Hsl, #Hgr, #Hpg, #Hnp⟩ HΦ
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, -, hklg, hpo, hns, -, hcau, hlt, -⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, -, hklg, hpo, hns, -, hcau, hlt, hlrT⟩ := Hcok
   iunfold premises at Hprem
   icases Hprem with #Hboot
   -- `proto.Marshal`'s bytes at the bootstrap log's conf changes (as `wp_StartServer1`)
@@ -137,6 +137,8 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
     simp [LogEntry.toEntries, hblen0]
   have Hdirok : netDirOk (dir1 peer id) :=
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) hpl
+  ihave Hmb := memberBoot_raftEq _ _ _ _ _ _ _ _ $$ Hmb
+  icases Hmb with ⟨%hraftS, Hmb⟩
   ihave Hfresh := memberStartRes_fresh name {} γn rfl $$ [Hstart]
   · iframe Hstart; iexact Hpao
   wp_apply (wp_StartServer N name peer client lg (LogEntry.toEntries boot 0) ctxs (dir1 peer id) id
@@ -154,7 +156,7 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
     · ipureintro; exact Herr
     iexists ρ, env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd), γn
     iframe Hup
-    ipureintro; exact Hρ.2.2.2.2.2
+    ipureintro; exact ⟨Hρ.2.2.2.2.2, by rw [hraftS]; exact hlrT⟩
 
 end proof
 
