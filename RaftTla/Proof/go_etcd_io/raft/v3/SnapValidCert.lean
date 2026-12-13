@@ -135,14 +135,14 @@ variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
 /-- **Both certificates of a snapshot made at a committed prefix**: the snapshot `k` at the id of the
 committed prefix `L` (its length and last term), its lists well formed (`SnapListsOk`) and denoting
-the mode's fold of `L` over decisions recorded (`decLb`), and its key -- its index and data -- in the
+the mode's fold of `L` over decisions recorded (`decLb`) from the end of bootstrap on, and its key -- its index and data -- in the
 registry of the snapshots made (`γ.reSnapReg = some g`), in a cluster that admits every data: its
 configuration's certificate (`raftSnapCert`) and its data's (`snapDataOk`). -/
 theorem raftSnapCertD_of_reg (γ : RaftNames) (E : CoPset) (L : List EntryM) (k : SnapTrip)
     (D : DynCfg) (M : DecMap) (g : GName) (K : List (w64 × List w8)) (key : w64 × List w8) :
     ↑(raftLogN γ) ⊆ E → γ.dyn = some D → γ.reSnapReg = some g → (∀ L d, γ.reSnapOkRaw L d) →
     L.length = uint.nat k.sid.index' → L.getLast?.map EntryM.Term' = some k.sid.term' →
-    SnapListsOk k → D.fold M L = some k.cfgM →
+    SnapListsOk k → (∃ c, D.fold M L = some c ∧ (γ.reBoot.length ≤ L.length → c = k.cfgM)) →
     key ∈ K → uint.nat key.1 = uint.nat k.sid.index' → key.2 = k.dat →
     ⊢ raftCommitInv (GF := GF) γ -∗ isCommitted γ L -∗ decLb γ M -∗ monoListLbOwn g K ={E}=∗
       raftSnapCertD γ k := by
@@ -165,8 +165,8 @@ theorem raftSnapCertD_of_reg (γ : RaftNames) (E : CoPset) (L : List EntryM) (k 
   have : (k.sid.index', k.dat) = key := by rw [← Hk1', ← Hk2]
   rw [this]; exact HkK
 
-/-- **A valid snapshot's certificates**, for a `SnapshotM` `sv` (what the API's `snapshotValid`
-unfolds to, with `c = cfgOf m` for the membership `m` its `ConfState` reports): `sv` at the committed
+/-- **A valid snapshot's certificates**, for a `SnapshotM` `sv` (the complete membership
+case, with `c = cfgOf m` for the membership `m` its `ConfState` reports): `sv` at the committed
 prefix `L` (its index and last term, below `2^61`), its `ConfState`'s lists permutations of `c`'s
 sets with its `AutoLeave`, `c` a configuration of the cluster (`CfgOk`, no id `0`, no staged learner
 an incoming voter) and the mode's fold of `L` over decisions recorded, the lists' total length
@@ -199,7 +199,7 @@ theorem raftSnapCertD_snapTrip (γ : RaftNames) (E : CoPset) (L : List EntryM) (
   obtain ⟨Hok, Hcfg⟩ := snapListsOk_of_cfg (snapId sv) sv.Metadata'.ConfState'.lists
     sv.Metadata'.ConfState'.AutoLeave' sv.Data' c hv ho hl hn hal hok h0 hni hsz hi
   exact raftSnapCertD_of_reg γ E L (snapTrip sv sv.Metadata'.ConfState'.lists) D M g K key HE HD
-    Hreg Hsok HlenN Hlast Hok (Hfold.trans (congrArg some Hcfg.symm)) HkK (Hk1.trans HlenN) Hk2
+    Hreg Hsok HlenN Hlast Hok ⟨c, Hfold, fun _ => Hcfg.symm⟩ HkK (Hk1.trans HlenN) Hk2
 
 end ghost
 

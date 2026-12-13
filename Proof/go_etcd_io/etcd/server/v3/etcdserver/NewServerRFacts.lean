@@ -881,13 +881,16 @@ records' certificate and the server's log, from which the exact answer did not f
 theorem restart_snapOnceR [MemStorReg GF] (wp_Snapshot : MemoryStorage.Snapshot.spec (GF := GF) (hG := hG))
     (E : RNEnv GF) (γ : RNNames GF) (r ms0 : Loc) (γs : MemStorNames) (σ : StorContents)
     (cs : ConfStateM) (γr : ServerRaftNames) (A : List EntryModel) (Hms0 : γ.ms = ms0) (hboot : γ.snap0 = σ.b)
-    (hb : σ.b ≤ A.length) (hcs : confStateIs cs (Membership.simple γr.raft.cfg))
-    (hsz : GMap.size γr.raft.cfg ≤ 2 ^ 20) :
+    (hb : σ.b ≤ A.length)
+    -- (I-N; member-start lead 15) the records' conf state the applied members' at `A` from the node's `k0` boot
+    -- members (inside the boot batch the recovered prefix, `bootConfRows_of_image`; past it the voters)
+    (hcs : confStateIs cs (Membership.simple (srvMemIds (W64 0) γr.raft.boot γ.k0 (γr.pre ++ A))))
+    (hsz : GMap.size (srvMemIds (W64 0) γr.raft.boot γ.k0 (γr.pre ++ A)) ≤ 2 ^ 20) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver -∗
       isRaftNode E γ r -∗ srvAttachedMem ms0 γs γ.node.cl γ.key E.γr.cursor γ.nl γ.snap0 -∗ memSnapNone γs (walSnapCS σ cs) -∗ monoNatAuthOwn E.γr.cursor 1 0 -∗
       ∃ ms : Loc, rnRaftStorageAddr r ↦□ ms ∗
         rnSnapOnceR (MemStorReg.memStorRegName (GF := GF)) γ.node.cl γ.key ms γs
-          (W64 (A.take σ.b).length) σ.base.term' γr A E.γr.cursor γ.nl γ.snap0 := by
+          (W64 (A.take σ.b).length) σ.base.term' γr γ.k0 A E.γr.cursor γ.nl γ.snap0 := by
   subst Hms0
   iintro #Hpkg #Hrn #Hinv Hnone Hcursor
   ihave #Hinv0 := Hinv
@@ -933,8 +936,8 @@ theorem restart_snapOnceR [MemStorReg GF] (wp_Snapshot : MemoryStorage.Snapshot.
     exact Nat.le_refl _
   · iapply (epCsOk_of_csOptA _ (walSnapCS σ cs).Metadata'.ConfState'
       (by simpa [walSnapCS] using csIdCount_simple_le cs _ hcs hsz)) $$ Hcs
-  · iapply epCsAt_voters
-    iunfold epCsVoters
+  · iunfold epCsAt; iright
+    iunfold epCsIs
     iexists (walSnapCS σ cs).Metadata'.ConfState'
     isplitl []
     · iapply csPts_of_csOptA pc (walSnapCS σ cs).Metadata'.ConfState' Hnn.2 $$ Hcs

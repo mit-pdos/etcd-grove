@@ -79,7 +79,11 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none) : Prop
         (A ++ unapplied ai ms).length = n ∧ γn.snap0 ≤ n ∧ γn.a0 = rp.A₀ ∧
         -- (auth-lease S4, 2026-11-16, L1 option 1) in the cluster's no-snapshot mode, the applied
         -- index within the write tokens taken (`snapshotIfNeededAndCompactRaftLog`'s)
-        (clusterNoSnap γr.raft.raft.cl → uint.nat ai ≤ w)⌝ ∗
+        (clusterNoSnap γr.raft.raft.cl → uint.nat ai ≤ w) ∧
+        -- (I-N; member-start lead 15) the boot log covered by the recovered boot members or the restart point's log
+        -- (`rnRestartOk_bootK0`): the applied members after the batch the voters (`srvMemIds_cfg_inv`), which the
+        -- snapshot of the applied prefix reports (open at step D: ledger "C2: `epCsAt` at the applied members")
+        γn.node.boot.length ≤ max γn.k0 γn.a0.length⌝ ∗
       isServerC C s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗ batchWaitOk ρ E ms ∗
       taEntriesAddr ap ↦□ es ∗ taRaftAdvancedCAddr ap ↦□ rac ∗
       -- (D19i part 1) closed once raft advanced past the batch: (2026-10-30, the repair) the
@@ -100,7 +104,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none) : Prop
       -- (D43 M3) `notifyc`: the receive deposits the view after the batch (`NotifyC.lean`)
       taNotifycAddr ap ↦□ nc ∗ isNotify γnc nc (dvView ρ.raft γn.k0 dv (ghostOf rp (A ++ unapplied ai ms))) ∗
       notifyRcv γnc ∗ es ↦*□ ents ∗ entriesAt ents ms ∗
-      epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗ epCsAt ρ.raft (ghostOf rp A) cs ∗
+      epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗ epCsAt ρ.raft γn.k0 (ghostOf rp A) cs ∗
       srvSnapState s ep mst γs ai (W64 0) ∗ applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
       srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv ρ.kv s ∗ srvApplyKVC C s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗
       appliedLogAt γr g x.log ∗ batchCommittedIdx γr ms ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗
@@ -139,7 +143,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none) : Prop
         -- (keepfix (c) step 1) the mirror after `SetRaftTerm` (none for an empty batch)
         ciRaftTerm γ'.ci (if ms.isEmpty then rtm else rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayCfg ep γr.raft rp.A₀.length (A ++ unapplied ai ms).length ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗ isServerC C s γ' ci TM' E' ρ γr ∗ srvApRes s γr k0 (ghostOf rp (A ++ unapplied ai ms)) ∗
         epAppliedIAddr ep ↦ ai' ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs' ∗
-        epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai ms)) cs' ∗
+        epCsAt ρ.raft γn.k0 (ghostOf rp (A ++ unapplied ai ms)) cs' ∗
         srvSnapState s ep mst γs ai' (W64 0) ∗ applyThread γ' st' ∗ acTok C (ciEff γ' st'.k) ∗ applyBackend γ' ci b' ∗ ciApplying ci a' t' ∗
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvAppliedOwn γr g' ∗ appliedAtLeast γr g' ∗
         srvWTTaken γp.cnt (w + (unapplied ai ms).length) ∗
@@ -309,7 +313,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none) : Prop
             ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr ∗ srvApRes s γr k0 A' ∗
             srvRLogLb γr.raft A' ∗
             epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
-            epConfState ep cs' ∗ epCsAt ρ.raft A' cs' ∗
+            epConfState ep cs' ∗ epCsAt ρ.raft γn.k0 A' cs' ∗
             srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) ∗ applyThread γ' st' ∗
             applyBackend γ' ci b' ∗ ciApplying ci a t ∗
             srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
@@ -431,7 +435,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none) : Prop
             ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr ∗ srvApRes s γr k0 A' ∗
             srvRLogLb γr.raft A' ∗
             epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
-            epConfState ep cs' ∗ epCsAt ρ.raft A' cs' ∗
+            epConfState ep cs' ∗ epCsAt ρ.raft γn.k0 A' cs' ∗
             srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) ∗ applyThread γ' st' ∗
             applyBackend γ' ci b' ∗ ciApplying ci a t ∗
             srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗

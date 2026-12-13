@@ -507,7 +507,9 @@ conf state (`srvSnapApplied`'s `csOptA`), certified (`rnApSnap`'s `snapshotCert`
 index (`srv_confAt_simple`); not `nil`, since the voters hold the local member `lid`. -/
 theorem epCsVoters_of_snap (γ : ServerRaftNames) (sv : SnapshotM) (cs : Loc) (lid : w64)
     (hpos : 0 < uint.Z sv.Metadata'.Index') (h61 : uint.Z sv.Metadata'.Index' < 2 ^ 61)
-    (hlid : lid ∈ γ.raft.cfg) :
+    (hlid : lid ∈ γ.raft.cfg)
+    -- (C2, member-start lead 17) past the boot log, where the snapshot reports its membership
+    (hb : (γ.raft.boot.length : Int) ≤ uint.Z sv.Metadata'.Index') :
     ⊢ srvRaftLogInv (GF := GF) γ -∗
       (letI := srvStor (GF := GF) γ.raft; snapshotCert γ.raft.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists)) -∗
       csOptA cs DFrac.discard sv.Metadata'.ConfState' ={⊤}=∗ epCsVoters γ cs := by
@@ -517,7 +519,7 @@ theorem epCsVoters_of_snap (γ : ServerRaftNames) (sv : SnapshotM) (cs : Loc) (l
   iunfold srvRaftLogInv at Hinv'
   icases Hinv' with ⟨-, #Hcl, -⟩
   iunfold srvClusterOk at Hcl
-  icases Hcl with ⟨#Hc, -⟩
+  icases Hcl with ⟨#Hc, -, -, -, -, -, -, -, %Hbl, -⟩
   ihave #Hv := snapshotCert_valid γ.raft.cl srvClusterN sv hpos h61 $$ [Hc Hk]
   · iframe Hc Hk
   iunfold snapshotValid at Hv
@@ -528,7 +530,8 @@ theorem epCsVoters_of_snap (γ : ServerRaftNames) (sv : SnapshotM) (cs : Loc) (l
   ihave %Heq := confAt_agree γ.raft.cl l.length m (Membership.simple γ.raft.cfg) $$ [Hm Hs]
   · iframe Hm Hs
   subst Heq
-  have hci : confStateIs sv.Metadata'.ConfState' (Membership.simple γ.raft.cfg) := Hf.2.2.2.1
+  have hci : confStateIs sv.Metadata'.ConfState' (Membership.simple γ.raft.cfg) :=
+    Hf.2.2.2.1.2 (by rw [Hbl, Hf.1]; have := uint_nat_eq sv.Metadata'.Index'; omega)
   imodintro
   iunfold epCsVoters
   iunfold csOptA at Hcs
@@ -557,7 +560,9 @@ simple one (`epCsVoters_of_snap`'s steps), of at most `2 ^ 20` voters (`srvMemOk
 the backend hooks' bound (`storage.csIdMax`). -/
 theorem snap_csIdCount (γ : ServerRaftNames) (sv : SnapshotM)
     (hpos : 0 < uint.Z sv.Metadata'.Index') (h61 : uint.Z sv.Metadata'.Index' < 2 ^ 61)
-    (hsz : GMap.size γ.raft.cfg ≤ 2 ^ 20) :
+    (hsz : GMap.size γ.raft.cfg ≤ 2 ^ 20)
+    -- (C2, member-start lead 17) past the boot log, where the snapshot reports its membership
+    (hb : (γ.raft.boot.length : Int) ≤ uint.Z sv.Metadata'.Index') :
     ⊢ srvRaftLogInv (GF := GF) γ -∗
       (letI := srvStor (GF := GF) γ.raft; snapshotCert γ.raft.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists)) ={⊤}=∗
       ⌜storage.csIdCount sv.Metadata'.ConfState' ≤ storage.csIdMax⌝ := by
@@ -567,7 +572,7 @@ theorem snap_csIdCount (γ : ServerRaftNames) (sv : SnapshotM)
   iunfold srvRaftLogInv at Hinv'
   icases Hinv' with ⟨-, #Hcl, -⟩
   iunfold srvClusterOk at Hcl
-  icases Hcl with ⟨#Hc, -⟩
+  icases Hcl with ⟨#Hc, -, -, -, -, -, -, -, %Hbl, -⟩
   ihave #Hv := snapshotCert_valid γ.raft.cl srvClusterN sv hpos h61 $$ [Hc Hk]
   · iframe Hc Hk
   iunfold snapshotValid at Hv
@@ -578,7 +583,8 @@ theorem snap_csIdCount (γ : ServerRaftNames) (sv : SnapshotM)
   ihave %Heq := confAt_agree γ.raft.cl l.length m (Membership.simple γ.raft.cfg) $$ [Hm Hs]
   · iframe Hm Hs
   subst Heq
-  have hci : confStateIs sv.Metadata'.ConfState' (Membership.simple γ.raft.cfg) := Hf.2.2.2.1
+  have hci : confStateIs sv.Metadata'.ConfState' (Membership.simple γ.raft.cfg) :=
+    Hf.2.2.2.1.2 (by rw [Hbl, Hf.1]; have := uint_nat_eq sv.Metadata'.Index'; omega)
   imodintro
   ipureintro
   exact csIdCount_simple_le _ _ hci hsz
@@ -598,7 +604,7 @@ theorem lastTermIs_of_snap (γ : ServerRaftNames) (sv : SnapshotM) (A' : List En
   iunfold srvRaftLogInv at Hinv'
   icases Hinv' with ⟨-, #Hcl, -⟩
   iunfold srvClusterOk at Hcl
-  icases Hcl with ⟨#Hc, -⟩
+  icases Hcl with ⟨#Hc, -, -, -, -, -, -, -, %Hbl, -⟩
   ihave #Hv := snapshotCert_valid γ.raft.cl srvClusterN sv hpos h61 $$ [Hc Hk]
   · iframe Hc Hk
   iunfold snapshotValid at Hv

@@ -124,25 +124,6 @@ private theorem bootNewPoolM_hvV [go_etcd_io.etcd.server.v3.storage.backend.Assu
   iframe
   iexact Hv
 
-/-- The data directory shorter than `2 ^ 60` bytes, read off the restart's directory claims (`srvSnapRO`'s; the plain
-restart read it off the stopped image's files). -/
-private theorem srvRestartDirs_len (dd : GoString) :
-    srvRestartDirs (GF := GF) dd ⊢ srvRestartDirs dd ∗ ⌜dd.length < 2 ^ 60⌝ := by
-  unfold srvRestartDirs bootFs.restartDir
-  rcases hc : backend.theFs GF with _ | c
-  · rw [backend.onFs_none hc, backend.onFs_none hc]
-    iintro ⟨H, -⟩
-    iexfalso
-    iexact H
-  · rw [backend.onFs_some hc, backend.onFs_some hc]
-    iintro ⟨⟨%R, %J, %dq, %hJ, %qc, %hl, H⟩, H2⟩
-    isplitl
-    · iframe H2
-      iexists R, J, dq, hJ, qc
-      iframe H
-      ipureintro; exact hl
-    · ipureintro; exact hl
-
 /-- Four credits are `£ 4` (the lend law's). -/
 private theorem lc4_of : ⊢ (£ 1 : IProp GF) -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 4 := by
   iintro H1 H2 H3 H4
@@ -518,7 +499,8 @@ theorem NewServer.wp_proofRCore
   ihave #HkvI : kvInv ρ.rd.raft ρ.rd.kv $$ []
   · iexact Hkvinv
   -- (P-NSR) the data directory's length, off the directories' claims (`srvSnapRO`'s)
-  icases srvRestartDirs_len _ $$ HrDirs with ⟨HrDirs, %Hddl⟩
+  ihave %Hddl : ⌜cfg.DataDir'.length < 2 ^ 60⌝ $$ [HrDirs]
+  · iexact HrDirs
   -- (P-NSR) what code makes of `bootstrap`'s extra post (`restartFactsLaw`): raft's state facts, the vacancy and the
   -- restart lend, code's path share back, the install's ticket, the snapshot directory, the stop's row `KL.RD`
   ihave Hpath : iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)
@@ -527,7 +509,7 @@ theorem NewServer.wp_proofRCore
   icases Hpath with ⟨%J, Hpath⟩
   ihave Hlc := lc4_of $$ Hlc1 Hlc2 Hlc3 Hlc4
   iunfold restartFactsLaw at Hfacts
-  imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb HrDirs Hpath Hlc with
+  imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb Hpath Hlc with
     ⟨%S, Hwsi, %Hlf, #HcatS, Hpr, Hpath, HTki, ⟨%γd, %Hsloc, #Hsdir⟩, HRD, HQs⟩
   obtain ⟨Hwvok, Hpw, Hplw, Hdag⟩ := Hlf
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, -⟩
@@ -1990,8 +1972,15 @@ theorem NewServer.wp_proofRCore
   -- `|A.take σ.b| = σ.b`, the base's term (`restart_snapOnceR`, `restart_lastTerm`)
   ihave %HlastT := restart_lastTerm γ A σ (by omega) (walReadFacts_F3 σ Hwrf) $$ [HA0 Hcert]
   · iframe HA0 Hcert
+  -- (I-N; member-start lead 15) the applied members at `A` are the voters (`k0` the boot log's length; step D
+  -- feeds `restart_snapOnceR` from `bootConfRows_of_image` instead)
+  imod srvMemIds_cfg_inv ⟨γ, [], W64 0⟩ γrn.k0 A ⊤ (by simp) (by rw [Hrnk0]; exact Nat.le_max_left _ _)
+    $$ [Hsrl0 HA0] with %HidsR
+  · iframe Hsrl0; first | iexact HA0 | (rw [← HρRaft]; iexact HA0)
+  simp only [List.nil_append] at HidsR
   ihave ⟨%msR, #HmsR, HsnapR⟩ := restart_snapOnceR h85 _ γrn (srvRAddr s) bv.storage' γs σ cs
-      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; exact Hcsv) (by rw [HρRaft]; exact Hcfg20)
+      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcsv)
+      (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcfg20)
       $$ Hpkg Hrn [] Hmsnone [Hcursor]
   · rw [Hrn1]; iExactEq Hminv; rfl
   · iExactEq Hcursor; rfl

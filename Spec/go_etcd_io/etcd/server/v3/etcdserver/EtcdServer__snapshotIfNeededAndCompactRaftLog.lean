@@ -43,7 +43,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
     (ep : Loc) (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (γp : WTNames) (w : Nat)
     (TM : MetaCI → IProp GF) (ρ : ReqNames)
-    (sa : auth.AuthState) (q : Qp) (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64),
+    (sa : auth.AuthState) (q : Qp) (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64) (k0 : Nat),
   loopOk γ st ai →
   -- (2026-10-30, the repair: snapshots allowed) what `snapshot` takes (its spec, lean's
   -- `specFull`): the consistent index past `ai`, `Release` not failing
@@ -68,9 +68,10 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvSnapStor ms γs γr nk ai at' ∗
       isServerApplyAll s γr ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ srvSnapState s ep ms γs ai (W64 0) ∗
       srvSnapFrozen γs (uint.nat ai) ∗
-      -- (2026-10-31) `ep.confState` the voters' (or nothing applied: no snapshot is due at `0`), the
+      -- (2026-10-31) `ep.confState` the applied members' at `ai` (or nothing applied: no snapshot is due at `0`; C2,
+      -- member-start lead 17: from the generation's `k0` recovered boot members, until then the voters'), the
       -- entry at `ai` frozen at `at'` (`snapshot`'s)
-      (⌜uint.Z ai = 0⌝ ∨ epCsCfg γr cs) ∗ srvFrozenTerm γs ai at' ∗
+      (⌜uint.Z ai = 0⌝ ∨ epCsCfg γr k0 ai cs) ∗ srvFrozenTerm γs ai at' ∗
       -- (D19i part 1; 2026-10-30, the repair: in place of the storage's floor) the node's (on the storage of key `nk`)
       -- applied index past the applied index (`raftAdvancedC`'s, `Compact`'s `J.B`)
       (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
