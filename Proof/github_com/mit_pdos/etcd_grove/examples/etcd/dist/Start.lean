@@ -1002,9 +1002,9 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         iintro ⟨⟨#Hm', #HN'⟩, #Ha'⟩
         iexists γ
         iapply (EtcdGrove.leasetiming.ltNodePreG_of (Gg := Gg) (ρ := ρ) (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
-          (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) c.view a _ ⟨hΓ, rotateL_plain Hd _, hV⟩)
+          (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) c.view a _ ⟨hΓ, members_plain Hd, hV⟩)
         isplitl []
-        · iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
+        · iexact Hm'
         isplitl []
         · iexact Ha'
         · iexact HN'
