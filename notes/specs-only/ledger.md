@@ -53238,3 +53238,27 @@ existing signature. No Go assumption or change to the stop or run contracts.
   checks the original openSeedHk, the general Hk producer and both request consumers with core
   axioms. This does not produce a raft-term certificate from metaRkOk. No changes to the trusted
   model, axiom contracts, final theorem, or snapshot observation type.
+
+### I-B, I-L. The fresh boot's storage keeps the installed batch-lock hooks (W02 `rows`, G1; 2026-12-13, D67 lead 14, before the edit)
+
+- **Ruling:** codex-1, #92 7678944429, option (a).
+- **Defect:** `boot_storageM.law` (`NewServerLentDefs`) fixes the constructor post `newPostKM … t` at the default
+  `Pr`/`Hk` (`True`). Its output `isBackendS … iprop(True) bk.be` is also at the defaults. The born store's realization
+  (`dataBorn.serverRows`) installs `Pr := srvPr γr k0 γA.ph.ls` and an existential `Hk`. `Pr` is in the batch mutex's
+  invariant (`batchFree … Pr`), so it cannot be weakened to `True`, and W02's `dataU.serverRows.law … true` is unprovable
+  at the realization.
+- **Change, step 1 (the chain):**
+  - `boot_storageM.law` and `BootStoreM.boot_storageM` are quantified over `Pr Hk`. In: `newPostKM … t Pr Hk`. Out:
+    `isBackendS … (Pr γB) (Hk γB)` and `isStopChansM … t (Pr γB)`. One law, generalized, with no second law.
+  - The MVCC open laws carry them: `backend.newPostKPM` gains `Pr Hk` (defaults `True`), and
+    `mvcc.api.etcdStorage_openM.law` is quantified over them.
+  - mvcc's sealed storage predicates (`mvccStorageFor`, `mvccBackend`), `backendRestM` and `backend.isStopChansE` hold
+    the backend at an existential `Pr`. The store writes only the key bucket, which `rbData` hides
+    (`rbData_put_other`), and it calls the backend through its `Pr`-generic bridge. So it does not need to know the
+    lock's view resource. The server keeps its own `isBackendS` at the installed `(Pr, Hk)`.
+  - `mvccBackend_isBackend.law` returns `□ ∃ Pr, isBackend … Pr`, and its one consumer (`lessor.Revoke`) passes that
+    `Pr` to `BatchTx`'s `Pr`-generic spec.
+- **Polarity:** each predicate claims less where it is produced and accepts more where it is consumed. Callers at the
+  defaults pass `True`. No trusted text is edited.
+- **Next:** the fresh core (`NewServerFreshCore`) at the installed hooks, through `bootOkKP`'s `Hnew` and
+  `bootFreshK_of_walk`; then W02's `rows`.
