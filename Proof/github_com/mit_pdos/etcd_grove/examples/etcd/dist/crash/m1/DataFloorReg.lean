@@ -21,6 +21,7 @@ Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorRetire
+public import Perennial.GooseLang.NotCrashed
 
 @[expose] public section
 
@@ -304,6 +305,114 @@ theorem floorReg_twoCrash (γr γs γ1 γ2 γ3 : GName) (x : w64) :
   · iframe Hg H23
   iapply floorReg_use ↑floorRetN (fun _ h => h) γr γs γ3 γ1 x
   iframe Hg Hm Hx
+
+/-! ### The registry's owner: the open store's invariant (WAL lead 48)
+
+The registry's authority stays in one place from the open that moves it to its floor `γf` until the crash that
+retires `γf`: the invariant `floorInvB`, beside the born store's (`dataStoreB`), in Perennial's form for state shared
+with later generations (`inv N (P ∨ crashed ∗ Q)`, `Perennial/GooseLang/NotCrashed.lean`). A thread of the open's
+generation reads it with the crash token (`inv_nc_acc`: the D1 scan, `floorInvB_scanK`); the crash takes it out
+(`floorInvB_take`), leaving the crash side with a half of the store's abstract state `dataAbsU γd`, which the crash
+law holds twice over (its own share and the store's representation's half), so only one crash law takes it. -/
+
+/-- (I-S) The namespace of the registry's invariant, disjoint from the retired floors' (`floorRetN`). -/
+def floorRegN : Namespace := nroot.@"floorReg"
+
+theorem floorRetN_floorRegN_disj : (↑floorRetN : CoPset) ## ↑floorRegN := by
+  unfold floorRetN floorRegN
+  exact ndot_ne_disjoint nroot (by decide)
+
+/-- (I-S) **The member's registry, held by the open store at its floor `γf`** (`γr` the member's registry, `γs` its
+snapshot directory's receipts, `γd` the store's abstract state): the registry's set `S`, fixed for the generation (only
+an open registers), with its table outside, and inside the invariant its authority, or, once the generation crashed
+and the crash law took it out, a half of the store's abstract state. Persistent. -/
+def floorInvB (γr γs γd γf : GName) : IProp GF :=
+  iprop(∃ S : GMap GName Unit,
+    inv floorRegN iprop(ghostMapAuth γr 1 S ∨ (crashed ∗ ∃ d : DA, dataAbsU γd (1 : Qp).half d)) ∗
+    ⌜S !! γf = some ()⌝ ∗ □ ∀ γo, ⌜S !! γo = some ()⌝ → floorMem γr γo ∗ floorConv γs γo γf)
+
+instance floorInvB_persistent (γr γs γd γf : GName) : Persistent (floorInvB (GF := GF) γr γs γd γf) := by
+  unfold floorInvB; infer_instance
+
+/-- (I-S) **At the open**: the registry, moved to the open's floor, goes into the store's invariant. -/
+theorem floorInvB_alloc (E : CoPset) (γr γs γd γf : GName) :
+    floorReg (GF := GF) γr γs γf ⊢ |={E}=> floorInvB γr γs γd γf := by
+  iintro Hg
+  iunfold floorReg at Hg
+  icases Hg with ⟨%S, Ha, %hc, #Hs⟩
+  imod inv_alloc floorRegN E
+    iprop(ghostMapAuth (GF := GF) γr 1 S ∨ (crashed ∗ ∃ d : DA, dataAbsU γd (1 : Qp).half d)) $$ [Ha] with #Hi
+  · inext; ileft; iexact Ha
+  imodintro
+  iunfold floorInvB
+  iexists S
+  iframe Hi Hs
+  ipureintro; exact hc
+
+/-- Two halves of the store's abstract state and any more of it cannot coexist. -/
+theorem dataAbsU_halves_excl (γd : GName) (q : Qp) (d0 d1 d : DA) :
+    dataAbsU (GF := GF) γd (1 : Qp).half d0 ∗ dataAbsU γd (1 : Qp).half d1 ∗ dataAbsU γd q d ⊢ False := by
+  iintro ⟨H0, H1, H2⟩
+  iunfold dataAbsU at H0 H1 H2
+  icombine H0 H1 gives %h01
+  obtain ⟨-, he⟩ := h01
+  subst he
+  ihave H01 := (ghostVar_split_half γd 1 d0).2 $$ [H0 H1]
+  · iframe H0 H1
+  icombine H01 H2 gives %h
+  exact absurd h.1 (by rw [Qp.le_iff, Qp.val_add, Qp.val_one]; have := q.2; grind)
+
+/-- (I-S) **At the crash**: the crash law, holding its share `q` of the store's abstract state and the store's
+representation's half (`dataRepB`'s), takes the registry out; the crash side keeps the representation's half. -/
+theorem floorInvB_take (E : CoPset) (hE : ↑floorRegN ⊆ E) (γr γs γd γf : GName) (q : Qp) (d0 d : DA) :
+    floorInvB (GF := GF) γr γs γd γf ∗ crashed ∗ dataAbsU γd (1 : Qp).half d0 ∗ dataAbsU γd q d ⊢
+      |={E}=> floorReg γr γs γf ∗ dataAbsU γd q d := by
+  iintro ⟨#Hinv, #Hcr, Hw, Hda⟩
+  iunfold floorInvB at Hinv
+  icases Hinv with ⟨%S, #Hi, %hc, #Hs⟩
+  imod inv_acc hE $$ Hi with ⟨Hb, Hclose⟩
+  icases Hb with (>Ha | Hb)
+  · imod Hclose $$ [Hw] with -
+    · inext; iright; iframe Hcr; iexists d0; iexact Hw
+    imodintro
+    iframe Hda
+    iunfold floorReg
+    iexists S
+    iframe Ha Hs
+    ipureintro; exact hc
+  · icases later_sep.1 $$ Hb with ⟨-, Hb⟩
+    icases Hb with ⟨%d1, >Hw1⟩
+    iexfalso
+    iapply dataAbsU_halves_excl γd q d0 d1 d
+    iframe Hw Hw1 Hda
+
+/-- (I-S; codex-1 #92 7678098866, the D1 conversion) **The scan's continuation at the open store**, with the crash
+token: a record's certificate at any floor of the member is one at the store's current floor `γc`, or saved. -/
+theorem floorInvB_scanK (E : CoPset) (hE : ↑floorRegN ⊆ E) (hE' : ↑floorRetN ⊆ E)
+    (γr γs γd γc γf : GName) (x : w64) :
+    floorInvB (GF := GF) γr γs γd γc ∗ □ memberQF γr γs γf x ⊢
+      |NC={E}=> (Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γc) (uint.nat x) ∨ snapSaved γs x) := by
+  iintro ⟨#Hinv, #Hq⟩
+  iunfold memberQF at Hq
+  icases Hq with (⟨#Hx, #Hm⟩ | #Hsv)
+  · iunfold floorInvB at Hinv
+    icases Hinv with ⟨%S, #Hi, %hc, #Hs⟩
+    iapply ncfupd_bind
+    isplitl []
+    · iapply inv_nc_acc hE $$ Hi
+    iintro ⟨>Ha, Hclose⟩
+    iunfold floorMem at Hm
+    ihave %ho := ghost_map_lookup $$ Ha Hm
+    iapply ncfupd_of_fupd
+    imod Hclose $$ [Ha] with -
+    · inext; iexact Ha
+    ihave ⟨-, #Hco⟩ := Hs $$ %γf %ho
+    iunfold floorConv at Hco
+    imod fupd_mask_mono hE' $$ (Hco $$ %x Hx) with #Hc
+    imodintro
+    ileft; iexact Hc
+  · iapply ncfupd_ret
+    iright; iexact Hsv
 
 end reg
 end Skel
