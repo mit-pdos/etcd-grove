@@ -53378,3 +53378,16 @@ existing signature. No Go assumption or change to the stop or run contracts.
     session's `Unlock` spending `authKitWin` (writer side). `authStoreKit` itself and its other users are unchanged.
   - **`ρ.rd.kv.lg = false`** is in `NewServer.specFreshK` (the core's statement had it since lead 18); the handover
     passes it from `memberClOk`'s `lm = .none` (`KVNames.lg_eq`).
+- **Amendment (2026-12-13, D67 lead 20, before the edit): the core's store contracts at the installed `Pr`.**
+  - **Auth, proved:** `authApplyOkM`/`authApplyOk` quantify over the backend's `Pr` (`isBackend … Pr`). The real
+    store's contract (`authApplyOkM_on`) never reads the backend (its writing clauses are the admin ones, vacuous by
+    `adminAdmitted`), so it holds at every `Pr`; `snap_isAuthStore` takes `Pr` (default `True`). No premise.
+  - **Lessor, alarm, cluster: three local premises of the fresh core** (not mechanical: their writes, the lessor's
+    `Lease` puts, `Activate`/`Deactivate`'s alarm puts, the cluster rows' puts, need `rbUpdS srvPr …`, which only the
+    apply context can give; codex-1's writer side, as `MustSaveMemberToBackend.specClose`'s `rbCloseS`). New defs
+    module `etcdserver/WriterStoresPr.lean`, each at the server's exact instance (batch lock
+    `batchLockInv γA (metaTMR cl γA.ph d.γB d.P)`, `Pr := srvPr γr k0 γA.ph.ls`), none at an arbitrary lock:
+    `srvLessorBackendPr.law` (the lessor's backend clause at the put right `True`, what `isApplyLessor_of_lessorInv`
+    takes, from `lessorApplyOk` at that backend), `srvAlarmStorePr.law` (`isAlarmStore` from `alarmApplyOk`),
+    `srvClusterPr.law` (`isCluster` from `clusterApplyOk`). Carried as one W02 field `BornOpsOpen.wrP`
+    (`srvWriterStoresPr.law`, their conjunction), threaded as `kitP` is. Open: codex-1's writer laws discharge them.
