@@ -375,6 +375,82 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-12 — W06, I-W/I-CU, certify writes at the actual snapshot floor (restart-data-codex1)
+
+- **Spec.** restart/Ops, BootRestartWalk, CatchUpC12 and RestartWalkAdapter.
+- **Defect.** The write laws demand an updated store certificate for the new read without access to
+  the snapshot evidence at its base. An abstract boot fix alone carries no data-side certificate.
+  Opening also needs the history mask to normalize the synchronized bound after a drop.
+- **Evidence.** C12 proves walReadOk_armA and walReadOk_armB from data and commit resources held
+  before Save. The walk already has W.sdAt, so both laws can receive the new read's certificate at
+  that known floor. WAL history and restart store have different top-level namespaces.
+- **Change.** Supply the certificates beside the boot fix at both writes, identify the floor using
+  W.sdAt and expose the history mask to toC. No new premise on the deployment or external walk.
+
+## 2026-12-12 — W06, I-B/I-CU/I-W, pass the provenance bound from D61 to C12 (restart-data-codex1)
+
+- **Spec.** restart/Ops, BootRestartWalk, CatchUpC12 and RestartWalkAdapter.
+- **Defect.** The walk demanded catch-up without the G3 bound. At provenance r = some ci the
+  data certificate permits a missing raft-term row, so C12 must rule out the branch raising the commit
+  in precisely that case. The old catch-up signature also quantified over unrelated members' clusters.
+- **Evidence.** DataBornOpen.provLb_of_boot supplies the durable WAL bound at the provenance.
+  WalOpenPins.walLbF_set converts that same bound at the generation's pin to the WAL keep's commit
+  lower bound. Its authority yields G3 at toC. Both members of that comparison precede catch-up.
+- **Change.** D61 returns the bound to toC, which compares it at the fresh read. Pass G3 and boot length
+  to C12, use a single spec, and specialize its call laws to the actual configuration and raft names.
+  Same public walk post, theorem A and trust boundary.
+
+## 2026-12-12 — W06, I-W/I-S, retain the recovery snapshot's shape for toC (restart-data-codex1)
+
+- **Spec.** Internal restart/Ops and BootRestartWalk, D61 to WAL opening.
+- **Defect.** A null snapshot satisfies snapOptCC none. A successful open alone cannot supply the
+  non-null snapshot and canonical metadata required by walRecRowsC.
+- **Evidence.** bootstrapBackendRestartAt.lean returns ownSnapCC with no data or unknown fields,
+  a conf state option, and both index and term at the recovery pair on each successful arm.
+- **Change.** Keep this pure shape in D61 and pass it to toC. W06's public post and theorem A stay fixed.
+
+## 2026-12-12 — W06, I-W/I-CU, keep the synchronized metadata across catch-up (restart-data-codex1)
+
+- **Spec.** Internal restart/Ops, BootRestartWalk, RestartWalkAdapter and CatchUpC12 (W06 / #92 7664627008).
+- **Defect.** The old split forgets the record's metadata pointer, so arbitrary changes to that pointer
+  preserve WOc. The CU index condition alone also holds after Save, before Sync. Neither fact suffices
+  for the read-only metadata and synchronized lower bound that restartOkL and walRecRows consume.
+- **Evidence.** C12 already retains the immutable pointer on the no-op and raise paths, and returns a
+  fresh pointer with the same ids after reopening. Save preserves the encoded metadata, Sync sets the
+  mark to the end, and reopen either leaves the history unchanged or appends a synchronized drop.
+- **Change.** Track the two ids and the synchronized made history from toC through C12 to rows. Bind
+  reopen to that same metadata. Both ghost calls have access to the cluster, one credit, notCrashed
+  (returned), and the cluster mask. Obtain the initial boot-length bound at toC. Remove unused
+  RestartText and standalone wValidSnaps / wClose fields. D61's implementation owns validation at
+  its opened backend and catch-up has its own close. No change to the wrapper post or theorem A.
+- **Decision.** Internal resource threading agreed with W27. No extra external assumption or trust.
+
+## 2026-12-12 — W06, I-W, storage record at an open WAL (restart-data-codex1)
+
+- **Spec.** `restart/BootRestartWalk.lean` private `walkR.callees.hStor`.
+- **Defect.** Asking for the two-branch `bootstrapStorage.spec` introduces every premise of the fresh WAL
+  constructor into restart, where `bootstrapWALFromSnapshot` has returned a non-null record.
+- **Evidence.** The existing proof uses only `bootstrapStorage.spec_restart` at `Hbwnn` (from the WAL
+  record points-to). With `wal != nil`, the Go function returns its two-field storage record.
+- **Change.** The field takes the non-null triple for the actual call. Link it over the Go body directly.
+  No change to the ordinary two-branch spec, W06's post or theorem A.
+- **Decision.** Internal weakening of a provider obligation for #92 7664627008. No trusted dependency changes.
+
+## 2026-12-12 — W06, I-F/I-B, probing the member directory after opening the backend (restart-data-codex1)
+
+- **Spec.** The private run representation in `m1/DataBorn.lean` and its crash projection in `m1/DataURunBCrash.lean`.
+- **Defect.** `dataR.memberWritable.spec` needs a probe at the running store. Its invariant keeps the entire name claim
+  and possible leftover file. The code cannot hold these across several Go steps and leave the invariant true.
+- **Evidence.** `bootstrapClusterWithWAL` calls `IsDirWriteable` at the member directory. The latter writes and then
+  removes `.touch`. Its existing spec takes a fraction and an `osNamesLend` for the complementary fraction.
+  `runB_crash` uses only a positive claim in `crashRest_region'` and the per-cut fact `probeSettled`. The leftover
+  file proves a redundant fact about the current map, unused in recovering the post-crash map.
+- **Change.** The running view remembers the member inode and name history during a probe. The body always retains
+  half the claim. Outside the probe it also holds the other half and leftover file. During the probe the code holds
+  them and each atomic probe action advances both views. The crash projection takes the fixed half alone.
+  `BornPh.run` remains the closed view. The operation restores the original handle on both outcomes.
+- **Decision.** Internal invariant change for #92 7664627008. Same D61 and W06 operation contracts and no trust change.
+
 ## 2026-12-11: the backend's commit chain (`batchTxBuffered.{unsafeCommit,commit,Commit,CommitAndStop}`, `backend.ForceCommit`, `batchTx.commit`; `hooksReqD`/`commitReqD`; mvcc's `bkReq`/`storageReqD`) -- the commit point cannot apply the law at `Pkh`/`Pr` (D11 (b) layer 2, fix S with `Pr`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/backend/{batchTxBuffered__unsafeCommit,batchTxBuffered__commit,batchTxBuffered__Commit,batchTxBuffered__CommitAndStop,backend__ForceCommit,batchTx__commit}.lean`; `InvBackend.lean`'s `hooksReqD`, `commitReqD`; mvcc's sealed `bkReq` (`InvStore.lean`) and `storageReqD`. No `SpecPlan/` counterpart.
@@ -47389,6 +47465,68 @@ least the old realizations. No change to the final statement, an axiom or truste
 - **Defect.** The walk's duplicate ownership of srvRestartDirs and snapDirPre contradicts the born store. After bootstrapBackend the member-directory probe must use the run handle. See 7663121251 and lead 17's ledger above.
 - **Change.** Take the three data operations at their recorded statements. Generalize the bootstrapClusterWithWAL probe and the cluster caller to a carried code resource. Use the run handle for the writable check, obtained from D61. Obtain the live snapshot directory invariant at Qd. Remove physical directories from the seam's precondition and restartFactsLaw. At bootOkRK for a crash with an open WAL, record the length bound, retaining the original physical row for a plain restart.
 - **Polarity.** The crash walk requires store operations and supplies no exclusive directory claims. The code precondition and result lose those duplicated claims. Existing plain bootstrap and graceful rows remain. No axiom or trusted text change.
+## 2026-12-12 — the born restart mode's snapshot-directory handle: `restartDMB`'s `Qd` and `Rm` bound to W06's `RestartHyps.dSnapDir` (Data/K1 lead 18) — before the edit
+
+- **Spec and defect.** codex-1's W06 walk (3ae6f9080ee, ledger 0c0fb8cf2bf) takes `RestartHyps.dSnapDir : DM.Qd γd γf i D ⊢
+  DM.Qd γd γf i D ∗ ∃ γs, ⌜γ.snapLoc id = some γs⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ)
+  (DM.Rm γd γf)`. At the born store, `restartDMB`'s `Qd` (`bornRunCode` ∗ the floor's bound) has no snapshot-directory
+  handle, and its `Rm` (`rmLiveB γf WLb`) is not the `run` arm's invariant's removal row (`rmRunB γf γrm WLb`, D64: the
+  release witness at the run's released-key map `γrm`, a per-run name in the run registry's pin). `DM.Rm γd γf` cannot
+  name a per-run `γrm`, so no `Qd` of the born store could give `dSnapDir` (two invariants on one directory are refuted by
+  its exclusive claim).
+- **Change (decided, untrusted; I-S, I-B).** (1) The released-key map's name is the generation's: `DataGB.γrm` (carried by
+  `γf`, `gnAtB`), its authority in ONE place, the representation `dataRepB` (`relRowB g.γrm d`: the map disjoint from
+  `d.snaps`, allocated empty at the open), not in the `run` arm (which held it under a per-run name: an arm-held
+  exclusive the next `run` entry could not reach); the `run` arm's pin carries `g.γrm` in its `γrm` slot. (2)
+  `restartDMB.Rm L γd γf k := ∃ g, ⌜gnAtB g γf⌝ ∗ rmRunB γf g.γrm (WLb L γf) k` (by `gnAtB_agree`, the run invariant's
+  row). (3) `restartDMB.Qd` gains `snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (Rm L γd γf)` (persistent; D61's
+  run transition produces it when it allocates the run's snapshot-directory invariant with its open handle). (4) A law
+  `restartDMB_snapDir` gives `dSnapDir` from `c.dd = cfg.DataDir'`, `img L = srvImageM γ` and `γ.snapLoc id = some c.γsd`
+  (the instantiation's facts; `restartDMB.Mem` already states the last for the member).
+- **Obligation it exposes.** A receive step adding an index `j` to `d.snaps` must show `j` unreleased (`relRowB`'s
+  disjointness; the `run` arm already required it, D64). Recorded for the receive wiring (robust-int).
+- **Scope.** `dataRepB`, the `run` arm and `restartDMB` are outside A's type (ClosureChk, leads 15-17); DataGB gains a field
+  (the record-field class if a tcb row moves). No axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's probe window: `TouchDirAll`'s probe lent from the `rest` arm (Data/K1 lead 19) — before the edit
+
+- **Spec and defect.** `dataR.touchDir.spec` (Ops.lean, ledger 4261ef42fb2) serves `TouchDirAll(dd)` and
+  `TouchDirAll(dd/member)` from `CodeDB` (code's view half at `rest none`). `TouchDirAll.spec`'s `.dir J` case takes code's
+  fraction of the level's claim with `tmpEnt (.touch)`, a lender of the other fraction per probe step (`osNamesLend J N r
+  (touchOk J) Ld`), a call permission on the root's key and a path. The `rest` arm (`restCB`) holds each spine level's
+  claim whole with its probe leftover (`lvlRow`), and the root's call permission whole (no snapshot directory,
+  `dataRootCBw`) or in `snapCallCB`: nothing can be lent, and nothing says what a crash in the middle of the probe leaves.
+- **Change (decided, untrusted; I-F, I-B).** The probe window is a value of the `rest` arm's one formula, synced with code
+  through the view, as `removeBackendDurably`'s window (`bornWin`): `BornPh.rest v p`, `p : Option (Bool × NamesH × Qp)`
+  (`none`, or `some (m, h, q)` while code probes the data (`m = false`) or member (`m = true`) directory: the level's claim
+  `h` now, the call-permission fraction `q` lent). (1) `lvlRow … (w : Bool := false)`: at `w` the level holds half its
+  claim and no probe leftover (code holds the other half and the leftover, `tmpEnt`); the pure facts (`probeSettled`,
+  the names) are about the current claim, kept by each `touchOk` step (`probeSettled_step`). (2) `dataRootCBw`/`dataRootW
+  … (q : Option Qp := none)`: before a snapshot directory, the root's call permission whole, or at `some q` a fraction
+  `qs` with `qs + q = 1` (code holds `q`). (3) `restCB`/`RestDBwP … (P := none)`: the selected level at `w = true` with
+  its claim at `P`'s `h`, the root row at `P`'s `q` when there is no snapshot directory. (4) The crash
+  (`restDBwP_crash`) takes any `P` and gives `P = none`: the level's claim enters the crash at its fraction (osClaims
+  takes any), and `.touch`'s kind is read from `probeSettled`, not from the leftover. Lend/focus/close lemmas as T1-T3 of
+  `DataBornRemove`, then `dataR.touchDir` at `CodeDB` for an existing directory.
+- **Open, recorded here: a missing member directory.** With `member` absent (`om = none`), `TouchDirAll(dd/member)` is
+  `.absent`: an error after the `mkdir` leaves `member` a non-durable directory, which no value of the `rest` arm
+  represents (`lvlRow`'s link is durable, `osSpineDur`). Proposal: a level's link is durable or pending (the parent's
+  `.only [child]` claim naming the new directory, its whole claim the lower level's), a crash keeping a pending link
+  or not (`valAfter`; the crash glue supplies a surviving directory's fresh claim); success's commit bound
+  (`osCommitLb n`, `h'.next ≤ n`) makes it durable. A value of the formula, no arm.
+- **Scope.** The born store's representation and the at-rest formula; outside A's type (checked by ClosureChk). No
+  axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's probe window, a missing member directory: coordinator's ruling (Data/K1 lead 20) — before the edit
+
+- **Decision (coordinator, on ledger bb3dc552a2a's "Open").** Adopted as proposed. A spine level's link to its child
+  is **durable or pending**. A pending link is named in the parent's claim (`.only [child]` naming the new directory),
+  with the child's whole claim held at the level below. A crash keeps the link or not, by what the crash preserves
+  (`valAfter` on the parent's claim); the crash glue supplies a fresh claim for a surviving directory, as for depth 1.
+  `TouchDirAll`'s commit bound on success (`osCommitLb n`, `h'.next ≤ n`) makes the link durable. This is a value of
+  the `rest` arm's formula (the level's link mode), not a new arm.
+- **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement.
 
 ## 2026-12-12 W27 at the X04 member, #92 7664627008 A (codex-1)
 

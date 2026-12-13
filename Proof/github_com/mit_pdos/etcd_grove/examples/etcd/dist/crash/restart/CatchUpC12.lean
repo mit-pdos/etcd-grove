@@ -4,11 +4,8 @@
 `bootstrap.go:782-846`), over C12's handle laws (`CatchUpLaws`, `Ops.lean`), the backend's read law (`mrReadTx.law`,
 named, D10) and the callees' specs.
 
-SKELETON (does not land): `walCatchUpCUG.spec` is `walCatchUpCU.spec` (restartwalk `a2ab98b257`: srvRaftLogInv, G1,
-G2 in the pre) with G3's pre fact (ledger `3e66f56af1`, deferred: D14 and kveq's DbCert merge) as one more
-conjunct, the named premise, and G10's `bootLen ≤ (walLastRead w).commit` (ledger `1fbc4855870`: the open read holds
-the first `Ready`'s `Save`; `walR.open`'s post, from raftcrash's `walKeepR_unsaved`), which gives arm B the backend's
-index past the boot batch when it is ahead of the WAL.
+The walk supplies G3 from the provenance at D61 and the initial boot bound from toC.
+The proof retains the ids at every arm, including the new metadata pointer returned by reopen.
 
 Defs tier: every callee spec and law is a hypothesis. -/
 module
@@ -60,32 +57,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
-
-/-- **C12's spec with G3's named premise** (ledger `3e66f56af1`): `walCatchUpCU.spec` with
-`⌜∀ n, r = some n → n ≤ (walLastRead w).commit⌝` in the pre. -/
-abbrev walCatchUpCUG.spec (R : ImgR GF)
-    (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
-    (BR : GName → GoInterface → backend.Data → IProp GF)
-    (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
-    (MR : GName → GoInterface → backend.Data → IProp GF) (CU : Robust.WalAbs → w64 → Prop) : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bw : Loc) (v : bootstrappedWAL) (γ : SrvRaft)
-    (γw γd γf : GName) (w : Robust.WalAbs) (S : RaftState) (be : GoInterface) (D : backend.Data) (r : Option Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      bw ↦ v ∗ WOc γw v w S ∗
-      (∃ id cid : w64, v.meta' ↦□ snapshotMetadata.mk id cid) ∗ □ wal.crashImageR γ.cl S (walLastRead w) ∗
-      □ walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) (walLastRead w) ∗
-      □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ ⌜(walLastRead w).b ≤ uint.nat (metaIdx D)⌝ ∗ BR γd be D ∗ MR γd be D ∗ RestartTmp.dbCert γ r D ∗
-      □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx D)) ∗ ⌜cfg.UnsafeNoFsync' = false⌝ ∗
-      ⌜∀ n, r = some n → n ≤ (walLastRead w).commit⌝ ∗
-      ⌜γ.cl.bootLen ≤ (walLastRead w).commit⌝ }}
-    (App (App (Val (bw @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
-      (Val #be))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ BR γd be D ∗
-      ∃ (v' : bootstrappedWAL) (w' : Robust.WalAbs), bw ↦ v' ∗ WOc γw v' w' S ∗
-        ⌜CU w' (metaIdx D) ∧ v'.lg' = v.lg' ∧ v'.haveWAL' = v.haveWAL'⌝ ∗
-        (⌜w' = w⌝ ∨ ∃ σ0 σ' : StorContents, ⌜CR σ0 σ' w w'⌝ ∗ Robust.bootFixOf γ.cl S σ' ∗
-          walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) σ0 ∗
-          walReadOk γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) σ') }}
 
 /-- The last read of a made WAL is its history's last. -/
 theorem walLastRead_made {md : Robust.WalMeta} {H : List StorContents} {m : Nat} {σ : StorContents}
@@ -366,10 +337,11 @@ theorem walSnapLit_ownInP (sp pi pt pc : Loc) (i t : w64) (cs : raftpb.ConfState
   subst h1 h2 h3
   rfl
 
-theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
+theorem walCatchUpCUG_holds (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (BR MR : GName → GoInterface → backend.Data → IProp GF)
-    (hL : ∀ (cl : Cluster) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), CatchUpLaws C WOc cl cfg)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
+    (hL : CatchUpLaws R W C WOc γ.cl cfg)
     (hRT : Robust.mrReadTx.law BR MR) (hBC : Robust.bcsBuild.law BR)
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hRCIRT : schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG))
@@ -384,9 +356,13 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hBool : zap.Bool.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    walCatchUpCUG.spec R WOc BR catchUpRelR MR (fun w i => catchUpCommitGe w (uint.nat i)) := by
-  intro cfg bw v γ γw γd γf w S be D r
-  wp_start as ⟨#Hlg, Hbw, HWO, ⟨%mid, %mcid, #Hmeta⟩, #Hci, #Hrok, #Hsrl, %hG1, HBR, HMR, #Hdb, #HSD, %hns, %hG3, %hBootLen⟩
+    walCatchUpCU.spec R W WOc BR catchUpRelR MR (fun w i => catchUpCommitGe w (uint.nat i)) cfg γ := by
+  intro bw v γw γd γf w S be D r mid mcid
+  wp_start as ⟨#Hlg, Hbw, HWO, #HsdAt, #Hmeta, %hmd, #Hci, #Hrok, #Hsrl, %hG1, HBR, HMR, #Hdb, #HSD, %hns, %hG3, %hBootLen⟩
+  have hemd : ∀ md H m, w = .made md H m → md = walMetaEnc mid mcid := by
+    intro md H m he
+    obtain ⟨H0, h0⟩ := hmd
+    exact (Robust.WalAbs.made.inj (he.symm.trans h0)).1
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -406,7 +382,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   iintro HBR
   (try wp_auto)
   -- the record's rows at the last read
-  ihave HWO := ((hL γ.cl cfg).split γw v w S).mp $$ HWO
+  ihave HWO := (hL.split γw v w S).mp $$ HWO
   icases HWO with ⟨%σ, HWw, Hrows, %Hσ⟩
   iunfold walRecRowsC at Hrows
   icases Hrows with ⟨Hsnap, #Hhs, #Hents⟩
@@ -422,7 +398,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     rw [decide_eq_true hle]
     (try wp_auto)
     ihave HWO : WOc γw v w S $$ [HWw Hsnap]
-    · iapply ((hL γ.cl cfg).split γw v w S).mpr
+    · iapply (hL.split γw v w S).mpr
       iexists σ
       iframe HWw
       iunfold walRecRowsC
@@ -436,7 +412,9 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     isplitr
     · ipureintro; rfl
     iexists v, w
-    iframe Hbw HWO
+    iframe Hbw HWO Hmeta
+    isplitr
+    · ipureintro; exact hmd
     isplitr
     · ipureintro; exact ⟨hcu, rfl, rfl⟩
     ileft; ipureintro; rfl
@@ -636,8 +614,9 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     (try wp_auto)
     -- the snapshot `(ci, ciTerm)` at the backend's conf state `c`: valid (`catchUp_snapValid`), so the read at it is
     -- tied by the boot law (`bootFixOf_armB`, raft's commit below `ci` by `cu.raftView` (a))
-    icases sep_keep_pure ((hL γ.cl cfg).made γw v.w' w S σ) $$ HWw with ⟨HWw, %hwm⟩
+    icases sep_keep_pure (hL.made γw v.w' w S σ) $$ HWw with ⟨HWw, %hwm⟩
     obtain ⟨md0, H, m, hwm⟩ := hwm
+    have emd := hemd md0 H m hwm
     ihave #Hclu : isCluster γ.cl srvClusterN $$ []
     · iunfold srvRaftLogInv at Hsrl
       icases Hsrl with ⟨-, Hco, -⟩
@@ -656,7 +635,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
       have h1 := hSH.1; have h2 := hbci; word
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
-    imod ((hL γ.cl cfg).raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt cc ⊤ CoPset.subseteq_top CoPset.subseteq_top
+    imod (hL.raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt cc ⊤ CoPset.subseteq_top CoPset.subseteq_top
         (by word) (by word) hle hSb (by word) hrtt0) $$ [HWw Hnc Hlc1 Hclu Hl Hcat] with ⟨Hnc, HWw, %hclv, -⟩
     · iframe HWw Hnc Hlc1 Hclu Hl Hcat
     imodintro
@@ -686,7 +665,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     · iframe
     ihave #Hwpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
     · iPkgInit
-    wp_apply ((hL γ.cl cfg).snap γw v.w' w S σ «$a0_ptr» cs_ptr ⟨c, metaIdx D, metaTermOf D⟩ hcl) $$ [HWw Hsp]
+    wp_apply (hL.snap γw v.w' w S σ «$a0_ptr» cs_ptr ⟨c, metaIdx D, metaTermOf D⟩ hcl) $$ [HWw Hsp]
       as %err ⟨%herr, Hsp, %w1, HWs, %hw1⟩
     · iframe HWw Hsp
     subst herr
@@ -695,12 +674,17 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
     iStructNamedPrefix Hbw "W"
     (try wp_auto)
-    wp_apply ((hL γ.cl cfg).saveSnap γw v.w' w1 S σ «$r0_ptr» _ ⟨c, metaIdx D, metaTermOf D⟩ hcl hstC)
+    wp_apply (hL.saveSnap γw γd γf v.w' w1 S σ «$r0_ptr» _ ⟨c, metaIdx D, metaTermOf D⟩ hcl hstC)
       $$ [HWs] as %err2 ⟨%herr2, -, %w2, HWw, %hw2⟩
-    · iframe HWs Hwin Hbf
+    · iframe HWs Hwin Hbf HsdAt
+      have hB := Robust.walReadOk_armB (GF := GF) γ.cl (fun i => R.SD hG.goose_localGS γd γf (uint.nat i)) σ
+        (uint.nat (metaIdx D)) (metaTermOf D) rtt ⟨c, metaIdx D, metaTermOf D⟩ (by word) hW.symm
+      rw [hW] at hB
+      iapply hB
+      iframe Hpair HSD
     subst herr2
     (try wp_auto)
-    wp_apply ((hL γ.cl cfg).sync γw v.w' w2 S _) $$ [HWw] as %err3 ⟨%herr3, %w3, HWw, %hw3⟩
+    wp_apply (hL.sync γw v.w' w2 S _) $$ [HWw] as %err3 ⟨%herr3, %w3, HWw, %hw3⟩
     · iframe HWw
     subst herr3
     (try wp_auto)
@@ -708,7 +692,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     have hw2' := hw2 md0 _ _ hw1'
     have hw3' := hw3 md0 _ _ hw2'
     subst hw3'
-    wp_apply ((hL γ.cl cfg).close γw v.w' md0 _ S _) $$ [HWw] as %err4 ⟨%herr4, HWc⟩
+    wp_apply (hL.close γw v.w' md0 _ S _) $$ [HWw] as %err4 ⟨%herr4, HWc⟩
     · iframe HWw
     subst herr4
     (try wp_auto)
@@ -772,9 +756,9 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
       some (SnapshotM.mk [] ⟨c, metaIdx D, metaTermOf D⟩), ⟨metaTermOf D, metaIdx D⟩, []⟩
     have hlastB : σB = walLastRead (Robust.WalAbs.made md0 (H ++ [σ] ++ [σB]) (H ++ [σ] ++ [σB]).length) :=
       (walLastRead_made (by simp)).symm
-    wp_apply ((hL γ.cl cfg).reopen γw _ S σB sn (DFrac.own 1)
+    wp_apply (hL.reopen γw _ S σB sn (DFrac.own 1)
         (some (⟨none, some (⟨some wc.toCSC, some (metaIdx D), some (metaTermOf D), []⟩ : SnapMetaC), []⟩ : SnapC))
-        v.meta' mid mcid hns hlastB rfl)
+        v.meta' mid mcid hns hlastB (by rw [emd]; exact ⟨_, rfl⟩) rfl)
       $$ [Hsa HWc] as %wl %hp %esl %sp' %mp' ⟨%Hsp', Hsa, #Hmp', %w4, HWw, #Hhs4, #Hents4, %hw4⟩
     · iframe Hsa HWc Hlg Hmeta
       (try iPkgInit)
@@ -805,7 +789,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
       iframe
     ihave HWOc : WOc γw { v with w' := wl, st' := hp, ents' := esl, snapshot' := sp', meta' := mp' } w4 S
       $$ [HWw Hsa]
-    · iapply ((hL γ.cl cfg).split γw _ w4 S).mpr
+    · iapply (hL.split γw _ w4 S).mpr
       iexists σB
       iframe HWw
       isplitl [Hsa]
@@ -822,6 +806,13 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     · ipureintro; rfl
     iexists { v with w' := wl, st' := hp, ents' := esl, snapshot' := sp', meta' := mp' }, w4
     iframe Hbw HWOc
+    isplitr
+    · iexact Hmp'
+    isplitr
+    · ipureintro
+      unfold walMetaAt
+      rw [← emd]
+      rcases hw4' with h | h <;> exact ⟨_, h⟩
     isplitr
     · ipureintro; exact ⟨hcu, rfl, rfl⟩
     iright
@@ -851,7 +842,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   ihave #Hwpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
   · iPkgInit
   -- the open WAL is made (G4), and raft's view at `ci` (`cu.raftView`): its log committed through `ci`
-  icases sep_keep_pure ((hL γ.cl cfg).made γw v.w' w S σ) $$ HWw with ⟨HWw, %hwm⟩
+  icases sep_keep_pure (hL.made γw v.w' w S σ) $$ HWw with ⟨HWw, %hwm⟩
   obtain ⟨md, H, m, hwm⟩ := hwm
   ihave #Hclu : isCluster γ.cl srvClusterN $$ []
   · iunfold srvRaftLogInv at Hsrl
@@ -869,7 +860,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     have h1 := hSH.1; have h2 := hbci; word
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod ((hL γ.cl cfg).raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt c ⊤ CoPset.subseteq_top CoPset.subseteq_top
+  imod (hL.raftView γw v.w' w S σ l (uint.nat (metaIdx D)) e rtt c ⊤ CoPset.subseteq_top CoPset.subseteq_top
       (by word) (by word) hle hSb (by word) hrtt0) $$ [HWw Hnc Hlc1 Hclu Hl Hcat] with ⟨Hnc, HWw, -, Hlbw⟩
   · iframe HWw Hnc Hlc1 Hclu Hl Hcat
   imodintro
@@ -879,13 +870,20 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     rw [hW, ← Robust.plogTermAt_entsFrom S σ.base (metaIdx D) hSH.1 hbci, ← hSH.2.2.1, het]; exact hin
   ispecialize Hlbw $$ %hp
   icases Hlbw with ⟨%fp, %hfp, #Hlb⟩
+  have hlast : uint.nat (metaIdx D) ≤ σ.last := by
+    have := plogTermAt_some_le hbci hin
+    unfold StorContents.last StorContents.b; omega
   have hcomR : σ.commit < uint.nat (Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt).Commit' := by
     rw [hstC]; exact hcl
-  wp_apply ((hL γ.cl cfg).saveRaise γw v.w' w S σ «$r0_ptr» _ hcomR) $$ [HWw] as %err ⟨%herr, -, %w1, HWw, %hw1⟩
-  · iframe HWw Hwin Hbf
+  wp_apply (hL.saveRaise γw γd γf v.w' w S σ «$r0_ptr» _ hcomR) $$ [HWw] as %err ⟨%herr, -, %w1, HWw, %hw1⟩
+  · iframe HWw Hwin Hbf HsdAt
+    iapply (Robust.walReadOk_armA γ.cl _ S σ (uint.nat (metaIdx D)) (metaTermOf D) rtt fp (by word) hcl hlast hfp.1 hfp.2
+      hSH.1 hSH.2.2.1)
+    iframe Hlb
+    rw [Hσ]; iexact Hrok
   subst herr
   (try wp_auto)
-  wp_apply ((hL γ.cl cfg).sync γw v.w' w1 S _) $$ [HWw] as %err2 ⟨%herr2, %w2, HWw, %hw2⟩
+  wp_apply (hL.sync γw v.w' w1 S _) $$ [HWw] as %err2 ⟨%herr2, %w2, HWw, %hw2⟩
   · iframe HWw
   subst herr2
   (try wp_auto)
@@ -899,16 +897,13 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     simp only [StorContents.b, StorContents.commit] at h1 ⊢
     rw [hstC]
     exact ⟨h1, Nat.le_refl _⟩
-  have hlast : uint.nat (metaIdx D) ≤ σ.last := by
-    have := plogTermAt_some_le hbci hin
-    unfold StorContents.last StorContents.b; omega
   ihave Hbw : (bw ↦ ({ v with st' := «$r0_ptr» } : bootstrappedWAL) : IProp GF)
     $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
   · iapply typedPointsto_combine _ _ _ Hbwnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
   ihave HWOc : WOc γw { v with st' := «$r0_ptr» } w2 S $$ [HWw Hsnap]
-  · iapply ((hL γ.cl cfg).split γw _ w2 S).mpr
+  · iapply (hL.split γw _ w2 S).mpr
     iexists { σ with hs := Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt }
     iframe HWw
     isplitl [Hsnap]
@@ -925,6 +920,10 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
   · ipureintro; rfl
   iexists { v with st' := «$r0_ptr» }, w2
   iframe Hbw HWOc
+  isplitr
+  · iexact Hmeta
+  isplitr
+  · ipureintro; unfold walMetaAt; rw [← hemd md H m hwm]; exact ⟨_, hw2'⟩
   isplitr
   · ipureintro; exact ⟨hcu, rfl, rfl⟩
   iright
