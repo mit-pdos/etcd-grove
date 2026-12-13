@@ -18,8 +18,9 @@ cross-generation form `QF γf` at that generation's floor name `γf`.
   (`walHistCertsKQ_dang_sdk`: a record a torn `Save` revives); `scan_valid_le`, `pin_interval_B'`, `tornSnap_sdk_B'`:
   codex-1's pinned-prefix lemmas under B' (a valid scan snapshot is at or below `H0`'s last commit, so not in the suffix).
 
-Not yet produced: the store's record (a persistent conjunct beside `storeInvR`, ruling 3), `walPreKeepR` at the
-handoff, `storeR_crash`'s pre-handoff arms building the record (ruling 1). Defs tier. -/
+(WAL lead 25) `walPreCertsR`/`walDangR` quantify over the local part only (the global part is the ambient one), so
+records of different generations meet in one `walHistCertsKQ` (`walDangQF_local`, `walDangR_here`, `walPreRecR_gen`).
+The pre-handoff arms building the record are in `real/WalCrashW33R.lean` (`storeR_crashR`). Defs tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepImg
@@ -231,10 +232,11 @@ instance walPreCertsAt_persistent (cl : Cluster) (QF : GName → w64 → IProp G
     (H0 : List (WalOpG WalEnt)) : Persistent (walPreCertsAt cl QF Hc H0) := by
   unfold walPreCertsAt; infer_instance
 
-/-- (I-W) The same, at the generation that wrote `H0` (its `HeapGS`, existential: the record is generation-free). -/
+/-- (I-W) The same, at the generation that wrote `H0` (its local ghost state, existential: the record is
+generation-free; (WAL lead 25) the global part is the ambient one, which every generation shares). -/
 def walPreCertsR (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) (H0 : List (WalOpG WalEnt)) :
     IProp GF :=
-  iprop(∃ hG0 : HeapGS HasLC.hasLC GF, □ walPreCertsAt (hG := hG0) cl QF Hc H0)
+  iprop(∃ L0 : GooseLocalGS GF, □ walPreCertsAt (hG := ⟨hG.goose_globalGS, L0⟩) cl QF Hc H0)
 
 instance walPreCertsR_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist)
     (H0 : List (WalOpG WalEnt)) : Persistent (walPreCertsR cl QF Hc H0) := by
@@ -256,7 +258,20 @@ that knew it (existential, as `walPreCertsR`: generation-free). What the pre-han
 a base at its end (`walHistCertsKQ_atEnd`, at no location: catch-up's snapshot record has no saved file, its index is the
 backend's, `srvSnapSd`'s floor arm). -/
 def walDangR (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) : IProp GF :=
-  iprop(∃ hG0 : HeapGS HasLC.hasLC GF, □ walDangQF (hG := hG0) cl QF Hc)
+  iprop(∃ L0 : GooseLocalGS GF, □ walDangQF (hG := ⟨hG.goose_globalGS, L0⟩) cl QF Hc)
+
+/-- (I-W; WAL lead 25) `walDangQF` reads only the global ghost state: it moves between local parts. -/
+theorem walDangQF_local (L0 L1 : GooseLocalGS GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    walDangQF (hG := ⟨hG.goose_globalGS, L0⟩) cl QF Hc ⊢ walDangQF (hG := ⟨hG.goose_globalGS, L1⟩) cl QF Hc :=
+  .rfl
+
+/-- (I-W; WAL lead 25) `walDangR` at the ambient generation. -/
+theorem walDangR_here (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    walDangR cl QF Hc ⊢ walDangQF cl QF Hc := by
+  iunfold walDangR
+  iintro ⟨%L0, #Hq⟩
+  iapply walDangQF_local L0 hG.goose_localGS cl QF Hc
+  iexact Hq
 
 instance walDangR_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
     Persistent (walDangR (GF := GF) cl QF Hc) := by
@@ -269,7 +284,7 @@ theorem walDangR_of (cl : Cluster) (sl : Option GName) (γd γf : GName) (hsl : 
       walDangR cl QF Hc := by
   iintro #H
   iunfold walDangR
-  iexists hG
+  iexists hG.goose_localGS
   imodintro
   iapply walDangQF_of_valid cl sl γd γf hsl QF Hc
   iexact H
@@ -277,7 +292,7 @@ theorem walDangR_of (cl : Cluster) (sl : Option GName) (γd γf : GName) (hsl : 
 theorem walPreCertsR_nil (cl : Cluster) (QF : GName → w64 → IProp GF) (γf : GName) (Hc : WalHist) :
     ⊢ walPreCertsR (GF := GF) cl QF Hc [] := by
   iunfold walPreCertsR
-  iexists hG
+  iexists hG.goose_localGS
   imodintro
   iunfold walPreCertsAt
   iexists γf, none, (fun _ => iprop(False)), 0, 0
@@ -303,8 +318,8 @@ theorem walPreCertsR_nil (cl : Cluster) (QF : GName → w64 → IProp GF) (γf :
 theorem walPreCertsR_mono (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc Hc' : WalHist) (h : Hc <+: Hc')
     (H0 : List (WalOpG WalEnt)) : walPreCertsR (GF := GF) cl QF Hc H0 ⊢ walPreCertsR cl QF Hc' H0 := by
   iunfold walPreCertsR
-  iintro ⟨%hG0, #Hc⟩
-  iexists hG0
+  iintro ⟨%L0, #Hc⟩
+  iexists L0
   imodintro
   iunfold walPreCertsAt at Hc
   iunfold walPreCertsAt
@@ -536,6 +551,15 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- (I-W; WAL lead 25) The record reads only the global ghost state: it moves between generations. -/
+theorem walPreRecR_gen (L0 L1 : GooseLocalGS GF) (a : WalA GF) (cl : Cluster) (QF : GName → w64 → IProp GF)
+    (Hc : WalHist) :
+    walPreRecR (hG := ⟨G, L0⟩) a cl QF Hc ⊢ walPreRecR (hG := ⟨G, L1⟩) a cl QF Hc := .rfl
+
+/-- (I-W; WAL lead 25) The same for the dangling records. -/
+theorem walDangR_gen (L0 L1 : GooseLocalGS GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    walDangR (hG := ⟨G, L0⟩) cl QF Hc ⊢ walDangR (hG := ⟨G, L1⟩) cl QF Hc := .rfl
+
 /-- (I-W) **`WalU.walRestW` with the record**: the at-rest WAL with its cross-generation record at the same area, at the
 representation's own history; (WAL lead 16, ruling A of #92 7675313864) and that history's dangling snapshot records
 valid (`walDangR`; the post-handoff crash has it from raft's owner's certificates: `walHistCertsK_dangling`). -/
@@ -622,7 +646,7 @@ theorem walU_lentImg_restP (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     icases Hor with (%hor | #Ho)
     · rcases hor with hs | rfl
       · iunfold walPreCertsR
-        iexists hG
+        iexists hG.goose_localGS
         imodintro
         iunfold walPreCertsAt
         iexists γf, γn.snapLoc id, νk.sd, n, Hs.length
@@ -669,7 +693,9 @@ theorem walU_lentImg_restP (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     iframe Har
     isplitl [HF]
     rotate_left
-    · iframe Hrec Hdg
+    · isplitl
+      · iapply walPreRecR_gen (atCtx L) (atCtx L') $$ Hrec
+      · iapply walDangR_gen (atCtx L) (atCtx L') $$ Hdg
     simp only [walRestRepH]
     iexists 0, σ, id', cid
     iframe HF
@@ -711,12 +737,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 open WalKeepR WalEnc WalFs
-
-/-- (I-W) codex-1's pinned torn row (#92 7673269864): a torn record `o` is a record `q` of the pre-crash history
-`H0` past a prefix `A` that covers the scan's non-empty records, normalized at `A`'s last hard state. -/
-def tornRowPin (H : List (WalOpG WalEnt)) (H0 : List (WalOpG WalEnt)) (o : WalOp) : Prop :=
-  TornOp o ∧ ∃ A q B, H0 = A ++ q :: B ∧ walNzH H <+: walNzH A ∧
-    walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)
 
 /-- (WAL lead 18) The non-empty saved states of `X` have commits at most `c`. -/
 def SavesLe (c : Nat) (X : WalHist) : Prop :=

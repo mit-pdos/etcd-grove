@@ -7,19 +7,367 @@ the member's snapshot location `sloc`), the store's record `storeRecR` and the m
 `walPreKeepR` at the lent handle (`walPreKeepR_of`), and `walKeep_crashK_imgP` the next generation's at-rest WAL with
 its record.
 
-Not yet here: the pre-handoff arms building the record (`storeR_crash`'s, ruling 1), and with them
-`walKeep_crashR_imgR`, the whole crash at `RestW := walRestWR`. Defs tier. -/
+(WAL lead 25) The pre-handoff arms building the record (ruling 1): `walRecCut` (the next generation's `walPreH` of
+the kept cut certified, `walPreCertsR_owner`; the cut's dangling records, `walDangQF_extend`), `ownerCrashR` and
+`storeR_crashR` (`ownerCrash`/`storeR_crash` returning `walRestRepH` with the record), and `walKeep_crashR_imgR`, the
+whole crash at `RestW := walRestWR`. Not yet here: its consumer (the `RestW` switch at `memberParts`). Defs tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCrashW33
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalPreRec
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalTornCert
 
 @[expose] public section
 set_option linter.unusedSectionVars false
 noncomputable section
 namespace Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (WalAbs walAbsOfHist SDK walLentAt)
+open Perennial.EtcdGrove.Robust (WalAbs walAbsOfHist SDK walLentAt walOkFrom)
+
+section recR
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [Sf : ExtSemantics Fs.fsExt] [Of : Fs.FsSemOk] [Hf : HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- I-W. (WAL lead 25) **The dangling records of an extension**: a live snapshot record of `X` above its last commit is
+live in its prefix `Y` above `Y`'s (carried, `walDangQF`) or in the tail, certified (`walHistCerts` of a history the
+tail is a prefix of), its index converted to the member's form. -/
+theorem walDangQF_extend (cl : Cluster) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF) (γf : GName)
+    (Y X T : WalHist) (hpre : Y <+: X) (hT : X.drop Y.length <+: T)
+    (hc : uint.nat (walLastHS Y).Commit' ≤ uint.nat (walLastHS X).Commit') :
+    walDangQF cl QF Y ∗ walHistCerts cl sd T ∗ □ (∀ j, sd j -∗ QF γf j) ⊢ walDangQF cl QF X := by
+  iintro ⟨#Hq, #Hc, #Hconv⟩
+  iunfold walDangQF
+  imodintro
+  iintro %m %al %hm
+  obtain ⟨hmem, hlt⟩ := hm
+  have hmem' : WalOpG.snap m al ∈ walLive (Y ++ X.drop Y.length) := by
+    rw [List.prefix_iff_eq_append.1 hpre]; exact hmem
+  rcases walLive_snap_append_cases hmem' with h1 | h2
+  · iunfold walDangQF at Hq
+    iapply Hq $$ %m %al
+    ipureintro; exact ⟨h1, by omega⟩
+  · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 h2
+    have hiT : T[i]? = some (WalOpG.snap m al) := by
+      obtain ⟨u, hu⟩ := hT
+      rw [← hu, List.getElem?_append_left (List.getElem?_eq_some_iff.1 hi).1]; exact hi
+    iunfold walHistCerts at Hc
+    ihave #Hv := BigSepL.bigSepL_lookup (Φ := fun _ (o : WalOp) => walOpCert (GF := GF) cl sd o) hiT $$ Hc
+    iunfold walOpCert at Hv
+    icases Hv with ⟨#Hs, #Hd⟩
+    iframe Hs
+    iexists γf
+    imodintro
+    iapply Hconv $$ Hd
+
+theorem walPreRecR_toL (L2 : GooseLocalGS GF) (a : WalA GF) (cl : Cluster) (QF : GName → w64 → IProp GF)
+    (Hc : WalHist) : walPreRecR a cl QF Hc ⊢ walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) a cl QF Hc := .rfl
+
+theorem walDangR_toL (L2 : GooseLocalGS GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    walDangR cl QF Hc ⊢ walDangR (hG := ⟨hG.goose_globalGS, L2⟩) cl QF Hc := .rfl
+
+/-- I-W. (WI-2 (c) step 2, WAL lead 25) **The record of a pre-handoff crash's kept cut** (both arms: the files at rest,
+`H` the history at rest or with the drop record; the open WAL's owner, `H` its history): the next generation's
+pre-crash history `H0` of the directory (`walPreH_crash`: `H` itself, `[]`, or the old generation's) is certified at
+the kept cut `H.take j` (`walPreCertsR_owner`, `walPreCertsR_nil`, the old record moved up), and the cut's dangling
+records are (the old carry and the tail's certificates, `walDangQF_extend`); at the next generation's local part. -/
+theorem walRecCut (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (cl : Cluster)
+    (QF : GName → w64 → IProp GF) (sd : w64 → IProp GF) (sl : Option GName) (Hs0 H : WalHist)
+    (H0 : List (WalOpG WalEnt)) (j : Nat) (hpre : Hs0 <+: H) (hm : walCommitMono H) (hj : Hs0.length ≤ j) :
+    walDangR cl QF Hs0 ∗ walPreRecR a cl QF Hs0 ∗ storeCertsR cl sd Hs0 H ∗ walPreConvR sd sl QF ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walPreH (W := W') a.dir H0) ∗
+      (⌜walSrvHist H0 = H ∨ H0 = []⌝ ∨
+        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walPreH (W := a.W) a.dir H0)) ⊢
+      walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } cl QF (H.take j) ∗
+        walDangR (hG := ⟨hG.goose_globalGS, L2⟩) cl QF (H.take j) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  have hlen : Hs0.length ≤ H.length := hpre.length_le
+  have htk : (H.take j).take Hs0.length = Hs0 := by
+    rw [List.take_take, Nat.min_eq_left hj]; exact (List.prefix_iff_eq_take.1 hpre).symm
+  have hHs0 : Hs0 <+: H.take j := by
+    have h := List.take_prefix Hs0.length (H.take j); rwa [htk] at h
+  iintro ⟨#Hdg, #Hrec, #Hcs, #Hcv, #Hp0, #Hor⟩
+  isplitl
+  · iapply walPreRecR_toL L2
+    iunfold walPreRecR
+    imodintro
+    iintro %H1 #Hp1
+    ihave %he := WalFs.walPreH_agree (W := W') a.dir H0 H1 $$ Hp0 Hp1
+    subst he
+    icases Hor with (%hor | #Ho)
+    · rcases hor with hs | rfl
+      · subst hs
+        iapply walPreCertsR_owner cl QF sd sl Hs0 H0 j hpre hm hj
+        iframe Hdg Hcs Hcv
+      · iunfold walPreConvR at Hcv
+        icases Hcv with ⟨%γf, -, -, -⟩
+        iapply walPreCertsR_nil _ _ γf
+    · iunfold walPreRecR at Hrec
+      iapply walPreCertsR_mono cl QF Hs0 (H.take j) hHs0 H0
+      iapply Hrec $$ %H0 Ho
+  · iunfold walPreConvR at Hcv
+    icases Hcv with ⟨%γf, #Hconv, -, -⟩
+    iunfold storeCertsR at Hcs
+    icases Hcs with ⟨%σ0, -, -, #Htl⟩
+    ihave #Hq := walDangR_here cl QF Hs0 $$ Hdg
+    iapply walDangR_toL L2
+    iunfold walDangR
+    iexists hG.goose_localGS
+    imodintro
+    iapply walDangQF_extend cl sd QF γf Hs0 (H.take j) (H.drop Hs0.length) hHs0 ?_ ?_
+    · obtain ⟨u, hu⟩ := List.take_prefix j H
+      have hl2 : Hs0.length ≤ (H.take j).length := by simp only [List.length_take]; omega
+      have : H.drop Hs0.length = (H.take j).drop Hs0.length ++ u := by
+        conv => lhs; rw [← hu]
+        exact List.drop_append_of_le_length hl2
+      rw [this]; exact List.prefix_append _ _
+    · have h1 := walCommitMono_take_le (walCommitMono_take hm j) (j := Hs0.length)
+        (by simp only [List.length_take]; omega)
+      rwa [htk] at h1
+    · iframe Hq Htl Hconv
+
+/-- I-W. (WAL lead 25) `walRestRep_ofPrefix` with the history named (`walRestRepH` at the kept cut `H.take j`). -/
+theorem walRestRepH_ofPrefix (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64) (H : WalHist)
+    (m j : Nat) (hnz : Robust.walNz (H.take m) ≠ []) (hok : walOkFrom m H) (hj : m ≤ j ∧ j ≤ H.length) :
+    (∀ σ' : StorContents, ⌜walRead (H.take j) = some σ' ∧ walCommitLe (H.take j) ∧ walCommitMono (H.take j) ∧
+        walIdxLe (2 ^ 61 - 1) (H.take j) ∧ SnapPos (H.take j)⌝ -∗
+      walFilesK { a with W := W' } id cid 0 σ' (H.take j) false) ⊢
+      ∃ w' σ', ⌜Robust.walAbsCrash (walAbsOfHist (walMetaEnc id cid) H m) w' ∧ walRead (H.take j) = some σ' ∧
+          w'.contents? = some σ'⌝ ∗
+        walRestRepH { a with W := W' } (H.take j) w' := by
+  iintro Hf
+  obtain ⟨hr', hcl', hmo', hix', hsp'⟩ := hok j hj.1 hj.2
+  obtain ⟨σ', hσ'⟩ := Option.isSome_iff_exists.1 hr'
+  ihave HK := Hf $$ %σ' []
+  · ipureintro; exact ⟨hσ', hcl', hmo', hix', hsp'⟩
+  have hmono' := Robust.walNz_take_mono H hj.1
+  have hpos : 0 < (Robust.walReadsOf (H.take j)).length := by
+    rw [Robust.walReadsOf_length]
+    have := List.length_pos_iff.2 hnz
+    omega
+  obtain ⟨c, H', hcH⟩ : ∃ c H', Robust.walReadsOf (H.take j) = c :: H' := by
+    cases hq : Robust.walReadsOf (H.take j) with
+    | nil => rw [hq] at hpos; simp at hpos
+    | cons c H' => exact ⟨c, H', rfl⟩
+  iexists (.made (walMetaEnc id cid) (c :: H') (Robust.walNz (H.take j)).length), σ'
+  isplitr
+  · ipureintro
+    refine ⟨⟨(Robust.walNz (H.take j)).length, hmono', ?_, ?_⟩, hσ', ?_⟩
+    · rw [Robust.walReadsOf_length]
+      exact (Robust.walNz_prefix (List.take_prefix j _)).length_le
+    · rw [← hcH, Robust.walReadsOf_take]
+    · simp only [Robust.WalAbs.contents?]
+      rw [← hcH]
+      exact Robust.walReadsOf_getLast? (by
+        have h0 := List.length_pos_iff.2 hnz
+        exact List.ne_nil_of_length_pos (Nat.lt_of_lt_of_le h0 hmono')) hσ'
+  simp only [walRestRepH]
+  iexists 0, σ', id, cid
+  iframe HK
+  ipureintro
+  refine ⟨?_, ?_, ?_⟩ <;> first | trivial | rfl | exact hcH.symm
+
+/-- I-W, I-CU. (WAL lead 25) `walRestRep_ofPrefixT` with the history named. -/
+theorem walRestRepH_ofPrefixT (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (id cid : w64)
+    (cl : Cluster) (S0 : RaftState) (H : WalHist) (m j : Nat) (hnz : Robust.walNz (H.take m) ≠ [])
+    (hok : walOkFrom m H) (hj : m ≤ j ∧ j ≤ H.length) :
+    Perennial.EtcdGrove.etcd_dist.Robust.keepTie (GF := GF) cl S0 H m ∗
+      (∀ σ' : StorContents, ⌜walRead (H.take j) = some σ' ∧ walCommitLe (H.take j) ∧ walCommitMono (H.take j) ∧
+        walIdxLe (2 ^ 61 - 1) (H.take j) ∧ SnapPos (H.take j)⌝ -∗
+      walFilesK { a with W := W' } id cid 0 σ' (H.take j) false) ⊢
+      ∃ w' σ', ⌜Robust.walAbsCrash (walAbsOfHist (walMetaEnc id cid) H m) w' ∧ w'.contents? = some σ'⌝ ∗
+        walRestRepH { a with W := W' } (H.take j) w' ∗
+        (wal.crashImageR (GF := GF) cl S0 σ' ∨ Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf cl S0 σ') := by
+  iintro ⟨#Ht, Hf⟩
+  icases walRestRepH_ofPrefix L2 a W' id cid H m j hnz hok hj $$ Hf with ⟨%w', %σ', %hw, Hr⟩
+  iunfold Perennial.EtcdGrove.etcd_dist.Robust.keepTie at Ht
+  icases Ht $$ %j %hj with ⟨%σ0, %hσ0, #Hd⟩
+  have he : σ0 = σ' := Option.some.inj (hσ0.symm.trans hw.2.1)
+  subst he
+  iexists w', σ0
+  iframe Hr Hd
+  ipureintro; exact ⟨hw.1, hw.2.2⟩
+
+/-- I-W, I-R. (WI-2 (c) step 2, WAL lead 25) **`ownerCrash` with the record**: the owner's crash before the handoff
+gives the next generation's at-rest representation at the kept cut `H.take j` (`walRestRepH`) with its record
+(`walPreRecR`, `walDangR`: `walRecCut` from the next generation's `walPreH`, `walHistH_preCrash`). -/
+theorem ownerCrashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS GF]
+    (L2 : GooseLocalGS GF) (h : WalH GF) (W' : WalFs.WalGS GF)
+    (γs γw : GName) (cl : Cluster) (sd : w64 → IProp GF) (sl : Option GName) (QF : GName → w64 → IProp GF)
+    (nid id cid : w64) (S : RaftState)
+    (Hs0 H : WalHist) (m : Nat) (E : CoPset) (hE : ↑walHistKN ⊆ E) (hC : ↑srvClusterN ⊆ E)
+    (hmd : h.md = walMetaEnc id cid) (hok : walRestOkR Hs0 h.md H m (walAbsOfHist h.md H m)) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ walHistInvK h γs (walAbsPartK γw h.md) -∗ walHistShK γs (1 : Qp).half H -∗
+      Perennial.EtcdGrove.etcd_dist.Robust.keepTie cl S H m -∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗
+      WalFs.walCrashWal h.W W' -∗
+      walDangR cl QF Hs0 -∗ walPreRecR h.toWalA cl QF Hs0 -∗ storeCertsR cl sd Hs0 H -∗ walPreConvR sd sl QF -∗
+      isCluster cl srvClusterN -∗ nodeVacant cl nid -∗ raftState cl nid S ={E}=∗
+      walHistShK γs (1 : Qp).half H ∗ nodeVacant cl nid ∗
+      ∃ w' σ' S', ⌜Robust.walAbsCrash (walAbsOfHist h.md H m) w' ∧ w'.contents? = some σ'⌝ ∗
+        (∃ Hc : WalHist, walRestRepH { h.toWalA with W := W' } Hc w' ∗
+          walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) { h.toWalA with W := W' } cl QF Hc ∗
+          walDangR (hG := ⟨hG.goose_globalGS, L2⟩) cl QF Hc) ∗
+        raftState cl nid S' ∗ wal.crashImageR cl S' σ' := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  iintro #Hinv Hsh #Htie #Hsy Hcs #Hdg #Hrec #Hct #Hcv #Hcl Hv HS
+  have hmH : walCommitMono H := by
+    have := (hok.2.1 H.length hok.2.2.2.1 (Nat.le_refl _)).2.2.1
+    rwa [List.take_length] at this
+  ihave #Hacc := walHistInvK_acc h γs (walAbsPartK γw h.md) cl sd Hs0.length
+    (walAbPairOk_part γw h.md) $$ Hinv
+  iunfold walHistAccK at Hacc
+  icases Hacc with ⟨-, -, #Hacc, -⟩
+  imod Hacc $$ %E %H %(iprop(∃ w' σ',
+    ⌜Robust.walAbsCrash (walAbsOfHist (walMetaEnc id cid) H m) w' ∧ w'.contents? = some σ'⌝ ∗
+    (∃ Hc : WalHist, walRestRepH { h.toWalA with W := W' } Hc w' ∗
+      walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) { h.toWalA with W := W' } cl QF Hc ∗
+      walDangR (hG := ⟨hG.goose_globalGS, L2⟩) cl QF Hc) ∗
+    (wal.crashImageR (GF := GF) cl S σ' ∨ Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf cl S σ')))
+    %hE Hsh [Hcs] with ⟨Hsh, %w', %σ', %hw, Hrest, Himage⟩
+  · iintro Hr
+    icases walHistH_preCrash h W' H $$ [Hcs Hr] with ⟨Hcs, Hr, %H0, #Hp0, #Hor⟩
+    · iframe Hcs Hr
+    icases Robust.walHistH_crashK h W' H m id cid hmd $$ [Hcs Hr] with ⟨Hr, %j, %hj, Hf⟩
+    · iframe Hcs Hr Hsy
+    imodintro
+    iframe Hr
+    icases walRestRepH_ofPrefixT L2 h.toWalA W' id cid cl S H m j hok.2.2.1 hok.2.1 hj $$ [Hf] with
+      ⟨%w', %σ', %hw, Hrep, Him⟩
+    · iframe Htie Hf
+    icases walRecCut L2 h.toWalA W' cl QF sd sl Hs0 H H0 j hok.2.2.2.2.1 hmH
+      (by have := hok.2.2.2.2.2; omega) $$ [] with ⟨#Hr2, #Hd2⟩
+    · iframe Hdg Hrec Hct Hcv Hp0 Hor
+    iexists w', σ'
+    iframe Him
+    isplitr
+    · ipureintro; exact hw
+    iexists H.take j
+    iframe Hrep Hr2 Hd2
+  imod Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf_crash raftBootFixC_law cl nid S σ' E hC $$ Hcl Hv HS Himage with ⟨Hv, %S', HS, Himg⟩
+  imodintro
+  iframe Hsh Hv
+  iexists w', σ', S'
+  iframe Hrest HS Himg
+  ipureintro; rw [hmd]; exact hw
+
+/-- I-W, I-R. (WI-2 (c) step 2, WAL lead 25) **`storeR_crash` with the record**: the pre-handoff disjunct's continuation
+gives the next generation's at-rest representation with its history named and its record (`walRecCut`): the files arm
+from `walPreH_crash` at the kept files, the owner arm from `ownerCrashR`. The store's record (`storeRecR`: the at-rest
+history's record and dangling records) and the member's conversions (`walPreConvR`) are its new premises; the
+post-handoff disjunct is `storeR_crash`'s. -/
+theorem storeR_crashR [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS GF]
+    (L2 : GooseLocalGS GF) (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64)
+    (sd : w64 → IProp GF) (sloc : Option GName) (QF : GName → w64 → IProp GF) (E : CoPset)
+    (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN ⊆ E) (hC : ↑srvClusterN ⊆ E) :
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W;
+    ⊢ storeInvR a γw cl nid sd sloc -∗ token (GF := GF) (WalU.auxOf γw).1 -∗
+      crashed (hC := hG.goose_localGS.goose_crashGS) -∗ £ 1 -∗ storeRecR a γw cl QF -∗ walPreConvR sd sloc QF ={E}=∗
+      WalFs.walCrashTok ∗ (□ allocatedR γw ∗
+          (∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl nid sd cl.bootLen (storeAnchorR Hs0 nid sloc)) ∨
+        ∃ (Hs0 H : WalHist) (md : Robust.WalMeta) (m : Nat),
+          ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝ ∗
+          bootPendingR γw cl nid Hs0 md ∗ storeCertR cl sd (walAbsOfHist md H m) ∗
+          ∀ W' : WalFs.WalGS GF, WalFs.walCrashWal a.W W' -∗
+            isCluster cl srvClusterN -∗ nodeVacant cl nid ={E}=∗
+            nodeVacant cl nid ∗ ∃ w' σ' S',
+              ⌜Robust.walAbsCrash (walAbsOfHist md H m) w' ∧ w'.contents? = some σ'⌝ ∗
+              (∃ Hc : WalHist, walRestRepH { a with W := W' } Hc w' ∗
+                walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } cl QF Hc ∗
+                walDangR (hG := ⟨hG.goose_globalGS, L2⟩) cl QF Hc) ∗
+              raftState cl nid S' ∗ wal.crashImageR cl S' σ') := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro #Hinv Htk #Hcr Hlc #Hsrec #Hcv
+  iunfold storeInvR at Hinv
+  imod inv_acc hW $$ Hinv with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hi with (Hb | ⟨-, Htk'⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Htk Htk'
+  imod Hclose $$ [Htk] with -
+  · inext; iright; iframe Hcr Htk
+  iunfold storeCoreR at Hb
+  icases Hb with ⟨%p, %Hs0, %S, %γs, %id, %cid, %H, %m, Hb, #Hown, HR⟩
+  iunfold storeCoreTR at Hb
+  icases Hb with ⟨Hrep, #Hsr, -, Hct, -⟩
+  imodintro
+  iframe Hct
+  iunfold storeRaftR at HR
+  icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha, Hd⟩)
+  rotate_left
+  · ileft; iframe Ha
+    iexists Hs0; iframe Hd
+    iapply histSR_histAtR γw Hs0 S $$ Hsr
+  iunfold storePreR at Hpre
+  icases Hpre with ⟨Hp, Hsh, #Ht, #Hcer, %hok⟩
+  iunfold storeRecR at Hsrec
+  icases Hsrec with ⟨%Hs1, #Hat1, #Hrec, #Hdg⟩
+  ihave #Hat := histSR_histAtR γw Hs0 S $$ Hsr
+  ihave %he := histAtR_agree γw Hs1 Hs0 $$ Hat1 Hat
+  subst Hs1
+  have hmH : walCommitMono H := by
+    have := (hok.2.1 H.length hok.2.2.2.1 (Nat.le_refl _)).2.2.1
+    rwa [List.take_length] at this
+  iright
+  iexists Hs0, H, (walMetaEnc id cid), m
+  isplitr
+  · ipureintro; exact hok
+  iframe Hp
+  iunfold walRepRS at Hrep
+  icases Hrep with (⟨%σ, %dr, %hp, HK, -, -, #Hcert⟩ | ⟨%hp, #Hcert⟩)
+  all_goals
+    iframe Hcert
+    iintro %W' Hcs #Hcl Hv
+  · obtain ⟨-, rfl, rfl, -⟩ := hp
+    iunfold walFilesK at HK
+    icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+    icases WalFs.walPreH_crash a.W W' a.dir p.1 d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H0, #Hp0, #Hor⟩
+    have e := hf.1.1
+    ihave #Hor' : (⌜walSrvHist H0 = (if dr then walRestartHist Hs0 else Hs0) ∨ H0 = []⌝ ∨
+        WalFs.walPreH (W := a.W) a.dir H0) $$ []
+    · icases Hor with (%h0 | #Ho)
+      · ileft; ipureintro
+        rcases h0 with rfl | rfl
+        · exact Or.inl e
+        · exact Or.inr rfl
+      · iright; iexact Ho
+    ihave HK : walFilesK a id cid p.1 σ Hs0 dr $$ [Hd]
+    · iunfold walFilesK
+      iexists d
+      iframe Hd Hn Hsy
+      ipureintro; exact hf
+    icases walFilesK_crashP a W' id cid p.1 σ Hs0 dr $$ [Hcs HK] with ⟨%j, %hj, Hf⟩
+    · iframe Hcs HK
+    icases walRestRepH_ofPrefixT L2 a W' id cid cl S _ Hs0.length j hok.2.2.1 hok.2.1 hj $$
+      [Hf] with ⟨%w', %σ', %hw, Hrest, Himg⟩
+    · iframe Ht Hf
+    icases walRecCut L2 a W' cl QF sd sloc Hs0 _ H0 j hok.2.2.2.2.1 hmH hj.1 $$ [] with ⟨#Hr2, #Hd2⟩
+    · iframe Hdg Hrec Hcer Hcv Hp0 Hor'
+    imod Perennial.EtcdGrove.etcd_dist.Robust.bootFixOf_crash raftBootFixC_law cl nid S σ' E hC $$ Hcl Hv HS Himg with ⟨Hv, %S', HS, Himg⟩
+    imodintro
+    iframe Hv
+    iexists w', σ', S'
+    iframe HS Himg
+    isplitr
+    · ipureintro; exact hw
+    iexists _
+    iframe Hrest Hr2 Hd2
+  · iunfold storeOwnerR at Hown
+    icases Hown with (%hno | ⟨%h, %he, #Hsy, #Hinv⟩)
+    · exact absurd hno hp.1
+    obtain ⟨rfl, rfl⟩ := he
+    have hmd := hp.2 h.γ.inc h.γh h.md rfl
+    rw [← hmd] at hok
+    imod ownerCrashR L2 h W' γs γw cl sd sloc QF nid id cid S Hs0 H m E hE hC hmd hok $$
+      Hinv Hsh Ht Hsy Hcs Hdg Hrec Hcer Hcv Hcl Hv HS with ⟨-, Hv, %w', %σ', %S', %hw, Hrest, HS, Himg⟩
+    imodintro
+    iframe Hv
+    iexists w', σ', S'
+    iframe Hrest HS Himg
+    ipureintro; rw [← hmd]; exact hw
+
+end recR
 
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
@@ -110,4 +458,95 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   iapply Hconvert $$ %j Hj
 
 #print axioms walKeep_crashR_postR
+/-- (I-W, I-R) (WI-2 (c) step 3, WAL lead 25; lead 20's signature, #92 7676254977) **The restart store's crash with
+the record**: `walKeep_crashR_img` at `RestW := walRestWR` (the next generation's at-rest WAL with its record), its
+`WK` with the store's record and the member's conversions. Post-handoff: `walKeep_crashR_postR`. Pre-handoff:
+`storeR_crashR`'s representation and record, at the area `walU_crashAreaR` gives back. -/
+theorem walKeep_crashR_imgR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
+    (a : WalA GF) (γw γb : GName) (x : CrashNames) (cl : Cluster) (id : w64)
+    (sd : w64 → IProp GF) (sloc : Option GName) (WLb : Nat → IProp GF) (QF : GName → w64 → IProp GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    letI : CrashGS GF := (atCtx L).goose_crashGS;
+    letI := srvAnyStor (GF := GF);
+    walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb
+      iprop(storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗
+        isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j) ∗
+        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF)
+      iprop(£ 1 ∗ token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id x)
+      iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
+        Fs.osInv (L := atCtx L'))
+      iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V')
+      (fun w => iprop(walRestWR L' ℓ cl QF w ∗ ⌜savedBootR cl id w⌝)) (raftProtoX cl id) := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  letI : CrashGS GF := (atCtx L).goose_crashGS
+  letI := srvAnyStor (GF := GF)
+  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
+  ihave #Hsh : Fs.osSharedInv (L := atCtx L) a.R $$ []
+  · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L a (a.has.sem_eq.symm.trans Hf.sem_eq)
+    iunfold WalU.walAreaKeepU at Hkp
+    icases Hkp with ⟨-, #Hai⟩
+    iexact Hai
+  imod storeR_crashR (atCtx L') a γw cl id sd sloc QF ⊤ CoPset.subseteq_top CoPset.subseteq_top
+    CoPset.subseteq_top $$ Hi Htk Hcr Hlc Hrec Hcv with ⟨Hct, (⟨-, Hpost⟩ | Hpre)⟩
+  · have hk := walKeep_crashR_postR L L' ℓ Q hQ V' a γw γb x cl id sd sloc WLb QF
+    unfold walKeep_crash.spec at hk
+    iapply hk $$ [] [Hct Hnode Hpost] HCW Hcr
+    · iframe Hkp Hbind Hcl Hconvert Hrec Hcv
+    · iframe Hct Hnode Hpost
+  · icases Hpre with ⟨%Hs0, %H, %md, %m, %hok, Hp, #Hcert, Hcb⟩
+    iunfold bootPendingR at Hp
+    icases Hp with ⟨Hp, %hboot⟩
+    iunfold storePendingR at Hp
+    icases Hp with ⟨-, %γb', %x', #Hbind', Hb⟩
+    ihave %he := storeBindR_agree γw γb γb' x x' $$ Hbind Hbind'
+    obtain ⟨rfl, rfl⟩ := he
+    imod rnCommit_freeze γb _ $$ Hb with #Hf
+    imod nodeCrash cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Hnode with Hv
+    icases HCW with ⟨Hrest, #Hos⟩
+    imod WalU.walU_crashAreaR L L' ℓ Q hQ V' a.R a $$ Hkp Hct Hcr Hos Hsh Hrest with ⟨Hin, %W', Hcw, Har⟩
+    imod Hcb $$ %W' Hcw Hcl Hv with ⟨Hv, %w', %σ', %S', %hw, ⟨%Hc, Hr, #Hr2, #Hd2⟩, HS, Himg⟩
+    iunfold storeCertR at Hcert
+    icases Hcert with ⟨%C, %A, #HC, %hW, #HA⟩
+    imodintro
+    iexists (walAbsOfHist md H m), w', C, A
+    isplitr
+    · ipureintro
+      refine ⟨?_, hW, walOf_crash hw.1⟩
+      simp [walAbsOfHist]
+    rw [show (skelK (GF := GF) cl).Clb C = skelClb cl C from rfl]
+    iframe HC HA
+    isplitr
+    · imodintro
+      iintro %j Hj
+      ihave #Hlb := Hconvert $$ %j Hj
+      ihave %hle := rnCommitFrozen_lb γb _ j $$ Hf Hlb
+      ipureintro
+      exact ⟨walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hle,
+        fun _ => walRestOkR_syncedPos_law_holds _ _ _ _ _ hok⟩
+    isplitl [Har Hr]
+    · isplitl
+      · iunfold walRestWR
+        iexists { a with W := W' }, Hc
+        iframe Har Hr
+        isplitl
+        · iexact Hr2
+        · iexact Hd2
+      ipureintro
+      intro σ hσ
+      have hc := walOf_crash hw.1
+      refine ⟨?_, walBoot_le (Perennial.EtcdGrove.Skel.Model.WOk_crash hW hc) hσ
+        (Perennial.EtcdGrove.Skel.Model.walDurCommitGe_crash hc
+          (walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hboot.2))⟩
+      obtain ⟨_, _, _, he⟩ := hw.1
+      rw [he]
+      exact hboot.1
+    isplitl [HS Hv Himg]
+    · iapply raftProtoX_of_durAt (S := S') hw.2
+      iunfold raftDurAt
+      iframe HS Hv Himg
+    iexists a.R
+    iexact Hin
+
+#print axioms walKeep_crashR_imgR
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR

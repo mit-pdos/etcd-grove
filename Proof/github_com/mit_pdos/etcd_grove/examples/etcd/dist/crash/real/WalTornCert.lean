@@ -431,12 +431,12 @@ theorem scan_at_cert (hG0 : HeapGS HasLC.hasLC GF) (cl : Cluster) (QF : GName �
     iframe Htail Hconv
 
 /-- I-W. Discharge the torn pre-crash certificate using the generating heap's records. -/
-theorem tornPreCert_law_holds : tornPreCert.law (GF := GF) := by
+theorem tornPreCert_law_holds [hG : HeapGS HasLC.hasLC GF] : tornPreCert.law (GF := GF) := by
   intro cl QF H0 d os l s hs _ hcut hl hpre hos
   rw [hl, hcut] at hs
   iunfold walPreCertsR
-  iintro ⟨%hG0, #Hrec⟩
-  iapply scan_at_cert hG0 cl QF H0 d.H os s hs hpre hos $$ Hrec
+  iintro ⟨%L0, #Hrec⟩
+  iapply scan_at_cert ⟨hG.goose_globalGS, L0⟩ cl QF H0 d.H os s hs hpre hos $$ Hrec
 
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
 
@@ -444,7 +444,7 @@ namespace Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable [Sf : ExtSemantics Fs.fsExt] [Of : Fs.FsSemOk] [Hf : HasExt Fs.fsExt]
-variable {GF : BundledGFunctors}
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- I-W. The files case at a kept base, possibly followed by an unsynced drop.
 The old heap supplies the dangling records. The read at the actual commit
@@ -458,22 +458,20 @@ theorem walPreCertsR_files (cl : Cluster) (QF : GName → w64 → IProp GF)
       walPreCertsR cl QF Hc H0 := by
   iintro ⟨#Hdg, #Hsd, #Hconv⟩
   iunfold walDangR at Hdg
-  icases Hdg with ⟨%hG0, #Hq⟩
+  icases Hdg with ⟨%L0, #Hq⟩
   iunfold walPreCertsR
-  iexists hG0
+  iexists L0
   imodintro
   iunfold walPreCertsAt
   iexists γf, none, sd, Y.length, Y.length
   rw [← List.prefix_iff_eq_take.1 hpre]
   isplitl
-  · iapply walHistCertsKQ_atEnd (hG := hG0) cl sd QF Y σ hr $$ [Hsd Hq]
+  · iapply walHistCertsKQ_atEnd (hG := ⟨hG.goose_globalGS, L0⟩) cl sd QF Y σ hr $$ [Hsd Hq]
     iframe Hsd Hq
   isplitr
   · ipureintro; exact ⟨hm, Nat.le_refl _, hpre.length_le, hp, hs⟩
   iframe Hconv
   imodintro; iintro %γd %j %he; cases he
-
-variable [hG : HeapGS HasLC.hasLC GF]
 
 /-- I-W. At the synced mark or later, both outcomes of the optional restart drop
 give the same certified base. The new generation supplies only the conversion. -/
@@ -513,5 +511,84 @@ theorem walPreCertsR_files_cut (cl : Cluster) (QF : GName → w64 → IProp GF)
   icases Hcv with ⟨%γf, #Hconv, -, -⟩
   iapply walPreCertsR_files cl QF sd γf Y _ H0 σ hr hcut hp hmo hs
   iframe Hdg Hsd Hconv
+
+section owner
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- I-W. (WI-2 (c), owner arm O; WAL lead 22's scratch, ported by lead 25) The scan record of the owner's history `Y` at
+its crash, at the base `|Hs0|` (the history at rest): the store's certificates (`storeCertsR`'s parts), the at-rest
+history's dangling records (`walDangQF`), at no location. -/
+theorem walHistCertsKQ_owner (cl : Cluster) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF)
+    (Hs0 Y : WalHist) (σ0 : StorContents) (hr : walRead Hs0 = some σ0) (hpre : Hs0 <+: Y)
+    (hm : walCommitMono Y) :
+    walSnapDur sd σ0 ∗ walHistCerts cl sd (Y.drop Hs0.length) ∗ walDangQF cl QF Hs0 ⊢
+      walHistCertsKQ cl none sd QF Y Hs0.length := by
+  have htk : Y.take Hs0.length = Hs0 := (List.prefix_iff_eq_take.1 hpre).symm
+  have hlen : Hs0.length ≤ Y.length := hpre.length_le
+  iintro ⟨#Hsd, #Htl, #Hq⟩
+  iunfold walHistCertsKQ
+  iexists σ0, Hs0.length
+  rw [htk]
+  iframe Hsd Htl Hq
+  isplitr
+  · ipureintro
+    refine ⟨Nat.le_refl _, hlen, hr, ?_⟩
+    intro j hj1 hj2
+    have h1 := walCommitMono_take_le (walCommitMono_take hm j) (j := Hs0.length)
+      (by simp only [List.length_take]; omega)
+    rw [List.take_take, Nat.min_eq_left hj1, htk] at h1
+    exact h1
+  isplitr
+  · iunfold walDanglingValid
+    iunfold walDangQF at Hq
+    imodintro
+    iintro %m %al %hm
+    icases Hq $$ %m %al %hm with ⟨#Hv, -⟩
+    iframe Hv
+    iintro %γd %h; cases h
+  · iunfold walRecvSaved
+    imodintro
+    iintro %p %m %al %j %h %γd %e; cases e
+
+/-- I-W. (WI-2 (c), owner arm O) **The owner's crash certifies the history it wrote** (`walPreCertsR` at the history
+`H0` the crash records, `walSrvHist H0` the store's history), at the current generation: base `|Hs0|`, scan mark `|Hs0|`,
+the whole history certified (`t = |H0|`, nothing above), for any next at-rest history `(walSrvHist H0).take j` at or past
+`Hs0`. The at-rest history's dangling records come from an earlier generation (`walDangR`, transported: it reads only the
+global part). -/
+theorem walPreCertsR_owner (cl : Cluster) (QF : GName → w64 → IProp GF) (sd : w64 → IProp GF)
+    (sl : Option GName) (Hs0 : WalHist) (H0 : List (WalOpG WalEnt)) (j : Nat)
+    (hpre : Hs0 <+: walSrvHist H0) (hm : walCommitMono (walSrvHist H0)) (hj : Hs0.length ≤ j) :
+    walDangR cl QF Hs0 ∗ storeCertsR cl sd Hs0 (walSrvHist H0) ∗ walPreConvR sd sl QF ⊢
+      walPreCertsR cl QF ((walSrvHist H0).take j) H0 := by
+  iintro ⟨#Hdg, #Hcs, #Hcv⟩
+  ihave #Hq := walDangR_here cl QF Hs0 $$ Hdg
+  iunfold storeCertsR at Hcs
+  icases Hcs with ⟨%σ0, %hr, #Hsd, #Htl⟩
+  iunfold walPreConvR at Hcv
+  icases Hcv with ⟨%γf, #Hconv, -, -⟩
+  have htk : (walSrvHist H0).take Hs0.length = Hs0 := (List.prefix_iff_eq_take.1 hpre).symm
+  have hlen : Hs0.length ≤ (walSrvHist H0).length := hpre.length_le
+  iunfold walPreCertsR
+  iexists hG.goose_localGS
+  imodintro
+  iunfold walPreCertsAt
+  iexists γf, none, sd, Hs0.length, (walSrvHist H0).length
+  rw [List.take_length]
+  isplitl
+  · iapply walHistCertsKQ_owner cl sd QF Hs0 _ σ0 hr hpre hm
+    iframe Hsd Htl Hq
+  isplitr
+  · ipureintro
+    refine ⟨hm, hlen, Nat.le_refl _, ?_, ?_⟩
+    · rw [htk]
+      have h2 : Hs0 = ((walSrvHist H0).take j).take Hs0.length := by
+        rw [List.take_take, Nat.min_eq_left hj, htk]
+      rw [h2]; exact List.take_prefix _ _
+    · intro m al h; simp at h
+  iframe Hconv
+  imodintro; iintro %γd %j' %he; cases he
+
+end owner
 
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
