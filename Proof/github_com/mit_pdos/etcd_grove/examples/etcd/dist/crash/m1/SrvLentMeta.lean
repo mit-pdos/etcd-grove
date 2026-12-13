@@ -280,7 +280,7 @@ theorem dsRt_after_save (cl : Cluster) (π : ApplyPhys) (r : Option Nat) (D S : 
     (hb : k ≠ W64 0 → rt = W64 0 → k = π.m0.1 ∧ mm.1 = k) :
     dsRt (GF := GF) cl r D ∗ (⌜k = W64 0 ∨ rt = W64 0⌝ ∨ srvRtCert cl k rt) ⊢
       dsRt cl r S := by
-  have hi := metaIdx_of_metaIs hm
+  have hi : metaIdx S = (metaAfterSave mm k tm).1 := metaIdx_of_metaIs hm
   rw [metaAfterSave_fst] at hi
   iintro ⟨#HD, #Hw⟩
   by_cases h : k = W64 0 ∨ rt = W64 0
