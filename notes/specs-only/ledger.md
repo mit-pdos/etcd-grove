@@ -45688,3 +45688,31 @@ condition survives. Standalone lemmas only, no spec or trust change.
   the `rest` arm's formula (the level's link mode), not a new arm.
 - **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
   statement.
+
+## 2026-12-12 — the member directory's pending link, concretely (Data/K1 lead 20) — before the edit
+
+- **Context.** Ledger 2a7fc657596 (the coordinator's ruling): a level's link to its child is durable or pending. Done
+  so far (lead 20, `DataBornProbe.lean`, `DataBornTouch.lean`): the probe window on the whole rest arm for an existing
+  level (`restCB_probeLendD/M`, `_probeFocusD/M`, `_probeCloseD/M`), the lender (`bornProbeLend`) and
+  `TouchDirAll(cfg.DataDir)` (`dataBornTouchData_wp`). `rootPermW (some q)` now admits the whole permission lent
+  (`q = 1`), which the `mkdir` needs (`TouchDirAll.spec`'s `.absent` takes `osCallPerm … 1`).
+- **Decision (untrusted; I-F).** The link is a value of the data level's row, not a new arm:
+  1. `restCB`/`RestDBwP` gain one existential `pm : Bool` (the member link pending), with `pm = true → os = none`;
+     `lvlRow … (pk : Bool := false)`: at `o = some x`, `pk = false` is today's `osSpineDur j [child] x.1`; `pk = true`
+     is the parent's own claim `osNames j (.only [child]) (own 1) h1` with `h1.cur !! child = some (.dir x.1)`, every
+     `valAfter` of it at `child` the new directory or nothing (`mkEnt`'s only), beside today's `.except [child]` claim.
+     At `o = none` the row is unchanged (`.except []`, whole). Every existing producer passes `pk = false`: the change
+     is additive for them (the first-boot `restFirstB`, the crash lemmas' outputs).
+  2. The `mkdir`'s window: T1 for an absent member splits the data level's `.except []` at `member`
+     (`osNames_split`, a fancy update under `osSharedInv`, inside the lend's `inv_acc`), lends the `.only [member]` half
+     and the root's whole permission (`rootPermW (some 1)`); the lender is `osNamesLendMk jd (.only [member]) ½ member
+     Ld LdJ`, whose `mkdir` step moves the store to `pm = true` with the new directory's level at the probe window
+     (`lvlRow J hJ snap none true`, code's half through `LdJ`).
+  3. Close: success (`osCommitLb n`, `h'.next ≤ n`) raises the link (`pk := false`: the `.only` claim discarded,
+     `nameCrash` from the commit bound); an error with `member` naming nothing merges the split back (`osNames_merge`);
+     an error with `member` a directory leaves `pm = true` at rest.
+  4. Crash (`restDBwP_crash`): a pending link crosses by `valAfter K member` of `h1`: the directory (the glue's fresh
+     claim, as for a durable one) or nothing (`om := none`, the data level's claim fresh at `.except []`).
+- **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement. Touches `DataURestW.lean`/`DataURestWCrash.lean`/`DataBorn.lean`'s rest arm (lead 20's files, #92
+  7664351408); agy-1's producers of the rest arm only gain `pk := false`.
