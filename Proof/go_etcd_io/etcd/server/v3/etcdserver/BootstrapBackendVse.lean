@@ -89,6 +89,38 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
+/-- (I-B, W06) `recSnapNewMPr` preserving idle tracked-bucket ownership (`newPostKMIn`). -/
+def recSnapNewMPrIn (γ' : ApplyNames) (γB : BNames) (Pn : BParams) (W Pk : BNames → IProp GF) (b : Loc)
+    (D : Data) (tg : Option Fs.Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(newPostKMIn γB Pn W Pk (fun γB => iprop(bOpen γB 1 ∗ ownToks γB.wb wbInit)) b D tg Pr Hk ∗
+    bootMetaAt γ' γB Pn b (rsbBe b) ∗
+    dghostVar γ'.ph.ck (DFrac.own (1 : Qp).half) (claimOfP Pn D))
+
+/-- (I-B, W06) `bootBackendNewM` preserving idle tracked-bucket ownership (`newPostKMIn`). -/
+def bootBackendNewInM (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(backend.newPostKMIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg (fun _ => Pr) (fun _ => Hk) ∗
+    dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D))
+
+theorem bootBackendNewInM_to_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
+    bootBackendNewInM (GF := GF) cl N γA d D tg Ir Q Pr Hk ⊢ bootBackendNewM cl N γA d D tg Ir Q Pr Hk := by
+  unfold bootBackendNewInM bootBackendNewM
+  iintro ⟨Hn, Hck⟩
+  iframe Hck
+  iapply (backend.newPostKMIn_to_KM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg
+    (fun _ => Pr) (fun _ => Hk)) $$ Hn
+
 /-- (I-W, I-S) **σ-free abstract `wal.ValidSnapshotEntries` contract**: takes `WPre beExist`, the caller's pre at the
 **actual** `fileutil.Exist` result `beExist` (W06 C1.1, codex-1 #92 7678098866: the caller passes the evidence of
 that result, so a producer never answers `false` on a store whose backend exists), plus `bootMetaAt` when
@@ -194,7 +226,7 @@ abbrev recoverSnapshot.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
                 applyThread (γA.withPh (futPhys π1 γB))
                   ⟨if beExist then π1.m0.1 else W64 0, π1.m0.1, W64 0, false⟩ ∗
                 applyRegd (γA.withPh (futPhys π1 γB)) ∗ ciOwner cil (rsbBe b) ∗ ciRaftTerm γA.ci rt ∗
-                recSnapNewMPr (γA.withPh (futPhys π1 γB)) γB Pn W1
+                recSnapNewMPrIn (γA.withPh (futPhys π1 γB)) γB Pn W1
                   (fun γB => batchLockInv (γA.withPh (futPhys π1 γB))
                     (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
                   b D1 ((bm1 is).at i0).tagOf Pr1 Hk1 ∗
@@ -226,7 +258,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     (Pr0 : ApplyNames → GMap GoString backend.BktData → IProp GF)
     (HkOk0 : (backend.BNames → backend.Data → IProp GF) → Prop)
     (Fx : IProp GF) (md0 : BModeF HasLC.hasLC GF)
-    (Qu0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qc0 QcS Qs Kp : IProp GF) (xb : Prop)
+    (Qu0 Qc0 QcS Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Kp : IProp GF) (xb : Prop)
     (c2 : Qp) (s2 : Option Qp)
     (bmJ : w64 → Data → Fs.Ino → BModeF HasLC.hasLC GF)
     (QuJ QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
@@ -249,13 +281,18 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       ⌜metaIs D m0⌝ ∗
       WPre ∗ Fx ∗
       (Fx -∗ £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
-        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qu0 (fun _ => Qc0)
+        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qu0 Qc0
           P W Pk md0) ∗
       bootOpenLawR cl (bootP (storage.openLimit cfg)) md0 D Lk Ir Q Pr0 HkOk0 ∗
-      bootSyncLaw md0 (fun _ => Qc0) (fun _ => QcS) ∗
-      □ (Qc0 -∗ |NC={⊤}=> Qs) ∗ □ (QcS -∗ |NC={⊤}=> Qs) ∗ Kp ∗
+      bootSyncLaw md0 Qc0 QcS ∗
+      □ (∀ y, Qc0 y -∗ |NC={⊤}=> Qs y) ∗ □ (∀ y, QcS y -∗ |NC={⊤}=> Qs y) ∗ Kp ∗
       (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗ Rk ∗
-      (∀ p : w64 × w64, ⌜uint.Z m0.1 < uint.Z p.1⌝ -∗ Tk p.1 -∗ PostPair p -∗ Rk -∗ £ 1 -∗
+      (∀ (p : w64 × w64) (i0 : Fs.Ino) (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF)
+          (γA0 : ApplyNames) (π0 : ApplyPhys) (Hk0 : BNames → Data → IProp GF),
+        ⌜uint.Z m0.1 < uint.Z p.1 ∧ HkOk0 Hk0⌝ -∗ Tk p.1 -∗ PostPair p -∗ Rk -∗ Kp -∗
+        tagIno γo.db (md0.at i0).tagOf -∗
+        openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' Qs i0 md0
+          (fun γB => Pr0 (γA0.withPh (futPhys π0 γB))) Hk0 -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
           ⌜fracRest c1R s1R ∧ storage.snapOpensOk⌝ ∗
           PostPair p ∗
@@ -263,11 +300,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
           ⌜metaIs Dj (p.1, metaTermOf Dj)⌝ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗
           bootOpenLawRF cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir Q Pr1 HkOk1 ∗
           (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB p.1) ∗
-          (∀ (i0 : Fs.Ino) (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF)
-            (γA0 : ApplyNames) (π0 : ApplyPhys) (Hk0 : BNames → Data → IProp GF),
-            ⌜HkOk0 Hk0⌝ -∗ Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
-              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0
-                (fun γB => Pr0 (γA0.withPh (futPhys π0 γB))) Hk0 -∗
+          (∀ (P : BParams) (W Pk : BNames → IProp GF),
             bkRecPartsQ cfg p.1 Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ p.1 Dj) (QuJ p.1) (QcJ p.1) (QrJ p.1 Dj)
               P W Pk)) ∗
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB m0.1) }}
@@ -284,9 +317,9 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
             bootBackendRowsRX cfg bk γA cil d cl
               (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                 (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
-                (cond bk.beExist' (fun _ => Qc0) (fun _ => QcS)) i0 md0 (fun _ => Pr0 γA) (fun _ => Hk d.γB))
+                (cond bk.beExist' Qc0 QcS) i0 md0 (fun _ => Pr0 γA) (fun _ => Hk d.γB))
               (Lk := Lk) (rd := rd) ∗
-            bootBackendNewM cl N γA d D (md0.at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr0 γA) (Hk := Hk d.γB)) ∨
+            bootBackendNewInM cl N γA d D (md0.at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr0 γA) (Hk := Hk d.γB)) ∨
          (∃ p : w64 × w64, PostPair p ∗
           ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data),
             bkl ↦ bk ∗ ⌜(bk.beExist' = false → D = ∅) ∧ (bk.beExist' = true → xb) ∧ bootBackendDataR γA Dn⌝ ∗
@@ -298,9 +331,9 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
                 bootBackendRowsRX cfg bk γA cil d cl
                   (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                     (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
-                    (cond bk.beExist' (fun _ => Qc0) (fun _ => QcS)) i0 md0 (fun _ => Pr0 γA) (fun _ => Hk d.γB))
+                    (cond bk.beExist' Qc0 QcS) i0 md0 (fun _ => Pr0 γA) (fun _ => Hk d.γB))
                   (Lk := Lk) (rd := rd) ∗
-                bootBackendNewM cl N γA d Dn (md0.at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr0 γA) (Hk := Hk d.γB)) ∨
+                bootBackendNewInM cl N γA d Dn (md0.at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr0 γA) (Hk := Hk d.γB)) ∨
              (⌜uint.Z m0.1 < uint.Z p.1 ∧ γA.m0 = (p.1, metaTermOf Dn)⌝ ∗ RecPost p.1 Dn ∗
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
                   (config.backendPathOf cfg.DataDir') ∗
@@ -310,7 +343,7 @@ abbrev bootstrapBackend.specVse (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
                       (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
                       (QcJ p.1) i1 (bmJ p.1 Dn is) (fun _ => Pr1 γA) (fun _ => Hk d.γB))
                     (Lk := Lk) (rd := rd) ∗
-                  bootBackendNewM cl N γA d Dn ((bmJ p.1 Dn is).at i1).tagOf (Ir := Ir) (Q := Q)
+                  bootBackendNewInM cl N γA d Dn ((bmJ p.1 Dn is).at i1).tagOf (Ir := Ir) (Q := Q)
                     (Pr := Pr1 γA) (Hk := Hk d.γB)))))) }}
 
 end vseSpec
@@ -346,10 +379,10 @@ private theorem isStopChansM_tagIno (γ : BNames) (P : BParams) (W Pk : IProp GF
   iexact Ht
 
 private theorem openOutM_stop {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNames → IProp GF} {nf : Bool}
-    {Qc Qs : IProp GF} {i0 : Fs.Ino} {md : BModeF HasLC.hasLC GF}
+    {Qc Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF} {i0 : Fs.Ino} {md : BModeF HasLC.hasLC GF}
     {Pr : BNames → GMap GoString BktData → IProp GF} {Hk : BNames → Data → IProp GF} :
-    ⊢ □ (Qc -∗ |NC={⊤}=> Qs) -∗ storage.openOutM path γ P W Pk nf (fun _ => Qc) i0 md Pr Hk -∗
-      |NC={⊤}=> storage.openOutM path γ P W Pk nf (fun _ => Qs) i0 md Pr Hk := by
+    ⊢ □ (∀ y, Qc y -∗ |NC={⊤}=> Qs y) -∗ storage.openOutM path γ P W Pk nf Qc i0 md Pr Hk -∗
+      |NC={⊤}=> storage.openOutM path γ P W Pk nf Qs i0 md Pr Hk := by
   cases md with
   | plain =>
     simp only [storage.openOutM]
@@ -359,7 +392,7 @@ private theorem openOutM_stop {path : GoString} {γ : BNames} {P : BParams} {W P
   | crash KB IC Out gic gout γt h1 h2 =>
     simp only [storage.openOutM]
     iintro #Hs ⟨Hi, ⟨%oc, HQ⟩, Hf⟩ Hnc
-    imod Hs $$ HQ Hnc with ⟨Hnc, HQ⟩
+    imod Hs $$ %(oc, i0) HQ Hnc with ⟨Hnc, HQ⟩
     imodintro
     iframe Hnc Hi Hf
     iexists oc
@@ -545,7 +578,7 @@ theorem recoverSnapshot.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Serv
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
-    (hRSB : storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.specPrIn (GF := GF) (hG := hG))
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.specVse (GF := GF) (hG := hG) cfg WPre WPost PostEmpty PostPair Tk := by
@@ -971,7 +1004,7 @@ theorem recoverSnapshot.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Serv
         exact absurd ⟨hsok'.1 ss, hsok'.2.1 _ _⟩ hss
       subst herr hbe'
       try wp_auto
-      iunfold newPostKM at Hnew
+      iunfold newPostKMIn at Hnew
       icases Hnew with ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
       iunfold snapOpenKR at HnK
       icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
@@ -1044,9 +1077,9 @@ theorem recoverSnapshot.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Serv
         iexists is, b, γB, i0
         isplitr; · ipureintro; rfl
         iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
-        iunfold recSnapNewMPr
+        iunfold recSnapNewMPrIn
         isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
-        · iunfold newPostKM
+        · iunfold newPostKMIn
           dsimp only
           iframe HnBS HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
         isplitr [HnCk]
@@ -1127,9 +1160,9 @@ theorem recoverSnapshot.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Serv
         iexists is, b, γB, i0
         isplitr; · ipureintro; rfl
         iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
-        iunfold recSnapNewMPr
+        iunfold recSnapNewMPrIn
         isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
-        · iunfold newPostKM
+        · iunfold newPostKMIn
           dsimp only
           iframe HnBS HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
         isplitr [HnCk]
@@ -1147,7 +1180,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
     (hNBH : storage.NewBackendHooks.spec (GF := GF) (hG := hG))
-    (hOB : storage.OpenBackend.spec (GF := GF) (hG := hG))
+    (hOB : storage.OpenBackend.specIn (GF := GF) (hG := hG))
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
     (hCMB : schema.CreateMetaBucket.spec (GF := GF) (hG := hG))
@@ -1259,7 +1292,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
         (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
       (snapOpenKR cl γ0 π0 (bootP (storage.openLimit cfg)) D Ir Q (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))))
-      md0 Qu0 (fun _ => Qc0)
+      md0 Qu0 Qc0
       (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0)
       $$ [Hfile HnewF Hlc1 Hcreate Hq0 Hls0P]
     as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
@@ -1278,7 +1311,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     imodintro
     iframe HW HPk HK Hic0 HPr0 Hlaw
   (try wp_auto)
-  iunfold backend.newPostKM at Hnew
+  iunfold backend.newPostKMIn at Hnew
   icases Hnew with ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ b (Pr0 (γ0.withPh (futPhys π0 γB))) $$ HnBS
   ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
@@ -1289,7 +1322,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (fun _ => mvcc.api.mvccW gx)
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
         (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
-      cfg.UnsafeNoFsync' (fun _ => if beE then Qc0 else QcS) io md0
+      cfg.UnsafeNoFsync' (if beE then Qc0 else QcS) io md0
       (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0 ∗
       "err" ∷ err_ptr ↦ GoInterface.nil)
     with [Hpath Hlaw err] as ⟨Hpath, err⟩
@@ -1303,7 +1336,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     wp_apply (wp_syncBackendDir_outL hSBD cfg hdd) $$ [$Hpkg $Hpath $Hlaw] as Hpath
     (try wp_auto)
     wp_join_done
-  ihave #HstopB : □ ((if beE then Qc0 else QcS) -∗ |NC={⊤}=> Qs) $$ []
+  ihave #HstopB : □ (∀ y, (if beE then Qc0 else QcS) y -∗ |NC={⊤}=> Qs y) $$ []
   · cases beE
     · simp only [Bool.false_eq_true, ↓reduceIte]; iexact HstopS
     · simp only [↓reduceIte]; iexact Hstop
@@ -1445,7 +1478,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           (fun _ => mvcc.api.mvccW gx)
           (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
             (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
-          cfg.UnsafeNoFsync' (fun _ => if beE then Qc0 else QcS) io md0
+          cfg.UnsafeNoFsync' (if beE then Qc0 else QcS) io md0
           (fun γB => Pr0 (γ0.withPh (futPhys π0 γB))) Hk0 ∗ Kp) ∗
         (if beE then iprop(True) else metaSlot γB (bootP (storage.openLimit cfg)) b) ∗ Rk)
       Lk c2 s2
@@ -1522,11 +1555,14 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
     · -- Uniform recovery wand
       iintro %p %md %hmd Htk Hpp ⟨Hoh, HoR, ⟨Hpath, HKp⟩, HslN, HRk⟩ Hlc Hnc
       obtain ⟨hmdI, hltm⟩ := hmd
-      have hltm' : uint.Z m0.1 < uint.Z p.1 := hltm
-      ihave Htake := Htw $$ %p %hltm' Htk Hpp HRk Hlc Hnc
-      imod Htake with ⟨Hnc, %Dj, %c1R, %s1R, %js, %FR, %hfrR, Hpp, Hheld, %hmJ, #HprJ, #HolLJ, HIrJ, HQJ, Hbw⟩
+      have hltm' : uint.Z m0.1 < uint.Z p.1 ∧ HkOk0 Hk0 := ⟨hltm, hHk0⟩
       ihave Hpath := openOutM_stop $$ HstopB Hpath Hnc
       imod Hpath with ⟨Hnc, Hpath⟩
+      ihave Htake := Htw $$ %p %io %γB %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx)
+        %(fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+        %γ0 %π0 %Hk0 %hltm' Htk Hpp HRk HKp HnTag Hpath Hlc Hnc
+      imod Htake with ⟨Hnc, %Dj, %c1R, %s1R, %js, %FR, %hfrR, Hpp, Hheld, %hmJ, #HprJ, #HolLJ, HIrJ, HQJ, Hbw⟩
       imod (ghostVar_alloc (GF := GF) p.1) with ⟨%γmtJ, HmtJ⟩
       icases ghostVar_halves γmtJ _ $$ HmtJ with ⟨HmtJa, HmtJb⟩
       imod (dghostVar_alloc (GF := GF) false) with ⟨%γwrJ, HwrJ⟩
@@ -1563,13 +1599,9 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       ihave HcreateJ := snap_createR (Rw := TRow.triv) cl γA πJ (bootP (storage.openLimit cfg)) Dj
         (mvcc.api.mvccW gxJ) hmJ rfl hciK (Lk := Lk) (Ir := Ir) (Q := Q)
         (Pr := fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))) $$ HmSJ HprJ HinvA HpdJ HmtJa HckJ HlateWJ HIrJ HQJ
-      ihave Hbun := Hbw $$ %io %γB %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx)
-        %(fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
-        %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gxJ)
+      ihave Hbun := Hbw $$ %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gxJ)
         %(fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
             (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)) (Ir γB') (Q γB')))
-        %γ0 %π0 %Hk0 %hHk0 HKp HnTag Hpath
       iunfold bkRecPartsQ at Hbun
       icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
       ihave #HspJ : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πJ.m0.1 -∗
@@ -1711,7 +1743,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
       isplitr; · ipureintro; exact ⟨rfl, hbeE.1, hbeE.2, ⟨hm0, rfl⟩, rfl⟩
       isplitr; · ipureintro; exact hHk0
       isplitl [Hwb2]; · iunfold backend.wbTok; iexact Hwb2
-      ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := fun _ => QcS) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
+      ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := QcS) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
         (W := fun _ => mvcc.api.mvccW gx)
         (Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
           (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
@@ -1748,11 +1780,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         · ipureintro
           exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩
         iExactEq Hpath; rfl
-      · iunfold bootBackendNewM
+      · iunfold bootBackendNewInM
         isplitr [HnCk]
         rotate_left
         · rw [bootKB_P_eq]; iExactEq HnCk; rfl
-        iunfold backend.newPostKM
+        iunfold backend.newPostKMIn
         rw [bootKB_P_eq]
         iframe HnBS HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
         iunfold bootLeft; iframe HwbL HoAB
@@ -1844,7 +1876,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         isplitr; · ipureintro; exact ⟨rfl, hbeE.1, hbeE.2, ⟨hm0, rfl⟩, rfl⟩
         isplitr; · ipureintro; exact hHk0
         isplitl [Hwb2]; · iunfold backend.wbTok; iexact Hwb2
-        ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := fun _ => Qc0) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
+        ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := Qc0) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
           (W := fun _ => mvcc.api.mvccW gx)
           (Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
             (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
@@ -1881,11 +1913,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           · ipureintro
             exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩
           iExactEq Hpath; rfl
-        · iunfold bootBackendNewM
+        · iunfold bootBackendNewInM
           isplitr [HnCk]
           rotate_left
           · rw [bootKB_P_eq]; iExactEq HnCk; rfl
-          iunfold backend.newPostKM
+          iunfold backend.newPostKMIn
           rw [bootKB_P_eq]
           iframe HnBS HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
           iunfold bootLeft; iframe HwbL HoAB
@@ -1931,7 +1963,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
         isplitr; · ipureintro; exact ⟨hle, rfl, rfl⟩
         iexists io, Hk0
         isplitr; · ipureintro; exact hHk0
-        ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := fun _ => QcS) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
+        ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := QcS) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
           (W := fun _ => mvcc.api.mvccW gx)
           (Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
             (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
@@ -1968,11 +2000,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           · ipureintro
             exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩
           iExactEq Hpath; rfl
-        · iunfold bootBackendNewM
+        · iunfold bootBackendNewInM
           isplitr [HnCk]
           rotate_left
           · rw [bootKB_P_eq]; iExactEq HnCk; rfl
-          iunfold backend.newPostKM
+          iunfold backend.newPostKMIn
           rw [bootKB_P_eq]
           iframe HnBS HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
           iunfold bootLeft; iframe HwbL HoAB
@@ -2069,7 +2101,7 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           isplitr; · ipureintro; exact ⟨hle, rfl, rfl⟩
           iexists io, Hk0
           isplitr; · ipureintro; exact hHk0
-          ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := fun _ => Qc0) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
+          ihave Hpath := openOutM_congrR rfl rfl rfl rfl (Qo' := Qc0) (by funext _; simp_all) rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
             (W := fun _ => mvcc.api.mvccW gx)
             (Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
               (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
@@ -2106,11 +2138,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
             · ipureintro
               exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩
             iExactEq Hpath; rfl
-          · iunfold bootBackendNewM
+          · iunfold bootBackendNewInM
             isplitr [HnCk]
             rotate_left
             · rw [bootKB_P_eq]; iExactEq HnCk; rfl
-            iunfold backend.newPostKM
+            iunfold backend.newPostKMIn
             rw [bootKB_P_eq]
             iframe HnBS HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
             iunfold bootLeft; iframe HwbL HoAB
@@ -2150,9 +2182,9 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           simp [stLoaded, γA2]
       ihave Hst : applyThread (GF := GF) γA2 ⟨if beE then πJ.m0.1 else W64 0, γA2.m0.1, W64 0, false⟩ $$ [Hst Hcu]
       · iunfold applyThread; iframe Hst Hcu
-      iunfold recSnapNewMPr at HrN
+      iunfold recSnapNewMPrIn at HrN
       icases HrN with ⟨HrN, #HbmN, HnCk2⟩
-      iunfold backend.newPostKM at HrN
+      iunfold backend.newPostKMIn at HrN
       icases HrN with ⟨#HnBS2, #HnSC2, ⟨Ho2, Hwb2a⟩, HnV2, HnH2, HnRB2, HnRd2, HnDl2, HnFk2, HnSr2, HnTok2, HnOk2⟩
       ihave #HnB2 := backend.isBackendS_isBackend _ _ _ _ _ _ _ (Pr1 γA2) $$ HnBS2
       icases toks_take γB2.wb backend.wbInit (N + 7) (by omega) $$ Hwb2a with ⟨Hwb2a, HwbL2⟩
@@ -2224,11 +2256,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
           · ipureintro
             exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩
           iframe HhkN HwReg2 HbfN
-        · iunfold bootBackendNewM
+        · iunfold bootBackendNewInM
           isplitr [HnCk2]
           rotate_left
           · rw [bootKB_P_eq]; iExactEq HnCk2; rfl
-          iunfold backend.newPostKM
+          iunfold backend.newPostKMIn
           rw [bootKB_P_eq]
           iframe HnBS2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2 HnOk2
           iunfold bootLeft; iframe HwbL2 HoAB
@@ -2363,11 +2395,11 @@ theorem bootstrapBackend.wp_proofVse (cfg : go_etcd_io.etcd.server.v3.config.Ser
             · ipureintro
               exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩
             iframe HhkN HwReg2 HbfN
-          · iunfold bootBackendNewM
+          · iunfold bootBackendNewInM
             isplitr [HnCk2]
             rotate_left
             · rw [bootKB_P_eq]; iExactEq HnCk2; rfl
-            iunfold backend.newPostKM
+            iunfold backend.newPostKMIn
             rw [bootKB_P_eq]
             iframe HnBS2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2 HnOk2
             iunfold bootLeft; iframe HwbL2 HoAB

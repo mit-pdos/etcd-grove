@@ -199,7 +199,7 @@ theorem backend.newBackend.wp_core
       threadTok }}
     (App (Val (@! newBackend)) (Val #cfg))
   {{ (r : val), RET r; (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino), ⌜r = #b⌝ ∗
-        newPostKM γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
+        newPostKMIn γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
         cmtInvM γ P (W γ) (Pk γ) (md.at i0) (Hk γ) (Pr γ) ∗ Y i0 γ.db) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
   wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
@@ -345,7 +345,7 @@ theorem backend.newBackend.wp_core
   ipersist batchTx
   ipersist hooks
   -- the backend's invariants
-  imod backend_initG P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
+  imod backend_initGIn P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
     cfg.Path'
     γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) (md.at i0) (Cs i0 γd) Pr Hk
     (fun γ g hγ => by rw [← hγ]; exact hmk i0 γ g) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
@@ -356,7 +356,7 @@ theorem backend.newBackend.wp_core
     iframe
     iframe #
   -- (G1 (β)) `run` at the mode's tag
-  iunfold newPostKM at Hpost
+  iunfold newPostKMIn at Hpost
   icases Hpost with ⟨#HbS, Hpost⟩
   ihave #Hb := isBackendS_isBackend γ P (W γ) (Pk γ) (Pk γ) iprop(True) «$r0_ptr» (Pr γ) $$ HbS
   -- `go b.run()`
@@ -375,7 +375,7 @@ theorem backend.newBackend.wp_core
   isplitr
   · ipureintro; rfl
   isplitl [Hpost]
-  · unfold newPostKM
+  · unfold newPostKMIn
     iframe HbS
     iexact Hpost
   iframe Hbfile Htok Hcmt
@@ -602,10 +602,8 @@ private theorem bbolt.kvGlue_OpenC
     iframe Hinv Hsh Hpath Hcp
     ipureintro; exact ⟨rfl, hb, hfit⟩
 
-/-- `newBackend`, in either mode (G1 (β), 2026-11-29: one spec, generic in the mode): the core
-(`newBackend.wp_core`) at the plain mode over bbolt's `Open.spec` (`kvGlue_OpenP`, the commit invariant's half),
-or at the crash mode over it at the holder `inv` (`kvGlue_OpenC`, the record's handoff, `cmt_alloc_crash`). -/
-theorem backend.newBackend.wp_proof
+/-- (I-B, W06) Proof of `backend.newBackend.specIn` preserving idle `rbOwnIn` (`newPostKMIn`). -/
+theorem backend.newBackend.wp_proofIn
     (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
     (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
     (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
@@ -616,7 +614,7 @@ theorem backend.newBackend.wp_proof
     (hRun : backend.backend.run.spec (GF := GF) (hG := hG))
     (hOpen :
       bbolt.Open.spec (GF := GF) (hG := hG)) :
-    backend.newBackend.spec (GF := GF) (hG := hG) := by
+    backend.newBackend.specIn (GF := GF) (hG := hG) := by
   intro _ _ cfg P D W Pk K md Qc Qo Pr Hk
   cases md with
   | plain =>
@@ -678,6 +676,34 @@ theorem backend.newBackend.wp_proof
       iframe Hcm
       iexact HQo
     · iright; iexact Hbad
+
+/-- `newBackend`, in either mode (G1 (β), 2026-11-29: one spec, generic in the mode): derived from
+`wp_proofIn` via `newPostKMIn_to_KM`. -/
+theorem backend.newBackend.wp_proof
+    (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
+    (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
+    (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG))
+    (hNew : backend.newBatchTxBuffered.spec (GF := GF) (hG := hG))
+    (hRun : backend.backend.run.spec (GF := GF) (hG := hG))
+    (hOpen : bbolt.Open.spec (GF := GF) (hG := hG)) :
+    backend.newBackend.spec (GF := GF) (hG := hG) := by
+  intro _ _ cfg P D W Pk K md Qc Qo Pr Hk
+  iintro %Φ Hpre HΦ
+  iapply (backend.newBackend.wp_proofIn hLog hMmap hNop hStr hErr hPanic hNew hRun hOpen
+      cfg P D W Pk K md Qc Qo Pr Hk) $$ Hpre
+  inext
+  iintro %r Hr
+  iapply HΦ
+  icases Hr with (⟨%b, %γ, %i0, %Hr, Hpost, Hrest⟩ | Hbad)
+  · ileft
+    iexists b, γ, i0
+    iframe Hrest
+    isplitr; · ipureintro; exact Hr
+    iapply (newPostKMIn_to_KM γ P W Pk K b D (md.at i0).tagOf Pr Hk) $$ Hpost
+  · iright; iexact Hbad
 
 end proof
 

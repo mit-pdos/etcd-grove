@@ -50,6 +50,22 @@ abbrev storage.newBackend.spec : Prop :=
       bFile γ (config.backendPathOf cfg.DataDir') ∗
       openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk ∗ threadTok }}
 
+/-- (I-B, W06) `storage.newBackend.spec` preserving idle `rbOwnIn` (`newPostKMIn`). -/
+abbrev storage.newBackend.specIn : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
+    (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+      openPreR cfg h P D W Pk K md Pr Hk ∗ threadTok }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.newBackend)) (Val #cfg)) (Val #h))
+  {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+      RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
+      newPostKMIn γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b h ∗
+      bFile γ (config.backendPathOf cfg.DataDir') ∗
+      openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk ∗ threadTok }}
+
 end spec
 
 end EtcdGrove

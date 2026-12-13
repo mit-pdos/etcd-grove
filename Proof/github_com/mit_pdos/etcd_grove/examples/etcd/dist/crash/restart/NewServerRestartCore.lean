@@ -346,7 +346,7 @@ theorem NewServer.wp_proofRCore
     · iright; iexact Hfg
     isplitr
     · iexact Hvoff
-    iintro %_; itrivial
+    iintro !> %_; itrivial
   -- the frame `bootstrap`'s contract borrowed, back: into the continuation, for every return
   icases Hpost with ⟨HR, Htok, Hb⟩
   ihave HΦ := post_frame R _ _ $$ HR HΦ

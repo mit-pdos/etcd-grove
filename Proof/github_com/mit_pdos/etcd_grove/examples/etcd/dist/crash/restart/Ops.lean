@@ -329,6 +329,19 @@ theorem bootBackendNewIn_to_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : m
   iapply bootNewPostIn_newPostK
   iframe Hn Hcm
 
+/-- (I-B, W06) Converting `newPostKMIn` (preserving idle `rbOwnIn`) to `bootBackendNewIn`. -/
+theorem bootBackendNewIn_of_newPostKMIn (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    backend.newPostKMIn (GF := GF) d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg ∗
+      dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ⊢
+      bootBackendNewIn cl N γA d D tg Ir Q := by
+  iintro ⟨Hn, Hck⟩
+  iunfold bootBackendNewIn
+  iframe Hck
+  iapply newPostKMIn_to_bootNewPostIn $$ Hn
+
 /-- I-S, I-W. Recovery constructs a concrete snapshot at its chosen pair. -/
 def recoveredSnapShape (so : Option SnapC) : Prop :=
   ∃ co : Option CSC, so = some ⟨none, some ⟨co, some (snapPairOf (so.map SnapC.model)).1,
@@ -363,8 +376,9 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗ ⌜RestartTmp.kvPin γ ρo.rd.kv⌝ ∗
+      □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv ∗ £ 6 ∗
       S γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗ W.sdAt γw γd γf ∗
-      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+      Lk.B ∗ □ (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
       ⌜err ≠ GoInterface.nil⌝ ∨

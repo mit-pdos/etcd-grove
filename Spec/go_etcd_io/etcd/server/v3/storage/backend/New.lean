@@ -73,6 +73,31 @@ abbrev backend.New.spec : Prop :=
       -- (2026-11-08) a panic only where bbolt's `Open` failed (`dbOpenOk`, `Open_kv`'s)
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}
 
+/-- (I-B, W06) `backend.New.spec` preserving idle `rbOwnIn` (`newPostKMIn`). -/
+abbrev backend.New.specIn : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : BackendConfig) (P : BParams)
+    (D : Data) (W Pk K : BNames → IProp GF)
+    (md : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      zapLoggerOrNil cfg.Logger' ∗
+      newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+      ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+        sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
+      hooksOk P W Pk cfg.Hooks' Pr Hk ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+        kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
+      threadTok }}
+    (App (Val (@! New)) (Val #cfg))
+  {{ (r : val), RET r;
+      (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+        ⌜r = #(interface.mkOk (go.GoType.PointerType backend.ty) #b)⌝ ∗ newPostKMIn γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗
+          hooksAt b cfg.Hooks' ∗
+          bFile γ cfg.Path' ∗ threadTok ∗
+          newOutM cfg.Path' γ P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk) ∨
+      ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}
+
 
 end spec
 
