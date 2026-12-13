@@ -662,8 +662,11 @@ theorem NewServer.wp_proofFreshCore
   · ihave %H := srvMemIds_boot_cfg _ _ (Nat.le_refl _) $$ Hsrl
     ipureintro; simpa [HρRaft] using H
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
-  ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
-  · iintro !> %j -; itrivial
+  ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+      £ 1 -∗ |NC={⊤}=> □ iprop(True)) $$ []
+  · iintro !> %j #- - Hnc !>
+    iframe Hnc
+    try (iintro !>; itrivial)
   -- (d4-hsc core) raft's lend, from `bootstrap`'s extra post (`Hlend`): `rnBootWal` at `some l`
   ihave Hwrec : rnBootWal γ cv.ID' hw (fun _ => iprop(True)) (some ⟨x, Qr, Qa⟩) .fresh $$ [Hwrec]
   · simp only [rnBootWal]; rw [Hrid]; iexact Hwrec
