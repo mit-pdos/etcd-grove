@@ -280,7 +280,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
   rowsP : ∀ L, Persistent (R.rows L)
   relFresh : ∀ m, R.RecRel .fresh m ↔ m = .fresh
   /-- (I-S; ledger "T3 restart consumer") the non-return witness names a WAL with a record (`ImgR.Specs.nrBlank`). -/
-  nrBlank : ∀ L w, R.NR L w ⊢ ⌜¬ Skel.Model.allBlank R.K.P (Skel.Model.hist (R.K.αw w))⌝
+  nrBlank : ∀ L w, R.RestW L w ∗ R.NR L w ⊢ R.RestW L w ∗ ⌜¬ Skel.Model.allBlank R.K.P (Skel.Model.hist (R.K.αw w))⌝
   clEq : R.cl = (memberClD c d bl).γ.cl
   idEq : R.id = memberIdD d i
   whEq : ∀ L γw, (R.FW L).walHandedU γw = R.WH L γw
@@ -428,12 +428,14 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
   iintro #Hpp #Hcf #Hnb Hd Hp Hlc Hnc
   iunfold diskI at Hd
   icases Hd with ⟨%w, %dd, %C, %hn, Hj, #HC, HRw, HRd⟩
-  ihave %hj : ⌜Skel.Model.WDOk (R.K.αw w) (R.K.αd dd) ∨
-      ¬ Skel.Model.allBlank R.K.P (Skel.Model.hist (R.K.αw w))⌝ $$ [Hj]
+  ihave Hj : R.RestW L w ∗ ⌜Skel.Model.WDOk (R.K.αw w) (R.K.αd dd) ∨
+      ¬ Skel.Model.allBlank R.K.P (Skel.Model.hist (R.K.αw w))⌝ $$ [Hj HRw]
   · icases Hj with (%hwd | Hn)
-    · ipureintro; exact .inl hwd
-    · ihave %hb := h.nrBlank L w $$ Hn
-      ipureintro; exact .inr hb
+    · iframe HRw; ipureintro; exact .inl hwd
+    · icases h.nrBlank L w $$ [HRw Hn] with ⟨HRw, %hb⟩
+      · iframe HRw Hn
+      iframe HRw; ipureintro; exact .inr hb
+  icases Hj with ⟨HRw, %hj⟩
   have hU : R.K.armU C w dd := armU_of_diskFresh R.K R.RecRel h.relFresh hn hj
   ihave #Hcl : isCluster R.cl srvClusterN $$ []
   · rw [h.clEq]

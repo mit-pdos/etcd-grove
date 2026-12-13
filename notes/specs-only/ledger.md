@@ -53033,6 +53033,12 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   `dataRepB`/`dataStoreB` gain `(NRw : IProp GF := iprop(False))` with `[Timeless NRw]`, the rename and provenance
   bounds `optLb (fun j => WLb j ∨ NRw)`; `recRowB`, `takeRowB`, `dataBodyB` and the live removal law keep plain `WLb`.
   Untrusted (premise side of theorem A).
+- **Owner-side `nrBlank` (2026-12-13, WAL lead 66; codex-1 #92 7678860193: "owner-side nrBlank ... In FacadeFresh the
+  pure nrBlank read must leave HRw usable"):** `ImgR.Specs.nrBlank` and `FreshSpecs.nrBlank` become
+  `R.RestW L w ∗ R.NR L w ⊢ R.RestW L w ∗ ⌜¬ allBlank …⌝`: `NR` is the flag's persistent lower bound and names no WAL,
+  so the non-blank history is read from the flag's authority and invariant in the owner `RestW`, which is handed back.
+  Its one consumer, `imgR_bootFresh` (`FacadeFresh`), reads it before `alloc` consumes `HRw`. Realizations with
+  `NR = False` are unchanged in substance. Untrusted (premise side of theorem A).
 - **Spec:** `real/WalPreRec.lean`'s `walHistCertsKQ` (the scan-only projection inside `walPreCertsAt`); `walHistCertsKQ_K`
   removed; `walHistCertsKQ_atEnd` takes `walRead Hs = some σ0` instead of `CertBaseK σ0 |Hs| Hs`, and no `walSnapCert`.
   `real/WalTornCert.lean`'s `scan_base_bound`/`scan_base_sdk` take the single read. New `walPreCertsR_files`,
@@ -54050,6 +54056,7 @@ The change in walInvBody's closure needs E review before landing.
   in `restTransfer`. Untrusted, premise side; counted open until the store consumes it.
 
 ## 2026-12-13 — W02 `hBF` sender, stage 2: `RawNode.Step` takes the reply's release evidence, `RawNode.Ready` hands it out (branch `wal-bf/2026-12-13`; WAL lead 58 under zeldovich-proving-3; RECORD, before the edit)
+### 2026-12-13 — I-B, I-S. Keep the second backend view half inside the running store (#92 W02/W06)
 
 - **Defect:** `RawNode.Step` (the RawNode API) steps network replies (`MsgAppResp`, `MsgHeartbeatResp`), but its
   message premises (`isRaftMsg`'s pieces) carry no `replyEntered`, so it cannot discharge `raft.Step`'s new `PeRec`
@@ -54103,3 +54110,61 @@ member state and code quarter. On success, rule out creation from the
 present name, commit daRenDone at the same inode and payload and update
 the two provenance halves. Preserve the store half and return the code
 quarter at that same history. No additional caller or trusted premise.
+### 2026-12-13 — Keep the member receipt with the live backend ticket (I-S, I-B)
+
+Both live rename transactions need the member invariant at the same data
+name as the running store, together with a snapshot availability receipt.
+Neither follows from the filename or the WAL bound. Keep these persistent
+facts beside the run code in Tk, TkS and the taken ticket. The fresh
+handover supplies its existing member invariant and availability at zero
+to the data handover. Restart already has both in memberReceipt when
+extracting the running ticket from Qd. Leave Qd and the store before
+handover unchanged. Bind, monotonicity, removal and take preserve this
+receipt. There is no new allocation or request for member state from a
+server caller. The trusted statement and boundary specifications stay fixed.
+
+### 2026-12-13 — Preserve the installed image on a repeated receive (I-S)
+
+The running store may be between rename and directory sync. Recovery uses
+the exact image at the rename index. The old recv_body_insert allowed
+recv_store to overwrite that entry with any image at the same index.
+The index alone does not imply equality of backend data. Restrict this
+helper to a missing index. When the entry is present, use recRowB_record
+at the unchanged data state with the caller's snapSaved. This gives the
+same WAL receipt without another member update. The install itself still
+records the actual file at rename. The recv_store contract, the model
+and all trusted statements stay fixed.
+
+### 2026-12-13 — Account for a live rename inside the running store (I-B, I-S, I-F, I-W)
+
+The running backend's commit timer remains active between a snapshot
+rename and directory sync. The running dataBodyB required d.ren = none,
+while the boot rename case already requires a closed backend. Keep the
+running commit pin, timer token, floor ceiling and directory handles in
+place across the rename. Use the existing taken index and d.ren to select
+the physical names. Before rename these are the old database and the
+lent snapshot. After rename they are the two journal claims for the same
+operation, with the durable replacement file, its image pin and certificate
+at the exact entry of d.snaps. The WAL bound comes from first notify.
+A concurrent receive at another index preserves that entry. The ordinary
+crash reader handles d.ren = none. For a live rename join the same handles
+and use bornRunRen_recover. Empty WAL cases exclude positive live renames.
+No new phase, ghost name, caller premise or trusted statement.
+## 2026-12-13 — T3 non-return: the witness at rest, across repeated crashes (branch `wal-nonret/2026-12-13`; WAL lead 62 under zeldovich-proving-3; RECORD, before the edit; codex-1 #92 7679640474)
+
+- **Spec:** additive lemmas only, no statement changed. `walTornI_crash_keepSy` (`Crash.lean`): `walTornI_crash_keep` with the
+  synced mark as `walSyncedLb dir i n`, `|d.H| ≤ n` (the form `walFilesK` holds) in place of the view's `d.m`.
+  `walTornI_crash_restS` (`CrashS.lean`): the same view in, the whole crash view out: the new generation's
+  `walDiskAtI dir 0 {d with cut := k, …}` (the history unchanged), `walSyncedLb dir 0 |d.H|`, `walNamed dir 0`,
+  `walTornI dir 0`, which are its own premises again (repeated crashes: `walTornI_crash_restS_twice`).
+  `walFilesK_torn_crash` (`InvCrashImage.lean`): torn kept files at rest are the same files (`σ`, `Hs`) at incarnation
+  `0`, torn. New `real/WalTornRest.lean`: `walRestTornAt a i Hs w := walRestRepAt a i Hs w ∗ walTornI a.dir i` (the
+  form `storeR_allocW33At` takes, with the witness at its incarnation), `walRestTornAt_crash` (to `{a with W := W'}`,
+  `0`, the same `Hs`, `w`), `_twice`, and `walRestTornAt_tornRR` (the store's `tornAtR γw a i` and the witness give
+  `tornRR γw`).
+- **Defect:** lead 47 argued, without proof, that the next crash's premise holds again; the lemma took the premise on the
+  view's `d.m`, which a WAL at rest does not state (it holds `walSyncedLb … |Hs|`).
+- **Evidence:** a crash of a WAL synced to its end keeps its whole history (`walImgS` at a mark ≥ `|H|` is `H`), and the new
+  generation's marks are raised (`raiseM`).
+- **Decision:** add; the owner (WAL lead 56's flag in `RestW`/keep) holds `walRestTornAt` and calls `walRestTornAt_crash`
+  in `restTransfer`. Untrusted, premise side; counted open until the store consumes it.

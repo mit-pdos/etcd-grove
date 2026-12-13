@@ -168,7 +168,7 @@ structure StoreLaws (R : ImgR etcdDistGF) : Prop where
 /-- I-R. The image protocol, crash projections and both identities are already available. -/
 theorem specs (h : StoreLaws (member c d bl i a)) : (member c d bl i a).Specs where
   nrPers := fun _ _ => by show Persistent iprop(False); infer_instance
-  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
+  nrBlank := fun _ _ => by show _ ∗ iprop(False) ⊢ _; iintro ⟨-, %hF⟩; exact hF.elim
   nrCrash := by
     intro L L' w w' _ _
     show ⊢ iprop(False) -∗ _
@@ -199,7 +199,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     (h : StoreLaws (member c d bl i a)) : FreshSpecs (member c d bl i a) c d bl i where
   rowsP := facade_rowsP (parts c d bl i a) c d bl i
   relFresh := fun _ => Iff.rfl
-  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
+  nrBlank := fun _ _ => by show _ ∗ iprop(False) ⊢ _; iintro ⟨-, %hF⟩; exact hF.elim
   clEq := rfl
   idEq := rfl
   whEq := fun _ _ => rfl

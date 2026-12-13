@@ -455,8 +455,10 @@ The fields used only at an image (`dataOpen`, `walOpen`, `protoCrash`) are premi
 structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] : Prop where
   /-- (I-S; ledger "T3 restart consumer") the non-return witness is persistent, -/
   nrPers : ∀ L w, Persistent (R.NR L w)
-  /-- names a WAL with a record (a T3 rename follows a `Save` that wrote one; `armU_of_diskFresh`), -/
-  nrBlank : ∀ L w, R.NR L w ⊢ ⌜¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))⌝
+  /-- names a WAL with a record (a T3 rename follows a `Save` that wrote one; `armU_of_diskFresh`), read at the WAL's
+  owner (`RestW`, which holds the flag's authority and its invariant; codex-1 7678860193: owner-side, `RestW` kept), -/
+  nrBlank : ∀ L w, R.RestW L w ∗ R.NR L w ⊢
+    R.RestW L w ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))⌝
   /-- and survives a crash, at rest (`w' = w`) or of a running WAL (`walAbsCrashG`). -/
   nrCrash : ∀ (L L' : GooseLocalGS GF) (w w' : WalAbs), L'.goose_go_local_context = lctx →
     (w' = w ∨ Perennial.EtcdGrove.Skel.Model.walAbsCrashG (R.K.αw w) (R.K.αw w')) →
