@@ -88,13 +88,15 @@ theorem kvLogsPubM_insert (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mv
 
 /-- **The log after the next entry, deposited ahead, in the mode** (`applied_predeposit`'s
 counterpart): the apply thread deposits a log `L` extending its current one as the log applied
-through `v' = v + 1`, `L` the mode's model of the committed raft log through `v'`. -/
+through `v' = v + 1`, `L` the mode's model of the committed raft log through `v'`. (B9) LT's mark moved to `v'`
+with the lent inputs (`ltLend`), the rest `R` given back. -/
 theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
-    (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) (c : w64) :
+    (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) (c : w64) (R : IProp GF) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAtM γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c ={⊤}=∗
-      srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
-  iintro #Hinv Hown #HL₀ #HkA Hcl #Hnf
+      kvLogAtM γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c -∗
+      ltLend (mvcc.api.mvccLeases E.γ) γr v v' R ={⊤}=∗
+      srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ R := by
+  iintro #Hinv Hown #HL₀ #HkA Hcl #Hnf Hlt
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBodyM at Hi
@@ -127,8 +129,9 @@ theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
   imod ghostVar_update_halves true γr.pend false false $$ Hpo Hp with ⟨Hpo, Hp⟩
   ihave #Hkl' := kvLogsPubM_insert E γr M v0 v' L $$ [Hkl HkA]
   · iframe Hkl HkA
-  icases appliedFloor_set E γr v0 v0 v' c false true (by omega) $$ [Hfl Hcl] with ⟨Hfl, Hcl⟩
-  · iframe Hfl Hcl Hnf
+  icases appliedFloor_set E γr v0 v0 v' c v' true R (by omega) (by rw [if_pos rfl]; omega) $$ [Hfl Hcl Hlt]
+    with ⟨Hfl, Hcl, HR⟩
+  · iframe Hfl Hcl Hnf Hlt
   imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBodyM
@@ -142,7 +145,7 @@ theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     · exact Or.inr ⟨rfl, hv⟩
     · exact Or.inl (hk k L' h)
   imodintro
-  iframe Hcl
+  iframe Hcl HR
   iunfold srvAppliedPre
   iframe Hown Hpo
   isplitr
@@ -152,14 +155,17 @@ theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
 /-- **The ghost applied index jumps, in the mode** (`applied_jump`'s counterpart, a snapshot's
 install): with the auth state at `i` published (`appliedPubM`: with auth on, the state after the
 image's log, `srvApplyKVOn_appliedPub`), the apply thread raises the ghost index to `i` and
-publishes `L`, the mode's KV model of the committed log through `i`. -/
+publishes `L`, the mode's KV model of the committed log through `i`. (B9) LT's mark moved to `i` with the lent
+inputs (`ltLend`: the restored lessor's anchor at `i`), the rest `R` given back. -/
 theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
-    (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) (c : w64) :
+    (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) (c : w64) (R : IProp GF) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
       kvLogAtM γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM E γr i -∗
-      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr i c ={⊤}=∗
-      srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
-  iintro #Hinv Hown #HL₀ #HkA #HcL #Hpub Hcl #Hnf
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr i c -∗
+      ltLend (mvcc.api.mvccLeases E.γ) γr a i R ={⊤}=∗
+      srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L ∗
+        dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ R := by
+  iintro #Hinv Hown #HL₀ #HkA #HcL #Hpub Hcl #Hnf Hlt
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBodyM at Hi
@@ -195,9 +201,10 @@ theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64
   · iframe Hkl' Hpub
   imod monoNat_halves_update γr.applied (uint.nat v0) (uint.nat i) (by word) $$ Hown Hauth
     with ⟨Hown, Hauth, #Hlb⟩
-  icases appliedFloor_set E γr v0 i i c false false ⟨Int.le_refl _, fun h => by cases h⟩ $$ [Hfl Hcl]
-    with ⟨Hfl, Hcl⟩
-  · iframe Hfl Hcl Hnf
+  icases appliedFloor_set E γr v0 i i c i false R ⟨Int.le_refl _, fun h => by cases h⟩
+      (by rw [if_neg (by decide)]; omega) $$ [Hfl Hcl Hlt]
+    with ⟨Hfl, Hcl, HR⟩
+  · iframe Hfl Hcl Hnf Hlt
   imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBodyM
@@ -213,12 +220,32 @@ theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64
       · exact Or.inl (by have := hk k L' h; omega)
     iunfold appliedLogAt; iexact HLi
   imodintro
-  iframe Hcl
+  iframe Hcl HR
   iunfold srvAppliedOwn
   iframe Hown Hpo
   iunfold appliedAtLeast
   iframe Hlb
   iunfold appliedLogAt; iexact HLi
+/-- (#90 keepAliveOnce LT, B9; ledger Session 31, 4) **An anchor's certificate at the server's handle is its domain at
+its index** (`ltPsi`, the saved predicate's agreement; a later, `ltDomAt` is timeless). -/
+theorem ltCert_domAt (γl : GName) (γr : ReadNames) (x : lease.LtAnc) :
+    lease.ltPsiPin (GF := GF) γl (ltPsi γr) ∗ lease.ltCert γl x ⊢ ▷ ltDomAt γr x.2.1 x.2.2 := by
+  iintro ⟨#Hpin, #Hc⟩
+  iunfold lease.ltPsiPin at Hpin
+  iunfold lease.ltCert lease.ltCertAt at Hc
+  icases Hpin with ⟨%γt, #Hp, #Hs⟩
+  icases Hc with ⟨%γt', %Ψ, #Hp', #Hs', #HΨ⟩
+  ihave %Eq := lease.lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst Eq
+  ihave #Hag := saved_pred_agree γt.ψ DFrac.discard DFrac.discard (ltPsi γr) Ψ x.2 $$ Hs Hs'
+  inext
+  ihave #Hiff := internalEq_iff _ _ $$ Hag
+  icases Hiff with ⟨-, #Hfrom⟩
+  ihave #H := Hfrom $$ HΨ
+  iunfold ltPsi at H
+  iunfold ltDomAt
+  iexact H
+
 /-- **The apply thread's floor at its applied log** (#90 S7b, pg34; for `applied_predepositM`/`applied_jumpM`):
 the apply thread's rest at the applied log `A` (`srvRestM`, its `¼` of `γcl` at `srvClaimM γr A`) and `A` committed,
 through the index `i`: the `¼` lent, T3′'s floor at `i`, and the rest back for the `¼`. -/

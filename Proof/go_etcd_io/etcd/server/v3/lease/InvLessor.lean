@@ -2977,6 +2977,7 @@ theorem lessorPinG_agree (γl : GName) (lp lp' : Loc) (γga γga' γcl γcl' : G
   have h2 := H.2
   cases h2; exact ⟨rfl, rfl, rfl⟩
 
+omit package_sem in
 /-- Two pins of one ghost map agree on the reader-side names. -/
 theorem lessorPinR_agree (γl : GName) (γr γr' : LessorRdNames) :
     lessorPinR (GF := GF) γl γr ∗ lessorPinR γl γr' ⊢ ⌜γr = γr'⌝ := by
@@ -2987,6 +2988,7 @@ theorem lessorPinR_agree (γl : GName) (γr γr' : LessorRdNames) :
   have h2 := H.2
   cases h2; rfl
 
+omit package_sem in
 /-- The lessor's time names are unique. -/
 theorem lessorPinT_agree (γl : GName) (γt γt' : LessorTimeNames) :
     lessorPinT (GF := GF) γl γt ∗ lessorPinT γl γt' ⊢ ⌜γt = γt'⌝ := by
@@ -3079,6 +3081,7 @@ theorem ltOwn_facts (γl : GName) (ans : List LtAnc) :
   · ipureintro; exact Hpw
   iexact Hc
 
+omit package_sem in
 /-- (B9) **A lower bound of the anchors is a prefix of the apply thread's.** -/
 theorem ltOwn_lb_prefix (γl : GName) (ans ans0 : List LtAnc) :
     ltOwn (GF := GF) γl ans ∗ ltAncLb γl ans0 ⊢ ltOwn γl ans ∗ ⌜ans0 <+: ans⌝ := by

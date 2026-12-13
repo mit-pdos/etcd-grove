@@ -111,7 +111,7 @@ theorem srvClaimLatest_wp_loadF (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
   iunfold srvAppliedBodyM at Ha
   icases Ha with ⟨%vat, %v0, %L0, %M, %pp, Hv, Hauth, HM, Hpp, %HMk, #HL0, #Hc0, #Hkl, Hfl⟩
   iunfold appliedFloor at Hfl
-  icases Hfl with ⟨%af, %cf, Hgf, #Hcf, %Haf⟩
+  icases Hfl with ⟨%af, %cf, Hgf, #Hcf, %Haf, %am, #Hlm, %ham⟩
   ihave %Hcc := dghostVar_agree _ _ _ _ _ $$ Hg Hgf
   ihave #Hcf' := claimFloor_mono γr af v0 cf Haf.1 $$ Hcf
   icases claimFloor_applieds γr (1 : Qp).half v0 cf Ps $$ [Hauth] with ⟨Hauth, %HPc⟩
@@ -124,7 +124,10 @@ theorem srvClaimLatest_wp_loadF (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
   · inext; iunfold srvAppliedBodyM; iexists vat, v0, L0, M, pp; iframe Hv Hauth HM Hpp HL0 Hc0 Hkl
     isplitr
     · ipureintro; exact HMk
-    iunfold appliedFloor; iexists af, cf; iframe Hgf Hcf; ipureintro; exact Haf
+    iunfold appliedFloor; iexists af, cf; iframe Hgf Hcf
+    isplitr
+    · ipureintro; exact Haf
+    iexists am; iframe Hlm; ipureintro; exact ham
   imod Hclose $$ [Hp Hm Hg] with -
   · inext; iexists pl, m, c; iframe Hp Hm Hg Hpo Ht
   imodintro
