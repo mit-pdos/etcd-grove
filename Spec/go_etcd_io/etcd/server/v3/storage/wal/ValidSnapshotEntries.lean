@@ -42,10 +42,11 @@ an error; with no WAL at `dir` (`o = none`) it fails (`readWALNames`). Or the fi
 `Type` a crash tore to 0 (`walTornI`): the loop has no `default` arm (S/wal.go:1080-1114) and reads on past
 it, so its commit may be the torn `Save`'s; then the list is `walValidSnaps` of the history extended by
 operations `os`, each a state-only `Save`, a snapshot or a drop (`TornOp`) that stands, up to a `Save`'s entries
-(`walOpVse`) and normalized against some state (`normOp`), for an operation of the WAL's pre-crash history `H0`
-(`walPreH`, fixed for the generation) past its own history (both up to the operations that write nothing,
-`walNzH`); when `os` is not empty, the history is (so erased) a prefix of `H0` (TORN, ledger 2026-12-07 and its
-amendments: only membership is claimed, not order). `ReadAll` on this incarnation fails (its premise).
+(`walOpVse`), for an operation `q` of the WAL's pre-crash history `H0` (`walPreH`, fixed for the generation) past
+its own history (both up to the operations that write nothing, `walNzH`), normalized (`normOp`) at the last state
+of `q`'s own prefix `A` of `H0` (`H0 = A ++ q :: B`), which covers the history (ledger 2026-12-13, W06 torn arm);
+when `os` is not empty, the history is (so erased) a prefix of `H0` (TORN, ledger 2026-12-07 and its amendments:
+only membership is claimed, not order). `ReadAll` on this incarnation fails (its premise).
 
 The caller holds the lock token (`walUnlockedTok`, framed, as the main tree's: W4a.1, finding F-W4b-2):
 no handle of the generation is open, so the whole history is in the segments and no segment changes
@@ -69,8 +70,8 @@ abbrev wal.ValidSnapshotEntries.spec (Mr : WalMarshal) : Prop :=
         (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
          WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
            ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
-             ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
-               walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+             ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
+               walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
            walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut))) }}
 
 end spec

@@ -53006,3 +53006,24 @@ Decision: as above (WAL lead 24).)
   needs `walDurCommitGe` of the restart image at `j`; the torn scan validates `j` over `d.H ++ os`): #92 7677650128,
   owned by agy-1 at `hBackend`.
 Decision: as above (WAL lead 34).
+
+## 2026-12-13 — W06 torn arm: the WAL's torn row pinned at its own prefix (branch `wal-pin/2026-12-13`; WAL lead 33 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Specs:** `wal/Abs.lean`'s `TgtPre` (the WAL representation's `WalAbsD.tgtPre`, at `NoAppend`); `wal.ValidSnapshotEntries.spec`'s
+  torn post (`Spec/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEntries.lean`) and its restatements (`validSnapshotEntries`'s
+  `TornQ`, `Robust.vseOutL`); `real/WalKeepRVse.lean`'s `tornScanR`.
+- **Defect:** `TgtPre` keeps each target record as a record of an operation of `lay.pre` normalized against SOME state (`RecOfOp`'s
+  `∃ p`), so the torn row the VSE post and `tornScanR` carry loses the prefix the operation was written after. WAL lead 29's
+  counterexample `row_not_pin` (`/shared/tmp/zeldovich-proving-3/wal/l29/PinScratch.lean`, #92 7677436910): `tornScanR`'s row
+  holds where `tornRowPin` does not, so the torn arm of `restart_wal_vse` cannot reach `tornPreCert.law`.
+- **Change (codex-1's plan, #92 7677494578; producer scratch `born-glue-codex1/PinDirect.lean`, VM pin7.log):** `TgtPre` becomes
+  codex-1's `pinPre`: each target record is `pinned`: `lay.pre = A ++ q :: B`, `walNzH d.H <+: walNzH A`, `q` writes something,
+  the record is one of `opDs (wop A q)` (normalized at `A`'s own last state), and `A`'s last state is non-empty if `d.H`'s is.
+  The crash producer is `crashPin` (`lastSegRecs_pinned` on the appended arm, `pinned_prefix` on the kept arm); the reader is
+  `vseOut_pinnedRead` (`TornPin` for `TornQ`); the VSE post's row becomes `tornPin_rows`' (`q ∈ (walNzH H0).drop |walNzH d.H|`,
+  `H0 = A ++ q :: B`, `walNzH d.H <+: walNzH A`, normalized at `walLastHS A`), a strengthening of the old row (its `p` is
+  `walLastHS A`). `tornScanR` carries the unconditional prefix `walNzH d.H <+: walNzH H0` and `tornRowPin d.H H0` per record
+  (the prefix from `hnew`/`hold` at `walKeepR_vse`, `os = []` contradicting `hold`). `RecOfOp`, `recOfOp_prefix`,
+  `lastSegRecs_suffix` go.
+- **Polarity:** untrusted (WAL representation, intermediate WAL spec, restart-store scan record; every one stronger for the
+  consumer). No axiom, trusted model or final statement.
