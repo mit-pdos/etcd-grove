@@ -44401,3 +44401,28 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
 - **Polarity / reach:** premise side of theorem A (intermediate specs: weaker preconditions, the same or weaker
   posts); no axiom, trusted text or final statement.
 - **Decision:** member-start lead 17 (untrusted; no approval needed).
+
+## 2026-12-12 — Step 2: one predicate for a snapshot's reported membership, `epCsSnap` (I-N; member-start lead 18)
+
+- **Specs:** `epCsSnap` (new, InvApplier), `epReplayCfg` (InvApplier), `replayImageMetadata` and
+  `EtcdServer.createMergedSnapshotMessage.spec`/`specCaughtUp` (their `V` binder and `V ⊆ cfg` premise go), the internal
+  `applyResR_start` (EtcdServer__run: `hids` goes), `rnRestartOk` (InvRaftNode: the top-level bootK0 conjunct and
+  `rnRestartOk_bootK0` go), `EtcdServer.applyAll.specBatch` (its last premise, `boot.length ≤ max k0 |a0|`, goes) and
+  `run_job_body`'s `hbk0`.
+- **Defect:** the replay window's boot configuration (`epReplayCfg`'s arm, `replayImageMetadata`'s `useBoot` arm) was
+  required to be the voters' (`epCsVoters`). At a restart inside the boot batch it is the recovered boot prefix
+  (`epCsAt` at `A₀`), so lead 15 kept it with `rnRestartOk`'s bootK0 conjunct and `applyAll.specBatch`'s bootK0 premise,
+  both false at step D's restarts inside the boot window.
+- **Change (coordinator's ruling 2, I-N approved):** `epCsSnap γs i cs := ∃ W, epCsIs cs (simple W) ∗ ⌜W ≠ ∅ ∧ W ⊆ cfg ∧
+  (boot.length ≤ pre.length + i → W = cfg)⌝` ("the conf state at index `i` reports a certifiable membership": exactly
+  `epCsCfg_snapOk`'s output). `epReplayCfg`'s arm is `epCsSnap γs base p`; `replayImageMetadata`'s boot arm
+  `epCsSnap γs (uint.nat ci) boot`; the merged message takes `epCsSnap γs (uint.nat snapi) cs` and posts
+  `∃ W, confStateIs c (simple W) ∧ W ≠ ∅ ∧ W ⊆ cfg ∧ (boot.length ≤ pre.length + labelIndex → W = cfg)` (ahead and not
+  in the boot arm: `W = cfg`, from `replayConfigRead`, unchanged until D; `cfg ≠ ∅` from the precondition's `W`).
+  `applyResR_start` takes `⌜A₀ = []⌝ ∨ epCsSnap ρ.raft |A₀| cs`, which `run` makes from `epCsAt` at `A₀`
+  (`epCsAt_snap`, through `srvMemIds_snapOk`): no `hids`, no bootK0. Then the bootK0 conjunct/premise have no user and
+  go; `nonissues/etcd-boot-batch-snapshot-partial-confstate.md` becomes `blocks-proof: no`.
+- **Polarity / reach:** premise side of theorem A (intermediate specs: the merged message's precondition asks for
+  `W ≠ ∅` and the guarded equality, which every caller has; its post is weaker ahead of the cursor; `rnRestartOk` and
+  `specBatch` lose a conjunct/premise). No axiom, trusted text or final statement.
+- **Decision:** coordinator (ruling 2, I-N), carried out by member-start lead 18.
