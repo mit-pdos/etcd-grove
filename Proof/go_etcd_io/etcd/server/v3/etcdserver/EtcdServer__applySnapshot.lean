@@ -285,6 +285,10 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         iapply key; iexact HGall
       ihave HLo := srvLtAt_own E γr A _ $$ HLa
       -- (#90 LT, ledger Sessions 28-29) the image's certificate at `A'` (`ltPsi_restart`), for `Recover`
+      -- (B9; ledger Session 33) the image's domain at its index, for LT's mark after `Recover`
+      ihave #HLpsi : ltPsi γr (uint.nat γr.raft.ai0 + A'.length, recs.map (·.1)) $$ []
+      · iapply (ltPsi_restart γr A' _ hpre0 (by first | exact hperm' | (rw [← appliedTableM_true]; exact hperm')))
+        iexact HAlb
       ihave #HLc : lease.ltCertAt (mvcc.api.mvccLeases E.γ) (uint.nat γr.raft.ai0 + A'.length, recs.map (·.1)) $$ []
       · iapply (lease.ltPsiPin_cert (mvcc.api.mvccLeases E.γ) (ltPsi γr))
         isplitl []
@@ -401,6 +405,10 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     · iintro !> %_ %_ %_ %hm
       exfalso; simp at hm
     -- (#90 LT, ledger Sessions 28-29) the image's certificate at `A'` (`ltPsi_restart`), for `Recover`
+    -- (B9; ledger Session 33) the image's domain at its index, for LT's mark after `Recover`
+    ihave #HLpsi : ltPsi γr (uint.nat γr.raft.ai0 + A'.length, ([] : List (w64 × w64 × w64)).map (·.1)) $$ []
+    · iapply (ltPsi_restart γr A' _ hpre0 (by rw [← appliedTableM_true, hTnilM]; simp))
+      iexact HAlb
     ihave #HLc : lease.ltCertAt (mvcc.api.mvccLeases E.γ) (uint.nat γr.raft.ai0 + A'.length, ([] : List (w64 × w64 × w64)).map (·.1)) $$ []
     · iapply (lease.ltPsiPin_cert (mvcc.api.mvccLeases E.γ) (ltPsi γr))
       isplitl []

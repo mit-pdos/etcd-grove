@@ -3779,6 +3779,24 @@ theorem ltMarkIf_on (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (h : E.lg = 
     ltMarkIf (GF := GF) E γr a = ltMark (mvcc.api.mvccLeases E.γ) γr a := by
   unfold ltMarkIf; rw [h]; rfl
 
+/-- (B9; ledger Session 33) **The mark at an environment with the same cluster and store** (the snapshot's new
+environment, `snapE`). -/
+theorem ltMarkIf_env (E E' : apply.AEnv GF) (γr : ReadNames) (a : w64) (h1 : E'.lg = E.lg) (h2 : E'.γ = E.γ) :
+    ltMarkIf (GF := GF) E γr a ⊢ ltMarkIf E' γr a := by
+  unfold ltMarkIf; rw [h1, h2]
+
+/-- (B9; ledger Session 33) **The mark at an anchor at the index itself** (the snapshot's restore: `Recover`'s new
+last anchor at the image's index, its domain there; `ltMark_init`, by the cluster). -/
+theorem ltMarkIf_of_last (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (ans : List lease.LtAnc) (x : lease.LtAnc)
+    (hlast : ans.getLast? = some x) (hx : x.2.1 = uint.nat a) (h0 : uint.nat γr.raft.ai0 ≤ uint.nat a) :
+    lease.ltAncLb (GF := GF) (mvcc.api.mvccLeases E.γ) ans ∗ ltDomAt γr x.2.1 x.2.2 ⊢ ltMarkIf E γr a := by
+  cases h : E.lg
+  · rw [ltMarkIf_off E γr a h]
+    iintro -
+    itrivial
+  · rw [ltMarkIf_on E γr a h]
+    exact ltMark_init _ γr a ans x hlast hx h0
+
 /-- (B9; ledger Session 32) **`ltLend` in a cluster that grants leases**, `R` alone in one that grants none. -/
 def ltLendIf (E : apply.AEnv GF) (γr : ReadNames) (a am' : w64) (R : IProp GF) : IProp GF :=
   if E.lg then ltLend (mvcc.api.mvccLeases E.γ) γr a am' R else R

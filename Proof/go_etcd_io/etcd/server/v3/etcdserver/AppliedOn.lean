@@ -380,6 +380,38 @@ theorem srvRestM_floorLt (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
   iunfold apply.claimHalf
   iframe Hq Hck Hpk Hok Hle
 
+open Iris.ProofMode in
+/-- (#90 keepAliveOnce LT, B9; `/shared/tmp/lease-lt-design.md`, ledger Sessions 32, 33) **LT's law: the mark at least
+at an applied index**: in a cluster that grants leases, the applied index's invariant and a lower bound `c` of the
+applied index give LT's mark at an index `a ≥ c` (`appliedFloor`'s: at the ghost index, or one past it while
+deposited). -/
+theorem ltMark_of_applied (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (hlg : E.lg = true) :
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ appliedAtLeast γr c ={⊤}=∗
+      ∃ a : w64, ⌜uint.Z c ≤ uint.Z a⌝ ∗ ltMark (mvcc.api.mvccLeases E.γ) γr a := by
+  iintro #Hinv #Hc
+  iunfold srvAppliedInvM at Hinv
+  iinv Hinv with Hi Hclose
+  iunfold srvAppliedBodyM at Hi
+  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#HcL, >#Hkl, >Hfl⟩
+  iunfold appliedAtLeast at Hc
+  ihave %Hle := monoNatLbOwn_valid γr.applied _ _ _ $$ Hauth Hc
+  icases appliedFloor_mark E γr v0 p $$ Hfl with ⟨Hfl, %am, #Hm, %ham⟩
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
+  · inext
+    iunfold srvAppliedBodyM
+    iexists vat, v0, Lc, M, p
+    iframe Hat Hauth HM Hp HLc HcL Hkl Hfl
+    ipureintro; exact HMk
+  imodintro
+  iexists am
+  isplitr
+  · ipureintro
+    have h1 := Hle.2
+    have h2 : uint.Z am ≥ uint.Z v0 := by split at ham <;> omega
+    word
+  rw [← ltMarkIf_on E γr am hlg]
+  iexact Hm
+
 end applied
 
 section server

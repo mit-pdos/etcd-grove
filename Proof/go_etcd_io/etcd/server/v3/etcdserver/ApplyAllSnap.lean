@@ -284,7 +284,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold srvSnapAppliedOn at Hsapp
   iunfold srvSnapAppliedG at Hsapp
   icases Hsapp with ⟨%γ', %TM', %E', %b', %st', %d', %x', %cs', %L, %Hsa1, #Hsrv1, Hai, Hat, Hsd,
-    Hsm, Hcs, #Hcso, Hst, Hbe, Hlr, Hbr, HKV, HRS, Hstopc, Hbo, Hγt, Hpath, #Hbf', Htlive,
+    Hsm, Hcs, #Hcso, Hst, Hbe, Hlr, Hbr, HKV, HRS, #HmkS, Hstopc, Hbo, Hγt, Hpath, #Hbf', Htlive,
     ⟨%kv', #Hkvf', #Hkvi', %Hkve⟩⟩
   obtain ⟨hbs, hkb', hP', hRO', hlo', hci', hxl, hxcr, hxch, hL⟩ := Hsa1
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
@@ -343,8 +343,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases srvRestM_floor E' γr A' sv.Metadata'.Index' hiL $$ [HRS HA'] with ⟨Hcq, #Hnf, HRSw⟩
   · iframe HRS HA'
   imod applied_jumpM s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
-      (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv Hif.pre) _
-    $$ Hainv1 Hao Hlog HkL Hic Hpub Hcq Hnf with ⟨Hao, #Hlb, #Hlog1, Hcq⟩
+      (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv Hif.pre) _ iprop(True)
+    $$ Hainv1 Hao Hlog HkL Hic Hpub Hcq Hnf [] with ⟨Hao, #Hlb, #Hlog1, Hcq, -⟩
+  · -- (B9; ledger Session 33) the mark at the image's index, the restored lessor's (`srvSnapAppliedG`'s); the old one dropped
+    iintro -
+    isplitl
+    · iexact HmkS
+    · itrivial
   ihave HRS := HRSw $$ Hcq
   iunfold isWaitTime at Hwt
   icases Hwt with ⟨%wi, %Hwi, -, #HTrig⟩

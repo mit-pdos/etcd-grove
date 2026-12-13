@@ -185,7 +185,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   iunfold snapWalkPost at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua,
     %Hpure, #HB, #HhkAt', #HbhF', #HSC, -, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
-    #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, Hγt, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HLaW, HEv,
+    #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, Hγt, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HLaW, #HmkW, HEv,
     #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt, HcrO, HWtn, Htl, Hlgr, Hai, Hatt,
     Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HckN, HokN, HRD0, -⟩
   obtain ⟨hP', hcm', hm0, hbr', hcov, hgnn, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -, -, -, ho11, ho12⟩ :=
@@ -337,6 +337,11 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- (R2b-3d stage 3) the new backend's stop channels at the server's own resources
   ihave #HSCs : srvStopChans (GF := GF) γr.raft.raft.cl (snapγ γ π0 d'.γB) d' $$ []
   · iunfold srvStopChans; rw [← hP']; iframe HB HSC
+  ihave #HmkE : ltMarkIf (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)
+      ci d' g d'.γB al ast lp cl d'.be γL) γr sv.Metadata'.Index' $$ []
+  · iapply (ltMarkIf_env E (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)
+      ci d' g d'.γB al ast lp cl d'.be γL) γr sv.Metadata'.Index' rfl rfl)
+    iexact HmkW
   imodintro
   iunfold srvSnapAppliedG
   iexists snapγ γ π0 d'.γB, metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P,
@@ -350,7 +355,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
       snapSt_ciEff γ π0 d'.γB _ _ hm0, Hx'.1, Hx'.2.2, Hx'.2.1, hcov⟩
   iunfold epConfState
   simp only [snapE_authMode]
-  iframe Hsrv' Hai Hatt Hds Hms Hcsa Hcs Hcso Hat Hab Hlgr Hbmr HKV' HRest HSCs Hbo Hγt Hpath Hbf Htl
+  iframe Hsrv' Hai Hatt Hds Hms Hcsa Hcs Hcso Hat Hab Hlgr Hbmr HKV' HRest HmkE HSCs Hbo Hγt Hpath Hbf Htl
   -- the KV, the store's handle kept by the restore
   iexists E.kv
   simp only [snapE_γ, snapE_kv]

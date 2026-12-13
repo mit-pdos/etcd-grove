@@ -305,6 +305,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        -- (`ltPsi_restart` at `A'`), for `Recover`
        srvLtOff E γr A ∗
        lease.ltCertAt (mvccLeases E.γ) (uint.nat γr.raft.ai0 + A'.length, recs.map (·.1)) ∗
+       -- (B9; ledger Session 33) the image's domain at its index, for LT's mark after `Recover`
+       ltPsi γr (uint.nat γr.raft.ai0 + A'.length, recs.map (·.1)) ∗
        -- (in the monotone mode, every id of `U` live: `ever_live_modeM`)
        □ (⌜mono = true → ∀ u ∈ U, u ∈ L0⌝ -∗
          [∗list] x ∈ recs, ⌜x.1 ∉ U⌝ ∨ lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
@@ -370,7 +372,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
-  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, HLo, #HLc, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, HLo, #HLc, #HLpsi, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -864,6 +866,16 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE HLtO
     try (ipureintro; exact hlt)
   -- (#90 LT, ledger Session 29) `Recover`'s new anchor at the image's index: the anchors at `A'`
+  -- (B9; ledger Session 33) LT's mark at the image's index: `Recover`'s new last anchor there, its domain (`HLpsi`)
+  icases lease.ltOwn_facts _ _ $$ HLtN with ⟨HLtN, #HlbN, -, -⟩
+  ihave #HdomN : ltDomAt γr (uint.nat γr.raft.ai0 + A'.length) (recs.map (·.1)) $$ []
+  · iunfold ltPsi at HLpsi
+    iunfold ltDomAt
+    iexact HLpsi
+  ihave #HmkN : ltMarkIf E γr sv.Metadata'.Index' $$ []
+  · iapply (ltMarkIf_of_last E γr sv.Metadata'.Index' (ans ++ [(jN, uint.nat γr.raft.ai0 + A'.length, recs.map (·.1))]) (jN, uint.nat γr.raft.ai0 + A'.length, recs.map (·.1))
+      (by simp) (by have := hiA; word) (by have := hiA; word))
+    iframe HlbN HdomN
   ihave HLaN : srvLtAt E γr A' Lr $$ [HLtN]
   · iapply (srvLtAt_snoc E γr A' ans (recs.map (·.1)) Lr jN (fun _ => hperm.mem_iff.symm))
     iexact HLtN

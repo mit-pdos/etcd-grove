@@ -262,6 +262,8 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     apply.ltHalfK E Lr ∗ apply.ltHalfK E Lr ∗
     -- (#90 LT, ledger Sessions 28-29) the apply thread's anchors after `Recover`'s, at the image's index
     srvLtAt E γr A' Lr ∗
+    -- (B9; ledger Session 33) LT's mark at the image's index (`Recover`'s new last anchor there)
+    ltMarkIf E γr sv.Metadata'.Index' ∗
     apply.everOwn E (U ++ recs.map (·.1)) ∗
     □ ([∗list] x ∈ recs, lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
     -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`srvApplyKV`'s): its
@@ -346,6 +348,8 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
     applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr A' ∗
+    -- (B9; ledger Session 33) LT's mark at the image's index, for the jump (`applied_jumpM`)
+    ltMarkIf E' γr sv.Metadata'.Index' ∗
     -- (the mvcc merge) `lean`'s `srvKVCloserW s E'` was here: over the API the close right is the
     -- apply thread's `mvccOpen` (`srvApplyKVM`'s `cmpOwn`)
     srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
