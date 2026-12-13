@@ -52828,3 +52828,26 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Not changed:** `metaSnap.law` (unconditional) stays the input of the general specs at an arbitrary `rd` (not theorem
   A's fresh path). No trusted text: no axiom, `TrustedCode` or final statement moves.
 - **Next (codex-1's widening, #92 7677097155):** the restart constructor's `metaSnap` wiring, the same way.
+
+## 2026-12-13 — D67 lead 12: the restart constructor's `metaSnap` at the mode `rd`; both cores' env ties at the actual `!au` (branch `d67-mode/2026-12-13`; D67 lead 12 under zeldovich-proving-3; codex-1 #92 7677097155, 7677743210; RECORD, before the edit)
+
+- **Defect (of the walks' contracts, not of Go):** the restart walk's contract `bootContractRC` (and the fresh core's
+  `bootFreshK.law`, `bootContractL`) state `bootOkRK`/`bootOkKP` at the default mode `rd = false`, so the cores close
+  `srvEnvOk`'s tie `γA.rd = true → au = false` by `absurd`, and the restart backend's `metaSnap` can only come from the
+  unconditional `metaSnap.law`, which is not provable at `rd = false` (lead 11's finding). The restart backend specs
+  quantify `rd` inside, so no producer can use `metaSnap.lawAt true`.
+- **Change (1), the restart backend specs at a mode parameter:** `bootstrapBackend.specRestartAt nt Fw Ph Tk rd`,
+  `specRestartAtM … rd` and `specRestartT rd` take `rd` as a def parameter (the inner binder removed);
+  `wp_proofRestartAtM`/`wp_proofRestartAt`/`wp_proofRestartT` take `rd` and `metaSnap.lawAt rd` (through
+  `metaSnap.rowsAt` at the alloc's `γA.rd = rd`). Callers generic in `rd` take the spec `∀ rd` (unchanged meaning) and
+  the general links pass `lawAt_of_law hMS rd`.
+- **Change (2), the walks' contracts at `rd`:** `dataR.bootstrapBackend.spec … rd` (D61) posts its rows at `rd`;
+  `RestartHyps … rd` carries it; `bootstrap.wp_restartWalk` and its row helpers (`walFromSnap(R)_wp`,
+  `bootBackendRowsRAtX_*`, `borrowBR_realAt`) are generic in `rd`; `bootContractRC … rd` posts `bootOkRK (rd := rd)`;
+  `imgRestart.law` gives it at `rd = true` (the deployment's `!au`, `au = false`); `NewServer.specRCore`'s `#Hboot` is
+  at `!ρ.rd.kv.au` and the core proves the tie from the allocated names (`HγB`'s `γA.rd = !au`). The fresh core the same
+  way (`bootFreshK.law`/`bootContractL` at the mode the core instantiates at `!au`), as far as this lead reaches.
+- **Producer obligation (D61, agy-1's):** `dataR.bootstrapBackend.spec R W DM cfg γ S true`, from
+  `bootstrapBackend.wp_proofRestartAt … true (metaSnap_rdTrue …)`: no `metaSnap.law` input.
+- **Not changed:** no trusted text, axiom or final statement. The 4 `bootstrap.wp_proof*` rows are E's gate and are not
+  meant to move again.
