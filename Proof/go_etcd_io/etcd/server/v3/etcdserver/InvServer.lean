@@ -109,6 +109,37 @@ takes (`mvcc.bkRTx γB P bl`, mvcc's reader token, is this by definition). -/
 def metaSlot (γB : backend.BNames) (P : backend.BParams) (bl : Loc) : IProp GF :=
   iprop(backend.rdTok γB P bl ∗ backend.bOpen γB backend.rdOpen)
 
+/-- (I-R; D67 layers 4b+3c, ledger 11ae0cb3d21) **The batch lock holder's lent read, at the names' mode**: at
+`γ.rd = true` its read of the backend `bl`'s shared read transaction (`backend.rtHeldBL`, 3c's read, lent to the
+post-lock hook), at `γ.rd = false` nothing. -/
+def rdHeld (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl rtx : Loc) (rv : backend.RView) :
+    IProp GF :=
+  if γ.rd then backend.rtHeldBL γB P bl rtx rv else iprop(emp)
+
+theorem rdHeld_false (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl rtx : Loc)
+    (rv : backend.RView) (h : γ.rd = false) : rdHeld (GF := GF) γ γB P bl rtx rv = iprop(emp) := by
+  unfold rdHeld; rw [h]; rfl
+
+theorem rdHeld_true (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl rtx : Loc)
+    (rv : backend.RView) (h : γ.rd = true) : rdHeld (GF := GF) γ γB P bl rtx rv = backend.rtHeldBL γB P bl rtx rv := by
+  unfold rdHeld; rw [h]; rfl
+
+/-- `rdHeld` at two locations equal in the mode that reads. -/
+theorem rdHeld_congr (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl1 bl2 rtx : Loc)
+    (rv : backend.RView) (h : γ.rd = true → bl1 = bl2) :
+    rdHeld (GF := GF) γ γB P bl1 rtx rv = rdHeld γ γB P bl2 rtx rv := by
+  cases hr : γ.rd
+  · rw [rdHeld_false _ _ _ _ _ _ hr, rdHeld_false _ _ _ _ _ _ hr]
+  · rw [h hr]
+
+/-- (I-R; D67 layers 4b+3c, ledger 11ae0cb3d21) **The resource of the meta reads without `RLock`** (the post-lock
+hook's `UnsafeConsistentIndex`), at the names' mode: the batch lock's token `γ.pend`, a reader slot, and the batch
+lock holder's lent read (`rdHeld`: at `γ.rd = true`, 3c's `rtHeldBL`). At `γ.rd = false` it is the earlier
+`token γ.pend ∗ metaSlot γB P bl`. -/
+def metaBL (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl rtx : Loc) (rv : backend.RView) :
+    IProp GF :=
+  iprop(token γ.pend ∗ metaSlot γB P bl ∗ rdHeld γ γB P bl rtx rv)
+
 /-- **The apply thread's meta reads of the backend `bl`, at its names** (2026-11-29, the meta-read
 fix): `b` is `bl`, the apply thread owns one of its reader slots (`metaSlot γB P bl`), and its
 `ReadTx` reads the meta keys at the boot-window view `bootView γ` (`isMetaBackend`; 2026-12-02:
@@ -122,8 +153,9 @@ def applyMetaAt (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (
   iprop(⌜b = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗
     metaSlot γB P bl ∗
-    isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl)
-      iprop(token γ.pend ∗ metaSlot γB P bl))
+    -- (I-R; D67 lead 8) the unlocked reads at the names' mode (`metaBL`), for any lent read
+    □ ∀ (rtx : Loc) (rv : backend.RView),
+      isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl) (metaBL γ γB P bl rtx rv))
 
 /-- **The boot window's meta reads of the backend `bl`, at its names** (persistent; 2026-12-02):
 `applyMetaAt` without the reader's slot: `b` is `bl`, whose `ReadTx` reads the meta keys at the
@@ -135,8 +167,9 @@ def bootMetaAt (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (b
     (b : GoInterface) : IProp GF :=
   iprop(⌜b = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗
-    isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl)
-      iprop(token γ.pend ∗ metaSlot γB P bl))
+    -- (I-R; D67 lead 8) the unlocked reads at the names' mode (`metaBL`), for any lent read
+    □ ∀ (rtx : Loc) (rv : backend.RView),
+      isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl) (metaBL γ γB P bl rtx rv))
 
 instance bootMetaAt_persistent (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
     (bl : Loc) (b : GoInterface) : Persistent (bootMetaAt (GF := GF) γ γB P bl b) := by
@@ -329,9 +362,10 @@ theorem wp_ci_getAt (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG :=
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hat, Hrt, #HP0, HM⟩ HΦ
   iunfold applyMetaAt at Hat
   icases Hat with ⟨%Hb, Hslot, #Hmb⟩
+  ihave #Hmb0 := Hmb $$ %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
   iapply (hC ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γB Pb bl)
-      iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Hslot] [HΦ Hst HM]
-  · iframe Hpkg Hci Hown Hmb Hrt Hslot
+      (metaBL γ γB Pb bl Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)))) $$ [Hown Hrt Hslot] [HΦ Hst HM]
+  · iframe Hpkg Hci Hown Hmb0 Hrt Hslot
   iapply ci_get_au (Lk := Lk) (M := M) (hM := hM) P γ ci b rt st hp
     (fun v => iprop(metaSlot γB Pb bl -∗ Φ v)) $$ Hinv HP0 Hst HM
   iintro Hst HM Hown Hrt Hslot
@@ -347,40 +381,57 @@ theorem wp_ci_getAt (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG :=
 it was 0. -/
 theorem wp_ci_unsafeGet (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (rt : w64)
-    (st : ApplyState) (hp : st.pending = false) (Lk : TLink GF := TLink.triv)
+    (st : ApplyState) (hp : st.pending = false)
+    -- (D67 lead 8; the scratch's `wp_ci_unsafeGet3c`) the batch lock holder's lent read at the names' mode, of the
+    -- backend `b` is at
+    (blr rtx : Loc) (rv : backend.RView)
+    (hb : γ.rd = true → b = interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #blr)
+    (Lk : TLink GF := TLink.triv)
     (hM : lkMoveK γ Lk iprop(True) := by exact lkMoveK_triv _) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
       ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗
-      token γ.pend) -∗
-      (applyThread γ (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend -∗
-        Φ #(ciEff γ st.k)) -∗
+      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv) -∗
+      (applyThread γ (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend ∗
+        rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv -∗ Φ #(ciEff γ st.k)) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
         (Val #())) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, #HP0, Htok⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, #HP0, Htok, Hrd⟩ HΦ
   iunfold applyBackend at Hbe
   icases Hbe with ⟨Hown, Hmb⟩
   iunfold applyMeta at Hmb
   icases Hmb with ⟨%γB, %Pb, %bl, %Hn, Hat⟩
   iunfold applyMetaAt at Hat
   icases Hat with ⟨%Hb, Hslot, #Hmb⟩
-  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γB Pb bl)
-      iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Htok Hslot] [HΦ Hst]
-  · iframe Hpkg Hci Hown Hmb Hrt Htok Hslot
+  -- the same names (4a's pins) and, in the mode that reads, the same location (`b`'s)
+  obtain ⟨hn1, hn2, hγB, hPb⟩ := Hn
+  subst hγB hPb
+  have hbl : γ.rd = true → blr = bl := fun hr =>
+    go.intoVal_inj ((interface_mkOk_inj _ _ _ _).1 ((hb hr).symm.trans Hb)).2
+  rw [rdHeld_congr γ γ.ph.bn γ.ph.bP blr bl rtx rv hbl] at *
+  ihave #HmbR := Hmb $$ %rtx %rv
+  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γ.ph.bn γ.ph.bP bl)
+      (metaBL γ γ.ph.bn γ.ph.bP bl rtx rv)) $$ [Hown Hrt Htok Hslot Hrd] [HΦ Hst]
+  · iframe Hpkg Hci Hown HmbR Hrt
+    iunfold metaBL
+    iframe Htok Hslot Hrd
   ihave HM : (iprop(True) : IProp GF) $$ []
   · itrivial
   iapply ci_get_au P γ ci b rt st hp
-    (fun v => iprop((token γ.pend ∗ metaSlot γB Pb bl) -∗ Φ v)) Lk iprop(True) hM $$ Hinv HP0 Hst HM
-  iintro Hst - Hown Hrt ⟨Htok, Hslot⟩
+    (fun v => iprop(metaBL γ γ.ph.bn γ.ph.bP bl rtx rv -∗ Φ v)) Lk iprop(True) hM $$ Hinv HP0 Hst HM
+  iintro Hst - Hown Hrt HBL
+  iunfold metaBL at HBL
+  icases HBL with ⟨Htok, Hslot, Hrd⟩
   iapply HΦ
-  iframe Hst Hrt Htok
+  iframe Hst Hrt Htok Hrd
   iunfold applyBackend
   iframe Hown
   iunfold applyMeta
-  iexists γB, Pb, bl
+  iexists γ.ph.bn, γ.ph.bP, bl
   isplitr
-  · ipureintro; exact Hn
+  · ipureintro; exact ⟨hn1, hn2, rfl, rfl⟩
   iunfold applyMetaAt
   isplitr
   · ipureintro; exact Hb
@@ -506,9 +557,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- The post-lock hook's contract (persistent). (keepfix (c), 2026-11-28, row A of `keepfix-c-AB.md` /
 `keepfix-c-design.md` rev 2, approved) Of the cluster `cl`: the caller also holds the raft term's mirror (given
-back), a loaded state, and the triple predicate of the applying pair at the current raft term. -/
+back), a loaded state, and the triple predicate of the applying pair at the current raft term. (I-R; D67 layer 4b,
+lead 8, ledger 11ae0cb3d21) At the names' mode: at `γ.rd = true` the caller lends the hook its read of the backend
+`bl` that `b` is (`rdHeld`: `backend.rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv`), which the hook's unlocked read uses
+(`metaBL`) and gives back; at `γ.rd = false` nothing is lent (`emp`). -/
 def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName) (f : val) : IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface),
+  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
     {{ batchLockInv γ TM ∗ applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
         lendHalf γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
@@ -517,10 +571,13 @@ def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp 
           stLoaded γ st = st⌝ ∗
         -- (keepfix) the predicate of the triple the hook stores: the applying pair at the current raft term
         -- (step 1: certificate-free, `srvCITriple0`; step 2: `srvCITriple`)
-        □ srvCITriple0 cl i t rt }}
+        □ srvCITriple0 cl i t rt ∗
+        ⌜γ.rd = true → b = interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
-        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false }})
+        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
 
 instance hookSpec_persistent (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName)
     (f : val) : Persistent (hookSpec (GF := GF) γ ci cl TM γw f) := by

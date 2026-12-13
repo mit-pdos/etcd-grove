@@ -307,9 +307,10 @@ theorem walAbsD_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
       | snap m al => simp [walZeroB] at hzb
       | drop hs => simp [walZeroB] at hzb
     intro y hy
-    have := htp hz2 y hy
-    show walNzH (d.H ++ [o]) <+: _ ∧ _
-    rw [hnz, hls]; exact this
+    obtain ⟨hp, A, B, q, e, hpA, hn, hm, hne⟩ := htp hz2 y hy
+    show walNzH (d.H ++ [o]) <+: _ ∧ pinned Mr (d.H ++ [o]) lay.pre y
+    refine ⟨by rw [hnz]; exact hp, A, B, q, e, by rw [hnz]; exact hpA, hn, hm, fun h => hne ?_⟩
+    rw [← hls]; exact h
 
 /-! ## The sync's commit -/
 

@@ -304,7 +304,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
     · iexact Hc
     iframe Hpin Hhd
   · -- commit: the fresh WAL at `i`, unnamed, clean
-    iintro %u ⟨Hd', #Hcl'⟩
+    iintro %u ⟨Hd', #Hcl', #Hz⟩
     cases hwm : walIsMade x0
     · -- no WAL created: the client's update waits for the end
       have hx0 : x0 = .none := by
@@ -335,6 +335,8 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
               · cases hd'; exact (walNoSaveD_fresh id cid).toW
               · cases h; exact ⟨_, rfl, rfl⟩
             iright; ileft; iframe Hcl'
+            isplitr
+            · iright; iexact Hz
             ipureintro; intro d' hd'; cases hd'; exact walNoSaveD_fresh id cid
           isplitl [Hs]
           · rw [show walIsMade Perennial.EtcdGrove.Robust.WalAbs.none = false from rfl]; iexact Hs
@@ -352,16 +354,19 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
 /-- The fresh WAL the rename left, at the pinned metadata `md`. -/
 theorem walRunRep_none_md (a : WalA GF) (i : Nat) (c : HandV) (md : List w8) :
     walRunRep a i true c (some md) .none ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝)) := by
+      iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗ WalFs.walPreZ a.dir ∗
+        ⌜walNoSaveD d ∧ d.metadata = md⌝)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   simp only [walRunRep]
   iintro ⟨%o, Hd, %ho, Hcl⟩
   obtain ⟨d, rfl, hdm⟩ := ho.2.2 md rfl
-  icases Hcl with (%hn | ⟨#Hcl, %hs⟩ | %hu)
+  icases Hcl with (%hn | ⟨#Hcl, Hz, %hs⟩ | %hu)
   · cases hn
-  · iexists d
+  · icases Hz with (%hx | #Hz)
+    · cases hx
+    iexists d
     iunfold WalFs.walDiskAtI
-    iframe Hd Hcl
+    iframe Hd Hcl Hz
     ipureintro; exact ⟨hs d rfl, hdm⟩
   · cases hu.1
 
@@ -405,7 +410,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
     subst hw
     icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
     subst he
-    icases walRunRep_none_md a j (none : HandV) (walMetaEnc id cid) $$ Hrep with ⟨%d, Hd, #Hcl, %hd⟩
+    icases walRunRep_none_md a j (none : HandV) (walMetaEnc id cid) $$ Hrep with ⟨%d, Hd, #Hcl, #Hz, %hd⟩
     iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
     iintro Hmc
     isimp only [texist_nil, tforall_nil, Std.Tele.app, ULift.down]
@@ -433,6 +438,8 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
               · cases h; exact hd.1.toW
               · cases h; exact ⟨d, rfl, hd.2⟩
             iright; ileft; iframe Hcl
+            isplitr
+            · iright; iexact Hz
             ipureintro; intro d' h; cases h; exact hd.1
           ipureintro; intro _ h; cases h
         · iexact Hl
@@ -495,6 +502,8 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
             iframe HH
             isplitr
             · iexact Hcl
+            isplitr
+            · iexact Hz
             ipureintro; exact ⟨rfl, rfl, rfl, id, cid, rfl⟩
           isplitl [Hs]
           · rw [show walIsMade (Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0) = true from rfl]

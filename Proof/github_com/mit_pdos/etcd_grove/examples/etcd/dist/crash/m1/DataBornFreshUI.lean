@@ -229,7 +229,8 @@ def isDataStoreOB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
 /-- **The born open backend's rows, open token apart** (`backendRowsU`'s twin on `DataBorn`, parameterized by the
 backend's `cmtInvKc` at `kbStageB c γc g.γb r`, concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`,
 server batch-lock resource `Pr := srvPr γr k0 γA.ph.ls`, existential hook certificate `Hk`, and tag `some i0`, matching
-`bootstrapBackend.spec`'s post at `OpenCertLaw.openCertB_bootOpenLaw` and `Finalize.specPr`). -/
+`bootstrapBackend.spec`'s post at `OpenCertLaw.openCertB_bootOpenLaw` and `Finalize.specPr`). (I-R; D67 lead 11) At the
+meta-read mode `rd = true`, the first start's (`specFirstExist true`), whose meta reads are proved. -/
 def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (L : GooseLocalGS GF) (γc : GName) (g : DataGB)
     (bkl : Loc) (i0 : Ino) (r : Option Nat) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
@@ -237,7 +238,7 @@ def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
       (gic gout γt : GName) (γr : ReadNames) (k0 : Nat) (Hk : backend.Data → IProp GF),
     bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
-    bootBackendRows cfg bk γA cil d p.cl (Lk := Lk)
+    bootBackendRows cfg bk γA cil d p.cl (Lk := Lk) (rd := true)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
           (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) i0
           (kbStageB c γc g.γb r) (kbStageIC c g.γb)

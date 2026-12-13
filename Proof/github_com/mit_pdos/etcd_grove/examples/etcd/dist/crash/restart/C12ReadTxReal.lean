@@ -231,18 +231,18 @@ Carves out one reader slot (`rdTok ∗ bOpen rdOpen`), `rbOwnIn memberBkts`, `rb
 `applyThread`, and `ciRaftTerm 0`, and reassembles `bootBackendRowsRX ∗ bootBackendNewIn` intact on return. -/
 theorem borrowBR_realAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (cl : Cluster) (N : Nat) (γd : GName) (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc)
-    (d : mvcc.KBReal) (Dn : backend.Data) (tg : Option Fs.Ino) (Hp : IProp GF) (Lk : TLink GF)
+    (d : mvcc.KBReal) (Dn : backend.Data) (tg : Option Fs.Ino) (Hp : IProp GF) (Lk : TLink GF) {rd : Bool}
     (Ir : backend.BNames → IProp GF)
     (hbd : bootBackendDataR γA Dn) (hm0 : γA.m0.1 = Skel.metaIdx Dn)
     (hdec : membership.membersDecode (backend.rbData d.P Dn)) :
-    bootBackendRowsRX (GF := GF) cfg bk γA cil d cl Hp Lk ∗
+    bootBackendRowsRX (GF := GF) cfg bk γA cil d cl Hp Lk rd ∗
         bootBackendNewIn cl N γA d Dn tg (Ir := Ir) ⊢
       ∃ k : w64,
         realBRAt γA d (mvcc.api.mvccW d.gx)
           (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk γd bk.be' Dn ∗
         (realBRAt γA d (mvcc.api.mvccW d.gx)
             (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk γd bk.be' Dn -∗
-          bootBackendRowsRX cfg bk γA cil d cl Hp Lk ∗
+          bootBackendRowsRX cfg bk γA cil d cl Hp Lk rd ∗
           bootBackendNewIn cl N γA d Dn tg (Ir := Ir)) := by
   iintro ⟨Hrows, Hnew⟩
   iunfold bootBackendRowsRX at Hrows
@@ -308,7 +308,7 @@ theorem test4_posSnap_hkSC_compat [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
     (hC : bcsSlotCallees (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (cl : Cluster) (N : Nat) (γd : GName) (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc)
-    (d : mvcc.KBReal) (Dn : backend.Data) (tg : Option Fs.Ino) (Hp : IProp GF) (Lk : TLink GF)
+    (d : mvcc.KBReal) (Dn : backend.Data) (tg : Option Fs.Ino) (Hp : IProp GF) (Lk : TLink GF) {rd : Bool}
     (Ir : backend.BNames → IProp GF)
     (_hpos : 0 < uint.nat (Skel.metaIdx Dn))
     (hbd : bootBackendDataR γA Dn) (hm0 : γA.m0.1 = Skel.metaIdx Dn)
@@ -323,14 +323,14 @@ theorem test4_posSnap_hkSC_compat [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
       Robust.bcsBuild.law (GF := GF)
         (realBRAt γA d (mvcc.api.mvccW d.gx)
           (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk)) ∧
-    (bootBackendRowsRX (GF := GF) cfg bk γA cil d cl Hp Lk ∗
+    (bootBackendRowsRX (GF := GF) cfg bk γA cil d cl Hp Lk rd ∗
         bootBackendNewIn cl N γA d Dn tg (Ir := Ir) ⊢
       ∃ k : w64,
         realBRAt γA d (mvcc.api.mvccW d.gx)
           (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk γd bk.be' Dn ∗
         (realBRAt γA d (mvcc.api.mvccW d.gx)
             (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk γd bk.be' Dn -∗
-          bootBackendRowsRX cfg bk γA cil d cl Hp Lk ∗
+          bootBackendRowsRX cfg bk γA cil d cl Hp Lk rd ∗
           bootBackendNewIn cl N γA d Dn tg (Ir := Ir))) :=
   ⟨kbReal_ok_rt_false d,
    fun k => ⟨mrReadTx_realAt γA d _ _ k Lk, bcsBuild_realAt hC γA d _ _ k Lk⟩,

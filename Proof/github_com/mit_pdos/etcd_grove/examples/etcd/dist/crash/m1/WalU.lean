@@ -67,14 +67,15 @@ open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash walReadsO
   allocation on.
 - `auxUOf γw : AuxU`, **the unborn phase's own names**: its pin `.1 : Nat × Bool × Bool × Option (List w8)`, the lend
   record `.2.1 : GName × GName × GName × List GName` (whole: `walUnlentU`; discarded at the lend at the deposit's names,
-  `storeKitU`, ledger W45 Addendum 11) and the not-lent token `.2.2` (`lendArm`). -/
+  `storeKitU`, ledger W45 Addendum 11), the not-lent token `.2.2.1` (`lendArm`) and the release token `.2.2.2` (`relArm`,
+  WAL lead 26: `preW` holds it until the handover, which swaps it into the kit for the loop's view). -/
 
 /-- The store's auxiliary names in every phase (W33's layout): the crash token's, the pin's, the handed bit's, the bind
 record's, the history record's. -/
 abbrev Aux : Type := GName × GName × GName × GName × GName
 
-/-- The unborn phase's own auxiliary names: its pin's, the lend token's, the not-lent token's. -/
-abbrev AuxU : Type := GName × GName × GName
+/-- The unborn phase's own auxiliary names: its pin's, the lend token's, the not-lent token's, the release token's. -/
+abbrev AuxU : Type := GName × GName × GName × GName
 
 /-- The code of the auxiliary names `x` at the index `k` (an injective map into the names). -/
 def auxCode (x : Aux × AuxU) (k : Nat) : GName := (Pos.Countable.encode (x, k)).toNat
@@ -92,7 +93,7 @@ def encodes (x : Aux) (γw : GName) : Prop := ∃ y, encodesU (x, y) γw
 open Classical in
 /-- Both families of auxiliary names a store's name `γw` encodes. -/
 def auxAll (γw : GName) : Aux × AuxU :=
-  if h : ∃ x, encodesU x γw then Classical.choose h else ((0, 0, 0, 0, 0), (0, 0, 0))
+  if h : ∃ x, encodesU x γw then Classical.choose h else ((0, 0, 0, 0, 0), (0, 0, 0, 0))
 
 /-- The store's every-phase auxiliary names (W33's layout). -/
 def auxOf (γw : GName) : Aux := (auxAll γw).1
@@ -132,7 +133,7 @@ theorem encodesU_infinite (x : Aux × AuxU) : PredInfinite (encodesU x) := by
 
 theorem encodes_infinite (x : Aux) : PredInfinite (encodes x) := by
   intro xs
-  obtain ⟨γ, hγ, hn⟩ := encodesU_infinite (x, ((0, 0, 0) : AuxU)) xs
+  obtain ⟨γ, hγ, hn⟩ := encodesU_infinite (x, ((0, 0, 0, 0) : AuxU)) xs
   exact ⟨γ, ⟨_, hγ⟩, hn⟩
 
 /-! ## The member's WAL location -/
@@ -201,20 +202,21 @@ instance walTornRun_timeless (a : WalA GF) (i : Nat) (x : Option (List w8)) (md 
 `Create`'s empty history (`wal.go:279-283`: `walHistH h [] true`, clean). At the pin `(i, p)`: the incarnation `i` of
 `dir` (`Exist`'s and `Unsaved`'s updates name it before the call, `wal/Exist.lean`) and whether a WAL is there (`p`:
 `Exist`'s `true` under F3 says so, `bootstrap.go:75-89`); the open arm only once `Create` committed (the handed bit
-`c`). A WAL with `Save`s is never the fresh store's (`False`): the fresh path runs only on a WAL with none (`SkelK.armU`,
+`c`). (WAL lead 49, option (A)'s carry) A clean WAL the rename created this generation (the pin's `x` set) carries
+`walPreZ` (`Create`'s commit mints it), and so does the open arm: the lent residue's crash needs it. A WAL with `Save`s is never the fresh store's (`False`): the fresh path runs only on a WAL with none (`SkelK.armU`,
 `ImgR.bootOnly`'s `RestW`); a saved WAL is opened by `ImgR.Specs.walOpen`. -/
 def walRunRep (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : Option (List w8)) : WalAbs → IProp GF
   | .none => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗ ⌜(∀ d, o = some d → walNoWriteD d) ∧ o.isSome = p ∧
         ∀ md, x = some md → ∃ d, o = some d ∧ d.metadata = md⌝ ∗
-        (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨
+        (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ (⌜x = none⌝ ∨ WalFs.walPreZ a.dir) ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨
           ⌜x = none ∧ ∀ d, o = some d → d.named = false⌝))
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0 ∧ p = true⌝ ∗ ((⌜c = none⌝ ∗ ((∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md ∧ (x.isSome = true → d.named = true)⌝) ∨
           walTornRun a i x md)) ∨
         (∃ h : WalH GF, ⌜c = some (h.γ.inc, h.γh, h.md)⌝ ∗ walHistH h [] true ∗ WalFs.walCleanI a.dir h.γ.inc ∗
-          ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
+          WalFs.walPreZ a.dir ∗ ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
   | .made _ (_ :: _) _ => iprop(False)
 
 instance walRestRep_timeless (a : WalA GF) (w : WalAbs) : Timeless (walRestRep a w) := by
@@ -241,7 +243,10 @@ theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) (hu : w = .none ∨ ∃ md 
     · ipureintro; exact ⟨ho, rfl, fun _ h => by cases h⟩
     icases Hc with (%hn | ⟨#Hcl, %hs⟩ | %hu)
     · ileft; ipureintro; exact hn
-    · iright; ileft; iframe Hcl; ipureintro; exact hs
+    · iright; ileft; iframe Hcl
+      isplitr
+      · ileft; ipureintro; first | rfl | trivial
+      ipureintro; exact hs
     · iright; iright; ipureintro; exact ⟨by trivial, hu⟩
   · simp only [walRestRep, walRunRep]
     iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%i, %σ, %id, %cid, HZ, %hmd⟩)⟩
@@ -400,7 +405,14 @@ instance storeCore_timeless (a : WalA GF) (γw : GName) : Timeless (storeCore a 
 created WAL's history is its own; the lend (`bootstrap.go:677-681`, raft's `StartNode` taking the WAL's empty history)
 swaps it for the lend token `γk` (`walUnlentU`, which raft's state carries until then) and hands it to raft's lender
 (`walLentR`). -/
-def lendArm (γw : GName) : IProp GF := token (GF := GF) (auxUOf γw).2.2
+def lendArm (γw : GName) : IProp GF := token (GF := GF) (auxUOf γw).2.2.1
+
+/-- **The release token** (I-W, I-R; WAL lead 26, ledger "W02's `hView`", codex-1's ruling 7677097155): the pre-handover
+part `preW` holds it until the fresh keep's handover (`server.go:531`), which swaps it into the lent store's kit for the
+loop's half of the WAL view (`storeKitU`'s released arm). It records what crash recovery may assume: before the
+release the kit holds the view (the pre-handover crash reads raft's initial state from it, `walU_lentCore`), after it
+the code does. -/
+def relArm (γw : GName) : IProp GF := token (GF := GF) (auxUOf γw).2.2.2
 
 /-- **The store lent** (I-R, I-W; `bootstrap.go:677-681`: `newRaftNode` hands raft's durability the created WAL's
 history, `walHistH h [] true`): `storeCore` at the created, open WAL `h` (`walRunRep`'s open arm) without the history,
@@ -413,7 +425,7 @@ ledger "W02's `hWh`: P1 fails …") Without W33's reserved slots (`w33SlotsU`): 
 def storeLent (a : WalA GF) (γw : GName) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (x : Option (List w8)) (h : WalH GF), ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
-    WalFs.walCleanI a.dir i ∗
+    WalFs.walCleanI a.dir i ∗ WalFs.walPreZ a.dir ∗
     WalFs.walCrashTok ∗ ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
     ghostVar (auxOf γw).2.2.1 (1 : Qp).half (some (h.γ.inc, h.γh, h.md) : HandV) ∗
     ⌜h.toWalA = a ∧ h.γ.inc = i ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)
@@ -432,14 +444,16 @@ abbrev depNamesU (νk : WalNamesK GF) : GName × GName × GName × List GName :=
 the lend (`bootstrap.go:677-681`) to the fresh keep's handover: its crash token, the stop's token and the loop's half
 of the WAL view at `rnViewK0` and the fresh flag with its `ok` token (`rnWalViewKF … rnViewK0 true`), at the names the
 lend record holds discarded. Nothing is saved before `Start` (`server.go:531`): the view pins raft's durable state at
-its initial value and the WAL's history empty. Timeless. -/
+its initial value and the WAL's history empty. Timeless. (WAL lead 26, ledger "W02's `hView`") The view and its `ok`
+token only until the fresh keep's handover, which releases them to the code and leaves the release token `relArm`
+(one way: `preW`'s copy of it refutes the released arm until then). -/
 def storeKitU (γw : GName) : IProp GF :=
   iprop(∃ (tk st vw ok : GName), dghostVar (GF := GF) (auxUOf γw).2.1 DFrac.discard (tk, st, vw, [ok]) ∗
-    token (GF := GF) tk ∗ token (GF := GF) st ∗ ghostVar (GF := GF) vw (1 : Qp).half (rnViewK0, true) ∗
-    token (GF := GF) ok)
+    token (GF := GF) tk ∗ token (GF := GF) st ∗
+    ((ghostVar (GF := GF) vw (1 : Qp).half (rnViewK0, true) ∗ token (GF := GF) ok) ∨ relArm γw))
 
 instance storeKitU_timeless (γw : GName) : Timeless (storeKitU (GF := GF) γw) := by
-  unfold storeKitU; infer_instance
+  unfold storeKitU relArm; infer_instance
 
 /-- **The store's body**: its core and the not-lent token, or lent with the deposit (`storeKitU`; its discarded lend
 record refutes `walUnlentU`). -/
@@ -454,7 +468,7 @@ theorem storeLent_none (a : WalA GF) (γw : GName) :
     ⊢ storeLent a γw -∗ ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) -∗ False := by
   iintro Hl Hc
   iunfold storeLent at Hl
-  icases Hl with ⟨%i, %x, %h, -, -, -, -, Hc', -⟩
+  icases Hl with ⟨%i, %x, %h, -, -, -, -, -, Hc', -⟩
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hc Hc' with %he
   cases he
 
@@ -653,15 +667,22 @@ theorem storeKitU_unlent (γw : GName) : ⊢ storeKitU (GF := GF) γw -∗ walUn
 
 /-- **`PreW`** (C13; I-W, I-F): the store's crash token `γt`, exclusive and timeless; the handover cell keeps it
 until the handover, the crash spends it closing the store's invariant. -/
-def preW (γw : GName) : IProp GF := token (GF := GF) (auxOf γw).1
+def preW (γw : GName) : IProp GF := iprop(token (GF := GF) (auxOf γw).1 ∗ relArm γw)
 
 instance preW_timeless (γw : GName) : Timeless (preW (GF := GF) γw) := by
-  unfold preW; infer_instance
+  unfold preW relArm; infer_instance
 
 theorem preW_excl (γw : GName) : preW (GF := GF) γw ∗ preW γw ⊢ False := by
   unfold preW
-  iintro ⟨H1, H2⟩
+  iintro ⟨⟨H1, -⟩, ⟨H2, -⟩⟩
   iapply token_exclusive $$ H1 H2
+
+/-- (I-W; WAL lead 26) **The store's crash token alone**: what the fresh keep's crash takes after the handover spent
+`preW`'s release token (`walU_freshKeepCrash`). -/
+def preWT (γw : GName) : IProp GF := token (GF := GF) (auxOf γw).1
+
+instance preWT_timeless (γw : GName) : Timeless (preWT (GF := GF) γw) := by
+  unfold preWT; infer_instance
 
 end reps
 
@@ -755,13 +776,14 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) (hu : w = .none ∨ 
   imod (ghostVar_alloc (GF := GF) (none : HandV)) with ⟨%γc, Hc⟩
   imod (dghostVar_alloc (GF := GF) ((0, 0, 0, []) : GName × GName × GName × List GName)) with ⟨%γk, Hk⟩
   imod token_alloc (GF := GF) with ⟨%γn, Hn⟩
+  imod token_alloc (GF := GF) with ⟨%γr, Hr⟩
   -- W33's slots (P1.a): the pin at the WAL's incarnation, closed; the two records owned, at placeholder values
   imod (ghostVar_alloc (GF := GF) ((i, none) : Nat × HandV)) with ⟨%γp, Hp⟩
   imod (dghostVar_alloc (GF := GF) ((0, 0, 0, []) : GName × GName × GName × List GName)) with ⟨%γb, Hbd⟩
   imod (dghostVar_alloc (GF := GF) (([], RaftState.init, 0, 0, 0) : WalHist × RaftState × GName × GName × GName))
     with ⟨%γh, Hhr⟩
-  imod (ghostVar_alloc_strong (GF := GF) w (encodesU ((γt, γp, γc, γb, γh), (γs, γk, γn)))
-    (encodesU_infinite ((γt, γp, γc, γb, γh), (γs, γk, γn)))) with ⟨%γw, %hγ, Hw⟩
+  imod (ghostVar_alloc_strong (GF := GF) w (encodesU ((γt, γp, γc, γb, γh), (γs, γk, γn, γr)))
+    (encodesU_infinite ((γt, γp, γc, γb, γh), (γs, γk, γn, γr)))) with ⟨%γw, %hγ, Hw⟩
   have hx := auxOf_of_encodes ⟨_, hγ⟩
   have hxu := auxUOf_of_encodesU hγ
   icases (ghostVar_split_half (GF := GF) γs 1 (i, pr, walIsMade w, (none : Option (List w8)))).1 $$ Hs with ⟨Hs1, Hs2⟩
@@ -807,8 +829,8 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) (hu : w = .none ∨ 
     iexists a
     iframe Hinv Hai
     ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
-  isplitl [Ht]
-  · iunfold preW; rw [hx]; iexact Ht
+  isplitl [Ht Hr]
+  · iunfold preW; iunfold relArm; rw [hx, hxu]; iframe Ht Hr
   · iunfold walUnlentU; rw [hxu]; iexists _; iexact Hk
 
 end alloc
@@ -888,7 +910,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
       isplitr
       · ipureintro; intro d hd; cases hd
       ileft; ipureintro; rfl
-    · icases Hcl with (%he | ⟨#Hcl, %hns⟩ | %hu)
+    · icases Hcl with (%he | ⟨#Hcl, -, %hns⟩ | %hu)
       · cases he
       · have hd := hns d rfl
         ihave Hd : WalFs.walDiskAtI (W := a.W) a.dir i d $$ [Hd]
@@ -924,7 +946,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
     simp only [walRestRep]
     isplitr
     · ipureintro; trivial
-    icases Hr with (⟨-, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | HT)⟩ | ⟨%h, -, HH, #Hcl, %hh⟩)
+    icases Hr with (⟨-, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | HT)⟩ | ⟨%h, -, HH, #Hcl, -, %hh⟩)
     · -- closed
       ileft
       icases WalFs.walNamed_crash_keep a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
@@ -1275,6 +1297,7 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   iunfold storeInv at Hsi
   imod inv_acc (show (↑walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi with ⟨Hi, Hclose⟩
   iunfold preW at Hpre
+  icases Hpre with ⟨Hpre, -⟩
   imod Hi with (Hb | ⟨-, Ht2⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hpre Ht2

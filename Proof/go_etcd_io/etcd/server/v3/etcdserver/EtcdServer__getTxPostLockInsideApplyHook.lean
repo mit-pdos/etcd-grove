@@ -53,8 +53,8 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   isplitr
   · ipureintro; simp [func.nil]
   iunfold hookSpec
-  iintro %st %i %t %rt %b
-  wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP⟩
+  iintro %st %i %t %rt %b %bl %rtx %rv
+  wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
@@ -66,12 +66,13 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   -- the batch lock's token, which the load's unlocked reads hold (`applyMeta`)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp Lk hMove)
-      $$ [Hst Hbe Hrt Htok] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
-  · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok
+  -- (D67 lead 8) with the lent read at the names' mode (`rdHeld`), which the unlocked read uses and gives back
+  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp bl rtx rv Hb Lk hMove)
+      $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
+  · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     -- (keepfix, route (i)) the state is loaded: no load of a non-zero index
     ileft; ipureintro; exact stLoaded_self_k0 γ st hld
-  iintro ⟨Hst, Hbe, Hrt, Htok⟩
+  iintro ⟨Hst, Hbe, Hrt, Htok, Hrd⟩
   (try wp_auto)
   -- the applying index is above `ci`: set it
   wp_if_destruct
@@ -79,14 +80,14 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
     wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn) γ ci (stLoaded γ st) i t rt hlst.1
         hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendHalf γw false)
-        (hHook (stLoaded γ st) i hlst.1)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe]
+        (hHook (stLoaded γ st) i hlst.1)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe Hrd]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       -- (keepfix (c)) the applying triple's predicate, the caller's
       iright; imodintro; iapply (srvCIP_of_triple0 cl γ.reg γ.dn i t rt); iexact HP
     iintro Hst Hrt Hlh
     (try wp_auto)
     iapply HΦ
-    iframe Happ Hbe Hrt Hlh
+    iframe Happ Hbe Hrt Hlh Hrd
     isplitl [Hmt HTM]
     · iunfold hookDone; iexists mm; iframe; iexact Hreg
     have hw : { stLoaded γ st with k := i, pending := true } = { st with k := i, pending := true } := by

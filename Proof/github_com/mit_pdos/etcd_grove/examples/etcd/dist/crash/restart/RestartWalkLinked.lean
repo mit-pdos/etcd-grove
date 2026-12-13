@@ -64,7 +64,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
             (Val #(path.joinModel [cfg.DataDir', go!"member"])))
         {{ (err : GoInterface), RET #err;
             (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ (⌜err = GoInterface.nil⌝ ∗ M γd γf) }}) ∧
-      dataR.bootstrapSnapshot.spec cfg M S ∧ dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S))
+      dataR.bootstrapSnapshot.spec cfg M S ∧ dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S true))
     (hloan : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (s : Loc) (j : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       let M := (seams G π bl c d i L γw γd γf).modeAt s j
@@ -127,7 +127,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     (by change 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit; decide)
     (fun L γw => seamPr c d bl i L γw γf) seamQo (seamQs d i)
     (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
-    L hL (iprop(True)) Hbnd walkR.callees_linked H hCU $$ [$Hpkg $Hrf]
+    L hL (iprop(True)) Hbnd walkR.callees_linked true H hCU $$ [$Hpkg $Hrf]
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro

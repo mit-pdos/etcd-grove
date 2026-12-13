@@ -86,19 +86,19 @@ theorem fresh_backend (L : GooseLocalGS etcdDistGF)
     go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
     backend.backend.wp_Close wp_syncBackendDir
 
-/-- I-B, I-F. Keep the name check when linking the born store’s first start. W02's `hMS` is proved
-(`bootstrapBackend.metaSnap_of_unlocked`, D67 lead 7) but for its unlocked reads, `hUL`
-(`bootstrapBackend.metaUnlocked.law`, moved: its producer is `rtBL_metaView` once D67's 3c lands). -/
-theorem fresh_backend_exist (L : GooseLocalGS etcdDistGF)
-    (hUL : bootstrapBackend.metaUnlocked.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    EtcdGrove.bootstrapBackend.specFirstExist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+/-- I-B, I-F, I-R. Keep the name check when linking the born store’s first start, at the meta-read mode `rd = true`.
+W02's `hMS` is proved whole: `bootstrapBackend.metaSnap_rdTrue` (D67 leads 7 and 11; its unlocked reads, W02's
+former `hUL`, are the batch lock holder's lent read, `rtBL_metaView`). -/
+theorem fresh_backend_exist (L : GooseLocalGS etcdDistGF) :
+    EtcdGrove.bootstrapBackend.specFirstExist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) true := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  have hMS : bootstrapBackendMetaSnap.spec (GF := etcdDistGF) :=
-    bootstrapBackend.metaSnap_of_unlocked backend.backend.wp_ReadTx backend.readTx.wp_RLock
-      backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name
-      schema.bucket.wp_IsSafeRangeBucket hUL
+  have hMS : bootstrapBackend.metaSnap.lawAt (GF := etcdDistGF) true :=
+    bootstrapBackend.metaSnap_rdTrue backend.backend.wp_ReadTx backend.readTx.wp_RLock
+      backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
+      (backend.readTx.UnsafeRange.wp_proofBL backend.baseReadTx.wp_UnsafeRange) schema.bucket.wp_ID
+      schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
   intro hT hR
-  exact bootstrapBackend.wp_proofFirstExist config.ServerConfig.wp_BackendPath
+  exact bootstrapBackend.wp_proofFirstExist true config.ServerConfig.wp_BackendPath
     wp_NewConsistentIndex storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend
     backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex
     zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
@@ -148,7 +148,7 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
   bb : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
     ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   snapIs : ∀ cfg, R.cfgOk cfg → dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
-  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L true
   /-- (G1, ledger W45 Addendum 9) `bootstrapBackend(cfg, true)` at a torn first `Save`: the WAL store kept
   (`WalU.walHardU`), the data store's handle; an error or the record (`WalU.walHardBU`). The data side's (Data/K1;
   robust's twin `btfTornOpen.law`). -/
@@ -164,7 +164,7 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
 `etcdFsNoErr.on`), and `snapIs` (`dataU.snapIs_holdsB`), alongside `Finalize` (`dataBorn.finalize_wp`), `Close`
 (`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandover`). -/
 structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
-  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L true
   /-- (G1) `BornOps.bh`. -/
   bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
 
@@ -292,7 +292,8 @@ theorem fresh_linked [π : NetProtoGS]
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
+    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)
+      (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
@@ -330,7 +331,7 @@ theorem freshSeamW
   iunfold codeWFL at Hc
   icases Hc with ⟨-, %u, %g, #Hsd, #Hbu, #Ha, -, #Hp, -⟩
   iunfold memberRn at HRn
-  icases HRn with ⟨#Hfr, #Harea, #Hhd⟩
+  icases HRn with ⟨#Hfr, #Harea, #Hhd, -⟩
   icases freshRecU_recs (G := G) L γw (memberDataNU c d bl i).γsd γf γrn.walK $$ Hfr with ⟨-, #Hb, -⟩
   isplitr
   · iunfold seamQo; iframe Ha Hb Hhd
@@ -358,12 +359,11 @@ theorem freshSeamR (π : NetProtoGS) (hKS : a.seams = seams G π bl c d i) :
     ipureintro; trivial
 
 /-- I-B, I-F. The backend field of `BornOps` at the real member (moved here from `DataBornBackendLinked.lean`, D67
-lead 7): `dataU.bootstrapBackend_holdsB` over `fresh_backend_exist` (W02's `hMS` proved but for its unlocked reads,
-`hUL`), `fresh_exist_half` and `bornOpenGlue_holds`. -/
+lead 7): `dataU.bootstrapBackend_holdsB` over `fresh_backend_exist` (W02's `hMS` proved, D67 lead 11), `fresh_exist_half` and `bornOpenGlue_holds`. -/
 theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hUL : bootstrapBackend.metaUnlocked.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+    :
     ∀ cfg, (member c d bl i a).cfgOk cfg →
       dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FD L) cfg := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -373,17 +373,17 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   exact dataU.bootstrapBackend_holdsB (memberDataNU c d bl i) (image c d bl) sameImage
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L cfg hc.1.symm rfl
     (fun _ _ _ h1 h2 => Eq.trans h1 h2) (by change 2^48 - 1 + 7 + bootWB ≤ backend.wbInit; decide) (by trivial) hT hR
-    (fresh_backend_exist L hUL) (fresh_exist_half L)
+    (fresh_backend_exist L) (fresh_exist_half L)
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `sn`, `rm`, `snapIs`, `fin`, `close`, and
 `hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
 pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
-`bh`, `ohs`), `bb`'s remaining input (`hUL`: `bootstrapBackend.metaUnlocked.law`, W02 `hMS`'s unlocked reads, D67 3c),
- `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
-`X04.walHandover`, WAL lead 19) with W18' (`hcw`), the loop's WAL view `hView` (`freshSeamV.law`, WAL, open), and the
+`bh`, `ohs`), `bb`'s inputs proved (W02 `hMS`'s unlocked reads, `hUL` until D67 lead 11; `bornOpenGlue_holds`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
+`X04.walHandover`, WAL lead 19) with W18' (`hcw`), and the
 startup obligations `hStart` (the shared install step and the run proof at the installed writer link). The ticket
 comes from the pinned handover at the server’s actual backend. The seam’s WAL rows (`freshSeamW`,
-`freshSeamR`) are discharged at `X04.seams` (`hKS`). -/
+`freshSeamR`) are discharged at `X04.seams` (`hKS`); the loop's WAL view is the handover's release, at the started node's deposit (WAL
+lead 26, `freshReturn`). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
@@ -412,8 +412,6 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       bootCert.law ((member c d bl i a).FD L))
     (hOpsOpen : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       BornOpsOpen (member c d bl i a) L)
-    (hUL : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      bootstrapBackend.metaUnlocked.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` and W18' (`hcw`)
     (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
@@ -421,8 +419,6 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     -- (WAL leads 23, 24) the seam is `X04.seams` (`rfl` at RealCheck's inputs): `freshSeamW` gives its `Qo`/`Qs` at the
     -- started node, `freshSeamR` its own rows
     (hKS : a.seams = seams G π bl c d i)
-    -- (WAL lead 24) the loop's WAL view at the started node (WAL, open: the lend's give deposits it in the store's kit)
-    (hView : freshSeamV.law (member c d bl i a))
     (hStart : bornInstall c d bl i ∧
       ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -433,10 +429,10 @@ theorem fresh_linked_fdb [π : NetProtoGS]
   newServerFresh_law_of_handover _ _ _ c d bl i _
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl)
-        (fun ht => fresh_backend_fdb c d bl i a L ht hb (hUL L hl)))
+        (fun ht => fresh_backend_fdb c d bl i a L ht hb))
       (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb π hKS) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
-    (freshSeamR c d bl i a π hKS) hView
+    (freshSeamR c d bl i a π hKS)
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)

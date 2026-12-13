@@ -89,8 +89,8 @@ pair comes from a physical snapshot in the pre-crash history. This
 includes records already in the kept prefix, newly exposed by a torn Save. -/
 theorem torn_newest_origin {H H0 : List (WalOpG WalEnt)} {os : WalHist} {p : w64 × w64}
     (hp : (os = [] ∨ walNzH H <+: walNzH H0) ∧
-      ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH H).length, ∃ q,
-        walOpVse o = walOpVse (normOp q o'.toM))
+      ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH H).length, ∃ A B, H0 = A ++ q :: B ∧
+        walNzH H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM))
     (hz : uint.nat p.1 ≠ 0)
     (hnew : walNewestPair (walValidSnaps (H.map WalOpG.toM ++ os) 0) = some p)
     (hold : walNewestPair (walValidSnaps (H.map WalOpG.toM) 0) ≠ some p) :
@@ -125,7 +125,7 @@ theorem torn_newest_origin {H H0 : List (WalOpG WalEnt)} {os : WalHist} {p : w64
         have heq : m' = m ∧ al' = al := by simpa [WalOpG.toM] using e
         rw [← heq.1, ← heq.2]
         exact List.mem_filter.mpr ⟨hraw,rfl⟩
-    · obtain ⟨-,o,hraw,q,e⟩ := hp.2 _ h
+    · obtain ⟨-,o,hraw,A,B,_,_,e⟩ := hp.2 _ h
       have heq : o = WalOpG.snap m al := by
         cases o with
         | save hs es =>
@@ -140,8 +140,33 @@ theorem torn_newest_origin {H H0 : List (WalOpG WalEnt)} {os : WalHist} {p : w64
       rw [← heq]
       exact List.mem_of_mem_drop hraw
 
+/-- (I-W) codex-1's pinned torn row (#92 7673269864): a torn record `o` is a record `q` of the pre-crash history
+`H0` past a prefix `A` that covers the scan's non-empty records, normalized at `A`'s last hard state. -/
+def tornRowPin (H : List (WalOpG WalEnt)) (H0 : List (WalOpG WalEnt)) (o : WalOp) : Prop :=
+  TornOp o ∧ ∃ A q B, H0 = A ++ q :: B ∧ walNzH H <+: walNzH A ∧
+    walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)
+
+/-- (I-W) The torn rows of `ValidSnapshotEntries`' post, pinned (`VseTorn.tornPin_rows`), give the scan's history as
+a prefix of the pre-crash history unconditionally, once the newest pair changed (`os = []` would keep it), and each
+record's `tornRowPin`. -/
+theorem tornRows_pin {H H0 : List (WalOpG WalEnt)} {os : WalHist} {p : w64 × w64}
+    (hp : (os = [] ∨ walNzH H <+: walNzH H0) ∧
+      ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH H).length, ∃ A B, H0 = A ++ q :: B ∧
+        walNzH H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM))
+    (hnew : walNewestPair (walValidSnaps (H.map WalOpG.toM ++ os) 0) = some p)
+    (hold : walNewestPair (walValidSnaps (H.map WalOpG.toM) 0) ≠ some p) :
+    walNzH H <+: walNzH H0 ∧ ∀ o ∈ os, tornRowPin H H0 o := by
+  refine ⟨hp.1.resolve_left ?_, fun o ho => ?_⟩
+  · rintro rfl
+    rw [List.append_nil] at hnew
+    exact hold hnew
+  · obtain ⟨hto, q, -, A, B, e, hpA, hv⟩ := hp.2 o ho
+    exact ⟨hto, A, q, B, e, hpA, hv⟩
+
 /-- I-W. The torn scanner saw records from a pre-crash suffix. Retain the
-original history and file facts for the data-side proof at a changed index. -/
+original history and file facts for the data-side proof at a changed index: the scan's history a prefix of the
+pre-crash history `H0` and each record pinned at its own prefix of `H0` (`tornRowPin`; ledger 2026-12-13, W06 torn
+arm), at the area and incarnation of the store's torn record (`tornAtR`). -/
 def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) : IProp GF :=
   iprop(tornRR γw ∗ ∃ (a : WalA GF) (i : Nat) (Hs : WalHist) (d : WalDur)
       (H0 : List (WalOpG WalEnt)) (os : WalHist),
@@ -151,9 +176,7 @@ def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) : IProp GF 
     ⌜(∃ m al, WalOpG.snap m al ∈ H0 ∧ (m.Index', m.Term') = s) ∧
       walSrvHist d.H = Hs ∧ d.cut = 0 ∧
       l = walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut ∧
-      (os = [] ∨ walNzH d.H <+: walNzH H0) ∧
-      ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
-        walOpVse o = walOpVse (normOp p o'.toM)⌝)
+      walNzH d.H <+: walNzH H0 ∧ ∀ o ∈ os, tornRowPin d.H H0 o⌝)
 
 /-- I-W and I-S. Expose both the exact record list and the selected
 certificate on the clean path. A torn result retains its suffix witness. -/
@@ -297,12 +320,13 @@ theorem walKeepR_vse
         rw [hel]
         exact he
       have hsrc := torn_newest_origin hp hz hnew hold
+      have hpin := tornRows_pin hp hnew hold
       iright
       iunfold tornScanR
       iframe HtR
       iexists a, i, Hs0, d, H0, os
       iframe Htr Hh Hpre
-      ipureintro; exact ⟨hsrc,hmap,hcut,rfl,hp⟩
+      ipureintro; exact ⟨hsrc,hmap,hcut,rfl,hpin⟩
 
 #print axioms walKeepR_vse
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR

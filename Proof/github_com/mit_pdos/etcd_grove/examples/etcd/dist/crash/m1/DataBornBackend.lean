@@ -276,7 +276,7 @@ theorem dataU.bootstrapBackend_holdsB
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
     (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
     (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      EtcdGrove.bootstrapBackend.specFirstExist (GF := GF))
+      EtcdGrove.bootstrapBackend.specFirstExist (GF := GF) true)
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;

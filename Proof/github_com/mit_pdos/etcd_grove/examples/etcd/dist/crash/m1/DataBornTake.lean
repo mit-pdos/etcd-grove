@@ -260,7 +260,7 @@ theorem bornInstall_directory (c : DataNU) (L : GooseLocalGS GF) (R : Roots)
   ipureintro; exact ⟨hj, he⟩
 
 /-- I-S, I-B. The in-flight ticket keeps the old backend's handle and run pin,
-the image and its pin, the directory path and the matching half of the store's new phase. -/
+the member receipt, the image and its pin, the directory path and the matching half of the store's new phase. -/
 def bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (i J : Ino) (j : w64) (D : Data) : IProp GF :=
@@ -268,7 +268,7 @@ def bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName) (γB : BNames),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗
-    runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
+    bornMember c L γd ∗ runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
     ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J)
 
@@ -284,6 +284,8 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
   intro γB i J ai j haj _
   simp only [bornSrvStore]
   iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
+  iunfold bornActive at Htk
+  icases Htk with ⟨Htk, #Hmem⟩
   iunfold bornRunCode at Htk
   icases Htk with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrun⟩
   have hj := Nat.lt_of_le_of_lt hx.2.2 haj
@@ -296,7 +298,7 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
   iframe Himg Hsrc
   iunfold bornTaken
   iexists g, u, r, γB
-  iframe Hs Hv Hrun Hip Hlit Himg Hsv Hdir
+  iframe Hs Hv Hmem Hrun Hip Hlit Himg Hsv Hdir
   ipureintro; exact ⟨hx.1, hx.2.1, hj⟩
 
 end take

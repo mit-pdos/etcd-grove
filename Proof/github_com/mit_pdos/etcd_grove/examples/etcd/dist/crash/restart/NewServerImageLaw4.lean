@@ -100,7 +100,8 @@ abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
           (KS L γw γd γf).Mem s γr (memberIdD d i) c0)⌝ ∗
       etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) ∗
       (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
-      bootContractRC (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo ∗
+      -- (I-R; D67 lead 12) at the meta-read mode `true`: the deployment's `!au` (auth off)
+      bootContractRC (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo true ∗
       Rf ∗ (KS L γw γd γf).Pb ∗ restartFactsLaw (KS L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i)
 
 -- `GooseGlobalGS.gooseInvGS` only after `imgRestart.law`: its fancy update is at the generation's `hG`, as the `WP`
@@ -327,7 +328,9 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl
       (hNS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
-  · iframe Hγa' Htok Hro Hboot HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
+  · -- (D67 lead 12) the contract's mode `true` is the core's `!au` (`hau'`)
+    rw [show (!ρ.rd.kv.au) = true by rw [hau']; rfl]
+    iframe Hγa' Htok Hro Hboot HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
       Hrdn Hlw Hkvρ Hnet Hpao Hcci
     isplitl [Hlh Hls]
     · ihave Hlsl : iprop(ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗

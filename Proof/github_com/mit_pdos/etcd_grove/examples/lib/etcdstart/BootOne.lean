@@ -166,8 +166,8 @@ theorem premises_of_specOne [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
   rw [← hdir, ← hctxs, ← hid']
   iunfold bootstrapContract
   imodintro
-  iintro %Lk %Ir %Φ !> Hpre HΦ
-  iapply (hb hC cfg U γ N Lk Ir hmap hone hnf hidr hune hplain hfips hiok (by rw [hvs, hps])
+  iintro %Lk %Ir %rd %Φ !> Hpre HΦ
+  iapply (hb hC cfg U γ N Lk Ir rd hmap hone hnf hidr hune hplain hfips hiok (by rw [hvs, hps])
     ⟨boot, by rw [hps, hctxs]; exact hf.log, hboot⟩ (by rw [hboot]; exact hmem)) $$ [Hpre] HΦ
   isplitr
   · iexact Hpkg

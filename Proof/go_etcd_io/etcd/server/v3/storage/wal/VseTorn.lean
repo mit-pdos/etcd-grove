@@ -4,18 +4,16 @@
 
 On a torn tail the reader reads the records of the history's segments, a pending entry run, then records
 past the torn head: each of type 0, or a record of the target, which `TgtPre` says is a record of one of the
-pre-crash history's operations, written after some state (`RecOfOp`). `validSnapshotEntries` looks only at
+pre-crash history's operations, written after its own prefix of that history (`pinned`). `validSnapshotEntries` looks only at
 state, snapshot and drop records (`vseHsStep`, `vseCollStep`); such a record of the target is the one record
 of an operation that `normOp` leaves alone (`TornOp`: a state record's `save` with no entries, a snapshot, a
 drop), so the fold is `walValidSnaps` of the history extended by those operations (`vseOut_torn`), each the
 one it came from up to its entries (`walOpVse`, the comparison the ledger amendment pre-approved: against
 the operation normalized, `normOp p o'`).
 
-One premise is not yet carried by `TgtPre`: a state record of the target holds a non-empty state
-(`vseRec_of_recOfOp`'s `hne`). An empty one (the state record of a `Save` of entries written while the running
-state was empty) makes the reader's last state the empty one, which no operation of the history does
-(`phsNext` ignores an empty state); since `TgtPre` keeps membership only, not the order or the state the
-record was written after, it cannot exclude it (`notes/torn-wal.md`, "Step 4").
+`TgtPre` carries the prefix each record was written after (`pinned`, ledger 2026-12-13): a state record of the
+target names an empty state only if that prefix's last state is empty, so only if the WAL's own last state is
+(`vseRec_of_normOp`, `vseOut_tornRead`'s `hE`).
 -/
 module
 
@@ -24,6 +22,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Abs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllFiles
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailTorn
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllOk
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SegPre
 
 @[expose] public section
 
@@ -412,12 +411,14 @@ theorem vseOut_tornE {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : Lis
 
 /-! ## The torn tail as `validSnapshotEntries` reads it (TORN step 5) -/
 
-/-- **What a record read past a torn tail's head stands for** (TORN step 5): an operation of the layout's pre-crash
-history past the WAL's own (up to the operations that write nothing), normalized against some state, up to its
-entries; read only where the old tail has a target. -/
+/-- **What a record read past a torn tail's head stands for** (TORN step 5; I-W): an operation `q` of the layout's
+pre-crash history past the WAL's own (up to the operations that write nothing), normalized at its own prefix `A` of
+that history (which covers the WAL's history), up to its entries; read only where the old tail has a target
+(codex-1's `TornPin`, ledger 2026-12-13, W06 torn arm). -/
 def TornQ (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (o : WalOp) : Prop :=
   oldTgt lay ≠ [] ∧ walNzH d.H <+: walNzH lay.pre ∧
-    ∃ o' ∈ (walNzH lay.pre).drop (walNzH d.H).length, ∃ p, walOpVse o = walOpVse (normOp p o'.toM)
+    ∃ A B q, lay.pre = A ++ q :: B ∧ walNzH d.H <+: walNzH A ∧ walZeroB q = false ∧
+      walOpVse o = walOpVse (wop A q)
 
 /-- A prefix of `N ++ Y`, `N` with no type-0 record, that stops at a type-0 record or holds one, holds `N`. -/
 theorem prefix_split_typ0 {N Y acc : List WalRec} (h : acc <+: N ++ Y) (hN : ∀ y ∈ N, y.typ ≠ 0#64)
@@ -484,10 +485,10 @@ theorem vseOut_tornRead {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
           unfold oldTgt at hmem; split at hmem
           · cases hmem
           · exact hmem
-        obtain ⟨hpre, o', ho', p, hm, hpe⟩ := hTP y hyt
+        obtain ⟨hpre, A, B, q, e, hpA, hnz, hm, hpe⟩ := hTP y hyt
         rcases vseRec_of_normOp hU hm with ⟨hnE, h1 | ⟨o, hto, hv, hd⟩⟩ | ⟨hE, hpE⟩
         · exact .inl ⟨hnE, .inl h1⟩
-        · exact .inl ⟨hnE, .inr ⟨o, hto, ⟨hot, hpre, o', ho', p, hv⟩, hd⟩⟩
+        · exact .inl ⟨hnE, .inr ⟨o, hto, ⟨hot, hpre, A, B, q, e, hpA, hnz, hv⟩, hd⟩⟩
         · exact .inr ⟨hE, Classical.byContradiction fun hn => hpe hn hpE⟩
   have hr : ∀ td ∈ Y'.map (fun r => (r.typ, r.data)), VseNeutral td ∨
       (∃ o, TornOp o ∧ TornQ Mr d lay o ∧ opDs Mr o = [td]) ∨ EmptySt U td := by
@@ -550,6 +551,26 @@ theorem vseOut_tornRead {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
   have hn : histM d ++ os = normH (d.H.map WalOpG.toM ++ os) := by
     rw [normH_append, normFrom_tornOps os (fun o ho => (hos o ho).1)]; rfl
   rw [hn, walValidSnaps_normH]
+
+/-- **The torn rows, as `ValidSnapshotEntries`' post states them** (I-W; codex-1's `tornPin_rows`): with a record,
+the WAL's history is a prefix of the pre-crash history; each record is a `TornOp` standing for an operation `q` past
+it, written after its own prefix `A` covering the WAL's history and normalized at `A`'s last state. -/
+theorem tornPin_rows {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {os : WalHist}
+    (h : ∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o) :
+    (os = [] ∨ walNzH d.H <+: walNzH lay.pre) ∧
+    ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH lay.pre).drop (walNzH d.H).length,
+      ∃ A B, lay.pre = A ++ q :: B ∧ walNzH d.H <+: walNzH A ∧
+        walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM) := by
+  constructor
+  · cases os with
+    | nil => exact Or.inl rfl
+    | cons o os => exact Or.inr (h o (List.mem_cons_self ..)).2.2.1
+  intro o ho
+  obtain ⟨hto, -, -, A, B, q, e, hp, hnz, hv⟩ := h o ho
+  refine ⟨hto, q, ?_, A, B, e, hp, hv⟩
+  apply mem_drop_of_le hp.length_le
+  rw [e, walNzH_append, List.drop_left]
+  simp [walNzH, hnz]
 
 end pure
 

@@ -364,16 +364,17 @@ local macro "succ_tail" : tactic => `(tactic| (
       · ipureintro; exact Hlgmnn
       isplitr
       · ipureintro; exact Hfnn
-      iapply mvcc.api.hookRun_lend  -- (D67 step 3b, the chain) the hook framed through: lend once
-      iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ Hfnn)
-      imodintro
-      iintro %Φ !> ⟨HP, Hp, Hnc⟩ HΦ
-      iapply Hhook $$ [HP Hp] [Hnc HΦ]
-      · iframe HP Hp
+      -- (I-R; D67 layer 4b, lead 9) the hook's run at the member save's lent read, as the caller gives it; the joint
+      -- close's frame (codex-1's `Hnc`) passes through the lent triple
+      rw [mvcc.api.hookRun_some _ _ _ _ _ Hfnn]
+      iintro !> %rtx %rv %Φ !> ⟨HP, ⟨Hp, Hnc⟩, Hbl⟩ HΦ
+      ihave #Hh := Hhook $$ %rtx %rv
+      iapply Hh $$ [HP Hp Hbl] [Hnc HΦ]
+      · iframe HP Hp Hbl
       inext
-      iintro HQ
+      iintro ⟨HQ, Hbl⟩
       iapply HΦ
-      iframe HQ Hnc
+      iframe HQ Hnc Hbl
     iapply HΦ'
     iframe
   simp only [ccMembRes]
@@ -857,8 +858,10 @@ theorem EtcdServer.applyConfChange.wp_proof
   · iPkgInit
   -- the backend at the batch lock `E.Pk d` and its frozen hook `E.f` (R8: the caller's, in place of
   -- `mvcc.hookOk` from the uber applier), the hook's triple
-  ihave Hhook := mvcc.api.hookRun_triple _ _ _ _ Hfnn $$ Hhook
-  icases Hhook with #Hhook
+  -- (I-R; D67 layer 4b, lead 9) the run at the member save's lent read, persistent (`f ≠ nil`)
+  irevert Hhook
+  rw [mvcc.api.hookRun_some _ _ _ _ _ Hfnn]
+  iintro #Hhook
   wp_apply (hValid cl cc (DFrac.own 1) (DFrac.own 1) m true
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
     iprop(backend.rbOwnIn d.γB membership.memberBkts rs.bk ∗ backend.bkRPool d.γB d.P d.be ∗

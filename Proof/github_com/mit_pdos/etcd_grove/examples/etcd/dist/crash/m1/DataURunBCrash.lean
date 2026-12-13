@@ -267,8 +267,9 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   · iframe Hlc1 Hci Htk
   · iintro %Dx %hDx Hr ⟨Hlc, Hci, Htk⟩
     have hiD : i ∉ Dx := fun hm => hDx i hm _ hdbV
-    imod bkKc_crash Q L L' Dx true V' γb P W Pk i js KB IC Out gic gout γt Hk Pr hQ nec hdbV hiD
-      $$ Hlc Hcr Hci Htk Hr with ⟨%Dl, %Dn, %D2, %hD2, HK, Hf, Hr⟩
+    imod bkKc_crash Q L L' true V' γb P W Pk i js KB IC Out gic gout γt Hk Pr hQ nec
+      $$ Hlc Hcr Hci Htk with ⟨%Dl, %Dn, HK, Hfile⟩
+    imod Hfile $$ %Dx %hdbV %hiD Hr with ⟨%D2, %hD2, Hf, Hr⟩
     imodintro
     iexists [i]
     simp only [List.singleton_append]
