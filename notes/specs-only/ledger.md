@@ -375,6 +375,21 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-12 — W06, I-F/I-B, probing the member directory after opening the backend (restart-data-codex1)
+
+- **Spec.** The private run representation in `m1/DataBorn.lean` and its crash projection in `m1/DataURunBCrash.lean`.
+- **Defect.** `dataR.memberWritable.spec` needs a probe at the running store. Its invariant keeps the entire name claim
+  and possible leftover file. The code cannot hold these across several Go steps and leave the invariant true.
+- **Evidence.** `bootstrapClusterWithWAL` calls `IsDirWriteable` at the member directory. The latter writes and then
+  removes `.touch`. Its existing spec takes a fraction and an `osNamesLend` for the complementary fraction.
+  `runB_crash` uses only a positive claim in `crashRest_region'` and the per-cut fact `probeSettled`. The leftover
+  file proves a redundant fact about the current map, unused in recovering the post-crash map.
+- **Change.** The running view remembers the member inode and name history during a probe. The body always retains
+  half the claim. Outside the probe it also holds the other half and leftover file. During the probe the code holds
+  them and each atomic probe action advances both views. The crash projection takes the fixed half alone.
+  `BornPh.run` remains the closed view. The operation restores the original handle on both outcomes.
+- **Decision.** Internal invariant change for #92 7664627008. Same D61 and W06 operation contracts and no trust change.
+
 ## 2026-12-11: the backend's commit chain (`batchTxBuffered.{unsafeCommit,commit,Commit,CommitAndStop}`, `backend.ForceCommit`, `batchTx.commit`; `hooksReqD`/`commitReqD`; mvcc's `bkReq`/`storageReqD`) -- the commit point cannot apply the law at `Pkh`/`Pr` (D11 (b) layer 2, fix S with `Pr`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/backend/{batchTxBuffered__unsafeCommit,batchTxBuffered__commit,batchTxBuffered__Commit,batchTxBuffered__CommitAndStop,backend__ForceCommit,batchTx__commit}.lean`; `InvBackend.lean`'s `hooksReqD`, `commitReqD`; mvcc's sealed `bkReq` (`InvStore.lean`) and `storageReqD`. No `SpecPlan/` counterpart.
