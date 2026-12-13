@@ -48337,3 +48337,57 @@ Owners: (P1.a)-(P1.d) are the WAL owner's definitions (`WalU`, `real/WalKeepR`, 
 WAL side") and the lend (`FacadeRaft.raftLendInv`/`raftStartR`, `codeR_lend.law`, `InvNodeStart`'s `rnFreshLendK`,
 codex-1's). T1 proves `X04.walHandover` (the bind discard plus `walLbF_set`) and plugs it into W02 once they land. Until
 then RealCheck keeps `hWh` a named input of W02.)
+
+(Addendum 2, 2026-12-13, T1 lead 11. **P1.a built; P1.b-d revised after codex-1's review (#92 7666513477); the
+revision is a plan for codex-1 to check, not yet implemented.**
+- **P1.a as built** (`cc0d9a8f061`, `m1/WalU.lean` and its ops): `γw` encodes `(Aux, AuxU)` (`encodesU`); `auxOf γw : Aux`
+  keeps W33's every-phase layout (crash token `.1`, pin `.2.1 : Nat × HandV`, handed bit `.2.2.1`, bind record `.2.2.2.1`,
+  history record `.2.2.2.2`), `auxUOf γw : AuxU` holds the unborn phase's own pin, lend token and not-lent token.
+  `walU_alloc` allocates W33's pin at `(i, none)` and both records owned (placeholder values), and the unborn body holds
+  them beside the area's crash token in both arms (`w33SlotsU`). `encodes`/`auxOf_of_encodes` keep their statements, so
+  `storeR_allocW33` is unchanged. No statement outside `WalU*` moved; definitions only (defs tier).
+- **What the review refutes in the old P1.b-d:** a bind record discarded late cannot change a hook `νk.sd = True`
+  already fixed at the fresh allocation (`rnDurK_alloc_freshE`, `InvWalCrashSteps.lean:1227`, also fixes `νk.ab = True`
+  and gives no `walHandedK`); `walLbF_set` needs `w.contents? = some σ`, false at a blank `made md [] 0`; and
+  `ImgR.walHandover.spec` (any `E`, no `notCrashed`, no receipt of `StartNode`'s deposit) gives no way to open the store
+  at `Start`. The `n = 0` exception alone does not justify `walRestRep_ofPrefix`, `walCleanI` on a blank cut, or
+  `rnCommitLb γc cl.bootLen`.
+- **Revised plan (invariant first: every store fact fixed once, where its values are known, and holding in every
+  phase after):**
+  - (R1, replaces P1.c: the hook is the real one from the fresh allocation on.) Two ways; codex-1 to choose:
+    - **H1 (recommended): `γf` reserved at the stores' allocation.** `FreshSpecs.alloc` returns `γf` with `γd`, and
+      `dataHandover.spec` takes it instead of allocating it. The lend (`codeR_lend.law`, which already has `γd`)
+      then allocates raft's kit at `sd := srvSnapSd γd γf`, and discards the bind record `(γd, γf, γb, x)` inside the store
+      invariant that the lend already opens (`walHistLendW.law`). `storeInvR`'s signature does not change.
+      Cost: `FreshSpecs` is in theorem A's closure (lead 8's `w02l8-clos.raw` lists `FreshSpecs`/`FreshSpecs.mk`),
+      so this is a closure delta to report with polarity; it is not trusted text. It also needs the data lead
+      (`DataBornAlloc`'s `allocB_stores`, `DataBornHandover`).
+    - H2: a fixed lookup hook. The data side records `γd ↦ γf` persistently at `dataHandover` (a new data
+      realization slot), and the store's hook is `sdD γd j := ∃ γf, rec γd γf ∗ srvSnapSd γd γf j`. It is false before the
+      record exists, so only `SDK _ 0` holds; a fresh WAL has only record 0 (`fresh_handover`'s `A = [0]`). After the
+      record exists, it is equivalent to `srvSnapSd γd γf`. Cost: no facade change, but the W33 hook, `sdAtR`'s `γf`
+      component and the restart's allocation all move to the lookup.
+  - (R2, part of P1.d) The fresh lend allocates raft's kit with `νk.ab = walAbsPartK γw md` and a fresh `walHandedK νk γw
+    md` at the actual `γw`. The store's half `walAbsU γw ½ (made md [] 0)` (held by the unborn lent arm) is the kit's
+    `ab` at `[]`, `0`. This needs a variant of `rnDurK_alloc_freshE` taking `ab` and returning the handed mark
+    (`InvWalCrashSteps`; codex-1's file, to be posted before it is edited).
+  - (R3, part of P1.d) **One kit owner.** The lend deposits the kit into the store (`storeDurR`), not into
+    `raftLendInv` arm B. B shrinks to the code's token `γB` plus the store's persistent receipt (`allocatedR γw`-like).
+    The pre-`Start` crash (`raftCrashPreR`, `walU_lentCore`) takes the kit from the store. Files: `FacadeRaft`, `WalU`'s
+    lent crash core.
+  - (R4, replaces the `n = 0` patch; **waits on codex-1's crash and fresh-boot evidence**) `storePreR`/`storeDurR`'s
+    `walNz (Hp.take n) ≠ []` and `rnCommitLb νk.γc cl.bootLen` become one fact true in every phase: the boot commit
+    bound is required once the synced prefix has a write (`rnCommitLb νk.γc (if walNz (Hp.take n) = [] then 0 else
+    cl.bootLen)`, the lower bound at 0 being free, `monoNatLbOwn_0`). The crash of a store synced at a blank cut must
+    then land in a rest representation that admits the torn blank file a first `Save` can leave (codex-1's item 1):
+    `WalU.walRestRep`'s blank arm loses `walCleanI`, or gains a torn arm. Its consumers (`walRunRep_of_rest`, `Exist`,
+    `Discard`) must be re-checked. Not decided until the evidence is in.
+  - (R5, the step at `Start`) With H1, all of the store's invariant work is done by the lend. `X04.walHandover` reads
+    the (persistent) bind record and does the pin step: a fresh variant of `walLbF_set` at a blank boot pin, where
+    `walDurCommitGe` of a blank WAL forces `j = 0` and `rnCommitLb γb 0` is free. The crash law `WK` is the store's
+    one invariant, proved for every phase, so it needs no receipt. `ImgR.walHandover.spec` (not in A's closure) then
+    keeps its statement. With H2, the bind record's `γf` is fixed at `Start`, which needs the store open there: the
+    spec gains a mask premise on the realization's namespace (`preW` already refutes the crashed arm, so `notCrashed`
+    is not needed), and `fresh_handover`'s `E` grows.
+Decision: P1.a done. R1-R5 are posted to codex-1 (`t1/post-92-t1-w45-3.md`) to check before implementation; H1 also needs
+the data lead (`FreshSpecs.alloc`/`dataHandover.spec`). RealCheck keeps `hWh` a named input of W02 until then.)
