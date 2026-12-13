@@ -16,7 +16,7 @@ reach the end of a batch at `ai' < bootLen`, and `snapshotIfNeededAndCompactRaft
 `CreateSnapshot(ai', ep.confState)` with `ep.confState` the first `ai'` boot voters, where every other
 member's configuration at `ai'` is the whole boot set.
 
-**Why not an issue (yet):** found by reading the code, no test. Reaching it needs a batch boundary
+**Why not an issue:** (yet) found by reading the code, no test. Reaching it needs a batch boundary
 inside the boot entries after the restart: raft caps a `Ready`'s committed entries at
 `MaxCommittedSizePerReady` (defaulting to `MaxSizePerMsg`, 1 MiB in etcd: `server/etcdserver/raft.go:38`,
 raft `raft.go:319-321`; and `maxApplyingEntsSize`), so the boot entries after `i` must exceed about
