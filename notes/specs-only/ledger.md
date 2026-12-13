@@ -53262,3 +53262,16 @@ existing signature. No Go assumption or change to the stop or run contracts.
   defaults pass `True`. No trusted text is edited.
 - **Next:** the fresh core (`NewServerFreshCore`) at the installed hooks, through `bootOkKP`'s `Hnew` and
   `bootFreshK_of_walk`; then W02's `rows`.
+- **Status (D67 lead 14, same day): not landed. Step 1 stopped on a finding; WIP is in
+  `/shared/tmp/zeldovich-proving-3/d67/l14/g1-wip.patch`.**
+  - The premise "the store keeps no bucket `Pr` reads" is **false**. mvcc's store deletes lease records in the `lease`
+    bucket, which is a rest bucket (`lessor.Revoke` via `mvccTxn_leaseDelete.law`). The bridge
+    `isKeyBackendG_of_backendC` at a non-default `Pr` therefore needs `hU : ∀ r k, RbU r k ⊢ rbUpd Pr r k`, where
+    `rbUpd Pr r k` is `Pr v0 ={⊤}=∗ Pr (rbDel v0 leaseName k)`. The store fixes `RbU := True`
+    (`NewStoreSessReal` builds it with the default `hU`).
+  - So an existential `Pr` inside `mvccStorageFor`/`mvccBackend` cannot be bridged. `Pr` (or the store's per-delete
+    resource `RbU`) has to be part of mvcc's storage API, and the lease delete's caller (the apply thread's revoke) has
+    to supply `rbUpd (srvPr …)` for each delete. That is I-L reasoning: `srvPr`'s `restImg` covers the lease bucket.
+  - What did build: `newPostKPM`/`etcdStorage_openM.law`/`boot_storageM(.law)` over `Pr Hk`, `isStopChansE` and
+    `backendRestM` at `∃ Pr`, and `StorageOpen(M)`. The rest of the chain stops at `NewStoreSessReal`'s
+    `isKeyBackendG_of_backendC`.
