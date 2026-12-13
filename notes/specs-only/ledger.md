@@ -52762,3 +52762,18 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   in a window alike, and the crash lemma needs no separate window case.
 - **Polarity:** untrusted (the WAL library's invariant); a stronger invariant conjunct.
 - **Evidence:** `ByteOk` below `lo` (`TailLast`, `TailWin`), `OsMeta.announce`'s `lo := min m.lo tg`.
+
+## 2026-12-13 — T3 non-return: the transfer contract without the lock's `walCutFrag` (branch `wal-nonret/2026-12-13`; WAL lead 47 under zeldovich-proving-3; RECORD, amends the two entries above)
+
+- **Spec:** `Crash.lean`'s `walCrashCl` and the client lemma `walTornI_crash_keep`; `CrashPure.lean`'s `CrashGood`,
+  `crashGood_exists`, `walCrash_pure` (take the cut flag `c` and `DirKeysOk`'s no-alternative clause).
+- **Defect:** the first entry's client lemma took the old generation's `walCutFrag none`, which is the lock's and not the
+  restart caller's (codex-1, #92 7678422430).
+- **Change:** `walCrashCl` freezes `walCutAuth c` and carries `□ (∀ d, ⌜d ∈ Tc ∧ c ≠ some d ∧ (∃ dd, s.wal !! d = some dd ∧
+  dd.H.length ≤ dd.m) ∧ (s'.wal !! d).isSome⌝ -∗ walTornI W' d 0)`. The client lemma rules out the pending cut inside the WAL
+  proof (codex-1's `walCut_excludes_torn`, from `walCutAuth c`, `walDiskAtI dir i d`, `walTornI dir i`); it takes the WAL
+  named (`walNamed dir i`, so that it survives the crash, as `walDiskAt_crash_clean_named_keep`) and synced
+  (`d.H.length ≤ d.m`), and gives back `walCrashWal` and the old view. `walCrash_pure`'s torn conjunct: with no cut pending
+  on `dir` (`DirKeysOk`'s `CrashOkA … none`), a synced `TailTorn ∧ TornHandle` crashes to a `TailTorn` boot layout with
+  the same history.
+- **Polarity:** untrusted (the WAL library's crash lemma); a stronger crash post.
