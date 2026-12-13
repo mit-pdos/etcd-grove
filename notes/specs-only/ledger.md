@@ -47910,3 +47910,29 @@ parametric in that hook with a trivial default. The plain mode and
 the current restart constructor instantiate their existing trivial
 hook until node start binds the concrete store hook. No new ghost
 state, trusted assumption or change to an operation's code.
+
+## Member/Start lead 22: the restart seam's snapshot hook, one field for node start and the start mode, #92 7665825026, 7665864688
+
+I-S, I-W. Date 2026-12-13. codex-1's own-snapshot hook (snap-own-codex1
+22654b6f2af: `rnWalTokA … Own` with `□ (∀ j, γ.sdo j -∗ γ.walK.sd j) ∗
+⌜γ.sdo = Own⌝`, `SrvLent.Own`) makes the restart core's post true at a
+real hook. codex-1's answer: `sdO = sdK = srvSnapSd γsd γf`, and the
+mode's `Own` the same.
+- `RestartSeam` gains the field `Sd : w64 → IProp GF`, the seam's WAL
+  durability snapshot hook. `RestartSeam.modeAt`'s `Own` is `K.Sd` (was
+  `True`). One hook per seam: the node's `walK.sd`, its own-snapshot
+  evidence `sdo`, and the mode's local `SaveSnap` evidence are the same
+  predicate, so the post's conversion is the identity.
+- `NewServer.specRCore`'s premise: `NodeStartSpecRK γ id K.Sd K.Pr K.Qo`
+  (was at `True`). The core calls it at `sdO := K.Sd`.
+  `newServer_law_image`'s `hNS`, `X04.hyps`' `hns` and RealCheck's
+  `W61_lawSeam` are at `(KS L γw γd γf).Sd`.
+- `KSwalk` takes `Sd : GooseLocalGS GF → GName → w64 → IProp GF` (by the
+  floor `γf`); X04's `seams` sets `Sd := bkImage.srvSnapSd
+  (memberDataNU c d bl i).γsd γf`, `storeDurR`'s and `seamPending`'s hook,
+  so `W61_lawSeam` is no longer false by its hook.
+- `builtRF_of_fresh` (no user) takes the first-start rows at `K.Sd`.
+- Consequence: `SrvLent.startOk (modeAt …)`'s `rmOpt` now owes `K.Sd ai`
+  from the snapshot's sync (codex-1's commit law at the actual floor and
+  hook, #92 7665896145), where it owed `True`.
+No trusted text, axiom or theorem A statement changes (ClosureChk below).
