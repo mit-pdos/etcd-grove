@@ -53897,3 +53897,16 @@ The matching live right rules out retirement. During the next install
 code can extract that right and can restore it on abort. Existing
 take and rename steps preserve the name. No extra ghost allocation,
 change to the final theorem, or new parent premise.
+
+### 2026-12-13 — Carry the installed writer in the server's actual ticket (I-B, I-L, I-S)
+
+The old bornActive fixes the original, unguarded commit record, so the live file open
+could never return that ticket at the replacement's guarded record. Generalize the
+code row by its retirement name and hide that name in bornActive and bornTaken.
+Keep the original open at none. A replacement at some ρ registers the sync result
+srvRetired ρ or the cap bound, exactly writer_guard_laws. Removal can use the bound
+only after checking the same owner against the linear running pin. The local open
+post must convey the matching running half, directory name share and removal facts
+to storage.openOutM, where the actual commit handle completes the ticket.
+This changes the private realization of Tk and Tkn. Keep SrvStore's laws and
+the theorem statements fixed. The first writer still needs a retirement mechanism.
