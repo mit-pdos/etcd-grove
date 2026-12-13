@@ -71,7 +71,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "%HEr" ∷ ⌜Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
       (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0)⌝ ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half ∗ "Hwtl" ∷ LW ∗
+    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     "%Hslg" ∷ ⌜∃ m : lease.Mode, lease.runCfg (GF := GF) γr.kv.lm m⌝ ∗
     "%Hρrd" ∷ ⌜ρ.rd = γr⌝ ∗
@@ -165,7 +165,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "#Hrn" ∷ isRaftNode Er γn (srvRAddr s) ∗
     "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half ∗ "Hwtl" ∷ LW ∗
+    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     "%Hslg" ∷ ⌜∃ m : lease.Mode, lease.runCfg (GF := GF) γr.kv.lm m⌝ ∗
     "#Hkvf" ∷ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
@@ -275,7 +275,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (hC : E.authMode = (AuthC.on γa).mode) :
-    srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+    srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗ srvSnapROL L.Rm s ci E γr ∗
         (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
           backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ∗
@@ -332,6 +332,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   have HEr3 : Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧ (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) :=
     ⟨h1, h2, h3⟩
   unfold isServerBuiltCL srvBuiltRCL
+  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt]
   iframe Hsk
   iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
   iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu

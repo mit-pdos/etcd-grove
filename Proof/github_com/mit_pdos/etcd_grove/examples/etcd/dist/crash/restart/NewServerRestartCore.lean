@@ -12,7 +12,7 @@ I-B, I-S, I-CU):
 * `restartFactsLaw` (`Hfacts`), run on `bootstrap`'s extra post, gives raft's state facts (`wal.stopImage`, the seed
   facts, `committedAtTerm`), raft's restart input `K.Pr`, the snapshot directory and counter, the install's ticket and
   the stop's directory row `K.RD`;
-* raft's node: `NodeStartSpecRK K.Pr K.Qo` (the hypothesis `hNSK`, raftcrash's `codeR_restart.law`): the plain
+* raft's node: `NodeStartSpecRK γ id K.Pr K.Qo` (`specRCore`'s premise at its own seam, member-start lead 19): the plain
   restart's post, with `K.Qo`;
 * the backend: `boot_storageRM … (some i0)`, the error paths' close at the tag (`bootstrappedServer.Close.specTag`);
 * the post: `srvBuiltRCL (some (K.modeAt s γrn.commit0))` (the snapshot rows `srvSnapOwnL`, the loop's WAL share `rnWalTokLK`),
@@ -285,14 +285,12 @@ theorem NewServer.wp_proofRCore
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
     -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
-    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG))
-    -- raft's node restarted over the seam's restart input (`NodeStartSpecRK`; raftcrash's `codeR_restart.law`)
-    (hNSK : ∀ K : RestartSeam GF, NodeStartSpecRK (GF := GF) (hG := hG) K.Pr K.Qo) :
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specRCore (GF := GF) (hG := hG) := by
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind
+    Hdwd Hbwb Hbind hNS
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
   have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au := by rw [Hau]; exact Hlbc
@@ -441,7 +439,6 @@ theorem NewServer.wp_proofRCore
     with #Herrb
   (try wp_auto)
   -- `b.raft.newRaftNode(b.ss, b.storage.wal.w, b.cluster.cl)`: raft's node restarted, lent (`NodeStartSpecR`, `hNSR`)
-  have hNS := hNSK KL
   obtain ⟨Hrcfg, Hrhb, Hrlg, Hrid, Hrps, Hrnodup, Hr0, Hrmem, Hrvs, Hrbok⟩ := Hraft
   ihave #Hrzl : zapLoggerOk bv.lg' $$ []
   · rw [Hrlg]; iexact Hzlg
@@ -527,18 +524,19 @@ theorem NewServer.wp_proofRCore
       isplitr
       · ipureintro; exact hsn
       imodintro; itrivial
-  wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
+  wp_apply (hNS (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
       σ cs S (Membership.simple γ.cfg) A γ.boot.length (fun _ => iprop(True)) (fun _ => iprop(True)))
     $$ [Hbv Hc Hrest Hpeers Hpr]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwstop, Hwapp, HQo⟩
+      Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwapp, HQo⟩
   · iframe Hbv Hc Hrest Hpeers Hpr
     iframe #
     ipureintro
     refine ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm, Nat.le_max_left _ _⟩, Hγsz, Hwvok⟩
+      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm, Nat.le_max_left _ _,
+      by first | exact Hrid | (rw [Hrid]; first | exact Hid | exact Hid.symm)⟩, Hγsz, Hwvok⟩
   clear Hrcfg
   (try wp_auto)
   -- the configuration, field by field from here on
@@ -1429,7 +1427,9 @@ theorem NewServer.wp_proofRCore
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
-    ipureintro; exact Hrnsdo
+    isplitr; · ipureintro; exact Hrnsdo
+    iintro !> %j -
+    itrivial
   -- (P-NSR) the loop's share without the stop's token (`rnWalTokLK`): the token is the lender's
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokLK
@@ -2476,7 +2476,7 @@ theorem NewServer.wp_proofRCore
   isplitr
   · icases HM with %HM; ipureintro
     exact ⟨hγs, HM.2.1 trivial, Hγl, Hrnν, by rw [Hrn5, Hrid], by rw [Hm0.2.1]; exact (Nat.min_eq_right HbLi).symm⟩
-  iframe HQo Hwstop HQs
+  iframe HQo HQs
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
@@ -2520,6 +2520,8 @@ theorem NewServer.wp_proofRCore
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
+  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = (fun _ => iprop(True)) from rfl,
+    show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = (fun _ => iprop(True)) from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI

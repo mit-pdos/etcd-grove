@@ -89,7 +89,8 @@ abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
 `srvStop.keepL`; I-B, I-S; ledger 2026-12-12 (a) change 1): the seam's rows, the ticket `TkS s c0`, the member's
 guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them). -/
 def RestartSeam.modeAt (K : RestartSeam GF) (s : Loc) (c0 : Nat) : SrvLent GF :=
-  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm⟩
+  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm,
+    fun _ => iprop(True), fun _ => iprop(True)⟩
 
 /-- **The ticket's bind at the server** (I-B, I-S; ledger 2026-12-12 (a) change 1, the coordinator's "law turning the
 pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `s` with its data directory field at
@@ -181,10 +182,12 @@ def restartFactsLaw (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config
 `rnRestartWal`) replaced by `Pr hw σ S`, and its post extended by `Qo γw`. raftcrash's `codeR_restart.law` instantiates
 it at the WAL keep's handed-off open WAL and its open, pre-raft arm (`raftState` with the I-CU tie, the vacancy), from
 which `RestartNode`'s allocation of raft's durability takes its inputs (coordinator 2026-12-11: no lend). `NodeStartSpecR`
-is its instance at `Pr := vacancy ∗ raftState ∗ rnRestartWal`, `Qo := True`. -/
-abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF)
+is its instance at `Pr := vacancy ∗ raftState ∗ rnRestartWal`, `Qo := True`. (member-start lead 19, step F, ledger
+2026-12-12: stated at the cluster names `γr` and the member `id` the restart core is at, not for every member: the
+core's premise for its own seam, `NewServer.specRCore`.) -/
+abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (Pr : WalH GF → StorContents → RaftState → IProp GF)
     (Qo : RNNames GF → IProp GF) : Prop :=
-  ∀ (γr : SrvRaft) (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
+  ∀ (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
     (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
     (hw : WalH GF) (pv : List Peer) (ctxs : List (List w8)) (issued : GName)
     (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel)
@@ -210,7 +213,9 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`RestartNode`'s)
           ¬ clusterNoSnap γr.cl ∧
           -- (I-N; member-start lead 13) the boot log within the recovered members or the backend's log
-          γr.boot.length ≤ max k0 A₀.length⌝ ∗
+          γr.boot.length ≤ max k0 A₀.length ∧
+          -- (member-start lead 19, F) the member the seam is at
+          cv.ID' = id⌝ ∗
         -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s), and the records'
         -- snapshot durable at it (`rnBootWal`'s)
         "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
@@ -280,9 +285,10 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
           -- (which `run`'s `Snapshot()` answers: `restart_snapOnceR`)
           memSnapNone γs (walSnapCS σ cs) ∗
           rnStopClaim γw ∗
-          -- (P5) the crash-aware durability and the stop's and the apply thread's WAL tokens; (I-W; v6 §2.2 step 2 phase
-          -- 2) with the boot-bit guard, as `NodeStartSpecR`'s
-          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ □ γw.walK.bc ∗ token γw.wal.stop ∗ token γw.wal.app ∗
+          -- (P5) the crash-aware durability and the apply thread's WAL token; (I-W; v6 §2.2 step 2 phase
+          -- 2) with the boot-bit guard, as `NodeStartSpecR`'s; (member-start lead 20, ledger 2026-12-13) not the stop's
+          -- token, which nothing reads (the WAL store's handoff keeps it, `storeDurR`)
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ □ γw.walK.bc ∗ token γw.wal.app ∗
           -- (restart walk piece 5) and the seam's extra output
           Qo γw }}
 

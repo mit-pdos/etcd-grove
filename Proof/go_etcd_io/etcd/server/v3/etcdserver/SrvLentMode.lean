@@ -34,6 +34,20 @@ structure SrvLent (GF : BundledGFunctors) where
   Mem : Loc → ReadNames → w64 → Nat → Prop
   /-- The snapshot directory's removal facts (`srvSnapROL`'s `Rm`; at the member the data store's `dataRmG`, P17). -/
   Rm : w64 → IProp GF
+  /-- I-S, I-W. What the synced backend supplies at the local snapshot's own index. -/
+  Own : w64 → IProp GF
+  /-- I-W. The durable WAL commit receipt needed for removing older snapshots. -/
+  Cb : Nat → IProp GF
+
+/-- I-W. Mode-specific form of the durable commit receipt, trivial at a plain start. -/
+def SrvLent.cbOpt {GF : BundledGFunctors} : Option (SrvLent GF) → Nat → IProp GF
+  | none => fun _ => iprop(True)
+  | some L => L.Cb
+
+/-- I-S, I-W. The local SaveSnap hook throughout an apply job, trivial at a plain start. -/
+def SrvLent.ownOpt {GF : BundledGFunctors} : Option (SrvLent GF) → w64 → IProp GF
+  | none => fun _ => iprop(True)
+  | some L => L.Own
 
 /-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
 def SrvLent.TkMono {GF : BundledGFunctors} (L : SrvLent GF) : Prop :=
