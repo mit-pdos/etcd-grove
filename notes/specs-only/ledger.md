@@ -52811,3 +52811,20 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
+
+## 2026-12-13 — D67: W02's `hUL` discharged; `metaSnap.law` at the mode `rd = true` proved from the real backend (branch `d67-mode/2026-12-13`; D67 lead 11 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Defect (of the input, not of Go):** `bootstrapBackend.metaUnlocked.law` (W02's `hUL`, lead 7) quantified every
+  `γA`; at `γA.rd = false` 3c's `metaBL` lends no read (`rdHeld = emp`), so its unlocked reads are not provable there.
+- **Change:** `bootstrapBackend.metaSnap.lawAt rd` (`BootBackendLaws.lean`): the law at the names whose mode is `rd`
+  (`γA.rd = rd →`), with `lawAt_of_law` and `metaSnap.rowsAt` (the `rows` form from it at `γA.rd = rd`).
+  `MetaSnapLaw.lean`: `metaUnlocked.law` and `metaSnap_of_unlocked` are replaced by `bootstrapBackend.metaSnap_rdTrue :
+  … → metaSnap.lawAt true`, the unlocked clause from `rtBL_metaView` (`metaReader_rdTrue`, through `rdHeld_true` and
+  `metaRangeSpec_tokIff`). `bootstrapBackend.specFirstExist` takes the mode as a parameter (`specFirstExist rd`, its
+  inner `rd` binder removed); `wp_proofFirstExist rd` takes `metaSnap.lawAt rd` (the general `wp_proof` passes
+  `lawAt_of_law hMS rd`). `X04.fresh_backend_exist` proves `specFirstExist true` with no input; `fresh_backend_fdb`,
+  `fresh_linked_fdb` and RealCheck's W02 lose `hUL`. The born store's rows `backendRowsB` are at `rd := true`
+  (`DataBornBackend` takes `specFirstExist true`).
+- **Not changed:** `metaSnap.law` (unconditional) stays the input of the general specs at an arbitrary `rd` (not theorem
+  A's fresh path). No trusted text: no axiom, `TrustedCode` or final statement moves.
+- **Next (codex-1's widening, #92 7677097155):** the restart constructor's `metaSnap` wiring, the same way.
