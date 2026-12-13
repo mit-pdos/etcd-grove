@@ -10,6 +10,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBackendFS
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURemoveWp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnap
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFinalize
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornClose
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -83,43 +85,53 @@ theorem member_wal_mask : (↑memberUN : CoPset) ⊆ (WalFs.walAuMask \ ↑WalU.
   exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
     ⟨hs.1, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩
 
-/-- I-W, I-B. The no-WAL check is available during the nested data update. -/
-theorem wal_data_mask : (↑WalU.walStoreUN : CoPset) ⊆ (dataMU \ ↑memberUN) := by
-  have h1 : (↑WalU.walStoreUN : CoPset) ## ↑Robust.dataN := ndot_ne_disjoint nroot (by decide)
+/-- I-W, I-B. The no-WAL check is available during the nested update of the born data store (`FDB`'s mask
+`dataMB`). -/
+theorem wal_dataB_mask : (↑WalU.walStoreUN : CoPset) ⊆ (dataMB \ ↑memberUN) := by
+  have h1 : (↑WalU.walStoreUN : CoPset) ## ↑dataBN := by unfold dataBN; exact ndot_ne_disjoint nroot (by decide)
   have h2 : (↑WalU.walStoreUN : CoPset) ## ↑(ndot nroot "etcdBackendDb") := ndot_ne_disjoint nroot (by decide)
   have h3 : (↑WalU.walStoreUN : CoPset) ## ↑memberUN := ndot_ne_disjoint nroot (by decide)
   intro q hq
   have hs := Iris.Std.LawfulSet.mem_diff.1 (WalU.walStoreUN_sub_walAuMask q hq)
+  unfold dataMB
   exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
     ⟨hs.1, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩
 
+/-- I-F, I-B, I-S. The born data store's (`FDB`) first-start operations, at their `skel/Specs/BootOps.lean` statements
+(`touchData`, `touchMember`, `bootstrapSnapshot`, `removeBackendDurably`, `bootstrapBackend`, D53/D54 and their
+neighbours), with the snapshotter's law and the server's rows that read `FDB.snapU` (`snapIs`, G2's
+`dataU.serverRows.law`). The Data/K1 lead's (`DataBornTouch`, #92 7665605589's five born-store operations); the
+fresh walk takes them until they land, never theorem A. -/
+structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
+  td : ∀ cfg, R.cfgOk cfg → dataU.touchData.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  tm : ∀ cfg, R.cfgOk cfg → dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  rm : ∀ cfg, R.cfgOk cfg → dataU.removeBackendDurably.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  snapIs : ∀ cfg, R.cfgOk cfg → dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
+
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
-/-- I-F, I-W, I-B. The complete G1 walk at this generation. Its open
-dependencies are the advertised URL check, the backend hook read and
-open certificate, and the WAL creation call. -/
+/-- I-F, I-W, I-B. The complete G1 walk at this generation, on the born data store (`FDB`). Its open
+dependencies are the advertised URL check, the open certificate (`bootCert.law`), the WAL creation call and the born
+store's operations (`BornOps`). -/
 theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hAdv : config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (hMS : bootstrapBackendMetaSnap.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCert : bootCert.law ((member c d bl i a).FD L))
+    (hOps : BornOps (member c d bl i a) L)
     (hCreate : ∀ cfg, (member c d bl i a).cfgOk cfg →
       walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg) :
     bootstrap.specFresh (member c d bl i a) L := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  have hT : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by
-    change @ThreadGS.threadBound etcdDistGF L.goose_threadGS ≤ _
-    rw [ht]; unfold etcdThreads; omega⟩
-  have hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
   let ℓ := memberWalLoc (memberNameD d i)
   let u := memberDataNU c d bl i
   let im := image c d bl
   let cl := (memberClD c d bl).γ.cl
   let p : BackendPU etcdDistGF := ⟨cl, 2^48 - 1⟩
-  let z := W64 0
-  have hTouch := touch c d bl i a L
   apply bootstrap.specFresh_holds
   refine {
     callees := fresh_callees L hAdv
@@ -130,24 +142,23 @@ theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     bh := fun cfg _ => WalU.walU_backendHard_spec ℓ L _ cfg
     dwh := fun cfg _ => WalU.walU_dirWHard_spec ℓ L cfg
     oh := fun cfg _ => WalU.walU_openHard_spec ℓ L cfg
-    rm := fun cfg hc => dataU.removeBackendDurably.wp_proof u im p z L cfg hc.1.symm wp_removeBackendDurably
-    bb := fun cfg hc => dataU.bootstrapBackend_holds u im p z L cfg hc.1.symm
-      (by change 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit; decide) trivial hT hR (fresh_backend L hMS) wp_bootstrapBackendExistHalf
-    sn := fun cfg hc => dataU.bootstrapSnapshot_holdsPre u im p z L cfg hc.1.symm wp_bootstrapSnapshotPre
-    td := fun cfg hc => (hTouch cfg hc).1
-    tm := fun cfg hc => (hTouch cfg hc).2
-    fin := fun cfg _ => dataU.Finalize_holds u im p z L cfg bootstrappedCluster.wp_Finalize
-    close := dataU.backendClose_holds u im p z L bootstrappedBackend.wp_Close
-    snapIs := fun cfg hc => dataU.snapIs_holds u im p z L cfg hc.1.symm
+    rm := hOps.rm
+    bb := hOps.bb
+    sn := hOps.sn
+    td := hOps.td
+    tm := hOps.tm
+    fin := fun cfg _ => dataBorn.finalize_wp u im sameImage p L cfg bootstrappedCluster.wp_Finalize
+    close := dataBorn.backendClose_wp u im sameImage p L bootstrappedBackend.wp_Close
+    snapIs := hOps.snapIs
     em := skelK_IF_removed cl
     di := skelK_IF_discard cl
     op := skelK_IF_open cl
     pi := skelK_IF_preImage cl
-    wn := WalU.walU_isNone ℓ L hL _ wal_data_mask
+    wn := WalU.walU_isNone ℓ L hL _ wal_dataB_mask
     cert := hCert
     cmk := skelK_IF_createMOk cl
     mW := member_wal_mask
-    mD := memberUN_sub_dataMU
+    mD := memberUN_sub_dataMB
     wh := fun _ => rfl }
   · intro L0
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
@@ -162,9 +173,9 @@ theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     intro _ _ _ _
     exact walfs.wal.wp_Discard walSrvMr
 
-/-- I-F, I-B, I-W. The actual first-start constructor through the handover inputs. At the open, the
-certificate comes from the generation named by the pre-open handle. It
-must preserve both resources of that handle. -/
+/-- I-F, I-B, I-W. The actual first-start constructor through the handover inputs, on the born data store
+(`FDB`): the open certificate at the opened store's names (`bootCert.law`, T3's), the born store's operations
+(`BornOps`, the Data/K1 lead's), the WAL's creation and the two handovers (W45, D59). -/
 theorem fresh_linked [π : NetProtoGS]
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
@@ -172,29 +183,19 @@ theorem fresh_linked [π : NetProtoGS]
     (hAdv : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (hMS : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      bootstrapBackendMetaSnap.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      let u := memberDataNU c d bl i
-      let im := image c d bl L
-      ∀ (γd : GName) (g : DataGU), gnAt g γd →
-        dataStoreInvU u im g γd ∗ dataCodePreUS u im g ⊢
-        (dataStoreInvU u im g γd ∗ dataCodePreUS u im g) ∗
-        □ ∀ lim : w64, openCertDefU (memberClD c d bl).γ.cl lim g)
+      bootCert.law ((member c d bl i a).FD L))
+    (hOps : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → BornOps (member c d bl i a) L)
     (hCreate : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
     (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDh : ImgR.dataHandover.spec (member c d bl i a)) :
-    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
-  refine fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs ?_ hWh hDh
-  intro L hl ht
-  apply fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hMS L hl ht) _ (hCreate L hl ht)
-  exact (bootCert_FDU_iff (memberDataNU c d bl i) (image c d bl)
-    ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) L).2 (hCert L hl ht)
+    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i :=
+  fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
+    (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
+    (fun L hl => (hOps L hl).rows) hWh hDh
 
 end X04
 end member
