@@ -47102,3 +47102,15 @@ condition survives. Standalone lemmas only, no spec or trust change.
   - `DataGB.γrm` stays. `DataGB.γS` is a new field beside it (in place of a rename).
   - `rmRunB` and `rmRunG` are deleted as stated.
 - **The crash-core call sites** destructure the row and drop it.
+
+## 2026-12-12 — `relRowB` and `DataGB.γrm` deleted (coordinator's ruling on the amendment above; data-r5 lead 3)
+
+- **Spec:** `dataRepB` (the born store's representation, I-B/I-S) and `DataGB` (the generation's names).
+- **Defect:** the amendment kept `relRowB` (the released-key map, disjoint from `d.snaps`) and its name `DataGB.γrm`.
+  Under option (i) nothing reads or writes the map, and its disjointness is existential over `relSet`: every receive
+  step (`daRecv`) adding `j` to `d.snaps` must show `j ∉ relSet` with no way to know `relSet`, an unprovable side
+  condition (data-r5 lead 2's finding, 2026-12-12 late).
+- **Change (ruled by the coordinator, untrusted; I-S, I-B):** `relRowB`, `relRowB_timeless`, `relRowB_snaps`, its row in
+  `dataRepB`, its allocation at the open (`DataBornOpen`) and the field `DataGB.γrm` (and its slot in `DataGB.code`) are
+  deleted; the call sites that destructured the row lose the slot. This supersedes the amendment's "Corrections".
+- **Scope.** `DataGB` and `dataRepB` are outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
