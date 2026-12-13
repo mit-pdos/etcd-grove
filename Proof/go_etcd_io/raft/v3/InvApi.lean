@@ -2589,7 +2589,9 @@ def sentMsg (γ : Cluster) (N : Namespace) (src : w64) (st : MsgSt) : IProp GF :
     rdPool γ N ∗
     -- (raft-final, 2026-10-29, F1 of the statements' review) the cluster's names: a snapshot's
     -- certificate then bounds its index (`snapAtOk`'s `SnapListsOk`, the registry being on)
-    ⌜UniNames γ N⌝ ∗ replyEntered γ.raft st)
+    ⌜UniNames γ N⌝ ∗ replyEntered γ.raft st ∗
+    -- (W02 `hBF`, stage 4, 2026-12-13) a `MsgSnap`'s destination a peer (`wirePeer`, the `Ready`'s)
+    wirePeer γ.raft st)
 
 
 
@@ -2606,7 +2608,7 @@ theorem sentMsg_replyEntered (γ : Cluster) (N : Namespace) (src : w64) (st : Ms
     (hr : st.msg.Type' = MsgAppResp ∨ st.msg.Type' = MsgHeartbeatResp) :
     sentMsg (GF := GF) γ N src st ⊢ enteredPositive γ.raft st.msg.From' := by
   unfold sentMsg replyEntered
-  iintro ⟨-, -, -, -, -, -, #H⟩
+  iintro ⟨-, -, -, -, -, -, #H, -⟩
   iapply H $$ %(And.intro hb hr)
 
 /-- A sent `MsgSnap` carries a certified snapshot (the draft's `sentMsg_snapshot`). -/
@@ -3398,7 +3400,7 @@ theorem api_msg (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E) (�
       msgOwn q.loc (readyDq q.st) q.st ∗ sentMsg γ N γn.id q.st ∗ msgCredits γ N q.st := by
   iintro #Hci #Hpool ⟨Ho, #Hraft, #Htlb⟩ Htk
   iunfold releasedRaftMsg at Hraft
-  icases Hraft with ⟨#Hraft, #Hentered⟩
+  icases Hraft with ⟨#Hraft, #Hentered, #Hwire⟩
   ihave #Hraft' : isRaftMsg γ.raft γn.id q.st $$ []
   · rw [← Hγr]; iexact Hraft
   imod api_sentSnapCert γ N E HE γn.id q.st $$ Hci Hraft' with #Hsc
@@ -3406,7 +3408,7 @@ theorem api_msg (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E) (�
   iframe Ho
   unfold sentMsg msgCredits
   rw [← Hγr, ← Hγb]
-  iframe Hci Htlb Htk Hraft Hsc Hpool Hentered
+  iframe Hci Htlb Htk Hraft Hsc Hpool Hentered Hwire
   ipureintro; exact HU
 
 
@@ -3580,7 +3582,7 @@ theorem api_sentMsgs (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ 
     ihave #Hrel : releasedRaftMsg γ.raft γn.id q.st $$ []
     · rw [← Hγr]; iexact Hr1
     iunfold releasedRaftMsg at Hrel
-    icases Hrel with ⟨#Hraft', #Hentered⟩
+    icases Hrel with ⟨#Hraft', #Hentered, #Hwire⟩
     imod api_sentSnapCert γ N E HE γn.id q.st $$ Hci Hraft' with #Hsc
     imod ih $$ Hci Hpool Hr Ht with H
     imodintro
@@ -3588,7 +3590,7 @@ theorem api_sentMsgs (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ 
     iframe H
     unfold sentMsg
     rw [← Hγb]
-    iframe Hci Ht1 Hraft' Hsc Hpool Hentered
+    iframe Hci Ht1 Hraft' Hsc Hpool Hentered Hwire
     ipureintro; exact HU
 
 
@@ -6072,7 +6074,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
       ipureintro; exact fun _ => H
     · ipureintro; exact fun h => absurd h Hty
   iunfold sentMsg at Hsent
-  icases Hsent with ⟨-, #Hraft, #Hlb, -, #Hpool, -, #Hreply⟩
+  icases Hsent with ⟨-, #Hraft, #Hlb, -, #Hpool, -, #Hreply, -⟩
   ihave #Hdat := isRaftMsg_dat γ.raft src st $$ Hraft
   ihave #Hraft0 := Hraft
   iunfold isRaftMsg at Hraft
