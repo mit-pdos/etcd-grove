@@ -102,9 +102,6 @@ structure DataGB where
   γpf : GName
   /-- (I-S; ledger 87151a29347) the store's recorded-receipt map (`recRowB`; the receipts `snapRecF`). -/
   γrc : GName
-  /-- (I-S; ledger 97b96341d27, Data/K1 lead 18) the generation's released-key map (`relRowB`, in `dataRepB`; kept by the
-  coordinator's reconciliation of ruling 2, ledger 303b2db0e62: no removal row reads it under option (i)). -/
-  γrm : GName
   /-- (I-S; ledger 303b2db0e62, ruling 2 option (i), on 97b96341d27) the generation's registry of the snapshot
   directory's names `(γk, γl, γh)` (`dirHB`: its invariant at the live removal law `rmLiveB γf WLb` with the open
   handle), kept across a live install while the running backend's pin `γK` changes. -/
@@ -113,7 +110,7 @@ structure DataGB where
 /-- The names' code (a natural number, injective), `γB` first (`gnPair`), so that a `γf` carrying the names carries the
 boot pin's name in `walBootPin`'s form, and (ledger 87151a29347) the receipt map's `γrc` second, in `rcAtF`'s form. -/
 def DataGB.code (g : DataGB) : Nat :=
-  gnPair g.γB (gnPair g.γrc (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK, g.γb, g.γpf, g.γrm, g.γS]).toNat)
+  gnPair g.γB (gnPair g.γrc (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK, g.γb, g.γpf, g.γS]).toNat)
 
 theorem DataGB.code_inj {g g' : DataGB} (h : g.code = g'.code) : g = g' := by
   obtain ⟨hB, hl⟩ := gnPair_inj h
@@ -436,23 +433,6 @@ theorem recRowB_release (γrc γf : GName) (WLb : Nat → IProp GF) (d d' : DA) 
     · ileft; ipureintro; exact e
   · iright; iexact Hl
 
-/-- (I-S; ledger 97b96341d27, Data/K1 lead 18; D64) **The generation's released-key map and its row**, at the abstract
-state `d`: the map's authority at `γrm` (the store's, in every sub-state: `dataRepB`), disjoint from the held images
-`d.snaps`. (Ledger 303b2db0e62, ruling 2 option (i)) The snapshot directory's removal row is the live removal law
-`rmLiveB γf WLb`, with no release witness: no removal row reads this map; it stays as the coordinator's reconciliation
-kept it, one authority with one owner. -/
-def relRowB (γrm : GName) (d : DA) : IProp GF :=
-  iprop(∃ relSet : GMap w64 Unit, ghostMapAuth γrm 1 relSet ∗
-    ⌜∀ k : w64, d.snaps !! uint.nat k ≠ none → relSet !! k = none⌝)
-
-instance relRowB_timeless (γrm : GName) (d : DA) : Timeless (relRowB (GF := GF) γrm d) := by
-  unfold relRowB; infer_instance
-
-/-- (I-S) The row reads only the held images. -/
-theorem relRowB_snaps (γrm : GName) {d d' : DA} (h : d'.snaps = d.snaps) :
-    relRowB (GF := GF) γrm d ⊢ relRowB γrm d' := by
-  unfold relRowB; rw [h]
-
 /-- (β) **A running backend's handles at `(γt, i0, r)`** (the run registry `g.γK`'s): its commit invariant at the token
 `γt`, the file `i0`, the payload's provenance `r` (`cmtInvKc` at `kbStageB c γf γs r` and, Data/K1 P3, the certificate
 `kbStageIC c γs`). (Ledger 303b2db0e62) The snapshot directory's handles are the generation's (`dirHB`), not the
@@ -723,8 +703,7 @@ theorem optLb_some (WLb : Nat → IProp GF) (j : Nat) : optLb WLb (some j) ⊢ W
 
 /-- **The born store's representation** (I-B): the abstract state's half at `γd` (the member invariant holds the
 other), the view's half at the sub-state, and the body there; (G5) the commit lower bounds `WLb` at the rename and the
-provenance (`optLb`); (ledger 97b96341d27) the generation's released-key map (`relRowB g.γrm`, disjoint from the
-held images); (ledger 42423a0f48c, Data/K1 step 4; I-B, I-F) half the authority of the data's one-way stage
+provenance (`optLb`); (ledger 42423a0f48c, Data/K1 step 4; I-B, I-F) half the authority of the data's one-way stage
 counter `g.γb` at `n` (Data/K1 P1: the other half is the `rest` arm's, or the running backend's payload's, `kbStageB`,
 in the open's record, the commit invariant or the `ren` arm) (0: the boot rest of a fresh start, where the removal window may be open; 1: opened at boot; 2:
 `Finalize` ran; 3: closed at the narrowing at `Start`, minting `bootClosed g.γb` for the WAL's first record), the body's
@@ -734,7 +713,6 @@ def dataRepB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : Go
     (γd γf : GName) (WLb : Nat → IProp GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ optLb WLb d.ren ∗ optLb WLb d.prov ∗ recRowB g.γrc γf WLb d ∗
-    relRowB g.γrm d ∗
     ∃ n : Nat, monoNatAuthOwn g.γb (1 : Qp).half n ∗ preFinB g.γpf g.γb n ∗
     ∃ ph : BornPh, ghostVar g.γv (1 : Qp).half ph ∗ dataBodyB c eqD L γf g WLb n d ph)
 
