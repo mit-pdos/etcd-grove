@@ -47889,3 +47889,10 @@ Supply Own ai at the backend sync, and make removals below ai conditional
 on the Cb receipt at ai. Only Release needs them, after SaveSnap.
 Plain mode keeps Cb trivial. The store uses its generation's WAL pin.
 No change to an operation, its trusted law, or a removal threshold.
+
+## Update the removal supply in a live generation, #92 7665944762
+
+I-B, I-S. The matching running store and its take ceiling are behind
+a crash invariant. Use an NC update at the synced backend to access
+them. The running thread supplies and recovers notCrashed at that
+program point. The two receipts and the removal threshold stay fixed.
