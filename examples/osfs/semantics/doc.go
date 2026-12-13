@@ -11,11 +11,11 @@
 // The functions are illustrations: nothing calls them, and no Goose
 // translation or proof covers this package (models_test.go runs the
 // measurements the model_*.go files cite). Every claim is about the target
-// configuration C (env_config.go); most cited measurements were made on C with
+// configuration C (env_config.go); the measurements cited were made on C with
 // the scripts in notes/axiom-review/fs-config/ (and fs-v2-f3/, fs-v2-r4/,
-// fs-v2-r6/), while newer pending-review entries may record non-C host runs
-// awaiting a C run (each file's doc comment notes whether its measurement ran
-// on C or non-C).
+// fs-v2-r6/); each file's doc comment names the run (the #92 entries of
+// 2026-12-11/12, first measured off C, were run on C on 2026-12-13, Linux
+// 7.0.0-1014-aws: notes/axiom-review/fs-config/out/osmodel-v5-c-run-2026-12-13-*).
 //
 // The rule (CLAUDE.md): every change to the trusted semantics adds or updates
 // the file of the decision it changes, in the same commit.
@@ -28,7 +28,7 @@
 //	env_durable_at_first_start.go durable at first start (F2)        FsInit (fs_semantics.initLocal, fsSemWithS.initLocal)
 //	env_names_fit_at_first_start.go  every name fits NAME_MAX at     NamesFit, FsInit; FsTreeWf.fits (untrusted)
 //	                              first start (2026-12-12, #92 2a′;
-//	                              measured non-C, pending C run & review)
+//	                              measured on C 2026-12-13; pending review)
 //	env_fresh_process.go          a first start has nothing open      FsInit (proc = ProcState.empty), fs_semantics.initLocal, fsSemWithS.initLocal
 //	env_restarts.go               restarts are machine crashes       OsCrash := MachineCrash
 //	env_restart_env.go            a restart keeps the environment    MachineCrash (st'.env = st.env), osLocalCrashStart
@@ -163,11 +163,13 @@
 //	model_os_removeall.go         RemoveAll over dir-fd calls        model.go: RemoveAll, modelRemoveAllFrom;
 //	                              (2026-12-06), rename-free; Go's    Unlinkat, Rmdirat, Openat
 //	                              1024-name chunks and passes
-//	                              (2026-12-11, #92; pending review)
+//	                              (2026-12-11, #92; measured on C
+//	                              2026-12-13; pending review)
 //	model_os_writefile.go         WriteFile; an empty Write: the     model.go: File.Write; Impl.lean:
 //	                              zero-byte write(2), errno 0 on a   WriteEmpty; Assumptions.lean: IoCovers
 //	                              writable fd under NoIoErr          (WriteEmpty); WriteFile
-//	                              (2026-12-11, #92; pending review)
+//	                              (2026-12-11, #92; measured on C
+//	                              2026-12-13; pending review)
 //	model_os_write_error.go       a failed Write: the landed count,  os.lean: File.Write.impl
 //	                              the offset moved past it
 //	model_os_dir_offset.go        a directory's offset: not modelled models/os/model.go: Readdirnames, Seek

@@ -68,7 +68,16 @@ import (
 // and for Go's chunks under a concurrent create (TestAtRemoveAllChunks);
 // measured (models_test.go, TestRemoveAllChunkSizes) for trees around the chunk
 // size: nil and nothing left for 0, 1, 1023, 1024, 1025, 2048, 2049 and 3000
-// files, and for a directory of 1500 subdirectories of 2 files each.
+// files, and for a directory of 1500 subdirectories of 2 files each; measured
+// (models_test.go, TestReaddirChunksFreshFd) that Readdirnames(1024) on a fresh
+// directory fd returns exactly 1024 names while 1024 are left and every name
+// left otherwise (so a fresh fd's first read of a non-empty directory is never
+// empty, and a chunk short of 1024 is the end), that a fresh fd opened after
+// removals returns exactly the names left, and that unlinkat (with and without
+// AT_REMOVEDIR) and openat of an absent name, or of one a chunk returned but
+// since removed, fail with ENOENT and change nothing. Both, and
+// TestAtRemoveAllChunks, passed on C on 2026-12-13 (Linux 7.0.0-1014-aws:
+// notes/axiom-review/fs-config/out/osmodel-v5-c-run-2026-12-13-*.txt).
 // etcd's wal.Create removes a stale dir.tmp with RemoveAll (and defers
 // another), and its renameWAL removes the WAL directory before renaming
 // dir.tmp to it.

@@ -3,7 +3,7 @@
 package semantics
 
 // Measurement behind env_names_fit_at_first_start.go, for configuration C (env_config.go):
-// run-models-on-c.sh -run '^TestNamesFitAtFirstStart$' (not yet run on C: see the example).
+// run-models-on-c.sh -run '^TestNamesFitAtFirstStart$' (passed on C on 2026-12-13: see the example).
 
 import (
 	"errors"

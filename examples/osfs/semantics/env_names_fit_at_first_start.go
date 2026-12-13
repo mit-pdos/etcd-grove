@@ -48,10 +48,11 @@ import (
 //     name (open O_CREAT, openat, mkdir, mkdirat, mkfifo, symlink, link,
 //     linkat, rename, renameat2 with RENAME_NOREPLACE) fails with
 //     ENAMETOOLONG on a 256-byte name and succeeds on a 255-byte one, and
-//     getdents returns the 255-byte names whole. Passed on ext4
-//     (rw,noatime, Linux 7.3.5, go1.27.3) on 2026-12-12, which is NOT
-//     configuration C; still to be run on C with
-//     run-models-on-c.sh -run '^TestNamesFitAtFirstStart$'.
+//     getdents returns the 255-byte names whole. Passed on C on 2026-12-13
+//     (Linux 7.0.0-1014-aws, x86-64, a mkfs.ext4-default loop image mounted
+//     with the defaults, check.sh passing; go1.27.3): raw output
+//     notes/axiom-review/fs-config/out/osmodel-v5-c-run-2026-12-13-*.txt.
+//     (First passed off C, on ext4 rw,noatime, Linux 7.3.5, 2026-12-12.)
 //
 // Client: os.RemoveAll.specSubSNE (Spec/os/RemoveAllNE.lean; proved in
 // Proof/os/RemoveAllSubNE.lean), which wal.Create.specNE takes for the
