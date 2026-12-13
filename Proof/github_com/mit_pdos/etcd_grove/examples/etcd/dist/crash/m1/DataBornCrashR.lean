@@ -276,11 +276,11 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     isimp only [dataBodyB] at Hb
     icases Hb with ⟨%Dn, %Ds, %hds, -⟩
     exact absurd (hren.symm.trans hds.2.1) (by simp)
-  | running x p u =>
+  | running x p u r =>
     isimp only [BornPh.inst] at Htr
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R [] [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
@@ -420,11 +420,11 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
-  | running x p u =>
+  | running x p u r =>
     isimp only [BornPh.inst] at Htr
     imod bornRun_crash Q L L' V' c img eqD γf g WLb (.made md [] 0) (.made md [] 0) hcG d R C A []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
