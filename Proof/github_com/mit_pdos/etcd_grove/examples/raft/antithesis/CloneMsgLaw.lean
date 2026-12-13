@@ -127,12 +127,13 @@ theorem rdCred_of_receipt (γ : AntNames) (st : MsgSt) :
 theorem netMsg_of_clone (γ : AntNames) (l : Loc) (st : MsgSt) (m : Msg) (c : MsgC)
     (hc : c.model = st ∧ c.csUfNil) (hf : NetFacts γ.R st m) :
     msgPtsCC (GF := GF) l (DFrac.own 1) (DFrac.own 1) true c ∗ □ isMessage γ.raft.raftNames m ∗
-        □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m ⊢ |==> netMsg γ l st m := by
-  iintro ⟨H, #Hism, #Hf3, Htlb, Hsent⟩
+        □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m ∗
+        replyEntered γ.raft.raftNames st ⊢ |==> netMsg γ l st m := by
+  iintro ⟨H, #Hism, #Hf3, Htlb, Hsent, #Hre⟩
   imod msgPtsCC_clone_net l (needsCap st.msg) c $$ H with H
   imodintro
   iunfold netMsg
-  iframe Htlb Hsent Hism Hf3
+  iframe Htlb Hsent Hism Hf3 Hre
   isplitl [H]
   · iexists c; iframe H; ipureintro; exact hc
   ipureintro; exact hf

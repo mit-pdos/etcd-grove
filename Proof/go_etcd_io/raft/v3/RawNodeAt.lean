@@ -412,6 +412,128 @@ abbrev ownRawNode_at.law : Prop :=
     ownRawNode (GF := GF) γ rn id rs ⊢
       ∃ (r : RState) (qs : List Msg) (ip : Nat), ownRawNodeAt γ rn id rs r qs ip none
 
+/-- I-R. (W02 `hBF`, stage 2) The scope does not read `NGhost.pe`. -/
+theorem rnScopeAt_pe (γ : RaftNames) (id : w64) (sc : Option RnMode) (rs : RNState) (s : NState)
+    (q : GMap w64 Unit) :
+    rnScopeAt (GF := GF) γ id sc rs s ⊢ rnScopeAt γ id sc rs { s with gh := { s.gh with pe := q } } := by
+  cases sc <;> exact .rfl
+
+/-- I-R. (W02 `hBF`, stage 2) **`ownRawNodeAt` with a fact of its state** `φ s` (`"%Hφ"`), the body
+otherwise `ownRawNodeAt`'s, copied (as `ownRawNodeWith` is `ownRawNode`'s): what `RawNode.Step`'s proof
+destructures after the reply's sender is recorded (`ownRawNodeAt_peRec`). -/
+def ownRawNodeAtWith (φ : NState → Prop) (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg)
+    (ip : Nat) (sc : Option RnMode) : IProp GF :=
+  iprop(∃ (s : NState) (cf : CfgM) (fp : List EntryM) (ds : DecMap) (rnv : RawNode) (sv : SoftState)
+      (hprev : HardStateM) (steps : List Loc) (gc : CCState),
+  "%Hφ" ∷ ⌜φ s⌝ ∗
+  "Hrn" ∷ rawNodeOwn rn rnv ∗
+  "Hphys" ∷ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
+  "Hghost" ∷ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s ∗
+  "#Hsdrf" ∷ sdrOk rnv.raft' rs.mode ∗
+  "%Hwf" ∷ ⌜NStateWf s⌝ ∗
+  "%Hin" ∷ ⌜rs.mode = .static → id ∈ γ.reCfg⌝ ∗
+  -- (antithesis parity B2) the node's `AsyncStorageWrites` the scope's mode's (`false` outside it)
+  "%Hasync" ∷ ⌜rnv.asyncStorageWrites' = scAsync sc⌝ ∗
+  "#Hsoft" ∷ rnv.prevSoftSt' ↦□ sv ∗
+  "#Hhard" ∷ prevHS γ rnv.prevHardSt' hprev rs.phs ∗
+  "Hsteps" ∷ rnv.stepsOnAdvance' ↦* steps ∗
+  "Hsteps_cap" ∷ ownSliceCap Loc rnv.stepsOnAdvance' (DFrac.own 1) ∗
+  -- (#33 S3c) `ownRawNode`'s `lentPend rs.slent (pendList …)`, the states named
+  "Hpend" ∷ pendAt γ id rs.bw rs.slent steps rs.steps qs ∗
+  "#Hdeliv" ∷ isCommitted γ rs.delivered ∗
+  "#Hstrecs" ∷ ackInv γ rs s ∗
+  "#Hloanc" ∷ loanCom γ rs.slent ∗
+  "%Hdlen" ∷ ⌜rs.delivered.length = (uint.Z s.logst.applying).toNat⌝ ∗
+  "%Hunp" ∷ ⌜rs.unpersisted = s.logst.unpersisted⌝ ∗
+  "%Hsnap" ∷ ⌜rs.psnap = false ∧ rs.slent = none → s.logst.snap = none⌝ ∗
+  "%Hstok" ∷ ⌜StepsOk s rs.steps⌝ ∗
+  "%Htrm" ∷ ⌜rs.term = s.term⌝ ∗
+  "%Hstor" ∷ ⌜rs.storage = s.logst.storage ∧ rs.sn = s.logst.sn⌝ ∗
+  "%Hpvoff" ∷ ⌜RNPv rs fp s⌝ ∗
+  "%Hrs_out" ∷ ⌜rs.outlb = s.gh.outlb⌝ ∗
+  "%Hrs_unst" ∷ ⌜rs.unst = s.gh.unst⌝ ∗
+  "%Hrs_clb" ∷ ⌜uint.Z rs.clb ≤ uint.Z s.logst.committed⌝ ∗
+  "%Hrnfl" ∷ ⌜RNFl rs s⌝ ∗
+  "%Hloan" ∷ ⌜LoanOk rs s⌝ ∗
+  "#Hsloc" ∷ snapLocOk γ id s.logst.snap ∗
+  "#Hhist" ∷ restoredSnapHistory γ id s.logst.ksn ∗
+  "Hledger" ∷ restoreLedger γ id rs.sn s ∗
+  "%Hsdt" ∷ ⌜SdtTie rs s⌝ ∗
+  "%Hrole" ∷ ⌜rs.role = sv.RaftState'⌝ ∗
+  "#Hdur" ∷ durTie γ id rs s ∗
+  -- (2026-11-30, #66 tier 2, T2 step 2b) as `ownRawNode`'s
+  "Hdd" ∷ cview γ id CrashNames.d (1 : Qp).half rs.dur ∗
+  "%Hphs" ∷ ⌜PhsOk rs s⌝ ∗
+  "%Hgtr" ∷ ⌜s.gh.tr = γ.reTrace⌝ ∗
+  "%Hglq" ∷ ⌜s.gh.lq = []⌝ ∗
+  -- (2026-12-04, raft boot-pending route (A)) as `ownRawNode`'s
+  "%Hcftie" ∷ ⌜RNTie γ rs gc cf s⌝ ∗
+  "Hrntr" ∷ rnTrace γ rnv.raft' id cf rs.delivered s ∗
+  -- (#33 S3c) the protocol reading, and the harness's scope at `sc`
+  "%Hps" ∷ ⌜toRState rs fp s gc = r⌝ ∗
+  "%Hip" ∷ ⌜uint.nat s.logst.inprogress = ip + 1⌝ ∗
+  "Hsc" ∷ rnScopeAt γ id sc rs s)
+
+open Iris.ProofMode in
+/-- I-R. (W02 `hBF`, stage 2) **A reply's sender recorded before its step**, at `ownRawNodeAt` (as
+`ownRawNode_peRec` at `ownRawNode`): the protocol reading `toRState` and the scope do not read
+`NGhost.pe`, so the node is at the same `r`, `qs`, `ip`. -/
+theorem ownRawNodeAt_peRec (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState)
+    (qs : List Msg) (ip : Nat) (sc : Option RnMode) (st : MsgSt) :
+    ⊢ replyEntered (GF := GF) γ st -∗ ownRawNodeAt γ rn id rs r qs ip sc -∗
+      ownRawNodeAtWith (fun s => PeRec id st.msg s) γ rn id rs r qs ip sc := by
+  iintro #Hre H
+  iunfold ownRawNodeAt at H
+  iunfold ownRawNodeAtWith
+  icases H with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, %steps, %gc, Hrn, Hphys, Hghost, H⟩
+  by_cases hk : (st.msg.Type' = MsgAppResp ∨ st.msg.Type' = MsgHeartbeatResp) ∧ st.msg.From' ≠ id
+  · ihave #Hev : □ (⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ st.msg.From') $$ []
+    · imodintro
+      iintro %hb
+      iunfold replyEntered at Hre
+      iunfold peerEvidence
+      ileft
+      iapply Hre
+      ipureintro
+      exact ⟨hb, hk.1⟩
+    ihave Hphys := ownRaftPhysC_pe_record (c := cf) (V := cf.voters) rnv.raft' id s st.msg.From' $$ Hphys
+    ihave Hghost := ownStepGhost_pe_record γ _ cf id s st.msg.From' $$ Hev Hghost
+    iexists { s with gh := { s.gh with pe := insert st.msg.From' s.gh.pe } }, cf, fp, ds, rnv, sv, hprev,
+      steps, gc
+    isplitr
+    · ipureintro
+      exact PeRec.insert_from
+    isplitl [Hrn]
+    · iexact Hrn
+    isplitl [Hphys]
+    · iexact Hphys
+    isplitl [Hghost]
+    · iexact Hghost
+    iNamed H
+    ihave #Hstrecs := ackInv_pe γ rs s (insert st.msg.From' s.gh.pe) $$ Hstrecs
+    ihave Hledger := restoreLedger_pe γ id rs.sn s (insert st.msg.From' s.gh.pe) $$ Hledger
+    ihave #Hdur := durTie_pe γ id rs s (insert st.msg.From' s.gh.pe) $$ Hdur
+    ihave Hrntr := rnTrace_pe γ rnv.raft' id cf rs.delivered s (insert st.msg.From' s.gh.pe) $$ Hrntr
+    ihave Hsc := rnScopeAt_pe γ id sc rs s (insert st.msg.From' s.gh.pe) $$ Hsc
+    simp only [named]
+    iframe Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd Hsc
+    ipureintro
+    have Hstok' := stepsOk_mono_le s { s with gh := { s.gh with pe := insert st.msg.From' s.gh.pe } }
+      rs.steps (Int.le_refl _) ⟨rfl, rfl⟩ (Int.le_refl _) rfl (Int.le_refl _) Hstok
+    exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok', Htrm, Hstor, Hpvoff, Hrs_out,
+      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie, Hps, Hip⟩
+  · iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
+    isplitr
+    · ipureintro
+      exact fun h1 h2 => absurd ⟨h1, h2⟩ hk
+    isplitl [Hrn]
+    · iexact Hrn
+    isplitl [Hphys]
+    · iexact Hphys
+    isplitl [Hghost]
+    · iexact Hghost
+    iexact H
+
 end rawnode_at
 
 end EtcdGrove

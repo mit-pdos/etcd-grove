@@ -234,7 +234,10 @@ def netMsg (γ : AntNames) (ml : Loc) (st : MsgSt) (m : Msg) : IProp GF :=
       ⌜c.model = st ∧ c.csUfNil⌝) ∗
     ⌜NetFacts γ.R st m⌝ ∗ □ isMessage γ.raft.raftNames m ∗
     -- (2026-12-01, #66 T2 phase 4b) its F3 (`isRaftMsg`'s, `RawNode.Step`'s `"#Hf3"`)
-    □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m)
+    □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m ∗
+    -- (W02 `hBF`, stage 2, 2026-12-13) a reply's release evidence (`releasedRaftMsg`'s, from the
+    -- sender's `RawNode.Ready`; `RawNode.Step`'s `"#Hreply"`)
+    replyEntered γ.raft.raftNames st)
 
 /-- **An in-flight transfer message** `ml` at `st`, the `XMsg` `x`: owned, with its receiver's
 premises (`XNetFacts`), its term within the budget, and sent; a forwarded `MsgTransferLeader`
@@ -256,7 +259,8 @@ protocol message's facts (`netMsg`'s), or an in-flight transfer message's (`netX
 def sendFacts (γ : AntNames) (st : MsgSt) : IProp GF :=
   iprop(⌜st.msg.Type' = MsgProp ∧ γ.mode.Forward' = false⌝ ∨
     (∃ m : Msg, ⌜NetFacts γ.R st m⌝ ∗ □ isMessage γ.raft.raftNames m ∗
-      □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m) ∨
+      □ msgF3 γ.raft.raftNames m ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ m ∗
+      replyEntered γ.raft.raftNames st) ∨
     (∃ x : XMsg, ⌜XNetFacts γ.R st x⌝ ∗ rnTermLB γ.raft st.msg.Term' ∗ xsentW γ x ∗
       □ (⌜st.msg.Type' = MsgTransferLeader ∧ st.msg.Term' ≠ W64 0⌝ -∗
         isLeader γ.raft.raftNames st.msg.To' st.msg.Term') ∗

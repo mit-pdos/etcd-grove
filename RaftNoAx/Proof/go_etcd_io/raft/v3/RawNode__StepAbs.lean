@@ -708,7 +708,8 @@ theorem RawNode.Step.wp_absProof
         (fun _ => Ht0) (by prop_ne) (by prop_ne) (by prop_ne) (by prop_ne)
         (RestMsgOk.of_ne ⟨by prop_ne, by prop_ne, by prop_ne, by prop_ne, by prop_ne⟩) Hwf
         (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne) (RNMode.toG_tie Hcftie)) (fun h => absurd h (by prop_ne))
-        (by tr_none) (Hlift md1 hmd1).2 $$ [$Hphys $Hghost $Hlc1 Hm Hmb Htks Hcred]
+        (by tr_none) (Hlift md1 hmd1).2 (PeRec.of_ne (by prop_ne) (by prop_ne))
+        $$ [$Hphys $Hghost $Hlc1 Hm Hmb Htks Hcred]
       · simp only [named, if_pos Hty, if_neg HnRI]
         isplitr
         · iexact Hxfer
@@ -887,6 +888,8 @@ theorem RawNode.Step.wp_absProof
   rw [discard_op_discard] at hrd
   icases hrd $$ Hm with ⟨Hm, Hmb⟩
   rw [Hcmod]
+  -- (W02 `hBF`, stage 2) a reply's sender recorded first (`PeRec`, `raft.Step`'s premise)
+  ihave Hrn := ownRawNodeAt_peRec γ rn id rs ps qs ip sc ⟨m, ents, sn, ctx, rsp⟩ $$ Hreply Hrn
   iNamed Hrn
   ihave #HI := isInitialized_access $$ Hpkg
   iNamed HI
@@ -981,7 +984,7 @@ theorem RawNode.Step.wp_absProof
         wp_apply Hok.raftStep Hpvoff Htrm Hmtc Htn Hb1t (Hrnfl.1 Hflw)
             (wp_raft_StepNs cf _ γ _ id s ml m ents ctx sn rsp) Hwf
           (RNMode.pre_net Hpf (by not_net) (RNMode.toG_tie Hcftie)) Hnsm
-          (by tr_none) (Hlift md0 hmd0).2 $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred]
+          (by tr_none) (Hlift md0 hmd0).2 Hφ $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred]
         · step_frame
           isplitr
           · imodintro
@@ -1001,7 +1004,7 @@ theorem RawNode.Step.wp_absProof
       · wp_apply Hok.raftStep Hpvoff Htrm Hmtc Htn Hb1t (Hrnfl.1 Hflw)
             (wp_raft_Step cf _ γ _ id s ml m ents ctx sn rsp) Hwf
           (RNMode.pre_net Hpf (by not_net) (RNMode.toG_tie Hcftie)) Hnsm
-          (by tr_none) $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred]
+          (by tr_none) Hφ $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred]
         · step_frame
           imodintro
           iintro %h

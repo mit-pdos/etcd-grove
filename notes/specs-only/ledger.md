@@ -54048,3 +54048,24 @@ The change in walInvBody's closure needs E review before landing.
   generation's marks are raised (`raiseM`).
 - **Decision:** add; the owner (WAL lead 56's flag in `RestW`/keep) holds `walRestTornAt` and calls `walRestTornAt_crash`
   in `restTransfer`. Untrusted, premise side; counted open until the store consumes it.
+
+## 2026-12-13 — W02 `hBF` sender, stage 2: `RawNode.Step` takes the reply's release evidence, `RawNode.Ready` hands it out (branch `wal-bf/2026-12-13`; WAL lead 58 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Defect:** `RawNode.Step` (the RawNode API) steps network replies (`MsgAppResp`, `MsgHeartbeatResp`), but its
+  message premises (`isRaftMsg`'s pieces) carry no `replyEntered`, so it cannot discharge `raft.Step`'s new `PeRec`
+  premise (the entry above). Lead 35/46's plan missed this caller (lead 54's report, #92 7679272156).
+- **Spec:** `RawNode.Step.spec`, `RawNode.Step.form` (so `.absSpec`/`.apiSpec`) and `RawNode.Step.tracedTriple`
+  gain `"#Hreply" ∷ replyEntered γ st`; the proof records the sender before the step (`ownRawNodeAt_peRec`, as
+  `ownRawNode_peRec` for the node API). `RawNode.Ready.spec`, `RawNode.Ready.form` (the synchronous one; the async
+  form is outside `RawNode.Step.apiSpec`'s scope, `md.async = false`) and `TracedRawNodeReady`'s triple hand out
+  `releasedRaftMsg` (`isRaftMsg ∗ replyEntered`) in `Henter` and `Hlead` in place of `isRaftMsg`. `replyEntered`
+  moves (name and statement unchanged) from `InvRawnodeReady` to `InvRawnode`, below `Spec/RawNode__Step`.
+- **No new assumption** (codex-1, #92 7679300621): the release fact is the one the Ready producer already proves at
+  the real release boundary (`releasedRaftMsgs_of_source`, `InvRawnodeReady` ~2891/2909: from the batch's
+  fragments, or at a leader its own entered campaign), which `RawNode__ReadyAbs`/`TracedRawNodeReady` used to drop
+  (`releasedRaftMsgs_forget`). The antithesis harness carries it to `node__step`: `netMsg` and `sendFacts`'s
+  protocol arm gain `replyEntered γ.raft.raftNames st`, the drain phases hold `releasedRaftMsg`, `sendFacts_of` and
+  `netMsg_of_clone` take it; a transfer message (`netXMsg`) discharges it by type. `γ.reBoot ≠ []` alone would not
+  make it vacuous (antithesis `Sim/Rel:76` allows a nonempty boot log).
+- **Polarity:** untrusted (raft's RawNode API specs and the antithesis harness's internal invariants). No axiom,
+  trusted model or final statement; to be checked with `tcb --check` at the push.

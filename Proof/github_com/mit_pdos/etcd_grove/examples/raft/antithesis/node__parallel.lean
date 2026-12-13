@@ -70,8 +70,9 @@ theorem node.parallel.wp_proof
   obtain ⟨hROm, hfull, hok⟩ := Hpure.2
   have hreach := Hpure.1
   ihave #Hrm := Hlead $$ %hlead
+  ihave #Hrm0 := releasedRaftMsgs_forget γ.raft.raftNames (AntSim.nodeId j) I.ms $$ Hrm
   ihave %Hxp := xPend_of_msgs (R := γ.R) γ.raft.raftNames γ.R.md (AntSim.nodeId j) I.r.p I.ms
-    (fun q hq x hx => (hok.2.2.2.2.2.2.2.1 q hq x hx).1) Hγ.1 Hγ.2.1 $$ Hrm
+    (fun q hq x hx => (hok.2.2.2.2.2.2.2.1 q hq x hx).1) Hγ.1 Hγ.2.1 $$ Hrm0
   obtain ⟨hRO, hmok⟩ := hROm Hxp
   rw [has] at hreach
   simp only [Bool.false_eq_true, ↓reduceIte] at hreach

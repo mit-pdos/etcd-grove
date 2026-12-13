@@ -663,6 +663,65 @@ private theorem LoanOk.step_xw {rs : RNState} {s s' : NState} {b : Bool} (t : w6
       · exact .inr ⟨s2, h2, hlt, by simp [hps]⟩
     · exact .inr ⟨s2, h2, by omega, by simp [hb]⟩
 
+open Iris.ProofMode in
+/-- I-R. (W02 `hBF`, stage 2) **A reply's sender recorded before its step** (`PeRec`, `raft.Step.spec`'s
+premise): a `MsgAppResp`/`MsgHeartbeatResp` from another node has `replyEntered`'s evidence of its sender,
+which `ownStepGhost_pe_record` records in `NGhost.pe` (the physical state does not read it,
+`ownRaftPhysC_pe_record`); any other message leaves the state as it is. -/
+theorem ownRawNode_peRec (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (st : MsgSt) :
+    ⊢ replyEntered (GF := GF) γ st -∗ ownRawNode γ rn id rs -∗
+      ownRawNodeWith (fun s => PeRec id st.msg s) γ rn id rs := by
+  iintro #Hre H
+  iunfold ownRawNode at H
+  iunfold ownRawNodeWith
+  icases H with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, %steps, %gc, Hrn, Hphys, Hghost, H⟩
+  by_cases hk : (st.msg.Type' = MsgAppResp ∨ st.msg.Type' = MsgHeartbeatResp) ∧ st.msg.From' ≠ id
+  · ihave #Hev : □ (⌜γ.reBoot ≠ []⌝ -∗ peerEvidence (GF := GF) γ st.msg.From') $$ []
+    · imodintro
+      iintro %hb
+      iunfold replyEntered at Hre
+      iunfold peerEvidence
+      ileft
+      iapply Hre
+      ipureintro
+      exact ⟨hb, hk.1⟩
+    ihave Hphys := ownRaftPhysC_pe_record (c := cf) (V := cf.voters) rnv.raft' id s st.msg.From' $$ Hphys
+    ihave Hghost := ownStepGhost_pe_record γ _ cf id s st.msg.From' $$ Hev Hghost
+    iexists { s with gh := { s.gh with pe := insert st.msg.From' s.gh.pe } }, cf, fp, ds, rnv, sv, hprev,
+      steps, gc
+    isplitr
+    · ipureintro
+      exact PeRec.insert_from
+    isplitl [Hrn]
+    · iexact Hrn
+    isplitl [Hphys]
+    · iexact Hphys
+    isplitl [Hghost]
+    · iexact Hghost
+    iNamed H
+    ihave #Hstrecs := ackInv_pe γ rs s (insert st.msg.From' s.gh.pe) $$ Hstrecs
+    ihave Hledger := restoreLedger_pe γ id rs.sn s (insert st.msg.From' s.gh.pe) $$ Hledger
+    ihave #Hdur := durTie_pe γ id rs s (insert st.msg.From' s.gh.pe) $$ Hdur
+    ihave Hrntr := rnTrace_pe γ rnv.raft' id cf rs.delivered s (insert st.msg.From' s.gh.pe) $$ Hrntr
+    simp only [named]
+    iframe Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
+    ipureintro
+    have Hstok' := stepsOk_mono_le s { s with gh := { s.gh with pe := insert st.msg.From' s.gh.pe } }
+      rs.steps (Int.le_refl _) ⟨rfl, rfl⟩ (Int.le_refl _) rfl (Int.le_refl _) Hstok
+    exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok', Htrm, Hstor, Hpvoff, Hrs_out,
+      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie⟩
+  · iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
+    isplitr
+    · ipureintro
+      exact fun h1 h2 => absurd ⟨h1, h2⟩ hk
+    isplitl [Hrn]
+    · iexact Hrn
+    isplitl [Hphys]
+    · iexact Hphys
+    isplitl [Hghost]
+    · iexact Hghost
+    iexact H
+
 /-- `r.Step(m)` on a message from the network, `r` the node's raft struct: the tail of
 `RawNode.Step` (its guards are `run`'s own code). (2026-10-16, stage R5: the message is the
 pointer `ml`, given for good as `raft.Step` takes it (`msgIn ml □ st`); the facts over its state
@@ -725,6 +784,8 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
   have Hps' : (rs.psnap || decide (m.Type' = MsgSnap)) = false → rs.psnap = false :=
     fun h => (Bool.or_eq_false_iff.1 h).1
   iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hmin, #Hxf, #Hreply, #Hf3n, #Hmsg, #Hsnap, Hcred, Hlc⟩ HΦ
+  -- (W02 `hBF`, stage 2) a reply's sender recorded first (`PeRec`, `raft.Step`'s premise)
+  ihave Hrn := ownRawNode_peRec γ rn id rs ⟨m, ents, sn, ctx, rsp⟩ $$ Hreply Hrn
   iNamed Hrn
   ihave #Hr' := rawNodeOwn_raft rn rnv $$ Hrn
   icombine Hr Hr' gives %Heq
@@ -764,7 +825,7 @@ theorem wp_rn_raft_Step_net (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)
   wp_apply Hok.raftStep Hpvoff Htrm Hmtc Htn Hb1 (Hrnfl.1 Hflw) (wp_raft_Step cf _ γ _ id s ml m ents ctx sn rsp)
       Hwf
     (RNMode.pre_net Hpf (by not_net) (RNMode.toG_tie Hcftie)) Hnsm
-    (by tr_none) $$ [$Hphys $Hghost $Hlc Hmin Hcred]
+    (by tr_none) Hφ $$ [$Hphys $Hghost $Hlc Hmin Hcred]
   · simp only [HnP, ↓reduceIte, named]
     isplitr
     · iexact Hxf
@@ -1154,7 +1215,7 @@ theorem wp_rn_raft_Step_prop (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG
     (fun _ => Hterm) (by msg_ne') (by msg_ne') (by msg_ne') (by msg_ne')
     (RestMsgOk.of_ne ⟨by msg_ne', by msg_ne', by msg_ne', by msg_ne', by msg_ne'⟩) Hwf
     (GMode.Pre.of_facts Hpf (by msg_ne') (by msg_ne') (RNMode.toG_tie Hcftie)) (fun h => absurd h (by msg_ne'))
-    (by tr_none) $$ [$Hphys $Hghost $Hlc Hmin Htk Hcr]
+    (by tr_none) (PeRec.of_ne (by msg_ne') (by msg_ne')) $$ [$Hphys $Hghost $Hlc Hmin Htk Hcr]
   · rw [Hty]
     simp only [ite_true]
     isplitr

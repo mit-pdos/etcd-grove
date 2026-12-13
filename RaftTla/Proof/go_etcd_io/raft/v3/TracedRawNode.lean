@@ -100,6 +100,9 @@ abbrev RawNode.Step.tracedTriple : Prop :=
         ⌜c.model = st ∧ c.csUfNil ∧
           (∀ b, γ.maxData = some b → st.msg.Type' ≠ MsgSnap → msgSizeOk c)⌝) ∗
       "#Hraft" ∷ isRaftMsg γ id st ∗
+      -- (W02 `hBF`, stage 2, 2026-12-13) a reply's release evidence (`releasedRaftMsg`'s second half,
+      -- what `RawNode.Ready.spec` hands out), from which the sender is recorded before the step (`PeRec`)
+      "#Hreply" ∷ replyEntered γ st ∗
       "Htok" ∷ recvTokOf γd st.msg st.ents st.ctx }}
     (App (Val (rn @!! go.GoType.PointerType RawNode.ty @!! go!"Step")) (Val #ml))
   {{ (err : GoInterface) (t : w64), RET #err;
@@ -156,6 +159,8 @@ theorem RawNode.Step.traced
   rw [discard_op_discard] at hrd
   icases hrd $$ Hm with ⟨Hm, Hmb⟩
   rw [Hcmod]
+  -- (W02 `hBF`, stage 2) a reply's sender recorded first (`PeRec`, `raft.Step`'s premise)
+  ihave Hrn := ownRawNode_peRec γ rn id rs ⟨m, ents, sn, ctx, rsp⟩ $$ Hreply Hrn
   iNamed Hrn
   ihave #HI := isInitialized_access $$ Hpkg
   iNamed HI
@@ -239,7 +244,7 @@ theorem RawNode.Step.traced
         (fun h => absurd h (by trnet_ne Hnt)) (fun h => absurd h (by trnet_ne Hnt))
         (fun h => absurd h (by trnet_ne Hnt)) (fun h => absurd h (by trnet_ne Hnt))
         -- (2026-11-12, implementation step 3) no transfer stepped; no transferee (`rnTrace`'s (b))
-        (fun h => absurd h (by trnet_ne Hnt)) (fun _ _ => Hpure.1.1) $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred HG Hgates Hclose]
+        (fun h => absurd h (by trnet_ne Hnt)) (fun _ _ => Hpure.1.1) Hφ $$ [$Hphys $Hghost $Hlc1 Hm Hmb Hcred HG Hgates Hclose]
       · simp only [HnP, ↓reduceIte, named]
         isplitr
         · imodintro; iintro %h; exact absurd h.1 HnX
@@ -521,7 +526,7 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
       have := Hnorm e he
       unfold IsConfEnt at hc; rw [this] at hc
       rcases hc with hc | hc <;> simp [EntryNormal] at hc)
-    (by prop_ne) (by prop_ne)
+    (by prop_ne) (by prop_ne) (PeRec.of_ne (by prop_ne) (by prop_ne))
     $$ [$Hphys $Hghost $Hlc Hmin Htk Hcr HG Hgates Hclose]
   · rw [Hty]
     simp only [ite_true]

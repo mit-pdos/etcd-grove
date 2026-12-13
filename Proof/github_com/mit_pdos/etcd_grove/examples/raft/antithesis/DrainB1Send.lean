@@ -485,13 +485,23 @@ theorem xsentW_of_lb (γ : AntNames) (xnet : List XMsg) (x : XMsg) (h : x ∈ xn
   iframe H
   ipureintro; rw [List.getElem?_eq_getElem hi, he]
 
+/-- (W02 `hBF`, stage 2) A released message's certificate (`releasedRaftMsg`'s first half). -/
+theorem releasedRaftMsg_raft (γ : RaftNames) (id : w64) (st : MsgSt) :
+    releasedRaftMsg (GF := GF) γ id st ⊢ isRaftMsg γ id st := by
+  iintro H
+  iunfold releasedRaftMsg at H
+  icases H with ⟨H, -⟩
+  iexact H
+
 /-- **(B4) A protocol message's `sendFacts`**: in flight (`NetFacts`), raft's certificate, its
 term's lower bound, sent. -/
 theorem sendFacts_of (γ : AntNames) (id : w64) (st : MsgSt) (q : Msg) (habs : absMsgOf st = some q)
     (hns : q.ty ≠ .snap) (hnf : NetFacts γ.R st q) :
-    isRaftMsg (GF := GF) γ.raft.raftNames id st ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ q ⊢
+    releasedRaftMsg (GF := GF) γ.raft.raftNames id st ∗ rnTermLB γ.raft st.msg.Term' ∗ sentW γ q ⊢
       sendFacts γ st := by
-  iintro ⟨#Hr, Ht, #Hs⟩
+  iintro ⟨#Hrr, Ht, #Hs⟩
+  iunfold releasedRaftMsg at Hrr
+  icases Hrr with ⟨#Hr, #Hre⟩
   ihave #Hm := isRaftMsg_isMessage_s γ.raft.raftNames id st q habs hns $$ Hr
   ihave #Hf3 := isRaftMsg_f3_s γ.raft.raftNames id st q habs hns $$ Hr
   iunfold sendFacts
@@ -506,7 +516,9 @@ theorem sendFacts_of (γ : AntNames) (id : w64) (st : MsgSt) (q : Msg) (habs : a
   · iexact Hf3
   isplitl [Ht]
   · iexact Ht
-  iexact Hs
+  isplitr
+  · iexact Hs
+  iexact Hre
 
 /-- **(B4) A transfer message's `sendFacts`**: in flight (`XNetFacts`), its term's lower bound, sent,
 and raft's two witnesses (`isRaftMsg`'s transfer and timeout clauses). -/

@@ -230,6 +230,8 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
           isMessage γ (absMsg ty st.msg st.ents st.ctx)) ∗
         -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction (`netP`'s)
         □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a) ∗
+        -- (W02 `hBF`, stage 2) the reply's sender's evidence (`netP`'s), recorded before the step
+        replyEntered γ st ∗
         rdCred γ (if st.msg.Type' = MsgReadIndex then 1 else 0) ∗ £ 1 ∗
         recvTokOf γd st.msg st.ents st.ctx ∗
         □ (∀ ty : MsgType, ⌜mtypeOf st.msg.Type' = some ty ∧ ty.traced = true⌝ -∗
@@ -268,8 +270,10 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
     · rw [Hu] at hty; cases hty
   have Hut : m.Type' = MsgUnreachable → m.Term' = W64 0 := fun h =>
     Hok.2.2.1 (by unfold UnstampedType; simp [h]) (by rw [h]; simp [MsgUnreachable, MsgTransferLeader])
-  iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hm, #Hmsg, #Hf3n, Hcred, Hlc, Htok, #Hmc, %Hrf, #Hfrom⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hm, #Hmsg, #Hf3n, #Hreply, Hcred, Hlc, Htok, #Hmc, %Hrf, #Hfrom⟩ HΦ
   obtain ⟨Htrok, Hshape⟩ := Hrf
+  -- (W02 `hBF`, stage 2) a reply's sender recorded first (`PeRec`, `raft.Step`'s premise)
+  ihave Hrn := ownRawNode_peRec γ rn id rs ⟨m, ents, sn, ctx, rsp⟩ $$ Hreply Hrn
   iNamed Hrn
   ihave #Hr' := rawNodeOwn_raft rn rnv $$ Hrn
   icombine Hr Hr' gives %Heq
@@ -347,7 +351,7 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
     (fun h => absurd h (by trrcv_ne Hnt)) (fun h => absurd h (by trrcv_ne Hnt))
     (fun h => absurd h (by trrcv_ne Hnt)) (fun h => absurd h (by trrcv_ne Hnt))
     -- (2026-11-12, implementation step 3) no transfer stepped; no transferee (`rnTrace`'s (b))
-    (fun h => absurd h (by trrcv_ne Hnt)) (fun _ _ => Hpure.1.1) $$ [$Hphys $Hghost $Hlc Hm Hcred HG Hgates Hclose]
+    (fun h => absurd h (by trrcv_ne Hnt)) (fun _ _ => Hpure.1.1) Hφ $$ [$Hphys $Hghost $Hlc Hm Hcred HG Hgates Hclose]
   · simp only [HnP, ↓reduceIte, named]
     isplitr
     · imodintro; iintro %h; exact absurd h.1 HnX
@@ -571,6 +575,7 @@ theorem wp_rn_raft_Step_hup_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
     (fun h => absurd h (by hup_ne)) (fun h => absurd h (by hup_ne)) (fun h => absurd h (by hup_ne))
     (fun h => absurd h (by hup_ne))
     (fun h => absurd h (by hup_ne)) (fun h => absurd h (by hup_ne))
+    (PeRec.of_ne (by hup_ne) (by hup_ne))
     $$ [$Hphys $Hghost $Hlc1 Hcr Hm HG Hgates Hclose]
   · simp only [hP, ↓reduceIte, named]
     isplitr
@@ -1288,7 +1293,7 @@ theorem wp_rn_raft_Step_net_g (wp_raft_Step : raft.Step.spec (GF := GF) (hG := h
     iexact HΦ
   | some γd =>
     obtain ⟨Htcb, Hfit⟩ := Htr (by rw [HtrG]; simp)
-    iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hm, #Hxf, -, #Hf3n, #Hmsg, #Hsnap, Hcred, Hlc, Hg⟩ HΦ
+    iintro %Φ ⟨#Hpkg, Hrn, #Hr, Hm, #Hxf, #Hreply, #Hf3n, #Hmsg, #Hsnap, Hcred, Hlc, Hg⟩ HΦ
     imod ownRawNode_trNoLoan γ rn id rs γd HtrG $$ Hrn with ⟨%Hfacts, Hrn⟩
     unfold netGate
     rw [HtrG]
@@ -1331,7 +1336,7 @@ theorem wp_rn_raft_Step_net_g (wp_raft_Step : raft.Step.spec (GF := GF) (hG := h
     have HnT : st.msg.Type' ≠ MsgTimeoutNow := TrRcv.ne Hnt ⟨by decide, by decide, by decide, by decide,
       by decide, by decide⟩ (by decide)
     iapply wp_rn_raft_Step_net_tr wp_raft_Step hb0 γ rn id rs r ml st γd Hok Hnt Hmtc Hflw HtrG Htcb Hfit.le
-      Hfacts.2 $$ [$Hpkg $Hrn $Hr $Hm $Hmsg $Hf3n $Hcred $Hlc $Htok $Hmc $Hfr]
+      Hfacts.2 $$ [$Hpkg $Hrn $Hr $Hm $Hmsg $Hf3n $Hreply $Hcred $Hlc $Htok $Hmc $Hfr]
     · ipureintro; exact Hrf
     iintro !> %err %t ⟨Hrn, %Ht⟩
     iapply HΦ $$ %err %t

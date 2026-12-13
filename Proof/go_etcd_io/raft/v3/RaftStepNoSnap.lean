@@ -550,6 +550,8 @@ abbrev raft.Step.untracedNsTriple : Prop :=
   s.gh.tr = none →
   -- (P-raft-1b) no automatic leave (`AckScope`: a static, non-joint configuration)
   AckScope c →
+  -- (W02 `hBF`, stage 2) `raft.Step.spec`'s: a reply's sender recorded (`PeRec`)
+  PeRec id m s →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       "Hghost" ∷ ownStepGhost γ md c id s ∗
@@ -748,7 +750,7 @@ and the boundary at `0` (`noSnapG_true_of_cap`); the closing wand reads the end 
 theorem raft.Step.untracedNs (h : raft.Step.spec (GF := GF) (hG := hG)) :
     raft.Step.untracedNsTriple (GF := GF) (hG := hG) := by
   intro c md γ r id s ml m ents ctx sn rs Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
-    Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr hal
+    Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr hal hper
   iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, #Hcap, %Hprev0, %Hns0⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   ihave #Hnc := noSnapG_true_of_cap (GF := GF) s.gh.tr s.logst Hprev0 $$ Hcap
@@ -768,7 +770,7 @@ theorem raft.Step.untracedNs (h : raft.Step.spec (GF := GF) (hG := hG)) :
     Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx
     (fun _ => htr) (fun _ _ => htr) (fun _ _ _ => htr) (fun _ h => absurd htr h)
-    (fun _ => htr) (fun _ h => absurd htr h)
+    (fun _ => htr) (fun _ h => absurd htr h) hper
     $$ [Hphys Hghost Hm Hcred Hlc Hgates]
   · rw [hgi]
     unfold noSnapR
