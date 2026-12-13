@@ -28,10 +28,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.New.wp_proof
     (hNB : backend.newBackend.spec (GF := GF) (hG := hG)) :
     backend.New.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg P D W Pk K md Qc Qo
+  intro _ _ cfg P D W Pk K md Qc Qo Pr Hk
   wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
   wp_auto
-  wp_apply (hNB cfg P D W Pk K md Qc Qo) $$ [Hfile Hmk Htok] as %r Hr
+  wp_apply (hNB cfg P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Hmk Htok] as %r Hr
   · iframe
     iframe #
     ipureintro; exact HP

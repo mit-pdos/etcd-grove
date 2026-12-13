@@ -66,7 +66,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     (hloan : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (s : Loc) (j : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       let M := (seams G π bl c d i L γw γd γf).modeAt s j
-      M.memOk) :
+      M.memOkS) :
     imgRestart.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i := by
   intro L x cfg U E hL ht
   letI : GooseLocalGS etcdDistGF := atCtx L

@@ -56,7 +56,7 @@ theorem backend.readTx.UnsafeForEach.wp_proof
     exact absurd Hnull Hnn
   simp only [↓reduceIte]
   icases Hiv with ⟨Hlive, #Hintv, #Hwgi, Hwo⟩
-  wp_apply hbase γ P (baseOf rt) (DFrac.own sync.rfrac) rd.rtx rv p bk bi fn I E
+  wp_apply hbase γ P (baseOf rt) (DFrac.own sync.rfrac.half) rd.rtx rv p bk bi fn I E
       $$ [Hrb Hrtxf Hcm Hown Hlive $HI]
     as %err ⟨Hbr, Hres⟩
   · isplitl [Hrb Hrtxf Hcm Hown Hlive]

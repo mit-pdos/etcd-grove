@@ -844,7 +844,7 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
   ihave HKB := Hpre $$ %(openD0 hs Dd) %hpreD0 Hki
   imodintro
   iframe Hnc
-  wp_apply (hBB cfg false none N cl Lk Ir (fun _ _ => iprop(True))
+  wp_apply (bootstrapBackend.spec_T hBB cfg false none N cl Lk Ir (fun _ _ => iprop(True))
       (bootstrapBackend.existHalfPre (config.backendPathOf cfg.DataDir') (.except []) js (1 : Qp).half hs)
       (BModeF.crash KB IC Out gic gout kp.γo rfl hKB) (openD0 hs Dd)
       (bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st) (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st)

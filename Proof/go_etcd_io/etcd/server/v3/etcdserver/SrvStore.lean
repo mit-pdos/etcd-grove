@@ -16,8 +16,10 @@ both stores instantiate; the live install's consumers (`ApplyAllSnapCrash`, `app
   open's output, the ticket back at the new backend's names and inode (`Tk γB is J j`), code's name row for the backend
   path, and the removal facts up to `j` given the WAL's commit receipt `Cb j`.
 
-`icLaw` is the **commit obligation** (codex-1's T3-open alignment, #92 7666253833): the overlay's `srvLentIC.law`, the
-born store's `srvLentICB.law` at its `(c, γf, γb, r)`. Defs tier: definitions only.
+`icLaw` is the **commit obligation** at a cluster (codex-1's T3-open alignment, #92 7666253833): the overlay's
+`srvLentIC.law`. The born store's obligation, `srvLentICB.law` at its `(c, γf, γb, r)`, names the stage names only its
+ticket knows, so its ticket in flight `Tkn` carries it and its `icLaw` is the cluster's equation `cl = c.cl` (data-r5
+lead 13, ledger 2026-12-13, "the commit obligation in the ticket"). Defs tier: definitions only.
 -/
 module
 
@@ -47,8 +49,8 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- (I-S, I-B, I-L) **The member's data store as the live install sees it** (see the module docstring): its data and
 snapshot directories, image certificates, index reader, removal facts, the install ticket at a running backend
-(`Tk γB i J ai`), the ticket in flight after the live take of the image `j` at its data `D` (`Tkn i J j D`), the
-client's payload, the WAL commit receipt its removal facts need (`Cb`), and the commit obligation `icLaw`. -/
+(`Tk γB i J ai`), the ticket in flight after the live take of the image `j` at its data `D` (`Tkn i J j D`, with the
+client's payload at the image), the WAL commit receipt its removal facts need (`Cb`), and the commit obligation `icLaw`. -/
 structure SrvStore (GF : BundledGFunctors) where
   dd : GoString
   γsd : GName
@@ -57,7 +59,6 @@ structure SrvStore (GF : BundledGFunctors) where
   Rm : w64 → IProp GF
   Tk : BNames → Fs.Ino → Fs.Ino → w64 → IProp GF
   Tkn : Fs.Ino → Fs.Ino → w64 → Data → IProp GF
-  KB : Data → Data → IProp GF
   Cb : Nat → IProp GF
   icLaw : Cluster → Prop
 
@@ -75,8 +76,8 @@ abbrev SrvStore.take.law (S : SrvStore GF) (c0 : Nat) : Prop :=
 /-- (I-S, I-B, I-L) **The live install** (`OpenSnapshotBackend` and after; see the module docstring), at the cluster `cl`,
 the apply names `γ` and phys names `π0` of the walk, the image `j` at its data `D` (live, at or below the client's
 index), the old backend's inode `i0` in the directory `J`, the rename's names `γo` and source family `F`: given the
-commit obligation, the ticket in flight and the client's payload at the image, an update to the rename's commit `Qr`,
-the new open's mode `bm` (crash mode, at every inode), its file input from the durable rename (`newFileM`), the mode's
+commit obligation and the ticket in flight (with the client's payload at the image), an update to the rename's commit `Qr`,
+the new open's mode `bm` (a crash mode: at an inode `i` it is tagged `i`), its file input from the durable rename (`newFileM`), the mode's
 commit law at the apply protocol's lock (`kbIcM`, `OpenBackend`'s create), and, from the open's output at the new
 backend's names `γB` and inode `is`, the ticket back at `(γB, is, J, j)`, code's name row for the backend path at `J`
 (`dataBPathQ`'s input) and the removal facts up to `j` given the WAL's receipt at `j`. -/
@@ -85,25 +86,26 @@ abbrev SrvStore.install.law (S : SrvStore GF) : Prop :=
     (D : Data) (γo : DBNames) (F : Fs.Ino → IProp GF) (dsn : GoString),
     S.icLaw cl → Robust.dbLive D → uint.nat j ≤ S.idx D →
     config.backendPathOf S.dd = Fs.child dsn go!"db" →
-    ⊢ S.Tkn i0 J j D -∗ S.KB D D -∗
-      |==> ∃ (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    ⊢ S.Tkn i0 J j D -∗
+      |==> ∃ (bm : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
           (Qr : Fs.Ino → IProp GF),
+        ⌜∀ i : Fs.Ino, (bm.at i).tagOf = some i⌝ ∗
         renStep (snap.snapDBPath (config.snapDirOf S.dd) j) (config.backendPathOf S.dd) γo
           (some (1 : Qp).half) (some srvRowShare) J F Qr ∗
         (∀ is : Fs.Ino, fileAtID (config.backendPathOf S.dd) srvRowShare is J Qr -∗ £ 3 -∗
           ∀ (P' : BParams) (W Pk : BNames → IProp GF),
-            newFileM (config.backendPathOf S.dd) false D Qc Qo P' W Pk (bm is)) ∗
-        □ (∀ (is : Fs.Ino) (γB : BNames),
+            newFileM (config.backendPathOf S.dd) false D Qc Qo P' W Pk bm) ∗
+        □ (∀ (i : Fs.Ino) (γB : BNames),
           kbIcM P (fun _ => mvcc.api.mvccW gx)
             (fun γB' => batchLockInv (γ.withPh (futPhys π0 γB')) (metaTMR cl (futPhys π0 γB') γB' P))
-            ((bm is).at is) γB) ∗
-        (∀ (is : Fs.Ino) (γB : BNames),
+            (bm.at i) γB) ∗
+        (∀ (i : Fs.Ino) (γB : BNames),
           storage.openOutM (config.backendPathOf S.dd) γB P (fun _ => mvcc.api.mvccW gx)
             (fun γB' => batchLockInv (γ.withPh (futPhys π0 γB')) (metaTMR cl (futPhys π0 γB') γB' P))
-            false Qo is (bm is) -∗
+            false Qo i bm -∗
           £ 2 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
-            notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ S.Tk γB is J j ∗
-            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare is J) ∗
+            notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ S.Tk γB i J j ∗
+            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗
             □ (S.Cb (uint.nat j) -∗ ∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k))
 
 /-- (I-S, I-B) **The mode is the member's data store `S`'s** (the equations of `SrvLentAt` over the store's interface):
@@ -132,6 +134,163 @@ and its commit obligation at the cluster. -/
 def SrvLent.memOkS (L : SrvLent GF) : Prop :=
   ∀ (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat), L.Mem s γr nid c0 →
     ∃ S : SrvStore GF, SrvLentAtS L.Tk L.Rm L.Cb s γr nid c0 S ∧ S.icLaw γr.raft.raft.cl
+
+/-! The walk's and `applySnapshot.specSnapM (some _)`'s crash posts, over the store's interface (until data-r5 lead 13
+in `SnapLiveDefs.lean`, over `SrvData`). -/
+
+open Perennial.EtcdGrove.Robust
+open mvcc.api (mvccLeases)
+
+/-- **`applySnapshot.specSnapM`'s crash post** (`srvSnapAppliedG` at the crash mode; see the file header): the swapped
+server's rows as `srvSnapAppliedG`'s, the new backend's at its inode `is` (`srvStopChansM (some is)`, the apply
+thread's share of its open token), code's share of the backend path's claim at `srvRowShare` in the directory `J'`
+naming it, the backend's file there, the store's ticket back at the image's index `j` at the new backend's names and `(J', is)` (`S.Tk`, data-r5 lead 13:
+`SrvStore.install.law`'s output; no server removal counter). -/
+def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (dd : GoString)
+    (S : SrvStore GF) (γn : NetNames GF) (t : Loc) (c : TrN GF) (idm : w64) (lp al ast cl : Loc) :
+    IProp GF :=
+  iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
+      (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64) (is J' : Fs.Ino),
+    ⌜beSucc γ E γ' E' ∧ E'.BkTie = srvBkTie d' ∧ d'.P = d.P ∧
+      E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
+      loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
+      x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
+      x'.chain = apply.alarmChain E.authOn false false ∧
+      (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L)⌝ ∗
+    isServerM s γ' ci TM' E' ρ γr ∗
+    epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
+    epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
+    epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
+    applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+    srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A' ∗
+    -- the new backend at the crash mode, at its inode `is`
+    srvStopChansM (some is) γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
+    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗
+    -- the ticket back, at the image's index
+    S.Tk d'.γB is J' sv.Metadata'.Index' ∗
+    trLive γn t c L ∗
+    (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝))
+
+/-- **What `applySnapshot`'s code leaves at a crash-mode member** (M6b-6; `snapWalkPost` at the crash mode,
+`applySnapshot_walkCrash`): the new backend's stop channels at its inode `isN` (`isStopChansM … (some isN)`, the live
+open's), the store's ticket back at `(J', isN)` (`S.Tk`, data-r5 lead 13) in place of the server's removal counter, code's
+share of the backend path's claim at `J'` (`bPathQ … srvRowShare J'`) in place of the whole claim. -/
+def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (D : backend.Data) (A A' : List EntryModel)
+    (x : apply.ApplyKV) (ss : Loc) (dd : GoString) (hk : Loc) (S : SrvStore GF) (γn : NetNames GF)
+    (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
+    (memI : GMap w64 apply.MemberM) (quota : w64) (wad : time.Duration) (Lr : List w64)
+    (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64) : IProp GF :=
+  iprop(∃ (d' : mvcc.KBReal) (π0 : ApplyPhys) (g : GoFunc) (up' : Loc)
+      (opts' : apply.ApplierOptions) (L : List w64) (spc : Loc) (jf : Nat)
+      (γcf : GName) (w0 : GoInterface) (RD0 : IProp GF) (up : Loc) (lg : Loc) (ua : GoInterface)
+      (isN J' : Fs.Ino),
+    ⌜d'.P = d.P ∧ d'.cm = true ∧ π0.m0 = (sv.Metadata'.Index', π0.m0.2) ∧ mvcc.bridgeParams d'.P ∧
+      (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧ g ≠ func.nil ∧
+      opts'.Logger' = lg ∧ opts'.KV' = E.kv ∧
+      opts'.AlarmStore' = al ∧ opts'.AuthStore' = auth.authIface ast ∧
+      opts'.Lessor' = lease.lessorIface lp ∧ opts'.Cluster' = cl ∧
+      opts'.ConsistentIndex' = ciIface ci ∧ opts'.Backend' = srvBeIface d'.be ∧
+      opts'.QuotaBackendBytesCfg' = quota ∧ opts'.WarningApplyDuration' = wad ∧
+      opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
+      opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s⌝ ∗
+    -- the snapshot's backend and what reads and writes it (persistent)
+    -- (D11 (b) layer 2, ledger 2026-12-11) at its hooks' held resources (`newPostKM`'s)
+    backend.isBackendS d'.γB d'.P (mvcc.api.mvccW d'.gx)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) iprop(True)
+      d'.be ∗
+    -- (2026-11-02, branch `snap-window`) its hooks the server's `s.beHooks` (`OpenSnapshotBackend`'s)
+    backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
+    backend.isStopChansM d'.γB d'.P (mvcc.api.mvccW d'.gx)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be (some isN) ∗
+    mvcc.keySized d'.γB d'.P d'.be ∗
+    backend.hooksOk d.P (fun _ => mvcc.api.mvccW d'.gx)
+      (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (storage.hooksIface hk) ∗
+    isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    hookSpec (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ρ.lw #g ∗
+    monoListIdxOwn γ.fut jf (futPhys π0 d'.γB, γcf) ∗ applyRegd (γ.withPh (futPhys π0 d'.γB)) ∗
+    srvBeRO d' ∗
+    srvWAddr s ↦□ w0 ∗ srvLgAddr s ↦□ lg ∗
+    waitOk w0 RD0 (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗
+    -- the apply thread's own (spatial); (P6.2) the hook frozen at `g` (strict M1 had the exclusive
+    -- half `plHook d'.γB g`; the mvcc merge, 2026-11-06, takes `lean`'s frozen hook)
+    backend.plHookRO d'.γB g ∗
+    applyThread (γ.withPh (futPhys π0 d'.γB)) (stLoaded (γ.withPh (futPhys π0 d'.γB))
+      { k := W64 0, p := sv.Metadata'.Index', eff := sv.Metadata'.Index', pending := false }) ∗
+    applyBackend (γ.withPh (futPhys π0 d'.γB)) ci
+      (interface.mkOk go_etcd_io.etcd.server.v3.storage.backend.backend.ty.PointerType #d'.be) ∗
+    dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+    -- (2026-12-05, `/version`'s item 1) the live flag, for the new `srvBeOwn`
+    dghostVar E.γlv (DFrac.own 1) false ∗
+    srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
+    -- (d6 round (B) B2, gap (ii)) the apply thread's lend halves, back from the relink and `srv_be_swap`, for the new `srvBeOwn`
+    lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗
+    S.Tk d'.γB isN J' sv.Metadata'.Index' ∗
+    authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗ lease.lessorBeOn lp d'.be ∗
+    lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
+      lease.lessorRdOf (mvccLeases E.γ) ∗
+    lease.leaseRevokers (mvccLeases E.γ) Lr ∗
+    apply.ltHalf E Lr ∗ apply.ltHalf E Lr ∗ apply.everOwn E (U ++ recs.map (·.1)) ∗
+    □ ([∗list] x ∈ recs, lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
+    -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`srvApplyKV`'s): its
+    -- owner's half at the store's `Write` (the mvcc merge, 2026-11-06: `lean`'s `lease.rdAt
+    -- (mvcc.api.mvccLeases E.γ) E.s`, the deleter at every watchable store over the inner store, restated at the
+    -- API's `mvccDeleter`)
+    -- (R4, 2026-11-07) the walk rebuilds it for the new closure after `lessor.Recover`, from
+    -- `KV.Write.contract` at the store handle's type (`applySnapshot_walk`)
+    (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
+    -- (R4, 2026-11-07) the store's builders, the old applier's (`applierFor_envAus`), for the new
+    -- applier's options
+    apply.envAus E (srvApi.srvChan γ ρ.lw) ∗
+    apply.bkRT d' ∗
+    -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, the others a part (the
+    -- lease-expiry plan's S2–S4: the image's lease bucket kept; P6.2: the part by the auth mode)
+    backend.rbOwnIn d'.γB membership.clusterBkts
+      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]> (backend.rbData d.P D))) ∗
+    backend.rbPart d'.γB (restSet E.authMode)
+      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]> (backend.rbData d.P D))) ∗
+    -- (P6.2, 2026-11-03) the apply thread's share of the new backend's open token by the mode
+    membership.clusterMem cl memI ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
+    -- (2026-11-02, the backend-auth-split stage) the new backend's pool of readers
+    backend.bkRPool d'.γB d'.P d'.be ∗
+    -- (strict M1) the store, restored: its open token, its backend's whole share, the apply thread's
+    -- halves at the image's committed log (the mvcc merge: its model, `kvModel`)
+    mvcc.api.mvccOpen E.γ ∗
+    mvcc.api.mvccBackend E.γ 1 d' (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) ∗
+    srvApi.wStQ E.γs E.stq (kvModel γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
+    -- (item 7b F4) the apply thread's window token at no window (the walk freed it)
+    E.Wt none ∗
+    trLive γn t c L ∗ srvLgReader s ∗
+    epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
+    epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
+    epConfStateAddr ep ↦ spc ∗ csOptA spc DFrac.discard sv.Metadata'.ConfState' ∗
+    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmBeOn al d'.be ∗
+    -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
+    E.RD ∗
+    -- (d6 round (B) B2) the new applier at the new names' channel (`srvChan` reads the current physical names)
+    (∀ (E1 : apply.AEnv GF) (γk1 : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster), apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗
+      srvLpCtx s γk1 γ1 ci1 cl1 E1 -∗
+      apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗
+        apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false)) ∗
+    srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
+    -- what is left of the old applier's: (P6.2, 2026-11-03) the auth row by the mode
+    -- (`snapAuthRowM`: on, the new backend's at the image's state; until then the old one's
+    -- `srvAuthApplyRes`, and the old backend's buckets, which nothing used)
+    revAuth E x.log ∗
+    snapAuthRowM E.authMode s E (srvApi.srvChan γ ρ.lw) ua ast γr A' d'
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the new backend's claim ghost, at the image's
+    -- claim
+    dghostVar π0.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
+    -- (G1(a) part 2, ledger 2026-12-08) the client's half of the new backend's open-value keys' flag, at `0` (back
+    -- from the loader's reader)
+    backend.okOwn d'.γB 0 ∗
+    RD0 ∗ apply.uberOwn E (srvApi.srvChan γ ρ.lw) up x.chain)
+    -- (the mvcc merge) `lean`'s post also held the watchable store's own closer's parts (`wsk`'s
+    -- `stopc`, `mvcc.stopCloser`, `mvcc.wsWaiter`, from `restorePre_of_apply`): over the API the
+    -- store's close right is `mvccOpen E.γ` above.
 
 end defs
 

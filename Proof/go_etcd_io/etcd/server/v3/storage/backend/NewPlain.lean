@@ -43,10 +43,13 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
           hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ bPath γ.db cfg.Path' ∗ threadTok) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
   have h' := h cfg P D W Pk K .plain (fun _ => iprop(True)) (fun _ => iprop(True))
+    (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
   simp only [newFileM, newOutM, BModeF.at, BMode.tagOf] at h'
   iintro %Φ ⟨Hpk, Hzl, Hf, Hc, Hh, Hv, Hmk, Ht⟩ HΦ
   iapply h' $$ [Hpk Hzl Hf Hc Hh Hv Hmk Ht]
   · iframe Hpk Hzl Hf Hc Hh Hv Ht
+    iapply fresh_R P D W Pk K (fun (_ : Fs.Ino) => (.plain : BMode HasLC.hasLC GF))
+    iapply fresh_hkc P D W Pk K (fun (_ : Fs.Ino) γ => kbIcM P W Pk (.plain : BMode HasLC.hasLC GF) γ)
     iintro %i0 %γ Hin
     imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
     imodintro
