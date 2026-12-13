@@ -54069,3 +54069,12 @@ The change in walInvBody's closure needs E review before landing.
   make it vacuous (antithesis `Sim/Rel:76` allows a nonempty boot log).
 - **Polarity:** untrusted (raft's RawNode API specs and the antithesis harness's internal invariants). No axiom,
   trusted model or final statement; to be checked with `tcb --check` at the push.
+### 2026-12-13 — Share the initial readTx.mu reader stock (I-B)
+
+NewLemmas.init_RWMutex_guard and NewAlloc.backend_initGuarded and
+backend_initG all require the entire initial stock of read-lock tokens
+for the same RWMutex protocol. The guarded constructor exposed a third
+copy of that count. Name the stock once at the guard and use the same
+predicate in both constructor proofs. All three take the same tokens
+as before by definitional equality. The thread and reader bounds,
+public specifications and bounds baseline are unchanged.

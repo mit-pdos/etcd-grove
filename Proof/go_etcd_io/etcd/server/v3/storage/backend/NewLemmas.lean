@@ -56,6 +56,12 @@ theorem wp_Mutex_Unlock_own (m : Loc) :
     {{ RET #(); m ↦ (zero_val sync.Mutex) }} :=
   sync.wp_Mutex_Unlock_owned m
 
+/-- I-B. All reader tokens of the fresh readTx.mu, held together until
+the constructor installs the reader guard. -/
+abbrev initialReaderTokens (γ : sync.rwmutex.RWMutexNames) : IProp GF :=
+  iprop([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
+    sync.rwmutex.ownRLockToken γ)
+
 /-- A `RWMutex` initialized at the protocol level (`rwmutex.init_RWMutex`, its state back at
 unlocked) made a guard over `P` (fractional), its reader slots handed out: the second half of
 Perennial's `sync.init_RWMutex`. -/
@@ -63,8 +69,7 @@ theorem init_RWMutex_guard (P : Qp → IProp GF) {E : CoPset} (rw : Loc)
     (γ : sync.rwmutex.RWMutexNames) :
     □ (∀ q1 q2, P (q1 + q2) ∗-∗ P q1 ∗ P q2) ∗
       sync.rwmutex.isRWMutex rw γ (nroot.@"rw") ∗ sync.rwmutex.ownRWMutex γ (rwmutex.RLocked 0) ∗
-      ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
-        sync.rwmutex.ownRLockToken γ) ∗ ▷ P 1 ⊢ |={E}=>
+      initialReaderTokens γ ∗ ▷ P 1 ⊢ |={E}=>
       [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
         sync.ownRWMutex rw P := by
   iintro ⟨#HPf, #His, Hstate, Hrtoks, HP⟩
