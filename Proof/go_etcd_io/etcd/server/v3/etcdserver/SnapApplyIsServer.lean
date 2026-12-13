@@ -63,7 +63,8 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL) $$ []
   · iunfold srvBeHooked
     iexists d', hk, lgh, d'.gx
-    iframe HbhF Hbh HhkAt HB
+    ihave #Hlock := srvHookLock_plain (snapγ γ π0 d'.γB) _ _ _ _ _ $$ HB
+    iframe HbhF Hbh HhkAt Hlock
     isplitr
     · ipureintro
       exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl, rfl, rfl, hbP⟩

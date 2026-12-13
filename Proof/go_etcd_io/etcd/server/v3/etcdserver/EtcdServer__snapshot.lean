@@ -97,6 +97,7 @@ theorem snap_handed_entry (L lw : List LogEntry) (n : Nat) (tm : w64) (hlen : L.
 set_option maxHeartbeats 1600000 in
 theorem EtcdServer.snapshot.wp_proofLink
     (link : ReadNames → GName → TLink GF)
+    (raw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
     (hMove : ∀ γ γr lw, lkMoveK γ (link γr lw) iprop(True))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
@@ -122,7 +123,7 @@ theorem EtcdServer.snapshot.wp_proofLink
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
-    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link := by
+    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw := by
   intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
@@ -306,18 +307,17 @@ theorem EtcdServer.snapshot.wp_proofLink
     · iPkgInit
     ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
     · iPkgInit
-    ihave #Hnh := isBackendNH_of_hooksAt B.γB B.P (mvcc.api.mvccW gx)
-      (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph B.γB B.P)) B.be (storage.hooksIface bh) $$ [HbeB0 HhkAt]
-    · iframe #
+    iunfold srvHookLock at HbeB0
+    icases HbeB0 with ⟨%Hk, #HbeB0, #Hcap⟩
     iunfold srvAtomicsM at Hat0'
     icases Hat0' with ⟨-, -, #Hki⟩
     ihave #Hkis := srvKVInvsM_true s E γr $$ Hki
     iunfold srvKVInvs at Hkis
     icases Hkis with ⟨-, -, #Hrl, -⟩
     ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
-    ihave #Hreq := commitReqD_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci
-      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (link γr ρ.lw)
-      $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk Hnh HbeB0 Hcii Htp Hcinv]
+    ihave #Hreq := commitReqD_freezeAt (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci
+      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (link γr ρ.lw) (raw γr γ.ph.ls) Hk
+      $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt HbeB0 Hcap Hcii Htp Hcinv]
     · iframe #
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThread γ st)
         (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
@@ -618,7 +618,7 @@ theorem EtcdServer.snapshot.wp_proof
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) :=
-  EtcdServer.snapshot.wp_proofLink (fun γr lw => srvLink γr.raft.raft lw)
+  EtcdServer.snapshot.wp_proofLink (fun γr lw => srvLink γr.raft.raft lw) (fun _ _ _ => iprop(True))
     (fun γ γr lw => lkMoveK_srvLink γ γr.raft.raft lw) hLg hMID hIDS hKV hsh hCS hIs hCI hVer hGI hInfo
     hU64 hStr hBool hOn hSave hPut hUR hID hName hSafe hTP
 

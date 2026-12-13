@@ -4,6 +4,8 @@ writes (D43 M5e, 2026-10-26: proved; until then the trust boundary). Lean-first 
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
+
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApRes
 
 @[expose] public section
@@ -40,7 +42,7 @@ from the uber applier, the caller's `isBackend` of `d` at `E.Pk d` and the froze
 `srvRaftNodeDyn`), to `ep.confState` and the backend hooks' conf state (`s.beHooks`,
 `isBackendHooks`), and to the transport (`s.r.transport`, `ccMembRes`). Its backend write happens
 in one critical section of the batch lock, after the hook (the
-caller's hook triple and update, a write session's token spent), or, if the validation fails,
+caller's hook triple and joint raw-map close on successful validation, a write session's token spent), or, if the validation fails,
 there is none and it stores the applying index `(i, t)` into the consistent index (read from
 `ciApplying`, which the caller's `Pre` lends; T10 session 10: the caller's wand for it is told the
 validation failed, `ccValidOn rs.bk m = false`, the entry's no-lock model fact). It may change `cc` (`NodeId` on a failed
@@ -93,6 +95,7 @@ known peer: `AddPeer_known`). It returns `removed = false`, writes no backend bu
 memory (`E.RO rs` back, `ccRest false` being the identity), and keeps `ep.confState` and the
 transport's peers; it takes none of the `v3` case's resources but those. -/
 abbrev EtcdServer.applyConfChange.spec : Prop :=
+  ∀ (PrW : GMap GoString backend.BktData → IProp GF),
   ∀ (s cc ep : Loc) (m : ConfChangeM) (cs : Loc) (v3 : Bool) (ci : Loc) (ua : GoInterface)
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (γs : ServerRaftNames) (Pre Q Post Adv : IProp GF) (i t : w64)
     (γB : backend.BNames) (cl : Loc) (rs : apply.RestM) (d : mvcc.KBReal) (al st lp : Loc)
@@ -147,10 +150,11 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs k0 A rs.mem ∗ apply.bkRT d ∗
         ⌜membership.membersDecode rs.bk⌝ ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ srvBeRO d ∗
         apply.bkWT d ∗
-        (∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be) ∗
+        (∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be PrW) ∗
         backend.plHookRO d.γB E.f ∗ ⌜E.f ≠ func.nil⌝ ∗
         mvcc.api.hookRun (E.Pk d) E.f Pre Q ∗
-        (Q ={⊤}=∗ E.Pk d ∗ Post) ∗
+        (⌜membership.ccValidOn rs.bk m = true⌝ -∗ backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) PrW membership.clusterBkts rs.bk
+          (apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) ∗
         (Pre -∗ ciApplying ci i t ∗ (ciApplying ci i t -∗ Pre)) ∗
         (Pre -∗ ⌜membership.ccValidOn rs.bk m = false⌝ -∗
           WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!!
@@ -179,7 +183,6 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
       else iprop(
         (∃ m' : ConfChangeM, ownConfChange cc DFrac.discard m' ∗ ⌜m'.id = m.id⌝) ∗
         epConfState ep cs ∗ ccMembRes γs cl tl lid prs k0 A rs.mem ∗ E.RO rs)) }}
-
 end spec
 
 end EtcdGrove

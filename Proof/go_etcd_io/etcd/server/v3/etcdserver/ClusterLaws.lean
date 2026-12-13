@@ -369,7 +369,7 @@ theorem clusterApplyRest_of
         iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', HrbP'⟩, Hm⟩ HΦ'
         ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts r.bk
           (apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id) (apply.memberEnc (mm.withAttrs a)))
-        wp_apply (hMSM mbl lg' kb Pk f Pre Q Post membership.clusterBkts r.bk m (mm.withAttrs a) W (fun _ => iprop(True))
+        wp_apply (hMSM.1 mbl lg' kb Pk f Pre Q Post membership.clusterBkts r.bk m (mm.withAttrs a) W (fun _ => iprop(True))
             (Or.inl (Or.inl rfl)) hmb Hhas.1) $$ [Hcs' Hwt' Hrt' HrbP' Hm HU0] as ⟨HPost, Hrt', HrbC', Hm⟩
         · iframe HU0 Hcs' Hwt' Hrt' HrbP' Hm
           iframe #

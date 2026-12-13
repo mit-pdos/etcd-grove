@@ -53021,6 +53021,23 @@ projection alone does not give byte equality at newFileM. Store the actual image
 taken-index map at the take, instead of unit. The in-flight ticket and the durable file row retain
 the same persistent fragment. Their agreement identifies the file without an assumption on the
 network or a second map. Removal clients keep the existential version of the same fact.
+## I-L. Close a membership write while its backend is locked (2026-12-13, zeldovich-codex-1, before the edit)
+
+- The old member-save proof closes the post-lock hook before the put, then updates the rest view independently.
+  A live writer needs the post-write counter bound for that same entry. Close once after the put and before
+  unlocking, with the hook's result, the old rest predicate and a temporary observation of the actual post-write
+  buckets. Return the batch predicate, postcondition, new rest predicate and the same observation. The old
+  independent updates compose to supply this callback.
+- Carry the backend's indexed rest predicate through the server view and configuration change. Its plain
+  instance remains True. On successful validation the unselected part of the bucket ownership travels with
+  the hook while the member is updated. The auth resource already belongs to the apply thread. Together
+  these identify the image even at the first write, where the weak boot view alone admits missing buckets.
+  A failed validation processes an identity row using the failed check. Replays do no writes.
+- VM scratch BatchSaveR (p4), BatchRest and BatchPhysical (p5, p6), BatchCC (p7) check both ends at
+  bbe4a7f1a14. Existing package assumptions are unchanged. The trust preflight over 285 axioms and the
+  final statement reaches none of the affected contracts or server views. The intermediate theorem A
+  reaches srvBeHooked and srvFieldsAtM at their plain defaults. Leave TLink itself unchanged.
+
 ## I-F, I-B, I-L. W02 boot hook writes at the full batch (zeldovich-codex-1, 2026-12-13)
 
 The parent is the first start's `bootCert.law` at FDB. The filtered `rbData` and hook-key rows
@@ -53071,3 +53088,20 @@ holds G γ st.S and the guarded hooks contract is closed by Löb at this exact l
 After a persistent proof that G holds at every S, the post converts to the ordinary
 newPostKM. The old backend_initG caller uses the constant True guard and retains its
 existing signature. No Go assumption or change to the stop or run contracts.
+## I-L. The installed writer's stored-index window (2026-12-13, zeldovich-codex-1, before the edit)
+
+- The snapshot commit and merged sender must run with the same raw-map predicate as the installed
+  apply loop. Carry the predicate alongside the selected link through the batch caller, component,
+  snapshot, and entry contracts. The original instances use True.
+- At the hook, retain the backend's actual certificate Hk existentially with isBackendS at the
+  chosen predicate. The persistent operation for a frozen writer certifies the saved data while
+  returning the frozen view and the exact raw-map predicate. The hook's final confState put keeps
+  Hk. The ordinary backend derives this operation at True. The installed writer derives it from
+  lkCertW_writer, the live link and the opener's two certificate wands. No additional linear state.
+- UnsafeSave preserves rbData. Before giving the batch lock back, use freezeY to reopen consFrozen
+  and certify that very view at the frozen index. Build commitReq and commitReqD from the backend's
+  actual batchTx and hooks fields. The backend's commit invariant remains at its actual predicate.
+- Paired VM scratch FreezePair (q10), after 2293fe474fd and testing the Pb binder of b2238f86c04,
+  checks the original openSeedHk, the general Hk producer and both request consumers with core
+  axioms. This does not produce a raft-term certificate from metaRkOk. No changes to the trusted
+  model, axiom contracts, final theorem, or snapshot observation type.
