@@ -386,8 +386,8 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
     iexact Hfe
 
 /-- **`dataU.touchMember.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:67`): over
-`dataBornTouchMemberUB_wp`, the made member directory dropped (`FDB.isDataStoreUM = isDataStoreUB` until agy-1's
-`isDataStoreUB ∗ memberMadeUB` lands). -/
+`dataBornTouchMemberUB_wp`, the made member directory kept as `memberMadeUB` (`FDB.isDataStoreUM = isDataStoreUB ∗
+memberMadeUB`, agy-1's d9c3ecb402c). -/
 theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
@@ -404,10 +404,12 @@ theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 →
     try iframe #
     iexact Hst
   iapply HΦ
-  icases Her with (⟨%he, Hst, -⟩ | ⟨%he, Hfe⟩)
+  icases Her with (⟨%he, Hst, Hm⟩ | ⟨%he, Hfe⟩)
   · ileft
     isplitr; · ipureintro; exact he
-    iexact Hst
+    iframe Hst
+    iunfold memberMadeUB
+    iexact Hm
   · iright
     isplitr; · ipureintro; exact he
     iexact Hfe

@@ -32,7 +32,7 @@ open Perennial.EtcdGrove.Robust (MemberDur)
 private theorem fresh_member_id [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
     [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    (t : Option Fs.Ino) (q : Qp) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (t : Option Fs.Ino) (q : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF) :
     srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own ⊢ srvMemberIDAddr s ↦□ γn.id := by
@@ -135,8 +135,8 @@ def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0⌝ -∗
       (KS L γw γd γf).Qo γrn -∗ (KS L γw γd γf).Qs i0 γrn.wal.h -∗ (KS L γw γd γf).RD -∗
       rnWalViewKF γrn.walK rnViewK0 f -∗ srvSnapROL (KS L γw γd γf).Rm srv ci E ρ.rd -∗
-      (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-        backend.bPathQ db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 i0 J (W64 0)) -∗
+      (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
+        backend.bPathQ γB.db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 γB i0 J (W64 0)) -∗
       R.BuiltR L srv ρ E₀ lg γn id .none γl)
 
 /-- I-F, I-W, I-B, I-R, I-S. At the return of NewServer, after the fresh keep's handover, which the core runs at its
@@ -612,8 +612,8 @@ abbrev freshSeam.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd 
         (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0⌝ ∗
       (KS L γw γd γf).Qo γrn ∗ (KS L γw γd γf).Qs i0 γrn.wal.h ∗ (KS L γw γd γf).RD ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗ srvSnapROL (KS L γw γd γf).Rm srv ci E ρ.rd ∗
-      (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-        backend.bPathQ db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 i0 J (W64 0))
+      (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
+        backend.bPathQ γB.db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 γB i0 J (W64 0))
 
 /-- I-F, I-M. **Law (4) at a first start** from the constructor through the handover (`toHandover`) and W27's supply
 (`freshSeam.law`): the supply runs at `NewServer`'s value, under the WP's postcondition update (`wp_fupd`). -/
