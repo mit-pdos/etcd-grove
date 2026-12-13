@@ -176,7 +176,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
       (gpsOk_of_apart lm ids id0 hid0 hap) ns (au := true) (hwlau := fun _ => rfl) (clk := clk)) $$ Htie Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %Hns, #Hsrl, #Hkv, #Hkvp, -, Hetcd, Hview, #Hcl, #H0, #Hpm,
       #Hrc, Hms, Hwns, Hpis, Hspr⟩
-  obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, hgp, hgps, -, hau, hlt⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, hgp, hgps, -, hau, hlt, hlr⟩ := Hγ
   ihave Hspr := (BigSepL.bigSepL_perm hperm).1 $$ Hspr
   -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
   isimp only [hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
