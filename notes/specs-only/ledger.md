@@ -41841,6 +41841,37 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   4. **Not done** (waits on 3): `ka_streamHandlerOk`, the method/run contracts, the served chain, the conversions
      (`leaseKAUpV ⊢ kaUp`, `kaDn ⊢ etcdLeaseKADnV`), the wiring into `leaseEnts_rev`/`leaseEnts_served`. The
      `leaseEnts_rev` keep-alive `sorry` stays.
+- **Session 51 (2026-12-13): Session 50's choice, decided (a), watch's shape: the keep-alive loop's goroutine takes its
+  resources from its own thread token and the server's run pools; `LeaseKeepAlive`'s post gains `srvErrOk err`.**
+  1. **Evidence for (a) (Session 48's option (c) is not needed).** `raftLeaseRenew_server`'s `levelTok 0` is
+     `lease.lessorLvl` (`InvLessor.lean:2782`, `abbrev lessorLvl : Nat := 0`): `EtcdServer.LeaseRenew.spec` takes
+     `levelTok lease.lessorLvl` to borrow the lessor's reader slot from `lease.lessorRdPool` (a level-0 pool,
+     `lessorRdPool_borrowLoan`). The loop runs on a goroutine `LeaseKeepAlive` forks (`wp_fork_tok_body`), which
+     owns a whole thread token (`threadTok`, every level; it already lends its level 4 to the renewals'
+     weak context, `threadTok_lend4`). So `levelTok 0` need not come from the run: the goroutine's own level 0 pays it.
+     The rest of `S' ∗ A.revR` is the server's run pools' (`RunAdapt.lean`'s header): `srvLgReader s` the level-1
+     pool's (`raftPool`), `E.RD` the level-2 pool's (`srvLeadTimeReader s ∗ E.RD`), `srvReadReader s γr` and
+     `A.revR = mvccReaders E.γ 1` (`ServerKV.lean:377`) the level-3 run pool's (`srvRunPool`:
+     `mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s`); the goroutine borrows each with its own level
+     (`threadPool.borrowL`, as `grpcRunNRMd_of_pools` does for a unary run) and gives them back before it exits. The
+     levels of the renew path: 0 (lessor's pool, `LeaseRenew`), 4 (the weak context's `Err()`), 1-3 (the run pools'
+     loans, which `LeaseRenew` uses only as owned resources). No level conflict: the goroutine's token holds all five.
+     Watch's receive loop does the same (borrows levels 2 and 3, `watchServer.Watch.spec`'s `isThreadPoolL N₂ 2`,
+     `N₃ 3`).
+  2. **Change (untrusted).** (i) New in `InvLeaseKeepAlive.lean` (defs): `kaLoopRes P := □ (threadTok -∗ £ 1 ={⊤}=∗
+     P ∗ (P ={⊤}=∗ threadTok))` (a goroutine's thread token gives the loop's resources and takes them back) and
+     `kaLoopRes_of_pools` (from the three leveled pools, the token's levels 0 and 4 kept: `6 ≤ T`). (ii)
+     `LeaseServer.LeaseKeepAlive.spec`: the pre's `S' ∗ A.revR` becomes `kaLoopRes iprop(S' ∗ A.revR ∗
+     levelTok v3rpc.ctxErrLvl)`; the post gains `srvErrOk err` (the stream contract `grpcStreamHandlerOk`'s
+     continuation, Session 50's (i)) and gives back the caller's `levelTok ctxErrLvl` (as before). (iii)
+     `LeaseServer.leaseKeepAlive.spec`'s post gains `srvErrOk err` (its returns: `nil` at EOF, `Recv`'s and `Send`'s
+     errors `statusErrOk` by `srvStreamIs`, `togRPCError`'s `srvErrOk`); `LeaseKeepAlive`'s `errc` carries it, and the
+     context-done path's error is `srvErrOk_of_weakErr`'s. With `S'` no longer the caller's, the goroutine still
+     running on the context-done path holds only its own token and its loans (Session 50's (ii) is gone).
+  3. **Not changed.** No axiom, no trusted text: `raftLeaseRenew`, `raftLeaseRenew_server`'s `S'`, the stream
+     contracts. `SpecPlan/`'s `LeaseServer__LeaseKeepAlive` (no resources stated) is unaffected.
+  4. **Then** (unchanged from Session 50's 4): `ka_streamHandlerOk` at slot `levelTok ctxErrLvl`, the method/run
+     contracts, the served chain, the conversions and the wiring into `leaseEnts_rev`/`leaseEnts_served`.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

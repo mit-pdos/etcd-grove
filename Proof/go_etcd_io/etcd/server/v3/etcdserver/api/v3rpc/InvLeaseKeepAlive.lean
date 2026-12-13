@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Proof.net.http.NetCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewErr
+public import Perennial.Proof.ThreadPool
 
 @[expose] public section
 
@@ -198,6 +199,19 @@ instance raftLeaseRenew_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γ
     (S' : IProp GF) : Persistent (raftLeaseRenew au s E γl γk S') := by
   unfold raftLeaseRenew; infer_instance
 
+/-- **The loop goroutine's resources, from its thread token** (persistent; #90 E2, ledger Session 51):
+`LeaseKeepAlive` runs the loop on a goroutine of its own, which turns its thread token (and a later
+credit) into the loop's resources `P` (the renewals' `S'`, the header's `revR`, a weak context's
+level) and takes them back for the token before it exits. The server meets it with the token's own
+levels 0 and 4 and loans of its levels 1-3 from the run pools (`kaLoopRes_of_pools`), as
+`watchServer.Watch`'s receive loop borrows from the pools: nothing of the caller's run stays with the
+goroutine, which may outlive the handler (the context-done path). -/
+def kaLoopRes (P : IProp GF) : IProp GF :=
+  iprop(□ (threadTok -∗ £ 1 ={⊤}=∗ P ∗ (P ={⊤}=∗ threadTok)))
+
+instance kaLoopRes_persistent (P : IProp GF) : Persistent (kaLoopRes P) := by
+  unfold kaLoopRes; infer_instance
+
 end defs
 
 section lemmas
@@ -233,6 +247,58 @@ theorem renewPromise_of (γk : KVNames) (oτ0 : Option Nat) (id ttl : w64) :
       exact absurd h h2
   · iintro !> %h
     exact absurd h h1
+
+/-- **The loop's resources from leveled pools** (`kaLoopRes`, #90 E2, ledger Session 51): a thread
+token keeps its levels 0 and 4 and borrows a copy of `R₁`, `R₂`, `R₃` from the pools of levels 1, 2,
+3 with its own levels (the later stripped with the credit); `P` and a frame `F` are those
+(`h1`, `h2`), and give them back for the token (`6 ≤ T`). -/
+theorem kaLoopRes_of_pools (HT : 6 ≤ threadBound GF) (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName)
+    (R₁ R₂ R₃ P F : IProp GF)
+    (h1 : iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃) ⊢ iprop(P ∗ F))
+    (h2 : iprop(P ∗ F) ⊢ iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃)) :
+    threadPool.isThreadPoolL N₁ 1 γ₁ R₁ ∗ threadPool.isThreadPoolL N₂ 2 γ₂ R₂ ∗
+      threadPool.isThreadPoolL N₃ 3 γ₃ R₃ ⊢ kaLoopRes P := by
+  iintro ⟨#Hp1, #Hp2, #Hp3⟩
+  iunfold kaLoopRes
+  iintro !> Htt Hlc
+  icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨H0, H⟩
+  icases (threadTokFrom_succ (GF := GF) 1 (by omega)).1 $$ H with ⟨H1, H⟩
+  icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ H with ⟨H2, H⟩
+  icases (threadTokFrom_succ (GF := GF) 3 (by omega)).1 $$ H with ⟨H3, H⟩
+  icases (threadTokFrom_succ (GF := GF) 4 (by omega)).1 $$ H with ⟨H4, H⟩
+  imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
+  · iframe; iframe #
+  imod threadPool.borrowL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 H2] with ⟨HR2, Hl2⟩
+  · iframe; iframe #
+  imod threadPool.borrowL N₃ 3 γ₃ R₃ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp3 H3] with ⟨HR3, Hl3⟩
+  · iframe; iframe #
+  ihave HR : iprop(▷ (R₁ ∗ R₂ ∗ R₃)) $$ [HR1 HR2 HR3]
+  · inext; iframe
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc HR with ⟨HR1, HR2, HR3⟩
+  ihave ⟨HP, HF⟩ := h1 $$ [H0 H4 HR1 HR2 HR3]
+  · iframe
+  imodintro
+  iframe HP
+  iintro HP
+  ihave ⟨H0, H4, HB1, HB2, HB3⟩ := h2 $$ [HP HF]
+  · iframe
+  imod threadPool.giveBackL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 Hl1 HB1] with H1
+  · iframe; iframe #
+  imod threadPool.giveBackL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 Hl2 HB2] with H2
+  · iframe; iframe #
+  imod threadPool.giveBackL N₃ 3 γ₃ R₃ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp3 Hl3 HB3] with H3
+  · iframe; iframe #
+  imodintro
+  iapply (threadTok_level0 (GF := GF)).2
+  iframe H0
+  iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2
+  iframe H1
+  iapply (threadTokFrom_succ (GF := GF) 2 (by omega)).2
+  iframe H2
+  iapply (threadTokFrom_succ (GF := GF) 3 (by omega)).2
+  iframe H3
+  iapply (threadTokFrom_succ (GF := GF) 4 (by omega)).2
+  iframe
 
 end lemmas
 

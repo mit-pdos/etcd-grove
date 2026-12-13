@@ -29,10 +29,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 /-- **`ls.LeaseKeepAlive(stream)`**: `leaseKeepAlive`'s premises; it runs the loop on a goroutine
 and returns the loop's error, or the stream's context's error if the context is done first (the
-goroutine then keeps running, with `S' ∗ A.revR`). It returns with the stream specification, as
-`watchServer.Watch`. (k8s 7f-4, Addendum T-k) The loop's goroutine lends a level of its own thread
-token to the renewals (`levelTok v3rpc.ctxErrLvl`, the contract's weak context), which needs
-`5 ≤ threadBound` (as `watchServer.Watch`'s send loop). (k8s 7f-4, step 5) Over the weak stream end
+goroutine then keeps running), an error the gRPC layer takes (`srvErrOk`). It returns with the stream
+specification, as `watchServer.Watch`. (#90 E2, ledger Session 51) The loop's goroutine takes its
+resources from its own thread token (`kaLoopRes`: the renewals' `S'`, the header's `A.revR` and the
+renewals' weak context's `levelTok v3rpc.ctxErrLvl`; the server's from the token's levels and its run
+pools, as `watchServer.Watch`'s receive loop), so nothing of the caller's stays with it. (k8s 7f-4, step 5) Over the weak stream end
 (`srvStreamIs`: etcd's require-leader wrapper may be the context), whose `Err()` after `Done` is paid with
 the caller's `levelTok v3rpc.ctxErrLvl`, returned. -/
 abbrev v3rpc.LeaseServer.LeaseKeepAlive.spec : Prop :=
@@ -47,9 +48,10 @@ abbrev v3rpc.LeaseServer.LeaseKeepAlive.spec : Prop :=
       v3rpc.kaStreamSpec s E γl γk γs tok Dn ∗
       v3rpc.kaUpOk E γl γk Up ∗
       srvRecvTok (Req := pbLeaseKeepAliveRequest) γs [] ∗
-      srvSendTok (Rep := pbLeaseKeepAliveResponse) γs [] ∗ S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl ∗ ⌜5 ≤ threadBound GF⌝ }}
+      srvSendTok (Rep := pbLeaseKeepAliveResponse) γs [] ∗
+      v3rpc.kaLoopRes iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl) ∗ levelTok v3rpc.ctxErrLvl }}
     (App (Val (p @!! go.GoType.PointerType v3rpc.LeaseServer.ty @!! go!"LeaseKeepAlive")) (Val #st))
-  {{ (err : GoInterface), RET #err; levelTok v3rpc.ctxErrLvl ∗
+  {{ (err : GoInterface), RET #err; go_etcd_io.etcd.cache.v3.srvErrOk err ∗ levelTok v3rpc.ctxErrLvl ∗
       v3rpc.kaStreamSpec s E γl γk γs tok Dn }}
 
 end spec

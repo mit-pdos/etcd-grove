@@ -49,6 +49,7 @@ local macro "ka_log_ret" lbl:term:max : tactic => `(tactic| (
     wp_auto
     wp_apply +noauto HErr $$ HE as %cerr HE
     wp_auto
+    ihave #Hsvk := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hsok
     wp_apply hICE $$ [Hsok] as %bc -
     · iframe #
     wp_if_destruct
@@ -317,7 +318,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
               · exact hM h
           subst hb
           wp_auto
-          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e -
+          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e ⟨-, #Hsve⟩
           · iapply srvErrIs_of_applyErrIs _ Hne $$ Hae
           (try wp_auto)
           wp_for_post
@@ -359,7 +360,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
           ka_send (W64 0)
         | false =>
           wp_auto
-          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e -
+          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e ⟨-, #Hsve⟩
           · iapply srvErrIs_of_applyErrIs _ Hne $$ Hae
           (try wp_auto)
           wp_for_post
@@ -380,6 +381,8 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     subst hb
     wp_auto
     wp_for_post
+    ihave #Hsv0 : go_etcd_io.etcd.cache.v3.srvErrOk (GF := GF) GoInterface.nil $$ []
+    · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
     iapply HΦ
     iframe; iframe #
   · -- another error
@@ -392,6 +395,9 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     wp_if_destruct
     rotate_left
     · wp_for_post
+      ihave #Hsv0 : go_etcd_io.etcd.cache.v3.srvErrOk (GF := GF) GoInterface.nil $$ []
+      · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+      ihave #Hsvk := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hsok
       iapply HΦ
       iframe; iframe #
     rcases err with ei | _

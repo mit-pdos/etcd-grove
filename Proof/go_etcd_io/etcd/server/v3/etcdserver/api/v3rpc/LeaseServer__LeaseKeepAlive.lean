@@ -30,7 +30,7 @@ theorem v3rpc.LeaseServer.LeaseKeepAlive.wp_proof
     (hLoop : v3rpc.LeaseServer.leaseKeepAlive.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.LeaseKeepAlive.spec (GF := GF) (hG := hG) := by
   intro p s A cid mid E γl γk S' st γs Up Dn ci tok au cd
-  wp_start as ⟨#Hls, #HRn, #Hst, #Htk, #Hspec, #HUp, Hrt, Hstt, HS, HR, HE, %HT5⟩
+  wp_start as ⟨#Hls, #HRn, #Hst, #Htk, #Hspec, #HUp, Hrt, Hstt, #HS, HE⟩
   ihave #Hst' := Hst
   iunfold srvStreamIs at Hst'
   icases Hst' with ⟨%si, %Hsi, -, -, #HCtx, #Hwk, -⟩
@@ -39,26 +39,30 @@ theorem v3rpc.LeaseServer.LeaseKeepAlive.wp_proof
   iNamed Hctx2
   ihave #Pv3 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
   · iPkgInit
+  ihave #Pse : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
   wp_auto
   -- `errc`: the loop's error
   wp_apply chan.wp_make2 (V := GoInterface) (W64 1) as %errc %γe ⟨#Herrc, %-, Hoe⟩
   · ipureintro; decide
-  let PE : Int → GoInterface → IProp GF := fun _ _ => iprop(True)
+  let PE : Int → GoInterface → IProp GF := fun _ e => go_etcd_io.etcd.cache.v3.srvErrOk e
   imod start_spsc errc PE (fun _ => iprop(False)) γe $$ Herrc [Hoe]
     with ⟨%γerr, #HspscE, HprodE, HconsE⟩
   · iright; iexact Hoe
   ipersist errc
   ipersist ls
   ipersist stream
-  -- the loop's goroutine with its thread token, a level of which it lends to the renewals
-  wp_apply wp_fork_tok_body $$ [Hrt Hstt HS HR HprodE]
+  -- the loop's goroutine with its thread token, which gives the loop's resources (`kaLoopRes`, #90 E2,
+  -- ledger Session 51) and takes them back before it exits
+  wp_apply wp_fork_tok_body $$ [Hrt Hstt HprodE]
   · iintro Htt
-    icases (threadTok_lend4 (GF := GF) HT5) $$ Htt with ⟨Hl4, Hback⟩
-    wp_auto
-    wp_apply hLoop p s A cid mid E γl γk S' st γs Up Dn ci tok au cd $$ [$Hrt $Hstt $HS $HR $Hl4] as %lerr
-      ⟨-, -, Hl4, -⟩
+    wp_auto_lc 1
+    imod HS $$ Htt Hlc1 with ⟨⟨HS', HR, Hl4⟩, Hback⟩
+    wp_apply hLoop p s A cid mid E γl γk S' st γs Up Dn ci tok au cd $$ [$Hrt $Hstt $HS' $HR $Hl4] as %lerr
+      ⟨#Hsvl, HS', HR, Hl4, -⟩
     · iframe #
-    ihave Htt := Hback $$ Hl4
+    imod Hback $$ [HS' HR Hl4] with Htt
+    · iframe
     wp_apply wp_spsc_send γerr errc PE (fun _ => iprop(False)) [] lerr $$ [$HprodE] as -
     · iframe #
     iframe Htt
@@ -85,7 +89,14 @@ theorem v3rpc.LeaseServer.LeaseKeepAlive.wp_proof
     · iexact HerrcC
     iapply spsc_rcv_au γerr errc PE (fun _ => iprop(False)) [] _ $$ HspscE [$Hlc1 $Hlc2] HconsE
     inext
-    iintro %ve %okE -
+    iintro %ve %okE Hres
+    ihave #Hsve : go_etcd_io.etcd.cache.v3.srvErrOk (GF := GF) ve $$ [Hres]
+    · cases okE
+      · icases Hres with ⟨HF, -⟩
+        iexfalso
+        iexact HF
+      · icases Hres with ⟨#H, -⟩
+        iexact H
     wp_auto
     iapply HΦ
     iframe HE; iframe #
@@ -106,7 +117,9 @@ theorem v3rpc.LeaseServer.LeaseKeepAlive.wp_proof
     · itrivial
     iintro !> -
     wp_auto
-    wp_apply +noauto HErrDone $$ HCC HE as %cerr - - HE
+    wp_apply +noauto HErrDone $$ HCC HE as %cerr - #HcE HE
+    ihave #HsvC := v3rpc.srvErrOk_of_weakErr $$ [] %cerr HcE
+    · iframe #
     wp_auto
     iapply HΦ
     iframe HE; iframe #
