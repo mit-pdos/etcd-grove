@@ -53520,3 +53520,35 @@ Decision: as above (WAL lead 45).
 - **Polarity:** untrusted (intermediate WAL and restart-walk posts, each stronger for the consumer). No axiom, trusted model
   or final statement.
 Decision: as above (WAL lead 61).
+
+## 2026-12-13 — W68: the raft-term key's history, a one-shot cell of the consistent index (branch `w68-meta/2026-12-13`; W68 lead 3 under zeldovich-proving-3; codex-1 #92 7681022792; RECORD, before the edit)
+
+- **Specs and definitions:** `InvCindex.lean`: `CINames` (new field `rs`), `ciRaftTerm`, `ciPairInv`, new `rsSet`/`rsPend`/
+  `rsA`/`rsP`; `cindex/consistentIndex__UnsafeSave.lean`: `UnsafeSave.spec`'s post; `InvApply.lean`: `ApplyPhys` (new field
+  `rs`), `hkcP`; `CindexBackend.lean`: `metaTMR`, `metaRkOk` (and the hook chain that saves through them);
+  `BootMetaRT0.lean`: `bootMetaAtRT0`; `Spec/.../bootstrapBackendRestartAt.lean`: `bootBackendRowsRX` (new row
+  `#HbootRT0`); `BootBackendLaws.lean`: new `bootstrapBackend.metaRT0.law`; `m1/DataBornRestartBackend.lean`:
+  `bornRestartMetaRT0Law` (deleted).
+- **Defect:** `X04.restart_backend` and `X04.restart_after_backend` take `hMetaRT0 : bornRestartMetaRT0Law`, the
+  boot-window read of the raft-term key (`catchUpWithBackend`'s, `bootstrap.go:791`, before `SetRaftTerm`) returning the
+  opened `γ.ph.rk0`. True of Go (only `UnsafeSave` writes the key, and only once the CI's raft term is non-zero; it is
+  0 until `SetRaftTerm`), but the ghost state does not record it: `ciRaftTerm γ 0` is a bare `ghostVar` half,
+  `metaRkOk`'s tagged case allows a non-zero term in the window, and `hkcOk` says nothing of the key (W68 leads 1, 2).
+- **Change (rule-1 scratch `.x/W68L2Scratch.lean`, #92 7681013865; approved 7681022792):**
+  - the CI records the history: `CINames.rs`, a `dghostVar Bool` allocated pending by `NewConsistentIndex`;
+    `ciRaftTerm γ rt := ghostVar γ.rt ½ rt ∗ rsA γ.rs rt` (pending at 0, shot, persistent, otherwise); `ciPairInv` gains
+    `rsP γ.rs rt` (0, or shot); `SetRaftTerm` shoots the cell when the term first becomes non-zero (`rs_raise`);
+    `SetRaftTerm.spec`'s text is unchanged; `UnsafeSave.spec`'s post gains `rsP γ.rs rt` of the triple it read;
+  - the hook carries it: `ApplyPhys.rs` (the CI's `γci.rs` at every construction, kept by `futPhys`), `metaTMR`'s and
+    `metaRkOk`'s tagged case carry `rsSet π.rs`; `hkcP` gains `hkRk d = π.rk0 ∨ rsSet π.rs` (`srvHkcLaw` carries it);
+  - the reader: `bootMetaAtRT0` is narrowed to the RT0 observation, a locked read only (`isMetaBackendRL`: `ReadTx`'s
+    `metaReadTxR`, no unlocked reader; its consumer `mrReadTx_realAt` discarded it), with the window's `applyThread γ s`
+    in the reader's token once (the boot view's loan and the raft-term read's currency, one combined read, given back
+    on `RUnlock`); produced in `bootstrapBackend`'s restart arm from `bootstrapBackend.metaRT0.law` (proved from the
+    callee specs, `metaRT0_real`), carried in `bootBackendRowsRX`'s `#HbootRT0`; `bornRestartMetaRT0Law` is then a
+    projection of the rows and is deleted with `hMetaRT0` at both consumers (`X04.restart_backend`,
+    `X04.restart_after_backend`). Other readers (`bootMetaAt`, `metaSnap`) unchanged.
+- **Polarity:** `CINames`/`ciRaftTerm`/`ciPairInv`/`UnsafeSave.spec`/`ApplyPhys`/`metaTMR`/`hkcP`/`bootBackendRowsRX`
+  may move tcb rows (through `bootOk → consInv` and the boot specs): PolClos68 on both sides, posted to E before
+  landing; no trust update.
+Decision: as above (W68 lead 3, per codex-1's ruling).
