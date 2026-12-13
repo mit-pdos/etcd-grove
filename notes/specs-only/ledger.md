@@ -52066,6 +52066,92 @@ loan proof. Tested in the first-start caller before promoting the change.
 - **Evidence:** the scratch module (rule 1) compiling (i) this carry, (ii) the post-handoff crash keeping the
   cross-generation record from it, and (iii) the torn arm's consumer: `/shared/tmp/zeldovich-proving-3/wal/WI2c.lean`.
 
+## 2026-12-13 — the cross-generation record carries its certificate base against the at-rest history (WI-2 (c), WAL lead 7)
+
+- **Spec:** the record of WAL lead 1's scratch (`walPreCertsAt`/`walPreCertsR`/`walPreRecR`, `walRestWR`), and the named
+  interface `tornPreCert.law` (`/shared/tmp/zeldovich-proving-3/wal/WI2c.lean`); rulings 1-4 of #92 7673712634.
+- **Defect:** the scratch's `tornPreCert.law` is refutable. Its record holds `walHistCertsK … (walSrvHist H0) n` (base
+  `k ≤ n`: only snapshot records in `drop k` certified), and the law quantifies over the scan's `d` with no relation to
+  `n`. Counter-model: `k = n = |H0|`, `sd` certifying only `σ0`'s snapshot `y`, `d.H = []`, and `os = [q, s']` with `q` an
+  older snapshot record (index `x < y`) and `s'` a later save normalized at its true state (commit `≥ x`). Then the newest
+  pair is `x` and `SDK (QF γf) x` fails. The fact (`|d.H|` covers the base) is in hand at `walU_lentImg_restP`
+  (`walHistH_crashK`'s `n ≤ j`), and the record drops it there.
+- **Change (carry):** the record is stated at the at-rest WAL's own history `Hc` (`walRestWR ℓ cl QF w := ∃ a Hc,
+  walAreaRest a ℓ ∗ walRestRepH a Hc w ∗ walPreRecR a cl QF Hc`) and carries `(walSrvHist H0).take n <+: Hc`.
+  - Per ruling 2, it records the writing generation's floor name `γf` (`QF : GName → w64 → IProp`, `∃ γf` with the
+    certificates).
+  - The lent residue `walPreKeepR` carries the old record at its history `Hc`, with `walHistLb h Hc` and `walSyncedLb …
+    |Hc|`, so a crash that keeps the old `walPreH` keeps the relation (`walPreCertsR_mono`).
+  - `tornPreCert.law` is stated at `walSrvHist d.H` (which `tornScanR` has: `walSrvHist d.H = Hs`, `histAtR γw Hs`) and
+    concludes `∃ γf, SDK (QF γf) s.1`.
+  - `restartFloorBound.law` quantifies over `γf`, so agy-1's member `QF` must tie `γf` to a floor recorded before the boot.
+- **Polarity:** untrusted. These are definitions of intermediate invariants and named interfaces, which are premises of
+  `restart_wal_vse`'s open argument; nothing reaches theorem A's closure yet.
+- **Evidence:** the scratch v2 `/shared/etcd-grove-wt/z4-t1-torn/.x/WI2c2.lean` (copy at
+  `/shared/tmp/zeldovich-proving-3/wal/l7/WI2c2.lean`); the post is #92 7673834306.
+
+## 2026-12-13 — the restart store's handoff anchors its at-rest history in the lent handle (WI-2 (c), WAL lead 10)
+
+- **Spec:** `storeRaftR`/`storeRaftRL`'s right arm (`real/WalKeepR.lean`), `storeR_handoff`'s allocation callback
+  (`real/HandoffOwner.lean`), `storeR_crash`'s post-handoff disjunct (`real/WalOwnerCuts.lean`).
+- **Defect:** after the handoff the store's `storeDurR` relates nothing to the store's history at rest `Hs0`, so the
+  post-handoff crash cannot state the cross-generation record (stated at `Hs0`) at the lent handle's synced history
+  (`walPreKeepR` needs `walHistLb h Hc ∗ walSyncedLb … |Hc|`). The fact is in hand at the handoff (`walRestOkR`: `Hs0 <+:
+  H`, `|Hs0| ≤ m`, and the owner's `walSyncedLb … m`) and is dropped there; the seam also picked `n = |Hl|`, which need not
+  cover `|Hs0|`.
+- **Change (carry, rule 2; approved by the coordinator as lead 9's proposal, #92 7674182492):** the right arm is
+  `storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0)` (`storeAnchorR Hs0 _ _ _ Hp n := walNz (Hp.take n) ≠ [] ∧ Hs0
+  <+: Hp.take n`); `storeR_handoff`'s callback also receives the owner's `walSyncedLb … m` and returns the anchored
+  `storeDurR`; the seam picks `n := max |Hl| m`; `storeR_crash`'s post-handoff disjunct returns `∃ Hs0, histAtR γw Hs0 ∗`
+  the anchored `storeDurR`.
+- **Polarity:** untrusted (intermediate invariants; no axiom, trusted model or final statement).
+- **Evidence:** the seam's producer (`skel/SeamHandoffLinked.lean`) and the post-handoff consumer (`walKeep_crashR_img`)
+  compile with it.
+
+## 2026-12-13 — the restart store's handoff carries the member's snapshot location (WI-2 (c), WAL lead 12)
+
+- **Spec:** `storeDurR`'s anchor (`real/WalKeepR.lean`: it also sees the node's raft names `γn`), `storeAnchorR`,
+  `storeRaftR`/`storeRaftRL`/`storeCoreR`/`storeInvR` (a parameter `sl : Option GName` beside `sd`), and every statement
+  over them (the restart store's open, catch-up, handoff, crash, the seam).
+- **Defect:** after the handoff `storeDurR`'s `γn` is existential, so the post-handoff crash cannot convert the lent
+  history's certificates (`walHistCertsK γn.cl (γn.snapLoc id) …`) to the member's cross-generation form: `walPreKeepR`'s
+  snapLoc half needs `γn.snapLoc id` to be the member's. The seam has it (`γn = { c.γ with reg := r }`) and drops it.
+- **Change (carry, rule 2; the coordinator's ruling on lead 10's option (a)):** `storeAnchorR Hs0 id sl γn … :=
+  γn.snapLoc id = sl ∧` the old anchor; the store's invariant is stated at `sl`, filled in at the member
+  (`c.γ.snapLoc (memberIdD d i)`); the seam proves it by `rfl`. Not taken: the same premise over every `γn` with
+  `γn.cl = cl` (refutable).
+- **Polarity:** untrusted (intermediate invariants; no axiom, trusted model or final statement).
+- **Evidence:** the seam's producer (`skel/SeamHandoffLinked.lean`) and the post-handoff consumer compile with it.
+
+## 2026-12-13 — the cross-generation record certifies a prefix, and the at-rest WAL carries its dangling records' validity (WI-2 (c), WAL lead 16)
+
+- **Spec:** `walPreCertsAt` (`real/WalPreRec.lean`; so `tornPreCert.law`'s hypothesis `walPreCertsR`), `walRestWR` and
+  `storeRecR` (a parameter `sl : Option GName` after `cl`, and a conjunct `walDanglingValid cl sl Hc`),
+  `storeR_allocW33R` (takes it), `walU_lentImg_restP`/`walKeep_crashK_imgP`/`walKeep_crashR_postR` (produce it).
+- **Defect (WAL lead 14, #92 7675307365):** (B) the record is false at a reachable cut: `RecordSnapshotDrop` writes the
+  drop record before its sync, a crash between keeps `Hs0` while the next generation's `walPreH` may name `Hs0 ++ [drop]`,
+  and `walHistCertsK`'s `CertBaseK` forbids a drop after the base (`walPreCertsAt_dropLost`). (A) no producer of
+  `walDanglingValid cl sloc Hs0` in the store: the post-handoff crash has it (`walHistCertsK_dangling` of the owner's
+  certificates at the kept cut) and drops it.
+- **Change (coordinator's ruling "A + B", #92 7675313864; B relaxed to B' by the rule-1 scratch):** (B') `walPreCertsAt`
+  certifies a prefix `(walSrvHist H0).take t` (`walHistCertsK` from a base `n ≤ t`) and requires of the suffix only that
+  its snapshot records be above the last commit of `H0` (`walSnapsAbove`): drop and `Save` records need nothing, nor a
+  snapshot record no read of `H0` finds valid. The plain B (no snapshot record in the suffix) is refutable at the owner
+  arm: catch-up's `SaveSnapshot` syncs a record above the commit before its `Save` (`cu.snap.law`), and the store has no
+  certificate of it then. The whole-history form is `t = |H0|` (post-handoff construction unchanged). (A) carried from
+  the owner's certificates at the post-handoff crash into `walRestWR`, and into the store's record at allocation.
+- **Polarity:** untrusted (intermediate invariants and a named law's hypothesis; no axiom, trusted model or final
+  statement). `tornPreCert.law` keeps its text; its producer must use that a valid snapshot of a scan of `H0` is at or
+  below `H0`'s last commit (then it is in the certified prefix: `walSnapsAbove_inPrefix`).
+- **Evidence:** scratch `/shared/tmp/zeldovich-proving-3/wal/l16/L16B.lean`: the whole form implies B', lead 14's
+  counterexample and the catch-up cut satisfy B', and the consumer lemma.
+- **Amendment (same day, before the code commit):** A is carried at no snapshot location and generation-free:
+  `walDangR cl Hc := ∃ hG0, walDanglingValid (hG := hG0) cl none Hc` (snapshot validity only), so `walRestWR` and
+  `storeRecR` keep their signatures. At the member's `sloc` it is refutable at the owner arm: catch-up's `SaveSnapshot`
+  record (synced, above the commit, before its `Save`) is live and dangling at a kept cut, and its index is the
+  backend's (`srvSnapSd`'s floor arm), with no `.snap.db` (`snapSaved`). The record's `sl` is existential, so `none`
+  suffices for it. Open (producer side, not yet built): the pre-handoff crash at that cut needs the catch-up
+  snapshot's `snapshotValid` for `walDangR` (`cu.snap.law` does not give it; its caller's boot facts may).
 ## 2026-12-13 — the fresh WAL's crash law reaches `member`'s `RestW` (`savedBootR`) through a named `walBootFirst` carry (WAL lead 8)
 
 - **Spec:** new `walKeep_crashKBF.law` (`m1/WalCrashBF.lean`); `walU_lentImg_rest0` (`m1/WalULentImg0.lean`) follows WAL
@@ -52386,3 +52472,38 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
 - **Defect D (md tie):** `lendRecP`'s `walLentAt h h.md 0` gives `h.md = walMetaEnc id' cid` at some `id'`; arm B should
   record `h.md = walMetaEnc id cid` at the member's id from the give (`walAbsU_agree` with the code's
   `.made (walMetaEnc id cid) [] 0`, `md` in `walHandedK νk γw md`).
+
+## 2026-12-13 — WI-2 (c): A strengthened as a carry (`walDangQF`), B' checked, the torn row's prefix unconditional (branch `z4-t1-torn/2026-12-13`; WAL lead 18 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `real/WalPreRec.lean`'s `walDangR`, `walPreCertsAt`, `walPreConvR`, `walPreKeepR`, `tornScanRP`,
+  `tornPreCert.law`'s hypothesis (named interface; text otherwise unchanged).
+- **Defect (codex-1, #92 7675407387):** a dangling record of `walPreCertsAt`'s base that a torn `Save` revives needs its
+  index in the member's form (`SDK (QF γf)`); `walDanglingValid cl sl` gives `snapSaved` only at `sl = some γd`, and the
+  pre-handoff producer is at `sl = none` (lead 16's amendment), where the conversion is vacuous. Second: the law allowed
+  `os = []` without `walNzH d.H <+: walNzH H0`, which the B' step needs.
+- **Change (coordinator's ruling after #92 7675654883):** `walDangQF cl QF Hs`: every live snapshot record of `Hs` above its
+  last commit has `snapshotValid ∗ ∃ γf, □ QF γf idx`. `walDangR cl QF Hc := ∃ hG0, □ walDangQF cl QF Hc` (gains `QF`).
+  `walPreCertsAt` takes `walHistCertsKQ` (= `walHistCertsK`'s body with `walDangQF` at its own base `take k`;
+  `walHistCertsKQ_K` forgets it). The post-handoff producer converts at the member's location, so `walPreConvR` and
+  `walPreKeepR` carry `⌜∃ γd, sloc = some γd⌝` (the member's rows say `snapLoc id` is defined: `FacadeLaws`, `RecvRow`).
+  `tornScanRP` and `tornPreCert.law` take `walNzH d.H <+: walNzH H0` unconditionally (its producer's torn branch,
+  `WalKeepRVse`'s `hold`, has `os ≠ []`).
+- **Polarity:** untrusted (intermediate records, a named law's hypothesis strengthened: the law claims less). No axiom,
+  trusted model or final statement.
+- **Evidence:** scratch `/shared/tmp/zeldovich-proving-3/wal/l18/L18A.lean` (VM `lake env lean`, exit 0, no sorry):
+  `scan_valid_le` (the scan's newest valid pair is at or below `H0`'s last commit: codex-1's extra step), `pin_interval_B'`
+  and `tornSnap_sdk_B'` (codex-1's `pin_interval`/`pin_prefix_sdk` under B'), `walHistCertsKQ_of_K` (post-handoff producer,
+  `sl = some`), `walHistCertsKQ_atEnd` (pre-handoff producer at `none`), `walHistCertsKQ_dang_sdk` (the revived dangling
+  record). Not covered (still inside `tornPreCert.law`): a base record at or below the base's commit that is not the
+  base read's snapshot.
+
+## 2026-12-13 — WI-2 (c): `cu.snap.law` takes the catch-up snapshot's validity and hook certificate from its caller (branch `z4-t1-torn/2026-12-13`; WAL lead 18 under zeldovich-proving-3; RECORD)
+
+- **Spec:** `restart/Ops.lean`'s `cu.snap.law` (now `cu.snap.law R W C cl`, as `cu.saveSnap.law`), `CatchUpLaws.snap`.
+- **Defect:** the owner arm's pre-handoff crash at a cut holding catch-up's `SaveSnapshot` record and its `Save` needs the
+  record's `walOpCert` (`snapshotValid` and `□ sd idx`); `cu.snap.law` gave the store neither (lead 16's finding).
+- **Change (coordinator's ruling after #92 7675654883):** precondition gains `snapshotValid cl (SnapshotM.mk [] md) ∗
+  W.sdAt γw γd γf ∗ □ R.SD L γd γf (uint.nat md.Index')`. Rule 2: the caller (`CatchUpC12.lean`, the `hL.snap` call,
+  `bootstrap.go:826`) already holds them (`#Hsv` from `catchUp_snapValid`, `#HsdAt`, `#HSD`), so no fact is lost; the
+  producer `restart_snap` takes them and does not use them yet (the store's certificate of the record is step 3's).
+- **Polarity:** untrusted (a named law's precondition strengthened: the law claims less).

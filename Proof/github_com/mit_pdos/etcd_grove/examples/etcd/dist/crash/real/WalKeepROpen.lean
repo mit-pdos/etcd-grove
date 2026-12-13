@@ -243,7 +243,7 @@ abstract halves to the new phase's state (the keep's facts with it, `storeCertR_
 that phase (`walRepRS_ofRows`). -/
 theorem storeR_filesLent (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
     (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist) :
-    storeInvR a γw cl nid sd -∗ histAtR γw Hs0 -∗
+    storeInvR a γw cl nid sd sloc -∗ histAtR γw Hs0 -∗
       srvFilesLent walStoreRN (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) := by
   letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
   iintro #Hsi #Hh
@@ -423,7 +423,7 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
     (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (i : Nat)
     (md : Robust.WalMeta) (Hs0 : WalHist) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (w : Loc) (qp : Qp)
     (E : CoPset) (hE : (↑walStoreRN : CoPset) ⊆ E) (hdir : a.dir = cfg.DedicatedWALDir') :
-    storeInvR a γw cl nid sd ∗ histAtR γw Hs0 ∗ storeWtR γw i md Hs0 true ∗
+    storeInvR a γw cl nid sd sloc ∗ histAtR γw Hs0 ∗ storeWtR γw i md Hs0 true ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(WalFs.walOpenWFI walSrvP walSrvMr w a.dir i ∗ WalFs.walPurgeW w a.dir ∗
