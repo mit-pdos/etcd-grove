@@ -52724,3 +52724,19 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
+
+## I-L. Carry the installed apply link through a batch (2026-12-13, zeldovich-codex-1, before the edit)
+
+- The batch contract takes the installed link selector. Its ordinary entry loop and the snapshot checks
+  currently require the plain server link, which drops the image protocol from the invariant's type.
+- Give the apply and applyEntries batch contracts the same optional selector, preserving the existing
+  plain instances. Parameterize snapshot and snapshotIfNeededAndCompactRaftLog's batch view by a
+  selector at the batch's fixed image window. The snapshot's recovered voter count remains independent.
+  Reuse the body proofs for both selectors. Snapshot reads use the link's consistent-index mover.
+- At the writer link, a skipped row needs identity of both the KV and image models. A completed
+  member write needs the counter bound produced by that write. Separate these proof steps from the
+  caller that must provide them. No assumption that the KV step alone establishes either fact.
+- Evidence at ff485b0baf6, paired VM scratch BatchCuts, BatchAll and BatchLinked, with the installed
+  selector from the apply loop to run. BatchClose and BatchModel check the two close steps and the
+  empty normal and rejected configuration rows. The explicit remaining callee is the installed apply
+  loop. These are intermediate specifications and proofs. No trusted model or final statement changes.
