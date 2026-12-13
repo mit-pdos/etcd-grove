@@ -313,7 +313,7 @@ def isDataStoreUB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-    ∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p)
+    ∃ p : Option Nat × Option backend.Data, ⌜∀ j, p.1 = some j → j = 0⌝ ∗ ghostVar g.γpv (1 : Qp).half p)
 
 /-- (I-S, I-F; Data/K1 lead 23/25, #92 7666083999, 7666881615) **The born store's snapshotter handle, common core**
 (first start and restart): the data roots' pin `g.γR` at `R`, code's fraction `q` of the root's call permission
@@ -494,7 +494,7 @@ theorem isDataStoreUM_codeB (c : DataNU) (img : GooseLocalGS GF → w64 → back
   simp only [FDB]
   iintro ⟨⟨Hst, #Hm⟩, -⟩
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, %pv, -, Hpc⟩
   iunfold memberMadeUB at Hm
   icases Hm with ⟨%γf', %g', #Hpin', %hg', #Hmb⟩
   ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
@@ -505,7 +505,8 @@ theorem isDataStoreUM_codeB (c : DataNU) (img : GooseLocalGS GF → w64 → back
   isplitr; · ipureintro; exact hg
   iunfold CodeDB
   iexists g
-  iframe Hs Hv Hpc
+  iframe Hs Hv
+  iexists pv; iexact Hpc
 
 theorem FDB_M (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) :
@@ -565,20 +566,14 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   obtain ⟨hw, hImg, hprov⟩ := armU_noRecord_img c.γ.cl Cl w dd hU
   iintro Hr #Hcl
   imod dataAbsU_alloc_pin dd with ⟨%γd, Hd1, Hd2, Hpin⟩
-  imod dataOpenB_boot_pin c img eqD L E γd dd Cl [] (walLbF (P := skelP) walOf) w
+  imod dataOpenB_boot_pin_raw c img eqD L E γd dd Cl [] (walLbF (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
       hfs hdf hImg (fun _ hj => by cases hj) (fun _ _ hj => by cases hj) (fun _ => hw)
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       hprov (fun _ h1 h2 => ⟨h1, h2⟩) $$ Hr Hcl Hd1
-      with ⟨%γf, %g, %hgn, -, #Hbp, -, #HDS, Htok, Hcode, Hpf, Hpend⟩
+      with ⟨%γf, %g, %hgn, -, #Hbp, -, #HDS, Htok, Hv, Hpc, Hpf, Hpend⟩
   icases Hpf with (%hnn | Hpf)
   · exact absurd hw hnn
-  iunfold CodeDB at Hcode
-  icases Hcode with ⟨%g', #HDS', Hv, Hpc⟩
-  iunfold dataStoreB at HDS'
-  icases HDS' with ⟨-, %hgn', -⟩
-  have hg' : g' = g := gnAtB_agree hgn'.1 hgn
-  subst g'
   imod Hpin $$ %γf with #Hbd
   imodintro
   iexists γd
@@ -592,7 +587,16 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     iexists w; iframe Hbp; ipureintro; exact ⟨hw, hnsp⟩
   isplitl [Hpf]
   · iunfold preFinB_U; iexists γf, g; iframe Hbd Hpf; ipureintro; exact hgn
-  · iunfold isDataStoreUB; iexists γf, g; iframe Hbd HDS Hv Hpc; ipureintro; exact hgn
+  · iunfold isDataStoreUB; iexists γf, g; iframe Hbd HDS Hv
+    isplitr; · ipureintro; exact hgn
+    iexists (dd.prov, dd.db)
+    isplitr [Hpc]
+    · ipureintro
+      intro j hj
+      rcases Nat.eq_zero_or_pos j with rfl | hpos
+      · rfl
+      · exact absurd ((hprov j hj).2 hpos) hnsp
+    · iexact Hpc
 
 end handles
 

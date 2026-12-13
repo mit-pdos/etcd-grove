@@ -60,18 +60,11 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
   iintro %Φ ⟨#Hpkg, #Hz, Hst, #Hdi⟩ HΦ
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
-  wp_apply (dataBornTouchData_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd) $$ [Hv Hpc]
-    as %err ⟨Hc, Her⟩
+  wp_apply (dataBornTouchData_wp_g L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
+    as %err ⟨Hv', Her⟩
   · try iframe Hpkg Hz
     try iframe #
-    iunfold CodeDB
-    iexists g
-    iframe Hs Hv Hpc
-  iunfold CodeDB at Hc
-  icases Hc with ⟨%g', #Hs', Hv', Hpc'⟩
-  ihave #Hs2 := Hs'
-  iunfold dataStoreB at Hs2
-  icases Hs2 with ⟨-, %hst, -⟩
+    iexact Hv
   iapply HΦ
   icases Her with (⟨%he, Hfe⟩ | %he)
   · iright
@@ -81,9 +74,9 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
     isplitr; · ipureintro; exact he
     iframe Hdi
     iunfold isDataStoreUB
-    iexists γf, g'
-    iframe Hpin Hs' Hv' Hpc'
-    ipureintro; exact hst.1
+    iexists γf, g
+    iframe Hpin Hs Hv' Hpc
+    ipureintro; exact hg
 
 /-- (I-S) `dataU.snapIs.law`'s content at `snapUB`: the snapshotter over the member's snapshot directory, the handle
 kept. -/
@@ -438,7 +431,7 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
   simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, Hst, Hsn, Hau⟩ HΦ
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, %pv0, -, Hpc⟩
   iunfold snapUB at Hsn
   icases Hsn with ⟨%γf', %g', %w0, #Hpin', ⟨%hg', %hw0⟩, #HB0, Hh⟩
   ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
@@ -449,7 +442,8 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
   wp_apply (dataBornRemove_wp L hspec c img eqD g γd γf (walLbF (P := skelP) walOf γf) w0 hw0 cfg hdd hne dataMB
       dataMB_sub Q) $$ [Hv Hpc Hq Hau] as %err ⟨%he, Hv, Hpc, ⟨%R', %q', #HpR', Hq'⟩, HQ⟩
   · try iframe #
-    iframe Hv Hpc Hau
+    iframe Hv Hau
+    isplitl [Hpc]; · iexists pv0; iexact Hpc
     iexists q; iframe Hq
   iapply HΦ
   isplitr; · ipureintro; exact he
@@ -458,7 +452,9 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
     iexists γf, g
     iframe Hpin Hs Hv
     isplitr; · ipureintro; exact hg
-    iexists (none, none); iexact Hpc
+    iexists (none, none)
+    isplitr; · ipureintro; intro _ h; cases h
+    iexact Hpc
   iframe HQ
   iunfold snapUB
   iexists γf, g, w0

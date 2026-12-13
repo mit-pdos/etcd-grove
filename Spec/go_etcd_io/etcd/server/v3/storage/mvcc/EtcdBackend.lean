@@ -97,6 +97,22 @@ theorem mvccImage_imageOk (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
   ipureintro
   exact h
 
+/-- `mvccImage` depends only on the `Key` bucket and the two compaction meta keys. -/
+theorem mvccImage_congr {D1 D2 : backend.Data} {L : Log} {c : Int} {u : Bool}
+    (hk : ∀ k, backend.dget D1 go_etcd_io.etcd.server.v3.storage.schema.keyName k =
+               backend.dget D2 go_etcd_io.etcd.server.v3.storage.schema.keyName k)
+    (hf : backend.dget D1 go_etcd_io.etcd.server.v3.storage.schema.metaName go!"finishedCompactRev" =
+          backend.dget D2 go_etcd_io.etcd.server.v3.storage.schema.metaName go!"finishedCompactRev")
+    (hs : backend.dget D1 go_etcd_io.etcd.server.v3.storage.schema.metaName go!"scheduledCompactRev" =
+          backend.dget D2 go_etcd_io.etcd.server.v3.storage.schema.metaName go!"scheduledCompactRev") :
+    mvccImage (GF := GF) D1 L c u ⊢ mvccImage D2 L c u := by
+  unfold mvccImage
+  iintro ⟨Hr, %h⟩
+  iframe Hr
+  ipureintro
+  obtain ⟨rc, ents, h1, h2, h3, hrest⟩ := h
+  exact ⟨rc, ents, fun k => (hk k).symm.trans (h1 k), hf.symm.trans h2, hs.symm.trans h3, hrest⟩
+
 end vocabG
 
 section vocab
