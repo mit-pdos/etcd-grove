@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 **`etcdhttp.NewPeerHandler(lg, s)` on a member machine, proved from its routes** (#85, h37, 2026-12-05;
-`notes/newpeerhandler-assembly.md` §5 item 4; **not linked**): `NewPeerHandler_dist.wp_proofG`, the statement of
+`notes/newpeerhandler-assembly.md` §5 item 4; linked by `NewPeerHandlerDistLinked.lean` since #90 R2, 2026-12-14): `NewPeerHandler_dist.wp_proofG`, the statement of
 the interim axiom `NewPeerHandler_dist.wp_proof` (`NewPeerHandler_dist.spec`), every callee a hypothesis. `NewPeerHandler`'s body (`peer.go:44-46`):
 the four handler constructors on the `*EtcdServer` (through the `ServerPeerV2` interface), then
 `newPeerHandler(lg, s, ...)` (`etcdhttp.newPeerHandler.spec`) at the raft network's protocol and the mux's common

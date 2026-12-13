@@ -11,9 +11,10 @@ cluster's start (`memberShareD`, `MemberDefs.lean`) and its whole start, as putg
 deployment's literal (`wp_deploymentLit`), then `MainDeployment.wp_proof` with every callee plugged in: the
 proved ones (`MainDeploymentLogger`, `ConfigOf`, `MainLogger` and its leaves, `deployment`'s `wp_WellFormed`,
 `EtcdServer.wp_Start`, `ReadyNotify`, `net.Listen.wp_proofProto` over Net's `Listen`, `holdForever` over
-`time.Sleep`, `zap.NewNop`; `NewServer_dist.wp_proof`, a theorem since #84 S4, over `wp_NewServerGAtA`) and the interim
+`time.Sleep`, `zap.NewNop`; `NewServer_dist.wp_proof`, a theorem since #84 S4, over `wp_NewServerGAtA`;
+`NewPeerHandler_dist.wp_proof`, a theorem since #90 R2, `NewPeerHandlerDistLinked`) and the interim
 trust-boundary axioms
-`NewPeerHandler_dist.wp_proof`, `PeerServe_dist.wp_proof`, `Serve_dist.wp_proof`, `bootstrap.wp_proof_dist`
+`PeerServe_dist.wp_proof`, `Serve_dist.wp_proof`, `bootstrap.wp_proof_dist`
 (and `os.Getenv.wp_proofEnv` until env80; `proto.wp_MarshalBootConfChange`, as putgetK's, is passed too, an
 axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Each interim axiom enters
 here only, as its spec is a hypothesis of the proof that uses it.
@@ -36,7 +37,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.pro
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.holdForever
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewPeerHandlerDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewPeerHandlerDistLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
