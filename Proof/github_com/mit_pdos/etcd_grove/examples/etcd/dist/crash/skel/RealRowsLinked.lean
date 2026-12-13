@@ -160,6 +160,26 @@ theorem codeW_tornNR (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
   iexists w0
   iframe Hbp Hlb
 
+/-- (I-S, I-W; WAL lead 85) **The member's flag's lower bound names a WAL with a record, at its owner**: the at-rest WAL
+`RestW` holds the flag's authority, which, set, says the WAL is saved (`walRestWM_nr`), so not blank
+(`notBlank_of_walSavedAbs`). `ImgR.Specs.nrBlank` at `NR := monoNatLbOwn (c.tornF id) 1` (the member switch). -/
+theorem member_nrBlankLb (a : Inputs) (L : GooseLocalGS etcdDistGF) (w : WalAbs) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    (member c d bl i a).RestW L w ∗ monoNatLbOwn (c.tornF (memberIdD d i)) 1 ⊢
+      (member c d bl i a).RestW L w ∗
+        ⌜¬ Perennial.EtcdGrove.Skel.Model.allBlank (member c d bl i a).K.P
+          (Perennial.EtcdGrove.Skel.Model.hist ((member c d bl i a).K.αw w))⌝ := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+  simp only [member]
+  iintro ⟨⟨Hw, %hb⟩, #Hlb⟩
+  icases WalKeepR.walRestWM_nr (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (qfM c d bl i L)
+    (c.tornF (memberIdD d i)) w $$ [Hw] with ⟨Hw, %hs⟩
+  · iframe Hw Hlb
+  isplitl
+  · iframe Hw; ipureintro; exact hb
+  ipureintro
+  exact WalKeepR.notBlank_of_walSavedAbs hs
+
 /-- The early crashes' images have no `Save`. -/
 theorem unsaved_of {w : WalAbs} (h : w = .none ∨ ∃ md, w = .made md [] 0) : ¬ WalKeepR.walSavedAbs w := by
   rcases h with rfl | ⟨md, rfl⟩ <;> intro h <;> exact h
