@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### The clock's initial real time (2026-12-14, #90 D1 (a) P1)
+
+- **Gap.** Perennial's clock gives a program no resource of the run's initial real time: `clock_interp.globalStart`
+  is `True` (`Perennial/GooseLang/Ext/Clock/Specs.lean`), and the authority `realTimeAuth hG g.now` that
+  `clock_global_init` allocates goes into the state interpretation (`goose_init` hands the program only
+  `extsGlobalStart`). So `realTimeLb g.now` cannot be minted at the start (only `realTimeLb 0`, which needs no
+  authority, as `ClockMirror.lean`'s `clockMirror_alloc` does).
+- **Needed by.** The lease-timing D1 (a) proof (packet `/shared/tmp/lease-d1a-packet.md` §4): `τ_a ≥ start` at a
+  lease's anchor, with `start = (extGlobal clockExt g.globalWorld).now` the run bound's start.
+- **Workaround here.** None yet: `etcdstart/LeaseRunBound.lean`'s `readAU_startLb` takes `realTimeLb start` as a
+  premise; nothing mints it.
+- **Proposed change.** `clock_interp.globalStart hG g := realTimeLbG hG g.now`, `clock_global_init` returning
+  `realTimeAuth hG g.now ∗ realTimeLbG hG g.now` (the lower bound of the authority it allocates). General: any proof
+  of a bound relative to the run's start needs it. Status: proposed, not started.
+
 ### Errorf of lent bytes (2026-12-12, #90 R2 session 3)
 
 - **Gap.** No `fmt.Errorf` spec admits a `[]byte` argument: `fmt.Errorf.spec`/`fmt.ErrorfPlain.spec` take `fmt.argsOk`,
