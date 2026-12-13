@@ -434,7 +434,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     imod Hecs with #Hecs
     -- `s.snapshotIfNeededAndCompactRaftLog(ep)`
     have hS1 := hSINC k0 s E ρ.wait γ ci b γr ep st' ai' at' cs' a' t' x' mst γs nk γp
-      (w + (unapplied ai ms).length) TM ρ sa' q γn Rm Rt (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (if ms.isEmpty then rtm else rtMax rtm rt) γn.k0
+      (w + (unapplied ai ms).length) TM ρ sa' q γn Rm Rt (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) (if ms.isEmpty then rtm else rtMax rtm rt) γn.k0
     (try rw [hon] at hS1)
     -- the apply thread's tokens (`apply.applyTok`: its reader token of the store)
     ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]

@@ -221,7 +221,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (msi : w64) (cs0 : Loc) (fg : GoInterface) (quota : w64) (wad : time.Duration)
     (hbuq : apply.backendUnderQuota) (γnc : NotifyNames)
     -- (wal-link L3, 2026-11-19) the raft node's names and the apply thread's share of the WAL (`Release`'s)
-    (γw : RNNames GF) (q : Qp) (Own : w64 → IProp GF) (Cb : Nat → IProp GF) (hCb : Cb = S.Cb)
+    (γw : RNNames GF) (q : Qp) (Own : w64 → IProp GF) (Cb : Nat → IProp GF) (Hn : IProp GF) (hCb : Cb = S.Cb)
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, after its `Recover`
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (the lease-expiry plan's step 2) the range deleter's argument (the mvcc merge, 2026-11-06:
@@ -248,7 +248,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
          (rnSnapSent1 γw.wal.h γw.walK.γc sv.Metadata'.Index') iprop(True) ∗
-       rnWalTokA γw (srvRAddr s) q Own Cb ∗
+       rnWalTokA γw (srvRAddr s) q Own Cb Hn ∗
        notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
        srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
@@ -334,7 +334,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf Lk ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q Own Cb ∗
+        quota wad Lr recs U reqOf Lk ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q Own Cb Hn ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
   wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
@@ -462,7 +462,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- The first notify already certifies this snapshot. The rename can
   -- become durable before Release, so supply the receipt at install.
   iunfold rnWalTokA at HwT
-  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #HbcA⟩
+  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #HbcA, #Hhn⟩
   ihave #HCbS : iprop(□ S.Cb (uint.nat sv.Metadata'.Index')) $$ []
   · iintro !>; rw [← hCb]; iapply Hcb $$ HcLb
   have hjD : uint.nat sv.Metadata'.Index' = S.idx D := (hIM D _ hmeta).symm
@@ -1202,8 +1202,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     · exact h
     · exact absurd (hsop.1 γw.ss) h
   subst hrerr
-  ihave HwT : rnWalTokA γw (srvRAddr s) q Own Cb $$ [Hwo Hwap Hrdw]
-  · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hcb HbcA; ipureintro; exact Hsdo1
+  ihave HwT : rnWalTokA γw (srvRAddr s) q Own Cb Hn $$ [Hwo Hwap Hrdw]
+  · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hcb HbcA Hhn; ipureintro; exact Hsdo1
   (try wp_auto)
   -- `s.alarmStore.Recover(schema.NewAlarmBackend(lg, newbe))`: the alarm store on the new backend
   wp_apply hInfo $$ []

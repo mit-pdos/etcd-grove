@@ -54776,3 +54776,29 @@ Decision: as above (codex-1's ruling 7680496759; interface posted to lead 71, 76
 - Untrusted (defs tier, I-W/I-S); theorem A's closure moves (ClosureChk at the push). No axiom, trusted text or final
   statement moves.
 Decision: as above (codex-1's rulings 7680658731, 7681022972).
+
+### 2026-12-13 · I-W · The snapshot's removal supply reads the handed log's witness; the supply runs after `rnWalHanded` (WAL lead 80; lead 65's step 3; #92 7681511629)
+
+- **Defect** (lead 65/73/77 plans, lead 71/79's floor rows): the floor rows hold `□ (⌜0 < f⌝ → floorNz γf)`, so every
+  raise to a positive index needs `floorNz γf`. The lent start's snapshot supply (`srvRmSup`, raised at the ticket by
+  `bornTicket_rmOpt` → `bornRunCode_rmSup`) takes only the sync receipt `srvKVSyncedAt E ai`, which says nothing of the
+  WAL: in a first-start generation the raise has no witness.
+- **Change:**
+  1. `SrvLent` gains `Hn : IProp GF` (I-W: the floor raise's positive-WAL witness), `SrvLent.hnOpt` (`True` at `none`).
+  2. `srvRmSup E ai Rm Rt Own Cb Hn` (default `Hn := True`) takes `Hn` after the sync receipt: `□ (srvKVSyncedAt E ai
+     -∗ Hn -∗ Rt -∗ …)`. `SrvLent.rmOpt (some L)` states it at `L.Hn`; `srvSnapDir_sup` ignores it.
+  3. `rnWalTokA γ r q Own Cb Hn` (default `True`) gains `□ (∀ l, walCommitLb γ.wal l -∗ ⌜l ≠ []⌝ -∗ Hn)`, beside `Cb`'s
+     conversion and installed with it.
+  4. `EtcdServer__snapshot`'s proof calls the supply after `rnWalHanded`'s destructure (`lw ≠ []` from `ai > 0`), just
+     before `#Hsdi`, its first user; the `ErrSnapOutOfDate` return gives `Rt` back untouched. The specs of `snapshot` and
+     `snapshotIfNeededAndCompactRaftLog` take `srvRmSup … Hn` with `rnWalTokA … Hn`.
+  5. At the member: `Hn := floorNz γf` where the live shot `walPinK` is known (first start), `True` otherwise until lead
+     79's restart rows carry the boot arm.
+- Untrusted (defs/spec tier, I-W). No axiom, trusted text or final statement moves.
+Decision: recorded (lead rules: no approval for untrusted changes).
+- **Amendment** (codex-1 #92 7681539387): the supply call stays where it was (after the commit, before
+  `CreateSnapshot`); the proof copies `rnWalHanded`'s list out of the persistent `#Hwh` (`n ≤ l.length` with `0 < ai`
+  gives `l ≠ []`) and the conversion out of `rnWalTokA` (`rnWalTokA_hn`, the share kept). Item 4's move is dropped;
+  the `ErrSnapOutOfDate` branch is unchanged. At the member `Hn` stays `True` (`modeAt`'s field) until lead 79's raise
+  takes `floorNz γf`; then `RestartSeam` gains the producer (the fresh seam's live shot `walPinK`, the restart's boot
+  arm).
