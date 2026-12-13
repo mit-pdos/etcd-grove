@@ -120,6 +120,11 @@ structure SrvRaft [GooseExts] where
   `srvNet`'s renewal promise (`NetPayload.renewP`) is stated behind; every member's KV names are `kvCongr` to the
   pinned ones. Read only there, under the `∃` behind the pin (the `LessorTimeNames.nx` precedent). -/
   kvp : GName := 0
+  /-- (#90 R2 (iv-b), E #84 7680380773) whether the members' peer addresses route `/leases` to the lease
+  handler (dist's members serve `etcdhttp.NewPeerHandler`): `false` where the transport mux is served directly
+  at the peer address (`etcdstart`, `restart3`, `restartN`), whose own `404` answers a forwarded renewal; then
+  `srvNet`'s not-found evidence (`nfP`) is vacuous. -/
+  lr : Bool
 
 /-- The voters the cluster started with, as a set (raft's `reCfg` until 2026-10-27). -/
 def SrvRaft.cfg [GooseExts] (γ : SrvRaft) : GSet w64 := GMap.listToSet γ.vs
@@ -2688,10 +2693,12 @@ theorem srvLogInv_alloc (cl : Cluster) (vs : List w64)
     -- (2026-10-30, the repair, T1c) its conf entries changes the server takes (`srvLogCore`'s)
     (hcc : ∀ m ∈ Lf0, m.typ = W32 1 → ccBootOk (GMap.listToSet vs) m.data)
     -- (#90 R2, design (d)) the name of the cluster's KV-names pin, the caller's (allocated before the cluster)
-    (kvp : GName := 0) :
+    (kvp : GName := 0)
+    -- (#90 R2 (iv-b)) whether the peer addresses route `/leases` (`SrvRaft.lr`), the caller's
+    (lr : Bool := false) :
     ⊢ ownCommittedOps (GF := GF) cl (Lf0.map EntryModel.toLE) ={E}=∗
       ∃ γr : SrvRaft, ⌜γr.cl = cl ∧ γr.vs = vs ∧ γr.rule = rule ∧ γr.boot = boot ∧ γr.reg = reg ∧
-        γr.snapLoc = snapLoc ∧ γr.authOn = authOn ∧ γr.mt = mt ∧ γr.kvp = kvp⌝ ∗
+        γr.snapLoc = snapLoc ∧ γr.authOn = authOn ∧ γr.mt = mt ∧ γr.kvp = kvp ∧ γr.lr = lr⌝ ∗
         srvLogInv (⟨γr, [], W64 0⟩ : ServerRaftNames) ∗ srvRLog ⟨γr, [], W64 0⟩ Lf0 ∗
         srvRLogLb (⟨γr, [], W64 0⟩ : ServerRaftNames) [] ∗
         ghostMapAuth γr.fresh 1 (∅ : GMap (List w8) Unit) ∗
@@ -2703,7 +2710,7 @@ theorem srvLogInv_alloc (cl : Cluster) (vs : List w64)
   imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := List EntryModel) with ⟨%γfired, HF⟩
   imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := Unit) with ⟨%γrd, Hrd⟩
   imod mono_list_own_alloc (GF := GF) ([] : List (GName × Nat)) with ⟨%γpend, HR, -⟩
-  let γr : SrvRaft := ⟨cl, vs, rule, boot, reg, snapLoc, γlog, γfresh, γprops, γfired, γrd, γpend, authOn, mt, kvp⟩
+  let γr : SrvRaft := ⟨cl, vs, rule, boot, reg, snapLoc, γlog, γfresh, γprops, γfired, γrd, γpend, authOn, mt, kvp, lr⟩
   icases ((monoListAuthOwn_fractional (GF := GF) γlog Lf0).fractional
       (1 : Qp).half (1 : Qp).half).1 $$ [Hlog] with ⟨Hlog, HL⟩
   · rw [Qp.half_add_half]; iexact Hlog

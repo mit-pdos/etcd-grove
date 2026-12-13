@@ -64,7 +64,8 @@ forwarded lease renewal's answer carries the leader's promise (`renewP`, `leaseR
 the cluster's KV names, pinned at `γ.kvp` (`srvKvPin`): every member's names are `kvCongr` to them (`srvKvTie`), so
 the leader wraps its promise in and a follower unwraps it at its own (`validUntilUnderK_kvCongr`). (#90 R2 (A)+(B),
 E #84 7679383217) The same for a forwarded renewal's grant witness (`grantW`) and its `404`'s not-found evidence
-(`nfP`, `leaseRenewAsPrimary.spec`'s `ErrLeaseNotFound` arm). -/
+(`nfP`, `leaseRenewAsPrimary.spec`'s `ErrLeaseNotFound` arm). (#90 R2 (iv-b), E #84 7680380773) That evidence
+is vacuous (`γ.lr = false`) where the peer addresses do not route `/leases` to the lease handler. -/
 def srvNet (γ : SrvRaft) : NetPayload GF :=
   letI := srvStor (GF := GF) γ
   { P := fun st => iprop(∃ sid, sentMsg γ.cl srvClusterN sid st)
@@ -80,7 +81,7 @@ def srvNet (γ : SrvRaft) : NetPayload GF :=
     renewP_pers := fun id τ0 ttl => by infer_instance
     grantW := fun id => iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗ grantSeenK γk id)
     grantW_pers := fun id => by infer_instance
-    nfP := fun id => iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+    nfP := fun id => iprop(⌜γ.lr = false⌝ ∨ ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
       (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id))
     nfP_pers := fun id => by infer_instance }
 

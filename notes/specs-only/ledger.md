@@ -42216,3 +42216,22 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
 - **Trust base.** `raftProto` (the dist statements' rows through `NewPeerHandler_dist`'s claim, `peerAddrsOk`,
   `raftHttpNet`, `bootRTOk`) changes by exactly these clauses and `NetPayload`'s two fields.
 - **Decision.** Approved as part of R2 (A)+(B), E #84 7679383217; `au` in `srvKvTie`, not `kvCongr` (same decision).
+
+### 2026-12-13 #90 R2 (iv-b): `EtcdServer.LeaseRenew.spec` false as stated for direct-serving followers; `SrvRaft.lr`
+
+- **Spec.** `EtcdServer.LeaseRenew.spec` (`Spec/.../etcdserver/EtcdServer__LeaseRenew.lean`), its error arm's disjunct
+  `⌜oPg.isSome⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ⌜ρ.kv.au = true⌝ ∨ revokedK ρ.kv id` at a forwarded `ErrLeaseNotFound`; and
+  `srvNet`'s `nfP` (trusted, `SrvNet.lean`).
+- **Defect (our spec's).** The spec is **false as stated** for a follower of an auth-off, revocable-mode cluster whose
+  peer addresses serve the rafthttp transport mux directly (`etcdstart`'s `NewMember`/`StartMemberAuth`, `restart3`,
+  `restartN`: `http.Serve(l, s.RaftHandler())`): its forwarded `POST /leases` gets the transport mux's own `404`,
+  `leasehttp.RenewHTTP` returns `ErrLeaseNotFound` for any `404`, and the post then asks `revokedK` of a live lease
+  it saw granted. The forwarded-404 `sorry` of `EtcdServer.LeaseRenew.wp_proof` proved that false Prop. Not a bug of
+  etcd: real etcd serves `etcdhttp.NewPeerHandler`, which routes `/leases` (dist does).
+- **Evidence.** `/shared/tmp/lease-r2-direct-serve.md` §2 (session r2f's blocker 2, `scratch/ltr2-handoff.md`).
+- **Change.** (iv-b) `SrvRaft` gains `lr : Bool` ("the peer addresses route `/leases` to the lease handler");
+  `srvNet.nfP id := ⌜γ.lr = false⌝ ∨ ‹the approved body›` (trusted, E #84 7680380773); `raftProto` unchanged. The
+  direct-serving allocations set `lr := false` (their transport mux's `404` meets the clause by the left disjunct,
+  `srvNet_nfP_vac`), dist's sets `lr := true`; `LeaseRenew.spec` gains `oPg.isSome → ρ.raft.raft.lr = true`, so the
+  follower side (`srvNet_nfP_elim`, which now takes `γ.lr = true`) excludes the vacuous disjunct.
+- **Decision.** Approved: E #84 7680380773 (the two trusted edits exactly).

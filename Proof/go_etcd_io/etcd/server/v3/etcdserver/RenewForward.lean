@@ -146,29 +146,38 @@ theorem srvNet_grantW_elim (γ : SrvRaft) (γk : KVNames) (id : w64) :
 /-- (#90 R2 (B), the leader side) **A member's not-found evidence is the network's.** -/
 theorem srvNet_nfP_intro (γ : SrvRaft) (γk : KVNames) (id : w64) :
     srvKvTie (GF := GF) γ γk ⊢ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id) -∗ (srvNet γ).nfP id := by
-  show srvKvTie γ γk ⊢ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id) -∗ iprop(∃ γk : KVNames,
-      dghostVar γ.kvp DfracDiscarded γk ∗ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id))
+  show srvKvTie γ γk ⊢ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id) -∗ iprop(⌜γ.lr = false⌝ ∨
+      ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id))
   iintro #Ht Hp
   iunfold srvKvTie at Ht
   icases Ht with ⟨%γk', #Hpin, %hc⟩
+  iright
   iexists γk'
   isplitr
   · iunfold srvKvPin at Hpin; iexact Hpin
   · iapply nfK_congr hc.1 hc.2 id; iexact Hp
 
 /-- (#90 R2 (B), the follower side) **The network's not-found evidence at a member's own KV names.** -/
-theorem srvNet_nfP_elim (γ : SrvRaft) (γk : KVNames) (id : w64) :
+theorem srvNet_nfP_elim (γ : SrvRaft) (γk : KVNames) (id : w64) (hlr : γ.lr = true) :
     srvKvTie (GF := GF) γ γk ⊢ (srvNet γ).nfP id -∗ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id) := by
-  show srvKvTie γ γk ⊢ iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+  show srvKvTie γ γk ⊢ iprop(⌜γ.lr = false⌝ ∨ ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
       (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id)) -∗ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id)
   iintro #Ht Hp
   iunfold srvKvTie at Ht
   icases Ht with ⟨%γk', #Hpin, %hc⟩
-  icases Hp with ⟨%γk'', #Hpin', Hpr⟩
+  icases Hp with (%hf | ⟨%γk'', #Hpin', Hpr⟩)
+  · rw [hlr] at hf; exact absurd hf (by decide)
   iunfold srvKvPin at Hpin
   ihave %Heq := dghostVar_agree _ _ _ _ _ $$ Hpin Hpin'
   subst Heq
   iapply nfK_congr hc.1.symm hc.2.symm id; iexact Hpr
+
+/-- (#90 R2 (iv-b)) **Where the peer addresses do not route `/leases`, the not-found evidence is free**: the
+transport mux served directly at a peer address answers a forwarded renewal with its own `404`. -/
+theorem srvNet_nfP_vac (γ : SrvRaft) (hlr : γ.lr = false) (id : w64) : ⊢ (srvNet (GF := GF) γ).nfP id := by
+  show ⊢ iprop(⌜γ.lr = false⌝ ∨ ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+      (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id))
+  ileft; ipureintro; exact hlr
 
 end defs
 
