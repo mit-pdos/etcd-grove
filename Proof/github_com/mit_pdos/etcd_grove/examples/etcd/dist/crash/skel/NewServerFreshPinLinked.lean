@@ -102,7 +102,7 @@ theorem dataHandoverPin
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
       codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk) :
     ImgR.dataHandoverPin.spec (member c d bl i a) := by
-  refine ⟨fun _ γd γf => bornPinD (GF := etcdDistGF) γd γf, fun _ _ _ => inferInstance, ?_, ?_⟩
+  refine ⟨fun _ γd γf => bornPinD (GF := etcdDistGF) γd γf, fun _ _ _ => inferInstance, fun _ _ _ => .rfl, ?_, ?_⟩
   · intro L γd
     simp only [member, ImgR.ofParts, parts, FDB]
     iintro H

@@ -16,6 +16,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUCreateLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestTransfer
 
 @[expose] public section
@@ -74,13 +75,16 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
     ∃ (Hs : WalHist) (S : RaftState) (γb : GName) (xc : CrashNames),
       WalKeepR.histSR γw Hs S ∗ ⌜Perennial.EtcdGrove.Robust.walNz Hs ≠ []⌝ ∗
       wal.crashImageR c.γ.cl S ((walRead Hs).getD walFresh) ∗ WalKeepR.storeBindR γw γb xc ∗
+      -- (I-W; ledger "The restart mode's commit receipt is the generation's WAL bound") the open's shot pin, so the
+      -- node's WAL commit converts to the generation's bound `walLbF γf`
+      walPinF γf (γw, γb) ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       ∃ g : GName, WalKeepR.sdAtR γw g γf)
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
   realExtra c d bl i (codeW c d bl i)
-    (fun L γd γf => CodeDB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf))
+    (fun L γd γf => CodeDBc (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf))
     a.codeWF a.codeDF (builtRE a.seams) a.lb (fun _ => walBootPin)
 
 /-- I-B, I-F, I-S. The member's parts on the born data store (`DataBorn`: `RestDBw`, `FDB`, `PreDB`), with the WAL
@@ -416,10 +420,10 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C A
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
-      etcd_theFs hdf hImg hA hdbw
+      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       hp (fun _ h1 h2 => ⟨h1, h2⟩) $$ Hrd [Hcl] Hda'
-      with ⟨%γf, %g, -, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩
+      with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩
   · iExactEq Hcl; simp only [memberDataNU]
   ihave #Hclosed : bootClosed (hG := ⟨G, Robust.atCtxD L⟩) g.γb $$ []
   · iapply Hclb; ipureintro; exact hnr
@@ -472,7 +476,16 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   · unfold DS; iunfold dataKeepB; iframe HDS Hclosed
   isplitl [Htok]; · iexact Htok
   rw [hlbEq]
-  iexact Hcode
+  -- (ledger "The restart's code handle carries `bootClosed`") the stage closed, at the handle's names
+  iunfold CodeDB at Hcode
+  icases Hcode with ⟨%g', #Hs', Hv, Hpv⟩
+  ihave #Hs1 := Hs'
+  iunfold dataStoreB at Hs1
+  icases Hs1 with ⟨-, ⟨%hg', -⟩, -⟩
+  have e := gnAtB_agree hgn hg'
+  subst e
+  iunfold CodeDBc
+  iexists g; iframe Hs' Hclosed Hv Hpv
 
 /-- I-F, I-W. W49 at the member's actual directory. L02's two file laws remain
 conditional. This proof cannot supply the disputed recursive deletion law. -/
@@ -490,11 +503,11 @@ theorem create
   exact WalU.walU_create_specL hWE hRA (memberWalLoc (memberNameD d i)) L hL cfg hc.2
 
 /-- I-R, I-W, I-B, I-S, I-CU, I-F. W09/W10: the start law (6) at this member. Its `BuiltR` is `builtRE a.seams`
-(the facade's one row at every disk state, member-start lead 8), so `start_of_E` gives it from the crash-mode
-`Start` at every mode whose facts hold. -/
+(the facade's one row at every disk state, member-start lead 8), so `start_of_E` uses the startup proof
+carried by that member. -/
 theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i := by
-  intro L γm ds lg _ _ wpL hrb
-  exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ wpL hrb
+  intro L γm ds lg _ _ _ hrb
+  exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ hrb
 
 /-- I-F, I-B, I-S. D28: `ImgR.Specs.restTransferD` at this member on `RestDBw`. -/
 theorem restTransferD (hname : (memberNameD d i).length ≤ 200) :
@@ -607,7 +620,8 @@ theorem hyps (Hd : d.WellFormed)
   fr := fresh c d bl i a Hd Hcls.1 hb h
   newServer := newServer_law_image (member c d bl i a) a.seams c d bl i Hd Hcls hb he hs
     mvcc.api.mvccApi_names_nonempty_law_holds hcore hns himg
-    (builtR_law_of_E _ a.seams (by intros; rfl))
+    (builtR_law_of_E _ a.seams (by intros; rfl)
+      (fun L => EtcdServer.wp_StartL (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)) hf
   start := hst

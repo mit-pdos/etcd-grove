@@ -43,17 +43,17 @@ theorem recv_body_running (c : DataNU) (eqD : backend.Data → backend.Data → 
       cases os with
       | none =>
         isimp only [orow] at Hraw
-        icases Hraw with ⟨-, Ha⟩
+        icases Hraw with ⟨-, Ha, -⟩
         iexists ∅; iexact Ha
       | some s =>
         isimp only [orow] at Hraw
         icases Hraw with ⟨%u, %m, -, -, -, -, -, -, Hraw⟩
         iexists E
-        iapply recv_raw_auth _ _ _ _ _ _ _ $$ Hraw
+        iapply snapCrash.rawRow_auth $$ Hraw
     case ropen =>
       isimp only [dataBodyB] at Hb
-      icases Hb with ⟨-, %R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %γo, %γc,
-          -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hraw, -⟩
+      icases Hb with ⟨-, %R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %γo, %γc, %nl,
+          -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hraw, -⟩
       iexists E
       iapply recv_raw_auth _ _ _ _ _ _ _ $$ Hraw
     case ren =>
@@ -78,14 +78,14 @@ theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   all_goals try contradiction
   subst_vars
   simp only [dataBodyB, lendBB]
-  iintro ⟨%hf, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %hr,
-    HpR, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hpk, Hps, Htok, Htk, Hc1, Hc2, Hc3,
+  iintro ⟨%hf, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hr,
+    HpR, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hnl, Hpk, Hps, Htok, Htk, Hc1, Hc2, Hc3,
     ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
   isplitr []
   · iframe Hsn Hfl
     isplitr; · ipureintro; exact hf
-    iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc
-    iframe HpR H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hfr Hroot
+    iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+    iframe HpR H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hfr Hroot
     isplitr; · ipureintro; exact hr
     iexists V, js', i, h
     iframe Hp Hn Hcr Hf Hpin

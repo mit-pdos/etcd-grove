@@ -66,17 +66,18 @@ theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   iexists R, jd, h, none, none, ∅, ∅
   isplitr
   · ipureintro
-    refine ⟨hR, fun _ => rfl, ?_, ?_, fun _ h => by cases h⟩
+    refine ⟨hR, fun _ => rfl, ?_, ?_, probeAgree_none _ _ _ _⟩
     · intro hne; rcases hne with hne | hne <;> simp [DA.fresh] at hne
     · intro j D' hj; simp [DA.fresh] at hj
+  icases touchLeft_kindK L h $$ Htl with ⟨%ht, Htl⟩
   isplitl [Hn Htl]
   · iunfold lvlRow
     isplitr
     · ipureintro
-      refine ⟨probeSettled_of_settled hset ht, fun K b hb => ?_, fun _ => hm⟩
+      refine ⟨⟨probeSettled_of_settled hset ht, fun K b hb => ?_⟩, fun _ => hm⟩
       rw [hset K b] at hb
       exact hin b hb
-    simp only [Option.toList_none, List.map_nil, orow_none]
+    simp only [lvlOff, lvlLink, Option.toList_none, List.map_nil, orow_none]
     iframe Hn Htl
   isplitr; · simp only [orow_none]; iempintro
   isplitl [Ha]
@@ -133,7 +134,7 @@ theorem dataAllocB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   icases (ghostVar_split_half (GF := GF) γd 1 dd).1 $$ Hda with ⟨Hd1, Hd2⟩
   imod dataOpenB_boot c img eqD L E γd dd Cl [] (walLbF (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
-      hfs hdf hImg (fun _ hj => by cases hj) (fun _ => hno)
+      hfs hdf hImg (fun _ hj => by cases hj) (fun _ _ hj => by cases hj) (fun _ => hno)
       (fun γf j hj => by
         iintro #HB
         iunfold walLbF

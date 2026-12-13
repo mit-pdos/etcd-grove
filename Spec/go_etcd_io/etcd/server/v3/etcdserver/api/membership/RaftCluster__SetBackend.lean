@@ -8,6 +8,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBktsFresh
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 
 @[expose] public section
 
@@ -79,10 +80,12 @@ abbrev membership.RaftCluster.SetBackend.spec : Prop :=
 buckets created empty (`schema.withMemBkts`; `MustCreateBackendBuckets.specFresh`); the cluster's `be`
 field holding any value before (a new cluster's is nil, no `clusterBeOn`); the field only
 (`clusterBeField`: AR-8, 2026-12-02, `clusterBeOn` also holds the apply thread's share of the version
-slot, which `Finalize` adds once the cluster's lock exists). -/
+slot, which `Finalize` adds once the cluster's lock exists). (T3-open lead 4, task 4, 2026-12-13: at the batch
+lock's client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S r (withMemBkts r)`, which
+`MustCreateBackendBuckets.specFresh` spends; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev membership.RaftCluster.SetBackend.specFresh : Prop :=
   ∀ (c : Loc) (oldv : GoInterface) (mbl lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
-    (S : GoString → Prop) (r : GMap GoString backend.BktData),
+    (S : GoString → Prop) (r : GMap GoString backend.BktData) (Pr : GMap GoString backend.BktData → IProp GF),
   (∀ n, membership.clusterBkts n → S n) →
   d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → d.P.has mvcc.clusterBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
@@ -93,8 +96,8 @@ abbrev membership.RaftCluster.SetBackend.specFresh : Prop :=
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"lg" mbl ↦□ lg ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
-      backend.rbPart d.γB S r }}
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
+      backend.rbPart d.γB S r ∗ backend.rbUpdS Pr S r (schema.withMemBkts r) }}
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"SetBackend"))
       (Val #(clusterBkIface mbl)))

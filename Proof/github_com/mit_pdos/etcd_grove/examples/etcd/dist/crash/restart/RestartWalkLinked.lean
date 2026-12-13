@@ -66,7 +66,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     (hloan : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (s : Loc) (j : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       let M := (seams G π bl c d i L γw γd γf).modeAt s j
-      SrvLent.rmOpt (GF := etcdDistGF) (some M) ∧ M.memOk) :
+      M.memOkS) :
     imgRestart.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i := by
   intro L x cfg U E hL ht
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -102,7 +102,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   · iExactEq HW; rfl
   ihave ⟨HW, Hfacts⟩ := seams_facts c d bl i π (pinInputs a) L γw γd γf r x cfg hc.1 $$ [$HR $HW' $Hrcpt]
   ihave ⟨HW, Hrows⟩ := seam_code_rows c d bl i L γw γf $$ HW
-  ihave ⟨HW, Hsd⟩ := seam_open_record c d bl i L γw γf $$ HW
+  ihave ⟨HW, Hsd, -⟩ := seam_open_record c d bl i L γw γf $$ HW
   iunfold memberRowsD at Hrows
   icases Hrows with ⟨-, %hrow, -⟩
   have hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd := by
@@ -128,8 +128,10 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro
-    exact ⟨hk.1, hk.2, fun s j => ⟨seams_tkMono c d bl i π L γw γd γf s j, hloan L γw γd γf s j⟩,
-      seams_bind c d bl i π L γw γd γf _, seams_mem c d bl i π L γw γd γf r hrow.1⟩
+    exact ⟨hk.1, hk.2, fun s j => ⟨seams_tkMono c d bl i π L γw γd γf s j,
+        seams_rmOpt c d bl i π L γw γd γf s j, hloan L γw γd γf s j⟩,
+      seams_bind c d bl i π L γw γd γf _ hc.1, seams_cb c d bl i π L γw γd γf,
+      seams_mem c d bl i π L γw γd γf r hrow.1⟩
   iframe Hrf Hreg Hfacts
   isplitl [Hboot]
   · rw [seams_walk c d bl i π (pinInputs a) rfl L γw γd γf r cfg hc.1]
