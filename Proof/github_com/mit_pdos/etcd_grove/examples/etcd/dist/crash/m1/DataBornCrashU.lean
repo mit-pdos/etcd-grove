@@ -258,9 +258,15 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   | ropen =>
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn)
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
       $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
-      with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
+      with (⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩ | ⟨-, HR⟩)
+    rotate_left
+    · imodintro
+      iexists { d with db := none, pend := none, ren := none, prov := none }
+      iframe HR
+      ipureintro
+      exact ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩
     icases Hpre with (%hpre | #Hl2)
     rotate_left
     · iexfalso; iapply preFinB_lb g.γpf g.γb _ n $$ Hpf0 Hpf Hbit Hl2
