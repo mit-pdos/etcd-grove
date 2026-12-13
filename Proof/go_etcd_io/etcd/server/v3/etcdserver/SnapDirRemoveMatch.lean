@@ -79,21 +79,22 @@ theorem fileutil.RemoveMatchFile.wp_snapPin
     (wp_ZString : zap.String.spec (GF := GF) (hG := hG))
     (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_LError : zap.Logger.Error.spec (GF := GF) (hG := hG))
-    (lg : Loc) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (lg : Loc) (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
     (mf : GoFunc) (J : Ino) (h : NamesH)
     (hlen : sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
-        snapPin sd γd img Rm J h ∗ touchOwn h ∗
+        P J h ∗ touchOwn h ∗
         □ (∀ s : GoString, {{ True }} (App (Val #mf) (Val #s))
             {{ (b : Bool), RET #b; ⌜b = true → s ∉ snap.snapDirNames ∧ s ≠ go!".touch"⌝ }}) }}
       (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile)) (Val #lg))
         (Val #sd)) (Val #mf))
-    {{ (err : GoInterface), RET #err; ∃ hc, snapPin sd γd img Rm J hc ∗ touchOwn hc }} := by
+    {{ (err : GoInterface), RET #err; ∃ hc, P J hc ∗ touchOwn hc }} := by
   wp_start as ⟨#Hlg, Hpin, Hto, #Hmf⟩
   wp_auto_lc 2
-  imod snapPin_shares sd γd img Rm J h ⊤ CoPset.subseteq_top osShN_snapDirN' $$ Hlc1 Hpin
-    with ⟨Hpin, #Hlb, %R, %q, %qc, %n, #Hinv, #Hsi, Hp, Hperm, -, -⟩
-  imod snapPin_cur sd γd img Rm J h ⊤ CoPset.subseteq_top osShN_snapDirN' $$ Hlc2 Hpin with ⟨Hpin, %hcur⟩
+  iapply (wp_pin_shares _ _ rfl sd N P hP J h) $$ Hlc1 Hpin
+  iintro Hpin #Hlb ⟨%R, %q, %qc, %n, #Hinv, #Hsi, Hp, Hperm, -, -⟩
+  iapply (wp_pin_cur _ _ rfl sd N P hP J h) $$ Hlc2 Hpin
+  iintro Hpin %hcur
   icases osPathS_cleanAbs_keep R sd (DFrac.own q) J $$ Hp with ⟨Hp, %hclean⟩
   ihave %hlgnn := zapLoggerOk_ne_null lg $$ Hlg
   simp only [hlgnn, decide_false]
@@ -120,7 +121,7 @@ theorem fileutil.RemoveMatchFile.wp_snapPin
     iframe
   rw [decide_eq_true he]
   wp_auto
-  wp_apply fileutil.ReadDir.wp_snapPin wp_Strings wp_Ext sd γd img Rm J h R (DFrac.own q) qc hcur.2
+  wp_apply fileutil.ReadDir.wp_snapPin wp_Strings wp_Ext sd N P hP J h R (DFrac.own q) qc hcur.2
       $$ [Hp Hperm Hpin] as %r %rerr ⟨Hp, Hperm, Hpin, Hres⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   icases Hres with (⟨%rs, %hrd, Hr⟩ | %hrerr)
@@ -140,7 +141,7 @@ theorem fileutil.RemoveMatchFile.wp_snapPin
       "i" ∷ i_ptr ↦ j ∗ "fileName" ∷ fileName_ptr ↦ fv ∗ "err" ∷ err_ptr ↦ e ∗
       "rff" ∷ removeFailedFiles_ptr ↦ fsl ∗ "Hf" ∷ fsl ↦* ffs ∗
       "Hfc" ∷ ownSliceCap GoString fsl (DFrac.own 1) ∗
-      "Hr" ∷ r ↦* rs ∗ "Hpin" ∷ snapPin sd γd img Rm J hc ∗ "#Hlbc" ∷ osLogLb hc.next ∗
+      "Hr" ∷ r ↦* rs ∗ "Hpin" ∷ P J hc ∗ "#Hlbc" ∷ osLogLb hc.next ∗
       "Hto" ∷ touchOwn hc ∗ "Hp" ∷ osPathS R sd (DFrac.own q) J ∗ "Hperm" ∷ osCallPerm (callKey R sd) qc ∗
       "%Hnd" ∷ ⌜∀ b, Nsd.Mem b → b ≠ go!".touch" → ∀ J', hc.cur !! b ≠ some (.dir J')⌝ ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.nat j ≤ rs.length⌝) $$ [i fileName err removeFailedFiles Hr Hpin Hto Hp Hperm]
@@ -184,7 +185,7 @@ theorem fileutil.RemoveMatchFile.wp_snapPin
       rw [join_child hclean hvok] at hpth
       subst hpth
       try wp_auto
-      wp_apply os.Remove.wp_snapPin sd v γd img Rm J hc R (DFrac.own q) qc hvok hvN (Hnd v hvN hvt)
+      wp_apply os.Remove.wp_snapPin sd v N P hP J hc R (DFrac.own q) qc hvok hvN (Hnd v hvN hvt)
         $$ [Hp Hperm Hpin] as %rmerr ⟨Hp, Hperm, %hc2, Hpin, #Hlb2, %hrm⟩
       · iframe; (repeat' isplitl []) <;> iassumption
       ihave Hto := touchOwn_rm hc hc2 v hrm hvt $$ Hto
@@ -269,6 +270,40 @@ theorem fileutil.RemoveMatchFile.wp_snapPin
 /-- **The second triple over the prefix's handle** (`bootstrapSnapDirClean.spec`): `RemoveMatchFile.wp_snapPin` with the
 handle (`snapDirPre`, `snapDirPre_pin`) opened to the pin and the leftover `.touch`'s ownership, and rebuilt at the
 history the removals leave. -/
+theorem bootstrapSnapDirClean.remove_holdsP
+    (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG))
+    (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
+    (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
+    (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
+    (wp_Errorf : fmt.ErrorfStrs.spec (GF := GF) (hG := hG))
+    (wp_ZString : zap.String.spec (GF := GF) (hG := hG))
+    (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
+    (wp_LError : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (lg : Loc) (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
+    (Hd : IProp GF) (hHd : Hd ⊣⊢ ∃ J h, P J h ∗ snapTouchOwn h) (mf : GoFunc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗
+        iprop(Hd ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) ∗
+        □ (∀ s : GoString, {{ True }} (App (Val #mf) (Val #s))
+            {{ (b : Bool), RET #b; ⌜b = true → s ∉ snap.snapDirNames ∧ s ≠ go!".touch"⌝ }}) }}
+      (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile)) (Val #lg))
+        (Val #sd)) (Val #mf))
+    {{ (err : GoInterface), RET #err;
+        iprop(Hd ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }} := by
+  wp_start_folded as ⟨#Hlg, ⟨Hpre, %hlen⟩, #Hmf⟩
+  icases hHd.1 $$ Hpre with ⟨%J, %h, Hpin, Hto⟩
+  ihave Hto := snapTouchOwn_to h $$ Hto
+  wp_apply (fileutil.RemoveMatchFile.wp_snapPin wp_Exist wp_Strings wp_Ext wp_Join wp_Errorf wp_ZString wp_ZError
+      wp_LError lg sd N P hP mf J h hlen) $$ [Hpin Hto] as %err ⟨%hc, Hpin, Hto⟩
+  · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
+  iapply HΦ
+  isplitl
+  · ihave Hto := snapTouchOwn_of hc $$ Hto
+    iapply hHd.2
+    iexists J, hc
+    iframe
+  ipureintro; exact hlen
+
+/-- **The second triple over the prefix's handle** (`remove_holdsP` at `snapPin`). -/
 theorem bootstrapSnapDirClean.remove_holds
     (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG))
     (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
@@ -287,20 +322,10 @@ theorem bootstrapSnapDirClean.remove_holds
       (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile)) (Val #lg))
         (Val #sd)) (Val #mf))
     {{ (err : GoInterface), RET #err;
-        iprop(snapDirPre sd γd img Rm ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }} := by
-  wp_start_folded as ⟨#Hlg, ⟨Hpre, %hlen⟩, #Hmf⟩
-  icases (snapDirPre_pin sd γd img Rm).1 $$ Hpre with ⟨%J, %h, Hpin, Hto⟩
-  ihave Hto := snapTouchOwn_to h $$ Hto
-  wp_apply (fileutil.RemoveMatchFile.wp_snapPin wp_Exist wp_Strings wp_Ext wp_Join wp_Errorf wp_ZString wp_ZError
-      wp_LError lg sd γd img Rm mf J h hlen) $$ [Hpin Hto] as %err ⟨%hc, Hpin, Hto⟩
-  · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
-  iapply HΦ
-  isplitl
-  · ihave Hto := snapTouchOwn_of hc $$ Hto
-    iapply (snapDirPre_pin sd γd img Rm).2
-    iexists J, hc
-    iframe
-  ipureintro; exact hlen
+        iprop(snapDirPre sd γd img Rm ∗ ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝) }} :=
+  bootstrapSnapDirClean.remove_holdsP wp_Exist wp_Strings wp_Ext wp_Join wp_Errorf wp_ZString wp_ZError wp_LError lg sd
+    snapDirN (snapPin sd γd img Rm) (snapPin_openLaw sd γd img Rm) (snapDirPre sd γd img Rm)
+    (snapDirPre_pin sd γd img Rm) mf
 
 end proof
 
