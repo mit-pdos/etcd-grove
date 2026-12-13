@@ -53261,3 +53261,8 @@ Decision: as above (WAL lead 61).
 - **Polarity:** untrusted (the member's facade field and an intermediate premise). No axiom, trusted model or final
   statement.
 Decision: as above (WAL lead 64; coordinator's step 2, "take it as a named ImgR field premise").
+- **Amendment (codex-1 #92 7679742562, same day, before the edit):** not `WB` but the member's concrete `PinT`
+  (`realExtra`): `PinT L γf := walPinPend γf ∗ floorMem (memberDataNU …).γr γf`; the abstract `ImgR`, `WB` unchanged, no
+  new field. The same `γf` travels from the data open (`X04.dataOpen`) and the fresh handover (`X04.dataHandoverPin`,
+  `dataBorn_handoverAt` now also returning the born store at `γf`) to both lenders (`X04.walOpen`, `X04.walHandover`).
+  The producers take `bornStoreFloor.law` (unchanged); WAL lead 63 keeps `floorReg_open`'s `floorMem` at the open.
