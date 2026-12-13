@@ -94,7 +94,9 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       (∃ g : GName, WalKeepR.sdAtR γw g γf) ∗
       -- (WAL lead 81) the store's names of the member's torn flag (the restart's `nr` premise of `walKeepR_open`)
-      ∃ γm : GName, WalKeepR.tornNmR γw (c.tornF (memberIdD d i)) γm)
+      (∃ γm : GName, WalKeepR.tornNmR γw (c.tornF (memberIdD d i)) γm) ∗
+      -- (WAL lead 85) the generation's boot pin at `γf` (`walOpen`'s `WB`), the non-return witness's (`codeW_tornNR`)
+      ∃ w0 : WalAbs, walBootPin γf w0)
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
@@ -131,6 +133,32 @@ theorem member_nrLb (a : Inputs) (L : GooseLocalGS etcdDistGF) (w : WalAbs) :
     (member c d bl i a).NR L w ⊢ monoNatLbOwn (c.tornF (memberIdD d i)) 1 := by
   show (iprop(False) : IProp etcdDistGF) ⊢ _
   iintro %h; exact h.elim
+
+/-- (I-S, I-W; WAL lead 85, ledger "The restart's torn result carries the flag's lower bound") **The restart's torn
+result is the member's non-return witness at the code's boot pin**: the code handle names the member's flag
+(`tornNmR` at `c.tornF id`) and keeps the generation's boot pin at `γf`; the scan's torn result (`tornLbR`, the
+member's `seamWI.tornR`) carries the flag's lower bound at the store's names, which agree. What `X04.restart_backend_Wstar`'s
+torn arm takes in place of a premise `tornRR ⊢ NRw`. -/
+theorem codeW_tornNR (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗
+      □ (WalKeepR.tornLbR γw -∗ ∃ w0 : WalAbs, □ walBootPin γf w0 ∗ monoNatLbOwn (c.tornF (memberIdD d i)) 1) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  unfold codeW
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec, #Hnm, #Hbp⟩
+  isplitl
+  · iframe Hw Ha
+    iexists Hs, S, γb, xc
+    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec Hnm Hbp
+  icases Hnm with ⟨%γm, #Hnm⟩
+  icases Hbp with ⟨%w0, #Hbp⟩
+  iintro !> Ht
+  iunfold WalKeepR.tornLbR at Ht
+  icases Ht with ⟨-, %γT, %γm', #Hnm', #Hlb⟩
+  ihave %h := WalKeepR.tornNmR_agree γw (c.tornF (memberIdD d i)) γT γm γm' $$ Hnm Hnm'
+  obtain ⟨rfl, -⟩ := h
+  iexists w0
+  iframe Hbp Hlb
 
 /-- The early crashes' images have no `Save`. -/
 theorem unsaved_of {w : WalAbs} (h : w = .none ∨ ∃ md, w = .made md [] 0) : ¬ WalKeepR.walSavedAbs w := by

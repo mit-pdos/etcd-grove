@@ -935,6 +935,16 @@ theorem tornRR_intro (γw : GName) (a : WalA GF) (i : Nat) :
   iframe Hr Hp
   iexact Ht
 
+/-- **The restart's torn result** (I-W, I-S; WAL lead 85, ledger "The restart's torn result carries the flag's lower
+bound"): the store's saved torn fact (`tornRR`) with the store's torn flag's lower bound at the store's names, which
+the scan's torn arm minted (`walKeepR_vse`). The member's `RestartWI.tornR`; with the code's names of the flag and its
+boot pin it is the non-return witness (`codeW_tornNR`). Persistent. -/
+def tornLbR (γw : GName) : IProp GF :=
+  iprop(tornRR γw ∗ ∃ γT γm : GName, tornNmR γw γT γm ∗ monoNatLbOwn γT 1)
+
+instance tornLbR_persistent (γw : GName) : Persistent (tornLbR (GF := GF) γw) := by
+  unfold tornLbR; infer_instance
+
 /-- **The store's torn record at the code's area** (I-W; ledger 2026-12-12, piece 4 amendment 6): the saved
 propositions agree under a later, and `walTornI` is timeless, so the torn fact holds at the area and incarnation the
 store recorded, under `◇` only (no later credit). -/

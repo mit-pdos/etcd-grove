@@ -114,6 +114,7 @@ theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.Se
     iunfold realSD
     imodintro
     iexact Hsd
+  icases tornScanR_lb γw l s _ _ $$ Ht with ⟨Ht, #Htl⟩
   iunfold tornScanR at Ht
   icases Ht with ⟨#Htr, Ht⟩
   ihave Htp := tornScanR_RP γw l s (memberClD c d bl).γ.cl (qfM c d bl i (atCtx L)) $$ [Ht]
@@ -161,7 +162,7 @@ theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.Se
   iright
   isplitr
   · imodintro
-    iexact Htr
+    iexact Htl
   iright
   imodintro
   iexact Hsv

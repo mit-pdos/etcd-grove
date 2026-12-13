@@ -223,6 +223,22 @@ def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl : Clust
       walNzH d.H <+: walNzH H0 ∧ ∀ o ∈ os, tornRowPin d.H H0 o⌝ ∗
     ∃ γT γm : GName, tornNmR γw γT γm ∗ monoNatLbOwn γT 1)
 
+/-- (I-W, I-S; WAL lead 85) The torn scan's witness gives the restart's torn result (`tornLbR`: the saved torn fact and
+the flag's lower bound it carries). -/
+theorem tornScanR_lb (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl : Cluster)
+    (QF : GName → w64 → IProp GF) : tornScanR γw l s cl QF ⊢ tornScanR γw l s cl QF ∗ tornLbR γw := by
+  iintro Ht
+  iunfold tornScanR at Ht
+  icases Ht with ⟨#Htr, %a, %i, %Hs, %d, %H0, %os, Ha, Hh, Hpr, Hp, %hf, #Hlb⟩
+  isplitl
+  · iunfold tornScanR
+    iframe Htr
+    iexists a, i, Hs, d, H0, os
+    iframe Ha Hh Hpr Hp Hlb
+    ipureintro; exact hf
+  iunfold tornLbR
+  iframe Htr Hlb
+
 /-- I-W and I-S. Expose both the exact record list and the selected
 certificate on the clean path. A torn result retains its suffix witness. The list is never empty (its zero pair,
 `walValidSnaps_zero_ne_nil`, clean or torn), so the newest pair is always `some`. -/
@@ -230,7 +246,7 @@ def scanResultR (γw : GName) (sd : w64 → IProp GF) (cl : Cluster) (QF : GName
     (err : GoInterface) : IProp GF :=
   iprop(⌜err ≠ GoInterface.nil⌝ ∨
     ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
-      ∃ l : List (w64 × w64), □ (snapsRR γw l ∨ tornRR γw) ∗
+      ∃ l : List (w64 × w64), □ (snapsRR γw l ∨ tornLbR γw) ∗
         ([∗list] p; it ∈ ps; l, recRR γw p it.1 it.2) ∗
         ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
           (SDK sd (uint.nat s.1) ∨ tornScanR γw l s cl QF))
@@ -386,7 +402,7 @@ theorem walKeepR_vse
   let l := walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut
   iexists l
   isplitr
-  · imodintro; iright; iexact HtR
+  · imodintro; iright; iunfold tornLbR; iframe HtR; iexact Hlbn
   isplitl [Hs]
   · iunfold walSnapsAt at Hs; iunfold recRR; iexact Hs
   cases hs : walNewestPair l with
