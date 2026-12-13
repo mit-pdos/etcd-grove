@@ -189,15 +189,13 @@ theorem NewPeerHandler_dist.wp_proofG
   · iunfold etcdhttp.verStoreOk
     iexists rv.kv
     iframe Hkva Hmvcc
-  -- (#90 R2 (iv-b), interim: THE dist 404 `sorry`) the network's not-found evidence taken as vacuous, for the three
-  -- `404`s at `POST /leases` the dist peer address can write: the transport mux's own (`RaftHandler.spec`'s premise),
-  -- the peer mux's own (`peerMuxAnsOk_raft`) and the lease handler's `ErrLeaseNotFound` (`raftProto_leaseProtoOk`).
-  -- False at dist once `γ.lr = true`: the next session replaces it by the transport mux's routed form
-  -- (`http.mux_handlerFor`), r2d's peer-mux (i)-(iv), and the lease handler's `srvNet_nfP_intro`.
-  have hnfD : raftNfVac (netRh γn) := sorry
+  -- (#90 R2) the transport mux's own `404` is never at `/leases` (`lr`: `http.mux_handlerFor` under the peer mux),
+  -- nor the peer mux's (`peerMuxAnsOk_raft`, the mux routes `/leases`)
+  have hRT := hRaft hgo s γn id τ pa hown true (by intro h; cases h)
+  simp only [cond_true] at hRT
   -- `NewPeerHandler`'s body
   wp_auto
-  wp_apply (hRaft hgo s γn id τ pa hown hnfD) $$ [] as %hr ⟨%Hrreg, #Hrh⟩
+  wp_apply hRT $$ [] as %hr ⟨%Hrreg, #Hrh⟩
   · iframe #
   (try wp_auto)
   -- (lease timing S5 stage B) the lease handler's views at the deployment's auth setting `ρ.kv.au`
@@ -234,8 +232,14 @@ theorem NewPeerHandler_dist.wp_proofG
   ihave #Hverr := etcdhttp.verRouteOk_of_specRaft hVerH γn pa iprop(peerReqRes γn τ ∗ threadTok)
     s rv.lg E.γ $$ [Hvs Hlga Hlgz Hvst HLver]
   · iframe #
-  ihave #Hraftr := http.handlerOk_lend (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
-    (srvServeRes γn τ) hr $$ HLraft Hrh
+  ihave #Hraftr0 := http.handlerFor_lend (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
+    (srvServeRes γn τ) [go!"/", go!"/leases"] go!"/" hr $$ HLraft Hrh
+  ihave #Hraftr : etcdhttp.raftRouteOk (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok) hr $$ []
+  · iunfold etcdhttp.raftRouteOk
+    iintro !> %pats
+    isplitr
+    · iapply (http.handlerFor_mono _ _ _ _ _ _ _ _ (http.muxRoute_root_of_raft pats)) $$ Hraftr0
+    · iapply (http.handlerFor_mono _ _ _ _ _ _ _ _ (http.muxRoute_root_of_raftSl pats)) $$ Hraftr0
   -- (#90 R2) the server's renewal promise is the network's (`γn.N = srvNet ρ.raft.raft`, the server's tie)
   ihave #Htie := isServerReqM_kvTie on s E ρ $$ Hrq
   ihave #Hconv : (□ ∀ (i : w64) (τ0 : Rat) (ttl : w64), renewPromiseK ρ.rd.kv i τ0 ttl -∗
@@ -243,6 +247,10 @@ theorem NewPeerHandler_dist.wp_proofG
   · iintro !> %i %τ0 %ttl #Hp
     rw [show (netRh γn).γn.N = srvNet ρ.raft.raft from hN]
     iapply srvNet_renewP_intro ρ.raft.raft ρ.kv i τ0 ttl $$ Htie Hp
+  -- (#90 lease-timing, r2 lease handler) OPEN: the lease handler's `404` at `POST /leases` needs the network's
+  -- not-found evidence (`nfP i`), from its `ErrLeaseNotFound` arm (`srvNet_nfP_intro`); `leaseProtoOk` admits a
+  -- `404` at any lease request today (`leasehttp/Defs.lean`, `leaseErrStatuses`). Was the `hnfD` `sorry`'s third site.
+  have hLpo : leasehttp.leaseProtoOk (raftProto (netRh γn)) (netRh γn).γn.N.renewP := sorry
   ihave #Hleaser := etcdhttp.routeOk_two (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(▷ (levelTok 0 ∗ srvReadReader s ρ.rd)) go!"/leases" go!"/leases/internal" hl $$ [HLlease Hlh]
   · iframe HLlease
@@ -250,7 +258,7 @@ theorem NewPeerHandler_dist.wp_proofG
     · ipureintro; exact Hlreg
     iintro !> %pats
     iapply Hlh $$ %(raftHttpNet (netRh γn)) %pa %pats %((netRh γn).γn.N.renewP)
-      %(leasehttp.raftProto_leaseProtoOk (netRh γn) hnfD) Hconv
+      %hLpo Hconv
   ihave #Hhkvr := etcdhttp.routeOk_one (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) hkvPath hh $$ [HLhkv Hhh]
   · iframe HLhkv
@@ -266,7 +274,7 @@ theorem NewPeerHandler_dist.wp_proofG
     iintro !> %pats
     iapply Hdh $$ %(raftHttpNet (netRh γn)) %pa %pats %(dgProtoOk_raft (netRh γn))
   wp_apply (hNPH hgo (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok) lg s v.cluster
-    hr hl hh hd (etcdhttp.peerMuxAnsOk_raft (netRh γn) hnfD) Hrreg) $$ [] as %h #Hh
+    hr hl hh hd (etcdhttp.peerMuxAnsOk_raft (netRh γn)) Hrreg Hlreg) $$ [] as %h #Hh
   · iframe #
   (try wp_auto)
   iapply HΦ

@@ -36,12 +36,14 @@ local instance handlerOk_persistent' (H : http.HttpNet GF) (a : GoString) (Rs : 
     Persistent (http.handlerOk H a Rs h) := by
   unfold http.handlerOk; infer_instance
 
-/-- **The peer mux being built** (local to this proof): its registrations so far, at patterns of `S`, each a
-handler of what the mux routes to its pattern, under any pattern list. -/
+/-- **The peer mux being built** (local to this proof): its registrations so far, at patterns of `S` (and at
+`/leases` once `S` has it: #90 R2), each a handler of what the mux routes to its pattern, under any pattern list
+with `/leases` (the `/` route answers `404` only to what `/leases` does not take). -/
 def etcdhttp.nphMuxInv (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (m : Loc) (S : List GoString) :
     IProp GF :=
   iprop(∃ regs : List (GoString × GoInterface), http.muxOwn m regs ∗ ⌜∀ p ∈ regs.map Prod.fst, p ∈ S⌝ ∗
-    □ ∀ reg : GoString × GoInterface, ⌜reg ∈ regs⌝ → ∀ pats : List GoString,
+    ⌜go!"/leases" ∈ S → go!"/leases" ∈ regs.map Prod.fst⌝ ∗
+    □ ∀ reg : GoString × GoInterface, ⌜reg ∈ regs⌝ → ∀ pats : List GoString, ⌜go!"/leases" ∈ pats⌝ →
       http.handlerFor H a Rs pats reg.1 reg.2)
 
 theorem etcdhttp.nphMuxInv_init (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (m : Loc) :
@@ -52,18 +54,28 @@ theorem etcdhttp.nphMuxInv_init (H : http.HttpNet GF) (a : GoString) (Rs : IProp
   iframe Hm
   isplitr
   · ipureintro; intro p hp; cases hp
+  isplitr
+  · ipureintro; intro h; cases h
   iintro !> %reg %hr
   cases hr
 
 theorem etcdhttp.nphMuxInv_mono (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (m : Loc)
-    (S S' : List GoString) (hS : ∀ p ∈ S, p ∈ S') :
+    (S S' : List GoString) (hS : ∀ p ∈ S, p ∈ S') (hL : go!"/leases" ∈ S' → go!"/leases" ∈ S) :
     etcdhttp.nphMuxInv H a Rs m S ⊢ etcdhttp.nphMuxInv H a Rs m S' := by
   unfold etcdhttp.nphMuxInv
-  iintro ⟨%regs, Hm, %hr, #Hr⟩
+  iintro ⟨%regs, Hm, %hr, %hl, #Hr⟩
   iexists regs
   iframe Hm Hr
-  ipureintro
-  exact fun p hp => hS p (hr p hp)
+  isplitr
+  · ipureintro; exact fun p hp => hS p (hr p hp)
+  · ipureintro; exact fun h => hl (hL h)
+
+/-- A pattern not registered, other than `/leases`, added to the bound. -/
+theorem etcdhttp.nphMuxInv_mono_cons (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (m : Loc)
+    (S : List GoString) (q : GoString) (hq : go!"/leases" ≠ q) :
+    etcdhttp.nphMuxInv H a Rs m S ⊢ etcdhttp.nphMuxInv H a Rs m (q :: S) :=
+  etcdhttp.nphMuxInv_mono H a Rs m S (q :: S) (fun p hp => List.mem_cons_of_mem _ hp)
+    (fun h => (List.mem_cons.1 h).resolve_left hq)
 
 /-- One `Handle(pat, h)` on the mux being built. -/
 theorem etcdhttp.nphMuxInv_handle (hHdl : http.Handle_spec (GF := GF)) (H : http.HttpNet GF) (a : GoString)
@@ -74,7 +86,7 @@ theorem etcdhttp.nphMuxInv_handle (hHdl : http.Handle_spec (GF := GF)) (H : http
     WP (App (App (Val (m @!! go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty @!!
           go!"Handle")) (Val #pat)) (Val #h)) {{ Φ }} := by
   unfold etcdhttp.nphMuxInv
-  iintro ⟨⟨%regs, Hm, %hr, #Hr⟩, #Hn, HΦ⟩
+  iintro ⟨⟨%regs, Hm, %hr, %hl, #Hr⟩, #Hn, HΦ⟩
   iapply (hHdl m regs pat h) $$ [Hm] [HΦ]
   · iframe Hm
     ipureintro
@@ -91,9 +103,16 @@ theorem etcdhttp.nphMuxInv_handle (hHdl : http.Handle_spec (GF := GF)) (H : http
     rcases hp with hp | hp
     · exact List.mem_cons_of_mem _ (hr p hp)
     · subst hp; exact List.mem_cons_self
-  iintro !> %reg %hreg' %pats
+  isplitr
+  · ipureintro
+    intro hL
+    simp only [List.map_append, List.map_cons, List.map_nil, List.mem_append, List.mem_singleton]
+    rcases List.mem_cons.1 hL with hL | hL
+    · exact Or.inr hL
+    · exact Or.inl (hl hL)
+  iintro !> %reg %hreg' %pats %hLp
   rcases List.mem_append.1 hreg' with hm | hm
-  · iapply Hr $$ %reg %hm
+  · iapply Hr $$ %reg %hm %pats %hLp
   · rw [List.mem_singleton] at hm
     subst hm
     iapply Hn
@@ -103,12 +122,13 @@ theorem etcdhttp.nphMuxInv_handleFunc (hHF : http.HandleFunc_spec (GF := GF))
     (hgo : net.http.godebugHttpmuxgo121 ≠ go!"1") (H : http.HttpNet GF) (a : GoString)
     (Rs : IProp GF) (m : Loc) (S : List GoString) (pat : GoString) (f : GoFunc)
     (hlit : http.litPathPat pat) (hf : f ≠ func.nil) (hnot : pat ∉ S) (Φ : val → IProp GF) :
-    etcdhttp.nphMuxInv H a Rs m S ∗ (□ ∀ pats : List GoString, http.handlerFnFor H a Rs pats pat f) ∗
+    etcdhttp.nphMuxInv H a Rs m S ∗
+      (□ ∀ pats : List GoString, ⌜go!"/leases" ∈ pats⌝ → http.handlerFnFor H a Rs pats pat f) ∗
       ▷ (etcdhttp.nphMuxInv H a Rs m (pat :: S) -∗ Φ #()) ⊢
     WP (App (App (Val (m @!! go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty @!!
           go!"HandleFunc")) (Val #pat)) (Val #f)) {{ Φ }} := by
   unfold etcdhttp.nphMuxInv
-  iintro ⟨⟨%regs, Hm, %hr, #Hr⟩, #Hn, HΦ⟩
+  iintro ⟨⟨%regs, Hm, %hr, %hl, #Hr⟩, #Hn, HΦ⟩
   iapply (hHF hgo m regs pat f) $$ [Hm] [HΦ]
   · iframe Hm
     ipureintro
@@ -125,42 +145,49 @@ theorem etcdhttp.nphMuxInv_handleFunc (hHF : http.HandleFunc_spec (GF := GF))
     rcases hp with hp | hp
     · exact List.mem_cons_of_mem _ (hr p hp)
     · subst hp; exact List.mem_cons_self
-  iintro !> %reg %hreg' %pats
+  isplitr
+  · ipureintro
+    intro hL
+    simp only [List.map_append, List.map_cons, List.map_nil, List.mem_append, List.mem_singleton]
+    rcases List.mem_cons.1 hL with hL | hL
+    · exact Or.inr hL
+    · exact Or.inl (hl hL)
+  iintro !> %reg %hreg' %pats %hLp
   rcases List.mem_append.1 hreg' with hm | hm
-  · iapply Hr $$ %reg %hm
+  · iapply Hr $$ %reg %hm %pats %hLp
   · rw [List.mem_singleton] at hm
     subst hm
     iapply http.handlerFor_HandlerFunc
-    iapply Hn
+    iapply Hn $$ %pats %hLp
 
 /-- The registrations, as `mux_handlerOk_spec` takes them. -/
 theorem etcdhttp.nph_regs_bigSep (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)
-    (regs : List (GoString × GoInterface)) (pats : List GoString) :
-    (□ ∀ reg : GoString × GoInterface, ⌜reg ∈ regs⌝ → ∀ pats : List GoString,
+    (regs : List (GoString × GoInterface)) (pats : List GoString) (hL : go!"/leases" ∈ pats) :
+    (□ ∀ reg : GoString × GoInterface, ⌜reg ∈ regs⌝ → ∀ pats : List GoString, ⌜go!"/leases" ∈ pats⌝ →
       http.handlerFor H a Rs pats reg.1 reg.2) ⊢
     [∗list] reg ∈ regs, http.handlerFor H a Rs pats reg.1 reg.2 := by
   refine BigSepL.bigSepL_intro (fun k x hk => ?_)
   iintro #Hr
-  iapply Hr $$ %x %(List.mem_of_getElem? hk)
+  iapply Hr $$ %x %(List.mem_of_getElem? hk) %pats %hL
 
 /-- **The built mux is a handler of `a`**: `mux_handlerOk_spec` over the registrations, with the mux's own
 answers admitted by `peerMuxAnsOk`. -/
 theorem etcdhttp.nphMuxInv_handlerOk (H : http.HttpNet GF) (hMux : http.mux_handlerOk_spec H)
     (hgo : net.http.godebugHttpmuxgo121 ≠ go!"1") (a : GoString) (Rs : IProp GF)
-    (hAns : etcdhttp.peerMuxAnsOk (H.proto a)) (m : Loc) (S : List GoString) :
+    (hAns : etcdhttp.peerMuxAnsOk (H.proto a)) (m : Loc) (S : List GoString) (hS : go!"/leases" ∈ S) :
     etcdhttp.nphMuxInv H a Rs m S ⊢
       http.handlerOk H a Rs (interface.mkOk (go.GoType.PointerType
         _root_.Perennial.net.http.ServeMux.ty) #m) := by
   unfold etcdhttp.nphMuxInv
-  iintro ⟨%regs, Hm, -, #Hr⟩
+  iintro ⟨%regs, Hm, -, %hl, #Hr⟩
   iapply (hMux hgo m regs a Rs) $$ Hm
-  · iapply (etcdhttp.nph_regs_bigSep H a Rs regs (regs.map Prod.fst))
+  · iapply (etcdhttp.nph_regs_bigSep H a Rs regs (regs.map Prod.fst) (hl hS))
     iexact Hr
-  · iintro !> %R %γk %w %_ -
+  · iintro !> %R %γk %w %Hnone -
     isplitr
     · iintro %hw
       subst hw
-      iapply (hAns.1 R γk)
+      iapply (hAns.1 R γk (fun hp => http.muxRoute_leases_ne_none (hl hS) hp Hnone))
     · iintro %hw
       iapply (hAns.2.1 R γk w hw)
   · ipureintro
@@ -184,6 +211,26 @@ theorem etcdhttp.nph_route_head (H : http.HttpNet GF) (a : GoString) (Rs : IProp
     ihave ⟨-, H2⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ Hx
     iexact H2
 
+/-- (#90 R2) The raft route's `/raft` registration. -/
+theorem etcdhttp.raftRouteOk_raft (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoInterface)
+    (pats : List GoString) :
+    etcdhttp.raftRouteOk H a Rs h ⊢ http.handlerFor H a Rs pats go!"/raft" h := by
+  unfold etcdhttp.raftRouteOk
+  iintro #Hr
+  ihave Hx := Hr $$ %pats
+  icases Hx with ⟨H1, -⟩
+  iexact H1
+
+/-- (#90 R2) The raft route's `/raft/` registration. -/
+theorem etcdhttp.raftRouteOk_raftSl (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoInterface)
+    (pats : List GoString) :
+    etcdhttp.raftRouteOk H a Rs h ⊢ http.handlerFor H a Rs pats (go!"/raft" ++ go!"/") h := by
+  unfold etcdhttp.raftRouteOk
+  iintro #Hr
+  ihave Hx := Hr $$ %pats
+  icases Hx with ⟨-, H2⟩
+  iexact H2
+
 /-- `http.NotFound` is not a nil function. -/
 theorem etcdhttp.nph_notFound_ne_nil : functions _root_.Perennial.net.http.NotFound [] ≠ func.nil := by
   intro h
@@ -194,14 +241,15 @@ theorem etcdhttp.nph_notFound_ne_nil : functions _root_.Perennial.net.http.NotFo
 /-- **The `/` route**: `http.NotFound` answers what is routed to `/` with Go's `404`, which `peerMuxAnsOk`
 admits, with no header. -/
 theorem etcdhttp.nph_notFound_fnFor (H : http.HttpNet GF) (hNF : http.NotFound.spec H) (a : GoString)
-    (Rs : IProp GF) (hAns : etcdhttp.peerMuxAnsOk (H.proto a)) (pats : List GoString) :
+    (Rs : IProp GF) (hAns : etcdhttp.peerMuxAnsOk (H.proto a)) (pats : List GoString)
+    (hL : go!"/leases" ∈ pats) :
     ⊢ http.handlerFnFor H a Rs pats go!"/" (functions _root_.Perennial.net.http.NotFound []) := by
   unfold http.handlerFnFor
   iintro !> %wi %r %R %γk %rd - %Hr #Hreq - - Hw Hhd %Hfl HRs
   iapply (hNF (GoInterface.ok wi) r a R γk) $$ [Hw Hhd] [HRs]
   · iframe Hw
     isplitr
-    · imodintro; iapply (hAns.1 R γk)
+    · imodintro; iapply (hAns.1 R γk (http.muxRoute_root_ne_leases hL Hr.2))
     · iunfold http.hdrsReady
       iexists []
       iframe Hhd
@@ -222,7 +270,7 @@ theorem etcdhttp.newPeerHandler.wp_proof
     (hNF : ∀ H : http.HttpNet GF, http.NotFound.spec H)
     (hCl : EtcdServer.Cluster.spec (GF := GF) (hG := hG)) :
     etcdhttp.newPeerHandler.spec (GF := GF) := by
-  intro hgo H a Rs lg sp cl raftH leaseH hashH dgH hAns hRaftReg
+  intro hgo H a Rs lg sp cl raftH leaseH hashH dgH hAns hRaftReg hLeaseReg
   wp_start as ⟨#Hlg, #Hcl, #Hmem, #Hpro, #Hver, #Hraft, #Hlease, #Hhash, #Hdg⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlg
   ihave #Hpkgs : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -273,8 +321,8 @@ theorem etcdhttp.newPeerHandler.wp_proof
   isplitl [Hinv]
   · iexact Hinv
   isplitr
-  · iintro !> %pats
-    iapply (etcdhttp.nph_notFound_fnFor H (hNF H) a Rs hAns pats)
+  · iintro !> %pats %hLp
+    iapply (etcdhttp.nph_notFound_fnFor H (hNF H) a Rs hAns pats hLp)
   inext
   iintro Hinv
   wp_auto
@@ -286,7 +334,7 @@ theorem etcdhttp.newPeerHandler.wp_proof
   · iexact Hinv
   isplitr
   · iintro !> %pats
-    iapply http.handlerFor_of_handlerOk
+    iapply etcdhttp.raftRouteOk_raft
     iexact Hraft
   inext
   iintro Hinv
@@ -299,7 +347,7 @@ theorem etcdhttp.newPeerHandler.wp_proof
   · iexact Hinv
   isplitr
   · iintro !> %pats
-    iapply http.handlerFor_of_handlerOk
+    iapply etcdhttp.raftRouteOk_raftSl
     iexact Hraft
   inext
   iintro Hinv
@@ -343,13 +391,8 @@ theorem etcdhttp.newPeerHandler.wp_proof
     $$ [Hinv leaseHandler mux]
   · cases leaseH with
     | nil =>
-      wp_auto
-      isplitl []
-      · ipureintro; rfl
-      iframe
-      iapply (etcdhttp.nphMuxInv_mono _ _ _ _ _ _
-        (fun p hp => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp)))
-      iexact Hinv
+      obtain ⟨_, hh, _⟩ := hLeaseReg
+      cases hh
     | ok li =>
       iunfold etcdhttp.routeOk at Hlease
       icases Hlease with (%hn | ⟨%hreg, #Hl⟩)
@@ -400,7 +443,7 @@ theorem etcdhttp.newPeerHandler.wp_proof
       isplitl []
       · ipureintro; rfl
       iframe
-      iapply (etcdhttp.nphMuxInv_mono _ _ _ _ _ _ (fun p hp => List.mem_cons_of_mem _ hp))
+      iapply (etcdhttp.nphMuxInv_mono_cons _ _ _ _ _ go!"/downgrade/enabled" (by decide))
       iexact Hinv
     | ok li =>
       iunfold etcdhttp.routeOk at Hdg
@@ -441,7 +484,7 @@ theorem etcdhttp.newPeerHandler.wp_proof
       isplitl []
       · ipureintro; rfl
       iframe
-      iapply (etcdhttp.nphMuxInv_mono _ _ _ _ _ _ (fun p hp => List.mem_cons_of_mem _ hp))
+      iapply (etcdhttp.nphMuxInv_mono_cons _ _ _ _ _ go!"/members/hashkv" (by decide))
       iexact Hinv
     | ok li =>
       iunfold etcdhttp.routeOk at Hhash
@@ -483,12 +526,15 @@ theorem etcdhttp.newPeerHandler.wp_proof
   isplitl [Hinv]
   · iexact Hinv
   isplitr
-  · iexact Hf
+  · iintro !> %pats %_
+    iapply Hf
   inext
   iintro Hinv
   wp_auto
   iapply HΦ
-  iapply (etcdhttp.nphMuxInv_handlerOk H (hMux H) hgo a Rs hAns m _)
+  iapply (etcdhttp.nphMuxInv_handlerOk H (hMux H) hgo a Rs hAns m
+    [go!"/version", go!"/members/hashkv", go!"/downgrade/enabled", go!"/leases/internal", go!"/leases",
+      go!"/members/promote/", go!"/members", go!"/raft" ++ go!"/", go!"/raft", go!"/"] (by decide))
   iexact Hinv
 
 end proof

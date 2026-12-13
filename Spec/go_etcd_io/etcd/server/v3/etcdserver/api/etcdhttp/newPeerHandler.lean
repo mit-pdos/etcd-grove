@@ -44,14 +44,14 @@ abbrev etcdhttp.newPeerHandler.spec : Prop :=
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (lg sp cl : Loc)
     (raftH leaseH hashH dgH : GoInterface),
-  etcdhttp.peerMuxAnsOk (H.proto a) → http.handlerRegOk raftH →
+  etcdhttp.peerMuxAnsOk (H.proto a) → http.handlerRegOk raftH → http.handlerRegOk leaseH →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
       zapLoggerOk lg ∗ srvClusterAddr sp ↦□ cl ∗
       etcdhttp.membersRouteOk H a Rs lg cl ∗
       etcdhttp.promoteRouteOk H a Rs lg
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) #sp) cl ∗
       etcdhttp.verRouteOk H a Rs sp ∗
-      http.handlerOk H a Rs raftH ∗
+      etcdhttp.raftRouteOk H a Rs raftH ∗
       etcdhttp.routeOk H a Rs [go!"/leases", go!"/leases/internal"] leaseH ∗
       etcdhttp.routeOk H a Rs [hkvPath] hashH ∗ etcdhttp.routeOk H a Rs [dgPath] dgH }}
     (App (App (App (App (App (App

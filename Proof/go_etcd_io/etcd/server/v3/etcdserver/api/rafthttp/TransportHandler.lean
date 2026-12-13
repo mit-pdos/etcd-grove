@@ -308,7 +308,7 @@ theorem rafthttp.Transport.Handler_core
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
     (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid)
-    (hnf : raftNfVac Rh) :
+    (lr : Bool) (hnf : lr = false → raftNfVac Rh) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trFixed Rh t lid γd R ∗
         t.[rafthttp.Transport, go!"Snapshotter"] ↦□ ss ∗ snap.isSnapshotter ss sd ∗
@@ -316,7 +316,9 @@ theorem rafthttp.Transport.Handler_core
         trAddRemoteReq Rh t lid ∗ trAddRemote Rh t lid }}
       (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Handler")) (Val #()))
     {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
-        http.handlerOk (raftHttpNet Rh) a iprop(R ∗ trReadTok Rh t lid γd R γs γr) h }} := by
+        (bif lr then http.handlerFor (raftHttpNet Rh) a iprop(R ∗ trReadTok Rh t lid γd R γs γr)
+          [go!"/", go!"/leases"] go!"/" h
+        else http.handlerOk (raftHttpNet Rh) a iprop(R ∗ trReadTok Rh t lid γd R γs γr) h) }} := by
   wp_start as ⟨#Htr, #Hssf, #Hss, #Hdir, #Harr, #HAddR⟩
   ihave #Htr' := Htr
   iunfold trFixed at Htr'
@@ -385,47 +387,99 @@ theorem rafthttp.Transport.Handler_core
   iapply HΦ
   isplitr
   · ipureintro; exact http.handlerRegOk_ptr _ _
-  ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) hmux m _ a
-    iprop(R ∗ trReadTok Rh t lid γd R γs γr) $$ Hm
-  iapply Hmux
-  · -- each registered handler handles what is routed to it
-    simp only [List.nil_append, List.cons_append, List.map_cons, List.map_nil]
-    iapply BigSepL.bigSepL_cons.2
-    isplitr
-    · iapply pipe_handlerFor hPServe $$ Hpkg Hhpok
-    iapply BigSepL.bigSepL_cons.2
-    isplitr
-    · iapply stream_handlerFor hSServe $$ Hpkg Hhsok
-    iapply BigSepL.bigSepL_cons.2
-    isplitr
-    · ihave #Hsnf := snap_handlerFor hSnServe Rh a γd _ hsnl
-        [go!"/raft", go!"/raft/stream/", go!"/raft/snapshot", go!"/raft/probing"] $$ Hpkg Hsnok
-      iunfold snapPath at Hsnf
-      iapply Hsnf
-    iapply BigSepL.bigSepL_cons.2
-    isplitr
-    · iapply Hprok
-      · iintro !> %R' %γk %w %Hr
-        rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
-        iapply raftProto_resp_probing Rh R' γk _ w (http.route_probing _ _ Hr.2) (by decide)
-      · ipureintro
-        intro R' _
-        exact verHdrOk_nil
-    iapply BigSepL.bigSepL_nil.2
-    itrivial
-  · -- the mux's own `404` and `307`
-    iintro !> %R' %γk %w %_ -
-    rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
-    isplitr
-    · iintro %hw
-      subst hw
-      iapply raftProto_resp_of_nf' <;> first | decide | exact fun _ => hnf |
-        exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
-    · iintro %hw
-      iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩
-  · ipureintro
-    intro R' loc _
-    exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
+  cases lr with
+  | false =>
+    rw [cond_false]
+    ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) hmux m _ a
+      iprop(R ∗ trReadTok Rh t lid γd R γs γr) $$ Hm
+    iapply Hmux
+    · -- each registered handler handles what is routed to it
+      simp only [List.nil_append, List.cons_append, List.map_cons, List.map_nil]
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iapply pipe_handlerFor hPServe $$ Hpkg Hhpok
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iapply stream_handlerFor hSServe $$ Hpkg Hhsok
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · ihave #Hsnf := snap_handlerFor hSnServe Rh a γd _ hsnl
+          [go!"/raft", go!"/raft/stream/", go!"/raft/snapshot", go!"/raft/probing"] $$ Hpkg Hsnok
+        iunfold snapPath at Hsnf
+        iapply Hsnf
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iapply Hprok
+        · iintro !> %R' %γk %w %Hr
+          rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
+          iapply raftProto_resp_probing Rh R' γk _ w (http.route_probing _ _ Hr.2) (by decide)
+        · ipureintro
+          intro R' _
+          exact verHdrOk_nil
+      iapply BigSepL.bigSepL_nil.2
+      itrivial
+    · -- the mux's own `404` and `307`
+      iintro !> %R' %γk %w %_ -
+      rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
+      isplitr
+      · iintro %hw
+        subst hw
+        iapply raftProto_resp_of_nf' <;> first | decide | exact fun _ => hnf rfl |
+          exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
+      · iintro %hw
+        iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩
+    · ipureintro
+      intro R' loc _
+      exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
+  | true =>
+    rw [cond_true]
+    ihave Hmux := http.mux_handlerFor (raftHttpNet Rh) hmux m _ a
+      iprop(R ∗ trReadTok Rh t lid γd R γs γr) [go!"/", go!"/leases"] go!"/" $$ Hm
+    iapply Hmux
+    · -- each registered handler handles what is routed to it
+      simp only [List.nil_append, List.cons_append, List.map_cons, List.map_nil]
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iapply pipe_handlerFor hPServe $$ Hpkg Hhpok
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iapply stream_handlerFor hSServe $$ Hpkg Hhsok
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · ihave #Hsnf := snap_handlerFor hSnServe Rh a γd _ hsnl
+          [go!"/raft", go!"/raft/stream/", go!"/raft/snapshot", go!"/raft/probing"] $$ Hpkg Hsnok
+        iunfold snapPath at Hsnf
+        iapply Hsnf
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iapply Hprok
+        · iintro !> %R' %γk %w %Hr
+          rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
+          iapply raftProto_resp_probing Rh R' γk _ w (http.route_probing _ _ Hr.2) (by decide)
+        · ipureintro
+          intro R' _
+          exact verHdrOk_nil
+      iapply BigSepL.bigSepL_nil.2
+      itrivial
+    · -- the mux's own `404` and `307`, never at `/leases` (the outer mux routes it to `/leases`)
+      iintro !> %R' %γk %w %Hr0 %_ -
+      have hne : R'.path ≠ go!"/leases" := by
+        intro hp
+        have h0 := http.route_of_muxRoute Hr0
+        rw [hp] at h0
+        revert h0
+        decide
+      rw [show (raftHttpNet Rh).proto a = raftProto Rh from rfl]
+      isplitr
+      · iintro %hw
+        subst hw
+        iapply raftProto_resp_of_nf' <;> first | decide | exact fun h => absurd h.2.1 hne |
+          exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
+      · iintro %hw
+        iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩
+    · ipureintro
+      intro R' loc _ _
+      exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
   done
 
 end proof

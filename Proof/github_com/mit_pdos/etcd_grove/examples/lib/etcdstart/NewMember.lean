@@ -93,7 +93,9 @@ theorem NewMember.wp_proof
   have Hown : (netRh γn).owner peerAddr = id := by
     rw [netRh_owner]
     exact netOwner_of_mem γn.dir (by rw [Hγn2]; exact Hdirok.2.1) id peerAddr (by rw [Hγn2]; exact Hdir)
-  wp_apply (wp_RaftHandler Hmux s γn id τ peerAddr Hown (srvNet_nfP_vacN γn γ Hγn1 hlr)) as %h ⟨%_, Hh⟩
+  have hRH := wp_RaftHandler Hmux s γn id τ peerAddr Hown false (fun _ => (srvNet_nfP_vacN γn γ Hγn1 hlr))
+  simp only [cond_false] at hRH
+  wp_apply hRH as %h ⟨%_, Hh⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_fork $$ [Hlis Hh HServeR]

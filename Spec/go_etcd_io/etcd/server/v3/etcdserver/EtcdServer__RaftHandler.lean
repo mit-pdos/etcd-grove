@@ -38,13 +38,15 @@ abbrev EtcdServer.RaftHandler.spec : Prop :=
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (a : GoString),
   (netRh γn).owner a = id →
-  -- (#90 R2 (iv-b), interim) the transport mux's `404` may answer a `POST /leases` (`Transport.Handler.spec`)
-  raftNfVac (netRh γn) →
+  -- (#90 R2 (iv-b), interim) the transport mux's `404` may answer a `POST /leases` (`Transport.Handler.spec`),
+  -- unless `lr`: then a handler only of what the mux of `/` and `/leases` routes to `/`
+  ∀ lr : Bool, (lr = false → raftNfVac (netRh γn)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvNetMember γn s id τ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RaftHandler")) (Val #()))
   {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
-      http.handlerOk (raftHttpNet (netRh γn)) a (srvServeRes γn τ) h }}
+      (bif lr then http.handlerFor (raftHttpNet (netRh γn)) a (srvServeRes γn τ) [go!"/", go!"/leases"] go!"/" h
+      else http.handlerOk (raftHttpNet (netRh γn)) a (srvServeRes γn τ) h) }}
 
 end spec
 

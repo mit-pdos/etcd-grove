@@ -69,12 +69,25 @@ instance etcdhttp.routeOk_persistent (H : http.HttpNet GF) (a : GoString) (Rs : 
 /-- **What the peer mux itself writes, at any request** (the premises `mux_handlerOk_spec` and `NotFound.spec`
 ask, stated of every request): the mux's `404` at Go's `notFoundBody` (and `http.NotFound`'s, the `/` pattern's),
 its `307` at a redirect body, no header or `Location`. Replaces the draft's `peerMuxProtoOk`, which admitted those
-statuses at every body: no protocol that constrains a path's bodies (raft's `/members` clause) meets that. -/
+statuses at every body: no protocol that constrains a path's bodies (raft's `/members` clause) meets that.
+(#90 R2) The `404` not at `/leases`: the peer mux routes `/leases` to the lease handler, so neither the mux nor
+its `/` route (`http.NotFound`) answers it. -/
 def etcdhttp.peerMuxAnsOk (P : http.Proto GF) : Prop :=
-  (∀ (R : http.HReq) (γk : GName), ⊢ P.resp R γk (W64 404) http.notFoundBody) ∧
+  (∀ (R : http.HReq) (γk : GName), R.path ≠ go!"/leases" → ⊢ P.resp R γk (W64 404) http.notFoundBody) ∧
   (∀ (R : http.HReq) (γk : GName) (w : List w8), http.muxRedirBody w → ⊢ P.resp R γk (W64 307) w) ∧
   (∀ R : http.HReq, P.rhdr R []) ∧
   (∀ (R : http.HReq) (loc : GoString), P.rhdr R (http.hdrSet [] go!"Location" loc))
+
+/-- (#90 R2) **The raft route's obligation** (persistent): the raft handler handles what the peer mux routes to
+`/raft` and to `/raft/`, under any pattern list (`EtcdServer.RaftHandler.spec`'s `lr` form, through
+`http.handlerFor_mono`). -/
+def etcdhttp.raftRouteOk (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (h : GoInterface) : IProp GF :=
+  iprop(□ ∀ pats : List GoString,
+    http.handlerFor H a Rs pats go!"/raft" h ∗ http.handlerFor H a Rs pats (go!"/raft" ++ go!"/") h)
+
+instance etcdhttp.raftRouteOk_persistent (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)
+    (h : GoInterface) : Persistent (etcdhttp.raftRouteOk H a Rs h) := by
+  unfold etcdhttp.raftRouteOk; infer_instance
 
 /-- The promote handler's pattern (`peerMemberPromotePrefix`, `peer.go:41`). -/
 def etcdhttp.promotePat : GoString := go!"/members/promote/"
@@ -198,14 +211,13 @@ theorem http.exactPat_of_muxRoute (pats : List GoString) (R : http.HReq) (pat : 
 
 /-- **The raft member's protocol admits what the peer mux itself writes**: Go's `404` and redirect bodies are
 not JSON arrays (`membersBodyOk_notFound`, `membersElemsOk_redir`, ...), so even at `GET /members` they meet
-raft's `/members` clause; neither status is `200`, `403` or `410`; no header but `Location`. (#90 R2 (iv-b),
-interim) Its `404` over a vacuous not-found evidence (`raftNfVac`): the peer mux routes `/leases`, so its `404` is
-not to one (r2d's (i)-(iv)), the next step. -/
-theorem etcdhttp.peerMuxAnsOk_raft (Rh : RaftHttp GF) (hnf : raftNfVac Rh) :
+raft's `/members` clause; neither status is `200`, `403` or `410`; no header but `Location`. (#90 R2) Its `404`
+is not at `/leases`, so raft's not-found clause does not bind. -/
+theorem etcdhttp.peerMuxAnsOk_raft (Rh : RaftHttp GF) :
     etcdhttp.peerMuxAnsOk (raftProto Rh) := by
-  refine ⟨fun R γk => ?_, fun R γk w hw => ?_, fun _ => verHdrOk_nil,
+  refine ⟨fun R γk hne => ?_, fun R γk w hw => ?_, fun _ => verHdrOk_nil,
     fun _ loc => verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
-  · iapply raftProto_resp_of_nf' <;> first | decide | exact fun _ => hnf |
+  · iapply raftProto_resp_of_nf' <;> first | decide | exact fun h => absurd h.2.1 hne |
       exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩
   · iapply raftProto_resp_of' <;> first | decide |
       exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩
