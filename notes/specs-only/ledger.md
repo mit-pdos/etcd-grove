@@ -40578,3 +40578,27 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      conjunct. Targeted VM build (`tmp/rnf4-b1.sh`: KVAuthModel and the 15 modules that name `ltPsi`): green
      (`tmp/rnf2-rnf4b1.log`, 12469 jobs). Not run: the full build and the rows (expected: Session 33's 7 move again,
      pre side).
+- **Session 38 (2026-12-13): the full build of `ltPsi`'s prefix (no row moved); (i) on `leaseEndedK`; the revoke
+  arm's law; FOUND: the not-found arm needs R (4)'s grant witness.**
+  1. **Full VM build of `73b0907d9d`: green** (`tmp/rnf5-t1/`). The rows are byte-identical to `tmp/rnf3-t1`'s (38, no
+     NEW/GONE, no fingerprint moved): no axiom's statement reaches `ltPsi`.
+  2. **(i) (Session 37, 2; untrusted, #92 7658355232), UNBUILT, on `lease-timing-ka-wip/2026-12-13f`.**
+     `leaseEndedK γk id := ⌜γk.au = true⌝ ∨ □ (revokeTokK γk id -∗ expiryEvK γk id)`; `leaseEndedK_of_revoked` takes the
+     right disjunct; new `leaseEndedK_au`, `leaseEndedK_of_au_or_revoked` (what `revokedK_of_logRevoked` gives). Its
+     only other user, `leaseKeepAlive`'s not-found `sorry`, is unchanged.
+  3. **The revoke arm (UNBUILT, same WIP branch).** `ltRevAnc` gains `y.a < x.a` (`ltOwn_revAnc` proves it from
+     `ltOwn_facts`'s order). GrantFresh: `kvInv_log0NoLease`, `ltPsi_timeless`, `ltCert_ltPsi` (an anchor's certificate
+     at the server's handle is `ltPsi` at it, after a later), and `revokedK_of_revAnc`: `kvInv -∗ srvRaftLogInv -∗
+     ltPsiPin γl (ltPsi γr) -∗ ltRevAnc γl id ={⊤}=∗ ⌜au⌝ ∨ revokedK γr.kv id`, by `Py <+: Px` (`srvRLogLb_prefix` and
+     the order), `id` granted in `Py` (`kvLeases_grant_fresh`) and out of `Px`'s table, so in `logRevokedIds Px`. No
+     grant witness needed for this arm.
+  4. **FOUND: the `ltGone` arm needs R (4)'s grant-commit witness.** For an id never granted, `Renew` answers
+     not-found with `ltGone` (the lookup misses), and `revokedK γr.kv id` is false (`id ∉ logRevokedIds` of any log).
+     So `leaseRenewAsPrimary.spec`'s not-found arm `⌜lm = revocable⌝ -∗ ⌜au⌝ ∨ revokedK γr.kv id` is false without a
+     premise. Proposal: the spec takes, in a revocable deployment, a committed prefix `Pg` (`srvRLogLb`) with `id ∈
+     logRevGrantIds lm Pg` (the caller's, R (4)); `c := ai0 + |Pg|` is passed to `leaseFreshRead` (pre
+     `committedAtLeast γr c`), `ltMark_of_applied` at its `appliedAtLeast γr c` gives the mark's anchors as the second
+     `Renew`'s `ans0`, and the design's case split (`x.a ≥ c`: `Pg <+: Px`; else the mark's constancy) gives `id ∈
+     logRevokedIds` of a committed prefix through `≥ c`. The first `Renew`'s not-found answer is never returned (the
+     second's is), so only the second needs `ans0`. Not started: the spec change has callers (`LeaseRenew`,
+     `LeaseHandler`, the `Link`).
