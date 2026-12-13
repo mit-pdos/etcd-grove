@@ -24,6 +24,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataU
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CmtUpdOpen
 
 @[expose] public section
 
@@ -138,30 +139,10 @@ theorem cmtInvKc_upd_KB_open (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 :
     (hupd : ∀ Dl Dn : backend.Data, ⊢ KB Dl Dn -∗ R ={E \ ↑cmtN}=∗ KB Dl Dn ∗ Q) :
     ⊢ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt -∗
       bOpen γ q -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ R ={E}=∗
-      bOpen γ q ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q := by
-  iintro #Hci Ho Hnc HR
-  iunfold cmtInvKc at Hci
-  icases Hci with ⟨-, -, -, -, -, -, -, #Hinv⟩
-  imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
-  imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, >HK, Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
-  rotate_left
-  · iunfold bOpen at Ho
-    icases Ho with ⟨Hopn, -⟩
-    iunfold bStopped at Hst
-    icombine Hopn Hst gives %hcb
-    exact absurd hcb.2 (by decide)
-  imod hupd Dl Dc $$ HK HR with ⟨HK, HQ⟩
-  imod Hclose $$ [Hk HK Hfk Hregs Hct] with -
-  · inext
-    ileft
-    iunfold cmtBodyK
-    ileft
-    iexists Dc, Dl
-    iframe Hk HK Hfk Hregs Hct
-  imodintro
-  iframe Ho Hnc HQ
+      bOpen γ q ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q :=
+  -- (T3-open lead 3, merge of robust-int f14533c06e5 with the private `Last` row: `cmtInvKc`'s body is
+  -- `cmtInvLastR`, so the update is `backend.cmtInvKc_updKB_open`'s at the default `Hk`/`Pr`; statement unchanged)
+  cmtInvKc_updKB_open γ P W Pk i0 KB IC Out gic gout γt _ _ q E hE R Q hupd
 
 end cmtUpd
 
