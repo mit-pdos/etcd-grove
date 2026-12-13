@@ -47090,3 +47090,15 @@ condition survives. Standalone lemmas only, no spec or trust change.
   the index at or below the floor (covered by the floor, not held again).
 - **Scope.** `DataGB`, `dataRepB`, the `run` arm, `runB_crash` and `restartDMB` are outside A's type (ClosureChk, leads
   15-18). No axiom, trusted model or final statement.
+
+## 2026-12-12 — amendment to 303b2db0e62: `relRowB` and `DataGB.γrm` kept (the coordinator's reconciliation; data-r5)
+
+- The coordinator asked to keep lead 18's generation-owned `γrm` and `relRowB`, and to restate `Rm` per (i) on top of
+  them only if `rmRunG` does not give `rmOpt`. It does not: a held `j < ai` has no release witness, because `relRowB` keeps the
+  map disjoint from `d.snaps`. So `Rm` is `rmLiveB`, as 303b2db0e62 states.
+- **Corrections to 303b2db0e62:**
+  - `relRowB` stays in `dataRepB` (one authority, one owner, allocated empty at the open). It keeps
+    `relRowB_snaps` and loses `relRowB_held`, which was its only reader under `rmRunB`; under (i) nothing reads it.
+  - `DataGB.γrm` stays. `DataGB.γS` is a new field beside it (in place of a rename).
+  - `rmRunB` and `rmRunG` are deleted as stated.
+- **The crash-core call sites** destructure the row and drop it.
