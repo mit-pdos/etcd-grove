@@ -85,7 +85,7 @@ def seamPending (L : GooseLocalGS etcdDistGF) (γw γf : GName) (h : WalH etcdDi
     (σ : StorContents) (S : RaftState) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(∃ (Hs0 : WalHist) (S0 : RaftState) (γs : GName) (w : WalAbs),
-    storeInvR h.toWalA γw c.γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) ∗
+    storeInvR h.toWalA γw c.γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (c.γ.snapLoc (memberIdD d i)) ∗
     histSR γw Hs0 S0 ∗ histGsR γw γs ∗
     (∃ g : GName, sdAtR γw g γf) ∗
     (∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc) ∗ allocPendR γw (1 : Qp).half ∗
@@ -121,7 +121,7 @@ def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config
       ⌜Perennial.EtcdGrove.Robust.walNz H ≠ []⌝ ∗ wal.crashImageR c.γ.cl S ((walRead H).getD walFresh) ∗
       allocPendR γw (1 : Qp).half ∗
       walWOR (memberWalLoc (memberNameD d i)) c.γ.cl (memberIdD d i)
-      (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) cfg γw w pair md)
+      (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (c.γ.snapLoc (memberIdD d i)) cfg γw w pair md)
     readR := readRR
     WOh := fun γw w h σ Hs j => iprop(∃ (S : RaftState) (γf : GName),
       ⌜w = h.w ∧ walRead Hs = some σ ∧ uint.nat j ≤ σ.commit⌝ ∗
@@ -662,7 +662,7 @@ theorem seamLog_pending (L : GooseLocalGS etcdDistGF) (γw : GName)
     (E : CoPset) (hE : ↑srvClusterN ⊆ E) (hW : ↑walStoreRN ⊆ E) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     letI := srvStor (GF := etcdDistGF) c.γ
-    storeInvR a γw c.γ.cl (memberIdD d i) sd ∗ histSR γw Hs S ∗ allocPendR γw (1 : Qp).half ∗
+    storeInvR a γw c.γ.cl (memberIdD d i) sd (c.γ.snapLoc (memberIdD d i)) ∗ histSR γw Hs S ∗ allocPendR γw (1 : Qp).half ∗
       notCrashed (hC := L.goose_crashGS) ∗ £ 1 ∗ isCluster c.γ.cl srvClusterN ∗ seamStart c L S T ⊢ |={E}=>
         notCrashed (hC := L.goose_crashGS) ∗ allocPendR γw (1 : Qp).half ∗ seamLog c L T ∗
           ⌜1 ≤ uint.Z T.commit → 1 ≤ uint.Z T.term⌝ := by

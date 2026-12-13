@@ -44,7 +44,7 @@ def seamOwner (γw : GName) (h : WalH etcdDistGF) (w : WalAbs)
     ⌜h.dir = cfg.DedicatedWALDir' ∧ m ≤ H.length ∧ walRead H = some σ ∧
       w = walAbsOfHist h.md H m ∧ σ = walLastRead w ∧
       (m < H.length → (Robust.walNz (H.take m)).length < (Robust.walNz H).length)⌝ ∗
-    storeInvR h.toWalA γw c.γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) ∗
+    storeInvR h.toWalA γw c.γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (c.γ.snapLoc (memberIdD d i)) ∗
     histSR γw Hs0 S ∗ histGsR γw γs ∗ sdAtR γw g γf ∗ storeBindR γw γb xc ∗
     walHistInvK h γs (walAbsPartK γw h.md) ∗ walHistShLbK γs H ∗
     walAbsU (GF := etcdDistGF) γw (1 : Qp).half w ∗
@@ -98,7 +98,7 @@ theorem seam_open_wrap (γw : GName) (wl : Loc) (w : WalAbs) (S : RaftState) (σ
   icases Hopen with ⟨%h, %H, %m, %hwl, Howner, Hop, Hpur, Hlen⟩
   iunfold seamOwner at Howner
   icases Howner with ⟨%γf, %γs, %g, %γb, %xc, %Hs, %q, %hread, #Hi, #Hr, Hrest⟩
-  iexists h.toWalA, (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf), Hs
+  iexists h.toWalA, (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf), (c.γ.snapLoc (memberIdD d i)), Hs
   iframe Hi Hr Hp
   isplitl
   · iunfold seamOpen
@@ -142,7 +142,7 @@ theorem seam_open_owner (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHist
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     sdAtR γw g γf ∗ storeBindR γw γb xc ∗ histSR γw Hs S ∗ allocPendR γw (1 : Qp).half ∗
       walWOR (memberWalLoc (memberNameD d i)) c.γ.cl (memberIdD d i)
-        (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) cfg γw wl pair md ∗
+        (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (c.γ.snapLoc (memberIdD d i)) cfg γw wl pair md ∗
       wal.crashImageR c.γ.cl S ((walRead Hs).getD walFresh) ∗ notCrashed (hC := L.goose_crashGS) ⊢
     |={E}=> notCrashed (hC := L.goose_crashGS) ∗
       ∃ (B : List StorContents) (σ : StorContents),
@@ -219,7 +219,7 @@ theorem seam_rows_owner (γw : GName) (v : bootstrappedWAL) (w : WalAbs) (S : Ra
         WalU.walAreaKeepU (memberWalLoc (memberNameD d i)) h.toWalA := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   simp only [catchUpRecord, catchUpStore, seamCatch, seamOpen]
-  iintro ⟨⟨⟨%a, %sd, %Hs, -, -, Hp, ⟨%h, %H, %m, %hw, Ho, Hop, Hpur, -⟩, -⟩, Hrows⟩, #Hmeta⟩
+  iintro ⟨⟨⟨%a, %sd, %sloc, %Hs, -, -, Hp, ⟨%h, %H, %m, %hw, Ho, Hop, Hpur, -⟩, -⟩, Hrows⟩, #Hmeta⟩
   iunfold seamOwner at Ho
   icases Ho with ⟨%γf, %γs, %g, %γb, %xc, %Hs0, %q, %hr, #Hi, #Hr, #Hgs, #Hsd, #Hb, #Hown, #Hhlb,
     Hw, Hpin, #Hkeep, Harea, #Hsyn, %S', Hfix, #Himg⟩

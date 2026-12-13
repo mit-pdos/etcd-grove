@@ -84,7 +84,7 @@ theorem pendingBoot (γw γb γf : GName) (xc : CrashNames) (a : WalA etcdDistGF
     (hnz : Robust.walNz Hs ≠ []) (hr : walRead Hs = some σ)
     (E : CoPset) (hW : ↑walStoreRN ⊆ E) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    storeInvR a γw c.γ.cl (memberIdD d i) sd ∗ histSR γw Hs S ∗ allocPendR γw (1 : Qp).half ∗
+    storeInvR a γw c.γ.cl (memberIdD d i) sd (c.γ.snapLoc (memberIdD d i)) ∗ histSR γw Hs S ∗ allocPendR γw (1 : Qp).half ∗
       storeBindR γw γb xc ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗
       (□ ∀ j, ⌜r = some j⌝ → seamLb c d bl L γf j) ∗
       ghostVar (GF := etcdDistGF) (WalU.auxOf γw).2.1 (1 : Qp).half

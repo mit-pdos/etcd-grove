@@ -84,7 +84,7 @@ theorem restart_sync :
   intro γw wl w S σ
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hc
-  icases Hc with ⟨%a, %sd, %Hs, -, -, Hp, Ho, -⟩
+  icases Hc with ⟨%a, %sd, %sloc, %Hs, -, -, Hp, Ho, -⟩
   iunfold seamOpen at Ho
   icases Ho with ⟨%h, %H, %m, %hwl, Hown, Hop, Hpur, Hlen⟩
   have hw : h.w = wl := hwl.1

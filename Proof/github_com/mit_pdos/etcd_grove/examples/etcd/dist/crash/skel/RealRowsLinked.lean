@@ -70,7 +70,8 @@ Raft handoff. Both are indexed by the store allocated in this generation. -/
 def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop((∃ n : Nat, WalKeepR.walCodeRC (memberWalLoc (memberNameD d i)) γw
-    (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) n) ∗
+    (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
+    ((memberClD c d bl).γ.snapLoc (memberIdD d i)) n) ∗
     WalKeepR.allocPendR γw (1 : Qp).half ∗
     ∃ (Hs : WalHist) (S : RaftState) (γb : GName) (xc : CrashNames),
       WalKeepR.histSR γw Hs S ∗ ⌜Perennial.EtcdGrove.Robust.walNz Hs ≠ []⌝ ∗

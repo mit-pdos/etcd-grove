@@ -22,6 +22,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.Ops
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalTornCert
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -85,7 +86,7 @@ theorem restart_wal_vse (hc : (member c d bl i a).cfgOk cfg) (hT : restartTornSc
   iunfold codeW at Hc
   icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
   rw [hdir]
-  wp_apply (walKeepR_vse_linked (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) sd
+  wp_apply (walKeepR_vse_linked (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) sd
       cfg.Logger' γw) $$ [Hc] as %sl %err ⟨Hc, Hr⟩
   · try iframe Hpkg
     try iframe Hlg
@@ -140,6 +141,62 @@ theorem restart_wal_vse (hc : (member c d bl i a).cfgOk cfg) (hT : restartTornSc
   ipureintro
   rw [← hm]
   exact hle
+
+end X04
+end member
+end Perennial.EtcdGrove.etcd_dist.Skel
+
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (MemberDur WalAbs DiskImage SDK)
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+section member
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+namespace X04
+variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+open WalKeepR
+
+/-- (I-S, I-B; named interface, MOVED from `restartTornScan.law`, WI-2 (c)) **The floor bound at the record's floor
+name**: a certificate `QF γf x` of the member's cross-generation form, with the boot-window meta reads of an opened
+backend, is `x`'s `.snap.db` saved or at most the backend's stored index. Producer: `srvKB` at each crash, with
+agy-1's `QF` tying `γf` to a floor recorded before this boot (without the tie it is refutable: `bootMetaAt` is
+persistent, so an old boot's `γA` meets a later generation's floor). -/
+def restartFloorBound.law (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → IProp etcdDistGF) : Prop :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  ∀ (γf : GName) (x : w64) (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (blk : Loc) (be : GoInterface),
+    □ QF γf x ∗ bootMetaAt γA γB P blk be ⊢ snapSaved (memberDataNU c d bl i).γsd x ∨ ⌜uint.nat x ≤ uint.nat γA.m0.1⌝
+
+/-- I-W, I-S. At a scan with the persistent record, the WAL supplies the certificate
+through `tornPreCert_law_holds`. Only the relation between its floor and the opened
+backend remains a premise here. -/
+theorem restartTornScanP (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → IProp etcdDistGF)
+    (hF : restartFloorBound.law c d bl i L QF) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    ∀ (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (γA : ApplyNames) (γB : backend.BNames)
+      (P : backend.BParams) (blk : Loc) (be : GoInterface),
+      walNewestPair l = some s →
+      tornScanRP γw l s (memberClD c d bl).γ.cl QF ∗ bootMetaAt γA γB P blk be ⊢
+        snapSaved (memberDataNU c d bl i).γsd s.1 ∨ ⌜uint.nat s.1 ≤ uint.nat γA.m0.1⌝ := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro γw l s γA γB P blk be hs
+  iintro ⟨Ht, #Hm⟩
+  ihave ⟨%γf, #Hc⟩ := tornScanRP_cert tornPreCert_law_holds γw l s _ QF hs $$ Ht
+  iunfold SDK at Hc
+  icases Hc with (%h0 | ⟨%x, %hx, #Hq⟩)
+  · iright; ipureintro; omega
+  · have hxs : x = s.1 := by word
+    subst hxs
+    iapply (hF γf s.1 γA γB P blk be)
+    iframe Hm; iexact Hq
 
 end X04
 end member

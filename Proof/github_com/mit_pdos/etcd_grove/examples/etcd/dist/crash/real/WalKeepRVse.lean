@@ -24,7 +24,7 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 certificates at the very same closed history, before inspecting the files. -/
 theorem storeR_snapshotCert (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64)
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist) :
-    storeInvR a γw cl nid sd -∗ histAtR γw Hs0 -∗ storeWtR γw i md Hs0 false -∗
+    storeInvR a γw cl nid sd sloc -∗ histAtR γw Hs0 -∗ storeWtR γw i md Hs0 false -∗
     notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ storeWtR γw i md Hs0 false ∗
       ⌜walNz Hs0 ≠ []⌝ ∗ storeCertR cl sd (walAbsOfHist md Hs0 Hs0.length) := by
@@ -174,10 +174,10 @@ theorem walKeepR_vse
     [go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64)
     (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (lg : Loc) (γw : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-        walCodeR ℓ cl nid sd γw }}
+        walCodeR ℓ cl nid sd sloc γw }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(ℓ.dir)))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-        walCodeR ℓ cl nid sd γw ∗ scanResultR γw sd sl err }} := by
+        walCodeR ℓ cl nid sd sloc γw ∗ scanResultR γw sd sl err }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hc⟩ HΦ
   iunfold walCodeR at Hc
   icases Hc with ⟨%i, Hc⟩
