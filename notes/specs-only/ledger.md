@@ -51331,3 +51331,33 @@ the trivial ones take `openPreR_of_openPre`.
   and `walKeep_crashK_img0` applies there.
 - **Status:** done, `f9c88df32d9` (full build green). The keep's construction from the lender (lead 5's sketch: `Qa`
   or the lender's arm B recording `walHandedK`/`rk = 0` and `x`) is next.
+
+## I-W, I-R. The fresh handover reads the keep from raft's lender: arm B records the handed facts, `walHandover.spec` takes and returns `RH` (WAL lead 11, 2026-12-13)
+
+- **Parent:** W02's `hWh` (`ImgR.walHandover.spec (member c d bl i a)`, `skel/RealFreshLinked.lean:184`). Lead 5's handover sketch
+  (#92 7673671547), after ruling (C) (lead 6, `08c4a799bb2`). No new `ImgR` field, no bind slot.
+- **Defect:** the give's binder delivers `walHandedK νk γw md`, `rk = 0` and `νk.x = x`, and `codeR_lendR` drops them; the
+  lender's arm B keeps only `rnDurInvK`, `γB` and the lent token. `facadeI_codeRLend_at` takes RH's crash token at the arm
+  `x'` of `memberRaftU` and never ties it to the code's vacancy arm `x`. The handover cannot reach `RH`.
+- **Changes:**
+  - `raftLendInv` gains the arm `x`; arm B gains `isCluster γ.cl srvClusterN ∗ (∃ md, walHandedK νk γw md) ∗
+    ⌜νk.rk = 0 ∧ νk.x = x⌝` (persistent). `codeR_lendR` records them from the give's binder, takes `isCluster`, and a split
+    law of the lent token (`lentR ⊢ lentR ∗ □ (U -∗ False)`); its `Qa` is `□ (U γw -∗ False)`.
+  - `codeR_lend.law` takes and returns `nodeVacantA γ.cl id x ∗ notCrashed` (ruling 1) and takes `isCluster γ.cl
+    srvClusterN`; its post adds `□ (∀ νk, Qa νk -∗ □ (R.U L γw -∗ False))`. The realization agrees `x' = x`
+    (`nodeVacantA_crashTok_agree`) and allocates the lender at `x`; its crashed branches are refuted by `notCrashed`.
+  - The core runs the lend under `wp_notCrashed_acc`, with `isCluster` from `srvRaftLogInv`. `Hho` gains `£ 1` and
+    `□ (R.U L γw -∗ False)` (from `newRaftNode`'s `Qa`), specialized right after `newRaftNode` (the credit from a pure step).
+  - `ImgR.walHandover.spec` takes `R.RH L γw γs ∗ token γs ∗ □ (R.U L γw -∗ False) ∗ £ 1` and returns `R.RH L γw γs`.
+    `fresh_handoverAt` (and `fresh_handover`) take the member invariant and `£ 1`: they open it (the credit), refute
+    `memberRaftU ∗ U`, take `RHf`'s `RH` and `γp`, refute the cell's `γp` arm, pass `RH ∗ γs` to the WAL's handover and
+    close `RHf` with what it returns. The realization will open the lender with its own credit (arm A refuted by the
+    refutation, C by `γK`), and close `RH` at its arm 2 (`token γs`).
+- **Why two credits:** `RH` sits in the member invariant and the νk in the lender, two invariants, and neither
+  `raftLendInv` nor `nodeCrashTok` is timeless.
+- **Rule 1:** passed. `/shared/tmp/zeldovich-proving-3/wal/lead11/L11Rule1.lean` (`hoKeepX`, standard axioms). It
+  includes the lender at the proposed arm B. From RH's arm-1 content, the store's crash token, the refutation and one credit,
+  it reads arm B's νk. It builds `WK` (arm B's facts, the lender, `lendRecP`) and `tokW` (`γK`, `nodeCrashTok … νk.x`,
+  `preW`), and proves `walKeep_crashK_img0`'s spec at that νk, through `walU_freshKeepCrash` at the new arm B.
+- **Not in this entry:** the member's `SD`/`WLb`/`ProtoX` against `SDK νk.sd`/`rnCommitLb νk.γc`/`raftProtoX`, and
+  `savedBootR` (WAL lead 8's `freshWalCrash_imgBF`, `walKeep_crashKBF.law`); `hWh` stays open until then.
