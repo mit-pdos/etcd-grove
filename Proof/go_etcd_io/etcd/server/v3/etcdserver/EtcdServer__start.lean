@@ -670,7 +670,13 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     · iexact Hlci
     isplitr
     · iexact Hlcf
-    ipureintro; exact ⟨rfl, γa, hm⟩
+    isplitr
+    · ipureintro; exact ⟨rfl, γa, hm⟩
+    -- (#90 LT, ledger Session 40, gap (a)) the lease-map fix and the lessor's handle, the built fields'
+    ihave #Hfv3 := Hfv
+    iunfold srvFieldsBuilt at Hfv3
+    icases Hfv3 with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Flt, -⟩
+    iexact Flt
   -- `go s.run()`, with the write budget backed by time receipts (D19b; made by `NewServer` since
   -- M2's item 15, stage B3)
   iunfold srvWTBudget at HWB

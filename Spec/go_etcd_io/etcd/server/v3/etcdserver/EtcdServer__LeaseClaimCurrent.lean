@@ -41,9 +41,9 @@ bounds every listed prefix's claim (the claim is the latest, which the floor bou
 `γk` (in place of their `D`). -/
 abbrev EtcdServer.LeaseClaimCurrent.spec : Prop :=
   ∀ (s : Loc) (γcl : GName) (γk : KVNames) (claim : w64) (h : Option w64) (E : apply.AEnv GF) (γr : ReadNames)
-    (Ps : List (List EntryModel)),
+    (Ps : List (List EntryModel)) (γl0 : GName),
   γcl = E.γcl →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl γk ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl γk γl0 ∗
       claimHalfOpt γcl h ∗ srvAppliedInvM s E γr ∗ ([∗list] P ∈ Ps, appliedPrefixLb γr P) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseClaimCurrent")) (Val #claim))
   {{ (b : Bool), RET #b; ⌜claimAnsOk claim b h⌝ ∗

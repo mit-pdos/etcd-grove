@@ -300,7 +300,7 @@ def srvFieldsBuiltNA (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM :
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
       -- (#90 LT, ledger Session 27) `srvFieldsAtM`'s conjunct 23: the lease-map evidence fix and the lessor's pin
       (⌜srvLtFix γr E⌝ ∗ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi γr)) ∗
-      srvLeaseClaimInv s E.γcl γr.kv)
+      srvLeaseClaimInv s E.γcl γr.kv (mvcc.api.mvccLeases E.γ))
 
 instance srvFieldsBuiltNA_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (lw : GName) (v : SrvFields) :

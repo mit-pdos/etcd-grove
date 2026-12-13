@@ -941,20 +941,20 @@ def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
 (`srvLeaseConfInv`), the lessor (`lessorOk` at the grant flag `lg` and some auth setting `on`: since the no-mode
 N3 m5a the server's fields hold it at the deployment's `ρ.kv.au`, which the environment does not name), the member
 id and the leader-check fields: what `ApplyLeasePrimary` reads beside the backend. -/
-def srvLeaseFacts (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) : IProp GF :=
-  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl γk ∗ srvLeaseConfInv γk s ∗
+def srvLeaseFacts (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) (γl0 : GName) : IProp GF :=
+  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl γk γl0 ∗ srvLeaseConfInv γk s ∗
     srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s)
 
-instance srvLeaseFacts_persistent (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) :
-    Persistent (srvLeaseFacts (GF := GF) s γk γcl lg) := by
+instance srvLeaseFacts_persistent (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) (γl0 : GName) :
+    Persistent (srvLeaseFacts (GF := GF) s γk γcl lg γl0) := by
   unfold srvLeaseFacts; infer_instance
 
 /-- (the claim tie's ghost) **The server's lease-primary resource at the backend `B`** (the environment's
 `E.LR`, `srvLpFix`; what `apply.lrOwn` lends the `LeasePrimaryApplier`'s methods): the lease-primary facts, the
 apply thread's reader slot of `s.bemu` (`s.Backend()`), its thread token (the lessor's `Promote`) and its quarter
 of the current backend's ghost variable `γbe` at `B`'s key (`srvBeOwn`'s, which ties `s.Backend()` to `B`). -/
-def srvLR (s : Loc) (γk : KVNames) (γcl γbe γlv : GName) (lg : Bool) (B : mvcc.KBReal) : IProp GF :=
-  iprop(srvLeaseFacts s γk γcl lg ∗ srvBemuReaderAt s γbe γlv ∗ threadTok ∗
+def srvLR (s : Loc) (γk : KVNames) (γcl γbe γlv : GName) (lg : Bool) (γl0 : GName) (B : mvcc.KBReal) : IProp GF :=
+  iprop(srvLeaseFacts s γk γcl lg γl0 ∗ srvBemuReaderAt s γbe γlv ∗ threadTok ∗
     dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey B))
 
 /-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the server's lessor's epoch**: the
@@ -994,7 +994,7 @@ TTL (`E.mt`, `isApplyLessor`'s) the cluster's `γk.lt.mt`; (#90 S8c, 5e texts 3/
 environment proves it by `rfl`. -/
 def srvLpFix (s : Loc) (γk : KVNames) (E : apply.AEnv GF) : Prop :=
   (E.LR, E.LE, E.LPEv, E.GrantEv, E.mt) =
-    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg,
+    (srvLR s γk E.γcl E.γbe E.γlv E.lg (mvcc.api.mvccLeases E.γ), srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg,
       srvGrantEv γk, γk.lt.mt)
 
 /-- (LT, ledger Session 22) **The environment's lease-map evidence is the server's** (`E.GrantTtlEv`, `E.RevokeEv`): a
@@ -1176,7 +1176,7 @@ theorem srvLessorEpoch_ttlPin (s : Loc) (γk : KVNames) (γl : GName) (c : w64) 
   · ipureintro; exact Hc
 
 theorem srvLpFix.lr {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
-    E.LR = srvLR s γk E.γcl E.γbe E.γlv E.lg :=
+    E.LR = srvLR s γk E.γcl E.γbe E.γlv E.lg (mvcc.api.mvccLeases E.γ) :=
   (Prod.mk.inj h).1
 
 theorem srvLpFix.le {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
@@ -1334,7 +1334,7 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
-      srvLeaseClaimInv s E.γcl ρ.kv)
+      srvLeaseClaimInv s E.γcl ρ.kv (mvcc.api.mvccLeases E.γ))
 
 instance srvFieldsAt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :

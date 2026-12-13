@@ -47,7 +47,7 @@ def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Met
       -- lessor's certificate handle at the server's `ltPsi` (`NewLessor`'s `ltPsiPin`), from which `ltLaw` (`srvLtFix.ltLaw`)
       (⌜srvLtFix ρ.rd E⌝ ∗ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi ρ.rd)) ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
-      srvLeaseClaimInv s E.γcl ρ.kv)
+      srvLeaseClaimInv s E.γcl ρ.kv (mvcc.api.mvccLeases E.γ))
 
 instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
@@ -57,7 +57,7 @@ instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cl
 /-- **The server's claim fields** (lease timing S5 stage B: `srvFieldsAtM`'s last conjunct). -/
 theorem srvFieldsAtM_claim (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
-    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v Pf ⊢ srvLeaseClaimInv s E.γcl ρ.kv := by
+    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v Pf ⊢ srvLeaseClaimInv s E.γcl ρ.kv (mvcc.api.mvccLeases E.γ) := by
   iintro #Hf
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hc⟩

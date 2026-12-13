@@ -60,7 +60,7 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF) (q : Qp) (L : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
-      ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s γk E.γcl E.lg ∗
+      ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s γk E.γcl E.lg (mvcc.api.mvccLeases E.γ) ∗
       -- (#90 S7b, pg34, coordinator-E #84 7600057239, 7600276006) an applied index's invariant over `E`, whose
       -- floor (`appliedFloor`) holds a `¼` of `γcl`, the apply thread's share the other `¼`
       srvAppliedInvM s E γr ∗

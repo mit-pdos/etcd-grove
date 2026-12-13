@@ -85,10 +85,13 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
     srvLeadCheckOk s ∗
     -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields (`InvLeasePrimary.lean`)
-    srvLeaseClaimInv s E.γcl γr.kv ∗ srvLeaseConfInv γr.kv s ∗
+    srvLeaseClaimInv s E.γcl γr.kv (mvcc.api.mvccLeases E.γ) ∗ srvLeaseConfInv γr.kv s ∗
     -- (no-mode N3 m5a, 2026-12-06) the view's key: the deployment's auth setting; and the store
     -- runs (every built server is at `.on γa`, never `.any`)
-    ⌜γr.kv.au = on ∧ ∃ γa : auth.AuthNames, E.authMode = .on γa⌝)
+    ⌜γr.kv.au = on ∧ ∃ γa : auth.AuthNames, E.authMode = .on γa⌝ ∗
+    -- (#90 LT, ledger Session 40, gap (a)) the environment's lease-map evidence, the server's (`srvLtFix`), and the
+    -- lessor's certificate handle at the server's `ltPsi` (as the write side's `srvFieldsAtM`)
+    (⌜srvLtFix γr E⌝ ∗ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi γr)))
 
 instance srvReadFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v : ReadFields) : Persistent (srvReadFieldsAtM on s E γr v) := by
@@ -106,7 +109,7 @@ instance isServerReadM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr
 /-- **The lease-primary fields, from the reader's view** (lease timing S5 stage B: `srvReadFieldsAtM`'s
 last two conjuncts). -/
 theorem isServerReadM_leasePrimary (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl γr.kv ∗ srvLeaseConfInv γr.kv s := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl γr.kv (mvcc.api.mvccLeases E.γ) ∗ srvLeaseConfInv γr.kv s := by
   iintro #H
   iunfold isServerReadM at H
   icases H with ⟨%v, #Hv⟩
@@ -545,7 +548,7 @@ theorem isServerReadM_au (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
-  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau, -⟩
   ipureintro; exact Hau.1
 
 /-- The read view's store runs: the environment's mode is `.on γa` (no-mode N3 m5a). -/
@@ -555,8 +558,30 @@ theorem isServerReadM_authOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Re
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
-  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau, -⟩
   ipureintro; exact Hau.2
+
+/-- (#90 LT, ledger Session 40, gap (a)) **The reader's view's lease-map evidence fix** (`srvReadFieldsAtM`'s last
+conjunct). -/
+theorem isServerReadM_ltFix (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ ⌜srvLtFix γr E⌝ := by
+  iintro #Hsrd
+  iunfold isServerReadM at Hsrd
+  icases Hsrd with ⟨%v, Hsrd⟩
+  iunfold srvReadFieldsAtM at Hsrd
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%h, -⟩⟩
+  ipureintro; exact h
+
+/-- (#90 LT, ledger Session 40, gap (a)) **The lessor's certificate handle at the server's `ltPsi`, from the reader's
+view** (`srvReadFieldsAtM`'s last conjunct). -/
+theorem isServerReadM_ltPin (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi γr) := by
+  iintro #Hsrd
+  iunfold isServerReadM at Hsrd
+  icases Hsrd with ⟨%v, Hsrd⟩
+  iunfold srvReadFieldsAtM at Hsrd
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, #Hp⟩⟩
+  iexact Hp
 
 /-- **At the lease mode `none`, a committed raft log's lease table is empty** (auth-lease
 S3a, rev 6: the read side of the guard `lm = none → lt = []`; `kv_log_plain_on`, `kvLeasesOn_none`;
