@@ -51,7 +51,7 @@ theorem bornOpen_payload (c : DataNU) (γb γc : GName) (p : Option Nat) (D : ba
       monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
       dsKB c.γ p D D ∗ kbStageB c γc γb p D D ∗ monoNatLbOwn γc (uint.nat (metaIdx D)) := by
   iintro H #Hcert Hp Hn Hc
-  ihave %hpre : ⌜n < 2 → preCreateB D ∧ preCreateB D⌝ $$ [Hp Hn]
+  ihave %hpre : ⌜n = 0 → preCreateB D ∧ preCreateB D⌝ $$ [Hp Hn]
   · icases Hp with (%h | #Hclosed)
     · ipureintro; exact fun _ => ⟨h,h⟩
     · iunfold bootClosed at Hclosed
@@ -219,7 +219,8 @@ back, or become the live open row at the actual inode and durable name. -/
 theorem bornOpen_spine (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
     (L : GooseLocalGS GF) (g : DataGB) (γf : GName) (WLb : Nat → IProp GF)
     (d : DA) (n : Nat) (js : Ino) (hs : NamesH) (D : backend.Data) (γo γc : GName)
-    (hD : d.db = some D ∨ (d.db = none ∧ D = ∅)) (hz : d.db = none → n = 0) :
+    (hD : d.db = some D ∨ (d.db = none ∧ D = ∅)) (hz : d.db = none → n = 0)
+    (hn0 : n = 0 → metaIdx D = W64 0) (hn1 : n = 1 → ¬ bkPreImageU D) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     let rest := restCB c eqD (n < 3) (bornWin (some (js, hs, hs)) n) (rmLiveB γf WLb) L g.γR g.γM d;
     ⊢ rest -∗ dsKB c.γ d.prov D D -∗
@@ -289,7 +290,7 @@ theorem bornOpen_spine (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     isplitr; · ipureintro; exact hpr
     iexists R, jd, jm, js, i, hd, hm, crOutHA js hs oc, D, M, E, γo, γc, nl
     isplitr
-    · ipureintro; exact ⟨hf.1, htop, hpend, rfl, hcur, hf.2.2.2.1, rfl, rfl, rfl⟩
+    · ipureintro; exact ⟨hf.1, htop, hpend, rfl, hcur, hf.2.2.2.1, rfl, rfl, rfl, hn0, hn1⟩
     iframe HpR Hpins Hcopy Hsd Hsm Hsp Hjd Htd Hjm Htm Hsc Hn Hcl Hpin Htok H1 H2 H3 Hraw Hfloor Hroot'
     iintro !> %D0 %he
     cases he
@@ -462,12 +463,24 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpv
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0, #HB0, %hn⟩
-  have hz : d.db = none → n = 0 := fun h => hn.1 (hn.2 h)
+  have hz : d.db = none → n = 0 := fun h => (hn.2.1 h).1
+  have hn1 : n = 1 → ¬ bkPreImageU D := by
+    intro h1
+    obtain ⟨D', hdb', hnb'⟩ := hn.2.2 h1
+    rcases hD with h | ⟨h, -⟩
+    · rw [h] at hdb'; cases hdb'; exact hnb'
+    · rw [h] at hdb'; cases hdb'
   icases bornOpen_restFloor c L γf γc d D n hD hz $$ HK Htie with ⟨Hds, Hfl⟩
-  icases bornOpen_spine c eqD L g γf WLb d n js hs D γo γc hD hz $$ Hc Hds with
-    ⟨Hdbn, Hfile, #Hcert, Hds, Hsp⟩
   imod bornClient_open L γd g.γb D d isRestart Q _ (dataMB_sub_openB path) hD
       $$ Hau Hd Hnc with ⟨Hnc, Hstage, Hclient⟩
+  ihave %hn0 : ⌜n = 0 → metaIdx D = W64 0⌝ $$ [Hn Hstage]
+  · icases Hstage with (%hpre | #Hcl)
+    · ipureintro; intro _; exact bkPreImageU_metaIdx hpre.2
+    · iunfold bootClosed at Hcl
+      ihave %hv := monoNatLbOwn_valid g.γb (1 : Qp).half n 3 $$ Hn Hcl
+      ipureintro; intro h0; omega
+  icases bornOpen_spine c eqD L g γf WLb d n js hs D γo γc hD hz hn0 hn1 $$ Hc Hds with
+    ⟨Hdbn, Hfile, #Hcert, Hds, Hsp⟩
   icases bornOpen_payload c g.γb γc d.prov D n $$ Hds Hcert Hstage Hst Hcap with ⟨Hds, HK, #Hlb⟩
   imodintro
   isplitl [Hdbn Hfile HK]

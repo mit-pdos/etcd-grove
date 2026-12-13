@@ -113,6 +113,27 @@ theorem armU_of_MOk_dataAbsCrash (cl : Cluster) {C' : List LogEntry} {A : List N
   · simpa [dataAOf] using hren
   · exact Skel.Model.WDOk_of_none (by simpa [dataAOf] using hren) (by simp [dataAOf])
 
+/-- Arm `U` beside `.made md [] 0` from `armU C (.made md [] 0) d`, `C <+: C'`, and `Img C' (dataOf D')` (the stage-1
+`bh` arm of `crashU`). -/
+theorem armU_of_armU_made_img (cl : Cluster) {C C' : List LogEntry} {d : DA} {md : WalMeta} {D' : backend.Data}
+    (hU : (skelK (GF := GF) cl).armU C (.made md [] 0) d) (hC' : C <+: C')
+    (hID' : Img skelP C' (dataOf D')) :
+    (skelK (GF := GF) cl).armU C' (.made md [] 0) { d with db := some D', pend := none, ren := none, prov := none } := by
+  have hU' := (skelK_armU_iff cl C (.made md [] 0) d).1 hU
+  apply (skelK_armU_iff cl C' (.made md [] 0) { d with db := some D', pend := none, ren := none, prov := none }).2
+  refine ⟨.inr ⟨md, [], 0, rfl, Nat.le_refl 0, rfl⟩, ?_, ?_, rfl, ?_⟩
+  · intro _ D hD
+    rcases hD with h1 | h1
+    · simp only [dataAOf, Option.map_some] at h1
+      cases h1
+      exact hID'
+    · simp only [dataAOf, Option.map_none] at h1
+      cases h1
+  · intro j D hj
+    obtain ⟨himg, hci⟩ := hU'.2.2.1 j D hj
+    exact ⟨Skel.Model.Img_prefix hC' himg, hci⟩
+  · exact Skel.Model.WDOk_of_none rfl rfl
+
 /-- Arm `U` beside `.made md [] 0` from `MOk C (dataAOf d) A` and `dataCrashCU d d'` (the `rest` arm of `crashR`). -/
 theorem armU_of_MOk_dataCrashCU (cl : Cluster) {C : List LogEntry} {A : List Nat} {d d' : DA}
     (md : WalMeta) (hM : MOk (P := skelP) C (dataAOf d) A) (hc : dataCrashCU d d') :
@@ -199,26 +220,30 @@ theorem dataStoreB_osSharedInv (c : DataNU) (img : GooseLocalGS GF → w64 → b
   iframe Hsh
   ipureintro; exact ⟨hp.2.2, hp.2.1⟩
 
-/-- **`dataStoreB_crashCoreU` at arbitrary fraction `q : Qp` on `dataAbsU γd q d`** (and no `skelClb` premise,
-instantiated via `skelClb_nil`). -/
+/-- **`dataStoreB_crashCoreU` at arbitrary fraction `q : Qp` on `dataAbsU γd q d`** (taking `skelClb c.γ.cl C` and
+returning `C <+: C'` with either `dataCrashCU d d'` at stage 0 or stage 1's non-pre-`Create` `Img C' (dataOf D')`). -/
 theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (q : Qp) (d : DA) (w w' : Robust.WalAbs)
+    (q : Qp) (d : DA) (C : List LogEntry) (w w' : Robust.WalAbs)
     (hcG : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (hw' : noRecord w') (hren : d.ren = none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
-      token g.γpf -∗ dataStoreB c img eqD L g γd γf WLb -∗ dataAbsU γd q d -∗
+      skelClb c.γ.cl C -∗ token g.γpf -∗ dataStoreB c img eqD L g γd γf WLb -∗ dataAbsU γd q d -∗
       dataTokB L g -∗
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L'))) -∗
       crashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
-      ∃ d' : DA, ⌜dataCrashCU d d'⌝ ∗ RestDBw c img eqD w' L' d' := by
+      ∃ (d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
+        ⌜C <+: C' ∧ (dataCrashCU d d' ∨
+          ∃ D D', d.db = some D ∧ ¬ bkPreImageU D ∧
+            d' = { d with db := some D', pend := none, ren := none, prov := none } ∧
+            Skel.Model.Img skelP C' (dataOf D'))⌝ ∗ RestDBw c img eqD w' L' d' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro #Himg #Hdet #Hwlw Hpf0 #HDS Hda Htok Hcd #Hcr
+  iintro #Himg #Hdet #Hwlw #Hc0 Hpf0 #HDS Hda Htok Hcd #Hcr
   iunfold dataStoreB at HDS
   icases HDS with ⟨#Hinv, %hpure, #Hh⟩
   obtain ⟨hgn, hfs, hdf⟩ := hpure
@@ -235,56 +260,74 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
   subst e
   ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
   icases Hcd with ⟨⟨%R, Hin⟩, Hic⟩
-  ihave #Hc0 : skelClb (GF := GF) c.γ.cl [] $$ []
-  · iunfold skelClb; iapply isCommittedLogLb_nil c.γ.cl
   ihave #Hgd : □ (⌜¬ noRecord w'⌝ → bootClosed g.γb) $$ []
   · iintro !> %h; iexfalso; ipureintro; exact h hw'
   ihave #HA2 : □ (∀ j, ⌜j ∈ ([] : List Nat)⌝ →
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) $$ []
   · iintro !> %j %hj; cases hj
   cases ph with
-  | rest v p k sp =>
+  | rest v p k sp hd =>
     ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
-    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
+    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp hd w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
       with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
-    iexists d'
-    iframe HR
-    ipureintro; exact hcu
-  | ropen =>
-    imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R [] [] []
+    iexists d', C
+    iframe Hc0 HR
+    ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
+  | ropen js0 γo0 γc0 odb =>
+    icases dataBodyB_ropen_stage1 c eqD L γf g WLb n d js0 γo0 γc0 odb $$ Hb with ⟨Hb, %hnot1⟩
+    imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
       $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
-      with (⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩ | ⟨-, HR⟩)
+      with (⟨%Dl, %Dn, %D', %C', #HC', %hok, #Hpre, HR⟩ | ⟨-, HR⟩)
     rotate_left
     · imodintro
-      iexists { d with db := none, pend := none, ren := none, prov := none }
-      iframe HR
+      iexists { d with db := none, pend := none, ren := none, prov := none }, C
+      iframe Hc0 HR
       ipureintro
-      exact ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩
-    icases Hpre with (%hpre | #Hl2)
-    rotate_left
-    · iexfalso; iapply preFinB_lb g.γpf g.γb _ n $$ Hpf0 Hpf Hbit Hl2
+      exact ⟨List.prefix_refl C, .inl ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩⟩
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
     iunfold RestDBw at HR
     have hr' : ∀ j, (daRest d Dl D').prov = some j → j = 0 := by
       intro j hj; by_cases h : D' = Dl <;> simp [daRest, h] at hj; exact hr j hj
     ihave HR := restDBwP_unprov c img eqD (noRecord w') noWin (rmLawW w' (daRest d Dl D')) L' (daRest d Dl D') hr'
       $$ HR
-    imodintro
-    iexists { daRest d Dl D' with prov := none }
-    isplitr; · ipureintro; exact dataCrashCU_rest d hok.2.2.2 hpre
-    iunfold RestDBw
-    rw [rmLawW_unprov]
-    iexact HR
+    icases Hpre with (%hpre | #Hl1)
+    · imodintro
+      iexists { daRest d Dl D' with prov := none }, C
+      iframe Hc0
+      isplitr; · ipureintro; exact ⟨List.prefix_refl C, .inl (dataCrashCU_rest d hok.2.2.2.1 hpre)⟩
+      iunfold RestDBw
+      rw [rmLawW_unprov]
+      iexact HR
+    · ihave %hlt := preFinB_lt g.γpf g.γb _ n $$ Hpf0 Hpf [Hbit]
+      · iexact Hbit
+      ihave %hv := monoNatLbOwn_valid g.γb _ n 1 $$ Hbit Hl1
+      have hn1 : n = 1 := by omega
+      obtain ⟨D0, hdb0, hnb0⟩ := hnot1 hn1
+      have hID' : Skel.Model.Img skelP C' (dataOf D') := by
+        rcases hok.2.2.2.1 with rfl | rfl
+        · exact hok.2.2.2.2.1
+        · exact hok.2.2.2.2.2
+      imodintro
+      iexists { daRest d Dl D' with prov := none }, C'
+      iframe HC'
+      isplitr
+      · ipureintro
+        refine ⟨hok.1, .inr ⟨D0, D', hdb0, hnb0, ?_, hID'⟩⟩
+        cases d; simp [daRest]
+      iunfold RestDBw
+      rw [rmLawW_unprov]
+      iexact HR
   | ren j =>
     isimp only [dataBodyB] at Hb
     icases Hb with ⟨%Dn, %Ds, %hds, -⟩
     exact absurd (hren.symm.trans hds.2.1) (by simp)
   | running x p u r =>
+    icases dataBodyB_running_ne1 c eqD L γf g WLb n d x p u r $$ Hb with ⟨Hb, %hne1⟩
     isimp only [BornPh.inst] at Htr
-    imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R [] [] []
+    imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
@@ -297,9 +340,13 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
       cases d; simp only [snapsKeep_true]
     simp only [ed] at hok
     rw [ed]
-    icases Hpre with (%hpre | #Hl2)
+    icases Hpre with (%hpre | #Hl1)
     rotate_left
-    · iexfalso; iapply preFinB_lb g.γpf g.γb _ n $$ Hpf0 Hpf Hbit Hl2
+    · iexfalso
+      ihave %hlt := preFinB_lt g.γpf g.γb _ n $$ Hpf0 Hpf [Hbit]
+      · iexact Hbit
+      ihave %hv := monoNatLbOwn_valid g.γb _ n 1 $$ Hbit Hl1
+      ipureintro; omega
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
     iunfold RestDBw at HR
     have hr' : ∀ j, (daRest d Dl D').prov = some j → j = 0 := by
@@ -307,8 +354,9 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     ihave HR := restDBwP_unprov c img eqD (noRecord w') noWin (rmLawW w' (daRest d Dl D')) L' (daRest d Dl D') hr'
       $$ HR
     imodintro
-    iexists { daRest d Dl D' with prov := none }
-    isplitr; · ipureintro; exact dataCrashCU_rest d hok.2.2.2 hpre
+    iexists { daRest d Dl D' with prov := none }, C
+    iframe Hc0
+    isplitr; · ipureintro; exact ⟨List.prefix_refl C, .inl (dataCrashCU_rest d hok.2.2.2 hpre)⟩
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
@@ -365,9 +413,9 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) $$ []
   · iintro !> %j %hj; cases hj
   cases ph with
-  | rest v p k sp =>
+  | rest v p k sp hd =>
     ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
-    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp (.made md [] 0) d R hfs hdf hw' hr
+    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp hd (.made md [] 0) d R hfs hdf hw' hr
         $$ Himg HL Hh Hb Hin Hic with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
     iexists d', C
@@ -480,10 +528,12 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 theorem walDataB_crashU (ℓ : WalU.WalLoc) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (hdd : c.dd = ℓ.dd) (L L' : GooseLocalGS GF) (V' : Hist) (γw γd γf : GName) (g : DataGB)
-    (q : Qp) (w w0 : WalAbs) (dd : DA) (hw0 : ¬ Skel.Model.walSyncedPos (walOf w0)) (hren : dd.ren = none) :
+    (q : Qp) (w w0 : WalAbs) (dd : DA) (C : List LogEntry)
+    (hw0 : ¬ Skel.Model.walSyncedPos (walOf w0)) (hU : (skelK (GF := GF) c.γ.cl).armU C w dd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
+      skelClb c.γ.cl C -∗
       WalU.walInvU ℓ γw -∗ dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) -∗
       WalU.preW γw -∗ WalU.walUnlentU γw -∗
       dataTokB L g -∗ walPinPend γf -∗ walBootPin γf w0 -∗ token g.γpf -∗
@@ -492,11 +542,13 @@ theorem walDataB_crashU (ℓ : WalU.WalLoc) (c : DataNU)
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtxD L)) (Fs.gooseOsGS (L := atCtxD L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
       Fs.osInv (L := atCtxD L') ={⊤}=∗
-      ∃ (w' : WalAbs) (d' : DA), ⌜walAbsCrash w w' ∧ dataCrashPU (skelK (GF := GF) c.γ.cl) dd d' ∧
+      ∃ (w' : WalAbs) (d' : DA) (C' : List LogEntry), skelClb c.γ.cl C' ∗
+        ⌜C <+: C' ∧ (skelK (GF := GF) c.γ.cl).armU C' w' d' ∧
           (w' = .none ∨ ∃ md, w' = .made md [] 0)⌝ ∗
         WalU.walRestW (hG := ⟨G, atCtxD L'⟩) ℓ w' ∗ RestDBw c img eqD w' L' d' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro #Himg #Hdet #Hwi #HDS Hpw Hun Htok Hpend #Hbp Hpf Hw Hda #Hcr Hrest Hic #Hos
+  have hren : dd.ren = none := ((skelK_armU_iff c.γ.cl C w dd).1 hU).2.2.2.1
+  iintro #Himg #Hdet #HC #Hwi #HDS Hpw Hun Htok Hpend #Hbp Hpf Hw Hda #Hcr Hrest Hic #Hos
   ihave ⟨%R, #Hsh, -⟩ := dataStoreB_osSharedInv c img eqD L g γd γf _ $$ HDS
   imod WalU.walU_crashGlue L L' ℓ etcdCQ (fun st st' h => h.2) V' R γw false w
       $$ Hwi Hpw Hun [Hw] Hcr Hos Hsh Hrest with ⟨%w1, %w', %hw, Hwr, Hin⟩
@@ -511,8 +563,8 @@ theorem walDataB_crashU (ℓ : WalU.WalLoc) (c : DataNU)
   have hcG : Skel.Model.walAbsCrashG (walOf w) (walOf w') := walOf_crash hc
   imod walLbF_freeze_wand γf w0 w hw0 $$ Hpend Hbp with #Hwlw
   imod dataStoreB_crashCoreU_q etcdCQ L L' V' c img eqD g γd γf (walLbF (P := skelP) walOf γf)
-      (fun _ _ h => h.1) q dd w w' hcG hw' hren
-      $$ Himg Hdet Hwlw Hpf HDS Hda Htok [Hin Hic] Hcr with ⟨%d', %hdc, Hdr⟩
+      (fun _ _ h => h.1) q dd C w w' hcG hw' hren
+      $$ Himg Hdet Hwlw HC Hpf HDS Hda Htok [Hin Hic] Hcr with ⟨%d', %C', #HC', %hdc, Hdr⟩
   · iframe Hic
     iexists R
     iunfold WalU.dataIn at Hin
@@ -520,10 +572,23 @@ theorem walDataB_crashU (ℓ : WalU.WalLoc) (c : DataNU)
     rw [hdd]
     iexact Hin
   imodintro
-  iexists w', d'
-  iframe Hwr Hdr
+  iexists w', d', C'
+  iframe HC' Hwr Hdr
   ipureintro
-  exact ⟨hc, dataCrashPU_of_holds c.γ.cl dd d' hdc, e ▸ hu⟩
+  refine ⟨hdc.1, ?_, e ▸ hu⟩
+  rcases hdc.2 with hcu | ⟨D0, D', hdb0, hnb0, rfl, hID'⟩
+  · have hU' := skelK_IF_crashU (GF := GF) c.γ.cl C w w' dd d' hU hc (dataCrashPU_of_holds c.γ.cl dd d' hcu)
+    have h1 := (skelK_armU_iff c.γ.cl C w' d').1 hU'
+    apply (skelK_armU_iff c.γ.cl C' w' d').2
+    refine ⟨h1.1, ?_,
+      fun j D hj => ⟨Skel.Model.Img_prefix hdc.1 (h1.2.2.1 j D hj).1, (h1.2.2.1 j D hj).2⟩, h1.2.2.2⟩
+    rcases e ▸ hu with rfl | ⟨md, rfl⟩
+    · exact h1.2.1
+    · intro h0 D hD; exact Skel.Model.Img_prefix hdc.1 (h1.2.1 h0 D hD)
+  · rcases hu with rfl | ⟨md, rfl⟩
+    · exact absurd (skelK_IF_preImage (GF := GF) c.γ.cl C dd hU D0 (.inl hdb0)) hnb0
+    · subst e
+      exact armU_of_armU_made_img c.γ.cl hU hdc.1 hID'
 
 /-- **The unborn WAL + born data store crash after `Create`, before `StartNode` (`FreshSpecs.crashR`'s store part)**:
 0 later credits. -/

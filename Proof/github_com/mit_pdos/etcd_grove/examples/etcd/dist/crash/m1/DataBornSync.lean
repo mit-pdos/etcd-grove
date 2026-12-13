@@ -174,7 +174,8 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc : GName) (p : Option Nat)
     (odb : Option backend.Data) (D : backend.Data) (γB : BNames) (hs : NamesH)
-    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) (hi : hs.cur !! go!"db" = some (.file i)) :
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) (hi : hs.cur !! go!"db" = some (.file i))
+    (hpre : bkPreImageU D) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb) -∗
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ runHBAt c L γf g.γb (γo, i, p, γc) γB -∗ £ 1 -∗
@@ -206,7 +207,7 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   icases Hb with ⟨%hpr, %R, %jd, %jm, %js0, %i0, %hd, %hm, %hs0, %D0, %M, %E, %γo0, %γc0, %nl,
     %hf, #HpR, #Hpins, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, -, Htok, Hc1, Hc2, Hc3,
     #Hfl, Hraw, Hfr, Hroot⟩
-  obtain ⟨hR, hown, hpend, hdb, hi0, hmap, ejs, eo, ec⟩ := hf
+  obtain ⟨hR, hown, hpend, hdb, hi0, hmap, ejs, eo, ec, -, hn1⟩ := hf
   subst js0; subst γo0; subst γc0
   ihave %eh := osNames_agree (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) hs0 hs $$ Hdbn Hcode
   subst hs0
@@ -240,7 +241,7 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
     isimp only [runMemberRest, lendBB]
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hroot
-    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial⟩
+    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, fun h => hn1 h hpre⟩
     iexact Hfr
   imodintro
   iframe Hnc Hcode Hpv Hfloor Hdir Hpk
@@ -281,7 +282,7 @@ theorem bornROpen_runName (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc : GName) (p : Option Nat)
     (odb : Option backend.Data) (D : backend.Data) (γB : BNames) (sd : GoString)
-    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) :
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) (hpre : bkPreImageU D) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb) -∗
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ runHBAt c L γf g.γb (γo, i, p, γc) γB -∗ £ 1 -∗
@@ -301,7 +302,7 @@ theorem bornROpen_runName (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   icases sync_name sd L js i odb $$ Hname with ⟨%hs, %hi, Hn, Hdur, Hback⟩
-  imod bornROpen_run c img eqD L g γd γf WLb js i γo γc p odb D γB hs htrans hi
+  imod bornROpen_run c img eqD L g γd γf WLb js i γo γc p odb D γB hs htrans hi hpre
     $$ Hs Hv Hpv Hrun Hlc Hn Hdur Hnc with ⟨Hnc, Hn, Hrest⟩
   imodintro
   iframe Hnc Hrest
