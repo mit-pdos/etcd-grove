@@ -47707,3 +47707,21 @@ least the old realizations. No change to the final statement, an axiom or truste
   the `rest` arm's formula (the level's link mode), not a new arm.
 - **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
   statement.
+
+## 2026-12-13 — P1 in code: the cap in the payload, the floor row in the store (data-r5 lead 5; item 1 step B point (2))
+
+- **Spec:** `kbStageB` (DataBornStage), the `ropen`/`ren`/`run` arms of `dataBodyB`, the record and run pins
+  (`recHB`, `runHB`), `bornRunF`. I-S, I-B, I-L. Implements ledger 41af8b64f80's P1.
+- **Change (untrusted; decided):**
+  - `kbStageB c γc γb r Dl Dn`: its last parameter is now the backend's cap `γc`, and the payload holds
+    `monoNatAuthOwn γc 1 (idx Dl)` in place of `bornFloor γf Dl Dn`. Every step raises it to the new `Dl`.
+  - New `floorRowB γf γc := ∃ f, monoNatAuthOwn γf 1 f ∗ monoNatLbOwn γc f`: the store's floor below the cap of the
+    backend its arm names. The `ropen`, `ren` and `run` arms hold it. The record pin (`g.γO`) and the run pin (`g.γK`)
+    gain the cap's name as their last field, so the arm and the registry agree on `γc`.
+  - The `rest` arm keeps the floor as today (`dsKBF`'s `bornFloor γf D D`, or the bare authority): no backend is open
+    there, so the bound is pure. Reason for the second form: a different fact (no cap exists), not a moved token.
+  - `kbStageB_open` allocates the cap at `idx D` and returns the floor row; `kbStageB_crash` and
+    `kbStageB_rmLive_above` take the floor row and give back `bornFloor γf Dl Dn` (cap ≥ f, `idx Dl ≤ idx Dn`), so the
+    crash lemmas are unchanged past that point.
+- **Not yet:** P2 (`f ≤ j` at the take) and the rename's cap allocation and pin move (steps B/C).
+- **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
