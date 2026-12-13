@@ -51132,3 +51132,10 @@ the trivial ones take `openPreR_of_openPre`.
   below `H0`'s last commit (then it is in the certified prefix: `walSnapsAbove_inPrefix`).
 - **Evidence:** scratch `/shared/tmp/zeldovich-proving-3/wal/l16/L16B.lean`: the whole form implies B', lead 14's
   counterexample and the catch-up cut satisfy B', and the consumer lemma.
+- **Amendment (same day, before the code commit):** A is carried at no snapshot location and generation-free:
+  `walDangR cl Hc := ∃ hG0, walDanglingValid (hG := hG0) cl none Hc` (snapshot validity only), so `walRestWR` and
+  `storeRecR` keep their signatures. At the member's `sloc` it is refutable at the owner arm: catch-up's `SaveSnapshot`
+  record (synced, above the commit, before its `Save`) is live and dangling at a kept cut, and its index is the
+  backend's (`srvSnapSd`'s floor arm), with no `.snap.db` (`snapSaved`). The record's `sl` is existential, so `none`
+  suffices for it. Open (producer side, not yet built): the pre-handoff crash at that cut needs the catch-up
+  snapshot's `snapshotValid` for `walDangR` (`cu.snap.law` does not give it; its caller's boot facts may).
