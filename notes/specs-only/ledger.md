@@ -51014,3 +51014,42 @@ the trivial ones take `openPreR_of_openPre`.
   writer link the live producer owes the I-L close and the swap producer
   owes the new physical image bound. This adds no assumption that a plain
   link entails a writer link. No trusted change or final theorem change.
+
+## 2026-12-13 — keepfix (c) step 2: the consistent index certifies its raft term (`srvRtCert` in `srvCIP`/`metaRkOk`), the apply thread's mirror certificate `mirOk` (T3-open lead 8)
+
+- **Spec.** `srvCIP` (CIPair); `metaTMR`/`metaRkOk`, `hook_pairP`, `metaTMR_after_save`, `ci_hook_backend_runC`, `ci_saveSpecC`
+  (CindexBackend); `wp_ci_setRaftTerm`, `hookSpec` (InvServer); `EtcdServer.applyEntryNormal.spec`, `apply.specAt`,
+  `applyEntries.specBatchAt`, `applyAll.specBatch`/`.specSnapM`, `applySnapshot.specSnapM`; `rnRtOk` (InvRaftNode);
+  `applyBuiltR` (AuthCompRows), `srvRestartAtR`, `applyResR`; new `mirOk`, `rtCov`, `dsRt_of_rkOk`.
+- **Defect.** The server's hooks cannot certify `dsRt`'s certified arm (`srvStoreHk`, `m1/BornHkReal.lean`; T3-open lead 7's
+  gap (ii)): `srvCIP` keeps `rt ≠ 0` but no `srvRtCert cl k rt`, so neither the save (`UnsafeSave`'s `□ P k t rt`) nor the
+  batch lock (`metaRkOk`'s tagged arm `rt ≠ 0` only) knows the raft-term key's term is certified. codex-1's
+  `registeredHk`/`generationHk` assume it.
+- **Evidence.** `CindexBackend.lean` `metaTMR` docstring ("Step 2 adds the certificate"), `AuthCompRows.lean` `applyBuiltR`
+  ("step 2 adds its certificate"); reach check `/shared/tmp/zeldovich-4/tracks/t3/dsrt/chk1.raw`.
+- **Proposed change.**
+  1. `srvCIP cl greg gdn k t rt := srvCIPair cl k t ∗ ((⌜rt ≠ 0⌝ ∗ srvRtCert cl k rt) ∨ bootIdx greg gdn k)`;
+     `srvCIP_of_triple0` becomes `srvCIP_of_triple` (from `srvCITriple`).
+  2. `metaRkOk`'s tagged arm `∃ rt, ⌜r = some (m.1, rt) ∧ rt ≠ 0⌝ ∗ □ srvRtCert cl m.1 rt` (and `metaTMR`'s the same);
+     `hook_pairP` also returns `⌜k = 0 ∨ rtm = 0⌝ ∨ □ srvRtCert cl k rtm`; `metaTMR_after_save` takes it.
+  3. `ci_hook_backend_runC`/`ci_saveSpecC`'s `hHk` receives `□ metaRkOk cl γA.ph m (metaRaftTermOf S)` besides
+     `□ (Hc … ∨ applyRetired γA)` (weaker for callers).
+  4. `dsRt_of_rkOk`: `metaIs S m → metaRkOk cl π m (metaRaftTermOf S) ∗ dsRtAt cl π.m0.1 π.rk0 ⊢ dsRt cl none S`, the
+     opened row `dsRtAt` (index 0, or the opened key certified) a named input (gap (ii-b), T3-open lead 10).
+  5. `wp_ci_setRaftTerm` takes `□ (⌜rt = 0 ∨ uint.Z r ≤ uint.Z rt⌝ ∨ ∃ c, committedAtTerm cl srvClusterN r c)`
+     (`committedAtTerm_mono_term`); boot (`rt = 0`) unchanged — no new hypothesis on the proved boot paths
+     (`bootstrapBackend`, `BootRestartWal(k)`, `BootRestartG`: their stored pairs are all in the `bootIdx` arm).
+  6. `hookSpec`'s `srvCITriple0` becomes `srvCITriple` (T3 lead 12's file); `applyEntryNormal.spec`/`apply.specAt` take
+     `□ srvRtCert cl m.index rt`; `applyEntries.specBatchAt` takes `rtCov cl rt n := ⌜rt = 0⌝ ∨ ∃ c, committedAtTerm cl rt c
+     ∗ ⌜n ≤ c⌝` with every unapplied index `≤ n`; `applyAll` takes and returns `mirOk γn rtm := ⌜t0 ≤ rtm⌝ ∗ (⌜rtm = t0⌝ ∨
+     ∃ c, committedAtTerm cl rtm c)` beside `ciRaftTerm`, and derives `rtCov` at `rtMax rtm rt` from `rnRtOk`;
+     `rnRtOk`'s zero case gains `n = 0 ∨ ∃ c, committedAtTerm cl t0 c ∗ ⌜n ≤ c⌝` (`rnRtOk_of_hsC`: `p.Term = t0`, from
+     `rnHsC`) and the nonzero case `t0 ≤ rt ∨ ∃ c, committedAtTerm cl t0 c` (open: from the loop's `prevHardSt`
+     monotonicity, or the seed certificate below); the snapshot reload certifies the image's index at the mirror from
+     `rnRtOk`'s `ct`.
+  7. Seeds: `applyBuiltR`'s mirror row gains `mirOk` (first start: `t0 = rt = 0`; crash restart: `restartFactsLaw`'s
+     `committedAtTerm γ.cl S.term S.commit` with `σ.hs.Term' = S.term` = `γrn.t0`; `NewServerR`: `σ.hs.Term' = S.term`,
+     its `S` commit certificate); `srvRestartAtR`/`applyResR` follow.
+- **Decision.** Rulings #92 7672924157 (coordinator-E): the four bootstrap rows (`wp_proof_dist`/`One`/`Unserved`/`Restart`,
+  posts at the stronger `srvCIP`/`metaTMR`, form-only) OK, to Frans as position 7, on condition the proved boot paths need
+  no new hypothesis; `applyBuiltR`'s `mirOk` untrusted; W06 STRONGER accepted. `etcd_robust.spec` reaches none.
