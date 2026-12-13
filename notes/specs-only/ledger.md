@@ -41889,6 +41889,32 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   3. **Not changed.** No axiom, no trusted text, no existing spec. `SpecPlan/` has no stream-registration spec.
   4. **Then:** the method/run contracts (as `etcd_watchMethodOk`, `etcd_watch_served`), the served chain, the
      conversions and the wiring into `leaseEnts_rev`/`leaseEnts_served`.
+- **Session 53 (2026-12-13): the keep-alive stream's run contract and served entry, wired into the auth-off Lease
+  entries (closing `leaseEnts_rev`'s keep-alive `sorry`), watch's shape.** One defect, in the start's vocabulary.
+  1. **Defect (`etcdstart.grpcUpMAt`, `Proof/.../lib/etcdstart/Defs.lean`).** Too weak for its user
+     `Serve_dist.servesOff_law_holds`: its Lease service `grpcLeaseUp s C.A regs` says the `*quotaLeaseServer` `ql`'s
+     unary methods are among `regs`, nothing of the streams, so the law cannot find the `LeaseKeepAlive` stream's
+     registration (`v3rpc.leaseSReg ql ∈ sregs`) the table's keep-alive entry is served through. **Evidence:**
+     `grpcServesEnt`'s stream clause quantifies over the registrations of the name in `sregs`; `v3rpc.Server`'s post
+     (`serverRegsOk_sub`) already gives `leaseSReg ql ∈ sregs` at `ServeAt.lean`'s producer. **Change:** new
+     `grpcLeaseUpS s A regs sregs` (`grpcLeaseUp`'s body with `∧ v3rpc.leaseSReg ql ∈ sregs` in its pure part;
+     `grpcLeaseUpS_up` back to `grpcLeaseUp`); `grpcUpMAt` holds it in place of `grpcLeaseUp s C.A regs`;
+     `grpcLeaseUp` and its other users unchanged.
+  2. **Linked (new, `v3rpc/Results.lean`, section `leaseKeepAlive`).** `kaMethod q s E γl γk` (the
+     `GrpcStreamMethod` record, `/etcdserverpb.Lease/LeaseKeepAlive`, `dn := kaDn … (auth.mdTokenOf md)`);
+     `etcd_ka_served` (`etcd_kaMethodOk` at the stream bundle, then `srvStreamRunOk_of_pools`: `grpcStreamRunOk`
+     and the spec at `dn`, as `etcd_watch_served`); `srvStreamBundle_kaSlot`, `etcd_ka_served_chain` (the chain
+     `[ims, is]`, as `etcd_watch_served_chain`).
+  3. **Conversions (new, `ServeOffLinked.lean`).** `kaUp_of_view` (`leaseKAUpV γk` to `kaUp E γl γk'` at
+     `kvCongr γk' γk`, from `authPubLbM E.authMode 0`, `lessorLb γl 0`; `grantSeenK` by `kvCongr`'s `lt`,
+     `realTimeLbXG` is `realTimeLbX` at the heap's global names); `kaDnV_of_kaDn` (`kaDn` to `etcdLeaseKADnV` at
+     `γk'.au = false`, `γk'.lm = .revocable`: the `au = true` disjunct refuted, `revokeTokK`/`expiryEvK` by `kvCongr`,
+     `validUntilK` from `∃ e, validUntilUnderK`); `kaEnt_served` (the entry, as `watchEnt_served`).
+  4. **Wiring.** `leaseEnts_rev` takes the keep-alive entry served (in its persistent bundle) and closes its
+     `sorry`; `leaseEnts_served` takes the stream chain `[ims, is]` (in place of any `sics`), its interceptors'
+     contracts, `grpcLeaseUpS` and `ServerMethodSets`, and serves it by `kaEnt_served` in the revocable mode;
+     `servesOff_law_holds` passes them from `grpcUpMAt`.
+  5. **Not changed.** No axiom, no trusted text (`S2Interim.lean` untouched), no `SpecPlan/` counterpart.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

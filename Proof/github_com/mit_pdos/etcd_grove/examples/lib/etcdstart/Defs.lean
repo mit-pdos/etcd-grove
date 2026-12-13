@@ -575,6 +575,32 @@ instance grpcLeaseUp_persistent (s : Loc) (A : v3rpc.KVAns GF)
     (regs : List (GoString × GoFunc × GoInterface)) : Persistent (grpcLeaseUp (GF := GF) s A regs) := by
   unfold grpcLeaseUp; infer_instance
 
+/-- **`grpcLeaseUp` with the keep-alive stream's registration** (#90 E2, ledger Session 53): the Lease service's
+`*quotaLeaseServer` `ql` also registers `LeaseKeepAlive` among the streams `sregs` (`v3rpc.leaseSReg ql`), which
+the auth-off table's keep-alive entry is served through (`Serve_dist.servesOff_law_holds`). -/
+def grpcLeaseUpS (s : Loc) (A : v3rpc.KVAns GF) (regs sregs : List (GoString × GoFunc × GoInterface)) :
+    IProp GF :=
+  iprop(∃ (ql pl : Loc) (lcid lmid : w64),
+    ⌜(∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) ∧ v3rpc.leaseSReg ql ∈ sregs⌝ ∗
+    v3rpc.quotaLeaseServerAt ql
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩ s ∗
+    v3rpc.leaseServerAt pl s A lcid lmid)
+
+instance grpcLeaseUpS_persistent (s : Loc) (A : v3rpc.KVAns GF)
+    (regs sregs : List (GoString × GoFunc × GoInterface)) :
+    Persistent (grpcLeaseUpS (GF := GF) s A regs sregs) := by
+  unfold grpcLeaseUpS; infer_instance
+
+open Iris.ProofMode in
+/-- `grpcLeaseUpS` forgets the stream's registration. -/
+theorem grpcLeaseUpS_up (s : Loc) (A : v3rpc.KVAns GF) (regs sregs : List (GoString × GoFunc × GoInterface)) :
+    grpcLeaseUpS (GF := GF) s A regs sregs ⊢ grpcLeaseUp s A regs := by
+  unfold grpcLeaseUpS grpcLeaseUp
+  iintro ⟨%ql, %pl, %lcid, %lmid, %h, #Hq, #Hl⟩
+  iexists ql, pl, lcid, lmid
+  iframe #
+  ipureintro; exact h.1
+
 /-- **What `v3rpc.Server` and `Listen` return** (the ghost step's input): the gRPC server `gs`
 being built with etcd's interceptor chains and services (`v3rpc.Server.spec`'s postcondition, at
 the configuration `C` `grpcCfgOk_of_started` gives: the KV answers of the server's views at
@@ -832,7 +858,7 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-    netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗
+    netListenerOpen lis addr ∗ grpcLeaseUpS s C.A regs sregs ∗
     v3rpc.etcdUnaryIcs s [il, im, iu])
 
 open Iris.ProofMode in

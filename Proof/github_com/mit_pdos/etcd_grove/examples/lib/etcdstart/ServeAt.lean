@@ -98,11 +98,11 @@ theorem Serve.wp_proofAt
   subst Hlerr
   wp_auto
   obtain ⟨hRs, hRE, hRw, hRγ, hRm⟩ := HR
-  ihave #Hlu : grpcLeaseUp s C.A regs $$ []
-  · iunfold grpcLeaseUp
+  ihave #Hlu : grpcLeaseUpS s C.A regs sregs $$ []
+  · iunfold grpcLeaseUpS
     iexists ql, pl, lcid, lmid
     iframe #
-    ipureintro; exact Hregs.2.2.2.1
+    ipureintro; exact ⟨Hregs.2.2.2.1, Hregs.2.2.2.2.1⟩
   ihave Hup : grpcUpMAt ρ.kv.au s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis]
   · iunfold grpcUpMAt
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
