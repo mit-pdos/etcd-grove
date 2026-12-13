@@ -50,13 +50,33 @@ private theorem wp_store_state_leader (c : CfgM) (r : Loc) (id : w64) (s : NStat
   raft.wp_store_stateC c r id s .leader (fun _ _ => Hcfg) (Hpr := fun _ => Hpr)
     (Hrt := fun _ => Ht) (Hrt0 := fun _ => Ht0) (Hhs := fun _ => Hhs) (Hpa := fun _ => Hpa)
 
-theorem raft.becomeLeader.wp_proof
+/-- I-R. Retain the intermediate election facts for the first broadcast.
+Only the self progress changes after reset, and the floor belongs to the old log. -/
+theorem raft.becomeLeader.wp_proof_reset
     (wp_raft_reset : raft.reset.spec (GF := GF) (hG := hG))
     (wp_traceBecomeLeader : traceBecomeLeader.spec (GF := GF) (hG := hG))
     (wp_raftLog_lastIndex : raftLog.lastIndex.spec (GF := GF) (hG := hG))
     (wp_raft_appendEntry : raft.appendEntry.spec (GF := GF) (hG := hG))
     (wp_Progress_BecomeReplicate : tracker.Progress.BecomeReplicate.spec (GF := GF) (hG := hG)) :
-    raft.becomeLeader.spec (GF := GF) (hG := hG) := by
+  ∀ (c : CfgM) (r : Loc) (id : w64) (s : NState) (G G1 G2 G3 : IProp GF) (k0 : Nat),
+  s.role ≠ .follower →
+  s.role ≠ .leader →
+  s.term ≠ W64 0 →
+  uint.Z s.gh.sn.t0 < uint.Z s.term →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
+      "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
+      "#Hrc" ∷ ⧖ k0 ∗
+      "HG" ∷ G ∗
+      "Hgbl" ∷ (G -∗ HookGate s.gh.tr r (NodeEvOf (W64 3) id (becomeLeaderPre id s) c) G1) ∗
+      "Hgrep" ∷ (⧖ (k0 + 1) -∗ G1 -∗ HookGateN s.gh.tr r (NodeEvOf (W64 5) id (becomeLeaderPre id s) c) 1 G2) ∗
+      "Hgack" ∷ (G2 -∗ HookGateOpt s.gh.tr r (sendOutGate id (becomeLeaderLog id s) c MsgAppResp
+          [selfAck id (becomeLeaderLog id s)]) G3) }}
+    (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"becomeLeader")) (Val #()))
+  {{ (pvs : GMap w64 Progress), RET #();
+      ownRaftPhysCV c c.voters r id { becomeLeader id s with prvals := pvs } ∗
+      ⌜prvalsMatch pvs = resetMatched id (logLast s.logst) s.prvals ∧
+        LogNoWrap s.logst ∧ uint.Z s.logst.fl ≤ uint.Z (logLast s.logst) ∧
+        ∀ v p, pvs !! v = some p → v ≠ id → ResetPr id (logLast s.logst) v p⌝ ∗ G3 }} := by
   intro c r id s G G1 G2 G3 k0 Hrole Hnl Hnz Hlt0
   wp_start as Hpre
   iNamed Hpre
@@ -68,6 +88,12 @@ theorem raft.becomeLeader.wp_proof
   have Hcfg : id ∈ c.voters := Hv Hrole Hnl
   -- (stage R8a) `lastIndex() + 1` does not wrap: `reset`'s values are within the log
   icases ownRaftPhysC_prvals_ok c r id s $$ Hphys with ⟨-, %Hnw, Hphys⟩
+  icases ownRaftPhysC_log_same c r id s $$ Hphys with ⟨Hlog, Hback0⟩
+  icases ownRaftLog_fl _ _ $$ Hlog with ⟨%Hfloor, Hlog⟩
+  ihave Hphys := Hback0 $$ Hlog
+  have Hbound : uint.Z s.logst.fl ≤ uint.Z (logLast s.logst) := by
+    rw [Hnw.logLast_Z]
+    exact Int.le_trans Hfloor.1 (Int.le_trans Hfloor.2.1 Hfloor.2.2.1)
   wp_auto
   -- `becomeLeader` panics on a follower; by assumption we are not one.
   have Hnf : stateW64 s.role ≠ W64 0 := by
@@ -241,7 +267,26 @@ theorem raft.becomeLeader.wp_proof
   dsimp only at Hpv0 ⊢
   rw [prvalsMatch_insert_same _ _ p0 (progressBecomeReplicate p0)
     Hpv0 rfl]
-  exact Hmr
+  refine ⟨Hmr, Hnw, Hbound, ?_⟩
+  intro v p hv hne
+  rw [GMap.lookup_insert_ne _ _ (Ne.symm hne)] at hv
+  exact Hrp v p hv
+
+theorem raft.becomeLeader.wp_proof
+    (wp_raft_reset : raft.reset.spec (GF := GF) (hG := hG))
+    (wp_traceBecomeLeader : traceBecomeLeader.spec (GF := GF) (hG := hG))
+    (wp_raftLog_lastIndex : raftLog.lastIndex.spec (GF := GF) (hG := hG))
+    (wp_raft_appendEntry : raft.appendEntry.spec (GF := GF) (hG := hG))
+    (wp_Progress_BecomeReplicate : tracker.Progress.BecomeReplicate.spec (GF := GF) (hG := hG)) :
+    raft.becomeLeader.spec (GF := GF) (hG := hG) := by
+  intro c r id s G G1 G2 G3 k0 Hrole Hnl Hnz Hlt0
+  wp_start_folded as Hpre
+  wp_apply (raft.becomeLeader.wp_proof_reset wp_raft_reset wp_traceBecomeLeader
+    wp_raftLog_lastIndex wp_raft_appendEntry wp_Progress_BecomeReplicate
+    c r id s G G1 G2 G3 k0 Hrole Hnl Hnz Hlt0) $$ [$Hpre] as %pvs ⟨Hphys, %Hpost, HG3⟩
+  iapply HΦ
+  iframe Hphys HG3
+  ipureintro; exact Hpost.1
 
 end proof
 

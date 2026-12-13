@@ -275,6 +275,11 @@ One entry per defect, newest first, in this format:
   - **Reach.** None of these statements is in `etcdBootCOff_img`'s type closure (`builtRF`, `specRCore`,
     `RestartSeam`, `imgRestart.law` are reached only by `NewServerImageLaw4`/`KSwalk`/`StartImageRow`; checked by
     ClosureChk at the commit).
+## 2026-12-12 G10/W73. Preserve the visited set at the first broadcast (#92, 7658242303, 7658340491)
+
+- **Question.** Can the actual ProgressTracker.Visit call at raft.bcastAppend propagate the reset positions and pause each visited nonlocal probe? The current proof retains Match and the messages, which cannot recover this property.
+- **Evidence.** FounderVisit.firstVisit already handles the self and peer map updates. The Go closure has an explicit self skip and calls sendAppend at the visited key. A paused probe stays paused, and a nonempty successful probe advances the sent counters without changing the reset Next. The missing step is the actual call with the tracker temporarily split from the rest of the raft object.
+- **Decision and polarity.** Check a conditional broadcast proof with the stronger local sendAppend result. Retain the actual Go call, masks, frame and ordinary message guarantees. A subcall returning the local progress update promises more, the broadcast consumes that guarantee and returns a stronger post at the election precondition. Prove the subcall before linking. No existing spec changes, deployment assumptions or additional TCB inputs.
 
 ## 2026-12-11: `builtI`'s `.image` arm and `etcdstart.memberUpLK true`'s stop right -- unprovable at a crash-aware restart (restart walk G3/G5, zeldovich-proving-3; branch `restartwalk/2026-12-11`)
 
@@ -44310,3 +44315,28 @@ spec passed in as in NodeBridge. No existing statement or trusted text changes.
 Prove the third confRowW case from the members image at the applied prefix,
 with its confView and the snapshot configuration bound. Add standalone
 BootConfRows lemmas only. No existing statement or trusted row changes.
+
+## 2026-12-12 — G10/F4, fixed founder and publication checks (#92 7655873667)
+
+- **Scope (I-R, I-W, I-N).** New supporting lemmas on the existing Raft model, without changing an existing spec, predicate, theorem A or trust boundary. Compare the changer's existing-id branch with its fresh case, the reset and nonempty probe transitions with the current progress summaries, and durable evidence with the current message facts. These results must distinguish a local transition from a proof that a caller establishes its inputs.
+- **Evidence.** At raft f3888e784685 the first probe of a new leader follows its no-op. A stale heartbeat can queue an index-zero AppResp in a candidate's batch that a newly elected leader flushes before its next write. An empty-context heartbeat response can cross a restart. The application must identify the sender and justify any saved-state evidence at publication, for the same member across incarnations.
+- **Review boundary.** PrKeptAt currently permits fresh progress for any id and forgets pause even in the copied case. bcastAppend's post preserves Match. replicationFrom covers App and Snap. Empty-context HeartbeatResp has no durable fragment in isMessage. Any contract strengthening, including changing the network payload or extending these existing definitions, needs a separate ledger entry and coordinator review before the edit. No change to a reached premise in this step.
+
+## 2026-12-12 — G10/F4, first broadcast read (#92 7656021947)
+
+- **I-R.** Prove a supporting WP for the existing raftLog.entries body at a reset peer's Next following append. Its two callees already return enough information. In particular, raftLog.slice returns a nonempty prefix on success. The general entries proof discards nonemptiness. Use the floor bound from the pre-append log to exclude compaction at Next, inclusive of an old last index at the base.
+- **Scope.** A derived proof from the same two callee specs, with no existing declaration, trust row or premise of theorem A changed. No strengthening of the public API in this step.
+
+## 2026-12-12 — G10/F4, election and entered state (#92 7656127223)
+
+- **I-R.** Factor the existing becomeLeader proof through a local stronger result. Retain ResetPr for every non-self peer and the original floor and log bounds. This strengthens the helper's positive result only. Keep the existing wp_proof type and its callee contracts unchanged. Check the previous term read at the floor and the pause after sent entries.
+- **I-W, I-N.** Lift the entered acknowledgement argument to raftStateU and the existing receive facts, including F3 for snapshots from an older term. These lemmas do not assert that every snapshot or every response carries the fragment. No existing statement or trust row changes.
+
+## 2026-12-12 — G10 W72–74 after v6 (#92 7656432380)
+
+- **I-R.** Derived local lemmas for physical copies, non-self peers in the existing Visit domain, and the exact AppRespRan guard. Strengthen the local description of an unsaved peer to a paused Probe with Next above one (from the nonempty boot prefix). Check the ignored-zero and status cases independently of the transport choice. No new premise for an existing caller or change to Visit.
+- **I-N, I-W.** Derive what entered campaign state and current leader Ready facts imply about the durable sender, distinguishing local loopback from publication. Reuse current APIs only. No change to theorem A, origin, progress, message or network contracts pending coordinator review. No new axiom or trusted result.
+
+## 2026-12-12 — G10 W74, recover the StateType record (#92 7656546404)
+
+- **I-W, I-R.** Add a derived bridge from the guarded early publication evidence at a member to the existing raftProtoX over the same member's surviving WAL. Derive walHasState, then instantiate the existing saved-commit lemma with its independent walSavesBoot premise. Prove the general fold fact on histories, including dropped snapshots. No new premise on an existing statement, no assumption of the publication evidence at any network boundary, and no reach or polarity change to theorem A.
