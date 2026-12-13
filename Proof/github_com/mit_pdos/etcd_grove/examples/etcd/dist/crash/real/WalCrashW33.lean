@@ -1,6 +1,8 @@
 /- Lean-first. W33, W77. The restart store's crash at the image interface. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalStoreW33
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalOpenPins
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalDurCommitLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRestCrash
 
 @[expose] public section
@@ -34,7 +36,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L'))
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V')
-      (WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ) (raftProtoX cl id) := by
+      (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜savedBootR cl id w⌝)) (raftProtoX cl id) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : CrashGS GF := (atCtx L).goose_crashGS
   letI := srvAnyStor (GF := GF)
@@ -47,14 +49,14 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   imod storeR_crash (atCtx L') a γw cl id sd ⊤ CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top
     $$ Hi Htk Hcr Hlc with ⟨Hct, (⟨-, Hd⟩ | Hpre)⟩
   · iunfold storeDurR at Hd
-    icases Hd with ⟨%asm, %γn, %νk, %h, %md, %Hp, %n, %he, #Hbind', #Hdur, #Hhand, Htk, Hstop, #Hsyn, #Hlb, Hlc⟩
+    icases Hd with ⟨%asm, %γn, %νk, %h, %md, %Hp, %n, %he, #Hbind', #Hdur, #Hhand, Htk, Hstop, #Hsyn, #Hlb, Hlc, #Hboot⟩
     ihave %he' := storeBindR_agree γw γb νk.γc x νk.x $$ Hbind Hbind'
     obtain ⟨rfl, rfl⟩ := he'
-    obtain ⟨rfl, rfl, rfl, hrk, hn, hnz, hmd⟩ := he
+    obtain ⟨rfl, rfl, rfl, hrk, hn, hnz, cid, hmd⟩ := he
     have hk := walKeep_crashK_img L L' ℓ Q hQ V' γn id νk h 1 (rnCommitLb νk.γc) (fun _ => by iintro H; iexact H)
     unfold walKeep_crash.spec at hk
     imod hk $$ [] [Hlc Htk Hnode Hstop Hct] HCW Hcr with
-      ⟨%w, %w', %C, %A, %hok, #HC, #HA, #Hlaw, Hr, HX, HD⟩
+      ⟨%w, %w', %C, %A, %hok, #HC, #HA, #Hlaw, ⟨Hr, %hmeta⟩, HX, HD⟩
     · iframe Hdur Hcl
       iexists γw, md
       iframe Hhand
@@ -70,18 +72,32 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
         · iexists n, Hp
           iframe Hsyn Hlb
           ipureintro; exact ⟨hn, List.length_pos_iff.2 hnz⟩
-        · ipureintro; exact ⟨rfl, hmd⟩
+        · ipureintro; exact ⟨rfl, id, cid, hmd⟩
       · ipureintro; exact Nat.le_refl _
+    ihave %hBoot := Hlaw $$ %γn.cl.bootLen Hboot
+    have hsaved : savedBootR γn.cl id w' := by
+      intro σ hσ
+      refine ⟨?_, ?_⟩
+      · obtain ⟨H, m, rfl⟩ := hmeta
+        exact ⟨cid, hmd⟩
+      · exact walBoot_le (Perennial.EtcdGrove.Skel.Model.WOk_crash hok.2.1 hok.2.2) hσ
+          (Perennial.EtcdGrove.Skel.Model.walDurCommitGe_crash hok.2.2 hBoot.1)
     imodintro
     iexists w, w', C, A
-    iframe HC HA Hr HX HD
+    iframe HC HA HX HD
     isplitr
     · ipureintro; exact hok
+    isplitr
+    rotate_left
+    · isplitl; · iexact Hr
+      ipureintro; exact hsaved
     imodintro
     iintro %j Hj
     iapply Hlaw $$ %j
     iapply Hconvert $$ %j Hj
   · icases Hpre with ⟨%Hs0, %H, %md, %m, %hok, Hp, #Hcert, Hcb⟩
+    iunfold bootPendingR at Hp
+    icases Hp with ⟨Hp, %hboot⟩
     iunfold storePendingR at Hp
     icases Hp with ⟨-, %γb', %x', #Hbind', Hb⟩
     ihave %he := storeBindR_agree γw γb γb' x x' $$ Hbind Hbind'
@@ -110,7 +126,17 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
       exact ⟨walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hle,
         fun _ => walRestOkR_syncedPos_law_holds _ _ _ _ _ hok⟩
     isplitl [HK Hr]
-    · iapply HK $$ %w' Hr
+    · isplitl
+      · iapply HK $$ %w' Hr
+      ipureintro
+      intro σ hσ
+      have hc := walOf_crash hw.1
+      refine ⟨?_, walBoot_le (Perennial.EtcdGrove.Skel.Model.WOk_crash hW hc) hσ
+        (Perennial.EtcdGrove.Skel.Model.walDurCommitGe_crash hc
+          (walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hboot.2))⟩
+      obtain ⟨_, _, _, he⟩ := hw.1
+      rw [he]
+      exact hboot.1
     isplitl [HS Hv Himg]
     · iapply raftProtoX_of_durAt (S := S') hw.2
       iunfold raftDurAt

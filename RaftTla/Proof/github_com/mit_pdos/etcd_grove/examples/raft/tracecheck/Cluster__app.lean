@@ -228,7 +228,7 @@ theorem Cluster.app.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         (Nat.le_refl _)
       iframe Hcomm Hca
     wp_apply wp_AdvanceT n W.cl tcRaftN id (st.afterReady ce es h none ss) es none v1 qs rfl
-        (fun _ h => by cases h) (fun hb => absurd hb Hnb1) $$ [Hdrv Hrcpt' Hcfg Hcl] as Hpost
+        (fun _ h => by cases h) (fun _ hb => absurd hb Hnb1) $$ [Hdrv Hrcpt' Hcfg Hcl] as Hpost
     · iframe Hclu Hnode Hcfg Hcl
       isplitl [Hdrv]
       · iExactEq Hdrv; rfl

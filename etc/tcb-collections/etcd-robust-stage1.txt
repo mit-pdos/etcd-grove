@@ -95,8 +95,8 @@ axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 1569223044503364265
-axiom pbTxnResponseT_reg 14150910273829371675
+axiom pbTxnRequestT_reg 7047187174675195339
+axiom pbTxnResponseT_reg 10885885962943996853
 axiom promSrvMetrics 10664051920430689768
 axiom promSrvMetrics_persistent 8497508277533361519
 axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
