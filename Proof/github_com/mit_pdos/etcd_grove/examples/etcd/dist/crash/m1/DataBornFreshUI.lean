@@ -8,12 +8,13 @@ switching `X04.member` from `FDU` to `DataBorn` + `RestDBw`; I-B, I-F, I-L, I-S)
   `finShotB_U`, `isDataStoreOB`, `backendB`, `backendHoB`, and `finB` all agree on `(γf, g)` without modifying
   `dataOpenB` or `DataGB`.
 * `dataAllocB_pinned`: wraps `dataAllocB` allocating `γd` pinned to `γf` via `bornPinD`, producing `dataInvB`, `PreDB`,
-  `preFinB_U`, and code's initial view `ghostVar g.γv ½ (.rest none)`.
-* `cmtInvKc_upd_KB_open`: credit-free (`|={E}=>`), `bOpen`-guarded update of any timeless payload `KB` inside
-  `cmtInvKc` (`notCrashed` refutes the crashed arm, `bOpen γB q` refutes `bStopped γB`, leaving only the running arm
-  where `▷ KB` strips by timelessness). Used by both `Finalize` (`1 → 2`, `kbStageB_finalize`) and `dataBorn_narrow`
-  (`2 → 3`, `kbStageB_narrow`).
-* `isDataStoreOB`, `backendRowsB`, `backendB`, `backendHoB`, `finB`: the post-open `DataUI` handles on `DataBorn`,
+  `preFinB_U`, and code's initial view `ghostVar g.γv ½ (.rest none none)`.
+* `openCertB`: the born opener certificate (`FDB.openCertU`), replacing legacy `DataGU`/`openCertU p.cl`. Bound to the
+  actual born generation `(γf, g)` via `bornPinD γd γf` and `⌜gnAtB g γf⌝` (stage `g.γb`), taking the open's actual
+  constructor facts, held hook, and apply-link commit wand to existentially select `Hk` with `hooksOk` and
+  `□ ∀ γB, liveStageR c g.γb γB … (Hk γB)`, directly feeding `OpenSeed.wp_openSeed`.
+* `isDataStoreOB`, `backendRowsB`, `backendB`, `backendHoB`, `finB`: the post-open `DataUI` handles on `DataBorn`
+  (ported onto `cmtInvLastR` at any `(Hk, Pr)` with concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`),
   consumed by `DataBornClose`, `DataBornFinalize`, and `DataBornHandover` (producing `ImgRCode.codeDFB` / `codeDFM`).
 
 Defs tier: definitions and lemmas; no proof of a Go function. -/
@@ -22,8 +23,11 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornAlloc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestWCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataU
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenSeed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CmtUpdOpen
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ILAgree
 
 @[expose] public section
 
@@ -121,50 +125,6 @@ theorem dataAbsU_alloc_pin (dd : DA) :
 
 end pinAlloc
 
-/-! ## Credit-free update of a timeless payload `KB` inside an open `cmtInvKc` -/
-
-section cmtUpd
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-
-/-- **Credit-free update of a timeless payload `KB` inside `cmtInvKc` while the backend is open**:
-`notCrashed` refutes the crashed disjunct (`notCrashed_or_crashed`), `bOpen γ q` refutes `bStopped γ`, leaving only
-the running arm where `▷ KB Dl Dc` strips by timelessness with zero later credits. -/
-theorem cmtInvKc_upd_KB_open (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
-    (KB : backend.Data → backend.Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
-    (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
-    (gic gout γt : GName) (q : Qp) (E : CoPset) (hE : (↑cmtN : CoPset) ⊆ E) (R Q : IProp GF)
-    (hupd : ∀ Dl Dn : backend.Data, ⊢ KB Dl Dn -∗ R ={E \ ↑cmtN}=∗ KB Dl Dn ∗ Q) :
-    ⊢ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt -∗
-      bOpen γ q -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ R ={E}=∗
-      bOpen γ q ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q := by
-  iintro #Hci Ho Hnc HR
-  iunfold cmtInvKc at Hci
-  icases Hci with ⟨-, -, -, -, -, -, -, #Hinv⟩
-  imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
-  imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-  iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, >HK, Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
-  rotate_left
-  · iunfold bOpen at Ho
-    icases Ho with ⟨Hopn, -⟩
-    iunfold bStopped at Hst
-    icombine Hopn Hst gives %hcb
-    exact absurd hcb.2 (by decide)
-  imod hupd Dl Dc $$ HK HR with ⟨HK, HQ⟩
-  imod Hclose $$ [Hk HK Hfk Hregs Hct] with -
-  · inext
-    ileft
-    iunfold cmtBodyK
-    ileft
-    iexists Dc, Dl
-    iframe Hk HK Hfk Hregs Hct
-  imodintro
-  iframe Ho Hnc HQ
-
-end cmtUpd
-
 /-! ## The born store's `DataUI` handles (fresh path) -/
 
 section handles
@@ -222,18 +182,20 @@ def isDataStoreOB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (walLbF (P := skelP) walOf γf)))
 
 /-- **The born open backend's rows, open token apart** (`backendRowsU`'s twin on `DataBorn`, parameterized by the
-backend's `cmtInvKc` at `kbStageB c γc g.γb r` and tag `some i0`). -/
+backend's `cmtInvKc` at `kbStageB c γc g.γb r`, concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`,
+arbitrary `(Hk, Pr)`, and tag `some i0`). -/
 def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (L : GooseLocalGS GF) (γc : GName) (g : DataGB)
     (bkl : Loc) (i0 : Ino) (r : Option Nat) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
-      (Out : backend.Data → IProp GF) (gic gout γt : GName),
+      (gic gout γt : GName) (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
     bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRows cfg bk γA cil d p.cl (Lk := Lk)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
           (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) i0
-          (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γt ∗
+          (kbStageB c γc g.γb r) (kbStageIC c g.γb)
+          (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     dataHalfKA cfg.DataDir' ∗
@@ -248,8 +210,10 @@ def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v
         (some i0) ∗ backend.wbTok d.γB)))
 
 /-- **The born store's open backend handle** (`DataUI.backendU`) at `Finalize`'s stage `fin`:
-carries `dataStoreB`, code's view half at `BornPh.run u x` at the run pin `x` (its registry entry beside it), `bootOpened g.γb`, the backend's `cmtInvKc`
-at `kbStageB c x.2.2.2 g.γb x.2.2.1` (for `Finalize`'s credit-free `1 → 2` stage bump), the `Close` pieces `bkCloseU`
+carries `dataStoreB`, code's view half at `BornPh.run u x` at the run pin `x` (its registry entry beside it),
+`bootOpened g.γb`, the backend's `cmtInvKc` at `kbStageB c x.2.2.2 g.γb x.2.2.1` (with concrete cap receipt
+`Out := fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))` and existential `(Hk, Pr)` over `cmtInvLastR`, for
+`Finalize`'s credit-free `1 → 2` stage bump via `backend.cmtInvKc_updKB_open`), the `Close` pieces `bkCloseU`
 (with `bOpen γB 1`), and at `fin = false` the pre-`Finalize` rows `backendRowsB … false`. -/
 def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
@@ -258,12 +222,13 @@ def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName) (u : Nat)
       (γB : BNames) (be : Loc) (P : BParams) (W Pk : IProp GF)
-      (Out : backend.Data → IProp GF) (gic gout : GName),
+      (gic gout : GName) (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.run u x) ∗
     Robust.dataPinK g.γK x ∗ bootOpened g.γb ∗
-    cmtInvKc γB P W Pk x.2.1 (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb) Out gic gout x.1 ∗
+    cmtInvKc γB P W Pk x.2.1 (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
+      (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
     bkCloseU bkl γB ∗
     (if fin then iprop(emp) else backendRowsB c p cfg Lk Ir L x.2.2.2 g bkl x.2.1 x.2.2.1 γB be false))
 
@@ -335,6 +300,50 @@ instance memberMadeUB_persistent (c : DataNU) (L : GooseLocalGS GF) (γd : GName
     Persistent (memberMadeUB (G := G) c L γd) := by
   unfold memberMadeUB; infer_instance
 
+/-- (I-B, I-L, I-F; Stage 1 review P0 3, #92 7666715520, 7666971167) **The born store's opener certificate**
+(`FDB.openCertU`), replacing legacy `DataGU`/`openCertU p.cl`.
+Bound to `γd`'s actual born generation `(γf, g)` via `bornPinD γd γf` and `⌜gnAtB g γf⌝` (taking them as wand
+inputs so `bootCert.law (FDB …)` is satisfiable without conjuring `bornPinD` from `emp`, while `isDataStoreUS γd`
+supplies them at the open call). Given the open's actual config, params, `W`, apply/read names, opened pre-`Create`
+data `D`, constructor facts, held hook `(bh, ci, lgh)`, and apply-link commit wand (`lkCertW` certifying `restImg` at
+the stored index `m`), runs a `={⊤}=∗` update existentially selecting `Hk : BNames → backend.Data → IProp GF` with
+both `hooksOk` and `□ ∀ γB, liveStageR c g.γb γB … (Hk γB)`, directly feeding `OpenSeed.wp_openSeed`. -/
+def openCertB (c : DataNU) (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(□ ∀ (γf : GName) (g : DataGB)
+      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+      (P : BParams) (W : IProp GF) (γA : ApplyNames) (π0 : ApplyPhys) (Lk : TLink GF)
+      (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+      (bh ci lgh : Loc) (γr : ReadNames) (k0 : Nat) (D : backend.Data),
+    bornPinD γd γf -∗ ⌜gnAtB g γf⌝ -∗
+    ⌜ciKeys P ∧ storage.hooksParams P ∧ P.Wf ∧ P.limit = storage.openLimit cfg ∧
+      metaIs D π0.m0 ∧ bkImage.bkPreImage D ∧
+      γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0⌝ -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex -∗
+    storage.isBackendHooks bh
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh -∗
+    isCI ci γA.ci (srvCIP c.cl γA.reg γA.dn) -∗
+    srvTermPos c.cl -∗
+    inv applyN (consInv γA TRow.triv Lk) -∗
+    srvRaftLogInv (GF := GF) γr.raft -∗
+    srvRLogLb (GF := GF) γr.raft [] -∗
+    □ (∀ (γB : BNames) (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b) -∗
+    □ (∀ γB : BNames, lkCertW (γA.withPh (futPhys π0 γB)) Lk (openSeedPr γr k0 π0 γB)
+      (fun v m => iprop(∃ B : List EntryModel, srvRLogLb (GF := GF) γr.raft B ∗
+        ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v⌝))) ={⊤}=∗
+    ∃ Hk : BNames → backend.Data → IProp GF,
+      hooksOk P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) (storage.hooksIface bh)
+        (openSeedPr γr k0 π0) Hk ∗
+      □ (∀ γB : BNames, liveStageR c g.γb γB P W
+        (openSeedPk c.cl γA π0 P Ir Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)))
+
+instance openCertB_persistent (c : DataNU) (L : GooseLocalGS GF) (γd : GName) :
+    Persistent (openCertB (G := G) c L γd) := by
+  unfold openCertB; infer_instance
+
 /-- **The client mask for `FDB`** (`DataUI.M`): `osAuMask` without `dataBN` and without the backend file invariants
 (`etcdBackendDb`). -/
 def dataMB : CoPset := (Fs.osAuMask \ ↑dataBN) \ ↑(ndot nroot "etcdBackendDb")
@@ -351,7 +360,7 @@ theorem memberUN_sub_dataMB : (↑memberUN : CoPset) ⊆ dataMB := by
     fun hn => h4 q ⟨hq, hn⟩⟩
 
 /-- **The born store's `DataUI` (`FDB`)**: replaces M1's `FDU` on `X04.member`, pairing `dataInvB`, `isDataStoreUB`,
-`memberMadeUB`, `isDataStoreOB`, `snapUB`, `backendB`, `backendHoB`, `finB`, `preFinB_U`, and `finShotB_U`. -/
+`memberMadeUB`, `isDataStoreOB`, `snapUB`, `openCertB`, `backendB`, `backendHoB`, `finB`, `preFinB_U`, and `finShotB_U`. -/
 def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -364,7 +373,7 @@ def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     backendU := backendB c img eqD p L
     backendHoU := backendHoB c img eqD L
     snapU := snapUB c L
-    openCertU := openCertU p.cl
+    openCertU := openCertB c L
     preFinU := preFinB_U
     preFinU_timeless := preFinB_U_timeless
     finShotU := finShotB_U
