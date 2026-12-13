@@ -1,6 +1,7 @@
 /- I-W, I-R. Pass the actual restart store from the opener to the node. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartSeamStartDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.HandoffOwner
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.HandoffPrefix
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.HandoffCert
@@ -84,7 +85,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
     let γ := { c.γ with reg := r };
     let id := memberIdD d i;
     let sd := bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf;
-    ⊢ seamPr c d bl i L γw γf h σ S -∗ notCrashed -∗ isCluster γ.cl srvClusterN -∗ walSnapCert γ.cl σ -∗
+    ⊢ seamBasePr c d bl i L γw γf h σ S -∗ notCrashed -∗ isCluster γ.cl srvClusterN -∗ walSnapCert γ.cl σ -∗
       isCommittedLogLb γ.cl l₀ -∗ isCommittedLogLb γ.cl (A₀.map EntryModel.toLE) ={⊤}=∗
       notCrashed ∗ ∃ (x : CrashNames) (νk : WalNamesK etcdDistGF), ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗
         nodeVacantA γ.cl id x ∗ rnDurInvK γ id νk h ∗ □ νk.bc ∗
@@ -103,7 +104,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
     unfold sd bkImage.srvSnapSd snapSaved
     infer_instance
   iintro Hpr Hnc #Hcl #Hsnap #Hl #Himg
-  iunfold seamPr at Hpr
+  iunfold seamBasePr at Hpr
   icases Hpr with ⟨⟨%γb, %xc, #Hbind, Hvac⟩, Hlc, Hp⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hl1, Hl2⟩
   iunfold seamPending at Hp
@@ -128,7 +129,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
   imod storeR_handoff ⊤ CoPset.subseteq_top hh h γs γw γb xc γ.cl id sd Hs0 Hl0 S0 Φ
     $$ Hinv Hgs Hsr Hbind Ho Hlb Hnc Hp Hl1 Hpin Hw [Hstart Hvac Hl2] with ⟨Hnc, #Ha, Hout⟩
   · iintro %H %m %hf #Hcert #Hhist Hsh Hab Hc Hnc HS
-    obtain ⟨hok, hpre, he, hmd⟩ := hf
+    obtain ⟨hok, hpre, he, hmd, hboot⟩ := hf
     obtain ⟨hle, htail, hread, hnd, hix, hcl, hmo, hsp, hc0, hnz⟩ := handoffPrefix hok hpre he hr hd
     imod handoffCert γ.cl (memberDataNU c d bl i).γsd γf h.md H m σ hread $$ Hcert with ⟨#Hd, #Hall⟩
     ihave #Hdg := walDanglingValid_of_noDangling γ.cl (γ.snapLoc id) H hnd
@@ -139,6 +140,8 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
       $$ [$HS $Hcl $Himg] with ⟨HS, #Hcb⟩
     imod replaySeed_at E γ.cl id srvClusterN hc S σ (A₀.map EntryModel.toLE) holds (by simpa using hac)
       $$ [$Hcl $HS $Himg] with ⟨HS, %hseed⟩
+    ihave #Hbound := monoNatLbOwn_get γb 1 ((walRead Hs0).getD walFresh).commit $$ Hc
+    ihave #Hboot := monoNatLbOwn_le γ.cl.bootLen hboot $$ Hbound
     imod rnRestartAllocKT_law_holds E γ id xc sd h σ S l₀ γs γw h.md iprop(True) γb
       ((walRead Hs0).getD walFresh).commit H (walNz H).length Hl0.length hv hc0 hle htail
       ⟨hix, hread, hcl, hmo, hnd, hsp⟩ $$ Hsh Hab Hsy Hdg Hall Hacc [] Hsnap Hd Hl HS Hc with
@@ -152,7 +155,9 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
     isplitl [Htk Hstop Hl2]
     · iunfold storeDurR
       iexists (inferInstance : go_etcd_io.etcd.server.v3.etcdserver.Assumptions), γ, ν, h, h.md, H, Hl0.length
-      iframe Hb Hdur Hhand Htk Hstop Hsy Hhist Hl2
+      ihave #Hboot' : rnCommitLb ν.γc γ.cl.bootLen $$ []
+      · rw [hγ]; iunfold rnCommitLb; iexact Hboot
+      iframe Hb Hdur Hhand Htk Hstop Hsy Hhist Hl2 Hboot'
       ipureintro
       exact ⟨rfl, rfl, hsd, hrk, hle, by rw [← List.prefix_iff_eq_take.mp hpre]; exact hnz, hmd⟩
     unfold Φ
@@ -179,6 +184,43 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
   unfold RNNames.wal
   rw [hn, hν.2.2]
   iframe Ha Hb Hhand
+
+/-- I-R, I-W, I-S. Consume both components of the chosen restart seam
+at the exact hook, member and generation required by node startup. -/
+theorem seamStartInputs (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let γ := { c.γ with reg := r }
+    let id := memberIdD d i
+    let K := seams G π bl c d i L γw γd γf
+    let B := seamBasePr c d bl i L γw γf
+    Perennial.EtcdGrove.seamRecv.law γ id K.Sd K.Pr B ∧
+      Perennial.EtcdGrove.seamStart.law γ id K.Sd B K.Qo := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro γ id K B
+  constructor
+  · intro h σ S
+    dsimp only [K, B, seams, seamPr]
+    iintro ⟨Hp, Hr⟩
+    iframe Hp
+    ihave Hhook := seamRecv_hook c d bl i L γf $$ Hr
+    iExactEq Hhook; rfl
+  · intro h σ S l₀ A₀ hv holds hac
+    dsimp only [γ, id, K, B, seams]
+    iintro Hp Hnc #Hcl #Hsnap #Hl #Himg
+    imod seamHandoff c d bl i L γw γf r h σ S l₀ A₀ hv holds hac
+      $$ Hp Hnc Hcl Hsnap Hl Himg with
+      ⟨Hnc, %x, %ν, %hn, Hvac, #Hdu, #Hbc, Hv, Ha, Hl₀, #Hcb, %hseed, #Hqo⟩
+    imodintro
+    iframe Hnc
+    iexists x, ν
+    iframe Hvac Hdu Hv Ha Hl₀ Hcb
+    isplitr
+    · ipureintro; exact hn
+    isplitr
+    · imodintro; iexact Hbc
+    isplitr
+    · ipureintro; exact hseed
+    iexact Hqo
 
 end X04
 end member

@@ -93,14 +93,14 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     exact Nat.le_refl _
   iintro ⟨#Hpkg, #Hcf, Hcode⟩
   imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok) $$ [$Hcf $Hcode] with
-    ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR⟩
+    ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, Hrcpt⟩
   imodintro
   iunfold etcdstart.clusterFacts at Hcf
   icases Hcf with ⟨#Hrl, -⟩
   ihave %hb := srvRaftLogInv_bootLen_pos ⟨c.γ, [], W64 0⟩ $$ Hrl
   ihave HW' : codeW c d bl i L γw γf $$ [HW]
   · iExactEq HW; rfl
-  ihave ⟨HW, Hfacts⟩ := seams_facts c d bl i π (pinInputs a) L γw γd γf r x cfg hc.1 $$ [$HR $HW']
+  ihave ⟨HW, Hfacts⟩ := seams_facts c d bl i π (pinInputs a) L γw γd γf r x cfg hc.1 $$ [$HR $HW' $Hrcpt]
   ihave ⟨HW, Hrows⟩ := seam_code_rows c d bl i L γw γf $$ HW
   ihave ⟨HW, Hsd⟩ := seam_open_record c d bl i L γw γf $$ HW
   iunfold memberRowsD at Hrows

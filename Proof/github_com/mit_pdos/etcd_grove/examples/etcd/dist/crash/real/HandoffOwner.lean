@@ -76,7 +76,7 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
       walAbsU γw (1 : Qp).half (walAbsOfHist h.md Hl Hl.length) -∗
       (∀ (H : WalHist) (m : Nat),
         ⌜walRestOkR Hs0 h.md H m (walAbsOfHist h.md H m) ∧ Hl <+: H ∧
-          Robust.walReadsOf Hl = Robust.walReadsOf H ∧ ∃ mid cid, h.md = walMetaEnc mid cid⌝ -∗
+          Robust.walReadsOf Hl = Robust.walReadsOf H ∧ (∃ cid, h.md = walMetaEnc nid cid) ∧ cl.bootLen ≤ ((walRead Hs0).getD walFresh).commit⌝ -∗
         storeCertR cl sd (walAbsOfHist h.md H m) -∗ walHistLb h H -∗
         walHistShK γs (1 : Qp).half H -∗ walAbsPartK γw h.md H (walNz H).length -∗
         monoNatAuthOwn γb 1 ((walRead Hs0).getD walFresh).commit -∗
@@ -113,6 +113,8 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
   icases Hpre with ⟨Hp, Hsh, -, %hok⟩
   rw [← hmd] at hok
   ihave %hpre := walHistShK_lb_agree γs _ H Hl $$ Hsh Hlb
+  iunfold bootPendingR at Hp
+  icases Hp with ⟨Hp, %hboot⟩
   iunfold storePendingR at Hp
   icases Hp with ⟨Hp, %b, %x, #Hbind', Hc⟩
   ihave %he := storeBindR_agree γw γb b xc x $$ Hbind Hbind'
@@ -122,7 +124,7 @@ theorem storeR_handoff (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistK
   imod ownerHandoff (E ∖ ↑walStoreRN) hE h γs γw H Hl $$ Hown Hsh Hw with ⟨Hsh, Hab, #Hhist, %hr⟩
   imod lc_fupd_elim_later $$ Hlc HS with HS
   imod Halloc $$ %H %m [] [] Hhist Hsh Hab Hc Hnc HS with ⟨Hnc, Hdur, HΦ⟩
-  · ipureintro; exact ⟨hok, hpre, hr, id, cid, hmd⟩
+  · ipureintro; exact ⟨hok, hpre, hr, by rw [hmd]; exact hboot⟩
   · rw [hmd]; iexact Hcert
   imod Hclose $$ [Hct Hs Hprev Hdur] with -
   · inext; ileft; iunfold storeCoreR
