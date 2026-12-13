@@ -22,6 +22,7 @@ it runs the consistent index's `UnsafeSave(tx)`, then, under `confStateLock`, sa
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage
@@ -219,6 +220,48 @@ def isBackendHooks (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) : IProp GF :=
 instance isBackendHooks_persistent (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) :
     Persistent (isBackendHooks (GF := GF) bh ix lg) := by
   unfold isBackendHooks; infer_instance
+
+/-- I-F. The setter acquires permission to dirty the configuration at release. -/
+def csInvG (bh : Loc) (R : IProp GF) : IProp GF :=
+  iprop(∃ (cs : Loc) (d : Bool), hF go!"confState" bh ↦ cs ∗ hF go!"confStateDirty" bh ↦ d ∗
+    csOkN csIdMax cs ∗ (⌜d = false⌝ ∨ □ R))
+
+/-- I-F. **The server's backend hooks before release** at `bh`: the indexer `ix` and the logger `lg` read-only,
+`confStateLock` guarding `csInvG` (persistent). -/
+def isBackendHooksG (R : IProp GF) (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) : IProp GF :=
+  iprop(hF go!"indexer" bh ↦□ GoInterface.ok ix ∗ hF go!"lg" bh ↦□ lg ∗
+    sync.isMutex (hF go!"confStateLock" bh) (csInvG bh R))
+
+instance isBackendHooksG_persistent (R : IProp GF) (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) :
+    Persistent (isBackendHooksG R bh ix lg) := by
+  unfold isBackendHooksG; infer_instance
+
+
+/-- I-F. At release the existing setter and timer see the original mutex. -/
+theorem isBackendHooksG_release (R : IProp GF) (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) :
+    isBackendHooksG R bh ix lg -∗ □ R -∗ isBackendHooks bh ix lg := by
+  unfold isBackendHooksG isBackendHooks
+  iintro ⟨#Hix, #Hlg, #Hm⟩ #HR
+  iframe Hix Hlg
+  iapply sync.isMutex_convert $$ Hm
+  · unfold csInvG csInv
+    iintro !> ⟨%cs, %d, Hc, Hd, Ho, -⟩; iexists cs, d; iframe Hc Hd Ho
+  · unfold csInvG csInv
+    iintro !> ⟨%cs, %d, Hc, Hd, Ho⟩; iexists cs, d; iframe Hc Hd Ho
+    iright; iexact HR
+
+/-- I-F. An already active hook has the trivial release condition. -/
+theorem isBackendHooksG_true (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) :
+    isBackendHooks (GF := GF) bh ix lg ⊢ isBackendHooksG iprop(True) bh ix lg := by
+  unfold isBackendHooksG isBackendHooks
+  iintro ⟨#Hix, #Hlg, #Hm⟩
+  iframe Hix Hlg
+  iapply sync.isMutex_convert $$ Hm
+  · unfold csInvG csInv
+    iintro !> ⟨%cs, %d, Hc, Hd, Ho⟩; iexists cs, d; iframe Hc Hd Ho
+    iright; imodintro; itrivial
+  · unfold csInvG csInv
+    iintro !> ⟨%cs, %d, Hc, Hd, Ho, -⟩; iexists cs, d; iframe Hc Hd Ho
 
 /-- The hooks as the backend's `Hooks` interface value. -/
 abbrev hooksIface (bh : Loc) : GoInterface :=
