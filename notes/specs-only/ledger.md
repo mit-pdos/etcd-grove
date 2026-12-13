@@ -49840,6 +49840,14 @@ Untrusted (defs tier), no final statement.
     which must bring `walBootFirst cl.bootLen` (or the per-cut pair) to `walKeep_crashK`'s callback (T1 lead 22's
     finding: that callback is the first call that loses it).
 Decision: as above (WAL lead 3).)
+(Addendum 14, correction, 2026-12-13, WAL lead 3, after the coordinator's ruling "option (C)" (#92 7673678434). **The
+`lend` bullet of Addendum 14 is superseded.** Under (C) the fresh lend allocates handed: `rnFreshLendK`'s give takes
+`γw md` and both `walAbsU` halves (the store's from `storeLent`, the code's moved out of `Hho`); `newRaftNode` allocates
+with `rnFreshAllocK_holds` (`walHandedK νk γw md`, `rk = 0`, `νk.ab = walAbsPartK γw md`). So `P1Iface.lend`'s shape
+(the code's half in, `walHandedK`/`rnCommitLb νk.γc 0` out) is the target of WAL lead 6's work on
+`wal-handover/2026-12-13`, not the handover's. `P1Iface.lend` is unchanged and must agree with lead 6's handed lend. If
+lead 6's give changes that shape (e.g. `allocatedR`, which `walP1_deposit` gets from `w33SlotsU`, now in `storeLent`),
+the field follows it, coordinated on #92. The `create` bullet stands: it is a WP, `walU_create_specL`.)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
