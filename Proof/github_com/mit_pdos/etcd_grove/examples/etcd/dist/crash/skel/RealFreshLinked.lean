@@ -372,6 +372,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   iintro %νk' %wh' #HRn
   iunfold memberRn at HRn
   icases HRn with ⟨-, -, -, #Hr'⟩
+  iunfold WalU.depRecU at Hr'
   ihave Hv' := lendRecP_view L (memberWalLoc (memberNameD d i)) γw wh νk νk' $$ Hrp Hr' Hview
   iExactEq Hv'; rfl
 
