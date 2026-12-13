@@ -272,9 +272,10 @@ instance srvAtomicsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
 /-- **The apply thread's view of the server in the mode `on`** (`isServer` at `false`): the
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/
 def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF := fun _ => iprop(True))
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
     IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
     srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf) ∗
     srvAtomicsM s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
@@ -283,14 +284,16 @@ def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     ⌜E.authMode.isOn = true⌝)
 
 instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF) :
-    Persistent (isServerM s γ ci TM E ρ γr Pf) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF)
+    (Lk : TLink GF) :
+    Persistent (isServerM s γ ci TM E ρ γr Pf Lk) := by
   unfold isServerM; infer_instance
 
 /-- (no-mode N3 m5a) **A server runs with auth on.** -/
 theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜E.authMode.isOn = true⌝ := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ ⌜E.authMode.isOn = true⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, -, -, -, -, -, %h⟩
@@ -299,10 +302,11 @@ theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
 /-- (no-mode N3 m5a) **No server runs with auth off**: an `isServerM` at a mode-off environment is
 absurd (the `AuthC.off` arms). -/
 theorem isServerM_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (P : IProp GF) (h : E.authMode.isOn = false) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ P := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (P : IProp GF) (h : E.authMode.isOn = false)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢ P := by
   iintro #H
-  ihave %h' := isServerM_isOn s γ ci TM E ρ γr $$ H
+  ihave %h' := isServerM_isOn s γ ci TM E ρ γr Lk $$ H
   rw [h] at h'; cases h'
 
 /-- **The current backend's open-token names are the protocol's** (`srvBeHooked_names`). -/
