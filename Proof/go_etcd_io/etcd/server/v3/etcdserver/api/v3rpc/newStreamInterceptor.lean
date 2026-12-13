@@ -52,14 +52,14 @@ a weak context, `HssW`), from the handler's continuation `Hk`. -/
 local macro "handler_tail" : tactic => `(tactic| (
   icases Hk with ⟨Hk, -⟩;
   ihave #Hid := v3rpc.ctxInMD_transfer_refl ci;
-  ihave Hk := Hk $$ %(GoInterface.ok si) %ci %cd Hid HssW;
+  ihave Hk := Hk $$ HL0 %(GoInterface.ok si) %ci %cd Hid HssW;
   iunfold streamHandlerCall at Hk;
   wp_bind (App (App (Val #h) _) _);
   iapply (wp_wand (Φ := fun v =>
     iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
-      (levelTok 0 -∗ Ψ v))))
+      levelTok 0 ∗ (levelTok 0 -∗ Ψ v))))
     $$ Hk;
-  iintro %v ⟨%err, %Hv, -, HΨ⟩;
+  iintro %v ⟨%err, %Hv, -, HL0, HΨ⟩;
   subst Hv;
   wp_auto;
   iapply HΨ $$ HL0))
@@ -222,12 +222,13 @@ theorem v3rpc.newStreamInterceptor.wp_proof
   wp_auto
   ipersist info
   wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ GoInterface.nil ∗ levelTok 0 ∗
-      ((∀ (st' : GoInterface) (ci' : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)),
+      ((levelTok 0 -∗ ∀ (st' : GoInterface) (ci' : GoInterfaceOk)
+          (cd' : context.ContextDesc (IProp GF)),
           □ (∀ md : GrpcMd, metadata.ctxInMD ci md -∗ metadata.ctxInMD ci' md) -∗
           srvRawStreamIsW st' γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci' cd' -∗
           WP (streamHandlerCall #h #srv #st')
             {{ v, ∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
-              (levelTok 0 -∗ Ψ v) }}) ∧
+              levelTok 0 ∗ (levelTok 0 -∗ Ψ v) }}) ∧
         (levelTok 0 -∗ ∀ err : GoInterface, ⌜err ≠ GoInterface.nil⌝ -∗
           go_etcd_io.etcd.cache.v3.srvErrOk err -∗ Ψ #err))) ∨
       ∃ e : GoInterface, ⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ e ∗ Ψ #e)) at next
@@ -395,13 +396,13 @@ theorem v3rpc.newStreamInterceptor.wp_proof
           iframe Hcc
           ipureintro; rfl
         icases Hk with ⟨Hk, -⟩
-        ihave Hk := Hk $$ %(v3rpc.sKey t' ls l) %(v3rpc.ccCtx l) %_ Heq HrawW
+        ihave Hk := Hk $$ HL0 %(v3rpc.sKey t' ls l) %(v3rpc.ccCtx l) %_ Heq HrawW
         iunfold streamHandlerCall at Hk
         wp_bind (App (App (Val #h) _) _)
         iapply (wp_wand (Φ := fun v =>
           iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
-            (levelTok 0 -∗ Ψ v)))) $$ Hk
-        iintro %v ⟨%err, %Hv, -, HΨ⟩
+            levelTok 0 ∗ (levelTok 0 -∗ Ψ v)))) $$ Hk
+        iintro %v ⟨%err, %Hv, -, HL0, HΨ⟩
         subst Hv
         wp_auto
         wp_apply sync.Mutex.wp_Lock $$ [$Hsm] as ⟨Hlocked, HR⟩

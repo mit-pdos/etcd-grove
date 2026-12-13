@@ -41795,6 +41795,22 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      contracts (as `etcd_watchMethodOk`, `etcd_watch_served`), the chain (as `etcd_watch_served_chain`); the
      conversions of the handoff's step 2; and the plumbing: `leaseEnts_rev`/`leaseEnts_served` take the stream's sreg
      (`v3rpc.leaseSReg ql ∈ sregs`) and `ims is` with their contracts, passed by `Serve_dist.servesOff_law_holds`.
+- **Session 49 (2026-12-13): Session 48's fix (a), decided: the stream interceptor that weakens the context lends
+  its resource to the handler.**
+  1. **Change (untrusted).** `srvStreamInterceptorWOk` (`InvGrpcStream.lean`) takes the unary `srvInterceptorOk`'s
+     shape: the handler continuation takes `R` and returns it with the result (`R -∗ ∀ st' ci' cd', … -∗
+     WP (streamHandlerCall …) {{ v, ∃ err, ⌜v = #err⌝ ∗ srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}`); the early-error
+     continuation is unchanged. `srvStreamChainWP_of_okW`'s handler continuation lends `RW` the same way (the
+     transparent interceptors' `Rs` still come back only after the call).
+  2. **Re-proved.** `v3rpc.newStreamInterceptor.wp_proof`: `IsCapabilityEnabled` borrows the level-0 token and gives it
+     back before the handler is called (the check is the interceptor's first step), so the token is lent to the
+     handler on both handler paths (`handler_tail`, the leader-required wrapper) and handed back to `Ψ` after it; the
+     wrapper's map removal and `Cancel` need no token. `srvStreamChainWP_of_okW` (both cases); `etcd_watchMethodOk`
+     passes `RW` through (the watch handler does not use it).
+  3. **Effect.** A stream handler under `[ims, is]` gets `levelTok 0` during its call, as the unary lease handlers do:
+     `LeaseServer.LeaseKeepAlive.spec`'s `S'` is then all in the stream bundle. No statement of a top-level result or
+     axiom names `srvStreamInterceptorWOk` directly; it is in `v3rpc.Server.spec`'s and `newStreamInterceptor.spec`'s
+     posts (proved) and in the premises of the start and served-chain statements that take `Server`'s post.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
