@@ -51955,3 +51955,25 @@ snapshot call. There `bornPinD_agree` identifies the floor for the
 bound. Leave `isDataStoreUS`, all later handles, the generic `DataUI`
 and the trusted contracts unchanged. Use the existing lent and held
 directory proofs at the member.
+## I-R and I-W. Commit the boot batch at every Ready (G2, 2026-12-13)
+
+The Ready contract bounds the commit index from below by its previous
+value. At first start that value is zero, so the contract cannot show
+that a first ordinary WAL Save commits the boot batch. Bootstrap stores
+the peer count in raftLog.committed (raft/bootstrap.go). RestartNode
+already proves the recovered commit covers the boot batch.
+
+Record those values in RNState.clb in RawNode.Bootstrap and setupNode,
+and require the boot bound in runPre. Keep it through headRest, runMid,
+abandonment and the Advance exchange (advDep0 and advRet0). The Ready
+sender can then use the physical hard state and Hrs_clb to certify
+the post-batch commit in readyCut. Carry it in the opaque readyEnterAtI
+and expose it through readyEnterAt_boot for rn_ready_recv. Both Save
+sites in raftNode.start retain the bound at phsNext. The WAL update
+law and shared history are unchanged pending the history proof.
+
+Decision recorded in #92, comment 7673859169. The coordinator approved
+the change conditional on the only changed axiom fingerprint against
+0758e7e1f65 being EtcdServer.leaseTimeToLive.wp_proof. Its two wands
+consume leaseTTLRow, whose nodeStartedFresh includes the channel facts.
+The Raft code proves the strengthened facts in both configuration modes.

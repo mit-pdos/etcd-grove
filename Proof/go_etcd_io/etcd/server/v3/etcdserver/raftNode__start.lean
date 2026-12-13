@@ -724,8 +724,12 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             ipureintro; exact ⟨rfl, rfl⟩
           ihave #HcLS : isCommittedLogLb γ.node.cl (srvLE γ.srv A') $$ []
           · rw [HbA]; iexact HcL
+          -- I-W. Bind both commit bounds to the physical hard state passed to Save.
+          have HsaveCommit : uint.nat p.Commit' ≤ uint.nat (phsNext p hs.toM).Commit' ∧
+              γ.node.cl.bootLen ≤ uint.nat (phsNext p hs.toM).Commit' := by
+            rw [← Hp']; exact Hcm
           ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
-              HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl (by rw [← Hp']; exact Hcm)
+              HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl HsaveCommit.1
               $$ Hdur Hwv HcLS Hdc Hsp Hrec [] Hbc
           · -- (#92 D22) the received snapshot's record synced by its `SaveSnap` (wal.go:1588)
             iintro %m0 %_
@@ -1609,8 +1613,12 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           ipureintro; exact ⟨rfl, rfl⟩
         ihave #HcLv' : isCommittedLogLb γ.node.cl (srvLE γ.srv (L' ++ ce)) $$ []
         · iapply deliveredLogLb_committed $$ Hdlb
+        -- I-W. Bind both commit bounds to the physical hard state passed to Save.
+        have HsaveCommit : uint.nat p.Commit' ≤ uint.nat (phsNext p hs.toM).Commit' ∧
+            γ.node.cl.bootLen ≤ uint.nat (phsNext p hs.toM).Commit' := by
+          rw [← Hp']; exact Hcm
         ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
-            HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl (by rw [← Hp']; exact Hcm)
+            HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl HsaveCommit.1
             $$ Hdur Hwv HcLv' Hdc Hsp Hrec [] Hbc
         · -- (#92 D22) no received snapshot pending
           iintro %m0 %hm0

@@ -876,7 +876,7 @@ private theorem wp_RestartNode_impl
     { delivered := (fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied')), unpersisted := [],
       steps := [], term := (raisedHs (plogLast σv.prev σv.ents) σ.hs).Term', storage := interface.ok si, sn := sn, tc := S.term,
       mode := γ.mode inferInstance, cfg := stOf m, capplied := a, phs := hprev, dur := S,
-      role := StateFollower, bpend := @decide (bootPend γ a m) (Classical.propDecidable _) }
+      role := StateFollower, clb := σ.rhs.Commit', bpend := @decide (bootPend γ a m) (Classical.propDecidable _) }
   have Hdtk1 : s.logst.dtk = σ.rcommit := by rw [Hdtk, Hca']; exact HrcN
   ihave #Hphw : phsWit γ.raft hprev $$ []
   · unfold phsWit
@@ -966,7 +966,7 @@ private theorem wp_RestartNode_impl
       ⟨fun _ => preGuardF_fol Hr, rfl, by show uint.Z s.term ≤ uint.Z S.term; rw [Ht, HsT]; exact Int.le_refl _,
         fun h => absurd (Hr.symm.trans h) (by decide), fun _ => Hr⟩
       (by show 0 = s.gh.outlb; rw [Hgh]) (by show false = s.gh.unst; rw [Hgh])
-      (uint_Z_nonneg _)
+      (by show uint.Z σ.rhs.Commit' ≤ uint.Z s.logst.committed; rw [Hcm, Hca']; exact Int.le_refl _)
       ⟨fun _ => by rw [Hap]; exact Hflk.1, fun h => absurd h (by rw [Hap]; exact Int.lt_irrefl _)⟩
       ⟨by show s.gh.slent = false; rw [Hgh],
         fun _ => ⟨by show s.gh.snp = none; rw [Hgh], fun _ _ _ _ h => by cases h⟩,
@@ -1155,7 +1155,7 @@ private theorem wp_RestartNode_impl
       rw [Hnvrn]
       iframe Hnp Hrn Hrof1 Hrof2
       isplitr
-      · ipureintro; exact ⟨rfl, rfl, rfl⟩
+      · ipureintro; exact ⟨rfl, rfl, rfl, HbootZ⟩
       isplitl [Hdlv1]
       · iExactEq Hdlv1; rw [show rs0.phs = σ.rhsAt S from Hhp]
       iframe HtS
