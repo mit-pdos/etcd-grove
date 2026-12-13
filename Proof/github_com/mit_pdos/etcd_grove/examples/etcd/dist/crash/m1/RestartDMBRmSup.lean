@@ -43,7 +43,8 @@ hook follows from the floor's lower bound and whose WAL bound gives the generati
 theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     [∀ j, Timeless (WLb j)] [∀ j, Persistent (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (Ld : SrvLent GF)
-    (hTk : ∀ (γB : BNames) (i J : Ino) (a : w64), Ld.Tk γB i J a = bornRunCode c img eqD L γd γf WLb γB i)
+    (Px : IProp GF) [Persistent Px]
+    (hTk : ∀ (γB : BNames) (i J : Ino) (a : w64), Ld.Tk γB i J a = iprop(bornRunCode c img eqD L γd γf WLb γB i ∗ Px))
     (hRm : ∀ j, rmTB (GF := GF) γf WLb j ⊢ Ld.Rm j)
     (hOwn : ∀ ai : w64, letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
       monoNatLbOwn (GF := GF) γf (uint.nat ai) ⊢ Ld.Own ai)
@@ -56,8 +57,9 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   iintro !> #Hsync Hres Hnc
   simp only [srvSnapResL]
   icases Hres with ⟨%i, %J, %d, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk⟩
-  ihave Htk : bornRunCode c img eqD L γd γf WLb d.γB i $$ [Htk]
+  ihave Htk : iprop(bornRunCode c img eqD L γd γf WLb d.γB i ∗ Px) $$ [Htk]
   · rw [← hTk d.γB i J a]; iexact Htk
+  icases Htk with ⟨Htk, #Hpx⟩
   -- the cap's receipt at `ai`, from the server's sync at the ticket's own backend `d.γB`
   ihave Hcap : iprop(∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runHBAt c L γf γs r d.γB -∗
       |={⊤}=> monoNatLbOwn r.2.2.2 (uint.nat ai)) $$ []
@@ -79,7 +81,7 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     isplitr
     · ipureintro; exact hbk
     rw [hTk d.γB i J a]
-    iexact Htk
+    iframe Htk Hpx
   isplitr
   · iintro !>
     iapply (hOwn ai) $$ Hlb

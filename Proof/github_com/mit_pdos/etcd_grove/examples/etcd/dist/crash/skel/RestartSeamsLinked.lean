@@ -41,7 +41,7 @@ def seamLb (L : GooseLocalGS etcdDistGF) (γf : GName) (j : Nat) : IProp etcdDis
 
 /-- I-B, I-S. The same born store at bootstrap, at the node and at Start. -/
 def seamDM : GooseLocalGS etcdDistGF → RestartDM etcdDistGF :=
-  restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (seamLb c d bl)
+  restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (seamLb c d bl) c.γ
 
 /-- I-R, I-CU. The post-catch-up state is either unchanged or exactly
 the one selected by the live boot law. The crash image alone would not
@@ -202,14 +202,20 @@ theorem seams_walk (π : NetProtoGS) (a : Inputs) (ha : a.lb = seamLb c d bl)
   rfl
 
 /-- I-B, I-S. The run ticket already names the installed inode. Binding it
-does not depend on the server's location or on the starting commit. -/
-theorem seams_bind (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (dd : GoString) :
+does not depend on the starting commit; it keeps the server's data directory field (review point 3). -/
+theorem seams_bind (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (dd : GoString)
+    (hdd : dd = (memberDataNU c d bl i).dd) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     RestartSeam.bind.law (seams G π bl c d i L γw γd γf) dd := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s c0 γB I J a
-  iintro ⟨-, H⟩
-  imodintro; iExactEq H; rfl
+  subst hdd
+  iintro ⟨#Hdd, H⟩
+  imodintro
+  isimp only [seams, seamDM, restartDMB]
+  isplitl [H]
+  · iExactEq H; rfl
+  · iExactEq Hdd; rfl
 
 /-- I-W. **The node's WAL commit is the mode's commit receipt at the member** (`RestartSeam.cb.law`): the restart's
 `Qs` holds the WAL open's pin `walPinF γf (γw, γb)` at the store's binding `storeBindR γw γb`, and raft's restart
@@ -263,7 +269,10 @@ theorem seams_rmOpt (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     SrvLent.rmOpt (GF := etcdDistGF) (some ((seams G π bl c d i L γw γd γf).modeAt s c0)) :=
   bornTicket_rmOpt (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf)
-    (fun j k h => seamLb_le c d bl L γf j k h) _ (fun _ _ _ _ => rfl) (fun _ => .rfl)
+    (fun j k h => seamLb_le c d bl L γf j k h) _
+    (letI : HeapGS .hasLC etcdDistGF := ⟨G, Robust.atCtxD L⟩;
+      iprop(srvCfgFieldAddr s go!"DataDir" ↦□ (memberDataNU c d bl i).dd))
+    (fun _ _ _ _ => rfl) (fun _ => .rfl)
     (fun ai => by
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       show monoNatLbOwn γf (uint.nat ai) ⊢ bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf ai
@@ -287,8 +296,9 @@ theorem seams_mem (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf r
       (seams G π bl c d i L γw γd γf).Mem s γr (memberIdD d i) c0 := by
   intro s γr c0 hr
   obtain ⟨γs, hs⟩ := h
-  change γr.raft.raft.snapLoc (memberIdD d i) = some ((c.γ.snapLoc (memberIdD d i)).getD 0)
-  rw [hr]; dsimp only; rw [hs]; rfl
+  refine ⟨⟨r, hr⟩, ?_⟩
+  change c.γ.snapLoc (memberIdD d i) = some ((c.γ.snapLoc (memberIdD d i)).getD 0)
+  rw [hs]; rfl
 
 /-- I-R. Obtain the read's log facts with raft state still in the owner's
 hands. This runs inside the WAL invariant, before the durable handoff. -/

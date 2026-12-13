@@ -58,23 +58,23 @@ theorem restart_touchData (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (γd 
 /-- I-F. The post-open probe at the concrete member and the WAL generation chosen by W33. -/
 theorem restart_memberWritable (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     dataR.memberWritable.spec (hG := ⟨G, atCtx L⟩)
-      (restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb L) cfg := by
+      (restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ L) cfg := by
   letI : ∀ γf j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L
   exact restartDMB_memberWritable L (G := G)
     (walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
-    (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb cfg hc.1.symm
+    (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ cfg hc.1.symm
 
 /-- I-S. The directory handle is at the same member for each new in-memory storage registry. -/
 theorem restart_snapDir (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (r : GName)
     (hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let DM := restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb L
+    let DM := restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ L
     ∀ (γd γf : GName) (γB : backend.BNames) (j : Fs.Ino) (D : backend.Data),
       DM.Qd γd γf γB j D ⊢ DM.Qd γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) :=
-  restartDMB_snapDir (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb L
+  restartDMB_snapDir (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ L
     (config.snapDirOf cfg.DataDir') (image c d bl L) (fun γs => c.γ.snapLoc (memberIdD d i) = some γs)
     (congrArg config.snapDirOf hc.1.symm) rfl hloc
 
