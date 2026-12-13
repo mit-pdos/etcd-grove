@@ -26,6 +26,7 @@ public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -319,7 +320,7 @@ theorem reqOpAppend_step
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
     all_goals first
-      | (exfalso; word)
+      | (exfalso; (clear_props_except [Hwf, hsz, hk, hlen, Hb2l, Hb3l, Hif]; word))
       | (try wp_auto)
     first | wp_join_done | skip
     ihave cached : (∃ cv : Bool, cached_ptr ↦ cv) $$ [cached]
@@ -355,7 +356,7 @@ theorem reqOpAppend_step
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
     all_goals first
-      | (exfalso; word)
+      | (exfalso; (clear_props_except [Hwf, hsz, hk, hlen, Hb2l, Hb3l, Hif]; word))
       | (try wp_auto)
     first | wp_join_done | skip
     ihave cached : (∃ cv : Bool, cached_ptr ↦ cv) $$ [cached]
@@ -391,7 +392,7 @@ theorem reqOpAppend_step
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
     all_goals first
-      | (exfalso; word)
+      | (exfalso; (clear_props_except [Hwf, hsz, hk, hlen, Hb2l, Hb3l, Hif]; word))
       | (try wp_auto)
     first | wp_join_done | skip
     ihave cached : (∃ cv : Bool, cached_ptr ↦ cv) $$ [cached]
@@ -429,7 +430,7 @@ theorem reqOpAppend_step
     simp only [List.length_append, hlen] at Hb2l Hb3l
     wp_if_destruct
     all_goals first
-      | (exfalso; word)
+      | (exfalso; (clear_props_except [Hwf, hsz, Hk, hk, hlen, Hb2l, Hb3l, Hif]; word))
       | (try wp_auto)
     first | wp_join_done | skip
     ihave cached : (∃ cv : Bool, cached_ptr ↦ cv) $$ [cached]
@@ -554,7 +555,7 @@ theorem txnReqAppend_step
       simp only [List.length_append, hlen] at Hb2l Hb3l
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, Hsl2, Hsl3, Hll2, Hll3, hc, h0, hsz, hkw, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       try wp_auto
       wp_for_post
@@ -623,7 +624,7 @@ theorem txnReqAppend_step
       simp only [List.length_append, hlen] at Hb2l Hb3l
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, Hsl1, Hsl3, Hll1, Hll3, hc, h0, hsz, Hkw, hkw, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       try wp_auto
       wp_for_post
@@ -692,7 +693,7 @@ theorem txnReqAppend_step
       simp only [List.length_append, hlen] at Hb2l Hb3l
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, Hsl1, Hsl2, Hll1, Hll2, hc, h0, hsz, Hkw, hkw, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       try wp_auto
       wp_for_post

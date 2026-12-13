@@ -20,6 +20,7 @@ public import Net.Spec.models_lab.pbcodec.ValidString
 public import Net.Spec.models_lab.pbcodec.EncodeBool
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -178,7 +179,7 @@ theorem StatusResponse.PbModelAppend.wp_proof
       simp only [List.length_append, hlen] at Hb2l Hb3l
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, Hsl, hkb, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | (try wp_auto
            wp_join_done
            iexists _
@@ -666,7 +667,7 @@ theorem StatusResponse.PbModelAppend.wp_proof
       simp only [List.length_append, hlen] at Hb2l Hb3l
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, Hsl, hpl, hpl', hkb, hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | (try wp_auto
            wp_join_done
            iexists _
