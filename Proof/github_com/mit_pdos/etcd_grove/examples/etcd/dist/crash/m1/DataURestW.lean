@@ -294,6 +294,32 @@ instance orow_timeless {GF : BundledGFunctors} {α : Type} (o : Option α) (p : 
     [∀ x, Timeless (p x)] [Timeless q] : Timeless (orow o p q) := by
   cases o <;> simp only [orow] <;> infer_instance
 
+section probeRow
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- (Data/K1 lead 17) A new generation's claim (no entries) with its probe a file or nothing is settled but for it. -/
+theorem probeSettled_namesOf (V' : Hist) (hV2 : V'.2 = []) (j : Ino) (N : NameSet)
+    (ht : (namesOf V' j N).cur !! go!".touch" = none ∨ ∃ i, (namesOf V' j N).cur !! go!".touch" = some (.file i)) :
+    probeSettled j (namesOf V' j N) :=
+  probeSettled_of_settled (namesOf_nil_settled V' hV2 j N) ht
+
+/-- The probe's kind, its row kept (Data/K1 lead 17). -/
+theorem touchLeft_kindK (L : GooseLocalGS GF) (h : NamesH) :
+    touchLeft (hG := ⟨G, Robust.atCtxD L⟩) h ⊢
+      ⌜h.cur !! go!".touch" = none ∨ ∃ i, h.cur !! go!".touch" = some (.file i)⌝ ∗ touchLeft (hG := ⟨G, Robust.atCtxD L⟩) h := by
+  iintro Ht
+  iunfold touchLeft at Ht
+  icases Ht with (%ht | ⟨%i, %ht, Hf⟩)
+  · isplitr; · ipureintro; exact .inl ht
+    iunfold touchLeft; ileft; ipureintro; exact ht
+  · isplitr; · ipureintro; exact .inr ⟨i, ht⟩
+    iunfold touchLeft; iright; iexists i; iframe Hf; ipureintro; exact ht
+
+end probeRow
+
 section rest
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -303,12 +329,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- (I-F; coordinator 2026-12-12, option (ii)) **One level of the data directory's spine at rest**: the directory `j`
 with its whole claim `h` but the child's name when the child `o` exists (the durable link to it, `osSpineDur j [child]`,
-holds that name), settled, its probe leftover, only `.touch` and `child` ever named in it, and the child absent when
+holds that name), settled but for its probe name (`probeSettled`, Data/K1 lead 17), its probe leftover, only `.touch` and `child` ever named in it, and the child absent when
 `o = none`. The spine's depth is the value `o` (the child's directory and claim, or none): a level exists exactly when
 the level above names it. -/
 def lvlRow (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString) (o : Option (Ino × NamesH)) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(⌜namesSettled j h ∧ (∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) ∧
+  iprop(⌜probeSettled j h ∧ (∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) ∧
       (o = none → h.cur !! child = none)⌝ ∗
     osNames (L := Robust.atCtxD L) j (.except (o.toList.map fun _ => child)) (DFrac.own 1) h ∗ touchLeft h ∗
     orow o (fun x => osSpineDur j [child] x.1) iprop(emp))

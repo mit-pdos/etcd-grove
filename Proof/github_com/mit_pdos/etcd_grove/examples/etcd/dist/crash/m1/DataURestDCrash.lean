@@ -110,16 +110,16 @@ theorem restDBR_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   imod crashRest_region' Q (atCtxD L) (atCtxD L') Dc true V' R0 _ 0 ⊤ (by simp) $$ Hsi Hr Hcl Hlb
     with ⟨%hRC, Hr, -⟩
   obtain ⟨K, -, -, hK3⟩ := hRC
-  have eD : V'.now.entry jd go!".touch" = hd.cur !! go!".touch" :=
-    (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) _ touch_mem_exceptMember).trans (ssd K _)
-  have eM : V'.now.entry jm go!".touch" = hm.cur !! go!".touch" :=
-    (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) _ touch_mem_exceptSnap).trans (ssm K _)
+  have eD : V'.now.entry jd go!".touch" = hd.valAfter jd K go!".touch" :=
+    hK3 (jd, NameSet.except [go!"member"], hd) (by simp) _ touch_mem_exceptMember
+  have eM : V'.now.entry jm go!".touch" = hm.valAfter jm K go!".touch" :=
+    hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) _ touch_mem_exceptSnap
   have eDb : V'.now.entry js go!"db" = hs.cur !! go!"db" :=
     (hK3 (js, NameSet.only [go!"db"], hs) (by simp) go!"db" (by simp [NameSet.Mem])).trans (sss K go!"db")
   have htd : touchP (V'.now.entry jd) := by
-    have := htp.1; simp only [touchP] at this ⊢; rw [eD]; exact this
+    simp only [touchP]; rw [eD]; exact (ssd K).2
   have htm : touchP (V'.now.entry jm) := by
-    have := htp.2; simp only [touchP] at this ⊢; rw [eM]; exact this
+    simp only [touchP]; rw [eM]; exact (ssm K).2
   have hnms := dataLeftNamesU_entry (T := V'.now) K hln
     (fun b hb => (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)))
     (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb)))
@@ -164,6 +164,8 @@ theorem restDBR_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
   ihave Hroot := dataRootU_of L' c R0 hRok $$ Hos Hab Hsi' Hpath [Hsp']
   · iright; iexists jd, js; iframe Hsp'; ipureintro; exact hrd
+  icases touchLeft_kindK L' _ $$ Ht1 with ⟨%ht1, Ht1⟩
+  icases touchLeft_kindK L' _ $$ Ht2 with ⟨%ht2, Ht2⟩
   imodintro
   ihave #Hdc' := (dbCertS_gen G L L' c.γ r D) $$ Hdc
   iunfold RestDBR
@@ -173,7 +175,7 @@ theorem restDBR_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     namesOf V' js (.only [go!"db"]), D, M', E
   isplitr
   · ipureintro
-    refine ⟨hrd, namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _, namesOf_nil_settled V' hV2 js _,
+    refine ⟨hrd, probeSettled_namesOf V' hV2 jd _ ht1, probeSettled_namesOf V' hV2 jm _ ht2, namesOf_nil_settled V' hV2 js _,
       dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, hdb, ?_, ?_⟩
     · rw [memberCrash.namesOf_only_cur]; exact hdbV
     · intro j D'
