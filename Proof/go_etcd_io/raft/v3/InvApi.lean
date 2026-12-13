@@ -6070,7 +6070,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
       ipureintro; exact fun _ => H
     · ipureintro; exact fun h => absurd h Hty
   iunfold sentMsg at Hsent
-  icases Hsent with ⟨-, #Hraft, #Hlb, -, #Hpool, -⟩
+  icases Hsent with ⟨-, #Hraft, #Hlb, -, #Hpool, -, #Hreply⟩
   ihave #Hdat := isRaftMsg_dat γ.raft src st $$ Hraft
   ihave #Hraft0 := Hraft
   iunfold isRaftMsg at Hraft
@@ -6179,6 +6179,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
     · iexact Hmsg
     isplitr
     · iexact Hf3
+    isplitr; · iexact Hreply
     isplitr
     · imodintro
       iintro %Hty

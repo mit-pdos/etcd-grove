@@ -618,6 +618,7 @@ def netP (γ : NodeNames) (id : w64) (ml : Loc) : IProp GF :=
       -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction (`isRaftMsg`'s last conjunct, `RawNode.Step`'s
       -- `"#Hf3"`)
       □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ.raft a) ∗
+      replyEntered γ.raft st ∗
       -- (D22 S-d4) a snapshot's facts and certificate (`RawNode.Step`'s `"#Hsnap"`): the snapshot
       -- the message holds, its index below `2^61`, its abstraction certified (`isMessageC`, which a
       -- sender's `isRaftMsg` gives)
@@ -707,6 +708,10 @@ theorem netP_local (γ : NodeNames) (id : w64) (ml : Loc) (st : MsgSt)
   isplitr
   · iapply msgF3s_of_ne γ.raft st (fun h => by rw [h] at Hmt; cases Hmt) Hns
   isplitr
+  · unfold replyEntered
+    iintro !> %h
+    rcases h.2 with h | h <;> rw [h] at Hmt <;> cases Hmt
+  isplitr
   · imodintro
     iintro %h
     exact absurd h Hns
@@ -732,7 +737,7 @@ theorem netP_split (γ : NodeNames) (id : w64) (ml : Loc) :
       (msgPtsC ml dqh DFrac.discard false st -∗ netP γ id ml) := by
   iintro Hnet
   unfold netP
-  icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hab, #Hf3, #Hsn, #Hlb, Hcr, Htc⟩ | Hhup)
+  icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hab, #Hf3, #Hreply, #Hsn, #Hlb, Hcr, Htc⟩ | Hhup)
   · icases msgInC_halfD _ ml st $$ Hm with ⟨Hm, Hmb⟩
     iexists st
     iframe Hm
@@ -742,7 +747,7 @@ theorem netP_split (γ : NodeNames) (id : w64) (ml : Loc) :
     ihave Hm := Hmb $$ Hm
     ileft
     iexists st
-    iframe Hm Hxf Hab Hf3 Hsn Hlb Hcr Htc
+    iframe Hm Hxf Hab Hf3 Hreply Hsn Hlb Hcr Htc
     ipureintro; exact Hok
   · unfold hupP
     icases Hhup with ⟨Hm, Htc⟩
