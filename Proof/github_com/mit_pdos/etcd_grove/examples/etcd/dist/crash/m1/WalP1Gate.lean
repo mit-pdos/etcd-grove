@@ -283,7 +283,7 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
   /-- **The crash halfway through the first `Save`** (P1.d'; T1 over codex-1's fresh-kit crash law): the live store
   after `Start`'s bind (the shot slot), the crash's inputs and `crashed` give the leftover, the next generation's area
   rows, and the files the crash keeps at a cut `j` from the synced mark `n`, with the kit's history `FreshHist`. The
-  area's closing at any representation is `walU_crashAreaD`'s, generalized from `walRestRep` to the area's rows. -/
+  area's closing at any representation is `WalU.walU_crashAreaR`'s (G3: the area's rows, not `walRestRep`). -/
   crash : ∀ γw γf (νk : WalNamesK GF) md, ⊢ Lent γw γf νk -∗ walPinF γf (γw, νk.γc) -∗ TokW -∗ CW -∗ Crashed
     ={⊤}=∗ CD ∗ ∃ (a' : WalA GF) (cid : w64) (Hs : WalHist) (n j : Nat) (σ : StorContents),
       ⌜md = walMetaEnc id cid ∧ FreshHist Hs n ∧ n ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ ∗
@@ -292,7 +292,9 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
   commits the bootstrap entries, `raft.StartNode`, and commits only grow): every prefix of the kit's history from the
   synced mark on that holds a write reads at least the boot commit. No present invariant states it: the kit's boot
   authority is 0 until a written prefix is synced, so `rnCommitLb νk.γc cl.bootLen` (W33's source of `savedBootR`) is
-  not available at a crash inside the first `Save`. -/
+  not available at a crash inside the first `Save`. **False as stated at a snapshot-only cut** (ledger W45 Addendum 5):
+  `raft.go:255-264` syncs a received snapshot's record before the first `Save`, and `walRead` drops it (commit 0); to
+  be restated with codex-1 at the gate's second test. -/
   floor : ∀ Hs n, FreshHist Hs n → n ≤ Hs.length ∧
     ∀ j σ, n ≤ j → j ≤ Hs.length → walNz (Hs.take j) ≠ [] → walRead (Hs.take j) = some σ → cl.bootLen ≤ σ.commit
 

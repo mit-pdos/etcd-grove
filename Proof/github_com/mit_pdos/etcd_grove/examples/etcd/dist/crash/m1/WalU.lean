@@ -865,17 +865,15 @@ def dataIn (L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (R 
     (∃ jd, ⌜(dd, jd) ∈ R⌝ ∗ Fs.osPathS (L := atCtx L') R dd (DFrac.own 1) jd) ∗
     [∗list] j ∈ Js, Fs.osNames (L := atCtx L') j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except [])))
 
-/-- **The WAL area's crash** (the file-system part of the crash glue; I-W, I-F; adapted from `compCrash_treeClosed`,
-`crash/robust/CompCrashClosed.lean:73`): the area's persistent part and crash token, the representation's crash given
-the crash view (`Hrc`: `walRunRep_crash` for the unlent store, the lent core's for the lent one), the WAL area's crash
-(`walInv_crash`), the shared tree's (`crashRest_treeS'`) and the area's boot (`walBootCrash`) give the new generation's
-area rows (`walAreaOk`, `walAreaRes`, the root's path and call permission, the unlocked token, the crash token, the
-root's durability carried, `dirDurable_crash_keep`) and the representation; the rest of the tree, the data root's,
-goes to the data side (`dataIn`). **Deferred form** (raftcrash piece 3, 2026-12-11): the crash view `walCrashWal a.W
-W'` is handed out with the closing wand from the new generation's representation to `walRestW`, so that a caller whose
-representation comes later (the lent store's, from raft's crash callback inside `walKeep_crashK`) can build it there.
-`walU_crashAreaP` is this with the representation's crash run at once. -/
-theorem walU_crashAreaD (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
+/-- **The WAL area's crash, closed at the area's rows** (G3, ledger W45 Addendum 4; I-W, I-F; adapted from
+`compCrash_treeClosed`, `crash/robust/CompCrashClosed.lean:73`): the area's persistent part and crash token, the WAL
+area's crash (`walInv_crash`), the shared tree's (`crashRest_treeS'`) and the area's boot (`walBootCrash`) give the
+crash view `walCrashWal a.W W'` and the new generation's area rows at `{ a with W := W' }` (`walAreaRest`: `walAreaOk`,
+`walAreaRes`, the root's path and call permission, the unlocked token, the crash token, the root's durability carried,
+`dirDurable_crash_keep`); the rest of the tree, the data root's, goes to the data side (`dataIn`). A caller closes
+the rows with whatever representation its crash gives (`walRestW` at `walRestRep`, `walU_crashAreaD`; P1's
+`walRestWP1` at a torn blank cut, `WalP1Gate`). -/
+theorem walU_crashAreaR (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
     (Rd : Fs.Roots) (a : WalA GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
@@ -885,7 +883,7 @@ theorem walU_crashAreaD (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState 
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ={⊤}=∗
       dataIn L L' Q Rd ℓ.dd V' ∗ ∃ W' : WalFs.WalGS GF,
         (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-        ∀ w, walRestRep (hG := ⟨G, atCtx L'⟩) { a with W := W' } w -∗ walRestW (hG := ⟨G, atCtx L'⟩) ℓ w := by
+        walAreaRest (hG := ⟨G, atCtx L'⟩) { a with W := W' } ℓ := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro #Hkp Hct #Hcr #Hos #Hshd Hrest
   iunfold walAreaKeepU at Hkp
@@ -951,12 +949,6 @@ theorem walU_crashAreaD (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState 
       exact Perennial.EtcdGrove.tDesc_two_roots hwf hr hd hjne hdesc (.step _ _ _ .refl hj0)
   iexists W'
   iframe Hcw
-  iintro %w Hrep'
-  iunfold walRestW
-  iexists ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩
-  isplitr [Hrep']
-  rotate_left
-  · iexact Hrep'
   iunfold walAreaRest
   iframe Hct'
   isplitr
@@ -968,6 +960,39 @@ theorem walU_crashAreaD (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState 
   iunfold walAreaFreshAK
   iframe Hok' Hdd' Hres Hcr' Hps Hu
   ipureintro; exact ⟨rfl, hfa⟩
+
+/-- **The WAL area's crash** (the file-system part of the crash glue; I-W, I-F; adapted from `compCrash_treeClosed`,
+`crash/robust/CompCrashClosed.lean:73`): the area's persistent part and crash token, the representation's crash given
+the crash view (`Hrc`: `walRunRep_crash` for the unlent store, the lent core's for the lent one), the WAL area's crash
+(`walInv_crash`), the shared tree's (`crashRest_treeS'`) and the area's boot (`walBootCrash`) give the new generation's
+area rows (`walAreaOk`, `walAreaRes`, the root's path and call permission, the unlocked token, the crash token, the
+root's durability carried, `dirDurable_crash_keep`) and the representation; the rest of the tree, the data root's,
+goes to the data side (`dataIn`). `walU_crashAreaR` closed at `walRestRep`. **Deferred form** (raftcrash piece 3, 2026-12-11): the crash view `walCrashWal a.W
+W'` is handed out with the closing wand from the new generation's representation to `walRestW`, so that a caller whose
+representation comes later (the lent store's, from raft's crash callback inside `walKeep_crashK`) can build it there.
+`walU_crashAreaP` is this with the representation's crash run at once. -/
+theorem walU_crashAreaD (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
+    (Rd : Fs.Roots) (a : WalA GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    ⊢ walAreaKeepU ℓ a -∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCrashTok) -∗
+      crashed (hC := (atCtx L).goose_crashGS) -∗ Fs.osInv (L := atCtx L') -∗
+      Fs.osSharedInv (L := atCtx L) Rd -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ={⊤}=∗
+      dataIn L L' Q Rd ℓ.dd V' ∗ ∃ W' : WalFs.WalGS GF,
+        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
+        ∀ w, walRestRep (hG := ⟨G, atCtx L'⟩) { a with W := W' } w -∗ walRestW (hG := ⟨G, atCtx L'⟩) ℓ w := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iintro Hkp Hct Hcr Hos Hshd Hrest
+  imod walU_crashAreaR L L' ℓ Q hQ V' Rd a $$ Hkp Hct Hcr Hos Hshd Hrest with ⟨Hin, %W', Hcw, Har⟩
+  imodintro
+  iframe Hin
+  iexists W'
+  iframe Hcw
+  iintro %w Hrep
+  iunfold walRestW
+  iexists { a with W := W' }
+  iframe Har Hrep
 
 /-- **The WAL area's crash** (the file-system part of the crash glue; I-W, I-F; adapted from `compCrash_treeClosed`,
 `crash/robust/CompCrashClosed.lean:73`): the area's persistent part and crash token, the representation's crash given
