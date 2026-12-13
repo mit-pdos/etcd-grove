@@ -709,7 +709,7 @@ theorem dataBkFS_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     iframe Hf
     ipureintro
     exact ⟨fun h => hD0n (hb h _ _ (dataBkPath_child cfg) (by unfold NameOk; decide)), fun _ => trivial⟩
-  have hS := hspec cfg false none p.N p.cl Lk Ir (fun _ _ => iprop(True))
+  have hS := bootstrapBackend.spec_T hspec cfg false none p.N p.cl Lk Ir (fun _ _ => iprop(True))
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs) (mfU g)
     Dd (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js) (bkQsU cfg c img g γd Q js) True
     hlen hcfg hwb hdbo bootQMono_true (fun _ => hExT)
@@ -840,7 +840,12 @@ theorem dataU.bootstrapBackend_holds [go.BasicIntoValInj]
   haveI := hR
   intro γd ss Q Lk Ir
   simp only [FDU]
-  exact dataBkUSFull_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo _ (fun d h D0 hD => h D0 hD) γd ss Q Lk Ir
+  iintro %Φ ⟨#Hpkg, #Hz, %hcfg, Hfg, Hvoff, #Htp, Hlc, HS, Hsn, Hcert, -, HLB, HIr, Hau⟩ HΦ
+  iapply (dataBkUSFull_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo
+    (fun d => ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0) (fun d h D0 hD => h D0 hD) γd ss Q Lk Ir)
+    $$ [Hfg Hvoff Hlc HS Hsn Hcert HLB HIr Hau] HΦ
+  iframe Hpkg Hz Htp Hfg Hvoff Hlc HS Hsn Hcert HLB HIr Hau
+  ipureintro; exact hcfg
 
 end fam
 

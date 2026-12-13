@@ -105,8 +105,8 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-        srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
-        W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa ∗
+        srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ D.openLinkU Lk ∗ Lk.B ∗
+        (∀ γB : backend.BNames, Ir γB) ∗ W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa ∗
         bootPreU γd γc d0 }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -125,7 +125,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   have hClus := bootstrapCluster.spec_fresh hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
   haveI := D.preFinU_timeless γd
-  wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #Hro, Hrauth, #Htp, #Hnet, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
+  wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #Hro, Hrauth, #Htp, #Hnet, #Hol, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   have Hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1

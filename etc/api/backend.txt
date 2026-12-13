@@ -118,3 +118,11 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.TrkModel
 # split laws, `Unlock`'s accessor (`rbAcc`, `unlockOk`), which `Unlock.spec` names (A1.8: one spec)
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.ClaimedLemmas
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.WritebackLemmas
+# The born store's open (z4-t3-open via data-r5 lead 14, 2026-12-13): `DataBornFreshUI`/`OpenSeed` read the
+# commit update at open (`CmtUpdOpen`), `SrvLentFloor` the register lemmas and the allocation (`RegLemmas`, `NewAlloc` with its `NewLemmas`, `BmStock`, `BeginCtx`).
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.CmtUpdOpen
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RegLemmas
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.NewLemmas
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.BmStock
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.BeginCtx

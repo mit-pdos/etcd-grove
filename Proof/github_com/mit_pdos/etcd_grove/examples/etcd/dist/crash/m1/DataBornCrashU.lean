@@ -115,18 +115,19 @@ pre-create relation `dataCrashCU` holds. No `MOk`: the outcome may hold no datab
 theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (v : Option (Ino × NamesH × NamesH)) (p : Option ProbeW)
+    (k : Option LinkW) (sp : Option (Ino × NamesH))
     (w' : Robust.WalAbs) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hw' : noRecord w')
     (hr : ∀ j, d.prov = some j → j = 0) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, rmLiveB γf WLb k -∗ rmLawW w' d k) -∗
       dataHandB c img L γf WLb g -∗
-      dataBodyB c eqD L γf g WLb n d (.rest v p) -∗ dataInU L L' Q R c.dd V' -∗
+      dataBodyB c eqD L γf g WLb n d (.rest v p k sp) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ d' : DA, ⌜dataCrashCU d d' ∧ (d' = { d with prov := none } ∨ (v ≠ none ∧ d' = d.removed))⌝ ∗
         RestDBw c img eqD w' L' d' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #HL #Hh Hb Hin Hic
-  ihave H := bornRest_join c img eqD L γf g WLb n v p d $$ [Hb]
+  ihave H := bornRest_join c img eqD L γf g WLb n v p d k sp $$ [Hb]
   · iframe Hh Hb
   iunfold bornRestF at H
   icases H with ⟨HR, -⟩
@@ -233,7 +234,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   imod Hclose $$ [Htok] with -
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
+  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
   ihave %e := dataAbsU_agree γd _ _ _ _ $$ Hda Hw
   subst e
   ihave %hr := optLb_noRecord WLb hcG hw' d.prov $$ Hwlw Hlp
@@ -246,9 +247,9 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) $$ []
   · iintro !> %j %hj; cases hj
   cases ph with
-  | rest v p =>
+  | rest v p k sp =>
     ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
-    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
+    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
       with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
     iexists d'
@@ -257,9 +258,15 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   | ropen =>
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn)
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw')
       $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic
-      with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
+      with (⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩ | ⟨-, HR⟩)
+    rotate_left
+    · imodintro
+      iexists { d with db := none, pend := none, ren := none, prov := none }
+      iframe HR
+      ipureintro
+      exact ⟨rfl, rfl, rfl, fun D hD => by simp [DA.dbOut] at hD⟩
     icases Hpre with (%hpre | #Hl2)
     rotate_left
     · iexfalso; iapply preFinB_lb g.γpf g.γb _ n $$ Hpf0 Hpf Hbit Hl2
@@ -338,7 +345,7 @@ example (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) 
       ∃ d' : DA, ⌜dataCrashCU d d'⌝ ∗ RestDBw c img eqD w' L' d' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hr #Hcl Hd1 Hd2 #Hwb #Hwl Hcd #Hcr
-  imod dataOpenB c img eqD L ⊤ γd d Cl [] WLb w hfs hdf hImgC (fun j hj => by cases hj) hdbw $$ Hr Hcl Hd1 Hwb
+  imod dataOpenB c img eqD L ⊤ γd d Cl [] WLb w hfs hdf hImgC (fun j hj => by cases hj) (fun _ j hj => by cases hj) hdbw $$ Hr Hcl Hd1 Hwb
     with ⟨%γf, %g, -, -, -, #HDS, Htok, -, (%hn | Hpf)⟩
   · exact absurd hw hn
   ihave #Hwlf : □ ∀ j, WLb γf j -∗

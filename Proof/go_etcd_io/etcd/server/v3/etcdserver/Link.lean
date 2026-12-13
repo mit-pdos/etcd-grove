@@ -4232,6 +4232,10 @@ theorem bootstrappedCluster.wp_Finalize [ExtSemantics clockExt] [ClockSemOk] [Ha
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) :=
   bootstrappedCluster.Finalize.wp_proof membership.RaftCluster.wp_IDO membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved wp_bootClusterRows membership.RaftCluster.wp_RecoverFolded membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing
 
+theorem bootstrappedCluster.wp_FinalizePr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    bootstrappedCluster.Finalize.specPr (GF := GF) (hG := hG) :=
+  bootstrappedCluster.Finalize.wp_proofPr membership.RaftCluster.wp_IDO membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved wp_bootClusterRows membership.RaftCluster.wp_RecoverFolded membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing
+
 theorem contention.wp_NewTimeoutDetector [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     contention.NewTimeoutDetector.spec (GF := GF) (hG := hG) :=
   contention.NewTimeoutDetector.wp_proof

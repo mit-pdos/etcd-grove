@@ -83,11 +83,16 @@ and `Recover` hand the idle part back), so that a restart's `bootstrap` can read
 (`buildConfStateFromV3store`, whose read takes them idle). `bootNewPostIn_newPostK` forgets the idleness. (mrm-noax,
 2026-12-05, coordinator-E #50 7433436655) The claim tokens but the members buckets': `Finalize` gives those apart
 (the first start's, or the restart's made permanent, `rbNoClaim`, for `Recover`'s and `buildConfStateFromV3store`'s
-reads). (hNS H7, N7) At the backend's mode tag `tg` (`newPostKM`'s; the plain constructor's `none`). -/
+reads). (hNS H7, N7) At the backend's mode tag `tg` (`newPostKM`'s; the plain constructor's `none`). (T3-open
+lead 4, task 4, 2026-12-13) At the batch lock's client resource `Pr` and the hook's certificate `Hk` (`newPostKM`'s,
+default `True`). -/
 def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc)
-    (D : backend.Data) (tg : Option Fs.Ino) : IProp GF :=
+    (D : backend.Data) (tg : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s)
-  iprop(backend.isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b tg ∗ K γ ∗
+  iprop(backend.isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗
+    backend.isStopChansM γ P (W γ) (Pk γ) b tg (Pr γ) ∗ K γ ∗
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwnIn γ (fun _ => True) (backend.rbData P D) ∗
     ([∗list] _x ∈ List.replicate backend.rdSlotsN (), backend.rdTok γ P b) ∗
@@ -97,9 +102,11 @@ def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.
     backend.okCl γ P D)
 
 theorem bootNewPostIn_newPostK (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF)
-    (b : Loc) (D : backend.Data) (tg : Option Fs.Ino) :
-    bootNewPostIn (GF := GF) γ P W Pk K b D tg ∗ backend.rbClaimToks γ P membership.memberBkts ⊢
-      backend.newPostKM γ P W Pk K b D tg := by
+    (b : Loc) (D : backend.Data) (tg : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) :
+    bootNewPostIn (GF := GF) γ P W Pk K b D tg Pr Hk ∗ backend.rbClaimToks γ P membership.memberBkts ⊢
+      backend.newPostKM γ P W Pk K b D tg Pr Hk := by
   iunfold bootNewPostIn
   iunfold backend.newPostKM
   iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12⟩, HM⟩
