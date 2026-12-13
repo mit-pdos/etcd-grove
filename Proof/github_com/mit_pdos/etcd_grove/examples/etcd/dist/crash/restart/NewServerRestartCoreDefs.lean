@@ -129,14 +129,19 @@ def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.se
           R ∗ threadTok ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ K.Eb) ∨ ⌜err = GoInterface.nil⌝ ∗
             ∃ (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel)
               (D : backend.Data) (mb : Membership) (u : Bool),
-              ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
+              -- (member-start lead 23a, step D) the boot log within the WAL's commit (not the backend's index `i`:
+              -- inside the bootstrap batch `i < bootLen`, F12)
+              ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.commit ∧
                 uint.nat i = A.length ∧ imageRestAt ρo.rd.kv γ.boot i A D ∧
                 imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
                 -- the image's claim key's number the claim of its log (`dbImage`'s; claim tie step 4, A3)
                 claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+                -- (member-start lead 23a, step D) the boot members' URLs the directory's (the walk's `Hdir`): inside
+                -- the bootstrap batch `Members()` gives only the recovered members' records
+                (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
               srvRLogLb ⟨γ, [], W64 0⟩ A ∗
               mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
               (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
@@ -219,8 +224,9 @@ abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (sdK : w64 → IProp GF)
             cs.LearnersNext'.length : Int) ≤ 2 ^ 62 ∧
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`RestartNode`'s)
           ¬ clusterNoSnap γr.cl ∧
-          -- (I-N; member-start lead 13) the boot log within the recovered members or the backend's log
-          γr.boot.length ≤ max k0 A₀.length ∧
+          -- (I-N; member-start lead 23a, step D) the recovered boot members: the first `min |A₀| bootLen` (until then
+          -- (lead 13) `γr.boot.length ≤ max k0 A₀.length`, false inside the bootstrap batch)
+          k0 = min A₀.length γr.boot.length ∧
           -- (member-start lead 19, F) the member the seam is at
           cv.ID' = id⌝ ∗
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
