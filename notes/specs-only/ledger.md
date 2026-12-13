@@ -47911,3 +47911,10 @@ Use sdAtR agreement to retain the installed snapshot floor in Pr and
 retain the full-length sync and history bounds at the successful read.
 The fresh path ignores the additional index. No change to the disk
 image, trusted model, or final theorem.
+## W06 rows retain the committed boot prefix at C12 exit
+
+I-CU, I-W. The input of walCatchUpCU already includes the bound on
+the boot length. Keep it in the concrete CU post alongside the existing
+catch-up bound. The no-op returns the same read. Both writes set the
+commit to the strictly larger applied index. The generic CU interface
+and caller assumptions do not change.

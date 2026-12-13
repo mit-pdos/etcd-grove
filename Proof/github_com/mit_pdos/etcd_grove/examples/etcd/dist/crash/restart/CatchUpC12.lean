@@ -362,7 +362,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hBool : zap.Bool.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    walCatchUpCU.spec R W WOc BR catchUpRelR MR (fun w i => catchUpCommitGe w (uint.nat i)) cfg γ := by
+    walCatchUpCU.spec R W WOc BR catchUpRelR MR (fun w i => catchUpCommitGe w (uint.nat i) ∧ γ.cl.bootLen ≤ (walLastRead w).commit) cfg γ := by
   intro bw v γw γd γf w S be D r mid mcid
   wp_start as ⟨#Hlg, Hbw, HWO, #HsdAt, #Hmeta, %hmd, #Hci, #Hrok, #Hsrl, %hG1, HBR, HMR, #Hdb, #HSD, %hns, %hG3, %hBootLen⟩
   have hemd : ∀ md H m, w = .made md H m → md = walMetaEnc mid mcid := by
@@ -422,7 +422,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
     isplitr
     · ipureintro; exact hmd
     isplitr
-    · ipureintro; exact ⟨hcu, rfl, rfl⟩
+    · ipureintro; exact ⟨⟨hcu, hBootLen⟩, rfl, rfl⟩
     ileft; ipureintro; rfl
   rw [decide_eq_false hle]
   (try wp_auto)
@@ -824,7 +824,12 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
       rw [← emd]
       rcases hw4' with h | h <;> exact ⟨_, h⟩
     isplitr
-    · ipureintro; exact ⟨hcu, rfl, rfl⟩
+    · ipureintro
+      refine ⟨⟨hcu, ?_⟩, rfl, rfl⟩
+      rw [← hlast4]
+      simp only [σB, StorContents.commit, Robust.catchUpHS_commit, hW]
+      rw [← Hσ] at hBootLen
+      exact Nat.le_trans hBootLen (Nat.le_of_lt hcl)
     iright
     iexists σ, σB
     isplitr
@@ -935,7 +940,14 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
   isplitr
   · ipureintro; unfold walMetaAt; rw [← hemd md H m hwm]; exact ⟨_, hw2'⟩
   isplitr
-  · ipureintro; exact ⟨hcu, rfl, rfl⟩
+  · ipureintro
+    refine ⟨⟨hcu, ?_⟩, rfl, rfl⟩
+    have hlast2 : walLastRead w2 = { σ with hs := Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt } := by
+      rw [hw2']; exact walLastRead_made (by simp)
+    rw [hlast2]
+    simp only [StorContents.commit, hstC]
+    rw [← Hσ] at hBootLen
+    exact Nat.le_trans hBootLen (Nat.le_of_lt hcl)
   iright
   iexists σ, { σ with hs := Robust.catchUpHS σ.hs (uint.nat (metaIdx D)) (metaTermOf D) rtt }
   isplitr
