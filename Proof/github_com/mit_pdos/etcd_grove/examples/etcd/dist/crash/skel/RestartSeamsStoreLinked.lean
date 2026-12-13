@@ -36,21 +36,21 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 and restart commit `c0` where the mode's `Mem` holds, at any ticket in flight, payload and commit obligation (step C's). -/
 theorem seams_lentAtEq (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
     (Tkn : Fs.Ino → Fs.Ino → w64 → backend.Data → IProp etcdDistGF)
-    (KB : backend.Data → backend.Data → IProp etcdDistGF) (icLaw : Cluster → Prop) :
+    (icLaw : Cluster → Prop) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat),
       ((seams G π bl c d i L γw γd γf).modeAt s c0).Mem s γr nid c0 →
       SrvLentAtEq ((seams G π bl c d i L γw γd γf).modeAt s c0).Tk ((seams G π bl c d i L γw γd γf).modeAt s c0).Rm
         ((seams G π bl c d i L γw γd γf).modeAt s c0).Cb s γr nid
         (bornSrvStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLb c d bl) L γd γf
-          (srvImageM γr.raft.raft) Tkn KB icLaw) := by
+          (srvImageM γr.raft.raft) Tkn icLaw) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s γr nid c0 hM
   obtain ⟨-, -, ⟨r, hr⟩, hloc⟩ := hM
   refine ⟨fun γB I J a => rfl, rfl, rfl, ?_, fun j Dj => rfl, ?_⟩
   · rw [hr]; exact hloc
   · intro D' m hm
-    exact bornSrvStore_idx _ _ _ _ _ _ _ _ _ _ _ D' m hm
+    exact bornSrvStore_idx _ _ _ _ _ _ _ _ _ _ D' m hm
 
 end X04
 end member
