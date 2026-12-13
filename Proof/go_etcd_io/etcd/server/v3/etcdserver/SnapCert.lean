@@ -101,6 +101,28 @@ theorem epCsCfg_snapOk (γr : ReadNames) (k0 : Nat) (ai : w64) (cs : Loc) (hai :
   have := uint_nat_eq ai
   omega
 
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
+/-- (I-N; member-start lead 18) **`ep.confState` after a non-empty committed log reports a certifiable membership at its
+end**: `epCsAt` at `L` (committed) gives `epCsSnap` at `|L|` (`srvMemIds_snapOk`). What the replay window's boot
+configuration (`epReplayCfg`) is made of at a restart (`applyResR_start`), without the voters. -/
+theorem epCsAt_snap (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) :
+    srvRaftLogInv (GF := GF) γs ∗ srvRLogLb γs L ∗ epCsAt γs k0 L cs ⊢
+      |={⊤}=> (⌜L = []⌝ ∨ epCsSnap γs L.length cs) := by
+  iintro ⟨#Hinv, #HL, #Hat⟩
+  iunfold epCsAt at Hat
+  icases Hat with (%h | #H)
+  · imodintro; ileft; ipureintro; exact h
+  · by_cases hL : L = []
+    · imodintro; ileft; ipureintro; exact hL
+    imod srvMemIds_snapOk γs k0 L hL $$ [Hinv HL] with %hV
+    · iframe Hinv HL
+    imodintro; iright
+    iunfold epCsSnap
+    iexists srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L)
+    iframe H
+    ipureintro
+    exact ⟨hV.1, hV.2.1, fun h => hV.2.2 (by simp only [List.length_append]; exact h)⟩
+
 /-- **A snapshot at `ai` of term `at'` of a committed log, certified** (walcu, 2026-12-12; factored out of
 `srv_snap_cert` for C12's arm B, whose snapshot is at the backend's consistent index): a committed log `l`, `ai` long,
 ending at `at'`, at a conf state `c` of a simple membership of ids `V` -- not empty, among the voters, the voters once

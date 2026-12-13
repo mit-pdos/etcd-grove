@@ -251,10 +251,7 @@ theorem raftNode_of_StartNode
     $$ [Htrf Hlts Hreplay Hmu' Hdtok] with ⟨#Hrn, Hdone, #Hnodef, #Htrf⟩
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
-    · iunfold rnRestartOk
-      isplitr
-      · ipureintro; rw [Hwk0, Hwnode]; exact Nat.le_max_left _ _
-      ileft; ipureintro; exact ⟨Hwa0, Hwt0, Hwc0, Hws0⟩
+    · iunfold rnRestartOk; ileft; ipureintro; exact ⟨Hwa0, Hwt0, Hwc0, Hws0⟩
     simp only [Hrvcfg]
     iframe Hidri Hsti Htri Hmsi
     isplitr
@@ -562,10 +559,7 @@ theorem raftNode_of_RestartNode
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
     · -- the restart data: the restart disjunct
-      iunfold rnRestartOk
-      isplitr
-      · ipureintro; rw [Hwk0, Hwnode, Hwa0]; simpa using Hk0b
-      iright
+      iunfold rnRestartOk; iright
       isplitr
       · ipureintro; rw [Hwpre, Hws0, Hwa0, Hwc0]; exact ⟨rfl, Hba, Hac, by rw [Hwnode]; exact Hnsm⟩
       isplitr

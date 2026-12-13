@@ -628,13 +628,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           iunfold taReplayField at HreplayField
           icases HreplayField with ⟨%terms, #Hterms⟩
           (try wp_auto)
-          -- (C2, member-start lead 17) the snapshot's conf state the voters' (`epCsVoters`), the merged message's `V`
-          ihave #HcvIs : epCsIs cs' (Membership.simple γr.raft.raft.cfg) $$ []
-          · rw [← epCsVoters_eq]; iexact Hcv
+          -- (I-N, member-start lead 18) the snapshot's conf state the voters' (`epCsVoters`): a certifiable membership
+          ihave %Hcfgv0 := srvRaftLogInv_cfg γr.raft $$ Hrli
+          ihave #HcvIs : epCsSnap γr.raft (uint.nat sv.Metadata'.Index') cs' $$ []
+          · iapply epCsSnap_of_voters γr.raft _ cs' Hcfgv0.1 $$ Hcv
           wp_apply (hCM s m sm sv.Metadata'.Term' sv.Metadata'.Index' (ciEff γ' st'.k) terms null cs' fv.lg kv' be dq RC RC'
-              RS RS' Qd γr.raft γr.raft.raft.cfg (by rw [hci']; exact Int.le_refl _) hmo.2.1
-              (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩)
-              ((GMap.elem_of_subseteq _ _).2 fun _ h => h))
+              RS RS' Qd γr.raft (by rw [hci']; exact Int.le_refl _) hmo.2.1
+              (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩))
             $$ [Hlr Hkc HRC Hbeo Hbs HRCS Hm HgT]
             as %mg ⟨Hlr, HRS', Hbeo, HgT, %rc, %Dm, %cm, #Hmg, #Hml, #HszC, #Hcsom, %Hcml, Hrs, HQd⟩
           · iframe #; iframe Hlr Hkc HRC Hbeo Hbs HRCS Hm HgT

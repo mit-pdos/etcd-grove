@@ -79,11 +79,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none) : Prop
         (A ++ unapplied ai ms).length = n ∧ γn.snap0 ≤ n ∧ γn.a0 = rp.A₀ ∧
         -- (auth-lease S4, 2026-11-16, L1 option 1) in the cluster's no-snapshot mode, the applied
         -- index within the write tokens taken (`snapshotIfNeededAndCompactRaftLog`'s)
-        (clusterNoSnap γr.raft.raft.cl → uint.nat ai ≤ w) ∧
-        -- (I-N; member-start lead 15) the boot log covered by the recovered boot members or the restart point's log
-        -- (`rnRestartOk_bootK0`): the applied members after the batch the voters (`srvMemIds_cfg_inv`), which the
-        -- snapshot of the applied prefix reports (open at step D: ledger "C2: `epCsAt` at the applied members")
-        γn.node.boot.length ≤ max γn.k0 γn.a0.length⌝ ∗
+        (clusterNoSnap γr.raft.raft.cl → uint.nat ai ≤ w)⌝ ∗
       isServerC C s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗ batchWaitOk ρ E ms ∗
       taEntriesAddr ap ↦□ es ∗ taRaftAdvancedCAddr ap ↦□ rac ∗
       -- (D19i part 1) closed once raft advanced past the batch: (2026-10-30, the repair) the
