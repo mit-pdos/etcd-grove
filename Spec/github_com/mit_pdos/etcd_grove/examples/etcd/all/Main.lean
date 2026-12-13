@@ -2,11 +2,17 @@
 
 `Main(k5)` (`examples/etcd/all/all.go`; `notes/etcd-unified-scope.md` §3.1): the restart part,
 `Restart(k5)` (restartN's `Main(k5)` on a goroutine of its own and restart1's `Main()` on the calling
-thread, at once). (Until 2026-11-27 `Main` also ran the KV, Auth and Lease parts.)
+thread, at once).
 
 **The triple:** `Restart.spec`'s, at `Main`: from the package's `isPkgInit`, restartN's members' start
 bundles and restart1's member's, the main thread's token and each cluster's named premises at one bound
 `N`, `Main` does not panic and returns.
+
+**The member's peer address**: the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 
@@ -45,7 +51,7 @@ abbrev Main.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.all ∗
       ([∗list] m ∈ etcd_restartN.members k₅,
         etcdstart.memberStartRes (GF := GF) m.Name' ⟨some m.Peer', none⟩) ∗
-      etcdstart.memberStartRes (GF := GF) etcd_restart1.name {} ∗
+      etcdstart.memberStartRes (GF := GF) etcd_restart1.name ⟨some etcd_restart1.peerAddr, none⟩ ∗
       threadTok ∗
       etcd_restartN.premises k₅ N ids₅ ps₅ ctxs₅ boot₅ ∗
       etcd_restart1.premises N rId ctxsR bootR }}

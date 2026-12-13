@@ -1,8 +1,8 @@
 /-
 **An `RWMutex` made a lock while its creator holds it** (B3, mvccfull F1, 2026-11-10; a Perennial
 gap, `notes/perennial-changes.md`): Perennial's `sync.init_RWMutex` makes a lock only of an unlocked
-`RWMutex` (`zero_val`). `NewStore` locks `s.mu` while it is still private (`plain.wp_Lock`, its memory
-at `rwW`), and in compaction mode `restore()` resumes a compaction (`compactLockfree`) before the
+`RWMutex` (`zero_val`). `NewStore` locks `s.mu` while it is still private (`sync.wp_RWMutex_Lock_owned`, its memory
+at `sync.rwMutexW`), and in compaction mode `restore()` resumes a compaction (`compactLockfree`) before the
 deferred `s.mu.Unlock()`: that call needs the store (`isStore`), whose `s.mu` is a lock. So the lock
 is made from the write-locked memory: the guard's write-locked state (`ownRWMutexWLocked`, which
 `RWMutex.wp_Unlock_guard` takes with `P 1`) and every reader slot. The proof mirrors
@@ -13,7 +13,7 @@ Perennial (`init_RWMutex_wlocked`).
 module
 
 public import Perennial.Proof.sync.RWMutexGuard
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.PlainRWMutex
+public import Perennial.Proof.sync.RWMutexOwned
 
 @[expose] public section
 
@@ -56,20 +56,20 @@ theorem init_lock_locked (R : IProp GF) (E : CoPset) (m : Loc) :
   iframe Hl2
   iframe Hinv
 
-/-- The protocol's lock made of write-locked memory (`rwW`), in the `Locked` state. -/
+/-- The protocol's lock made of write-locked memory (`sync.rwMutexW`), in the `Locked` state. -/
 theorem rwmutex_init_wlocked {E : CoPset} (N : Namespace) (rw : Loc) :
-    typedPointsto (GF := GF) rw rwW (DFrac.own 1) ⊢
+    typedPointsto (GF := GF) rw sync.rwMutexW (DFrac.own 1) ⊢
     |={E}=> ∃ γ : rwmutex.RWMutexNames, rwmutex.isRWMutex rw γ N ∗
       rwmutex.ownRWMutex γ .Locked ∗
       [∗list] _x ∈ List.replicate (Int.toNat rwmutex.actualMaxReaders) (), rwmutex.ownRLockToken γ := by
   iintro Hrw
   iStructNamed Hrw
-  rw [show rwW.readerSem' = W32 0 from rfl, show rwW.writerSem' = W32 0 from rfl,
-    show rwW.readerCount' =
+  rw [show sync.rwMutexW.readerSem' = W32 0 from rfl, show sync.rwMutexW.writerSem' = W32 0 from rfl,
+    show sync.rwMutexW.readerCount' =
       ({ «_#0'» := zero_val _, v' := W32 (-(1073741824 : Int)) } : sync.atomic.Int32) from rfl,
-    show rwW.readerWait' =
+    show sync.rwMutexW.readerWait' =
       ({ «_#0'» := zero_val _, v' := W32 0 } : sync.atomic.Int32) from rfl,
-    show rwW.w' = ({ «_#0'» := zero_val _, mu' := { state' := W32 1, sema' := W32 0 } } :
+    show sync.rwMutexW.w' = ({ «_#0'» := zero_val _, mu' := { state' := W32 1, sema' := W32 0 } } :
       sync.Mutex) from rfl]
   imod ownTokAuth_alloc (GF := GF) with ⟨%γread_wait, Hread_wait⟩
   imod ownTokAuth_alloc (GF := GF) with ⟨%γrlock, Hrlock⟩
@@ -121,10 +121,10 @@ theorem rwmutex_init_wlocked {E : CoPset} (N : Namespace) (rw : Loc) :
   iapply rwmutex.ownToks_replicate $$ [Htoks]
   iexact Htoks
 
-/-- **The guarded lock made of write-locked memory** (`init_RWMutex` at `rwW`): the write-locked
+/-- **The guarded lock made of write-locked memory** (`init_RWMutex` at `sync.rwMutexW`): the write-locked
 state (`RWMutex.wp_Unlock_guard` takes it with `P 1`) and every reader slot. -/
 theorem init_RWMutex_wlocked (P : Qp → IProp GF) {E : CoPset} (rw : Loc) [HPfrac : Fractional P] :
-    ⊢ typedPointsto (GF := GF) rw rwW (DFrac.own 1) ={E}=∗
+    ⊢ typedPointsto (GF := GF) rw sync.rwMutexW (DFrac.own 1) ={E}=∗
       ownRWMutexWLocked rw P ∗
       [∗list] _x ∈ List.replicate (Int.toNat rwmutex.actualMaxReaders) (), ownRWMutex rw P := by
   iintro Hrw

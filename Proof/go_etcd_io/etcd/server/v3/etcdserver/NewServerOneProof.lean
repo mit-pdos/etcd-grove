@@ -63,12 +63,12 @@ theorem kvMember_elim (ρ : ReqNames) (E₀ : apply.AEnv GF) :
     MemberDir.kvMember ρ E₀ ⊢
       ⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧ ρ.rd.kv.log0 = [[], []] ∧
         E₀.Nx = srvApi.kvNx ρ.rd⌝ ∗
-      kvInv ρ.rd.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
+      kvInv ρ.rd.raft ρ.rd.kv ∗ srvKvTie ρ.rd.raft.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
       ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
       srvReadNamesFreshNK ρ.rd ∗ srvLateFresh (GF := GF) ρ := by
   unfold MemberDir.kvMember MemberDir.kvFresh
-  iintro ⟨%h, #Hinv, ⟨Hkvs, Hcok, Hrev, Hrd⟩, Hlw⟩
-  iframe Hinv Hkvs Hcok Hrev Hrd Hlw
+  iintro ⟨%h, #Hinv, #Htie, ⟨Hkvs, Hcok, Hrev, Hrd⟩, Hlw⟩
+  iframe Hinv Htie Hkvs Hcok Hrev Hrd Hlw
   ipureintro; exact h
 
 theorem srvDirErr_solo : ⊢ srvDirErr (GF := GF) .solo := by
@@ -144,11 +144,11 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   obtain ⟨HrN, Hnsm⟩ := hd
   icases srvReqIds_elim ρ E₀ id $$ Hids with
     ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx, -⟩
-  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
+  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, #Hktie, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
   obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
   ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
   ihave Hγa := (MemberDir.namesFresh_true_iff_srv γa).1 $$ Hauth
-  icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
+  icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, #Hpao, %hn⟩
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   have h' := hR cfg U γ id ρ w.ρo E₀ N (fun _ => srvFloorFact E₀) γn dir m w.S w.σ w.i w.A w.D w.mb w.M γl γa
@@ -317,11 +317,11 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   icases snap.dirFresh_elim (γ.snapLoc id) $$ Hsd with ⟨%γd, %Hsloc, Hsdir⟩
   icases srvReqIds_elim ρ E₀ id $$ Hids with
     ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx, Hsp⟩
-  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
+  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, #Hktie, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
   obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
   ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
   ihave Hγa := (MemberDir.namesFresh_true_iff_srv γa).1 $$ Hauth
-  icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
+  icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, #Hpao, %hn⟩
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   have h' := hF cfg U γ id ctxs ρ E₀ N (fun _ => srvFloorFact E₀) γn dir γd m γl γa R

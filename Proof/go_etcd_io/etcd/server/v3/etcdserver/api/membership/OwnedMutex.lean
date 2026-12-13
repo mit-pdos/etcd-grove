@@ -1,17 +1,16 @@
 /-
 **A `sync.Mutex` that is owned** (claim #34, stage 2, 2026-11-25): `Lock` and `Unlock` of a mutex no
-other thread can see (no lock invariant, no `isMutex`), from `Proof/sync/MutexOwned`'s
-`wp_Mutex_Lock_owned`/`wp_Mutex_Unlock_owned` (Perennial's `internal/sync` Go model, 2026-11-25:
+other thread can see (no lock invariant, no `isMutex`), from Perennial's
+`sync.wp_Mutex_Lock_owned`/`sync.wp_Mutex_Unlock_owned` (`Perennial/Proof/sync/MutexOwned.lean`, over its `internal/sync` Go model, 2026-11-25:
 the `state` cell's compare-and-swap succeeds with the whole points-to). `Lock` takes the mutex at its zero value (unlocked) to
 `sync.lockedMutex`, `Unlock` back. What a cluster under construction needs
 (`NewClusterFromURLsMap`'s `genID`, then `MemberByName`, call `MemberIDs`/`MemberByName`, which lock
-`c` before `Finalize` makes its lock invariant: `membership.clusterOwned`). No trust. These belong in
-Perennial's `sync` proofs (`notes/perennial-changes.md`). Lean-first.
+`c` before `Finalize` makes its lock invariant: `membership.clusterOwned`). No trust. Lean-first.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Build
-public import Proof.sync.MutexOwned
+public import Perennial.Proof.sync.MutexOwned
 
 @[expose] public section
 
@@ -23,9 +22,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode
-
-/-- The mutex held: `Proof/sync/MutexOwned`'s `mutexLocked` (its `mu.state` at `1`, the rest zero). -/
-abbrev sync.lockedMutex [GooseExts] : _root_.Perennial.sync.Mutex := mutexLocked
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -40,7 +36,7 @@ theorem sync.Mutex.wp_Lock_owned (m : Loc) :
       (App (Val (m @!! go.GoType.PointerType _root_.Perennial.sync.Mutex.ty @!! go!"Lock")) (Val #()))
     {{ RET #(); m ↦ sync.lockedMutex }} := by
   wp_start_folded as Hm
-  wp_apply wp_Mutex_Lock_owned $$ Hm as Hm
+  wp_apply sync.wp_Mutex_Lock_owned $$ Hm as Hm
   iapply HΦ
   iexact Hm
 
@@ -51,7 +47,7 @@ theorem sync.Mutex.wp_Unlock_owned (m : Loc) :
       (App (Val (m @!! go.GoType.PointerType _root_.Perennial.sync.Mutex.ty @!! go!"Unlock")) (Val #()))
     {{ RET #(); m ↦ zero_val _root_.Perennial.sync.Mutex }} := by
   wp_start_folded as Hm
-  wp_apply wp_Mutex_Unlock_owned $$ Hm as Hm
+  wp_apply sync.wp_Mutex_Unlock_owned $$ Hm as Hm
   iapply HΦ
   iexact Hm
 

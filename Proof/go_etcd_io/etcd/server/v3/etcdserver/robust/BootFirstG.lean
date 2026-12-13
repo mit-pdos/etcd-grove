@@ -244,7 +244,6 @@ theorem bootOkK_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, pv, bootGo.ps U cfg.InitialClusterToken', [],
     bootGo.cid U cfg.InitialClusterToken', cil, γA, d, bootGo.withMemBkts D
   rw [hmem]
-  iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
     Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
     Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hck Hlate Hpath Hbfile Hsmeta HrDirs
@@ -652,7 +651,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     wp_apply hC.hInfo
     · iexact Hzlg
     iunfold clusterBuilt at Hcb
-    icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+    icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn0, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
       Hrmm, Hdg, Hdgv, Hml, Hvc⟩
     have hSt := hStor cfg bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') a Q1 Q2 Hnf
     rw [Hbc.1] at hSt
@@ -676,6 +675,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       isplitr [Hnew]
       · iunfold clusterBuilt
         iexists ms, lgc, rp, dp
+        isplitr
+        · ipureintro; exact Hclnn0
         iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
       iexact Hnew
     ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ $$ [Hnew HtM]
@@ -831,7 +832,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   wp_apply hC.hInfo
   · iexact Hzlg
   iunfold clusterBuilt at Hcb
-  icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
+  icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn0, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
     Hrmm, Hdg, Hdgv, Hml, Hvc⟩
   have hSt := hStor cfg bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') a Q1 Q2 Hnf
   rw [Hbc.1] at hSt
@@ -855,6 +856,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     isplitr [Hnew]
     · iunfold clusterBuilt
       iexists ms, lgc, rp, dp
+      isplitr
+      · ipureintro; exact Hclnn0
       iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
     iexact Hnew
   ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ $$ [Hnew HtM]

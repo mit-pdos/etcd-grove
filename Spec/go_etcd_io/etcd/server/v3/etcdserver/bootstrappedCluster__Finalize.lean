@@ -66,7 +66,7 @@ error or the cluster's rows. The records are read and given back.
   gives the members `mem'` their peer URLs (`memUrlsOk`), with the local id `id` among its members (`Ur id ≠ none`:
   a boot member; at a restart inside the bootstrap batch it may be absent from `mem'`, and the lock invariant keeps it
   a boot member never removed, `membership.localIn`); its rows of `bootOkR` that `Finalize` makes
-  (`bootClusterDoneR`: `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, the members `mem'`, the lock at `Ur`; not
+  (`bootClusterDoneR`: `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem Hclnn`, the members `mem'`, the lock at `Ur`; not
   `Hmembers`/`Hisc`).
   Why it is true of Go: no `SetID`; `SetBackend` as above; `c.cl.Recover(api.UpdateCapability)` loads
   the members `mem'`, no removed member, the version and the downgrade record from the three buckets

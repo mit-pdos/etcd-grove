@@ -76,7 +76,11 @@ and h36's `verSrvOk`):
   of its goroutine token (as `Serve_dist.spec` takes it);
 * `dirHostsDistinct γn.dir`: the raft route (`EtcdServer.RaftHandler.spec`) is at the member as the owner of `pa`
   (`(netRh γn).owner pa = id`), which follows from `pa`'s URL in `γn.dir id` only when no two members share a host
-  (part of `netDirOk`, which the dist callers hold by `dirD_ok`). -/
+  (part of `netDirOk`, which the dist callers hold by `dirD_ok`);
+* `γn.N = srvNet ρ.raft.raft` (#90 R2, 2026-12-12, coordinator-E #84 7648678642): the lease route answers a renewal's
+  `200` with the network's promise `γn.N.renewP` (`raftProto`'s), from the server's at `ρ.kv` (`srvNet_renewP_intro`
+  at the tie `isServerReqM_kvTie`), so the network must be the one at the request names' raft names; the dist callers
+  hold it from their `NewServer` step (`MainLogger.nsStepC`'s post). -/
 abbrev NewPeerHandler_dist.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)], srvLevels (GF := GF) →
   ∀ (lg s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -84,6 +88,7 @@ abbrev NewPeerHandler_dist.spec : Prop :=
   dirHostsDistinct γn.dir → go!"http://" ++ pa ∈ γn.dir id →
   -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, approved 7436961410)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
+  γn.N = srvNet ρ.raft.raft →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
       zapLoggerOk lg ∗ srvNetMember γn s id τ ∗ isServerReqM on s E ρ ∗ srvPeerServeOk s E ρ ∗
       srvLgReader s }}

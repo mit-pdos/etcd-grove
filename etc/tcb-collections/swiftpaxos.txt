@@ -16,7 +16,6 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline.
 roots ^SwiftPaxos/Proof/github_com/imdea_software/swiftpaxos/
-axiom Perennial.context.WithCancel.wp_proofValBg 15788235323919990298
 axiom Perennial.encoding.gob.Decoder.Decode.wp_proof 15120119367458195684
 axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof 7418526691016961516
 axiom Perennial.encoding.gob.NewDecoder.wp_proof 3392184810895921286

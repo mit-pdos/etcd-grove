@@ -60,17 +60,10 @@ theorem Page.FreelistPageIds.wp_proof
   · ipureintro; rw [Hoff]; simp only [Loc.add]; omega
   · ipureintro; rw [Hoff]; simp only [Loc.add]; omega
   rw [Hoff]
-  wp_func_call
-  wp_call
-  have h1 : ¬ sint.Z cnt < 0 := by omega
-  have h2 : ¬ (l +ₗ (16 + 8 * uint.Z idx) = null) := by
-    intro h; have := congrArg Loc.addr h; simp only [Loc.add, null] at this
-    have : 0 ≤ uint.Z idx := by simp [uint.Z]
-    omega
-  have h3 : ¬ (2 ^ 64 < l.addr + (16 + 8 * uint.Z idx) + sint.Z cnt * ((8 : Nat) : Int)) := by
-    simp only [maxAddr] at H2 ⊢; omega
-  simp only [h1, h2, h3, ite_false]
-  wp_auto
+  have hidx0 : 0 ≤ uint.Z idx := by simp [uint.Z]
+  wp_apply wp_unsafe_slice (sz := 8) (l +ₗ (16 + 8 * uint.Z idx)) _ cnt
+    (go.convert_int_to_int64 _) (isPanic_intoVal _) (by omega) (by simp only [Loc.add]; omega)
+    (by simp only [Loc.add]; simp only [maxAddr] at H2 ⊢; push_cast; omega) (by decide)
   rw [ite_eq_right_of_eq_false _ _ (eq_false Hif)]
   iapply HΦ; iframe
 

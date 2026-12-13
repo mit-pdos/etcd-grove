@@ -28,7 +28,7 @@ public import Proof.go_etcd_io.bbolt.Rebalance.RblColMat
 public import Proof.go_etcd_io.bbolt.Inv.MatReady
 public import Proof.go_etcd_io.bbolt.Rebalance.RblMgSel
 public import Proof.go_etcd_io.bbolt.Rebalance.RblLoans
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

@@ -66,7 +66,7 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInv ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗ srvKvPin γ γk -∗
       ([∗list] id ∈ L, ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
           idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) (xs (idPfxOf (W16 (uint.Z id)))) ∗
           (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -84,14 +84,14 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
         [∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id lm lt := by
   induction L with
   | nil =>
-    iintro #_ #_ #_ #_ #_ #_ _ _ _ _ _
+    iintro #_ #_ #_ #_ #_ #_ #_ _ _ _ _ _
     imodintro
     iexists []
     isplitr
     · ipureintro; exact ⟨rfl, fun g h => by simp at h⟩
     iempintro
   | cons q L ih =>
-    iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv Hms Hws Hns Hpis Hsps
+    iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv #Hkvp Hms Hws Hns Hpis Hsps
     ihave Hsps := BigSepL.bigSepL_cons.1 $$ Hsps
     icases Hsps with ⟨Hsp, Hsps⟩
     ihave Hsp := spWand_intro q (lm = .revocable) $$ Hsp
@@ -106,11 +106,11 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     imod (memberBootOn_ofM γ ps ctxs (reg q) issued cnt wn fs gen γk Φs q γm (idx q) (cok q) (rev q)
         (xs (idPfxOf (W16 (uint.Z q)))) (Hx q (by simp)) Hiss Hwn Hfs Hgen Hc0 Hch Hlog Hvs
         lm hrun hne Hklm (hpfx q (by simp)) hpo (HΦ q (by simp)) Hau lt Hlt)
-      $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi Hsp with ⟨%ρ, %Hρ, Hb⟩
+      $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp Hm Hw Hg Hi Hc Hr Hpi Hsp with ⟨%ρ, %Hρ, Hb⟩
     imod (ih (fun id h => hpfx id (List.mem_cons_of_mem _ h))
         (fun id h => HΦ id (List.mem_cons_of_mem _ h))
         (fun id h => Hx id (List.mem_cons_of_mem _ h)))
-      $$ Hsrl Hcl H0 Hpm Hrc Hkv Hms Hws Hns Hpis Hsps with ⟨%gs, %Hgs, Hbs⟩
+      $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp Hms Hws Hns Hpis Hsps with ⟨%gs, %Hgs, Hbs⟩
     imodintro
     iexists ⟨q, { γ with reg := reg q }, ρ, env₀ γm (idx q) (rev q) (srvApi.kvNx ρ.rd)⟩ :: gs
     isplitr
@@ -174,7 +174,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   imod (srvClusterBootOn_alloc (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
       Hpsne Hnz lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
       (gpsOk_of_apart lm ids id0 hid0 hap) ns (au := true) (hwlau := fun _ => rfl) (clk := clk)) $$ Htie Hmarsh
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %Hns, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm,
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %Hns, #Hsrl, #Hkv, #Hkvp, -, Hetcd, Hview, #Hcl, #H0, #Hpm,
       #Hrc, Hms, Hwns, Hpis, Hspr⟩
   obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, hgp, hgps, -, hau, hlt⟩ := Hγ
   ihave Hspr := (BigSepL.bigSepL_perm hperm).1 $$ Hspr
@@ -188,16 +188,23 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
       hiss hwn hfs hgen hc0 hch hlog hvs lm hrun hnx hklm hpo hau _ (kvLtOk_of_eq hlt) ids
       (fun id hid _ => by rw [hgps]; exact idPfxOf_mem_idPfxsOf _ id hid)
       (fun id hid => ΦsOf_at ids idx Hipnd id hid) (fun id hid => xsOf_at ids idx Hipnd id hid))
-    $$ Hsrl Hcl H0 Hpm Hrc Hkv Hms Hwns Hns Hpis Hspr with ⟨%gs, %Hgs, Hbs⟩
-  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg⟩
+    $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp Hms Hwns Hns Hpis Hspr with ⟨%gs, %Hgs, Hbs⟩
+  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg, #Hrnw0⟩
+  ihave #Hrnw := leasehttp.renewRegInv_of_inv γn.rnw $$ Hrnw0
   have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
   ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
   · rw [BigSepL.bigSepL_map]; iexact Hfs
-  imod (netHttp_reserveL γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
-    $$ Hreg Hfs with ⟨#Hnet, Hos⟩
+  imod (netHttp_reserveLP γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
+    $$ Hreg Hrnw Hfs with ⟨#Hnet, #Hpao, Hos⟩
   rw [BigSepL.bigSepL_map] at *
   ihave Hfr := BigSepL.bigSepL_wand $$ Hos [Hws]
   · iapply BigSepL.bigSepL_mono (fun {k m} _ => forall_elim γn) $$ Hws
+  -- (lease 7(b) Phase B) each fresh bundle with the network's peer URLs' protocol
+  ihave Hfr : [∗list] m ∈ ms, memberFreshRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ γn $$ [Hfr]
+  · iapply BigSepL.bigSepL_impl $$ Hfr
+    iintro !> %k %x %_ Hw
+    iapply Hw
+    iexact Hpao
   imodintro
   iexists γ, γk, ΦsOf ids idx, γn, gs
   rw [← hboot]

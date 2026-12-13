@@ -9,7 +9,7 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunSpe
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.HandleSync
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.HashLogSpecs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.KeyDefs
-public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.SliceNN
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 

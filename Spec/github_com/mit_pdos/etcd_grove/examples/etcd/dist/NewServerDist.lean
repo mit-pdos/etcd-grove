@@ -225,6 +225,8 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on : Bool) : Prop :=
       -- the KV invariant at the bootstrap log (D19g (a): allocated with raft's ghost state,
       -- whose standing update `noopAu` it gives, `srvRaftBoot_alloc`)
       "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      -- (#90 R2, coordinator-E #84 7645143748) the member's tie to the cluster's KV-names pin, for `isServerReqM`
+      "#Hktie" ∷ srvKvTie ρ.rd.raft.raft ρ.rd.kv ∗
       -- (D21 M2, 2026-10-19) the raft network, whose payload is the server's (`srvNet`) and
       -- directory `bootstrap`'s (until then the named premise `transportEffectsOk`); (2026-10-24,
       -- rafthttp stage 6d) its HTTP side ready (until then the member's slot, `netSlot γn id`)
@@ -232,6 +234,9 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on : Bool) : Prop :=
       -- other member's host registered with raft's protocol (`netHttpOk`; the start's `peerAddrG`, set once per address
       -- by `http.http_set_proto`), at names whose payload is the server's and directory `bootstrap`'s (until then the
       -- peer addresses' opaque `httpAddrAt γ pid a` and `noProxyEnv`, with `γn` the post's)
+      -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
+      -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
+      "#Hpao" ∷ peerAddrsOk γn ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory, empty, at the names the
       -- cluster gives the member (raft's `RaftNames.reSnapLoc` until 2026-10-27; until then `NewServer` allocated it,

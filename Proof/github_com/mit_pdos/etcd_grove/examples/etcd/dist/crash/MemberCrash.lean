@@ -452,7 +452,7 @@ theorem memberRestartFacts_gen (L L' : GooseLocalGS GF) (γ : SrvRaft) (ρ : Req
       idPfxInv (hG := ⟨G, etcd_dist.atCtx L'⟩) ρ.ids.gen ρ.ids.pfx ⊢
       etcdstart.memberRestartFacts (hG := ⟨G, etcd_dist.atCtx L'⟩) γ ρ id := by
   unfold etcdstart.memberRestartFacts
-  iintro ⟨⟨%hp, %hns, #H1, #H2, -, #H4, #H5, #H6, #H7, %x, #H8⟩, #H3⟩
+  iintro ⟨⟨%hp, %hns, #H1, #H2, -, #H4, #H5, #H6, #H7, #Ht, %x, #H8⟩, #H3⟩
   isplitr
   · ipureintro
     obtain ⟨a, b, c, d, e, g, h⟩ := hp
@@ -467,6 +467,7 @@ theorem memberRestartFacts_gen (L L' : GooseLocalGS GF) (γ : SrvRaft) (ρ : Req
   isplitr; · iexact H5
   isplitr; · iexact H6
   isplitr; · iexact H7
+  isplitr; · iexact Ht
   iexists x; iexact H8
 
 end dur

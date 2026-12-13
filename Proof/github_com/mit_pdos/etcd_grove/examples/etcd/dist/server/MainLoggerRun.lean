@@ -59,8 +59,9 @@ configuration either fails (the token back) or builds the member at keep mode `K
 satisfying `Pl` (`memberBuiltLK K … γl`, not yet served; P4-33: `γl` existential, so that a restart can build at
 the recovered lessor's name, `Pl` pinning it where the caller knows it), at the network names `γn` (#84 S4: the
 caller's, the start's `memberNet`; until then the post's, at the member's record `γ` and directory `dirD d`), its
-request names' KV names `kvCongr` to the view `Γ`'s. What the caller's proof of this step uses (the start's
-resources) is captured by the wand. -/
+request names' KV names `kvCongr` to the view `Γ`'s and (#90 R2, 2026-12-12) the network's payload that of its raft
+names (`γn.N = srvNet ρ.rd.raft.raft`, `NewPeerHandler_dist.spec`'s premise). What the caller's proof of this step
+uses (the start's resources) is captured by the wand. -/
 def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
     (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (γn : NetNames GF)
     (idm : w64) (lm : lease.Mode) (Γ : DistView) : IProp GF :=
@@ -78,7 +79,7 @@ def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdo
       ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
           ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
-            ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl⌝ ∗
+            ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl ∧ γn.N = srvNet ρ.rd.raft.raft⌝ ∗
             memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl)) -∗
         Φ (PairV #srv #err)) -∗
     WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }})
@@ -190,7 +191,7 @@ theorem MainLogger.wp_runC
     (try wp_auto)
     iapply HΦ; itrivial
   subst Herr
-  obtain ⟨Hcg, HPl⟩ := Hγn
+  obtain ⟨Hcg, HPl, HρN⟩ := Hγn
   -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   (try wp_auto)
@@ -219,11 +220,12 @@ theorem MainLogger.wp_runC
   subst Hle
   (try wp_auto)
   -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
-  icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+  icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, %Hρr, #Hreq, #Hpso⟩
   -- (#85 h39) the thread bound `2 ^ 29` from the dist line's `2 ^ 28` (`ThreadBoundLe.pow_succ`), `srvLevels`, and the
   -- directory's distinct hosts (`dirD_ok`)
   wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact (dirD_ok Hwf).2.1)
-      (by rw [Hγndir]; exact Hdir) Hmux) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+      (by rw [Hγndir]; exact Hdir) Hmux
+      (by show γn.N = srvNet ρr.rd.raft.raft; rw [Hρr]; exact HρN)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
   · isplitr
     · iexact Hzlg
     isplitr

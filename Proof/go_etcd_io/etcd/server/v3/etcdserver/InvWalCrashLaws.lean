@@ -258,8 +258,8 @@ theorem raftState_commitLog [StorageModel GF] (cl : Cluster) (id : w64) (S : Raf
   have h2 := hS.2.2.2.2.2.2.1
   omega
 
-/-- **The crash** (`rnDurK_crash.law`; see its statement). -/
-theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
+/-- (C11) **The crash, with the WAL slot's facts** (`rnDurK_crashW.law`; see its statement). -/
+theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   intro γn id νk h E Φ hE hE2
   letI := srvStor (GF := GF) γn
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
@@ -274,15 +274,17 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     · inext; iright; iframe Hs Ha Ho Htn
     imodintro; iright; iunfold rnTakenK; iexact Htn
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, Hslot⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
   obtain ⟨⟨-, -, Hcrh, Hhr, -, Hcm⟩, -⟩ := Hho0
   icases Hraft with (⟨HrS, Hpend⟩ | ⟨-, Htk'⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
+  -- (C11) the slot's facts, the slot kept
+  imod (walSlotK_facts γn.cl νk Hs n) $$ Hslot with ⟨Hslot, #Hfacts⟩
   -- the WAL's crash, with the history borrowed
-  imod Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
+  imod Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
@@ -298,13 +300,15 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   -- (item 3, 2026-11-28) the crashed prefix's dangling snapshot records valid, for the crash image
   ihave #Hdg := walHistCertsK_dangling γn.cl (γn.snapLoc id) νk.sd Hs n j hnj hjl $$ Hhc
   -- close with the crash's side
-  imod Hclose $$ [Hv Hcm Htn Hr Hhh Htk] with -
+  imod Hclose $$ [Hv Hcm Htn Hr Hhh Htk Hslot] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists vk, σ, Hs, n, fv
     iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr
     isplitr
     · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
-    iright; iframe Hcr Htk
+    isplitl [Htk]
+    · iright; iframe Hcr Htk
+    iexact Hslot
   have hN : ↑srvClusterN ⊆ E := fun p hp => (Iris.Std.LawfulSet.mem_diff.1 (hE2 p hp)).1
   obtain ⟨v, pb⟩ := vk
   cases pb with
@@ -360,6 +364,14 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
       iframe HΦ Hvac Hcert Hsdur Hdg Hl' HrS
       ipureintro
       exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
+
+/-- **The crash** (`rnDurK_crash.law`; see its statement): `rnDurK_crashW.law`'s, the slot's facts unused. -/
+theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
+  intro γn id νk h E Φ hE hE2
+  iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
+  iapply (rnDurK_crashW_law_holds γn id νk h E Φ hE hE2) $$ Hinv Hcl Hlc Hcr Htk Hct
+  iintro %Hs %n %hz - Hr Hsy
+  iapply Hwal $$ %Hs %n %hz Hr Hsy
 
 end defs
 

@@ -7,9 +7,8 @@ absent `b`, with a fraction of a claim on any names `N` containing `b` (`RemoveA
 claim is unchanged (2026-11-14).
 
 * `Fs.wp_osUnlinkAbsentSN`, `Fs.wp_osRmdirAbsentSN`: `unlink(2)`/`rmdir(2)` of an absent name with a
-  fraction of a claim on names containing it: an errno, no effect (the extension's
-  `wp_osUnlinkS_none'`/`wp_osRmdirS_none'`, which take `.only [b]`, for any `N ∋ b`; they belong in
-  `GooseLang/Ext/Fs/TreeSharedCallEnd.lean`, as `SharedExt.lean`'s steps do).
+  fraction of a claim on names containing it: an errno, no effect (in `RemoveAllAbsentNE.lean` since
+  2026-12-11, for the no-error proofs).
 * `os.model.wp_{unlinkLoop,rmdirLoop,unlinkatLoop,removeAllFrom}_absentN`: the model's loops on such a
   name (`removeAllFrom` through the parent's fd, its `openat` and `unlinkat(AT_REMOVEDIR)` loops
   `RemoveAllAt.lean`'s, which take any claim).
@@ -19,6 +18,7 @@ Lean-first; untrusted.
 module
 
 public import Proof.os.RemoveAll
+public import Proof.os.RemoveAllAbsentNE
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateCallees
 
 @[expose] public section
@@ -26,100 +26,6 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateCallees
 noncomputable section
 
 namespace Perennial
-
-namespace Fs
-
-open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
-
-section specs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-  [GoGlobalContext] [go.BasicIntoValInj]
-variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
-variable {s : Stuckness} {E : CoPset}
-
-/-- **`unlink(2)` of `d/b`, a name holding nothing**, with a fraction of a claim on names
-containing `b`: an errno, no effect. -/
-theorem wp_osUnlinkAbsentSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq dqn : DFrac)
-    (h : NamesH) (k s0 : Nat) (q : Qp) (hb : NameOk b) (hN : N.Mem b) (hi : h.cur !! b = none)
-    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j N dqn h -∗ osCallS (L := L) k s0 (child d b) q -∗
-      (∀ e : w64, ⌜e ≠ 0⌝ -∗ osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
-        osNames (L := L) j N dqn h -∗ Φ (#e)) -∗
-      WP (ExternalOp fsExt.name "Unlink" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} := by
-  have hprog : ∀ st, FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, child d b) →
-      PathNames st d j N h →
-      ∃ e', IsFsStep "Unlink" (PairV (osTokV k) (#(child d b))) st e' (st.metaEnd k) :=
-    fun st _ _ hcall hp => ⟨_, child d b, k, s0, rfl, treeName_child hp.1 hb, hcall,
-      Or.inr ⟨1, by decide, rfl, rfl⟩⟩
-  have hpost : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, child d b) →
-      PathNames st d j N h →
-      IsFsStep "Unlink" (PairV (osTokV k) (#(child d b))) st e' st' →
-      st' = st.metaEnd k ∧ ∃ w, e' = Val w ∧ ∃ e : w64, e ≠ 0 ∧ w = #e := by
-    intro st e' st' hw _ _ hp Hst
-    simp only [IsFsStep] at Hst
-    obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
-    obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨-, i, -, -, hl, -⟩ | ⟨e, he0, rfl, rfl⟩
-    · rw [pathNames_child hw hp hb hN, hi] at hl; cases hl
-    · exact ⟨rfl, _, rfl, e, he0, rfl⟩
-  iintro #Hinv #Hsi Hp Hn Hk HΦ
-  iapply wp_callEndS "Unlink" _ (by simp [val.isPanic]) R k s0 (child d b) q
-    iprop(osPathS (L := L) R d dq j ∗ osNames (L := L) j N dqn h)
-    (fun st => PathNames st d j N h) (fun w => ∃ e : w64, e ≠ 0 ∧ w = #e)
-    (fun st Γn hR hcoh => pathNames_of R d dq j _ dqn h st Γn hR hcoh) hprog hpost hE hE' Φ
-    $$ Hinv Hsi [Hp Hn] Hk
-  · isplitl [Hp]
-    · iexact Hp
-    · iexact Hn
-  iintro %w %hW Hq ⟨Hp, Hn⟩
-  obtain ⟨e, he, rfl⟩ := hW
-  icases osCallPerm_unchild R d b _ _ _ $$ Hp Hq with ⟨Hp, Hq⟩
-  iapply HΦ $$ %e %he Hq Hp Hn
-
-/-- **`rmdir(2)` of `d/b`, a name holding nothing**, with a fraction of a claim on names
-containing `b`: an errno, no effect. -/
-theorem wp_osRmdirAbsentSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq dqn : DFrac)
-    (h : NamesH) (k s0 : Nat) (q : Qp) (hb : NameOk b) (hN : N.Mem b) (hi : h.cur !! b = none)
-    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j N dqn h -∗ osCallS (L := L) k s0 (child d b) q -∗
-      (∀ e : w64, ⌜e ≠ 0⌝ -∗ osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
-        osNames (L := L) j N dqn h -∗ Φ (#e)) -∗
-      WP (ExternalOp fsExt.name "Rmdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} := by
-  have hprog : ∀ st, FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, child d b) →
-      PathNames st d j N h →
-      ∃ e', IsFsStep "Rmdir" (PairV (osTokV k) (#(child d b))) st e' (st.metaEnd k) :=
-    fun st _ _ hcall hp => ⟨_, child d b, k, s0, rfl, treeName_child hp.1 hb, hcall,
-      Or.inr ⟨1, by decide, rfl, rfl⟩⟩
-  have hpost : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, child d b) →
-      PathNames st d j N h →
-      IsFsStep "Rmdir" (PairV (osTokV k) (#(child d b))) st e' st' →
-      st' = st.metaEnd k ∧ ∃ w, e' = Val w ∧ ∃ e : w64, e ≠ 0 ∧ w = #e := by
-    intro st e' st' hw _ _ hp Hst
-    simp only [IsFsStep] at Hst
-    obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
-    obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨-, J, -, -, ⟨hl, -⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
-    · rw [pathNames_child hw hp hb hN, hi] at hl; cases hl
-    · exact ⟨rfl, _, rfl, e, he0, rfl⟩
-  iintro #Hinv #Hsi Hp Hn Hk HΦ
-  iapply wp_callEndS "Rmdir" _ (by simp [val.isPanic]) R k s0 (child d b) q
-    iprop(osPathS (L := L) R d dq j ∗ osNames (L := L) j N dqn h)
-    (fun st => PathNames st d j N h) (fun w => ∃ e : w64, e ≠ 0 ∧ w = #e)
-    (fun st Γn hR hcoh => pathNames_of R d dq j _ dqn h st Γn hR hcoh) hprog hpost hE hE' Φ
-    $$ Hinv Hsi [Hp Hn] Hk
-  · isplitl [Hp]
-    · iexact Hp
-    · iexact Hn
-  iintro %w %hW Hq ⟨Hp, Hn⟩
-  obtain ⟨e, he, rfl⟩ := hW
-  icases osCallPerm_unchild R d b _ _ _ $$ Hp Hq with ⟨Hp, Hq⟩
-  iapply HΦ $$ %e %he Hq Hp Hn
-
-end specs
-
-end Fs
 
 namespace EtcdGrove
 

@@ -7,9 +7,6 @@ Lean-first (no Rocq counterpart).
   `AllowWatchBookmarks` (`watchOptions(in)`'s, which `Model.listItems` and `Change.toWatchEvent`
   receive), which `Matches` does not read;
 - `objsDeep_persist`: fresh objects made read-only (`deepRO`);
-- `wp_slice_make3_nn`: Perennial's `wp_slice_make3` with the fact that the slice is not `nil` (its
-  proof, with that fact added: a capacity `0` slice gets a non-null pre-allocated address), for
-  `toEventReference`'s `make([]eventReference, 0, len(events))`, which `cmp.Diff`'s spec compares;
 - `annotObj`: `storage.HasInitialEventsEndBookmarkAnnotation` of a read-only driver's `*Obj`: its
   `Annotated` field (`annotL`), from the generic spec and `Obj.GetAnnotations`';
 - `evsRO_split`: a read-only event slice split at an index (`events[:i]`, `events[i:]`,
@@ -88,64 +85,6 @@ theorem mlistMatchesW.wp_ok
   have hpe : op = p' := go.intoVal_inj hp'
   subst hpe
   iexact Ho
-
-/-- **`make([]T, len, cap)` is not `nil`** (`wp_slice_make3`, with that fact). -/
-theorem wp_slice_make3_nn {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
-    {st t : go.GoType} [st ↓u go.SliceType t] [IntoValTyped (GF := GF) V t]
-    {s : Stuckness} {E : CoPset}
-    (len cap : w64) (hle : 0 ≤ sint.Z len ∧ sint.Z len ≤ sint.Z cap) :
-    {{ (True : IProp GF) }}
-      (App (App (Val #(functions go.make3 [st])) (Val #len)) (Val #cap)) @ s; E
-    {{ (sl : GoSlice), RET #sl;
-        sl ↦* (List.replicate (sint.nat len) (zero_val V)) ∗
-        ownSliceCap V sl (DFrac.own 1) ∗ ⌜sl.cap = cap⌝ ∗ ⌜sl ≠ slice.nil⌝ }} := by
-  wp_start
-  wp_if_destruct
-  · exfalso; omega
-  wp_if_destruct
-  · exfalso; word
-  wp_if_destruct
-  · wp_apply wp_GoPrealloc as %p %hnn
-    have hlen : len = W64 0 := by word
-    subst hlen
-    iapply HΦ
-    isplitl []
-    · have : sint.nat (W64 0) = 0 := rfl
-      rw [this, List.replicate_zero]
-      iapply ownSlice_empty _ _ (by rfl) (by word)
-      iapply array_empty _ _ hnn
-    isplitl []
-    · iapply ownSliceCap_empty _ rfl (by word)
-    isplitl []
-    · ipureintro; rfl
-    · ipureintro
-      intro h
-      rw [slice_mk_eq_nil] at h
-      exact hnn h.1
-  · iapply HΦ
-    have hz : (zero_val (GoArray V (sint.Z cap))).arr =
-        List.replicate (sint.Z cap).toNat (zero_val V) := rfl
-    have e := array_split (GF := GF) len p_ptr (DFrac.own 1) _ (zero_val (GoArray V (sint.Z cap)))
-      ⟨by omega, by omega⟩
-    rw [hz, List.take_replicate, List.drop_replicate,
-      show min (sint.nat len) (sint.Z cap).toNat = sint.nat len by word] at e
-    icases e.1 $$ p with ⟨Hsl, Hcap⟩
-    rw [ownSlice_unseal, ownSliceCap_unseal]; unfold ownSliceDef ownSliceCapDef
-    isplitl [Hsl]
-    · iright; iframe Hsl; ipureintro; dsimp only; omega
-    isplitl [Hcap]
-    · iright
-      isplit
-      · ipureintro; dsimp only; omega
-      iexists _
-      simp only [sliceIndexRef]
-      iexact Hcap
-    isplitl []
-    · ipureintro; rfl
-    · ipureintro
-      intro h
-      rw [slice_mk_eq_nil] at h
-      word
 
 /-- **Fresh objects made read-only.** -/
 theorem objsDeep_persist : ∀ (xs : List GoInterface) (os : List Obj),

@@ -124,7 +124,7 @@ public import Proof.ReceiptTactics
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerShared
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
 
 @[expose] public section
@@ -334,7 +334,9 @@ theorem NewServer.wp_proofGAtA_keeps
     -- (keepfix (c), sub-goal 1; pending until the bootlaw merge) `bootstrap`'s contract's `srvTermPos`
     (hTermPos : srvTermPos_of_cluster.law (GF := GF))
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
-    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     -- (CS-6, 2026-12-02) `NewServer.specGAtA` with the keep-mode built part and the partial keep row
     ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
       (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
@@ -402,6 +404,11 @@ theorem NewServer.wp_proofGAtA_keeps
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
         "Hlw" ∷ srvLateFresh ρ ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+        -- (#90 R2, coordinator-E #84 7645143748) the member's tie to the cluster's KV-names pin, for `isServerReqM`
+        "#Hktie" ∷ srvKvTie ρ.rd.raft.raft ρ.rd.kv ∗
+        -- (lease 7(b) Phase B, 2026-12-11) every listed peer URL answering the raft protocol (`peerAddrsOk`;
+        -- `rafthttp.memberNet`'s), for the request path's `srvPeersOk`
+        "#Hpao" ∷ peerAddrsOk γn ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
@@ -1636,7 +1643,14 @@ theorem NewServer.wp_proofGAtA_keeps
     word
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
-  wp_apply Hmembers as %msl %mps %Hmps Hmsl Hmso
+  -- (2026-12-11) of the apply thread's members (`Hmem`), the boot members, the directory's (`Hmembers`)
+  ihave %HmdB : iprop(⌜membersDirOk (memBoot γ.boot) ps dir⌝ : IProp GF) $$ []
+  · iexact Hmembers
+  ihave #Hmbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
+  · iPkgInit
+  wp_apply (members_wp_dir hMem bc.cl' (memBoot γ.boot) ps dir HmdB) $$ [Hmem]
+    as %msl ⟨%mps, %Hmps, Hmsl, Hmso, Hmem⟩
+  · iframe #; iframe Hmem
   ihave %Hmsll := ownSlice_len _ _ _ $$ Hmsl
   simp only [List.length_map] at Hmsll
   have Hpsl : mps.length ≤ 2 ^ 20 := by
@@ -1713,7 +1727,7 @@ theorem NewServer.wp_proofGAtA_keeps
         exact membersCov_step mps id L L _ px Hpx Hcov (fun _ h => h) (fun h => absurd Hpid h)
       · have Hpid : px.2 ≠ id := by rw [← Hid]; simpa using Hif
         obtain ⟨Hne, Hpl, Hown, Hpm⟩ :=
-          addPeer_dir γn dir Hγn.2 Hdirok ps Hdirps.1 px.2 Hpxps mpus Hmok.2
+          addPeer_dir γn dir Hγn.2 Hdirok ps Hdirps.1 px.2 Hpxps mpus Hmok
         wp_apply (h41 γn t c L px.2 mpu (DFrac.own 1) mpus Hne Hpl Hown
             (by rw [Hcl]; exact fun h => Hpid h.symm) Hpm) $$ [Htlive Hmpus]
           as ⟨Htlive, Hmpus⟩
@@ -2174,8 +2188,6 @@ theorem NewServer.wp_proofGAtA_keeps
       isplitr
       · iexists _; iexact Hvcn
       isplitr
-      · iunfold srvMembersDir; iexact Hmembers
-      isplitr
       · iexact HlinvM
       isplitr
       · -- (the lease-expiry plan's X2) the lessor's mode at the lease mode `m`
@@ -2573,14 +2585,16 @@ theorem NewServer.wp_proofGAtA_keeps
     ihave #HtrrE : iprop(∃ Rd : IProp GF, rafthttp.isTransporter
         (interface.mkOk (go.GoType.PointerType api.rafthttp.Transport.ty) #t) Rd) $$ []
     · iexists _; iexact Htrr
-    -- (lease 7(b), 2026-12-09) the members' peer URLs plain: `bootOk`'s `#Hrcd` and the directory's `netDirOk`
-    ihave #Hpup : srvPeerUrlsPlain (GF := GF) bc.cl' $$ []
-    · iapply (srvPeerUrlsPlain_of_dir bc.cl' dir Hdirok.2.2)
-      iexact Hrcd
+    -- (lease 7(b) Phase B, 2026-12-11) the members' peer URLs the server's raft network's: `bootOk`'s `#Hrcd`,
+    -- the arm's `#Hpao`, `%Hγn` and the directory's `netDirOk`
+    ihave #Hpup : srvPeerUrlsOk (GF := GF) ρ.rd.raft.raft bc.cl' $$ []
+    · iapply (srvPeerUrlsOk_intro ρ.rd.raft.raft bc.cl' γn dir Hγn.2 Hdirok
+        (by rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]; exact Hγn.1))
+      iframe Hrcd Hpao
     unfold srvReqBuiltM srvAtomicU64 srvPeersOk
     dsimp only
     rw [Hfgi]
-    iframe ClientCertAuthEnabledS MaxRequestBytesS reqIDGen Htrf Hlead Hmint HtrrE memberID cluster authStore HisReq ServerFeatureGateS TickMsS ElectionTicksS Hcid Hrc Hpup Hkvinv Hfg
+    iframe ClientCertAuthEnabledS MaxRequestBytesS reqIDGen Htrf Hlead Hmint HtrrE memberID cluster authStore HisReq ServerFeatureGateS TickMsS ElectionTicksS Hcid Hrc Hpup Hkvinv Hktie Hfg
     isplitr
     · have hff : srvFloorFact (GF := GF)
           ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)) (mvcc.api.mvccLeases γm), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEvL ρ.rd, RevokeEv := srvRevokeEv ρ.rd, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) =
@@ -2951,7 +2965,9 @@ theorem NewServer.wp_proofGAtA_keeps
         isplitr
         · ipureintro; rw [Hcl, Hid]
         isplitr
-        · iunfold srvMembersDir; iexact Hmembers
+        · -- (2026-12-11) the apply thread's members at the start: the boot members
+          ipureintro
+          first | exact HmdB | (simp only [restModel_nil, restBoot]; exact HmdB) | (rw [HρRaft]; simp only [restModel_nil, restBoot, List.append_nil, List.nil_append]; exact HmdB)
         ipureintro
         refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
         try rw [hργ] at hf
@@ -3377,12 +3393,14 @@ theorem NewServer.wp_proofGAtA
     -- (keepfix (c), sub-goal 1; pending until the bootlaw merge) `bootstrap`'s contract's `srvTermPos`
     (hTermPos : srvTermPos_of_cluster.law (GF := GF))
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
-    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specGAtA (GF := GF) (hG := hG) := by
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded
-  iapply (NewServer.wp_proofGAtA_keeps h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR
+  iapply (NewServer.wp_proofGAtA_keeps h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem
       cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hpre]
   · iexact Hpre
   iintro !> %srv %err ⟨HR, Hpost⟩
@@ -3552,14 +3570,16 @@ theorem NewServer.wp_proofGAt
     -- (keepfix (c), sub-goal 1; pending until the bootlaw merge) `bootstrap`'s contract's `srvTermPos`
     (hTermPos : srvTermPos_of_cluster.law (GF := GF))
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
-    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specGAt (GF := GF) (hG := hG) := by
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded
   have hA : ⊢ |==> ∃ γa : auth.AuthNames, srvAuthNamesFresh (GF := GF) γa := srvAuthNamesFresh_alloc
   imod hA with ⟨%γa, Ha⟩
-  iapply (NewServer.wp_proofGAtA h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR
+  iapply (NewServer.wp_proofGAtA h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem
       cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa iprop(emp) HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Ha Hpre]
   · isplitl [Ha]
     · iexact Ha
@@ -3739,7 +3759,9 @@ theorem NewServer.wp_proofG
     -- (keepfix (c), sub-goal 1; pending until the bootlaw merge) `bootstrap`'s contract's `srvTermPos`
     (hTermPos : srvTermPos_of_cluster.law (GF := GF))
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
-    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG)) :
+    (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specG (GF := GF) (hG := hG) := by
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
@@ -3749,7 +3771,7 @@ theorem NewServer.wp_proofG
       ghostMapAuth (GF := GF) γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl :=
     lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
   imod hA with ⟨%γl, -, Hl, Hslot⟩
-  wp_apply (NewServer.wp_proofGAt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR
+  wp_apply (NewServer.wp_proofGAt h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem
       cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hl Hslot Hpre]
     as %srv %err Hpost
   · isplitl [Hl Hslot]

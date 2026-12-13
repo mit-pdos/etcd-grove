@@ -108,7 +108,7 @@ theorem stream_known (Rh : RaftHttp GF) (R : http.HReq) (γk γw : GName) (ty : 
   iintro #Hreg #Hw
   icases Hw with ⟨%w, %Hp, Hr⟩
   simp only [raftHttpNet, raftProto]
-  icases Hr with ⟨-, Hs⟩
+  icases Hr with ⟨-, Hs, -⟩
   ihave Hs := Hs $$ %Hpath
   unfold streamResp
   ihave ⟨%c, #Hreg', Hs⟩ := Hs $$ %rfl

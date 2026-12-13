@@ -266,6 +266,7 @@ noncomputable def Error.ErrorBody.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0"))))))
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (Var "$y"))
   (Let "$r0" (Val #(go!""))
   (Let "valstr" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -319,7 +320,7 @@ noncomputable def Error.ErrorBody.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "jb") (Var "$r0"))))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "valstr") (Var "$r0")))))))))))))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "valstr") (Var "$r0"))))))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.InterfaceType [])))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef Error.ty go!"BadValue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Error.ty)))) (Var "e")))) (App (Val (GoInstruction (Convert OmitValueType.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad OmitValueType.ty))) (App (Val (GoInstruction (GlobalVarAddr omitValue))) (Val #())))))))
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ErrorType.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef Error.ty go!"Type"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Error.ty)))) (Var "e")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon

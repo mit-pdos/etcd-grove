@@ -74,40 +74,15 @@ theorem bag_recv_clause {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [Pos
     $$ [Hl1 Hl2] Hb HΦ
   iframe
 
-/-- A nonblocking receive from a bag channel. -/
+/-- A nonblocking receive from a bag channel (Perennial's `bag_nb_recv_au_now`, with the
+not-ready part `True`). -/
 theorem bag_nb_recv_au {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [Pos.Countable V]
     (γc : ChanNames) (ch : Loc) (P : V → IProp GF) (Φ : V → Bool → IProp GF) :
     ⊢ isChanBag γc ch P -∗ (∀ v, P v -∗ Φ v true) -∗ nonblockingRecvAu γc V Φ iprop(True) := by
-  rw [isChanBag_unseal]; unfold isChanBagDef nonblockingRecvAu nonblockingRecvAuInner
-  iintro ⟨#Hch, #Hinv⟩ HΦ
+  unfold nonblockingRecvAu
+  iintro #Hb HΦ
   isplit
-  · iapply ncfupd_of_fupd
-    iinv Hinv with Hi Hclose
-    iapply fupd_mask_intro Std.LawfulSet.empty_subset
-    iintro Hmask
-    inext
-    unfold chanBagInv
-    icases Hi with ⟨%st, Hoc0, Hi⟩
-    iexists st
-    iframe Hoc0
-    rcases st with (_ | ⟨v0, buff'⟩) | _ | v | _ | _ | _ | _
-    all_goals dsimp only
-    case Buffered.cons =>
-      iintro Hoc
-      icases BigSepL.bigSepL_cons.1 $$ Hi with ⟨HP, Hi⟩
-      imod Hmask with -
-      imod Hclose $$ [Hoc Hi] with -
-      · inext; iexists .Buffered buff'; iframe
-      imodintro
-      iapply HΦ $$ HP
-    case SndPending =>
-      iintro Hoc
-      imod Hmask with -
-      imod Hclose $$ [Hoc] with -
-      · inext; iexists .RcvCommit; iframe
-      imodintro
-      iapply HΦ $$ Hi
-    all_goals first | itrivial | (iexfalso; iexact Hi)
+  · iapply _root_.Perennial.bag_nb_recv_au_now γc ch P Φ $$ Hb HΦ
   · itrivial
 
 /-- A select case receiving from a channel that is never sent on. -/

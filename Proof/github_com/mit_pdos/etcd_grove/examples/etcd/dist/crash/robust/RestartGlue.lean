@@ -52,8 +52,9 @@ end lessorAlloc
 
 section nsK
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -269,7 +270,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · -- `bootstrap`'s restart branch (`compK`'s `boot` at `.crashed w'`), from `bootRestartK.law`
       simp only [compK]
@@ -359,7 +362,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iexact Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, Hγn0.1⟩
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -600,7 +603,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · -- `bootstrap`'s first-start branch (`compK`'s `boot` at `.fresh cs`), from `bootFirstK.law`
       simp only [compK]
@@ -687,7 +692,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · iexact Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, Hγn0.1⟩
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,

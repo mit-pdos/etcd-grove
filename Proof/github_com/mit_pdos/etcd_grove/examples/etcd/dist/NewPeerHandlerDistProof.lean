@@ -2,16 +2,17 @@
 
 **`etcdhttp.NewPeerHandler(lg, s)` on a member machine, proved from its routes** (#85, h37, 2026-12-05;
 `notes/newpeerhandler-assembly.md` §5 item 4; **not linked**): `NewPeerHandler_dist.wp_proofG`, the statement of
-the interim axiom `NewPeerHandler_dist.wp_proof` under the premises the proof needs that the axiom's statement does
-not have yet (`NewPeerHandler_dist.specG`), every callee a hypothesis. `NewPeerHandler`'s body (`peer.go:44-46`):
+the interim axiom `NewPeerHandler_dist.wp_proof` (`NewPeerHandler_dist.spec`), every callee a hypothesis. `NewPeerHandler`'s body (`peer.go:44-46`):
 the four handler constructors on the `*EtcdServer` (through the `ServerPeerV2` interface), then
 `newPeerHandler(lg, s, ...)` (`etcdhttp.newPeerHandler.spec`) at the raft network's protocol and the mux's common
 per-request resource `Rs_peer = peerReqRes γn τ ∗ threadTok`, each route's need lent by `Rs_peer`
 (`etcdhttp/PeerLend.lean`) and its protocol premise discharged at `raftProto`.
 
 What separates it from replacing the axiom (the hypotheses beyond the callees' own specs):
-* none of premises any more: `NewPeerHandler_dist.specG` is `NewPeerHandler_dist.spec` since S4 (2026-12-05, #85
-  7436961410) put `net.http.godebugHttpmuxgo121 ≠ go!"1"` into the latter. (h39, 2026-12-05: the thread bound, `srvLevels` and `dirHostsDistinct γn.dir` are premises of
+* None beyond the statement's premises: since S4 (2026-12-05, #85 7436961410) put `net.http.godebugHttpmuxgo121 ≠
+  go!"1"` into it, and #90 R2 (2026-12-12, coordinator-E #84 7648678642) `γn.N = srvNet ρ.raft.raft`, which the lease
+  route needs to turn the server's renewal promise (at `ρ.kv`) into the network's (`srvNet_renewP_intro` at the tie
+  `isServerReqM_kvTie`); from 2026-12-12 (session 19) to session 20 it was a premise of a local `specG` only. (h39, 2026-12-05: the thread bound, `srvLevels` and `dirHostsDistinct γn.dir` are premises of
   `NewPeerHandler_dist.spec` itself now, coordinator-E #85 7432141209. h40: the `/version` route's
   `etcdhttp.verSrvOk` comes from `srvPeerServeOk_ver`, h36's `i85-pso`, no longer a hypothesis `hVer`.)
 * `hLease`: `EtcdServer.LeaseHandler.spec` as on `i85-lease-route/2026-12-05` (its proof rests on
@@ -35,6 +36,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.RouteAxChe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.MembersRoute
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.MembersDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RenewForward
 
 @[expose] public section
 
@@ -135,12 +137,6 @@ local instance handlerOk_persistent' (H : http.HttpNet GF) (a : GoString) (Rs : 
     Persistent (http.handlerOk H a Rs h) := by
   unfold http.handlerOk; infer_instance
 
-/-- **`NewPeerHandler_dist.spec`, as this proof states it** (h37, 2026-12-05; h39: the statement's other
-premises moved into `NewPeerHandler_dist.spec`, coordinator-E #85 7432141209; S4, 2026-12-05, #85 7436961410: the
-run's `httpmuxgo121` setting too, so the two are now the same). -/
-abbrev NewPeerHandler_dist.specG : Prop :=
-  NewPeerHandler_dist.spec (GF := GF) (hG := hG)
-
 /-- **`NewPeerHandler` on a started member, from its routes** (not linked; see the file header). -/
 theorem NewPeerHandler_dist.wp_proofG
     (hMvccP : mvcc.api.persistent.law (GF := GF))
@@ -152,8 +148,8 @@ theorem NewPeerHandler_dist.wp_proofG
     (hMem : etcdhttp.peerMembersHandler.ServeHTTP.spec (GF := GF) (hG := hG) etcdhttp.rcClusterOk)
     (hPro : etcdhttp.peerMemberPromoteHandler.ServeHTTP.specRaft (GF := GF) (hG := hG))
     (hVerH : etcdhttp.versionHandler.specRaft (GF := GF) (hG := hG)) :
-    NewPeerHandler_dist.specG (GF := GF) (hG := hG) := by
-  intro _ HL lg s γn id τ on E ρ pa hDd hdir hgo
+    NewPeerHandler_dist.spec (GF := GF) (hG := hG) := by
+  intro _ HL lg s γn id τ on E ρ pa hDd hdir hgo hN
   have hown : (netRh γn).owner pa = id := by
     rw [netRh_owner]; exact netOwner_of_mem γn.dir hDd id pa hdir
   have hMR : ∀ γ n, Timeless (mvcc.api.mvccReaders (GF := GF) γ n) := hMvccP.2.2.2.2.2.2.2.1
@@ -234,13 +230,21 @@ theorem NewPeerHandler_dist.wp_proofG
   · iframe #
   ihave #Hraftr := http.handlerOk_lend (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     (srvServeRes γn τ) hr $$ HLraft Hrh
+  -- (#90 R2) the server's renewal promise is the network's (`γn.N = srvNet ρ.raft.raft`, the server's tie)
+  ihave #Htie := isServerReqM_kvTie on s E ρ $$ Hrq
+  ihave #Hconv : (□ ∀ (i : w64) (τ0 : Rat) (ttl : w64), renewPromiseK ρ.rd.kv i τ0 ttl -∗
+      (netRh γn).γn.N.renewP i τ0 ttl) $$ []
+  · iintro !> %i %τ0 %ttl #Hp
+    rw [show (netRh γn).γn.N = srvNet ρ.raft.raft from hN]
+    iapply srvNet_renewP_intro ρ.raft.raft ρ.kv i τ0 ttl $$ Htie Hp
   ihave #Hleaser := etcdhttp.routeOk_two (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(▷ (levelTok 0 ∗ srvReadReader s ρ.rd)) go!"/leases" go!"/leases/internal" hl $$ [HLlease Hlh]
   · iframe HLlease
     isplitr
     · ipureintro; exact Hlreg
     iintro !> %pats
-    iapply Hlh $$ %(raftHttpNet (netRh γn)) %pa %pats %(leasehttp.raftProto_leaseProtoOk (netRh γn))
+    iapply Hlh $$ %(raftHttpNet (netRh γn)) %pa %pats %((netRh γn).γn.N.renewP)
+      %(leasehttp.raftProto_leaseProtoOk (netRh γn)) Hconv
   ihave #Hhkvr := etcdhttp.routeOk_one (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) hkvPath hh $$ [HLhkv Hhh]
   · iframe HLhkv

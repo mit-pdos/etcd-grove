@@ -613,7 +613,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hck, Hdirs⟩
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
-  ihave ⟨Hmem, #Hmembers, %Hclnn⟩ := hRows bc.cl' cid _ _ dir hsort hdir $$ [Hmem]
+  ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort hdir $$ [Hmem]
   · iframe Hmem; iframe #
   -- (lease 7(b)) the members' peer URLs the directory's
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
@@ -632,7 +632,6 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   imodintro
   iunfold bootOkRK
   iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, [], ps, [], cid, cil, γA, d
-  iunfold srvMembersDir at Hmembers
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt

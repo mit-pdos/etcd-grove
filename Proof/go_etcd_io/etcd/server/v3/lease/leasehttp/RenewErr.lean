@@ -13,6 +13,9 @@ lease.ErrLeaseNotFound)` answers `false` (it then tries the next URL): the error
 `ErrLeaseNotFound`'s value and no `Is` method answers `true` for it. True of Go: `ErrLeaseNotFound` is
 an `errors.New` pointer that only `lease` and its importers hold, and the libraries' `Is` methods
 (`syscall.Errno`'s, `*internal/errors.wrapError`'s) compare with their own sentinels.
+Since 2026-12-12 (#90 R2) `RenewHTTP` is proved over `leasehttp.ClientDo.spec` (no longer an axiom): its
+net/http errors get `notLeaseNotFound` from `leasehttp.transportErr_notLeaseNotFound` below, its own
+`errors.New`/`fmt.Errorf` strings from `leasehttp.errStr_notLeaseNotFound`.
 -/
 module
 

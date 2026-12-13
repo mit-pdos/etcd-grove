@@ -27,12 +27,12 @@ variable [sem : go.Semantics]
 `leaseHandlerOk`, all three over the per-request resource `X` the handler lends its functions
 (2026-12-07, ledger: a parameter, was `levelTok 0`). -/
 abbrev leasehttp.NewHandler.spec : Prop :=
-  ∀ (X : IProp GF) (wc rf tf : GoFunc),
-  {{ leasehttp.waitchOk (GF := GF) wc ∗ leasehttp.renewFnOk X rf ∗ leasehttp.ttlFnOk X tf }}
+  ∀ (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (wc rf tf : GoFunc),
+  {{ leasehttp.waitchOk (GF := GF) wc ∗ leasehttp.renewFnOk X rp rf ∗ leasehttp.ttlFnOk X tf }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.NewHandler))
       (Val #wc)) (Val #rf)) (Val #tf))
   {{ (h : Loc), RET #(interface.mkOk (go.GoType.PointerType leaseHandler.ty) #h : GoInterface);
-      leasehttp.leaseHandlerOk X h }}
+      leasehttp.leaseHandlerOk X rp h }}
 
 end spec
 

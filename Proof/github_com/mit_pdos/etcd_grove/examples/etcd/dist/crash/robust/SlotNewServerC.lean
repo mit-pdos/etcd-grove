@@ -34,8 +34,9 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 section ns
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -315,7 +316,9 @@ theorem slotNS_crashed
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · iapply hCCi
       iexact Pesrv
@@ -402,7 +405,7 @@ theorem slotNS_crashed
   · iexact Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨Hkc.1, trivial⟩
+  · ipureintro; exact ⟨Hkc.1, trivial, by rw [hraft]; exact Hγn0.1⟩
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,

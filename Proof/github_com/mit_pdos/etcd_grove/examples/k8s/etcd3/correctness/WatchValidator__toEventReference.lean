@@ -89,7 +89,9 @@ theorem WatchValidator.toEventReference.wp_proof
   have hlr : refs.length = rs.length := (mapM_evRefL_take hok 0).2
   wp_auto
   wp_apply (wp_slice_make3_nn (V := github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.eventReference)
-    (W64 0) sl.len (by word)) as %fsl ⟨Hf, Hfc, -, %hfnn⟩
+    (W64 0) sl.len (by word)) as %fsl ⟨Hf, Hfc, %hfc⟩
+  have hfnn := hfc.2
+  ihave Hfc := ownSliceCapZero_ownSliceCap _ $$ Hfc
   ihave HL : (∃ (j : w64) (ev : k8s_io.apimachinery.pkg.watch.Event) (esl : GoSlice),
       "i" ∷ i_ptr ↦ j ∗ "event" ∷ event_ptr ↦ ev ∗ "refs" ∷ refs_ptr ↦ esl ∗
       "He" ∷ esl ↦* (refs.take (sint.nat j)).map erefV ∗

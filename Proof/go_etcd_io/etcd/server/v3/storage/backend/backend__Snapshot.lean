@@ -32,7 +32,7 @@ public import Perennial.Spec.time.NewTicker
 public import Perennial.Spec.time.Ticker__Stop
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegSnap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

@@ -44,10 +44,14 @@ machine's initial state, written in the statement: `HEnv`, the member's environm
 `(extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!""`, env80 2026-12-02; and `Hbinlog`, gRPC's binary logging off on both
 machines; until then `EtcdVerifyOff`, the run's one opaque value,
 `Proof/go_etcd_io/etcd/client/pkg/v3/verify/Env.lean`; the owner's decision, 2026-11-25, which replaced
-the per-machine axiomatized `verifyEnvOff` and its token assumption `HEnvTok : ⊢ envVerifyOff`). No proxy
-assumption: the client dials with `grpc.WithNoProxy()` (`etcdstart.NewClients`, since 2026-11-24), so it
-ignores `HTTPS_PROXY`, and no other verified step reads the proxy variables before phase 7 S5's HTTP
-client (`notes/putget-dist-plan.md`, sections 11 and 12).
+the per-machine axiomatized `verifyEnvOff` and its token assumption `HEnvTok : ⊢ envVerifyOff`). No HTTP proxy
+on the member, by an initial-state assumption (`HProxy`: the member's environment leaves `HTTP_PROXY`, `http_proxy`,
+`HTTPS_PROXY` and `https_proxy` empty, the variables net/http's `ProxyFromEnvironment` takes a proxy from;
+`NO_PROXY` and `REQUEST_METHOD` only turn one off). The member's peer round trippers may dial its own peer
+address (a single member can forward a lease renewal to itself), and that address is any one `AddrOk` accepts,
+not only a loopback literal Go never proxies, so reaching it by HTTP needs `proxyOk`, which no proxy variable
+gives. The client needs no such assumption: it dials with `grpc.WithNoProxy()` (`etcdstart.NewClients`), so it
+ignores `HTTPS_PROXY` (`notes/putget-dist-plan.md`, sections 11 and 12).
 
 **The bounds** (2026-11-24): both named (`TopLevelDefs.lean`). The thread bound is `putgetThreads = 2 ^ 28`, the bound the
 member's server specs take (`threadBound ≤ 2 ^ 28`); it bounds the live threads along the execution
@@ -123,6 +127,10 @@ def putget_safe.spec : Prop :=
     (Hlp : peer.length + 1 < 2 ^ 63) (Hlc : client.length + 1 < 2 ^ 63)
     -- initial-state assumption: `ETCD_VERIFY` unset or empty on the member (its value enables no check)
     (HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"")
+    -- initial-state assumption: the member's environment sets no HTTP proxy variable (net/http's
+    -- `ProxyFromEnvironment` reads these four; the member may dial its own peer address over HTTP)
+    (HProxy : ∀ k ∈ [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"],
+      (extLocal Fs.fsExt σm.world).env k = go!"")
     -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
     (Hbinlog : ∀ σ ∈ [σm, σc], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!""),
     RobustWithAssumption etcdEnvAssumption [] (system peer client σm σc) g (threads := putgetThreads)

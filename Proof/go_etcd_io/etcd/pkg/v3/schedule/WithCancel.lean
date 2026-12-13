@@ -93,7 +93,7 @@ theorem wp_WithCancel_Background_nn (PDone' : IProp GF) :
   · iframe #
     isplitl []
     · itrivial
-    unfold isParentCtx; ileft; ipureintro; exact Or.inl rfl
+    iapply isParentCtx_background
   inext
   iintro %c %γ %cancel ⟨%Hnn, #Hcancel, #Hc, #Hf⟩
   ihave #Hdl := deadlineSpec_background (GF := GF)

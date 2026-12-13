@@ -82,20 +82,15 @@ theorem ownSlice_to_bytes' {V : Type} {n : Nat} [ZeroVal V] [ByteEncoding V n]
   icases ownSlice_bytes_acc e hlay s vs dq hl $$ Hs with ⟨Hb, _⟩
   iexact Hb
 
-/-- `unsafe.Slice((*Pgid)(l), n)` for a non-null `l` and a slice that ends in the address space. -/
+/-- `unsafe.Slice((*Pgid)(l), n)` for a non-null `l` and a slice that ends in `[0, maxAddr]`. -/
 theorem wp_unsafe_slice_Pgid (l : Loc) (n : w64) (hn : 0 ≤ sint.Z n) (hl : 0 < l.addr)
-    (hb : l.addr + sint.Z n * 8 ≤ 2 ^ 64) :
+    (hb : l.addr + sint.Z n * 8 ≤ maxAddr) :
     {{ (True : IProp GF) }}
       (App (App (Val #(functions «unsafe».Slice [go_etcd_io.bbolt.internal.common.Pgid.ty, go.int]))
         (Val #l)) (Val #n))
     {{ RET #(slice.mk l n n); True }} := by
-  iintro %Φ _ HΦ
-  wp_func_call
-  wp_call
-  have hnn : l ≠ null := by intro h; subst h; simp [null] at hl
-  rw [ite_eq_right (by omega), ite_eq_right hnn, ite_eq_right (by push_cast; omega)]
-  wp_auto
-  iapply HΦ; itrivial
+  exact wp_unsafe_slice (sz := 8) l _ n (go.convert_int_to_int64 _) (isPanic_intoVal _) hn hl
+    (by push_cast; omega) (by decide)
 
 /-- `t.Write(p)`: the freelist page at `p` (its header, and `R` zeroed bytes after it, room for
 the ids and a count). -/
@@ -160,7 +155,7 @@ theorem shared.Write.wp_proof (I : FLImpl (GF := GF)) (hFC : I.FreeCountSpec)
       wp_apply (hUA p (W64 16) hadd.1 hadd.2)
       rw [show sint.Z (W64 16) = 16 from rfl]
       wp_apply (wp_unsafe_slice_Pgid (p +ₗ 16) (W64 (fl.allIds.length : Int)) (by omega)
-        (by simp only [Loc.add]; omega) (by simp only [Loc.add]; simp [maxAddr] at Hpb; omega))
+        (by simp only [Loc.add]; omega) (by simp only [Loc.add]; simp only [maxAddr] at Hpb ⊢; omega))
       ihave Hb := bytesPointsto_congr _ _ _ _
         (List.take_append_drop (fl.allIds.length * 8) (List.replicate R (W8 0))).symm $$ Hb
       icases (bytesPointsto_app _ _ _ _).1 $$ Hb with ⟨Hb1, Hb2⟩
@@ -212,7 +207,7 @@ theorem shared.Write.wp_proof (I : FLImpl (GF := GF)) (hFC : I.FreeCountSpec)
       have hl1 : sint.Z (W64 (fl.allIds.length : Int) + W64 1) = fl.allIds.length + 1 := by word
       wp_apply (wp_unsafe_slice_Pgid (p +ₗ 16) (W64 (fl.allIds.length : Int) + W64 1)
         (by rw [hl1]; omega) (by simp only [Loc.add]; omega)
-        (by rw [hl1]; simp only [Loc.add]; simp [maxAddr] at Hpb; omega))
+        (by rw [hl1]; simp only [Loc.add]; simp only [maxAddr] at Hpb ⊢; omega))
       rw [ite_eq_left (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) <
           sint.Z (W64 (fl.allIds.length : Int) + W64 1) from
         ⟨by decide, by rw [hl1]; show (0 : Int) < _; omega⟩),

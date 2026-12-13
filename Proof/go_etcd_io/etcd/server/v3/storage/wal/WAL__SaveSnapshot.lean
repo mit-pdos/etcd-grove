@@ -43,6 +43,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SnapPure
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.StreamBound
 public import Perennial.Proof.sync.Results
 public import Proof.ReceiptTactics
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SnapArg
 
 @[expose] public section
 
@@ -81,28 +82,24 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     (wp_syncNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (Sio := Sio) (W := W) P Mr)
     (wp_encodeTail : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTail (W := W) Mr)
     (wp_encodeTailNE : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Sio := Sio) (W := W) Mr)
-    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec
-      (GF := GF) (hG := hG))
-    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF)
-      (hG := hG))
-    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnap (GF := GF) Mr)
+    (Sv : Loc → SnapshotMetadataM → Bool → Bool → IProp GF) (hSv : WalSnapArgOk Mr Sv)
     (wp_cut : go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.spec (Sio := Sio) (W := W) P Mr)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
     (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp) (sp : Loc)
     (md : SnapshotMetadataM) (al cs : Bool) (sized : Bool) (Q : WalDur → IProp GF) :
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗
       ⌜walCov Sio ∨ q = 1⌝ ∗ ⌜walCov Sio → DirFits dir ∧ ∀ b, Sio.path (child dir b)⌝ ∗
-      walSnapAt Mr sp md al cs ∗
+      Sv sp md al cs ∗
       ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜uint.nat md.Index' < 2 ^ 64 - 1⌝ ∗
       ⌜(Mr.encSnap md al).length < 2 ^ 40⌝ ∗
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
         <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] }, COMM Q d }> }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot")) (Val #sp))
-  {{ (err : GoInterface), RET #err;
-      (⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗
+  {{ (err : GoInterface), RET #err; Sv sp md al cs ∗
+      ((⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗
           WalFs.walLenLb w dir γ.inc (d.H.length + 1) ∗ WalFs.walSyncedLb dir γ.inc (d.H.length + 1)) ∨
-      (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d) }} := by
-  wp_start as ⟨#Harea, Hw, %hq, %hcov, #Hs, %hcs, %hidx, %hsz, Hau⟩
+      (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d)) }} := by
+  wp_start as ⟨#Harea, Hw, %hq, %hcov, Hs, %hcs, %hidx, %hsz, Hau⟩
   icases walOpenWS_pers Sio P Mr w dir γ q $$ Hw with ⟨Hw, #Hpers⟩
   icases walShPers_facts Sio P Mr w dir γ $$ Hpers with ⟨#Hmu, #Hsync, #Hseg⟩
   ihave %hS := walAreaOk_encState walCodec Mr R jr r $$ Harea
@@ -111,20 +108,16 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   iunfold WalFs.walAreaOk at Harea0
   icases Harea0 with ⟨#Hinv, -⟩
   -- the code before the lock
-  ihave #Hs0 := Hs
-  iunfold walSnapAt at Hs
-  icases Hs with ⟨%sc, Hsr, -⟩
-  ihave %Hspn := snapRoC_ne sp sc $$ Hsr
+  icases hSv.ne sp md al cs $$ Hs with ⟨%Hspn, Hs⟩
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
   simp only [decide_eq_false Hspn]
   try wp_auto
-  wp_apply (wp_Validate Mr sp md al cs hcs) $$ []
-  · iexact Hs0
+  wp_apply (hSv.validate sp md al cs hcs) $$ [$Hs] as Hs
   try wp_auto
-  wp_apply (wp_Marshal sp md al cs (by omega)) $$ [] as %d ⟨%Hdn, Hd, Hdc⟩
-  · iframe #
+  wp_apply (hSv.marshal sp md al cs (by omega)) $$ [$Hs] as %d ⟨%Hdn, Hd, Hdc, Hs⟩
+  all_goals try (iframe #; done)
   try wp_auto
   wp_apply +noauto sync.Mutex.wp_Lock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hown, -⟩
   -- the deferred `w.mu.Unlock`'s resolution: its later credit takes the handle out of the share
@@ -261,6 +254,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
     try wp_auto
     iapply HΦ
+    isplitl [Hs]
+    · iexact Hs
     iright
     isplitr
     · ipureintro; exact herr
@@ -268,30 +263,25 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     iexists d; iexact HQ
   subst herr
   try wp_auto
-  ihave #HsIT := walSnapAt_idTerm Mr sp md al cs $$ Hs0
   -- `w.snapi`, `w.enti` raised to the snapshot's index when below
-  wp_apply (wp_GetIndex sp (md.Index', md.Term')) $$ []
-  · iexact HsIT
-  wp_join iprop(w_ptr ↦ w ∗ e_ptr ↦ sp ∗ ∃ sv : w64,
+  wp_apply (hSv.getIndex sp md al cs) $$ [$Hs] as Hs
+  wp_join iprop(Sv sp md al cs ∗ w_ptr ↦ w ∗ e_ptr ↦ sp ∗ ∃ sv : w64,
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"snapi" w ↦ sv ∗
       ⌜sv = if uint.nat h.snapi < uint.nat md.Index' then md.Index' else h.snapi⌝)
-    with [w e Hsnapi] as ⟨w, e, %sv, Hsnapi, %hsv⟩
-  · wp_apply (wp_GetIndex sp (md.Index', md.Term')) $$ []
-    · iexact HsIT
+    with [Hs w e Hsnapi] as ⟨Hs, w, e, %sv, Hsnapi, %hsv⟩
+  · wp_apply (hSv.getIndex sp md al cs) $$ [$Hs] as Hs
     try wp_auto
     try wp_join_done
     iframe; ipureintro
     rw [if_pos (by word)]
   · iframe; ipureintro
     rw [if_neg (by word)]
-  wp_apply (wp_GetIndex sp (md.Index', md.Term')) $$ []
-  · iexact HsIT
-  wp_join iprop(w_ptr ↦ w ∗ e_ptr ↦ sp ∗ ∃ ev : w64,
+  wp_apply (hSv.getIndex sp md al cs) $$ [$Hs] as Hs
+  wp_join iprop(Sv sp md al cs ∗ w_ptr ↦ w ∗ e_ptr ↦ sp ∗ ∃ ev : w64,
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"enti" w ↦ ev ∗
       ⌜ev = if uint.nat h.enti < uint.nat md.Index' then md.Index' else h.enti⌝)
-    with [w e Henti] as ⟨w, e, %ev, Henti, %hev⟩
-  · wp_apply (wp_GetIndex sp (md.Index', md.Term')) $$ []
-    · iexact HsIT
+    with [Hs w e Henti] as ⟨Hs, w, e, %ev, Henti, %hev⟩
+  · wp_apply (hSv.getIndex sp md al cs) $$ [$Hs] as Hs
     try wp_auto
     try wp_join_done
     iframe; ipureintro
@@ -367,6 +357,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
+      isplitl [Hs]
+      · iexact Hs
       ileft
       isplitr
       · ipureintro; exact herr
@@ -392,6 +384,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
+      isplitl [Hs]
+      · iexact Hs
       iright
       isplitr
       · ipureintro; exact herr
@@ -435,6 +429,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
+      isplitl [Hs]
+      · iexact Hs
       ileft
       isplitr
       · ipureintro; rfl
@@ -459,6 +455,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
+      isplitl [Hs]
+      · iexact Hs
       iright
       isplitr
       · ipureintro; exact herr
@@ -479,11 +477,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
     (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF))
     (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG))
-    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec
-      (GF := GF) (hG := hG))
-    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF)
-      (hG := hG))
-    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnap (GF := GF) Mr)
+    (Sv : Loc → SnapshotMetadataM → Bool → Bool → IProp GF) (hSv : WalSnapArgOk Mr Sv)
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
@@ -499,10 +493,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
       encEnv ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗
       walPreIn w lg dir mds md e lt f snapi enti ∗ ownEncoder e (wal.fileWi f) c pend ∗
-      W out ∗ walSnapAt Mr sp sm al cs }}
+      W out ∗ Sv sp sm al cs }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
       go!"SaveSnapshot")) (Val #sp))
-  {{ (err : GoInterface), RET #err;
+  {{ (err : GoInterface), RET #err; Sv sp sm al cs ∗
       ∃ (snapi' enti' : w64), walPreIn w lg dir mds md e lt f snapi' enti' ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ (null : Loc) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
@@ -513,18 +507,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (c' : w32) (pend' : List w8),
           ownEncoder e (wal.fileWi f) c' pend' ∗
           ((∃ a b : List w8, B a b) ∨ (∃ o : List w8, W o)))) }} := by
-  wp_start as ⟨%hcs, %hlim, %hlim47, %hsync, %hseek, #Hw, #Hseg, Hfp, Hdrop, #Henv, #Hzap, #Hpb, Hpre, He, Hout, #Hs⟩
-  ihave #Hs0 := Hs
-  iunfold walSnapAt at Hs
-  icases Hs with ⟨%sc, Hsr, -⟩
-  ihave %Hspn := snapRoC_ne sp sc $$ Hsr
+  wp_start as ⟨%hcs, %hlim, %hlim47, %hsync, %hseek, #Hw, #Hseg, Hfp, Hdrop, #Henv, #Hzap, #Hpb, Hpre, He, Hout, Hs⟩
+  icases hSv.ne sp sm al cs $$ Hs with ⟨%Hspn, Hs⟩
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
   simp only [decide_eq_false Hspn]
   try wp_auto
-  wp_apply (wp_Validate Mr sp sm al cs hcs) $$ []
-  · iexact Hs0
+  wp_apply (hSv.validate sp sm al cs hcs) $$ [$Hs] as Hs
   try wp_auto
   have hsz48 : (Mr.encSnap sm al).length < 2 ^ 48 := by
     have h1 := recEnc_length (recOf ⟨snapshotType, hash.crc32.crc32c c (Mr.encSnap sm al), Mr.encSnap sm al⟩)
@@ -538,8 +528,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
       unfold recSize recOf; simp only [if_neg hne]; omega
     unfold walRecEnc at h2
     simp only [List.length_append] at hlim; omega
-  wp_apply (wp_Marshal sp sm al cs hsz48) $$ [] as %d ⟨%Hdn, Hd, Hdc⟩
-  · iframe #
+  wp_apply (hSv.marshal sp sm al cs hsz48) $$ [$Hs] as %d ⟨%Hdn, Hd, Hdc, Hs⟩
+  all_goals try (iframe #; done)
   try wp_auto
   iunfold walPreIn at Hpre
   icases Hpre with ⟨%locks, Hlg, #Hlgok, Hdir, Hmd, #Hmds, Hns, #Hmu, Henti, Hsnapi, Hfe, %Hen,
@@ -598,6 +588,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
       inext; itrivial
     try wp_auto
     iapply HΦ
+    isplitl [Hs]
+    · iexact Hs
     iexists snapi, enti
     iunfold walPreIn
     isplitl [Hlg Hdir Hmd Hns Henti Hsnapi Hfe Hlocks Hls Hcap]
@@ -618,16 +610,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
   have heq : out ++ ys ++ pend' = out ++ pend ++ snapFrame Mr c sm al := by
     rw [List.append_assoc, Hys, snapFrame, List.append_assoc]
   try wp_auto
-  ihave #HsIT := walSnapAt_idTerm Mr sp sm al cs $$ Hs0
-  wp_apply (wp_GetIndex sp (sm.Index', sm.Term')) $$ []
-  · iexact HsIT
+  wp_apply (hSv.getIndex sp sm al cs) $$ [$Hs] as Hs
   wp_if_destruct
-  all_goals (try (wp_apply (wp_GetIndex sp (sm.Index', sm.Term')) $$ []; iexact HsIT))
+  all_goals (try (wp_apply (hSv.getIndex sp sm al cs) $$ [$Hs] as Hs))
   all_goals (try wp_auto)
-  all_goals (try (wp_apply (wp_GetIndex sp (sm.Index', sm.Term')) $$ []; iexact HsIT))
+  all_goals (try (wp_apply (hSv.getIndex sp sm al cs) $$ [$Hs] as Hs))
   all_goals (try wp_auto)
   all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_GetIndex sp (sm.Index', sm.Term')) $$ []; iexact HsIT))
+  all_goals (try (wp_apply (hSv.getIndex sp sm al cs) $$ [$Hs] as Hs))
   all_goals (try wp_auto)
   all_goals (
     wp_apply (wp_tail w locks [] lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
@@ -660,6 +650,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
       inext; itrivial
     try wp_auto
     iapply HΦ
+    isplitl [Hs]
+    · iexact Hs
     iexists _, _
     iframe Hpre Hfp Hdrop
     isplitr
@@ -716,11 +708,91 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proof
   intro R jr r w dir st sp md al cs sized Q
   cases st with
   | shared γ q =>
-    exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared P Mr wp_sync wp_syncNE wp_encodeTail
-      wp_encodeTailNE wp_Validate wp_GetIndex wp_Marshal wp_cut wp_tail R jr r w dir γ q sp md al cs sized Q
+    have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared P Mr wp_sync wp_syncNE wp_encodeTail
+      wp_encodeTailNE (walSnapAt Mr) (walSnapArgOk_frozen Mr wp_Validate wp_GetIndex wp_Marshal) wp_cut wp_tail
+      R jr r w dir γ q sp md al cs sized Q
+    wp_start_folded as Hpre
+    wp_apply h $$ [Hpre] as %err ⟨-, Hpost⟩
+    · iexact Hpre
+    iapply HΦ
+    iexact Hpost
   | pre lg mds mdb e lt f snapi enti Wr Br Sr lim out pend c =>
-    exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre Mr wp_syncPre wp_encode wp_Validate
-      wp_GetIndex wp_Marshal wp_Lock wp_Unlock wp_tail w lg dir mds mdb e lt f snapi enti Wr Br Sr lim out pend c sp md al cs
+    have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre Mr wp_syncPre wp_encode
+      (walSnapAt Mr) (walSnapArgOk_frozen Mr wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
+      w lg dir mds mdb e lt f snapi enti Wr Br Sr lim out pend c sp md al cs
+    wp_start_folded as Hpre
+    wp_apply h $$ [Hpre] as %err ⟨-, Hpost⟩
+    · iexact Hpre
+    iapply HΦ
+    iexact Hpost
+
+/-- **`specOwned`** (2026-12-12, pbfrac): `wp_shared`/`wp_pre` at the owned `walSnapOwnAt`. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofOwned
+    [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] [FsStepSat (NoMapLockErr Sio)] (P : WalPbIn GF)
+    (Mr : WalMarshal)
+    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.spec (W := W) P Mr)
+    (wp_syncNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (Sio := Sio) (W := W) P Mr)
+    (wp_syncPre : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF))
+    (wp_encodeTail : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTail (W := W) Mr)
+    (wp_encodeTailNE : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Sio := Sio) (W := W) Mr)
+    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG))
+    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwned
+      (GF := GF) (hG := hG))
+    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwned (GF := GF)
+      (hG := hG))
+    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwned (GF := GF) Mr)
+    (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_cut : go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.spec (Sio := Sio) (W := W) P Mr)
+    (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specOwned (Sio := Sio) (W := W) P Mr := by
+  intro R jr r w dir st sp md al cs sized Q
+  cases st with
+  | shared γ q =>
+    have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared P Mr wp_sync wp_syncNE wp_encodeTail
+      wp_encodeTailNE (walSnapOwnAt Mr) (walSnapArgOk_owned Mr wp_Validate wp_GetIndex wp_Marshal) wp_cut wp_tail
+      R jr r w dir γ q sp md al cs sized Q
+    exact h
+  | pre lg mds mdb e lt f snapi enti Wr Br Sr lim out pend c =>
+    have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre Mr wp_syncPre wp_encode
+      (walSnapOwnAt Mr) (walSnapArgOk_owned Mr wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
+      w lg dir mds mdb e lt f snapi enti Wr Br Sr lim out pend c sp md al cs
+    exact h
+
+/-- **`specOwnedAt`** (2026-12-12, pinsnap; ledger 2026-12-12 G8): `wp_shared`/`wp_pre` at `walSnapOwnAtP Mr pc`, the
+owned snapshot with its conf state pointer pinned. -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofOwnedAt
+    [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] [FsStepSat (NoMapLockErr Sio)] (P : WalPbIn GF)
+    (Mr : WalMarshal)
+    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.spec (W := W) P Mr)
+    (wp_syncNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (Sio := Sio) (W := W) P Mr)
+    (wp_syncPre : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF))
+    (wp_encodeTail : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTail (W := W) Mr)
+    (wp_encodeTailNE : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Sio := Sio) (W := W) Mr)
+    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG))
+    (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.specOwnedAt
+      (GF := GF) (hG := hG))
+    (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.specOwnedAt (GF := GF)
+      (hG := hG))
+    (wp_Marshal : go_etcd_io.etcd.pkg.v3.pbutil.MustMarshalMessage.specWalSnapOwnedAt (GF := GF) Mr)
+    (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_cut : go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.spec (Sio := Sio) (W := W) P Mr)
+    (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specOwnedAt (Sio := Sio) (W := W) P Mr := by
+  intro pc R jr r w dir st sp md al cs sized Q
+  cases st with
+  | shared γ q =>
+    have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared P Mr wp_sync wp_syncNE wp_encodeTail
+      wp_encodeTailNE (walSnapOwnAtP Mr pc) (walSnapArgOk_ownedAt Mr pc wp_Validate wp_GetIndex wp_Marshal) wp_cut wp_tail
+      R jr r w dir γ q sp md al cs sized Q
+    exact h
+  | pre lg mds mdb e lt f snapi enti Wr Br Sr lim out pend c =>
+    have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre Mr wp_syncPre wp_encode
+      (walSnapOwnAtP Mr pc) (walSnapArgOk_ownedAt Mr pc wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
+      w lg dir mds mdb e lt f snapi enti Wr Br Sr lim out pend c sp md al cs
+    exact h
+
 
 end proof2
 

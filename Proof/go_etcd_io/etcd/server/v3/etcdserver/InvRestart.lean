@@ -855,12 +855,10 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (F12 (A3), 2026-12-10, coordinator-E #84 7579347796) the recovered members' ids: the boot ids' first
     -- `min i bootLen` (`Recover` loads the `members` bucket; `ps` is the boot voters, `Hraft`'s `γ.vs = ps`, sorted, so
     -- the prefix is sorted); all of `ps` at `bootLen ≤ i` (`srvBootLogOk`'s lengths)
-    "#Hmembers" ∷ □ (∀ Φ : val → IProp GF,
-      (∀ (sl : GoSlice) (ms : List (Loc × w64)), ⌜ms.map Prod.snd = ps.take (min (uint.nat i) γ.boot.length)⌝ -∗
-        sl ↦* ms.map Prod.fst -∗ ([∗list] p ∈ ms, memberDirIs dir p.1 p.2) -∗ Φ #sl) -∗
-      WP (App (Val (bc.cl' @!! go.GoType.PointerType
-        go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Members"))
-        (Val #())) {{ Φ }}) ∗
+    -- (2026-12-11, ledger "`bootClusterRows.spec` …": until then the persistent `Members()` contract) the
+    -- recovered members (`Hmem`'s) the directory's, at those ids (`membersDirOk`)
+    "#Hmembers" ∷ ⌜membersDirOk (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem
+      (ps.take (min (uint.nat i) γ.boot.length)) dir⌝ ∗
     -- the cluster's apply contract (unit N4, 2026-10-17) at the backend's batch lock and any frozen
     -- hook (its writes: one write-back each, `membershipBackend`'s `LockInsideApply`/`Unlock`, as the
     -- stores', D14f); (D22, 2026-10-23: the backend over every bucket) its writes' effect on the

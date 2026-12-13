@@ -48,6 +48,9 @@ abbrev build.spec : Prop :=
   γn.N = srvNet γ → γn.dir = dir → netDirOk dir → go!"http://" ++ peerAddr ∈ dir id →
   rafthttp.bootCfg dir ps →
   Uok ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, iu⟩ →
+  -- (pending-callees, 2026-12-11, ledger "advertiseMatchesCluster: the in-place sort") each entry of the
+  -- initial cluster in `URL.String()` order (`bootCfgRO`'s; `urls.Sort()` at `config.go:263` stores nothing)
+  (∀ k, (M.lookup k).isSome → config.urlsSorted (iu k)) →
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
   (∀ k, (M.lookup k).isSome → utf8Valid k) →
@@ -82,6 +85,9 @@ abbrev build.specRestart : Prop :=
   γn.N = srvNet γ → γn.dir = dir → netDirOk dir → go!"http://" ++ peerAddr ∈ dir id →
   rafthttp.bootCfg dir ps →
   Uok ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, iu⟩ →
+  -- (pending-callees, 2026-12-11, ledger "advertiseMatchesCluster: the in-place sort") each entry of the
+  -- initial cluster in `URL.String()` order (`bootCfgRO`'s; `urls.Sort()` at `config.go:263` stores nothing)
+  (∀ k, (M.lookup k).isSome → config.urlsSorted (iu k)) →
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
   apply.backendUnderQuota → storage.diskOk →

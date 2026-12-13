@@ -6516,6 +6516,20 @@ translation: `tracker/Config__Clone.lean`'s `cloneMapBody` (both raft trees) and
 `etcdserverpb/UnaryHandlerLemmas.lean`'s `unaryHandlerImpl` (whose `wp_unaryHandler` proof went
 through unchanged). During the repair, `etc/lean-check.py`'s shared server hung twice under eight
 concurrent clients (`notes/perennial-changes.md`, "Tooling: incremental proof checks").
+
+The pin has since moved to `f90eafd53` (2026-12-12, from `4905c17aa`; `f7f22b5e0` plus a proved `fmt.Errorf.spec_bytes`): goose's type-switch default
+clause allocates its variable (#733; 15 regenerated files: etcd's `v3rpc`, `txn`, `storage`,
+prometheus, gods, zapcore, grpc, k8s, `os`, Hraft, `Net`'s `net/http`, Rabia's zerolog), per-iteration
+loop variables only for go ≥ 1.22 files (#734; no change here), `KeyLiteralValue` map keys (#735),
+`pkgIdent` in `initialize'` (#736), `go.comparable` (#737); package `unsafe` in
+`Golang/Defn/Unsafe.lean` with `unsafe.Slice` over `sliceOf` (stuck past `maxAddr`, #738), so the
+proofs that stepped `InternalUnsafeSlice` apply `wp_unsafe_slice` (`unix/Mmap`, `os/CrashSt{,IL}Spec`,
+bbolt's `Page__{Branch,Leaf}PageElements`, `Page__FreelistPageIds`, `UnsafeByteSlice`, freelist
+`shared__Write`); and the etcd-grove#93 lemma sets, whose local copies here were deleted
+(`notes/perennial-changes.md`, the entries marked done 2026-12-12). `isParentCtx` is now
+`nilDoneCtx ∨ isContext` (three call sites use `isParentCtx_background`), and Perennial's `ctxBg`
+(which also admits `TODO()`) replaced `Net/Proof/context/CtxBg.lean`: the interim axiom
+`context.WithCancel.wp_proofValBg` is now a theorem from `context.wp_WithCancel_ctxBg`.
 ## The wait-group counter and thread tokens (2026-10-10)
 
 Perennial `105fb79f5` (merged into `lean`) reverts `614fa61d3`: `WaitGroup.Add` is
@@ -6606,6 +6620,49 @@ lock that both `lean-check` and `etc/timed-build.py`/`lake build` respect (Lake 
 own), so that the server's rebuild waits for the build or vice versa; or have `lean-check` detect
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
+
+## Build performance (2026-12-12, branch `perf/2026-12-12`)
+
+Off lean `34d0f302bf`. Three proof-only commits, all one remedy: `word`/`omega` over the facts their proofs use
+(`(clear_props_except [...]; word)`, `omega_only [...]`, `OmegaOnly.lean`), placed by a new scratch tool (not
+committed): a copy of a module with `word`/`omega` replaced by a wrapper that times each call and, over 150ms,
+reads the propositional hypotheses its proof term mentions and re-times the call with the others cleared (two
+runs per site, where the 12-10 greedy clearing ran one per hypothesis).
+
+- **`InternalRaftRequest.PbModelAppend`** (the build's slowest module of this repository, 398s user CPU): its 64
+  `first | (exfalso; word) | skip` after each field's `wp_if_destruct` ran `word` over 113-115 hypotheses, on the
+  branches it closes (1.1-1.8s each) and on those it fails on; now over the six it needs. Paired: 360s -> 239s.
+- QuePaxa `ProposerMessage_Proposal.PbModelAppend` (96, 118s -> 76, 95s), `RecorderResponse.PbModelSize` (47, 81s
+  -> 44, 70s), `ProposerMessage.PbModelAppend` (151, 166s -> 147, 161s); Hraft `Raft.appendEntries`, PorcupineDag
+  `computeFirstUnk`, mvccpb `Event.PbModelSize`, Rabia `ConsensusObj.Marshal`, Vr `PayloadDec` (2-5% each).
+
+Paired one-file runs on the VM (`lean -j4`, base and branch side by side, user CPU, two rounds) are in the commit
+messages: the nine modules about -160s a round. Cold timed builds on the VM (`etc/timed-build.py`, 40 jobs,
+artifact cache off, `lake clean`), base then branch: wall 1h47m -> 2h46m, CPU 64h26m -> 103h18m (user 20.7h ->
+23.9h, system 43.7h -> 79.4h). The totals measure the VM: the land queue ran the VM at load 110-330 during the
+second build, the modules this branch does not touch took 15.6% more user CPU in it, and the nine touched modules
+1112s -> 1139s. Fingerprint identical (147772 lines: 313 axioms, 139961 definitions, 8935 roots); `tcb-report --check` and all 87
+collections pass.
+
+Findings, not changed:
+- **System time is two thirds of a full build's CPU on the VM, and moves with the VM's load.** A module compiled
+  alone has little (Rabia `Command.Marshal`: 21.3s user, 0.3s system; `StatusResponse.PbModelIsNil` 0.6s, 0.2s);
+  in the base build 27.4s, 43.5s and 0.8s, 3.9s; over the build 20.7h user, 43.7h system, then 79.4h in the
+  second build (and only 4.4h of system in its first 14834 modules against 17.5h in the base's). The 12-11 builds
+  totalled 21-22h. Compare builds by user CPU, or find the contention (40 concurrent `lean`s mapping the same
+  `.olean`s?) on a quiet VM; it is the largest lever on the VM's wall time, and not a proof's.
+- **The 12-11 lead (a `macro`/`syntax` declaration costs seconds) is not CPU.** A command that changes the parser
+  (`macro`, `syntax`, `notation`), and `structure`/`class`, waits for every earlier theorem's asynchronous proof
+  (`trace.profiler` books the wait as "applying [tactic_parser 1000]"); `def`, `instance` and `@[simp] theorem`
+  do not. A test file: a theorem whose proof sleeps 4s, then a `local macro`: the macro's command 4.38s, user CPU
+  0.48s. So a mid-file `macro` only serializes the proofs around it (Gryff `PureA/Exec`: about 24s of 53s wall
+  blocked), which the build does not feel: it keeps its 40 jobs busy, its wall bounded by total CPU (one compile
+  or none 3% of the wall). Worth it only for a module on the critical path's tail.
+- Profiled, not changed: Gryff `Wire/Proof` (`Gryff1`, `Gryff2`, `Slices`, `SlicesM`: their time is Perennial's
+  `wp_auto_lc` inside `repeat`), the `unfold stepX at h; X_close h` steps of Gryff `PureA`/`PureP` (10-14s
+  each), `InternalRaftRequest.PbModelDecodeField` (226s user: `wp_auto_lc` 42s, the kernel 16s) and
+  `PbModelSize` (136s). Tried and dropped: the same clearing in `time/AddMonoInterim`, PorcupineDag `newChains`,
+  Rabia `Command.Marshal` and `Msg.Marshal` (no gain in a paired run).
 
 ## Build performance (2026-12-11, branch `perf/2026-12-11`)
 

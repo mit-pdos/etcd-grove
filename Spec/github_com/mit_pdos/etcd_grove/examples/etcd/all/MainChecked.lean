@@ -7,6 +7,12 @@ theorem's program since then: its statement has no premise on the member count.
 (`uint.nat k₅`), without its premise on the count's range; the clusters' start bundles are needed only
 when the parameter is in range (`paramsOk`: the bundle is behind `⌜paramsOk k₅⌝ -∗`, since out of range
 the program's addresses may not be distinct and no bundle exists).
+
+**The member's peer address**: the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 
@@ -35,7 +41,7 @@ def startBundle (k₅ : w64) : IProp GF :=
   iprop(
   ([∗list] m ∈ etcd_restartN.members (uint.nat k₅),
     etcdstart.memberStartRes (GF := GF) m.Name' ⟨some m.Peer', none⟩) ∗
-  etcdstart.memberStartRes (GF := GF) etcd_restart1.name {})
+  etcdstart.memberStartRes (GF := GF) etcd_restart1.name ⟨some etcd_restart1.peerAddr, none⟩)
 
 /-- See the file header. -/
 abbrev MainChecked.spec : Prop :=

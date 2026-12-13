@@ -46,7 +46,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet γ ∧ γn.dir = akDir id ∧
         stateHistOk σ₀ ∧ changesOnce σ₀.changes ∧ ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.log0 = [[], []]⌝ ∗
-      etcdstart.memberBootOn γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
+      etcdstart.memberBootOn γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗ leasehttp.renewRegInv γn.rnw ∗
       etcdKV ρ.rd.kv σ₀ ∗ authHistView ρ.rd.kv [srvAuthSt0] := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
   iintro #Hmarsh
@@ -61,7 +61,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
   imod (srvClusterBootOn_alloc (GF := GF) [id] ctxs boot (fun _ => idx.slog) reg Hrb Hrb2 Hbc (by simp)
       (by simp) (by simpa using Hid0.symm) (au := true) (hwlau := fun _ => rfl)) $$ Htie Hmarsh
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, #Hkvp, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis, -⟩
   obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -, hau, hlt⟩ := Hγ
   -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
@@ -82,7 +82,13 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   · simp only [IdNames.key]; rw [hpfx, hinc', hfs', hfs]; iexact Hkf
   ihave #Hcl' : idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts $$ []
   · rw [hiss', hcnt, hwn', hfs', hgen', hiss, hwn, hfs, hgen]; iexact Hcl
-  imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN⟩
+  -- (#90 R2) the member's tie to the cluster's KV-names pin, at its KV names (`kvCongr` to the cluster's)
+  ihave #Hktie : srvKvTie γ ρ.rd.kv $$ []
+  · iapply (srvKvTie_congr (γ := γ) hcg)
+    iapply srvKvTie_of_pin
+    iexact Hkvp
+  imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN, #Hrnw0⟩
+  ihave #Hrnw := leasehttp.renewRegInv_of_inv γn.rnw $$ Hrnw0
   ihave #Hnet := netHttpOk_single γn id
     (fun f hf => dirOne_member id _ f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
   have hσ : stateHistOk (kvStateOf (kvModel γk (bootEntries γ.boot))) :=
@@ -93,7 +99,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
       (by rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ Hbc.boot) hlog
   imodintro
   iexists γ, ρ, etcdstart.env₀ γm idx rev (srvApi.kvNx ρ.rd), Φs, γn, kvStateOf (kvModel γk (bootEntries γ.boot))
-  iframe Hnet
+  iframe Hnet Hrnw
   isplitr
   · ipureintro
     exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, hσ, hσ1, by rw [hc0', hc0], by rw [hlog', hlog]⟩
@@ -105,7 +111,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     rw [hiss', hcnt, hraft, hiss, hvs, hreg]
     rw [← srvPropMint_congr _ γk.ids ρ.ids (by rw [hiss', hiss])]
     rw [hcok]
-    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg Hspn
+    iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hktie Hwt Hsd Hreg Hspn
     isplitr
     · ipureintro
       exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],

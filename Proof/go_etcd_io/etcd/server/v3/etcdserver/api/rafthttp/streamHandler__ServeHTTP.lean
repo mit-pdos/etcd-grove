@@ -150,7 +150,7 @@ local macro "stream_rest" : tactic => `(tactic| (
           · imodintro
             iapply raftProto_resp_stream_200 Rh R γk _
               ⟨Hpath ▸ streamPath_ne_raft _ _, Hpath ▸ streamPath_ne_snap _ _,
-                Hpath ▸ streamPath_ne_leaseInternal _ _⟩ $$ Hreg
+                Hpath ▸ streamPath_ne_leaseInternal _ _, Hpath ▸ streamPath_ne_leases _ _⟩ $$ Hreg
           isplitr
           · ipureintro; decide
           simp only [http.hdrsReady]

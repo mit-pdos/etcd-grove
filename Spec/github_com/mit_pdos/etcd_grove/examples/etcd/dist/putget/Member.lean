@@ -8,12 +8,14 @@ extension's `addrOk`) and distinct (2026-11-24). Lean-first (no Rocq counterpart
 **The triple:** from the package's `isPkgInit`, the main thread's token and, once the addresses are valid and
 distinct (a wand: what the machine's start gives only then), the member's named Iris premises
 (`etcdstart.premises`, the in-process putget's), `ETCD_VERIFY` off (`EtcdVerifyOff`, the statement's
-`HEnv`), its WAL area and data directory fresh (`memberAreasFresh`; since 2026-11-24 no `dataDirFresh`,
-which `bootstrap`'s slot no longer takes), its share of the distributed start over the interim cross-machine
+`HEnv`), no HTTP proxy variable set (`etcd_dist.noProxyEnv`, the statement's `HProxy`), its WAL area and data
+directory fresh (`memberAreasFresh`; since 2026-11-24 no `dataDirFresh`, which `bootstrap`'s slot no longer takes), its share of the distributed start over the interim cross-machine
 vocabulary (`memberShare`, `notes/putget-dist-plan.md` §12, `notes/etcd-dist-plan.md` §18.3: the one-member
 cluster's names `c` as the start allocated them, the cluster's facts, the member's slice, its client address
-set to serve etcd's table for its id `id` at the cluster's view `c.view`), `Member` does not panic. It starts
-its member from its slice (`etcd_dist.wp_StartServer1_slice`), whose KV names are then `kvCongr` to the
+set to serve etcd's table for its id `id` at the cluster's view `c.view`, its peer address `peer` set to the
+cluster's raft protocol), `Member` does not panic. The member's peer round trippers may dial its own peer URL (a
+single member can forward a lease renewal to itself); `peer` is any address `AddrOk` accepts, so reaching it by HTTP
+takes `noProxyEnv` (`http.proxyOk`). It starts its member from its slice (`etcd_dist.wp_StartServer1_slice`), whose KV names are then `kvCongr` to the
 view's, what `Serve` on a member machine takes.
 
 **The pure premises:** the in-process putget's (`Spec/.../examples/etcd/putget/Main.lean`): `bootstrap`'s
@@ -66,8 +68,9 @@ abbrev Member.spec : Prop :=
       threadTok ∗
       (⌜Net.addrOk peer = true ∧ Net.addrOk client = true ∧ peer ≠ client⌝ -∗
         etcdstart.premises (GF := GF) name peer client (2 ^ 48 - 1) id ctxs boot ∗
-        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir name) ∗
-        memberShare (G := hG.goose_globalGS) client c ctxs boot id) }}
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ etcd_dist.noProxyEnv (hG := hG) ∗
+        memberAreasFresh (GF := GF) (memberDataDir name) ∗
+        memberShare (G := hG.goose_globalGS) peer client c ctxs boot id) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Member)) (Val #peer))
       (Val #client))
   {{ RET #(); True }}

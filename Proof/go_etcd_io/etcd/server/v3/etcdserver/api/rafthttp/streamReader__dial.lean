@@ -366,7 +366,7 @@ theorem rafthttp.streamReader.dial.wp_proof
   -- `http.NewRequest("GET", uu.String(), nil)`: no error
   wp_apply hURLString uu_ptr _ { u with Path' := streamPath ty lid } hu1 hu2 hu3 hu4 hu5 hu6 hu7 hu8 hu9 $$ [$uu] as uu
   ihave Hnb := hNilBody
-  wp_apply hNewRequest go!"GET" _ GoInterface.nil (.fixed []) u.Host' (streamPath ty lid) rfl hhost (by cases ty <;> rfl)
+  wp_apply hNewRequest go!"GET" _ GoInterface.nil (.fixed []) u.Host' (streamPath ty lid) (Or.inl rfl) hhost (by cases ty <;> rfl)
     (Or.inr rfl) $$ [Hnb] as %req ⟨Hreq, Hstr⟩
   · rw [http.bodyHas_fixed]; iexact Hnb
   (try wp_auto)

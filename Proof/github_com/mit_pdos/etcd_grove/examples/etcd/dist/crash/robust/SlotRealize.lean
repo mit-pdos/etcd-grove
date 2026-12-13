@@ -297,8 +297,9 @@ end defs
 
 section laws
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -454,7 +455,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
     iunfold memberBoot at Hmb
     icases Hmb with ⟨%Hρb, %Hnsn, Hsp, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-      Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+      Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, #Hktie, Hreg, %γd, %Hsloc, Hsdir⟩
     icases (lc_split (n := 2) (m := 2)).1 $$ Hlc4 with ⟨Hlc2, -⟩
     imod (dghostVar_alloc (GF := etcdDistGF) (none : Option SrvOpenKeyT)) with ⟨%γc, Hγc⟩
     imod (dghostVar_alloc (GF := etcdDistGF) false) with ⟨%γi, Hγi⟩
@@ -549,6 +550,8 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       isplitr
       · (try simp only [kvInvM_false])
         iexact Hkvinv
+      isplitr
+      · iexact Hktie
       isplitl [Hidx]
       · iexact Hidx
       isplitl [Hcokm]
@@ -593,7 +596,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     · iframe
     iunfold memberRestartBoot at Hrb
     icases Hrb with ⟨%Hρb, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hkvs,
-      Hcokm, Hrev, Hrd, Hlw, #Hkvinv⟩
+      Hcokm, Hrev, Hrd, Hlw, #Hkvinv, #Hktie⟩
     imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
       $$ Hidc Hidk with %Hpok
     ihave #Hsids : memberCrash.memberSlotIds C id γd' L $$ []
@@ -654,6 +657,8 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       isplitr
       · (try simp only [kvInvM_false])
         iexact Hkvinv
+      isplitr
+      · iexact Hktie
       isplitl [Hkvs]
       · iexact Hkvs
       isplitl [Hcokm]
@@ -712,6 +717,8 @@ theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEnt
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     MemberDiskI.newServer.law (I_slotD c d boot i KeepB KeepBc) c d boot i := by
+  -- (batch 3, L8) (4) at the default row is its plain-row form
+  refine MemberDiskI.newServer.law_of_none _ c d boot i rfl ?_
   intro L γm ds cv lg hL h3 HEnvOff
   iintro #Hpk #Hzlg #Hcfg #Hdf #Hcfe Hcode
   simp only [I_slotD, I_slot]
@@ -772,8 +779,9 @@ section bridge
 open Iris.ProgramLogic Robustness Net etcdstart
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 set_option maxHeartbeats 1600000 in
 /-- **The bridge: theorem A from `etcdBootCOff_R` at `I_slot`** (theorem A's statement, `etcdBootCOff_holds`'s, word

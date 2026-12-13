@@ -102,20 +102,20 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
   iframe Hfg Hlcp Hzlg Hro
 
 /-- **`kvMember`'s introduction** from today's premises (the KV names' start values, the stand-in's mode and witness)
-and rows (`Hkvinv`, `Hkvs`, `Hcok`, `Hrev`, `Hrd`). -/
+and rows (`Hkvinv`, `Hktie`, `Hkvs`, `Hcok`, `Hrev`, `Hrd`). -/
 theorem kvMember_intro (ρ : ReqNames) (E₀ : apply.AEnv GF)
     (hc0 : ρ.rd.kv.c0 = W64 0) (hch : ρ.rd.kv.ch0 = apply.alarmChain true false false)
     (hlog : ρ.rd.kv.log0 = [[], []]) (hNx : E₀.Nx = srvApi.kvNx ρ.rd) :
-    kvInv ρ.rd.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
+    kvInv ρ.rd.raft ρ.rd.kv ∗ srvKvTie ρ.rd.raft.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
         ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
         srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ⊢
       kvMember (GF := GF) ρ E₀ := by
   unfold kvMember kvFresh
-  iintro ⟨#Hinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
+  iintro ⟨#Hinv, #Htie, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
   isplitr
   · ipureintro
     exact ⟨hc0, hch, hlog, hNx⟩
-  iframe Hinv
+  iframe Hinv Htie
   iframe
 
 end MemberDir

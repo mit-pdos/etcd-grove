@@ -12,6 +12,7 @@ as `wsnapDecodeC`'s model since 2026-12-03, `PbSnapshot.lean`.) Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotDec
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 public import Net.GeneratedProof.models_lab.pbcodec
 
 @[expose] public section
@@ -41,6 +42,21 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelUnmarshal.spe
   {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
       match wsnapDecodeC bs with
       | none => ∃ e : Loc,
+          ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
+          e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)
+      | some c => ⌜err = GoInterface.nil⌝ ∗ snapOwnC (GF := GF) l c }}
+
+/-- **The same, the snapshot given back on failure** (`snapStructAny`, `pbSnapO`'s `anyC`; 2026-12-12, pbfrac):
+what `PbOwnedOk` asks of a decode into an owned message. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelUnmarshal.specOwned : Prop :=
+  ∀ (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot) (b : GoSlice) (dq : DFrac)
+    (bs : List w8),
+  {{ l ↦ v ∗ b ↦*{dq} bs }}
+    (App (Val (l @!! go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty @!! go!"PbModelUnmarshal")) (Val #b))
+  {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
+      match wsnapDecodeC bs with
+      | none => snapStructAny (GF := GF) l ∗ ∃ e : Loc,
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)
       | some c => ⌜err = GoInterface.nil⌝ ∗ snapOwnC (GF := GF) l c }}

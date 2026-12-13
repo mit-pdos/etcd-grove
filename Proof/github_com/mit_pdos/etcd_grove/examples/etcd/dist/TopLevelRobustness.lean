@@ -40,8 +40,10 @@ open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness go_etcd_io.raft.v3
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+section clockGen
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
 
 /-- **`EtcdBootNC` at the well-formed deployments of a class `P`**: the same start update and boot WPs,
 with `P d` one more hypothesis. -/
@@ -238,6 +240,12 @@ theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i)
       (fun {k x} _ => by iintro H; iexists c; iexact H)) $$ Hms
 
+end clockGen
+
+section today
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+
 /-- **`etcd_safe_nocrash` from the auth-off boot and the two auth classes' boots** (`etcdBootNC_of_split`, the
 skeleton's bridge and malformed case). -/
 theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
@@ -254,6 +262,8 @@ theorem etcd_safe_nocrash :
   etcd_safe_nocrash_of_split etcdBootNCOff_holds etcdAuthBootNC_holds etcdAuthLeaseBootNC_holds
 
 #print axioms etcd_safe_nocrash
+
+end today
 
 end etcd_dist
 end EtcdGrove

@@ -10,7 +10,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseRecord
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasepb
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 

@@ -8,6 +8,7 @@ module
 
 public import Rabia.Proof.rabia.internal.message.Command__Marshal
 public import Rabia.Proof.rabia.internal.message.ObjWire
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -499,9 +500,9 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       rw [hWc, hiv1, prepend_writeAt _ _ _ _ (by omega) (by omega)]
       have hiv2 : sint.nat (iv - W64 (cmd.length : Nat) - W64 ((varint cmd.length).length : Nat) - W64 1) =
           sint.nat iv - cmd.length - (varint cmd.length).length - 1 := by word
-      rw [if_pos ⟨by word, by word⟩]
+      rw [if_pos ⟨by (clear_props_except [hb, hcl, hS, Hk3, hEl, hEle, hvl, Hslen, hcmdle, Hb, hsubl, hWc]; word), by word⟩]
       wp_apply wp_store_slice_index $$ [Hsl] as Hsl
-      · iframe; ipureintro; simp only [List.length_append, List.length_take]; word
+      · iframe; ipureintro; simp only [List.length_append, List.length_take]; (clear_props_except [hb, Hlen, hcl, hS, Hk3, Hk4, hEl, hEle, hvl, Hslen, Hwf, hcmdle, Hb, hsubl, hWc]; word)
       rw [show (sint.Z (iv - W64 (cmd.length : Nat) - W64 ((varint cmd.length).length : Nat) - W64 1)).toNat
           = sint.nat iv - cmd.length - (varint cmd.length).length - 1 by word]
       rw [show sint.nat iv - cmd.length - (varint cmd.length).length - 1 =
@@ -675,13 +676,13 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       ihave %Hd2l' := ownSlice_len _ _ _ $$ Hd2
       have hd2' : sint.nat d2.len = Z.length := by
         have := Hd2l'.1; rw [List.length_append, List.length_drop] at this; omega
-      have hiv1 : sint.nat (iv - W64 (P.length : Nat)) = sint.nat iv - P.length := by word
+      have hiv1 : sint.nat (iv - W64 (P.length : Nat)) = sint.nat iv - P.length := by (clear_props_except [Hlen, Hcl, Hiv, Hif, hnsl, hlenZ, hZl, Hk1, hEP, hEn, hvl, hPZ, Hwf, Hwf2]; word)
       have Hb : 0 ≤ sint.Z (iv - W64 (P.length : Nat)) ∧
           sint.Z (iv - W64 (P.length : Nat)) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.len :=
-        ⟨by word, by word, Int.le_refl _⟩
+        ⟨by (clear_props_except [Hcl, Hiv, Hif, hnsl, hlenZ, hZl, hEP, hEn, hvl, hPZ, hiv1]; word), by word, Int.le_refl _⟩
       rw [if_pos ⟨Hb.1, Hb.2.1, by word⟩]
       icases (ownSlice_slice _ _ sl (DFrac.own 1) _ Hb).1 $$ Hsl with ⟨Hs1, Hs2, Hs3⟩
-      have hLn : sint.nat sl.len = bs.length := by word
+      have hLn : sint.nat sl.len = bs.length := by (clear_props_except [Hlen, Hif, hnsl, hlenZ, hPL, hEP]; word)
       have hsub := subslice_prefix bs E (sint.nat iv) (sint.nat iv - P.length) (sint.nat sl.len)
         (by omega) (by omega) (by omega)
       have hsubl : ((bs.take (sint.nat iv)).drop (sint.nat iv - P.length)).length = P.length := by
@@ -726,7 +727,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       wp_apply wp_store_slice_index $$ [Hsl] as Hsl
       · iframe; ipureintro; simp only [List.length_append, List.length_take]; word
       rw [show (sint.Z (iv - W64 (P.length : Nat) - W64 ((varint P.length).length : Nat) - W64 1)).toNat
-          = sint.nat iv - P.length - (varint P.length).length - 1 by word,
+          = sint.nat iv - P.length - (varint P.length).length - 1 by (clear_props_except [Hif, hnsl, hlenZ, hZl, hEP, hvl, hPZ, Hb, hsubl, hiv2]; word),
         prepend_set _ _ _ _ (by omega) (by omega)]
       have hEPd : encPacked 0x32 o.cliSeqs = 0x32 :: (varint P.length ++ P) := by
         simp only [packedPay] at hP
@@ -895,13 +896,13 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       ihave %Hd2l' := ownSlice_len _ _ _ $$ Hd2
       have hd2' : sint.nat d2.len = Z.length := by
         have := Hd2l'.1; rw [List.length_append, List.length_drop] at this; omega
-      have hiv1 : sint.nat (iv - W64 (P.length : Nat)) = sint.nat iv - P.length := by word
+      have hiv1 : sint.nat (iv - W64 (P.length : Nat)) = sint.nat iv - P.length := by (clear_props_except [Hlen, Hcl, ip, HcliSeqsl, Hiv, Hif, hnsl, hlenZ, hZl, Hk1, hEP, hEn, hvl, hPZ, Hwf, Hwf2]; word)
       have Hb : 0 ≤ sint.Z (iv - W64 (P.length : Nat)) ∧
           sint.Z (iv - W64 (P.length : Nat)) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.len :=
-        ⟨by word, by word, Int.le_refl _⟩
+        ⟨by (clear_props_except [Hcl, ip, HcliSeqsl, Hiv, Hif, hnsl, hlenZ, hZl, hEP, hEn, hvl, hPZ, hiv1]; word), by word, Int.le_refl _⟩
       rw [if_pos ⟨Hb.1, Hb.2.1, by word⟩]
       icases (ownSlice_slice _ _ sl (DFrac.own 1) _ Hb).1 $$ Hsl with ⟨Hs1, Hs2, Hs3⟩
-      have hLn : sint.nat sl.len = bs.length := by word
+      have hLn : sint.nat sl.len = bs.length := by (clear_props_except [Hlen, Hif, hnsl, hlenZ, hZl, hEP, hPZ]; word)
       have hsub := subslice_prefix bs E2 (sint.nat iv) (sint.nat iv - P.length) (sint.nat sl.len)
         (by omega) (by omega) (by omega)
       have hsubl : ((bs.take (sint.nat iv)).drop (sint.nat iv - P.length)).length = P.length := by
@@ -946,7 +947,7 @@ theorem ConsensusObj.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : ConsensusObj
       wp_apply wp_store_slice_index $$ [Hsl] as Hsl
       · iframe; ipureintro; simp only [List.length_append, List.length_take]; word
       rw [show (sint.Z (iv - W64 (P.length : Nat) - W64 ((varint P.length).length : Nat) - W64 1)).toNat
-          = sint.nat iv - P.length - (varint P.length).length - 1 by word,
+          = sint.nat iv - P.length - (varint P.length).length - 1 by (clear_props_except [Hif, hnsl, hlenZ, hZl, hEP, hvl, hPZ, Hb, hsubl, hiv2]; word),
         prepend_set _ _ _ _ (by omega) (by omega)]
       have hEPd : encPacked 0x2a o.cliIds = 0x2a :: (varint P.length ++ P) := by
         simp only [packedPay] at hP

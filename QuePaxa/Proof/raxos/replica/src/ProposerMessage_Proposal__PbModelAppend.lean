@@ -18,6 +18,7 @@ public import Net.Proof.models_lab.pbcodec.WireDefs
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage_ClientBatch__PbModelSize
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage_ClientBatch__PbModelAppend
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -312,7 +313,7 @@ theorem QpxProposerMessage_Proposal.PbModelAppend.wp_proof
       rw [qpPmProp_uint_nat_of_sint _ _ hkw]
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hwf, Hsl1, hc, h0, hkb, Hkw, hkw, hlen, Hb2l, Hb3l, Hif]; word))
         | skip
       try wp_auto
       wp_for_post
@@ -560,7 +561,7 @@ theorem QpxProposerMessage_Proposal.PbModelAppend.wp_proofFail
         rw [qpPmProp_uint_nat_of_sint _ _ hkw]
         wp_if_destruct
         all_goals first
-          | (exfalso; word)
+          | (exfalso; (clear_props_except [Hwf, Hsl1, hc, h0, hkb, Hkw, hkw, hlen, Hb2l, Hb3l, Hif]; word))
           | skip
         try wp_auto
         wp_for_post

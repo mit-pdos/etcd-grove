@@ -301,8 +301,8 @@ theorem putget_safe.premisesSat :
     ⟨((), (), (default : Net.NetGlobal), ((), default, ())), ∅⟩,
     ⟨memberRoots_init, memberRoots_walAreas⟩, fsInit_fsOneRoot _ tmp_rootForm,
     by unfold peerA; decide +kernel, by unfold clientA; decide +kernel,
-    -- (env80) `HEnv` and `Hbinlog`: both machines are `freshState`s, whose environment is empty
-    rfl, fun σ hσ => by
+    -- (env80) `HEnv`, `HProxy` and `Hbinlog`: both machines are `freshState`s, whose environment is empty
+    rfl, fun _ _ => rfl, fun σ hσ => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hσ
       rcases hσ with rfl | rfl <;> rfl,
     ?_, by exts_init, ?_⟩

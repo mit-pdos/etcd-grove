@@ -7,7 +7,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.jitterUp
 public import Spec.math.rand.Float64
-import Proof.FloatToInt
+import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
 

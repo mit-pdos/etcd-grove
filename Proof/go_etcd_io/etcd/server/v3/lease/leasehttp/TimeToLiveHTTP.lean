@@ -21,6 +21,7 @@ public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequest
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponse
 public import Proof.errors.NewVarCell
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.ErrStr
 
 @[expose] public section
 
@@ -146,7 +147,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
     (hRR : leasehttp.readResponse.spec (GF := GF) (hG := hG))
     (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG)) :
     leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) := by
-  intro ctx cd id keys url host rt P hurl hhost hlp httl
+  intro ctx cd id keys url host rt P rp hurl hhost hlp httl
   wp_start as ⟨#Hde, #Hnc, #Hcc, #Hrt, #Hpa⟩
   wp_auto
   wp_apply wp_alloc as %lq Hlq
@@ -169,7 +170,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   wp_apply (hNewRequest go!"POST" url
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Reader.ty) #lr)
       (.fixed (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) host
-      leaseInternalPath hurl hhost (by unfold leaseInternalPath; decide) (Or.inl rfl))
+      leaseInternalPath (Or.inl hurl) hhost (by unfold leaseInternalPath; decide) (Or.inl rfl))
     $$ [Hlr] as %req ⟨Hreq, Hstr⟩
   · rw [http.bodyHas_fixed]
     unfold http.readerHas
@@ -252,7 +253,8 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
     ⟨⟨some ⟨id, keys, []⟩, []⟩, rfl, ⟨ufWire_nil _, fun h hh => by cases hh; exact ufWire_nil _⟩, rfl⟩
   have hnames : http.namesOnlyReq (leasehttp.ttlHReq host
       (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) := by
-    refine ⟨Or.inl rfl, ?_, fun _ => hbody⟩
+    have hne : ¬ (leaseInternalPath = go!"/leases") := by decide
+    refine ⟨Or.inl rfl, ?_, fun _ => hbody, fun h => hne h.2⟩
     show ∀ kv ∈ http.hdrSet [] go!"Content-Type" go!"application/protobuf", kv.1 ∈ http.namesOnlyHdrKeys
     decide
   have hstr := (hlp _ hpath).1

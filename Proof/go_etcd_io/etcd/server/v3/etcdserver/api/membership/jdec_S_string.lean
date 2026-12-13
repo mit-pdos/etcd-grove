@@ -4,7 +4,7 @@ generated code, membership's `json_model_gen.go`), over `models.lab/jsoncodec`'s
 -/
 module
 
-public import Proof.SliceMakeNN
+public import Perennial.Golang.Theory.Slice
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.jdec_S_string
 public import Net.Spec.models_lab.jsoncodec.At
 public import Net.Spec.models_lab.jsoncodec.Empty

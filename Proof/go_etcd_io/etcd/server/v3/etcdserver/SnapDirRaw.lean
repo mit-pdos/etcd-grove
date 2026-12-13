@@ -1199,6 +1199,57 @@ theorem dirCrash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D 
   · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at hne
     exact hshort b hb hne
 
+/-- (window, #92 7608694065) **The leftover probe file across a crash** (`bodyCrash`'s first step, alone): taken from
+`crashRest` whole when the crashed tree names it, as the raw directory's `snapTouchOwn`. -/
+theorem snapTouch_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (J : Ino) (hDt : ∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x)) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      ∃ Dt : List Ino, ⌜∀ x ∈ Dt, V'.now.entry J go!".touch" = some (.file x)⌝ ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (Dt ++ D) tt V' ∗
+        snapTouchOwn (hG := ⟨G, L'⟩) (namesOf V' J (.except snap.snapDirNames)) := by
+  classical
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  have hcurT : (namesOf V' J (.except snap.snapDirNames)).cur !! go!".touch" = V'.now.entry J go!".touch" := by
+    unfold namesOf
+    simp only
+    rw [restrictN_lookup _ _ _ (show (NameSet.except snap.snapDirNames).Mem go!".touch" from
+      fun hm => bootSnap.touch_not_snapName _ hm rfl), entsOf_lookup]
+  iintro Hcr
+  ihave Htk : iprop(∃ Dt : List Ino, ⌜∀ x ∈ Dt, V'.now.entry J go!".touch" = some (.file x)⌝ ∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (Dt ++ D) tt V' ∗
+      snapTouchOwn (hG := ⟨G, L'⟩) (namesOf V' J (.except snap.snapDirNames))) $$ [Hcr]
+  · unfold snapTouchOwn
+    rw [onFs_some hfs']
+    by_cases hT : ∃ x, V'.now.entry J go!".touch" = some (.file x)
+    · obtain ⟨x, hx⟩ := hT
+      icases crashRest_take_named (gooseOsGS (L := L)) (gooseOsGS (L := L')) Q D tt V' [x]
+        (by intro i hi; simp only [List.mem_singleton] at hi; subst hi; exact fun hm => hDt _ hm hx)
+        (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩)
+        (by intro i hi; simp only [List.mem_singleton] at hi; subst hi; exact ⟨J, _, hx⟩)
+        $$ Hcr with ⟨Hx, Hcr⟩
+      icases BigSepL.bigSepL_singleton.1 $$ Hx with ⟨%f, Hf⟩
+      iexists [x]
+      iframe Hcr
+      isplitr
+      · ipureintro; intro y hy; simp only [List.mem_singleton] at hy; subst hy; exact hx
+      iright
+      iexists x
+      isplitr
+      · ipureintro; rw [hcurT]; exact hx
+      iapply osFileStart_trFile' L' x f
+      iapply (fileStart_eq (L := L') x f).1 $$ Hf
+    · iexists []
+      rw [List.nil_append]
+      iframe Hcr
+      isplitr
+      · ipureintro; intro y hy; cases hy
+      ileft
+      ipureintro
+      intro i hi
+      rw [hcurT] at hi
+      exact hT ⟨i, hi⟩
+  iexact Htk
+
 /-- **The directory's contents across the crash** (the body half of `snapDir_crash_law_holds`, generic in the old
 files' invariants): the leftover probe file taken from `crashRest`, every index stepped (`loopG`), the new contents
 raw at `R`, at `img'` and `Rm'`. -/
@@ -1925,6 +1976,79 @@ theorem snapDirRaw_alloc (L' : GooseLocalGS GF) (R : Roots) (sd : GoString) (γd
   iunfold snapDirPre
   iexists γk', γl', γh', J, h
   iframe Hinv' Hh2 Hl' Htouch
+
+/-- (window, #92 7608694065) **A slot whose name the crashed tree leaves absent is a free name** (`stepG_free`'s
+last step: the new generation's settled claim on index `i`'s name, at no entry). -/
+theorem slotR_free (L' : GooseLocalGS GF) (V' : Hist) (hV : V'.2 = []) (R : Roots) (sd : GoString) (J : Ino) (i : w64)
+    (hv : V'.now.entry J (snap.snapDBName i) = none) :
+    ⊢ slotR (hG := ⟨G, L'⟩) R sd J V' i ==∗ freeG (hG := ⟨G, L'⟩) iprop(emp) (rootsIs R) (snap.snapDBPath sd i) := by
+  iintro Hs
+  unfold slotR
+  icases Hs with ⟨%dq', %qc', Hp', Hc', Hn', %hfits'⟩
+  imod osCommitLb_zero (L := L') with #H0
+  have hcur := namesOf_cur V' J (snap.snapDBName i)
+  imodintro
+  unfold freeG nameCrash rootsIs
+  iexists R, sd, snap.snapDBName i, dq', J, qc', namesOf V' J (.only [snap.snapDBName i])
+  isplitr
+  · ipureintro
+    exact ⟨bootSnap.snapDBPath_child sd i, snap.snapDBName_nameOk i, by rw [hcur, hv], hfits'⟩
+  isplitr; · iempintro
+  isplitr; · ipureintro; rfl
+  iframe Hp' Hc' Hn'
+  iexists 0
+  iframe H0
+  ipureintro
+  exact crashLeaves_mono (crashLeaves_fresh V' hV J (snap.snapDBName i)) (fun v h => h.trans hv)
+
+/-- (window, #92 7608694065) **A not-born snapshot directory raw, from the new generation's claims alone** (the
+window's crash: `member/snap` made, its invariant never allocated, so no old contents to step): the crashed tree names
+in the directory nothing but `.touch` (nothing or a file, `snapTouchOwn`) and `db` (`hnd`), so the new directory claim
+is `dirR`'s at the commit bound `0` and every index's slot a free name. -/
+theorem snapDirRawNA_fresh (L' : GooseLocalGS GF) (V' : Hist) (hV : V'.2 = []) (R : Roots) (sd : GoString) (J : Ino)
+    (hnd : ∀ b, b ≠ go!".touch" → b ≠ go!"db" → V'.now.entry J b = none) :
+    ⊢ dirOwnRawR (hG := ⟨G, L'⟩) R sd J V' -∗ ([∗list] i ∈ snap.allW64, slotR (hG := ⟨G, L'⟩) R sd J V' i) -∗
+      snapTouchOwn (hG := ⟨G, L'⟩) (namesOf V' J (.except snap.snapDirNames)) ==∗
+      snapDirRawNA (hG := ⟨G, L'⟩) R sd := by
+  iintro Hown Hsl Ht
+  have hndb : ∀ i, V'.now.entry J (snap.snapDBName i) = none := fun i =>
+    hnd _ (bootSnap.touch_not_snapName _ (by simp [snap.snapDirNames, bootSnap.mem_allW64]))
+      (fun h => by
+        have := congrArg List.length h
+        rw [bootSnap.snapDBName_length] at this
+        simp at this)
+  ihave Hfr : iprop(|==> [∗list] i ∈ snap.allW64, freeG (hG := ⟨G, L'⟩) iprop(emp) (rootsIs R) (snap.snapDBPath sd i))
+    $$ [Hsl]
+  · iapply BigSepL.bigSepL_bupd
+    iapply BigSepL.bigSepL_impl $$ Hsl
+    iintro !> %k %i %_ Hs
+    iapply slotR_free L' V' hV R sd J i (hndb i) $$ Hs
+  imod Hfr with Hfr
+  ihave HF := bootSnap.sepL_toMap (fun i => freeG (hG := ⟨G, L'⟩) iprop(emp) (rootsIs R) (snap.snapDBPath sd i))
+    snap.allW64 bootSnap.allW64_nodup $$ Hfr
+  icases HF with ⟨%F, %hF, HF⟩
+  imod osCommitLb_zero (L := L') with #H0
+  iunfold dirOwnRawR at Hown
+  icases Hown with ⟨%q1, %qc1, Hp1, Hc1, Hn1⟩
+  imodintro
+  iunfold snapDirRawNA
+  iexists J, namesOf V' J (.except snap.snapDirNames), F
+  isplitl [Hp1 Hc1 Hn1]
+  · iunfold dirR
+    iexists q1, qc1, 0
+    iframe Hp1 Hc1 Hn1 H0
+    ipureintro
+    refine ⟨fun b hb ht K _ J' h => ?_, fun b hb K _ hne => ?_⟩
+    · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at h
+      have hdb : b ≠ go!"db" := fun e => by subst e; simp [NameSet.Mem, snap.snapDirNames] at hb
+      rw [hnd b ht hdb] at h; cases h
+    · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at hne
+      by_cases ht : b = go!".touch"
+      · subst ht; decide
+      · have hdb : b ≠ go!"db" := fun e => by subst e; simp [NameSet.Mem, snap.snapDirNames] at hb
+        exact absurd (hnd b ht hdb) hne
+  iframe Ht HF
+  ipureintro; intro i; exact (hF i).2 (bootSnap.mem_allW64 i)
 
 end core
 

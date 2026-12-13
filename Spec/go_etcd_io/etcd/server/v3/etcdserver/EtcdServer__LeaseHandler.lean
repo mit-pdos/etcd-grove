@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Defs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RenewForward
 
 @[expose] public section
 
@@ -42,7 +43,9 @@ lease-primary functions' `2^30 - 1`, at the next power of two below it, as a lea
 network whose protocol at `a` admits its answers (`leaseProtoOk`), handles what the mux routes to
 `/leases` and to `/leases/internal`, borrowing per request a level-0 token and a reader slot of the read
 loop's lock (`srvReadReader`), under a later (2026-12-07, ledger: was the level-0 token alone; the peer mux
-lends the reader slot from the gRPC run pool, whose items are not timeless, as the downgrade route's). -/
+lends the reader slot from the gRPC run pool, whose items are not timeless, as the downgrade route's). (#90 R2
+texts 3+4, 2026-12-12) The protocol's renewal promise `rp` is one the server's (`renewPromiseK`, the nil arm of
+`leaseRenewAsPrimary` at the request's send time) implies. -/
 abbrev EtcdServer.LeaseHandler.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName),
@@ -51,8 +54,9 @@ abbrev EtcdServer.LeaseHandler.spec : Prop :=
       isServerReqM ρ.kv.au s E ρ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseHandler")) (Val #()))
   {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
-      □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString),
-        ⌜leasehttp.leaseProtoOk (H.proto a)⌝ -∗
+      □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString) (rp : w64 → Rat → w64 → IProp GF),
+        ⌜leasehttp.leaseProtoOk (H.proto a) rp⌝ -∗
+        □ (∀ (id : w64) (τ0 : Rat) (ttl : w64), renewPromiseK γr.kv id τ0 ttl -∗ rp id τ0 ttl) -∗
         http.handlerFor H a iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) pats go!"/leases" h ∗
         http.handlerFor H a iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) pats go!"/leases/internal" h }}
 

@@ -9,6 +9,12 @@ returns once both have (a `sync.WaitGroup`).
 restart1's member's, the calling thread's token and each cluster's named premises at one bound `N`,
 `Restart` does not panic and returns; the pure premises are the union of the two triples', once each
 where they coincide.
+
+**The member's peer address**: the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 
@@ -49,7 +55,7 @@ abbrev Restart.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.all ∗
       ([∗list] m ∈ etcd_restartN.members k₅,
         etcdstart.memberStartRes (GF := GF) m.Name' ⟨some m.Peer', none⟩) ∗
-      etcdstart.memberStartRes (GF := GF) etcd_restart1.name {} ∗
+      etcdstart.memberStartRes (GF := GF) etcd_restart1.name ⟨some etcd_restart1.peerAddr, none⟩ ∗
       threadTok ∗
       etcd_restartN.premises k₅ N ids₅ ps₅ ctxs₅ boot₅ ∗
       etcd_restart1.premises N rId ctxsR bootR }}

@@ -9,6 +9,7 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
@@ -63,6 +64,26 @@ abbrev wal.Exist.spec (C : WalCodec) (Mr : WalMarshal) : Prop :=
           <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
   {{ (b : Bool), RET #b; osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
+      WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗ ⌜b = false → wal.ExistFalseOk o⌝ ∗
+        ⌜o = none → FsNoErrAt dir → b = false⌝ }}
+
+/-- **`Exist(dir)` keeping its `false` arm's area resource** (2026-12-11, d4 decision "Create: error-free (a)", E1;
+`notes/specs-only/ledger.md`): `wal.Exist.spec` with the program's part of the area given back as
+`walAreaResFree jr nm` on `false` (`nm` in the program's area claim, nothing there, not registered: what
+`wal.Create.specNE` starts from), `walAreaRes jr` on `true`. The core proves it; `wal.Exist.spec` weakens it
+(`walAreaResFree_res`). -/
+abbrev wal.Exist.specFree (C : WalCodec) (Mr : WalMarshal) : Prop :=
+  ∀ (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (Q : Option WalDur → IProp GF) (ic : Nat),
+  InArea r dir nm → NameOk nm →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
+      WalFs.walAreaOk C Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
+      WalFs.walUnlockedTok ∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
+          <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) }}
+    (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
+  {{ (b : Bool), RET #b; osPathS R r (DFrac.own qp) jr ∗
+      ((⌜b = true⌝ ∗ walAreaRes jr) ∨ (⌜b = false⌝ ∗ WalFs.walAreaResFree jr nm)) ∗ osCallPerm (callKey R r) 1 ∗
       WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗ ⌜b = false → wal.ExistFalseOk o⌝ ∗
         ⌜o = none → FsNoErrAt dir → b = false⌝ }}
 

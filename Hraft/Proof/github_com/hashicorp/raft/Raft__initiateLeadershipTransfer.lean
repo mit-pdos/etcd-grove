@@ -107,7 +107,7 @@ theorem github_com.hashicorp.raft.Raft.initiateLeadershipTransfer.wp_proof
         · iapply is_bag_is_chan $$ Hsd
         unfold nonblockingRecvAu
         isplit
-        · iapply futProof.bag_nb_recv_au $$ Hlc2 Hsd
+        · iapply _root_.Perennial.bag_nb_recv_au $$ Hlc2 Hsd
           inext
           iintro %v Hf
           iexfalso; iexact Hf
@@ -224,7 +224,7 @@ theorem github_com.hashicorp.raft.Raft.initiateLeadershipTransfer.wp_proof
           · iapply is_bag_is_chan $$ Hsd
           unfold nonblockingRecvAu
           isplit
-          · iapply futProof.bag_nb_recv_au $$ Hlc2 Hsd
+          · iapply _root_.Perennial.bag_nb_recv_au $$ Hlc2 Hsd
             inext
             iintro %v Hf
             iexfalso; iexact Hf

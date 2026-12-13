@@ -23,6 +23,12 @@ Go code: the lessor's expiry loop could revoke it; read also over the theorem's 
 returns, which Go never takes: there it says the expiry loop never sends; `NewServer`'s gated
 row takes it, `notes/lease-grant-plan.md`); Go's method sets of the gRPC service values and
 `errors.As`'s target (both discharged by the adequacy theorem).
+
+**The member's peer address**: the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 
@@ -63,7 +69,7 @@ abbrev Main.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leasegrant ∗
       -- (2026-11-05, hub step 7) the member's start bundle: its WAL directory fresh and the right
       -- to listen on its client address (`netAddrFree`, which program start gives once: D19d)
-      etcdstart.memberStartRes (GF := GF) go!"leasegrant" ⟨none, some go!"127.0.0.1:23956"⟩ ∗
+      etcdstart.memberStartRes (GF := GF) go!"leasegrant" ⟨some go!"127.0.0.1:23966", some go!"127.0.0.1:23956"⟩ ∗
       threadTok ∗ premises N id ctxs boot }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.leasegrant.Main)) (Val #()))
   {{ RET #(); True }}

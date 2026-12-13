@@ -157,18 +157,6 @@ end ListModel
 
 /-! ## Strings with a common prefix, sorted lists -/
 
-theorem goStringLt_append_left_iff (p a b : GoString) :
-    go.GoStringLt (p ++ a) (p ++ b) ↔ go.GoStringLt a b := by
-  induction p with
-  | nil => rfl
-  | cons x p ih =>
-    rw [List.cons_append, List.cons_append, go.goStringLt_cons_iff]
-    constructor
-    · rintro (h | ⟨-, h⟩)
-      · exact absurd h (Int.lt_irrefl _)
-      · exact ih.1 h
-    · intro h; exact Or.inr ⟨rfl, ih.2 h⟩
-
 /-- **Two lists strictly sorted by key with the same members are equal.** -/
 theorem eq_of_sorted_mem {V : Type} :
     ∀ (l l' : List (GoString × V)), (l.map Prod.fst).Pairwise go.GoStringLt →
@@ -361,7 +349,7 @@ theorem lookupL_some (its : List item) (n : GoString) (it : item) (b : Bool)
   · simp at h
 
 theorem storeKeyL_lt (a b : GoString) : go.GoStringLt (storeKeyL a) (storeKeyL b) ↔ go.GoStringLt a b :=
-  goStringLt_append_left_iff _ _ _
+  go.goStringLt_append_left_iff _ _ _
 
 theorem mem_scopeL (x : Input) (its : List item) (e : GoString × Obj) :
     e ∈ scopeL x its ↔ ∃ it ∈ its, keyInScopeL x.ListKey' x.Recursive' (storeKeyL it.key') = true ∧
@@ -415,7 +403,7 @@ theorem storeScope_sorted (k : GoString) (r : Bool) (s : KVStore) :
   unfold etcdKvLess at hab
   rw [← hta, ← htb] at hab ⊢
   rw [drop_registry, drop_registry]
-  exact (goStringLt_append_left_iff _ _ _).1 hab
+  exact (go.goStringLt_append_left_iff _ _ _).1 hab
 
 /-- **The driver's items in scope are the store's** (under `KRelS`). -/
 theorem scopeL_eq (x : Input) (k : GoString) (g : GSt) (s : KVStore) (rv : Nat)

@@ -124,14 +124,10 @@ theorem golang_org.x.sys.unix.Mmap.wp_crashG [golang_org.x.sys.unix.Assumptions]
     rw [show decide ((0 : w64) = W64 0) = true from decide_eq_true rfl]
     simp only [Bool.not_true]
     try wp_auto
-    wp_func_call
-    wp_call
-    have hnn : base ≠ null := by intro h; subst h; simp [null] at hpos
     have hlz : sint.Z len = (len.toNat : Int) := by
       simp only [sint.Z]; have := BitVec.toInt_eq_toNat_cond len; split at this <;> omega
-    rw [ite_eq_right (by omega), ite_eq_right hnn,
-      ite_eq_right (by simp only [maxAddr] at hmax; push_cast; omega)]
-    try wp_auto
+    wp_apply wp_unsafe_slice (sz := 1) base _ len (go.convert_int_to_int64 _) (isPanic_intoVal _)
+      (by omega) hpos (by simp only [maxAddr] at hmax ⊢; omega) (by decide)
     rw [← show errnoErr 0 = interface.nil by unfold errnoErr; rfl]
     iapply HΦ
     iframe

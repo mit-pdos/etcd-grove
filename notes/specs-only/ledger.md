@@ -8,6 +8,39 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-11: `config.ServerConfig.advertiseMatchesCluster.spec` -- false: the in-place sort writes the read-only configuration (pending-callees, etcd-grove-d4 M1; branch `d4-m1-callees/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesCluster.lean` (a hypothesis, names-only),
+  and its caller `config.ServerConfig.VerifyBootstrap.spec`; the configuration's read-only URLs `bootCfgRO`
+  (`Proof/.../etcdserver/InvBoot.lean`). No `SpecPlan/` counterpart.
+- **Defect.** False in the model. The pre gives the map's slices only read-only (`[∗map] k ↦ sl ∈ m, sl ↦*□ urls k`), but
+  the first statement, `urls.Sort()`, sorts the configuration's own entry in place.
+- **Evidence.** `server/config/config.go:262-263` at the fork pin `8b012706e`: `urls := c.InitialPeerURLsMap[c.Name];
+  urls.Sort()`. `client/pkg/types/urls.go:72-77`: `Sort` is `sort.Sort(us)`, and `Swap` stores into the elements.
+  Counterexample: an entry `[http://b:2380, http://a:2380]`. Insertion sort swaps the two elements, and a forked
+  thread reading `sl[0]` under its copy of the persistent `↦*□` races with that store, so GooseLang gets stuck. Not an
+  etcd bug: etcd builds each entry with `types.NewURLs`, which sorts it (`urls.go:56`), and the sort runs on one
+  thread at startup.
+- **Proposed change (as made).** Option (B): a pure premise. The new `config.urlsSorted us`
+  (`Proof/.../config/UrlsSorted.lean`) says `us` is in `URL.String()` order (Pairwise `GoStringLe` of the plain
+  rendering `http://host`), and `sort.Sort` stores nothing on such a list (insertion sort swaps only on
+  `Less(data[j], data[j-1])`; pdqsort's first round on sorted data returns from `partialInsertionSort`). Changes:
+  `advertiseMatchesCluster.spec` takes the own entry plain and sorted; `VerifyBootstrap.spec` takes every entry sorted;
+  `bootCfgRO` gains `⌜∀ k, (U.initMap.lookup k).isSome → config.urlsSorted (U.initURLs k)⌝`, which each deployment's
+  producer discharges (one URL per member, `config.urlsSorted_of_length_le_one`). `BootGo1`, `BootGoN` and
+  `initMapOk` are unchanged, and no top-level statement changes. Option (A), owning the slice, was rejected because it
+  cascades through every boot spec. The proof of `advertiseMatchesCluster` stays a hypothesis: it needs the method
+  translated and `netutil.URLStringsEqual`'s DNS resolution, a new trust-boundary spec, which is coordinator-E's call.
+- **Decision.** Accepted (hSC lead, etcd-grove-d4, 2026-12-11, option (B)).
+- **Propagation (adv-producers sub-helper, 2026-12-11, branch `d4-m1-callees-adv/2026-12-11`).** The dist producers
+  (`MainLogger`, `SlotNewServerC/F`, `RestartGlue`, `MemberCrashBoot`) discharge the conjunct from `iuOf`
+  (`etcdstart.iuOf_sorted`); auth's and auth3's from their literal URLs. The etcdstart specs over an abstract `iu`
+  take `(∀ k, (M.lookup k).isSome → config.urlsSorted (iu k))` after their `Uok` premise: `newServerMode.{spec,specF,
+  specAt,specRestart}`, `newServer.{spec,specF,specAt,specRestart}`, `BuildServer.{spec,specF,specRestart}`,
+  `NewMember.spec`, `StartMember.spec`, `StartMemberAuth.spec`, restart's and restartN's `build.{spec,specRestart}` and
+  `restartMember.spec`; their concrete callers (`iuOf`, `initURLs3`, one URL) discharge it. No top-level statement
+  changes.
+
 ## <date>: <spec> -- <one-line defect>
 
 - **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
@@ -24,6 +57,507 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-12: `wal.WAL.SaveSnapshot.specOwned` (and `specPreNEOwned`, the owned walpb/pbutil variants) -- the owned snapshot is given back with its conf state at an unknown pointer, so a caller cannot reuse its `ConfState` (pinned variants added; G8, branch `pinsnap/2026-12-12`)
+
+- **Spec.** `SaveSnapshot.specOwned`/`specPreNEOwned` (`Spec/.../wal/WAL__SaveSnapshot{,PreNE}.lean`), which are `specS`/`specPreNES`
+  at `Sv := walSnapOwnAt Mr`; `walSnapOwnAt` (`walpb/PbSnapshotOwn.lean`) is `∃ c, snapOwnAny sp c ∗ ⌜…⌝`, and
+  `snapOwnP` quantifies every field pointer, the conf state's `pc` included. The callees' owned variants
+  (`ValidateSnapshotForWrite.specOwned`, `Snapshot.GetIndex/PbModelSize/PbModelAppend.specOwned`,
+  `pbutil.MustMarshalMessage.specWalSnapOwned`) have the same shape. No `SpecPlan/` counterpart.
+- **Defect.** Too weak for the caller that route O was made for (previous entry). After the call the caller
+  holds `csOwnP pc' w csc` for an unknown `pc'`. etcd's catch-up (`bootstrap.go:825-841`, fork `goose-lean`) then
+  builds `&raftpb.Snapshot{Metadata: &…{ConfState: &cs}}` with the **original** `&cs` and passes it to raft's
+  `MemoryStorage.ApplySnapshot` -> `EnsureConfState`, which writes `cs.AutoLeave`. It needs the conf state at
+  that pointer (gap G8, walcu lead).
+- **Evidence.** `snapOwnP`'s definition (`∃ … pc …, l.ConfState ↦ pc ∗ walCsOwnOpt pc …`). The post gives
+  `snapOwnAny`/`walSnapOwnAt` back with nothing that ties the new `pc` to the old one.
+- **Proposed change.** Route (a), coordinator zeldovich-proving-3, 2026-12-12: pin the pointer, make the pinned form
+  primary, and derive the existential forms from it:
+  `snapOwnPin l c sc csc pc` (`snapOwnP`'s body with `pc` a parameter; `snapOwnP ⊣⊢ ∃ pc, snapOwnPin …`),
+  `snapOwnAnyAt pc`, `snapOwnFreshAt pc`, `walSnapOwnAtP Mr pc` (`walSnapOwnAt ⊣⊢ ∃ pc, walSnapOwnAtP Mr pc …`);
+  `SaveSnapshot.specOwnedAt := ∀ pc, specS P Mr (walSnapOwnAtP Mr pc)` (and `specPreNEOwnedAt`), from the
+  existing `Sv`-generic proofs with `WalSnapArgOk Mr (walSnapOwnAtP Mr pc)`; pinned variants (`…At`) of the
+  callees' owned specs, whose proofs are the owned ones with `pc` carried through; the existing owned proofs
+  become corollaries (`WalSnapArgOk` is closed under `∃`). Only `pc` is pinned: the Go code reuses only `&cs`.
+  Text of the existing specs unchanged.
+  **Framework question.** `PbOwnedOk`'s decoded-object law (`decC l c ⊢ |={E}=> ownC l c`) excludes a
+  `pc`-indexed `PbOwned` instance, because a decoded snapshot's conf state pointer is arbitrary. So
+  `proto.MarshalPbOwned.spec` (which takes `PbOwnedOk`) cannot marshal a pinned snapshot. Its proof uses 5 of
+  the 12 conjuncts (`ufValid`, `PbModelSize(false)`, `PbModelAppend`, `PbModelIsInit`, `PbModelIsNil`), never
+  `decC`. Proposed (F): an additive `PbOwnedMarshalOk I O` (those 5), `PbOwnedOk -> PbOwnedMarshalOk`, and
+  `proto.MarshalPbOwnedM.spec` over it, from which `MarshalPbOwned.spec` (text unchanged) is derived. The
+  alternative (W) is a walpb-local copy of the marshal proof (~135 lines).
+- **Decision.** Route (a), coordinator zeldovich-proving-3, 2026-12-12. Framework question: **(F)**, coordinator
+  zeldovich-proving-3, 2026-12-12. It is additive and framework-generic: a weaker requirement for the marshal spec,
+  `MarshalPbOwned.spec`'s text kept and derived from it, no change to the trust base.
+- **As made** (branch `pinsnap/2026-12-12`): proto `PbOwnedMarshalOk` and `PbOwnedOk.marshalOk` (`PbOwned.lean`),
+  `wp_modelMarshal_ownedM` and `wp_marshalPbOwnedM` (`PbOwnedWp.lean`; `wp_modelMarshal_owned` a corollary), the new
+  `proto.MarshalPbOwnedM.spec` (`MarshalPbOwned.wp_proof` is `wp_marshalPbOwnedM` at `marshalOk`, its binders
+  unchanged); walpb `snapOwnPin`, `snapOwnAnyAt`, `snapOwnFreshAt`, `pbSnapOAt pc`, `walSnapOwnAtP` and the
+  `_pin` equivalences (`PbSnapshotOwn.lean`), `pbSnapC_ownedMarshalOkAt pc` (`PbSnapshotOwnedOk.lean`);
+  `specOwnedAt` of `Snapshot.PbModelSize`/`PbModelAppend`/`GetIndex` and `ValidateSnapshotForWrite`,
+  `MustMarshalMessage.specWalSnapOwnedAt`, `SaveSnapshot.specOwnedAt`/`specPreNEOwnedAt` (`walSnapArgOk_ownedAt`),
+  each with the pbfrac owned proof moved to it, `pc` carried. The `specOwned` proofs are now corollaries of the
+  `…At` ones; the binders of `ValidateSnapshotForWrite.wp_proofOwned` (`GetIndex.specOwnedAt`) and of
+  `MustMarshalMessage.wp_proofWalSnapOwned` (`MarshalPbOwnedM`, the `…At` method specs) changed, the WAL `Link`
+  regenerated. `SaveSnapshot.wp_proofOwned`/`wp_proofPreNEOwned` and `walSnapArgOk_owned` unchanged. No spec's text
+  changed; no axiom.
+## 2026-12-12: `Skel.bootCert.law` at the m1 realization (`M1Left.cert`) -- refutable at `γd = 0`, so `M1LeftOpen` is false and `etcd_bootonly_robust_m1` is vacuous (milestone 1's statement retired; branch `m1retire/2026-12-12`)
+
+- **Spec.** `bootCert.law` (`Proof/.../dist/crash/skel/Specs/BootOps.lean:405`, `∀ γd, ⊢ D.openCertU γd`), as milestone
+  1 required it: the field `cert` of `M1Left` (`m1/FacadeNsLinked.lean`), `bootCert.law ((m1R c d bl i).FD L)`, which
+  `M1LeftOpen` asks at every member and `etcd_bootonly_robust_m1 (h : M1LeftOpen) : etcd_bootonly_robust.spec` took.
+  No `SpecPlan/` counterpart.
+- **Defect.** Vacuous hypothesis. At the realization `(m1R …).FD L = FDU …` (`m1/FacadeInst.lean:118`),
+  `openCertU cl γd = ∃ g, ⌜gnAt g γd⌝ ∗ …` (`m1/DataU.lean:786`), and `gnAt g γd := ∃ k, γd = gnEnc g.code k` with
+  `gnEnc c k = 2^k * (2c+1) ≥ 1`: no `g` sits at `γd = 0`, so the law at `γd = 0` is `⊢ False`. Hence `M1Left` holds at
+  no generation whose context is `lctx`, `M1LeftOpen` is false whenever one exists (adequacy needs one), and
+  `etcd_bootonly_robust_m1` proved nothing. The obvious repair (quantify only over allocated `γd`) is not enough:
+  `bootIcLaw`'s `∀ γA π Ir'` lets `metaTMR` admit a stored index `π.m0.1 ≠ 0` (not refuted formally). Not an etcd bug:
+  the Go property (every boot-time commit stores consistent index 0) holds for the boot-only program.
+- **Evidence.** Lean, against the same `DataU`/`DataUBase` text (zeldovich-proving-3's `m1left/certcheck/CertFalseM1.lean`,
+  built clean, axioms `propext, Classical.choice, Quot.sound`): `gnAt_zero' (g : DataGU) : ¬ gnAt g 0`,
+  `m1_cert_false … : ¬ bootCert.law ((m1R c d bl i).FD L)`, `m1Left_false … : ¬ M1Left c d bl i`,
+  `m1LeftOpen_false_of_init`. Report: `m1left/cert.md` (§2 the refutation, §3 the Go argument).
+- **Proposed change (as made).** Retire milestone 1's statement instead of repairing it (the user, 2026-12-12: no more
+  special-case boot-only theorems; work that serves only the boot-only theorem stops). Delete the linking modules
+  that only assemble it: `m1/FacadeNsLinked.lean` (`M1Left`, `M1LeftOpen`, `m1Open_of_left`, `m1_ns`, `m1_walkHyps`,
+  `etcd_bootonly_robust_m1`, ...), `m1/FacadeTopLinked.lean` (`M1Open`, `M1Hyps`, `imgOpen_of_m1`, `m1_bootHyps`,
+  `etcd_bootonly_robust_m1Open`, `m1Parts`, `m1Extra`, ...), `skel/BootOnlyImgLinked.lean` (`ImgOpenLaws`,
+  `etcdBootOnly_img`, `etcd_bootonly_robust_img`). `bootCert.law` itself stays (it is a field of `walkF.hyps`, kept
+  with the fresh walk), unrepaired: a future use at `FDU` must restate it (allocated `γd`, the server's `γA`/`π`, the
+  pre-`Start` token; theorem A's phase-aware certificate is the applyOn work, `notes/crash-dev/design.md` §5).
+  Theorem A (`etcdBootCOff_img`, `skel/ThmAImageLinked.lean`) imports none of the deleted modules.
+  Note: `notes/crash-dev/m1-retired.md`.
+- **Decision.** Accepted (the user, 2026-12-12, via zeldovich-proving-3, the coordinator of #92).
+
+## 2026-12-12: `wal.WAL.SaveSnapshot.spec` (and `specPreNE`, `pbutil.MustMarshalMessage.specWalSnap`, `walpb.ValidateSnapshotForWrite.spec`) -- the snapshot must be frozen, so a caller cannot write its `ConfState` afterwards (owned variants added; branch `pbfrac/2026-12-12`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__SaveSnapshot.lean` (`SaveSnapshot.spec`),
+  `WAL__SaveSnapshotPreNE.lean` (`specPreNE`), `Spec/go_etcd_io/etcd/pkg/v3/pbutil/MustMarshalMessageWalSnap.lean`
+  (`specWalSnap`), `Spec/.../wal/walpb/ValidateSnapshotForWrite.lean`; all take `walSnapAt Mr sp md al cs`
+  (`walpb/PbSnapshot.lean`), a frozen `walpb.Snapshot` (`walSnapRoC`, its conf state `walCsRoC`, every field `↦□`),
+  because `proto.MarshalPb.spec` takes the type's `roC`, persistent by `PbModelC.roC_persistent`. No `SpecPlan/`
+  counterpart.
+- **Defect.** Too strong for a user. etcd's catch-up (`bootstrap.go:825-841` at the fork pin `8b012706e`) shares
+  one `cs` between the WAL's snapshot record and the raft snapshot `sn`; after `SaveSnapshot`, raft's
+  `MemoryStorage.ApplySnapshot` -> `EnsureConfState` writes `cs.AutoLeave` (raft `util.go:24-26`), impossible on
+  frozen data (walcu's G6, ledger 625dc2d6f2).
+- **Evidence.** The frozen form is not only `roC`'s choice: the size cache is modelled by `pbMsg`
+  (`Proof/go_etcd_io/raft/v3/InvPbCore.lean`), a persistent invariant over `state`/`sizeCache` whose flag, set by
+  every uncached `PbModelSize` (the size pass of every `proto.Marshal`), carries the level's visible fields `↦□`
+  (`PbLevelCells.cells`) for good. So a marshal freezes every level it walks, the conf state included
+  (`csFieldCells`), whatever fraction `roC` took.
+- **Proposed change (as decided).** The user first chose (2026-12-12) a `roC` generic over `dq : DFrac` (route A).
+  Measured, it needs a new size-cache ghost model (a per-level epoch register, a flag per epoch, freshness as a
+  refinement of `roC` at `dq`), touching `pbMsg` (957 importers, ~506 unfold it), the 122 `PbLevelCells`
+  instances, `PbFreshOk`/`PbCodecOk`'s shapes and ~758 per-type method proofs: 15-30k lines. **Route A was declined
+  for cost; the user chose route O** (2026-12-12, via coordinator zeldovich-proving-3): the owned framework
+  (`PbOwned`/`PbOwnedOk`, `PbOwned.lean`, proved per type, never asserted), no shared fraction:
+  1. `pbSnapO : PbOwned pbSnapC` (walpb's `Snapshot` owned, its `ConfState` owned at 1 with its hidden fields, the
+     caches held exclusively) and `PbOwnedOk pbSnapC pbSnapO`, from owned variants of the snapshot's and
+     `raftpb.ConfState`'s generated methods (`PbModelSize`, `PbModelAppend`, ...);
+  2. a generic `proto.MarshalPbOwned.spec`: `proto.Marshal` (the default marshal) of an owned message
+     (`ownC`), its encoding and the message given back (`ownC`), proved from `PbOwnedOk`;
+  3. owned variants of the four WAL specs above: the snapshot frozen (`walSnapAt`, as today) or owned at 1
+     (new `walSnapOwnAt`), given back. Today's specs and callers are unchanged.
+  No change to `PbModelC`, `PbCodecOk`, `PbFreshOk`, `pbMsg` or any instance's `roC`; no axiom's text changes
+  (no axiom mentions `roC`). The size-cache argument (`PbCacheFresh.lean`) covers the owned snapshot as an owned
+  message (its levels are levels of no frozen root, held whole by the marshalling thread).
+- **Decision.** Route O, the user (2026-12-12, relayed by coordinator zeldovich-proving-3); route A declined for cost.
+- **As made** (branch `pbfrac/2026-12-12`): raft `PbCsOwn.lean` (`csOwnP`: a conf state owned with its hidden
+  fields and cache), `ConfState.PbModelSize/PbModelAppend.specOwned`; walpb `PbSnapshotOwn.lean` (`snapOwnP`,
+  `snapCachesFresh`, `pbSnapO`, `walSnapOwnAt`), `Snapshot.PbModelSize/PbModelAppend/PbModelUnmarshal/GetIndex.specOwned`,
+  the new `Snapshot.PbModelReset.spec`, `PbSnapshotOwnedOk.lean` (`pbSnapC_ownedOk`); `proto.MarshalPbOwned.spec`
+  (`PbOwnedWp.wp_modelMarshal_owned`); `pbutil.MustMarshalMessage.specWalSnapOwned`,
+  `walpb.ValidateSnapshotForWrite.specOwned`; the WAL: `SnapArg.lean` (`WalSnapArgOk Mr Sv`: what `SaveSnapshot`
+  needs of its snapshot predicate, met by `walSnapAt` and `walSnapOwnAt`), `SaveSnapshot.specS`/`specOwned` and
+  `specPreNES`/`specPreNEOwned` (the predicate given back), one proof for both (`wp_shared`, `wp_pre`, `wp_preNES`
+  generic in `Sv`). `spec`, `specPreNE`, `specWalSnap` and the frozen `ValidateSnapshotForWrite.spec`/`GetIndex.spec`
+  unchanged, their proofs' binders too; every owned variant linked in the WAL's `Link.lean`.
+
+## 2026-12-11: `membership.peerURLsOk` -- documented as "`types.NewURLs` succeeds", false for a host without a port; no consumer (deleted; rows (C), etcd-grove-d4 M1; branch `m1-rowsc/2026-12-11`)
+
+- **Spec.** The opaque `membership.peerURLsOk` (`Proof/.../etcdserver/api/membership/Defs.lean`), a conjunct of
+  `membersDirOk` and `memberDirIs` (`Proof/.../etcdserver/MembersDir.lean`) and `memberRO` (`InvBoot.lean`); through them
+  the open laws `bootClusterRows.spec`, `bootClusterRowsR.spec` (`Spec/.../etcdserver/bootClusterRows{,R}.lean`, `?` in
+  the server's link) and the posts of the four trust-boundary axioms `bootstrap.wp_proof_dist`, `wp_proofOne`,
+  `wp_proofRestart`, `wp_proofUnserved` (`bootOk`'s `Hmembers`, `memberRO`). Not rafthttp's `peerURLsOk Rh` (a
+  definition, unchanged). No `SpecPlan/` counterpart.
+- **Defect.** False as documented, and unused. Documented as "`types.NewURLs(us)` returns no error"; `NewURLs` needs
+  `net.SplitHostPort(u.Host)` to succeed, which a host without a port fails, while `bootGo.bootURLsPlain`
+  (`http.urlRootPlain`) admits one: at `U.initURLs k = [http://a]` the laws and the four axioms' posts assert a false
+  fact. Only the opacity kept it consistent. Nothing eliminates it: no proof unfolds or uses it, and no axiom takes it
+  as a premise (`NewServer`'s `AddPeer` loop takes the separate `netDirOk dir`, `types.plainPeerURL`).
+- **Evidence.** `client/pkg/types/urls.go:41-44` (`SplitHostPort` in `NewURLs`, whose error `NewURLs` replaces);
+  measured under go1.27.3 at the etcd fork `8b012706e4ed` (`/shared/tmp/zeldovich-proving-3/m1/goev/t/urls/main.go`,
+  output `urls.out`): `NewURLs(["http://a"])` fails with `URL address does not have the form "host:port": http://a`. Bootstrap never calls `NewURLs` on these strings (`server.go:149,160`: a `types.URLs`
+  literal). `/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`, section (C).
+- **Proposed change (as made).** Delete the opaque and its conjunct in `membersDirOk`, `memberDirIs`, `memberRO` and
+  the lemmas passing it along. `membersDirOk` then formalizes the developer invariant I-M without a parse claim (the
+  members are the boot members, under their own ids, ascending, with the directory's URLs). Every change weakens: the
+  four axioms' posts claim one conjunct less; the TCB loses the row `opaque membership.peerURLsOk`. `bootClusterRows.spec`
+  is then proved (`bootClusterRows.wp_proof`, from `bootGo.membersOk`: `ps_lt`, `memMap_isSome`, `memMap_some`,
+  `find?_id_of_nodup`). `bootClusterRowsR.spec` stays open: it does not say each recovered member is under its own id
+  (`membership.memIdsOk`), outside this change.
+- **Decision.** Accepted: the coordinator (packet section (C), recommendation "delete"), 2026-12-11.
+
+## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec` (unchanged); new
+  `wal.Create.specNE` beside it. Supporting variants: `Spec/go_etcd_io/etcd/server/v3/storage/wal/Exist.lean`,
+  `wal.Exist.specFree` (`wal.Exist.spec` with the `false` arm's area resource kept as `walAreaResFree jr nm`);
+  `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateCallees.lean`, `wal.Exist.specCreateFree` (from `walAreaResFree jr nm`
+  and `FsNoErrAt dir`, `Exist` answers `false`); the lemma `WalFs.walAreaRes_free_of_absentI`
+  (`Proof/.../wal/AreaFreeAbsent.lean`: `walAreaRes jr` with the client's `walAbsentI dir i` gives `walAreaResFree jr nm`,
+  for a store after `Discard`'s commit). No SpecPlan counterpart changes.
+- **Defect.** Too weak for its user: `wal.Create.spec` keeps two error arms (before and after the rename) with no
+  witness, although it takes `FsNoErrOn` of `dir`, `dir.tmp` and the area. A robust boot needs `Create` not to fail.
+- **Evidence.** etcd's `bootstrapNewWAL` (`server/etcdserver/bootstrap.go:722-724`) calls `cfg.Logger.Panic` on
+  `wal.Create`'s error. Every error return of `Create` (`server/storage/wal/wal.go:103-259` at the walfs fork) but the
+  first is an I/O error of a callee (scope table, `/shared/tmp/etcd-grove-d4/hsc/walcreate-noerr-handoff.md`). The
+  first, `Exist(dir)` true (`:104`), is not: with the client's view `wal.ExistFalseOk` a fresh unnamed WAL left by a
+  crash after the rename may be at `dir`, and `Create` then returns `ErrExist` in Go; etcd excludes it by its own
+  preceding `wal.Exist(cfg.WALDir())` (`bootstrap.go:77`, `haveWAL`) on an unchanged disk. `FsNoErrOn` of the three
+  paths does not cover `dir.tmp/.touch` (`CreateDirAll`'s probe) or the first segment's path (its `open`).
+- **Proposed change.** `wal.Create.specNE`: `wal.Create.spec`'s binders, with full `FsNoErr` and `PathFits` of `dir`,
+  `dir.tmp`, the area, `dir.tmp/.touch` and the segment's path, the pre's `walAreaRes jr` replaced by
+  `walAreaResFree jr nm` (what the client's `Exist`'s `false`, `wal.Exist.specFree`, or `Discard`'s commit,
+  `walAreaRes_free_of_absentI`, leaves), and the success arm only. `wal.Create.spec` and its callers unchanged. No
+  trust change (proved over its callees' specs; the new callee variants proved).
+- **Decision.** d4 hSC lead, 2026-12-11, option (a) of DECISIONS.md "Create: error-free (a)" (E1 for the `Exist` arm,
+  the premise as full `FsNoErr`, a new variant spec).
+- **Status (2026-12-11).** `wal.Create.wp_proofNE` (`Proof/.../wal/CreateNE.lean`) proves it over no-error callee specs,
+  all proved but two, which stay hypotheses of the linked `walfs.wal.wp_CreateNE` (lead's interim decision) because the
+  trusted `os` model is more permissive than Linux: `fileutil.CreateDirAll.specNE` (proved, `fileutil.CreateDirAll.wp_proofNE`, but for its one hypothesis `os.File.Write.specEmptyNE`: the model's empty `Write` may fail
+  with any errno, `models/os/model.go:340-346`, though measured `(0, nil)`, `examples/osfs/semantics/model_os_writefile.go`;
+  #92 7629824180) and `os.RemoveAll.specSubSNE` (`model.removeAllFrom`'s `Choose()` may end a non-empty directory's
+  passes early, `models/os/model.go:782-855`; names over 255 bytes are not excluded by `TreeWf`; #92 7630202916). Both
+  are trusted-model questions for E and Upamanyu; no model change here.
+## 2026-12-11: `bootClusterRows.spec`, `bootClusterRowsR.spec`, `srvMembersDir` -- the persistent "every later `Members()` returns `ps`" is false once a `clusterMem` holder can change the members
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRows.lean` (`bootClusterRows.spec`),
+  `bootClusterRowsR.lean` (`bootClusterRowsR.spec`), and the persistent contract they give,
+  `srvMembersDir` (`Proof/.../etcdserver/InvApRes.lean`), with its inlined copies in `bootOk`'s and `bootOkR`'s
+  `Hmembers` (`InvBoot.lean`, `InvRestart.lean`) and in `ccMembRes`, `applySnapshot.spec`.
+- **Defect.** `srvMembersDir c ps dir` is persistent: every later `c.Members()` answers the members `ps` with the
+  directory's URLs. The cluster's lock invariant (`membership.rcLockInv`, `api/membership/Defs.lean`) bounds the
+  members from above only, so a holder of `clusterMem c mem` who takes the lock may delete a member (Go's
+  `RemoveMember`, or any write of `c.members` under the lock) and keep the invariant; afterwards `Members()`
+  returns fewer members than `ps`. The laws are false in the model.
+- **Evidence.** `InvApRes.lean:380` (`srvMembersDir`: `□ ∀ Φ, … WP c.Members() {{ Φ }}`), `Defs.lean`
+  `membership.rcLockInv` (no lower bound on `ms`); Go `server/etcdserver/api/membership/cluster.go`
+  `Members()` reads `c.members` under the lock each call.
+- **Proposed change.** The rows laws' RHS: `membership.clusterMem c mem ∗ ⌜membersDirOk mem ps dir⌝` (pure, of the
+  members the holder keeps; `⌜c ≠ null⌝` moves to `clusterBuilt(R)`, the parent helper's change). A new spec
+  `membership.RaftCluster.Members.specMem` (`isRaftCluster c ∗ clusterMem c mem`: clones of `mem`'s members,
+  sorted by id, and `clusterMem` back), proved. Consumers carry `⌜membersDirOk⌝` of the current `clusterMem`
+  (`ccMembRes` indexed by the members, kept by the apply thread's writers) and call `Members.specMem`.
+  `srvMembersDir` deleted.
+- **Decision.** Accepted: hSC lead, etcd-grove-d4, 2026-12-11 (approved).
+## 2026-12-11: `membership.RaftCluster.Recover.specFolded` (owned case) and `bootClusterRows` (rows): `⌜c ≠ null⌝` in their posts unprovable (d4 M1 pending callees, recF; branch `d4-m1-callees-recf/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`,
+  `Recover.specFolded` (owned case); the rows law `bootClusterRows` (its `⌜c ≠ null⌝`); the defs `clusterBuilt`
+  (`Proof/.../etcdserver/BootParts.lean`) and `clusterBuiltR` (`Proof/.../etcdserver/BootRestartParts.lean`).
+- **Defect.** Unprovable: the owned post's `⌜c ≠ null⌝` follows from nothing in the precondition, which holds only
+  points-tos at `structFieldRef RaftCluster f c`. Not etcd's: in Go, `cluster.go:263` `c.Lock()` (`&c.Mutex`)
+  panics on a nil `c`.
+- **Evidence.** The model's nil-field-address gap (`notes/perennial-changes.md`, "Soundness: a field address
+  through a nil pointer does not panic"): `structFieldRef_step` computes `&c.Mutex` at `c = null` without
+  panicking, and `structFieldRef` has no law at `null` (`structFieldRef_plain` needs `0 < l.addr`). Counter-model:
+  `c = null`, every `structFieldRef _ f null` a distinct valid location; `Recover` runs to its end.
+- **Proposed change.** `⌜c ≠ null⌝` added to the defs `clusterBuilt` and `clusterBuiltR`, from
+  `NewCluster`/`NewClusterFromURLsMap`'s `⌜c ≠ null⌝` posts; `bootstrappedCluster.Finalize`'s proof takes its
+  `Hclnn` from there (both arms); `Recover.specFolded`'s owned case takes `⌜c ≠ null⌝` as a precondition, its post
+  unchanged. The rows law's `⌜c ≠ null⌝` is dropped from its right-hand side by the rows sub-helper
+  (`d4-m1-callees-rows/2026-12-11`).
+- **Decision.** Accepted: the hSC lead (etcd-grove-d4), 2026-12-11.
+## 2026-12-11: the WAL's live representation is `rnDurInvK` with a WAL slot (C9-C11; design §3)
+
+The coordinator approved the design (2026-12-11; `/shared/tmp/zeldovich-proving-3/raftcrash/C10-SKETCH.md`), with
+ledger entries first for every statement change. These are the five changes, one per item.
+
+1. **`skel/Specs/WalLive.lean`** (K2).
+   - **Spec.** `walLiveInv` (a second invariant holding `walAbsU γw 1 w` with a raft part `RaftD w` stepped at mask
+     `∅`); `walStepAU`/`walOp.spec` (`walSave`, `walSaveSnap`, `walSync`, `walCatchUp`); `walLive_serves`;
+     `walLive_crash.spec`.
+   - **Defect.** It cannot be realized without a second copy of raft's durable state and the WAL history. Raft's
+     state and the history live in `rnDurInvK`, whose laws open it inside the WAL contract's own update over
+     `walHistH`; a raft part stepped at mask `∅` cannot reach it.
+   - **Proposed change.** The keep `WK := rnDurInvK γn id νk h`. The writes are the existing `rnDurK_*.law`s.
+     `walLiveInv`, `walLiveBody`, `walStepAU`, `walOp.spec` and the four write specs, and `walLive_serves` go.
+     `walLive_crash.spec` is restated over `rnDurInvK` and the slot. `walKeep_crash.spec` and `member_crash` are
+     unchanged; they are generic in `WK`. The pure relations `saveRel`/`syncRel`/`WriteOk` stay.
+2. **`rnDurBodyK`/`WalNamesK`** (`InvWalCrash.lean`). (Revised while writing it, 2026-12-11: no `Rw` parameter, and
+   the abstract state's name and metadata in the handover mark, so that no allocation statement changes and
+   `newRaftNode`'s spec stays as it is.)
+   - **Proposed change, the names.** `WalNamesK` gains `γu`, the handover mark, allocated inside the existing
+     allocations.
+   - **Proposed change, the body's new conjunct `walSlotK cl νk Hs n`.** Either unhanded
+     (`dghostVar γu (own 1) none`), or handed at some `γw`, `md`. The handed arm holds:
+     - `walHandedK νk γw md := dghostVar γu discard (some (γw, md))`, persistent;
+     - `ghostVar γw 1 (walAbsOfHist md Hs n)`: the dist's `walAbsU γw 1`, recomputed from the history, no second copy;
+     - `walReadsCommitted cl 0 Hs`.
+   - **I-W, stated at raft's level.** `walReadsCommitted cl k Hs`: every successful read of a prefix `j ≥ k` is
+     committed up to its commit index (a committed log `l` with `σ.b ≤ σ.commit ≤ |l|`, and the entries in between
+     are `l`'s).
+   - **Receipts (I-S)** need no new conjunct: the dist instance chooses `sd` (already a field, `walHistCertsK`'s) to
+     include the member's receipt `snapAvailR γa`.
+   - **Evidence.** Design §3 ("the live representation is `rnDurInvK`, extended with the authority of `walAbs γw`, kept
+     equal to `made md (walReadsOf Hs) n`").
+3. **The `rnDurK` laws.** No existing statement changes (save, saveSnap, enter, ownSnap, take, alloc,
+   `rnRestartAllocK`, crash); their proofs carry the slot, and an allocation's slot is unhanded. New laws: item 4 and
+   item 5. The restart's handover (at `Open`'s return, after `rnRestartAllocK`) is C9's, not designed yet: it needs
+   the dist to identify the restarted history in the body (to give `walReadsCommitted` of its reads from the at-rest
+   `WOk`).
+4. **The `Start` handover** (`FacadeFresh`'s `fresh_handover`, design §3): a new law `rnDurK_handover.law`. From
+   `rnDurInvK` and the loop's half at the fresh flag `true` (which gives `Hs = []`), it moves
+   `ghostVar γw 1 (walAbsOfHist md [] 0)` into the slot and returns `walHandedK νk γw md`. If the slot was handed
+   already, it returns that mark and gives the state back. The handover moves the authority into `rnDurInvK`, not into
+   a new invariant.
+5. **Option (a) on `rnDurK_crash.law`'s callback.** A new law `rnDurK_crashW.law`, the same as `rnDurK_crash.law` but
+   with the callback also given the slot's persistent facts `walSlotFacts cl νk Hs` (once handed, every read of `Hs`
+   is committed). The old law is derived from it (its callback drops the
+   slot), so its many callers (`robust/Comp*`, `MemberCrash`) stay unchanged.
+
+- **Trust base.** Before C11 is built, `etc/tcb-report.py --check` on a build with only these definition and statement
+  changes (proofs of the changed laws left as they fail, on a local probe branch). If an axiom fingerprint moves, a
+  per-axiom polarity table goes to the coordinator first.
+- **Decision.** Accepted in design (coordinator, 2026-12-11); the statements above pending the trust-base
+  measurement.
+- **Trust-base result (2026-12-11).** Probe (laws' proofs sorried): two axiom fingerprints moved,
+  `etcd_dist.NewPeerHandler_dist.wp_proof` and `etcd_dist.Serve_dist.wp_proof`. Both are neutral: each reaches only
+  the field `WalNamesK.γu`, under `srvProcOk`'s `∃ γ : RNNames GF`, which no conjunct reads. E approved them (#92),
+  to be recorded with `--check --update` once every probe sorry is proved.
+- **Revision while proving (2026-12-11), `walSlotK`'s unhanded arm.** The unhanded slot `dghostVar γu (own 1) none`
+  cannot give `walSlotFacts` (persistent) at a nonempty history: nothing persistent refutes a later handover.
+  `walSlotK` gains a third arm, `⌜Hs ≠ []⌝ ∗ dghostVar γu DFrac.discard none` (never to be handed). The crash moves an
+  unhanded slot there when `Hs ≠ []` (`walSlotK_facts`, by `dghostVar_persist`). A handover needs the fresh flag, hence
+  `Hs = []`, so it never meets that arm. Only the C11-new definition changes; no law statement does.
+- **Result.** All of the above proved (branch `raftcrash-c11/2026-12-11`): the existing laws' proofs carry the slot,
+  `rnDurK_crashW_law_holds`, `rnDurK_crash_law_holds` derived from it, and `rnDurK_handover_law_holds`.
+- **Revision 2 (C10, 2026-12-11, branch `raftcrash-c10/2026-12-11`): each read also carries its snapshot record's
+  certificate.**
+  - Change: `walReadsCommitted cl sd k Hs` now requires `walReadOk cl sd σ := (∃ l, isCommittedLogLb cl l ∗
+    ⌜ReadCmt σ l⌝) ∗ walSnapDur sd σ` of every read; the slot uses it at `νk.sd`.
+  - Why: `walKeep_crash.spec` (ruling (B)) must certify every read's record, and the crashed prefix can be any read
+    the slot holds.
+  - Source of the certificate: the history's certificates at its whole length (`walHistCertsK_snapCert`, new helper
+    `walHistCertsK_readsDur`).
+  - Consequence: since `sd` is not timeless, `walSlotK_update` now works under the invariant's later.
+  - The statements of the laws are unchanged.
+  - Trust base: checked on `raftcrash-c10tcb/2026-12-11` (c11 plus this commit alone, since the skeleton merge blocks
+    the full build of `raftcrash-c10`): full build green, `etc/tcb-report.py --check` matches the baseline (303
+    axioms, 0 sorries), so no fingerprint moves.
+
+## 2026-12-11: K1's `Params.confAt` is the membership `cl.Recover` reads back (skeleton B1/B8, `Model/Base.lean`)
+
+- **Spec.** `Params.confAt`'s docstring ("raft's ConfState after the prefix", `SetConfState`) and `Img`'s conf row
+  (`D.conf` the one at `ci`, or at `ci+1`).
+- **Defect.** Finding (2) of the entry below: `Conf` is now the membership `cl.Recover` reads back (`skel/MemConf.lean`),
+  which raft's ConfState does not determine (member records, removed set, cluster version, downgrade record; the
+  bootstrap batch's boot-member prefix), and which is exact at `ci` (every membership write is a `LockInsideApply`
+  session, whose post-lock hook moves `ci`).
+- **Evidence.** `cluster.go:256-260`; `schema/membership.go:50-61, 83-116, 190-206`; `server.go:2043-2110`.
+- **Proposed change.** `confAt`'s docstring: "the membership `cl.Recover` reads back after the prefix", the realization
+  instantiating it by `memConfAt boot` (kveq's `skelPB MemConf (memConfAt boot)`). `Img`'s `ci+1` arm kept as optional
+  (it only weakens `Img`; the membership never needs it) with its docstring saying so; no statement change to `Img`.
+  Scope: `memConfAt` matches Go under S-DG (`notes/crash-dev/scope-S-DG.md`).
+- **Decision.** Accepted (coordinator, 2026-12-11); applied on `raftcrash/2026-12-11` (docstrings only).
+
+## 2026-12-11: K1's `Data` drops what the restart reads back from the backend (skeleton B8, `dataOf`)
+
+- **Spec.** `skel/Model/Base.lean`'s `Data` (`ci`, `kv : P.KV`, `conf : P.Conf`) and `skel/Maps.lean`'s `dataOf D :=
+  ⟨uint.nat (metaIdx D), bkPreImageU D, ()⟩` with `skelP.KV := Prop`, `Conf := Unit`.
+- **Defect.** The same as `RS`'s (ruling 2), on the data side: the restart reads back from the backend (`bootstrap.go:
+  302-370`, `server.go:329-369`) (1) the consistent index's **term** (`schema/cindex.go:39-51`; written back by the next
+  save, `:64-94`), which `ci : Nat` drops; (2) the **membership** (`cl.Recover`, `bootstrap.go:514`: members, removed,
+  cluster version), which `Conf := Unit` drops; (3) the key-value store with its compaction revisions, the leases, auth
+  and alarms, which `KV := Prop` (the pre-`Create` bit) drops. (1) changes no apply decision (only the index is
+  compared), but it is read back and rewritten. The meta bucket's `ConfState` is not read back by the server's restart
+  (only `etcdutl`), so `Conf` need not hold it.
+- **Evidence.** Code reading at the fork `ffcd2bf6e` (lines above).
+- **Proposed change.** (3) is kveq's B1 (`KV` the log-derived state, `kvEq := Eq`; `notes/crash-dev/kveq.md`). (2): `Conf`
+  instantiated by the membership the restart recovers (the membership row). (1): `Data` gains `ciTerm : Nat` (and
+  `dataOf` fills it from the meta bucket's term key), or a note that K1 deliberately ignores it because no restart
+  decision reads it. Not applied: `Data` and the `Params` fields are outside raftcrash's edit (coordinator, 2026-12-11:
+  "`RS` structure and `walOk` only"), and `KV` is kveq's.
+- **Decision.** Coordinator, 2026-12-11: (1) **ci's term: ignored on purpose**, the reason in `Data`'s docstring
+  (`Model/Base.lean`) and design §2 (no decision reads it; its other readers, `verify` under `ETCD_VERIFY` and the
+  storage-version detection without a `storageVersion` key, are outside the deployment); closed. (2) **Membership
+  kept**: `Conf` is what `cl.Recover` reads back, the `members`, `members_removed` and `cluster` buckets
+  (`skel/MemConf.lean`: `MemConf`, the reader `memConfOf`, kveq's `dataOfR`'s `confOf`; `memConfAt boot A` the
+  buckets of the server's log-derived `restModel` at `A`), not `Unit` and not the meta `ConfState`. (3) KV: kveq's B1,
+  done on `kveq/2026-12-11`.
+- **Finding (2), K1's `confAt` against `cl.Recover`.** `Params.confAt`'s docstring says raft's ConfState
+  (`SetConfState`, `server.go:2068`) and `Img` allows it at `ci` or `ci+1`. That is not what `cl.Recover` rebuilds:
+  (i) the buckets hold member records (peer and client URLs, names, learner flags), the removed set, the cluster
+  version and the downgrade record, of which a ConfState has only the ids; (ii) inside the bootstrap batch the
+  `members` bucket holds the first `i` boot members while raft's ConfState is the whole boot configuration at every
+  index (`confRowW`'s third arm, F12); (iii) every membership write takes `LockInsideApply`
+  (`schema/membership.go:57-60` and its siblings), whose post-lock hook moves `ci` in the same session, so the buckets
+  are exact at `ci`: the `ci+1` arm is the meta `ConfState`'s (`hooks.go:45-61`), not theirs; (iv) `restModel` stores no
+  `DowngradeInfoSet` (Go does, in `cluster`), so `memConfAt` agrees with Go only under the workload premise
+  `clusterVerLogOk` (`InvRest.lean`). **Proposed**: `Params.confAt`'s docstring says "the membership `cl.Recover`
+  reads back after the prefix" and the realization instantiates it by `memConfAt boot`; `Img`'s conf row may then drop
+  its `ci+1` arm (optional: it only weakens `Img`). Both are in `Params`/`Img` (`Model/Base.lean`), not raftcrash's to
+  edit: pending the coordinator.
+
+## 2026-12-11: the skeleton's `diskI`/`RecRel` (K2, B11) -- an image's raft records are not pinned to the WAL's read-back
+
+- **Spec.** `diskI` and `ImgR.RecRel` (`skel/FacadeImage.lean`), K1's `RS` (`skel/Model/Base.lean`) and `rsOf`
+  (`skel/Maps.lean`); consumed by `newServer` at an image (law (4), G3) through `codeImg`.
+- **Defect.** `RecRel ds m` compares the facade's `ds = .image x` with K1's `m` only, and K1's image keeps only
+  `rsOf σ` (snapshot index, restart commit, entries as `LogEntry`): not the hard state's term and vote. So `diskI`
+  does not say that `x.σ` is what the at-rest WAL reads back. At a restart `CodeR L (.image x)` (raft's input, E5:
+  `raftState x.S` with `StorageHoldsHF x.S x.σ`) and the WAL's `ReadAll` (`CodeW`, records `σ'` with only
+  `rsOf σ' = rsOf x.σ`) do not meet: `RestartNode`'s `loadState` needs `StorageHoldsHF x.S σ'` (raft `raft.go:2069-2076`).
+  The same for `x.D` against the backend `dataOpen` opens.
+- **Evidence.** `rsOf` (`Maps.lean`) drops `σ.hs.Term'`, `σ.hs.Vote'`; `codeImg` keeps no WAL state.
+  `raftProto_protoCrash` (E3) is unaffected: it needs only `ProtoRel`, which holds for either fix.
+- **Proposed change.** (a) K1's `RS` gains the raw read-back (a `Params.Raw` and a field `raw`; `rsOf σ` sets it to
+  `σ`, so `RecRel (.image x) m := m = .image (rsOf x.σ) (dataOf x.D)` pins `x.σ`), or (b) `diskI` gains a
+  realization relation between `ds` and the WAL and data states (`R.DiskRel ds w d`). Either before G3.
+- **Decision.** Accepted, a variant of (a) (coordinator, 2026-12-11, ruling 2): K1's `RS` keeps the hard state (term,
+  vote, the stored commit) beside the log and the snapshot, not a raw copy: "dropping term and vote loses the very fact
+  I-R exists for: a vote must survive a crash". Applied on `raftcrash/2026-12-11`: `RS` gains `term`, `vote`,
+  `snapTerm`, `snapConf` (the snapshot's `ConfState`, `RSConf`); `commit` is the stored commit; `rsOf` fills them;
+  `rsOf_inj` (records meeting `walReadFacts`, which every WAL read-back and `wal.crashImageR` have, are determined by
+  `rsOf`) and `recRelSkel_pins` (the facade image's `x.σ` is the WAL's read-back). Data side: the entry above.
+
+## 2026-12-11: `ImgR.raftStart.spec` (skeleton E9) -- raft's handover mark cannot carry the member's rows from a first start
+
+- **Spec.** `ImgR.raftStart.spec` and `fresh_startNode` (`Proof/.../dist/crash/skel/FacadeFresh.lean`), at the raft
+  side's realization `RaftProtoR` (`skel/RaftProto.lean`, branch `raftcrash/2026-12-11`: `RH L γw γr := R.rows L`).
+- **Defect.** `ImgR.Specs.protoCrash` must give the next generation's `ProtoP L' ds`, which holds the member's rows
+  (`FreshSpecs.protoOut` reads them out of `ProtoP L .fresh`), from `ProtoX L w`, `▷ (memberRaftU ∨ RH L γw γr)` and
+  `£ 1` only. `memberRaftU` is fixed and `ProtoX` comes from the WAL keep's crash law, whose producers (`walOpen`,
+  `walHandover.spec`) take no rows; so raft's mark `RH` must carry them (`raftOpen` can: `ProtoP (.image x)` holds
+  them). But `raftStart.spec` (`memberRaftU ∗ U L γw ={E}=∗ RH ∗ PreR ∗ CodeR .fresh`) has no rows to give `RH`:
+  with `RH := rows` it is unprovable; with an `RH` that does not carry them, `protoCrash` is (a fresh-booted
+  generation's crash after `Start` reaches `protoCrash` at `m = .fresh`, `imgR_freshCrash`).
+- **Evidence.** `raftProto_protoCrash` (`skel/RaftProto.lean`) is proved with `RH = rows`; no premise of
+  `raftStart.spec` names `R.rows`. Go: the rows are persistent configuration facts (`config.go:300-352`, raft's
+  bootstrap facts, raft `bootstrap.go:77`), which every generation's code has (`codeFresh`'s `R.rows L`).
+- **Proposed change.** `raftStart.spec` takes `R.rows L` (`⊢ R.rows L -∗ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ …`),
+  and `fresh_startNode` takes it too (no callers yet; its caller in G2 holds `codeFresh`'s `R.rows L`, persistent by
+  `FreshSpecs.rowsP`). Nothing else moves. Alternative (larger): `protoCrash` takes the rows, then `keepImg` and
+  `ImgR.runCrash.law` must hold them.
+- **Decision.** Accepted (coordinator, 2026-12-11, ruling 1); applied on `raftcrash/2026-12-11`.
+## 2026-12-11: skeleton restart side of ruling (B): record certificates, not receipts, at the restart's WAL open; `Specs/WalLive.lean`'s live representation retired (C9; design §3)
+
+- **Spec.**
+  - `skel/MemberCrash.lean`'s `memberR_alloc_restart`.
+  - `skel/Specs/WalLive.lean`: `walLiveBody`, `walLiveInv`, `walStepAU`, `walLive_alloc`, `walLive_serves`,
+    `walOp.spec`, `walSave.spec`, `walSaveSnap.spec`, `walSync.spec`, `walCatchUp.spec`, `walLive_crash.spec`.
+  - `skel/FacadeImage.lean`'s `ImgR.Specs.walOpen`/`dataOpen`: proposed text only, since FacadeImage is a facade file
+    the milestone-1 lead owns.
+- **Defect.**
+  - The restart side still feeds the WAL's open the member's receipts `rcpts (snapAvailR γa) A`:
+    `memberR_alloc_restart` mints them, and `walOpen` takes them. The previous entry (ruling (B)) moved I-S to the data
+    side on the crash side, and the WAL's keep (`walKeep_crash.spec`) now certifies records by `SD`. At a restart the
+    new keep (`rnDurInvK`'s handed slot, C9) needs `SD` at the new incarnation for every record of the image's WAL
+    (`walReadsCommitted`, C11 revision 2), and nothing on the WAL side can turn a receipt into `SD`.
+  - `Specs/WalLive.lean`'s second invariant cannot be realized without an overlay (C9-C11 sketch §1). Its replacement,
+    `rnDurInvK` with the slot, is proved (C11), and nothing outside the file uses it.
+- **Evidence.** As in the previous entry: etcd writes a record's data before the record (`http.go:279` before `:307`;
+  `server.go:2140` before `:2158`). At a restart, the data store's open makes those `.snap.db` files and the backend
+  (`bootstrap.go:322-345`) what the new incarnation's `sd` (`srvSnapSd γd γf`) certifies.
+- **Proposed change.**
+  1. `memberR_alloc_restart`: the post's `rcpts (snapAvailR γa) L` is dropped. Arm `R` is still allocated with `L`'s
+     receipts inside the member invariant, which `member_crash` uses to refute arm `U`. No user.
+  2. `Specs/WalLive.lean`: the live part (the names above) is deleted. The pure relations (`saveRel`, `syncRel`,
+     `saveSyncRel`, `WriteOk`) and `Clb_cmp.law` and `rcpts` stay. The header says the live representation is
+     `rnDurInvK` with its WAL slot (`InvWalCrash.lean`), with the writes being its `rnDurK_*.law`s.
+  3. Proposed for the lead (`FacadeImage.lean`; not edited here):
+     - `ImgR` gains a row `SD : GooseLocalGS GF → GName → Nat → IProp GF`, persistent. The instance is
+       `srvSnapSd γd γf (W64 j)`, the WAL's `νk.sd`.
+     - `walOpen` takes `(γd : GName)` in place of `(γa : GName)` and `□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd j` in place of
+       `rcpts (snapAvailR γa) A`. Its keep is `walKeep_crash.spec R.K (R.SD L γd) WK tokW (R.RestW L) (R.ProtoX L)`.
+     - `dataOpen` gains `(C : List R.K.P.Ent) (A : List Nat)` and `MOk C (R.K.αd d) A`. Its post gives
+       `□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd j`, and its store's law is `dataStoreR_crash.spec R.K γd (R.SD L γd) DS tokD (R.RestD L)`.
+  No axiom and no top-level statement.
+- **Decision.** Accepted (coordinator, 2026-12-11: C9 approved as designed; WalLive retirement approved; facade files
+  left to the milestone-1 lead).
+- **Result (raftcrash-c10/2026-12-11).** C9's raft side:
+  - `rnDurK_allocH.law` (`InvWalCrash.lean`, a new law; no existing statement changes) is proved by
+    `rnDurK_allocH_law_holds`.
+  - `WalKeepK.lean`'s `walReadsCommitted_of_WOk` gives its slot premise from the image's `WOk`, `Clb`, the records'
+    `SDK sd` and `□ sd 0`.
+  - Items 1-2 are on `raftcrash-c10skel/2026-12-11`.
+- **Result, item 3 and the real instance (branch `raftcrash-facade/2026-12-11`, off `d4-m1-facade` @ `f0142522b4`,
+  coordinator 2026-12-11).**
+  - The lead's `f0142522b4` already had the `SD` row and `walOpen`/`walHandover` at `R.SD L γd`, without the
+    receipts. What was left of item 3:
+    - `dataOpen` gains `C A` and `MOk C (R.K.αd d) A`, and its post gives `□ ∀ j ∈ A, R.SD L γd j`;
+    - `walOpen` takes those certificates;
+    - `imgR_bootImage` passes them;
+    - `FacadeBootOnly`'s vacuous proofs gain the binders.
+    `FacadeFresh` needs no change: a first start hands the slot over at the empty history, where
+    `walReadsCommitted_nil` needs no certificate.
+  - The real instance is `robust/WalKeepBorn.lean`'s `walKeep_crashK_born`: `walKeep_crash.spec (skelK cl) (SDK νk.sd)`
+    at `RestW := bornRestW` (`walBornC`), `Proto := raftProtoX` and the WAL store's part `crashed -∗ |={⊤}=> bornResidue`.
+    - For it, `walKeep_crashK` now takes the WAL side's crash as a resource `WS` in `tokW`, opened at the crash,
+      instead of a closed entailment: the store's residue exists only after the crash.
+    - `srvSnapSd_zero` and `walReadsCommitted_of_WOk_srv` give `□ sd 0` and the slot's premise at
+      `sd := srvSnapSd γd γf`.
+- **Revision (coordinator ruling 2026-12-11, kveq's seam): `SD` takes the per-open `γf`.**
+  - Defect: the facade's `SD L γd j` cannot be the dist's `srvSnapSd γd γf j`. `γf`, the backend's durable-index
+    floor, is allocated at each open inside `dataOpen`, not as a function of `(L, γd)`. Hiding it behind an existential
+    would break `srvKB`'s `k.νk.sd = srvSnapSd k.γd γf`.
+  - Evidence: etcd's `bootstrap()` opens the backend before the WAL (`bootstrapBackend` before
+    `bootstrapWALFromSnapshot`), so the WAL's open can take what the backend's open allocated.
+  - Change (on `raftcrash-facade/2026-12-11`):
+    - the row is `ImgR.SD : GooseLocalGS GF → GName → GName → Nat → IProp GF` (`SD L γd γf j`; also `m1/FacadeRows`,
+      `m1/FacadeInst`, and the boot-only `SD := False`);
+    - `dataOpen` and `dataHandover` return `γf`, and `walOpen` and `walHandover` take it;
+    - `keepImg` and `freshCell`'s live arm hold `γf` beside the keeps;
+    - `fresh_handover` runs the data store's handover before the WAL's, as `bootstrap()` does.
+    The real instance is unchanged: `walKeep_crashK_born` is stated at `SDK νk.sd` with `νk.sd = srvSnapSd γd γf`.
+  - Decision: ruled by the coordinator, 2026-12-11; kveq builds D9's `dataOpen` in this shape.
+
+## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
+
+- **Spec.** `skel/MemberCrash.lean`: `walKeep_crash.spec` (the WAL keep's crash law), `dataStoreR_crash.spec` (the
+  data store's), `member_crash` (their composition); `walKeep_of_live` (the bridge from `Specs/WalLive.lean`'s
+  `walLive_crash.spec`, retired with `walLiveInv`, design §3).
+- **Defect.** `walKeep_crash.spec` asks the WAL's live representation for the member's receipts
+  `rcpts (snapAvailR γa) A` of every read's snapshot record (I-S). The real representation (`rnDurInvK`, C11)
+  certifies a record `j` only through its snapshot hook `νk.sd`, which the dist instantiates as `srvSnapSd γd γf j`
+  (`BackendKeep.lean:77`: the record's `.snap.db` saved, or the backend's durable floor at least `j`), i.e. K1's
+  `dbOK d j` in the data directory's terms. Nothing on the WAL side can mint `snapAvailR γa j` (a ghost name of the
+  member invariant). The statement put I-S on the wrong component.
+- **Evidence.** I-S holds because etcd writes the data before the record that names it:
+  - a received snapshot: rafthttp's snapshot handler saves the `.snap.db` (`SaveDBFrom`, synced and its directory
+    synced, `server/etcdserver/api/rafthttp/http.go:279`, `api/snap/db.go:49-78`) before handing the message to raft
+    (`http.go:307`, `Process`), whose `Ready` writes the record (`server/etcdserver/raft.go:257`,
+    `storage.SaveSnap`, `server/storage/storage.go:69`, `w.SaveSnapshot`);
+  - the apply thread's own snapshot: `s.KV().Commit()` (`server/etcdserver/server.go:2140`) makes the backend durable
+    through the index before `s.r.storage.SaveSnap(snap)` (`server.go:2158`);
+  - a restart checks the record against the backend (`bootstrap.go`'s `newestSnapshotEntry` and the backend's
+    consistent index).
+  (etcd at the fork's pin, the go-src checkout `d3feef9bc`.)
+- **Proposed change.** A record certificate `SD : Nat → IProp GF` (persistent) replaces the receipts:
+  1. `walKeep_crash.spec SD WK tokW RestW Proto`: the post's `rcpts (snapAvailR γa) A` becomes
+     `□ ∀ j, ⌜j ∈ A⌝ → SD j` (`γa` dropped).
+  2. `dataStoreR_crash.spec γd SD DS tokD RestD`: also takes `□ ∀ j, ⌜j ∈ A2⌝ → SD j` for extra records `A2`, and its
+     post's slice is `MOk C' (αd dcur) (A ++ A2)` (the store turns a certificate into `dbOK`, and keeps the
+     rename row for it).
+  3. `member_crash`: takes `SD`; applies the WAL's law first, then the store's with the WAL's records; the member's
+     receipts still refute arm `U` (`snapAvailR_empty`); `rcpts_sub` is no longer used here.
+  4. `walKeep_of_live` is deleted (it bridged the retired `walLive_crash.spec`; no user).
+  The dist instance: `SD j := srvSnapSd γd γf (W64 j)` (the WAL's `νk.sd`).
+  Moves: `skel/FacadeImage.lean` and `skel/FacadeFresh.lean` (on `d4-m1-facade`, not edited here; the lines are in
+  the raftcrash HANDOFF): `ImgR`'s rows pass `SD`, `walKeep_crash.spec` loses `γa`, `dataStoreR_crash.spec` gains `SD`.
+  No axiom and no top-level statement.
+- **Decision.** Accepted (coordinator, as lead, 2026-12-11, ruling (B) on the C10 design note; E informed).
+- **Result (raftcrash-c10/2026-12-11).** The WAL side is proved against the new statement:
+  - `etcdserver/robust/WalKeepK.lean`'s `walKeep_crashK` proves `walKeep_crash.spec (skelK cl) (SDK νk) …` at
+    `WK := rnDurInvK ∗ isCluster ∗ ∃ γw md, walHandedK`, generic in `RestW`/`Proto`;
+  - `SDK νk j := ⌜j = 0⌝ ∨ ∃ x, ⌜uint.nat x = j⌝ ∗ □ νk.sd x` (`rsOf`'s `recs = [σ.b]` includes `0`).
+  For it, C11's slot carries each read's record certificate too (see C11's entry, revision 2).
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
@@ -2212,6 +2746,28 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     the only claim-more row, approved by E (7597331824), for Frans. Justification: the body is `WithOptions` and
     `Sugar` (`zap_raft.go:39-42`), and a nop core never encodes the name.
 - **Decision.** Approved, coordinator-E #85 7597331824 (option (g)).
+## 2026-12-11: the low-level `bootstrapBackend.spec`'s first-start error arm `err ≠ nil ∧ xb` over-approximates Go; no change, the skeleton's `dataU.bootstrapBackend.spec` gets an error arm instead (etcd-grove-d4 M1 data D3 sub-helper, branch `d4-m1-data-d3/2026-12-11`)
+
+- **Spec.** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean:151`, proved), its
+  `haveWAL = false` arm (`:198`), over `schema.Validate.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean:55-61`,
+  proved, post `RET #err; RT`). Consumer: the skeleton's `dataU.bootstrapBackend.spec`
+  (`Proof/.../dist/crash/skel/Specs/BootOps.lean:225-233`), which had no error arm. SpecPlan: none.
+- **Defect.** When the backend file exists (`Exist` true, so `xb`), the low-level spec admits an error from
+  `schema.Validate`. Go returns nil there in milestone 1: `unsafeValidate` returns nil when
+  `UnsafeDetectSchemaVersion` fails (`server/storage/schema/schema.go:35-43` at the fork `ffcd2bf6e`), which it does with no
+  `storageVersion` key and stored term 0 (`:95-109`); before `Start` nothing writes `storageVersion` (its writer
+  `UnsafeMigrate` runs from the server, `server/etcdserver/adapters.go:84`). The case is reachable: a crash after
+  `bootstrapBackend` (`bootstrap.go:102`) and before `bootstrapNewWAL` (`:128`, `:231-233`) leaves the backend with no
+  WAL, and the next start runs `Validate` (`:359-368`). So the skeleton's no-error statement was unprovable from its
+  callee (our spec gap, not an etcd bug).
+- **Evidence.** The D3 sub-helper's finding (`/shared/tmp/etcd-grove-d4/hsc/m1-data-d3-handoff.md`, Finding D3-1).
+- **Change (before → after).** None to the low-level specs. The skeleton's `dataU.bootstrapBackend.spec` gains an
+  error arm `⌜err ≠ nil⌝` that gives nothing back (`d4-skel` a9809a2481); the store's invariant stays valid through the
+  deferred `be.Close()` (`bootstrap.go:327-331`), the body in `opened`/`moved` with the commit invariant on its closed
+  side, which the crash (D6) accepts. Strengthening `schema.Validate.spec` (option (a)) was dropped: it would tie
+  milestone 1 to the `monitorStorageVersion` axiom, still under review.
+- **Decision:** lead, 2026-12-11, option (b).
+
 ## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
 
 - **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom
@@ -38069,6 +38625,423 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `simp`; under the axioms' own `Γ.auth = true` the auth-off branch, where the new names sit, is unreachable. Ruled
   neutral by coordinator-E, #84 7640063480. (3e)'s carrier note was written after the code; future notes first.
 
+## 2026-12-11 R2: RenewHTTP proved over ClientDo (D2, E #84 7637478512) (stopped: needs `memberNet` on the request path)
+
+- **Spec:** `leasehttp.RenewHTTP.spec` (`Spec/.../lease/leasehttp/RenewHTTP.lean`), the axiom `RenewHTTP.wp_proof`; with
+  it `EtcdServer.LeaseRenew.spec` (pg81 option A), `leasehttp.renewFnOk`, `raftProto`, `http.namesOnlyReq`,
+  `NetNames`/`NetPayload`, and the axiom `etcd_dist.NewPeerHandler_dist.wp_proof` (through `raftHttpNet`). Design:
+  `/shared/tmp/lease-renew-r2.md` (branch `lease-timing-renew/2026-12-11`). SpecPlan: no counterpart of the promise.
+- **Defect:** `RenewHTTP` is an axiom whose nil arm carries no promise, so `LeaseRenew`'s forwarded path cannot give
+  the renewal promise `leaseRenewAsPrimary` now mints (pg81, deferred as option A).
+- **Blocker (found first, before any Lean edit).** `RenewHTTP` over `ClientDo` takes `http.httpProtoAt host P` of the
+  leader's host (as `TimeToLiveHTTP.spec`); its one caller `LeaseRenew` can get it only from `peerAddrsOk γn`
+  (`rafthttp/MemberNet.lean:50`), which today is only inside `rafthttp.memberNet` (`NewServer.specCase`): the request
+  path has `srvPeerUrlsPlain` (`srvPeersOk`) and `transport.peerRtOk` (`srvPeerRt`), neither an address fact. This is
+  "lease 7(b)" Phase B (2026-12-09, #84 7554089587) and T5(b)'s δ ("held until `memberNet`"). Proving `RenewHTTP`
+  alone (exported, unlinked, as `TimeToLiveHTTP`) does not retire the axiom. Per the brief: stopped, no R1 fallback.
+- **Proposed texts (for when Phase B lands; none edited):**
+  1. `NetNames` gains `rnw : GName`; `renewSent Rh γk oτ0 := ghostMapElem Rh.γrnw γk DFrac.discard oτ0` (persistent);
+     `renewRegInv Rh := inv renewRegN (∃ m : GMap GName (Option Nat), ghostMapAuth Rh.γrnw 1 m)`, in `netHttpOk`.
+  2. `NetPayload` gains `renewP : w64 → Rat → w64 → IProp GF` (persistent); `srvNet` sets `renewP id τ0 ttl :=
+     iprop(⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl))` at the
+     cluster's KV names `γk` (`srvNet`'s `SrvRaft` does not carry them today: a parameter or field, to decide).
+  3. `raftProto Rh`'s `req` gains `(⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ → ∃ oτ0 : Option Nat, renewSent Rh γk
+     oτ0 ∗ lease.realTimeLbX oτ0)`; its `resp` gains `(⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ → □
+     ∀ (c : EtcdPb.LeaseKARespC) (oτ0 : Option Nat), ⌜w = EtcdPb.leaseKARespEnc c ∧ EtcdPb.leaseKARespUfValid c⌝ -∗
+     renewSent Rh γk oτ0 -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)` (`realTimeLbX` moved
+     down where rafthttp sees it, text unchanged).
+  4. `http.namesOnlyReq` gains `∧ ¬ (R.meth = go!"POST" ∧ R.path = go!"/leases")` (`RenewHTTP`'s request is of the
+     names-only shape; the `/leases/internal` precedent).
+  5. `leasehttp.RenewHTTP.spec`: binders `+ (host : GoString) (γn : NetNames GF) (oτ0 : Option Nat)`; premises `url =
+     http.urlOf host go!"/leases" → http.urlHostOk host →` (replacing `⌜∃ u, url = u ++ go!"/leases" ∧
+     types.plainPeerURL u⌝`); pre `transport.peerRtOk rt ∗ http.httpProtoAt host (raftProto (netRh γn)) ∗ renewRegInv
+     (netRh γn) ∗ lease.realTimeLbX oτ0` (replacing the `*http.Transport` type fact); nil arm `⌜err = GoInterface.nil⌝ ∗
+     ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ γn.N.renewP id (τ0 : Rat) ttl`; error arms unchanged. Proved over `ClientDo`; the
+     axiom retires (−1).
+  6. `leasehttp.renewFnOk X rf` takes `N` and `oτ0`: pre `+ lease.realTimeLbX oτ0`, post `+ (⌜err = GoInterface.nil⌝ -∗
+     ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ N.renewP id (τ0 : Rat) ttl)`; `LeaseHandler` passes the request's `oτ0` to
+     `leaseRenewAsPrimary` (today `none`).
+  7. `EtcdServer.LeaseRenew.spec` (pg81 (A)): binder `(oτ0 : Option Nat)`, pre `+ lease.realTimeLbX oτ0`, nil arm `+
+     (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ∃ e : w64, validUntilUnderK ρ.kv id e
+     (promiseUntilK (τ0 : Rat) ttl))`, from both paths.
+- **Axiom texts and exemptions.** `NewPeerHandler_dist.wp_proof`: its post `http.handlerOk (raftHttpNet (netRh γn)) pa
+  …` claims more (decodable `/leases` `200`s carry `γn.N.renewP`) for more request knowledge, and needs `γn.N = srvNet
+  …` at the server's KV names in its pre (`srvNetMember`); its claim is the proved lease route's
+  (`NewPeerHandlerDistProof.lean`). `namesOnlyReq`'s narrowing (text 4) touches every axiom naming it (`Serve_ok`/
+  `Serve_dist`, `goose_adequacy_start`, `bootstrap`'s, `versionHandler.wp_proofRaft`, `peerMemberPromoteHandler`'s raft
+  form, `promoteHTTPOk`): each remaining names-only sender to be shown not to `POST /leases`. `raftProto`'s and
+  `NetNames`/`NetPayload`'s changes reach every dist statement through `httpProtoAt`/`raftHttpNet`.
+- **Status:** stopped (R2, 2026-12-11) before any Lean edit: needs `memberNet` (Phase B).
+- **Decision:** pending (coordinator-E).
+- **Session 2 (2026-12-12, after Phase B, lean `29402bd6b5`).** Re-checked against Phase B's texts: `srvLeaderUrls γ urls`
+  (`PeerUrls.lean`) and its `srvLeaderUrls_hosts` give, for each leader URL `u`, `u = "http://" ++ h`, `urlHostOk h`,
+  `httpProtoAt h (raftProto (netRh γn))` and `γn.N = srvNet γ`: §0's blocker is gone. Two texts change from the entry:
+  - **(new, trusted) the URL.** `LeaseRenew` calls `RenewHTTP` at `u ++ "/leases"` = `"http://" ++ h ++ "/leases"`, but
+    `http.NewRequest_spec` (an axiom's text, `net/http/Boundary.lean:1541`) takes only `u = http.urlOf host path`, and
+    `urlOf` is opaque: text 5's premise `url = http.urlOf host "/leases"` is not dischargeable at the caller. Its
+    docstring (`urlHostOk`, `Boundary.lean:420-424`) already claims the concatenated form (measured,
+    `examples/premisefix/httphost`). Proposed: `NewRequest_spec`'s premise `u = urlOf host path` becomes `u = urlOf host
+    path ∨ u = go!"http://" ++ host ++ path` (walk: a weaker premise, every proved caller unchanged; claim measured by
+    the existing example). STOPPED here: E's OK needed.
+  - **(texts 1-2 refined, not trusted) the registry and the law are abstract.** Implemented in
+    `leasehttp/RenewProto.lean`: `renewSent γr γk oτ0`, `renewRegInv γr` (a registry name `γr`, no `NetNames.rnw` field
+    yet), `renew_ticket_alloc`, `renewSent_agree`, and `renewProtoOk P γr K rp` (the request not streamed; registered
+    with `K oτ0`, `RenewHTTP`'s request is `P`'s; a decodable `200` gives `rp c.id τ0 c.ttl`). Text 5 is
+    `Spec/.../leasehttp/RenewHTTPProto.lean`'s `RenewHTTP.specProto` (abstract in `P`, `γr`, `K`, `rp`; transitional,
+    the axiom's `RenewHTTP.spec` untouched). `etcdserver/RenewForward.lean`: the server's `rp`, `renewPromiseK ρ.kv`,
+    and `renewPromiseK_nilArm` (its nil arm is `LeaseRenew.spec`'s forwarded nil arm, ka branch's text).
+  - Texts 3-4 (`raftProto`'s `/leases` clauses, `namesOnlyReq`'s narrowing), `NetNames.rnw`/`NetPayload.renewP` and the
+    `NewPeerHandler_dist` walk are unchanged and still trusted: what makes `renewProtoOk (raftProto (netRh γn)) γn.γrnw
+    lease.realTimeLbX (renewPromiseK ρ.kv)` true. Not edited (E pending).
+- **Session 3 (2026-12-12): rulings (coordinator-E, #84 7642487848).** (U) approved as proposed, to Frans (the exact
+  disjunct may be narrowed by the parallel refutation session, `/shared/tmp/lease-url-axiom.md`); texts 3 and 4 approved
+  as design.
+  - **(U) as proposed is FALSE** (the parallel refutation, `/shared/tmp/lease-url-axiom.md`, measured by
+    `examples/premisefix/httplitpath`, `f2d64fe258`): for a path with `?`, `#`, `%` or a control byte, `NewRequest` of
+    the literal `"http://" ++ host ++ path` changes `Path` (query, fragment, unescaping) or errors (`"/a%zz"`,
+    `"/a\n"`), so `if err != nil { panic }` would get a no-panic proof. Narrowed by coordinator-E.
+  - **(U) applied, narrowed** (its own commit): `http.NewRequest_spec` (`net/http/Boundary.lean`, the axiom
+    `http.NewRequest_ok`'s text): premise `u = urlOf host path` → `u = urlOf host path ∨ (u = go!"http://" ++ host ++
+    path ∧ urlPathUnreserved path)`, with the new pure definition `http.urlPathUnreserved path := ∀ c ∈ path,
+    urlHostByte c ∨ c.toNat = 47 ∨ c.toNat = 95 ∨ c.toNat = 126` (RFC 3986's unreserved bytes and `/`, where the literal
+    string is `urlOf`'s byte for byte: TestIdentical). Walk: pre side, a weaker premise (the axiom claims more: the
+    literal URL of an unreserved path). Callers adjusted in place (`Or.inl`): `createPostRequest`, `streamReader.dial`,
+    `TimeToLiveHTTP`; `RenewHTTP`'s discharges `urlPathUnreserved "/leases"` by `decide`.
+  - **Docstring bug fixed** (this repository's, found by the refutation): `http.urlHostOk`'s docstring claimed that
+    `NewRequest` of `"http://" ++ host ++ p` gives `Path = p` for any `p` starting with `/`; false by the same cases.
+    Now: for `p` with `urlPathUnreserved p`. (`ClientGet_spec` was not affected: it takes `urlPathPlain` and allows an
+    error.)
+  - **`RenewHTTP.wp_proofProto`** (`Proof/.../leasehttp/RenewHTTPProto.lean`, over `ClientDo`, unlinked):
+    `specProto`'s URL premise is now the literal `url = "http://" ++ host ++ "/leases"` ((U)'s form, what `LeaseRenew`
+    passes). Two findings change what texts 3 and 5 need:
+    1. **Decodability (text 3 must differ; STOPPED there).** On an undecodable `200`, `RenewHTTP` returns
+       `fmt.Errorf("lease: %w. data = \"%s\"", err, b)` of `proto.Unmarshal`'s error, of which nothing is specified
+       (`UnmarshalPb.spec`), so its `notLeaseNotFound` is not provable without a new trust-boundary law. The proof
+       takes instead a fourth law of `renewProtoOk`: every `200` to the renewal is a decodable
+       `LeaseKeepAliveResponse` (`∃ c, w = leaseKeepAliveRespEnc c ∧ leaseKeepAliveRespUfValid c`), as `ttlProtoOk`
+       for `/leases/internal`. At `raftProto` this is a pure clause of `raftRespOk` (proposed: `R.meth = "POST" ∧
+       R.path = "/leases" ∧ st = 200 → leaseKABodyOk w`, the `leaseTTLBodyOk` precedent), which approved text 3
+       ("a decodable `200` only") does not have. Alternative: a new axiom (proto's errors and their `%w` wrap are
+       not `ErrLeaseNotFound`). Either is a trusted text outside the approved design: E's ruling needed.
+    2. **`fmt.Errorf` of a `[]byte` (no spec).** On an unknown status `RenewHTTP` returns `fmt.Errorf("lease: unknown
+       error(%s)", b)` with `b` a `[]byte` (`TimeToLiveHTTP` passes `string(b)`); no `fmt.Errorf` spec admits a slice
+       argument (`notes/perennial-changes.md`, "Errorf of lent bytes"). That branch is a `sorry`: the axiom's
+       retirement would trade it for a `sorry` until Perennial's `Errorf` lends bytes (or a local trust-boundary
+       spec, E's call).
+    `leasehttp.errStr_notLeaseNotFound` moved down from `TimeToLiveHTTP.lean` to the defs module `leasehttp/ErrStr.lean`
+    (statement unchanged; a proof module imports no proof module).
+- **Session 4 (2026-12-12): rulings (coordinator-E, #84 7643037197).** (U): the narrowed disjunct stays, to Frans.
+  (D)(a): `raftRespOk` gains the pure clause `R.meth = "POST" ∧ R.path = "/leases" ∧ st = 200 → leaseKABodyOk w`
+  (`leaseKABodyOk w := ∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧
+  EtcdPb.leaseKeepAliveRespUfValid c`, `rafthttp/Stream.lean`, on `leaseTTLBodyOk`'s pattern), proved by the handler;
+  `renewProtoOk`'s fourth law is met through it (`raftProto_resp_leases`). (F)(i): the `[]byte` `Errorf` `sorry`
+  (`RenewHTTPProto.lean`) stays until Perennial's change lands. Texts 3 and 4 approved as design.
+  - **(D)(a) applied (trusted text: `raftProto`, through `raftRespOk`).** `leasehttp.leaseProtoOk`'s `/leases` `200`
+    clause narrows from "any body" to a `leaseKABodyOk` body (`raftProto_leaseProtoOk`), and `leaseHandler.ServeHTTP`
+    proves it (its `200` is `proto.Marshal` of `&pb.LeaseKeepAliveResponse{ID, TTL}`, unknown fields valid by
+    `leaseKeepAliveRespRoC_valid`). Walk: post side of the handler's statements (a `/leases` `200` of a raft member
+    claims a decodable body: `NewPeerHandler_dist` claims more); pre side for a client (`raftProto.resp` gives more).
+  - Not yet applied in this session: text 3's spatial clauses (`req`'s `renewSent`/`realTimeLbX`, `resp`'s promise),
+    texts 1-2 (`NetNames.rnw`, `NetPayload.renewP`, `srvNet`'s promise at the KV names: still "to check", `SrvRaft`
+    carries no KV names and `srvNet` has 71 importing files), text 4 (`namesOnlyReq`), the handler's promise, the link.
+- **Session 5 (2026-12-12): the import moves, and the open point "srvNet's `renewP` needs the KV names" (proposal; NOT
+  applied, for coordinator-E).**
+  - **Moves (names and statements unchanged; no trusted text):** `lease.reachedBy`, `lease.realTimeLbX` (with their
+    `Persistent` instances) out of `lease/InvLessor.lean` into the new defs module `lease/RealTimeReached.lean` (imports
+    only `GooseLang.Ext.Clock.RealTime`; `InvLessor` imports it), so that `rafthttp` can name `realTimeLbX` (text 3's
+    `req` clause); `leasehttp.renewRegN`, `renewSent`, `renewRegInv`, `renew_ticket_alloc`, `renewSent_agree` out of
+    `leasehttp/RenewProto.lean` into `rafthttp/Stream.lean` (namespace `leasehttp` kept, beside `streamReg`), so that
+    `raftProto` can name them (`leasehttp/Defs` imports `Stream`: no cycle).
+  - **The problem.** Text 2: `NetPayload.renewP` is instantiated by `srvNet γ` as `leaseRenewAsPrimary`'s nil arm,
+    `⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e, validUntilUnderK γk id e (promiseUntilK τ0 ttl)`, which needs KV names
+    `γk`; `srvNet` is a function of `γ : SrvRaft` alone, and `SrvRaft` (`SrvRaftLog.lean`) has none. The leader makes the
+    promise at its own `ρ.kv`, the follower (`LeaseRenew`'s nil arm) needs it at its own `ρ.kv`: the two differ on a
+    member's own fields (`cok`, `hi`, `hist`, slots, prefix) but are `kvCongr` (every member's KV names are congruent
+    to the cluster's, `DistView.kv`), and `validUntilUnderK` reads only `kvCongr`'s fields (`lp`, `rlog`, `c0`, `ch0`,
+    `log0`, `lm`, ...: `kvInvOn_congr` unfolds it), so a promise transfers between congruent names.
+  - **Options.**
+    - (a) a field `SrvRaft.kv : KVNames`: `KVNames` (`InvRequest.lean`) is above `SrvRaftLog` (InvRequest imports it),
+      so `KVNames` and what it names (`IdNames`, `apply.Chain`, `mvcc.Log`, `lease.Mode`, `LeaseTimeNames`, ...) would
+      move below `SrvRaftLog`: a large move, and every axiom reaching `SrvRaft` reaches `KVNames` through it.
+    - (b) a parameter `srvNet γ γk`: 113 files name `srvNet` (71 import its module); the texts of `srvPeerUrlsOk`,
+      `srvPeersOk`, `srvReqFieldsAtM`, `isServerReqM`, `srvNetMember`, ... all gain it, and with them every axiom in
+      WALK below: a text change in each, to classify one by one.
+    - (c) `renewP` quantified/existential over KV names with no tie: not usable. `∃ γk, promise γk` gives the follower
+      a promise at names it cannot relate to its own; `∀ γk, tie γ γk -∗ promise γk` needs a tie from `SrvRaft`'s
+      fields, and they determine only `rlog` (`= γ.log`), not `lp`, `c0`, `ch0`, `log0`.
+    - **(d), proposed: a pin.** `SrvRaft` gains `kvp : GName := 0`, the name of the cluster's KV-names pin, and
+      `srvNet γ`'s promise is existential behind it:
+      `renewP id τ0 ttl := ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗ (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗
+      ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl))` (the `KVNames.wlg`/`kvWlIs` pattern: a ghost name
+      in the record, the value pinned). `SrvNet.lean` already reaches `InvRequest` (through `ImageOn`), so `KVNames`
+      moves nowhere. The default keeps every `{ … }` literal; the one anonymous constructor
+      (`SrvRaftLog.lean:2618`, the cluster's allocation) gains the name. A member holds the pin with its tie,
+      `∃ γk, dghostVar γ.kvp DfracDiscarded γk ∗ ⌜kvCongr ρ.kv γk⌝` (proved, allocated where the cluster's KV names
+      are, in the starts that build `DistView.kv`; on the request path in the member's server predicate), and with
+      a lemma `validUntilUnderK_kvCongr` the leader wraps its promise into `renewP`, the follower unwraps it at its
+      own `ρ.kv`. This is the `LessorTimeNames.nx` precedent (`/shared/tmp/lease-nx-walk.md`, ruled neutral by E):
+      a record field read only under an `∃` behind a pin, constrained by no post.
+      Trusted texts touched: `SrvRaft` (one defaulted field) and `srvNet` (text 2's `renewP`, its value as above);
+      the member's tie goes in the member's server predicate on the request path (`isServerReqM` or `srvReqFieldsAtM`:
+      a premise of the axioms that take it, pre side, claims less) and in `NewPeerHandler_dist`'s pre (text 5 already
+      asks the srvNet/KV tie there).
+  - **Finding (for the order of work): items 3-5 of the handoff are not independent of the axiom's retirement.**
+    `namesOnlyReq`'s narrowing (text 4) and `raftProto.req`'s `/leases` clause (text 3) cannot land while the axiom
+    `leasehttp.RenewHTTP.wp_proof` stands: its docstring's soundness argument is that its request is names-only
+    ("its request's path is now `/leases` … so it is names-only under `http.namesOnlyReq`"), and its pre takes no
+    protocol fact; narrowed, a program could `POST /leases` (through the axiom) to a protocol that no longer admits it,
+    and `Serve_ok` would hand the handler `P.req` of it (the `renewhttp-anyurl` counterexample). And with the `req`
+    clause, `raftProto_namesOnlyOk` fails unless `namesOnlyReq` excludes `/leases`. So texts 3 (req) and 4 land with
+    the link of `wp_proofProto` (item 7), in one change; text 3's `resp` promise needs text 2, which needs this point.
+    Only `NetNames.rnw` with `renewRegInv` in `peerAddrsOk` (text 1) is independent; not started this session.
+  - **WALK** (fresh `tcb.json`, `tmp/r25-walk.py`, which axioms' statements reach `srvNet` and `SrvRaft`):
+    Fresh full VM build at `1c5be13492` (green), `tcb.json` read in the same `vmlake env` call:
+    - `srvNet` is reached by 7 axioms: `leaseTimeToLive`, `monitorClusterVersions`, `monitorStorageVersion`,
+      `rangeStream`, `etcd_noRefusal` (all through `srvPeerUrlsOk <- srvPeersOk <- srvReqFieldsAtM <- isServerReqM`: pre
+      side), `Serve_dist` (pre, the same route), `NewPeerHandler_dist` (`srvNet <- srvProcOk <- srvNetMember <- spec`:
+      pre; its post `handlerOk (raftHttpNet …)` is where `renewP` becomes a claim, post side once text 2 lands).
+    - `SrvRaft` is reached by 18: the 7 above, `bootstrap.wp_proof{One,Restart,Unserved,_dist}` (`SrvRaft <-
+      bootstrap.spec*`), `RequestProgress_dist`, `Watch_dist`, `authd.{Lease_GrantOn,Lease_LeasesOn,Lease_RevokeOn,
+      Lease_TimeToLiveOn,WatchOn}_dist` (through `ServerRaftNames`/`ReqNames`). With (d), all 18 change fingerprint
+      through `SrvRaft`'s new field; none reads `kvp` except through `srvNet`'s `renewP` (under the `∃` behind the pin),
+      so the 11 that do not reach `srvNet` are neutral, as the `nx` rows; the 7 that reach `srvNet` are text 2's rows.
+    - Under (b) (a parameter) the 7 `srvNet` axioms' texts change (`srvPeerUrlsOk γ` and its users gain the names),
+      and every proof naming them (113 files). Under (a) all 18 also reach `KVNames` through `SrvRaft`.
+- **Session 6 (2026-12-12): the moves built; `bootstrap.wp_proof_dist`'s row classified; text 1 and design (d) planned,
+  not applied.** Rulings: design (d) approved with texts 1-4, (D)(a) and (U) (coordinator-E #84 7643699076); texts 3 and
+  4 land with the link of `RenewHTTP.wp_proofProto` and the axiom's retirement, as one change.
+  - **The moves** (session 5's, `lease/RealTimeReached.lean`, the registry in `rafthttp/Stream.lean`): VM targeted build
+    green (`tmp/r26-b1.sh`).
+  - **`bootstrap.wp_proof_dist`'s CHANGED row**, classified: path `raftRespOk <- raftProto <- etcd_dist.bootRTOk <-
+    bootstrap.specDist <- bootstrap.wp_proof_dist` (session 5's fresh `tcb.json`); the post `bootOk` does not reach
+    `raftProto` (no path). **Pre side, neutral in effect**: `bootRTOk` (`dist/S5Interim.lean:196`) is the boot round
+    tripper's contract, `httpProtoAtG a (raftProto (netRh γn))` for the other members' peer addresses; (D)(a) added a
+    `resp` clause for `POST /leases` with status 200 only, and `bootstrap` sends through that round tripper only
+    `isMemberBootstrapped`'s `GET <peer>/members` (`cluster_util.go:41-121`). The `req` side is unchanged.
+  - **Text 1 plan (finding: the dist's `memberNet` cannot share `gr` for `rnw`).** Ghost names are per functor: the
+    renewal registry (`GhostMapF GName (Option Nat)`) cannot be allocated at the name `gr` the stream registry
+    (`GhostMapF GName StreamKey`) was allocated at, and `etcd_dist.memberNet gr dir γ := ⟨srvNet γ, gr, dir, gr⟩` (and
+    `clusterNetAt`) build the network names from one name. So the dist needs a second cluster name. Plumbing only (no axiom
+    reaches `memberNet`, `clusterNetAt`, `peerRegInv`, `peerAddrG`: `r25-walk.py`, 0 axioms each). Proposed, simplest:
+    the dist's `gr : GName` becomes a pair `gr : GName × GName` (`.1` the stream registry, `.2` the renewal registry):
+    `memberNet gr dir γ := ⟨srvNet γ, gr.1, dir, gr.1, gr.2⟩`, `clusterNetAt` the same, `peerRegInv gr := inv streamRegN
+    (… gr.1 …) ∗ leasehttp.renewRegInv gr.2`, `peerRegInv_alloc` allocates both, `ClusterNames.net : GName × GName`
+    (the starts that pass `0` pass `(0, 0)`: `ClusterStart.lean:227,272,278,282`), binders `(gr : GName)` in
+    `S5Interim` (15), `MemberSplit` (3), `MemberDefs` (2), `ClusterStartD` (2), `StartOneSlice`, `putget/Defs`,
+    `putget/TopLevelRobustness`; `memberNet_reg : … .reg = gr.1`. Call sites `memberNet c.net …` are unchanged.
+  - **Text 1, the rest:**
+    1. `Net.lean`: `NetNames` gains `rnw : GName` (after `reg`); `leasehttp.renewRegN` moves here from `Stream.lean`
+       (namespace `leasehttp`, text unchanged) so that `netNames_alloc` can allocate the registry: a 4th conjunct
+       `inv leasehttp.renewRegN (∃ m : GMap GName (Option Nat), ghostMapAuth γn.rnw 1 m)`; its six callers
+       (`auth/MainAlloc`, `etcdstart/{Alloc,AllocN,AllocNOn,Alloc3,Alloc3On}`) destructure `⟨%γn, %Hγn, -, #Hreg, #Hrnw⟩`.
+    2. `InvNet.lean:77` `obtain ⟨N, g, dir, r⟩ := γn` gains a fifth binder.
+    3. `MemberNet.lean`: `peerAddrsOk γn := leasehttp.renewRegInv γn.rnw ∗ □ ∀ …` (trusted text, pre side of the 8 Phase B
+       axioms: approved text 1); add `peerAddrsOk_intro` (`renewRegInv γn.rnw ∗ □ ∀ … ⊢ peerAddrsOk γn`) and
+       `peerAddrsOk_at` (`peerAddrsOk γn ⊢ □ ∀ …`) and use them at the `iunfold peerAddrsOk` sites: `MemberNet.lean:120`
+       (`netHttp_reserve3P`: new premise `renewRegInv γn.rnw`), `etcdstart/AllocN.lean:92` (`netHttp_reserveLP`: same),
+       `etcdstart/StartRes.lean:235` (`memberStartRes_fresh1`: same premise; its 11 uses in `StartRes`), `StartOneSlice.lean:114`
+       (from `peerRegInv gr`'s `.2`), `MemberSplit.peerAddrsOk_of_facts` (from `peerAddrFactsAt`'s `peerRegInv gr`),
+       `PeerUrls.lean:161` (elimination: `peerAddrsOk_at`).
+    4. The premise ripples to the callers of `netHttp_reserve3P`/`netHttp_reserveLP`/`memberStartRes_fresh1`: the etcdstart
+       `Alloc*` lemmas (they have `#Hrnw` from step 1) and the examples' `Main`s (~25 files, `r26-grep.sh
+       'netHttp_reserve3P|netHttp_reserveLP|memberStartRes_fresh1'`), which take γn from an `Alloc*` lemma: thread
+       `renewRegInv γn.rnw` out of the `Alloc*` lemmas' posts (beside their `netHttpOk`). The `Spec/` files naming
+       `memberFreshRes` change only through its body (it contains `peerAddrsOk`).
+    5. Build targets: `Net`, `MemberNet`, `PeerUrls`, `InvNet`, `S5Interim`, `MemberSplit`, `StartOneSlice`, `StartRes`,
+       the `Alloc*`, then the full build; tcb `--check`: the 8 Phase B axioms change through `peerAddrsOk` (pre side), and
+       everything reaching `NetNames` through its new field (neutral: nothing constrains `rnw` but `renewRegInv`).
+  - **Design (d) plan:** `SrvRaft` (`SrvRaftLog.lean:91`) gains `kvp : GName := 0` (one anonymous constructor,
+    `SrvRaftLog.lean:2618`, gains it); `KVNames` is above `SrvRaftLog`, so the pin's value type is named in `srvNet`
+    (`SrvNet.lean`, which reaches `InvRequest` through `ImageOn`), not in `SrvRaft`. `validUntilUnderK_kvCongr`
+    (`InvRequest.lean`, beside `kvCongr` at :1776): `kvCongr γk γk' → validUntilUnderK γk id c X ⊢ validUntilUnderK γk'
+    id c X` (it reads `γk.lp` and `promiseWitK`'s fields). The member's tie `∃ γk, dghostVar γ.kvp DfracDiscarded γk ∗
+    ⌜kvCongr ρ.kv γk⌝`: allocated where `DistView.kv` is built (the dist starts) and carried on the request path (the
+    member's server predicate). Text 2 (`NetPayload.renewP`, `renewP_pers`) lands with it: every `NetPayload` literal
+    (one: `srvNet`, `SrvNet.lean:39-48`; none in the parts) gains the field.
+- **Session 7 (2026-12-12): design (d) and text 2 applied** (as approved, coordinator-E #84 7643699076; no text differs).
+  - **`SrvRaft.kvp : GName := 0`** (`SrvRaftLog.lean`, trusted record, one defaulted field): the name of the cluster's
+    KV-names pin; `srvLogInv_alloc` takes it (`kvp`, last, default `0`) and says `γr.kvp = kvp`.
+  - **Text 2: `NetPayload.renewP : w64 → Rat → w64 → IProp GF`, `renewP_pers`** (`rafthttp/Net.lean`); `srvNet γ`'s
+    (`SrvNet.lean`, the one literal) `renewP id τ0 ttl := ∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+    (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl))`, word for word
+    the approved value; its persistence by `srvNet_pureWand_persistent` (a pure premise's wand to a persistent
+    proposition, by cases), a local instance.
+  - **The pin and the tie** (defs, `SrvLink.lean`, beside `kvNames_countable`, which `dghostVar` at `KVNames` needs):
+    `srvKvPin γ γk := dghostVar γ.kvp DfracDiscarded γk`, `srvKvTie γ γk := ∃ γk', srvKvPin γ γk' ∗ ⌜kvCongr γk γk'⌝`,
+    `srvKvTie_of_pin`, `srvKvTie_congr` (along `kvCongr`, for a restart's names).
+  - **`validUntilUnderK_kvCongr`** (`InvRequest.lean`, beside `kvCongr`; with `_eq`, an equality): a promise reads only
+    `lp`, `rlog`, `c0`, `ch0`, `log0`, `lm`, all kept by `kvCongr`.
+  - **Allocated once per cluster**: `srvClusterBoot_allocGW` and `srvClusterBootOn_allocG` (`NewServerAlloc*.lean`)
+    allocate the pin's name before the cluster's names (`srvLogInv_alloc … γkp`), set it to the cluster's KV names
+    once they are built (`dghostVar_update`, `dghostVar_persist`), and return `srvKvPin γ γk` (a new conjunct after
+    `kvWlIs`/`kvInv`); `clusterAllocNC` receives it (`#Hkvp`). The other starts (`srvLogInv_alloc`'s other callers)
+    keep `kvp = 0`.
+  - **Not yet:** the members' tie on the request path (`srvKvTie γ ρ.kv` in the member's server predicate,
+    `srvReqFieldsAtM`/`isServerReqM`, pre side) and carrying the pin from `clusterAllocNC` through `clusterFacts`
+    (20 unfold sites in the dist's crash proofs) to the members' starts; nothing consumes `renewP` until texts 3+4.
+- **Session 8 (2026-12-12): session 7's build repaired; rows and E's `kvp` condition** (`/shared/tmp/lease-r2-rows.md`,
+  "Session 8").
+  - **Cause:** `srvNet_pureWand_persistent` (`renewP_pers`'s local instance) was declared in `SrvNet.lean`'s `defs`
+    section, so it took `[sem]` `[raftAsm]`, and `srvNet`, using it, took them too: callers without them
+    (`S5Interim.clusterNetAt`/`memberNet`, `NoRefusal`'s axioms) failed. **Fix:** the theorem over `GF` alone, in a
+    section of its own; `srvNet`'s signature is the one before text 2. No text changed.
+  - **Full VM build green** at the fix; `tcb-report --check`: 19 CHANGED (row (U); 7 through `srvNet`, text 2's, pre side,
+    `NewPeerHandler_dist`'s post side once texts 3+4 land; 11 through `SrvRaft` only), NEW `sorry` `leasetiming.Node`
+    (kind 11's), nothing GONE.
+  - **E's condition holds on the graph:** the 11 reach neither `SrvRaft.kvp` nor `SrvRaft.mk`; the 7 reach `kvp` only
+    through `srvNet`, inside `renewP`, which no axiom's cone projects. No post constrains `kvp`.
+- **Session 9 (2026-12-12): the pin to the members' starts; the tie's place on the request path, for E.**
+  - **Done (defs only, no axiom reaches it):** `etcdstart.clusterFacts` (`lib/etcdstart/AllocN.lean`) gains a last
+    conjunct `srvKvPin γ γk`, which `clusterAllocNC` receives from `srvClusterBoot_allocGW`/`srvClusterBootOn_allocG`
+    (`#Hkvp`). Every destructuring site ends in `-` but `clusterFacts_pin`'s (fixed). New: `clusterFacts_kvPin` and
+    `clusterFacts_kvTie` (`kvCongr γk' γk → clusterFacts γ γk … ⊢ srvKvTie { γ with reg := reg } γk'`): with
+    `memberBoot_of_sliceK`'s `kvCongr ρ.rd.kv γk`, a member's start has its tie at its own raft names. Walk (session 8's
+    graph, `tmp/r29-walk1.sh`): `etcdstart.clusterFacts`, `memberSlice`, `etcd_dist.memberStart`, `srvKvPin`: 0 axioms.
+  - **No proof-internal place for the tie on the request path (finding).** `LeaseRenew`'s forwarded arm needs
+    `kvCongr ρ.kv γk'` for the pinned `γk'` (`srvNet γ`'s `renewP`); nothing it holds relates the two (`kvInv ρ.raft
+    ρ.kv` and `leaseTimeInvK` own state at `ρ.kv`'s names, agreeing with no other names; `srvLeaderUrls`/`srvNet` know
+    `γ`, not `ρ.kv`). Every predicate of `LeaseRenew.spec`'s pre comes from its callers' pre, so the tie must enter a
+    text an axiom reaches. The lowest-reach predicate of that pre is `srvPeerRt s` (1 axiom, `Serve_dist`), which names
+    no `ρ`.
+  - **Walk of the approved place:** `isServerReqM` and `srvReqFieldsAtM` are each reached by the **same 7 axioms** as
+    `srvNet` (session 8's rows): `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}`,
+    `etcd_noRefusal` (`isServerReqM <- spec`, or `<- srvMonitorPermitM <- spec`), `Serve_dist` (`<- memberUpL <- spec`),
+    `NewPeerHandler_dist` (`<- spec`): **pre side in all 7** (each spec's `{{ … }}` pre; no axiom's post names
+    `isServerReqM`, so its producers are proofs: `Start`/`NewServer`, which get the tie from `clusterFacts_kvTie`). So
+    `srvKvTie ρ.raft.raft ρ.kv` in `isServerReqM` adds a persistent premise to 7 rows already CHANGED by text 2, no new
+    row. **Stopped for E** (coordinator's rule: a text axioms reach); not applied.
+- **Session 10 (2026-12-12): the tie in `isServerReqM` approved (E #84 7645143748); its producers measured; first step.**
+  - **Approved:** `isServerReqM` gains `srvKvTie ρ.raft.raft ρ.kv`, pre side only, on the same 7 rows; its producers get
+    it from `clusterFacts_kvTie` (the dist) and `memberBoot_of_sliceK`'s `kvCongr`.
+  - **Finding (no text differs; plumbing larger than planned):** `isServerReqM`'s only producer from scratch is `start`
+    (`EtcdServer__start.lean:597`, from `srvReqBuiltM`, the built part's request fields); `srvReqBuiltM` is built by the
+    four `NewServer` proofs (`NewServer.lean:2568`, `NewServerR.lean:2777`, `NewServerLent.lean:2599`,
+    `dist/crash/skel/NewServerFreshCore.lean:2613`) from their pres (`kvInv ρ.rd.raft ρ.rd.kv` sits beside it), so the tie
+    must come in through every `NewServer` spec's pre (`specGAtA` and its corollaries `specG`, `specGAt`, `specCase`
+    through `MemberDir.kvMember`, `specR`, `specC`, the dist's fresh-core specs) from the allocation, and the
+    single-server allocations (`etcdstart.Alloc`, `Alloc3`, through `srvClusterBoot_alloc`) dropped the pin. Walk
+    (session 8's graph): `start.spec`, `Start.spec`, `isServerBuiltCL`, `srvBuiltRCL`, `srvReqBuiltM`, `MemberDir.kvMember`,
+    `NewServer.{specGAtA,specG,specGAt,specCase,specR,specC}`, `srvClusterBoot_alloc`, `etcdstart.newServer.spec`:
+    **0 axioms each**: the whole threading is plumbing below the 7 rows, no new row.
+  - **Done:** `srvClusterBoot_alloc` returns the pin (`srvKvPin γ γk`, after `kvWlIs γk none`; its two callers
+    `etcdstart.Alloc`, `Alloc3` take it, unused yet).
+  - **Plan (one change, a session of its own; handoff "Session 10"):** (1) `srvReqBuiltM` gains `srvKvTie ρ.raft.raft
+    ρ.kv` after `kvInv`; `start` passes it to `isServerReqM` (new last conjunct; `isServerReqM_split` and the lemmas
+    destructuring it in `ReqOn.lean`, `LeasePrimaryOps.lean:458-481`; `processInternalRaftRequestOnce.lean:511,582`);
+    (2) `NewServer.specGAtA`'s pre gains `"#Hktie" ∷ srvKvTie γ ρ.rd.kv`, the four proofs frame it into
+    `srvReqBuiltM`; the corollary specs pass it (`specCase` through `MemberDir.kvMember` and `kvMember_intro`); (3) the
+    callers: single-server from the allocation's pin (`srvKvTie_of_pin`), dist from `clusterFacts_kvTie` with
+    `memberBoot_of_sliceK`'s `kvCongr`, restarts through `srvKvTie_congr`.
+- **Session 11 (2026-12-12): the tie threaded (WIP, red: the auth-on allocations).** As planned, but the NewServer pres
+  take `"#Hktie" ∷ srvKvTie ρ.rd.raft.raft ρ.rd.kv` (the read names, not `γ`: framed as is), and the member boots
+  (`memberBoot`, `memberBootOn`, `memberBootNM`, `memberRestartFacts`, `memberRestartBoot`) carry it after `kvInv`;
+  `memberBoot_ofK`/`memberBootNM_ofK` take the cluster's pin (`srvKvPin γ γk -∗`) and make the tie by `srvKvTie_congr`;
+  the restart allocation moves it along `restartNames`. No text approved or trusted changes beyond `isServerReqM`'s.
+  Left: `srvClusterBootOn_alloc` allocates no pin (default `kvp := 0`), so the auth-on producers (`memberBootOn_of*`,
+  `auth/MainAlloc`) cannot give the tie yet (handoff "Session 11").
+- **Sessions 12-13 (2026-12-12): the tie done, green.** `srvClusterBootOn_alloc` allocates the pin as `_allocG` does
+  and returns `srvKvPin γ γk` after `kvInv`; the auth-on producers (`memberBootOn_of*`, `alloc3OnHttp`,
+  `memberBootsOn_ofM`, `allocNOnM`, `memberBootOn_of_slice`, `auth/MainAlloc`) and the boot-only skeleton
+  (`NewServerFreshLaw4`, from `clusterFacts`' pin) give the tie; the restart tie is stated at `ρ.rd.raft.raft`.
+  `etcdserver/Results.lean`'s restatement drops the pin: the exported statement is unchanged. **Full VM build green**
+  at `d0b026a665`. TCB rows against session 10's: the same 20 (19 CHANGED axioms and `leasetiming.Node`'s sorry, no
+  NEW row, no GONE), identical without fingerprints; the fingerprints move on 7 axioms, exactly the 7 that reach
+  `srvKvTie` (all through `isServerReqM`: `leaseTimeToLive`, `monitorClusterVersions` (via `srvMonitorPermitM`),
+  `monitorStorageVersion`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (via `memberUpL`), `etcd_noRefusal`);
+  the other 12 do not reach it. The lease-timing collection fails on `leaseTimeToLive` only, as before. No approved
+  text changed.
+- **Session 14 (2026-12-12): text 1 begun (plumbing, no approved text changed).** (a) The dist's cluster registry name
+  `gr` is a pair (`etcd_dist.ClusterNames.net : GName × GName`; `.1` the stream registry, `.2` the renewal registry's
+  name, `r26-plan.md`): `memberNet gr dir γ := ⟨srvNet γ, gr.1, dir, gr.1⟩`, `clusterNetAt` the same, `peerRegInv` at
+  `gr.1`, `peerRegInv_alloc` returns `(g, 0)` until (b)/(c) allocate the renewal registry; the starts that allocate
+  none pass `(0, 0)`. Neutral by design (no axiom reaches these names, `r25-walk.py`). **Full VM build green** at
+  `3a682492b7`; TCB rows identical to session 13's, fingerprints included (20 rows). (b) written, unbuilt, on
+  `lease-timing-renew-wip/2026-12-12` (`91c3245631`); (c) not started.
+- **Session 15 (2026-12-12): text 1 (b) green; (c) walked, not started.** (b) (`NetNames.rnw`; `leasehttp.renewRegN`
+  moved to `rafthttp/Net.lean`; `netNames_alloc` allocates the renewal registry, its six callers take `#Hrnw`;
+  `memberNet`/`clusterNetAt` put `gr.2` in `rnw`) cherry-picked as `3d89d93ea9` (its subject still says "NOT BUILT":
+  it is built). **Full VM build green**; TCB rows against session 13's: the same 20, identical without fingerprints
+  (no NEW, no GONE); the fingerprints move on 8 axioms, exactly the 8 that reach `NetNames` (its new field, under
+  binders): the 7 that reach `srvKvTie` (through `isServerReqM`'s `srvPeerUrlsOk`) and `bootstrap.wp_proof_dist`
+  (through `etcd_dist.bootRTOk`). No approved text changed.
+  - **(c) walk (fresh graph):** `peerAddrsOk` is reached by 7 axioms, all through `isServerReqM`/`srvPeerUrlsOk`
+    (`leaseTimeToLive`, `monitorClusterVersions` via `srvMonitorPermitM`, `monitorStorageVersion`, `rangeStream`,
+    `NewPeerHandler_dist`, `Serve_dist` via `memberUpL`, `etcd_noRefusal`), and in each on the **pre side** (the
+    specs' preconditions; `etcd_noRefusal`'s left of `⊢`); no axiom's post gives it. `renewRegInv`, `renewRegN`,
+    `netNames_alloc`: 0 axioms. `restart/stop.lean:44`, `restart1/stop.lean:43`, `restartN/stop.lean:46` (posts
+    stating `peerAddrsOk γn`) are proved specs (`stop.wp_proof` theorems, no `sorry`; 0 axioms reach them). So (c)
+    (`peerAddrsOk γn := renewRegInv γn.rnw ∗ □ ∀ …`) makes the 7 axioms assume more (pre side), no new row expected.
+    Not started this session (budget: ~28 files, `r26-plan.md` step 3-4).
+- **Session 16 (2026-12-12): text 1 (c), the forwarded-renewal hop's registry in `peerAddrsOk`.** Plan (no approved
+  text changes: text 1 is the approved one): `leasehttp.renewRegInv` moves from `Stream.lean` to `rafthttp/Net.lean`
+  beside `renewRegN` (text unchanged), so that `MemberNet.lean` can name it; `peerAddrsOk γn := renewRegInv γn.rnw ∗
+  □ ∀ …` (pre side of the 7 `isServerReqM` axioms, session 15's walk), with `peerAddrsOk_intro`/`_at`/`_reg` used at
+  its unfold sites; `etcd_dist.peerRegInv gr` carries `renewRegInv gr.2` and `peerRegInv_alloc` allocates it; the
+  reserve lemmas (`netHttp_reserve3P`, `netHttp_reserveLP`) and `memberStartRes_fresh1` take `renewRegInv γn.rnw`,
+  from `netNames_alloc`'s fourth conjunct in the `Alloc*` lemmas and the examples' `Main`s.
+  Written in full (28 files) and the targeted VM build green (the changed modules and every `Main`/`Run` that calls
+  `memberStartRes_fresh1`, the `Alloc*`, `StartOne`, `MemberSplit`, `StartOneSlice`, `PeerUrls`); not yet the full
+  build nor the TCB rows: on `lease-timing-renew-wip/2026-12-12` (handoff "Session 16").
+- **Session 17 (2026-12-12): text 1 (c) landed, full build green.** Session 16's WIP (`2299a3e2d3`) cherry-picked
+  onto `lease-timing-renew/2026-12-11`; **full VM build green**. TCB rows: the same 20 as sessions 13 and 15, identical
+  without fingerprints (no NEW, no GONE); against session 15's, the fingerprints move on exactly the 7 axioms that reach
+  `peerAddrsOk` (session 15's walk, all pre side: `leaseTimeToLive`, `monitorClusterVersions`, `monitorStorageVersion`,
+  `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, `etcd_noRefusal`); `bootstrap.wp_proof_dist`'s is unchanged. The
+  lease-timing collection fails on `leaseTimeToLive` only, as before. No approved text changed. Text 1 is done; texts
+  3+4 (with the handler side, the link of `RenewHTTP.wp_proofProto` and the axiom's retirement, as one change) are
+  next, not started.
+- **Session 18 (2026-12-12): texts 3+4 as one change, on the side branch `lease-timing-renew-34/2026-12-12`.** Walk
+  `/shared/tmp/lease-r2-text34-walk.md` (fresh graph of session 17): `raftProto` reached by 8 axioms, `namesOnlyReq`
+  by 16 (those 8 and 8 generic ones through `Proto.namesOnlyOk`); post side only for `NewPeerHandler_dist` (text 3:
+  its `/leases` `200`s claim `γn.N.renewP`, matched by the proved route `wp_proofG`) and `Serve_ok` (text 4: a
+  weaker `namesOnlyOk`, sound once `RenewHTTP`'s axiom, the one names-only `POST /leases` sender, retires).
+  Texts 3 and 4 applied word for word (`rafthttp/Stream.lean`'s `raftProto`, `Rh γk` read as the registry name
+  `Rh.γn.rnw`; `net/http/Boundary.lean`'s `namesOnlyReq`, last conjunct). Plumbing, not trusted (no axiom reaches
+  `leaseProtoOk`/`renewFnOk`, walk): text 6's `renewFnOk` takes the promise abstractly, `rp : w64 → Rat → w64 →
+  IProp` (text 6's `N.renewP` at `rp := N.renewP`; the handler stays generic in the network, as `renewProtoOk`'s
+  `rp`), and so do `leaseHandlerOk X rp h` and `leaseProtoOk P rp`, whose keep-alive `200` clause becomes: the
+  request knowledge of a `POST /leases` gives `∃ oτ0, realTimeLbX oτ0 ∗ □ ∀ c, ⌜valid c ∧ size c < 2^63⌝ -∗ (∀ τ0,
+  ⌜oτ0 = some τ0⌝ -∗ rp c.id τ0 c.ttl) -∗ P.resp R γk 200 (enc c)` (the size bound makes the encoding determine
+  `c`, `leaseKeepAliveRespDecodeC_enc`, which `raftProto.resp`'s `∀ c` clause needs; the handler's response is
+  below `2^48`). New lemmas: `raftProto_req_renew`/`_req_of_renew`/`_resp_renew`/`_resp_of_renew` (Stream),
+  `raftProto_renewProtoOk` (RenewProto), `renewPromiseK_congr`, `srvNet_renewP_elim`/`_intro` (RenewForward).
+- **Session 19 (2026-12-12): `NewPeerHandler_dist.spec`'s pre premise (trusted text, approved).** The proved route
+  (`NewPeerHandlerDistProof.lean`, the lease route) must turn the server's promise `renewPromiseK ρ.kv` into the
+  network's `γn.N.renewP` (`srvNet_renewP_intro` at the tie `srvKvTie ρ.raft.raft ρ.kv`, `isServerReqM_kvTie`), which
+  needs `γn.N = srvNet ρ.raft.raft`; nothing in the pre equated `srvNetMember`'s `γ.node` with `ρ.raft.raft`.
+  **Change:** `NewPeerHandler_dist.spec`'s premises gain `γn.N = srvNet ρ.raft.raft →` (pure, pre side: the axiom
+  claims less). **Decision:** coordinator-E, #84 7648678642 (part of R2's item for Frans; the session's two internal
+  departures, `renewFnOk`/`leaseHandlerOk`/`leaseProtoOk` over an abstract `rp`, accepted). **Not applied to the
+  axiom's text (finding):** its callers cannot discharge it as they stand. `MainLogger.wp_runC`/`wp_runB` (and the
+  crash runs ThmA, MemberCrashBoot through `wp_runB`) hold `γn.N = srvNet γ` for the run's `γ` (from `memberNet`), and
+  pass `NewPeerHandler_dist` the started member's `ρr` (`memberUpLK_req`, `{ρ with wait := γw}` for the `NewServer`
+  step's `ρ`); `nsStepB`/`nsStepC`'s post states only `kvCongr ρ.rd.kv Γ.kv`, and nothing (`srvNetMember`'s
+  `srvProcOk`, `isServerReqM`, `memberUpLK`) equates `γ` (or `srvProcOk`'s `γ'.node`) with `ρ.raft.raft`. The
+  concrete step (`MainLogger.lean`, `NewServer.specG_dist` at `ρ.rd.raft = ⟨γ, [], 0⟩`) knows it, but carrying it out
+  means `nsStepB`/`nsStepC` gaining `ρ.rd.raft.raft = γ`, which ripples into the crash-side laws that state them
+  (`NewServerFacade`, `RestartLaws`, `CompLaws`, `RestartComp`, `SlotNewServer{C,F}`, `skel/Specs/{FacadeRun,
+  NewServerFresh}`, `BootOnlyRobust`): not done, for E. Meanwhile the unlinked proof's statement
+  `NewPeerHandler_dist.specG` carries the premise (the file's pattern for premises the axiom lacks), so the lease route
+  is proved with no `sorry`, and the axiom's text is unchanged.
+- **Session 19: text 7 deferred (finding, not applied).** `LeaseRenew.spec`'s nil arm at `ρ.kv` from the leader path
+  needs `leaseRenewAsPrimary.spec`'s arm, which is at `γr.kv`; `ρ` and `γr` are independent binders with no agreement
+  lemma (the `lease-timing-ka/2026-12-12` ledger's check (i), which adds `⌜ρ.rd = γr⌝` to the pre, E #84 7640300307).
+  Text 7 as approved here does not take that premise, so it must differ: not applied. The hookup retires the axiom
+  without it: `LeaseRenew.wp_proof` calls `RenewHTTP.specProto` at `oτ0 := none` (`realTimeLbX none` is `True`) and
+  drops the `nil` arm's promise; `LeaseRenew.spec` is unchanged. Text 7 lands with the ka branch's `LeaseRenew.spec`
+  (which has the premise), whose forwarded-arm `sorry` this hookup can then fill.
+- **Session 20 (2026-12-12): the approved premise applied to `NewPeerHandler_dist.spec`** (E #84 7648678642). The axiom's
+  premises gain `γn.N = srvNet ρ.raft.raft →` (pure, pre side: the axiom claims less); `specG` is the spec again. Its
+  callers get the tie from the `NewServer` step, whose post (`MainLogger.nsStepC`, and `nsStepB`, which gains the
+  network payload `N` as a parameter, `nsStepC … γn … = nsStepB … γn.N …` still definitional) gains `γn.N = srvNet
+  ρ.rd.raft.raft` beside `kvCongr ρ.rd.kv Γ.kv ∧ Pl γl` (not `ρ.rd.raft.raft = γ`: a restart builds at `{c.γ with reg :=
+  r}`, which `srvNet` does not distinguish), and `memberUpLK_req` gains `ρ'.rd = ρ.rd` for the request names it
+  returns. Every producer already held the fact (`Hγn0`/`HγnN` at the step's `ρ.rd.raft`). Plumbing, not trusted: no
+  axiom reaches `nsStepB`, `nsStepC`, `memberUpLK_req` or the law statements that name them (walk of `tmp/r217-tcb`).
+- **Session 20: `gen-link.py`'s dropped binders.** Regenerating the server Link in a worktree without
+  `.lake/packages` dropped `clockwork.realClock.wp_After`'s clock binders (`etc/link_exts.py` read no Perennial
+  source and silently propagated nothing). `link_exts.add_ext_binders` now refuses to run without Perennial's sources
+  (`PERENNIAL_DIR`); with them the generator reproduces the committed Link.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
@@ -40754,3 +41727,89 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      the later goals' `au` unsubstituted and broke the loop's `word` steps.
   3. The forwarded `404` (`RenewHTTP`'s `applyErrIs` arm at `errors.Is` true) is a marked `sorry` in
      `LeaseRenew.wp_proof`, pending the R2 extension approved by E #84 7667650367 (`/shared/tmp/lease-fwd404.md`).
+## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
+
+Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
+
+- **Spec.** `srvPeersOk` (`InvProposer.lean`, inside `isServerReq`/`isServerReqM`'s fields and `srvReqBuilt`/
+  `srvReqBuiltM`); `EtcdServer.waitLeader.spec`'s `nil` arm; every `NewServer` arm's precondition (`specG`, `specGAt`,
+  `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) and the example specs that pass `netHttpOk γn id` on to them.
+- **Defect.** Too weak for a user: `EtcdServer.LeaseRenew` forwards to the leader's peer URL with `RenewHTTP`, and to prove
+  `RenewHTTP` over `ClientDo` (lease-timing's R2, retiring its axiom) the request path needs the URL's host to answer the
+  raft protocol (`http.httpProtoAt h (raftProto (netRh γn))`) at the server's network `γn` (payload `srvNet γ`). Today
+  `srvPeersOk` holds only `srvPeerUrlsPlain cl` (Phase A: the URLs plain), and `peerAddrsOk γn` stops at
+  `rafthttp.memberNet` (`NewServer.specCase`); the arms take `netHttpOk γn id` only.
+- **Evidence.** `/shared/tmp/zeldovich-proving-3/phaseB-in.md` (lease-timing's items 1-3); `waitLeader`'s post gives only
+  `∀ u ∈ urls, types.plainPeerURL u`; `AllocN.netHttp_reserveLP` and `MemberCrashBoot.lean:690, :1119`
+  (`peerAddrsOk_of_facts`) already make the fact at every allocation and restart.
+- **Change.**
+  - New (defs, `PeerUrls.lean`): `srvPeerUrlsOk γ cl := ∃ γn : NetNames GF, srvClusterDir cl γn.dir ∗ peerAddrsOk γn ∗
+    ⌜netDirOk γn.dir ∧ γn.N = srvNet γ⌝` (developer invariant: the members' peer URLs etcd's cluster stores are the
+    ones the peers serve the raft protocol on, `--initial-advertise-peer-urls` = the listeners); `srvLeaderUrls γ urls :=
+    ∃ γn k, peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ γn.N = srvNet γ ∧ urls = γn.dir k⌝` (the leader's `PeerURLs` are one
+    member's directory URLs). Laws `srvPeerUrlsOk_plain` (to `srvPeerUrlsPlain`), `srvPeerUrlsOk_intro`.
+  - `srvNet` moves down from `InvApplyAll.lean` to a new defs module `SrvNet.lean`, name and statement unchanged (so
+    `InvProposer` can name it: `InvApplyAll` imports `InvProposer`).
+  - `srvPeersOk cl cid tr`, before: `clusterCid cl cid ∗ isRaftCluster cl ∗ (∃ Rd, isTransporter tr Rd) ∗ srvPeerUrlsPlain cl`;
+    after: `srvPeersOk γ cl cid tr`, the last conjunct `srvPeerUrlsOk γ cl`; its four users pass `ρ.raft.raft`.
+  - `waitLeader.spec`'s `nil` arm gains `∗ srvLeaderUrls ρ.raft.raft urls` (the plain-URL conjunct stays).
+  - Each `NewServer` arm gains the premise `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`; `specCase` discharges it from
+    `memberNet_elim`; the example specs that pass `netHttpOk γn id` to an arm gain it, their allocators make it
+    (`netHttp_reserveLP`'s form).
+  - `EtcdServer.LeaseRenew.spec`'s text is unchanged: items 1-3 reach its pre through `isServerReqM`.
+  - Lease-timing's "srvNet's KV names = `ρ.kv`": `srvNet γ` names no KV names (its fields are over `SrvRaft` only), so
+    there is nothing to tie; no `SrvRaft` field (answered on #84).
+- **Trust base.** Every axiom whose statement reaches `isServerReq`/`isServerReqM`/`srvReqBuilt*` or a `NewServer` arm
+  changes fingerprint; the walk (rows and polarity) goes to coordinator-E before landing.
+- **Decision.** Plan approved by coordinator-E (relayed by zeldovich-proving-3, 2026-12-11); the tcb walk pending.
+
+### 2026-12-11 lease 7(b) Phase B, dist `putget_safe`: the member's peer address and `HProxy` (option (ii); branch `phaseB-single/2026-12-11`; Upamanyu's choice via coordinator-E, #84 7640040450)
+
+- **Spec.** `etcd_putget_dist.putget_safe.spec` (`Spec/.../examples/etcd/dist/putget/TopLevelRobustness.lean`),
+  `etcd_putget_dist.Member.spec` (`.../putget/Member.lean`), `memberShare`/`memberShareIf` (`Proof/.../putget/Defs.lean`),
+  `etcd_dist.wp_StartServer1_slice`'s pre (`StartOneSlice.lean`).
+- **Defect.** With Phase B, `NewServer` takes `peerAddrsOk γn`: the member's own peer URL must answer the raft protocol
+  over HTTP, `http.httpProtoAt peer = httpProtoAtG peer _ ∗ proxyOk peer`. `putget_safe`'s member's `peer` is any
+  address `AddrOk` accepts, not only a loopback literal (which Go never proxies), so `proxyOk peer` needs
+  `noProxyEnv`, which nothing gave the member: `StartOneSlice` could not be proved.
+- **Evidence.** `StartOneSlice.lean` fails on `phaseB-single` at `memberStartRes_fresh`'s `peerAddrsOk` premise;
+  `http.proxyOk a = ⌜netAddrLit a⌝ ∨ noProxyEnv` (`Proof/net/http/Boundary.lean`).
+- **Change.** `putget_safe.spec` gains the initial-state assumption `HProxy : ∀ k ∈ [HTTP_PROXY, http_proxy,
+  HTTPS_PROXY, https_proxy], (extLocal Fs.fsExt σm.world).env k = ""` beside `HEnv` (developer invariant: the member's
+  operator runs it without an HTTP proxy, as etcd's peers expect to reach one another directly). `Member.spec`'s wand
+  gains `etcd_dist.noProxyEnv` beside `⌜EtcdVerifyOff⌝`; `memberShare peer ep …` gains `∃ gr, peerRegInv gr ∗ peerAddrG
+  gr (dir1 peer id) γ peer` (the start sets the peer address to the cluster's raft protocol; developer invariant: the
+  member's advertised peer URL is where it serves raft); `wp_StartServer1_slice` takes `gr` and the same three facts.
+  The request named `NO_PROXY` and `REQUEST_METHOD` in place of the lowercase pair: those two only turn a proxy off,
+  and `noProxyEnv` (`etcd_dist.proxyEnvKeys`) needs the four above.
+- **Trust base.** No axiom's statement names these; the rows are those of Phase B and (A).
+- **Decision.** (ii) chosen by Upamanyu (E, #84 7640040450); the statement diff goes to E before landing.
+- **Spec:** `bootFirstG.snap.law` (`robust/BootFirstG.lean`), `btfSnapDirF.law` (`robust/HSCFLent.lean`), `bootOkK`'s crash-mode `HrDirs` (`InvBoot.lean`), `NewServer.specLent`'s `Hsdir`.
+- **Defect:** the post's `dataHalfK` holds code's ½ of the snapshot directory `js`'s claims `.except [db]` and code's ½ of the data and member directories' claims whole. From the return (D29: the pin and the invariant at `TouchDirAll(SnapDir)`'s return, bootstrap.go:243 at ffcd2bf6) `snapDirInvK` holds `js`'s names but the snapshot names and each snapshot name, which overlap `.except [db]` (`NamesCoh.disj`). The invariant's and `R0`'s paths to `js` need shares of `member`/`snap` beyond the store's ½ and code's ½. `btfFx0`'s `osCallPerm (callKey R dd) 1` and `dataHalfK`'s `qc` exceed 1. A spec/proof gap, not an etcd bug.
+- **Evidence:** hss5's analysis to the lead (2026-12-11), `NamesCoh.disj` (`GooseLang/Ext/Fs/NamesGhost.lean:176`).
+- **Change:** (1) at the return code's ½ of `member` and `snap` is discarded into `osSpineDur jd [member, snap] js` (moved to `etcdserver/OsSpineDur.lean`); (2) the post gives `dataHalfKA dd` (new, `InvBoot.lean`; `dataHalfK` and the main tree unchanged); (3) `btfSnapDirF.law` takes `dataHalfKA`; (4) `bootOkK` gets `(ka : Bool := false)`, `HrDirs` at `dataHalfKSel ka`; `NSLentKit` gets `ka := false`, `Hsdir` at `dataHalfKSel K.ka`; `bootFirstS`'s post at `ka := true`. Instance (no law text): `btfFx0` without `dataRowC`, call permission `∃ q`, `R0` at any `dq`.
+- **Decision:** approved by coordinator-E on #92: 7611156297, 7611183093 ((1)-(4)), 7611231150, 7611317888, 7611340515 ((4)'s exact texts and `bootFirstS`'s post at `ka := true`).
+
+## 2026-12-11 — D31: `bootstrapSnapshot`'s and `TouchDirAll`'s commit bound misses what was logged before the call (branch `d4-hsc-bss/2026-12-11`; coordinator-E #92 7611936098, 7611953181)
+
+- **Spec:** `fileutil.TouchDirAll.spec` (`Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`), its `.absent` arm; `bootstrapSnapshot.specAt` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`), its `.lent` mode.
+- **Defect:** the `.absent` post's commit bound `n` is only past the parent claim's entries (`h'.next ≤ n`), and `.lent`'s only past the member claim's `.only [snap]` entries (`hm'.next ≤ n`). At `bootstrapSnapshot`'s return (hSS, `dataReturnS`) the store's row leaves the window. Its ties at the row's restricted `js` history (`db`'s claim, the rest going to the snapshot directory's invariant) need every entry of the data directory's and member directory's claims committed. Those entries are the probe `.touch` entries of bootstrap.go:63/:67 and `member`'s `mkdir`. The window's ties quantify over crashes keeping `js`'s `.touch` entries, which the restricted history drops, so they cannot be carried otherwise. A spec gap, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** `TouchDirAll` syncs the parent in both branches, client/pkg/fileutil/fileutil.go:61 (existing directory) and :83 (after `MkdirAll`, each created directory's parent). In the model a directory sync commits the whole log prefix; `.dir`'s `osLogLb nl` → `osCommitLb nl` already states this. Everything bootstrap.go:63/:67 logs precedes bootstrap.go:243 (`TouchDirAll(SnapDir)`).
+- **Change:**
+  - (1) `TouchAt.absent jp parent name nl`. The `.absent` pre adds `osLogLb nl`; its success post adds `nl ≤ n`. Callers that need nothing pass `nl := 0` (`osLogLb_0`).
+  - (2) `BootSnapMode.lent … sn nl q r Ld LdJ`. The `.lent` pre adds `Fs.osLogLb nl`; the post adds `nl ≤ n`. The found directory's arm uses `.dir`'s `nl`, whose premises (`FsNoErrAt`, not a root) the proof already has.
+  - (3) hSS takes `osLogLb` of its claims' next indices before the call (no change to `dataFsnM`).
+- **Decision:** approved by coordinator-E on #92, 7611936098 and 7611953181 ((1)-(2)).
+
+### 2026-12-11 lease 7(b) Phase B, merged with M1: the crash skeleton's `NewServer.specFreshK` takes `peerAddrsOk γn`
+
+- **Spec.** `Skel.NewServer.specFreshK` (`Proof/.../examples/etcd/dist/crash/skel/Specs/NewServerFresh.lean`, M1's, landed
+  on lean `7a930c1aa5`) and its restatement in `NewServerFreshCore.lean`.
+- **Defect.** It is a copy of `NewServer`'s first-start arm, which Phase B extends: with `srvPeersOk`'s `srvPeerUrlsOk γ cl`
+  the core cannot build `srvReqBuiltM` from `srvPeerUrlsPlain` alone (`NewServerFreshCore.lean`, `iframe: cannot frame
+  srvPeerUrlsPlain`, after merging lean into `phaseB-single`).
+- **Change.** The pre gains `"#Hpao" ∷ peerAddrsOk γn` beside `"#Hnet"`, as every `NewServer` arm did in Phase B (entry
+  "2026-12-11 — lease 7(b) Phase B"); law (4) (`NewServerFreshLaw4.lean`) makes it from `peerAddrsOk_of_facts` at its
+  `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
+- **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
+- **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.

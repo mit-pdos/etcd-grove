@@ -212,12 +212,12 @@ def Proto.srvOk (P : Proto GF) : Prop :=
   (∀ R γk st w, (st, w) ∈ srvAnswers → ⊢ P.resp R γk st w) ∧ ∀ R, P.rhdr R []
 
 /-- (renewhttp-fix, 2026-12-03) **The header keys etcd's names-only peer clients set** (canonical):
-`Content-Type` (`leasehttp.RenewHTTP`, `TimeToLiveHTTP`: `application/protobuf`) and `Authorization`
+`Content-Type` (`TimeToLiveHTTP`: `application/protobuf`; until #90 R2 text 4 also `leasehttp.RenewHTTP`) and `Authorization`
 (`promoteMemberHTTP`, when the gRPC request carries a token). -/
 def namesOnlyHdrKeys : List GoString := [go!"Content-Type", go!"Authorization"]
 
 /-- (renewhttp-fix, 2026-12-03) **A request etcd's names-only peer clients may send to any URL**:
-`leasehttp.RenewHTTP` and `TimeToLiveHTTP` (`POST`, the header `Content-Type: application/protobuf`),
+`TimeToLiveHTTP` (`POST`, the header `Content-Type: application/protobuf`; until #90 R2 text 4 also `leasehttp.RenewHTTP`),
 `promoteMemberHTTP` (`POST`, at most `Authorization`), and the names-only `GET`s (bootstrap's `/members`
 and `/version`, no header), at any host and path, with a fixed body (`notes/axiom-review/renewhttp-anyurl.md`):
 a `POST` or a `GET` whose header keys are among `namesOnlyHdrKeys`. Their specs (`RenewHTTP.spec`,
@@ -231,10 +231,14 @@ model; Go's net/http server hands that request to the handler (`examples/axiomcx
 `LeaseInternalRequest` with its `LeaseTimeToLiveRequest` set (`leaseTTLReqOk`, `LeaseIntBody.lean`): what etcd's
 one sender of it, `TimeToLiveHTTP` (`leaseTimeToLive`'s follower arm), always sends, and what raft's protocol asks
 (`raftProto`'s lease clause), so that no names-only sender (`RenewHTTP`, `promoteMemberHTTP`'s empty body) can
-make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). -/
+make the lease handler dereference a nil request (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+(#90 R2 text 4, 2026-12-12, coordinator-E #84 7643699076) Not a `POST` to `/leases`: its one sender, `RenewHTTP`, is
+no longer names-only (proved over `ClientDo`, which asks the protocol's `req` of it: the raft protocol's renewal
+registration, `raftProto`'s `/leases` clause), so a names-only `POST /leases` is no request any etcd client sends. -/
 def namesOnlyReq (R : HReq) : Prop :=
   (R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ (∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys) ∧
-    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body)
+    (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body) ∧
+    ¬ (R.meth = go!"POST" ∧ R.path = go!"/leases")
 
 /-- (renewhttp-fix, 2026-12-03) **A protocol admits the names-only clients' requests** at any path: none
 is streamed (each is sent with a fixed body), and the request knowledge of each holds with no premise.
@@ -420,8 +424,10 @@ instance (c : w8) : Decidable (urlHostByte c) := by unfold urlHostByte; infer_in
 /-- **A host `url.Parse` keeps** (pure, decidable; 2026-10-23, stage 4e, opaque until hNS H7 N5, 2026-12-08, the
 ledger's entry "hNS H7 N5", coordinator-E #84 7506347044 C and 7507725931 C): `host:port`, a non-empty host of
 `urlHostByte`s, one `:`, a non-empty port of digits (the one grammar: `types.plainHostPort` is this). For such a
-host and a path `p` starting with `/`, `NewRequest` of `urlOf host p` and of `"http://" ++ host ++ p` returns no
-error, with `Host = host` and `Path = p` (`examples/premisefix/httphost`, measured, Go 1.27.3), which
+host and a path `p` starting with `/`, `NewRequest` of `urlOf host p` returns no error, with `Host = host` and
+`Path = p` (`examples/premisefix/httphost`, measured, Go 1.27.3), and so does `NewRequest` of `"http://" ++ host ++ p`
+for `p` with `urlPathUnreserved p` (#90 (U), 2026-12-12: not for any `p`; a `?`, `#`, `%` or control byte changes
+`Path` or makes `NewRequest` fail, `examples/premisefix/httplitpath`), which
 `NewRequest_spec` and `ClientGet_spec` take. Not claimed: IPv6 literals, a host with no port, an empty host or port,
 any other byte (`"a b"`, `"a:b:c"`, `"a/b"`, `"u@a:1"` fail or parse to another host). The grammar says nothing
 about which listener a host reaches: two of its hosts can reach one (`127.0.0.1:0PORT` and `LocalHost:PORT` both
@@ -433,6 +439,16 @@ def urlHostOk (host : GoString) : Prop :=
     (∀ c ∈ host.drop (i + 1), 48 ≤ c.toNat ∧ c.toNat ≤ 57)
 
 instance (host : GoString) : Decidable (urlHostOk host) := by unfold urlHostOk; infer_instance
+
+/-- **A URL path of unreserved bytes and `/`** (pure, decidable; #90 R2 (U), 2026-12-12, coordinator-E #84
+7642487848, refutation `/shared/tmp/lease-url-axiom.md`): RFC 3986's unreserved bytes (letters, digits, `-`, `.`,
+`_`, `~`) and `/`. `url.URL.String()` escapes none of them, so `"http://" ++ host ++ path` is `urlOf host path` byte
+for byte (`examples/premisefix/httplitpath`, TestIdentical; a `?`, `#`, `%` or control byte breaks it, TestCases). -/
+def urlPathUnreserved (path : GoString) : Prop :=
+  ∀ c ∈ path, urlHostByte c ∨ c.toNat = 47 ∨ c.toNat = 95 ∨ c.toNat = 126
+
+instance (path : GoString) : Decidable (urlPathUnreserved path) := by
+  unfold urlPathUnreserved; infer_instance
 
 /-- `io.EOF`'s value (`io`'s package variable). -/
 def ioEOF (e : GoInterface) : IProp GF := globalAddr _root_.Perennial.io.EOF ↦□ e
@@ -1537,10 +1553,13 @@ request (`reqStream`); Go keeps a reader that is not a `*bytes.Buffer`, `*bytes.
 `*strings.Reader` as the body, of unknown length, which its client sends chunked. (premise-fixes-4,
 2026-11-10, the round-2 premise attack's `http-reqAt-path-not-slash`) Of a path starting with `/`:
 Go sends `""` as `/` and `"a"` as `/a`, where `reqAt` gives the server the client's path
-(`examples/premisefix/httppath`). -/
+(`examples/premisefix/httppath`). (#90 R2 (U), 2026-12-12, coordinator-E #84 7642487848) Or of the URL
+`"http://" ++ host ++ path`, as etcd's peer clients concatenate it (`EtcdServer.LeaseRenew`'s `u + "/leases"` of a
+peer URL `"http://" ++ host`), for a path of unreserved bytes (`urlPathUnreserved`), where that string is
+`urlOf host path`'s (`examples/premisefix/httplitpath`; refuted for any path, `/shared/tmp/lease-url-axiom.md`). -/
 def NewRequest_spec : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    u = urlOf host path → urlHostOk host → path.head? = some (W8 47) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ urlPathUnreserved path)) → urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
         (App (App (App (Val (@! _root_.Perennial.net.http.NewRequest)) (Val #meth)) (Val #u))

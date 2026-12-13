@@ -30,21 +30,23 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The recovered cluster's `Members()` stays its recovered members, and its names-only apply rows hold**
 (a law, not proved; `bootClusterRows.spec`'s restart analogue). Of the cluster `c` as `Finalize`'s restart arm
 leaves it (its lock, `membership.isRaftCluster`; its id `cid`; the apply thread's half of its members `mem`, which
-`cl.Recover` loaded from the backend's `members` bucket): `srvMembersDir c ps dir` and `c` not nil, at the
-ids `ps` that `Members()` answers, `mem`'s keys in ascending order (`membership.idsSorted`, `MembersByID`'s sort
+`cl.Recover` loaded from the backend's `members` bucket): `membersDirOk mem ps dir` (2026-12-11, ledger
+"`bootClusterRows.spec` …": until then the persistent `srvMembersDir c ps dir`, false, and `c` not nil), at the
+ids `ps`, `mem`'s keys in ascending order (`membership.idsSorted`, `MembersByID`'s sort
 of the map's members), each with the directory's URLs (`dir`, the premise on `mem`'s records).
 Why Go meets it: `Recover` fills `c.members` from the bucket and nothing after `bootstrap` adds or removes a
 member of a static cluster (the plan's scope), so every later `Members()` copies those records, sorted by id; the
 URLs are the ones the boot log's conf changes recorded, which Go parsed when it first booted the cluster.
 (cluster-writers, 2026-12-08: until then also `clusterApplyRest c`, now proved, `clusterApplyRest_of`; as
-`bootClusterRows.spec`.) Why it is open: the same as `bootClusterRows.spec` (the lock invariant carrying a
-property of its members, plan §7.1 I5; `peerURLsOk` defined); discharged together with it. -/
+`bootClusterRows.spec`.) Why it is open: nothing here says each recovered member is under its own id
+(`membership.memIdsOk mem`; `Recover` keys `c.members` by `m.ID`), which `membersDirOk` needs. (Until 2026-12-11 also
+the opaque `membership.peerURLsOk`, deleted: ledger "`membership.peerURLsOk` …"; `bootClusterRows.spec` is proved.) -/
 abbrev bootClusterRowsR.spec : Prop :=
   ∀ (c : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : w64 → List GoString),
   membership.idsSorted mem ps →
   (∀ f ∈ ps, (mem.lookup f).map apply.MemberM.peerURLs = some (dir f)) →
   membership.isRaftCluster (GF := GF) c ∗ membership.clusterCid c cid ∗ membership.clusterMem c mem ⊢
-  membership.clusterMem c mem ∗ srvMembersDir c ps dir ∗ ⌜c ≠ null⌝
+  membership.clusterMem c mem ∗ ⌜membersDirOk mem ps dir⌝
 
 end spec
 

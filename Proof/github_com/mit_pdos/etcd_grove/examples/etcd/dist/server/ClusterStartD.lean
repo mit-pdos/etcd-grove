@@ -222,7 +222,7 @@ theorem clients_cms (d : Deployment) :
 
 /-- **Every member's peer address set to the cluster's raft protocol** (`peerAddrG_set` at the registry `gr`, the
 directory `dir` and `γ`, per member). -/
-theorem peersAt_set (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (ns : List ClusterMember) :
+theorem peersAt_set (gr : GName × GName) (dir : w64 → List GoString) (γ : SrvRaft) (ns : List ClusterMember) :
     ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.peer) ={⊤}=∗
       [∗list] m ∈ ns, peerAddrG (Gg := G) gr dir γ m.peer := by
   induction ns with
@@ -244,7 +244,7 @@ theorem peersAt_set (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (n
 (`peerRegInv_alloc`, `peersAt_set`). -/
 theorem peersAt_start (dir : w64 → List GoString) (γ : SrvRaft) (ns : List ClusterMember) :
     ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.peer) ={⊤}=∗
-      ∃ gr : GName, peerAddrFactsAt (GF := GF) gr dir γ ns := by
+      ∃ gr : GName × GName, peerAddrFactsAt (GF := GF) gr dir γ ns := by
   iintro #Hreg Hs
   imod (peerRegInv_alloc (Gg := G) ⊤) with ⟨%gr, #Hr⟩
   imod (peersAt_set gr dir γ ns) $$ Hreg Hs with #Hps

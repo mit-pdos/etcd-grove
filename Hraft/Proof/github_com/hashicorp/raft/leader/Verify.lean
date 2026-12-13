@@ -18,6 +18,7 @@ future in the leader's notify set is answered).
 module
 
 public import Hraft.Proof.github_com.hashicorp.raft.leader.Defs
+public import Perennial.Golang.Theory.Unsafe
 
 @[expose] public section
 
@@ -43,17 +44,8 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- A full and a persistent points-to of one `w64` location cannot coexist. -/
 theorem w64_own_discard (l : Loc) (a b : w64) :
-    typedPointsto (GF := GF) l a (DFrac.own 1) ∗ typedPointsto l b DFrac.discard ⊢ False := by
-  iintro ⟨H1, H2⟩
-  ihave H1 := typedPointsto_split l a _ $$ H1
-  ihave H2 := typedPointsto_split l b _ $$ H2
-  rw [typedPointstoDef_w64, typedPointstoDef_w64]
-  simp only [natBytes, bytesPointsto]
-  icases H1 with ⟨H1, -⟩
-  icases H2 with ⟨H2, -⟩
-  icombine H1 H2 gives %Hv
-  have := DFrac.valid_own_op Hv.1
-  simp at this
+    typedPointsto (GF := GF) l a (DFrac.own 1) ∗ typedPointsto l b DFrac.discard ⊢ False :=
+  typedPointsto_own_discard_false (by decide) l a b
 
 instance vregIs_persistent' (rc : RCtx GF) (v : Loc) (T : Nat) (sv : Snap) :
     Persistent (vregIs rc v T sv) := by

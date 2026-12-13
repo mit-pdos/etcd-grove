@@ -14,6 +14,7 @@ while the action building it holds it: `serverOwn` is a server copy being writte
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Rep
+public import Perennial.Golang.Theory.MinMax
 
 @[expose] public section
 
@@ -260,26 +261,6 @@ theorem stateOwnHole_close_upd (p : Loc) (st : State) (M : List ID) (i : ID) (c 
     (hi : i ∈ st.server) :
     stateOwnHole (GF := GF) p st M i c ∗ serverOwn c (f (st.s i)) ⊢ stateOwn p (st.upd i f) (i :: M) :=
   stateOwnHole_close p st M i c (f (st.s i)) hi
-
-/-- The builtin `max` on `int` (layer C's actions, 2026-11-09). -/
-theorem wp_max_int (x y : w64) :
-    {{ (True : IProp GF) }}
-      (App (App (Val #(functions go.max [go.int, go.int])) (Val #x)) (Val #y))
-    {{ RET #(if sint.Z y < sint.Z x then x else y); True }} := by
-  wp_start
-  by_cases h : sint.Z y < sint.Z x
-  · rw [decide_eq_true h, ite_eq_left_of_eq_true _ _ (eq_true h)]; wp_auto; iapply HΦ; itrivial
-  · rw [decide_eq_false h, ite_eq_right_of_eq_false _ _ (eq_false h)]; wp_auto; iapply HΦ; itrivial
-
-/-- The builtin `min` on `int`. -/
-theorem wp_min_int (x y : w64) :
-    {{ (True : IProp GF) }}
-      (App (App (Val #(functions go.min [go.int, go.int])) (Val #x)) (Val #y))
-    {{ RET #(if sint.Z x < sint.Z y then x else y); True }} := by
-  wp_start
-  by_cases h : sint.Z x < sint.Z y
-  · rw [decide_eq_true h, ite_eq_left_of_eq_true _ _ (eq_true h)]; wp_auto; iapply HΦ; itrivial
-  · rw [decide_eq_false h, ite_eq_right_of_eq_false _ _ (eq_false h)]; wp_auto; iapply HΦ; itrivial
 
 theorem sint_max (x y : w64) : sint.Z (if sint.Z y < sint.Z x then x else y) = max (sint.Z x) (sint.Z y) := by
   split <;> omega

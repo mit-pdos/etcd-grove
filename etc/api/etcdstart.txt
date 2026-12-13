@@ -43,6 +43,10 @@ importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExtsCr
 # (2026-12-04, #50) the statements under etcd's environment assumptions from the proofs over the restricted
 # semantics (`etcdNetExts_robust`, `etcdFsExts_robust`), for the top-level proofs
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
+# (2026-12-12, #90 S3) the lease-timing statement's assumption with the clocks' (`etcdClockEnvAssumptionWhen`, the
+# statement's vocabulary under form (B)) and its transfer from proofs over the restricted clock (`ClockTransfer`)
+importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClockEnv
+importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClockTransfer
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AdequacyMembers
 # (wal-link P2 and the data-directory fix, 2026-11-19) the closed theorems' premise `etcdWalAreasInit`
 # (`HWal`) and the areas' allocation at adequacy, which `AdequacyMembers` publicly imports

@@ -205,7 +205,7 @@ theorem Bucket.openBucket_w.wp_proof (hcl : cloneBytes.spec (GF := GF) (hG := hG
       with Hib
     rw [show (decode (cv.take 16) : InBucket) = inBucketOf cv by
       unfold inBucketOf bytesAt; simp only [List.drop_zero]]
-    imod internal.common.bytesPointsto_persist _ _ _ $$ Hil with #Hil
+    imod _root_.Perennial.bytesPointsto_persist _ _ _ $$ Hil with #Hil
     wp_method_call; wp_call
     wp_auto
     wp_apply hRP _ (inBucketOf cv) (DFrac.own 1) $$ [Hib] as Hib

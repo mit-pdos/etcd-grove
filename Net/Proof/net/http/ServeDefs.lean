@@ -25,7 +25,7 @@ hijack, beside `ReadRequestDefs.lean`'s.
 module
 
 public import Net.Proof.net.http.ReadRequestDefs
-public import Net.Proof.context.CtxBg
+public import Perennial.Proof.context.CtxBg
 public import Perennial.Proof.fmt.Base
 
 @[expose] public section

@@ -508,7 +508,7 @@ local macro "piro_tail" : tactic => `(tactic| (
           wp_apply hPE cerr start Hcerr $$ [Hrd] as %perr ⟨Hrd, %Hperr, #HaE, #HpE, #HcP⟩
           · iframe Hrd
             isplitl
-            · iapply (isServerReqM_split _ _ _ _).2; iframe HsrvB
+            · iapply (isServerReqM_split _ _ _ _).2; iframe HsrvB Htie
               isplit
               · iexists v; iexact Hv
               ipureintro; exact HauOnM
@@ -579,7 +579,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
   imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  ihave ⟨⟨%v, #Hv⟩, #HsrvB, %HauOnM⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv
+  ihave ⟨⟨%v, #Hv⟩, #HsrvB, %HauOnM, #Htie⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv
   have HauOn := HauOnM.1
   ihave #Hv' := Hv
   iunfold srvReqFieldsAtM at Hv'

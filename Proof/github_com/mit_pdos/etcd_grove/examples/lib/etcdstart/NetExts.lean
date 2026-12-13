@@ -90,6 +90,7 @@ set_option linter.defProp false in
   letI := etcdNetExtsReal; letI := etcdNetExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
+section stall
 attribute [local instance] etcdNetExtsStall etcdNetExtsInterp etcdFsSemStall
 
 set_option linter.defProp false in
@@ -129,7 +130,66 @@ clocks, which `time.now` reads; by computation). -/
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk etcdNetExts_hasReflect etcdNetExts_hasClock
+end stall
+
+/-! ## At any clock semantics (lease-timing S3, etcd-grove#90)
+
+The proofs' semantics with the clock's semantics `C` an instance argument: `etcdNetExtsStallC` at
+`clock_semantics` is `etcdNetExtsStall` (`etcdNetExtsStallC_clock`, by `rfl`), at Perennial's `clockSemStall R` the
+clock restricted (`ClockTransfer.lean`). The dist chain is proved at any `C` with `ClockSemOk`. -/
+
+/-- **`etcdNetExtsStall` with the clock's semantics `C`**. -/
+@[reducible] def etcdNetExtsStallC [C : ExtSemantics clockExt] : GooseSemantics :=
+  ⟨(idIssue_semantics, etcdFsSemStall, Net.net_semantics, reflect_semantics, C, ⟨⟩)⟩
+
+theorem etcdNetExtsStallC_clock : etcdNetExtsStallC (C := clock_semantics) = etcdNetExtsStall := rfl
+
+/-- Their ghost state: each extension's own, the clock's at `C` (`clock_interp` takes the clock's semantics). -/
+@[reducible] def etcdNetExtsInterpC [C : ExtSemantics clockExt] : GooseInterp :=
+  ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, @clock_interp C, ⟨⟩)⟩
+
+theorem etcdNetExtsInterpC_clock : etcdNetExtsInterpC (C := clock_semantics) = etcdNetExtsInterp := rfl
+
+set_option linter.defProp false in
+/-- The programs have the issue record (by computation). -/
+@[reducible] def etcdNetExtsC_hasIdIssue [C : ExtSemantics clockExt] :
+    letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C); HasExt idIssueExt :=
+  letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C)
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The programs have the Linux file extension, at `etcdFsSemStall` (by computation). -/
+@[reducible] def etcdNetExtsC_hasFs [C : ExtSemantics clockExt] :
+    letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C); letI := etcdFsSemStall;
+      HasExt Fs.fsExt :=
+  letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C); letI := etcdFsSemStall
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The programs have the net extension (by computation). -/
+@[reducible] def etcdNetExtsC_hasNet [C : ExtSemantics clockExt] :
+    letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C); HasExt Net.netExt :=
+  letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C)
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The programs have Go's reflection extension (by computation). -/
+@[reducible] def etcdNetExtsC_hasReflect [C : ExtSemantics clockExt] :
+    letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C); HasExt reflectExt :=
+  letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C)
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The programs have the clock extension, at `C` (by computation). -/
+@[reducible] def etcdNetExtsC_hasClock [C : ExtSemantics clockExt] :
+    letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C); HasExt clockExt :=
+  letI := etcdNetExtsStallC (C := C); letI := etcdNetExtsInterpC (C := C)
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+section clockC
+variable [ExtSemantics clockExt]
+attribute [local instance] etcdNetExtsStallC etcdNetExtsInterpC etcdFsSemStall etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemOk etcdNetExtsC_hasReflect etcdNetExtsC_hasClock
 
 /-- **The interpretations' conditions on the machines' initial states**, for `etcdNetExts`: the network's
 from `Robust`'s `extsInitGlobal` (no connection), each machine's files from `FsInit` (the issue record's
@@ -210,10 +270,12 @@ theorem netAddrFrees_start [hG : HeapGS .hasLC GF] (g : ExtsGlobalState etcdNetE
   unfold netAddrFree
   iintro ⟨Hc, Hu⟩
   iframe Hc
-  iexists etcdNetExts_hasNet
+  iexists etcdNetExtsC_hasNet
   iexact Hu
 
 end start
+
+end clockC
 
 section addrs
 

@@ -5,7 +5,7 @@ do its messages). Lean-first.
 module
 
 public import QuePaxa.Proof.raxos.proto.client.PbClientBatch
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 

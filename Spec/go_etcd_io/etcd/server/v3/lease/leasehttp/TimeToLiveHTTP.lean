@@ -62,9 +62,9 @@ of every network). The context is `ClientDo`'s, `doReq`'s facts (`ctxDoneErr`, `
 gives a source for it (ledger). -/
 abbrev leasehttp.TimeToLiveHTTP.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (keys : Bool)
-    (url host : GoString) (rt : GoInterface) (P : http.Proto GF),
+    (url host : GoString) (rt : GoInterface) (P : http.Proto GF) (rp : w64 → Rat → w64 → IProp GF),
   url = http.urlOf host leaseInternalPath → http.urlHostOk host →
-  leasehttp.leaseProtoOk P → leasehttp.ttlProtoOk P →
+  leasehttp.leaseProtoOk P rp → leasehttp.ttlProtoOk P →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp ∗
       v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
       transport.peerRtOk rt ∗ http.httpProtoAt host P }}

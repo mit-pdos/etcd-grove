@@ -9,7 +9,7 @@ result may share `b`'s array (Go's `append`): it is `b[0:N]`, or `b`'s array is 
 module
 
 public import Proof.go_etcd_io.raft.v3.PbConfChangeEnc
-public import Net.Proof.models_lab.pbcodec.SliceKeep
+public import Perennial.Golang.Theory.Slice
 
 @[expose] public section
 

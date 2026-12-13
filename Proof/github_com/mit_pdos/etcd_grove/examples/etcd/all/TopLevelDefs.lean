@@ -7,8 +7,8 @@ retired at the net swap as `etcd_safe`, restored 2026-11-23 over the net extensi
 is about, and the
 other definitions its statement names: the ghost-state bundle (partition's `linkvGF`, renamed: the
 superset of the slots the drivers' triples use), and the two clusters' addresses and data directories:
-restartN's `k₅` members and restart1's one, which listens on no address. (Until 2026-11-27 the program
-also ran the KV, Auth and Lease parts, nine more clusters.)
+restartN's `k₅` members and restart1's one, whose peer address the program reserves but does not listen
+on.
 -/
 module
 
@@ -95,10 +95,11 @@ def etcdProgram [GoSemanticsFunctions] (k₅ : w64) : Expr :=
   github_com.mit_pdos.etcd_grove.examples.etcd.all.initialize' #() ;;
   App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.all.MainChecked)) (Val #k₅)
 
-/-- **The program's addresses** (those it listens on): restartN's `k₅` peer addresses. (restart1
-listens on none.) -/
+/-- **The program's addresses**: restartN's `k₅` peer addresses, which it listens on, then restart1's peer
+address, `127.0.0.1:23811` (`etcd_restart1.peerAddr`), which it does not listen on: the peer URL of restart1's one-member cluster is reserved for its raft protocol, so
+that the member's network facts cover its own URL (a single member can forward a lease renewal to itself). -/
 def etcdAddrs (k₅ : Nat) : List GoString :=
-  etcd_restartN.restartNAddrs k₅
+  etcd_restartN.restartNAddrs k₅ ++ [go!"127.0.0.1:23811"]
 
 /-- **The program's data directories**, one per member (`/tmp/etcd-grove-data/<name>.etcd`): restartN's,
 then restart1's. -/

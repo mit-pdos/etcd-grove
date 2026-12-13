@@ -6,6 +6,7 @@ module
 public import PorcupineDag.Spec.github_com.anishathalye.porcupine.chains__computeFirstUnk
 public import PorcupineDag.Spec.github_com.anishathalye.porcupine.Consistency__Check
 public import PorcupineDag.Proof.github_com.anishathalye.porcupine.ComputeFirstUnkLemmas
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -159,7 +160,7 @@ theorem chains.computeFirstUnk.wp_proof
         refine ⟨by word, by word, Hd.2.2.1, fun d' hd' hd'l hd'c => ?_⟩
         have : d' ≠ sint.nat dv := by intro h'; subst h'; exact hd'c (by rw [Hif])
         exact Hd.2.2.2 d' (by word) hd'l hd'c
-      · have hdc : sint.nat dv ≠ sint.nat c := by intro h'; apply Hif; word
+      · have hdc : sint.nat dv ≠ sint.nat c := by intro h'; apply Hif; (clear_props_except [hc0, hprev, Hcvs, Hcvcf, Hcoslen, hchlen, hhdZ, Hif, hbh, Hd, hclZ, h']; word)
         idx_auto [hbc]
         obtain ⟨start, hstart⟩ : ∃ s : Nat, s = if 0 < st.head (sint.nat c) then
             FUe h cs (sint.nat c) (sint.nat dv) (st.head (sint.nat c) - 1) else 0 := ⟨_, rfl⟩
@@ -383,8 +384,8 @@ theorem chains.computeFirstUnk.wp_proof
           refine ⟨by omega, by omega, by omega, fun j h1 h2 => HEp j h1 (by omega), ?_⟩
           rcases HEx with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩
           · exact Or.inl ⟨h1, by omega⟩
-          · refine Or.inr ⟨by subst h1; word, by omega, ?_⟩
-            have : hv = fdkv := by subst h1; word
+          · refine Or.inr ⟨by subst h1; (clear_props_except [hc0, hprev, Hcvs, Hcvcf, Hcoslen, hchlen, hhdZ, Hif, hbh, hclZ, hdc, Hfu0, hbd, Hcvdf, HEs, h2m, hm2, hq, Hhv, HEi, hlow, h2]; word), by omega, ?_⟩
+            have : hv = fdkv := by subst h1; (clear_props_except [hc0, hprev, Hcvs, Hcvcf, Hcoslen, hchlen, hhdZ, Hif, hbh, hclZ, hdc, Hfu0, hbd, Hcvdf, HEs, h2m, hm2, hq, Hhv, HEi, hlow, h2]; word)
             rw [this, h1]; exact h3
         wp_for IHB
         obtain ⟨HBs, HBlh, HBh, HBp, HBx⟩ := HB
@@ -474,7 +475,7 @@ theorem chains.computeFirstUnk.wp_proof
             · have h1' := h1.symm
               subst h1'
               have hl0 : 0 ≤ sint.Z lv := by omega
-              have hlLn : sint.nat lv < (chain cs (sint.nat dv)).length := by word
+              have hlLn : sint.nat lv < (chain cs (sint.nat dv)).length := by (clear_props_except [HEs, HEi, h2m, hq, hL, hl0]; word)
               obtain ⟨a, ha⟩ : ∃ a, cosd[sint.nat lv]? = some a :=
                 ⟨_, List.getElem?_eq_getElem (by omega)⟩
               have hPiff := pAt_iff_linOrder Hcod Hcoc hlLn hhl ha hco'

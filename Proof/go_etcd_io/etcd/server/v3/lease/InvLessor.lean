@@ -33,6 +33,8 @@ public import GooseLang.Ext.Clock.RealTime
 public import Perennial.Ghost.MonoNat
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
 public import GooseLang.Ext.Clock.EnvAssumption
+public import Proof.go_etcd_io.etcd.server.v3.lease.RealTimeReached
+public import Perennial.Golang.Theory.Unsafe
 
 @[expose] public section
 
@@ -1309,31 +1311,6 @@ instance xAnchor_persistent (a : w64 × Nat) : Persistent (xAnchor (GF := GF) a)
   refine BI.exists_persistent (h := fun hok => ?_) _
   refine BI.exists_persistent (h := fun hX => ?_) _
   infer_instance
-
-/-- (#90 pg43, S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (e), coordinator-E #84 7597332174) **Real time
-has reached `X`** (persistent; instance-free, as `xAnchor`): at the program's clock semantics, the extension's real
-time is past `X`, so every later reading is. What `Promote`'s start is compared with. -/
-def reachedBy (X : Rat) : IProp GF :=
-  BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
-    BIBase.exists fun (hX : HasExt clockExt) =>
-      iprop(∃ n : Nat, realTimeLb (G := hG.goose_globalGS) n ∗ ⌜X ≤ (n : Rat)⌝)
-
-instance reachedBy_persistent (X : Rat) : Persistent (reachedBy (GF := GF) X) := by
-  unfold reachedBy
-  refine BI.exists_persistent (h := fun S => ?_) _
-  refine BI.exists_persistent (h := fun hok => ?_) _
-  refine BI.exists_persistent (h := fun hX => ?_) _
-  infer_instance
-
-/-- (#90 pg46, S8b) **An optional real-time bound** (persistent; instance-free, through `reachedBy`): none, or
-real time has reached `τ0` (a client's send time, `Renew`'s and its callers' `oτ0`). -/
-def realTimeLbX (oτ0 : Option Nat) : IProp GF :=
-  match oτ0 with
-  | none => iprop(True)
-  | some τ0 => reachedBy ((τ0 : Nat) : Rat)
-
-instance realTimeLbX_persistent (oτ0 : Option Nat) : Persistent (realTimeLbX (GF := GF) oτ0) := by
-  cases oτ0 <;> unfold realTimeLbX <;> infer_instance
 
 /-- **The epoch `ε` of the lessor `γl` started** at the reading `(ms, τs)`, with the handover bound `D`
 (nanoseconds; persistent). (#90 r16, r13 (e) (3)) The start is a reading of this boot (`xAnchor`), so an entry's
@@ -3528,27 +3505,11 @@ theorem lessorAt_empty (γl : GName) (E : CoPset) (hE : ↑lessorRdN ⊆ E) :
   · iexists γr; iframe Hp Hidx
   iexists γr; iframe Hp HUo
 
-/-- **A `w64` field owned whole is not also read-only** (a local workaround: Perennial's typed
-points-to has value agreement but no fraction validity, `notes/perennial-changes.md`): through its
-first byte's heap points-to. -/
+/-- **A `w64` field owned whole is not also read-only** (Perennial's
+`typedPointsto_own_discard_false`). -/
 theorem w64_own_discard_false (l : Loc) (v w : w64) :
-    typedPointsto (GF := GF) l v (DFrac.own 1) ∗ typedPointsto l w DFrac.discard ⊢ False := by
-  have first : ∀ (x : w64) (dq : DFrac), ∃ b : w8,
-      typedPointsto (GF := GF) l x dq ⊢ heapPointsto l dq (LitV (LitByte b)) := fun x dq => by
-    cases h : natBytes 8 x.toNat with
-    | nil => have := natBytes_length 8 x.toNat; rw [h] at this; simp at this
-    | cons b bs =>
-      refine ⟨b, (typedPointsto_split l x dq).trans ?_⟩
-      rw [typedPointstoDef_w64, h]
-      exact sep_elim_left
-  obtain ⟨b1, k1⟩ := first v (DFrac.own 1)
-  obtain ⟨b2, k2⟩ := first w DFrac.discard
-  iintro ⟨H1, H2⟩
-  ihave H1 := k1 $$ H1
-  ihave H2 := k2 $$ H2
-  icombine H1 H2 gives %Hc
-  have h := DFrac.valid_own_op_discard.1 Hc.1
-  exact absurd h (by simp)
+    typedPointsto (GF := GF) l v (DFrac.own 1) ∗ typedPointsto l w DFrac.discard ⊢ False :=
+  typedPointsto_own_discard_false (by decide) l v w
 
 /-- **A reader's item set is its lease's keys in the history** (Part B; `Keys()` from a reader):
 the element `S` of the item sets' map of a lease `l` of `id` at an index `≥ m` is what the item map

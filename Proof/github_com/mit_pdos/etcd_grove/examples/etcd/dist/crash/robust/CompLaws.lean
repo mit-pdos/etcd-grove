@@ -83,8 +83,9 @@ end imgRec
 
 section laws
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
   GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -523,7 +524,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   have hgeo0 := hgeo
   obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo0
   have hlen : N.c.dd.length < 4096 := compGeo_ddLen N.c a hgeo
-  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExtsC_hasFs.sem_eq
   icases walRepCF_m0 L P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b a w $$ Hrep with ⟨Hrep, %hm0⟩
   -- (1) the leftovers
   icases compLeft_split (hG := ⟨G, atCtx L⟩) a hext N.c.dd $$ Hrows with ⟨Htk, Hdr, Hak⟩
@@ -946,7 +947,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   icases Hdisk with ⟨%N, %a, %w, %d, %md, %hp, Hw, Ht, #Hai, Hidle, Hcar, Hsv, Hborn, Hri⟩
   obtain ⟨hdd, hwa, hR, hgeo, habs, hsl⟩ := hp
   obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo
-  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExtsC_hasFs.sem_eq
   have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
     rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
     simp [Fs.child, joinPath, List.append_assoc]
@@ -1066,12 +1067,12 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   icases Hdisk with ⟨%N, %a, %w, %d, %k, %b, %hp, Hw, #Hai, Hf1, Hf2, Hidle, Hcar, Hdf, Hrf, Hrows⟩
   obtain ⟨hdd, hwa, hR, hgeo, hsl, hrw, habs, hk, hnp, hph, hft⟩ := hp
   obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo
-  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
+  have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExtsC_hasFs.sem_eq
   obtain ⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ := a
   simp only at hext
   subst hext
   obtain rfl : semOk = etcdFsSemOk := Subsingleton.elim _ _
-  obtain rfl : has = etcdNetExts_hasFs := Subsingleton.elim _ _
+  obtain rfl : has = etcdNetExtsC_hasFs := Subsingleton.elim _ _
   icases compLeft_split (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) _ rfl N.c.dd $$ Hrows with ⟨Ht, -, Hak⟩
   ihave Hdur : iprop(⌜dir = srvWalDirOf N.c.dd ∧ WalFs.InArea r dir go!"wal" ∧ cleanAbsPath r ∧
       Sio.path dir⌝ ∗ WalFs.dirDurable (W := W) r) $$ [Hak]
@@ -1092,7 +1093,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   icases Hdur with ⟨%hpa, #Hdur⟩
   -- the WAL area as a handle's (`memberWal_crashLeftR` reads only its area)
   let h : WalH etcdDistGF :=
-    { toWalA := ⟨etcdFsSemStall, etcdFsSemOk, etcdNetExts_hasFs, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩,
+    { toWalA := ⟨etcdFsSemStall, etcdFsSemOk, etcdNetExtsC_hasFs, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩,
       inj := inferInstance, w := default, γ := ⟨default, default, 0⟩, md := [], γh := default }
   ihave Hk := Perennial.EtcdGrove.Robust.srvWalKeep_of_area (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) h _ rfl
     $$ [Ht]

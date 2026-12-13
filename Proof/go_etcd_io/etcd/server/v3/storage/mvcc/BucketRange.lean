@@ -30,32 +30,6 @@ def bucketRange (m : GMap GoString GoString) (klo khi : GoString) : List (GoStri
 
 /-! Go's `≤` on strings. -/
 
-theorem goStringLe_trans {a b c : GoString} (h1 : go.GoStringLe a b) (h2 : go.GoStringLe b c) :
-    go.GoStringLe a c := by
-  unfold go.GoStringLe at *
-  rcases h1 with rfl | h1
-  · exact h2
-  · rcases h2 with rfl | h2
-    · exact Or.inr h1
-    · exact Or.inr (go.goStringLt_trans h1 h2)
-
-theorem goStringLe_total (a b : GoString) : go.GoStringLe a b ∨ go.GoStringLe b a := by
-  unfold go.GoStringLe
-  by_cases h1 : go.GoStringLt a b
-  · exact Or.inl (Or.inr h1)
-  · by_cases h2 : go.GoStringLt b a
-    · exact Or.inr (Or.inr h2)
-    · exact Or.inl (Or.inl (go.goStringLt_eq_of_not_lt h1 h2))
-
-theorem goStringLe_antisymm {a b : GoString} (h1 : go.GoStringLe a b) (h2 : go.GoStringLe b a) :
-    a = b := by
-  unfold go.GoStringLe at *
-  rcases h1 with h1 | h1
-  · exact h1
-  · rcases h2 with h2 | h2
-    · exact h2.symm
-    · exact absurd h2 (go.goStringLt_asymm h1)
-
 /-- **`bucketRange` is characterized** by its keys strictly increasing and its members: the
 entries of `m` with a key in `[klo, khi)`. -/
 theorem bucketRange_eq_iff (m : GMap GoString GoString) (klo khi : GoString)
@@ -73,9 +47,9 @@ theorem bucketRange_eq_iff (m : GMap GoString GoString) (klo khi : GoString)
   have hperm : List.Perm (bucketRange m klo khi) F := List.mergeSort_perm _ _
   have hsorted : (bucketRange m klo khi).Pairwise (fun a b => le a b = true) :=
     List.pairwise_mergeSort (le := le) (fun a b c h1 h2 => by
-        simp only [le, decide_eq_true_eq] at *; exact goStringLe_trans h1 h2)
+        simp only [le, decide_eq_true_eq] at *; exact go.goStringLe_trans h1 h2)
       (fun a b => by
-        simp only [le, Bool.or_eq_true, decide_eq_true_eq]; exact goStringLe_total _ _) F
+        simp only [le, Bool.or_eq_true, decide_eq_true_eq]; exact go.goStringLe_total _ _) F
   have hndS : ((bucketRange m klo khi).map Prod.fst).Nodup := (hperm.map _).nodup_iff.2 hndF
   have hltS : ((bucketRange m klo khi).map Prod.fst).Pairwise go.GoStringLt := by
     rw [List.pairwise_map]
@@ -102,7 +76,7 @@ theorem bucketRange_eq_iff (m : GMap GoString GoString) (klo khi : GoString)
     apply hp.eq_of_pairwise (le := fun a b => le a b = true)
     · rintro ⟨a1, a2⟩ ⟨b1, b2⟩ ha hb h1 h2
       simp only [le, decide_eq_true_eq] at h1 h2
-      have he := goStringLe_antisymm h1 h2
+      have he := go.goStringLe_antisymm h1 h2
       change a1 = b1 at he
       subst he
       have h1 := ((hmemS _ _).1 ha).1
