@@ -1686,6 +1686,23 @@ abbrev rnRestartAllocK.law : Prop :=
         rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ walHandedK νk γw md ∗ token νk.tk
 
+/-- (member-start lead 20, ledger 2026-12-13; I-R, I-W) **The restart's allocation at the WAL store's handoff**:
+`rnRestartAllocK.law` at a mask `E` (the store's invariant open), the reads committed from `0` (the store's certificate
+covers every read of the history) and the keep's commit bound the store's boot authority `γb` at `c0 ≤ σ.commit`
+(not a fresh one: the store's `storeBindR` names it, and the store's right arm `storeDurR` needs `νk.γc = γb`). -/
+abbrev rnRestartAllocKS.law : Prop :=
+  ∀ (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
+    (S : RaftState) (l₀ : List LogEntry) (γs γw : GName) (md : Robust.WalMeta) (bc : IProp GF) (γb : GName) (c0 : Nat),
+    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ → c0 ≤ σ.commit →
+    ⊢ rnRestartWal γn.cl (γn.snapLoc id) h γs (walAbsPartK γw md) sd σ 0 -∗
+      walHistAccK h γs (walAbsPartK γw md) γn.cl sd 0 -∗ □ bc -∗
+      walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
+      raftState γn.cl id S -∗ monoNatAuthOwn γb 1 c0 ={E}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h ∧ νk.γs = γs ∧ νk.ab = walAbsPartK γw md ∧
+          νk.bc = bc ∧ νk.rk = 0 ∧ νk.γc = γb⌝ ∗ rnDurInvK γn id νk h ∗
+        rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ walHandedK νk γw md ∗ token νk.tk
+
 /-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise); (v6
 §2.2 step 2) nor the guard row `B` (`walBcK`). -/
 theorem rnDurK_cb_lift (φ : WalHist → Nat → Prop) (B : WalHist → IProp GF) (A : WalHist → Nat → IProp GF) :
