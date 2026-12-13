@@ -53207,3 +53207,24 @@ Decision: as above (WAL lead 57).
 - **Why.** Lead 48's decision on `γr` (above; codex-1 #92 7678499324): a per-member name, fixed before the first rest, whose empty authority stays in the member's share until the first registration. This follows the `ls` pattern; `memberSlice` and `clusterAllocNC` are unchanged, so the non-crash starts are not touched. The non-dist starts pass `ClusterNames.frNone`.
 - **Polarity.** The record field and the share's conjunct are on the premise side. Proved code allocates them, and no axiom mentions them. The tcb check and the closures are reported in the #92 post.
 - **Decision.** Taken (untrusted; no approval needed).
+
+## 2026-12-13: the member's `RestW` keeps the cross-generation record of a saved WAL (`walRestWM`) (branch `z4-t1-torn/2026-12-13`; WAL lead 57 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Specs:** `skel/RealRowsLinked.lean`: `member`'s `RestW`; new `real/WalPreRec.lean` `walRestWM` (with `walRestRep_H`,
+  `walRestWM_rest`, `walRestWM_of_unsaved`, `walRestWM_of_R`, `walRestWM_saved`); the member's store laws and fresh
+  specs at it (`restTransfer`, `dataOpen`, `walOpen`, `alloc`, `first`, `crashU`/`crashR`/`crashRS`, `freshKeep_walCrash`).
+- **Defect:** the member's `RestW` (`WalU.walRestW ∗ savedBootR`) drops the record `walRestWR` carries (WAL leads 12-49):
+  `walOpen` has no `walPreRecR`/`walDangR` for `storeR_allocW33R`, so the restart store has no `storeRecR`, and W06's
+  `restartScanRec.law` (lead 45's `hS`) has no producer.
+- **Change:** `member`'s `RestW L w := walRestWM ℓ cl (memberQF γr γsd) w ∗ ⌜savedBootR cl id w⌝` at `γr :=
+  (memberDataNU c d bl i).γr` (WAL lead 50's registry), `γsd := (memberDataNU c d bl i).γsd`. `walRestWM` is
+  `walRestWR`'s body with the record under `⌜walSavedAbs w⌝ -∗`: the record certifies the pre-crash histories a restart
+  reads, and only a saved WAL is opened by a restart (`walOpen`'s `walSavedAbs`); an unsaved image (`.none`, the blank
+  images of the first start and of `crashU`/`crashR`/`crashRS`) is never read, and its next image is unsaved again or the
+  fresh store's crash (`walKeep_crashK_imgBFR`, whose record needs no old one). Not an arm: one fact (a saved WAL has its
+  record) in every phase, with no resource moving. Requiring the record of unsaved images instead would need, at a
+  first start and at a crash before `Create`'s commit, the certificates of a directory's `walPreH` that nothing holds.
+  Producers: saved images from `walRestWR` (`walKeep_crashR_imgR`, `walKeep_crashK_imgBFR`, the at-rest crash
+  `walRestRepH_saved_crash`); unsaved ones from `walRestW` (`walRestWM_of_unsaved`).
+- **Polarity:** untrusted (the member's image predicate, intermediate). No axiom, trusted model or final statement.
+Decision: as above (WAL lead 57).
