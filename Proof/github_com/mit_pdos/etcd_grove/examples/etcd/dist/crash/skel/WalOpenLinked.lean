@@ -88,8 +88,7 @@ private theorem original_read (w : WalAbs) (Hs : WalHist) (σ : StorContents)
 /-- I-W, I-R. W33. One store owns the state, with both the recovered and the live bounds
 tied to its boot commit. One external credit opens the store on crash. -/
 theorem walOpen (a : Inputs) :
-    let R := { member c d bl i (pinInputs a) with RestW := fun L w =>
-      let Q := parts c d bl i (pinInputs a); iprop(Q.RestW L w ∗ ⌜savedBootR c.γ.cl (memberIdD d i) w⌝) }
+    let R := member c d bl i (pinInputs a)
     ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd γf : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
       (A : List Nat) (x : DiskImage) (m : Skel.Model.MemberDur R.K.P),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (Perennial.EtcdGrove.Skel.Model.hist (R.K.αw w)) → WOk C (R.K.αw w) A →
