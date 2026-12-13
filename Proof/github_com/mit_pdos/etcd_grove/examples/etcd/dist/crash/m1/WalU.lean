@@ -1000,8 +1000,8 @@ area's crash (`walInv_crash`), the shared tree's (`crashRest_treeS'`) and the ar
 crash view `walCrashWal a.W W'` and the new generation's area rows at `{ a with W := W' }` (`walAreaRest`: `walAreaOk`,
 `walAreaRes`, the root's path and call permission, the unlocked token, the crash token, the root's durability carried,
 `dirDurable_crash_keep`); the rest of the tree, the data root's, goes to the data side (`dataIn`). A caller closes
-the rows with whatever representation its crash gives (`walRestW` at `walRestRep`, `walU_crashAreaD`; P1's
-`walRestWP1` at a torn blank cut, `WalP1Gate`). -/
+the rows with whatever representation its crash gives (`walRestW` at `walRestRep`, `walU_crashAreaD`; its torn
+blank arm at a zero-write cut, `WalP1Gate.walP1_cutRest`). -/
 theorem walU_crashAreaR (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
     (Rd : Fs.Roots) (a : WalA GF) :
