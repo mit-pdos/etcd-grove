@@ -47389,3 +47389,27 @@ least the old realizations. No change to the final statement, an axiom or truste
 - **Defect.** The walk's duplicate ownership of srvRestartDirs and snapDirPre contradicts the born store. After bootstrapBackend the member-directory probe must use the run handle. See 7663121251 and lead 17's ledger above.
 - **Change.** Take the three data operations at their recorded statements. Generalize the bootstrapClusterWithWAL probe and the cluster caller to a carried code resource. Use the run handle for the writable check, obtained from D61. Obtain the live snapshot directory invariant at Qd. Remove physical directories from the seam's precondition and restartFactsLaw. At bootOkRK for a crash with an open WAL, record the length bound, retaining the original physical row for a plain restart.
 - **Polarity.** The crash walk requires store operations and supplies no exclusive directory claims. The code precondition and result lose those duplicated claims. Existing plain bootstrap and graceful rows remain. No axiom or trusted text change.
+## 2026-12-12 — C12 Sync at the restart handle (#92, I-W, I-CU)
+
+Carry the physical persistent walLenLb out of storeR_handleStep through the open body to walWOR.
+The open call already has this bound at walRestartHist, and storage.walOpen alone exposes only zero.
+No change to the abstract open law. Give the pre-handoff C12 Sync code the actual pin, full handle,
+abstract half, history lower bound and length lower bound. W63's catchUpStore carries the pending
+half. The frame for the other catch-up data is independent of the abstract mark. Run the store
+transition inside WAL.Sync, before the deferred unlock. The physical result becomes available
+there while a program step still supplies notCrashed. No extra argument for the Go caller, no
+trusted change, no change to the public C12 laws or their placement in the restart walk.
+
+## 2026-12-12 — C12 snapshot index bound in cu.snap.law (#92, I-W, I-CU)
+
+The restart store's walRestOkR requires walOkFrom, including walIdxLe (2 ^ 61 - 1)
+for every snapshot in the current history. The previous cu.snap.law took only a
+strict lower bound relative to the previous commit. walSnapOwnInP records the
+concrete snapshot fields, so an index of 2 ^ 61 would pass those premises while
+failing walIdxLe even on an unchanged read. Add the upper bound as a pure
+precondition to the SaveSnapshot law. This weakens the provider's obligation.
+The sole caller in CatchUpC12 already has bootFixOf for the post-Save state
+at that snapshot. Its wal.crashImageR carries walReadFacts and hence the
+index bound via base ≤ commit ≤ last ≤ 2 ^ 61 - 1. No new caller hypothesis,
+no change to the Go call, no trusted text changed. The proof opens the owner
+and store together at walAuMask for pre-handoff appends.
