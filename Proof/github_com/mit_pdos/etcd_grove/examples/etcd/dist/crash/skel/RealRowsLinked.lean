@@ -8,6 +8,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.F
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornOpen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MapsLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUCreateLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUTouchS
@@ -69,7 +70,8 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
     (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) n) ∗
     WalKeepR.allocPendR γw (1 : Qp).half ∗
     ∃ (Hs : WalHist) (S : RaftState) (γb : GName) (xc : CrashNames),
-      WalKeepR.histSR γw Hs S ∗ WalKeepR.storeBindR γw γb xc ∗ memberRowsD c d bl i ∗
+      WalKeepR.histSR γw Hs S ∗ WalKeepR.storeBindR γw γb xc ∗
+      (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       ∃ g : GName, WalKeepR.sdAtR γw g γf)
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/

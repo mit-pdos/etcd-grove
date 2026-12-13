@@ -173,7 +173,7 @@ theorem walOpen (a : Inputs) :
       · imodintro; iexact Htorn
     · iframe Halloc
       iexists Hs, x.S, γb, xc
-      iframe Hhist Hbind Hrows
+      iframe Hhist Hbind Hconvert Hrows
       iexists γd; iexact HsdAt
   · iExactEq Hcode; rfl
 
