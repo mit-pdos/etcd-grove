@@ -44360,3 +44360,9 @@ restart consumer and the trusted statement unchanged.
 Adopt Data/K1's per-generation DM (be43c5ba2f4, #92 7662677191) at
 KSwalk and restartWalk_adapter. Instantiate the existing walk at DM L,
 the same generation as the store in codeImg.
+
+## 2026-12-12 — #92 W06 I-R restart walk facts (zeldovich-codex-1)
+Remove the separate KV pin, voter nonemptiness and uniqueness, and boot
+log premises of restartWalk_adapter. Its existing memberRestartFacts
+contains the server log invariant and kvInv, including the clock tie.
+This strengthens the adapter without changing a store or caller contract.
