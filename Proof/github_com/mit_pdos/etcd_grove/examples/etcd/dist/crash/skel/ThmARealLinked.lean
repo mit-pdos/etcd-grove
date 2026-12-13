@@ -186,6 +186,21 @@ theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
 end Stage1
 end member
 
+/-- X03. Canonical Serve at every generation, including the interceptor obligation (G1d: discharged via
+`Serve_dist.specCanonOffNone_of_kvNR` and `Serve_dist.kvNRim_law_of`; RealCheck's `hServe`, verbatim). -/
+theorem Stage1.hServe [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
+    : letI := etcdNetExtsCrashInterpD4b
+      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
+        Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  intro G _ L _ _ _
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  exact Serve_dist.specCanonOffNone_of_kvNR (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+    Serve_dist.kvNRim_law_of
+
 /-- **Stage 1's closed theorem A, over X04's open holes** (`Stage1.Holes`, one hypothesis): theorem A's conclusion
 (`etcdBootCOff_img` less its realization `Rf`, its hypotheses `hH` and the canonical `Serve`), with `Rf :=
 Stage1.realR H.seams`, `hH := Stage1.realR_hyps H` and X03 (`Serve_dist.specCanonOffNone_of_kvNR`) proved. -/
@@ -217,15 +232,8 @@ theorem etcdBootCOff_realOf [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   have he : EtcdEnv d := by
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
-  have hServe : letI := etcdNetExtsCrashInterpD4b
-      ∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
-        Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
-    intro _ L
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    exact Serve_dist.specCanonOffNone_of_kvNR (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-      Serve_dist.kvNRim_law_of
   exact etcdBootCOff_img d Hd Hcls σs σc σn Hp Hfips Hmux hb (Stage1.realR (H (G := G)).seams d)
-    (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he) hServe
+    (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he) (fun L => Stage1.hServe L)
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 
