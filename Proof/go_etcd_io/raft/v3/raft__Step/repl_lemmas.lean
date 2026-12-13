@@ -531,7 +531,6 @@ theorem stepCDS_handle_snap (c : CfgM) (id : w64) (s t : NState) (m : MessageM)
   · -- a restore: `StepR.snapRestore`
     have Hstep := step_handle_snap (B := B) c id _ _ m sv voters s' Ht Hto Hterm Hnl Hfid Hres
     refine ⟨Hstep, fun Adm dec g fp' cs' hgc hfp hag hA0 => ?_⟩
-    obtain ⟨hcs, hA⟩ := hA0 Hr.2.1
     have Htm : t.term = (toPState s).term := congrArg PState.term Ht
     have Hb : t.logst.prev = (toPState s).base := congrArg PState.base Ht
     have Hl : t.logst.sents ++ t.logst.uents = (toPState s).log := congrArg PState.log Ht
@@ -543,6 +542,7 @@ theorem stepCDS_handle_snap (c : CfgM) (id : w64) (s t : NState) (m : MessageM)
     · exact absurd Hm Hr.2.2
     refine ⟨⟨g.cidx, g.cfg, fp', g.decs⟩, fun h => h, rfl, rfl, fun h => absurd h (by simp [sendMsgs, Htr]), ?_⟩
     rw [Hc] at Hlt; rw [Hb, Hl] at Hnm
+    obtain ⟨hcs, hA⟩ := hA0 Hr.2.1 Hlt Hnm
     have Hp : toPState (sendMsgs { t with logst := logRestore t.logst (snapTrip sv voters) }
         [appResp id t m.From' false (snapId sv).index' (W64 0) (W64 0)]) =
         psendMsgs
