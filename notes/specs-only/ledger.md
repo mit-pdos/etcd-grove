@@ -47497,6 +47497,38 @@ At the real member use RestDR at the supplied WAL, eliminating the existential p
 An old unindexed row embeds by ignoring the new argument. As recorded in a2f99606a30 the
 additional crash evidence makes the data post easier to establish, so theorem A covers at
 least the old realizations. No change to the final statement, an axiom or trusted text.
+## 2026-12-12 — W02 at robust-int e5109ce5a14 (I-W, I-F, I-B, I-R, I-S)
+
+Port the guarded boot certificate and its sole consumer from fresh-w02-codex1
+129bc108b08. The old `∀ γd, ⊢ D.openCertU γd` requests a generation at
+zero, refuted by `bootCert_FDU_zero`. Require the certificate at the
+generation identified by `D.isDataStoreUS γd` and return the handle along
+with it. This weakens the producer obligation and preserves the resources
+of `bootstrapBackend_member`. There is no change to the trusted boundary.
+Generalize the lend proof at the real member, so the G1 walk and linked
+first-start constructor use the same crash laws. Use the single built row
+from member-start 2ece213aa0a. Do not restore the retired boot-only branch.
+
+## 2026-12-12 — W02 at the return of NewServer (I-F, I-S, I-B, I-W, I-R)
+
+Keep the successful first-start post up to handover as `freshReturn`.
+It exposes the actual store resources and a linear continuation into
+the shared BuiltR. The continuation takes the chosen floor, the parked
+loop view and the mode's actual resources (`builtRF_of_fresh`), and
+returns BuiltR at those names. `newServerFresh.toHandover` uses this
+post at the existing nsStepB on the original code state. Neither
+the input program nor the final built predicate changes. This proves
+the constructor part and isolates the operations still needed inside
+NewServer. The weaker intermediate post is not law (4).
+
+## 2026-12-12 — W02 at the member's snapshot location (I-R, I-S, I-B, I-W)
+
+Strengthen freshReturn with the ID and snapshot location of the actual
+member. This is the pure member fact in restartDMB. Factor the continuation
+into freshComplete. Check the handover update at the generation's
+notCrashed resource using the existing W45/D59 specs. The constructor's
+post stays independent of those specs. Neither the current newServerFresh
+law nor the final theorem is altered.
 
 ## 2026-12-12 • I-F, I-B, I-S • `FreshSpecs.alloc` takes `R.K.Clb C`; born fresh-path first/alloc (`DataBornAlloc`) (#92 7664315563, 7664322394, zeldovich-agy-1)
 
@@ -47850,11 +47882,121 @@ must produce the vacancy, raft state and rnRestartWal at that same member.
   outside A's type and the final statement (codex-1's DirsChk, 7662968886); `srvRestartDirs` itself stays (A
   mentions it). No axiom, trusted model or final statement.
 
+## 2026-12-12 — the born restart mode's snapshot-directory handle: `restartDMB`'s `Qd` and `Rm` bound to W06's `RestartHyps.dSnapDir` (Data/K1 lead 18) — before the edit
+
+- **Spec and defect.** codex-1's W06 walk (3ae6f9080ee, ledger 0c0fb8cf2bf) takes `RestartHyps.dSnapDir : DM.Qd γd γf i D ⊢
+  DM.Qd γd γf i D ∗ ∃ γs, ⌜γ.snapLoc id = some γs⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ)
+  (DM.Rm γd γf)`. At the born store, `restartDMB`'s `Qd` (`bornRunCode` ∗ the floor's bound) has no snapshot-directory
+  handle, and its `Rm` (`rmLiveB γf WLb`) is not the `run` arm's invariant's removal row (`rmRunB γf γrm WLb`, D64: the
+  release witness at the run's released-key map `γrm`, a per-run name in the run registry's pin). `DM.Rm γd γf` cannot
+  name a per-run `γrm`, so no `Qd` of the born store could give `dSnapDir` (two invariants on one directory are refuted by
+  its exclusive claim).
+- **Change (decided, untrusted; I-S, I-B).** (1) The released-key map's name is the generation's: `DataGB.γrm` (carried by
+  `γf`, `gnAtB`), its authority in ONE place, the representation `dataRepB` (`relRowB g.γrm d`: the map disjoint from
+  `d.snaps`, allocated empty at the open), not in the `run` arm (which held it under a per-run name: an arm-held
+  exclusive the next `run` entry could not reach); the `run` arm's pin carries `g.γrm` in its `γrm` slot. (2)
+  `restartDMB.Rm L γd γf k := ∃ g, ⌜gnAtB g γf⌝ ∗ rmRunB γf g.γrm (WLb L γf) k` (by `gnAtB_agree`, the run invariant's
+  row). (3) `restartDMB.Qd` gains `snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (Rm L γd γf)` (persistent; D61's
+  run transition produces it when it allocates the run's snapshot-directory invariant with its open handle). (4) A law
+  `restartDMB_snapDir` gives `dSnapDir` from `c.dd = cfg.DataDir'`, `img L = srvImageM γ` and `γ.snapLoc id = some c.γsd`
+  (the instantiation's facts; `restartDMB.Mem` already states the last for the member).
+- **Obligation it exposes.** A receive step adding an index `j` to `d.snaps` must show `j` unreleased (`relRowB`'s
+  disjointness; the `run` arm already required it, D64). Recorded for the receive wiring (robust-int).
+- **Scope.** `dataRepB`, the `run` arm and `restartDMB` are outside A's type (ClosureChk, leads 15-17); DataGB gains a field
+  (the record-field class if a tcb row moves). No axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's probe window: `TouchDirAll`'s probe lent from the `rest` arm (Data/K1 lead 19) — before the edit
+
+- **Spec and defect.** `dataR.touchDir.spec` (Ops.lean, ledger 4261ef42fb2) serves `TouchDirAll(dd)` and
+  `TouchDirAll(dd/member)` from `CodeDB` (code's view half at `rest none`). `TouchDirAll.spec`'s `.dir J` case takes code's
+  fraction of the level's claim with `tmpEnt (.touch)`, a lender of the other fraction per probe step (`osNamesLend J N r
+  (touchOk J) Ld`), a call permission on the root's key and a path. The `rest` arm (`restCB`) holds each spine level's
+  claim whole with its probe leftover (`lvlRow`), and the root's call permission whole (no snapshot directory,
+  `dataRootCBw`) or in `snapCallCB`: nothing can be lent, and nothing says what a crash in the middle of the probe leaves.
+- **Change (decided, untrusted; I-F, I-B).** The probe window is a value of the `rest` arm's one formula, synced with code
+  through the view, as `removeBackendDurably`'s window (`bornWin`): `BornPh.rest v p`, `p : Option (Bool × NamesH × Qp)`
+  (`none`, or `some (m, h, q)` while code probes the data (`m = false`) or member (`m = true`) directory: the level's claim
+  `h` now, the call-permission fraction `q` lent). (1) `lvlRow … (w : Bool := false)`: at `w` the level holds half its
+  claim and no probe leftover (code holds the other half and the leftover, `tmpEnt`); the pure facts (`probeSettled`,
+  the names) are about the current claim, kept by each `touchOk` step (`probeSettled_step`). (2) `dataRootCBw`/`dataRootW
+  … (q : Option Qp := none)`: before a snapshot directory, the root's call permission whole, or at `some q` a fraction
+  `qs` with `qs + q = 1` (code holds `q`). (3) `restCB`/`RestDBwP … (P := none)`: the selected level at `w = true` with
+  its claim at `P`'s `h`, the root row at `P`'s `q` when there is no snapshot directory. (4) The crash
+  (`restDBwP_crash`) takes any `P` and gives `P = none`: the level's claim enters the crash at its fraction (osClaims
+  takes any), and `.touch`'s kind is read from `probeSettled`, not from the leftover. Lend/focus/close lemmas as T1-T3 of
+  `DataBornRemove`, then `dataR.touchDir` at `CodeDB` for an existing directory.
+- **Open, recorded here: a missing member directory.** With `member` absent (`om = none`), `TouchDirAll(dd/member)` is
+  `.absent`: an error after the `mkdir` leaves `member` a non-durable directory, which no value of the `rest` arm
+  represents (`lvlRow`'s link is durable, `osSpineDur`). Proposal: a level's link is durable or pending (the parent's
+  `.only [child]` claim naming the new directory, its whole claim the lower level's), a crash keeping a pending link
+  or not (`valAfter`; the crash glue supplies a surviving directory's fresh claim); success's commit bound
+  (`osCommitLb n`, `h'.next ≤ n`) makes it durable. A value of the formula, no arm.
+- **Scope.** The born store's representation and the at-rest formula; outside A's type (checked by ClosureChk). No
+  axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's probe window, a missing member directory: coordinator's ruling (Data/K1 lead 20) — before the edit
+
+- **Decision (coordinator, on ledger bb3dc552a2a's "Open").** Adopted as proposed. A spine level's link to its child
+  is **durable or pending**. A pending link is named in the parent's claim (`.only [child]` naming the new directory),
+  with the child's whole claim held at the level below. A crash keeps the link or not, by what the crash preserves
+  (`valAfter` on the parent's claim); the crash glue supplies a fresh claim for a surviving directory, as for depth 1.
+  `TouchDirAll`'s commit bound on success (`osCommitLb n`, `h'.next ≤ n`) makes the link durable. This is a value of
+  the `rest` arm's formula (the level's link mode), not a new arm.
+- **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement.
+
+## 2026-12-12 — the member directory's pending link, concretely (Data/K1 lead 20) — before the edit
+
+- **Context.** Ledger 2a7fc657596 (the coordinator's ruling): a level's link to its child is durable or pending. Done
+  so far (lead 20, `DataBornProbe.lean`, `DataBornTouch.lean`): the probe window on the whole rest arm for an existing
+  level (`restCB_probeLendD/M`, `_probeFocusD/M`, `_probeCloseD/M`), the lender (`bornProbeLend`) and
+  `TouchDirAll(cfg.DataDir)` (`dataBornTouchData_wp`). `rootPermW (some q)` now admits the whole permission lent
+  (`q = 1`), which the `mkdir` needs (`TouchDirAll.spec`'s `.absent` takes `osCallPerm … 1`).
+- **Decision (untrusted; I-F).** The link is a value of the data level's row, not a new arm:
+  1. `restCB`/`RestDBwP` gain one existential `pm : Bool` (the member link pending), with `pm = true → os = none`;
+     `lvlRow … (pk : Bool := false)`: at `o = some x`, `pk = false` is today's `osSpineDur j [child] x.1`; `pk = true`
+     is the parent's own claim `osNames j (.only [child]) (own 1) h1` with `h1.cur !! child = some (.dir x.1)`, every
+     `valAfter` of it at `child` the new directory or nothing (`mkEnt`'s only), beside today's `.except [child]` claim.
+     At `o = none` the row is unchanged (`.except []`, whole). Every existing producer passes `pk = false`: the change
+     is additive for them (the first-boot `restFirstB`, the crash lemmas' outputs).
+  2. The `mkdir`'s window: T1 for an absent member splits the data level's `.except []` at `member`
+     (`osNames_split`, a fancy update under `osSharedInv`, inside the lend's `inv_acc`), lends the `.only [member]` half
+     and the root's whole permission (`rootPermW (some 1)`); the lender is `osNamesLendMk jd (.only [member]) ½ member
+     Ld LdJ`, whose `mkdir` step moves the store to `pm = true` with the new directory's level at the probe window
+     (`lvlRow J hJ snap none true`, code's half through `LdJ`).
+  3. Close: success (`osCommitLb n`, `h'.next ≤ n`) raises the link (`pk := false`: the `.only` claim discarded,
+     `nameCrash` from the commit bound); an error with `member` naming nothing merges the split back (`osNames_merge`);
+     an error with `member` a directory leaves `pm = true` at rest.
+  4. Crash (`restDBwP_crash`): a pending link crosses by `valAfter K member` of `h1`: the directory (the glue's fresh
+     claim, as for a durable one) or nothing (`om := none`, the data level's claim fresh at `.except []`).
+- **Scope.** The born store's at-rest representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement. Touches `DataURestW.lean`/`DataURestWCrash.lean`/`DataBorn.lean`'s rest arm (lead 20's files, #92
+  7664351408); agy-1's producers of the rest arm only gain `pk := false`.
 ## 2026-12-12 — #92 W06/D61, I-F I-S I-B, call the data store during restart (zeldovich-codex-1)
 - **Defect.** The walk's duplicate ownership of srvRestartDirs and snapDirPre contradicts the born store. After bootstrapBackend the member-directory probe must use the run handle. See 7663121251 and lead 17's ledger above.
 - **Change.** Take the three data operations at their recorded statements. Generalize the bootstrapClusterWithWAL probe and the cluster caller to a carried code resource. Use the run handle for the writable check, obtained from D61. Obtain the live snapshot directory invariant at Qd. Remove physical directories from the seam's precondition and restartFactsLaw. At bootOkRK for a crash with an open WAL, record the length bound, retaining the original physical row for a plain restart.
 - **Polarity.** The crash walk requires store operations and supplies no exclusive directory claims. The code precondition and result lose those duplicated claims. Existing plain bootstrap and graceful rows remain. No axiom or trusted text change.
 
+## 2026-12-12 — #92 W02 (#12), I-F I-W I-B, the fresh keep's handover at NewServer's last step (zeldovich-4, T1 lead 7)
+- **Spec.** `NewServer.specFreshK` (`skel/Specs/NewServerFresh.lean`), its proof `NewServer.wp_proofFreshCore`
+  (`skel/NewServerFreshCore.lean`), and `freshReturn`/`newServerFresh.toHandover` (`skel/NewServerFreshHandover.lean`).
+- **Defect.** `newServerFresh.law`'s success post is a plain wand into an arbitrary continuation, but the fresh keep's
+  handover (`fresh_handover`, W45 `ImgR.walHandover.spec`, D59 `ImgR.dataHandover.spec`) consumes `notCrashed`, which is
+  only available at a non-value step (`wp_notCrashed_acc`). The core returned the handover's inputs (the code's
+  handover token, receipt 0, `walHandleHoU`, `backendHoU`, the code's WAL half at `Create`'s commit, `isDataStoreO`) at
+  its value, where nothing can run the handover (codex-1, #92 7664595208 item 4). The facade's own text (`builtI`) says the
+  handover runs at the end of `NewServer`, before `Start`.
+- **Change.** `specFreshK` takes, for any `Ko : IProp`, a precondition `Hho`: the five handover inputs and `notCrashed`
+  give `notCrashed ∗ Ko` by an update at `⊤`; its success post carries `Ko` in place of the five inputs. The core runs
+  `Hho` at its last non-value step (the `return`). `freshReturn` then carries the handover's outputs (`R.CodeWF`,
+  `R.CodeDF` at one `γf`) instead of its inputs; `freshReturn_handover` is replaced by the instantiation of `Ko` with
+  `fresh_handover` (W45, D59, the cell, `Clb`, `αwMadeNil`) in `newServerFresh_to_handover_of_core`, which gains `hWh`,
+  `hDh`. Then `newServerFresh.law` follows from `toHandover` and W27's seam supply (`freshSeam.law`, stated in
+  `skel/RealFreshLawLinked.lean`: from the code handles and the return's rows, an update at `⊤` gives `freshComplete`'s
+  inputs), by `wp_fupd` at the value (no `notCrashed` needed there).
+- **Polarity.** Precondition gains a law the caller proves (`fresh_handover`, already proved); the post claims the
+  handover's outputs, which the caller previously had to obtain itself and could not. No axiom, trusted text or final
+  statement; theorem A unchanged.
 ## 2026-12-12 • I-M, I-F, I-B, I-W, I-S • Wire `X04.member` onto `DataBorn` (`RestDBw`, `FDB`, `PreDB`), closing X04 #9 (`W41_D39_D40_alloc`) and #7 (`D29_dataOpen`) (#92 7665474247, 7665628331, zeldovich-agy-1)
 
 - **Realization (`m1/DataBornFreshUI.lean`, `skel/RealRowsLinked.lean`, `notes/x04/RealCheck.lean`):**
@@ -48694,3 +48836,22 @@ post states `γ.cl.bootLen ≤ uint.nat i`, false at a backend committed inside 
   rows at `restModelAt … k0` (`srvRestM_restartAt`, `srvMemOk` and `srvPeersCover` from the window,
   `ccMembRes` at `ps.take k0`); `restart_snapOnceR` at the same membership.
 No trusted text, axiom or theorem A statement changes.
+
+## 2026-12-13 — W02 (#12): the fresh walk on DataBorn (`FDB`), D59 at the member (#92 7665628331, T1 lead 8)
+
+I-F, I-B, I-S, I-W. Decision (A) (#92 7665628331) moved `X04.member` onto `DataBorn` (agy-1 `f61e4243d78`): its
+`FD` is `FDB`. The fresh walk (`X04.fresh_walk`, `skel/RealWalkLinked.lean`) moves with it: `Finalize` and the
+error-arm `Close` are agy-1's `dataBorn.finalize_wp`/`dataBorn.backendClose_wp`; the no-WAL check's mask is `FDB`'s
+`dataMB` (`wal_dataB_mask`); the five born-store operations (`touchData`, `touchMember`, `bootstrapSnapshot`,
+`removeBackendDurably`, `bootstrapBackend` at `FDB`, the `skel/Specs/BootOps.lean` statements unchanged), with the two
+laws that read `FDB.snapU` (`snapIs`, G2's `dataU.serverRows.law`), are one interface hypothesis `X04.BornOps R L`
+(the Data/K1 lead's, until `DataBornTouch` lands). `FDB.snapU` is still agy-1's placeholder `False`: `sn` is not
+satisfiable until Data/K1 gives `FDB` its snapshotter handle (and the `isDataStoreUD/UM/US` slots); the statement is
+the intended one, so the hypothesis follows the slot. The old `hMS` (T3's D67) leaves W02: it is an input of the
+born `bootstrapBackend`'s producer. `hCert` is `bootCert.law` at `FDB` (T3's certificate fix). D59
+(`ImgR.dataHandover.spec` at the member) is proved, `X04.dataHandover`, from agy-1's `dataBorn_handover` at the
+inputs' `codeDFB` (D19) and `walLbF` (W24). No `.spec`, no trusted text, nothing of theorem A changes; RealCheck's W02
+takes 7 named inputs (hWE, hRA, hAdv, hCert, hOps, hWh, hSeam) instead of 8.
+(Addendum, same day: `touchData` at `FDB` is proved, kveq-data's `dataU.touchData_holdsB` (`ced73cf20b0`, merged), so
+`BornOps` keeps `touchMember`, `bootstrapSnapshot`, `removeBackendDurably`, `bootstrapBackend`, `snapIs` and `rows`; none
+is discharged through `FDB.snapU = False`.)
