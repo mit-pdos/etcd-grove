@@ -47065,3 +47065,28 @@ condition survives. Standalone lemmas only, no spec or trust change.
   disjointness; the `run` arm already required it, D64). Recorded for the receive wiring (robust-int).
 - **Scope.** `dataRepB`, the `run` arm and `restartDMB` are outside A's type (ClosureChk, leads 15-17); DataGB gains a field
   (the record-field class if a tcb row moves). No axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's snapshot directory at the live removal law (coordinator ruling 2, option (i); data-r5) — before the edit
+
+- **Spec and defect.** `rmOpt` (the restart walk's `□ ∀ j < ai, DM.Rm γd γf j` at the durable commit) is unprovable at
+  `restartDMB.Rm := rmRunG` (ledger 97b96341d27): the release witness `ghostMapElem γrm k` is disjoint from `d.snaps`
+  (`relRowB`), so a held `j < ai` has no `Rm j`. The coordinator ruled (#92, on 7663920646) option (i): the `run` arm's
+  directory invariant is stated at the live removal law `rmLiveB γf WLb` (floor ∧ `WLb`); a held image is protected only
+  above the floor ("held ∧ above the floor ⇒ on disk"; images at or below it are not needed by `MOk`); the directory's names
+  are the generation's, not the running backend's; `runHB` carries `snapDirOpen γl`.
+- **Change (decided by the ruling, untrusted; I-S, I-B).** (1) `rmRunB`, `rmRunG`, `relRowB` (and its row in `dataRepB`)
+  deleted; `DataGB.γrm` becomes `DataGB.γS`, the generation's registry of the snapshot directory's names `(γk, γl, γh)`
+  (`dataHBB`'s third registry, handle `dirHB`: `inv snapDirN (snapDirInvK … (img L) (rmLiveB γf WLb)) ∗ snapDirOpen γl`),
+  so a live install keeps the directory invariant while the backend's pin changes; the backend pin `g.γK` shrinks to
+  `(γt, i0, prov)` (`runHB`: the commit invariant only). (2) `restartDMB.Rm L γd γf := rmLiveB γf (WLb L γf)` and `Qd`'s
+  handle at it (`restartDMB_snapDir` unchanged in shape). (3) The `run` arm's crash (`runB_crash`, `bornRun_crash`) keeps
+  the held images a refutation covers: `runB_crash` takes a filter `S Dl` and `□ ∀ k Dl Dn, held k → S Dl k → KB Dl Dn -∗
+  Rm k -∗ False` (in place of `dataRunB`'s `U` row) and posts `RestDBRP` at `d.snaps` filtered by `S Dl`; the store's
+  crash core uses `S Dl k := metaIdx Dl < k` (refuted by the payload's floor, `bornFloor`: `rmLiveB k` gives `floor ≥ k`)
+  and `dcur := daCur (d filtered) Dl Dn` (`MOk` kept: a dropped `j ≤ metaIdx Dl ≤ metaIdx Dn` is below every backend
+  left); arm `U`'s crash core (`noRecord w'`) uses `S := True` (`rmLiveB` refuted by the WAL crash's `WLb` wand), so its
+  `dataCrashCU` is unchanged.
+- **Obligation it moves.** lead 18's receive obligation (`relRowB` disjointness) becomes ruling 3's: `daRecv` branches on
+  the index at or below the floor (covered by the floor, not held again).
+- **Scope.** `DataGB`, `dataRepB`, the `run` arm, `runB_crash` and `restartDMB` are outside A's type (ClosureChk, leads
+  15-18). No axiom, trusted model or final statement.
