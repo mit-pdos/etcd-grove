@@ -2473,10 +2473,21 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
         imod bornRunRen_pending Q L L' V' c img eqD γf g WLb w w' hcG d R C A A2 SD hfs hdf hQ hSD
             hgn k p u r hren hM
           $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr HSD Hin Hic
-          with ⟨%dcur, %d', %C', %f, #HC', %hok, -, -, HR⟩
+          with ⟨%dcur, %d', %C', %f, #HC', %hok, Ha, Hrow', HR⟩
+        -- (I-S; r19 merge, WAL lead 36's floor at the live rename's pending arm) the floor retired beside the data the
+        -- crash leaves, from the arm's bound: every index at most `f` at most `D`'s, every image `d` held kept or at
+        -- most `D`'s
+        obtain ⟨D, hdb, hfD, hsD⟩ := hok.2.2.2.2.2.2
+        imod floorRet_freezeAt ⊤ γf g.γrc WLb f d d' (gnAtB_rcAtF hgn)
+            (fun j hj => .inr (.inl ⟨D, hdb, by omega⟩))
+            (fun j hj => by
+              rcases hsD j hj with h | h
+              · exact .inr (.inl ⟨D, hdb, h⟩)
+              · exact .inr (.inr h)) $$ [Ha Hrow'] with #HFR
+        · iframe Ha Hrow'
         imodintro
         iexists dcur, d', C'
-        iframe HC' HR
+        iframe HC' HR HFR
         isplitr; · ipureintro; exact ⟨hok.1, hok.2.1, hok.2.2.1⟩
         rw [hok.2.2.2.1, hok.2.2.2.2.1]
         iexact Hwl

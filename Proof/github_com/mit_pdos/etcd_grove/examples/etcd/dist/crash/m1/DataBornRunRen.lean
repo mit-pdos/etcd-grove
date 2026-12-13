@@ -213,6 +213,8 @@ private theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) 
   · iunfold bornInstallReceipt; iexact Hav
   iunfold dataRepB
   iexists dx
+  -- (r19 merge) the rename's bound into the representation's `WLb ∨ NRw` form (wal-rec's open flag, `NRw := False` here)
+  ihave Hren := optLb_orInl WLb iprop(False) _ $$ Hren
   iframe Hd Hren Hrow
   isimp only [hx.2.1, hx.2.2.1]
   iframe Hprov Hpv
