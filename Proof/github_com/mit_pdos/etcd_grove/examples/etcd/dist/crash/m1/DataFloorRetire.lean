@@ -58,6 +58,25 @@ def floorRet (γf : GName) (d : DA) : IProp GF :=
 instance floorRet_persistent (γf : GName) (d : DA) : Persistent (floorRet (GF := GF) γf d) := by
   unfold floorRet; infer_instance
 
+/-- (I-S; WAL lead 40) **`openOk` reads only the data's backend and snaps**: the same at any `d'` agreeing on them
+(the `{… with prov := none}` successors of the crash cores, and a rest crash before the next open). -/
+theorem openOk_congr {d d' : DA} (hdb : d'.db = d.db) (hs : d'.snaps = d.snaps) (j : Nat) :
+    openOk d j → openOk d' j := by
+  unfold openOk; rw [hdb, hs]; exact id
+
+/-- (I-S; WAL lead 40) **The retired floor at a data agreeing on its backend and snaps** (`openOk_congr`). -/
+theorem floorRet_congr (γf : GName) {d d' : DA} (hdb : d'.db = d.db) (hs : d'.snaps = d.snaps) :
+    floorRet (GF := GF) γf d ⊢ floorRet γf d' := by
+  iintro #Hr
+  iunfold floorRet at Hr
+  icases Hr with ⟨%f, %γrc, %rc, #Hia, #Him, %hp⟩
+  iunfold floorRet
+  iexists f, γrc, rc
+  iframe Hia Him
+  ipureintro
+  exact ⟨hp.1, fun j hj => openOk_congr hdb hs j (hp.2.1 j hj),
+    fun k hk => openOk_congr hdb hs _ (hp.2.2 k hk)⟩
+
 /-- (I-S) **Producer, at the crash**: the floor's authority and its receipt map, frozen. -/
 theorem floorRet_freeze (E : CoPset) (γf γrc : GName) (f : Nat) (rc : GMap w64 Unit) (d : DA)
     (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → openOk d j) (hr : ∀ k, rc !! k ≠ none → openOk d (uint.nat k)) :
