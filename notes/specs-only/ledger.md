@@ -53275,3 +53275,16 @@ existing signature. No Go assumption or change to the stop or run contracts.
   - What did build: `newPostKPM`/`etcdStorage_openM.law`/`boot_storageM(.law)` over `Pr Hk`, `isStopChansE` and
     `backendRestM` at `∃ Pr`, and `StorageOpen(M)`. The rest of the chain stops at `NewStoreSessReal`'s
     `isKeyBackendG_of_backendC`.
+- **Decision (D67 lead 15, same day; #92 7679662146): option (ii) is false; building (i).** `srvPr`'s `restImg` pins
+  the `lease` bucket (the first of `restBuckets`) to the lease records of the prefix `A` (`bkRestAtNALk`), and `A`
+  moves only with the apply link's half of `γls` (`srvPr_write`, at the apply thread). So `rbUpd (srvPr …)` holds
+  only at the revoke's caller. Changes (untrusted):
+  - `storeSessT` hides the per-delete resource beside `Del` (`∃ Del RbU`). NewStore's session deletes nothing, so
+    `NewStoreSessReal` takes `RbU := rbUpd Pr`.
+  - `storeBackend`/`storeBackendT`/`storeBackendTR` take `RbU` (default `True`).
+  - `mvccBackend` takes `Pr` (default `True`) in place of the WIP's `∃ Pr`. The store's contract is at
+    `RbU := rbUpd Pr`.
+  - `mvccTxn_leaseDelete.law` and `lessor.Revoke.spec` (live arm only) take `rbUpd Pr r k` from the caller. Default
+    callers pass `rbUpd_true`.
+  - Left to the writer work (codex-1): `rbUpd`/`rbUpdS` return only `Pr v1`, while the apply thread's update
+    (`srvPr_write`) needs `applyThread` back.
