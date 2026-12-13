@@ -95,6 +95,21 @@ free (the logger, the cluster map, the URLs and the feature gate vary per call, 
 def memberCfgOk (dd : GoString) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   cfg.DataDir' = dd ∧ cfg.DedicatedWALDir' = srvWalDirOf dd
 
+/-- (I-S, I-W; WAL lead 17, ledger "W02's `hWh`: P1 fails …", A) **The member's lend hook at the floor `γf`**
+(`codeR_lend.law`'s `SdL`): the snapshot certificates of the member's snapshot directory `γsd` at `γf`. -/
+def memberSdL (γsd : GName) : GooseLocalGS GF → GName → w64 → IProp GF :=
+  fun L γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (GF := GF) γsd γf
+
+/-- (I-W, I-S; WAL lead 17) **The member's lend receipt** (`codeR_lend.law`'s `Rc`): the WAL store `γw`'s fresh
+records at the member's snapshot directory `γsd` and the floor `γf` (`WalU.freshRecU`, set at the lend's give).
+Persistent. -/
+def memberRc (γsd : GName) : GooseLocalGS GF → GName → GName → IProp GF :=
+  fun L γw γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; iprop(∃ νk : WalNamesK GF, WalU.freshRecU (GF := GF) γw γsd γf νk)
+
+instance memberRc_persistent (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) :
+    Persistent (memberRc (G := G) γsd L γw γf) := by
+  unfold memberRc; infer_instance
+
 include sem package_sem in
 /-- **Raft's handover mark at a first start** (`ImgR.RH`; I-R; `bootstrap.go:677-681` `newRaftNode`, raft `node.go:271`
 `StartNode`): the lender invariant of raft's state (`raftLendInv`, `FacadeRaft.lean`; arm `A` raft's initial state with
@@ -103,11 +118,14 @@ the WAL store `γw`'s unlent evidence, arm `B` raft's durability's crash kit wit
 (1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`walOpen`'s raft half, ledger K1; `bootstrap.go:646-675`
 `bootstrapRaftFromWAL` → raft `RestartNode`): the WAL keep holds the crash token. The restart mark is the one-shot
 token `γs` itself, which `walOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
-refutes it. -/
-def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
+refutes it. (WAL lead 17, 2026-12-13) The lender's arm `B` records the WAL store's fresh records (`WalU.freshRecU`, at
+the member's snapshot directory `γsd`) and the deposit's snapshot hook `srvSnapSd γsd γf` at the floor the lend named. -/
+def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (γsd : GName) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗
-    raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw x ∗ nodeCrashTok γ.cl id x ∗
+    raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ)
+      (fun γw γf νk => WalU.freshRecU (GF := GF) γw γsd γf νk) (memberSdL (G := G) γsd L) γw x ∗
+      nodeCrashTok γ.cl id x ∗
     token (GF := GF) γK) ∨
     token (GF := GF) γs)
 
@@ -122,7 +140,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   ProtoI := X.ProtoI
   ProtoX := X.ProtoX
   RecRel := X.RecRel
-  RH := memberRH (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i)
+  RH := memberRH (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) (memberDataNU c d bl i).γsd
   CodeW := X.CodeW
   CodeD := X.CodeD
   CodeR := fun L γw ds => match ds with
@@ -315,7 +333,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   ihave Hlc : £ (1 + 3) $$ Hlc
   icases lc_split.1 $$ Hlc with ⟨Hl1, Hl3⟩
   imod raftCrashPreR γ (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
-      (WalU.walLentR (memberWalLoc (memberNameD d i))) γw x $$ Hcl Hcr Hinv Htok HK Hl1 with ⟨Hvac, Hr⟩
+      (WalU.walLentR (memberWalLoc (memberNameD d i))) _ _ γw x $$ Hcl Hcr Hinv Htok HK Hl1 with ⟨Hvac, Hr⟩
   icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd⟩)
   · ihave Hl3 : £ (2 + 1) $$ Hl3
     icases lc_split.1 $$ Hl3 with ⟨Hl2, -⟩

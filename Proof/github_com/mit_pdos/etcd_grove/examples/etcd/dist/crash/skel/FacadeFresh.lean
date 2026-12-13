@@ -596,11 +596,14 @@ crash law no longer gives back), and the code's live handle.
 ledger "The fresh handover reads the keep from raft's lender") It takes raft's mark `RH` (out of the member invariant's
 `RHf`, `fresh_handoverAt`) with the cell's one-shot token `γs`, the persistent refutation of the WAL's unlent evidence and
 a credit, and returns the mark: the realization reads the keep's νk from raft's lender (arm `B`) and closes the mark at
-its arm holding `γs`. It runs inside the member invariant and the cell, at their mask. -/
-abbrev ImgR.walHandover.spec : Prop :=
+its arm holding `γs`. It runs inside the member invariant and the cell, at their mask. (WAL lead 17, 2026-12-13;
+ledger "W02's `hWh`: P1 fails …", A) It takes raft's lend's receipt at the floor `γf`, `Rc L γw γf` (a parameter the
+realization chooses with its `codeR_lend.law`; the member's: the WAL store's records at `γf`), which ties the keep's
+snapshot hook to `γf`. -/
+abbrev ImgR.walHandover.spec (Rc : GooseLocalGS GF → GName → GName → IProp GF) : Prop :=
   ∀ (L : GooseLocalGS GF) (γw γd γf γs : GName) (h : Loc) (C : List R.K.P.Ent),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (R.FW L).walHandleHoU γw h -∗ R.PreW L γw -∗ R.K.Clb C -∗ R.PinT L γf -∗
+    ⊢ (R.FW L).walHandleHoU γw h -∗ R.PreW L γw -∗ R.K.Clb C -∗ R.PinT L γf -∗ Rc L γw γf -∗
       R.RH L γw γs -∗ token (GF := GF) γs -∗ □ (R.U L γw -∗ False) -∗ £ 1 ={(⊤ \ ↑memberUN) \ ↑freshCellN}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
         R.CodeWF L γw γf h ∗ R.RH L γw γs

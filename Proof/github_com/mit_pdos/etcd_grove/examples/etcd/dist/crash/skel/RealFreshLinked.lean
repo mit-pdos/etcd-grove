@@ -195,7 +195,9 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
         (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
         (□ ∀ j, walLbF (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗
         raftLendInv γn (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
-          (WalU.walLentR (memberWalLoc (memberNameD d i))) γw x ∗
+          (WalU.walLentR (memberWalLoc (memberNameD d i)))
+          (fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
+          (memberSdL (G := G) (memberDataNU c d bl i).γsd L) γw x ∗
         lendRecP (memberWalLoc (memberNameD d i)) γw h νk)
       iprop(token (GF := etcdDistGF) γK ∗ nodeCrashTok γn.cl (memberIdD d i) νk.x ∗ WalU.preW γw) := by
   intro hcl hsd hmd
@@ -258,7 +260,8 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       bootstrap.specFresh (member c d bl i a) L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L)
-    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
+    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd))
+    (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
@@ -266,8 +269,9 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
   let x := extra c d bl i a
-  exact newServerFresh_to_handover_of_core (member c d bl i a) c d bl i (memberDataNU c d bl i).γsd Hd Hcls hb he hfips hs
-    (fun L hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a) hB hL)
+  exact newServerFresh_to_handover_of_core (member c d bl i a) c d bl i (memberDataNU c d bl i).γsd
+    (memberSdL (G := G) (memberDataNU c d bl i).γsd) (memberRc (G := G) (memberDataNU c d bl i).γsd) Hd Hcls hb he hfips hs
+    (fun L hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a) hB _ _ hL)
     (fun L ρ γil r hρ hc => openLinkU_writer_reg c d bl i im sameImage p L ρ ρ.rd.raft.raft.boot.length γil
       (srvLink (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) { c.γ with reg := r } ρ.lw) r hρ hc)
     hW hDs (fun L hl => fresh_walRows c d bl i a L hl)
@@ -284,7 +288,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     walOf_madeNil
     (facadeL_cfgOk c d bl i im p (W64 0) x)
     (facadeL_dataNamesOk c d bl i im p (W64 0) x)
-    hWh hDhP
+    hWh hDhP (fun L γw γd γf => hsd L γw γd γf)
     (by
       intro L γw γd
       simp only [member, ImgR.ofParts, parts, memberParts, WalU.PreW]
