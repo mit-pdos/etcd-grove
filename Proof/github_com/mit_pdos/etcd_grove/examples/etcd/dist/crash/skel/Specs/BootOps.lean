@@ -106,7 +106,7 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   `touchMember`'s success gives it, `bootstrapSnapshot` takes it (whose layer-1 modes need `member` made; Go's walk
   calls `TouchDirAll(cfg.MemberDir())` first, `bootstrap.go:67` before `:69`) and gives `isDataStoreU` back;
 * `dataInvU γd`: its persistent part, what the run keeps for a crash;
-* `backendU γd bk Lk Ir cfg fin`: (indexed by the open's `cfg`, data's finding 2026-12-11: the rows are built at
+* `backendU γd bk Lk γr k0 Ir cfg fin`: (indexed by the open's `cfg`, data's finding 2026-12-11: the rows are built at
   `bootstrapBackend(cfg, …)`'s `cfg` and read more than its directories, `storage.openLimit`, `UnsafeNoFsync`, the
   logger; Go passes `NewServer`'s one `cfg` through, `bootstrap(cfg)`; as `Lk`/`Ir`) (staged by `Finalize`, `fin`; data D3-3, lead 2026-12-11: an unstaged `Finalize` returning
   its own pre is unprovable, its callee spending a write-back token from a finite budget) the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
@@ -144,7 +144,7 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   isDataStoreUS : GName → IProp GF
   isDataStoreO : GName → IProp GF
   dataInvU : GName → IProp GF
-  backendU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → Bool → IProp GF
+  backendU : GName → Loc → TLink GF → ReadNames → Nat → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → Bool → IProp GF
   backendHoU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → backend.BNames → Fs.Ino → IProp GF
   snapU : GName → Loc → IProp GF
   finU : GName → Loc → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → IProp GF
@@ -170,8 +170,8 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   /-- (I-L; ledger "`dataU.bootstrapBackend.spec` takes the link certificate", Data/K1 lead 36) **What the store's open
   needs of the caller's link `Lk`** (persistent): `bootstrapBackend`'s batch lock commits through `Lk`, and the store's
   certificate of the stored view is the link's. The caller's (it chooses `Lk`), not the store's. -/
-  openLinkU : TLink GF → IProp GF
-  openLinkU_persistent : ∀ Lk, Persistent (openLinkU Lk)
+  openLinkU : TLink GF → ReadNames → Nat → IProp GF
+  openLinkU_persistent : ∀ Lk γr k0, Persistent (openLinkU Lk γr k0)
   cl : Cluster
   M : CoPset
 
@@ -183,7 +183,8 @@ instance DataUI.pinF_persistentI [GooseExts] [GooseSemantics] [GooseInterp] [GoG
 
 /-- `DataUI.openLinkU` is persistent (its field, as an instance). -/
 instance DataUI.openLinkU_persistentI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors}
-    (D : DataUI GF) (Lk : TLink GF) : Persistent (D.openLinkU Lk) := D.openLinkU_persistent Lk
+    (D : DataUI GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) : Persistent (D.openLinkU Lk γr k0) :=
+    D.openLinkU_persistent Lk γr k0
 
 /-- **What `bootstrapBackend` does to the data directory's abstract state** (I-B, S2; `bootstrap.go:322-345`): a missing
 backend becomes the empty one, made durable by `syncBackendDir`'s fsync (`:333-337`); an existing one is opened and the
@@ -241,7 +242,7 @@ and credits mirroring `dataU.bootstrapBackend.spec`), an error, or `walHardBU` a
 abbrev walU.backendHard.spec (W : WalUI GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (γw γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+    (γw γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg ∧ cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
         storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
@@ -250,7 +251,7 @@ abbrev walU.backendHard.spec (W : WalUI GF) (D : DataUI GF) (cfg : go_etcd_io.et
       W.walHardU γw ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M ∗
-      D.openLinkU Lk ∗ Lk.B ∗
+      D.openLinkU Lk γr k0 ∗ Lk.B ∗
       (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
@@ -359,19 +360,19 @@ the directory holds, durable or pending (D3-15), is a pre-`Create` image (`bkPre
 `bootstrapBackend(cfg, false)` only with no WAL (`Exist`'s false, or after `removeBackendDurably` and `Discard`,
 `bootstrap.go:75-96` before `:101`), and while no WAL exists the backend is pre-`Create` (`bootstrap.go:118` before
 every other boot writer); the low-level callee's first-start arm needs it (`BootLeft.lean:343`). (I-L; Data/K1 lead 36)
-The caller's link `Lk` with what the store's open needs of it, `D.openLinkU Lk` (the link certificate). -/
+The caller's link `Lk` with what the store's open needs of it, `D.openLinkU Lk γr k0` (the link certificate). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ D.openLinkU Lk ∗ Lk.B ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ D.openLinkU Lk γr k0 ∗ Lk.B ∗
       (∀ γB : backend.BNames, Ir γB) ∗
       Fs.osAUncX (L := hG.goose_localGS)
         (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0⌝))
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
   {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk γr k0 Ir cfg false ∗ ∃ d, Q d ()) ∨
       ⌜err ≠ GoInterface.nil⌝ }}
 
 /-- **`bootstrapSnapshot(cfg)`** (I-S; `bootstrap.go:69`, after the two `TouchDirAll`s, `:62-68`, which change no
@@ -427,16 +428,16 @@ payload). It consumes the store's `preFinU γd` (I-F, D3-13: from here on the ba
 pre-`Create` image; `bootstrap.go:126` after `:118`). -/
 abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (U : BootURLs) (c s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
-    (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+    (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
   sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
   bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir cfg false ∗
+      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk γr k0 Ir cfg false ∗
       D.preFinU γd }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
   {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗ D.finShotU γd ∗
-      ((⌜err ≠ GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir cfg true) ∨
-       ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir cfg true ∗
+      ((⌜err ≠ GoInterface.nil⌝ ∗ D.backendU γd bkl Lk γr k0 Ir cfg true) ∨
+       ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bkl Lk γr k0 Ir cfg true ∗
          ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bkl be Lk Ir cfg) }}
 
 /-- **`backend.Close()` on `bootstrap`'s error arms** (I-B, I-F; `bootstrap.go:113`, `:120`, `:127`;
@@ -444,9 +445,9 @@ abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.conf
 store, whose abstract state is unchanged (S2; a crash-mode backend's `Close` commits nothing new: its pending batch is
 at consistent index 0, a boot stage). The opened store's handle `isDataStoreO` is given back. -/
 abbrev dataU.backendClose.spec (D : DataUI GF) : Prop :=
-  ∀ (γd : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fin : Bool),
+  ∀ (γd : GName) (bk : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fin : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ D.isDataStoreO γd ∗
-      D.backendU γd bk Lk Ir cfg fin }}
+      D.backendU γd bk Lk γr k0 Ir cfg fin }}
     (App (Val (bk @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
   {{ RET #(); D.isDataStoreO γd }}
 

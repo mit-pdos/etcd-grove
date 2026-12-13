@@ -109,7 +109,7 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := atCtx L
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
+    (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
   R.cfgOk cfg → (R.FD L).cl = γ.cl → bootFreshOk cfg U γ →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
@@ -117,7 +117,7 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-      srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FD L).openLinkU Lk ∗ Lk.B ∗
+      srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FD L).openLinkU Lk γr k0 ∗ Lk.B ∗
       (∀ γB : backend.BNames, Ir γB) ∗ (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗
       memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
     (App (Val (@! bootstrap)) (Val #cfg))
@@ -128,7 +128,7 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
         b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
         ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss ∧ bootGo.membersOk cfg U⌝ ∗ transport.peerRtOk bs.prt' ∗
         bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOnU bc.cl' be (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) ∗ (R.FD L).finU γd bkl be Lk Ir cfg ∗
-        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendU γd bkl Lk Ir cfg true ∗ (R.FD L).snapU γd ss ∗
+        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendU γd bkl Lk γr k0 Ir cfg true ∗ (R.FD L).snapU γd ss ∗
         snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
         (R.FW L).walHandleU γw h ∗
         walAbsU γw (1 : Qp).half

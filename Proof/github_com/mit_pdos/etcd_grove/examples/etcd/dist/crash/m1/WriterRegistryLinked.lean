@@ -21,9 +21,8 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [go_etcd_io.raft.v3.Assumptions] [G : GooseGlobalGS .hasLC etcdDistGF]
 
-/-- I-L. Use the member's original registry for the opener's witness.
-The raft-log invariant and the writer's `ilLk` ignore the storage registry,
-so the server keeps its actual link at the generation's read names. -/
+/-- I-L. The opener's link at the generation's read names, whose storage registry is the run's `r`, not the
+member's: `openLinkB`'s fact ignores `reg` (D67 lead 17). -/
 theorem openLinkU_writer_reg (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (img : GooseLocalGS etcdDistGF → w64 → Data → IProp etcdDistGF)
     (eqD : Data → Data → Prop) (p : BackendPU etcdDistGF) (L : GooseLocalGS etcdDistGF)
@@ -32,13 +31,19 @@ theorem openLinkU_writer_reg (c : ClusterNames) (d : Deployment) (bl : List LogE
     letI : GooseLocalGS etcdDistGF := atCtxD L;
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩;
     srvRaftLogInv (GF := etcdDistGF) ρ.rd.raft ⊢
-      (FDB (memberDataNU c d bl i) img eqD p L).openLinkU (writerLink Lk ρ.rd k0 γl) := by
-  let ρ₀ : ReqNames := { ρ with rd := { ρ.rd with raft :=
-    { ρ.rd.raft with raft := { ρ.rd.raft.raft with reg := (memberClD c d bl).γ.reg } } } }
-  have hρ₀ : ρ₀.rd.raft = ⟨(memberClD c d bl).γ, [], W64 0⟩ := by
-    dsimp only [ρ₀]
-    rw [hρ]
-  exact openLinkU_writer c d bl i img eqD p L ρ₀ k0 γl Lk hρ₀ hc
+      (FDB (memberDataNU c d bl i) img eqD p L).openLinkU (writerLink Lk ρ.rd k0 γl) ρ.rd k0 := by
+  letI : GooseLocalGS etcdDistGF := atCtxD L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩
+  iintro #Hlog
+  ihave #Hc := bootLinkCert_writer Lk ρ.rd k0 γl $$ Hlog
+  simp only [FDB]
+  iunfold openLinkB
+  iframe Hlog Hc
+  isplitr
+  · ipureintro; rw [hρ]; exact ⟨rfl, rfl, rfl, hc⟩
+  iunfold srvRaftLogInv at Hlog
+  icases Hlog with ⟨-, -, #Hlb, -⟩
+  iexact Hlb
 
 end X04
 end Perennial.EtcdGrove.etcd_dist.Skel

@@ -285,7 +285,7 @@ theorem dataU.bootstrapBackend_holdsB
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   haveI := hT
   haveI := hR
-  intro γd ss Q Lk Ir
+  intro γd ss Q Lk γr k0 Ir
   simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, %hcfg, Hfg, #Hvoff, #Htp, Hlc, Hst, Hsn, #Hcert, #Hl, HLB, HIr, Hau⟩ HΦ
   iunfold isDataStoreUB at Hst
@@ -318,13 +318,23 @@ theorem dataU.bootstrapBackend_holdsB
   have hlen : cfg.DataDir'.length < 2 ^ 60 := by rw [← hdd]; have := hfit.1; omega
   have hnf : cfg.UnsafeNoFsync' = false := hcfg.2.2.2.2.2.2.1
   iunfold openLinkB at Hl
-  icases Hl with ⟨%γr, %k0, %hf, #Hlog, #Hlb, #Hlk⟩
+  icases Hl with ⟨%hf, #Hlog, #Hlb, #Hlk⟩
+  -- (I-L; D67 lead 17) The open's names: the caller's, with the member's storage registry. Neither `srvPr`,
+  -- `srvRaftLogInv`, `srvRLogLb` nor `bootLinkCert` reads `reg`, so the caller's resources are at both.
+  let γr' : ReadNames := { γr with raft := { γr.raft with raft := { γr.raft.raft with reg := c.γ.reg } } }
+  have hf' : γr'.raft.raft = c.γ ∧ γr'.raft.pre = [] ∧ γr'.raft.ai0 = W64 0 ∧ γr'.kv.c0 = W64 0 := hf
+  have eHlog : srvRaftLogInv (GF := GF) γr.raft ⊢ srvRaftLogInv (GF := GF) γr'.raft := BIBase.Entails.rfl
+  ihave #Hlog' := eHlog $$ Hlog
+  have eHlb : srvRLogLb (GF := GF) γr.raft [] ⊢ srvRLogLb (GF := GF) γr'.raft [] := BIBase.Entails.rfl
+  ihave #Hlb' := eHlb $$ Hlb
+  have eHlk : bootLinkCert (GF := GF) Lk γr k0 ⊢ bootLinkCert (GF := GF) Lk γr' k0 := BIBase.Entails.rfl
+  ihave #Hlk' := eHlk $$ Hlk
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   imod bornEntry c img eqD L g γd γf (walLbF (P := skelP) walOf γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   -- At an absent name the first open installs the empty boot image.
-  imod empty_dsKB γr.raft r $$ Hlog with #Hempty
+  imod empty_dsKB γr'.raft r $$ Hlog' with #Hempty
   imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
@@ -375,7 +385,7 @@ theorem dataU.bootstrapBackend_holdsB
           rcases hdata with h | h
           · rw [hn] at h; cases h
           exact h.2
-        rw [he, ← hf.1]
+        rw [he, ← hf'.1]
         iexact Hempty
       ileft; isplitr; · ipureintro; exact hpre
       iExactEq Hau; rfl
@@ -393,10 +403,15 @@ theorem dataU.bootstrapBackend_holdsB
   obtain ⟨_, hci, hh, hwf, hlim, _⟩ := hp0
   let BQ : BNames → w64 → IProp GF := fun _ _ => iprop(True)
   ihave #Hlaw := openCertB_bootOpenLawL c L γd γf γc g r (kbStageIC c g.γb) Out gic gout γo cfg
-    (bootP (storage.openLimit cfg)) γr k0 Lk Ir BQ D0 ⟨hci, hh, hwf, hlim, hpre.2, hf⟩ hg
-    $$ Hcert Hpin Hlog Hlb [] Hlk
+    (bootP (storage.openLimit cfg)) γr' k0 Lk Ir BQ D0 ⟨hci, hh, hwf, hlim, hpre.2, hf'⟩ hg
+    $$ Hcert Hpin Hlog' Hlb' [] Hlk'
   · iintro !> %γB %a %b %hab -
     imodintro; itrivial
+  have eLaw : bootOpenLaw c.cl (bootP (storage.openLimit cfg)) (openSeedMd c γc g.γb r (kbStageIC c g.γb) Out gic gout γo)
+      D0 Lk Ir BQ (fun γ => srvPr (GF := GF) γr' k0 γ.ph.ls) (fun _ => True) ⊢
+    bootOpenLaw c.cl (bootP (storage.openLimit cfg)) (openSeedMd c γc g.γb r (kbStageIC c g.γb) Out gic gout γo)
+      D0 Lk Ir BQ (fun γ => srvPr (GF := GF) γr k0 γ.ph.ls) (fun _ => True) := BIBase.Entails.rfl
+  ihave #Hlaw := eLaw $$ Hlaw
   ihave #Hsync := syncFrames cfg c γc g.γb r gic gout γo js A ⟨cf, hcf⟩
   have hS := hspec cfg p.N c.cl Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
@@ -480,7 +495,7 @@ theorem dataU.bootstrapBackend_holdsB
     ipureintro; exact hbe.1
   iunfold backendRowsB
   rw [hcl]
-  iexists bk, γA, cil, d, D, gic, gout, γo, γr, k0, Hk d.γB
+  iexists bk, γA, cil, d, D, gic, gout, γo, Hk d.γB
   iframe Hbk Hck Hdirs
   isplitr; · ipureintro; exact ⟨rfl, rfl, hsn, hD⟩
   isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H17 Hbp]

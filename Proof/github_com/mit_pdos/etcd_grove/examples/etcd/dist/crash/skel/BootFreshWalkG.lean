@@ -78,7 +78,7 @@ structure walkF.callees : Prop where
 theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hC : walkF.callees (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
     -- the member: K1's view, raft's mark, the names
     (K : SkelK GF) (RH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DA)
     -- the unborn stores (rows C1-C5, D1-D4) and their laws through the member invariant (rows A4-A7, D5)
@@ -106,7 +106,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-        srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ D.openLinkU Lk ∗ Lk.B ∗
+        srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ D.openLinkU Lk γr k0 ∗ Lk.B ∗
         (∀ γB : backend.BNames, Ir γB) ∗ W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa ∗
         bootPreU γd γc d0 }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -117,7 +117,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
           b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
           ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss ∧ bootGo.membersOk cfg U⌝ ∗ transport.peerRtOk bs.prt' ∗
           bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOnU bc.cl' be (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) ∗ D.finU γd bkl be Lk Ir cfg ∗
-          D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir cfg true ∗ D.snapU γd ss ∗
+          D.isDataStoreO γd ∗ D.backendU γd bkl Lk γr k0 Ir cfg true ∗ D.snapU γd ss ∗
           snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
           W.walHandleU γw h ∗
           walAbsU γw (1 : Qp).half
@@ -386,7 +386,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
     ihave ⟨Hds, Hcert⟩ := (hcert γd) $$ Hds
     ihave Hau := memberU_dataUpd K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa d0 openStep hop D.M hMD
       $$ Hmi Hb
-    wp_apply (hBH γw γd ss (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk Ir)
+    wp_apply (hBH γw γd ss (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk γr k0 Ir)
       $$ [Hlc3 Hhard Hds Hsnap Hcert Hau HLB HIr] as %bkl %berr Hbk
     · rw [hDcl]
       iframe Hlc3 Hhard Hds Hsnap Hcert Hau HLB HIr Hfg Htp Hol; try iframe #
@@ -437,7 +437,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
     iapply (lc_split (n := 1) (m := 1)).2; iframe
   -- `bootstrapBackend(cfg, false)`
   wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa D W cfg hBB hop hpi hwn hcert hMD d1
-      Lk Ir ss) $$ [Hds Hsnap Hb Hws HLB HIr Hlc3] as %bkl %berr Hbb
+      Lk γr k0 Ir ss) $$ [Hds Hsnap Hb Hws HLB HIr Hlc3] as %bkl %berr Hbb
   · rw [hDcl]
     iframe Hds Hsnap Hb Hws HLB HIr Hfg Htp Hlc3; try iframe #
     ipureintro; exact ⟨Hcok, Hev⟩
@@ -463,7 +463,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
       | nil => exact absurd rfl Hne
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir cfg false) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk γr k0 Ir cfg false) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
@@ -483,7 +483,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
   have hbw' := hbw
   obtain ⟨hbwlg, hhw, hbww, hst, hents, hsnap, hmeta⟩ := hbw'
   -- `cluster.Finalize(cfg, s)`
-  wp_apply (hFin U c sl bc sto bw γd bkl Lk Ir hstob hhw Hbc.2.2 HiOk Hbc.1)
+  wp_apply (hFin U c sl bc sto bw γd bkl Lk γr k0 Ir hstob hhw Hbc.2.2 HiOk Hbc.1)
     $$ [Hc Hs Hbw Hds Hbk Hfu Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
     as %ferr ⟨Hc, Hs, Hbw, Hds, -, Hfin⟩
   · iframe Hc Hs Hbw Hds Hbk Hfu; iframe #
@@ -498,7 +498,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir cfg true) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk γr k0 Ir cfg true) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
@@ -586,12 +586,12 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
 families, raft's mark `RHf`, the store's mark `R.WH` (`whEq`). -/
 theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
     (h : walkF.hyps R L) : bootstrap.specFresh R L := by
-  intro _ _ cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
+  intro _ _ cfg U γ N Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
   obtain ⟨Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hwd⟩ := hok
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
-  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
+  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg)
     (h.bh cfg hcfg) (h.dwh cfg hcfg) (h.oh cfg hcfg) (h.rm cfg hcfg)
     (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.pi h.wn h.cert h.cmk h.mW h.mD hcl
