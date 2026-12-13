@@ -77,7 +77,7 @@ abbrev EtcdServer.applyEntryNormal.specOn
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (γa : auth.AuthNames)
     (sa : auth.AuthState) (A₀ : List EntryModel) (r : apply.RestM) (rt : w64),
-  E.authMode = .on γa → rt ≠ W64 0 →
+  E.authMode = .on γa → rt ≠ W64 0 → srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       (if v3 then iprop(
         isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗
@@ -123,9 +123,9 @@ abbrev EtcdServer.applyEntryNormal.specOn
 theorem EtcdServer.applyEntryNormal.spec_on
     (h : EtcdServer.applyEntryNormal.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt
+  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
   have hon : E.authOn = true := by rw [apply.AEnv.authOn_eq, hM]; rfl
-  have := h s γ ci TM E ρ b e m st v3 x γr k0 ot v A sa A₀ r rt (by rw [hM]; simp) hrt
+  have := h s γ ci TM E ρ b e m st v3 x γr k0 ot v A sa A₀ r rt (by rw [hM]; simp) hrt hbt
   rw [hon] at this
   cases v3
   · simp only [srvApplyKVM_true, entryOkM_true, Bool.false_eq_true, ↓reduceIte] at this ⊢

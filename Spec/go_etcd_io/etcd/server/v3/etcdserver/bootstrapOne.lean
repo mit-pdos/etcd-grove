@@ -57,7 +57,7 @@ abbrev bootstrap.specOne : Prop :=
   -- `FsNoErrAll` (the deployment's environment fact): the success arm's `bootOk` reaches `backend.onFs`
   bootFs.fsCtx.law (GF := GF) →
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
   -- the restriction: one member, one peer URL
   (∃ sl : GoSlice, U.initMap = GMap.insert cfg.Name' sl ∅) → (U.initURLs cfg.Name').length = 1 →
   cfg.UnsafeNoFsync' = false → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
@@ -85,7 +85,7 @@ abbrev bootstrap.specOne : Prop :=
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) }}
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) }}
 
 end spec
 

@@ -194,6 +194,10 @@ structure ApplyNames where
   dn : GName
   /-- the physical names these names are at (the current backend's for the apply thread) -/
   ph : ApplyPhys
+  /-- (I-R; D67 layers 4b+3c, ledger 11ae0cb3d21) the mode of the meta reads without `RLock`: `true` when the batch
+  lock holder lends them its read of the shared read transaction (`metaBL`, `hookSpec`); the server's `rdOfAu`
+  (admin requests excluded). Outside `ph`: fixed across snapshot replacement (`withPh` keeps it). -/
+  rd : Bool
 
 /-- The stored index's mirror of the names' backend. -/
 abbrev ApplyNames.mt (γ : ApplyNames) : GName := γ.ph.mt
@@ -207,7 +211,7 @@ abbrev ApplyNames.rk0 (γ : ApplyNames) : Option (w64 × w64) := γ.ph.rk0
 
 /-- **The names `γ` at the physical names `π`** (S7f): `γ`'s logical names. -/
 abbrev ApplyNames.withPh (γ : ApplyNames) (π : ApplyPhys) : ApplyNames :=
-  ⟨γ.ci, γ.st, γ.fz, γ.cur, γ.reg, γ.fut, γ.bt, γ.dn, π⟩
+  ⟨γ.ci, γ.st, γ.fz, γ.cur, γ.reg, γ.fut, γ.bt, γ.dn, π, γ.rd⟩
 
 /-- The consistent index as an index of the backend: while `ci` is 0 (unloaded) the stored
 meta index, which then is still the one the backend was opened with; else `ci`. -/
@@ -2363,11 +2367,13 @@ token returned (`bootTok`). -/
 theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
     (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv)
     -- (I-L; D67 step 2) the placeholder's committed hook keys, holding `m0`
-    (d0 : GMap (GoString × GoString) GoString := ∅) (hd0 : hkcOk m0 m0.1 d0 := by exact hkcOk_empty) :
+    (d0 : GMap (GoString × GoString) GoString := ∅) (hd0 : hkcOk m0 m0.1 d0 := by exact hkcOk_empty)
+    -- (I-R; D67 lead 8) the names' mode of the meta reads without `RLock`
+    (rd : Bool := false) :
     ⊢ □ Rw.IR (W64 0) m0.1 -∗ ciIdx (GF := GF) γci (W64 0) -∗
       monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗ monoNatAuthOwn gdn 1 0 -∗ Lk.B -∗
       |={Ms}=> ∃ γ : ApplyNames,
-      ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn⌝ ∗
+      ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn ∧ γ.rd = rd⌝ ∗
       inv applyN (consInv γ Rw Lk) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
       ghostVar γ.mt (1 : Qp).half m0.1 ∗ token γ.pend ∗ applyRegd γ ∗ bootTok γ := by
   iintro #Hir Hk Ha0 Hdn HB
@@ -2398,14 +2404,14 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   ihave Hbt' : dghostVar γbt (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half) false $$ [Hbt]
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hbt
   icases dghostVar_split γbt false _ _ $$ Hbt' with ⟨Hbt1, Hbt2⟩
-  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩⟩ : ApplyNames)
+  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩, rd⟩ : ApplyNames)
   -- (d6 §13.10) the caller's link, in its boot part
   ihave HL : consLk (GF := GF)
-      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩⟩ : ApplyNames) Lk
+      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc, default, ((∅ : GMap GoString w64), 0, W64 0)⟩, rd⟩ : ApplyNames) Lk
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState) $$ [HB Hls]
   · iunfold consLk; ileft; iframe HB; iunfold lsOwn; iframe Hls; ipureintro; rfl
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitl [Hk Hst1 Hmt1 Hwr Hfz Hcur1 Ha Haf Hdn Hbt1 HL Hhkc]
   · iapply inv_alloc applyN Ms
     inext
@@ -2481,16 +2487,17 @@ theorem ci_swap_au (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : 
 /-- `consInv_allocR` at the trivial image row. -/
 theorem consInv_alloc (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
     (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv)
-    (d0 : GMap (GoString × GoString) GoString := ∅) (hd0 : hkcOk m0 m0.1 d0 := by exact hkcOk_empty) :
+    (d0 : GMap (GoString × GoString) GoString := ∅) (hd0 : hkcOk m0 m0.1 d0 := by exact hkcOk_empty)
+    (rd : Bool := false) :
     ciIdx (GF := GF) γci (W64 0) ⊢ monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗
       monoNatAuthOwn gdn 1 0 -∗ Lk.B -∗ |={Ms}=> ∃ γ : ApplyNames,
-      ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn⌝ ∗
+      ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn ∧ γ.rd = rd⌝ ∗
       inv applyN (consInv γ TRow.triv Lk) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
       ghostVar γ.mt (1 : Qp).half m0.1 ∗ token γ.pend ∗ applyRegd γ ∗ bootTok γ := by
   iintro Hk Ha Hd HB
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
-  iapply consInv_allocR (Lk := Lk) (Rw := TRow.triv) γci greg gdn m0 bwb bopn bcls Ms rk0 d0 hd0 $$ Ht Hk Ha Hd HB
+  iapply consInv_allocR (Lk := Lk) (Rw := TRow.triv) γci greg gdn m0 bwb bopn bcls Ms rk0 d0 hd0 rd $$ Ht Hk Ha Hd HB
 
 /-! ## The boot window (bootstrap restart S4-A, 2026-12-02) -/
 

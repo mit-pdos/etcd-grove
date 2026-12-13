@@ -85,6 +85,8 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop)
   -- (keepfix (c) step 1) the apply thread's mirror of the raft term field (given back), not 0 when an entry
   -- is applied (`apply`'s)
   (unapplied ai ms = [] ∨ rt ≠ W64 0) →
+  -- (I-L; D67 layer 4b, lead 9) `ci.be` is the server's backend (`srvBeTie`): the post-lock hook's lent read
+  srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ batchWaitOk ρ E ms ∗
       taEntriesAddr ap ↦□ es ∗ taRaftAdvancedCAddr ap ↦□ rac ∗ es ↦*□ ents ∗ entriesAt ents ms ∗

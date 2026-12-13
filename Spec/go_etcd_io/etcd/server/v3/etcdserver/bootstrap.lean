@@ -62,7 +62,7 @@ And with every initial-cluster entry holding a peer URL (`bootGo.urlsNe`; ledger
 member with no peer URL"): the contexts `bootGo.ctxs` write each member's peer URLs as an array. -/
 abbrev bootstrap.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool),
   cfg.UnsafeNoFsync' = false → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
   bootGo.bootURLsPlain U →
   -- (claim #34, stage 2, 2026-11-25) `bootstrapCluster`'s two new premises
@@ -93,7 +93,7 @@ abbrev bootstrap.spec : Prop :=
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) }}
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) }}
 
 end spec
 

@@ -124,9 +124,11 @@ def restartView (γ : SrvRaft) (S : RaftState) (σ : StorContents) (A : List Ent
 success the restarted image at its witnesses `i A D mb u` (whatever the crash left: ledger 2026-12-11 change 3, no
 stopped image), its facts, the membership at `i` with the backend's members row `confRowW`, and the record at the backend's crash tag `some i0` and the open WAL `h`, beside the
 seam's `Qb`; on an error the seam's `Eb`. `ρo` are the stopped incarnation's request names (the image's KV names). The
-restart walk (pieces 2-4) proves it from `RestartHyps`. -/
+restart walk (pieces 2-4) proves it from `RestartHyps`. (I-R; D67 lead 12) At the boot's meta-read mode `rd` (the
+apply names' `γA.rd`): `NewServer.specRCore` takes it at `!au`, the server's (`srvEnvOk`'s tie). -/
 def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames) : IProp GF :=
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames) (rd : Bool) :
+    IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
       ({{ R ∗ K.Pb ∗ threadTok ∗ zapLoggerOk cfg.Logger' ∗
@@ -159,13 +161,13 @@ def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.se
               -- `i`'s, one conf change ahead, or inside the boot batch the boot prefix's)
               confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
               bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h)
-                (γo := some γB) ∗
+                (γo := some γB) (rd := rd) ∗
               K.Qb γB i0 h σ Hs i A D) }}))
 
 instance bootContractRC_persistent (K : RestartSeam GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat)
-    (dir : w64 → List GoString) (ρo : ReqNames) :
-    Persistent (bootContractRC (GF := GF) K R cfg U γ id N dir ρo) := by
+    (dir : w64 → List GoString) (ρo : ReqNames) (rd : Bool) :
+    Persistent (bootContractRC (GF := GF) K R cfg U γ id N dir ρo rd) := by
   unfold bootContractRC; infer_instance
 
 /-- **What code makes of `bootstrap`'s extra post at a crash-aware restart** (I-R, I-W, I-CU, I-S, I-B;

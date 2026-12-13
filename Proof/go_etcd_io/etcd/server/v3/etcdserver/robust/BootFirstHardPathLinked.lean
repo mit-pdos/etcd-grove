@@ -65,13 +65,14 @@ theorem bootstrapBackend.wp_restartAtH_linked
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesRH (fun _ => iprop(True))
       (fun _ => iprop(False)) :=
-  bootstrapBackend.wp_proofRestartAt true walFilesRH (fun _ => iprop(True)) (fun _ => iprop(False))
+  bootstrapBackend.wp_proofRestartAt true walFilesRH (fun _ => iprop(True)) (fun _ => iprop(False)) false
     config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks
     storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket
     consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-    mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds
+    mvcc.api.mvccApi_mvccW_alloc_law_holds
+    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendExistHolds
     (recoverSnapshot.wp_hardLinked h_ConfState__String) backend.backend.wp_Size backend.backend.wp_SizeInUse
     go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
     backend.backend.wp_Close wp_syncBackendDir
@@ -132,13 +133,14 @@ theorem bootstrapBackend.wp_restartAtT_linked
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) false walFilesTorn
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) :=
   bootstrapBackend.wp_proofRestartAt false walFilesTorn (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm)
-    (snapSaved γd)
+    (snapSaved γd) false
     config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks
     storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket
     consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-    mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds
+    mvcc.api.mvccApi_mvccW_alloc_law_holds
+    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendExistHolds
     (recoverSnapshot.wp_tornLinked h_ConfState__String h_tornLaw γd img Rm) backend.backend.wp_Size
     backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate
     zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close wp_syncBackendDir
@@ -198,13 +200,14 @@ theorem bootstrapBackend.wp_restartAtT0_linked
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesTornF (fun _ => iprop(True))
       (fun _ => iprop(False)) :=
-  bootstrapBackend.wp_proofRestartAt true walFilesTornF (fun _ => iprop(True)) (fun _ => iprop(False))
+  bootstrapBackend.wp_proofRestartAt true walFilesTornF (fun _ => iprop(True)) (fun _ => iprop(False)) false
     config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex storage.wp_NewBackendHooks
     storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx schema.wp_CreateMetaBucket
     consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-    mvcc.api.mvccApi_mvccW_alloc_law_holds h_etcdserver_bootstrapBackendMetaSnap wp_bootstrapBackendExistHolds
+    mvcc.api.mvccApi_mvccW_alloc_law_holds
+    (bootstrapBackend.metaSnap.lawAt_of_law h_etcdserver_bootstrapBackendMetaSnap false) wp_bootstrapBackendExistHolds
     (recoverSnapshot.wp_torn0Linked h_ConfState__String h_tornFreshLaw) backend.backend.wp_Size
     backend.backend.wp_SizeInUse go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate
     zap.Logger.wp_Error zap.wp_Error backend.backend.wp_Close wp_syncBackendDir

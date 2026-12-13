@@ -44,7 +44,7 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
     (hok : bootGo.membersOk cfg U) (hid : bc.nodeID' = bootGo.id cfg U)
     (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) (Lk : TLink GF)
-    (Ir : backend.BNames → IProp GF) :
+    (Ir : backend.BNames → IProp GF) {rd : Bool} :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦□ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
       transport.peerRtOk bs.prt' ∗
@@ -52,7 +52,7 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       walAreaHeld h.toWalA 1 ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuilt cfg U bv ∗ bootClusterDone U cfg bc.cl' d.be ∗
-      bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk)
+      bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk) (rd := rd)
         (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
       backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (fun _ => iprop(True)))) (bootLeft N) d.be
@@ -61,7 +61,7 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
       dataHalfKA cfg.DataDir' ⊢
     bootOkKP cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-      (bootGo.dir U cfg.InitialClusterToken') b (some i0) d.γB (Lk := Lk) (Ir := Ir) (hw := some h) := by
+      (bootGo.dir U cfg.InitialClusterToken') b (some i0) d.γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
   iintro ⟨Hb, Hsto, #Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, Hck, HrDirs⟩
@@ -130,10 +130,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option maxHeartbeats 1600000 in
 /-- **The seam from the walk and the stores' server rows** (see the file header). -/
 theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.specFresh R L)
-    (hD : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; dataU.serverRows.law R L)
+    (rd : Bool) (hD : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; dataU.serverRows.law R L rd)
     (hWl : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; walU.serverRows.law R L)
     (hDC : (R.FD L).cl = R.cl) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; bootFreshK.law R L := by
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; bootFreshK.law R L rd := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : GooseLocalGS GF := atCtx L
   intro _ _ cfg U γ id ctxs N dir Lk Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem
@@ -181,7 +181,7 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
   · iexists h, bkl; iframe Hho Hbk
   obtain ⟨-, -, Hw', -⟩ := Hwrec
   rw [← Hbkl, ← Hssq] at *
-  iapply (bootOkKP_of_partsF cfg U γ N b bs sto bk bw bc bv γA cil d D i0 hw Hvs hlog hmem hok Hnid Hrm HbD Lk Ir)
+  iapply (bootOkKP_of_partsF cfg U γ N b bs sto bk bw bc bv γA cil d D i0 hw Hvs hlog hmem hok Hnid Hrm HbD Lk Ir (rd := rd))
   rw [Hw']
   iframe Hb Hsto Hbkpt Hbw Hbc Hbv Hprt HwL Harea Hss Hrb Hrows Hnew Hck HrDirs
   iunfold bootClusterDone

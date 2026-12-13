@@ -52544,6 +52544,70 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
 - **Polarity.** `bootView` gives the reader more and asks its producers for more; they give it from the invariant. The
   law and its carried copies take a premise, so they claim less, and theorem A's premise `hMS` is weaker. No axiom, no
   trusted text, and no change to the final statement. Its closure is to be checked.
+## 2026-12-13 — D67 layers 4b+3c: the mode `ApplyNames.rd`, folded into the meta reads' batch-lock resource and the hook's contract (branch `d67-mode/2026-12-13`; D67 lead 8 under zeldovich-proving-3; RECORD, before the edit)
+
+Lead 3's P1-P5 with lead 4's mode `rdOfAu γr.kv.au` (`= !au`; stage 1: `au = false`, so `rd = true`), on top of lead 5
+(no-write `Authenticate`, the admin chain's `BLf`) and lead 6 (the `hkc` loan in `bootView`, the law's tie).
+
+- **P1, the mode.** `ApplyNames.rd : Bool`, a last field outside `ph`, so `withPh` keeps it (the mode is fixed across
+  snapshot replacement). `consInv_alloc(R)` take `rd` and post `γ.rd = rd`.
+- **P2/P3, the 3c conclusion, folded in (lead 4's idea, in place of the scratch's separate `bootMetaAtM`/`applyMetaM`).**
+  The reads without `RLock` hold `metaBL γ γB P bl rtx rv := token γ.pend ∗ metaSlot γB P bl ∗ (if γ.rd then
+  backend.rtHeldBL γB P bl rtx rv else emp)`, and `bootMetaAt`/`applyMetaAt` say `□ ∀ rtx rv, isMetaBackend b …
+  (bootView γ) (metaSlot γB P bl) (metaBL γ γB P bl rtx rv)`. At `γ.rd = false` this is today's (an unused `∀` and an
+  `emp`); at `γ.rd = true` it is the scratch's `bootMetaAt3c` (`ulBL3c`). So `metaSnap.law`, its carried copies and
+  every repacking of the two keep their text: one invariant, no arms in the consumers; only the sites that instantiate
+  `isMetaBackend` pick `rtx rv`. The law's conclusion at `γA.rd = true` is the unlocked read `rtBL_metaView` (lead 6)
+  produces.
+- **The `hkc` tie is not carried in `applyMeta`.** The scratch's `applyMetaM true` carried `γ.ph.hkc = γB.hkc` but no
+  step used it (`wp_ci_unsafeGet3c` only repacks it); the law's discharge has it as its own premise (lead 6). Dropped:
+  fewer producer obligations, nothing lost.
+- **P4, the hook.** `hookSpec γ` is `if γ.rd then` the 4b form (the scratch's `hookSpecM true`: the read lent at the
+  backend `bl` with `b = srvBeIface bl`, `backend.rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv`, given back) `else` today's.
+  The hook's proof is the scratch's `hook_mode` (`hook_off` at `true`).
+- **P5, the producers.** The tie `γ.rd = rdOfAu γr.kv.au` beside `srvEnvOk`. `hook_pre` at `γ.rd = true` is the
+  scratch's `producer_off` (4a's pins), at `false` today's lend. `applyEntryNormal`'s `Authenticate` arm passes
+  `apply.bkRd` (lead 5's chain); the admin-permission arm is closed at `γ.rd = true` by `admin_arm_excluded`.
+- **Polarity.** `bootMetaAt`/`applyMetaAt` at `γ.rd = true` promise less of the unlocked read (more in its
+  precondition): the law and its carried copies claim less; theorem A's premise `hMS` is weaker. `hookSpec` at
+  `γ.rd = true` asks the caller for the lent read: the hook's spec promises less, its producers provide more. Untrusted;
+  any `tcb --check` row move is reported with its polarity.
+
+## 2026-12-13 — D67 layer 4b, P5: the location tie `srvBeTie E b` threaded (branch `d67-mode/2026-12-13`; D67 lead 9 under zeldovich-proving-3; RECORD, before the edit)
+
+Lead 2's record (472857eec67's 4b; its patch `d67/l2/ledger/0001-…`) for the tie, on top of lead 8's mode (entry above).
+
+- **What.** `srvBeTie E b : Prop := ∀ d, E.BkTie = srvBkTie d → b = srvBeIface d.be` (I-L, InvApplier, after
+  `srvBeIface`, which stays there). No ghost state ties `ci.be` (`applyBackend γ ci b`) to `s.be` (`srvBeOwn`'s `d.be`),
+  so the tie is carried as a pure fact: a Lean premise of `applyEntryNormal.spec`, `apply.spec(At)`,
+  `applyEntries.specBatch(At)`, `applyAll`'s specs and `snapshot`'s, a pure conjunct of `applyAll`'s and
+  `applySnapshot`'s posts at the new `E'`/`b'`, and of the run loop's bundles beside `applyBackend`; set where Go sets
+  both fields (`NewServer*`, `NewServerFreshCore`, `NewServerRestartCore`: `ci.SetBackend(be)` and `s.be = be`; the
+  snapshot's swap). `hookSpec_run`'s `hrd` gets `b = srvBeIface d.be` from it at `srvBeOwn`'s `d`.
+- **Polarity.** The apply specs take a new premise (claim less); their callers discharge it from the bundles, whose
+  producers (`NewServer*`'s posts, the swap's) claim more. Untrusted; no axiom, no trusted text. Any `tcb --check` row
+  move is reported with its polarity.
+- **Amendment (D67 lead 9, same day).** (a) `applyConfChange.spec`'s hook run is taken at the member save's lent read
+  (`mvcc.api.hookRun (E.Pk d) E.f Pre Q (backend.rtHeldBL d.γB d.P d.be)`, the `BL` `MustSaveMemberToBackend.spec`'s
+  `csContractA` already lends) in place of the default `True`: the premise is weaker (a run at the default lends any read,
+  `hookRun_lend`), so the spec is stronger; its producer `apply` gives it by `hookSpec_run` at `apply.bkRd dB`.
+  (b) The mode's tie in `srvEnvOk` is the implication `γ.rd = true → γk.au = false` (the 2901 admin arm's exclusion,
+  `srvEnvOk_au`), not the equation `γ.rd = !γk.au`: the arm needs only this direction, and the boot's `γA.rd` is a
+  separate post of the boot (the law's discharge needs `γA.rd = true` from there). Fewer producer obligations.
+- **Amendment (D67 lead 10, 2026-12-13).** (a) The swap's posts (`srvSnapAppliedG`, `srvSnapAppliedCrash`,
+  `srvSnapApplied`) carry the tie as the equation `b' = srvBeIface d'.be` in their pure conjunct (beside the existing
+  `E'.BkTie = srvBkTie d'`), and `srvBeTie E' b'` follows by `srvBeTie_mk` (new, `InvApplier`); simpler than a separate
+  `⌜srvBeTie E' b'⌝` and stronger. Producers (`srvSnapApplied_of_walk`, its crash form) give it by `rfl` (the swap's
+  `b'` is `srvBeIface d'.be` literally). (b) The run loop's `applyResRL` folds it into the `beSucc` pure
+  (`⌜beSucc … ∧ srvBeTie B.E B.b⌝`); `applyResStopRL` drops it (no consumer). The dead `applyRes`/`applyResOn`/
+  `applyResStopR` are left as they are. (c) The start bundles (`applyBuiltNA`, `applyBuilt`, `applyBuiltOn`,
+  `applyBuiltNAOn`, `applyBuiltC`, `applyBuiltR`, `srvRestartAtR(L)`) carry `⌜srvBeTie E b⌝` after `applyBackend γ ci b`;
+  `NewServer*` and the two cores set it by `srvBeTie_mk {d with cm := true} rfl`. (d) Green point before the boot's mode
+  parameter: the eight restatements of the boot's `%HγB` carry `γA.rd = false` (`consInv_alloc`'s default, kept by
+  `bootstrapBackend`), and `srvEnvOk`'s `γ.rd = true → γk.au = false` is discharged by absurdity at the five producer
+  tuples. Not the end state: the next step makes `rd` a parameter of the bootstrap contract (`false` replaced by `rd`,
+  `NewServer` passing `!ρ.rd.kv.au`), which the law needs at `γA.rd = true`. Polarity: premises of the apply-side specs
+  unchanged from lead 9's record; the bundles and boot posts claim more (producer side). Untrusted.
 
 ## I-W, I-R, I-S. W02's `hWh`: the fresh keep's crash law at the member is proved; three inputs of `walHandover.spec` are missing (WAL lead 13, 2026-12-13)
 
@@ -52580,6 +52644,29 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
   record `h.md = walMetaEnc id cid` at the member's id from the give (`walAbsU_agree` with the code's
   `.made (walMetaEnc id cid) [] 0`, `md` in `walHandedK νk γw md`).
 
+## 2026-12-13 — D67 step 6: the boot's meta-read mode `rd` a parameter of the bootstrap specs and contracts (branch `d67-mode/2026-12-13`; D67 lead 11 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `bootOkK`, `bootOk`, `bootOkRK`, `bootOkR`, `bootOkKP` and the rows defs `bootBackendRows`, `bootBackendRowsR`,
+  `bootBackendRowsRAt`, `bootBackendRowsRAtX`, `bootBackendRowsRX` gain `(rd : Bool := false)` last; their `%HγB`'s last
+  conjunct `γA.rd = false` (lead 10's green point) becomes `γA.rd = rd`. The specs that quantify the caller's `Lk Ir` gain
+  `(rd : Bool)` beside them and pass it to their post's def: `bootstrap.spec`, `bootstrap.specOne`, `.specDist`,
+  `.specUnserved` (the axioms `wp_proofOne`, `wp_proof_dist`, `wp_proofUnserved`), `bootstrapBackend.spec`/`specT`/
+  `spec_fresh`, `bootstrapBackendRestartAt`'s two, `bootstrapRestartBranch`'s two and their `_of_core` theorems,
+  `bootstrapContract`/`bootstrapContractF` (`□ ∀ Lk Ir rd`), `bootstrapRestartContract`'s two cases and `bootstrapAtR`.
+  `bootstrapBackend`'s proof passes `rd` to `consInv_alloc (rd := rd)` (which already allocates at every `rd`).
+- **The callers:** `NewServer` and `NewServerR` instantiate the contract at `rd := !ρ.rd.kv.au`; the `srvEnvOk` mode tie
+  `γA.rd = true → ρ.rd.kv.au = false` is then real (`HγB`'s `γA.rd = !au`), no longer `absurd`.
+- **Trusted text (E's ruling, #92 after 7676750434):** in the axioms' posts `rd` appears ONLY as the allocated names' field
+  (`γA.rd = rd` in `%HγB`); no conjunct ties `rd` to a Go-state fact. The tie `rd = !au` is the caller's argument, and the
+  implication lives in `srvEnvOk` (untrusted). Polarity: post side, claim more (the post now at every `rd`, was `false`).
+- **Not in this step (the next, recorded so that it is not mistaken for done):** the proved contracts that theorem A's
+  fresh and restart walks produce (`bootstrapContractK`, `bootContractL`, `bootContractRC`) keep the default
+  `rd = false`, so `NewServerLent` and the two cores still close their tie by `absurd`. `metaSnap.law`'s discharge
+  (`metaUnlocked.law` from `rtBL_metaView`) needs `γA.rd = true`, so the proved chain theorem A uses must run at
+  `rd = true`; `bootstrapBackend.spec` at an arbitrary `rd` stays over the unconditional law (an open input). The
+  design for that step: the law premised on `γA.rd = true`, the first start's `specFirstExist` at `rd = true`, and the
+  proved contracts taking `rd` as a parameter that their consumers instantiate at `!ρ.rd.kv.au` (theorem A's deployment
+  has `au = false`).
 ## 2026-12-13 — WI-2 (c): A strengthened as a carry (`walDangQF`), B' checked, the torn row's prefix unconditional (branch `z4-t1-torn/2026-12-13`; WAL lead 18 under zeldovich-proving-3; RECORD, before the edit)
 
 - **Spec:** `real/WalPreRec.lean`'s `walDangR`, `walPreCertsAt`, `walPreConvR`, `walPreKeepR`, `tornScanRP`,
@@ -52857,6 +52944,45 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
 
+## 2026-12-13 — D67: W02's `hUL` discharged; `metaSnap.law` at the mode `rd = true` proved from the real backend (branch `d67-mode/2026-12-13`; D67 lead 11 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Defect (of the input, not of Go):** `bootstrapBackend.metaUnlocked.law` (W02's `hUL`, lead 7) quantified every
+  `γA`; at `γA.rd = false` 3c's `metaBL` lends no read (`rdHeld = emp`), so its unlocked reads are not provable there.
+- **Change:** `bootstrapBackend.metaSnap.lawAt rd` (`BootBackendLaws.lean`): the law at the names whose mode is `rd`
+  (`γA.rd = rd →`), with `lawAt_of_law` and `metaSnap.rowsAt` (the `rows` form from it at `γA.rd = rd`).
+  `MetaSnapLaw.lean`: `metaUnlocked.law` and `metaSnap_of_unlocked` are replaced by `bootstrapBackend.metaSnap_rdTrue :
+  … → metaSnap.lawAt true`, the unlocked clause from `rtBL_metaView` (`metaReader_rdTrue`, through `rdHeld_true` and
+  `metaRangeSpec_tokIff`). `bootstrapBackend.specFirstExist` takes the mode as a parameter (`specFirstExist rd`, its
+  inner `rd` binder removed); `wp_proofFirstExist rd` takes `metaSnap.lawAt rd` (the general `wp_proof` passes
+  `lawAt_of_law hMS rd`). `X04.fresh_backend_exist` proves `specFirstExist true` with no input; `fresh_backend_fdb`,
+  `fresh_linked_fdb` and RealCheck's W02 lose `hUL`. The born store's rows `backendRowsB` are at `rd := true`
+  (`DataBornBackend` takes `specFirstExist true`).
+- **Not changed:** `metaSnap.law` (unconditional) stays the input of the general specs at an arbitrary `rd` (not theorem
+  A's fresh path). No trusted text: no axiom, `TrustedCode` or final statement moves.
+- **Next (codex-1's widening, #92 7677097155):** the restart constructor's `metaSnap` wiring, the same way.
+
+## 2026-12-13 — D67 lead 12: the restart constructor's `metaSnap` at the mode `rd`; both cores' env ties at the actual `!au` (branch `d67-mode/2026-12-13`; D67 lead 12 under zeldovich-proving-3; codex-1 #92 7677097155, 7677743210; RECORD, before the edit)
+
+- **Defect (of the walks' contracts, not of Go):** the restart walk's contract `bootContractRC` (and the fresh core's
+  `bootFreshK.law`, `bootContractL`) state `bootOkRK`/`bootOkKP` at the default mode `rd = false`, so the cores close
+  `srvEnvOk`'s tie `γA.rd = true → au = false` by `absurd`, and the restart backend's `metaSnap` can only come from the
+  unconditional `metaSnap.law`, which is not provable at `rd = false` (lead 11's finding). The restart backend specs
+  quantify `rd` inside, so no producer can use `metaSnap.lawAt true`.
+- **Change (1), the restart backend specs at a mode parameter:** `bootstrapBackend.specRestartAt nt Fw Ph Tk rd`,
+  `specRestartAtM … rd` and `specRestartT rd` take `rd` as a def parameter (the inner binder removed);
+  `wp_proofRestartAtM`/`wp_proofRestartAt`/`wp_proofRestartT` take `rd` and `metaSnap.lawAt rd` (through
+  `metaSnap.rowsAt` at the alloc's `γA.rd = rd`). Callers generic in `rd` take the spec `∀ rd` (unchanged meaning) and
+  the general links pass `lawAt_of_law hMS rd`.
+- **Change (2), the walks' contracts at `rd`:** `dataR.bootstrapBackend.spec … rd` (D61) posts its rows at `rd`;
+  `RestartHyps … rd` carries it; `bootstrap.wp_restartWalk` and its row helpers (`walFromSnap(R)_wp`,
+  `bootBackendRowsRAtX_*`, `borrowBR_realAt`) are generic in `rd`; `bootContractRC … rd` posts `bootOkRK (rd := rd)`;
+  `imgRestart.law` gives it at `rd = true` (the deployment's `!au`, `au = false`); `NewServer.specRCore`'s `#Hboot` is
+  at `!ρ.rd.kv.au` and the core proves the tie from the allocated names (`HγB`'s `γA.rd = !au`). The fresh core the same
+  way (`bootFreshK.law`/`bootContractL` at the mode the core instantiates at `!au`), as far as this lead reaches.
+- **Producer obligation (D61, agy-1's):** `dataR.bootstrapBackend.spec R W DM cfg γ S true`, from
+  `bootstrapBackend.wp_proofRestartAt … true (metaSnap_rdTrue …)`: no `metaSnap.law` input.
+- **Not changed:** no trusted text, axiom or final statement. The 4 `bootstrap.wp_proof*` rows are E's gate and are not
+  meant to move again.
 ### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
 
 Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.

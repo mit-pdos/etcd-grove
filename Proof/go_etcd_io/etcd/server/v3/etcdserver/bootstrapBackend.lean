@@ -362,7 +362,7 @@ caller's laws (`bkRecParts`), and the posts at the open's output (`bootBackendRo
 theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF)
+    (Tk : w64 → IProp GF) (rd : Bool)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
@@ -382,7 +382,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
-    (hMS : bootstrapBackend.metaSnap.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
     (hRS : recoverSnapshot.specAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
@@ -394,7 +394,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
+    bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk rd := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q Fx md0 ik Qu0 Qc0 Qs Kp c1 s1 F c2 s2 bmJ QuJ QcJ QrJ hdd
     hcfg hN hdbo hnt hfr1 hfr hQm hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hprem, Hfile, HnewF, #HicL0, #HicLJ, #Hstop, HKp, #HrecL, #Hpr0, Hfiles,
@@ -492,9 +492,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   imod (lsOwn_alloc (GF := GF) (uint.nat m0.1)) with ⟨%γls0, Hls0, -⟩
   -- (I-L, backend-il lead 13) the lock generation's floor at the opened stored index
   imod (srvLockQ_alloc (GF := GF) m0.1) with ⟨%γq0, Hq0, -⟩
-  imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) $$ Hidx Hreg0 Hdn0 HLB
+  imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) (rd := rd) $$ Hidx Hreg0 Hdn0 HLB
     with ⟨%γ0, %Hγ0, #Hinv, Hst, HmtP, -, -, Hbtok⟩
-  obtain ⟨hγci, hγm0, -, hγreg, hγdn⟩ := Hγ0
+  obtain ⟨hγci, hγm0, -, hγreg, hγdn, hγrd⟩ := Hγ0
   let π0 : ApplyPhys := ⟨γmtB, γwr0, γpd0, m0, γmtB, γmtB, γmtB, metaRaftTermOf D, γck0, γls0, γq0, γmtB, default, (bootBT, 4, storage.openLimit cfg)⟩
   imod hWA with ⟨%gx, HwReg, HlateW⟩
   have hlim0 := hcfg.2.1
@@ -503,7 +503,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     bootKB_P (Classical.ofNonempty) null gx (storage.openLimit cfg) hlim0 hlim1
   ihave #HesPkg1 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ [$Hinv $HesPkg1]
+  ihave #HmS := bootstrapBackend.metaSnap.rowsAt hMS cl γ0 hγrd Lk $$ [$Hinv $HesPkg1]
   have hr0 : metaRaftTermOf D = π0.rk0 := rfl
   ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
     (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir0) (Q := Q0) $$ HmS Hpr0 Hinv Hpd0 HmtBa HckB HlateW HIr0 HQ0 Hq0
@@ -668,7 +668,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   · iunfold lsOwn; iexact HlsN0
   ihave #HesPkg2 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #HmSA := bootstrapBackend.metaSnap.rows hMS cl γA Lk $$ [$HinvA $HesPkg2]
+  ihave #HmSA := bootstrapBackend.metaSnap.rowsAt hMS cl γA hγrd Lk $$ [$HinvA $HesPkg2]
   ihave #HhooksN := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA πN cil
     (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx2) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := IrN) (Q := QN)
     (hQ := hQNm)
@@ -1143,9 +1143,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           · iunfold bootMetaAt
             isplitr
             · ipureintro; exact Hbq
-            first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA
           ipureintro
@@ -1293,9 +1293,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           · iunfold bootMetaAt
             isplitr
             · ipureintro; exact Hbq
-            first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA
           ipureintro
@@ -1322,7 +1322,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       · rw [show consInv (GF := GF) γA2 TRow.triv Lk = consInv γ0 TRow.triv Lk from rfl]; iexact Hinv
       ihave #HesPkg3 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
       · iPkgInit
-      ihave #HmSA2 := bootstrapBackend.metaSnap.rows hMS cl γA2 Lk $$ [$HinvA2 $HesPkg3]
+      ihave #HmSA2 := bootstrapBackend.metaSnap.rowsAt hMS cl γA2 hγrd Lk $$ [$HinvA2 $HesPkg3]
       -- the load's supply at the snapshot's index: its pair (`HRSp`) and the boot index, minted before the
       -- boot ends
       iunfold applyThread at Hst
@@ -1428,7 +1428,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           isplitr
           · first | iexact HbmN | (iExactEq HbmN; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA2
           isplitr
@@ -1580,7 +1580,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           isplitr
           · first | iexact HbmN | (iExactEq HbmN; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA2
           isplitr
@@ -1798,7 +1798,7 @@ arm at every files form** (`bootstrapBackend.specRestartAt nt Fw Ph Tk`), over `
 contract's files, maybe torn, over `recoverSnapshot.specT`). -/
 theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF)
+    (Tk : w64 → IProp GF) (rd : Bool)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
@@ -1818,7 +1818,7 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
-    (hMS : bootstrapBackend.metaSnap.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
     (hRS : recoverSnapshot.specAtM (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
@@ -1831,9 +1831,9 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk :=
-  bootstrapBackend.specRestartAt_of_M nt Fw Ph Tk hExH
-    (bootstrapBackend.wp_proofRestartAtM nt (fun _ => Fw) walFilesTorn Ph Tk hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut
+    bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk rd :=
+  bootstrapBackend.specRestartAt_of_M nt Fw Ph Tk rd hExH
+    (bootstrapBackend.wp_proofRestartAtM nt (fun _ => Fw) walFilesTorn Ph Tk rd hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut
       hUR hID hName hSafe hWA hMS hRS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD)
 
 /-- (hNS H7, N4) **A first start's pre-image reads nothing** (`∅`, or `CreateMetaBucket`'s empty `meta`). -/
@@ -1854,7 +1854,7 @@ theorem bkPreImage_rk {D : backend.Data} (h : bkImage.bkPreImage D) : metaRaftTe
   unfold metaRaftTermOf; rw [bkPreImage_dget h]
 
 set_option maxRecDepth 100000 in
-theorem bootstrapBackend.wp_proofFirstExist
+theorem bootstrapBackend.wp_proofFirstExist (rd : Bool)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
     (hNBH : storage.NewBackendHooks.spec (GF := GF) (hG := hG))
@@ -1873,7 +1873,7 @@ theorem bootstrapBackend.wp_proofFirstExist
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
-    (hMS : bootstrapBackend.metaSnap.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
@@ -1884,7 +1884,7 @@ theorem bootstrapBackend.wp_proofFirstExist
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specFirstExist (GF := GF) (hG := hG) := by
+    bootstrapBackend.specFirstExist (GF := GF) (hG := hG) rd := by
   intro _ _ cfg N cl Lk Ir Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm hEx
   · wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, ⟨%hpre, Hfx, HnewF, #HolL, HQ, Hlaw⟩, HLB, HIr⟩
     wp_auto
@@ -1923,9 +1923,9 @@ theorem bootstrapBackend.wp_proofFirstExist
     imod (dghostVar_alloc (GF := GF) (claimOfP (bootP (storage.openLimit cfg)) D0)) with ⟨%γck0, Hck0⟩
     imod (lsOwn_alloc (GF := GF) (uint.nat (W64 0))) with ⟨%γls0, Hls0, HlsP⟩
     imod (srvLockQ_alloc (GF := GF) (W64 0)) with ⟨%γq0, Hq0, -⟩
-    imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) $$ Hidx Hreg0 Hdn0 HLB
+    imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) (rd := rd) $$ Hidx Hreg0 Hdn0 HLB
       with ⟨%γ0, %Hγ0, #Hinv, Hst, HmtP, -, -, Hbtok⟩
-    obtain ⟨hγci, hγm0, -, hγreg, hγdn⟩ := Hγ0
+    obtain ⟨hγci, hγm0, -, hγreg, hγdn, hγrd⟩ := Hγ0
     -- (keepfix (c)) a fresh backend: no raft-term key (`consInv_alloc`'s default `rk0 := none`)
     let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (W64 0, W64 0), γmt0, γmt0, γmt0, none, γck0, γls0, γq0, γmt0, default, (bootBT, 4, storage.openLimit cfg)⟩
     imod hWA with ⟨%gx, HwReg, HlateW⟩
@@ -1935,7 +1935,7 @@ theorem bootstrapBackend.wp_proofFirstExist
       bootKB_P (Classical.ofNonempty) null gx (storage.openLimit cfg) hlim0 hlim1
     ihave #HesPkg4 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
-    ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ [$Hinv $HesPkg4]
+    ihave #HmS := bootstrapBackend.metaSnap.rowsAt hMS cl γ0 hγrd Lk $$ [$Hinv $HesPkg4]
     have hm0 : metaIs D0 π0.m0 := bkPreImage_metaIs hpre
     have hr0 : metaRaftTermOf D0 = π0.rk0 := bkPreImage_rk hpre
     ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []
@@ -1988,7 +1988,7 @@ theorem bootstrapBackend.wp_proofFirstExist
       -- the meta reads at the open's `Pr` (`metaSnap.rows` at the caller's `Pr`), taken while the fresh names are held
       ihave #HesPkg5 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
       · iPkgInit
-      ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk (Pr (γ0.withPh (futPhys π0 γ))) $$ [$Hinv $HesPkg5]
+      ihave #HmSP := bootstrapBackend.metaSnap.rowsAt hMS cl γ0 hγrd Lk (Pr (γ0.withPh (futPhys π0 γ))) $$ [$Hinv $HesPkg5]
       icases HmSP $$ %(futPhys π0 γ) %γ %(bootP (storage.openLimit cfg)) %D0 [] Hhk Hbf with ⟨Hhk, Hbf, HmW⟩
       · ipureintro; exact ⟨hciK, hm0, hr0, rfl, rfl, rfl⟩
       -- (D67 step 2c) the client's half of the committed hook keys to the protocol, its law back
@@ -2172,7 +2172,7 @@ theorem bootstrapBackend.wp_proofFirstExist
           · iExactEq Hsl; rfl
           iexact Hmeta
         isplitr
-        · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+        · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
         isplitr
         · iexact HmS
         ipureintro
@@ -2324,7 +2324,7 @@ theorem bootstrapBackend.wp_proofFirstExist
             · iExactEq Hsl; rfl
             iexact Hmeta
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmS
           ipureintro
@@ -2383,10 +2383,10 @@ theorem bootstrapBackend.wp_proof
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg haveWAL rp N cl Lk Ir Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm hEx
+  intro _ _ cfg haveWAL rp N cl Lk Ir rd Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm hEx
   rcases haveWAL with _ | _ <;> rcases rp with _ | ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩
-  · have hs := bootstrapBackend.wp_proofFirstExist hBP hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64
-      hOn hSave hPut hUR hID hName hSafe hWA hMS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
+  · have hs := bootstrapBackend.wp_proofFirstExist rd hBP hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64
+      hOn hSave hPut hUR hID hName hSafe hWA (bootstrapBackend.metaSnap.lawAt_of_law hMS rd) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
       cfg N cl Lk Ir Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm (hEx rfl)
     dsimp only
     iintro %Φ ⟨H1, H2, H3, H4, H5, ⟨Hp, Hfx, Hnf, Hol, HQ, Hsl⟩, HLB, HIr⟩ HΦ
@@ -2412,8 +2412,9 @@ theorem bootstrapBackend.wp_proof
   · -- the restart (`haveWAL = true`): `bootstrapBackend.wp_proofRestartAt`'s instance at the files not torn (S6)
     dsimp only
     iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, HQ⟩, HLB, HIr⟩ HΦ
-    wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
-        hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH hRS
+    wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) rd
+        hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA
+        (bootstrapBackend.metaSnap.lawAt_of_law hMS rd) hExH hRS
         hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
         cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir Q hdd hcfg hN hdbo (fun h => nomatch h) hQm)
       $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HQ] as %bkl %err Hr
@@ -2466,10 +2467,11 @@ theorem bootstrapBackend.wp_proofRestartT
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specRestartT (GF := GF) (hG := hG) := by
-  intro γd img Rm
+  intro γd img Rm rd
   exact bootstrapBackend.wp_proofRestartAt false walFilesRT
-    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
-    hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH
+    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) rd
+    hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA
+    (bootstrapBackend.metaSnap.lawAt_of_law hMS rd) hExH
     (hRS γd img Rm) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
 
 /-! ### `bootstrapBackend`'s restart arm at caller's `(Pr, Hk)` and without `nt = false → D ≠ ∅` (Track (ii), 2026-12-13) -/
@@ -2482,7 +2484,7 @@ at `openPreR`. -/
 theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
     (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF)
+    (Tk : w64 → IProp GF) (rd : Bool)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
@@ -2502,7 +2504,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
-    (hMS : bootstrapBackend.metaSnap.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
     (hRS : recoverSnapshot.specAtMPr (GF := GF) (hG := hG) nt Fw FwT Ph Tk)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
@@ -2514,7 +2516,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specRestartAtMPr (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
+    bootstrapBackend.specRestartAtMPr (GF := GF) (hG := hG) nt Fw FwT Ph Tk rd := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q Pr HkOk Fx md0 ik Qu0 Qc0 Qs Kp c1 s1 F c2 s2 bmJ QuJ
     QcJ QrJ hdd hcfg hN hdbo hnt hfr1 hfr hQm hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hprem, Hfile, HnewF, #HolL0, #HolLN, #Hstop, HKp, #HrecL, #Hpr0, Hfiles,
@@ -2598,9 +2600,9 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
   imod (dghostVar_alloc (GF := GF) (claimOfP (bootP (storage.openLimit cfg)) D)) with ⟨%γck0, HckB⟩
   imod (lsOwn_alloc (GF := GF) (uint.nat m0.1)) with ⟨%γls0, Hls0, Hls0P⟩
   imod (srvLockQ_alloc (GF := GF) m0.1) with ⟨%γq0, Hq0, -⟩
-  imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) $$ Hidx Hreg0 Hdn0 HLB
+  imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) (rd := rd) $$ Hidx Hreg0 Hdn0 HLB
     with ⟨%γ0, %Hγ0, #Hinv, Hst, HmtP, -, -, Hbtok⟩
-  obtain ⟨hγci, hγm0, -, hγreg, hγdn⟩ := Hγ0
+  obtain ⟨hγci, hγm0, -, hγreg, hγdn, hγrd⟩ := Hγ0
   let π0 : ApplyPhys := ⟨γmtB, γwr0, γpd0, m0, γmtB, γmtB, γmtB, metaRaftTermOf D, γck0, γls0, γq0, γmtB, default, (bootBT, 4, storage.openLimit cfg)⟩
   imod hWA with ⟨%gx, HwReg, HlateW⟩
   have hlim0 := hcfg.2.1
@@ -2620,7 +2622,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
   · iintro !> %π %γB %P %D %hc Hhk Hbf
     ihave #HesPkgR1 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
-    ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk (Pr (γ0.withPh (futPhys π0 γB))) $$ [$Hinv $HesPkgR1]
+    ihave #HmSP := bootstrapBackend.metaSnap.rowsAt hMS cl γ0 hγrd Lk (Pr (γ0.withPh (futPhys π0 γB))) $$ [$Hinv $HesPkgR1]
     iapply HmSP $$ %π %γB %P %D %hc Hhk Hbf
   have hr0 : metaRaftTermOf D = π0.rk0 := rfl
   ihave Hcreate := snap_createR (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
@@ -2786,7 +2788,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
   · iunfold lsOwn; iexact HlsN0
   ihave #HesPkgR2 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #HmSA := bootstrapBackend.metaSnap.rows hMS cl γA Lk $$ [$HinvA $HesPkgR2]
+  ihave #HmSA := bootstrapBackend.metaSnap.rowsAt hMS cl γA hγrd Lk $$ [$HinvA $HesPkgR2]
   ihave #HmSN : iprop(□ ∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
       ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
@@ -2800,7 +2802,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
   · iintro !> %π %γB' %P %D %hc Hhk Hbf
     ihave #HesPkgR3 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
-    ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γA Lk (Pr (γA.withPh (futPhys πN γB'))) $$ [$HinvA $HesPkgR3]
+    ihave #HmSP := bootstrapBackend.metaSnap.rowsAt hMS cl γA hγrd Lk (Pr (γA.withPh (futPhys πN γB'))) $$ [$HinvA $HesPkgR3]
     iapply HmSP $$ %π %γB' %P %D %hc Hhk Hbf
   ihave #HhooksN := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA πN cil
     (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx2) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := IrN) (Q := QN)
@@ -3129,7 +3131,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
     · iintro !> %π %γB' %P %D %hc Hhk Hbf
       ihave #HesPkgR4 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
       · iPkgInit
-      ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γA Lk (PrRev (γA.withPh (futPhys πJ γB'))) $$ [$HinvA $HesPkgR4]
+      ihave #HmSP := bootstrapBackend.metaSnap.rowsAt hMS cl γA hγrd Lk (PrRev (γA.withPh (futPhys πJ γB'))) $$ [$HinvA $HesPkgR4]
       iapply HmSP $$ %π %γB' %P %D %hc Hhk Hbf
     ihave #HhooksJ := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA πJ cil
       (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx3) bh cfg.Logger' hciK hhP (Lk := Lk)
@@ -3338,9 +3340,9 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
           · iunfold bootMetaAt
             isplitr
             · ipureintro; exact Hbq
-            first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA
           ipureintro
@@ -3495,9 +3497,9 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
           · iunfold bootMetaAt
             isplitr
             · ipureintro; exact Hbq
-            first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA
           ipureintro
@@ -3524,7 +3526,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
       · rw [show consInv (GF := GF) γA2 TRow.triv Lk = consInv γ0 TRow.triv Lk from rfl]; iexact Hinv
       ihave #HesPkgR5 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
       · iPkgInit
-      ihave #HmSA2 := bootstrapBackend.metaSnap.rows hMS cl γA2 Lk $$ [$HinvA2 $HesPkgR5]
+      ihave #HmSA2 := bootstrapBackend.metaSnap.rowsAt hMS cl γA2 hγrd Lk $$ [$HinvA2 $HesPkgR5]
       iunfold applyThread at Hst
       icases Hst with ⟨Hst, Hcu⟩
       rw [show bootTok (GF := GF) γA = bootTok γA2 from rfl]
@@ -3629,7 +3631,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
           isplitr
           · first | iexact HbmN | (iExactEq HbmN; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA2
           isplitr
@@ -3788,7 +3790,7 @@ theorem bootstrapBackend.wp_proofRestartAtMPr (nt : Bool)
           isplitr
           · first | iexact HbmN | (iExactEq HbmN; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA2
           isplitr

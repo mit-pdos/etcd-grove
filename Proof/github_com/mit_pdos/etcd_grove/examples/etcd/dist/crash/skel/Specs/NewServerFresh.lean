@@ -101,6 +101,8 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
     ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
     ρ.rd.kv.log0 = [[], []] →
+    -- (D67 lead 12; stage 1, auth off, as `NewServer.specRCore`) the boot's meta-read mode `!au = true`
+    ρ.rd.kv.au = false →
     mvcc.batchLimitOk cfg.CompactionBatchLimit' →
     v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
     v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
@@ -227,7 +229,9 @@ contract (`bootstrap.specFresh`, `skel/Specs/BootFreshRows.lean`) with the data 
 store's `walU.serverRows.law` applied to its post, at the caller's link `Lk` and row `Ir`: `bootOkK`'s rows at the
 backend open's crash tag `some i0` and the created WAL `h`, the WAL's lend `(R.FW L).walHistLendU γw h` (`walHistLendU`), the data store
 back, the code's WAL half at `made`, and receipt 0. Proof-internal: no statement law (4) exposes names it. -/
-abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
+abbrev bootFreshK.law (L : GooseLocalGS GF)
+    -- (I-R; D67 lead 12) the boot's meta-read mode (the core's `!au`; theorem A's first start: `true`)
+    (rd : Bool := false) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
@@ -255,7 +259,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
        -- program step supplies it (`wp_notCrashed_acc`)
        (notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
        ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64) (γB : backend.BNames),
-        bootOkKP cfg γ id ctxs N dir b (some i0) γB (Lk := Lk) (Ir := Ir) (hw := some h) ∗
+        bootOkKP cfg γ id ctxs N dir b (some i0) γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
         (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendHoU γd bkl Lk Ir cfg γB i0) ∗
@@ -312,7 +316,9 @@ inputs, `robust/BootFirstG.lean:196`: the record's field read-only `bkl ↦□ b
 `newPostKM … (some i0)` over `Finalize`'s data, code's share `dataHalfKA`, D30 route (A)), the snapshot directory's open handle at the
 realization's image predicate `img` and the store's removal facts at the floor its names pin (P0: `pinF`, `Rm`), and the backend's handover part `backendHoU` in place of `backendU` (L7; the open token `bOpen γB 1` goes to `Hnew`).
 `Lk`/`Ir` are the open's (F-Lk: `backendU`/`finU` indexed by them, batch 3 item 8). -/
-abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
+abbrev dataU.serverRows.law (L : GooseLocalGS GF)
+    -- (I-R; D67 lead 12) the opened backend's meta-read mode (the born store's: `true`; M1's `FDU`: `false`)
+    (rd : Bool := false) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (N : Nat) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd γd : GName) (bkl be ss : Loc),
@@ -321,7 +327,7 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
       (R.FD L).snapU γd ss ={⊤}=∗
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino),
         ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
-        bootBackendRows cfg bk γA cil d cl (Lk := Lk)
+        bootBackendRows cfg bk γA cil d cl (Lk := Lk) (rd := rd)
           (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (fun _ => iprop(True)))) (bootLeft N) d.be

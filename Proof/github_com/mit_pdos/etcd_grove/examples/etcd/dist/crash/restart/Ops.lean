@@ -354,7 +354,7 @@ and the membership row `confRowW`; and the store's rows `DM.Qd γd γf d.γB i D
 `bootLen ≤ metaIdx Dn`, false of a backend committed inside the bootstrap batch.) On an error: an exit arm (`Panic`s are `AngelicExit`). -/
 abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
-    (S : GName → GName → IProp GF) : Prop :=
+    (S : GName → GName → IProp GF) (rd : Bool) : Prop :=
   -- (2026-12-12, audit #92 7653374664 (3)) at the walk's cluster names `γ` (`RestartHyps`'), not under the `∀`
   ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
@@ -376,7 +376,9 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
           -- the record's backend rows at the crash tag `some i`, its path row taken
           backend.wbTok d.γB ∗
           bootBackendRowsRX cfg bk γA cil d γ.cl
-            (∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) (Lk := Lk) ∗
+            (∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) (Lk := Lk)
+            -- (I-R; D67 lead 12) at the meta-read mode `rd` the caller fixes (theorem A's restart: `!au = true`)
+            (rd := rd) ∗
           bootBackendNewIn γ.cl N γA d Dn (some i) (Ir := Ir) ∗
           -- the certificate, the store's record at the index, and the pre-`SetRaftTerm` meta-read observation
           -- (W68 2026-12-12: `realBRAt` is borrowed from `bootBackendRowsRX ∗ bootBackendNewIn` inside
@@ -703,7 +705,7 @@ WAL's calls over the code's handle and the open WAL's rows after the catch-up (r
 generation `hG.goose_localGS`, the member's configuration `cfg`, cluster names `γ` and id `id`. -/
 structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) : Prop where
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) (rd : Bool) : Prop where
   wExist : walR.Exist.spec R cfg
   wUnsaved : walR.Unsaved.spec R cfg
   wDirW : walR.dirW.spec R cfg
@@ -714,7 +716,7 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
   The walk uses them in creation order and retains the same generation names. -/
   dDirs : ∃ (M S : GName → GName → IProp GF),
     dataR.touchDir.spec R cfg M ∧ dataR.bootstrapSnapshot.spec cfg M S ∧
-      dataR.bootstrapBackend.spec R W DM cfg γ S
+      dataR.bootstrapBackend.spec R W DM cfg γ S rd
   dProbe : dataR.memberWritable.spec DM cfg
   /-- I-S. D61 establishes the live snapshot directory handle when the store begins running. -/
   dSnapDir : ∀ (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
