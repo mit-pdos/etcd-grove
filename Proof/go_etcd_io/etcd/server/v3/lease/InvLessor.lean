@@ -3132,6 +3132,66 @@ theorem ltLast_ord {ansm ans : List LtAnc} {xm x : LtAnc}
       obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.1 hm; simp
     exact ((List.pairwise_append.1 hpw).2.2 xm hxm y (by simp)).2
 
+/-- (#90 keepAliveOnce R (2)) **A lease out of the lessor's map, anchored** (persistent; `lessor.Renew`'s not-found
+evidence, ledger Session 34): a lower bound `ans` of the lessor `γl`'s anchors extending `ans0`, its last anchor `x`
+with its certificate, and `id` out of `x`'s domain (the map's when it was read, `ltOk_last_dom`). -/
+def ltGone (γl : GName) (ans0 : List LtAnc) (id : w64) : IProp GF :=
+  iprop(∃ (ans : List LtAnc) (x : LtAnc), ltAncLb γl ans ∗ ltCert γl x ∗
+    ⌜ans0 <+: ans ∧ ans.getLast? = some x ∧ id ∉ x.2.2⌝)
+
+instance ltGone_persistent (γl : GName) (ans0 : List LtAnc) (id : w64) :
+    Persistent (ltGone (GF := GF) γl ans0 id) := by
+  unfold ltGone; infer_instance
+
+/-- (#90 keepAliveOnce R (2)) **The lock's anchors give a missing lease's evidence**: at the lock's history `hs` whose
+last snapshot's map lacks `id`, and a lower bound `ans0` of the anchors (or none), `ltGone` (the anchors kept). -/
+theorem lessorLtMu_gone (γl : GName) (q : Qp) (hs : List LSnap) (ans0 : List LtAnc) (id : w64) {σ : LSnap}
+    (hσ : hs.getLast? = some σ) (hid : σ.1.lookup id = none) :
+    lessorLtMu (GF := GF) γl q hs ∗ (⌜ans0 = []⌝ ∨ ltAncLb γl ans0) ⊢
+      lessorLtMu γl q hs ∗ ltGone γl ans0 id := by
+  have hk : ∀ (γ : GName) (q : Qp) (l : List LtAnc),
+      monoListAuthOwn (GF := GF) γ q l ⊢ monoListAuthOwn γ q l ∗ monoListLbOwn γ l := fun γ q l => by
+    unfold monoListAuthOwn monoListLbOwn
+    have h := Iris.MonoList.auth_lb_op (DFrac.own q) (l.map encodeO)
+    refine Iris.BI.BIBase.Entails.trans ?_ (own_op γ _ _).1
+    rw [← h]
+  unfold lessorLtMu ltGone ltAncLb
+  iintro ⟨⟨%γt, %ans, #Hp, Ha, %Hok, #Hc⟩, H0⟩
+  obtain ⟨x, hx⟩ : ∃ x, ans.getLast? = some x := by
+    cases h : ans.getLast? with
+    | none => exact absurd (List.getLast?_eq_none_iff.1 h) Hok.1
+    | some x => exact ⟨x, rfl⟩
+  have hdom := ltOk_last_dom Hok hσ hx id
+  have hxin : x ∈ ans := by
+    obtain ⟨ys, hys⟩ := List.getLast?_eq_some_iff.1 hx
+    rw [hys]; simp
+  have hout : id ∉ x.2.2 := fun h => by
+    have h2 := hdom.2 h
+    rw [hid] at h2
+    simp at h2
+  ihave #Hcx : ltCert γl x $$ []
+  · iapply (BigSepL.bigSepL_mem (PROP := IProp GF) hxin) $$ Hc
+  icases hk γt.an _ ans $$ Ha with ⟨Ha, #Hlb⟩
+  icases H0 with (%H0 | ⟨%γt', #Hp', #Hlb0⟩)
+  · subst H0
+    isplitl [Ha]
+    · iexists γt, ans; iframe Hp Ha Hc; ipureintro; exact Hok
+    iexists ans, x
+    isplitr
+    · iexists γt; iframe Hp Hlb
+    iframe Hcx
+    ipureintro; exact ⟨List.nil_prefix, hx, hout⟩
+  · ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+    subst E
+    ihave %Hv := mono_list_auth_lb_valid γt.an _ ans ans0 $$ Ha Hlb0
+    isplitl [Ha]
+    · iexists γt, ans; iframe Hp Ha Hc; ipureintro; exact Hok
+    iexists ans, x
+    isplitr
+    · iexists γt; iframe Hp Hlb
+    iframe Hcx
+    ipureintro; exact ⟨Hv.2, hx, hout⟩
+
 /-- (#90 pg53, S8c) **A TTL record from the pin**: what the pin `Wt` holds of `(γl, id, t)` is a record. -/
 theorem ttlRec_of_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :
     lessorTtlPin (GF := GF) γl Wt ∗ □ Wt γl id t ⊢ ttlRec γl id t := by

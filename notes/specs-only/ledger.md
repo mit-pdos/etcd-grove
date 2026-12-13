@@ -40457,3 +40457,40 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `monitorStorageVersion`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, `etcd_noRefusal`), the 4 known
      `ltOwn`/`ltAnc` readers among them, all pre side (Session 30's walk); no axiom reaches `srvSnapAppliedG`,
      `SnapApplyPost` or `snapWalkPost`. Baselines not updated (the rows are the chain's, recorded when it lands).
+- **Session 34 (2026-12-13): R (2) started. FOUND: one of `lessor.Renew`'s three not-found returns has no evidence.**
+  1. **The three returns.** `Renew` returns `ErrLeaseNotFound` (a) when the read-locked lookup misses, (c) when the
+     write-locked lookup misses, and (b) when the lease has expired, `revokec` is closed while `Renew` waits
+     (`lessor.go` `Renew`'s `select`), and `Renew` returns without reading the map again.
+     - (a) and (c) read `lessorMu`'s `lessorLtMu` with the map in hand, so they give the design's evidence.
+     - (b) gives none. The lease's close-once channel (`onceChanInv`, `InvLessor.lean:143`) carries only the closer's
+       `token`, so a receiver learns nothing about the lessor.
+     - A not-found arm `ltGone ∨ True` would be vacuous. So `lessor.Renew.spec` is unchanged.
+  2. **Done (untrusted, nothing uses it yet; `InvLessor.lean`, after `ltLast_ord`):**
+     - `ltGone γl ans0 id` (persistent): a lower bound `ans ⊒ ans0` of the anchors, its last anchor `x` with its
+       certificate, and `id ∉ x.D`.
+     - `lessorLtMu_gone`: the lock's `lessorLtMu γl q hs` whose last snapshot's map lacks `id`, with `⌜ans0 = []⌝ ∨
+       ltAncLb γl ans0`, gives `ltGone γl ans0 id`, keeping the conjunct. It uses `ltOk_last_dom`, which existed already.
+     - This is what arms (a) and (c) will use.
+  3. **Proposal for (b) (an implementation choice, untrusted under #92 7658355232; not started).** Give `revokec`'s
+     close a payload.
+     - `onceChanInv γc γt P` with `.Closed [] => token γt ∗ □ P`, and `revokeRecv c P` and `revokeCloser c P`. `demotec`
+       and `stopC` pass `True`.
+     - `P` is fixed when the channel is made, by the caller of `NewLease`, which knows `γl` and `id` (`Grant`, and
+       `Recover`'s leases): `ltRevAnc γl id := ∃ ans y x, ltAncLb γl (ans ++ [y, x]) ∗ ltCert γl y ∗ ltCert γl x ∗
+       ⌜id ∈ y.D ∧ id ∉ x.D⌝`.
+     - `Revoke` proves `P` before its deferred close (`lessor__Revoke.lean` ~500, after `lessorLtMu_snoc_new`): `x` is
+       its new anchor, `y` the one before it, and `id ∈ y.D` comes from `ltOk_last_dom` at the map that held `id`.
+     - Sites: `NewLease` (its spec gains the binder `P`), `leaseMeta0`/`leaseMeta`/`leaseMetaAt`, `Grant`, `Recover`
+       (`LessorRecover`, `LessorRecoverLemmas`, `initAndRecover`), `Revoke`, `Renew`, `SortByExpiry`,
+       `NewLessorAlloc`/`NewLessorGhost`, and `LessorLemmas` (`once_recvAu`, `wp_revokec_close`).
+     - Then `Renew`'s not-found arm becomes `ltGone γl ans0 id ∨ ltRevAnc γl id`, with pre `⌜ans0 = []⌝ ∨ ltAncLb γl
+       ans0`.
+  4. **How (3) uses the two arms.**
+     - `ltRevAnc` needs no `c`. At the revocable mode an id live at the prefix through `y.a` is one of its grant ids, and
+       it is out of the table at `x.a`. So it is in `logRevokedIds` of the committed prefix through `x.a`.
+     - `ltGone`, with the mark's `ans0` taken at `≥ c` (`ltMark_of_applied` after `leaseFreshRead … c`), follows the
+       design (`/shared/tmp/lease-lt-design.md`, "The use").
+     - Both arms then need a new KV law, `revokedK_of_logRevoked`: `id ∈ logRevokedIds γk Q` for a committed prefix `Q`
+       (`srvRLogLb`), under `kvInv`, gives `|={⊤}=> revokedK γk id`. It holds because `gsInvK`'s admission is at the
+       current log, and `logRevokedIds` is monotone along the log given distinct grant ids (`kvLeases_out_append`,
+       `kvGrantIds_nodup`); the step from raft's log to the requested log goes as in `kv_grantPfx_on`.
