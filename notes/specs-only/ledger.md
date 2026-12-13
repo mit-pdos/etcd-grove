@@ -53292,3 +53292,5 @@ Decision: as above (WAL lead 64; coordinator's step 2, "take it as a named ImgR 
 - **Why.** The open's `RestDBwF` needs the retired floor at `pw := walSyncedIn (walOf w)`; the cores' arm switch (`floorRet_freezeAt` at that `pw`, the running filter `¬ pw ∨ ci(Dl) < j`) needs the floor row's `0 < f → □ HN` (WAL lead 59, not pushed). The laws let the linking layer build now; each is the exact statement the switched core proves, and is deleted at `Holes.floorCore` (and its callers) when the cores return it.
 - **Polarity.** Untrusted (theorem A's premise side: `Holes` gains a field; no axiom, no trusted model). Not refutable once the floor row carries `0 < f → □ HN` (codex-1 #92 7679200531, 7679371565); until then they are unproved premises of theorem A, counted with W06.
 - **Decision.** Taken (untrusted; no approval needed).
+- **Status (WAL lead 64, after merging `wal-floor` `4587fbfa579`):** `bornStoreFloor.law` is proved
+  (`X04.bornStoreFloor_holds`, from `dataStoreB`'s `floorInvB` slot). No `Holes` field was kept; RealCheck has no hole for it.
