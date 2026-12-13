@@ -41748,6 +41748,24 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec` (Session 43's gap (a) ripple, reversed). Posts unchanged;
      `oPg`'s list is now unused by the server (only `isSome`). No axiom's text changes; the trusted `leaseKAUpV`
      (`S2Interim.lean`) is not touched here (awaiting E).
+- **Session 47 (2026-12-13): E2's table entry, the `LeaseKeepAlive` stream in `etcdLeaseSvc` (trusted text approved,
+  E #84 7669421077; design `/shared/tmp/lease-keepalive.md` §1 E2 with the (ii-b) Up side).**
+  1. **Defect.** `etcdLeaseSvc` (`S2Interim.lean`) has no keep-alive entry, so no client of the dist table can renew a
+     lease or learn its promise (the keep-alive line's (a)). E2's first text was unprovable (Session 46's step 1:
+     `leaseKAUpV` named no grant witness, and the TTL-0 arm asked `leaseEndedK` of every request).
+  2. **Change (exact, as approved).** In `etcdLeaseSvc`, after `LeaseRevoke`, at `.revocable` only:
+     `.stream ⟨leaseKAReqWire, leaseKARespWire, leaseKAUpV γk, etcdLeaseKADnV γk, etcdLeaseKASpecV γk⟩` with
+     `leaseKAUpV γk j q := ⌜q.nb = 0 ∧ q.mb = 0⌝ ∗ realTimeLbXG q.oτ ∗ □ (⌜q.oPg.isSome⌝ -∗ grantSeenK γk q.id)` and
+     `etcdLeaseKADnV`'s TTL-0 arm `⌜r.2 = W64 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗ leaseEndedK γk q.id)`; `leaseEndedK` (view,
+     heap-free) `□ (revokeTokK γk id -∗ expiryEvK γk id)`; `realTimeLbXG` `lease.realTimeLbX`'s body at `Gg`. Two
+     heap-free restatements beside them, the design's allowance: the wire parts written out (`pbLeaseKeepAlive*`'s
+     `ty`, `M`, `tree`), and `kaUpAtV γs j q := monoListIdxOwn γs.up j q` (`upAt (Req := pbLeaseKeepAliveRequest)`'s
+     body: `upAt` lives under `HeapGS`). `grantSeenK` is already heap-free and importable (`InvRequest.lean`,
+     `kvDepHF`): no move.
+  3. **Member.** `leaseEnts_rev`'s keep-alive arm: the member's handler must serve the stream entry, which needs a
+     keep-alive served chain (none exists yet, as `v3rpc.etcd_watch_served_chain` for `Watch`); interim, a marked
+     `sorry` (untrusted). Left with it: the view-to-member conversions (`leaseKAUpV γk ⊢ kaUp` at `kvCongr` names,
+     `kaDn ⊢ etcdLeaseKADnV γk` at `au = false`, `upAt = kaUpAtV` and `realTimeLbX = realTimeLbXG` by `rfl`).
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

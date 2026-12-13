@@ -544,6 +544,11 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
         iapply h $$ H)))
     iintro #⟨#Hlb, -, -, -, #H⟩
     iframe #
+  split at he
+  · -- (#90 E2, ledger Session 47) the `LeaseKeepAlive` stream entry: the member's keep-alive handler serves it
+    -- (`v3rpc.LeaseServer.LeaseKeepAlive.spec`, `kaUp`/`kaDn` at names `kvCongr` to `γk`). Needs a keep-alive
+    -- served chain (as `v3rpc.etcd_watch_served_chain`) and the stream's registration and interceptors here: TODO.
+    sorry
   · cases he
 
 -- END LEASE

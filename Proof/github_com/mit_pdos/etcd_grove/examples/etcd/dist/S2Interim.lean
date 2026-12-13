@@ -24,6 +24,8 @@ public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
+public import Proof.go_etcd_io.etcd.server.v3.lease.RealTimeReached
 
 @[expose] public section
 
@@ -165,6 +167,56 @@ def etcdLeaseTTLSpecV : w64 × Bool → (LeaseTTLRespM → IProp GF) → IProp G
   fun (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) =>
     iprop(∀ resp : LeaseTTLRespM, ⌜resp.id = req.1⌝ -∗ Φ resp)
 
+/-! ### The keep-alive stream (#90 E2, approved E #84 7669421077; ledger Session 47) -/
+
+/-- A `LeaseKeepAliveRequest`'s wire part (`pbLeaseKeepAliveRequest.wire`, written out: the stream message lives
+under `HeapGS`). -/
+abbrev leaseKAReqWire : ProtoWire :=
+  ⟨go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRequest.ty, KaReqM, kaReqTree, inferInstance⟩
+/-- A `LeaseKeepAliveResponse`'s wire part (`pbLeaseKeepAliveResponse.wire`, written out). -/
+abbrev leaseKARespWire : ProtoWire :=
+  ⟨go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty, w64 × w64, kaRespTree, inferInstance⟩
+
+/-- **The `j`th request of the keep-alive stream `γs` is `q`** (persistent; heap-free): `upAt (Req :=
+pbLeaseKeepAliveRequest)`'s body (`upAt` lives under `HeapGS`). -/
+def kaUpAtV (γs : StreamNames) (j : Nat) (q : KaReqM) : IProp GF := monoListIdxOwn γs.up j q
+
+instance kaUpAtV_persistent (γs : StreamNames) (j : Nat) (q : KaReqM) : Persistent (kaUpAtV (GF := GF) γs j q) := by
+  unfold kaUpAtV; infer_instance
+
+/-- **Real time has reached `τ0`, if given**, at the heap-free globals (`lease.realTimeLbX`'s body over `Gg`). -/
+def realTimeLbXG (oτ : Option Nat) : IProp GF :=
+  match oτ with
+  | none => iprop(True)
+  | some τ0 =>
+    BIBase.exists fun (S : ExtSemantics clockExt) => BIBase.exists fun (_ : @ClockSemOk S) =>
+      BIBase.exists fun (hX : HasExt clockExt) =>
+        iprop(∃ n : Nat, realTimeLb (G := Gg) n ∗ ⌜((τ0 : Nat) : Rat) ≤ (n : Rat)⌝)
+
+/-- **The client's content of a keep-alive request, auth off**: ghost bounds `0` (the member's `kaUp` at `0`:
+`authPubLbM_zero`, `lessorLb_zero`), real time past its send time `q.oτ`, and, with a grant witness (`q.oPg`), the
+lease's grant seen committed at the KV names `γk` (`grantSeenK`; #90 E2 (ii-b)). -/
+def leaseKAUpV (γk : KVNames) (_j : Nat) (q : KaReqM) : IProp GF :=
+  iprop(⌜q.nb = 0 ∧ q.mb = 0⌝ ∗ realTimeLbXG q.oτ ∗ □ (⌜q.oPg.isSome⌝ -∗ grantSeenK γk q.id))
+
+/-- **Lease `id` has ended, for a holder of its revoke right** (persistent; the server's not-found evidence). -/
+def leaseEndedK (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(□ (revokeTokK γk id -∗ expiryEvK γk id))
+
+/-- **The `j`th response `r = (ID, TTL)` of a keep-alive stream `γs` at the view**: it answers the `j`th request `q`;
+a TTL `0` (the server's `ErrLeaseNotFound`) says the lease has ended when `q` carries a grant witness (`q.oPg`); another
+TTL, under S3, promises `q.id` valid until `promiseUntilK τ0 TTL` for the request's send time `τ0`. -/
+def etcdLeaseKADnV (γk : KVNames) (_md : GrpcMd) (γs : StreamNames) (j : Nat) (r : w64 × w64) : IProp GF :=
+  iprop(∃ q : KaReqM, kaUpAtV γs j q ∗ ⌜r.1 = q.id⌝ ∗
+    ((⌜r.2 = W64 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗ leaseEndedK γk q.id)) ∨
+     (⌜0 < sint.Z r.2⌝ ∗ □ (⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜q.oτ = some τ0⌝ -∗
+        validUntilK γk q.id (promiseUntilK (τ0 : Rat) r.2)))))
+
+/-- **What a client learns of a keep-alive stream** (as `etcdWatchSpecV`). -/
+def etcdLeaseKASpecV (γk : KVNames) (md : GrpcMd) (γs : StreamNames)
+    (Dn : Nat → (w64 × w64) → IProp GF) : IProp GF :=
+  iprop(□ ∀ (j : Nat) (r : w64 × w64), Dn j r -∗ etcdLeaseKADnV γk md γs j r)
+
 /-- A plain view spec at every metadata, its caller giving every error's continuation (`GrpcSpec.md`'s
 body, over the wire parts' models). -/
 abbrev leaseSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
@@ -201,6 +253,11 @@ def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF :=
     match lm with
     | .revocable => some (.unary ⟨leaseRevokeReqWire, leaseRevokeRespWire,
         leaseSpecMd (etcdLeaseRevokeSpecV γk), false⟩)
+    | _ => none
+  else if name = go!"/etcdserverpb.Lease/LeaseKeepAlive" then
+    match lm with
+    | .revocable => some (.stream ⟨leaseKAReqWire, leaseKARespWire, leaseKAUpV γk,
+        etcdLeaseKADnV γk, etcdLeaseKASpecV γk⟩)
     | _ => none
   else none
 
