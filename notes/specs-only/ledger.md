@@ -47819,3 +47819,32 @@ open. Retain W33's original crash image at the immutable raw history
 next to histSR, and the fact that the history has a writing operation.
 The at-rest WAL is saved and its contents are already identified in
 walOpen. This is persistent evidence about the original state only.
+
+## Member/Start lead 20: the restart's durability allocated before RestartNode, at the seam, #92 7665281271
+
+I-R, I-W. Date 2026-12-13. `codeR_restart.lawSeam` (hNS at X04's seam)
+needs raft's durable state to move from the WAL store's invariant (its
+left arm) into the node's durability (`rnDurInvK`, the store's right
+arm `storeDurR`). The move takes the armed vacancy (`seamStart_live`),
+and `RestartNode` takes the vacancy too, so the move cannot happen in
+`RestartNode`'s update. Decision: the allocation comes before
+`RestartNode`, as DurOwnR's (b)/(e) design has it. `RestartNode`'s read
+of raft's state is then served by the durability invariant
+(`durOwn_restartAU`).
+- `bootstrappedRaft.newRaftNode.spec`: the `(some l, .restart …)` arm
+  is `False` today. It becomes the allocated owner. `rnBootPre`
+  carries the plain restart's premises without `raftState`, with the
+  vacancy armed at `l.x`. `rnBootWal` carries the allocated durability
+  (`rnDurInvK`, the loop's half of the view at the boot's view, the
+  apply token, the log's lower bound, the guard) and `l.Qa νk`.
+  `rnBootOwn (some l)` at a restart gives back the loop's half of the
+  view with `l.Qa νk`. The plain `none` arm is unchanged.
+- `NodeStartSpecRK`'s post and `NewServer.specRCore`'s post lose
+  `token γrn.wal.stop`. Nothing reads it (NewServerRestartBuilt's
+  docstring, the coordinator's 2026-12-12 ruling), and the store's
+  `storeDurR` takes it.
+- New law: `rnRestartAllocKS.law`, `rnRestartAllocK.law` with the
+  store's boot commit authority reused (`νk.γc = γb`) and reads
+  committed from 0 (`νk.rk = 0`), as `storeDurR` requires.
+No trusted text, axiom or theorem A statement changes. Theorem A's
+closure does not reach `NodeStartSpecRK` (lead 19's ClosureChk).
