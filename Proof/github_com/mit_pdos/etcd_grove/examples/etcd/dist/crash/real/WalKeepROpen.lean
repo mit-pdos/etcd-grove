@@ -496,7 +496,10 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
     · iunfold storeCoreTR
       iframe Hct Hs Hh1 Hgs
       iunfold walRepRS
-      iright; ipureintro
+      iright; isplitr
+      rotate_left
+      · rw [← hmd]; isimp only [wOfR, ↓reduceIte] at Hcert; iexact Hcert
+      ipureintro
       refine ⟨by simp, ?_⟩
       intro i' g md' he
       simp at he
