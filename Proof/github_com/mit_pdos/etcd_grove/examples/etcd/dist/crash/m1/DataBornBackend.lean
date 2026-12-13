@@ -469,6 +469,7 @@ theorem dataU.bootstrapBackend_holdsB
     iframe HpR Hq2 Hss
   iunfold backendB
   iexists γf, g, (γo, i0, r, γc), u, d.γB, d.be, d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
+  isimp only [Bool.false_eq_true, ↓reduceIte]
   iframe Hpin Hs Hvw Hk Hci
   isplitr; · ipureintro; exact hg
   -- Close owns the sole open token. Finalize keeps the lock predicates and hook.
@@ -477,7 +478,6 @@ theorem dataU.bootstrapBackend_holdsB
     iexists bk, d.P, mvcc.api.mvccW d.gx, Pk, Pr, d.be, some i0
     iframe Hbk HB HSC Hopen
     ipureintro; exact hbe.1
-  isimp only [Bool.false_eq_true, ↓reduceIte]
   iunfold backendRowsB
   rw [hcl]
   iexists bk, γA, cil, d, D, gic, gout, γo, γr, k0, Hk d.γB

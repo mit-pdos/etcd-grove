@@ -204,9 +204,9 @@ variable [MemStorReg GF]
 /-- **`bootOkK` with the backend record's field read-only** (`"#Hbk" ∷ sto.backend' ↦□ bk`; the data helper's ruling:
 the data store holds the bootstrapped backend's field persistently, as `bootstrap.lean:229` persists it, since
 `backendClose` and the server's rows both read it). Otherwise `bootOkK`'s text (`InvBoot.lean:366`), copied, with the crash arm's directory row `dataHalfKA` (D30 route (A),
-the archive's `dataHalfKSel true`). -/
+the archive's `dataHalfKSel true`). I-B exposes the backend names to index the handle passed to handover. -/
 def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
-    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino)
+    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino) (γB₀ : backend.BNames)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
     (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
@@ -215,6 +215,7 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
       (rms : List Loc) (cid : w64) (cil : Loc) (γA : ApplyNames)
       (d : mvcc.KBReal) (D : backend.Data),
+    "%HγBtie" ∷ ⌜γB₀ = d.γB⌝ ∗
     -- the records
     "Hb" ∷ b ↦ bs ∗ "Hsto" ∷ bs.storage' ↦ sto ∗ "#Hbk" ∷ sto.backend' ↦□ bk ∗
     "Hbw" ∷ sto.wal' ↦ bw ∗ "Hbc" ∷ bs.cluster' ↦ bc ∗ "Hbv" ∷ bs.raft' ↦ bv ∗
