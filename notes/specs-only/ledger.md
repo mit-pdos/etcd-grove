@@ -41988,6 +41988,24 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `clientErr rerr` and `statusErrOk rerr`; the pre gives neither for `io.EOF`. **Change:** both pres take
      `client.eofOk` (as `lessor.recvKeepAliveLoop.spec`'s). Claims less (a stronger pre); `keepAliveOnce.law`'s proof
      gets it from `leaseClientAtL`'s client facts, `cache.renew` is unchanged. Untrusted (#92 7658355232).
+- **Session 59 (2026-12-13): `keepAliveOnce.law` against E2 as amended; `cache.renew`; the law's proof.** Three changes.
+  1. **Defect (`keepAliveOnce.law`, `ClientLaws.lean`).** Unprovable from `lessor.KeepAliveOnce.spec` at E2 (ii-b)
+     (`/shared/tmp/lease-e3-amend.md`): `etcdLeaseKADnV`'s TTL-0 arm says `leaseEndedK` only for a request with a grant
+     witness (`oPg = some _`), whose content (`leaseKAUpV`) needs `grantSeenK Γ.kv L`; its TTL `> 0` arm promises
+     only under `lease.xS3`; the spec's pre needs `client.eofOk` (Session 58), which `leaseClientAtL` does not hold
+     (Session 58's "from `leaseClientAtL`" was wrong: `eofOk` is in `watchAddrFacts`/`watchConnFacts`, not
+     `isNewClient`). **Change:** the law takes `ClockStepSat Clock.ReadingCond`, and its pre `clockTieInv Γ.kv`,
+     `grantSeenK Γ.kv L` and `client.eofOk`; its TTL-0 arm is `revokeTok Γ L g -∗ expiryEvK Γ.kv L` (the server's
+     evidence, `leaseEndedK`'s body) for `grantEnded Γ L g`. Claims less (stronger pre) in the first part; the TTL-0 arm
+     is the KV level's evidence, which `cache.renew` lowers to the extension's real time (`clockTieInv_lower`).
+     Untrusted (a law: a hypothesis no axiom reaches).
+  2. **Change (`cache.renew.spec`).** The pre takes `clockTieInv Γ.kv` (as `cache.get`/`cache.put`'s; `CacheOp` has
+     it): the law's pre and the lowering need it. `grantSeenK` comes from the node invariant (`ltOwnEnt`'s
+     `grantedOnce` of the owned entry's lease, `grantSeenK_of_grantedOnce`), `eofOk` from `io`'s init
+     (`eofOk_of_init`, `ltViewOk`'s `AsTarget`). Claims less. Untrusted.
+  3. **Proof (`keepAliveOnce_law_holds`, `KeepAliveLaw.lean`, defs tier as `GrantLaw`/`RevokeLaw`).** From
+     `lessor.KeepAliveOnce.spec` at `oτ0 := some τ0`, `oPg0 := some []`, the members' `LeaseKeepAlive` entries
+     (`leaseKAStreams_of_members`).
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

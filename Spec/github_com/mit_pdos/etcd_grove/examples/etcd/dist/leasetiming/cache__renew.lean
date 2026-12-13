@@ -17,8 +17,9 @@ so `Before` is false. On TTL `> 0`, the new promise `validUntil Γ L g' (promise
 grant's (`validUntil` is per id, `validUntil_eq_K`), with `guaranteed`'s deadline and the anchor `t0`
 (`deadlineOk_grant`); `After` decides whether the entry keeps it or its own. (2026-12-09) The
 panic's refutation compares the expiry with the cache's clock read: the spec takes S3 (`ClockStepSat ReadingCond`) as a
-premise (ledger 2026-12-09, "the cache's specs take the clock tie and S3"). Not the clock tie: `grantEnded` is at the
-extension's real time already (ledger 2026-12-10, "the clock tie is a mirror invariant": the premise, unused, dropped).
+premise (ledger 2026-12-09, "the cache's specs take the clock tie and S3"). (Session 59) And the clock tie's mirror
+`clockTieInv Γ.kv` (as `cache.get`/`cache.put`'s): `keepAliveOnce.law` takes it, and its TTL-0 arm is the server's
+expiry evidence at the KV level's real time, which the tie lowers to the extension's (`clockTieInv_lower`).
 -/
 module
 
@@ -53,7 +54,7 @@ abbrev cache.renew.spec : Prop :=
   ltViewOk Γ →
   ClockStepSat ReadingCond →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      levelTok 0 ∗ cacheRes γ Γ c }}
+      levelTok 0 ∗ cacheRes γ Γ c ∗ clockTieInv Γ.kv }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache.ty
       @!! go!"renew")) (Val #x))
   {{ (o : Output), RET #o; levelTok 0 ∗ cacheRes γ Γ c ∗ ⌜o.Val' = go!""⌝ }}

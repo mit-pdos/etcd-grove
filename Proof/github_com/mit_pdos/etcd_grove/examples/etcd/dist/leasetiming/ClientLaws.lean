@@ -131,8 +131,12 @@ turns a reply of TTL `≤ 0` into `ErrLeaseNotFound` with the reply. The request
 any grant `g` of it the caller names (its own). So: a reply of TTL `t > 0`, no error, and the id's live grant `g'`
 promised until `promiseUntil τ0 t`, which is `g` or else `g` has ended (`grantEnded`: the reply renewed a later grant
 of the id, possible only if the id was granted again after `g` expired); or a reply of TTL `t ≤ 0` with an error, and
-grant `g` has ended (no grant of the id is live, so none of `g`'s promises outlives it unless a client revoked `g`, which
-the holder of its right excludes); or an error and no reply. The success arm's promise is `validUntilK Γ.kv L
+grant `g` has ended for the holder of its right (the server's expiry evidence `expiryEvK Γ.kv L`, at the KV level's
+real time: no grant of the id is live, so none of `g`'s promises outlives it unless a client revoked `g`, which the
+holder of its right excludes); or an error and no reply. (Session 59, #90 E3 after E2 (ii-b)) The caller has seen the
+grant commit (`grantSeenK Γ.kv L`): the request carries the grant witness, without which the server's TTL-0 reply says
+nothing; the promise is under S3 (`ClockStepSat`), and the KV level's real time is the extension's through
+`clockTieInv Γ.kv`. The success arm's promise is `validUntilK Γ.kv L
 (promiseUntil τ0 t)` (`validUntil`'s definition): `renew` extends the cache's deadline from it (`leasetiming.go:336`),
 and the owner's later `Put` (line 289) checks against that later deadline. The wand consumes the right, as the ledger's text; the
 workload drops ownership there anyway. (The success arm's `g' ≠ g` case is harmless: `validUntil` is per id
@@ -145,10 +149,14 @@ abbrev keepAliveOnce.law : Prop :=
   Γ.kv.lm = .revocable →
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  ClockStepSat Clock.ReadingCond →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLb τ0 ∗
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLb τ0 ∗ clockTieInv Γ.kv ∗
       -- (Session 57) `keepAliveOnce`'s `context.WithCancel(ctx)` needs it
-      _root_.Perennial.context.isContext ctx cd }}
+      _root_.Perennial.context.isContext ctx cd ∗
+      -- (Session 59, #90 E3 after E2 (ii-b)) the lease's grant has committed: the request carries the grant witness
+      -- (`oPg = some _`), without which a TTL-0 reply says nothing; and `Recv`'s `io.EOF` status fact (Session 58)
+      grantSeenK Γ.kv L ∗ client.eofOk }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"KeepAliveOnce"))
       (Val #(GoInterface.ok ctx))) (Val #L))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
@@ -156,7 +164,7 @@ abbrev keepAliveOnce.law : Prop :=
         structFieldRef go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse go!"TTL" resp ↦□ t ∗
         ((⌜err = GoInterface.nil ∧ 0 < sint.Z t⌝ ∗ ∃ g' : Nat, validUntil Γ L g' (promiseUntil (τ0 : Rat) t) ∗
             (⌜g' = g⌝ ∨ grantEnded Γ L g)) ∨
-         (⌜err ≠ GoInterface.nil ∧ sint.Z t ≤ 0⌝ ∗ grantEnded Γ L g))) ∨
+         (⌜err ≠ GoInterface.nil ∧ sint.Z t ≤ 0⌝ ∗ (revokeTok Γ L g -∗ expiryEvK Γ.kv L)))) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 
 /-- **(d) `(*lessor).Revoke(ctx, id)`, auth off, revocable mode** (the ledger's proposed `Lease_RevokeLive_dist`, change

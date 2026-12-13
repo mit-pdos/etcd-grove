@@ -52,6 +52,46 @@ variable [esrv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
+/-- (Session 59) **An owned entry's lease has its grant seen committed**: the node invariant's `ltOwnEnt` keeps the
+lease's `grantedOnce` (`grantedOnceK`), whose persistent half is `grantSeenK` (`grantSeenK_of_grantedOnce`). -/
+theorem ltOwn_grantSeen (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (L : w64) (kv : GoString × GoString)
+    (E : CoPset) (hE : (↑ltNodeN : CoPset) ⊆ E) :
+    inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ L ↪[γn.o] (some kv : Option (GoString × GoString)) ={E}=∗
+      L ↪[γn.o] (some kv : Option (GoString × GoString)) ∗ grantSeenK Γ.kv L := by
+  have := hE
+  iintro #Hinv Hel
+  iinv Hinv with >Hi Hclose
+  iunfold ltNodeBody at Hi
+  icases Hi with ⟨%σ, %st, Hσ, Hb, %Ht, Ho⟩
+  iunfold ltOwn at Ho
+  icases Ho with ⟨%M, Ha, Hm⟩
+  ihave %hM := ghost_map_lookup $$ Ha Hel
+  icases (BigSepM.bigSepM_lookup_acc hM).1 $$ Hm with ⟨Hent, Hback⟩
+  iunfold ltOwnEnt at Hent
+  icases Hent with ⟨Hg, Hob⟩
+  iunfold grantedOnce grantedOnceK at Hg
+  icases Hg with ⟨%γt, #Hgel, Htk⟩
+  imod Hclose $$ [Hσ Hb Ha Htk Hob Hback] with -
+  · inext
+    unfold ltNodeBody
+    iexists σ, st
+    iframe Hσ Hb
+    isplitr
+    · ipureintro; exact Ht
+    · unfold ltOwn
+      iexists M
+      iframe Ha
+      iapply Hback
+      unfold ltOwnEnt grantedOnce grantedOnceK
+      iframe Hob
+      iexists γt
+      iframe Htk Hgel
+  imodintro
+  iframe Hel
+  unfold grantSeenK
+  iexists γt
+  iexact Hgel
+
 set_option maxHeartbeats 3200000 in
 theorem cache.renew.wp_proof
     (wp_entryOf : cache.entryOf.spec (GF := GF) (hG := hG))
@@ -64,7 +104,7 @@ theorem cache.renew.wp_proof
     cache.renew.spec (GF := GF) (hG := hG) := by
   intro π γ c Γ x hvok hS3
   obtain ⟨hauth, hlm, hinj, hAs⟩ := hvok
-  wp_start as ⟨Hlt, Hc⟩
+  wp_start as ⟨Hlt, Hc, #Htie⟩
   iunfold cacheRes at Hc
   icases Hc with ⟨%γn, %cli, %mref, %ents, %lp, %eps, %V, #Hinv, #Hcli, #Hents, Hm, Hall, #Hlc, #Hcl⟩
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -127,7 +167,13 @@ theorem cache.renew.wp_proof
     rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_KeepAliveOnce_unfold.method_unfold]
     wp_pures
     wp_auto
-    wp_apply (wp_KeepAliveOnce cli lp eps V Γ (fun _ => True) kctx kcd v.lease' 0 τ0 hlm hauth hinj)
+    -- (Session 59) the law's grant witness, from the node invariant; `io.EOF`'s status fact, from `io`'s init
+    imod (ltOwn_grantSeen γ γn Γ v.lease' (x.Key', v.val') ⊤ (fun _ _ => CoPset.mem_full)) $$ Hinv Hel
+      with ⟨Hel, #Hgs⟩
+    ihave #Heof : client.eofOk (GF := GF) $$ []
+    · iapply (client.eofOk_of_init hAs)
+      iPkgInit
+    wp_apply (wp_KeepAliveOnce cli lp eps V Γ (fun _ => True) kctx kcd v.lease' 0 τ0 hlm hauth hinj hS3)
       $$ [Hlt] as %resp %err ⟨Hlt, Hk⟩
     · iframe Hlt
       iframe #
@@ -256,9 +302,11 @@ theorem cache.renew.wp_proof
       | ok ei => ?_
       have htn : decide (sint.Z t ≤ sint.Z (W64 0)) = true := by
         rw [decide_eq_true_iff]; have h0 : sint.Z (W64 0) = 0 := rfl; omega
-      iunfold grantEnded at Hend
-      ihave #Hpast := Hend $$ Htok
-      ihave ⟨%n, #Hn, %HXn⟩ := Hpast $$ %X Hvu
+      -- (Session 59) the server's expiry evidence, at the KV level's real time, lowered by the clock tie
+      ihave #Hev := Hend $$ Htok
+      iunfold expiryEvK at Hev
+      ihave #HXk := Hev $$ %(lease.xS3.intro hS3) %X Hvu
+      imod (clockTieInv_lower Γ.kv ⊤ (fun _ _ => CoPset.mem_full) X) $$ Htie HXk with ⟨%n, #Hn, %HXn⟩
       iunfold cacheAnchor at Hanc
       icases Hanc with ⟨#Hlba, #Hrta, #Hsa, #Hba⟩
       icombine Hsa Hs0 gives %Hss
