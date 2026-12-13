@@ -52496,3 +52496,14 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
   `sl = some`), `walHistCertsKQ_atEnd` (pre-handoff producer at `none`), `walHistCertsKQ_dang_sdk` (the revived dangling
   record). Not covered (still inside `tornPreCert.law`): a base record at or below the base's commit that is not the
   base read's snapshot.
+
+## 2026-12-13 — WI-2 (c): `cu.snap.law` takes the catch-up snapshot's validity and hook certificate from its caller (branch `z4-t1-torn/2026-12-13`; WAL lead 18 under zeldovich-proving-3; RECORD)
+
+- **Spec:** `restart/Ops.lean`'s `cu.snap.law` (now `cu.snap.law R W C cl`, as `cu.saveSnap.law`), `CatchUpLaws.snap`.
+- **Defect:** the owner arm's pre-handoff crash at a cut holding catch-up's `SaveSnapshot` record and its `Save` needs the
+  record's `walOpCert` (`snapshotValid` and `□ sd idx`); `cu.snap.law` gave the store neither (lead 16's finding).
+- **Change (coordinator's ruling after #92 7675654883):** precondition gains `snapshotValid cl (SnapshotM.mk [] md) ∗
+  W.sdAt γw γd γf ∗ □ R.SD L γd γf (uint.nat md.Index')`. Rule 2: the caller (`CatchUpC12.lean`, the `hL.snap` call,
+  `bootstrap.go:826`) already holds them (`#Hsv` from `catchUp_snapValid`, `#HsdAt`, `#HSD`), so no fact is lost; the
+  producer `restart_snap` takes them and does not use them yet (the store's certificate of the record is step 3's).
+- **Polarity:** untrusted (a named law's precondition strengthened: the law claims less).
