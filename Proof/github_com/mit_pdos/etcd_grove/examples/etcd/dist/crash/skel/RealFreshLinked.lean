@@ -12,6 +12,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshWalkG
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshMaps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornHandover
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshPinLinked
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -138,7 +139,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       bootstrap.specFresh (member c d bl i a) L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L)
-    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDh : ImgR.dataHandover.spec (member c d bl i a)) :
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
@@ -159,7 +160,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     walOf_madeNil
     (facadeL_cfgOk c d bl i im p (W64 0) x)
     (facadeL_dataNamesOk c d bl i im p (W64 0) x)
-    hWh hDh
+    hWh hDhP
     (by
       intro L γw γd
       simp only [member, ImgR.ofParts, parts, memberParts, WalU.PreW]

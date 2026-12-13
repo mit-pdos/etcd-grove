@@ -69,7 +69,8 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
         ={(⊤ \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
           ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
               walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
-            WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ (walAbsOfHist h.md (Hs.take j) j) := by
+            WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ (walAbsOfHist h.md (Hs.take j) j) ∗
+              ⌜∃ H m, walAbsOfHist h.md (Hs.take j) j = WalAbs.made h.md H m⌝ := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γn
   iintro HWS ⟨Hrest, #Hos⟩ #Hcr
@@ -116,13 +117,15 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
     simp only [Perennial.EtcdGrove.Robust.walAbsOfHist] at he
     injection he with _ h2 _
     exact h2.symm
-  rw [he]
-  iapply HK
-  simp only [WalU.walRestRep]
-  iexists 0, σ, id, cid, Hs.take j
-  iframe HF
-  ipureintro
-  exact ⟨hid, by rw [List.take_take, Nat.min_self], hr⟩
+  isplitl
+  · rw [he]
+    iapply HK
+    simp only [WalU.walRestRep]
+    iexists 0, σ, id, cid, Hs.take j
+    iframe HF
+    ipureintro
+    exact ⟨hid, by rw [List.take_take, Nat.min_self], hr⟩
+  ipureintro; exact ⟨_, _, rfl⟩
 
 /-- **The WAL keep's crash law for a WAL opened at an image** (see the module's docstring). -/
 theorem walKeep_crashK_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
@@ -139,10 +142,10 @@ theorem walKeep_crashK_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L'))
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V')
-      (WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ) (raftProtoX γn.cl id) := by
+      (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜∃ H m, w = WalAbs.made h.md H m⌝)) (raftProtoX γn.cl id) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γn
-  refine walKeep_crashK γn id νk h (WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ) (raftProtoX γn.cl id) _ _ _
+  refine walKeep_crashK γn id νk h (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜∃ H m, w = WalAbs.made h.md H m⌝)) (raftProtoX γn.cl id) _ _ _
     WLb hWLb (walU_lentImg_rest L L' ℓ Q hQ V' γn h m) ?_
   intro S σ l Hc
   iintro HS Hv %hf #Hsc #Hl

@@ -226,16 +226,16 @@ theorem fresh_linked [π : NetProtoGS]
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDh : ImgR.dataHandover.spec (member c d bl i a)) :
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i :=
   fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
     (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
-    (fun L hl => (hOps L hl).rows) hWh hDh
+    (fun L hl => (hOps L hl).rows) hWh hDhP
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `rm`, `snapIs`, `fin`, `close`, and
-`hDh` (`X04.dataHandover`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`, pending
-landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`tm`, `sn`,
-`bb`, `rows`), `hWh` (W45, T1 lead 14), and `hSeam` (`freshSeam.law`, Member/Start + T1). -/
+`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
+pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`tm`,
+`sn`, `bb`, `rows`), `hWh` (W45, T1 lead 14/15), and `hSeam` (`freshSeam.law`, Member/Start + T1). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
@@ -269,7 +269,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
   newServerFresh_law_of_handover _ _ _ c d bl i
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl))
-      (fun L hl _ => hCreate hWE hRA L hl) hWh (dataHandover c d bl i a hlb hcd))
+      (fun L hl _ => hCreate hWE hRA L hl) hWh (dataHandoverPin c d bl i a hlb hcd))
     hSeam
 
 end X04

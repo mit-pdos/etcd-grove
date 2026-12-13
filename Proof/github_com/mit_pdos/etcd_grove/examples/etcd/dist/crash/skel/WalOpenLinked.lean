@@ -106,7 +106,7 @@ theorem walOpen (a : Inputs) :
   have hs := walSavedAbs_of_notBlank (w := w) hn
   dsimp only [R, member, ImgR.ofParts, parts, memberParts, extra, realExtra, WalU.RestW,
     skelK, pinInputs, realSD]
-  iintro Hrest HC Hsd Hboot Hpend Hproto
+  iintro ⟨Hrest, %hbootSaved⟩ HC Hsd Hboot Hpend Hproto
   imod realE_raftOpenS c d bl i L E x $$ Hproto with
     ⟨%γr, %xc, HS, Hct, #Hrows, #Himg, Hcode, Hrh⟩
   ihave #Hcl : isCluster cl srvClusterN $$ []
@@ -122,7 +122,7 @@ theorem walOpen (a : Inputs) :
   icases crashK.crashImageR_facts cl x.S x.σ $$ Hci with ⟨-, %hf⟩
   icases walRestW_pins ℓ cl w dd x m hs hm hx hf $$ Hrest0 with ⟨%hr, Hrest⟩
   imod mono_nat_own_alloc (GF := etcdDistGF) x.σ.commit with ⟨%γb, Hb, #Hlb⟩
-  imod storeR_allocW33 ℓ cl id sd γd γf w x.S x.σ C A E hs hr hw γb xc $$
+  imod storeR_allocW33 ℓ cl id sd γd γf w x.S x.σ C A E hs hr hbootSaved hw γb xc $$
     Hb Hrest HC Hsd HS Hbox with
       ⟨%γw, %area, #Hbind, Habs, Hwh, Htk, #HsdAt, #Hinv, #Hkeep, Hfresh, Halloc,
         %n, %Hs, Hpin, #Hhist, #Htorn, %ha⟩
@@ -159,7 +159,7 @@ theorem walOpen (a : Inputs) :
     isplitl [Hbounds]
     · iExactEq Hbounds; rfl
     isplitl [Hrest']
-    · iExactEq Hrest'; rw [hctx']
+    · iExactEq Hrest'; rw [hctx']; rfl
     isplitl [Hpx]
     · unfold realProtoX
       isplitl [Hpx]

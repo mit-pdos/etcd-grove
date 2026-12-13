@@ -23,9 +23,6 @@ exempt (^|/)go_etcd_io/etcd/server/v3/etcdserver/RnNewStorageLinked\.lean$
 # (B1 bridge, 2026-12-04) the restart's WAL callees at the server's model, which pass the same closed
 # `pbEntryC_codecOk_linked` to the WAL's laws (`walSrvPb_laws`)
 exempt (^|/)go_etcd_io/etcd/server/v3/etcdserver/OpenWalLinked\.lean$
-# (#92 integrator r7, 2026-12-13) C12's catch-up callees, linked at the restart member (a linking module applying
-# raftpb `HardState.GetVote`/`Entry.GetIndex`/`Entry.GetTerm`'s proofs; raft's `Linked` has no `HardState.wp_GetVote`)
-exempt (^|/)examples/etcd/dist/crash/restart/RestartCatchCalleesLinked\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.raft.v3
 
@@ -75,6 +72,9 @@ importable Spec.go_etcd_io.raft.v3.StartNode
 # (running form), `raftBootFixC.law` (crash form)
 importable Spec.go_etcd_io.raft.v3.RaftBootFix
 importable Proof.go_etcd_io.raft.v3.BootFixFacts
+# (#92 restart catch-up, 2026-12-13) bootCommit_view restricts the committed log to the installed
+# index before raftBootFix. Restart needs this read-only projection, with protocol proofs private.
+importable Proof.go_etcd_io.raft.v3.BootCommitView
 importable Spec.go_etcd_io.raft.v3.node__Advance
 importable Spec.go_etcd_io.raft.v3.node__ApplyConfChange
 # (2026-10-29, stage U9a) `node__ForgetLeader` over the node API (until then over raft's internals,

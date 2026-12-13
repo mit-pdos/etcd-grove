@@ -39,6 +39,20 @@ open WalU (auxOf HandV walRestRep)
 section restOk
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 
+/-- I-W. The metadata never changes on a saved WAL. -/
+def savedMetaR : WalAbs → Robust.WalMeta
+  | .none => []
+  | .made md _ _ => md
+
+@[simp] theorem savedMetaR_hist (md : Robust.WalMeta) (H : WalHist) (m : Nat) :
+    savedMetaR (walAbsOfHist md H m) = md := rfl
+
+/-- I-W. A saved cut belongs to its member and includes the boot commit.
+No requirement is placed on blank files. -/
+def savedBootR (cl : Cluster) (id : w64) (w : WalAbs) : Prop :=
+  ∀ σ, w.contents? = some σ →
+    (∃ cid, savedMetaR w = walMetaEnc id cid) ∧ cl.bootLen ≤ σ.commit
+
 /-- **The restart store's fact in every phase** (I-W; ledger 2026-12-12, piece 4 amendment 7, "Invariant first"): the
 store's abstract state `w` is the history `H`'s at the synced mark `m` (`walAbsOfHist`), with a write by `m`, every
 prefix from `m` on well formed (`walOkFrom`), and the history at rest `Hs0` (`histAtR`'s) a prefix of `H` synced by
@@ -377,6 +391,15 @@ instance storePendingR_timeless (γw : GName) (Hs0 : WalHist) :
     Timeless (storePendingR (GF := GF) γw Hs0) := by
   unfold storePendingR; infer_instance
 
+/-- I-W. Evidence established at the original recovered cut stays with
+the pending authority through Open and all catch-up calls. -/
+def bootPendingR (γw : GName) (cl : Cluster) (id : w64) (Hs0 : WalHist) (md : Robust.WalMeta) : IProp GF :=
+  iprop(storePendingR γw Hs0 ∗
+    ⌜(∃ cid, md = walMetaEnc id cid) ∧ cl.bootLen ≤ ((walRead Hs0).getD walFresh).commit⌝)
+
+instance bootPendingR_timeless (γw : GName) (cl : Cluster) (id : w64) (Hs0 : WalHist) (md : Robust.WalMeta) :
+    Timeless (bootPendingR (GF := GF) γw cl id Hs0 md) := by unfold bootPendingR; infer_instance
+
 /-- **The store's one fact before the handoff** (I-W, I-CU, I-R; v6 §2.2 step 4 as built, "Invariant first"), the same
 in every phase (at rest, dropped, open at the handle): the store's pending half of raft's handoff; the client's half
 of the WAL history's share at the store's history `H`; the per-cut image `keepTie cl S0 H m` (every cut a crash may
@@ -384,23 +407,28 @@ keep, from the synced mark `m` on, reads records holding raft's restart state `S
 after C12's raised `Save`); and the shared fact `walRestOkR` (the history at rest `Hs0` a synced prefix of `H`, every
 prefix from `m` on well formed, a write by `m`). Its other half of the share is the owner's (`walRepRS` at rest,
 `walHistInvK` at the handle), so `H` is the WAL's history. `Timeless`. -/
-def storePreR (γw γs : GName) (cl : Cluster) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist)
+def storePreR (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta) (H : WalHist)
     (m : Nat) : IProp GF :=
-  iprop(storePendingR γw Hs0 ∗ walHistShK γs (1 : Qp).half H ∗
+  iprop(bootPendingR γw cl id Hs0 md ∗ walHistShK γs (1 : Qp).half H ∗
     Perennial.EtcdGrove.etcd_dist.Robust.keepTie cl S0 H m ∗ ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝)
 
 /-- I-W, I-R. The durability handoff deposits its invariant, receipt, tokens,
 synced lower bound and one step credit. The boot authority is reused by the
-live invariant. Its bound therefore has the same name in both phases. -/
-def storeDurR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) : IProp GF :=
+live invariant. Its bound therefore has the same name in both phases. The anchor records the
+known deposit facts. W33 retains its synced write and boot bound. Create
+pins the initial kit at mark zero with a zero commit lower bound. -/
+def storeDurR (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd : w64 → IProp GF)
+    (bound : Nat := cl.bootLen)
+    (anchor : WalNamesK GF → WalH GF → Robust.WalMeta → WalHist → Nat → Prop :=
+      fun _ _ _ Hp n => Robust.walNz (Hp.take n) ≠ []) : IProp GF :=
   letI : CrashGS GF := hG.goose_localGS.goose_crashGS
   iprop(∃ (asm : go_etcd_io.etcd.server.v3.etcdserver.Assumptions) (γn : SrvRaft) (νk : WalNamesK GF) (h : WalH GF) (md : Robust.WalMeta) (Hp : WalHist) (n : Nat),
     ⌜h.toWalA = a ∧ γn.cl = cl ∧ νk.sd = sd ∧ νk.rk = 0 ∧ n ≤ Hp.length ∧
-      Robust.walNz (Hp.take n) ≠ [] ∧ ∃ mid cid, h.md = walMetaEnc mid cid⌝ ∗
+      anchor νk h md Hp n ∧ ∃ cid, h.md = walMetaEnc id cid⌝ ∗
     storeBindR γw νk.γc νk.x ∗
     (letI := asm; rnDurInvK γn id νk h) ∗ walHandedK νk γw md ∗ token νk.tk ∗ token νk.ν.stop ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n) ∗
-    walHistLb h Hp ∗ £ 1)
+    walHistLb h Hp ∗ £ 1 ∗ rnCommitLb νk.γc bound)
 
 /-- **The store's raft conjunct** (I-R, I-W; ledger piece 4 amendments 11-12, v6 §2.2 step 4 as built): raft's restart
 state `S0` with the store's one fact `storePreR` until the handoff at `newRaftNode`, the receipt after. Stated reason
@@ -408,7 +436,7 @@ for the disjunction: whether `newRaftNode` has run is a program fact; the move i
 after it raft's durability vouches for the history (`rnDurInvK`), not the store. -/
 def storeRaftR (a : WalA GF) (sd : w64 → IProp GF) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) : IProp GF :=
-  iprop((raftState cl id S0 ∗ storePreR γw γs cl S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗ storeDurR a γw cl id sd)
+  iprop((raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗ storeDurR a γw cl id sd)
 
 /-- **The restart store's record of its torn status at rest** (I-W; ledger 2026-12-12, piece 4 amendment 6): the
 store's record (`histRecR`) names a discarded saved proposition, allocated by `storeR_allocW33`, whose content is the
@@ -536,15 +564,15 @@ instance storeCoreTR_timeless (a : WalA GF) (γw γs : GName) (cl : Cluster) (sd
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold storeCoreTR; infer_instance
 
-instance storePreR_timeless (γw γs : GName) (cl : Cluster) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
-    (H : WalHist) (m : Nat) : Timeless (storePreR (GF := GF) γw γs cl S0 Hs0 md H m) := by
+instance storePreR_timeless (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
+    (H : WalHist) (m : Nat) : Timeless (storePreR (GF := GF) γw γs cl id S0 Hs0 md H m) := by
   unfold storePreR; infer_instance
 
 /-- **Raft's conjunct, opened** (I-R, I-W): `storeRaftR` with the later stripped from the timeless parts; raft's state
 keeps its `▷` (sealed, its body holds an `inv`). -/
 def storeRaftRL (a : WalA GF) (sd : w64 → IProp GF) (p : PinR) (γw γs : GName) (cl : Cluster) (id : w64) (S0 : RaftState) (Hs0 : WalHist) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) : IProp GF :=
-  iprop((▷ raftState cl id S0 ∗ storePreR γw γs cl S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗ ▷ storeDurR a γw cl id sd)
+  iprop((▷ raftState cl id S0 ∗ storePreR γw γs cl id S0 Hs0 md H m) ∨ ⌜p.2 ≠ none⌝ ∗ □ allocatedR γw ∗ ▷ storeDurR a γw cl id sd)
 
 /-- **Opening the store's body** (I-W, I-R; ledger piece 4 amendment 12 (c), v6 §2.2 step 4 as built): raft's state is
 not `Timeless` (sealed, its body holds an `inv`), nor is the owner's invariant, so an opening strips the later from the
@@ -965,7 +993,7 @@ theorem storeRest_elim (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd
           walAbsU γw (1 : Qp).half w ∗ closedRowsR a cl S i Hs0 w H ∗ histSR γw Hs0 S ∗
           WalFs.walCrashTok ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
           storeCertR cl sd w ∗ histGsR γw γs ∗ walHistShK γs (1 : Qp).half H ∗
-          walHistShK γs (1 : Qp).half H ∗ ▷ raftState cl id S ∗ storePendingR γw Hs0) ∨
+          walHistShK γs (1 : Qp).half H ∗ ▷ raftState cl id S ∗ bootPendingR γw cl id Hs0 (savedMetaR w)) ∨
           crashed (hC := hG.goose_localGS.goose_crashGS))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro Hpin Hi
@@ -992,6 +1020,7 @@ theorem storeRest_elim (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd
   iframe Hpin
   ileft
   iexists (walAbsOfHist (walMetaEnc mid mcid) H Hs0.length), Hs0, S, γs, H
+  isimp only [savedMetaR_hist]
   iframe Hw Hsr Hct Hs Hcert Hgs H1 H2 HS Hp
   iunfold closedRowsR
   iexists mid, mcid
@@ -1009,7 +1038,7 @@ theorem storeRest_intro (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (s
     walAbsU (GF := GF) γw (1 : Qp).half w ∗ closedRowsR a cl S i Hs0 w H ∗ histSR γw Hs0 S ∗
       WalFs.walCrashTok ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
       storeCertR cl sd w ∗ histGsR γw γs ∗ walHistShK γs (1 : Qp).half H ∗
-      walHistShK γs (1 : Qp).half H ∗ raftState cl id S ∗ storePendingR γw Hs0 ⊢
+      walHistShK γs (1 : Qp).half H ∗ raftState cl id S ∗ bootPendingR γw cl id Hs0 (savedMetaR w) ⊢
       storeCoreR a γw cl id sd := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨Hw, Hrep, #Hsr, Hct, Hs, #Hcert, #Hgs, H1, H2, HS, Hp⟩
@@ -1031,6 +1060,7 @@ theorem storeRest_intro (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (s
   iunfold storeRaftR
   ileft; iframe HS
   iunfold storePreR
+  isimp only [savedMetaR_hist] at Hp
   iframe Hp H1 Ht
   ipureintro; exact hok
 
@@ -1230,7 +1260,7 @@ sets its tie), the record, and the code's half of the pending one-shot (its one-
 `newRaftNode`). -/
 theorem storeR_allocW33 (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) (γd γf : GName) (w : WalAbs)
     (S : RaftState) (σ : StorContents) (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
-    (hσ : w.contents? = some σ)
+    (hσ : w.contents? = some σ) (hb : savedBootR cl id w)
     (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) :
     ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walRestW (GF := GF) ℓ w -∗ skelClb (GF := GF) cl C -∗
       (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
@@ -1306,13 +1336,18 @@ theorem storeR_allocW33 (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (sd : w64 
   · iunfold allocPendR; iexists Hs0, S, γtz, γa, γsh; iframe HrR Ha2
   ihave #Hbind : storeBindR γw γb x $$ []
   · iunfold storeBindR; iexists γd, γf; rw [hx]; iexact Hk
-  ihave Hpending : storePendingR γw Hs0 $$ [Hp1 Hb]
-  · iunfold storePendingR
-    iframe Hp1
-    iexists γb, x
-    iframe Hbind
-    simp only [hr0, Option.getD_some]
-    iexact Hb
+  ihave Hpending : bootPendingR γw cl id Hs0 (savedMetaR w) $$ [Hp1 Hb]
+  · iunfold bootPendingR
+    isplitl
+    · iunfold storePendingR
+      iframe Hp1
+      iexists γb, x
+      iframe Hbind
+      simp only [hr0, Option.getD_some]
+      iexact Hb
+    ipureintro
+    rw [hr0]
+    exact hb σ hσ
   ihave #Hgs : histGsR γw γsh $$ []
   · iunfold histGsR; iexists Hs0, S, γtz, γa; iexact HrR
   ihave Hinvu : |={E}=> storeInvR a γw cl id sd $$ [Hw1 Hrep Hct Hs1 HS Hpending H1 H2]

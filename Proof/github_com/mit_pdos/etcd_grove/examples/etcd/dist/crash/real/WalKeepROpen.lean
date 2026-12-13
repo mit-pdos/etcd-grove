@@ -292,6 +292,7 @@ theorem storeR_filesLent (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) 
   · inext; ileft
     iapply storeRest_intro a γw cl nid sd i (wOfR md Hs0 o') Hs0 S0 γsh (if o' then walRestartHist Hs0 else Hs0)
     iunfold walAbsU
+    isimp only [show savedMetaR (wOfR md Hs0 o) = savedMetaR (wOfR md Hs0 o') from rfl] at Hpend
     iframe Hws Hrep Hct Hs Hh1 Hcert' Hgs H1 H2 HR Hpend
   imodintro
   iunfold storeWtR
@@ -517,6 +518,7 @@ theorem storeR_handleStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
     iunfold storeRaftR
     ileft; iframe HR
     iunfold storePreR
+    isimp only [wOfR, walAbsOfHist, savedMetaR, hmd] at Hpend
     iframe Hpend H1
     isplitr
     · have e := keepTie_restart (GF := GF) cl S0 Hs0 true
