@@ -47422,3 +47422,54 @@ callback receives the old storeCertR and establishes the new one.
 Abort preserves the old certificate, and the allocated case contradicts
 the pending ticket before touching the private durability resources.
 The history accessor retains the open handle's length lower bound.
+
+## 2026-12-12 — `bootstrapBackend.spec`'s first-start certificate (`bootIcLaw`): X04 W02's `hCert` (T3-cert, zeldovich-4)
+
+I-B, I-F, I-L. Untrusted: `bootstrapBackend.spec` is the spec of a proved function (`bootstrapBackend.wp_proof`); not an
+axiom, not in `etc/tcb-baseline.txt`, not a premise of an exported result.
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`, the first-start arm's premise
+  `□ (∀ i0, bootIcLaw cl (bootP (storage.openLimit cfg)) (mf.at i0) Q)`; `bootIcLaw` (same file) is
+  `□ ∀ γA π γB gx Ir', kbIcM P (mvccW gx) (batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl … (Ir' γB) (Q γB))) md γB`
+  at `kbIcM`'s default hook certificate `Hk := True`.
+- **Defect.** The law is asked at every apply names, phys names, backend names, registration and row `Ir'`, none of them
+  the open's, and with no hook evidence. So the payload's commit law must step at any observation `obsInX` of any
+  backend. `obsInX` and `metaTMR` constrain only the meta keys (`CindexBackend.lean:421`, `InvBackend.lean:2377`), so the
+  content rows a born payload needs at a commit `S` (`kbStageB_step_obs`: `dbCertP c.γ (n < 3) none S`, with its
+  `confAt`/`confRowW`/`dsRt` rows, and `n < 2 → preCreateB S`) have no source. Nothing ties the observation to the
+  stage owner's generation either (backend-il lead 14's F2). T1 (`t1/post-92-t1-w02.md`) and codex-1
+  (`openCertDefU_before_finalize`) showed the same for FDU's `mfU`.
+- **Evidence.** Two separate gaps, both needed for any instance at DataBorn (FDB):
+  1. *Hook certificate.* Making `Hk` a caller-chosen parameter of `bootIcLaw` (`Hk := srvHk …` at DataBorn and FDU) cannot
+     be proved in `bootstrapBackend.wp_proof` today. The open takes `kbIcM … (md.at i0) γ` at `Hk := True`
+     (`storage.openPre`, `InvOpen.lean:128`). The constructor's `isBackendS` is at the default `Hk` (`newPostKM`,
+     `InvNew.lean:189`). `hooksOk` (`InvNew.lean:51`) and `hooksOk_server_fut` (`BuildLemmas.lean:127`) give `hooksSpec`
+     at `Hk := True`. A law that needs `□ Hk S` cannot be passed to an open that supplies `□ True`. That plumbing
+     (`hooksOk`/`isBackend_of_hooks`/New's spec/the opener's `kbIcM` gaining `Pr`, `Hk`) is backend-il lead 11's item (i),
+     not started (backend-il HANDOFF, lead 11). The hook's producer of `srvHk` is not proved either. `srvHk` (`SrvHk.lean`)
+     is `ilCert` at the live read names `γr`, which a first start's open precedes, so it is not the first start's
+     certificate as stated.
+  2. *Content rows and stage link.* Even with the hook's certificate, DataBorn's step needs `srvLentICB.saved`
+     (`m1/SrvLentICB.lean`; open: the key bucket, membership and `dsRt` rows) and a link between the stage counter `γb` and
+     the backend generation (backend-il lead 14, ledger 3fbbed3be46, F2: open at the coordinator, options (a) a fixed lock
+     row at the stage's lower bound, (b) the payload's own pre-Create row kept by every writer).
+- **Proposed change** (once 1 lands; independent of F2's option). The first-start premise becomes a one-shot update at the
+  open's own allocation, in place of the boxed universal law:
+  `bootIcFresh cl P mf Hk Ir Q C := C -∗ ∀ (i0 : Fs.Ino) (γA : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName),
+     ⌜π.m0 = (W64 0, W64 0) ∧ π.rk0 = none⌝ -∗ |={⊤}=> kbIcM P (fun _ => mvccW gx)
+       (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir γB) (Q γB))) (mf.at i0) γB (Hk γB)`,
+  with the caller's resource `C` in the precondition (`C ∗ bootIcFresh … C`). Its parts:
+  - the caller's own row `Ir`. This carries F2's link under either option: a lock row or the writers' kept row lives in
+    the batch lock's resource, `metaTMR`'s `Ir`.
+  - the caller's hook certificate `Hk : BNames → Data → IProp`, which `srvHk` instantiates once it can be stated at a
+    first start.
+  - `C`, the generation witness. The caller's update receives the open's `γB` at the fresh-names update (mask `⊤`,
+    one call: the first start opens once) and may record it in its own state.
+  Discharge in `bootstrapBackend.wp_proof`: `bootIcLaw_fresh` at `γ0`, `π0`, `Ir`; the update runs inside `openPre`'s
+  fresh-names update. Old callers convert with a lemma: the boxed law at every `Ir'` gives the update at `C := emp`. The
+  restart arms (`bmJ`, `wp_proofRestartAtM`) keep `bootIcLaw` until their own pass.
+- **Decision.** Not implemented now (T3-cert, 2026-12-12). The restriction alone, at `Hk := True`, still leaves the content
+  rows without a source, so it makes no instance at FDB provable. The `Hk` half needs backend-il's open plumbing first. A
+  Lean change now would churn the 14 files that mention `bootIcLaw` and change no hole. To the coordinator: order backend-il item (i)
+  (the open's `Hk`) and the F2 ruling before this. T3 then implements the statement above. W02's `hCert` stays an input
+  until then.
