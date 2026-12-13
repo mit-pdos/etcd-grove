@@ -49705,6 +49705,34 @@ tier); nothing in theorem A's closure.
   `etcdserver.Assumptions` (every user already has it); `walRestRep` keeps its `HeapGS` parameter (`let _ := hG` in the
   `.none` arm: `walNoneT` names none), so callers' `(hG := …)` are unchanged.
 Decision: as above (T1).)
+(Addendum 11, 2026-12-13, T1 P1.c′ lead 2 (`z4-t1-p1c/2026-12-13`). **Option (b), as decided by zeldovich-4: the
+unborn store keeps the deposit from the lend to the fresh keep's handover; before the edit.** Untrusted (defs tier);
+`FreshSpecs.crashRS` keeps its empty-WAL post (Go: no `Save` before `Start`, `server.go:531`).
+- **The deposit is the durability's exclusive kit**: its crash token `tk`, the stop's token and the loop's half of the
+  WAL view at the fresh flag (`rnWalViewKF νk rnViewK0 true`, with its `ok` token). It moves once, at the lend's close
+  (`walHistLendW.law`), into the lent store (`WalU.storeLent`), and stays there until `Hho`. `raftLendInv`'s arm B
+  keeps no part of it: it holds the persistent receipt `□ rnDurInvK γ id νk h`, the code's token `γB` and the store's
+  lent token `lentR γw h νk` (`walLentR`, the not-lent token the store gave up at the lend, unchanged in role: it is
+  what refutes the store's unlent arm at the crash; it is not part of the deposit).
+- **One name pins the deposit (stated reason, "invariant first")**: the store holds the kit at its own `νk'` and the
+  lender holds the receipt at `νk`; they must be the same names, and neither `WalNamesK` (it has `IProp` fields) nor
+  `Cluster` can be kept in ghost state. So the store's lend-token name `(auxUOf γw).2.1` changes type: from a
+  `token` to a `dghostVar` of the bind record's type (`GName × GName × GName × List GName`). Before the lend the code
+  holds it whole (`walUnlentU`, as before: it travels with raft's state in arm A); the lend sets it to the kit's names
+  `depNamesU νk = (νk.tk, νk.ν.stop, νk.ν.view, [νk.ν.ok])` and discards it. The discarded value is persistent: the
+  store's lent arm and the lent token `walLentR … νk` each hold a copy, so the store's kit and the receipt agree
+  (`dghostVar_agree`), and a whole `walUnlentU` refutes the lent store (`dghostVar_valid_2`, own 1 against discard)
+  where the `token` did. Fixed at the lend; no value moves afterwards (not an overlay ghost or a loan).
+- **Signatures**: `walHistLendW.law`/`walHistLendS.law`'s close takes `⌜νk.ν.h = h⌝`, `token νk.tk`, `token νk.ν.stop`,
+  `rnWalViewKF νk rnViewK0 true` (it took `▷ rnDurInvK`, which the store dropped) and returns `lentR γw h νk`;
+  `raftLendInv`'s `lentR : GName → WalH GF → WalNamesK GF → IProp GF`; `raftCrashPreR`'s arm B returns
+  `lentR γw h νk ∗ rnDurInvK γ id νk h`; `walU_lentCore` (and `walData_crashL`, `walDataB_crashL`) take the kit from the
+  store, so they lose the `tk`/stop/view inputs. `codeR_lend.law`'s `Qa` stays `True` in this step.
+- **Next (step 6, separate)**: `Hho` releases `rnWalViewKF νk rnViewK0 true` from the store to the code; the core
+  then needs the receipt at `γrn.walK` to name `νk`, so `codeR_lend`'s `Qa νk` becomes the discarded record
+  `dghostVar (auxUOf γw).2.1 DFrac.discard (depNamesU νk)` (persistent) and the core's post carries the view;
+  `freshComplete`/`freshSeam.law` stop demanding it. Not in this step.
+Decision: as above (T1, zeldovich-4's option (b)).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
