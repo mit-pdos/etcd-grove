@@ -91,8 +91,9 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (Own : w64 → IProp GF := fun _ => iprop(True))
-    (Cb : Nat → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    (Cb : Nat → IProp GF := fun _ => iprop(True))
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) : IProp GF :=
+  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
     "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗

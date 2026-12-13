@@ -167,6 +167,11 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   /-- (I-S, P0) **The store's removal facts at the floor `γf`** (`snapDirInvH`'s `Rm`): the first start's snapshot
   directory invariant and the restart mode's `Rm` at the same floor are one invariant. -/
   Rm : GName → GName → w64 → IProp GF
+  /-- (I-L; ledger "`dataU.bootstrapBackend.spec` takes the link certificate", Data/K1 lead 36) **What the store's open
+  needs of the caller's link `Lk`** (persistent): `bootstrapBackend`'s batch lock commits through `Lk`, and the store's
+  certificate of the stored view is the link's. The caller's (it chooses `Lk`), not the store's. -/
+  openLinkU : TLink GF → IProp GF
+  openLinkU_persistent : ∀ Lk, Persistent (openLinkU Lk)
   cl : Cluster
   M : CoPset
 
@@ -175,6 +180,10 @@ end ifaces
 /-- (P0) `DataUI.pinF` is persistent (its field, as an instance). -/
 instance DataUI.pinF_persistentI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors}
     (D : DataUI GF) (γd γf : GName) : Persistent (D.pinF γd γf) := D.pinF_persistent γd γf
+
+/-- `DataUI.openLinkU` is persistent (its field, as an instance). -/
+instance DataUI.openLinkU_persistentI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors}
+    (D : DataUI GF) (Lk : TLink GF) : Persistent (D.openLinkU Lk) := D.openLinkU_persistent Lk
 
 /-- **What `bootstrapBackend` does to the data directory's abstract state** (I-B, S2; `bootstrap.go:322-345`): a missing
 backend becomes the empty one, made durable by `syncBackendDir`'s fsync (`:333-337`); an existing one is opened and the
@@ -338,12 +347,14 @@ handle comes back as the opened store's `isDataStoreO` (F4, 2026-12-11; batch 3 
 the directory holds, durable or pending (D3-15), is a pre-`Create` image (`bkPreImageU`; I-F, D3-13, lead 2026-12-11): Go calls
 `bootstrapBackend(cfg, false)` only with no WAL (`Exist`'s false, or after `removeBackendDurably` and `Discard`,
 `bootstrap.go:75-96` before `:101`), and while no WAL exists the backend is pre-`Create` (`bootstrap.go:118` before
-every other boot writer); the low-level callee's first-start arm needs it (`BootLeft.lean:343`). -/
+every other boot writer); the low-level callee's first-start arm needs it (`BootLeft.lean:343`). (I-L; Data/K1 lead 36)
+The caller's link `Lk` with what the store's open needs of it, `D.openLinkU Lk` (the link certificate). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ D.openLinkU Lk ∗ Lk.B ∗
+      (∀ γB : backend.BNames, Ir γB) ∗
       Fs.osAUncX (L := hG.goose_localGS)
         (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0⌝))
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
@@ -451,13 +462,11 @@ unsaved-WAL path, `bootstrap.go:89-96`; `bootstrap.go:118` before
 abbrev IF_preImage.law [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
   ∀ C d, K.armU C .none d → ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0
 
-/-- (K3) **The open's certificate law holds at boot** (I-B, I-F; Task 2's Finding 1, `m1-datau-handoff.md`): every
-commit of the backend `bootstrapBackend` opens is a boot stage, because its consistent index is 0 at boot
-(`bootstrap.go:323`: `cindex.NewConsistentIndex(nil)`; the hooks write no index while it is 0,
-`schema.UnsafeUpdateConsistentIndex`), so the certificate law `kbIcLaw … (fun _ S => ⌜bootStage S⌝)` holds at the
-backend's fresh names. A fact of the server's hooks at boot, not of the data store. -/
+/-- I-F, I-B. The generation opened by bootstrapSnapshot determines which
+backend certificate the caller needs. Keep its handle for bootstrapBackend.
+The hook must establish the actual certificate at that generation. -/
 abbrev bootCert.law [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors} (D : DataUI GF) : Prop :=
-  ∀ γd, ⊢ D.openCertU γd
+  ∀ γd, D.isDataStoreUS γd ⊢ D.isDataStoreUS γd ∗ D.openCertU γd
 
 /-- (K3, the WAL store's) **An examined, uncreated store is at no WAL** (I-F, D3-13, lead 2026-12-11; `wal/util.go`
 `Exist`, `bootstrap.go:75`: `Exist`'s `false` means no WAL directory, and `isWalStoreU` is what `Exist`'s `false` and

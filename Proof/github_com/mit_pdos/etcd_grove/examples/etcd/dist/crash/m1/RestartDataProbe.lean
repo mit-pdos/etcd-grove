@@ -40,7 +40,7 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
@@ -57,7 +57,7 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   isplitr; · ipureintro; exact ⟨hf.1, hR⟩
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.running none (some (jm, hm)) u r)
@@ -85,7 +85,7 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
@@ -101,7 +101,7 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.running none (some (J, h')) u r)
@@ -132,7 +132,7 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #Hp0, Hh, Ht, Hq⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [BornPh.run, BornPh.inst] at Htr
@@ -151,7 +151,7 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.run u r)

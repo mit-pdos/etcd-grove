@@ -16,6 +16,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUCreateLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestTransfer
 
 @[expose] public section
@@ -493,11 +494,11 @@ theorem create
   exact WalU.walU_create_specL hWE hRA (memberWalLoc (memberNameD d i)) L hL cfg hc.2
 
 /-- I-R, I-W, I-B, I-S, I-CU, I-F. W09/W10: the start law (6) at this member. Its `BuiltR` is `builtRE a.seams`
-(the facade's one row at every disk state, member-start lead 8), so `start_of_E` gives it from the crash-mode
-`Start` at every mode whose facts hold. -/
+(the facade's one row at every disk state, member-start lead 8), so `start_of_E` uses the startup proof
+carried by that member. -/
 theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i := by
-  intro L γm ds lg _ _ wpL hrb
-  exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ wpL hrb
+  intro L γm ds lg _ _ _ hrb
+  exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ hrb
 
 /-- I-F, I-B, I-S. D28: `ImgR.Specs.restTransferD` at this member on `RestDBw`. -/
 theorem restTransferD (hname : (memberNameD d i).length ≤ 200) :
@@ -610,7 +611,8 @@ theorem hyps (Hd : d.WellFormed)
   fr := fresh c d bl i a Hd Hcls.1 hb h
   newServer := newServer_law_image (member c d bl i a) a.seams c d bl i Hd Hcls hb he hs
     mvcc.api.mvccApi_names_nonempty_law_holds hcore hns himg
-    (builtR_law_of_E _ a.seams (by intros; rfl))
+    (builtR_law_of_E _ a.seams (by intros; rfl)
+      (fun L => EtcdServer.wp_StartL (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)) hf
   start := hst

@@ -63,10 +63,10 @@ theorem walStore_free (a : WalA GF) (γw : GName) (i : Nat) (x : Option (List w8
     storeInv a γw -∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r -∗
         notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
-        ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, false, false, x) -∗
+        ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, false, false, x) -∗
         ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) -∗ WalFs.walAreaRes a.jr ={⊤}=∗
         notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-        ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, false, false, x) ∗
+        ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, false, false, x) ∗
         ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗ WalFs.walAreaResFree a.jr go!"wal")) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi #Hao Hnc Hpin Hhd Hres
@@ -83,7 +83,7 @@ theorem walStore_free (a : WalA GF) (γw : GName) (i : Nat) (x : Option (List w8
   · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hpin Hs with %he
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, hm, rfl⟩ := he
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
@@ -153,14 +153,14 @@ abbrev createC (γw : GName) (md : List w8) (Q : Perennial.EtcdGrove.Robust.WalA
 handed bit's half. -/
 def createU (γw : GName) (v : Nat × Bool × Bool × Option (List w8)) (md : List w8)
     (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) : IProp GF :=
-  iprop(createC γw md Q ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half v ∗
+  iprop(createC γw md Q ∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half v ∗
     ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV))
 
 /-- What the rename's update gives at the incarnation `j` (`Q1`): the client's update unfired and the pin at the fresh
 WAL (a created state is refuted at the rename, `walU_createU`). -/
 def createQ1 (γw : GName) (md : List w8) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) (j : Nat) :
     IProp GF :=
-  iprop((createC γw md Q ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (j, true, false, some md) ∗
+  iprop((createC γw md Q ∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (j, true, false, some md) ∗
       ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV)))
 
 /-- What the end update gives (`Q2`): the client's result, and the handle's quarter of the handed bit at the open
@@ -218,7 +218,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
   · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
-  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hpin Hs with %he
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, hm, rfl⟩ := he
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
@@ -269,7 +269,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
       icases Hccl with ⟨Hab, -⟩
       imod Hab $$ Hα with Hc
       imod ghostVar_update_halves (GF := GF)
-          ((i, true, false, some (walMetaEnc id cid)) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _
+          ((i, true, false, some (walMetaEnc id cid)) : Nat × Bool × Bool × Option (List w8)) (auxUOf γw).1 _ _
           $$ Hpin Hs with ⟨Hpin, Hs⟩
       imod Hclose $$ [Hw Hd' Hct Hs Hhs Hl] with -
       · inext; ileft
@@ -346,7 +346,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
   iunfold createQ1 at HQ1
   icases HQ1 with ⟨Hc, Hpin, Hhd⟩
   · -- the fresh WAL: open it, commit the client's update
-    icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+    icases ghostVar_agree (auxUOf γw).1 _ _ _ _ $$ Hpin Hs with %he
     simp only [Prod.mk.injEq] at he
     obtain ⟨hi, hp, hm, hx⟩ := he
     subst hi hp hx
@@ -417,7 +417,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
       icases (ghostVar_split_half (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (some (j, γh, walMetaEnc id cid) : HandV)).1
         $$ Hhd with ⟨Hhd, Hhd2⟩
       imod ghostVar_update_halves (GF := GF)
-          ((j, true, true, some (walMetaEnc id cid)) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _
+          ((j, true, true, some (walMetaEnc id cid)) : Nat × Bool × Bool × Option (List w8)) (auxUOf γw).1 _ _
           $$ Hpin Hs with ⟨Hpin, Hs⟩
       icases Hccl with ⟨-, Hco⟩
       imod Hco $$ %() [Hα Hhd] with HQ

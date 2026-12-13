@@ -99,8 +99,11 @@ until 2026-11-20 and 2026-12-04, theorems since; through
 (`start` forks it with `wp_fork_tok_body`): its expiry arm starts goroutines whose reader slots are
 backed by it (`isServerRunC`'s `#Hrvk`). (G2 keep mode, 2026-12-02) At either stop mode `K`: in keep mode
 (`K = true`) the stop requests carry the WAL stop's claim `token γn.wal.stop` (`srvStopReqK`) and the loop's share
-lacks it (`rnWalTokLM`); at `K = false`, the spec before. -/
-abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone) : Prop :=
+lacks it (`rnWalTokLM`); at `K = false`, the spec before. (I-L) The caller selects the protocol link at the server's raft and late slot.
+The same link stays in the apply invariant through startup and the run loop. -/
+abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
+    (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (γg : GoNames)
     (γcx : context.ContextNames) (γd : ChanNames) (v : RunFields) (b : GoInterface)
@@ -108,7 +111,8 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
       isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK K s E ρ dd γn.wal.stop)
-        (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s)) ∗ threadTok }}
+        (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s))
+        (links γr k0 ρ.lw) ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"run")) (Val #()))
   {{ RET #(); threadTok }}
 

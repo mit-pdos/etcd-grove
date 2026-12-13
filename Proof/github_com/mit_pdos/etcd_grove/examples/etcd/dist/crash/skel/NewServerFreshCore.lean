@@ -134,6 +134,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHook
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterMirror
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublish
 import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
@@ -146,6 +149,9 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+open Perennial.EtcdGrove.etcd_dist.Skel (writerLink lkMoveK_writer lkStepR_writer_hook
+  consInv_writerLink_at writerLink_publish_at)
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -251,7 +257,15 @@ theorem NewServer.wp_proofFreshCore
     (h31 : v3compactor.New.spec (GF := GF) (hG := hG))
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
-    (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (h34 : ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+        (Lk : TLink GF) (γw : GName),
+      lkMoveK γ Lk iprop(True) →
+      (∀ (st : ApplyState) (i : w64), st.pending = false →
+        lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+          isServerCI s γ ci cl TRow.triv Lk }}
+        (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook")) (Val #()))
+      {{ (g : GoFunc), RET #g; ⌜g ≠ func.nil⌝ ∗ hookSpec γ ci cl TM γw #g }})
     (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
@@ -371,7 +385,12 @@ theorem NewServer.wp_proofFreshCore
       (γa : auth.AuthNames)
       -- (G2) the skeleton's names: the unborn stores, the member invariant's, the fresh cell's and the code's tokens,
       -- the vacancy's arm, the boot share's data state
-      (γw γds γc γmt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA),
+      (γw γds γc γmt γma γh γp γcl γst γil : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA)
+      -- (W02, ledger 2026-12-12 "the fresh keep's handover at NewServer's last step") what the handover gives
+      (Ko : IProp GF)
+      -- (I-S, I-W; W45 Addendum 7, P1.b′) the server's own-snapshot hook (`RNNames.sdo`, `newRaftNode`'s `sdO`), the
+      -- caller's: the seam's `K.Sd` at the floor the data store pinned
+      (Sd : w64 → IProp GF),
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ.rule = srvRule (W64 0) γ.boot →
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
@@ -415,6 +434,14 @@ theorem NewServer.wp_proofFreshCore
         "Hbpre" ∷ Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0 ∗
         "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
         "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
+        -- (W02, ledger 2026-12-12) the fresh keep's handover, run at the last step
+        "Hho" ∷ (token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
+          (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
+            (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg) -∗
+          (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
+            (.made (walMetaEnc id cid) [] 0)) -∗
+          (R.FD L).isDataStoreO γds -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+          notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko) ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -435,6 +462,8 @@ theorem NewServer.wp_proofFreshCore
         "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
         "Hlw" ∷ srvLateFresh ρ ∗
+        "HilFlag" ∷ dghostVar γil (DFrac.own 1) false ∗
+        "#HilOpen" ∷ (R.FD L).openLinkU (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
@@ -450,22 +479,15 @@ theorem NewServer.wp_proofFreshCore
             (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF),
             ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
               γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
-            -- (L8) the Start kit's code-side rows (the fresh keep's handover at `Start`, `fresh_handover`): the code's
-            -- handover token, the WAL handle's handover part and the backend's handle at the open's link and row, the
-            -- code's half of the WAL's abstract state at `Create`'s commit, the data store after the open
-            token (GF := GF) γh ∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 ∗
-            (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
-              (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True)) cfg) ∗
-            (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
-              (.made (walMetaEnc id cid) [] 0)) ∗
-            (R.FD L).isDataStoreO γds ∗
+            -- (W02, ledger 2026-12-12) what the fresh keep's handover `Hho` gave at the last step
+            Ko ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
-            (∃ γf : GName, (R.FD L).pinF γds γf ∗
+            (∃ γf : GName, (R.FD L).pinF γds γf ∗ dghostVar γil DFrac.discard true ∗
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N) ∗
+              (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -480,7 +502,7 @@ theorem NewServer.wp_proofFreshCore
             srvStop.keepL srv cfg E γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir')) }} := by
   haveI := Hp.1
   letI : GooseLocalGS GF := hG.goose_localGS
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst x dd0 HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Ko Sd HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -514,14 +536,16 @@ theorem NewServer.wp_proofFreshCore
   -- (G2) the server's late slot: half as the boot part of the server's link `srvLink γ ρ.lw`
   iunfold srvLateFresh at Hlw
   ihave ⟨HlwB, HlwK⟩ := dghostVar_halves ρ.lw (none : Option SrvLate) $$ Hlw
+  ihave ⟨HilB, HilK⟩ := dghostVar_halves γil false $$ HilFlag
   -- (keepfix (c)) the contract's `srvTermPos γ.cl`, from the server's raft names (`srvRaftLogInv`)
   ihave #Htp : srvTermPos (GF := GF) γ.cl $$ []
   · iapply (srvRaftLogInv_termPos hTermPos ⟨γ, [], W64 0⟩)
     rw [← HρRaft]; iexact Hsrl
   -- (G2) `bootstrap` by the seam law (the walk's contract with the stores' laws), at the server's link and trivial row
-  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γn.N.img γd γw γds γc γmt γma γp γst dd0 Hcfg0 Hdn0 HRcl HbFok Hid0 Hctx0 Hdir0 Hmem0)
-    $$ [Htok Hws Hds Hbpre Hrauth HlwB] as %b %err Hpost
-  · rw [srvLink_B]
+  wp_apply (hBoot cfg U γ id ctxs N dir (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) γn.N.img γd γw γds γc γmt γma γp γst dd0 Hcfg0 Hdn0 HRcl HbFok Hid0 Hctx0 Hdir0 Hmem0)
+    $$ [Htok Hws Hds Hbpre Hrauth HlwB HilB] as %b %err Hpost
+  · iframe HilOpen
+    simp only [writerLink, srvLink_B, ilTLink]
     iframe; iframe Hbnet Hcfgro Hzlg Hvoff Hmi
     isplitl []
     · ipureintro; exact ⟨Hbco, Hbcf, Hbwb, Hdisk.1⟩
@@ -670,7 +694,7 @@ theorem NewServer.wp_proofFreshCore
   · simp only [rnBootWal]; rw [Hrid]; iexact Hwrec
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
     bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv ps ctxs ρ.ids.issued
-    (fun _ => iprop(True)) (fun _ => iprop(True)) (some ⟨x, Qr, Qa⟩))
+    (fun _ => iprop(True)) Sd (some ⟨x, Qr, Qa⟩))
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, #Hbcw, Hwapp, Hown⟩
   · iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec
@@ -1433,11 +1457,14 @@ theorem NewServer.wp_proofFreshCore
   obtain rfl := Hfe false rfl
   (try wp_auto)
   -- the post-lock hook: `srv.be.SetTxPostLockInsideApplyHook(srv.getTxPostLockInsideApplyHook())`
-  ihave #HsCI : isServerCI s γA cil γ.cl TRow.triv (srvLink γ ρ.lw) $$ []
+  ihave #HsCI : isServerCI s γA cil γ.cl TRow.triv (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) $$ []
   · iunfold isServerCI
     rw [← Hci.1]
     iframe consistIndex Hcons HisCI HbtEnd
-  wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P) γ ρ.lw) as %hook ⟨%Hhknn, #Hhks⟩
+  wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P)
+      (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) ρ.lw
+      (lkMoveK_writer γA γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil)
+      (lkStepR_writer_hook γA γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil)) as %hook ⟨%Hhknn, #Hhks⟩
   · iframe HsCI
   (try wp_auto)
   wp_apply (h35 d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (fun _ => iprop(True)) d.be (srvOpenQ M) func.nil hook)
@@ -1499,7 +1526,7 @@ theorem NewServer.wp_proofFreshCore
   -- (2026-11-03, R2b-1 stages 5-6) the shares: the apply side's with its token and the
   -- durability invariant, the loop's with the stop's claim, the metadata and the purge's right
   -- (wal-link L3) with the storage's contract and a reader token each (`NewStorage`'s)
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half $$ [Hwth Hwapp Hrd2]
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half Sd $$ [Hwth Hwapp Hrd2]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
     iunfold rnWalTokA
@@ -1513,7 +1540,7 @@ theorem NewServer.wp_proofFreshCore
     rw [Hsteq']
     iframe Hrd2 Hsws
     iframe Hwapp Hdur Hbcw
-    -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
+    -- (d6 (3b) step 2; W45 Addendum 7) the own snapshot's evidence the caller's hook `Sd`, the WAL's hook trivial
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
     isplitr; · ipureintro; exact Hrnsdo
@@ -1873,18 +1900,12 @@ theorem NewServer.wp_proofFreshCore
       · iexact Hs1
       iexact Hc
     iexact Hs2
-  imod (srvLink_publish_at γA TRow.triv γ ρ.lw ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩
-      ⟨W64 0, W64 0, W64 0, false⟩ [] none (by simp)) $$ [HlwK Hthr Hst8] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, Hthr⟩
-  · iframe Hcons HbtEnd HlwK Hthr
-    isplitl [Hst8]
-    · rw [kvModel_nil, Hlog0]; iexact Hst8
-    isplitr
-    · rw [show lateRN γ ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩ = ρ.rd.raft by rw [HρRaft]]
-      iexact Hrlb
-    unfold idRows
-    imodintro
-    iintro %j %hj
-    exfalso; simp only at hj; word
+  imod (writerLink_publish_at γA TRow.triv γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil
+      ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩
+      ⟨W64 0, W64 0, W64 0, false⟩ [] none HρRaft (by rw [HρRaft]) rfl (by simp))
+      $$ [HlwK HilK Hthr Hst8] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, #HilInst, Hthr⟩
+  · iframe Hcons HbtEnd HlwK HilK Hthr Hrlb
+    rw [kvModel_nil, Hlog0]; iexact Hst8
   have h0T : (∅ : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) =
       srvApi.itemsOfLog ([[], []] : mvcc.Log) := GMap.ext fun _ => rfl
   ihave Hlown := (lease.leaseOwn_eq h0T) $$ Hlown
@@ -2537,6 +2558,14 @@ theorem NewServer.wp_proofFreshCore
   -- (auth-schema-fix S1 option A) `srv` read-only from here on (it holds `s`): the readiness's
   ipersist srv
   imodintro
+  -- (W02, ledger 2026-12-12) the fresh keep's handover at the `return`, the last non-value step
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod Hho $$ HkT H0 HkW [HkA] HkD Hnc with ⟨Hnc, HKo⟩
+  · iexists cid0; iexact HkA
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
   wp_auto
   iapply HΦ
   iright
@@ -2550,17 +2579,9 @@ theorem NewServer.wp_proofFreshCore
     (⟨t, c⟩ : SrvTr GF), i0, hw
   isplitr
   · ipureintro; exact ⟨hγs, HM0.2.1 trivial, Hγl, Hrnν, HwkX⟩
-  -- (L8) the Start kit's code-side rows
-  isplitl [HkT]
-  · iexact HkT
-  isplitr
-  · iexact H0
-  isplitl [HkW]
-  · iexact HkW
-  isplitl [HkA]
-  · iexists cid0; iexact HkA
-  isplitl [HkD]
-  · iexact HkD
+  -- (W02) the handover's outputs
+  isplitl [HKo]
+  · iexact HKo
   -- (G2) the snapshot directory's crash token (the lender's take-back is the keep's: dropped here)
   isplitl [HsvStk]
   · iexact HsvStk
@@ -2596,9 +2617,11 @@ theorem NewServer.wp_proofFreshCore
   iexists γt
   isplitl []
   · iexact Hpin
+  isplitl []
+  · iexact HilInst
   rw [hRmD]
   unfold Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF
-  ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
+  ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) $$ []
   · rw [HρRaft]; iexact HsCI
   iframe Htpp' HsCIρ Hloop Happly Hrdone Hcci Hwci Hai Hti Hcmi Hrn Hrvkb
   isplitr
@@ -3071,9 +3094,11 @@ theorem NewServer.wp_proofFreshCore
   ihave #Haus : apply.envAus ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) (srvApi.srvChan γA ρ.lw) $$ []
   · -- (auth-lease S4 item 7b F4) the builders with the lessor-window tie; (d6 round (B) B2, part 1) at the server's link
     -- (`envAus_tie_link`, at `stq = ⅛`, the late slot published above)
-    iapply (srvApi.envAus_tie_link Hp Hr _
+    iapply (srvApi.envAus_tie_link_at Hp Hr _
       (clusterNoSnap ρ.rd.raft.raft.cl → decide (ρ.rd.kv.lm ≠ lease.Mode.none) = false) rfl γA TRow.triv γ ρ.lw nmP
-      (HnmP.1.trans (by rfl)) rfl)
+      (HnmP.1.trans (by rfl)) rfl
+      (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil)
+      (consInv_writerLink_at γA TRow.triv γ ρ.lw nmP ρ.rd ρ.rd.raft.raft.boot.length γil))
     iframe Hcons HpubP
     isplitr
     · iexact HkvSG
@@ -3164,7 +3189,8 @@ theorem NewServer.wp_proofFreshCore
       · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
         iframe HΦ'
         icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-        iapply (wp_ci_get (Rw := TRow.triv) (Lk := srvLink γ ρ.lw) (hM := lkMoveK_srvLink γA γ ρ.lw) h83 _ γA cil cb crt cst hcp) $$ [Hcst Hcb Hcrt]
+        iapply (wp_ci_get (Rw := TRow.triv) (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
+          (hM := lkMoveK_writer γA γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil) h83 _ γA cil cb crt cst hcp) $$ [Hcst Hcb Hcrt]
         · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
           ileft; ipureintro; exact stLoaded_self_k0 γA cst (hLoaded cst)
         iintro ⟨Hcst, Hcb, Hcrt⟩

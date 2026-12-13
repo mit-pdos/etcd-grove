@@ -364,7 +364,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #HB0, #HpR, Hq⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -381,7 +381,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   isplitr; · ipureintro; exact hf
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs, hs)) none)
@@ -406,7 +406,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -420,7 +420,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2 Hrow
+  iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs0, h')) none)
@@ -431,22 +431,25 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
 
 /-- **T3 on the representation** (I-B, I-F): code's half back at a claim with no `db`, settled below the larger of the
 store's bound and code's `N`: the window closed (the view at `rest none`), and the abstract state handed to the client's
-update, the representation back at `d.removed` (the floor's authority alone: no `db`). -/
+update, the representation back at `d.removed` (the floor's authority alone: no `db`), and (decision (A')) code's
+half of the provenance's view `γpv` set with the representation's to `d.removed.prov = none`. -/
 theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
-    (γd γf : GName) (WLb : Nat → IProp GF) (js : Ino) (hs0 h : NamesH) (N : Nat)
+    (γd γf : GName) (WLb : Nat → IProp GF) (js : Ino) (hs0 h : NamesH) (N : Nat) (pv : Option Nat)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) ∗
-        osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ commitLbOr L N ⊢ |==>
-      (ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+        osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ commitLbOr L N ∗
+        ghostVar g.γpv (1 : Qp).half pv ⊢ |==>
+      (ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ ghostVar g.γpv (1 : Qp).half (none : Option Nat) ∗
         ∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ (dataAbsU γd (1 : Qp).half d.removed -∗ dataRepB c eqD L g γd γf WLb)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro ⟨Hrep, Hv, Hh, #HN⟩
+  iintro ⟨Hrep, Hv, Hh, #HN, Hpc⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, -, -, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
+  icases Hrep with ⟨%d, Hd, -, -, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   imod ghostVar_update_halves (BornPh.rest none none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (none : Option Nat) g.γpv _ _ $$ Hpc Hpv with ⟨Hpc, Hpv⟩
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hw⟩
   ihave Hc := restCB_close c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN]
@@ -462,7 +465,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
       icases Hf with ⟨%f, Hf, -⟩
       iexists f; iexact Hf
   imodintro
-  iframe Hv
+  iframe Hv Hpc
   iexists d
   iframe Hd
   iintro Hd
@@ -471,6 +474,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hd
   isplitr; · simp only [DA.removed, optLb]; ipureintro; trivial
   isplitr; · simp only [DA.removed, optLb]; ipureintro; trivial
+  isplitl [Hpv]; · simp only [DA.removed]; iexact Hpv
   isplitl [Hrow]; · iapply (recRowB_snaps g.γrc γf WLb (d := d) (d' := d.removed) rfl) $$ Hrow
   iexists n
   iframe Hn Hpf
@@ -540,27 +544,30 @@ theorem bornRmAU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
 (`bornRep_close`) and the client's update commits at `d.removed`, inside the born store's invariant. -/
 theorem bornFinal (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js : Ino) (hs0 h : NamesH) (N : Nat) (Q : DA → Unit → IProp GF)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js : Ino) (hs0 h : NamesH) (N : Nat) (pv : Option Nat)
+    (Q : DA → Unit → IProp GF)
     (M : CoPset) (hM : M ⊆ (⊤ : CoPset) \ ↑dataBN)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ notCrashed (GF := GF) -∗ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) -∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h -∗ commitLbOr L N -∗
+      ghostVar g.γpv (1 : Qp).half pv -∗
       osAUncX (L := Robust.atCtxD L) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q M -∗
-      |={⊤}=> notCrashed ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ ∃ d, Q d () := by
+      |={⊤}=> notCrashed ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+        ghostVar g.γpv (1 : Qp).half (none : Option Nat) ∗ ∃ d, Q d () := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro Hnc #Hs Hv Hh #HN Hau
+  iintro Hnc #Hs Hv Hh #HN Hpc Hau
   iunfold dataStoreB at Hs
   icases Hs with ⟨#Hinv, -, -⟩
   imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with (Hrep | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  imod bornRep_close c eqD L g γd γf WLb js hs0 h N hcur hset $$ [Hrep Hv Hh HN] with ⟨Hv, %d, Hd, Hback⟩
-  · iframe Hrep Hv Hh HN
+  imod bornRep_close c eqD L g γd γf WLb js hs0 h N pv hcur hset $$ [Hrep Hv Hh HN Hpc] with ⟨Hv, Hpc, %d, Hd, Hback⟩
+  · iframe Hrep Hv Hh HN Hpc
   ihave Hacc := osAUncX_unfold _ _ _ M $$ Hau
   unfold osAUncXPre
   imod (fupd_mask_subseteq hM) with Hmc
@@ -578,7 +585,7 @@ theorem bornFinal (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     iapply Hback
     iunfold dataAbsU; iexact Hd
   imodintro
-  iframe Hnc Hv
+  iframe Hnc Hv Hpc
   iexists x0; iexact HQ
 
 
@@ -610,17 +617,17 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         dataStoreB c img eqD L g γd γf WLb ∗ □ walBootPin γf w0 ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ (∃ pv : Option Nat, ghostVar g.γpv (1 : Qp).half pv) ∗
         (∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q) ∗
         osAUncX (L := Robust.atCtxD L) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
           (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q M }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
     {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-        (∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q) ∗
+        ghostVar g.γpv (1 : Qp).half (none : Option Nat) ∗ (∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q) ∗
         ∃ d, Q d () }} := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro %Φ ⟨#Hpkg, #Hz, #Hs, #HB0, Hv, ⟨%R, %q, #HpR, Hq⟩, Hau⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, #Hs, #HB0, Hv, ⟨%pv, Hpc⟩, ⟨%R, %q, #HpR, Hq⟩, Hau⟩ HΦ
   ihave #Hh := dataStoreB_hand c img eqD L g γd γf WLb $$ Hs
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
@@ -665,13 +672,13 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     ihave #H0 : commitLbOr L 0 $$ []
     · iunfold commitLbOr; ileft; ipureintro; rfl
     iintro Hnc
-    imod bornFinal c img eqD L g γd γf WLb js hs hs 0 Q M hM hdb
-      (fun nl h => settledLb_mono (Nat.le_max_left nl 0) h) $$ Hnc Hs Hv Hcl H0 Hau with ⟨Hnc, Hv, HQ⟩
+    imod bornFinal c img eqD L g γd γf WLb js hs hs 0 pv Q M hM hdb
+      (fun nl h => settledLb_mono (Nat.le_max_left nl 0) h) $$ Hnc Hs Hv Hcl H0 Hpc Hau with ⟨Hnc, Hv, Hpc, HQ⟩
     imodintro
     iframe Hnc
     iapply HΦ
     isplitr; · ipureintro; exact he
-    iframe Hv HQ
+    iframe Hv Hpc HQ
     iexists R', q
     iframe HpR
     iapply osCallPerm_congr q hck $$ Hq
@@ -700,13 +707,13 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     ihave #HN : commitLbOr L n $$ []
     · iunfold commitLbOr; iright; iexact Hn'
     iintro Hnc
-    imod bornFinal c img eqD L g γd γf WLb js hs (rmOutHoU js i hs (some (y, s))) n Q M hM hcur' hset'
-      $$ Hnc Hs Hv Hcl HN Hau with ⟨Hnc, Hv, HQ⟩
+    imod bornFinal c img eqD L g γd γf WLb js hs (rmOutHoU js i hs (some (y, s))) n pv Q M hM hcur' hset'
+      $$ Hnc Hs Hv Hcl HN Hpc Hau with ⟨Hnc, Hv, Hpc, HQ⟩
     imodintro
     iframe Hnc
     iapply HΦ
     isplitr; · ipureintro; exact he
-    iframe Hv HQ
+    iframe Hv Hpc HQ
     iexists R', q
     iframe HpR
     iapply osCallPerm_congr q hck $$ Hq

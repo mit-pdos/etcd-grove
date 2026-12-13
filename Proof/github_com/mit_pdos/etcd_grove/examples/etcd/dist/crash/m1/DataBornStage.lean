@@ -327,13 +327,13 @@ theorem dsKBP_of_dsKB (γ : SrvRaft) {o : Prop} (ho : o) (r : Option Nat) (Dl Dn
   ihave #Hx := Hnn $$ %hne
   iapply (dbCertP_true γ ho none Dn).2 $$ Hx
 
-/-- **(1) The fresh boot open** (0 → 1, rest → ropen): the store's whole stage authority at 0 and the open's weak
-payload at `(D, D)`, a pre-`Create` datum (`bootstrapBackend.spec`'s first-start arm's `bkPreImage`), give the store's
-share at 1, the commit owner's payload `kbStageB` at 1, and `bootOpened`. -/
-theorem kbStageB_open (c : DataNU) (γf γb : GName) (r : Option Nat) (D : backend.Data) (hD : preCreateB D) :
-    monoNatAuthOwn (GF := GF) γb 1 0 ∗ dsKBF c γf r D D ==∗ ∃ γc : GName,
+/-- **(1) The fresh boot open at a named cap** (0 → 1, rest → ropen; I-F, I-B; lead 36's plan, step 2): as
+`kbStageB_open`, with the cap `γc` named by the caller before the open (its whole authority at the datum's index), so that
+a crash mode fixed before the call (`openSeedMd c γc …`) can name it. -/
+theorem kbStageB_open_at (c : DataNU) (γf γb γc : GName) (r : Option Nat) (D : backend.Data) (hD : preCreateB D) :
+    monoNatAuthOwn (GF := GF) γb 1 0 ∗ dsKBF c γf r D D ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ==∗
       monoNatAuthOwn γb (1 : Qp).half 1 ∗ kbStageB c γc γb r D D ∗ floorRowB γf γc ∗ bootOpened γb := by
-  iintro ⟨Ha, HK⟩
+  iintro ⟨Ha, HK, Hc⟩
   imod (mono_nat_own_update (GF := GF) (γ := γb) 1 (by omega)) $$ Ha with ⟨Ha, #Hl⟩
   have hsp := ((monoNatAuthOwn_fractional (GF := GF) γb 1).fractional (1 : Qp).half (1 : Qp).half)
   rw [Qp.half_add_half] at hsp
@@ -342,12 +342,10 @@ theorem kbStageB_open (c : DataNU) (γf γb : GName) (r : Option Nat) (D : backe
   icases HK with ⟨HK, Hf⟩
   iunfold bornFloor at Hf
   icases Hf with ⟨%f, Hf, %hf⟩
-  imod (mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D))) with ⟨%γc, Hc, -⟩
   ihave #Hcl := monoNatLbOwn_get γc 1 (uint.nat (metaIdx D)) $$ Hc
   ihave #Hcf := monoNatLbOwn_le f hf.1 $$ Hcl
   ihave HK := dsKBP_of_dsKB c.γ (o := 1 < 3) (by omega) r D D $$ HK
   imodintro
-  iexists γc
   iframe H1
   isplitl [H2 HK Hc]
   · iunfold kbStageB
@@ -357,6 +355,20 @@ theorem kbStageB_open (c : DataNU) (γf γb : GName) (r : Option Nat) (D : backe
   isplitl [Hf]
   · iunfold floorRowB; iexists f; iframe Hf Hcf
   · iunfold bootOpened; iexact Hl
+
+/-- **(1) The fresh boot open** (0 → 1, rest → ropen): the store's whole stage authority at 0 and the open's weak
+payload at `(D, D)`, a pre-`Create` datum (`bootstrapBackend.spec`'s first-start arm's `bkPreImage`), give the store's
+share at 1, the commit owner's payload `kbStageB` at 1, and `bootOpened` (the cap allocated here: `kbStageB_open_at`). -/
+theorem kbStageB_open (c : DataNU) (γf γb : GName) (r : Option Nat) (D : backend.Data) (hD : preCreateB D) :
+    monoNatAuthOwn (GF := GF) γb 1 0 ∗ dsKBF c γf r D D ==∗ ∃ γc : GName,
+      monoNatAuthOwn γb (1 : Qp).half 1 ∗ kbStageB c γc γb r D D ∗ floorRowB γf γc ∗ bootOpened γb := by
+  iintro ⟨Ha, HK⟩
+  imod (mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D))) with ⟨%γc, Hc, -⟩
+  imod kbStageB_open_at c γf γb γc r D hD $$ [Ha HK Hc] with ⟨H1, HK, Hf, Hb⟩
+  · iframe Ha HK Hc
+  imodintro
+  iexists γc
+  iframe H1 HK Hf Hb
 
 /-- I-L, I-B, I-F. At the stage held by the payload, move the pair using the new image
 certified at this same stage. Both the access law and a direct observation can supply this row. -/

@@ -158,7 +158,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   icases Hb with (⟨-, Hn2⟩ | ⟨Hl, -⟩)
   · iexfalso; iunfold lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
   iunfold storeLent at Hl
-  icases Hl with ⟨%i, %x, %h0, -, #Hcl, Hct, -, Hhs, %hl⟩
+  icases Hl with ⟨%i, %x, %h0, -, #Hcl, ⟨Hct, -⟩, -, Hhs, %hl⟩
   iunfold handQ at Hq
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhs Hq with %he
   simp only [Option.some.injEq, Prod.mk.injEq] at he
