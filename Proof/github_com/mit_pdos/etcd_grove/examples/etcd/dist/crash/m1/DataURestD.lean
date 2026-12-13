@@ -69,7 +69,6 @@ def RestDBR (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPr
         d.db = some D ∧ hs.cur !! go!"db" = some (.file i) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
-      □ (∀ k : w64, ⌜E !! k ≠ none ∧ M !! k ≠ none⌝ -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ Rm k) ∗
       osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
       osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
@@ -93,7 +92,6 @@ def RestDBRP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
         d.db = some D ∧ hs.cur !! go!"db" = some (.file i) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
-      □ (∀ k : w64, ⌜E !! k ≠ none ∧ M !! k ≠ none⌝ -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ Rm k) ∗
       osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
       osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
@@ -110,13 +108,13 @@ theorem restDBR_RP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
   iunfold RestDBR at H
-  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, #Hconv, H1, H2, H3, Hcd, Htd, Hcm, Htm,
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, H1, H2, H3, Hcd, Htd, Hcm, Htm,
     Hsc, Hdbn, Hf, #Hdc, Hraw, Hroot⟩, Hid⟩
   iunfold RestDBRP
   iframe Hid
   isplitr; · ipureintro; exact hpr
   iexists R, jd, jm, js, i, hd, hm, hs, D, M, E
-  iframe Hconv H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hf Hraw Hroot
+  iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hf Hraw Hroot
   isplitr; · ipureintro; exact hf
   iapply dbCertP_mono c.γ (o := False) (fun h => h.elim) r D
   iapply (dbCertP_false c.γ (o := False) id r D).2

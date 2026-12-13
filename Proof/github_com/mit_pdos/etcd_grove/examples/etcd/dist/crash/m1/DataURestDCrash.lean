@@ -63,7 +63,7 @@ theorem restDBR_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iintro #Himg #HRm HR Hin Hic
   iunfold RestDBR at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E,
-    ⟨%hrd, %ssd, %ssm, %sss, %hln, %hdb, %hi, %hsn⟩, #Hconv, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hf, #Hdc, Hraw,
+    ⟨%hrd, %ssd, %ssm, %sss, %hln, %hdb, %hi, %hsn⟩, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hf, #Hdc, Hraw,
     Hroot⟩, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
@@ -180,12 +180,6 @@ theorem restDBR_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
       intro hj
       obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn j D' hj
       exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
-  isplitr
-  · iintro !> %k %hEM
-    have hEM0 : E !! k ≠ none ∧ M !! k ≠ none := ⟨hEM.1, by have := hEM.2; rw [hM' k, keepM_of_E hEM.1] at this; exact this⟩
-    icases Hconv $$ %k %hEM0 with (%hs | Hrm)
-    · ileft; ipureintro; exact hs
-    · iright; iapply HRm $$ %k Hrm
   iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hdc' Hraw' Hroot
 
 /-- **A born member's data directory at rest beside the WAL crosses a crash with the WAL** (`restDBR_crash` at the

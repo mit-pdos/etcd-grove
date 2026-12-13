@@ -224,36 +224,6 @@ theorem rmLiveB_floor (γf : GName) (WLb : Nat → IProp GF) (f : Nat) (k : w64)
   ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Hauth Hlb
   ipureintro; exact hv.2
 
-/-- (I-S, D64) **Extract the monotone floor bound `uint.nat k ≤ f` into a converse snaps row** without consuming
-`monoNatAuthOwn γf 1 f`. -/
-theorem converse_rm_monoNat {γf : GName} {f : Nat} {Rm : w64 → IProp GF}
-    {E : GMap w64 Unit} {M : GMap w64 backend.Data} {P : w64 → Prop} :
-    ⊢ □ (∀ k, Rm k -∗ monoNatLbOwn (GF := GF) γf (uint.nat k)) -∗
-      monoNatAuthOwn (GF := GF) γf 1 f -∗
-      □ (∀ k : w64, ⌜E !! k ≠ none ∧ M !! k ≠ none⌝ -∗ ⌜P k⌝ ∨ Rm k) -∗
-      monoNatAuthOwn (GF := GF) γf 1 f ∗
-      □ (∀ k : w64, ⌜E !! k ≠ none ∧ M !! k ≠ none⌝ -∗ ⌜P k⌝ ∨ (Rm k ∗ ⌜uint.nat k ≤ f⌝)) := by
-  iintro #HrmF Hauth #Hconv
-  by_cases hbad : ∃ k : w64, E !! k ≠ none ∧ M !! k ≠ none ∧ ¬ P k ∧ ¬ (uint.nat k ≤ f)
-  · obtain ⟨k, hEk, hMk, hnP, hgt⟩ := hbad
-    iexfalso
-    have hEM : E !! k ≠ none ∧ M !! k ≠ none := ⟨hEk, hMk⟩
-    icases Hconv $$ %k %hEM with (%hP | Hrm)
-    · exact absurd hP hnP
-    · ihave #Hlb := HrmF $$ %k Hrm
-      ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Hauth Hlb
-      ipureintro; omega
-  · iframe Hauth
-    iintro !> %k %hEM
-    icases Hconv $$ %k %hEM with (%hP | #Hrm)
-    · ileft; ipureintro; exact hP
-    · by_cases hP : P k
-      · ileft; ipureintro; exact hP
-      · iright
-        iframe Hrm
-        ipureintro
-        exact Classical.byContradiction fun hgt => hbad ⟨k, hEM.1, hEM.2, hP, hgt⟩
-
 end rmlaw
 
 section restB
@@ -431,7 +401,6 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       ⌜(c.dd, jd) ∈ R ∧ (om = none → os = none) ∧ ((d.db ≠ none ∨ d.snaps ≠ ∅) → os ≠ none) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
-      □ (∀ k : w64, ⌜E !! k ≠ none ∧ M !! k ≠ none⌝ -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ Rm k) ∗
       lvlRow L jd hd go!"member" om ∗
       orow om (fun m => lvlRow L m.1 m.2 go!"snap" os) iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗

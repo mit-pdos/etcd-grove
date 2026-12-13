@@ -188,7 +188,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨H, #HpR', Hq⟩
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   ihave %eR := dataPin_agreeB γR R R' $$ HpR HpR'
   subst eR
   rcases os with _ | s
@@ -216,7 +216,7 @@ theorem restCB_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop) 
   iunfold restCB
   isplitr; · ipureintro; exact hpr
   iexists R, jd, hd, om, some s, M, E
-  iframe Hconv HpR HpM Hl0 Hl1 Hroot
+  iframe HpR HpM Hl0 Hl1 Hroot
   isplitr; · ipureintro; exact hf
   isimp only [orow_some]
   iexists some s.2, nl
@@ -243,7 +243,7 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   rcases os with _ | s
   · isimp only [orow_none] at Hos
     icases Hos with ⟨%hME, -⟩
@@ -259,7 +259,7 @@ theorem restCB_winFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pr
   iunfold restCB
   isplitr; · ipureintro; exact hpr
   iexists R, jd, hd, om, some (js, hs0), M, E
-  iframe Hconv HpR HpM Hl0 Hl1 Hroot
+  iframe HpR HpM Hl0 Hl1 Hroot
   isplitr; · ipureintro; exact hf
   isimp only [orow_some]
   iexists some h', nl
@@ -282,7 +282,7 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨H, Hh, #HN⟩
   iunfold restCB at H
-  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #Hconv, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
+  icases H with ⟨%hpr, %R, %jd, %hd, %om, %os, %M, %E, %hf, #HpR, #HpM, Hl0, Hl1, Hos, Hroot⟩
   rcases os with _ | s
   · isimp only [orow_none] at Hos
     icases Hos with ⟨%hME, -⟩
@@ -313,11 +313,6 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   · ipureintro
     refine ⟨hf.1, fun hom => absurd (hf.2.1 hom) (by simp), fun _ => by simp, fun j D' hj => ?_⟩
     exact hf.2.2.2 j D' (by simpa [DA.removed] using hj)
-  isplitr
-  · iintro !> %k %hEM
-    icases Hconv $$ %k %hEM with (%hs | Hrm)
-    · ileft; ipureintro; simpa [DA.removed] using hs
-    · iright; iexact Hrm
   iframe HpR HpM Hl0 Hl1 Hroot
   isimp only [orow_some]
   iexists none, max nl N
@@ -366,7 +361,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #HB0, #HpR, Hq⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -383,7 +378,7 @@ theorem bornRep_lend (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   isplitr; · ipureintro; exact hf
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs, hs)))
@@ -407,7 +402,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, Hl1, Hl2, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, %n, Hn, Hpf, %ph, Hv', Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   isimp only [dataBodyB] at Hb
@@ -421,7 +416,7 @@ theorem bornRep_focus (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hv
   iunfold dataRepB
   iexists d
-  iframe Hd Hl1 Hl2
+  iframe Hd Hl1 Hl2 Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest (some (js, hs0, h')))
@@ -443,7 +438,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, Hh, #HN⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hd, -, -, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases Hrep with ⟨%d, Hd, -, -, Hrow, %n, Hn, Hpf, %ph, Hv', Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   imod ghostVar_update_halves (BornPh.rest none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
@@ -471,6 +466,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iframe Hd
   isplitr; · simp only [DA.removed, optLb]; ipureintro; trivial
   isplitr; · simp only [DA.removed, optLb]; ipureintro; trivial
+  isplitl [Hrow]; · iapply (recRowB_snaps g.γrc γf WLb (d := d) (d' := d.removed) rfl) $$ Hrow
   iexists n
   iframe Hn Hpf
   iexists (BornPh.rest none)
@@ -710,6 +706,91 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     iapply osCallPerm_congr q hck $$ Hq
 
 end wp
+
+/-! ### D77/P01: reset after apply, against the surviving WAL (v6.1 item 2; Data/K1 lead 16)
+
+The probe of v6.1's "reset-after-apply" row: the fresh boot's stages (open 0 → 1, `Finalize` 1 → 2, the narrowing
+2 → 3 at `Start`), the first apply's commit at stage 3 (etcd's raft loop sends a Ready's committed entries to the apply
+thread before it saves the Ready's entries, `raft.go`'s `applyc <- ap` before `storage.Save`; raft hands out unstable
+committed entries when storage writes are synchronous, so the first apply may commit to the backend before the first
+`Save` is durable), and a crash beside **any** surviving WAL `w'` (the empty cut and the retained record of the first,
+unsynced `Save`; the WAL's guard holds at both, W81, since the first record write took `bootClosed`). Outcomes:
+* the applied data's row is `dbCertAt` at `w'`: strict at the retained record (`dbCertAt_saved`), at the open guard at
+  the empty cut;
+* `removeBackendDurably`'s window (the only reset) needs stage 0: at a WAL with a record the next generation's stage is
+  3 (`dataOpenB`), and any stage beside the WAL's guard at such a WAL refutes the window (`bornWin_closed`); at the
+  empty cut the reset may run, and nothing the WAL promised is lost (no record);
+* a crash before the narrowing (stages 1, 2, after commits of the boot batch) leaves no record (`bootBit_noRecord`). -/
+
+section resetProbe
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (I-B, I-F, I-W; D77) **No reset beside a WAL with a record**: the data's stage authority (any share) beside the
+WAL's guard at a WAL `w` with a record admits no open removal window (`bornWin`'s value is `none`): the guard gives
+`bootClosed`, so the stage is at least 3, and the window is open only at stage 0. -/
+theorem bornWin_closed (γb : GName) (q : Qp) (n : Nat) (w : Perennial.EtcdGrove.Robust.WalAbs) (hw : ¬ noRecord w) :
+    monoNatAuthOwn (GF := GF) γb q n ∗ □ (⌜¬ noRecord w⌝ → bootClosed γb) ⊢
+      ⌜∀ v s u, bornWin v n s u → v = none⌝ := by
+  iintro H
+  ihave %h := bootBit_noRecord γb q n w $$ H
+  ipureintro
+  intro v s u hb
+  have h3 : ¬ n < 3 := fun hn => hw (h hn)
+  rcases Classical.em (v = none) with hv | hv
+  · exact hv
+  · exact absurd (hb.2 hv) (by omega)
+
+/-- **P01 (a): crash after the first apply, either cut** (see the section header): from the fresh boot rest, the
+three bumps, the first apply's commit at the stage it reads (`kbStageIC`), then beside any surviving WAL `w'` whose
+guard the first record write's `bootClosed` gives: the applied pair's rows at `w'`, and at a retained record the
+strict row and no reset window at the next generation's stage. -/
+example (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (D S : backend.Data) (hD : preCreateB D)
+    (w' : Perennial.EtcdGrove.Robust.WalAbs) :
+    monoNatAuthOwn (GF := GF) γb 1 0 -∗ dsKBF c γf r D D -∗ token γpf -∗
+      srvImageOn c.γ (metaIdx D) D -∗ kbStageIC c γb D S ==∗
+      dbCertAt c.γ w' r D ∗ dbCertAt c.γ w' r S ∗
+      (⌜¬ noRecord w'⌝ -∗ dbCertS c.γ r S ∗
+        ∀ (γb' : GName) (q : Qp) (n' : Nat), monoNatAuthOwn γb' q n' -∗
+          □ (⌜¬ noRecord w'⌝ → bootClosed γb') -∗ ⌜∀ v s u, bornWin v n' s u → v = none⌝) := by
+  iintro Ha HK Ht #Hi HP
+  imod kbStageB_open c γf γb r D hD $$ [Ha HK] with ⟨Hs, HK, -⟩
+  · iframe Ha HK
+  imod kbStageB_finalize c γf γb γpf r D D $$ Hs HK Ht with ⟨Hs, HK, -⟩
+  imod kbStageB_narrow c γf γb r D D $$ Hs HK Hi Hi with ⟨Hs, HK, #Hc⟩
+  -- the first apply's commit, at stage 3 (strict)
+  imod kbStageB_step c γf γb r D D S $$ HK HP with HK
+  -- the first record write took `bootClosed`: the WAL's guard at every surviving cut
+  ihave #Hw : □ (⌜¬ noRecord w'⌝ → bootClosed γb) $$ []
+  · iintro !> -; iexact Hc
+  ihave #Hlaw := kbStageB_atLaw c γf γb r w' $$ Hw
+  icases Hlaw $$ %D %S HK with ⟨-, #HD, #HS, -⟩
+  imodintro
+  iframe HD HS
+  iintro %hw
+  isplitr
+  · iapply (dbCertAt_saved c.γ hw r S).1 $$ HS
+  iintro %γb' %q %n' Ha' #Hw'
+  iapply bornWin_closed γb' q n' w' hw $$ [Ha']
+  iframe Ha' Hw'
+
+/-- **P01 (b): crash before the narrowing** (stage 1 or 2, any commits of the boot batch): the WAL's guard leaves no
+record at any surviving cut, so the next generation starts at the boot rest (stage 0) and the reset may run, and the
+payload's rows are at the open guard there. -/
+example (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : backend.Data) (n : Nat) (hn : n < 3)
+    (w' : Perennial.EtcdGrove.Robust.WalAbs) :
+    monoNatAuthOwn (GF := GF) γb (1 : Qp).half n -∗ kbStageB c γf γb r Dl Dn -∗
+      □ (⌜¬ noRecord w'⌝ → bootClosed γb) -∗ ⌜noRecord w'⌝ ∗ dsKBP c.γ (noRecord w') r Dl Dn := by
+  iintro Ha HK #Hw
+  ihave %h := bootBit_noRecord γb _ n w' $$ [Ha]
+  · iframe Ha Hw
+  icases kbStageB_crash c γf γb r Dl Dn w' $$ HK Hw with ⟨HK, -⟩
+  iframe HK
+  ipureintro; exact h hn
+
+end resetProbe
 
 end Skel
 end etcd_dist

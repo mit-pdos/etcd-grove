@@ -45073,6 +45073,136 @@ Supersedes b44b542477's "αd forgets prov" and its "what raftcrash supplies" bul
   (default `fun _ => True`), lent to the hook and returned at the same view (`hookStep` keeps `rbData`). Polarity as
   above: the trivial `Pr` gives the old statements.
 
+## 2026-12-12 — `srvLentIC.law` over the born store, at the hook certificate (Data/K1 lead 12, branch `kveq-data/2026-12-11`) — before the edit
+
+- **Spec.** `srvLentIC.law S cl` (member-start's `ApplyAllSnapCrashDefs.lean`; merged into robust-int `e8dee99bdec`, where it
+  brought 152 constants of the `robust/` overlay, `SrvData`/`DataCl`/`DataG`/`DataPh`/`DbFresh`, into theorem A's
+  closure, integrator's report).
+- **Defects.** (1) Stated at `SrvData`'s `DataCl.KBc`/`IC` (the overlay), not the v6 born store. (2) No hook
+  certificate (backend-il lead 9's `kbIcLaw … Hk`). (3) The order half (`metaIdx Dn ≤ metaIdx S`, in `dsICP`) needs
+  the lock generation's floor `γq` (`kbIcLaw_floor`: the payload keeps `monoNatLbOwn γq (idx Dn)`); the floor is per
+  lock generation (backend-il ledger f5c2ad7d540, finding 3) but the store's payload `kbStageB` is generation-free, so
+  no law at a fixed payload gets the order from the floor.
+- **New** (`m1/SrvLentICB.lean`, defs): `kbFloorB KB γq Dl Dn := KB Dl Dn ∗ lb γq (idx Dn)`, `icFloorB IC γq Dn S :=
+  IC Dn S ∗ lb γq (idx S)` (the opener of each backend instantiates the commit invariant at its own `γq`; step/sync
+  laws carry over, `kbFloorB_stepI`/`kbFloorB_syncI`);
+  `srvLentICB.law c γf γb r γr k0 := ∀ γ π γB gx γq P, ciKeys P → ⊢ kbIcLaw γB P (mvccW gx) (batchLockInv (γ.withPh π)
+  (metaTMR c.cl π γB P True (srvLockQ γq))) (kbFloorB (kbStageB c γf γb r) γq) (icFloorB (kbStageIC c γb) γq)
+  (srvHk γr k0 (uint.nat π.m0.1) P)` (γq quantified with π: `γq := π.q` once `ApplyPhys.q` lands, covered);
+  `srvLentICB.stage` (the law with the order given as a premise, `kbStageIC` the only output), and
+  `srvLentICB_of_stage : stage → law` (proved, the floor half by `kbIcLaw_floor`).
+- **Open (owed to the backend/I-L side, not provable from `srvHk` today).** `srvHk` = `ilCert` certifies the rest
+  buckets only (`restImg`). `kbStageIC`'s `dsICP` needs `srvImageOn γ (metaIdx S) S` (the key bucket's mvcc image,
+  `claimNum`, `srvCIPair`) at stage ≥ 3, `confRowW` and `dsRt` at every stage, and B-pre (`preCreateB S` below stage 2;
+  `restImg`'s boot disjunct does not say `S` is `∅`/meta-only). The hook's certificate must grow to these, or the
+  stage part takes them from mvcc's `mvccImage_commit.law` (2026-12-05 item 1) and I-L's conf/term rows.
+- **Polarity.** New definitions only; nothing reached by theorem A changes on this branch. On robust-int, replacing
+  `srvLentIC.law` by `srvLentICB.law` in `SrvLentAt`'s consumers removes the overlay's constants it brought (to measure
+  there); the consumer `applySnapshot.specSnapM` row (a) gets a law at the born store's payload, floored per open.
+- **Decision.** Data/K1 lead 12 (untrusted; LEAD-RULES 2026-12-12).
+
+## 2026-12-12 — D75, the removal gates; a defect of the `run` arm's converse row (Data/K1 lead 13, branch `kveq-data/2026-12-11`) — before the edit
+
+- **D75 (a), `Rm = False` on the resettable arms.** No per-arm removal row: every arm keeps the one live law `rmLiveB γf
+  WLb` (option (A), 5218e4e583a), and below the closed stage it is refutable. New (`m1/DataBornStage.lean`, defs):
+  `rmLiveB_bootClosed` (a removal fact, the `WLb` wand at a well-formed WAL `w` and the WAL's guard `□ (⌜¬ noRecord w⌝ →
+  bootClosed γb)` give `bootClosed γb`: `WLb k` at `k > 0` needs a synced record) and `rmLiveB_false_open` (with any
+  share of `γb`'s authority at `n < 3`: `False`). The pre-create crash (`DataBornCrashU`) and the reset cut
+  (`DataBornRemove`) already refute it beside the crashed WAL (`rmLawW_of_live_noRecord`, `rmLawW_noRecord`); no change
+  there.
+- **D75 (b), the review note on 5218e4e583a.** "Use the removal bound for MOk": already so on this branch; every consumer
+  of the relaxed converse takes the `Rm k` branch through the floor (`restDB_saved`/`restDBwP_saved`/`restDBX_saved`'s
+  `hRm`, `bornRen_h2`, `bornRun_crash`'s `rmLiveB_floor`), so a removed saved index is below the surviving `db`'s stored
+  index (`dbOK`'s first disjunct). "Keep released keys disjoint from `d.snaps` during run": the `run` arm holds `relSet`
+  disjoint from `d.snaps`; the release step that grows it is the snapshot track's (`agy1-snap`'s
+  `ghostMapAuth_insert_below`, keys `< j0` inserted after `daRelease j0` drops them).
+- **Defect found (the `run` arm's converse row; not yet edited).** `dataBodyB … .run` and `dataRunB` hold
+  `□ (∀ k, snapSaved c.γsd k -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ rmRunB γf γrm WLb k)`. `SaveDBFrom.spec` mints
+  `snapSaved γd id` (inside the snapshot directory's invariant, at its `fsyncDir`) with no step of the data store, and
+  `snapshotHandler.ServeHTTP` (`rafthttp/http.go:279-307`) calls it for any incoming `MsgSnap` index before
+  `Process`: a snapshot raft then drops (stale term, or an index at or below the commit, or a delayed POST from an old
+  leader after `Release` removed that index) leaves `snapSaved k` with `k ∉ d.snaps` and no removal fact, forever. So
+  the row is false in reachable runs, no producer of the `run` arm can prove it (none exists yet: `ropen → run` is
+  unproved), and `relSet`'s disjointness cannot survive a stale receive at a released key if the store records it.
+  Its one consumer is `bornRun_crash`'s new records (`A2`, through `srvSnapSd`'s `snapSaved` disjunct): a WAL snapshot
+  record above the floor must be in `d.snaps`. The rest arm's converse (`E ∩ M`) has the same shape at a crash after
+  such a save (an orphan `<k>.snap.db`).
+- **Proposed change (to agree with the WAL and snapshot leads; untrusted).** Key the converse to the data store's own
+  receipt, not to the snapshot directory's: a store-owned map `γrc` of recorded indices (its authority in the body, like
+  `relSet`), a recorded index in `d.snaps` or removed (`rmRunB`), minted by the store's receive step when it records
+  `k` (`daRecv`), and the WAL's snapshot hook receipt `srvSnapSd` becoming `snapRec γrc j ∨ monoNatLbOwn γf j` (a WAL
+  record is written only for a snapshot the store recorded, or one below the floor). A receive at a released key
+  (`k ∈ relSet`, so `k` below the floor) records nothing and its receipt is the floor's. At rest the converse becomes
+  `snapRec`-keyed too (orphan files allowed). Polarity: weakens the `run`/rest rows (orphans allowed), strengthens the
+  WAL hook's receipt (burden on the snapshot-record producers: `SaveSnap` after the store's record step).
+- **Decision.** (a) and (b): Data/K1 lead 13 (untrusted; LEAD-RULES 2026-12-12). The defect: reported to the coordinator
+  with this proposal; the edit spans the WAL hook (`srvSnapSd`, `BackendKeep.lean`), the snapshot track's receive and the
+  born store's `run`/rest arms, so it waits for the WAL and snapshot leads' agreement on the receipt's owner.
+
+## 2026-12-12 — the store's recorded-receipt map (coordinator's decision on ledger 47573c823ab's defect; Data/K1 lead 14, branch `kveq-data/2026-12-11`) — before the edit
+
+- **Decision (coordinator, 12-12, adopting lead 13's proposal).** One invariant with fixed owners. The born data store
+  owns a map of the indices it has recorded, `g.γrc` (I-S; a new name of `DataGB`, a `ghostMapAuth γrc 1 rc` of
+  `GMap w64 Unit`, persistent fragments `ghostMapElem γrc k DFrac.discard ()` the receipts). Its one row lives in
+  `dataRepB` beside the body, at every sub-state: `recRowB g.γrc γf WLb d := ∃ rc, ghostMapAuth g.γrc 1 rc ∗
+  □ (∀ k, ⌜rc !! k ≠ none⌝ -∗ ⌜d.snaps !! uint.nat k ≠ none⌝ ∨ rmLiveB γf WLb k)`: a recorded index is held or
+  removed. An orphan saved file (saved by `SaveDBFrom`, e.g. in `ServeHTTP` before `Process`, never recorded) carries
+  no claim.
+- **The WAL's snapshot hook** (`BackendKeep.srvSnapSd`, the receipt of every WAL snapshot record): `srvSnapSd γd γf j
+  := (snapRecF γf j ∗ snapSaved γd j) ∨ monoNatLbOwn γf (uint.nat j)`, "recorded by the store (and saved), or below
+  the floor", with `snapRecF γf j := ∃ γrc, ⌜rcAtF γf γrc⌝ ∗ ghostMapElem γrc j DFrac.discard ()` and `rcAtF γf γrc :=
+  ∃ b c k, γf = gnEnc (gnPair b (gnPair γrc c)) k` (`skel/WalBootPin.lean`: the map's name is the second slot of the
+  code `γf` carries; `DataGB.code := gnPair γB (gnPair γrc ⟨the rest⟩)`, so `gnAtB g γf → rcAtF γf g.γrc` and two
+  `rcAtF` at one `γf` agree). The signature is unchanged (`ImgR.SD` passes `γf` only). `snapSaved` stays in the
+  first disjunct: `memberBackend_phase2`'s `snapRowB2`, `ImageOk`, `DataRestart`, `CrashImageKRF` read it.
+- **The rows keyed to the saved set go.** The `run` arm's (and `dataRunB`'s) `□ ∀ k, snapSaved c.γsd k -∗ ⌜d.snaps
+  ≠ none⌝ ∨ rmRunB …` and the rest representation's `E ∩ M` converse (`restCB`, `RestDBR`/`RestDBwP`/`RestDBX`,
+  the `ropen` and `ren` arms) are deleted: each is false after an orphan save (in `run`) or the crash that keeps one
+  (at rest). Their consumers, the new records at a crash (`bornRun_crash`'s `A2`, `bornRest_crash`, `bornROpen_crash`,
+  `bornRen_h2`), read the record's receipt through `recRowB` instead (`snapRecF` at `γf`, `rcAtF_agree` with
+  `gnAtB g γf`).
+- **Producers.** `dataOpenB` allocates `γrc` with `rc := E.filter (d.snaps has the index)`, so its row holds and each
+  held image's record gets its receipt (`dataOpenB`'s `SDK` of `A`). A receive at an already-released index records
+  nothing; its receipt is the floor's (`rmRunB`'s `monoNatLbOwn γf k`). The receive step (the snapshot track's, after
+  `SaveDBFrom`) records `k` and puts it in `d.snaps`; a rename's completion (`OpenSnapshotBackend`, `ren j` → done)
+  owes `rmLiveB γf WLb j` for the recorded `j` (`optLb WLb d.ren`, the floor at the renamed db): named obligations,
+  no producer yet.
+- **Owners.** The receipt and the map: the data store (`dataRepB`). The snapshot directory (`SnapDirKeepEL`, agy1-snap
+  79e8c901583): saved/linked files only. The WAL hook (`BackendKeep.lean`): WAL lead 20's file; changed here
+  (raftcrash-s2 had not touched it).
+- **Polarity.** Untrusted throughout. Weakens the rest/`run` rows (orphans allowed); strengthens the WAL hook's
+  receipt (the snapshot-record producers owe the store's record before `SaveSnap`). Nothing in a `tcb --check` row
+  is expected to move (`srvSnapSd` and the rows are premise-side of theorem A).
+- **Decision.** Coordinator (12-12); shape: Data/K1 lead 14 (untrusted; LEAD-RULES 2026-12-12).
+## 2026-12-12 — Data/K1, stage evidence at commit (branch `data-hook-codex1/2026-12-12`, #92) — before the edit
+
+- **Spec and defect.** `srvLentICB.stage` in `m1/SrvLentICB.lean` returns `□ kbStageIC c γb Dn S`.
+  When the boot window closes, `kbStageB_narrow` upgrades only the two images still in the payload.
+  A saved `□ kbStageIC` remains applicable to the same counter after narrowing, even if the pair
+  no longer contains `S`. A hook that provides a similarly boxed stage accessor has the same issue.
+- **Evidence.** `kbStageIC_replay` derives `srvImageOn c.γ (metaIdx S) S` from the saved accessor and a
+  stage share at any `n ≥ 3`, returning the share. A producer for a weak boot image that can never have this
+  strict row would therefore have to exclude reaching stage 3 with that share. This is a restriction on
+  the open producer obligation. The implication from a stronger hook is valid and independently checked.
+- **Proposed change and decision.** Preserve the existing interface. Extract the shared part of
+  `kbStageB_step` as `kbStageB_step_at` and add standalone lemmas in `m1/DataHookStage.lean` (I-L, I-B,
+  I-F). `dbCertP_commitStep` obtains the committed log and skeleton image from the configuration witness
+  and the index order. `savedStage_to_kbStageIC` gives the old projection. `kbStageB_step_obs` consumes
+  the observation and current share together and directly steps the payload at this stage, returning
+  the observation. No saved capability for another stage escapes this update. Hook production,
+  generation checks and the backend's immediate consumption remain separate work.
+- **Scope.** Untrusted theorem additions and a proof refactor only. No change to existing statements,
+  definitions, trusted code or the final theorem's closure.
+
+## 2026-12-12 — Data/K1, a saved pre-Finalize certificate rules out closing the stage (#92) — before the edit
+
+- **Defect and evidence.** The replay restriction in `eece3ca33ca` applies to every `S` certified by the
+  boxed `kbStageIC` before Finalize. At `n < 2` it supplies `preCreateB S`. At `m ≥ 3` the same saved law
+  gives `srvImageOn` by `kbStageIC_replay`. The latter requires an auth revision, excluded by
+  `bkPreImageU S` (`srvImageM_meta_not_pre`). This argument does not require the pair to retain `S`.
+- **Decision.** Include the checked implication `kbStageIC_before_finalize` (I-B, I-F) in
+  `m1/DataHookStage.lean` as evidence for using the current observation within the commit update.
+  The original proof obligations and definitions stay unchanged. No caller port or trusted change.
 ## 2026-12-12 — I-L, the boot disjunct at the stored index: `consLk`'s boot part pins `s.p` to the opened index; `ilCert`'s boot disjunct gains `uint.nat m = n0` (branch `backend-il/2026-12-12`, lead 10) — RECORD
 
 - **Spec.** `consLk` (`InvApply.lean`, I-L): the boot part `Lk.B ∗ lsOwn γ.ph` gains `⌜s.p = γ.ph.m0.1⌝`;
@@ -45547,6 +45677,88 @@ not taken. No client spec moves; if one has to, the lead stops and reports it wi
   - the rest buckets: `srvHk`/`ilCert`;
   - the meta rows (CIPair, term, dsRt, conf): the save's own certificate plus `hkSaved_last`;
   - below stage 2: the pre-Create evidence.
+## 2026-12-12 — `srvLentICB.stage` from the hook's saved rows (Data/K1 lead 15) — before the edit
+
+- **Spec.** `srvLentICB.stage c γr k0 γb` (m1/SrvLentICB.lean, backend-il lead 12's restatement over
+  `kbStageB_step_obs`): the live observation at the commit (the stage share `n`, `obsInX … S X`, `□ srvHk … S` give
+  `dbCertP c.γ (n < 3) none S ∗ ⌜n < 2 → preCreateB S⌝`, the share and the inputs back). Unproved, with no named
+  producer: what the backend owes and what the data side composes were not separated.
+- **Change (decided, untrusted).** New `srvLentICB.saved c γr k0 γb` (the producer's statement, open; backend-il's item
+  2): the same observation returning the hook's rows at the stage, `hkSaved γr k0 (uint.nat π.m0.1) n P S`
+  (hook-cert-codex1's `SrvHkSaved`), with `□ srvRaftLogInv γr.raft` and the rest buckets of `P`
+  (`∀ b ∈ mvcc.restBuckets, P.RB b = true`), what `hkSaved_project` takes. New `srvLentICB_stage_of_saved`
+  (proved): at `γr.raft = ⟨c.γ, [], 0⟩` and `kvPin c.γ γr.kv`, `saved → stage` (codex-1's `HookJoin.kbStageB_hook`
+  at the observation). So `saved → stage → law` (`srvLentICB_of_stage`). No reusable `□ IC`: the rows are used
+  inside the commit's update.
+- **Why the rest buckets and the log invariant are in the producer's output.** `srvLentICB.stage` is closed (`⊢`) and
+  quantifies over every `ciKeys P`, which does not give `P.RB` on the rest buckets; the producer, at the server's
+  actual backend, has both.
+- **Scope.** Two new declarations in a defs module; nothing A's type reaches; no axiom, trusted model or final
+  statement.
+
+## 2026-12-12 — `RestartDM` at the born store; the restart seam's mode per generation (Data/K1 lead 15) — before the edit
+
+- **Spec and defect.** `RestartDM` (restart/Ops.lean) is the data store's restart mode (families `Qd`, `RD`, `Tk`,
+  `Mem`, `Rm` at the store's names `γd γf`), with no producer at the born store (codex-1's W06 request, #92: D61 and
+  `imgRestart.law` need it, with the ticket and the live SD evidence). `KSwalk` (restart/KSwalk.lean) took ONE `DM :
+  RestartDM GF` for every generation `L`, but the born store's rows are at its generation's context (`dataStoreB …
+  L`, `Robust.atCtxD L`) and the WAL's lower bounds `WLb` are per generation (`MemberExtra.WLb L`): no single `DM` is
+  the born store's at every `L`.
+- **Change (decided, untrusted).** `KSwalk` takes `DM : GooseLocalGS GF → RestartDM GF` and uses `DM L` (no user of
+  `KSwalk` yet, here or on restart-w06-codex1; `bootstrap.wp_restartWalk` and `dataR.bootstrapBackend.spec` stay generic
+  in one `DM`, instantiated at `DM L`). New `m1/RestartDMB.lean`: `bornRunCode` (code's side of the store running a
+  backend at an inode: names carried by `γf`, `dataStoreB`, code's half of the view at `run`, the running backend's
+  pin `g.γK`), `restartDMB c img eqD WLb L` (`Qd` = `bornRunCode` at `i` with the floor's lower bound at `metaIdx Dn`;
+  `Tk` = `bornRunCode` at `i`, `J`/`ai` unread; `RD` = True; `Mem` = the member's snapshot location is `c.γsd`; `Rm` =
+  `rmLiveB γf (WLb L γf)`), `restartDMB_sd` (the live SD evidence: `Qd ⊢ SDK (srvSnapSd γsd γf) (metaIdx Dn)` by the
+  floor), `restartDMB_tkMono`/`KSwalk_restartDMB_tkMono` (`imgRestart.law`'s `SrvLent.TkMono`).
+- **Open (named).** D61 at `CodeD = CodeDB`, `SD = realSD`: `dataR.bootstrapBackend.spec R W (restartDMB … L)`; the
+  `run` arm's producer (the crash-mode open's rest → ropen → run); what the server's live install needs of `Tk`
+  (today's consumer, the overlay's `srvLiveTkS`/`SrvLentAt`, is written over `SrvData`; nothing reads `SrvLent.Mem` yet).
+- **Scope.** Defs; nothing A's type reaches (KSwalk is not in A's closure); no axiom, trusted model or final statement.
+
+## 2026-12-12 — the receipt row keeps its receipts; the receive and release producers (Data/K1 lead 15) — before the edit
+
+- **Spec and defect.** `recRowB γrc γf WLb d` (m1/DataBorn.lean, lead 14) holds the receipt map's authority and the
+  row (recorded ⇒ held or `rmLiveB`), but not the receipts themselves: a receive at an index already recorded (held,
+  or recorded then released) cannot give the receipt `snapRecF γf j` the WAL's `SaveSnap` needs
+  (`srvSnapSd`'s left disjunct), since the authority alone yields no fragment and re-insertion is impossible.
+- **Change (decided, untrusted; I-S).** `recRowB` gains `□ ∀ k, ⌜rc !! k ≠ none⌝ -∗ ghostMapElem γrc k □ ()` (every
+  recorded index's receipt, persistent; `dataOpenB` has them, `rcOfSnaps`' fragments). New lemmas: `recRowB_record` (the receive step: `d'` holding `j` and every index `d` holds gives
+  `recRowB … d'` and the receipt `snapRecF γf j`, inserting `j` when unrecorded), `recRowB_release` (a step that drops
+  held indices, each with `rmLiveB γf WLb k`: the rename's completion and `ReleaseSnapDBs`). The producers' callers
+  (the snapshot track's receive after `SaveDBFrom`, the rename's completion; the WAL's `SaveSnap` takes the receipt)
+  use these.
+- **Scope.** A defs-module row and lemmas; `recRowB` is inside `dataRepB` (A's closure does not reach it: ClosureChk);
+  no axiom, trusted model or final statement.
+
+## 2026-12-12 — `srvLentICB.saved` as stated has no producer: its premises, and its rows by owner (backend-il lead 14, #92) — before the edit
+
+- **Spec and defect.** `srvLentICB.saved c γr k0 γb` (Data/K1 lead 15, aeb9f987e12; restated at lead 13's `metaTMR`,
+  no `γq`, in 525849df5bf) is closed (`⊢`) at every apply names `γ`, phys names `π`, backend `γB` and `ciKeys P`, and
+  its output carries `□ srvRaftLogInv γr.raft` and `∀ b ∈ mvcc.restBuckets, P.RB b = true`. (F1) Neither can be
+  produced: the first is an invariant (nothing in the inputs holds it), the second is a fact about `P` that `ciKeys P`
+  does not give. (F2) Its stage rows are refutable as stated: `γb` is quantified independently of the backend, so a
+  backend whose commit stores a nonzero index, beside a fresh `γb` at stage 0, contradicts `n < 2 → metaIdx S = 0`;
+  likewise `hkSavedRows ∨ (n < 3 ∧ bootWin S)` at a stage below 3 is fine but at stage ≥ 3 needs the strict key row,
+  which nothing links to `γb` either. Neither is assumed anywhere (no consumer), so this is a target fix, not a trust
+  change.
+- **Change (decided, untrusted).** (F1) The chain `saved → stage → law` takes the two as premises: `∀ b ∈
+  mvcc.restBuckets, P.RB b = true` beside `ciKeys P`, and `srvRaftLogInv γr.raft ⊢` in place of `⊢`; `saved`'s output
+  drops them. The law's consumer (the backend's opener, at the real `KBReal` parameters) has both. (One owner per
+  row, coordinator #92 7662682475.) The stored pair's row of `hkSavedRows` (`metaIdx S = 0 ∨ srvCIPair …`) is
+  `metaTMR`'s, proved (`obsInX_ciPair`: `obsInX`'s half of the hook keys agrees with `metaTMR`'s, whose `metaIs` and
+  `metaRkOk` row give it at `S`).
+- **Not decided here (F2; reported to the coordinator).** The stage rows need a link between the data owner's stage
+  `γb` and the backend generation whose commit runs: below stage 2 only `bootstrapBackend`'s meta-bucket commits
+  happen (pre-`Create`), below 3 the key bucket may still be absent (`bootWin`). Options: (a) a fixed row of the
+  batch lock (`metaTMR`'s `Ir`, today `True` in `srvLentICB`) holding the stage's lower bound needed to write a
+  non-meta bucket, so a commit below stage 2 finds only meta writes; (b) the payload `kbStageB`'s own
+  `n < 2 → preCreateB` rows, kept by every writer through the lock. Until then `saved` keeps its stage rows and
+  stays unproved (its consumer `srvLentICB_stage_of_saved` is proved).
+- **Scope.** Statements in a defs module (`m1/SrvLentICB.lean`) that A's type does not reach; no axiom, trusted model
+  or final statement.
+## 2026-12-12 — D67 step 1c: option (A) decided (branch `z4-t3-d67/2026-12-12`; T3, fifth lead; RECORD, decides 27ad823f60a's options)
 
 ## 2026-12-12 — D67 step 2 (the protocol half) as designed: a stage-free fact, the half lent by `bootView`, futures refuted at the commit (branch `z4-t3-d67/2026-12-12`; T3, sixth lead; RECORD, refines 2e9bc49fa34's step (2) and f03f6432e96's server half)
 
