@@ -1281,29 +1281,26 @@ It gives back the client's half of `w`, the crash token `(auxOf γw).1` (the kee
 and per-call rows, the pin's other half at the WAL's incarnation, closed (the code's; `openWALFromSnapshot`'s step
 sets its tie), the record, and the code's half of the pending one-shot (its one-use right to hand raft's state off at
 `newRaftNode`). -/
-theorem storeR_allocW33 (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) (γd γf : GName) (w : WalAbs)
+theorem storeR_allocW33At (ℓ : WalU.WalLoc) (a : WalA GF) (i : Nat) (Hs0 : WalHist) (cl : Cluster) (id : w64)
+    (sd : w64 → IProp GF) (γd γf : GName) (w : WalAbs)
     (S : RaftState) (σ : StorContents) (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
     (hσ : w.contents? = some σ) (hb : savedBootR cl id w)
     (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) :
-    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walRestW (GF := GF) ℓ w -∗ skelClb (GF := GF) cl C -∗
+    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walAreaRest (GF := GF) a ℓ -∗ walRestRepAt a i Hs0 w -∗
+      skelClb (GF := GF) cl C -∗
       (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
       □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
-      ∃ (γw : GName) (a : WalA GF), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
+      ∃ (γw : GName), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
         token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd ∗ WalU.walAreaKeepU ℓ a ∗
-        walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗ ∃ (i : Nat) (Hs : WalHist),
-          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hs S ∗ tornAtR γw a i ∗
-          ⌜∃ md, w = walAbsOfHist md Hs Hs.length⌝ := by
+        walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗
+          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hs0 S ∗ tornAtR γw a i ∗
+          ⌜∃ md, w = walAbsOfHist md Hs0 Hs0.length⌝ := by
   letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
-  iintro Hb Hr #HC #HA HS #Hci
-  iunfold WalU.walRestW at Hr
-  icases Hr with ⟨%a, Har, Hrep⟩
+  iintro Hb Har Hrep #HC #HA HS #Hci
   iunfold WalU.walAreaRest at Har
   icases Har with ⟨%hp, #Hai, Hak, Hct⟩
   icases WalU.walAreaFreshAK_facts a ℓ.dir $$ Hak with ⟨%hfa, Hak⟩
   icases WalU.walAreaFreshAK_rb a ℓ.dir $$ Hak with ⟨%hrb, Hak⟩
-  ihave Hrep : ∃ i Hs, walRestRepAt a i Hs w $$ [Hrep]
-  · iapply (walRestRep_at (GF := GF) a w hs).1; iexact Hrep
-  icases Hrep with ⟨%i, %Hs0, Hrep⟩
   icases walRestRepAt_abs a i Hs0 w $$ Hrep with ⟨%hwa, Hrep⟩
   icases walRestRepAt_read a i Hs0 w $$ Hrep with ⟨%hrd, Hrep⟩
   have hr0 : walRead Hs0 = some σ := by
@@ -1392,7 +1389,7 @@ theorem storeR_allocW33 (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (sd : w64 
     ipureintro; exact hW
   imod Hinvu with #Hinv
   imodintro
-  iexists γw, a
+  iexists γw
   iframe Hbind
   isplitl [Hw2]
   · iunfold walAbsU; iexact Hw2
@@ -1415,11 +1412,40 @@ theorem storeR_allocW33 (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (sd : w64 
   · iexact Hak
   isplitl [Hp2]
   · iexact Hp2
-  · iexists i, Hs0
-    iframe HnR HtR
+  · iframe HnR HtR
     isplitl [Hs2]
     · rw [hx]; iexact Hs2
     · ipureintro; exact hwa
+
+include sem wal_sem in
+/-- **The restart store's allocation from the WAL at rest** (`storeR_allocW33At` at the area, incarnation and history
+the at-rest WAL `walRestW ℓ w` holds). -/
+theorem storeR_allocW33 (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) (γd γf : GName) (w : WalAbs)
+    (S : RaftState) (σ : StorContents) (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
+    (hσ : w.contents? = some σ) (hb : savedBootR cl id w)
+    (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) :
+    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walRestW (GF := GF) ℓ w -∗ skelClb (GF := GF) cl C -∗
+      (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
+      □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
+      ∃ (γw : GName) (a : WalA GF), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
+        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd ∗ WalU.walAreaKeepU ℓ a ∗
+        walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗ ∃ (i : Nat) (Hs : WalHist),
+          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hs S ∗ tornAtR γw a i ∗
+          ⌜∃ md, w = walAbsOfHist md Hs Hs.length⌝ := by
+  iintro Hb Hr #HC #HA HS #Hci
+  iunfold WalU.walRestW at Hr
+  icases Hr with ⟨%a, Har, Hrep⟩
+  ihave Hrep : ∃ i Hs, walRestRepAt a i Hs w $$ [Hrep]
+  · iapply (walRestRep_at (GF := GF) a w hs).1; iexact Hrep
+  icases Hrep with ⟨%i, %Hs0, Hrep⟩
+  imod storeR_allocW33At ℓ a i Hs0 cl id sd γd γf w S σ C A E hs hσ hb hW γb x $$ Hb Har Hrep HC HA HS Hci with
+    ⟨%γw, Hbind, Hw, Hh, Htk, Hsd, Hinv, Hkeep, Hfr, Hpend, Hpin, Hhist, Htorn, %hwa⟩
+  imodintro
+  iexists γw, a
+  iframe Hbind Hw Hh Htk Hsd Hinv Hkeep Hfr Hpend
+  iexists i, Hs0
+  iframe Hpin Hhist Htorn
+  ipureintro; exact hwa
 
 end alloc
 

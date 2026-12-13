@@ -188,6 +188,89 @@ theorem walRestRepH_rep (a : WalA GF) (Hc : WalHist) (w : WalAbs) :
     iframe Hf
     ipureintro; exact hp
 
+/-- A saved at-rest WAL with its history named is at some incarnation, at that history. -/
+theorem walRestRepH_at (a : WalA GF) (Hc : WalHist) (w : WalAbs) (hs : walSavedAbs w) :
+    walRestRepH a Hc w ⊢ ∃ i, walRestRepAt a i Hc w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · cases hs
+  · cases hs
+  simp only [walRestRepH, walRestRepAt]
+  iintro ⟨%i, %σ, %id, %cid, Hf, %hp⟩
+  iexists i, σ, id, cid
+  iframe Hf
+  ipureintro; exact hp
+
+/-- (I-W) **The restart store's cross-generation record** (ruling 3 of #92 7673712634; WAL lead 10): the record of the
+store's area `a` at the store's history at rest (`histAtR γw Hs0`, `histRecR`'s), fixed at the store's allocation
+(`storeR_allocW33R`). A persistent conjunct beside `storeInvR`: it records no state that changes. -/
+def storeRecR (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName → w64 → IProp GF) : IProp GF :=
+  iprop(∃ Hs0 : WalHist, histAtR γw Hs0 ∗ walPreRecR a cl QF Hs0)
+
+instance storeRecR_persistent (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName → w64 → IProp GF) :
+    Persistent (storeRecR a γw cl QF) := by
+  unfold storeRecR; infer_instance
+
+include sem wal_sem in
+/-- (I-W) **`storeR_allocW33` from the at-rest WAL with its record** (`walRestWR`'s parts at the ambient generation):
+`storeR_allocW33At` at the record's area and history, and the store's record `storeRecR` (ruling 3). -/
+theorem storeR_allocW33R (ℓ : WalU.WalLoc) (a : WalA GF) (Hc : WalHist) (cl : Cluster) (id : w64)
+    (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF) (γd γf : GName) (w : WalAbs)
+    (S : RaftState) (σ : StorContents) (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
+    (hσ : w.contents? = some σ) (hb : savedBootR cl id w)
+    (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) :
+    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walAreaRest (GF := GF) a ℓ -∗ walRestRepH a Hc w -∗
+      walPreRecR a cl QF Hc -∗ skelClb (GF := GF) cl C -∗
+      (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
+      □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
+      ∃ (γw : GName), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
+        token (GF := GF) (WalU.auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd ∗ WalU.walAreaKeepU ℓ a ∗
+        walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗ storeRecR a γw cl QF ∗ ∃ i : Nat,
+          ghostVar (GF := GF) (WalU.auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hc S ∗
+          tornAtR γw a i ∗ ⌜∃ md, w = walAbsOfHist md Hc Hc.length⌝ := by
+  iintro Hb Har Hrep #Hrec #HC #HA HS #Hci
+  icases walRestRepH_at a Hc w hs $$ Hrep with ⟨%i, Hrep⟩
+  imod storeR_allocW33At ℓ a i Hc cl id sd γd γf w S σ C A E hs hσ hb hW γb x $$ Hb Har Hrep HC HA HS Hci with
+    ⟨%γw, Hbind, Hw, Hh, Htk, Hsd, Hinv, Hkeep, Hfr, Hpend, Hpin, #Hhist, Htorn, %hwa⟩
+  imodintro
+  iexists γw
+  iframe Hbind Hw Hh Htk Hsd Hinv Hkeep Hfr Hpend
+  isplitr [Hpin Htorn]
+  · iunfold storeRecR
+    iexists Hc
+    iframe Hrec
+    iapply histSR_histAtR γw Hc S $$ Hhist
+  iexists i
+  iframe Hpin Hhist Htorn
+  ipureintro; exact hwa
+
+/-- (I-W) **`walPreKeepR`'s record half at the handoff** (WAL lead 10): the store's record (`storeRecR`, at its history
+at rest `Hs0`) holds at the lent handle `h` of the store's area, at `Hs0` itself, a synced prefix of `h`'s history by the
+store's anchor (`storeAnchorR`'s `Hs0 <+: Hp.take n`, with `storeDurR`'s `walHistLb h Hp` and synced mark `n`). -/
+theorem storeRecR_keep (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName → w64 → IProp GF) (h : WalH GF)
+    (ha : h.toWalA = a) (Hs0 Hp : WalHist) (n : Nat) (hanc : Hs0 <+: Hp.take n) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    storeRecR a γw cl QF ∗ histAtR γw Hs0 ∗ walHistLb h Hp ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ⊢
+      ∃ Hc : WalHist, walPreRecR h.toWalA cl QF Hc ∗ walHistLb h Hc ∗
+        WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc Hc.length := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  subst ha
+  iintro ⟨#Hr, #Hat, #Hlb, #Hsy⟩
+  iunfold storeRecR at Hr
+  icases Hr with ⟨%Hs1, #Hat1, #Hrec⟩
+  ihave %he := histAtR_agree γw Hs1 Hs0 $$ Hat1 Hat
+  subst he
+  have hp : Hs1 <+: Hp := hanc.trans (List.take_prefix _ _)
+  have hl : Hs1.length ≤ n := Nat.le_trans hanc.length_le (List.length_take_le _ _)
+  iexists Hs1
+  iframe Hrec
+  isplitl
+  · iunfold walHistLb at Hlb
+    iunfold walHistLb
+    icases Hlb with (%h0 | ⟨%H0, #Hm, %hp0⟩)
+    · ileft; ipureintro; subst h0; exact List.prefix_nil.mp hp
+    · iright; iexists H0; iframe Hm; ipureintro; exact hp.trans hp0
+  · iapply WalFs.walSyncedLb_mono (W := h.W) h.dir h.γ.inc n Hs1.length hl $$ Hsy
+
 end defs
 
 section img
