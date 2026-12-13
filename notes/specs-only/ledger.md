@@ -52989,3 +52989,15 @@ Decision: as above (WAL lead 24).)
 - **Why.** Lead 48's decision on `γr` (above; codex-1 #92 7678499324): a per-member name, fixed before the first rest, whose empty authority stays in the member's share until the first registration. This follows the `ls` pattern; `memberSlice` and `clusterAllocNC` are unchanged, so the non-crash starts are not touched. The non-dist starts pass `ClusterNames.frNone`.
 - **Polarity.** The record field and the share's conjunct are on the premise side. Proved code allocates them, and no axiom mentions them. The tcb check and the closures are reported in the #92 post.
 - **Decision.** Taken (untrusted; no approval needed).
+
+## I-S. The retired floor's positive-WAL evidence: `floorRet γf d pw`, `openOkW` (WAL lead 55, 2026-12-13)
+
+- **Spec.** `floorRet γf d` (`m1/DataFloorDefs.lean`) gains `pw : Prop`, instantiated at `walSyncedIn (walOf w)` of the WAL beside `d`. Every certified index is `openOkW d pw j := openOk d j ∧ (¬ pw → j = 0 ∨ d.snaps !! j ≠ none)`.
+  - The crash cores freeze it with the premise `0 < f → pw`.
+  - The ordinary running crash's filter (`dataStoreB_crashCore`'s `running` arm) becomes `S Dl j := ¬ pw ∨ ci(Dl) < j`. A dropped index is at most `ci(Dl)` as before, and is dropped only beside `pw`.
+  - A removal's receipt gives `pw` by `rmLiveB_pw` (`WLb (rmAt k)` through the keep's crash wand).
+  - The evidence crosses a later crash by `walSyncedIn_crash`.
+- **Why.** Lead 50's gap (#92 7678711803): beside `noRecord w`, the open's new floor is 0, so a retired certificate in the backend arm does not convert. Codex-1's rulings 7678766229 and 7679200531: a positive retired floor needs only that the WAL cannot crash to an empty history, stored per index. `dataOpenB_pin`'s `hA0` and `rcOfSnaps` are unchanged, and `openOkW_hA0` reads `hA0` off it. At rest, or after a crash, a WAL with a record is synced (`walSyncedIn_of_rest`: `|walReadsOf Hs| = |walNz Hs| = m`).
+- **Prerequisite.** `0 < f → pw` comes from lead 53's floor-row conjunct `0 < f → □ HN` and the keep's `HN` wand. Until that is in, it is a hypothesis of the crash arms.
+- **Polarity.** Untrusted (I-S definitions in theorem A's closure, not in `etcd_robust.spec`'s). No axiom mentions them.
+- **Decision.** Taken (untrusted; codex-1's ruling).
