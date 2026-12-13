@@ -51308,3 +51308,59 @@ the trivial ones take `openPreR_of_openPre`.
     over `isDataStoreOB` (`bornPinD_agree`, `snapDirInvH_bare`), given `(a.seams L γw γd γf).Sd = srvSnapSd γsd γf`
     (`rfl` at `X04.seams`, a new hypothesis `hsd` of `fresh_of_bootstrap`, `fresh_linked`, `fresh_linked_fdb`).
 - **Status:** done, `9665a63ac7a` (full build green; A's and `etcd_robust.spec`'s closures and the tcb rows unmoved by it).
+## I-W, I-S. `X04.restartTornScan.law`: its `SDK` disjunct is at an untied floor name, and no fact ties a torn scan's pair to a certificate (T1 lead 23, 2026-12-13)
+- **Spec:** `X04.restartTornScan.law` (`m1/BornRestartWalFwLinked.lean`, T3-open lead 6), the premise of `restart_wal_vse`
+  (`walR.ValidSnapshotEntries.spec` at `seamWI`). Untrusted; nothing outside that module uses it.
+- **Defect 1 (the statement):** the law is `∀ γf`, with no premise naming the store's floor (`sdAtR γw _ γf`, or the
+  store's invariant at `srvSnapSd γsd γf`). Its `SDK (srvSnapSd γsd γf) s.1` disjunct needs, for `s.1 ≠ 0`, `snapRecF γf
+  s.1` or `monoNatLbOwn γf s.1` (`BackendKeep.lean:93`), which no resource gives at a name nobody allocated. So the law
+  says no more than its bound form: every positive pair a torn scan selects is at most the opened backend's stored index
+  (`⌜s.1 ≤ γA.m0.1⌝`). That form is far stronger than the server's `wal.ValidSnapshotEntries.tornLaw`
+  (`snapSaved γd s.1 ∨ s.1 ≤ γA.m0.1`): it excludes a received snapshot record the torn tail exposes above the backend.
+  It may still hold of Go (raft's `restore` refuses a snapshot at or below the commit, `raft.go:1877`; `SaveSnapshot`
+  syncs; the raft loop's `Save` after `SaveSnap` is followed by `Sync` before `notifyc`, `etcdserver/raft.go:257-284`),
+  but only by a write-order argument over several generations (the retracted W-SYNC family, ledger "Retraction (the
+  general write-order form)"), not by certificates.
+- **Defect 2 (no producer):** `tornScanR` (`real/WalKeepRVse.lean:145`) gives `s` as a snapshot record of the pre-crash
+  history `H0` (`walPreH a.dir H0`), with the durable history `d.H` and the torn suffix `os`, and nothing else about
+  `H0`: no certificate of its records, no commit monotonicity. The restart store (`storeInvR`, `storeR_allocW33`) holds
+  certificates only of `WOk`'s `A` (the reads' bases), and `walRestW` (`m1/WalU.lean:288`) carries nothing of `H0`.
+  The running owner has what is needed for the last generation's records (`walHistCertsK`: every snapshot record past
+  the base `k` has `□ sd j`, `sd = srvSnapSd γsd γf_old`; the dangling ones of the base have `snapSaved`), but
+  `rnDurK_crash.law`'s callback passes only `walHistH h Hs true`, so the crash forgets it.
+- **Proposed change (not made; needs the owners' agreement, and E's for the fingerprints):**
+  - (a) Restate the law at the member's snapshot directory, as the server's `tornLaw`: `tornScanR γw l s ∗ bootMetaAt γA γB P
+    blk be ⊢ snapSaved γsd s.1 ∨ ⌜uint.nat s.1 ≤ uint.nat γA.m0.1⌝` (`γsd := (memberDataNU c d bl i).γsd`, no `γf`). Its
+    consumer turns `snapSaved` into `R.SD` at the walk's `γf` by the data store's receipt rule (`seamRecv`'s form, `£ 1`
+    and an `NC` update), or Ops' `walR.ValidSnapshotEntries.spec` torn arm takes `snapSaved γd s.1 ∨ ⌜s.1 ≤ m⌝`, as
+    `tornLaw`'s does (ledger V1 put `R.SD` there).
+  - (b) Producer, three parts. (P-W, the WAL/raft owner) `rnDurK_crash.law`'s callback also receives the pre-crash
+    history's certificates (`walHistCertsK`'s `walHistCerts (Hs.drop k)` and `walDanglingValid`), and the m1 crash path
+    records them, keyed by `γw`, at the restart store (beside `tornAtR`), where `tornScanR` exposes them; this changes
+    `InvWalCrash`'s laws, so the five fingerprints over `walAreaOk`'s invariant may move (to list with `etc/tcb-report.py
+    --check` first). (P-V, pure) a torn scan's newest pair that is not the durable newest is a record past the durable
+    history or a live dangling record of it; this needs commit monotonicity of `H0`'s later records, which `tornScanR`
+    does not carry, and the VSE torn post's `∃ p` (a later `Save`'s state as `normOp p`, `p` free) is too weak for it.
+    (P-B, the backend owner, agy-1) a lower bound of the crashed generation's floor `γf_old` is at most the restart's
+    opened backend's stored index (`srvKB`'s `f ≤ metaIdxOf Dl` at the crash, `bootMetaAt`'s `γA.m0` the same data).
+- **Polarity:** the law is a premise (negative position) of `restart_wal_vse` only; nothing reaches theorem A's closure yet.
+- **Status:** recorded only; no Lean changed. Decision pending (#92, via zeldovich-4).
+
+## 2026-12-13 — `rnDurK_crashW.law`'s and `walKeep_crashK`'s crash callbacks carry raft's owner's history facts (WI-2 (c), WAL lead 1)
+
+- **Spec:** `rnDurK_crashW.law` (`InvWalCrash.lean`), `walKeep_crashK`'s `hRest` (`robust/WalKeepK.lean`), and its producers
+  `walU_lentImg_rest` (`real/WalKeepImg.lean`) and `walKeep_crashK_born` (`robust/WalKeepBorn.lean`).
+- **Defect:** the callback raft's crash law hands the WAL's crash drops the certificates the body holds (`walHistCertsK …
+  Hs n`, `#Hhc` in `rnDurK_crashW_law_holds`), and `walKeep_crashK`'s `hRest` also drops the frozen commit bound with its
+  facts (`#Hfz`). The next generation's record of its pre-crash history (`walPreH`, which a torn scan names) needs both
+  (T1 lead 23's items 1-2, #92 7673026474), and so does the fresh WAL gate's first-write floor (T1 lead 22, 7673041254).
+- **Change (ruling 1 of #92 7673056834, one carry for both):** `rnDurK_crashW.law`'s callback takes `walHistCertsK γn.cl
+  (γn.snapLoc id) νk.sd Hs n` after `walSlotFacts`; `walKeep_crashK`'s `hRest` callback takes the same, then `∃ c,
+  rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧ ∀ k, …⌝` (the bundle `rnDurK_crashW.law`
+  passes), before `walHistH`. Producers ignore them until the record lands. `walBootFirst` joins the bundle once it is in
+  `rnDurInvK`.
+- **Polarity:** both are premises a law's prover supplies (the callback's inputs grow: a weaker obligation on the callback,
+  a stronger one on the law's proof, which already holds both). Untrusted: laws and a theorem's hypothesis, no axiom, no
+  invariant definition.
+- **Evidence:** the scratch module (rule 1) compiling (i) this carry, (ii) the post-handoff crash keeping the
+  cross-generation record from it, and (iii) the torn arm's consumer: `/shared/tmp/zeldovich-proving-3/wal/WI2c.lean`.
