@@ -53399,3 +53399,23 @@ existing signature. No Go assumption or change to the stop or run contracts.
   `rbUpdS_true`. Still to do (codex-1's split): `Checkpoint`/alarm/`SetDowngradeInfo` through a stage-1 `E.RW := False`
   (consistently at `srvEnvOk`, `snapE` and the five server environments); `SetVersion`/`UpdateAttributes` with the
   close proof (`rbCloseS`) carried in `isCluster`'s saver input beside `Hcs`/`HrbP`.
+- **Amendment (2026-12-13, D67 lead 22, before the edit; codex-1 #92 7682774174): `kitP` discharged at the boot
+  producer, the field removed.** `authKitWin Pr` as lead 19 stated it (a session's `rbUpdS` from a pre-image without
+  a revision key) does not fit the realization, which spends a right per write at the session's view
+  (`RbA_Pr`, "from `Pr` at any view"), and `srvPr` does not hold such a right at any view (the image arm's revision
+  key). Changes, all untrusted:
+  - **`RbA` sees the lock's state** (`InvAuth`: `authBatchTxLk`/`authBatchTxLkR`/... take
+    `RbA : AuthState → AuthWr → IProp`, each write clause `RbA st w` at its token's state; default `True`).
+    `AuthRealWr.RbA_Pr Pr st w`: from `Pr` at any view whose `auth` bucket holds `st` (`authAt`), `Pr` after the write.
+  - **`commitRevision.spec`** takes a trailing `RbA` (default `True`) and the right for its one write,
+    `□ ∀ x, ⌜revAfter M sta x⌝ -∗ RbA sta (.saveRev x)`; **`newAuthStore_on`** takes a trailing `RbA` and
+    `□ ∀ sta x, ⌜sta.revision = 0⌝ -∗ ⌜uint.nat x = 1⌝ -∗ RbA sta (.saveRev x)` (the commit at a first start).
+  - **`authKitWin Pr`** (redefined; still I-L): `crRight Pr` (`CreateAuthBuckets`' session, at any view) and the
+    right of the first commit's write (`bootRb`: state revision `0`, value `1`) at `Pr`. `srvPr_authKitWin` proves it
+    from `srvPr`'s two arms: bucket creation keeps both arms; the commit at a view decoding revision `0` is in the
+    boot window (the image's revision is at least 1, new pure lemma) and leaves `authBoot`.
+  - **`authReal.authSchemaSrvP Pr RbA`**: `authSchemaSrv` at the backend's `Pr`, its boot contract at `RbA`, given
+    `crRight Pr` and `RbA ⊢ RbA_Pr Pr`; `real_srvP` proves it (`real_srv` derived at `True`). `authStoreKitP_on`
+    (the kit at `Pr`; `authStoreKit_on` derived), `authSrvTPAtP_on` (`authSrvTPAt_on` derived), `srv_auth_tp_onP`.
+  - **W02:** `BornOpsOpen.kitP`/`BornOps.kitP`, `fresh_of_bootstrap`'s `hKitP` removed; `fresh_linked` passes
+    `srv_auth_tp_onP`. W02 back to the r23 count.
