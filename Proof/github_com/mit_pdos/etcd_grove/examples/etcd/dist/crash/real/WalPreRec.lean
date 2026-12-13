@@ -450,6 +450,67 @@ theorem walRestRepH_at (a : WalA GF) (Hc : WalHist) (w : WalAbs) (hs : walSavedA
   iframe Hf
   ipureintro; exact hp
 
+/-- (I-W; WAL lead 75, the T3 flag's incarnation tie) **`walRestRepH` at a named incarnation `i`**: each `made` arm's
+files at `i`; `.none` names no files and ignores `i`. The torn flag's owner (`walRestWM`) binds `i` once, beside the
+flag (`tornFlagR γT a i Hc`), so that the flag's torn fact is about the files at rest (`walRestRepH_iff`). -/
+def walRestRepHI (a : WalA GF) (i : Nat) (Hc : WalHist) : WalAbs → IProp GF
+  | .none => iprop(Perennial.EtcdGrove.Robust.walNoneT a ∗ ⌜Hc = []⌝)
+  | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(⌜m = 0⌝ ∗ ((∃ (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
+        WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md ∧ walSrvHist d.H = Hc⌝) ∨
+        (∃ (σ : StorContents) (id cid : w64), walFilesK a id cid i σ Hc false ∗
+          ⌜walNz Hc = [] ∧ md = walMetaEnc id cid⌝)))
+  | .made md (c :: H) m =>
+      iprop(∃ (σ : StorContents) (id cid : w64), walFilesK a id cid i σ Hc false ∗
+        ⌜md = walMetaEnc id cid ∧ m = (walNz Hc).length ∧ c :: H = walReadsOf Hc⌝)
+
+omit sem wal_sem package_sem in
+/-- (WAL lead 75) `walRestRepH` is `walRestRepHI` at some incarnation. -/
+theorem walRestRepH_iff (a : WalA GF) (Hc : WalHist) (w : WalAbs) :
+    walRestRepH a Hc w ⊣⊢ ∃ i, walRestRepHI a i Hc w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestRepH, walRestRepHI]
+    constructor
+    · iintro H; iexists 0; iexact H
+    · iintro ⟨%i, H⟩; iexact H
+  · simp only [walRestRepH, walRestRepHI]
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    constructor
+    · iintro ⟨%hm, Hr⟩
+      icases Hr with (⟨%i, %d, Hd⟩ | ⟨%i, Hf⟩)
+      · iexists i; isplitr; · ipureintro; exact hm
+        ileft; iexists d; iexact Hd
+      · iexists i; isplitr; · ipureintro; exact hm
+        iright; iexact Hf
+    · iintro ⟨%i, %hm, Hr⟩
+      isplitr; · ipureintro; exact hm
+      icases Hr with (⟨%d, Hd⟩ | Hf)
+      · ileft; iexists i, d; iexact Hd
+      · iright; iexists i; iexact Hf
+  · simp only [walRestRepH, walRestRepHI]
+    constructor
+    · iintro ⟨%i, Hf⟩; iexists i; iexact Hf
+    · iintro ⟨%i, Hf⟩; iexists i; iexact Hf
+
+omit sem wal_sem package_sem in
+/-- (WAL lead 75) **A history that wrote something is the saved arm** (`walRestRepAt`): both blank arms have
+`walNz Hc = []` (arm 1 by `walNoSaveD`'s `d.H = []`, arm 2 by its own premise), and `.none` has `Hc = []`. -/
+theorem walRestRepHI_set (a : WalA GF) (i : Nat) (Hc : WalHist) (w : WalAbs) :
+    walRestRepHI a i Hc w ∗ ⌜walNz Hc ≠ []⌝ ⊢ walRestRepAt a i Hc w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestRepHI, walRestRepAt]
+    iintro ⟨⟨-, %h⟩, %hz⟩
+    subst h; exact (hz (by simp [walNz])).elim
+  · simp only [walRestRepHI, walRestRepAt]
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    iintro ⟨⟨%hm, Hr⟩, %hz⟩
+    icases Hr with (⟨%d, -, -, -, %hd⟩ | ⟨%σ, %id, %cid, -, %h⟩)
+    · obtain ⟨⟨h0, -⟩, -, h2⟩ := hd
+      subst h2; rw [h0] at hz; exact (hz (by simp [walNz, walSrvHist])).elim
+    · exact (hz h.1).elim
+  · simp only [walRestRepHI, walRestRepAt]
+    iintro ⟨Hf, -⟩; iexact Hf
+
 include sem wal_sem in
 /-- (I-W) **`storeR_allocW33` from the at-rest WAL with its record** (`walRestWR`'s parts at the ambient generation):
 `storeR_allocW33At` at the record's area and history, and the store's record `storeRecR` (ruling 3). -/
