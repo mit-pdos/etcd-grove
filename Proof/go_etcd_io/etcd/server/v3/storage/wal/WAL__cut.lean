@@ -889,7 +889,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   iapply wp_notCrashed_acc
   · rfl
   iintro Hnc
-  icases walOpenWCI_incQ (W := W) w dir h.inc $$ Hopen with ⟨%IQ, HIQ, %hIQ, Hopen⟩
+  icases Hopen with ⟨%IQ, HIQ, %hIQ, Hopen⟩
   imod (walInv_cutSynced Mr R jr r dir h.inc IQ hIQ j X hj x (renFileEnt j (pipeTmp np) j bt g.ino hj s0)
       (<[bt := .file g.ino]> hj.cur) bt g.ino (DFrac.own (1 : Qp).half) h1.γ
       ((h.H, h.md, h.cuts ++ [h.H.length], L, g.ino, none) : TailG) (x + 1) (by omega)

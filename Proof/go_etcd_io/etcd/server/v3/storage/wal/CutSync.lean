@@ -139,14 +139,15 @@ theorem walTailsRes_lookup (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState)
 /-- **The directory's fsync after a cut's rename** (see the file header): the program's fraction of
 the WAL directory's claim, whose history ends with the rename (logged at `x`, writing the `.wal` name
 `bt`, which then held the new segment `i`), the directory's key, the tail record (its tail `i`), the
-pending-cut flag and the commit bound `n > x`: the flag back to `none`. -/
+pending-cut flag and the commit bound `n > x`. Clearing the flag returns its eighth of the
+incarnation map to the cutting handle, restoring the quarter needed for the key lookup. -/
 theorem walInvBody_cutSynced (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (s : AbsDiskState) (dir : GoString) (I : GMap GoString Nat) (j : Ino) (X : List GoString) (hj : NamesH)
     (x : Nat) (e : LogEntry) (c : Ents) (bt : GoString) (i : Ino) (dq : DFrac) (γ : GName) (tg : TailG)
     (n : Nat) (hx : x < n) (hw : e.op.Writes j bt) (hwal : walNameP bt = true)
     (hc : c !! bt = some (.file i)) (hti : tg.2.2.2.2.1 = i) :
     ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ walDirKey (W := W) dir (incOf I dir) j X -∗
-      walIncQ (W := W) I -∗
+      walIncE (W := W) I -∗
       osNames (L := L) j (.except X) dq (hj.log x e c) -∗ walTailKey (W := W) dir γ -∗
       tailVar (W := W) γ tg -∗ walCutFrag (W := W) (some dir) -∗ osCommitLb (L := L) n ==∗
       walInvBody (L := L) (W := W) C Mr R jr r s ∗ walIncQ (W := W) I ∗
@@ -156,9 +157,10 @@ theorem walInvBody_cutSynced (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : 
   unfold walInvBody
   icases Hb with ⟨%Ls, %cl, %n0, %F, Hg, %Har, Hcl0, #Hcm, Hlays, %Hok, %Hco, Hcr, Htl, %Han, %Hnm,
     Hpk, ⟨%K, %cp, Hdk, Hcp, %Hdko⟩, %HAt, Hnms, %Hbd⟩
-  icases walDirKey_lookupI K dir j X I $$ Hdk Hkey HI with %HK
   icases walCut_agree cp (some dir) $$ Hcp Hcf with %Hcpe
   subst Hcpe
+  imod walCut_end dir I $$ Hcp Hcf HI with ⟨Hcp, Hcf, HI⟩
+  icases walDirKey_lookupI K dir j X I $$ Hdk Hkey HI with %HK
   obtain ⟨lay1, hj1, hl1, hj1j, hjjr, -, honce, -, -⟩ := Hdko.1 dir j X HK
   subst hj1j
   obtain ⟨l1, l2, hcl, -, -⟩ := honce
@@ -174,7 +176,6 @@ theorem walInvBody_cutSynced (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : 
   cases hl
   have hgi : g0.ino = i := by rw [← hti, htg]; rfl
   subst hgi
-  imod walCut_set (some dir) (some dir) none $$ Hcp Hcf with ⟨Hcp, Hcf⟩
   imodintro
   iframe HI Hq Hk Hv Hcf
   iexists Ls, l1 ++ (lay1.j, NameSet.except X, hj.log x e c) :: l2, max n0 n, F
