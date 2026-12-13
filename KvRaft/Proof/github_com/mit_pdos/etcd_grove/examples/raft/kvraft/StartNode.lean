@@ -78,7 +78,7 @@ theorem StartNode.wp_proof (γ : KdNames) (vs : List w64) (dir : GoString)
     iapply wp_newTCPTransport (kvFacts γ (fun _ => True)) γ.r.cluster kdRaftN cfg.ID' am M' sts Htr0
       $$ [$Hpkg' $HM' $Hsts $Hap]
     iexact HΦ'
-  ihave #Hstep := kv_stepLaw (GF := GF) γ (fun _ => True) cfg.ID' Htr0 Hmd (by rw [Hsl])
+  ihave #Hstep := kv_stepLaw (GF := GF) γ (fun _ => True) cfg.ID' Htr0 Hmd (by rw [Hsl]) Hbl0
   ihave #Hstop := wp_stopIncarnation cfg M
   ihave #Hstart := wp_start cfg M
   try wp_auto

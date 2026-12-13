@@ -85,7 +85,7 @@ theorem startNodeUDP.wp_proof (γ : KdNames) (vs : List w64) (dir : GoString)
     iapply wp_newTransport (kvFacts γ (fun _ => True)) γu u cfg.ID' boot γ.r.cluster kdRaftN am M' sts
       Htr0 $$ [$Hpkg' $Hun $HM' $Hsts]
     iexact HΦ'
-  ihave #Hstep := kv_stepLaw (GF := GF) γ (fun _ => True) cfg.ID' Htr0 Hmd (by rw [Hsl])
+  ihave #Hstep := kv_stepLaw (GF := GF) γ (fun _ => True) cfg.ID' Htr0 Hmd (by rw [Hsl]) Hbl0
   ihave #Hstop := wp_stopIncarnation cfg M
   ihave #Hstart := wp_start cfg M
   try wp_auto

@@ -139,9 +139,12 @@ theorem Cluster.send.wp_proof
           -- (raft-entsize §2) the copy's content form; no bound on proposed data (`Hmd`)
           have Hmd : W.cl.maxData = none := Hpure.2.2.2.2.2.2.2.1
           icases msgPtsC_msgPtsCC _ _ _ _ _ $$ Hm with ⟨%cm, Hm, %Hcm⟩
+          -- (W02 `hBF`) no `MsgSnap` (`Hty`): the receiver's `nodeSnapStepped` is `nodeSnapStepped_none`
+          ihave #Hstp : nodeSnapStepped W.cl st.msg.To' (decide (st.msg.Type' = MsgSnap)) $$ []
+          · rw [decide_eq_false (show st.msg.Type' ≠ MsgSnap from Hty)]; iapply nodeSnapStepped_none
           imod stepIn_intro W.cl tcRaftN st.msg.To' ml sid st cm rfl Hcm.1 Hcm.2
             (fun b h => by simp [Hmd] at h) $$ [Hm Hcr Htok] with Hstep
-          · iframe Hs Hm Hcr Hloc Htok
+          · iframe Hs Hstp Hm Hcr Hloc Htok
           wp_apply wp_Step nd W.cl tcRaftN st.msg.To' ml ctx cd $$ [Hstep] as %err -
           · iframe Hdnode Hstep
             iunfold nodeCtx

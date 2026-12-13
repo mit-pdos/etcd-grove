@@ -504,7 +504,7 @@ theorem probeA_cloneStep
     (wp_Step : node.Step.spec (GF := GF) (hG := hG))
     (n : NodeH) (γ : Cluster) (N : Namespace) (id src : w64) (q : QMsg) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (hto : q.st.msg.To' = id) (hsl : γ.snapLoc id = none)
-    (hmd : γ.maxData = none) :
+    (hmd : γ.maxData = none) (htr : Cluster.trace γ ≠ none) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗ isNode n γ N id -∗ nodeCtx ctx cd -∗
       msgOwn q.loc (readyDq q.st) q.st -∗ sentMsg γ N src q.st -∗ msgCredits γ N q.st -∗
@@ -531,9 +531,13 @@ theorem probeA_cloneStep
   ihave #Hloc := snapLocalMsg_noDir (GF := GF) γ id hsl q.st
   -- (raft-entsize §2) the clone's content form; no bound on proposed data (`hmd`)
   icases msgPtsC_msgPtsCC _ _ _ _ _ $$ Hdec with ⟨%cm, Hdec, %Hcm⟩
+  -- (W02 `hBF`) at a traced cluster no `MsgSnap` (`trTok_type`): `nodeSnapStepped_none`
+  icases trTok_type γ q.st $$ Htok with ⟨Htok, %Hty⟩
+  ihave #Hstp : nodeSnapStepped γ id (decide (q.st.msg.Type' = MsgSnap)) $$ []
+  · rw [decide_eq_false (Hty htr)]; iapply nodeSnapStepped_none
   imod stepIn_intro γ N id l' src q.st cm hto (Hcm.1.trans Hst) Hcm.2
     (fun b h => by simp [hmd] at h) $$ [Hdec Hcr Htok] with Hstep
-  · iframe Hs Hdec Hcr Hloc Htok
+  · iframe Hs Hstp Hdec Hcr Hloc Htok
   iapply (wp_Step n γ N id l' ctx cd) $$ [Hstep] []
   · iframe Hri Hn Hctx Hstep
   inext

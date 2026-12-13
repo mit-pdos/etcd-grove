@@ -271,10 +271,13 @@ node `src` sent, to `id`, with its credits, its snapshot local to `id`, and its 
 (`node.Step.tracedSpec_of_spec`). (`lean` merge, stage 2) The copy at a content `c`, as
 `stepIn_intro` takes it since raft-entsize §2 (`msgPtsCC`; until then `msgPtsC ml 1 1 true ⟨st…, []⟩`):
 its model the message, no unknown fields in its snapshot's conf state, and of bounded size in a
-cluster with a bound on proposed data, but a `MsgSnap`. -/
+cluster with a bound on proposed data, but a `MsgSnap`. (W02 `hBF`, 2026-12-13, codex-1 #92 7681986304) At a
+traced cluster (`Cluster.trace γ ≠ none`, its intended clients): there the token says the message is no `MsgSnap`
+(`trTok_type`), so the receiver's `nodeSnapStepped`, which `stepIn_intro` takes, is `nodeSnapStepped_none`. -/
 abbrev node.Step.tracedSpec : Prop :=
   ∀ (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (src : w64) (st : MsgSt)
     (c : MsgC) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+  Cluster.trace γ ≠ none →
   st.msg.To' = id →
   c.model = ⟨st.msg, st.ents, st.snap, st.ctx, []⟩ → c.csUfNil →
   (∀ b, γ.maxData = some b → st.msg.Type' ≠ MsgSnap → msgSizeOk c) →
@@ -290,10 +293,13 @@ open Iris.ProofMode in
 /-- `node.Step.tracedSpec` is `stepIn_intro` then `node.Step.spec` (the design's F2). -/
 theorem node.Step.tracedSpec_of_spec (h : node.Step.spec (GF := GF) (hG := hG)) :
     node.Step.tracedSpec (GF := GF) := by
-  intro n γ N id ml src st c ctx cd Hto Hcm Hcs Hsz
+  intro n γ N id ml src st c ctx cd Htr Hto Hcm Hcs Hsz
   iintro %Φ ⟨#Hi, #Hn, #Hc, #Hs, Hm, Hcr, #Hl, Ht⟩ HΦ
+  icases trTok_type γ st $$ Ht with ⟨Ht, %Hty⟩
+  ihave #Hstp : nodeSnapStepped γ id (decide (st.msg.Type' = MsgSnap)) $$ []
+  · rw [decide_eq_false (Hty Htr)]; iapply nodeSnapStepped_none
   imod stepIn_intro γ N id ml src st c Hto Hcm Hcs Hsz $$ [Hm Hcr Ht] with Hst
-  · iframe Hs Hm Hcr Hl Ht
+  · iframe Hs Hstp Hm Hcr Hl Ht
   iapply (h n γ N id ml ctx cd) $$ [Hst] HΦ
   iframe Hi Hn Hc Hst
 

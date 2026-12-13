@@ -120,10 +120,12 @@ seam to raft's `Step`): a peer frame's message (`kvFacts`' `msgOk`: sent, its cr
 addressed to `id`, steps at `id`, at an untraced cluster with no bound on proposed data and no snapshot
 directories (the store's cluster: `kdCluster`, `isReplica`'s `Hmd`, kvreconf's `DefsCluster`'s `Hsl`):
 raft's `stepIn_intro`, with the sent token `sentTok_untraced` and the snapshot's locality
-`snapLocalMsg_noDir`. -/
+`snapLocalMsg_noDir`. (W02 `hBF`, 2026-12-13, codex-1 #92 7681986304) The store's cluster has no boot log
+(`hbl`, `kvStartGlobals`' `bootLen = 0`), so the receiver's `nodeSnapStepped` is `nodeSnapStepped_intro`'s
+(its antecedent `0 < bootLen` false). -/
 theorem kv_stepLaw (γ : KdNames) (cf : List w8 → Prop) (id : w64)
     (htr : Cluster.trace γ.r.cluster = none) (hmd : γ.r.cluster.maxData = none)
-    (hsl : γ.r.cluster.snapLoc id = none) :
+    (hsl : γ.r.cluster.snapLoc id = none) (hbl : γ.r.cluster.bootLen = 0) :
     ⊢ stepLaw (GF := GF) (kvFacts γ cf) γ.r.cluster kdRaftN id := by
   unfold stepLaw
   iintro !> %src %st %ml %Hto Hok Hml
@@ -131,10 +133,14 @@ theorem kv_stepLaw (γ : KdNames) (cf : List w8 → Prop) (id : w64)
   iunfold msgOkK at Hok
   icases Hok with ⟨#Hsent, #Hcr, %Hwf⟩
   icases (msgPtsC_iff_CC ml _ _ _ _).1 $$ Hml with ⟨%c, Hc, %Hcm⟩
+  ihave #Hstp : nodeSnapStepped γ.r.cluster id (decide (st.msg.Type' = MsgSnap)) $$ []
+  · iapply nodeSnapStepped_intro
+    iintro !> %h
+    exact absurd h.1 (by omega)
   ihave Hs : iprop(|==> stepIn γ.r.cluster kdRaftN id ml) $$ [Hc]
   · iapply stepIn_intro γ.r.cluster kdRaftN id ml src st c Hto (by rw [Hcm.1]) Hcm.2
       (fun b hb => by rw [hmd] at hb; cases hb)
-    iframe Hsent Hc Hcr
+    iframe Hsent Hstp Hc Hcr
     isplitr
     · iapply snapLocalMsg_noDir γ.r.cluster id hsl st
     · iapply sentTok_untraced γ.r.cluster st htr
