@@ -212,7 +212,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · rw [← hPkd]; iexact HPk'
   iunfold batchLockInv at HPk'
   icases HPk' with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
-  icases metaTMR_agree cl γ.ph d.γB hKeys d.be st mm $$ [$Hlk $HTM] with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, -⟩
+  icases metaTMR_agree cl γ.ph d.γB hKeys d.be st mm $$ [$Hlk $HTM] with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, HIrQ⟩
   -- (lease timing stage B step 4) the `⅜` and the parked `⅛`, the apply thread's `½`
   ihave Hck := (apply.claimPark_join E c).1 $$ [Hck Hpk]
   · iframe Hck Hpk
@@ -306,7 +306,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · rw [hγck]; iexact Hck
   ihave ⟨Hck, Hpk⟩ := (apply.claimPark_join E (prev + W64 1)).2 $$ Hck
   -- the batch lock's resource back, at `st1` (the claim key put: the meta keys and the raft-term key kept)
-  ihave HPk' : E.Pk d $$ [Hmt Hpend Hhk HLck]
+  ihave HPk' : E.Pk d $$ [Hmt Hpend Hhk HLck HIrQ]
   · rw [hPkd]
     iunfold batchLockInv
     iexists mm
@@ -322,7 +322,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
       have hr1 : metaRaftTermOf st1.S = metaRaftTermOf st.S := metaRaftTermOf_put_claim st.S _
       rw [hr1]
       iexact Hrk
-    · itrivial
+    · iexact HIrQ
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   -- `tx.Unlock()`: a write into a hook bucket, nothing the readers see changed; one write-back
   have hvs : backend.viewSame d.P st1 :=
