@@ -53349,3 +53349,70 @@ with the invariant's share and a torn tag contradicts that clean fact.
 This constrains only the pending directory, does not forbid concurrent
 cuts elsewhere, and uses the existing incarnation and torn authorities.
 The change in walInvBody's closure needs E review before landing.
+
+### 2026-12-13 — I-B, I-S. Keep the second backend view half inside the running store (#92 W02/W06)
+
+The live rename at directory sync changes both provenance and the database. `dataRepB` owns half of
+`g.γpv`. The other half, returned by `bornROpen_runName`, was discarded at the fresh backend caller.
+Put it inside the running body at the transition from the open backend and remove it from the two
+run transition posts. It stays there through probes, ceiling advances and snapshot takes. Both halves
+are available to `bornInstall_member_done` at directory sync. The crash reader needs only the original
+half. The actual take also retains its persistent `snapSaved` in `bornTaken` for the member receive
+step. Both changes use resources already in the producers and leave the external store laws unchanged.
+
+### 2026-12-13 — I-F. Tie the install directory to the backend path at the real take (#92 W02, W06)
+
+The running ticket has the backend inode, while the old `bornTaken` ignored the directory J. A rename at an
+arbitrary directory cannot join the store's two name claims. `SrvStore.take.law` now borrows and returns
+`bPathQ γB.db (config.backendPathOf S.dd) srvRowShare J` at the actual call in `ApplyAllSnapCrash`.
+It retains just the persistent path and roots for J in `bornTaken`. The directory of the lent image and
+the running store's durable spine then agree with J. No new server premise or trusted statement.
+
+### 2026-12-13 — I-S. The taken index identifies the concrete file (#92 W02 and W06)
+
+The snapshot registry can hold multiple images at one index. Agreement on the index or abstract
+projection alone does not give byte equality at newFileM. Store the actual image in the existing
+taken-index map at the take, instead of unit. The in-flight ticket and the durable file row retain
+the same persistent fragment. Their agreement identifies the file without an assumption on the
+network or a second map. Removal clients keep the existential version of the same fact.
+
+### 2026-12-13 — Keep the member receipt with the live backend ticket (I-S, I-B)
+
+Both live rename transactions need the member invariant at the same data
+name as the running store, together with a snapshot availability receipt.
+Neither follows from the filename or the WAL bound. Keep these persistent
+facts beside the run code in Tk, TkS and the taken ticket. The fresh
+handover supplies its existing member invariant and availability at zero
+to the data handover. Restart already has both in memberReceipt when
+extracting the running ticket from Qd. Leave Qd and the store before
+handover unchanged. Bind, monotonicity, removal and take preserve this
+receipt. There is no new allocation or request for member state from a
+server caller. The trusted statement and boundary specifications stay fixed.
+
+### 2026-12-13 — Preserve the installed image on a repeated receive (I-S)
+
+The running store may be between rename and directory sync. Recovery uses
+the exact image at the rename index. The old recv_body_insert allowed
+recv_store to overwrite that entry with any image at the same index.
+The index alone does not imply equality of backend data. Restrict this
+helper to a missing index. When the entry is present, use recRowB_record
+at the unchanged data state with the caller's snapSaved. This gives the
+same WAL receipt without another member update. The install itself still
+records the actual file at rename. The recv_store contract, the model
+and all trusted statements stay fixed.
+
+### 2026-12-13 — Account for a live rename inside the running store (I-B, I-S, I-F, I-W)
+
+The running backend's commit timer remains active between a snapshot
+rename and directory sync. The running dataBodyB required d.ren = none,
+while the boot rename case already requires a closed backend. Keep the
+running commit pin, timer token, floor ceiling and directory handles in
+place across the rename. Use the existing taken index and d.ren to select
+the physical names. Before rename these are the old database and the
+lent snapshot. After rename they are the two journal claims for the same
+operation, with the durable replacement file, its image pin and certificate
+at the exact entry of d.snaps. The WAL bound comes from first notify.
+A concurrent receive at another index preserves that entry. The ordinary
+crash reader handles d.ren = none. For a live rename join the same handles
+and use bornRunRen_recover. Empty WAL cases exclude positive live renames.
+No new phase, ghost name, caller premise or trusted statement.

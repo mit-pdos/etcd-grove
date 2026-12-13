@@ -190,8 +190,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   iintro Hnc
   have ht := htake d.γB i0 J ag sv.Metadata'.Index' hag' hc0'
   rw [HddS'] at ht
-  imod ht $$ Hlc1 Hlc2 HSTk Hsaved Hnc
-    with ⟨Hnc, %D, %js, %isrc, HLT, #HimgD, HSheld⟩
+  imod ht $$ Hlc1 Hlc2 HSTk Hsaved Hpath Hnc
+    with ⟨Hnc, Hpath, %D, %js, %isrc, HLT, #HimgD, HSheld⟩
   imodintro
   iframe Hnc
   -- the image's certificate in the mode `on` (`SrvLentAtEq`'s `img = srvImageM`)

@@ -330,7 +330,7 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     isimp only [BornPh.inst] at Htr
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r hren
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
@@ -361,6 +361,21 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     iunfold RestDBw
     rw [rmLawW_unprov]
     iexact HR
+
+/-- I-S, I-W. A live rename uses an index strictly above the running
+ceiling. An empty WAL can only certify index zero. -/
+private theorem runRenOk_none_of_zero {x : Option w64} {rn : Option Nat} {D : Option backend.Data} {u : Nat}
+    (hok : runRenOk x rn D) (hu : ∀ k : w64, x = some k → u < uint.nat k)
+    (hzero : ∀ j, rn = some j → j = 0) : rn = none := by
+  cases x with
+  | none => exact hok
+  | some k =>
+    simp only [runRenOk] at hok
+    rcases hok with h | ⟨h, -⟩
+    · exact h
+    have hlt := hu k rfl
+    rw [hzero _ h] at hlt
+    exact absurd hlt (Nat.not_lt_zero _)
 
 /-- **The born store's post-`Create`, pre-handover crash core (arm `R`, without `preFinU`)**: beside a created unsaved
 WAL `.made md [] 0` (`noRecord`), from `MOk C (dataAOf d) A` and `skelClb c.γ.cl C` (what `imgR_freshCrash` arm `R`
@@ -486,9 +501,14 @@ theorem dataStoreB_crashCoreR (Q : OsState → OsState → Prop) (L L' : GooseLo
     iexact HR
   | running x p u r =>
     isimp only [BornPh.inst] at Htr
+    by_cases hren : d.ren = none
+    case neg =>
+      isimp only [dataBodyB] at Hb
+      icases Hb with ⟨%hpr, -⟩
+      exact absurd (runRenOk_none_of_zero hpr.2.1 hpr.2.2 hren0) hren
     imod bornRun_crash Q L L' V' c img eqD γf g WLb (.made md [] 0) (.made md [] 0) hcG d R C A []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r hren
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm

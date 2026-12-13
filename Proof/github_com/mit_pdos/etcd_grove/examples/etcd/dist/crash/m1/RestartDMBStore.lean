@@ -3,7 +3,7 @@
 **The born store as a `SrvStore`** (I-B, I-S, I-L; data-r5 lead 12, 2026-12-13; ledger "`SrvStore`: the live install
 over the store's interface"): the fields of `SrvStore` (`etcdserver/SrvStore.lean`) at the born store's restart mode
 (`restartDMB`) at the generation `L` and the names `γd γf`: its directories `c.dd`/`c.γsd`, the meta index reader, the
-removal facts `rmTB γf (WLb L γf)` and receipt `WLb L γf` (`restartDMB.Rm`/`Cb`), the ticket `bornRunCode … γB i`
+removal facts `rmTB γf (WLb L γf)` and receipt `WLb L γf` (`restartDMB.Rm`/`Cb`), the ticket `bornActive … γB i`
 (`restartDMB.Tk`). The image certificate `imgS` (at the member, the server's `srvImageM` at the read names), the ticket
 in flight `Tkn` (with the client's payload at the image) and the commit obligation `icLaw` are parameters: step C of the live install
 defines them with the born store's take, rename, open and durable laws (`SrvStore.take.law`, `SrvStore.install.law`);
@@ -45,7 +45,7 @@ def bornSrvStore (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   img := imgS
   idx D := uint.nat (bkImage.metaIdxOf D)
   Rm := rmTB γf (WLb L γf)
-  Tk γB i _ a := bornRunCode c img eqD L γd γf (WLb L γf) γB i a
+  Tk γB i _ a := bornActive c img eqD L γd γf (WLb L γf) γB i a
   Tkn := Tkn
   Cb := WLb L γf
   icLaw := icLaw

@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 **`SrvLent.rmOpt` at the born store's ticket** (I-S, I-B, I-W; data-r5 lead 9, ledger "The install ticket indexed by
-the backend's names"): a start mode whose ticket is the born store's run row (`bornRunCode … γB i`, the restart mode's
+the backend's names"): a start mode whose ticket is the born store's run row with its member receipt (`bornActive … γB i`, the restart mode's
 `Tk`/`TkS`, `RestartDMB.lean`), whose removal facts are the generation's (`rmTB γf WLb`), whose local hook `Own` follows
 from the floor's lower bound and whose WAL bound `Cb` gives `WLb` has the floor raise at the durable commit
 (`SrvLent.rmOpt`). The server's sync at the applied index `ai` (`srvKVSyncedAt E ai`) reaches the ticket's commit
@@ -44,7 +44,7 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     [∀ j, Timeless (WLb j)] [∀ j, Persistent (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (Ld : SrvLent GF)
     (Px : IProp GF) [Persistent Px]
-    (hTk : ∀ (γB : BNames) (i J : Ino) (a : w64), Ld.Tk γB i J a = iprop(bornRunCode c img eqD L γd γf WLb γB i a ∗ Px))
+    (hTk : ∀ (γB : BNames) (i J : Ino) (a : w64), Ld.Tk γB i J a = iprop(bornActive c img eqD L γd γf WLb γB i a ∗ Px))
     (hRm : ∀ j, rmTB (GF := GF) γf WLb j ⊢ Ld.Rm j)
     (hOwn : ∀ ai : w64, letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
       monoNatLbOwn (GF := GF) γf (uint.nat ai) ⊢ Ld.Own ai)
@@ -57,9 +57,11 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   iintro !> #Hsync Hres Hnc
   simp only [srvSnapResL]
   icases Hres with ⟨%i, %J, %d, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk⟩
-  ihave Htk : iprop(bornRunCode c img eqD L γd γf WLb d.γB i a ∗ Px) $$ [Htk]
+  ihave Htk : iprop(bornActive c img eqD L γd γf WLb d.γB i a ∗ Px) $$ [Htk]
   · rw [← hTk d.γB i J a]; iexact Htk
   icases Htk with ⟨Htk, #Hpx⟩
+  iunfold bornActive at Htk
+  icases Htk with ⟨Htk, #Hmem⟩
   -- the cap's receipt at `ai`, from the server's sync at the ticket's own backend `d.γB`
   ihave Hcap : iprop(∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runHBAt c L γf γs r d.γB -∗
       |={⊤}=> monoNatLbOwn r.2.2.2 (uint.nat ai)) $$ []
@@ -85,7 +87,8 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     isplitr
     · ipureintro; exact hbk
     rw [hTk d.γB i J a]
-    iframe Htk Hpx
+    iunfold bornActive
+    iframe Htk Hmem Hpx
   isplitr
   · iintro !>
     iapply (hOwn ai) $$ Hlb

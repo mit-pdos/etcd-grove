@@ -69,7 +69,7 @@ theorem recv_body_running (c : DataNU) (eqD : backend.Data → backend.Data → 
 /-- I-S. A concurrent install keeps a registry pin for its file. -/
 theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA) (ph : BornPh)
-    (j : w64) (hx : ph.inst = some j) :
+    (j : w64) (hx : ph.inst = some j) (hmiss : d.snaps !! uint.nat j = none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataBodyB c eqD L γf g WLb n d ph ⊢ dataBodyB c eqD L γf g WLb n d ph ∗
       ∃ V : backend.Data, imgPinB g j V := by
@@ -77,10 +77,20 @@ theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   cases ph <;> simp only [BornPh.inst] at hx
   all_goals try contradiction
   subst_vars
-  simp only [dataBodyB, lendBB]
+  -- A pending rename would already have registered this index.
+  by_cases hren : d.ren = none
+  case neg =>
+    simp only [dataBodyB]
+    iintro ⟨%hf, -⟩
+    have hok := hf.2.1
+    simp only [runRenOk] at hok
+    obtain ⟨he, hi⟩ := hok.resolve_left hren
+    rw [he] at hi
+    exact (hi hmiss).elim
+  simp only [dataBodyB, hren, runLendB, lendBB]
   iintro ⟨%hf, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hr,
     HpR, Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hnl, Hpk, Hps, Htok, Htk, Hc1, Hc2, Hc3,
-    ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
+    ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin, #HtkImage⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
   isplitr []
   · iframe Hsn Hfl
     isplitr; · ipureintro; exact hf
@@ -88,15 +98,16 @@ theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hfr Hroot
     isplitr; · ipureintro; exact hr
     iexists V, js', i, h
-    iframe Hp Hn Hcr Hf Hpin
+    iframe Hp Hn Hcr Hf Hpin HtkImage
     ipureintro; exact hcur
   · iexists V; iexact Hpin
 
 /-- I-S. Inserting a received image preserves every running resource.
-Overwrite only the row for the same index if it already exists. -/
+Only a missing index needs a new image. -/
 theorem recv_body_insert (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA) (ph : BornPh)
-    (hr : match ph with | .running .. => True | _ => False) (j : w64) (V : backend.Data) :
+    (hr : match ph with | .running .. => True | _ => False) (j : w64) (V : backend.Data)
+    (hj : d.snaps !! uint.nat j = none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ dataBodyB c eqD L γf g WLb n d ph -∗ snapSaved c.γsd j -∗ imgPinB g j V -∗
       dataBodyB c eqD L γf g WLb n (daRecv (uint.nat j) V d) ph := by
@@ -104,25 +115,32 @@ theorem recv_body_insert (c : DataNU) (eqD : backend.Data → backend.Data → P
   cases ph <;> try contradiction
   simp only [dataBodyB, daRecv]
   iintro ⟨%h, Hr, Hsn, Hfl⟩ #Hs #Hp
+  have hkeep : ∀ x, runRenOk x d.ren (renImageB d.ren d.snaps) →
+      renImageB d.ren (d.snaps.insert (uint.nat j) V) = renImageB d.ren d.snaps := by
+    intro x hok
+    cases he : d.ren with
+    | none => rfl
+    | some k =>
+      rw [he] at hok
+      have hk : d.snaps !! k ≠ none := by
+        cases x <;> simp [runRenOk, renImageB] at hok
+        exact hok.2
+      change (d.snaps.insert (uint.nat j) V) !! k = d.snaps !! k
+      rw [GMap.lookup_insert_ne _ _ (by intro hkj; cases hkj; exact hk hj)]
+  rw [hkeep _ h.2.1]
   iframe Hr Hfl
   isplitr; · ipureintro; exact h
   iapply BigSepM.bigSepM_insert_delete.2
   isplitr
   · iexists j, V; iframe Hs Hp; ipureintro; exact ⟨rfl, fun _ h => h⟩
-  cases hj : d.snaps !! uint.nat j with
-  | none =>
-    have he : GMap.delete (uint.nat j) d.snaps = d.snaps := by
-      apply GMap.ext_iff'.2
-      intro t
-      by_cases ht : t = uint.nat j
-      · subst t; rw [GMap.lookup_delete, hj]
-      · rw [GMap.lookup_delete_ne _ (Ne.symm ht)]
-    have he2 : Iris.Std.delete d.snaps (uint.nat j) = d.snaps := he
-    rw [he2]
-    iexact Hsn
-  | some D =>
-    icases (BigSepM.bigSepM_delete (Φ := fun t D => iprop(∃ (k : w64) (V : backend.Data),
-      ⌜uint.nat k = t ∧ ∀ D0, eqD D0 V → eqD D0 D⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k V)) hj).1 $$ Hsn with ⟨-, Hrest⟩
-    iexact Hrest
+  have he : GMap.delete (uint.nat j) d.snaps = d.snaps := by
+    apply GMap.ext_iff'.2
+    intro t
+    by_cases ht : t = uint.nat j
+    · subst t; rw [GMap.lookup_delete, hj]
+    · rw [GMap.lookup_delete_ne _ (Ne.symm ht)]
+  have he2 : Iris.Std.delete d.snaps (uint.nat j) = d.snaps := he
+  rw [he2]
+  iexact Hsn
 
 end Perennial.EtcdGrove.etcd_dist.Skel

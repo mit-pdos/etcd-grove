@@ -319,7 +319,7 @@ theorem seams_tkMono (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γ
   simp only [seams, RestartSeam.modeAt, seamDM, restartDMB]
   iintro ⟨H, Hdd⟩
   iframe Hdd
-  iapply (bornRunCode_mono (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
+  iapply (bornActive_mono (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
     (seamLb c d bl L γf) γB I k k' hle) $$ H
 
 /-- I-S. The same member row used on the first start pins the snapshot
@@ -472,7 +472,19 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
       restartFactsLaw (seams G π bl c d i L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI := srvStor (GF := etcdDistGF) c.γ
-  iintro ⟨Hr, Hw, Hm⟩
+  haveI : Persistent (memberReceipt (member c d bl i a) L γw γd) := by
+    unfold memberReceipt memberInvU snapAvailR
+    infer_instance
+  iintro ⟨Hr, Hw, #Hm⟩
+  ihave #Hmember : bornMember (memberDataNU c d bl i) L γd $$ []
+  · iunfold memberReceipt at Hm
+    icases Hm with ⟨%γr, %γc, %γt, %γa, #Hmi, #Hav⟩
+    let R := member c d bl i a
+    iunfold bornMember
+    iexists (R.RH L γw γr), (R.WH L γw), iprop(emp), iprop(emp), R.id, γw, γc, γt, γa
+    isplitr
+    · iExactEq Hmi; rfl
+    iExactEq Hav; rfl
   icases seam_open_record c d bl i L γw γf $$ Hw with ⟨Hw, #Hrec, #Hpin⟩
   iframe Hw
   ihave Hvac : iprop(∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ nodeVacantA c.γ.cl (memberIdD d i) xc) $$ [Hr]
@@ -513,7 +525,8 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   imodintro
   iexists S
   isimp only [seams, seamPr, seamQs, seamDM, restartDMB]
-  iframe Hstop Hcat Hp Hrun Harea Hrec Hpin
+  iunfold bornActive
+  iframe Hstop Hcat Hp Hrun Hmember Harea Hrec Hpin
   isplitr
   · ipureintro; exact hs
   isplitl [Hvac Hlc2 Hpend Hrecv]

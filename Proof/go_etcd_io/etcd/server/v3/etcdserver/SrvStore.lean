@@ -66,11 +66,13 @@ structure SrvStore (GF : BundledGFunctors) where
 /-- (I-S, I-L) **The live take** (`dataLiveTake`'s statement over the fields): the ticket at the running backend `(γB, i,
 J)` and the image `j` saved in the store's snapshot directory, above the applied index `ai` and raft's restart commit
 `c0`, give the ticket in flight at the image's data `Dj`, its certificate, and code's half claim on `<j>.snap.db` (in
-the directory `js`, naming the inode `isrc`, the file lent to the store). -/
+the directory `js`, naming the inode `isrc`, the file lent to the store). Borrow the current path to pin
+the directory `J` for the rename and return the path for OpenSnapshotBackend. -/
 abbrev SrvStore.take.law (S : SrvStore GF) (c0 : Nat) : Prop :=
   ∀ (γB : BNames) (i J : Fs.Ino) (ai j : w64), uint.nat ai < uint.nat j → c0 < uint.nat j →
     ⊢ £ 1 -∗ £ 1 -∗ S.Tk γB i J ai -∗ snapSaved S.γsd j -∗
-      |NC={⊤}=> ∃ (Dj : Data) (js isrc : Fs.Ino), S.Tkn i J j Dj ∗ □ S.img j Dj ∗
+      bPathQ γB.db (config.backendPathOf S.dd) srvRowShare J -∗
+      |NC={⊤}=> bPathQ γB.db (config.backendPathOf S.dd) srvRowShare J ∗ ∃ (Dj : Data) (js isrc : Fs.Ino), S.Tkn i J j Dj ∗ □ S.img j Dj ∗
         storage.snapHeldQ (snap.snapDBPath (config.snapDirOf S.dd) j) (1 : Qp).half js
           (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)
 
