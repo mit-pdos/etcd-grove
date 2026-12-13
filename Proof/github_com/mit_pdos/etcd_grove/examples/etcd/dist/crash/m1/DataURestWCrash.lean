@@ -199,7 +199,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro #Himg #HRm #HRr HR Hin Hic
   iunfold RestDBwP at HR
-  icases HR with ⟨%hpr, ⟨%R0, %jd, %hd, %om, %os, %M, %E, ⟨%hrd, %hmo, %hne, %hsn1⟩, #Hconv, Hl0, Hl1, Hos, Hroot⟩,
+  icases HR with ⟨%hpr, ⟨%R0, %jd, %hd, %om, %os, %M, %E, ⟨%hrd, %hmo, %hne, %hsn1⟩, Hl0, Hl1, Hos, Hroot⟩,
     #Hid⟩
   iunfold dataRootW at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
@@ -243,11 +243,6 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     iframe Hid'
     iexists R0, jd, namesOf V' jd (.except []), none, none, M, E
     isplitr; · ipureintro; exact ⟨hrd, hmo, hne, hsn1⟩
-    isplitr
-    · iintro !> %k %hEM
-      icases Hconv $$ %k %hEM with (%hs | Hrm)
-      · ileft; ipureintro; exact hs
-      · iright; iapply HRm $$ %k Hrm
     rw [lvlRow_none]
     isplitl [Hjd Ht1]
     · iframe Hjd Ht1
@@ -317,11 +312,6 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     iframe Hid'
     iexists R0, jd, namesOf V' jd (.except [go!"member"]), some (jm, namesOf V' jm (.except [])), none, M, E
     isplitr; · ipureintro; exact ⟨hrd, fun _ => rfl, hne, hsn1⟩
-    isplitr
-    · iintro !> %k %hEM
-      icases Hconv $$ %k %hEM with (%hs | Hrm)
-      · ileft; ipureintro; exact hs
-      · iright; iapply HRm $$ %k Hrm
     rw [lvlRow_some]
     isplitl [Hjd Ht1]
     · iframe Hjd Ht1 Hsdm'
@@ -531,16 +521,6 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     rw [hpx.2.2] at hj
     obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn1 j D' hj
     exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
-  isplitr
-  · iintro !> %k %hEM
-    have hEM0 : E !! k ≠ none ∧ M !! k ≠ none := ⟨hEM.1, by have := hEM.2; rw [hM' k, keepM_of_E hEM.1] at this; exact this⟩
-    icases Hconv $$ %k %hEM0 with (%hs | Hrm)
-    · ileft; ipureintro; rw [hpx.2.2]; exact hs
-    · iright
-      rcases hdx with ⟨rfl, rfl⟩ | ⟨-, -, rfl, rfl⟩
-      · iapply HRm $$ %k Hrm
-      · iapply HRr $$ %k [Hrm]
-        iapply HRm $$ %k Hrm
   rw [lvlRow_some]
   isplitl [Hjd' Ht1]
   · iframe Hjd' Ht1 Hsdm'
@@ -616,7 +596,7 @@ theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro H
   iunfold RestDBR at H
-  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, #Hconv, #H1, #H2, #H3, Hcd, Htd,
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, #H1, #H2, #H3, Hcd, Htd,
     Hcm, Htm, Hsc, Hdbn, Hfile, #Hcert, Hraw, Hroot⟩, #Hid⟩
   obtain ⟨hR, s1, s2, s3, hln, hdb, hi, hsn1⟩ := hf
   iunfold dataRootU at Hroot
@@ -629,7 +609,7 @@ theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   iexists R, jd', hd, some (jm, hm), some (js, hs), M, E
   isplitr
   · ipureintro; exact ⟨hR, fun h => by simp at h, fun _ => by simp, hsn1⟩
-  iframe Hconv
+  iframe
   rw [lvlRow_some]
   isplitl [Hcd Htd]
   · iframe Hcd Htd H1; ipureintro; exact ⟨s1, fun K b => (hln K).1 b⟩
@@ -663,7 +643,7 @@ theorem restDBRP_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro H
   iunfold RestDBRP at H
-  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, #Hconv, #H1, #H2, #H3, Hcd, Htd,
+  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, #H1, #H2, #H3, Hcd, Htd,
     Hcm, Htm, Hsc, Hdbn, Hfile, #Hcert, Hraw, Hroot⟩, #Hid⟩
   obtain ⟨hR, s1, s2, s3, hln, hdb, hi, hsn1⟩ := hf
   iunfold dataRootU at Hroot
@@ -676,7 +656,7 @@ theorem restDBRP_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   iexists R, jd', hd, some (jm, hm), some (js, hs), M, E
   isplitr
   · ipureintro; exact ⟨hR, fun h => by simp at h, fun _ => by simp, hsn1⟩
-  iframe Hconv
+  iframe
   rw [lvlRow_some]
   isplitl [Hcd Htd]
   · iframe Hcd Htd H1; ipureintro; exact ⟨s1, fun K b => (hln K).1 b⟩

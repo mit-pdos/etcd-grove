@@ -453,7 +453,7 @@ theorem dataImageOk (k : SrvKN GF) (dd : GoString) (cl : Cluster) (sl : Option G
       cases hm'
       rw [hsd]
       iunfold srvSnapSd at Hj
-      icases Hj with (#Hsv | #Hlbf)
+      icases Hj with (⟨-, #Hsv⟩ | #Hlbf)
       · by_cases hbi : σ.b ≤ uint.nat i
         · iframe Hfa; ileft; ipureintro; omega
         · iframe Hfa; iright

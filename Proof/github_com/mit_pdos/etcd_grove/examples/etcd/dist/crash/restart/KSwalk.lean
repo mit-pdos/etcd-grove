@@ -54,9 +54,10 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **The restart walk's seams** (I-W, I-B, I-S, I-R, I-CU): at the generation `L` and the stores' names `γw γd γf`,
 `Pb` is `bootstrap.wp_restartWalk`'s pre beyond `bootContractRC`'s, `Qb` its success post beyond it, `Eb` its error
-post beyond it (nothing), the start mode the data store's `DM` at `γd γf`, and raft's restart input and output
+post beyond it (nothing), the start mode the data store's `DM L` at `γd γf` (the store's families at the generation:
+(Data/K1 lead 15) the born store's rows are at its generation's context, `m1/RestartDMB.lean`), and raft's restart input and output
 raftcrash's (`Pr`, `Qo`, `Qs`, the WAL keep's at `γw`). -/
-def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
+def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
     (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
@@ -66,17 +67,17 @@ def KSwalk (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     letI : MemStorReg GF := ⟨γ.reg⟩
     { Pb := iprop(R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ W.sdAt γw γd γf ∗
           memStorCells (∅ : GMap Loc MemStorNamesRec) ∗ srvRestartDirs cfg.DataDir' ∗
-          ksSnapDir cfg.DataDir' γ id (DM.Rm γd γf) true ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩)
+          ksSnapDir cfg.DataDir' γ id ((DM L).Rm γd γf) true ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩)
       Qb := fun i0 _h _σ _Hs i _A D =>
-        iprop((∃ w : Loc, W.WOh γw w) ∗ DM.Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
-          ksSnapDir cfg.DataDir' γ id (DM.Rm γd γf) false)
+        iprop((∃ w : Loc, W.WOh γw w) ∗ (DM L).Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
+          ksSnapDir cfg.DataDir' γ id ((DM L).Rm γd γf) false)
       Eb := iprop(True)
       Pr := Pr L γw
       Qo := Qo L γw
-      RD := DM.RD γd γf
-      Tk := DM.Tk γd γf
-      Mem := DM.Mem γd γf
-      Rm := DM.Rm γd γf
+      RD := (DM L).RD γd γf
+      Tk := (DM L).Tk γd γf
+      Mem := (DM L).Mem γd γf
+      Rm := (DM L).Rm γd γf
       Qs := Qs L γw γd γf }
 
 end seams
