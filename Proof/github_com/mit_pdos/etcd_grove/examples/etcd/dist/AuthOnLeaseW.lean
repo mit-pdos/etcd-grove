@@ -52,7 +52,9 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 whose names are tied to the view and whose lessor is `Γ.ls mid`. -/
 theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName)
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
-    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) (hl : γl = Γ.ls mid) :
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) (hl : γl = Γ.ls mid)
+    -- (#90 lease-timing, ttl-cap) OPEN, marked: dist's names grant any TTL; dist 6/8's clients grant 946080000 (the statement session's)
+    (hcap : ρ.kv.lt.cap = false) :
     ∀ md req Φ Ψe, memberWV T Γ mid ∗ etcdLeaseGrantSpecVOn Γ mid md req Φ Ψe ⊢
       client.etcdLeaseGrantSpecOnW T E ρ γl md req Φ Ψe := by
   intro md req Φ Ψe
@@ -70,6 +72,8 @@ theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF
   iexists Q
   isplitl [Hau]
   · rw [hon]; simp only [leaseGrantPermitM]
+    isplitr
+    · ipureintro; intro h; rw [hcap] at h; cases h
     iintro %id
     iexists L₀
     isplitr

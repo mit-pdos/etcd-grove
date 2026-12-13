@@ -174,7 +174,7 @@ theorem kvAuth_st0_of_lb (γ : ServerRaftNames) (γk : KVNames) (A : List EntryM
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  obtain ⟨-, -, -, hc, -, -, -, -, -, hna⟩ := Hok
+  obtain ⟨-, -, -, hc, -, -, -, -, -, hna, -⟩ := Hok
   have hst : kvFold γk A = kvFold γk L₀ := kvFold_eqv _ γk A L₀ heqv hc
   have h0 : noAdminAbove γk.c0 L₀ := by
     intro m hm

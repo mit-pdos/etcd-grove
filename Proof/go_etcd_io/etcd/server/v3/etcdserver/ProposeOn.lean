@@ -597,7 +597,9 @@ def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
         rqShape γk.lm (apply.withHeader rq₀ hm) ∧
         Qr = (fun L => iprop(grantedRes γk (apply.withHeader rq₀ hm) γc Q L ∗
           grantOutK γk (apply.withHeader rq₀ hm) τ0 γg L)) ∧
-        (apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0⌝ ∗
+        (apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0 ∧
+        -- (#90 lease-timing, ledger Session 63) a grant's TTL `MaxLeaseTTL` in a cap deployment
+        ttlCapReq γk.lt.cap (apply.withHeader rq₀ hm)⌝ ∗
       (⌜rqRevGrantId γk.lm (apply.withHeader rq₀ hm) ≠ none⌝ → realTimeLbK γk τ0) ∗ srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗
       grantIdOwn γk (apply.withHeader rq₀ hm)) ∨
     ⌜adminPropOk (apply.withHeader rq₀ hm) ∧
@@ -774,6 +776,7 @@ theorem kv_prop_au_cmp_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       ipureintro
       exact kvInvOn_facts_snoc γ γk L e Hok hidx' hc hclaim (by omega)
         (fun _ rq' h' => by rw [hdec'] at h'; cases h'; rw [hform.1.1.1]; decide)
+        (ttlNxEntry_nonGrant _ e d rq hed hdec (by rw [hform.1.1.1]; decide))
     imodintro
     iintro !>
     itrivial
@@ -867,12 +870,13 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           (commitOkOn_plainP _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
           (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainP_nonCmp _ hplain)) (by omega)
           (fun h => by rw [hau] at h; cases h)
+          (ttlNxEntry_nonGrant _ e d _ hed hdec (plainP_nonGrant γk.lm _ hplain))
       imodintro
       iintro !>
       itrivial
   · -- a write (auth-lease S3b: plain or leased, a grant or a revocation), with its client's update
     -- fired at most once, when granted
-    obtain ⟨hplain, hop, hshape, hQr, hcl0⟩ := Hop
+    obtain ⟨hplain, hop, hshape, hQr, hcl0, httl⟩ := Hop
     replace hplain : writePropOk γk.lm (apply.withHeader rq₀ hm) := hplain
     subst hQr
     have hna := writePropOk_noAdmin γk.lm (apply.withHeader rq₀ hm) hplain
@@ -932,6 +936,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         (commitOkOn_L _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
         (cmpEntryOk_nonCmp γk L e d _ hed hdec (writePropOk_nonCmp _ _ hplain)) (by omega)
           (fun h => by rw [hau] at h; cases h)
+          (ttlNxEntry_of_req _ e d _ hed hdec httl)
       by_cases hg : grantedAt γk (apply.withHeader rq₀ hm) L
       · -- granted: the client's update fires at the commit
         icases Hucl with ⟨-, Hcommit⟩
@@ -1133,6 +1138,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           exact kvInvOn_facts_snoc γ γk L e Hok hidx' hc
             (cmpEntryOk_nonCmp γk L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
             (fun h => by rw [hau] at h; cases h)
+            (ttlNxEntry_nonGrant _ e d _ hed hdec (adminKindOk_nonGrant _ hadm.1))
         imodintro
         iintro !>
         iunfold adminPropRes
@@ -1204,6 +1210,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx' hc
           (cmpEntryOk_nonCmp γk L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
           (fun h => by rw [hau] at h; cases h)
+          (ttlNxEntry_nonGrant _ e d _ hed hdec (adminKindOk_nonGrant _ hadm.1))
         by_cases hr : admRec γk (apply.withHeader rq₀ hm) L
         · -- recorded: the history grows by the state after the entry
           have hae := (admEntry_iff_admRec γk L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)).2 hr

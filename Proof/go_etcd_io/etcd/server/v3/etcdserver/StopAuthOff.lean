@@ -97,7 +97,7 @@ theorem authOwn_disabled (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthN
   imodintro
   iframe Ho
   ipureintro
-  obtain ⟨-, -, -, hc, -, -, -, -, -, hnae⟩ := Hok
+  obtain ⟨-, -, -, hc, -, -, -, -, -, hnae, -⟩ := Hok
   have he : admStates γr.kv A₀ = admStates γr.kv L₀ := admStates_eqv γr.raft γr.kv A₀ L₀ heqv hc
   have hall : ∀ x ∈ auth.bootState :: admStates γr.kv A₀, x.enabled = false := by
     intro x hx

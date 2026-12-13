@@ -34,7 +34,9 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authlease.A
 theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName)
     (γa : auth.AuthNames) (who : GoString) (conn : Loc) (c : GrpcMd) (n : Nat) (ttl : w64)
     (Q : w64 → KVState → IProp GF) (Φ : LeaseGrantRespM → IProp GF)
-    (hout : c = akOut who) :
+    (hout : c = akOut who)
+    -- (#90 lease-timing, ttl-cap) a TTL the deployment grants (the program's `grantTTL`, `MaxLeaseTTL`)
+    (hcap : ρ.kv.lt.cap = true → sint.Z ttl = 946080000) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
           (|={⊤}=> akTokSeen γa who tok) -∗ leaseCheckFrom (srvTLSId s) E tok n K -∗ Φ m) ∗
@@ -65,6 +67,8 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
   iexists Q
   isplitr
   · simp only [leaseGrantPermitM]
+    isplitr
+    · ipureintro; exact hcap
     iintro %id
     ihave Hau1 := Hau $$ %id
     ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ (Q id) $$ Hmd Hau1

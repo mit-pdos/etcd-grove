@@ -862,12 +862,16 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
     ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
-      (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
+      (γk.au = false → noAdminAbove γk.c0 L) ∧ ttlNxLog γk.lt.cap L⌝ ∗
     kvWork γ.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L) ∗
   kvDepInv γk ∗ leaseTimeInvK γk γ ∗
   -- (#90 pg64, coordinator-E #84 7608895673) the member's minimum lease TTL the cluster's (`SrvRaft.mt`);
   -- (#90 pg77 (d), approved #84 7613089422) the promotion's extension `D` not negative (`lease.minTTLCfg_D_pos`)
-  ⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D⌝)
+  -- (#90 lease-timing, ledger Session 63) in a deployment that grants only `MaxLeaseTTL` (`γk.lt.cap`), the minimum
+  -- TTL at most it; (#90 lease-timing, ttl-cap) and such a deployment has auth on (`γk.au`: only auth-on clusters grant
+  -- only `MaxLeaseTTL`, so the auth-off grant permit carries no TTL fact)
+  ⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D ∧ (γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000) ∧
+    (γk.lt.cap = true → γk.au = true)⌝)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
@@ -887,7 +891,23 @@ theorem kvInv_D (γ : ServerRaftNames) (γk : KVNames) :
   iintro H
   iunfold kvInv at H
   icases H with ⟨-, -, -, %h⟩
-  ipureintro; exact h.2
+  ipureintro; exact h.2.1
+
+/-- (#90 lease-timing, ledger Session 63) In a cap deployment the minimum TTL is at most `MaxLeaseTTL`. -/
+theorem kvInv_capMt (γ : ServerRaftNames) (γk : KVNames) :
+    kvInv (GF := GF) γ γk ⊢ ⌜γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000⌝ := by
+  iintro H
+  iunfold kvInv at H
+  icases H with ⟨-, -, -, %h⟩
+  ipureintro; exact h.2.2.1
+
+/-- (#90 lease-timing, ttl-cap) A cap deployment has auth on (`kvInv`'s last conjunct). -/
+theorem kvInv_capAu (γ : ServerRaftNames) (γk : KVNames) :
+    kvInv (GF := GF) γ γk ⊢ ⌜γk.lt.cap = true → γk.au = true⌝ := by
+  iintro H
+  iunfold kvInv at H
+  icases H with ⟨-, -, -, %h⟩
+  ipureintro; exact h.2.2.2
 
 end defsHF
 
@@ -962,7 +982,11 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0)
     (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none))
-    (hmt : γk.lt.mt = γ.raft.mt) (hD : 0 ≤ γk.lt.D) :
+    (hmt : γk.lt.mt = γ.raft.mt) (hD : 0 ≤ γk.lt.D)
+    (hcapmt : γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000 :=
+      by first | (intro h; simp at h; done) | assumption)
+    (hcapau : γk.lt.cap = true → γk.au = true :=
+      by first | (intro h; simp at h; done) | assumption) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
       kvDepInv γk -∗ leaseTimeInvK γk γ -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] -∗
@@ -972,7 +996,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iunfold kvInv
   isplitl [HL Hσ Hh Hd Heo Hgs]
   rotate_left
-  · imodintro; iframe Hsh Hlti; ipureintro; exact ⟨hmt, hD⟩
+  · imodintro; iframe Hsh Hlti; ipureintro; exact ⟨hmt, hD, hcapmt, hcapau⟩
   iapply inv_alloc
   inext
   iexists []
@@ -986,7 +1010,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   isplitr
   · ipureintro
     refine ⟨fun m hm => by simp at hm, detLogOn_nil _ _ _, ?_, hc, hch, ⟨hlog, hln⟩, hrl, ⟨hl0,
-      by simp⟩, fun i m hm => by simp at hm, fun _ m hm => by simp at hm⟩
+      by simp⟩, fun i m hm => by simp at hm, fun _ m hm => by simp at hm, fun m hm => by simp at hm⟩
     intro n m hm; simp at hm
   isplitr
   · iunfold kvWork

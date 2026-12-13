@@ -881,7 +881,8 @@ theorem reqPropOkM_true_write (γ : ServerRaftNames) (γk : KVNames)
   isplitr
   · ipureintro
     exact ⟨Or.inl (plainReqL_of_plainReq _ _ ⟨hp.1, putgetKind_header _ _ hp.2⟩), hop,
-      rqShape_mono _ _ hs, rfl, hc0⟩
+      rqShape_mono _ _ hs, rfl, hc0, fun _ hk => absurd hk
+        (plainReqL_nonGrant γk.lm _ (plainReqL_of_plainReq γk.lm _ ⟨hp.1, putgetKind_header _ _ hp.2⟩))⟩
   rw [grantIdOwn_withHeader]
   iapply grantIdOwn_plain γk rq hp
 
@@ -891,7 +892,8 @@ with its id's claim right, a revocation). -/
 theorem reqPropOkM_true_writeL (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (op : KVOp)
     (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat) (L₀ : List EntryModel) (hp : writePropOk γk.lm rq)
-    (hop : reqKVOp rq = some op) (hs : rqShape γk.lm rq) (hc0 : rq.leaseRevokeClaim = W64 0) :
+    (hop : reqKVOp rq = some op) (hs : rqShape γk.lm rq) (hc0 : rq.leaseRevokeClaim = W64 0)
+    (httl : ttlCapReq γk.lt.cap rq) :
     (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗
         srvReqLogLb (GF := GF) γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq L₀) Q ∗
         grantIdOwn γk rq ⊢
@@ -913,7 +915,7 @@ theorem reqPropOkM_true_writeL (γ : ServerRaftNames) (γk : KVNames)
   rw [grantIdOwn_withHeader, rqRevGrantId_withHeader]
   iframe Hgo Hrt
   ipureintro
-  exact ⟨hp, hop, hs, rfl, hc0⟩
+  exact ⟨hp, hop, hs, rfl, hc0, httl⟩
 
 /-- **A mode-`on` write-free proposal's permission at any header** (`reqPropOkM true`'s first
 case). -/
@@ -1196,6 +1198,7 @@ theorem putPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrPut op) (by rw [hk]; decide)
   ihave #Hrt := rtLbImpl_of_kind (GF := GF) γk (irrPut op) 0 (by rw [hk]; decide)
   iapply reqPropOkM_true_writeL γ γk Gb' (irrPut op) (.put op) Q γc γc 0 L₀ hp hop hs rfl
+    (ttlCapReq_of_nonGrant _ _ (by rw [hk]; decide))
     $$ [$Hrt $HL₀ $Hau $Hgo]
 
 /-- **A request of a kind the auth layer checks, dispatched to an outcome other than its
@@ -1836,6 +1839,7 @@ theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrTxn tw) (by rw [hk]; decide)
   ihave #Hrt := rtLbImpl_of_kind (GF := GF) γk (irrTxn tw) 0 (by rw [hk]; decide)
   iapply reqPropOkM_true_writeL γ γk Gb' (irrTxn tw) (.txn tw.toModel) Q γc γc 0 L₀ hp hop hs rfl
+    (ttlCapReq_of_nonGrant _ _ (by rw [hk]; decide))
     $$ [$Hrt $HL₀ $Hau $Hgo]
 
 

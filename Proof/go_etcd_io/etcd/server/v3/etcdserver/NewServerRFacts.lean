@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestConf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeasesOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GrantFresh
 
 @[expose] public section
 
@@ -376,6 +377,11 @@ theorem restart_ttlPin (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft.
       □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
         srvWlt γr.kv γl id (sint.Z (lease.grantTTL mt tr))) := by
   iintro #Hkv #Hr #HA
+  -- (#90 lease-timing, the TTL tie) the applied table's TTLs at the cap when `γk.lt.cap` (the KV fact, `kv_ttlNx_lb`)
+  imod kv_ttlNx_lb γr.raft γr.kv A $$ Hkv Hr HA with %hnxL
+  have htab : ∀ q ∈ appliedTableM γr A, γr.kv.lt.cap = true → sint.Z q.2 = 946080000 := by
+    rw [appliedTableM_true, hpre, List.nil_append]
+    exact kvLeases_ttlNx γr.kv _ A hnxL.2
   imod (srvReqLogLb_of_rlogLb γr.raft ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
   iunfold kvInv at Hkv
   icases Hkv with ⟨#Hinv, -⟩
@@ -392,22 +398,26 @@ theorem restart_ttlPin (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft.
   imodintro
   imodintro
   iintro %γl %id %tr %hmem
+  obtain ⟨x, hx, hxe⟩ := List.mem_map.1 hmem
+  simp only [Prod.mk.injEq] at hxe
+  obtain ⟨rfl, rfl⟩ := hxe
+  have hid : x.1 ∈ (appliedTableM γr A).ids := hperm.subset (List.mem_map_of_mem hx)
+  obtain ⟨p, hp, hp1⟩ := List.mem_map.1 hid
+  have hx2 := hT x hx p hp hp1
+  have hnxt : γr.kv.lt.cap = true → sint.Z (lease.grantTTL mt x.2.1) = 946080000 := by
+    intro hnx
+    rw [hx2, hmt, lease.grantTTL_idem]
+    exact grantTTL_cap _ _ (hnxL.1 hnx) (htab p hp hnx)
   unfold srvWlt
   split
-  · obtain ⟨x, hx, hxe⟩ := List.mem_map.1 hmem
-    simp only [Prod.mk.injEq] at hxe
-    obtain ⟨rfl, rfl⟩ := hxe
-    have hid : x.1 ∈ (appliedTableM γr A).ids := hperm.subset (List.mem_map_of_mem hx)
-    obtain ⟨p, hp, hp1⟩ := List.mem_map.1 hid
-    have hx2 := hT x hx p hp hp1
-    iexists L₀, p.2
+  · iexists L₀, p.2
     isplitr
     · rw [hrl]; iunfold srvReqLogLb at HL0; iexact HL0
     ipureintro
-    refine ⟨?_, ?_⟩
+    refine ⟨?_, ?_, hnxt⟩
     · rw [hlv, ← hp1]; exact hp
     · rw [hx2, hmt, lease.grantTTL_idem]
-  · itrivial
+  · ipureintro; exact hnxt
 
 /-- (Probe P5; the restart contract's clause (G)) **The members' peer URLs at a committed log are the
 boot log's** (`committed_peerURLs`, with the KV invariant). -/

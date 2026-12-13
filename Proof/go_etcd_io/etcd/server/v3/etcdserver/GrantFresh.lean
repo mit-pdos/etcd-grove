@@ -876,6 +876,49 @@ theorem revokedK_of_gone (γr : ReadNames) (γl : GName) (id : w64) (hlm : γr.k
     have hn : id ∉ (kvLeases γr.kv Pg).ids := fun h => hout ((hx id).1 ((hcx id).2 ((hcg id).1 h)))
     iapply (revokedK_of_logRevoked γr.raft γr.kv Pg id hlm (hrev Pg (List.prefix_refl _) hn)) $$ Hinv Hr HPg
 
+/-- (#90 lease-timing, ledger Session 63) **`ttlNxLog` passes to a committed prefix** given as
+`srvRLog_lb`'s `opsOf` prefix (an entry dropped by `opsOf`, a filler or an empty `ConfChangeV2`, has no data, so
+`ttlNxEntry` holds of it vacuously; `logRevGrantIds_opsOf`'s argument). -/
+theorem ttlNxLog_of_opsPrefix (nx : Bool) (A L : List EntryModel) (hL : ttlNxLog nx L)
+    (hp : opsOf (A.map EntryModel.toLE) <+: L.map EntryModel.toLE) : ttlNxLog nx A := by
+  intro m hm
+  by_cases hd : m.data = []
+  · intro _ _ hne; exact absurd hd hne
+  have hmem : m.toLE ∈ opsOf (A.map EntryModel.toLE) := by
+    unfold opsOf
+    refine List.mem_filter.2 ⟨List.mem_map.2 ⟨m, hm, rfl⟩, ?_⟩
+    simp [LogEntry.isFiller, LogEntry.isEmptyV2, EntryModel.toLE, hd]
+  obtain ⟨m', hm', he⟩ := List.mem_map.1 (hp.subset hmem)
+  have ht : m'.typ = m.typ := congrArg LogEntry.type he
+  have hdd : m'.data = m.data := congrArg LogEntry.data he
+  have h' := hL m' hm'
+  unfold ttlNxEntry at h' ⊢
+  rw [← ht, ← hdd]
+  exact h'
+
+/-- (#90 lease-timing, the TTL tie, ledger Session 62) **THE KV FACT: a committed log's grants are at
+`MaxLeaseTTL` in a deployment that grants only it (`γk.lt.cap`), and the cluster's minimum TTL is at most it** (`ttlNxLog`, with `kvLeases_ttlNx`
+for its table). The one point the server's TTL pin (`srvWlt`, `srvGrantTtlEv`) takes the KV leg from: proved from
+`kvInv`'s conjuncts (the committed log's `ttlNxLog`, from `reqPropOkL`'s TTL conjunct and the grant permit; the
+minimum's bound, `kvInv_capMt`). -/
+theorem kv_ttlNx_lb (γ : ServerRaftNames) (γk : KVNames) (P : List EntryModel) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ P ={⊤}=∗
+      ⌜(γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000) ∧ ttlNxLog γk.lt.cap P⌝ := by
+  iintro #Hinv #Hr #HP
+  ihave %hmt := kvInv_capMt γ γk $$ Hinv
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
+    L P $$ Hr HL HP with ⟨HL, %Hp⟩
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  exact ⟨hmt, ttlNxLog_of_opsPrefix _ P L Hok.2.2.2.2.2.2.2.2.2.2 Hp.2.2⟩
+
 /-- (#90 S8c, 5e texts 3 and 4′, ledger pg70; pg74) **A grant entry's evidence at the KV invariant**: for a committed
 grant `m` after `A`, the server's grant evidence (`srvGrantEv`) at the claim `kvClaim γk A` and TTL evidence
 (`srvGrantTtlEv`) of its grant `g`, given (in a revocable deployment) that the table after `m` holds `g`
@@ -888,6 +931,12 @@ theorem kv_grantEvs_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
         ⌜γk.lm = .revocable → (g.id, g.ttl) ∈ kvLeases γk (A ++ [m])⌝ -∗
         srvGrantEv γk g.id (uint.nat (kvClaim γk A)) ∗ srvGrantTtlEv γk g.id g.ttl T i := by
   iintro #Hinv #Hr #HA
+  -- (#90 lease-timing, the TTL tie) the grant's lessor TTL at the cap when `γk.lt.cap` (the KV fact, `kv_ttlNx_lb`)
+  imod kv_ttlNx_lb γ γk (A ++ [m]) $$ Hinv Hr HA with %hnxL
+  have hcap : ∀ g : apply.LeaseGrantModel, rq.leaseGrant = some g → γk.lt.cap = true →
+      sint.Z (lease.grantTTL γk.lt.mt g.ttl) = 946080000 := fun g hg hnx =>
+    grantTTL_cap _ _ (hnxL.1 hnx)
+      (hnxL.2 m (List.mem_append_right _ (List.mem_singleton_self _)) hnx ht hd rq g hdec hk hg)
   by_cases hrev : γk.lm = .revocable
   · cases hgl : rq.leaseGrant with
     | none =>
@@ -925,6 +974,7 @@ theorem kv_grantEvs_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
         iexists P
         iframe HP
         ipureintro
+        refine ⟨?_, hcap g0 hgl⟩
         rw [h5]
         exact hm
   · imodintro
@@ -935,6 +985,6 @@ theorem kv_grantEvs_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
       itrivial
     · unfold srvGrantTtlEv
       rw [if_neg hrev]
-      itrivial
+      ipureintro; exact hcap g hg
 
 end defs

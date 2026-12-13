@@ -42140,6 +42140,18 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      lessor's lease cells: `Grant` writes `0`, `Checkpoint` only `0`), which `Promote` reads (`HRm`). No new
      lessor fact is needed for it.
   4. No statement, axiom or trusted text changes: `xPayload` is a defs-tier definition of the lessor's invariant.
+  6. **Defect in item 4 (found 2026-12-13, round 3, before any edit; decision open, for the coordinator).** Item 4's
+     fact pins the *client's* TTL whenever `nx`, and `nxOf .mono _ = true`: every monotone-mode grant would have to
+     ask for 946080000. `examples/etcd/leasegrant` (mono, `Main.lean:111-173`) grants `grantTTL = 600`
+     (`leasegrant.go:33`), a fixed driver: its closed theorem cannot supply the premise. In the dist tree the
+     premise would also have to enter the `Serve_dist` table's grant entries (`S2Interim.etcdLeaseGrantSpecV`,
+     mono; `SvcOnDefs.etcdLeaseGrantSpecVOn`, auth-on revocable) and the client axioms' PREs (`Lease_Grant_dist`,
+     `Lease_GrantOn_dist`): trusted text. The permit's three named specs (`EtcdServer.LeaseGrant.spec`,
+     `LeaseServer.LeaseGrant.spec`, `etcdLeaseGrantSpecOnW`) are theorems/definitions, not axioms. Auth-on grants
+     commit through `reqPropOkOn`'s write form (`ProposeOn.lean:588`), so item 4's conjunct is needed there too.
+     Proposed: at `.mono` the tie over what the lessor records (`leasesNoExpiry`: nothing expires; whether
+     `Remaining_pos`'s use at `.mono` needs the cap is the question), the cap only at `revocable ∧ au`; texts and the untrusted ripple in
+     `/shared/tmp/lease-ttl-kv-text.md`.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
@@ -42270,3 +42282,10 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
     `AdequacyClient.nodeBoot` until the boot's clock assumption (d1a) supplies it there.
   - **Trust base.** No axiom, no trusted definition; the `sorry` moves from `leasetiming.Node.wp_proof` to `nodeBoot`.
   - **Decision.** Untrusted (#90 brief, Session 62); reported with the sha.
+- **Session 63 (2026-12-13): the TTL tie's KV leg keyed on `γk.lt.cap` (#90; coordinator's decision, #84 7680057691:
+  `leasegrant` runs mono at TTL 600, so not `nxOf`).** Defect: `kvInv` said nothing of committed grants' TTLs, so the
+  server pin's `kv_ttlNx_lb` was a `sorry`. Change (untrusted, no axiom or POST touched): `kvInv` gains
+  `ttlNxLog γk.lt.cap L` and `cap → sint.Z mt ≤ 946080000`; `reqPropOkL`'s grant form and `reqPropOkOn`'s write form
+  gain `ttlCapReq γk.lt.cap rq`. Left: the permit's TTL fact (`leaseGrant_ttlCap`, a marked `sorry` at the two grant
+  producers, to move into `leaseGrantPermitM`) and the pure `ttlNxLog_of_opsPrefix`. Decision: approved by the
+  coordinator's brief; WIP, unbuilt (`scratch/ltttl4-handoff.md`).
