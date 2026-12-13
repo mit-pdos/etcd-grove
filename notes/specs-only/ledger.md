@@ -45985,3 +45985,12 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
   the concrete synchronized read, certificates of all prefixes, live view
   evidence, and the step credit retained for crash. Return the live receipt
   for the store and the view and application token for the code.
+
+### 2026-12-12 — W33, allocation under the store opening (I-W, I-R)
+
+- Extend the seed theorem to the ambient mask E. The store can be open when
+  using it. Taking a physical lower bound through the accessor requires
+  ↑walHistKN ⊆ E. The authority transfer and live allocation use no larger mask.
+- Put the proof in InvWalCrashSeed, alongside InvWalCrashSteps. Keep the old
+  proof and statement unchanged to avoid rebuilding its extensive dependency
+  tree for unrelated agents. The new theorem handles every seed and mask.
