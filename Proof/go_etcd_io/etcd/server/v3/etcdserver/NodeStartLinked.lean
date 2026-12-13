@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTermsFromStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridgeLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootApplyCC
 
 @[expose] public section
 
@@ -221,7 +222,7 @@ theorem raftNode_of_StartNode
   ihave #Hni : isRaftNodeIfc E γw (rnNodeIface γw) $$ []
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
-      (wp_ApplyConfChange γw.node)
+      (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'
@@ -529,7 +530,7 @@ theorem raftNode_of_RestartNode
   ihave #Hni : isRaftNodeIfc E γw (rnNodeIface γw) $$ []
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
-      (wp_ApplyConfChange γw.node)
+      (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv' : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'

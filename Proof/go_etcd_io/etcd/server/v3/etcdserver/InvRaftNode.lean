@@ -608,6 +608,46 @@ theorem rnRestartOk_bootK0 (γ : RNNames GF) :
 instance rnRestartOk_persistent (γ : RNNames GF) : Persistent (rnRestartOk (GF := GF) γ) := by
   unfold rnRestartOk; infer_instance
 
+/-- (I-N; member-start lead 16) **The ghost log is committed**: at a first start it is the log handed out; at a
+restart (`pre = []`) the longer of that log and the backend's `a0`, two committed logs (`srvRLogLb_prefix`). -/
+theorem rnGhost_rlog (γ : RNNames GF) (γs : ServerRaftNames) (L : List EntryModel)
+    (hnm : γs.raft = γ.node ∧ γs.pre = γ.pre ∧ uint.Z γs.ai0 = γ.pre.length) :
+    rnRestartOk γ ∗ srvRLogLb γs L ⊢ ∃ G, srvRLogLb γs G ∗ ⌜γs.pre ++ G = rnGhost γ L⌝ := by
+  unfold rnRestartOk
+  iintro ⟨#Hr, #Hlb⟩
+  icases Hr with ⟨-, (%Ha | ⟨%Hp, #HA, -⟩)⟩
+  · iexists L
+    iframe Hlb
+    ipureintro
+    unfold rnGhost
+    rw [Ha.1, hnm.2.1]
+    simp
+  · replace Hp := Hp.1
+    have hγs : γs = γ.srv := by
+      obtain ⟨h1, h2, h3⟩ := hnm
+      rw [Hp] at h2 h3
+      simp only [List.length_nil] at h3
+      have h0 : γs.ai0 = W64 0 := by word
+      cases γs; simp only at h1 h2 h0; subst h1 h2 h0
+      unfold RNNames.srv; rw [Hp]
+    subst hγs
+    ihave %Hc := srvRLogLb_prefix γ.srv γ.a0 L $$ [HA Hlb]
+    · iframe HA Hlb
+    have hpre : γ.srv.pre = [] := by rw [hnm.2.1, Hp]
+    unfold rnGhost
+    rw [Hp, hpre]
+    simp only [List.nil_append]
+    rcases Hc with h | h
+    · iexists L
+      iframe Hlb
+      ipureintro
+      rw [List.drop_eq_nil_of_le h.length_le, List.append_nil]
+    · iexists γ.a0
+      iframe HA
+      ipureintro
+      obtain ⟨R, hR⟩ := h
+      rw [← hR, List.drop_left]
+
 /-- (2026-11-24, D6 T4 option (a), item 1) **L1's mark at a restart**: a restarted node's backend log
 `a0` is marked committed before its campaigns up to the restart's term (raft's `cmtBefore`). -/
 theorem rnRestart_cmtBefore (γ : RNNames GF) :
@@ -1021,7 +1061,10 @@ def isRaftNodeIfc (E : RNEnv GF) (γ : RNNames GF) (n : GoInterface) : IProp GF 
       {{ (ch : Loc), RET #ch; isReadyChan γ.nl γ.node.cl srvClusterN ch }}) ∗
     -- (D43 M3) with the view after the batch, its conf entries applied
     □ (∀ (d ce es : List EntryModel) (p : HardStateM) (S : RaftState) (r : StateType),
-      {{ rnBusyN γ d ce es p S r ∗ rnCfgAt γ (d ++ ce) ∗ rnAdvReceipt γ d ce es ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) }}
+      -- (I-N; member-start lead 16) the batch's log committed and the restart data: the ghost log committed
+      -- (`rnGhost_rlog`), for a boot-pending view's guard
+      {{ rnBusyN γ d ce es p S r ∗ rnCfgAt γ (d ++ ce) ∗ rnAdvReceipt γ d ce es ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗
+          rnRestartOk γ ∗ srvRLogLb E.γr.raft (d ++ ce) }}
         (App (Val #(methods ni.ty go!"Advance" ni.v)) (Val #()))
       -- (2026-10-30, the repair) and the node's applied index past the committed log handed out
       {{ RET #(); rnDrv γ (d ++ ce) p S r ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗

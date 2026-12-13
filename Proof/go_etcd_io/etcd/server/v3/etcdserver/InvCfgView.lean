@@ -574,6 +574,16 @@ abbrev srvMemIds_cfg.law : Prop :=
     srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ L ⊢
       |={E}=> ⌜srvMemIds (W64 0) γ.raft.boot k0 (γ.pre ++ L) = γ.raft.cfg⌝
 
+/-- (I-N; member-start lead 16) **The law `srvMemIds_pend_law_holds`** (`BootApplyCC.lean`), stated here for
+`isRaftNodeIfc_of_isNode` (its import cone stays below `BootApplyCC`): a view whose membership is the applied
+members' ids after a committed log is boot-pending only at or past that log's end (and past `k0`): `Advance`'s
+pending guard. -/
+abbrev srvMemIds_pend.law : Prop :=
+  ∀ (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (v : ConfigView),
+    v.membership = Membership.simple (srvMemIds (W64 0) γ.raft.boot k0 (γ.pre ++ L)) →
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ L ⊢
+      |={⊤}=> ⌜bootPend γ.raft.cl v.applied v.membership → max k0 (γ.pre ++ L).length ≤ v.applied⌝
+
 /-- (2026-10-30, the repair; D3) **No committed log has a `RemoveNode`**: its v1 conf entries are
 the server's (`srv_committed_ccBoot`), `AddNode`s (`ccApplyOk`). What `dvView_cc`'s premise asks of
 the log before the entry. -/
