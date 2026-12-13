@@ -47114,3 +47114,41 @@ condition survives. Standalone lemmas only, no spec or trust change.
   `dataRepB`, its allocation at the open (`DataBornOpen`) and the field `DataGB.γrm` (and its slot in `DataGB.code`) are
   deleted; the call sites that destructured the row lose the slot. This supersedes the amendment's "Corrections".
 - **Scope.** `DataGB` and `dataRepB` are outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's removal facts gain a take disjunct (`rmTB`); item 1's live install (data-r5 lead 3)
+
+- **Spec:** the born store's snapshot directory removal facts: `dirHB` (the generation's directory invariant),
+  `restartDMB.Rm` (what `srvSnapROL L.Rm`, `storage.Release` and `SaveDBFrom` see at a lent start), `DataGB`,
+  `dataRepB`. I-S, I-B.
+- **Defect:** under 303b2db0e62 (option (i)) the directory invariant is at `rmLiveB γf WLb` (floor ∧ `WLb`). A live
+  install takes the image `j` out of that invariant (`snapDir_takeQ_mask`: the only producer of the sealed
+  `storage.snapHeldQ` that `OpenSnapshotBackend` renames), and the take must store `□ Rm j` there. With `Rm = rmLiveB`
+  that needs the floor at `j`, but the floor is bounded by the running backend's durable data (`bornFloor`,
+  `metaIdx Dl < j` at an install, server.go:1057). So the take is unprovable. The overlay had the same need: its
+  `dataRmG`'s third disjunct, the live mark `dataLMark` (robust/DataLive.lean, `dataLiveTake`).
+- **Change (untrusted; I-S, I-B):**
+  - `DataGB.γT`, a new field: the generation's taken-index map (`GMap w64 Unit`), with pins
+    `takenB g k := ghostMapElem g.γT k □ ()`.
+  - The removal facts become `rmTB g γf WLb k := rmLiveB γf WLb k ∨ takenB g k`. They apply to `dirHB`'s invariant,
+    `dataRunB`'s directory in the `run` arm, and `restartDMB.Rm` (`g` from `γf` by `gnAtB`).
+  - The row `takeRowB g γf WLb x := ∃ T, ghostMapAuth g.γT 1 T ∗ □ ∀ k ∈ T, ⌜x = some k⌝ ∨ rmLiveB γf WLb k`, where `x`
+    is the install in flight. It sits in `dataRepB` at `x = none` until the `run` arm carries the install (step B).
+  - The take mints `takenB g j` into the invariant only. Code gets no copy, so no `Release` can use it.
+  - A crash at `x = none` converts `rmTB` to `rmLiveB` with the row (`takenB k` ∗ authority ⇒ `k ∈ T` ⇒ `rmLiveB k`).
+    The refutation of a held image's removal (`runB_crash`'s `Hnr`) reads the row's authority as a frame.
+  - At the rename's completion (`daRenDone`, step B) the floor reaches `metaIdx Ds ≥ j`, and `WLb j` is
+    `optLb WLb d.prov`'s. So the in-flight `j` gets `rmLiveB j`, and the row returns to `x = none`.
+- **Why not reuse the receipt map (`recRowB`, `snapRecF`):** receipts are public (`srvSnapSd`). With
+  `Rm ⊇ recorded`, `Release` could remove a held image above the floor, and the crash's held-image refutation fails.
+- **Plan (item 1, in green steps):**
+  - (A) This change at `x = none`: `γT`, `takenB`, `rmTB`, `takeRowB`, the open's allocation, the run crash's
+    conversion, and `restartDMB.Rm`.
+  - (B) The `run` arm with the install in flight (`x = some j`). Lend, then rename rows beside the running pin, with
+    `d.ren = some j` from the rename on. Its crash joins `bornRen_crash`'s pair outcome with `runB_crash`'s commit
+    invariant.
+  - (C) The take, rename, durable and open updates (born counterparts of `dataLiveTake`, `dataLive_renM`,
+    `dataLiveRecOpen` and `dataPostRunL`).
+  - (D) `SrvLentAt` restated over the born store, then `ApplyAllSnapCrash`, `applySnapshot.specSnapM`'s
+    `srvLiveTaken` and `SnapApplyWalkCrash` ported.
+- **Scope.** All of it is outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+  `snapDirInvK` and the snapshot axioms are unchanged: `rmTB` is only a new instance of their `Rm` parameter.
