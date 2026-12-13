@@ -47868,3 +47868,17 @@ snapshot record. Preserve this fact from the committed owner's clean
 read in the pending tail predicate. The deciding Save needs it to know
 that raising the commit brings only the newly written snapshot into
 the read. The clean open arm, closed handle and owning store are unchanged.
+
+## #92 7665505012 W06 C12 open after close
+
+I-W, I-CU. Prove cu.reopen.law over seamCatch with a local access
+lemma for the existing owner at walAuMask. The first-open helper
+wp_storeR requires the unopened pin and histAtR at the current
+history. After catch-up the pin names the owner and histAtR still
+names the original history. Open storeInvR and walHistInvK together
+for each atomic operation, retaining both names. The pending share
+rules out handoff and the store's history half rules out a taken
+owner. Use the common normalized history and clean closed read to
+show that RecordSnapshotDrop writes nothing. Allocate a fresh live
+handle at the same incarnation, history name and metadata, preserving
+the owner. No change to the caller, trusted specs or invariants.
