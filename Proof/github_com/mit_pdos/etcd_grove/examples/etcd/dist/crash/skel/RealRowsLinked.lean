@@ -11,6 +11,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUCreateLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUTouchS
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -282,6 +283,13 @@ theorem touch (L : GooseLocalGS etcdDistGF)
          dataU.touchMember_holds (memberDataNU c d bl i) (image c d bl)
             ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) L cfg hc.1.symm hT⟩
 
+
+/-- I-R, I-W, I-B, I-S, I-CU, I-F. W09/W10: the start law (6) at this member. Its `BuiltR` is `builtRE a.seams`
+(the facade's one row at every disk state, member-start lead 8), so `start_of_E` gives it from the crash-mode
+`Start` at every mode whose facts hold. -/
+theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i := by
+  intro L γm ds lg _ _ wpL hrb
+  exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ wpL hrb
 
 /-- I-M. The fully assembled six fields. The walk and canonical Start are consumed
 at the actual member names. No claim about other choices of deployment is needed. -/

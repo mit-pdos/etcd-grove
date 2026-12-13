@@ -154,9 +154,11 @@ theorem W02_fresh
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FW L) cfg) :
     newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i := by sorry
 
-/-- W09/W10. Link the common Start proof to the full post. -/
+/-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
+the full post. -/
 theorem W09_W10_start :
-    Robust.MemberDiskI.start.law (ImgR.IB (realR d π bl c i)) c d bl i := by sorry
+    Robust.MemberDiskI.start.law (ImgR.IB (realR d π bl c i)) c d bl i :=
+  X04.start c d bl i (inputs π bl c d i)
 
 end Pending
 open _root_.Perennial.EtcdGrove.etcd_dist.Skel.Pending
