@@ -419,6 +419,282 @@ theorem storeBindR_tornNm (γw γb : GName) (x : CrashNames) :
   iexists γd, γf, γb, x.toList
   iexact H
 
+section storeFlag
+open Perennial.EtcdGrove.Robust (walNz)
+
+/-- `walTornI` is timeless (a persistent ghost-map element). -/
+instance walTornI_timelessR (Wg : WalFs.WalGS GF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+    (dir : GoString) (i : Nat) : Timeless (WalFs.walTornI (W := Wg) dir i) := by
+  unfold WalFs.walTornI; infer_instance
+
+
+/-- **The T3 torn flag's authority with its invariant** (I-W, I-S): the flag `γT` is clear (`0`) or set (`1`); set, the
+incarnation `i` of the area `a` is torn and the history `Hc` wrote something (`walNz Hc ≠ []`, codex-1's strengthening:
+it excludes `walRestRepH`'s blank arms). Held by the WAL's owner beside the files at the same `a`, `i`, `Hc`. -/
+def tornFlagR (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) : IProp GF :=
+  iprop(∃ n : Nat, monoNatAuthOwn γT 1 n ∗ ⌜n ≤ 1⌝ ∗
+    (⌜n = 1⌝ → (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) ∗
+      ⌜walNz Hc ≠ []⌝))
+
+instance tornFlagR_timeless (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
+    Timeless (tornFlagR γT a i Hc) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  unfold tornFlagR; infer_instance
+
+/-- **The clear flag at any area, incarnation and history** (the fresh boot's: `memberShareD`'s
+`monoNatAuthOwn (c.tornF id) 1 0`, and a clear flag across a crash). -/
+theorem tornFlagR_clear (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
+    monoNatAuthOwn (GF := GF) γT 1 0 ⊢ tornFlagR γT a i Hc := by
+  iintro Ha
+  iunfold tornFlagR
+  iexists 0
+  iframe Ha
+  isplitr
+  · ipureintro; omega
+  iintro %h; exact absurd h (by omega)
+
+/-- **The flag is clear, or set with its facts** (the two cases are different facts: a torn incarnation or not). -/
+theorem tornFlagR_cases (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
+    tornFlagR (GF := GF) γT a i Hc ⊢ monoNatAuthOwn γT 1 0 ∨
+      monoNatAuthOwn γT 1 1 ∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) ∗
+        ⌜walNz Hc ≠ []⌝ := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro H
+  iunfold tornFlagR at H
+  icases H with ⟨%n, Ha, %hn, Hs⟩
+  rcases (by omega : n = 0 ∨ n = 1) with rfl | rfl
+  · ileft; iexact Ha
+  · iright
+    icases Hs $$ %rfl with ⟨Ht, %hz⟩
+    iframe Ha Ht
+    ipureintro; exact hz
+
+/-- **The mint** (`walKeepR_vse`'s torn arm): a torn incarnation with a nonempty writing history sets the flag, and
+gives its lower bound (the non-return witness). -/
+theorem tornFlagR_mint (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) (hz : walNz Hc ≠ []) :
+    ⊢ tornFlagR (GF := GF) γT a i Hc -∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) ==∗
+      tornFlagR γT a i Hc ∗ monoNatLbOwn γT 1 := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro H #Ht
+  iunfold tornFlagR at H
+  icases H with ⟨%n, Ha, %hn, -⟩
+  imod mono_nat_own_update (γ := γT) 1 hn $$ Ha with ⟨Ha, #Hlb⟩
+  imodintro
+  iframe Hlb
+  iunfold tornFlagR
+  iexists 1
+  iframe Ha
+  isplitr
+  · ipureintro; omega
+  iintro -
+  iframe Ht
+  ipureintro; exact hz
+
+/-- **The set flag read at its lower bound** (the open's `nr = true` arm and the owner-side `nrBlank`): the torn fact and
+the nonempty history, the flag handed back. -/
+theorem tornFlagR_lb (γT : GName) (a : WalA GF) (i : Nat) (Hc : WalHist) :
+    ⊢ tornFlagR (GF := GF) γT a i Hc -∗ monoNatLbOwn γT 1 -∗
+      tornFlagR γT a i Hc ∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i) ∗
+        ⌜walNz Hc ≠ []⌝ := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro H #Hlb
+  iunfold tornFlagR at H
+  icases H with ⟨%n, Ha, %hn, Hs⟩
+  ihave %hv := monoNatLbOwn_valid γT 1 n 1 $$ Ha Hlb
+  have h1 : n = 1 := by omega
+  ihave ⟨#Ht, %hz⟩ := Hs $$ %h1
+  iframe Ht
+  isplitl
+  · iunfold tornFlagR
+    iexists n
+    iframe Ha
+    isplitr
+    · ipureintro; exact hn
+    iintro -
+    iframe Ht
+    ipureintro; exact hz
+  ipureintro; exact hz
+
+/-- **The restart store's flag** (I-W, I-S; WAL lead 78): the member's flag `γT` that the store names (`tornNmR`), clear
+or set; set only before the handle step (`p.2 = none`), with the files at rest (`H = Hs0`, no drop record), a history
+that wrote something, the store's incarnation `p.1` torn, and the mint permit `γm` deposited here. One fact in every
+phase of the store; `n = 0` after the handle step. -/
+def storeFlagR (a : WalA GF) (γw : GName) (p : PinR) (Hs0 H : WalHist) : IProp GF :=
+  iprop(∃ (γT γm : GName) (n : Nat), tornNmR γw γT γm ∗ monoNatAuthOwn γT 1 n ∗ ⌜n ≤ 1⌝ ∗
+    (⌜n = 1⌝ → ⌜p.2 = none ∧ H = Hs0 ∧ walNz Hs0 ≠ []⌝ ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir p.1) ∗ token γm))
+
+instance storeFlagR_timeless (a : WalA GF) (γw : GName) (p : PinR) (Hs0 H : WalHist) :
+    Timeless (storeFlagR a γw p Hs0 H) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  unfold storeFlagR; infer_instance
+
+/-- **The code's side of the flag** (I-W, I-S; WAL lead 78): the store's names, and the mint permit (the flag is clear
+and stays clear: setting it takes the permit) or the flag's lower bound. -/
+def codeFlagR (γw : GName) : IProp GF :=
+  iprop(∃ (γT γm : GName), tornNmR γw γT γm ∗ (token γm ∨ monoNatLbOwn γT 1))
+
+instance codeFlagR_timeless (γw : GName) : Timeless (codeFlagR (GF := GF) γw) := by
+  unfold codeFlagR; infer_instance
+
+/-- **The permit keeps the flag clear** (I-W, I-S): with the permit, the store's flag is `0`, so it holds at any pin and
+history (the drop record, the handle step). -/
+theorem storeFlagR_permit (a a' : WalA GF) (γw γT γm : GName) (p p' : PinR) (Hs0 Hs0' H H' : WalHist) :
+    ⊢ storeFlagR (GF := GF) a γw p Hs0 H -∗ tornNmR γw γT γm -∗ token γm -∗
+      storeFlagR a' γw p' Hs0' H' ∗ token γm := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Hf #Hn Htk
+  iunfold storeFlagR at Hf
+  icases Hf with ⟨%γT', %γm', %n, #Hn', Ha, %hn, Hs⟩
+  ihave %hnm := tornNmR_agree γw γT γT' γm γm' $$ Hn Hn'
+  obtain ⟨_, rfl⟩ := hnm
+  rcases (by omega : n = 0 ∨ n = 1) with rfl | rfl
+  · iframe Htk
+    iunfold storeFlagR
+    iexists γT', γm, 0
+    iframe Hn' Ha
+    isplitr
+    · ipureintro; omega
+    iintro %h; exact absurd h (by omega)
+  · icases Hs $$ %rfl with ⟨-, -, Htk'⟩
+    iexfalso; iapply token_exclusive γm $$ Htk Htk'
+
+/-- **The mint** (`walKeepR_vse`'s torn arm, WAL lead 78): the permit, the store's incarnation torn and the files at rest
+set the flag; the permit goes into the store and the code gets the lower bound. -/
+theorem storeFlagR_mint (a : WalA GF) (γw γT γm : GName) (p : PinR) (Hs0 H : WalHist)
+    (hp : p.2 = none ∧ H = Hs0 ∧ walNz Hs0 ≠ []) :
+    ⊢ storeFlagR (GF := GF) a γw p Hs0 H -∗ tornNmR γw γT γm -∗ token γm -∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir p.1) ==∗
+      storeFlagR a γw p Hs0 H ∗ monoNatLbOwn γT 1 := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Hf #Hn Htk #Ht
+  iunfold storeFlagR at Hf
+  icases Hf with ⟨%γT', %γm', %n, #Hn', Ha, %hn, Hs⟩
+  ihave %hnm := tornNmR_agree γw γT γT' γm γm' $$ Hn Hn'
+  obtain ⟨rfl, rfl⟩ := hnm
+  rcases (by omega : n = 0 ∨ n = 1) with rfl | rfl
+  · imod mono_nat_own_update (γ := γT) 1 (by omega : 0 ≤ 1) $$ Ha with ⟨Ha, #Hlb⟩
+    imodintro
+    iframe Hlb
+    iunfold storeFlagR
+    iexists γT, γm, 1
+    iframe Hn Ha
+    isplitr
+    · ipureintro; omega
+    iintro -
+    iframe Ht Htk
+    ipureintro; exact hp
+  · icases Hs $$ %rfl with ⟨-, -, Htk'⟩
+    iexfalso; iapply token_exclusive γm $$ Htk Htk'
+
+/-- **The set flag read at its lower bound** (the open's lower-bound case): the store's incarnation torn, before the
+handle step, at the files at rest. -/
+theorem storeFlagR_lb (a : WalA GF) (γw γT γm : GName) (p : PinR) (Hs0 H : WalHist) :
+    ⊢ storeFlagR (GF := GF) a γw p Hs0 H -∗ tornNmR γw γT γm -∗ monoNatLbOwn γT 1 -∗
+      storeFlagR a γw p Hs0 H ∗ ⌜p.2 = none ∧ H = Hs0 ∧ walNz Hs0 ≠ []⌝ ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir p.1) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Hf #Hn #Hlb
+  iunfold storeFlagR at Hf
+  icases Hf with ⟨%γT', %γm', %n, #Hn', Ha, %hn, Hs⟩
+  ihave %hnm := tornNmR_agree γw γT γT' γm γm' $$ Hn Hn'
+  obtain ⟨rfl, rfl⟩ := hnm
+  ihave %hv := monoNatLbOwn_valid γT 1 n 1 $$ Ha Hlb
+  have h1 : n = 1 := by omega
+  subst h1
+  icases Hs $$ %rfl with ⟨%hp, #Ht, Htk⟩
+  iframe Ht
+  isplitl
+  · iunfold storeFlagR
+    iexists γT, γm, 1
+    iframe Hn Ha
+    isplitr
+    · ipureintro; omega
+    iintro -
+    iframe Ht Htk
+    ipureintro; exact hp
+  ipureintro; exact hp
+
+/-- **The code's lower bound refutes the permit** (`walKeepR_open` at `nr = true`): the store holds the permit once the
+flag is set. -/
+theorem storeFlagR_lb_permit (a : WalA GF) (γw γT γm : GName) (p : PinR) (Hs0 H : WalHist) :
+    ⊢ storeFlagR (GF := GF) a γw p Hs0 H -∗ tornNmR γw γT γm -∗ monoNatLbOwn γT 1 -∗ token γm -∗ False := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Hf #Hn #Hlb Htk
+  iunfold storeFlagR at Hf
+  icases Hf with ⟨%γT', %γm', %n, #Hn', Ha, %hn, Hs⟩
+  ihave %hnm := tornNmR_agree γw γT γT' γm γm' $$ Hn Hn'
+  obtain ⟨rfl, rfl⟩ := hnm
+  ihave %hv := monoNatLbOwn_valid γT 1 n 1 $$ Ha Hlb
+  icases Hs $$ %(by omega) with ⟨-, -, Htk'⟩
+  iapply token_exclusive γm $$ Htk Htk'
+
+/-- **The store's flag across a crash** (I-W, I-S): its authority, clear, or set with the store's incarnation torn,
+before the handle step and at the files at rest (`tornFlagR_crash_set`'s premises). -/
+theorem storeFlagR_cases (a : WalA GF) (γw : GName) (p : PinR) (Hs0 H : WalHist) :
+    ⊢ storeFlagR (GF := GF) a γw p Hs0 H -∗ ∃ γT γm, tornNmR γw γT γm ∗
+      (monoNatAuthOwn γT 1 0 ∨ monoNatAuthOwn γT 1 1 ∗ ⌜p.2 = none ∧ H = Hs0 ∧ walNz Hs0 ≠ []⌝ ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir p.1)) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Hf
+  iunfold storeFlagR at Hf
+  icases Hf with ⟨%γT, %γm, %n, #Hn, Ha, %hn, Hs⟩
+  iexists γT, γm
+  iframe Hn
+  rcases (by omega : n = 0 ∨ n = 1) with rfl | rfl
+  · ileft; iexact Ha
+  · icases Hs $$ %rfl with ⟨%hp, #Ht, -⟩
+    iright
+    iframe Ha Ht
+    ipureintro; exact hp
+
+/-- **A handed store's flag is clear** (the post-handoff crash). -/
+theorem storeFlagR_handed (a : WalA GF) (γw : GName) (p : PinR) (Hs0 H : WalHist) (hp : p.2 ≠ none) :
+    ⊢ storeFlagR (GF := GF) a γw p Hs0 H -∗ ∃ γT γm, tornNmR γw γT γm ∗ monoNatAuthOwn γT 1 0 := by
+  iintro Hf
+  icases storeFlagR_cases a γw p Hs0 H $$ Hf with ⟨%γT, %γm, #Hn, (Ha | ⟨-, %h, -⟩)⟩
+  · iexists γT, γm; iframe Hn Ha
+  · exact absurd h.1 hp
+
+/-- **The store's flag from the flag at rest** (`storeR_allocW33`'s): the flag's authority at the files' incarnation
+`i` and history `Hs0`, the store's names and a fresh permit give the store's flag at the closed pin `(i, none)` and the
+code's side: the permit if the flag is clear, the lower bound (the permit in the store) if it is set. -/
+theorem storeFlagR_alloc (a : WalA GF) (γw γT γm : GName) (i : Nat) (Hs0 : WalHist) :
+    ⊢ tornFlagR (GF := GF) γT a i Hs0 -∗ tornNmR γw γT γm -∗ token γm -∗
+      storeFlagR a γw ((i, none) : PinR) Hs0 Hs0 ∗ codeFlagR γw := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Hf #Hn Htk
+  icases tornFlagR_cases γT a i Hs0 $$ Hf with (Ha | ⟨Ha, #Ht, %hz⟩)
+  · isplitl [Ha]
+    · iunfold storeFlagR
+      iexists γT, γm, 0
+      iframe Hn Ha
+      isplitr
+      · ipureintro; omega
+      iintro %h; exact absurd h (by omega)
+    · iunfold codeFlagR
+      iexists γT, γm
+      iframe Hn
+      ileft; iexact Htk
+  · ihave #Hlb := monoNatLbOwn_get γT 1 1 $$ Ha
+    isplitl [Ha Htk]
+    · iunfold storeFlagR
+      iexists γT, γm, 1
+      iframe Hn Ha
+      isplitr
+      · ipureintro; omega
+      iintro -
+      iframe Ht Htk
+      ipureintro; exact ⟨rfl, rfl, hz⟩
+    · iunfold codeFlagR
+      iexists γT, γm
+      iframe Hn
+      iright; iexact Hlb
+
+
+end storeFlag
+
 /-- I-W. The pending half and the boot commit authority travel together up to handoff. -/
 def storePendingR (γw : GName) (Hs0 : WalHist) : IProp GF :=
   iprop(allocPendR γw (1 : Qp).half ∗ ∃ (γb : GName) (x : CrashNames),
@@ -649,11 +925,6 @@ theorem tornRR_intro (γw : GName) (a : WalA GF) (i : Nat) :
   iframe Hr Hp
   iexact Ht
 
-/-- `walTornI` is timeless (a persistent ghost-map element). -/
-instance walTornI_timelessR (Wg : WalFs.WalGS GF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-    (dir : GoString) (i : Nat) : Timeless (WalFs.walTornI (W := Wg) dir i) := by
-  unfold WalFs.walTornI; infer_instance
-
 /-- **The store's torn record at the code's area** (I-W; ledger 2026-12-12, piece 4 amendment 6): the saved
 propositions agree under a later, and `walTornI` is timeless, so the torn fact holds at the area and incarnation the
 store recorded, under `◇` only (no later credit). -/
@@ -676,14 +947,52 @@ theorem tornRR_at (γw : GName) (a : WalA GF) (i : Nat) :
     iapply Hiff $$ HP
   iapply (Timeless.timeless (P := WalFs.walTornI a.dir i)) $$ Ht
 
+/-- **The area's crash token and the member's torn flag** (I-W, I-S; WAL lead 78): the store's per-incarnation resources
+at the pin `p`, the history at rest `Hs0` and the store's history `H` (`storeFlagR`). Grouped so that a step that keeps
+the pin and the history passes them on whole. Timeless. -/
+def storeCtR (a : WalA GF) (γw : GName) (p : PinR) (Hs0 H : WalHist) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(WalFs.walCrashTok ∗ storeFlagR a γw p Hs0 H)
+
+instance storeCtR_timeless (a : WalA GF) (γw : GName) (p : PinR) (Hs0 H : WalHist) :
+    Timeless (storeCtR a γw p Hs0 H) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold storeCtR; infer_instance
+
+/-- **The flag kept clear by the permit** moves to any pin and history (`storeFlagR_permit`). -/
+theorem storeCtR_permit (a : WalA GF) (γw γT γm : GName) (p p' : PinR) (Hs0 H H' : WalHist) :
+    ⊢ storeCtR (GF := GF) a γw p Hs0 H -∗ tornNmR γw γT γm -∗ token γm -∗ storeCtR a γw p' Hs0 H' ∗ token γm := by
+  iintro Hc #Hn Htk
+  iunfold storeCtR at Hc
+  icases Hc with ⟨Hct, Hf⟩
+  icases storeFlagR_permit a a γw γT γm p p' Hs0 Hs0 H H' $$ Hf Hn Htk with ⟨Hf, Htk⟩
+  iframe Htk
+  iunfold storeCtR
+  iframe Hct Hf
+
+/-- **A handed store's flag is clear**: it moves to any history and handed pin. -/
+theorem storeCtR_handed (a : WalA GF) (γw : GName) (p p' : PinR) (Hs0 H H' : WalHist) (hp : p.2 ≠ none) :
+    ⊢ storeCtR (GF := GF) a γw p Hs0 H -∗ storeCtR a γw p' Hs0 H' := by
+  iintro Hc
+  iunfold storeCtR at Hc
+  icases Hc with ⟨Hct, Hf⟩
+  icases storeFlagR_handed a γw p Hs0 H hp $$ Hf with ⟨%γT, %γm, #Hn, Ha⟩
+  iunfold storeCtR
+  iframe Hct
+  iunfold storeFlagR
+  iexists γT, γm, 0
+  iframe Hn Ha
+  isplitr
+  · ipureintro; omega
+  iintro %h; exact absurd h (by omega)
+
 /-- **The restart store's core without raft's state and the owner** (I-W, I-S; `Timeless` at timeless certificates):
 the representation `walRepRS` at the pin `p`, the share `γs`, the history at rest `Hs0`, the metadata `walMetaEnc mid
 mcid`, the store's history `H` and mark `m`; the store's records (`histSR` with raft's restart state `S0`, `histGsR`
 with the share's name); the area's crash token; the pin's half (the code's handle holds the other). -/
 def storeCoreTR (a : WalA GF) (γw γs : GName) (cl : Cluster) (sd : w64 → IProp GF) (p : PinR) (Hs0 : WalHist)
     (S0 : RaftState) (mid mcid : w64) (H : WalHist) (m : Nat) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(walRepRS a γw γs cl sd p Hs0 mid mcid H m ∗ histSR γw Hs0 S0 ∗ histGsR γw γs ∗ WalFs.walCrashTok ∗
+  iprop(walRepRS a γw γs cl sd p Hs0 mid mcid H m ∗ histSR γw Hs0 S0 ∗ histGsR γw γs ∗ storeCtR a γw p Hs0 H ∗
     ghostVar (auxOf γw).2.1 (1 : Qp).half p)
 
 /-- **The restart store's core** (I-W, I-S, I-R; ledger piece 4 amendments 11-12, v6 §2.2 step 4 as built): the pin,
@@ -1171,7 +1480,7 @@ theorem storeRest_elim (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (sd
       ◇ (ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
         ((∃ (w : WalAbs) (Hs0 : WalHist) (S : RaftState) (γs : GName) (H : WalHist),
           walAbsU γw (1 : Qp).half w ∗ closedRowsR a cl S i Hs0 w H ∗ histSR γw Hs0 S ∗
-          WalFs.walCrashTok ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
+          storeCtR a γw ((i, none) : PinR) Hs0 H ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
           storeCertR cl sd w ∗ histGsR γw γs ∗ walHistShK γs (1 : Qp).half H ∗
           walHistShK γs (1 : Qp).half H ∗ ▷ raftState cl id S ∗ bootPendingR γw cl id Hs0 (savedMetaR w)) ∨
           crashed (hC := hG.goose_localGS.goose_crashGS))) := by
@@ -1216,7 +1525,7 @@ theorem storeRest_intro (a : WalA GF) (γw : GName) (cl : Cluster) (id : w64) (s
     (i : Nat) (w : WalAbs) (Hs0 : WalHist) (S : RaftState) (γs : GName) (H : WalHist) :
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W;
     walAbsU (GF := GF) γw (1 : Qp).half w ∗ closedRowsR a cl S i Hs0 w H ∗ histSR γw Hs0 S ∗
-      WalFs.walCrashTok ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
+      storeCtR a γw ((i, none) : PinR) Hs0 H ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
       storeCertR cl sd w ∗ histGsR γw γs ∗ walHistShK γs (1 : Qp).half H ∗
       walHistShK γs (1 : Qp).half H ∗ raftState cl id S ∗ bootPendingR γw cl id Hs0 (savedMetaR w) ⊢
       storeCoreR a γw cl id sd sloc := by
@@ -1423,188 +1732,6 @@ theorem walRestRepAt_read (a : WalA GF) (i : Nat) (Hs : WalHist) (w : WalAbs) :
   iexists σ, id, cid
   iframe HK
   ipureintro; exact h
-
-include sem wal_sem in
-/-- **The restart store's allocation from the WAL at rest** (I-W, I-S, I-R; `ImgR.Specs.walOpen`'s WAL half, ledger
-amendment 2; raft's state, amendments 11-12). It runs at the ghost open, before `wal.Open` (`bootstrap.go:848`). From
-the at-rest WAL `walRestW ℓ w` at a saved `w` reading `σ`, with the keep's facts at `w` (`walOpen`'s `Clb C`, `WOk`, the
-certificates of `A`) and raft's state `S` with the image `crashImageR cl S σ` (`walOpen`'s `raftDurAt`), it allocates:
-- the auxiliary names, then `γw` among the names encoding them (`walU_alloc`'s scheme, so `WH = walHandedU γw`);
-- the handed bit, fixed at `some (0, 0, [])`, whose quarter is the facade's `WH`;
-- the record `sdAtR γw γd γf`;
-- the store's record `histRecR γw Hs S γt γa` (ledger piece 4 amendments 5, 6, 11-12): the closed files' history, raft's
-  state, the saved torn fact of the area and incarnation (`tornAtR`) and the one-shot of raft's handoff, pending;
-- the store's invariant at rest (`walRepRS_ofRestRepAt`, its tie at the one cut `|Hs|`, which reads `σ`), holding raft's
-  state with the pending one-shot's half.
-It gives back the client's half of `w`, the crash token `(auxOf γw).1` (the keep's `tokW`), the area's persistent part
-and per-call rows, the pin's other half at the WAL's incarnation, closed (the code's; `openWALFromSnapshot`'s step
-sets its tie), the record, and the code's half of the pending one-shot (its one-use right to hand raft's state off at
-`newRaftNode`). -/
-theorem storeR_allocW33At (ℓ : WalU.WalLoc) (a : WalA GF) (i : Nat) (Hs0 : WalHist) (cl : Cluster) (id : w64)
-    (sd : w64 → IProp GF) (γd γf : GName) (w : WalAbs)
-    (S : RaftState) (σ : StorContents) (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
-    (hσ : w.contents? = some σ) (hb : savedBootR cl id w)
-    (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) :
-    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walAreaRest (GF := GF) a ℓ -∗ walRestRepAt a i Hs0 w -∗
-      skelClb (GF := GF) cl C -∗
-      (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
-      □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
-      ∃ (γw : GName), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
-        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗
-        walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗
-          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hs0 S ∗ tornAtR γw a i ∗
-          ⌜∃ md, w = walAbsOfHist md Hs0 Hs0.length⌝ := by
-  letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
-  iintro Hb Har Hrep #HC #HA HS #Hci
-  iunfold WalU.walAreaRest at Har
-  icases Har with ⟨%hp, #Hai, Hak, Hct⟩
-  icases WalU.walAreaFreshAK_facts a ℓ.dir $$ Hak with ⟨%hfa, Hak⟩
-  icases WalU.walAreaFreshAK_rb a ℓ.dir $$ Hak with ⟨%hrb, Hak⟩
-  icases walRestRepAt_abs a i Hs0 w $$ Hrep with ⟨%hwa, Hrep⟩
-  icases walRestRepAt_read a i Hs0 w $$ Hrep with ⟨%hrd, Hrep⟩
-  have hr0 : walRead Hs0 = some σ := by
-    obtain ⟨σ1, h1⟩ := Option.isSome_iff_exists.1 hrd.2
-    obtain ⟨md, rfl⟩ := hwa
-    rw [Robust.walAbsOfHist_contents md _ hrd.1 h1] at hσ
-    rw [h1, hσ]
-  ihave #Htie : Perennial.EtcdGrove.etcd_dist.Robust.keepTie (GF := GF) cl S Hs0 Hs0.length $$ []
-  · iunfold Perennial.EtcdGrove.etcd_dist.Robust.keepTie
-    imodintro
-    iintro %j %hj
-    have hj' : j = Hs0.length := by omega
-    subst hj'
-    rw [List.take_length]
-    iexists σ
-    isplitr
-    · ipureintro; exact hr0
-    · ileft; iexact Hci
-  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
-  imod (ghostVar_alloc (GF := GF) ((i, none) : PinR)) with ⟨%γs, Hs⟩
-  imod (ghostVar_alloc (GF := GF) (some (0, 0, []) : HandV)) with ⟨%γc, Hc⟩
-  imod (dghostVar_alloc (GF := GF) (γd, γf, γb, (0 : GName) :: (0 : GName) :: x.toList)) with ⟨%γk, Hk⟩
-  imod (dghostVar_persist (GF := GF) γk 1 (γd, γf, γb, (0 : GName) :: (0 : GName) :: x.toList)) $$ Hk with #Hk
-  imod (saved_prop_alloc (GF := GF)
-      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i)
-      DFrac.discard DFrac.valid_discard) with ⟨%γtz, #Htz⟩
-  imod (dghostVar_alloc (GF := GF) false) with ⟨%γa, Ha⟩
-  have hq : (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half : DFrac) = DFrac.own 1 := by
-    rw [DFrac.op_own, Qp.half_add_half]
-  icases (dghostVar_split (GF := GF) γa false (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)) $$ [Ha]
-    with ⟨Ha1, Ha2⟩
-  · rw [hq]; iexact Ha
-  imod (mono_list_own_alloc (GF := GF) Hs0) with ⟨%γsh, Hsh, -⟩
-  icases (closedHistory_split (GF := GF) γsh Hs0).1 $$ Hsh with ⟨H1, H2⟩
-  imod (dghostVar_alloc (GF := GF) (Hs0, S, γtz, γa, γsh)) with ⟨%γn, Hn⟩
-  imod (dghostVar_persist (GF := GF) γn 1 (Hs0, S, γtz, γa, γsh)) $$ Hn with #Hn
-  imod (ghostVar_alloc_strong (GF := GF) w (WalU.encodes (γt, γs, γc, γk, γn))
-      (WalU.encodes_infinite (γt, γs, γc, γk, γn))) with ⟨%γw, %hγ, Hw⟩
-  have hx := WalU.auxOf_of_encodes hγ
-  icases (ghostVar_split_half (GF := GF) γs 1 ((i, none) : PinR)).1 $$ Hs with ⟨Hs1, Hs2⟩
-  icases (ghostVar_split_half (GF := GF) γc 1 (some (0, 0, []) : HandV)).1 $$ Hc with ⟨Hc1, -⟩
-  icases (ghostVar_split_half (GF := GF) γc (1 : Qp).half (some (0, 0, []) : HandV)).1 $$ Hc1 with ⟨Hc1, -⟩
-  icases (ghostVar_split_half (GF := GF) γw 1 w).1 $$ Hw with ⟨Hw1, Hw2⟩
-  ihave #HrR : histRecR γw Hs0 S γtz γa γsh $$ []
-  · iunfold histRecR; rw [hx]; iexact Hn
-  ihave #HnR : histSR γw Hs0 S $$ []
-  · iunfold histSR; iexists γtz, γa, γsh; iexact HrR
-  ihave #HtR : tornAtR γw a i $$ []
-  · iunfold tornAtR; iexists Hs0, S, γtz, γa, γsh; iframe Htz HrR
-  ihave Hp1 : allocPendR γw (1 : Qp).half $$ [Ha1]
-  · iunfold allocPendR; iexists Hs0, S, γtz, γa, γsh; iframe HrR Ha1
-  ihave Hp2 : allocPendR γw (1 : Qp).half $$ [Ha2]
-  · iunfold allocPendR; iexists Hs0, S, γtz, γa, γsh; iframe HrR Ha2
-  ihave #Hbind : storeBindR γw γb x $$ []
-  · iunfold storeBindR; iexists γd, γf, 0, 0; rw [hx]; iexact Hk
-  ihave Hpending : bootPendingR γw cl id Hs0 (savedMetaR w) $$ [Hp1 Hb]
-  · iunfold bootPendingR
-    isplitl
-    · iunfold storePendingR
-      iframe Hp1
-      iexists γb, x
-      iframe Hbind
-      simp only [hr0, Option.getD_some]
-      iexact Hb
-    ipureintro
-    rw [hr0]
-    exact hb σ hσ
-  ihave #Hgs : histGsR γw γsh $$ []
-  · iunfold histGsR; iexists Hs0, S, γtz, γa; iexact HrR
-  ihave Hinvu : |={E}=> storeInvR a γw cl id sd sloc $$ [Hw1 Hrep Hct Hs1 HS Hpending H1 H2]
-  · iunfold storeInvR
-    iapply inv_alloc
-    inext; ileft
-    iapply storeRest_intro a γw cl id sd i w Hs0 S γsh Hs0
-    iframe HnR Hgs HS Hpending Hct H1 H2
-    isplitl [Hw1]
-    · iunfold walAbsU; iexact Hw1
-    isplitl [Hrep]
-    · iapply walRepRS_ofRestRepAt a cl S i Hs0 w
-      iframe Htie Hrep
-    rw [hx]
-    iframe Hs1
-    iunfold storeCertR
-    iexists C, A
-    iframe HC HA
-    ipureintro; exact hW
-  imod Hinvu with #Hinv
-  imodintro
-  iexists γw
-  iframe Hbind
-  isplitl [Hw2]
-  · iunfold walAbsU; iexact Hw2
-  isplitl [Hc1]
-  · iunfold WalU.walHandedU
-    rw [hx]
-    iexists ((0, 0, []) : Nat × GName × List w8)
-    iexact Hc1
-  isplitl [Ht]
-  · rw [hx]; iexact Ht
-  isplitr
-  · iunfold sdAtR; iexists γb, (0 : GName) :: (0 : GName) :: x.toList; rw [hx]; iexact Hk
-  isplitr
-  · iexact Hinv
-  isplitr
-  · iunfold WalU.walAreaKeepU
-    iframe Hai
-    ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
-  isplitl [Hak]
-  · iexact Hak
-  isplitl [Hp2]
-  · iexact Hp2
-  · iframe HnR HtR
-    isplitl [Hs2]
-    · rw [hx]; iexact Hs2
-    · ipureintro; exact hwa
-
-include sem wal_sem in
-/-- **The restart store's allocation from the WAL at rest** (`storeR_allocW33At` at the area, incarnation and history
-the at-rest WAL `walRestW ℓ w` holds). -/
-theorem storeR_allocW33 (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (sd : w64 → IProp GF) (γd γf : GName) (w : WalAbs)
-    (S : RaftState) (σ : StorContents) (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
-    (hσ : w.contents? = some σ) (hb : savedBootR cl id w)
-    (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) :
-    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walRestW (GF := GF) ℓ w -∗ skelClb (GF := GF) cl C -∗
-      (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
-      □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
-      ∃ (γw : GName) (a : WalA GF), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
-        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗
-        walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗ ∃ (i : Nat) (Hs : WalHist),
-          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hs S ∗ tornAtR γw a i ∗
-          ⌜∃ md, w = walAbsOfHist md Hs Hs.length⌝ := by
-  iintro Hb Hr #HC #HA HS #Hci
-  iunfold WalU.walRestW at Hr
-  icases Hr with ⟨%a, Har, Hrep⟩
-  ihave Hrep : ∃ i Hs, walRestRepAt a i Hs w $$ [Hrep]
-  · iapply (walRestRep_at (GF := GF) a w hs).1; iexact Hrep
-  icases Hrep with ⟨%i, %Hs0, Hrep⟩
-  imod storeR_allocW33At ℓ a i Hs0 cl id sd γd γf w S σ C A E hs hσ hb hW γb x $$ Hb Har Hrep HC HA HS Hci with
-    ⟨%γw, Hbind, Hw, Hh, Htk, Hsd, Hinv, Hkeep, Hfr, Hpend, Hpin, Hhist, Htorn, %hwa⟩
-  imodintro
-  iexists γw, a
-  iframe Hbind Hw Hh Htk Hsd Hinv Hkeep Hfr Hpend
-  iexists i, Hs0
-  iframe Hpin Hhist Htorn
-  ipureintro; exact hwa
 
 end alloc
 

@@ -52,5 +52,4 @@ theorem walWOR_acc (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → 
 
 #print axioms storeR_acc
 #print axioms walWOR_acc
-#print axioms storeR_allocW33
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR

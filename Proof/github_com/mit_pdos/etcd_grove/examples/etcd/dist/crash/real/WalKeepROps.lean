@@ -104,14 +104,15 @@ agreement with the store does not give, the store's drop flag being data); and (
 its torn status at rest at this area and incarnation, `tornAtR` (`storeR_alloc`'s), which turns a torn fact found
 earlier (`tornRR`) into `walTornI` here. And (WAL lead 72; ledger "walCodeRC carries the store's record") the store's
 cross-generation record at this area, `storeRecR a γw cl QF` (`storeR_allocW33R`'s, persistent), which the restart scan
-reads at its torn arm (`walKeepR_vse`'s `tornScanR`). -/
+reads at its torn arm (`walKeepR_vse`'s `tornScanR`). And (WAL lead 78) the code's side of the member's torn flag
+(`codeFlagR`: the mint permit, or the flag's lower bound). -/
 def walCodeRC (ℓ : WalU.WalLoc) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName)
     (QF : GName → w64 → IProp GF) (i : Nat) : IProp GF :=
   iprop(∃ a : WalA GF, storeInvR a γw cl nid sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ walAreaFreshAK a ℓ.dir ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
     (∃ (Hs0 : WalHist) (md : Robust.WalMeta), walAbsU (GF := GF) γw (1 : Qp).half (walAbsOfHist md Hs0 Hs0.length) ∗
       □ histAtR γw Hs0) ∗
-    □ tornAtR γw a i ∗ □ storeRecR a γw cl QF)
+    □ tornAtR γw a i ∗ □ storeRecR a γw cl QF ∗ codeFlagR γw)
 
 /-- The store's namespace is in the WAL's update mask. -/
 theorem walStoreRN_sub_walAuMask : (↑walStoreRN : CoPset) ⊆ WalFs.walAuMask := by
