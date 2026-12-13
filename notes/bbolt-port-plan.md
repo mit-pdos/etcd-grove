@@ -29,7 +29,7 @@ scratch directory, then `grep` (the lists below are reproducible from those patt
   1. *D22*: `Tx.writeMeta`'s commit point needs a one-page meta write to land all or nothing in-process;
      the new semantics lets a `pwrite` land any prefix. Fix: a trusted `PWriteFinish` rule, *whatever the
      errno, the landed prefix is empty, the whole write, or ends on a 4096-byte file-page boundary*,
-     measured on C (§2.4).
+     measured on the stock-ext4 configuration (§2.4).
   2. *File naming*: v1's `osMeta path none` ("no file here") has no counterpart; `Open` must take the
      directory tree (`osTree`) to look up or create `path`. An API change of `Open.spec` only.
   3. *Durability-free syncs*: bbolt's `fdatasync` spec holds no file bytes; the new `Fdatasync` needs the
@@ -161,7 +161,7 @@ prefix is empty, the whole write, or ends on a 4096-byte file-page boundary.
 (k = 0 ∨ k = data.length ∨ (off + k) % 4096 = 0) ∧ (e = 0 → 0 < k)
 ```
 
-It holds on configuration C, which already fixes the two conditions it rests on:
+It holds on the stock-ext4 configuration, which already fixes the two conditions it rests on:
 - **`RLIMIT_FSIZE` unlimited.** With a limit inside a page, the count is cut there, mid-page.
 - **A readable source buffer**, which live Go memory always is. An unreadable source page gives `EFAULT`
   after progress, mid-page.
@@ -169,7 +169,7 @@ It holds on configuration C, which already fixes the two conditions it rests on:
 Both contrasts were measured and produced mid-page counts, so both conditions are load-bearing; the rule's
 docstring states them.
 
-**Evidence** (the review's Part 2, `notes/axiom-review/bbolt-port-plan-review/{pw/,results.txt}`, on fresh C
+**Evidence** (the review's Part 2, `notes/axiom-review/bbolt-port-plan-review/{pw/,results.txt}`, on fresh stock-ext4
 filesystems that passed `check.sh`):
 - **ENOSPC**, swept over 0–3071 free blocks, aligned and unaligned offsets, a write past EOF:
   - 18 `pwrite`s returned `ENOSPC` with nothing landed.
@@ -363,7 +363,7 @@ and the invariant would carry the candidates instead of hiding them.
 2. *Merge `origin/lean` into `fs-bytes`* (before bbolt, since bbolt's lean files depend on lean's
    post-fork os work):
    - `GooseLang/Ext/OsFs/*`: deleted on fs-bytes, modified on lean (D22, `RLIMIT_FSIZE` text, the
-     `netpollinit` note) → keep deleted; carry the text: `RLIMIT_FSIZE` is part of C, the `netpollinit`
+     `netpollinit` note) → keep deleted; carry the text: `RLIMIT_FSIZE` is part of the stock-ext4 configuration, the `netpollinit`
      fatal error is covered by the restart assumption (fs-bytes' header already says so), D22 is §2.4.
    - `TrustedCode/{os,syscall}.lean`, `golang_org/x/sys/unix.lean`: both sides changed. Take fs-bytes's
      extension calls (its `WriteAt` already chunks, §2.6) and lean's initializer translation
@@ -405,7 +405,7 @@ and the invariant would carry the candidates instead of hiding them.
 - the merge's trusted models (step 2): the riskiest non-proof step.
 
 **Risks / unknowns**:
-- §2.4's rule must survive review; it is measured on C, and the fallback (an in-process slot premise) is
+- §2.4's rule must survive review; it is measured on the stock-ext4 configuration, and the fallback (an in-process slot premise) is
   not expected to be needed.
 - The superset relaxation's `tc`/`zf` part (§2.3) is the likeliest step to fail; if the old `tc` can't be
   kept, the byte-less spec returns `tc := ∅` (already planned).

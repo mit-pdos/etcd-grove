@@ -485,8 +485,8 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (fresh_backend_exist L) (fresh_exist_half L)
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `sn`, `rm`, `snapIs`, `fin`, `close`, and
-`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
-pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
+`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the URL law (`hAdv`,
+pending landing of `link-holes-adv`; osmodel's `hWE`/`hRA` are proved), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
 at `rd = true`), `hVseTorn` (`WalU.walHardU_vse_torn.law`, the residual of `bh`, `walU_backendHard_FDB`), `bb`'s inputs
 proved (W02 `hMS` at `rd = true`, `metaSnap_rdTrue`, D67 lead 11; `bornOpenGlue_holds`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
 `X04.walHandover`, WAL lead 19) with W18' (`hcw`), and the
@@ -502,18 +502,9 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
-    (hCreate : ∀
-      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-        os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-        os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-      (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
+    (hCreate : ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-    (hRA : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
     (hAdv : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -545,7 +536,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl) (hVseTorn L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb))
-      (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb π hKS hcore) hsd)
+      (fun L hl _ => hCreate L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb π hKS hcore) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
     (freshSeamR c d bl i a π hKS)
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>

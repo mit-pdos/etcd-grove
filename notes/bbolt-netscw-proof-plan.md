@@ -6,7 +6,7 @@ definitions in `Proof/.../examples/bbolt/netscw/TopLevelDefs.lean`; program `exa
 (`SPEC-FIRST.md`): decisions, then spikes on the riskiest steps, then the interface, review, freeze, and the proofs.
 
 **Summary.** The statement **cannot be proved as it stands**. Two findings make it false in the model (§1: F1, F2). F1 is a
-real bbolt bug, reproduced on ext4 with real power losses (2026-12-04). F2 is not a bug on configuration C (measured):
+real bbolt bug, reproduced on ext4 with real power losses (2026-12-04). F2 is not a bug on the stock-ext4 configuration (measured):
 the model is more conservative than ext4. Each needs a decision before the interface is drafted. bbolt's proved API covers the
 server only in part (§3). Its data model has top-level buckets only, while netscw nests buckets up to depth 3. That one gap,
 lifting bbolt's 190k-line proof to nested buckets, would more than double the cost. The recommended route is in stages:
@@ -68,17 +68,17 @@ No trial lost an acknowledged commit; every reopened database passed `Tx.Check`.
 `blocks-proof: no` for etcd; it **blocks this proof**). The first `bolt.Open` creates `d.dir/db` and never `fsync`s
 `d.dir`. In the file extension, `Fsync` of a file "commits no name" (`GooseLang/Ext/Fs/Impl.lean`, `"Fsync"`). So after
 the first boot's acknowledged commits, a crash may leave no `db` at all. The next boot then creates an empty database, the
-audit reads `∅`, and the checker panics. On configuration C (ext4) a file's `fdatasync` commits the journal transaction
-that created it, so this is a gap in the model, not a bug of C. **Measured** (2026-12-04, `TestNewFileNameSurvivesPowerLoss`,
+audit reads `∅`, and the checker panics. On the stock-ext4 configuration (ext4) a file's `fdatasync` commits the journal transaction
+that created it, so this is a gap in the model, not a bug of the stock-ext4 configuration. **Measured** (2026-12-04, `TestNewFileNameSurvivesPowerLoss`,
 `nonissues/bbolt-create-dir-not-synced/`): after `bolt.Open` and one `Update`, power cut at once, directory never synced,
 the file and the commit survived 100/100 (after `Open` alone, the file 100/100); a plain unsynced file (the control) was
-gone 100/100. So F2 is the model's conservativeness, not a bbolt bug on C. **Fix options** (Q2):
+gone 100/100. So F2 is the model's conservativeness, not a bbolt bug on the stock-ext4 configuration. **Fix options** (Q2):
 - (a) the server creates `d.dir/db` (`os.OpenFile(O_CREATE)`), `fsync`s `d.dir`, and only then calls
   `bolt.Open`, which initializes an empty file. This is the user-side fix the nonissue names. It needs `os` specs over
   `fsExt` that the WAL proof already has.
 - (b) a trusted change to `fsExt`: a successful `fsync`/`fdatasync` of a regular file commits its own creation (ext4's
   behavior, measured above; it needs its semantics example in `examples/osfs/semantics/`). It costs no program change and
-  makes the model match C, but adds trust. With the measurement, either is defensible: (a) adds no trust, (b) keeps the
+  makes the model match the stock-ext4 configuration, but adds trust. With the measurement, either is defensible: (a) adds no trust, (b) keeps the
   approved program.
 
 ## 2. The proof's shape
@@ -239,7 +239,7 @@ templates above.
 
 Spike in this order. Each spike is timeboxed and ends in a written result in this file.
 
-1. **F1 in Go**: done (2026-12-04), reproduced (§1); F2 measured, not a bug on C (§1).
+1. **F1 in Go**: done (2026-12-04), reproduced (§1); F2 measured, not a bug on the stock-ext4 configuration (§1).
 2. **The pure linearization theorem** (§2.3; one session). The flat history with infinite returns, durable-length bounds,
    read tie-breaking, rounds with pending carry-over, and a crash truncation, in pure Lean with no Iris. If it does not go
    through, the invariant is wrong. Cheap, and everything rests on it.
@@ -319,7 +319,7 @@ The ranges are wide because the bbolt-side items (B5, B7, B8) depend on what the
    from existing internals)? The statement's text would not change; the header would say the server syncs before
    answering a read.
 2. **F2** (§1; measured: ext4 keeps the name, 100/100): the program fix (the server creates `db` and syncs `d.dir` before
-   `Open`; no added trust) or a trusted `fsExt` change matching C (a file's `fsync` commits its creation)?
+   `Open`; no added trust) or a trusted `fsExt` change matching the stock-ext4 configuration (a file's `fsync` commits its creation)?
 3. **Nested buckets**: route B first (restrict `randomOp` to key operations in top-level buckets and bucket operations at
    the root, prove netscw over bbolt's current model, then widen the workload once bbolt's S3 lands), or route A (S3 first,
    the approved workload unchanged)? Route B changes the approved program and statement header; route A roughly doubles

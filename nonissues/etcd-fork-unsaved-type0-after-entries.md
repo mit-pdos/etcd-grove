@@ -20,7 +20,7 @@ started afresh: the WAL holds no `Save`. Raft never restarts on an empty log. Th
 `etcd-fork-unsaved-crc-after-entries.md`, whose fix (200aead) validates CRC records first but not the type.
 
 **Why not an issue:** the code exists only on the fork (`Unsaved`, `server/storage/wal/unsaved.go:36`), not upstream.
-Such a record arises only from the per-byte crash model (configuration C), with bytes torn within a sector.
+Such a record arises only from the per-byte crash model (the stock-ext4 configuration), with bytes torn within a sector.
 
 **Reproduction** (fork at `8b012706e`, files outside the fork's history:
 `/shared/tmp/zeldovich-proving-3/raftcrash/etcd-8b01/server/storage/wal/`):

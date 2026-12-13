@@ -71,7 +71,7 @@ func sample() (raw, mono int64) {
 // TestDriftMonotonicVsRaw measures the rate of CLOCK_MONOTONIC against
 // CLOCK_MONOTONIC_RAW, sampled every second for CLOCKDRIFT_SECONDS seconds
 // (default 60; 5 with -short). Both are read from the same clock source (the
-// TSC on C), so the difference is the NTP correction alone; the oscillator's
+// TSC on the stock-ext4 configuration), so the difference is the NTP correction alone; the oscillator's
 // own error against real time is chronyd's estimate (TestDriftChrony).
 func TestDriftMonotonicVsRaw(t *testing.T) {
 	n := 60

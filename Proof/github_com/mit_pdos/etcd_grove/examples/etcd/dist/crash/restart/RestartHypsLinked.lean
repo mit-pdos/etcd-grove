@@ -41,9 +41,6 @@ variable (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.S
 has the WAL operations, both catch-up transitions and the probes needed
 by the walk. The two directory handles connect the data-store calls. -/
 theorem restart_hyps (a : Inputs) (r : GName)
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
     (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
     (hb : 0 < c.γ.cl.bootLen)
     (hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd) :
@@ -72,7 +69,7 @@ theorem restart_hyps (a : Inputs) (r : GName)
   rintro ⟨M, S, hTouch, hSnap, hBoot⟩
   exact ⟨restart_wal_exist c d bl i (pinInputs a) L cfg hc,
     restart_wal_unsaved c d bl i (pinInputs a) L cfg hc,
-    restart_wal_dirW c d bl i (pinInputs a) L cfg hWE hc,
+    restart_wal_dirW c d bl i (pinInputs a) L cfg hc,
     restart_wal_open c d bl i (pinInputs a) L cfg hc,
     restart_toC c d bl i L cfg (pinInputs a) rfl, restart_rows c d bl i L cfg hb,
     ⟨M, S, restart_touch c d bl i a L cfg hc M hTouch, hSnap, hBoot⟩,

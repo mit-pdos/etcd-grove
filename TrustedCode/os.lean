@@ -53,6 +53,10 @@ noncomputable def fsPWrite.impl : val :=
     ExternalOp Fs.fsExt.name "PWriteFinish"
       (ExternalOp Fs.fsExt.name "PWriteStart" ("fd", ("off", "data")))
 
+/-- `fsWriteEmpty(fd int) uintptr`: the extension's `WriteEmpty` (a zero-byte `write(2)`): the errno. -/
+noncomputable def fsWriteEmpty.impl : val :=
+  λ: "fd", ExternalOp Fs.fsExt.name "WriteEmpty" "fd"
+
 /-- `fsFdKind(fd int) uintptr`: the extension's `FdKind` (a query of its state). -/
 noncomputable def fsFdKind.impl : val :=
   λ: "fd", ExternalOp Fs.fsExt.name "FdKind" "fd"

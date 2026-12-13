@@ -36,7 +36,7 @@ open NetFs
 call fails: no I/O error, no error of `flock`, `mmap`, `munmap`; the etcd examples' premise on steps,
 `etcdFsSem`'s), its crashes by bbolt's crash premise `bbolt.BoltCrashDb` (a meta page of a file named
 `db` that validates after a crash is not torn: `Spec/go_etcd_io/bbolt/CrashAssumption.lean`; trusted, a
-property of configuration C for a database opened writable and syncing, the only file named `db` the
+property of the stock-ext4 configuration for a database opened writable and syncing, the only file named `db` the
 programs write), and every machine's files at the start as on disk (`Fs.FsInit`, `fsSemWithS`'s
 `initLocal`). -/
 @[reducible] def netscwFsSem : ExtSemantics Fs.fsExt := Fs.fsSemWithS etcdSQ bbolt.BoltCrashDb

@@ -24,15 +24,15 @@ single-member cluster started with `--initial-cluster-state=new` silently starts
 and a member of a larger cluster fails to start ("member has already been bootstrapped").
 
 **Why not an issue:** it relies on behavior `fsync(2)` disclaims (a file's or a subdirectory's fsync making
-the entries of the directories on its path durable); not observed on C (on ext4 an fsync commits the
+the entries of the directories on its path durable); not observed on the stock-ext4 configuration (on ext4 an fsync commits the
 journal transaction holding the earlier `mkdir`s). Found by code reading (`notes/specs-only/verify/F2-crash.md`,
-N3); no test fails on C, and a fault-injecting file system that drops the entry needs `/dev`.
+N3); no test fails on the stock-ext4 configuration, and a fault-injecting file system that drops the entry needs `/dev`.
 
 ## Proof
 
-no, under configuration C's documented directory-sync assumption: the Linux file extension's `DirSync`
-commits every logged metadata entry (C's journal, `GooseLang/Ext/Fs/Impl.lean`; kept as an assumption of
-configuration C by the PI's 2026-12-09 decision, which removed only the file-fsync promise), so `wal.Create`'s
+no, under the stock-ext4 configuration's documented directory-sync assumption: the Linux file extension's `DirSync`
+commits every logged metadata entry (the stock-ext4 configuration's journal, `GooseLang/Ext/Fs/Impl.lean`; kept as an assumption of
+the stock-ext4 configuration by the PI's 2026-12-09 decision, which removed only the file-fsync promise), so `wal.Create`'s
 fsync of `member/` commits `member/`'s own creation too. Under fsync(2) alone that fsync makes only `member/`'s
 entries durable, and the D7 decision (`notes/specs-only/open-questions.md`) stands: a fork fix syncing the data
 directory, or an environment premise. Before 2026-12-09 it was `yes, pending a decision`.

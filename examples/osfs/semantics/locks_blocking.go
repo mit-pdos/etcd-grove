@@ -33,7 +33,7 @@ import (
 // errno at any point. Under the premises (a covered file), it does not fail.
 // Excluded: LockFile succeeding while the other description holds the lock.
 //
-// Why: measured on configuration C (locks_test.go: TestLocksBlocking: a waiting
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksBlocking: a waiting
 // F_OFD_SETLKW and a waiting flock(LOCK_EX) return nil once the holder's fd is
 // closed by another goroutine, and 20 SIGUSR1s with a Go handler, and the
 // runtime's SIGURG preemption signals, meanwhile never made them return: Go

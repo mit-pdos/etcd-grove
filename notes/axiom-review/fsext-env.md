@@ -22,8 +22,8 @@ no-panic triple is provable from these rules.
    differs from the docstring's (duplicates, `K=`, `=K`, entries without `=`, empty entries, keys with
    `=`, 100 random environments). Go: `examples/osfs/semantics/env_getenv_test.go` re-execs itself
    with each `envp` (`syscall.ForkExec`, unmodified) and compares `os.Getenv`/`syscall.Getenv` with the
-   rule over `/proc/self/environ`: **PASS on configuration C** (VM, Linux 7.0.0-1018-gcp, `check.sh`
-   passed, go1.27.3, `run-models-on-c.sh -run TestGetenv`). In any case the semantics allows *every*
+   rule over `/proc/self/environ`: **PASS on the stock-ext4 configuration** (VM, Linux 7.0.0-1018-gcp, `check.sh`
+   passed, go1.27.3, `run-models-on-stock-ext4.sh -run TestGetenv`). In any case the semantics allows *every*
    function: a theorem is over all of them, so even a wrong docstring would not make a triple
    provable for a real run (the docstring is the bridge only for a statement's premise, which names
    keys etcd and gRPC read, of ordinary form).

@@ -1,4 +1,4 @@
-// fs-v2-r5, item (a): is a pwrite's source buffer "present while the call runs" on C, as
+// fs-v2-r5, item (a): is a pwrite's source buffer "present while the call runs" on the stock-ext4 configuration, as
 // NoTear.lean's header assumes? A short atomic copy in generic_perform_write (the source page not
 // present) commits the copied prefix of an uptodate folio and unlocks it: a cut where the source
 // page ends. notear.bt counts them (copy_folio_from_iter_atomic returning short) for this

@@ -1,5 +1,5 @@
 #!/bin/bash
-# fs-v2-r6 (d): readdir.c on a filesystem of configuration C, for a few directory sizes.
+# fs-v2-r6 (d): readdir.c on a filesystem of the stock-ext4 configuration, for a few directory sizes.
 # Usage: readdir.sh WORKDIR
 set -u
 H=$(cd "$(dirname "$0")" && pwd)
@@ -7,9 +7,9 @@ H=$(cd "$(dirname "$0")" && pwd)
 D=${1:?workdir}
 mkdir -p "$D"
 sudo umount "$D/mnt" 2>/dev/null
-L=$(c_mkfs "$D/c.img")
-c_mount "$L" "$D/mnt"
-c_check "$D/mnt" || exit 1
+L=$(stock_mkfs "$D/c.img")
+stock_mount "$L" "$D/mnt"
+stock_check "$D/mnt" || exit 1
 gcc -O1 -o "$D/readdir" "$H/readdir.c" || exit 1
 i=0
 for n in 100 150 200 240 1000 5000; do

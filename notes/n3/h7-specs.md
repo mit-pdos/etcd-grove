@@ -52,7 +52,7 @@ Summary of revision 4 (for the record):
     recorded for its owner.
   - (iii) "First `Save`" is widened to "first `Save`/`SaveSnapshot`", out of H7's scope.
   - Rev. 3's "last frame" claim is dropped.
-- **F5:** the hardware claim is dropped (configuration C can tear mid-sector), and the nonissues are cited. The W1
+- **F5:** the hardware claim is dropped (the stock-ext4 configuration can tear mid-sector), and the nonissues are cited. The W1
   docstring's "frame spanning a sector boundary" contradicts the frame alignment: noted, with the fix ready, to land
   with H7's first Lean change.
 - **N3-b:**
@@ -1151,7 +1151,7 @@ again in two cases:
    - **"unexpected block type 0"** (`unsaved.go:84`).
    - Both need a tear inside one sector: bytes 8-9 lie in one aligned 8-byte word, since frames are 8-byte aligned.
      It is a tear the per-byte model of theorem A allows (`SectorWhole`, which would exclude it, is not
-     assumed, and is known false on configuration C): `GooseLang/Ext/Fs/Assumptions.lean` records that one
+     assumed, and is known false on the stock-ext4 configuration): `GooseLang/Ext/Fs/Assumptions.lean` records that one
      `pwrite` can reach disk torn mid-sector there (mechanisms A and B). Rev. 3's claim that sector-atomic disks
      never give it is dropped.
    - The record of the case is `nonissues/etcd-wal-torn-tail-mid-sector.md` (and, for the torn `Type` byte,

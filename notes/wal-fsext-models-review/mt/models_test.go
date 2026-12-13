@@ -3,7 +3,7 @@
 package semantics
 
 // Measurements behind the trusted models' Go examples (model_*.go), run on
-// this machine (Linux 7.0, ext4 with its defaults: configuration C,
+// this machine (Linux 7.0, ext4 with its defaults: the stock-ext4 configuration,
 // env_config.go). The tests make their files in a directory under the working
 // directory (the package's, on ext4), not in $TMPDIR (often a tmpfs).
 

@@ -112,6 +112,8 @@ theorem isFsStep_maps {S : IoSet} {o : String} {v : val} {st : OsState} {e' : Ex
     obtain ⟨fd, d, sz, -, -, -, rfl, -⟩ := hs; rfl
   · -- PRead
     obtain ⟨fd, off, n, d, r, -, -, -, -, -, rfl, -⟩ := hs; rfl
+  · -- WriteEmpty
+    obtain ⟨fd, e, -, rfl, -⟩ := hs; rfl
   · -- PWriteFinish
     obtain ⟨t, c, off, data, f, k, e, -, -, -, -, -, -, -, -, rfl, -⟩ := hs; rfl
   · -- FtruncateFinish

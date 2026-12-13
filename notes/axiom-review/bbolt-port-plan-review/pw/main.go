@@ -1,14 +1,14 @@
-// pw: what a buffered pwrite(2) returns on configuration C when it cannot write everything, and
+// pw: what a buffered pwrite(2) returns on the stock-ext4 configuration when it cannot write everything, and
 // what the page cache holds afterwards. Each case writes a pattern (never zero) at OFF, records
 // the result -- of one unix.Pwrite system call ("sys") or of os.File.WriteAt's loop ("go") --
 // then preads the range back (the page cache) and reports the landed prefix.
 //
 //	pw enospc DIR      ENOSPC mid-write on a nearly full filesystem (DIR on it)
 //	pw efbig DIR       writes ending past s_maxbytes, and one at it (EFBIG)
-//	pw rlimit DIR      contrast (not C): RLIMIT_FSIZE = 10000
+//	pw rlimit DIR      contrast (not the stock-ext4 configuration): RLIMIT_FSIZE = 10000
 //	pw signals DIR     a 256 MiB write while signals arrive; a source of untouched mmap pages
 //	pw efault DIR      contrast (not Go memory): a source page PROT_NONE
-//	pw shutdown DIR    contrast (not C): FS_IOC_SHUTDOWN during a 512 MiB write
+//	pw shutdown DIR    contrast (not the stock-ext4 configuration): FS_IOC_SHUTDOWN during a 512 MiB write
 package main
 
 import (

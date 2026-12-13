@@ -115,7 +115,7 @@ func checkVersions(t *testing.T) {
 		t.Fatalf("toolchain %s, the constants are %s's: run with GOTOOLCHAIN=%s", v, goToolchain, goToolchain)
 	}
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		t.Fatalf("%s/%s: the constants are linux/amd64's (configuration C)", runtime.GOOS, runtime.GOARCH)
+		t.Fatalf("%s/%s: the constants are linux/amd64's (the stock-ext4 configuration)", runtime.GOOS, runtime.GOARCH)
 	}
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {

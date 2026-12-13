@@ -119,7 +119,7 @@ theorem apply_mem_mono (o : MetaOp) (m : Tree) (x : Ino) (h : x ∈ m) : x ∈ o
     · exact h
 
 /-- **A logged operation keeps the tree well formed**, given what it makes of the tree now. -/
-theorem fsTreeWf_meta {st st' : OsState} (hw : FsTreeWf st) {o : MetaOp} {s : Nat}
+theorem fsTreeWf_meta {st st' : OsState} (hw : FsTreeWf st) {o : MetaOp} {s : Nat} (hfit : OpNamesFit o)
     (hroots : st'.fs.roots = st.fs.roots) (hdur : st'.fs.treeDur = st.fs.treeDur)
     (hlog : st'.fs.metaLog = st.fs.metaLog ++ [⟨o, s⟩])
     (hfiles : ∀ i f, st.fs.files !! i = some f → ∃ f', st'.fs.files !! i = some f')
@@ -133,7 +133,8 @@ theorem fsTreeWf_meta {st st' : OsState} (hw : FsTreeWf st) {o : MetaOp} {s : Na
   have htree : st'.tree = o.apply st.tree := by
     simp only [OsState.tree, hlog, hdur, List.map_append, List.map_cons, List.map_nil]
     rw [replay_snoc]
-  refine ⟨hroots ▸ hw.roots, fun n hn => ?_, fun fd df h => ?_, hdisj, hflt⟩
+  refine ⟨hroots ▸ hw.roots, fun n hn => ?_, fun fd df h => ?_, hdisj, hflt,
+    by rw [hdur, hlog]; exact ⟨hw.fits.1, fits_append hw.fits.2 hfit⟩⟩
   · rw [hlog] at hn ⊢; rw [hdur, hroots]
     by_cases hle : n ≤ st.fs.metaLog.length
     · rw [List.take_append_of_le_length hle]
@@ -162,7 +163,7 @@ file fd has: the tree's well-formedness kept. -/
 theorem fsTreeWf_setDfd {st : OsState} (hw : FsTreeWf st) {fd : w64} {df' : OsDirFd}
     (hfd : st.proc.fds !! fd = none) (hin : df'.ino ∈ st.tree) :
     FsTreeWf (setDfd st fd df') := by
-  refine ⟨hw.roots, hw.hist, fun fd' df'' h' => ?_, fun fd' h' => ?_, hw.files_lt⟩
+  refine ⟨hw.roots, hw.hist, fun fd' df'' h' => ?_, fun fd' h' => ?_, hw.files_lt, hw.fits⟩
   · have h'' : (<[fd := df']> st.proc.dfds) !! fd' = some df'' := h'
     rw [GMap.lookup_insert_eq_iff] at h''
     split at h''
@@ -178,7 +179,7 @@ abbrev delDfd (st : OsState) (fd : w64) : OsState :=
   st.setProc { st.proc with dfds := GMap.delete fd st.proc.dfds }
 
 theorem fsTreeWf_delDfd {st : OsState} (hw : FsTreeWf st) (fd : w64) : FsTreeWf (delDfd st fd) := by
-  refine ⟨hw.roots, hw.hist, fun fd' df' h' => ?_, fun fd' h' => ?_, hw.files_lt⟩
+  refine ⟨hw.roots, hw.hist, fun fd' df' h' => ?_, fun fd' h' => ?_, hw.files_lt, hw.fits⟩
   · have h'' : (GMap.delete fd st.proc.dfds) !! fd' = some df' := h'
     rw [GMap.lookup_delete_iff] at h''; split at h''
     · cases h''
@@ -248,7 +249,7 @@ theorem mem_of_reach {R : Roots} {m : Tree} (hw : TreeWf R m) {j : Ino} (h : Rea
 /-- After a metadata step that changed nothing: the call ended. -/
 theorem metaPost_end {st : OsState} {R : Roots} {V : Hist} {k s' : Nat} {pc : GoString} (hp : MetaPre st R V k s' pc) :
     MetaPost st (st.metaEnd k) ∧ ((st.metaEnd k).fs.treeDur, (st.metaEnd k).fs.metaLog) = V := by
-  refine ⟨⟨⟨rfl, rfl, rfl, rfl, rfl⟩, ⟨hp.wf.roots, hp.wf.hist, hp.wf.dfds, hp.wf.disj, hp.wf.files_lt⟩,
+  refine ⟨⟨⟨rfl, rfl, rfl, rfl, rfl⟩, ⟨hp.wf.roots, hp.wf.hist, hp.wf.dfds, hp.wf.disj, hp.wf.files_lt, hp.wf.fits⟩,
     rfl, ?_, hp.dfds, hp.seq⟩, hp.hist.symm⟩
   show GMap.delete k st.proc.calls = ∅
   rw [hp.calls, delete_singleton_self]
@@ -260,7 +261,7 @@ theorem metaPost_do {st st1 : OsState} {R : Roots} {V : Hist} {k s' : Nat} {pc :
     (hin : st1.proc.inflight = st.proc.inflight) (hm : st1.proc.maps = st.proc.maps)
     (hro : st1.fs.roots = st.fs.roots) (hdu : st1.fs.treeDur = st.fs.treeDur)
     (hlo : st1.fs.metaLog = st.fs.metaLog) (hca : st1.proc.calls = ∅) (hdf : st1.proc.dfds = ∅)
-    (hni : st.fs.nextIno ≤ st1.fs.nextIno)
+    (hni : st.fs.nextIno ≤ st1.fs.nextIno) (hfit : OpNamesFit o)
     (htw : TreeWf st.fs.roots (o.apply st.tree)) (hnm : ∀ i, Named (o.apply st.tree) i → Named st.tree i)
     (hlt : ∀ j, j ∈ o.apply st.tree → j < st1.fs.nextIno)
     (hst : st1.fs.stamp = st.fs.stamp := by rfl) :
@@ -273,7 +274,7 @@ theorem metaPost_do {st st1 : OsState} {R : Roots} {V : Hist} {k s' : Nat} {pc :
     by simp [OsState.metaDo, hm], by simp [OsState.metaDo, hst]⟩, ?_, by simp [OsState.metaDo, hro],
     by simp [OsState.metaDo, hca],
     hdfds', ?_⟩, ?_⟩
-  · refine fsTreeWf_meta hp.wf (o := o) (s := s') (by simp [OsState.metaDo, hro])
+  · refine fsTreeWf_meta hp.wf (o := o) (s := s') hfit (by simp [OsState.metaDo, hro])
       (by simp [OsState.metaDo, hdu]) (by simp [OsState.metaDo, hlo])
       (fun i f h => ⟨f, by simp [OsState.metaDo, hf, h]⟩) (by simp [OsState.metaDo]; exact hni)
       htw (fun i hi => by
@@ -376,7 +377,7 @@ theorem lookup_pre {st : OsState} {R : Roots} {V : Hist} {k s' : Nat} {pc : GoSt
 
 /-- `metaPost_do` from the state with the call ended. -/
 theorem metaPost_doEnd {st : OsState} {R : Roots} {V : Hist} {k s' : Nat} {pc : GoString} (hp : MetaPre st R V k s' pc)
-    (o : MetaOp) (htw : TreeWf st.fs.roots (o.apply st.tree))
+    (o : MetaOp) (hfit : OpNamesFit o) (htw : TreeWf st.fs.roots (o.apply st.tree))
     (hnm : ∀ i, Named (o.apply st.tree) i → Named st.tree i)
     (hlt : ∀ j, j ∈ o.apply st.tree → j < st.fs.nextIno) :
     MetaPost st ((st.metaEnd k).metaDo o s') ∧
@@ -384,7 +385,7 @@ theorem metaPost_doEnd {st : OsState} {R : Roots} {V : Hist} {k s' : Nat} {pc : 
         V.push ⟨o, V.2.length⟩ :=
   metaPost_do hp o rfl rfl rfl rfl rfl rfl rfl
     (by show GMap.delete k st.proc.calls = ∅; rw [hp.calls, delete_singleton_self]) hp.dfds
-    (Nat.le_refl _) htw hnm hlt
+    (Nat.le_refl _) hfit htw hnm hlt
 
 /-- The token and the path of a step's value. -/
 theorem tokPath_inj [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] {k k' : Nat} {p p' : GoString}
@@ -507,7 +508,7 @@ def openFd (i : Ino) (fl : w64) : OsFd :=
   ⟨i, decide (fl.toNat % 4 ≠ O_WRONLY), decide (fl.toNat % 4 ≠ O_RDONLY), none, none⟩
 
 theorem fsTreeWf_metaEnd {st : OsState} (hw : FsTreeWf st) (k : Nat) : FsTreeWf (st.metaEnd k) :=
-  ⟨hw.roots, hw.hist, hw.dfds, hw.disj, hw.files_lt⟩
+  ⟨hw.roots, hw.hist, hw.dfds, hw.disj, hw.files_lt, hw.fits⟩
 
 theorem filesSame_metaEnd (st : OsState) (k : Nat) : FilesSame st (st.metaEnd k) :=
   ⟨rfl, rfl, rfl, rfl, rfl⟩

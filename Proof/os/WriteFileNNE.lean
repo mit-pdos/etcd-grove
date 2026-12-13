@@ -2,8 +2,8 @@
 
 The proof of `Spec/os/WriteFileNNE.lean`: `Proof/os/WriteFileN.lean`'s proof where the file system cannot
 fail: the open succeeds (`os.OpenFile.specCreateTruncSncNW`'s witness), the empty `Write` answers `(0, nil)`
-on the fd open for writing (`os.File.Write.specEmptyNE`, a hypothesis until the trusted model's empty write
-is fixed, #92 7629824180), `Close` answers `nil` (`os.File.Close.spec`: an error only without `FsNoErr`).
+on the fd open for writing (`os.File.Write.specEmptyNE`, the model's empty write as the
+extension's step, #92 7629824180), `Close` answers `nil` (`os.File.Close.spec`: an error only without `FsNoErr`).
 -/
 module
 
@@ -51,7 +51,7 @@ theorem os.WriteFile.wp_proofEmptySncNNE (wp_Open : os.OpenFile.specCreateTruncS
     wp_apply wp_Write f fd (child d b) (DFrac.own 1) sl dqs (W64 0) (DFrac.own 1)
       (openFd i ((W64 1 ||| W64 64 ||| W64 512) ||| W64 0x80000)) hNE (by simp only [openFd, O_RDONLY]; decide) hfd
       $$ [Hf Ho Hsl Hfd] as ⟨Hf, Ho, Hsl, Hfd⟩
-    · iframe
+    · iframe; iexact Hinv
     have hsome : o.isSome = true := by
       rcases o with _ | ⟨x, s, i'⟩
       · simp only [crIno] at hio; rw [hnone] at hio; cases hio

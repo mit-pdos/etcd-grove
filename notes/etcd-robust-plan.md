@@ -595,7 +595,7 @@ workload is an instance and the natural intermediate check.
     five fingerprints above move. Not costed line by line: perhaps 300-1000 lines.
   - **(b) Sector atomicity as a world premise**: a W1-style crash filter in which each 512-byte sector comes back
     all-old or all-new.
-    - It needs a Go example in `examples/osfs/semantics/`, evidence on configuration C, and review.
+    - It needs a Go example in `examples/osfs/semantics/`, evidence on the stock-ext4 configuration, and review.
     - With it, a torn frame always has an all-zero sector chunk, so it reads as `isTornEntry`, hence
       `ErrUnexpectedEOF`, hence `(true, nil)`, and the error arm is unreachable from a crash of a WAL the code wrote.
     - It does not cover an initially corrupt WAL. But `etcd_robust`'s deployment starts every machine on an empty disk

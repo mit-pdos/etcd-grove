@@ -5,7 +5,7 @@ A short review by the `axiom` skill of the trusted statements that reach `snap.s
 which made such a review a condition of the conjunct; ledger 2026-12-04, "`snap.snapDirOwn`'s claim holds no
 directory entry"). The worktree was only read: nothing was built (`lake build` is off limits there) and no
 Lean counterexample was attempted, because no attack got as far as a provable triple (Findings). The Go
-facts the argument uses were measured, on configuration C.
+facts the argument uses were measured, on the stock-ext4 configuration.
 
 ## Target
 
@@ -51,7 +51,7 @@ facts the argument uses were measured, on configuration C.
 ## Go facts, measured
 
 The test is `snapdirown-nodir/f1_test.go.txt` (run as `f1/f1_test.go`), in the scratch module `gotest/` (a copy of `examples/go.mod` with the
-fork at `d60ae05955c4`). It was run with go1.27.3 on configuration C, made with
+fork at `d60ae05955c4`). It was run with go1.27.3 on the stock-ext4 configuration, made with
 `notes/axiom-review/fs-config/mkfs-mount.sh` (`check.sh`: "is C", kernel 7.0.0-38-generic, ext4 defaults).
 All five tests pass; the output is in `snapdirown-nodir/gotest-output.txt`.
 

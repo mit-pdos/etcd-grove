@@ -92,7 +92,7 @@ pin, put in place by `etc/gomodels.py`). Today: `hash/crc32`'s three Castagnoli 
 difftests under the overlay.
 
 The OS models' evidence is their semantics examples, indexed in `examples/osfs/semantics/doc.go`, each
-measured on configuration C (`run-models-on-c.sh`). For example, `os.(*File).Write` on an error
+measured on the stock-ext4 configuration (`run-models-on-stock-ext4.sh`). For example, `os.(*File).Write` on an error
 returns the landed count and moves the offset past it (`model_os_write_error.go`, `TestWriteErrorOffset`,
 `notes/axiom-review/os-write-error/run1-c.out`; 2026-12-04, until then any count and an unknown offset).
 

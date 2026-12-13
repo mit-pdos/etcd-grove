@@ -7,7 +7,7 @@
 // function below and no Goose translation or proof covers this package;
 // drift_test.go runs the measurements (results.md: the numbers, 2026-12-06).
 //
-// Every claim is about the target configuration C: Linux 7.0
+// Every claim is about the target stock-ext4 configuration: Linux 7.0
 // (7.0.0-1014-aws), x86-64, an EC2 m7a.4xlarge (AMD EPYC 9R14) with clock
 // source tsc, chronyd 4.8 as the only time daemon (Ubuntu's chrony.conf, with
 // /etc/chrony/conf.d/00-cpc.conf's `server 169.254.169.123 prefer iburst
@@ -30,7 +30,7 @@
 // # What sets CLOCK_MONOTONIC's rate on Linux (cited)
 //
 // CLOCK_MONOTONIC and CLOCK_MONOTONIC_RAW read the same clock source (the
-// TSC on C). The raw clock converts it with the clock source's calibrated
+// TSC on the stock-ext4 configuration). The raw clock converts it with the clock source's calibrated
 // multiplier only: "completely un-modified by ntp" (kernel/time/timekeeping.c,
 // ktime_get_raw_ts64; timekeeping_adjust applies the NTP multiplier change to
 // tk->tkr_mono only, not tkr_raw). CLOCK_MONOTONIC (and CLOCK_REALTIME, which
@@ -69,13 +69,13 @@
 //
 // The citations of kernel/time/{ntp,timekeeping}.c are of the mainline source
 // (github.com/torvalds/linux, master, read 2026-12-06), not of the 7.0 tree
-// (only headers are installed on C); this code has not changed in substance
+// (only headers are installed on the stock-ext4 configuration); this code has not changed in substance
 // for many releases, but the line-level match to 7.0 is unverified. The
-// constants (MAXFREQ, MAXPHASE, SHIFT_PLL = 2, MAXTC = 10) were read on C.
+// constants (MAXFREQ, MAXPHASE, SHIFT_PLL = 2, MAXTC = 10) were read on the stock-ext4 configuration.
 //
-// # What chronyd does on C (cited)
+// # What chronyd does on the stock-ext4 configuration (cited)
 //
-// chronyd is the writer of the NTP state on C, and it uses ADJ_TICK:
+// chronyd is the writer of the NTP state on the stock-ext4 configuration, and it uses ADJ_TICK:
 // chrony's sys_linux.c set_frequency splits a frequency into a tick bias and
 // a freq word (txc.modes = ADJ_TICK | ADJ_FREQUENCY; max_tick_bias =
 // nominal_tick / 10, "sys_adjtimex() in the kernel bounds this to 10%"), so
@@ -83,11 +83,11 @@
 // temporary frequency change) at up to maxslewrate, default 83333.333 ppm
 // (chrony.conf(5), maxslewrate, chrony 4.8); `makestep 1 3` steps (which
 // leaves CLOCK_MONOTONIC alone) only offsets over 1 s in the first 3 updates.
-// So with C's chrony.conf, chronyd itself may move CLOCK_MONOTONIC's rate by
+// So with the stock-ext4 configuration's chrony.conf, chronyd itself may move CLOCK_MONOTONIC's rate by
 // up to 8.3% while it slews out an offset (after a VM pause, a source change,
-// a bad sample). Route (a)'s "no ADJ_TICK use" is false on C as configured.
+// a bad sample). Route (a)'s "no ADJ_TICK use" is false on the stock-ext4 configuration as configured.
 //
-// # Measured on C (2026-12-06, drift_test.go; results.md)
+// # Measured on the stock-ext4 configuration (2026-12-06, drift_test.go; results.md)
 //
 //   - adjtimex, modes = 0 (TestDriftAdjtimex): freq = 327291 = +4.994 ppm,
 //     tick = 10000 (no tick bias), status = 0 (STA_UNSYNC clear: synced;
@@ -103,36 +103,36 @@
 //   - CLOCK_BOOTTIME - CLOCK_MONOTONIC = 185 ns after 30 days up
 //     (TestDriftSuspend): no suspension this boot.
 //
-// So on C, in steady state, the oscillator's error is ~5 ppm, chronyd
+// So on the stock-ext4 configuration, in steady state, the oscillator's error is ~5 ppm, chronyd
 // corrects it, and CLOCK_MONOTONIC runs within ~0.01 ppm of real time (as
 // far as the NTP reference is real time): 50000x under 500 ppm.
 //
 // # Excluded (by the assumption, not by the kernel)
 //
 //   - an ADJ_TICK setting, or a tick plus freq (chronyd's slew), that moves
-//     CLOCK_MONOTONIC's rate beyond rho: possible on C (chronyd's default
+//     CLOCK_MONOTONIC's rate beyond rho: possible on the stock-ext4 configuration (chronyd's default
 //     maxslewrate is 83333 ppm); not seen in the measurement. Assumed.
 //   - an uncorrected oscillator error beyond rho (chronyd not running, or not
 //     synced, STA_UNSYNC set, with a raw clock off by more than rho):
-//     measured 5 ppm on C; nothing guarantees it on another machine. Assumed.
+//     measured 5 ppm on the stock-ext4 configuration; nothing guarantees it on another machine. Assumed.
 //   - manual frequency settings (adjtimex -f/-t, ntpd/ptp4l/phc2sys next to
 //     chronyd, a kernel PLL with a short time constant): no other writer runs
-//     on C (measured: pgrep finds chronyd only). Assumed.
+//     on the stock-ext4 configuration (measured: pgrep finds chronyd only). Assumed.
 //   - a suspension within one boot (CLOCK_MONOTONIC stops; real time does
-//     not): measured none on C so far. Assumed.
+//     not): measured none on the stock-ext4 configuration so far. Assumed.
 //   - a VM pause the guest does not see (the TSC stops or jumps): assumed.
 //
 // # Decision on rho (Upamanyu, etcd-grove#90 7461295694, 2026-12-06)
 //
-// rho = 10% (100000 ppm), with C unchanged: the range in which chronyd itself sets
+// rho = 10% (100000 ppm), with the stock-ext4 configuration unchanged: the range in which chronyd itself sets
 // CLOCK_MONOTONIC's rate (ADJ_TICK ±10%), which bounds its default maxslewrate (83333 ppm) on top of
-// the oscillator's error. C's chrony.conf is not changed. Still ASSUMED: chronyd is the only adjtimex
+// the oscillator's error. The stock-ext4 configuration's chrony.conf is not changed. Still ASSUMED: chronyd is the only adjtimex
 // writer, no kernel PLL beyond chronyd's use, no suspension within a boot, and each machine's
 // oscillator error plus chronyd's correction stays within rho. The lease margin follows,
-// ⌈2ρ/(1−ρ)⌉ = 222223 ppm. rho is one named constant: a tighter value (a slew cap on C, or a
+// ⌈2ρ/(1−ρ)⌉ = 222223 ppm. rho is one named constant: a tighter value (a slew cap on the stock-ext4 configuration, or a
 // measured bound) is a one-line change of it and of the workload's margin, with no re-proof.
 //
-// The analysis below led to the decision (its recommendation, 1000 ppm with a slew cap of 500 on C,
+// The analysis below led to the decision (its recommendation, 1000 ppm with a slew cap of 500 on the stock-ext4 configuration,
 // was not taken: it changes the target configuration).
 //
 // # Analysis of rho
@@ -143,7 +143,7 @@
 //
 //	rho = 1000 ppm, Clock.EnvAssumption stated as ASSUMED, its scope being:
 //	chronyd is the only adjtimex writer and is configured with
-//	`maxslewrate 500` (a line added to C's chrony.conf), STA_PLL unused, no
+//	`maxslewrate 500` (a line added to the stock-ext4 configuration's chrony.conf), STA_PLL unused, no
 //	suspension within a boot, and each machine's raw oscillator error
 //	(chronyd's "Frequency") is at most 400 ppm.
 //
@@ -152,8 +152,8 @@
 // ppm after correction) leaves 200x headroom; the oscillator clause leaves
 // ~80x over the measured 5 ppm (typical quartz/TSC calibration errors are
 // tens of ppm). 500 ppm alone has no headroom once a 500 ppm slew limit is
-// added to any oscillator error, and as-configured C has no slew limit.
-// If C's chrony.conf cannot change, the honest rho is 0.1 (100000 ppm,
+// added to any oscillator error, and as-configured the stock-ext4 configuration has no slew limit.
+// If the stock-ext4 configuration's chrony.conf cannot change, the honest rho is 0.1 (100000 ppm,
 // chronyd's driver range = the kernel's ADJ_TICK range), still assumed for
 // the other clauses; costly for leases (a 10 s lease needs a 1 s margin).
 // rho stays a named constant either way, so a statement over it is reused.
@@ -188,7 +188,7 @@
 //
 // Evidence: cited, clock_gettime(2): on Linux, CLOCK_MONOTONIC's "unspecified
 // point in the past" is the system's boot, and it does not count suspended
-// time (so it is at most the uptime). Measured on C (TestUptimeBound,
+// time (so it is at most the uptime). Measured on the stock-ext4 configuration (TestUptimeBound,
 // 2026-12-09; up since 2026-11-06, results.md): CLOCK_MONOTONIC =
 // 2822426978951655 ns = 0.089 years, CLOCK_BOOTTIME 360 ns ahead (no
 // suspension); the bound is 36.53 years.
@@ -209,7 +209,7 @@ const RhoPPM = 100000.0
 //
 // Allowed: with rho = 10% and a 10 s lease, the holder believes the lease
 // held while its clock reads below 9 s, i.e. less than 9/(1-0.1) = 10 s of
-// real time; on C as measured (0.007 ppm after chronyd's correction) the
+// real time; on the stock-ext4 configuration as measured (0.007 ppm after chronyd's correction) the
 // real time is within 70 ns of the reading, so the 1 s given up is the price
 // of assuming only chronyd's range.
 //

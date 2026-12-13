@@ -150,8 +150,8 @@ share one rule, `LockStep st k fd d req nb`, for a request `req` (`some ex`: loc
 ## 3. Evidence
 
 `examples/osfs/semantics/locks_*.go` (one decision each, indexed in `doc.go`), measured by
-`locks_test.go` on configuration C (`run-models-on-c.sh -run TestLocks`, 2026-11-15, Linux
-7.0.0-1014-aws, a fresh ext4 loop mount that `check.sh` reports as C): all eight tests pass.
+`locks_test.go` on the stock-ext4 configuration (`run-models-on-stock-ext4.sh -run TestLocks`, 2026-11-15, Linux
+7.0.0-1014-aws, a fresh ext4 loop mount that `check.sh` reports as the stock-ext4 configuration): all eight tests pass.
 
 ## 4. Pending the user's review (the trusted change, in `notes/wal-fsext-models-review.md`'s style)
 
@@ -161,7 +161,7 @@ cases of `IsFsStep`, the header's **Locks** paragraph; `Open` builds its descrip
 `OsFd.mk ... none none`), `LinuxFs/TrustedCode/syscall.lean` (`Flock.impl`'s docstring;
 `FcntlFlock.impl`: 37/38 read the description and pass its type, 6/7 panic) and
 `LinuxFs/TrustedCode/golang_org/x/sys/unix.lean` (`model.Flock_t`, `FcntlFlock.impl`, same). Go
-examples: `examples/osfs/semantics/locks_*.go` (indexed in `doc.go`), measured by `locks_test.go` on C.
+examples: `examples/osfs/semantics/locks_*.go` (indexed in `doc.go`), measured by `locks_test.go` on the stock-ext4 configuration.
 `Close`, `MachineCrash` and `FsInit` are unchanged: the locks are fields of the description.
 
 What to check:
@@ -177,7 +177,7 @@ What to check:
    `F_WRLCK` on a non-writable fd and `F_RDLCK` on a non-readable one (Linux `EBADF`), another `how`
    (Linux `EINVAL`, `LOCK_MAND` success), another `cmd`/`typ`. Panics in the models: byte ranges,
    `l_pid ≠ 0`, `F_SETLK[W]`.
-4. **flock and OFD independent** on C (measured); NFS-like filesystems are outside C.
+4. **flock and OFD independent** on the stock-ext4 configuration (measured); NFS-like filesystems are outside the stock-ext4 configuration.
 5. **No `dup`**: each fd is its own description. True of every step; Go's `os` never dups a regular
    file's fd.
 6. The model loads `Type`, `Whence`, `Start`, `Len`, `Pid` of `*lk` (not the padding): a concurrent
@@ -188,7 +188,7 @@ What to check:
 ### Session 1 (2026-11-15)
 
 **Done** (branch `wal-c-locks`):
-- Design (§2), evidence (§3: `locks_*.go`, `locks_test.go`, all 8 tests pass on C), the semantics and
+- Design (§2), evidence (§3: `locks_*.go`, `locks_test.go`, all 8 tests pass on the stock-ext4 configuration), the semantics and
   the trusted models (§4), committed `3ae8215f47`.
 - Ghost state and ext specs (untrusted): `lockCtx` (a fourth part of `osCtx`, ghost map `γlk`),
   `LockWf`/`LockCoh`, `LockFrame` and `isFsStep_lockFrame` (every step but the lock calls and `Close`

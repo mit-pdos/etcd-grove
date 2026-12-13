@@ -510,20 +510,14 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   iunfold CodeDBc
   iexists g; iframe Hs' Hclosed Hv Hpv
 
-/-- I-F, I-W. W49 at the member's actual directory. L02's two file laws remain
-conditional. This proof cannot supply the disputed recursive deletion law. -/
+/-- I-F, I-W. W49 at the member's actual directory (unconditional: `os.File.Write.specEmptyNE`
+and `os.RemoveAll.specSubSNE` are both proved and linked inside `walU_create_specL`). -/
 theorem create
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-    (hRA : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) :
     ∀ cfg, (member c d bl i a).cfgOk cfg →
       walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg := by
   intro cfg hc
-  exact WalU.walU_create_specL hWE hRA (memberWalLoc (memberNameD d i)) L hL cfg hc.2
+  exact WalU.walU_create_specL (memberWalLoc (memberNameD d i)) L hL cfg hc.2
 
 /-- I-R, I-W, I-B, I-S, I-CU, I-F. W09/W10: the start law (6) at this member. Its `BuiltR` is `builtRE a.seams`
 (the facade's one row at every disk state, member-start lead 8), so `start_of_E` uses the startup proof

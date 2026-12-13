@@ -6,7 +6,7 @@ package semantics
 // OsState.env's docstring, over crafted envps (syscall.ForkExec re-executes the
 // test binary, which passes envp as given), read back from /proc/self/environ.
 // Ported from Perennial's goose/model/runtime/env_test.go. No file is used, so
-// run-models-on-c.sh's mount plays no part; it runs these with the others on C.
+// run-models-on-stock-ext4.sh's mount plays no part; it runs these with the others on the stock-ext4 configuration.
 
 import (
 	"bufio"

@@ -29,7 +29,7 @@ import (
 // 32768 (the targets of the two truncates).
 // Excluded: any other size, e.g. 24576 (between 20007 and 32768) or 16385.
 //
-// Why: documented in the source and measured on configuration C. ext4_setattr
+// Why: documented in the source and measured on the stock-ext4 configuration. ext4_setattr
 // (fs/ext4/inode.c, Linux 7.0) sets i_disksize to the new size, marks the
 // inode dirty and stops the handle in one journal handle, for a growth and a
 // shrink alike (a shrink's block freeing after it is completed from the orphan
@@ -50,13 +50,13 @@ import (
 // page-aligned truncates) and bolt (bbolt itself), out/trunc-grow-*.txt;
 // counts in notes/axiom-review/fs-szcrash-evidence.md.
 //
-// Configuration: the rule is claimed for C only (env_config.go). It rests on
+// Configuration: the rule is claimed for the stock-ext4 configuration only (env_config.go). It rests on
 // i_disksize changing for a truncate in one journal handle replayed whole, so
 // it is not claimed with fast_commit (size updates replayed from the fast-
 // commit area, not the handle), inline_data (small files' data and size in the
 // inode), data=journal (data journaled with the size) or nodelalloc (writes
 // allocate at write time and move i_disksize differently, the pwrite part of
-// the rule): none is C, and none was measured.
+// the rule): none is the stock-ext4 configuration, and none was measured.
 //
 // Client: bbolt (C-I1, Proof/go_etcd_io/etcd/server/v3/storage/backend/
 // CrashLaws.lean): DB.grow truncates the file to a page-aligned size and

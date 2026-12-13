@@ -13,7 +13,7 @@ import (
 // assumption; 2026-11-19, the user's decision via etcd-grove-03 on the
 // attack's finding F1', notes/wal-units/noioerr.md, session 7).
 //
-// Decision: configuration C's environment includes "the program never closes
+// Decision: the stock-ext4 configuration's environment includes "the program never closes
 // an fd while a flock(2) or fcntl lock command (F_OFD_SETLK, F_OFD_SETLKW) on
 // that fd, made by another of its threads, has not returned". The model's
 // lock request (Flock, OfdLock) is one step that needs the fd open (FdOpen)
@@ -36,7 +36,7 @@ import (
 // Allowed: everything else; a program that meets the assumption sees each
 // lock call return before the close of its fd begins.
 //
-// Why: measured on C (locks_test.go: TestLocksCloseDuringLock; first by the
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksCloseDuringLock; first by the
 // attack, /shared/tmp/walfsfix-attack4/closewait, 4 of 4 cases: flock and
 // OFD, the conflict released by close or by unlock): the lock call took its
 // own reference to the description at entry (fdget in the flock and fcntl

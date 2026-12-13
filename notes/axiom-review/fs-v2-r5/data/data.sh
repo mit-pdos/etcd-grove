@@ -1,6 +1,6 @@
 #!/bin/bash
 # fs-v2-r5 (c): the durable-zeros rule (Impl.lean: diskSec, OsFile.ofDisk, OsFile.synced,
-# CrashFile) against configuration C. One scenario on a C filesystem behind dm-log-writes; then
+# CrashFile) against the stock-ext4 configuration. One scenario on a stock-ext4 filesystem behind dm-log-writes; then
 # dreplay.py rebuilds the disk after every logged write (each prefix of the writes in completion
 # order: the states a crash leaves on a device that honours flushes and writes in order), recovers
 # each as the kernel does at mount (journal replay and orphan cleanup, no e2fsck), and checks the
@@ -24,8 +24,8 @@ H=$(cd "$(dirname "$0")" && pwd)
 D=${1:?workdir}; SC=${2:?scenario}; OPTS=${3:-commit=1}
 mkdir -p "$D"
 sudo umount "$D/mnt" 2>/dev/null; sudo dmsetup remove r5lw 2>/dev/null
-L=$(c_mkfs "$D/c.img")
-c_mount "$L" "$D/mnt"
+L=$(stock_mkfs "$D/c.img")
+stock_mount "$L" "$D/mnt"
 F=$D/mnt/f
 case $SC in
   trunc-race|shrink) head -c 8192 /dev/zero | tr '\0' a > "$F" ;;
@@ -41,8 +41,8 @@ rm -f "$D/log.img"; truncate -s 2G "$D/log.img"
 LL=$(sudo losetup --find --show "$D/log.img")
 SZ=$(sudo blockdev --getsz "$L")
 echo "0 $SZ log-writes $L $LL" | sudo dmsetup create r5lw
-c_mount /dev/mapper/r5lw "$D/mnt" "$OPTS"
-c_check "$D/mnt" || exit 1
+stock_mount /dev/mapper/r5lw "$D/mnt" "$OPTS"
+stock_check "$D/mnt" || exit 1
 X() { xfs_io "${@/#/-c}" "$F" >/dev/null; }
 SYNCED() { sudo dmsetup message r5lw 0 mark sync; }   # after a sync returned
 case $SC in

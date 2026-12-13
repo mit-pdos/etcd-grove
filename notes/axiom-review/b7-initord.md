@@ -183,10 +183,10 @@ Other writers are ruled out:
    candidates are zero (`fileInitC`'s left disjunct, `initMeta_pc_init`). Holds.
 3. **A crash during the meta write.** Pages 2 and 3 are durable from the first sync, and `lo = 16384`.
    Holds.
-4. **A size lost after the first sync.** `fdatasync` commits the size (C, measured). `lo` never decreases
+4. **A size lost after the first sync.** `fdatasync` commits the size (the stock-ext4 configuration, measured). `lo` never decreases
    at a write. Holds.
 5. **A page size other than 4096** (`Options.PageSize`, or `Getpagesize` on 16K/64K-page kernels).
-   Excluded by `OptsM.ok` and by configuration C's `Getpagesize` axiom. Not this conjunct's concern.
+   Excluded by `OptsM.ok` and by the stock-ext4 configuration's `Getpagesize` axiom. Not this conjunct's concern.
 6. **A failed `fdatasync` followed by the meta write.** `init` checks the error and returns first. Crash
    mode excludes failures anyway.
 7. **A kill (no power loss) mid-`init`, then a re-`Open`.** The page cache's bytes are a crash candidate.

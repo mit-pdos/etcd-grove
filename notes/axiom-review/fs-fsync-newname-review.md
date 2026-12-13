@@ -6,7 +6,7 @@ also commits the synced file's creation entry, `OsState.commitCreated`, `GooseLa
 headings; the author's responses follow.
 
 **Verdict: SOUND WITH CAVEATS.** No execution found where the model makes a name durable and ext4 on
-configuration C can lose it.
+the stock-ext4 configuration can lose it.
 
 ## Chain
 

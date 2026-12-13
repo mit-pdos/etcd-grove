@@ -1,4 +1,4 @@
-// fs-v2-r6 (d): can a directory read on C return a name twice that no call touched while it ran?
+// fs-v2-r6 (d): can a directory read on the stock-ext4 configuration return a name twice that no call touched while it ran?
 // The model's DirReadNext (Impl.lean) excludes it. A directory of N names (one 4 KiB block, linear
 // format while it fits) is read with getdents64 through a small buffer; after the first batch, M new
 // names are created (enough to overflow block 0, which converts the directory to an htree:

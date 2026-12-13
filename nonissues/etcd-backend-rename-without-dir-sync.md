@@ -28,7 +28,7 @@ after the loss the member restarts from an older backend (a lower consistent ind
 the leader resends the entries above it, as for a backend behind the WAL; the snapshot install's case may
 need the WAL's snapshot record (`SaveSnap`, synced before the install) to be above the old backend's index,
 which `bootstrap`'s `recoverSnapshot` handles by reopening the `.snap.db` if it still exists (it was
-renamed away, then the rename lost: it exists again). A test with the configuration-C harness
+renamed away, then the rename lost: it exists again). A test with the stock-ext4 harness
 (`examples/osfs/semantics`) would decide it.
 
 ## Proof

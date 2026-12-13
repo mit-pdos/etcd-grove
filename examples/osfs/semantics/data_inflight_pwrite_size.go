@@ -37,7 +37,7 @@ import (
 // allows [16384, 40960], where ext4 gives only 16384 or 40960. Sound, looser
 // than the kernel; no client needs the tighter rule.
 //
-// Why: documented in the source and measured on configuration C. ext4's
+// Why: documented in the source and measured on the stock-ext4 configuration. ext4's
 // on-disk size (i_disksize) moves during the write only by delayed
 // allocation's writeback (mpage_map_and_submit_extent: up to the end of the
 // pages mapped, never past i_size) and ext4_da_do_write_end (to the end of

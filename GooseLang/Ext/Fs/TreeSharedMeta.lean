@@ -90,9 +90,9 @@ theorem wp_osUnlinkS' (R : Roots) (d b : GoString) (j i : Ino) (dq : DFrac) (h :
       rw [lookup_child hw.roots hp hb, hent st hat] at hfi
       cases Option.some.inj hfi
       rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', 0, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', 0, rfl, by simp⟩⟩
       · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', e, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', e, rfl, by simp⟩⟩
     · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
   have htree : ∀ st, FsTreeWf st → st.fs.roots = R → st.lookup d = some (.dir j) →
       ClaimsAt st cl →
@@ -172,22 +172,23 @@ theorem renameStep_cases {st : OsState} {d bs d' bt : GoString} {j j' : Ino} {n 
     (hbt : NameOk bt) (hsrc : st.tree.entry j bs = some n) (hne : child d bs ≠ child d' bt)
     (Hst : IsFsStep "Rename" (PairV (osTokV k) (PairV (#(child d bs)) (#(child d' bt)))) st e' st') :
     ∃ e : w64, e' = Val (#e) ∧ ((st' = st.metaEnd k ∧ e ≠ 0) ∨
-      st' = (st.metaEnd k).metaDo (.rename j bs j' bt n (st.tree.entry j' bt)) s0) := by
+      (PathFits bt ∧ st' = (st.metaEnd k).metaDo (.rename j bs j' bt n (st.tree.entry j' bt)) s0)) := by
   simp only [IsFsStep] at Hst
   obtain ⟨s1, t1, k', start, hv, -, -, -, hk', -, hres⟩ := Hst
   obtain ⟨rfl, rfl, rfl⟩ := tokPair_inj hv
   cases calls_start hcall hk'
-  rcases hres with ⟨-, -, -, o, ho, hr⟩ | ⟨-, hst, -, -, -⟩ | ⟨e, he, rfl, rfl⟩
+  rcases hres with ⟨-, hft, -, o, ho, hr⟩ | ⟨-, hst, -, -, -⟩ | ⟨e, he, rfl, rfl⟩
   · obtain ⟨js, bs', jt, bt', n', h1, h2, h3, rfl⟩ := ho
+    have hfb := pathFits_of_parent hft h2
     rw [parent_child hd hbs] at h1; rw [parent_child hd' hbt] at h2
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h2)
     rw [lookup_child hw.roots hd hbs, hsrc] at h3; cases h3
     rw [lookup_child hw.roots hd' hbt] at hr
     rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩
-    · exact ⟨0, rfl, .inr rfl⟩
+    · exact ⟨0, rfl, .inr ⟨hfb, rfl⟩⟩
     · exact ⟨e, rfl, .inl ⟨rfl, he⟩⟩
-    · exact ⟨e, rfl, .inr rfl⟩
+    · exact ⟨e, rfl, .inr ⟨hfb, rfl⟩⟩
   · exact absurd hst hne
   · exact ⟨e, rfl, .inl ⟨rfl, he⟩⟩
 
@@ -259,9 +260,9 @@ theorem wp_osRenameFileS' (R : Roots) (d bs d' bt : GoString) (j j' i : Ino) (N 
     obtain ⟨e, rfl, hr⟩ := renameStep_cases hw hcall hp.1 hp.2 hbs hbt (hsrcE st hat)
       (hneq st hp hat) Hst
     rw [htgtE st hat] at hr
-    rcases hr with ⟨rfl, he⟩ | rfl
+    rcases hr with ⟨rfl, he⟩ | ⟨hfb, rfl⟩
     · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
-    · refine ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, fun x hx => ?_, e, rfl, by simp⟩⟩
+    · refine ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o hfb, fun x hx => ?_, e, rfl, by simp⟩⟩
       rcases mem_rename _ _ _ _ _ _ _ _ hx with rfl | rfl | hx
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp.1))
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp.2))
@@ -441,9 +442,9 @@ theorem wp_osRename1S (R : Roots) (d bs bt : GoString) (j : Ino) (N : NameSet) (
     obtain ⟨htw, -, hlt⟩ := wf_tree hw
     obtain ⟨e, rfl, hr⟩ := renameStep_cases hw hcall hp hp hbs hbt (hsrcE st hat) hneq Hst
     rw [htgtE st hat] at hr
-    rcases hr with ⟨rfl, he⟩ | rfl
+    rcases hr with ⟨rfl, he⟩ | ⟨hfb, rfl⟩
     · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
-    · refine ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, fun x hx => ?_, e, rfl, by simp⟩⟩
+    · refine ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o hfb, fun x hx => ?_, e, rfl, by simp⟩⟩
       rcases mem_rename _ _ _ _ _ _ _ _ hx with rfl | rfl | hx
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp))
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp))
@@ -618,9 +619,9 @@ theorem wp_osRmdirSGen (R : Roots) (d b : GoString) (j J : Ino) (dq : DFrac) (h 
       rw [lookup_child hw.roots hp.1 hb, hent st hat] at hJ'
       cases Option.some.inj hJ'
       rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', 0, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', 0, rfl, by simp⟩⟩
       · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', e, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', e, rfl, by simp⟩⟩
     · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
   have htree : ∀ st, FsTreeWf st → st.fs.roots = R → P st → ClaimsAt st cl →
       TreeWf R (o.apply st.tree) ∧ (∀ i, Named (o.apply st.tree) i → Named st.tree i) ∧
@@ -779,13 +780,14 @@ theorem wp_osMkdirSGen (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq 
       · exact Nat.lt_succ_self _
       · exact Nat.lt_succ_of_lt (hlt _ (mem_of_reach htw (reach_of_lookup hp)))
       · exact Nat.lt_succ_of_lt (hlt _ hx)
-    rcases hres with ⟨-, j0, b0, -, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
-    · rw [parent_child hp hb] at hpar
+    rcases hres with ⟨hfp, j0, b0, -, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
+    · have hfb := pathFits_of_parent hfp hpar
+      rw [parent_child hp hb] at hpar
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hpar)
       rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDoIno st k s0 _, hlt', 0, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDoIno st k s0 _ (by exact hfb), hlt', 0, rfl, by simp⟩⟩
       · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDoIno st k s0 _, hlt', e, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDoIno st k s0 _ (by exact hfb), hlt', e, rfl, by simp⟩⟩
     · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
   have htree : ∀ st, FsTreeWf st → st.fs.roots = R → st.lookup d = some (.dir j) →
       ClaimsAt st cl →

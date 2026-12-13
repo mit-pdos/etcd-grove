@@ -184,7 +184,7 @@ removal.
 6. **Sizes not page-aligned (S1).** `needsInit`'s `(i+1)*pageSize > len(data)` (`:852`) returns true, and `init`
    writes 16384 bytes from offset 0.
 7. **Page size.** `fileInitC` hard-codes 4096-byte pages (16384, 8192). Go's `needsInit` uses `db.pageSize`, which is
-   `DefaultPageSize`, the OS page size: 4096 on configuration C. etcd sets no `PageSize`. On a larger-page system the
+   `DefaultPageSize`, the OS page size: 4096 on the stock-ext4 configuration. etcd sets no `PageSize`. On a larger-page system the
    claim would be about other bytes. That is a configuration assumption shared with the bbolt proofs, not new here.
 
 ## Caveats

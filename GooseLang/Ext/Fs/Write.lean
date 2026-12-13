@@ -1252,7 +1252,7 @@ attribute [local instance] Classical.propDecidable
 
 /-- What a `pwrite`'s count may be (the page-cut rule, `Impl.lean`'s `PWriteFinish`): none of the
 data, all of it, or a prefix ending on a page boundary of the file; and what it landed ends at or
-below `maxBytes` (the model's bound, `Impl.lean`: ext4's `s_maxbytes` on C), unless it is empty. -/
+below `maxBytes` (the model's bound, `Impl.lean`: ext4's `s_maxbytes` on the stock-ext4 configuration), unless it is empty. -/
 def PwCut (off len k : Nat) : Prop :=
   (k = 0 ∨ k = len ∨ (off + k) % osPageSize = 0) ∧ (k = 0 ∨ off + k ≤ maxBytes)
 

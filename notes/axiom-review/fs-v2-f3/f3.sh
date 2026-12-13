@@ -12,7 +12,7 @@
 # 2. pwrite 07 at offset 1 (in the same block), not synced.
 # 3. sync_file_range writes the data page back without committing the journal (commit=300 keeps
 #    the periodic commit away): on disk, the block holds 00 07 and the inode's size is 1.
-# 4. The crash: a copy of the image taken while mounted, then the journal replayed (c_recover: a kernel mount, as a boot).
+# 4. The crash: a copy of the image taken while mounted, then the journal replayed (stock_recover: a kernel mount, as a boot).
 # 5. The copy mounted, the file extended, bytes 0-3 read.
 set -u
 D=${1:?workdir}
@@ -20,11 +20,11 @@ EXT=${2:?truncate|write|falloc}
 FS=${3:-ext4}
 mkdir -p "$D/mnt" "$D/mnt2"
 IMG=$D/img.$FS
-# configuration C (../fs-config/README.md); FS=xfs is a contrast outside C
+# the stock-ext4 configuration (../fs-config/README.md); FS=xfs is a contrast outside the stock-ext4 configuration
 . "$(dirname "$0")/../fs-config/mkfs-mount.sh"
 rm -f "$IMG.crash"
-if [ "$FS" = ext4 ]; then LOOP=$(c_mkfs "$IMG"); OPTS=commit=300; c_mount "$LOOP" "$D/mnt" $OPTS
-  c_check "$D/mnt" || exit 1
+if [ "$FS" = ext4 ]; then LOOP=$(stock_mkfs "$IMG"); OPTS=commit=300; stock_mount "$LOOP" "$D/mnt" $OPTS
+  stock_check "$D/mnt" || exit 1
 else rm -f "$IMG"; truncate -s 512M "$IMG"; LOOP=$(sudo losetup --find --show "$IMG")
   sudo mkfs.xfs -q -f "$LOOP"; OPTS=nouuid; sudo mount -o $OPTS "$LOOP" "$D/mnt"; fi
 sudo chmod 777 "$D/mnt"
@@ -37,7 +37,7 @@ sudo cp "$IMG" "$IMG.crash"
 sudo umount "$D/mnt"; sudo losetup -d "$LOOP"
 LOOP2=$(sudo losetup --find --show "$IMG.crash")
 if [ "$FS" = ext4 ]; then
-  c_recover "$LOOP2"
+  stock_recover "$LOOP2"
   BLK=$(sudo debugfs -R "bmap /f 0" "$LOOP2" 2>/dev/null | tail -1)
   SZ=$(sudo debugfs -R 'stat /f' "$LOOP2" 2>/dev/null | awk '/Size:/ {print $NF; exit}')
   RAW=$(sudo dd if="$IMG.crash" bs=4096 skip="$BLK" count=1 2>/dev/null | od -An -tx1 -N2)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# fs-v2-r6 (a): run tear (main.go) on a filesystem of configuration C under tear.bt, with a loop
+# fs-v2-r6 (a): run tear (main.go) on a filesystem of the stock-ext4 configuration under tear.bt, with a loop
 # writing /proc/sys/vm/compact_memory beside it (COMPACT=0 to omit it).
 # Usage: run.sh WORKDIR SKEW WSIZE SECONDS [POOLMIB]
 set -u
@@ -8,9 +8,9 @@ H=$(cd "$(dirname "$0")" && pwd)
 D=${1:?workdir}; SKEW=${2:?skew}; WS=${3:?wsize}; SECS=${4:?seconds}; POOL=${5:-256}
 mkdir -p "$D"
 sudo umount "$D/mnt" 2>/dev/null
-L=$(c_mkfs "$D/c.img")
-c_mount "$L" "$D/mnt"
-c_check "$D/mnt" || exit 1
+L=$(stock_mkfs "$D/c.img")
+stock_mount "$L" "$D/mnt"
+stock_check "$D/mnt" || exit 1
 (cd "$H" && GOTOOLCHAIN=go1.27.3 go build -o "$D/tear" main.go) || exit 1
 OUT=$D/bt.$SKEW.$WS.out
 sudo bpftrace -q "$H/tear.bt" tear > "$OUT" 2>&1 &
