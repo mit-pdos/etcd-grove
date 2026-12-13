@@ -1,0 +1,270 @@
+/- Lean-first (no Rocq counterpart).
+
+**The member's floor registry** (I-S; WAL lead 43, 2026-12-13; codex-1 #92 7677913210, option (A) of 7677898735).
+Each open allocates a fresh floor `γf`, and a WAL record's certificate names the floor of the generation that wrote
+it, through an existential `γf` (`walPreCertsAt`). After two crashes (one before Start) the torn record still names
+`γf1` while the open sees only the last retired floor. The registry ties every floor the member ever opened to the
+current one, at the data store owner:
+
+* `floorConv γs γo γc`: a certificate at floor `γo` is one at floor `γc` (persistent).
+* `floorMem γr γf`: `γf` is a floor of the member whose registry is `γr` (persistent; minted at the open that
+  allocates `γf`, beside the WAL's conversions, so a record's existential floor cannot name another member's or a
+  future floor).
+* `floorReg γr γs γc`: the owner's registry, current floor `γc`: its authority, with each registered floor's
+  membership and conversion to `γc`. One assertion in every phase: a crash keeps it unchanged (it holds no physical
+  state), an open moves it to the new floor (`floorReg_open`, composing the conversions).
+* `memberQF γr γs γf x`: the member's `QF` instance (the WAL's cross-generation certificate form): the old-floor
+  arm with its membership, or the bare saved arm (the directory tie only).
+* `floorReg_use`, `memberQF_use`: the consumer, at the actual current floor.
+
+Defs tier: definitions and lemmas; no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorRetire
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode Iris.Std backend
+
+section reg
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- (I-S) **A conversion between two floors**: a certificate at `γo` is, after opening the retired floors'
+invariants, one at `γc`. Persistent. -/
+def floorConv (γs γo γc : GName) : IProp GF :=
+  iprop(□ ∀ x : w64, bkImage.srvSnapSd γs γo x ={↑floorRetN}=∗
+    Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γc) (uint.nat x))
+
+instance floorConv_persistent (γs γo γc : GName) : Persistent (floorConv (GF := GF) γs γo γc) := by
+  unfold floorConv; infer_instance
+
+/-- (I-S) **`γf` is a floor of the member whose registry is `γr`.** Persistent. -/
+def floorMem (γr γf : GName) : IProp GF :=
+  iprop(ghostMapElem γr γf DFrac.discard ())
+
+instance floorMem_persistent (γr γf : GName) : Persistent (floorMem (GF := GF) γr γf) := by
+  unfold floorMem; infer_instance
+
+/-- (I-S) **The member's floor registry at its current floor `γc`** (held by the data store owner): the registry's
+authority, `γc` registered, and each registered floor's membership with its conversion to `γc`. -/
+def floorReg (γr γs γc : GName) : IProp GF :=
+  iprop(∃ S : GMap GName Unit, ghostMapAuth γr 1 S ∗ ⌜S !! γc = some ()⌝ ∗
+    □ ∀ γo, ⌜S !! γo = some ()⌝ → floorMem γr γo ∗ floorConv γs γo γc)
+
+/-- (I-S) **The member's `QF`**: the old-floor arm, a certificate at a floor of this member, or the bare saved arm. -/
+def memberQF (γr γs γf : GName) (x : w64) : IProp GF :=
+  iprop((bkImage.srvSnapSd γs γf x ∗ floorMem γr γf) ∨ snapSaved γs x)
+
+instance memberQF_persistent (γr γs γf : GName) (x : w64) : Persistent (memberQF (GF := GF) γr γs γf x) := by
+  unfold memberQF bkImage.srvSnapSd bkImage.snapRecF; infer_instance
+
+theorem floorConv_refl (γs γc : GName) : ⊢ floorConv (GF := GF) γs γc γc := by
+  iunfold floorConv
+  imodintro
+  iintro %x Hx
+  imodintro
+  iunfold Perennial.EtcdGrove.Robust.SDK
+  iright
+  iexists x
+  isplitr
+  · ipureintro; rfl
+  iunfold bkImage.srvSnapSd at Hx
+  icases Hx with (⟨#Ha, #Hb⟩ | #Hl)
+  · imodintro
+    iunfold bkImage.srvSnapSd
+    ileft
+    iframe Ha Hb
+  · imodintro
+    iunfold bkImage.srvSnapSd
+    iright
+    iexact Hl
+
+theorem floorConv_trans (γs γa γb γc : GName) :
+    floorConv (GF := GF) γs γa γb ∗ floorConv γs γb γc ⊢ floorConv γs γa γc := by
+  iintro ⟨#Hab, #Hbc⟩
+  iunfold floorConv at Hab Hbc
+  iunfold floorConv
+  imodintro
+  iintro %x Hx
+  imod Hab $$ %x Hx with Hs
+  iunfold Perennial.EtcdGrove.Robust.SDK at Hs
+  icases Hs with (%h0 | ⟨%y, %hy, #Hy⟩)
+  · imodintro
+    iunfold Perennial.EtcdGrove.Robust.SDK
+    ileft; ipureintro; exact h0
+  · imod Hbc $$ %y Hy with Hc
+    imodintro
+    rw [← hy]
+    iexact Hc
+
+/-- (I-S) **The open's conversion from the retired floor** (`floorRet_convert`): the open re-certifies `0` and the held
+images at the new floor `γn`, and starts `γn` at or above the opened backend's stored index (agy-1's floor at
+`metaIdx D`), so the retired floor's certificates all convert. -/
+theorem floorConv_ret (γs γp γn : GName) (d : DA) :
+    floorRet (GF := GF) γp d ∗
+      □ (∀ j, ⌜j = 0 ∨ d.snaps !! j ≠ none⌝ → Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γn) j) ∗
+      □ (∀ D, ⌜d.db = some D⌝ → monoNatLbOwn γn (uint.nat (metaIdx D))) ⊢
+      floorConv γs γp γn := by
+  iintro ⟨#Hr, #Hn, #Hlb⟩
+  iunfold floorConv
+  imodintro
+  iintro %x Hx
+  imod floorRet_convert ↑floorRetN (fun _ h => h) γs γp γn d x $$ [Hx] with (#Hs | %hD)
+  · iframe Hr Hx Hn
+  · imodintro; iexact Hs
+  obtain ⟨D, hD, hx⟩ := hD
+  ihave #Hl := Hlb $$ %D %hD
+  ihave #Hl' := monoNatLbOwn_le (uint.nat x) hx $$ Hl
+  imodintro
+  iunfold Perennial.EtcdGrove.Robust.SDK
+  iright
+  iexists x
+  isplitr
+  · ipureintro; rfl
+  imodintro
+  iunfold bkImage.srvSnapSd
+  iright
+  iexact Hl'
+
+/-- (I-S) **The registry at the first open**: a fresh registry with the first floor. -/
+theorem floorReg_alloc (E : CoPset) (γs γc : GName) :
+    ⊢ |={E}=> ∃ γr, floorReg (GF := GF) γr γs γc ∗ floorMem γr γc := by
+  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := Unit) with ⟨%γr, Ha⟩
+  imod ghost_map_insert_persist (GF := GF) γc () (by simp) $$ Ha with ⟨Ha, #Hm⟩
+  imodintro
+  iexists γr
+  isplitl [Ha]
+  · iunfold floorReg
+    iexists _
+    iframe Ha
+    isplitr
+    · ipureintro; exact GMap.lookup_insert _ _ _
+    imodintro
+    iintro %γo %hγo
+    have : γo = γc := by
+      by_cases hne : γo = γc
+      · exact hne
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hne)] at hγo
+        simp at hγo
+    subst this
+    isplitr
+    · iunfold floorMem; iexact Hm
+    iapply floorConv_refl
+  · iunfold floorMem; iexact Hm
+
+/-- (I-S) **The registry at an open**: from the retired current floor `γp` to the new floor `γn`, given the open's
+conversion between them; every registered floor's conversion is composed with it, and `γn` is registered. -/
+theorem floorReg_open (E : CoPset) (γr γs γp γn : GName) :
+    floorReg (GF := GF) γr γs γp ∗ floorConv γs γp γn ⊢ |={E}=> floorReg γr γs γn ∗ floorMem γr γn := by
+  iintro ⟨Hg, #Hpn⟩
+  iunfold floorReg at Hg
+  icases Hg with ⟨%S, Ha, %hp, #Hs⟩
+  cases hn : S !! γn with
+  | some u =>
+    ihave ⟨#Hmn, -⟩ := Hs $$ %γn %(by cases u; exact hn)
+    imodintro
+    isplitl [Ha]
+    · iunfold floorReg
+      iexists S
+      iframe Ha
+      isplitr
+      · ipureintro; cases u; exact hn
+      imodintro
+      iintro %γo %ho
+      ihave ⟨#Hmo, #Hco⟩ := Hs $$ %γo %ho
+      iframe Hmo
+      iapply floorConv_trans γs γo γp γn
+      iframe Hco Hpn
+    · iexact Hmn
+  | none =>
+    imod ghost_map_insert_persist (GF := GF) γn () hn $$ Ha with ⟨Ha, #Hm⟩
+    imodintro
+    isplitl [Ha]
+    · iunfold floorReg
+      iexists _
+      iframe Ha
+      isplitr
+      · ipureintro; exact GMap.lookup_insert _ _ _
+      imodintro
+      iintro %γo %ho
+      by_cases he : γo = γn
+      · subst he
+        isplitr
+        · iunfold floorMem; iexact Hm
+        iapply floorConv_refl
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm he)] at ho
+        ihave ⟨#Hmo, #Hco⟩ := Hs $$ %γo %ho
+        iframe Hmo
+        iapply floorConv_trans γs γo γp γn
+        iframe Hco Hpn
+    · iunfold floorMem; iexact Hm
+
+/-- (I-S) **Consumer**: a certificate at a registered floor is one at the registry's current floor. -/
+theorem floorReg_use (E : CoPset) (hE : ↑floorRetN ⊆ E) (γr γs γc γo : GName) (x : w64) :
+    floorReg (GF := GF) γr γs γc ∗ floorMem γr γo ∗ bkImage.srvSnapSd γs γo x ⊢
+      |={E}=> floorReg γr γs γc ∗ Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γc) (uint.nat x) := by
+  iintro ⟨Hg, #Hm, Hx⟩
+  iunfold floorReg at Hg
+  icases Hg with ⟨%S, Ha, %hc, #Hs⟩
+  iunfold floorMem at Hm
+  ihave %ho := ghost_map_lookup $$ Ha Hm
+  ihave ⟨-, #Hco⟩ := Hs $$ %γo %ho
+  iunfold floorConv at Hco
+  imod fupd_mask_mono hE $$ (Hco $$ %x Hx) with #Hc
+  imodintro
+  iframe Hc
+  iunfold floorReg
+  iexists S
+  iframe Ha Hs
+  ipureintro; exact hc
+
+/-- (I-S) **Consumer of the member's `QF`** at the registry's current floor. -/
+theorem memberQF_use (E : CoPset) (hE : ↑floorRetN ⊆ E) (γr γs γc γf : GName) (x : w64) :
+    floorReg (GF := GF) γr γs γc ∗ memberQF γr γs γf x ⊢
+      |={E}=> floorReg γr γs γc ∗
+        (Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γc) (uint.nat x) ∨ snapSaved γs x) := by
+  iintro ⟨Hg, Hq⟩
+  iunfold memberQF at Hq
+  icases Hq with (⟨Hx, #Hm⟩ | Hsv)
+  · imod floorReg_use E hE γr γs γc γf x $$ [Hg Hx] with ⟨Hg, Hc⟩
+    · iframe Hg Hm Hx
+    imodintro
+    iframe Hg
+    ileft; iexact Hc
+  · imodintro
+    iframe Hg
+    iright; iexact Hsv
+
+/-- (I-S) **The two-crash check** (codex-1 #92 7677838146, 7677913210): open 1 registers `γ1` (a record certified
+at `γ1` carries `floorMem γr γ1`); crash 1 retires `γ1` (the registry unchanged); open 2 registers `γ2`; crash 2,
+before Start, retires `γ2` (unchanged again); open 3 registers `γ3`. The record's certificate at `γ1` is one at
+`γ3`. -/
+theorem floorReg_twoCrash (γr γs γ1 γ2 γ3 : GName) (x : w64) :
+    floorReg (GF := GF) γr γs γ1 ∗ floorMem γr γ1 ∗ bkImage.srvSnapSd γs γ1 x ∗
+      floorConv γs γ1 γ2 ∗ floorConv γs γ2 γ3 ⊢
+      |={↑floorRetN}=> floorReg γr γs γ3 ∗
+        Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γ3) (uint.nat x) := by
+  iintro ⟨Hg, #Hm, Hx, #H12, #H23⟩
+  imod floorReg_open ↑floorRetN γr γs γ1 γ2 $$ [Hg] with ⟨Hg, -⟩
+  · iframe Hg H12
+  imod floorReg_open ↑floorRetN γr γs γ2 γ3 $$ [Hg] with ⟨Hg, -⟩
+  · iframe Hg H23
+  iapply floorReg_use ↑floorRetN (fun _ h => h) γr γs γ3 γ1 x
+  iframe Hg Hm Hx
+
+end reg
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial

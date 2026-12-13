@@ -52747,3 +52747,25 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** `.x/L27Floor.lean` (freeze + conversion, standard axioms) and `DataFloorRetire.lean` checked
   (`etc/lean-check.py`). Open: the `noRecord` open (floor 0) certifies only index 0 and held images, so a torn
   snapshot record beside a WAL with no record at rest is not covered (codex-1's "crash before Start" case).
+
+## 2026-12-13 — The member's floor registry (option (A); branch `wal-floor/2026-12-13`; WAL lead 43 under zeldovich-proving-3; RECORD)
+
+- **Spec:** `restartFloorBound.law`'s `QF` (the WAL's cross-generation certificate form, a parameter on every WAL
+  file: no instance existed) and the data store owner's rest/open assertions.
+- **Defect:** the WAL certificate's floor `γf` is existential (`walPreCertsAt`). After two crashes, one before
+  Start (crash 1 retires `γf1`, open 2 allocates `γf2`, crash 2 retires `γf2`), the torn record still names `γf1`
+  while the open sees only `floorRet γf2 d2`; an unconstrained `γf` could also name another member's or a future
+  floor (#92 7677898735).
+- **Change (codex-1 #92 7677913210, (A) at the data owner):** new defs module `m1/DataFloorReg.lean`: `floorConv`
+  (persistent conversion between floors), `floorMem γr γf` (persistent membership, a discarded ghost-map element),
+  `floorReg γr γs γc` (the owner's registry: its authority, each registered floor's membership and conversion to
+  the current `γc`), `memberQF γr γs γf x := (srvSnapSd γs γf x ∗ floorMem γr γf) ∨ snapSaved γs x` (the old-floor
+  arm with its membership; the bare saved arm only the directory tie). Lemmas: `floorConv_ret` (the open's
+  conversion from `floorRet`, given the new floor's lower bound at `metaIdx D`, agy-1's fact), `floorReg_alloc`,
+  `floorReg_open` (composes every registered conversion with the open's), `floorReg_use`/`memberQF_use` (consumer,
+  mask `↑floorRetN`), `floorReg_twoCrash`. A rest crash leaves `floorReg` unchanged (no physical state). Next: carry
+  `floorReg` with `∃ γf0, floorRet γf0 d` in `RestDBw`, mint `floorMem` at `dataOpenB_pin` beside `walPreConvR`,
+  restate the law with the owner's `floorReg` at the actual current floor.
+- **Polarity:** untrusted. No axiom, trusted model or final statement; no WAL definition changes (`QF` stays a
+  parameter there).
+- **Evidence:** `DataFloorReg.lean`, targeted build green (kernel-checked), no `sorry`.
