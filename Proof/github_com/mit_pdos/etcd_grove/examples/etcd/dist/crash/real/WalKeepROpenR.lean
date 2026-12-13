@@ -44,8 +44,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The code's handle on the restart store** (`ImgR.CodeW`'s realization at a restart; I-W): `walCodeRC` at the
 WAL's incarnation. -/
-def walCodeR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (γw : GName) : IProp GF :=
-  iprop(∃ i : Nat, walCodeRC ℓ γw cl nid sd i)
+def walCodeR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName) (γw : GName) : IProp GF :=
+  iprop(∃ i : Nat, walCodeRC ℓ γw cl nid sd sloc i)
 
 /-- **`RestartWI.newestR`'s realization: `pair` is the newest valid pair of the store's history at rest** (I-W;
 `recoverSnapshot`'s `newestSnapshotEntry`): read off the store's record `histAtR`. Persistent. -/
@@ -98,22 +98,25 @@ example (γw γd γf : GName) : Persistent (sdAtR (GF := GF) γw γd γf) := inf
 result, `bootstrap.go:848-889`), opened at the pair `p`, the newest valid pair of the store's history at rest
 (amendment 9): the store's invariant and area, its record `histAtR`, the code's halves of the pin (at the handle's
 tie) and of the abstract state (with the drop record, `wOfR … true`), the handle's `wal.restartOkL` at the member's
-configuration `cfg`, and the area's share `walAreaHeld`. -/
-def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (w : Loc) (p : w64 × w64) : IProp GF :=
+configuration `cfg`, the area's share `walAreaHeld`, the generic owner's persistent handle and the history and physical
+length bounds needed for catch-up. -/
+def walWOR (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (sloc : Option GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (w : Loc) (p : w64 × w64) (md : Robust.WalMeta) : IProp GF :=
   iprop(∃ (a : WalA GF) (h : WalH GF) (σ : StorContents) (id cid : w64) (Hs0 : WalHist) (qp : Qp),
-    ⌜h.toWalA = a ∧ h.md = walMetaEnc id cid ∧ some p = walNewestPair (walValidSnaps Hs0 0)⌝ ∗
-    storeInvR a γw cl nid sd ∗ WalU.walAreaKeepU ℓ a ∗ histAtR γw Hs0 ∗
+    ⌜h.toWalA = a ∧ h.md = md ∧ md = walMetaEnc id cid ∧ some p = walNewestPair (walValidSnaps Hs0 0)⌝ ∗
+    storeInvR a γw cl nid sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ histAtR γw Hs0 ∗
     ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
     walAbsU (GF := GF) γw (1 : Qp).half (wOfR h.md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0 ∗
-    walAreaHeld a qp)
+    walAreaHeld a qp ∗
+    ∃ γs, histGsR γw γs ∗ walHistShLbK γs (walRestartHist Hs0) ∗ walHistInvK h γs (walAbsPartK γw h.md) ∗
+      (letI := h.W; WalFs.walLenLb w h.dir h.γ.inc (walRestartHist Hs0).length))
 
 /-- **`RestartWI.readR`'s realization: the read-back** (I-W, I-R; `ReadAll`'s results, `bootstrap.go:696-705`): the
 hard state at `hp`, the entries in `esl`, the metadata record at `mp` of the files' ids, `ReadAll`'s fact at a state of
 the files at rest (`storeFactsR`) and the read's pair `p`, the newest valid pair of the store's history at rest
 (amendment 9: so `walR.toC.law` gets it equal to `walWOR`'s, `histAtR_agree`). -/
-def readRR (γw : GName) (w hp : Loc) (esl : GoSlice) (mp : Loc) : IProp GF :=
-  iprop(∃ (Hs0 : WalHist) (p : w64 × w64) (md : Robust.WalMeta) (id cid : w64) (σr : StorContents) (esL : List Loc),
+def readRR (γw : GName) (w hp : Loc) (esl : GoSlice) (mp : Loc) (md : Robust.WalMeta) : IProp GF :=
+  iprop(∃ (Hs0 : WalHist) (p : w64 × w64) (id cid : w64) (σr : StorContents) (esL : List Loc),
     histAtR γw Hs0 ∗
     ⌜some p = walNewestPair (walValidSnaps Hs0 0) ∧ md = walMetaEnc id cid ∧
       ∃ d : WalDur, storeFactsR md Hs0 false d ∧ WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut p σr⌝ ∗
@@ -166,13 +169,13 @@ theorem walKeepR_open
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hℓ : ℓ.dir = cfg.DedicatedWALDir')
     (γw : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC) (hnf : cfg.UnsafeNoFsync' = false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        snapOptCC sp dq so ∗ walCodeR ℓ cl nid sd γw ∗
+        snapOptCC sp dq so ∗ walCodeR ℓ cl nid sd sloc γw ∗
         □ (newestRR γw (snapPairOf (so.map SnapC.model)) ∨ tornRR γw) }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
-        ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ walWOR ℓ cl nid sd cfg γw w (snapPairOf (so.map SnapC.model)) ∗
-        readRR γw w hp esl mp }} := by
+        ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ ∃ md : Robust.WalMeta,
+        walWOR ℓ cl nid sd sloc cfg γw w (snapPairOf (so.map SnapC.model)) md ∗ readRR γw w hp esl mp md }} := by
   iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, Hc, #Hor⟩ HΦ
   iunfold walCodeR at Hc
   icases Hc with ⟨%i, Hc⟩
@@ -222,7 +225,7 @@ theorem walKeepR_open
       hDrop hUnm hStep a γw cl nid sd i md Hs0 cfg sp dq so 1 hnf hdir hdne hia hca hpf)
     $$ [Hsnap Htok Hcp1 Hpin Hwc Hpath Hres Hcp2]
     as %w %hp %esl %sp' %mp ⟨%hsp', Hsnap, %hpair, ⟨Hcp, Hpath, Hres⟩, %id, %cid, %hmd, Hmp, %σr, %esL, Hhs,
-      #Hsl, Hents, %hrd, ⟨%h, %σ, %id', %cid', %hh, Hpin, Hwc, Hok⟩⟩
+      #Hsl, Hents, %hrd, ⟨%h, %σ, %id', %cid', %hh, Hpin, Hwc, Hok, #Hown⟩⟩
   · iframe Hzap Hsnap Hor' Hsi Hh
     isplitl [Htok Hcp1]
     · iunfold walFilesH; iframe Htok Hcp1
@@ -238,19 +241,20 @@ theorem walKeepR_open
   isplitr
   · ipureintro; exact hsp'
   iframe Hsnap
+  iexists md
   isplitl [Hpin Hwc Hok Hcp Hpath Hres]
   · iunfold walWOR
     iexists a, h, σ, id', cid', Hs0, (1 : Qp)
     isplitr
-    · ipureintro; exact ⟨ha, hmdh.trans hmd', hpair⟩
-    iframe Hsi Hak Hh Hpin Hok
+    · ipureintro; exact ⟨ha, hmdh, hmd', hpair⟩
+    iframe Hsi Hak Hh Hpin Hok Hown
     isplitl [Hwc]
     · rw [hmdh]; iexact Hwc
     iunfold walAreaHeld
     iframe Hao Hcp Hpath Hres
     ipureintro; exact ⟨hia, hca, hpf⟩
   iunfold readRR
-  iexists Hs0, (snapPairOf (so.map SnapC.model)), md, id, cid, σr, esL
+  iexists Hs0, (snapPairOf (so.map SnapC.model)), id, cid, σr, esL
   iframe Hh Hmp Hsl Hents
   isplitr
   · ipureintro; exact ⟨hpair, hmd, hrd⟩

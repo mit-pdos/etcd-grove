@@ -642,8 +642,11 @@ theorem NewServer.wp_proofLent
   · ihave %H := srvMemIds_boot_cfg _ _ (Nat.le_refl _) $$ Hsrl
     ipureintro; simpa [HρRaft] using H
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
-  ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
-  · iintro !> %j -; itrivial
+  ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+      £ 1 -∗ |NC={⊤}=> □ iprop(True)) $$ []
+  · iintro !> %j #- - Hnc !>
+    iframe Hnc
+    try (iintro !>; itrivial)
   -- (d4-hsc core) raft's lend, from `bootstrap`'s extra post (`Hlend`): `rnBootWal` at `some l`
   imod Hlend $$ %i0 %hw HQb with ⟨Hwrec, HQk⟩
   ihave Hwrec : rnBootWal γ cv.ID' hw (fun _ => iprop(True)) (some ⟨Kl.x, Kl.Qr hw, Kl.Qa hw⟩) .fresh $$ [Hwrec]
@@ -1497,7 +1500,9 @@ theorem NewServer.wp_proofLent
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
-    ipureintro; exact Hrnsdo
+    isplitr; · ipureintro; exact Hrnsdo
+    iintro !> %j -
+    itrivial
   -- (CS-6) the loop's share without the stop's token (`rnWalTokLK`): the token goes to the keep row
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwpurge Hrd1]
   · iunfold rnWalTokLK
@@ -2560,9 +2565,9 @@ theorem NewServer.wp_proofLent
     iexists ({ d with cm := true } : mvcc.KBReal), bk.beHooks', lgh0, d.gx
     iframe Hbh0 HhkAt beHooks
     isplitr
-    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2, rfl, rfl⟩
+    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2.1, rfl, rfl, HγB.2.2.1, HγB.2.2.2⟩
     isplitl
-    · iExactEq HBS; rfl
+    · iapply srvHookLock_plain; iExactEq HBS; rfl
     · iintro !> %D -
       inext
       itrivial

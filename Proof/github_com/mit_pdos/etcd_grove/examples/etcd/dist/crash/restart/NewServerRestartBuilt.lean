@@ -15,6 +15,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvMonitors
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopCrash
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
 
 @[expose] public section
 
@@ -47,7 +49,8 @@ directory row `K.RD`; with (G1) the seam's member fact `K.Mem srv ρ.rd γrn.id 
 `srvStop.slot_introL` takes, and `run` reads off the slot for `applyAll.specSnapM`), (G2) `srvMonitorsOff srv`
 (`Start.spec`'s monitors-off rows), and the deployment's auth setting off `ρ.rd.kv.au = false`. One row, no arms. -/
 def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (srv : Loc) (ρ : ReqNames)
-    (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName) : IProp GF :=
+    (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : IProp GF :=
   iprop(∃ (γa : auth.AuthNames)
       (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
@@ -59,7 +62,8 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     srvWatchBuilt srv E ∗
     srvBuiltRCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
-      γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv)) ∗
+      γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
+      (links ρ.rd k0 ρ.lw) ∗
     srvServeBuilt srv E cfg ∗
     srvSVRes srv E ∗
     srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
@@ -106,27 +110,58 @@ abbrev builtR.law (KS : RestartSeams GF) : Prop :=
     ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
 
-/-- **`R.BuiltR`'s realization at the seams `KS`** (I-R, I-W, I-B, I-S, I-CU): the restart's built member at some
-names of the stores and configuration, with `builtR.law`'s facts (coordinator 2026-12-11: not a fixed choice of names,
-so that `builtR.law` holds for every names the walk opens). -/
+/-- I-L. Construct the member with the startup proof for exactly the
+selector used by its apply invariant, for every mode the seam can choose. -/
+abbrev builtR.linkLaw (KS : RestartSeams GF) : Prop :=
+  ∀ (L : GooseLocalGS GF) (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    srv ρ E₀ lg γn idm lm γl (links : ReadNames → Nat → GName → TLink GF),
+    letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
+      ⌜∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
+        (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links⌝ ∗
+      builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
+
+/-- I-R, I-W, I-B, I-S, I-CU, I-L. The member binds the names and
+configuration of its stores and the selector shared by `builtRF` and `Start`. -/
 def builtRE (KS : RestartSeams GF) (L : GooseLocalGS GF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iprop(∃ (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iprop(∃ (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+      (links : ReadNames → Nat → GName → TLink GF),
     ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
-    builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl)
+    ⌜∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
+      (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links⌝ ∗
+    builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links)
 
-/-- `builtR.law` holds at a realization whose `BuiltR` is `builtRE KS`. -/
-theorem builtR_law_of_E (KS : RestartSeams GF)
+/-- I-L. Bind the chosen link and its matching startup proof together. -/
+theorem builtR_linkLaw_of_E (KS : RestartSeams GF)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl) :
-    builtR.law R KS := by
-  intro L γw γd γf cfg srv ρ E₀ lg γn idm lm γl
+    builtR.linkLaw R KS := by
+  intro L γw γd γf cfg srv ρ E₀ lg γn idm lm γl links
   rw [hR]
   unfold builtRE
-  iintro ⟨%Hok, H⟩
-  iexists γw, γd, γf, cfg
-  iframe H
-  ipureintro; exact Hok
+  iintro H
+  iexists γw, γd, γf, cfg, links
+  iexact H
+
+/-- I-L. Restart keeps the original server link. The mode's facts give the
+startup proof at that link for each server and restart commit. -/
+theorem builtR_law_of_E (KS : RestartSeams GF)
+    (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
+    (wpL : ∀ L : GooseLocalGS GF, letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+      ∀ ℓ : SrvLent GF, SrvLent.startOk (hG := hG) ℓ →
+        EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft) :
+    builtR.law R KS := by
+  intro L γw γd γf cfg srv ρ E₀ lg γn idm lm γl
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iintro ⟨%Hok, Hb⟩
+  iapply (builtR_linkLaw_of_E R KS hR L γw γd γf cfg srv ρ E₀ lg γn idm lm γl
+    (fun γr _ lw => srvLink γr.raft.raft lw))
+  isplitr
+  · ipureintro; exact Hok
+  isplitr
+  · ipureintro; exact fun s c0 => wpL L ((KS L γw γd γf).modeAt s c0) (Hok.2 s c0)
+  iexact Hb
 
 end laws
 

@@ -30,11 +30,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 latest state (`roleGetOut`); the authority and the write resource kept. -/
 abbrev auth.authStore.RoleGet.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (r : Loc) (name : GoString),
+    (hs : List AuthState) (r : Loc) (name : GoString) (BL : Loc → backend.RView → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      roleGetReqIs r name ∗ authOwn M hs ∗ authWR st M P f T Wb }}
+      roleGetReqIs r name ∗ authOwn M hs ∗ authWR st M P f T Wb (BL := BL) }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"RoleGet")) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authOwn M hs ∗ authWR st M P f T Wb ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗
       ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ roleGetOut sta name resp err }}
 
 end spec

@@ -76,9 +76,7 @@ private theorem snapValid_raftCert (γ : Cluster) (N : Namespace) (E : CoPset) (
   iintro #Hci Hv
   unfold EtcdGrove.snapshotValid EtcdGrove.isCommittedLogLb EtcdGrove.confAt EtcdGrove.snapMade
   icases Hv with ⟨%l, %m, #Hlb, #Ha, #Hm, %Hp⟩
-  obtain ⟨Hlen, -, Hlast, Hcs, H61, Hsz⟩ := Hp
-  ihave %Hval := confAt_valid_impl γ l.length m $$ Ha
-  ihave %Hres := confAtU_restorable γ l.length m $$ Ha
+  obtain ⟨Hlen, -, Hlast, ⟨Hok,Hcs⟩, -, -⟩ := Hp
   iunfold confAtU at Ha
   icases Ha with ⟨%l2, %M, #Hlb2, #HM, %P2⟩
   obtain ⟨hk, c0, g, hm, hf⟩ := P2
@@ -101,21 +99,18 @@ private theorem snapValid_raftCert (γ : Cluster) (N : Namespace) (E : CoPset) (
   have HLlen : L.length = uint.nat sv.Metadata'.Index' := by rw [← Hlen, ← HL, strip_length]
   have HLlast : L.getLast?.map EntryM.Term' = some sv.Metadata'.Term' := by
     rw [← Hlast, ← HL]; unfold strip; rw [List.getLast?_map, Option.map_map]; rfl
-  obtain ⟨hcv, hco, hcl, hcn, hal⟩ := Hcs
-  unfold EtcdGrove.Membership.Valid memValid at Hval
-  obtain ⟨Hz, Hni⟩ := Hres
-  iapply raftSnapCertD_snapTrip γ.raft E L sv (cfgOf m) _ M gr K key
-    (raftLogN_sub γ N E HE HNs) hd Hreg Hsok HLlen (by rw [HLlen, ← Hlen]; exact H61) HLlast
-    hcv hco hcl hcn hal Hval.1
-    (fun x hx h0x => Hz (by
-      subst h0x
-      simp only [Membership.ids, GMap.elem_of_union]
-      rcases hx with h | h | h | h
-      · exact .inl (.inl (.inl h))
-      · exact .inl (.inl (.inr h))
-      · exact .inl (.inr h)
-      · exact .inr h))
-    (fun x hx => Hni x hx) Hsz HD HkK (by rw [HLlen, ← Hlen]; exact Hmat.1) Hmat.2
+  have Hcfg : γ.raft.reBoot.length ≤ L.length →
+      cfgOf m = (snapTrip sv sv.Metadata'.ConfState'.lists).cfgM := by
+    intro hb
+    have hc := Hcs (by unfold Cluster.bootLen; rw [← HL, strip_length]; exact hb)
+    have he := hc.2.2.2.2
+    unfold snapTrip snapId
+    rw [he]
+    exact (cfgM_of_confStateIs sv.Metadata'.ConfState' m _ _ _ hc
+      (fun h => he ▸ Hok.2.2.2.2.2.2.1 h)).symm
+  iapply raftSnapCertD_of_reg γ.raft E L (snapTrip sv sv.Metadata'.ConfState'.lists) _ M gr K key
+    (raftLogN_sub γ N E HE HNs) hd Hreg Hsok HLlen HLlast Hok ⟨_,HD,Hcfg⟩
+    HkK (Hmat.1.trans Hlen) Hmat.2
     $$ Hcinv HLc HM HK
 
 /-- Raft's reading of the contract's `Bnd`: compacting up to it is safe, of the storage's key's
@@ -881,7 +876,7 @@ private theorem wp_RestartNode_impl
     { delivered := (fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied')), unpersisted := [],
       steps := [], term := (raisedHs (plogLast σv.prev σv.ents) σ.hs).Term', storage := interface.ok si, sn := sn, tc := S.term,
       mode := γ.mode inferInstance, cfg := stOf m, capplied := a, phs := hprev, dur := S,
-      role := StateFollower, bpend := @decide (bootPend γ a m) (Classical.propDecidable _) }
+      role := StateFollower, clb := σ.rhs.Commit', bpend := @decide (bootPend γ a m) (Classical.propDecidable _) }
   have Hdtk1 : s.logst.dtk = σ.rcommit := by rw [Hdtk, Hca']; exact HrcN
   ihave #Hphw : phsWit γ.raft hprev $$ []
   · unfold phsWit
@@ -971,7 +966,7 @@ private theorem wp_RestartNode_impl
       ⟨fun _ => preGuardF_fol Hr, rfl, by show uint.Z s.term ≤ uint.Z S.term; rw [Ht, HsT]; exact Int.le_refl _,
         fun h => absurd (Hr.symm.trans h) (by decide), fun _ => Hr⟩
       (by show 0 = s.gh.outlb; rw [Hgh]) (by show false = s.gh.unst; rw [Hgh])
-      (uint_Z_nonneg _)
+      (by show uint.Z σ.rhs.Commit' ≤ uint.Z s.logst.committed; rw [Hcm, Hca']; exact Int.le_refl _)
       ⟨fun _ => by rw [Hap]; exact Hflk.1, fun h => absurd h (by rw [Hap]; exact Int.lt_irrefl _)⟩
       ⟨by show s.gh.slent = false; rw [Hgh],
         fun _ => ⟨by show s.gh.snp = none; rw [Hgh], fun _ _ _ _ h => by cases h⟩,
@@ -1160,7 +1155,7 @@ private theorem wp_RestartNode_impl
       rw [Hnvrn]
       iframe Hnp Hrn Hrof1 Hrof2
       isplitr
-      · ipureintro; exact ⟨rfl, rfl, rfl⟩
+      · ipureintro; exact ⟨rfl, rfl, rfl, HbootZ⟩
       isplitl [Hdlv1]
       · iExactEq Hdlv1; rw [show rs0.phs = σ.rhsAt S from Hhp]
       iframe HtS

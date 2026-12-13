@@ -645,6 +645,8 @@ theorem authStoreKit_on
       · iunfold authWBackendAt
         iintro !> %abl' %lg' #Hb #Hl
         iapply auth.authWBackendOk_of_R
+        -- (D67 step 3b) boundary: the hook's contract lends `d`'s read; the admin steps take it at the default
+        iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL d.γB d.P d.be))
         iunfold authWAtHook at HwAt
         iapply HwAt $$ %abl' %lg' %W' %Pk' %f' [] HB' Hhk' []
         · iunfold ablOn; iframe Hb Hl

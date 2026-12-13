@@ -168,7 +168,7 @@ theorem kd_committed_eq (γ : Cluster) (l1 l2 : List LogEntry) (h : l1.length = 
 index. -/
 theorem kd_snap_recv (γr : KdNames) (vs : List w64) (sv : SnapshotM) (L : List LogEntry)
     (Hpos : 0 < uint.Z sv.Metadata'.Index') (Hi : uint.Z sv.Metadata'.Index' < 2 ^ 61)
-    (Hlen : L.length = uint.nat sv.Metadata'.Index') :
+    (Hlen : L.length = uint.nat sv.Metadata'.Index') (Hb : γr.r.cluster.bootLen ≤ L.length) :
     ⊢ kdCluster (GF := GF) γr vs -∗ isCommittedLogLb γr.r.cluster L -∗
       snapshotCert γr.r.cluster kdRaftN (snapTrip sv sv.Metadata'.ConfState'.lists) ={⊤}=∗
       snapshotValid γr.r.cluster sv ∗ ∃ m : Membership, confAt γr.r.cluster L.length m ∗
@@ -205,7 +205,7 @@ theorem kd_snap_recv (γr : KdNames) (vs : List w64) (sv : SnapshotM) (L : List 
   · iframe HL2 Hl1
   subst Heq
   ipureintro
-  exact ⟨Hp.2.2.2.1, Hr.2.2, Hr.2.1⟩
+  exact ⟨Hp.2.2.2.1.2 Hb, Hr.2.2, Hr.2.1⟩
 
 /-- Before `Append` after a snapshot: the range lent to it (empty, after the dummy), and what is
 kept. -/

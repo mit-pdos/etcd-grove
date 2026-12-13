@@ -44,7 +44,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvHooks
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVKeys
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.FreezeLink
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
@@ -621,32 +621,120 @@ instance epCsIs_persistent (cs : Loc) (M : Membership) : Persistent (epCsIs (GF 
 theorem epCsVoters_eq (γs : ServerRaftNames) (cs : Loc) :
     epCsVoters (GF := GF) γs cs = epCsIs cs (Membership.simple γs.raft.cfg) := rfl
 
+/-- (invariant **I-N**; member-start lead 18, 2026-12-12, coordinator's ruling 2) **The conf state `cs` at index `i`
+reports a certifiable membership** (persistent): a read-only conf state of a simple membership of ids `W`, not empty,
+among the voters, and the voters once `γs.pre` and the first `i` entries after it cover the boot log. What a snapshot
+at `i` needs of its conf state (`srv_snap_cert_lb`'s `hV`, `hsub`, `hfull`): the applied members' after a committed log
+(`epCsCfg_snapOk`, `epCsAt_snap`), the voters' past the boot log (`epCsSnap_of_voters`). The replay window's boot
+configuration (`epReplayCfg`) and the merged snapshot message's conf state. -/
+def epCsSnap (γs : ServerRaftNames) (i : Nat) (cs : Loc) : IProp GF :=
+  iprop(∃ W : GSet w64, epCsIs cs (Membership.simple W) ∗
+    ⌜W ≠ ∅ ∧ W ⊆ γs.raft.cfg ∧ (γs.raft.boot.length ≤ γs.pre.length + i → W = γs.raft.cfg)⌝)
+
+instance epCsSnap_persistent (γs : ServerRaftNames) (i : Nat) (cs : Loc) :
+    Persistent (epCsSnap (GF := GF) γs i cs) := by
+  unfold epCsSnap; infer_instance
+
+/-- (I-N) The voters' conf state reports a certifiable membership at every index (the voters not empty). -/
+theorem epCsSnap_of_voters (γs : ServerRaftNames) (i : Nat) (cs : Loc) (hcfg : γs.raft.cfg ≠ ∅) :
+    epCsVoters (GF := GF) γs cs ⊢ epCsSnap γs i cs := by
+  rw [epCsVoters_eq]
+  iintro #H
+  iunfold epCsSnap
+  iexists γs.raft.cfg
+  iframe H
+  ipureintro
+  exact ⟨hcfg, (GMap.elem_of_subseteq _ _).2 fun _ h => h, fun _ => rfl⟩
+
+/-- (I-N) At a lower index the guard is weaker. -/
+theorem epCsSnap_mono (γs : ServerRaftNames) (i j : Nat) (cs : Loc) (h : j ≤ i) :
+    epCsSnap (GF := GF) γs i cs ⊢ epCsSnap γs j cs := by
+  iintro #H
+  iunfold epCsSnap at H
+  icases H with ⟨%W, #HW, %hW⟩
+  iunfold epCsSnap
+  iexists W
+  iframe HW
+  ipureintro
+  exact ⟨hW.1, hW.2.1, fun hb => hW.2.2 (by omega)⟩
+
+/-- (I-N) The voters are not empty where a certifiable membership is reported. -/
+theorem epCsSnap_cfg_ne (γs : ServerRaftNames) (i : Nat) (cs : Loc) :
+    epCsSnap (GF := GF) γs i cs ⊢ ⌜γs.raft.cfg ≠ ∅⌝ := by
+  iintro #H
+  iunfold epCsSnap at H
+  icases H with ⟨%W, -, %hW⟩
+  ipureintro
+  intro h0
+  apply hW.1
+  have hs := hW.2.1
+  rw [h0] at hs
+  exact GMap.set_eq fun x => ⟨fun hx => absurd ((GMap.elem_of_subseteq _ _).1 hs x hx) (GMap.not_elem_of_empty x),
+    fun hx => absurd hx (GMap.not_elem_of_empty x)⟩
+
+/-- (I-N) A reported conf state is not `nil`. -/
+theorem epCsSnap_nn (γs : ServerRaftNames) (i : Nat) (cs : Loc) :
+    epCsSnap (GF := GF) γs i cs ⊢ ⌜cs ≠ null⌝ := by
+  iintro #H
+  iunfold epCsSnap at H
+  icases H with ⟨%W, #HW, -⟩
+  iunfold epCsIs at HW
+  icases HW with ⟨%c, #Hpts, -⟩
+  iunfold csPts at Hpts
+  iNamed Hpts
+  ipureintro; exact Hnn
+
 /-- The initial backend's configuration is available until the cursor reaches
-its log length. Installing a later snapshot clears the pointer. -/
+its log length. Installing a later snapshot clears the pointer. (I-N; member-start lead 18) It reports a certifiable
+membership at the log's end `base` (`epCsSnap`: the recovered boot prefix inside the boot batch at a restart; until
+lead 18 the voters', `epCsVoters`, which such a restart refutes). -/
 def epReplayCfg (ep : Loc) (γs : ServerRaftNames) (base cursor : Nat) : IProp GF :=
-  iprop(∃ p : Loc, epReplayConfAddr ep ↦ p ∗ (⌜base ≤ cursor⌝ ∨ epCsVoters γs p))
+  iprop(∃ p : Loc, epReplayConfAddr ep ↦ p ∗ (⌜base ≤ cursor⌝ ∨ epCsSnap γs base p))
 
-/-- (2026-10-31, S5) **`ep.confState` after the applied log `L`** (persistent; the apply loop's):
-nothing applied yet, or it reports the voters (the log's first entry is a conf entry,
-`srv_first_entry`, that validates on a fresh backend, `ccValidOn_boot`). -/
-def epCsAt (γs : ServerRaftNames) (L : List EntryModel) (cs : Loc) : IProp GF :=
-  iprop(⌜L = []⌝ ∨ epCsVoters γs cs)
+/-- (2026-10-31, S5; invariant **I-N**, member-start lead 15, 2026-12-12) **`ep.confState` after the applied log `L`**
+(persistent; the apply loop's): nothing applied yet, or it reports the applied members' membership after `γs.pre ++ L`
+from the generation's `k0` recovered boot members (`srvMemIds`): raft's answer to the last validated conf change. Past
+the boot log the voters (`srvMemIds_cfg_inv`), inside the bootstrap batch at a restart the recovered prefix. (Until
+lead 15 `epCsVoters` once `L ≠ []`, which a restart inside the bootstrap batch refutes.) -/
+def epCsAt (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) : IProp GF :=
+  iprop(⌜L = []⌝ ∨ epCsIs cs (Membership.simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L))))
 
-instance epCsAt_persistent (γs : ServerRaftNames) (L : List EntryModel) (cs : Loc) :
-    Persistent (epCsAt (GF := GF) γs L cs) := by
+instance epCsAt_persistent (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) :
+    Persistent (epCsAt (GF := GF) γs k0 L cs) := by
   unfold epCsAt; infer_instance
 
-theorem epCsAt_voters (γs : ServerRaftNames) (L : List EntryModel) (cs : Loc) :
-    epCsVoters (GF := GF) γs cs ⊢ epCsAt γs L cs := by
-  iintro #H; iunfold epCsAt; iright; iexact H
+/-- (I-N) Raft's answer at the applied members' membership gives `epCsAt`. -/
+theorem epCsAt_of_is (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) (M : Membership)
+    (h : M = Membership.simple (srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L))) :
+    epCsIs (GF := GF) cs M ⊢ epCsAt γs k0 L cs := by
+  subst h; iintro #H; iunfold epCsAt; iright; iexact H
 
-theorem epCsAt_ne (γs : ServerRaftNames) (L : List EntryModel) (cs : Loc) (h : L ≠ []) :
-    epCsAt (GF := GF) γs L cs ⊢ epCsVoters γs cs := by
+/-- (I-N) The voters' conf state is `epCsAt` where the applied members are the voters. -/
+theorem epCsAt_of_voters (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc)
+    (h : srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L) = γs.raft.cfg) :
+    epCsVoters (GF := GF) γs cs ⊢ epCsAt γs k0 L cs := by
+  rw [epCsVoters_eq]; exact epCsAt_of_is γs k0 L cs _ (by rw [h])
+
+/-- (I-N) Past the empty log, where the applied members are the voters, `epCsAt` reports them. -/
+theorem epCsAt_voters_of (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) (hL : L ≠ [])
+    (h : srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L) = γs.raft.cfg) :
+    epCsAt (GF := GF) γs k0 L cs ⊢ epCsVoters γs cs := by
   iintro #H
   iunfold epCsAt at H
   icases H with (%h' | #H)
-  · exact absurd h' h
-  · iexact H
+  · exact absurd h' hL
+  · rw [epCsVoters_eq, ← h]; iexact H
+
+/-- (I-N) An entry that keeps the applied members' ids keeps `epCsAt`, past the empty log. -/
+theorem epCsAt_snoc_same (γs : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (m : EntryModel) (cs : Loc)
+    (hL : L ≠ [])
+    (h : srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ (L ++ [m])) = srvMemIds (W64 0) γs.raft.boot k0 (γs.pre ++ L)) :
+    epCsAt (GF := GF) γs k0 L cs ⊢ epCsAt γs k0 (L ++ [m]) cs := by
+  iintro #H
+  iunfold epCsAt at H
+  icases H with (%h' | #H)
+  · exact absurd h' hL
+  · iunfold epCsAt; iright; rw [h]; iexact H
 
 end defs
 
@@ -1274,7 +1362,8 @@ lease's step 4 instantiates `Pf D := monoNatLbOwn pf_m (idx D)` (the persisted-i
 from the crash mode's output (`KeepB`'s `srvOutK`, `srvRecMode`'s) in the crash arms and from a plain-mode invariant
 in the plain ones; every server today states it at the default `True`. -/
 def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
-    (Pf : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Pf : backend.Data → IProp GF := fun _ => iprop(True))
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
       E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
@@ -1282,7 +1371,10 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       -- (claim tie step 4, ledger 2026-12-08) the environment's claim-key ghost the backend's
       E.γck = γ.ph.ck ∧
       -- (G1(a) part 2, ledger 2026-12-08) the environment's open-value keys' flag the backend's
-      E.γok = B.γB.okf⌝ ∗
+      E.γok = B.γB.okf ∧
+      -- (I-L; D67 layer 4, ledger 472857eec67) the physical names' backend is the server's: the apply thread's meta
+      -- reader (`applyMeta`) and the post-lock hook's lent read are at the server's backend's names and parameters
+      γ.ph.bn = B.γB ∧ γ.ph.bP = B.P⌝ ∗
     structFieldRef EtcdServer go!"beHooks" s ↦□ bh ∗
     storage.isBackendHooks bh
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
@@ -1290,13 +1382,12 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
     backend.hooksAt B.be (storage.hooksIface bh) ∗
     -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s), for the
     -- commit requests the hooks serve (`commitReq_freeze`)
-    backend.isBackendS B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P))
-      (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) iprop(True) B.be ∗
+    srvHookLock γ B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be PrW ∗
     □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
-    (Pf : backend.Data → IProp GF) :
-    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf) := by
+    (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
+    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf PrW) := by
   unfold srvBeHooked; infer_instance
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):
@@ -1903,8 +1994,7 @@ theorem idClaim_agree_entry (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ
 def srvWTN : Namespace := nroot .@ "srvWT"
 
 -- (S7b) for a later over an existential backend in the budget's invariant
--- (S1) `backend.DBNames` is bbolt's `BoltName`, which derives `Inhabited`
-deriving instance Inhabited for backend.BNames
+-- (S1) `backend.DBNames` is bbolt's `BoltName`, which derives `Inhabited` (`backend.BNames`'s instance: `InvApply.lean`)
 deriving instance Inhabited for backend.BParams
 deriving instance Inhabited for mvcc.KBReal
 

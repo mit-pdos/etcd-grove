@@ -107,7 +107,7 @@ theorem walKeep_crashK_born (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h :
     imodintro
     isplitl []
     · itrivial
-    iintro %Hs %n %_ Hr #Hsy
+    iintro %Hs %n %_ - - Hr #Hsy
     imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
     imodintro
     iframe Hr

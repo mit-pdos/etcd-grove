@@ -13,8 +13,10 @@ counter `dataLive_dur` raised); the old backend closed at its tag. Defs tier (th
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.SnapConfRows
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyWalk
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapLiveDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataLiveDone
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackendM
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
@@ -157,15 +159,18 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     -- log `R`, its key image at the records `r`.
     (u : Bool) (hxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A)
     (hbr : mvcc.bridgeParams d.P)
-    (hGTP : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (Lk : TLink GF) (hlk : SnapLink γr ρ.lw Lk) (hstart : γr.raft.ai0 = W64 0)
+    (hGTP : SnapHook.spec (GF := GF) (hG := hG))
     (hSTP : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
     (γp : WTNames) (hrbw : receiptBound GF ≤ 2 ^ 60)
     (stp : Loc)
-    -- (M6b-6, crash mode) the data store `S`, raft's restart commit `c0`, the old backend's inode `i0` in `J`, the client's
-    -- index reader the meta bucket's index
-    (S : SrvData GF) (c0 : Nat) (i0 J : Fs.Ino)
-    (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.cl.idx D' = uint.nat m.1)
+    -- (M6b-6, crash mode; data-r5 lead 13: over `SrvStore`) the data store `S`, the old backend's inode `i0` in `J`, the
+    -- client's index reader the meta bucket's index, the store at the server's data directory, its commit obligation met
+    -- at the cluster, its install law
+    (S : SrvStore GF) (i0 J : Fs.Ino)
+    (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.idx D' = uint.nat m.1)
+    (hSdd : S.dd = cfg.DataDir') (hic : S.icLaw γr.raft.raft.cl) (hinst : SrvStore.install.law S)
     (hnf : cfg.UnsafeNoFsync' = false)
     (hNAB : schema.NewAlarmBackend.spec (GF := GF) (hG := hG))
     (hAR : v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG))
@@ -196,6 +201,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (hCRec : membership.RaftCluster.Recover.spec (GF := GF) (hG := hG))
     (memI : GMap w64 apply.MemberM)
     (himg : membership.clusterImageOk (backend.rbData d.P D) memI)
+    (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the apply thread's in-memory ones
     -- (`r0`'s) by id and peer URLs: `RaftCluster.Recover.spec`'s premise (its named limit: static membership)
     -- (k0, ledger 2026-12-12, (a′)) the image's members' peer URLs the boot members' (the lock's `U`), and at most
@@ -215,7 +221,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (msi : w64) (cs0 : Loc) (fg : GoInterface) (quota : w64) (wad : time.Duration)
     (hbuq : apply.backendUnderQuota) (γnc : NotifyNames)
     -- (wal-link L3, 2026-11-19) the raft node's names and the apply thread's share of the WAL (`Release`'s)
-    (γw : RNNames GF) (q : Qp)
+    (γw : RNNames GF) (q : Qp) (Own : w64 → IProp GF) (Cb : Nat → IProp GF) (hCb : Cb = S.Cb)
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, after its `Recover`
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (the lease-expiry plan's step 2) the range deleter's argument (the mvcc merge, 2026-11-06:
@@ -238,11 +244,11 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-       isServerM s γ ci TM E ρ γr ∗
+       isServerM s γ ci TM E ρ γr (Lk := Lk) ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
          (rnSnapSent1 γw.wal.h γw.walK.γc sv.Metadata'.Index') iprop(True) ∗
-       rnWalTokA γw (srvRAddr s) q ∗
+       rnWalTokA γw (srvRAddr s) q Own Cb ∗
        notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
        srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
@@ -252,12 +258,11 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
        -- (wal-link L2, T1) the file taken from the directory with the removal counter sealed in
        -- (M6b-6) the live take, code's share of the backend path's claim, the client's payload at the image, the client's
        -- certificate law at the apply protocol's lock (`applySnapshot.specSnapM (some _)`'s rows)
-       srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D ∗
+       S.Tkn i0 J sv.Metadata'.Index' D ∗
+       (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index')
+         (1 : Qp).half js (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
+       □ snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
        backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
-       S.cl.KBc D D ∗
-       □ (∀ (π : ApplyPhys) (γB : backend.BNames) (gx : GName),
-         backend.kbCmtLaw γB d.P (mvcc.api.mvccW gx)
-           (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc) ∗
        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
        -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -319,7 +324,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
        -- are `π.m0`, from its fresh keys and payment rights (until then of any backend at any names
        -- with `π.m0` the snapshot's, false)
        □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
          backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
          backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
          ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
@@ -328,10 +333,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
              go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
-    {{ RET #(); snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S c0 γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
+    {{ RET #(); snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S γn t c rs idm lp al ast cl memI
+        quota wad Lr recs U reqOf Lk ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q Own Cb ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
-  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, Hpath, HKD, #HIcl, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -395,7 +400,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       iprop(True) $$ [Hrcv] as ⟨Hrcv, #HS1⟩
   · iframe #; iexact Hrcv
   iunfold rnSnapSent1 at HS1
-  icases HS1 with ⟨⟨%iw, %mw, #Hwrec, %Hmw⟩, -⟩
+  icases HS1 with ⟨⟨%iw, %mw, #Hwrec, %Hmw⟩, -, #HcLb⟩
   (try wp_auto)
   ihave #HsrvCI := Hsrv
   iunfold isServerM at HsrvCI
@@ -420,15 +425,17 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (I-L, the fold) the new backend's counter at its opened stored index (the snapshot's); the batch lock's half is
   -- dropped
   imod (lsOwn_alloc (GF := GF) (uint.nat sv.Metadata'.Index')) with ⟨%γls0, Hls0, -⟩
+  -- (I-L, backend-il lead 13) the lock generation's floor at the opened stored index
+  imod (srvLockQ_alloc (GF := GF) sv.Metadata'.Index') with ⟨%γq0, Hq0, -⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
   -- (claim tie step 4) the new backend's claim ghost, at the image's claim
   imod (dghostVar_alloc (GF := GF) (claimOfP d.P D)) with ⟨%γck0, Hck0⟩
-  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0, metaRaftTermOf D, γck0, γls0⟩
+  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0, metaRaftTermOf D, γck0, γls0, γq0, γmt0, default, (d.BT, d.hookMax, d.limit)⟩
   -- (keepfix (c) S5) the image's stored pair, committed (the reload's and the new lock's row)
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
   ihave Hcreate := snap_create (Rw := TRow.triv) γr.raft.raft.cl γ π0 d.P D (mvcc.api.mvccW gx') hmeta rfl hP.2.2.1
-    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI Hinv Hpd0 Hmt0a Hck0 HlateW [] []
+    Lk $$ HmetaB HpairI Hinv Hpd0 Hmt0a Hck0 HlateW [] [] Hq0
   · iintro %_; itrivial
   · iintro %_; itrivial
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
@@ -437,9 +444,9 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · iPkgInit
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
-  ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds s γ ci TM E ρ γr $$ Hsrv
+  ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds s γ ci TM E ρ γr Lk $$ Hsrv
   ihave #Hhooks := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hBUR hID hName hSafe γr.raft.raft.cl γ π0 ci d.P
-    (fun _ => mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 (srvLink γr.raft.raft ρ.lw) $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $Hisci $HtpS $Hinv]
+    (fun _ => mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 Lk $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $Hisci $HtpS $Hinv]
   -- (2026-11-06, `notes/begin-tok-plan.md`) `OpenSnapshotBackend`'s instance, from the server's bound
   ihave %Htb0 : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
@@ -450,87 +457,66 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨hrbw⟩
   -- (bootstrap restart S4-A) the metadata at its wire content, `OpenSnapshotBackend`'s
   ihave ⟨%smo, #Hsmo, %hsmo⟩ := smOpt_smOptCC smp DFrac.discard sv.Metadata' $$ Hsm
-  -- (M6b-6) the live take's rows: the store at `run true` at `(J, i0)`, the ticket in flight, the source's half claim,
-  -- the image's certificate (D26: the ticket at the image's data)
-  iunfold srvLiveTaken at HLT
-  icases HLT with ⟨⟨%hSdd, %hRok⟩, #HSs, #HSb, #HSwb, #HSroots, ⟨%dA, HSa⟩, HSv, ⟨%x0, HStk, %hx0⟩, #HSmk,
-    ⟨%js, %isrc, HSsrc⟩, #HSimg, #Hsdinv, #HSstep, #HSsync⟩
-  have hjD : uint.nat sv.Metadata'.Index' ≤ S.cl.idx D := by rw [hIM D _ hmeta]; exact Nat.le_refl _
+  -- (M6b-6; data-r5 lead 13) the store's install (`SrvStore.install.law`): the rename's update, the new open's mode, its
+  -- file input and commit law, and, from its output, the ticket back and the removal facts
+  -- The first notify already certifies this snapshot. The rename can
+  -- become durable before Release, so supply the receipt at install.
+  iunfold rnWalTokA at HwT
+  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #HbcA⟩
+  ihave #HCbS : iprop(□ S.Cb (uint.nat sv.Metadata'.Index')) $$ []
+  · iintro !>; rw [← hCb]; iapply Hcb $$ HcLb
+  have hjD : uint.nat sv.Metadata'.Index' = S.idx D := (hIM D _ hmeta).symm
+  have hjpos : 0 < uint.nat sv.Metadata'.Index' := by word
   have hDl : Robust.dbLive D := dbLive_of_metaIs hmeta hne
-  -- the new open's names (before the call: `OpenSnapshotBackend`'s mode names them), its token, its certificate and output
-  imod Robust.dataLive_allocO S.cl (uint.nat sv.Metadata'.Index') D hjD $$ HKD with ⟨%m, HKm, Hdm, Hlm⟩
-  imod (token_alloc (GF := GF)) with ⟨%γo, Hγo⟩
-  imod saved_pred_alloc (fun p : backend.Data × backend.Data => Robust.dataICw m S.cl.IC p.1 p.2) DFrac.discard trivial
-    with ⟨%gic, #Hgic⟩
-  imod saved_pred_alloc (Robust.dataOutw m S.cl.Out) DFrac.discard trivial with ⟨%gout, #Hgout⟩
-  -- the rename's update over the store (`dataLive_renM`)
-  have hren := Robust.dataLive_renM (GF := GF) cfg S.c S.cl S.g S.γt dA J i0 d.γB.db sv.Metadata'.Index' D x0
-    (config.snapDirOf cfg.DataDir') (fun i' => iprop(⌜i' = isrc⌝)) m rfl hDl hjD hRok
-  rw [hSdd] at hren
-  ihave Hren := hren $$ [HSa HSv HStk HKm Hdm Hlm]
-  · iframe HSs HSb HSa HSv HStk HSroots HKm Hdm Hlm
+  have hI := hinst γr.raft.raft.cl γ π0 d.P gx' i0 J sv.Metadata'.Index' D d.γB.db (fun i' => iprop(⌜i' = isrc⌝))
+    (config.snapDirOf cfg.DataDir') hic hDl hjpos hjD hP.2.2.1 (by rw [hSdd]; rfl)
+  rw [hSdd] at hI
+  imod snap_confRows Lk s γ ci TM E ρ γr sv.Metadata'.Index' d.P D A' memI hiA hmemb.1 himg hmem hvoters
+    $$ Hsrv HA' with Hrows
+  imod hI $$ HCbS Hrows HLT with ⟨%bm, %Qc, %Qo, %Qr, %hbm, Hren, Hnf, #HIc, Hout⟩
   icombine Hlc1 Hlc2 as Hlc12
   icombine Hlc12 Hlc3 as Hlc123
   wp_apply hOSB cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' smo d.P D
       (fun _ => mvcc.api.mvccW gx') (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P))
       (snapOpenK γr.raft.raft.cl γ π0 d.P D) d.γB.db iprop(True) (1 : Qp).half (some (1 : Qp).half) js
       (fun i' => iprop(⌜i' = isrc⌝)) srvRowShare (some srvRowShare) J
-      (fun _ => Robust.dataMdO m S.cl S.cl.IC S.cl.Out gic gout γo)
-      (Robust.dataLQuJ S.c S.cl S.g S.γt dA J D γo m sv.Metadata'.Index')
-      (Robust.dataLQcJ cfg S.c S.cl S.g S.γt dA J D γo m sv.Metadata'.Index')
-      (Robust.dataLQrM S.c S.cl S.g S.γt dA J sv.Metadata'.Index' D x0 m)
+      (fun _ => bm) Qc Qo Qr (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
       hdd hsmo.1 Robust.srvRowShare_fracRest Robust.srvRowShare_fracRest
-      $$ [HSsrc Hpath Hcreate Hren Hγo Hlc123]
+      $$ [HSsrc Hpath Hcreate Hren Hnf Hlc123]
     as %be %err ⟨-, -, Hres⟩
   · iframe #; iframe HSsrc Hpath
     isplitl [Hcreate]
     · iintro %isR
+      iapply storage.openPreR_of_openPre
       iunfold storage.openPre
       iframe Hfg Hhooks Hvoff Hcfgl
       isplitr
       · ipureintro; exact ⟨hdbo, hmmap, hP.1, hP.2.1, hdd⟩
       iintro %iN' %γN Hin
-      imod Hcreate $$ %γN Hin with ⟨HW, HPk, HK⟩
+      imod Hcreate $$ %γN Hin with ⟨HW, HPk, HK, Hhl⟩
       imodintro
-      iframe HW HPk HK
-      simp only [Robust.dataMdO, BModeF.at, backend.kbIcM]
-      iapply Robust.kbCmtLaw_dataKB
-      iapply HIcl
+      iframe HW HPk HK Hhl
+      iapply HIc
     isplitl [Hren]
     · iintro -
       iexact Hren
     iintro %isR Hfa -
-    ihave Hnf := Robust.dataLiveRecOpen cfg S.c S.cl S.g S.γt dA J sv.Metadata'.Index' D x0 m S.cl.IC S.cl.Out gic gout γo
-      (config.snapDirOf cfg.DataDir') hnf rfl isR $$ [Hfa Hγo Hlc123]
-    · iframe Hfa Hγo Hlc123 HSstep HSsync Hgic Hgout
+    ispecialize Hnf $$ %isR Hfa Hlc123
+    rw [hnf]
     iapply Hnf
   icases Hres with (⟨%Herr, %isR, %nb, %γB, %iN, %Hbe, Hnew, #HhkAt, Hoo, -, #HnFile, -⟩ | ⟨%Herr, -, -⟩)
   rotate_left
   · exfalso
     exact Herr.2.2 ⟨hsop.1 ss, hsop.2.1 _ _⟩
   subst Herr Hbe
-  -- (M6b-6) the live open's output: its commit invariant, the store's witness at `ropen γo m`, the path's claim at `iN`, and
-  -- what the durable rename gave (the ticket free at the index, the removal counter's bound)
-  isimp only [Robust.dataMdO, BModeF.at, BMode.tagOf] at Hnew
-  isimp only [Robust.dataMdO, storage.openOutM] at Hoo
-  icases Hoo with ⟨#Hci, ⟨%oc, HQo⟩, -⟩
-  iunfold Robust.dataLQcJ at HQo
-  icases HQo with ⟨HQc0, HX⟩
-  iunfold Robust.dataLQc0 at HQc0
-  icases HQc0 with ⟨HW, Hnm⟩
-  iunfold Robust.dataLDurX at HX
-  icases HX with ⟨HStf, #Htk, -⟩
-  -- the store to `run true` at the new open (`dataPostRunL`: its commit invariant registered)
+  -- (data-r5 lead 13) the new open's tag (the install's crash mode at `iN`), and from its output the store's ticket back
+  -- at `(γB, iN, J)`, code's name row for the backend path, the removal facts given the WAL's receipt
+  isimp only [hbm] at Hnew
+  isimp only [hnf] at Hoo
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   icombine Hlc4 Hlc5 as Hlc45
-  imod Robust.dataPostRunL S.c S.cl S.g S.γt (Robust.dataRecD dA D) J iN D γo m $$ [HW] Hlc45 Hnc with ⟨Hnc, HSrun⟩
-  · iunfold Robust.dataKeptKL
-    iframe HW
-    iunfold Robust.bkHandle
-    iexists γB, d.P, mvcc.api.mvccW gx', batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P),
-      Robust.dataICw m S.cl.IC, Robust.dataOutw m S.cl.Out, gic, gout
-    iexact Hci
+  imod Hout $$ %iN %γB Hoo Hlc45 Hnc with ⟨Hnc, HTk, Hnm, #HRmF⟩
   imodintro
   iframe Hnc
   -- (2026-11-02, the backend-auth-split stage) the new backend's reader slots into its pool and the
@@ -585,7 +571,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · iunfold lsOwn; iexact Hls0
   let s' : ApplyState := ⟨W64 0, sv.Metadata'.Index', sv.Metadata'.Index', false⟩
   -- (d6 round (B) B2, gap (ii)) the apply thread's KV resources and the old backend's share split before the swap: the swap
-  -- lends the link with the thread's lend halves (`srvLink_lendU`), which come back at the restore's relink
+  -- lends the link with the thread's lend halves (`SnapLink.swap`), which come back at the restore's relink
   ihave HKV := (srvApplyKVM_open _ _ _ _ _).1 $$ HKV
   icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
   icases srvBeOwn_share s E $$ Hbo with ⟨Hbo, %dS, %hdS, #HshO, HrQ⟩
@@ -594,13 +580,13 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   icases srvBeOwnLent_lend s E ρ.lw $$ Hbo with ⟨Hlh, Hub, Hbo⟩
   wp_apply (wp_ci_swapRL hSB γ ci st s' π' jf γcf b _ rt rfl rfl
       ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle)
-      (srvLink γr.raft.raft ρ.lw)
+      Lk
       iprop(unbumpWit ρ.lw ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
         ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p)))
     $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
   · iframe #; iframe Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm
     iintro Hls HL
-    imod srvLink_lendU γ γr.raft.raft ρ.lw π' st s' rfl $$ [$Hlh $Hub $Hls $HL] with ⟨Hub, HL, HX⟩
+    imod hlk.swap γ π' st s' A' hstart rfl rfl rfl hiA $$ [$Hlh $Hub $Hls $HA' $HL] with ⟨Hub, HL, HX⟩
     imodintro
     iframe HL Hub HX
   -- the new backend's payment rights, back from the futures: its write-back tokens, its open
@@ -1057,6 +1043,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     iframe HkS HmO HmB HsF HnH Hrun Hpost HlOwn HAU
   iunfold srvApi.restorePreA at Hrp
   icases Hrp with ⟨-, HmO, HmB, HsF, %Hσ', HnH, HPre, Hrun, Hpost, HX, #Hreq, HlOwn, -, HAU⟩
+  -- (D67 step 3b) the resumed compaction's hook is unset (`nil`): no read
+  ihave Hrun := mvcc.api.hookRun_lend _ _ _ _ (mvcc.api.storageBL d') $$ Hrun
   haveI := Hp.1
   ihave %Hsh := hsh.1 E.kv E.γ $$ HisM
   obtain ⟨kty, kvv, Hkveq, -, -, -, -, -, -, -, -, -, hRestC, -⟩ := Hsh
@@ -1101,20 +1089,21 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · rw [hnγs, hnγk]; iexact HvR
   ihave #HlbL : srvRLogLb (GF := GF) (lateRN γr.raft.raft nmS) A' $$ []
   · unfold lateRN; rw [hnpre, hnai0]; iexact HA'
-  ihave #HinvP : inv applyN (consInv (GF := GF) (γ.withPh π') TRow.triv (srvLink γr.raft.raft ρ.lw)) $$ []
+  ihave #HinvP : inv applyN (consInv (GF := GF) (γ.withPh π') TRow.triv Lk) $$ []
   · iExactEq Hinv; rfl
-  imod snap_relink (γ.withPh π') s' γr.raft.raft ρ.lw nmS (uint.nat st.p) A' none
+  imod snap_relink (γ.withPh π') s' γr ρ.lw hlk nmS (uint.nat st.p) A' none
       (by simp only [s']; have := uint_nat_eq st.p; have := uint_nat_eq sv.Metadata'.Index'; omega)
       (by unfold ixLinkOk; left; simp only [s']; rw [hnai0]; omega) rfl
     $$ HinvP HoL HvR HlbL Hst with ⟨Hst, Hlh⟩
   (try wp_auto)
   -- the post-lock hook of the new names, installed on the new backend
-  ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) $$ []
+  ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl TRow.triv Lk $$ []
   · iunfold isServerCI; iframe Hcif Hisci
     rw [show bootEnded (GF := GF) (γ.withPh π') = bootEnded γ from rfl]
     iframe Hend
     iExactEq Hinv; rfl
-  wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
+  wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) Lk ρ.lw
+    (hlk.move (γ.withPh π')) (hlk.hook (γ.withPh π')) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
   wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (fun _ => iprop(True)) d'.be
       (1 : Qp).half func.nil g $$ [HnOh HnH Hwb1] as ⟨HnOh, HnH⟩
   · iframe #; iframe HnOh HnH
@@ -1130,9 +1119,9 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
         #d'.be) $$ [Hown HmB']
   · iunfold applyBackend; iframe Hown
-    iapply (applyMeta_of_at (γ.withPh π') d'.γB d.P d'.be _ rfl rfl) $$ HmB'
-  wp_apply (wp_ci_get (Rw := TRow.triv) hCIg _ (γ.withPh π') ci _ rt s' rfl (srvLink γr.raft.raft ρ.lw)
-      (lkMoveK_srvLink (γ.withPh π') γr.raft.raft ρ.lw)) $$ [Hst Hab' Hrtm]
+    iapply (applyMeta_of_at (γ.withPh π') d'.γB d.P d'.be _ rfl rfl rfl rfl) $$ HmB'
+  wp_apply (wp_ci_get (Rw := TRow.triv) hCIg _ (γ.withPh π') ci _ rt s' rfl Lk
+      (hlk.move (γ.withPh π'))) $$ [Hst Hab' Hrtm]
       as ⟨Hst, Hab', Hrtm⟩
   · iframe #; iframe Hst Hab' Hrtm
     -- (keepfix (c) step 1, #50) the loaded pair, the image's, at the mirror
@@ -1183,8 +1172,6 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (M6b-6) the store's removal counter at the index plus one (`dataLive_dur`'s lower bound, `dataRmG`'s first disjunct)
   -- (wal-link L3) the WAL contract's `Release` law, at the apply thread's share (`rnWalTokA`): the
   -- records read (`rnDur_read_au`), the snapshot's record from `notifyc`'s first receive
-  iunfold rnWalTokA at HwT
-  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #HbcA⟩
   icombine Hstpf Hst0 gives %Hsteq
   have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -1199,24 +1186,22 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   obtain ⟨si, Hsieq⟩ := Hsok
   ihave HRAU := rnDurK_read_au γw.node γw.id γw.walK γw.wal.h $$ Hdur Hwap
   ihave #HRel := walRelease_spec _ γw.wal.h γw.ss _ Hsieq q sn smp DFrac.discard DFrac.discard
-      sv.Metadata' (config.snapDirOf cfg.DataDir') S.c.γd S.cl.imgC (Robust.dataRmG S.c S.g) iw mw (token γw.wal.app) Hmw $$ Hsave
+      sv.Metadata' (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm iw mw (token γw.wal.app) Hmw $$ Hsave
   have Hsieq0 := Hsieq
   simp only [interface.mkOk, GoInterface.ok.injEq] at Hsieq
   subst Hsieq
   wp_apply HRel $$ [Hwo Hrdw HRAU] as %rerr ⟨Hwo, Hrdw, -, -, Hwap, %Hrerr⟩
   · iframe Hwo Hrdw HRAU Hwrec; iframe #
     iintro !> %j %hj
-    iunfold Robust.dataRmG
-    iframe HSwb
-    ileft
-    iapply monoNatLbOwn_le (uint.nat j + 1) (by word) $$ Htk
+    iapply HRmF $$ %j
+    ipureintro; word
   have hrerr : rerr = GoInterface.nil := by
     rcases Hrerr with h | h
     · exact h
     · exact absurd (hsop.1 γw.ss) h
   subst hrerr
-  ihave HwT : rnWalTokA γw (srvRAddr s) q $$ [Hwo Hwap Hrdw]
-  · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo HbcA; ipureintro; exact Hsdo1
+  ihave HwT : rnWalTokA γw (srvRAddr s) q Own Cb $$ [Hwo Hwap Hrdw]
+  · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hcb HbcA; ipureintro; exact Hsdo1
   (try wp_auto)
   -- `s.alarmStore.Recover(schema.NewAlarmBackend(lg, newbe))`: the alarm store on the new backend
   wp_apply hInfo $$ []
@@ -1342,7 +1327,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   rw [hd2, mvcc.api.etcdStorage_rest]
   -- (the backend-auth-split stage) with the old backend's pool's shares; (2026-11-29, the meta-read
   -- fix) and its meta reader's, from the old `applyMeta` (the protocol's names were the old backend's)
-  ihave ⟨%Bo, %HBo⟩ := isServerM_names _ _ _ _ _ _ _ $$ Hsrv
+  ihave ⟨%Bo, %HBo⟩ := isServerM_names _ _ _ _ _ _ _ Lk $$ Hsrv
   obtain ⟨hBo, hBo1, hBo2⟩ := HBo
   have hBod : Bo = d := srvBkTie_inj Bo d (hBo.symm.trans hkb)
   subst Bo
@@ -1628,18 +1613,6 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     iframe Hnm
     iapply isStopChansM_tagIno'
     iexact HnSC
-  ihave HLtk : srvLiveTk (GF := GF) cfg.DataDir' S c0 iN J sv.Metadata'.Index' $$ [HSrun HStf]
-  · iunfold srvLiveTk
-    iunfold Robust.dataRunCL at HSrun
-    icases HSrun with ⟨-, -, HSa', HSv', -⟩
-    isplitr
-    · ipureintro; exact ⟨hSdd, hRok⟩
-    iframe HSs HSb HSwb HSroots HSv' Hsdinv HSstep HSsync
-    isplitl [HSa']
-    · iexists _; iexact HSa'
-    iexists (uint.nat sv.Metadata'.Index')
-    iframe HStf
-    ipureintro; exact Nat.le_max_right _ _
   iunfold snapWalkPostCrash
   rw [hlb]
   isplitr [HwT]
@@ -1649,7 +1622,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   isplitr
   · ipureintro
     obtain ⟨h1, h2, h3⟩ := Hopts'
-    exact ⟨hP', hcm', rfl, hbr', Hcov, Hgnn, h1, h2.trans Hkveq.symm, h3⟩
+    exact ⟨hP', rfl, hcm', rfl, hbr', Hcov, Hgnn, h1, h2.trans Hkveq.symm, h3⟩
   iunfold srvBemuReaderAt
   iframe
   iframe #

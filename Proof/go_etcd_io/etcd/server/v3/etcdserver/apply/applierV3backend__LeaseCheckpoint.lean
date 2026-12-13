@@ -48,7 +48,7 @@ theorem apply.applierV3backend.LeaseCheckpoint.wp_proof
   ihave IH : iprop(∃ (n : w64) (c0 : Loc),
       "i" ∷ i_ptr ↦ n ∗ "c" ∷ c_ptr ↦ c0 ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (ps.length : Int)⌝ ∗
-      "Hst" ∷ ((⌜n = W64 0⌝ ∗ srvApi.csContractA (E.Pk B) E.f Pre Q Post ∗ apply.bkWT B ∗ E.RW) ∨
+      "Hst" ∷ ((⌜n = W64 0⌝ ∗ srvApi.csContractA (E.Pk B) E.f Pre Q Post (apply.bkRd B) ∗ apply.bkWT B ∗ E.RW) ∨
         (⌜n ≠ W64 0⌝ ∗ (Post ∨ Pre)))) $$ [i c Hcs Hwt HRW]
   · iexists W64 0, _
     simp only [named]

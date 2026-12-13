@@ -39,7 +39,11 @@ abbrev backend.New.spec : Prop :=
     -- (G1 (β), 2026-11-29) the backend's mode (plain, or crash mode over the file `i0` with the client's payload)
     -- and, in crash mode, what the caller's atomic update over the file gives at its commit (`Qc`) and after the
     -- open (`Qo`), at the outcome; (hNS H7, N4) the mode without the file's inode (`BModeF`), which the open fixes
-    (md : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
+    (md : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    -- (backend-il item (i), ledger 2026-12-12 "the backend opener at a caller's `Pr` and `Hk`"; I-B, I-L) the batch
+    -- lock's view-indexed resource `Pr γ` (initially at `rbData P D`, from the fresh-names update) and the hooks'
+    -- certificate `Hk γ`; the update gives the commit invariant's private row and law at them (`kbIcMR`)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       -- (premise fixes 6, D2a) the logger nil (replaced by `zap.NewNop()`) or a zap logger
       zapLoggerOrNil cfg.Logger' ∗
@@ -48,16 +52,16 @@ abbrev backend.New.spec : Prop :=
       -- size `mmapSize` accepts (`Open` has then no error of its own, `bbolt.optsNoErr`)
       ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
         sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
-      hooksOk P W Pk cfg.Hooks' ∗
+      hooksOk P W Pk cfg.Hooks' Pr Hk ∗
       -- (sweep repairs 1, B4) `ETCD_VERIFY` off (the new backend's `isBackend` carries it)
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗
-      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
-        kbIcM P W Pk (md.at i0) γ) ∗
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+        kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
       threadTok }}
     (App (Val (@! New)) (Val #cfg))
   {{ (r : val), RET r;
       (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
-        ⌜r = #(interface.mkOk (go.GoType.PointerType backend.ty) #b)⌝ ∗ newPostKM γ P W Pk K b D (md.at i0).tagOf ∗
+        ⌜r = #(interface.mkOk (go.GoType.PointerType backend.ty) #b)⌝ ∗ newPostKM γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗
           hooksAt b cfg.Hooks' ∗
           -- (2026-11-04, R2b-3c part 2) the backend's file is the configuration's path
           bFile γ cfg.Path' ∗ threadTok ∗
@@ -65,7 +69,7 @@ abbrev backend.New.spec : Prop :=
           -- 2026-11-18) the claim on its name (`bPath`: what `Close`'s `bClosed` joins back into the file, or
           -- what a rename onto the path takes) and (KC-15) `dbOpts` when it syncs (B4-R N1, 2026-12-05: in
           -- crash mode the claim stays in the caller's invariant)
-          newOutM cfg.Path' γ P W Pk cfg.UnsafeNoFsync' Qo i0 md) ∨
+          newOutM cfg.Path' γ P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk) ∨
       -- (2026-11-08) a panic only where bbolt's `Open` failed (`dbOpenOk`, `Open_kv`'s)
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}
 

@@ -104,17 +104,19 @@ instance srvAtomicsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr :
 
 /-- **The apply thread's view of the server** (`isServerM`'s). -/
 def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
-    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v) ∗
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v (PrW := PrW)) ∗
     srvAtomicsC C s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (no-mode N3 m5a) `isServerM`'s: auth on
     ⌜E.authMode.isOn = true⌝)
 
 instance isServerC_persistent (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    Persistent (isServerC C s γ ci TM E ρ γr) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF) :
+    Persistent (isServerC C s γ ci TM E ρ γr Lk PrW) := by
   unfold isServerC; infer_instance
 
 /-- **The apply thread's resources when `start` begins** (`applyBuilt` off, `applyBuiltOn` on,
@@ -143,14 +145,14 @@ at a restart the WAL snapshot's `ConfState`, `bootstrap.go:449-478`; nothing at 
 lower bound of the storage's snapshot (`memSnapLb γs 0`, the writers' handle; a first start's from
 `memSnapNone`) and the storage's invariant. -/
 def rnSnapOnceR (rg : GName) (cl : Cluster) (nk : GName) (ms : Loc) (γs : MemStorNames) (i t : w64)
-    (γ : ServerRaftNames) (A₀ : List EntryModel) (applied : GName) (n : NodeH) (boot : Nat) : IProp GF :=
+    (γ : ServerRaftNames) (k0 : Nat) (A₀ : List EntryModel) (applied : GName) (n : NodeH) (boot : Nat) : IProp GF :=
   iprop(∀ Φ : val → IProp GF,
     ▷ (∀ (sn pm cs : Loc) (sv : SnapshotM),
       ⌜sv.Metadata'.Index' = i ∧ sv.Metadata'.Term' = t ∧ pm ≠ null ∧ cs ≠ null ∧ boot ≤ uint.nat i⌝ -∗
       ownSnapM sn DFrac.discard sv -∗
       sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦□ pm -∗
       pm.[go_etcd_io.raft.v3.raftpb.SnapshotMetadata, go!"ConfState"] ↦□ cs -∗
-      epCsOk cs -∗ epCsAt γ A₀ cs -∗ (|==> memSnapLb γs 0) -∗
+      epCsOk cs -∗ epCsAt γ k0 A₀ cs -∗ (|==> memSnapLb γs 0) -∗
       (letI : MemStorReg GF := ⟨rg⟩; srvAttachedMem ms γs cl nk applied n boot) -∗
       monoNatAuthOwn applied 1 0 -∗
       Φ (PairV #sn #(GoInterface.nil))) -∗
@@ -205,7 +207,7 @@ def srvBuiltRestartR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoI
     IProp GF :=
   iprop(∃ P : List EntryModel, ⌜P <+: γn.a0 ∧ lastTermIs P at₀⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
-      rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.a0 γr.cursor γn.nl γn.snap0) ∗
+      rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 γn.a0 γr.cursor γn.nl γn.snap0) ∗
     rnLoopTok γn P ∗ rnApplyTok γn P ∗
     applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ γn.a0 (W64 P.length) γn.t0 lw ∗
     srvSnapOwn s ci E γr γ (ai₀ + W64 γn.a0.length))
@@ -370,7 +372,7 @@ def srvRunRestartR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInt
       -- (`rnRestartOk_mode`)
       (clusterNoSnap γn.node.cl → A₀ = [])⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
-      rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft A₀ γr.cursor γn.nl γn.snap0) ∗
+      rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 A₀ γr.cursor γn.nl γn.snap0) ∗
     srvRestartAtR C s γ ci b E γr k0 ai₀ c₀ x₀ γw A₀ (W64 P.length) γn.t0 ρ.lw ∗
     rnLoopTok γn P ∗ rnApplyTok γn P)
 
@@ -510,8 +512,10 @@ theorem srvAtomicsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
     iapply (srvKVInvsM_C C s E γr).2 $$ Hk
 
 theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊣⊢ isServerC C s γ ci TM E ρ γr := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊣⊢ isServerC C s γ ci TM E ρ γr Lk PrW := by
   unfold isServerM isServerC
   constructor
   · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
@@ -562,8 +566,8 @@ theorem applyBuiltOn_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : 
 
 /-- **A first start's `Hsnap` gives the restart form at `A₀ = []`**. -/
 theorem rnSnapOnceR_first (rg : GName) (cl : Cluster) (nk : GName) (ms : Loc) (γs : MemStorNames)
-    (i t : w64) (γ : ServerRaftNames) (applied : GName) (n : NodeH) (boot : Nat) :
-    rnSnapOnce (GF := GF) rg cl nk ms γs i t applied n boot ⊢ rnSnapOnceR rg cl nk ms γs i t γ [] applied n boot := by
+    (i t : w64) (γ : ServerRaftNames) (k0 : Nat) (applied : GName) (n : NodeH) (boot : Nat) :
+    rnSnapOnce (GF := GF) rg cl nk ms γs i t applied n boot ⊢ rnSnapOnceR rg cl nk ms γs i t γ k0 [] applied n boot := by
   iintro H
   iunfold rnSnapOnceR
   iintro %Φ HΦ
@@ -571,7 +575,7 @@ theorem rnSnapOnceR_first (rg : GName) (cl : Cluster) (nk : GName) (ms : Loc) (�
   iapply H
   inext
   iintro %sn %pm %cs %sv %h Hsn Hpm Hcs  #Hok Hnone Hinv Hcursor
-  ihave #Hca : epCsAt γ [] cs $$ []
+  ihave #Hca : epCsAt γ k0 [] cs $$ []
   · iunfold epCsAt; ileft; ipureintro; rfl
   ihave Hlb : iprop(|==> memSnapLb γs 0) $$ [Hnone]
   · iapply (memSnapNone_open_empty (GF := GF) γs) $$ Hnone
@@ -850,21 +854,23 @@ a premise `x.crev = -1`.) -/
 theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai : w64) (A : List EntryModel)
     (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data) (hC : E.authMode = C.mode)
-    (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
+    (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []])
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗
       ⌜∃ r, acImg C sa r ∧ ∀ n, acBkts C n → D.lookup n = r.lookup n⌝ ∗
-      isServerM s γ ci TM E ρ γr ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ∗
       kvAppliedM γr.raft γr.kv A x sa ⊢
       |={⊤}=> kvAppliedM γr.raft γr.kv A x sa ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
   cases C with
   | off =>
     iintro ⟨-, -, #Hsrv, -⟩
-    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn])) $$ Hsrv
+    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn]) Lk PrW) $$ Hsrv
   | on γa =>
     rw [kvAppliedM_true]
     iintro ⟨#Hmi, %hobs, #Hsrv, Hka⟩
-    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0)
+    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0 Lk PrW)
     iframe Hmi Hsrv Hka
     ipureintro
     obtain ⟨r, hQ, hr⟩ := hobs
@@ -885,9 +891,10 @@ theorem kvRunM_true (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (
 /-- **The server's view's names** (`isServer_lg`'s): the request names' reads the view's, and off
 the KV names' lease mode the environment's. -/
 theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerC (GF := GF) K s γ ci TM E ρ γr ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
-  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr).2.trans ?_
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    isServerC (GF := GF) K s γ ci TM E ρ γr Lk ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
+  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr Lk).2.trans ?_
   -- (auth-lease S3a) `srvKVInvs`'s lease-mode row (no-mode N3 m5a: in either component)
   iintro H
   iunfold isServerM at H

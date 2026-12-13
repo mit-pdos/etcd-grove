@@ -1,7 +1,12 @@
 /- X04 diagnostic for #92. Run with lake env lean after building RealRowsLinked.
 This file is outside the library. Its named holes list integration work. The result
 must never be used as a proof or imported by any production module. -/
-import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartNodeLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistOffLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealWalkLinked
 import Lean
 
 set_option linter.unusedSectionVars false
@@ -29,25 +34,33 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 namespace Pending
 
-/-- I-M, I-W, I-B. W18 concrete interpretation at this member. -/
-def W18_codeWF (G : GooseGlobalGS .hasLC etcdDistGF)
-    (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF := by sorry
-
-/-- I-M, I-W, I-B. D19 concrete interpretation at this member. -/
-def D19_codeDF (G : GooseGlobalGS .hasLC etcdDistGF)
-    (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF := by sorry
-
-/-- I-M, I-W, I-B. W24 concrete interpretation at this member. -/
+/-- I-W. W24 (filled, T2 `skel/WalPinF.lean`, D25): `WLb`'s instance `walLbF` at the member's model map
+(`skelK` of the member's cluster, the `K` of `memberParts`): the generation `γf`'s keep's commit bound through the
+one-shot slot, or the boot pin's at-rest WAL. Keyed by `γf`, as `Inputs.lb`. -/
 def W24_lb (G : GooseGlobalGS .hasLC etcdDistGF)
     (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    GooseLocalGS etcdDistGF → GName → Nat → IProp etcdDistGF := by sorry
+    GooseLocalGS etcdDistGF → GName → Nat → IProp etcdDistGF :=
+  fun L γf j => walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+    (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw γf j
+
+/-- I-W. W18 (filled, T2 `skel/ImgRCode.lean`): the fresh WAL handle at the member's WAL location, cluster and
+snapshot names, the same as `X04.codeW`. -/
+def W18_codeWF (G : GooseGlobalGS .hasLC etcdDistGF)
+    (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
+    GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
+  codeWFL (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd
+
+/-- I-B. D19 (filled, T2 `skel/ImgRCode.lean`): the fresh data handle at `X04.extra`'s data names, image and
+eqD, at the member's lower bound (W24). -/
+def D19_codeDF (G : GooseGlobalGS .hasLC etcdDistGF)
+    (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
+    GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
+  codeDFM (memberDataNU c d bl i) (X04.image c d bl) X04.sameImage (W24_lb G π bl c d i)
 
 /-- I-M, I-W, I-B. W27 concrete interpretation at this member. -/
 def W27_seams (G : GooseGlobalGS .hasLC etcdDistGF)
     (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    RestartSeams etcdDistGF := by sorry
+    RestartSeams etcdDistGF := X04.seams G π bl c d i
 
 /-- I-M. A single choice for both the producer and consumer. -/
 def inputs (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) : X04.Inputs :=
@@ -68,26 +81,28 @@ variable [π : NetProtoGS] (bl : List LogEntry) (c : ClusterNames) (d : Deployme
 
 include Hd Hcls hb he hs
 
-/-- W28/D27. Supply restTransfer at the actual member. -/
+/-- W28/D27 (filled, T1 round 5: `X04.restTransfer`, both arms of the member's `RestDR`). -/
 theorem W28_D27_restTransfer :
     let R := realR d π bl c i
     ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w d,
     L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
-    ⊢ R.RestW L0 w -∗ R.RestD L0 d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+    ⊢ R.RestW L0 w -∗ R.RestD L0 w d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
-      R.RestW L' w ∗ R.RestD L' d := by sorry
+      R.RestW L' w ∗ R.RestD L' w d :=
+  X04.restTransfer c d bl i (inputs π bl c d i) (memberNameD_len d i Hd)
 
-/-- D28. Supply restTransferD at the actual member. -/
+/-- D28 (filled, T1 round 5: `X04.restTransferD`). -/
 theorem D28_restTransferD :
     let R := realR d π bl c i
-    ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) d,
+    ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w d,
     L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
-    ⊢ R.RestD L0 d -∗ R.CrD L L' Q V' -∗ crashed (hC := L.goose_crashGS) -∗
-      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ R.RestD L' d := by sorry
+    ⊢ R.RestD L0 w d -∗ R.CrD L L' Q V' -∗ crashed (hC := L.goose_crashGS) -∗
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ R.RestD L' w d :=
+  X04.restTransferD c d bl i (inputs π bl c d i) (memberNameD_len d i Hd)
 
-/-- D29. Supply dataOpen at the actual member. -/
+/-- D29 (filled: `X04.dataOpen`, `DataBorn` + `RestDBw` at `W24_lb`). -/
 theorem D29_dataOpen :
     let R := realR d π bl c i
     ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
@@ -95,11 +110,12 @@ theorem D29_dataOpen :
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (Perennial.EtcdGrove.Skel.Model.hist (R.K.αw w)) → MOk C (R.K.αd d) A →
     Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d) →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.RestD L d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
-      R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗
-      ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf := by sorry
+    ⊢ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
+      R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
+      ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
+  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (fun _ _ _ => rfl)
 
-/-- W33. Supply walOpen at the actual member. -/
+/-- W33. Filled at the actual member by X04.walOpen. -/
 theorem W33_walOpen :
     let R := realR d π bl c i
     ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd γf : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
@@ -107,43 +123,68 @@ theorem W33_walOpen :
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (Perennial.EtcdGrove.Skel.Model.hist (R.K.αw w)) → WOk C (R.K.αw w) A →
     recover R.K.P (R.K.αw w) (R.K.αd d) = some m → R.RecRel (.image x) m →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.ProtoP L (.image x) ={E}=∗
+    ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.PinT L γf -∗ R.ProtoP L (.image x) ={E}=∗
       ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
-        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x) := by sorry
+        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L γw (.image x) :=
+  X04.walOpen c d bl i (inputs π bl c d i)
 
-/-- W41/D39/D40. Supply alloc at the actual member. -/
+/-- W41/D39/D40 (filled: `X04.alloc`, `WalU` + `DataBorn` pinned allocation). -/
 theorem W41_D39_D40_alloc :
     let R := realR d π bl c i
     ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
     ∀ (C : List R.K.P.Ent), R.K.armU C w dd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ R.RestW L w -∗ R.RestD L dd ={E}=∗
+    (⊢ R.K.Clb C -∗ R.RestW L w -∗ R.RestD L w dd ={E}=∗
       ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).walProbeU γw ∗ (R.FW L).walInvU γw ∗
         dataAbsU γd (1 : Qp).half dd ∗ (R.FD L).isDataStoreU γd ∗ (R.FD L).dataInvU γd ∗
-        R.PreW L γw ∗ R.PreD L γd ∗ R.U L γw ∗ (R.FD L).preFinU γd) := by sorry
+        R.PreW L γw ∗ R.PreD L γd ∗ R.U L γw ∗ (R.FD L).preFinU γd) :=
+  X04.alloc c d bl i (inputs π bl c d i) Hd
 
-/-- W07. Link all callers of the conditional NewServer.wp_proofRCore. -/
+/-- W07 (filled, member-start lead 25: `X04.core`, `skel/RestartNodeLinked.lean`). `NewServer.wp_proofRCore` linked
+with its callees' linked results. -/
 theorem W07_core (π : NetProtoGS) :
     ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      NewServer.specRCore (GF := etcdDistGF) := by sorry
+      NewServer.specRCore (GF := etcdDistGF) := X04.core
+
+/-- W61 (filled, member-start lead 25: `X04.lawSeam`, `skel/RestartNodeLinked.lean`, `raftNode_of_RestartNodeSeam` at
+codex-1's `X04.seamStartInputs`). Raft's node restarted over the seam's restart input. -/
+theorem W61_lawSeam :
+    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
+        ((inputs π bl c d i).seams L γw γd γf).Sd ((inputs π bl c d i).seams L γw γd γf).Pr ((inputs π bl c d i).seams L γw γd γf).Qo :=
+  fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r
 
 /-- W06. Establish the restart walk at the chosen seams. -/
 theorem W06_walk :
     imgRestart.law (realR d π bl c i) (inputs π bl c d i).seams c d i := by sorry
 
-/-- W02. Finish the fresh walk, including the W49 and D53/D54 caller obligations. -/
-theorem W02_fresh
-    (hTouch : ∀ (L : GooseLocalGS etcdDistGF) cfg, (realR d π bl c i).cfgOk cfg →
-      dataU.touchData.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FD L) cfg ∧
-      dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FD L) cfg)
+/-- W02. Finish the fresh walk on `DataBorn` (`FDB`), including W49 and D53/D54 (`DataBornTouch`, Data/K1). -/
+theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
     (hCreate : ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
       ∀ cfg, (realR d π bl c i).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FW L) cfg) :
-    newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i := by sorry
+    newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i := by
+  -- (W02 on `DataBorn` / `FDB`): `td` (`touchData_holdsB`), `tm` (`touchMember_holdsB`), `sn` (`fresh_snapshot_fdb`), `rm` (`removeBackendDurably_holdsB` over `snapUB` and
+  -- `etcdFsNoErr`), `snapIs` (`snapIs_holdsB`), `fin` (`dataBorn.finalize_wp`), `close` (`dataBorn.backendClose_wp`),
+  -- and D59 at the pinned floor (`X04.dataHandoverPin`, W45 Addendum 7) are all discharged via `X04.fresh_linked_fdb`.
+  -- Remaining named inputs: hAdv (link-holes-adv), hCert (`bootCert.law` at `FDB`, T3-open),
+  -- hOpsOpen (`rows`, `bh`, `ohs` in `X04.BornOpsOpen`), hUL (`bootstrapBackend.metaUnlocked.law`: W02 `hMS`'s
+  -- unlocked reads, the rest proved by `metaSnap_of_unlocked`, D67 lead 7), hBF
+  -- (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19), hView
+  -- (`freshSeamV.law`, the loop WAL view), hStart (bornInstall and the installed writer run). The backend ticket
+  -- comes from the pinned handover. W18 (hcw) and the seam (hKS, X04.freshSeamW,
+  -- `X04.freshSeamR`) by definition.
+  exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl)
+    (fun _ _ _ _ => rfl)
+    Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry (fun _ _ _ _ => rfl)
+    rfl sorry sorry
 
-/-- W09/W10. Link the common Start proof to the full post. -/
+/-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
+the full post. -/
 theorem W09_W10_start :
-    Robust.MemberDiskI.start.law (ImgR.IB (realR d π bl c i)) c d bl i := by sorry
+    Robust.MemberDiskI.start.law (ImgR.IB (realR d π bl c i)) c d bl i :=
+  X04.start c d bl i (inputs π bl c d i)
 
 end Pending
 open _root_.Perennial.EtcdGrove.etcd_dist.Skel.Pending
@@ -152,7 +193,7 @@ open _root_.Perennial.EtcdGrove.etcd_dist.Skel.Pending
 theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
-    [π : NetProtoGS] (bl : List LogEntry) (c : ClusterNames) (i : Nat)
+    (hfips : crypto.fips140.GodebugFips140Off) [π : NetProtoGS] (bl : List LogEntry) (c : ClusterNames) (i : Nat)
     (hs : Robust.MemberDiskI.StartOk c d bl) : ImgR.Hyps (realR d π bl c i) c d bl i :=
   X04.hyps c d bl i (inputs π bl c d i) Hd Hcls hb he hs
     ⟨W28_D27_restTransfer bl c d i Hd Hcls hb he hs,
@@ -160,14 +201,15 @@ theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
      D29_dataOpen bl c d i Hd Hcls hb he hs,
      W33_walOpen bl c d i Hd Hcls hb he hs,
      W41_D39_D40_alloc bl c d i Hd Hcls hb he hs⟩
-    (W07_core bl c d Hd Hcls hb he hs π) (W06_walk bl c d i Hd Hcls hb he hs)
-    (W02_fresh bl c d i Hd Hcls hb he hs
-      (X04.touch c d bl i (inputs π bl c d i)) (X04.create c d bl i (inputs π bl c d i)))
+    (W07_core bl c d Hd Hcls hb he hs π) (W61_lawSeam bl c d i Hd Hcls hb he hs) (W06_walk bl c d i Hd Hcls hb he hs)
+    (W02_fresh bl c d i Hd Hcls hb he hs hfips
+      (X04.create c d bl i (inputs π bl c d i)))
     (W09_W10_start bl c d i Hd Hcls hb he hs)
 
 end member
 
-/-- X03. Canonical Serve at every generation, including the interceptor obligation. -/
+/-- X03. Canonical Serve at every generation, including the interceptor obligation (G1d: discharged
+via `Serve_dist.specCanonOffNone_of_kvNR` and `Serve_dist.kvNRim_law_of`). -/
 theorem hServe [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -175,7 +217,11 @@ theorem hServe [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     : letI := etcdNetExtsCrashInterpD4b
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
-        Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by sorry
+        Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) := by
+  intro G _ L _ _ _
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  exact Serve_dist.specCanonOffNone_of_kvNR (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+    Serve_dist.kvNRim_law_of
 
 /-- X04. Diagnostic only. Its proof depends on every unresolved row above. -/
 theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -206,7 +252,7 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
   exact etcdBootCOff_img d Hd Hcls σs σc σn Hp Hfips Hmux hb (realR d)
-    (realR_hyps d Hd Hcls hb he) (fun L => hServe L)
+    (realR_hyps d Hd Hcls hb he Hfips) (fun L => hServe L)
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 

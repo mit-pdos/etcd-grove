@@ -24,8 +24,8 @@ The physical handle predicate and the write and close families are parametric.
 The store keeps exclusive ownership of raft's state. -/
 def catchUpStore (C : CatchUpWI GF) (cl : Cluster) (id : w64) : CatchUpWI GF :=
   { C with WOw := fun γw wl w S σ =>
-      iprop(∃ (a : WalA GF) (sd : w64 → IProp GF) (Hs0 : WalHist),
-        storeInvR a γw cl id sd ∗ histSR γw Hs0 S ∗ allocPendR γw (1 : Qp).half ∗
+      iprop(∃ (a : WalA GF) (sd : w64 → IProp GF) (sloc : Option GName) (Hs0 : WalHist),
+        storeInvR a γw cl id sd sloc ∗ histSR γw Hs0 S ∗ allocPendR γw (1 : Qp).half ∗
         C.WOw γw wl w S σ ∗ ⌜∃ md H m, w = WalAbs.made md H m⌝) }
 
 /-- I-CU. The record owns exactly the rows modified by catch-up at the last read.
@@ -51,7 +51,7 @@ theorem made_holds (C : CatchUpWI GF) (cl : Cluster) (id : w64) :
     cu.made.law (catchUpStore C cl id) := by
   intro γw wl w S σ
   simp only [catchUpStore]
-  iintro ⟨%a, %sd, %Hs, -, -, -, -, H⟩
+  iintro ⟨%a, %sd, %sloc, %Hs, -, -, -, -, H⟩
   iexact H
 
 variable [StorageModel GF] [raft_sem : go_etcd_io.raft.v3.Assumptions]
@@ -60,29 +60,25 @@ theorem raftView_holds (C : CatchUpWI GF) (cl : Cluster) (id : w64) :
     cu.raftView.law (catchUpStore C cl id) cl := by
   intro γw wl w S σ l ci e rt c E hE hW hi hi64 hl hb hc hrt
   simp only [catchUpStore]
-  iintro ⟨⟨%a, %sd, %Hs, #Hinv, #Hhist, Hp, Hw, %hm⟩, Hnc, Hlc, #Hcl, #Hlb, #Hcat⟩
+  iintro ⟨⟨%a, %sd, %sloc, %Hs, #Hinv, #Hhist, Hp, Hw, %hm⟩, Hnc, Hlc, #Hcl, #Hlb, #Hcat⟩
   have hC : (↑srvClusterN : CoPset) ⊆ E ∖ ↑walStoreRN := by
     have hd : (↑srvRaftN : CoPset) ## ↑walStoreRN := ndot_ne_disjoint nroot (by decide)
     intro p hp
     exact Iris.Std.LawfulSet.mem_diff.2 ⟨hE p hp, fun hw => hd p ⟨srvClusterN_sub p hp, hw⟩⟩
   iunfold storeInvR at Hinv
   imod inv_acc hW $$ Hinv with ⟨Hi, Hclose⟩
-  imod lc_fupd_elim_later $$ Hlc Hi with (Hcore | Hlent | ⟨#Hcr, -⟩)
+  imod lc_fupd_elim_later $$ Hlc Hi with (Hcore | ⟨#Hcr, -⟩)
   rotate_left
-  · iunfold storeLentR at Hlent
-    icases Hlent with ⟨%h, %m, -, -, -, -, Ha⟩
-    iexfalso
-    iapply allocPendR_allocatedR γw _ $$ Hp Ha
   · iexfalso
     iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeCoreR at Hcore
-  icases Hcore with ⟨%w', %p, %Hs', %S', Hbody, Hraft⟩
+  icases Hcore with ⟨%p, %Hs', %S', %γsh, %mid, %mcid, %Hcur, %m, Hbody, #Hown, Hraft⟩
   iunfold storeCoreTR at Hbody
-  icases Hbody with ⟨Habs, Hrep, #Hsr, Hct, Hpin, #Hcert⟩
+  icases Hbody with ⟨Hrep, #Hsr, #Hgs, Hct, Hpin⟩
   icases histSR_agree γw _ _ _ _ $$ Hhist Hsr with %he
   obtain ⟨rfl, rfl⟩ := he
   iunfold storeRaftR at Hraft
-  icases Hraft with (⟨Hrs, Hpend⟩ | Ha)
+  icases Hraft with (⟨Hrs, Hpend⟩ | ⟨-, Ha, -⟩)
   rotate_left
   ·
     iexfalso
@@ -106,21 +102,22 @@ theorem raftView_holds (C : CatchUpWI GF) (cl : Cluster) (id : w64) :
       iintro %heq'
       exact absurd heq' heq
   imod Hview with ⟨Hrs, Hlog⟩
-  imod Hclose $$ [Habs Hrep Hct Hpin Hrs Hpend] with -
+  imod Hclose $$ [Hrep Hct Hpin Hrs Hpend] with -
   · inext
     ileft
     iunfold storeCoreR
-    iexists w', p, Hs, S
+    iexists p, Hs, S, γsh, mid, mcid, Hcur, m
+    iframe Hown
     isplitr [Hrs Hpend]
     · iunfold storeCoreTR
-      iframe Habs Hrep Hsr Hct Hpin Hcert
+      iframe Hrep Hsr Hgs Hct Hpin
     · iunfold storeRaftR
       ileft
       iframe
   imodintro
   iframe Hnc Hlog
   isplitl
-  · iexists a, sd, Hs
+  · iexists a, sd, sloc, Hs
     iunfold storeInvR
     iframe Hinv Hhist Hp Hw
     ipureintro

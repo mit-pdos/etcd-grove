@@ -117,7 +117,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r role key rangeEnd b0 sc0 be
+  intro st R M P f T Wb hs Pre Q Post r role key rangeEnd b0 sc0 be BL
   wp_start as ⟨#Hinv, #Hr, %Hrolelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
@@ -440,7 +440,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   obtain ⟨Hrevfit, Hfit, -⟩ := stepOk_at Hok st0 Hl0
   have Hfit' := (Hfit _ _ hstep rfl).1
   ihave #Hcn := capNextM_use M hs _ st0 (bump (putRole st0 role ps')) Hl0 hstep $$ Hcap
-  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 role ps') Post hs st0)
+  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 role ps') Post hs st0 BL)
     $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
   · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putRole _ _ _ (Hpk st0 Hl0 h1 h2)

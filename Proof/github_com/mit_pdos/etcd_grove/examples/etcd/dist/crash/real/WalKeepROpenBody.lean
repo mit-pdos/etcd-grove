@@ -84,7 +84,7 @@ theorem openWALFromSnapshot.wp_storeR
          iprop(□ (⌜∀ d : WalDur, storeFactsR md Hs0 false d →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir i))) ∗
-        storeWtR γw i md Hs0 false ∗ storeInvR a γw cl nid sd ∗ histAtR γw Hs0 ∗ walAreaHeld a qp }}
+        storeWtR γw i md Hs0 false ∗ storeInvR a γw cl nid sd sloc ∗ histAtR γw Hs0 ∗ walAreaHeld a qp }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
@@ -101,7 +101,9 @@ theorem openWALFromSnapshot.wp_storeR
           (∃ (h : WalH GF) (σ : StorContents) (id cid : w64),
             ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ md = walMetaEnc id cid⌝ ∗
             ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
-            walAbsU (GF := GF) γw (1 : Qp).half (wOfR md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0) }} := by
+            walAbsU (GF := GF) γw (1 : Qp).half (wOfR md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0 ∗
+            ∃ γs, histGsR γw γs ∗ walHistShLbK γs (walRestartHist Hs0) ∗ walHistInvK h γs (walAbsPartK γw h.md) ∗
+              (letI := h.W; WalFs.walLenLb w h.dir h.γ.inc (walRestartHist Hs0).length)) }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   haveI := a.sat
   have hrow := storeRowsTR_unl a i md Hs0 false

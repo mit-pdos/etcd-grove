@@ -57,15 +57,17 @@ which the lessor keeps with the lease. (#90 pg89, ledger pg85 G1, coordinator-E 
 real-time lower bound `τ0` (real time has reached it, `reachedBy τ0`, or it is not positive, as `Promote.spec`'s `X`),
 named by the payload `Wg γl id ε τ0`: the grant's reading is at or after it. (D11 (b) slice 4, 2026-12-12: the put also takes the caller's put right `RbP` at the record it
 puts, the batch lock's client resource's update at the real backend, `lessorApplyOk`; `True` for a
-caller that claims nothing.) -/
+caller that claims nothing.) (I-B → I-L; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) The contract's hook is lent the caller's `BL`, the
+batch-lock read of the backend `lessorBackend` locks (`rtHeldBL` on the server's path, `lessorApplyOk`). -/
 abbrev lease.lessor.Grant.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (P : IProp GF) (f : GoFunc) (T Ln R : IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
     (RbP : GMap GoString backend.BktData → GoString → GoString → IProp GF)
-    (rb : GMap GoString backend.BktData) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin) (ε : Nat) (τ0 : Rat),
+    (rb : GMap GoString backend.BktData) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin) (ε : Nat) (τ0 : Rat)
+    (BL : Loc → backend.RView → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
-      lease.lessorCfg lp ∗ lease.lessorBackend lp P #f T Ln R Rb RbP ∗ lease.leaseOwnW γl L I w ∗
-      lease.leaseRevokers γl L ∗ csContractA P f Pre Q Post ∗ T ∗ Ln ∗ R ∗ Rb rb ∗
+      lease.lessorCfg lp ∗ lease.lessorBackend lp P #f T Ln R Rb RbP BL ∗ lease.leaseOwnW γl L I w ∗
+      lease.leaseRevokers γl L ∗ csContractA P f Pre Q Post BL ∗ T ∗ Ln ∗ R ∗ Rb rb ∗
       lease.leaseGranted γl id ∗ lease.leaseEver γl U ∗ (lease.lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗
       lease.epochHalf γl ε ∗ (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
       (lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε τ0)) ∗

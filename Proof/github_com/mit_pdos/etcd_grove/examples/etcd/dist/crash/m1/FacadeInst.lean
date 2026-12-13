@@ -71,7 +71,7 @@ structure MemberExtra (GF : BundledGFunctors) where
   RecRel : Robust.MemberDur → Skel.Model.MemberDur skelP → Prop
   CodeW : GooseLocalGS GF → GName → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → GName → IProp GF
-  CodeR : GooseLocalGS GF → Robust.MemberDur → IProp GF
+  CodeR : GooseLocalGS GF → GName → Robust.MemberDur → IProp GF
   CodeWF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   /-- The crash-aware built member's rows of a restart (`ImgR.BuiltR`; restart walk G3; I-R, I-W, I-B, I-S). -/
@@ -85,6 +85,8 @@ structure MemberExtra (GF : BundledGFunctors) where
   /-- The WAL's commit lower bounds and the at-rest WAL's boot pin (`ImgR.WLb`, `ImgR.WB`; I-W, G5). -/
   WLb : GooseLocalGS GF → GName → Nat → IProp GF
   WB : GooseLocalGS GF → GName → Robust.WalAbs → IProp GF
+  /-- The right to set `WLb`'s slot (`ImgR.PinT`; I-W, D25). -/
+  PinT : GooseLocalGS GF → GName → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -93,21 +95,53 @@ free (the logger, the cluster map, the URLs and the feature gate vary per call, 
 def memberCfgOk (dd : GoString) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   cfg.DataDir' = dd ∧ cfg.DedicatedWALDir' = srvWalDirOf dd
 
+/-- (I-S, I-W; WAL lead 17, ledger "W02's `hWh`: P1 fails …", A) **The member's lend hook at the floor `γf`**
+(`codeR_lend.law`'s `SdL`): the snapshot certificates of the member's snapshot directory `γsd` at `γf`. -/
+def memberSdL (γsd : GName) : GooseLocalGS GF → GName → w64 → IProp GF :=
+  fun L γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (GF := GF) γsd γf
+
+/-- (I-W, I-S; WAL lead 17) **The member's lend receipt** (`codeR_lend.law`'s `Rc`): the WAL store `γw`'s fresh
+records at the member's snapshot directory `γsd` and the floor `γf` (`WalU.freshRecU`, set at the lend's give).
+Persistent. -/
+def memberRc (γsd : GName) : GooseLocalGS GF → GName → GName → IProp GF :=
+  fun L γw γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; iprop(∃ νk : WalNamesK GF, WalU.freshRecU (GF := GF) γw γsd γf νk)
+
+instance memberRc_persistent (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) :
+    Persistent (memberRc (G := G) γsd L γw γf) := by
+  unfold memberRc; infer_instance
+
+/-- (I-W, I-R; WAL lead 23, ledger "W02's `freshSeam.law`: the node's WAL rows carried from the give") **The member's
+node rows** (`codeR_lend.law`'s `Rn`): at raft's deposit `νk` and the lent WAL `h`, the WAL store `γw`'s fresh records
+at the member's snapshot directory `γsd` and the floor `γf` (as `memberRc`, at this `νk`), the area's persistent part
+at `h` and raft's handed mark at `h`'s metadata (the lend's give sets all three). `seamQo`/`seamQs`'s node-specific
+records. Persistent. -/
+def memberRn (ℓ : WalU.WalLoc) (γsd : GName) : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF :=
+  fun L γw γf νk h => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+    iprop(WalU.freshRecU (GF := GF) γw γsd γf νk ∗ WalU.walAreaKeepU ℓ h.toWalA ∗ walHandedK νk γw h.md)
+
+instance memberRn_persistent (ℓ : WalU.WalLoc) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName)
+    (νk : WalNamesK GF) (h : WalH GF) :
+    Persistent (memberRn (G := G) ℓ γsd L γw γf νk h) := by
+  unfold memberRn; infer_instance
+
 include sem package_sem in
 /-- **Raft's handover mark at a first start** (`ImgR.RH`; I-R; `bootstrap.go:677-681` `newRaftNode`, raft `node.go:271`
 `StartNode`): the lender invariant of raft's state (`raftLendInv`, `FacadeRaft.lean`; arm `A` raft's initial state with
 the WAL store `γw`'s unlent evidence, arm `B` raft's durability's crash kit with the store's lent token), at some
 `SrvRaft` of the member's cluster, with the node's crash token and the crash's token `γK` (`raftCrashPreR`).
 (1b, ledger 2026-12-11, (c2)) Or **a restart's mark** (`walOpen`'s raft half, ledger K1; `bootstrap.go:646-675`
-`bootstrapRaftFromWAL` → raft `RestartNode`): the node's crash token from arming the vacancy, and the code's one-shot
+`bootstrapRaftFromWAL` → raft `RestartNode`): the WAL keep holds the crash token. The restart mark is the one-shot
 token `γs` itself, which `walOpen` allocates; a first start's crash before `Start` (`FreshSpecs.crashRS`) holds the cell's token at `γs`, which
-refutes it. -/
-def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
+refutes it. (WAL lead 17, 2026-12-13) The lender's arm `B` records the WAL store's fresh records (`WalU.freshRecU`, at
+the member's snapshot directory `γsd`) and the deposit's snapshot hook `srvSnapSd γsd γf` at the floor the lend named. -/
+def memberRH (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (γsd : GName) (L : GooseLocalGS GF) (γw γs : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = cl⌝ ∗
-    raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw ∗ nodeCrashTok γ.cl id x ∗
+    raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ)
+      (fun γw γf νk => WalU.freshRecU (GF := GF) γw γsd γf νk) (memberSdL (G := G) γsd L) γw x ∗
+      nodeCrashTok γ.cl id x ∗
     token (GF := GF) γK) ∨
-    (token (GF := GF) γs ∗ ∃ x : CrashNames, nodeCrashTok cl id x))
+    token (GF := GF) γs)
 
 include sem package_sem wal_sem in
 /-- **The member's parts** (`ImgR.Parts`): the WAL store's and the data store's realizations at the member's names,
@@ -116,16 +150,16 @@ the configuration's and the data store's constants, and the rest (`X`). `img` is
 def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (X : MemberExtra GF) : ImgR.Parts GF where
   RestW := WalU.RestW (memberWalLoc (memberNameD d i))
-  RestD := fun L dd => RestDU (memberDataNU c d bl i) img L dd
+  RestD := fun L _ dd => RestDU (memberDataNU c d bl i) img L dd
   ProtoI := X.ProtoI
   ProtoX := X.ProtoX
   RecRel := X.RecRel
-  RH := memberRH (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i)
+  RH := memberRH (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) (memberDataNU c d bl i).γsd
   CodeW := X.CodeW
   CodeD := X.CodeD
-  CodeR := fun L ds => match ds with
+  CodeR := fun L γw ds => match ds with
     | .fresh => iprop(True)
-    | .image x => X.CodeR L (.image x)
+    | .image x => X.CodeR L γw (.image x)
   CodeWF := X.CodeWF
   CodeDF := X.CodeDF
   BuiltR := X.BuiltR
@@ -145,6 +179,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   CrI := X.CrI
   WLb := X.WLb
   WB := X.WB
+  PinT := X.PinT
 
 end inst
 
@@ -201,7 +236,7 @@ theorem facadeI_crashU (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀
         ∃ (w' : Robust.WalAbs) (d' : DA), ⌜Perennial.EtcdGrove.Robust.walAbsCrash w w' ∧
           dataCrashPU (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' w' ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d') := by
+          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' w' d') := by
   intro L L' V' γw γd q w dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -247,7 +282,7 @@ theorem facadeI_crashR (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀
         ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA),
           ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d') := by
+          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' (.made md [] 0) d') := by
   intro L L' V' γw γd q dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -290,7 +325,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
         Fs.osInv (L := L') ={⊤}=∗
         ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d' ∗
+          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' (.made md [] 0) d' ∗
           raftState (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).id RaftState.init ∗ nodeVacant (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).id) := by
   intro L L' V' γw γd γs q dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -300,7 +335,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW, memberRH]
   iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - Hts #Hcl Hlc #Hcr Hrest Hic #Hos
-  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | ⟨Hts2, -⟩)
+  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩ | Hts2)
   rotate_left
   · -- a restart's mark (`walOpen`'s raft half, ledger K1) holds its own one-shot token: the cell's `γs` refutes it
     -- (1b, (c2))
@@ -312,8 +347,8 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   ihave Hlc : £ (1 + 3) $$ Hlc
   icases lc_split.1 $$ Hlc with ⟨Hl1, Hl3⟩
   imod raftCrashPreR γ (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
-      (WalU.walLentR (memberWalLoc (memberNameD d i))) γw x $$ Hcl Hcr Hinv Htok HK Hl1 with ⟨Hvac, Hr⟩
-  icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd, Htk, Hst, Hv⟩)
+      (WalU.walLentR (memberWalLoc (memberNameD d i))) _ _ γw x $$ Hcl Hcr Hinv Htok HK Hl1 with ⟨Hvac, Hr⟩
+  icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd⟩)
   · ihave Hl3 : £ (2 + 1) $$ Hl3
     icases lc_split.1 $$ Hl3 with ⟨Hl2, -⟩
     imod walData_crashR dataCrashCoreU_holds γ.cl (memberWalLoc (memberNameD d i))
@@ -330,7 +365,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   · imod walData_crashL dataCrashCoreU_holds γ.cl (memberWalLoc (memberNameD d i))
         (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
         γ (memberIdD d i) νk h
-        $$ Himg Hdi Hpw Hpd Hlr Hd Htk Hst Hv Hda Hl3 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr, Hrs⟩
+        $$ Himg Hdi Hpw Hpd Hlr Hd Hda Hl3 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr, Hrs⟩
     imodintro
     iexists md, d'
     iframe Hdr Hrs Hvac

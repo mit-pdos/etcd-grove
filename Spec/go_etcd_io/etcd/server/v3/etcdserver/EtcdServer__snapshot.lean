@@ -45,7 +45,7 @@ the apply thread's state as the old `spec` said; the storage's stored snapshot p
   delivered log past `ai`, the cluster's registry and a committed log of length `ai` ending at
   `at'` (`srvSnapStor`), the frozen entry at `ai` (`srvSnapFrozen`, P8); (2026-10-31, the
   snapshot track, `notes/snapshot-sorries-plan.md`) and what certifying the snapshot takes
-  (`snapshotCert_make`): `ep.confState` the voters' (`epCsCfg`), the frozen entry of term `at'`
+  (`snapshotCert_make_boot`): `ep.confState` the applied members' (`epCsCfg`), the frozen entry of term `at'`
   (`srvFrozenTerm`), `ai` positive, fewer than `2^61` voters;
 * `verifyConsistentIndexIsLatest`'s check: the consistent index at least `ai`;
 * with `toDisk`, the disk's storage (`srvSnapDisk`: `SaveSnap`) with the applied index at least
@@ -57,12 +57,14 @@ the apply thread's state as the old `spec` said; the storage's stored snapshot p
   start's store gives only after the commit), and `Release` not failing (`storage.releaseOk`, as
   `applySnapshot`'s `snapOpensOk`).
 The applier row is `spec`'s, `srvApplyKVCore` (E3p; merged onto lean 2026-10-27). -/
-abbrev EtcdServer.snapshot.spec : Prop :=
+abbrev EtcdServer.snapshot.spec
+    (link : ReadNames → GName → TLink GF := fun γr lw => srvLink γr.raft.raft lw)
+    (raw : ReadNames → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ => iprop(True)) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γw : GName) (b : GoInterface) (ep : Loc)
     (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV) (toDisk : Bool)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (sl : w64) (γp : WTNames) (ua : GoInterface) (q : Qp)
-    (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64),
+    (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (Own : w64 → IProp GF) (Cb : Nat → IProp GF) (rt : w64) (k0 : Nat),
   -- (wal-link L3, 2026-11-19: until then `storage.releaseOk`) the snapshot directory's reads not failing
   -- (`snapOpensOk`, whose `dirReadOk` covers `Release`)
   loopOk γ st ai → uint.Z ai ≤ uint.Z (ciEff γ st.k) → storage.snapOpensOk →
@@ -77,21 +79,22 @@ abbrev EtcdServer.snapshot.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, given back (`ConsistentIndex`'s)
       ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗
+      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) (PrW := raw γr γ.ph.ls) ∗ isServerApplyAll s γr ∗
       srvSnapState s ep ms γs ai sl ∗ srvSnapFrozen γs (uint.nat ai) ∗ (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
       srvSnapStor ms γs γr nk ai at' ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `Release`'s directory at the removal facts `Rm`, the facts below `ai`
       -- supplied after the commit, the supply's resource `Rt`
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt ∗
-      -- (2026-10-31) `ep.confState` the voters', the entry at `ai` frozen at `at'`
-      epCsCfg γr cs ∗ srvFrozenTerm γs ai at' ∗
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt Own Cb ∗
+      -- (2026-10-31) `ep.confState` the applied members' at `ai` (C2, member-start lead 17: from the generation's
+      -- `k0` recovered boot members; until then the voters'), the entry at `ai` frozen at `at'`
+      epCsCfg γr k0 ai cs ∗ srvFrozenTerm γs ai at' ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvWTPool E γp ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗
       srvApplyKVCore s E γw γ ρ.lw x ua ∗
       -- (2026-10-31) the WAL open (the apply thread's share of it); (2026-11-03, R2b-1 stage 5) with
       -- its token, and the log handed at the WAL's `Save`s at least `ai` long (`raftAdvancedC`'s)
-      rnWalTokA γn (srvRAddr s) q ∗ rnWalHanded γn (uint.nat ai) ∗
+      rnWalTokA γn (srvRAddr s) q Own Cb ∗ rnWalHanded γn (uint.nat ai) ∗
       -- (strict M1, 2026-11-06) the thread's token, `KV.Commit.contract`'s; (R4, 2026-11-07) with a
       -- reader token of the store, the commit's too (`apply.applyTok`)
       apply.applyTok E ∗
@@ -102,7 +105,7 @@ abbrev EtcdServer.snapshot.spec : Prop :=
   {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai ai ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw γ ρ.lw x ua ∗
-      rnWalTokA γn (srvRAddr s) q ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
+      rnWalTokA γn (srvRAddr s) q Own Cb ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
       ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 
 end spec

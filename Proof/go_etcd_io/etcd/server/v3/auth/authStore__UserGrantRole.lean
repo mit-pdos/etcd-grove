@@ -47,7 +47,7 @@ theorem auth.authStore.UserGrantRole.wp_tieB
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.UserGrantRole.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r user rn b0 sc0 be
+  intro st R M P f T Wb hs Pre Q Post r user rn b0 sc0 be BL
   wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hbound, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
@@ -339,7 +339,7 @@ theorem auth.authStore.UserGrantRole.wp_tieB
       obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
       have Hfit' := (Hfit _ _ hstepR rfl).1
       ihave #Hcn := capNextM_use M hs _ st0 _ Hl0 hstepR $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putUser st0 user xs') Post hs st0)
+      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putUser st0 user xs') Post hs st0 BL)
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUser _ _ _ (Hpk st0 Hl0 h1 h2), ?_⟩

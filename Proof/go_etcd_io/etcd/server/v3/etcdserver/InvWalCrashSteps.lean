@@ -755,6 +755,7 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
         (fun τ _ hτ h => ReadCmt.saveSnap md (by
           simp only [StorContents.commit]; rw [walRead_hs hτ]; exact hc) h)) $$ Hrc
       iapply (walHistCertsK_readsDur γn.cl (γn.snapLoc id) νk.sd _ (max n 1) (by have := Hho.1.1; simp; omega)) $$ Hhc''
+    icases walHistShK_lb νk.γs _ (Hs ++ [WalOpG.snap md al]) $$ Hr with ⟨Hr, #Hprefix⟩
     imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hslot Hcmt] with -
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hsc' := walSnapCert_saveSnap γn.cl _ md $$ [Hsc]
@@ -771,7 +772,13 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
     imodintro
     isplitr
     · iunfold walAppendOkK; iframe Hrc'; ipureintro; exact walAppendOkP_of_histOk Hho'
-    iframe Ha
+    iframe Ha Hprefix
+    ipureintro
+    obtain ⟨τ, hτ⟩ := Option.isSome_iff_exists.mp (walAppendOkP_of_histOk Hho').1
+    refine ⟨τ, hτ, ?_⟩
+    unfold StorContents.commit
+    rw [walRead_hs hτ, walLastHS_snoc_snapP]
+    exact hc
 
 /-- **The loop's *enter*** (`rnDurK_enter.law`). -/
 theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
@@ -1132,22 +1139,27 @@ theorem rnDurK_allocH_law_holds : rnDurK_allocH.law (GF := GF) := by
   · iunfold walHandedK; iexact Hu
   iunfold rnCommitLb; iexact Hblb
 
-/-- (I-W; G5, ledger d772f26b3d) **Minting a durable-commit lower bound** (`rnDurK_commitLb.law`): the synced mark
-raised to the prefix's length (`histOk_raise`), the commit bound to the prefix's read commit (`walCommitK_raise`). -/
-theorem rnDurK_commitLb_law_holds : rnDurK_commitLb.law (GF := GF) := by
-  intro γn id νk h vk0 Hp σp hrp
+/-- I-W. A durably synced prefix mints the same commit receipt for either writer.
+The apply token and the loop's token both exclude the stop's taken state. -/
+theorem rnDurK_syncedCommit (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF)
+    (t : GName) (ht : t = νk.ν.app ∨ t = νk.ν.ok) (Hp : WalHist) (σp : StorContents)
+    (hrp : walRead Hp = some σp) :
+    letI := srvStor (GF := GF) γn;
+    ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ token t -∗ walHistShLbK νk.γs Hp -∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hp.length) ={⊤}=∗
+      notCrashed ∗ token t ∗ rnCommitLb νk.γc σp.commit := by
   letI := srvStor (GF := GF) γn
-  iintro #Hinv Hnc Hlc Hvw #HpLb #Hsy'
-  iunfold rnWalViewK at Hvw
-  iunfold rnWalViewKF at Hvw
-  icases Hvw with ⟨%fl, Hv, Hok⟩
+  iintro #Hinv Hnc Hlc Htok #HpLb #Hsy'
   iunfold rnDurInvK at Hinv
   icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hs', Ha', Hok', Htn'⟩)
   rotate_left
-  · iexfalso; iapply token_exclusive $$ Hok Hok'
+  · iexfalso
+    rcases ht with rfl | rfl
+    · iapply token_exclusive $$ Htok Ha'
+    · iapply token_exclusive $$ Htok Hok'
   iunfold rnDurBodyK at Hb
   icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft, #Hrc, #Hbc, Hslot⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
@@ -1180,6 +1192,20 @@ theorem rnDurK_commitLb_law_holds : rnDurK_commitLb.law (GF := GF) := by
       · show iprop(_); rw [show n' = Hp.length from Nat.max_eq_right hle]; iexact Hsy'
       · show iprop(_); rw [show n' = n from Nat.max_eq_left hle]; iexact Hsy
     ipureintro; exact ⟨Hview, Hpo, Hho', Hrk⟩
+  imodintro
+  iframe Hnc Htok HcLb
+
+/-- (I-W; G5, ledger d772f26b3d) **Minting a durable-commit lower bound** (`rnDurK_commitLb.law`): the synced mark
+raised to the prefix's length (`histOk_raise`), the commit bound to the prefix's read commit (`walCommitK_raise`). -/
+theorem rnDurK_commitLb_law_holds : rnDurK_commitLb.law (GF := GF) := by
+  intro γn id νk h vk0 Hp σp hrp
+  letI := srvStor (GF := GF) γn
+  iintro #Hinv Hnc Hlc Hvw #HpLb #Hsy'
+  iunfold rnWalViewK at Hvw
+  iunfold rnWalViewKF at Hvw
+  icases Hvw with ⟨%fl, Hv, Hok⟩
+  imod rnDurK_syncedCommit γn id νk h νk.ν.ok (Or.inr rfl) Hp σp hrp
+    $$ Hinv Hnc Hlc Hok HpLb Hsy' with ⟨Hnc, Hok, #HcLb⟩
   imodintro
   iframe Hnc HcLb
   iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF; iframe Hv Hok
@@ -1284,7 +1310,14 @@ theorem walDanglingValid_restartHist (cl : Cluster) (sl : Option GName) (Hs : Wa
   iapply H
   ipureintro
   rw [walLastHS_restartHist] at hm
-  exact ⟨walRestartHist_snap_mem hm.1, hm.2⟩
+  refine ⟨?_, hm.2⟩
+  have hmem := hm.1
+  unfold walRestartHist at hmem
+  split at hmem
+  · rcases walLive_snap_append_cases hmem with h | h
+    · exact h
+    · simp at h
+  · exact hmem
 
 /-- (P5, 2026-11-25) **What the restarted server takes from `wal.restartOk`** (`wal.restartOk_start`'s
 crash-aware form): the open WAL `h` at `w`, the restart's handover of its records (`rnRestartWal`, for
@@ -1421,6 +1454,89 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   iexists νk
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  iunfold rnDurInvK
+  iframe Hinv Hs' Ha Hacc
+  isplitr
+  · ipureintro; rfl
+  isplitl [Hv2 Ho]
+  · iunfold rnWalViewKF; iframe Hv2 Ho
+  isplitr
+  · iunfold walCommitLb; iexact Hcl
+  isplitr
+  · iunfold walHandedK; iexact Hu
+  iexact Hk
+
+/-- (member-start lead 20) **`rnRestartAllocKS.law`**: `rnRestartAllocK_law_holds` at the mask `E`, the reads' mark `0`,
+and the keep's commit bound the given authority `γb` at `c0` (`CommitBndK` from `c0 ≤ σ.commit`: the history reads `σ`). -/
+theorem rnRestartAllocKS_law_holds : rnRestartAllocKS.law (GF := GF) := by
+  intro E γn id x sd h σ S l₀ γh γw md bc γb c0 hv hc0
+  iintro Hw #Hacc #Hbc0 #Hc #Hd #Hl HrS Hb
+  iunfold rnRestartWal at Hw
+  icases Hw with ⟨%Hs, %c, Hsh, Hab, #Hsy, %Hp, #Hdg, #Hrc⟩
+  obtain ⟨hidx, hrd0, hcl, hcm, hnd, hsp⟩ := Hp
+  -- (R3-38, item 3 closed) no dangling live snapshot record: the restart's drop record dropped them
+  -- (`walNoDangling_restartHist`, in the handover)
+  have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
+  have hok : HistOkK ((⟨S, σ.hs, none, l₀⟩ : WalView), none) Hs Hs.length :=
+    histOk_restart hrd0 hcl hidx hcm hv.1.1 hsp
+  ihave #Hhc := walHistCertsK_alloc γn.cl (γn.snapLoc id) sd Hs σ hrd $$ [Hc Hd Hdg]
+  · iframe Hc Hd Hdg
+  let v : WalView := ⟨S, σ.hs, none, l₀⟩
+  imod (ghostVar_alloc (GF := GF) ((((v, none) : WalViewK), false) : WalViewK × Bool)) with ⟨%γv, Hvw⟩
+  imod (mono_list_own_alloc (GF := GF) v.l) with ⟨%γc, Hca, #Hcl⟩
+  imod (token_alloc (GF := GF)) with ⟨%γo, Ho⟩
+  imod (token_alloc (GF := GF)) with ⟨%γs, Hs'⟩
+  imod (token_alloc (GF := GF)) with ⟨%γa, Ha⟩
+  imod (token_alloc (GF := GF)) with ⟨%γk, Hk⟩
+  imod (dghostVar_alloc (GF := GF) ()) with ⟨%γt, Ht⟩
+  -- the WAL slot, handed at `(γw, md)`
+  imod (dghostVar_alloc (GF := GF) (some (γw, md) : Option (GName × Robust.WalMeta))) with ⟨%γu, Hu⟩
+  imod (dghostVar_persist γu 1 _) $$ Hu with #Hu
+  -- (I-W; G5) the keep's commit bound: the store's boot authority, at `c0`
+  icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
+  let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu, γb, γh, walAbsPartK γw md, bc, 0⟩
+  iunfold walAbsPartK at Hab
+  icases Hab with ⟨Hg, %hc⟩
+  imod (inv_alloc rnDurKN E iprop(rnDurBodyK γn id νk h ∨
+      (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
+    $$ [Hv1 Hca Ht Hsh HrS Hg Hb] with #Hinv
+  · inext
+    ileft
+    iunfold rnDurBodyK
+    iexists (v, none), σ, Hs, Hs.length, false
+    have hr : recsOf v σ = σ := rfl
+    rw [hr]
+    iframe Hv1 Hca Ht Hsh Hc Hsy Hhc Hrc
+    isplitr
+    · ipureintro; exact fun h => by cases h
+    isplitr
+    · iunfold rnLogLbsK; iframe Hl
+    isplitr
+    · iapply rnBaseRowK_none (γn.snapLoc id) v σ hv.2 rfl
+    isplitr
+    · ipureintro; exact ⟨hv.1, fun _ _ _ hp => by simp at hp, hok, histReadsK_of_none rfl hrd⟩
+    isplitl [HrS]
+    · ileft
+      simp only [durOf]
+      isplitl [HrS]
+      · iexact HrS
+      · iunfold rnPendK; itrivial
+    isplitr
+    · iunfold walBcK; iright; iexact Hbc0
+    · isplitl [Hg]
+      · iunfold walSlotK; iright; iright; iexists γw, md
+        iunfold walHandedK; iframe Hu
+        isplitr
+        · ipureintro; rfl
+        iexists c
+        iframe Hg
+        ipureintro; rw [List.take_length]; exact hc
+      · iunfold walCommitK; iexists c0; iframe Hb; ipureintro
+        exact Or.inr ⟨σ, by rw [List.take_length]; exact hrd0, hc0⟩
+  imodintro
+  iexists νk
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   iunfold rnDurInvK
   iframe Hinv Hs' Ha Hacc
   isplitr

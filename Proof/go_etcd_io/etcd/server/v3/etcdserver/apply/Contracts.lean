@@ -84,8 +84,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- The caller's resources are its own to give back: with nothing written, `Pre`. (The
 contract is mvcc's `csContract`, `InvStore.lean`.) -/
-theorem csContract_pre (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
-    csContractA P f Pre Q Post ⊢ Pre := by
+theorem csContract_pre (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) {BL : Loc → backend.RView → IProp GF} :
+    csContractA P f Pre Q Post BL ⊢ Pre := by
   unfold csContractA
   iintro ⟨HPre, -, -⟩
   iexact HPre
@@ -95,8 +95,10 @@ contract if `b`, else only `Pre` (no backend write: an entry already in the back
 The cluster's writers (`SetVersion`, `UpdateAttributes`, `SetDowngradeInfo`: `if shouldApplyV3 {
 c.be.MustSave...ToBackend(...) }`) and, through them, the appliers' cluster methods and
 `dispatch` take it (unit 2: `apply.Apply` without `v3` writes nothing). -/
-def cPre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
-  if b then csContractA P f Pre Q Post else Pre
+def cPre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    -- (I-L; D67 step 3b, the chain) the hook's run lent `BL`, as `csContractA`'s
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  if b then csContractA P f Pre Q Post BL else Pre
 
 /-- What a writer under `cPre b` returns: with `b`, `Post` (it took the batch lock and wrote) or `Pre`
 with `φ` (it took no lock: `φ` is the caller's statement that the call changed none of the models it
@@ -105,8 +107,8 @@ without `b`, `Pre` (nothing reaches the backend). -/
 def cPost (b : Bool) (Pre Post : IProp GF) (φ : Prop) : IProp GF :=
   if b then iprop(Post ∨ (Pre ∗ ⌜φ⌝)) else Pre
 
-theorem cPre_pre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
-    cPre b P f Pre Q Post ⊢ Pre := by
+theorem cPre_pre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) {BL : Loc → backend.RView → IProp GF} :
+    cPre b P f Pre Q Post BL ⊢ Pre := by
   cases b
   · simp only [cPre, Bool.false_eq_true, ↓reduceIte]; iintro H; iexact H
   · simp only [cPre, ↓reduceIte]; exact csContract_pre P f Pre Q Post
@@ -389,7 +391,7 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
     {{ mvcc.api.mvccReaders γ 1 ∗
         (∃ rd : GoFunc, lease.rdOwn (mvccLeases γ) rd ∗ mvccDeleter rd γ) ∗
         lease.lessorRevocable (mvccLeases γ) ∗
-        mvccBackend γ q B (Pk B) ∗ hookIs B f ∗ BT B ∗ Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q ∗
+        mvccBackend γ q B (Pk B) ∗ hookIs B f ∗ BT B ∗ Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q (mvcc.api.storageBL B) ∗
         ⌜σ₀.pending = none ∧ (mvcc.stateAfter σ₀.log).length ≤ 2 ^ 62 ∧ MvccReachable σ₀ ∧
           σ₀.log.length + 3 ≤ 2 ^ 63⌝ ∗
         (if decide (id ∈ L) then
@@ -454,7 +456,7 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
         (ε : Nat) (τ0 : Rat),
       -- the grant writes `le.b` through `RO rs` (lean's `lessorBackend` lent part `Ln`, from the
       -- rest resource's lens: `LessorDerive.revokeLens`) beside the backend's tokens
-      {{ csContractA (Pk B) f Pre Q Post ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
+      {{ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
           lease.leaseRevokers (mvccLeases γ) L ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           lease.leaseGranted (mvccLeases γ) id ∗ RO rs ∗ lease.leaseEver (mvccLeases γ) U ∗
           (lease.lessorModeIs (mvccLeases γ) true ∨ ⌜id ∉ U⌝) ∗
@@ -479,7 +481,8 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
     -- `Revoke` (the lease-revoke plan, 2026-10-31; until then vacuous, D14h)
     revokeClause li γ Pk f BT RO ∗
     □ (∀ (id rem : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW ∗ ⌜rem = W64 0⌝ }}
+      {{ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW ∗
+          ⌜rem = W64 0⌝ }}
         (App (App (Val #(methods li.ty go!"Checkpoint" li.v)) (Val #id)) (Val #rem))
       {{ (err : GoInterface), RET #err; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ RW ∗ applyErrIs err }}))
 
@@ -554,12 +557,13 @@ def isAlarmStore (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
           (Val #at'))
       {{ (sl : GoSlice), RET #sl; True }}) ∗
     □ (∀ (id : w64) (at' : w32) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ ⌜at' ≠ W32 0⌝ ∗ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }}
+      {{ ⌜at' ≠ W32 0⌝ ∗ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗
+          BT B ∗ RW }}
         (App (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!!
           go!"Activate")) (Val #id)) (Val #at'))
       {{ (m : Loc), RET #m; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ (⌜m = null⌝ ∨ alarmMemberIs m) ∗ RW }}) ∗
     □ (∀ (id : w64) (at' : w32) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }}
+      {{ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }}
         (App (App (Val (st @!! go.GoType.PointerType etcdserver.api.v3alarm.AlarmStore.ty @!!
           go!"Deactivate")) (Val #id)) (Val #at'))
       {{ (m : Loc), RET #m; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ (⌜m = null⌝ ∨ alarmMemberIs m) ∗ RW }}))
@@ -663,7 +667,7 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-          cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
+          cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
           ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
@@ -671,14 +675,14 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
       {{ RET #(); cPost b Pre Post (restSetVersion b s r = r) ∗ bkRT B ∗ BT B ∗ RO (restSetVersion b s r) }}) ∗
     □ (∀ (id : w64) (attr : etcdserver.api.membership.Attributes) (cus : List GoString) (b : Bool)
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
-      {{ cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           attr.ClientURLs' ↦*□ cus ∗ ⌜(r.mem.lookup id).isSome = true⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"UpdateAttributes")) (Val #id)) (Val #attr)) (Val #b))
       {{ RET #(); cPost b Pre Post (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r = r) ∗ bkRT B ∗ BT B ∗
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))
@@ -699,7 +703,7 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-          cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
+          cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
           ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
@@ -707,14 +711,14 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
       {{ RET #(); cPost b Pre Post (restSetVersion b s r = r) ∗ bkRT B ∗ BT B ∗ RO (restSetVersion b s r) }}) ∗
     □ (∀ (id : w64) (attr : etcdserver.api.membership.Attributes) (cus : List GoString) (b : Bool)
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
-      {{ cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           attr.ClientURLs' ↦*□ cus ∗ ⌜(r.mem.lookup id).isSome = true⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"UpdateAttributes")) (Val #id)) (Val #attr)) (Val #b))
       {{ RET #(); cPost b Pre Post (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r = r) ∗ bkRT B ∗ BT B ∗
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ cPre b (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))

@@ -48,6 +48,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridge
 public import Proof.go_etcd_io.raft.v3.MemstorageApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseRestartStor
 public import Spec.go_etcd_io.raft.v3.MemoryStorage__InitialState
+public import Proof.go_etcd_io.raft.v3.ConfchangeApi
 
 @[expose] public section
 
@@ -139,8 +140,9 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
       -- node's arm
       rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗
       (letI := srvStor (GF := GF) γ.node; nodeArm γ.nl γ.node.cl γ.walK.x) ∗
-      -- (d6 (3b) step 2: until then `⌜γ.walK.sd = fun _ => True⌝`) the received snapshot's hook
-      □ (∀ j : w64, (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j) ∗
+      -- I-S. Record the received snapshot in this live generation before the WAL save.
+      □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗
+        £ 1 -∗ |NC={⊤}=> □ γ.walK.sd j) ∗
       isRNTransport E rv.raftNodeConfig'.transport' ∗
       rnParts E γ rv ∗
       rnFixed a rv ∗ rnTransportAddr a ↦□ rv.raftNodeConfig'.transport' ∗
@@ -211,7 +213,8 @@ facts: `NodeStartSpec`'s post at a lent start (`rnStartOwn`). -/
 def rnLoopTokPreK (γ : RNNames GF) : IProp GF :=
   letI := srvStor (GF := GF) γ.node
   iprop(⌜γ.pre = [] ∧ γ.a0 = [] ∧ γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0 ∧
-      srvCfgOk γ.node.cfg [] ⟨0, Membership.simple γ.node.cfg⟩ ∧
+      -- (member-start lead 24a) the voters' bounds (until then `srvCfgOk` at the start's view)
+      srvCfgBnd γ.node.cfg ∧
       -- (I-N; member-start lead 13) the view's membership row: the voters the applied members' ids
       srvCfgOkN (W64 0) γ.node.boot γ.k0 [] ⟨0, Membership.simple γ.node.cfg⟩⌝ ∗
     nodeDriver γ.nl γ.node.cl srvClusterN (NodeDriverState.init (memStorIface γ.ms) γ.key) ∗
@@ -298,7 +301,7 @@ driver at the storage's key `γ.key`, and the node's durable state at `RaftState
 into the loop's token beside the driver.) -/
 theorem rnToks_of_start (γ : RNNames GF) (hpre : γ.pre = []) (ha : γ.a0 = []) (ht : γ.t0 = W64 0)
     (hc0 : γ.commit0 = 0) (hs0 : γ.snap0 = 0)
-    (hcfg : srvCfgOk γ.node.cfg [] ⟨0, Membership.simple γ.node.cfg⟩)
+    (hcfg : srvCfgBnd γ.node.cfg)
     (hcfgN : srvCfgOkN (W64 0) γ.node.boot γ.k0 [] ⟨0, Membership.simple γ.node.cfg⟩) :
     (letI := srvStor (GF := GF) γ.node;
       iprop(nodeDriver γ.nl γ.node.cl srvClusterN
@@ -333,7 +336,8 @@ restored hard state `p`; the durable state `S`; a follower), its view `v` after 
 theorem rnToks_of_restart (γ : RNNames GF) (P : List EntryModel) (p : HardStateM) (S : RaftState)
     (v : ConfigView) (hpre : γ.pre = []) (hidx : srvIdxOkW (W64 0) P)
     (hc0 : γ.commit0 ≤ uint.nat p.Commit') (hs0 : γ.snap0 ≤ (rnLogOf γ P).length)
-    (hcfg : srvCfgOk γ.node.cfg (rnGhost γ P) v)
+    -- (member-start lead 24a) the voters' bounds (until then `srvCfgOk`, the view at the voters)
+    (hcfg : srvCfgBnd γ.node.cfg)
     -- (I-N; member-start lead 13) the view's membership row at the ghost log
     (hcfgN : srvCfgOkN (W64 0) γ.node.boot γ.k0 (rnGhost γ P) v)
     -- (keepfix (c) step 1, T1) the restored hard state's term is the names' `t0`
@@ -615,12 +619,16 @@ theorem srv_confAt_eq_simple (γ : ServerRaftNames) (l : List LogEntry) (k : Nat
 certificate (`walSnapCert`: base `0`, or a valid snapshot of no data at the base), the snapshot
 `bootstrap` applies (`walSnapCS σ cs`: the base's index and term, the backend's conf state `cs`) is
 valid at a base past `0`: the same committed log and data; its configuration is the boot one
-(`srv_confAt_eq_simple`), which `cs` states (`hcs`, S6's from the backend's members, H10), within
-raft's bounds (`hcsb`); the term the records' (`hterm`: the snapshot record's is the base's). -/
+(`srv_confAt_eq_simple`); `cs` reports the applied members' `simple W` (`hcs`, S6's from the backend's members,
+H10), the voters at a base past the bootstrap log (`hWb`; inside the batch `snapshotValid` asks nothing of the conf
+state, member-start lead 24a, 2026-12-13: until then `W` the voters), within raft's bounds (`hcsb`); the term the
+records' (`hterm`: the snapshot record's is the base's). -/
 theorem walSnapCS_valid (γ : ServerRaftNames) (σ : StorContents) (cs : ConfStateM) (E : CoPset)
     (hC : ↑srvConfN ⊆ E) (hL : ↑srvLogN ⊆ E)
     (hterm : ∀ m : SnapshotMetadataM, σ.snap = some (SnapshotM.mk [] m) → m.Term' = σ.base.term')
-    (hcs : confStateIs cs (Membership.simple γ.raft.cfg))
+    (W : GSet w64) (hW : W ⊆ γ.raft.cfg) (h0 : W64 0 ∉ γ.raft.cfg) (hWne : 0 < σ.b → W ≠ ∅)
+    (hWb : γ.raft.cl.bootLen ≤ σ.b → W = γ.raft.cfg)
+    (hcs : confStateIs cs (Membership.simple W))
     (hcsb : (cs.Voters'.length + cs.Learners'.length + cs.VotersOutgoing'.length +
       cs.LearnersNext'.length : Int) ≤ 2 ^ 62) :
     srvRaftLogInv (GF := GF) γ ∗ walSnapCert γ.raft.cl σ ⊢
@@ -636,6 +644,18 @@ theorem walSnapCS_valid (γ : ServerRaftNames) (σ : StorContents) (cs : ConfSta
   icases Hv with ⟨%l, %mem, #Hl, #Hca, #Hmade, %Hp⟩
   imod srv_confAt_eq_simple γ l l.length mem (Nat.le_refl _) E hC hL $$ [$Hinv $Hl $Hca] with %Hm
   subst Hm
+  have hids : (Membership.simple W).ids = W := by
+    apply GMap.set_eq; intro x
+    simp [Membership.ids, Membership.simple, GMap.elem_of_union, GMap.not_elem_of_empty]
+  ihave %Hvs : iprop(⌜GMap.size (Membership.simple W).ids < 2 ^ 61⌝) $$ []
+  · ihave #Hi := Hinv
+    iunfold srvRaftLogInv at Hi
+    icases Hi with ⟨-, -, -, -, -, -, %Hvs⟩
+    obtain ⟨-, hnd, -, hlen⟩ := Hvs
+    ipureintro
+    have hs := GMap.subseteq_size hW
+    rw [hids]; unfold SrvRaft.cfg at hs; rw [GMap.size_list_to_set _ hnd] at hs; omega
+  have hsz := Hvs
   imodintro
   iright
   iunfold snapshotValid
@@ -644,8 +664,32 @@ theorem walSnapCS_valid (γ : ServerRaftNames) (σ : StorContents) (cs : ConfSta
   isplitr
   · iExactEq Hmade; rfl
   ipureintro
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
-  refine ⟨?_, h2, ?_, hcs, h5, hcsb⟩
+  obtain ⟨h1, h2, h3, -, h5, h6⟩ := Hp
+  have hb0 : l.length = uint.nat (walSnapCS σ cs).Metadata'.Index' := by rw [h1]; exact Hidx
+  have hb : l.length = σ.b := hb0.trans (by have e := walSnapCS_index σ cs; simp only [walSnapCS] at e ⊢; exact e)
+  -- (member-start lead 24a) `simple W` valid (a member past base `0`), no id `0`, no staged learner
+  have hWne' : W ≠ ∅ := hWne (by omega)
+  have Hv : (Membership.simple W).Valid := by
+    refine Membership.simple_valid W hWne' (fun h => h0 ((GMap.elem_of_subseteq _ _).1 hW _ h)) ?_
+    rw [hids] at hsz; omega
+  have Hr1 : W64 0 ∉ (Membership.simple W).ids := by
+    rw [hids]; exact fun h => h0 ((GMap.elem_of_subseteq _ _).1 hW _ h)
+  have Hr2 : ∀ k, k ∈ (Membership.simple W).learnersNext → k ∉ (Membership.simple W).voters :=
+    fun k h => absurd h (GMap.not_elem_of_empty k)
+  -- (member-start lead 17, C2) the lists well formed at the applied members' membership
+  -- (`Membership.Valid.snapListsOk`: valid, fewer than `2^16` voters, the index below `2^61`)
+  have Hok : SnapListsOk (snapTrip (walSnapCS σ cs) (walSnapCS σ cs).Metadata'.ConfState'.lists) := by
+    have hi : uint.Z σ.base.index' < 2 ^ 61 := by
+      have e : uint.nat σ.base.index' = σ.b := walSnapCS_index σ cs
+      have h1' := h1
+      simp only at h1'
+      have := uint_nat_eq σ.base.index'
+      omega
+    have hk := Membership.Valid.snapListsOk (t := σ.base.term') (d := []) Hv hcs Hr1 Hr2 hsz hi
+    have hal : cs.AutoLeave' = (Membership.simple W).autoLeave := hcs.2.2.2.2
+    simp only [snapTrip, snapId, walSnapCS]
+    rw [hal]; exact hk
+  refine ⟨?_, h2, ?_, ⟨Hok, fun hbl => by rw [← hWb (by rw [← hb]; exact hbl)]; exact hcs⟩, h5, hcsb⟩
   · rw [h1]; exact Hidx
   · rw [h3]; exact congrArg some (hterm m Hsnap)
 
@@ -825,8 +869,10 @@ abbrev NodeStartSpec : Prop :=
           -- (I-N; member-start lead 13) the boot log's members are the voters (`srvMemIds_boot_cfg`): the first
           -- view's membership row
           srvMemIds (W64 0) γr.boot γr.boot.length [] = γr.cfg⌝ ∗
-        -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s)
-        "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗
+        -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s row; member-start lead 26: for one
+        -- later credit under an NC update, the live generation's registration, `recv_store`)
+        "#Hsdr" ∷ □ (∀ j : w64, □ (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+          £ 1 -∗ |NC={⊤}=> □ sdK j) ∗
         -- (premise-fixes-6) the wrapper's logger a zap logger (`newRaftNode` logs through it)
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
         -- the receiver, the config and its logger
@@ -956,17 +1002,20 @@ abbrev NodeStartSpecR : Prop :=
           receiptBound GF + γr.boot.length ≤ 2 ^ 61 ∧ W64 0 ∉ γr.cfg ∧ GMap.size γr.cfg < 2 ^ 62 ∧
           σ.b ≤ A₀.length ∧ A₀.length ≤ σ.commit ∧ γr.cl.bootLen ≤ σ.commit ∧ StorageHoldsHF S σ ∧
           (∀ m' : SnapshotMetadataM, σ.snap = some (SnapshotM.mk [] m') → m'.Term' = σ.base.term') ∧
-          confStateIs cs (Membership.simple γr.cfg) ∧
+          confStateIs cs m ∧
           (cs.Voters'.length + cs.Learners'.length + cs.VotersOutgoing'.length +
             cs.LearnersNext'.length : Int) ≤ 2 ^ 62 ∧
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`RestartNode`'s)
           ¬ clusterNoSnap γr.cl ∧
-          -- (I-N; member-start lead 13) the boot log within the recovered members or the backend's log: the
-          -- restart view's membership row is the voters' (`srvMemIds_cfg_inv`)
-          γr.boot.length ≤ max k0 A₀.length⌝ ∗
+          -- (I-N; member-start lead 24a, 2026-12-13: until then (lead 13) `γr.boot.length ≤ max k0 A₀.length`, false
+          -- inside the bootstrap batch) raft's view the recovered members' ids (`srvMemIds`: the voters past the
+          -- bootstrap batch, the boot prefix inside it; the node's `srvCfgOkN` row; `NodeStartSpecRK`'s form)
+          m = Membership.simple (srvMemIds (W64 0) γr.boot k0 A₀)⌝ ∗
         -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s), and the records'
         -- snapshot durable at it (`rnBootWal`'s)
-        "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
+        -- (member-start lead 26) `isRaftNode`'s form: one later credit under an NC update (`recv_store`)
+        "#Hsdr" ∷ □ (∀ j : w64, □ (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗
+          £ 1 -∗ |NC={⊤}=> □ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
         "Hb" ∷ b ↦{dq} bv ∗ "Hc" ∷ bv.config' ↦ cv ∗ "#Hlok" ∷ isLogger lok ∗
         -- the registered `MemoryStorage` as `bootstrappedWAL.MemoryStorage` rebuilds it
@@ -981,7 +1030,8 @@ abbrev NodeStartSpecR : Prop :=
         -- log committed, the records' snapshot certificate
         "#Hclu" ∷ isCluster γr.cl srvClusterN ∗ "#Hrf" ∷ readyFits γr.cl srvClusterN ∗
         "Hvac" ∷ (∃ x, nodeVacantA γr.cl cv.ID' x) ∗ "HrS" ∷ raftState γr.cl cv.ID' S ∗
-        "#Hconf" ∷ confAt γr.cl A₀.length m ∗
+        -- (member-start lead 24a) raft's view at `A₀`: the cluster's, or boot-pending (`confView`)
+        "#Hconf" ∷ confView γr.cl A₀.length m ∗
         "#Hlinv" ∷ srvRaftLogInv ⟨γr, [], W64 0⟩ ∗ "#HA0" ∷ srvRLogLb ⟨γr, [], W64 0⟩ A₀ ∗
         "#Hcert" ∷ walSnapCert γr.cl σ ∗
         -- the names-only contracts

@@ -205,7 +205,7 @@ theorem writeView_Put_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
         isMvcc (interface.mkOk kty kv) γ ∗ mvccReaders γ 1 ∗ key ↦*□ k ∗ value ↦*□ vv ∗
         ⌜(k.length : Int) < 2 ^ 63 - 1⌝ ∗ ⌜k.length ≤ etcdKeyMax ∧ vv.length ≤ etcdKeyMax⌝ ∗
         lease.leaseOwn (mvccLeases γ) L I ∗ ⌜leaseID = W64 0 ∨ leaseID ∈ L⌝ ∗
-        mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
+        mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q' (storageBL B) ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
         opAU γ I (fun _ => [.put k vv leaseID]) Q }}
       (App (App (App (Val (wv @!! go.GoType.PointerType writeView.ty @!! go!"Put")) (Val #key))
         (Val #value)) (Val #leaseID))
@@ -271,7 +271,7 @@ theorem writeView_DeleteRange_api (hTODO : traceutil.TODO.spec (GF := GF) (hG :=
     {{ pkgInit ∗ wv.[writeView, go!"kv"] ↦□ (interface.mkOk kty kv : GoInterface) ∗
         isMvcc (interface.mkOk kty kv) γ ∗ mvccReaders γ 1 ∗ key ↦*□ k ∗ endk ↦*□ e ∗
         lease.leaseOwn (mvccLeases γ) L I ∗
-        mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
+        mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q' (storageBL B) ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
         opAU γ I ds Q }}
       (App (App (Val (wv @!! go.GoType.PointerType writeView.ty @!! go!"DeleteRange")) (Val #key))
         (Val #endk))

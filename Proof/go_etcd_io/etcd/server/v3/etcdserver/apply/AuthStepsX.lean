@@ -140,14 +140,15 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           auth.adminOutX M (ownX M X) hs (auth.roleGrantPermissionR name w) auth.noExtra err }}) ∗
     -- (C1's A2) `Authenticate`, which writes nothing: at the reader resource `RD` (`IsAuthEnabled`
     -- read-locks the flag) and the context `authnCtx` (the token's index, prefix and right); its
-    -- error one of the auth package's
-    □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (ctx : GoInterface)
+    -- error one of the auth package's. (D67, 2026-12-13) With the no-write continuation: the caller's `Pre`
+    -- alone, given back (no hook run, no close)
+    □ (∀ (hs : List auth.AuthState) (Pre : IProp GF) (ctx : GoInterface)
         (name pw : GoString),
-      {{ ⌜M.isOn = true⌝ ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ srvApi.csContractA P f Pre Q Post ∗
+      {{ ⌜M.isOn = true⌝ ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Pre ∗
           auth.authnCtx M ctx }}
         (App (App (App (Val #(methods ai.ty go!"Authenticate" ai.v)) (Val #ctx)) (Val #name))
           (Val #pw))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ RD ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ RD ∗
           auth.authOwn M hs ∗ X hs ∗ W ∗ auth.authenticated M hs name resp err ∗
           (⌜err = GoInterface.nil⌝ ∨ ∃ e : auth.AuthErr, auth.authErrOf e err) }}) ∗
     -- (nomode D3, 2026-11-28) the six other admin requests; the flag-reading four at the flag the
@@ -290,8 +291,8 @@ theorem isAuthStepsX_frameW (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : 
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %ctx %name %pw %Φ !> ⟨Hon, HRD, Ho, HX, ⟨HW, HY⟩, Hcs, Hctx⟩ HΦ
-    iapply H6 $$ %hs %Pre %Q %Post %ctx %name %pw [Hon HRD Ho HX HW Hcs Hctx]
+  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨Hon, HRD, Ho, HX, ⟨HW, HY⟩, Hcs, Hctx⟩ HΦ
+    iapply H6 $$ %hs %Pre %ctx %name %pw [Hon HRD Ho HX HW Hcs Hctx]
     · iframe
     iintro !> %resp %err ⟨HPP, HRD, Ho, HX, HW, Hrest⟩
     iapply HΦ
@@ -589,9 +590,9 @@ theorem isAuthStepsX_wIso (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : au
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %ctx %name %pw %Φ !> ⟨Hon, HRD, Ho, HX, HW, Hcs, Hctx⟩ HΦ
+  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨Hon, HRD, Ho, HX, HW, Hcs, Hctx⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H6 $$ %hs %Pre %Q %Post %ctx %name %pw [Hon HRD Ho HX HW Hcs Hctx]
+    iapply H6 $$ %hs %Pre %ctx %name %pw [Hon HRD Ho HX HW Hcs Hctx]
     · iframe
     iintro !> %resp %err ⟨HPP, HRD, Ho, HX, HW, Hrest⟩
     ihave HW := Ha $$ HW
@@ -687,7 +688,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hEnable st R M P f T Wb hs Pre Q Post b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
+    iapply (hEnable st R M P f T Wb hs Pre Q Post b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
     · iframe; iframe #; ipureintro; exact ⟨Hon, Hok⟩
     iintro !> %err ⟨%b, %sc, HA, HWR, %en, %Hen, HPP, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
@@ -710,7 +711,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hUserAdd st R M P f T Wb hs Pre Q Post r name nob b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hUserAdd st R M P f T Wb hs Pre Q Post r name nob b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -731,7 +732,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRoleAdd st R M P f T Wb hs Pre Q Post r name b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRoleAdd st R M P f T Wb hs Pre Q Post r name b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -752,7 +753,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hUserGrantRole st R M P f T Wb hs Pre Q Post r user role b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hUserGrantRole st R M P f T Wb hs Pre Q Post r user role b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       isplitr
@@ -775,7 +776,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRoleGrantPermission st R M P f T Wb hs Pre Q Post r name w b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRoleGrantPermission st R M P f T Wb hs Pre Q Post r name w b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -792,14 +793,14 @@ theorem isAuthStepsX_of_authInvTB
     iexact Hout
   -- (C1's A2) `Authenticate`: the store's `specTB`, which keeps the backend and the halves
   isplitr
-  · iintro !> %hs %Pre %Q %Post %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx⟩ HΦ
+  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx⟩ HΦ
     iunfold auth.authRd at HRD
     icases HRD with ⟨Hen, HRD'⟩
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hAuthn st R M P f T Wb hs Pre Q Post ctx name pw b0 sc0 be) $$ [Hen Ho HWR Hcs Hctx]
+    iapply (hAuthn st R M P f T Wb hs Pre ctx name pw b0 sc0 be) $$ [Hen Ho HWR Hcs Hctx]
     · iframe; iframe #
     iintro !> %resp %err ⟨HPP, Hen, Ho, HWR, Hau, #He⟩
     iunfold auth.authWRxB at HWR
@@ -819,7 +820,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hDisable st R M P f T Wb hs Pre Q Post b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
+    iapply (hDisable st R M P f T Wb hs Pre Q Post b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
     · iframe; iframe #; ipureintro; exact Hok
     iintro !> ⟨%b, %sc, HA, HWR, %en, %Hen, HPP, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
@@ -842,7 +843,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hUserDelete st R M P f T Wb hs Pre Q Post r name b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hcs]
+    iapply (hUserDelete st R M P f T Wb hs Pre Q Post r name b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR HA Hw1 Hw2 Hcs]
     · iframe; iframe #; ipureintro; exact Hok
     iintro !> %resp %err ⟨%b, %sc, HA, HPP, HWR, Hresp, %en, %Hen, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
@@ -864,7 +865,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hChangePassword st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hcs]
+    iapply (hChangePassword st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR HA Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -887,7 +888,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hUserRevokeRole st R M P f T Wb hs Pre Q Post r name role b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hUserRevokeRole st R M P f T Wb hs Pre Q Post r name role b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -913,7 +914,7 @@ theorem isAuthStepsX_of_authInvTB
       (fun γa hM stl hl => by subst hM; exact ((Ht stl hl).1).symm) $$ Hcap
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRoleDelete st R M P f T Wb hs Pre Q Post r role b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRoleDelete st R M P f T Wb hs Pre Q Post r role b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; ipureintro; exact ⟨Hok, Hnm⟩
     iintro !> %resp %err ⟨%b, %sc, HPP, HWR, Hresp, %en, %Hen, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
@@ -934,7 +935,7 @@ theorem isAuthStepsX_of_authInvTB
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
     · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hRoleRevokePermission st R M P f T Wb hs Pre Q Post r role key re b0 sc0 be) $$ [Ho HWR Hw1 Hw2 Hcs]
+    iapply (hRoleRevokePermission st R M P f T Wb hs Pre Q Post r role key re b0 sc0 be (fun _ _ => iprop(True))) $$ [Ho HWR Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -1532,18 +1533,20 @@ def authnOut (γa : auth.AuthNames) (name : GoString) (resp : Loc) (err : GoInte
 (`ciSplitAt`) and the request's token prefix, with the right to issue `<prefix>.<x>`
 (`auth.tokFresh`), the prefix one the provider makes (`auth.tokPrefixOk`, 2026-10-30), `x` positive
 (`1 ≤ x`: after the bootstrap conf change, P1 of #84 part 2 authnPos, 2026-12-08); the
-authority, `X` and `W` back as they were (it writes nothing), the result `authnOut`. -/
+authority, `X` and `W` back as they were (it writes nothing), the result `authnOut`. (D67, 2026-12-13) At any read
+`BLf` the caller's contract lends the hook (the KV arm's `bkRd` included): the hook is not run. -/
 abbrev applierV3backend.Authenticate.specX : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (hs : List auth.AuthState) (am : AuthenticateModel) (x : w64),
+    (hs : List auth.AuthState) (am : AuthenticateModel) (x : w64)
+    (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF),
     E.authMode = .on γa → auth.tokPrefixOk am.simpleToken → 1 ≤ uint.Z x →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ authenticateIs r am ∗
         ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗
         apply.applyTok E ∗
-        apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
+        apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post BLf }}
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"Authenticate")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
@@ -1980,7 +1983,7 @@ theorem applierV3backend.Authenticate.wp_specX
     (hWV : context.WithValue.spec (GF := GF) (hG := hG))
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.Authenticate.specX (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r log Pre Q Post info hs am x hM hpre hx1
+  intro G E Ch γa X W p r log Pre Q Post info hs am x BLf hM hpre hx1
   wp_start as ⟨#Hb, #Hs, #Hr, #HSplit, Hfr, Ho, HX, HW, Htt, Hpre⟩
   iunfold apply.mPre at Hpre
   icases Hpre with ⟨⟨%cr, Hsw⟩, Hll, HRD, Hres, %B, Hbk, Htk, #Hhook, Htie, Hcs⟩
@@ -2019,8 +2022,8 @@ theorem applierV3backend.Authenticate.wp_specX
   iintro HC
   (try wp_auto)
   ihave HPre := HCb $$ HC
-  ihave Hcs : srvApi.csContractA (E.Pk B) E.f Pre Q Post $$ [HPre Hhk Hfin]
-  · iunfold srvApi.csContractA; iframe HPre Hhk Hfin
+  -- (no-write continuation) the hook's run and the close are not needed: `Authenticate` writes nothing
+  iclear Hhk Hfin
   wp_apply (hWV context.backgroundCtxVal
       ⟨go_etcd_io.etcd.server.v3.auth.AuthenticateParamIndex.ty, _⟩ _)
     as %c1 ⟨%Hc1, -, -, %c1', %vs1, %Hc1e, -, -, -, -, -, #HV1⟩
@@ -2063,9 +2066,11 @@ theorem applierV3backend.Authenticate.wp_specX
       · iintro %hne; exfalso; cases xk; exact hne rfl
     iunfold auth.freshOk; iframe Hfr; ipureintro; exact ⟨hpre, hx1⟩
   rw [Hai]
-  wp_apply HA $$ %hs %Pre %Q %Post %(GoInterface.ok c2') %am.name %am.password
-      [$HRD $Ho $HX $HW $Hcs $Hctx] as %resp %err ⟨HPP, HRD, Ho, HX, HW, Hau, #He⟩
+  wp_apply HA $$ %hs %Pre %(GoInterface.ok c2') %am.name %am.password
+      [$HRD $Ho $HX $HW $HPre $Hctx] as %resp %err ⟨HPP, HRD, Ho, HX, HW, Hau, #He⟩
   · ipureintro; rw [hM]; rfl
+  ihave HPP : iprop(Post ∨ Pre) $$ [HPP]
+  · iright; iexact HPP
   ihave #HeI : applyErrIs err $$ []
   · icases He with (%He | ⟨%e, #He⟩)
     · subst He; iapply applyErrIs_nil

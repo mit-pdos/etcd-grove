@@ -59,14 +59,17 @@ slot `C` (the auth component's stage 2c), its rows at the mode's (`AuthCompRows`
 `applyEntries.specBatch`, the merged snapshot's window lent the component's buckets (`acRes_lend`;
 none off) and its image certified by `merged_imageC`. The same-term branch opens the
 frozen backend at its durable index, including during replay. -/
-theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
+theorem EtcdServer.applyAll.wp_proofBatchLink
+    (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
     (hrm : SrvLent.rmOpt lent)
     (hASnap : EtcdServer.applySnapshot.spec (GF := GF) (hG := hG))
-    (hAE : EtcdServer.applyEntries.spec (GF := GF) (hG := hG))
+    (hAE : EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs)
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hV : backend.VerifyBackendConsistency.spec (GF := GF) (hG := hG))
-    (hSINC : EtcdServer.snapshotIfNeededAndCompactRaftLog.spec (GF := GF) (hG := hG))
+    (hSINC : ∀ k0 : Nat, EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
+      (GF := GF) (hG := hG) (fun γr lw => links γr k0 lw) (fun γr ls => prs γr k0 ls))
     -- (2026-10-31, S1) the merge branch: the message's getters, the merge, the send, and what
     -- the snapshot window takes (`mergedCreate_window`)
     (hGT : raftpb.Message.GetTerm.spec (GF := GF) (hG := hG))
@@ -93,9 +96,8 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
     -- and `s.consistIndex.SetRaftTerm(apply.raftTerm)`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent := by
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs := by
   have hCMpast := EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM
-  have hAE := hAE.1
   intro s γ ci TM C E ρ γr k0 b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc w nk
     q γn rt n rp g rtm hrtP
   simp only [srvRunH_applyAll_specBatch]
@@ -106,7 +108,7 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
   obtain ⟨hM, hRB, Hms, Hai1, Hok, hEok, hEpk, hdv, hAL, hAT, Hdisk, hciA, hcia, hg0, hγn, hpre, hnA, hbase, hbootLog, hnsw⟩ := hP
   have hon : E.authOn = C.isOn := by rw [apply.AEnv.authOn_eq, hM, AuthC.mode_isOn]
   -- (the auth component's stage 2c) the slot's rows at the mode's
-  ihave #Hsrv := (isServerM_C C s γ ci TM E ρ γr).2 $$ HsrvC
+  ihave #Hsrv := (isServerM_C C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)).2 $$ HsrvC
   ihave HKV := (srvApplyKVM_C C s E ρ.wait x sa).2 $$ HKV
   ihave HtokR : srvTokRights E (ciEff γ st.k) $$ [HtokR]
   · rw [srvTokRights_eq C E _ hM]; iexact HtokR
@@ -401,17 +403,36 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
       iframe HlbB
       ipureintro; exact ⟨by rw [← hlenA]; try word, hltA⟩
     ihave ⟨#Hfz, #Hft⟩ := srv_frozen_of_terms γs (A ++ unapplied ai ms) ai' at' hlenA hltA $$ Hfts
-    ihave #Hecs : iprop(⌜uint.Z ai' = 0⌝ ∨ epCsCfg γr cs') $$ []
+    -- (I-N; C2, member-start lead 17) `ep.confState` at the applied members after the ghost log (committed, at least
+    -- `ai'` long: `epCsCfg`), inside the boot batch at a restart the recovered prefix (until lead 17 the voters)
+    ihave #HlbGh : srvRLogLb γr.raft (ghostOf rp (A ++ unapplied ai ms)) $$ []
+    · rcases hcmp with h | h
+      · rw [ghostOf_in rp _ h]; iexact HlbDisk
+      · rw [ghostOf_past rp _ h.length_le]; iexact HlbB
+    ihave Hecs : iprop(|={⊤}=> (⌜uint.Z ai' = 0⌝ ∨ epCsCfg γr γn.k0 ai' cs')) $$ []
     · by_cases hL : A ++ unapplied ai ms = []
-      · ileft; ipureintro
+      · imodintro; ileft; ipureintro
         have h0 := congrArg List.length hL
         simp only [List.length_nil] at h0
         rw [h0] at hlenA; word
-      · iright; iunfold epCsCfg; rw [← hρr]
-        iapply epCsAt_ne _ _ _ (by unfold ghostOf; exact List.append_ne_nil_of_left_ne_nil hL _) $$ Hcv'
+      · ihave #Hc2 := Hcv'
+        iunfold epCsAt at Hc2
+        icases Hc2 with (%hG | #H)
+        · exfalso; apply hL; unfold ghostOf at hG; exact (List.append_eq_nil_iff.1 hG).1
+        · imodintro; iright; iunfold epCsCfg
+          iexists ghostOf rp (A ++ unapplied ai ms)
+          isplitr
+          · iexact HlbGh
+          isplitr
+          · ipureintro
+            have hg := ghostOf_length rp (A ++ unapplied ai ms)
+            have := uint_nat_eq ai'
+            omega
+          rw [← hρr]; iexact H
+    imod Hecs with #Hecs
     -- `s.snapshotIfNeededAndCompactRaftLog(ep)`
-    have hS1 := hSINC.1 s E ρ.wait γ ci b γr ep st' ai' at' cs' a' t' x' mst γs nk γp
-      (w + (unapplied ai ms).length) TM ρ sa' q γn Rm Rt (if ms.isEmpty then rtm else rtMax rtm rt)
+    have hS1 := hSINC k0 s E ρ.wait γ ci b γr ep st' ai' at' cs' a' t' x' mst γs nk γp
+      (w + (unapplied ai ms).length) TM ρ sa' q γn Rm Rt (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (if ms.isEmpty then rtm else rtMax rtm rt) γn.k0
     (try rw [hon] at hS1)
     -- the apply thread's tokens (`apply.applyTok`: its reader token of the store)
     ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
@@ -593,7 +614,7 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
               · iframe Hrli' HlbB
               imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' (A ++ unapplied ai ms) x' ρ.wait γp ua kv hbkAt Hst''.1 srvTermPos_of_cluster_holds tk
-                  (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C)
+                  (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
               · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
@@ -601,12 +622,17 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
               -- the snapshot's reader slot; the reader goroutine's fork token comes back
               iunfold srvGoRes at Hgr
               icases Hgr with ⟨HgrW, HgT⟩
-              -- (raft-entsize [r3c]) the voters' conf state (the applied log is not empty)
-              ihave #Hcv0 : epCsCfg γr cs' $$ []
+              -- (raft-entsize [r3c]; C2, member-start lead 17) the applied members' conf state (the applied log is not
+              -- empty: `epCsCfg_snapOk`)
+              ihave #Hcv0 : epCsCfg γr γn.k0 ai' cs' $$ []
               · icases Hecs with (%H0 | #H)
                 · exfalso; omega
                 · iexact H
-              iunfold epCsCfg at Hcv0
+              imod epCsCfg_snapOk γr γn.k0 ai' cs' hpos $$ [Hrli' Hcv0] with ⟨%Vm, #Hcv0, %hVm⟩
+              · iframe Hrli' Hcv0
+              -- (I-N, member-start lead 18) a certifiable membership at `ai'` (`epCsSnap`)
+              ihave #HcsS : epCsSnap γr.raft (uint.nat ai') cs' $$ []
+              · iunfold epCsSnap; iexists Vm; iframe Hcv0; ipureintro; exact hVm
               wp_apply (hCMpast s m sm at' ai' (ciEff γ st''.k) terms boot cs' sv.lg kv be dq RC RC' RS RS' Qd γr.raft hnl hsz20
                 (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩))
                 $$ [Hlr Hkc HRC Hbeo Hbs HRCS Hm HgT]
@@ -629,26 +655,28 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
               · exfalso
                 exact (Hsh.1.2.2.2.1 (by rw [Hty]; simp [MsgSnap, MsgProp, MsgReadIndex,
                   MsgTransferLeader])) Hrt0
-              ihave #Hecs' : epCsCfg γr cs' $$ []
-              · icases Hecs with (%H0 | #H)
-                · exfalso; omega
-                · iexact H
-              iunfold epCsCfg at Hecs'
-              iunfold epCsVoters at Hecs'
+              ihave #Hecs' := Hcv0
+              iunfold epCsIs at Hecs'
               icases Hecs' with ⟨%c0, #Hc0, %Hcs0⟩
               ihave %Hcc := csOpt_agree cs' c c0 $$ [Hcso Hc0]
               · iframe Hcso Hc0
               subst Hcc
               ihave %h61 := srvFrozenTerm_bound γs ai' at' $$ Hft
               imod srv_merged_sent γr (A ++ unapplied ai ms) ai' at' c γn.id ct sm sn hpos h61 hsz hlenZ
-                  hltA Hcs0 Hty hsn hsentLe (by have := hnA; have := uint_nat_eq ai'; omega)
+                  hltA Vm hVm.1 hVm.2.1
+                  (fun h => hVm.2.2 (by
+                    have h2 := hlenZ
+                    simp only [List.length_append] at h h2
+                    have := uint_nat_eq ai'
+                    omega))
+                  Hcs0 Hty hsn hsentLe (by have := hnA; have := uint_nat_eq ai'; omega)
                 $$ [Hrli' HlbB Hsm Hct] with #Hsm'
               · iframe Hrli' HlbB Hsm Hct
               -- (`merged_imageC`) the image's certificate: the component's buckets the lent part's
               ihave Hmi : |={⊤}=> kvAppliedM γr.raft γr.kv (A ++ unapplied ai ms) x' sa' ∗
                   □ (srvNet (GF := GF) γr.raft.raft).img ai' D $$ [Hka]
               · iapply (merged_imageC C s γ ci TM E ρ γr ai' (A ++ unapplied ai ms) x' sa' D hM hlenZ
-                  Hkv0)
+                  Hkv0 (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls))
                 iframe Hsrv Hka Hmimg
                 ipureintro; exact Hst3.1
               imod Hmi with ⟨Hka, #Himg⟩
@@ -706,32 +734,38 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
                 $$ HlbDisk
               imod mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' rp.A₀ x' ρ.wait γp ua kv _
-                  ((restReplay_bk γr rp _).trans hbkA0) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C)
+                  ((restReplay_bk γr rp _).trans hbkA0) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
               · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
               iunfold srvGoRes at Hgr
               icases Hgr with ⟨HgrW, HgT⟩
-              ihave #Hcv0 : epCsCfg γr cs' $$ []
+              ihave #Hcv0 : epCsCfg γr γn.k0 ai' cs' $$ []
               · icases Hecs with (%hzero | #H)
                 · exfalso; omega
                 · iexact H
-              iunfold epCsCfg at Hcv0
+              -- (C2, member-start lead 17) `confState` the applied members' (ahead of it, the image's voters are sent)
+              imod epCsCfg_snapOk γr γn.k0 ai' cs'
+                  (by have := uint_nat_eq ai'; omega) $$ [Hrli' Hcv0]
+                with ⟨%Vm, #Hcv0, %hVm⟩
+              · iframe Hrli' Hcv0
+              -- (I-N, member-start lead 18) a certifiable membership at `ai'` (`epCsSnap`)
+              ihave #HcsS : epCsSnap γr.raft (uint.nat ai') cs' $$ []
+              · iunfold epCsSnap; iexists Vm; iframe Hcv0; ipureintro; exact hVm
+              ihave %Hcfgv := srvRaftLogInv_cfg γr.raft $$ Hrli'
               let durableTerm := (rp.A₀.getLast?.map EntryModel.term).getD (W64 0)
               have hlast : lastTermIs rp.A₀ durableTerm := by
                 cases h : rp.A₀.getLast? with
                 | none => exact Or.inl (List.getLast?_eq_none_iff.mp h)
                 | some e => exact Or.inr (by simp [durableTerm, h])
-              ihave #Hboot : epCsVoters γr.raft boot $$ []
+              -- (I-N, member-start lead 18) the replay's boot configuration: a certifiable membership at `A₀`'s end,
+              -- the image's index
+              ihave #Hboot : epCsSnap γr.raft (uint.nat (ciEff γ st''.k)) boot $$ []
               · icases HbootCfg with (%h | #H)
                 · exfalso; simp only [List.length_append] at hw; omega
-                · iexact H
-              ihave %hboot : ⌜boot ≠ null⌝ $$ []
-              · iunfold epCsVoters at Hboot
-                icases Hboot with ⟨%c, #Hpts, -⟩
-                iunfold csPts at Hpts
-                iNamed Hpts
-                ipureintro; exact Hnn
+                · rw [show uint.nat (ciEff γ st''.k) = rp.A₀.length by have := uint_nat_eq (ciEff γ st''.k); omega]
+                  iexact H
+              ihave %hboot := epCsSnap_nn γr.raft _ boot $$ Hboot
               iunfold rnReplayJob at Hjob
               ihave Hhist := Hjob $$ %sm %(ciEff γ st''.k) %(by rw [hbootLog]; exact ⟨Hty, rfl, by omega, hciLen⟩)
               rw [hγn, hbootLog]
@@ -753,13 +787,17 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
                 ihave HKV := HKVk $$ HKVc HAr
                 iunfold apply.applyTok at HthT
                 irename HthT => Hmr
+                obtain ⟨Wc, hconfW, hWc⟩ := hconf
                 imod srv_merged_sent γr rp.A₀ (ciEff γ st''.k) durableTerm c γn.id ct sm sn (by omega)
-                    (by omega) hsz hciLen hlast hconf Hty hsn (by omega) hdurableCommit
+                    (by omega) hsz hciLen hlast Wc hWc.1 hWc.2.1
+                    (fun h => hWc.2.2 (by
+                      simp only [List.length_append] at h; have := uint_nat_eq (ciEff γ st''.k); omega))
+                    hconfW Hty hsn (by omega) hdurableCommit
                     $$ [Hrli' HlbDisk Hsm Hct] with #Hsent
                 · iframe Hrli' HlbDisk Hsm Hct
                 ihave Hmi : |={⊤}=> kvAppliedM γr.raft γr.kv rp.A₀ x' sa' ∗
                     □ (srvNet (GF := GF) γr.raft.raft).img (ciEff γ st''.k) D $$ [Hka]
-                · iapply merged_imageC C s γ ci TM E ρ γr (ciEff γ st''.k) rp.A₀ x' sa' D hM hciLen Hkv0
+                · iapply merged_imageC C s γ ci TM E ρ γr (ciEff γ st''.k) rp.A₀ x' sa' D hM hciLen Hkv0 (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
                   iframe Hsrv Hka Hmimg
                   ipureintro; exact Hst3.1
                 imod Hmi with ⟨Hka, #Himg⟩
@@ -816,6 +854,46 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
     · -- `default`
       (try wp_auto)
       iapply Hfin $$ %st'' %Hst'' Hsup'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao)
+
+/-- I-L. The plain server instance of the batch link. -/
+theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
+    (hrm : SrvLent.rmOpt lent)
+    (hASnap : EtcdServer.applySnapshot.spec (GF := GF) (hG := hG))
+    (hAE : EtcdServer.applyEntries.spec (GF := GF) (hG := hG))
+    (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
+    (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
+    (hV : backend.VerifyBackendConsistency.spec (GF := GF) (hG := hG))
+    (hSINC : EtcdServer.snapshotIfNeededAndCompactRaftLog.spec (GF := GF) (hG := hG))
+    -- (2026-10-31, S1) the merge branch: the message's getters, the merge, the send, and what
+    -- the snapshot window takes (`mergedCreate_window`)
+    (hGT : raftpb.Message.GetTerm.spec (GF := GF) (hG := hG))
+    (hCM : EtcdServer.createMergedSnapshotMessage.spec (GF := GF) (hG := hG))
+    (hSMS : EtcdServer.sendMergedSnap.spec (GF := GF) (hG := hG))
+    -- A stale-term request still reports its failure to Raft.
+    (hGTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
+    (hRSn : EtcdServer.ReportSnapshot.spec (GF := GF) (hG := hG))
+    [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
+    (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
+    (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
+    (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
+    (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    -- (keepfix (c) step 1) the raft term's guard: `!raft.IsEmptySnap(apply.snapshot) || len(apply.entries) > 0`
+    -- and `s.consistIndex.SetRaftTerm(apply.raftTerm)`
+    (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
+    (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent :=
+  EtcdServer.applyAll.wp_proofBatchLink (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) lent hmono hrm hASnap hAE.1
+    hBk hLg hV (fun _ => hSINC.1) hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave
+    hPut hUR hID hName hSafe hIES hSRT
 
 set_option maxRecDepth 100000 in
 /-- **`applyAll.spec`** (the auth component's stage 2, 2026-11-04: in both auth modes): the batch

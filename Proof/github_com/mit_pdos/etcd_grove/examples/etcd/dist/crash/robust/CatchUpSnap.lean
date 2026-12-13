@@ -43,7 +43,9 @@ theorem catchUp_snapValid (γ : SrvRaft) (ci t : w64) (D : backend.Data) (c : Co
     (hboot : γ.cl.bootLen ≤ uint.nat ci) (hv3 : v3ConfStateIs D c) :
     srvRaftLogInv (GF := GF) ⟨γ, [], W64 0⟩ ∗ srvCIPair γ.cl ci t ∗
       (∃ m : Membership, (letI := srvStor (GF := GF) γ; confAt γ.cl (uint.nat ci) m) ∗ confRowW γ.cl ci D m) ⊢
-      |={⊤}=> snapshotValid γ.cl (memSnapMade ci t c []) := by
+      |={⊤}=> snapshotValid γ.cl (memSnapMade ci t c []) ∗
+        ⌜uint.nat ci < 2 ^ 61 ∧ c ≠ walCsZero ∧
+          (walSrvMr.encSnap ⟨c, ci, t⟩ false).length < 2 ^ 40⌝ := by
   letI := srvStor (GF := GF) γ
   iintro ⟨#Hinv, #Hpair, %m, #Hconf, HrW⟩
   ihave %Hcfg := srvRaftLogInv_cfg (GF := GF) ⟨γ, [], W64 0⟩ $$ Hinv
@@ -79,10 +81,15 @@ theorem catchUp_snapValid (γ : SrvRaft) (ci t : w64) (D : backend.Data) (c : Co
       iframe Hinv H2
     · exfalso; have := H3.1; omega
   imod Hcsm with %Hcsm
-  imod (srv_snap_cert_lb (GF := GF) ⟨γ, [], W64 0⟩ (l.take (uint.nat ci)) ci t c h61 (by have := Hcfg.2; omega)
-    hl' hlt (Hcsm c hv3)) $$ [Hinv Hl'] with #Hcert
+  imod (srv_snap_cert_lb (GF := GF) ⟨γ, [], W64 0⟩ (l.take (uint.nat ci)) ci t c γ.cfg h61 (by have := Hcfg.2; omega)
+    hl' hlt Hcfg.1 ((GMap.elem_of_subseteq _ _).2 fun _ h => h) (fun _ => rfl) (Hcsm c hv3)) $$ [Hinv Hl'] with #Hcert
   · iframe Hinv Hl'
   imodintro
+  isplitl
+  rotate_left
+  · ipureintro
+    have hsize := srv_csF2 c γ.cfg (Hcsm c hv3) Hcfg.1 Hcfg.2 ⟨c, ci, t⟩ rfl
+    exact ⟨by omega, hsize.1, hsize.2 false⟩
   iapply snapshotCert_valid γ.cl srvClusterN (memSnapMade ci t c []) (by simp only [memSnapMade]; word) h61
   iframe Hc Hcert
 

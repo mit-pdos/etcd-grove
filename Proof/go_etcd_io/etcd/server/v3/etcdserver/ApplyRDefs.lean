@@ -493,6 +493,28 @@ theorem srvMemIds_cfg_inv (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel
         rw [List.length_map] at h1
         exact (hpb.eq_of_length (by rw [List.length_map]; omega)).symm
 
+/-- (I-N; member-start lead 15) **`epCsAt` reports the voters** past the empty log, where the boot log is covered by
+the recovered boot members or the log (`srvMemIds_cfg_inv`). -/
+theorem epCsAt_voters_inv (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) (E : CoPset)
+    (hL : ↑srvLogN ⊆ E) (hne : L ≠ []) (hbl : γ.raft.boot.length ≤ max k0 (γ.pre ++ L).length) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ L ∗ epCsAt γ k0 L cs ⊢ |={E}=> epCsVoters γ cs := by
+  iintro ⟨#Hinv, #HA, #Hc⟩
+  imod srvMemIds_cfg_inv γ k0 L E hL hbl $$ [Hinv HA] with %Hids
+  · iframe Hinv HA
+  imodintro
+  iapply epCsAt_voters_of γ k0 L cs hne Hids $$ Hc
+
+/-- (I-N; member-start lead 15) **The voters' conf state is `epCsAt`** where the boot log is covered by the
+recovered boot members or the log (`srvMemIds_cfg_inv`). -/
+theorem epCsAt_of_voters_inv (γ : ServerRaftNames) (k0 : Nat) (L : List EntryModel) (cs : Loc) (E : CoPset)
+    (hL : ↑srvLogN ⊆ E) (hbl : γ.raft.boot.length ≤ max k0 (γ.pre ++ L).length) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ L ∗ epCsVoters γ cs ⊢ |={E}=> epCsAt γ k0 L cs := by
+  iintro ⟨#Hinv, #HA, #Hc⟩
+  imod srvMemIds_cfg_inv γ k0 L E hL hbl $$ [Hinv HA] with %Hids
+  · iframe Hinv HA
+  imodintro
+  iapply epCsAt_of_voters γ k0 L cs Hids $$ Hc
+
 /-- (I-N; member-start lead 13) **At the empty log, from all the boot members, the applied members' ids are the
 voters** (`srvMemIds_eq_cfg` at `D = []`, from the cluster's boot log, `srvClusterOk`): the view's membership row at
 a first start. -/

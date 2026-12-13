@@ -13,6 +13,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -66,7 +67,8 @@ theorem lessorBackend_real
       rwLens RW (lease.lessorBeOn lp d.be) ⊢
     lease.lessorBackend lp Pk #f (backend.wbTok d.γB) RW (apply.bkRT d)
       (backend.rbPart d.γB (· = go!"lease"))
-      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb)) := by
+      (fun r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb))
+      (backend.rtHeldBL d.γB d.P d.be) := by
   iintro ⟨#Hbpkg, #Hspkg, #HB, #Hhk, #Hlens⟩
   obtain ⟨hhas, hRB, hhk⟩ := hlp
   icases backend.isBackend_b d.γB d.P W Pk d.be Pr $$ HB with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -,
@@ -114,17 +116,15 @@ theorem lessorBackend_real
       subst hg
       iunfold srvApi.csContractA at Hcs
       icases Hcs with ⟨Hpre, Hrun, Hcl⟩
-      have hrun : mvcc.api.hookRun (GF := GF) Pk f Pre Q =
-          iprop(□ {{ Pk ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }}) := by
-        unfold mvcc.api.hookRun; exact if_neg hf
-      rw [hrun]
+      ihave Hrun := mvcc.api.hookRun_lent (GF := GF) Pk f Pre Q _ hf $$ Hrun
       iunfold apply.bkRT at Hrt
       icases Hrt with ⟨Hrd, Ho⟩
       wp_apply (hLI d.γB d.P W Pk Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
         $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, HPr, Ho, -⟩
       · iright
-        iframe Hrun
-        ipureintro; exact hf
+        isplitr
+        · ipureintro; exact hf
+        iexact Hrun
       iapply HΦ'
       iunfold lessorLk
       iexists st

@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 theorem auth.authStore.RoleList.wp_proof :
     auth.authStore.RoleList.spec (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r
+  intro st R M P f T Wb hs Pre Q Post r BL
   wp_start as ⟨#Hinv, Hown, HWR, Hw1, Hw2, Hcs⟩
   iunfold authWR at HWR
   icases HWR with ⟨⟨%be, Hbe, #Hbeok⟩, HT, Hen, Hca⟩

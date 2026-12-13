@@ -201,12 +201,13 @@ theorem slots_rd (n : Nat) (st : Loc) (R : IProp GF) (γa : AuthNames) :
 plan's E2i, 2026-10-26: `newAuthStore_on`'s post, so that the server's `authBeOn` can name the
 backend; `authWR` forgets it, `authWRAt_authWR`). -/
 def authWRAt (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (be : AuthBackend) : IProp GF :=
-  iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb) ∗ T ∗
+    (be : AuthBackend) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (BL := BL)) ∗ T ∗
     enabledHalf st M ∗ cacheHalf st M)
 
 theorem authWRAt_authWR (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (be : AuthBackend) : authWRAt (GF := GF) st M P f T Wb be ⊢ authWR st M P f T Wb := by
+    (be : AuthBackend) (BL : Loc → backend.RView → IProp GF) :
+    authWRAt (GF := GF) st M P f T Wb be BL ⊢ authWR st M P f T Wb (BL := BL) := by
   iintro H
   iunfold authWRAt at H
   icases H with ⟨⟨Hbe, #Hok⟩, HT, Hen, Hca⟩
@@ -250,14 +251,16 @@ theorem newAuthStore_on
     (stl : AuthState) (hlast : hs.getLast? = some stl) (hfit : permsFit stl)
     (hempty : ∃ s ∈ hs, s.users = ∅)
     -- (R-D2, 2026-11-04) the readers handed out, each with its ticket for the store's currency
-    (N : Nat) (hN : N ≤ Int.toNat sync.rwmutex.actualMaxReaders) :
+    (N : Nat) (hN : N ≤ Int.toNat sync.rwmutex.actualMaxReaders)
+    -- (D67 step 3b) the batch lock's read lent to the contract's hook (ledger 4ca16693ab7)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOk lg ∗
         ⌜ab = GoInterface.ok bi⌝ ∗ authBackendOk ab R (.on γa) γc ∗
         authBkCur γa (1 : Qp).half γc ∗ authCur γc 1 ∗
-        authWBackendOkR ab (.on γa) P f T Wb ∗
+        authWBackendOkR ab (.on γa) P f T Wb (BL := BL) ∗
         □ ({{ T ∗ Wb }} (App (Val #(methods bi.ty go!"CreateAuthBuckets" bi.v)) (Val #()))
           {{ RET #(); T }}) ∗
-        T ∗ Wb ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗ tokenProviderOkA tp (.on γa) A ∗ A ∗
+        T ∗ Wb ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL ∗ tokenProviderOkA tp (.on γa) A ∗ A ∗
         authOwn (.on γa) hs ∗ authStoreInit γa hs stl ∗
         -- (no-mode N3 m5a) the cap's permission for the revision's commit, needed only when the
         -- buckets' revision is `0` (a restart's buckets hold `1`: no commit)
@@ -265,7 +268,7 @@ theorem newAuthStore_on
       (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
         (Val #ab)) (Val #tp)) (Val #cost))
     {{ (st : GoInterface), RET #st; ∃ (stp : Loc) (hs' : List AuthState),
-        ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗ authWRAt stp (.on γa) P f T Wb ab ∗
+        ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗ authWRAt stp (.on γa) P f T Wb ab BL ∗
         tpAdmin stp (.on γa) ∗ Post ∗ authOwn (.on γa) hs' ∗
         ⌜(stl.revision ≠ 0 ∧ hs' = hs) ∨ (stl.revision = 0 ∧ hs' = hs ++ [bump stl])⌝ ∗
         -- (authkv's Main, 2026-10-30) the cost field, read-only (`BcryptCost()`'s)
@@ -277,7 +280,7 @@ theorem newAuthStore_on
   wp_start as ⟨#Hlgz, %Hab, #Hrdok, Hbk, Hcu, #HwokR, #HCreate, HT, Hw1, Hw2, Hw3, Hw4, Hcs, #HtpA, HA, Hown, Hcur, #Hcn⟩
   iunfold authStoreInit at Hcur
   icases Hcur with ⟨Hcur, Hrq, #Hcl, Hpub, Hrdt, ⟨%b0, Hfe⟩, %v0, Hfc⟩
-  ihave #Hwok := authWBackendOk_of_R _ (.on γa) P f T Wb $$ HwokR
+  ihave #Hwok := authWBackendOk_of_R _ (.on γa) P f T Wb (BL := BL) $$ HwokR
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
   subst Hab
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
