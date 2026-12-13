@@ -45869,3 +45869,67 @@ Carries out 02e20d94b30 with no change to its design. These are the statements a
   - `regdF_retired`: a non-current lock's names are retired, or the lock is a future whose rights the frame refutes.
 - Polarity: as 02e20d94b30. `openPre`'s update owes more (the law) and is given more (the half). No axiom and no trusted
   text are involved.
+
+## 2026-12-12 — D67 step 3: `metaSnap.law`'s BL clause has no resource; the post-lock hook must be lent the lock holder's read, and the batch lock needs a share of `hkc` (branch `z4-t3-d67/2026-12-12`; T3, eighth lead; RECORD, under 2e9bc49fa34/02e20d94b30, before any step-3 edit)
+
+Found while starting step 3 (after 2c, 18935f3b893). No Lean edit.
+
+- **Spec.** `bootstrapBackend.metaSnap.law` (`etcdserver/BootBackendLaws.lean`). Its conclusion `bootMetaAt` is
+  `isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl) (token γ.pend ∗ metaSlot γB P bl)`. Its second
+  clause, `metaReader rt E View _ BL`, is a WP of the real `readTx.UnsafeRange` on the meta keys holding only
+  `BL = token γ.pend ∗ metaSlot γB P bl`.
+- **Defect 1 (physical): the BL reader holds no part of the read transaction.**
+  - The read is reached in Go: `cindex.UnsafeConsistentIndex` (`consistentIndex__UnsafeConsistentIndex.lean`:73) reads
+    `be.ReadTx()` without `RLock` when `ci = 0`. That happens at a fresh server's first apply, from the post-lock hook
+    `getTxPostLockInsideApplyHook`.
+  - Its only resource is 1c's `rtHeldBL γB P b rtx rv`, inside the backend's `batchLocked` (`batchLocked_rtHeldBL`).
+  - The hook never sees `batchLocked`:
+    - `batchTx.LockInsideApply.spec`'s hook triple is `{{ Pk ∗ Pre }} f() {{ Q }}`;
+    - mvcc's `hookRun` (`Spec/.../mvcc/Api.lean`:474) is the same;
+    - the server's `hookSpec` (`InvServer.lean`:507) gets `batchLockInv γ TM`, whose `token γ.pend` is the BL token.
+  - `metaSlot` is an unused reader slot: `RLock`'s right, not a read.
+  - So no proof of the law exists from the current specs, whatever the ghost. Step 3 as planned (HANDOFF, 02e20d94b30
+    "step 3 use") cannot close.
+- **Defect 2 (ghost): the BL reader cannot name the committed pair.**
+  - The RLock reader ties its state to `γB.hkc` through its share in `clnPart` (`rtHeld_hkc`).
+  - The batch lock's `rtPhB` holds no share of `γB.hkc` (1c (A): `rtRes` keeps its ghost parts whole).
+  - So even a lent `rtHeldBL` reads `viewOf P (st.C, st.R)` with nothing relating `st.C` to bootView's half.
+- **Decision (untrusted; I-B for 3a/3b, I-L for 3c).** Three sub-steps, each with a build and a ClosureChk:
+  - **3a, backend ghost (I-B).** `rtPhB γ P rt rtx rv` gains `ghostVar γ.hkc (1/4) (hkData P rv.1)`. The readers'
+    shares in `clnPart` drop to `q.half.half`, which sum to ¼. A commit holds the readers' whole `rtRes` and the batch
+    lock's `rtPhB`, and with the client's half (through `hkcLaw`) it moves all of them at `rtRes_cm_join`/`closeX`. The
+    write-back keeps `rv.1`. New law `rtHeldBL_hkc` (as `rtHeld_hkc`).
+  - **3b, lending (I-B → I-L).**
+    - `batchTx.LockInsideApply.spec` and `batchTxBuffered.LockInsideApply.spec`: the non-nil hook's triple becomes
+      `□ ∀ rtx rv, {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx rv }} f() {{ RET #(); Q ∗ rtHeldBL γ P b rtx rv }}`. The `∀`
+      pins `rtx` and `rv`, which `batchLocked_rtHeldBL`'s wand needs back. Go: the hook runs on the lock holder's
+      goroutine, inside `LockInsideApply` (`batch_tx.go`:111-121).
+    - mvcc's `hookRun` gains the storage's lent read, the same `∀ rtx rv` frame, at a sealed API name
+      (`storageBL B rtx rv`, the real storage's `rtHeldBL`).
+    - The server's `hookSpec` passes it through to `wp_ci_unsafeGet`.
+    - `applyMetaAt`/`bootMetaAt`'s BL becomes `token γ.pend ∗ metaSlot γB P bl ∗ rtHeldBL γB P bl rtx rv`, under
+      `∀ rtx rv` (`bootMetaAt` stays persistent).
+    - Open point for the implementer: `applyMeta` ties its names to the protocol's only by `opn`/`cls`. The hook must
+      meet the backend's lent `rtHeldBL` at the same `γB P bl`, so `applyMeta` (or `srvBeOwn`'s `dB`) must pin them.
+    - Users of the BL shape: `recoverSnapshot` 479/586, `BootRestartWal` 166, `BootMetaView` 302, `BootRestartG` 476
+      (gates only), and every producer of `hookRun` with the server's hook (`applyEntryNormal`, `apply`,
+      `applyConfChange`, `ApplyLeasePrimary`, `AuthReal*`, `LessorApplyReal`, `SnapApplyWalk(Crash)`, `KVStore*`,
+      `NewServer*`). The mvcc consumers that turn `hookRun` into `LockInsideApply`'s triple are the bridges
+      (`BackendBridge`, `ImageBridge`, `NewStoreSessReal`, `NewStoreRCallers`, `M2StorageDraftRestore`, ...).
+  - **3c, the law (I-L), as planned.**
+    - `bootView` lends `∃ d, ghostVar γ.ph.hkc ½ d ∗ ⌜hkMetaIs d γ.m0⌝`; `read_boot_au` gets it from `consInvAt`'s
+      `hkcP` via `mi_win` and `hkcOk_win`.
+    - The law gains the premise `π.hkc = γB.hkc`.
+    - RLock clause: `rtHeld_hkc` with `fkRd_hkRdV`. BL clause: `rtHeldBL_hkc` with `sessWf`'s `hkRdV` at
+      `(st.C, st.R)`, which `rtPhB` must carry as a pure fact (3a).
+    - Link `readTx.UnsafeRange.wp_proofBL`, the server Link and `BootFirstHardPathLinked`.
+- **Polarity.**
+  - 3a: invariants change content (the batch lock gains ¼ of `hkc`; the readers' shares halve).
+  - 3b: `LockInsideApply`'s post-lock hook is given more, so hook producers may use more. Callers of `LockInsideApply`
+    pass the hook's triple, which now owes a frame-preserving `∀`; for a nil hook nothing changes.
+  - `hookSpec`, `bootMetaAt` and `applyMetaAt` change shape. `isMetaBackend`, `bootView` and `batchPhys` are in theorem
+    A's closure.
+  - No axiom and no trusted text: `LockInsideApply`'s and `hookRun`'s specs are proved specs, not trust boundaries.
+- **Ownership.** 3b edits files other leads touch: `LockInsideApply` (backend-il), mvcc's `Api.lean` `hookRun` (shared
+  API), the server's `hookSpec` (the post-lock hook; codex-1 owns the pre-commit hook interface, which does not move).
+  T3 implements 3a-3c on this branch, unless the coordinator assigns 3b elsewhere.
