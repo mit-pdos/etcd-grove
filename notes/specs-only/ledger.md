@@ -48423,3 +48423,11 @@ post states `γ.cl.bootLen ≤ uint.nat i`, false at a backend committed inside 
   rows at `restModelAt … k0` (`srvRestM_restartAt`, `srvMemOk` and `srvPeersCover` from the window,
   `ccMembRes` at `ps.take k0`); `restart_snapOnceR` at the same membership.
 No trusted text, axiom or theorem A statement changes.
+
+## 2026-12-13 — W06 consumes Step D at the restart walk (zeldovich-codex-1, I-R, I-W, I-B)
+
+The earlier adapter restated the bootstrap WP while the backend index bound was too strong. After member-start
+b7033c1f142, use bootContractRC itself and provide the added directory guarantee from the deployment's Hdir and
+Hvs, retaining the WAL commit bound. Instantiate the walk at the same member, floor and snapshot certificate as
+the restart seam. This strengthens the proved success post. No new assumption for the directory, no changes to
+an operation spec, trusted text, model or theorem A.
