@@ -52960,3 +52960,24 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
     `Cluster.trace γ ≠ none` (no caller).
   - `notes/x04/RealCheck.lean`: the stale `hBF` argument removed.
 - **Polarity:** untrusted (raft's traced corollary, a client's law, a probe). No axiom, trusted model or final statement.
+
+## 2026-12-13 — W02 `hBF` deleted (lead 37's chain green at `366d108e0cf`): `tcb --check` rows and their polarity (WAL lead 83 under zeldovich-proving-3; RECORD)
+
+- **Check** (`lead83/f1.log`): full build 0 errors, 142 `sorry`; RealCheck ("X04 matches A with only Rf, hH and hServe
+  discharged") and T2Check pass; gen-init up to date; tier flags only the untracked check files. Final closure 49538,
+  unchanged. Theorem A closure 65489 -> 65493: `+nodeSnapStepped`, `+snapStepped`, `+walBootOrAnchor`, `+walBootFirst`;
+  moved `advDep0`, `advRet0`, `netP`, `readySnapData`, `rnDurBodyK`, `srvNet` (all untrusted).
+- **tcb:** 19 CHANGED, 0 NEW/GONE, the known 19. Against lead 76's green rows (`lead76/rows76.txt`) the same 7 rows move
+  again: `EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}.wp_proof`,
+  `etcd_dist.{NewPeerHandler,Serve}_dist.wp_proof`, `etcd_noRefusal`; the `bootstrap.*` rows do not move (they differ from
+  r19's `int-r19-2.rows` at lead 46's values, as before).
+- **Polarity** (`PolL83.lean`, PolClos68's method, names `nodeSnapStepped`, `snapStepped`, `srvNet`, `netP`,
+  `readySnapData`, `advDep0`, `advRet0`, `rnDurBodyK`, `walBootOrAnchor`, `walBootFirst`, `ApiImpl.stepIn`, `readySnap`):
+  - Six rows reach only `srvNet` (its payload `P` gains `nodeSnapStepped γ.cl st.msg.To' (decide (Type = MsgSnap))`) and
+    `nodeSnapStepped`/`snapStepped`, through the first wand only (the network payload, which the axiom both takes and
+    returns); `NewPeerHandler_dist`/`Serve_dist` also `netP` and `ApiImpl.stepIn` there. `etcd_noRefusal` (no wand): the
+    same names. Claims more of what a sent raft message carries (its destination's snapshot certificate) and asks it
+    of the senders as well.
+  - `leaseTimeToLive`: also `netP`, `readySnapData`, `advDep0`, `advRet0` (raft's node invariant gaining the
+    `snapStepped` conjunct its proof keeps), in 5 of its 7 wands, both sides.
+  - None reaches `rnDurBodyK`, `walBootOrAnchor` or `walBootFirst`: the WAL invariant's change reaches no trusted row.
