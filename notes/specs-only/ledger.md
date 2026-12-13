@@ -53302,3 +53302,16 @@ existing signature. No Go assumption or change to the stop or run contracts.
       delete keeps it so.
     - `mvccTxn_leaseDelete.law` and `lessor.Revoke.spec` are unchanged. A revoke at a cluster that grants leases
       takes the per-delete route (`srvPr_write`), which is not built here.
+
+### I-B, I-L. The born store's open at the caller's read names (G1 step 1; 2026-12-13, D67 lead 16, before the edit)
+- **Spec:** `DataUI.openLinkU`, `DataUI.backendU` (`skel/Specs/BootOps.lean`), FDB's `openLinkB`/`backendRowsB`
+  (`m1/DataBornFreshUI.lean`), `dataU.serverRows.law`, `bootFreshK.law`, `bootOkKP`.
+- **Defect:** the born store's batch-lock resource `srvPr γr k0 γA.ph.ls` is at read names `γr, k0` existential in
+  `openLinkB` and `backendRowsB`. `Lk = writerLink _ ρ.rd k0 _` does not determine them (`TLink` is not injective), so
+  neither the fresh core (which has `kvInv`/`srvRaftLogInv` at `ρ.rd`, for `srvPr_rbUpdAll_noGrant`) nor a proof of
+  `serverRows.law` at FDB can name the store's `Pr` at the core's names.
+- **Change (untrusted; #92 7680652665):** the open is indexed by the caller's names. `openLinkU Lk γr k0`,
+  `backendU γd bk Lk γr k0 Ir cfg fin`; the specs and walks carrying `Lk` take `γr k0` beside it; `serverRows.law`'s
+  and `bootOkKP`'s `Hnew` at `Pr := fun γA => srvPr γr k0 γA.ph.ls` with `∃ Hk`. FDU ignores the names. The fresh core
+  instantiates `γr := ρ.rd`, `k0 := ρ.rd.raft.raft.boot.length`, gains `ρ.rd.kv.lg = false` (stage 1, as lead 12's
+  `au = false`), and passes `rbUpdAll` from `srvPr_rbUpdAll_noGrant` to `boot_storageM.law`.
