@@ -305,7 +305,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     -- (#90 R2 (iv-b)) whether the members' peer addresses route `/leases` (`SrvRaft.lr`), the caller's
     -- (`srvClusterBoot_allocGW`'s); off in an auth-on deployment (`srvClusterBootOn_allocG`'s)
     (lr : Bool := false)
-    (Hlr : on = true → lr = false := by first | exact fun h => nomatch h | exact fun _ => rfl) :
+    (Hlr : on = true → lr = false := by first | exact fun _ => rfl | (intro h; simp at h; done) | assumption) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
         (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName),
       ⌜γk.clk = clk ∧ γ.lr = lr⌝ ∗ ⌜γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt⌝ ∗
