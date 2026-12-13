@@ -114,7 +114,7 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
   imod inv_acc (show (↑dataBN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hb, Hclose⟩
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, >Hrep⟩
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d, Hw, #Hlr, #Hlp, Hrow, %n, Hbit, Hpf, %ph, Hv2, Hbody⟩
+  icases Hrep with ⟨%d, Hw, #Hlr, #Hlp, Hrow, Hrel, %n, Hbit, Hpf, %ph, Hv2, Hbody⟩
   icombine Hv Hv2 gives %hph
   obtain ⟨-, rfl⟩ := hph
   ihave %hlt := preFinB_lt g.γpf g.γb _ n $$ Hpf0 Hpf [Hbit]
@@ -135,12 +135,12 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
         iframe HK Hbit Hpf2 Hlb2)
       $$ Hci Ho Hnc [Hbit Hpf0] with ⟨Ho, Hnc, Hbit, Hpf2, #Hlb2⟩
   · iframe Hbit Hpf0
-  imod Hclose $$ [Hw Hrow Hbit Hpf2 Hv2 Hbody] with -
+  imod Hclose $$ [Hw Hrow Hrel Hbit Hpf2 Hv2 Hbody] with -
   · inext
     ileft
     iunfold dataRepB
     iexists d
-    iframe Hw Hlr Hlp Hrow
+    iframe Hw Hlr Hlp Hrow Hrel
     iexists 2
     iframe Hbit Hpf2
     iexists BornPh.run

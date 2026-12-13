@@ -298,7 +298,7 @@ def isDataStoreUB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.rest none))
+    ghostVar g.γv (1 : Qp).half (BornPh.rest none none))
 
 /-- **The client mask for `FDB`** (`DataUI.M`): `osAuMask` without `dataBN` and without the backend file invariants
 (`etcdBackendDb`). -/
