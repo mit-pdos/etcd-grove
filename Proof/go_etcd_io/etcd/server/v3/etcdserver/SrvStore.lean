@@ -158,7 +158,9 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
       loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
       x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
       x'.chain = apply.alarmChain E.authOn false false ∧
-      (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L)⌝ ∗
+      (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧
+      -- (I-L; D67 lead 10) `ci.be = s.be` at the new backend (`ci.SetBackend(newbe)`, `s.be = newbe`)
+      b' = srvBeIface d'.be⌝ ∗
     isServerM s γ' ci TM' E' ρ γr (Lk := Lk) ∗
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗

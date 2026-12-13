@@ -476,7 +476,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
   ihave ⟨HRpre, HstF⟩ : iprop((if beExist then
         iprop(isMetaBackend (rsbBe bo) (⊤ \ ↑applyN) (pureMeta γA.m0)
             iprop(metaSlot γo Po bo ∗ applyThread γA s)
-            iprop(iprop(token γA.pend ∗ metaSlot γo Po bo) ∗ applyThread γA s) ∗
+            iprop(metaBL γA γo Po bo Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA s) ∗
           iprop(metaSlot γo Po bo ∗ applyThread γA s) ∗
           □ (|={⊤, ⊤ \ ↑applyN}=> ∃ m : MetaCI, pureMeta γA.m0 m ∗ ⌜m.1 = γA.m0.1⌝ ∗
             (pureMeta γA.m0 m ={⊤ \ ↑applyN, ⊤}=∗ True)))
@@ -583,7 +583,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
   wp_apply (hRSB cfg bo sn pm' hk (DFrac.own 1) (DFrac.own 1)
       (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
       iprop(metaSlot γo Po bo ∗ applyThread γA s)
-      iprop(iprop(token γA.pend ∗ metaSlot γo Po bo) ∗ applyThread γA s)
+      iprop(metaBL γA γo Po bo Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) ∗ applyThread γA s)
       γo P0 W0 Pk0 X Y t Pn D1 W1
       (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
       (snapOpenK cl γA π1 Pn D1 Ir1 Qm1) γd1 R1

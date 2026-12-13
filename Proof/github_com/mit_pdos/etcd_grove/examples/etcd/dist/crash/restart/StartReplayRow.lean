@@ -38,7 +38,7 @@ theorem replay_row_facts (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ 
   iunfold srvBuiltRestartRL at HBr
   icases HBr with ⟨%P, -, -, -, -, Hab, -⟩
   iunfold applyBuiltR at Hab
-  icases Hab with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, -, %Hg, -, -, -, -, -, -, -, -, -, -, Hown, -, Hkv, -⟩
+  icases Hab with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, -, %Hg, -, -, -, -, -, -, -, -, -, -, -, Hown, -, Hkv, -⟩
   iunfold kvRunM at Hkv
   iunfold kvRunAtOn at Hkv
   icases Hkv with ⟨-, %Hk⟩

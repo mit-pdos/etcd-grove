@@ -487,7 +487,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   imod (srvLockQ_alloc (GF := GF) m0.1) with ⟨%γq0, Hq0, -⟩
   imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) $$ Hidx Hreg0 Hdn0 HLB
     with ⟨%γ0, %Hγ0, #Hinv, Hst, HmtP, -, -, Hbtok⟩
-  obtain ⟨hγci, hγm0, -, hγreg, hγdn⟩ := Hγ0
+  obtain ⟨hγci, hγm0, -, hγreg, hγdn, hγrd⟩ := Hγ0
   let π0 : ApplyPhys := ⟨γmtB, γwr0, γpd0, m0, γmtB, γmtB, γmtB, metaRaftTermOf D, γck0, γls0, γq0, γmtB, default, (bootBT, 4, storage.openLimit cfg)⟩
   imod hWA with ⟨%gx, HwReg, HlateW⟩
   have hlim0 := hcfg.2.1
@@ -1132,9 +1132,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           · iunfold bootMetaAt
             isplitr
             · ipureintro; exact Hbq
-            first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA
           ipureintro
@@ -1282,9 +1282,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           · iunfold bootMetaAt
             isplitr
             · ipureintro; exact Hbq
-            first | iexact Hmeta | (iExactEq Hmeta; rfl)
+            first | iexact Hmeta | (imodintro; iExactEq Hmeta; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA
           ipureintro
@@ -1415,7 +1415,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           isplitr
           · first | iexact HbmN | (iExactEq HbmN; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA2
           isplitr
@@ -1567,7 +1567,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           isplitr
           · first | iexact HbmN | (iExactEq HbmN; rfl)
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmSA2
           isplitr
@@ -1918,7 +1918,7 @@ theorem bootstrapBackend.wp_proof
     imod (srvLockQ_alloc (GF := GF) (W64 0)) with ⟨%γq0, Hq0, -⟩
     imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) $$ Hidx Hreg0 Hdn0 HLB
       with ⟨%γ0, %Hγ0, #Hinv, Hst, HmtP, -, -, Hbtok⟩
-    obtain ⟨hγci, hγm0, -, hγreg, hγdn⟩ := Hγ0
+    obtain ⟨hγci, hγm0, -, hγreg, hγdn, hγrd⟩ := Hγ0
     -- (keepfix (c)) a fresh backend: no raft-term key (`consInv_alloc`'s default `rk0 := none`)
     let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (W64 0, W64 0), γmt0, γmt0, γmt0, none, γck0, γls0, γq0, γmt0, default, (bootBT, 4, storage.openLimit cfg)⟩
     imod hWA with ⟨%gx, HwReg, HlateW⟩
@@ -2161,7 +2161,7 @@ theorem bootstrapBackend.wp_proof
           · iExactEq Hsl; rfl
           iexact Hmeta
         isplitr
-        · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+        · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
         isplitr
         · iexact HmS
         ipureintro
@@ -2313,7 +2313,7 @@ theorem bootstrapBackend.wp_proof
             · iExactEq Hsl; rfl
             iexact Hmeta
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, hγrd⟩
           isplitr
           · iexact HmS
           ipureintro

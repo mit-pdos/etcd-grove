@@ -982,6 +982,14 @@ def srvCiC (γ : ApplyNames) (ci : Loc) (C : IProp GF) (x : w64) : Prop :=
 abbrev srvBeIface (be : Loc) : GoInterface :=
   interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be
 
+/-- **The location tie `ci.be = s.be`** (I-L; D67 layer 4b, ledger 472857eec67, D67 lead 9): the consistent index's
+backend `b` (`applyBackend γ ci b`) is the server's backend, the one the environment's tie `E.BkTie` pins. Pure: set
+where Go sets both fields (`NewServer*`'s `ci.SetBackend(be)` with `s.be = be`, `applySnapshot`'s swap), carried beside
+`applyBackend`; what the post-lock hook's producer (`hookSpec_run`) needs to lend the batch lock holder's read at
+`b`'s backend. -/
+def srvBeTie (E : apply.AEnv GF) (b : GoInterface) : Prop :=
+  ∀ d : mvcc.KBReal, E.BkTie = srvBkTie d → b = srvBeIface d.be
+
 /-- **What a reader of `s.be` knows of the backend `d`** (persistent; D22 receiver epochs, S7b,
 2026-10-23): its contract at the store's late-bound writer resource and some hooks' resource
 (`backend.isBackend`), what the storage-version monitor writes it through. True of every backend
@@ -1330,14 +1338,22 @@ the lock's URL map of the boot members (`memUrls (memBoot γr.boot)`, `srvObjsOn
 def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) (γr : SrvRaft)
     (γw : GName) : Prop :=
   E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧
-    (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw) ∧
+    (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw ∧
+      -- (I-R; D67 layers 4b+3c, lead 9) at the names' lent-read mode no admin request is ever applied (the KV names'
+      -- `au = false`; the boot's `rd = !au`, stage 1: `au = false`, so `rd = true`)
+      (γ.rd = true → γk.au = false)) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be (membership.memUrls (memBoot γr.boot)) ∧ B.P.has mvcc.membersBI ∧ srvLpFix s γk E
 
 /-- The server's entry target witness is its chain witness (`srvEnvOk`). -/
 theorem srvEnvOk_nxT {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
-    {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) : E.NxT = srvNxT γr γw := h.2.2.1.2.2
+    {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) : E.NxT = srvNxT γr γw := h.2.2.1.2.2.1
+
+/-- (I-R; D67 lead 9) At the lent-read mode no admin request is ever applied (`au = false`, `srvEnvOk`). -/
+theorem srvEnvOk_au {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
+    {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) (hr : γ.rd = true) : γk.au = false :=
+  h.2.2.1.2.2.2 hr
 
 /-- (#90 pg77 (c)) The server's environment is at its KV names' minimum TTL (`srvLpFix`). -/
 theorem srvEnvOk_mt {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
@@ -2326,6 +2342,14 @@ theorem srvBkTie_inj (d0 d : mvcc.KBReal) (h : srvBkTie (GF := GF) d0 = srvBkTie
   have h2 : (emp : IProp GF) ⊢ iprop(⌜d0 = d⌝) := h1 ▸ BI.pure_intro rfl
   exact Iris.pure_soundness h2
 
+/-- (I-L; D67 lead 10) **The location tie where it is set**: an environment tied to the backend `d0` (`E.BkTie =
+srvBkTie d0`) and the server's interface value of `d0.be` (`NewServer*`'s `ci.SetBackend(be)` with `s.be = be`). -/
+theorem srvBeTie_mk {E : apply.AEnv GF} (d0 : mvcc.KBReal) (hE : E.BkTie = srvBkTie d0) :
+    srvBeTie E (srvBeIface d0.be) := by
+  intro d h
+  rw [hE] at h
+  rw [srvBkTie_inj _ _ h]
+
 omit package_sem in
 /-- **The server's tie pins the backend** (2026-11-06): a backend `B` its tie `srvBkTie d` does not
 refute (`apply.tieOk`) is `d`. -/
@@ -2590,6 +2614,59 @@ theorem srvWTPool_bound_n (E : apply.AEnv GF) (γp : WTNames) (n : Nat) :
   imodintro
   ipureintro
   omega
+
+/-- (I-R; D67 layer 4b, lead 8, ledger 11ae0cb3d21; the scratch's `producer_off`, and today's lend) **The post-lock
+hook's run from its contract, at the names' mode**, for a caller holding the batch lock of the backend `d`: at
+`γ.rd = true` the run lends the batch lock holder's read (`BL = apply.bkRd d`), which the contract takes at `b`'s
+location (`b = srvBeIface d.be`) and the physical names' backend (4a's pins `γ.ph.bn = d.γB`, `γ.ph.bP = d.P`); at
+`γ.rd = false` the contract lends nothing and the run frames any `BL` through. -/
+theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : GoFunc)
+    (d : mvcc.KBReal) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil)
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
+    hookSpec γ ci cl TM lw #f ⊢
+      mvcc.api.hookRun (batchLockInv γ TM) f
+        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+          ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
+            uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
+        iprop(hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+        BL := by
+  cases hr : γ.rd
+  · iintro #Hhook
+    iapply mvcc.api.hookRun_lend
+    iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
+    iunfold hookSpec at Hhook
+    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
+    rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ hr]
+    imodintro
+    iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
+    iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]
+    · iframe HP Hst Happ Hrtm Hbe Hl Hct
+      isplitr
+      · ipureintro; exact Hf
+      isplitr
+      · ipureintro; intro h; exact absurd (hr ▸ h) (by decide)
+      iempintro
+    inext
+    iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, -⟩
+    iapply HΦ
+    iframe Hdone Hst Happ Hrtm Hbe Hl Hu
+  · obtain ⟨hn, hp, hb, hBL⟩ := hrd hr
+    subst hBL
+    rw [mvcc.api.hookRun_some _ _ _ _ _ hf]
+    iintro #Hhook
+    iunfold hookSpec at Hhook
+    iintro !> %rtx %rv %Φ !> ⟨HP, ⟨Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩, Hbl⟩ HΦ
+    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %rv
+    rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx rv hr, hn, hp]
+    iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl Hbl] [Hu HΦ]
+    · iframe HP Hst Happ Hrtm Hbe Hl Hct Hbl
+      ipureintro; exact ⟨Hf, fun _ => hb⟩
+    inext
+    iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hbl⟩
+    iapply HΦ
+    iframe Hdone Hst Happ Hrtm Hbe Hl Hu Hbl
 
 end defs_lc
 

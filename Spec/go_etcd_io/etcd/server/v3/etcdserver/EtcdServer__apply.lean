@@ -104,6 +104,8 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
   -- runs after `applyAll`'s `SetRaftTerm`, and every entry's store (the hook's, the deferred
   -- `SetConsistentIndex`) is a triple at it
   rt ≠ W64 0 →
+  -- (I-L; D67 layer 4b, lead 9) `ci.be` is the server's backend (`srvBeTie`): the post-lock hook's lent read
+  srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       isServerM s γ ci TM E ρ γr ∗ batchWaitOk ρ E ms ∗
       es ↦*□ ents ∗ entriesAt ents ms ∗

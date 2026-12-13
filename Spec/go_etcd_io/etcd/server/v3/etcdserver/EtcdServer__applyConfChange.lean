@@ -149,7 +149,8 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         apply.bkWT d ∗
         (∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be) ∗
         backend.plHookRO d.γB E.f ∗ ⌜E.f ≠ func.nil⌝ ∗
-        mvcc.api.hookRun (E.Pk d) E.f Pre Q ∗
+        -- (I-R; D67 layer 4b, lead 9) at the batch lock holder's lent read, the one the member save lends
+        mvcc.api.hookRun (E.Pk d) E.f Pre Q (backend.rtHeldBL d.γB d.P d.be) ∗
         (Q ={⊤}=∗ E.Pk d ∗ Post) ∗
         (Pre -∗ ciApplying ci i t ∗ (ciApplying ci i t -∗ Pre)) ∗
         (Pre -∗ ⌜membership.ccValidOn rs.bk m = false⌝ -∗

@@ -97,7 +97,7 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
   have hCMpast := EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM
   have hAE := hAE.1
   intro s γ ci TM C E ρ γr k0 b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc w nk
-    q γn rt n rp g rtm hrtP
+    q γn rt n rp g rtm hrtP hbt
   simp only [srvRunH_applyAll_specBatch]
   wp_start as ⟨Hrtm, %hP, #HsrvC, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, #Hnc, #Hncb, Hnrc, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv,
     Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, #Hlci, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR, #Hsup⟩
@@ -198,7 +198,7 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
       -- (authnPos P2) the applied index at most the consistent index: `ai = |A| ≤ |ghostOf rp A| ≤ g ≤ ciEff`
       (by have h1 := hGl A; have : 0 ≤ uint.Z γr.raft.ai0 := by word
           omega)
-      (by (try rw [hon]); exact hEok) hEpk hdv hg0 hrtE
+      (by (try rw [hon]); exact hEok) hEpk hdv hg0 hrtE hbt
     (try rw [hon] at hAE1)
     simp only [srvRunH_applyEntries_spec] at hAE1
     -- (the claim tie's ghost) the apply thread's resources for the lease-primary applier (`srvGoResLp`)
@@ -315,6 +315,8 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
         isplitr
         · ipureintro; exact beSucc_refl γ E
         iframe Hai Hat Hcs Hcv' Hss Hst HtokR Hbe Happ Hlr Hgr Hmr Hbr HAR Hrun
+        isplitr
+        · ipureintro; exact hbt
         isplitl [Hao]
         · iexact Hao
         isplitr
@@ -476,6 +478,8 @@ theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : 
       isplitr
       · ipureintro; exact beSucc_refl γ E
       iframe Hai Hat Hcs Hcv' Hss Hst HtokR Hbe Happ Hlr Hgr Hmr Hbr HAR Hrun
+      isplitr
+      · ipureintro; exact hbt
       isplitl [Hao]
       · iexact Hao
       isplitr
