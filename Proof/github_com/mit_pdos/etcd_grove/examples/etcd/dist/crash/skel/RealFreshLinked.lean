@@ -105,6 +105,7 @@ theorem dataHandover
   · ipureintro
     refine ⟨hDS.1, ?_⟩
     intro L' Q V' hL' _ hQb
+    refine dataStoreR_crashN_of_crash (hG := ⟨G, L⟩) _ _ ?_
     obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
     simp only at hL'
     subst lc'

@@ -51,4 +51,14 @@ theorem stopped_image_restore {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : Da
   · cases w <;> exact h.iF
   · intro r hr; cases hr
 
+/-- I-S. A node at rest with its provenance is one without it (the
+stopped image of a disk whose `WDOk` holds; the converse of
+`stopped_image_restore`). -/
+theorem stopped_image_of_nodeInv {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P}
+    (h : NodeInv P ⟨C, w, d, none⟩) : NodeInv P ⟨C, w, {d with prov := none}, none⟩ := by
+  refine ⟨h.wf, h.iW, h.iB, h.iBs, h.iS, ?_, h.born, h.renI, h.renBoot, ?_, ⟨h.wdok.1, ?_⟩⟩
+  · cases w <;> exact h.iF
+  · intro r hr; cases hr
+  · intro j hj; cases hj
+
 end Perennial.EtcdGrove.Skel.Model

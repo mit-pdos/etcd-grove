@@ -229,6 +229,13 @@ structure ImgR (GF : BundledGFunctors) where
   keep, takes it and sets the slot to its own names, so `WLb L γf` names that keep. Intended instance:
   `walPinPend γf` (`skel/WalPinF.lean`). -/
   PinT : GooseLocalGS GF → GName → IProp GF
+  /-- (I-S; ledger "T3 restart consumer", codex-1 #92 7677924839/7677958705/7678098866) **The non-return witness of the
+  WAL at rest**: `NR L w` says that `w`'s `ReadAll` never returns at the incarnation the boot pin names (WAL lead 41's: a
+  torn `Save` with a CRC-valid `Type`-0 record, `nonissues/etcd-wal-torn-type-revives-dangling-snapshot.md`), so a
+  restart from it never reaches catch-up. The data store's crash law gives it in place of `WLb j` for a rename above the
+  WAL's durable commit (`dataStoreR_crashN.spec`); the disk at rest carries `WDOk ∨ NR` (`diskI`); a returning `Open`
+  refutes it. Persistent, nonblank and crash-stable (`ImgR.Specs`); it never yields a commit. -/
+  NR : GooseLocalGS GF → WalAbs → IProp GF
 
 variable (R : ImgR GF)
 
@@ -256,13 +263,16 @@ abbrev ImgR.dataCrash (L : GooseLocalGS GF) (γd : GName) (SD WLb : Nat → IPro
     L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    dataStoreR_crash.spec R.K γd SD WLb DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')
+    dataStoreR_crashN.spec R.K γd SD WLb (R.NR L) DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')
 
-/-- **The disk at rest** (I-R … I-F at a stopped node; design §1 `recover`): both of the facade's cases. -/
+/-- **The disk at rest** (I-R … I-F at a stopped node; design §1 `recover`): both of the facade's cases. (I-S; ledger
+"T3 restart consumer") K1's invariant holds at the stopped image (the proof-only provenance projected away,
+`Model/StoppedImage.lean`), and the joint slice `WDOk` at the actual `d`, or the WAL's non-return witness `R.NR L w`. -/
 def diskI (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF :=
   iprop(∃ (w : WalAbs) (d : DA) (C : List R.K.P.Ent),
-    ⌜NodeInv R.K.P ⟨C, R.K.αw w, R.K.αd d, none⟩ ∧ (R.K.αd d).ren = none ∧
+    ⌜NodeInv R.K.P ⟨C, R.K.αw w, {R.K.αd d with prov := none}, none⟩ ∧ (R.K.αd d).ren = none ∧
       ∃ m, recover R.K.P (R.K.αw w) (R.K.αd d) = some m ∧ R.RecRel ds m⌝ ∗
+    (⌜Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d)⌝ ∨ R.NR L w) ∗
     R.K.Clb C ∗ R.RestW L w ∗ R.RestD L w d)
 
 /-- **What a running generation keeps, booted at an image** (design §3; the facade's `keep`): the member invariant with
@@ -436,6 +446,15 @@ The fields used only at an image (`dataOpen`, `walOpen`, `protoCrash`) are premi
 `notes/crash-dev/obligations.md`), so a realization whose disks never reach an image (the boot-only one,
 `FacadeBootOnly.lean`) meets them vacuously. -/
 structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] : Prop where
+  /-- (I-S; ledger "T3 restart consumer") the non-return witness is persistent, -/
+  nrPers : ∀ L w, Persistent (R.NR L w)
+  /-- names a WAL with a record (a T3 rename follows a `Save` that wrote one; `armU_of_diskFresh`), -/
+  nrBlank : ∀ L w, R.NR L w ⊢ ⌜¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w))⌝
+  /-- and survives a crash, at rest (`w' = w`) or of a running WAL (`walAbsCrashG`). -/
+  nrCrash : ∀ (L L' : GooseLocalGS GF) (w w' : WalAbs), L'.goose_go_local_context = lctx →
+    (w' = w ∨ Perennial.EtcdGrove.Skel.Model.walAbsCrashG (R.K.αw w) (R.K.αw w')) →
+    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
+    ⊢ R.NR L w -∗ crashed (hC := L.goose_crashGS) ={⊤}=∗ R.NR L' w'
   restTransfer : ∀ (L0 L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w d,
     L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
@@ -464,10 +483,10 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
   dataOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
       (A : List Nat),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w)) → MOk C (R.K.αd d) A →
-    -- ((B) step 1, ledger b9d1e926e61) K1's joint slice of the node at rest (I-S): the inherited provenance's `WLb`
-    Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d) →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
+    -- ((B) step 1, ledger b9d1e926e61) K1's joint slice of the node at rest (I-S): the inherited provenance's `WLb`;
+    -- (ledger "T3 restart consumer") or the WAL's non-return witness
+    ⊢ (⌜Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d)⌝ ∨ R.NR L w) -∗ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf
   walOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
@@ -555,7 +574,7 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
     (hW : letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
       walKeep_crash.spec R.K SD WLb WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L))
     (hD : letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-      dataStoreR_crash.spec R.K γd SD WLb DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')) :
+      dataStoreR_crashN.spec R.K γd SD WLb (R.NR L) DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ memberInvU R.K RH' (R.WH L γw) RU' FU' R.cl R.id γw γd γc γt γa -∗ snapAvailR γa k -∗ WK -∗ DS -∗
       token (GF := GF) γt -∗ tokW -∗ tokD -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
@@ -567,14 +586,16 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
   iintro #Hm #Hk #HWK #HDS Ht HtW HtD Hlc1 #Hcr Hfs Hid Hos
   ihave HCW := hS.crashW L L' Q V' $$ Hfs Hos
   ihave HCI := hS.crashI L L' $$ Hid
+  haveI := hS.nrPers L
   imod member_crash (hG := ⟨G, L⟩) R.K hcmp RH' (R.WH L γw) RU' FU' R.cl R.id γw γd γc γt γa k SD WLb WK tokW
-    (R.CrW L L' Q V') (R.CrD L L' Q V') (R.CrI L L') (R.RestW L') (R.ProtoX L) DS tokD (R.RestD L') hW hD
+    (R.CrW L L' Q V') (R.CrD L L' Q V') (R.CrI L L') (R.RestW L') (R.ProtoX L) DS tokD (R.RestD L') (R.NR L) (R.NR L')
+    (fun w w' hw => hS.nrCrash L L' w w' hL' (.inr hw)) hW hD
     $$ Hm Hk HWK HDS Ht HtW HtD HCW HCI Hcr
-    with ⟨%w', %d', %C, %hn, #HC, HRw', HRd', HP, Hr⟩
+    with ⟨%w', %d', %C, %hn, Hj, #HC, HRw', HRd', HP, Hr⟩
   obtain ⟨hinv, hren⟩ := hn
   obtain ⟨m, hm⟩ : ∃ m, recover R.K.P (R.K.αw w') (R.K.αd d') = some m := by
     by_cases hb : Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w'))
-    · exact ⟨_, (Perennial.EtcdGrove.Skel.Model.recover_ok hinv).1 hb⟩
+    · exact ⟨_, (Perennial.EtcdGrove.Skel.Model.stopped_image_recover hinv).1 hb⟩
     rcases hh : mhist (R.K.αw w') with _ | ⟨σ0, H0⟩
     · rw [hh] at hb; exact absurd Perennial.EtcdGrove.Skel.Model.allBlank_nil hb
     · obtain ⟨σ, hσ⟩ : ∃ σ, (mhist (R.K.αw w')).getLast? = some σ := by
@@ -582,7 +603,7 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
         cases h : (σ0 :: H0).getLast? with
         | none => simp at h
         | some σ => exact ⟨σ, rfl⟩
-      obtain ⟨D, hD', -⟩ := (Perennial.EtcdGrove.Skel.Model.recover_ok hinv).2 σ hσ hb
+      obtain ⟨D, hD', -⟩ := (Perennial.EtcdGrove.Skel.Model.stopped_image_recover hinv).2 σ hσ hb
       exact ⟨_, hD'⟩
   ihave Hr' : ▷ (memberRaftU R.cl R.id ∨ R.RH L γw γr) $$ [Hr]
   · inext
@@ -595,7 +616,7 @@ theorem imgR_runCrash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.
   iframe HP'
   iunfold diskI
   iexists w', d', C
-  iframe HC HRw' HRd'
+  iframe HC HRw' HRd' Hj
   ipureintro
   exact ⟨hinv, hren, m, hm, hds⟩
 
@@ -610,7 +631,7 @@ abbrev ImgR.runCrash.law (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
     (letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
       walKeep_crash.spec R.K SD WLb WK tokW (R.CrW L L' Q V') (R.CrD L L' Q V') (R.RestW L') (R.ProtoX L)) →
     (letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-      dataStoreR_crash.spec R.K γd SD WLb DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')) →
+      dataStoreR_crashN.spec R.K γd SD WLb (R.NR L) DS tokD iprop(R.CrD L L' Q V' ∗ R.CrI L L') (R.RestD L')) →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ memberInvU R.K RH' (R.WH L γw) RU' FU' R.cl R.id γw γd γc γt γa -∗ snapAvailR γa k -∗ WK -∗ DS -∗
       token (GF := GF) γt -∗ tokW -∗ tokD -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
@@ -663,15 +684,21 @@ theorem imgR_restCrash (hS : R.Specs) (C0 : MemberCl) (Q : Fs.OsState → Fs.OsS
   icases Hb with ⟨%γm, %ds, Hd, HP⟩
   simp only [ImgR.I]
   iunfold diskI at Hd
-  icases Hd with ⟨%w, %d, %C, %hn, #HC, HRw, HRd⟩
+  icases Hd with ⟨%w, %d, %C, %hn, Hj, #HC, HRw, HRd⟩
   imod hS.protoRest (atCtx L) L L' ds $$ HP Hcr with HP'
   imod hS.restTransfer (atCtx L) L L' Q V' w d rfl hL' hQ $$ HRw HRd Hcr Hfs Hid Hos with ⟨HRw', HRd'⟩
+  ihave Hj' : |={⊤}=> (⌜Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d)⌝ ∨ R.NR L' w) $$ [Hj]
+  · icases Hj with (%hwd | Hn)
+    · imodintro; ileft; ipureintro; exact hwd
+    · imod hS.nrCrash (atCtx L) L' w w hL' (.inl rfl) $$ Hn Hcr with Hn'
+      imodintro; iright; iexact Hn'
+  imod Hj' with Hj'
   imodintro
   iexists γm, ds
   iframe HP'
   iunfold diskI
   iexists w, d, C
-  iframe HC HRw' HRd'
+  iframe HC HRw' HRd' Hj'
   ipureintro; exact hn
 
 /-- **(2) boot at an image** (the facade's `MemberDiskI.boot.law`, image case; I-B, I-S, I-W, I-R; the restart,
@@ -685,14 +712,17 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro Hd HP
   iunfold diskI at Hd
-  icases Hd with ⟨%w, %d, %C, %hn, #HC, HRw, HRd⟩
+  icases Hd with ⟨%w, %d, %C, %hn, Hj, #HC, HRw, HRd⟩
   obtain ⟨hinv, hren, m, hm, hrel⟩ := hn
   obtain ⟨σ, D, rfl⟩ := himg m hrel
   have hne : ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (mhist (R.K.αw w)) := notBlank_of_image hm
   -- the receipts: the WAL's records and `Create`'s index 0
   let L0 := allRecs (mhist (R.K.αw w)) ++ [0]
+  -- (I-S) `MOk` does not read the provenance: the stopped image's slice is the actual `d`'s
+  have hM0 : MOk C (R.K.αd d) (allRecs (mhist (R.K.αw w))) :=
+    MOk_of_NodeInv R.K (d := {R.K.αd d with prov := none}) hinv hne hren
   have hM : MOk C (R.K.αd d) L0 :=
-    MOk_addRec (MOk_of_NodeInv R.K hinv hne hren) (Perennial.EtcdGrove.Skel.Model.dbOK_zero _)
+    MOk_addRec hM0 (Perennial.EtcdGrove.Skel.Model.dbOK_zero _)
       (fun k hk => by simp [hren] at hk)
   have hW : WOk C (R.K.αw w) L0 :=
     Perennial.EtcdGrove.Skel.Model.WOk_sup (fun j hj => List.mem_append_left _ hj) (WOk_of_NodeInv hinv)
@@ -703,7 +733,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iunfold dataAbsU; iexact Hd1g
   ihave Hd2 : dataAbsU (GF := GF) γd (1 : Qp).half d $$ [Hd2g]
   · iunfold dataAbsU; iexact Hd2g
-  imod hS.dataOpen L E γd w d C L0 hne hM hinv.wdok $$ HRw HRd HC Hd1 with ⟨HRw, %γf, #HSD, #HWB, HPT, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hS.dataOpen L E γd w d C L0 hne hM $$ Hj HRw HRd HC Hd1 with ⟨HRw, %γf, #HSD, #HWB, HPT, %DS, %tokD, %hDS, HDS, HtD, HcD⟩
   -- the receipts' authority
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
   ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []

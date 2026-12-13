@@ -142,9 +142,8 @@ structure StoreLaws (R : ImgR etcdDistGF) : Prop where
   dataOpen : ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
       (A : List Nat),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (Perennial.EtcdGrove.Skel.Model.hist (R.K.αw w)) → MOk C (R.K.αd d) A →
-    Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d) →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
+    ⊢ (⌜Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d)⌝ ∨ R.NR L w) -∗ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf
   /-- W33. -/
@@ -168,6 +167,12 @@ structure StoreLaws (R : ImgR etcdDistGF) : Prop where
 
 /-- I-R. The image protocol, crash projections and both identities are already available. -/
 theorem specs (h : StoreLaws (member c d bl i a)) : (member c d bl i a).Specs where
+  nrPers := fun _ _ => by show Persistent iprop(False); infer_instance
+  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
+  nrCrash := by
+    intro L L' w w' _ _
+    show ⊢ iprop(False) -∗ _
+    iintro %hF; exact hF.elim
   restTransfer := h.restTransfer
   restTransferD := h.restTransferD
   dataOpen := h.dataOpen
@@ -194,6 +199,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     (h : StoreLaws (member c d bl i a)) : FreshSpecs (member c d bl i a) c d bl i where
   rowsP := facade_rowsP (parts c d bl i a) c d bl i
   relFresh := fun _ => Iff.rfl
+  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
   clEq := rfl
   idEq := rfl
   whEq := fun _ _ => rfl
@@ -380,16 +386,20 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
       (A : List Nat),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (Perennial.EtcdGrove.Skel.Model.hist (R.K.αw w)) →
     MOk C (R.K.αd dd) A →
-    Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd dd) →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.RestD L w dd -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half dd ={E}=∗
+    ⊢ (⌜Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd dd)⌝ ∨ R.NR L w) -∗ R.RestW L w -∗ R.RestD L w dd -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half dd ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ R.CodeD L γd γf := by
-  intro R L E γd w dd C A hnb hM hwd
+  intro R L E γd w dd C A hnb hM
   letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
   have hdf : Fs.DirFits (memberDataNU c d bl i).dd := dirFits_memberDataDir _ hname
-  dsimp only [R, member, ImgR.ofParts, parts, memberParts, extra, realExtra, skelK, realSD] at hnb hM hwd ⊢
+  dsimp only [R, member, ImgR.ofParts, parts, memberParts, extra, realExtra, skelK, realSD] at hnb hM ⊢
+  -- (ledger "T3 restart consumer") the joint condition; m1's `NR` is `False` until WAL lead 41's witness lands
+  iintro Hj
+  icases Hj with (%hwd | %hF)
+  rotate_left
+  · exact hF.elim
   have hnr : ¬ noRecord w := by
     intro h0
     apply hnb
@@ -446,6 +456,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   · ipureintro
     refine ⟨by unfold DS; infer_instance, ?_⟩
     intro L' Q V' hL' _ hQb
+    apply dataStoreR_crashN_of_crash
     obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
     simp only at hL'
     subst lc'
