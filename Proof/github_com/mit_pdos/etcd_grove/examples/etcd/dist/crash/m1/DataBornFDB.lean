@@ -86,25 +86,6 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
     iframe Hpin Hs' Hv'
     ipureintro; exact hst.1
 
-/-- (I-S, I-F; Data/K1 lead 23, #92 7666083999, codex-1 7666105875) **The born store's snapshotter handle, its common
-core** (first start and restart): the data roots' pin `g.γR` at `R`, code's fraction `q` of the root's call permission
-(once `member/snap` exists the rest arm keeps the other part in its snapshot row, `snapCallCB`/`dataSnapCall`, at the
-same key: `callKey R (snapDirOf c.dd) = callKey R c.dd`; at `os = none` the root's whole permission is the rest arm's
-`rootPermW`, so code's fraction says the snapshot directory exists), and the snapshotter over `member/snap`
-(`bootstrap.go:256`, `snap.New`). -/
-def snapHB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (ss : Loc) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := atCtxD L) (callKey R c.dd) q ∗
-    snap.isSnapshotter ss (config.snapDirOf c.dd))
-
-/-- (I-S, I-F; Data/K1 lead 23) **The born store's snapshotter handle at a first start** (`DataUI.snapU` of `FDB`, as
-proposed): `snapHB` at the store pinned to `γd` (`bornPinD`, `gnAtB`), with the boot WAL pin at no record (`noRecord w0`:
-the first start's; the restart specialization takes `snapHB` without it, codex-1 7666058090). -/
-def snapUB (c : DataNU) (L : GooseLocalGS GF) (γd : GName) (ss : Loc) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (γf : GName) (g : DataGB) (w0 : WalAbs), bornPinD γd γf ∗ ⌜gnAtB g γf ∧ noRecord w0⌝ ∗
-    □ walBootPin γf w0 ∗ snapHB c L g ss)
-
 /-- (I-S) `dataU.snapIs.law`'s content at `snapUB`: the snapshotter over the member's snapshot directory, the handle
 kept. -/
 theorem snapUB_is (c : DataNU) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -126,20 +107,6 @@ theorem snapUB_is (c : DataNU) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.serv
   iunfold snapHB
   iexists R, q
   iframe HpR Hq Hss
-
-/-- (I-F; Data/K1 leads 23, 25; codex-1 7666210147, the posted `isDataStoreUM := isDataStoreUB ∗ memberMadeB`)
-**The member directory made** (persistent): the data directory `jd`, a root of the machine's roots pinned at the store's
-`g.γR`, names `member` durably (`osSpineDur jd [member] jm`: the discarded `.only [member]` claim naming `jm` and its
-crash promise). `touchMember`'s post; `bootstrapSnapshot`'s core reads the rest arm's member level as present from it
-(`memberMadeB_lvl`). -/
-def memberMadeB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (R : Roots) (jd jm : Ino), Robust.dataPin g.γR R ∗ ⌜(c.dd, jd) ∈ R⌝ ∗
-    osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member"] jm)
-
-instance memberMadeB_persistent (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) :
-    Persistent (memberMadeB c L g) := by
-  unfold memberMadeB; infer_instance
 
 /-- (I-F; Data/K1 lead 25) **`memberMadeB`'s client: the rest arm's member level is present** (the minimal consumer
 posted with it): against the data directory's level row (`lvlRow … member om w pk`) at the same pinned roots, the member
@@ -421,8 +388,8 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
     iexact Hfe
 
 /-- **`dataU.touchMember.spec` at the born store's realization `FDB`** (I-F, I-B; `bootstrap.go:67`): over
-`dataBornTouchMemberUB_wp`, the made member directory dropped (`FDB.isDataStoreUM = isDataStoreUB` until agy-1's
-`isDataStoreUB ∗ memberMadeUB` lands). -/
+`dataBornTouchMemberUB_wp`, the made member directory kept as `memberMadeUB` (`FDB.isDataStoreUM = isDataStoreUB ∗
+memberMadeUB`, agy-1's). -/
 theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
@@ -439,10 +406,12 @@ theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 →
     try iframe #
     iexact Hst
   iapply HΦ
-  icases Her with (⟨%he, Hst, -⟩ | ⟨%he, Hfe⟩)
+  icases Her with (⟨%he, Hst, Hm⟩ | ⟨%he, Hfe⟩)
   · ileft
     isplitr; · ipureintro; exact he
-    iexact Hst
+    isplitl [Hst]; · iexact Hst
+    iunfold memberMadeUB
+    iexact Hm
   · iright
     isplitr; · ipureintro; exact he
     iexact Hfe
