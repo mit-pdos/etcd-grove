@@ -47503,3 +47503,16 @@ least the old realizations. No change to the final statement, an axiom or truste
 - **Defect.** The walk's duplicate ownership of srvRestartDirs and snapDirPre contradicts the born store. After bootstrapBackend the member-directory probe must use the run handle. See 7663121251 and lead 17's ledger above.
 - **Change.** Take the three data operations at their recorded statements. Generalize the bootstrapClusterWithWAL probe and the cluster caller to a carried code resource. Use the run handle for the writable check, obtained from D61. Obtain the live snapshot directory invariant at Qd. Remove physical directories from the seam's precondition and restartFactsLaw. At bootOkRK for a crash with an open WAL, record the length bound, retaining the original physical row for a plain restart.
 - **Polarity.** The crash walk requires store operations and supplies no exclusive directory claims. The code precondition and result lose those duplicated claims. Existing plain bootstrap and graceful rows remain. No axiom or trusted text change.
+
+## 2026-12-12 • I-M, I-F, I-B, I-W, I-S • Wire `X04.member` onto `DataBorn` (`RestDBw`, `FDB`, `PreDB`), closing X04 #9 (`W41_D39_D40_alloc`) and #7 (`D29_dataOpen`) (#92 7665474247, 7665628331, zeldovich-agy-1)
+
+- **Realization (`m1/DataBornFreshUI.lean`, `skel/RealRowsLinked.lean`, `notes/x04/RealCheck.lean`):**
+  - Added `isDataStoreUB`, `dataMB`, `memberUN_sub_dataMB`, `FDB : DataUI GF`, `FDB_M`, `restDBw_si`, `restDBw_crash_same`, and `allocB_stores_pinned` in `m1/DataBornFreshUI.lean`.
+  - Switched `X04.parts` / `X04.member` off M1's `FDU` / `PreDU` / `RestDR` onto `DataBorn` (`RestDBw`, `FDB`, `PreDB`) directly (T1 Option (A), #92 7665628331), eliminating `RestDU` and `liftData` from `X04.member`:
+    - `X04.initialDirectory` / `X04.fresh.first`: `restFirstB`.
+    - `X04.fresh.crashU`/`crashR`/`crashRS`: `walDataB_crashU`/`walDataB_crashR`/`facadeB_crashRS_stores` via `bornPinD_agree`/`gnAtB_agree`.
+    - `X04.alloc` (**#9 `W41_D39_D40_alloc`**): `allocB_stores_pinned` (`WalU.walU_alloc` + `dataAllocB_pinned`).
+    - `X04.dataOpen` (**#7 `D29_dataOpen`**): `dataOpenB_boot_pin` + `dataBorn_crash_holds` + `srvImageM_hDet` + `image_gen` at `W24_lb`.
+    - `X04.restTransfer` (`W28/D27`) and `X04.restTransferD` (`D28`): `restDBw_si` + `restDBw_crash_same`.
+  - Filled `D29_dataOpen` and `W41_D39_D40_alloc` in `notes/x04/RealCheck.lean` (6 holes → 4 holes: `W27_seams`, `W07_core`, `W06_walk`, `W02_fresh`); D53/D54 (`touchData`/`touchMember` on `FDB`) moved inside `W02_fresh` pending `DataBornTouch`.
+- **Scope:** untrusted realization and diagnostic only; no axiom, trusted model text, or final statement touched; zero edits to `m1/DataBorn.lean`, `m1/DataURestW.lean`, `m1/DataURestWCrash.lean`, or `skel/WalOpenLinked.lean`.
