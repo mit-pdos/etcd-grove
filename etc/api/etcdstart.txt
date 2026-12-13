@@ -47,6 +47,9 @@ importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransf
 # statement's vocabulary under form (B)) and its transfer from proofs over the restricted clock (`ClockTransfer`)
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClockEnv
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClockTransfer
+# (#90 D1 (a) P2) the run bound and `start ≤ τ` in the logic, for `lease.Remaining_pos` (lease)
+importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.LeaseRunBound
+importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClockStartLb
 importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AdequacyMembers
 # (wal-link P2 and the data-directory fix, 2026-11-19) the closed theorems' premise `etcdWalAreasInit`
 # (`HWal`) and the areas' allocation at adequacy, which `AdequacyMembers` publicly imports
