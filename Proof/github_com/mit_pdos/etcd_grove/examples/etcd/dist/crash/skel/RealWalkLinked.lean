@@ -499,8 +499,8 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (fresh_backend_exist L) (fresh_exist_half L)
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `sn`, `rm`, `snapIs`, `fin`, `close`, and
-`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the URL law (`hAdv`,
-pending landing of `link-holes-adv`; osmodel's `hWE`/`hRA` are proved), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
+`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs (the URL law `hAdv` is
+proved, `config.ServerConfig.wp_advertiseMatchesCluster`, link-holes-adv on lean `8dacde408de`; osmodel's `hWE`/`hRA` are proved): `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
 at `rd = true`), `hVseTorn` (`WalU.walHardU_vse_torn.law`, the residual of `bh`, `walU_backendHard_FDB`), `bb`'s inputs
 proved (W02 `hMS` at `rd = true`, `metaSnap_rdTrue`, D67 lead 11; `bornOpenGlue_holds`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
 `X04.walHandover`, WAL lead 19) with W18' (`hcw`), and the
@@ -519,9 +519,6 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hCreate : ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hAdv : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       bootCert.law ((member c d bl i a).FD L))
@@ -547,7 +544,10 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hcore : crashCoreF.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
   newServerFresh_law_of_handover _ _ _ c d bl i _
-    (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
+    (fresh_linked c d bl i a Hd Hcls hb he hfips hs
+      (fun L _ _ =>
+        letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+        config.ServerConfig.wp_advertiseMatchesCluster) hCert
       (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl) (hVseTorn L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb))
       (fun L hl _ => hCreate L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)

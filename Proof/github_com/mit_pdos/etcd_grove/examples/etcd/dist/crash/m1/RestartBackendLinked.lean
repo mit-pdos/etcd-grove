@@ -449,8 +449,9 @@ theorem dataR.bootstrapBackend_holdsB
     iframe Hfl Hdir
     iunfold bornRunCode
     iexists g, uint.nat (metaIdx D0), (γo, i0, r, γc)
+    isimp only [runWriterB]
     iframe Hs Hv Hrun
-    ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
+    ipureintro; first | exact ⟨hg, rfl, Nat.le_refl _⟩ | simp [hg]
   · -- Recovery arm (`uint.Z (metaIdx D0) < uint.Z p.1`, `Dn = Dj`)
     subst Hk1
     iintro Hnc

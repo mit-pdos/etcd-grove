@@ -167,7 +167,7 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
   -- (W02 on `DataBorn` / `FDB`): `td` (`touchData_holdsB`), `tm` (`touchMember_holdsB`), `sn` (`fresh_snapshot_fdb`), `rm` (`removeBackendDurably_holdsB` over `snapUB` and
   -- `etcdFsNoErr`), `snapIs` (`snapIs_holdsB`), `fin` (`dataBorn.finalize_wp`), `close` (`dataBorn.backendClose_wp`),
   -- and D59 at the pinned floor (`X04.dataHandoverPin`, W45 Addendum 7) are all discharged via `X04.fresh_linked_fdb`.
-  -- Remaining named inputs (osmodel's hWE/hRA proved): hAdv (link-holes-adv), hCert (`bootCert.law` at `FDB`, T3-open),
+  -- Remaining named inputs (osmodel's hWE/hRA and link-holes-adv's hAdv proved): hCert (`bootCert.law` at `FDB`, T3-open),
   -- hOpsOpen (`rows` only in `X04.BornOpsOpen`, at `rd = true`; `bh` discharged down to `hVseTorn`), hVseTorn
   -- (`WalU.walHardU_vse_torn.law`, torn-WAL `ValidSnapshotEntries`; open until the PreZ consumer), hBF
   -- (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19; the loop's
@@ -176,7 +176,7 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
   -- `X04.freshSeamR`) by definition. W02 `hMS` is proved whole (`metaSnap_rdTrue`, D67 lead 11).
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl)
     (fun _ _ _ _ => rfl)
-    Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry (fun _ _ _ _ => rfl)
+    Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry (fun _ _ _ _ => rfl)
     rfl sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
