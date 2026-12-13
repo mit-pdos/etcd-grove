@@ -453,7 +453,7 @@ theorem authStateAt_disabled (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  obtain ⟨-, -, -, hc, -, -, -, -, -, hnae⟩ := Hok
+  obtain ⟨-, -, -, hc, -, -, -, -, -, hnae, -⟩ := Hok
   have he : admStates γr.kv A₀ = admStates γr.kv L₀ := admStates_eqv γr.raft γr.kv A₀ L₀ heqv hc
   have hall : ∀ x ∈ auth.bootState :: admStates γr.kv A₀, x.enabled = false := by
     intro x hx
