@@ -61,7 +61,7 @@ theorem dataPfxB :
     dataPfx.law (member c d bl i a) (memberDataNU c d bl i).gen (memberDataNU c d bl i).pfx := by
   intro L γd
   simp only [member, ImgR.ofParts, parts, FDB]
-  iintro H
+  iintro ⟨H, -⟩
   iunfold isDataStoreUB at H
   icases H with ⟨%γf, %g, -, -, Hs, -⟩
   iunfold dataStoreB at Hs

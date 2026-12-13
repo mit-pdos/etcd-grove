@@ -405,13 +405,11 @@ theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
     (fun cfg H γs im rm => hBS cfg (.held H γs im rm))
     hPin c img eqD γd γf WLb cfg hdd g
 
-/-- (I-F, I-B, I-S; Data/K1 leads 32, 34; the posted client of `dataBornSnapshot_wp`) **`bootstrapSnapshot(cfg)` at
-the pre-open handle** (`dataU.bootstrapSnapshot.spec`'s content at `FDB`, at a first start, with or without a snapshot
-directory an earlier attempt left): from `isDataStoreUB` with the member directory made at the store pinned to `γd`,
-the handle back and the snapshotter handle at the same store. Its callees: `bootstrapSnapshot.spec` (every mode) and
-the prefix's triples at every pin (`snapSteps.cleanPinSpec`, `cleanPinSpec_holds`). -/
-theorem dataBornSnapshotUB_wp (L : GooseLocalGS GF)
-    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.spec (GF := GF))
+/-- I-B, I-S. Bootstrap over the pinned store with the two directory modes available separately. -/
+theorem dataBornSnapshotUB_modes (L : GooseLocalGS GF)
+    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.specLent (GF := GF))
+    (hHeld : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ cfg H γs im rm, bootstrapSnapshot.specAt (GF := GF) cfg (.held H γs im rm))
     (hPin : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ∀ _ : backend.FsNoErrAll, snapSteps.cleanPinSpec (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -432,7 +430,7 @@ theorem dataBornSnapshotUB_wp (L : GooseLocalGS GF)
   ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
   subst ef
   obtain rfl := gnAtB_agree hg hg'
-  wp_apply (dataBornSnapshot_wp L hBS hPin c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
+  wp_apply (dataBornSnapshot_modes L hBS hHeld hPin c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
     as %ss ⟨Hv, Hh⟩
   · try iframe Hpkg Hz
     try iframe #
@@ -446,6 +444,63 @@ theorem dataBornSnapshotUB_wp (L : GooseLocalGS GF)
   iexists γf, g
   iframe Hpin Hh
   ipureintro; exact hg
+
+/-- (I-F, I-B, I-S; Data/K1 leads 32, 34; the posted client of `dataBornSnapshot_wp`) **`bootstrapSnapshot(cfg)` at
+the pre-open handle** (`dataU.bootstrapSnapshot.spec`'s content at `FDB`, at a first start, with or without a snapshot
+directory an earlier attempt left): from `isDataStoreUB` with the member directory made at the store pinned to `γd`,
+the handle back and the snapshotter handle at the same store. Its callees: `bootstrapSnapshot.spec` (every mode) and
+the prefix's triples at every pin (`snapSteps.cleanPinSpec`, `cleanPinSpec_holds`). -/
+theorem dataBornSnapshotUB_wp (L : GooseLocalGS GF)
+    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.spec (GF := GF))
+    (hPin : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ _ : backend.FsNoErrAll, snapSteps.cleanPinSpec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (γd : GName) :
+    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        isDataStoreUB c img eqD L γd ∗
+        ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ memberMadeB c L g }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot)) (Val #cfg))
+    {{ (ss : Loc), RET #ss; isDataStoreUB c img eqD L γd ∗
+        ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ snapHB c L g ss }} := by
+  exact dataBornSnapshotUB_modes L (G := G)
+    (fun cfg R jm qm hm sn nl q r Ld LdJ => hBS cfg (.lent R jm qm hm sn nl q r Ld LdJ))
+    (fun cfg H γs im rm => hBS cfg (.held H γs im rm))
+    hPin c img eqD cfg hdd γd
+
+/-- I-S, I-W. At `FDB`, the floor pinned by the snapshotter agrees with the one in
+`dataInvB`, so its initial WAL bound supplies the remaining field of `snapUB`. -/
+theorem dataU.bootstrapSnapshot_holdsB (L : GooseLocalGS GF)
+    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.specLent (GF := GF))
+    (hHeld : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ cfg H γs im rm, bootstrapSnapshot.specAt (GF := GF) cfg (.held H γs im rm))
+    (hPin : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ _ : backend.FsNoErrAll, snapSteps.cleanPinSpec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (p : BackendPU GF) :
+    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    dataU.bootstrapSnapshot.spec (FDB c img eqD p L) cfg := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  intro γd
+  simp only [FDB]
+  iintro %Φ ⟨#Hpkg, #Hz, ⟨Hst, Hm⟩, #Hboot⟩ HΦ
+  iunfold memberMadeUB at Hm
+  iapply (dataBornSnapshotUB_modes L hBS hHeld hPin c img eqD cfg hdd γd) $$ [Hst Hm]
+  · iframe Hpkg Hz Hst Hm
+  iintro !> %ss ⟨Hst, %γf, %g, #Hpin, %hg, Hsnap⟩
+  iunfold dataInvB at Hboot
+  icases Hboot with ⟨%γf', %g', %w0, #Hpin', %hw, -, #Hwal⟩
+  ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
+  subst ef
+  iapply HΦ
+  iframe Hst
+  iunfold snapUB
+  iexists γf, g, w0
+  iframe Hpin Hwal Hsnap
+  ipureintro; exact ⟨hg, hw.2.1⟩
 
 end core
 

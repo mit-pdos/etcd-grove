@@ -419,14 +419,15 @@ theorem memberUN_sub_dataMB : (↑memberUN : CoPset) ⊆ dataMB := by
     ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩,
     fun hn => h4 q ⟨hq, hn⟩⟩
 
-/-- **The born store's `DataUI` (`FDB`)**: replaces M1's `FDU` on `X04.member`, pairing `dataInvB`, `isDataStoreUB`,
-`memberMadeUB`, `isDataStoreOB`, `snapUB`, `openCertB`, `backendB`, `backendHoB`, `finB`, `preFinB_U`, and `finShotB_U`. -/
+/-- I-B, I-S, I-W. The born store's `DataUI` at `X04.member`. The initial handle carries the
+persistent `dataInvB` through both directory touches. The snapshot call uses its WAL bound
+to construct `snapUB` and returns the ordinary pre-open handle. -/
 def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  { isDataStoreU := isDataStoreUB c img eqD L
-    isDataStoreUD := isDataStoreUB c img eqD L
-    isDataStoreUM := fun γd => iprop(isDataStoreUB c img eqD L γd ∗ memberMadeUB c L γd)
+  { isDataStoreU := fun γd => iprop(isDataStoreUB c img eqD L γd ∗ dataInvB c img eqD L γd)
+    isDataStoreUD := fun γd => iprop(isDataStoreUB c img eqD L γd ∗ dataInvB c img eqD L γd)
+    isDataStoreUM := fun γd => iprop((isDataStoreUB c img eqD L γd ∗ memberMadeUB c L γd) ∗ dataInvB c img eqD L γd)
     isDataStoreUS := isDataStoreUB c img eqD L
     isDataStoreO := isDataStoreOB c img eqD L
     dataInvU := dataInvB c img eqD L
@@ -485,7 +486,7 @@ theorem isDataStoreUM_codeB (c : DataNU) (img : GooseLocalGS GF → w64 → back
         CodeDB c img eqD L γd γf (walLbF (P := skelP) walOf γf) ∗ memberMadeB c L g := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   simp only [FDB]
-  iintro ⟨Hst, #Hm⟩
+  iintro ⟨⟨Hst, #Hm⟩, -⟩
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
   iunfold memberMadeUB at Hm
@@ -634,7 +635,9 @@ theorem allocB_stores_pinned (c : ClusterNames) (d : Deployment) (bl : List LogE
   isplitl [Hpr]; · iexact Hpr
   isplitl [Hwi]; · iexact Hwi
   isplitl [Hda]; · iunfold dataAbsU; iunfold dataAbsU at Hda; iexact Hda
-  iframe His Hdi Hpw Hpd Hpf
+  -- The caller keeps its own copy of the persistent invariant for the crash path.
+  isplitl [His]; · iframe His Hdi
+  iframe Hdi Hpw Hpd Hpf
   iunfold WalU.walUnlentU at HU
   iunfold WalU.walUnlentU
   iexact HU

@@ -105,7 +105,7 @@ theorem dataHandoverPin
   refine ⟨fun _ γd γf => bornPinD (GF := etcdDistGF) γd γf, fun _ _ _ => inferInstance, fun _ _ _ => .rfl, ?_, ?_⟩
   · intro L γd
     simp only [member, ImgR.ofParts, parts, FDB]
-    iintro H
+    iintro ⟨H, -⟩
     iunfold isDataStoreUB at H
     icases H with ⟨%γf, %g, #Hp, -, -, -⟩
     iexists γf
