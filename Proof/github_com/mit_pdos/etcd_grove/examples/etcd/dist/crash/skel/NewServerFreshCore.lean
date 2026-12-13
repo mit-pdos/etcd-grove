@@ -51,6 +51,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.New
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft__newRaftNode
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.newCorruptionChecker
 public import Spec.go_etcd_io.etcd.server.v3.lease.NewLessor
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrNoGrant
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
 public import Proof.go_etcd_io.etcd.server.v3.lease.RdPool
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__SetTxPostLockInsideApplyHook
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedServer__Close
@@ -404,6 +406,9 @@ theorem NewServer.wp_proofFreshCore
     ρ.rd.kv.log0 = [[], []] →
     -- (D67 lead 12; stage 1, auth off, as `NewServer.specRCore`) the boot's meta-read mode `!au = true`
     ρ.rd.kv.au = false →
+    -- (I-L; G1, D67 lead 18) no lease grant in the cluster (theorem A's `lmOf d = .none`): the store's lease deletes keep
+    -- the installed `srvPr` (`srvPr_rbUpdAll_noGrant`)
+    ρ.rd.kv.lg = false →
     mvcc.batchLimitOk cfg.CompactionBatchLimit' →
     v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
     v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
@@ -525,7 +530,7 @@ theorem NewServer.wp_proofFreshCore
             srvStop.keepL srv cfg E γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir')) }} := by
   haveI := Hp.1
   letI : GooseLocalGS GF := hG.goose_localGS
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Ko Sd γf HSdL HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hau Hcbl Hmrb Hmto Hcb HNx0
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Ko Sd γf HSdL HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hau Hlg Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -933,12 +938,13 @@ theorem NewServer.wp_proofFreshCore
     simpa using h
   -- (the backend-model predicate stage, part 2) the hook values' bit at the open, `true`: the boot
   -- data's meta keys are the protocol's (`Hm0`)
-  icases backend.newPostKM_hvV _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
+  icases Hnew with ⟨%Hk, Hnew⟩
+  icases backend.newPostKM_hvV _ _ _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
   · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
   imod (hBSM N ({ d with cm := true } : mvcc.KBReal)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) D E₀ γbe (some i0)
-      (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) Hbnd HrbN HbP HlP rfl Hkey0 HnoCmp)
+      (fun _ => srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (fun _ => Hk) Hbnd HrbN HbP HlP rfl Hkey0 HnoCmp)
     $$ [Hnew Hlate HγbW]
     with ⟨%γp, #HWBp, #HWA0, HWreg, #Hstock, HstoF, #HB, #HSC, Hhook, Hrbo, HbkP, HoB, HrdA, Hopen, HrtA,
       Hwb, HrtX, HnOk⟩
@@ -947,17 +953,20 @@ theorem NewServer.wp_proofFreshCore
     isplitl [Hlate]
     · iexact Hlate
     isplitr
-    · iapply mvcc.rbUpdAll_true
+    · iapply (srvPr_rbUpdAll_noGrant ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls (by simp [HρRaft]) Hlg)
+      iframe Hkvinv Hsrl
     isplitr
     · imodintro; iExactEq Hsz; rfl
     iexact HγbW
   -- (the instance's names and parameters are `d`'s)
   ihave #HBS : backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) iprop(True) d.be $$ [HB]
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) iprop(True) d.be (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) Hk
+      $$ [HB]
   · iExactEq HB; rfl
-  ihave #HB := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be $$ HBS
+  ihave #HB := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be _ $$ HBS
   ihave #HSC : backend.isStopChansM d.γB d.P (mvcc.api.mvccW d.gx)
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) d.be (some i0) $$ [HSC]
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) d.be (some i0) (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
+      $$ [HSC]
   · iExactEq HSC; rfl
   ihave Hhook : backend.plHook d.γB func.nil $$ [Hhook]
   · iExactEq Hhook; rfl
@@ -999,12 +1008,20 @@ theorem NewServer.wp_proofFreshCore
   have hrecs : backend.bktEnts (((backend.rbData d.P D).lookup go!"lease").getD ∅) =
       ([] : List (w64 × w64 × w64)).map lease.leaseRecEnc := by
     rw [hLe]; simp [backend.bktEnts]
-  ihave HU0 := backend.rbUpdS_true (GF := GF) (fun _ => True) (backend.rbData d.P D)
-    ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))
+  -- (I-L; G1, D67 lead 18) the lessor's lease-bucket creation keeps the installed `srvPr`: before the auth revision,
+  -- in the boot window (`srvPr_rbUpdS_bootWin`), every rest bucket empty after it
+  ihave HU0 := srvPr_rbUpdS_bootWin (GF := GF) ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls (fun _ => True)
+    (backend.rbData d.P D)
+    ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅)) trivial
+    (by rw [hDl go!"auth" (by decide)]; first | rfl | simp)
+    (fun n hn _ => bootBkOk_of_getD_empty n (by
+      by_cases hnl : n = go!"lease"
+      · subst hnl; rw [GMap.lookup_insert, hLe]; rfl
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm hnl)]; exact hDl n hn))
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       [] (fun _ => W64 0) [] γl
-      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (fun _ => iprop(True)) trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
+      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
     $$ [$HU0 Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin⟩
   · iframe HB Hclok
@@ -1120,7 +1137,7 @@ theorem NewServer.wp_proofFreshCore
       iframe Hopen HoPs Hshares
     ipersist Hb
     ipersist Hsto
-    wp_apply (hBSCM b bs sto bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (fun _ => iprop(True))
+    wp_apply (hBSCM b bs sto bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
       d.be (some i0)) $$ [HoO1]
     · iframe Hb Hsto Hbk HB HSC HoO1
       ipureintro; exact Hbe0
@@ -1486,7 +1503,7 @@ theorem NewServer.wp_proofFreshCore
     isplitl [HrtX HokO]
     · iframe HokO; iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtX; iExactEq HrtX; rfl
     iintro !> %Φ' !> - HΦ'
-    wp_apply (h61 d.γB d.P _ _ (fun _ => iprop(True)) d.be) $$ [$HB] as %rt #Hrtf
+    wp_apply (h61 d.γB d.P _ _ (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) d.be) $$ [$HB] as %rt #Hrtf
     iapply HΦ'
     iapply (bk_claimReadTxV h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt D)
     iframe Hbkpkg Hschpkg HB Hrtf HokP
@@ -1500,7 +1517,7 @@ theorem NewServer.wp_proofFreshCore
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
   · iPkgInit
   ihave #Hget := alarmGetIs_empty hAG alst d.be $$ [$Hv3apkg $HalS]
-  ihave #HquotaBe := apply.quotaBackend_of_isBackend _ _ _ _ _ $$ HB
+  ihave #HquotaBe := apply.quotaBackend_of_isBackend _ _ _ _ _ (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) $$ HB
   wp_apply (h33 s cfg.Logger' alst bc.cl' _ _ _ _ _ _ cfg.QuotaBackendBytes'
       cfg.WarningApplyDuration' (DFrac.own 1) (alarmEmpty alst d.be) true Hbuq) $$ [be HalOn]
     as %ua ⟨be, HalOn, %up, %uopts, %Hua, %Huopts, Hulate⟩
@@ -1523,7 +1540,7 @@ theorem NewServer.wp_proofFreshCore
       (lkStepR_writer_hook γA γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil)) as %hook ⟨%Hhknn, #Hhks⟩
   · iframe HsCI
   (try wp_auto)
-  wp_apply (h35 d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (fun _ => iprop(True)) d.be (srvOpenQ M) func.nil hook)
+  wp_apply (h35 d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) d.be (srvOpenQ M) func.nil hook)
     $$ [Hopen Hhook Hwb] as ⟨Hopen, Hhook⟩
   · iframe HB
     unfold backend.wbTok
@@ -1722,7 +1739,7 @@ theorem NewServer.wp_proofFreshCore
     · iframe Hcld Hrds HmB
     ipersist Hb
     ipersist Hsto
-    wp_apply (hBSCM b bs sto bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (fun _ => iprop(True))
+    wp_apply (hBSCM b bs sto bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
       d.be (some i0)) $$ [HoO1]
     · iframe Hb Hsto Hbk HB HSC HoO1
       ipureintro; exact Hbe0
