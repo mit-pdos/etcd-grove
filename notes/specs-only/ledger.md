@@ -49705,7 +49705,34 @@ tier); nothing in theorem A's closure.
   `etcdserver.Assumptions` (every user already has it); `walRestRep` keeps its `HeapGS` parameter (`let _ := hG` in the
   `.none` arm: `walNoneT` names none), so callers' `(hG := …)` are unchanged.
 Decision: as above (T1).)
-(Addendum 11, 2026-12-13, T1 P1.c′ lead 2 (`z4-t1-p1c/2026-12-13`). **Option (b), as decided by zeldovich-4: the
+(Addendum 11, 2026-12-13, T1 lead 21. **G2 option B for the fixed founders: the snapshot-only cut retired; the gate's
+`floor` restored.** Untrusted (defs tier, `m1/WalG2Prefix` new, `m1/WalP1Gate`); nothing in theorem A's closure or in
+`etcd_robust.spec`'s. Supersedes Addendum 6's decision (route the snapshot-only image to the real restart).
+- **Decision** (codex-1, #92 7672450562, "B for the fixed founders", after five pinned Go test groups × 20 and the code
+  reading there): on reachable histories no received-snapshot `Ready` reaches a founder while it holds its initial
+  durable raft state, before `SaveSnap`; codex-1 supplies that exclusion (a positive-term entered reCamp key against
+  `ownDurGhost` at `RaftState.init`). The WAL side states and uses it, on reachable histories only.
+- **The interface** (`WalG2Prefix.walBootFirst b Hs`, posted to codex-1 as `t1/post-92-t1-g2-0.md`): the history's first
+  operation that writes a record is a `Save` whose hard state commits at least `b` (`cl.bootLen`). Over the history only
+  (movable below `HistOkK`). Arbitrary WAL histories are not strengthened: the WAL's own laws are unchanged, and the
+  predicate is a fact of the kit's history that raft's durability provides.
+- **Proved (WAL side):** `walBootFirst_nil`, `_take` (crash prefixes), `_snoc` (the one producer obligation: an append
+  at a history that wrote nothing writes nothing or is that `Save`), `_snoc_nowrite`, and the monotonic preservation
+  `_snoc_written`/`_append_written` (no obligation once written); the prefix lemma `walBootFirst_lastCommit`/
+  `walBootFirst_floor`: with `walCommitMono` every written prefix reads commit ≥ `b`. The blank/torn cut (`walNz = []`)
+  keeps its zero endpoint.
+- **The gate** (`WalP1Gate`): `P1Iface.floor` (a law, with Addendum 6's `∨ σ = walFresh`) becomes the field `hist`
+  (`FreshHist Hs n → n ≤ |Hs| ∧ walCommitMono Hs ∧ walBootFirst cl.bootLen Hs`, codex-1's producer) and the theorem
+  `P1Iface.floor` with its pre-Addendum-6 statement (every written prefix reads at least the boot commit), from
+  `walBootFirst_floor`. `walP1Fact`'s last conjunct, `walP1Fact_cut` and `walP1_cutRest` lose the `walFresh` disjunct;
+  `walP1_gate`'s third endpoint (snapshot-only, `contents? = some walFresh`) is removed: unreachable under B.
+- **Unchanged:** W33/C12/W06, `savedBootR`, W07, `WalU`. The nonissue
+  `etcd-first-ready-snapshot-only-wal-restarts-empty.md` stays a nonissue (the receiver behaviour is real; no honest
+  sender); its "Proof" section now says the proof excludes the input under B.
+Decision: as above (T1; codex-1 owns `hist`'s producer).)
+(Addendum 11, 2026-12-13, T1 P1.c′ lead 2 (`z4-t1-p1c/2026-12-13`; numbered 11 concurrently with T1 lead 21's G2
+Addendum 11 above, merged in `z4-t1-int`: the citations "W45 Addendum 11" in `WalU`, `WalULend`, `FacadeRaft` and
+`WalDataCrash` are this one, those in `WalG2Prefix`, `WalP1Gate` and the nonissue the one above). **Option (b), as decided by zeldovich-4: the
 unborn store keeps the deposit from the lend to the fresh keep's handover; before the edit.** Untrusted (defs tier);
 `FreshSpecs.crashRS` keeps its empty-WAL post (Go: no `Save` before `Start`, `server.go:531`).
 - **The deposit is the durability's exclusive kit**: its crash token `tk`, the stop's token and the loop's half of the
@@ -49733,7 +49760,25 @@ unborn store keeps the deposit from the lend to the fresh keep's handover; befor
   `dghostVar (auxUOf γw).2.1 DFrac.discard (depNamesU νk)` (persistent) and the core's post carries the view;
   `freshComplete`/`freshSeam.law` stop demanding it. Not in this step.
 Decision: as above (T1, zeldovich-4's option (b)).)
-(Addendum 12, 2026-12-13, T1 P1.c′ lead 2 (`z4-t1-p1c/2026-12-13`). **The producer of the first boot's lent residue
+(Addendum 12, 2026-12-13, T1 lead 21. **The gate's `hist` at the crash's cut; `alloc` produced at the member.**
+Untrusted (defs tier: `m1/WalG2Prefix`, `m1/WalP1Gate`, new `m1/WalP1Alloc`); nothing in theorem A's closure or in
+`etcd_robust.spec`'s. Coordinator's split (2026-12-13): `crash`/`FreshHist` are T1 lead 22's, `create` is
+`walCreate_member`, `lend`'s producer is P1c lead 2's (`walLentImgK0` from `storeLent`); the rest of the gate is T1 lead 21's.
+- **`P1Iface.hist` weakened to what a crash callback has** (before the edit): Addendum 11's `walCommitMono Hs ∧
+  walBootFirst cl.bootLen Hs` of the whole history becomes, for every cut `j` from the synced mark,
+  `walCommitMono (Hs.take j) ∧ walBootFirst cl.bootLen (Hs.take j)`. `rnDurK_crash.law` hands its callback
+  `walCommitMono (Hs.take j)` per cut, not the whole history's; `walBootFirst` is prefix-closed (`walBootFirst_take`), so
+  the old form implies the new. `P1Iface.floor` keeps its statement (now through `walBootFirst_floor_cut`, new: the
+  prefix lemma at a whole history).
+- **`alloc` produced** (`WalP1Alloc.walP1_alloc_member`, new, no spec change): `P1Iface.alloc`'s statement at the
+  member's real first-boot input `bootR` (the cluster's boot lower bound, `WalU.RestW` and the born store's `RestDBw` at
+  an `armU` triple) and the leftover `unbornR γw γf` (everything `allocB_stores_pinned` returns but the pins and
+  `walPinPend γf`, which it splits out of `PreDB`): `allocB_stores_pinned`, then `dataInvB`'s `bornPinD`, `walBootPin`
+  and `¬ walSyncedPos`, and `PreDB`'s `walPinPend` at the same `γf` (`bornPinD_agree`).
+Decision: as above (T1 lead 21).)
+(Addendum 12, 2026-12-13, T1 P1.c′ lead 2 (`z4-t1-p1c/2026-12-13`; numbered 12 concurrently with T1 lead 21's
+Addendum 12 above, merged in `z4-t1-int`: the citations in `WalU`, `WalULend` and `WalULentProd` are this one, those in
+`WalP1Alloc`, `WalP1Cut` and `WalP1Gate` the one above). **The producer of the first boot's lent residue
 `walLentImgK0` (T1 lead 18's `m1/WalULentImg0.lean`, post-92-t1-w45-9), before the edit.** Untrusted (defs tier), no
 spec of a Go function, no final statement.
 - **Need**: `walKeep_crashK_img0` takes `crashed -∗ |={⊤}=> walLentImgK0 L ℓ h m` (the area's persistent part, its crash
