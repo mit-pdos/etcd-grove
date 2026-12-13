@@ -53112,3 +53112,13 @@ existing signature. No Go assumption or change to the stop or run contracts.
   checks the original openSeedHk, the general Hk producer and both request consumers with core
   axioms. This does not produce a raft-term certificate from metaRkOk. No changes to the trusted
   model, axiom contracts, final theorem, or snapshot observation type.
+
+### 2026-12-13 — Share the initial readTx.mu reader stock (I-B)
+
+NewLemmas.init_RWMutex_guard and NewAlloc.backend_initGuarded and
+backend_initG all require the entire initial stock of read-lock tokens
+for the same RWMutex protocol. The guarded constructor exposed a third
+copy of that count. Name the stock once at the guard and use the same
+predicate in both constructor proofs. All three take the same tokens
+as before by definitional equality. The thread and reader bounds,
+public specifications and bounds baseline are unchanged.
