@@ -49217,3 +49217,29 @@ No interface hypotheses; no trusted text or axiom changes.
   (vacuous, `adminAdmitted = False`) move with the chain.
 - **Polarity.** The store's specs ask less (a lent contract is implied by the default one), so each proved spec claims more;
   `authWAtHook` is stronger (a premise of `authSchemaSrv`, realized: no axiom). No axiom or trusted text.
+
+## 2026-12-13 — D67 step 3b, mvcc: the store's batch transaction and mvcc's API carry the lent read; the lessor's `Revoke` at it (branch `z4-t3-d67/2026-12-12`; T3, lead 10; RECORD, implements 4ca16693ab7/5b4bcc60623, before the edit is committed)
+
+- **The store's batch transaction** (I-B → I-L): `mvcc.batchTxSpecG`, `isBatchTxG`, `isKeyBackendG` (and `RestoreRecs`'
+  `isKeyBackendGR`) take a last `BL : Loc → backend.RView → IProp GF` (default `True`); `LockInsideApply`'s hook clause takes
+  the hook's triple lent `BL rtx rv` and given it back (`□ ∀ rtx rv, {{ P ∗ Pre ∗ BL rtx rv }} f() {{ Q ∗ BL rtx rv }}`).
+  The store's instance is at `mvcc.kbBL γ.kb` (new, InvStore: `rtHeldBL d.γB d.P d.be` of the real backend `kb = some d`,
+  `True` over mvcc's assumed backend): `physOk`, `storeBackend(T)`, `storeBackendTR`, `storeSessT`, the write transaction's
+  `#Hbt`. The bridge (`bt_lockIn`, `isKeyBackendG_of_backend(C)`) gives the backend's arm as is, at `rtHeldBL γ P b` (no
+  more `hookBL_of_triple`). The laws over the contract (`ContractLaws`' weaken/congrDel, `_noNil`, `_wand`, `_cmpOn`,
+  `batchTx_readerD`, `lockedIs_unlock`) are generic in `BL`; `isKeyBackendG_unlend` (a contract that lends a read serves a
+  hook that does not read; `syncWatchers`' range, which never locks).
+- **The store's critical sections** carry it at `kbBL γ.kb`: `writeCtxM`'s set arm (store `Write`), `lockCtxM`'s set arm by
+  the new `mvcc.csContractL P f Pre Q Post BL` (`csContract` with the lent triple; `updateCompactRev`, the resumed
+  compaction's `resumeCtxM` at `kbBL (some d')`); `SetScheduledCompact.spec`/`SetFinishedCompact.spec` quantify `BL` last
+  (`lockArmS` takes it); `store.Write.spec_R` (the old readers' statement, plain triple) frames.
+- **mvcc's API** (sealed `mvcc.api.storageBL B`: the storage's `kbBL`; law `storageBL_etcd` in `EtcdBackend.lean`, the real
+  backend's `rtHeldBL`): `hookRun … (storageBL B)` in `mvccDeleter`, `KV.Write`, `KV.Txn` (both), `KV.Compact(C)`,
+  `KV.Restore` (`B'`), `New`/`NewStore` (the resumed compaction); the proofs pass `hookRun_lent`'s arm as is.
+  `writeView` Put/DeleteRange API lemmas and `mvccDeleter_intro` follow.
+- **The lessor's `Revoke`**: `lease.lessor.Revoke.spec` and `apply.revokeClause` take `hookRun … (mvcc.api.storageBL B)`
+  (passed to `mvccDeleter`).
+- **Boundary, temporary**: callers of these specs outside mvcc that still hold the contract at the default lend it at the
+  call (`mvcc.api.hookRun_lend`), until the chain carries the read (step 3b's chain).
+- **Polarity.** Each spec asks less of its caller (a lent arm is implied by a plain one), so each proved spec claims more;
+  `revokeClause`, a set of such triples, is stronger. No axiom or trusted text.
