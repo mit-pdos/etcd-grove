@@ -48430,3 +48430,22 @@ No trusted text, axiom or theorem A statement changes.
 - (same day, follow-up) `NodeStartSpecRK` also states raft's view: `m = Membership.simple (srvMemIds (W64 0) γr.boot
   k0 A₀)` (I-N, the node's `srvCfgOkN` row at the start). The core passes exactly that `m`; it pins `m` for the
   prover (lawSeam) inside the bootstrap batch, where `confView`'s `confAt` arm alone would allow the voters.
+
+## The restart mode's commit receipt is the generation's WAL bound, #92 7666892490
+
+I-W, I-S. data-r5 lead 10, 2026-12-13. After the merge of member-start's
+step D (`70ea10e3d82`: `RestartSeam.Sd`, `modeAt`'s `Own := K.Sd`), the
+restart mode still sets `Cb := True`. So `bornTicket_rmOpt`
+(`m1/RestartDMBRmSup.lean`, which needs `Ld.Cb n ⊢ WLb n`) cannot be
+applied at the restart. Change: add `RestartDM.Cb : GName → GName → Nat
+→ IProp` and `RestartSeam.Cb : Nat → IProp`, with `modeAt`'s last field
+`K.Cb`. `KSwalk` and the member's `seams` set `Cb := (DM L).Cb γd γf`.
+The born store (`restartDMB`) sets `Cb _ γf n := WLb L γf n`, the
+generation's WAL bound, the same `WLb` its removal row `rmTB γf (WLb L γf)`
+is at.
+
+Obligation, on the producer of the mode's `Cb` (`applySnapshot`/
+`SaveSnap`'s caller at the restart, codex-1's Cb/NC path,
+`dc8f84ab362`): `WLb L γf n`, the generation's durable WAL bound. That
+path already produces the fresh mode's `Cb`. No trusted text, axiom or
+final-statement definition changes. Premise side of theorem A only.
