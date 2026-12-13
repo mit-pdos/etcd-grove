@@ -88,7 +88,8 @@ private theorem original_read (w : WalAbs) (Hs : WalHist) (σ : StorContents)
 /-- I-W, I-R. W33. One store owns the state, with both the recovered and the live bounds
 tied to its boot commit. One external credit opens the store on crash. -/
 theorem walOpen (a : Inputs) :
-    let R := member c d bl i (pinInputs a)
+    let R := { member c d bl i (pinInputs a) with RestW := fun L w =>
+      let Q := parts c d bl i (pinInputs a); iprop(Q.RestW L w ∗ ⌜savedBootR c.γ.cl (memberIdD d i) w⌝) }
     ∀ (L : GooseLocalGS etcdDistGF) (E : CoPset) (γd γf : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)
       (A : List Nat) (x : DiskImage) (m : Skel.Model.MemberDur R.K.P),
     ¬ Perennial.EtcdGrove.Skel.Model.allBlank R.K.P (Perennial.EtcdGrove.Skel.Model.hist (R.K.αw w)) → WOk C (R.K.αw w) A →
@@ -106,7 +107,7 @@ theorem walOpen (a : Inputs) :
   have hs := walSavedAbs_of_notBlank (w := w) hn
   dsimp only [R, member, ImgR.ofParts, parts, memberParts, extra, realExtra, WalU.RestW,
     skelK, pinInputs, realSD]
-  iintro Hrest HC Hsd Hboot Hpend Hproto
+  iintro ⟨Hrest, %hbootSaved⟩ HC Hsd Hboot Hpend Hproto
   imod realE_raftOpenS c d bl i L E x $$ Hproto with
     ⟨%γr, %xc, HS, Hct, #Hrows, #Himg, Hcode, Hrh⟩
   ihave #Hcl : isCluster cl srvClusterN $$ []
@@ -122,7 +123,7 @@ theorem walOpen (a : Inputs) :
   icases crashK.crashImageR_facts cl x.S x.σ $$ Hci with ⟨-, %hf⟩
   icases walRestW_pins ℓ cl w dd x m hs hm hx hf $$ Hrest0 with ⟨%hr, Hrest⟩
   imod mono_nat_own_alloc (GF := etcdDistGF) x.σ.commit with ⟨%γb, Hb, #Hlb⟩
-  imod storeR_allocW33 ℓ cl id sd γd γf w x.S x.σ C A E hs hr hw γb xc $$
+  imod storeR_allocW33 ℓ cl id sd γd γf w x.S x.σ C A E hs hr hbootSaved hw γb xc $$
     Hb Hrest HC Hsd HS Hbox with
       ⟨%γw, %area, #Hbind, Habs, Hwh, Htk, #HsdAt, #Hinv, #Hkeep, Hfresh, Halloc,
         %n, %Hs, Hpin, #Hhist, #Htorn, %ha⟩
@@ -159,7 +160,7 @@ theorem walOpen (a : Inputs) :
     isplitl [Hbounds]
     · iExactEq Hbounds; rfl
     isplitl [Hrest']
-    · iExactEq Hrest'; rw [hctx']
+    · iExactEq Hrest'; rw [hctx']; rfl
     isplitl [Hpx]
     · unfold realProtoX
       isplitl [Hpx]
