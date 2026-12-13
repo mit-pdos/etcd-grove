@@ -40386,3 +40386,29 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      (`srvLtOff` gains it, server-side, 0 axioms). Preferred.
      (b) `apply.ltAnc false`'s post says the last anchor is the pre's or at `E.ix` (`ltHalf` takes the pre's last index):
      a signature change through the chain's triples (`applierTriples`, `Contracts`, every applier). Not recommended.
+- **Session 31 (2026-12-13): Session 30's option (a) decided and done; B9's mark and its step lemma, not yet wired.**
+  1. **Decision.** The user's rule of 12-12 (#92 7658355232: untrusted changes need no approval; only axioms,
+     trusted-model text, the final statement and the definitions those are written in go to review, which show as a
+     `tcb --check` row moving) and coordinator-E (#84 7663340294: "(a) is ours to do").
+  2. **(a), implemented.** `lease.ltOwn γl ans` (`InvLessor.lean`) is `∃ γt, lessorPinT γl γt ∗ monoListAuthOwn γt.an ½
+     ans ∗ ⌜ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 < y.2.1)⌝ ∗ [∗list] x ∈ ans, ltCert γl x`. Producers: `NewLessor`
+     (`NewLessorAlloc`: the singleton's order, its certificate from `□ Ψ (a0, D0)` by `ltPsiPin_cert`, as the lock's
+     half), `lessorLtMu_snoc_new` (`Grant`/`Revoke`/`Recover`: the order from `ltOk_snoc_new`'s, the new certificate the
+     passed one); `lessorLtMu_ltOwn_agree` gives them back. No spec text changes (every other file holds `ltOwn`
+     opaquely). New: `ltOwn_facts` (lower bound, order, certificates; `ltOwn` kept), `ltOwn_lb_prefix` (a lower bound is
+     a prefix), `ltLast_ord` (an extension's last anchor is the old last or above it). `ltOwn` reaches the 4 known
+     axioms' pre side through `apply.ltAnc` (Session 30, 3).
+  3. **B9's mark (`InvRequest.lean`, beside `appliedFloor`; not yet in `srvAppliedBodyM`).** `ltDomAt γr i D` (`ltPsi γr
+     (i, D)` unfolded: `KVAuthModel` is above `InvRequest`), `ltMark γl γr a` (the design's text plus `⌜ai0 ≤ x.a⌝`),
+     `ltMark_init` (the first anchor at `a`), `ltMark_step` (Session 30's argument: old mark, the apply thread's
+     `ltOwn ans`, the last anchor's certificate at its index and its domain at `a'`, with `a' = a + 1` or the last
+     anchor at `a'`, give the mark at `a'`).
+  4. **Wiring, planned (implementation choice).** The mark goes INSIDE `appliedFloor` (`∃ am, ltMark (mvccLeases E.γ) γr
+     am ∗ ⌜uint.Z am = uint.Z a + (if p then 1 else 0)⌝`): then no `srvAppliedBodyM` opener changes, `setAppliedIndex`
+     (`appliedFloor_publish`) keeps `am` (its spec unchanged), `appliedFloor_raise` frames it, and the writers are
+     `appliedFloor_set` (predeposit: `am` to `a + 1`; jump: to the snapshot's index, `Recover`'s anchor there) and
+     `appliedFloor_init`. Their step inputs come from the apply thread's rest (`srvRestM_floor`, which already lends the
+     floor's claim: it lends `ltOwn` from `srvLtAt` and gives the endpoint domain) at the 5 `applied_predepositM` sites
+     (`EtcdServer__apply`, `EtcdServer__applyEntryNormal` ×3, ...), the one `applied_jumpM` site (`ApplyAllSnap`), the
+     off mode's `applied_predeposit`/`applied_jump`, and the 3 `appliedFloor_init` sites (`ServerOn`, `BuildAlloc`,
+     `NewServerRFacts`). Law `ltMark_of_applied` after that. `srvLtOff` gains `ai0 ≤ x.a` then (the off mode's step).

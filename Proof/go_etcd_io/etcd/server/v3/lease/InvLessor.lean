@@ -1150,9 +1150,12 @@ def lessorLtMu (γl : GName) (q : Qp) (hs : List LSnap) : IProp GF :=
   iprop(∃ (γt : LessorTimeNames) (ans : List LtAnc), lessorPinT γl γt ∗ monoListAuthOwn γt.an q.half ans ∗
     ⌜ltOk hs ans⌝ ∗ [∗list] x ∈ ans, ltCert γl x)
 
-/-- **LT's apply-thread half**: the anchors' other half. -/
+/-- **LT's apply-thread half**: the anchors' other half, with their order and their certificates (B9 option (a),
+coordinator-E #84 7663340294, ledger Session 31: the lock's `ltOk` order and `[∗list] ltCert`, carried out of the lock
+so that the apply thread's mark (`ltMark`) can extend its constancy past an anchor it made). -/
 def ltOwn (γl : GName) (ans : List LtAnc) : IProp GF :=
-  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ monoListAuthOwn γt.an (1 : Qp).half ans)
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ monoListAuthOwn γt.an (1 : Qp).half ans ∗
+    ⌜ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 < y.2.1)⌝ ∗ [∗list] x ∈ ans, ltCert γl x)
 
 /-- **A lower bound of the anchors** (persistent). -/
 def ltAncLb (γl : GName) (ans : List LtAnc) : IProp GF :=
@@ -3006,7 +3009,7 @@ theorem lessorLtMu_ltOwn_agree (γl : GName) (q : Qp) (hs : List LSnap) (ans : L
     lessorLtMu (GF := GF) γl q hs ∗ ltOwn γl ans ⊢
       lessorLtMu γl q hs ∗ ltOwn γl ans ∗ ⌜ltOk hs ans⌝ := by
   unfold lessorLtMu ltOwn
-  iintro ⟨⟨%γt, %ans0, #Hp, Ha, %Hok, #Hc⟩, ⟨%γt', #Hp', Ho⟩⟩
+  iintro ⟨⟨%γt, %ans0, #Hp, Ha, %Hok, #Hc⟩, ⟨%γt', #Hp', Ho, %Hpw, #Hc'⟩⟩
   ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
   subst E
   ihave %Hag := monoListAuthOwn_agree γt.an _ _ ans0 ans $$ Ha Ho
@@ -3014,7 +3017,7 @@ theorem lessorLtMu_ltOwn_agree (γl : GName) (q : Qp) (hs : List LSnap) (ans : L
   isplitl [Ha]
   · iexists γt, ans0; iframe Hp Ha Hc; ipureintro; exact Hok
   isplitl [Ho]
-  · iexists γt; iframe Hp Ho
+  · iexists γt; iframe Hp Ho Hc'; ipureintro; exact Hpw
   ipureintro; exact Hok
 
 /-- (LT A5–A7, the domain-changing appenders: `Grant`, `Revoke`, `Recover`) **A new snapshot with a new anchor**: with
@@ -3030,7 +3033,7 @@ theorem lessorLtMu_snoc_new (γl : GName) (E : CoPset) {hs : List LSnap} {ans : 
       monoListAuthOwn γ (1 : Qp).half l ∗ monoListAuthOwn γ (1 : Qp).half l := fun γ l => by
     have := (monoListAuthOwn_fractional (GF := GF) γ l).fractional (1 : Qp).half (1 : Qp).half
     rwa [Qp.half_add_half] at this
-  iintro ⟨⟨%γt, %ans0, #Hp, Ha, %Hok, #Hc⟩, ⟨%γt', #Hp', Ho⟩, #Hcert⟩
+  iintro ⟨⟨%γt, %ans0, #Hp, Ha, %Hok, #Hc⟩, ⟨%γt', #Hp', Ho, -, -⟩, #Hcert⟩
   ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
   subst E
   ihave %Hag := monoListAuthOwn_agree γt.an _ _ ans0 ans $$ Ha Ho
@@ -3039,14 +3042,78 @@ theorem lessorLtMu_snoc_new (γl : GName) (E : CoPset) {hs : List LSnap} {ans : 
   imod monoListAuthOwn_update_app [(hs.length, a, D)] $$ Hfull with ⟨Hfull, -⟩
   icases (hfr γt.an _).1 $$ Hfull with ⟨Ha, Ho⟩
   imodintro
+  have hok' := ltOk_snoc_new Hok ha hdom
   isplitl [Ha]
   · iexists γt, ans0 ++ [(hs.length, a, D)]; iframe Hp Ha
     isplitr
-    · ipureintro; exact ltOk_snoc_new Hok ha hdom
+    · ipureintro; exact hok'
     iapply BigSepL.bigSepL_snoc.2
     iframe Hc
     iunfold ltCert; iexact Hcert
   · iexists γt; iframe Hp Ho
+    isplitr
+    · ipureintro; exact hok'.2.1
+    iapply BigSepL.bigSepL_snoc.2
+    iframe Hc
+    iunfold ltCert; iexact Hcert
+
+omit package_sem in
+/-- (B9, option (a)) **The apply thread's anchors: their lower bound, order and certificates** (`ltOwn` kept). -/
+theorem ltOwn_facts (γl : GName) (ans : List LtAnc) :
+    ltOwn (GF := GF) γl ans ⊢ ltOwn γl ans ∗ ltAncLb γl ans ∗
+      ⌜ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 < y.2.1)⌝ ∗ [∗list] x ∈ ans, ltCert γl x := by
+  have hk : ∀ (γ : GName) (q : Qp) (l : List LtAnc),
+      monoListAuthOwn (GF := GF) γ q l ⊢ monoListAuthOwn γ q l ∗ monoListLbOwn γ l := fun γ q l => by
+    unfold monoListAuthOwn monoListLbOwn
+    have h := Iris.MonoList.auth_lb_op (DFrac.own q) (l.map encodeO)
+    refine Iris.BI.BIBase.Entails.trans ?_ (own_op γ _ _).1
+    rw [← h]
+  unfold ltOwn ltAncLb
+  iintro ⟨%γt, #Hp, Ho, %Hpw, #Hc⟩
+  icases hk γt.an _ ans $$ Ho with ⟨Ho, #Hlb⟩
+  isplitl [Ho]
+  · iexists γt; iframe Hp Ho Hc; ipureintro; exact Hpw
+  isplitr
+  · iexists γt; iframe Hp Hlb
+  isplitr
+  · ipureintro; exact Hpw
+  iexact Hc
+
+/-- (B9) **A lower bound of the anchors is a prefix of the apply thread's.** -/
+theorem ltOwn_lb_prefix (γl : GName) (ans ans0 : List LtAnc) :
+    ltOwn (GF := GF) γl ans ∗ ltAncLb γl ans0 ⊢ ltOwn γl ans ∗ ⌜ans0 <+: ans⌝ := by
+  unfold ltOwn ltAncLb
+  iintro ⟨⟨%γt, #Hp, Ho, %Hpw, #Hc⟩, ⟨%γt', #Hp', #Hlb⟩⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst E
+  ihave %Hv := mono_list_auth_lb_valid γt.an _ ans ans0 $$ Ho Hlb
+  isplitl [Ho]
+  · iexists γt; iframe Hp Ho Hc; ipureintro; exact Hpw
+  ipureintro; exact Hv.2
+
+omit package_sem in
+/-- (B9) **The last anchor of an extension is the old last or above it** (the anchors' order). -/
+theorem ltLast_ord {ansm ans : List LtAnc} {xm x : LtAnc}
+    (hpre : ansm <+: ans) (hm : ansm.getLast? = some xm) (hl : ans.getLast? = some x)
+    (hpw : ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 < y.2.1)) : xm = x ∨ xm.2.1 < x.2.1 := by
+  obtain ⟨r, rfl⟩ := hpre
+  cases hr : r.reverse with
+  | nil =>
+    left
+    have : r = [] := List.reverse_eq_nil_iff.1 hr
+    subst this
+    rw [List.append_nil, hm] at hl; exact Option.some.inj hl
+  | cons y rs =>
+    right
+    have hr' : r = rs.reverse ++ [y] := by
+      rw [← List.reverse_reverse r, hr]; simp
+    subst hr'
+    have hy : y = x := by
+      rw [← List.append_assoc, List.getLast?_concat] at hl; exact Option.some.inj hl
+    subst hy
+    have hxm : xm ∈ ansm := by
+      obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.1 hm; simp
+    exact ((List.pairwise_append.1 hpw).2.2 xm hxm y (by simp)).2
 
 /-- (#90 pg53, S8c) **A TTL record from the pin**: what the pin `Wt` holds of `(γl, id, t)` is a record. -/
 theorem ttlRec_of_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :

@@ -3720,6 +3720,107 @@ theorem appliedFloor_init (E : apply.AEnv GF) (γr : ReadNames) (a c : w64) (A :
   · iapply claimFloor_of_log γr a c A ha hs hc $$ HA
   ipureintro; exact ⟨Int.le_refl _, fun h => by cases h⟩
 
+/-- (#90 keepAliveOnce LT, B9; ledger Session 31) **A lease domain at a raft index** (persistent): every committed prefix
+after the start through `i` has the lease domain `D` (membership). `ltPsi γr (i, D)` unfolded (`KVAuthModel`). -/
+def ltDomAt (γr : ReadNames) (i : Nat) (D : List w64) : IProp GF :=
+  iprop(□ ∀ P : List EntryModel, srvRLogLb γr.raft P -∗ ⌜uint.nat γr.raft.ai0 + P.length = i⌝ -∗
+    ⌜∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ D⌝)
+
+instance ltDomAt_persistent (γr : ReadNames) (i : Nat) (D : List w64) : Persistent (ltDomAt (GF := GF) γr i D) := by
+  unfold ltDomAt; infer_instance
+
+/-- (#90 keepAliveOnce LT, B9; `/shared/tmp/lease-lt-design.md`, ledger Sessions 11, 30, 31) **LT's mark at the index
+`a`** (persistent): a lower bound `ans` of the lessor `γl`'s anchors, its last anchor `x` after the start and at most
+`a`, and the lease domain `x.D` constant over the committed prefixes after the start through `[x.a, a]`. -/
+def ltMark (γl : GName) (γr : ReadNames) (a : w64) : IProp GF :=
+  iprop(∃ (ans : List lease.LtAnc) (x : lease.LtAnc), lease.ltAncLb γl ans ∗
+    ⌜ans.getLast? = some x ∧ uint.nat γr.raft.ai0 ≤ x.2.1 ∧ x.2.1 ≤ uint.nat a⌝ ∗
+    □ ∀ P : List EntryModel, srvRLogLb γr.raft P -∗
+      ⌜x.2.1 ≤ uint.nat γr.raft.ai0 + P.length ∧ uint.nat γr.raft.ai0 + P.length ≤ uint.nat a⌝ -∗
+      ⌜∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ x.2.2⌝)
+
+instance ltMark_persistent (γl : GName) (γr : ReadNames) (a : w64) : Persistent (ltMark (GF := GF) γl γr a) := by
+  unfold ltMark; infer_instance
+
+/-- (B9) **The mark at its first anchor** (the allocation: `NewLessor`'s anchor `x` at the index `a` itself). -/
+theorem ltMark_init (γl : GName) (γr : ReadNames) (a : w64) (ans : List lease.LtAnc) (x : lease.LtAnc)
+    (hlast : ans.getLast? = some x) (hx : x.2.1 = uint.nat a) (h0 : uint.nat γr.raft.ai0 ≤ uint.nat a) :
+    lease.ltAncLb (GF := GF) γl ans ∗ ltDomAt γr x.2.1 x.2.2 ⊢ ltMark γl γr a := by
+  iintro ⟨#Hlb, #Hcx⟩
+  iunfold ltDomAt at Hcx
+  iunfold ltMark
+  iexists ans, x
+  iframe Hlb
+  isplitr
+  · ipureintro; exact ⟨hlast, by omega, by omega⟩
+  imodintro
+  iintro %P #HP %hP
+  iapply Hcx
+  · iexact HP
+  ipureintro; omega
+
+/-- (B9; ledger Sessions 30, 31, option (a)) **The mark moved to a new index `a'`** (`applied_predeposit(M)`: `a' = a +
+1`; `applied_jump(M)`: the new last anchor at `a'`): from the old mark, the apply thread's anchors `ans` after the step
+(their order, `ltOwn`, a prefix of them the mark's), the last one's certificate (`ltDomAt` at its index) and its domain
+at `a'`. If the last anchor is new it is above the mark's (the order); its certificate and the old constancy make the two
+domains agree, so the constancy extends from it through `a'`. -/
+theorem ltMark_step [go_etcd_io.etcd.server.v3.lease.Assumptions] (γl : GName) (γr : ReadNames) (a a' : w64) (ans : List lease.LtAnc) (x : lease.LtAnc)
+    (hlast : ans.getLast? = some x) (hxa : x.2.1 ≤ uint.nat a')
+    (hgap : uint.nat a' = uint.nat a + 1 ∨ x.2.1 = uint.nat a') :
+    ltMark (GF := GF) γl γr a ∗ lease.ltOwn γl ans ∗ ltDomAt γr x.2.1 x.2.2 ∗ ltDomAt γr (uint.nat a') x.2.2 ⊢
+      ltMark γl γr a' ∗ lease.ltOwn γl ans := by
+  iintro ⟨Hm, Ho, #Hcx, #Hend⟩
+  iunfold ltMark at Hm
+  icases Hm with ⟨%ansm, %xm, #Hlbm, %hm, #Hcm⟩
+  obtain ⟨hm1, hm2, hm3⟩ := hm
+  icases lease.ltOwn_facts γl ans $$ Ho with ⟨Ho, #Hlb, %Hpw, -⟩
+  icases lease.ltOwn_lb_prefix γl ans ansm $$ [$Ho $Hlbm] with ⟨Ho, %Hpre⟩
+  have hord := lease.ltLast_ord Hpre hm1 hlast Hpw
+  iframe Ho
+  iunfold ltDomAt at Hcx Hend
+  iunfold ltMark
+  iexists ans, x
+  iframe Hlb
+  isplitr
+  · ipureintro
+    refine ⟨hlast, ?_, hxa⟩
+    rcases hord with rfl | h
+    · exact hm2
+    · omega
+  imodintro
+  iintro %P #HP %hP
+  obtain ⟨hP1, hP2⟩ := hP
+  by_cases hend : uint.nat γr.raft.ai0 + P.length = uint.nat a'
+  · iapply Hend
+    · iexact HP
+    ipureintro; exact hend
+  have hPa : uint.nat γr.raft.ai0 + P.length ≤ uint.nat a := by
+    rcases hgap with h | h <;> omega
+  rcases hord with rfl | hlt
+  · iapply Hcm
+    · iexact HP
+    ipureintro; exact ⟨hP1, hPa⟩
+  -- a new last anchor `x`, above the mark's `xm`: at the prefix `Q` through `x.a` its certificate and the old
+  -- constancy agree
+  have hQl : (P.take (x.2.1 - uint.nat γr.raft.ai0)).length = x.2.1 - uint.nat γr.raft.ai0 := by
+    rw [List.length_take]; omega
+  ihave #HQ := srvRLogLb_mono γr.raft (P.take (x.2.1 - uint.nat γr.raft.ai0)) P (List.take_prefix _ _) $$ HP
+  ihave %h1 : iprop(⌜∀ id, id ∈ (kvLeases γr.kv (P.take (x.2.1 - uint.nat γr.raft.ai0))).ids ↔ id ∈ x.2.2⌝) $$ []
+  · iapply Hcx
+    · iexact HQ
+    ipureintro; omega
+  ihave %h2 : iprop(⌜∀ id, id ∈ (kvLeases γr.kv (P.take (x.2.1 - uint.nat γr.raft.ai0))).ids ↔ id ∈ xm.2.2⌝) $$ []
+  · iapply Hcm
+    · iexact HQ
+    ipureintro; omega
+  ihave %h3 : iprop(⌜∀ id, id ∈ (kvLeases γr.kv P).ids ↔ id ∈ xm.2.2⌝) $$ []
+  · iapply Hcm
+    · iexact HP
+    ipureintro; exact ⟨by omega, hPa⟩
+  ipureintro
+  intro id
+  rw [h3 id, ← h2 id, h1 id]
+
 end claimFloorSec
 
 section applied

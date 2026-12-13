@@ -486,6 +486,13 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   · iunfold lessorStartPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HwsP
   isplitl [HltA]
   · iunfold ltOwn; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HltA
+    isplitr
+    · ipureintro; exact List.pairwise_singleton _ _
+    iapply BigSepL.bigSepL_singleton.2
+    iunfold ltCert
+    iapply (ltPsiPin_cert (GF := GF) γl Ψ)
+    iframe HΨ
+    iunfold ltPsiPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HψP
   iunfold ltPsiPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HψP
 
 /-- **The fresh lessor at `lp`, its ghost state allocated** (see the file header): the lessor's
