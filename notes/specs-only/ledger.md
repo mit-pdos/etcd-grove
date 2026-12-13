@@ -53321,3 +53321,19 @@ existing signature. No Go assumption or change to the stop or run contracts.
   `{ γr.raft.raft with reg := c.γ.reg } = c.γ`. Checked by `rfl` (`.x/RegTestL17.lean`): `srvPr`, `bootLinkCert`,
   `srvRaftLogInv` and `srvRLogLb` do not read `reg`, so `DataBornBackend` opens at `γr` with `reg := c.γ.reg` and the
   store's `srvPr` is the caller's at `γr`. Untrusted (theorem A's premise side at most).
+- **Amendment (2026-12-13, D67 lead 18, before the edit; #92 7681301863): the core's consumers at the installed `Pr`.**
+  - From `:937` on, the core's `HBS`/`HB`/`HSC` are at `srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls` and `Hk`.
+  - **Already `Pr`-generic:** `Close.specTag`, `ReadTx`, `SetTxPostLockInsideApplyHook`, `quotaBackend_of_isBackend`,
+    `srvBeRO`, `lessorApplyOk`, `NewLessor.specAt`.
+  - **Generalized over `Pr` (defaults kept):** `backend.newPostKM_hvV`. h24 passes `srvPr_rbUpdS_bootWin`.
+  - **Planned:**
+    - `EtcdServer.restoreAlarms.spec` and `NewAlarmStore.spec` take `Pr` and an `rbUpdS Pr` for the alarm bucket's
+      creation. Image arm: codex-1's `bkRestAtNALk_alarm`.
+    - `srvStopChansM`/`srvSnapResM` take `Pr`.
+    - `srvHookLock_plain` is generic over `Pr` at `Hk := True`.
+  - **Found:** the auth kit (`authStoreKit`, over `authReal.real_srv`'s `authSchemaSrv`) and the alarm, auth and
+    cluster apply contracts at this backend (`snap_isAlarmStore`/`snap_isAuthStore`/`snap_isCluster` over
+    `alarmApplyOk`/`authApplyOkM`/`clusterApplyOk`, and `authApplyResB_of_pre`) are at the default `Pr`. Their writes
+    need `rbUpdS` lenses in `lessorApplyOk`'s form: writer work (I-L for auth, alarms, membership), reported to codex-1.
+  - **Deleted:** M1's `dataU.serverRows_holds` (at `FDU`, used by nothing). `FDU`'s open gives the default
+    resource, not the law's `srvPr`.
