@@ -54177,6 +54177,24 @@ crash reader handles d.ren = none. For a live rename join the same handles
 and use bornRunRen_recover. Empty WAL cases exclude positive live renames.
 No new phase, ghost name, caller premise or trusted statement.
 
+### 2026-12-13 — The floor row's positive-WAL witness `floorNz` (I-S, I-W; WAL lead 71)
+
+- **Spec:** `m1/DataFloorDefs` gains `floorNzK γf` (the keep's running witness: `walPinF γf (gnPair γw (cm+1), γc)`, the
+  list name `cm` strongly pinned, with a nonempty `monoListLbOwn cm l`, i.e. `walCommitLb νk.ν l`, `l ≠ []`) and
+  `floorNz γf := (∃ w0, walBootPin γf w0 ∗ ⌜walSyncedPos (walOf w0)⌝) ∨ floorNzK γf`. The store's floor rows
+  (`bornFloor`, `bornFloorZ`, `floorCeilB`, `floorRowB`) gain `□ (⌜0 < f⌝ → floorNz γf)`; every raise to a positive
+  floor takes `□ floorNz γf`. The crash cores (`crashCore{,U,R}F.law` until proved) take
+  `□ (floorNz γf -∗ ⌜walSyncedPos (walOf w)⌝)` beside the `WLb` wand.
+- **Defect:** the cores froze the retired floor at `pw := True` (`floorRet_freezeAtT`): a positive floor gave no WAL
+  evidence, so `Holes.floorCore` stayed counted (W06 `restartFloorBound.law`).
+- **Evidence:** lead 70's design #92 7680431063; codex-1 7680496759 (the old pin `(γw, νk.γc)` does not name the
+  list; bind `cm` in the same one-shot slot, `gnPair_inj` for agreement); lead 59's `histOk_entL_nz` (a nonempty entered
+  log makes the synced prefix write a record).
+- **Proposed change:** as above. Producers: the open mints `□ floorNz` from the boot disjunct when its WAL has a
+  record (`walSyncedIn_of_rest`); a fresh generation's raise gets the keep disjunct from its caller (lead 65's step 3,
+  `EtcdServer__snapshot`). The crash wand is `member_crash`'s (lead 65, `skel/MemberCrash.lean`); until then a named
+  premise of the cores. Polarity: untrusted (internal invariants and laws); no axiom, trusted model or final statement.
+- **Decision:** adopted (WAL lead 71, #92 7680515093).
 ### 2026-12-13 — Live rename at the store's filesystem update (I-S, I-B, I-F)
 
 Use the existing running half in bornTaken to serve the backend renStep.
