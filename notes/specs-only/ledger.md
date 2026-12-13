@@ -47901,3 +47901,13 @@ crash must return the facts derived from those same resources.
 Frame them through at-rest transfer and consume the boot lower
 bound in walR.toC. A fresh handoff must establish them for the
 first writing batch. No trust-boundary statement or Go change.
+## W06/W27 keep the armed vacancy and synced read together (#92 7665281271)
+
+I-R, I-W, I-CU. Index the internal CodeR row by the open WAL name.
+W33 arms the vacancy at the crash token's name, then packages that very
+vacancy with storeBindR after allocating the store. Keep this binding
+through restartFactsLaw. Pass two of the four available credits to Pr.
+Use sdAtR agreement to retain the installed snapshot floor in Pr and
+retain the full-length sync and history bounds at the successful read.
+The fresh path ignores the additional index. No change to the disk
+image, trusted model, or final theorem.

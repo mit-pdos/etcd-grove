@@ -24,6 +24,7 @@ row `BuiltR` (restart walk G3).
 Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixTie
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeInst
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepBorn
@@ -72,9 +73,9 @@ instance realSD_persistent (L : GooseLocalGS GF) (γd γf : GName) (j : Nat) :
 /-- **The restart's raft input for the code** (`ImgR.CodeR` at an image; E5, I-R; 1b (a), ledger 2026-12-11;
 `bootstrap.go:646-675` → raft `RestartNode`): the armed vacancy and the image's records. The WAL store owns the
 durable state until the handoff to raft. -/
-def realCodeR (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (x : DiskImage) : IProp GF :=
+def realCodeR (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (γw : GName) (x : DiskImage) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iprop(∃ xc : CrashNames, nodeVacantA cl id xc ∗
+  iprop(∃ (γb : GName) (xc : CrashNames), WalKeepR.storeBindR γw γb xc ∗ nodeVacantA cl id xc ∗
     Perennial.EtcdGrove.wal.crashImageR cl x.S x.σ)
 
 /-- **The real realization's extra families** (see the module's docstring), at member `i`'s cluster, id and rows,
@@ -90,8 +91,8 @@ def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List
   RecRel := recRelSkel
   CodeW := CodeW
   CodeD := CodeD
-  CodeR := fun L ds => match ds with
-    | .image x => realCodeR (memberClD c d bl).γ.cl (memberIdD d i) L x
+  CodeR := fun L γw ds => match ds with
+    | .image x => realCodeR (memberClD c d bl).γ.cl (memberIdD d i) L γw x
     | .fresh => iprop(True)
   CodeWF := CodeWF
   CodeDF := CodeDF
@@ -224,7 +225,7 @@ theorem realE_raftOpenS (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) :
     ⊢ realProtoI (G := G) cl id (memberRowsD c d bl i) L x ={E}=∗
       ∃ (γr : GName) (xc : CrashNames), raftState cl id x.S ∗ nodeCrashTok cl id xc ∗
         memberRowsD c d bl i ∗ (□ Perennial.EtcdGrove.wal.crashImageR cl x.S x.σ) ∗
-        realCodeR (G := G) cl id L x ∗
+        nodeVacantA cl id xc ∗
         (∀ γw, memberRH (G := G) (memberWalLoc (memberNameD d i)) cl id L γw γr) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   dsimp only [realProtoI, raftProtoP, raftDurAt]
@@ -237,9 +238,7 @@ theorem realE_raftOpenS (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) :
   isplitr
   · imodintro; iexact HI
   isplitl [HA]
-  · unfold realCodeR
-    iexists xc
-    iframe HA HI
+  · iexact HA
   · iintro %γw
     unfold memberRH
     iright

@@ -54,7 +54,7 @@ theorem restart_identity (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPs
         ⌜kvCongr ρ.rd.kv c.γk ∧ ρ.ids.gen = c.γk.ids.gen⌝ ∗
         memberRestartFacts { c.γ with reg := r } ρ (memberIdD d i) ∗
         (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
-        R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L (.image x) := by
+        R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L γw (.image x) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   obtain ⟨Hcok, -⟩ := hs
