@@ -375,6 +375,19 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-12 — W06, I-B/I-CU/I-W, pass the provenance bound from D61 to C12 (restart-data-codex1)
+
+- **Spec.** restart/Ops, BootRestartWalk, CatchUpC12 and RestartWalkAdapter.
+- **Defect.** The walk demanded catch-up without the G3 bound. At provenance r = some ci the
+  data certificate permits a missing raft-term row, so C12 must rule out the branch raising the commit
+  in precisely that case. The old catch-up signature also quantified over unrelated members' clusters.
+- **Evidence.** DataBornOpen.provLb_of_boot supplies the durable WAL bound at the provenance.
+  WalOpenPins.walLbF_set converts that same bound at the generation's pin to the WAL keep's commit
+  lower bound. Its authority yields G3 at toC. Both members of that comparison precede catch-up.
+- **Change.** D61 returns the bound to toC, which compares it at the fresh read. Pass G3 and boot length
+  to C12, use a single spec, and specialize its call laws to the actual configuration and raft names.
+  Same public walk post, theorem A and trust boundary.
+
 ## 2026-12-12 — W06, I-W/I-S, retain the recovery snapshot's shape for toC (restart-data-codex1)
 
 - **Spec.** Internal restart/Ops and BootRestartWalk, D61 to WAL opening.
