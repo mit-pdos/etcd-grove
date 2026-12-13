@@ -47959,3 +47959,32 @@ No trusted text, axiom or theorem A statement changes.
 - (same day, follow-up) `NodeStartSpecRK` also states raft's view: `m = Membership.simple (srvMemIds (W64 0) γr.boot
   k0 A₀)` (I-N, the node's `srvCfgOkN` row at the start). The core passes exactly that `m`; it pins `m` for the
   prover (lawSeam) inside the bootstrap batch, where `confView`'s `confAt` arm alone would allow the voters.
+
+## Member/Start lead 24a: D(d)/E, the node's view row without the voters (`srvCfgOk` gone), and `node.Advance` after a snapshot at a boot-pending view
+
+I-N. Date 2026-12-13. Defect: `srvCfgOk` (the view's membership = the voters, `InvCfgView`) sits in `srvCfgView`,
+`rnLoopTokPreK`, `rnToks_of_start`/`rnToks_of_restart` and `dvView_cc`; it is false at a restart inside the bootstrap
+batch (raft's boot-pending view, `bootPend`), so `NodeStartSpecR` could only be stated at `boot ≤ max k0 |A₀|`.
+Evidence: `confView`'s right arm; codex-1's stage-1 review point 4 (#92 7666614421).
+- `srvCfgView`'s pure row: `srvCfgOk V (pre ++ L) v ∧ srvCfgOkN …` → `srvCfgBnd V ∧ srvCfgOkN …`, where
+  `srvCfgBnd V := W64 0 ∉ V ∧ GMap.size V < 2 ^ 62` (the voters' bounds, constant: what was true of `srvCfgOk` in every
+  phase). `srvCfgOk` and its three lemmas are deleted. Same in `rnLoopTokPreK`, `rnToks_of_start`, `rnToks_of_restart`.
+- `dvView_cc`: the view's membership is `simple W`, `W = vs.take (max k0 n)` (`srvMemIds_rlog`'s closed form, now in its
+  premise `Hdyn` with the form after the entry, in place of the cover row and `RemovedIn`); a new member inside the
+  batch is added (`Membership.applyChange_addNew`), a member or a voter past the batch kept (`applyChange_addVoter` /
+  `_nodeZero`): pure lemma `simple_bootStep`.
+- `NodeStartSpecR`'s premise: `γr.boot.length ≤ max k0 A₀.length` → `m = Membership.simple (srvMemIds (W64 0) γr.boot
+  k0 A₀)`, `confStateIs cs (simple cfg)` → `confStateIs cs m`, `confAt γr.cl A₀.length m` → `confView …` (the
+  `NodeStartSpecRK` form). `raftNode_of_RestartNode` passes `m` to `RestartNode` at `a = |A₀|`. `walSnapCS_valid` takes
+  `confStateIs cs (simple W)` with `W ⊆ cfg`, `W ≠ ∅` past base 0 and `W = cfg` at a base past the boot log (a
+  snapshot inside the batch: `snapshotValid` asks the conf state only past `bootLen`). `codeR_restart.law` keeps its
+  statement (`of_nodeStart` derives the new premise: `srv_confAt_eq_simple`, `srvMemIds_cfg_inv`).
+- RAFT API (`node.Advance.spec`, a proved spec): its boot-pending premise `bootPend γ v.applied v.membership →
+  st.delivered.length ≤ v.applied` → `L = none → …`. Defect: after a snapshot `Ready` at a boot-pending view (raft's
+  `restore` has no pending-conf guard: a restart inside the batch, then `MsgSnap`) the premise is false, and the server's
+  `Advance` (NodeBridge, snapshot case) had it only through `srvCfgOk`. The raw triple (`node.Advance.specRaw`) already
+  has `L = none →`; the proof uses the premise only in the `none` case. Claims more (a weaker premise of a proved spec).
+Checks at the four indices (k0 = min |A₀| bootLen; `srvMemIds_rlog`: `W = vs.take (max k0 |A|)`): |A₀| = 0 (k0 = 0):
+`m = simple ∅`, `confView`'s `bootPend 0 (bootPfx 0)`; |A₀| = bootLen−1: `vs.take (bootLen−1)`, boot-pending; |A₀| =
+bootLen and a commit past it: the voters, `confAt`. The boot bound stays `bootLen ≤ σ.commit`.
+No trusted text or axiom changes.
