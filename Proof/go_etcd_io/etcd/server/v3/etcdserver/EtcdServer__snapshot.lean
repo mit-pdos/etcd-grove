@@ -95,7 +95,9 @@ theorem snap_handed_entry (L lw : List LogEntry) (n : Nat) (tm : w64) (hlen : L.
     exact hl
 
 set_option maxHeartbeats 1600000 in
-theorem EtcdServer.snapshot.wp_proof
+theorem EtcdServer.snapshot.wp_proofLink
+    (link : ReadNames → GName → TLink GF)
+    (hMove : ∀ γ γr lw, lkMoveK γ (link γr lw) iprop(True))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hIDS : types.ID.String.spec (GF := GF) (hG := hG))
@@ -120,7 +122,7 @@ theorem EtcdServer.snapshot.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
-    EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
+    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link := by
   intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
@@ -218,8 +220,8 @@ theorem EtcdServer.snapshot.wp_proof
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (srvLink γr.raft.raft ρ.lw)
-        (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
+      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (link γr ρ.lw)
+        (hMove γ γr ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
         iapply ciLoadSup_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩
@@ -314,7 +316,7 @@ theorem EtcdServer.snapshot.wp_proof
     icases Hkis with ⟨-, -, #Hrl, -⟩
     ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
     ihave #Hreq := commitReqD_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci
-      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (srvLink γr.raft.raft ρ.lw)
+      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (link γr ρ.lw)
       $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk Hnh HbeB0 Hcii Htp Hcinv]
     · iframe #
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThread γ st)
@@ -338,7 +340,7 @@ theorem EtcdServer.snapshot.wp_proof
     · iunfold apply.applyTok; iexact Htt
     ihave HKV := HKVc $$ Hmb []
     · rw [HtieB0]; iunfold srvBkTie; ipureintro; rfl
-    imod unfreeze (Rw := TRow.triv) γ st (srvLink γr.raft.raft ρ.lw) $$ Hcinv Hfzy with Hst
+    imod unfreeze (Rw := TRow.triv) γ st (link γr ρ.lw) $$ Hcinv Hfzy with Hst
     -- (d4-hSC lentstart) the removal facts below `ai`, from the supply at the commit's synced data
     obtain ⟨tc, Hmeta⟩ := Hmeta
     ihave #Hrms' := Hrms
@@ -408,8 +410,8 @@ theorem EtcdServer.snapshot.wp_proof
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (srvLink γr.raft.raft ρ.lw)
-        (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
+      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (link γr ρ.lw)
+        (hMove γ γr ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
         iapply ciLoadSup_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩
@@ -588,6 +590,37 @@ theorem EtcdServer.snapshot.wp_proof
       · iapply (ciLoadSup_of_loaded _ _ _ (stLoaded_idem γ st))
       ipureintro
       refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2⟩, hlc⟩
+
+/-- I-L. The plain server instance of the batch link. -/
+theorem EtcdServer.snapshot.wp_proof
+    (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
+    (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
+    (hIDS : types.ID.String.spec (GF := GF) (hG := hG))
+    (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
+    [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
+    (hCS : MemoryStorage.CreateSnapshot.spec (GF := GF) (hG := hG))
+    (hIs : errors.Is.spec (GF := GF) (hG := hG))
+    (hCI : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (hVer : verifyConsistentIndexIsLatest.spec (GF := GF) (hG := hG))
+    (hGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hBool : zap.Bool.spec (GF := GF) (hG := hG))
+    -- (d4-hSC lentstart) the commit's request, the stored-index window's (`commitReqD_freeze`): the hooks' callees
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hTP : srvTermPos_of_cluster.law (GF := GF)) :
+    EtcdServer.snapshot.spec (GF := GF) (hG := hG) :=
+  EtcdServer.snapshot.wp_proofLink (fun γr lw => srvLink γr.raft.raft lw)
+    (fun γ γr lw => lkMoveK_srvLink γ γr.raft.raft lw) hLg hMID hIDS hKV hsh hCS hIs hCI hVer hGI hInfo
+    hU64 hStr hBool hOn hSave hPut hUR hID hName hSafe hTP
 
 end proof
 
