@@ -22,7 +22,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.Ops
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalPreRec
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalTornCert
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -175,11 +175,10 @@ def restartFloorBound.law (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → 
   ∀ (γf : GName) (x : w64) (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (blk : Loc) (be : GoInterface),
     □ QF γf x ∗ bootMetaAt γA γB P blk be ⊢ snapSaved (memberDataNU c d bl i).γsd x ∨ ⌜uint.nat x ≤ uint.nat γA.m0.1⌝
 
-/-- (I-W, I-S) **`restartTornScan.law`'s conclusion at the scan with the record** (`tornScanRP`), from the two named
-interfaces `tornPreCert.law` and `restartFloorBound.law`. The consumer of the port; `restart_wal_vse`'s variant uses it
-once `walKeepR_vse` yields `tornScanRP` (the store's record, not yet produced). -/
+/-- I-W, I-S. At a scan with the persistent record, the WAL supplies the certificate
+through `tornPreCert_law_holds`. Only the relation between its floor and the opened
+backend remains a premise here. -/
 theorem restartTornScanP (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → IProp etcdDistGF)
-    (hP : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; tornPreCert.law (GF := etcdDistGF))
     (hF : restartFloorBound.law c d bl i L QF) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (γA : ApplyNames) (γB : backend.BNames)
@@ -190,7 +189,7 @@ theorem restartTornScanP (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → I
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γw l s γA γB P blk be hs
   iintro ⟨Ht, #Hm⟩
-  ihave ⟨%γf, #Hc⟩ := tornScanRP_cert hP γw l s _ QF hs $$ Ht
+  ihave ⟨%γf, #Hc⟩ := tornScanRP_cert tornPreCert_law_holds γw l s _ QF hs $$ Ht
   iunfold SDK at Hc
   icases Hc with (%h0 | ⟨%x, %hx, #Hq⟩)
   · iright; ipureintro; omega
