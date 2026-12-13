@@ -281,7 +281,7 @@ theorem Member.wp_proof
   iunfold memberShareK at Hshare
   icases Hshare with ⟨%Hsh, Hmss⟩
   obtain ⟨Hcok, Hand, Haok⟩ := Hsh
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, -, hcau, hlt⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, -, hcau, hlt, hlrT⟩ := Hcok
   have hcm := cms_getD peers clients i pi ci hpi hci
   iunfold etcd_dist.memberStartShare at Hmss
   isimp only [hcm] at Hmss

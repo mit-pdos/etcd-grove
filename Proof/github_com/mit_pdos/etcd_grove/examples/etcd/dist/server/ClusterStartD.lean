@@ -536,7 +536,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   ihave Hp := peers_cms d $$ Hp
   ihave Hc := clients_cms d $$ Hc
   imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
-      lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide)) $$ Htie
+      lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide) (lr := true)) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
@@ -566,7 +566,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
       d.ids d.cfg.auth := by
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
     exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
-      by unfold kvLtOk; exact ⟨(kvLtOk_of_eq Hlt).1.trans Hltd.1, (kvLtOk_of_eq Hlt).2.trans Hltd.2⟩⟩
+      by unfold kvLtOk; exact ⟨(kvLtOk_of_eq Hlt).1.trans Hltd.1, (kvLtOk_of_eq Hlt).2.trans Hltd.2⟩, Hclk.2⟩
   -- (#90 pg13) each member's slice with its registration right (`memberSliceOf`)
   ihave Hsl := BigSepL.bigSepL_sep_eqv.2 $$ [Hsl Hspr]
   · isplitl [Hsl]

@@ -42252,3 +42252,9 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   (`putget/TopLevelRobustness.lean:200`) allocate at the default `lr := false` (only `ClusterStart.lean:263` sets
   `true`). Needs a new decision: the premise guarded `Γ.auth = false →` (and `clusterStartDC` at `lr := !d.cfg.auth`,
   putget at `lr := true`), or auth-on allocations with `lr = true`.
+  **Decided (coordinator, session r2s, 2026-12-13): option (b)**, the approved trusted text unchanged (`lr = true`,
+  unguarded). `srvClusterBootOn_allocG`'s `lr = false` was only its post's statement (the default of
+  `srvLogInv_alloc`'s `lr`): it takes `lr : Bool := false` and gives `γ.lr = lr`; `clusterAllocNC` drops `Hlr` and
+  passes `lr` to both allocations; `clusterStartDC` and putget's start allocate at `lr := true`; `ClusterOk` (untrusted,
+  `dist/ClusterStart.lean`) gains a last conjunct `c.γ.lr = true`. Open: carrying it to the `ρ` of the four
+  `Serve_dist` calls (r2s handoff).

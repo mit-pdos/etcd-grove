@@ -112,7 +112,9 @@ abbrev ClusterOk (c : ClusterNames) (ps : List w64) (boot : List LogEntry) (lm :
     (∀ id ∈ ids, lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ c.γk.gps) ∧
     c.γk.au = on ∧
     -- (#90, the promise ghost's S3b, pg4) the cluster's lease timing constants, every deployment's (`kvLtOk`)
-    kvLtOk c.γk {}
+    kvLtOk c.γk {} ∧
+    -- (#90 R2 (b)) the members' peer addresses route `/leases` (`SrvRaft.lr`; `Serve_dist.spec`'s premise)
+    c.γ.lr = true
 
 /-- The cluster's persistent facts (`etcdstart.clusterFacts`) at the names `c`, in the auth mode `on`. -/
 abbrev clusterFactsOf (c : ClusterNames) (on : Bool := false) : IProp GF :=
@@ -261,7 +263,7 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) lm hnr 0
   imod (clusterAllocNC (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
       lm hap cret false (fun h => nomatch h) 0 {} (lr := true)) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclr, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave Hsl := memberSlices_of (GF := GF) (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) γ γk issued
     cnt wn fs gen idx cok rev reg $$ [Hsl Hspr]
@@ -283,7 +285,7 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   isplitr
   · ipureintro
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
-    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, kvLtOk_of_eq Hlt⟩
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, kvLtOk_of_eq Hlt, Hclr.2⟩
   isplitl [Hms]
   · iexact Hms
   isplitr [Hetcd]

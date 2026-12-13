@@ -438,7 +438,9 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
     (lt : LeaseTimeNames := {})
     -- (#90 pg77 (d), pg79) the promotion extension of the KV names' constants not negative (`kvInv`'s last
     -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
-    (hD : 0 ≤ lt.D := by decide) :
+    (hD : 0 ≤ lt.D := by decide)
+    -- (#90 R2 (b)) whether the members' peer addresses route `/leases` (`SrvRaft.lr`), the caller's
+    (lr : Bool := false) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -448,8 +450,8 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
           γk.rlog = γ.log ∧
           -- (no-mode N3 m5a) the deployment's auth setting the caller's
           γk.au = au ∧ γk.clk = clk ∧ (γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt) ∧
-          -- (#90 R2 (iv-b)) the peer addresses do not route `/leases` (`srvNet_nfP_vac`)
-          γ.lr = false⌝ ∗
+          -- (#90 R2 (b)) whether the peer addresses route `/leases`, the caller's (`srvNet_nfP_vac` at `false`)
+          γ.lr = lr⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
@@ -551,7 +553,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   -- the server's raft names over it, its log of requested entries at the bootstrap log
   imod (srvLogInv_alloc (GF := GF) cl ps (srvRule (W64 0) (LogEntry.toEntries boot 0))
       (LogEntry.toEntries boot 0) reg sl true lt.mt (bootEntries (LogEntry.toEntries boot 0)) ⊤
-      hidx hnf hnn hccL γkp) $$ [Hops]
+      hidx hnf hnn hccL γkp lr) $$ [Hops]
     with ⟨%γ, %Hγ, #Hli, HL, #Hlb0, Hfresh, Hrdf⟩
   · rw [bootEntries_toLE]; iexact Hops
   obtain ⟨hcl, hvs, hrule, hbt, hreg, hsl, hao, hmtγ, hkvp, hlr⟩ := Hγ

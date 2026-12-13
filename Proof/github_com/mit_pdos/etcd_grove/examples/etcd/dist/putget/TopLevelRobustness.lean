@@ -199,8 +199,8 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := putgetGF) .none (fun h => nomatch h) 0
   imod (etcdstart.clusterAllocNC (GF := putgetGF) [id] [id] (List.Perm.refl _) id
       (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0 false
-      (fun h => nomatch h) 0 {}) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+      (fun h => nomatch h) 0 {} (lr := true)) $$ Htie
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclr, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩
   -- (#90 pg13) the member's registration right, carried in its slice (`memberSliceOf`)
@@ -230,7 +230,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
     · ipureintro
       -- (#90 pg4) with the cluster's lease timing constants (`ClusterOk`'s `kvLtOk`)
       obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := Hγ
-      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, etcdstart.kvLtOk_of_eq Hlt⟩
+      exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, etcdstart.kvLtOk_of_eq Hlt, Hclr.2⟩
     simp only [etcd_dist.memberSliceOf]
     iframe Hsl Hspr
     iframe #

@@ -303,9 +303,8 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
     (hD : 0 ≤ lt.D := by decide)
     -- (#90 R2 (iv-b)) whether the members' peer addresses route `/leases` (`SrvRaft.lr`), the caller's
-    -- (`srvClusterBoot_allocGW`'s); off in an auth-on deployment (`srvClusterBootOn_allocG`'s)
-    (lr : Bool := false)
-    (Hlr : on = true → lr = false := by first | exact fun _ => rfl | (intro h; simp at h; done) | assumption) :
+    -- (`srvClusterBoot_allocGW`'s, `srvClusterBootOn_allocG`'s)
+    (lr : Bool := false) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
         (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName),
       ⌜γk.clk = clk ∧ γ.lr = lr⌝ ∗ ⌜γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt⌝ ∗
@@ -386,7 +385,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imod (newServerNames_allocL (GF := GF) ids Hidnd) with ⟨%idx, %cok, %rev, %reg, Hns⟩
     imod (srvClusterBootOn_allocG (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
         Hpsne Hnz lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
-        (gpsOk_of_apart lm ids id0 hid0 hap) (au := true) (hwlau := fun _ => rfl) (clk := clk) (lt := lt) (hD := hD)) $$ Htie
+        (gpsOk_of_apart lm ids id0 hid0 hap) (au := true) (hwlau := fun _ => rfl) (clk := clk) (lt := lt) (hD := hD) (lr := lr)) $$ Htie
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, #Hkvp, -, Hetcd, Hah, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks, Hspr⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hrl, hau, hclk, hlt, hlr⟩ := Hγ
@@ -399,7 +398,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imodintro
     iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
     isplitr
-    · ipureintro; exact ⟨hclk, by rw [hlr, Hlr rfl]⟩
+    · ipureintro; exact ⟨hclk, hlr⟩
     iframe %hlt
     isimp only [hboot, hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
     rw [if_pos (rfl : true = true)]

@@ -123,7 +123,7 @@ theorem MainLogger.wp_proof
   iunfold memberNamesShare at Hnames
   icases Hnames with ⟨Hlh, Hlslot, Hau⟩
   obtain ⟨Hcok, Hbcfg, Hinj⟩ := Hsh
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau, hlt⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau, hlt, hlrT⟩ := Hcok
   rw [members_getD d i m Hm]
   generalize hidm : d.ids.getD i (W64 0) = idm
   have hidm' : idm = memberId (go!"http://" ++ m.peer) d.token := by
@@ -797,6 +797,9 @@ theorem MainLogger.wp_proof
       · iexact Hzlg
       isplitr
       · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inr Hhist⟩
+      -- (#90 R2 (b)) the peer addresses route `/leases`: the start's (`ClusterOk`'s last conjunct)
+      isplitr
+      · ipureintro; rw [hraft]; first | exact hlrT | simpa using hlrT
       isplitl [Hup]
       · -- the auth-on branch, at the view's auth names `c.au idm`, lessor `c.ls idm` and mode `c.γk.lm = lm`
         simp only [ClusterNames.view, ↓reduceIte, hklg]

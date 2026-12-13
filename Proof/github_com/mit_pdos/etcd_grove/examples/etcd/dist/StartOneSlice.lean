@@ -78,7 +78,7 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
         (⌜err = GoInterface.nil⌝ ∗ ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF),
           memberUpL s ρ E₀ lg γn id .none γl ∗ ⌜kvCongr ρ.rd.kv c.γk⌝) }} := by
   iintro %Φ ⟨Hlslot, #Hpkg, #Hlgz, Htok, #Hprem, #Hcci, Hstart, #Hcf, Hsl, #Hgr, #Hpg, #Hnp⟩ HΦ
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, -, hklg, hpo, hns, -, hcau, hlt⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, -, hklg, hpo, hns, -, hcau, hlt, -⟩ := Hcok
   iunfold premises at Hprem
   icases Hprem with #Hboot
   -- `proto.Marshal`'s bytes at the bootstrap log's conf changes (as `wp_StartServer1`)
