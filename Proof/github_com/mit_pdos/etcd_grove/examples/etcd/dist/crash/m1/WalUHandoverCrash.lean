@@ -6,7 +6,8 @@ crash tokens (`tk`, the stop) in its kit (`WalU.storeKitU`) until the crash. The
 * the lend's persistent record at the deposit `νk` and the lent WAL `h` (`lendRecP`: the store's invariant, the area's
   persistent part, the lend record discarded at `νk`'s deposit names, the lent marker at mark 0), what `Qa νk` carries
   out of raft's lend (`codeR_lendR`'s give);
-* raft's lender `raftLendInv` and its crash token `γK`, with the store's crash token `preW γw`.
+* raft's lender `raftLendInv` and its crash token `γK`, with the store's crash token `preWT γw` (the handover spent
+  `preW`'s release token, WAL lead 26).
 
 At the crash the lender's arm `A` is refuted by the record (against `walUnlentU`), arm `C` by `γK`; arm `B`'s lent token
 gives the not-lent token `lendArm`, and the lender is closed crashed with `γK`. The store's lent arm then gives the kit's
@@ -113,7 +114,7 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
     {SdF : GName → w64 → IProp GF} :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ raftLendInv γn id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) Bk SdF γw x -∗ lendRecP ℓ γw h νk -∗
-      token (GF := GF) γK -∗ WalU.preW γw -∗ crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
+      token (GF := GF) γK -∗ WalU.preWT γw -∗ crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
       token νk.tk ∗ token νk.ν.stop ∗ walLentImgK0 L ℓ h 0 := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro #Hinv #Hrp HK Hpre #Hcr
@@ -136,7 +137,7 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
   ihave #Hsi' := Hsi
   iunfold WalU.storeInv at Hsi'
   imod inv_acc (show (↑WalU.walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi' with ⟨Hi, Hclose⟩
-  iunfold WalU.preW at Hpre
+  iunfold WalU.preWT at Hpre
   imod Hi with (Hb | ⟨-, Ht2⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hpre Ht2
@@ -144,7 +145,7 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
   icases Hb with (⟨-, Hn2⟩ | ⟨Hl, Hkit⟩)
   · iexfalso; iunfold WalU.lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
   iunfold WalU.storeKitU at Hkit
-  icases Hkit with ⟨%tk, %st, %vw, %ok, Hr, Htk, Hst, -, -⟩
+  icases Hkit with ⟨%tk, %st, %vw, %ok, Hr, Htk, Hst, -⟩
   icases dghostVar_agree _ _ _ _ _ $$ Hrec Hr with %hrec
   simp only [WalU.depNamesU, Prod.mk.injEq] at hrec
   obtain ⟨rfl, rfl, -, -⟩ := hrec
@@ -173,35 +174,99 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
 credit): with the crash's token `γK` (refuting arm `C`) and the persistent refutation of the WAL's unlent evidence
 (refuting arm `A`), arm `B` gives the deposit `νk` and the lent WAL `h` the keep is built from, its handed facts and the
 lend's persistent record; the lender is closed at arm `B` unchanged. (WAL lead 17) With arm `B`'s records at the
-lend's floor (`Bk`, the hook `SdF γf`) and the lent WAL's metadata at the member's id. -/
+lend's floor (`Bk`, the hook `SdF γf`) and the lent WAL's metadata at the member's id. (WAL lead 26, ledger "W02's
+`hView`", codex-1's ruling 7677097155) **The release**: while it holds the lend, the store's pre-handover part `preW`
+releases the loop's half of the WAL view from the lent store's kit: arm `B`'s lent token's `lendArm` refutes the store's
+core arm, `preW`'s crash token its crashed arm, its release token the kit's released arm; the kit is closed released
+(`relArm`), and the store's crash token alone (`preWT`) goes back. One way: the pre-handover crash (`walU_lentCore`)
+holds `preW`, the keep's crash `preWT`. -/
 theorem hoExtract (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γ : SrvRaft) (id : w64) (γB γK γw : GName)
-    (x : CrashNames) (E : CoPset) (hE : (↑raftLendN : CoPset) ⊆ E) {Bk : GName → GName → WalNamesK GF → IProp GF}
+    (x : CrashNames) (E : CoPset) (hE : (↑raftLendN : CoPset) ⊆ E)
+    (hE2 : (↑WalU.walStoreUN : CoPset) ⊆ E \ ↑raftLendN) {Bk : GName → GName → WalNamesK GF → IProp GF}
     {SdF : GName → w64 → IProp GF} :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI := srvStor (GF := GF) γ;
     ⊢ raftLendInv γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) Bk SdF γw x -∗ token (GF := GF) γK -∗
-      □ (WalU.walUnlentU (GF := GF) γw -∗ False) -∗ £ 1 ={E}=∗
-      token (GF := GF) γK ∗ ∃ (νk : WalNamesK GF) (h : WalH GF), rnDurInvK γ id νk h ∗
+      □ (WalU.walUnlentU (GF := GF) γw -∗ False) -∗ WalU.preW γw -∗ £ 1 ={E}=∗
+      token (GF := GF) γK ∗ WalU.preWT γw ∗ ∃ (νk : WalNamesK GF) (h : WalH GF), rnDurInvK γ id νk h ∗
         isCluster (GF := GF) γ.cl srvClusterN ∗ walHandedK νk γw h.md ∗ ⌜νk.rk = 0 ∧ νk.x = x⌝ ∗
         (∃ γf, □ Bk γw γf νk ∗ ⌜νk.sd = SdF γf⌝) ∗ ⌜∃ cid, h.md = walMetaEnc id cid⌝ ∗
-        lendRecP ℓ γw h νk := by
+        lendRecP ℓ γw h νk ∗ rnWalViewKF νk rnViewK0 true := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γ
-  iintro #Hinv HK #HnU Hlc
+  iintro #Hinv HK #HnU Hpre Hlc
   iunfold raftLendInv at Hinv
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (⟨-, HU⟩ | ⟨%νk, %h, #Hd, HB, HL, #Hcl, #Hhd, %hf, #Hbk, %hmd⟩ | ⟨-, HK2⟩)
   · iexfalso; iapply HnU $$ HU
-  · icases walLentR_dup ℓ γw h νk $$ HL with ⟨HL, #Hrp⟩
-    imod Hclose $$ [HB HL] with -
-    · inext; iright; ileft; iexists νk, h; iframe Hd HB HL Hcl Hhd Hbk; ipureintro; exact ⟨hf, hmd⟩
-    imodintro
-    iframe HK
-    iexists νk, h
-    iframe Hd Hcl Hhd Hrp Hbk
-    ipureintro; exact ⟨hf, hmd⟩
+  rotate_left
   · iexfalso; iapply token_exclusive $$ HK HK2
+  icases walLentR_dup ℓ γw h νk $$ HL with ⟨HL, #Hrp⟩
+  iunfold WalU.walLentR at HL
+  icases HL with ⟨Hn, Hq, #Hsi, #Hkp, #Hrec, #Hla⟩
+  -- (WAL lead 26) the release: the store's invariant, nested in the lender's
+  ihave #Hsi' := Hsi
+  iunfold WalU.storeInv at Hsi'
+  imod inv_acc hE2 $$ Hsi' with ⟨Hs, Hclose2⟩
+  iunfold WalU.preW at Hpre
+  icases Hpre with ⟨Ht, Hrel⟩
+  imod Hs with (Hb | ⟨-, Ht2⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Ht Ht2
+  iunfold WalU.storeBody at Hb
+  icases Hb with (⟨-, Hn2⟩ | ⟨Hl, Hkit⟩)
+  · iexfalso; iunfold WalU.lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
+  iunfold WalU.storeKitU at Hkit
+  icases Hkit with ⟨%tk, %st, %vw, %ok, #Hr2, Htk, Hst, (⟨Hv, Hok⟩ | Hrel2)⟩
+  rotate_left
+  · iexfalso; iunfold WalU.relArm at Hrel Hrel2; iapply token_exclusive $$ Hrel Hrel2
+  icases dghostVar_agree _ _ _ _ _ $$ Hrec Hr2 with %hrec
+  simp only [WalU.depNamesU, Prod.mk.injEq, List.cons.injEq, and_true] at hrec
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := hrec
+  imod Hclose2 $$ [Hl Htk Hst Hrel] with -
+  · inext; ileft; iunfold WalU.storeBody; iright; iframe Hl
+    iunfold WalU.storeKitU
+    iexists νk.tk, νk.ν.stop, νk.ν.view, νk.ν.ok
+    iframe Hrec Htk Hst
+    iright; iexact Hrel
+  imod Hclose $$ [HB Hn Hq] with -
+  · inext; iright; ileft; iexists νk, h
+    iframe Hd HB Hcl Hhd Hbk
+    isplitl [Hn Hq]
+    · iunfold WalU.walLentR; iframe Hn Hq Hsi Hkp Hrec Hla
+    ipureintro; exact ⟨hf, hmd⟩
+  imodintro
+  iframe HK
+  isplitl [Ht]
+  · iunfold WalU.preWT; iexact Ht
+  iexists νk, h
+  iframe Hd Hcl Hhd Hrp Hbk
+  isplitr
+  · ipureintro; exact hf
+  isplitr
+  · ipureintro; exact hmd
+  iunfold rnWalViewKF
+  iframe Hv Hok
+
+/-- (I-W, I-R; WAL lead 26, ledger "W02's `hView`") **The started node's deposit**: a record of the lend at the deposit
+`νk'`'s names (the node's: `memberRn` carries it) agrees with the handover's `lendRecP` at `νk`, so the released view is
+the node's. -/
+theorem lendRecP_view (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk νk' : WalNamesK GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    ⊢ lendRecP ℓ γw h νk -∗ dghostVar (GF := GF) (WalU.auxUOf γw).2.1 DFrac.discard (WalU.depNamesU νk') -∗
+      rnWalViewKF νk rnViewK0 true -∗ rnWalViewKF νk' rnViewK0 true := by
+  iintro #Hrp #Hr' Hv
+  iunfold lendRecP at Hrp
+  icases Hrp with ⟨-, -, #Hrec, -⟩
+  icases dghostVar_agree _ _ _ _ _ $$ Hrec Hr' with %hrec
+  simp only [WalU.depNamesU, Prod.mk.injEq, List.cons.injEq, and_true] at hrec
+  obtain ⟨-, -, hv, hok⟩ := hrec
+  iunfold rnWalViewKF at Hv
+  iunfold rnWalViewKF
+  rw [← hv, ← hok]
+  iexact Hv
+
 
 end ho
 

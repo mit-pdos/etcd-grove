@@ -291,7 +291,8 @@ theorem fresh_linked [π : NetProtoGS]
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
+    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)
+      (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
@@ -329,7 +330,7 @@ theorem freshSeamW
   iunfold codeWFL at Hc
   icases Hc with ⟨-, %u, %g, #Hsd, #Hbu, #Ha, -, #Hp, -⟩
   iunfold memberRn at HRn
-  icases HRn with ⟨#Hfr, #Harea, #Hhd⟩
+  icases HRn with ⟨#Hfr, #Harea, #Hhd, -⟩
   icases freshRecU_recs (G := G) L γw (memberDataNU c d bl i).γsd γf γrn.walK $$ Hfr with ⟨-, #Hb, -⟩
   isplitr
   · iunfold seamQo; iframe Ha Hb Hhd
@@ -380,10 +381,11 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
 pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
 `bh`, `ohs`), `bb`'s two open inputs (`hUL`: `bootstrapBackend.metaUnlocked.law`, W02 `hMS`'s unlocked reads, D67 3c;
 `hGlue`: `bornOpenGlue.law`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
-`X04.walHandover`, WAL lead 19) with W18' (`hcw`), the loop's WAL view `hView` (`freshSeamV.law`, WAL, open), and the
+`X04.walHandover`, WAL lead 19) with W18' (`hcw`), and the
 startup obligations `hStart` (the seam's other owners' rows `freshSeam.law`: `memOkS`, codex-1's / D67's, and `TkS`,
 data/backend's; and the run proof at its mode with the installed writer link). The seam's WAL rows (`freshSeamW`,
-`freshSeamR`) are discharged at `X04.seams` (`hKS`). -/
+`freshSeamR`) are discharged at `X04.seams` (`hKS`); the loop's WAL view is the handover's release, at the started
+node's deposit (WAL lead 26, `freshReturn`). -/
 theorem fresh_linked_fdb [π : NetProtoGS]
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
@@ -424,8 +426,6 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     -- (WAL leads 23, 24) the seam is `X04.seams` (`rfl` at RealCheck's inputs): `freshSeamW` gives its `Qo`/`Qs` at the
     -- started node, `freshSeamR` its own rows
     (hKS : a.seams = seams G π bl c d i)
-    -- (WAL lead 24) the loop's WAL view at the started node (WAL, open: the lend's give deposits it in the store's kit)
-    (hView : freshSeamV.law (member c d bl i a))
     (hStart : freshSeam.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd ∧
       ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -439,7 +439,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
         (fun ht => fresh_backend_fdb c d bl i a L ht hb (hUL L hl) hGlue))
       (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb hcd) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
-    (freshSeamR c d bl i a π hKS) hView hStart.1 (fun L γw γd γf γil s c0 hok =>
+    (freshSeamR c d bl i a π hKS) hStart.1 (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
         (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)

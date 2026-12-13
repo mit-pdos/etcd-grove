@@ -148,8 +148,8 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) (γsd : GName) :
       iunfold rnWalViewKF at Hvw
       icases Hvw with ⟨Hv, Hok⟩
       iexists νk.tk, νk.ν.stop, νk.ν.view, νk.ν.ok
-      iframe Htk Hst Hv Hok
-      iexact Hrec
+      iframe Htk Hst Hrec
+      ileft; iframe Hv Hok
   imodintro
   iframe Hfr
   iunfold walLentR
@@ -198,6 +198,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   iunfold storeInv at Hsi'
   imod inv_acc (show (↑walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi' with ⟨Hi, Hclose⟩
   iunfold preW at Hpre
+  icases Hpre with ⟨Hpre, Hrel⟩
   imod Hi with (Hb | ⟨-, Ht2⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hpre Ht2
@@ -206,7 +207,10 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   · iexfalso; iunfold lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
   -- (ledger W45 Addendum 11) the deposit, at the lent token's names
   iunfold storeKitU at Hkit
-  icases Hkit with ⟨%tk, %st, %vw, %ok, #Hr2, Htk, Hst, Hv, -⟩
+  icases Hkit with ⟨%tk, %st, %vw, %ok, #Hr2, Htk, Hst, (⟨Hv, -⟩ | Hrel2)⟩
+  rotate_left
+  · -- (WAL lead 26) not released: `preW`'s release token
+    iexfalso; iunfold relArm at Hrel Hrel2; iapply token_exclusive $$ Hrel Hrel2
   ihave %hnm := dghostVar_agree (auxUOf γw).2.1 _ DFrac.discard _ DFrac.discard $$ Hrec Hr2
   simp only [depNamesU, Prod.mk.injEq] at hnm
   obtain ⟨htk, hst, hvw, -⟩ := hnm
