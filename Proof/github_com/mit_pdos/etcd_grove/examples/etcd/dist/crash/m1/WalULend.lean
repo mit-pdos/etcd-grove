@@ -89,7 +89,7 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) (γsd : GName) :
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhs Hq with %he
   obtain ⟨md, rfl⟩ := hc _ he
   simp only [walRunRep]
-  icases Hrep with ⟨%hm, (⟨%hcn, -⟩ | ⟨%h0, %hc0, HH, #Hcl, %hh0⟩)⟩
+  icases Hrep with ⟨%hm, (⟨%hcn, -⟩ | ⟨%h0, %hc0, HH, #Hcl, #Hz, %hh0⟩)⟩
   · rw [hcn] at he; cases he
   obtain ⟨-, rfl⟩ := hm
   obtain ⟨ha, hi, hmd, idm, cidm, hid⟩ := hh0
@@ -139,7 +139,7 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) (γsd : GName) :
     isplitr [Htk Hst Hvw]
     · iunfold storeLent
       iexists h0.γ.inc, x, h0
-      iframe Hp Hcl Hct Hhs
+      iframe Hp Hcl Hz Hct Hhs
       isplitl [Hs]
       · irevert Hs; simp only [walIsMade]; iintro Hs; iexact Hs
       ipureintro
@@ -212,7 +212,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   obtain ⟨htk, hst, hvw, -⟩ := hnm
   subst htk hst hvw
   iunfold storeLent at Hl
-  icases Hl with ⟨%i, %x, %h0, -, #Hcl, Hct, -, Hhs, %hl⟩
+  icases Hl with ⟨%i, %x, %h0, -, #Hcl, -, Hct, -, Hhs, %hl⟩
   iunfold handQ at Hq
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhs Hq with %he
   simp only [Option.some.injEq, Prod.mk.injEq] at he

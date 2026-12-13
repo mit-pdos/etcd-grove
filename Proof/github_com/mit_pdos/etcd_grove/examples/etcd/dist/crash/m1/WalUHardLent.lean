@@ -154,9 +154,9 @@ theorem walRunRep_unl (a : WalA GF) (i : Nat) (x : Option (List w8)) (w : Perenn
       · obtain ⟨d', h1, h2⟩ := hx md h
         cases h1
         exact ⟨_, rfl, h2⟩
-    icases Hcl with (%hn | ⟨#Hc, %hs'⟩ | %hu)
+    icases Hcl with (%hn | ⟨#Hc, #Hz, %hs'⟩ | %hu)
     · cases hn
-    · iright; ileft; iframe Hc; ipureintro; intro d' h; cases h; exact hs' d rfl
+    · iright; ileft; iframe Hc Hz; ipureintro; intro d' h; cases h; exact hs' d rfl
     · iright; iright; ipureintro; exact ⟨hu.1, fun d' h => by cases h; exact hu.2 d rfl⟩
   · simp only [walRunRep]
     iintro ⟨%hm, (⟨-, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | HT)⟩ | ⟨%h, %hc, -⟩)⟩
