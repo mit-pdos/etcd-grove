@@ -438,13 +438,11 @@ unsaved-WAL path, `bootstrap.go:89-96`; `bootstrap.go:118` before
 abbrev IF_preImage.law [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
   ∀ C d, K.armU C .none d → ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0
 
-/-- (K3) **The open's certificate law holds at boot** (I-B, I-F; Task 2's Finding 1, `m1-datau-handoff.md`): every
-commit of the backend `bootstrapBackend` opens is a boot stage, because its consistent index is 0 at boot
-(`bootstrap.go:323`: `cindex.NewConsistentIndex(nil)`; the hooks write no index while it is 0,
-`schema.UnsafeUpdateConsistentIndex`), so the certificate law `kbIcLaw … (fun _ S => ⌜bootStage S⌝)` holds at the
-backend's fresh names. A fact of the server's hooks at boot, not of the data store. -/
+/-- I-F, I-B. The generation opened by bootstrapSnapshot determines which
+backend certificate the caller needs. Keep its handle for bootstrapBackend.
+The hook must establish the actual certificate at that generation. -/
 abbrev bootCert.law [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors} (D : DataUI GF) : Prop :=
-  ∀ γd, ⊢ D.openCertU γd
+  ∀ γd, D.isDataStoreUS γd ⊢ D.isDataStoreUS γd ∗ D.openCertU γd
 
 /-- (K3, the WAL store's) **An examined, uncreated store is at no WAL** (I-F, D3-13, lead 2026-12-11; `wal/util.go`
 `Exist`, `bootstrap.go:75`: `Exist`'s `false` means no WAL directory, and `isWalStoreU` is what `Exist`'s `false` and
