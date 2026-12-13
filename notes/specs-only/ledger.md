@@ -48391,3 +48391,46 @@ revision is a plan for codex-1 to check, not yet implemented.**
     is not needed), and `fresh_handover`'s `E` grows.
 Decision: P1.a done. R1-R5 are posted to codex-1 (`t1/post-92-t1-w45-3.md`) to check before implementation; H1 also needs
 the data lead (`FreshSpecs.alloc`/`dataHandover.spec`). RealCheck keeps `hWh` a named input of W02 until then.)
+
+(Addendum 3, 2026-12-13, T1 lead 11. **Revised P1.b-d, superseding Addendum 2's R1-R5**, after codex-1's WAL review
+(`/shared/tmp/zeldovich-codex-1/stage1-wal-review.md`, #92 7666554790; it keeps P1.a, `cc0d9a8f061`, as reserving the
+right slots). Not yet implemented. All items are untrusted (defs/proof tier, realization). `ImgR.walHandover.spec` is
+not in theorem A's closure. Any change to `FreshSpecs` would be a closure delta, and the plan below avoids one.
+- **(P1.b') Names known at allocation, the hook from the start** (replaces R1; H1 without a facade change).
+  `DataBornAlloc.allocB_stores` calls `dataAllocB` before `walU_alloc` (the two allocations are independent), and
+  exposes `dataAllocB_pinned`'s `γf` and original boot pin (now hidden in `dataInvB`/`PreDB`, `DataBornFreshUI:180-196`;
+  `bornPinD`) to the WAL allocation. The store's hook is `srvSnapSd (memberDataNU …).γsd γf` from the allocation on (the
+  logical `γd` is not the snapshot location `γsd`). The bind record is filled once: metadata at `Create`, the history
+  share's name when it is allocated, `γb`/`x` at `StartNode` (the actual vacancy's `x`). The whole tuple is discarded
+  exactly once. `storeBindR_agree` is extended to `γd`, `γf`, `γb` and `x`. `Start` uses `bornPinD_agree`.
+- **(P1.c') The fresh lend allocates the handed representation directly** (replaces R2/R3). A fresh allocator modeled on
+  `InvWalCrashSteps:1412-1420` runs at view `rnViewK0`, flag `true`, mark 0, the real `sd`, `rk = 0` and
+  `ab = walAbsPartK γw h.md`. It returns the actual names, `walHandedK`, the initial history and sync lower bounds and
+  `rnCommitLb νk.γc 0`. The `True`-hook `rnDurK_alloc_freshE` is not reused. **Two halves of `γw`, each used once:** the
+  store's half goes to `walHistInvK`'s `walAbsPartK`, and the code's half (from `Create`'s commit) goes to `rnDurBodyK`'s
+  `walSlotK` at the lend. So `fresh_handover`'s `walAbsU γw ½ w` input, `walHandover`'s, and the live fresh `walCodeOR`'s
+  (`ImgRCode:66-70`) are removed: they would be a third half. The lend returns a persistent deposit receipt
+  (`allocatedR`-like) and the actual pin access. `raftLendInv` arm B no longer owns the kit (one owner: the store).
+  The code's linear `rnWalViewKF` goes to the server. The vacancy's `nodeCrashTok cl id x` is carried once from the
+  armed vacancy, through the pre-start crash resource, to `tokW`, with the names proved to agree.
+- **(P1.d') `Start` and the crash** (replaces R4/R5).
+  - `X04.walHandover` binds with `walPinPend_set` at the actual pair `(γw, γb)`; its boot-bound argument is zero (the
+    original `walBootPin` with `¬ walSyncedPos`, as in `DataBornCrashR:132-150`). `walLbF_set` is not used: it needs
+    contents.
+  - `ImgR.walHandover.spec` receives the deposit receipt, the location facts, the pin half at the actual `h`, the
+    cluster handle, the boot pin and the node token. Either all invariant work is done before it, or it requires `NC`
+    and `↑walStoreRN ⊆ E \ ↑freshCellN`. Resources are acquired before the mask is reduced, and the durability crash
+    continuation gets its own credit.
+  - The crash is split on the kept cut's writes: test `walNz (H.take j)` at the actual cut `j`. A positive durable
+    claim requires a written synchronized prefix; at a fresh zero mark the boot authority is 0. `walRestOkR` stays
+    unchanged for a saved restart. For an empty write sequence, carry `WalStoreCrash.walFilesZ`/`walNoWriteD`, with
+    no clean assumption, through the at-rest and probe laws. `Unsaved`'s hard/error branch (`bootFirstG.haveWAL_hard`)
+    handles the torn blank first `Save`, so `FW`'s `walHardU := False` and `walRestRep`'s blank `walCleanI` must change.
+    `savedBootR` is proved for every retained written prefix from the first-write producer (including a cut inside the
+    call, a snapshot-only prefix and a hard-state-only write), and is never assumed at W06.
+- **Gate before any broad port** (the review's first integration test, the coordinator's P0): typecheck Create →
+  StartNode → Start → crash halfway through the first `Save`, at a zero-write cut (torn blank) and at a retained
+  nonempty cut. Then a first-received-snapshot cut, and one restart with a trailing empty `Save`.
+- Not T1's: `freshSeam.law` as stated is unprovable (codex-1; a separate lead takes it).
+Decision: P1.b'-d' as above (codex-1's review). Next T1 step: the gate test's statement, in a new defs/proof module
+beside `m1/WalU`, before editing `WalU`/`WalKeepR`/the lend.)
