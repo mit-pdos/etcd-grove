@@ -45926,3 +45926,12 @@ post at the existing nsStepB on the original code state. Neither
 the input program nor the final built predicate changes. This proves
 the constructor part and isolates the operations still needed inside
 NewServer. The weaker intermediate post is not law (4).
+
+## 2026-12-12 — W02 at the member's snapshot location (I-R, I-S, I-B, I-W)
+
+Strengthen freshReturn with the ID and snapshot location of the actual
+member. This is the pure member fact in restartDMB. Factor the continuation
+into freshComplete. Check the handover update at the generation's
+notCrashed resource using the existing W45/D59 specs. The constructor's
+post stays independent of those specs. Neither the current newServerFresh
+law nor the final theorem is altered.
