@@ -973,8 +973,8 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none))
     (hmt : γk.lt.mt = γ.raft.mt) (hD : 0 ≤ γk.lt.D)
-    (hcapmt : γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000 := by
-      first | exact fun h => nomatch h | assumption) :
+    (hcapmt : γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000 :=
+      by first | (intro h; simp at h; done) | assumption) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
       kvDepInv γk -∗ leaseTimeInvK γk γ -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] -∗
