@@ -52765,3 +52765,13 @@ take that branch before touching either writer.
 * The pre-commit configuration write uses the same condition from its dirty flag. No
   new Go assumption or trusted spec. Existing users of an ordinary backend can supply it
   regardless of the index. These are intermediate producer and caller changes only.
+
+### I-B, I-F, I-L. Allocate the opening guard with the actual batch lock (W02, 2026-12-13)
+
+The opening hook needs its guard on the full data. Allocate that guard at the same D as
+the writer's first transaction. Keep the existing mode, lock resources, rest projection
+and commit certificate. The fresh-name update yields G γ D, the actual initial lock
+holds G γ st.S and the guarded hooks contract is closed by Löb at this exact lock.
+After a persistent proof that G holds at every S, the post converts to the ordinary
+newPostKM. The old backend_initG caller uses the constant True guard and retains its
+existing signature. No Go assumption or change to the stop or run contracts.
