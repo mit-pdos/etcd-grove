@@ -304,7 +304,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
     · iexact Hc
     iframe Hpin Hhd
   · -- commit: the fresh WAL at `i`, unnamed, clean
-    iintro %u ⟨Hd', #Hcl'⟩
+    iintro %u ⟨Hd', #Hcl', -⟩
     cases hwm : walIsMade x0
     · -- no WAL created: the client's update waits for the end
       have hx0 : x0 = .none := by

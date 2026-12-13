@@ -103,11 +103,11 @@ theorem wal.createUs_plain (a : WalA GF) (dir : GoString) (id cid : w64) :
       iexists M', I'
       iframe HM HI
       ipureintro; exact h1
-    · iintro Hpost
+    · iintro ⟨Hd, Hcl, -⟩
       imod Hclose with -
       imodintro
       unfold wal.plainQ1
-      iexact Hpost
+      iframe Hd Hcl
   · iintro %i %h %hh HQ Hnc
     obtain ⟨rfl, -, -⟩ := hh
     unfold wal.plainQ1

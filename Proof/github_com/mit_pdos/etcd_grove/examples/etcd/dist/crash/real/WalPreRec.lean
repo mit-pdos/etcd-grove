@@ -46,11 +46,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (I-W; WAL lead 16, B') **The suffix's snapshot records are above the commit `c`**: with `c` a history's last commit
-and its commits monotone, no read of the history finds them valid. -/
-def walSnapsAbove (B : WalHist) (c : w64) : Prop :=
-  ∀ m al, WalOpG.snap m al ∈ B → uint.nat c < uint.nat m.Index'
-
 /-- A snapshot record at or below the commit is in the prefix the suffix's condition leaves out. -/
 theorem walSnapsAbove_inPrefix (I : WalHist) (t : Nat) (c : w64) (h : walSnapsAbove (I.drop t) c)
     (m : SnapshotMetadataM) (al : Bool) (hm : WalOpG.snap m al ∈ I) (hle : uint.nat m.Index' ≤ uint.nat c) :
@@ -59,32 +54,6 @@ theorem walSnapsAbove_inPrefix (I : WalHist) (t : Nat) (c : w64) (h : walSnapsAb
   rcases List.mem_append.1 hm with h1 | h2
   · exact h1
   · exact absurd (h m al h2) (by omega)
-
-/-- (I-W; WAL lead 18, the coordinator's ruling after #92 7675654883) **The carry of a history's dangling snapshot
-records**: every live snapshot record above the history's last commit is valid, and its index is in the member's
-cross-generation form `QF γf` (what a torn `Save` that revives it needs: codex-1, #92 7675407387). -/
-def walDangQF (cl : Cluster) (QF : GName → w64 → IProp GF) (Hs : WalHist) : IProp GF :=
-  iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
-    ⌜WalOpG.snap m al ∈ walLive Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
-      snapshotValid cl (SnapshotM.mk [] m) ∗ ∃ γf : GName, □ QF γf m.Index')
-
-instance walDangQF_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hs : WalHist) :
-    Persistent (walDangQF cl QF Hs) := by unfold walDangQF; infer_instance
-
-/-- (I-W) **The scan projection at one base.** A read at the saved commit suffices for
-the newest valid pair. The carry covers dangling records revived by a later save.
-Only the owner needs the stronger all-commits read in `CertBaseK`. -/
-def walHistCertsKQ (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF)
-    (Hs : WalHist) (n : Nat) : IProp GF :=
-  iprop(∃ (σ0 : StorContents) (k : Nat), ⌜k ≤ n ∧ k ≤ Hs.length ∧ walRead (Hs.take k) = some σ0 ∧
-    (∀ j, k ≤ j → j ≤ Hs.length →
-      uint.nat (walLastHS (Hs.take k)).Commit' ≤ uint.nat (walLastHS (Hs.take j)).Commit')⌝ ∗
-    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl sl (Hs.take k) ∗
-    walRecvSaved sl Hs k ∗ walDangQF cl QF (Hs.take k))
-
-instance walHistCertsKQ_persistent (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF)
-    (QF : GName → w64 → IProp GF) (Hs : WalHist) (n : Nat) :
-    Persistent (walHistCertsKQ cl sl sd QF Hs n) := by unfold walHistCertsKQ; infer_instance
 
 /-- P1 (post-handoff): at the member's location, the saved file gives the member's form. -/
 theorem walDangQF_of_valid (cl : Cluster) (sl : Option GName) (γd γf : GName) (hsl : sl = some γd)
@@ -251,55 +220,6 @@ theorem walHistCertsKQ_dang_sdk (cl : Cluster) (sl : Option GName) (sd : w64 →
     · ipureintro; rfl
     imodintro; iapply Hconv $$ Hd
 
-/-- (I-W) **A pre-crash history's certificates, across generations**: what raft's owner held of the history `H0` at the
-crash of the generation that wrote it (scan certificates through a mark `n`, at that generation's hook `sd` and snapshot
-location `sl`, of a prefix `take t` of it; its saved commits monotone; (WAL lead 18) with the carry `walDangQF` at its
-base: `walHistCertsKQ`), with that generation's certificates converted to
-the member's cross-generation form `QF γf`. (WAL lead 16, B': ruling "A + B" of #92 7675313864) The suffix past `t`
-holds no snapshot record a read of `H0` can find valid (`walSnapsAbove` the last commit): a drop record written before
-its sync, or catch-up's snapshot record synced before its `Save`, needs no certificate. Generation-free (no `WalGS`), so a
-later crash re-carries it unchanged. -/
-def walPreCertsAt (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) (H0 : List (WalOpG WalEnt)) :
-    IProp GF :=
-  iprop(∃ (γf : GName) (sl : Option GName) (sd : w64 → IProp GF) (n t : Nat),
-    walHistCertsKQ cl sl sd QF ((walSrvHist H0).take t) n ∗
-    ⌜walCommitMono (walSrvHist H0) ∧ n ≤ t ∧ t ≤ (walSrvHist H0).length ∧ (walSrvHist H0).take n <+: Hc ∧
-      walSnapsAbove ((walSrvHist H0).drop t) (walLastHS (walSrvHist H0)).Commit'⌝ ∗
-    □ (∀ j, sd j -∗ QF γf j) ∗ □ (∀ γd j, ⌜sl = some γd⌝ -∗ snapSaved γd j -∗ QF γf j))
-
-instance walPreCertsAt_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist)
-    (H0 : List (WalOpG WalEnt)) : Persistent (walPreCertsAt cl QF Hc H0) := by
-  unfold walPreCertsAt; infer_instance
-
-/-- (I-W) The same, at the generation that wrote `H0` (its local ghost state, existential: the record is
-generation-free; (WAL lead 25) the global part is the ambient one, which every generation shares). -/
-def walPreCertsR (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) (H0 : List (WalOpG WalEnt)) :
-    IProp GF :=
-  iprop(∃ L0 : GooseLocalGS GF, □ walPreCertsAt (hG := ⟨hG.goose_globalGS, L0⟩) cl QF Hc H0)
-
-instance walPreCertsR_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist)
-    (H0 : List (WalOpG WalEnt)) : Persistent (walPreCertsR cl QF Hc H0) := by
-  unfold walPreCertsR; infer_instance
-
-/-- (I-W) **The cross-generation record of a WAL area** (ruling 2 of #92 7673056834): every pre-crash history the
-area's generation names for its directory (`walPreH`) is certified (`walPreCertsR`). -/
-def walPreRecR (a : WalA GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(□ ∀ H0, WalFs.walPreH a.dir H0 -∗ walPreCertsR cl QF Hc H0)
-
-instance walPreRecR_persistent (a : WalA GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
-    Persistent (walPreRecR a cl QF Hc) := by
-  unfold walPreRecR; infer_instance
-
-/-- (I-W; WAL lead 16, ruling A of #92 7675313864, at no snapshot location; WAL lead 18, as a carry) **The dangling
-snapshot records of the history `Hc` are valid, their indices in the member's form** (`walDangQF`), at the generation
-that knew it (existential, as `walPreCertsR`: generation-free). What the pre-handoff crash's certificates of `Hc` need at
-a base at its end (`walHistCertsKQ_atEnd`, at no location: catch-up's snapshot record has no saved file, its index is the
-backend's, `srvSnapSd`'s floor arm). -/
-def walDangR (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) : IProp GF :=
-  iprop(∃ L0 : GooseLocalGS GF, □ walDangQF (hG := ⟨hG.goose_globalGS, L0⟩) cl QF Hc)
-
-/-- (I-W; WAL lead 25) `walDangQF` reads only the global ghost state: it moves between local parts. -/
 theorem walDangQF_local (L0 L1 : GooseLocalGS GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
     walDangQF (hG := ⟨hG.goose_globalGS, L0⟩) cl QF Hc ⊢ walDangQF (hG := ⟨hG.goose_globalGS, L1⟩) cl QF Hc :=
   .rfl
@@ -311,10 +231,6 @@ theorem walDangR_here (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : Wal
   iintro ⟨%L0, #Hq⟩
   iapply walDangQF_local L0 hG.goose_localGS cl QF Hc
   iexact Hq
-
-instance walDangR_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
-    Persistent (walDangR (GF := GF) cl QF Hc) := by
-  unfold walDangR; infer_instance
 
 /-- At the member's snapshot location, its saved files converted. -/
 theorem walDangR_of (cl : Cluster) (sl : Option GName) (γd γf : GName) (hsl : sl = some γd)
@@ -441,6 +357,28 @@ theorem walHistH_preCrash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
     · exact Or.inr rfl
   · iright; iexact Ho
 
+/-- (I-W, option (A), WAL lead 39) **`walHistH_preCrash` of a WAL created this generation** (`walPreZ`, which `Create`'s
+rename update gives): the new generation's `walPreH` of the directory is the server history `Hs` or `[]`, never the old
+generation's element (`WalFs.walPreH_crashZ`). The fresh store's crash needs no old record. -/
+theorem walHistH_preCrashZ (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walPreZ (W := h.W) h.dir ⊢
+      WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ ∃ H0, WalFs.walPreH (W := W') h.dir H0 ∗
+        ⌜walSrvHist H0 = Hs ∨ H0 = []⌝ := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walHistH
+  iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hz⟩
+  have hH := hf.2.2.2.1
+  icases WalFs.walPreH_crashZ h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn Hz with ⟨Hcs, Hd, %H0, #Hp, %h0⟩
+  iframe Hcs
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  iexists H0; iframe Hp
+  ipureintro
+  rcases h0 with rfl | rfl
+  · exact Or.inl hH
+  · exact Or.inr rfl
+
 /-- (I-W) What the lent residue keeps of the record (persistent): the old generation's record at the area, and the
 conversions of its hook and snapshot location to the cross-generation form. -/
 def walPreKeepR (h : WalH GF) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (QF : GName → w64 → IProp GF) :
@@ -510,18 +448,6 @@ theorem walRestRepH_at (a : WalA GF) (Hc : WalHist) (w : WalAbs) (hs : walSavedA
   iexists i, σ, id, cid
   iframe Hf
   ipureintro; exact hp
-
-/-- (I-W) **The restart store's cross-generation record** (ruling 3 of #92 7673712634; WAL lead 10): the record of the
-store's area `a` at the store's history at rest (`histAtR γw Hs0`, `histRecR`'s), fixed at the store's allocation
-(`storeR_allocW33R`). A persistent conjunct beside `storeInvR`: it records no state that changes. (WAL lead 16, ruling A
-of #92 7675313864) And the history at rest's dangling snapshot records valid (`walDangR`, carried from the crash that left
-the WAL at rest: `walRestWR`), for the pre-handoff crash's certificates of `Hs0`. -/
-def storeRecR (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName → w64 → IProp GF) : IProp GF :=
-  iprop(∃ Hs0 : WalHist, histAtR γw Hs0 ∗ walPreRecR a cl QF Hs0 ∗ walDangR cl QF Hs0)
-
-instance storeRecR_persistent (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName → w64 → IProp GF) :
-    Persistent (storeRecR a γw cl QF) := by
-  unfold storeRecR; infer_instance
 
 include sem wal_sem in
 /-- (I-W) **`storeR_allocW33` from the at-rest WAL with its record** (`walRestWR`'s parts at the ambient generation):

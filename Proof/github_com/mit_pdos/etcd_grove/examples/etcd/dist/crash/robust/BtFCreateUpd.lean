@@ -318,7 +318,7 @@ theorem walStoreF_renameC (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, 
     iframe Hg Hp Hk
     ipureintro; exact ⟨k0, hk0⟩
   · -- commit: the renamed phase
-    iintro %u ⟨Hd, #Hcl2⟩
+    iintro %u ⟨Hd, #Hcl2, -⟩
     imod Hmc with -
     icases HQab with ⟨-, HQab⟩
     imod HQab with HQ
