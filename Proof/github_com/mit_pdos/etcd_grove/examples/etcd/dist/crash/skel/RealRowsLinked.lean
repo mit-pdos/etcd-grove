@@ -447,7 +447,8 @@ theorem hyps (Hd : d.WellFormed)
     -- `hNS`; `codeR_restart.lawSeam` at X04's seam is to discharge it)
     (hns : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i) (a.seams L γw γd γf).Pr
+      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
+        (fun _ => iprop(True)) (a.seams L γw γd γf).Pr
         (a.seams L γw γd γf).Qo)
     (himg : imgRestart.law (member c d bl i a) a.seams c d i)
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)

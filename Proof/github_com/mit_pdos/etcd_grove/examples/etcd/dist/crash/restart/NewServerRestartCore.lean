@@ -12,7 +12,8 @@ I-B, I-S, I-CU):
 * `restartFactsLaw` (`Hfacts`), run on `bootstrap`'s extra post, gives raft's state facts (`wal.stopImage`, the seed
   facts, `committedAtTerm`), raft's restart input `K.Pr`, the snapshot directory and counter, the install's ticket and
   the stop's directory row `K.RD`;
-* raft's node: `NodeStartSpecRK γ id K.Pr K.Qo` (`specRCore`'s premise at its own seam, member-start lead 19): the plain
+* raft's node: `NodeStartSpecRK γ id (fun _ => True) K.Pr K.Qo` (`specRCore`'s premise at its own seam, member-start
+  lead 19; at the trivial snapshot hook, lead 21): the plain
   restart's post, with `K.Qo`;
 * the backend: `boot_storageRM … (some i0)`, the error paths' close at the tag (`bootstrappedServer.Close.specTag`);
 * the post: `srvBuiltRCL (some (K.modeAt s γrn.commit0))` (the snapshot rows `srvSnapOwnL`, the loop's WAL share `rnWalTokLK`),
@@ -512,21 +513,11 @@ theorem NewServer.wp_proofRCore
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, -⟩
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
-  -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
-  ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
-  · iintro !> %j -; itrivial
-  -- the records' snapshot durable at the trivial hook (their read's, `walRead_snapSrc`)
-  ihave #Hwdur0 : walSnapDur (GF := GF) (fun _ => iprop(True)) σ $$ []
-  · iunfold walSnapDur
-    rcases walRead_snapSrc Hrd with ⟨-, hn⟩ | ⟨m', -, -, hsn, -⟩
-    · ileft; ipureintro; exact hn
-    · iright; iexists m'
-      isplitr
-      · ipureintro; exact hsn
-      imodintro; itrivial
+  -- (member-start lead 21) raft's node at the trivial snapshot hook (`specRCore`'s premise); the hook's evidence, if any,
+  -- is the prover's, in the seam's `KL.Pr`
   wp_apply (hNS (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
-      σ cs S (Membership.simple γ.cfg) A γ.boot.length (fun _ => iprop(True)) (fun _ => iprop(True)))
+      σ cs S (Membership.simple γ.cfg) A γ.boot.length (fun _ => iprop(True)))
     $$ [Hbv Hc Hrest Hpeers Hpr]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
       Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwapp, HQo⟩

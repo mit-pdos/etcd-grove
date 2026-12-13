@@ -183,8 +183,11 @@ it at the WAL keep's handed-off open WAL and its open, pre-raft arm (`raftState`
 which `RestartNode`'s allocation of raft's durability takes its inputs (coordinator 2026-12-11: no lend). `NodeStartSpecR`
 is its instance at `Pr := vacancy ∗ raftState ∗ rnRestartWal`, `Qo := True`. (member-start lead 19, step F, ledger
 2026-12-12: stated at the cluster names `γr` and the member `id` the restart core is at, not for every member: the
-core's premise for its own seam, `NewServer.specRCore`.) -/
-abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (Pr : WalH GF → StorContents → RaftState → IProp GF)
+core's premise for its own seam, `NewServer.specRCore`.) (member-start lead 21, ledger 2026-12-13: at the WAL
+durability's snapshot hook `sdK`, a parameter: the seam's own, `bkImage.srvSnapSd γsd γf` at X04's; the hook's evidence,
+`NodeStartSpecR`'s `Hsdr`/`Hwdur`, is the prover's, from `Pr`.) -/
+abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (sdK : w64 → IProp GF)
+    (Pr : WalH GF → StorContents → RaftState → IProp GF)
     (Qo : RNNames GF → IProp GF) : Prop :=
   ∀ (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
     (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
@@ -192,8 +195,8 @@ abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (Pr : WalH GF → StorContents
     (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel)
     -- (I-N; member-start lead 12) the boot members the generation recovered (`RNNames.k0`), a label
     (k0 : Nat)
-    -- (d6 (3b) step 2) the WAL durability's snapshot hook and the server's own-snapshot evidence
-    (sdK sdO : w64 → IProp GF),
+    -- (d6 (3b) step 2) the server's own-snapshot evidence
+    (sdO : w64 → IProp GF),
     letI : MemStorReg GF := ⟨γr.reg⟩
     letI := srvStor (GF := GF) γr
     {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -215,9 +218,6 @@ abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (Pr : WalH GF → StorContents
           γr.boot.length ≤ max k0 A₀.length ∧
           -- (member-start lead 19, F) the member the seam is at
           cv.ID' = id⌝ ∗
-        -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s), and the records'
-        -- snapshot durable at it (`rnBootWal`'s)
-        "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
         "Hb" ∷ b ↦{dq} bv ∗ "Hc" ∷ bv.config' ↦ cv ∗ "#Hlok" ∷ isLogger lok ∗
         -- the registered `MemoryStorage` as `bootstrappedWAL.MemoryStorage` rebuilds it
