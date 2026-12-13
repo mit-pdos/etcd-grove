@@ -75,15 +75,22 @@ def parts (a : Inputs) : ImgR.Parts etcdDistGF :=
   memberParts c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)
 
 /-- I-M. Use the integrated facade, overriding the fresh-only data representation.
-Both the born certificate and dataOpenB use this directory's own provenance. -/
+Both the born certificate and dataOpenB use this directory's own provenance.
+(integrator round 4) The realization's rest row is indexed by the WAL it recovers with (`RestDR … w`, ledger
+a2f99606a30); the facade's `ImgR.RestD` does not take the WAL yet, so the member's row names some WAL. When
+`ImgR.RestD` gains it (a2f99606a30 item 1), pass the facade's `w` here instead of the existential. -/
 def member (a : Inputs) : ImgR etcdDistGF :=
   { ImgR.ofParts (parts c d bl i a) c d bl i with
-    RestD := fun L dd => RestDR (memberDataNU c d bl i) (image c d bl) sameImage dd.prov L dd }
+    RestD := fun L dd => iprop(∃ w : WalAbs, RestDR (memberDataNU c d bl i) (image c d bl) sameImage dd.prov w L dd) }
 
 variable (a : Inputs)
 theorem liftData (L : GooseLocalGS etcdDistGF) (dd : DA) :
-    (parts c d bl i a).RestD L dd ⊢ (member c d bl i a).RestD L dd :=
-  RestDR_of_U (memberDataNU c d bl i) (image c d bl) sameImage dd.prov L dd
+    (parts c d bl i a).RestD L dd ⊢ (member c d bl i a).RestD L dd := by
+  simp only [member]
+  refine (RestDR_of_U (memberDataNU c d bl i) (image c d bl) sameImage dd.prov WalAbs.none L dd).trans ?_
+  iintro H
+  iexists WalAbs.none
+  iexact H
 
 theorem initialDirectory :
     facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts (parts c d bl i a) c d bl i))
@@ -139,6 +146,8 @@ structure StoreLaws (R : ImgR etcdDistGF) : Prop where
         R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x)
   /-- W41/D39/D40. -/
   alloc : ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
+    -- (integrator round 4) FreshSpecs.alloc's armU premise (ledger 5a7ca5fb6d3)
+    ∀ (C : List R.K.P.Ent), R.K.armU C w dd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ R.RestW L w -∗ R.RestD L dd ={E}=∗
       ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).walProbeU γw ∗ (R.FW L).walInvU γw ∗
