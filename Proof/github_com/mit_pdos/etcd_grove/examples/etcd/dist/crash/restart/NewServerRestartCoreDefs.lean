@@ -89,7 +89,8 @@ abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
 `srvStop.keepL`; I-B, I-S; ledger 2026-12-12 (a) change 1): the seam's rows, the ticket `TkS s c0`, the member's
 guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them). -/
 def RestartSeam.modeAt (K : RestartSeam GF) (s : Loc) (c0 : Nat) : SrvLent GF :=
-  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, fun _ => iprop(True)⟩
+  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm,
+    fun _ => iprop(True), fun _ => iprop(True)⟩
 
 /-- **The ticket's bind at the server** (I-B, I-S; ledger 2026-12-12 (a) change 1, the coordinator's "law turning the
 pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `s` with its data directory field at

@@ -1680,7 +1680,9 @@ theorem NewServer.wp_proofRG
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
-    ipureintro; exact Hrnsdo
+    isplitr; · ipureintro; exact Hrnsdo
+    iintro !> %j -
+    itrivial
   ihave Hwtl : rnWalTokL γrn (srvRAddr s) $$ [Hwtl Hwstop Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokL
     iframe Hwtl Hbcw

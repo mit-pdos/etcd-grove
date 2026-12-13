@@ -1869,13 +1869,16 @@ rules out the stop's taken state), and the durability invariant; `run` gives it 
 (`walStorRd`, `NewStorage`'s second), which its `SaveSnap` and `Release` take, and the storage's contract
 (`isRaftNode`'s, which the apply thread's snapshot path does not otherwise hold). -/
 def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp)
-    (Own : w64 → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Own : w64 → IProp GF := fun _ => iprop(True))
+    (Cb : Nat → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ st : GoInterface, rnStorageAddr r ↦□ st ∗ storage.walOpen γ.wal.h q ∗
     token γ.wal.app ∗ rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗ walStorRd st γ.wal.h ∗
     isWalStorage st γ.wal.h γ.ss ∗
     -- The synced local snapshot at the mode's index supplies the node's
     -- own evidence. The apply thread converts it to WAL durability.
     □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = Own⌝ ∗
+    -- I-W. Translate the durable commit learned at the WAL sync for Release.
+    □ (∀ j : Nat, rnCommitLb γ.walK.γc j -∗ Cb j) ∗
     -- (I-W; v6 §2.2 step 2 phase 2) the durability's boot-bit guard, which the apply thread's own `SaveSnap` takes
     -- (`rnDurK_ownSnap.law`)
     □ γ.walK.bc)
