@@ -1136,6 +1136,20 @@ theorem tornScanRP_cert (hP : tornPreCert.law (GF := GF)) (γw : GName) (l : Lis
   ihave #Hc := Hrec $$ %H0 Hp
   iapply (hP cl QF H0 d os l s hs h1 h2 h3 h4 h5) $$ Hc
 
+/-- (I-W; WAL lead 72) **The restart scan's torn witness gives the pinned row with the store's record**: `tornScanR`
+carries `walPreRecR` at its area and history (from `walCodeRC`'s `storeRecR`), so `tornScanRP` is its projection. -/
+theorem tornScanR_RP (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl : Cluster)
+    (QF : GName → w64 → IProp GF) : tornScanR γw l s cl QF ⊢ tornScanRP γw l s cl QF := by
+  iintro Ht
+  iunfold tornScanR at Ht
+  icases Ht with ⟨-, %a, %i, %Hs, %d, %H0, %os, -, -, #Hpr, #Hp, %hf⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hf
+  subst h2
+  iunfold tornScanRP
+  iexists a, d, H0, os
+  iframe Hpr Hp
+  ipureintro; exact ⟨h1, h3, h4, h5, h6⟩
+
 /-- The torn snapshot record (codex-1's `pin_prefix_sdk`) under B'. -/
 theorem tornSnap_sdk_B' (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF)
     (γf : GName) (H0 dH : List (WalOpG WalEnt)) (os : WalHist) {n t : Nat}

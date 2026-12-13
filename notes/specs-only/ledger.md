@@ -53544,3 +53544,15 @@ Decision: as above (WAL lead 64; coordinator's step 2, "take it as a named ImgR 
 - **Decision.** Taken (untrusted; no approval needed).
 - **Status (WAL lead 64, after merging `wal-floor` `4587fbfa579`):** `bornStoreFloor.law` is proved
   (`X04.bornStoreFloor_holds`, from `dataStoreB`'s `floorInvB` slot). No `Holes` field was kept; RealCheck has no hole for it.
+
+## I-W, I-S. W06's scan without `restartScanRec.law` and `restartFloorBound.law` (WAL lead 72, 2026-12-13)
+
+- **Spec.**
+  - `WalKeepR.walCodeRC` (`real/WalKeepROps.lean`) and `walCodeR` gain `QF`, and `walCodeRC` gains the conjunct `□ storeRecR a γw cl QF` at its own area `a`. `X04.walOpen` puts in the `#Hsrec` it already holds from `storeR_allocW33R`; the member's `codeW` is at `QF := qfM`.
+  - `tornScanR γw l s` becomes `tornScanR γw l s cl QF`, with `walPreRecR a cl QF Hs` at its area and history; `scanResultR` takes `cl QF`. `walKeepR_vse` builds it from the handle's `storeRecR`, after `histAtR_agree`. `WalPreRec.tornScanR_RP` projects it to `tornScanRP`.
+  - `seamWI.sdAt γw γd γf` (`skel/RestartSeamsLinked.lean`) becomes `(∃ g, sdAtR γw g γf) ∗ floorInvB γr γsd γd γf`, the data store's registry at the walk's names. It is persistent, and its producer, `restart_linked`, takes it from `R.CodeD`'s `dataStoreB`.
+  - `X04.restart_wal_vseF` drops `QF`, `hS` and `hF`. Its torn arm uses `tornScanRP_cert`, then `floorInvB_scanK` under `wp_ncfupd_post`. That arm is `SDK srvSnapSd` at the walk's floor (the `SD` arm) or `snapSaved` (the `Sv` arm). The `≤ m` arm is not used.
+  - Deleted, now unused: `restartScanRec.law`, `scanResultRP`, `restartFloorBound.law`, `restartTornScanP`, `restartTornScan.law` and `restart_wal_vse`.
+- **Why.** These are steps 3 and 4 of WAL lead 64's handoff (codex-1 #92 7679359049, 7679742562). The record is the store's own fact at the handle's area (rule 2: carry it, do not restate it as a law). The registry is read at the scan with the crash token (codex-1's D1 conversion, `floorInvB_scanK`), as a persistent fact in the scan's pre, with no linear registry argument. `m = 0` alone cannot give absence, and the `≤ m` arm is not needed here.
+- **Polarity.** Untrusted: definitions in theorem A's closure (I-W, I-S). No axiom mentions `walCodeRC`, `tornScanR` or `seamWI`; to be confirmed by the tcb check and both closures.
+- **Decision.** Taken (untrusted; no approval needed).

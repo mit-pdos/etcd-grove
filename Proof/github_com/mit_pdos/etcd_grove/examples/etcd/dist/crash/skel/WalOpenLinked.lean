@@ -269,7 +269,9 @@ theorem walOpen (a : Inputs) :
         isimp only [he] at Habs
         iframe Habs
         imodintro; iexact Hat
-      · imodintro; iexact Htorn
+      · isplitr
+        · imodintro; iexact Htorn
+        · imodintro; iexact Hsrec
     · iframe Halloc
       iexists Hs, x.S, γb, xc
       obtain ⟨hnz, hσ⟩ := original_read w Hs x.σ ha hr

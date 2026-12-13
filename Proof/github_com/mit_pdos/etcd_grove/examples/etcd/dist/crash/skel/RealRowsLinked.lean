@@ -68,13 +68,22 @@ theorem image_gen (L L' : GooseLocalGS etcdDistGF) :
 /-- I-S. Compare exactly what the integrated skelP projection records. -/
 def sameImage (D D' : backend.Data) : Prop := dataOf D = dataOf D'
 
+/-- I-W, I-S. The member's cross-generation certificate form (`QF`; ledger "the member's RestW keeps a saved WAL's
+cross-generation record"): `memberQF` at the member's registry and snapshot directory. -/
+def qfM (L : GooseLocalGS etcdDistGF) : GName → w64 → IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  memberQF (memberDataNU c d bl i).γr (memberDataNU c d bl i).γsd
+
+/-- The member's `QF` reads only global ghost state: it is the same at every generation. -/
+theorem qfM_gen (L L' : GooseLocalGS etcdDistGF) : qfM c d bl i L = qfM c d bl i L' := rfl
+
 /-- I-W. Keep the closed-handle resources and the pending right for the later
 Raft handoff. Both are indexed by the store allocated in this generation. -/
 def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop((∃ n : Nat, WalKeepR.walCodeRC (memberWalLoc (memberNameD d i)) γw
     (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
-    ((memberClD c d bl).γ.snapLoc (memberIdD d i)) n) ∗
+    ((memberClD c d bl).γ.snapLoc (memberIdD d i)) (qfM c d bl i L) n) ∗
     WalKeepR.allocPendR γw (1 : Qp).half ∗
     ∃ (Hs : WalHist) (S : RaftState) (γb : GName) (xc : CrashNames),
       WalKeepR.histSR γw Hs S ∗ ⌜Perennial.EtcdGrove.Robust.walNz Hs ≠ []⌝ ∗
@@ -84,15 +93,6 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
       walPinF γf (γw, γb) ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       ∃ g : GName, WalKeepR.sdAtR γw g γf)
-
-/-- I-W, I-S. The member's cross-generation certificate form (`QF`; ledger "the member's RestW keeps a saved WAL's
-cross-generation record"): `memberQF` at the member's registry and snapshot directory. -/
-def qfM (L : GooseLocalGS etcdDistGF) : GName → w64 → IProp etcdDistGF :=
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  memberQF (memberDataNU c d bl i).γr (memberDataNU c d bl i).γsd
-
-/-- The member's `QF` reads only global ghost state: it is the same at every generation. -/
-theorem qfM_gen (L L' : GooseLocalGS etcdDistGF) : qfM c d bl i L = qfM c d bl i L' := rfl
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
@@ -140,6 +140,25 @@ theorem bornStoreFloor_holds (M : DataNU) : bornStoreFloor.law M := by
   icases Hfl with ⟨%S, -, %hS, #Htab⟩
   icases Htab $$ %γf %hS with ⟨Hm, -⟩
   iExactEq Hm; rfl
+
+/-- (I-S; WAL lead 72) **The born store's code handle holds its floor registry** (`dataStoreB`'s `floorInvB` slot, at
+the handle's names), which the restart walk's `sdAt` carries to the scan. -/
+theorem codeDBc_floorInv (M : DataNU) (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS etcdDistGF) (γd γf : GName)
+    (WLb : Nat → IProp etcdDistGF) :
+    CodeDBc (G := G) M img eqD L γd γf WLb ⊢ CodeDBc (G := G) M img eqD L γd γf WLb ∗
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; floorInvB M.γr M.γsd γd γf) := by
+  iintro H
+  iunfold CodeDBc at H
+  icases H with ⟨%g, #Hs, #Hb, Hv, Hpv⟩
+  ihave #Hs' := Hs
+  iunfold dataStoreB at Hs'
+  icases Hs' with ⟨-, -, -, #Hfl⟩
+  isplitl [Hv Hpv]
+  · iunfold CodeDBc
+    iexists g
+    iframe Hs Hb Hv Hpv
+  iExactEq Hfl; rfl
 
 variable (a : Inputs)
 theorem initialDirectory :

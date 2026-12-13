@@ -103,6 +103,10 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   ihave ⟨HW, Hfacts⟩ := seams_facts c d bl i π (pinInputs a) L γw γd γf r x cfg hc.1 $$ [$HR $HW' $Hrcpt]
   ihave ⟨HW, Hrows⟩ := seam_code_rows c d bl i L γw γf $$ HW
   ihave ⟨HW, Hsd, -⟩ := seam_open_record c d bl i L γw γf $$ HW
+  -- (WAL lead 72) the data store's floor registry, for `sdAt`
+  ihave ⟨HD, #Hfl⟩ := codeDBc_floorInv (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
+    (seamLb c d bl L γf) $$ [HD]
+  · iExactEq HD; rfl
   iunfold memberRowsD at Hrows
   icases Hrows with ⟨-, %hrow, -⟩
   have hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd := by
@@ -142,7 +146,10 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   isplitl [HD]
   · iExactEq HD; rfl
   isplitl [Hsd]
-  · iExactEq Hsd; rfl
+  · dsimp only [seamWI]
+    isplitl [Hsd]
+    · iExactEq Hsd; rfl
+    · iExactEq Hfl; rfl
   isplitr
   · iapply memStorCells_empty
   iexact Hrl
