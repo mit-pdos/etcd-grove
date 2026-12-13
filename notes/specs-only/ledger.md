@@ -48613,3 +48613,13 @@ The node can use Qo once even though the receipt is persistent. Keep the existin
 credits at the same program points. Carry the member receipt across the linked
 restart walk to the producer of Pr. These are internal proofs over the existing
 store, with no new assumption or change to the public theorem.
+
+## Member/Start lead 25: W61 and W07 linked at X04's member (2026-12-13; I-R, I-W, I-N, I-S)
+
+No spec changes. `raftNode_of_RestartNodeSeam` (`crash/restart/CodeRRestartSeamLinked.lean`, lead 24b's owner-held
+restart) takes lead 24a's membership form: raft's view at `A₀` is `m = simple (srvMemIds 0 boot k0 A₀)` from the premise
+(`srvMemIds_rlog`, `walSnapCS_valid` at `W = srvMemIds …`), and the node's `hcfg` is `srvCfgBnd`; its sorry (`boot.length
+≤ max k0 |A₀|`, false inside the bootstrap batch) is gone with the voters assumption it served. New linking module
+`crash/skel/RestartNodeLinked.lean`: `X04.lawSeam` (W61, the start at codex-1's `X04.seamStartInputs`) and `X04.core`
+(W07, `NewServer.wp_proofRCore` with `wp_NewServerR`'s linked callees, the tagged close `bootstrappedServer.wp_CloseTag`).
+No interface hypotheses; no trusted text or axiom changes.
