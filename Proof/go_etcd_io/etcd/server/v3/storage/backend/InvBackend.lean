@@ -2835,26 +2835,29 @@ the invariant on the crashed side; every opener in the generation refutes that s
 points through bbolt's crash-aware updates, `ncAU true`; the ghost steps as `|NC=>` updates). -/
 def cmtInvKc (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName)
-    (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Hk : Data → IProp GF := fun _ => iprop(True))
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗
     bModeGic γ gic ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
     bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out ∗
-    cmtInvLastR γ P W Pk Pk (fun _ => iprop(True)) i0 KB γt Hk)
+    cmtInvLastR γ P W Pk Pk Pr i0 KB γt Hk)
 
 instance cmtInvKc_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
-    (γt : GName) (Hk : Data → IProp GF) :
-    Persistent (cmtInvKc (GF := GF) γ P W Pk i0 KB IC Out gic gout γt Hk) := by
+    (γt : GName) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) :
+    Persistent (cmtInvKc (GF := GF) γ P W Pk i0 KB IC Out gic gout γt Hk Pr) := by
   unfold cmtInvKc; infer_instance
 
-/-- **The commit invariant in the mode `md`** (G1). -/
-def cmtInvM (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+/-- **The commit invariant in the mode `md`** (G1). (backend-il item (i), ledger 2026-12-12 "the backend opener at a
+caller's `Pr` and `Hk`"; I-B, I-L) In crash mode the private row's law at the lock's view-indexed resource `Pr`. -/
+def cmtInvM (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF) (Hk : Data → IProp GF := fun _ => iprop(True))
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => cmtInv γ P W Pk
-  | .crash i0 KB IC Out gic gout γt _ _ => cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk
+  | .crash i0 KB IC Out gic gout γt _ _ => cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk Pr
 
 instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF)
-    (Hk : Data → IProp GF) : Persistent (cmtInvM γ P W Pk md Hk) := by
+    (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) : Persistent (cmtInvM γ P W Pk md Hk Pr) := by
   cases md <;> unfold cmtInvM <;> infer_instance
 
 /-- (D11 probe, F1) **The commit invariant in crash mode with the certificate law at the held resource `Pkh`**
@@ -2913,6 +2916,15 @@ theorem cmtInvMH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoS
   cases md with
   | plain => exact .rfl
   | crash i0 KB IC Out gic gout γt _ _ => exact cmtInvKcH_Pk γ P W Pk Pr i0 KB IC Out gic gout γt
+
+/-- (backend-il item (i); I-B, I-L) **The commit invariant at the lock's `Pr` is the held one at that `Pr`**
+(`cmtInvMH_Pk` at a non-trivial `Pr`: the private row's law is already at `Pr`). -/
+theorem cmtInvMH_PkR (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (md : BMode hlc GF) {Hk : Data → IProp GF} :
+    cmtInvM (GF := GF) γ P W Pk md Hk Pr ⊢ cmtInvMH γ P W Pk Pk Pr md Hk := by
+  cases md with
+  | plain => exact .rfl
+  | crash i0 KB IC Out gic gout γt _ _ => exact .rfl
 
 /-- (D11 (b) layer 2) **The commit invariant held at `Pkh := Pk` and the trivial `Pr` is the plain one**
 (`cmtInvMH_Pk`'s converse there: `kbIcLaw_of_R_true`). -/
@@ -3056,6 +3068,35 @@ def kbIcM (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : B
   match md with
   | .plain => iprop(emp)
   | .crash _ KB _ _ _ _ _ _ _ => kbCmtLaw γ P (W γ) (Pk γ) KB Hk
+
+/-- (backend-il item (i), ledger 2026-12-12 "the backend opener at a caller's `Pr` and `Hk`"; I-B, I-L) **What the
+opener's fresh-names update gives beyond `W γ ∗ Pk γ ∗ K γ`, at the lock's view-indexed resource `Pr` and the hook's
+certificate `Hk`**: nothing in plain mode; in crash mode the private commit row `Last` seeded at the opened data `D`
+with its law (`cmtLastLawR`, what `cmt_alloc_crash_last` installs; the server's is `srvFloor_seed`'s). -/
+def kbIcMR (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (D : Data)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) : IProp GF :=
+  match md with
+  | .plain => iprop(emp)
+  | .crash _ KB _ _ _ _ _ _ _ => iprop(∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
+      cmtLastLawR γ P (W γ) (Pk γ) Pr KB Hk Last)
+
+/-- (backend-il item (i)) `kbIcM`'s law gives `kbIcMR` at every `Pr`, with the trivial private row. -/
+theorem kbIcM_R (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (D : Data)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
+    kbIcM (GF := GF) P W Pk md γ Hk ⊢ kbIcMR P W Pk md γ D Pr Hk := by
+  cases md with
+  | plain => exact .rfl
+  | crash i0 KB IC Out gic gout γt _ _ =>
+    simp only [kbIcM, kbIcMR]
+    iintro #Hl
+    iexists (fun _ : Data => (iprop(True) : IProp GF))
+    isplitr
+    · ipureintro; intro D; infer_instance
+    isplitr
+    · itrivial
+    iapply cmtLastLawR_of_kbCmtLawR
+    iapply kbCmtLawR_of
+    iexact Hl
 
 /-- (K-15) **A commit point's certificate input in the mode `md`**: nothing in plain mode, `certK` in crash mode, at
 the committed data `Dn` the commit starts from (d6 (3b)). -/
