@@ -450,7 +450,7 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
   icases Hin with ⟨#Hs, Hv, Hpc, Htok, Hlc, Hcap, #Htie, Hau⟩
   ihave #Hs' := Hs
   iunfold dataStoreB at Hs'
-  icases Hs' with ⟨#Hinv, -, #Hhand⟩
+  icases Hs' with ⟨#Hinv, -, #Hhand, -⟩
   imod inv_acc (dataBN_sub_openMaskB path) $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with (Hrep | ⟨#Hcr, -⟩)
   rotate_left

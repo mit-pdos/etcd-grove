@@ -112,7 +112,7 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hlc Hlc2 #Hs Hv #Hsv Hnc
   iunfold dataStoreB at Hs
-  icases Hs with ⟨#Hinv, %hsto, #Hhand⟩
+  icases Hs with ⟨#Hinv, %hsto, #Hhand, -⟩
   obtain ⟨hg, ⟨cx, hfs⟩, -⟩ := hsto
   ihave Hacc := inv_nc_acc (P := dataRepB c eqD L g γd γf WLb)
     (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv
@@ -210,7 +210,7 @@ theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨#Hs, Hpath⟩
   iunfold dataStoreB at Hs
-  icases Hs with ⟨-, %hsto, #Hhand⟩
+  icases Hs with ⟨-, %hsto, #Hhand, -⟩
   obtain ⟨-, ⟨cx, hfs⟩, -⟩ := hsto
   have hS : cx.S = (inferInstance : ExtSemantics fsExt) :=
     cx.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq

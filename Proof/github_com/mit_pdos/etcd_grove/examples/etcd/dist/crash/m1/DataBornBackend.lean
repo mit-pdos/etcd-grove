@@ -301,7 +301,7 @@ theorem dataU.bootstrapBackend_holdsB
   icases (osCallPerm_halves (callKey R c.dd) q).1 $$ Hq with ⟨Hq, Hq2⟩
   ihave #Hs' := Hs
   iunfold dataStoreB at Hs'
-  icases Hs' with ⟨-, ⟨-, %hfs, %hfit⟩, #Hh⟩
+  icases Hs' with ⟨-, ⟨-, %hfs, %hfit⟩, #Hh, -⟩
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
   iunfold restHB at Hrest

@@ -22,6 +22,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorReg
 
 @[expose] public section
 
@@ -279,7 +280,7 @@ theorem dataOpenB_pin_raw (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
     (hdbw : d.db = none → noRecord w) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ RestDBw c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
+    ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ γf, walBootPin γf w -∗
         □ ∀ j, ⌜d.prov = some j ∨
           (Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))⌝ -∗ WLb γf j) ={E}=∗
@@ -291,7 +292,11 @@ theorem dataOpenB_pin_raw (c : DataNU) (img : GooseLocalGS GF → w64 → backen
         ghostVar g.γpv (1 : Qp).half (d.prov, d.db) ∗
         (⌜¬ noRecord w⌝ ∨ token g.γpf) ∗ walPinPend γf := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro Hr #Hcl Hd #HwlbF
+  iintro HrF #Hcl Hd #HwlbF
+  iunfold RestDBwF at HrF
+  icases HrF with ⟨Hr, Hfl⟩
+  iunfold floorRestW at Hfl
+  icases Hfl with ⟨%γp, #Hret, Hfreg⟩
   iunfold RestDBw at Hr
   imod restCB_split c img eqD (noRecord w) noWin (rmLawW w d) L d $$ Hr with ⟨%γR, %γM, Hc, #Hh⟩
   icases restCB_facts c eqD (noRecord w) noWin (rmLawW w d) L γR γM d $$ Hc with ⟨Hc, #Hcert, #Hsav⟩
@@ -442,10 +447,40 @@ theorem dataOpenB_pin_raw (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     by_cases hw : noRecord w
     · have := hn0.2 hw; omega
     · have := mt hn0.1 hw; omega
+  -- (I-S; WAL lead 60) the member's registry: the retired floor `γp` converts to `γf` (`0` and the held images are
+  -- certified at `γf`; beside a synced record `γf` starts at the backend's index), `γf` is registered, and the registry
+  -- goes into its invariant for the generation
+  ihave #Hc0h : □ ∀ j, ⌜j = 0 ∨ d.snaps !! j ≠ none⌝ → Robust.SDK (bkImage.srvSnapSd c.γsd γf) j $$ []
+  · iintro !> %j %hj
+    iunfold Robust.SDK
+    rcases hj with h0 | h
+    · ileft; ipureintro; exact h0
+    · iright
+      obtain ⟨D', hD'⟩ := Option.ne_none_iff_exists'.mp h
+      icases Hsav $$ %j %D' %hD' with ⟨%k, %hk, #Hs⟩
+      iexists k
+      isplitr; · ipureintro; exact hk
+      iintro !>
+      iunfold bkImage.srvSnapSd
+      ileft
+      isplitr
+      · have hk' : d.snaps !! uint.nat k ≠ none := by rw [hk]; exact h
+        iapply (rcOfSnaps_rec γrc γf d.snaps k hrc hk') $$ Hrcs
+      · iexact Hs
+  ihave #Hlbo : □ (∀ D, ⌜walSyncedIn (walOf w)⌝ → ⌜d.db = some D⌝ → monoNatLbOwn γf (uint.nat (metaIdx D))) $$ []
+  · iintro !> %D %hp %hD
+    rw [← hf0 D hD (fun h0 => not_walSyncedIn_of_nil h0 hp)]
+    iexact Hlb
+  ihave #Hconv := floorConv_ret (GF := GF) c.γsd γp γf d (walSyncedIn (walOf w)) $$ [Hret Hc0h Hlbo]
+  · iframe Hret Hc0h Hlbo
+  imod floorReg_open (GF := GF) E c.γr c.γsd γp γf $$ [Hfreg Hconv] with ⟨Hfreg, -⟩
+  · iframe Hfreg Hconv
+  imod floorInvB_alloc (GF := GF) E c.γr c.γsd γd γf $$ Hfreg with #Hfi
   ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩ γd γf (WLb γf) $$ []
   · iunfold dataStoreB
     iframe Hinv
     isplitr; · ipureintro; exact ⟨hg, hfs, hdf⟩
+    iframe Hfi
     iunfold dataHandB
     iframe Hh Hreg
   imodintro
@@ -545,7 +580,7 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
     (hdbw : d.db = none → noRecord w) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ RestDBw c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
+    ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ γf, walBootPin γf w -∗
         □ ∀ j, ⌜d.prov = some j ∨
           (Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))⌝ -∗ WLb γf j) ={E}=∗
@@ -613,7 +648,7 @@ theorem dataOpenB_boot_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backe
     (hboot : ∀ γf j, Pw j → ⊢ walBootPin (GF := GF) γf w -∗ WLb γf j) (hp : ∀ j, d.prov = some j → Pw j)
     (hw : ∀ j, Skel.Model.walDurCommitGe (walOf w) j → (0 < j → Skel.Model.walSyncedPos (walOf w)) → Pw j) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ RestDBw c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗
+    ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗
       ∃ (γf : GName) (g : DataGB), ⌜gnAtB g γf⌝ ∗
         (□ ∀ j, ⌜A j⌝ → Robust.SDK (bkImage.srvSnapSd c.γsd γf) j) ∗
         □ walBootPin γf w ∗ □ (⌜¬ noRecord w⌝ → bootClosed g.γb) ∗
@@ -636,7 +671,7 @@ theorem dataOpenB_boot (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     (hboot : ∀ γf j, Pw j → ⊢ walBootPin (GF := GF) γf w -∗ WLb γf j) (hp : ∀ j, d.prov = some j → Pw j)
     (hw : ∀ j, Skel.Model.walDurCommitGe (walOf w) j → (0 < j → Skel.Model.walSyncedPos (walOf w)) → Pw j) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ RestDBw c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗
+    ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗
       ∃ (γf : GName) (g : DataGB), (□ ∀ j, ⌜A j⌝ → Robust.SDK (bkImage.srvSnapSd c.γsd γf) j) ∗
         □ walBootPin γf w ∗ □ (⌜¬ noRecord w⌝ → bootClosed g.γb) ∗
         dataStoreB c img eqD L g γd γf (WLb γf) ∗ dataTokB L g ∗
@@ -658,7 +693,7 @@ example (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
     (hdbw : d.db = none → noRecord w) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ RestDBw c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗
+    ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗
       ∃ (γf : GName) (g : DataGB),
         dataStoreB c img eqD L g γd γf
           (fun k => iprop(walBootPin (GF := GF) γf w ∗ ⌜k = j ∨ Skel.Model.walDurCommitGe (walOf w) k⌝)) := by

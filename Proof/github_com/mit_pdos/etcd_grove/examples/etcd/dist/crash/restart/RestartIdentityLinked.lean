@@ -36,7 +36,7 @@ theorem restart_prefix (L : GooseLocalGS etcdDistGF) (γd γf : GName) :
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   show CodeDBc (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) ⊢ _
   unfold CodeDBc dataStoreB dataHandB restHB
-  iintro ⟨%g, ⟨-, -, ⟨⟨-, -, #Hpfx, -⟩, -⟩⟩, -⟩
+  iintro ⟨%g, ⟨-, -, ⟨⟨-, -, #Hpfx, -⟩, -⟩, -⟩, -⟩
   iExactEq Hpfx; rfl
 
 /-- I-R, I-M, I-B. Bind the member's persistent facts and an empty storage
