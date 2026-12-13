@@ -47874,3 +47874,18 @@ parametric in that hook with a trivial default. The plain mode and
 the current restart constructor instantiate their existing trivial
 hook until node start binds the concrete store hook. No new ghost
 state, trusted assumption or change to an operation's code.
+
+## Learn the commit bound after local SaveSnap, #92 7665895170
+
+I-W, I-S. For ordinary applies, raftNode.start allows a commit-only
+Save without a sync. The receive on notifyc and the handed-log fact at
+raftAdvancedC do not by themselves certify the latest durable commit.
+SaveSnap syncs the prefix through its own new record. Its atomic update
+knows that the last hard-state commit covers the applied index. Retain
+that read fact and the ghost history prefix, then mint rnCommitLb at the
+sync using the apply token, sharing the loop's proof for synced prefixes.
+The apply token keeps the mode's conversion from rnCommitLb to Cb.
+Supply Own ai at the backend sync, and make removals below ai conditional
+on the Cb receipt at ai. Only Release needs them, after SaveSnap.
+Plain mode keeps Cb trivial. The store uses its generation's WAL pin.
+No change to an operation, its trusted law, or a removal threshold.
