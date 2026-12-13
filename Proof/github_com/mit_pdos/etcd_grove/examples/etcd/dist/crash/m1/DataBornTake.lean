@@ -184,8 +184,11 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     isimp only [BornPh.inst, dataBodyB]
     iframe Htr Hsn Hfl
     isplitr
-    · ipureintro; exact ⟨hpr.1, hpr.2.1, fun k h => by cases h; exact hj⟩
+    · ipureintro; exact ⟨hpr.1, .inl hpr.2.1, (fun k h => by cases h; exact hj), hpr.2.2.2⟩
     iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+    have hren : d.ren = none := hpr.2.1
+    isimp only [hren, runDbB, runLendB]
+    isimp only [runDbB] at Hdbn
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot
     ipureintro; exact hf
   imodintro
@@ -261,16 +264,21 @@ theorem bornInstall_directory (c : DataNU) (L : GooseLocalGS GF) (R : Roots)
 
 /-- I-S, I-B. The in-flight ticket keeps the old backend's handle and run pin,
 the member receipt, the image and its pin, the directory path and the matching half of the store's new phase. -/
-def bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+def bornTakenAt (logged : Bool) (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (i J : Ino) (j : w64) (D : Data) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName) (γB : BNames),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r logged) ∗
     bornMember c L γd ∗ runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
     ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J)
+
+/-- I-S. At take the source is still present. The rename changes this same view. -/
+abbrev bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :=
+  bornTakenAt false c img eqD L γd γf WLb
 
 /-- I-S, I-B. The live take at the store used by the running server. -/
 theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
@@ -297,6 +305,7 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
   iexists D, js, isrc
   iframe Himg Hsrc
   iunfold bornTaken
+  iunfold bornTakenAt
   iexists g, u, r, γB
   iframe Hs Hv Hmem Hrun Hip Hlit Himg Hsv Hdir
   ipureintro; exact ⟨hx.1, hx.2.1, hj⟩

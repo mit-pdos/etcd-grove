@@ -53791,3 +53791,53 @@ Decision: as above (WAL lead 45).
   premise as it does `ak`'s.
 - **Polarity:** untrusted (raft's internal spec premise and its callers). No axiom, trusted model or final
   statement.
+### 2026-12-13 — Preserve the installed image on a repeated receive (I-S)
+
+The running store may be between rename and directory sync. Recovery uses
+the exact image at the rename index. The old recv_body_insert allowed
+recv_store to overwrite that entry with any image at the same index.
+The index alone does not imply equality of backend data. Restrict this
+helper to a missing index. When the entry is present, use recRowB_record
+at the unchanged data state with the caller's snapSaved. This gives the
+same WAL receipt without another member update. The install itself still
+records the actual file at rename. The recv_store contract, the model
+and all trusted statements stay fixed.
+
+### 2026-12-13 — Account for a live rename inside the running store (I-B, I-S, I-F, I-W)
+
+The running backend's commit timer remains active between a snapshot
+rename and directory sync. The running dataBodyB required d.ren = none,
+while the boot rename case already requires a closed backend. Keep the
+running commit pin, timer token, floor ceiling and directory handles in
+place across the rename. Use the existing taken index and d.ren to select
+the physical names. Before rename these are the old database and the
+lent snapshot. After rename they are the two journal claims for the same
+operation, with the durable replacement file, its image pin and certificate
+at the exact entry of d.snaps. The WAL bound comes from first notify.
+A concurrent receive at another index preserves that entry. The ordinary
+crash reader handles d.ren = none. For a live rename join the same handles
+and use bornRunRen_recover. Empty WAL cases exclude positive live renames.
+No new phase, ghost name, caller premise or trusted statement.
+
+### 2026-12-13 — Live rename at the store's filesystem update (I-S, I-B, I-F)
+
+Use the existing running half in bornTaken to serve the backend renStep.
+Open the store and the member before lending the joined names. A retry
+restores the two names and the same take. A completed move keeps the
+running half, the caller's file resource and the member receipt at the
+taken index for directory sync. Both paths retain the newly registered
+image in the store's snapshot map. No change to SrvStore.install.law,
+the invariant, trusted statements or any caller premise.
+
+### 2026-12-13 — Identify the journaled image at directory sync (I-S, I-F, I-B)
+
+The running ticket for a taken index has the same value before and
+after rename. Sync receives a durable destination name, but the ticket
+alone cannot show that the store still records a pending rename. Tie a
+bit in the existing running view to d.ren.isSome and update both halves
+on the filesystem result. A retry keeps it clear. A successful rename
+sets it and retains the existing immutable entry at g.γT in runDbB so
+the sync reader can identify the exact payload. Use the directory and
+name claims to identify the physical replacement. Keep the same owner
+and crash cases, with no additional ghost name, caller obligation,
+trusted statement or change to SrvStore.install.law.

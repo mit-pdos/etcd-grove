@@ -221,10 +221,10 @@ theorem dataBodyB_ropen_stage1 (c : DataNU) (eqD : backend.Data → backend.Data
 /-- Peek `n ≠ 1` from `dataBodyB` in the `running` arm. -/
 theorem dataBodyB_running_ne1 (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA)
-    (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat) (r : GName × Ino × Option Nat × GName) :
+    (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat) (r : GName × Ino × Option Nat × GName) (logged : Bool) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataBodyB c eqD L γf g WLb n d (.running x p u r) ⊢
-      dataBodyB c eqD L γf g WLb n d (.running x p u r) ∗ ⌜n ≠ 1⌝ := by
+    dataBodyB c eqD L γf g WLb n d (.running x p u r logged) ⊢
+      dataBodyB c eqD L γf g WLb n d (.running x p u r logged) ∗ ⌜n ≠ 1⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hb
   isimp only [dataBodyB] at Hb
@@ -348,12 +348,12 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     isimp only [dataBodyB] at Hb
     icases Hb with ⟨%Dn, %Ds, %hds, -⟩
     exact absurd (hren.symm.trans hds.2.1) (by simp)
-  | running x p u r =>
-    icases dataBodyB_running_ne1 c eqD L γf g WLb n d x p u r $$ Hb with ⟨Hb, %hne1⟩
+  | running x p u r logged =>
+    icases dataBodyB_running_ne1 c eqD L γf g WLb n d x p u r logged $$ Hb with ⟨Hb, %hne1⟩
     isimp only [BornPh.inst] at Htr
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged hren
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
