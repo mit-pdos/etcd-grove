@@ -53,13 +53,13 @@ theorem recv_body_running (c : DataNU) (eqD : backend.Data → backend.Data → 
     case ropen =>
       isimp only [dataBodyB] at Hb
       icases Hb with ⟨-, %R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %γo, %γc, %nl,
-          -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hraw, -⟩
+          -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hraw, -⟩
       iexists E
       iapply recv_raw_auth _ _ _ _ _ _ _ $$ Hraw
     case ren =>
       isimp only [dataBodyB] at Hb
       icases Hb with ⟨%Dn, %Ds, -, %R, %jd, %jm, %js, %i0, %is, %hd, %hm, %xr, %er, %M, %E, %Dl, %k, %dq,
-          -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hraw, -⟩
+          -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hraw, -⟩
       iexists E
       iapply recv_raw_auth _ _ _ _ _ _ _ $$ Hraw
   icases Hauth with ⟨%E, Ha⟩
@@ -79,13 +79,13 @@ theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   subst_vars
   simp only [dataBodyB, lendBB]
   iintro ⟨%hf, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hr,
-    HpR, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hnl, Hpk, Hps, Htok, Htk, Hc1, Hc2, Hc3,
+    HpR, Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hnl, Hpk, Hps, Htok, Htk, Hc1, Hc2, Hc3,
     ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
   isplitr []
   · iframe Hsn Hfl
     isplitr; · ipureintro; exact hf
     iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
-    iframe HpR H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hfr Hroot
+    iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hfr Hroot
     isplitr; · ipureintro; exact hr
     iexists V, js', i, h
     iframe Hp Hn Hcr Hf Hpin

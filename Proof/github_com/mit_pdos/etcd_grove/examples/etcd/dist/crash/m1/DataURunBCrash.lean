@@ -99,8 +99,9 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
     (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γb : BNames) (P : BParams) (W Pk : IProp GF)
         (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName) (nl : Nat),
-      ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ settledLb js hs nl ∧ dataLeftNamesU jd jm hd hm ∧
+      ⌜(c.dd, jd) ∈ R ∧ lvlOwnP jd hd go!"member" true ∧ settledLb js hs nl ∧
         hs.cur !! go!"db" = some (.file i0)⌝ ∗
+      linkCopy L jd go!"member" (some go!"snap") (jm, hm) ∗
       osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
       osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
@@ -174,7 +175,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   iintro #Himg #Hdet #Hcr HW #Hnr HF0 HR Hin Hic
   iunfold dataRunB at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %nl,
-    ⟨%hrd, %ssd, %ssm, %sss, %hln, %hi⟩, #Hsdm, #Hsm, #Hsp, Hcd, -, Hcm, -, Hdbn, #Hnl, Hlc1, Hci, Htk, #HKc, Hlc2, Hkeep,
+    ⟨%hrd, %hown, %sss, %hi⟩, Hcpy, #Hsdm, #Hsm, #Hsp, Hcd, -, Hcm, -, Hdbn, #Hnl, Hlc1, Hci, Htk, #HKc, Hlc2, Hkeep,
     Hlend, Hroot⟩, #Hsv, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
@@ -200,15 +201,19 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     rw [hsd]; exact callKey_joinPath hRok hrd _
   ihave Hown : Robust.dataSnapOwnJ L' (c.toN R0) $$ [Hcp]
   · iunfold Robust.dataSnapOwnJ; iframe Hos; simp only [DataNU.toN_R, DataNU.toN_dd]; rw [hk]; iexact Hcp
-  -- Every cut is covered by probeSettled, even during IsDirWriteable.
+  -- Read the two probes together with the discarded member link.
   imod (osCommitLb_zero (L := atCtxD L)) with #Hlb0
   ihave #Hlb : osCommitLb (L := atCtxD L) nl $$ []
   · iunfold commitLbOr at Hnl
     icases Hnl with (%h0 | #H)
     · subst h0; iexact Hlb0
     · iexact H
+  obtain ⟨ssd, hn0⟩ := hown
+  isimp only [linkCopy] at Hcpy
+  icases Hcpy with ⟨%hlk, %hlf, #Hlk⟩
   ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), DFrac.own 1),
-      ((jm, NameSet.except [go!"snap"], hm), DFrac.own (1 : Qp).half), ((js, NameSet.only [go!"db"], hs), DFrac.own 1)]
+      ((jm, NameSet.except [go!"snap"], hm), DFrac.own (1 : Qp).half), ((js, NameSet.only [go!"db"], hs), DFrac.own 1),
+      ((jd, NameSet.only [go!"member"], hlk), DFrac.discard)]
       $$ [Hcd Hcm Hdbn]
   · iunfold osClaims
     iapply BigSepL.bigSepL_cons.2
@@ -217,6 +222,8 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     isplitl [Hcm]; · iexact Hcm
     iapply BigSepL.bigSepL_cons.2
     isplitl [Hdbn]; · iexact Hdbn
+    iapply BigSepL.bigSepL_cons.2
+    isplitr; · iexact Hlk
     iapply BigSepL.bigSepL_nil.2; iempintro
   imod crashRest_region' Q (atCtxD L) (atCtxD L') Dc true V' R0 _ nl ⊤ (by simp) $$ Hsi Hr Hcl Hlb
     with ⟨%hRC, Hr, -⟩
@@ -230,11 +237,17 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       (sss K (fun y e E hm hy => hK2 (js, NameSet.only [go!"db"], hs) (by simp) y e E hm hy) go!"db")
   have htd : touchP (V'.now.entry jd) := by
     simp only [touchP]; rw [eD]; exact (ssd K).2
+  -- The discarded member link and both probes were read at the same cut.
+  have hfm : lvlFactK jm hm go!"snap" K := hlf _ _ rfl rfl K trivial (by
+    rw [← hK3 (jd, NameSet.only [go!"member"], hlk) (by simp) _ (by simp [NameSet.Mem])]; exact h1m)
   have htm : touchP (V'.now.entry jm) := by
-    simp only [touchP]; rw [eM]; exact (ssm K).2
-  have hnms := dataLeftNamesU_entry (T := V'.now) K hln
-    (fun b hb => (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)))
-    (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb)))
+    simp only [touchP]; rw [eM]; exact hfm.2.1
+  have hnms : (∀ b, (V'.now.entry jd b).isSome → b ∈ [go!".touch", go!"member"]) ∧
+      (∀ b, (V'.now.entry jm b).isSome → b ∈ [go!".touch", go!"snap"]) :=
+    ⟨namesIn_of_off _ _ (by simp)
+      (fun b hb => (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb))) (hn0 K),
+     namesIn_of_off _ _ (by simp)
+      (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb))) hfm.2.2⟩
   have hdbV : V'.now.entry js go!"db" = some (.file i) := by rw [eDb]; exact hi
   -- the rows at `L'`, the `db` file and the snapshot directory being this arm's
   have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R0) jd jm js
