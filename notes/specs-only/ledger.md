@@ -48787,3 +48787,20 @@ produces is what `openPreR` needs.
   `generationHk`/`registeredHk` should take `srvHk ∨ applyRetired` and discharge the retired arm with `srvLive`
   (codex-1's files, proposed on #92).
 Untrusted: a proved function's spec, outside theorem A's closure (ClosureChk below); no axiom or trusted text.
+
+## T3-open lead 4, follow-up: `bootOpenLaw` defined and instantiated; the spec arm NOT switched (blocked on `metaSnap.law`'s `Pr`)
+
+I-B, I-L. Date 2026-12-13. Amends the entry above.
+- Done: `bootOpenLaw`, `bootOpenLaw_of_bootIcLaw` (`etcdserver/BootOpenLaw.lean`, defs) and the server's instance
+  `openCertB_bootOpenLaw` (`m1/OpenCertLaw.lean`: agy-1's `openCertB` at `lkCertW_il`'s certificate weakened to its
+  live-only one at `ai0 = 0`, `ilCert_live_first`, `lkCertW_mono`; `srvFloor_seed`; `srvPr_bootWin`).
+- Not done: `bootstrapBackend.spec`'s first-start arm still takes `bootIcLaw`. Its proof reads the opened backend's meta
+  keys through `bootstrapBackend.metaSnap.law` (`bootstrapBackendMetaSnap.spec`, an open `?` premise of the server's
+  link), whose `isBackend` premise is at the default `Pr := True`; an open at `Pr := srvPr` yields `isBackend` at
+  `srvPr` (the batch mutex's invariant holds `Pr`; no weakening). The law must take the caller's `Pr` (codex-1 review
+  item 6, D67 ledger `5b4bcc60623`): a change to a trusted premise (premise stronger: the results claim less). Waits for
+  that decision.
+- Correction (codex-1, #92 7667275996): `generationHk`/`registeredHk` do not discharge `openSeedHk`'s retired arm with
+  `srvLive`; the retired arm stays an interface until codex-1's receipt lemma (`writer_install_sync`'s `srvRetired`,
+  carried by `ci_swap_auG`, CommitSaveAuL's retired record, `writer_commit_lift`). The entry above's last bullet's
+  `srvLive` proposal is withdrawn.
