@@ -816,8 +816,12 @@ theorem revokedK_of_gone (γr : ReadNames) (γl : GName) (id : w64) (hlm : γr.k
       rcases hord with h | h
       · subst h; omega
       · omega
-    ihave %hcx := Hcst $$ HPx %⟨by omega, by omega⟩
-    ihave %hcg := Hcst $$ HPg %⟨by omega, by omega⟩
+    have h1 : xm.2.1 ≤ uint.nat γr.raft.ai0 + Px.length ∧ uint.nat γr.raft.ai0 + Px.length ≤ a :=
+      ⟨by omega, by omega⟩
+    have h2 : xm.2.1 ≤ uint.nat γr.raft.ai0 + Pg.length ∧ uint.nat γr.raft.ai0 + Pg.length ≤ a :=
+      ⟨by omega, by omega⟩
+    ihave %hcx := Hcst $$ HPx %h1
+    ihave %hcg := Hcst $$ HPg %h2
     have hn : id ∉ (kvLeases γr.kv Pg).ids := fun h => hout ((hx id).1 ((hcx id).2 ((hcg id).1 h)))
     iapply (revokedK_of_logRevoked γr.raft γr.kv Pg id hlm (hrev Pg (List.prefix_refl _) hn)) $$ Hinv Hr HPg
 
