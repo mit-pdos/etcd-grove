@@ -404,6 +404,34 @@ theorem dataBornTouchData_wp (L : GooseLocalGS GF)
   | nil =>
     iright; ipureintro; rfl
 
+
+/-- **`TouchDirAll(cfg.DataDir)` at the restart's handle** (`CodeDBc`, ledger "The restart's code handle carries
+`bootClosed`"): `dataBornTouchData_wp` on the `CodeDB` it lends (`CodeDBc_split`). -/
+theorem dataBornTouchData_wpC (L : GooseLocalGS GF)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') :
+    letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        CodeDBc c img eqD L γd γf WLb }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #cfg.DataDir'))
+    {{ (err : GoInterface), RET #err; CodeDBc c img eqD L γd γf WLb ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} := by
+  letI : GooseLocalGS GF := Robust.atCtxD L
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro %Φ ⟨#Hpkg, #Hz, Hc⟩ HΦ
+  icases CodeDBc_split c img eqD L γd γf WLb $$ Hc with ⟨Hc, Hback⟩
+  wp_apply (dataBornTouchData_wp L hT c img eqD γd γf WLb cfg hdd) $$ [Hc] as %err ⟨Hc, Herr⟩
+  · try iframe Hpkg Hz
+    try iframe #
+    iexact Hc
+  iapply HΦ
+  iframe Herr
+  iapply Hback $$ Hc
+
 end wp
 
 end Skel

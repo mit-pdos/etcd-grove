@@ -8,7 +8,7 @@ is named before `newFileM` runs), and the lock's row `Ir` and the hook certifica
 `OpenBackend` call (so the generation pin's name `δ` is fixed before them). This module calls the same pieces in that
 order:
 
-1. `openStart_pre`: `kbStageB_open` (cap, stage half at 1, `floorRowB`, `bootOpened`), `writeGate_open`, and the
+1. `openStart_pre`: `kbStageB_open` (cap, the rest share into the payload at 0, `floorRowB`), `writeGate_open`, and the
    **pending** pin `gatePinPend δ` (allocated unset);
 2. `wp_openStart`: `wp_openSeed` at the mode naming `γc`, with `Ir' γB := Ir γB ∗ gatePin δ γB γb`; the callback's
    fresh-names update sets the pending pin once, at the callback's actual `γB` (`openStart_snapCreate`);
@@ -74,15 +74,16 @@ abbrev openStartK (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BPara
 datum give the cap `γc` (`kbStageB_open`), the persistent write gate at `D`, and the pending pin. -/
 theorem openStart_pre (c : DataNU) (γf γb : GName) (r : Option Nat) (D : Data) (hD : preCreateB D) :
     monoNatAuthOwn (GF := GF) γb 1 0 ∗ dsKBF c γf r D D ==∗ ∃ γc δ : GName,
-      monoNatAuthOwn γb (1 : Qp).half 1 ∗ kbStageB c γc γb r D D ∗ floorRowB γf γc ∗ bootOpened γb ∗
+      monoNatAuthOwn γb (1 : Qp).half 0 ∗ kbStageB c γc γb r D D ∗ floorRowB γf γc ∗
       writeGate γb D ∗ gatePinPend δ := by
-  iintro H
-  imod kbStageB_open c γf γb r D hD $$ H with ⟨%γc, Ha, HK, Hf, #Hb⟩
+  iintro ⟨Ha, HK⟩
+  icases monoNatAuthOwn_halves γb 0 $$ Ha with ⟨Ha, Ha2⟩
+  imod kbStageB_open c γf γb r D hD 0 (by omega) $$ [$Ha2 $HK] with ⟨%γc, HK, Hf⟩
   icases writeGate_open c γc γb r D D $$ HK with ⟨HK, #Hg⟩
   imod gatePinPend_alloc (GF := GF) with ⟨%δ, Hd⟩
   imodintro
   iexists γc, δ
-  iframe Ha HK Hf Hb Hg Hd
+  iframe Ha HK Hf Hg Hd
 
 /-- I-F. **Step 3, after the open**: the pin set at the open's names and the write gate read before it give the batch
 gate at the opened data (`batchGate_open`'s content, at the pinned `δ`). -/
@@ -204,7 +205,7 @@ theorem wp_openStart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   iframe Hpin Hwg
 
 /-- I-F, I-B, I-L. **Step 4, `Finalize` at the pinned generation**: over the open's commit invariant (any `Pr`, `Hk`),
-the credit-free stage bump `1 → 2` (`openSeed_finalizeStage`: `Last Dc`, `Dc` kept), then `batchGate_finalize` at the
+the credit-free stage bump `0 → 2` (`openSeed_finalizeStage`: `Last Dc`, `Dc` kept), then `batchGate_finalize` at the
 pin the open set: every later batch passes the gate of this generation. (The Meta commit before it runs through the
 invariant's own law, the seeded `cmtLastLawR`.) -/
 theorem openStart_finalize (c : DataNU) (γc γb γpf δ : GName) (r : Option Nat) (IC : Data → Data → IProp GF)
@@ -212,7 +213,7 @@ theorem openStart_finalize (c : DataNU) (γc γb γpf δ : GName) (r : Option Na
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (q : Qp) (E : CoPset)
     (hE : (↑cmtN : CoPset) ⊆ E) :
     ⊢ cmtInvKc γ P W Pk i0 (kbStageB c γc γb r) IC Out gic gout γt Hk Pr -∗ gatePin δ γ γb -∗
-      bOpen γ q -∗ notCrashed -∗ monoNatAuthOwn γb (1 : Qp).half 1 -∗ token γpf ={E}=∗
+      bOpen γ q -∗ notCrashed -∗ monoNatAuthOwn γb (1 : Qp).half 0 -∗ token γpf ={E}=∗
       bOpen γ q ∗ notCrashed ∗ monoNatAuthOwn γb (1 : Qp).half 2 ∗ preFinB γpf γb 2 ∗
       □ (∀ S : Data, batchGate δ γ S) := by
   iintro #Hci #Hp Ho Hnc Hb Ht

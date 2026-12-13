@@ -113,7 +113,8 @@ theorem startup_create_finalize (c : DataNU) (γf γb γpf : GName) (r : Option 
         □ (∀ D : Data, batchGate δ γB D) := by
   intro S
   iintro ⟨Ha, HK, Ht, #Hl⟩
-  imod kbStageB_open c γf γb r st.S hD $$ [$Ha $HK] with ⟨%γc, Ha, HK, Hf, #Hb⟩
+  icases monoNatAuthOwn_halves γb 0 $$ Ha with ⟨Ha, Ha2⟩
+  imod kbStageB_open c γf γb r st.S hD 0 (by omega) $$ [$Ha2 $HK] with ⟨%γc, HK, Hf⟩
   imod batchGate_open c γc γb r st.S st.S γB $$ HK with ⟨HK, %δ, #Hp, #Hg⟩
   ihave #Hg' := batchGate_createMeta δ γB st $$ Hg
   ihave #Hw := batchGate_at δ γB γb S $$ [$Hp $Hg']
@@ -122,7 +123,10 @@ theorem startup_create_finalize (c : DataNU) (γf γb γpf : GName) (r : Option 
   · imod kbStageB_step_preCreate c γc γb r st.S st.S S hD hS $$ HK with HK
     have he : (if S = st.S then st.S else st.S) = st.S := by simp
     rw [he]
-    imod kbStageB_finalize c γc γb γpf r st.S S $$ Ha HK Ht with ⟨Ha, HK, Hfin⟩
+    imod kbStageB_finalize c γc γb γpf r st.S S 0 (by omega) $$ Ha HK Ht with ⟨Ha, HK, Hfin⟩
+    ihave #Hl2 := monoNatLbOwn_get γb (1 : Qp).half 2 $$ Ha
+    ihave #Hb : bootOpened γb $$ []
+    · iunfold bootOpened; iapply monoNatLbOwn_le 1 (by omega) $$ Hl2
     icases batchGate_finalize δ γB γpf γb 2 (by omega) $$ [$Hp $Hfin] with ⟨Hfin, #Hgall⟩
     imodintro
     iexists γc, δ
@@ -132,7 +136,7 @@ theorem startup_create_finalize (c : DataNU) (γf γb γpf : GName) (r : Option 
     rw [(preCreateB_window hD).1.1]
     rw [(preCreateB_window hS).1.1]
     iexact Hl
-  · icases monoNatLbOwn_valid γb _ 1 2 $$ Ha H2 with %h
+  · icases monoNatLbOwn_valid γb _ 0 2 $$ Ha H2 with %h
     exact False.elim (by omega)
 
 end Perennial.EtcdGrove.etcd_dist.Skel
