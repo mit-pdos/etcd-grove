@@ -434,6 +434,7 @@ theorem dataR.bootstrapBackend_holdsB
     · iintro !> %j %hrj
       isimp only [hrj] at HprovLb
       rw [hWLb]
+      ileft
       iapply optLb_some (WLb L γf) j $$ HprovLb
     isplitr
     · rw [hSD]
@@ -489,7 +490,7 @@ theorem dataR.bootstrapBackend_holdsB
     isplitr
     · iintro !> %j %hrj
       cases hrj
-      rw [hWLb]; iexact Hwl1
+      rw [hWLb]; ileft; iexact Hwl1
     isplitr
     · rw [hSD]
       iintro !>
