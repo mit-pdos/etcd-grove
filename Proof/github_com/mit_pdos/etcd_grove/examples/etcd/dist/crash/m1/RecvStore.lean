@@ -38,6 +38,7 @@ private theorem recv_taken (L : GooseLocalGS GF) (g : DataGB) (γf : GName)
   iunfold takeRowB at Hrow
   icases Hrow with ⟨%T, Ha, #Hr⟩
   iunfold takenB at Ht
+  icases Ht with ⟨%Dtake, #Ht⟩
   ihave %hl := ghost_map_lookup $$ Ha Ht
   have hk : T !! j ≠ none := by simp [hl]
   isplitl [Ha]

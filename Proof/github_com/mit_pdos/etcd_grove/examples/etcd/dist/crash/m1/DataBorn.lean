@@ -515,8 +515,9 @@ instance runHBAt_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
 
 /-- (I-S; ledger d5730d0312c) **An image taken by a live install** (the generation's taken-index map `g.γT`'s pin,
 persistent): the removal fact a live install's take stores in the snapshot directory's invariant (`snapDir_takeQ_mask`),
-where the floor cannot reach the taken index yet. Only the take mints it, into the invariant: code gets no copy. -/
-def takenB (g : DataGB) (k : w64) : IProp GF := ghostMapElem g.γT k DFrac.discard ()
+where the floor cannot reach the taken index yet. The ticket and file keep the exact image. Removal clients forget its value. -/
+def takenB (g : DataGB) (k : w64) : IProp GF :=
+  iprop(∃ D : backend.Data, ghostMapElem g.γT k DFrac.discard D)
 
 instance takenB_persistent (g : DataGB) (k : w64) : Persistent (takenB (GF := GF) g k) := by
   unfold takenB; infer_instance
@@ -542,7 +543,7 @@ instance rmTB_timeless (γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (
 /-- (I-S; ledger d5730d0312c) **The taken-index row at the install in flight `x`**: the map's authority, every taken
 index but `x` at the live removal law (a finished install's index has the floor past it and `WLb` at the provenance). -/
 def takeRowB (g : DataGB) (γf : GName) (WLb : Nat → IProp GF) (x : Option w64) : IProp GF :=
-  iprop(∃ T : GMap w64 Unit, ghostMapAuth g.γT 1 T ∗
+  iprop(∃ T : GMap w64 backend.Data, ghostMapAuth g.γT 1 T ∗
     □ (∀ k : w64, ⌜T !! k ≠ none⌝ → ⌜x = some k⌝ ∨ rmLiveB γf WLb k))
 
 instance takeRowB_timeless (g : DataGB) (γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
@@ -561,6 +562,7 @@ theorem takeRowB_none_live (g : DataGB) (γf : GName) (WLb : Nat → IProp GF) (
   iunfold takeRowB at H
   icases H with ⟨%T, Ha, #Hrow⟩
   iunfold takenB at Ht
+  icases Ht with ⟨%Dtake, #Ht⟩
   ihave %hl := ghost_map_lookup $$ Ha Ht
   have hk : T !! k ≠ none := by simp [hl]
   icases Hrow $$ %k %hk with (%h | #Hl)
@@ -587,6 +589,7 @@ theorem takeRowB_rmW (g : DataGB) (γf : GName) (WLb : Nat → IProp GF) (x : Op
     · iintro !> -; iexact Hl
     obtain rfl := gnAtB_agree hg' hg
     iunfold takenB at Ht
+    icases Ht with ⟨%Dtake, #Ht⟩
     ihave %hl := ghost_map_lookup $$ Ha Ht
     have hk : T !! i ≠ none := by simp [hl]
     icases Hrow $$ %i %hk with (%h | #Hl)
@@ -608,7 +611,8 @@ def lendBB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roots) : Option 
     iprop(∃ (Dj : backend.Data) (js i : Ino) (h : NamesH), ⌜h.cur !! snap.snapDBName j = some (.file i)⌝ ∗
       osPathS (L := Robust.atCtxD L) R (config.snapDirOf c.dd) DFrac.discard js ∗
       osNames (L := Robust.atCtxD L) js (.only [snap.snapDBName j]) (DFrac.own (1 : Qp).half) h ∗
-      nameCrash h js (snap.snapDBName j) (durNamed i) ∗ bbolt.fileHoldsMDurS i Dj ∗ imgPinB g j Dj)
+      nameCrash h js (snap.snapDBName j) (durNamed i) ∗ bbolt.fileHoldsMDurS i Dj ∗ imgPinB g j Dj ∗
+      ghostMapElem g.γT j DFrac.discard Dj)
 
 /-- (β, I-S; ledger 303b2db0e62, coordinator ruling 2 option (i)) **The generation's snapshot directory's handles at
 `(γk, γl, γh)`** (the registry `g.γS`'s): its invariant at the generation's removal facts `rmTB γf WLb` (ledger
@@ -883,7 +887,9 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           snapCallCB L (c.toN R) ∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
           Robust.dataPinK g.γK (γt, i0, d.prov, γc) ∗ Robust.dataPinK g.γS (γk, γl, γh) ∗ token γt ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
-          lendBB c L g R x ∗ floorCeilB γf γc u ∗ dataRootCB c L R) ∗
+          lendBB c L g R x ∗ floorCeilB γf γc u ∗ dataRootCB c L R ∗
+          -- I-B. The second half from open stays here until durable replacement.
+          (∃ pv : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half pv)) ∗
         ([∗map] j ↦ D' ∈ d.snaps, ∃ (k : w64) (V : backend.Data),
           ⌜uint.nat k = j ∧ ∀ D0, eqD D0 V → eqD D0 D'⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k V) ∗
         □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))))
@@ -1501,7 +1507,7 @@ theorem lendBB_read (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data
     · ipureintro; rfl
     · iempintro
   · simp only [lendBB]
-    iintro ⟨Hrd, %Dj, %js, %i, %h, %hh, #Hp, Hn, #Hnc, Hf, #Hpin⟩
+    iintro ⟨Hrd, %Dj, %js, %i, %h, %hh, #Hp, Hn, #Hnc, Hf, #Hpin, -⟩
     icases imgPinB_read img L g j Dj $$ [Hrd Hpin] with ⟨Hrd, #Hi⟩
     · iframe Hrd Hpin
     iframe Hrd
@@ -1531,7 +1537,7 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iunfold restHB at Hrest
   icases Hrest with ⟨#Hos, #Hab, #Hid, %R0, %M0, #HpR0, #HpM0, #Hsh, #Himgs⟩
   icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, -, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+    Hcd, Htd, Hcm, -, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, -⟩, #Hsn, #Hfl⟩
   ihave %eR := dataPin_agreeB g.γR R R0 $$ HpR HpR0
   subst eR
   iinv Hinv with Hrb Hclose
