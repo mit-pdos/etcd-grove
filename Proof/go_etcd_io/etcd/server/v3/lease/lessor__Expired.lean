@@ -41,9 +41,9 @@ false result needs nothing; a true one under S3 with a monotonic record mints (`
 past the record by the reading `expired()` made (`xClockPast`). -/
 theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (id : w64) (c : Nat)
     (ex : Bool) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor) (r : w64)
-    (hex : ex = true → ¬ leasesNoExpiry) :
+    (nx : Bool) (hex : ex = true → nx = false) :
     lessorRdInv (GF := GF) γl ∗ £ 1 ∗ lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗ epochLb γl c ∗
-      ((⌜ex = false⌝ ∗ notExpiredLb e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
+      lessorNx γl nx ∗ ((⌜ex = false⌝ ∗ notExpiredLb nx e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
         ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗ machineClockLb mono ∗
           ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
@@ -64,12 +64,13 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
                   (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat) ∧
                       (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝ ∗
                     □ lessorWg γl id ε τ0 ∗ ttlRec γl id x0.t)))) := by
-  iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, Hreal⟩
+  iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, #Hnx, Hreal⟩
   icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn, %s, %mono, #Hs, #Hm, %Hmn, %Hnw, Hrd⟩)
   · imodintro; iframe Hmu Hx; ileft; ipureintro; exact Hf
   cases ex
   · imodintro; iframe Hmu Hx; ileft; ipureintro; rfl
   have hnx := hex rfl
+  subst hnx
   by_cases hS0 : ¬ xS3
   · imodintro; iframe Hmu Hx; iright; iexists τn; iframe Hτ
     isplitr
@@ -79,11 +80,11 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   -- (#90 r53) a record without a monotonic reading found expired: before 2125 and not `forever` (`Lease.expired`), but
   -- the tie keeps its wall past Go's window while leases expire (`lessorTimeMuT_wallAny`), so at or past 2125: refuted
   by_cases hm0 : e.hasMono = false
-  · icases (lessorTimeMuT_wallAny (GF := GF) γl M dc q q id (xv e)) $$ [$Hmu $Hx] with ⟨Hmu, Hx, %Hwl⟩
+  · icases (lessorTimeMuT_wallAny (GF := GF) γl M dc q q id (xv e)) $$ [$Hmu $Hx $Hnx] with ⟨Hmu, Hx, %Hwl⟩
     obtain ⟨hnT, hnz⟩ := Hnw hS hm0
     have hvF : xv e ≠ xvForever := fun hF => hnz ⟨congrArg Prod.fst hF, congrArg Prod.snd hF⟩
     have hvm : ¬ xvMono (xv e) := fun hv => by rw [xvMono_xv, hm0] at hv; cases hv
-    exact (hnT (xWallT_of_xWall e hm0 (Hwl hnx hS hvF hvm))).elim
+    exact (hnT (xWallT_of_xWall e hm0 (Hwl hS hvF hvm))).elim
   have hm : e.hasMono = true := by simpa using hm0
   obtain ⟨h1, h2⟩ := Hmn hS hm
   icases Hrd with (%hnm | ⟨%τm, #Hτm, #Hbm⟩)
@@ -91,7 +92,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   ihave #Hcp : xClockPast (GF := GF) (sint.Z (xv e).2 + sint.Z s) $$ []
   · iunfold xClockPast; iexists ‹ExtSemantics clockExt›, ‹ClockSemOk›, ‹HasExt clockExt›, mono; iframe Hm; ipureintro; exact h1
   imod (lessorTimeMuT_sealP γl M dc q q id (xv e) s c ⊤ (fun _ _ => CoPset.mem_full) hS ((xvMono_xv e).2 hm)
-      hnx (show sint.Z e.ext' + sint.Z s < 2 ^ 62 by omega)) $$ [$Hri $Hlc $Hmu $Hx $Hc $Hs $Hcp] with
+      (show sint.Z e.ext' + sint.Z s < 2 ^ 62 by omega)) $$ [$Hri $Hlc $Hmu $Hx $Hc $Hs $Hcp $Hnx] with
     ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %hxE, #Hxa, #Htx, %τs, %ms, %D, %x0, -, %hf, Harm⟩
   -- (#90 r45, H1) the entry's bound: its anchor and `expired()`'s reading, two readings of this boot within the
   -- drift bound of each other under S3, the reading past the entry's deadline (`entry_reach_le`)
@@ -153,8 +154,8 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
 theorem lease.lessor.Expired.wp_proof
     (hExp : lease.Lease.expired.spec (GF := GF) (hG := hG)) :
     lease.lessor.Expired.spec (GF := GF) (hG := hG) := by
-  intro lp γl id m c
-  wp_start as ⟨#Hinv, Hrd, #Hlb, Hloan, %Hbound, #Hc, Hlc⟩
+  intro nx hnx lp γl id m c
+  wp_start as ⟨#Hinv, Hrd, #Hlb, Hloan, %Hbound, #Hc, Hlc, #Hnx⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -212,12 +213,12 @@ theorem lease.lessor.Expired.wp_proof
     all_goals (try (exfalso; apply Hnn; assumption))
     all_goals (try (exfalso; apply Hnn; symm; assumption))
     · imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
-      wp_apply (hExp γl l id _ e oa clockMinReading (lessorLoan γl) (.inr rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Hloan]
+      wp_apply (hExp nx hnx γl l id _ e oa clockMinReading (lessorLoan γl) (.inr rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Hloan]
         as %ex ⟨Hml, Hloan, %Hex, Hreal⟩
       · ipureintro; exact Hbound
       -- (#90 r44) the seal, under the lock
       iapply fupd_wp
-      imod (lessor.Expired.seal γl M dc _ id c ex e oa clockMinReading Hex) $$ [$Hrdi $Hlc $Htm $Hxe $Hc $Hreal]
+      imod (lessor.Expired.seal γl M dc _ id c ex e oa clockMinReading nx Hex) $$ [$Hrdi $Hlc $Htm $Hxe $Hc $Hnx $Hreal]
         with ⟨Htm, Hxe, Hres⟩
       imodintro
       (try wp_auto)

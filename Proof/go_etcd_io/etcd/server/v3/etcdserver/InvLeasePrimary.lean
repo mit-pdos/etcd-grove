@@ -113,7 +113,8 @@ the store's `mvccLeases E.γ`, at which the apply thread's `lessorEpoch` is and 
 def claimMineTie (γk : KVNames) (s : Loc) (m : w64) (γl0 : GName) : IProp GF :=
   iprop(⌜m = W64 0⌝ ∨ ∃ (lp : Loc) (γl : GName), ⌜γl = γl0⌝ ∗
     structFieldRef EtcdServer go!"lessor" s ↦□ lease.lessorIface lp ∗ lease.lessorInv lp γl ∗
-      lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m) ∗ srvWPins γk γl)
+      lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m) ∗ srvWPins γk γl ∗
+      lease.lessorNx γl (lease.nxOf γk.lm γk.au))
 
 instance claimMineTie_persistent (γk : KVNames) (s : Loc) (m : w64) (γl0 : GName) :
     Persistent (claimMineTie (GF := GF) γk s m γl0) := by

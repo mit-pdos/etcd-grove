@@ -32,12 +32,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.Lease.expired.wp_proof
     (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG)) :
     lease.Lease.expired.spec (GF := GF) (hG := hG) := by
-  intro γl l id q e oa r T hT
+  intro nx hnx γl l id q e oa r T hT
   wp_start as ⟨#Hlo, Hml, Htt, %Hb, #Hr0⟩
   iunfold leaseMetaAt at Hml
   icases Hml with ⟨#HID, #Ht, #Hrc, Hr, ⟨He, #Hanc⟩, #Hg⟩
   wp_auto
-  wp_apply (hRem γl l (some (DFrac.own q.half, e)) oa r T hT) $$ [$Hpkg $Hlo $Htt He $Hanc $Hr0]
+  wp_apply (hRem nx hnx γl l (some (DFrac.own q.half, e)) oa r T hT) $$ [$Hpkg $Hlo $Htt He $Hanc $Hr0]
     as %d ⟨Htt, He, %e', %Htie, Hrem, #Hlbd, #Hat⟩
   · isplitr
     · ipureintro; exact Hb
@@ -79,7 +79,7 @@ theorem lease.Lease.expired.wp_proof
       -- (#90 r44) the reading: `remainingAt` at a result `≤ 0`
       iunfold remainingAt at Hat
       icases Hat with (%hN | ⟨%s, %mono, #Hs, #Hm, -, %H62, %Hd, %Hw, #Hrd⟩)
-      · exact absurd hN hNE
+      · exact absurd hN (by rw [hNE]; decide)
       iexists s, mono
       isplitr
       · iexact Hs

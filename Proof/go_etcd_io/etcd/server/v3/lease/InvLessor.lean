@@ -76,6 +76,16 @@ inductive Mode
   | revocable
   deriving DecidableEq
 
+/-- (nx, D1, coordinator-E #84 7637478512) **A deployment's no-expiry bit** at the lease mode `m` and the auth
+mode `on`: `true` in the monotone mode and in the revocable mode with auth on, the deployments whose boot premise
+(`lease.bootCfg`) says no lease expires during the run; what `NewServer` gives its lessor (`NewLessor`'s `nx`,
+`lessorNx`). -/
+def nxOf (m : Mode) (on : Bool) : Bool :=
+  match m with
+  | .none => false
+  | .mono => true
+  | .revocable => on
+
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease
 
@@ -296,6 +306,14 @@ omit package_sem in
 instance lessorPinT_timeless (γl : GName) (γt : LessorTimeNames) :
     Timeless (lessorPinT (GF := GF) γl γt) := by
   unfold lessorPinT lessorPinR; infer_instance
+
+/-- (nx, D1, coordinator-E #84 7637478512) **The lessor `γl`'s no-expiry bit is `b`** (persistent): its time names'
+`nx`, through the pin. -/
+def lessorNx (γl : GName) (b : Bool) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ ⌜γt.nx = b⌝)
+
+instance lessorNx_persistent (γl : GName) (b : Bool) : Persistent (lessorNx (GF := GF) γl b) := by
+  unfold lessorNx; infer_instance
 
 end defsHF
 
@@ -1404,8 +1422,9 @@ lease's (current) history, which the clock has passed (milestone 2e: stated in t
 an append to a sealed epoch must refute the seal; until then over a lower bound of the history, which did not);
 per segment of the epoch (`sealOk`, keyed by `segIdx`; ruling 2 of #90 7522595641), so that a grant, which starts a
 new segment, needs refute none. (Milestone 2a) A seal also records what minting it took and what
-`Renew`'s re-check refutes it with: the premise `leasesNoExpiry` is false (an `Expired` reading found the lease
-past), and its entry's monotonic value below `2^62` (a
+`Renew`'s re-check refutes it with: the lessor's no-expiry bit `γt.nx` is false (an `Expired` reading found the lease
+past, which `nx = true` excludes: `Expired`'s premise `nx = true → leasesNoExpiry`; nx, D1, until 2026-12-11 the
+premise `¬ leasesNoExpiry` itself), and its entry's monotonic value below `2^62` (a
 no-mono entry, `m ≥ 2^62`, is never sealed). (2026-12-08, the seal freeze) And half of the freeze `f` (`fz`; the
 other half is `le.mu`'s, at `none` in every reader's share): the frozen lease's current segment has no seal (`fzOk`),
 so that no seal of it is minted while the write lock holds the freeze (`Renew`, from its re-check to its append; a
@@ -1427,7 +1446,7 @@ def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
       ⌜sealOk (fun ε n => Sl.lookup (id, ε, n)) h ∧ fzOk f id h (fun ε n => Sl.lookup (id, ε, n))⌝) ∗
     ⌜∀ (k : w64 × Nat × Nat) (x : XEntry), Sl.lookup k = some x →
       (H.lookup k.1).isSome ∧ (x.kind = .promote → (Es.lookup k.2.1).isSome)⌝ ∗
-    ([∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝) ∗
+    ([∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜γt.nx = false ∧ x.m < 2 ^ 62⌝) ∗
     ([∗map] ε ↦ _S ∈ Es, lessorWs γl ε))
 
 /-- The words of an expiry the time ghost records (`xe`): its wall and monotonic words, what `IsZero`, `hasMono`
@@ -1606,7 +1625,7 @@ instance xTtlTie_persistent (M : GMap w64 Loc) (T : GMap w64 Int) : Persistent (
   unfold xTtlTie xTtlAt; infer_instance
 
 /-- (#90 r28, gap (b) option (ii)) **If `R`, the epoch `ε` has a recorded start** (persistent): its start's element
-`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ nil`: under S3, while primary (leases expiring; #90 r39), the current epoch is
+`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ γt.nx = false ∧ dc ≠ nil` (nx, D1: until 2026-12-11 `¬ leasesNoExpiry`): under S3, while primary (leases expiring; #90 r39), the current epoch is
 started (`Promote` records its start under S3 always, proving its class itself), which `Expired`'s seal of a
 `.promote` entry asks (`lessorTimeInv`'s r26 conjunct). -/
 def epochStartedIf (γt : LessorTimeNames) (ε : Nat) (R : Prop) : IProp GF :=
@@ -1626,14 +1645,15 @@ def xTtlCap (dc : GoChan) (M : GMap w64 Loc) (T : GMap w64 Int) : Prop :=
 /-- (#90 r24 item 2 (b)) **`le.mu`'s share `q` of the epochs' starts, at the current epoch `ε`, with `P` if `ε` has a
 recorded start**: `epochEsMu γt q (ε + 1)` whose starts `Es` are named, so that a fact of `le.mu`'s (`P`: in
 `lessorTimeMuX`, `xWallOk` of its records) can be conditional on `ε`'s start. (#90 r28) With `epochStartedIf … R`: the
-start is recorded if `R`. (#90 r53) And `P` unconditionally while the deployment premise `leasesNoExpiry` is false:
+start is recorded if `R`. (#90 r53) And `P` unconditionally while the lessor's no-expiry bit `γt.nx` is false (nx, D1: until 2026-12-11 the deployment
+premise `leasesNoExpiry` false):
 in `lessorTimeMuX`, `xWallOk` of the records of a lessor that is not primary, or whose epoch has no recorded start
 (`Promote`'s end gives it from its class, which it proves under S3 with leases expiring; a non-primary lessor writes
 only `forever`), what `Expired`'s reading of a record without a monotonic reading asks. -/
 def epochEsMuW (γt : LessorTimeNames) (q : Qp) (ε : Nat) (P R : Prop) : IProp GF :=
   iprop(∃ Es : GMap Nat (Rat × Int × Int), ghostMapAuth γt.es q.half Es ∗
     ⌜∀ (k : Nat) (S : Rat × Int × Int), Es.lookup k = some S → k < ε + 1⌝ ∗
-    ⌜(∀ S : Rat × Int × Int, Es.lookup ε = some S → P) ∧ (¬ leasesNoExpiry → P)⌝ ∗ epochEeMu γt q (ε + 1) ∗
+    ⌜(∀ S : Rat × Int × Int, Es.lookup ε = some S → P) ∧ (γt.nx = false → P)⌝ ∗ epochEeMu γt q (ε + 1) ∗
     epochStartedIf γt ε R)
 
 /-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties, the leases `Z` exempt from the primacy
@@ -1664,7 +1684,7 @@ def lessorTimeMuX (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w
     xTtlTie M T ∗
     globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc q ∗
     dghostVar γt.fz (DFrac.own q.half) (none : Option w64) ∗
-      epochEsMuW γt q ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil))
+      epochEsMuW γt q ε (xWallOk X) (xS3 ∧ γt.nx = false ∧ dc ≠ chan.nil))
 
 /-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties** (`lessorTimeMuX`, no lease exempt). To replace
 `lessorTimeMu` in `lessorMu` once every writer keeps it (`notes/STATUS.md`). -/
@@ -3226,6 +3246,32 @@ theorem ltOwn_revAnc (γl : GName) (ans : List LtAnc) (xa xn : LtAnc) (id : w64)
   · rw [← he]; iexact Hlb
   iframe Hca Hcn
   ipureintro; exact ⟨hin, hout, hord⟩
+
+/-- (nx) **The bit `lessorNx` names is the pinned time names'**. -/
+theorem lessorNx_pinT (γl : GName) (γt : LessorTimeNames) (b : Bool) :
+    lessorPinT (GF := GF) γl γt ∗ lessorNx γl b ⊢ ⌜γt.nx = b⌝ := by
+  unfold lessorNx
+  iintro ⟨#Hp, %γt', #Hp', %Hb⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  ipureintro; subst E; exact Hb
+
+/-- (nx) **Two readings of the lessor's no-expiry bit agree**. -/
+theorem lessorNx_agree (γl : GName) (a b : Bool) :
+    lessorNx (GF := GF) γl a ∗ lessorNx γl b ⊢ ⌜a = b⌝ := by
+  iintro ⟨#Ha, #Hb⟩
+  iunfold lessorNx at Ha
+  icases Ha with ⟨%γt, #Hp, %ha⟩
+  ihave %hb := lessorNx_pinT γl γt b $$ [$Hp $Hb]
+  ipureintro; rw [← ha, hb]
+
+/-- (nx) **The lessor's read invariant reads its no-expiry bit** (the pinned time names'). -/
+theorem lessorRdInv_nx (γl : GName) : lessorRdInv (GF := GF) γl ⊢ ∃ b : Bool, lessorNx γl b := by
+  unfold lessorRdInv lessorNx lessorPinT
+  iintro ⟨%γr, #Hp, -, -, -⟩
+  iexists (lrnTime γr).nx, lrnTime γr
+  isplitl []
+  · iexists γr; iframe Hp; ipureintro; rfl
+  · ipureintro; rfl
 
 /-- (#90 pg53, S8c) **A TTL record from the pin**: what the pin `Wt` holds of `(γl, id, t)` is a record. -/
 theorem ttlRec_of_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :

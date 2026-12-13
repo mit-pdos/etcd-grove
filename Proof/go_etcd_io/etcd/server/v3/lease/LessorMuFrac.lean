@@ -496,7 +496,7 @@ instance lessorTimeMuX_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan)
         $$ Hhs with ⟨Hhs1, Hhs2⟩
       icases (hp γt ε).1 $$ Hpt with ⟨Hpt1, Hpt2⟩
       icases (hz γt.fz).1 $$ Hfz with ⟨Hfz1, Hfz2⟩
-      icases (he γt ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil)).1 $$ Hes with ⟨Hes1, Hes2⟩
+      icases (he γt ε (xWallOk X) (xS3 ∧ γt.nx = false ∧ dc ≠ chan.nil)).1 $$ Hes with ⟨Hes1, Hes2⟩
       isplitl [Ha1 HX1 Hxh1 Hhs1 Hpt1 Hfz1 Hes1]
       · iexists γt, ε, X, H, s, T
         iframe Hp Ha1 HX1 Hxh1 Hhs1 HT Hs Hpt1 Hfz1 Hes1
@@ -549,7 +549,7 @@ instance lessorTimeMuX_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan)
       isplitl [Hfz1 Hfz2]
       · rw [Qp_half_add]
         iapply (hz γt.fz).2; iframe
-      iapply (he γt ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil)).2; iframe
+      iapply (he γt ε (xWallOk X) (xS3 ∧ γt.nx = false ∧ dc ≠ chan.nil)).2; iframe
 
 instance lessorTimeMuT_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) :
     Fractional (fun q => lessorTimeMuT (GF := GF) γl M dc q) :=

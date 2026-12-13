@@ -45,7 +45,7 @@ theorem lease.leasesByExpiry.Less.wp_proof
   · iframe; ipureintro; exact ha
   icases (BigSepL.bigSepL_lookup_acc (Φ := fun k x => expiryFrag (GF := GF) x (oe k)) ha).1 $$ Hfr
     with ⟨Hfa, Hfr⟩
-  wp_apply hRem γl a (oe (sint.nat i)) none t _ (.inl rfl) $$ [$Ht $Ha $Htt $Hfa]
+  wp_apply hRem false (fun h => absurd h (by decide)) γl a (oe (sint.nat i)) none t _ (.inl rfl) $$ [$Ht $Ha $Htt $Hfa]
     as %di ⟨Htt, Hfa, %ea, %Hea, -, -, #Hra⟩
   · isplitr
     · ipureintro; exact Hb
@@ -56,30 +56,13 @@ theorem lease.leasesByExpiry.Less.wp_proof
   try simp only [Hbj, _root_.and_self, ite_true]
   wp_apply wp_load_slice_index sl (sint.Z j) _ dq b hj0 $$ [Hs] as Hs
   · iframe; ipureintro; exact hb
-  -- the second call is passed the first's reading (or `t`, under `leasesNoExpiry`)
+  -- the second call is passed the first's reading (both at `nx = false`: nx, D1)
   iunfold remainingAt at Hra
   icases Hra with (%Hne | ⟨%sa, %u, #Hsa, #Hu, %Htu, -, %Hda, -⟩)
+  · exact absurd Hne (by decide)
   · icases (BigSepL.bigSepL_lookup_acc (Φ := fun k x => expiryFrag (GF := GF) x (oe k)) hb).1 $$ Hfr
       with ⟨Hfb, Hfr⟩
-    wp_apply hRem γl b (oe (sint.nat j)) none t _ (.inl rfl) $$ [$Ht $Hb' $Htt $Hfb]
-      as %dj ⟨Htt, Hfb, %eb, %Heb, -, -, -⟩
-    · isplitr
-      · ipureintro; exact Hb
-      iapply leaseAnchor_none_intro
-    ihave Hfr := Hfr $$ Hfb
-    rw [list_set_lookup_self ls (sint.nat j) b hb]
-    (try wp_auto)
-    iapply HΦ
-    iframe
-    iexists ea, eb
-    isplitr
-    · ipureintro; exact Hea
-    isplitr
-    · ipureintro; exact Heb
-    ileft; ipureintro; exact Hne
-  · icases (BigSepL.bigSepL_lookup_acc (Φ := fun k x => expiryFrag (GF := GF) x (oe k)) hb).1 $$ Hfr
-      with ⟨Hfb, Hfr⟩
-    wp_apply hRem γl b (oe (sint.nat j)) none u _ (.inl rfl) $$ [$Hu $Hb' $Htt $Hfb]
+    wp_apply hRem false (fun h => absurd h (by decide)) γl b (oe (sint.nat j)) none u _ (.inl rfl) $$ [$Hu $Hb' $Htt $Hfb]
       as %dj ⟨Htt, Hfb, %eb, %Heb, -, -, #Hrb⟩
     · isplitr
       · ipureintro; exact Hb
@@ -96,8 +79,7 @@ theorem lease.leasesByExpiry.Less.wp_proof
     · ipureintro; exact Heb
     iunfold remainingAt at Hrb
     icases Hrb with (%Hne | ⟨%sb, %v, #Hsb, #Hv, %Huv, -, %Hdb, -⟩)
-    · ileft; ipureintro; exact Hne
-    iright
+    · exact absurd Hne (by decide)
     iexists sa, sb, u, v, di, dj
     iframe Hsa Hsb Hv
     ipureintro
