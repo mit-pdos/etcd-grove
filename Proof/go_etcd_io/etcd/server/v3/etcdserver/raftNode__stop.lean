@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 escrow (`rn_esc_take`). (R2c review F2, 2026-11-06: until then `wp_proofStop`, beside a
 `wp_proof` of a weaker `spec` without the image, used only by the `run.spec` R2c-4 removed.) -/
 theorem raftNode.stop.wp_proof : raftNode.stop.spec (GF := GF) (hG := hG) := by
-  intro E γ r A
+  intro E γ r A Own
   wp_start as ⟨#Hr, HST, Hrun, Hwt, Hsc, Happ, Hws⟩
   iunfold isRaftNode at Hr
   iNamed Hr
