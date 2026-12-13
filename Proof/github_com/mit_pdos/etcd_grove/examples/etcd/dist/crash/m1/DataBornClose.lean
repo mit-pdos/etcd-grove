@@ -58,9 +58,9 @@ theorem dataBorn.backendClose_wp (c : DataNU) (img : GooseLocalGS GF → w64 →
   iunfold backendB at HU
   icases HU with ⟨%γf, %g, %x, %u, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
     #Hbd, %hgn, #Hs, Hv, #Hx, #Hop, #Hci, HC, Hr⟩
-  iunfold bkCloseU at HC
-  icases HC with ⟨%bk, %P, %W, %Pk, %be, %t, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
-  wp_apply (hClose bkl bk γB P W Pk (fun _ => iprop(True)) be t) $$ [Hopen]
+  iunfold bkCloseB at HC
+  icases HC with ⟨%bk, %P, %W, %Pk, %Pr, %be, %t, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
+  wp_apply (hClose bkl bk γB P W Pk Pr be t) $$ [Hopen]
   · iframe Hopen; iframe #; ipureintro; exact Hbe
   iapply HΦ
   iexact HO
