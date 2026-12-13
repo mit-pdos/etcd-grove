@@ -50792,3 +50792,12 @@ and MsgHeartbeatResp in replicationFrom so that the actual source can be used.
 These changes strengthen untrusted postconditions using existing I-R resources.
 They require no new ghost ownership, change to the trusted model, restriction to
 static mode or change to the final theorem.
+
+## I-R. Bound ordinary reply terms at the Ready cut (G2, 2026-12-13)
+
+The ceiling exception of OutTermOk is for votes. At send, exclude MsgAppResp
+and MsgHeartbeatResp from that exception. Both inherit the actual node term
+and the resulting bound survives term increases. SentMsgShape already says
+both response terms are nonzero. Retain the resulting enteredPositive evidence
+on released replies in a nonempty bootstrap cluster. This strengthens only
+untrusted proof invariants and imposes no client-side precondition.
