@@ -201,7 +201,7 @@ def bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName) (γB : BNames),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗
-    runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ □ img L j D)
+    runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ □ img L j D ∗ snapSaved c.γsd j)
 
 /-- I-S, I-B. The live take at the store used by the running server. -/
 theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
@@ -226,7 +226,7 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
   iframe Himg Hsrc
   iunfold bornTaken
   iexists g, u, r, γB
-  iframe Hs Hv Hrun Hip Himg
+  iframe Hs Hv Hrun Hip Himg Hsv
   ipureintro; exact ⟨hx.1, hx.2.1, hj⟩
 
 end take
