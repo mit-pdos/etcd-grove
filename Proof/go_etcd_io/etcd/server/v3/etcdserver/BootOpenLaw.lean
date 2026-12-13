@@ -1,0 +1,104 @@
+/- Lean-first (no Rocq counterpart). I-B, I-L. **The first-start opener's certificate contract** (T3-open lead 4; ledger
+2026-12-13, "`bootstrapBackend.spec`'s first-start certificate is the opener's lent-authority contract").
+
+`bootOpenLaw` is what `bootstrapBackend`'s first open can feed a caller's certificate with, and what it needs back for
+`storage.openPreR`: fed with the names it allocates before `OpenBackend` (`γA`, the boot backend's physical names `π0`,
+the store registration `gx`, the hooks `bh`/`ci`/`lgh`), the facts it holds of them (the hooks' resources, the apply
+invariant, the trivial hooks contract it proves from its callees), it returns an existential hook certificate `Hk` with
+the hooks' contract at the caller's lock resource `Pr`, the certificate wand that **borrows** the lock floor's authority
+`srvLockQ π0.q π0.m0.1` (the one `snap_create` then takes) and returns it with the commit invariant's private row and
+law (`kbIcMR`), and the seeding of `Pr` from the lock's counter half. The server's instance is agy-1's `openCertB` with
+`srvFloor_seed` (`m1/OpenCertLaw.lean`); the old law `bootIcLaw` gives it at `Pr := True`, `Hk := True`
+(`bootOpenLaw_of_bootIcLaw`). Not yet `bootstrapBackend.spec`'s premise: blocked on `bootstrapBackend.metaSnap.law`'s
+`isBackend` at the default `Pr` (T3-open lead 4 HANDOFF). Defs tier.
+-/
+module
+
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode backend storage go_etcd_io.etcd.server.v3.etcdserver
+
+section law
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- I-L. The server's batch-lock resource at the boot backend's names (`bootstrapBackend`'s `Pk`). -/
+abbrev bootOpenPk (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (Ir : BNames → IProp GF)
+    (Q : BNames → w64 → IProp GF) (γB : BNames) : IProp GF :=
+  batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))
+
+/-- I-B, I-L. **The first-start opener's certificate contract** (see the file header), in the open's mode `md`, at
+the opened data `D`, the caller's link `Lk`, row `Ir`, indexed row `Q`, lock resource `Pr` (a function of the
+post-swap apply names) and requirement `HkOk` on the hook certificate it selects. -/
+def bootOpenLaw (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF) (D : Data) (Lk : TLink GF)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Pr : ApplyNames → GMap GoString BktData → IProp GF)
+    (HkOk : (BNames → Data → IProp GF) → Prop) : IProp GF :=
+  iprop(□ ∀ (γA : ApplyNames) (π0 : ApplyPhys) (gx : GName) (bh ci lgh : Loc),
+    ⌜metaIs D π0.m0⌝ -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex -∗
+    storage.isBackendHooks bh
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh -∗
+    isCI ci γA.ci (srvCIP cl γA.reg γA.dn) -∗ srvTermPos cl -∗
+    inv applyN (consInv γA TRow.triv Lk) -∗
+    hooksOk P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) (storage.hooksIface bh) ={⊤}=∗
+    ∃ Hk : BNames → Data → IProp GF, ⌜HkOk Hk⌝ ∗
+      hooksOk P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) (storage.hooksIface bh)
+        (fun γB => Pr (γA.withPh (futPhys π0 γB))) Hk ∗
+      □ (∀ (i0 : Fs.Ino) (γB : BNames), srvLockQ π0.q π0.m0.1 ={⊤}=∗ srvLockQ π0.q π0.m0.1 ∗
+        kbIcMR P (fun _ => mvcc.api.mvccW gx) (bootOpenPk cl γA π0 P Ir Q) (md.at i0) γB D
+          (Pr (γA.withPh (futPhys π0 γB))) (Hk γB)) ∗
+      □ (∀ γB : BNames, monoNatAuthOwn π0.ls (1 : Qp).half 0 -∗ Pr (γA.withPh (futPhys π0 γB)) (rbData P D)))
+
+instance bootOpenLaw_persistent (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF) (D : Data) (Lk : TLink GF)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) (Pr : ApplyNames → GMap GoString BktData → IProp GF)
+    (HkOk : (BNames → Data → IProp GF) → Prop) :
+    Persistent (bootOpenLaw (GF := GF) cl P md D Lk Ir Q Pr HkOk) := by
+  unfold bootOpenLaw; infer_instance
+
+/-- I-B. **The old certificate law gives the contract at the trivial lock resource and certificate**: the hook
+certificate `True`, the given hooks' contract, the private row from `kbIcM` (`kbIcM_R`), the authority returned
+untouched. Old callers only: the direction old ⇒ new. -/
+theorem bootOpenLaw_of_bootIcLaw (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF) (D : Data)
+    (Lk : TLink GF) (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) :
+    □ (∀ i0 : Fs.Ino, bootIcLaw cl P (md.at i0) Q) ⊢
+      bootOpenLaw (GF := GF) cl P md D Lk Ir Q (fun _ _ => iprop(True))
+        (fun Hk => Hk = fun _ _ => iprop(True)) := by
+  iintro #Hl
+  iunfold bootOpenLaw
+  iintro !> %γA %π0 %gx %bh %ci %lgh %_ _ _ _ _ _ _ _ _ #Hh
+  imodintro
+  iexists (fun _ _ => iprop(True))
+  isplitr
+  · ipureintro; rfl
+  iframe Hh
+  isplitr
+  · iintro !> %i0 %γB Hq
+    imodintro
+    iframe Hq
+    ihave Hl0 := Hl $$ %i0
+    iunfold bootIcLaw at Hl0
+    ihave Hk := Hl0 $$ %γA %π0 %γB %gx %Ir
+    iapply kbIcM_R $$ Hk
+  iintro !> %γB _
+  itrivial
+
+end law
+
+end EtcdGrove
+end Perennial
