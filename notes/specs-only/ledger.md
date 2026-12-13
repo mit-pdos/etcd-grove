@@ -41393,6 +41393,1170 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
 
+## 2026-12-12 keepAliveOnce chain (#90 lease timing, the last client law; approved: coordinator-E #84 7640300307; T1, N, R: coordinator-E #84 7641444073)
+
+- **Spec:** `keepAliveOnce.law` (`dist/leasetiming/ClientLaws.lean`), the auth-off table `etcdLeaseSvc`
+  (`dist/S2Interim.lean`, a new `LeaseKeepAlive` stream entry), `KaReqM` (`etcdserverpb/LeaseKeepAliveMsg.lean`), the
+  client's new `lessor.KeepAliveOnce.spec` and `retryLeaseClient.LeaseKeepAlive.spec`, the server's `v3rpc.kaUp`/`kaDn`/
+  `renewAns`/`raftLeaseRenew` and `EtcdServer.LeaseRenew.spec`. Design: `/shared/tmp/lease-keepalive.md` (texts exact, with
+  their walk); branch `lease-timing-ka/2026-12-12`.
+- **Defect:** `keepAliveOnce.law` has no source. No table entry serves `/etcdserverpb.Lease/LeaseKeepAlive`; no client
+  spec of `KeepAliveOnce` in `Spec/` (SpecPlan's states no promise); `LeaseRenew` passes `none` to
+  `leaseRenewAsPrimary` and states nothing of the renewal; nothing carries the client's send time to the server, and no
+  server spec says anything of `ErrLeaseNotFound` (assertion 2 of `cache.renew` needs every promise past on `TTL <= 0`).
+  The law's not-found arm `grantEnded` (an extension-level bound under a wand with no update) cannot be met from the
+  KV-level evidence `expiryEvK` the server has; its success arm's promise is under `xS3`, which the law does not take.
+- **Proposed change:** (E1) `KaReqM` gains the ghost field `oτ : Option Nat` (the send time; not on the wire, as `nb`,
+  `mb`); one axiom reaches `KaReqM`: `pbLeaseKeepAliveRequestT_reg`, text unchanged, its model widened by a free ghost
+  coordinate. (E2) `etcdLeaseSvc`'s revocable-mode stream entry `⟨leaseKAReqWire, leaseKARespWire, leaseKAUpV,
+  etcdLeaseKADnV γk, etcdLeaseKASpecV γk⟩`: requests at ghost bounds `0` with `realTimeLbXG q.oτ`; response `j` names
+  request `j` (`upAt`), TTL `0` gives `leaseEndedK γk q.id := □ (revokeTokK γk q.id -∗ expiryEvK γk q.id)`, a positive TTL
+  gives `□ (⌜xS3⌝ -∗ ∀ τ0, ⌜q.oτ = some τ0⌝ -∗ validUntilK γk q.id (promiseUntilK τ0 TTL))`. Walk: `Serve_dist` claims
+  it (post); `RequestProgress_dist`, `Watch_dist`, `authd.*On_dist` take the address fact (pre, no stronger claim).
+  (E3) `keepAliveOnce.law`: premise `ClockStepSat Clock.ReadingCond`, pre `+ clockTieInv Γ.kv`, not-found arm
+  `revokeTok Γ L g -∗ expiryEvK Γ.kv L` for `grantEnded Γ L g` (`cache.renew` lowers it with `clockTieInv_lb`, as
+  `cache.put`). Without E (specs of proved functions, no axiom reaches them): (b) `lessor.KeepAliveOnce.spec` at the
+  stream registration `isGrpcStreamsMd` with the caller's `Φr` of a response's content (SpecPlan's three arms), and
+  `retryLeaseClient.LeaseKeepAlive.spec` returning the `Md`/`Spec`/`Dn` tie (`watchClient.Watch.spec`'s form); (c)
+  `kaUp + realTimeLbX q.oτ`, `kaDn` the promise and `leaseEndedK` at `γk`, `renewAns`/`raftLeaseRenew` with `oτ0`,
+  `LeaseRenew.spec` binder `oτ0`, pre `realTimeLbX oτ0`, nil arm R2 §4's promise. The forwarded arm (`RenewHTTP`) waits
+  on Phase B and R2 (its `renewP` is the same promise): until then one marked `sorry` in `LeaseRenew.wp_proof`'s
+  forwarded arm, which reaches no dist result (`Serve_dist` is an axiom). Open (to rule with E): the not-found evidence,
+  a KV law `revoked ∧ revokeTokK ⊢ expiryEvK` (does a client revocation need the right at the KV level?) and
+  `Renew`'s `ErrLeaseNotFound` arm carrying it; `Renew`'s success TTL positive.
+- **Decision:** approved, coordinator-E #84 7640300307: E1 (`KaReqM.oτ`); E2 (the revocable-mode `LeaseKeepAlive`
+  stream entry, on condition that `servesOff_law_holds` proves it for the real member, as grant and revoke, plus
+  `allow-mention` lines for `expiryEvK`/`validUntilK` on the D3 axioms); E3 (the law's text above); the forwarded arm
+  `LeaseRenew.spec`'s nil arm in R2's form now, one marked `sorry` in `LeaseRenew.wp_proof` until Phase B and R2.
+  The not-found evidence: design (A), E #84 7640449379 (`/shared/tmp/lease-notfound-q.md`): `Lease_RevokeLive_dist.spec`
+  consumes `revokeTokK id`, the KV invariant removes a lease only given `revokeTokK id` or `expiryEvK id`
+  (`revoked ∧ revokeTokK ⊢ expiryEvK`); its texts come with their walk before it is implemented.
+- **Implementation (session 2, specs of proved functions, as edited):**
+  - `v3rpc.kaUp` `+ lease.realTimeLbX q.oτ`; `v3rpc.leaseEndedK γk id := □ (revokeTokK γk id -∗ expiryEvK γk id)`
+    and `v3rpc.renewPromise γk oτ0 id ttl` (the promise below, boxed; `renewPromise_of` boxes the unboxed form by
+    deciding its pure premises) in `InvLeaseKeepAlive.lean`; `kaDn`/`kaStreamSpec` gain `γk` after `γl`, and `kaDn`'s
+    body is `(⌜r.2 = 0⌝ ∗ leaseEndedK γk q.id) ∨ (⌜0 < sint.Z r.2⌝ ∗ <the verdict> ∗ renewPromise γk q.oτ q.id r.2)`
+    (E2's `etcdLeaseKADnV` shape, so the member-meets-entry lemma is a weakening).
+  - `renewAns s E γl γk tok n m oτ0 id ttl err`: nil arm `+ ⌜0 < sint.Z ttl⌝ ∗ (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗
+    ∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ∃ e, validUntilUnderK γk id e (promiseUntilK τ0 ttl))`; error arm unchanged (the
+    not-found evidence is taken where the handler tests `errors.Is(err, ErrLeaseNotFound)`, the one marked `sorry`
+    (not-found) in `LeaseServer.leaseKeepAlive.wp_proof`, until (A)). `raftLeaseRenew au s E γl γk S'`: binder `oτ0`,
+    pre `+ lease.realTimeLbX oτ0`. `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec`: binder `γk`.
+  - `EtcdServer.LeaseRenew.spec`: binder `oτ0`; pre `+ ⌜ρ.rd = γr⌝ ∗ lease.realTimeLbX oτ0`; nil arm
+    `+ ⌜0 < sint.Z ttl⌝ ∗ (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ∃ e, validUntilUnderK ρ.kv
+    id e (promiseUntilK τ0 ttl))`. **Two checks of the design, settled:** (i) `γr.kv = ρ.kv` is not derivable inside
+    `LeaseRenew` (`ρ`, `γr` are independent binders, no agreement lemma between `isServerReqM` and `isServerReadM`), so
+    the pre takes `⌜ρ.rd = γr⌝` (every caller has it: `leaseEnts_served`'s `hρ`; `raftLeaseRenew_of_server` gains
+    `hρ`, its `γk` is `ρ.kv`). (ii) `Renew`'s success TTL positive is **not provable today**: the lessor's invariant
+    keeps a live lease's TTL `≥ minLeaseTTL` (`lessorTtls`, `ttlInv`) and `minLeaseTTL ∈ [0, MaxLeaseTTL]`
+    (`lessorMtTie`), not `≥ 1`; at `minLeaseTTL = 0` a lease granted with TTL `0` renews with TTL `0` and `nil`, which
+    the handler sends as TTL `0`, the not-found answer: a client then reports `ErrLeaseNotFound` for a live lease
+    (reachable only with `NewServer`'s `ceil(3*ElectionTicks/2 * TickMs)` seconds `= 0`, i.e. a zero tick). The nil
+    arm's `0 < ttl` is needed by E2's entry (`⌜0 < sint.Z r.2⌝`); its leader proof is the marked `sorry` (ttl-pos) in
+    `LeaseRenew.wp_proof`, until the lessor states `1 ≤ minLeaseTTL` (from `NewServer`'s configuration) or E rules.
+- **Session 3 (2026-12-12): (ttl-pos), verdict and route (needs E).** `Renew`'s success TTL is `≥ 1` on every
+  running member, from the configuration, not from `NewServer`'s code alone (etcd pin `8b012706e`): `Renew` returns
+  `l.ttl` (`lessor.go:503`), which `Grant`/`Recover` raise to `minLeaseTTL` (`:320-321`, `:925-926`);
+  `minLeaseTTL = ceil((3*ElectionTicks/2) * TickMs ms)` s (`server.go:326,354,359`) is `0` only at `TickMs = 0` (raft
+  never ticks, `raft.go:155-156`: no leader, no grant) or `ElectionTicks < 2` (raft refuses, raft `raft.go:306` with
+  etcd's `HeartbeatTick: 1`, `bootstrap.go:659-660`); every deployment runs `TickMs = 100`, `ElectionTicks = 10`
+  (`examples/etcd/dist/server/server.go:165-166`): `mt = 2` (`lease.minTTLCfg_of`). Recorded as
+  `nonissues/etcd-lease-renew-zero-ttl-at-zero-min-ttl.md`. **Not implemented: the route changes axiom-reached
+  text.** The fact must reach `lessor.Renew`, which holds only `lessorInv` (and `leaseRenewAsPrimary` only
+  `srvLessorRd`); the walk (`ka-walk.py` on `cs3/tcb.json`): `lease.minTTLCfg`, `lease.lessorCfg`, `NewLessor.spec`,
+  `lessor.Renew.spec`, `leaseRenewAsPrimary.spec`: no axiom; `lease.ttlInv`, `lease.lessorTtls`, `lease.lessorInv`,
+  `srvLessorRd`: reached by `Serve_dist`, `NewPeerHandler_dist`, `RequestProgress_dist`, `Watch_dist`, the five
+  `authd.*On_dist`, `EtcdServer.leaseTimeToLive`/`rangeStream`. Proposed (T1), for E:
+  - `lease.minTTLCfg` `+ ∧ 0 < sint.Z (lease.minTTLOf cfg)` (met at every deployment's clock: `minTTLCfg_of` still
+    `decide`s), with the law `lease.minTTLCfg_mt_pos : minTTLCfg D mt cfg → 1 ≤ sint.Z mt`; `NewServer`'s three
+    proofs pass `1 ≤ minTTLsecs` (`minTTLsecs_eq` then `minTTLCfg_mt_pos`).
+  - `NewLessor.spec`'s premise `0 ≤ sint.Z cfg.MinLeaseTTL'` → `1 ≤`; `lessorCfg`'s `⌜0 ≤ sint.Z mt ∧ …⌝` → `⌜1 ≤
+    sint.Z mt ∧ …⌝` (`Promote`'s and `LessorDerive`'s uses of the lower side weaken by `omega`).
+  - **(axiom-reached)** `ttlInv mt tw := 1 ≤ sint.Z mt ∧ sint.Z mt ≤ sint.Z tw ∧ (sint.Z tw ≤ 946080000 ∨ tw = mt)`
+    (`ttlInv_raise` takes `1 ≤ sint.Z mt`, from `lessorCfg` in `Grant`/`Recover`): the lessor invariant's content grows
+    by a fact its makers already have; each axiom above holds the lessor's state, none states a TTL.
+  - `lessor.Renew.spec`'s and `leaseRenewAsPrimary.spec`'s nil arms `+ ⌜0 < sint.Z ttl⌝` (`Renew` reads it of
+    `lessorTtls` at the found lease); closes the (ttl-pos) `sorry`.
+  (T2, the alternative: `srvLessorRd s γl` `+ lessorCfg lp`, and `Renew.spec`'s pre `+ lessorCfg lp`: also
+  axiom-reached, and wider.)
+- **Session 3: (not-found), the texts of design (A), with their walk (for E; not edited).** Re-checked at the pin
+  (`8b012706e`): the lessor's map loses an id only in `lessor.Revoke` (`lessor.go:374`, with the bucket row,
+  `schema.UnsafeDeleteLease`, `:378`, its only caller) and in `Recover`'s rebuild from a snapshot's backend
+  (`:714`, the replicated state at a later index of the same log); `lessor.Revoke`'s callers: the applier of a
+  `LeaseRevoke` entry (`apply/backend.go:95` ← `uber_applier.go:160`, skipped with `ErrNotPrimary` when the entry's
+  `LeaseRevokeClaim` is not current, `:155`) and the grpc proxy (not deployed). `LeaseRevoke` entries: a client's
+  (`v3_server.go:471`) and the leader's expiry revocation (`server.go:878-`, after `ensureLeadership`, `:887`).
+  - **New KV names** (`InvRequest.lean`, beside `revokeTokK`; heap-free):
+    ```lean
+    /-- Lease `id`'s revoke right, spent (persistent): the right's element persisted, by the revocation that removed
+    `id` for its holder. Excludes `revokeTokK γk id` (`revokeSpentK_tok_false`). -/
+    def revokeSpentK (γk : KVNames) (id : w64) : IProp GF := id ↪[γk.rt]□ ()
+    /-- **Lease `id` was revoked with its evidence** (persistent): its right spent, or its expiry evidence. -/
+    def revokedK (γk : KVNames) (id : w64) : IProp GF := iprop(revokeSpentK γk id ∨ expiryEvK γk id)
+    /-- **The right handed to the server with a revocation** (persistent: grpc may resend): the right, until the
+    revocation that removes `id` spends it. -/
+    def revokeGiveK (γk : KVNames) (id : w64) : IProp GF :=
+      inv (nroot.@"revokeGive".@id) (revokeTokK γk id ∨ revokeSpentK γk id)
+    ```
+    The KV law (proof-only): `kvRevoked_expiryEv : revokedK γk id ∗ revokeTokK γk id ⊢ expiryEvK γk id` (the spent
+    element and the whole one disagree), so `revokedK γk id ⊢ v3rpc.leaseEndedK γk id`.
+  - **(2b)** `Lease_RevokeLive_dist.spec`: pre `+ revokeTokK Γ.kv id` (the caller gives up the right; doc: "and its
+    revoke right of the lease, which the revocation spends"). The client allocates `revokeGiveK` from it (proof-only,
+    `lessor.Revoke`'s client proof); `revoke.law` already consumes `revokeTok`, so the law's text is unchanged.
+  - **(2a)** `etcdLeaseRevokeSpecV γk id Φ := ∃ Q, revokeGiveK γk id ∗ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
+    ∀ m, (∃ σ, Q σ) -∗ Φ m`; the member's permit `leaseRevokePermitM false … id Q` the same `+ revokeGiveK γk id ∗`
+    (`leaseRevokePermitM true`, auth on, unchanged).
+  - **The KV invariant's admission** (`gsInvK γk L`, revocable mode): `+ [∗list] id ∈ logRevokedIds γk.lm L,
+    ⌜γk.au = true⌝ ∨ revokedK γk id`, `logRevokedIds lm L` the log's revocable grant ids not live in `kvFold L`. At the
+    apply of a `LeaseRevoke id` entry: it removes `id` only if `id` is live; an expiry revocation's entry (claim `≠ 0`,
+    current) fires the lease's `depositAU`, told `expiryEvK` → `revokedK`'s right side; a client's (claim `0`) opens
+    its permit's `revokeGiveK`, takes `revokeTokK` (or finds it spent), persists it, closes with the spent side →
+    left side; a duplicate (`id` not live: `ErrLeaseNotFound`, no KV change, `kvLeases_revoked_gone` keeps it unlive)
+    and an auth-refused entry (no KV step) add nothing; auth on: `⌜γk.au = true⌝` (the auth-on permit carries no right).
+  - **Walk** (`cs3/tcb.json`, which predates D3's table entries): `gsInvK`, `revokeTokK`, `expiryEvK`: reached by
+    `Serve_dist`, `NewPeerHandler_dist`, `RequestProgress_dist`, `Watch_dist`, the five `authd.*On_dist`,
+    `EtcdServer.{leaseTimeToLive,rangeStream,monitorClusterVersions,monitorStorageVersion}`, `etcd_noRefusal` (the
+    invariant's content grows by a fact the apply establishes; none of them states a revocation); `etcdLeaseRevokeSpecV`
+    is the D3 service-table entry (`etcdLeaseSvc`, which `Serve_dist` claims: the member must now be handed the right,
+    a weaker claim; the address-fact premises of the others are unaffected but for the table's identity);
+    `Lease_RevokeLive_dist.spec`: no axiom (a dist spec, its pre stronger); `leaseRevokePermitM`: no axiom.
+  - **Open for the server's side (next stage, not in these texts):** `LeaseRenew`'s `ErrLeaseNotFound` gives
+    `revokedK` only if the lessor's read is at an applied index past the grant's commit (the lessor-to-KV tie:
+    `id` not live at a prefix that contains its grant). The leader waits `waitAppliedIndex` (`ApplyWaitCommit`,
+    `v3_server.go:459-469`: applied up to its own commit index); a new leader's commit index may lag the grant's
+    commit, so the evidence wants either the leader's first commit in its term or a grant witness in the request
+    (`id ↪[γk.lt.go]□ γt`, `grantedOnceK`'s persistent half, as a ghost of `KaReqM` like `oτ`). To settle with E with
+    the server proof.
+- **Session 4 (2026-12-12): the new-leader not-found question (E #84 7640951200), and two walks.** Full text:
+  `/shared/tmp/lease-ka-walks.md`.
+  - **Verdict: guarded at the pin (`8b012706e`), by `leaseRenewAsPrimary`'s fresh read, not by `LeaseRenew`'s own
+    guards.** `isLeader`, `ensureLeadership` (its `isActive` shortcut reads nothing, `server.go:938`) and
+    `waitAppliedIndex` (`v3_server.go:459-469`: the member's own commit index, which at a new leader lags an earlier
+    term's entries until its own term commits) do not bound the applied index past the grant. The lessor's
+    `Promote` (only from applying the member's own claim, `lease_primary.go:81-102`) is not enough either: the claim
+    may be one the member proposed in an earlier term of its own (`leasePrimaryLoop` confirms it instead of claiming,
+    `:172`), at an index below a later term's grant. The guard: `Renew`'s `ErrLeaseNotFound` is answered only after
+    `leaseFreshRead` and a second `Renew` (`lease_primary.go:260-266`); the read index is requested after the call
+    (`read/read.go:111-117`), deferred by raft's leader until its term commits (`stepLeader`, raft `raft.go:1375`), and
+    applied before the read returns (`read/read.go:131-137`), so it covers every grant committed before the
+    keep-alive. The forwarded path (leasehttp, `server.go:661`) ends in the same function.
+  - **Upstream** (`a86c6b486`, the fork before its lease fixes): reachable by code reading (`Promote` on applying ANY
+    empty entry as leader, an earlier term's no-op too, `server.go:1995-2003`; `Renew` straight after
+    `waitAppliedIndex`, `v3_server.go:529`); needs an apply lag across an election; no test.
+    `nonissues/etcd-lease-renew-new-leader-not-found-before-apply.md`.
+  - **Lean route (for E, not edited):** `leaseFreshRead.spec` gains a binder `c`, pre `committedAtLeast γr c`, nil
+    arm applied ≥ `c` (from `LinearizableReadNotify.spec`'s `readIndexOk`); `lessor.Renew.spec`'s not-found arm ties
+    the map to the applied prefix; `leaseRenewAsPrimary`'s not-found arm then gives `id` not live at an applied prefix
+    containing its grant, so `revokedK` by session 3's admission; `c` from a grant-commit ghost in `KaReqM` (as `oτ`)
+    mapped to `committedAtLeast` at the server. Not the Promote ordering.
+  - **Walks** (fresh `tcb.json` of `lease-timing-cs` `b9a0d3af91`, post-D3, VM build green; `tmp/nl-side4.py`):
+    (a) `lease.ttlInv`: the 11 axioms (`Serve_dist`, `NewPeerHandler_dist`, `RequestProgress_dist`, `Watch_dist`,
+    the five `authd.*On_dist`, `EtcdServer.leaseTimeToLive`/`rangeStream`) all reach it on the pre side only, inside
+    the lessor's lock predicate `lessorMu` (through `lessorInv`'s guard or a `lessorRd` slot); none in a post. (b)
+    `gsInvK`: 14 axioms (the nine dist ones, `EtcdServer.{leaseTimeToLive,rangeStream,monitorClusterVersions,
+    monitorStorageVersion}`, `etcd_noRefusal`'s left side) all pre only, inside `kvInv` (`inv kvMainN`), through
+    `isServerReqM`/`isServerReadM` or the client's `srvKVCore`; **none gives it** (no post, no produced `inv`). So
+    (T1) and (A)'s admission strengthen only what the axioms assume.
+- **Session 5 (2026-12-12): T1, N and R approved** (coordinator-E #84 7641444073): T1 (session 3's (ttl-pos) route),
+  N (session 3's (not-found) texts: `revokeSpentK`/`revokedK`/`revokeGiveK`, `gsInvK`'s admission, (2a), (2b)) and R
+  (session 4's Lean route: `leaseFreshRead` `c`, `Renew`'s not-found tie, `KaReqM`'s grant-commit witness), as written above.
+  - **Implemented (session 5):** T1 as written (`lease.minTTLCfg`'s new last conjunct `0 < sint.Z (minTTLOf cfg)`,
+    `lease.minTTLCfg_mt_pos`; `newLessor.spec`, the internal function's, carries the same `1 ≤` premise as
+    `NewLessor.spec`; `lessorMtTie` keeps `0 ≤`); the (ttl-pos) `sorry` closed. N's KV names and law (`revokeSpentK`,
+    `revokedK`, `revokeGiveK`, `kvRevoked_expiryEv`, `v3rpc.leaseEndedK_of_revoked`). Left: `gsInvK`'s admission (its
+    commit step is at propose time, `eoGsInvK_snocK`/`_grant`, 14 call sites), (2a), (2b), R.
+- **Session 6 (2026-12-12): N's admission, a proof finding on refused grants (no text change), and the groundwork.**
+  - **Finding: `logRevokedIds` holds the grants the KV refused.** `logRevGrantIds` counts every revocable `LeaseGrant`
+    entry, but the KV refuses one whose TTL is above `maxLeaseTTL` (`leaseGrantOk`; nothing before the proposal
+    checks it: `EtcdServer.LeaseGrant` proposes any TTL, the lessor's `Grant` refuses it at apply), so its id is in
+    `logRevokedIds` (a grant id not live) from its entry on, never live, and its right `revokeTokK` goes to the
+    grant's proposer through `grantOutK`'s `kvRes` whatever the outcome: no `revokeSpentK` can be made for it. The
+    approved text still holds, by its right side: such an id has `expiryEvK` **vacuously** (a promise needs a
+    committed prefix where the lease is live, `promiseWitK`, and there is none: below the grant's entry by the
+    distinct grant ids, at it by the refusal, past it by `kvLeases_out_append`), `expiryEvK_of_never`, given the
+    requested log's lower bound, which the grant's commit step has (`eoGsInvK_snocK_grant`'s `srvRLog`). So the
+    admission's `revokedK` reads "revoked with its evidence, or never live". No text changes; for R this is harmless
+    (the keep-alive's grant witness is of a lease live at a committed prefix, R's `KaReqM` ghost).
+  - **Groundwork (proof-only, no approved text changed):** `logRevokedIds γk L` (the approved definition, over `γk`
+    for `kvLeases`), `logRevokedIds_new` (an id an entry adds is not live after it, and the entry grants it or it was
+    live before), `newRevokedOk γk L m` (the commit step's premise, the handoff's text), `newRevokedOk_au`,
+    `newRevokedOk_of`, `newRevokedOk_same` (`LeaseTimeInv.lean`); `kvLeases_out_append`, `expiryEvK_of_never`
+    (`GrantFresh.lean`). Not wired yet: `gsInvK`'s conjunct, the two snoc lemmas' premise and the 14 sites need (2a)
+    in the same step (the client-revoke site takes `revokeGiveK` from the permit), and (2a) needs (2b)'s right.
+- **Session 7 (2026-12-12): (2b) and (2a) as approved, and where the right travels (no approved text changed).**
+  - **(2b), (2a) as written:** `Lease_RevokeLive_dist.spec` pre `+ revokeTokK Γ.kv id` (its proof allocates
+    `revokeGiveK`, `revokeGiveK_alloc`, and hands it to every send); `etcdLeaseRevokeSpecV γk id Φ := ∃ Q,
+    revokeGiveK γk id ∗ kvAu1 … ∗ …`; `leaseRevokePermitM false … id Q := revokeGiveK γk id ∗ kvAu1 …`.
+    `revoke_law_holds` passes the law's `revokeTok Γ id g` (`= revokeTokK Γ.kv id`) to the spec.
+  - **The same right on the off revocation's other carriers** (each the off permit's source, so each must hold what
+    the permit now holds; not approved texts, the approved design's consequence): the member's contract
+    `client.etcdLeaseRevokeSpecOffW γk` (`+ revokeGiveK γk id ∗`, as `etcdLeaseRevokeSpecV`); the server model's
+    `etcdRevokeOk` (`v3rpc.etcdModelOfServer`: `⌜on = false⌝ ∗ revokeGiveK γr.kv id ∗ ∃ Q, □ kvAu1 …`; every other
+    model's is `False`, and no client holds the server model's); the auth-off premise of `client.client_lease_revoke_on`
+    and `authlease`'s `revoke_attempt`/`revoke_attempt_refuted` (`□ (⌜E.authOn = false⌝ → revokeGiveK ρ.kv id ∗
+    kvAu1 …)`, vacuous at their callers, all auth on).
+  - **The proposal carries it to the commit:** `reqPropOkL`'s client form `+ (∀ i, ⌜op = .leaseRevoke i⌝ →
+    revokeGiveK γk i)` (persistent; a grant's is vacuous), where the admission's client-revoke step
+    (`kv_prop_au_leaseC_off`) opens it. `reqPropOkL` is the proposal predicate inside `kvInv`'s and the request
+    view's statements, reached by the same 14 axioms as `gsInvK` (Session 4's walk (b)); the axioms assume it of a
+    proposal, none gives it.
+- **Sessions 8/9 (2026-12-12): `gsInvK`'s admission conjunct and its 14 sites (no approved text changed).**
+  - **The conjunct as approved:** `gsInvK γk L` (revocable mode) ends with `[∗list] id ∈ logRevokedIds γk L,
+    ⌜γk.au = true⌝ ∨ revokedK γk id` (over `γk`, as Session 7's groundwork). Its commit step `gsInvK_snoc` takes
+    `newRevokedOk γk L m` (now boxed, persistent), carried by `revokedIds_snoc`; `gsInvK_init` starts it empty.
+  - **Proof-internal signatures changed** (no approved text): `eoGsInvK_snocK` and `eoGsInvK_snocK_grant` take
+    `newRevokedOk` first; `kv_prop_au_leaseC_off` takes the proposal's `∀ i, ⌜op = .leaseRevoke i⌝ → revokeGiveK γk i`
+    (Session 7's `reqPropOkL` client form), which `kv_prop_au_off` passes.
+  - **Where each site's evidence comes from:** auth on, `newRevokedOk_au` (`kv_prop_au_on`'s five sites and its grant);
+    an entry that keeps the lease table and grants nothing revocable, `newRevokedOk_same`/`newRevokedOk_kvStep`; a
+    grant the KV refused, `newRevokedOk_grantStep` (its id never live, `expiryEvK_of_never`); a client revocation, the
+    right of `revokeGiveK`, spent at the commit (`revokeSpentK`), then `newRevokedOk_one`; an expiry, its `expiryEvK`.
+  - **Trust base:** full VM build green; `tcb-report.py --check` and the `lease-timing` collection `--check` give
+    Session 7's rows, row for row (no row new or gone); the 14 axioms already `CHANGED` (the axioms that reach
+    `gsInvK`, Session 4's walk (b)) have new current fingerprints, since `gsInvK` gained its conjunct.
+- **Session 10 (2026-12-12): R (1), `leaseFreshRead`'s `c`, as approved.** `EtcdServer.leaseFreshRead.spec` gains the
+  binder `c : w64` (after `au`), the pre `committedAtLeast γr c`, and the last conjunct of its post
+  `(⌜err = GoInterface.nil⌝ -∗ appliedAtLeast γr c)` ("applied ≥ c" on the nil arm). The proof reads at the larger of
+  `c` and the registration's index (`committedAtLeast_max`, `readIndexOk_le`, `readIndexOk_applied`,
+  `AppliedPrefix.lean`); its three callers (`leaseRenewAsPrimary`, `leaseTimeToLiveAsPrimary`, `confirmLeaseClaim`)
+  pass `c := 0` (`committedAtLeast_zero`) until R (4) gives `leaseRenewAsPrimary` the keep-alive's grant-commit
+  witness.
+  - **Finding (for E): R (2)'s tie does not exist yet, and needs a new invariant (not edited).** R (2) says
+    `lessor.Renew`'s not-found arm "ties the lessor's map to the applied prefix"; the route (Session 4) assumed such a
+    tie. There is none: the lessor's history (`lease.lessorAt γl i σ`, a monotone list of `LSnap`s indexed by the
+    lessor's own steps) is tied to the server only through (a) the lessor-window tie `srvApi.winTieInv`, whose anchors
+    `(n, j, L)` give `σ_j.2.1 = itemsOfLog L` for the store's mvcc log `L` (the items, not the lease map `σ.1`, and an
+    mvcc log, not the raft prefix `kvLeases` is over), and (b) `leaseLiveFrom`/`leaseGrantedAt` (a granted lease is in
+    the history from some index on: presence, never absence). Absence at the applied prefix needs the converse
+    direction, which no invariant states. **Proposed (LT, the lease-map tie), for E:** an invariant of its own
+    namespace (as `winTieN`), held with the apply thread, recording anchors `(j, a, P)`: the lessor's snapshot `j` has
+    `dom σ_j.1 = (kvLeases γr.kv P).ids` for the applied prefix `P` through index `a` (`appliedPrefixLb γr P`,
+    `ai0 + P.length = a`), anchors growing in `j`, `a` and `P`; the apply thread adds one after each entry it applies
+    whose lease effect it made (`Grant`, `Revoke`, `Recover` at a snapshot; the other entries keep `σ.1`'s domain:
+    the lessor removes a lease only in `Revoke`, which only the applied `LeaseRevoke` reaches, Session 3's pin check),
+    before `setAppliedIndex` publishes `a`. `lessor.Renew.spec`'s not-found arm then gives `∃ j σ, lessorAt γl j σ ∗
+    ⌜σ.1.lookup id = none⌝` at a `j` at least a lessor lower bound the caller passes (as `epochLb`'s `c`), and the
+    server law (applied ≥ `c` ⇒ a lessor bound `j₀` whose later snapshots are anchored at prefixes through ≥ `c`)
+    places `id` outside `kvLeases` of an applied prefix containing the grant: `revokedK` by the admission. Reach: if
+    `LT` is part of `isServerReadM`/`srvLessorRd` (the natural home), it is reached by the axioms that reach those
+    (Session 4's walk (a)/(b): pre side only, inside the server's facts); a walk is due with the build. Cost: the
+    apply thread's lease ops (`applyEntryNormal`'s `LeaseGrant`/`LeaseRevoke` arms, `applySnapshot`'s `Recover`) and
+    `NewServer`'s allocation; several sessions. R (3)-(5) wait on it; R (1) is done (above).
+- **Session 11 (2026-12-12): LT approved (coordinator-E #84 7644658959), its Lean design (not implemented).** Full
+  text: `/shared/tmp/lease-lt-design.md`. Anchors `(j, a, D)` (snapshot, raft index, domain), a `monoList` at a new
+  lessor name `γa` (pinned as `lessorPinT`), its authority half in `lessorMu` (at `q/2`, beside `lessorTtls`'s
+  `ttlInv`, over the same history `hs`), half the apply thread's (`ltOwn`). In the lock predicate: `lessorLtMu γl q hs`
+  `:= ∃ γa ans, pin ∗ monoListAuthOwn γa.an q.half ans ∗ ⌜ltOk hs ans⌝ ∗ [∗list] x ∈ ans, ltCert γl x`, `ltOk` (anchors
+  nonempty, `j` and `a` strictly increasing, `j < |hs|`, every snapshot's domain the last anchor's at or before it),
+  `ltCert` the creator's saved predicate at `(a, D)` (as `wv`: the lease package cannot name `kvLeases`), which
+  `NewServer` fixes to `ltPsi γr (a, D) := □ ∀ P, srvRLogLb γr.raft P -∗ ⌜ai0 + |P| = a⌝ -∗ ⌜(kvLeases γr.kv P).ids ≡ D⌝`:
+  E's `dom σ_j.1 = (kvLeases P).ids`. **Precision, not a change of meaning:** the anchor is made before
+  `setAppliedIndex(a)`, so its prefix is committed (`srvRLogLb`) and applied from `setAppliedIndex(a)` on; the use needs
+  only "committed, through `≥ c`". **The server law** (applied `≥ c` ⇒ anchors past `c`) is a persistent mark `ltMark γl
+  γr a` (the anchors then, and the lease domain constant from the last one's index through `a`), kept at the ghost
+  applied index in `srvAppliedBodyM` beside `appliedFloor`, re-established by `appliedFloor`'s writers. **Its home is
+  inside `inv srvN`, not the lock predicate: to confirm with E before step 3's mark** (it implements the approved law,
+  states nothing new). The use (R (2)/(3)): `Renew`'s pre `+ ltAncLb γl ans0` (the caller's mark's anchors), not-found
+  arm the snapshot with the last anchor's certificate; then `id ∉ (kvLeases γr.kv Q).ids` for a committed `Q` through
+  `≥ c`, by the certificate (last anchor's index `≥ c`) or the mark's constancy (`< c`), with no discipline on the apply
+  thread beyond the certificates. **Open before step 2:** at a restart the lessor starts with the image's leases
+  (`initAndRecover`, `ImageLeases.lean`), so the initial anchor `(0, ai0, image ids)` needs `kvLeases γr.kv []` to be
+  the image's table; settle which log `kvLeases` is folded over (the log after the start, as `kvClaim` in
+  `claimFloor`, with the start in `γk`?) before writing `ltPsi`. Sites: `lessorMu`'s fractional lemmas; `NewLessor.spec`
+  (binder `Ψ`, pre `□ Ψ (a0, [])`, post `+ ltOwn`; no axiom reaches it, Session 3's walk); the history appenders
+  `hist_append_set` (`Attach`/`Detach`: domain kept, pure), `grant_hist` (`Grant`: pre `+ ltOwn ∗` the certificate of
+  `id :: D`), `hist_append` (`Revoke`: `D.erase id`), `Recover`'s (the snapshot's ids at its index); the apply thread's
+  `LeaseGrant`/`LeaseRevoke` arms and `applySnapshot`. No approved text changed.
+- **Session 12 (2026-12-12): the restart's initial anchor, settled (no approved text changed).** How the existing
+  treatment sees a restart's leases: the restarted member keeps the stopped incarnation's `kvInv` (the same raft names
+  up to `restartNames`, whose `c0`/`ch0`/`log0`/`lm` agree, so `kvLeases` agrees: `restartNames_bkRestAtNAL`) with
+  `γ.pre = []` (`HρRaft`); `kvInv`'s `L` is the log after `pre` (`srvRLog γ L`), and `kvFold`'s empty start table is the
+  cluster's (`LogNoLease γk.log0`), so there is no image prefix and no base table: the image is the committed prefix `A`
+  through its index `i` (`uint.Z i = ai0 + |A|`, `InvRestart`), and its lease bucket's records `recs` have the ids of
+  `appliedTableM ρ.rd A = kvLeases ρ.rd.kv (pre ++ A) = kvLeases ρ.rd.kv A` (`hperm`, `NewServerR.lean:1014`, from
+  `imageLeasesOn_recs`). `gsInvK`/`kvLeases_revoked_gone`/`leaseLiveFrom` need nothing more: they are over the same `L`.
+  **Decision:** `ltPsi` stays as written (Session 11); `NewLessor.spec`'s pre is `□ Ψ (a0, recs.map (·.1))` (the
+  records' ids, the domain of `recMap (recs.zip ls)`, the first snapshot's map), not `□ Ψ (a0, [])`; the post `+ ltOwn
+  γl [(0, a0, recs.map (·.1))]`. First start (`NewServer`, `NewServerLent`): `recs = []`, `a0 = ai0`; `ltPsi` at `P` of
+  length `0` is `kvLeases γr.kv [] = []`. Restart (`NewServerR`): `a0 = ai0 + |A|`; a committed `P` of that length is
+  `A` (`srvRLogLb_prefix`, equal lengths), and `hperm` gives the ids. This only fills Session 11's open slot (`D0`).
+  **E's ruling (#84 7644871107):** `ltMark` goes in `srvAppliedBodyM` beside `appliedFloor`, on one condition: the walk
+  after the mark is built checks every axiom reaching `srvAppliedBodyM`/`ltMark`; one reached only through
+  `isServerReqM`/`isServerReadM` in its pre is fine, one whose POST gives the server invariant or `srvN` (the bootstrap
+  posts, `NewServer`'s arms) is flagged for Frans. The restart's anchor as above (the image's leases as `kvInv` sees
+  them). **Scope found:** `lessorLtMu` cannot enter `lessorMu` alone: `Grant`/`Revoke`/`Recover` change the map's domain
+  and must then add an anchor (their `ltOwn` and certificate, steps 3-5), so the conjunct lands with them. This session:
+  the names (`LessorTimeNames.an`, `.ψ`, pinned by `lessorPinT`, in place of a separate `LessorLtNames`/`lessorPinA`),
+  the definitions, and `NewLessor`'s `Ψ`/`a0` with its callers at `ltPsi`; the lock's half allocated and dropped until
+  the conjunct lands.
+- **Session 13 (2026-12-12): LT step 2 green (no approved text changed).** Session 12's `ltPsi` fix built; one more
+  caller of `NewLessor.spec` needed its new binders: mvccfull's `runner.open` (`Ψ := fun _ => True`, `a0 := 0`; its
+  `ltOwn` dropped, as the mvccfull example has no apply thread to keep LT). Full VM build green; `tcb-report.py
+  --check` and the lease-timing collection `--check` (no `--update`): the same 38 rows as session 9's, new fingerprints
+  only. Walk (`fppath.py`): every CHANGED axiom reaches `LessorTimeNames` (two new fields, `an`, `ψ`) only through
+  `∃ γr : LessorRdNames`/`∃ γt : LessorTimeNames` under a pin (`lessorLb`, `leaseReqIs`, `lessorAt`, `epochEnded`,
+  `xhistLb`, `lrnPool`), neutral as the `nx` precedent; none reaches `NewLessor.spec`, `ltPsi`, `ltOwn`, `lessorLtMu`,
+  `ltCert` or `ltOk`. Steps 3–5 sized (handoff "Session 13"): `Recover` appends ONE snapshot (`recover_hist`, once),
+  so its anchor is as `Grant`'s; the certificates go through the apply env's lent resource (`leLend`/`srvLessorEpoch`,
+  lease stage B's route for `lessorWg`), not a new thread through the appliers.
+- **Session 14 (2026-12-12): LT A1's standalone parts; A5–A7's spec changes written here (no approved text
+  changed).** **Scope found:** the conjunct `lessorLtMu γl q hs` cannot enter `lessorMu` green before B8. Once it is
+  there, `Grant`/`Revoke`/`Recover` change the map's domain and must append an anchor, which needs the full authority
+  (`ltOwn`, the apply thread's half) and a certificate from the caller. Their callers outside the lease package (the
+  appliers through `apply/LessorDerive`/`Contracts`, `applySnapshot` and its crash variant, `NewServer*`, mvccfull's
+  `Writer`/`runner.apply`/`runner.restore`, the leasegrant example) have no `ltOwn` to pass: `NewServer*` and mvccfull's
+  `runner.open` drop it. Threading it through is B8 itself (`srvLessorEpoch`/`leLend`), and making the lessor keep the
+  whole authority until then would change the approved split. A1–A7 and B8 therefore land as ONE branch step (red in
+  between, as the Session 13 plan said). This session lands what is green alone:
+  - `ltCert` split: `ltCertAt γl (a, D) := ∃ γt Ψ, lessorPinT γl γt ∗ savedPredOwn γt.ψ □ Ψ ∗ □ Ψ (a, D)`,
+    `ltCert γl x := ltCertAt γl x.2` (the same proposition as before). There is also the persistent handle
+    `ltPsiPin γl Ψ := ∃ γt, lessorPinT γl γt ∗ savedPredOwn γt.ψ □ Ψ`, with `ltPsiPin_cert : ltPsiPin γl Ψ ∗ □ Ψ (a, D)
+    ⊢ ltCertAt γl (a, D)`.
+  - `NewLessor.spec`/`specAt` and `newLessor.spec`/`specAt`: the post gains `ltPsiPin γl Ψ`, beside `ltOwn` (the
+    caller's handle for making certificates; B8 uses it). The callers ignore it for now.
+  - The pure lemmas `ltOk_init` (`ltOk [σ0] [(0, a0, D0)]` when `σ0`'s domain is `D0`) and `ltOk_snoc_new` (a new
+    snapshot `σ` with domain `D` and a new anchor `(|hs|, a, D)`, where `a` is above the last anchor's index, keep
+    the tie).
+
+  **A5–A7's spec changes** (to apply with the conjunct, unchanged from the Session 13 plan; proved specs, so recorded
+  here first):
+  - `lessor.Grant.spec` (and `specAt`): binders `(a : Nat) (ans : List LtAnc)`. Pre `+ ltOwn γl ans ∗ □ (∀ x D,
+    ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗ ltCertAt γl (a, id :: D)) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝`.
+    Post, success arm: `ltOwn γl (ans ++ [(|hs|, a, id :: D)])`, as `∃ ans', ⌜ans <+: ans'⌝ ∗ ltOwn γl ans'`, since
+    `hs` is the lock's. Refused arm: `ltOwn γl ans`.
+  - `lessor.Revoke.spec`: the same binders, pre with `D.erase id` in place of `id :: D`; found arm `ltOwn γl (ans ++
+    [(|hs|, a, D.erase id)])` (as `∃ ans'`); not-found arm `ltOwn γl ans`.
+  - `lessor.Recover.spec`: binders `(a : Nat) (ans : List LtAnc)`; pre `+ ltOwn γl ans ∗ ltCertAt γl (a, recs.map
+    (·.1)) ∗ ⌜∀ x, ans.getLast? = some x → x.2.1 < a⌝`; post `ltOwn γl (ans ++ [(|hs|, a, recs.map (·.1))])` (as
+    `∃ ans'`). This is the domain of `recMap (recs.zip ls)`, by `recMap_isSome`.
+  - `lessorMu`'s last conjunct: `∃ γr hs, lessorPinR γl γr ∗ monoListAuthOwn γr.1 q/4 hs ∗ ⌜last⌝ ∗ lessorLtMu γl q hs`
+    (pre side only: the lock predicate, beside `lessorExtra`'s `ttlInv`). `NewLessor`'s alloc then keeps the lock's half.
+- **Session 15 (2026-12-12): LT part 1 on the side branch `lease-timing-ka-lt/2026-12-12`; Revoke's certificate and
+  the exact posts (decisions of the session's coordinator; proved lessor specs that no axiom reaches, so not trusted
+  text).** **Part 1 (done before this entry, `83452d92eb`, red outside the lease package by design):** A1 (the
+  conjunct `lessorLtMu γl q hs` in `lessorMu`; the alloc keeps the lock's half, `ltOk_init` by `recMap_isSome`), A2
+  (`lessorLtMu_fractional` splits with `lessorMu`), A4 (the openers that destructure the history frame `HLt` back;
+  Attach/Detach by `lessorLtMu_snoc_same`), A5 (Grant) and A7 (Recover) as Session 14's texts, with the new lemmas
+  `lessorLtMu_snoc_same`, `lessorLtMu_ltOwn_agree`, `lessorLtMu_snoc_new` and `ltOk_last_dom`.
+  - **Defect (A6, Revoke):** Session 14's Revoke certificate at `(a, D.erase id)` is unprovable: the new snapshot's map
+    is `M.delete id`, and the tie needs `k ∈ D' ↔ (M.delete id).lookup k` defined; with `D' = D.erase id` that needs
+    `id ∉ D.erase id`, i.e. `D` without a duplicate of `id`, which `ltOk` does not give (it ties membership only).
+    **Change:** Revoke's certificate (pre) and its found arm's anchor are at `(a, D.filter (· != id))` (membership
+    exact; `ltPsi` is membership-based, so the server side is the same work).
+  - **Defect (B8):** the success posts `∃ ans', ⌜ans <+: ans'⌝ ∗ ltOwn γl ans'` lose the new last anchor's index
+    `a`, which the next `Grant`/`Revoke`/`Recover` needs for its premise `∀ x, ans'.getLast? = some x → x.2.1 < a'`.
+    **Change:** the success arms give the new anchor exactly, `j` being `|hs|` as the proofs build it: `Grant`'s
+    `∃ j x, ⌜ans.getLast? = some x⌝ ∗ ltOwn γl (ans ++ [(j, a, id :: x.2.2)])`, `Revoke`'s found arm the same with
+    `x.2.2.filter (· != id)`, `Recover`'s `∃ j, ltOwn γl (ans ++ [(j, a, recs.map (·.1))])`. A refused `Grant` and a
+    not-found `Revoke` keep `ltOwn γl ans`.
+  - **B8, first step: the apply package's lessor contract** (`apply/Contracts.lean`; proved definitions). `isApplyLessor`'s
+    Grant clause and `revokeClause` take and give the anchors as the lessor's specs do: binders `(a : Nat) (ans : List
+    lease.LtAnc)`, pre `+ ltOwn ∗ □ (cert wand at (a, id :: D) / (a, D.filter (· != id))) ∗ ⌜∀ x, ans.getLast? = some x
+    → x.2.1 < a⌝`, refused/not-found arm `+ ltOwn γl ans`, success arm `+ ∃ j x, ⌜ans.getLast? = some x⌝ ∗ ltOwn γl
+    (ans ++ [(j, a, D')])`. `LessorDerive` passes them through. **Axiom walk** (`tmp/lt2-ax.py`, `tmp/r213-fppath.py`
+    over the ka14 run's `tcb.json`): `isApplyLessor`, `revokeClause` and `leLend` are reached by four axioms,
+    `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`
+    and `etcd_dist.Serve_dist.wp_proof`, each only through `isServerReadM` (`srvReadFieldsAtM`; Serve_dist's via
+    `etcdstart.memberUpL`, NewPeerHandler's via `srvPeerServeOk`), which those specs take in their PRE; `leLend` through
+    `srvKVInvsU` (`srvUberOn` … `backendOptsOk`), also inside `isServerReadM`. No post side, no `srvN`: their rows will
+    read CHANGED (fingerprints), to be reported with the collection diff. The lessor specs, `ltOwn`, `ltCertAt` and
+    `srvLessorEpoch` are reached by no axiom.
+- **Session 16 (2026-12-12): B8's apply-thread invariant recorded; a gap in Part 2's `leLend` design; STOPPED before
+  editing (the evidence channel's choice is the coordinator's).** Nothing in `Spec/`/`Proof/` changed this session.
+  - **The invariant (the coordinator's text, made exact).** At the apply thread's applied prefix `A` (the committed log
+    after the start, applied index `ai0 + |A|`), beside the `ltHalf` it holds at `A` (`srvRestRpB`/`srvRestB`'s leased
+    arm, `srvRestAt E (appliedTable γr A) r`, reached by no axiom):
+    ```lean
+    def srvLtAt (γl : GName) (γr : ReadNames) (A : List EntryModel) : IProp GF :=
+      iprop(∃ (ans : List lease.LtAnc) (x : lease.LtAnc), lease.ltOwn γl ans ∗
+        ⌜ans.getLast? = some x ∧ x.2.1 ≤ uint.nat γr.raft.ai0 + A.length ∧
+          ∀ id, id ∈ x.2.2 ↔ id ∈ (kvLeases γr.kv A).ids⌝)
+    ```
+    (the last anchor's domain is the applied KV model's lease ids, membership as `ltPsi`; its index at most the applied
+    index, which gives `Recover`'s and the next `Grant`'s/`Revoke`'s `x.2.1 < a` at `a = ai0 + |A| + 1`). Kept: an entry
+    that changes no lease id (`kvLeases` ids unchanged) keeps `x`; a successful grant/revoke at `i = ai0 + |A| + 1`
+    appends `(j, i, D')` and `ltPsi γr (i, D')` is its certificate (`ltPsiPin_cert`); a snapshot (`Recover`) appends
+    `(j, ai0 + |A'|, recs ids)`, `ltPsi_restart`'s form. Init: `NewServer` `(0, ai0, [])` (`ltPsi_start`), `NewServerR`
+    `(0, ai0 + |A|, recs ids)` (`ltPsi_restart`).
+  - **Gap in Part 2's `leLend` design (handoff "Next: B8's design").** It made the certificate at `(uint.nat c, id :: D)`
+    from `E.GrantEv id (uint.nat c)`, `c` being `E.LE`'s index. But `c` is the apply thread's latest **claim**
+    (`claimHalf E (kvClaim …)`, `grantPre`'s `E.LE cl`), not the raft index of the entry being applied, and `ltPsi`'s
+    anchor index must be the entry's (`ai0 + |P| = a`). And `srvGrantEv` is `True` outside a revocable deployment with
+    a claim past `0`, so it is no evidence of the grant in general. The apply package sees neither the entry's raft
+    index nor the committed prefix: the certificate needs a channel from the server's `applyEntryNormal` (which knows
+    `A` and the entry) through the chain to the lessor clause. Revoke has no per-entry evidence at all.
+  - **Two channels (to choose):**
+    1. A new `AEnv` field `LtEv : w64 → Nat × List w64 → IProp GF` (the entry at index `i` changes the live set to
+       `D'`), handed by the server in `grantEv` (and a new revoke evidence) and turned into `ltCertAt` by a law in
+       `backendOptsOk`. **Blocked by the walk:** `AEnv` is reached by 14 axioms (the 4 known plus
+       `monitorClusterVersions`, `monitorStorageVersion`, `RequestProgress_dist`, `Watch_dist`, `Lease_GrantOn_dist`,
+       `Lease_LeasesOn_dist`, `Lease_RevokeOn_dist`, `Lease_TimeToLiveOn_dist`, `WatchOn_dist`, `etcd_noRefusal`):
+       new rows CHANGED, sides not walked.
+    2. **No `AEnv` change (preferred):** the LT resource in the server's instances of the fields that already flow per
+       request, all reached by no axiom: `srvLtAt` inside `srvRestOwnH` (the server's `E.RO`, whose argument carries the
+       live set `T`), and the entry's evidence inside `srvGrantTtlEv` (already "`(id, ttl) ∈ kvLeases γk P` for a
+       committed `P`"; to gain the index: `P`'s last entry is the grant, `ai0 + |P| = i`). One law added to
+       `backendOptsOk` beside `leLend` (reached by the 4 known axioms, pre side, as Session 15's walk):
+       `□ ∀ rs, E.RO rs -∗ ∃ ans x, ltOwn ans ∗ ⌜last = x ∧ D ≈ ids rs⌝ ∗ □ (∀ id ttl, E.GrantTtlEv id ttl -∗
+       ∃ a, ⌜x.2.1 < a⌝ ∗ ltCertAt γl (a, id :: x.2.2)) ∗ (ltOwn ans ∨ ∃ j a D', ltOwn (ans ++ [(j, a, D')]) -∗ E.RO …)`.
+       Revoke needs its evidence the same way (none today; `revokeClause` takes none). To check before choosing:
+       whether `E.RO`'s argument at the lessor call is the live set's `rs` on every path (`restLeasesWith f T r`), and
+       that `srvGrantTtlEv`'s strengthening keeps `ttlRec_of_grantTtlEv`.
+    Either way `leLend` (`E.LE c`) keeps no LT part (Part 2's sketch withdrawn), and `srvLessorEpoch` is unchanged.
+- **Session 17 (2026-12-12): option 2 chosen (the coordinator's), its pre-edit checks run; check (i) and the evidence
+  link FAIL; STOPPED before any `Spec/`/`Proof/` edit.** Decision recorded: the evidence channel is option 2 of Session
+  16 (`srvLtAt` inside the server's `E.RO` instance `srvRestOwnH`, the entry index in `srvGrantTtlEv`, a similar path
+  for Revoke, one LT law in `backendOptsOk` beside `leLend`; no `AEnv` change). The checks, before any edit:
+  - **(iii) the walk** (`tmp/lt2-ax.py` on `tmp/ka14/tcb.json`): `srvRestOwnH` 0, `srvGrantTtlEv` 0, `srvRestOwn` 0,
+    `srvEnvOk` 0; `backendOptsOk` and `AEnv.RO` the 4 known (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`,
+    `Serve_dist`; pre side, Session 15). As reported. But **Revoke has no evidence carrier to walk**: no `AEnv` field
+    reaches `revokeClause` per entry (`grantEv`, `Chain.lean:2548`, is the only per-entry lessor evidence, and only for
+    grants), so Revoke's "similar path" is a new `AEnv` field, option 1's 14-axiom STOP.
+  - **(ii) `ttlRec_of_grantTtlEv`** (`LeaseTimeGhost.lean:947`) uses only `(id, ttl) ∈ kvLeases γk P` of the revocable
+    arm: adding conjuncts (`P`'s last entry the grant, its index) keeps it. Passes. But `srvGrantTtlEv` (and
+    `srvGrantEv`) is `True` outside `.revocable`, and `.mono` grants (`AEnv.lg = decide (lm ≠ .none)`): in a `.mono`
+    server the strengthened evidence carries nothing, so a `.mono` grant's certificate (Ψ = `ltPsi`) has no source.
+    (A way out for this part alone: the server's Ψ `True` outside `.revocable`, if B9 needs the tie only there.)
+  - **(i) FAILS: `E.RO` cannot carry `srvLtAt`.** The server's `E.RO` is fixed per backend: `srvEnvOk`
+    (`InvApplier.lean:1227`) has `E.RO = srvRestOwnH E.authMode γB cl H` with `H = srvObjsOn al st lp cl B.be`, and the
+    per-entry environment is `{ E with win := wn }` (same `RO`). So whatever goes in `srvRestOwnH` is a function of the
+    rest image `r : RestM` alone (the rest buckets and the members; no raft index in it). Session 16's `srvLtAt γl γr
+    A` depends on the applied prefix `A` twice: the bound `x.2.1 ≤ ai0 + |A|` (which gives the Grant/Revoke/Recover
+    premise `x.2.1 < a`) cannot be read off `r`; the domain `D ≈ (kvLeases γr.kv A).ids` can be restated as `D ≈` the
+    lease ids of `r` (`E.RO`'s argument is `restLeasesWith f T.ids r'` in `srvRestAt`, `srvRestRpB_open`; `r'` itself
+    in the `E.lg = false` arm, where no grant is applied).
+  - **The evidence link FAILS too** (what an `r`-only `srvLtAt` would need): the certificate at `(a, id :: x.2.2)` is
+    `ltPsi γr`, i.e. `x.2.2 ≈ (kvLeases γr.kv P).ids` for the prefix `P` before the grant at `a = ai0 + |P| + 1`. The
+    law sees `E.RO rs` (gives `x.2.2 ≈` ids of `rs`) and `E.GrantTtlEv id ttl` (gives some committed `P`); nothing ties
+    `P` to `rs` (that `P` is the applied prefix whose image is `rs` is only in the server's apply-thread state). The
+    evidence cannot name it: the field is `w64 → w64 → IProp GF` (no live set, no image), and it is persistent
+    (`srvGrantTtlEv_persistent`; `leLend`'s TTL conjunct is under `□`), so the universally quantified law would have to
+    turn a stale evidence (an earlier grant of `id`, revoked since) into a certificate as well, which is false. The
+    producer does know the live set: `apply.grantEv E rq cl T v3` (`applyEntryNormal.lean:1891`) takes `T`, but hands
+    the fields `E.GrantEv`/`E.GrantTtlEv` only `g.id`, `g.ttl`. `LPEv` (`AEnv`, `w64 → w64 → List w64 → IProp`) is the
+    precedent: its live-set argument is what made the same kind of evidence work for the lease-primary claim.
+  - **So:** both channels need an `AEnv` change (a field whose evidence takes the live set `T`, or the entry's index
+    and prefix, for Grant and for Revoke; or `GrantTtlEv` gaining a `T` argument), which the walk rule stops (`AEnv`:
+    14 axioms, 10 beyond the known 4). The coordinator's call: walk those 10 axioms' sides (option 1), or another
+    channel. Nothing in `Spec/`/`Proof/` changed; build state as Part 2.
+- **Session 18 (2026-12-12): the `AEnv` channel ruled (coordinator-E, #84 7646756038); the 10 new rows recorded;
+  STOPPED before any `Spec/`/`Proof/` edit on a second gap (the anchors' carrier into the chain).**
+  - **Ruling (recorded first, as asked).** `AEnv.GrantTtlEv` gains the live set `T`
+    (`w64 → w64 → List w64 → IProp GF`, default `True`), and `AEnv` gains `RevokeEv : w64 → List w64 → IProp GF`
+    (default `True`), the evidence of a revoke of `id` at the live set `T`. The two-field form is kept (not a tagged
+    `LtEv`, which would rename a field four proofs already use). The walk (`/shared/tmp/lease-lt-aenv-walk.md`) is
+    accepted: all 14 axioms reaching `AEnv` reach it through their pre (the binders `∀ E : AEnv`, `∀ V : WEnv`); two
+    also through a post-side existential, `∃ R : WSrv` in the service table (`etcdWatchDnV`, via `servedBy` →
+    `etcdAddrAt`), which reads only `R.E.authMode`, so an `R` with the defaulted field exists exactly when one without it
+    does (the unconstrained-field case of `LessorTimeNames.nx`, 7639837818, and `SrvRaft.kvp`): neutral.
+  - **The rows the field moves** (fingerprints; expected CHANGED in the collection `--check`, exactly these 14 among
+    `AEnv`'s reachers). The 4 known (Session 15; pre side): `EtcdServer.leaseTimeToLive.wp_proof`,
+    `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`. The
+    **10 new**, all pre side through the binder: `EtcdServer.monitorClusterVersions.wp_proof`,
+    `EtcdServer.monitorStorageVersion.wp_proof`, `etcd_dist.RequestProgress_dist.wp_proof`,
+    `etcd_dist.Watch_dist.wp_proof`, `etcd_dist.authd.Lease_GrantOn_dist.wp_proof`,
+    `etcd_dist.authd.Lease_LeasesOn_dist.wp_proof`, `etcd_dist.authd.Lease_RevokeOn_dist.wp_proof` (also post side,
+    `writeCheckedD`'s service table: neutral, above), `etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof`,
+    `etcd_dist.authd.WatchOn_dist.wp_proof` (also post side, `watchCheckedD`'s: neutral), `etcd_noRefusal`.
+  - **Gap found before editing: the ruling gives the certificate's evidence, not the anchors' carrier.** The lessor's
+    `Grant`/`Revoke` (Session 15's texts) take, from their caller inside the chain (`applierV3backend.LeaseGrant` /
+    `LeaseRevoke` through `isApplyLessor`), the **exclusive** `ltOwn γl ans` and `⌜∀ x, ans.getLast? = some x → x.2.1 <
+    a⌝` at the entry's raft index `a`, and give back `ltOwn γl (ans ++ [(j, a, D')])`. Session 16's `srvLtAt γl γr A`
+    (held in `srvRestB` at `A`, beside `srvEver`, as asked: not in `E.RO`) has both, but stays with the server: what
+    crosses into the chain and back is `E.RO rs` (a function of the rest image, Session 17 (i)), `ltHalf E T`
+    (`ghostVar E.γlt ½ T`, no index, no anchors), `E.LE cl` (the claim) and the evidence wand of `grantEv`. The new
+    evidence (`E.GrantTtlEv id ttl T`, `E.RevokeEv id T`) makes the certificate `ltPsi γr (i, id :: D)` /
+    `(i, D.filter (· != id))` for any `D ≈ T` (a committed `P`, `ai0 + |P| = i`, `P`'s last entry the grant/revoke, the
+    table before it at `T`), but nothing persistent bounds the last anchor's index above (`x.2.1 < i` is a fact of the
+    apply thread's exclusive state), and the field types carry no return path for an exclusive resource (the server's
+    instance could be non-persistent and lend `ltOwn`, but the anchors after the call, `ans ++ [(j, i, D')]`, have no
+    way back to `srvRestB` at `A ++ [e]`: the appliers' posts return `ltHalf E T'` and `E.RO rs'` only).
+  - **Options (each beyond the ruling: the coordinator's call).**
+    (A) `ltHalf E L` (an apply definition, reached by the 4 known axioms only, pre side) carries the anchors in the
+    lease-granting arm, `ghostVar E.γlt ½ L ∗ ∃ ans x, lease.ltOwn (mvccLeases E.γ) ans ∗ ⌜ans.getLast? = some x ∧
+    (∀ id, id ∈ x.2.2 ↔ id ∈ L) ∧ x.2.1 ≤ E.ix⌝`, with a new per-entry `AEnv` field `ix : Nat` (default `0`), the
+    entry's raft index, set by the server's per-entry environment beside `win` (`{ E with win := wn, ix := i }`); the
+    pre needs the strict `x.2.1 < E.ix` (the anchor is made at `E.ix`), so `grantPre`/the revoke pre add it as a
+    separate conjunct on the same `ans` (exact form to fix with the option); the posts give `ltHalf` at the new anchor
+    `x.2.1 = E.ix`, which the server turns into `srvLtAt` at `A ++ [e]`. A third `AEnv` field: the same 14 rows, the same sides (`ix` unconstrained in `etcdWatchDnV`).
+    (B) `ltHalf`'s type gains the applied index (`ltHalf E i L`) and the chain's `grantPre`/`grantPost`, revoke's,
+    and every `ltHalf` user carry it; no `AEnv` field, but the chain sees no entry index today, so `i` has to be a
+    parameter of the chain's triples (`dispatch`, `Apply`), a wider change of definitions the 4 known axioms reach.
+    (C) A return field (`AEnv.LtBack`) for a non-persistent server instance of the evidence: two exclusive channels,
+    more fields than (A).
+    (A) is the smallest. Nothing in `Spec/`/`Proof/` changed this session; build state as Part 2.
+- **Session 19 (2026-12-12): option (A) approved (coordinator-E, #84 7646756038 and 7646882252); B8 started.**
+  - **Ruling (recorded first, as asked).** Option (A) of Session 18: `AEnv.GrantTtlEv` gains the live set `T`
+    (`w64 → w64 → List w64 → IProp GF`, default `True`); new `AEnv.RevokeEv : w64 → List w64 → IProp GF` (default
+    `True`); new `AEnv.ix : Nat` (default `0`), the entry's raft index, set by the server's per-entry environment beside
+    `win`; `ltHalf E T` carries the apply thread's anchors (`∃ ans x, lease.ltOwn (mvccLeases E.γ) ans ∗
+    ⌜ans.getLast? = some x ∧ (∀ id, id ∈ x.2.2 ↔ id ∈ T) ∧ x.2.1 ≤ E.ix⌝` in the lease-granting arm); the chain's
+    triples state `last < E.ix` and return the extended anchors through `ltHalf`. The same 14 rows as Session 18: 12
+    pre side (the binder), 2 neutral post-side existentials (`Lease_RevokeOn_dist`, `WatchOn_dist`: `∃ R : WSrv`,
+    `authMode` only; `ix`, `RevokeEv` unconstrained there).
+  - **Reading of "`ltHalf E T` carries the anchors" (implementation, no new meaning).** `γlt`'s halves have two
+    holders: the apply thread's live set `T` (the chain's triples, `revokeRes`, `grantPre`/`grantPost`, the rest image
+    `srvRestB`) and the KV resources' `leasesLive` (`kvOwnAt`). The anchors are exclusive (`ltOwn` is the apply
+    thread's half of `monoListAuthOwn`), so only one holder can carry them: the first, the one the ruling names. The
+    second keeps the bare ghost half under its own name (`ltHalfK E L`, `ltHalf`'s text before this session), with
+    the lemmas `ltHalf_agree`/`ltHalf_update` taking one of each.
+  - **Step 1 done (fields).** `AEnv.GrantTtlEv … T`, `AEnv.RevokeEv`, `AEnv.ix` as ruled; `grantEv`/`grantPre` hand
+    `E.GrantTtlEv g.id g.ttl T`; `leLend`'s TTL conjunct quantifies `T`; the server's `srvGrantTtlEv γk id ttl _T`
+    (not yet strengthened), `srvLeLend`, `ttlRec_of_grantTtlEv`, `kv_grantEvs_on` (takes `T`), the producer
+    (`applyEntryNormal`, at `srvIds E (appliedTableM γr A).ids`) and the LeaseGrant applier follow.
+  - **STOPPED before step 2 on a third gap: the certificate's index.** The LT law (step 3, in `backendOptsOk` beside
+    `leLend`) must turn the evidence into `ltCertAt γl (a, id :: D)` at the index `a` the lessor call anchors at,
+    with `x.2.1 < a` for the last anchor `x`. With the ruled fields that index can only be `E.ix`, read by the law.
+    But `backendOptsOk` is per backend: the server builds the appliers once at the base environment and reuses them
+    at the per-entry `{ E with win := wn }` by definitional equality (`srvUberOn_kv_win`, `Apply_specRec_win`:
+    `srvUberBase s ua E` serves `{ E with win := wn }` because nothing in it reads `win`). A law reading `E.ix` is not
+    the same at `{ E with win := wn, ix := i }`; the server would have to prove it there for every `i`, i.e. turn
+    every `E.GrantTtlEv id ttl T` into a certificate at every `i`. That is false: the instance is persistent and
+    index-free (a committed `P` whose last entry is the grant, the table before it at `T`), so a **stale** evidence
+    (grant `id` at `T`, revoke it, back at `T`: a later grant of `id` at `T` again) certifies the old index only, and
+    the old index is at or below the last anchor's (the revoke appended one), so `x.2.1 < a` fails as well. Index-free
+    evidence cannot pin the entry; a law with no index cannot name it. Two ways out:
+    - **(G1, recommended) the evidence fields take the index**: `GrantTtlEv : w64 → w64 → List w64 → Nat → IProp GF`,
+      `RevokeEv : w64 → List w64 → Nat → IProp GF` (defaults `True`), `grantEv`/the revoke pre hand them `E.ix`, and
+      the LT law is index-free, `□ ∀ id ttl T i D, E.GrantTtlEv id ttl T i -∗ ⌜∀ k, k ∈ D ↔ k ∈ T⌝ -∗ ltCertAt γl
+      (i, id :: D)` (Revoke's at `D.filter (· != id)`): true per backend (the server's instance names the committed
+      `P` with `ai0 + |P| = i`, so `ltPsi γr (i, …)` holds). `ix` stays (read by `ltHalf` and the triples' per-entry
+      pre/post, which the server produces per entry, never by a per-backend law), and `backendOptsOk` keeps its
+      definitional reuse. A change of the two ruled field types: the same 14 rows, the same sides (an index argument
+      of a defaulted field; unconstrained in `etcdWatchDnV`).
+    - **(G2, no trusted text beyond the ruling)** the server's per-entry environment also sets `GrantTtlEv`/`RevokeEv`
+      to index-pinned instances (`{ E with win := wn, ix := i, GrantTtlEv := srvGrantTtlEvAt γk i, … }`), `srvLpFix`
+      reads `E.ix`, and the LT law reads `E.ix`; then `srvUberBase`/`backendOptsOk` are no longer reused by
+      definitional equality per entry: every per-entry use (`srvUberOn_kv_win`, `srvUberOn_adm_win`,
+      `Apply_specRec_win`, `Apply_kvSpecL_win`, the applier bundle `applierFor`) has to be rebuilt at the per-entry
+      environment, a large server rework.
+- **Session 20 (2026-12-12): G1 approved (coordinator-E, #84 7648456718); B8 steps 2-7.**
+  - **Ruling (recorded first, as asked).** G1 of Session 19: the two evidence fields take the entry index,
+    `AEnv.GrantTtlEv : w64 → w64 → List w64 → Nat → IProp GF` and `AEnv.RevokeEv : w64 → List w64 → Nat → IProp GF`
+    (defaults `True`); `grantEv` and the revoke pre hand them `E.ix`. No law of `backendOptsOk` reads `E.ix`, so the
+    per-entry reuse of the backend's appliers at `{ E with win := wn, ix := i }` (definitional equality) stays sound.
+    The same 14 rows as Sessions 18-19 (an index argument of a defaulted field, unconstrained in `etcdWatchDnV`).
+- **Session 21 (2026-12-12): the four design problems of B8 steps 2-7 decided (coordinator-E); internal, no text beyond
+  Sessions 18-20.** `ltHalf` reaches only the 4 known rows, pre side, already changed (Session 15/19), so these are
+  implementation choices.
+  1. **The strict bound.** A second definition `ltHalfPre E T` (anchors with `x.2.1 < E.ix`) in the chain triples' pres,
+     `ltHalf E T` (`x.2.1 ≤ E.ix`) in their posts, `ltHalfPre_ltHalf : ltHalfPre E T ⊢ ltHalf E T` for the pass-through
+     paths (a flag argument would touch every use; the second definition only the pres).
+  2. **`srvRestAt`** keeps the bare ghost half, renamed `ltHalfK` (`ltHalf`'s text before Session 19; also the KV's holder:
+     `leasesLiveAt`/`leasesLive`/`kvOwnAt`, and `ltHalf_agree`/`ltHalf_update` become `ltHalfK_*`). `srvRestB` holds
+     Session 16's `srvLtAt γl γr A` beside it; `applyEntryNormal` assembles the anchored `ltHalfPre` at the per-entry
+     environment from the two and splits the post's `ltHalf` back.
+  3. **`ix`** is set only at the server's per-entry `with win :=` sites (`ix := ai0 + |A| + 1`); the apply package's own
+     `with win :=` sites stay.
+  4. **The evidence.** The LT part of `srvGrantTtlEv`/`srvRevokeEv` holds in every mode, not only `.revocable` (the apply
+     thread has the committed prefix at the entry's index in all modes); the existing revocable-only parts stay as they
+     are. Fallback if impossible in `.mono`: the server's `Ψ` trivial outside `.revocable`. **Checked first: R's
+     not-found route does not need the tie in `.mono`.** Its use is the keep-alive's TTL-`0` evidence
+     `leaseEndedK γk id := □ (revokeTokK γk id -∗ expiryEvK γk id)` (`InvLeaseKeepAlive.lean:79`), reached through the
+     admission of `gsInvK` (`LeaseTimeInv.lean:717`), whose revoke-token authority `ghostMapAuth γk.rt` and admission
+     (`revokedK` for the revoked ids) are only in its `γk.lm = .revocable` arm (`True` otherwise); the renewal's promise is
+     revocable-only too (`leaseRenewAsPrimary.spec`'s `⌜γr.kv.lm = .revocable⌝ -∗ …`). So in `.mono` the not-found arm
+     needs an argument that no revoke token exists there, not the lease-map tie; the fallback would not lose R.
+- **Session 22 (2026-12-12): B8 step 2's apply half and step 4 (the appliers); internal, no text beyond Sessions 18-21.**
+  - **The `srvLpFix` snag (coordinator's call: a second fix predicate unless it threads as widely).** Chosen: a second
+    predicate `srvLtFix γr E : Prop := (E.GrantTtlEv, E.RevokeEv) = (srvGrantTtlEvL γr, srvRevokeEv γr)`, and `srvLpFix`
+    drops its `E.GrantTtlEv` component. Of `srvLpFix`'s 34 uses in 14 files only two read that component
+    (`InvApplier.lean:1180`, the TTL law `srvLeLend`; `EtcdServer__applyEntryNormal.lean:1886`, the grant's evidence);
+    the rest pass it through or prove it by `rfl` (a shape change they do not see). `srvLtFix` goes beside `srvLpFix`
+    only where those two and the `ltLaw` instance (`NewServer*`) need it. Changing `srvLpFix` to take `γr` would touch all 34.
+  - **The grant certificate only at a grant that succeeds.** `lease.lessor.Grant.spec`'s certificate premise (and
+    `Contracts.lean`'s Grant clause) is now guarded by the lessor's success condition (`⌜id ≠ 0 ∧ ttl ≤ … ∧ id ∉ L⌝ -∗ …`,
+    the clause's `grantIdsOk L id ttl`), as its TTL premise already is: the server's evidence (`srvGrantTtlEvL`, a
+    committed prefix whose domain is `id :: T`) exists only for a grant that succeeds, so an unguarded premise could not be
+    met at a refused grant. `lessor__Grant`'s proof uses it only on the success path (`hokR`). The lessor specs are reached
+    by no axiom (Session 15), so no row changes.
+  - **`ltLaw`'s grant half gives the evidence back** (`… -∗ ltCertAt … ∗ E.GrantTtlEv id ttl T i`): the applier spends
+    the TTL evidence twice (the certificate, then `leLend`'s TTL record); `AEnv`'s field is not persistent. The server's
+    instance is persistent (`srvGrantTtlEvL_persistent`), so `srvLtLaw_grant` gives it back for free. Still index-free.
+  - **`revokeEv E rq T v3`** (`Chain.lean`, beside `grantEv`): `E.RevokeEv id T E.ix` for a request dispatched as a
+    revocation with `v3`, `True` otherwise; in `dispatch`'s, `Apply`'s and `ApplyRec`'s pres after `grantEv`, handed to
+    `revokePre`; `revokePreW` (`AuthApplyLatestRevoke.lean`) gains the same conjunct as `revokePre`.
+- **Session 23 (2026-12-12): the replay's anchor and `srvLtEv`'s domain (coordinator-E); internal, no text beyond
+  Sessions 18-22.**
+  1. **The replay arm gives back the strict form.** `Apply.specRec`, `uberApplier.Apply` and `ApplyRec` give back
+     `ltHalfPre` when `v3 = false` (a v2 apply, the replay of an entry already in the backend's log, calls no lessor), and
+     `ltHalf` when `v3 = true`. The replay arm keeps `ix := ai0 + |A₀| + 1` (its anchors are at `A₀`, at or past the
+     entry), and `ltAnc true` at that `ix` gives back `srvLtAt` at `A₀` unchanged (Part 12's finding: with the `≤` post the
+     anchors would drift by one per replayed entry).
+  2. **`srvLtEv`/`ltPsi`'s domain stays `kvLeases γr.kv P`.** Checked: every server has `γr.raft.pre = []`. `srvKVInvs`
+     (`KVApplyOn.lean:575`) holds `⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ …⌝` unconditionally (`srvKVInvsM_rows`,
+     `ServerOnDefs.lean:284`); `applyEntryNormal` already reads it (`hpreE`, `:1249`, `:1640`); a restart has `pre = []`
+     (`rnRestartOk`, `InvRaftNode.lean:587`, Session 12) and the snapshot path derives it (`ApplyAllSnapLemmas.lean:130`).
+     So `appliedTableM γr A = kvLeases γr.kv A` there (`appliedTableM_eq_model`), derived where the grant/revoke evidence
+     is built; `pre ++ P` is not needed.
+- **Session 24 (2026-12-12): conjunct 23 and the close lemmas' anchor list (coordinator-E); internal, no text beyond
+  Sessions 18-23.**
+  1. **`srvFieldsAtM`'s conjunct 23 is `⌜srvLtFix ρ.rd E⌝ ∗ lease.ltPsiPin (mvccLeases E.γ) (ltPsi ρ.rd)`** (Part 14's
+     implementation choice, accepted): the pin travels with the fix, so every holder of `srvFieldsAtM` can rebuild `ltLaw`
+     (`srvLtFix.ltLaw` + `srvFieldsAtM_ltPin`); the conjunct count and the `-` patterns stay as they were.
+  2. **The per-entry close lemmas take the anchors at the list of their `ltHalfK` premise** (`srvRestT_applyG`/`_applyR`/
+     `_applySkip`, `srvRestM_*`, `srvRest_apply*`, `srvRest_admin`), not at the conclusion table's ids: `srvLtHalf_post`
+     gives `srvLtAt` at that list, and each lemma converts to the conclusion's ids where it already relates the two lists, so
+     the Apply sites need no membership proof each.
+- **Session 25 (2026-12-12): FOUND, not decided — Session 22's `revokeEv` is unprovable at a refused revocation.**
+  `apply.revokeEv E rq T v3` (`Chain.lean:2682`) demands `E.RevokeEv id T E.ix` for every v3 revocation; the server's
+  `srvRevokeEv id T i = srvLtEv γr i (T.filter (· != id))` (the committed log through the entry has domain `T` without
+  `id`) is false when the revocation does not reach the lessor and `id ∈ T`: the claim skips it (`ErrNotPrimary`, table
+  kept) or the auth layer refuses it (`.rejected .auth`, table kept; `authApplierV3.LeaseRevoke` checks `checkLeasePuts`
+  first). Evidence: `applyEntryNormal`'s two revocation `kvSpecL` sites (marked `sorry`, Part 16). Proposed: guard the
+  evidence as the certificate is (the claim guard `certPreVW_guard`/`certPreW_unguard`, the outcome predicate the auth
+  layer narrows), or fold it into the revoke's certificate. Decision: coordinator.
+- **Session 26 (2026-12-12): Session 25 decided (coordinator): the revocation's evidence guarded as its certificate.**
+  1. **Decision.** The server's revoke evidence is asked only when the revocation reaches the lessor: the claim does not
+     skip it and the auth layer lets it through. No `AEnv` field's type changes, only where the chain asks for it.
+  2. **Implementation.** The latest-state chain (`kvSpecL` of `dispatch`/`uberApplier.Apply`/`Apply`, `uberKVC`, the
+     `_win` wrapper) carries `revokeEvW E rq T v3 X` (`Chain.lean`, beside `revokeEv`): `∀ id, ⌜rq.leaseRevoke = some
+     id⌝ -∗ ⌜∃ oc, X oc ∧ oc ≠ .rejected .auth⌝ -∗ E.RevokeEv id T E.ix`, at the certificate's own outcome predicate
+     (`certPreVW`'s `X`: the claim guard and the verdict `kvOutLT`). `revokePreW` (`AuthApplyLatestRevoke.lean`) asks it
+     under the same pure guard at its `X` (as its `winTgt` premise); its proof discharges the guard on the pass path
+     (`pass_exists`), the only path that calls the inner `LeaseRevoke`. `dispatch` (`DispatchKVL`) converts at the
+     unclaimed branches (`hns`, `authOutLL` into `kvOutLT`, as the certificate). The non-latest chain (`revokeEv`,
+     `revokePre`, `dispatch.spec`, `Apply.spec`, `specRec`) is unchanged: it carries the unguarded certificate too, and
+     the server calls it on no revocation.
+  3. **Walk** (`tmp/lt2-ax.py`/`tmp/r213-fppath.py` on the ka14 `tcb.json`): `revokePreW`, `dispatch.kvSpecL`,
+     `Apply.kvSpecL`, `Apply.specRec` 0 axioms; `uberKVC` (which carries `revokeEv`, so `revokeEvW`) the 4 known
+     (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`), pre side (`srvUberOn` ← `srvKVInvsU` ←
+     `srvReadFieldsAtM` ← `isServerReadM`), as `certPreVW`; the guard names only `claimSkips`/`kvOutLT`, already there.
+  4. **The server** (`applyEntryNormal`): the skip site discharges it by the claim (`hsk`); the revoke site, given an
+     outcome the verdict admits past the auth layer, gets the model's table after the entry as the backend's
+     (`outcomeOn_of_kvOutL_revoke`, `outcomeOn_eq`, `kvTable_revoke_on`): the committed log through the entry has domain
+     `T` without `id` (`srvLtEv` at `A ++ [m]`).
+  5. **FOUND, not decided: the `_win` wrappers are false, not slow.** `uberOwn` reads `E.ix`: `applierSpecW E` is `□ ∀ w,
+     applierSpec { E with win := w }`, and `applierTriples` reads `E.ix` since Part 12 (`revokePre`'s `E.RevokeEv id T
+     E.ix`, `revokeResAfter`'s `ltHalf`, the grant's `E.GrantTtlEv … E.ix`). So `applyKV`/`uberOwn` at `{ E with win := wn
+     }` and at `{ E with win := wn, ix := ix }` differ; the elaborator's defeq search unfolds `applierTriples` and times
+     out. Neither suggested fix applies (rewrite lemmas would be false; stating the wrappers at `ix` needs the server's
+     `srvApplyKVW`, at the server's one `E`, at every index). Proposed: `applierSpecW` quantifies over the index as over
+     the window, `□ ∀ w i, applierSpec { E with win := w, ix := i }` (the appliers are reused per entry, Session 19);
+     then `uberOwn`/`applyKV` agree at any `ix` by projection (cheap defeq) and the wrappers check as written. Walk:
+     `applierSpecW`, `applierTriples`, `uberOwn` reach the 4 known axioms (pre side); `applyKV`, `srvApplyKVW` 0. A change
+     of a definition the 4 known axioms read, beyond the rulings: decision: coordinator.
+- **Session 27 (2026-12-12): Session 26 item 5 approved; conjunct 23's producer; internal beyond that.**
+  1. **Approved (coordinator-E, #84 7652176367):** `applierSpecW E Ch c a := □ ∀ w i, applierSpec { E with win := w, ix
+     := i } Ch c a`, pre side on the same 4 rows. Implemented: `InvUber.lean` (`applierSpecW_at` at `E.win E.ix`,
+     `applierSpecW_wix`, `backendOptsOk_wix`, `.rfl`: no law of `backendOptsOk` reads `E.ix`, Session 20); its builders
+     `NewUberApplier`/`newApplierV3` give it at every `(w, i)`; the five `_win` wrappers of `applyEntryNormal` get their
+     bodies back (the inner triple at `{ E with win := wn, ix := ix }`, the rest by projection).
+  2. **Conjunct 23's producer (implementation choice, no text beyond Session 24).** `srvFieldsBuilt` (`InvStart.lean`)
+     and `srvFieldsBuiltNA` (`InvBuild.lean`) take `γr : ReadNames` in place of `γk : KVNames` and `γr0 : SrvRaft`
+     (every user passed `γr.kv γr.raft.raft`), and carry `srvFieldsAtM`'s conjunct 23 (`⌜srvLtFix γr E⌝ ∗ ltPsiPin
+     (mvccLeases E.γ) (ltPsi γr)`) before the claim fields. Producers: `NewServer`/`NewServerLent`/`NewServerR` (the
+     `NewLessor` pin at `ltPsi ρ.rd`, the fix by `rfl`); `start` hands it to `srvFieldsAtM` (at `Hρrd`). Walk (Session
+     17): `srvFieldsBuilt`, `srvFieldsAtM`, `srvLtFix` reach 0 axioms. `NewServerR`'s `ltLaw` comes from its own
+     `NewLessor` call's pin (`Ψ := ltPsi ρ.rd`, already passed), as `NewServer`'s.
+- **Session 28 (2026-12-12): step 5 found a gap: in a cluster that grants none the apply thread holds no anchors; internal.**
+  1. **Found.** `lessor.Recover.spec` asks `ltOwn γl ans ∗ ltCertAt γl (a, ids) ∗ ⌜last ans < a⌝` at every mode, and
+     `applySnapshot` calls `Recover` at every mode, but the server's `srvLtAt` is `apply.ltAnc`, `True` at `E.lg = false`
+     (the `srvRestB` family's `else` branch is `E.RO` alone): `NewServer*` drop `NewLessor`'s `ltOwn` there
+     (`srvLtAt_init`/`srvLtAt_restart`), so the walks cannot call `Recover` at `E.lg = false`.
+  2. **Decision (internal: `srvLtAt`, `srvRestB`, `srvRestTB`, `srvRestRpB`, `srvRestRpMB` reach 0 axioms, walked on the
+     ka14 `tcb.json`, `tmp/lt19-walk1.sh`).** The anchors are the apply thread's at every mode: `srvLtOff E γr A`
+     (`∃ ans x, ltOwn ans ∗ ⌜last ans = x ∧ x.2.1 ≤ ai0 + |A|⌝`, no domain) is `srvLtAt`'s `else` branch, and the
+     `srvRestB` family's `else` branch carries it (`E.RO M ∗ srvLtOff E γr A`). The chain's `apply.ltAnc` is unchanged
+     (`True` at `E.lg = false`): the per-entry conversions keep the server's part aside (`srvLtKeep E γr A`, `True` at
+     `E.lg = true`): `srvLtHalfPre` gives it beside `ltHalfPre`, `srvLtHalf_post`/`srvLtHalfPre_back` take it back. At
+     `Recover` both modes give `ltOwn` with its last anchor at most `ai0 + |A| < ai0 + |A'|`; its post's `ltOwn (ans ++
+     [(j, a, ids)])` gives `srvLtAt E γr A' L` at either mode. Rejected: holding the `E.lg = false` anchors in
+     `srvRestRpM`/`srvRestM` (more unfold sites, two families of definitions), and changing `apply.ltAnc` (read by the 4
+     known axioms' pre side).
+- **Session 29 (2026-12-12): step 5's second gap: `Recover`'s strict anchor bound; a premise of `applySnapshot.specSnapM`; internal.**
+  1. **Found.** `lessor.Recover.spec` asks `last ans < a` at `a = ai0 + |A'|` (`hiA`); the anchors give `last ans ≤ ai0 +
+     |A|` (`srvLtOff`), so the walk needs `ai0 + |A| < ai0 + |A'|`. `specSnapM`'s pre has `hi : ai < Index` at Go's `ai`
+     (`ep.appliedi`), but nothing ties `ai` or the ghost applied index to `A`: the pre holds neither `srvAppliedOwn` nor
+     `kvAppliedM`, and `A <+: A'` admits `A = A'`. `ai = ai0 + |A|` is not true at the caller either: `applyAll.specSnapM`
+     has Go's `ai ≤ g` (a restart window), with `g = |A|` and `g < Index` (A8).
+  2. **Decision (internal: `applySnapshot.specSnapM` reaches 0 axioms, walked on r220's `tcb.json`, the R2 branch's, same
+     server: `tmp/lt20-walk1.sh`).** A last premise in both arms, `hAl : uint.Z γr.raft.ai0 + A.length < uint.Z
+     sv.Metadata'.Index'` (the snapshot past the applied log, the ghost form of `hi`). Its one caller, `applyAll`'s
+     `wp_proofSnapM` (`ApplyAllSnap.lean`), supplies it from its `g < Index` and `g = ai0 + |A|` (`hai0`); the crash arm
+     has no caller yet. Rejected: `ai = ai0 + |A|` (false in a restart window, where Go's `ai` is below the ghost index);
+     deriving it in the proof (no resource of the pre carries the ghost applied index). SpecPlan's copy is unchanged (it
+     has no `A`).
+- **Session 30 (2026-12-12): B9 (`ltMark`): E's walk clean; FOUND, not decided: the mark's writer cannot extend the
+  constancy past an anchor the chain made; STOPPED before any `Spec/`/`Proof/` edit.**
+  1. **E's walk (#84 7644871107), on `tmp/lt21-t1/tcb.json` (`f19ac4a6d3`), full text `/shared/tmp/lease-ltmark-walk.md`.**
+     Seven axioms reach `srvAppliedBodyM` (no `sorry`): `leaseTimeToLive`, `rangeStream` (`isServerReadM`),
+     `monitorClusterVersions` (`srvMonitorPermitM`), `monitorStorageVersion`, `NewPeerHandler_dist`, `etcd_noRefusal`
+     (`isServerReqM`), `Serve_dist` (`memberUpL`/`memberUpOnL`), every one on the pre side; no post's name reaches
+     `srvAppliedBodyM`/`srvAppliedInvM`. The bootstrap axioms do not reach it; `NewServer`'s arms are linked theorems.
+  2. **Found.** `ltMark γl γr a` (Session 11) is re-established at `setAppliedIndex` (`a` to `a+1`) from the old mark (its
+     anchors `ans_m`, last `x_m`, the domain constant `x_m.D` over the committed prefixes through `[x_m.a, a]`) and the apply
+     thread's anchors after the entry (`srvLtAt` = `apply.ltAnc false {E with ix := a+1} L'`: `ltOwn ans'`, last `x'`,
+     `x'.D ↔ L' = (kvLeases (A ++ [m])).ids`, `x'.a ≤ a+1`). With `ans' = ans_m` it extends. With `ans'` longer it needs
+     `x'.a = a+1` (or `x'.D` equal to the old domain): the lessor contract knows the new anchor is at the passed index
+     (`Contracts.lean` `isApplyLessor`, `(j, a, …)`), but the chain's post `ltHalf`/`ltAnc false` keeps only `x'.a ≤ E.ix`,
+     and the apply thread holds neither the anchors' certificates nor their order (both only in `lessorLtMu`, under the
+     lessor's lock). So the ghost state admits a new last anchor at an index in `(x_m.a, a]` whose domain differs from the
+     constancy's: the mark is unprovable there. An endpoint-only mark (`dom (P_a) = x.D`) is maintainable but does not give
+     the use (the not-found arm's last anchor may then sit below `c` with another domain).
+  3. **Proposed (decision: coordinator; both change a definition the 4 known axioms read, pre side, via `apply.ltAnc`):**
+     (a) `lease.ltOwn γl ans` gains the lock's order and certificates, `⌜ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 <
+     y.2.1)⌝ ∗ [∗list] x ∈ ans, ltCert γl x` (producers: `NewLessor` from its `□ Ψ (a0, D0)`; `Grant`/`Revoke`/`Recover`
+     from the lock's `ltOk` and the passed certificate; consumers drop them). At `setAppliedIndex`: `ans_m <+: ans'`
+     (`monoList` agreement), the order gives `x'.a ≥ x_m.a`, and `x'`'s certificate (`ltPsi`: `dom (P_{x'.a}) = x'.D`)
+     with the old constancy gives `x'.a > a` or `x'.D ↔ x_m.D`; either way the constancy over `[x'.a, a+1]`. About 6 files
+     (`InvLessor`, `NewLessorAlloc`, `lessor__Grant`/`Revoke`/`Recover`, `LessorRecoverLemmas`), then B9 as planned. At
+     `E.lg = false` (`srvLtOff`, no domain) the certificate gives `x'.D = []` from `kvLeasesOn_none` given `x'.a ≥ ai0`
+     (`srvLtOff` gains it, server-side, 0 axioms). Preferred.
+     (b) `apply.ltAnc false`'s post says the last anchor is the pre's or at `E.ix` (`ltHalf` takes the pre's last index):
+     a signature change through the chain's triples (`applierTriples`, `Contracts`, every applier). Not recommended.
+- **Session 31 (2026-12-13): Session 30's option (a) decided and done; B9's mark and its step lemma, not yet wired.**
+  1. **Decision.** The user's rule of 12-12 (#92 7658355232: untrusted changes need no approval; only axioms,
+     trusted-model text, the final statement and the definitions those are written in go to review, which show as a
+     `tcb --check` row moving) and coordinator-E (#84 7663340294: "(a) is ours to do").
+  2. **(a), implemented.** `lease.ltOwn γl ans` (`InvLessor.lean`) is `∃ γt, lessorPinT γl γt ∗ monoListAuthOwn γt.an ½
+     ans ∗ ⌜ans.Pairwise (fun x y => x.1 < y.1 ∧ x.2.1 < y.2.1)⌝ ∗ [∗list] x ∈ ans, ltCert γl x`. Producers: `NewLessor`
+     (`NewLessorAlloc`: the singleton's order, its certificate from `□ Ψ (a0, D0)` by `ltPsiPin_cert`, as the lock's
+     half), `lessorLtMu_snoc_new` (`Grant`/`Revoke`/`Recover`: the order from `ltOk_snoc_new`'s, the new certificate the
+     passed one); `lessorLtMu_ltOwn_agree` gives them back. No spec text changes (every other file holds `ltOwn`
+     opaquely). New: `ltOwn_facts` (lower bound, order, certificates; `ltOwn` kept), `ltOwn_lb_prefix` (a lower bound is
+     a prefix), `ltLast_ord` (an extension's last anchor is the old last or above it). `ltOwn` reaches the 4 known
+     axioms' pre side through `apply.ltAnc` (Session 30, 3).
+  3. **B9's mark (`InvRequest.lean`, beside `appliedFloor`; not yet in `srvAppliedBodyM`).** `ltDomAt γr i D` (`ltPsi γr
+     (i, D)` unfolded: `KVAuthModel` is above `InvRequest`), `ltMark γl γr a` (the design's text plus `⌜ai0 ≤ x.a⌝`),
+     `ltMark_init` (the first anchor at `a`), `ltMark_step` (Session 30's argument: old mark, the apply thread's
+     `ltOwn ans`, the last anchor's certificate at its index and its domain at `a'`, with `a' = a + 1` or the last
+     anchor at `a'`, give the mark at `a'`).
+  4. **Wiring, planned (implementation choice).** The mark goes INSIDE `appliedFloor` (`∃ am, ltMark (mvccLeases E.γ) γr
+     am ∗ ⌜uint.Z am = uint.Z a + (if p then 1 else 0)⌝`): then no `srvAppliedBodyM` opener changes, `setAppliedIndex`
+     (`appliedFloor_publish`) keeps `am` (its spec unchanged), `appliedFloor_raise` frames it, and the writers are
+     `appliedFloor_set` (predeposit: `am` to `a + 1`; jump: to the snapshot's index, `Recover`'s anchor there) and
+     `appliedFloor_init`. Their step inputs come from the apply thread's rest (`srvRestM_floor`, which already lends the
+     floor's claim: it lends `ltOwn` from `srvLtAt` and gives the endpoint domain) at the 5 `applied_predepositM` sites
+     (`EtcdServer__apply`, `EtcdServer__applyEntryNormal` ×3, ...), the one `applied_jumpM` site (`ApplyAllSnap`), the
+     off mode's `applied_predeposit`/`applied_jump`, and the 3 `appliedFloor_init` sites (`ServerOn`, `BuildAlloc`,
+     `NewServerRFacts`). Law `ltMark_of_applied` after that. `srvLtOff` gains `ai0 ≤ x.a` then (the off mode's step).
+- **Session 32 (2026-12-13): B9's mark wired at the deposits and the allocations; the snapshot jump left.**
+  1. **The mark only where leases are granted (implementation choice, untrusted: #92 7658355232).** `appliedFloor`'s
+     mark is `ltMarkIf E γr am` (`InvRequest.lean`: `ltMark (mvccLeases E.γ) γr am` if `E.lg`, `True` otherwise), the
+     step's inputs `ltLendIf` (`ltLend` if `E.lg`, the rest `R` alone otherwise), `ltMarkIf_lend`. A cluster that grants
+     no lease has none to keep alive, so LT's law (`ltMark_of_applied`, to come) takes `E.lg`. This supersedes Session
+     31, 4's last sentence: `srvLtOff` does not gain `ai0 ≤ x.a`, and `kvLeasesOn_none` is not needed.
+  2. **The step is a wand.** `appliedFloor_set`, `applied_predepositM`, `applied_jumpM` (and `Results`'
+     `server_applied_predeposit_on`) take `ltMarkIf E γr a -∗ ltMarkIf E γr a' ∗ R` and give `R` back: the deposit
+     builds it from the lend (`ltMarkIf_lend`), the jump will from the restored lessor's mark.
+  3. **`srvRestM_floorLt` (AppliedOn).** `srvRestM_floor` plus the step from `a` to `i = a + 1`: with `E.lg`, the
+     anchors lent out of `srvLtAt` (`srvLtAt_lend`), the last one's certificate (`ltOwn_facts`, `ltCert_domAt`, its later
+     stripped: `ltDomAt` is timeless) and the domain at `i` (the committed prefix through `i` is `A`,
+     `srvRLogLb_prefix`; `srvLtAt`'s live set is `A`'s table; `pre = []`, `srvKVInvs_pre`). The handle `ltPsiPin` from
+     `isServerM_ltPinR` (moved from `SnapApplyOpts` to `AppliedOn`). Used at the 4 deposit sites (`EtcdServer__apply`
+     conf change, `EtcdServer__applyEntryNormal` ×3).
+  4. **Allocation.** `ltMarkIf_init` (BuildAlloc): `NewLessor`'s first anchor's lower bound and its `ltPsi`
+     certificate give the mark. `srvIndices_alloc`/`srvIndices_allocM` take `ltAncLb (mvccLeases E.γ) [(0, ai0, [])]`
+     (the certificate is `ltPsi_start`), `srvIndices_allocR` that at `ai0 + |A|` with `D` and its `ltPsi`; the callers
+     (`NewServer`, `NewServerLent`, `NewServerR`) take the lower bound from `NewLessor`'s `ltOwn` (`ltOwn_facts`).
+  5. **Left: the snapshot jump (`ApplyAllSnap`).** `srvLtAt` after the restore only bounds the last anchor (`≤ i`);
+     the step needs it at `i` (or the mark there). Plan: `srvSnapAppliedG` gains `ltMarkIf E' γr sv.Index` (persistent),
+     made in `SnapApplyPost` from `Recover`'s post (`ltOwn (ans ++ [(j, ai0 + |A'|, D)])`, `ltOwn_facts`) and the
+     certificate `HLc` the caller passed (`applySnapshot`, `ltCertAt` at `ai0 + |A'|`: `ltCert_domAt`, `ltMark_init`);
+     the jump's wand then ignores the old mark. Then `ltMark_of_applied`.
+- **Session 33 (2026-12-13): B9's snapshot jump, and LT's law `ltMark_of_applied`.**
+  1. **The jump's mark is the restored lessor's (implementation choice, untrusted: #92 7658355232).** Ledger Session 32,
+     5's plan, with one change: the mark is built in the walk (`applySnapshot_walk`, `SnapApplyWalk.lean`), not in
+     `SnapApplyPost`, since the walk alone has `Recover`'s new last anchor at the image's index exactly (`snapWalkPost`
+     keeps only `srvLtAt`, whose last anchor is at most there). The walk takes the image's domain `ltPsi γr (ai0 + |A'|,
+     recs.map fst)` as a persistent premise beside `HLc` (both `applySnapshot` sites prove it by `ltPsi_restart`, as they
+     did inside `HLc`); after `Recover`, `ltOwn_facts` gives the anchors' lower bound and `ltMarkIf_of_last`
+     (InvRequest, `ltMark_init` by the cluster) the mark at `sv.Index`. `snapWalkPost` gains `ltMarkIf E γr sv.Index`,
+     `srvSnapAppliedG` gains `ltMarkIf E' γr sv.Index` (after `srvRestM`; `SnapApplyPost` restates it at `snapE`,
+     `ltMarkIf_env`), and `ApplyAllSnap`'s jump gives `applied_jumpM` the wand that drops the old mark (`R = True`).
+     The crash path (`snapWalkPostCrash`, `srvSnapAppliedCrash`) does not jump the applied index and is unchanged.
+     Checked before editing: no axiom of `lt21-t1/tcb.json` reaches `srvSnapAppliedG` or `SnapApplyPost`.
+  2. **`ltMark_of_applied` (AppliedOn).** `E.lg = true → srvAppliedInvM s E γr -∗ appliedAtLeast γr c ={⊤}=∗ ∃ a,
+     ⌜c ≤ a⌝ ∗ ltMark (mvccLeases E.γ) γr a`: the invariant's ghost index is at least `c` (`monoNatLbOwn_valid`), the
+     floor's mark at it or one past it (`appliedFloor_mark`). Not used yet (the keepAliveOnce chain's next step).
+  3. **Full VM build green** (sessions 18-20 together). `tcb-report.py --check` and the lease-timing collection's
+     `--check` against `tmp/lt21-rows.txt` (2026-12-12, before session 17): the same 38 rows, no NEW or GONE; the
+     fingerprints moved on the 7 axioms that reach `srvAppliedBodyM` (`leaseTimeToLive`, `monitorClusterVersions`,
+     `monitorStorageVersion`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, `etcd_noRefusal`), the 4 known
+     `ltOwn`/`ltAnc` readers among them, all pre side (Session 30's walk); no axiom reaches `srvSnapAppliedG`,
+     `SnapApplyPost` or `snapWalkPost`. Baselines not updated (the rows are the chain's, recorded when it lands).
+- **Session 34 (2026-12-13): R (2) started. FOUND: one of `lessor.Renew`'s three not-found returns has no evidence.**
+  1. **The three returns.** `Renew` returns `ErrLeaseNotFound` (a) when the read-locked lookup misses, (c) when the
+     write-locked lookup misses, and (b) when the lease has expired, `revokec` is closed while `Renew` waits
+     (`lessor.go` `Renew`'s `select`), and `Renew` returns without reading the map again.
+     - (a) and (c) read `lessorMu`'s `lessorLtMu` with the map in hand, so they give the design's evidence.
+     - (b) gives none. The lease's close-once channel (`onceChanInv`, `InvLessor.lean:143`) carries only the closer's
+       `token`, so a receiver learns nothing about the lessor.
+     - A not-found arm `ltGone ∨ True` would be vacuous. So `lessor.Renew.spec` is unchanged.
+  2. **Done (untrusted, nothing uses it yet; `InvLessor.lean`, after `ltLast_ord`):**
+     - `ltGone γl ans0 id` (persistent): a lower bound `ans ⊒ ans0` of the anchors, its last anchor `x` with its
+       certificate, and `id ∉ x.D`.
+     - `lessorLtMu_gone`: the lock's `lessorLtMu γl q hs` whose last snapshot's map lacks `id`, with `⌜ans0 = []⌝ ∨
+       ltAncLb γl ans0`, gives `ltGone γl ans0 id`, keeping the conjunct. It uses `ltOk_last_dom`, which existed already.
+     - This is what arms (a) and (c) will use.
+  3. **Proposal for (b) (an implementation choice, untrusted under #92 7658355232; not started).** Give `revokec`'s
+     close a payload.
+     - `onceChanInv γc γt P` with `.Closed [] => token γt ∗ □ P`, and `revokeRecv c P` and `revokeCloser c P`. `demotec`
+       and `stopC` pass `True`.
+     - `P` is fixed when the channel is made, by the caller of `NewLease`, which knows `γl` and `id` (`Grant`, and
+       `Recover`'s leases): `ltRevAnc γl id := ∃ ans y x, ltAncLb γl (ans ++ [y, x]) ∗ ltCert γl y ∗ ltCert γl x ∗
+       ⌜id ∈ y.D ∧ id ∉ x.D⌝`.
+     - `Revoke` proves `P` before its deferred close (`lessor__Revoke.lean` ~500, after `lessorLtMu_snoc_new`): `x` is
+       its new anchor, `y` the one before it, and `id ∈ y.D` comes from `ltOk_last_dom` at the map that held `id`.
+     - Sites: `NewLease` (its spec gains the binder `P`), `leaseMeta0`/`leaseMeta`/`leaseMetaAt`, `Grant`, `Recover`
+       (`LessorRecover`, `LessorRecoverLemmas`, `initAndRecover`), `Revoke`, `Renew`, `SortByExpiry`,
+       `NewLessorAlloc`/`NewLessorGhost`, and `LessorLemmas` (`once_recvAu`, `wp_revokec_close`).
+     - Then `Renew`'s not-found arm becomes `ltGone γl ans0 id ∨ ltRevAnc γl id`, with pre `⌜ans0 = []⌝ ∨ ltAncLb γl
+       ans0`.
+  4. **How (3) uses the two arms.**
+     - `ltRevAnc` needs no `c`. At the revocable mode an id live at the prefix through `y.a` is one of its grant ids, and
+       it is out of the table at `x.a`. So it is in `logRevokedIds` of the committed prefix through `x.a`.
+     - `ltGone`, with the mark's `ans0` taken at `≥ c` (`ltMark_of_applied` after `leaseFreshRead … c`), follows the
+       design (`/shared/tmp/lease-lt-design.md`, "The use").
+     - Both arms then need a new KV law, `revokedK_of_logRevoked`: `id ∈ logRevokedIds γk Q` for a committed prefix `Q`
+       (`srvRLogLb`), under `kvInv`, gives `|={⊤}=> revokedK γk id`. It holds because `gsInvK`'s admission is at the
+       current log, and `logRevokedIds` is monotone along the log given distinct grant ids (`kvLeases_out_append`,
+       `kvGrantIds_nodup`); the step from raft's log to the requested log goes as in `kv_grantPfx_on`.
+- **Session 35 (2026-12-13): R (2) done: `revokec`'s payload, and `Renew`'s not-found arm with evidence.**
+  1. **The payload (Session 34, 3, as proposed; untrusted, #92 7658355232).** `onceChanInv γc γt P` (`P` defaults to
+     `True`: `demotec`, `stopC` and the server's claim channels are unchanged) holds `token γt ∗ □ P` once closed;
+     `onceRecv c γt P`; `revokeCloser c P`, `revokeRecv c P`; `wp_once_closeP` (the close takes `□ P`) and
+     `once_recvAuP` (the receive gives it), with `wp_once_close`, `once_recvAu` their `True` cases. A lease's `P` is
+     `ltRevAnc γl id` (`InvLessor`: a lower bound of the anchors ending `[y, x]`, both certificates, `id ∈ y.D`, `id ∉
+     x.D`). `NewLease.spec` gains the binder `P` (`Grant` passes `ltRevAnc γl id`), `initAndRecover.spec` the lessor's
+     name `γl` (`recLease γl`), and `leaseMeta0`/`leaseMetaAt` the name `γl` (their `revokeRecv` at `ltRevAnc γl id`;
+     `Lease.expired.spec` gains the binder). `Revoke` proves the payload after `lessorLtMu_snoc_new` (`ltOwn_revAnc`:
+     its new anchor and the one before it, the lease in the old one's domain by `ltOk_last_dom`) and closes with it.
+  2. **`lessor.Renew.spec`.** Binder `ans0 : List LtAnc`, premise `⌜ans0 = []⌝ ∨ ltAncLb γl ans0`, the not-found arm
+     gains `ltGone γl ans0 id ∨ ltRevAnc γl id`: the two lookups that miss give `ltGone` (`lessorHist_gone`, from the
+     lock's history), the wait that sees `revokec` closed gives `ltRevAnc` (`once_recvAuP`). `leaseRenewAsPrimary`
+     passes `[]` at both calls (R (3) passes the mark's anchors at the second).
+- **Session 36 (2026-12-13): R (3) started: the KV law. FOUND: an anchor's certificate does not say its prefix is
+  committed.**
+  1. **`revokedK_of_logRevoked` (GrantFresh; Session 34, 4, with one correction; untrusted, #92 7658355232).** At the
+     revocable mode, `id ∈ logRevokedIds γk Q` gives `kvInv γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ Q ={⊤}=∗ ⌜γk.au =
+     true⌝ ∨ revokedK γk id`. **Correction:** not `revokedK` alone: `gsInvK`'s admission is `⌜γk.au = true⌝ ∨ revokedK`
+     (auth on admits a revoke with no evidence), so the law gives what the admission holds. R (5) then needs `γk.au =
+     false` at the keep-alive's not-found site (the stream entry is the auth-off table's, ledger "2026-12-12
+     keepAliveOnce chain", E2; to check there), or `leaseEndedK` must take the disjunct. Proof: the requested lower
+     bound through `Q` (`srvReqLogLb_of_rlogLb`) has `Q`'s grant ids (`logRevGrantIds_eqv`, new, through
+     `logRevGrantIds_opsOf`: a filler or empty `ConfChangeV2` has no data, `entryRevGrantId_noData`) and table
+     (`kvModel_eqv`); it is a prefix of the invariant's requested log `L`, whose grant ids are distinct
+     (`kvGrantDepM_nodup`), so `id` is not granted again past it and stays out of the table (`kvLeases_out_append`):
+     `id ∈ logRevokedIds γk L`, whose admission `gsInvK_revoked` (new) reads. New: `leGrantId`, `entryRevGrantId_toLE`,
+     `logRevGrantIds_opsOf`, `logRevGrantIds_eqv`, `gsInvK_revoked`, `revokedK_of_logRevoked`. Nothing uses them yet.
+  2. **FOUND (blocks `leaseRenewAsPrimary`'s not-found arm as designed).** Both arms of `Renew`'s evidence end at a
+     certified anchor (`ltGone`'s last `x`; `ltRevAnc`'s `y` and `x`), and the use reads its domain at the committed
+     prefix through its index `x.a` (`/shared/tmp/lease-lt-design.md`, "The use": the case `x.a ≥ c`; `ltRevAnc`'s `id ∈
+     y.D` and `id ∉ x.D` both). But the server's certificate `ltPsi γr (a, D)` is only `□ ∀ P, srvRLogLb γr.raft P -∗
+     ⌜ai0 + |P| = a⌝ -∗ …`: it says nothing if no committed prefix through `a` is known, and nothing else gives one
+     (`ltMark` and `ltDomAt` are universal too; the design's "its prefix is committed" was not put in the text).
+     **Proposal (untrusted, an implementation choice):** `ltPsi γr (a, D)` gains `∃ P0, srvRLogLb γr.raft P0 ∗ ⌜ai0 +
+     |P0| = a⌝`. Sites: `srvLtEv_ltPsi` (`srvLtEv` has its `P0` already), `ltPsi_restart` (its `A`, in hand),
+     `ltPsi_start` (needs `srvRLogLb γr.raft []`: a premise, from the raft log's invariant at its callers `NewServer`,
+     `NewServerLent`, `BuildAlloc`, `ServerOn`), and the readers that unfold it (`AppliedOn` 246, `BuildAlloc` 343,
+     `SnapApplyWalk` 872: they drop the new conjunct). No axiom's text names `ltPsi`; the fingerprints of the axioms
+     that reach `srvAppliedBodyM` move again (pre side, Session 33's 7). Then `leaseRenewAsPrimary.spec`'s not-found
+     arm `+ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id)` by the design's case split and (1).
+- **Session 37 (2026-12-13): the walk of Session 35's 11 moved fingerprints (all pre); the auth question at the
+  keep-alive's not-found site.**
+  1. **The walk** (`/shared/tmp/lease-rnf-walk.md`; `tmp/rnf4-walk.py`, `tmp/rnf4-side.py` over `tmp/rnf-t1` and
+     `tmp/rnf3-t1`). `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `RequestProgress_dist`, `Serve_dist`,
+     `Watch_dist`, `authd.Lease_{GrantOn,LeasesOn,RevokeOn,TimeToLiveOn}_dist`, `authd.WatchOn_dist`: the one origin is
+     `lease.onceChanInv` (the payload `□ P`), the new definitions `ltRevAnc` (and `ltAncLb` for 7); the rest of each
+     cone's change (`onceRecv`, `revokeRecv`, `revokeCloser`, `lessorStopRecv`, `demoteOuter`, `leaseMeta`, and for 4
+     `leaseRevokers`, `confPtrOk`) follows from them. Every one is **pre (inv)**: through the lessor's lock invariant
+     (`lessorRd`/`lessorMu`, from the client's KV facts) or the server's read fields (`isServerReadM ->
+     srvReadFieldsAtM -> srvLeaseConfInv`, `apply.isApplyLessor -> leaseRevokers`). No post reaches them; no axiom
+     text changed.
+  2. **The auth question (no edits).** Facts, from `tmp/rnf3-t1/tcb.json` (`tmp/rnf4-reach.py`) and the sources:
+     - **`leaseEndedK` is untrusted intermediate today.** No axiom and no `sorry` reaches `v3rpc.leaseEndedK`, `kaDn`,
+       `kaStreamSpec` or `renewPromise`; the only roots whose statements name them are v3rpc's own `wp_LeaseKeepAlive`,
+       `wp_leaseKeepAlive` (Link) and `clientPortTable_ok`, `clientPort_covered`, `client_port_mediated`,
+       `leaseKeepAlive_handler` (v3rpc `Results`), which no `TopLevelRobustness` statement uses (only
+       `ClientPortTable.lean` and `Results.lean` name them). It becomes trusted with E2 (the 2026-12-12 chain entry):
+       `etcdLeaseSvc`'s revocable-mode keep-alive entry, which `Serve_dist` claims (post); E2 is not implemented yet
+       (no `etcdLeaseKADnV` in the tree). `etcdLeaseSvc` is served only by the auth-off table (`etcdSvc`'s `Γ.auth =
+       false` branch), whose member proof (`ServeDistOff`, `memberUpL`) has `ρ.kv.au = false`.
+     - **Auth on is reachable at the site, and the proof does not know `γk.au` there.** `LeaseServer.leaseKeepAlive.spec`
+       is generic in `γk` and in `au` (`raftLeaseRenew au …`, instantiated `au := ρ.kv.au` at the link,
+       `raftLeaseRenew_of_server`); nothing fixes `γk.au`. In Go an auth-on member runs the same handler, and with auth
+       on a lease revoked by an authorized client answers a keep-alive with TTL `0` (`gsInvK` admits that revoke with
+       no `revokedK`: `newRevokedOk`'s `⌜γk.au = true⌝` arm). So at the not-found site the proof can only reach
+       `⌜γk.au = true⌝ ∨ revokedK γk id` (`revokedK_of_logRevoked`).
+     - **Recommendation: (i).** `leaseEndedK γk id := ⌜γk.au = true⌝ ∨ □ (revokeTokK γk id -∗ expiryEvK γk id)`
+       (persistent; `leaseEndedK_of_revoked` unchanged in use, it takes the right disjunct, and a new
+       `leaseEndedK_au` for the left). It is untrusted, so no approval; the handler spec keeps covering auth-on
+       members. E2's entry text (trusted, still to come) keeps the strong form `□ (revokeTokK -∗ expiryEvK)`, and the
+       member-meets-entry lemma discharges the left disjunct with `ρ.kv.au = false`, which the auth-off member's
+       `memberUpL` gives (check `kvCongr` keeps `au` when E2 is implemented). Not (ii): the site is not auth-off (a
+       premise `γk.au = false` on `leaseKeepAlive.spec` would drop the auth-on members from v3rpc's handler results).
+       Not (iii): making auth-on revokes carry evidence needs the auth-on revoke path (the axiom
+       `authd.Lease_RevokeOn_dist`, and the auth-on tables) to give or consume `revokeTokK`: an axiom's text and a
+       new post, so a STOP case, for nothing the auth-off theorem needs.
+  3. **`ltPsi`'s committed prefix (Session 36, 2, as proposed; untrusted, #92 7658355232).** `ltPsi γr (a, D)` is now
+     `(□ ∀ P, … ) ∗ ∃ P0, srvRLogLb γr.raft P0 ∗ ⌜ai0 + |P0| = a⌝`. `srvLtEv_ltPsi` gives `srvLtEv`'s `P0`,
+     `ltPsi_restart` its `A`; `ltPsi_start` takes `srvRLogLb γr.raft []` (NewServer, NewServerLent: from `Hsrl`'s
+     `srvRaftLogInv`; ServerOn, BuildAlloc: their `HL`); the readers (AppliedOn, BuildAlloc, SnapApplyWalk) drop the new
+     conjunct. Targeted VM build (`tmp/rnf4-b1.sh`: KVAuthModel and the 15 modules that name `ltPsi`): green
+     (`tmp/rnf2-rnf4b1.log`, 12469 jobs). Not run: the full build and the rows (expected: Session 33's 7 move again,
+     pre side).
+- **Session 38 (2026-12-13): the full build of `ltPsi`'s prefix (no row moved); (i) on `leaseEndedK`; the revoke
+  arm's law; FOUND: the not-found arm needs R (4)'s grant witness.**
+  1. **Full VM build of `73b0907d9d`: green** (`tmp/rnf5-t1/`). The rows are byte-identical to `tmp/rnf3-t1`'s (38, no
+     NEW/GONE, no fingerprint moved): no axiom's statement reaches `ltPsi`.
+  2. **(i) (Session 37, 2; untrusted, #92 7658355232), UNBUILT, on `lease-timing-ka-wip/2026-12-13f`.**
+     `leaseEndedK γk id := ⌜γk.au = true⌝ ∨ □ (revokeTokK γk id -∗ expiryEvK γk id)`; `leaseEndedK_of_revoked` takes the
+     right disjunct; new `leaseEndedK_au`, `leaseEndedK_of_au_or_revoked` (what `revokedK_of_logRevoked` gives). Its
+     only other user, `leaseKeepAlive`'s not-found `sorry`, is unchanged.
+  3. **The revoke arm (UNBUILT, same WIP branch).** `ltRevAnc` gains `y.a < x.a` (`ltOwn_revAnc` proves it from
+     `ltOwn_facts`'s order). GrantFresh: `kvInv_log0NoLease`, `ltPsi_timeless`, `ltCert_ltPsi` (an anchor's certificate
+     at the server's handle is `ltPsi` at it, after a later), and `revokedK_of_revAnc`: `kvInv -∗ srvRaftLogInv -∗
+     ltPsiPin γl (ltPsi γr) -∗ ltRevAnc γl id ={⊤}=∗ ⌜au⌝ ∨ revokedK γr.kv id`, by `Py <+: Px` (`srvRLogLb_prefix` and
+     the order), `id` granted in `Py` (`kvLeases_grant_fresh`) and out of `Px`'s table, so in `logRevokedIds Px`. No
+     grant witness needed for this arm.
+  4. **FOUND: the `ltGone` arm needs R (4)'s grant-commit witness.** For an id never granted, `Renew` answers
+     not-found with `ltGone` (the lookup misses), and `revokedK γr.kv id` is false (`id ∉ logRevokedIds` of any log).
+     So `leaseRenewAsPrimary.spec`'s not-found arm `⌜lm = revocable⌝ -∗ ⌜au⌝ ∨ revokedK γr.kv id` is false without a
+     premise. Proposal: the spec takes, in a revocable deployment, a committed prefix `Pg` (`srvRLogLb`) with `id ∈
+     logRevGrantIds lm Pg` (the caller's, R (4)); `c := ai0 + |Pg|` is passed to `leaseFreshRead` (pre
+     `committedAtLeast γr c`), `ltMark_of_applied` at its `appliedAtLeast γr c` gives the mark's anchors as the second
+     `Renew`'s `ans0`, and the design's case split (`x.a ≥ c`: `Pg <+: Px`; else the mark's constancy) gives `id ∈
+     logRevokedIds` of a committed prefix through `≥ c`. The first `Renew`'s not-found answer is never returned (the
+     second's is), so only the second needs `ans0`. Not started: the spec change has callers (`LeaseRenew`,
+     `LeaseHandler`, the `Link`).
+- **Session 39 (2026-12-13): session 25's WIP builds; R (4)'s plan for the grant witness in `leaseRenewAsPrimary`.**
+  1. **Build.** Session 38's (i), `ltRevAnc`'s order and `revokedK_of_revAnc` build (targeted: `lessor__Revoke`,
+     `InvLessor`, `GrantFresh`, `v3rpc.InvLeaseKeepAlive`, `LeaseServer__leaseKeepAlive`) after one fix
+     (`leaseEndedK_of_au_or_revoked`'s intro pattern). Full build and rows: see item 3.
+  2. **R (4) plan (untrusted, #92 7658355232; not started in Lean).** So that the callers can move one at a time,
+     `leaseRenewAsPrimary.spec` takes the grant witness as an option, as it takes `oτ0`: a parameter
+     `oPg : Option (List EntryModel)` and the pre `∀ Pg, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+     srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝`; the not-found arm gains `⌜oPg.isSome⌝ -∗
+     ⌜γr.kv.lm = .revocable⌝ -∗ ⌜au⌝ ∨ revokedK γr.kv id`. `LeaseRenew` and `LeaseHandler` pass `none` (the
+     handler's forwarded renewal has no keep-alive request, as it has no send time) until `KaReqM`'s E1 ghost reaches
+     `LeaseRenew`; then `LeaseRenew` takes it from its caller. The proof: `c := ai0 + |Pg|` (`committedAtLeast_of_rlog`)
+     to `leaseFreshRead`; at its `appliedAtLeast γr c`, `ltMark_of_applied` (`E.lg`: from the grant, a revocable
+     cluster with a granted lease grants leases) gives the mark's `ans`, passed as the second `Renew`'s `ans0`; its
+     `ltRevAnc` arm is `revokedK_of_revAnc`, its `ltGone` arm the design's case split (Session 38, 4).
+     **Two gaps found reading the read side** (to close first): (a) `srvReadFieldsAtM` (`ReadOn.lean`) has
+     `srvAppliedInvM` but not the lessor's `ltPsiPin (mvccLeases E.γ) (ltPsi γr)` (the write side's `srvFieldsAtM`
+     has it, `FieldsOn.lean`): add it, with `⌜srvLtFix γr E⌝`, at its producers; (b) `Renew` runs at the own claim's
+     tie's lessor `γlT` (`claimMineTie`, existential), while the mark and the pin are at `mvccLeases E.γ`: needs
+     `γlT = mvccLeases E.γ` (an agreement of `lessorInv` at one `lp`, or the tie stating the name).
+  3. **Full build of `0ceabff5ac`:** GREEN (`tmp/rnf6-t1/`, buildexit 0; `tcb-report.py --check`: only the known `sorry`s). Rows (`rnf6-rows.sh`, 38): no NEW, no GONE; the 11 fingerprints of Session 35 move (`EtcdServer.leaseTimeToLive`, `rangeStream`, `etcd_dist.{NewPeerHandler,RequestProgress,Serve,Watch}_dist`, `authd.Lease_{Grant,Leases,Revoke,TimeToLive}On_dist`, `authd.WatchOn_dist`), all on the **PRE** side, origin `lease.ltRevAnc` alone (its new order conjunct; `tmp/rnf6-walk.out`, `rnf6-side.out`), pre-approved (#84 7665957583). `leaseEndedK` reaches no axiom. Nothing post.
+- **Session 40 (2026-12-13): gaps (a) and (b) of Session 39 closed (untrusted, #92 7658355232).**
+  1. **(a)** `srvReadFieldsAtM` (`ReadOn.lean`) gains, as its last conjunct, `⌜srvLtFix γr E⌝ ∗ lease.ltPsiPin
+     (mvccLeases E.γ) (ltPsi γr)` (the write side's `srvFieldsAtM` conjunct 23). Its one producer, `EtcdServer.start`,
+     takes it from the built fields (`srvFieldsBuilt`'s `Flt`). New projections `isServerReadM_ltFix`,
+     `isServerReadM_ltPin`; the two full-length patterns (`isServerReadM_au`, `isServerReadM_authOn`) gain a `-`.
+  2. **(b)** The own claim's tie states the lessor's name: `claimMineTie γk s m γl0` (`∃ lp γl, ⌜γl = γl0⌝ ∗ …`), and
+     `srvLeaseClaimInv s γcl γk γl0`, `srvLeaseFacts s γk γcl lg γl0`, `srvLR s γk γcl γbe γlv lg γl0 B` carry it; at
+     a server it is `mvccLeases E.γ` (`srvLpFix`'s `LR`; `NewServer*`'s literals at `mvccLeases γm`; the read and write
+     views, `srvReadFieldsAtM`, `srvFieldsAtM`, `srvFieldsAt`, `srvReadFieldsAt`, `srvFieldsBuilt*`, `LrLend`). `leasePromote` stores
+     the tie at its own `γl` (its spec's `srvLeaseClaimInv … γl`; the apply thread's `lessorEpoch` is at
+     `mvccLeases E.γ`). The specs that only read the invariant (`loadLeaseClaim`, `leaseDemote`,
+     `LeaseClaimCurrent`) take a new last binder `γl0`; the `LeasePrimaryOps` triples a section variable `{γl0}`.
+     `leaseRenewAsPrimary` now gets `HγlT : γlT = mvccLeases E.γ` from the tie (unused yet: R (4)).
+  3. Not started: R (4)'s `oPg` premise and the not-found arm (Session 39, 2), R (5).
+  4. **Full VM build of `c712b9aef1`: GREEN** (`tmp/rnf7-t1/`, buildexit 0; the `--check`s exit 1 as in session 26, the
+     known `sorry`s). Rows (38, no NEW/GONE): against `rnf6-t1`, 4 fingerprints move (`EtcdServer.leaseTimeToLive`,
+     `rangeStream`, `etcd_dist.NewPeerHandler_dist`, `Serve_dist`: the `isServerReadM` reachers), all on the **PRE**
+     side, via `srvLtFix`, `lease.ltPsiPin`, `claimMineTie`, `srvLeaseClaimInv` (`tmp/rnf7-side.out`). Nothing post.
+- **Session 41 (2026-12-13): R (4)'s `oPg` premise and the not-found arm of `leaseRenewAsPrimary` (untrusted, #92
+  7658355232).**
+  1. **The spec (Session 39, 2, as planned).** `EtcdServer.leaseRenewAsPrimary.spec` takes a last parameter `oPg :
+     Option (List EntryModel)`, the pre `∀ Pg, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ srvRLogLb γr.raft Pg ∗
+     ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝`, and its not-found arm `… ∗ (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+     ⌜γr.kv.au = true⌝ ∨ revokedK γr.kv id)` (`γr.kv.au`: the view's `au`, `isServerReadM_au`). `LeaseRenew` and
+     `LeaseHandler` pass `none` (their pre by `cases`; the arm dropped); the `Link` is unchanged.
+  2. **`ltGone` gains its anchors' order** (`ans.Pairwise (x.1 < y.1 ∧ x.2.1 < y.2.1)`, the lock's `ltOk`'s, which
+     `lessorLtMu_gone` has): the case split needs the mark's last anchor at or below `ltGone`'s (`ltLast_ord`), which a
+     lower bound alone does not give.
+  3. **The proof.** `c := ai0 + |Pg|` (it fits a word, `srvIdxOkW_fits`; `committedAtLeast_of_rlog`) goes to
+     `leaseFreshRead`; at its `appliedAtLeast γr c`, `ltMark_of_applied` (`E.lg` from `srvKVInvsM_rows`: `E.lm =
+     γr.kv.lm = .revocable`) gives the mark's anchors `ans`, passed as the second `Renew`'s `ans0` (at `γlT = mvccLeases
+     E.γ`, the tie's `HγlT`). Its evidence: `ltRevAnc`: `revokedK_of_revAnc` (pin `isServerReadM_ltPin`); `ltGone`: the
+     new `revokedK_of_gone` (GrantFresh): with `x` its last anchor and `Px` its certificate's prefix, if `ai0 + |Pg| ≤
+     x.a` then `Pg <+: Px` and `id ∈ logRevokedIds Px`; else the mark's last anchor is at or below `x` (the order), so
+     `x.a ∈ [xm.a, a]` and the mark's constancy makes `id ∉ xm.D`, then at `Pg` (`c ∈ [xm.a, a]`) `id ∈ logRevokedIds
+     Pg`; both by `revokedK_of_logRevoked`. The first `Renew`'s not-found answer is never returned: `errors.Is` gives
+     `true` on it (its second conjunct), so the `false` branch's arm is absurd.
+- **Session 42 (2026-12-13): E1's grant witness `KaReqM.oPg`; `LeaseRenew` takes `oPg`; FOUND: two gaps before
+  `leaseKeepAlive`'s not-found `sorry` can go (untrusted but E1's fingerprint, approved #84 7640300307).**
+  1. **E1 (as approved).** `KaReqM` gains the ghost field `oPg : Option (List EntryModel)` (not on the wire, as `oτ`;
+     `LeaseKeepAliveMsg.lean` imports `InvRaftpb` for `EntryModel`), its countable encode `(id, nb, mb, oτ, oPg)`; the
+     three literals at `none`: `PerTypeLeaseKeepAlive` (the type's witness), `lessor.sendKeepAliveLoop`'s request,
+     `InvLessor.kaUpZero` (`Up j ⟨id, 0, 0, none, none⟩`). The axiom `pbLeaseKeepAliveRequestT_reg`'s text is
+     unchanged; its model is widened by the free ghost coordinate (its fingerprint moves: the approved move).
+  2. **`EtcdServer.LeaseRenew.spec`** takes a last binder `oPg` and the pre `□ (∀ Pg, ⌜oPg = some Pg⌝ -∗
+     ⌜γr.kv.lm = .revocable⌝ -∗ srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝)`, passed to
+     `leaseRenewAsPrimary` on the leader (its pre verbatim). `raftLeaseRenew_of_server` passes `none` (gap (a)). Its
+     posts are unchanged: the not-found arm of `leaseRenewAsPrimary` is still dropped (gap (b)).
+  3. **FOUND, gap (a): `kaUp` cannot carry the witness yet.** `kaUp E γl j q` (and `kaUpOk`, the two
+     `LeaseServer.LeaseKeepAlive` specs' `Up` law) has no raft names: the witness's validity is `srvRLogLb γr.raft Pg`,
+     so `kaUp`/`kaUpOk`/`raftLeaseRenew` need the server's `ServerRaftNames` (and `γk.lm`) as a parameter, which ripples
+     to `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec`, `raftLeaseRenew_of_server`/`_server`, `ClientPortTable` and
+     the grpc registration that instantiates them (`InvGrpcStart`'s sreg): all untrusted (specs of proved functions), pre
+     side. Then `kaUp` gains `□ ∀ Pg, ⌜q.oPg = some Pg⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ srvRLogLb γrr Pg ∗ ⌜q.id ∈
+     logRevGrantIds γk.lm Pg⌝` (`kaUpZero`'s `none` meets it by `cases`) and the handler passes `q.oPg`.
+  4. **FOUND, gap (b): `renewAns`/`LeaseRenew.spec`'s error arm carries no not-found evidence, and adding it needs a
+     non-match proof at every other error return.** The handler's not-found arm is `errors.Is(err,
+     lease.ErrLeaseNotFound) = true` on an error `LeaseRenew` returned; `LeaseRenew`'s error arm is `⌜err ≠ nil⌝ ∗
+     applyErrIs err` only. A form the consumer can use: `… ∗ (⌜oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ (⌜γk.au = true⌝ ∨
+     revokedK γk id) ∨ leasehttp.notLeaseNotFound err)` (the handler's `true` branch refutes the right disjunct as
+     `LeaseRenew` does for `RenewHTTP`'s errors). Its producer then needs `notLeaseNotFound` at each error return of
+     `LeaseRenew`: `ErrNotPrimary` (`ensureLeadership` false), `waitAppliedIndex`'s errors (leader, twice),
+     `checkLeaseRenew`'s (leader, forwarded; auth errors: with `au = false` the left disjunct is false, so either the
+     spec says they need auth on, or their cells), `waitLeader`'s, the context switch's `ErrTimeout`/`ErrCanceled`
+     (four sites); only `errStr_notLeaseNotFound` (message cells, `errVarCell`) exists, and the `etcdserver`
+     `errVarLeaf` facts carry no cell. The leader's `ErrLeaseNotFound` return (`renew_ret Hre'`, `b = false`) has
+     `leaseRenewAsPrimary`'s arm. The forwarded `ErrLeaseNotFound` (`RenewHTTP`'s 404, `errors.Is` true) has none: the
+     leader's `LeaseHandler` renews with `oPg = none` (no request), so it is R2's (a marked `sorry` in `LeaseRenew`'s
+     forwarded arm, beside the existing one), unless the handler's answer gains it.
+  5. So `leaseKeepAlive`'s not-found `sorry` stays (not moved): closing it needs (a) and (b). Untrusted both; no axiom's
+     text changes.
+- **Session 43 (2026-12-13): the forwarded 404's design; gap (a) of Session 42 closed (untrusted, #92 7658355232).**
+  1. **The forwarded 404 (design only, `/shared/tmp/lease-fwd404.md`).** The evidence `⌜au⌝ ∨ revokedK` is a fact of the
+     leader's lessor after a read covering the grant, so it must be made at the leader from the witness and come back
+     with the 404. Options: (A) the witness reaches the leader's handler through the request's ticket (`raftProto`'s
+     `/leases` `req`, R2's registry `renewSent γk oτ0` widened to `(oτ0, oPg)`, the witness in cluster coordinates);
+     (B) a `/leases` 404 clause in `raftProto`'s `resp` (so `NewPeerHandler_dist`'s claim) and in R2's `RenewHTTP` post;
+     (C) `kaDn`'s TTL 0 weakened to `leaseEndedK ∨ forwarded`: breaks E2's approved entry (its member lemma must give the
+     strong form at followers too) and `cache.renew`'s assertion 2; (D) the leader proving it without the witness
+     (false of Go: a grant committed after the leader's read), the follower re-reading (code fixed), or the names-only
+     `RenewHTTP` axiom's 404 arm strengthened (false for its premise). **Recommended: (A)+(B), one change, as an
+     extension of R2** (its §1 registry, §2 post, §3 `renewFnOk`; trusted: `raftProto`, `NewPeerHandler_dist`'s claim,
+     R2's `RenewHTTP`: for Frans/E with R2). Until then the forwarded `ErrLeaseNotFound` keeps a marked `sorry`.
+  2. **Gap (a).** `v3rpc.kaUp E γl γk γrr j q`, `kaUpOk E γl γk γrr Up`, `raftLeaseRenew au s E γl γk γrr S'` take the KV
+     names and the server's `ServerRaftNames γrr`; `kaUp` gains `□ ∀ Pg, ⌜q.oPg = some Pg⌝ -∗ ⌜γk.lm = .revocable⌝ -∗
+     srvRLogLb γrr Pg ∗ ⌜q.id ∈ logRevGrantIds γk.lm Pg⌝`; `raftLeaseRenew` a binder `oPg` and the same premise at its
+     `id` (`LeaseRenew.spec`'s verbatim). `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec` take a binder `γrr` after
+     `γk`; the handler passes `q.oPg` (the witness moved to the decoded id by `Hqv`); `raftLeaseRenew_of_server` and
+     `raftLeaseRenew_server` are at `γr.raft` and pass the contract's `oPg` (no more `none`). `ClientPortTable` and
+     `InvGrpcStart` need no edit (the table names the specs as `Prop`s; the grpc registration does not instantiate
+     `kaUpOk`). No producer of `kaUpOk` exists yet (E2's entry will be one; `kaUpZero`'s `none` meets the witness by
+     `cases`).
+- **Session 44 (2026-12-13): gap (b)'s plan, worked out to the edit; FOUND: `kaDn`'s TTL `0` cannot be unconditional
+  (untrusted, #92 7658355232; no Lean edit this session: budget).**
+  1. **FOUND: `kaDn`'s TTL-`0` arm must be conditional on the witness.** `kaDn` gives a TTL `0` `leaseEndedK γk q.id`
+     for every request, but the server's evidence exists only for `q.oPg = some _` at a revocable cluster (Session 39,
+     2; for `oPg = none`, e.g. `lessor.sendKeepAliveLoop`'s requests, a lagging member answers not-found for a live
+     lease). Proposed: `(⌜r.2 = W64 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗ ⌜γk.lm = .revocable⌝ -∗ leaseEndedK γk q.id))`, `ka_dn`
+     likewise. No consumer of the arm exists (`kaDn` reaches no axiom, Session 37); E2's member lemma then needs its
+     revocable-mode requests to carry the witness (`Up` giving `q.oPg.isSome`), which E1's `oPg` is for.
+  2. **The error arm** (`renewAns s E γl γk tok n m oτ0 oPg id ttl err`, a new parameter `oPg`; `LeaseRenew.spec` at
+     `ρ.kv`): `⌜err ≠ nil⌝ ∗ applyErrIs err ∗ ((⌜oPg.isSome⌝ -∗ ⌜kv.lm = .revocable⌝ -∗ ⌜kv.au = true⌝ ∨ revokedK kv
+     id) ∨ leasehttp.notLeaseNotFound err)`. The handler case-splits it before `errors.Is`: on `notLeaseNotFound`,
+     `errors.Is` runs on its tree (`b = false`, as `LeaseRenew` does for `RenewHTTP`); on the evidence, on
+     `applyErrIs`'s tree, and `b = true` gives the conditional `leaseEndedK` (`leaseEndedK_of_au_or_revoked`).
+  3. **The producers, per return of `LeaseRenew`**, no new axiom: (i) `ErrNotPrimary` (`ensureLeadership` false,
+     `Renew`'s at `b = false`): `leaseInit`'s cells (`errVarCell ErrNotPrimary`, `errVarCell ErrLeaseNotFound`) and
+     `errStr_notLeaseNotFound`; (ii) `ErrTimeout`/`ErrCanceled`: `errorsInit`'s `errVarCells errorsMsgs` (the
+     `etcdserver/errors` facts DO carry cells; Session 42's "no cell" is of `srvInit`'s `errVarLeaf`s); (iii)
+     `waitAppliedIndex`'s and `waitLeader`'s errors: their specs' error arms gain `errVarIn errorsMsgs err` (new in
+     `NewVarCell.lean`: an `errors.New` error of one of the list's variables, with its cell; `errVarIn_of_cells`), the
+     two other callers `leaseTimeToLiveAsPrimary`, `PromoteMember` drop it (`-`); (iv) `checkLeaseRenew`'s errors (auth
+     errors): its post gains `⌜err ≠ nil → au = true⌝` (provable: past `IsAuthEnabled() = true`, `au = false` meets
+     its premise `enabledVerdictFrom … true ={⊤}=∗ False`), so the left disjunct by `⌜au⌝`; (v) the leader's
+     `ErrLeaseNotFound`: `leaseRenewAsPrimary`'s not-found arm (kept, `rw [hkv]`); (vi) the forwarded
+     `ErrLeaseNotFound` (`RenewHTTP`'s `applyErrIs` arm at `errors.Is` true): a marked `sorry` in
+     `LeaseRenew.wp_proof` (forwarded 404, `/shared/tmp/lease-fwd404.md`), so the new `sorry` is inside the
+     existing `LeaseRenew` row. `errStr_notLeaseNotFound` moves from `leasehttp/TimeToLiveHTTP.lean` (a proof module)
+     to `RenewErr.lean` with `notLeaseNotFound_of_errVarIn`. Exact edit list: `tmp/ltka-rnf-handoff.md` part 12.
+- **Session 45 (2026-12-13): Session 44's plan applied; `leaseKeepAlive`'s not-found `sorry` closed (untrusted,
+  #92 7658355232).**
+  1. Applied as planned (part 12 of `tmp/ltka-rnf-handoff.md`): `kaDn`'s TTL-`0` arm `⌜r.2 = 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗
+     ⌜γk.lm = .revocable⌝ -∗ leaseEndedK γk q.id)` (`ka_dn` likewise); `renewAns … oτ0 oPg id ttl err`, its error arm
+     the evidence or `leasehttp.notLeaseNotFound err`; `LeaseRenew.spec`'s error arm the same at `ρ.kv`; `errVarIn`,
+     `errVarIn_of`, `errVarIn_of_cells` (`NewVarCell.lean`); `waitAppliedIndex`'s and `waitLeader`'s error arms
+     `∗ errVarIn errorsMsgs err`; `errStr_notLeaseNotFound` moved to `RenewErr.lean`, with
+     `notLeaseNotFound_of_errVarIn`; `checkLeaseRenew.spec`'s post `⌜err ≠ nil → au = true⌝ ∗ …`.
+  2. One deviation in the proof only: `checkLeaseRenew` derives `⌜au = true⌝` past `IsAuthEnabled() = true` as a pure
+     fact (`cases au` inside an `ihave … |={⊤}=> ⌜au = true⌝`), not by `cases au` on the whole goal: the latter left
+     the later goals' `au` unsubstituted and broke the loop's `word` steps.
+  3. The forwarded `404` (`RenewHTTP`'s `applyErrIs` arm at `errors.Is` true) is a marked `sorry` in
+     `LeaseRenew.wp_proof`, pending the R2 extension approved by E #84 7667650367 (`/shared/tmp/lease-fwd404.md`).
+- **Session 46 (2026-12-13): E2 (ii-b), the KV-level grant witness; the member's law and the untrusted rewiring
+  (untrusted, #92 7658355232; design `/shared/tmp/lease-e2-iib.md`).**
+  1. **Defect.** The grant witness `oPg`'s validity is a raft-level fact (`srvRLogLb γrr Pg ∗ ⌜id ∈ logRevGrantIds
+     γk.lm Pg⌝`, Sessions 42-43), which the dist table (`leaseKAUpV`, heap-free, over the KV names only) cannot state,
+     and which forced the server's raft names `γrr` into `kaUp`/`kaUpOk`/`raftLeaseRenew` and the two
+     `LeaseServer.LeaseKeepAlive` specs. Evidence: E2's step 1 (`/shared/tmp/lease-e2-amend.md`, the blocker on
+     `leaseKAUpV`).
+  2. **Change.** The witness is KV-level: `grantSeenK γk id := ∃ γt, id ↪[γk.lt.go]□ γt` (new, `InvRequest.lean`
+     beside `grantedOnceK`, with `grantSeenK_of_grantedOnce`), the persistent half of the grant-once fact the client
+     already holds. The member turns it into a committed prefix itself: `srvRLogLb_of_grantSeen` (new, `GrantFresh.lean`:
+     `kvInv γ γk -∗ srvRaftLogInv γ -∗ grantSeenK γk id ={⊤}=∗ ∃ Pg, srvRLogLb γ Pg ∗ ⌜id ∈ logRevGrantIds γk.lm Pg⌝` at
+     `γk.lm = .revocable`), through `gsInvK_go_mem` (the `go` authority is over the log's grant ids) and
+     `srvRLogLb_of_reqLogLb` (moved down from `dist/AuthOnFloor.lean` to `SrvRaftLog.lean` with `idxEntries`, names
+     and statements unchanged: the converse of `srvReqLogLb_of_rlogLb`).
+  3. **Specs.** `leaseRenewAsPrimary.spec`'s premise `∀ Pg, ⌜oPg = some Pg⌝ -∗ ⌜lm⌝ -∗ srvRLogLb γr.raft Pg ∗ ⌜id ∈
+     …⌝` becomes `□ (⌜oPg.isSome⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ grantSeenK γr.kv id)` (its proof picks `Pg` by the
+     law; the fresh read's index and the not-found arm unchanged); `LeaseRenew.spec`'s, `kaUp`'s (at `q.id`) and
+     `raftLeaseRenew`'s the same; `γrr` drops out of `kaUp`, `kaUpOk`, `raftLeaseRenew` and
+     `LeaseServer.{LeaseKeepAlive,leaseKeepAlive}.spec` (Session 43's gap (a) ripple, reversed). Posts unchanged;
+     `oPg`'s list is now unused by the server (only `isSome`). No axiom's text changes; the trusted `leaseKAUpV`
+     (`S2Interim.lean`) is not touched here (awaiting E).
+- **Session 47 (2026-12-13): E2's table entry, the `LeaseKeepAlive` stream in `etcdLeaseSvc` (trusted text approved,
+  E #84 7669421077; design `/shared/tmp/lease-keepalive.md` §1 E2 with the (ii-b) Up side).**
+  1. **Defect.** `etcdLeaseSvc` (`S2Interim.lean`) has no keep-alive entry, so no client of the dist table can renew a
+     lease or learn its promise (the keep-alive line's (a)). E2's first text was unprovable (Session 46's step 1:
+     `leaseKAUpV` named no grant witness, and the TTL-0 arm asked `leaseEndedK` of every request).
+  2. **Change (exact, as approved).** In `etcdLeaseSvc`, after `LeaseRevoke`, at `.revocable` only:
+     `.stream ⟨leaseKAReqWire, leaseKARespWire, leaseKAUpV γk, etcdLeaseKADnV γk, etcdLeaseKASpecV γk⟩` with
+     `leaseKAUpV γk j q := ⌜q.nb = 0 ∧ q.mb = 0⌝ ∗ realTimeLbXG q.oτ ∗ □ (⌜q.oPg.isSome⌝ -∗ grantSeenK γk q.id)` and
+     `etcdLeaseKADnV`'s TTL-0 arm `⌜r.2 = W64 0⌝ ∗ □ (⌜q.oPg.isSome⌝ -∗ leaseEndedK γk q.id)`; `leaseEndedK` (view,
+     heap-free) `□ (revokeTokK γk id -∗ expiryEvK γk id)`; `realTimeLbXG` `lease.realTimeLbX`'s body at `Gg`. Two
+     heap-free restatements beside them, the design's allowance: the wire parts written out (`pbLeaseKeepAlive*`'s
+     `ty`, `M`, `tree`), and `kaUpAtV γs j q := monoListIdxOwn γs.up j q` (`upAt (Req := pbLeaseKeepAliveRequest)`'s
+     body: `upAt` lives under `HeapGS`). `grantSeenK` is already heap-free and importable (`InvRequest.lean`,
+     `kvDepHF`): no move.
+  3. **Member.** `leaseEnts_rev`'s keep-alive arm: the member's handler must serve the stream entry, which needs a
+     keep-alive served chain (none exists yet, as `v3rpc.etcd_watch_served_chain` for `Watch`); interim, a marked
+     `sorry` (untrusted). Left with it: the view-to-member conversions (`leaseKAUpV γk ⊢ kaUp` at `kvCongr` names,
+     `kaDn ⊢ etcdLeaseKADnV γk` at `au = false`, `upAt = kaUpAtV` and `realTimeLbX = realTimeLbXG` by `rfl`).
+- **Session 48 (2026-12-13): E2's member arm, the keep-alive served chain: a contract gap found, no Lean change.**
+  1. **Defect.** The member's keep-alive handler cannot be run under the server's stream chain `[ims, is]` with the
+     renewal contract as discharged. `raftLeaseRenew_server` fixes the per-call resources
+     `S' := E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr`, so `LeaseServer.LeaseKeepAlive.spec` needs a
+     `levelTok 0` during the handler. The stream run's bundle `srvStreamBundle` (`RunAdapt.lean`) holds exactly one
+     `levelTok 0`, and the chain gives it to etcd's stream interceptor `is` (`srvStreamInterceptorWOk is (levelTok 0)`),
+     whose contract (`InvGrpcStream.lean:1261`) keeps `R` across the handler call: the handler's WP is entered without
+     `R` and `R` comes back only in its post (`R -∗ Ψ v`). The unary contract `srvInterceptorOk` (`InvGrpcBase.lean:865`)
+     lends `R` back to the handler (`R -∗ WP handler {{ … R ∗ (R -∗ Ψ v) }}`), which is how the unary lease handlers get
+     their level-0 token. Watch never needed it (its handler takes `mvccReaders 1 ∗ levelTok 4` only).
+  2. **Evidence.** `etcd_watchMethodOk` (`v3rpc/Results.lean:1752`) frames the interceptors' `HRs` into
+     `srvStreamChainWP_of_okW` and gets them back only after the handler; `srvStreamBundle_watchSlot` splits the bundle
+     into the handler's `mvccReaders 1 ∗ levelTok 4`, the interceptors' `[True, levelTok 0]` and the rest (`srvLgReader`,
+     `srvLeadTimeReader ∗ E.RD`, `srvReadReader ∗ srvBemuReader`): every other part of `S'` is in the rest, only
+     `levelTok 0` is missing.
+  3. **Proposed change (untrusted, for the coordinator to choose).** (a) Give `srvStreamInterceptorWOk` the unary shape:
+     the handler continuation takes `R` and returns it (`R -∗ WP (streamHandlerCall …) {{ … R ∗ (R -∗ Ψ v) }}`), then
+     re-prove `newStreamInterceptor` (its `IsCapabilityEnabled` check runs before the handler, so it should not need
+     `R` during it), `srvStreamChainWP_of_okW` and the watch chain (which just passes `R` through). Or (b) a second
+     `levelTok 0` in the stream bundle (`srvStreamBundle` and the pools that build it: `srvStreamRunOk_of_pools`). Or
+     (c) discharge `raftLeaseRenew` at a level-4 `S'` if `EtcdServer.LeaseRenew` can take its level from the loop's
+     `levelTok v3rpc.ctxErrLvl` (not checked). (a) is the smallest and matches the unary contract.
+  4. **Still to build after the fix** (none of it exists yet): a spec and proof of the generated
+     `_Lease_LeaseKeepAlive_Handler` (as `_Watch_Watch_Handler`'s, `Spec/…/etcdserverpb/`, linked); the promoted
+     `quotaLeaseServer.LeaseKeepAlive` as a `grpcStreamHandlerOk` (as `v3rpc.quotaLease_ttlHandlerOk`); a
+     `ka_streamHandlerOk` from `LeaseServer.LeaseKeepAlive.spec` (as `watch_streamHandlerOk`), its method and run
+     contracts (as `etcd_watchMethodOk`, `etcd_watch_served`), the chain (as `etcd_watch_served_chain`); the
+     conversions of the handoff's step 2; and the plumbing: `leaseEnts_rev`/`leaseEnts_served` take the stream's sreg
+     (`v3rpc.leaseSReg ql ∈ sregs`) and `ims is` with their contracts, passed by `Serve_dist.servesOff_law_holds`.
+- **Session 49 (2026-12-13): Session 48's fix (a), decided: the stream interceptor that weakens the context lends
+  its resource to the handler.**
+  1. **Change (untrusted).** `srvStreamInterceptorWOk` (`InvGrpcStream.lean`) takes the unary `srvInterceptorOk`'s
+     shape: the handler continuation takes `R` and returns it with the result (`R -∗ ∀ st' ci' cd', … -∗
+     WP (streamHandlerCall …) {{ v, ∃ err, ⌜v = #err⌝ ∗ srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}`); the early-error
+     continuation is unchanged. `srvStreamChainWP_of_okW`'s handler continuation lends `RW` the same way (the
+     transparent interceptors' `Rs` still come back only after the call).
+  2. **Re-proved.** `v3rpc.newStreamInterceptor.wp_proof`: `IsCapabilityEnabled` borrows the level-0 token and gives it
+     back before the handler is called (the check is the interceptor's first step), so the token is lent to the
+     handler on both handler paths (`handler_tail`, the leader-required wrapper) and handed back to `Ψ` after it; the
+     wrapper's map removal and `Cancel` need no token. `srvStreamChainWP_of_okW` (both cases); `etcd_watchMethodOk`
+     passes `RW` through (the watch handler does not use it).
+  3. **Effect.** A stream handler under `[ims, is]` gets `levelTok 0` during its call, as the unary lease handlers do:
+     `LeaseServer.LeaseKeepAlive.spec`'s `S'` is then all in the stream bundle. No statement of a top-level result or
+     axiom names `srvStreamInterceptorWOk` directly; it is in `v3rpc.Server.spec`'s and `newStreamInterceptor.spec`'s
+     posts (proved) and in the premises of the start and served-chain statements that take `Server`'s post.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

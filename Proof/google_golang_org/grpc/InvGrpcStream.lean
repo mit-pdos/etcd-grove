@@ -1399,7 +1399,10 @@ whose context `ci'` is a weak one carrying the same incoming metadata (`srvRawSt
 `ctxInMD ci md -∗ ctxInMD ci' md` for every `md`, perheap 1b: etcd's `newStreamInterceptor` passes `ss` unchanged, or, when the
 client requires a leader, a `serverStreamWithCtx` whose context is a `cancellableContext` over
 `WithCancel(ss.Context())`) and returns its result, or returns a non-nil error without calling `h`;
-`R` comes back either way. -/
+`R` comes back either way. It lends `R` to the handler's call, as the unary `srvInterceptorOk` does
+(ledger Session 49, 2026-12-13: the member's keep-alive handler needs the level-0 token during the
+call): the handler's call takes `R` and gives it back with its result, and the interceptor, done
+with it, hands it to the rest (`R -∗ Ψ v`). -/
 def srvStreamInterceptorWOk (ic : GoFunc) (R : IProp GF) : IProp GF :=
   iprop(□ ∀ (Req Rep : StreamMsgT GF) (_ : streamReqModelOf GF Req.ty = some Req)
       (_ : streamRepModelOf GF Rep.ty = some Rep) (Up : Nat → Req.M → IProp GF)
@@ -1407,12 +1410,12 @@ def srvStreamInterceptorWOk (ic : GoFunc) (R : IProp GF) : IProp GF :=
       (γ : StreamNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
       (srv st : GoInterface) (info : Loc) (h : GoFunc) (Ψ : val → IProp GF),
     R -∗ srvRawStreamIs st γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci cd -∗ srvStreamInfoIs info -∗
-    ((∀ (st' : GoInterface) (ci' : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)),
+    ((R -∗ ∀ (st' : GoInterface) (ci' : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)),
         □ (∀ md : GrpcMd, metadata.ctxInMD ci md -∗ metadata.ctxInMD ci' md) -∗
         srvRawStreamIsW st' γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci' cd' -∗
         WP (streamHandlerCall #h #srv #st')
           {{ v, ∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
-            (R -∗ Ψ v) }}) ∧
+            R ∗ (R -∗ Ψ v) }}) ∧
       (R -∗ ∀ err : GoInterface, ⌜err ≠ GoInterface.nil⌝ -∗ go_etcd_io.etcd.cache.v3.srvErrOk err -∗
         Ψ #err)) -∗
     WP (streamInterceptorCall ic #srv #st #info h) {{ Ψ }})
@@ -1426,7 +1429,8 @@ handler or fails** (k8s 7f-4, item 7; `srvStreamChainWP` of `ics ++ [icW]`, as `
 chains grpc-prometheus's and etcd's): with the interceptors' resources (`Rs`, then `icW`'s `RW`), a
 raw server end, an `info`, and both continuations of the handler's call (on a server end of the
 same stream with a weak context carrying the same incoming metadata, its result with the resources
-back; or an early error with them back), the chain's call meets `Ψ`. -/
+back, `icW`'s `RW` lent to the call, as `srvStreamInterceptorWOk` lends it; or an early error with
+them back), the chain's call meets `Ψ`. -/
 theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (icW : GoFunc)
     (RW : IProp GF) (Req Rep : StreamMsgT GF)
     (hreq : streamReqModelOf GF Req.ty = some Req) (hrep : streamRepModelOf GF Rep.ty = some Rep)
@@ -1437,12 +1441,12 @@ theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (
       ([∗list] R ∈ Rs ++ [RW], R) ∗
       srvRawStreamIs st γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci cd ∗
       srvStreamInfoIs info ∗
-      ((∀ (st' : GoInterface) (ci' : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)),
+      ((RW -∗ ∀ (st' : GoInterface) (ci' : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)),
           □ (∀ md : GrpcMd, metadata.ctxInMD ci md -∗ metadata.ctxInMD ci' md) -∗
           srvRawStreamIsW st' γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci' cd' -∗
           WP (streamHandlerCall h #srv #st')
             {{ v, ∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
-              (([∗list] R ∈ Rs ++ [RW], R) -∗ Ψ v) }}) ∧
+              RW ∗ (([∗list] R ∈ Rs ++ [RW], R) -∗ Ψ v) }}) ∧
         (([∗list] R ∈ Rs ++ [RW], R) -∗ ∀ err : GoInterface, ⌜err ≠ GoInterface.nil⌝ -∗
           go_etcd_io.etcd.cache.v3.srvErrOk err -∗ Ψ #err)) ⊢
     srvStreamChainWP Rc #info (ics ++ [icW]) h #srv #st Ψ := by
@@ -1463,15 +1467,16 @@ theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (
       iapply HicW $$ %Req %Rep %hreq %hrep %Up %Dn %γ %ci %cd %srv %st %info %h'
         %(fun v => iprop(Rc ∗ Ψ v)) HR Hst Hinfo
       isplit
-      · iintro %st' %ci' %cd' #Heq #Hst'
+      · iintro HRW %st' %ci' %cd' #Heq #Hst'
         iapply wp_wand_r
-        isplitl [H HRc]
+        isplitl [H HRc HRW]
         · iapply Hh' $$ %_ %_ %(fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ (([∗list] R ∈ [RW], R) -∗ Ψ v))) [H] HRc
+            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ RW ∗ (([∗list] R ∈ [RW], R) -∗ Ψ v)))
+            [H HRW] HRc
           unfold srvStreamChainWP
           iintro HRc
           icases H with ⟨H, -⟩
-          ihave H := H $$ %st' %ci' %cd' Heq Hst'
+          ihave H := H $$ HRW %st' %ci' %cd' Heq Hst'
           iapply wp_wand_r
           isplitl [H]
           · iexact H
@@ -1479,11 +1484,12 @@ theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (
           simp only []
           iframe HRc
           iexact Hv
-        iintro %v ⟨HRc, %err, %Hv, #Hse, HΨ⟩
+        iintro %v ⟨HRc, %err, %Hv, #Hse, HRW, HΨ⟩
         iexists err
         isplitr
         · ipureintro; exact Hv
         iframe Hse
+        iframe HRW
         iintro HR'
         simp only []
         iframe HRc
@@ -1531,16 +1537,17 @@ theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (
           iframe
           isplit
           · icases H with ⟨H, -⟩
-            iintro %st'' %ci'' %cd'' #Heq #Hst''
-            ihave H := H $$ %st'' %ci'' %cd'' Heq Hst''
+            iintro HRW %st'' %ci'' %cd'' #Heq #Hst''
+            ihave H := H $$ HRW %st'' %ci'' %cd'' Heq Hst''
             iapply (wp_mono (Φ := fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗
-              go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+              go_etcd_io.etcd.cache.v3.srvErrOk err ∗ RW ∗
               (([∗list] R ∈ R :: (Rs ++ [RW]), R) -∗ Ψ v)))) $$ H
-            iintro %v ⟨%err, %Hv, #Hse, HΨ⟩
+            iintro %v ⟨%err, %Hv, #Hse, HRW, HΨ⟩
             iexists err
             isplitr
             · ipureintro; exact Hv
             iframe Hse
+            iframe HRW
             iintro HRs'
             iexists err
             isplitr
