@@ -51076,3 +51076,14 @@ The first-start proof also takes two credits from reduction steps in
 `bootstrapBackend`. One goes to the file wand to register the open. The
 second comes back on success to register the running handles. The
 legacy proof ignores these credits. Neither existing API changes.
+
+### I-B, I-F. Use the open update at the generation's actual local context
+
+Record the shared `bornOpenGlue.law` in `m1/DataBornOpenLaw.lean`. Its
+producer is the born store open proof. The first-start caller consumes
+the update at `atCtxD L`, exactly the context of the store invariant and
+the client update. Keep the restart flag in the commit result so that a
+first start always returns the client's Q, even for an existing file.
+`DataBornBackend` uses this contract, the first-start backend proof,
+the link's existing hook law and the sync transition. The actual caller
+still needs the open proof and the existing meta-read law.
