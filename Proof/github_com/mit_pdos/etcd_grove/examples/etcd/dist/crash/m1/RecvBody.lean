@@ -108,7 +108,7 @@ theorem recv_body_insert (c : DataNU) (eqD : backend.Data → backend.Data → P
   isplitr; · ipureintro; exact h
   iapply BigSepM.bigSepM_insert_delete.2
   isplitr
-  · iexists j; iframe Hs Hp; ipureintro; rfl
+  · iexists j, V; iframe Hs Hp; ipureintro; exact ⟨rfl, fun _ h => h⟩
   cases hj : d.snaps !! uint.nat j with
   | none =>
     have he : GMap.delete (uint.nat j) d.snaps = d.snaps := by
@@ -121,8 +121,8 @@ theorem recv_body_insert (c : DataNU) (eqD : backend.Data → backend.Data → P
     rw [he2]
     iexact Hsn
   | some D =>
-    icases (BigSepM.bigSepM_delete (Φ := fun t D => iprop(∃ k : w64,
-      ⌜uint.nat k = t⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k D)) hj).1 $$ Hsn with ⟨-, Hrest⟩
+    icases (BigSepM.bigSepM_delete (Φ := fun t D => iprop(∃ (k : w64) (V : backend.Data),
+      ⌜uint.nat k = t ∧ ∀ D0, eqD D0 V → eqD D0 D⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k V)) hj).1 $$ Hsn with ⟨-, Hrest⟩
     iexact Hrest
 
 end Perennial.EtcdGrove.etcd_dist.Skel

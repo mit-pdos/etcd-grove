@@ -601,10 +601,11 @@ theorem restDBRP_monoRmF (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   ipureintro; exact hf
 
 /-- `dataRunB`'s state has nothing pending and no rename. -/
-theorem dataRunB_saved (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (o : Prop) (r : Option Nat)
+theorem dataRunB_saved (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (r : Option Nat)
     (L : GooseLocalGS GF) (d : DA) (KB : backend.Data → backend.Data → IProp GF) (Rm : w64 → IProp GF)
     (ko : Option (w64 × backend.Data)) :
-    ⊢ dataRunB c img o r L d KB Rm ko -∗ dataRunB c img o r L d KB Rm ko ∗ ⌜d.pend = none ∧ d.ren = none⌝ := by
+    ⊢ dataRunB c img eqD o r L d KB Rm ko -∗ dataRunB c img eqD o r L d KB Rm ko ∗ ⌜d.pend = none ∧ d.ren = none⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro H
   iunfold dataRunB at H
@@ -695,7 +696,7 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   imod bornRun_revive c img eqD L γf g WLb o d w' x p u r $$ Hgd Hh Hb with HF
   iunfold bornRunF at HF
   icases HF with ⟨⟨%γc, %ko, %hko, Hfr, Hrun⟩, #Hlb⟩
-  icases dataRunB_saved c img (noRecord w') d.prov L d (kbStageB c γc g.γb d.prov) (rmTB γf WLb) ko $$ Hrun
+  icases dataRunB_saved c img eqD (noRecord w') d.prov L d (kbStageB c γc g.γb d.prov) (rmTB γf WLb) ko $$ Hrun
     with ⟨Hrun, %hpr⟩
   -- (ledgers d5730d0312c, "the live install's lend") the removal facts weakened to the live law through the
   -- taken-index row, away from the install in flight, whose image the lend record revives
@@ -1231,12 +1232,12 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     (A A2 : List Nat) (SD : Nat → IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
-    (hrc : rcAtF γf g.γrc) (hlose : o ≠ 0 ∨ noRecord w') :
+    (hrc : rcAtF γf g.γrc) (hlose : o ≠ 0 ∨ noRecord w') {js0 : Ino} {γo0 γc0 : GName} {odb : Option backend.Data} :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d .ropen -∗ recRowB g.γrc γf WLb d -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.ropen js0 γo0 γc0 odb) -∗ recRowB g.γrc γf WLb d -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       (∃ (Dl Dn D' : backend.Data) (C' : List LogEntry), skelClb c.γ.cl C' ∗
