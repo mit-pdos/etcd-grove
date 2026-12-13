@@ -53043,3 +53043,27 @@ Decision: as above (codex-1's ruling 7680496759; interface posted to lead 71, 76
   both arms of lead 71's `floorNz` (the restart keep proves the wand for any `HN` from `hBoot.2 hb`, `hb : 0 <
   cl.bootLen` retained beside the restart log into `storeAnchorR`; the first start refutes the boot arm by the unsynced
   boot pin); the restart `WK`'s refutation then goes.
+
+### 2026-12-13 · I-W · The member's `HN` is `floorNz γf`, both arms; the restart keep reads it from its boot bound (WAL lead 77; codex-1 #92 7680658731, 7681013406, 7681022972)
+
+- **Defect** (lead 71, #92 after 7680991219): `ImgR.HN L γf := walPinNz γf` covers only the handed arm. A restart
+  generation's floor can be positive with no live `walPinNz` (its slot is shot at tag `0`), so the floor rows' witness
+  `floorNz γf := (∃ w0, walBootPin γf w0 ∗ ⌜walSyncedPos (walOf w0)⌝) ∨ walPinNz γf` does not reach the cores through
+  `□ (walPinNz γf -∗ ⌜walSyncedPos …⌝)`; the restart keep's `□ (HN -∗ False)` stood in for the boot arm.
+- **Change:**
+  1. `floorNz` (with `floorNz_boot`, `floorNz_handed`, `floorNz_fresh`, `walSyncedPos_restart`) moves into a new defs
+     module `skel/WalFloorNz` (imports `WalPinF`, `Maps`), below `ImgR`'s realization; lead 71's `DataFloorDefs`
+     imports it and drops its own `floorNz`/`floorNzK` (`floorNzK = walPinNz`, agreed). Real `ImgR.HN L γf := floorNz γf`.
+  2. `storeAnchorR` gains `0 < γn.cl.bootLen` (rule 2: the restart rows' `hb`, carried): `seamWI.WOh`'s pure conjunct
+     gains `0 < c.γ.cl.bootLen` (produced by `restart_rows`, which takes `hb`), `seamBasePr` gains it (`seams_facts`),
+     and `seamHandoff` deposits it in the anchor.
+  3. `real/WalCrashW33{,R}`: the keep's `□ (HN -∗ False)` goes; the wand is proved for **any** `HN`: post-handoff by
+     `hBoot.2 hb` (the anchor's `hb`), pre-handoff by `walRestOkR_syncedPos_law_holds`. `WalOpenLinked`'s restart `WK`
+     drops `□ (walPinNz γf -∗ False)` (and `walLbF_set` its output).
+  4. The first start's keep holds `□ (floorNz γf -∗ walHandedNz νk.ν)` (`floorNz_fresh`: boot arm refuted at the
+     unsynced boot pin `hns`, handed arm by `walPinNz_handed`), replacing `□ (walPinNz γf -∗ walHandedNz νk.ν)`.
+  5. The restart open's boot pin is at a synced WAL (`walSyncedPos_restart`: `w = walAbsOfHist md Hs |Hs|`, `walNz Hs ≠
+     []`), so `floorNz γf` holds there by its boot arm (`floorNz_boot`): the producer the floor rows read at a restart.
+- Untrusted (defs tier, I-W/I-S); theorem A's closure moves (ClosureChk at the push). No axiom, trusted text or final
+  statement moves.
+Decision: as above (codex-1's rulings 7680658731, 7681022972).
