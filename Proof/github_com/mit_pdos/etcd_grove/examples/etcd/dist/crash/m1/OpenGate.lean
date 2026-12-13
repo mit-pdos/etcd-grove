@@ -111,15 +111,15 @@ The receipt bound below is the one used by `writeGate`. -/
 theorem openingGate_seed (c : DataNU) (γc γb : GName) (r : Option Nat)
     (γ : ApplyNames) (Dl Dn : Data) (m : MetaCI) (hm : metaIs Dn m) :
     kbStageB (GF := GF) c γc γb r Dl Dn ⊢ kbStageB c γc γb r Dl Dn ∗
-      openingGate 2 γb γ Dn ∗ (⌜m.1 = W64 0⌝ ∨ monoNatLbOwn γb 2) := by
+      openingGate 1 γb γ Dn ∗ (⌜m.1 = W64 0⌝ ∨ monoNatLbOwn γb 1) := by
   iintro HK
   icases writeGate_open c γc γb r Dl Dn $$ HK with ⟨HK, #HG⟩
   iframe HK
-  ihave #Hbefore : beforeRelease 2 γb Dn $$ []
-  · rw [show beforeRelease (GF := GF) 2 γb Dn = writeGate γb Dn from rfl]; iexact HG
+  ihave #Hbefore : beforeRelease 1 γb Dn $$ []
+  · rw [show beforeRelease (GF := GF) 1 γb Dn = writeGate γb Dn from rfl]; iexact HG
   isplitr
   · iunfold openingGate; ileft; iexact Hbefore
-  · iapply beforeRelease_idx 2 γb Dn m hm $$ Hbefore
+  · iapply beforeRelease_idx 1 γb Dn m hm $$ Hbefore
 
 /-- I-F. At first start, the actual open preimage supplies the condition on the
 boot link and the lock guard for every choice of future backend names. -/
