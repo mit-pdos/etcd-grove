@@ -44426,3 +44426,20 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
   `W ≠ ∅` and the guarded equality, which every caller has; its post is weaker ahead of the cursor; `rnRestartOk` and
   `specBatch` lose a conjunct/premise). No axiom, trusted text or final statement.
 - **Decision:** coordinator (ruling 2, I-N), carried out by member-start lead 18.
+
+## 2026-12-12 — Step D (spec side): the merged message's ahead arm inside the boot window (I-N; member-start lead 18)
+
+- **Specs:** `replayConfigRead` (gains the image's index `ci`), hence `replayImageMetadata`'s non-boot arm; the
+  internal `replayConfigRead_of_snapshot` (ReplayConfigRead, no user yet).
+- **Defect:** ahead of the apply cursor and not covered by the replay's terms, the sender reads the frozen backend's
+  `confState` key, which `replayConfigRead` required to decode to the voters' (`epCsVoters`). An image inside the boot
+  batch (a restart whose backend is at `ci < bootLen`) stores the boot prefix's conf state, so no caller could supply it
+  there.
+- **Change:** the decoded conf state is `epCsSnap γs (uint.nat ci) p`, a certifiable membership at `ci` (the voters'
+  past the boot log, by its guard), which is what the merged message's post (step 2) reports. The legacy members' map
+  (`replaySnapshotMembers`) stays at the voters (`epCsSnap_of_voters`). `replayConfigRead_of_snapshot`'s present-key
+  arm decodes to `epCsSnap` at `ci`.
+- **Polarity / reach:** premise side (a weaker obligation on the merged message's callers; the post unchanged). No
+  axiom, trusted text or final statement. The producer (the backend's members row at `ci`, `confRowW`) is step D's
+  restart core.
+- **Decision:** member-start lead 18 (untrusted; no approval needed).
