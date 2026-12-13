@@ -123,8 +123,9 @@ theorem lessorBackend_real
       wp_apply (hLI d.γB d.P W Pk Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
         $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, HPr, Ho, -⟩
       · iright
-        iframe Hrun
-        ipureintro; exact hf
+        isplitr
+        · ipureintro; exact hf
+        iapply backend.hookBL_of_triple $$ Hrun
       iapply HΦ'
       iunfold lessorLk
       iexists st

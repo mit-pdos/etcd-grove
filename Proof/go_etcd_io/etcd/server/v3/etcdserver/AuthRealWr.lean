@@ -1608,7 +1608,7 @@ theorem lk_lock (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (
     · iright
       isplitr
       · ipureintro; exact hf
-      iexact Hhr
+      iapply backend.hookBL_of_triple $$ Hhr
     imod Hfin $$ HQ with ⟨HPk, HPost⟩
     ihave HHk := Hplb $$ Hpl
     imod lk_claim γ d q0 W Pk Hk Pr Post cs hs rc w st Hbr bs Hfree $$ [$Hl $HW $HPk $HPost $Hq $HHk $Hlq $Hro $Hbt $Hsw $HPr]

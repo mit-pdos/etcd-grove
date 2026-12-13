@@ -179,8 +179,9 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   wp_apply (hLI d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be tx backend.rdOpen DFrac.discard E.f Pre Q)
     $$ [$Pbe $HBd $Htx $Ho $Hhk $HPre Hrun] as ⟨%st, Hlk, %Hfree, HW, HQ, -, Ho, -⟩
   · iright
-    iframe Hrun
-    ipureintro; exact hfnn
+    isplitr
+    · ipureintro; exact hfnn
+    iapply backend.hookBL_of_triple $$ Hrun
   imod Hcl $$ HQ with ⟨HPk', HPost⟩
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   icases backend.isBackend_b d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ HBd with ⟨%t', %rt, %db, %lg', -, -, -, -, -,

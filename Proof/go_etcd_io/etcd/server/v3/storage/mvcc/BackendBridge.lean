@@ -1891,8 +1891,9 @@ theorem bt_lockIn (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF)
   wp_apply (hLI γ P W Pk Pr b t rdOpen DFrac.discard f Pre Q) $$ [$Hb $Ht $Ho $Hhk $Hpre]
     as ⟨%st, Hl, %Hfree, HW, HQ, HPr, Ho, -⟩
   · iright
-    iframe Htr
-    ipureintro; exact hf
+    isplitr
+    · ipureintro; exact hf
+    iapply backend.hookBL_of_triple $$ Htr
   iapply HΦ
   iframe HW HQ
   isplitl [Hl Hwb HPr]

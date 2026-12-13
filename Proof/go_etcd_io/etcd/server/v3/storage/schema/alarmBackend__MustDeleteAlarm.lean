@@ -73,8 +73,9 @@ theorem schema.alarmBackend.MustDeleteAlarm.wp_proof
   wp_apply (hLI d.γB d.P W P Pr d.be t backend.rdOpen DFrac.discard f Pre Q)
     $$ [$Hbpkg $HB $Ht $Ho $Hhk $Hpre Hrun] as ⟨%st, Hl, %Hfree, HW, HQ, HPr, Ho, -⟩
   · iright
-    iframe Hrun
-    ipureintro; exact Hf
+    isplitr
+    · ipureintro; exact Hf
+    iapply backend.hookBL_of_triple $$ Hrun
   ihave HPP := Hcl $$ HQ
   imod HPP with ⟨HP, HPost⟩
   (try wp_auto)
