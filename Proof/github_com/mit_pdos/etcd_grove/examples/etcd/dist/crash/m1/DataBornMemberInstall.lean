@@ -177,6 +177,27 @@ theorem bornInstall_moved (c : DataNU) (L : GooseLocalGS GF) (j : w64) (J i0 i :
   iframe Hs Hsrc
   ipureintro; exact ⟨rfl, bootSnap.snapDBPath_child _ _, snap.snapDBName_nameOk j, hs, hw⟩
 
+/-- While the rename is pending, every share of the same source name
+sees it deleted. In particular a successful source lookup excludes a
+second rename, even when the caller holds a different fraction. -/
+theorem bornInstall_source_deleted (c : DataNU) (L : GooseLocalGS GF) (j : w64)
+    (J i : Ino) (x : Nat) (e : Fs.LogEntry) (q : Qp) (h : NamesH) :
+    bornRenSrc c L (uint.nat j) J i x e ∗
+      osNames (L := atCtxD L) J (.only [snap.snapDBName j]) (DFrac.own q) h ⊢
+      ⌜h.cur !! snap.snapDBName j = none⌝ := by
+  iintro ⟨Hsrc, Hcode⟩
+  iunfold bornRenSrc at Hsrc
+  icases Hsrc with ⟨%k, %b, %h0, ⟨%hk, %hpe, %hb, -, -⟩, Hs, -⟩
+  have ek : k = j := by word
+  subst k
+  rw [bootSnap.snapDBPath_child] at hpe
+  have eb := (snapCrash.child_inj (snap.snapDBName_nameOk j) hb hpe).2
+  subst b
+  ihave %eh := osNames_agree (L := atCtxD L) J (.only [snap.snapDBName j]) _ _ _ h $$ Hs Hcode
+  subst h
+  ipureintro
+  exact GMap.lookup_delete _ _
+
 end source
 
 variable [hG : HeapGS .hasLC GF]
