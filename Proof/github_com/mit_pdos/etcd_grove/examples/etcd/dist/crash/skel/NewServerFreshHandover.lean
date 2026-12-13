@@ -215,6 +215,7 @@ last step (ledger 2026-12-12, "the fresh keep's handover at NewServer's last ste
 handles at the floor `γf` the data store chose, the data directory share, and the wand that finishes the common built
 row once W27's seam supplies its running rows at those names. -/
 def freshReturn (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName)
+    (Rn : GooseLocalGS etcdDistGF → GName → GName → WalNamesK etcdDistGF → WalH etcdDistGF → IProp etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF)
     (lg : Loc) (γn : NetNames etcdDistGF) (id : w64) (γl : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -222,6 +223,9 @@ def freshReturn (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GNa
       (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF) (γil : GName),
     ⌜γrn.id = id ∧ ρ.rd.raft.raft.snapLoc γrn.id = some γsd ∧ R.cfgOk cfg⌝ ∗
     R.CodeWF L γw γf wh ∗ R.CodeDF L γd γf bk ∗ dataHalfKA cfg.DataDir' ∗
+    -- (I-W, I-R; WAL lead 23, ledger "W02's `freshSeam.law`: the node's WAL rows carried from the give") the started
+    -- node's own WAL rows (raft's lend's take-back at its deposit and lent WAL), for `freshSeamW.law`
+    □ Rn L γw γf γrn.walK γrn.wal.h ∗
     freshComplete R KS L srv ρ E₀ lg γn id γl γw γd γf γrn i0 ci E γil)
 
 /-- I-S, I-W (ledger "the fresh core starts raft at the seam's snapshot hook"). **The received-snapshot row at a first
@@ -242,8 +246,9 @@ abbrev ImgR.freshRecv.spec (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) 
 
 /-- I-F. The member's first NewServer call through the success boundary
 where the running store rows are needed. -/
-abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName) (c : ClusterNames) (d : Deployment)
-    (boot : List LogEntry) (i : Nat) : Prop :=
+abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName)
+    (Rn : GooseLocalGS etcdDistGF → GName → GName → WalNamesK etcdDistGF → WalH etcdDistGF → IProp etcdDistGF)
+    (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
     L.goose_go_local_context = lctx →
@@ -258,7 +263,7 @@ abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (ImgR.IB R).code γm L .fresh -∗
       server.MainLogger.nsStepB
-        (fun srv ρ E₀ γl => freshReturn R KS γsd L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) γl)
+        (fun srv ρ E₀ γl => freshReturn R KS γsd Rn L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) γl)
         (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
 
 set_option maxHeartbeats 3200000 in
@@ -270,11 +275,13 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (i : Nat) (γsd : GName)
     -- (WAL lead 17) raft's lend's hook and receipt families (`codeR_lend.law`'s), the realization's
     (SdL : GooseLocalGS etcdDistGF → GName → w64 → IProp etcdDistGF) (Rc : GooseLocalGS etcdDistGF → GName → GName → IProp etcdDistGF)
+    -- (WAL lead 23) raft's lend's node-row family (`codeR_lend.law`'s), the realization's
+    (Rn : GooseLocalGS etcdDistGF → GName → GName → WalNamesK etcdDistGF → WalH etcdDistGF → IProp etcdDistGF)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
     (hSO : Robust.MemberDiskI.StartOk c d bl)
     (hCore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      bootFreshK.law R L → codeR_lend.law R SdL Rc L → NewServer.specFreshK R SdL Rc L)
+      bootFreshK.law R L → codeR_lend.law R SdL Rc Rn L → NewServer.specFreshK R SdL Rc Rn L)
     (hOpen : ∀ (L : GooseLocalGS etcdDistGF) (ρ : ReqNames) (γil r : GName),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ρ.rd.raft = ⟨{ c.γ with reg := r }, [], W64 0⟩ → ρ.rd.kv.c0 = W64 0 →
@@ -285,7 +292,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L)
     (hWs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law R L)
     (hLend : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law R SdL Rc L)
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law R SdL Rc Rn L)
     (hMarsh : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hnn : mvcc.api.names_nonempty.law)
@@ -309,7 +316,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hRowsP : ∀ L, Persistent (R.rows L))
     -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook") the received row at the seam's hook
     (hRecv : ImgR.freshRecv.spec R KS γsd c (memberIdD d i)) :
-    newServerFresh.toHandover R KS γsd c d bl i := by
+    newServerFresh.toHandover R KS γsd Rn c d bl i := by
   intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -630,7 +637,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- On success package the common built row at the seam chosen by handover.
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h, %HE,
-    ⟨%hl, %bkl, Hcw, Hcd⟩, Hstk, Hwb, Hbg, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli,
+    ⟨%hl, %bkl, Hcw, Hcd⟩, #HRn, Hstk, Hwb, Hbg, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli,
     Httl, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
@@ -671,6 +678,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   iunfold srvStop.keepL at Hkeep
   icases Hkeep with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hdir⟩
   iframe Hcw Hcd Hdir
+  isplitr
+  · obtain ⟨-, -, -, hrh, -⟩ := HE
+    rw [hrh]; iexact HRn
   iunfold freshComplete
   iintro %f %hk %hStart HQo HQs HRD Hview #Hcb Htk
   iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf
@@ -719,8 +729,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
 keep's handover at NewServer's last step"): at `NewServer`'s return, after the fresh keep's handover, from the code's
 live WAL and data handles at the floor `γf` the data store chose and the data directory share, the seam `KS` at those
 names gives, by an update at `⊤` (no `notCrashed`: it runs at the value), the running rows `freshComplete` takes: the
-start facts and the member's snapshot location, raft's `Qo`, the WAL's `Qs`, the data's `RD`, raft's WAL view, the
-removal agreement, durable WAL receipt and backend inode ticket provider. -/
+start facts and the member's snapshot location, the data's `RD`, raft's WAL view, the
+removal agreement, durable WAL receipt and backend inode ticket provider. (WAL lead 23) Raft's `Qo` and the WAL's `Qs`
+at the started node are `freshSeamW.law`'s, from the node's own WAL rows `freshReturn` carries. -/
 abbrev freshSeam.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -732,16 +743,29 @@ abbrev freshSeam.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd 
       ∃ f : Bool, ⌜(∀ s c0, SrvLent.startOk ((KS L γw γd γf).modeAt s c0)) ∧
         (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0 ∧
         (KS L γw γd γf).Rm = (R.FD L).Rm γd γf ∧ RestartSeam.cb.law (KS L γw γd γf)⌝ ∗
-      (KS L γw γd γf).Qo γrn ∗ (KS L γw γd γf).Qs i0 γrn.wal.h ∗ (KS L γw γd γf).RD ∗
+      (KS L γw γd γf).RD ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗
       (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
         backend.bPathQ γB.db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 γB i0 J (W64 0))
+
+/-- I-W, I-R. **W27's WAL rows at a first start** (WAL lead 23, ledger "W02's `freshSeam.law`: the node's WAL rows carried
+from the give"; codex-1's caller tie): from the code's live WAL handle at the floor `γf` and the started node's own WAL
+rows (`freshReturn`'s `Rn`, raft's lend's take-back at the node's deposit `γrn.walK` and lent WAL `γrn.wal.h`), the seam's
+raft `Qo` at the node and WAL `Qs` at its WAL; the handle is given back (`freshSeam.law` takes it). -/
+abbrev freshSeamW.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
+    (Rn : GooseLocalGS etcdDistGF → GName → GName → WalNamesK etcdDistGF → WalH etcdDistGF → IProp etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    ∀ (γw γd γf : GName) (wh : Loc) (γrn : RNNames etcdDistGF) (i0 : Fs.Ino),
+    ⊢ R.CodeWF L γw γf wh -∗ □ Rn L γw γf γrn.walK γrn.wal.h ={⊤}=∗
+      R.CodeWF L γw γf wh ∗ (KS L γw γd γf).Qo γrn ∗ (KS L γw γd γf).Qs i0 γrn.wal.h
 
 /-- I-F, I-M. **Law (4) at a first start** from the constructor through the handover (`toHandover`) and W27's supply
 (`freshSeam.law`): the supply runs at `NewServer`'s value, under the WP's postcondition update (`wp_fupd`). -/
 theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (hH : newServerFresh.toHandover R KS γsd c d bl i) (hS : freshSeam.law R KS γsd)
+    (Rn : GooseLocalGS etcdDistGF → GName → GName → WalNamesK etcdDistGF → WalH etcdDistGF → IProp etcdDistGF)
+    (hH : newServerFresh.toHandover R KS γsd Rn c d bl i) (hSW : freshSeamW.law R KS Rn) (hS : freshSeam.law R KS γsd)
     (hStart : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       SrvLent.startOk ((KS L γw γd γf).modeAt s c0) →
@@ -768,10 +792,11 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KS : RestartSeams 
     ileft
     iexact Herr
   iunfold freshReturn at Hret
-  icases Hret with ⟨%γw, %γd, %γf, %wh, %bk, %cfg', %γrn, %i0, %ci, %E, %γil, %hr, Hcw, Hcd, Hdir, Hfin⟩
+  icases Hret with ⟨%γw, %γd, %γf, %wh, %bk, %cfg', %γrn, %i0, %ci, %E, %γil, %hr, Hcw, Hcd, Hdir, #HRn, Hfin⟩
   obtain ⟨hid, hsl, hcok⟩ := hr
+  imod (hSW ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf wh γrn i0) $$ Hcw HRn with ⟨Hcw, HQo, HQs⟩
   imod (hS ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf wh bk cfg' γrn i0 ci E hsl hcok) $$ Hcw Hcd Hdir
-    with ⟨%f, %hk2, HQo, HQs, HRD, Hview, Htk⟩
+    with ⟨%f, %hk2, HRD, Hview, Htk⟩
   obtain ⟨hok, hmem, hrm, hcb⟩ := hk2
   icases hcb i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hcb⟩
   iunfold freshComplete at Hfin

@@ -369,7 +369,8 @@ theorem NewServer.wp_proofFreshCore
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L)
     (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
-    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc L) :
+    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF)
+    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc Rn L) :
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
     -- `hG`'s, not at `L`
     letI : GooseLocalGS GF := hG.goose_localGS
@@ -496,6 +497,8 @@ theorem NewServer.wp_proofFreshCore
               γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
             -- (W02, ledger 2026-12-12) what the fresh keep's handover `Hho` gave at the last step
             Ko ∗
+            -- (I-W, I-R; WAL lead 23) the node's own WAL rows, from raft's lend's take-back
+            □ Rn L γw γf γrn.walK h ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
@@ -747,7 +750,7 @@ theorem NewServer.wp_proofFreshCore
   iunfold rnStartOwn at Hown
   icases Hown with ⟨Hloop, %HwkX, HQa⟩
   -- (WAL lead 11) the take-back refutes the WAL's unlent evidence; `Hho` takes it with the second credit
-  icases HQaU $$ HQa with ⟨#HnU, #HRc⟩
+  icases HQaU $$ HQa with ⟨#HnU, #HRc, #HRn⟩
   ihave Hho := Hho $$ Hlc2 Hlc3 HnU HRc
   (try wp_auto)
   -- the configuration, field by field from here on
@@ -2622,6 +2625,9 @@ theorem NewServer.wp_proofFreshCore
   -- (W02) the handover's outputs
   isplitl [HKo]
   · iexact HKo
+  -- (WAL lead 23) the node's WAL rows, at the started node (`Hrnν`)
+  isplitr
+  · rw [← Hrnν]; iexact HRn
   -- (G2) the snapshot directory's crash token (the lender's take-back is the keep's: dropped here)
   isplitl [HsvStk]
   · iexact HsvStk

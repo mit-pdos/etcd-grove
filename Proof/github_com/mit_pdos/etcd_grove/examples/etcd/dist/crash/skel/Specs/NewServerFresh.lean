@@ -68,7 +68,8 @@ end of `NewServer` takes (`fresh_handover`; until 2026-12-12 `Start` took them, 
 boot-only realization's law (4), `NewServerFreshLaw4.lean`, deleted then, took this triple).
 `NewServerFreshCoreLinked.lean` proves it. -/
 abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp GF)
-    (Rc : GooseLocalGS GF → GName → GName → IProp GF) (L : GooseLocalGS GF) : Prop :=
+    (Rc : GooseLocalGS GF → GName → GName → IProp GF)
+    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) (L : GooseLocalGS GF) : Prop :=
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
     -- `hG`'s, not at `L`
     letI : GooseLocalGS GF := hG.goose_localGS
@@ -196,6 +197,9 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
               γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
             -- (W02, ledger 2026-12-12) what the fresh keep's handover `Hho` gave at the last step
             Ko ∗
+            -- (I-W, I-R; WAL lead 23, ledger "W02's `freshSeam.law`: the node's WAL rows carried from the give") the
+            -- node's own WAL rows, from raft's lend's take-back at the started node's deposit and lent WAL
+            □ Rn L γw γf γrn.walK h ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
@@ -271,9 +275,13 @@ fresh handover reads the keep from raft's lender") It takes and returns the vaca
 from the take-back `Qa` (for the fresh handover, which then refutes the member invariant's unstarted raft part). (WAL
 lead 17, 2026-12-13; ledger "W02's `hWh`: P1 fails …", A) The lend is at the floor `γf` the data store pinned, at the
 realization's hook `SdL L γf`, and the take-back also gives the realization's persistent receipt `Rc L γw γf` (the WAL
-store's records at `γf`, set at the give), which the fresh keep's handover takes (`ImgR.walHandover.spec`). -/
+store's records at `γf`, set at the give), which the fresh keep's handover takes (`ImgR.walHandover.spec`). (WAL lead 23,
+ledger "W02's `freshSeam.law`: the node's WAL rows carried from the give") The take-back also gives the realization's
+node rows `Rn L γw γf νk h` at the deposit `νk` and the lent WAL `h` (the core keeps them at the started node, for
+`freshSeamW.law`). -/
 abbrev codeR_lend.law (SdL : GooseLocalGS GF → GName → w64 → IProp GF)
-    (Rc : GooseLocalGS GF → GName → GName → IProp GF) (L : GooseLocalGS GF) : Prop :=
+    (Rc : GooseLocalGS GF → GName → GName → IProp GF)
+    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (γ : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (γw γd γc γt γa γh γp γcl γs : GName)
     -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook"; WAL lead 17, ledger "W02's `hWh`: P1
@@ -292,7 +300,7 @@ abbrev codeR_lend.law (SdL : GooseLocalGS GF → GName → w64 → IProp GF)
       ∃ (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF),
         rnFreshLendK γ id h x (SdL L γf) Qr Qa ∗ token (GF := GF) γh ∗ nodeVacantA γ.cl id x ∗
         notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-        □ (∀ νk, Qa νk -∗ □ (R.U L γw -∗ False) ∗ □ Rc L γw γf)
+        □ (∀ νk, Qa νk -∗ □ (R.U L γw -∗ False) ∗ □ Rc L γw γf ∗ □ Rn L γw γf νk h)
 
 /-- (D, the data helper's; G2 item 4, with the lead's B1/B2/F-B2/F-Lk rulings) **The server's rows of the open backend
 after `Finalize`** (`bootstrap.go:302-345`, `:584-599`, `:63-70`): from the data store's code side after the walk
