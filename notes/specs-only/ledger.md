@@ -52570,3 +52570,106 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
   code's half at `walMetaEnc id cid`) and `hwe` gives `walMetaEnc id cid = h.md`.
 - **Theorem A's closure:** `memberRH` (the member's `RH`) gains `γsd` and the two families, so the closure of
   `etcdBootCOff_img`'s type changes there (untrusted: theorem A is intermediate); checked by ClosureChk with the commit.
+## I-R. Positive-term evidence for released Raft replies (G2, 2026-12-13)
+
+A follower's pending outbox lacks durable evidence before enter. For the ordinary
+Ready cut, retain the fact from cutClose_set that the cut's maps contain a campaign
+key at the current term. Use that key only when the batch supplies durFrags. The
+leader fast path can use the existing isLeader campaign record immediately.
+At positive terms either source yields enteredPositive for the sender, a persistent
+fragment of reCamp that contradicts the initial durable state. Include MsgAppResp
+and MsgHeartbeatResp in replicationFrom so that the actual source can be used.
+These changes strengthen untrusted postconditions using existing I-R resources.
+They require no new ghost ownership, change to the trusted model, restriction to
+static mode or change to the final theorem.
+
+## I-R. Bound ordinary reply terms at the Ready cut (G2, 2026-12-13)
+
+The ceiling exception of OutTermOk is for votes. At send, exclude MsgAppResp
+and MsgHeartbeatResp from that exception. Both inherit the actual node term
+and the resulting bound survives term increases. SentMsgShape already says
+both response terms are nonzero. Retain the resulting enteredPositive evidence
+on released replies in a nonempty bootstrap cluster. This strengthens only
+untrusted proof invariants and imposes no client-side precondition.
+
+## I-R. Replication replies at the node.run network receive (G2, 2026-12-13)
+
+Retain replyEntered from ApiImpl.sentMsg in the untrusted channel predicate
+netP and the actual network Step wrapper. The same message determines the
+response type and From. Local ReadIndex, transfer, forget and status messages
+cannot be replication replies. This exposes the existing sender fact at the
+receiver without requiring evidence from any external caller. The snapshot
+load test uses the concrete Progress points-to and an implication from its
+RecentActive field when true, scoped to a nonself leader peer. It changes no
+trusted or public specification.
+
+### 2026-12-13 · I-S, I-B, I-W. Keep the pinned WAL fact through the fresh directory calls
+
+At `FDB`, the first-start `dataU.bootstrapSnapshot.spec` must produce
+`snapUB` with the initial WAL bound at the same floor as `snapHB`.
+The old `isDataStoreUM` supplied only the store handle and the made
+member directory. The bound is already persistent in `dataInvB`,
+returned separately by `allocB_stores_pinned`. The paired Lean check
+covered that allocation, both directory touches and both snapshot
+modes at the deployed member.
+
+Decision. Pair `FDB.isDataStoreU`, `isDataStoreUD` and `isDataStoreUM`
+with this same `dataInvB`. Keep the allocator's separate copy for the
+crash path. The two successful touches frame the copy through to the
+snapshot call. There `bornPinD_agree` identifies the floor for the
+bound. Leave `isDataStoreUS`, all later handles, the generic `DataUI`
+and the trusted contracts unchanged. Use the existing lent and held
+directory proofs at the member.
+
+### 2026-12-13 · I-L, I-B. W02 `hMS`: the locked clauses proved, the unlocked clause a named input (D67 lead 7)
+
+**Spec.** `bootstrapBackend.metaSnap.law` (`BootBackendLaws.lean`), W02's `hMS` at the born store (`FDB`).
+
+**Defect.** The law is an open premise. Its `bootMetaAt` has three parts: `ReadTx` returns the shared read
+transaction, its locked reads (`metaReadTx`, `RLock`/`RUnlock` around the meta keys and the `storageVersion`
+key), and its unlocked reads by the batch lock's holder (`metaReader … (token γ.pend ∗ metaSlot)`). The first
+two follow from the backend's proved specs and D67 lead 6's `rt_metaView` (`MetaViewBackend.lean`). The third
+does not hold at today's batch-lock resource, which gives the reader no `rtHeldBL`. It needs the 3c conclusion
+(`ulBL3c`, D67 lead 8), with `rtBL_metaView` as its producer.
+
+**Evidence.** Lead 6's handoff (`d67/HANDOFF.md`, "D67 lead 6") and #92 7675116012.
+
+**Change.**
+- Add `bootstrapBackend.metaUnlocked.law`, the old law restricted to its unlocked clause. It has the same binders,
+  premises and pass-through (`hkOwn`, `bFresh`), at the returned transaction `bF "readTx" b ↦□ rt`. The old law
+  implies it, since `ReadTx` returns that field.
+- Prove `bootstrapBackend.metaSnap_of_unlocked`: the law, from the backend's `ReadTx`/`RLock`/`RUnlock`/`UnsafeRange`
+  specs, the schema bucket specs and `metaUnlocked.law`. This is a defs-tier theorem over specs.
+- Generalize `rt_svRange` to any names, parameters and `Pr` (`rt_svRangeP`). `rt_svRange` becomes its instance.
+- Wire the producer into `X04.fresh_backend_exist`, then `fresh_backend_fdb`, then `fresh_linked_fdb`:
+  - `BornOpsOpen` loses its `bb` field; `bornOps_at_FDB` takes it separately.
+  - `fresh_linked_fdb` takes `hUL` (the unlocked law at each local context) and `hGlue` (`bornOpenGlue.law`, already
+    `fresh_backend_fdb`'s open input) in place of `bb`.
+  - `fresh_backend_fdb` moves from `DataBornBackendLinked.lean`, which nothing imported, into `RealWalkLinked.lean`.
+
+**Decision.** Untrusted. It is recorded here and goes ahead (the approval rule of 12-12). The unlocked clause is
+**moved**, not discharged, with `rtBL_metaView` as its proved producer once 3c lands. No trusted text and no final
+statement change.
+
+#### Amendment (same day, D67 lead 7): the law's package facts
+
+**Defect.** `bootstrapBackend.metaSnap.law` cannot be proved from its left side, `inv applyN (consInv …)`. The
+reads' callee specs (`ReadTx`, `RLock`, `RUnlock`, `UnsafeRange`, the schema bucket specs) each require
+`isPkgInit` of `backend` or `schema`, and nothing in the law's context gives them. The first build of
+`metaSnap_of_unlocked` failed at `iPkgInit` (`d67/l7/b1.out`).
+
+**Change.** The law's left side, and `metaUnlocked.law`'s and `metaSnap.rows`'s, become
+`inv applyN (consInv …) ∗ isPkgInit etcdserver`. `iPkgInit` then derives both packages from it. At every call of
+`metaSnap.rows` (five sites, `bootstrapBackend.lean`), the caller's precondition already holds
+`isPkgInit etcdserver`: the call takes it through `iPkgInit`.
+
+The law's conclusion is unchanged, so every carried `#HmetaSnap` copy is unchanged. The law gains a premise, so it
+is weaker. Untrusted.
+
+#### Correction (same day, D67 lead 7): the unlocked law's form
+
+`metaUnlocked.law` concludes, per opened backend, a persistent reader for every transaction `rt` with
+`bF "readTx" b ↦□ rt` (`□ ∀ rt, …`). It has to be persistent: `metaSnap_of_unlocked` uses it inside
+`isMetaBackend`'s `□` triple for `ReadTx`. The entry above says the old law implies it. That is not shown: the old law
+gives the reader only as the postcondition of a `ReadTx` call. The unlocked law is a new named input, a restriction
+of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose conclusion is persistent.
