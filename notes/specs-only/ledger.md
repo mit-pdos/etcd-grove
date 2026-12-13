@@ -52740,3 +52740,20 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   selector from the apply loop to run. BatchClose and BatchModel check the two close steps and the
   empty normal and rejected configuration rows. The explicit remaining callee is the installed apply
   loop. These are intermediate specifications and proofs. No trusted model or final statement changes.
+
+## I-L. Close a membership write while its backend is locked (2026-12-13, zeldovich-codex-1, before the edit)
+
+- The old member-save proof closes the post-lock hook before the put, then updates the rest view independently.
+  A live writer needs the post-write counter bound for that same entry. Close once after the put and before
+  unlocking, with the hook's result, the old rest predicate and a temporary observation of the actual post-write
+  buckets. Return the batch predicate, postcondition, new rest predicate and the same observation. The old
+  independent updates compose to supply this callback.
+- Carry the backend's indexed rest predicate through the server view and configuration change. Its plain
+  instance remains True. On successful validation the unselected part of the bucket ownership travels with
+  the hook while the member is updated. The auth resource already belongs to the apply thread. Together
+  these identify the image even at the first write, where the weak boot view alone admits missing buckets.
+  A failed validation processes an identity row using the failed check. Replays do no writes.
+- VM scratch BatchSaveR (p4), BatchRest and BatchPhysical (p5, p6), BatchCC (p7) check both ends at
+  bbe4a7f1a14. Existing package assumptions are unchanged. The trust preflight over 285 axioms and the
+  final statement reaches none of the affected contracts or server views. The intermediate theorem A
+  reaches srvBeHooked and srvFieldsAtM at their plain defaults. Leave TLink itself unchanged.
