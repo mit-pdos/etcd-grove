@@ -2,9 +2,7 @@
 server side of the link or duplicating the apply counter. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertLaw
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentWrite
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLink
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHooks
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -18,41 +16,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
   [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- I-L. The live writer lends the counter for this physical generation.
-Its other link stays at the same apply state across the commit. -/
-theorem lkCertW_writer (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γl : GName) :
-    srvRaftLogInv (GF := GF) γr.raft ⊢
-      lkCertW γ (writerLink L γr k0 γl) (srvPr γr k0 γ.ph.ls) (ilCert γr k0 (uint.nat γ.ph.m0.1)) := by
-  have h := il_commitW_at γ γr k0 (writerLink L γr k0 γl) (by
-    intro s
-    simp only [writerLink]
-    iintro ⟨HL, Hi⟩
-    iframe Hi
-    iintro Hi
-    iframe HL Hi)
-  iintro #Hlog
-  iunfold lkCertW
-  iintro !> %v Hpr
-  ihave HW := h v $$ [$Hlog $Hpr]
-  iapply commitLkW_wand $$ HW
-  iintro !> %m HR
-  iapply ilCommitR_split $$ HR
-
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
   [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- I-L. This works before the open chooses its future backend names. -/
-theorem bootLinkCert_writer (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γl : GName) :
-    srvRaftLogInv (GF := GF) γr.raft ⊢ bootLinkCert (writerLink L γr k0 γl) γr k0 := by
-  iintro #Hlog
-  iunfold bootLinkCert
-  iintro !> %γA %π0 %γB
-  let γ := γA.withPh (futPhys π0 γB)
-  have heq : lkCertW (GF := GF) γ (writerLink L γr k0 γl) (openSeedPr γr k0 π0 γB)
-      (ilCert γr k0 (uint.nat π0.m0.1)) =
-    lkCertW γ (writerLink L γr k0 γl) (srvPr γr k0 γ.ph.ls) (ilCert γr k0 (uint.nat γ.ph.m0.1)) := rfl
-  rw [heq]
-  iapply lkCertW_writer γ L γr k0 γl $$ Hlog
 
 /-- I-L. At the fresh call, keep the second late-slot half for publication
 and the second install-flag half for ending the boot phase. -/

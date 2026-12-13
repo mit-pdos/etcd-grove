@@ -223,10 +223,11 @@ left by `fileHoldsMDurC_crash`: the file at the new generation holds one of the 
 theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool)
     (V' : Hist) (γb : BNames) (P : BParams) (W Pk : IProp GF) (i0 J : Ino)
     (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
+    (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll)
     (hent : V'.now.entry J go!"db" = some (.file i0)) (hi : i0 ∉ Dx) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk i0 KB IC Out gic gout γt -∗ token (GF := GF) γt -∗
+      cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk i0 KB IC Out gic gout γt Hk Pr -∗ token (GF := GF) γt -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
       ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗

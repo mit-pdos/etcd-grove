@@ -235,7 +235,7 @@ theorem snapDirRawM_savedAll_dom (R : Roots) (sd : GoString) (γd : GName) (img 
     (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) (U : IProp GF)
     (S : Nat → Option Data) (eqD : Data → Data → Prop) :
     ⊢ □ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
-          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D') -∗
+          ∃ (k : w64) (V : Data), ⌜uint.nat k = j ∧ ∀ D0, eqD D0 V → eqD D0 D'⌝ ∗ snapSaved γd k ∗ □ img k V) -∗
       □ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝) -∗
       □ (∀ k : w64, ⌜S (uint.nat k) ≠ none⌝ -∗ U -∗ Rm k -∗ False) -∗ U -∗ snapDirRawM R sd γd img Rm M E -∗
       snapDirRawM R sd γd img Rm M E ∗ U ∗
@@ -243,21 +243,21 @@ theorem snapDirRawM_savedAll_dom (R : Roots) (sd : GoString) (γd : GName) (img 
           ∃ (k : w64) (D'' : Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝ := by
   have hone : ∀ (j : Nat) (D' : Data), S j = some D' →
       (iprop((□ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
-          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D')) ∗
+          ∃ (k : w64) (V : Data), ⌜uint.nat k = j ∧ ∀ D0, eqD D0 V → eqD D0 D'⌝ ∗ snapSaved γd k ∗ □ img k V)) ∗
         (□ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝)) ∗
         (□ (∀ k : w64, ⌜S (uint.nat k) ≠ none⌝ -∗ U -∗ Rm k -∗ False)) ∗ snapDirRawM R sd γd img Rm M E ∗ U) ⊢
         ⌜∃ (k : w64) (D'' : Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D'⌝) := by
     intro j D' hj
     iintro ⟨#Hsv, #Hdet, #Hnr, Hraw, HU⟩
-    icases Hsv $$ %j %D' %hj with ⟨%k, %hk, #Hs, #Hi⟩
+    icases Hsv $$ %j %D' %hj with ⟨%k, %V, ⟨%hk, %hrel⟩, #Hs, #Hi⟩
     icases snapDirRawM_saved R sd γd img Rm M E k U $$ [] HU Hs Hraw with ⟨-, -, %D'', ⟨%hE, %hM⟩, #Hi''⟩
     · iintro HU HR
       have hne : S (uint.nat k) ≠ none := by rw [hk, hj]; simp
       iapply Hnr $$ %k %hne HU HR
-    ihave %he := Hdet $$ %k %D'' %D' Hi'' Hi
-    ipureintro; exact ⟨k, D'', hk, hE, hM, he⟩
+    ihave %he := Hdet $$ %k %D'' %V Hi'' Hi
+    ipureintro; exact ⟨k, D'', hk, hE, hM, hrel _ he⟩
   have hall : iprop((□ (∀ (j : Nat) (D' : Data), ⌜S j = some D'⌝ →
-          ∃ k : w64, ⌜uint.nat k = j⌝ ∗ snapSaved γd k ∗ □ img k D')) ∗
+          ∃ (k : w64) (V : Data), ⌜uint.nat k = j ∧ ∀ D0, eqD D0 V → eqD D0 D'⌝ ∗ snapSaved γd k ∗ □ img k V)) ∗
         (□ (∀ (k : w64) (D1 D2 : Data), img k D1 -∗ img k D2 -∗ ⌜eqD D1 D2⌝)) ∗
         (□ (∀ k : w64, ⌜S (uint.nat k) ≠ none⌝ -∗ U -∗ Rm k -∗ False)) ∗ snapDirRawM R sd γd img Rm M E ∗ U) ⊢
       ⌜∀ (j : Nat) (D' : Data), S j = some D' →
