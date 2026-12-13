@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeInst
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepBorn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalFloorNz
 
 @[expose] public section
 
@@ -104,7 +105,7 @@ def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List
   WB := WB
   PinT := fun _ γf => walPinPend γf
   -- (I-W; WAL lead 73) the slot's live shot with a non-empty lower bound of its list name
-  HN := fun _ γf => walPinNz γf
+  HN := fun _ γf => floorNz γf
 
 /-- The realization's protocol state is `raftProtoP` at the rows (E1). -/
 theorem realE_protoP (cl : Cluster) (id : w64) (rows : IProp GF) (L : GooseLocalGS GF) (ds : MemberDur) :

@@ -21,7 +21,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-W, I-R. Use the externally budgeted credit to open the store. Before
 handoff freeze its authority and recover the actual surviving cut. After
-handoff the live invariant consumes the credit saved at that step. -/
+handoff the live invariant consumes the credit saved at that step. The crash wand holds for any `HN` (WAL lead 77):
+after the handoff the anchor's `0 < bootLen` makes the boot bound synced (`hBoot.2 hb`); before it the store's shared
+fact has a synced write (`walRestOkR_syncedPos_law_holds`). -/
 theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
     (a : WalA GF) (γw γb : GName) (x : CrashNames) (cl : Cluster) (id : w64)
@@ -31,7 +33,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     letI := srvAnyStor (GF := GF);
     walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb HN
       iprop(storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗
-        isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j) ∗ □ (HN -∗ False))
+        isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j))
       iprop(£ 1 ∗ token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id x)
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L'))
@@ -40,7 +42,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : CrashGS GF := (atCtx L).goose_crashGS
   letI := srvAnyStor (GF := GF)
-  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert, #HnoN⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
+  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) a.R $$ []
   · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L a (a.has.sem_eq.symm.trans Hf.sem_eq)
     iunfold WalU.walAreaKeepU at Hkp
@@ -52,7 +54,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     icases Hd with ⟨%asm, %γn, %νk, %h, %md, %Hp, %n, %he, #Hbind', #Hdur, #Hhand, Htk, Hstop, #Hsyn, #Hlb, Hlc, #Hboot⟩
     ihave %he' := storeBindR_agree γw γb νk.γc x νk.x $$ Hbind Hbind'
     obtain ⟨rfl, rfl⟩ := he'
-    obtain ⟨rfl, rfl, rfl, hrk, hn, ⟨-, hnz, -⟩, cid, hmd⟩ := he
+    obtain ⟨rfl, rfl, rfl, hrk, hn, ⟨-, hnz, -, hb⟩, cid, hmd⟩ := he
     have hk := walKeep_crashK_img L L' ℓ Q hQ V' γn id νk h 1 (rnCommitLb νk.γc) (fun _ => by iintro H; iexact H)
     unfold walKeep_crash.spec at hk
     imod hk $$ [] [Hlc Htk Hnode Hstop Hct] HCW Hcr with
@@ -90,7 +92,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     isplitr
     rotate_left
     · isplitr
-      · imodintro; iintro Hn; iexfalso; iapply HnoN $$ Hn
+      · imodintro; iintro -; ipureintro; exact hBoot.2 hb
       isplitl; · iexact Hr
       ipureintro; exact hsaved
     imodintro
@@ -128,7 +130,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
       exact ⟨walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hle,
         fun _ => walRestOkR_syncedPos_law_holds _ _ _ _ _ hok⟩
     isplitr
-    · imodintro; iintro Hn; iexfalso; iapply HnoN $$ Hn
+    · imodintro; iintro -; ipureintro; exact walRestOkR_syncedPos_law_holds _ _ _ _ _ hok
     isplitl [HK Hr]
     · isplitl
       · iapply HK $$ %w' Hr
