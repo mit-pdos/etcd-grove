@@ -53245,3 +53245,19 @@ Decision: as above (WAL lead 57).
 - **Polarity:** untrusted (intermediate WAL and restart-walk posts, each stronger for the consumer). No axiom, trusted model
   or final statement.
 Decision: as above (WAL lead 61).
+## 2026-12-13 — the member's boot pin carries the floor's membership (`WB := walBootPin ∗ floorMem γr γf`); the born store's floor membership a named premise until the registry lands (branch `z4-t1-torn/2026-12-13`; WAL lead 64 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Specs:** `X04.extra`'s `WB` (the member's `ImgR.WB`); `X04.dataOpen`, `X04.dataHandoverPin`/`dataBorn_handoverAt`
+  (its producers), `X04.walOpen`, `X04.walHandover`/`freshKeep_walCrash` (its consumers); new `bornStoreFloor.law`.
+- **Need:** the `RestW` switch (entry above) makes the restart's and the fresh keep's crash laws produce `walRestWR` at
+  `QF := memberQF γr γsd`, whose conversions `walPreConvR sd sloc QF` need `floorMem γr γf` at the generation's floor
+  (`memberQF`'s first arm). `floorMem` is an Iris fact, so it must reach `walOpen` and the fresh handover through an
+  `ImgR` field they receive at `γf`: the boot pin `WB` (both receive it at `γf`; `PinT` is a token).
+- **Change:** the member's `WB L γf w := walBootPin γf w ∗ floorMem (memberDataNU …).γr γf`. Its producers take it from
+  the born store at `γf`: `bornStoreFloor.law M := ∀ img eqD L g γd γf WLb, dataStoreB M img eqD L g γd γf WLb ⊢
+  floorMem M.γr γf`, which the registry's slot in `dataStoreB` (`floorInvB`, WAL leads 60/63, `wal-floor`) proves.
+- **Status:** NOT provable at today's `dataStoreB` (no registry slot): a named premise, carried as `Stage1.Holes.floor`
+  until `wal-floor` lands, then discharged by a lemma and the field deleted. Theorem A is conditional on it meanwhile.
+- **Polarity:** untrusted (the member's facade field and an intermediate premise). No axiom, trusted model or final
+  statement.
+Decision: as above (WAL lead 64; coordinator's step 2, "take it as a named ImgR field premise").
