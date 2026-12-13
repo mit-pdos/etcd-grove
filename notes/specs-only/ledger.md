@@ -47544,3 +47544,13 @@ least the old realizations. No change to the final statement, an axiom or truste
      nothing (depth 0, the data level's claim fresh at `.except []`).
 - **Scope.** The born store's representation; outside A's type (ClosureChk). No axiom, trusted model or final
   statement.
+- **Addendum (lead 24, after the first edit).** (a) `LinkW := Bool` (the level only), not `Bool × NamesH`: `TouchDirAll`'s
+  `LdJ` is fixed before the call, so the view cannot hold the link claim's history; `lvlLink … true` holds it
+  existentially and code agrees with it by `osNames_agree` on its own half. The lender's states: `Ld h` the view at
+  `rest none none (some false)` while `h.cur !! member = none`, `emp` after; `LdJ J hJ` the view at
+  `rest none (some (true, hJ, 1, J, false)) (some false)`. (b) `RestDBwP`/`restCB` need the pure fact
+  `linkAt K false = true → os = none`: a pending member link that crashes to nothing takes the member directory away,
+  which is sound only when no snapshot directory (`hne`: no backend, no image) sits below it. (c) Order: `BornPh.rest`
+  gains `k` only after `restDBwP_crash` (and `restDBwP_pr`, `restDBwP_rm_monoNat`, `bornRest_crash`,
+  `DataBornCrashU`'s rest lemma) take any `K`: adding the field first breaks `bornRest_crash`'s use
+  (`DataBornCrash.lean:1498`).
