@@ -12,12 +12,11 @@ the first `Save`, at a zero-write (torn or blank) cut and at a retained nonempty
   cut splits on the cut's writes (`walP1Fact_cut`): no write, the state is blank and the boot bound is 0; a write, the
   state is saved, with `savedBootR` (W33's input) or reading `walFresh` (the snapshot-only image, Go's real restart at
   commit 0; `nonissues/etcd-first-ready-snapshot-only-wal-restarts-empty.md`).
-* **The rest representation P1 needs** (`walRestRepP1`): `WalU.walRestRep` with `walRepC`'s second blank arm, the
-  closed files at a history that wrote nothing (`walFilesZ`, not clean). A torn first `Save` leaves exactly that;
-  `WalU.walRestRep`'s blank arm demands `walCleanI`, which no torn cut has (finding G1). `walRestRepP1` includes
-  `walRestRep` and agrees with it on a saved state (`walRestWP1_saved`).
+* **The rest representation** is `WalU.walRestRep` itself: since G1 (ledger W45 Addenda 9-10) its blank arm has the
+  torn disjunct, the closed files at a history that wrote nothing (`walFilesZ`, not clean), which a torn first `Save`
+  leaves. (Until T1 lead 18 the gate carried it as `walRestRepP1`, a widening of the then clean-only arm.)
 * **The crash at a cut** (`walP1_cutRest`, proved): the files a crash keeps at the cut and the one fact give the
-  next generation's P1 representation, with the blank or saved endpoint.
+  next generation's representation, with the blank or saved endpoint.
 * **The bind's bound conversion** (`walLbF_conv_fresh`, proved): the shot pin `walPinF γf (γw, γb)`, the original boot
   pin at an unsynced WAL and `rnCommitLb γb 0` convert every `walLbF γf j` to `rnCommitLb γb j` (the boot branch only at
   `j = 0`). `walLbF_set` is not needed.
@@ -123,54 +122,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The WAL at rest, P1** (I-W, I-F; finding G1): `WalU.walRestRep`, with the blank state's second arm of `walRepC`:
-the closed files at a history that wrote nothing (`walFilesZ`: named, synced to their history, **not clean**), which a
-torn first `Save` leaves (`wal.go:1489`, frames written, the sync at `:1540` not reached). Go's next boot finds it with
-`Exist` `true` and handles it on `Unsaved`'s hard/error branch (`bootFirstG.haveWAL_hard`), never on the discard path's
-clean assumption. -/
-def walRestRepP1 (a : WalA GF) : WalAbs → IProp GF
-  | .none => WalU.walRestRep a .none
-  | .made md [] m => iprop(WalU.walRestRep a (.made md [] m) ∨
-      (⌜m = 0⌝ ∗ ∃ (i : Nat) (σ : StorContents) (id cid : w64), Robust.walFilesZ a id cid i σ ∗
-        ⌜md = walMetaEnc id cid⌝))
-  | .made md (c :: H) m => WalU.walRestRep a (.made md (c :: H) m)
-
-/-- **The WAL at rest in generation `L`, P1** (`WalU.walRestW` over `walRestRepP1`). -/
-def walRestWP1 (ℓ : WalU.WalLoc) (w : WalAbs) : IProp GF :=
-  iprop(∃ a : WalA GF, WalU.walAreaRest a ℓ ∗ walRestRepP1 a w)
-
-omit package_sem in
-/-- The present representation is P1's (P1 only adds an arm). -/
-theorem walRestRep_p1 (a : WalA GF) (w : WalAbs) : WalU.walRestRep a w ⊢ walRestRepP1 a w := by
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · simp only [walRestRepP1]; iintro H; iexact H
-  · simp only [walRestRepP1]; iintro H; ileft; iexact H
-  · simp only [walRestRepP1]; iintro H; iexact H
-
-omit package_sem in
-/-- On a saved state P1's rest is the present one: W33's allocation (`storeR_allocW33`) takes it unchanged. -/
-theorem walRestWP1_saved (ℓ : WalU.WalLoc) (w : WalAbs) (hs : walSavedAbs w) :
-    walRestWP1 (GF := GF) ℓ w ⊢ WalU.walRestW ℓ w := by
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · cases hs
-  · cases hs
-  · iintro H
-    iunfold walRestWP1 at H
-    icases H with ⟨%a, Ha, Hr⟩
-    iunfold WalU.walRestW
-    iexists a
-    iframe Ha
-    simp only [walRestRepP1]
-    iexact Hr
-
 /-- **The crash at a cut** (I-W, I-F; codex-1's review, blocker 4, at the representation): the files a crash keeps at
-the cut `j` (`walHistH_crashK`'s output at the new generation's incarnation 0) and the one fact give P1's rest
-representation at the cut's state, and its endpoint: blank (and the boot bound 0), or saved (with W33's premises, or G2's `walFresh` read). -/
+the cut `j` (`walHistH_crashK`'s output at the new generation's incarnation 0) and the one fact give the rest
+representation `WalU.walRestRep` at the cut's state (the blank cut at its torn disjunct), and its endpoint: blank (and the boot bound 0), or saved (with W33's premises, or G2's `walFresh` read). -/
 theorem walP1_cutRest (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.WalMeta) (hmd : md = walMetaEnc id cid)
     (Hs : WalHist) (n b j : Nat) (σ : StorContents) (hf : walP1Fact cl id md Hs n b) (hnj : n ≤ j)
     (hj : j ≤ Hs.length) (hσ : walRead (Hs.take j) = some σ) :
     walFilesK a id cid 0 σ (Hs.take j) false ⊢
-      walRestRepP1 a (walAbsOfHist md (Hs.take j) j) ∗
+      WalU.walRestRep a (walAbsOfHist md (Hs.take j) j) ∗
         ⌜(walAbsOfHist md (Hs.take j) j = .made md [] 0 ∧ b = 0) ∨
           (walSavedAbs (walAbsOfHist md (Hs.take j) j) ∧ (walAbsOfHist md (Hs.take j) j).contents? = some σ ∧
             (savedBootR cl id (walAbsOfHist md (Hs.take j) j) ∨ σ = walFresh))⌝ := by
@@ -178,10 +137,10 @@ theorem walP1_cutRest (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.W
   rcases walP1Fact_cut hf hnj hj hσ with ⟨hz, he, hb⟩ | ⟨hz, hs, hc, hsb⟩
   · rw [he]
     isplitl
-    · simp only [walRestRepP1]
-      iright
+    · simp only [WalU.walRestRep]
       isplitr
       · ipureintro; trivial
+      iright
       iexists 0, σ, id, cid
       isplitl
       · iunfold Robust.walFilesZ
@@ -197,7 +156,7 @@ theorem walP1_cutRest (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.W
       exact h2.symm
     isplitl
     · rw [he]
-      simp only [walRestRepP1, WalU.walRestRep]
+      simp only [WalU.walRestRep]
       iexists 0, σ, id, cid, Hs.take j
       iframe HF
       ipureintro
@@ -316,8 +275,8 @@ the first `Save`. From the first boot's rest, the vacancy's token, the crash's i
 allocation (`γf`, the boot pin) and at the lend (`νk` at the real hook `sdOf γf`, `γb = νk.γc`, the slot shot at
 `(γw, γb)` with the data bound's conversion), the crash's leftover, and the next generation's WAL at the cut's state
 `w'`, at one of the two endpoints:
-- a **zero-write cut** (torn or blank first `Save`): `w' = made md [] 0`, P1's rest (`walFilesZ` allowed, no clean
-  assumption), the fresh boot's input (`walU_alloc`'s `hu`);
+- a **zero-write cut** (torn or blank first `Save`): `w' = made md [] 0`, `WalU.walRestW` (its torn disjunct
+  `walFilesZ` allowed, no clean assumption), the fresh boot's input (`walU_alloc`'s `hu`);
 - a **retained nonempty cut**: `WalU.walRestW ℓ w'` with `walSavedAbs w'`, its contents and `savedBootR cl id w'`:
   W33's `storeR_allocW33` premises, the restart path's input (with the new generation's boot authority);
 - a **snapshot-only cut** (G2, ledger W45 Addendum 6): `WalU.walRestW ℓ w'` with `walSavedAbs w'` reading `walFresh`, Go's
@@ -328,7 +287,7 @@ theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I
       ∃ (γd γf γw : GName) (νk : WalNamesK GF) (md : Robust.WalMeta) (w' : WalAbs),
         bornPinD γd γf ∗ ⌜νk.sd = (fun j => I.sdOf γf j) ∧ νk.rk = 0 ∧ νk.x = x⌝ ∗ walHandedK νk γw md ∗
         walPinF γf (γw, νk.γc) ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗ I.CD ∗
-        ((⌜w' = .made md [] 0⌝ ∗ walRestWP1 ℓ w') ∨
+        ((⌜w' = .made md [] 0⌝ ∗ WalU.walRestW ℓ w') ∨
           (∃ σ : StorContents, ⌜walSavedAbs w' ∧ w'.contents? = some σ ∧ savedBootR cl id w'⌝ ∗ WalU.walRestW ℓ w') ∨
           (⌜walSavedAbs w' ∧ w'.contents? = some walFresh⌝ ∗ WalU.walRestW ℓ w')) := by
   iintro HB Hv Ht Hcw Hcr
@@ -353,23 +312,21 @@ theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I
   · ileft
     isplitr
     · ipureintro; exact he
-    iunfold walRestWP1
+    iunfold WalU.walRestW
     iexists a'
     iframe Har Hrep
   · iright; ileft
     iexists σ
     isplitr
     · ipureintro; exact ⟨hs, hcs, hsb⟩
-    iapply walRestWP1_saved ℓ _ hs
-    iunfold walRestWP1
+    iunfold WalU.walRestW
     iexists a'
     iframe Har Hrep
   · iright; iright
     subst hfr
     isplitr
     · ipureintro; exact ⟨hs, hcs⟩
-    iapply walRestWP1_saved ℓ _ hs
-    iunfold walRestWP1
+    iunfold WalU.walRestW
     iexists a'
     iframe Har Hrep
 
