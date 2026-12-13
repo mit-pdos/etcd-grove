@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft__newRaf
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.newRaftNode
 public import Perennial.Proof.sync
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DurOwnR
 
 @[expose] public section
 
@@ -229,10 +230,82 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         iframe Harm Htk Hct
     | restart σ cs S a m A₀ =>
       cases ln with
-      | some _ =>
-        -- (hNS H4) a restart is not lent
+      | some l =>
+        -- (member-start lead 20, ledger 2026-12-13) an owner-held restart: the durability allocated before the call
+        -- (raft's durable state in its body), `RestartNode`'s read served by it (`durOwn_restartAU`)
         iunfold rnBootPre at Hboot
-        iexfalso; iexact Hboot
+        icases Hboot with ⟨%Hpure, Hbs, #Hclu, #Hfits, Hvac, #Hconf⟩
+        obtain ⟨Hcfg, Hba, Hac, Hboot, Hcs, Hhold, Hnsm⟩ := Hpure
+        iunfold rnBootWal at Hwal
+        icases Hwal with ⟨%νk, %Hνk, #Hdur, #Hbcν, Hwv, Hwap, #Hwlb, Hqa⟩
+        have Hlen0 : decide (bv.peers'.len = W64 0) = true := by
+          apply decide_eq_true
+          have h1 := Hlen.1
+          rw [Hcfg.peersNil] at h1
+          simp at h1
+          word
+        rw [Hlen0]
+        (try wp_auto)
+        wp_bind (App (Val (@! replayTermsFromStorage)) (Val #bv.storage'))
+        iapply Hbs
+        inext
+        iintro %out ⟨#Hseed, Hbs⟩
+        (try wp_auto)
+        -- `raft.RestartNode(b.config)`: its update over the durability's body
+        ihave Hau : iprop(notCrashed -∗
+            AU <{ ∃∃ (S' : RaftState), ▷ raftState γr.cl cv.ID' S' ∗ ⌜StorageHolds S' σ⌝ }> @ ⊤ \ ↑srvClusterN, ∅
+              <{ raftState γr.cl cv.ID' S', COMM notCrashed ∗
+                (rnWalViewKF νk ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none) false ∗
+                  ⌜S' = durOf ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none)⌝) }>) $$ [Hwv]
+        · iintro Hnc
+          iapply (durOwn_restartAU γr cv.ID' νk hw
+            ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none) false σ
+            (by simp only [durOf]; exact Hhold.holds)) $$ Hdur Hwv Hnc
+        iapply wp_fupd
+        wp_apply (wp_RestartNode γr γr.cl srvClusterN bv.config' cv lok
+            ⟨go.GoType.PointerType MemoryStorage.ty, #bv.storage'⟩ σ cs a m
+            (fun S'' => iprop(rnWalViewKF νk ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none) false ∗
+                  ⌜S'' = durOf ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none)⌝)) Q
+            SV hValid Hcfg.valid Hcfg.logger Hcfg.storage Hcfg.inflight Hcfg.noForwarding
+            Hcfg.readOnly Hcfg.ccValidation Hcfg.sizes Hcfg.noAsync (fun _ => Hcfg.maxMsg)
+            (Or.inl (by rw [Hcfg.applied]; rfl)) (by rw [Hcfg.applied]; simpa using Hba) (Nat.le_trans Hac σ.commit_le_rcommit)
+            (Nat.le_trans Hboot σ.commit_le_rcommit) Hcs Hnsm
+            Hcfg.traceLogger HtrC l.x)
+          $$ [Hc Hbs Hvac Hau]
+          as %nd ⟨%n', %S', %l', %K, %Hnd, #Hnode, #Hl, %Hll, %-, Hdrv, Hncfg, Hrun, #Hpin, #Harm, #Hst0, Hrst, HQ⟩
+        · iframe #; iframe Hc Hvac Hau
+          rw [Hcfg.applied]
+          iExactEq Hbs; rfl
+        subst Hnd
+        icases Hrst with ⟨Hwv, %HSS⟩
+        simp only [durOf] at HSS
+        subst HSS
+        imodintro
+        (try wp_auto)
+        isplitr
+        · itrivial
+        iexists n', K, out
+        simp only [RNBoot.seedRuns]
+        iframe terms Hseed n b configB storageB peersB Hpeers Hnode Hrun Hpin HQ
+        isplitl [Hdrv Hncfg]
+        · simp only [rnBootPost]
+          iexists l'
+          iframe Hl Hncfg Hst0
+          isplitr
+          · ipureintro; rw [Hll, Hcfg.applied]; simp
+          iExactEq Hdrv
+          rw [StorContents.rhsAt_of_tv Hhold.2.2.2.1 Hhold.2.2.2.2.1, StorContents.rhs_of_le σ Hhold.2.2.2.2.2.1]
+          rfl
+        iexists νk
+        simp only [RNBoot.view]
+        iframe Hdur Hbcν Hwap Hwlb
+        isplitr
+        · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
+        rw [Hνk.1]
+        iframe Harm
+        simp only [RNBoot.view, rnBootOwn]
+        iframe Hwv Hqa
+        ipureintro; exact Hνk.1
       | none =>
         iunfold rnBootPre at Hboot
         icases Hboot with ⟨%Hpure, Hbs, #Hclu, #Hfits, ⟨%x, Hvac⟩, Hrst, #Hconf⟩

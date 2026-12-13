@@ -140,6 +140,13 @@ theorem W07_core (π : NetProtoGS) :
     ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NewServer.specRCore (GF := etcdDistGF) := by sorry
 
+/-- W61 (member-start: `codeR_restart.lawSeam`). Raft's node restarted over the seam's restart input. -/
+theorem W61_lawSeam :
+    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
+        ((inputs π bl c d i).seams L γw γd γf).Pr ((inputs π bl c d i).seams L γw γd γf).Qo := by sorry
+
 /-- W06. Establish the restart walk at the chosen seams. -/
 theorem W06_walk :
     imgRestart.law (realR d π bl c i) (inputs π bl c d i).seams c d i := by sorry
@@ -180,7 +187,7 @@ theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
      D29_dataOpen bl c d i Hd Hcls hb he hs,
      W33_walOpen bl c d i Hd Hcls hb he hs,
      W41_D39_D40_alloc bl c d i Hd Hcls hb he hs⟩
-    (W07_core bl c d Hd Hcls hb he hs π) (W06_walk bl c d i Hd Hcls hb he hs)
+    (W07_core bl c d Hd Hcls hb he hs π) (W61_lawSeam bl c d i Hd Hcls hb he hs) (W06_walk bl c d i Hd Hcls hb he hs)
     (W02_fresh bl c d i Hd Hcls hb he hs
       (X04.touch c d bl i (inputs π bl c d i)) (X04.create c d bl i (inputs π bl c d i)))
     (W09_W10_start bl c d i Hd Hcls hb he hs)

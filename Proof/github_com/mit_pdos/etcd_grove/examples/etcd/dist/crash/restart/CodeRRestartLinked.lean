@@ -18,10 +18,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-R, I-W, I-CU. Restart consumes the vacancy and state of the very member to
 which the WAL was handed. The remaining keep row refers to this open handle. -/
-def input (γ : SrvRaft) (id : w64) (keep : WalH GF → IProp GF) (h : WalH GF)
+def input (γ : SrvRaft) (id : w64) (sd : w64 → IProp GF) (keep : WalH GF → IProp GF) (h : WalH GF)
     (σ : StorContents) (S : RaftState) : IProp GF :=
   iprop((∃ x, nodeVacantA γ.cl id x) ∗ raftState γ.cl id S ∗
-    rnRestartWal γ.cl (γ.snapLoc id) h σ ∗ keep h)
+    (∃ (γhs γab : GName) (mdw : Robust.WalMeta) (k : Nat),
+      rnRestartWal γ.cl (γ.snapLoc id) h γhs (walAbsPartK γab mdw) sd σ k ∗
+      walHistAccK h γhs (walAbsPartK γab mdw) γ.cl sd k) ∗ keep h)
 
 /-- I-R, I-W. The restart call at the server's committed configuration.
 The restart core already derives confAt and the simple configuration before calling.
@@ -52,7 +54,7 @@ abbrev law : Prop :=
         "%Hγsz" ∷ ⌜γs.sz = true⌝ ∗
         "Hpeers" ∷ bv.peers' ↦*{dq} pv ∗ "#Hctx" ∷ peersCtx pv ctxs ∗
         "#Hclu" ∷ isCluster γr.cl srvClusterN ∗ "#Hrf" ∷ readyFits γr.cl srvClusterN ∗
-        "Hpr" ∷ input γr cv.ID' keep hw σ S ∗
+        "Hpr" ∷ input γr cv.ID' sdK keep hw σ S ∗
         "#Hconf" ∷ confAt γr.cl A₀.length m ∗
         "#Hlinv" ∷ srvRaftLogInv ⟨γr, [], W64 0⟩ ∗ "#HA0" ∷ srvRLogLb ⟨γr, [], W64 0⟩ A₀ ∗
         "#Hcert" ∷ walSnapCert γr.cl σ ∗
@@ -91,7 +93,7 @@ abbrev law : Prop :=
           srvAttachedMem bv.storage' γs γr.cl γw.key E.γr.cursor γw.nl γw.snap0 ∗ memStorMeta bv.storage' γs σ.hs ∗
           memSnapNone γs (walSnapCS σ cs) ∗
           rnStopClaim γw ∗
-          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app ∗
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ □ γw.walK.bc ∗ token γw.wal.stop ∗ token γw.wal.app ∗
           keep γw.wal.h }}
 
 set_option maxHeartbeats 0 in
@@ -157,25 +159,4 @@ theorem law_holds
 #print axioms law_holds
 end call
 
-section text
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- I-R, I-W. Instantiate the node-start field at the caller's generation.
-This leaves the independent catch-up law in the same generation. -/
-def text (catchUp : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop) :
-    RestartText GF where
-  catchUp := catchUp
-  codeRRestart L := law (GF := GF) (hG := ⟨G, atCtx L⟩)
-
-theorem text_holds (catchUp : GooseLocalGS GF → go_etcd_io.etcd.server.v3.config.ServerConfig → Prop)
-    (L : GooseLocalGS GF) (start : NodeStartSpecR (GF := GF) (hG := ⟨G, atCtx L⟩)) :
-    (text catchUp).codeRRestart L :=
-  of_nodeStart (hG := ⟨G, atCtx L⟩) start
-
-#print axioms text_holds
-end text
 end Perennial.EtcdGrove.etcd_dist.Skel.codeR_restart

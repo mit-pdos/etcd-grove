@@ -529,7 +529,7 @@ theorem NewServer.wp_proofRCore
       σ cs S (Membership.simple γ.cfg) A γ.boot.length (fun _ => iprop(True)) (fun _ => iprop(True)))
     $$ [Hbv Hc Hrest Hpeers Hpr]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwstop, Hwapp, HQo⟩
+      Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwapp, HQo⟩
   · iframe Hbv Hc Hrest Hpeers Hpr
     iframe #
     ipureintro
@@ -2474,7 +2474,7 @@ theorem NewServer.wp_proofRCore
   isplitr
   · icases HM with %HM; ipureintro
     exact ⟨hγs, HM.2.1 trivial, Hγl, Hrnν, by rw [Hrn5, Hrid], by rw [Hm0.2.1]; exact (Nat.min_eq_right HbLi).symm⟩
-  iframe HQo Hwstop HQs
+  iframe HQo HQs
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe

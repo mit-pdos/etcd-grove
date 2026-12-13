@@ -443,6 +443,12 @@ theorem hyps (Hd : d.WellFormed)
     (h : StoreLaws (member c d bl i a))
     (hcore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NewServer.specRCore (GF := etcdDistGF))
+    -- (member-start lead 19, step F) raft's node restarted over the seam's restart input (`newServer_law_image`'s
+    -- `hNS`; `codeR_restart.lawSeam` at X04's seam is to discharge it)
+    (hns : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i) (a.seams L γw γd γf).Pr
+        (a.seams L γw γd γf).Qo)
     (himg : imgRestart.law (member c d bl i a) a.seams c d i)
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i) :
@@ -452,7 +458,7 @@ theorem hyps (Hd : d.WellFormed)
   rel := fun x m hm => ⟨rsOf x.σ, dataOf x.D, hm⟩
   fr := fresh c d bl i a Hd Hcls.1 hb h
   newServer := newServer_law_image (member c d bl i a) a.seams c d bl i Hd Hcls hb he hs
-    mvcc.api.mvccApi_names_nonempty_law_holds hcore himg
+    mvcc.api.mvccApi_names_nonempty_law_holds hcore hns himg
     (builtR_law_of_E _ a.seams (by intros; rfl))
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)) hf

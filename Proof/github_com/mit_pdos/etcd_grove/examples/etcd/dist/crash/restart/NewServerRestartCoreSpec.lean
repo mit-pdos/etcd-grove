@@ -244,8 +244,9 @@ abbrev NewServer.specRCore : Prop :=
             γrn.wal.h = h ∧ γrn.id = id ∧
             -- (k0, ledger `c365634be0`, I-R) the recovered members: the boot prefix applied at the image's index
             k0 = min (uint.nat γA.m0.1) γ.boot.length⌝ ∗
-          -- raft's restart's extra output, the stop's WAL token, and what the facts law left
-          K.Qo γrn ∗ token γrn.wal.stop ∗ K.Qs i0 h ∗
+          -- raft's restart's extra output and what the facts law left (member-start lead 20: the stop's WAL token gone,
+          -- nothing reads it)
+          K.Qo γrn ∗ K.Qs i0 h ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part at the crash-aware start mode, the loop's WAL share in keep mode
