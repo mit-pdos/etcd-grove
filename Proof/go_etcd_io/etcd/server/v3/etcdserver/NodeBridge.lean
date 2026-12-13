@@ -87,7 +87,7 @@ def rnStepIfc (γ : RNNames GF) (n : GoInterface) : IProp GF :=
   letI := srvStor (GF := GF) γ.node
   iprop(∃ ni : GoInterfaceOk, ⌜n = GoInterface.ok ni⌝ ∗
     □ (∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ml : Loc),
-      {{ nodeCtx ctx cd ∗ stepIn γ.node.cl srvClusterN γ.id ml }}
+      {{ nodeCtx ctx cd ∗ stepIn γ.node.cl srvClusterN γ.id ml γ.nl }}
         (App (App (Val #(methods ni.ty go!"Step" ni.v)) (Val #(GoInterface.ok ctx))) (Val #ml))
       {{ (err : GoInterface), RET #err; nodeErr cd err }}) ∗
     □ (∀ x : w64, {{ True }} (App (Val #(methods ni.ty go!"ReportUnreachable" ni.v)) (Val #x))

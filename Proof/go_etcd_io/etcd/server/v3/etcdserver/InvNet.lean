@@ -72,7 +72,7 @@ when the cluster bounds proposed data (`netRecv`, raft-entsize §4); (2026-11-01
 theorem stepIn_of_recv (γn : NetNames GF) (γ : RNNames GF) (HN : γn.N = srvNet γ.node)
     {γd : GName} (Hd : γ.node.snapLoc γ.id = some γd) (ml : Loc) :
     srvClusterOk (GF := GF) γ.srv ∗ netRecv γn γ.id γd ml ⊢
-      |==> stepIn γ.node.cl srvClusterN γ.id ml := by
+      |==> stepIn γ.node.cl srvClusterN γ.id ml γ.nl := by
   letI := srvStor (GF := GF) γ.node
   obtain ⟨N, g, dir, r⟩ := γn
   simp only at HN
@@ -101,7 +101,7 @@ theorem stepIn_of_recv (γn : NetNames GF) (γ : RNNames GF) (HN : γn.N = srvNe
   ihave Htok := sentTok_untraced γ.node.cl st Htr
   -- (raft-entsize §4) the copy at its content, of bounded size in a cluster with a bound on
   -- proposed data (the server's payload: `srvNet.Sz`)
-  iapply stepIn_intro γ.node.cl srvClusterN γ.id ml sid st cm Hto Hcm Hcs
+  iapply stepIn_intro γ.nl γ.node.cl srvClusterN γ.id ml sid st cm Hto Hcm Hcs
     (fun b h => Hsz (by simp [h]))
   iframe Hrm Hm HO Hloc Htok
 

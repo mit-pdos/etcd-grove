@@ -649,9 +649,10 @@ theorem sentTok_type (γ : Cluster) (st : MsgSt) :
     · dsimp only; iframe H; ipureintro; exact Hs
     ipureintro; intro _; exact Hs.ne_snap
 
-/-- (open) **A message `node.Step` takes** at the node `id` (today `stepP`): the message at `ml`. -/
-@[no_expose] def stepIn (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) : IProp GF :=
-  ApiImpl.stepIn γ N id ml
+/-- I-R, I-S. **A message for the node handle receiving this call.**
+The cluster and member ID can be the same across multiple storage attachments. -/
+@[no_expose] def stepIn (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (n : NodeH) : IProp GF :=
+  ApiImpl.stepIn γ N id ml n
 
 /-- **Stepping a sent message**: a copy of it (its fields, entries and snapshot; no local
 responses), owned with its entries slice fresh, addressed to `id`, with its credits (`msgCredits`:
@@ -663,7 +664,7 @@ exclusion (a stamped `MsgTransferLeader` carries its destination's leadership, `
 (2026-10-27, for etcd's server: no premise on a forwarded proposal's context. 2026-10-29, stage U4:
 no pre-vote premise: a node at term `0` has an empty log and grants a pre-vote request. 2026-10-29,
 stage U7: `node.Step` takes its own time receipt, no tick credit for a `MsgTimeoutNow`.) -/
-theorem stepIn_intro (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (src : w64) (st : MsgSt)
+theorem stepIn_intro (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (src : w64) (st : MsgSt)
     (c : MsgC) :
     st.msg.To' = id →
     -- (raft-entsize §2, 2026-11-09) the object at a content `c` (`msgPtsCC`; until then
@@ -678,11 +679,11 @@ theorem stepIn_intro (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (src :
       -- (2026-11-12, trace-check implementation step 1: the design's F2) the message's token
       -- (`sentTok_untraced` at an untraced cluster)
       sentTok γ st ⊢
-    |==> stepIn γ N id ml := by
+    |==> stepIn γ N id ml n := by
   intro H3 Hc Hcs Hsz
   unfold sentMsg msgCredits stepIn snapLocalMsg sentTok
   unfold Cluster.maxData at Hsz
-  exact ApiImpl.stepIn_intro_impl γ N id ml src st c H3 Hc Hcs Hsz
+  exact ApiImpl.stepIn_intro_impl n γ N id ml src st c H3 Hc Hcs Hsz
 
 end apiHeap
 

@@ -5997,14 +5997,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-/-- (open) **A message `node.Step` takes** at the node `id`: raft's (`stepP`), for any node names
-of the cluster's (`NodeOk`), given a time receipt (2026-10-29, stage U7: `node.Step` takes it from
+/-- I-R, I-S. **A message for this receiver.** The called handle fixes the storage
+attachment. Its cluster agreement (`NodeOk`) and a time receipt give `stepP` (2026-10-29, stage U7: `node.Step` takes it from
 a Go step of its own, a `MsgTimeoutNow`'s tick credit; until then the caller's `tickCredit`), and
 the message not `nil` (what `node.Step` checks before taking the receipt). (raft-final, 2026-10-29,
 U7: a `⊤` update, which mints a `MsgReadIndex`'s read credit from the receipt, `rdPool_mint`; until
 then a wand.) -/
-def stepIn (γ : Cluster) (_N : Namespace) (id : w64) (ml : Loc) : IProp GF :=
-  iprop(⌜ml ≠ null⌝ ∗ ∀ γn : NodeNames, ⌜NodeOk γ γn⌝ -∗ ⧗ 1 ={⊤}=∗ stepP γn id ml)
+def stepIn (γ : Cluster) (_N : Namespace) (id : w64) (ml : Loc) (n : NodeH) : IProp GF :=
+  iprop(⌜ml ≠ null⌝ ∗ (⌜NodeOk γ n.names⌝ -∗ ⧗ 1 ={⊤}=∗ stepP n.names id ml))
 
 
 
@@ -6031,7 +6031,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- **Stepping a sent message** (the draft's `stepIn_intro`). -/
-theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (src : w64)
+theorem stepIn_intro_impl (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (src : w64)
     (st : MsgSt) (c : MsgC) :
     -- (raft-final, 2026-10-29, U7: the design's §2.5; until then also `NetMsgOk` of a message not a
     -- proposal, no transfer request, and a snapshot's index below `2^61`)
@@ -6044,7 +6044,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
       msgCredits γ N st ∗ snapLocalMsg γ id st ∗
       -- (2026-11-12, trace-check implementation step 1: the design's F2) the message's token
       trTokR γ.raft st ⊢
-    |==> stepIn γ N id ml := by
+    |==> stepIn γ N id ml n := by
   intro Hto Hc Hcs Hcsz
   subst Hto
   iintro ⟨#Hsent, Hm, Htk, #Hloc, Htr⟩
@@ -6086,7 +6086,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
   · imodintro
     unfold stepIn
     isplitr; · ipureintro; exact Hnn
-    iintro %γn %Hnok -
+    iintro %Hnok -
     obtain ⟨Hγr, -, -⟩ := Hnok
     imodintro
     unfold stepP
@@ -6118,7 +6118,7 @@ theorem stepIn_intro_impl (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (
     imodintro
     unfold stepIn
     isplitr; · ipureintro; exact Hnn
-    iintro %γn %Hnok Htc
+    iintro %Hnok Htc
     obtain ⟨Hγr, Hγb, -⟩ := Hnok
     -- the credits: a read request's from the receipt, a `MsgTimeoutNow`'s the receipt itself
     ihave Hcr : |={⊤}=> rdCred γ.raft (if st.msg.Type' = MsgReadIndex then 1 else 0) ∗

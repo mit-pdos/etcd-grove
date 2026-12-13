@@ -291,7 +291,7 @@ theorem node.Step.tracedSpec_of_spec (h : node.Step.spec (GF := GF) (hG := hG)) 
     node.Step.tracedSpec (GF := GF) := by
   intro n γ N id ml src st c ctx cd Hto Hcm Hcs Hsz
   iintro %Φ ⟨#Hi, #Hn, #Hc, #Hs, Hm, Hcr, #Hl, Ht⟩ HΦ
-  imod stepIn_intro γ N id ml src st c Hto Hcm Hcs Hsz $$ [Hm Hcr Ht] with Hst
+  imod stepIn_intro n γ N id ml src st c Hto Hcm Hcs Hsz $$ [Hm Hcr Ht] with Hst
   · iframe Hs Hm Hcr Hl Ht
   iapply (h n γ N id ml ctx cd) $$ [Hst] HΦ
   iframe Hi Hn Hc Hst

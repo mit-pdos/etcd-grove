@@ -32,7 +32,7 @@ abbrev node.Step.spec : Prop :=
   ∀ (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ isNode n γ N id ∗ nodeCtx ctx cd ∗
-      stepIn γ N id ml }}
+      stepIn γ N id ml n }}
     (App (App (Val (n.loc @!! go.GoType.PointerType node.ty @!! go!"Step"))
       (Val #(interface.ok ctx))) (Val #ml))
   {{ (err : GoInterface), RET #err; nodeErrS n γ N cd err }}

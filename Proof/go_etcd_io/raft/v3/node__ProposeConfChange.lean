@@ -126,8 +126,8 @@ private theorem node.ProposeConfChange.wp_raw
   -- (2026-10-27) the proposal's ghost work: tracked under its key, its ticket on the entry
   ihave #Hcinv := isNode_commitInv γ id n.loc $$ Hnode
   imod cc_propose_ghost γ.raft o bs Hbs $$ Hcinv Harg with ⟨#Hent, Htk⟩
-  -- (2026-10-28) the clean `node.Step`: the forwarded proposal is a `stepIn` at every node names of
-  -- the cluster, whose `raft` is `γ`'s (`fwdP` reads only it)
+  -- (2026-10-28) the clean `node.Step`: the forwarded proposal needs only the receiver's
+  -- agreement on the cluster. `fwdP` reads only its `raft`.
   have wpS := wp_node_Step
   unfold EtcdGrove.node.Step.spec EtcdGrove.isNode EtcdGrove.stepIn EtcdGrove.Cluster at wpS
   unfold EtcdGrove.NodeH.loc at wpS
@@ -135,8 +135,8 @@ private theorem node.ProposeConfChange.wp_raw
   wp_apply wpS n γc N id ml ctx cd $$ [$HnodeA $Hctx Hm Htk]
   · unfold ApiImpl.stepIn
     isplitr; · ipureintro; exact Hnn
-    iintro %γn' %Hok' -
-    have Hr : γn'.raft = γ.raft := Hok'.1.trans HNo.1.symm
+    iintro %Hok' -
+    have Hr : n.names.raft = γ.raft := Hok'.1.trans HNo.1.symm
     unfold stepP
     iright
     unfold fwdP

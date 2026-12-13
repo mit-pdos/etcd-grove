@@ -168,7 +168,10 @@ private theorem node.wp_Step_impl
   iintro %Φ ⟨#Hinit, #Hnode, #Hctx, Hin⟩ HΦ
   iunfold isNode at Hnode
   icases Hnode with ⟨%γn, %Hf, #Hrn, #Htab, -⟩
-  iapply (hS γn id n.loc ml ctx cd) $$ [Hin]
+  iunfold nodeTabOk at Htab
+  icases Htab with %he
+  subst γn
+  iapply (hS n.names id n.loc ml ctx cd) $$ [Hin]
   · iframe Hinit Hrn Hctx
     iunfold stepIn at Hin
     icases Hin with ⟨%Hnn, Hin⟩
@@ -178,8 +181,9 @@ private theorem node.wp_Step_impl
   iintro %err !> #Herr
   iapply HΦ
   unfold EtcdGrove.nodeErrS EtcdGrove.nodeStopped
-  iapply nodeErrRaw_nodeErrS n γ N id γn cd err Hf
-  iframe Hrn Htab Herr
+  iapply nodeErrRaw_nodeErrS n γ N id n.names cd err Hf
+  iframe Hrn Herr
+  iunfold nodeTabOk; ipureintro; rfl
 
 end wrap
 

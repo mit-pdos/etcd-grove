@@ -61,14 +61,16 @@ theorem saveSnap_received (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : W
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ snapshotValid γn.cl (SnapshotM.mk [] m) -∗
       receivedAtF γf m.Index' -∗
       □ (∀ g, ⌜γn.snapLoc id = some g⌝ -∗ snapSaved g m.Index') -∗
-      AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
-        <{ walHistH h (Hs ++ [WalOpG.snap m true]) true,
-          COMM rnWalViewK νk ({ v with pend := some m }, none) }> := by
-  iintro #Hinv Hview #Hsv #Hrec #Hss
+      □ νk.bc -∗
+      AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
+        <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.snap m true]) ∗ νk.ab (Hs ++ [WalOpG.snap m true]) c,
+          COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap m true]) ∗
+            rnWalViewK νk ({ v with pend := some m }, none) }> := by
+  iintro #Hinv Hview #Hsv #Hrec #Hss #Hbc
   ihave #Hfile := Hss $$ %γd %hloc
   ihave #Hsd : □ νk.sd m.Index' $$ []
   · rw [hsd]
     iapply receivedAtF_sd γd γf m.Index' $$ [$Hrec $Hfile]
-  iapply rnDurK_saveSnap_law_holds γn id νk h v m true hst hb $$ Hinv Hview Hsv Hsd Hss
+  iapply rnDurK_saveSnap_law_holds γn id νk h v m true hst hb $$ Hinv Hview Hsv Hsd Hss Hbc
 
 end Perennial.EtcdGrove.etcd_dist.Skel
