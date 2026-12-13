@@ -10,7 +10,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft__newRaftNode
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.newRaftNode
 public import Perennial.Proof.sync
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashFresh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DurOwnR
 
 @[expose] public section
@@ -118,11 +118,13 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         (try wp_auto)
         -- the allocation, at the step's crash token: the lend's second part
         iintro Hnc
-        imod Hlend $$ Hqr Hnc with ⟨Hnc, HrS, Hwh, Hclose⟩
-        imod rnDurK_alloc_freshE ∅ γr cv.ID' l.x sdK hw iprop(True) $$ Hwh HrS
-          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
+        -- (ruling (C), WAL lead 6) the allocation handed, at the lend's two halves of the WAL's abstract state
+        imod Hlend $$ Hqr Hnc with ⟨Hnc, HrS, Hwh, %γwa, %mda, Hg1, Hg2, Hclose⟩
+        imod rnFreshAllocK_holds ∅ γr cv.ID' l.x sdK hw iprop(True) γwa mda $$ Hwh HrS Hg1 Hg2
+          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk, #Hhd, -⟩
         have Hνk3 : νk.x = l.x ∧ νk.sd = sdK ∧ νk.ν.h = hw := ⟨Hνk.1, Hνk.2.1, Hνk.2.2.1⟩
-        imod Hclose $$ %νk %Hνk3 Hdur Hwv Htk Hwst with Hqa
+        have Hνk2 : νk.ab = walAbsPartK γwa mda ∧ νk.rk = 0 := ⟨Hνk.2.2.2.2.1, Hνk.2.2.2.2.2⟩
+        imod Hclose $$ %νk %Hνk3 %Hνk2 Hhd Hdur Hwv Htk Hwst with Hqa
         -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
         ihave #Hbcν : □ νk.bc $$ []
         · rw [Hνk.2.2.2.1]; imodintro; itrivial

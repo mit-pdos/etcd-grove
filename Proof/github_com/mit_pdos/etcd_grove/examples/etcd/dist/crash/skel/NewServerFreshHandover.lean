@@ -92,26 +92,50 @@ abbrev ImgR.dataHandoverPin.spec : Prop :=
     (∀ (L : GooseLocalGS GF) (γd : GName), (R.FD L).isDataStoreU γd ⊢ ∃ γf, P L γd γf) ∧
     ImgR.dataHandoverAt.spec R P
 
-/-- (I-W, I-B, I-R, I-S; W45 Addendum 7) **`fresh_handover` at a pinned floor**: the same handover, with the data
-store's at the floor `γf` of its pin (`dataHandoverAt.spec`), so the code's live handles are at that `γf`. -/
+/-- (I-W, I-B, I-R, I-S; W45 Addendum 7) **The fresh keep's handover at a pinned floor** (design §3; `server.go:531`, before
+`go s.run()`, `:601`; run by `NewServer`'s core at its last step): with the code's token `γh` and `notCrashed` (which
+refute the cell's live and crashed arms), the cell's pre-handover parts go to the components' handovers (`walHandover`,
+`dataHandoverAt.spec` at the floor `γf` of its pin), and the cell becomes live with the keeps and their crash laws; the
+code gets the live handles at that `γf`. (WAL lead 11, 2026-12-13; ledger "The fresh handover reads the keep from raft's
+lender") It opens the member invariant (one credit): arm `U` is refuted by receipt 0, raft's unstarted part
+`memberRaftU ∗ U` by the persistent refutation of `U` (raft's lend's), so arm `R` holds the mark `RHf`; its `γp` refutes
+the cell's StartNode arm, so the cell holds `PreR ∗ γs`. The mark `RH` and `γs` go to the WAL's handover (with the
+second credit), and `RHf` is closed with the mark it returns. -/
 theorem fresh_handoverAt (P : GooseLocalGS GF → GName → GName → IProp GF) (hDhA : ImgR.dataHandoverAt.spec R P)
     (hWh : ImgR.walHandover.spec R)
     [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
-    (L : GooseLocalGS GF) (E : CoPset) (hE : (↑freshCellN : CoPset) ⊆ E)
-    (γw γd γa γh γp γl γs γf : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (w : Robust.WalAbs)
-    (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hne : R.K.αw w ≠ .none)
-    (hW : Skel.Model.WOk C (R.K.αw w) [0]) :
+    (L : GooseLocalGS GF)
+    (γw γd γc γt γa γh γp γl γs γf : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ P L γd γf -∗ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗
+    ⊢ memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa -∗
+      £ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗
+      P L γd γf -∗ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗
       notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
-      walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
+      (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iintro HP #Hcell Hth Hnc #H0 #HC Hwh Hw Hds Hbk
+  iintro #Hmi Hlc Hlc2 #HnU HP #Hcell Hth Hnc #H0 #HC Hwh Hds Hbk
+  unfold memberInvU
+  imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hmi with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  icases Hi with (⟨%w, %d, %Cl, -, -, -, -, Ha, -, -⟩ | ⟨%d, %A, %Cl, Hd, Ha, #Hrs, #HCl, %hmk, Hwh2, Htk, Hr⟩ |
+    ⟨Hcr, -⟩)
+  · iexfalso; iapply snapAvailR_empty $$ H0 Ha
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  -- raft's part: its unstarted form is refuted (raft's lend lent the WAL), so the mark `RHf`
+  icases Hr with (⟨-, HU⟩ | Hr)
+  · iexfalso; iapply HnU $$ HU
+  iunfold RHf at Hr
+  icases Hr with ⟨Hrh, Htp⟩
   iunfold freshCell at Hcell
-  imod inv_acc hE $$ Hcell with ⟨Hc, Hclose⟩
-  icases Hc with (⟨HPw, HPd, -⟩ | Hlive | ⟨Hcr, -⟩)
+  have hE' : (↑freshCellN : CoPset) ⊆ ⊤ \ ↑memberUN := fun p hp =>
+    Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hm =>
+      ndot_ne_disjoint nroot (show "etcdFreshCell" ≠ "etcdMemberU" by decide) p ⟨hp, hm⟩⟩
+  imod inv_acc hE' $$ Hcell with ⟨Hc, Hclose2⟩
+  icases Hc with (⟨HPw, HPd, Hrp⟩ | Hlive | ⟨Hcr, -⟩)
   rotate_left
   · ihave Hf : ▷ (False : IProp GF) $$ [Hlive Hth]
     · inext
@@ -123,11 +147,24 @@ theorem fresh_handoverAt (P : GooseLocalGS GF → GName → GName → IProp GF) 
     iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   imod HPw
   imod HPd
-  imod hDhA L (E \ ↑freshCellN) γd γf bk Lk Ir cfg $$ HP Hds Hbk HPd with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD, HPT⟩
-  imod hWh L (E \ ↑freshCellN) γw γd γf h w C [0] hne hW $$ Hwh Hw HPw HC HPT with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
-  imod Hclose $$ [HWK HDS HtW HtD Hth] with -
+  -- the cell's raft part: the mark's `γp` refutes the StartNode arm, so the cell holds `γs`
+  ihave Hx : ▷ (token (GF := GF) γs ∗ token (GF := GF) γp) $$ [Hrp Htp]
+  · inext
+    icases Hrp with (Htp2 | ⟨-, Hts⟩)
+    · iexfalso; iapply token_exclusive $$ Htp Htp2
+    · iframe Hts Htp
+  imod Hx with ⟨Hts, Htp⟩
+  imod hDhA L ((⊤ \ ↑memberUN) \ ↑freshCellN) γd γf bk Lk Ir cfg $$ HP Hds Hbk HPd
+    with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD, HPT⟩
+  imod hWh L γw γd γf γs h C $$ Hwh HPw HC HPT Hrh Hts HnU Hlc2 with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW, Hrh⟩
+  imod Hclose2 $$ [HWK HDS HtW HtD Hth] with -
   · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
     ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
+  imod Hclose $$ [Hd Ha Hwh2 Htk Hrh Htp] with -
+  · inext; iright; ileft; iexists d, A, Cl; iframe Hd Ha Hrs HCl Hwh2 Htk
+    isplitr
+    · ipureintro; exact hmk
+    iright; iunfold RHf; iframe Hrh Htp
   imodintro
   iframe Hnc HcW HcD
 
@@ -537,16 +574,15 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     · iExactEq Hflc; rfl
     isplitr
     · -- (W02, ledger 2026-12-12) the fresh keep's handover, which the core runs at its last step
-      iintro Hth' #H0' Hhb HwA' HdsO' Hnc
+      iintro Hlc1 Hlc2 #HnU Hth' #H0' Hhb HdsO' Hnc
       icases Hhb with ⟨%hl, %bkl, Hwh, Hbk⟩
-      icases HwA' with ⟨%cid, HwA'⟩
       haveI : ∀ L γ, Timeless (R.PreW L γ) := fun L γ => (hPreT L γ γ).1
       haveI : ∀ L γ, Timeless (R.PreD L γ) := fun L γ => (hPreT L γ γ).2
       ihave #HC : R.K.Clb [] $$ []
       · iapply hClb
-      imod (fresh_handoverAt R P hDhA hWh ⟨fl, lctx, nh, gs, th, cr⟩ ⊤ CoPset.subseteq_top γw γds γma γh γp γcl γst
-        γf hl bkl _ (fun _ => iprop(True)) (.made (walMetaEnc (memberIdD d i) cid) [] 0) [] _
-        (hMade _ [] [0]).1 (hMade _ [] [0]).2) $$ HPf Hcell Hth' Hnc H0' HC Hwh HwA' HdsO' Hbk with ⟨Hnc, Hcw, Hcd⟩
+      imod (fresh_handoverAt R P hDhA hWh ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γc γmt γma γh γp γcl γst
+        γf hl bkl _ (fun _ => iprop(True)) [] _) $$ Hmi Hlc1 Hlc2 HnU HPf Hcell Hth' Hnc H0' HC Hwh HdsO' Hbk
+        with ⟨Hnc, Hcw, Hcd⟩
       imodintro
       iframe Hnc
       iexists hl, bkl

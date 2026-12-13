@@ -1821,6 +1821,9 @@ abbrev rnDurK_crashW.law : Prop :=
         ⌜n = 0 → snapLone Hs⌝ -∗
         -- (C11) the WAL slot's facts at `Hs`: once handed, every read of `Hs` committed
         walSlotFacts γn.cl νk Hs -∗
+        -- (I-W; WI-2 (c), ruling 1 of #92 7673056834) the history's certificates from its base, as the body holds
+        -- them: the next generation's record of its pre-crash history (`walPreH`) is certified by them
+        walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
         -- (I-W; G5, ledger d772f26b3d) the keep's commit bound, frozen, with the facts that make it K1's
         -- `walDurCommitGe` of `walAbsOfHist md Hs n` (`HistOkK0`'s monotone commits, reads defined from `n` on)
         (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
