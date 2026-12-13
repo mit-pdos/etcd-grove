@@ -50,10 +50,10 @@ theorem storage.OpenBackend.wp_proof
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_newBackend : storage.newBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg h P D W Pk K md Qc Qo
+  intro _ _ cfg h P D W Pk K md Qc Qo Pr Hk
   wp_start as ⟨Hfile, Hpre⟩
   imod machineClockLb_min with #Hmclk
-  iunfold openPre at Hpre
+  iunfold openPreR at Hpre
   icases Hpre with ⟨%Hc, #Hzl, #Hg, #Hh, Hmk, %Hvoff⟩
   ihave #Hcfgp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
   · iPkgInit
@@ -75,18 +75,18 @@ theorem storage.OpenBackend.wp_proof
   imod start_handshake (V := GoInterface) ch
     (fun v => iprop(∃ (b : Loc) (γB : BNames) (i0 : Fs.Ino),
       ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
-      newPostKM γB P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
+      newPostKM γB P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b h ∗
       bFile γB (config.backendPathOf cfg.DataDir') ∗
-      openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' Qo i0 md))
+      openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk))
     iprop(True) γ $$ Hch Hoc with #Hhs
   (try wp_auto)
   ipersist beOpened
   wp_apply wp_fork_tok_body $$ [Hfile Hmk hooks]
   · iintro Htk
     (try wp_auto)
-    wp_apply wp_newBackend $$ [Hfile Htk Hmk] as %b %γB %i0 ⟨Hnew, Hhk, Hbf, Hout, Htk⟩
+    wp_apply (wp_newBackend cfg h P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Htk Hmk] as %b %γB %i0 ⟨Hnew, Hhk, Hbf, Hout, Htk⟩
     · iframe Hfile Htk
-      iunfold openPre
+      iunfold openPreR
       iframe Hmk
       iframe #
       isplitr

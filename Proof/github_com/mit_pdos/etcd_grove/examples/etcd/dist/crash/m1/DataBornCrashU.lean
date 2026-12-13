@@ -115,18 +115,19 @@ pre-create relation `dataCrashCU` holds. No `MOk`: the outcome may hold no datab
 theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (v : Option (Ino × NamesH × NamesH)) (p : Option ProbeW)
+    (k : Option LinkW) (sp : Option (Ino × NamesH))
     (w' : Robust.WalAbs) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hw' : noRecord w')
     (hr : ∀ j, d.prov = some j → j = 0) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, rmLiveB γf WLb k -∗ rmLawW w' d k) -∗
       dataHandB c img L γf WLb g -∗
-      dataBodyB c eqD L γf g WLb n d (.rest v p) -∗ dataInU L L' Q R c.dd V' -∗
+      dataBodyB c eqD L γf g WLb n d (.rest v p k sp) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ d' : DA, ⌜dataCrashCU d d' ∧ (d' = { d with prov := none } ∨ (v ≠ none ∧ d' = d.removed))⌝ ∗
         RestDBw c img eqD w' L' d' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #HL #Hh Hb Hin Hic
-  ihave H := bornRest_join c img eqD L γf g WLb n v p d $$ [Hb]
+  ihave H := bornRest_join c img eqD L γf g WLb n v p d k sp $$ [Hb]
   · iframe Hh Hb
   iunfold bornRestF at H
   icases H with ⟨HR, -⟩
@@ -246,9 +247,9 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)) $$ []
   · iintro !> %j %hj; cases hj
   cases ph with
-  | rest v p =>
+  | rest v p k sp =>
     ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
-    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
+    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
       with ⟨%d', ⟨%hcu, -⟩, HR⟩
     imodintro
     iexists d'

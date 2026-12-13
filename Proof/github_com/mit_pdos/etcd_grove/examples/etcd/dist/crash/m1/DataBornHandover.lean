@@ -45,15 +45,17 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 
-/-- **Credit-free narrowing (`2 → 3`) on `DataBorn`, minting `bootClosed g.γb`**: opens `dataBN` via `notCrashed`
-(timeless `dataRepB`), reads `2 ≤ n` from `monoNatLbOwn g.γb 2` (`finShotB_U`); if `n = 2`, opens `cmtN` via
-`cmtInvKc_upd_KB_open`, runs the caller's `srvImageOn` observation on `(Dl, Dn)`, and applies `kbStageB_narrow`;
-if `n ≥ 3`, reads `bootClosed g.γb` directly. -/
+/-- **Credit-free narrowing (`2 → 3`) on `DataBorn`, minting `bootClosed g.γb`** (over `cmtInvLastR` at any
+`(Hk, Pr)`): opens `dataBN` via `notCrashed` (timeless `dataRepB`), reads `2 ≤ n` from `monoNatLbOwn g.γb 2`
+(`finShotB_U`); if `n = 2`, opens `cmtN` via `backend.cmtInvKc_updKB_open` (framing `Last Dc` unchanged), runs the
+caller's `srvImageOn` observation on `(Dl, Dn)`, and applies `kbStageB_narrow`; if `n ≥ 3`, reads `bootClosed g.γb`
+directly. -/
 theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf γc : GName) (g : DataGB) (u : Nat)
     (rp : GName × Ino × Option Nat × GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (γB : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Ino) (r : Option Nat)
-    (Out : backend.Data → IProp GF) (gic gout γt : GName) (q : Qp) (R : IProp GF)
+    (gic gout γt : GName) (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (q : Qp) (R : IProp GF)
     (hobs : ∀ Dl Dn : backend.Data,
       letI : GooseLocalGS GF := atCtxD L;
       letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
@@ -64,7 +66,8 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
       monoNatLbOwn g.γb 2 -∗
-      cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γt -∗
+      cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
+        (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ R ={⊤}=∗
       ghostVar g.γv (1 : Qp).half (BornPh.run u rp) ∗ bOpen γB q ∗
       notCrashed (hC := (atCtxD L).goose_crashGS) ∗ R ∗ bootClosed g.γb := by
@@ -86,7 +89,8 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   ihave %hge := monoNatLbOwn_valid g.γb _ n 2 $$ Hbit Hlb2
   rcases Nat.lt_or_ge n 3 with hlt | hge3
   · obtain rfl : n = 2 := by omega
-    imod cmtInvKc_upd_KB_open γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γt q
+    imod backend.cmtInvKc_updKB_open γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb)
+        (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γt Hk Pr q
         (⊤ \ ↑dataBN) hsubCmt
         iprop(monoNatAuthOwn g.γb (1 : Qp).half 2 ∗ R)
         iprop(monoNatAuthOwn g.γb (1 : Qp).half 3 ∗ R ∗ bootClosed g.γb)

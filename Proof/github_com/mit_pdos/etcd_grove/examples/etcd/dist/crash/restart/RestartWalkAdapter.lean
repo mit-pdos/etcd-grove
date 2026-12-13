@@ -121,9 +121,9 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   · iframe Hpkg Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv
   inext
   iintro %b %err ⟨Htok, Hres⟩
-  icases Hres with (Herr | ⟨He, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)
+  icases Hres with (Herr | ⟨He, %γB, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)
   · imodintro; iapply HΦ; iframe HF Htok; ileft; iframe Herr; done
-  icases H.dSnapDir γd γf i0 D $$ Hq with ⟨Hq, %sn, %hs, Hsn⟩
+  icases H.dSnapDir γd γf γB i0 D $$ Hq with ⟨Hq, %sn, %hs, Hsn⟩
   obtain ⟨h1, h2, h3, h4, himg, hst, hmem, hclaim⟩ := Hrows
   imod restartWalk_member_image γ ρo id i A D himg $$ [$Hrf $Hlb] with %hi
   imodintro
@@ -131,7 +131,7 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   iframe HF Htok
   iright
   iframe He
-  iexists i0, hw, σ, Hs, i, A, D, mb, u
+  iexists γB, i0, hw, σ, Hs, i, A, D, mb, u
   iframe Hlb Hmv Hci Hca Hcw Hboot Hwo Hq Hm
   isplitr
   · ipureintro

@@ -124,8 +124,10 @@ theorem bootSnap.qp_below2 (q qm : Qp) : ∃ c : Qp, c < q ∧ c < qm := by
     (by_cases hle : q.val ≤ qm.val <;>
       simp only [QpMin, hle, ↓reduceIte, Qp.lt_iff, Qp.val_half] <;> grind)
 
-/-- **`bootstrapSnapshot(cfg)` at a restart** (`.restart`): `bootstrapSnapshot.specAt` at that mode. -/
-theorem bootSnap.restartArm
+/-- (Data/K1 lead 33, ledger "store-held mode, (d)") **`bootstrapSnapshot(cfg)` over any handle of the existing
+snapshot directory satisfying the prefix's two triples** (`bootstrapSnapDirClean.specAt H`): the restart arm's body,
+generic in the handle; the `.held` mode, and the restart arm at its two handles. -/
+theorem bootSnap.heldArm
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
@@ -133,39 +135,19 @@ theorem bootSnap.restartArm
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
-    (hClean : bootstrapSnapDirClean.spec (GF := GF) (hG := hG))
-    (hCleanO : bootstrapSnapDirCleanOpen.spec (GF := GF) (hG := hG))
     (hLower : strings.ToLower.spec (GF := GF) (hG := hG))
     (hPre : _root_.Perennial.strings.HasPrefix.spec (GF := GF) (hG := hG))
     (hSuf : _root_.Perennial.strings.HasSuffix.spec (GF := GF) (hG := hG))
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
-    bootstrapSnapshot.specAt (GF := GF) (hG := hG) cfg (.restart γd img Rm) := by
-  intro Hlen0 _Hfits
-  -- a restart: the snapshot directory's prefix by `bootstrapSnapDirClean.spec`, then `snap.New`
-  try dsimp only
-  wp_start as ⟨#Hzlg, Hsd0, Hab⟩
-  -- (F1 option 2, 2026-12-04) the handle, the prefix's (`b`, a crash image's) or the open one (a graceful stop's),
-  -- and the prefix's two triples over it: `bootstrapSnapDirClean.spec` or the graceful route's named `?` law
-  -- (2026-12-04) the prefix's handle carries the snapshot directory's length bound (`bootstrapSnapDirClean.spec`)
-  have hsdl : (config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax := by
-    have hl := path.joinModel_triple_length cfg.DataDir' go!"member" go!"snap" (by decide) (by decide)
-    have hl0 : cfg.DataDir'.length < 2 ^ 60 := Hlen0
-    unfold config.snapDirOf
-    simp [_root_.Perennial.strings.joinMax] at hl ⊢; omega
-  ihave Hsd : iprop(∃ b : Bool, cond b (iprop(snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∗
-        ⌜(config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
-      (snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)) $$ [Hsd0]
-  · icases Hsd0 with (Hsd0 | Hsd0)
-    · iexists true; simp only [cond_true]; iframe Hsd0; ipureintro; exact hsdl
-    · iexists false; simp only [cond_false]; iexact Hsd0
-  icases Hsd with ⟨%b, Hsd⟩
-  have hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
-      (fun sd γd img Rm => cond b (iprop(snapDirPre sd γd img Rm ∗
-        ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) (snapDirInvH sd γd img Rm)) := by
-    cases b
-    · exact hCleanO
-    · exact hClean
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (H : GoString → GName → (w64 → backend.Data → IProp GF) → (w64 → IProp GF) → IProp GF)
+    (hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG) H) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) (Hlen0 : cfg.DataDir'.length < 2 ^ 60) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        H (config.snapDirOf cfg.DataDir') γd img Rm ∗ backend.onFs Fs.osAboveInv }}
+      (App (Val (@! bootstrapSnapshot)) (Val #cfg))
+    {{ (ss : Loc), RET #ss; snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
+        H (config.snapDirOf cfg.DataDir') γd img Rm }} := by
+  wp_start as ⟨#Hzlg, Hsd, Hab⟩
   wp_auto
   ipersist cfg
   ihave #Hcf := cfg
@@ -321,6 +303,55 @@ theorem bootSnap.restartArm
   -- `snap.New(cfg.Logger, cfg.SnapDir())`
   wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
   · iframe DataDirF
+  wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨cfg.DataDir', rfl⟩) as %ss #Hss
+  · iframe #
+    iapply zapLoggerOk_orNil; iexact Hzlg
+  (try wp_auto)
+  iapply HΦ
+  iframe Hss Hsd
+
+/-- **`bootstrapSnapshot(cfg)` at a restart** (`.restart`): `bootstrapSnapshot.specAt` at that mode. -/
+theorem bootSnap.restartArm
+    (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
+    (hNew : snap.New.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hError : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hClean : bootstrapSnapDirClean.spec (GF := GF) (hG := hG))
+    (hCleanO : bootstrapSnapDirCleanOpen.spec (GF := GF) (hG := hG))
+    (hLower : strings.ToLower.spec (GF := GF) (hG := hG))
+    (hPre : _root_.Perennial.strings.HasPrefix.spec (GF := GF) (hG := hG))
+    (hSuf : _root_.Perennial.strings.HasSuffix.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    bootstrapSnapshot.specAt (GF := GF) (hG := hG) cfg (.restart γd img Rm) := by
+  intro Hlen0 _Hfits
+  try dsimp only
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hsd0, Hab⟩ HΦ
+  have hsdl : (config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax := by
+    have hl := path.joinModel_triple_length cfg.DataDir' go!"member" go!"snap" (by decide) (by decide)
+    have hl0 : cfg.DataDir'.length < 2 ^ 60 := Hlen0
+    unfold config.snapDirOf
+    simp [_root_.Perennial.strings.joinMax] at hl ⊢; omega
+  ihave Hsd : iprop(∃ b : Bool, cond b (iprop(snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∗
+        ⌜(config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
+      (snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)) $$ [Hsd0]
+  · icases Hsd0 with (Hsd0 | Hsd0)
+    · iexists true; simp only [cond_true]; iframe Hsd0; ipureintro; exact hsdl
+    · iexists false; simp only [cond_false]; iexact Hsd0
+  icases Hsd with ⟨%b, Hsd⟩
+  have hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
+      (fun sd γd img Rm => cond b (iprop(snapDirPre sd γd img Rm ∗
+        ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) (snapDirInvH sd γd img Rm)) := by
+    cases b
+    · exact hCleanO
+    · exact hClean
+  iapply wp_fupd
+  wp_apply (bootSnap.heldArm hSnapDir hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg _ hC γd img Rm Hlen0)
+    $$ [Hsd Hab] as %ss ⟨#Hss, Hsd⟩
+  · iframe Hsd Hab; iframe #
   -- (F1 option 2) the prefix's end (`snapDirPre_open`), or the open handle kept
   ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hsd]
   · irevert Hsd
@@ -328,10 +359,7 @@ theorem bootSnap.restartArm
     · iintro Hsd; imodintro; iexact Hsd
     · iintro ⟨Hsd, -⟩; iapply (snapDirPre_open _ _ _ _ ⊤ CoPset.subseteq_top); iexact Hsd
   imod Hsdo with #Hsdo
-  wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨cfg.DataDir', rfl⟩) as %ss #Hss
-  · iframe #
-    iapply zapLoggerOk_orNil; iexact Hzlg
-  (try wp_auto)
+  imodintro
   iapply HΦ
   iframe Hss Hsdo
 
@@ -793,6 +821,15 @@ theorem bootstrapSnapshot.wp_proof
   cases m with
   | restart γd img Rm =>
     exact bootSnap.restartArm hSnapDir hNew hFatal hError hInfo hStr hErr hClean hCleanO hLower hPre hSuf cfg γd img Rm
+  | held H γd img Rm =>
+    intro Hlen0 _Hfits
+    try dsimp only
+    iintro %Φ ⟨#Hpkg, #Hzlg, %hC, Hsd, Hab⟩ HΦ
+    wp_apply (bootSnap.heldArm hSnapDir hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg H hC γd img Rm Hlen0)
+      $$ [Hsd Hab] as %ss ⟨#Hss, Hsd⟩
+    · iframe Hsd Hab; iframe #
+    iapply HΦ
+    iframe Hss Hsd
   | lent R jm qm hm sn nl q r Ld LdJ =>
     exact bootSnap.lentArm hSnapDir hTouch hRemove hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg R jm qm hm
       sn nl q r Ld LdJ

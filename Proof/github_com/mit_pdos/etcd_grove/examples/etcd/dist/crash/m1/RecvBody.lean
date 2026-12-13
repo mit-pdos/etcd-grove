@@ -43,13 +43,13 @@ theorem recv_body_running (c : DataNU) (eqD : backend.Data → backend.Data → 
       cases os with
       | none =>
         isimp only [orow] at Hraw
-        icases Hraw with ⟨-, Ha⟩
+        icases Hraw with ⟨-, Ha, -⟩
         iexists ∅; iexact Ha
       | some s =>
         isimp only [orow] at Hraw
         icases Hraw with ⟨%u, %m, -, -, -, -, -, -, Hraw⟩
         iexists E
-        iapply recv_raw_auth _ _ _ _ _ _ _ $$ Hraw
+        iapply snapCrash.rawRow_auth $$ Hraw
     case ropen =>
       isimp only [dataBodyB] at Hb
       icases Hb with ⟨-, %R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %γo, %γc,
