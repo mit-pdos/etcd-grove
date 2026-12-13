@@ -86,8 +86,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **With no hook, the hook's run is the caller's view shift.** -/
-theorem hookRun_nil (P Pre Q : IProp GF) :
-    hookRun P func.nil Pre Q ⊣⊢ iprop(P ∗ Pre ={⊤}=∗ Q) := by
+theorem hookRun_nil (P Pre Q : IProp GF) {BL : Loc → backend.RView → IProp GF} :
+    hookRun P func.nil Pre Q BL ⊣⊢ iprop(P ∗ Pre ={⊤}=∗ Q) := by
   unfold hookRun; simp only [↓reduceIte]; exact .rfl
 
 instance mvccDeleter_persistent (rd : GoFunc) (γ : MvccName) :
@@ -98,7 +98,7 @@ instance mvccDeleter_persistent (rd : GoFunc) (γ : MvccName) :
 theorem mvccDeleter_intro (rd : GoFunc) (γ : MvccName) :
     iprop(⌜rd ≠ func.nil⌝ ∗ □ ∀ (q : Qp) (B : MvccStorage) (P Pre Q : IProp GF) (f : GoFunc)
         (R : MvccState → IProp GF),
-      {{ mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q ∗
+      {{ mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q (storageBL B) ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
             <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM R σ }> }}
         (App (Val #rd) (Val #()))

@@ -1239,7 +1239,8 @@ theorem NewServer.wp_proofRG
   ihave ⟨Hhk0, Hupre⟩ : iprop((if u then iprop(True) else backend.plHook d.γB func.nil) ∗
       (if u then iprop(mvcc.api.storageHook (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal)) (DFrac.own (1 : Qp).half) func.nil ∗
         ⌜func.nil = func.nil ∨ DFrac.own (1 : Qp).half = DFrac.discard⌝ ∗ True ∗
-        mvcc.api.hookRun (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) func.nil iprop(True) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) ∗
+        mvcc.api.hookRun (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) func.nil iprop(True) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
+          (mvcc.api.storageBL (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal))) ∗
         ((batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) ={⊤}=∗ (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) ∗ True) ∗ True ∗
         mvcc.api.storageReq (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal)) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) iprop(True) iprop(True))
        else iprop(True))) $$ [Hhook]

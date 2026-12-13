@@ -110,7 +110,7 @@ theorem runner.newMember.wp_proof
   · iunfold hookOk
     isplitr
     · ipureintro; rw [← hf]; nofun
-    iintro !> %i %s
+    iintro !> %i %s %BL
     iapply (mvcc.api.hookRun_of_triple iprop(True) f (hookPre mp i s) iprop(True ∗ hookPost mp i) _
       (by rw [← hf]; nofun))
     iintro !> !> %Φ' ⟨-, Hpre⟩ HΦ'

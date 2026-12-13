@@ -127,7 +127,7 @@ theorem runner.compact.wp_proof
     ihave Hau := compact_au hpers ks γh i mp m v.ι (interface.mkOk kty kvv) qw (σOf ks ops v.ops) v.b (sint.Z o.rev)
       hcab $$ [Hret Hσw Hbw]
     · iframe #; iframe
-    ihave Hrun1 := Hrun $$ %a %s
+    ihave Hrun1 := Hrun $$ %a %s %(storageBL (etcdStorage v.bk))
     wp_apply (hKC v.ι.kv trc true o.rev 1 (etcdStorage v.bk) iprop(True) f (hookPre mp a s)
         iprop(True ∗ hookPost mp a) (hookPost mp a) iprop(True) iprop(True)
         (fun σ' => iprop(⌜σ' = σOf ks ops v.ops⌝ ∗ ghostVar v.ι.ret qw () ∗
@@ -221,7 +221,7 @@ theorem runner.compact.wp_proof
       ihave Hau := compact_au hpers ks γh i mp m v.ι (interface.mkOk kty kvv) qw (σOf ks ops v.ops) v.b (sint.Z o.rev)
         hcab $$ [Hret Hσw Hbw]
       · iframe #; iframe
-      ihave Hrun1 := Hrun $$ %a %s
+      ihave Hrun1 := Hrun $$ %a %s %(storageBL (etcdStorage v.bk))
       wp_apply (hKC v.ι.kv trc true o.rev 1 (etcdStorage v.bk) iprop(True) f (hookPre mp a s)
           iprop(True ∗ hookPost mp a) (hookPost mp a) iprop(True) iprop(True)
           (fun σ' => iprop(⌜σ' = σOf ks ops v.ops⌝ ∗ ghostVar v.ι.ret qw () ∗
@@ -315,7 +315,7 @@ theorem runner.compact.wp_proof
   ihave Hau := compact_au hpers ks γh i mp m v.ι (interface.mkOk kty kvv) qw (σOf ks ops v.ops) b1
     (sint.Z o.rev) hcab $$ [Hret Hσw Hbw]
   · iframe #; iframe
-  ihave Hrun1 := Hrun $$ %a %s
+  ihave Hrun1 := Hrun $$ %a %s %(storageBL (etcdStorage v.bk))
   wp_apply (hKC v.ι.kv trc true o.rev 1 (etcdStorage v.bk) iprop(True) f (hookPre mp a s)
       iprop(True ∗ hookPost mp a) (hookPost mp a) iprop(True) iprop(True)
       (fun σ' => iprop(⌜σ' = σOf ks ops v.ops⌝ ∗ ghostVar v.ι.ret qw () ∗

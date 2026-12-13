@@ -374,7 +374,8 @@ theorem watchableStore.Restore.wp_api
       iexists (some #f), DFrac.discard, Pre, Q', Post, X, Y
       unfold resumeCtxM resumeBackM
       simp only [hres, ↓reduceIte]
-      ihave Hrun := mvcc.api.hookRun_triple _ _ _ _ hf $$ Hrun
+      unfold storageBL
+      ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
       isplitl [HX HPre Hrun Hupd]
       · iframe HX HreqK
         isplitr
@@ -383,7 +384,7 @@ theorem watchableStore.Restore.wp_api
           isplitr
           · ipureintro; exact ⟨rfl, hf⟩
           iexact Hhk
-        iunfold csContract
+        iunfold csContractL
         iframe HPre Hrun Hupd
       · iintro ⟨HPost, HY, -⟩
         iframe HPost HY
@@ -669,7 +670,8 @@ theorem store.Restore.wp_api
       iexists (some #f), DFrac.discard, Pre, Q', Post, X, Y
       unfold resumeCtxM resumeBackM
       simp only [hres, ↓reduceIte]
-      ihave Hrun := mvcc.api.hookRun_triple _ _ _ _ hf $$ Hrun
+      unfold storageBL
+      ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
       isplitl [HX HPre Hrun Hupd]
       · iframe HX HreqK
         isplitr
@@ -678,7 +680,7 @@ theorem store.Restore.wp_api
           isplitr
           · ipureintro; exact ⟨rfl, hf⟩
           iexact Hhk
-        iunfold csContract
+        iunfold csContractL
         iframe HPre Hrun Hupd
       · iintro ⟨HPost, HY, -⟩
         iframe HPost HY

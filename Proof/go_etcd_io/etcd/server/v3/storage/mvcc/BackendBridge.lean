@@ -1877,7 +1877,8 @@ theorem bt_lockIn (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF)
       isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
       □ (∀ (Pre Q : IProp GF) (fv : val),
         {{ Pre ∗ bkRTx γ P b ∗ wbTok γ ∗ bkHookIs γ fv ∗
-            □ ({{ Pk ∗ Pre }} (App (Val fv) (Val #())) {{ RET #(); Q }}) }}
+            □ (∀ (rtx : Loc) (rv : backend.RView), {{ Pk ∗ Pre ∗ backend.rtHeldBL γ P b rtx rv }}
+              (App (Val fv) (Val #())) {{ RET #(); Q ∗ backend.rtHeldBL γ P b rtx rv }}) }}
           (App (Val #(methods (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"LockInsideApply" #t))
             (Val #()))
@@ -1893,7 +1894,7 @@ theorem bt_lockIn (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF)
   · iright
     isplitr
     · ipureintro; exact hf
-    iapply backend.hookBL_of_triple $$ Htr
+    iexact Htr
   iapply HΦ
   iframe HW HQ
   isplitl [Hl Hwb HPr]
@@ -3586,7 +3587,7 @@ theorem isKeyBackendG_of_backendC
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
         (bkBt b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
-        (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) RbU := by
+        (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) RbU (backend.rtHeldBL γ P b) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv⟩
   iunfold isKeyBackendG
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
@@ -3811,7 +3812,8 @@ theorem isKeyBackendG_of_backend
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk Del W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
-        (bkBt b) (MW := bkMW γ) (HN := fun dq => plHookAt γ dq func.nil) (RO := bOpen γ rdOpen) := by
+        (bkBt b) (MW := bkMW γ) (HN := fun dq => plHookAt γ dq func.nil) (RO := bOpen γ rdOpen)
+        (BL := backend.rtHeldBL γ P b) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hnd, #Hfv⟩
   ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe False False.elim False.elim False.elim hP
@@ -3892,8 +3894,9 @@ theorem storeBackendT_of_backend
     unfold storeRb kbRb; rw [hk]
   have hbt : storeBt (GF := GF) γ = bkBt d.be := by
     unfold storeBt kbBt; rw [hk]
+  have hbl : kbBL (GF := GF) γ.kb = backend.rtHeldBL d.γB d.P d.be := by rw [hk]; rfl
   iunfold storeBackendT
-  rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hk]
+  rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hbl, hk]
   simp only [kbWi, kbNoCmpF, kbMWv, kbSR, kbSRh]
   rw [show kbHookNilAt (GF := GF) (some d) = fun dq => plHookAt d.γB dq func.nil from rfl]
   -- (question 5's core stage) the slots of a store that does not compact are anything
@@ -4039,8 +4042,9 @@ theorem storeBackendT_of_backendC
   have hwi : kbWi (GF := GF) γ.kb = lateW d.gx := by unfold kbWi; rw [hk]
   have hhn : kbHookNilAt (GF := GF) γ.kb = fun dq => plHookAt d.γB dq func.nil := by
     funext dq; unfold kbHookNilAt; rw [hk]
+  have hbl : kbBL (GF := GF) γ.kb = backend.rtHeldBL d.γB d.P d.be := by rw [hk]; rfl
   iunfold storeBackendT
-  rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn]
+  rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn, hbl]
   -- the new bridge at the store's compaction condition, over the backend's deletable keys
   ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)

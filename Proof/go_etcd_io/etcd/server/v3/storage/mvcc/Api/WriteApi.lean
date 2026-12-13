@@ -134,8 +134,9 @@ theorem store.Write.wp_api (hW : mvcc.store.Write.spec (GF := GF) (hG := hG)) :
       iunfold kbHookNilAt
       rw [← hf]; iexact Hhk
     · iexists (some #f), DFrac.discard
-      rw [writeCtxM_some]
-      ihave Hrun := mvcc.api.hookRun_triple _ _ _ _ hf $$ Hrun
+      rw [writeCtxM_some, StoreNames.withPhys_kb, hpk]
+      unfold storageBL
+      ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
       icases Hrun with #Hrun
       iframe Hpre Hrun
       iunfold hookOk

@@ -243,7 +243,7 @@ theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes
     (Pk : IProp GF) (dq : DFrac) (f : GoFunc) (Pre Q' Post X Y : IProp GF) :
     □ backend.isBackend d'.γB d'.P (lateW d'.gx) Pk d'.be ∗
       (if u then iprop(storageHook (etcdStorage d') dq f ∗ ⌜f = func.nil ∨ dq = DFrac.discard⌝ ∗
-        Pre ∗ hookRun Pk f Pre Q' ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗
+        Pre ∗ hookRun Pk f Pre Q' (storageBL (etcdStorage d')) ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗
         storageReq (etcdStorage d') Pk X Y)
        else iprop(True)) ⊢
     ∃ (hkH : Option val) (dqh : DFrac) (PreH QH PostH XH YH : IProp GF),
@@ -299,7 +299,8 @@ theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes
     iexists (some #f), DFrac.discard, Pre, Q', Post, X, Y
     unfold resumeCtxM resumeBackM
     simp only [hres, ↓reduceIte]
-    ihave Hrun := mvcc.api.hookRun_triple _ _ _ _ hf $$ Hrun
+    unfold storageBL
+    ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
     isplitl [HX HPre Hrun Hupd]
     · iframe HX HreqK
       isplitr
@@ -308,7 +309,7 @@ theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes
         isplitr
         · ipureintro; exact ⟨rfl, hf⟩
         iexact Hhk
-      iunfold csContract
+      iunfold csContractL
       iframe HPre Hrun Hupd
     · iintro ⟨HPost, HY, -⟩
       iframe HPost HY

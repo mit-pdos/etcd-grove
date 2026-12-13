@@ -41,12 +41,14 @@ variable [sem : go.Semantics]
 def writeCtxM (γ : StoreNames) (P : IProp GF) (hk : Option val) (Pre Q : IProp GF) (dq : DFrac) :
     IProp GF :=
   match hk with
-  | some f => iprop(hookOk γ P f ∗ Pre ∗ □ ({{ P ∗ Pre }} (App (Val f) (Val #())) {{ RET #(); Q }}))
+  | some f => iprop(hookOk γ P f ∗ Pre ∗ □ (∀ (rtx : Loc) (rv : backend.RView),
+      {{ P ∗ Pre ∗ kbBL γ.kb rtx rv }} (App (Val f) (Val #())) {{ RET #(); Q ∗ kbBL γ.kb rtx rv }}))
   | none => iprop(hookP γ P ∗ kbHookNilAt γ.kb dq ∗ Pre ∗ (P ∗ Pre ={⊤}=∗ Q))
 
 theorem writeCtxM_some (γ : StoreNames) (P : IProp GF) (f : val) (Pre Q : IProp GF) (dq : DFrac) :
     writeCtxM γ P (some f) Pre Q dq =
-      iprop(hookOk γ P f ∗ Pre ∗ □ ({{ P ∗ Pre }} (App (Val f) (Val #())) {{ RET #(); Q }})) := rfl
+      iprop(hookOk γ P f ∗ Pre ∗ □ (∀ (rtx : Loc) (rv : backend.RView),
+        {{ P ∗ Pre ∗ kbBL γ.kb rtx rv }} (App (Val f) (Val #())) {{ RET #(); Q ∗ kbBL γ.kb rtx rv }})) := rfl
 
 theorem writeCtxM_none (γ : StoreNames) (P : IProp GF) (Pre Q : IProp GF) (dq : DFrac) :
     writeCtxM γ P none Pre Q dq =

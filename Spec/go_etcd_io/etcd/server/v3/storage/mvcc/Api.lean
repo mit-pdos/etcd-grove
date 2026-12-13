@@ -329,6 +329,11 @@ storage's batch lock runs (`hookRun`), `nil` for none. -/
 @[no_expose] def storageHook (B : MvccStorage) (dq : DFrac) (f : GoFunc) : IProp GF :=
   backend.plHookAt (B : KBReal).γB dq f
 
+/-- (I-B → I-L; D67 step 3b, ledger 4ca16693ab7) **The read the storage's post-lock hook is lent** (sealed): its
+batch-lock holder's read of the storage's shared read transaction (`mvcc.kbBL`: the real backend's `rtHeldBL`),
+which the hook may read without `RLock` and gives back (`hookRun`'s `BL`). -/
+@[no_expose] def storageBL (B : MvccStorage) : Loc → backend.RView → IProp GF := mvcc.kbBL (some (B : KBReal))
+
 /-- **A commit request on the storage**, from `X` to `Y`, its batch lock's invariant `Pk` (sealed):
 what a forced commit (`Commit`, a compaction's, a resumed one's) turns `X` into. -/
 @[no_expose] def storageReq (B : MvccStorage) (Pk X Y : IProp GF) : IProp GF :=
@@ -567,7 +572,7 @@ def hashStoreOk (γ : MvccName) (h : GoInterface) : IProp GF :=
 server draft's S2: `lessor.Revoke` checks it). -/
 def mvccDeleter (rd : GoFunc) (γ : MvccName) : IProp GF :=
   iprop(⌜rd ≠ func.nil⌝ ∗ □ ∀ (q : Qp) (B : MvccStorage) (P Pre Q : IProp GF) (f : GoFunc) (R : MvccState → IProp GF),
-    {{ mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q ∗
+    {{ mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q (storageBL B) ∗
         AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
           <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM R σ }> }}
       (App (Val #rd) (Val #()))
@@ -610,7 +615,7 @@ abbrev KV.Write.contract (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName) (trace : Loc) (te : Bool) (q : Qp) (B : MvccStorage) (P Pre Q : IProp GF)
     (f : GoFunc) (R : MvccState → IProp GF),
   {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccReaders γ 1 ∗ ⌜trace ≠ null⌝ ∗
-      traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q ∗
+      traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q (storageBL B) ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
         <{ ⌜σ.pending = none⌝ ∗ mvccState γ σ, COMM R σ }> }}
     (App (Val #(methods ty go!"Write" v)) (Val #trace))
@@ -664,7 +669,7 @@ abbrev KV.Put.contract (ty : go.GoType) (v : val) : Prop :=
       value ↦*□ vv ∗
       ⌜(k.length : Int) < 2 ^ 63 - 1⌝ ∗ ⌜k.length ≤ etcdKeyMax ∧ vv.length ≤ etcdKeyMax⌝ ∗
       lease.leaseOwn (mvccLeases γ) L I ∗ ⌜leaseID = W64 0 ∨ leaseID ∈ L⌝ ∗
-      mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
+      mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q' (storageBL B) ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ ∗ ⌜pendItems σ.log [] = I⌝ }> @ ⊤ \ ↑mvccN, ∅
         <{ ⌜σ.pending = none⌝ ∗ mvccState γ (σ.notify [.put k vv leaseID]) ∗
             ⧖ (logCh (σ.log ++ [[.put k vv leaseID]])), COMM
@@ -686,7 +691,7 @@ abbrev KV.DeleteRange.contract (ty : go.GoType) (v : val) : Prop :=
   let ds (σ : MvccState) := (delKeys σ.log [] (decide (endk = slice.nil)) k e).map Change.del
   {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccReaders γ 1 ∗ key ↦*□ k ∗
       endk ↦*□ e ∗ lease.leaseOwn (mvccLeases γ) L I ∗
-      mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
+      mvccBackend γ q B P ∗ hookIs B f ∗ Pre ∗ hookRun P f Pre Q' (storageBL B) ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ ∗ ⌜pendItems σ.log [] = I⌝ }> @ ⊤ \ ↑mvccN, ∅
         <{ ⌜σ.pending = none⌝ ∗ mvccState γ (σ.notify (ds σ)) ∗ ⧖ (logCh (σ.log ++ [ds σ])), COMM
             AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
@@ -709,7 +714,7 @@ abbrev KV.Compact.contract (ty : go.GoType) (v : val) : Prop :=
       ⌜1 ≤ sint.Z rev⌝ ∗
       traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗ hookIs B f ∗
       X ∗ storageReq B P X Y ∗
-      Pre ∗ hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
+      Pre ∗ hookRun P f Pre Q' (storageBL B) ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
         <{ mvccState γ (if σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)
               then σ.compactTo (sint.Z rev) else σ), COMM Q σ }> }}
@@ -753,7 +758,7 @@ abbrev KV.Restore.contract (ty : go.GoType) (v : val) : Prop :=
       mvccStorageFor B' Pk' σ'.log σ'.crev u ∗
       ⌜MvccReachable σ' ∧ σ'.pending = none⌝ ∗
       storageHook B' dq f ∗ ⌜f = func.nil ∨ dq = DFrac.discard⌝ ∗
-      Pre ∗ hookRun Pk' f Pre Q' ∗ (Q' ={⊤}=∗ Pk' ∗ Post) ∗
+      Pre ∗ hookRun Pk' f Pre Q' (storageBL B') ∗ (Q' ={⊤}=∗ Pk' ∗ Post) ∗
       X ∗ storageReq B' Pk' X Y ∗
       lease.leaseOwn (mvccLeases γ) L ∅ ∗
       ⌜∀ it lid, (pendItems σ'.log []).lookup it = some lid →
@@ -1122,7 +1127,7 @@ abbrev New.spec : Prop :=
       ⌜∀ it lid, (pendItems σ.log []).lookup it = some lid →
         lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝ ∗
       (if u then iprop(storageHook B dq f ∗ ⌜f = func.nil ∨ dq = DFrac.discard⌝ ∗
-        Pre ∗ hookRun Pk f Pre Q' ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗ storageReq B Pk X Y)
+        Pre ∗ hookRun Pk f Pre Q' (storageBL B) ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗ storageReq B Pk X Y)
        else iprop(True)) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.New)) (Val #lg))
       (Val #(storageVal B)))
@@ -1152,7 +1157,7 @@ abbrev NewStore.spec : Prop :=
       ⌜∀ it lid, (pendItems σ.log []).lookup it = some lid →
         lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1⌝ ∗
       (if u then iprop(storageHook B dq f ∗ ⌜f = func.nil ∨ dq = DFrac.discard⌝ ∗
-        Pre ∗ hookRun Pk f Pre Q' ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗ storageReq B Pk X Y)
+        Pre ∗ hookRun Pk f Pre Q' (storageBL B) ∗ (Q' ={⊤}=∗ Pk ∗ Post) ∗ X ∗ storageReq B Pk X Y)
        else iprop(True)) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.NewStore)) (Val #lg))
       (Val #(storageVal B)))

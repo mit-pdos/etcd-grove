@@ -389,7 +389,7 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
     {{ mvcc.api.mvccReaders γ 1 ∗
         (∃ rd : GoFunc, lease.rdOwn (mvccLeases γ) rd ∗ mvccDeleter rd γ) ∗
         lease.lessorRevocable (mvccLeases γ) ∗
-        mvccBackend γ q B (Pk B) ∗ hookIs B f ∗ BT B ∗ Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q ∗
+        mvccBackend γ q B (Pk B) ∗ hookIs B f ∗ BT B ∗ Pre ∗ mvcc.api.hookRun (Pk B) f Pre Q (mvcc.api.storageBL B) ∗
         ⌜σ₀.pending = none ∧ (mvcc.stateAfter σ₀.log).length ≤ 2 ^ 62 ∧ MvccReachable σ₀ ∧
           σ₀.log.length + 3 ≤ 2 ^ 63⌝ ∗
         (if decide (id ∈ L) then

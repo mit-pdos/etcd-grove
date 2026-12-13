@@ -58,7 +58,7 @@ private abbrev mvcc.store.Compact.plain (s : Loc) : Prop :=
       ⌜1 ≤ sint.Z rev⌝ ∗
       traceutil.ownTrace trace te ∗ mvcc.api.mvccBackend γ q B P ∗ mvcc.api.hookIs B f ∗
       X ∗ mvcc.api.storageReq B P X Y ∗
-      Pre ∗ mvcc.api.hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
+      Pre ∗ mvcc.api.hookRun P f Pre Q' (mvcc.api.storageBL B) ∗ (Q' ={⊤}=∗ P ∗ Post) ∗
       AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccState γ σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
         <{ mvcc.api.mvccState γ (if σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)
               then σ.compactTo (sint.Z rev) else σ), COMM Q σ }> }}
@@ -151,8 +151,9 @@ private theorem mvcc.store.Compact.wp_plain (hcore : mvcc.store.Compact.core (GF
       imod Hrun $$ HPP with HQ'
       iapply Hupd $$ HQ'
     · iexists (some #f), DFrac.discard
-      rw [mvcc.lockCtxM_some]
-      ihave Hrun := mvcc.api.hookRun_triple _ _ _ _ hf $$ Hrun
+      rw [mvcc.lockCtxM_some, mvcc.StoreNames.withPhys_kb, hpk]
+      unfold mvcc.api.storageBL
+      ihave Hrun := mvcc.api.hookRun_lent _ _ _ _ _ hf $$ Hrun
       icases Hrun with #Hrun
       isplitr
       · iunfold mvcc.hookOk
@@ -164,7 +165,7 @@ private theorem mvcc.store.Compact.wp_plain (hcore : mvcc.store.Compact.core (GF
         iexists f
         iframe Hhk
         ipureintro; exact ⟨rfl, hf⟩
-      iunfold mvcc.csContract
+      iunfold mvcc.csContractL
       iframe HPre Hrun Hupd
   -- the client's update, the store's ghost step
   ihave Hcb := mvcc.compact_cmpCb γ p c (sint.Z rev) hpos1 Q $$ [Hcra HAU]

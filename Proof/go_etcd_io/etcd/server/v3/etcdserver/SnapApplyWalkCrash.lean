@@ -13,6 +13,7 @@ counter `dataLive_dur` raised); the old backend closed at its tag. Defs tier (th
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyWalk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapLiveDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataLiveDone
@@ -1059,6 +1060,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     iframe HkS HmO HmB HsF HnH Hrun Hpost HlOwn HAU
   iunfold srvApi.restorePreA at Hrp
   icases Hrp with ⟨-, HmO, HmB, HsF, %Hσ', HnH, HPre, Hrun, Hpost, HX, #Hreq, HlOwn, -, HAU⟩
+  -- (D67 step 3b) the resumed compaction's hook is unset (`nil`): no read
+  ihave Hrun := mvcc.api.hookRun_lend _ _ _ _ (mvcc.api.storageBL d') $$ Hrun
   haveI := Hp.1
   ihave %Hsh := hsh.1 E.kv E.γ $$ HisM
   obtain ⟨kty, kvv, Hkveq, -, -, -, -, -, -, -, -, -, hRestC, -⟩ := Hsh
