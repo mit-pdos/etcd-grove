@@ -179,18 +179,22 @@ def restartFloorBound.law (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → 
 
 /-- I-W, I-S. At a scan with the persistent record, the WAL supplies the certificate
 through `tornPreCert_law_holds`. Only the relation between its floor and the opened
-backend remains a premise here. -/
+backend remains a premise here. (WAL lead 45) The conclusion is the three-arm target of the floor law's restatement
+(codex-1 #92 7678098866, WAL lead 43's interface): the walk's floor `γf`'s certificate `SDK (srvSnapSd γsd γf)`, the
+bare saved fact, or at most the opened backend's index; the present two-arm law reaches only the last two. -/
 theorem restartTornScanP (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → IProp etcdDistGF)
     (hF : restartFloorBound.law c d bl i L QF) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    ∀ (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (γA : ApplyNames) (γB : backend.BNames)
+    ∀ (γf γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (γA : ApplyNames) (γB : backend.BNames)
       (P : backend.BParams) (blk : Loc) (be : GoInterface),
       walNewestPair l = some s →
       tornScanRP γw l s (memberClD c d bl).γ.cl QF ∗ bootMetaAt γA γB P blk be ⊢
-        snapSaved (memberDataNU c d bl i).γsd s.1 ∨ ⌜uint.nat s.1 ≤ uint.nat γA.m0.1⌝ := by
+        SDK (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (uint.nat s.1) ∨
+          snapSaved (memberDataNU c d bl i).γsd s.1 ∨ ⌜uint.nat s.1 ≤ uint.nat γA.m0.1⌝ := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro γw l s γA γB P blk be hs
+  intro γf' γw l s γA γB P blk be hs
   iintro ⟨Ht, #Hm⟩
+  iright
   ihave ⟨%γf, #Hc⟩ := tornScanRP_cert tornPreCert_law_holds γw l s _ QF hs $$ Ht
   iunfold SDK at Hc
   icases Hc with (%h0 | ⟨%x, %hx, #Hq⟩)
@@ -199,6 +203,123 @@ theorem restartTornScanP (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → I
     subst hxs
     iapply (hF γf s.1 γA γB P blk be)
     iframe Hm; iexact Hq
+
+/-- (I-W, I-S) The restart store's scan result (`scanResultR`) with its torn witness also carrying the store's record
+at the scan's own area and history (`tornScanRP`, at the member's cluster and `QF`). -/
+def scanResultRP (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → IProp etcdDistGF) (γw : GName)
+    (sd : w64 → IProp etcdDistGF) (sl : GoSlice) (err : GoInterface) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(⌜err ≠ GoInterface.nil⌝ ∨
+    ⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
+      ∃ l : List (w64 × w64), □ (snapsRR γw l ∨ tornRR γw) ∗
+        ([∗list] p; it ∈ ps; l, recRR γw p it.1 it.2) ∗
+        (⌜walNewestPair l = none⌝ ∨
+          ∃ s : w64 × w64, ⌜walNewestPair l = some s⌝ ∗
+            (SDK sd (uint.nat s.1) ∨ tornScanR γw l s ∗ tornScanRP γw l s (memberClD c d bl).γ.cl QF)))
+
+/-- (I-W; named interface, MOVED out of `restartTornScan.law`'s record half, WAL lead 45) **The restart store's scan
+with the store's record**: `walKeepR_vse_linked` at the member, its torn witness also carrying `tornScanRP` (the
+record `walPreRecR a` at the area `a` of the witness's `tornAtR`). Prerequisite: WAL lead 39's `RestW` switch
+(`storeRecR a γw cl QF` in `walCodeRC`), with which `walKeepR_vse` proves it where it destructs the handle, at the
+same `a`; that switch discharges this premise (it is not derivable from `tornScanR` alone: `tornAtR`'s saved
+proposition does not determine the area). -/
+def restartScanRec.law (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → IProp etcdDistGF) : Prop :=
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  ∀ (γf γw : GName) (lg : Loc),
+    {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        walCodeR (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (memberWalLoc (memberNameD d i))
+          (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) γw }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg))
+        (Val #((memberWalLoc (memberNameD d i)).dir)))
+    {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        walCodeR (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (memberWalLoc (memberNameD d i))
+          (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) γw ∗
+        scanResultRP c d bl L QF γw (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) sl err }}
+
+/-- (I-W, I-S) **W06 at the floor law** (WAL lead 45; HANDOFF "WAL lead 34", step 2): `restart_wal_vse` with
+`restartTornScan.law` replaced by the floor law `restartFloorBound.law` at `QF`, the torn arm through
+`restartTornScanP` (the WAL's certificate from `tornPreCert_law_holds` at the pinned row): its `SDK` arm is `R.SD`,
+its saved arm `Sv`, its bound the old arm. The record half is `restartScanRec.law` (lead 39's switch). -/
+theorem restart_wal_vseF (a : Inputs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (L : GooseLocalGS etcdDistGF) (QF : GName → w64 → IProp etcdDistGF)
+    (hc : (member c d bl i a).cfgOk cfg) (hS : restartScanRec.law c d bl i L QF)
+    (hF : restartFloorBound.law c d bl i L QF) :
+    walR.ValidSnapshotEntries.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg) cfg
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; snapSaved (memberDataNU c d bl i).γsd) := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro γw γd γf m
+  simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, seamWI]
+  have hdir : cfg.DedicatedWALDir' = (memberWalLoc (memberNameD d i)).dir := hc.2
+  iintro %Φ ⟨#Hpkg, #Hlg, -, Hc, #Hm⟩ HΦ
+  iunfold codeW at Hc
+  icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
+  rw [hdir, show (memberWalLoc (memberNameD d i)).dir = srvWalDirOf (memberDataDir (memberNameD d i)) from rfl]
+  have hS' := hS γf γw cfg.Logger'
+  rw [show (memberWalLoc (memberNameD d i)).dir = srvWalDirOf (memberDataDir (memberNameD d i)) from rfl] at hS'
+  iapply hS' $$ [Hc]
+  · try iframe Hpkg
+    try iframe Hlg
+    iunfold walCodeR
+    iexists n
+    iexact Hc
+  inext
+  iintro %sl %err ⟨Hc, Hr⟩
+  iapply HΦ
+  isplitl [Hc Hrest]
+  · iunfold codeW
+    isimp only [memberClD, memberClOf]
+    iframe Hrest
+    iunfold walCodeR at Hc
+    isimp only [memberClD, memberClOf] at Hc
+    iexact Hc
+  iunfold scanResultRP at Hr
+  icases Hr with (%he | ⟨%he, %ps, Hps, %l, #Hsn, Hrec, Hnw⟩)
+  · ileft; ipureintro; exact he
+  iright
+  isplitr
+  · ipureintro; exact he
+  iexists ps
+  iframe Hps
+  iexists l
+  iframe Hsn Hrec
+  icases Hnw with (%hn | ⟨%s, %hs, Hsd⟩)
+  · ileft; ipureintro; exact hn
+  iright
+  iexists s
+  isplitr
+  · ipureintro; exact hs
+  icases Hsd with (#Hsd | ⟨Ht, Htp⟩)
+  · ileft
+    iunfold realSD
+    imodintro
+    iexact Hsd
+  icases Hm with ⟨%γA, %γB, %P, %blk, %be, %hm, #Hmeta⟩
+  iunfold tornScanR at Ht
+  icases Ht with ⟨#Htr, -⟩
+  ihave Hor := restartTornScanP c d bl i L QF hF γf γw l s γA γB P blk be hs $$ [Htp]
+  · iframe Htp; iexact Hmeta
+  icases Hor with (#Hsd | #Hsv | %hle)
+  · ileft
+    iunfold realSD
+    imodintro
+    iexact Hsd
+  · iright
+    isplitr
+    · imodintro
+      iexact Htr
+    iright
+    imodintro
+    iexact Hsv
+  iright
+  isplitr
+  · imodintro
+    iexact Htr
+  ileft
+  ipureintro
+  rw [← hm]
+  exact hle
 
 end X04
 end member
