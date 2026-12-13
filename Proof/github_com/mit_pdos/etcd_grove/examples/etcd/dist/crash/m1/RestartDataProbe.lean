@@ -230,14 +230,14 @@ theorem restartDMB_memberWritable (L : GooseLocalGS GF)
     (hWrite : letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
               go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (lb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (lb : GooseLocalGS GF → GName → Nat → IProp GF) (γ0 : SrvRaft)
     [∀ γf j, Timeless (lb L γf j)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') :
     letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
-    dataR.memberWritable.spec (restartDMB c img eqD lb L) cfg := by
+    dataR.memberWritable.spec (restartDMB c img eqD lb γ0 L) cfg := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI hG : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
-  intro γd γf i D
+  intro γd γf γB i D
   simp only [restartDMB]
   iintro %Φ ⟨#Hpkg, Hrun, Hlb, Hsn⟩ HΦ
   iunfold bornRunCode at Hrun

@@ -96,17 +96,19 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   ipureintro; exact hf
 
 /-- (I-S, I-B; ledger "the running backend's pin in the view", data-r5 lead 8) **The store side of `SrvLent.rmOpt` at
-`restartDMB`**: from code's ticket `bornRunCode … i` and the cap's receipt at `a` read off the ticket's own backend
-(`runHB … r`'s sync output; the server's `srvKVSyncedAt_cap` at its backend, once that is tied to the ticket's), an NC
+`restartDMB`**: from code's ticket `bornRunCode … γB i` and the cap's receipt at `a` read off the ticket's own backend
+at its names `γB` (`runHBAt … r γB`'s sync output: the server's `srvKVSyncedAt_cap` at its backend `d.γB = γB`;
+ledger "The install ticket indexed by the backend's names"), an NC
 update of the store's invariant gives the ticket back (its ceiling raised), the floor's lower bound at `a` and the
 removal facts below `a` given the WAL's commit bound at `a` (codex-1's `Cb`). -/
 theorem bornRunCode_rmSup (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    [∀ j, Timeless (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (i : Ino) (a : Nat) :
+    [∀ j, Timeless (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (γB : BNames) (i : Ino) (a : Nat) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    bornRunCode c img eqD L γd γf WLb i ∗
-      (∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runHB c L γf γs r -∗ |={⊤}=> monoNatLbOwn r.2.2.2 a)
-      ⊢ |NC={⊤}=> (bornRunCode c img eqD L γd γf WLb i ∗ monoNatLbOwn γf a ∗
+    bornRunCode c img eqD L γd γf WLb γB i ∗
+      (∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runHBAt c L γf γs r γB -∗
+        |={⊤}=> monoNatLbOwn r.2.2.2 a)
+      ⊢ |NC={⊤}=> (bornRunCode c img eqD L γd γf WLb γB i ∗ monoNatLbOwn γf a ∗
         □ (□ WLb a -∗ ∀ j : w64, ⌜uint.nat j < a⌝ -∗ rmTB γf WLb j)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrun, Hcap⟩ Hnc

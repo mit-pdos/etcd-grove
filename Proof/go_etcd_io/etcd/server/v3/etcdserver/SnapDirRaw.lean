@@ -371,6 +371,35 @@ theorem snapDirRaw_joinNA (R : Roots) (sd : GoString) (γd : GName) (img : w64 �
   iintro !> %i %hi
   exact absurd (GMap.lookup_empty i) hi.1
 
+/-- (Data/K1 lead 32, I-F) **A new, empty snapshot directory raw at its empty maps**: the directory's claim (`dirR`),
+the probe leftover, every index's name free and the snapshot map's authority at `∅` are the raw directory at `M = E =
+∅` (the born store's first `bootstrapSnapshot`, whose new directory holds no snapshot file; no file-system invariant
+needed, unlike `bootSnap.snapDir_carve`'s). -/
+theorem snapDirRawM_emptyI (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (J : Ino) (h : NamesH) :
+    ⊢ dirR R sd J h -∗ snapTouchOwn h -∗
+      ([∗list] i ∈ snap.allW64, freeG iprop(emp) (rootsIs R) (snap.snapDBPath sd i)) -∗
+      ghostMapAuth γd 1 (∅ : GMap w64 Unit) -∗ snapDirRawM R sd γd img Rm ∅ ∅ := by
+  iintro Hd Ht Hl Ha
+  ihave HF := bootSnap.sepL_toMap (fun i => freeG (GF := GF) iprop(emp) (rootsIs R) (snap.snapDBPath sd i))
+    snap.allW64 bootSnap.allW64_nodup $$ Hl
+  icases HF with ⟨%F, %hF, HF⟩
+  iunfold snapDirRawM
+  iexists J, h, F
+  iframe Hd Ht Ha HF
+  isplitr
+  · ipureintro
+    intro i
+    exact ⟨fun _ => ⟨GMap.lookup_empty i, GMap.lookup_empty i⟩, fun _ => (hF i).2 (bootSnap.mem_allW64 i)⟩
+  isplitr
+  · iapply BigSepM.bigSepM_empty.2
+    iempintro
+  isplitr
+  · iintro !> %i %hi
+    exact absurd (GMap.lookup_empty i) hi
+  iintro !> %i %hi
+  exact absurd (GMap.lookup_empty i) hi.1
+
 /-- The wand giving the old files' roots (`Sh R0`) the crash's roots `R`: `crashRest_roots` for `osSharedInv`,
 the pin for the raw form. -/
 def shEq (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool) (V' : Hist) (R : Roots)

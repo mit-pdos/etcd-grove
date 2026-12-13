@@ -32,6 +32,7 @@ Defs tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataHookStage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SnapOwnSynced
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.KBStep
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvHk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvHkSaved
@@ -227,17 +228,6 @@ abbrev srvLentICB.saved (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) 
         obsInX γB P (mvcc.api.mvccW gx)
           (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True))) S X ∗
         hkSaved γr k0 (uint.nat π.m0.1) n P S)
-
-/-- The stored index of data holding the meta keys `m` is `m.1` (`metaTermOf_of_metaIs`'s twin). -/
-theorem metaIdx_of_metaIs {S : Data} {m : MetaCI} (h : metaIs S m) : metaIdx S = m.1 := by
-  unfold metaIdx
-  rw [h.1]
-  unfold encMeta
-  by_cases h0 : m.1 = W64 0
-  · rw [ite_eq_left h0, h0]
-  · rw [ite_eq_right h0]
-    simp only
-    rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
 
 /-- (I-L; backend-il lead 14, item 2: the stored pair's row of `hkSavedRows`, owner `metaTMR`) **The batch lock's inputs
 certify the stored pair of the data at the commit**: `obsInX`'s half of the hook's own keys at `S` agrees with

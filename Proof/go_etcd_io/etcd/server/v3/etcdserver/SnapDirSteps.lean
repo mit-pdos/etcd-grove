@@ -18,6 +18,7 @@ public import GooseLang.Ext.Fs.TreeSharedCoh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.os.SharedAu
+public import Perennial.GooseLang.NotCrashed
 import all Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 
 @[expose] public section
@@ -307,6 +308,128 @@ theorem snapPin_cur (sd : GoString) (γd : GName) (img : w64 → backend.Data �
   ipureintro
   exact ⟨fun b hb ht J' => noDirAt_cur h J n hnd.1 hcoh b hb ht J',
     fun b hb hne => shortAt_cur h J n hnd.2 hcoh b hb hne⟩
+
+/-! ### Any pin with an accessor (Data/K1 lead 33, ledger "store-held mode, (d)")
+
+The steps above go through `snapPin_open` only. Stated over any pin `P J h` at a namespace `N` whose opening is
+`snapPin_open`'s statement as a crash-token update (`PinOpenLaw`), they serve a claim held by another invariant (the
+born store's raw directory, whose invariant has a crashed side) as well as `snapDirN`'s. -/
+
+/-- (I-S; Data/K1 lead 33) **A pin's accessor law**: `snapPin_open`'s statement, at the pin `P` and the namespace `N`,
+as a crash-token update (the invariant holding the claim may have a crashed side, which `notCrashed` rules out), with
+`N` disjoint from the file system's namespaces (the steps open those inside). -/
+def PinOpenLaw (N : Namespace) (sd : GoString) (P : Ino → NamesH → IProp GF) : Prop :=
+  (↑osN : CoPset) ⊆ ⊤ \ ↑N ∧ (↑osShN : CoPset) ⊆ ⊤ \ ↑N ∧ ∀ (J : Ino) (h : NamesH) (E : CoPset), ↑N ⊆ E →
+    ⊢ £ 1 -∗ P J h -∗ |NC={E, E \ ↑N}=> ∃ (R : Roots) (q qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗
+        osPathS R sd (DFrac.own q) J ∗ osCallPerm (callKey R sd) qc ∗ osNames J Nsd (DFrac.own 1) h ∗
+        osCommitLb n ∗ ⌜pinFact h J n⌝ ∗
+        (∀ (h' : NamesH) (q' qc' : Qp), ⌜pinFact h' J n⌝ -∗ osPathS R sd (DFrac.own q') J -∗
+          osCallPerm (callKey R sd) qc' -∗ osNames J Nsd (DFrac.own 1) h' ={E \ ↑N, E}=∗ P J h')
+
+/-- `snapPin` is a pin (`snapPin_open`). -/
+theorem snapPin_openLaw (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    PinOpenLaw snapDirN sd (snapPin sd γd img Rm) := by
+  refine ⟨osN_snapDirN, osShN_snapDirN', ?_⟩
+  intro J h E hE
+  iintro Hlc Hpin Hnc
+  imod snapPin_open sd γd img Rm J h E hE $$ Hlc Hpin with H
+  imodintro
+  iframe Hnc H
+
+/-- **One extension step with a pinned claim** (`wp_snapPin_step` at any pin). -/
+theorem wp_pin_step (op : String) [FsRetOp op] (v : val) (sd : GoString) (N : Namespace)
+    (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
+    (J : Ino) (h : NamesH) (Ψ : val → IProp GF) :
+    ⊢ £ 1 -∗ P J h -∗
+      (∀ (n : Nat), osNames J Nsd (DFrac.own 1) h -∗ ⌜pinFact h J n⌝ -∗
+        WP (ExternalOp fsExt.name op (Val v)) @ ((⊤ : CoPset) \ ↑N) {{ w,
+          ∃ (h' : NamesH), ⌜pinFact h' J n⌝ ∗ osNames J Nsd (DFrac.own 1) h' ∗
+            (P J h' -∗ osLogLb h'.next -∗ Ψ w) }}) -∗
+      WP (ExternalOp fsExt.name op (Val v)) {{ Ψ }} := by
+  iintro Hlc Hpin Hk
+  iapply (wp_atomic_nc (E1 := ⊤) (E2 := (⊤ : CoPset) \ ↑N) _ _ rfl)
+  iintro Hnc
+  imod hP.2.2 J h ⊤ (fun _ _ => CoPset.mem_full) $$ Hlc Hpin Hnc
+    with ⟨Hnc, %R, %q, %qc, %n, #Hos, #Hsh, Hp, Hc, Hn, #Hlb, %hnd, Hcl⟩
+  imodintro
+  iframe Hnc
+  ihave Hwp := Hk $$ %n Hn %hnd
+  iapply wp_wand $$ Hwp
+  iintro %w ⟨%h', %hnd', Hn, HΨ⟩
+  imod osNames_next R J _ _ h' hP.2.1 $$ Hsh Hn with ⟨Hn, #Hnx⟩
+  imod Hcl $$ %h' %q %qc %hnd' Hp Hc Hn with Hpin
+  imodintro
+  iapply HΨ $$ Hpin Hnx
+
+/-- **The directory's spine and call permission out of a pin** (`snapPin_shares` at any pin). -/
+theorem pin_shares (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
+    (J : Ino) (h : NamesH) (E : CoPset) (hE : ↑N ⊆ E) (hE' : ↑osShN ⊆ E \ ↑N) :
+    ⊢ £ 1 -∗ P J h -∗ |NC={E}=> P J h ∗ osLogLb h.next ∗
+      ∃ (R : Roots) (q qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗ osPathS R sd (DFrac.own q) J ∗
+        osCallPerm (callKey R sd) qc ∗ osCommitLb n ∗ ⌜pinFact h J n⌝ := by
+  iintro Hlc Hpin Hnc
+  imod hP.2.2 J h E hE $$ Hlc Hpin Hnc
+    with ⟨Hnc, %R, %q, %qc, %n, #Hos, #Hsh, Hp, Hc, Hn, #Hlb, %hnd, Hcl⟩
+  imod osNames_next R J _ _ h hE' $$ Hsh Hn with ⟨Hn, #Hnx⟩
+  irevert Hp Hc
+  rw [← Qp.half_add_half q, ← Qp.half_add_half qc]
+  iintro Hp Hc
+  icases (osPathS_frac R sd q.half q.half J).1 $$ Hp with ⟨Hp1, Hp2⟩
+  icases (osCallPerm_split (callKey R sd) qc.half qc.half).1 $$ Hc with ⟨Hc1, Hc2⟩
+  imod Hcl $$ %h %q.half %qc.half %hnd Hp1 Hc1 Hn with Hpin
+  imodintro
+  iframe Hnc Hpin Hnx
+  iexists R, q.half, qc.half, n
+  iframe Hos Hsh Hp2 Hc2 Hlb
+  ipureintro; exact hnd
+
+/-- **A pinned claim's current entries** (`snapPin_cur` at any pin). -/
+theorem pin_cur (sd : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P)
+    (J : Ino) (h : NamesH) (E : CoPset) (hE : ↑N ⊆ E) (hE' : ↑osShN ⊆ E \ ↑N) :
+    ⊢ £ 1 -∗ P J h -∗ |NC={E}=> P J h ∗
+      ⌜(∀ b, Nsd.Mem b → b ≠ go!".touch" → ∀ J', h.cur !! b ≠ some (.dir J')) ∧
+        ∀ b, Nsd.Mem b → h.cur !! b ≠ none → b.length ≤ 255⌝ := by
+  iintro Hlc Hpin Hnc
+  imod hP.2.2 J h E hE $$ Hlc Hpin Hnc
+    with ⟨Hnc, %R, %q, %qc, %n, #Hos, #Hsh, Hp, Hc, Hn, #Hlb, %hnd, Hcl⟩
+  imod osNames_histCoh R J _ _ h hE' $$ Hsh Hn with ⟨Hn, %hcoh⟩
+  imod Hcl $$ %h %q %qc %hnd Hp Hc Hn with Hpin
+  imodintro
+  iframe Hnc Hpin
+  ipureintro
+  exact ⟨fun b hb ht J' => noDirAt_cur h J n hnd.1 hcoh b hb ht J',
+    fun b hb hne => shortAt_cur h J n hnd.2 hcoh b hb hne⟩
+
+/-- `pin_shares` before a step of a non-value `e` (`wp_ncfupd`). -/
+theorem wp_pin_shares (e : Expr) (Φ : val → IProp GF) (he : toVal e = none) (sd : GoString) (N : Namespace)
+    (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH) :
+    ⊢ £ 1 -∗ P J h -∗
+      (P J h -∗ osLogLb h.next -∗
+        (∃ (R : Roots) (q qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗ osPathS R sd (DFrac.own q) J ∗
+          osCallPerm (callKey R sd) qc ∗ osCommitLb n ∗ ⌜pinFact h J n⌝) -∗ WP e {{ Φ }}) -∗
+      WP e {{ Φ }} := by
+  iintro Hlc Hpin Hk
+  iapply wp_ncfupd _ _ he
+  iintro Hnc
+  imod pin_shares sd N P hP J h ⊤ CoPset.subseteq_top hP.2.1 $$ Hlc Hpin Hnc with ⟨Hnc, Hpin, Hlb, Hx⟩
+  imodintro
+  iframe Hnc
+  iapply Hk $$ Hpin Hlb Hx
+
+/-- `pin_cur` before a step of a non-value `e` (`wp_ncfupd`). -/
+theorem wp_pin_cur (e : Expr) (Φ : val → IProp GF) (he : toVal e = none) (sd : GoString) (N : Namespace)
+    (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH) :
+    ⊢ £ 1 -∗ P J h -∗
+      (P J h -∗ ⌜(∀ b, Nsd.Mem b → b ≠ go!".touch" → ∀ J', h.cur !! b ≠ some (.dir J')) ∧
+        ∀ b, Nsd.Mem b → h.cur !! b ≠ none → b.length ≤ 255⌝ -∗ WP e {{ Φ }}) -∗
+      WP e {{ Φ }} := by
+  iintro Hlc Hpin Hk
+  iapply wp_ncfupd _ _ he
+  iintro Hnc
+  imod pin_cur sd N P hP J h ⊤ CoPset.subseteq_top hP.2.1 $$ Hlc Hpin Hnc with ⟨Hnc, Hpin, Hx⟩
+  imodintro
+  iframe Hnc
+  iapply Hk $$ Hpin Hx
 
 end pin
 

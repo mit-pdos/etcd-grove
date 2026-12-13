@@ -180,9 +180,11 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
             Ko ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
-            Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) (1 : Qp).half srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+            -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
+            (∃ γf : GName, (R.FD L).pinF γds γf ∗
+            Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N Sd ∗
+              (W64 0) bootKVOn N Sd) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -233,11 +235,10 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
         (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendHoU γd bkl Lk Ir cfg) ∗
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0 ∗
-        -- (F-B2, revised) the snapshot directory's open handle, allocated by the data store at the realization's image
-        -- predicate `img` (the network's) and its own removal counter `γrm`, with half the counter's authority (F-B2 (ii):
-        -- the store keeps the other half until the handover at `Start`)
-        ∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
-          monoNatAuthOwn γrm (1 : Qp).half 0)) }}
+        -- (F-B2, revised; P0) the snapshot directory's open handle, allocated by the data store at the realization's image
+        -- predicate `img` (the network's), at the store's removal facts at the floor its names pin (one invariant)
+        ∃ γf : GName, (R.FD L).pinF γd γf ∗
+          □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img ((R.FD L).Rm γd γf))) }}
 
 /-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
 the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend give raft's lend, and the code's handover token back (`fresh_startNode`'s)
@@ -259,8 +260,7 @@ after `Finalize`** (`bootstrap.go:302-345`, `:584-599`, `:63-70`): from the data
 (`isDataStoreU`, `backendU`, `finU`, `snapU`), `bootOkK`'s backend rows at the crash tag `some i0` (`bootOkK_of_partsF`'s
 inputs, `robust/BootFirstG.lean:196`: the record's field read-only `bkl ↦□ bk` (the store keeps it), `bootBackendRows` with code's share of the path's claim,
 `newPostKM … (some i0)` over `Finalize`'s data, code's share `dataHalfKA`, D30 route (A)), the snapshot directory's open handle at the
-realization's image predicate `img` and the store's removal counter `γrm` with half its authority (F-B2, revised: the
-other half stays with the store until the handover at `Start`), and the backend's handover part `backendHoU` in place of `backendU` (L7; the open token `bOpen γB 1` goes to `Hnew`).
+realization's image predicate `img` and the store's removal facts at the floor its names pin (P0: `pinF`, `Rm`), and the backend's handover part `backendHoU` in place of `backendU` (L7; the open token `bOpen γB 1` goes to `Hnew`).
 `Lk`/`Ir` are the open's (F-Lk: `backendU`/`finU` indexed by them, batch 3 item 8). -/
 abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
@@ -279,8 +279,8 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
         -- (claim tie step 4, lean's `bootOkK` `Hck`) the apply thread's half of the backend's claim ghost, at no claim
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
         dataHalfKA cfg.DataDir' ∗
-        (∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
-          monoNatAuthOwn γrm (1 : Qp).half 0) ∗
+        (∃ γf : GName, (R.FD L).pinF γd γf ∗
+          □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img ((R.FD L).Rm γd γf)) ∗
         (R.FD L).isDataStoreO γd ∗ (R.FD L).backendHoU γd bkl Lk Ir cfg
 
 /-- (C, the WAL helper's; G2 item 4, L6) **The server's rows of the created WAL** (`bootstrapNewWAL`, `wal.go:102-283`):

@@ -95,7 +95,7 @@ abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         -- it reads (the data owner's `DM` laws: the ticket monotone, the floor raise, `memOk`), the facts law's
         -- ticket binds to the server, and the member's guarantee holds at the cluster's raft names and the member
         (∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)) ∧
-        RestartSeam.bind.law (KS L γw γd γf) cfg.DataDir' ∧
+        RestartSeam.bind.law (KS L γw γd γf) cfg.DataDir' ∧ RestartSeam.cb.law (KS L γw γd γf) ∧
         (∀ (s : Loc) (γr : ReadNames) (c0 : Nat), γr.raft.raft = { c.γ with reg := r } →
           (KS L γw γd γf).Mem s γr (memberIdD d i) c0)⌝ ∗
       etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) ∗
@@ -235,7 +235,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ _ ⊤ rfl h3
       CoPset.subseteq_top CoPset.subseteq_top hpok hCfgOk hwcfg)
     $$ [$HpkgR $Hcf $Hcode] with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
-  obtain ⟨hcgo, hgeno, hok, hbind, hmem⟩ := Hρo
+  obtain ⟨hcgo, hgeno, hok, hbind, hcbl, hmem⟩ := Hρo
   -- the generation's fresh names: the lessor's slot, the auth names; the restarted request names
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
@@ -324,7 +324,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
       (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
-      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind
+      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl
       (hNS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
   · iframe Hγa' Htok Hro Hboot HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
