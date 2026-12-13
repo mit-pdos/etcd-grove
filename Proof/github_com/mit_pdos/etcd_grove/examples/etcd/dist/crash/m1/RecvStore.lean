@@ -98,7 +98,7 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv
   imod Hacc $$ Hnc with ⟨Hnc, >Hi, Hclose⟩
   iunfold dataRepB at Hi
-  icases Hi with ⟨%d, Hd, Hl1, Hl2, Hrec, %n, Hn, Hpf, %ph, Hv, Hrow, Hb⟩
+  icases Hi with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrec, %n, Hn, Hpf, %ph, Hv, Hrow, Hb⟩
   imod recv_body_running c eqD L γf g WLb n d ph (img L) (rmTB γf WLb)
     $$ Hdir Hb Hnc with ⟨Hnc, Hb, %hr⟩
   imod recv_evidence c img eqD L g γf WLb hg.1 n d ph j
@@ -108,13 +108,13 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     imod recv_member_record γ RH WH RU FU id γw γd γc γt γa c.γsd γf g hg.1 WLb k j V d
       _ recv_member_mask $$ Hmi Hav Hi Hsv Hd Hrec Hnc with ⟨Hnc, Hd, Hrec, -, #Hsd⟩
     ihave Hb := recv_body_insert c eqD L γf g WLb n d ph hr j V $$ Hb Hsv Hp
-    imod Hclose $$ [Hd Hl1 Hl2 Hrec Hn Hpf Hv Hrow Hb] with -
+    imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb] with -
     · inext
       iunfold dataRepB
       iexists daRecv (uint.nat j) V d
       iframe Hd Hrec
       isimp only [daRecv]
-      iframe Hl1 Hl2
+      iframe Hl1 Hl2 Hpv
       iexists n
       iframe Hn Hpf
       iexists ph
@@ -122,11 +122,11 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
       isimp only [daRecv] at Hb
       iexact Hb
     imodintro; iframe Hnc Hsd
-  imod Hclose $$ [Hd Hl1 Hl2 Hrec Hn Hpf Hv Hrow Hb] with -
+  imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrec Hn Hpf Hv Hrow Hb] with -
   · inext
     iunfold dataRepB
     iexists d
-    iframe Hd Hl1 Hl2 Hrec
+    iframe Hd Hl1 Hl2 Hpv Hrec
     iexists n
     iframe Hn Hpf
     iexists ph

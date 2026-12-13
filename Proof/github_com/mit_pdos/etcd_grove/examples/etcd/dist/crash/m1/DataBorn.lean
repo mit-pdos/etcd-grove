@@ -139,11 +139,15 @@ structure DataGB where
   /-- (I-S; ledger d5730d0312c) the generation's taken-index map (`takeRowB`, in `dataRepB`; pins `takenB`): the images
   a live install took out of the snapshot directory's invariant, the take's removal fact (`rmTB`'s second disjunct). -/
   γT : GName
+  /-- (I-F, I-S; ledger 461fb703ef8, decision (A')) the provenance's view: `ghostVar γpv ½ d.prov` in `dataRepB` (every
+  sub-state, one place), the other half code's (`CodeDB`, `isDataStoreUB`), so that the open reads the provenance `r` it
+  passes to `bootstrapBackend` from code's half and the representation's half gives `r = d.prov` at the commit. -/
+  γpv : GName
 
 /-- The names' code (a natural number, injective), `γB` first (`gnPair`), so that a `γf` carrying the names carries the
 boot pin's name in `walBootPin`'s form, and (ledger 87151a29347) the receipt map's `γrc` second, in `rcAtF`'s form. -/
 def DataGB.code (g : DataGB) : Nat :=
-  gnPair g.γB (gnPair g.γrc (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK, g.γb, g.γpf, g.γS, g.γT]).toNat)
+  gnPair g.γB (gnPair g.γrc (Pos.Countable.encode [g.γt, g.γv, g.γR, g.γM, g.γI, g.γO, g.γK, g.γb, g.γpf, g.γS, g.γT, g.γpv]).toNat)
 
 theorem DataGB.code_inj {g g' : DataGB} (h : g.code = g'.code) : g = g' := by
   obtain ⟨hB, hl⟩ := gnPair_inj h
@@ -884,7 +888,8 @@ image row at the guard `n < 3` (the db may be a boot-window state); (Data/K1 ste
 def dataRepB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
     (γd γf : GName) (WLb : Nat → IProp GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ optLb WLb d.ren ∗ optLb WLb d.prov ∗ recRowB g.γrc γf WLb d ∗
+  iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ optLb WLb d.ren ∗ optLb WLb d.prov ∗
+    ghostVar g.γpv (1 : Qp).half d.prov ∗ recRowB g.γrc γf WLb d ∗
     ∃ n : Nat, monoNatAuthOwn g.γb (1 : Qp).half n ∗ preFinB g.γpf g.γb n ∗
     ∃ ph : BornPh, ghostVar g.γv (1 : Qp).half ph ∗ takeRowB g γf WLb ph.inst ∗ dataBodyB c eqD L γf g WLb n d ph)
 
@@ -927,7 +932,8 @@ def CodeDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none))
+  iprop(∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+    ∃ p : Option Nat, ghostVar g.γpv (1 : Qp).half p)
 
 /-! ### Timelessness of the body -/
 
