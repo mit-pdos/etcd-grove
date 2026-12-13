@@ -176,6 +176,48 @@ theorem appliedTableM_granted_live (γr : ReadNames) {A A' : List EntryModel}
   obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hu'
   exact List.mem_map.2 ⟨q, appliedTableM_rev_mem γr hpre hnd q hu hq, rfl⟩
 
+/-- (#90 lease-timing, ledger Session 61, item 2) **The mode-`on` table's TTLs are `MaxLeaseTTL` when `nx`**, from a start
+table whose are and a log whose grants are (`ttlNxLog`): a lease enters the table only by a grant, at its request's TTL
+(`backendTable_cases`). -/
+theorem kvRaftOfOn_table_ttlNx (c0 : w64) (ch : apply.Chain) (nx : Bool) :
+    ∀ (B : List EntryModel) (s : OnState), ttlNxLog nx B →
+      (∀ q ∈ s.2.2, nx = true → sint.Z q.2 = 946080000) →
+      ∀ q ∈ (kvRaftOfOn c0 ch s B).2.2, nx = true → sint.Z q.2 = 946080000 := by
+  intro B
+  induction B with
+  | nil => intro s _ hs; exact hs
+  | cons m B ih =>
+    intro s hB hs
+    apply ih (kvEntryOn c0 ch s m) (fun e he => hB e (List.mem_cons_of_mem _ he))
+    intro q hq hnx
+    rcases kvEntryOn_table_eq_or c0 ch s m with he | he
+    · rw [he] at hq; exact hs q hq hnx
+    · rw [he] at hq
+      rcases kvTable_eq_or c0 ch s.2.2 m with he' | ⟨rq, ht, hd, hdec, he'⟩
+      · rw [he'] at hq; exact hs q hq hnx
+      · rw [he'] at hq
+        rcases backendTable_cases rq s.2.2 with hb | ⟨g, hk, hg, -, hb⟩ | ⟨id, -, hb⟩
+        · rw [hb] at hq; exact hs q hq hnx
+        · rw [hb] at hq
+          rcases List.mem_append.1 hq with hq | hq
+          · exact hs q hq hnx
+          · rw [List.mem_singleton] at hq
+            subst hq
+            exact hB m List.mem_cons_self hnx ht hd rq g hdec hk hg
+        · rw [hb] at hq
+          exact hs q (List.mem_filter.1 hq).1 hnx
+
+/-- (#90 lease-timing, ledger Session 61, item 2) **The lease table of a log whose grants are at `MaxLeaseTTL` holds only
+leases at it, when `nx`** (`kvRaftOfOn_table_ttlNx` over the fold's masked log: a masked entry has no data). -/
+theorem kvLeases_ttlNx (γk : KVNames) (nx : Bool) (L : List EntryModel) (h : ttlNxLog nx L) :
+    ∀ q ∈ kvLeases γk L, nx = true → sint.Z q.2 = 946080000 := by
+  unfold kvLeases kvFold
+  apply kvRaftOfOn_table_ttlNx _ _ nx _ _ _ (fun q hq => absurd hq List.not_mem_nil)
+  intro m hm
+  rcases mem_claimMaskFrom (c₀ := γk.c0) (c := W64 0) hm with hm' | ⟨m', -, rfl⟩
+  · exact h m hm'
+  · intro _ _ hd; exact absurd rfl hd
+
 end table
 
 section lemmas
