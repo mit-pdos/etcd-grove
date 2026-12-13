@@ -50,7 +50,7 @@ theorem restart_wal_exist
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   iunfold codeW at Hc
   icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
-  wp_apply (walKeepR_exist (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i))
+  wp_apply (walKeepR_exist (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
       (by intros; exact walfs.wal.wp_Exist walCodec walSrvMr)
       (memberWalLoc (memberNameD d i)) cfg.DedicatedWALDir' hc.2 γw
       (memberClD c d bl).γ.cl (memberIdD d i) sd n) $$ [Hc] as %b ⟨%h, Hc⟩
@@ -80,7 +80,7 @@ theorem restart_wal_unsaved
   iintro %Φ ⟨#Hpkg, #Hlg, Hc⟩ HΦ
   iunfold codeW at Hc
   icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
-  wp_apply (walKeepR_unsaved (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i))
+  wp_apply (walKeepR_unsaved (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
       (by intros; exact walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply)
       (memberWalLoc (memberNameD d i)) cfg.DedicatedWALDir' hc.2 cfg.Logger' γw
       (memberClD c d bl).γ.cl (memberIdD d i) sd n) $$ [Hc] as %b %err ⟨%h, Hc⟩
@@ -110,7 +110,7 @@ theorem restart_wal_dirW
   iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
   iunfold codeW at Hc
   icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
-  ihave ⟨%area, Hc⟩ : ∃ area : WalA etcdDistGF, walCodeRC (memberWalLoc (memberNameD d i)) γw (memberClD c d bl).γ.cl (memberIdD d i) sd ((memberClD c d bl).γ.snapLoc (memberIdD d i)) n $$ [Hc]
+  ihave ⟨%area, Hc⟩ : ∃ area : WalA etcdDistGF, walCodeRC (memberWalLoc (memberNameD d i)) γw (memberClD c d bl).γ.cl (memberIdD d i) sd ((memberClD c d bl).γ.snapLoc (memberIdD d i)) (qfM c d bl i (atCtx L)) n $$ [Hc]
   · iunfold walCodeRC at Hc
     icases Hc with ⟨%area, Hc⟩
     iexists area
@@ -118,7 +118,7 @@ theorem restart_wal_dirW
     iexists area
     iexact Hc
   letI := area.W
-  wp_apply (walKeepR_dirW (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i))
+  wp_apply (walKeepR_dirW (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
       (by intros; exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableNET)
       (memberWalLoc (memberNameD d i)) cfg.DedicatedWALDir' hc.2 γw
       (memberClD c d bl).γ.cl (memberIdD d i) sd n) $$ [Hc] as %err ⟨%h, Hc⟩

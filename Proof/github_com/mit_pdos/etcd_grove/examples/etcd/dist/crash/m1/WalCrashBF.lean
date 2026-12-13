@@ -12,8 +12,6 @@ callback's bundle, it and the bundle's frozen bound give `walP1Fact` (`walBootOr
 - `walKeep_crashKBF.law`: **named (moved)**. `walKeep_crashK`'s statement with `⌜walBootOrAnchor γn.cl.bootLen Hs n⌝`
   added to `hRest`'s bundle. Producer: codex-1 (G2), once `rnDurInvK`'s history row carries it (then
   `rnDurK_crashW.law`'s callback and `walKeep_crashK`'s `hRest` take it, and `walKeep_crashK` proves the law).
-- `walU_lentImg_restBF`: the producer of that `hRest` at the lent residue, `RestW` with `savedBootR`.
-- `walKeep_crashK_imgBF`: the crash law at the lent residue with `savedBootR` at every cut.
 - (WAL lead 49) `walP1_cutRestH`, `walU_lentImg_restBFR`, `walKeep_crashK_imgBFR`: the same keeping the record
   (`RestW := walRestWR`, from option (A)'s `walPreZ` in the residue and the member's conversions `walPreConvR`), for the
   `RestW` switch at the member, which retires the two above.
@@ -162,102 +160,8 @@ abbrev walKeep_crashKBF.law : Prop :=
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS) CW CD RestW Proto
 
-/-- **The `hRest` of `walKeep_crashKBF.law` at the lent residue** (I-W, I-F): `walU_lentImg_rest0` with the cut's
-endpoint from the history's floor (`walBootOrAnchor_fact`, `walP1_cutRest`): every cut the crash keeps is `savedBootR` at the member `id`
-whose metadata the WAL holds (`hmd`). A blank cut has no contents, so the floor is only needed at a written one. -/
-theorem walU_lentImg_restBF (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
-    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
-    (h : WalH GF) (m : Nat) (hmd : ∃ cid, h.md = walMetaEnc id cid) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    letI := srvStor (GF := GF) γn;
-    ⊢ (crashed (hC := (atCtx L).goose_crashGS) -∗ |={⊤}=> walLentImgK0 L ℓ h m) -∗
-      iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
-        Fs.osInv (L := atCtx L')) -∗
-      crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
-      iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V') ∗ ∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗ ⌜WalP1Gate.walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
-        walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
-        (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
-          ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
-        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
-        ={(⊤ \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
-          ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
-              walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
-            WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ (walAbsOfHist h.md (Hs.take j) j) ∗
-              ⌜savedBootR γn.cl id (walAbsOfHist h.md (Hs.take j) j)⌝ := by
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  letI := srvStor (GF := GF) γn
-  iintro HWS ⟨Hrest, #Hos⟩ #Hcr
-  imod HWS $$ Hcr with Hk
-  iunfold walLentImgK0 at Hk
-  icases Hk with ⟨#Hkp, Hct, Hl, #Hsh, -⟩
-  imod WalU.walU_crashAreaD L L' ℓ Q hQ V' h.R h.toWalA $$ Hkp Hct Hcr Hos Hsh Hrest with ⟨Hin, %W', Hcw, HK⟩
-  imodintro
-  isplitl [Hin]
-  · iexists h.R; iexact Hin
-  iintro %Hs %n %hsl %hbo - Hfz HH #Hn
-  icases Hfz with ⟨%c, -, %hfz⟩
-  obtain ⟨hcb, hmono, hnl, -⟩ := hfz
-  iunfold walLentAt at Hl
-  icases Hl with ⟨⟨%p, %Hp, #Hm, #Hlb, %hpm⟩, %hl⟩
-  obtain ⟨-, id', cid, hid⟩ := hl
-  icases walHistH_lb_agree h Hs Hp true $$ [HH Hlb] with ⟨HH, %hpre⟩
-  · iframe HH Hlb
-  ihave #Hk2 : (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W;
-      WalFs.walSyncedLb h.dir h.γ.inc (max n p)) $$ []
-  · rcases Nat.le_total n p with hnm | hmn
-    · rw [Nat.max_eq_right hnm]; iexact Hm
-    · rw [Nat.max_eq_left hmn]; iexact Hn
-  icases walHistH_crashK h W' Hs (max n p) id' cid hid $$ [Hcw HH Hk2] with ⟨HH, %j, %hj, Hf⟩
-  · iframe Hcw HH Hk2
-  imodintro
-  iframe HH
-  iexists j
-  isplitr
-  · ipureintro; exact ⟨by omega, hj.2⟩
-  iintro %σ %hσ
-  ihave HF := Hf $$ %σ %hσ
-  have hf := WalP1Gate.walBootOrAnchor_fact γn.cl id' h.md ⟨cid, hid⟩ Hs n c hbo hcb hmono hnl
-  icases WalP1Gate.walP1_cutRest { h.toWalA with W := W' } γn.cl id' cid h.md hid Hs n c j σ hf (by omega) hj.2 hσ.1
-    $$ HF with ⟨Hrep, %hend⟩
-  isplitl [HK Hrep]
-  · iapply HK; iExactEq Hrep; rfl
-  ipureintro
-  intro σ' hσ'
-  obtain ⟨cid0, hcid0⟩ := hmd
-  refine ⟨⟨cid0, by rw [WalKeepR.savedMetaR_hist]; exact hcid0⟩, ?_⟩
-  rcases hend with ⟨he, -⟩ | ⟨-, -, hsb⟩
-  · rw [he] at hσ'; simp [WalAbs.contents?] at hσ'
-  · exact (hsb σ' hσ').2
-
-/-- **The WAL keep's crash law at the lent residue, with the member's floor** (I-W, I-R; W02's `ImgR.walCrash`):
-`walKeep_crashK_img0` over `walKeep_crashKBF.law`, every cut it keeps `savedBootR` at the member `id`. -/
-theorem walKeep_crashK_imgBF (hBF : walKeep_crashKBF.law (GF := GF))
-    (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
-    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (γn : SrvRaft) (id : w64)
-    (νk : WalNamesK GF) (h : WalH GF) (m : Nat) (hmd : ∃ cid, h.md = walMetaEnc id cid) (WLb : Nat → IProp GF)
-    (hWLb : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; ∀ j, WLb j ⊢ rnCommitLb νk.γc j) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    letI : CrashGS GF := (atCtx L).goose_crashGS;
-    letI := srvStor (GF := GF) γn;
-    walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
-      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
-      iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
-        (crashed (hC := (atCtx L).goose_crashGS) -∗ |={⊤}=> walLentImgK0 L ℓ h m))
-      iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
-        Fs.osInv (L := atCtx L'))
-      iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V')
-      (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜savedBootR γn.cl id w⌝)) (raftProtoX γn.cl id) := by
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  letI := srvStor (GF := GF) γn
-  refine hBF L γn id νk h (fun w => iprop(WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w ∗ ⌜savedBootR γn.cl id w⌝))
-    (raftProtoX γn.cl id) _ _ _ WLb hWLb (walU_lentImg_restBF L L' ℓ Q hQ V' γn id νk h m hmd) ?_
-  intro S σ l Hc
-  iintro HS Hv %hf #Hsc #Hl
-  iapply (raftProtoX_of_crashW γn.cl id S σ l Hc h.md hf) $$ HS Hv Hsc Hl
-
 /-- **The `hRest` of `walKeep_crashKBF.law` at the lent residue, keeping the record** (I-W, I-F; WAL lead 49, the
-fresh producer of `walRestWR`, beside `walU_lentImg_restBF` until the `RestW` switch at the member): `walU_lentImg_rest0` with the cut's endpoint from the history's floor
+fresh producer of `walRestWR`; `walU_lentImg_restBF` retired at the member's `RestW` switch, WAL lead 64): `walU_lentImg_rest0` with the cut's endpoint from the history's floor
 (`walBootOrAnchor_fact`, `walP1_cutRestH`): every cut the crash keeps is `savedBootR` at the member `id` whose metadata
 the WAL holds (`hmd`), at rest with its record (`walRestWR`). The record needs no old one: the WAL was created this
 generation (`walLentImgK0`'s `walPreZ`), so the next generation's pre-crash history of the directory is the crashed
@@ -394,7 +298,7 @@ theorem walU_lentImg_restBFR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   · exact (hsb σ' hσ').2
 
 /-- **The WAL keep's crash law at the lent residue, with the member's floor and the record** (I-W, I-R; W02's
-`ImgR.walCrash`; WAL lead 49; beside `walKeep_crashK_imgBF` until the `RestW` switch at the member, which retires the
+`ImgR.walCrash`; WAL lead 49; `walKeep_crashK_imgBF` retired at the `RestW` switch, WAL lead 64; it retired the
 latter): `walKeep_crashKBF.law` at `walU_lentImg_restBFR`, every cut it keeps at rest with its
 record (`walRestWR` at the member's `QF`, whose conversions `walPreConvR` the keep's token carries) and `savedBootR` at
 the member `id`. -/

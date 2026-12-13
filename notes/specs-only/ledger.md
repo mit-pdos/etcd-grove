@@ -54040,6 +54040,50 @@ Decision: as above (WAL lead 45).
   premise as it does `ak`'s.
 - **Polarity:** untrusted (raft's internal spec premise and its callers). No axiom, trusted model or final
   statement.
+## 2026-12-13: `codeR_lend.law` carries the fresh lend's snapshot-location tie into `memberRH`'s lender arm (branch `z4-t1-torn/2026-12-13`; WAL lead 57 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Specs:** `skel/Specs/NewServerFresh.lean`: `codeR_lend.law`; `m1/FacadeInst.lean`: `memberRH`'s left (lender) arm;
+  `m1/FacadeLend.lean`: `facadeI_codeRLend_at`'s record override; `skel/RealFreshLinked.lean`: `freshKeep_walCrash`.
+- **Defect:** the `RestW` switch's fresh crash (`walKeep_crashK_imgBFR`) needs the member's conversions
+  `walPreConvR νk.sd (γn.snapLoc id) QF`, whose snapshot-location arm needs `γn.snapLoc id = some γsd` at the lender's
+  `SrvRaft` `γn`. `memberRowsD` states it only at `(memberClD c d bl).γ`, and `memberRH`'s lender arm ties only `γn.cl`; the
+  fact is known at the lend (`NewServerFreshCore`'s `Hdn0`: `R.dataNamesOk L γ.cl N img γd`, and `Hsloc`: `γ.snapLoc id =
+  some γd`, before `hLend`), and dropped there (codex-1 #92 7679218227).
+- **Change:** `codeR_lend.law` takes `(N img γsd)`, `R.dataNamesOk L γ.cl N img γsd` and `γ.snapLoc id = some γsd`;
+  `facadeI_codeRLend_at`'s override keeps `dataNamesOk := M.dataNamesOk` (whose last conjunct is `γsd = (memberDataNU c d bl
+  i).γsd`); `memberRH`'s lender arm gains `⌜γ.snapLoc id = some γsd⌝` beside `⌜γ.cl = cl⌝` (the token arm unchanged);
+  `RealFreshLinked` reads the pair and passes the tie to `freshKeep_walCrash`. No two `SrvRaft`s are identified from `.cl`.
+- **Polarity:** untrusted (a premise the fresh core discharges from its own facts; a conjunct of an untrusted mark). No
+  axiom, trusted model or final statement.
+Decision: as above (WAL lead 57).
+
+## I-S. The floor registry's allocation: `ClusterNames.fr`, `memberShareD`'s empty authority (WAL lead 50, 2026-12-13)
+
+- **Spec.** `ClusterNames` (`dist/ClusterStart.lean`) gains `fr : w64 → GName`. `memberShareD` (`dist/server/MemberDefs.lean`) gains a last conjunct, `ghostMapAuth (c.fr id) 1 (∅ : GMap GName Unit)`, allocated by `clusterStartDCK` (`floorRegs_alloc`). `DataNU` gains `γr`, which `memberDataNU` sets to `c.fr (memberIdD d i)`. `facade_restFirst.law` (`skel/FacadeFresh.lean`) takes the authority as a new last premise.
+- **Why.** Lead 48's decision on `γr` (above; codex-1 #92 7678499324): a per-member name, fixed before the first rest, whose empty authority stays in the member's share until the first registration. This follows the `ls` pattern; `memberSlice` and `clusterAllocNC` are unchanged, so the non-crash starts are not touched. The non-dist starts pass `ClusterNames.frNone`.
+- **Polarity.** The record field and the share's conjunct are on the premise side. Proved code allocates them, and no axiom mentions them. The tcb check and the closures are reported in the #92 post.
+- **Decision.** Taken (untrusted; no approval needed).
+
+## 2026-12-13: the member's `RestW` keeps the cross-generation record of a saved WAL (`walRestWM`) (branch `z4-t1-torn/2026-12-13`; WAL lead 57 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Specs:** `skel/RealRowsLinked.lean`: `member`'s `RestW`; new `real/WalPreRec.lean` `walRestWM` (with `walRestRep_H`,
+  `walRestWM_rest`, `walRestWM_of_unsaved`, `walRestWM_of_R`, `walRestWM_saved`); the member's store laws and fresh
+  specs at it (`restTransfer`, `dataOpen`, `walOpen`, `alloc`, `first`, `crashU`/`crashR`/`crashRS`, `freshKeep_walCrash`).
+- **Defect:** the member's `RestW` (`WalU.walRestW ∗ savedBootR`) drops the record `walRestWR` carries (WAL leads 12-49):
+  `walOpen` has no `walPreRecR`/`walDangR` for `storeR_allocW33R`, so the restart store has no `storeRecR`, and W06's
+  `restartScanRec.law` (lead 45's `hS`) has no producer.
+- **Change:** `member`'s `RestW L w := walRestWM ℓ cl (memberQF γr γsd) w ∗ ⌜savedBootR cl id w⌝` at `γr :=
+  (memberDataNU c d bl i).γr` (WAL lead 50's registry), `γsd := (memberDataNU c d bl i).γsd`. `walRestWM` is
+  `walRestWR`'s body with the record under `⌜walSavedAbs w⌝ -∗`: the record certifies the pre-crash histories a restart
+  reads, and only a saved WAL is opened by a restart (`walOpen`'s `walSavedAbs`); an unsaved image (`.none`, the blank
+  images of the first start and of `crashU`/`crashR`/`crashRS`) is never read, and its next image is unsaved again or the
+  fresh store's crash (`walKeep_crashK_imgBFR`, whose record needs no old one). Not an arm: one fact (a saved WAL has its
+  record) in every phase, with no resource moving. Requiring the record of unsaved images instead would need, at a
+  first start and at a crash before `Create`'s commit, the certificates of a directory's `walPreH` that nothing holds.
+  Producers: saved images from `walRestWR` (`walKeep_crashR_imgR`, `walKeep_crashK_imgBFR`, the at-rest crash
+  `walRestRepH_saved_crash`); unsaved ones from `walRestW` (`walRestWM_of_unsaved`).
+- **Polarity:** untrusted (the member's image predicate, intermediate). No axiom, trusted model or final statement.
+Decision: as above (WAL lead 57).
 ## 2026-12-13 — the restart scan's empty-list arm removed (branch `wal-vse/2026-12-13`; WAL lead 61 under zeldovich-proving-3; codex-1 #92 7679359049, "C3.5 correction"; RECORD, before the edit)
 
 - **Specs:** `real/WalKeepRVse.lean`: `scanResultR`; `m1/BornRestartWalFwLinked.lean`: `scanResultRP`; `restart/Ops.lean`:
@@ -54113,6 +54157,28 @@ with the invariant's share and a torn tag contradicts that clean fact.
 This constrains only the pending directory, does not forbid concurrent
 cuts elsewhere, and uses the existing incarnation and torn authorities.
 The change in walInvBody's closure needs E review before landing.
+## 2026-12-13 — the member's boot pin carries the floor's membership (`WB := walBootPin ∗ floorMem γr γf`); the born store's floor membership a named premise until the registry lands (branch `z4-t1-torn/2026-12-13`; WAL lead 64 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Specs:** `X04.extra`'s `WB` (the member's `ImgR.WB`); `X04.dataOpen`, `X04.dataHandoverPin`/`dataBorn_handoverAt`
+  (its producers), `X04.walOpen`, `X04.walHandover`/`freshKeep_walCrash` (its consumers); new `bornStoreFloor.law`.
+- **Need:** the `RestW` switch (entry above) makes the restart's and the fresh keep's crash laws produce `walRestWR` at
+  `QF := memberQF γr γsd`, whose conversions `walPreConvR sd sloc QF` need `floorMem γr γf` at the generation's floor
+  (`memberQF`'s first arm). `floorMem` is an Iris fact, so it must reach `walOpen` and the fresh handover through an
+  `ImgR` field they receive at `γf`: the boot pin `WB` (both receive it at `γf`; `PinT` is a token).
+- **Change:** the member's `WB L γf w := walBootPin γf w ∗ floorMem (memberDataNU …).γr γf`. Its producers take it from
+  the born store at `γf`: `bornStoreFloor.law M := ∀ img eqD L g γd γf WLb, dataStoreB M img eqD L g γd γf WLb ⊢
+  floorMem M.γr γf`, which the registry's slot in `dataStoreB` (`floorInvB`, WAL leads 60/63, `wal-floor`) proves.
+- **Status:** NOT provable at today's `dataStoreB` (no registry slot): a named premise, carried as `Stage1.Holes.floor`
+  until `wal-floor` lands, then discharged by a lemma and the field deleted. Theorem A is conditional on it meanwhile.
+- **Polarity:** untrusted (the member's facade field and an intermediate premise). No axiom, trusted model or final
+  statement.
+Decision: as above (WAL lead 64; coordinator's step 2, "take it as a named ImgR field premise").
+- **Amendment (codex-1 #92 7679742562, same day, before the edit):** not `WB` but the member's concrete `PinT`
+  (`realExtra`): `PinT L γf := walPinPend γf ∗ floorMem (memberDataNU …).γr γf`; the abstract `ImgR`, `WB` unchanged, no
+  new field. The same `γf` travels from the data open (`X04.dataOpen`) and the fresh handover (`X04.dataHandoverPin`,
+  `dataBorn_handoverAt` now also returning the born store at `γf`) to both lenders (`X04.walOpen`, `X04.walHandover`).
+  The producers take `bornStoreFloor.law` (unchanged); WAL lead 63 keeps `floorReg_open`'s `floorMem` at the open.
+## I-S. The retired floor's positive-WAL evidence: `floorRet γf d pw`, `openOkW` (WAL lead 55, 2026-12-13)
 
 ## 2026-12-13 — T3 non-return: the witness at rest, across repeated crashes (branch `wal-nonret/2026-12-13`; WAL lead 62 under zeldovich-proving-3; RECORD, before the edit; codex-1 #92 7679640474)
 
@@ -54360,3 +54426,22 @@ record's own handover to the commit invariant. Both ordinary recovery
 and recovery during a subsequent rename consume the token once and
 recover the same durable pair and payload. Code still needs the actual
 commit handle to use the writer. No new parent premise or ghost name.
+## I-S. The crash cores' retired floor at the crashed WAL's evidence, as three named laws (WAL lead 63, 2026-12-13)
+- **Change.** `crashCoreF.law` (`m1/DataBornHandover`), `crashCoreUF.law`, `crashCoreRF.law` (`m1/DataBornCrashR`): the statements of `dataStoreB_crashCore`, `_crashCoreU_q`, `_crashCoreR` with the post also returning `floorRet γf d' (walSyncedIn (walOf w'))` (the main core: in place of `floorRet γf d' True`) and the registry `floorReg c.γr c.γsd γf`. `walDataB_crash{U,R,L}`, `facadeB_crashRS_stores`, `dataBorn_crash_holds`, `dataBorn_handover(At)` take them and return `RestDBwF` (`restDBwF_pack`); X04's `fresh`, `dataOpen`, `hyps`, `dataHandover(Pin)`, `fresh_linked_fdb` take them; `ThmARealLinked.Holes` gains `floorCore` (all three).
+- **Why.** The open's `RestDBwF` needs the retired floor at `pw := walSyncedIn (walOf w)`; the cores' arm switch (`floorRet_freezeAt` at that `pw`, the running filter `¬ pw ∨ ci(Dl) < j`) needs the floor row's `0 < f → □ HN` (WAL lead 59, not pushed). The laws let the linking layer build now; each is the exact statement the switched core proves, and is deleted at `Holes.floorCore` (and its callers) when the cores return it.
+- **Polarity.** Untrusted (theorem A's premise side: `Holes` gains a field; no axiom, no trusted model). Not refutable once the floor row carries `0 < f → □ HN` (codex-1 #92 7679200531, 7679371565); until then they are unproved premises of theorem A, counted with W06.
+- **Decision.** Taken (untrusted; no approval needed).
+- **Status (WAL lead 64, after merging `wal-floor` `4587fbfa579`):** `bornStoreFloor.law` is proved
+  (`X04.bornStoreFloor_holds`, from `dataStoreB`'s `floorInvB` slot). No `Holes` field was kept; RealCheck has no hole for it.
+
+## I-W, I-S. W06's scan without `restartScanRec.law` and `restartFloorBound.law` (WAL lead 72, 2026-12-13)
+
+- **Spec.**
+  - `WalKeepR.walCodeRC` (`real/WalKeepROps.lean`) and `walCodeR` gain `QF`, and `walCodeRC` gains the conjunct `□ storeRecR a γw cl QF` at its own area `a`. `X04.walOpen` puts in the `#Hsrec` it already holds from `storeR_allocW33R`; the member's `codeW` is at `QF := qfM`.
+  - `tornScanR γw l s` becomes `tornScanR γw l s cl QF`, with `walPreRecR a cl QF Hs` at its area and history; `scanResultR` takes `cl QF`. `walKeepR_vse` builds it from the handle's `storeRecR`, after `histAtR_agree`. `WalPreRec.tornScanR_RP` projects it to `tornScanRP`.
+  - `seamWI.sdAt γw γd γf` (`skel/RestartSeamsLinked.lean`) becomes `(∃ g, sdAtR γw g γf) ∗ floorInvB γr γsd γd γf`, the data store's registry at the walk's names. It is persistent, and its producer, `restart_linked`, takes it from `R.CodeD`'s `dataStoreB`.
+  - `X04.restart_wal_vseF` drops `QF`, `hS` and `hF`. Its torn arm uses `tornScanRP_cert`, then `floorInvB_scanK` under `wp_ncfupd_post`. That arm is `SDK srvSnapSd` at the walk's floor (the `SD` arm) or `snapSaved` (the `Sv` arm). The `≤ m` arm is not used.
+  - Deleted, now unused: `restartScanRec.law`, `scanResultRP`, `restartFloorBound.law`, `restartTornScanP`, `restartTornScan.law` and `restart_wal_vse`.
+- **Why.** These are steps 3 and 4 of WAL lead 64's handoff (codex-1 #92 7679359049, 7679742562). The record is the store's own fact at the handle's area (rule 2: carry it, do not restate it as a law). The registry is read at the scan with the crash token (codex-1's D1 conversion, `floorInvB_scanK`), as a persistent fact in the scan's pre, with no linear registry argument. `m = 0` alone cannot give absence, and the `≤ m` arm is not needed here.
+- **Polarity.** Untrusted: definitions in theorem A's closure (I-W, I-S). No axiom mentions `walCodeRC`, `tornScanR` or `seamWI`; to be confirmed by the tcb check and both closures.
+- **Decision.** Taken (untrusted; no approval needed).

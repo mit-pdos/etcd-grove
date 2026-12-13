@@ -280,7 +280,7 @@ operation and WAL-side hard call is proved at `FDB`: `bootstrapSnapshot` (`X04.f
 (`dataU.removeBackendDurably_holdsB` over `snapUB` and `etcdFsNoErr.on`), `snapIs` (`dataU.snapIs_holdsB`), `oh`
 (`WalU.walU_openHard` + `WalU.walU_openHardStop`), `bh` (`walU_backendHard_FDB` over `fresh_backend_vse`,
 `fresh_backend_hard` at `rd = true`, and `WalU.walHardU_vse_torn.law`), `Finalize` (`dataBorn.finalize_wp`), `Close`
-(`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandover`). -/
+(`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandoverPin`). -/
 structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L true
 
@@ -550,7 +550,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl) (hVseTorn L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb))
-      (fun L hl _ => hCreate L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb π hKS hcore) hsd)
+      (fun L hl _ => hCreate L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
     (freshSeamR c d bl i a π hKS)
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>

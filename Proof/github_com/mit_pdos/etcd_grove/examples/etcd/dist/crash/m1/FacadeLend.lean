@@ -98,15 +98,17 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx) :
     let M := ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i
     codeR_lend.law (hG := ⟨G, atCtx L⟩) (sem := sem) (package_sem := package_sem)
-      { R with cl := M.cl, id := M.id, RH := M.RH, FW := M.FW, PreR := M.PreR, U := M.U }
+      { R with cl := M.cl, id := M.id, RH := M.RH, FW := M.FW, PreR := M.PreR, U := M.U, dataNamesOk := M.dataNamesOk }
       (memberSdL (G := G) (memberDataNU c d bl i).γsd) (memberRc (G := G) (memberDataNU c d bl i).γsd)
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) L := by
   intro M
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
-  intro γ id h x γw γd γc γt γa γh γp γcl γs γf cid hcl hid
+  intro γ id h x γw γd γc γt γa γh γp γcl γs γf cid N img' γsd' hcl hid hdn hsl
   subst hid
+  have hsl' : γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd := by
+    rw [← hdn.2.2.2]; exact hsl
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   iintro #Hmi #Hcell Hth Hts #H0 Hl Hw #Hcl Hvac Hnc Hlc
   unfold memberInvU
@@ -226,7 +228,9 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
       ileft
       iexists γ, γB, γK, x
       iframe Hinv Hnt HK
-      ipureintro; exact hcl.symm
+      isplitr
+      · ipureintro; exact hcl.symm
+      · ipureintro; exact hsl'
     · iexact Hrp
   -- the lend
   irevert Hinv Hl
