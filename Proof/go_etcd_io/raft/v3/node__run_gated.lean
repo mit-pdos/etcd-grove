@@ -895,7 +895,7 @@ theorem node.run.gated_of
     icases runMid_ready γ id nv ac rdv' Hrdy_nn Hadv_nn $$ Hmid with
       ⟨%Hac, %rs, #Hlb', %Hrs, Hdlv, Hrof, Hcfg, Hdr, Hst⟩
     subst Hac
-    obtain ⟨Hstor, Hsteps, Hunp, Hsl0⟩ := Hrs
+    obtain ⟨⟨Hstor, Hfloor⟩, Hsteps, Hunp, Hsl0⟩ := Hrs
     -- (D22 S-d4) what `runCfg` says of snapshots
     icases runCfg_snap γ rs $$ Hcfg with ⟨%Hsnp, Hcfg⟩
     -- the `Ready` to send, fresh or stale (then it holds no messages, no entries and no snapshot)
@@ -1023,6 +1023,14 @@ theorem node.run.gated_of
     icases ownRawNodeReady_loanDec γ.raft nv.rn' id rs rdv' ce es ms false L $$ Hrn
       with ⟨#Hld, Hrn⟩
     -- (2026-11-01, durability stage II (k)/(n)) the hand-out and the cut, inside the send's update
+    ihave %Hboot : ⌜γ.raft.reBoot.length ≤ uint.nat (phsNext rs.phs h).Commit'⌝ $$ [Hrn]
+    · icases ownRawNodeReady_floor γ.raft nv.rn' id rs rdv' ce es ms L $$ Hrn with ⟨%hrd, #Hh, %Hle⟩
+      ihave %HhhEq := hsOptC_agree rdv'.HardState' hrd h $$ [Hh Hhh]
+      · isplitl [] <;> iassumption
+      ipureintro
+      rw [HhhEq] at Hle
+      have := uint_nat_eq (phsNext rs.phs h).Commit'
+      omega
     ihave #HhhO := hsOptC_hsOpt _ _ $$ Hhh
     imod ownRawNodeReady_handout ⊤ γ.raft nv.rn' id rs rdv' ce es ms L γ.cx (1 : Qp).half γ.gen h
       CoPset.subseteq_top CoPset.subseteq_top $$ HhhO Hnc Hsl Hfree Hrn
@@ -1125,7 +1133,7 @@ theorem node.run.gated_of
       isplitr
       · ipureintro; exact Hrf
       isplitr
-      · ipureintro; exact Hdtv
+      · ipureintro; exact ⟨Hdtv, Hboot⟩
       iexact Hlw
     inext
     iintro -
@@ -1167,7 +1175,7 @@ theorem node.run.gated_of
     unfold headRest
     iframe Hlb'
     isplitr
-    · ipureintro; exact Hstor
+    · ipureintro; exact ⟨Hstor, Hfloor⟩
     isplitl [Hcfg]
     · iExactEq Hcfg; rfl
     iright
@@ -1195,7 +1203,7 @@ theorem node.run.gated_of
     · iapply isAdvChan_isChan $$ Hadvancec
     icases runMid_busy γ id nv rc' rdv' Hadv_nn $$ Hmid with
       ⟨%rs, %d, %ce, Hrn, #Hlb', Hcfg, %Hrs, Hrof, Hdr⟩
-    obtain ⟨Hstor, Hrc, Hunst, Hdel⟩ := Hrs
+    obtain ⟨⟨Hstor, Hfloor⟩, Hrc, Hunst, Hdel⟩ := Hrs
     subst Hrc
     icases runCfg_sn γ rs $$ Hcfg with ⟨%Hsnγ, Hcfg⟩
     -- (D19i part 1) the rendezvous raises the floor (`advInv`): `run`'s node goes in, comes
@@ -1210,7 +1218,7 @@ theorem node.run.gated_of
       iframe Hrn Hlb' Hcfg Hrof
       isplitl [Hdr]
       · iapply durRest_true_open $$ Hdr
-      ipureintro; exact ⟨⟨Hstor, Hsnγ⟩, Hunst, Hdel⟩
+      ipureintro; exact ⟨⟨Hstor, Hsnγ, Hfloor⟩, Hunst, Hdel⟩
     inext
     iintro Hret
     iunfold advRet at Hret
@@ -1261,7 +1269,9 @@ theorem node.run.gated_of
     rw [Ha5]
     iframe Hlb1 Hcfg
     isplitr
-    · ipureintro; rw [Ha4]; exact Hstor1
+    · ipureintro; rw [Ha4]
+      refine ⟨Hstor1.1, ?_⟩
+      cases hs : rs1.slent <;> simp only [advRS, hs] <;> exact Hstor1.2
     ileft
     isplitr
     · ipureintro; exact ⟨rfl, Ha1, Ha2, Ha3⟩

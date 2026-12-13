@@ -1075,8 +1075,6 @@ theorem apply.uberApplier.dispatch.wp_proof
     iunfold apply.lpEv at Hle
     rw [if_pos (show dispatchKind rq = .leasePrimary ∧ true = true from ⟨hk, rfl⟩)]
     ihave Hle := Hle $$ %x %hs
-    -- D67 3b: boundary (the chain's contract at the default) until the chain carries the read
-    ihave Hcs := srvApi.csContractA_lend _ _ _ _ _ (backend.rtHeldBL B.γB B.P B.be) $$ Hcs
     wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle] as ⟨HP, Hcl, Hlr, Htie, Hrt, HLL⟩
     · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle; ipureintro; exact ⟨Hnw rfl, HLT⟩
     ihave HLl := HLb $$ HLL

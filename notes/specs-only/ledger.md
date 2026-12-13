@@ -51484,6 +51484,27 @@ the trivial ones take `openPreR_of_openPre`.
   the backend proof. It requires no particular value of p, no new ghost allocation,
   and no change to the trusted models or the final statement.
 
+## 2026-12-13 — D67 step 3b, the chain: the apply thread's contracts carry the lent read; the temporary lends go (branch `z4-t3-d67/2026-12-12`; T3, lead 11; RECORD, implements 4ca16693ab7/5b4bcc60623 step 3b's last part, before the edit is committed)
+
+- **The contracts** (I-L): `apply.csContractK`, `apply.cPreK` and `apply.cPre` take a LAST `BL : Loc → backend.RView →
+  IProp GF` (default `True`), passed to `hookRun`/`srvApi.csContractA`. Their laws (`csContractK_to_A`,
+  `cPreK_to_cPre`, `cPreK_pre`, `csContractK_triv`, `cPreK_triv`, `csContractK_mono(X/L)`, `_relive`, the layer lemmas,
+  `cPre_pre`, `cPreK_true`) are generic in `{BL}`. `txn.csA` takes the same last `BL`. `txn.Put/DeleteRange/Txn.spec`
+  take `txn.csA … (mvcc.api.storageBL B)`, the storage's read, which mvcc's `KV.Write`/`Txn` already lend.
+- **The apply thread's preconditions**: `mPre`, `mPreAt`, `mPreK`, `mPreW`, `mPreV`, `kvOwnPre` (Chain.lean) and
+  `mPreRest*`, `mPreKL`, `mPreWRest`, `mPreVRest` (WriteLemmas.lean) keep their parameters. Their contract is written at
+  the read of the backend their existing `∃ B : mvcc.KBReal` names, `backend.rtHeldBL B.γB B.P B.be`. The producers
+  that build them from a contract at the default lend once (`srvApi.csContractA_lend`/`mvcc.api.hookRun_lend`, the hook
+  framed through). The real read comes from the server's hook, layer 4's, on T3 lead 12's branch.
+- **Deleted**: lead 8's `csContractA_lend` at the consumers (ClusterLaws ×3, `applierV3backend__Alarm` ×2,
+  `__LeaseGrant`, `__LeaseCheckpoint`, `uberApplier__dispatch`), and lead 10's `hookRun_lend` boundaries (txn
+  `Put`/`DeleteRange`/`Txn`, `__LeaseRevoke`, `__Compaction`). Lead 9's auth boundary goes in the same step if it fits,
+  else in the next green step: `isAuthSteps`/`isAuthStepsX` and the admin clauses of `isAuthStore`/`authReqContract(N)`
+  at the tie's read, and the three `authWAtHook` consumers (AuthRealSrv, AuthSrv, SnapAuthRecover).
+- **Polarity.** Each method spec over `mPre*` now asks for a contract that lends the read. A plain contract implies
+  such a contract (`csContractA_lend`), so the pre asks the caller for less and each proved spec claims more. That is the
+  class of stronger read-lending store contracts that ruling 4 approved. `txn.*.spec` claim more in the same way. No
+  axiom, no trusted text, no change to the final statement.
 ## I-F, I-B. The open's view: `DataGB.γpv` holds `(d.prov, d.db)` (Data/K1 lead 40, 2026-12-13)
 
 - **Spec.** `dataRepB`, `CodeDB` (`m1/DataBorn.lean`), `isDataStoreUB` (`m1/DataBornFreshUI.lean`), `dataOpenB_pin`'s
@@ -52175,6 +52196,161 @@ snapshot call. There `bornPinD_agree` identifies the floor for the
 bound. Leave `isDataStoreUS`, all later handles, the generic `DataUI`
 and the trusted contracts unchanged. Use the existing lent and held
 directory proofs at the member.
+## I-R and I-W. Commit the boot batch at every Ready (G2, 2026-12-13)
+
+The Ready contract bounds the commit index from below by its previous
+value. At first start that value is zero, so the contract cannot show
+that a first ordinary WAL Save commits the boot batch. Bootstrap stores
+the peer count in raftLog.committed (raft/bootstrap.go). RestartNode
+already proves the recovered commit covers the boot batch.
+
+Record those values in RNState.clb in RawNode.Bootstrap and setupNode,
+and require the boot bound in runPre. Keep it through headRest, runMid,
+abandonment and the Advance exchange (advDep0 and advRet0). The Ready
+sender can then use the physical hard state and Hrs_clb to certify
+the post-batch commit in readyCut. Carry it in the opaque readyEnterAtI
+and expose it through readyEnterAt_boot for rn_ready_recv. Both Save
+sites in raftNode.start retain the bound at phsNext. The WAL update
+law and shared history are unchanged pending the history proof.
+
+Decision recorded in #92, comment 7673859169. The coordinator approved
+the change conditional on the only changed axiom fingerprint against
+0758e7e1f65 being EtcdServer.leaseTimeToLive.wp_proof. Its two wands
+consume leaseTTLRow, whose nodeStartedFresh includes the channel facts.
+The Raft code proves the strengthened facts in both configuration modes.
+
+## 2026-12-13 — D67 step (B), KV half: the apply thread's KV arm carries the lent read; the auth-on admin arm keeps its own pre (branch `z4-t3-d67/2026-12-12`; D67 lead 1 under zeldovich-proving-3; RECORD, supersedes 7b971ed33e4's "Lead 9's auth boundary goes in the same step", before the edit is committed)
+
+- **Experiment first** (codex-1's rule 1): `.x/ChainExp.lean` (copy `/shared/tmp/zeldovich-proving-3/d67/ChainExp.lean`)
+  compiles, at 225bda8ae75 (this branch merged with lead 12's 80596dfa916), the producer from layer 4b's `hookSpec` form
+  (472857eec67: `⌜b = srvBeIface bl⌝ ∗ rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv`, given back) to `hookRun … (rtHeldBL d.γB d.P d.be)`
+  as `hook_pre` builds it, with `srvBeHooked`'s pins `γ.ph.bn = d.γB ∧ γ.ph.bP = d.P` (4a) and `b = srvBeIface d.be`
+  (`srvBeTie`, 4b); the move to the tie's `B` (`bkToks_srv`); and the callers: mvcc's `KV.Write` under `txn.Txn` at
+  `storageBL ↑B` (`storageBL_etcd`, no lend) and `applyConfChange`'s `MustSaveMemberToBackend` at `csContractA … (rtHeldBL d)`.
+- **Why not 7b971ed33e4 as written.** Its contracts are hard-wired at `rtHeldBL B`, and the auth-on admin steps share `mPre`,
+  `mPreW` and `kvOwnPre`/`bkToks` (DispatchAdmin, AdminChain, AuthSteps(X), the auth applier methods, `adminEntryOn.spec`). Their
+  `isAuthSteps(X)` cannot take the read (lead 11), and Stage 1 is auth off (`adminAdmitted := False`), so step (A) is not done.
+- **The change** (I-L): `csContractK`, `cPreK` and `cPre` take a last `BL` (default `True`), passed to `hookRun`/`csContractA`.
+  The KV-only preconditions (`mPreAt`, `mPreK`, `mPreKL`, `mPreRestAt`, `mPreRestK`, `mPreV`, `mPreVRest`) are written at
+  `apply.bkRd B := backend.rtHeldBL B.γB B.P B.be` of their `∃ B`. The preconditions the admin arm shares (`mPre`, `mPreRest`,
+  `mPreW`, `mPreWRest`, `kvOwnPre`, `apply.bkToks`) take a last family `BLf : mvcc.KBReal → Loc → backend.RView → IProp GF`,
+  default `apply.noRd` (`True`): the admin arm's text is unchanged; the KV arm's specs (`dispatch.kvSpecL`, `Apply.kvSpecL`,
+  `Apply.specRec`, `uberApplier.Apply.kvSpecL`, and the KV methods' over `mPre`/`mPreW`: `Compaction`, `LeaseGrant`,
+  `LeaseCheckpoint`, `Alarm`) at `BLf := apply.bkRd`. `txn.csA` takes a last `BL`; `txn.{Put,DeleteRange,Txn}.spec` take
+  it at `mvcc.api.storageBL B`. The producers (`applyEntryNormal`'s `hook_pre` on its KV arms, `apply`'s conf-change hook and
+  `applyConfChange`'s) lend once (`hookRun_lend`) until layer 4b gives the real read; the admin arms' `hook_pre` stays at
+  the default. The consumer boundary lends (`csContractA_lend` ×8, `hookRun_lend` ×5 of leads 8 and 10) go.
+- **Polarity.** Each KV-arm spec asks for a contract lending the read, which a plain contract gives (`csContractA_lend`,
+  `hookRun_lend`): the pre asks less of the caller, the spec claims more (ruling 4's class). The admin arm is unchanged.
+  No axiom, no trusted text, no change to the final statement.
+
+## 2026-12-13 — D67 layers 4b+3c, mode-indexed by the server's auth mode (branch `z4-t3-d67/2026-12-12`; D67 lead 3 under zeldovich-proving-3; RECORD, before the edit)
+
+Supersedes lead 2's unbuilt "4b port" plan for its admin-arm blocker. codex-1 (#92 7674315798): 3c is on the stage-1 path
+(W02's `hMS`, `bootstrapBackend.metaSnap.law`, promises the hook's unlocked read, which no first-start argument alone
+discharges), and it supports indexing `hookSpec` by the configured auth mode. Rule-1 test:
+`/shared/tmp/zeldovich-proving-3/d67/l3/ModeHookExp.lean` (`.x/`), `lake env lean` exits 0 with no `sorry` at 178b79f5f8e (#92 7674431671).
+
+- **Defect.** The 4b `hookSpec` lends the batch lock holder's read, but the two auth-`.on` admin arms of
+  `applyEntryNormal` call the hook through the auth write chain, which has no read to lend (step (A), closed). And
+  `bootMetaAt` promises the unlocked read (`UnsafeConsistentIndex`) at `token γ.pend ∗ metaSlot` alone, which nothing
+  about the real buffered keys supports. In addition, `metaSnap.law` lacks the tie `π.hkc = γB.hkc` that 3c's read needs.
+- **The mode.** `ApplyNames` gains `rd : Bool` outside `ph`, so `withPh` keeps it across the snapshot swap. `consInv_alloc` takes
+  it. A pure tie `γ.rd = rdOf E.authMode` goes beside `srvEnvOk`, with `rdOf (.offN _) = true` and `false` otherwise. Stage 1
+  instantiates only `true`.
+- **At `γ.rd = true`** (new definitions; nothing shared is strengthened unconditionally):
+  - `ulBL3c γ γB P bl rtx rv := token γ.pend ∗ metaSlot γB P bl ∗ rtHeldBL γB P bl rtx rv`;
+  - `bootMetaAt3c`: `□ ∀ rtx rv, isMetaBackend … (ulBL3c …)`;
+  - `applyMeta`: 4a's pins plus `γ.ph.hkc = γB.hkc`;
+  - `hookSpec`: the 4b form;
+  - the hook's proof: its unlocked read through `wp_ci_unsafeGet3c` with the lent read at the same `bl`/`γB`/`P`/`hkc`.
+- **At `γ.rd = false`** every definition is today's (`rfl`). `isMetaBackend`, `bootMetaAt` and `applyMetaAt` are unchanged.
+  The auth-on admin arms keep the plain precondition; they get `γ.rd = false` from the tie and `hM`.
+- **The law.**
+  - `metaSnap.law`/`.rows` gain the premise `π.hkc = γB.hkc` (every open is at `futPhys π0 γB`: `rfl`) and conclude
+    `bootMetaAtM γA.rd`.
+  - At `rd = false` it is today's law plus a premise (`metaSnapLawM_false`).
+  - Discharging it at `rd = true` (the backend side, and `bootView` lending `ghostVar γ.ph.hkc ½`, 5b4bcc60623) stays W02's open `hMS`.
+- **`srvBeTie`.** As 472857eec67 states it: a premise of the apply specs, and a pure conjunct of the swap's posts and the run bundles. The `.off`
+  producers (`hook_pre`, `apply`, `applyConfChange`) use `producer_off` with `srvBeHooked`'s pins and the tie.
+- **Polarity.** The law claims less at `rd = true` (the read is in the unlocked read's precondition) and takes a premise
+  (claims less). `hookSpec` at `rd = true` asks more of its caller, and the hook's proof gives it. The apply specs take
+  new premises (claim less), which their callers discharge down to `NewServer*` and the swap (claim more). No axiom, no
+  trusted text, no change to the final statement; `etcd_robust.spec`'s closure is checked at each step (STOP if it moves).
+
+## 2026-12-13 — D67 4b+3c: the mode is the request restriction `au`, not `E.authMode` (branch `z4-t3-d67/2026-12-12`; D67 lead 4 under zeldovich-proving-3; RECORD, before the edit)
+
+Supersedes the mode of "D67 layers 4b+3c, mode-indexed by the server's auth mode" (57417413a26), per codex-1 (#92
+7674482583, 7674494053): the stage-1 server runs with `E.authMode = .on γa` (NewServerFreshCore:480,1083-85,
+NewServerFreshBuilt:188; applyEntryNormal:3020-24 rules out `offN`), so `rdOf E.authMode` is `false` on it. Nothing
+was ported on `rdOf`.
+
+- **The mode.** `γ.rd = !γk.au` (`rdOfAu`), from the KV names (`ρ.rd.kv.au = false` is `E.adminGate false`), available
+  before `E` is built: the boot specs take `rd` from there. `E.authMode` stays `.on γa`. The rest of the 57417413a26
+  design (the 3c forms at `rd = true`, today's at `rd = false`, the law's `π.hkc = γB.hkc` premise) is unchanged.
+- **The two `noRd` arms of `applyEntryNormal` at `au = false`.**
+  - ~l.2901 (admin permission): excluded. `Hna0` (`kv_log_noAdmin_off`) on the entry itself contradicts
+    `adminKindOk_needAdmin` + `adminDispatchKind_of_adminKindOk`.
+  - ~l.2823 (`Authenticate`): not excluded, but it never runs the hook (`GetUser` is a read; both returns are
+    `csContract_noWrite`). Its specs take the no-write continuation: `Pre` alone in place of
+    `csContractA P f Pre Q Post BL`, `Post ∨ Pre` rebuilt by `iright` (the store's `Authenticate` core, the admin
+    contract's `Authenticate` clause, `applierV3backend.Authenticate.specX` at any lent read `BLf`). So the arm runs at
+    `apply.bkRd` like the KV arms.
+  - The other `au = true` admin callers are unchanged (`rd = false`).
+- **Rule-1 test.** `/shared/tmp/zeldovich-proving-3/d67/l4/AuModeExp.lean` (`.x/`), `lake env lean` exits 0 at 57417413a26,
+  no `sorry`, each new result on `propext`/`Classical.choice`/`Quot.sound` only: `kv_arm_on`, `admin_arm_excluded`,
+  `authenticate_wp_specTBNW`, `authnClauseNW_of_authInvTB`, `authenticate_wp_specXNW` (with lead 3's `hook_mode`).
+- **Polarity.** The no-write specs ask less of the caller (no hook run, no close) and give the same; the store's
+  proof is today's but two lines. No axiom, trusted text or final statement involved.
+
+## 2026-12-13 — D67 4b+3c step 1: the admin dispatch chain carries the caller's lent read for `Authenticate` (branch `z4-t3-d67/2026-12-12`; D67 lead 5 under zeldovich-proving-3; RECORD, before the edit)
+
+Implements step 1 of cafb37fb865 ("the mode is the request restriction `au`").
+
+- **No-write `Authenticate`, production.** `authStore.Authenticate.wp_core`, `Authenticate.specTB` and `isAuthStepsX`'s
+  `Authenticate` clause take the caller's `Pre` alone (given back) in place of `csContractA P f Pre Q Post BL`;
+  `applierV3backend.Authenticate.specX` takes `mPre … BLf` at any `BLf`. Verbatim from the rule-1 scratch
+  (`d67/l4/AuModeExp.lean`). The plain `authStore.Authenticate.spec` and `isAuthStore`'s clause (`Contracts`,
+  `AuthDerive`) are unchanged: the plain spec is proved over the no-write core (its `csContractA` destructured, the hook
+  run and close dropped).
+- **The chain.** `adminTriples` quantifies a lent read `BLf` with the premise `ar.blOk BLf` (`AdminReq.blOk`: any for
+  `.authenticate`, `noRd` for the eleven writers); `dispatch.adminSpec`, `uberApplier.Apply.adminSpecL`, `uberAdmC`,
+  `Apply.adminSpecL`, `adminEntryOn.spec` (and `adminEntryOn_win`) take `BLf` with the pure premise
+  `needAdminPermission rq = true → BLf = noRd`, beside the existing `needAdminPermission rq = true → AG`, their
+  `kvOwnPre`/`bkToks` at `BLf`. Every caller passes `noRd` for now (`fun _ => rfl`); arm ~2823 of `applyEntryNormal`
+  moves to `bkRd` in P5.
+- **Polarity.** Each spec is the old one at `BLf := noRd`; the producers prove more (any `BLf` for `Authenticate`).
+  Untrusted; no axiom, trusted text or final statement involved.
+## 2026-12-13 — D67: the backend-side `hkc` loan and return, and the law's tie `π.hkc = γB.hkc` (branch `d67-hkc/2026-12-13`; D67 lead 6 under zeldovich-proving-3; RECORD, before the edit)
+
+codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBackendLaws:95-105) lacks the tie
+`π.hkc = γB.hkc`. Also, the backend-side loan and return of the committed hook keys' half has to be proved.
+
+- **The loan is in the view, mode-free.** `bootView γ m` also lends the protocol's half of the committed hook keys,
+  `∃ d, ghostVar γ.ph.hkc ½ d ∗ ⌜hkMetaIs d m⌝`. Its producer is `read_boot_au`, from `consInvAt`'s `hkcP γ.ph mi`: in
+  the window `mi = γ.m0.1` (`mi_win`), so `hkcOk_win` holds. The close takes the half back and rebuilds `hkcP`. Every
+  `consInvAt` has the half, so every producer of the view (`read_boot_au`, `read_ci_boot_au`, `bootLend`) still proves
+  it, and auth-on callers keep their proofs. `isMetaBackend`, `bootMetaAt` and `applyMetaAt` keep their text.
+- **The backend side** (new defs module `MetaViewBackend.lean`). The real `readTx.UnsafeRange` of the consistent
+  index's two keys reads at the loaned view, both locked (`rtHeld` under `RLock`, `rt_metaView`) and unlocked under the
+  batch lock (`rtHeldBL`, `UnsafeRange.specBL`, 3c's read, `rtBL_metaView`). At its linearization point the reader
+  borrows the half. Through the tie, the half is `hkcOwn γB d`, which agrees with the reader's quarter
+  (`rtHeld_hkc`/`rtHeldBL_hkc`): `d = hkData P rv.1`. Then `hkRdV` makes the value `encMeta (sel m)`, and the half is
+  returned. This is what a proof of the law's reads takes from the backend.
+- **The law's tie.** `metaSnap.law` and `.rows`, and their carried copies (`#HmetaSnap`: BootParts, BootBackendR,
+  BootRestartR, InvBoot, InvRestart, InvRunRes, RunResL, SnapApplyOpen, SnapApplyWalk(Crash), robust/BootRestartG,
+  m1/OpenSeed, m1/OpenStart, skel/Specs/NewServerFreshBuilt, and the specs of applyAll, applySnapshot and
+  bootstrapBackendRestartAt), gain the premise `π.hkc = γB.hkc`. It is met by `rfl` at every open at `futPhys π0 γ`,
+  and is carried as a premise where the names are the current backend's.
+- **Rule-1 test.** `/shared/tmp/zeldovich-proving-3/d67/l6/HkcLoanExp.lean` (`.x/`) passes `lake env lean` (EXIT=0, no
+  `sorry`) at cafb37fb865. It proves `read_boot_au_K` (the producer with the return), `rt_metaView`/`rtBL_metaView` (the
+  real reads with the loan) and `tie_at_open` (`bootstrapBackend`'s `futPhys`).
+- **Not in this entry.** The law's conclusion at the 3c form (`bootMetaAtM`, `ApplyNames.rd`) belongs to D67 lead 5's
+  port. The law itself stays a premise (W02 `hMS`). What is left to discharge it: `ReadTx`/`RLock`/`RUnlock` around
+  `rt_metaView` (as `bk_metaReadTxAny`), and the `svRangeSpec` clause.
+- **Polarity.** `bootView` gives the reader more and asks its producers for more; they give it from the invariant. The
+  law and its carried copies take a premise, so they claim less, and theorem A's premise `hMS` is weaker. No axiom, no
+  trusted text, and no change to the final statement. Its closure is to be checked.
 
 ## I-W, I-R, I-S. W02's `hWh`: the fresh keep's crash law at the member is proved; three inputs of `walHandover.spec` are missing (WAL lead 13, 2026-12-13)
 

@@ -1012,7 +1012,8 @@ theorem EtcdServer.apply.wp_proofOn
           isplitr
           · ipureintro; exact HEnn
           isplitr
-          · iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ HEnn)
+          · iapply mvcc.api.hookRun_lend  -- (D67 step 3b, the chain) the hook framed through: lend once
+            iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ HEnn)
             imodintro
             iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
             iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl] [Hu HΦ]

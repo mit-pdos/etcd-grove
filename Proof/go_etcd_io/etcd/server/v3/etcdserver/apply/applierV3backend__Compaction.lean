@@ -117,8 +117,8 @@ theorem apply.applierV3backend.Compaction.wp_proof
   icases Hkv' with #Hkv'
   rw [Hkveq]
   simp only [interface.mkOk]
-  -- (D67 step 3b) boundary: the hook's contract at the default lends the storage's read
-  ihave Hhr := mvcc.api.hookRun_lend _ _ _ _ (mvcc.api.storageBL B) $$ Hhr
+  -- (D67 step 3b, the chain) the contract's lent read is the storage's (`storageBL_etcd`)
+  rw [show apply.bkRd B = mvcc.api.storageBL (mvcc.api.etcdStorage B) from (mvcc.api.storageBL_etcd B).symm]
   wp_apply (hCompactC E.γ trc false rev (1 : Qp).half B (E.Pk B) E.f Pre Q Post iprop(True) iprop(True) _)
     $$ [$Hkv' $Hopen $Htrc $Hbk $HPre $Hhr $Hfin $Hau]
     as %ch %err ⟨Hopen, Htrc, Hbk, %σ, ⟨%Hσ, Hw, Hcro⟩, Hout⟩

@@ -113,7 +113,7 @@ theorem openStart_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys)
     (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (Lk : TLink GF)
     (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) (δ γb : GName) :
     ⊢ □ (∀ (π : ApplyPhys) (γB : BNames) (P : BParams) (D : Data),
-        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
         hkOwn γB (hkData P D) -∗ bFresh γB -∗
         hkOwn γB (hkData P D) ∗ bFresh γB ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),

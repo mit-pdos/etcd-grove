@@ -368,6 +368,7 @@ local macro "succ_tail" : tactic => `(tactic| (
       · ipureintro; exact Hfnn
       iunfold srvApi.csContractA
       iframe Hp Hu
+      iapply mvcc.api.hookRun_lend  -- (D67 step 3b, the chain) the hook framed through: lend once
       iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ Hfnn)
       iexact Hhook
     iapply HΦ'

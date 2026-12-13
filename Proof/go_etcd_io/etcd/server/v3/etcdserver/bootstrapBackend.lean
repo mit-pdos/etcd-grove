@@ -1974,7 +1974,7 @@ theorem bootstrapBackend.wp_proofFirstExist
       -- the meta reads at the open's `Pr` (`metaSnap.rows` at the caller's `Pr`), taken while the fresh names are held
       ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk (Pr (γ0.withPh (futPhys π0 γ))) $$ Hinv
       icases HmSP $$ %(futPhys π0 γ) %γ %(bootP (storage.openLimit cfg)) %D0 [] Hhk Hbf with ⟨Hhk, Hbf, HmW⟩
-      · ipureintro; exact ⟨hciK, hm0, hr0, rfl, rfl⟩
+      · ipureintro; exact ⟨hciK, hm0, hr0, rfl, rfl, rfl⟩
       -- (D67 step 2c) the client's half of the committed hook keys to the protocol, its law back
       imod Hcreate $$ Hq0 %γ [Hhk Hhkc Hbf] with ⟨HW, HPk, HK, Hhl⟩
       · iframe Hhk Hhkc Hbf

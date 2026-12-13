@@ -36,7 +36,7 @@ abbrev apply.uberApplier.Alarm.spec : Prop :=
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.alarmRequestIs r am ∗ apply.applyTok E ∗ apply.mPreW E c a info log Pre Q Post ∗
+      apply.alarmRequestIs r am ∗ apply.applyTok E ∗ apply.mPreW E c a info log Pre Q Post apply.bkRd ∗
       apply.ciSplit E Pre ∗ E.RW }}
     (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Alarm")) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);

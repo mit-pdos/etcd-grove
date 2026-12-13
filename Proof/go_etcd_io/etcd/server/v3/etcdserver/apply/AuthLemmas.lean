@@ -36,7 +36,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- `auth_reject_kvPost` with a floor (unit V2): a rejection meets any floor (and says nothing of
 the class: `chainClass_auth_rejected`). -/
-theorem apply.auth_reject_kvPostF (E : apply.AEnv GF) (on : Bool) (c : apply.Chain) (p : Loc)
+theorem apply.auth_reject_kvPostF {BL : Loc → backend.RView → IProp GF} (E : apply.AEnv GF) (on : Bool) (c : apply.Chain) (p : Loc)
     (inner : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel)
     (log F : mvcc.Log) (R : apply.Outcome → IProp GF)
     (P Pre Q Post : IProp GF) (hk : apply.authChecks (dispatchKind rq) = true)
@@ -44,7 +44,7 @@ theorem apply.auth_reject_kvPostF (E : apply.AEnv GF) (on : Bool) (c : apply.Cha
     structFieldRef authApplierV3 go!"applierV3" p ↦□ inner ⊢
       R (.rejected .auth) -∗ apply.kvOwn E log -∗
       structFieldRef authApplierV3 go!"authInfo" p ↦ info -∗
-      apply.chainResAny c inner -∗ srvApi.csContractA P E.f Pre Q Post -∗
+      apply.chainResAny c inner -∗ srvApi.csContractA P E.f Pre Q Post BL -∗
       apply.kvPostF E (.auth on c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info rq
         log F R Pre Post := by
   iintro #Happ HR Hkv Hinfo Hres Hcs
@@ -95,7 +95,7 @@ theorem apply.auth_pass_kvPostF (E : apply.AEnv GF) (on : Bool) (c : apply.Chain
   · iapply apply.chainLeaseClass_auth_pass $$ Hlc
 
 /-- `auth_reject_kvPostF` without a floor (`LeaseRevoke`, the lease-revoke plan). -/
-theorem apply.auth_reject_kvPost (E : apply.AEnv GF) (on : Bool) (c : apply.Chain) (p : Loc)
+theorem apply.auth_reject_kvPost {BL : Loc → backend.RView → IProp GF} (E : apply.AEnv GF) (on : Bool) (c : apply.Chain) (p : Loc)
     (inner : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel)
     (log : mvcc.Log) (R : apply.Outcome → IProp GF)
     (P Pre Q Post : IProp GF) (hk : apply.authChecks (dispatchKind rq) = true)
@@ -103,7 +103,7 @@ theorem apply.auth_reject_kvPost (E : apply.AEnv GF) (on : Bool) (c : apply.Chai
     structFieldRef authApplierV3 go!"applierV3" p ↦□ inner ⊢
       R (.rejected .auth) -∗ apply.kvOwn E log -∗
       structFieldRef authApplierV3 go!"authInfo" p ↦ info -∗
-      apply.chainResAny c inner -∗ srvApi.csContractA P E.f Pre Q Post -∗
+      apply.chainResAny c inner -∗ srvApi.csContractA P E.f Pre Q Post BL -∗
       apply.kvPost E (.auth on c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info rq
         log R Pre Post N := by
   iintro #Happ HR Hkv Hinfo Hres Hcs

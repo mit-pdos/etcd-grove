@@ -41,7 +41,7 @@ abbrev apply.applierV3backend.Compaction.spec : Prop :=
       apply.backendIs E Ch p ∗ apply.compactionIs cr rev ∗ ⌜apply.cmpAdmitRev log rev⌝ ∗
       E.Cp (sint.Z rev) ∗ apply.applyTok E ∗
       apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log
-        Pre Q Post ∗ apply.cmpOwn E crev }}
+        Pre Q Post apply.bkRd ∗ apply.cmpOwn E crev }}
     (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"Compaction")) (Val #cr))
   {{ (resp : Loc) (ch : GoChan) (trace : Loc) (err : GoInterface),
       RET (PairV (PairV (PairV #resp #ch) #trace) #err);

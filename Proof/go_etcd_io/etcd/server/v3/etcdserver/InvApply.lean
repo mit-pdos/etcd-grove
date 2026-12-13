@@ -1131,9 +1131,25 @@ backend's `ReadTx` contract, `metaReadTx`, is stated at: `applyMetaAt`, `bootMet
 invariant's halves of the protocol's state, at a window state, and of the current names, `γ.ph`
 (lent by a reader at its linearization point: `read_boot_au`); the keys read are the ones the
 backend was opened with. No `γ.wr` is read, so it survives any number of commits (until 2026-12-02
-the view was `readView`, `γ.wr`'s whole `false`, gone at the first commit that stored the keys). -/
+the view was `readView`, `γ.wr`'s whole `false`, gone at the first commit that stored the keys).
+(I-L; D67 lead 6, ledger 2eac123972d, the backend-side `hkc` loan) It also lends the protocol's half of the
+committed hook keys (`consInvAt`'s `hkcP`), holding `m`: a reader of the backend at these names borrows it at its
+linearization point, where it agrees with the reader's quarter (`rtHeld_hkc`/`rtHeldBL_hkc`, through the tie
+`γ.ph.hkc = γB.hkc`), and gives it back (`MetaViewBackend.lean`). -/
 def bootView (γ : ApplyNames) (m : MetaCI) : IProp GF :=
-  iprop(∃ s : ApplyState, ghostVar γ.st (1 : Qp).half s ∗ curOwn γ ∗ ⌜bootWinSt γ s ∧ m = γ.m0⌝)
+  iprop((∃ s : ApplyState, ghostVar γ.st (1 : Qp).half s ∗ curOwn γ ∗ ⌜bootWinSt γ s ∧ m = γ.m0⌝) ∗
+    ∃ d : GMap (GoString × GoString) GoString, ghostVar γ.ph.hkc (1 : Qp).half d ∗ ⌜hkMetaIs d m⌝)
+
+/-- In the window the stored index (`consInvAt`'s `mi`) is the opened one. (Moved here from `MetaSnapProto.lean`,
+for `read_boot_au`.) -/
+theorem mi_win {γ : ApplyNames} {s : ApplyState} {mi : w64}
+    (Hmk : s.k ≠ W64 0 → uint.Z mi ≤ uint.Z s.k) (Hk0 : s.k = W64 0 → mi = γ.m0.1)
+    (Hw0 : uint.Z γ.m0.1 ≤ uint.Z mi) (hs : bootWinSt γ s) : mi = γ.m0.1 := by
+  by_cases hk : s.k = W64 0
+  · exact Hk0 hk
+  · rcases hs.2 with h | h
+    · exact absurd h hk
+    · have := Hmk hk; rw [h] at this; apply word.unsigned_inj; omega
 
 /-- **One read of the boot view** by the holder of the apply thread's half at a window state `s`: it
 reads `γ.m0`, whatever commits stored since the open (no `wr` is read). -/
@@ -1151,34 +1167,49 @@ theorem read_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (�
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
   iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
+  have hmi : mi = γ.m0.1 := mi_win Hmk Hk0 Hw0 hs
+  -- the loan: the protocol's half of the committed hook keys, at the opened pair in the window
+  iunfold hkcP at Hhc
+  icases Hhc with ⟨%d, Hd, %Hok⟩
+  rw [hmi] at Hok
   imodintro
   iexists γ.m0
-  isplitl [Hs Hci]
+  isplitl [Hs Hci Hd]
   · iunfold bootView
-    iexists s
-    isplitl [Hs]
-    · iexact Hs
-    isplitl [Hci]
-    · iexact Hci
-    ipureintro; exact ⟨hs, rfl⟩
+    isplitl [Hs Hci]
+    · iexists s
+      iframe Hs Hci
+      ipureintro; exact ⟨hs, rfl⟩
+    iexists d
+    iframe Hd
+    ipureintro; exact hkcOk_win Hok
   iintro Hv
   iunfold bootView at Hv
-  icases Hv with ⟨%s1, Hs, Hci, %Hs1⟩
+  icases Hv with ⟨⟨%s1, Hs, Hci, %Hs1⟩, %d', Hd', %Hm'⟩
   icombine Hst Hs gives %Heq'
   obtain ⟨_, rfl⟩ := Heq'
-  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hrel Hfzt] with -
+  -- the return
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hrel Hfzt Hd'] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
-    iframe Hfzt
-    iframe
-    ipureintro
-    exact ⟨Hmk, Hk0, Hw0⟩
+    iframe Hk Hs Hm Hw Hrel Hfzt
+    isplitr; · ipureintro; exact Hmk
+    isplitr; · ipureintro; exact Hk0
+    isplitr; · ipureintro; exact Hw0
+    isplitl [Hd']
+    · iunfold hkcP
+      iexists d'
+      iframe Hd'
+      ipureintro
+      rw [hmi]
+      exact ⟨γ.m0, Hm', Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
+    ipureintro; exact Hwm
   imodintro
   iapply HΨ
   iunfold applyThread

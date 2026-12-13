@@ -579,18 +579,19 @@ C1's A2, 2026-10-28): the apply thread's form, as the admin steps' `X.specTB`. I
 so the halves come back at their values (`b0`, `sc0`). `IsAuthEnabled` read-locks `enabledMu`: a
 reader slot (`enabledRd`), given back; its error is one of the package's (`ErrAuthNotEnabled`,
 `ErrAuthFailed`, or the provider's `assign`'s, `tokenProviderOk`). (The margin: the tie makes the flag `IsAuthEnabled`
-reads the latest state's, `b0`; `authenticated` says only that some recorded state is enabled.) -/
+reads the latest state's, `b0`; `authenticated` says only that some recorded state is enabled.) (D67, 2026-12-13) With
+the no-write continuation: the caller's `Pre` alone, given back (no hook run, no close: ledger, "D67 4b+3c: the mode
+is the request restriction `au`"). -/
 abbrev auth.authStore.Authenticate.specTB : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (Pre Q Post : IProp GF) (ctx : GoInterface) (username password : GoString)
-    (b0 : Bool) (sc0 : AuthState) (be : AuthBackend) (BL : Loc → backend.RView → IProp GF),
+    (hs : List AuthState) (Pre : IProp GF) (ctx : GoInterface) (username password : GoString)
+    (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      enabledRd st M ∗ authOwn M hs ∗ authWRxB st M P f T Wb b0 sc0 be (BL := BL) ∗
-      srvApi.csContractA P f Pre Q Post BL ∗ authnCtx M ctx }}
+      enabledRd st M ∗ authOwn M hs ∗ authWRxB st M P f T Wb b0 sc0 be ∗ Pre ∗ authnCtx M ctx }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
       (Val #ctx)) (Val #username)) (Val #password))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ enabledRd st M ∗
-      authOwn M hs ∗ authWRxB st M P f T Wb b0 sc0 be (BL := BL) ∗ authenticated M hs username resp err ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ enabledRd st M ∗
+      authOwn M hs ∗ authWRxB st M P f T Wb b0 sc0 be ∗ authenticated M hs username resp err ∗
       (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, authErrOf e err) }}
 
 end spec
