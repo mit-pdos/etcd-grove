@@ -54,7 +54,7 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro s E γA cl a ai hle
   iunfold srvRmSup
-  iintro !> #Hsync Hres Hnc
+  iintro !> #Hsync - Hres Hnc
   simp only [srvSnapResL]
   icases Hres with ⟨%i, %J, %d, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk⟩
   ihave Htk : iprop(bornRunCode c img eqD L γd γf WLb d.γB i a ∗ Px) $$ [Htk]

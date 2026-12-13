@@ -1871,7 +1871,7 @@ rules out the stop's taken state), and the durability invariant; `run` gives it 
 (`isRaftNode`'s, which the apply thread's snapshot path does not otherwise hold). -/
 def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp)
     (Own : w64 → IProp GF := fun _ => iprop(True))
-    (Cb : Nat → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Cb : Nat → IProp GF := fun _ => iprop(True)) (Hn : IProp GF := iprop(True)) : IProp GF :=
   iprop(∃ st : GoInterface, rnStorageAddr r ↦□ st ∗ storage.walOpen γ.wal.h q ∗
     token γ.wal.app ∗ rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗ walStorRd st γ.wal.h ∗
     isWalStorage st γ.wal.h γ.ss ∗
@@ -1882,7 +1882,21 @@ def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp)
     □ (∀ j : Nat, rnCommitLb γ.walK.γc j -∗ Cb j) ∗
     -- (I-W; v6 §2.2 step 2 phase 2) the durability's boot-bit guard, which the apply thread's own `SaveSnap` takes
     -- (`rnDurK_ownSnap.law`)
-    □ γ.walK.bc)
+    □ γ.walK.bc ∗
+    -- (I-W; WAL lead 80) the floor raise's positive-WAL witness from a non-empty handed log (`srvRmSup`'s `Hn`)
+    □ (∀ l : List LogEntry, walCommitLb γ.wal l -∗ ⌜l ≠ []⌝ -∗ Hn))
+
+/-- (I-W; WAL lead 80) **`rnWalTokA`'s handed-log conversion, copied out** (persistent), the share kept. -/
+theorem rnWalTokA_hn (γ : RNNames GF) (r : Loc) (q : Qp) (Own : w64 → IProp GF) (Cb : Nat → IProp GF) (Hn : IProp GF) :
+    rnWalTokA γ r q Own Cb Hn ⊢
+      rnWalTokA γ r q Own Cb Hn ∗ □ (∀ l : List LogEntry, walCommitLb γ.wal l -∗ ⌜l ≠ []⌝ -∗ Hn) := by
+  iintro H
+  iunfold rnWalTokA at H
+  icases H with ⟨%st, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, #Hhn⟩
+  iframe Hhn
+  iunfold rnWalTokA
+  iexists st
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 Hhn
 
 /-- (2026-11-03, R2b-1 stage 6) **The loop's share of the WAL**: half the open token, the stop's
 claim (`ν.stop`) and what `Close` takes besides the records (the member's metadata, the purge's

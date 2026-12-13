@@ -39,11 +39,19 @@ structure SrvLent (GF : BundledGFunctors) where
   Own : w64 → IProp GF
   /-- I-W. The durable WAL commit receipt needed for removing older snapshots. -/
   Cb : Nat → IProp GF
+  /-- I-W. The floor raise's positive-WAL witness, read off a non-empty handed log (`rnWalTokA`'s conversion; at the
+  member the floor rows' `floorNz γf`). -/
+  Hn : IProp GF := iprop(True)
 
 /-- I-W. Mode-specific form of the durable commit receipt, trivial at a plain start. -/
 def SrvLent.cbOpt {GF : BundledGFunctors} : Option (SrvLent GF) → Nat → IProp GF
   | none => fun _ => iprop(True)
   | some L => L.Cb
+
+/-- I-W. Mode-specific form of the floor raise's positive-WAL witness, trivial at a plain start. -/
+def SrvLent.hnOpt {GF : BundledGFunctors} : Option (SrvLent GF) → IProp GF
+  | none => iprop(True)
+  | some L => L.Hn
 
 /-- I-S, I-W. The local SaveSnap hook throughout an apply job, trivial at a plain start. -/
 def SrvLent.ownOpt {GF : BundledGFunctors} : Option (SrvLent GF) → w64 → IProp GF

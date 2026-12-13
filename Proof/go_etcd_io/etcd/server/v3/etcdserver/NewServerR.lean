@@ -1674,6 +1674,9 @@ theorem NewServer.wp_proofRG
   -- (2026-11-03, R2b-1 stages 5-6) the shares: the apply side's with its token and the
   -- durability invariant, the loop's with the stop's claim, the metadata and the purge's right
   -- (wal-link L3) with the storage's contract and a reader token each (`NewStorage`'s)
+  -- (I-W; WAL lead 80) the floor raise's witness from a non-empty handed log: trivial here
+  ihave #Hhnw : □ (∀ l : List LogEntry, walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ (True : IProp GF)) $$ []
+  · iintro !> %l - -; itrivial
   ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half $$ [Hwth Hwapp Hrd2]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
@@ -1687,7 +1690,7 @@ theorem NewServer.wp_proofRG
       first | exact Hsteq.symm | exact Hsteq.2.symm
     rw [Hsteq']
     iframe Hrd2 Hsws
-    iframe Hwapp Hdur Hbcw
+    iframe Hwapp Hdur Hbcw Hhnw
     -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial

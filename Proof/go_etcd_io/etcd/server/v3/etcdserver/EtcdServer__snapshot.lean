@@ -121,7 +121,7 @@ theorem EtcdServer.snapshot.wp_proof
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb rt k0 Hloop Hci Hrel
+  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb Hn rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
   all_goals (
@@ -339,13 +339,24 @@ theorem EtcdServer.snapshot.wp_proof
     ihave HKV := HKVc $$ Hmb []
     · rw [HtieB0]; iunfold srvBkTie; ipureintro; rfl
     imod unfreeze (Rw := TRow.triv) γ st (srvLink γr.raft.raft ρ.lw) $$ Hcinv Hfzy with Hst
-    -- (d4-hSC lentstart) the removal facts below `ai`, from the supply at the commit's synced data
+    -- (d4-hSC lentstart) the removal facts below `ai`, from the supply at the commit's synced data and (WAL lead 80)
+    -- the handed log's positive-WAL witness: the handed log is at least `ai > 0` long (`rnWalHanded`), and
+    -- `rnWalTokA`'s conversion turns it into `Hn`
     obtain ⟨tc, Hmeta⟩ := Hmeta
+    ihave ⟨Hwt, #Hhn⟩ := rnWalTokA_hn γn (srvRAddr s) q Own Cb Hn $$ Hwt
+    ihave #Hwh0 := Hwh
+    iunfold rnWalHanded at Hwh0
+    icases Hwh0 with ⟨%lw0, #Hwlb0, -, %Hwn0, -⟩
+    ihave Hhn0 : Hn $$ []
+    · iapply Hhn $$ Hwlb0
+      ipureintro
+      intro h0
+      rw [h0] at Hwn0; simp at Hwn0; word
     ihave #Hrms' := Hrms
     iunfold srvRmSup at Hrms'
     iapply wp_ncfupd _ _ rfl
     iintro HncR
-    imod Hrms' $$ [] HRt HncR with ⟨HncR, HRt, #HownAi, #Hrmf⟩
+    imod Hrms' $$ [] Hhn0 HRt HncR with ⟨HncR, HRt, #HownAi, #Hrmf⟩
     · iunfold srvKVSyncedAt
       iexists B, Dc, ciEff γ st.k, tc
       isplitr
@@ -434,7 +445,7 @@ theorem EtcdServer.snapshot.wp_proof
       -- (2026-10-31) the WAL contract's `SaveSnap`, at the apply thread's share of the WAL (wal-link L3: the
       -- contract and the reader token in the share)
       iunfold rnWalTokA at Hwt
-      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #Hbc⟩
+      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #Hbc, -⟩
       icombine Hstf Hst0 gives %Hsteq
       have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -557,8 +568,8 @@ theorem EtcdServer.snapshot.wp_proof
         · exact h
         · exact absurd (Hrel.1 γn.ss) h
       subst hrerr
-      ihave Hwt : rnWalTokA γn (srvRAddr s) q Own Cb $$ [Hwo Hwap Hrdw]
-      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hcb Hbc; ipureintro; exact Hsdo1
+      ihave Hwt : rnWalTokA γn (srvRAddr s) q Own Cb Hn $$ [Hwo Hwap Hrdw]
+      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hcb Hbc Hhn; ipureintro; exact Hsdo1
       (try wp_auto)
       wp_apply hGI pm DFrac.discard (memSnapMade ai at' c []).Metadata' $$ [] as -
       · iframe #

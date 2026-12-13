@@ -75,7 +75,7 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (Own : w64 → IProp GF := fun _ => iprop(True))
-    (Cb : Nat → IProp GF := fun _ => iprop(True))
+    (Cb : Nat → IProp GF := fun _ => iprop(True)) (Hn : IProp GF := iprop(True))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) : IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
@@ -101,7 +101,7 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     -- (2026-10-31) the WAL's open token: the apply side's half (its disk snapshot's `SaveSnap`, which
     -- `run` gives the raft loop with `raftNode.stop`) and the loop's (`raftNode.start`'s); the disk
     -- cooperating (`storage.diskOk`, `NewServer`'s premise)
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half Own Cb ∗ "Hwtl" ∷ rnWalTokLK γn (srvRAddr s) ∗
+    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half Own Cb Hn ∗ "Hwtl" ∷ rnWalTokLK γn (srvRAddr s) ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     -- (2026-11-02, the lease-grant plan's D2) in a cluster that grants leases, the open
     -- cases (`srvGrantOpen`, `NewServer`'s precondition); (2026-11-04, the lease-expiry plan's
