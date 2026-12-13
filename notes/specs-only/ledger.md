@@ -47688,3 +47688,30 @@ least the old realizations. No change to the final statement, an axiom or truste
   om ≠ none ∧ P = none`; the snap window's crash case (`restDBwP_crash`, `Kw = some (true, ow)`) is proved: the link
   lost, depth 1 (the member level whole at `.except []`); kept, depth 2, the snapshot row from the new generation's
   fresh claims (`dataSnapOpenU`, `snapDirRawNA_fresh`, `snapDirRaw_joinNA`, `snapDirRaw_iff_M`).
+
+## 2026-12-13 — the pending link's facts hold at the crashes the level's own facts hold (Data/K1 lead 31) — before the edit
+
+- **Spec:** the born store's rest arm, a level whose child link is pending (`lvlRow … pk = true`, `lvlLink … true`,
+  `linkPend`, `linkFacts`; `DataURestW.lean`): the snap link window's open ("the snap link window" item 5's producer).
+- **Defect (found writing the producer):** `linkPend`'s second conjunct (`∀ K, h1.valAfter j K child = none ∨ … =
+  h1.cur !! child`) is stated at every `K`. At the member level, opened for the `mkdir` of `snap` from the rest arm
+  (`os = none`), `h1` is the member claim restricted to `snap`. When the member directory was made in this generation,
+  `mkNew` gives its claim's values only at crashes keeping its `mkdir` (`K x`); at another `K` the claim's `boot` (an
+  earlier life of the inode) may name `snap`. So the conjunct is not provable there, and it is not needed there: a crash
+  that drops the member directory's `mkdir` drops the member link, and the crash case reads the member level only at
+  crashes keeping it (`hfm : lvlFactK jm hm snap K`, from the data link's `linkFacts`). The level's own facts are lost
+  too: the pending row's claim history is the restriction off the child, which says nothing of the child's name.
+- **Decision (untrusted; I-F):** one invariant, every phase (no new arm).
+  1. A pending row (`pk = true`) keeps its level's whole history `h` as its value (the claim `.except [child]` is at
+     `lvlH j h child true = h.restrict j (.except [child])`), so the level's per-crash facts (`lvlFactK j h child K`, in
+     the link above, or at every `K` at the top) still speak of the child's name.
+  2. `linkPend` and `linkFacts` gain a guard `G : (Nat → Prop) → Prop` (default `fun _ => True`, so the durable
+     `linkCopy` is unchanged); the pending link states them at `G := lvlFactK j h child`. The top level discharges the
+     guard at every `K` (`lvlOwnP true`, `lvlFactK_of`); the crash case of the snap window by `hfm`.
+  3. At a pending link's close the row's history becomes the claim's (`h.restrict j (.except [child])`), its facts by
+     restriction (`lvlFactK_restrict`, `probeSettled_restrict`).
+  4. `linkPend_mk` is stated at any guard. The mkdir lemmas are written per level (`DataBornSnapMk.lean` for the snap
+     level): the rows, the lender states and the root's rights differ between the levels; what is level-generic
+     (`linkPend_mk`, `lvlFactK_new`, `lvlRow_newB`, `lvlRow_wk`) is shared.
+- **Scope.** The born store's representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement moves.
