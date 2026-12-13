@@ -45547,3 +45547,47 @@ not taken. No client spec moves; if one has to, the lead stops and reports it wi
   - the rest buckets: `srvHk`/`ilCert`;
   - the meta rows (CIPair, term, dsRt, conf): the save's own certificate plus `hkSaved_last`;
   - below stage 2: the pre-Create evidence.
+
+## 2026-12-12 — D67 step 2 (the protocol half) as designed: a stage-free fact, the half lent by `bootView`, futures refuted at the commit (branch `z4-t3-d67/2026-12-12`; T3, sixth lead; RECORD, refines 2e9bc49fa34's step (2) and f03f6432e96's server half)
+
+Refines step (2) after reading the protocol (`InvApply`), the server's lock resource (`batchLockInv`/`metaTMR`) and
+codex-1's hook interface (#92 7661684972) and decision (7661782087). Owners unchanged: the protocol holds the second
+half of `γB.hkc` (`ApplyPhys.hkc = γB.hkc`, as `bwb`/`bopn`).
+
+- **Compatibility with codex-1's interface.** `hkcLaw` is a direct commit transition under the live observation: it
+  takes the commit's own `obsInX … S X` (the actual post-hook data) and the readers' half, and gives both back at that
+  `S`, in the commit's single update; it issues no persistent fact and no stage-indexed right, so it cannot be replayed
+  at another stage (the obstruction of 7661782087). The fact it keeps (below) names no stage (`n`), no image and no
+  `dbCert`; it does not touch `SrvHkSaved`, `kbCmtLaw`, `certK(R)` or the `CommitK` callers. No conflict; nothing of
+  codex-1's interface changes.
+- **The fact is stage- and state-free (I-L).** Not 2e9bc49fa34's `metaWinOk γ s dc` (indexed by the protocol state,
+  which every apply step would have to re-prove, the window being re-enterable through `writes_doneR`) but, at the
+  stored-index mirror `mi`: `hkcOk m0 mi d := ∃ c, hkMetaIs d c ∧ m0.1 ≤ c.1 ≤ mi ∧ (c.1 = m0.1 → c.2 = m0.2)`
+  (`hkMetaIs d c`: `d`'s index and term keys are `encMeta c.*`). Pure and cluster-free, so `consInv` keeps no `cl`:
+  the term agreement (`srvCIPair_agree`, the opened pair's certificate against `metaTMR`'s) is made in the server's
+  proof of the law, which has `cl`. Only a commit and a swap move `mi`; no apply step reads the fact. In the window
+  `mi = m0.1` (`mi_win`), so `c = m0`.
+- **Where the half lives.** `consInvAt`/`consFrozen`: `ghostVar π.hkc ½ d ∗ ⌜hkcOk π.m0 mi d⌝`, and `w = true → mi ≠ 0`
+  (true: only a save of a non-zero index sets `w`, and the mirror never decreases; needed when `m0.1 = 0`: the batch
+  lock's `mm.2 = m0.2 ∨ wrDone` gives the term only with `w` refuted). `retiredInv`: the half, no fact (no read is at a
+  retired backend's names). `futStash`: the half with `hkcOk π.m0 π.m0.1 d` (the open's data); the swap
+  (`ci_swap_auG`) moves it to `consInvAt` at `mi = π'.m0.1`. The placeholder of `consInv_allocR` gets a half of a fresh
+  name at a map holding `m0` (`metaHk m0`).
+- **The read (step 3's use).** `bootView γ m` also lends `∃ d, ghostVar γ.ph.hkc ½ d ∗ ⌜hkMetaIs d γ.m0⌝`
+  (`read_boot_au` derives it from the fact in the window): at the read's linearization point the backend's reader
+  (whose `rtHeld_hkc` share agrees) gets `γ.m0` without opening `applyN`, which the reader's own `readAU` has open.
+- **Futures are refuted at the commit, by the backend (I-B).** A future backend's law application (names announced, not
+  registered) must be refuted, as `fut_resolve` does for its hook; the law has no `batchLocked`/`payIn`. So `hkcLaw`
+  gains a frame `R` with a refutation of the fresh rights: `□ ∀ C S X R, hkcOwn γ (hkData P C) -∗ obsInX … S X -∗ R -∗
+  □ (R ∗ ownToks γ.wb wbInit ∗ dghostVar γ.opn (DFrac.own ½) false -∗ False) -∗ |={hkcMask}=> hkcOwn γ (hkData P S) ∗
+  obsInX … S X ∗ R`. `unsafeCommit` passes the paid commit's parts (`payIn`, the token authority, `wbc`, `bgOk`;
+  `hook_fresh_false`'s argument, `fresh_false_parts`) or, at a stop, `bStopped`. `hkcLaw_inv` ignores `R`.
+- **`openPre`'s update** takes `hkcOwn γ (hkData P D)` and returns `hkcLaw γ P (W γ) (Pk γ)` (step 1b's `New` form).
+  Producers that read nothing of it use `fresh_hkc`; the server's (`boot_create`/`snap_create`, `bootstrapBackend`)
+  prove the law over `applyN` (`srvHkcLaw`): the batch lock's registration or announcement locates the half (current:
+  update with the fact, from `metaTMR`'s stored pair, which `obsInX`'s `hkOwn` ties to `S`; retired: update; future:
+  the frame's refutation against `futStash`'s rights).
+- **Polarity.** `hkcLaw` asks its prover less (the frame's refutation is an extra hypothesis) and its user (the commit)
+  more; `consInvAt`/`consFrozen`/`retiredInv`/`futStash`/`bootView` claim more (producers: allocation, swaps,
+  announce, commits owe it). `openPre`'s update owes the law. Theorem A's closure moves (`ApplyPhys`, `consInv`,
+  `bootView`, `hkcLaw`, `openPre`). No axiom, no trusted text.
