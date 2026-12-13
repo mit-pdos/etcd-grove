@@ -51532,3 +51532,37 @@ pin cannot do it.
 - **Polarity.** Each KV-arm spec asks for a contract lending the read, which a plain contract gives (`csContractA_lend`,
   `hookRun_lend`): the pre asks less of the caller, the spec claims more (ruling 4's class). The admin arm is unchanged.
   No axiom, no trusted text, no change to the final statement.
+
+## 2026-12-13 — D67 layers 4b+3c, mode-indexed by the server's auth mode (branch `z4-t3-d67/2026-12-12`; D67 lead 3 under zeldovich-proving-3; RECORD, before the edit)
+
+Supersedes lead 2's unbuilt "4b port" plan for its admin-arm blocker. codex-1 (#92 7674315798): 3c is on the stage-1 path
+(W02's `hMS`, `bootstrapBackend.metaSnap.law`, promises the hook's unlocked read, which no first-start argument alone
+discharges), and it supports indexing `hookSpec` by the configured auth mode. Rule-1 test:
+`/shared/tmp/zeldovich-proving-3/d67/l3/ModeHookExp.lean` (`.x/`), `lake env lean` exits 0 with no `sorry` at 178b79f5f8e (#92 7674431671).
+
+- **Defect.** The 4b `hookSpec` lends the batch lock holder's read, but the two auth-`.on` admin arms of
+  `applyEntryNormal` call the hook through the auth write chain, which has no read to lend (step (A), closed). And
+  `bootMetaAt` promises the unlocked read (`UnsafeConsistentIndex`) at `token γ.pend ∗ metaSlot` alone, which nothing
+  about the real buffered keys supports. In addition, `metaSnap.law` lacks the tie `π.hkc = γB.hkc` that 3c's read needs.
+- **The mode.** `ApplyNames` gains `rd : Bool` outside `ph`, so `withPh` keeps it across the snapshot swap. `consInv_alloc` takes
+  it. A pure tie `γ.rd = rdOf E.authMode` goes beside `srvEnvOk`, with `rdOf (.offN _) = true` and `false` otherwise. Stage 1
+  instantiates only `true`.
+- **At `γ.rd = true`** (new definitions; nothing shared is strengthened unconditionally):
+  - `ulBL3c γ γB P bl rtx rv := token γ.pend ∗ metaSlot γB P bl ∗ rtHeldBL γB P bl rtx rv`;
+  - `bootMetaAt3c`: `□ ∀ rtx rv, isMetaBackend … (ulBL3c …)`;
+  - `applyMeta`: 4a's pins plus `γ.ph.hkc = γB.hkc`;
+  - `hookSpec`: the 4b form;
+  - the hook's proof: its unlocked read through `wp_ci_unsafeGet3c` with the lent read at the same `bl`/`γB`/`P`/`hkc`.
+- **At `γ.rd = false`** every definition is today's (`rfl`). `isMetaBackend`, `bootMetaAt` and `applyMetaAt` are unchanged.
+  The auth-on admin arms keep the plain precondition; they get `γ.rd = false` from the tie and `hM`.
+- **The law.**
+  - `metaSnap.law`/`.rows` gain the premise `π.hkc = γB.hkc` (every open is at `futPhys π0 γB`: `rfl`) and conclude
+    `bootMetaAtM γA.rd`.
+  - At `rd = false` it is today's law plus a premise (`metaSnapLawM_false`).
+  - Discharging it at `rd = true` (the backend side, and `bootView` lending `ghostVar γ.ph.hkc ½`, 5b4bcc60623) stays W02's open `hMS`.
+- **`srvBeTie`.** As 472857eec67 states it: a premise of the apply specs, and a pure conjunct of the swap's posts and the run bundles. The `.off`
+  producers (`hook_pre`, `apply`, `applyConfChange`) use `producer_off` with `srvBeHooked`'s pins and the tie.
+- **Polarity.** The law claims less at `rd = true` (the read is in the unlocked read's precondition) and takes a premise
+  (claims less). `hookSpec` at `rd = true` asks more of its caller, and the hook's proof gives it. The apply specs take
+  new premises (claim less), which their callers discharge down to `NewServer*` and the swap (claim more). No axiom, no
+  trusted text, no change to the final statement; `etcd_robust.spec`'s closure is checked at each step (STOP if it moves).
