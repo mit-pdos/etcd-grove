@@ -53315,3 +53315,9 @@ existing signature. No Go assumption or change to the stop or run contracts.
   and `bootOkKP`'s `Hnew` at `Pr := fun γA => srvPr γr k0 γA.ph.ls` with `∃ Hk`. FDU ignores the names. The fresh core
   instantiates `γr := ρ.rd`, `k0 := ρ.rd.raft.raft.boot.length`, gains `ρ.rd.kv.lg = false` (stage 1, as lead 12's
   `au = false`), and passes `rbUpdAll` from `srvPr_rbUpdAll_noGrant` to `boot_storageM.law`.
+- **Amendment (2026-12-13, D67 lead 17, before the edit; #92 7680763639):** with the names explicit, the run's read
+  names are not the member's: `ρ.rd.raft.raft = { c.γ with reg := r }` with the run's storage registry `r`
+  (`WriterRegistryLinked`), so `openLinkB`'s `γr.raft.raft = c.γ` fails at `ρ.rd`. `openLinkB`'s fact becomes
+  `{ γr.raft.raft with reg := c.γ.reg } = c.γ`. Checked by `rfl` (`.x/RegTestL17.lean`): `srvPr`, `bootLinkCert`,
+  `srvRaftLogInv` and `srvRLogLb` do not read `reg`, so `DataBornBackend` opens at `γr` with `reg := c.γ.reg` and the
+  store's `srvPr` is the caller's at `γr`. Untrusted (theorem A's premise side at most).
