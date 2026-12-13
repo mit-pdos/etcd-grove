@@ -99,15 +99,15 @@ theorem kbFloorB_syncI (KB : Data → Data → IProp GF) (Out : Data → IProp G
 
 /-- (I-L, I-B, I-F; backend-il lead 12, ledger "CommitK in one update") **The server's commit law over the born store**
 (see the module docstring): at every apply names `γ`, phys names `π`, backend names `γB`, write name `gx`, lock
-generation floor `γq` (the server's lock at `srvLockQ γq`) and backend parameters `P` with the consistent-index keys,
-the one-update commit law (`kbCmtLaw`) at the born store's payload `kbStageB c γf γb r` floored at `γq`, given the
+generation floor `π.q` (the batch lock's fixed row `srvLockQ π.q`, backend-il lead 13) and backend parameters `P` with the consistent-index keys,
+the one-update commit law (`kbCmtLaw`) at the born store's payload `kbStageB c γf γb r` floored at `π.q`, given the
 hook's certificate `srvHk γr k0 (uint.nat π.m0.1) P`. Nothing about the new data outlives the commit's update (until
 lead 12: `kbIcLaw` with the boxed access law `kbStageIC`, refuted by `kbStageIC_before_finalize`). -/
 abbrev srvLentICB.law (c : DataNU) (γf γb : GName) (r : Option Nat) (γr : ReadNames) (k0 : Nat) : Prop :=
-  ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx γq : GName) (P : BParams), ciKeys P →
+  ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName) (P : BParams), ciKeys P →
     ⊢ kbCmtLaw (GF := GF) γB P (mvcc.api.mvccW gx)
-        (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq)))
-        (kbFloorB (kbStageB c γf γb r) γq) (srvHk γr k0 (uint.nat π.m0.1) P)
+        (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True)))
+        (kbFloorB (kbStageB c γf γb r) π.q) (srvHk γr k0 (uint.nat π.m0.1) P)
 
 /-- (I-L, I-B, I-F) **The part of `srvLentICB.law` the floor does not give: the live observation** at the commit point.
 The batch lock's inputs at the new data `S` and the hook's certificate of `S`, at the born store's current stage
@@ -115,14 +115,14 @@ share `n`, give the database certificate at `S` and the pre-Create row below sta
 observation), the inputs and the share kept. Stage-specific: it is used inside the commit's update and nothing of it
 is kept. Open: the saved-row producer (`hkSaved_project` from `hkSaved` at the save, hook-cert-codex1). -/
 abbrev srvLentICB.stage (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) : Prop :=
-  ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx γq : GName) (P : BParams), ciKeys P →
+  ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx : GName) (P : BParams), ciKeys P →
     ⊢ iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ srvHk γr k0 (uint.nat π.m0.1) P S -∗
       monoNatAuthOwn γb (1 : Qp).half n -∗
       obsInX (GF := GF) γB P (mvcc.api.mvccW gx)
-        (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X -∗
+        (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True))) S X -∗
       |={(⊤ \ ↑γB.db.ns) \ ↑cmtN}=> monoNatAuthOwn γb (1 : Qp).half n ∗
         obsInX γB P (mvcc.api.mvccW gx)
-          (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X ∗
+          (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True))) S X ∗
         dbCertP c.γ (n < 3) none S ∗ ⌜n < 2 → preCreateB S⌝)
 
 /-- (I-L, I-B, I-F; Data/K1 lead 15, ledger "`srvLentICB.stage` from the hook's saved rows") **The saved-row producer**:
@@ -169,10 +169,10 @@ open Classical in
 (`kbStageB_step_obs`). -/
 theorem srvLentICB_of_stage (c : DataNU) (γf γb : GName) (r : Option Nat) (γr : ReadNames) (k0 : Nat)
     (h : srvLentICB.stage (GF := GF) c γr k0 γb) : srvLentICB.law (GF := GF) c γf γb r γr k0 := by
-  intro γ π γB gx γq P hP
+  intro γ π γB gx P hP
   have hm : ∀ D, bkImage.metaIdxOf D = metaIdx D := fun _ => rfl
-  have hfl := crashK.kbIcLaw_floor (GF := GF) c.cl (γ.withPh π) π γB P hP (mvcc.api.mvccW gx) iprop(True) γq
-    (kbFloorB (kbStageB c γf γb r) γq)
+  have hfl := crashK.kbIcLaw_floor (GF := GF) c.cl (γ.withPh π) π γB P hP (mvcc.api.mvccW gx) iprop(True)
+    (fun _ => iprop(True)) (kbFloorB (kbStageB c γf γb r) π.q)
     (fun Dl Dn => by
       simp only [hm]
       unfold kbFloorB
@@ -180,8 +180,7 @@ theorem srvLentICB_of_stage (c : DataNU) (γf γb : GName) (r : Option Nat) (γr
       iframe HK Hl)
     (Hk := srvHk γr k0 (uint.nat π.m0.1) P)
   simp only [hm] at hfl
-  have hst := h γ π γB gx γq P hP
-  unfold srvLockQ at hst ⊢
+  have hst := h γ π γB gx P hP
   iintro
   ihave #Hf := hfl
   ihave #Hs := hst
