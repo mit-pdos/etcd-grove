@@ -40602,3 +40602,23 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      logRevokedIds` of a committed prefix through `≥ c`. The first `Renew`'s not-found answer is never returned (the
      second's is), so only the second needs `ans0`. Not started: the spec change has callers (`LeaseRenew`,
      `LeaseHandler`, the `Link`).
+- **Session 39 (2026-12-13): session 25's WIP builds; R (4)'s plan for the grant witness in `leaseRenewAsPrimary`.**
+  1. **Build.** Session 38's (i), `ltRevAnc`'s order and `revokedK_of_revAnc` build (targeted: `lessor__Revoke`,
+     `InvLessor`, `GrantFresh`, `v3rpc.InvLeaseKeepAlive`, `LeaseServer__leaseKeepAlive`) after one fix
+     (`leaseEndedK_of_au_or_revoked`'s intro pattern). Full build and rows: see item 3.
+  2. **R (4) plan (untrusted, #92 7658355232; not started in Lean).** So that the callers can move one at a time,
+     `leaseRenewAsPrimary.spec` takes the grant witness as an option, as it takes `oτ0`: a parameter
+     `oPg : Option (List EntryModel)` and the pre `∀ Pg, ⌜oPg = some Pg⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+     srvRLogLb γr.raft Pg ∗ ⌜id ∈ logRevGrantIds γr.kv.lm Pg⌝`; the not-found arm gains `⌜oPg.isSome⌝ -∗
+     ⌜γr.kv.lm = .revocable⌝ -∗ ⌜au⌝ ∨ revokedK γr.kv id`. `LeaseRenew` and `LeaseHandler` pass `none` (the
+     handler's forwarded renewal has no keep-alive request, as it has no send time) until `KaReqM`'s E1 ghost reaches
+     `LeaseRenew`; then `LeaseRenew` takes it from its caller. The proof: `c := ai0 + |Pg|` (`committedAtLeast_of_rlog`)
+     to `leaseFreshRead`; at its `appliedAtLeast γr c`, `ltMark_of_applied` (`E.lg`: from the grant, a revocable
+     cluster with a granted lease grants leases) gives the mark's `ans`, passed as the second `Renew`'s `ans0`; its
+     `ltRevAnc` arm is `revokedK_of_revAnc`, its `ltGone` arm the design's case split (Session 38, 4).
+     **Two gaps found reading the read side** (to close first): (a) `srvReadFieldsAtM` (`ReadOn.lean`) has
+     `srvAppliedInvM` but not the lessor's `ltPsiPin (mvccLeases E.γ) (ltPsi γr)` (the write side's `srvFieldsAtM`
+     has it, `FieldsOn.lean`): add it, with `⌜srvLtFix γr E⌝`, at its producers; (b) `Renew` runs at the own claim's
+     tie's lessor `γlT` (`claimMineTie`, existential), while the mark and the pin are at `mvccLeases E.γ`: needs
+     `γlT = mvccLeases E.γ` (an agreement of `lessorInv` at one `lp`, or the tie stating the name).
+  3. **Full build of `0ceabff5ac`:** GREEN (`tmp/rnf6-t1/`, buildexit 0; `tcb-report.py --check`: only the known `sorry`s). Rows (`rnf6-rows.sh`, 38): no NEW, no GONE; the 11 fingerprints of Session 35 move (`EtcdServer.leaseTimeToLive`, `rangeStream`, `etcd_dist.{NewPeerHandler,RequestProgress,Serve,Watch}_dist`, `authd.Lease_{Grant,Leases,Revoke,TimeToLive}On_dist`, `authd.WatchOn_dist`), all on the **PRE** side, origin `lease.ltRevAnc` alone (its new order conjunct; `tmp/rnf6-walk.out`, `rnf6-side.out`), pre-approved (#84 7665957583). `leaseEndedK` reaches no axiom. Nothing post.
