@@ -57,6 +57,7 @@ theorem v3rpc.LeaseServer.LeaseKeepAlive.wp_proof
   wp_apply wp_fork_tok_body $$ [Hrt Hstt HprodE]
   · iintro Htt
     wp_auto_lc 1
+    iunfold v3rpc.kaLoopRes at HS
     imod HS $$ Htt Hlc1 with ⟨⟨HS', HR, Hl4⟩, Hback⟩
     wp_apply hLoop p s A cid mid E γl γk S' st γs Up Dn ci tok au cd $$ [$Hrt $Hstt $HS' $HR $Hl4] as %lerr
       ⟨#Hsvl, HS', HR, Hl4, -⟩
@@ -92,10 +93,12 @@ theorem v3rpc.LeaseServer.LeaseKeepAlive.wp_proof
     iintro %ve %okE Hres
     ihave #Hsve : go_etcd_io.etcd.cache.v3.srvErrOk (GF := GF) ve $$ [Hres]
     · cases okE
-      · icases Hres with ⟨HF, -⟩
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        icases Hres with ⟨HF, -⟩
         iexfalso
         iexact HF
-      · icases Hres with ⟨#H, -⟩
+      · simp only [↓reduceIte]
+        icases Hres with ⟨#H, -⟩
         iexact H
     wp_auto
     iapply HΦ
