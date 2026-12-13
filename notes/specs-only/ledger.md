@@ -45902,3 +45902,9 @@ spec passed in as in NodeBridge. No existing statement or trusted text changes.
 Prove the third confRowW case from the members image at the applied prefix,
 with its confView and the snapshot configuration bound. Add standalone
 BootConfRows lemmas only. No existing statement or trusted row changes.
+
+## 2026-12-12 — #92 W54, I-W and I-S, pre-crash record receipts (zeldovich-codex-1)
+- **Spec.** The restart-store implementation of walR.ValidSnapshotEntries.spec.
+- **Defect.** storeCertR at surviving cuts gives the clean base. A torn scan can pick a different physical record. tornAtR names a saved torn proposition, insufficient for agreement of WalGS and directory at a later proof site.
+- **Change.** Prove a persistent snapshot certificate for the physical prehistory at its exact area, maintained by walOpCert and walPreH_crash, and consume it in the pinned scanner. Preserve the existing caller interface. No new ghost, axiom, trusted change or consumer assumption.
+- **Decision.** #92 7660550032, 7662516148.
