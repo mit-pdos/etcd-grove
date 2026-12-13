@@ -5,7 +5,7 @@ snapshot directory's invariant, pinned by the caller (`snapPin`, `SnapDirSteps.l
 caller and an atomic update. Go (this repository's model, `TrustedCode/os.lean`): `ignoringEINTR` around
 `syscall.Unlink(name)` (`CallBegin`, then the extension's `Unlink`); on an error, `ignoringEINTR` around
 `syscall.Rmdir(name)`, then a `*PathError`. Each attempt is a `CallBegin` (at the log's bound of the pinned history,
-`osLogLb h.next`) and a step with the invariant opened (`wp_snapPin_step`, a later credit from the attempt's pure
+`osLogLb h.next`) and a step with the invariant opened (`wp_pin_step`, a later credit from the attempt's pure
 steps): an unlink of a file logs the removal, which keeps the no-directory fact (`noDirAt_log_remove`) and the
 name-length fact (`shortAt_log_remove`); an unlink of a
 name holding nothing fails (`wp_osUnlinkSN_none`); every rmdir fails, the name holding no directory
@@ -60,23 +60,23 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- See the file header. -/
-theorem os.Remove.wp_snapPin (sd b : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp)
+theorem os.Remove.wp_snapPin (sd b : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF)
+    (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp)
     (hb : NameOk b) (hbN : Nsd.Mem b) (hnd : ∀ J', h.cur !! b ≠ some (.dir J')) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
-        snapPin sd γd img Rm J h ∗ osLogLb h.next }}
+        P J h ∗ osLogLb h.next }}
       (App (Val (@! os.Remove)) (Val #(child sd b)))
     {{ (err : GoInterface), RET #err; osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
-        ∃ hc, snapPin sd γd img Rm J hc ∗ osLogLb hc.next ∗ ⌜rmOk h b hc⌝ }} := by
+        ∃ hc, P J hc ∗ osLogLb hc.next ∗ ⌜rmOk h b hc⌝ }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hpin, #Hlb⟩
   try wp_auto
   rw [recv_eq_func_mk]
   -- the unlink loop
   wp_apply (os.wp_ignoringEINTR _
     iprop(name_ptr ↦ child sd b ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
-      ∃ hc, snapPin sd γd img Rm J hc ∗ osLogLb hc.next ∗ ⌜rmOk h b hc⌝)
+      ∃ hc, P J hc ∗ osLogLb hc.next ∗ ⌜rmOk h b hc⌝)
     (fun _ => iprop(name_ptr ↦ child sd b ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
-      ∃ hc, snapPin sd γd img Rm J hc ∗ osLogLb hc.next ∗ ⌜rmOk h b hc⌝)))
+      ∃ hc, P J hc ∗ osLogLb hc.next ∗ ⌜rmOk h b hc⌝)))
     $$ [name Hp Hperm Hpin] as %e ⟨Hname, Hp, Hperm, %hc, Hpin, #Hlbc, %hok⟩
   · isplitl [name Hp Hperm Hpin]
     · isplitl [name]
@@ -106,13 +106,13 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (γd : GName) (img : w64 → back
     wp_apply +noauto wp_osCallBeginS R _ qc hc.next CoPset.subseteq_top CoPset.subseteq_top
       $$ Hos Hsi Hperm Hlbc as %t %s0 %hs Hk Hls
     iclear Hls
-    wp_apply +noauto (wp_snapPin_step "Unlink" _ sd γd img Rm J hc) $$ Hlc1 Hpin
+    wp_apply +noauto (wp_pin_step "Unlink" _ sd N P hP J hc) $$ Hlc1 Hpin
       [Hp Hk HΦ' Hname Hres0c Hres0u]
     iintro %n Hn %hnd0
     rcases hcf : hc.cur !! b with _ | nd
     · -- nothing at `b`: the unlink fails
       iapply wp_osUnlinkSN_none R sd b J Nsd dq (DFrac.own 1) hc t s0 qc hb hbN
-        (fun i hi => by rw [hcf] at hi; cases hi) osN_snapDirN osShN_snapDirN' $$ Hos Hsi Hp Hn Hk
+        (fun i hi => by rw [hcf] at hi; cases hi) hP.1 hP.2.1 $$ Hos Hsi Hp Hn Hk
       iintro %e %he Hperm Hp Hn
       iexists hc
       iframe Hn
@@ -139,7 +139,7 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (γd : GName) (img : w64 → back
     rotate_left
     · exact absurd hcf (hok.1 J')
     -- a file at `b`: the unlink logs its removal, or fails with no effect
-    iapply wp_osUnlinkSN R sd b J i Nsd dq hc t s0 qc hb hbN hcf hs osN_snapDirN osShN_snapDirN'
+    iapply wp_osUnlinkSN R sd b J i Nsd dq hc t s0 qc hb hbN hcf hs hP.1 hP.2.1
       $$ Hos Hsi Hp Hn Hk
     iintro %e Hperm Hp Hres
     unfold osNamesAfter
@@ -204,9 +204,9 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (γd : GName) (img : w64 → back
   -- the rmdir loop: every attempt fails, `b` holding no directory
   wp_apply (os.wp_ignoringEINTR _
     iprop(name_ptr ↦ child sd b ∗ osPathS R sd dq J ∗ osCallPerm (callKey R sd) qc ∗
-      snapPin sd γd img Rm J hc ∗ osLogLb hc.next)
+      P J hc ∗ osLogLb hc.next)
     (fun e1 => iprop(⌜e1 ≠ W64 0⌝ ∗ name_ptr ↦ child sd b ∗ osPathS R sd dq J ∗
-      osCallPerm (callKey R sd) qc ∗ snapPin sd γd img Rm J hc ∗ osLogLb hc.next)))
+      osCallPerm (callKey R sd) qc ∗ P J hc ∗ osLogLb hc.next)))
     $$ [Hname Hp Hperm Hpin] as %e1 ⟨%he1, Hname, Hp, Hperm, Hpin, -⟩
   · iframe
     isplitl []
@@ -226,11 +226,11 @@ theorem os.Remove.wp_snapPin (sd b : GoString) (γd : GName) (img : w64 → back
     wp_apply +noauto wp_osCallBeginS R _ qc hc.next CoPset.subseteq_top CoPset.subseteq_top
       $$ Hos Hsi Hperm Hlbc' as %t1 %s1 %hs1 Hk1 Hls1
     iclear Hls1
-    wp_apply +noauto (wp_snapPin_step "Rmdir" _ sd γd img Rm J hc) $$ Hlc1 Hpin
+    wp_apply +noauto (wp_pin_step "Rmdir" _ sd N P hP J hc) $$ Hlc1 Hpin
       [Hp Hk1 HΦ' Hname Hres0c Hres0u]
     iintro %n Hn %hnd0
     iapply wp_osRmdirSN_none R sd b J Nsd dq (DFrac.own 1) hc t1 s1 qc hb hbN hok.1
-      osN_snapDirN osShN_snapDirN' $$ Hos Hsi Hp Hn Hk1
+      hP.1 hP.2.1 $$ Hos Hsi Hp Hn Hk1
     iintro %e1 %he1 Hperm Hp Hn
     iexists hc
     iframe Hn

@@ -292,7 +292,7 @@ theorem NewServer.wp_proofRCore
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind hNS
+    Hdwd Hbwb Hbind Hcbw hNS
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
   have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au := by rw [Hau]; exact Hlbc
@@ -370,13 +370,15 @@ theorem NewServer.wp_proofRCore
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   -- the restarted image, at its witnesses (`i A D mb u`), the WAL `h` and the backend's inode `i0`
-  icases Hb with ⟨%i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, HcrW, Hb, HQb⟩
+  icases Hb with ⟨%γB, %i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, HcrW, Hb, HQb⟩
   obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hpurl, HclD, Hbdir⟩ := Hpk
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
     rw [HclD, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
   iNamed Hb
+  -- (ledger "The install ticket indexed by the backend's names") the seam's rows are at the opened backend's names
+  obtain rfl : d.γB = γB := HγBo γB rfl
   -- (member-start lead 23a, step D) the recovered members are the first `min i bootLen` boot members' (`bootOkRK`'s
   -- `Hmem`, `Hmembers`), inside the bootstrap batch only a prefix: the window's facts (`restart_window`)
   ihave #HsrlW : srvRaftLogInv ⟨γ, [], W64 0⟩ $$ []
@@ -512,7 +514,7 @@ theorem NewServer.wp_proofRCore
   icases Hpath with ⟨%J, Hpath⟩
   ihave Hlc := lc4_of $$ Hlc1 Hlc2 Hlc3 Hlc4
   iunfold restartFactsLaw at Hfacts
-  imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb Hpath Hlc with
+  imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB %J HQb Hpath Hlc with
     ⟨%S, Hwsi, %Hlf, #HcatS, Hpr, Hpath, HTki, ⟨%γd, %Hsloc, #Hsdir⟩, HRD, HQs⟩
   obtain ⟨Hwvok, Hpw, Hplw, Hdag⟩ := Hlf
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, -⟩
@@ -1407,7 +1409,10 @@ theorem NewServer.wp_proofRCore
   -- (2026-11-03, R2b-1 stages 5-6) the shares: the apply side's with its token and the
   -- durability invariant, the loop's with the stop's claim, the metadata and the purge's right
   -- (wal-link L3) with the storage's contract and a reader token each (`NewStorage`'s)
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd $$ [Hwth Hwapp Hrd2]
+  -- (ledger "The restart mode's commit receipt is the generation's WAL bound") the node's WAL commit is the mode's `Cb`
+  icases Hcbw i0 hw γrn $$ [HQs HQo] with ⟨HQs, HQo, #Hcbc⟩
+  · iframe HQs HQo
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd KL.Cb $$ [Hwth Hwapp Hrd2]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
     iunfold rnWalTokA
@@ -1425,8 +1430,7 @@ theorem NewServer.wp_proofRCore
     isplitr
     · rw [Hrnsd, Hrnsdo]; iintro !> %j Hj; iexact Hj
     isplitr; · ipureintro; exact Hrnsdo
-    iintro !> %j -
-    itrivial
+    iexact Hcbc
   -- (P-NSR) the loop's share without the stop's token (`rnWalTokLK`): the token is the lender's
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwmeta Hwpurge Hrd1]
   · iunfold rnWalTokLK
@@ -2124,7 +2128,7 @@ theorem NewServer.wp_proofRCore
   obtain ⟨stp, Hstp⟩ := Hstpe
   -- (restart, route (C)) at the ghost index `0 + |A|`, the image's counter `c ≤ i + 1`
   -- (ledger 2026-12-12 (a) change 1) the facts law's ticket bound to the server and raft's restart commit
-  ihave HTki : |==> KL.TkS s γrn.commit0 i0 J i $$ [HTki]
+  ihave HTki : |==> KL.TkS s γrn.commit0 d.γB i0 J i $$ [HTki]
   · iapply Hbind; iframe DataDirS HTki
   imod HTki
   ihave HsnapB : srvSnapOwnL (some (KL.modeAt s γrn.commit0)) s cil
@@ -2186,7 +2190,7 @@ theorem NewServer.wp_proofRCore
       isplitr
       · iExactEq HBS; rfl
       iExactEq HSC; rfl
-    ihave HTki : KL.TkS s γrn.commit0 i0 J (W64 0 + W64 A.length) $$ [HTki]
+    ihave HTki : KL.TkS s γrn.commit0 d.γB i0 J (W64 0 + W64 A.length) $$ [HTki]
     · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
     iframe Hopen alarmStore DataDirS Hpath HTki
     isplitr
@@ -2522,7 +2526,7 @@ theorem NewServer.wp_proofRCore
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
   rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = KL.Sd from rfl,
-    show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = (fun _ => iprop(True)) from rfl]
+    show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = KL.Cb from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI

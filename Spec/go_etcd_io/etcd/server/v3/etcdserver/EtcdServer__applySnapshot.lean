@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeases
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapLiveDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvStore
 @[expose] public section
 
 noncomputable section
@@ -98,12 +99,12 @@ member's statement above (`rfl`: every caller before P10 passes `none`). At `som
 `OpenSnapshotBackend` (server.go:1080) renames `<j>.snap.db` onto `db` (backend.go:71), syncs the directory (:75) and
 opens the new backend (:78); `SetBackend` (server.go:1092); the stores recover; `s.be = newbe` (:1115); `Release`
 (:1123); `go oldbe.Close()` (:1151-1158, not awaited). Changed from the plain arm: binders: no server removal counter
-(`γd γt img nt hnt`); the data store `S`, raft's restart commit `c0`, the old backend's inode `i0` and directory `J`;
-the client's index reader `hIM`; pre: `srvLiveTaken` (the live take's output, with the store's snapshot directory) in
+(`γd γt img nt hnt`); the data store `S` (`SrvStore`, data-r5 lead 13), the old backend's inode `i0` and directory `J`;
+the client's index reader `hIM`, the store's install law; pre: the store's ticket in flight `S.Tkn` and its snapshot directory in
 place of `snapHeld … D (monoNatAuthOwn γt 1 nt)` and `snapDirInvH … img (snapRmM γt)`; `bPathQ … srvRowShare J` in
-place of `bPath`; the client's payload at the image `S.cl.KBc D D`; the old backend's stop channels at the crash mode
+place of `bPath`; the old backend's stop channels at the crash mode
 `srvStopChansM (some i0)`; post: `srvSnapAppliedCrash` (the new backend at the crash mode at its inode, the path's
-share, the ticket `srvLiveTk` back at the image's index) in place of `srvSnapAppliedM`. -/
+share, the store's ticket `S.Tk` back at the image's index) in place of `srvSnapAppliedM`. -/
 abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) : Prop :=
   -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
   receiptBound GF ≤ 2 ^ 60 →
@@ -386,12 +387,15 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         (hlp : mvcc.leaseParams d.P)
         (γp : WTNames)
         (stp : Loc)
-        -- (M6b-6, crash mode) the data store `S`, raft's restart commit `c0`, the old backend's inode `i0` in the directory
+        -- (M6b-6, crash mode) the data store `S`, the old backend's inode `i0` in the directory
         -- `J` (the store's view `(.run true, J, i0)`, code's share of the path's claim at `J`)
-        (S : SrvData GF) (c0 : Nat) (i0 J : Fs.Ino)
+        -- (data-r5 lead 13, ledger 2026-12-13) the member's data store over its interface (`SrvStore`): at the server's
+        -- data directory, its WAL receipt the mode's, its commit obligation met at the cluster, its install law
+        (S : SrvStore GF) (i0 J : Fs.Ino)
         -- (M6b-6) the client's index reader is the meta bucket's consistent index (`dataLive_ren`'s `hjD` at the image;
         -- at the member `dataClAt`, `metaIdxOf_encMeta`; `DataRestartOpen.dataRen_step`'s `hIM`)
-        (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.cl.idx D' = uint.nat m.1)
+        (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.idx D' = uint.nat m.1)
+        (hSdd : S.dd = cfg.DataDir') (hCb : L.Cb = S.Cb) (hic : S.icLaw γr.raft.raft.cl) (hinst : SrvStore.install.law S)
         -- (M6b-6) the database syncing: the crash-mode open's (`newFileM`'s crash arm; bbolt's crash-mode `Open`), as at the
         -- member's boot (`bootstrap.spec`'s premise)
         (hnf : cfg.UnsafeNoFsync' = false)
@@ -489,17 +493,13 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            -- ticket in flight, the image's certificate at `D` (D26: the ticket at `D`), the store's snapshot directory), code's share
            -- `srvRowShare` of the backend path's claim at `J` (the store's body holds the other half, `dataDbNameV`), and
            -- the client's payload at the image (`dataLive_ren`'s `cl.KBc Ds Ds`, D-T1.5: built by the caller)
-           srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D ∗
+           -- (data-r5 lead 13) the store's ticket in flight (`SrvStore.take.law`'s output) and its snapshot directory
+           -- (what `Release` takes); the install's commit law is `S.install.law`'s at `S.icLaw`
+           S.Tkn i0 J sv.Metadata'.Index' D ∗
+           (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index')
+             (1 : Qp).half js (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
+           □ snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
            backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
-           S.cl.KBc D D ∗
-           -- (M6b-6 (a), #92: proposed by the d4-hSC lead, pending E) the client's commit-certificate law at the apply
-           -- protocol's batch lock of any backend at any phys names (`kbIcM`'s content at the new open's mode
-           -- `dataMdO`, `OpenSnapshotBackend`'s `openPre`; lifted to the store's payload by `kbIcLaw_dataKBw`): to be
-           -- discharged from d6's certificate law (R1-c1, `kbIcLaw_srvICF`). The lock's shape is the walk's today
-           -- (`metaTMR … P`, its `Q` the default `True`)
-           □ (∀ (π : ApplyPhys) (γB : backend.BNames) (gx : GName),
-             backend.kbCmtLaw γB d.P (mvcc.api.mvccW gx)
-               (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc) ∗
            (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
            -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
            ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -580,7 +580,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S c0 γn t c idm lp al ast cl ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q L.Own L.Cb }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a
