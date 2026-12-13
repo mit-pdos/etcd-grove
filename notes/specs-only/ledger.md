@@ -42117,6 +42117,18 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `Grant`/`Renew` (`refresh(0)`) and `Promote` (`refresh(extend)`, `0 ≤ extend` from `lessorCfg`'s `D` and the
      pile-up delay after fix10) from `Lease.refresh.spec`'s monotonic post; with checkpointing off `remainingTTL` is
      `0`, so `refresh` adds `ttl` (needs a lessor fact `remainingTTL = 0` of every live lease, not yet stated).
+  6. **Defect in item 4 (found 2026-12-13, round 3, before any edit; decision open, for the coordinator).** Item 4's
+     fact pins the *client's* TTL whenever `nx`, and `nxOf .mono _ = true`: every monotone-mode grant would have to
+     ask for 946080000. `examples/etcd/leasegrant` (mono, `Main.lean:111-173`) grants `grantTTL = 600`
+     (`leasegrant.go:33`), a fixed driver: its closed theorem cannot supply the premise. In the dist tree the
+     premise would also have to enter the `Serve_dist` table's grant entries (`S2Interim.etcdLeaseGrantSpecV`,
+     mono; `SvcOnDefs.etcdLeaseGrantSpecVOn`, auth-on revocable) and the client axioms' PREs (`Lease_Grant_dist`,
+     `Lease_GrantOn_dist`): trusted text. The permit's three named specs (`EtcdServer.LeaseGrant.spec`,
+     `LeaseServer.LeaseGrant.spec`, `etcdLeaseGrantSpecOnW`) are theorems/definitions, not axioms. Auth-on grants
+     commit through `reqPropOkOn`'s write form (`ProposeOn.lean:588`), so item 4's conjunct is needed there too.
+     Proposed: at `.mono` the tie over what the lessor records (`leasesNoExpiry`: nothing expires; whether
+     `Remaining_pos`'s use at `.mono` needs the cap is the question), the cap only at `revocable ∧ au`; texts and the untrusted ripple in
+     `/shared/tmp/lease-ttl-kv-text.md`.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
