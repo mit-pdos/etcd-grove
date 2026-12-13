@@ -113,9 +113,10 @@ theorem lease.lessor.Grant.wp_proof
     have h9 : sint.Z (W64 946080000) = 946080000 := by decide
     have := Hif; rw [h9] at this; omega
   have hid0 : id ≠ W64 0 := by assumption
-  wp_apply hNew as %l ⟨%Hlnn, HID, Httl, Hrem, HexMu, Hexp, Hmu0, ⟨%sm, HiS, Hsm⟩, ⟨%rc, Hrc, Hrcl⟩⟩
+  -- (#90 keepAliveOnce R (2)) `revokec`'s payload: the lease's revoke anchors
+  wp_apply (hNew (ltRevAnc γl id)) as %l ⟨%Hlnn, HID, Httl, Hrem, HexMu, Hexp, Hmu0, ⟨%sm, HiS, Hsm⟩, ⟨%rc, Hrc, Hrcl⟩⟩
   ipersist Hrc
-  icases revokeCloser_recv rc $$ Hrcl with ⟨Hrcl, #Hrr⟩
+  icases revokeCloser_recv rc _ $$ Hrcl with ⟨Hrcl, #Hrr⟩
   -- the new lease's locks
   icases ptsto_halves_split _ _ $$ Hexp with ⟨Hexp, HexpG⟩
   imod (sync.init_RWMutex (leaseExpiry l) (E := ⊤) (lsF go!"expiryMu" l)) $$ [HexpG] HexMu

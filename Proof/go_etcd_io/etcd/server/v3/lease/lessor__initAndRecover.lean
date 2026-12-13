@@ -53,7 +53,7 @@ theorem lease.lessor.initAndRecover.wp_proof
     (hNI : lease.LeaseExpiredNotifier.Init.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     lease.lessor.initAndRecover.spec (GF := GF) (hG := hG) := by
-  intro lp lm np h hx mt γB P W Pk be qo S r recs hS hLp hrecs
+  intro lp lm np h hx mt γB P W Pk be qo S r recs γl hS hLp hrecs
   wp_start as ⟨Hb, Hlm, HM, #Hmt, Hnp, Hnot, Hh, Hhq, #HB, Ho, Htoks, Hrb⟩
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -176,7 +176,7 @@ theorem lease.lessor.initAndRecover.wp_proof
   imod preceipt_zero (GF := GF) with #Hr0
   ihave IH : iprop(∃ (n : w64) (lv : Loc) (ls : List Loc),
       "Hi" ∷ i_ptr ↦ n ∗ "Hlpb" ∷ lpb_ptr ↦ lv ∗ "HM" ∷ lm ↦$ recMap ((recs.take (sint.nat n)).zip ls) ∗
-      "Hrl" ∷ ([∗list] p ∈ (recs.take (sint.nat n)).zip ls, recLease mt p.1 p.2) ∗
+      "Hrl" ∷ ([∗list] p ∈ (recs.take (sint.nat n)).zip ls, recLease γl mt p.1 p.2) ∗
       "#Hr" ∷ ⧖ (sint.nat n) ∗
       "Hlps" ∷ ([∗list] p; x ∈ ps.drop (sint.nat n); recs.drop (sint.nat n),
         ∃ v : go_etcd_io.etcd.server.v3.lease.leasepb.Lease, p ↦ v ∗
@@ -224,7 +224,7 @@ theorem lease.lessor.initAndRecover.wp_proof
     wp_apply chan.wp_make1 (V := Unit) as %c %γc ⟨#Hch, -, Hown⟩
     -- (prove-ps2-renew) `revokec` a close-once channel: its invariant and its close token
     imod (token_alloc (GF := GF)) with ⟨%γt, Htok⟩
-    imod (inv_alloc onceChanN ⊤ (onceChanInv γc γt)) $$ [Hown] with #Hci
+    imod (inv_alloc onceChanN ⊤ (onceChanInv γc γt (ltRevAnc γl v.ID'))) $$ [Hown] with #Hci
     · inext; iunfold onceChanInv; iexists .Idle; dsimp only; iframe Hown
     (try wp_auto)
     irename «$r0» => Hl

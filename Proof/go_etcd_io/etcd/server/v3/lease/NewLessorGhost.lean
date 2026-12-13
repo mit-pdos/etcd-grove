@@ -31,23 +31,23 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- **A lease `initAndRecover` made, registered** (`recLease` with its `ID` and `ttl` read-only). -/
-def recLeaseR (mt : w64) (x : w64 × w64 × w64) (l : Loc) : IProp GF :=
+def recLeaseR (γl : GName) (mt : w64) (x : w64 × w64 × w64) (l : Loc) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ lsF go!"ID" l ↦□ x.1 ∗ lsF go!"ttl" l ↦□ grantTTL mt x.2.1 ∗
     lsF go!"remainingTTL" l ↦ x.2.2 ∗
     lsF go!"expiryMu" l ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
     lsF go!"expiry" l ↦ (zero_val _root_.Perennial.time.Time) ∗
     lsF go!"mu" l ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
     (∃ sm : Loc, lsF go!"itemSet" l ↦ sm ∗ sm ↦$ (∅ : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem Unit)) ∗
-    (∃ c : GoChan, lsF go!"revokec" l ↦ c ∗ revokeCloser c))
+    (∃ c : GoChan, lsF go!"revokec" l ↦ c ∗ revokeCloser c (ltRevAnc γl x.1)))
 
 /-- **The recovered leases registered in a fresh item sets' map** (`γS`, whole; no invariant yet): each
 lease's `ID` and `ttl` made read-only, each lease new to the map (its `ID` owned whole is not one of the
 map's read-only ones, `w64_own_discard_false`), so the leases are distinct, each with its element at the
 empty set. -/
-theorem recs_register (γS : GName) (mt : w64) :
+theorem recs_register (γS γl : GName) (mt : w64) :
     ∀ (xs : List ((w64 × w64 × w64) × Loc)) (Sm : GMap Loc (GMap LeaseItem Unit)),
     ghostMapAuth (GF := GF) γS 1 Sm ∗ ([∗map] l ↦ _S ∈ Sm, ∃ id : w64, lsF go!"ID" l ↦□ id) ∗
-      ([∗list] p ∈ xs, recLease mt p.1 p.2) ⊢
+      ([∗list] p ∈ xs, recLease γl mt p.1 p.2) ⊢
     |==> ∃ Sm' : GMap Loc (GMap LeaseItem Unit),
       ⌜(∀ l, (Sm.lookup l).isSome → Sm'.lookup l = Sm.lookup l) ∧
         (∀ (l : Loc) (S : GMap LeaseItem Unit), Sm'.lookup l = some S →
@@ -57,7 +57,7 @@ theorem recs_register (γS : GName) (mt : w64) :
       ghostMapAuth γS 1 Sm' ∗ ([∗map] l ↦ _S ∈ Sm', ∃ id : w64, lsF go!"ID" l ↦□ id) ∗
       □ ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
       [∗list] p ∈ xs, iprop(ghostMapElem γS p.2 (DFrac.own 1) (∅ : GMap LeaseItem Unit) ∗
-        recLeaseR mt p.1 p.2)
+        recLeaseR γl mt p.1 p.2)
   | [], Sm => by
     iintro ⟨Ha, Hids, -⟩
     imodintro
@@ -90,7 +90,7 @@ theorem recs_register (γS : GName) (mt : w64) :
       isplitr
       · iexists x.1.1; iexact HID
       iexact Hids
-    imod recs_register γS mt xs (Sm.insert x.2 ∅) $$ [$Ha $Hids1 $Hl]
+    imod recs_register γS γl mt xs (Sm.insert x.2 ∅) $$ [$Ha $Hids1 $Hl]
       with ⟨%Sm', ⟨%H1, %H2, %H3, %H4⟩, Ha, #Hids2, #Httls, Hl⟩
     imodintro
     iexists Sm'
@@ -134,7 +134,7 @@ made, their spare slots in the lease's pools. -/
 theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 × w64 × w64) (l : Loc)
     (E : CoPset) (hrem : x.2.2 = W64 0) :
     lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗
-      ghostMapElem γr.2.1 l (DFrac.own 1) (∅ : GMap LeaseItem Unit) ∗ recLeaseR mt x l ⊢
+      ghostMapElem γr.2.1 l (DFrac.own 1) (∅ : GMap LeaseItem Unit) ∗ recLeaseR γl mt x l ⊢
     |={E}=> recDone γl mt x l := by
   obtain ⟨xi, xt, xr⟩ := x
   dsimp only at hrem
@@ -143,7 +143,7 @@ theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 ×
   iunfold recLeaseR at Hl
   icases Hl with ⟨%Hlnn, #HID, #Httl, Hrem, HexMu, Hexp, Hmu0, ⟨%sm, HiS, Hsm⟩, ⟨%c, Hrc, Hrcl⟩⟩
   ipersist Hrc
-  icases revokeCloser_recv c $$ Hrcl with ⟨Hrcl, #Hrr⟩
+  icases revokeCloser_recv c _ $$ Hrcl with ⟨Hrcl, #Hrr⟩
   -- the expiry lock: its guard half of `expiry`, its spare slots in the lease's other pool
   icases ptsto_halves_split _ _ $$ Hexp with ⟨Hexp, HexpG⟩
   imod (sync.init_RWMutex (leaseExpiry l) (E := E) (lsF go!"expiryMu" l)) $$ [HexpG] HexMu
@@ -200,7 +200,7 @@ theorem recover_locks_all (γl : GName) (γr : LessorRdNames) (mt : w64) (E : Co
     ∀ (xs : List ((w64 × w64 × w64) × Loc)), (∀ p ∈ xs, p.1.2.2 = W64 0) →
     lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗
       ([∗list] p ∈ xs, iprop(ghostMapElem γr.2.1 p.2 (DFrac.own 1) (∅ : GMap LeaseItem Unit) ∗
-        recLeaseR mt p.1 p.2)) ⊢
+        recLeaseR γl mt p.1 p.2)) ⊢
     |={E}=> [∗list] p ∈ xs, recDone γl mt p.1 p.2
   | [], _ => by
     iintro ⟨-, -, -⟩

@@ -81,7 +81,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       lF go!"expiredC" lp ↦□ ec ∗ isChan ec γec GoSlice ∗ ownChan γec GoSlice (ChanState.Buffered []) ∗
       lF go!"stopC" lp ↦□ sc ∗ isChan sc γsc Unit ∗ ownChan γsc Unit ChanState.Idle ∗
       lF go!"doneC" lp ↦□ dc ∗ isChan dc γdc Unit ∗ ownChan γdc Unit ChanState.Idle ∗
-      ([∗list] p ∈ recs.zip ls, recLease mt p.1 p.2) ∗ ⧖ recs.length ∗
+      ([∗list] p ∈ recs.zip ls, recLease γl mt p.1 p.2) ∗ ⧖ recs.length ∗
       □ ([∗list] id ∈ recs.map (·.1), GA id) ∗ globalAddr _root_.Perennial.time.startNano ↦□ s ∗
       lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ (γl' : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
@@ -112,7 +112,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   ihave Hids0 : iprop([∗map] l ↦ _S ∈ (∅ : GMap Loc (GMap LeaseItem Unit)),
       ∃ id : w64, lsF go!"ID" l ↦□ id) $$ []
   · iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
-  imod recs_register γS mt (recs.zip ls) ∅ $$ [$HSa $Hids0 $Hrl]
+  imod recs_register γS γl mt (recs.zip ls) ∅ $$ [$HSa $Hids0 $Hrl]
     with ⟨%Sm, ⟨-, %H2, %H3, %H4⟩, HSa, #Hids, #Httls, Hregs⟩
   have hSm : ∀ (l : Loc) (S : GMap LeaseItem Unit), Sm.lookup l = some S →
       l ∈ (recs.zip ls).map (·.2) ∧ S = ∅ := fun l S hS => by
@@ -282,8 +282,8 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     rw [Qp.half_add_half]; iexact He
   ihave Hall : iprop([∗map] id ↦ l ∈ recMap (recs.zip ls), iprop(closerAt (GF := GF) γl γcl ∅ id l ∗
       ((ghostMapElem γcl id (DFrac.own (1 : Qp).half) l ∗
-        ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c) ∗
-      (isLeaseObj γl l ∗ leaseMeta0 id l 1)))) $$ [Hd Hcle]
+        ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c (ltRevAnc γl id)) ∗
+      (isLeaseObj γl l ∗ leaseMeta0 γl id l 1)))) $$ [Hd Hcle]
   · ihave ⟨Hn1, Hn2⟩ : iprop(([∗map] id ↦ l ∈ recMap (recs.zip ls),
           ghostMapElem (GF := GF) γcl id (DFrac.own (1 : Qp).half) l) ∗
         [∗map] id ↦ l ∈ recMap (recs.zip ls), ghostMapElem (GF := GF) γcl id (DFrac.own (1 : Qp).half) l)
@@ -303,17 +303,17 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   ihave ⟨Hcls, Hall⟩ : iprop(([∗map] id ↦ l ∈ recMap (recs.zip ls), closerAt (GF := GF) γl γcl ∅ id l) ∗
       [∗map] id ↦ l ∈ recMap (recs.zip ls),
         iprop((ghostMapElem (GF := GF) γcl id (DFrac.own (1 : Qp).half) l ∗
-          ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c) ∗
-        (isLeaseObj γl l ∗ leaseMeta0 id l 1))) $$ [Hall]
+          ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c (ltRevAnc γl id)) ∗
+        (isLeaseObj γl l ∗ leaseMeta0 γl id l 1))) $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   ihave ⟨Hrv, Hall⟩ : iprop(([∗map] id ↦ l ∈ recMap (recs.zip ls),
       iprop(ghostMapElem (GF := GF) γcl id (DFrac.own (1 : Qp).half) l ∗
-        ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c)) ∗
-      [∗map] id ↦ l ∈ recMap (recs.zip ls), iprop(isLeaseObj (GF := GF) γl l ∗ leaseMeta0 id l 1))
+        ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c (ltRevAnc γl id))) ∗
+      [∗map] id ↦ l ∈ recMap (recs.zip ls), iprop(isLeaseObj (GF := GF) γl l ∗ leaseMeta0 γl id l 1))
       $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   ihave ⟨#Hlos, Hmetas⟩ : iprop(([∗map] _id ↦ l ∈ recMap (recs.zip ls), isLeaseObj (GF := GF) γl l) ∗
-      [∗map] id ↦ l ∈ recMap (recs.zip ls), leaseMeta0 (GF := GF) id l 1) $$ [Hall]
+      [∗map] id ↦ l ∈ recMap (recs.zip ls), leaseMeta0 (GF := GF) γl id l 1) $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   -- the live set's membership, the grants
   have hmem : ∀ id : w64, id ∈ Lr ↔ ((recMap (recs.zip ls)).lookup id).isSome := fun id => by
@@ -494,56 +494,6 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     iframe HΨ
     iunfold ltPsiPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HψP
   iunfold ltPsiPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws, γan, γψ⟩; iframe HpinT HψP
-
-/-- **The fresh lessor at `lp`, its ghost state allocated** (see the file header): the lessor's
-fields after `initAndRecover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`), the
-channels, the grant guard of the records' ids; the lessor's predicates at a fresh `γl`, its lock's
-`actualMaxReaders` reader slots, the expiry loop's token and `doneC`'s close right. -/
-theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (b : GoInterface)
-    (mt : w64) (ec sc dc : GoChan) (γec γsc γdc : ChanNames) (GA : w64 → IProp GF) (mono : Bool)
-    (recs : List (w64 × w64 × w64)) (ls : List Loc) (reqOf : w64 → w64) (Lr : List w64)
-    (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
-    (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF)
-    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat)
-    (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
-    (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1)))
-    (hrem : ∀ x ∈ recs, x.2.2 = W64 0) (hcap : ∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) (hmt1 : 1 ≤ sint.Z mt)
-    (s : w64) :
-    lF go!"mu" lp ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
-      lF go!"demotec" lp ↦ (chan.nil : GoChan) ∗
-      lF go!"leaseMap" lp ↦ lm ∗ lm ↦$ recMap (recs.zip ls) ∗
-      lF go!"itemMap" lp ↦ im ∗ im ↦$ (∅ : GMap LeaseItem w64) ∗
-      lF go!"rd" lp ↦ func.nil ∗ lF go!"cp" lp ↦ func.nil ∗ lF go!"b" lp ↦ b ∗
-      lF go!"leaseExpiredNotifier" lp ↦ np ∗ notifierAt np 1 ∗
-      lF go!"leaseCheckpointHeap" lp ↦ h ∗ queueAt h hx 1 ∗
-      lF go!"expiredC" lp ↦□ ec ∗ isChan ec γec GoSlice ∗ ownChan γec GoSlice (ChanState.Buffered []) ∗
-      lF go!"stopC" lp ↦□ sc ∗ isChan sc γsc Unit ∗ ownChan γsc Unit ChanState.Idle ∗
-      lF go!"doneC" lp ↦□ dc ∗ isChan dc γdc Unit ∗ ownChan γdc Unit ChanState.Idle ∗
-      ([∗list] p ∈ recs.zip ls, recLease mt p.1 p.2) ∗ ⧖ recs.length ∗
-      □ ([∗list] id ∈ recs.map (·.1), GA id) ∗ globalAddr _root_.Perennial.time.startNano ↦□ s ∗
-      lF go!"minLeaseTTL" lp ↦□ mt ∗
-      □ (∀ (γl' : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
-        Wt γl' id (sint.Z (grantTTL mt tr))) ∗ □ Ψ (a0, recs.map (·.1)) ⊢
-    |={⊤}=> ∃ γl : GName, lessorInv lp γl ∗ lessorModeIs γl mono ∗ lessorExpiredC lp GA ∗
-      lessorGuard γl GA ∗
-      ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), lessorRd lp γl) ∗
-      leaseOwn γl Lr ∅ ∗ lessorWinTie γl [] ∗ leaseEver γl (recs.map (·.1)) ∗ leaseRevokers γl Lr ∗
-      rdOwn γl func.nil ∗ lF go!"b" lp ↦{DFrac.own (1 : Qp).half} b ∗ lessorStopTok lp ∗
-      lessorStopRecv lp ∗ □ ([∗list] x ∈ recs, leaseReqIs γl x.1 (reqOf x.1)) ∗
-      lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗ lessorPoolAuth γl ∗
-      ownBroadcastChan dc γdc iprop(True) .Pending ∗
-      epochHalf γl 0 ∗ epochEnded γl 0 ∗ lessorTimePins γl Wl Wlp Wlg ∗ lessorTtlPin γl Wt ∗ lessorStartPin γl Ws ∗
-      ltOwn γl [(0, a0, recs.map (·.1))] ∗ ltPsiPin γl Ψ := by
-  iintro H
-  imod (lessorSlot_alloc (GF := GF) ⊤ []) with ⟨%γl, -, Ha1, #Hslot⟩
-  imod (newLessor_alloc_at γl lp lm im np h hx b mt ec sc dc γec γsc γdc GA mono recs ls reqOf Lr
-    Wl Wlp Wlg Wt Ws Ψ a0 hlp hlen hnd hrq hLr hrem hcap hmt1 s) $$ [Ha1 H] with Hpost
-  · isplitl [Ha1]
-    · iframe Ha1 Hslot
-    iexact H
-  imodintro
-  iexists γl
-  iexact Hpost
 
 end alloc
 

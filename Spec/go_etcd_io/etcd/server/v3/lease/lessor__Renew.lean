@@ -63,11 +63,17 @@ its path the lessor's reader slot and the level-0 token are all the locks it tak
 `ensureLeadership`, then `raftRequest` of a `LeaseCheckpoint`, `server.go:395-404`) takes the
 server's reader slots, among them `srvLeadTimeReader s ∗ E.RD` of the level-2 pool, and proposes a
 request the proposers' workload does not admit (`apply.rqOk`, D14h); a change that turns the
-feature on must give the checkpointer a contract and revisit this one. -/
+feature on must give the checkpointer a contract and revisit this one.
+
+(#90 keepAliveOnce R (2), ledger Session 35) On `ErrLeaseNotFound`, the evidence that the lease is gone: the lessor's
+anchors past the caller's lower bound `ans0` (or none, `ans0 = []`) end in one without `id` (`ltGone`: a lookup that
+missed, under the read or the write lock), or the lease's revoke anchors (`ltRevAnc`: `revokec`'s payload, closed
+while `Renew` waited). -/
 abbrev lease.lessor.Renew.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (id : w64) (oτ0 : Option Nat) (c : Nat),
+  ∀ (lp : Loc) (γl : GName) (id : w64) (oτ0 : Option Nat) (c : Nat) (ans0 : List LtAnc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
-      lessorRdPool γl ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ realTimeLbX oτ0 ∗ epochLb γl c }}
+      lessorRdPool γl ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ realTimeLbX oτ0 ∗ epochLb γl c ∗
+      (⌜ans0 = []⌝ ∨ ltAncLb γl ans0) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Renew")) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); levelTok lessorLvl ∗
       ((⌜err = GoInterface.nil⌝ ∗ ⌜0 < sint.Z ttl⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
@@ -77,7 +83,7 @@ abbrev lease.lessor.Renew.spec : Prop :=
       (∃ e : GoInterfaceOk, globalAddr ErrNotPrimary ↦□ GoInterface.ok e ∗
         ⌜err = GoInterface.ok e⌝) ∨
       (∃ e : GoInterfaceOk, globalAddr ErrLeaseNotFound ↦□ GoInterface.ok e ∗
-        ⌜err = GoInterface.ok e⌝)) }}
+        ⌜err = GoInterface.ok e⌝ ∗ (ltGone γl ans0 id ∨ ltRevAnc γl id))) }}
 
 end spec
 

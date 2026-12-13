@@ -73,8 +73,8 @@ theorem lease.lessor.Renew.wp_proof
     (hRefresh : lease.Lease.refreshKeepLater.spec (GF := GF) (hG := hG))
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG)) :
     lease.lessor.Renew.spec (GF := GF) (hG := hG) := by
-  intro lp γl id oτ0 c
-  wp_start as ⟨#Hinv, #Hpool, Htt, %Hb, #HτX, #Hc⟩
+  intro lp γl id oτ0 c ans0
+  wp_start as ⟨#Hinv, #Hpool, Htt, %Hb, #HτX, #Hc, #Hans0⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -144,6 +144,8 @@ theorem lease.lessor.Renew.wp_proof
   cases hM : M.lookup id with
   | none =>
     simp only [Option.getD_none]
+    -- (#90 keepAliveOnce R (2)) the lookup missed: the anchors' evidence, from the lock's history
+    icases lessorHist_gone γl _ M I' ans0 id hM $$ [$Hhist $Hans0] with ⟨Hhist, #Hgone⟩
     (try wp_auto)
     wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp Hmeta
         Hbl Hdt Htm Hhist] as Hrd
@@ -163,7 +165,12 @@ theorem lease.lessor.Renew.wp_proof
     iapply HΦ
     iframe Htt
     iright; iright
-    iexists enf; iframe Henf; (try (ipureintro; rfl))
+    iexists enf
+    isplitr
+    · iexact Henf
+    isplitr
+    · ipureintro; rfl
+    ileft; iexact Hgone
   | some l =>
     simp only [Option.getD_some]
     ihave #Hlo := BigSepM.bigSepM_lookup hM $$ Hls
@@ -228,13 +235,18 @@ theorem lease.lessor.Renew.wp_proof
         · ipureintro; rfl
         isplitr
         · iexact Hchr
-        iapply once_recvAu γcr γtr _ $$ Hcir
-        iintro %v
+        iapply once_recvAuP γcr γtr _ _ $$ Hcir
+        iintro %v #Hrev
         (try wp_auto)
         iapply HΦ
         iframe Htt
         iright; iright
-        iexists enf; iframe Henf; (try (ipureintro; rfl))
+        iexists enf
+        isplitr
+        · iexact Henf
+        isplitr
+        · ipureintro; rfl
+        iright; iexact Hrev
       iapply BigAndL.bigAndL_cons.2
       isplit
       · -- `demotec` closed: demoted
@@ -309,6 +321,8 @@ theorem lease.lessor.Renew.wp_proof
     cases hM' : M.lookup id with
     | none =>
       simp only [Option.getD_none]
+      -- (#90 keepAliveOnce R (2)) the lookup missed: the anchors' evidence, from the lock's history
+      icases lessorHist_gone γl _ M I ans0 id hM' $$ [$Hhist $Hans0] with ⟨Hhist, #Hgone⟩
       (try wp_auto)
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
@@ -326,7 +340,12 @@ theorem lease.lessor.Renew.wp_proof
       iapply HΦ
       iframe Htt
       iright; iright
-      iexists enf; iframe Henf; (try (ipureintro; rfl))
+      iexists enf
+      isplitr
+      · iexact Henf
+      isplitr
+      · ipureintro; rfl
+      ileft; iexact Hgone
     | some l' =>
       simp only [Option.getD_some]
       ihave #Hlo2 := BigSepM.bigSepM_lookup hM' $$ Hls
@@ -464,13 +483,18 @@ theorem lease.lessor.Renew.wp_proof
           · ipureintro; rfl
           isplitr
           · iexact Hchr
-          iapply once_recvAu γcr γtr _ $$ Hcir
-          iintro %v
+          iapply once_recvAuP γcr γtr _ _ $$ Hcir
+          iintro %v #Hrev
           (try wp_auto)
           iapply HΦ
           iframe Htt
           iright; iright
-          iexists enf; iframe Henf; (try (ipureintro; rfl))
+          iexists enf
+          isplitr
+          · iexact Henf
+          isplitr
+          · ipureintro; rfl
+          iright; iexact Hrev
         iapply BigAndL.bigAndL_cons.2
         isplit
         · simp only [chan.blockingClausePre]

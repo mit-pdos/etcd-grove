@@ -69,10 +69,11 @@ theorem demote_close {ty : go.GoType} {dir : go.ChanDir}
     iintro Hc
     imod Hmask with -
     imod Hclose2 $$ [Hc Htok] with -
-    · inext; iunfold onceChanInv; iexists .Closed []; dsimp only; iframe
+    · inext; iunfold onceChanInv; iexists .Closed []; dsimp only; iframe Hc Htok; imodintro; itrivial
     imodintro
     iapply HΦ $$ Hv
   case Closed.nil =>
+    icases Hs with ⟨Hs, -⟩
     iapply (token_exclusive γt) $$ Htok Hs
   all_goals first | itrivial | (iexfalso; iexact Hs)
 

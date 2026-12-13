@@ -98,7 +98,7 @@ local macro "renew_split" : tactic => `(tactic| (
         ⌜uint.nat claim ≤ ε ∧ x.t = sint.Z ttl⌝ ∗ lease.ttlRec γlT id (sint.Z ttl) ∗
         (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝)))) $$ [Hre0]
   · iunfold leaseRenewErr
-    icases Hre0 with (⟨%h, %hpos, Hm⟩ | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0⟩)
+    icases Hre0 with (⟨%h, %hpos, Hm⟩ | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0, -⟩)
     · isplitl []
       · ileft; ipureintro; exact h
       · iintro -; isplitr
@@ -203,8 +203,11 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
   subst hlpT
   (try wp_auto)
   -- `ttl, err := s.lessor.Renew(id)`, at the tie's lessor, the caller's send time and the claim
-  wp_apply (hRen lp γlT id oτ0 (uint.nat claim)) $$ [Htok] as %ttl %rerr ⟨Htok, Hre0⟩
-  · iframe #; iframe Htok; ipureintro; exact Hbound
+  wp_apply (hRen lp γlT id oτ0 (uint.nat claim) []) $$ [Htok] as %ttl %rerr ⟨Htok, Hre0⟩
+  · iframe #; iframe Htok
+    isplitr
+    · ipureintro; exact Hbound
+    ileft; ipureintro; rfl
   renew_split
   (try wp_auto)
   -- `if errorspkg.Is(err, lease.ErrLeaseNotFound)`
@@ -233,8 +236,11 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     (try wp_auto)
     -- `ttl, err = s.lessor.Renew(id)`
     iclear Hre Hrea HT Htree Hmn
-    wp_apply (hRen lp γlT id oτ0 (uint.nat claim)) $$ [Htok] as %ttl %rerr ⟨Htok, Hre0⟩
-    · iframe #; iframe Htok; ipureintro; exact Hbound
+    wp_apply (hRen lp γlT id oτ0 (uint.nat claim) []) $$ [Htok] as %ttl %rerr ⟨Htok, Hre0⟩
+    · iframe #; iframe Htok
+      isplitr
+      · ipureintro; exact Hbound
+      ileft; ipureintro; rfl
     renew_split
     (try wp_auto)
     renew_tail

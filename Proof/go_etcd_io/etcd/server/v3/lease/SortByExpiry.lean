@@ -804,7 +804,7 @@ theorem lease.leaseMeta_lend (γl : GName) (ls : List (Loc × w64)) : ∀ (M : G
 while the halves are lent, `leaseMeta_lendE`; the record `xexpFrag` stays at `e`). -/
 def lease.leaseMetaE (γl : GName) (id : w64) (l : Loc) (e : _root_.Perennial.time.Time) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
-    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
+    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c (ltRevAnc γl id)) ∗
     lsF go!"remainingTTL" l ↦{DFrac.own 1} (W64 0) ∗
     (∃ oa : Option Clock.ClockAnchor, leaseAnchor oa ∗ xexpFrag γl id 1 (xv e)) ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
@@ -1065,7 +1065,7 @@ first loop, which records of each refreshed lease what the refresh's posts say o
 def lease.leaseMetaF (γl : GName) (id : w64) (l : Loc) (r t : w64) (P : _root_.Perennial.time.Time → Prop) :
     IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ lsF go!"ttl" l ↦□ t ∗
-    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
+    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c (ltRevAnc γl id)) ∗
     lsF go!"remainingTTL" l ↦{DFrac.own 1} r ∗
     (∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
       lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗ leaseAnchor oa ∗ xexpFrag γl id 1 (xv e) ∗ ⌜P e⌝) ∗

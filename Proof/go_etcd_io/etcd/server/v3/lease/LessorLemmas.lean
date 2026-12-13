@@ -797,7 +797,7 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
           lessorLtMu γl 1 hs) ∗
         ltOwn γl ans ∗ □ (∀ (x : LtAnc) (D : List w64), ⌜ans.getLast? = some x ∧ D = x.2.2⌝ -∗
           ltCertAt γl (a, id :: D)) ∗
-        lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t) ∗ lsF go!"revokec" l ↦□ c ∗ revokeCloser c ∗
+        lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t) ∗ lsF go!"revokec" l ↦□ c ∗ revokeCloser c (ltRevAnc γl id) ∗
         lsF go!"itemSet" l ↦ sm ∗
         sm ↦$ (∅ : GMap LeaseItem Unit) ∗
         lsF go!"mu" l ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗ lsF go!"ID" l ↦ id ∗
@@ -966,7 +966,7 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
         · intro h; exact Or.inl h
     iapply (BigSepM.bigSepM_insert (Φ := fun (i : w64) (x : Loc) =>
       iprop(ghostMapElem (GF := GF) γcl i (DFrac.own (1 : Qp).half) x ∗
-        ∃ c : GoChan, lsF go!"revokec" x ↦□ c ∗ revokeCloser c)) hC').2
+        ∃ c : GoChan, lsF go!"revokec" x ↦□ c ∗ revokeCloser c (ltRevAnc γl i))) hC').2
     iframe Hrs He2'
     iexists c; iframe Hrc Hrcl
   isplitl [Hl HLt]
@@ -1236,12 +1236,12 @@ theorem demote_recv (γd : GName) (q : Qp) (dc : GoChan) (hdc : dc ≠ chan.nil)
 
 /-- **`close(c)` of a close-once channel** with its token (prove-ps2-renew, 2026-11-21): the
 channel's invariant, open, takes the token at the close; closed, it holds the token already, which
-refutes the second close. -/
-theorem wp_once_close {ty : go.GoType} {dir : go.ChanDir}
-    [ty ↓u go.ChannelType dir (go.StructType [])] (c : GoChan) (γt : GName) :
-    {{ onceRecv (GF := GF) c γt ∗ token γt }} (App (Val #(functions go.close [ty])) (Val #c))
+refutes the second close. (#90 keepAliveOnce R (2)) The invariant takes the payload `□ P` too. -/
+theorem wp_once_closeP {ty : go.GoType} {dir : go.ChanDir}
+    [ty ↓u go.ChannelType dir (go.StructType [])] (c : GoChan) (γt : GName) (P : IProp GF) :
+    {{ onceRecv (GF := GF) c γt P ∗ token γt ∗ □ P }} (App (Val #(functions go.close [ty])) (Val #c))
     {{ RET #(); True }} := by
-  iintro %Φ ⟨#Hr, Htok⟩ HΦ
+  iintro %Φ ⟨#Hr, Htok, #HP⟩ HΦ
   iunfold onceRecv at Hr
   icases Hr with ⟨%γc, #Hch, #Hci⟩
   iapply chan.wp_close (ct := ty) (V := Unit) c γc $$ Hch
@@ -1262,32 +1262,43 @@ theorem wp_once_close {ty : go.GoType} {dir : go.ChanDir}
     iintro Hc
     imod Hmask with -
     imod Hclose2 $$ [Hc Htok] with -
-    · inext; iunfold onceChanInv; iexists .Closed []; dsimp only; iframe
+    · inext; iunfold onceChanInv; iexists .Closed []; dsimp only; iframe Hc Htok HP
     imodintro
     iapply HΦ
     itrivial
   case Closed.nil =>
+    icases Hs with ⟨Hs, -⟩
     iapply (token_exclusive γt) $$ Htok Hs
   all_goals first | itrivial | (iexfalso; iexact Hs)
 
-/-- **`close(c)` by the closer of a lease's `revokec`** (unit T3: `Revoke`'s deferred close): a
-close-once channel and its token (`wp_once_close`). -/
-theorem wp_revokec_close {ty : go.GoType} {dir : go.ChanDir}
-    [ty ↓u go.ChannelType dir (go.StructType [])] (c : GoChan) :
-    {{ revokeCloser (GF := GF) c }} (App (Val #(functions go.close [ty])) (Val #c))
+/-- `wp_once_closeP` at the payload `True` (`demotec`'s, `stopC`'s and the server's claim channels). -/
+theorem wp_once_close {ty : go.GoType} {dir : go.ChanDir}
+    [ty ↓u go.ChannelType dir (go.StructType [])] (c : GoChan) (γt : GName) :
+    {{ onceRecv (GF := GF) c γt ∗ token γt }} (App (Val #(functions go.close [ty])) (Val #c))
     {{ RET #(); True }} := by
-  iintro %Φ Hcl HΦ
+  iintro %Φ ⟨#Hr, Htok⟩ HΦ
+  iapply (wp_once_closeP (ty := ty) c γt iprop(True)) $$ [$Hr $Htok]
+  · imodintro; itrivial
+  iexact HΦ
+
+/-- **`close(c)` by the closer of a lease's `revokec`** (unit T3: `Revoke`'s deferred close): a
+close-once channel and its token (`wp_once_closeP`), at its payload. -/
+theorem wp_revokec_close {ty : go.GoType} {dir : go.ChanDir}
+    [ty ↓u go.ChannelType dir (go.StructType [])] (c : GoChan) (P : IProp GF) :
+    {{ revokeCloser (GF := GF) c P ∗ □ P }} (App (Val #(functions go.close [ty])) (Val #c))
+    {{ RET #(); True }} := by
+  iintro %Φ ⟨Hcl, #HP⟩ HΦ
   iunfold revokeCloser at Hcl
   icases Hcl with ⟨%γt, #Hr, Htok⟩
-  iapply (wp_once_close (ty := ty) c γt) $$ [$Hr $Htok]
+  iapply (wp_once_closeP (ty := ty) c γt P) $$ [$Hr $Htok $HP]
   iexact HΦ
 
 /-- **A receive on a close-once channel** (prove-ps2-renew, 2026-11-21; a `select` case's
 `recvAu`): it completes only once the channel is closed (nothing is ever sent), with `ok = false`.
 The channel's state is stepped inside its invariant (an idle channel to a waiting receiver, which
-waits until it is closed). -/
-theorem once_recvAu (γc : ChanNames) (γt : GName) (Φ : Unit → Bool → IProp GF) :
-    inv onceChanN (onceChanInv (GF := GF) γc γt) ⊢ (∀ v : Unit, Φ v false) -∗ recvAu γc Unit Φ := by
+waits until it is closed). (#90 keepAliveOnce R (2)) The receiver gets the closer's payload `□ P`. -/
+theorem once_recvAuP (γc : ChanNames) (γt : GName) (P : IProp GF) (Φ : Unit → Bool → IProp GF) :
+    inv onceChanN (onceChanInv (GF := GF) γc γt P) ⊢ (∀ v : Unit, □ P -∗ Φ v false) -∗ recvAu γc Unit Φ := by
   iintro #Hci HΦ
   unfold recvAu
   iapply ncfupd_of_fupd
@@ -1321,20 +1332,30 @@ theorem once_recvAu (γc : ChanNames) (γt : GName) (Φ : Unit → Bool → IPro
     all_goals dsimp only
     case Closed.nil =>
       iintro Hc
+      icases Hs with ⟨Hs, #HP⟩
       imod Hmask with -
       imod Hclose $$ [Hc Hs] with -
-      · inext; iunfold onceChanInv; iexists .Closed []; dsimp only; iframe
+      · inext; iunfold onceChanInv; iexists .Closed []; dsimp only; iframe Hc Hs HP
       imodintro
-      iapply HΦ
+      iapply HΦ $$ HP
     all_goals first | itrivial | (iexfalso; iexact Hs)
   case Closed.nil =>
     iintro Hc
+    icases Hs with ⟨Hs, #HP⟩
     imod Hmask with -
     imod Hclose $$ [Hc Hs] with -
-    · inext; iunfold onceChanInv; iexists .Closed []; dsimp only; iframe
+    · inext; iunfold onceChanInv; iexists .Closed []; dsimp only; iframe Hc Hs HP
     imodintro
-    iapply HΦ
+    iapply HΦ $$ HP
   all_goals first | itrivial | (iexfalso; iexact Hs)
+
+/-- `once_recvAuP` at the payload `True` (`demotec`, `stopC`, the server's claim channels). -/
+theorem once_recvAu (γc : ChanNames) (γt : GName) (Φ : Unit → Bool → IProp GF) :
+    inv onceChanN (onceChanInv (GF := GF) γc γt) ⊢ (∀ v : Unit, Φ v false) -∗ recvAu γc Unit Φ := by
+  iintro #Hci HΦ
+  iapply (once_recvAuP γc γt iprop(True) Φ) $$ Hci
+  iintro %v -
+  iapply HΦ
 
 end closeLemmas
 

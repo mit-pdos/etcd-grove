@@ -119,15 +119,15 @@ variable [sem : go.Semantics]
 whose minimum TTL is `mt`: its fields, owned whole (as `NewLease` leaves them, `Grant`'s TTL
 raise done): the id, the TTL `grantTTL mt ttl`, the remaining TTL `rem`, its two locks unlocked,
 `expiry` the zero time (`forever`), an empty item set and a fresh `revokec` with the right to close
-it. -/
-def recLease (mt : w64) (x : w64 × w64 × w64) (l : Loc) : IProp GF :=
+it; (#90 keepAliveOnce R (2)) its close's payload the lessor `γl`'s `ltRevAnc γl x.1`. -/
+def recLease (γl : GName) (mt : w64) (x : w64 × w64 × w64) (l : Loc) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ lsF go!"ID" l ↦ x.1 ∗ lsF go!"ttl" l ↦ grantTTL mt x.2.1 ∗
     lsF go!"remainingTTL" l ↦ x.2.2 ∗
     lsF go!"expiryMu" l ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
     lsF go!"expiry" l ↦ (zero_val _root_.Perennial.time.Time) ∗
     lsF go!"mu" l ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
     (∃ sm : Loc, lsF go!"itemSet" l ↦ sm ∗ sm ↦$ (∅ : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem Unit)) ∗
-    (∃ c : GoChan, lsF go!"revokec" l ↦ c ∗ revokeCloser c))
+    (∃ c : GoChan, lsF go!"revokec" l ↦ c ∗ revokeCloser c (ltRevAnc γl x.1)))
 
 end defs
 

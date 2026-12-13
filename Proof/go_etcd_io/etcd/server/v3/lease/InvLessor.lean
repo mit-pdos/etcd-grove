@@ -139,12 +139,14 @@ anyone (`demotec`, `stopC`, a lease's `revokec`), each keep their state in an in
 
 /-- **The state of a close-once channel** `γc` with close token `γt` (`demotec`, `stopC`, a lease's
 `revokec`: prove-ps2-lease and prove-ps2-renew, 2026-11-21): open (nothing is ever sent), or closed
-with the token inside, so a second close is refuted. Any receiver can step it (`once_recvAu`). -/
-def onceChanInv (γc : ChanNames) (γt : GName) : IProp GF :=
+with the token inside, so a second close is refuted. Any receiver can step it (`once_recvAu`).
+(#90 keepAliveOnce R (2), ledger Session 35) Once closed, also the closer's payload `□ P` (`True` but for a lease's
+`revokec`, whose payload is `ltRevAnc`), which a receiver gets (`once_recvAuP`). -/
+def onceChanInv (γc : ChanNames) (γt : GName) (P : IProp GF := iprop(True)) : IProp GF :=
   iprop(∃ st : ChanState Unit, ownChan γc Unit st ∗
     (match st with
       | .Idle | .RcvPending => iprop(True)
-      | .Closed [] => token γt
+      | .Closed [] => token γt ∗ □ P
       | _ => iprop(False)))
 
 def onceChanN : Namespace := nroot .@ "lessor_once"
@@ -153,30 +155,32 @@ def onceChanN : Namespace := nroot .@ "lessor_once"
 def demoteOuterN : Namespace := nroot .@ "lessor_demote"
 
 /-- **A close-once channel `c`** (persistent): a channel whose state is `onceChanInv` at the close
-token `γt`; what a receiver (`Renew`, of `demotec`, `stopC` and `revokec`) needs. -/
-def onceRecv (c : GoChan) (γt : GName) : IProp GF :=
-  iprop(∃ γc : ChanNames, isChan c γc Unit ∗ inv onceChanN (onceChanInv γc γt))
+token `γt` and payload `P`; what a receiver (`Renew`, of `demotec`, `stopC` and `revokec`) needs. -/
+def onceRecv (c : GoChan) (γt : GName) (P : IProp GF := iprop(True)) : IProp GF :=
+  iprop(∃ γc : ChanNames, isChan c γc Unit ∗ inv onceChanN (onceChanInv γc γt P))
 
-instance onceRecv_persistent (c : GoChan) (γt : GName) :
-    Persistent (onceRecv (GF := GF) c γt) := by
+instance onceRecv_persistent (c : GoChan) (γt : GName) (P : IProp GF) :
+    Persistent (onceRecv (GF := GF) c γt P) := by
   unfold onceRecv; infer_instance
 
 /-- **The right to close a lease's `revokec`** (unit T3, 2026-10-24): `NewLease` makes it,
 `Revoke` closes the channel with it; (prove-ps2-renew, 2026-11-21) a close-once channel (`onceRecv`,
-which `Renew` receives on) and its close token. -/
-def revokeCloser (c : GoChan) : IProp GF :=
-  iprop(∃ γt : GName, onceRecv c γt ∗ token γt)
+which `Renew` receives on) and its close token; (#90 keepAliveOnce R (2)) at the close's payload `P` (a lease's
+`ltRevAnc γl id`, which `Revoke` proves before it closes). -/
+def revokeCloser (c : GoChan) (P : IProp GF) : IProp GF :=
+  iprop(∃ γt : GName, onceRecv c γt P ∗ token γt)
 
 /-- **The receive side of a lease's `revokec`** (persistent; prove-ps2-renew, 2026-11-21): a
-close-once channel (`leaseMeta`; `Renew` waits on it). -/
-def revokeRecv (c : GoChan) : IProp GF :=
-  iprop(∃ γt : GName, onceRecv c γt)
+close-once channel (`leaseMeta`; `Renew` waits on it), at the close's payload `P`. -/
+def revokeRecv (c : GoChan) (P : IProp GF) : IProp GF :=
+  iprop(∃ γt : GName, onceRecv c γt P)
 
-instance revokeRecv_persistent (c : GoChan) : Persistent (revokeRecv (GF := GF) c) := by
+instance revokeRecv_persistent (c : GoChan) (P : IProp GF) : Persistent (revokeRecv (GF := GF) c P) := by
   unfold revokeRecv; infer_instance
 
 /-- The closer's receive side. -/
-theorem revokeCloser_recv (c : GoChan) : revokeCloser (GF := GF) c ⊢ revokeCloser c ∗ revokeRecv c := by
+theorem revokeCloser_recv (c : GoChan) (P : IProp GF) :
+    revokeCloser (GF := GF) c P ⊢ revokeCloser c P ∗ revokeRecv c P := by
   iintro H
   iunfold revokeCloser at H
   icases H with ⟨%γt, #Hr, Ht⟩
@@ -1177,6 +1181,16 @@ instance ltAncLb_persistent (γl : GName) (ans : List LtAnc) : Persistent (ltAnc
 omit package_sem in
 instance ltAncLb_timeless (γl : GName) (ans : List LtAnc) : Timeless (ltAncLb (GF := GF) γl ans) := by
   unfold ltAncLb; infer_instance
+
+/-- (#90 keepAliveOnce R (2), ledger Session 35) **A revoked lease's anchors** (persistent; `revokec`'s payload,
+which `Revoke` proves before it closes the channel): a lower bound of the anchors ending in `y` and `x`, both
+certified, with `id` in `y`'s domain and not in `x`'s (the revoke's own anchor). -/
+def ltRevAnc (γl : GName) (id : w64) : IProp GF :=
+  iprop(∃ (ans : List LtAnc) (y x : LtAnc), ltAncLb γl (ans ++ [y, x]) ∗ ltCert γl y ∗ ltCert γl x ∗
+    ⌜id ∈ y.2.2 ∧ id ∉ x.2.2⌝)
+
+instance ltRevAnc_persistent (γl : GName) (id : w64) : Persistent (ltRevAnc (GF := GF) γl id) := by
+  unfold ltRevAnc ltCert; infer_instance
 
 /-- (LT step 3, keepers) **A snapshot with the last one's domain keeps the tie** (`hist_append_set`'s `Attach`/`Detach`,
 and every append that keeps the map's domain): the new snapshot's last anchor is the old last snapshot's. -/
@@ -2372,9 +2386,9 @@ close-once channel (`revokeRecv`). (#90 r31, the swap) Its expiry is `forever` (
 `initAndRecover` writes): the lessor's time share records it at `forever`, which needs no history. (#90 r35, H4)
 Its `remainingTTL` is `0`: `Grant` writes `0`, `Checkpoint` (the only other writer) only `0` (its premise; no
 deployment checkpoints), `Recover` and `NewLessor` the records', each `0` (their premise). -/
-def leaseMeta0 (id : w64) (l : Loc) (q : Qp) : IProp GF :=
+def leaseMeta0 (γl : GName) (id : w64) (l : Loc) (q : Qp) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
-    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
+    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c (ltRevAnc γl id)) ∗
     lsF go!"remainingTTL" l ↦{DFrac.own q} (W64 0) ∗
     (∃ oa : Option Clock.ClockAnchor,
       lsF go!"expiry" l ↦{DFrac.own q.half} (zero_val _root_.Perennial.time.Time) ∗ leaseAnchor oa) ∗
@@ -2385,7 +2399,7 @@ lessor records it), and (milestone 2d, lease timing stage B) beside its expiry t
 of it (`xexpFrag`, the expiry map's element whose authority `lessorTimeMu` holds). -/
 def leaseMeta (γl : GName) (id : w64) (l : Loc) (q : Qp) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
-    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
+    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c (ltRevAnc γl id)) ∗
     lsF go!"remainingTTL" l ↦{DFrac.own q} (W64 0) ∗
     (∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
       lsF go!"expiry" l ↦{DFrac.own q.half} e ∗ leaseAnchor oa ∗ xexpFrag γl id q (xv e)) ∗
@@ -2393,16 +2407,16 @@ def leaseMeta (γl : GName) (id : w64) (l : Loc) (q : Qp) : IProp GF :=
 
 /-- `leaseMeta` at its expiry `e` and anchor `oa` (S5 stage A, 2026-12-06): what `Lease.expired`'s
 real-time payload is about (`leaseMeta_at`). -/
-def leaseMetaAt (id : w64) (l : Loc) (q : Qp) (e : _root_.Perennial.time.Time)
+def leaseMetaAt (γl : GName) (id : w64) (l : Loc) (q : Qp) (e : _root_.Perennial.time.Time)
     (oa : Option Clock.ClockAnchor) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
-    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
+    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c (ltRevAnc γl id)) ∗
     lsF go!"remainingTTL" l ↦{DFrac.own q} (W64 0) ∗
     (lsF go!"expiry" l ↦{DFrac.own q.half} e ∗ leaseAnchor oa) ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
 
 theorem leaseMeta_at (γl : GName) (id : w64) (l : Loc) (q : Qp) :
-    leaseMeta (GF := GF) γl id l q ⊣⊢ ∃ e oa, leaseMetaAt id l q e oa ∗ xexpFrag γl id q (xv e) := by
+    leaseMeta (GF := GF) γl id l q ⊣⊢ ∃ e oa, leaseMetaAt γl id l q e oa ∗ xexpFrag γl id q (xv e) := by
   unfold leaseMeta leaseMetaAt
   constructor
   · iintro ⟨#H1, H2, H3, H4, ⟨%e, %oa, H5, H5a, Hx⟩, #H6⟩
@@ -2749,7 +2763,7 @@ def leaseRevokers (γl : GName) (L : List w64) : IProp GF :=
   iprop(∃ (lp : Loc) (γga γcl : GName) (C : GMap w64 Loc), lessorPinG γl lp γga γcl ∗
     ⌜∀ id : w64, id ∈ L ↔ (C.lookup id).isSome⌝ ∗
     [∗map] id ↦ l ∈ C, ghostMapElem γcl id (DFrac.own (1 : Qp).half) l ∗
-      ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c)
+      ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c (ltRevAnc γl id))
 
 /-- **The lease owner's half** of the live set: holding it, `L` is the live set (the apply
 thread's); (unit T3) with the live leases' closers and (L2b) the item map `I` (item to lease id)
@@ -3192,6 +3206,45 @@ theorem lessorLtMu_gone (γl : GName) (q : Qp) (hs : List LSnap) (ans0 : List Lt
     iframe Hcx
     ipureintro; exact ⟨Hv.2, hx, hout⟩
 
+/-- (#90 keepAliveOnce R (2), ledger Session 35) **`lessorMu`'s history at a map without `id` gives `ltGone`**
+(`lessorLtMu_gone` at its last snapshot `(M, I, T)`), the history kept: `Renew`'s two lookups that miss. -/
+theorem lessorHist_gone (γl : GName) (q : Qp) (M : GMap w64 Loc) (I : GMap LeaseItem w64) (ans0 : List LtAnc)
+    (id : w64) (hid : M.lookup id = none) :
+    (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
+        monoListAuthOwn γr.1 q.half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝ ∗ lessorLtMu γl q hs) ∗
+      (⌜ans0 = []⌝ ∨ ltAncLb γl ans0) ⊢
+    (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
+        monoListAuthOwn γr.1 q.half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝ ∗ lessorLtMu γl q hs) ∗
+      ltGone γl ans0 id := by
+  iintro ⟨⟨%γr, %hs, Hpr, Hh, %hT, Hlt⟩, Ha⟩
+  obtain ⟨T, hT⟩ := hT
+  icases lessorLtMu_gone γl q hs ans0 id (σ := (M, I, T)) hT hid $$ [$Hlt $Ha] with ⟨Hlt, #Hg⟩
+  iframe Hg
+  iexists γr, hs
+  iframe Hpr Hh Hlt
+  ipureintro; exact ⟨T, hT⟩
+
+/-- (#90 keepAliveOnce R (2), ledger Session 35) **An anchor appended after `xa` without `id` gives `revokec`'s
+payload** (`Revoke`, after `lessorLtMu_snoc_new`): `id` in the old last anchor's domain and not in the new one's. -/
+theorem ltOwn_revAnc (γl : GName) (ans : List LtAnc) (xa xn : LtAnc) (id : w64)
+    (hxa : ans.getLast? = some xa) (hin : id ∈ xa.2.2) (hout : id ∉ xn.2.2) :
+    ltOwn (GF := GF) γl (ans ++ [xn]) ⊢ ltOwn γl (ans ++ [xn]) ∗ ltRevAnc γl id := by
+  obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.1 hxa
+  iintro Ho
+  icases ltOwn_facts γl _ $$ Ho with ⟨Ho, #Hlb, -, #Hc⟩
+  iframe Ho
+  ihave #Hca : ltCert γl xa $$ []
+  · iapply (BigSepL.bigSepL_mem (PROP := IProp GF) (by simp : xa ∈ ys ++ [xa] ++ [xn])) $$ Hc
+  ihave #Hcn : ltCert γl xn $$ []
+  · iapply (BigSepL.bigSepL_mem (PROP := IProp GF) (by simp : xn ∈ ys ++ [xa] ++ [xn])) $$ Hc
+  have he : ys ++ [xa] ++ [xn] = ys ++ [xa, xn] := by simp
+  iunfold ltRevAnc
+  iexists ys, xa, xn
+  isplitr
+  · rw [← he]; iexact Hlb
+  iframe Hca Hcn
+  ipureintro; exact ⟨hin, hout⟩
+
 /-- (#90 pg53, S8c) **A TTL record from the pin**: what the pin `Wt` holds of `(γl, id, t)` is a record. -/
 theorem ttlRec_of_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :
     lessorTtlPin (GF := GF) γl Wt ∗ □ Wt γl id t ⊢ ttlRec γl id t := by
@@ -3284,7 +3337,7 @@ theorem lessorWv_pin (γl : GName) (W : GName → List w64 → Nat → IProp GF)
 recorded in the map `X` (none of them there yet), which becomes `leaseMeta`. -/
 theorem xe_record_all (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) :
     ∀ X : GMap w64 (w64 × w64), (∀ id, (M'.lookup id).isSome → X.lookup id = none) →
-      lessorPinT (GF := GF) γl γt ∗ ghostMapAuth γt.xe 1 X ∗ ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
+      lessorPinT (GF := GF) γl γt ∗ ghostMapAuth γt.xe 1 X ∗ ([∗map] id ↦ l ∈ M', leaseMeta0 γl id l 1) ⊢
       |==> ∃ X' : GMap w64 (w64 × w64), ghostMapAuth γt.xe 1 X' ∗
         ⌜∀ id, (X'.lookup id).isSome = ((X.lookup id).isSome || (M'.lookup id).isSome)⌝ ∗
         [∗map] id ↦ l ∈ M', leaseMeta γl id l 1 := by
@@ -3301,7 +3354,7 @@ theorem xe_record_all (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) 
   | hins k v m hk ih =>
     intro X hX
     iintro ⟨#Hp, HX, Hm⟩
-    icases (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta0 (GF := GF) i x 1) hk).1 $$ Hm with ⟨Hv, Hm⟩
+    icases (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta0 (GF := GF) γl i x 1) hk).1 $$ Hm with ⟨Hv, Hm⟩
     have hX' : ∀ id, (m.lookup id).isSome → X.lookup id = none := fun id h => by
       apply hX id
       by_cases hki : k = id

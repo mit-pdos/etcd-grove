@@ -56,9 +56,9 @@ abbrev lease.Lease.expired.spec : Prop :=
   ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp) (e : _root_.Perennial.time.Time)
     (oa : Option Clock.ClockAnchor) (r : w64) (T : IProp GF), leaseSlotRight γl T →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ isLeaseObj γl l ∗
-      leaseMetaAt id l q e oa ∗ T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ machineClockLb r }}
+      leaseMetaAt γl id l q e oa ∗ T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ machineClockLb r }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
-  {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ T ∗
+  {{ (b : Bool), RET #b; leaseMetaAt γl id l q e oa ∗ T ∗
       ⌜b = true → ¬ leasesNoExpiry⌝ ∗
       ((⌜b = false⌝ ∗ notExpiredLb e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗

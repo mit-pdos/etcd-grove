@@ -40494,3 +40494,17 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
        (`srvRLogLb`), under `kvInv`, gives `|={⊤}=> revokedK γk id`. It holds because `gsInvK`'s admission is at the
        current log, and `logRevokedIds` is monotone along the log given distinct grant ids (`kvLeases_out_append`,
        `kvGrantIds_nodup`); the step from raft's log to the requested log goes as in `kv_grantPfx_on`.
+- **Session 35 (2026-12-13): R (2) done: `revokec`'s payload, and `Renew`'s not-found arm with evidence.**
+  1. **The payload (Session 34, 3, as proposed; untrusted, #92 7658355232).** `onceChanInv γc γt P` (`P` defaults to
+     `True`: `demotec`, `stopC` and the server's claim channels are unchanged) holds `token γt ∗ □ P` once closed;
+     `onceRecv c γt P`; `revokeCloser c P`, `revokeRecv c P`; `wp_once_closeP` (the close takes `□ P`) and
+     `once_recvAuP` (the receive gives it), with `wp_once_close`, `once_recvAu` their `True` cases. A lease's `P` is
+     `ltRevAnc γl id` (`InvLessor`: a lower bound of the anchors ending `[y, x]`, both certificates, `id ∈ y.D`, `id ∉
+     x.D`). `NewLease.spec` gains the binder `P` (`Grant` passes `ltRevAnc γl id`), `initAndRecover.spec` the lessor's
+     name `γl` (`recLease γl`), and `leaseMeta0`/`leaseMetaAt` the name `γl` (their `revokeRecv` at `ltRevAnc γl id`;
+     `Lease.expired.spec` gains the binder). `Revoke` proves the payload after `lessorLtMu_snoc_new` (`ltOwn_revAnc`:
+     its new anchor and the one before it, the lease in the old one's domain by `ltOk_last_dom`) and closes with it.
+  2. **`lessor.Renew.spec`.** Binder `ans0 : List LtAnc`, premise `⌜ans0 = []⌝ ∨ ltAncLb γl ans0`, the not-found arm
+     gains `ltGone γl ans0 id ∨ ltRevAnc γl id`: the two lookups that miss give `ltGone` (`lessorHist_gone`, from the
+     lock's history), the wait that sees `revokec` closed gives `ltRevAnc` (`once_recvAuP`). `leaseRenewAsPrimary`
+     passes `[]` at both calls (R (3) passes the mark's anchors at the second).

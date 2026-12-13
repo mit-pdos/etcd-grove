@@ -93,7 +93,7 @@ theorem lease.newLessor.wp_proofAt
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
   have hS' : S mvcc.leaseName := hS
   have hrecs' : backend.bktEnts ((r.lookup mvcc.leaseName).getD ∅) = recs.map leaseRecEnc := hrecs
-  wp_apply (hIR lp lm np h [] cfg.MinLeaseTTL' d.γB d.P W Pk d.be qo S r recs hS' hlp hrecs')
+  wp_apply (hIR lp lm np h [] cfg.MinLeaseTTL' d.γB d.P W Pk d.be qo S r recs γl hS' hlp hrecs')
     $$ [$Hpkg $b $leaseMap $HM $minLeaseTTL $leaseExpiredNotifier $Hnp $leaseCheckpointHeap $Hq $HB $Ho
       $Htoks $Hrb]
     as ⟨%ls, %h', %hx', %Hlen, Hb, Hlm, HM, Hrl, #Hr, Hnp, Hnot, Hh, Hhq, Ho, Hrb⟩

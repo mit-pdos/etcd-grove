@@ -129,7 +129,7 @@ theorem lease.lessor.Revoke.wp_proof
     obtain ⟨l3, hC3l⟩ : ∃ l3, C3.lookup id = some l3 := Option.isSome_iff_exists.1 ((HC3 id).1 hidL)
     icases (BigSepM.bigSepM_delete (Φ := fun (i : w64) (x : Loc) =>
         iprop(ghostMapElem (GF := GF) γcl i (DFrac.own (1 : Qp).half) x ∗
-          ∃ c : GoChan, lsF go!"revokec" x ↦□ c ∗ revokeCloser c)) hC3l).1 $$ Hrs
+          ∃ c : GoChan, lsF go!"revokec" x ↦□ c ∗ revokeCloser c (ltRevAnc (mvccLeases γ) i))) hC3l).1 $$ Hrs
       with ⟨⟨Hre, %c, #Hrc, Hrcl⟩, Hrs⟩
     icombine He Hre gives %Hel
     obtain ⟨-, Hel⟩ := Hel
@@ -500,6 +500,9 @@ theorem lease.lessor.Revoke.wp_proof
       imod lessorLtMu_snoc_new (mvccLeases γ) ⊤ (σ := (C4.delete id,
           mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del), T.delete id)) Hia hdoma
         $$ [$HLt $HltO $Hcerta] with ⟨HLt, HltO⟩
+      -- (#90 keepAliveOnce R (2)) `revokec`'s payload: the new anchor lacks `id`, the one before it had it
+      have hinA : id ∈ xa.2.2 := (hDa id).1 (by simp [hC4l])
+      icases ltOwn_revAnc (mvccLeases γ) ans xa _ id hxa hinA (by simp) $$ HltO with ⟨HltO, #Hrev⟩
       imodintro
       have hlast' : (hs ++ [(C4.delete id, mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del),
           T.delete id)]).getLast? =
@@ -537,7 +540,7 @@ theorem lease.lessor.Revoke.wp_proof
         ipureintro; exact ⟨_, hlast'⟩
       (try wp_auto)
       -- the deferred `close(l.revokec)`
-      wp_apply (wp_revokec_close c) $$ [$Hrcl]
+      wp_apply (wp_revokec_close c _) $$ [$Hrcl $Hrev]
       (try wp_auto)
       iapply HΦ
       iframe Hrdr Hbk

@@ -33,11 +33,11 @@ order (`bktEnts`, `leaseRecEnc`: what `Grant` writes). `b.BatchTx()`, `LockOutsi
 `Unlock` (one token; the part idle after it), then one lease per record into the map, each with its
 TTL raised to `mt` (`recLease`), the notifier and the heap re-initialized, `ForceCommit` (one
 token). The map holds the recovered leases (`recMap`), one per record, with a time receipt of their
-number. -/
+number. (#90 keepAliveOnce R (2)) Each lease's `revokec` has the lessor `γl`'s payload (`recLease γl`). -/
 abbrev lease.lessor.initAndRecover.spec : Prop :=
   ∀ (lp lm np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (mt : w64) (γB : backend.BNames)
     (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (qo : Qp) (S : GoString → Prop)
-    (r : GMap GoString backend.BktData) (recs : List (w64 × w64 × w64)),
+    (r : GMap GoString backend.BktData) (recs : List (w64 × w64 × w64)) (γl : GName),
   S mvcc.leaseName → mvcc.leaseParams P →
   backend.bktEnts ((r.lookup mvcc.leaseName).getD ∅) = recs.map leaseRecEnc →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
@@ -52,7 +52,7 @@ abbrev lease.lessor.initAndRecover.spec : Prop :=
       ⌜ls.length = recs.length⌝ ∗
       lF go!"b" lp ↦ (interface.mkOk (go.GoType.PointerType backend.backend.ty) #be : GoInterface) ∗
       lF go!"leaseMap" lp ↦ lm ∗ lm ↦$ recMap (recs.zip ls) ∗
-      ([∗list] p ∈ recs.zip ls, recLease mt p.1 p.2) ∗ ⧖ recs.length ∗
+      ([∗list] p ∈ recs.zip ls, recLease γl mt p.1 p.2) ∗ ⧖ recs.length ∗
       lF go!"leaseExpiredNotifier" lp ↦ np ∗ notifierAt np 1 ∗
       lF go!"leaseCheckpointHeap" lp ↦ h' ∗ queueAt h' hx' 1 ∗
       backend.bOpen γB qo ∗

@@ -83,7 +83,7 @@ theorem lease.lessor.Recover.wp_proof
   -- `le.initAndRecover()`
   have hS' : S mvcc.leaseName := hS
   have hrecs' : backend.bktEnts ((r.lookup mvcc.leaseName).getD ∅) = recs.map leaseRecEnc := hrecs
-  wp_apply (hIR lp lm' np h hx mt d.γB d.P W Pk d.be qo S r recs hS' hLp hrecs')
+  wp_apply (hIR lp lm' np h hx mt d.γB d.P W Pk d.be qo S r recs γl hS' hLp hrecs')
     $$ [$Hpkg $Hb $Hlm $HM' $Hmt $Hnp $Hnot $Hh $Hhq $HB $Ho $Htoks $Hrb]
     as ⟨%ls, %h', %hx', %Hlen, Hb, Hlm, HM', Hrl, #Hr, Hnp, Hnot, Hh, Hhq, Ho, Hrb⟩
   (try wp_auto)

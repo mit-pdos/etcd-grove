@@ -3900,7 +3900,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 the zero `Time`): each new record is `forever`, and the TTL map `T` holds each lease's `ttl`. -/
 theorem xe_record_allT (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) :
     ∀ X : GMap w64 (w64 × w64), (∀ id, (M'.lookup id).isSome → X.lookup id = none) →
-      lessorPinT (GF := GF) γl γt ∗ ghostMapAuth γt.xe 1 X ∗ ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
+      lessorPinT (GF := GF) γl γt ∗ ghostMapAuth γt.xe 1 X ∗ ([∗map] id ↦ l ∈ M', leaseMeta0 γl id l 1) ⊢
       |==> ∃ (X' : GMap w64 (w64 × w64)) (T : GMap w64 Int), ghostMapAuth γt.xe 1 X' ∗
         ⌜∀ id, (X'.lookup id).isSome = ((X.lookup id).isSome || (M'.lookup id).isSome)⌝ ∗
         ⌜∀ id v, X'.lookup id = some v → X.lookup id = some v ∨ v = xvForever⌝ ∗
@@ -3922,7 +3922,7 @@ theorem xe_record_allT (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc)
   | hins k v m hk ih =>
     intro X hX
     iintro ⟨#Hp, HX, Hm⟩
-    icases (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta0 (GF := GF) i x 1) hk).1 $$ Hm with ⟨Hv, Hm⟩
+    icases (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta0 (GF := GF) γl i x 1) hk).1 $$ Hm with ⟨Hv, Hm⟩
     have hX' : ∀ id, (m.lookup id).isSome → X.lookup id = none := fun id h => by
       apply hX id
       by_cases hki : k = id
@@ -3972,7 +3972,7 @@ theorem xe_record_allT (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc)
 their TTLs; every history keeps its epoch bound, and its tie holds of a `forever` record or none. -/
 theorem lessorTimeMuT_recover (γl : GName) (M M' : GMap w64 Loc) :
     lessorTimeMuT (GF := GF) γl M chan.nil 1 ∗ ([∗map] id ↦ l ∈ M, leaseMeta γl id l 1) ∗
-      ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
+      ([∗map] id ↦ l ∈ M', leaseMeta0 γl id l 1) ⊢
       |==> (lessorTimeMuT γl M' chan.nil 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
   unfold lessorTimeMuT lessorTimeMuX
   iintro ⟨⟨%γt, %ε, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩, Hold, Hnew⟩
@@ -4019,7 +4019,7 @@ theorem lessorTimeMuT_alloc (γl : GName) (γt : LessorTimeNames) (M' : GMap w64
       ghostMapAuth γt.ee (1 : Qp).half ((∅ : GMap Nat Unit).insert 0 ()) ∗ (0 ↪[γt.ee]□ ()) ∗
       dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗
       globalAddr _root_.Perennial.time.startNano ↦□ s ∗
-      ([∗map] id ↦ l ∈ M', leaseMeta0 id l 1) ⊢
+      ([∗map] id ↦ l ∈ M', leaseMeta0 γl id l 1) ⊢
       |==> (lessorTimeMuT γl M' chan.nil 1 ∗ [∗map] id ↦ l ∈ M', leaseMeta γl id l 1) := by
   iintro ⟨#Hp, Hep, HX, Hxh, Hes, Hee, #Hee0, Hfz, #Hs, Hnew⟩
   imod (xe_record_allT γl γt M' ∅ (fun _ _ => rfl)) $$ [HX Hnew] with ⟨%X2, %T, HX, %HX2, %HXv, #HT, Hnew⟩
