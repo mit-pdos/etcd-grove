@@ -235,8 +235,8 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
           (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
            WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
              ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
-               ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
-                 walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+               ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
+                 walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
              walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))))
       wp_String wp_Int wp_Error wp_Warn hcall) $$ [Hp Hperm HN Hsf Hcl Hu HQ] as %sl %err HΨ
     · iframe; iframe #
@@ -296,8 +296,8 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
           (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
            WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
              ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
-               ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
-                 walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+               ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
+                 walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
              walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))))
       wp_String wp_Int wp_Error wp_Warn hcall)
       $$ [Hpd Hperm HS Hj Hp HN Hsf Hcl HQ Hl Htf Hnf Ho Htorn] as %sl %err HΨ
@@ -343,9 +343,12 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
               | cons o os' =>
                 obtain ⟨-, hot, hpre, -⟩ := hos o List.mem_cons_self
                 rw [hH0 hot]; exact .inr hpre
-            · obtain ⟨hto, hot, -, o', ho', p, hv⟩ := hos o ho
+            · obtain ⟨hto, hot, -, A, B, q, e, hpA, hnz, hv⟩ := hos o ho
               rw [hH0 hot]
-              exact ⟨hto, o', ho', p, hv⟩
+              refine ⟨hto, q, ?_, A, B, e, hpA, hv⟩
+              apply mem_drop_of_le hpA.length_le
+              rw [e, walNzH_append, List.drop_left]
+              simp [walNzH, hnz]
     iapply HΦ $$ HΨ
 
 

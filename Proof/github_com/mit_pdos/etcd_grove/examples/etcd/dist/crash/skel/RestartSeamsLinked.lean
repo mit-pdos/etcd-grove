@@ -315,8 +315,12 @@ theorem seams_rmOpt (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf
 theorem seams_tkMono (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ s c0, SrvLent.TkMono ((seams G π bl c d i L γw γd γf).modeAt s c0) := by
-  intro s c0 γB I J k k' _
-  exact .rfl
+  intro s c0 γB I J k k' hle
+  simp only [seams, RestartSeam.modeAt, seamDM, restartDMB]
+  iintro ⟨H, Hdd⟩
+  iframe Hdd
+  iapply (bornRunCode_mono (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
+    (seamLb c d bl L γf) γB I k k' hle) $$ H
 
 /-- I-S. The same member row used on the first start pins the snapshot
 location across a restart, independently of its new storage registry. -/
@@ -489,6 +493,7 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   · iExactEq HQd; rfl
   isimp only [seamDM, restartDMB] at HQd
   icases HQd with ⟨Hrun, -⟩
+  isimp only [← hidx.1] at Hrun
   obtain ⟨-, hi, hb, hj⟩ := hidx
   ihave ⟨Hpend, #Himg, %hff⟩ : iprop(seamPending c d bl i L γw γf' h σ S ∗ wal.crashImageR c.γ.cl S σ ∗ ⌜γf = γf'⌝) $$ [Hpend]
   · iunfold seamPending at Hpend

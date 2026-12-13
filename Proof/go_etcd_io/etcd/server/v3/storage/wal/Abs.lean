@@ -416,18 +416,21 @@ def walZeroB : WalOpG WalEnt → Bool
 /-- (TORN) **A history without the operations that write nothing.** -/
 def walNzH (H : List (WalOpG WalEnt)) : List (WalOpG WalEnt) := H.filter (fun o => !walZeroB o)
 
-/-- (TORN) **`y` is, by type and data, a record of the operation `o`**, written after a state `p` that is not
-empty if `P` is not (TORN-6: `P` is the last state of a prefix of the history `o` was written after; the state
-the record names is empty only if `p` is, `VseTorn.vseRec_of_normOp`). -/
-def RecOfOp (Mr : WalMarshal) (P : HardStateM) (y : WalRec) (o : WalOpG WalEnt) : Prop :=
-  ∃ p, (y.typ, y.data) ∈ opDs Mr (normOp p o.toM) ∧ (¬ hsEmptyP P → ¬ hsEmptyP p)
+/-- (TORN, I-W) **`y` is a record of an operation of `H` written after a prefix covering `I`** (codex-1's pinned row,
+#92 7677494578): `H = A ++ o :: B` with `I` (up to the operations that write nothing) a prefix of `A`, `o` writing
+something, `y` one of `o`'s records normalized at `A`'s own last state (`wop A o`), and `A`'s last state non-empty if
+`I`'s is (TORN-6: the state the record names is empty only if `A`'s is, `VseTorn.vseRec_of_normOp`). -/
+def pinned (Mr : WalMarshal) (I H : List (WalOpG WalEnt)) (y : WalRec) : Prop :=
+  ∃ A B o, H = A ++ o :: B ∧ walNzH I <+: walNzH A ∧ walZeroB o = false ∧
+    (y.typ, y.data) ∈ opDs Mr (wop A o) ∧
+    (¬ hsEmptyP (walLastHS (I.map WalOpG.toM)) → ¬ hsEmptyP (walLastHS (A.map WalOpG.toM)))
 
-/-- (TORN) **The old tail's target comes from the pre-crash history** (`WalAbsD.tgtPre`, while nothing is
+/-- (TORN, I-W) **The old tail's target comes from the pre-crash history** (`WalAbsD.tgtPre`, while nothing is
 appended): if `tgt` has a record, `d.H` is, up to the operations that write nothing, a prefix of `lay.pre`,
-and each record of `tgt` is a record of one of `lay.pre`'s operations past it. -/
+and each record of `tgt` is a record of one of `lay.pre`'s operations past it, written after its own prefix of
+`lay.pre` (`pinned`; ledger 2026-12-13, W06 torn arm). -/
 def TgtPre (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
-  ∀ y ∈ lay.tgt, walNzH d.H <+: walNzH lay.pre ∧
-    ∃ o ∈ (walNzH lay.pre).drop (walNzH d.H).length, RecOfOp Mr (walLastHS (d.H.map WalOpG.toM)) y o
+  ∀ y ∈ lay.tgt, walNzH d.H <+: walNzH lay.pre ∧ pinned Mr d.H lay.pre y
 
 open Classical in
 /-- **The old tail's target** (TORN, `notes/torn-wal.md`): `lay.tgt`, or nothing if `old` is zeros past `z0`

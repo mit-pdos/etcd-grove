@@ -61,7 +61,7 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
       dataHalfKA cfg.DataDir' ⊢
     bootOkKP cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-      (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
+      (bootGo.dir U cfg.InitialClusterToken') b (some i0) d.γB (Lk := Lk) (Ir := Ir) (hw := some h) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
   iintro ⟨Hb, Hsto, #Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, Hck, HrDirs⟩
@@ -82,6 +82,8 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   iunfold bootOkKP
   iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, pv, bootGo.ps U cfg.InitialClusterToken', [],
     bootGo.cid U cfg.InitialClusterToken', cil, γA, d, bootGo.withMemBkts D
+  isplitr
+  · ipureintro; rfl
   rw [hmem]
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
     Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
@@ -172,7 +174,7 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
     ⟨Hnc, %hw, HwL, Harea, Hlend, Hho, HwA⟩
   imodintro
   iframe Hnc
-  iexists i0, hw, bootGo.cid U cfg.InitialClusterToken'
+  iexists i0, hw, bootGo.cid U cfg.InitialClusterToken', d.γB
   iframe Hlend Hds HwA H0 Hsnap
   isplitr [Hho Hbk]
   rotate_left
