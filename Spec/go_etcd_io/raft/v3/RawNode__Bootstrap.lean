@@ -82,7 +82,7 @@ abbrev RawNode.Bootstrap.spec : Prop :=
       ownRawNode γ rn id
         { delivered := [], unpersisted := [], steps := [], term := W64 1,
           storage := interface.ok si, sn := s.gh.sn, mode := md,
-          cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1 } ∗
+          cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1, clb := W64 (ps.length : Int) } ∗
       peers ↦*{dq} pv ∗
       -- (step 5, A8.3) the completion witness
       bootDoneG γ.reTrace id }}
