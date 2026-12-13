@@ -44323,3 +44323,13 @@ server package at the NewServer call. memberCfgOk pins only two paths.
 Narrow imgRestart.law to those actual inputs and prove the facts in its
 consumer newServer_law_image. This weakens an internal producer obligation.
 The public newServer law, theorem A and trusted declarations are unchanged.
+
+## 2026-12-12 — W06 restart walk at Start's commit bound (I-R, I-B, #92 7662516148)
+
+At a crash restart the bootstrap log is committed to the WAL, while the backend
+can hold a strict prefix. The walk supplies bootLen ≤ σ.commit and the bucket
+image at kvAuth of the recovered prefix. Recover imageRestAt (auth buckets at
+srvAuthSt0) from the actual memberRestartFacts, the committed lower bound and
+kvAuth_st0_of_lb. This keeps the recovered prefix and all existing ownership.
+The adapter states the resulting WP directly while Start's bootContractRC
+still asks for the stronger backend bound. No change to Start or trusted text.
