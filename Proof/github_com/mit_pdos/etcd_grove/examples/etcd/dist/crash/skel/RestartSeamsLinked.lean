@@ -91,7 +91,9 @@ def seamPending (L : GooseLocalGS etcdDistGF) (γw γf : GName) (h : WalH etcdDi
     ghostVar (GF := etcdDistGF) (WalU.auxOf γw).2.1 (1 : Qp).half
       ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
     ⌜σ = walLastRead w⌝ ∗ wal.crashImageR c.γ.cl S σ ∗
-    seamStart c L S0 S)
+    seamStart c L S0 S ∗
+    ∃ H : WalHist, ⌜walRead H = some σ ∧ w = Robust.walAbsOfHist h.md H H.length ∧ walNeedsDrop H = false⌝ ∗
+      walHistShLbK γs H ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc H.length))
 
 /-- I-R, I-W. A durable prefix observed before handing the owner to raft.
 The constructor compares this prefix with the *actual* backend log. -/
@@ -129,11 +131,11 @@ def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config
     newestR_of_snaps := newestRR_of_snaps }
 
 /-- I-R, I-W. The armed vacancy joins the open WAL at node allocation. -/
-def seamPr (L : GooseLocalGS etcdDistGF) (γw : GName) (h : WalH etcdDistGF)
+def seamPr (L : GooseLocalGS etcdDistGF) (γw γf : GName) (h : WalH etcdDistGF)
     (σ : StorContents) (S : RaftState) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop((∃ xc : CrashNames, nodeVacantA c.γ.cl (memberIdD d i) xc) ∗
-    ∃ γf : GName, seamPending c d bl i L γw γf h σ S)
+  iprop((∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ nodeVacantA c.γ.cl (memberIdD d i) xc) ∗
+    £ 2 ∗ seamPending c d bl i L γw γf h σ S)
 
 /-- I-R, I-W. The receipt, binding and history owner of the allocated node. -/
 def seamQo (L : GooseLocalGS etcdDistGF) (γw : GName) (n : RNNames etcdDistGF) : IProp etcdDistGF :=
@@ -169,14 +171,15 @@ def seams (G : GooseGlobalGS .hasLC etcdDistGF) (π : NetProtoGS) (bl : List Log
           (DM L).Qd γd γf γB i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
           ksSnapDir cfg.DataDir' γ id ((DM L).Rm γd γf) false)
       Eb := iprop(True)
-      Pr := seamPr c d bl i L γw
+      Pr := seamPr c d bl i L γw γf
       Qo := seamQo L γw
       RD := (DM L).RD γd γf
       Tk := (DM L).Tk γd γf
       TkS := (DM L).TkS γd γf
       Mem := (DM L).Mem γd γf
       Rm := (DM L).Rm γd γf
-      Qs := seamQs d i L γw γd γf }
+      Qs := seamQs d i L γw γd γf
+      Sd := bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf }
 
 theorem seams_walk (π : NetProtoGS) (a : Inputs) (ha : a.lb = seamLb c d bl)
     (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName)
@@ -184,11 +187,13 @@ theorem seams_walk (π : NetProtoGS) (a : Inputs) (ha : a.lb = seamLb c d bl)
     (hc : cfg.DataDir' = (memberCfgD d i).DataDir') :
     seams G π bl c d i L γw γd γf =
       KSwalk (member c d bl i a) (seamWI c d bl i L cfg) (seamDM c d bl i)
-        (seamPr c d bl i) seamQo (seamQs d i) cfg { c.γ with reg := r } (memberIdD d i) L γw γd γf := by
+        (fun L γw => seamPr c d bl i L γw γf) seamQo (seamQs d i)
+        (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
+        cfg { c.γ with reg := r } (memberIdD d i) L γw γd γf := by
   cases a
   simp only at ha
   subst_vars
-  rw [KSwalk_member _ _ _ _ _ _ cfg (memberCfgD d i) c.γ _ r hc]
+  rw [KSwalk_member _ _ _ _ _ _ _ cfg (memberCfgD d i) c.γ _ r hc]
   rfl
 
 /-- I-B, I-S. The run ticket already names the installed inode. Binding it
@@ -306,7 +311,7 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf r : GName) (x : DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hc : cfg.DataDir' = (memberCfgD d i).DataDir') :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    (member c d bl i a).CodeR L (.image x) ∗ codeW c d bl i L γw γf ⊢
+    (member c d bl i a).CodeR L γw (.image x) ∗ codeW c d bl i L γw γf ⊢
       codeW c d bl i L γw γf ∗
       restartFactsLaw (seams G π bl c d i L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -314,24 +319,33 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   iintro ⟨Hr, Hw⟩
   icases seam_open_record c d bl i L γw γf $$ Hw with ⟨Hw, #Hrec⟩
   iframe Hw
-  ihave Hvac : iprop(∃ xc : CrashNames, nodeVacantA c.γ.cl (memberIdD d i) xc) $$ [Hr]
+  ihave Hvac : iprop(∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ nodeVacantA c.γ.cl (memberIdD d i) xc) $$ [Hr]
   · dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realCodeR]
-    icases Hr with ⟨%xc, Hv, -⟩
-    iexists xc
+    icases Hr with ⟨%γb, %xc, #Hb, Hv, -⟩
+    iexists γb, xc
+    isplitr
+    · iExactEq Hb; rfl
     iExactEq Hv; rfl
   iunfold restartFactsLaw
-  iintro %i0 %h %σ %Hs %j %A %D %γB %J HQ Hp -
+  iintro %i0 %h %σ %Hs %j %A %D %γB %J HQ Hp Hlc
+  ihave Hlc2 := lc_weaken 2 (by decide) $$ Hlc
   isimp only [seams, seamWI, seamDM, restartDMB] at HQ
   icases HQ with ⟨%hidx, #HA, ⟨%w, %S, %γf', %_, Hpend, Hlog, Harea⟩, ⟨Hrun, -⟩, -, Hdir⟩
   obtain ⟨-, hi, hb, hj⟩ := hidx
-  ihave ⟨Hpend, #Himg⟩ : iprop(seamPending c d bl i L γw γf' h σ S ∗ wal.crashImageR c.γ.cl S σ) $$ [Hpend]
+  ihave ⟨Hpend, #Himg, %hff⟩ : iprop(seamPending c d bl i L γw γf' h σ S ∗ wal.crashImageR c.γ.cl S σ ∗ ⌜γf = γf'⌝) $$ [Hpend]
   · iunfold seamPending at Hpend
-    icases Hpend with ⟨%Hs0, %S0, %γs, %wa, Hi, Hr, Hg, Hsd, Hbind, Ha, Hinv, Hw', Hpin, He, #Himg, Hfix⟩
+    icases Hpend with ⟨%Hs0, %S0, %γs, %wa, Hi, Hr, Hg, #Hsd, Hbind, Ha, Hinv, Hw', Hpin, He, #Himg, Hfix, Hfull⟩
     isplitl
     · iunfold seamPending
       iexists Hs0, S0, γs, wa
-      iframe Hi Hr Hg Hsd Hbind Ha Hinv Hw' Hpin He Himg Hfix
-    iexact Himg
+      iframe Hi Hr Hg Hsd Hbind Ha Hinv Hw' Hpin He Himg Hfix Hfull
+    isplitr
+    · iexact Himg
+    icases Hrec with ⟨%g, #Hsd0⟩
+    icases Hsd with ⟨%g', #Hsd1⟩
+    ihave %heq := sdAtR_agree γw g γf g' γf' $$ Hsd0 Hsd1
+    ipureintro; exact heq.2
+  subst γf'
   icases seamLog_read c L S σ j A hi hb hj $$ [$Hlog $Himg $HA] with ⟨Hstop, %hs, Hcat⟩
   imodintro
   iexists S
@@ -339,10 +353,8 @@ theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
   iframe Hstop Hcat Hp Hrun Harea Hrec
   isplitr
   · ipureintro; exact hs
-  isplitl [Hvac Hpend]
-  · iframe Hvac
-    iexists γf'
-    iexact Hpend
+  isplitl [Hvac Hlc2 Hpend]
+  · iframe Hvac Hlc2 Hpend
   iunfold ksSnapDir at Hdir
   rw [hc]
   iExactEq Hdir; rfl

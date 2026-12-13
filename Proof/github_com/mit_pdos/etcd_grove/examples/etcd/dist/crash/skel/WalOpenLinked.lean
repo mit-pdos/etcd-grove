@@ -96,7 +96,7 @@ theorem walOpen (a : Inputs) :
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.PinT L γf -∗ R.ProtoP L (.image x) ={E}=∗
       ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
-        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x) := by
+        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L γw (.image x) := by
   intro R L E γd γf w dd C A x m hn hw hm hx
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let cl := (memberClD c d bl).γ.cl
@@ -200,7 +200,13 @@ theorem walOpen (a : Inputs) :
       · rw [hσ]; iExactEq Hci; rfl
       iframe Hbind Hconvert Hrows
       iexists γd; iexact HsdAt
-  · iExactEq Hcode; rfl
+  · unfold realCodeR
+    iexists γb, xc
+    isplitr
+    · iExactEq Hbind; rfl
+    isplitl [Hcode]
+    · iExactEq Hcode; rfl
+    iExactEq Himg; rfl
 
 end X04
 end member

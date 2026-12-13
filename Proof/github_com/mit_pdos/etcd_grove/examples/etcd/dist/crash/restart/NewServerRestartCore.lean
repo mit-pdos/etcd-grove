@@ -12,7 +12,8 @@ I-B, I-S, I-CU):
 * `restartFactsLaw` (`Hfacts`), run on `bootstrap`'s extra post, gives raft's state facts (`wal.stopImage`, the seed
   facts, `committedAtTerm`), raft's restart input `K.Pr`, the snapshot directory and counter, the install's ticket and
   the stop's directory row `K.RD`;
-* raft's node: `NodeStartSpecRK γ id K.Pr K.Qo` (`specRCore`'s premise at its own seam, member-start lead 19): the plain
+* raft's node: `NodeStartSpecRK γ id K.Sd K.Pr K.Qo` (`specRCore`'s premise at its own seam, member-start
+  lead 19; at the seam's snapshot hook, lead 22, which is also the node's own-snapshot evidence `sdo`): the plain
   restart's post, with `K.Qo`;
 * the backend: `boot_storageRM … (some i0)`, the error paths' close at the tag (`bootstrappedServer.Close.specTag`);
 * the post: `srvBuiltRCL (some (K.modeAt s γrn.commit0))` (the snapshot rows `srvSnapOwnL`, the loop's WAL share `rnWalTokLK`),
@@ -46,6 +47,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseCla
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalViewKF
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWindow
 import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
@@ -369,7 +371,7 @@ theorem NewServer.wp_proofRCore
   subst Herr
   -- the restarted image, at its witnesses (`i A D mb u`), the WAL `h` and the backend's inode `i0`
   icases Hb with ⟨%γB, %i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, HcrW, Hb, HQb⟩
-  obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hpurl, HclD⟩ := Hpk
+  obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hpurl, HclD, Hbdir⟩ := Hpk
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
@@ -377,10 +379,15 @@ theorem NewServer.wp_proofRCore
   iNamed Hb
   -- (ledger "The install ticket indexed by the backend's names") the seam's rows are at the opened backend's names
   obtain rfl : d.γB = γB := HγBo γB rfl
-  -- (F12 (A3), 2026-12-10) past the boot log (`bootLen ≤ i`), the recovered members and `Members()`' ids are the boot
-  -- log's (`restModelAt_min_full`, `take_min_full`)
-  have HbLi : γ.boot.length ≤ uint.nat i := by rw [← HbLenA]; exact Hbl
-  rw [restModelAt_min_full _ _ _ _ HbLi, take_min_full _ _ _ Hraft.2.2.2.2.2.2.2.2.2.1.symm HbLi]
+  -- (member-start lead 23a, step D) the recovered members are the first `min i bootLen` boot members' (`bootOkRK`'s
+  -- `Hmem`, `Hmembers`), inside the bootstrap batch only a prefix: the window's facts (`restart_window`)
+  ihave #HsrlW : srvRaftLogInv ⟨γ, [], W64 0⟩ $$ []
+  · rw [← HρRaft]; iexact Hsrl
+  imod restart_window γ A $$ [$HsrlW $HA0] with %HwinA
+  obtain ⟨HwIds, HwPfx, HwBv, -, HwBo, HwNd⟩ := HwinA
+  have HkA : min (uint.nat i) γ.boot.length ≤ A.length := by rw [HiA]; exact Nat.min_le_left _ _
+  have HwIds' : srvMemIds (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A = GMap.listToSet (γ.vs.take A.length) := by
+    rw [HiA]; exact HwIds
   -- (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) the cluster's contracts `bootOk` held as trusted
   -- rows until then, proved of its lock (`Hrc`, with the version slot) and its id (`Hcid`)
   ihave #Hpmem0 : isPkgInit (PROP := IProp GF)
@@ -392,9 +399,10 @@ theorem NewServer.wp_proofRCore
   · iframe #
   -- (premise fixes 5) the Key bucket's size bound, proved
   ihave #Hsz := mvcc.keySized_at (GF := GF) d.P
-  -- the restart's indices (probe P6): `σ.b ≤ |A| ≤ σ.commit`, `bootLen ≤ σ.commit`
-  obtain ⟨Hba, Hac, Hblc⟩ := restart_idx σ i (W64 0) A γ.cl.bootLen (by simp; have := HiA; word) rfl
-    Hsb Hsw2 Hbl
+  -- the restart's indices (probe P6): `σ.b ≤ |A| ≤ σ.commit`, `bootLen ≤ σ.commit` (the contract's, step D)
+  have Hba : σ.b ≤ A.length := by rw [← HiA]; exact Hsb
+  have Hac : A.length ≤ σ.commit := by rw [← HiA]; exact Hsw2
+  have Hblc : γ.cl.bootLen ≤ σ.commit := Hbl
   -- (P-NSR) the lent WAL (`bootOkRK`'s crash `Hwal`, `wal.restartOkL`): its history is the lender's
   icases Hwal with ⟨%hw, %Hhw0, Hwal, Hwarea⟩
   have Hhw0' : hw = h := by
@@ -460,29 +468,27 @@ theorem NewServer.wp_proofRCore
     iexact H
   ihave #HconfA : confAt γ.cl A.length mb $$ []
   · rw [← HiA]; iexact Hconf
-  imod srv_confAt_eq_simple ⟨γ, [], W64 0⟩ (srvLE ⟨γ, [], W64 0⟩ A) A.length mb (by simp [srvLE]) ⊤
-    (by simp) (by simp) $$ [$Hsrl0 $HAc $HconfA] with %Hmb
   have Hcfg0 : W64 0 ∉ γ.cfg := fun h0 => Hr0 (by
     unfold SrvRaft.cfg at h0; rw [Hrvs] at h0; exact (GMap.elem_of_list_to_set _ _).1 h0)
   have Hcfgsz : GMap.size γ.cfg < 2 ^ 62 := by
     unfold SrvRaft.cfg; rw [Hrvs, GMap.size_list_to_set ps Hrnodup]; omega
   have Hcfg20 : GMap.size γ.cfg ≤ 2 ^ 20 := by
     unfold SrvRaft.cfg; rw [Hrvs, GMap.size_list_to_set ps Hrnodup]; exact Hdirps.2
-  -- (ledger 2026-12-11 change 2) the backend's stored members' row (`confRowW`): `i`'s membership (arm 1), one conf
-  -- change ahead (arm 2, reduced to arm 1 by `confRowW_arm2_refute`), or the boot prefix inside the boot batch (arm 3,
-  -- excluded here by `bootLen ≤ i`)
-  ihave Hcsm : |={⊤}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs (Membership.simple γ.cfg)⌝ $$ [HcrW]
-  · iunfold confRowW at HcrW
-    icases HcrW with (%H1 | H2 | %H3)
-    · imodintro; ipureintro; rw [← Hmb]; exact H1
-    · iapply (confRowW_arm2_refute ⟨γ, [], W64 0⟩ i D ⊤ (by simp) (by simp))
-      iframe Hsrl0 H2
-    · exfalso; have := H3.1; omega
-  imod Hcsm with %Hcsm
-  have Hcsv : confStateIs cs (Membership.simple γ.cfg) := Hcsm cs Hcs
-  -- raft's view at `|A|` (`NodeStartSpecRK`'s `confView`): the cluster's membership there
-  ihave #HcView : confView γ.cl A.length (Membership.simple γ.cfg) $$ []
-  · iunfold confView; ileft; rw [← Hmb]; iexact HconfA
+  -- (member-start lead 23a, step D) raft's view at `|A|` and the backend's conf state, at the recovered members' ids
+  -- (`restart_confView`): the voters past the bootstrap batch (from the members row `confRowW`), the boot prefix
+  -- inside it, boot-pending (from the image's members bucket)
+  have HDm : memBktOf D = memBktOf (restModel (W64 0) γ.boot A).bk := by
+    have h := memBkt_of_bkRest ((restartNames_bkRestAtNAL HrN γ.boot A D).2 Himg.2.2.1)
+    rw [Hc0] at h
+    exact h
+  imod restart_confView γ i A D mb HiA HDm (by rw [Hrvs]; exact Hr0)
+    $$ [$Hsrl0 $HA0 $HconfA $HcrW] with ⟨#HcView, %HcvP⟩
+  obtain ⟨Hcsm, Hmsub⟩ := HcvP
+  have Hcsv := Hcsm cs Hcs
+  have Hmsz : GMap.size (srvMemIds (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A) ≤ 2 ^ 20 :=
+    Nat.le_trans (GMap.subseteq_size Hmsub) Hcfg20
+  have Hmsz62 : GMap.size (srvMemIds (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A) < 2 ^ 62 := by
+    have := GMap.subseteq_size Hmsub; omega
   ihave #Hclu : isCluster γ.cl srvClusterN $$ []
   · iunfold srvRaftLogInv at Hsrl0
     icases Hsrl0 with ⟨-, Hco, -⟩
@@ -514,21 +520,12 @@ theorem NewServer.wp_proofRCore
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, -⟩
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
-  -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
-  ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
-  · iintro !> %j -; itrivial
-  -- the records' snapshot durable at the trivial hook (their read's, `walRead_snapSrc`)
-  ihave #Hwdur0 : walSnapDur (GF := GF) (fun _ => iprop(True)) σ $$ []
-  · iunfold walSnapDur
-    rcases walRead_snapSrc Hrd with ⟨-, hn⟩ | ⟨m', -, -, hsn, -⟩
-    · ileft; ipureintro; exact hn
-    · iright; iexists m'
-      isplitr
-      · ipureintro; exact hsn
-      imodintro; itrivial
+  -- (member-start lead 22) raft's node at the seam's snapshot hook `KL.Sd` (`specRCore`'s premise), the server's own
+  -- snapshot evidence the same hook (the start mode's `Own`); the hook's evidence is the prover's, in the seam's `KL.Pr`
   wp_apply (hNS (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
-      σ cs S (Membership.simple γ.cfg) A γ.boot.length (fun _ => iprop(True)) (fun _ => iprop(True)))
+      σ cs S (Membership.simple (srvMemIds (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A)) A
+      (min (uint.nat i) γ.boot.length) KL.Sd)
     $$ [Hbv Hc Hrest Hpeers Hpr]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
       Hmsmeta, Hmsnone, Hrsc, #Hdur, #Hbcw, Hwapp, HQo⟩
@@ -537,7 +534,7 @@ theorem NewServer.wp_proofRCore
     ipureintro
     refine ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm, Nat.le_max_left _ _,
+      restart_cs_bound cs _ Hcsv Hmsz62, Hnsm, by rw [HiA], rfl,
       by first | exact Hrid | (rw [Hrid]; first | exact Hid | exact Hid.symm)⟩, Hγsz, Hwvok⟩
   clear Hrcfg
   (try wp_auto)
@@ -1412,7 +1409,7 @@ theorem NewServer.wp_proofRCore
   -- (2026-11-03, R2b-1 stages 5-6) the shares: the apply side's with its token and the
   -- durability invariant, the loop's with the stop's claim, the metadata and the purge's right
   -- (wal-link L3) with the storage's contract and a reader token each (`NewStorage`'s)
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half $$ [Hwth Hwapp Hrd2]
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd $$ [Hwth Hwapp Hrd2]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
     iunfold rnWalTokA
@@ -1426,9 +1423,9 @@ theorem NewServer.wp_proofRCore
     rw [Hsteq']
     iframe Hrd2 Hsws
     iframe Hwapp Hdur Hbcw
-    -- (d6 (3b) step 2) the own snapshot's hook, at the trivial evidence and hook
+    -- (d6 (3b) step 2; member-start lead 22) the own snapshot's evidence is the WAL's hook, both the seam's `KL.Sd`
     isplitr
-    · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
+    · rw [Hrnsd, Hrnsdo]; iintro !> %j Hj; iexact Hj
     isplitr; · ipureintro; exact Hrnsdo
     iintro !> %j -
     itrivial
@@ -1601,7 +1598,8 @@ theorem NewServer.wp_proofRCore
   simp only [List.length_map] at Hmsll
   have Hpsl : mps.length ≤ 2 ^ 20 := by
     have h := congrArg List.length Hmps
-    simp only [List.length_map] at h
+    simp only [List.length_map, List.length_take] at h
+    have := Hdirps.2
     omega
   obtain ⟨Hcl, Hcd, HcR, HcL⟩ := Hc
   simp only at Hcl
@@ -1628,7 +1626,7 @@ theorem NewServer.wp_proofRCore
       "Hmsl" ∷ msl ↦* List.map Prod.fst mps ∗
       "Hmso" ∷ ([∗list] p ∈ mps, memberDirIs dir p.fst p.snd) ∗
       "Htlive" ∷ trLive γn t c L ∗
-      "%Hcov" ∷ ⌜∀ f, (netRh γn).member f → f ≠ id → f ∈ L⌝))
+      "%Hcov" ∷ ⌜∀ f, f ∈ ps.take (min (uint.nat i) γ.boot.length) → f ≠ id → f ∈ L⌝))
     at (App (App (App (Val doFor) _) _) _) with [b Hb nodeID tr Hmsl Hmso IH2]
     as ⟨%L, b, Hb, nodeID, tr, Hmsl, Hmso, Htlive, %Hcov⟩
   · wp_for IH2
@@ -1641,7 +1639,9 @@ theorem NewServer.wp_proofRCore
       have Hn1 : (sint.Z (n + W64 1)).toNat = (sint.Z n).toNat + 1 := by
         unfold sint.nat at Hmsll; word
       have Hpxps : px.2 ∈ ps := by
-        rw [← Hmps]; exact List.mem_map.2 ⟨px, List.mem_of_getElem? Hpx, rfl⟩
+        have h : px.2 ∈ ps.take (min (uint.nat i) γ.boot.length) := by
+          rw [← Hmps]; exact List.mem_map.2 ⟨px, List.mem_of_getElem? Hpx, rfl⟩
+        exact List.mem_of_mem_take h
       simp only [Hbnd, _root_.and_self, ↓reduceIte]
       wp_apply wp_load_slice_index _ (sint.Z n) _ _ px.1 Hn.1 $$ [Hmsl] as Hmsl
       · iframe Hmsl; ipureintro; exact Hmx
@@ -1702,8 +1702,13 @@ theorem NewServer.wp_proofRCore
       iexists L
       iframe
       ipureintro
-      exact membersCov_done γn dir Hγn.2 ps Hdirps.1 mps Hmps id L (sint.Z n).toNat
-        (by have h1 : mps.length = (sint.Z msl.len).toNat := Hmsll.1; omega) Hcov
+      -- (member-start lead 23a) every recovered member other than this one (`Members()`' ids, `ps.take k0`)
+      intro f hf hne
+      rw [← Hmps] at hf
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hf
+      obtain ⟨k, hk, hkp⟩ := List.getElem_of_mem hp
+      exact Hcov k p (by have h1 : mps.length = (sint.Z msl.len).toNat := Hmsll.1; omega)
+        (by rw [List.getElem?_eq_getElem hk, hkp]) hne
   -- `srv.r.transport = tr`; the result
   have hU64 : ∀ u : Loc, u ↦ (zero_val Perennial.sync.atomic.Uint64) ⊢
       sync.atomic.ownUint64 (GF := GF) u (DFrac.own 1) (W64 0) := by
@@ -1974,15 +1979,11 @@ theorem NewServer.wp_proofRCore
   -- `|A.take σ.b| = σ.b`, the base's term (`restart_snapOnceR`, `restart_lastTerm`)
   ihave %HlastT := restart_lastTerm γ A σ (by omega) (walReadFacts_F3 σ Hwrf) $$ [HA0 Hcert]
   · iframe HA0 Hcert
-  -- (I-N; member-start lead 15) the applied members at `A` are the voters (`k0` the boot log's length; step D
-  -- feeds `restart_snapOnceR` from `bootConfRows_of_image` instead)
-  imod srvMemIds_cfg_inv ⟨γ, [], W64 0⟩ γrn.k0 A ⊤ (by simp) (by rw [Hrnk0]; exact Nat.le_max_left _ _)
-    $$ [Hsrl0 HA0] with %HidsR
-  · iframe Hsrl0; first | iexact HA0 | (rw [← HρRaft]; iexact HA0)
-  simp only [List.nil_append] at HidsR
+  -- (I-N; member-start lead 23a, step D) the records' conf state the applied members' at `A` from the node's recovered
+  -- `k0 = min i bootLen` (`restart_confView`: the voters past the bootstrap batch, the boot prefix inside it)
   ihave ⟨%msR, #HmsR, HsnapR⟩ := restart_snapOnceR h85 _ γrn (srvRAddr s) bv.storage' γs σ cs
-      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcsv)
-      (by rw [HρRaft]; simp only [List.nil_append]; rw [HidsR]; exact Hcfg20)
+      ρ.rd.raft A Hrn7 Hrns0 (by omega) (by rw [HρRaft, Hrnk0]; simp only [List.nil_append]; exact Hcsv)
+      (by rw [HρRaft, Hrnk0]; simp only [List.nil_append]; exact Hmsz)
       $$ Hpkg Hrn [] Hmsnone [Hcursor]
   · rw [Hrn1]; iExactEq Hminv; rfl
   · iExactEq Hcursor; rfl
@@ -2474,10 +2475,10 @@ theorem NewServer.wp_proofRCore
     (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) : apply.AEnv GF),
     γrn, (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be : GoInterface), γk,
-    (⟨t, c⟩ : SrvTr GF), σ.base.term', A, D, i0, hw, γ.boot.length
+    (⟨t, c⟩ : SrvTr GF), σ.base.term', A, D, i0, hw, min (uint.nat i) γ.boot.length
   isplitr
   · icases HM with %HM; ipureintro
-    exact ⟨hγs, HM.2.1 trivial, Hγl, Hrnν, by rw [Hrn5, Hrid], by rw [Hm0.2.1]; exact (Nat.min_eq_right HbLi).symm⟩
+    exact ⟨hγs, HM.2.1 trivial, Hγl, Hrnν, by rw [Hrn5, Hrid], by rw [Hm0.2.1]⟩
   iframe HQo HQs
   isplitl [HsvStk]
   · iexact HsvStk
@@ -2522,7 +2523,7 @@ theorem NewServer.wp_proofRCore
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
-  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = (fun _ => iprop(True)) from rfl,
+  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = KL.Sd from rfl,
     show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = (fun _ => iprop(True)) from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
@@ -3027,8 +3028,15 @@ theorem NewServer.wp_proofRCore
             -- (S5c of the promise ghost, ledger 2026-12-10 pg19) a restart is not revocable (`Hlmr`)
             iintro %hlm
             exact absurd hlm Hlmr
-      iapply (srvRestM_restart _ ρ.rd A D d M bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot)))
-        (W64 0) γ.boot rfl hpre Hc0 (by rw [HρRaft]) (Nat.le_refl _) HbkR
+      -- (member-start lead 23a) at the recovered prefix (`srvRestM_restartAt`): past the bootstrap batch, or inside it
+      -- with the log the boot log's prefix (conf entries only, `bootTake_typ`)
+      iapply (srvRestM_restartAt (k0 := min (uint.nat i) γ.boot.length) _ ρ.rd A D d M bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot)))
+        (W64 0) γ.boot rfl hpre Hc0 (by rw [HρRaft])
+        (by
+          by_cases hlt : A.length < γ.boot.length
+          · right; rw [HwPfx hlt]; exact bootTake_typ _ _ HwBo _
+          · left; exact Nat.le_of_eq (Nat.min_eq_right (by rw [HiA]; omega)).symm)
+        HbkR
         (fun h => Hng h))
       iframe Hrbo Hmem
       isplitl [HalOn HauthOn HleOn HclBe]
@@ -3095,41 +3103,45 @@ theorem NewServer.wp_proofRCore
       rw [hργ]
       iframe Hrc
       isplitl [Htlive]
-      · iexists γn, c, ps
+      · iexists γn, c, ps.take (min (uint.nat i) γ.boot.length)
         rw [Hγn.2]
         iframe Htlive
         isplitr
         · ipureintro; rw [Hcl, Hid]
         isplitr
-        · -- (2026-12-11) the apply thread's members at the start: the recovered ones
+        · -- (2026-12-11) the apply thread's members at the start: the recovered ones (member-start lead 23a: the
+          -- first `min i bootLen` boot members')
           ipureintro
-          rw [Hc0, hpre, List.nil_append, restModelAt_full _ _ _ _ (Nat.le_refl _)]; exact HmdB
+          rw [Hc0, hpre, List.nil_append]; first | exact HmdB | (rw [hργ]; exact HmdB)
         ipureintro
-        -- (2026-12-12, ledger d8152dcf9a/4d3ef33b1ec) the directory at the boot members' URLs (`ccDirOk`), the
-        -- recovered members' (`restart_peerURLs`)
-        refine ccDirOk_of_mem _ _ _ _ HmdB Hdirok Hdirps.1 ?_
-          (fun k => by first | exact Hpurl k | (rw [hργ]; exact Hpurl k) | (rw [HρRaft]; exact Hpurl k) | (simp only [hργ, HρRaft] at Hpurl ⊢; exact Hpurl k))
-        intro f hf
-        try rw [hργ] at hf
-        unfold SrvRaft.cfg at hf
-        rw [Hrvs, GMap.elem_of_list_to_set] at hf
-        exact (Hdirps.1 f).2 hf
+        -- (2026-12-12, ledger d8152dcf9a/4d3ef33b1ec) the directory at the boot members' URLs (`ccDirOk`, the
+        -- contract's `Hbdir`), at the recovered members' ids (member-start lead 23a: all of them once past the batch)
+        refine ccDirOk_window _ _ _ _ ps _ Hdirok Hdirps.1 ?_ ?_ ?_
+        · intro f hf
+          try rw [hργ] at hf
+          unfold SrvRaft.cfg at hf
+          rwa [Hrvs, GMap.elem_of_list_to_set] at hf
+        · intro f hf
+          first | (rw [hργ]; exact Hbdir f (by rw [Hrvs]; exact hf)) | exact Hbdir f (by rw [Hrvs]; exact hf)
+        · intro hb
+          unfold srvBootPast at hb
+          rw [hpre, List.nil_append] at hb
+          try rw [hργ] at hb
+          rw [Nat.max_eq_right HkA] at hb
+          rw [Nat.min_eq_right (by rw [HiA]; exact hb)]
+          exact List.take_of_length_le (Nat.le_of_eq Hrbok.1.symm)
       ipureintro
-      -- (2026-12-12, member-start lead 10) the cover over the members, from the voters' (members ⊆ voters)
-      refine ⟨srvPeersCover_and_of_cfg _ _ _ _ _ _ (fun f hf hne => ?_) ?_, ?_⟩
+      -- (member-start lead 23a) the cover over the recovered members (`Members()`' ids, `HmdB`), and their bounds
+      -- (`srvMemOk_window`)
+      refine ⟨⟨fun f hf hne => ?_, ?_⟩, ?_⟩
       · apply Hcov f _ (by rw [Hid] at hne; exact hne)
-        rw [netRh_member, Hγn.2]
-        rw [hργ] at hf
-        unfold SrvRaft.cfg at hf
-        rw [Hrvs, GMap.elem_of_list_to_set] at hf
-        exact (Hdirps.1 f).2 hf
-      · apply srvMemOk_of_keys _ _ _ (Nat.le_of_eq (by rw [HρRaft])) (srvMemOk_boot _ _ ps (by rw [HρRaft])
-          (by rw [hργ]; unfold SrvRaft.cfg; rw [Hrvs]) Hrnodup Hdirps.2 (by rw [hργ]; exact Hrbok)
-          (Nat.le_of_eq (by rw [HρRaft])))
-        intro f
-        rw [hpre, List.nil_append, List.append_nil, restModel_nil, hργ, Hc0]
-        have := congrArg Option.isSome (Hpurl f)
-        simpa [restBoot] using this
+        rw [Hc0, hpre, List.nil_append] at hf
+        try rw [hργ] at hf
+        exact (HmdB.2.1 f).2 hf
+      · apply srvMemOk_window _ _ _ A Hc0 hpre HkA
+        · first | (rw [hργ]; exact HwIds') | exact HwIds'
+        · first | (rw [hργ]; exact HwBo.1) | exact HwBo.1
+        · first | (rw [hργ]; exact Hcfg20) | exact Hcfg20
       · unfold SrvRaft.cfg
         rw [Hrvs, GMap.elem_of_list_to_set, Hid, ← Hrid]
         exact Hrmem

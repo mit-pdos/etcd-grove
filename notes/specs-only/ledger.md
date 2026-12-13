@@ -48224,6 +48224,42 @@ of raft's state is then served by the durability invariant
 No trusted text, axiom or theorem A statement changes. Theorem A's
 closure does not reach `NodeStartSpecRK` (lead 19's ClosureChk).
 
+## Member/Start lead 21: NodeStartSpecRK at the seam's own snapshot hook, #92 7665523071 (2)
+
+I-S, I-W. Date 2026-12-13. codex-1's answer (2): `seams`' `Pr` is at the
+seam's own `γf`, and the node's WAL durability hook is
+`sdK := bkImage.srvSnapSd γsd γf` (`storeDurR` fixes `νk.sd` to it), so
+`codeR_restart.lawSeam` is false at the core's trivial hook `True`.
+- `NodeStartSpecRK γr id sdK Pr Qo`: `sdK` becomes a parameter (it was
+  quantified, so every caller could pick it). Its two hook premises
+  `#Hsdr` (a received snapshot saved at the member's directory is at
+  `sdK`) and `#Hwdur` (`walSnapDur sdK σ`) leave the pre: at
+  `srvSnapSd` `#Hsdr`'s form is false (a saved `.snap.db` without the
+  data store's receipt `snapRecF γf j` is not `srvSnapSd`), and the
+  hook's evidence is the seam's, about the seam's stores. The prover of
+  `NodeStartSpecRK` takes it from `Pr` (at X04's seam: `seamPr`, codex-1's
+  hook track: the local SaveSnap evidence and the records' certificates).
+- `NewServer.specRCore`'s premise stays at the trivial hook,
+  `NodeStartSpecRK γ id (fun _ => True) K.Pr K.Qo` (the core no longer
+  builds `Hsdr0`/`Hwdur0`). Found: the core cannot pass a real hook yet.
+  Its post (`InvRaftNode`'s server row, :1876) needs
+  `□ ∀ j, γ.sdo j -∗ γ.walK.sd j` with `⌜γ.sdo = fun _ => True⌝`, which
+  is false at `srvSnapSd`. The hook moves to `srvSnapSd γsd γf` once that
+  row carries the server's own-snapshot evidence ((3b) step 5, the hook
+  track). Until then `newServer_law_image`'s and `X04.hyps`' `hNS`, and
+  RealCheck's `W61_lawSeam`, stay at the trivial hook, and are false at
+  X04's seam (as at lead 20).
+No trusted text, axiom or theorem A statement changes.
+## W06/W27 keep the armed vacancy and synced read together (#92 7665281271)
+
+I-R, I-W, I-CU. Index the internal CodeR row by the open WAL name.
+W33 arms the vacancy at the crash token's name, then packages that very
+vacancy with storeBindR after allocating the store. Keep this binding
+through restartFactsLaw. Pass two of the four available credits to Pr.
+Use sdAtR agreement to retain the installed snapshot floor in Pr and
+retain the full-length sync and history bounds at the successful read.
+The fresh path ignores the additional index. No change to the disk
+image, trusted model, or final theorem.
 ## Local SaveSnap at the synced index, #92 7664956162 and 7665501335
 
 I-W, I-B, I-S. The snapshot call commits its backend before writing
@@ -48250,6 +48286,72 @@ the current restart constructor instantiate their existing trivial
 hook until node start binds the concrete store hook. No new ghost
 state, trusted assumption or change to an operation's code.
 
+## Member/Start lead 22: the restart seam's snapshot hook, one field for node start and the start mode, #92 7665825026, 7665864688
+
+I-S, I-W. Date 2026-12-13. codex-1's own-snapshot hook (snap-own-codex1
+22654b6f2af: `rnWalTokA … Own` with `□ (∀ j, γ.sdo j -∗ γ.walK.sd j) ∗
+⌜γ.sdo = Own⌝`, `SrvLent.Own`) makes the restart core's post true at a
+real hook. codex-1's answer: `sdO = sdK = srvSnapSd γsd γf`, and the
+mode's `Own` the same.
+- `RestartSeam` gains the field `Sd : w64 → IProp GF`, the seam's WAL
+  durability snapshot hook. `RestartSeam.modeAt`'s `Own` is `K.Sd` (was
+  `True`). One hook per seam: the node's `walK.sd`, its own-snapshot
+  evidence `sdo`, and the mode's local `SaveSnap` evidence are the same
+  predicate, so the post's conversion is the identity.
+- `NewServer.specRCore`'s premise: `NodeStartSpecRK γ id K.Sd K.Pr K.Qo`
+  (was at `True`). The core calls it at `sdO := K.Sd`.
+  `newServer_law_image`'s `hNS`, `X04.hyps`' `hns` and RealCheck's
+  `W61_lawSeam` are at `(KS L γw γd γf).Sd`.
+- `KSwalk` takes `Sd : GooseLocalGS GF → GName → w64 → IProp GF` (by the
+  floor `γf`); X04's `seams` sets `Sd := bkImage.srvSnapSd
+  (memberDataNU c d bl i).γsd γf`, `storeDurR`'s and `seamPending`'s hook,
+  so `W61_lawSeam` is no longer false by its hook.
+- `builtRF_of_fresh` (no user) takes the first-start rows at `K.Sd`.
+- Consequence: `SrvLent.startOk (modeAt …)`'s `rmOpt` now owes `K.Sd ai`
+  from the snapshot's sync (codex-1's commit law at the actual floor and
+  hook, #92 7665896145), where it owed `True`.
+No trusted text, axiom or theorem A statement changes (ClosureChk below).
+
+## 2026-12-13 — Member/Start lead 23b: the restart allocation at a synced mark with a non-writing tail (`rnRestartAllocKT.law`; branch `member-seam/2026-12-13`) — RECORD (no approvals needed for untrusted changes, the user, 2026-12-12)
+
+- **Spec.** `rnRestartAllocKS.law` (`InvWalCrash.lean`, member-start lead 20), the owner-held restart's durability
+  allocation, whose only intended user is `codeR_restart.lawSeam` (W61). SpecPlan: none (ghost law).
+- **Defect.** Its input `rnRestartWal … σ 0` puts the synced lower bound at the length of the history whose client half
+  it takes. At the seam, that history is the WAL store's `H` (`storePreR`'s `walHistShK γs ½ H`), but the code knows
+  its sync only at its own lower bound `H'` (`seamPending`). Owner agreement gives `walReadsOf H' = walReadsOf H`, hence
+  `walNz H' = walNz H` and `H = H' ++ T` with every operation of `T` non-writing. That `T = []` cannot be derived
+  (`storeR_sync`: "a later non-writing suffix cannot be distinguished by abstract agreement").
+- **Evidence.** #92 7666216580 (lead 23b), and codex-1's answer 7666241552: "proceed with option 1 … keep the actual
+  synced n with the nonwriting suffix … No seam change."
+- **Change (decided, untrusted; I-W).** There is a new defs module `InvWalCrashTail.lean`.
+  - `rnRestartAllocKT.law` is `rnRestartAllocKS.law` with `rnRestartWal`'s rows spelled out at a synced mark
+    `n ≤ |Hs|` with `walNz (Hs.drop n) = []`.
+  - `rnRestartAllocKT_law_holds` allocates `rnDurBodyK` at mark `n`.
+  - The supporting lemmas transport the rows from `|Hs|` to `n`: `histOk_restart_tail`, `walHistCertsK_tail` (base at
+    `k = n`, so the tail certifies nothing), `walRead/walLastHS/walNz/walCommitLe _take_nil` (from `walRead_walNz`,
+    `walLastHS_walNz`, `walLive_append_noDrop`).
+  - `rnRestartAllocKS.law` is left in place; lawSeam will use the new law.
+- **Scope.** Defs only. Nothing in theorem A's closure reaches it. No axiom, no trusted model, and no change to the
+  final statement.
+## Member/Start lead 23a: step D, the restart core inside the bootstrap batch (`bootLen ≤ σ.commit`, k0 := min i bootLen), #92 7665864688
+
+I-R, I-N. Date 2026-12-13. Carries out `581865c880`'s change 1 in the restart core. Defect: `bootContractRC`'s
+post states `γ.cl.bootLen ≤ uint.nat i`, false at a backend committed inside the bootstrap batch (F12,
+`confRowW`'s third arm); codex-1's walk (`RestartWalkAdapter.restartWalk_adapter`) proves
+`γ.cl.bootLen ≤ σ.commit` instead.
+- `bootContractRC`'s post: `γ.cl.bootLen ≤ uint.nat i` → `γ.cl.bootLen ≤ σ.commit`; and one pure conjunct
+  added, `∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map peerURLs = some (dir f)` (the walk's own `Hdir`
+  hypothesis): inside the batch the recovered members are only the first `i` boot members, so the
+  directory's boot URLs (`ccDirOk`'s fourth conjunct) no longer follow from `Members()`' records.
+- `NodeStartSpecRK`'s premise `γr.boot.length ≤ max k0 A₀.length` (false inside the batch at the
+  recovered `k0`) → `k0 = min A₀.length γr.boot.length` (the recovered boot members, I-N). Its prover is
+  the W61 hole (`codeR_restart.lawSeam`, lead 23b); `NodeStartSpecR` is unchanged here (D(d)).
+- The core (`NewServer.wp_proofRCore`): `k0 := min i bootLen` at raft's node start and in the post; raft's
+  view at `(|A|, simple (srvMemIds 0 boot k0 A))`, the members' ids (the voters past the batch, the boot
+  prefix `bootPfx` inside it: `restart_confView`, from `confRowW` or `bootConfRows`); the apply thread's
+  rows at `restModelAt … k0` (`srvRestM_restartAt`, `srvMemOk` and `srvPeersCover` from the window,
+  `ccMembRes` at `ps.take k0`); `restart_snapOnceR` at the same membership.
+No trusted text, axiom or theorem A statement changes.
 ## Learn the commit bound after local SaveSnap, #92 7665895170
 
 I-W, I-S. For ordinary applies, raftNode.start allows a commit-only
@@ -48300,3 +48402,31 @@ no claim). `restartFactsLaw` takes the seam's `Qb γB` and code's path
 share at `γB.db` for that same `γB` (no free `DBNames`), and returns
 `K.Tk γB i0 J i`; `bind.law` and `TkS` at the same `γB`. The cap wand of
 `bornRunCode_rmSup` is at the ticket's `γB` only.
+## Record received snapshots before the WAL save, #92 7666231152
+
+I-S, I-W. The transport supplies persistent evidence of a saved snapshot
+at the receiving member. Its file alone cannot imply a receipt for this
+generation. Give the node's received-snapshot hook an NC update and one
+credit at the receive site. The live store can then certify the image or
+the removal floor before SaveSnap. The WAL consumes the persistent result
+at that exact index. A plain node can still supply its hook directly.
+No change to the storage law, the transport, or the final statement.
+
+## Member/Start lead 24b: the owner-held restart's node at a seam over one handoff law (2026-12-13)
+
+I-R, I-W, I-S, I-N. `NodeStartSpecRK γr id sdK Pr Qo` (W61, `codeR_restart.lawSeam`) is proved once, generic in the
+seam, by `raftNode_of_RestartNodeSeam` (new linking file `crash/restart/CodeRRestartSeamLinked.lean`), a copy of
+`raftNode_of_RestartNode` at `ln = some ⟨x, True, fun νk => ∀ n, ⌜n.walK = νk⌝ -∗ Qo n⟩`, over one hypothesis,
+`seamStart.law` (new defs module `crash/restart/RestartSeamStartDefs.lean`): from `Pr hw σ S`, `notCrashed` and the
+restart's facts (records' view, `StorageHoldsHF`, `σ.b ≤ |A₀| ≤ σ.commit`, cluster, snapshot certificate, both logs
+committed), an update at `⊤` giving `notCrashed` back and the owner-held row of `rnBootWal` (durability at `x`, hook
+`sdK`, history `hw`; the vacancy at `x`), `cmtBefore` and the replay seed's facts at `S` (taken by the store, which
+holds `raftState S` until the allocation), the seam's `Qo` as a one-shot wand at the node's names, and
+`isRaftNode`'s received-snapshot row at `sdK` (#92 7666584121). Its producer at X04's seam is the store's (codex-1's
+`seamHandoff`, #92 7666274921); the interface is lead 23b's 7666370735 with `Qo` linear instead of persistent and
+`A₀`'s bounds in place of `|A₀| ≤ S.commit`. Raft's view is passed as given: `RestartNode` at `(|A₀|, m)` with the
+premise's `confView` (no `min`, `|A₀| ≤ σ.commit`), `srvCfgOkN` from 23a's `m = simple (srvMemIds 0 boot k0 A₀)`.
+No trusted text, axiom or theorem A statement changes.
+- (same day, follow-up) `NodeStartSpecRK` also states raft's view: `m = Membership.simple (srvMemIds (W64 0) γr.boot
+  k0 A₀)` (I-N, the node's `srvCfgOkN` row at the start). The core passes exactly that `m`; it pins `m` for the
+  prover (lawSeam) inside the bootstrap batch, where `confView`'s `confAt` arm alone would allow the voters.

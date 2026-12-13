@@ -74,6 +74,7 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
     (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) (F : IProp GF) :
     letI : GooseLocalGS GF := atCtx L
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -82,7 +83,7 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
       (H : RestartHyps R W (DM L) WOc CU cfg γ id)
     (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
       Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
-    let K := KSwalk R W DM Pr Qo Qs cfg γ id L γw γd γf
+    let K := KSwalk R W DM Pr Qo Qs Sd cfg γ id L γw γd γf
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.memberRestartFacts γ ρo id ⊢
       iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),

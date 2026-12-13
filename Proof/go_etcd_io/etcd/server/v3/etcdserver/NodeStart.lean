@@ -140,8 +140,9 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
       -- node's arm
       rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗
       (letI := srvStor (GF := GF) γ.node; nodeArm γ.nl γ.node.cl γ.walK.x) ∗
-      -- (d6 (3b) step 2: until then `⌜γ.walK.sd = fun _ => True⌝`) the received snapshot's hook
-      □ (∀ j : w64, (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j) ∗
+      -- I-S. Record the received snapshot in this live generation before the WAL save.
+      □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗
+        £ 1 -∗ |NC={⊤}=> □ γ.walK.sd j) ∗
       isRNTransport E rv.raftNodeConfig'.transport' ∗
       rnParts E γ rv ∗
       rnFixed a rv ∗ rnTransportAddr a ↦□ rv.raftNodeConfig'.transport' ∗

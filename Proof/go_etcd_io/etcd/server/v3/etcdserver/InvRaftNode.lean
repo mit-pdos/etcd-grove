@@ -2612,9 +2612,10 @@ def isRaftNode (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
     -- (P5) the node's arm (`StartNode`'s/`RestartNode`'s), which a pending batch's record names (`rnPendRec`)
     "#Harm" ∷ (letI := srvStor (GF := GF) γ.node; nodeArm γ.nl γ.node.cl γ.walK.x) ∗
     -- (d6 (3b) step 2, 2026-12-07: until then the T6 placeholder `γ.walK.sd = fun _ => True`) the received
-    -- snapshot's hook: a snapshot saved in the member's directory, if it has one (`snapSaved`, the
-    -- transport's; `nodeSnapLocal`'s shape), is durable at the WAL's hook (`WalNamesK.sd`)
-    "#Hsd" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j) ∗
+    -- snapshot's hook (I-S). The transport's saved file lets the running store record
+    -- the image, yielding the WAL evidence in this same generation.
+    "#Hsd" ∷ □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗
+        £ 1 -∗ |NC={⊤}=> □ γ.walK.sd j) ∗
     "#Hhb" ∷ rnHeartbeatAddr r ↦□ hb ∗
     "#Htr" ∷ rnTransportAddr r ↦□ tr ∗ "#Htri" ∷ isRNTransport E tr ∗
     "#Hmsc" ∷ rnMsgSnapCAddr r ↦□ msc ∗

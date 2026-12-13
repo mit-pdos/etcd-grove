@@ -628,7 +628,7 @@ next generation's `ProtoP`, which holds them; `skel/RaftProto.lean`'s `RH := row
 abbrev ImgR.raftStart.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γs : GName),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.rows L -∗ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ R.RH L γw γs ∗ R.PreR L γs ∗ R.CodeR L .fresh
+    ⊢ R.rows L -∗ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ R.RH L γw γs ∗ R.PreR L γs ∗ R.CodeR L γw .fresh
 
 /-- **The fresh keep's handover at `Start`** (design §3; I-W, I-B, I-R, I-S; `server.go:531`, before `go s.run()`,
 `:601`): with the code's token `γh` and `notCrashed` (which refute the cell's live and crashed arms), the cell's
@@ -684,7 +684,7 @@ theorem fresh_startNode (hSt : ImgR.raftStart.spec R) [hTr : ∀ L γ, Timeless 
     ⊢ memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa -∗
       freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
       snapAvailR (GF := GF) γa 0 -∗ notCrashed (hC := L.goose_crashGS) -∗ £ 1 -∗ R.rows L ={E}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh ∗ R.CodeR L .fresh := by
+      notCrashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh ∗ R.CodeR L γw .fresh := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro #Hmi #Hcell Hth Hts #H0 Hnc Hlc Hrows
   unfold memberInvU

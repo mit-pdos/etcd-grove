@@ -221,7 +221,7 @@ theorem seam_rows_owner (γw : GName) (v : bootstrappedWAL) (w : WalAbs) (S : Ra
   simp only [catchUpRecord, catchUpStore, seamCatch, seamOpen]
   iintro ⟨⟨⟨%a, %sd, %Hs, -, -, Hp, ⟨%h, %H, %m, %hw, Ho, Hop, Hpur, -⟩, -⟩, Hrows⟩, #Hmeta⟩
   iunfold seamOwner at Ho
-  icases Ho with ⟨%γf, %γs, %g, %γb, %xc, %Hs0, %q, %hr, #Hi, #Hr, #Hgs, #Hsd, #Hb, #Hown, -,
+  icases Ho with ⟨%γf, %γs, %g, %γb, %xc, %Hs0, %q, %hr, #Hi, #Hr, #Hgs, #Hsd, #Hb, #Hown, #Hhlb,
     Hw, Hpin, #Hkeep, Harea, #Hsyn, %S', Hfix, #Himg⟩
   obtain ⟨hdir, hle, hread, he, -, hstrict⟩ := hr
   obtain ⟨B, hb⟩ := hm
@@ -255,7 +255,11 @@ theorem seam_rows_owner (γw : GName) (v : bootstrappedWAL) (w : WalAbs) (S : Ra
   · iexists g; iexact Hsd
   isplitr
   · iexists γb, xc; iexact Hb
-  ipureintro; rfl
+  isplitr
+  · ipureintro; rfl
+  iexists H
+  iframe Hhlb Hsyn
+  ipureintro; exact ⟨hread, he, hclean⟩
 
 end X04
 end member

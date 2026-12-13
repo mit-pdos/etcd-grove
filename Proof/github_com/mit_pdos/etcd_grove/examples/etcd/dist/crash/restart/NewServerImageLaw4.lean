@@ -143,9 +143,11 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       NewServer.specRCore (GF := etcdDistGF))
     -- (member-start lead 19, step F) raft's node restarted over the seam's restart input, at the member and the
     -- cluster's names at any storage registry (`specRCore`'s premise; until then the core's `hNSK`, at every seam)
+    -- (member-start lead 22) at the seam's snapshot hook (`specRCore`'s; X04's: `srvSnapSd γsd γf`, `storeDurR`'s)
     (hNS : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i) (KS L γw γd γf).Pr
+      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
+        (KS L γw γd γf).Sd (KS L γw γd γf).Pr
         (KS L γw γd γf).Qo)
     (hImg : imgRestart.law R KS c d i)
     (hBuilt : builtR.law R KS)
