@@ -20,6 +20,7 @@ Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornAlloc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestWCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataU
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
@@ -290,8 +291,92 @@ def backendHoB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
     ghostVar g.γv (1 : Qp).half BornPh.run ∗
     Robust.dataPinK g.γK x ∗ bkHandleHoU bkl γB ∗ bootClosed g.γb)
 
+/-- **The born store's initial pre-open handle** (`DataUI.isDataStoreU`): `dataStoreB` at `(γf, g)` bound to `γd` via
+`bornPinD`, with code's initial view `ghostVar g.γv ½ (.rest none)`. -/
+def isDataStoreUB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
+    dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.rest none))
+
+/-- **The client mask for `FDB`** (`DataUI.M`): `osAuMask` without `dataBN` and without the backend file invariants
+(`etcdBackendDb`). -/
+def dataMB : CoPset := (Fs.osAuMask \ ↑dataBN) \ ↑(ndot nroot "etcdBackendDb")
+
+theorem memberUN_sub_dataMB : (↑memberUN : CoPset) ⊆ dataMB := by
+  have h1 : (↑memberUN : CoPset) ## ↑Fs.osN := by unfold memberUN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑memberUN : CoPset) ## ↑Fs.osShN := by unfold memberUN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑memberUN : CoPset) ## ↑dataBN := by unfold memberUN dataBN; exact ndot_ne_disjoint nroot (by decide)
+  have h4 : (↑memberUN : CoPset) ## ↑(ndot nroot "etcdBackendDb") := by
+    unfold memberUN; exact ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩,
+    fun hn => h4 q ⟨hq, hn⟩⟩
+
+/-- **The born store's `DataUI` (`FDB`)**: replaces M1's `FDU` on `X04.member`, pairing `dataInvB`, `isDataStoreUB`,
+`isDataStoreOB`, `backendB`, `backendHoB`, `finB`, `preFinB_U`, and `finShotB_U`. -/
+def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) : DataUI GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  { isDataStoreU := isDataStoreUB c img eqD L
+    isDataStoreUD := isDataStoreUB c img eqD L
+    isDataStoreUM := isDataStoreUB c img eqD L
+    isDataStoreUS := isDataStoreUB c img eqD L
+    isDataStoreO := isDataStoreOB c img eqD L
+    dataInvU := dataInvB c img eqD L
+    backendU := backendB c img eqD p L
+    backendHoU := backendHoB c img eqD L
+    snapU := fun _ _ => iprop(False)
+    openCertU := openCertU p.cl
+    preFinU := preFinB_U
+    preFinU_timeless := preFinB_U_timeless
+    finShotU := finShotB_U
+    finShotU_persistent := finShotB_U_persistent
+    cl := p.cl
+    finU := finB c p L
+    M := dataMB }
+
+theorem FDB_M (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) :
+    (↑memberUN : CoPset) ⊆ (FDB c img eqD p L).M := memberUN_sub_dataMB
+
+/-- Extract the machine's `osSharedInv R0` from `RestDBw`. -/
+theorem restDBw_si (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w : WalAbs) (L : GooseLocalGS GF) (dd : DA) :
+    RestDBw c img eqD w L dd ⊢ □ ∃ R0 : Fs.Roots, Fs.osSharedInv (L := atCtxD L) R0 := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro H
+  iunfold RestDBw at H
+  iunfold RestDBwP at H
+  icases H with ⟨-, ⟨%R0, %jd, %hd, %om, %os, %M, %E, -, -, -, -, Hroot⟩, -⟩
+  iunfold dataRootW at Hroot
+  icases Hroot with ⟨-, -, #Hsi, -⟩
+  imodintro; iexists R0; iexact Hsi
+
+/-- **`RestDBw` crosses a crash at rest with the same WAL `w`** (for `restTransfer` and `restTransferD`, with no
+`walAbsCrash w w` premise). -/
+theorem restDBw_crash_same [HasExt idIssueExt] (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (w : WalAbs) (d : DA) (R : Roots) (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBw c img eqD w L d -∗ dataInU L L' Q R c.dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
+      RestDBw c img eqD w L' d := by
+  iintro #Himg HR Hin Hic
+  iunfold RestDBw at HR
+  iunfold RestDBw
+  imod restDBwP_crash Q L L' V' c img eqD (fun h => h) noWin noWin False
+    (fun _ _ h hu => hu h) (fun _ => rfl) (rmLawW w d) (rmLawW w d)
+    (rmLawW w d.removed) d R hfs hdf $$ Himg [] [] HR Hin Hic with (H | ⟨%hF, -⟩)
+  · iintro !> %k H; iexact H
+  · iintro !> %k H
+    iapply rmLawW_mono w d d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ H
+  · imodintro; iexact H
+  · exact hF.1.elim
+
 /-- **Pinned fresh-path allocation (`dataAllocB_pinned`)**: allocates `γd` bound to `γf` via `bornPinD`, returning
-`dataAbsU γd ½ dd`, `dataInvB`, `PreDB`, `preFinB_U`, and code's initial view `ghostVar g.γv ½ (.rest none)`. -/
+`dataAbsU γd ½ dd`, `dataInvB`, `PreDB`, `preFinB_U`, and `isDataStoreUB`. -/
 theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset)
     (dd : DA) (Cl : List LogEntry) (w : WalAbs)
@@ -300,10 +385,7 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ RestDBw c img eqD w L dd -∗ skelClb c.γ.cl Cl ={E}=∗
       ∃ γd : GName, dataAbsU (GF := GF) γd (1 : Qp).half dd ∗
-        dataInvB c img eqD L γd ∗ PreDB L γd ∗ preFinB_U γd ∗
-        (∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
-          dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-          ghostVar g.γv (1 : Qp).half (BornPh.rest none)) := by
+        dataInvB c img eqD L γd ∗ PreDB L γd ∗ preFinB_U γd ∗ isDataStoreUB c img eqD L γd := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hnsp : ¬ Skel.Model.walSyncedPos (walOf w) := by
     obtain ⟨hwU, -⟩ := (skelK_armU_iff c.γ.cl Cl w dd).1 hU
@@ -338,9 +420,64 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   · iunfold PreDB; iexists γf, g; iframe Hbd Htok Hpend; ipureintro; exact hgn
   isplitl [Hpf]
   · iunfold preFinB_U; iexists γf, g; iframe Hbd Hpf; ipureintro; exact hgn
-  · iexists γf, g; iframe Hbd HDS Hv; ipureintro; exact hgn
+  · iunfold isDataStoreUB; iexists γf, g; iframe Hbd HDS Hv; ipureintro; exact hgn
 
 end handles
+
+section memberAllocB
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+
+/-- **Combined WAL + pinned born data store allocation at member `i` (`W41_D39_D40_alloc` for `FDB` + `PreDB`)**. -/
+theorem allocB_stores_pinned (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU etcdDistGF) (Hd : d.WellFormed)
+    (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset)
+    (Cl : List LogEntry) (hU : (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).armU Cl w dd) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
+    ⊢ skelClb (memberClD c d bl).γ.cl Cl -∗
+      WalU.RestW (memberWalLoc (memberNameD d i)) L w -∗
+      RestDBw (memberDataNU c d bl i) img eqD w L dd ={E}=∗
+      ∃ γw γd : GName,
+        walAbsU γw (1 : Qp).half w ∗
+        (WalU.FW (memberWalLoc (memberNameD d i)) L).walProbeU γw ∗
+        (WalU.FW (memberWalLoc (memberNameD d i)) L).walInvU γw ∗
+        dataAbsU γd (1 : Qp).half dd ∗
+        (FDB (memberDataNU c d bl i) img eqD p L).isDataStoreU γd ∗
+        (FDB (memberDataNU c d bl i) img eqD p L).dataInvU γd ∗
+        WalU.PreW L γw ∗
+        PreDB L γd ∗
+        WalU.walUnlentU (hG := ⟨G, atCtx L⟩) γw ∗
+        (FDB (memberDataNU c d bl i) img eqD p L).preFinU γd := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+  obtain ⟨-, hdf⟩ := memberDataNU_paths c d bl i Hd
+  obtain ⟨hno, -, -⟩ := armU_noRecord_img (memberClD c d bl).γ.cl Cl w dd hU
+  have hu : w = .none ∨ ∃ md m, w = .made md [] m := walOf_hist_nil.1 hno
+  simp only [WalU.FW, WalU.PreW, WalU.RestW, FDB]
+  iintro #Hcl Hw Hd0
+  imod WalU.walU_alloc (memberWalLoc (memberNameD d i)) w E hu $$ Hw with ⟨%γw, Hwa, Hpr, Hwi, Hpw, HU⟩
+  imod dataAllocB_pinned (memberDataNU c d bl i) img eqD L E dd Cl w etcd_theFs hdf hU $$ Hd0 [Hcl]
+    with ⟨%γd, Hda, #Hdi, Hpd, Hpf, His⟩
+  · iunfold skelClb at Hcl; iunfold skelClb; simp only [memberDataNU]; iexact Hcl
+  imodintro
+  iexists γw, γd
+  isplitl [Hwa]; · iunfold walAbsU; iunfold walAbsU at Hwa; iexact Hwa
+  isplitl [Hpr]; · iexact Hpr
+  isplitl [Hwi]; · iexact Hwi
+  isplitl [Hda]; · iunfold dataAbsU; iunfold dataAbsU at Hda; iexact Hda
+  iframe His Hdi Hpw Hpd Hpf
+  iunfold WalU.walUnlentU at HU
+  iunfold WalU.walUnlentU
+  iexact HU
+
+end memberAllocB
 
 end Skel
 end etcd_dist
