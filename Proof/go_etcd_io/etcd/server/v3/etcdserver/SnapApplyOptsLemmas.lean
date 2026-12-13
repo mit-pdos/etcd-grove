@@ -15,6 +15,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ForceSnapsho
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentIndex
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Revoke
+public import Proof.go_etcd_io.etcd.server.v3.lease.GuardLaws
 
 @[expose] public section
 
@@ -165,13 +166,14 @@ theorem snap_isAlarmStore (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp 
 
 theorem snap_isAuthStore (M : auth.AuthMode) (al ast lp cl : Loc) (RD : IProp GF) (d' : mvcc.KBReal)
     {U : w64 → Option (List GoString)}
-    (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) :
-    authApplyOkM M ast RD ∗ backend.isBackend d'.γB d'.P W Pk d'.be ∗ backend.plHookRO d'.γB g ⊢
+    (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    authApplyOkM M ast RD ∗ backend.isBackend d'.γB d'.P W Pk d'.be Pr ∗ backend.plHookRO d'.γB g ⊢
     apply.isAuthStore (auth.authIface ast) (fun _ => Pk) g (srvBkTie d') RD M
       (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) := by
   iintro ⟨#HisAuth, #HB, #Hhook⟩
   iunfold authApplyOkM at HisAuth
-  iapply HisAuth $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) HB Hhook [] []
+  iapply HisAuth $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) %Pr HB Hhook [] []
   · ipureintro; exact hgnn
   · iapply srvRestRWH_lens_auth
 
@@ -225,6 +227,22 @@ theorem srvRestRWH_lessorLens [go_etcd_io.etcd.server.v3.storage.backend.Assumpt
   iapply Hback $$ %r' [] Hl'
   ipureintro
   intro n hn; subst hn; exact hr' hlr
+
+/-- (I-L; G1, D67 lead 20, codex-1's #92 7682680713 test) **At a cluster that grants no lease, a granted lease's put
+keeps any `Pr`**: the lessor's guard is `srvGrantGuard false on` (`NewLessor`'s `lessorGuard`), so a lease granted
+(`leaseGranted`, `Grant`'s precondition in `isApplyLessor`) gives `▷ False` (`guard_of_granted`), and `rbUpdS`'s update
+is under a fancy update, which takes the later off the pure fact. What `Grant`'s put right at the server's `srvPr` needs
+in place of `rbUpdS_true`. -/
+theorem rbUpdS_of_granted_noGrant (γl : GName) (on : Bool) (id : w64)
+    (Pr : GMap GoString backend.BktData → IProp GF) (S : GoString → Prop) (r r' : GMap GoString backend.BktData) :
+    lease.lessorGuard γl (srvGrantGuard false on) ∗ lease.leaseGranted γl id ⊢ backend.rbUpdS Pr S r r' := by
+  iintro ⟨#Hg, #Hgr⟩
+  ihave Hl := lease.guard_of_granted γl _ id $$ [$Hg $Hgr]
+  iunfold srvGrantGuard at Hl
+  iunfold backend.rbUpdS
+  iintro %v0 %v1 %_ %_ %_ -
+  imod Hl with %h
+  exact absurd h.1 (by decide)
 
 /-- **The new options' lessor** (R4, 2026-11-07: over mvcc's API, `apply.isApplyLessor_of_lessorInv`
 as restated by R2, at the store's name `γ`, the tie `srvBkTie d'`, the batch lock `Pk` and hook `g`;

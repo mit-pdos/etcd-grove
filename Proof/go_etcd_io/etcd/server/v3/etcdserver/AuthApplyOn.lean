@@ -48,7 +48,7 @@ theorem authApplyOkM_on
       authApplyOkM (.on γa) stl (auth.authRd stl R (.on γa)) := by
   iintro ⟨#Hpkg, #Hinv⟩
   iunfold authApplyOkM
-  iintro !> %d %W %Pk %f %RW - - %_ -
+  iintro !> %d %W %Pk %f %RW %_ - - %_ -
   iapply (apply.isAuthStore_of_authInv hPut hRange hDel hAdmin hEn hRev stl R (.on γa) (fun _ => Pk) f
     (srvBkTie d) RW)
   iframe Hpkg Hinv

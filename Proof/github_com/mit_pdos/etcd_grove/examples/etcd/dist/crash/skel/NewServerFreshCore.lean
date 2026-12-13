@@ -2175,7 +2175,8 @@ theorem NewServer.wp_proofFreshCore
       (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn HlP
     $$ [$Hpkg $Hlbe $Hlcfg $Hlmt $HlinvM $HBs $Hhooks]
   ihave #Hast0 := snap_isAuthStore (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' RD ({ d with cm := true } : mvcc.KBReal)
-      (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn $$ [$HisAuth $HBs $Hhooks]
+      (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook Hhknn
+      (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) $$ [$HisAuth $HBs $Hhooks]
   ihave #Hast : apply.isAuthStore ast (fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) hook
       (srvBkTie ({ d with cm := true } : mvcc.KBReal)) RD M
       (srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot)))) $$ []

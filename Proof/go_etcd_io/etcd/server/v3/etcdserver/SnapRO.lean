@@ -107,10 +107,13 @@ instance alarmApplyOk_persistent (a : Loc) : Persistent (alarmApplyOk (GF := GF)
 /-- **The auth store `stl`'s apply contract on whichever backend it is on, in the auth mode
 `M`** (the auth plan's E2i, 2026-10-26; until then in the mode `off` only, `authApplyOk`): with
 the store's verdicts in the mode `M`; the real store in the mode `on γa` meets it (`authApplyOkM_on`,
-`AuthApplyOn.lean`; its admin clauses vacuous there, `apply.adminAdmitted`). -/
+`AuthApplyOn.lean`; its admin clauses vacuous there, `apply.adminAdmitted`). (I-L; G1, D67 lead 20) At a backend of any
+batch-lock `Pr`: the clauses that write are the admin ones, vacuous, so the real store's contract reads nothing of the
+backend (`authApplyOkM_on` drops it), and the server's backend at its installed `Pr` (`srvPr`) is one. -/
 def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
-  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
+  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF)
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ authBeOn stl d.be) -∗
     apply.isAuthStore (auth.authIface stl) (fun _ => Pk) f (srvBkTie d) RD M RW)
 
@@ -119,8 +122,9 @@ def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
 `alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`); its
 admin clauses vacuous (`apply.adminAdmitted`, #89 step 1d.0, 2026-12-05). -/
 def authApplyOk (stl : Loc) (RD : IProp GF) : IProp GF :=
-  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
+  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF)
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ authBeOn stl d.be) -∗
     apply.isAuthStore (auth.authIface stl) (fun _ => Pk) f (srvBkTie d) RD .off RW)
 
