@@ -192,6 +192,8 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     γn.cl = (memberClD c d bl).γ.cl →
     νk.sd = bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf →
     (∃ cid, h.md = walMetaEnc (memberIdD d i) cid) →
+    -- (WAL lead 57) the lender's snapshot location at the member's (`memberRH`'s lender arm), for the conversions
+    γn.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd →
     ImgR.walCrash (member c d bl i a) L ((member c d bl i a).SD L γd γf) ((member c d bl i a).WLb L γf)
       iprop(memberRowsD c d bl i ∗ rnDurInvK γn (memberIdD d i) νk h ∗ isCluster γn.cl srvClusterN ∗
         (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
@@ -202,7 +204,7 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
           (memberSdL (G := G) (memberDataNU c d bl i).γsd L) γw x ∗
         lendRecP (memberWalLoc (memberNameD d i)) γw h νk)
       iprop(token (GF := etcdDistGF) γK ∗ nodeCrashTok γn.cl (memberIdD d i) νk.x ∗ WalU.preW γw) := by
-  intro hcl hsd hmd
+  intro hcl hsd hmd _hsl
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI := srvStor (GF := etcdDistGF) γn
   intro L' Q V' hL' hQ
@@ -275,7 +277,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
       (memberDataNU c d bl i).γsd L γw γs $$ [HRH]
   · iExactEq HRH; rfl
   iunfold memberRH at HRH'
-  icases HRH' with (⟨%γn, %γB, %γK, %x, %hcl, #Hlend, Hnct, HK⟩ | Hts2)
+  icases HRH' with (⟨%γn, %γB, %γK, %x, %hcl, %hsl, #Hlend, Hnct, HK⟩ | Hts2)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hts Hts2
   ihave HnU' : □ (WalU.walUnlentU (GF := etcdDistGF) γw -∗ False) $$ []
@@ -302,7 +304,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   ihave Hpin' : walPinPend (GF := etcdDistGF) γf $$ [Hpin]
   · iExactEq Hpin; rfl
   imod WalKeepR.walLbF_setFresh hns γf γw νk.γc $$ Hb0 H0' Hpin' with ⟨#Hpf, #Hconv⟩
-  have hk' := freshKeep_walCrash c d bl i a hBF hlb L γd γf γn νk wh γB γK γw x hcl hsd' hmd
+  have hk' := freshKeep_walCrash c d bl i a hBF hlb L γd γf γn νk wh γB γK γw x hcl hsd' hmd hsl
   obtain ⟨hrk0, hrkx⟩ := hrk
   subst hrkx
   imodintro

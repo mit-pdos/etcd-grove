@@ -342,7 +342,12 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
         $$ Himg Hdet [HC] Hwi HDS Hpw Htok Hpend Hbp Hwh Hda [HRH] Hts [Hcl] Hl2 Hcr Hrest Hic Hos
         with ⟨%md, %d', %C', HC', %hp, Hwr, Hdr, Hrs, Hvac⟩
     · iExactEq HC; simp only [memberDataNU]
-    · iExactEq HRH; rfl
+    · icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, -, #Hinv, Hntok, HK⟩ | Hts2)
+      · ileft
+        iexists γ, γB, γK, x
+        iframe Hinv Hntok HK
+        ipureintro; exact hcl
+      · iright; iexact Hts2
     · iExactEq Hcl; simp only [memberDataNU]
     imodintro
     iexists md, d', C'
