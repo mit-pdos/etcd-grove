@@ -51,7 +51,7 @@ theorem restart_touchData (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (γd 
     {{ (err : GoInterface), RET #err; (member c d bl i (pinInputs a)).CodeD (atCtx L) γd γf ∗
         ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} := by
   letI : ∀ j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L γf
-  exact dataBornTouchData_wp L (G := G)
+  exact dataBornTouchData_wpC L (G := G)
     (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
     (memberDataNU c d bl i) (image c d bl) sameImage γd γf ((pinInputs a).lb L γf) cfg hc.1.symm
 

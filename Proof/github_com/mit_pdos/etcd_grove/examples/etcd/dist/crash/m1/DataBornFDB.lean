@@ -458,7 +458,7 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
     iexists γf, g
     iframe Hpin Hs Hv
     isplitr; · ipureintro; exact hg
-    iexists none; iexact Hpc
+    iexists (none, none); iexact Hpc
   iframe HQ
   iunfold snapUB
   iexists γf, g, w0

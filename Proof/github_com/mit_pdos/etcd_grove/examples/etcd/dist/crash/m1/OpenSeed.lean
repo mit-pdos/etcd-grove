@@ -275,7 +275,7 @@ theorem wp_openSeed [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   icases Hout with ⟨#Hci, -, -⟩
   iframe Hnew Hci HLD
 
-/-- I-L, I-B. **The seeded row survives `Finalize`'s stage bump** (`1 → 2`, `kbStageB_finalize`, credit-free): over the
+/-- I-L, I-B. **The seeded row survives `Finalize`'s stage bump** (`0 → 2`, `kbStageB_finalize`, credit-free): over the
 open's commit invariant at `Pr := openSeedPr`, with `bOpen` and `notCrashed`, the update runs inside the running record
 (`cmtInvKc_updKB_open`), `Last Dc` and `Dc` kept; the stage share and the pre-finalize row come back at `2`. -/
 theorem openSeed_finalizeStage (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (IC : Data → Data → IProp GF)
@@ -283,15 +283,15 @@ theorem openSeed_finalizeStage (c : DataNU) (γf γb γpf : GName) (r : Option N
     (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (q : Qp) (E : CoPset)
     (hE : (↑cmtN : CoPset) ⊆ E) :
     ⊢ cmtInvKc γ P W Pk i0 (kbStageB c γf γb r) IC Out gic gout γt Hk Pr -∗
-      bOpen γ q -∗ notCrashed -∗ monoNatAuthOwn γb (1 : Qp).half 1 -∗ token γpf ={E}=∗
+      bOpen γ q -∗ notCrashed -∗ monoNatAuthOwn γb (1 : Qp).half 0 -∗ token γpf ={E}=∗
       bOpen γ q ∗ notCrashed ∗ monoNatAuthOwn γb (1 : Qp).half 2 ∗ preFinB γpf γb 2 := by
   iintro #Hci Ho Hnc Hb Ht
   iapply (cmtInvKc_updKB_open γ P W Pk i0 (kbStageB c γf γb r) IC Out gic gout γt Hk Pr q E hE
-    iprop(monoNatAuthOwn γb (1 : Qp).half 1 ∗ token γpf)
+    iprop(monoNatAuthOwn γb (1 : Qp).half 0 ∗ token γpf)
     iprop(monoNatAuthOwn γb (1 : Qp).half 2 ∗ preFinB γpf γb 2)
     (fun Dl Dn => by
       iintro HK ⟨Hb, Ht⟩
-      imod kbStageB_finalize c γf γb γpf r Dl Dn $$ Hb HK Ht with ⟨Hb, HK, Hpf⟩
+      imod kbStageB_finalize c γf γb γpf r Dl Dn 0 (by omega) $$ Hb HK Ht with ⟨Hb, HK, Hpf⟩
       imodintro
       iframe HK Hb Hpf)) $$ Hci Ho Hnc
   iframe Hb Ht

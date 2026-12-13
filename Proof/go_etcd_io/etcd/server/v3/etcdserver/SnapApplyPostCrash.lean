@@ -117,7 +117,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HEv,
     #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt, HcrO, HWtn, Htl, Hlgr, Hai, Hatt,
     Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HckN, HokN, HRD0, -⟩
-  obtain ⟨hP', hcm', hm0, hbr', hcov, hgnn, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -, -, -, ho11, ho12⟩ :=
+  obtain ⟨hP', hbP, hcm', hm0, hbr', hcov, hgnn, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -, -, -, ho11, ho12⟩ :=
     Hpure
   -- the store's handle (the server's store invariant's)
   ihave #Hsrv3 := Hsrv
@@ -133,7 +133,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   imod (token_alloc (GF := GF)) with ⟨%γL, HtkL⟩
   imod srvShare_alloc Hp E.γ d' γL _ $$ HmB with ⟨HmB, HrQL, #HshL⟩
   -- step 2: the server's view
-  ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hgnn
+  ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
   · iframe #
   -- step 3: the new applier's options

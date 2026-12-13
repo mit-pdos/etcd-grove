@@ -254,9 +254,9 @@ def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v
 
 /-- **The born store's open backend handle** (`DataUI.backendU`) at `Finalize`'s stage `fin`:
 carries `dataStoreB`, code's view half at `BornPh.run u x` at the run pin `x` (its registry entry beside it),
-`bootOpened g.γb`, the backend's `cmtInvKc` at `kbStageB c x.2.2.2 g.γb x.2.2.1` (with concrete cap receipt
+the backend's `cmtInvKc` at `kbStageB c x.2.2.2 g.γb x.2.2.1` (with concrete cap receipt
 `Out := fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))` and existential `(Hk, Pr)` over `cmtInvLastR`, for
-`Finalize`'s credit-free `1 → 2` stage bump via `backend.cmtInvKc_updKB_open`), the `Close` pieces `bkCloseB`
+`Finalize`'s credit-free stage bump to 2 via `backend.cmtInvKc_updKB_open`), the `Close` pieces `bkCloseB`
 (at any `Pr`, with `bOpen γB 1`), and at `fin = false` the pre-`Finalize` rows `backendRowsB … false`. -/
 def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
@@ -269,7 +269,7 @@ def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.run u x) ∗
-    Robust.dataPinK g.γK x ∗ bootOpened g.γb ∗
+    Robust.dataPinK g.γK x ∗
     cmtInvKc γB P W Pk x.2.1 (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
     bkCloseB bkl γB ∗
@@ -306,7 +306,8 @@ def isDataStoreUB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ ∃ p : Option Nat, ghostVar g.γpv (1 : Qp).half p)
+    ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+    ∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p)
 
 /-- (I-S, I-F; Data/K1 lead 23/25, #92 7666083999, 7666881615) **The born store's snapshotter handle, common core**
 (first start and restart): the data roots' pin `g.γR` at `R`, code's fraction `q` of the root's call permission
@@ -528,7 +529,7 @@ theorem restDBw_crash_same [HasExt idIssueExt] (Q : OsState → OsState → Prop
   iunfold RestDBw at HR
   iunfold RestDBw
   imod restDBwP_crash Q L L' V' c img eqD (fun h => h) noWin noWin False
-    (fun _ _ h hu => hu h) (fun _ => rfl) (rmLawW w d) (rmLawW w d)
+    (fun _ _ h hu => (hu h).elim) (fun _ => rfl) (rmLawW w d) (rmLawW w d)
     (rmLawW w d.removed) d R hfs hdf $$ Himg [] [] HR Hin Hic with (H | ⟨%hF, -⟩)
   · iintro !> %k H; iexact H
   · iintro !> %k H
@@ -559,7 +560,7 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   imod dataAbsU_alloc_pin dd with ⟨%γd, Hd1, Hd2, Hpin⟩
   imod dataOpenB_boot_pin c img eqD L E γd dd Cl [] (walLbF (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
-      hfs hdf hImg (fun _ hj => by cases hj) (fun _ => hw)
+      hfs hdf hImg (fun _ hj => by cases hj) (fun _ _ hj => by cases hj) (fun _ => hw)
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       hprov (fun _ h1 h2 => ⟨h1, h2⟩) $$ Hr Hcl Hd1
       with ⟨%γf, %g, %hgn, -, #Hbp, -, #HDS, Htok, Hcode, Hpf, Hpend⟩

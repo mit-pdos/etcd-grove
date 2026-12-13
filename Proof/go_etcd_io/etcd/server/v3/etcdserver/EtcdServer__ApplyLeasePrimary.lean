@@ -148,7 +148,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   ihave %HdB : ⌜d = B⌝ $$ [Htie]
   · rw [HBp.1]; iunfold srvBkTie at Htie; iexact Htie
   subst HdB
-  obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok⟩ := HBp
+  obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok, -⟩ := HBp
   ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ []
   · rw [hPkd]; iapply backend.isBackendS_isBackend; iexact HBe
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []

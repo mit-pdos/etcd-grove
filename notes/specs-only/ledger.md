@@ -51084,6 +51084,12 @@ store cannot meet ((5)). Change (decided, untrusted; OSB is proved over `OpenBac
 pre, `newPostKM … Pr Hk` and `openOutM … Pr Hk` in the success post, exactly `OpenBackend.spec`'s change. Callers at
 the trivial ones take `openPreR_of_openPre`.
 
+## I-F, I-S. W06's restart prefix carries code's provenance half (Data/K1 lead 39, 2026-12-13)
+
+- Spec: `X04.restart_data_prefix`'s `M`/`S` and `restart_after_snapshot`'s `hBackend` `S` (`m1/RestartSnapshotLinked.lean`, robust-int 187bf6cf4d7).
+- Defect: at decision (A') (26c49c2f1bd) `CodeDB` holds code's half of `DataGB.γpv`; the prefix dropped it, so `restart_data_prefix` failed to build after the merge.
+- Change: `M` and `S` gain `∗ ∃ p, ghostVar g.γpv ½ p` (the same framing as codex-1's local ledger entry 0982b4329ec, #92 7670825673). This is an untrusted intermediate that is stronger for the backend producer, with no new allocation.
+- Decision: done (a99550d6976).
 ## I-F, I-S. Preserve the code provenance across W06 (#92 7670825673)
 
 - At K1's 26c49c2f1bd, CodeDB gives the caller half of the provenance at some p.
@@ -51115,3 +51121,261 @@ the trivial ones take `openPreR_of_openPre`.
   such a contract (`csContractA_lend`), so the pre asks the caller for less and each proved spec claims more. That is the
   class of stronger read-lending store contracts that ruling 4 approved. `txn.*.spec` claim more in the same way. No
   axiom, no trusted text, no change to the final statement.
+## I-F, I-B. The open's view: `DataGB.γpv` holds `(d.prov, d.db)` (Data/K1 lead 40, 2026-12-13)
+
+- **Spec.** `dataRepB`, `CodeDB` (`m1/DataBorn.lean`), `isDataStoreUB` (`m1/DataBornFreshUI.lean`), `dataOpenB_pin`'s
+  allocation (`m1/DataBornOpen.lean`), `Remove`'s update (`m1/DataBornRemove.lean`), W06's `M`/`S`
+  (`m1/RestartSnapshotLinked.lean`).
+- **Defect.** The born open's commit (`rest → ropen`, at `newFileM`'s update) is an update at a data `D` the caller names
+  before the call: `bootstrapBackend.spec`'s first-start `D0` and `specRestartAtM`'s `D` are spec parameters, and the
+  update's `openFileC h "db" D` must meet the store's `dbRowP` file `fileHoldsMDurCI i D'` at the commit (`D = D'`).
+  Code holds no knowledge of `d.db`: both halves of `dataAbsU γd` are in shared invariants, the same gap decision (A')
+  closed for `d.prov`. A peek cannot help (nothing pins `d.db` between the peek and the commit).
+- **Change (decided, untrusted).** Extend (A')'s view rather than add a second one: `γpv`'s value is the pair
+  `(d.prov, d.db)` (`dataRepB`'s half `ghostVar g.γpv ½ (d.prov, d.db)`, code's `∃ p : Option Nat × Option Data`). The
+  open reads both `r` and `D` from code's half; agreement gives `(r, some D) = (d.prov, d.db)`. `Remove` sets both
+  halves to `d.removed`'s `(none, none)`. The open's commit (`d ↦ openStep d`) sets them to `(p, some D)`. I-F/I-B: one
+  fact in one place (the representation), every sub-state.
+- **Not refutable.** Allocated at the actual `(d.prov, d.db)`; the only steps that change `d.db` or `d.prov` while the
+  representation's half is held (`Remove`, the open) hold code's half and update both. The running arm's install
+  (`ren`) changes both too; it is not yet ported to the born store and must update `γpv` from a code half when it is.
+- **Polarity.** Untrusted defs; no `DataGB` field added (the value type changes), no axiom or trusted model.
+
+## I-F, I-B. The removal window at any stage while the claim is unchanged (Data/K1 lead 41, 2026-12-13; coordinator ruling (a) on #92 7671094775)
+
+- **Spec.** `bornWin` (`m1/DataBorn.lean`), the window lemmas `restCB_lend`/`restCB_winFocus`/`bornRep_lend`/
+  `bornRep_focus`/`bornRmAU`, the probe `bornWin_closed` (`m1/DataBornRemove.lean`), and `restDBwP_crash`'s window
+  premise `hWo` (`m1/DataURestWCrash.lean`).
+- **Defect.** The born open (`bootstrapBackend`'s `newFileM` update, `dataOpenUpdC`) needs code to hold half the claim
+  on `member/snap`'s `db` before the call, at a restart too (stage 3). The `rest` arm lends that half only through the
+  removal window `rest (some (js, hs0, hw)) none`, and `bornWin` opened it only at stage 0.
+- **Change (decided, ruling (a)).** One meaning for the window's value, "code holds half the `db` claim":
+  `bornWin v n s u := u.map (…) = v ∧ (v ≠ none → n = 0 ∨ u = some s.2)`. The window may be open at any stage while
+  the claim is the rest claim `s.2`; only a step that changes the claim needs stage 0. No new `rest` field (option (b)
+  rejected). `Remove`'s unlink (`restCB_winFocus`, the only claim-changing step) takes `n = 0`, which `bornRep_focus`
+  reads off the rest arm's `noRecord w0 → n = 0` beside code's boot pin at `noRecord w0` (the fresh path's): the rest arm
+  at stage 1 is ruled out there. The lend (`restCB_lend`, `bornRep_lend`) needs no stage. A crash with the window open
+  at the rest claim keeps the data (`restDBwP_crash`'s `hWo` may answer `u = some s.2`: the claim is whole at `s.2`).
+  `bornWin_closed` now says: beside a WAL with a record, an open window holds the rest claim (no reset).
+- **Not refutable.** Weakens a pure conjunct of the rest arm; every existing `bornWin` producer (`bornWin_none`, the lend
+  at `h = s.2`, the focus at `n = 0`) meets it.
+- **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition.
+
+## I-B, I-F. The restart's code handle carries `bootClosed` (Data/K1 lead 41, 2026-12-13)
+
+- **Spec.** The member contract's `CodeD` (`skel/RealRowsLinked.lean`'s `extra`), W06's `M`/`S` and `hBackend`'s `S`
+  (`m1/RestartSnapshotLinked.lean`); new `CodeDBc` beside `CodeDB` (`m1/DataBorn.lean`).
+- **Defect.** The born open's restart update (`bornOpenGlue`'s payload update at a restart) must know the data's stage
+  is closed (`n ≥ 3`): then `n < 2 → preCreateB` is vacuous and the guard `n < 3` is false (`dbCertS`). The rest arm
+  only says `noRecord w0 → n = 0`, and W06's `S` held nothing on the stage. `dataOpenB_pin` gives `□ (⌜¬ noRecord w⌝ →
+  bootClosed g.γb)`, and the restart's producer (`RealRowsLinked.dataOpen`) knows `¬ noRecord w`, but dropped it.
+- **Change (decided, untrusted).** The member contract's `CodeD` (only the restart's open produces it; the fresh path
+  uses `isDataStoreUB`) becomes `CodeDBc`: `CodeDB`'s content and `□ bootClosed g.γb` at the same `g`. `CodeDBc_split`
+  lends `CodeDB` out and back (TouchDirAll of the data directory), the `g`s agreeing through `gnAtB`. W06's `M` and `S`
+  carry `□ bootClosed g.γb`. `CodeDB` (fresh and restart's shared lemmas) is unchanged.
+- **Not refutable.** Produced at `RealRowsLinked.dataOpen` from `dataOpenB_boot_pin`'s guard and its `hnr : ¬ noRecord w`.
+- **Polarity.** Untrusted: a stronger restart handle for the backend's producer. No axiom or trusted model. ClosureChk of
+  `etcdBootCOff_img`'s type to be run (the member contract's `CodeD` may be in its closure).
+
+## I-S, I-B. The floor is 0 at the boot rest (Data/K1 lead 42, 2026-12-13)
+
+- **Spec.** `dataBodyB`'s `rest` arm (`m1/DataBorn.lean`), its payload (`dsKBFZ`, `bornFloorZ`, new in
+  `m1/DataBornStage.lean`), `dataOpenB_pin`'s floor allocation, `bornPay_alloc`, `rmLiveB_of_lawS`
+  (`m1/DataBornOpen.lean`).
+- **Defect (lead 41's finding).** The fresh open at `D = ∅` (`d.db = none`) needs `floorRowB γf γc` with the cap `γc`
+  at `metaIdx ∅ = 0`, so the floor must be 0. The rest arm's floor at `d.db = none` was unconstrained: `Remove` at stage 0
+  keeps the floor `f ≤ metaIdx D_old` of data left by a crash after `Finalize` and before the WAL's first record (no record,
+  so the fresh path; post-`Create` data, `metaIdx D_old` possibly nonzero), and `dataOpenB_pin` allocated the floor at
+  `metaIdx D` whatever the WAL.
+- **Change (decided, coordinator-approved direction).** (1) The floor is allocated at 0 beside a WAL with no record
+  (`f0 := if noRecord w then 0 else metaIdx D`); `bornFloor`'s `f ≤ metaIdx D` still holds. (2) The rest arm says
+  `n = 0 → f = 0` of its floor, in both branches of its `orow` (`dsKBFZ c γf (n = 0)`, and the floor alone with
+  `n = 0 → f = 0`). `dsKBFZ` gives `dsKBF` (`dsKBFZ_dsKBF`), so the payload's consumers are unchanged.
+- **Soundness (every path into `rest` at `n = 0`).** The stage `g.γb` is a monotone counter allocated at 0 exactly beside
+  a WAL with no record, and the open moves it to 1 (fresh) or keeps it at 3 (restart): so `rest` at `n = 0` is only ever
+  before this generation's open. (i) Alloc: `f0 = 0` at `noRecord w`. (ii) `Remove` (`d.db := none`, needs `n = 0`):
+  keeps `f`, which is 0 by the conjunct. (iii) The other rest steps (mkdir, touch, the snap window, the lend and its
+  return, an aborted open) keep the floor and `d.db`. (iv) A crash: the next generation re-allocates the floor (i).
+  Nothing raises the floor in `rest` (only the payload's steps in `ropen`/`ren`/`run`, at `n ≥ 1`).
+- **Side conditions.** `rmLiveB_of_lawS`'s `hf0` (k ≤ f0 for the removal law's indices) is used only when `rmLawW` is
+  non-vacuous, i.e. `walSyncedIn (walOf w)`, false at `noRecord w`: its premise becomes `¬ noRecord w → f0 = metaIdx D`.
+  `dataOpenB_pin`'s certified records `A` at `noRecord w` must be 0 or held snapshots (a new premise `hA0`; every fresh
+  caller has `A = []`).
+- **Not refutable.** Strengthens a pure conjunct of the rest arm established at every entry above.
+- **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition.
+
+## I-F, I-B. The fresh open does not move the stage; `Finalize` moves it 0 → 2 (Data/K1 lead 43, 2026-12-13; coordinator ruling (D) on #92 7671641539)
+
+- **Spec.** `kbStageB_open`/`_at`/`_at0` (`m1/DataBornStage.lean`), `openStart_pre` (`m1/OpenStart.lean`), the
+  `OpenSeed`/`SrvLentStartup` rehearsals, `backendB` (`m1/DataBornFreshUI.lean`), `dataBorn.finalize_stage` and its
+  clients (`m1/DataBornFinalize.lean`), `kbStageB_finalize`.
+- **Defect (lead 42's finding).** The open's update `dataOpenUpdC` takes the payload at every open phase and may abort.
+  The fresh payload bumped the stage 0 → 1 (whole authority: the rest arm's ½ and the representation's ½); at an abort
+  the rest arm would take its ½ back at `n = 1`, against its `noRecord w0 → n = 0`.
+- **Change.** No bump at the open: the payload `kbStageB` takes the rest arm's ½ at the current `n` (0 at a fresh
+  start; `n < 2 → preCreateB D` holds of a pre-`Create` datum), and an abort returns it unchanged. `Finalize` moves the
+  stage from its `n < 2` (the `Finalize` token's `preFinB_lt`) to 2, as it already did from 1. Stage 1 is no longer
+  reached by the born store; `bootOpened` (lower bound 1) is minted only at `Finalize` (from the lower bound 2) or the
+  narrowing.
+- **The check (ruling (D)'s condition): no consumer needs `bootOpened` between the open and `Finalize`.** Its uses
+  at 28fd58b9a4c: `DbCert` (the definition, `bootOpened_of_closed`, `bootOpened_pos`); `DataBornCrash`
+  (`bornRest_crash`, `dataStoreB_crashCore`: the rest arm's crash, whose only caller is `DataBornHandover`, at a
+  restart, from `bootClosed` by `bootOpened_of_closed`); `DataBornHandover` (the same); `DataBornFinalize`
+  (`finalize_stage` read `n = 1` from it to bump 1 → 2; `n < 2` from `preFinB_lt` suffices for `n → 2`); `DataBornFreshUI`
+  (`backendB` carried it, for `Finalize` only); `OpenStart`, `OpenSeed`, `SrvLentStartup` (carried from
+  `kbStageB_open` to `Finalize`); `DataBornStage` (the open lemmas and the stage tests). The pre-`Finalize` crash laws
+  (`dataStoreB_crashCoreU`, `dataStoreB_crashCoreR`, `bornROpen_crash`, `bornRun_crash`) do not read it, and no arm of
+  `dataBodyB` other than `rest` constrains `n` (the payload's `n < 2 → preCreateB` and guard `n < 3` hold the same at 0
+  and 1). So the check passes; option (N) (a dedicated token) is not needed.
+- **Soundness.** `rest` at `n = 0` is still only before this generation's open's commit (no `ropen`/`running` → `rest`
+  transition in a generation); the rest arm's `noRecord w0 → n = 0` holds at an abort (the stage unchanged).
+- **Not refutable.** Weakens what the open produces; `Finalize`'s new premise `n < 2` is derived, not assumed.
+- **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition (ClosureChk to confirm).
+
+## I-F, I-B. The born store's `ropen` arm: half the `db` claim, and a pending create guarded by the stage (Data/K1 lead 44, 2026-12-13; lead 43's defects 1-2, refined)
+
+- **Spec.** `dataBodyB`'s `ropen` and `running` arms and `bornROpenF` (`m1/DataBorn.lean`), `RestDBX` and its lemmas
+  (`restDBX_crash`, `_mono`, `_pull`, `_rm_monoNat`, `restDB_ofX`, `restDBRP_ofX`), `bornROpen_crash`, `bornROpen_revive`
+  (`m1/DataBornCrash.lean`, `m1/DataBorn.lean`) and its three callers (`dataStoreB_crashCore`, `dataStoreB_crashCoreU`,
+  `DataBornCrashR`), `bornRun_crash`; the rest arm's pin row (item 3). No producer of `ropen` exists yet, so only the
+  crash/revive lemmas consume these arms.
+- **Defect 1 (lead 43).** `ropen` holds the whole claim `osNames js (.only [db]) 1 hs`, but `dataOpenUpdC`'s commit
+  returns only the body's ½ (`crOut`); code's ½ goes to `Qu` (`dataOpen0KC`: `nameAtFQJ … srvRowShare`).
+  **Change:** `ropen` holds ½ (code's ½ named by the view, as `DataUBackendFS`'s `opened` arm); `RestDBX` takes the claim's
+  fraction as a parameter (½ before the crash; the crash gives back the whole `namesOf` claim at `L'`;
+  `crashRest_region'` takes any fraction). `running` keeps the whole claim: code gives its ½ back at ropen → running.
+- **Defect 2 (lead 43), and why lead 43's fix is not enough.** After a create, `crOutHA js hs oc` has a pending entry, so
+  `namesSettled js hs` is false. Lead 43 proposed `settledLb js hs nl ∗ commitLbOr L nl` plus `crOutHA_pendS`'s pending fact
+  (`∀ K` keeping the entries below `nl`, `pendNamed i0 (hs.valAfter js K db)`). That alone is **unsound for the strict crash
+  law**. `pendNamed` allows the name to be absent after the crash (the create is not durable until `syncBackendDir`'s
+  fsync, `bootstrap.go`, fork `ffcd2bf`), but `bornROpen_crash` concludes K1's `dataAbsCrash` at `daRest d Dl D'` (`db = some
+  D'`), and `dataAbsCrash` never takes `db` from `some` to `none` (`skel/Model/Base.lean:220`). The U version escapes this
+  only because its crash relation is the loose `dataCrashCU`. Also, `settledLb` is false of a pending create (the entry
+  is `≥ nl`), so only the pending fact holds of `db`.
+  **Change (one formula, no new arm):** in `ropen`, `js`'s claim facts are `hs.cur !! db = some (.file i0)`, `commitLbOr L
+  nl`, the pending fact below `nl`, and the guard `⌜n = 0 ∨ dbDurB js hs nl i0⌝` (`n` the body's stage parameter;
+  `dbDurB`: every `K` keeping the entries below `nl` gives `some (.file i0)`). A restart's open (`n = 3`, the file exists,
+  rest arm's `settledLb` at `nl`) has `dbDurB`. A fresh open (after `removeBackendDurably`, stage 0 by ruling (D)) has
+  `n = 0`.
+  **`bornROpen_crash`** gains a premise `o ≠ 0 ∨ noRecord w'` and a second outcome. The first outcome is the current one.
+  The second is `⌜noRecord w'⌝ ∗` the store at rest at `{d with db := none, pend := none, ren := none, prov := none}`, when
+  the crash lost the name (only possible at `n = 0`). The callers:
+  - `dataStoreB_crashCoreU` and `DataBornCrashR` have `noRecord w'`; their relation `dataCrashCU` holds of the `db = none`
+    outcome (`dbOut none` is vacuous).
+  - `dataStoreB_crashCore` has `bootOpened` and the representation's ½ of `γb` at `n`, so `n ≥ 1`. It discharges
+    `o ≠ 0` and refutes the second outcome.
+  `restDBX_crash` generalizes the `db` entry: its callback receives the crash's entry (`pendNamed i0`), and the lost case
+  passes `Dd = []` to `dataIdleU_crash3G` (generic in `Dbi`/`Dbo`). The open's record is dropped there, with its token
+  and credits.
+- **Defect 3 (found now): `running` also says `namesSettled js hs`.** That is false after a fresh create for the same
+  reason. **Change:** `running` holds `settledLb js hs nl ∗ commitLbOr L nl`, the rest arm's form. ropen → running is
+  taken **after** `syncBackendDir` on the fresh path: its spec turns `osLogLb n` into `osCommitLb n` past the create's
+  entry (`Spec/.../etcdserver/syncBackendDir.lean:46-49`), which gives `dbDurB`, hence `settledLb` at the new `nl`, before
+  any commit (`CreateMetaBucket` runs after the sync). On a restart there is no create and no sync: the rest arm's `nl`
+  carries over. So `running` never holds a pending create, and `bornRun_crash` needs only `crashRest_region'` at
+  `osCommitLb nl` in place of `osCommitLb_zero`.
+- **Item 2's open case: a restart with no `db` (`n = 3`, `odb = none`) is unreachable; the invariant excludes it.**
+  `dataOpenB` takes `hdbw : d.db = none → noRecord w` (K1's `Node.born`: `¬allBlank → db ≠ none`) and pins `w`
+  (`walBootPin γf w0`, with `noRecord w0 → n = 0`). The rest arm's pin row becomes `⌜(noRecord w0 → n = 0) ∧ (d.db = none
+  → noRecord w0)⌝`, kept by `removeBackendDurably` (only at an unsaved WAL, `noRecord w0`, `n = 0`). So `odb = none`
+  gives `n = 0`, hence `preCreateB ∅`. The glue's `□(⌜odb = none⌝ → dsKB c.γ p D D)` is then needed only at `n = 0`,
+  where `dsKBP (n < 3)` is the weak form.
+- **Not refutable.** Every new conjunct holds at its producers:
+  - the ½ claim: the commit's `crOut`;
+  - the pending fact: `crOutHA_pendS` from the rest arm's `settledLb`;
+  - the guard: `n = 0` fresh, `dbDurB` at a restart;
+  - `running`'s `settledLb`: the sync's `osCommitLb`;
+  - the pin row: `dataOpenB`'s `hdbw`.
+  The crash law's new premise `o ≠ 0 ∨ noRecord w'` is discharged at all three callers.
+- **Polarity.** Untrusted definitions only (born-store internals below theorem A). No axiom, trusted model or
+  final-statement definition changes. Confirm with `tcb --check` (no NEW/GONE) and a ClosureChk of `etcdBootCOff_img`.
+- **As implemented (Data/K1 lead 45, 2026-12-13; items 1-5 of this entry except the glue).** Refinements, no new arm:
+  - The pending fact and the guard are one predicate, `dbPendB js hs nl oi lose` (`m1/DataBorn.lean`): every crash
+    keeping the entries below `nl` leaves `db` at `oi` or, when `lose`, absent. `ropen` holds it at `(some i0) (n = 0)`,
+    which is the entry's "pending fact ∧ (n = 0 ∨ dbDurB)". `bornROpenF` takes the stage `o` for it.
+  - `RestDBX` takes the claim's fraction `q`, `lose`, a settledness flag `st` (`st → namesSettled`; `True` after a
+    crash, where the claim is `namesOf`) and the entry `oi : Option Ino` (the file's resource at `orow oi X emp`).
+    `restDBX_crash` returns `∃ oi', oi' = some i ∨ (lose ∧ oi' = none)`; the lost case drops the record (`Dd = []`).
+    New `restDBX_none` builds `RestDBwP` at a `d` with `d.db = none` (`restDBRP_P`'s proof).
+  - `bornROpen_crash`'s second outcome is `⌜o = 0 ∧ noRecord w'⌝ ∗ RestDBw w'` at `{d with db, pend, ren, prov := none}`;
+    the strict `dataStoreB_crashCore` refutes it with `n ≥ 1` (`Hbit` against `bootOpened`); the arm-U callers
+    (`DataBornCrashU`, `DataBornCrashR` twice) give `dataCrashCU` (`dbOut` vacuous) or `armU_of_MOk_dataCrashCU`.
+  - `running` and `dataRunB` (`m1/DataURunBCrash.lean`, the only user is the born store) hold `settledLb js hs nl ∗
+    commitLbOr L nl`; `runB_crash` reads the region at `nl`.
+  - The pin row: besides `dataOpenB` (`hdbw`), the removal's close (`bornRep_close`, `bornFinal`) moves `d` to
+    `d.removed` (`db = none`), so it takes the boot pin `walBootPin γf w0` and `noRecord w0` (its caller,
+    `removeBackendDurably`'s proof, has both).
+
+## I-F, I-B. The open's arms hold the member level as the rest arm does: its facts per crash, in the member link's copy (Data/K1 lead 46, 2026-12-13)
+- **Spec:** the born store's `ropen`, `ren` and `running` arms (`dataBodyB`, `m1/DataBorn.lean`), `RestDBX`
+  (`m1/DataBornCrash.lean`) and `dataRunB` (`m1/DataURunBCrash.lean`): each states `probeSettled jm hm` and
+  `dataLeftNamesU jd jm hd hm` of the member directory `jm` (its claim `.except [snap]` at `hm`).
+- **Defect:** both are unconditional (`∀ K`), and nothing gives them on the fresh path, where `TouchDirAll` makes
+  `member` in the same generation as the open (`bootstrap.go:67`, then `:69`, `:101`). A directory made at `x` knows its
+  names only at a crash keeping `x` (`osNames_newDir_fresh`, `GooseLang/Ext/Fs/TreeSharedNewDir.lean:84`: `∀ K, K x →
+  hJ.valAfter J K b' = none`; at a `K` dropping `x` its names are `hJ.boot`'s, unknown). The rest arm says so: the
+  member level is `lvlRow … top := true` with the link's copy (`gc = some snap`), the `snap` level `top := false`
+  (`restCB`), so its facts are `linkFacts`, per crash keeping the durable `member` link. So the rest → `ropen` move
+  (bornOpenGlue) cannot produce `probeSettled jm hm` from the rest arm. On a restart the claims are fresh (`namesOf`,
+  settled), which is why the crash lemmas never met it.
+- **Evidence:** `restCB` (`DataBorn.lean` ~723), `lvlRow_some` (`DataURestWCrash.lean:48`), `lvlOwnP`
+  (`DataURestW.lean:385`: `false => True`), `linkFacts` (`:392`), `lvlFactK_new` (`DataBornMk.lean:39`).
+- **Change (decided):** in the three arms, `RestDBX` and `dataRunB`, replace `probeSettled jm hm ∧ dataLeftNamesU jd jm
+  hd hm` by the rest arm's own facts: `lvlOwnP jd hd member true` (the data directory, a root: `probeSettled jd hd` and
+  its names) and the member link's persistent copy `linkCopy L jd member (some snap) (jm, hm)`. The crash lemmas read
+  `lvlFactK jm hm snap K` at the crash's `K` from the copy, the `K` keeping the durable link (`osSpineDur jd [member] jm`'s
+  `nameCrash` at its commit bound), as `restDBwP_crash` does for the rest arm. No new arm, no cell: the facts the rest arm
+  already holds stay in one form across the open. After a crash the claims are `namesOf`, settled, and the copy is
+  rebuilt (`linkCopy_of_spine`).
+- **Status:** recorded; not coded (lead 46 stopped at the statement). Consumers: `bornROpen_crash`/`_revive`,
+  `bornRun_crash`/`_revive`, `bornRen_crash`/`_revive`, `restDBX_crash`, `runB_crash`, and the destructs in `RecvBody`,
+  `DataBornRmSup`, `RestartDataProbe`.
+
+## 2026-12-13 — D67 layer 4: the hook's backend names, the location tie `ci.be = s.be`, and where each pin lives (branch `z4-t3-l4/2026-12-13`; T3, lead 12; RECORD, before any layer-4 edit)
+
+This refines 4ca16693ab7/5b4bcc60623's layer 4 ("`applyBackend` carries the names `(γB, P, bl)` of `srvBeOwn`'s `d`"). Scoping found that one
+pin cannot do it.
+
+- **What the hook needs.** `hookSpec` (InvServer) must hand the hook the lock holder's lent read at the names that
+  `applyMeta` (inside `applyBackend γ ci b`) uses for the hook's `UnsafeConsistentIndex` read. That read is
+  `rtHeldBL γB P bl rtx rv`. The producer (`applyEntryNormal`'s `hook_pre`, `apply`'s conf-change hook) holds the read of
+  the batch lock's backend `dB` (`srvBeOwn_poolQ`), i.e. `rtHeldBL dB.γB dB.P dB.be`. It must show that `γB = dB.γB`,
+  `P = dB.P` and `bl = dB.be`.
+- **`γB` and `P` can be pinned through `γ.ph`.** `futPhys π0 γB` already copies `γB`'s `wb`/`opn`/`cls`/`hkc` into the
+  protocol's physical names. `ApplyPhys` gains `bn : backend.BNames` (set by `futPhys`) and `bp : GMap GoString w64 × Nat × w64`
+  (the table, hook budget and limit, which determine `KBReal.P`; set in the `π0` literals: `(bootBT, 4, lim)` at
+  bootstrap, `(d.BT, d.hookMax, d.limit)` at the snapshot's swap). `applyMeta` pins `γB = γ.ph.bn ∧ P = γ.ph.bP`. The
+  tie to the server's backend goes into `srvBeHooked` (persistent, at `γ` and `E`, which already pins
+  `γ.ph.bopn/bcls = B.γB.opn/cls`): `γ.ph.bn = B.γB ∧ γ.ph.bP = B.P`. It is set where `srvBeHooked` is made
+  (NewServer, NewServerLent, NewServerR, NewServerRestartCore, NewServerFreshCore, SnapApplyIsServer). On the boot
+  paths its input comes through the boot specs' `HγB` (`bootstrapBackendRestartAt`'s post and the fresh one), which must
+  add `γA.ph.bn = d.γB ∧ γA.ph.bP = d.P`. **Those posts get stronger (holes W06/W02, tagged when built).**
+- **`bl` cannot be pinned through `γ.ph`.** The batch lock's families are `fun γB => batchLockInv (γ0.withPh (futPhys π0 γB)) …`,
+  fixed before `OpenBackend` allocates the backend's location. The hook's `γ` must be the batch lock's `γ` (the
+  registry `γ.reg` and `curOwn` hold the whole `ApplyPhys`), so `γ.ph` cannot record the location. No resource of the
+  backend pins its location by its names either: the backend has no loc-keyed agreement, and `rdTok`, `crTok`, `bmSlot`
+  and `rtHeldBL` agree only through `↦□` on the location's own fields.
+- **So `ci.be = s.be` is a tie of its own, `srvBeTie E b : Prop := ∀ d, E.BkTie = srvBkTie d → b = srvBeIface d.be`.**
+  It is pure in the spec-level `b` (the value of `ci.be`, `applyBackend γ ci b`) and `E` (whose `BkTie` pins `s.be`'s
+  `d`, `srvBkTie_inj`).
+  - Carried as a Lean premise of `applyEntryNormal.spec`, `apply.spec`, `applyEntries.spec` and `applyAll.spec`. In
+    `applyAll`'s post and `applySnapshot`'s post it is a pure conjunct at the new `E'`, `b'`, beside `beSucc`. It also
+    sits in the run loop's bundles (`applyBuilt`, `applyResOn`, …).
+  - Set where Go sets both fields: `NewServer*` (`ci.SetBackend(be)`, `s.be = be`) and `applySnapshot`'s swap
+    (`SnapApplyWalk(Crash)`, which already make `applyBackend` at `d'.be`).
+  - It is persistent and pure, so it survives the swap (re-established with the new `E'`, `b'`) and the lent share
+    (`srvShare`'s token case: it mentions no share).
+- **`hookSpec`'s new form.** `∀ st i t rt b bl rtx rv, {{ … ∗ applyBackend γ ci b ∗ ⌜b = srvBeIface bl⌝ ∗
+  rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv }} f #() {{ … ∗ applyBackend γ ci b ∗ rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv }}`. The read
+  comes back on the post (5b4bcc60623's "reader on every outcome"; the hook has one return). Until 3c changes
+  `applyMetaAt`'s BL to hold the read, the hook's proof frames it.
+- **Order.**
+  - (4a) `ApplyPhys` fields, `applyMeta` pin, `srvBeHooked` tie, boot `HγB` posts.
+  - (4b) `srvBeTie` threaded, `hookSpec` lent, producers at `dB`'s read.
+  - (3c) as 5b4bcc60623.
+  - 4a builds alone. 4b needs lead 11's chain final, so that `bkToks_srv`'s arm is at `dB`'s read.
+- **Polarity.** `applyMeta` and `srvBeHooked` get stronger:
+  - in posts (`bootstrapBackendRestartAt`, NewServer's `srvBuilt*`): claim more, inside Stage1.Holes (W06/W02/W07),
+    to be tagged;
+  - in preconditions (the apply specs): claim less.
+  - No axiom, no trusted text. `etcd_robust.spec`'s closure is to be checked at each step (STOP if it moves).
