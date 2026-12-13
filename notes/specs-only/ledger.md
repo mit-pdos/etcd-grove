@@ -51056,3 +51056,23 @@ retain both directions of the fractional name check in
 `bootstrapBackend.existHalfIff.law`, using the error already supplied
 by `os.Stat.wp_absentS` on an absent name. Link both proofs at the real
 member. No changes to the original specs, their inputs, or restart.
+
+### I-F. Code keeps the snapshot path while the store owns directory claims
+
+At first-start success the born store owns the root path at fraction one
+and both levels of probe names. A second copy via `dataHalfKA` contradicts
+these claims. The server carries this row opaquely through `bootOkKP`,
+`srvStop.keepL` and the handover. The only constructors in the tree are
+`DataUBackendFS` and `DataUBackendFx`. Retain in `dataHalfKA` the path length
+bound, file system invariants, and the discarded snapshot-directory path
+that both constructors and `bornRep_lend` already obtain. Keep the probes,
+root path and call permissions with their owners. This weakens the
+untrusted code frame. No final statement or axiom references it.
+
+### I-B. Pay for first-start registration and sync from bootstrap steps
+
+The client's three credits pay for the three retained in the open row.
+The first-start proof also takes two credits from reduction steps in
+`bootstrapBackend`. One goes to the file wand to register the open. The
+second comes back on success to register the running handles. The
+legacy proof ignores these credits. Neither existing API changes.
