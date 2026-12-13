@@ -540,7 +540,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 and its snapshot (what `bootstrapWALFromSnapshot` reads before its `Fatal`, `Robust.walTornBk`). -/
 def walHardBU (ℓ : WalLoc) (γw : GName) (bkl : Loc) : IProp GF :=
   iprop(walHardU ℓ γw ∗ ∃ (bdq : DFrac) (bb : go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend) (sdq : DFrac)
-    (so : Option SnapC), bkl ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so)
+    (so : Option SnapC), bkl ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so ∗
+    ⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝)
 
 end bk
 
