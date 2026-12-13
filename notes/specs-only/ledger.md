@@ -46955,3 +46955,8 @@ condition survives. Standalone lemmas only, no spec or trust change.
   4. `m1/RestartDMB.lean` (merge of kveq-data f10f96491d0 with member-start's `RestartDM.TkS`): `TkS γd γf _ _ i _ _ :=`
      the born run code's row, as `Tk` (it reads neither the server nor `c0`).
 - **Decision:** integrator, under the premise-side rule (untrusted; no axiom, trusted model or final statement).
+- **Addendum (same round, found at the merge's build):** `ApplyAllSnapCrash.lean` (member-start's `wp_proofSnapCrash`)
+  built its `applySnapshot` premise as `kbIcLaw … S.cl.KBc S.cl.IC`; backend-il lead 12 made that premise the one-update
+  `kbCmtLaw … S.cl.KBc`. Ported in the proof only, by backend-il's own `kbCmtLaw_of_ic` with the store's step law
+  `kbStepI S.cl.KBc S.cl.IC` (`srvLiveTaken`'s, persistent): no statement changes (`srvLentIC.law` keeps `kbIcLaw`).
+  `RestartDMB`'s `KSwalk_restartDMB_tkMono` restated at member-start's `modeAt s c0` (every `s`, `c0`).
