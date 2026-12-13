@@ -45648,3 +45648,32 @@ condition survives. Standalone lemmas only, no spec or trust change.
   disjointness; the `run` arm already required it, D64). Recorded for the receive wiring (robust-int).
 - **Scope.** `dataRepB`, the `run` arm and `restartDMB` are outside A's type (ClosureChk, leads 15-17); DataGB gains a field
   (the record-field class if a tcb row moves). No axiom, trusted model or final statement.
+
+## 2026-12-12 — the born store's probe window: `TouchDirAll`'s probe lent from the `rest` arm (Data/K1 lead 19) — before the edit
+
+- **Spec and defect.** `dataR.touchDir.spec` (Ops.lean, ledger 4261ef42fb2) serves `TouchDirAll(dd)` and
+  `TouchDirAll(dd/member)` from `CodeDB` (code's view half at `rest none`). `TouchDirAll.spec`'s `.dir J` case takes code's
+  fraction of the level's claim with `tmpEnt (.touch)`, a lender of the other fraction per probe step (`osNamesLend J N r
+  (touchOk J) Ld`), a call permission on the root's key and a path. The `rest` arm (`restCB`) holds each spine level's
+  claim whole with its probe leftover (`lvlRow`), and the root's call permission whole (no snapshot directory,
+  `dataRootCBw`) or in `snapCallCB`: nothing can be lent, and nothing says what a crash in the middle of the probe leaves.
+- **Change (decided, untrusted; I-F, I-B).** The probe window is a value of the `rest` arm's one formula, synced with code
+  through the view, as `removeBackendDurably`'s window (`bornWin`): `BornPh.rest v p`, `p : Option (Bool × NamesH × Qp)`
+  (`none`, or `some (m, h, q)` while code probes the data (`m = false`) or member (`m = true`) directory: the level's claim
+  `h` now, the call-permission fraction `q` lent). (1) `lvlRow … (w : Bool := false)`: at `w` the level holds half its
+  claim and no probe leftover (code holds the other half and the leftover, `tmpEnt`); the pure facts (`probeSettled`,
+  the names) are about the current claim, kept by each `touchOk` step (`probeSettled_step`). (2) `dataRootCBw`/`dataRootW
+  … (q : Option Qp := none)`: before a snapshot directory, the root's call permission whole, or at `some q` a fraction
+  `qs` with `qs + q = 1` (code holds `q`). (3) `restCB`/`RestDBwP … (P := none)`: the selected level at `w = true` with
+  its claim at `P`'s `h`, the root row at `P`'s `q` when there is no snapshot directory. (4) The crash
+  (`restDBwP_crash`) takes any `P` and gives `P = none`: the level's claim enters the crash at its fraction (osClaims
+  takes any), and `.touch`'s kind is read from `probeSettled`, not from the leftover. Lend/focus/close lemmas as T1-T3 of
+  `DataBornRemove`, then `dataR.touchDir` at `CodeDB` for an existing directory.
+- **Open, recorded here: a missing member directory.** With `member` absent (`om = none`), `TouchDirAll(dd/member)` is
+  `.absent`: an error after the `mkdir` leaves `member` a non-durable directory, which no value of the `rest` arm
+  represents (`lvlRow`'s link is durable, `osSpineDur`). Proposal: a level's link is durable or pending (the parent's
+  `.only [child]` claim naming the new directory, its whole claim the lower level's), a crash keeping a pending link
+  or not (`valAfter`; the crash glue supplies a surviving directory's fresh claim); success's commit bound
+  (`osCommitLb n`, `h'.next ≤ n`) makes it durable. A value of the formula, no arm.
+- **Scope.** The born store's representation and the at-rest formula; outside A's type (checked by ClosureChk). No
+  axiom, trusted model or final statement.
