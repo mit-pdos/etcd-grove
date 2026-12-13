@@ -2,6 +2,7 @@
 This file is outside the library. Its named holes list integration work. The result
 must never be used as a proof or imported by any production module. -/
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistOffLinked
 import Lean
@@ -57,7 +58,7 @@ def D19_codeDF (G : GooseGlobalGS .hasLC etcdDistGF)
 /-- I-M, I-W, I-B. W27 concrete interpretation at this member. -/
 def W27_seams (G : GooseGlobalGS .hasLC etcdDistGF)
     (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
-    RestartSeams etcdDistGF := by sorry
+    RestartSeams etcdDistGF := X04.seams G π bl c d i
 
 /-- I-M. A single choice for both the producer and consumer. -/
 def inputs (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) : X04.Inputs :=
@@ -122,7 +123,7 @@ theorem W33_walOpen :
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.PinT L γf -∗ R.ProtoP L (.image x) ={E}=∗
       ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
-        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L (.image x) :=
+        R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L γw (.image x) :=
   X04.walOpen c d bl i (inputs π bl c d i)
 
 /-- W41/D39/D40 (filled: `X04.alloc`, `WalU` + `DataBorn` pinned allocation). -/
@@ -141,6 +142,13 @@ theorem W41_D39_D40_alloc :
 theorem W07_core (π : NetProtoGS) :
     ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NewServer.specRCore (GF := etcdDistGF) := by sorry
+
+/-- W61 (member-start: `codeR_restart.lawSeam`). Raft's node restarted over the seam's restart input. -/
+theorem W61_lawSeam :
+    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
+        ((inputs π bl c d i).seams L γw γd γf).Sd ((inputs π bl c d i).seams L γw γd γf).Pr ((inputs π bl c d i).seams L γw γd γf).Qo := by sorry
 
 /-- W06. Establish the restart walk at the chosen seams. -/
 theorem W06_walk :
@@ -179,7 +187,7 @@ theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
      D29_dataOpen bl c d i Hd Hcls hb he hs,
      W33_walOpen bl c d i Hd Hcls hb he hs,
      W41_D39_D40_alloc bl c d i Hd Hcls hb he hs⟩
-    (W07_core bl c d Hd Hcls hb he hs π) (W06_walk bl c d i Hd Hcls hb he hs)
+    (W07_core bl c d Hd Hcls hb he hs π) (W61_lawSeam bl c d i Hd Hcls hb he hs) (W06_walk bl c d i Hd Hcls hb he hs)
     (W02_fresh bl c d i Hd Hcls hb he hs
       (X04.create c d bl i (inputs π bl c d i)))
     (W09_W10_start bl c d i Hd Hcls hb he hs)

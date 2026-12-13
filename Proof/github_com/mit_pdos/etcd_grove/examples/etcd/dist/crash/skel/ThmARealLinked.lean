@@ -7,22 +7,23 @@ exactly those holes, stated as RealCheck states them:
 
 | field      | RealCheck hole     | what it is                                                          |
 |------------|--------------------|---------------------------------------------------------------------|
-| `seams`    | `W27_seams`        | the member's restart seams (a definition, I-M, I-W, I-B)            |
 | `core`     | `W07_core`         | the conditional `NewServer.wp_proofRCore`, linked                   |
+| `lawSeam`  | `W61_lawSeam`      | raft's node restarted over the seam's restart input (W07's seam)    |
 | `walk`     | `W06_walk`         | the restart walk at the chosen seams                                |
 | `fresh`    | `W02_fresh`        | the fresh walk on `DataBorn` (W49 passed as RealCheck passes it)    |
 
 Each law field carries RealCheck's context (`Hd`, `Hcls`, `hb`, `he`, `hs`) as premises. Everything RealCheck
-proves is proved here the same way: W18, D19, W24 by their definitions, W28/D27, D28, D29, W33, W41/D39/D40, W09/W10 by `X04`'s
+proves is proved here the same way: W18, D19, W24, W27 (`seamsX := X04.seams G`) by their definitions, W28/D27, D28, D29, W33, W41/D39/D40, W09/W10 by `X04`'s
 theorems, X03 (`hServe`) by `Serve_dist.specCanonOffNone_of_kvNR`. No `sorry`, no axiom; nothing here changes a
 definition or a statement it imports.
 
-**The final landing** proves the law fields and defines `seams`, then states `etcdBootCOff_real` (RealCheck's
+**The final landing** proves the law fields, then states `etcdBootCOff_real` (RealCheck's
 type, which ClosureChk compares with theorem A `etcdBootCOff_img` less `Rf`, `hH`, `hServe`) as
 `etcdBootCOff_realOf <holes>`, and restates it in `Results.lean` beside this one. Linking (a `*Linked` module). -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistOffLinked
 
@@ -73,7 +74,7 @@ def codeDF (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deploy
     GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
   codeDFM (memberDataNU c d bl i) (X04.image c d bl) X04.sameImage (lb π bl c d i)
 
-/-- I-M, I-W, I-B. The family of restart seams (W27, a hole: `Holes.seams`). -/
+/-- I-M, I-W, I-B. The family of restart seams (W27; the member's are `seamsX`). -/
 abbrev Seams :=
   NetProtoGS → List LogEntry → ClusterNames → Deployment → Nat → RestartSeams etcdDistGF
 
@@ -97,6 +98,18 @@ def W07.law : Prop :=
     ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NewServer.specRCore (GF := etcdDistGF)
 
+/-- I-M, I-W, I-B. W27 (member-start): the member's restart seams, `X04.seams` (RealCheck's `Pending.W27_seams`). -/
+abbrev seamsX : Seams := X04.seams G
+
+/-- W61 (a hole, W07's seam): raft's node restarted over the seam's restart input (RealCheck's `Pending.W61_lawSeam`). -/
+def W61.law (S : Seams) : Prop :=
+  ∀ (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat), Ctx bl c d →
+    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
+        ((inputs S π bl c d i).seams L γw γd γf).Sd ((inputs S π bl c d i).seams L γw γd γf).Pr
+        ((inputs S π bl c d i).seams L γw γd γf).Qo
+
 /-- W06 (a hole): the restart walk at the chosen seams (RealCheck's `Pending.W06_walk`). -/
 def W06.law (S : Seams) : Prop :=
   ∀ (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat), Ctx bl c d →
@@ -118,32 +131,32 @@ def W02.law (S : Seams) : Prop :=
 /-- **X04's open holes** (stage 1): the seams and the laws still unproved at the integrated head. The final
 landing builds one; nothing else may (no `instance`, no `axiom`). -/
 structure Holes where
-  /-- W27: the restart seams. -/
-  seams : Seams
   /-- W07. -/
   core : W07.law
+  /-- W61. -/
+  lawSeam : W61.law seamsX
   /-- W06. -/
-  walk : W06.law seams
+  walk : W06.law seamsX
   /-- W02. -/
-  fresh : W02.law seams
+  fresh : W02.law seamsX
 
 /-- F33/X02. `ImgR.Hyps` of the realization at the holes (RealCheck's `realR_hyps`). -/
 theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     [π : NetProtoGS] (bl : List LogEntry) (c : ClusterNames) (i : Nat)
-    (hs : Robust.MemberDiskI.StartOk c d bl) : ImgR.Hyps (realR H.seams d π bl c i) c d bl i := by
+    (hs : Robust.MemberDiskI.StartOk c d bl) : ImgR.Hyps (realR seamsX d π bl c i) c d bl i := by
   have hx : Ctx bl c d := ⟨Hd, Hcls, hb, he, hs⟩
   have hname := memberNameD_len d i Hd
-  exact X04.hyps c d bl i (inputs H.seams π bl c d i) Hd Hcls hb he hs
-    ⟨X04.restTransfer c d bl i (inputs H.seams π bl c d i) hname,
-     X04.restTransferD c d bl i (inputs H.seams π bl c d i) hname,
-     X04.dataOpen c d bl i (inputs H.seams π bl c d i) hname (fun _ _ _ => rfl),
-     X04.walOpen c d bl i (inputs H.seams π bl c d i),
-     X04.alloc c d bl i (inputs H.seams π bl c d i) Hd⟩
-    (H.core π bl c d hx) (H.walk π bl c d i hx)
-    (H.fresh π bl c d i hx (X04.create c d bl i (inputs H.seams π bl c d i)))
-    (X04.start c d bl i (inputs H.seams π bl c d i))
+  exact X04.hyps c d bl i (inputs seamsX π bl c d i) Hd Hcls hb he hs
+    ⟨X04.restTransfer c d bl i (inputs seamsX π bl c d i) hname,
+     X04.restTransferD c d bl i (inputs seamsX π bl c d i) hname,
+     X04.dataOpen c d bl i (inputs seamsX π bl c d i) hname (fun _ _ _ => rfl),
+     X04.walOpen c d bl i (inputs seamsX π bl c d i),
+     X04.alloc c d bl i (inputs seamsX π bl c d i) Hd⟩
+    (H.core π bl c d hx) (H.lawSeam π bl c d i hx) (H.walk π bl c d i hx)
+    (H.fresh π bl c d i hx (X04.create c d bl i (inputs seamsX π bl c d i)))
+    (X04.start c d bl i (inputs seamsX π bl c d i))
 
 end Stage1
 end member
@@ -165,7 +178,7 @@ theorem Stage1.hServe [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semant
 
 /-- **Stage 1's closed theorem A, over X04's open holes** (`Stage1.Holes`, one hypothesis): theorem A's conclusion
 (`etcdBootCOff_img` less its realization `Rf`, its hypotheses `hH` and the canonical `Serve`), with `Rf :=
-Stage1.realR H.seams`, `hH := Stage1.realR_hyps H` and X03 (`Serve_dist.specCanonOffNone_of_kvNR`) proved. -/
+Stage1.realR Stage1.seamsX`, `hH := Stage1.realR_hyps H` and X03 (`Serve_dist.specCanonOffNone_of_kvNR`) proved. -/
 theorem etcdBootCOff_realOf [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -194,7 +207,7 @@ theorem etcdBootCOff_realOf [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   have he : EtcdEnv d := by
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
-  exact etcdBootCOff_img d Hd Hcls σs σc σn Hp Hfips Hmux hb (Stage1.realR (H (G := G)).seams d)
+  exact etcdBootCOff_img d Hd Hcls σs σc σn Hp Hfips Hmux hb (Stage1.realR (Stage1.seamsX (G := G)) d)
     (Stage1.realR_hyps (H (G := G)) d Hd Hcls hb he) (fun L => Stage1.hServe L)
 
 end Perennial.EtcdGrove.etcd_dist.Skel
