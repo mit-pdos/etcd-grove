@@ -47602,3 +47602,38 @@ representation, a model, or an axiom. The actual producers must maintain the row
 - **Need.** The committed head needs the lower bound at this generation's lock. The external KB predates allocation of the lock name. The checked SrvLentFloor update has the right order and mask.
 - **Change.** At cmtN hide one timeless Last with its update law inside cmtInvKc and cmtInvKcH. Store Last on the live head only. Sync, abort, reader registration and observation preserve it. A successful commit advances it at the same point as KB. Stop and crash discard it. Ordinary opens choose the trivial row via the old law. The generalized allocator accepts the initial resource and its law together after the names are chosen.
 - **Polarity.** Existing producers can embed the old law. Consumers of the public handle still get the same KB and saved predicates. The server producer must supply the generation-specific seed and actual update law. No new namespace, changed crash data, axiom, model, final statement or assumption on existing callers.
+
+## 2026-12-12 — backend-il items (i)+(ii): the backend opener at a caller's `Pr` and `Hk` (zeldovich-4, T3-open lead; I-B, I-L)
+- **Spec.** `backend.newBackend.spec`, `backend.New.spec`, `storage.newBackend.spec`, `storage.OpenBackend.spec` (all
+  proved; none a trust boundary, none in `etc/tcb-baseline.txt`, none a final statement); their vocabulary `hooksOk`,
+  `openPre`, `newPostKM`, `openOutM`/`newOutM`, `isBackendNH`, `cmtInvKc`/`cmtInvM`, `recInv`, `kbIcM`.
+- **Defect** (backend-il HANDOFF "Not done in item 1"; T3-cert ledger `79e1f9e0bed`, finding 1; codex-1 #92 7666058090).
+  The backend package makes `isBackend` only at `Pr := True` and its commit invariant only at `Hk := True`: `hooksOk`
+  gives `hooksSpec … True True`, `isBackendNH`'s lock is `batchFree … True`, the opener's fresh-names update returns
+  `kbIcM … γ` at the default `Hk`, `newPostKM`'s `isBackendS` is at the defaults, and `cmtInvKc` fixes the private
+  commit row's law (`cmtLastLawR`, b94edaa9920) at `Pr := True`. So the server's backend cannot sit at `Pr := srvPr`,
+  `Hk := srvHk`, and X04 W02's `hCert` (a `bootIcLaw` at the caller's `Hk`) cannot be handed to the open. Also, carrying
+  only `kbIcM … Hk` through the open loses the lock's private floor (`Last`, `srvFloor_seed`) when `KB` is the bare
+  `kbStageB`.
+- **Change** (plumbing; defaults keep every existing caller):
+  * `hooksOk P W Pk h (Pr := fun _ _ => True) (Hk := fun _ _ => True)` (`BNames`-indexed, as `W`, `Pk`): `▷ isBackend …
+    (Pr γ) -∗ … -∗ hooksSpec … (Pr γ) (Hk γ)`.
+  * `isBackendNH … Hk (Pr := True)`: `batchFree … Pr`, `cmtInvM … md Hk Pr`; `isBackend_of_hooks`/`isBackendS_of_hooks`
+    at that `Pr` (the hooks' contract at `Pr`).
+  * `cmtInvKc … Hk (Pr := True)` and `cmtInvM … Hk (Pr := True)`: the private row's law at `Pr` (was `True`);
+    `recInv`'s forward link to `∃ Pr Hk, cmtInvKc … Hk Pr` (the crash law reads only the invariant).
+  * New `kbIcMR P W Pk md γ D Pr Hk`: `emp` plain; crash: `∃ Last, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗ cmtLastLawR γ P (W γ)
+    (Pk γ) Pr KB Hk Last` (what `cmt_alloc_crash_last`, generalized to `Pr`/`Hk`, takes; `srvFloor_seed`'s output).
+    `kbIcM_R`: `kbIcM … Hk ⊢ kbIcMR … Pr Hk` (trivial `Last`).
+  * The four specs gain binders `Pr Hk` (after `Qc Qo`); the fresh-names update returns `… ∗ kbIcMR P W Pk (md.at i0) γ D
+    (Pr γ) (Hk γ) ∗ Pr γ (rbData P D)` (the lock's initial view-indexed resource) in place of `kbIcM …`; `hooksOk … Pr
+    Hk`; the post's `newPostKM`/`newOutM`/`openOutM` at `Pr`/`Hk`. `openPre` stays (the default form);
+    `openPreR … Pr Hk` is the general one, `openPreR_of_openPre` converts (callers add one line).
+  * (ii) `hooksOk_backendHooksR`/`isBackend_backendHooksR` (HooksBackend): the hooks' contract at `Pr`, `Hk` from the
+    indexer's save at `Pl := Pr` and a certificate `Hs`, with the closure premise `S' = S1 ∨ S' = S1 + the confState put
+    → □ Hs S1 ⊢ □ Hk S'` (the hook's actual last step, `OnPreCommitUnsafe.spec`'s post). `hooksOk_server_futR`
+    (BuildLemmas) composes it with `ci_saveSpecC` (whose `isBackend` gains a trailing `Pb`, default `True`). The old names
+    are the wrappers at `True`.
+- **Polarity.** Producers of the open's pre at a non-trivial `Pr`/`Hk` owe more (the initial `Pr`, the hooks' contract
+  and private row at `Pr`/`Hk`); at the defaults nothing changes. Consumers of `isBackend`/`cmtInvKc` get the caller's
+  `Pr`/`Hk`. No axiom, trusted text, model or final statement; no new namespace.
