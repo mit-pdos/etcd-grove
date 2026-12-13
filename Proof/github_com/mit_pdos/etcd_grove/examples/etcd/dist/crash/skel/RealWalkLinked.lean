@@ -192,11 +192,11 @@ theorem fresh_linked [π : NetProtoGS]
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDh : ImgR.dataHandover.spec (member c d bl i a)) :
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i :=
   fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
     (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
-    (fun L hl => (hOps L hl).rows) hWh hDh
+    (fun L hl => (hOps L hl).rows) hWh hDhP
 
 end X04
 end member

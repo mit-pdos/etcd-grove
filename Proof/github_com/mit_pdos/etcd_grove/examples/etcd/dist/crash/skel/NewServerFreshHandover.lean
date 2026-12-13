@@ -34,12 +34,78 @@ private theorem fresh_member_id [GooseExts] [GooseSemantics] [GooseInterp]
     [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (t : Option Fs.Ino) (q : Qp) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
-    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ⊢ srvMemberIDAddr s ↦□ γn.id := by
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own ⊢ srvMemberIDAddr s ↦□ γn.id := by
   iintro H
   iunfold srvBuiltGF at H
   iNamedPrefix H "F"
   iexact FHmid
+
+section pin
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable (R : ImgR GF)
+
+/-- (I-B, I-S; W45 Addendum 7, P1.b′) **The data store's handover at a floor named before it**: `ImgR.dataHandover.spec`
+at the floor `γf` of a persistent pin `P L γd γf` (the pre-open handle's, `dataHandoverPin.spec`). -/
+abbrev ImgR.dataHandoverAt.spec (P : GooseLocalGS GF → GName → GName → IProp GF) : Prop :=
+  ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
+    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
+    ⊢ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
+      ∃ (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
+        DS ∗ tokD ∗ R.CodeDF L γd γf bk ∗ R.PinT L γf
+
+/-- (I-B, I-S; W45 Addendum 7, P1.b′: the floor is known from the store's allocation on) **D59 at a pinned floor**: some
+persistent pin `P L γd γf` that the data store's pre-open handle (`codeFresh`'s `isDataStoreU γd`) names, and the
+store's handover at that floor (`dataHandoverAt.spec`). So a first start knows the floor `γf`, and the seam's snapshot
+hook at it, before `NewServer` starts raft's node. At X04, `P := bornPinD` (`X04.dataHandoverPin`). -/
+abbrev ImgR.dataHandoverPin.spec : Prop :=
+  ∃ P : GooseLocalGS GF → GName → GName → IProp GF, (∀ L γd γf, Persistent (P L γd γf)) ∧
+    (∀ (L : GooseLocalGS GF) (γd : GName), (R.FD L).isDataStoreU γd ⊢ ∃ γf, P L γd γf) ∧
+    ImgR.dataHandoverAt.spec R P
+
+/-- (I-W, I-B, I-R, I-S; W45 Addendum 7) **`fresh_handover` at a pinned floor**: the same handover, with the data
+store's at the floor `γf` of its pin (`dataHandoverAt.spec`), so the code's live handles are at that `γf`. -/
+theorem fresh_handoverAt (P : GooseLocalGS GF → GName → GName → IProp GF) (hDhA : ImgR.dataHandoverAt.spec R P)
+    (hWh : ImgR.walHandover.spec R)
+    [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
+    (L : GooseLocalGS GF) (E : CoPset) (hE : (↑freshCellN : CoPset) ⊆ E)
+    (γw γd γa γh γp γl γs γf : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (w : Robust.WalAbs)
+    (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hne : R.K.αw w ≠ .none)
+    (hW : Skel.Model.WOk C (R.K.αw w) [0]) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
+    ⊢ P L γd γf -∗ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗
+      notCrashed (hC := L.goose_crashGS) -∗
+      snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
+      walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={E}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iintro HP #Hcell Hth Hnc #H0 #HC Hwh Hw Hds Hbk
+  iunfold freshCell at Hcell
+  imod inv_acc hE $$ Hcell with ⟨Hc, Hclose⟩
+  icases Hc with (⟨HPw, HPd, -⟩ | Hlive | ⟨Hcr, -⟩)
+  rotate_left
+  · ihave Hf : ▷ (False : IProp GF) $$ [Hlive Hth]
+    · inext
+      icases Hlive with ⟨%γf', %WK, %tokW, %DS, %tokD, -, -, -, -, -, -, Hth2⟩
+      iapply token_exclusive $$ Hth Hth2
+    imod Hf
+    iexfalso; iexact Hf
+  · imod Hcr
+    iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod HPw
+  imod HPd
+  imod hDhA L (E \ ↑freshCellN) γd γf bk Lk Ir cfg $$ HP Hds Hbk HPd with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD, HPT⟩
+  imod hWh L (E \ ↑freshCellN) γw γd γf h w C [0] hne hW $$ Hwh Hw HPw HC HPT with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
+  imod Hclose $$ [HWK HDS HtW HtD Hth] with -
+  · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
+    ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
+  imodintro
+  iframe Hnc HcW HcD
+
+end pin
 
 section law4
 
@@ -61,9 +127,10 @@ resources at the floor chosen by the stores have been supplied. -/
 def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (L : GooseLocalGS etcdDistGF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF)
     (lg : Loc) (γn : NetNames etcdDistGF) (id : w64) (γl : GName)
-    (γw γd : GName) (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF) : IProp etcdDistGF :=
+    (γw γd γf : GName) (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF) :
+    IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∀ (γf : GName) (f : Bool),
+  iprop(∀ (f : Bool),
       ⌜(∀ s c0, SrvLent.startOk ((KS L γw γd γf).modeAt s c0)) ∧
         (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0⌝ -∗
       (KS L γw γd γf).Qo γrn -∗ (KS L γw γd γf).Qs i0 γrn.wal.h -∗ (KS L γw γd γf).RD -∗
@@ -84,7 +151,7 @@ def freshReturn (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GNa
       (γrn : RNNames etcdDistGF) (i0 : Fs.Ino) (ci : Loc) (E : apply.AEnv etcdDistGF),
     ⌜γrn.id = id ∧ ρ.rd.raft.raft.snapLoc γrn.id = some γsd ∧ R.cfgOk cfg⌝ ∗
     R.CodeWF L γw γf wh ∗ R.CodeDF L γd γf bk ∗ dataHalfKA cfg.DataDir' ∗
-    freshComplete R KS L srv ρ E₀ lg γn id γl γw γd γrn i0 ci E)
+    freshComplete R KS L srv ρ E₀ lg γn id γl γw γd γf γrn i0 ci E)
 
 /-- I-F. The member's first NewServer call through the success boundary
 where the running store rows are needed. -/
@@ -138,8 +205,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd)
     -- (W02, ledger 2026-12-12) the stores' handovers W45, D59 (run by the core at its last step) and their
-    -- pre-handover parts' timelessness (`FreshSpecs.preT`)
-    (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.spec R)
+    -- pre-handover parts' timelessness (`FreshSpecs.preT`); (W45 Addendum 7, P1.b′) D59 at the floor the data store
+    -- pinned, so that the core starts raft's node at the seam's snapshot hook at it
+    (hWh : ImgR.walHandover.spec R) (hDhP : ImgR.dataHandoverPin.spec R)
     (hPreT : ∀ L γw γd, Timeless (R.PreW L γw) ∧ Timeless (R.PreD L γd)) :
     newServerFresh.toHandover R KS γsd c d bl i := by
   intro L γm cv lg hL h3
@@ -163,6 +231,12 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   icases (hRows ⟨fl, lctx, nh, gs, th, cr⟩) $$ Hrows with %hRows'
   -- (R1) the prefix's invariant from the data store's handle; the run's request-id key and store log
   icases (BI.persistent_entails_left (hPfx ⟨fl, lctx, nh, gs, th, cr⟩ γds)) $$ Hds with ⟨Hds, #Hpi0⟩
+  -- (P1.b′, W45 Addendum 7) the floor `γf` the data store pinned at its allocation, named by its pre-open handle: the
+  -- seam's snapshot hook at it is raft's own-snapshot hook from `newRaftNode` on
+  obtain ⟨P, hPp, hPin, hDhA⟩ := hDhP
+  haveI : ∀ L γd γf, Persistent (P L γd γf) := hPp
+  icases (BI.persistent_entails_left (hPin ⟨fl, lctx, nh, gs, th, cr⟩ γds)) $$ Hds with ⟨Hds, HPex⟩
+  icases HPex with ⟨%γf, #HPf⟩
   icases (hRun ⟨fl, lctx, nh, gs, th, cr⟩) $$ Hrun with ⟨%inc, %slog, Hkey, Hwt0, #Hkf0, Hslog⟩
   -- the deployment's facts
   iunfold memberDistFacts at Hdf
@@ -372,8 +446,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
       (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd .none γl γa
       γw γds γc γmt γma γh γp γcl γst x dd0
-      (iprop(∃ (γf : GName) (hl bkl : Loc), R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
+      (iprop(∃ (hl bkl : Loc), R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
         R.CodeDF ⟨fl, lctx, nh, gs, th, cr⟩ γds γf bkl))
+      (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Sd
       hraft (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
       (by rw [hc0', hc0]) (by rw [hch', hch]) (by rw [hlog', hlog])
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
@@ -413,12 +488,12 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       haveI : ∀ L γ, Timeless (R.PreD L γ) := fun L γ => (hPreT L γ γ).2
       ihave #HC : R.K.Clb [] $$ []
       · iapply hClb
-      imod (fresh_handover R hWh hDh ⟨fl, lctx, nh, gs, th, cr⟩ ⊤ CoPset.subseteq_top γw γds γma γh γp γcl γst
-        hl bkl _ (fun _ => iprop(True)) (.made (walMetaEnc (memberIdD d i) cid) [] 0) [] _
-        (hMade _ [] [0]).1 (hMade _ [] [0]).2) $$ Hcell Hth' Hnc H0' HC Hwh HwA' HdsO' Hbk with ⟨Hnc, %γf, Hcw, Hcd⟩
+      imod (fresh_handoverAt R P hDhA hWh ⟨fl, lctx, nh, gs, th, cr⟩ ⊤ CoPset.subseteq_top γw γds γma γh γp γcl γst
+        γf hl bkl _ (fun _ => iprop(True)) (.made (walMetaEnc (memberIdD d i) cid) [] 0) [] _
+        (hMade _ [] [0]).1 (hMade _ [] [0]).2) $$ HPf Hcell Hth' Hnc H0' HC Hwh HwA' HdsO' Hbk with ⟨Hnc, Hcw, Hcd⟩
       imodintro
       iframe Hnc
-      iexists γf, hl, bkl
+      iexists hl, bkl
       iframe Hcw Hcd
     isplitr
     · iExactEq Hzlg; rfl
@@ -446,7 +521,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- On success package the common built row at the seam chosen by handover.
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h, %HE,
-    ⟨%γf0, %hl, %bkl, Hcw, Hcd⟩, Hstk, Hwb, Hbg, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli,
+    ⟨%hl, %bkl, Hcw, Hcd⟩, Hstk, Hwb, Hbg, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli,
     Httl, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
@@ -462,12 +537,12 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   · ipureintro; exact ⟨hcg, trivial⟩
 
   iunfold freshReturn
-  iexists γw, γds, γf0, hl, bkl,
+  iexists γw, γds, γf, hl, bkl,
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
     γrn, i0, ci, E
   ihave ⟨Hbg, #Hrid⟩ := BI.persistent_entails_left
-    (fresh_member_id _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) $$ Hbg
+    (fresh_member_id _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) $$ Hbg
   ihave #Hnm0 := Hnm
   iunfold srvNetMember at Hnm0
   icases Hnm0 with ⟨⟨%γsd', #Hproc⟩, -⟩
@@ -483,7 +558,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   icases Hkeep with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hdir⟩
   iframe Hcw Hcd Hdir
   iunfold freshComplete
-  iintro %γf %f %hk HQo HQs HRD Hview #HroL Htk
+  iintro %f %hk HQo HQs HRD Hview #HroL Htk
   iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)))
@@ -571,7 +646,7 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KS : RestartSeams 
   imod (hS ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf wh bk cfg' γrn i0 ci E hsl hcok) $$ Hcw Hcd Hdir
     with ⟨%f, %hk2, HQo, HQs, HRD, Hview, #HroL, Htk⟩
   iunfold freshComplete at Hfin
-  ihave HB := Hfin $$ %γf %f %hk2 HQo HQs HRD Hview HroL Htk
+  ihave HB := Hfin $$ %f %hk2 HQo HQs HRD Hview HroL Htk
   imodintro
   iapply HΦ
   iright

@@ -84,7 +84,10 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
       -- the vacancy's arm, the boot share's data state
       (γw γds γc γmt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA)
       -- (W02, ledger 2026-12-12 "the fresh keep's handover at NewServer's last step") what the handover gives
-      (Ko : IProp GF),
+      (Ko : IProp GF)
+      -- (I-S, I-W; W45 Addendum 7, P1.b′) the server's own-snapshot hook (`RNNames.sdo`, `newRaftNode`'s `sdO`), the
+      -- caller's: the seam's `K.Sd` at the floor the data store pinned
+      (Sd : w64 → IProp GF),
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ.rule = srvRule (W64 0) γ.boot →
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
@@ -179,7 +182,7 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
             srvWatchBuilt srv E ∗
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) (1 : Qp).half srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N ∗
+              (W64 0) bootKVOn N Sd ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗

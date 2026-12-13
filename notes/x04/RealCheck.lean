@@ -167,7 +167,7 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FW L) cfg) :
     newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i := by
   -- (T1 lead 8, ledger 2026-12-13) On `DataBorn` (`FDB`): the core runs the fresh keep's handover at NewServer's last
-  -- step; D59 is proved (`X04.dataHandover`, agy-1's `dataBorn_handover`); the walk runs on the born store's
+  -- step; D59 is proved at the pinned floor (`X04.dataHandoverPin`, W45 Addendum 7, over agy-1's `dataBorn_handover`); the walk runs on the born store's
   -- operations. Named inputs left: hWE/hRA/hAdv (osmodel, L01), hCert (`bootCert.law` at `FDB`, T3's certificate
   -- fix), hOps (the born store's five operations + snapIs + serverRows, Data/K1), hWh (W45, WAL/C12), hSeam (W27).
   have law
@@ -188,7 +188,7 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
     newServerFresh_law_of_handover _ _ _ c d bl i
       (X04.fresh_linked c d bl i (inputs π bl c d i) Hd Hcls hb he hfips hs
         hAdv hCert hOps (fun L hl _ => hCreate hWE hRA L hl) hWh
-        (X04.dataHandover c d bl i (inputs π bl c d i) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl))) hSeam
+        (X04.dataHandoverPin c d bl i (inputs π bl c d i) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl))) hSeam
   exact law sorry sorry sorry sorry sorry sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
