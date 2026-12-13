@@ -336,16 +336,18 @@ theorem present_of_entry {st : OsState} (hw : FsTreeWf st) {j : Ino} {b : GoStri
     have := (htw.2.2.1 j b n he).1
     simp [present, this, he]
 
-/-- `wp_osDirReadNextS'` with a further resource `P` of the caller, which shows `QP` of the state;
-an `ENOENT` gives `WGone`, which a state of `QP` where `j` is removed shows; a name of the claim it
-returns fits (`PathFits`: invariant I-F, a fresh boot's `wal.Create` removes a leftover `dir.tmp`). -/
-theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : Nat)
+/-- `wp_osDirReadNextGenS'`, the read's names after a name `b` being `Nf b`, some of `N` (#92: `os.RemoveAll`'s
+pass shrinks them by each name it reads, `.except rs`, so that its removals between the reads write none of
+them; no write to `N` since `r0` makes the read's state agree on all of `N` now, so on `Nf b` from then on).
+`wp_osDirReadNextGenS'` is its `Nf := fun _ => N`. -/
+theorem wp_osDirReadNextShrinkS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : Nat)
     (rs : List GoString) (fresh : Bool) (dq : DFrac) (h : NamesH) (P : IProp GF)
     (QP : OsState → Prop) (WGone : Prop)
     (hP : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
       ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ P -∗ ⌜QP st⌝)
     (hgone : ∀ st, FsTreeWf st → QP st → ¬ Reach st.fs.roots st.tree j → WGone)
     (hfr : fresh = true → rs = []) (hr0 : fresh = false → h.next ≤ r0)
+    (Nf : GoString → NameSet) (hNf : ∀ b x, (Nf b).Mem x → N.Mem x)
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗
       osDirFdS (L := L) fd j (if fresh then .idle else .reading N r0 rs) -∗
@@ -354,7 +356,7 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
         (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → h.next ≤ r0'⌝ ∗
           ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧
               (N.Mem b → PathFits b)⌝ ∗
-              osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
+              osDirFdS (L := L) fd j (.reading (Nf b) r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
            (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone) ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
@@ -396,10 +398,10 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
   have hok : ∀ st (u s r : GoString → Bool) (rs' : List GoString), FsTreeWf st → Q st →
       (∀ b, N.Mem b → u b = present st j b ∧ s b = present st j b ∧ r b = decide (b ∈ rs')) →
       (∀ b, s b = true → NameOk b) → (∀ b, u b = true → s b = true) →
-      (fresh = false → r0 ≤ st.fs.metaLog.length) →
-      PhOkS st j (.reading N (r0F st.fs.metaLog.length) rs') (.reading u s r) := by
-    intro st u s r rs' hw hQ hm hs hus hle
-    refine ⟨?_, hs, hus, fun _ => hm⟩
+      (fresh = false → r0 ≤ st.fs.metaLog.length) → ∀ N' : NameSet, (∀ x, N'.Mem x → N.Mem x) →
+      PhOkS st j (.reading N' (r0F st.fs.metaLog.length) rs') (.reading u s r) := by
+    intro st u s r rs' hw hQ hm hs hus hle N' hN'
+    refine ⟨?_, hs, hus, fun _ b hb => hm b (hN' b hb)⟩
     by_cases hf : fresh = true
     · simp [r0F, hf]
     · have hf' : fresh = false := by simpa using hf
@@ -412,7 +414,7 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
     exact hph.1
   iintro #Hinv #Hsi Hfd Hn HP HΦ
   iapply wp_dirReadS R fd j ph iprop(osNames (L := L) j N dq h ∗ P) Q
-    (fun n b => .reading N (r0F n) (b :: rs)) (fun n => .reading N (r0F n) rs)
+    (fun n b => .reading (Nf b) (r0F n) (b :: rs)) (fun n => .reading N (r0F n) rs)
     (fun _ b => NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧ (N.Mem b → PathFits b))
     (∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs) (fun n => h.next ≤ n)
     (fun st Γn hR hcoh => by
@@ -422,7 +424,7 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
       ipureintro; exact ⟨h1, h2⟩)
     (fun st df u s r b hw _ hph hQ hcur hsb hrb => by
       obtain ⟨hm, hs, hus⟩ := hstart st df u s r hw hph hQ hcur
-      refine ⟨hok st u s _ (b :: rs) hw hQ (fun b' hb' => ?_) hs hus ?_, hs b hsb, fun hb => ?_,
+      refine ⟨hok st u s _ (b :: rs) hw hQ (fun b' hb' => ?_) hs hus ?_ (Nf b) (hNf b), hs b hsb, fun hb => ?_,
         fun hb => ?_⟩
       · obtain ⟨h1, h2, h3⟩ := hm b' hb'
         refine ⟨h1, h2, ?_⟩
@@ -450,7 +452,7 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
       rw [h3] at this; simpa using this)
     (fun st df u s r hw _ hph hQ hcur => by
       obtain ⟨hm, hs, hus⟩ := hstart st df u s r hw hph hQ hcur
-      exact hok st u s r rs hw hQ hm hs hus (hle st _ hph))
+      exact hok st u s r rs hw hQ hm hs hus (hle st _ hph) N (fun _ h => h))
     (fun st _ hQ => by rw [hQ.1]; exact namesOf_next_le _ _ _)
     WGone (fun st hw hQ hr => hgone st hw hQ.2 hr)
     hnd hE hE' Φ $$ Hinv Hsi Hfd [Hn HP]
@@ -468,6 +470,34 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
   · ileft; iexists b; iframe Hfd; ipureintro; exact ⟨hv, hb⟩
   · iright; ileft; iframe Hfd; ipureintro; exact ⟨hv, hd⟩
   · iright; iright; iexists e; iframe Hfd; ipureintro; exact he
+
+/-- `wp_osDirReadNextS'` with a further resource `P` of the caller, which shows `QP` of the state;
+an `ENOENT` gives `WGone`, which a state of `QP` where `j` is removed shows; a name of the claim it
+returns fits (`PathFits`: invariant I-F, a fresh boot's `wal.Create` removes a leftover `dir.tmp`). -/
+theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : Nat)
+    (rs : List GoString) (fresh : Bool) (dq : DFrac) (h : NamesH) (P : IProp GF)
+    (QP : OsState → Prop) (WGone : Prop)
+    (hP : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ P -∗ ⌜QP st⌝)
+    (hgone : ∀ st, FsTreeWf st → QP st → ¬ Reach st.fs.roots st.tree j → WGone)
+    (hfr : fresh = true → rs = []) (hr0 : fresh = false → h.next ≤ r0)
+    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗
+      osDirFdS (L := L) fd j (if fresh then .idle else .reading N r0 rs) -∗
+      osNames (L := L) j N dq h -∗ P -∗
+      (∀ v, osNames (L := L) j N dq h -∗ P -∗
+        (∃ r0', ⌜fresh = false → r0' = r0⌝ ∗ ⌜fresh = true → h.next ≤ r0'⌝ ∗
+          ((∃ b, ⌜v = rdName b ∧ NameOk b ∧ (N.Mem b → (h.cur !! b).isSome ∧ b ∉ rs) ∧
+              (N.Mem b → PathFits b)⌝ ∗
+              osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
+           (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
+              osDirFdS (L := L) fd j .done) ∨
+           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone) ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
+              osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
+        Φ v) -∗
+      WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
+  exact wp_osDirReadNextShrinkS R fd j N r0 rs fresh dq h P QP WGone hP hgone hfr hr0 (fun _ => N)
+    (fun _ _ h => h) hE hE' Φ
 
 theorem wp_osDirReadNextS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : Nat)
     (rs : List GoString) (fresh : Bool) (dq : DFrac) (h : NamesH)

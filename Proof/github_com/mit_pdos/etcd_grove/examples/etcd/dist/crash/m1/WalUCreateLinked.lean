@@ -3,12 +3,9 @@
 **C5 over layer 1's linked no-error `Create`** (milestone 1, the WAL group; d4 hSC, 2026-12-11): `walU_create_spec`
 (`WalUInst.lean`) with its hypothesis `wal.Create.specNE` discharged by `walfs.wal.wp_CreateNE`
 (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Link.lean`, from `d4-walcreate-noerr` @ `ca2360be1d`) at the server's
-codec (`walSrvP`, `walSrvMr`). What remains is the trusted-model hypothesis `wp_CreateNE` takes, pending E's ruling
-(#92 7630202916): `os.RemoveAll.specSubSNE` (`wal.go:114-118`'s `RemoveAll(tmpdirpath)`), a trust-base gap of the model,
-not an etcd bug (DECISIONS.md, 2026-12-11). The other, `os.File.Write.specEmptyNE` (#92 7629824180, an empty `Write` on a
-writable fd, which `fileutil.CreateDirAll`'s `IsDirWriteable` reaches), is proved on this branch over the model's empty
-write routed through the file extension (`osmodel-gaps/2026-12-11`, `os.File.Write.wp_proofEmptyNE`), and linked inside
-`wp_CreateNE`.
+codec (`walSrvP`, `walSrvMr`). Both former trusted-model hypotheses (`os.File.Write.specEmptyNE` and
+`os.RemoveAll.specSubSNE`) are proved on this branch (`os.File.Write.wp_proofEmptyNE` and
+`os.RemoveAll.wp_proofSubSNE`) and linked inside `wp_CreateNE`, so `walU_create_specL` takes no model hypotheses.
 
 Linking tier: applies a linked result. -/
 module
@@ -66,11 +63,8 @@ variable [_root_.Perennial.io.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 include sem wal_sem inj
 
-/-- **C5 at the skeleton's statement, over `walfs.wal.wp_CreateNE`**: the model hypothesis at every generation. -/
+/-- **C5 at the skeleton's statement, over `walfs.wal.wp_CreateNE`**: no model hypotheses. -/
 theorem walU_create_specL
-    (hRA : ∀ (L0 : GooseLocalGS GF), letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L0⟩;
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.RemoveAll.specSubSNE (GF := GF) (hG := ⟨G, atCtx L0⟩))
     (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdir : cfg.DedicatedWALDir' = ℓ.dir) :
     walU.Create.spec (hG := ⟨G, atCtx L⟩) (FW ℓ L) cfg := by
@@ -79,7 +73,7 @@ theorem walU_create_specL
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L0⟩
   intro _ _ _ _
   -- the server codec reads hard states as raft's (`walSrvP_hsIn`), so its nil law is `walRaftP_nil`
-  exact walfs.wal.wp_CreateNE walSrvP walSrvMr walRaftP_nil (hRA L0)
+  exact walfs.wal.wp_CreateNE walSrvP walSrvMr walRaftP_nil
 
 end inst
 

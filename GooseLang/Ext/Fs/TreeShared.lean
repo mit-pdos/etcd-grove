@@ -201,6 +201,35 @@ theorem osNames_next (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : Names
       osNames (L := L) j N dq h ∗ osLogLb (L := L) h.next :=
   osNames_next' R j N dq h hE
 
+/-- The names `N'`, some of `N`, were last written no later than `N`'s. -/
+theorem namesOf_next_mono (V : Hist) (j : Ino) (N N' : NameSet) (hN : ∀ b, N'.Mem b → N.Mem b) :
+    (namesOf V j N').next ≤ (namesOf V j N).next := by
+  have := namesOf_next_union V j N' N N (fun b => ⟨fun h => Or.inr h, fun h => h.elim (hN b) id⟩)
+  omega
+
+/-- A claim's history restricted to some of its names (`osNames_split`'s parts) was last written no
+later than the claim's (#92: `os.RemoveAll.specSubSNE`). -/
+theorem osNames_restrict_next (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j N dq h ={E}=∗
+      osNames (L := L) j N dq h ∗
+        ⌜∀ N' : NameSet, (∀ b, N'.Mem b → N.Mem b) → (h.restrict j N').next ≤ h.next⌝ := by
+  unfold osSharedInv
+  iintro #Hsi H
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  icases Hi with >Hi
+  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
+  icases osNames_auth L hcoh.2 _ _ _ _ $$ HAn H with %hh
+  imod Hclose $$ [Hs HAn Halen HAlog] with -
+  · inext; iexists Vs, Γn; iframe; ipureintro; exact hcoh
+  imodintro
+  iframe H
+  ipureintro
+  intro N' hN'
+  subst hh
+  rw [namesOf_restrict Vs j N N' hN']
+  exact namesOf_next_mono Vs j N N' hN'
+
 /-- **The claims held are one log's** (their entries its entries), a log whose entries' calls began
 no later than they took effect (`Starts`): what a client needs to compare the crashes of different
 lists of its claims (W4's drop of a claim, `notes/wal-fsext-plan.md`). -/
