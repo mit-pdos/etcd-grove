@@ -46994,3 +46994,12 @@ condition survives. Standalone lemmas only, no spec or trust change.
   - the rest buckets: `srvHk`/`ilCert`;
   - the meta rows (CIPair, term, dsRt, conf): the save's own certificate plus `hkSaved_last`;
   - below stage 2: the pre-Create evidence.
+
+## 2026-12-12 — integrator round 4 step 2: `srvLentICB.saved` at backend-il lead 13's fixed floor `π.q` (branch `robust-int/2026-12-12`)
+- **Spec:** `m1/SrvLentICB.lean`'s `srvLentICB.saved` (Data lead 15, a5093e83298), no consumer but `srvLentICB_stage_of_saved`.
+- **Defect (merge):** backend-il lead 13 (3d700fc48e6) moved the batch lock's floor into `metaTMR`'s fixed row at
+  `ApplyPhys.q` and dropped the `γq` binder from `srvLentICB.stage`; `.saved` still quantified `γq` with
+  `metaTMR … (srvLockQ γq)`, so `srvLentICB_stage_of_saved` no longer typechecks.
+- **New:** `.saved` as `.stage`: no `γq`, `metaTMR c.cl π γB P iprop(True)` (floor `π.q`). Same polarity as backend-il's
+  `.stage` change (one floor per phys names instead of any).
+- **Decision:** integrator, mechanical (untrusted; no axiom, trusted model or final statement).
