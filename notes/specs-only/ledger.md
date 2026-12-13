@@ -53087,3 +53087,9 @@ Decision: as above (codex-1's rulings 7680658731, 7681022972).
      79's restart rows carry the boot arm.
 - Untrusted (defs/spec tier, I-W). No axiom, trusted text or final statement moves.
 Decision: recorded (lead rules: no approval for untrusted changes).
+- **Amendment** (codex-1 #92 7681539387): the supply call stays where it was (after the commit, before
+  `CreateSnapshot`); the proof copies `rnWalHanded`'s list out of the persistent `#Hwh` (`n ≤ l.length` with `0 < ai`
+  gives `l ≠ []`) and the conversion out of `rnWalTokA` (`rnWalTokA_hn`, the share kept). Item 4's move is dropped;
+  the `ErrSnapOutOfDate` branch is unchanged. At the member `Hn` stays `True` (`modeAt`'s field) until lead 79's raise
+  takes `floorNz γf`; then `RestartSeam` gains the producer (the fresh seam's live shot `walPinK`, the restart's boot
+  arm).
