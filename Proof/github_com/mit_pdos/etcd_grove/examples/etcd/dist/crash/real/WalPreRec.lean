@@ -547,6 +547,72 @@ theorem walPreKeepR_of (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName �
     iframe H1 H2
     ipureintro; exact hs
 
+/-- (I-W) **`WalU.walRestRep` with its history named**: every at-rest representation is `walRestRepH` at some history
+(the converse of `walRestRepH_rep`). -/
+theorem walRestRep_H (a : WalA GF) (w : WalAbs) : WalU.walRestRep a w ⊢ ∃ Hc, walRestRepH a Hc w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRestRepH, WalU.walRestRep]
+    iintro H
+    iexists ([] : WalHist)
+    iframe H
+    ipureintro; rfl
+  · simp only [walRestRepH, WalU.walRestRep]
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    iintro ⟨%hm, Hr⟩
+    icases Hr with (⟨%i, %d, Hd, Hc, Hn, %hd⟩ | ⟨%i, %σ, %id, %cid, Hf, %hz⟩)
+    · iexists walSrvHist d.H
+      isplitr
+      · ipureintro; exact hm
+      ileft
+      iexists i, d
+      iframe Hd Hc Hn
+      ipureintro; exact ⟨hd.1, hd.2, rfl⟩
+    · iunfold Perennial.EtcdGrove.Robust.walFilesZ at Hf
+      icases Hf with ⟨%Hc, Hf, %hz0⟩
+      iexists Hc
+      isplitr
+      · ipureintro; exact hm
+      iright
+      iexists i, σ, id, cid
+      iframe Hf
+      ipureintro; exact ⟨hz0, hz⟩
+  · simp only [walRestRepH, WalU.walRestRep]
+    iintro ⟨%i, %σ, %id, %cid, %Hc, Hf, %hp⟩
+    iexists Hc, i, σ, id, cid
+    iframe Hf
+    ipureintro; exact hp
+
+/-- (I-W; WAL lead 57) **The member's at-rest WAL** (`ImgR.RestW` at the member): `WalU.walRestW` at a history `Hc`
+of its representation, with `walRestWR`'s record of that history (`walPreRecR`, `walDangR`, `walSelfR`) for a saved
+WAL. A WAL without a `Save` (`.none`, the blank images) is never opened by a restart (`walOpen` takes `walSavedAbs`),
+and its next images are blank again or the fresh store's crash (`walKeep_crashK_imgBFR`, whose record needs no old
+one): it needs no record. One fact in every phase: the record is a fact about saved WALs. -/
+def walRestWM (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs) : IProp GF :=
+  iprop(∃ (a : WalA GF) (Hc : WalHist), WalU.walAreaRest a ℓ ∗ walRestRepH a Hc w ∗
+    (⌜walSavedAbs w⌝ -∗ walPreRecR a cl QF Hc ∗ walDangR cl QF Hc ∗ walSelfR cl QF Hc))
+
+/-- The member's at-rest WAL forgets its record. -/
+theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs) :
+    walRestWM ℓ cl QF w ⊢ WalU.walRestW ℓ w := by
+  iunfold walRestWM
+  iintro ⟨%a, %Hc, Har, Hrep, -⟩
+  iunfold WalU.walRestW
+  iexists a
+  iframe Har
+  iapply walRestRepH_rep a Hc w $$ Hrep
+
+/-- A WAL without a `Save` is the member's at-rest WAL with no record. -/
+theorem walRestWM_of_unsaved (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs)
+    (hs : ¬ walSavedAbs w) : WalU.walRestW ℓ w ⊢ walRestWM ℓ cl QF w := by
+  iunfold WalU.walRestW
+  iintro ⟨%a, Har, Hrep⟩
+  icases walRestRep_H a w $$ Hrep with ⟨%Hc, Hrep⟩
+  iunfold walRestWM
+  iexists a, Hc
+  iframe Har Hrep
+  iintro %h
+  exact (hs h).elim
+
 end defs
 
 section img
@@ -758,6 +824,31 @@ theorem walKeep_crashK_imgP (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs
   intro S σ l Hc
   iintro HS Hv %hf #Hsc #Hl
   iapply (raftProtoX_of_crashW γn.cl id S σ l Hc h.md hf) $$ HS Hv Hsc Hl
+
+/-- (WAL lead 57) `walRestWR` is the member's at-rest WAL (`walRestWM`) at generation `L'`. -/
+theorem walRestWM_of_R (L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF)
+    (w : WalAbs) :
+    walRestWR L' ℓ cl QF w ⊢ walRestWM (hG := ⟨G, atCtx L'⟩) ℓ cl QF w := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L'⟩
+  iunfold walRestWR
+  iintro ⟨%a, %Hc, Har, Hrep, #Hr, #Hd, #Hs⟩
+  iunfold walRestWM
+  iexists a, Hc
+  iframe Har Hrep
+  iintro -
+  iframe Hr Hd Hs
+
+/-- (WAL lead 57) A saved member's at-rest WAL is `walRestWR`. -/
+theorem walRestWM_saved (L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF)
+    (w : WalAbs) (hs : walSavedAbs w) :
+    walRestWM (hG := ⟨G, atCtx L'⟩) ℓ cl QF w ⊢ walRestWR L' ℓ cl QF w := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L'⟩
+  iunfold walRestWM
+  iintro ⟨%a, %Hc, Har, Hrep, Hr⟩
+  ihave ⟨#Hr, #Hd, #Hs⟩ := Hr $$ %hs
+  iunfold walRestWR
+  iexists a, Hc
+  iframe Har Hrep Hr Hd Hs
 
 end img
 
