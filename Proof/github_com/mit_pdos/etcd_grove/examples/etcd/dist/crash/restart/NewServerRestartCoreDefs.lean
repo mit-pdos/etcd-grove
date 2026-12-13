@@ -135,7 +135,7 @@ def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.se
           (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
           ⌜EtcdVerifyOff (GF := GF)⌝ ∗
           bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ srvTermPos γ.cl ∗
-          Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+          Lk.B ∗ □ (∀ γB : backend.BNames, Ir γB) }}
         (App (Val (@! bootstrap)) (Val #cfg))
       {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
           R ∗ threadTok ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ K.Eb) ∨ ⌜err = GoInterface.nil⌝ ∗

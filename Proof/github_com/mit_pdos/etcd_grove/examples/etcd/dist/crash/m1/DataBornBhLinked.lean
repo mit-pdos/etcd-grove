@@ -823,6 +823,30 @@ private theorem bornExistHalf_true
   · exact absurd (h.mp rfl) (by simp)
   · rfl
 
+/-- I-F, I-B. `bornExistHalf` with no `Exist` evidence (`bootstrapBackend.specVse`'s `XE := fun _ => True`, W06
+C1.1): Case 1's scan does not depend on the `Exist` result. -/
+private theorem bornExistHalfT
+    (hEx : bootstrapBackend.existHalfIff.law (GF := GF) (hG := ⟨G, atCtxD L⟩))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (js : Ino) (hs : NamesH)
+    (odb : Option backend.Data) (D0 : backend.Data)
+    (hname : hs.cur !! go!"db" = none ↔ odb = none)
+    (hdata : odb = some D0 ∨ (odb = none ∧ D0 = ∅)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+    {{ (b : Bool), RET #b; bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs ∗
+      ⌜(b = false → D0 = ∅) ∧ (b = true → odb ≠ none)⌝ ∗ (fun _ => iprop(True)) b }} := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro %Φ Hp HΦ
+  wp_apply (bornExistHalf hEx cfg js hs odb D0 hname hdata) $$ [Hp] as %b ⟨Hf, %hb⟩
+  · iexact Hp
+  iapply HΦ
+  iframe Hf
+  isplitr
+  · ipureintro; exact hb
+  · itrivial
+
 private theorem syncLaw_triv (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
     (γc γb : GName) (r : Option Nat) (gic gout γo : GName) (hfs : ∃ cf, theFs GF = some cf) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
@@ -876,7 +900,7 @@ theorem walU_backendHard_FDB
               ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
                 ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
         bootstrapBackend.specVse cfg WPre WPost iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝)) (fun _ => iprop(True))
-          true)
+          (fun _ => iprop(True)) true)
     (hCase2 : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ∀ (WPre WPost : IProp GF),
         ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
@@ -991,23 +1015,23 @@ theorem walU_backendHard_FDB
     have hS := hCase1 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
       p.N c.cl D0 (W64 0, W64 0) iprop(True) Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
       (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
-      md (fun _ => iprop(True)) iprop(True) iprop(True) iprop(True) iprop(True) (odb ≠ none)
+      md (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) iprop(True) (odb ≠ none)
       1 none (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ => iprop(True))
       (fun _ _ => iprop(True)) (fun _ => True) (fun _ _ => iprop(True))
       hlen hdne hcfg hwb hdbo rfl bootQMono_true
-      (bornExistHalf hEx cfg js hs odb D0 hname hdata)
+      (bornExistHalfT hEx cfg js hs odb D0 hname hdata)
     isimp only [hcl] at Htp
     wp_apply hS $$ [Hfg Hwal HFx Hnew HLB HIr] as %bkl %err Hr
     · iframe Hfg Hwal HFx Hnew
       iframe #
       isplitr; · ipureintro; exact hm00
-      isplitr; · iintro !> _ Hnc; imodintro; iframe Hnc
-      isplitr; · iintro !> _ Hnc; imodintro; iframe Hnc
+      isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
+      isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
       isplitr; · itrivial
       isplitr; · ileft; ipureintro; rfl
       isplitr; · itrivial
       isplitr
-      · iintro %pr %hlt - %hpr - -
+      · iintro %pr %_ %_ %_ %_ %_ %_ %_ %_ ⟨%hlt, -⟩ - %hpr - - - - - -
         subst hpr; exfalso; word
       isplitl [HLB]; · iexact HLB
       isplitl [HIr]; · iexact HIr

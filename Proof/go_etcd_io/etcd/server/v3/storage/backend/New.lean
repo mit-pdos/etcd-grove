@@ -49,6 +49,31 @@ theorem backend.New.wp_proof
     iright
     ipureintro; exact ⟨Hno, _, rfl⟩
 
+/-- (I-B, W06) Proof of `backend.New.specIn` preserving idle `rbOwnIn`. -/
+theorem backend.New.wp_proofIn
+    (hNB : backend.newBackend.specIn (GF := GF) (hG := hG)) :
+    backend.New.specIn (GF := GF) (hG := hG) := by
+  intro _ _ cfg P D W Pk K md Qc Qo Pr Hk
+  wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
+  wp_auto
+  wp_apply (hNB cfg P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Hmk Htok] as %r Hr
+  · iframe
+    iframe #
+    ipureintro; exact HP
+  icases Hr with (⟨%b, %γ, %i0, %Hr, Hp, #Hhka, #Hbf, Htok, Hout⟩ | %Hpan)
+  · subst Hr
+    wp_auto
+    iapply HΦ
+    ileft
+    iexists b, γ, i0
+    iframe Hp Hhka Hbf Htok Hout
+    ipureintro; rfl
+  · obtain ⟨Hno, pv, rfl⟩ := Hpan
+    wp_auto
+    iapply HΦ
+    iright
+    ipureintro; exact ⟨Hno, _, rfl⟩
+
 
 end proof
 

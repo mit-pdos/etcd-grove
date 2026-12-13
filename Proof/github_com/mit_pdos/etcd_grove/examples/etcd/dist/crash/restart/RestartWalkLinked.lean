@@ -53,6 +53,8 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
       letI : GooseLocalGS etcdDistGF := atCtx L
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       let R := member c d bl i (pinInputs a)
+      -- (W06 C2, as `BornOps.bb`) the generation's thread bound, `imgRestart.law`'s premise
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       R.cfgOk cfg →
       (∃ (M S : GName → GName → IProp etcdDistGF),
       (∀ (γd γf : GName),
@@ -118,10 +120,11 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   let γ := {c.γ with reg := r}
   let CU := fun (w : WalAbs) (j : w64) => catchUpCommitGe w (uint.nat j) ∧ c.γ.cl.bootLen ≤ (walLastRead w).commit
   let WOc := catchUpRecord C
-  have H := restart_hyps c d bl i L cfg a r hWE hc hb hloc (hdata L cfg r hc)
+  have H := restart_hyps c d bl i L cfg a r hWE hc hb hloc (hdata L cfg r ht hc)
   have hCU := walCatchUpCUG_linked R W C WOc cfg γ (restart_catch_laws c d bl i L cfg (pinInputs a))
   ihave Hboot := restartWalk_adapter R W DM WOc CU catchUpRelR cfg U γ (memberIdD d i) ρ (2 ^ 48 - 1)
     (dirD d) (distPs d) γw γd γf Hvs Hvsb Hp0 Hpid Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen
+    (by change 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit; decide)
     (fun L γw => seamPr c d bl i L γw γf) seamQo (seamQs d i)
     (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
     L hL (iprop(True)) Hbnd walkR.callees_linked true H hCU $$ [$Hpkg $Hrf]

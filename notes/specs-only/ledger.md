@@ -53239,6 +53239,52 @@ Assigned by `zeldovich-codex-1` (`#92` 7677097155) on `agy-r13-bh/2026-12-13` of
 ### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
 
 Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.
+## 2026-12-13 — WI-2 (c) files arm (F): the scan record `walHistCertsKQ` takes the single read at its base (branch `z4-t1-torn/2026-12-13`; WAL lead 22 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `real/WalPreRec.lean`'s `walHistCertsKQ` (the scan-only projection inside `walPreCertsAt`); `walHistCertsKQ_K`
+  removed; `walHistCertsKQ_atEnd` takes `walRead Hs = some σ0` instead of `CertBaseK σ0 |Hs| Hs`, and no `walSnapCert`.
+  `real/WalTornCert.lean`'s `scan_base_bound`/`scan_base_sdk` take the single read. New `walPreCertsR_files`,
+  `walPreCertsR_files_cut` (the files arm's producer).
+- **Defect:** `CertBaseK` (all-commits read) at a base forbids a live snapshot record above the base's commit
+  (`certBaseK_noDang`, lead 20, #92 7676254977), so the pre-handoff base at `|Hs0|` is unusable when `Hs0` has a dangling
+  record, which is reachable (a received snapshot's record synced before its `Save`, then a crash).
+- **Change:** codex-1's patch (#92 7676349500, `born-glue-codex1/WeakScanFiles.patch`, tc12/tc14): `walHistCertsKQ`'s base
+  is `k ≤ |Hs| ∧ walRead (Hs.take k) = some σ0 ∧` the saved commits from `k` on are at least the base's; the base's
+  `walSnapCert` and no-drop requirement go (unused by the scan). The owner's `CertBaseK` (`walHistCertsK`) is unchanged.
+  `tornSnap_sdk_B'` uses the tail projection directly.
+- **Polarity:** untrusted (an intermediate record weakened; its consumers, `tornPreCert_law_holds` and B', re-checked).
+  No axiom, trusted model or final statement.
+- **Evidence:** codex-1's scratch `WeakScanFiles.lean` (tc12.log, exit 0) and the applied patch as separate modules
+  with the caller (tc14.log): `tornPreCert_law_holds`, `restartTornScanP`, `walPreCertsR_files_cut` print only propext,
+  Classical.choice, Quot.sound.
+
+## 2026-12-13 — WI-2 (c) owner arm (O), amended at the port (branch `z4-t1-torn/2026-12-13`; WAL lead 22 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Amends** the O entry above (lead 21). `storeCertsR cl sd Hs0 H := ∃ σ0, ⌜walRead Hs0 = some σ0⌝ ∗ walSnapDur sd σ0 ∗
+  walHistCerts cl sd (H.drop |Hs0|)`: no `walSnapCert` (the weaker scan record of the F entry no longer reads it), and the
+  read named instead of `getD walFresh` (the consumer needs `walRead (Y.take k) = some σ0`). Placed before `storePreR`'s
+  pure conjunct; `storePreR`'s new parameter `sd` follows `id`.
+- **Producers as built:** at rest, `storeCertsR_rest` from `storeCertR` and `walRestOkR` at `m = |Hs0|` (`walOkFrom`'s
+  read and `SnapPos` of `Hs0`; `storeCertR_snapDur`, `pendingRead`'s argument at the hook `sd`; the tail `[]` or the drop
+  record), in `storeRest_intro` and the handle step (`WalKeepROpen`); so `storeRest_elim`/`_intro`'s interfaces are
+  unchanged. Appends: `storeCertsR_snoc` in `storeR_appendAU` (new premise `□ walOpCert cl sd o`); `restart_snap` gets it
+  from `cu.snap.law`'s `snapshotValid`, `W.sdAt` (agreeing with the owner's `sdAtR` on `γf`) and `□ R.SD` (the member's
+  `SDK` at its own `γsd`), positive by `hrise` (`SDK_pos`).
+- **Polarity:** untrusted (store invariant, store lemma premise). No axiom, trusted model or final statement.
+
+## 2026-12-13 — WI-2 (c) step 3: the record's generation quantifies over the local part only (branch `z4-t1-torn/2026-12-13`; WAL lead 25 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `real/WalPreRec.lean`'s `walPreCertsR`, `walDangR`.
+- **Defect:** both quantify over a whole `HeapGS` (`∃ hG0`), so the owner crash's record (`walPreCertsR_owner`, lead 22's
+  scratch `wal/l22/L22A.lean`) cannot frame the current generation's tail certificates (`storeCertsR`'s `walHistCerts`, at
+  the ambient `hG`) beside `walDangR`'s `walDangQF` (at its own `hG0`): one `walHistCertsKQ` needs both at one `HeapGS`.
+  The probe `L22B.lean` shows the predicates inside (`snapshotValid`, `walOpCert`, `walHistCerts`, `walDangQF`,
+  `walSnapDur`) read only the global part (`AllG`, `ReceiptGS`, fields of `GooseGlobalGS`).
+- **Change (coordinator's ruling on lead 22's fix):** `walPreCertsR … := ∃ L0 : GooseLocalGS GF, □ walPreCertsAt (hG :=
+  ⟨hG.goose_globalGS, L0⟩) …`, the same for `walDangR`. Every producer already used a `HeapGS` of the form `⟨G, L⟩`; a
+  definitional transport (`walDangQF_local`) moves `walDangQF` between local parts.
+- **Polarity:** untrusted (intermediate cross-generation records; stronger: the global part is pinned to the ambient one).
+  No axiom, trusted model or final statement.
 ### 2026-12-13 · I-S, I-B · Account for both invariant openings in the live snapshot take
 
 - `SrvStore.take.law` previously accepted one later credit. The born store's
@@ -53508,6 +53554,34 @@ existing signature. No Go assumption or change to the stop or run contracts.
   axioms. This does not produce a raft-term certificate from metaRkOk. No changes to the trusted
   model, axiom contracts, final theorem, or snapshot observation type.
 
+## I-W, I-B, I-S. W06 C1.1: the VSE scan's pre at the actual `Exist` result; C2: the restart backend's bounds at the parent (2026-12-13, zeldovich-4's W06 adapter lead, before the edit)
+
+Spec: `wal.ValidSnapshotEntries.specVse`, `recoverSnapshot.specVse`, `bootstrapBackend.specVse`
+(`BootstrapBackendVse.lean`); `dataR.bootstrapBackend.spec` (`restart/Ops.lean`); `X04.restart_after_snapshot`'s
+`hBackend` and `X04.restart_linked`'s `hdata`.
+
+Defect (C1.1, codex-1 #92 7678098866): `specVse` quantifies over every `beExist` at one constant `WPre`, so its
+producer must answer a caller that passes `false` on a store whose backend exists; at `false` it gets no
+`bootMetaAt`, only `γA.m0.1 = 0`, and `m = 0` alone cannot bound a torn scan's newest pair (no actual absence, no
+zero floor). Evidence: W06Comp4/5 (r14, r15): `walR.ValidSnapshotEntries.spec`'s pre needs `bootMetaAt` at `m`, the
+false arm has none; this is the first call that loses the fact.
+
+Change: `WPre` of the scan and of `recoverSnapshot` is indexed by the actual `Exist` result
+(`WPre : Bool → IProp`, pre `WPre beExist`). `bootstrapBackend.specVse` takes the evidence family `XE : Bool → IProp`:
+its `fileutil.Exist` triple returns `XE b` at the result `b` (from `Fx`, the data owner's), and it calls
+`recoverSnapshot` at `fun b => WPre ∗ XE b`. Both backend cases and the no-backend execution stay. A caller
+that has nothing to say takes `XE := fun _ => True` (the old contract). The W06 adapter (`m1/W06VseLinked.lean`)
+proves the scan contract from `walR.ValidSnapshotEntries.spec` at the present arm and, at the absent arm, from the
+same triple at the backend view `⌜m = 0⌝ ∗ XE false` (`walR.ValidSnapshotEntries.specAt`): the actual absence and
+zero floor, named, never derived from `m = 0`.
+
+Defect (C2): `hBackend` gives the producer neither `ThreadBoundLe 2^29` nor `ReceiptBoundLe 2^60`, and
+`dataR.bootstrapBackend.spec` quantifies over every budget `N` while `bootstrapBackend.specVse` needs
+`N + 7 + bootWB ≤ wbInit`. Change, as `BornOps.bb`: `hdata`/`hBackend` take `threadBound = etcdThreads` (from
+`imgRestart.law`'s premise) and `hBackend` takes `receiptBound ≤ etcdSteps` (`restart_after_snapshot`'s new
+`hb`, `Stage1.Ctx`'s at the caller); `dataR.bootstrapBackend.spec` takes `N + 7 + bootWB ≤ wbInit`, which the walk
+(`bootstrap.wp_restartWalk`, `restartWalk_adapter`) carries and `restart_linked` checks at its `N = 2^48 - 1`.
+`dbOpensOk` is `True`: the producer proves it. No assumption on theorem A; no trusted text.
 ### 2026-12-13 — Keep the member receipt with the live backend ticket (I-S, I-B)
 
 Both live rename transactions need the member invariant at the same data
@@ -53534,6 +53608,44 @@ server caller. The trusted statement and boundary specifications stay fixed.
   definitional transport (`walDangQF_local`) moves `walDangQF` between local parts.
 - **Polarity:** untrusted (intermediate cross-generation records; stronger: the global part is pinned to the ambient one).
   No axiom, trusted model or final statement.
+### 2026-12-13 · I-B, I-R · Preserve the fresh backend's identity through NewServer (#92 7676876434)
+
+- The old `bootFreshK.law` separated the backend handover handle from `bootOkKP`'s
+  `d : mvcc.KBReal`. The unindexed `Ko` in `NewServer.specFreshK` then hid the backend
+  and inode that supplied the ticket. At the consumer, an independently chosen
+  backend would have no reason to match the server's `BkTie`.
+- `dataU.serverRows.law` returns the handover handle at the same `d.γB` and `i0`
+  as `newPostKM`. Thread those names through bootstrap and the last-step
+  handover update. Give the caller the indexed result, the equation relating the
+  server's `BkTie` to this backend, and the persisted `DataDir` field.
+- The seam assembles the rows together. The core constructs the environment with
+  `srvBkTie {d with cm := true}`, uses `i0` for the built row and persists the
+  configuration before the handover. These are the sources of all three facts.
+- Decision for the untrusted intermediate contracts only. The server rows and
+  fresh success posts are stronger. The handover callback must preserve the
+  input indices in the result chosen by its caller. No trusted edit.
+### 2026-12-13 · I-W, I-S · W06's VSE torn arm widened by the bare saved fact (WAL lead 34; #92 7677578942, 7677603761, 7677621744)
+
+- **Spec:** `walR.ValidSnapshotEntries.spec` (`restart/Ops.lean`), the restart walk's form of `wal.ValidSnapshotEntries`.
+- **Defect:** its torn disjunct `□ W.tornR γw ∗ ⌜s.1 ≤ m⌝` admits only a newest pair at or below the opened backend's
+  index. The restart store's torn scan gives, through `restartFloorBound.law` (lead 30's three-arm shape), also the bare
+  `snapSaved γsd s.1` (the record's location half, `walPreConvR`), which is not `realSD` (`srvSnapSd`'s saved arm also
+  needs the receipt `snapRecF`). Converting it to `realSD` needs the running data store (`recv_store`); minting a receipt
+  from it is excluded (codex-1 7677494578).
+- **Evidence:** the only use of the torn newest pair's certificate after the call is the recovery take (`Tk j` at
+  `m0 < j`, `bootstrapBackend.specVse`), which needs `snapSaved` only: codex-1's `bornOpen_savedAbove`
+  (`m1/DataBornSaved.lean`, core axioms only). The post's `R.SD (metaIdx Dn)` comes from `Qd`'s floor
+  (`restartDMB_sd`); `walR.toC.law` reads the store's `storeCertR` at `Hs0`'s newest; `snapRecF` is read only by
+  `SDK_floor`/`SDK_rec` at the data crash, on the WAL's own records (7677603761).
+- **Change:** the spec takes the torn saved fact as a parameter `Sv : w64 → IProp GF` and its torn disjunct becomes
+  `□ W.tornR γw ∗ (⌜s.1 ≤ m⌝ ∨ □ Sv s.1)`; the member's instance is `Sv := snapSaved (memberDataNU c d bl i).γsd`
+  (`X04.restart_wal_vse`). `realSD`, `ImgR`, `RestartWI` and `dataR.bootstrapBackend.spec` are unchanged; the consumer
+  (agy-1's `hBackend`) uses `Tk j := SDK (srvSnapSd γsd γf) j ∨ snapSaved γsd j`. A weakening of an intermediate post:
+  no trusted edit.
+- **Open at the consumer (not this change):** the rename's WAL bound after a torn-saved recovery (`dsRt`'s provenance
+  needs `walDurCommitGe` of the restart image at `j`; the torn scan validates `j` over `d.H ++ os`): #92 7677650128,
+  owned by agy-1 at `hBackend`.
+Decision: as above (WAL lead 34).
 
 ## 2026-12-13 — W06 torn arm: the WAL's torn row pinned at its own prefix (branch `wal-pin/2026-12-13`; WAL lead 33 under zeldovich-proving-3; RECORD, before the edit)
 
@@ -53863,3 +53975,20 @@ lsOwn_alloc, leaving the other half for the apply link. Share the open
 callback with the first start by taking the established srvPr at its
 input. This gives the floor seed and the batch lock the same image and
 physical names. No new cell, parent premise or trusted statement.
+## 2026-12-13 — the restart scan's empty-list arm removed (branch `wal-vse/2026-12-13`; WAL lead 61 under zeldovich-proving-3; codex-1 #92 7679359049, "C3.5 correction"; RECORD, before the edit)
+
+- **Specs:** `real/WalKeepRVse.lean`: `scanResultR`; `m1/BornRestartWalFwLinked.lean`: `scanResultRP`; `restart/Ops.lean`:
+  `walR.ValidSnapshotEntries.spec` (the member's walR scan). Producers `walKeepR_vse`, `X04.restart_wal_vse`,
+  `X04.restart_wal_vseF`.
+- **Defect:** the three posts carry a `⌜walNewestPair l = none⌝` arm that never holds, so the restart adapter must supply
+  a `PostEmpty` for it although no mechanical none witness exists (`recoveredSnapShape` requires `some`, used at
+  `RestartToCLinked:217`).
+- **Evidence:** in `walKeepR_vse` both none arms are impossible. Clean: `l = walValidSnaps Hs0 0`, nonempty by
+  `walValidSnaps_zero_ne_nil` (the zero pair). Torn: `l = walValidSnaps (d.H.map toM ++ os) d.cut` with `d.cut = 0`
+  (`hcut`), nonempty by the same lemma. `walNewestPair_none` turns `none` into `l = []`. This holds for torn
+  independently of the floor proof.
+- **Change:** the arm is dropped: each post's tail is `∃ s, ⌜walNewestPair l = some s⌝ ∗ …`. The zero pair stays in `l`.
+  The consumer side (the adapter's `PostEmpty := False`) is zeldovich-4's adapter lead.
+- **Polarity:** untrusted (intermediate WAL and restart-walk posts, each stronger for the consumer). No axiom, trusted model
+  or final statement.
+Decision: as above (WAL lead 61).
