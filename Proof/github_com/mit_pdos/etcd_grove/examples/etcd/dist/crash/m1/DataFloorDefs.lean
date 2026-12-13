@@ -10,6 +10,7 @@ Defs tier: definitions only. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalBootPin
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepK
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MemberU
@@ -98,6 +99,33 @@ def floorInvB (γr γs γd γf : GName) : IProp GF :=
 
 instance floorInvB_persistent (γr γs γd γf : GName) : Persistent (floorInvB (GF := GF) γr γs γd γf) := by
   unfold floorInvB; infer_instance
+
+/-- (I-S, I-W; WAL lead 71, codex-1 #92 7680496759) **The keep's running witness of a positive floor**: the floor's
+one-shot slot names the keep's handed-log list `cm` (payload `(gnPair γw (cm+1), γc)`: the list name bound in the same
+shot as the store and its commit bound), and that list has a nonempty lower bound (`InvWal.walCommitLb νk.ν l`,
+`l ≠ []`): what the keep's crash reads as a synced record (`histOk_entL_nz`). Persistent. -/
+def floorNzK (γf : GName) : IProp GF :=
+  iprop(∃ (γw γc cm : GName) (l : List LogEntry),
+    walPinF γf (gnPair γw (cm + 1), γc) ∗ monoListLbOwn cm l ∗ ⌜l ≠ []⌝)
+
+instance floorNzK_persistent (γf : GName) : Persistent (floorNzK (GF := GF) γf) := by
+  unfold floorNzK; infer_instance
+
+instance floorNzK_timeless (γf : GName) : Timeless (floorNzK (GF := GF) γf) := by
+  unfold floorNzK; infer_instance
+
+/-- (I-S, I-W; WAL lead 71, lead 70's #92 7680431063) **The positive-WAL witness of the floor `γf`**: the generation's
+boot WAL (`walBootPin`) already has a synced record, or the keep's running witness (`floorNzK`). The floor rows hold
+`□ (⌜0 < f⌝ → floorNz γf)`; the crash reads it through the member's wand `□ (floorNz γf -∗ ⌜walSyncedPos …⌝)`.
+Persistent. -/
+def floorNz (γf : GName) : IProp GF :=
+  iprop((∃ w0 : Perennial.EtcdGrove.Robust.WalAbs, walBootPin γf w0 ∗ ⌜Skel.Model.walSyncedPos (walOf w0)⌝) ∨ floorNzK γf)
+
+instance floorNz_persistent (γf : GName) : Persistent (floorNz (GF := GF) γf) := by
+  unfold floorNz; infer_instance
+
+instance floorNz_timeless (γf : GName) : Timeless (floorNz (GF := GF) γf) := by
+  unfold floorNz; infer_instance
 
 end floorDefs
 
