@@ -53371,3 +53371,40 @@ server caller. The trusted statement and boundary specifications stay fixed.
   switch at the member, which retires them.
 - **Polarity:** untrusted (WAL-proof representation and residue gaining a persistent conjunct their producers have). No
   axiom, trusted model or final statement.
+## 2026-12-13 — T3 non-return: the torn witness carried across a crash (branch `wal-nonret/2026-12-13`; WAL lead 41 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** the WAL library's crash interface and torn invariant: `Crash.lean`'s `walStart` (its torn authority) and
+  `walCrashCl` (a torn transfer beside the clean one), `Ghost.lean`'s `walGhost_init` (a torn set `Tb` at incarnation 0),
+  `Inv.lean`'s `tornIn` (gains `TornLo`) and `walLentRes_init` (a torn set at the start).
+- **Defect:** `walTornI` is per generation. `walStart` starts the new torn authority empty (`walTornAuth ∅ ∅ Cb`), and
+  `walCrashCl` carries only clean tags. So the T3 witness (WAL lead 38, #92 7677817398) has no carrier across a crash, and
+  the next restart's `ReadAll` cannot be shown to fail (codex-1 #92 7677838146).
+- **Change:**
+  - `crashTo_start` gains the torn conjunct: a synced history at an exact last segment crashes to a `TailTorn` boot layout
+    (`crash_tail_old`, `crash_tail_torn`).
+  - `tornIn` gains `TornLo`: `TornAt` on `old.take lo` from `z0`. At an exact tail it is `TailTorn`'s. It is what a crash
+    keeps in a resize window (Repair's truncate on a torn tail).
+  - `walStart`'s torn authority becomes `walTornAuth Tb ∅ Cb` with `tornIn` of every `d ∈ Tb`.
+  - `walCrashCl` gains `walCutAuth c`, frozen, and `□ (∀ d dd, ⌜d ∈ Tc ∧ c ≠ some d ∧ s.wal !! d = some dd ∧
+    dd.m = dd.H.length ∧ (s'.wal !! d).isSome⌝ -∗ walTornI W' d 0)`.
+  - The client lemma: `walTornI` at the current incarnation, a synced `walDiskAtI` and the lock token's `walCutFrag none`
+    give `walTornI (W := W') dir 0`.
+- **Polarity:** untrusted (the WAL library's invariant and crash lemma; no axiom, trusted model or final statement). A
+  stronger crash post: clients gain a fact.
+- **Evidence:** WAL lead 38's Go test (`nonissues/etcd-wal-torn-type-revives-dangling-snapshot.md`, branch
+  `wal-t3/2026-12-13`): the bytes are identical at every restart. `ByteOk`: an unwritten byte past the stream crashes to
+  `old`'s. The pure step (`crash_tail_torn`) is compiled.
+
+### 2026-12-13 — Pending WAL cut and the torn incarnation (I-W)
+
+W06 needs to exclude the cut's fallback layout for the directory whose
+current incarnation is torn. The closed crash view has walDiskAtI and
+walTornI. Its old lock token can be in the middle of a call. Retain the
+clean fact from the newly cut zero tail in walCutAuth at the successful
+rename, indexed by half the cutting handle's incarnation share. The
+handle keeps the matching half through directory sync. There the halves
+agree and recover its whole share. In a crash, the disk view agrees
+with the invariant's share and a torn tag contradicts that clean fact.
+This constrains only the pending directory, does not forbid concurrent
+cuts elsewhere, and uses the existing incarnation and torn authorities.
+The change in walInvBody's closure needs E review before landing.

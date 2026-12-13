@@ -712,14 +712,6 @@ def walCutFrag (c : Option GoString) : IProp GF :=
   letI := walAllG (W := W)
   ghostVar W.γcp (1 : Qp).half c
 
-/-- The invariant's half of the pending-cut flag (`Inv.lean`'s `walDirKeys`). -/
-def walCutAuth (c : Option GoString) : IProp GF :=
-  letI := walAllG (W := W)
-  ghostVar W.γcp (1 : Qp).half c
-
-instance walCutAuth_timeless (c : Option GoString) : Timeless (walCutAuth (W := W) c) := by
-  unfold walCutAuth; infer_instance
-
 /-- **The tails' authority, the program's half** (`WalGS.γt`; the invariant's half is `walTailsAuth`,
 in `walTailsRes`, `Inv.lean`): the lock token's (`T` empty: no open handle has a tail record while the
 lock is free) or the lock holder's, with the tails it registered. A change is in flight only on a
@@ -963,6 +955,19 @@ def walCleanI (dir : GoString) (i : Nat) : IProp GF :=
 
 instance walCleanI_persistent (dir : GoString) (i : Nat) : Persistent (walCleanI (W := W) dir i) := by
   unfold walCleanI; infer_instance
+
+/-- I-W. A pending cut has just installed a zeroed tail. Keep the
+clean tag tied to the current incarnation until directory sync using
+half of the cutting handle's quarter. -/
+def walCutAuth (c : Option GoString) : IProp GF :=
+  letI := walAllG (W := W)
+  match c with
+  | none => ghostVar W.γcp (1 : Qp).half (none : Option GoString)
+  | some dir => iprop(ghostVar W.γcp (1 : Qp).half (some dir) ∗
+      ∃ I, walIncE (W := W) I ∗ walCleanI (W := W) dir (incOf I dir))
+
+instance walCutAuth_timeless (c : Option GoString) : Timeless (walCutAuth (W := W) c) := by
+  cases c <;> simp only [walCutAuth, walCleanI] <;> infer_instance
 
 /-- **A clean incarnation is never recorded torn.** -/
 theorem walCleanI_not_torn (dir : GoString) (i : Nat) :
@@ -1943,20 +1948,58 @@ theorem walCleanPin_lookup (CR : GMap GoString (Fs.NameSet × Fs.NamesH × Fs.In
 /-- The pending-cut flag's halves agree. -/
 theorem walCut_agree (c c' : Option GoString) :
     ⊢@{IProp GF} walCutAuth (W := W) c -∗ walCutFrag (W := W) c' -∗ ⌜c = c'⌝ := by
-  unfold walCutAuth walCutFrag
   letI := walAllG (W := W)
-  iintro H1 H2
-  iapply ghostVar_agree $$ H1 H2
+  cases c <;> simp only [walCutAuth, walCutFrag]
+  · iintro H1 H2; iapply ghostVar_agree $$ H1 H2
+  iintro ⟨H1, -⟩ H2; iapply ghostVar_agree $$ H1 H2
 
-/-- **Setting the pending-cut flag** (both halves): a cut's rename sets it to its directory, the
-directory's sync back to `none`. -/
-theorem walCut_set (c1 c2 c : Option GoString) :
-    ⊢@{IProp GF} walCutAuth (W := W) c1 -∗ walCutFrag (W := W) c2 ==∗
-      walCutAuth (W := W) c ∗ walCutFrag (W := W) c := by
-  unfold walCutAuth walCutFrag
+/-- I-W. Share the cutting handle's incarnation with the invariant at
+the rename. The clean receipt is for the new tail in that incarnation. -/
+theorem walCut_begin (dir : GoString) (I : GMap GoString Nat) :
+    ⊢@{IProp GF} walCutAuth (W := W) none -∗ walCutFrag (W := W) none -∗
+      walIncQ (W := W) I -∗ walCleanI (W := W) dir (incOf I dir) ==∗
+      walCutAuth (W := W) (some dir) ∗ walCutFrag (W := W) (some dir) ∗ walIncE (W := W) I := by
   letI := walAllG (W := W)
-  iintro H1 H2
-  iapply ghostVar_update_halves $$ H1 H2
+  simp only [walCutAuth, walCutFrag, walIncQ, walIncE]
+  iintro Ha Hf HI #Hc
+  imod ghostVar_update_halves (some dir) W.γcp _ _ $$ Ha Hf with ⟨Ha, Hf⟩
+  icases (ghostVar_split_half (GF := GF) W.γI (1 : Qp).half.half I).1 $$ HI with ⟨HI, HI'⟩
+  imodintro
+  isplitl [Ha HI]
+  · iframe Ha; iexists I; iframe HI Hc
+  iframe Hf HI'
+
+/-- I-W. Directory sync returns the full incarnation share to the handle. -/
+theorem walCut_end (dir : GoString) (I : GMap GoString Nat) :
+    ⊢@{IProp GF} walCutAuth (W := W) (some dir) -∗ walCutFrag (W := W) (some dir) -∗
+      walIncE (W := W) I ==∗ walCutAuth (W := W) none ∗ walCutFrag (W := W) none ∗ walIncQ (W := W) I := by
+  letI := walAllG (W := W)
+  simp only [walCutAuth, walCutFrag, walIncQ, walIncE]
+  iintro ⟨Ha, %J, HJ, -⟩ Hf HI
+  icases ghostVar_agree W.γI _ _ _ _ $$ HI HJ with %he
+  subst J
+  imod ghostVar_update_halves (none : Option GoString) W.γcp _ _ $$ Ha Hf with ⟨Ha, Hf⟩
+  imodintro
+  iframe Ha Hf
+  iapply (ghostVar_split_half (GF := GF) W.γI (1 : Qp).half.half I).2
+  iframe HI HJ
+
+/-- I-W. The crash view can exclude the cut's fallback layout for the
+torn file without requiring the old program's lock token. Other directories
+and retired incarnations are unrestricted. -/
+theorem walCut_excludes_torn (c : Option GoString) (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCutAuth (W := W) c -∗ walDiskAtI (W := W) dir i d -∗
+      walTornI (W := W) dir i -∗ ⌜c ≠ some dir⌝ := by
+  by_cases he : c = some dir
+  · subst c
+    simp only [walCutAuth, walDiskAtI, walDirIsI]
+    iintro ⟨-, %J, HJ, #Hc⟩ ⟨%M, %I, -, HI, -, %hi⟩ #Ht
+    iunfold walIncE at HJ
+    icases walIncQ_agree I J _ $$ HI HJ with %e
+    subst J; subst i
+    iexfalso
+    iapply walCleanI_not_torn dir (incOf I dir) $$ Hc Ht
+  iintro - - -; ipureintro; exact he
 
 /-- **A directory's key is in the keys' authority, if its incarnation is current** against a share
 `I` of the incarnations. -/
@@ -2566,7 +2609,7 @@ is pending (`walOpenW_cut`). -/
 
 /-- **The parking and pending-cut flags out of the ghost handle** (W2's `cut`: the parking flag
 `false` tells the rename's update that the handle has taken its WAL's halves out of `walParked`;
-`walCut_set` to `some dir` at the rename's commit, back to `none` at the directory's sync). -/
+`walCut_begin` to `some dir` at the rename's commit, back to `none` at the directory's sync). -/
 theorem walOpenW_cut (w : Loc) (dir : GoString) :
     walOpenW (W := W) w dir ⊣⊢
       walOpenWC (W := W) w dir ∗ walParkFrag (W := W) false ∗ walCutFrag (W := W) none := by
