@@ -47478,3 +47478,36 @@ law nor the final theorem is altered.
     - `X04.restTransfer` (`W28/D27`) and `X04.restTransferD` (`D28`): `restDBw_si` + `restDBw_crash_same`.
   - Filled `D29_dataOpen` and `W41_D39_D40_alloc` in `notes/x04/RealCheck.lean` (6 holes → 4 holes: `W27_seams`, `W07_core`, `W06_walk`, `W02_fresh`); D53/D54 (`touchData`/`touchMember` on `FDB`) moved inside `W02_fresh` pending `DataBornTouch`.
 - **Scope:** untrusted realization and diagnostic only; no axiom, trusted model text, or final statement touched; zero edits to `m1/DataBorn.lean`, `m1/DataURestW.lean`, `m1/DataURestWCrash.lean`, or `skel/WalOpenLinked.lean`.
+## 2026-12-12 — C12 Sync at the restart handle (#92, I-W, I-CU)
+
+Carry the physical persistent walLenLb out of storeR_handleStep through the open body to walWOR.
+The open call already has this bound at walRestartHist, and storage.walOpen alone exposes only zero.
+No change to the abstract open law. Give the pre-handoff C12 Sync code the actual pin, full handle,
+abstract half, history lower bound and length lower bound. W63's catchUpStore carries the pending
+half. The frame for the other catch-up data is independent of the abstract mark. Run the store
+transition inside WAL.Sync, before the deferred unlock. The physical result becomes available
+there while a program step still supplies notCrashed. No extra argument for the Go caller, no
+trusted change, no change to the public C12 laws or their placement in the restart walk.
+
+## 2026-12-12 — C12 snapshot index bound in cu.snap.law (#92, I-W, I-CU)
+
+The restart store's walRestOkR requires walOkFrom, including walIdxLe (2 ^ 61 - 1)
+for every snapshot in the current history. The previous cu.snap.law took only a
+strict lower bound relative to the previous commit. walSnapOwnInP records the
+concrete snapshot fields, so an index of 2 ^ 61 would pass those premises while
+failing walIdxLe even on an unchanged read. Add the upper bound as a pure
+precondition to the SaveSnapshot law. This weakens the provider's obligation.
+The sole caller in CatchUpC12 already has bootFixOf for the post-Save state
+at that snapshot. Its wal.crashImageR carries walReadFacts and hence the
+index bound via base ≤ commit ≤ last ≤ 2 ^ 61 - 1. No new caller hypothesis,
+no change to the Go call, no trusted text changed. The proof opens the owner
+and store together at walAuMask for pre-handoff appends.
+
+## C12 append on W33/W77 (#92 7665634356)
+
+I-W, I-CU. A successful append updates the store's durable certificate
+alongside keepTie at the actual history under the same mask. The
+callback receives the old storeCertR and establishes the new one.
+Abort preserves the old certificate, and the allocated case contradicts
+the pending ticket before touching the private durability resources.
+The history accessor retains the open handle's length lower bound.
