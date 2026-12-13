@@ -927,6 +927,24 @@ theorem rtHeld_hkc (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView)
   iframe Hk
   ipureintro; exact Hag.2
 
+/-- I-B, D67 step 3a. The batch lock's quarter identifies the same committed hook keys as
+the client's half. For the keys in `hkRdV`, the read buffer agrees with the committed lookup. -/
+theorem rtHeldBL_hkc (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView)
+    (d : GMap (GoString × GoString) GoString) :
+    rtHeldBL (GF := GF) γ P b rtx rv ∗ hkcOwn γ d ⊢
+      rtHeldBL γ P b rtx rv ∗ hkcOwn γ d ∗ ⌜d = hkData P rv.1 ∧ hkRdV P rv⌝ := by
+  unfold rtHeldBL rtPhB hkcOwn
+  iintro ⟨⟨%rt, %tm, #Hrt, ⟨%m, %Pb, %cm, Hrb, Hcm, Htx, Hl, #Hi, Hhkc, %Hf⟩, #Htm, Hmu⟩, Hk⟩
+  icombine Hk Hhkc gives %Hag
+  iframe Hk
+  isplitl
+  · iexists rt, tm
+    iframe Hrt Htm Hmu
+    iexists m, Pb, cm
+    iframe Hrb Hcm Htx Hl Hi Hhkc
+    ipureintro; exact Hf
+  ipureintro; exact ⟨Hag.2, Hf.2.2.2⟩
+
 /-- A held shared read transaction's state keeps the safe-range discipline (`safeRv`: in a
 safe-range bucket, bbolt's keys below the read buffer's). -/
 theorem rtHeld_safe (γ : BNames) (P : BParams) (b rtx : Loc) (rv : RView) :

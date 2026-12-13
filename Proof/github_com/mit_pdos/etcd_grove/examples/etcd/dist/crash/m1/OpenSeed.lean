@@ -143,21 +143,22 @@ theorem openSeed_fresh (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Dat
     (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = W64 0) :
     ⊢ □ (∀ γB : BNames, liveStageR c γb γB P W (openSeedPk c.cl γA π0 P Ir Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)) -∗
       srvRLogLb (GF := GF) γr.raft [] -∗ monoNatAuthOwn π0.ls (1 : Qp).half 0 -∗ srvLockQ π0.q π0.m0.1 -∗
-      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
-        W ∗ openSeedPk c.cl γA π0 P Ir Q γB ∗ K γB) -∗
-      ∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+      -- (D67 step 2c) with the client's half of the committed hook keys in and its law out (`snap_create`'s)
+      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ hkcOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
+        W ∗ openSeedPk c.cl γA π0 P Ir Q γB ∗ K γB ∗ hkcLaw γB P W (openSeedPk c.cl γA π0 P Ir Q γB)) -∗
+      ∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
         W ∗ openSeedPk c.cl γA π0 P Ir Q γ ∗ K γ ∗
         kbIcMR P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q)
           ((openSeedMd c γf γb r IC Out gic gout γt).at i0) γ D (openSeedPr γr k0 π0 γ) (Hk γ) ∗
-        openSeedPr γr k0 π0 γ (rbData P D) := by
+        openSeedPr γr k0 π0 γ (rbData P D) ∗ hkcLaw γ P W (openSeedPk c.cl γA π0 P Ir Q γ) := by
   iintro #Hst #Hlb Hls HQ Hmk %i0 %γ Hin
   ihave #Hstγ := Hst $$ %γ
   icases srvFloor_seed c γf γb r γA (futPhys π0 γ) γ P hP W (Ir γ) (Q γ) (openSeedPr γr k0 π0 γ) (Hk γ) D hm
     $$ [HQ Hstγ] with ⟨HQ, %Last, %hLt, HL0, #Hlaw⟩
   · iframe HQ Hstγ
-  imod Hmk $$ HQ %γ Hin with ⟨HW, HPk, HK⟩
+  imod Hmk $$ HQ %γ Hin with ⟨HW, HPk, HK, Hhl⟩
   imodintro
-  iframe HW HPk HK
+  iframe HW HPk HK Hhl
   isplitr [Hls]
   · isimp only [openSeedMd, BModeF.at, kbIcMR]
     iexists Last
@@ -184,8 +185,8 @@ theorem openSeed_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) 
       (⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
       inv applyN (consInv (GF := GF) γA TRow.triv Lk) -∗ token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
       dghostVar π0.ck (DFrac.own 1) (claimOfP P D) -∗ W -∗ (∀ γB : BNames, Ir γB) -∗ (∀ γB : BNames, Q γB π0.m0.1) -∗
-      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
-        W ∗ openSeedPk cl γA π0 P Ir Q γB ∗ snapOpenK cl γA π0 P D Ir Q γB) := by
+      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ hkcOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
+        W ∗ openSeedPk cl γA π0 P Ir Q γB ∗ snapOpenK cl γA π0 P D Ir Q γB ∗ hkcLaw γB P W (openSeedPk cl γA π0 P Ir Q γB)) := by
   iintro #HmS #Hpr #Hinv Hpd Hmt Hck HW HIr HQ HL
   iapply (snap_create (Rw := TRow.triv) cl γA π0 P D W hm hr hP (Lk := Lk) (Ir := Ir) (Q := Q))
     $$ HmS Hpr Hinv Hpd Hmt Hck HW HIr HQ HL
@@ -248,8 +249,9 @@ theorem wp_openSeed [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
       hooksOk P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) h (openSeedPr γr k0 π0) Hk -∗
       □ (∀ γB : BNames, liveStageR c γb γB P W (openSeedPk c.cl γA π0 P Ir Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)) -∗
       srvRLogLb (GF := GF) γr.raft [] -∗ monoNatAuthOwn π0.ls (1 : Qp).half 0 -∗ srvLockQ π0.q π0.m0.1 -∗
-      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
-        W ∗ openSeedPk c.cl γA π0 P Ir Q γB ∗ K γB) -∗
+      -- (D67 step 2c) with the client's half of the committed hook keys in and its law out (`snap_create`'s)
+      (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ hkcOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
+        W ∗ openSeedPk c.cl γA π0 P Ir Q γB ∗ K γB ∗ hkcLaw γB P W (openSeedPk c.cl γA π0 P Ir Q γB)) -∗
       WP (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h)) {{ v,
         ∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
           ⌜v = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)⌝ ∗

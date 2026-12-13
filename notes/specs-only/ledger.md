@@ -47190,6 +47190,34 @@ condition survives. Standalone lemmas only, no spec or trust change.
 - **Scope.** Definitions and proofs of the backend's crash mode and their clients; no axiom, trusted model or final
   statement. ClosureChk and tcb --check to confirm.
 
+## 2026-12-12 — D67 step 1c: option (A) decided (branch `z4-t3-d67/2026-12-12`; T3, fifth lead; RECORD, decides 27ad823f60a's options)
+
+zeldovich-4's decision, confirmed by proving-3 (#92 7662623720): **(A)**, the non-uniform split, local to the backend. (B) is
+not taken. No client spec moves; if one has to, the lead stops and reports it with the evidence.
+
+- **What the batch lock holds (I-B).** Only the physical half of the shared read transaction: half of the read buffer
+  (`rbAt` at ½), of the buckets-map field and of the transaction field, a share (¼) of the interval's bbolt transaction
+  (`txLive`) with the interval's invariant, and a slot of `txMu`, over the readers' state `(st.C, st.R)` (`rtHeldBL`, in
+  `batchPhys`, which gains `P`). Its agreement with the readers' state is its own `γ.rvs` half, as before.
+- **What `readTx.mu` guards** stays `rtRes`, with every ghost part whole (`γ.rd`, `γ.rvs`, `γ.cur`, `γ.hist`, `clnPart`).
+  Inside `rtResAt`/`rtCore`, the three physical points-tos are at `q/2`. Readers' `rtHeld`/`rtHeldF` are textually
+  unchanged; a reader holds half the physical share it held before. The interval's `txLive` is split three ways:
+  `readTx.mu` ½ (unchanged, so `rtHeld = rtHeldF … rfrac.half` stays), the batch lock ¼, and the `WaitGroup`'s pool and
+  receipts ¼ (`wgBody`'s `1/2` becomes `1/4`). The rollback gets the batch lock's ¼ back at the commit.
+- **The commit, in Go's order.** `rtRes_cm_open` is the ghost part, before the pre-commit hook. It needs only
+  `readTx.mu`'s resource and leaves `batchLocked` whole for the hook. A new physical merge after the hook (the next
+  step is `readTx.reset`) joins in the batch lock's half: `rtRes_cm_join`. `rtRes_cm_close*` split the new interval
+  back: `rtRes … 1` for the mutex, and a new `rtHeldBL` half for the batch lock (none at a stop). The write-back
+  (`batchTxBuffered.Unlock`, under `readTx.Lock`) joins and splits the read buffer the same way.
+- **The lock holder's read.** `backend.readTx.UnsafeRange.specBL`: `readTx.UnsafeRange.spec` with `rtHeldBL` in place
+  of `rtHeldF`, proved over `baseReadTx.UnsafeRange.spec`. `batchLocked_rtHeldBL` takes it out of `batchLocked`.
+  Go: `cindex.UnsafeConsistentIndex` in `getTxPostLockInsideApplyHook` reads `be.ReadTx()` without `RLock` under the
+  batch lock. Race-free, because only the batch lock's holder takes `readTx.Lock`.
+- **Constructor.** The first interval is split the same way. The batch lock's `txMu` slot is the one the readers'
+  `rdSlotsN` tokens leave.
+- **Polarity.** Every changed definition is untrusted and inside the backend: `rtResAt`/`rtCore` (fractions),
+  `batchPhys` (claims more: the batch lock's half), `wgBody`/`rollbackRes` (fractions). Clients' specs are unchanged.
+  Theorem A's closure moves through `batchPhys`/`rtCore`/`wgBody`. No axiom, and no trusted text.
 ## 2026-12-12 — I-L, the batch lock's floor as a fixed row of `metaTMR` at `ApplyPhys.q` (backend-il lead 13, #92) — before the edit
 
 - **Spec and defect.** `kbIcLaw_floor` and `srvLentICB.law` read the stored index's floor (`srvLockQ γq`,
@@ -47463,6 +47491,179 @@ condition survives. Standalone lemmas only, no spec or trust change.
   or final statement.
 ## 2026-12-12 — D67 step 1c: option (A) decided (branch `z4-t3-d67/2026-12-12`; T3, fifth lead; RECORD, decides 27ad823f60a's options)
 
+## 2026-12-12 — D67 step 2 (the protocol half) as designed: a stage-free fact, the half lent by `bootView`, futures refuted at the commit (branch `z4-t3-d67/2026-12-12`; T3, sixth lead; RECORD, refines 2e9bc49fa34's step (2) and f03f6432e96's server half)
+
+Refines step (2) after reading the protocol (`InvApply`), the server's lock resource (`batchLockInv`/`metaTMR`) and
+codex-1's hook interface (#92 7661684972) and decision (7661782087). Owners unchanged: the protocol holds the second
+half of `γB.hkc` (`ApplyPhys.hkc = γB.hkc`, as `bwb`/`bopn`).
+
+- **Compatibility with codex-1's interface.** `hkcLaw` is a direct commit transition under the live observation: it
+  takes the commit's own `obsInX … S X` (the actual post-hook data) and the readers' half, and gives both back at that
+  `S`, in the commit's single update; it issues no persistent fact and no stage-indexed right, so it cannot be replayed
+  at another stage (the obstruction of 7661782087). The fact it keeps (below) names no stage (`n`), no image and no
+  `dbCert`; it does not touch `SrvHkSaved`, `kbCmtLaw`, `certK(R)` or the `CommitK` callers. No conflict; nothing of
+  codex-1's interface changes.
+- **The fact is stage- and state-free (I-L).** Not 2e9bc49fa34's `metaWinOk γ s dc` (indexed by the protocol state,
+  which every apply step would have to re-prove, the window being re-enterable through `writes_doneR`) but, at the
+  stored-index mirror `mi`: `hkcOk m0 mi d := ∃ c, hkMetaIs d c ∧ m0.1 ≤ c.1 ≤ mi ∧ (c.1 = m0.1 → c.2 = m0.2)`
+  (`hkMetaIs d c`: `d`'s index and term keys are `encMeta c.*`). Pure and cluster-free, so `consInv` keeps no `cl`:
+  the term agreement (`srvCIPair_agree`, the opened pair's certificate against `metaTMR`'s) is made in the server's
+  proof of the law, which has `cl`. Only a commit and a swap move `mi`; no apply step reads the fact. In the window
+  `mi = m0.1` (`mi_win`), so `c = m0`.
+- **Where the half lives.** `consInvAt`/`consFrozen`: `ghostVar π.hkc ½ d ∗ ⌜hkcOk π.m0 mi d⌝`, and `w = true → mi ≠ 0`
+  (true: only a save of a non-zero index sets `w`, and the mirror never decreases; needed when `m0.1 = 0`: the batch
+  lock's `mm.2 = m0.2 ∨ wrDone` gives the term only with `w` refuted). `retiredInv`: the half, no fact (no read is at a
+  retired backend's names). `futStash`: the half with `hkcOk π.m0 π.m0.1 d` (the open's data); the swap
+  (`ci_swap_auG`) moves it to `consInvAt` at `mi = π'.m0.1`. The placeholder of `consInv_allocR` gets a half of a fresh
+  name at a map holding `m0` (`metaHk m0`).
+- **The read (step 3's use).** `bootView γ m` also lends `∃ d, ghostVar γ.ph.hkc ½ d ∗ ⌜hkMetaIs d γ.m0⌝`
+  (`read_boot_au` derives it from the fact in the window): at the read's linearization point the backend's reader
+  (whose `rtHeld_hkc` share agrees) gets `γ.m0` without opening `applyN`, which the reader's own `readAU` has open.
+- **Futures are refuted at the commit, by the backend (I-B).** A future backend's law application (names announced, not
+  registered) must be refuted, as `fut_resolve` does for its hook; the law has no `batchLocked`/`payIn`. So `hkcLaw`
+  gains a frame `R` with a refutation of the fresh rights: `□ ∀ C S X R, hkcOwn γ (hkData P C) -∗ obsInX … S X -∗ R -∗
+  □ (R ∗ ownToks γ.wb wbInit ∗ dghostVar γ.opn (DFrac.own ½) false -∗ False) -∗ |={hkcMask}=> hkcOwn γ (hkData P S) ∗
+  obsInX … S X ∗ R`. `unsafeCommit` passes the paid commit's parts (`payIn`, the token authority, `wbc`, `bgOk`;
+  `hook_fresh_false`'s argument, `fresh_false_parts`) or, at a stop, `bStopped`. `hkcLaw_inv` ignores `R`.
+- **`openPre`'s update** takes `hkcOwn γ (hkData P D)` and returns `hkcLaw γ P (W γ) (Pk γ)` (step 1b's `New` form).
+  Producers that read nothing of it use `fresh_hkc`; the server's (`boot_create`/`snap_create`, `bootstrapBackend`)
+  prove the law over `applyN` (`srvHkcLaw`): the batch lock's registration or announcement locates the half (current:
+  update with the fact, from `metaTMR`'s stored pair, which `obsInX`'s `hkOwn` ties to `S`; retired: update; future:
+  the frame's refutation against `futStash`'s rights).
+- **Polarity.** `hkcLaw` asks its prover less (the frame's refutation is an extra hypothesis) and its user (the commit)
+  more; `consInvAt`/`consFrozen`/`retiredInv`/`futStash`/`bootView` claim more (producers: allocation, swaps,
+  announce, commits owe it). `openPre`'s update owes the law. Theorem A's closure moves (`ApplyPhys`, `consInv`,
+  `bootView`, `hkcLaw`, `openPre`). No axiom, no trusted text.
+- **What the batch lock holds (I-B).** Only the physical half of the shared read transaction: half of the read buffer
+  (`rbAt` at ½), of the buckets-map field and of the transaction field, a share (¼) of the interval's bbolt transaction
+  (`txLive`) with the interval's invariant, and a slot of `txMu`, over the readers' state `(st.C, st.R)` (`rtHeldBL`, in
+  `batchPhys`, which gains `P`). Its agreement with the readers' state is its own `γ.rvs` half, as before.
+- **What `readTx.mu` guards** stays `rtRes`, with every ghost part whole (`γ.rd`, `γ.rvs`, `γ.cur`, `γ.hist`, `clnPart`).
+  Inside `rtResAt`/`rtCore`, the three physical points-tos are at `q/2`. Readers' `rtHeld`/`rtHeldF` are textually
+  unchanged; a reader holds half the physical share it held before. The interval's `txLive` is split three ways:
+  `readTx.mu` ½ (unchanged, so `rtHeld = rtHeldF … rfrac.half` stays), the batch lock ¼, and the `WaitGroup`'s pool and
+  receipts ¼ (`wgBody`'s `1/2` becomes `1/4`). The rollback gets the batch lock's ¼ back at the commit.
+- **The commit, in Go's order.** `rtRes_cm_open` is the ghost part, before the pre-commit hook. It needs only
+  `readTx.mu`'s resource and leaves `batchLocked` whole for the hook. A new physical merge after the hook (the next
+  step is `readTx.reset`) joins in the batch lock's half: `rtRes_cm_join`. `rtRes_cm_close*` split the new interval
+  back: `rtRes … 1` for the mutex, and a new `rtHeldBL` half for the batch lock (none at a stop). The write-back
+  (`batchTxBuffered.Unlock`, under `readTx.Lock`) joins and splits the read buffer the same way.
+- **The lock holder's read.** `backend.readTx.UnsafeRange.specBL`: `readTx.UnsafeRange.spec` with `rtHeldBL` in place
+  of `rtHeldF`, proved over `baseReadTx.UnsafeRange.spec`. `batchLocked_rtHeldBL` takes it out of `batchLocked`.
+  Go: `cindex.UnsafeConsistentIndex` in `getTxPostLockInsideApplyHook` reads `be.ReadTx()` without `RLock` under the
+  batch lock. Race-free, because only the batch lock's holder takes `readTx.Lock`.
+- **Constructor.** The first interval is split the same way. The batch lock's `txMu` slot is the one the readers'
+  `rdSlotsN` tokens leave.
+- **Polarity.** Every changed definition is untrusted and inside the backend: `rtResAt`/`rtCore` (fractions),
+  `batchPhys` (claims more: the batch lock's half), `wgBody`/`rollbackRes` (fractions). Clients' specs are unchanged.
+  Theorem A's closure moves through `batchPhys`/`rtCore`/`wgBody`. No axiom, and no trusted text.
+
+### 2026-12-12 · #92 7664128927 · I-F/I-B/I-L · generation evidence at a backend write
+
+By zeldovich-codex-1 on il-stage-codex1/2026-12-12. F2 in the lead 14 entry.
+Use the fixed writer row on the full batch data. The opened actual pair already gives
+`preCreateB S ∨ monoNatLbOwn γb 2` by `kbStageB_pre`. Empty Meta creation
+preserves the pre-Create shape. Leaving this shape, including by a nonempty Meta
+write, requires the stage-2 lower bound from the same generation. A restart already
+closed has that bound. Carry this fact with the actual hook post into the saved,
+stage and commit laws. It cannot be derived from the filtered hook view
+(`hk_filter_gap`). This rules out a fresh stage-0 name beside a nonzero commit.
+At stage 3 use the current payload share to derive bootClosed inside the commit.
+A boot-window exception must never become a reusable hook certificate.
+
+This strengthens the writer obligation and weakens the input obligation on the
+commit-law producer. The projection to the database and the final spec are unchanged.
+Only untrusted proof interfaces change. No change to the stage authority, the data
+representation, a model, or an axiom. The actual producers must maintain the row.
+## 2026-12-12 — #92 7664128927 item 4, I-L, I-B, commit order after the backend opens (zeldovich-codex-1)
+- **Defect.** The store fixes BModeF.crash's KB before allocation of the generation's π.q. Backend-il lead 14 found that a kbFloorB using π.q cannot serve as that payload. Storing a general boxed hook at the previous data would also require eliminating a later in the commit update.
+- **Isolated law and proofs.** At an open choose a timeless row Last indexed by committed data. Keep Last Dc beside the live commit record at Dc. The commit law consumes Last Dn separately from KB Dl Dn and returns Last S at the new head. Sync preserves the same row. For the server Last is the stored index's lower bound at π.q, obtained from the opening's metaIs and srvLockQ. The live observation of the post-hook meta keys and the lock authority gives order and the next lower bound. Its current database evidence stays inside the same update. No stage claim is made absent that evidence.
+- **Polarity.** The open supplies a persistent lower bound and the live commit advances it. KB, IC, sync and the hook's external result do not change. Existing backend definitions and trusted declarations are untouched. This file proves the local laws required by the subsequent backend port.
+
+## 2026-12-12 — D67 step 2c (the protocol half) as built (branch `z4-t3-d67/2026-12-12`; T3, seventh lead; RECORD, carries out 02e20d94b30)
+
+Carries out 02e20d94b30 with no change to its design. These are the statements as written:
+- **`openPre`'s update** (`storage/InvOpen.lean`, I-B/I-L) now takes `hkcOwn γ (hkData P D)` beside `hkOwn`/`bFresh`. It
+  returns `hkcLaw γ P (W γ) (Pk γ)` last, after `kbIcM`. This is the shape of `New`'s step 1b update (`fresh_hkc`), so
+  `storage.newBackend` no longer converts. `freshK_plain` takes and returns the law in the same position. `openPre_keep`
+  keeps the half in an invariant of its own (`hkcLaw_inv`).
+- **`snap_create`** (`SnapApplyOpen`, I-L): the update also takes `hkcOwn γB (hkData P D)` and makes it the protocol's
+  half at the opened index. The fact is `hkcOk π0.m0 π0.m0.1` with `c = π0.m0`, through `hkMetaIs_of_metaIs`
+  (CindexBackend, from `metaIs D π0.m0` and `ciKeys`); `ci_announce` deposits it. The update also returns the server's
+  law `srvHkcLaw` at the announced names. `bootIcLaw_fresh` (bootstrapBackend) carries both.
+- **`srvHkcLaw`** (`SnapApplyOpen`, I-L), `inv applyN (consInv γ Rw Lk) ⊢ (⌜γ.m0.1 = 0⌝ ∨ □ srvCIPair cl γ.m0.1
+  γ.m0.2) -∗ hkcLaw γB P W (batchLockInv γ (metaTMR cl γ.ph γB P Ir Q))`, given `ciKeys P` and `γ.ph.{hkc,bwb,bopn} =
+  γB.*`. Proved as the 02e20d94b30 sketch, with these helpers:
+  - `applyN_hkcMask`;
+  - `metaTMR_hkS`: the stored pair is the one `S`'s hook keys hold, and it is certified;
+  - `hkc_term`: `meta_commit_win`'s term argument, but at `mm.1 = m0.1` instead of the window;
+  - `regdF_retired`: a non-current lock's names are retired, or the lock is a future whose rights the frame refutes.
+- Polarity: as 02e20d94b30. `openPre`'s update owes more (the law) and is given more (the half). No axiom and no trusted
+  text are involved.
+
+## 2026-12-12 — D67 step 3: `metaSnap.law`'s BL clause has no resource; the post-lock hook must be lent the lock holder's read, and the batch lock needs a share of `hkc` (branch `z4-t3-d67/2026-12-12`; T3, eighth lead; RECORD, under 2e9bc49fa34/02e20d94b30, before any step-3 edit)
+
+Found while starting step 3 (after 2c, 18935f3b893). No Lean edit.
+
+- **Spec.** `bootstrapBackend.metaSnap.law` (`etcdserver/BootBackendLaws.lean`). Its conclusion `bootMetaAt` is
+  `isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl) (token γ.pend ∗ metaSlot γB P bl)`. Its second
+  clause, `metaReader rt E View _ BL`, is a WP of the real `readTx.UnsafeRange` on the meta keys holding only
+  `BL = token γ.pend ∗ metaSlot γB P bl`.
+- **Defect 1 (physical): the BL reader holds no part of the read transaction.**
+  - The read is reached in Go: `cindex.UnsafeConsistentIndex` (`consistentIndex__UnsafeConsistentIndex.lean`:73) reads
+    `be.ReadTx()` without `RLock` when `ci = 0`. That happens at a fresh server's first apply, from the post-lock hook
+    `getTxPostLockInsideApplyHook`.
+  - Its only resource is 1c's `rtHeldBL γB P b rtx rv`, inside the backend's `batchLocked` (`batchLocked_rtHeldBL`).
+  - The hook never sees `batchLocked`:
+    - `batchTx.LockInsideApply.spec`'s hook triple is `{{ Pk ∗ Pre }} f() {{ Q }}`;
+    - mvcc's `hookRun` (`Spec/.../mvcc/Api.lean`:474) is the same;
+    - the server's `hookSpec` (`InvServer.lean`:507) gets `batchLockInv γ TM`, whose `token γ.pend` is the BL token.
+  - `metaSlot` is an unused reader slot: `RLock`'s right, not a read.
+  - So no proof of the law exists from the current specs, whatever the ghost. Step 3 as planned (HANDOFF, 02e20d94b30
+    "step 3 use") cannot close.
+- **Defect 2 (ghost): the BL reader cannot name the committed pair.**
+  - The RLock reader ties its state to `γB.hkc` through its share in `clnPart` (`rtHeld_hkc`).
+  - The batch lock's `rtPhB` holds no share of `γB.hkc` (1c (A): `rtRes` keeps its ghost parts whole).
+  - So even a lent `rtHeldBL` reads `viewOf P (st.C, st.R)` with nothing relating `st.C` to bootView's half.
+- **Decision (untrusted; I-B for 3a/3b, I-L for 3c).** Three sub-steps, each with a build and a ClosureChk:
+  - **3a, backend ghost (I-B).** `rtPhB γ P rt rtx rv` gains `ghostVar γ.hkc (1/4) (hkData P rv.1)`. The readers'
+    shares in `clnPart` drop to `q.half.half`, which sum to ¼. A commit holds the readers' whole `rtRes` and the batch
+    lock's `rtPhB`, and with the client's half (through `hkcLaw`) it moves all of them at `rtRes_cm_join`/`closeX`. The
+    write-back keeps `rv.1`. New law `rtHeldBL_hkc` (as `rtHeld_hkc`).
+  - **3b, lending (I-B → I-L).**
+    - `batchTx.LockInsideApply.spec` and `batchTxBuffered.LockInsideApply.spec`: the non-nil hook's triple becomes
+      `□ ∀ rtx rv, {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx rv }} f() {{ RET #(); Q ∗ rtHeldBL γ P b rtx rv }}`. The `∀`
+      pins `rtx` and `rv`, which `batchLocked_rtHeldBL`'s wand needs back. Go: the hook runs on the lock holder's
+      goroutine, inside `LockInsideApply` (`batch_tx.go`:111-121).
+    - mvcc's `hookRun` gains the storage's lent read, the same `∀ rtx rv` frame, at a sealed API name
+      (`storageBL B rtx rv`, the real storage's `rtHeldBL`).
+    - The server's `hookSpec` passes it through to `wp_ci_unsafeGet`.
+    - `applyMetaAt`/`bootMetaAt`'s BL becomes `token γ.pend ∗ metaSlot γB P bl ∗ rtHeldBL γB P bl rtx rv`, under
+      `∀ rtx rv` (`bootMetaAt` stays persistent).
+    - Open point for the implementer: `applyMeta` ties its names to the protocol's only by `opn`/`cls`. The hook must
+      meet the backend's lent `rtHeldBL` at the same `γB P bl`, so `applyMeta` (or `srvBeOwn`'s `dB`) must pin them.
+    - Users of the BL shape: `recoverSnapshot` 479/586, `BootRestartWal` 166, `BootMetaView` 302, `BootRestartG` 476
+      (gates only), and every producer of `hookRun` with the server's hook (`applyEntryNormal`, `apply`,
+      `applyConfChange`, `ApplyLeasePrimary`, `AuthReal*`, `LessorApplyReal`, `SnapApplyWalk(Crash)`, `KVStore*`,
+      `NewServer*`). The mvcc consumers that turn `hookRun` into `LockInsideApply`'s triple are the bridges
+      (`BackendBridge`, `ImageBridge`, `NewStoreSessReal`, `NewStoreRCallers`, `M2StorageDraftRestore`, ...).
+  - **3c, the law (I-L), as planned.**
+    - `bootView` lends `∃ d, ghostVar γ.ph.hkc ½ d ∗ ⌜hkMetaIs d γ.m0⌝`; `read_boot_au` gets it from `consInvAt`'s
+      `hkcP` via `mi_win` and `hkcOk_win`.
+    - The law gains the premise `π.hkc = γB.hkc`.
+    - RLock clause: `rtHeld_hkc` with `fkRd_hkRdV`. BL clause: `rtHeldBL_hkc` with `sessWf`'s `hkRdV` at
+      `(st.C, st.R)`, which `rtPhB` must carry as a pure fact (3a).
+    - Link `readTx.UnsafeRange.wp_proofBL`, the server Link and `BootFirstHardPathLinked`.
+- **Polarity.**
+  - 3a: invariants change content (the batch lock gains ¼ of `hkc`; the readers' shares halve).
+  - 3b: `LockInsideApply`'s post-lock hook is given more, so hook producers may use more. Callers of `LockInsideApply`
+    pass the hook's triple, which now owes a frame-preserving `∀`; for a nil hook nothing changes.
+  - `hookSpec`, `bootMetaAt` and `applyMetaAt` change shape. `isMetaBackend`, `bootView` and `batchPhys` are in theorem
+    A's closure.
+  - No axiom and no trusted text: `LockInsideApply`'s and `hookRun`'s specs are proved specs, not trust boundaries.
+- **Ownership.** 3b edits files other leads touch: `LockInsideApply` (backend-il), mvcc's `Api.lean` `hookRun` (shared
+  API), the server's `hookSpec` (the post-lock hook; codex-1 owns the pre-commit hook interface, which does not move).
+  T3 implements 3a-3c on this branch, unless the coordinator assigns 3b elsewhere.
 - **Defect of the superseded decision.** The coordinator's instruction (on lead 12's items 2-3) was to index the
   backend's `Pr` by the committed data `S`, so that `srvPr` would carry the key bucket's MVCC row. mvcc cannot keep
   such a `Pr`: it reaches the backend through `etcdStorage` (`etcdStorage_req`: `∃ … Pr Hk, isBackendS … Pr Hk`), and
@@ -48042,6 +48243,59 @@ callback receives the old storeCertR and establishes the new one.
 Abort preserves the old certificate, and the allocated case contradicts
 the pending ticket before touching the private durability resources.
 The history accessor retains the open handle's length lower bound.
+
+## 2026-12-13 — D67 step 3b: the lent read reaches the server's hook through `hookRun`/`csContractA` by a defaulted `BL` parameter (branch `z4-t3-d67/2026-12-12`; T3, lead 7; RECORD, refines eae4cda9b37's 3b, before any layer-2 edit)
+
+Layer 1 is built as eae4cda9b37 says (13f9e5bc09a: `LockInsideApply`'s hook arm `□ ∀ rtx rv, {{ Pk ∗ Pre ∗ rtHeldBL γ P b rtx rv }}
+f() {{ Q ∗ rtHeldBL … }}`, frame lemma `backend.hookBL_of_triple`). Found while scoping layers 2-4:
+
+- **Scale.** The server's hook triple reaches `LockInsideApply` through `srvApi.csContractA P f Pre Q Post`
+  (`lease/MvccShapes.lean`:89, `Pre ∗ mvcc.api.hookRun P f Pre Q ∗ (Q ={⊤}=∗ P ∗ Post)`), mentioned in 79 files; the auth
+  specs (`authStore__*`) have no backend name in scope (their backend is `authWR`'s existential `be : AuthBackend`). 27 files
+  unfold `hookRun`. eae4cda9b37's form (`hookRun` gains `B` as its first argument) edits all of them.
+- **Decision (untrusted; I-B → I-L).** `hookRun` and `csContractA` take a LAST parameter
+  `(BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True))`; `hookRun`'s non-nil arm is
+  `□ ∀ rtx rv, {{ P ∗ Pre ∗ BL rtx rv }} f() {{ RET #(); Q ∗ BL rtx rv }}` (at the default, a frame of `True`).
+  - A mention that does not unfold is unchanged (the default).
+  - A consumer at `LockInsideApply` of backend `d`: at `BL = backend.rtHeldBL d.γB d.P d.be` passes the arm as is; at the
+    default it frames (a `hookBL_of_triple` at `True`).
+  - Only the server's path carries the real `BL`: schema's `Must*` (`d` in scope), lessor (`Grant`/`Revoke`/`Checkpoint`/
+    `persistTo`) and mvcc's API (`Write`/`Txn`/`ApiCompactChan`/`Restore`) at a sealed `mvcc.api.storageBL B`
+    (`backend.rtHeldBL` of the storage; law `storageBL_real`), and auth through `authWR`/`authWBackendOk`, which take the
+    `BL` with their backend.
+  - `batchTxSpecG` (InvStore:1731) and `writeCtxM` (Api/WriteCtx.lean:41) take the same `BL` (`kbBL γ.kb`).
+- **Layer 4 (server), the open point of eae4cda9b37 decided.** `hookSpec` (InvServer:507) takes `∀ rtx rv` and
+  `rtHeldBL γB P bl rtx rv` in its pre and post at `applyMeta`'s names, which are pinned: `applyBackend γ ci b` carries the
+  names (`applyMetaAt γ γB P bl b`, `applyMeta` keeps its `∃` for the other users), and the apply invariant ties them to
+  `srvBeOwn`'s `dB` (`ci.SetBackend(be)` sets both `ci.be` and `s.be` to the same backend at `NewServer*` and
+  `applySnapshot`). Checked: no such tie exists today (`srvShare`, InvApplier:1465, holds only `mvccBackend γm ¼ …`).
+- **Polarity.** As eae4cda9b37: hook producers are given more; every other producer owes a frame, which the default gives.
+  No axiom, no trusted text; `hookRun`, `csContractA`, `hookSpec` are not in theorem A's closure today.
+
+## 2026-12-13 — D67 steps 3b/3c: codex-1's design review applied to 4ca16693ab7 (T3, lead 7; RECORD, before any layer-2 edit)
+
+codex-1's review (`/shared/tmp/zeldovich-codex-1/stage1-backend-review.md`, item 6), relayed by the coordinator. 4ca16693ab7 is
+amended as follows; nothing of it is built yet.
+
+- **Names of the actual backend.** `applyBackend`'s pinned names are the tuple `(γB, P, bl)` of the current `srvBeOwn`
+  backend `d` (`γB = d.γB ∧ P = d.P ∧ bl = d.be`), not only `opn`/`cls`. The equality is established where `NewServer*` and
+  `applySnapshot` set both `ci.be` and `s.be`, and carried across the swap (`srv_be_swap`, `ci_swap_au`) and across
+  `srvShare`'s lend-token case (the share lent does not drop the tie: the tie is persistent, kept beside it).
+- **Default only where nobody reads.** The defaulted `BL := True` of `hookRun`/`csContractA` is used only by callers whose
+  hook is known not to read (nil hooks; storages other than the server's). Every server path that runs the server's hook
+  under the batch lock (schema `Must*`, lessor, mvcc storage and `writeCtxM`, auth through its existential backend, and the
+  hook itself) carries the real `backend.rtHeldBL d.γB d.P d.be`. A producer of the server's contract at the default is a
+  defect, not a frame.
+- **The reader given back on every outcome.** Each spec on the read path gives `rtHeldBL` (the lent read) back in all its
+  outcomes, success and error: the hook arm's post, `metaReader`'s BL clause (the token returned with the result),
+  `wp_ci_unsafeGet`, `hookSpec`'s post, and any spec on the path with an error return. The hook running under the batch
+  lock takes no read lock (`RLock`).
+- **`hkc` is the committed mirror, not `hkd`.** 3c's BL read is tied by `rtHeldBL_hkc` to `γB.hkc` (the batch lock's ¼ of
+  the committed pair, 3a), and `bootView` lends the committed half `ghostVar γ.ph.hkc ½` under `read_boot_au` (mask
+  `⊤ ∖ ↑applyN`, the reader slot kept) and takes it back. F2's `hkd` (the mutable current keys, which differ from `hkc`
+  between commits) is never used for these reads.
+- **3c's law.** `bootstrapBackend.metaSnap.law` and `.rows` gain the premise `π.hkc = γB.hkc` and take the caller's `Pr`
+  for `isBackend` in place of its default (`futPhys` sets `hkc` by construction).
 zeldovich-4's decision, confirmed by proving-3 (#92 7662623720): **(A)**, the non-uniform split, local to the backend. (B) is
 not taken. No client spec moves; if one has to, the lead stops and reports it with the evidence.
 
@@ -49526,6 +49780,22 @@ trailing empty `Save` (the review's second test), then the ports.)
 - **Open, posted with the `SrvLentAt` statement.** The server's backend `d` in `srvSnapResL` and the ticket's
   `runHB`'s `γb` are tied by nothing (`SrvLent.Tk` takes only `i J ai`); `srvKVSyncedAt_cap` needs `bModeGout d.γB gout`.
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-13 — D67 step 3b, the bottom of the server path: schema `Must*`, alarm, cluster writers, lessor `Grant`/`Checkpoint`/`persistTo`, `ApplyLeasePrimary` take the real read (branch `z4-t3-d67/2026-12-12`; T3, lead 8; RECORD, implements 4ca16693ab7/5b4bcc60623, before the edit is committed)
+
+- **Specs that lock the server's backend `d` themselves** take the contract at `BL := backend.rtHeldBL d.γB d.P d.be` and pass
+  `LockInsideApply` the arm as is (`mvcc.api.hookRun_lent`; no frame): schema's six `Must*` writers, `v3alarm.AlarmStore.Activate`/
+  `Deactivate`, `EtcdServer.ApplyLeasePrimary`; the apply package's views of them at the tie's `B`: `apply.isAlarmStore`
+  (`Activate`/`Deactivate`), `apply.lpOk` (`ApplyLeasePrimary`).
+- **The lessor** names no backend: `lease.leaseBatchTx`/`leaseBackend`/`lessorBackend` take a last `BL` (default `True`), its
+  `LockInsideApply` triple's contract at `BL`; `lessor.Grant.spec`, `lessor.Checkpoint.spec`, `Lease.persistTo.spec` quantify `BL`
+  (last binder) and take contract and backend at it. The server's instance is at `d`'s read: `lessorApplyOk` (SnapRO) and its
+  proof `lessorBackend_real`; `apply.isApplyLessor`'s `Grant`/`Checkpoint` clauses at the tie's `B`.
+- **Boundary, temporary.** The apply chain (`mPre*`/`cPre`/`csContractK`) still carries the contract at the default; the consumers
+  lend it at their call (`srvApi.csContractA_lend`, `hookRun_lend`: a default contract is one whose hook does not read, framed).
+  Each such line goes when the chain carries the read (after auth and mvcc), then the producers frame `hookSpec` (layer 4).
+- **Polarity.** The changed specs ask less of their caller (a lent arm is implied by the plain one), so each proved spec claims more,
+  and `isApplyLessor`/`isAlarmStore`/`lpOk`/`lessorApplyOk`, being sets of such triples, are stronger. No axiom or trusted text.
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
@@ -50392,6 +50662,50 @@ restart) takes lead 24a's membership form: raft's view at `A₀` is `m = simple 
 (W07, `NewServer.wp_proofRCore` with `wp_NewServerR`'s linked callees, the tagged close `bootstrappedServer.wp_CloseTag`).
 No interface hypotheses; no trusted text or axiom changes.
 
+## 2026-12-13 — D67 step 3b, auth: the store's write side carries the lent read; the real one at `d`'s read (branch `z4-t3-d67/2026-12-12`; T3, lead 9; RECORD, implements 4ca16693ab7/5b4bcc60623, before the edit is committed)
+
+- **Auth names no backend**, so, as the lessor: `auth.authBatchTxLk(R)`, `authBatchTxOk(R)`, `authBackendReads`,
+  `authWBackendOk(R)`, `authWR`, and the views `authWRx`/`authWRxB`/`authWB`/`authWRAt`/`authSchemaBoot` take a last `BL`
+  (default `True`); `Lock()`'s and `GetAllRoles()`' contract is `srvApi.csContractA … BL`. The store's specs (`authStore__*`:
+  the admin writers, `Authenticate`, `HasRole`, the four reads, `commitRevision`; LatestTie's `specT`/`specTB`, `specTSure(B)`)
+  quantify `BL` last and take contract and write resource at it; `newAuthStore_on`/`newAuthStore_boot` take a last `BL`
+  (default `True`).
+- **The real store's contract at `d`'s read**: `lk_lock` (`LockInsideApply`'s arm given the lent triple as is,
+  `mvcc.api.hookRun_lent`), `real_batchTxLkR`, `real_getAllRoles`, `real_wbackendOkR` at `backend.rtHeldBL d.γB d.P d.be`;
+  `authWAtHook γa d γc` (AuthBkHook, `authSchemaSrv`'s clause) at it.
+- **Boundary, temporary** (`auth.authWBackendOkR_unlend`, `authWBackendOk_unlend`: a contract at a lent read is one at the
+  default): `real_wBoot` (the unset hook, nothing reads), and the three consumers of `authWAtHook` (AuthRealSrv, AuthSrv,
+  SnapAuthRecover), whose admin steps (`apply.isAuthSteps`/`isAuthStepsX`, the server's `authWR`) stay at the default until
+  the chain carries the read; AuthSteps/AuthStepsX call the store's specs at `BL := True`. `apply.isAuthStore`'s admin clauses
+  (vacuous, `adminAdmitted = False`) move with the chain.
+- **Polarity.** The store's specs ask less (a lent contract is implied by the default one), so each proved spec claims more;
+  `authWAtHook` is stronger (a premise of `authSchemaSrv`, realized: no axiom). No axiom or trusted text.
+
+## 2026-12-13 — D67 step 3b, mvcc: the store's batch transaction and mvcc's API carry the lent read; the lessor's `Revoke` at it (branch `z4-t3-d67/2026-12-12`; T3, lead 10; RECORD, implements 4ca16693ab7/5b4bcc60623, before the edit is committed)
+
+- **The store's batch transaction** (I-B → I-L): `mvcc.batchTxSpecG`, `isBatchTxG`, `isKeyBackendG` (and `RestoreRecs`'
+  `isKeyBackendGR`) take a last `BL : Loc → backend.RView → IProp GF` (default `True`); `LockInsideApply`'s hook clause takes
+  the hook's triple lent `BL rtx rv` and given it back (`□ ∀ rtx rv, {{ P ∗ Pre ∗ BL rtx rv }} f() {{ Q ∗ BL rtx rv }}`).
+  The store's instance is at `mvcc.kbBL γ.kb` (new, InvStore: `rtHeldBL d.γB d.P d.be` of the real backend `kb = some d`,
+  `True` over mvcc's assumed backend): `physOk`, `storeBackend(T)`, `storeBackendTR`, `storeSessT`, the write transaction's
+  `#Hbt`. The bridge (`bt_lockIn`, `isKeyBackendG_of_backend(C)`) gives the backend's arm as is, at `rtHeldBL γ P b` (no
+  more `hookBL_of_triple`). The laws over the contract (`ContractLaws`' weaken/congrDel, `_noNil`, `_wand`, `_cmpOn`,
+  `batchTx_readerD`, `lockedIs_unlock`) are generic in `BL`; `isKeyBackendG_unlend` (a contract that lends a read serves a
+  hook that does not read; `syncWatchers`' range, which never locks).
+- **The store's critical sections** carry it at `kbBL γ.kb`: `writeCtxM`'s set arm (store `Write`), `lockCtxM`'s set arm by
+  the new `mvcc.csContractL P f Pre Q Post BL` (`csContract` with the lent triple; `updateCompactRev`, the resumed
+  compaction's `resumeCtxM` at `kbBL (some d')`); `SetScheduledCompact.spec`/`SetFinishedCompact.spec` quantify `BL` last
+  (`lockArmS` takes it); `store.Write.spec_R` (the old readers' statement, plain triple) frames.
+- **mvcc's API** (sealed `mvcc.api.storageBL B`: the storage's `kbBL`; law `storageBL_etcd` in `EtcdBackend.lean`, the real
+  backend's `rtHeldBL`): `hookRun … (storageBL B)` in `mvccDeleter`, `KV.Write`, `KV.Txn` (both), `KV.Compact(C)`,
+  `KV.Restore` (`B'`), `New`/`NewStore` (the resumed compaction); the proofs pass `hookRun_lent`'s arm as is.
+  `writeView` Put/DeleteRange API lemmas and `mvccDeleter_intro` follow.
+- **The lessor's `Revoke`**: `lease.lessor.Revoke.spec` and `apply.revokeClause` take `hookRun … (mvcc.api.storageBL B)`
+  (passed to `mvccDeleter`).
+- **Boundary, temporary**: callers of these specs outside mvcc that still hold the contract at the default lend it at the
+  call (`mvcc.api.hookRun_lend`), until the chain carries the read (step 3b's chain).
+- **Polarity.** Each spec asks less of its caller (a lent arm is implied by a plain one), so each proved spec claims more;
+  `revokeClause`, a set of such triples, is stronger. No axiom or trusted text.
 ## Member/Start lead 26: the fresh node start takes the received-snapshot row (2026-12-13; I-S, #92 7667553548 item 2)
 
 Spec: `NodeStartSpec` (`etcdserver/NodeStart.lean`, the first start). Defect: its `#Hsdr` premise demands
@@ -51123,3 +51437,52 @@ the crash token's exact names and discards the prefix end. Keep precisely
 that invariant in `dirHB`. Code obtains the full `snapDirInvH`, including the
 prefix end, by `snapDirPre_open`. This preserves the original crash ticket
 without equating the two packages' existential witnesses.
+
+## 2026-12-13 — D67 layer 4: the hook's backend names, the location tie `ci.be = s.be`, and where each pin lives (branch `z4-t3-l4/2026-12-13`; T3, lead 12; RECORD, before any layer-4 edit)
+
+This refines 4ca16693ab7/5b4bcc60623's layer 4 ("`applyBackend` carries the names `(γB, P, bl)` of `srvBeOwn`'s `d`"). Scoping found that one
+pin cannot do it.
+
+- **What the hook needs.** `hookSpec` (InvServer) must hand the hook the lock holder's lent read at the names that
+  `applyMeta` (inside `applyBackend γ ci b`) uses for the hook's `UnsafeConsistentIndex` read. That read is
+  `rtHeldBL γB P bl rtx rv`. The producer (`applyEntryNormal`'s `hook_pre`, `apply`'s conf-change hook) holds the read of
+  the batch lock's backend `dB` (`srvBeOwn_poolQ`), i.e. `rtHeldBL dB.γB dB.P dB.be`. It must show that `γB = dB.γB`,
+  `P = dB.P` and `bl = dB.be`.
+- **`γB` and `P` can be pinned through `γ.ph`.** `futPhys π0 γB` already copies `γB`'s `wb`/`opn`/`cls`/`hkc` into the
+  protocol's physical names. `ApplyPhys` gains `bn : backend.BNames` (set by `futPhys`) and `bp : GMap GoString w64 × Nat × w64`
+  (the table, hook budget and limit, which determine `KBReal.P`; set in the `π0` literals: `(bootBT, 4, lim)` at
+  bootstrap, `(d.BT, d.hookMax, d.limit)` at the snapshot's swap). `applyMeta` pins `γB = γ.ph.bn ∧ P = γ.ph.bP`. The
+  tie to the server's backend goes into `srvBeHooked` (persistent, at `γ` and `E`, which already pins
+  `γ.ph.bopn/bcls = B.γB.opn/cls`): `γ.ph.bn = B.γB ∧ γ.ph.bP = B.P`. It is set where `srvBeHooked` is made
+  (NewServer, NewServerLent, NewServerR, NewServerRestartCore, NewServerFreshCore, SnapApplyIsServer). On the boot
+  paths its input comes through the boot specs' `HγB` (`bootstrapBackendRestartAt`'s post and the fresh one), which must
+  add `γA.ph.bn = d.γB ∧ γA.ph.bP = d.P`. **Those posts get stronger (holes W06/W02, tagged when built).**
+- **`bl` cannot be pinned through `γ.ph`.** The batch lock's families are `fun γB => batchLockInv (γ0.withPh (futPhys π0 γB)) …`,
+  fixed before `OpenBackend` allocates the backend's location. The hook's `γ` must be the batch lock's `γ` (the
+  registry `γ.reg` and `curOwn` hold the whole `ApplyPhys`), so `γ.ph` cannot record the location. No resource of the
+  backend pins its location by its names either: the backend has no loc-keyed agreement, and `rdTok`, `crTok`, `bmSlot`
+  and `rtHeldBL` agree only through `↦□` on the location's own fields.
+- **So `ci.be = s.be` is a tie of its own, `srvBeTie E b : Prop := ∀ d, E.BkTie = srvBkTie d → b = srvBeIface d.be`.**
+  It is pure in the spec-level `b` (the value of `ci.be`, `applyBackend γ ci b`) and `E` (whose `BkTie` pins `s.be`'s
+  `d`, `srvBkTie_inj`).
+  - Carried as a Lean premise of `applyEntryNormal.spec`, `apply.spec`, `applyEntries.spec` and `applyAll.spec`. In
+    `applyAll`'s post and `applySnapshot`'s post it is a pure conjunct at the new `E'`, `b'`, beside `beSucc`. It also
+    sits in the run loop's bundles (`applyBuilt`, `applyResOn`, …).
+  - Set where Go sets both fields: `NewServer*` (`ci.SetBackend(be)`, `s.be = be`) and `applySnapshot`'s swap
+    (`SnapApplyWalk(Crash)`, which already make `applyBackend` at `d'.be`).
+  - It is persistent and pure, so it survives the swap (re-established with the new `E'`, `b'`) and the lent share
+    (`srvShare`'s token case: it mentions no share).
+- **`hookSpec`'s new form.** `∀ st i t rt b bl rtx rv, {{ … ∗ applyBackend γ ci b ∗ ⌜b = srvBeIface bl⌝ ∗
+  rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv }} f #() {{ … ∗ applyBackend γ ci b ∗ rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv }}`. The read
+  comes back on the post (5b4bcc60623's "reader on every outcome"; the hook has one return). Until 3c changes
+  `applyMetaAt`'s BL to hold the read, the hook's proof frames it.
+- **Order.**
+  - (4a) `ApplyPhys` fields, `applyMeta` pin, `srvBeHooked` tie, boot `HγB` posts.
+  - (4b) `srvBeTie` threaded, `hookSpec` lent, producers at `dB`'s read.
+  - (3c) as 5b4bcc60623.
+  - 4a builds alone. 4b needs lead 11's chain final, so that `bkToks_srv`'s arm is at `dB`'s read.
+- **Polarity.** `applyMeta` and `srvBeHooked` get stronger:
+  - in posts (`bootstrapBackendRestartAt`, NewServer's `srvBuilt*`): claim more, inside Stage1.Holes (W06/W02/W07),
+    to be tagged;
+  - in preconditions (the apply specs): claim less.
+  - No axiom, no trusted text. `etcd_robust.spec`'s closure is to be checked at each step (STOP if it moves).

@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__SetBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 
 @[expose] public section
 
@@ -37,6 +38,240 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable {Rw : TRow GF}
 -- (keepfix-d) the consistent index's pair predicate (`isCI ci γ CP`)
 variable {CP : w64 → w64 → w64 → IProp GF}
+
+/-! ## The server's law of the committed hook keys (D67 step 2c, ledger 02e20d94b30) -/
+
+/-- (I-L; D67 step 2) `applyN` is within the mask of the client's law of the committed hook keys. -/
+theorem applyN_hkcMask : (↑applyN : CoPset) ⊆ backend.hkcMask := by
+  intro x hx
+  unfold backend.hkcMask
+  rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+  refine ⟨⟨CoPset.mem_full, fun h' => ?_⟩, fun h' => ?_⟩
+  · exact ndot_ne_disjoint nroot (show ("apply" : String) ≠ "etcdBackendDb" by decide) x ⟨hx, h'⟩
+  · have h1 : x ∈ (↑(nroot.@"backend") : CoPset) := nclose_subseteq (nroot.@"backend") "cmt" x h'
+    exact ndot_ne_disjoint nroot (show ("apply" : String) ≠ "backend" by decide) x ⟨hx, h1⟩
+
+/-- (I-L; D67 step 2) **The committed pair at the opened index is the opened pair** (`meta_commit_win`'s argument,
+without the window): the batch lock's stored pair `mm` at the mirror `mi`, its term the opened one or the keys
+written, and certified; the opened pair certified (or its index 0); a written index is not 0. -/
+theorem hkc_term (cl : Cluster) (γ : ApplyNames) (mi : w64) (w : Bool) (mm : MetaCI) (hmi : mm.1 = mi)
+    (Hwm : w = true → mi ≠ W64 0) :
+    wrOwn (GF := GF) γ w ∗ (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ) ∗ (⌜mm.1 = W64 0⌝ ∨ □ srvCIPair cl mm.1 mm.2) ∗
+      (⌜γ.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γ.m0.1 γ.m0.2) ⊢ wrOwn γ w ∗ ⌜mm.1 = γ.m0.1 → mm.2 = γ.m0.2⌝ := by
+  iintro ⟨Hw, #Ht, #Hc, #Hc0⟩
+  by_cases h1 : mm.1 = γ.m0.1
+  rotate_left
+  · iframe Hw; ipureintro; intro h; exact absurd h h1
+  by_cases h0 : γ.m0.1 = W64 0
+  · icases Ht with (%Ht | #Hd)
+    · iframe Hw; ipureintro; intro _; exact Ht
+    · cases w
+      · iexfalso
+        rw [wrOwn_false]
+        iunfold wrDone at Hd
+        icases dghostVar_agree γ.wr false _ true _ $$ Hw Hd with %H
+        exact absurd H (by decide)
+      · exact absurd (hmi.symm.trans (h1.trans h0)) (Hwm rfl)
+  · icases Hc0 with (%H | #H0)
+    · exact absurd H h0
+    icases Hc with (%H | #H1)
+    · exact absurd (h1 ▸ H) h0
+    rw [h1]
+    icases srvCIPair_agree cl γ.m0.1 mm.2 γ.m0.2 $$ [$H1 $H0] with %Ht
+    iframe Hw
+    ipureintro; intro _; exact Ht
+
+/-- (I-L; D67 step 2) `metaTMR`'s stored pair against the batch lock's inputs' hook keys at `S`: `S` holds it, and it
+is certified (or at index 0). -/
+theorem metaTMR_hkS (cl : Cluster) (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (Ir : IProp GF)
+    (Q : w64 → IProp GF) (mm : MetaCI) (S : backend.Data) (hP : ciKeys P) :
+    metaTMR (GF := GF) cl π γB P Ir Q mm ∗ backend.hkOwn γB (backend.hkData P S) ⊢
+      (⌜metaIs S mm⌝ ∗ (⌜mm.1 = W64 0⌝ ∨ □ srvCIPair cl mm.1 mm.2)) ∗
+        (metaTMR cl π γB P Ir Q mm ∗ backend.hkOwn γB (backend.hkData P S)) :=
+  persistent_entails_right (by
+    iintro ⟨HTM, Hh⟩
+    rw [metaTMR_unfold]
+    icases HTM with ⟨⟨%S', Hk', %Hm', -, #Hrk⟩, -⟩
+    iunfold metaRkOk at Hrk
+    icases Hrk with ⟨#Hpr, -⟩
+    iunfold backend.hkOwn at Hh Hk'
+    icombine Hh Hk' gives %Heq
+    iframe Hpr
+    ipureintro
+    exact metaIs_of_hkData hP Heq.2.symm Hm')
+
+/-- (I-L; D67 step 2) **A non-current batch lock's names are a retired backend's**: registered, or announced and
+already registered (a still-future entry's deposit refutes the frame `R`). -/
+theorem regdF_retired (γ : ApplyNames) (l : List ApplyPhys) (π : ApplyPhys) (hπ : ¬π = γ.ph) (R : IProp GF) :
+    applyRegdF (GF := GF) γ ⊢ monoListAuthOwn γ.reg 1 (l ++ [π]) -∗ futInv γ (l ++ [π]) -∗ R -∗
+      □ (R ∗ futStash γ.ph -∗ False) -∗
+      ⌜γ.ph ∈ l⌝ ∗ monoListAuthOwn γ.reg 1 (l ++ [π]) ∗ futInv γ (l ++ [π]) ∗ R := by
+  iintro #Hrf Ha Hfut HR #Hff
+  have hmem : ∀ x : ApplyPhys, x = γ.ph → x ∈ l ++ [π] → γ.ph ∈ l := fun x hx h1 => by
+    subst hx
+    rw [List.mem_append, List.mem_singleton] at h1
+    exact h1.resolve_right (fun h => hπ h.symm)
+  iunfold applyRegdF at Hrf
+  icases Hrf with (#Hreg | #Hfa)
+  · iunfold applyRegd at Hreg
+    icases Hreg with ⟨%i, #Hidx⟩
+    icases reg_lookup γ.reg (l ++ [π]) i γ.ph $$ [$Ha $Hidx] with ⟨%Hli, Ha, -⟩
+    iframe Ha Hfut HR
+    ipureintro; exact hmem γ.ph rfl (List.mem_of_getElem? Hli)
+  iunfold applyFut at Hfa
+  icases Hfa with ⟨%j, %γc, #Hidx⟩
+  iunfold futInv at Hfut
+  icases Hfut with ⟨%M, HaM, HM⟩
+  icases fut_lookup γ.fut M j (γ.ph, γc) $$ [$HaM $Hidx] with ⟨%HMj, HaM, -⟩
+  icases (BigSepL.bigSepL_lookup_acc HMj).1 $$ HM with ⟨He, HMb⟩
+  icases He with (⟨%Hm, Htc⟩ | ⟨Hst, -⟩)
+  · ihave HM := HMb $$ %(γ.ph, γc) [Htc]
+    · ileft; iframe Htc; ipureintro; exact Hm
+    iframe Ha HR
+    isplitr
+    · ipureintro; exact hmem γ.ph rfl Hm
+    iunfold futInv
+    iexists M
+    iframe HaM
+    rw [futList_set_self HMj]
+    iexact HM
+  · iexfalso
+    iapply Hff $$ [$HR $Hst]
+
+/-- (I-L; D67 step 2, ledger 02e20d94b30) **The server's law of the committed hook keys** (`backend.hkcLaw` at the
+batch lock's resource `batchLockInv γ (metaTMR …)`): the commit's half (`readTx.mu`'s) and the protocol's half move
+together to the committed data `S`. The batch lock's registration or announcement locates the protocol's half: the
+current backend's (`consInvAt`/`consFrozen`, with the fact `hkcOk` at the mirror: the committed pair is `metaTMR`'s
+stored one, whose index is the mirror, and whose term at the opened index is the opened one, `hkc_term`), a retired
+one's (`retiredInv`), or a future one's, whose deposited rights the commit's frame refutes. -/
+theorem srvHkcLaw (cl : Cluster) (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (W Ir : IProp GF)
+    (Q : w64 → IProp GF) (hP : ciKeys P) (hhkc : γ.ph.hkc = γB.hkc) (hwb : γ.ph.bwb = γB.wb)
+    (hopn : γ.ph.bopn = γB.opn) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ (⌜γ.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γ.m0.1 γ.m0.2) -∗
+      backend.hkcLaw γB P W (batchLockInv γ (metaTMR cl γ.ph γB P Ir Q)) := by
+  iintro #Hinv #Hc0
+  iunfold backend.hkcLaw
+  imodintro
+  iintro %C %S %X %R Hc Hobs HR #Hff
+  ihave #Hff' : iprop(□ (R ∗ futStash γ.ph -∗ False)) $$ []
+  · imodintro
+    iintro ⟨HR, Hst⟩
+    iunfold futStash at Hst
+    rw [hwb, hopn]
+    iapply Hff $$ [$HR $Hst]
+  iunfold backend.obsInX at Hobs
+  icases Hobs with ⟨HW, HPk, Hv, Hdl, Hh, Hrb, Hfk⟩
+  iunfold batchLockInv at HPk
+  icases HPk with ⟨%mm, Hmt, HTM, Hpend, #Hrf, #Ht⟩
+  icases metaTMR_hkS cl γ.ph γB P Ir Q mm S hP $$ [$HTM $Hh] with ⟨⟨%HmS, #Hpair⟩, HTM, Hh⟩
+  have hhk : hkMetaIs (backend.hkData P S) mm := hkMetaIs_of_metaIs hP HmS
+  iunfold backend.hkcOwn at Hc
+  iunfold backend.hkcOwn
+  rw [← hhkc]
+  iinv Hinv with Hi Hclose
+  all_goals try exact applyN_hkcMask
+  imod Hi with Hi
+  iunfold consInv at Hi
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir, HL⟩
+  by_cases hπ : π = γ.ph
+  · subst hπ
+    icases consParts_ph γ l s mi w $$ [$Hi $Hr] with ⟨Hi, Hr⟩
+    icases Hi with (Hi | Hfz)
+    · -- current, out of the window
+      iunfold consInvAt at Hi
+      icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
+      icombine Hmt Hm gives %Heq
+      obtain ⟨_, hmi⟩ := Heq
+      icases hkc_term cl γ mi w mm hmi Hwm $$ [$Hw $Ht $Hpair $Hc0] with ⟨Hw, %Hterm⟩
+      iunfold hkcP at Hhc
+      icases Hhc with ⟨%d, Hd, -⟩
+      imod ghostVar_update_halves (backend.hkData P S) $$ Hc Hd with ⟨Hc, Hd⟩
+      ihave Hhc : hkcP (GF := GF) γ.ph mi $$ [Hd]
+      · iunfold hkcP; iexists backend.hkData P S; iframe Hd; ipureintro
+        exact ⟨mm, hhk, hmi ▸ Hw0, hmi ▸ Int.le_refl _, Hterm⟩
+      imod Hclose $$ [Hci Hk Hs Hm Hw Hrel Hfzt Hhc Hr HL] with -
+      · inext
+        iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+        iunfold curOwn
+        iframe Hci Hr Hir HL
+        ileft
+        iunfold consInvAt
+        iframe Hk Hs Hm Hw Hrel Hfzt Hhc
+        ipureintro; exact ⟨Hmk, Hk0, Hw0, Hwm⟩
+      imodintro
+      iframe Hc HR
+      iunfold backend.obsInX
+      iframe HW Hv Hdl Hh Hrb Hfk
+      iunfold batchLockInv
+      iexists mm
+      iframe Hmt HTM Hpend Hrf Ht
+    · -- current, frozen (the stored-index window)
+      iunfold consFrozen at Hfz
+      icases Hfz with ⟨Hk, Hs, Hsq, Hm, Hw, %Hf, Hhc, %Hwm⟩
+      icombine Hmt Hm gives %Heq
+      obtain ⟨_, hmi⟩ := Heq
+      icases hkc_term cl γ mi w mm hmi Hwm $$ [$Hw $Ht $Hpair $Hc0] with ⟨Hw, %Hterm⟩
+      iunfold hkcP at Hhc
+      icases Hhc with ⟨%d, Hd, -⟩
+      imod ghostVar_update_halves (backend.hkData P S) $$ Hc Hd with ⟨Hc, Hd⟩
+      ihave Hhc : hkcP (GF := GF) γ.ph mi $$ [Hd]
+      · iunfold hkcP; iexists backend.hkData P S; iframe Hd; ipureintro
+        exact ⟨mm, hhk, hmi ▸ Hf.2.1, hmi ▸ Int.le_refl _, Hterm⟩
+      imod Hclose $$ [Hci Hk Hs Hsq Hm Hw Hhc Hr HL] with -
+      · inext
+        iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+        iunfold curOwn
+        iframe Hci Hr Hir HL
+        iright
+        iunfold consFrozen
+        iframe Hk Hm Hw Hhc
+        isplitl [Hs]
+        · iexact Hs
+        isplitl [Hsq]
+        · iexact Hsq
+        ipureintro; exact ⟨Hf, Hwm⟩
+      imodintro
+      iframe Hc HR
+      iunfold backend.obsInX
+      iframe HW Hv Hdl Hh Hrb Hfk
+      iunfold batchLockInv
+      iexists mm
+      iframe Hmt HTM Hpend Hrf Ht
+  -- retired (or announced and registered since): `retiredInv`'s half
+  iunfold consRest at Hr
+  icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
+  rw [show futInv (GF := GF) (γ.withPh π) (l ++ [(γ.withPh π).ph]) = futInv γ (l ++ [π]) from rfl,
+    show monoListAuthOwn (GF := GF) (γ.withPh π).reg 1 (l ++ [(γ.withPh π).ph]) =
+      monoListAuthOwn γ.reg 1 (l ++ [π]) from rfl]
+  icases regdF_retired γ l π hπ R $$ Hrf Ha Hfut HR Hff' with ⟨%hmem, Ha, Hfut, HR⟩
+  iunfold retiredInv at Hret
+  icases (BigSepL.bigSepL_mem_acc hmem) $$ Hret with ⟨⟨%mr, Hmr, %Hmr2, #Hwd, %d, Hd⟩, Hret⟩
+  imod ghostVar_update_halves (backend.hkData P S) $$ Hc Hd with ⟨Hc, Hd⟩
+  imod Hclose $$ [Hci Hi Ha Hret Hmr Hd Hfut Hbr HL] with -
+  · inext
+    iunfold consInv
+    iexists π, l, s, mi, w
+    iframe Hci Hi Hir HL
+    iunfold consRest
+    rw [show futInv (GF := GF) (γ.withPh π) (l ++ [(γ.withPh π).ph]) = futInv γ (l ++ [π]) from rfl,
+      show monoListAuthOwn (GF := GF) (γ.withPh π).reg 1 (l ++ [(γ.withPh π).ph]) =
+        monoListAuthOwn γ.reg 1 (l ++ [π]) from rfl]
+    iframe Ha Hfut Hbr
+    iunfold retiredInv
+    iapply Hret
+    iexists mr
+    iframe Hmr Hwd
+    isplitr
+    · ipureintro; exact Hmr2
+    iexists backend.hkData P S
+    iexact Hd
+  imodintro
+  iframe Hc HR
+  iunfold backend.obsInX
+  iframe HW Hv Hdl Hh Hrb Hfk
+  iunfold batchLockInv
+  iexists mm
+  iframe Hmt HTM Hpend Hrf Ht
 
 /-- **What `applySnapshot` keeps of a backend it opens** (D22 receiver epochs, S8d): the
 announcement of the fresh physical names `futPhys π0 γB` in the protocol's futures (its claim
@@ -91,10 +326,27 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
       (∀ γB : backend.BNames, Q γB π0.m0.1) -∗
       -- (I-L, backend-il lead 13) the lock generation's floor `π0.q` at the image's stored index
       srvLockQ π0.q π0.m0.1 -∗
-      ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ={⊤}=∗
+      -- (I-L; D67 step 2c) the client's half of the committed hook keys, the protocol's; the law back (`srvHkcLaw`)
+      ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.hkcOwn γB (backend.hkData P D) ∗
+          backend.bFresh γB ={⊤}=∗
         W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
-        snapOpenK cl γA π0 P D Ir Q γB := by
-  iintro #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr HQ HL %γB ⟨Hk, Hfr⟩
+        snapOpenK cl γA π0 P D Ir Q γB ∗
+        backend.hkcLaw γB P W (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))) := by
+  iintro #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr HQ HL %γB ⟨Hk, Hc, Hfr⟩
+  -- (D67 step 2c) the protocol's half at the opened index: the opened data's hook keys hold the opened pair
+  ihave Hhc : hkcP (GF := GF) (futPhys π0 γB) π0.m0.1 $$ [Hc]
+  · iunfold hkcP
+    iunfold backend.hkcOwn at Hc
+    iexists backend.hkData P D
+    iframe Hc
+    ipureintro
+    exact ⟨π0.m0, hkMetaIs_of_metaIs hP hm, Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
+  ihave #HinvF : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB)) Rw Lk) $$ []
+  · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γB)) Rw Lk = consInv γA Rw Lk from rfl]; iexact Hinv
+  ihave #Hlaw : backend.hkcLaw (GF := GF) γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
+      (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))) $$ []
+  · iapply srvHkcLaw (Rw := Rw) cl (γA.withPh (futPhys π0 γB)) γB P W (Ir γB) (Q γB) hP rfl rfl rfl (Lk := Lk)
+      $$ HinvF Hpr
   icases ck_halves π0.ck _ $$ Hck with ⟨Hck1, Hck2⟩
   ispecialize HIr $$ %γB
   ispecialize HQ $$ %γB
@@ -110,9 +362,9 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
     isplitr; · iexact Hpr
     ileft; ipureintro; exact ⟨rfl, hr⟩
   imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) π0.m0 rfl rfl rfl
-    $$ Hinv Hfr Hpend Hmt HTM with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
+    $$ Hinv Hfr Hpend Hmt HTM Hhc with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
   imodintro
-  iframe HW Hbl
+  iframe HW Hbl Hlaw
   iunfold snapOpenK
   iframe Hcls HmB Hck2
   iexists j, γc

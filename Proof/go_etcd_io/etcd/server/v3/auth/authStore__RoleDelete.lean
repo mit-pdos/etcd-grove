@@ -107,7 +107,7 @@ theorem auth.authStore.RoleDelete.wp_tieB
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r role en sc0 be
+  intro st R M P f T Wb hs Pre Q Post r role en sc0 be BL
   wp_start as ⟨#Hinv, #Hr, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap, %Hnames⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
@@ -499,7 +499,7 @@ theorem auth.authStore.RoleDelete.wp_tieB
   ihave #Hcap1 := Hcap
   ihave #Hcn := capNextM_step M hs (roleDeleteF en role) st0 (bump (delRole st0 role)) Hl0
     (by rw [hstep]; try simp_all) $$ Hcap1
-  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (delRole st0 role) Post hs st0)
+  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (delRole st0 role) Post hs st0 BL)
     $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
   · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_delRole _ _ (Hpk st0 Hl0 h1 h2), ?_⟩

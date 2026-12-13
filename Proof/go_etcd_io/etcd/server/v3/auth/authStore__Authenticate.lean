@@ -46,15 +46,15 @@ theorem auth.authStore.Authenticate.wp_core
     (h_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG))
     (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb F : IProp GF)
     (hs : List AuthState) (Pre Q Post : IProp GF) (ctx : GoInterface) (username password : GoString)
-    (be : AuthBackend) :
+    (be : AuthBackend) (BL : Loc → backend.RView → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
         enabledRd st M ∗ authOwn M hs ∗
-        (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb) ∗ T ∗ F ∗
-        srvApi.csContractA P f Pre Q Post ∗ authnCtx M ctx }}
+        (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (BL := BL)) ∗ T ∗ F ∗
+        srvApi.csContractA P f Pre Q Post BL ∗ authnCtx M ctx }}
       (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
         (Val #ctx)) (Val #username)) (Val #password))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ enabledRd st M ∗
-        authOwn M hs ∗ (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb) ∗
+        authOwn M hs ∗ (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (BL := BL)) ∗
         T ∗ F ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, authErrOf e err) ∗
         authenticated M hs username resp err }} := by
   wp_start as ⟨#Hinv, Hen, Hown, ⟨Hbe, #Hbeok⟩, HT, HF, Hcs, Hctx⟩
@@ -357,13 +357,13 @@ theorem auth.authStore.Authenticate.wp_proof
     (h_Check : zap.Logger.Check.spec (GF := GF) (hG := hG))
     (h_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG)) :
     auth.authStore.Authenticate.spec (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post ctx username password
+  intro st R M P f T Wb hs Pre Q Post ctx username password BL
   iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx⟩ HΦ
   iunfold authWR at HWR
   icases HWR with ⟨⟨%be, Hbe⟩, HT, Henh, Hca⟩
   iapply (auth.authStore.Authenticate.wp_core h_IsAuthEnabled h_Revision h_redactToken h_String
       h_Check h_Write st R M P f T Wb iprop(enabledHalf st M ∗ cacheHalf st M) hs Pre Q Post ctx
-      username password be) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Henh Hca]
+      username password be BL) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Henh Hca]
   · iframe Henh Hca
   inext
   iintro %resp %err ⟨HPP, Hen, Hown, Hbe, HT, ⟨Henh, Hca⟩, -, Hau⟩
@@ -380,13 +380,13 @@ theorem auth.authStore.Authenticate.wp_tieB
     (h_Check : zap.Logger.Check.spec (GF := GF) (hG := hG))
     (h_Write : zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG)) :
     auth.authStore.Authenticate.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post ctx username password b0 sc0 be
+  intro st R M P f T Wb hs Pre Q Post ctx username password b0 sc0 be BL
   iintro %Φ ⟨#Hpkg, #Hinv, Hen, Hown, HWR, Hcs, Hctx⟩ HΦ
   iunfold authWRxB at HWR
   icases HWR with ⟨Hbe, HT, Hfl, #Hev, Hca, #Hsn⟩
   iapply (auth.authStore.Authenticate.wp_core h_IsAuthEnabled h_Revision h_redactToken h_String
       h_Check h_Write st R M P f T Wb iprop(flagAt st M b0 ∗ cacheAt st M sc0) hs Pre Q Post ctx
-      username password be) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Hfl Hca]
+      username password be BL) $$ [$Hpkg $Hinv $Hen $Hown $Hbe $HT $Hcs $Hctx Hfl Hca]
   · iframe Hfl Hca
   inext
   iintro %resp %err ⟨HPP, Hen, Hown, Hbe, HT, ⟨Hfl, Hca⟩, #He, Hau⟩

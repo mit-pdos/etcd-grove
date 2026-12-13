@@ -233,6 +233,7 @@ theorem mvcc_backend_bridge [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   -- (M2, item 31) the bridge's nil-hook clause dropped (`isKeyBackendG_noNil`)
   iintro H
   iapply mvcc.isKeyBackendG_noNil
+  iapply mvcc.isKeyBackendG_unlend
   iapply (mvcc.isKeyBackendG_of_backend backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx
     backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size
     backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock

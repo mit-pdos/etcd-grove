@@ -52,6 +52,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthTie
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LrLend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -353,10 +354,12 @@ local macro "hook_pre" X:term:max hid:term:max : tactic => `(tactic| (
     iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
       applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw) $$ [Hwt Hrt]
   · iframe Hwt Hrt
-    simp only [↓reduceIte, mvcc.api.hookRun, if_neg HEnn]
-    rw [HEP, ← HEf]
+    simp only [↓reduceIte]
     isplitr
-    · iunfold hookSpec at Hhook
+    · -- (D67 step 3b, intermediate) the server's hook at the default lent read (layer 4 lends the real one)
+      iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ HEnn)
+      rw [HEP, ← HEf]
+      iunfold hookSpec at Hhook
       ihave #Hh := Hhook $$ %st %m.index %m.term %rt %b
       imodintro
       iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
@@ -366,7 +369,8 @@ local macro "hook_pre" X:term:max hid:term:max : tactic => `(tactic| (
       iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl⟩
       iapply HΦ
       iframe Hdone Hst Happ Hrtm Hbe Hl Hu
-    · iapply (hookClose_srv γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid) $$ Hinv Hlp HAm
+    · rw [HEP]
+      iapply (hookClose_srv γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid) $$ Hinv Hlp HAm
   ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
   · iunfold apply.applyTok; iexact Hmr))
 
@@ -389,10 +393,12 @@ local macro "hook_pre_nonx" X:term:max hid:term:max : tactic => `(tactic| (
     iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
       applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw) $$ [Hwt Hrt]
   · iframe Hwt Hrt
-    simp only [↓reduceIte, mvcc.api.hookRun, if_neg HEnn]
-    rw [HEP, ← HEf]
+    simp only [↓reduceIte]
     isplitr
-    · iunfold hookSpec at Hhook
+    · -- (D67 step 3b, intermediate) the server's hook at the default lent read (layer 4 lends the real one)
+      iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ HEnn)
+      rw [HEP, ← HEf]
+      iunfold hookSpec at Hhook
       ihave #Hh := Hhook $$ %st %m.index %m.term %rt %b
       imodintro
       iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
@@ -402,7 +408,8 @@ local macro "hook_pre_nonx" X:term:max hid:term:max : tactic => `(tactic| (
       iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl⟩
       iapply HΦ
       iframe Hdone Hst Happ Hrtm Hbe Hl Hu
-    · iapply (hookClose_srv γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid) $$ Hinv Hlp HAm
+    · rw [HEP]
+      iapply (hookClose_srv γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid) $$ Hinv Hlp HAm
   ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
   · iunfold apply.applyTok; iexact Hmr))
 

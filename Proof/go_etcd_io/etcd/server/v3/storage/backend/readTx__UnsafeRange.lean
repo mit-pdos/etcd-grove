@@ -88,7 +88,7 @@ theorem backend.readTx.UnsafeRange.wp_proofBL
   intro γ P W Pk Pr b rt rtx rv bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, Hk, He⟩
   unfold rtHeldBL rtPhB
-  icases Hh with ⟨%rt', %tm', #Hrt', ⟨%m, %Pb, %cm, Hrb, Hcm, Hrtxf, Hlive, #Hintv, %Hf⟩, #Htm', Hown⟩
+  icases Hh with ⟨%rt', %tm', #Hrt', ⟨%m, %Pb, %cm, Hrb, Hcm, Hrtxf, Hlive, #Hintv, Hhkc, %Hf⟩, #Htm', Hown⟩
   icombine Hrt Hrt' gives %Heq
   subst Heq
   unfold isBackend isBackendXH
@@ -104,7 +104,7 @@ theorem backend.readTx.UnsafeRange.wp_proofBL
     · unfold baseRd
       iexists m, Pb, cm, tm
       iframe; iframe #
-      ipureintro; exact ⟨Hf.2.1, Hf.2.2, HPwf, Or.inr Hf.1⟩
+      ipureintro; exact ⟨Hf.2.1, Hf.2.2.1, HPwf, Or.inr Hf.1⟩
     unfold isBucket; iexact Hbk
   unfold baseRd
   icases Hbr with ⟨%m', %Pb', %cm', %tm2, Hrb, Hrtxf, Hcm, #Htm2, Hown, -, Hlive, #Hintv', %Hwf'⟩
@@ -117,7 +117,7 @@ theorem backend.readTx.UnsafeRange.wp_proofBL
   iapply HΦ
   iframe
   iframe #
-  ipureintro; exact ⟨Hok', Hwf'.1, Hwf'.2.1⟩
+  ipureintro; exact ⟨Hok', Hwf'.1, Hwf'.2.1, Hf.2.2.2⟩
 
 
 end proof

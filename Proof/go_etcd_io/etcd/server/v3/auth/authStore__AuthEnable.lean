@@ -39,7 +39,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.AuthEnable.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post en sc0 be
+  intro st R M P f T Wb hs Pre Q Post en sc0 be BL
   wp_start as ⟨#Hinv, %HisOn, Hown, HWR, Hw1, Hw2, Hw3, Htpa, Hcs, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok

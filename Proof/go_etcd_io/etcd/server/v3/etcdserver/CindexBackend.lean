@@ -60,8 +60,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.cindex
 
 /-! ## The meta keys in bbolt's data -/
 
-/-- A meta key's stored value for `x`: absent for 0, else its big-endian encoding. -/
-def encMeta (x : w64) : Option GoString := if x = W64 0 then none else some (u64Be x)
+-- `encMeta` is `InvApply`'s (D67 step 2).
 
 /-- **The stored term, as `schema.UnsafeReadConsistentIndex` reads it** (`schema/cindex.go:39-51`;
 keepfix-d, 2026-11-27, approved): `0` when the `meta` bucket has no `term` key; otherwise its value's first 8
@@ -202,6 +201,14 @@ theorem metaIs_of_hkData {P : BParams} (hP : ciKeys P) {S S' : Data} {m : MetaCI
   simp only [hkData_lookup, ciKeys_hk hP (Or.inl rfl), ciKeys_hk hP (Or.inr rfl),
     ↓reduceIte] at h1 h2
   exact ⟨h1 ▸ hm.1, h2 ▸ hm.2⟩
+
+/-- (I-L; D67 step 2c) **Data holding the meta keys `m` has hook keys holding `m`** (`ciKeys`: the index and term
+keys are the hook's own). -/
+theorem hkMetaIs_of_metaIs {P : BParams} (hP : ciKeys P) {S : Data} {m : MetaCI} (h : metaIs S m) :
+    hkMetaIs (hkData P S) m := by
+  unfold hkMetaIs
+  simp only [hkData_lookup, ciKeys_hk hP (Or.inl rfl), ciKeys_hk hP (Or.inr rfl), ↓reduceIte]
+  exact h
 
 /-- (claim tie step 4, ledger 2026-12-08) **The claim number the hook keys of `P` see in `S`**: `claimNum` of the
 lease-primary claim key's bytes when it is one of `P`'s hook keys (`KBReal.P`'s since A2a, `claimOfP_hk`), else `0`.
