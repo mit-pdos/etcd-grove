@@ -57,13 +57,13 @@ the generation floor. Snapshot removal below ai additionally needs the
 WAL bound. No right on a replacement cap is obtained by an old sync. -/
 theorem writer_sync_floor (γf γc ρ : GName) (u a : Nat) (WLb : Nat → IProp GF)
     (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) :
-    srvLive ρ ∗ floorCeilB γf γc u ∗ (srvRetired ρ ∨ monoNatLbOwn γc a) ⊢ |==>
+    srvLive ρ ∗ floorCeilB γf γc u ∗ (srvRetired ρ ∨ monoNatLbOwn γc a) ∗ □ (⌜0 < a⌝ → floorNz γf) ⊢ |==>
       (srvLive ρ ∗ floorCeilB γf γc (max u a) ∗ monoNatLbOwn γf a ∗
         □ (□ WLb a -∗ ∀ j : w64, ⌜uint.nat j < a⌝ -∗ rmTB γf WLb j)) := by
-  iintro ⟨Hl, Hf, Hout⟩
+  iintro ⟨Hl, Hf, Hout, #Hnz⟩
   icases writer_current ρ (monoNatLbOwn γc a) $$ [$Hl $Hout] with ⟨Hl, #Hlb⟩
   ihave Hf := floorCeilB_mono γf γc u (max u a) (Nat.le_max_left u a) $$ Hf
-  imod floorCeilB_raise γf γc (max u a) a (Nat.le_max_right u a) $$ Hf Hlb with ⟨Hf, #Ha⟩
+  imod floorCeilB_raise γf γc (max u a) a (Nat.le_max_right u a) $$ Hf Hlb Hnz with ⟨Hf, #Ha⟩
   imodintro
   iframe Hl Hf Ha
   iintro !> #Hw %j %hj
