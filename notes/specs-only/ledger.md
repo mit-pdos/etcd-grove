@@ -48814,3 +48814,19 @@ batch lock's view-indexed resource `Pr` (was the default `True`): the open at `P
 law's argument (the meta keys' writers in the boot window) never reads the lock's resource. `metaSnap.rows` takes the same
 `Pr` as an optional argument (default `True`: every existing caller unchanged). Polarity: the hypothesis is stronger, so the
 results taking it claim less. T3 lead 8 (D67 3c) adds `π.hkc = γB.hkc` on top of this.
+
+## T3-open lead 4, task 4: `bootstrappedCluster.Finalize` at the batch lock's `Pr` (`Finalize.specPr`, 2026-12-13)
+
+I-B, I-L. Date 2026-12-13. Defect: `Finalize.spec` takes the constructor's post `newPostKM … tg` at `Pr := True`,
+`Hk := True`, while `bootstrapBackend.spec`'s first-start arm now gives it at the caller's `Pr`/`Hk` (`bootOpenLaw`), and
+`Pr` cannot be weakened inside the batch mutex: a first start at `Pr := srvPr` cannot call `Finalize`. Change (no
+statement of `Finalize.spec` changes; its callers are unchanged): `Finalize.specPr`, the same triple with `Pr Hk` binders
+after `tg`, `newPostKM … tg Pr Hk` in and `bootNewPostIn … tg Pr Hk` out (`bootNewPostIn` gains `Pr`/`Hk`, default
+`True`), and the caller's one-shot update `rbUpdS (Pr d.γB) (fun _ => True) (rbData d.P D) (schema.withMemBkts (rbData
+d.P D))`, which `SetBackend`'s `MustCreateBackendBuckets` spends under the lock. `Finalize.spec_of_specPr`: `spec` is
+its instance at `True` (`rbUpdS_true`); `wp_proof` is `wp_proofPr`'s, linked as `bootstrappedCluster__Finalize+Pr`
+(`wp_FinalizePr`). `SetBackend.specFresh` (one caller, `Finalize`) is generalized in place the same way (`Pr` after `r`,
+the update in its pre). At the server's `Pr := srvPr γr k0 γls` the update holds outright (`SrvPrFinalize.lean`,
+`srvPr_rbUpdS_memBkts`: the same committed prefix, the image's arm has the membership buckets already, the boot window's
+creates them empty). Why true of Go: `Finalize`'s one write is `MustCreateBackendBuckets`'s creation of the absent
+membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.specFresh` is a proved callee, not a premise.
