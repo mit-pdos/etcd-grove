@@ -113,13 +113,13 @@ def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config
     sdAt_persistent := by intros; infer_instance
     recR := recRR
     recR_persistent := by intros; infer_instance
-    WO := fun γw w pair => iprop(∃ (γf g γb : GName) (xc : CrashNames) (H : WalHist) (S : RaftState),
+    WO := fun γw w pair md => iprop(∃ (γf g γb : GName) (xc : CrashNames) (H : WalHist) (S : RaftState),
       sdAtR γw g γf ∗ storeBindR γw γb xc ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ histSR γw H S ∗
       ⌜Perennial.EtcdGrove.Robust.walNz H ≠ []⌝ ∗ wal.crashImageR c.γ.cl S ((walRead H).getD walFresh) ∗
       allocPendR γw (1 : Qp).half ∗
       walWOR (memberWalLoc (memberNameD d i)) c.γ.cl (memberIdD d i)
-      (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) cfg γw w pair)
+      (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) cfg γw w pair md)
     readR := readRR
     WOh := fun γw w h σ Hs j => iprop(∃ (S : RaftState) (γf : GName),
       ⌜w = h.w ∧ walRead Hs = some σ ∧ uint.nat j ≤ σ.commit⌝ ∗

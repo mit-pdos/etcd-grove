@@ -259,7 +259,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   (try wp_auto)
   -- `openWALFromSnapshot(cfg, be.snapshot)`
   wp_apply (hOpen γw γf bk.snapshot' (DFrac.own 1) so hns) $$ [Hsnap Hcw Hcert]
-    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, HWO, HrdR⟩
+    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, %md, HWO, HrdR⟩
   · iframe Hlg Hsnap Hcw Hcert
   subst Hsp
   iapply wp_notCrashed_acc _ _ rfl
@@ -267,7 +267,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   have hhist : (↑walHistKN : CoPset) ⊆ ⊤ ∖ ↑walStoreRN := by
     have hd : (↑walHistKN : CoPset) ## ↑walStoreRN := ndot_ne_disjoint nroot (by decide)
     exact fun p hp => Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => hd p ⟨hp, hn⟩⟩
-  imod (hToC ⊤ γw γd γf w hp esl bk.snapshot' mp so r CoPset.subseteq_top CoPset.subseteq_top hhist hshape)
+  imod (hToC ⊤ γw γd γf w hp esl bk.snapshot' mp so r md CoPset.subseteq_top CoPset.subseteq_top hhist hshape)
       $$ [HWO HrdR Hsnap Hnc Hlc1] with ⟨Hnc, %wa, %S, %cid0, HWc, #Hmp, %hmd, %hboot, %hG3, #HcI, #HrO, %Hbase⟩
   · iframe Hsdw HWO HrdR Hsnap Hnc Hlc1 Hclu Hprov
   imodintro
