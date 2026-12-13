@@ -65,11 +65,11 @@ private theorem bootNewPostIn_bootLeft_splitB (γ : BNames) (P : BParams) (W Pk 
   iexact Hw
 
 private theorem bootBackendRows_beB (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
-    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Lk : TLink GF) (Hp : IProp GF) :
-    bootBackendRows cfg bk γA cil d cl (Lk := Lk) (Hp := Hp) ⊢
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Lk : TLink GF) (Hp : IProp GF) (rd : Bool := false) :
+    bootBackendRows cfg bk γA cil d cl (Lk := Lk) (Hp := Hp) (rd := rd) ⊢
       ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
         d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ ∗
-      bootBackendRows cfg bk γA cil d cl (Lk := Lk) (Hp := Hp) := by
+      bootBackendRows cfg bk γA cil d cl (Lk := Lk) (Hp := Hp) (rd := rd) := by
   unfold bootBackendRows
   iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %H13, H14, H15, H16, H17⟩
   isplitr
@@ -214,7 +214,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   icases Hnw with ⟨Hnk, Hwb⟩
   obtain ⟨hγB, hbe0, hsnap, hdat⟩ := hp
   subst hγB
-  icases bootBackendRows_beB _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
+  icases bootBackendRows_beB _ _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
   obtain ⟨hbe, hm, hmr, hcl⟩ := hf
   ihave Hnk := newPostKM_bootLeft_joinB _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ [Hnk Hopen]
   · iframe Hnk Hopen
@@ -280,7 +280,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
         (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName) (γr : ReadNames) (k0 : Nat)
         (Hk : backend.Data → IProp GF) (gic gout γt : GName),
         ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
-        bootBackendRows cfg bk γA cil d p.cl (Lk := Lk)
+        bootBackendRows cfg bk γA cil d p.cl (Lk := Lk) (rd := true)
           (Hp := iprop(∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeft p.N) d.be
@@ -315,7 +315,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   icombine Hbk Hbk0 gives %hbk
   have heq : bk = bk0 := hbk
   subst bk0
-  icases bootBackendRows_beB _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
+  icases bootBackendRows_beB _ _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
   have hptr : d.be = be := go.intoVal_inj ((interface_mkOk_inj _ _ _ _).1 (hf.1.symm.trans hbe)).2
   obtain ⟨hγB, -, -, hdat⟩ := hp
   subst hγB

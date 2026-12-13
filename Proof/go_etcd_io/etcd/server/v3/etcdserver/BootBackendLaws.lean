@@ -109,6 +109,54 @@ abbrev bootstrapBackend.metaSnap.law : Prop :=
           bootMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b))
 
+/-- (I-R; D67 lead 11) **`bootstrapBackend.metaSnap.law` at one meta-read mode `rd`**: at the names whose mode is
+`rd` (`γA.rd = rd`, `consInv_alloc`'s). A boot at the mode `rd` uses only this instance. At `rd = true` it is proved
+from the real backend (`bootstrapBackend.metaSnap_rdTrue`, `MetaSnapLaw.lean`: its unlocked reads are the batch lock
+holder's lent read, `rtBL_metaView`); at `rd = false` the unlocked reads hold no read (`metaBL`'s `rdHeld` is `emp`)
+and it stays the open input `metaSnap.law`. -/
+abbrev bootstrapBackend.metaSnap.lawAt (rd : Bool) : Prop :=
+  ∀ (cl : Cluster) (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF), γA.rd = rd →
+    inv applyN (consInv (GF := GF) γA Rw Lk) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧
+          π.hkc = γB.hkc⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc)
+          (Pr : GMap GoString backend.BktData → IProp GF),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b Pr -∗
+          bootMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b))
+
+/-- The law at every mode is the law at each. -/
+theorem bootstrapBackend.metaSnap.lawAt_of_law (h : bootstrapBackend.metaSnap.law (GF := GF)) (rd : Bool) :
+    bootstrapBackend.metaSnap.lawAt (GF := GF) rd :=
+  fun cl γA Rw Lk _ => h cl γA Rw Lk
+
+/-- (I-R; D67 lead 11) `metaSnap.rows` from the law at the names' mode. -/
+theorem bootstrapBackend.metaSnap.rowsAt {rd : Bool} (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd) (cl : Cluster)
+    (γA : ApplyNames) (hrd : γA.rd = rd) (Lk : TLink GF := TLink.triv)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧
+          π.hkc = γB.hkc⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b Pr -∗ metaSlot γB P b -∗
+          applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) := by
+  iintro ⟨#Hinv, #Hpkg⟩
+  ihave #H := hMS cl γA TRow.triv Lk hrd $$ [$Hinv $Hpkg]
+  iintro !> %π %γB %P %D %Hp Hk Hf
+  icases H $$ %π %γB %P %D %Hp Hk Hf with ⟨Hk, Hf, HW⟩
+  iframe Hk Hf
+  iintro %Ir' %Q' %W %b Hb Hsl
+  iapply applyMetaAt_of_boot
+  iframe Hsl
+  iapply HW $$ %Ir' %Q' %W %b %Pr Hb
+
 /-- **The law as the server carries it** (`bootOk`'s and `bootBackendRows`'s `#HmetaSnap`, `srvMetaSnap cl γ`
 in `InvRunRes.lean`): at the trivial image row, the meta reads with a reader slot the caller pays
 (`applyMetaAt`, `applyMetaAt_of_boot`). -/

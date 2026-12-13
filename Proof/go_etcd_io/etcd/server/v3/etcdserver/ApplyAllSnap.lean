@@ -315,7 +315,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hsapp with ⟨%γ', %TM', %E', %b', %st', %d', %x', %cs', %L, %Hsa1, #Hsrv1, Hai, Hat, Hsd,
     Hsm, Hcs, #Hcso, Hst, Hbe, Hlr, Hbr, HKV, HRS, Hstopc, Hbo, Hγt, Hpath, #Hbf', Htlive,
     ⟨%kv', #Hkvf', #Hkvi', %Hkve⟩⟩
-  obtain ⟨hbs, hkb', hP', hRO', hlo', hci', hxl, hxcr, hxch, hL⟩ := Hsa1
+  obtain ⟨hbs, hkb', hP', hRO', hlo', hci', hxl, hxcr, hxch, hL, hbb'⟩ := Hsa1
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
@@ -466,6 +466,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     isplitr
     · ipureintro; exact hbs
     iframe Hsrv1 HAR' HA' Hai Hat Hcs Hecs Hss Hst Hbe Happ Hlr Hgr Hrdk Hbr Hao Hlb HWA HwalT Hso'
+    isplitr
+    · ipureintro; rw [hbb']; exact srvBeTie_mk d' hkb'
     isplitl [HKV Hka HRS]
     · iexists x'; iframe HKV Hlog1 Hka HRS
     isplitr

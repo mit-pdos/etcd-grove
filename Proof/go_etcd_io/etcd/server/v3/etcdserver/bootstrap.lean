@@ -80,7 +80,7 @@ theorem bootstrap.wp_proof
   have hStor := bootstrapStorage.spec_fresh hStor
   have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
-  intro _ _ cfg U γ N Lk Ir Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
+  intro _ _ cfg U γ N Lk Ir rd Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
   wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
@@ -203,7 +203,7 @@ theorem bootstrap.wp_proof
   -- `bootstrapBackend(cfg, false)`
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  wp_apply (bootstrapBackend.spec_fresh hBack hExF cfg N γ.cl Lk Ir (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb
+  wp_apply (bootstrapBackend.spec_fresh hBack hExF cfg N γ.cl Lk Ir rd (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb
       bootQMono_true) $$ [Hfg Hvoff Hff HLB HIr HQt]
     as %bkl %berr ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
   · iframe Hfg Hvoff Hff Htp HLB HIr HQt; iframe #
@@ -306,7 +306,7 @@ theorem bootstrap.wp_proof
   ihave Hwal : wal.bootOk cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') bw.w' $$ [Hwal]
   · rw [← Hbc.1]; iexact Hwal
   iapply (bootOk_of_parts cfg U γ N _ _ sto bk bw bc bv γA cil d D Hvs hlog Hmem Hbc.2.2 Hbc.1
-    Hbc.2.1 Hbk0.2 (Lk := Lk) (Ir := Ir))
+    Hbc.2.1 Hbk0.2 (Lk := Lk) (Ir := Ir) (rd := rd))
   isplitl [«$r0»]
   · iexact «$r0»
   isplitl [Hs]

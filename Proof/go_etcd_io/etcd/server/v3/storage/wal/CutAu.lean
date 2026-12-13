@@ -13,7 +13,7 @@ key `walDirKey dir j X`). The program keeps a quarter of its half of the WAL cla
   quarter.
 * *Abort*, or a commit with no effect: closed again; the program's resources back.
 * *Commit* (the rename logged at `x` by a call begun at `s0`): the WAL state is unchanged; no cut is
-  pending (`walCut_agree`), and the flag goes to `some dir` (`walCut_set`); the tail record gives the
+  pending (`walCut_agree`), and the flag goes to `some dir` (`walCut_begin`); the tail record gives the
   WAL `d`, its layout `lay` and old tail `g0` (`walTailsRes_cut`), which the program's copy matches
   (`H`, the metadata, the cuts, the old tail's inode); the old tail's halves agree with the
   program's (synced and truncated: its bytes the stream's, durable); the new segment's inode is no
@@ -82,7 +82,8 @@ def walCutP (dir : GoString) (j : Ino) (X : List GoString) (hj : NamesH) (tmp : 
 (logged at `x` by a call begun at `s0`), the claims' new histories (a quarter of the pipeline's,
 a quarter of the WAL's), the keys, the tail record at the new segment (the cut at `|H|`, written up to
 `wr`), the flags (a cut pending in `dir`), the record of what is out (the old tail put back, the
-new segment out), the new segment's other halves. -/
+new segment out), the new segment's other halves. The handle retains an eighth of the incarnation
+map and can be reconstructed once directory sync returns its full quarter. -/
 def walCutQ (dir : GoString) (j : Ino) (X : List GoString) (hj : NamesH) (tmp : GoString)
     (ht : NamesH) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
     (wr0 : Nat) (i0 : Ino) (m0 : OsMeta) (bs0 : List ByteG) (g : SegG) (o : WalOut) (w : Loc) (i : Nat)
@@ -96,7 +97,8 @@ def walCutQ (dir : GoString) (j : Ino) (X : List GoString) (hj : NamesH) (tmp : 
       tailVar (W := W) γ ((H, md, cuts ++ [H.length], wr, g.ino, none) : TailG) ∗
       walParkFrag (W := W) false ∗ walOutFrag (W := W) ((o.delSeg i0).addSeg g.ino) ∗
       walCutFrag (W := W) (some dir) ∗ osMeta g.ino (DFrac.own (1 : Qp).half) g.om ∗ osBytes g.ino 0 (DFrac.own (1 : Qp).half) g.bs ∗
-      walOpenWCI (W := W) w dir i)
+      ∃ I, walIncE (W := W) I ∗ ⌜incOf I dir = i⌝ ∗
+        (walIncQ (W := W) I -∗ walOpenWCI (W := W) w dir i))
 
 /-- A tail record's halves, both updated. -/
 private theorem tailVar_upd (γ : GName) (a1 a2 b : TailG) :
@@ -283,7 +285,6 @@ theorem walCut_osAUnc (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       -- no cut pending; the flag to `dir`
       icases walCut_agree cp none $$ Hcp Hcf with %Hcpn
       subst Hcpn
-      imod walCut_set none none (some dir) $$ Hcp Hcf with ⟨Hcp, Hcf⟩
       -- the tail record: the WAL, its layout and old tail, as the program has them
       icases walTailsRes_cut walCodec Mr s Ls F dir γ _ $$ Htl Hk Hv with
         ⟨%d, %lay, %g0, %htp, Hk, Hv, Hvi, Htlk⟩
@@ -382,6 +383,12 @@ theorem walCut_osAUnc (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
           refine Or.inr ⟨hi, fun e0 => ?_⟩
           subst e0; exact hi hF0.symm
       · rw [GMap.lookup_delete_eq]; iexact Hvi
+      -- Pin the zero tail in the very incarnation held by this cut.
+      icases walOpenWCI_incQ w dir i $$ Hwc with ⟨%I, HI, %hI, Hwc⟩
+      imod walTailsRes_mintClean walCodec Mr s (<[dir := cutLay lay1 d.H.length g wr]> Ls)
+        (GMap.delete g.ino F) dir I
+        ⟨_, GMap.lookup_insert _ _ _, tailZeros_cut _ _ _ _⟩ $$ Htl HI with ⟨Htl, #Hclean, HI⟩
+      imod walCut_begin dir I $$ Hcp Hcf HI Hclean with ⟨Hcp, Hcf, HI⟩
       ihave Hp0 : segResP g0 $$ [Hm0 Hb0]
       · unfold segResP
         iexists m0, bs0
@@ -438,9 +445,12 @@ theorem walCut_osAUnc (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       imodintro
       dsimp only [walCutQ, cutClaim]
       rw [hgbs']
-      iframe Htn Hqn Hkey Hk Hpf Ho Hcf Hm2 Hb2 Hwc
+      iframe Htn Hqn Hkey Hk Hpf Ho Hcf Hm2 Hb2
       rw [tailG_cut]
-      iexact Hv
+      iframe Hv
+      iexists I
+      iframe HI Hwc
+      ipureintro; exact hI
 
 end au
 

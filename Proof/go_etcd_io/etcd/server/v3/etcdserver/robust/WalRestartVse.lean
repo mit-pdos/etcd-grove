@@ -64,8 +64,8 @@ def vseOutL [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS 
         (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
          WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
            ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
-             ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
-               walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+             ∀ o ∈ os, TornOp o ∧ ∃ q ∈ (walNzH H0).drop (walNzH d.H).length, ∃ A B, H0 = A ++ q :: B ∧
+               walNzH d.H <+: walNzH A ∧ walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)⌝ ∗
            walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))
 
 /-- **`ValidSnapshotEntries(lg, a.dir)` through lent rows**: the plain pre with code's `walFilesH` and the area's share,

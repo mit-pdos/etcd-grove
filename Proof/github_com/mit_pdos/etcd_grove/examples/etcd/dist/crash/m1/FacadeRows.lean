@@ -179,6 +179,8 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   WLb := Q.WLb
   WB := Q.WB
   PinT := Q.PinT
+  -- (I-S; ledger "T3 restart consumer") the WAL's non-return witness: none until WAL lead 41's (`wal-nonret`) lands
+  NR := fun _ _ => iprop(False)
   Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 
@@ -465,6 +467,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
     FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i where
   rowsP := facade_rowsP Q c d bl i
   relFresh := facade_relFresh Q c d bl i
+  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
   clEq := facade_clEq Q c d bl i
   idEq := facade_idEq Q c d bl i
   whEq := facade_whEq Q c d bl i

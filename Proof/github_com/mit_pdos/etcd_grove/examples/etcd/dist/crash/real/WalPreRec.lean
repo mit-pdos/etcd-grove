@@ -3,7 +3,7 @@
 **The cross-generation record of a WAL area** (I-W; WI-2 (c), ported from WAL lead 7's scratch v2, #92 7673834306 /
 7673914512; rulings 1-4 of 7673712634). A WAL area's generation names, for its directory, the pre-crash history `H0`
 its old tail may hold past its own (`walPreH`); the record `walPreRecR a cl QF Hc` says every such history is
-certified as raft's owner held it at the crash of the generation that wrote it (`walPreCertsAt`: `walHistCertsK` from
+certified as raft's owner held it at the crash of the generation that wrote it (`walPreCertsAt`: scan certificates from
 a base `n`, `(walSrvHist H0).take n` a prefix of the at-rest history `Hc`), its certificates converted to the member's
 cross-generation form `QF γf` at that generation's floor name `γf`.
 
@@ -18,8 +18,9 @@ cross-generation form `QF γf` at that generation's floor name `γf`.
   (`walHistCertsKQ_dang_sdk`: a record a torn `Save` revives); `scan_valid_le`, `pin_interval_B'`, `tornSnap_sdk_B'`:
   codex-1's pinned-prefix lemmas under B' (a valid scan snapshot is at or below `H0`'s last commit, so not in the suffix).
 
-Not yet produced: the store's record (a persistent conjunct beside `storeInvR`, ruling 3), `walPreKeepR` at the
-handoff, `storeR_crash`'s pre-handoff arms building the record (ruling 1). Defs tier. -/
+(WAL lead 25) `walPreCertsR`/`walDangR` quantify over the local part only (the global part is the ambient one), so
+records of different generations meet in one `walHistCertsKQ` (`walDangQF_local`, `walDangR_here`, `walPreRecR_gen`).
+The pre-handoff arms building the record are in `real/WalCrashW33R.lean` (`storeR_crashR`). Defs tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepImg
@@ -45,11 +46,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (I-W; WAL lead 16, B') **The suffix's snapshot records are above the commit `c`**: with `c` a history's last commit
-and its commits monotone, no read of the history finds them valid. -/
-def walSnapsAbove (B : WalHist) (c : w64) : Prop :=
-  ∀ m al, WalOpG.snap m al ∈ B → uint.nat c < uint.nat m.Index'
-
 /-- A snapshot record at or below the commit is in the prefix the suffix's condition leaves out. -/
 theorem walSnapsAbove_inPrefix (I : WalHist) (t : Nat) (c : w64) (h : walSnapsAbove (I.drop t) c)
     (m : SnapshotMetadataM) (al : Bool) (hm : WalOpG.snap m al ∈ I) (hle : uint.nat m.Index' ≤ uint.nat c) :
@@ -58,38 +54,6 @@ theorem walSnapsAbove_inPrefix (I : WalHist) (t : Nat) (c : w64) (h : walSnapsAb
   rcases List.mem_append.1 hm with h1 | h2
   · exact h1
   · exact absurd (h m al h2) (by omega)
-
-/-- (I-W; WAL lead 18, the coordinator's ruling after #92 7675654883) **The carry of a history's dangling snapshot
-records**: every live snapshot record above the history's last commit is valid, and its index is in the member's
-cross-generation form `QF γf` (what a torn `Save` that revives it needs: codex-1, #92 7675407387). -/
-def walDangQF (cl : Cluster) (QF : GName → w64 → IProp GF) (Hs : WalHist) : IProp GF :=
-  iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
-    ⌜WalOpG.snap m al ∈ walLive Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
-      snapshotValid cl (SnapshotM.mk [] m) ∗ ∃ γf : GName, □ QF γf m.Index')
-
-instance walDangQF_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hs : WalHist) :
-    Persistent (walDangQF cl QF Hs) := by unfold walDangQF; infer_instance
-
-/-- (I-W) **`walHistCertsK` with the carry at its base** (`walDangQF` of `Hs.take k`, the same `k`). -/
-def walHistCertsKQ (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF)
-    (Hs : WalHist) (n : Nat) : IProp GF :=
-  iprop(∃ (σ0 : StorContents) (k : Nat), ⌜k ≤ n ∧ CertBaseK σ0 k Hs⌝ ∗ walSnapCert cl σ0 ∗
-    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl sl (Hs.take k) ∗
-    walRecvSaved sl Hs k ∗ walDangQF cl QF (Hs.take k))
-
-instance walHistCertsKQ_persistent (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF)
-    (QF : GName → w64 → IProp GF) (Hs : WalHist) (n : Nat) :
-    Persistent (walHistCertsKQ cl sl sd QF Hs n) := by unfold walHistCertsKQ; infer_instance
-
-theorem walHistCertsKQ_K (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF)
-    (Hs : WalHist) (n : Nat) : walHistCertsKQ cl sl sd QF Hs n ⊢ walHistCertsK cl sl sd Hs n := by
-  iintro #H
-  iunfold walHistCertsKQ at H
-  icases H with ⟨%σ0, %k, %hb, #H1, #H2, #H3, #H4, #H5, -⟩
-  iunfold walHistCertsK
-  iexists σ0, k
-  iframe H1 H2 H3 H4 H5
-  ipureintro; exact hb
 
 /-- P1 (post-handoff): at the member's location, the saved file gives the member's form. -/
 theorem walDangQF_of_valid (cl : Cluster) (sl : Option GName) (γd γf : GName) (hsl : sl = some γd)
@@ -116,23 +80,29 @@ theorem walHistCertsKQ_of_K (cl : Cluster) (sl : Option GName) (γd γf : GName)
   icases H with ⟨%σ0, %k, %hb, #H1, #H2, #H3, #H4, #H5⟩
   iunfold walHistCertsKQ
   iexists σ0, k
-  iframe H1 H2 H3 H4 H5
+  iframe H2 H3 H4 H5
   isplitr
-  · ipureintro; exact hb
+  · ipureintro
+    exact ⟨hb.1, hb.2.1, (hb.2.2.1 _ (Nat.le_refl _)).1, hb.2.2.2.1⟩
   iapply walDangQF_of_valid cl sl γd γf hsl QF (Hs.take k)
   iframe H4 Hc
 
+omit sem wal_sem package_sem in
 /-- P2 (pre-handoff): the base at the end of the at-rest history, at no location, from the carry. -/
 theorem walHistCertsKQ_atEnd (cl : Cluster) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF) (Hs : WalHist)
-    (σ0 : StorContents) (hb : CertBaseK σ0 Hs.length Hs) :
-    walSnapCert cl σ0 ∗ walSnapDur sd σ0 ∗ walDangQF cl QF Hs ⊢ walHistCertsKQ cl none sd QF Hs Hs.length := by
-  iintro ⟨#H1, #H2, #Hq⟩
+    (σ0 : StorContents) (hb : walRead Hs = some σ0) :
+    walSnapDur sd σ0 ∗ walDangQF cl QF Hs ⊢ walHistCertsKQ cl none sd QF Hs Hs.length := by
+  iintro ⟨#H2, #Hq⟩
   iunfold walHistCertsKQ
   iexists σ0, Hs.length
   rw [List.take_length, List.drop_length]
-  iframe H1 H2 Hq
+  iframe H2 Hq
   isplitr
-  · ipureintro; exact ⟨Nat.le_refl _, hb⟩
+  · ipureintro
+    refine ⟨Nat.le_refl _, Nat.le_refl _, hb, ?_⟩
+    intro j hj hj'
+    rw [Nat.le_antisymm hj' hj, List.take_length]
+    exact Nat.le_refl _
   isplitr
   · iunfold walHistCerts
     iapply BigSepL.bigSepL_nil.2; iempintro
@@ -154,6 +124,45 @@ theorem walDangQF_nil (cl : Cluster) (QF : GName → w64 → IProp GF) : ⊢ wal
   iintro %m %al %hm
   exact absurd hm.1 (by simp [walLive])
 
+/-- (WAL lead 32) The scan projection of a history gives that of each prefix covering its base. -/
+theorem walHistCertsKQ_take (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF)
+    (Hs : WalHist) (n j : Nat) (hn : n ≤ j) :
+    walHistCertsKQ cl sl sd QF Hs n ⊢ walHistCertsKQ cl sl sd QF (Hs.take j) n := by
+  iintro #H
+  iunfold walHistCertsKQ at H
+  icases H with ⟨%σ0, %k, %hb, #H2, #H3, #H4, #H5, #H6⟩
+  have hk : k ≤ j := Nat.le_trans hb.1 hn
+  have htk : ∀ i, i ≤ j → (Hs.take j).take i = Hs.take i := fun i hi => by
+    rw [List.take_take, Nat.min_eq_left hi]
+  iunfold walHistCertsKQ
+  iexists σ0, k
+  rw [htk k hk]
+  iframe H2 H4 H6
+  isplitr
+  · ipureintro
+    refine ⟨hb.1, by simp only [List.length_take]; omega, hb.2.2.1, ?_⟩
+    intro i h1 h2
+    have hi : i ≤ j := by simp only [List.length_take] at h2; omega
+    have hi' : i ≤ Hs.length := by simp only [List.length_take] at h2; omega
+    rw [htk i hi]
+    exact hb.2.2.2 i h1 hi'
+  isplitr
+  · rw [List.drop_take]
+    iapply walHistCerts_take $$ H3
+  · iunfold walRecvSaved
+    iunfold walRecvSaved at H5
+    imodintro
+    iintro %p %m %al %i %hp
+    obtain ⟨hp1, hp2, hp3, hp4, hp5⟩ := hp
+    have hi : i ≤ j := by simp only [List.length_take] at hp4; omega
+    have hi' : i ≤ Hs.length := by simp only [List.length_take] at hp4; omega
+    have hpj : p < j := by omega
+    rw [htk i hi] at hp5
+    rw [List.getElem?_take, if_pos hpj] at hp2
+    have hh : k ≤ p ∧ Hs[p]? = some (WalOpG.snap m al) ∧ p < i ∧ i ≤ Hs.length ∧
+        uint.nat (walLastHS (Hs.take i)).Commit' < uint.nat m.Index' := ⟨hp1, hp2, hp3, hi', hp5⟩
+    iapply H5 $$ %p %m %al %i %hh
+
 theorem walHistCertsKQ_nil (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (QF : GName → w64 → IProp GF)
     (n : Nat) : walHistCertsK cl sl sd [] n ⊢ walHistCertsKQ cl sl sd QF [] n := by
   iintro #H
@@ -161,9 +170,10 @@ theorem walHistCertsKQ_nil (cl : Cluster) (sl : Option GName) (sd : w64 → IPro
   icases H with ⟨%σ0, %k, %hb, #H1, #H2, #H3, #H4, #H5⟩
   iunfold walHistCertsKQ
   iexists σ0, k
-  iframe H1 H2 H3 H4 H5
+  iframe H2 H3 H4 H5
   isplitr
-  · ipureintro; exact hb
+  · ipureintro
+    exact ⟨hb.1, hb.2.1, (hb.2.2.1 _ (Nat.le_refl _)).1, hb.2.2.2.1⟩
   rw [List.take_nil]
   iapply walDangQF_nil
 
@@ -177,9 +187,9 @@ theorem walHistCertsKQ_dang_sdk (cl : Cluster) (sl : Option GName) (sd : w64 →
     walHistCertsKQ cl sl sd QF Y n ∗ □ (∀ j, sd j -∗ QF γf j) ⊢ ∃ γ, SDK (QF γ) (uint.nat m.Index') := by
   iintro ⟨#Hk, #Hconv⟩
   iunfold walHistCertsKQ at Hk
-  icases Hk with ⟨%σ0, %k, %Hb, -, -, #Hc, -, -, #Hq⟩
+  icases Hk with ⟨%σ0, %k, %Hb, -, #Hc, -, -, #Hq⟩
   obtain ⟨hkn, hb⟩ := Hb
-  have hmono := hb.2.2.1 n hkn hn
+  have hmono := hb.2.2 n hkn hn
   obtain ⟨hmem, hlt⟩ := hm
   obtain ⟨d, hd⟩ : ∃ d, n = k + d := ⟨n - k, by omega⟩
   have hmem' : WalOpG.snap m al ∈ walLive (Y.take k ++ (Y.drop k).take d) := by
@@ -210,56 +220,17 @@ theorem walHistCertsKQ_dang_sdk (cl : Cluster) (sl : Option GName) (sd : w64 →
     · ipureintro; rfl
     imodintro; iapply Hconv $$ Hd
 
-/-- (I-W) **A pre-crash history's certificates, across generations**: what raft's owner held of the history `H0` at the
-crash of the generation that wrote it (`walHistCertsK` from a base `n`, at that generation's hook `sd` and snapshot
-location `sl`, of a prefix `take t` of it; its saved commits monotone; (WAL lead 18) with the carry `walDangQF` at its
-base: `walHistCertsKQ`), with that generation's certificates converted to
-the member's cross-generation form `QF γf`. (WAL lead 16, B': ruling "A + B" of #92 7675313864) The suffix past `t`
-holds no snapshot record a read of `H0` can find valid (`walSnapsAbove` the last commit): a drop record written before
-its sync, or catch-up's snapshot record synced before its `Save`, needs no certificate. Generation-free (no `WalGS`), so a
-later crash re-carries it unchanged. -/
-def walPreCertsAt (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) (H0 : List (WalOpG WalEnt)) :
-    IProp GF :=
-  iprop(∃ (γf : GName) (sl : Option GName) (sd : w64 → IProp GF) (n t : Nat),
-    walHistCertsKQ cl sl sd QF ((walSrvHist H0).take t) n ∗
-    ⌜walCommitMono (walSrvHist H0) ∧ n ≤ t ∧ t ≤ (walSrvHist H0).length ∧ (walSrvHist H0).take n <+: Hc ∧
-      walSnapsAbove ((walSrvHist H0).drop t) (walLastHS (walSrvHist H0)).Commit'⌝ ∗
-    □ (∀ j, sd j -∗ QF γf j) ∗ □ (∀ γd j, ⌜sl = some γd⌝ -∗ snapSaved γd j -∗ QF γf j))
+theorem walDangQF_local (L0 L1 : GooseLocalGS GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    walDangQF (hG := ⟨hG.goose_globalGS, L0⟩) cl QF Hc ⊢ walDangQF (hG := ⟨hG.goose_globalGS, L1⟩) cl QF Hc :=
+  .rfl
 
-instance walPreCertsAt_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist)
-    (H0 : List (WalOpG WalEnt)) : Persistent (walPreCertsAt cl QF Hc H0) := by
-  unfold walPreCertsAt; infer_instance
-
-/-- (I-W) The same, at the generation that wrote `H0` (its `HeapGS`, existential: the record is generation-free). -/
-def walPreCertsR (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) (H0 : List (WalOpG WalEnt)) :
-    IProp GF :=
-  iprop(∃ hG0 : HeapGS HasLC.hasLC GF, □ walPreCertsAt (hG := hG0) cl QF Hc H0)
-
-instance walPreCertsR_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist)
-    (H0 : List (WalOpG WalEnt)) : Persistent (walPreCertsR cl QF Hc H0) := by
-  unfold walPreCertsR; infer_instance
-
-/-- (I-W) **The cross-generation record of a WAL area** (ruling 2 of #92 7673056834): every pre-crash history the
-area's generation names for its directory (`walPreH`) is certified (`walPreCertsR`). -/
-def walPreRecR (a : WalA GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(□ ∀ H0, WalFs.walPreH a.dir H0 -∗ walPreCertsR cl QF Hc H0)
-
-instance walPreRecR_persistent (a : WalA GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
-    Persistent (walPreRecR a cl QF Hc) := by
-  unfold walPreRecR; infer_instance
-
-/-- (I-W; WAL lead 16, ruling A of #92 7675313864, at no snapshot location; WAL lead 18, as a carry) **The dangling
-snapshot records of the history `Hc` are valid, their indices in the member's form** (`walDangQF`), at the generation
-that knew it (existential, as `walPreCertsR`: generation-free). What the pre-handoff crash's certificates of `Hc` need at
-a base at its end (`walHistCertsKQ_atEnd`, at no location: catch-up's snapshot record has no saved file, its index is the
-backend's, `srvSnapSd`'s floor arm). -/
-def walDangR (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) : IProp GF :=
-  iprop(∃ hG0 : HeapGS HasLC.hasLC GF, □ walDangQF (hG := hG0) cl QF Hc)
-
-instance walDangR_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
-    Persistent (walDangR (GF := GF) cl QF Hc) := by
-  unfold walDangR; infer_instance
+/-- (I-W; WAL lead 25) `walDangR` at the ambient generation. -/
+theorem walDangR_here (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    walDangR cl QF Hc ⊢ walDangQF cl QF Hc := by
+  iunfold walDangR
+  iintro ⟨%L0, #Hq⟩
+  iapply walDangQF_local L0 hG.goose_localGS cl QF Hc
+  iexact Hq
 
 /-- At the member's snapshot location, its saved files converted. -/
 theorem walDangR_of (cl : Cluster) (sl : Option GName) (γd γf : GName) (hsl : sl = some γd)
@@ -268,7 +239,7 @@ theorem walDangR_of (cl : Cluster) (sl : Option GName) (γd γf : GName) (hsl : 
       walDangR cl QF Hc := by
   iintro #H
   iunfold walDangR
-  iexists hG
+  iexists hG.goose_localGS
   imodintro
   iapply walDangQF_of_valid cl sl γd γf hsl QF Hc
   iexact H
@@ -276,7 +247,7 @@ theorem walDangR_of (cl : Cluster) (sl : Option GName) (γd γf : GName) (hsl : 
 theorem walPreCertsR_nil (cl : Cluster) (QF : GName → w64 → IProp GF) (γf : GName) (Hc : WalHist) :
     ⊢ walPreCertsR (GF := GF) cl QF Hc [] := by
   iunfold walPreCertsR
-  iexists hG
+  iexists hG.goose_localGS
   imodintro
   iunfold walPreCertsAt
   iexists γf, none, (fun _ => iprop(False)), 0, 0
@@ -302,8 +273,8 @@ theorem walPreCertsR_nil (cl : Cluster) (QF : GName → w64 → IProp GF) (γf :
 theorem walPreCertsR_mono (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc Hc' : WalHist) (h : Hc <+: Hc')
     (H0 : List (WalOpG WalEnt)) : walPreCertsR (GF := GF) cl QF Hc H0 ⊢ walPreCertsR cl QF Hc' H0 := by
   iunfold walPreCertsR
-  iintro ⟨%hG0, #Hc⟩
-  iexists hG0
+  iintro ⟨%L0, #Hc⟩
+  iexists L0
   imodintro
   iunfold walPreCertsAt at Hc
   iunfold walPreCertsAt
@@ -321,6 +292,47 @@ theorem walPreRecR_mono (a : WalA GF) (cl : Cluster) (QF : GName → w64 → IPr
   iintro %H0 #Hp
   iapply walPreCertsR_mono cl QF Hc Hc' h H0
   iapply Hr $$ %H0 Hp
+
+/-- (I-W; WAL lead 28's design, #92 7677443019 item 2) **The at-rest history's own certificate**: every pre-crash
+history whose server records are the at-rest history `Hc` is certified at `Hc`. The at-rest crash's new `walPreH` may be
+the files' own history (`walPreH_crash`), which the record `walPreRecR` does not cover; the crash that left the WAL at
+rest holds its certificates and carries them here. Generation-free, as `walPreCertsR`. -/
+def walSelfR (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) : IProp GF :=
+  iprop(□ ∀ H0 : List (WalOpG WalEnt), ⌜walSrvHist H0 = Hc⌝ -∗ walPreCertsR cl QF Hc H0)
+
+instance walSelfR_persistent (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    Persistent (walSelfR cl QF Hc) := by unfold walSelfR; infer_instance
+
+theorem walSelfR_gen (L0 L1 : GooseLocalGS GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    walSelfR (hG := ⟨hG.goose_globalGS, L0⟩) cl QF Hc ⊢ walSelfR (hG := ⟨hG.goose_globalGS, L1⟩) cl QF Hc := .rfl
+
+/-- The blank images' (and `.none`'s) self certificate, at `Hc = []`. -/
+theorem walSelfR_nil (cl : Cluster) (QF : GName → w64 → IProp GF) (γf : GName) :
+    ⊢ walSelfR (GF := GF) cl QF [] := by
+  iunfold walSelfR
+  imodintro
+  iintro %H0 %he
+  iunfold walPreCertsR
+  iexists hG.goose_localGS
+  imodintro
+  iunfold walPreCertsAt
+  iexists γf, none, (fun _ => iprop(False)), 0, 0
+  rw [he, List.take_zero]
+  ihave #Hc := walSnapCert_fresh (GF := GF) cl
+  isplitl
+  · iapply walHistCertsKQ_nil
+    iapply walHistCertsK_alloc cl none (fun _ => iprop(False)) [] walFresh histReads_fresh
+    iframe Hc
+    isplitl
+    · iunfold walSnapDur; ileft; ipureintro; rfl
+    · iapply walDanglingValid_nil cl none
+  isplitr
+  · ipureintro
+    refine ⟨by simp [walCommitMono], Nat.le_refl _, Nat.le_refl _, by simp, ?_⟩
+    intro m al h; simp at h
+  isplitr
+  · imodintro; iintro %j H; iexfalso; iexact H
+  · imodintro; iintro %γd %j %h; cases h
 
 /-- (I-W) `walHistH_crashK`'s companion: the new generation's `walPreH` of the WAL's directory, from the crash
 (`walPreH_crash`), the history kept. -/
@@ -344,6 +356,28 @@ theorem walHistH_preCrash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
     · exact Or.inl hH
     · exact Or.inr rfl
   · iright; iexact Ho
+
+/-- (I-W, option (A), WAL lead 39) **`walHistH_preCrash` of a WAL created this generation** (`walPreZ`, which `Create`'s
+rename update gives): the new generation's `walPreH` of the directory is the server history `Hs` or `[]`, never the old
+generation's element (`WalFs.walPreH_crashZ`). The fresh store's crash needs no old record. -/
+theorem walHistH_preCrashZ (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walPreZ (W := h.W) h.dir ⊢
+      WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ ∃ H0, WalFs.walPreH (W := W') h.dir H0 ∗
+        ⌜walSrvHist H0 = Hs ∨ H0 = []⌝ := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walHistH
+  iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hz⟩
+  have hH := hf.2.2.2.1
+  icases WalFs.walPreH_crashZ h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn Hz with ⟨Hcs, Hd, %H0, #Hp, %h0⟩
+  iframe Hcs
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  iexists H0; iframe Hp
+  ipureintro
+  rcases h0 with rfl | rfl
+  · exact Or.inl hH
+  · exact Or.inr rfl
 
 /-- (I-W) What the lent residue keeps of the record (persistent): the old generation's record at the area, and the
 conversions of its hook and snapshot location to the cross-generation form. -/
@@ -414,18 +448,6 @@ theorem walRestRepH_at (a : WalA GF) (Hc : WalHist) (w : WalAbs) (hs : walSavedA
   iexists i, σ, id, cid
   iframe Hf
   ipureintro; exact hp
-
-/-- (I-W) **The restart store's cross-generation record** (ruling 3 of #92 7673712634; WAL lead 10): the record of the
-store's area `a` at the store's history at rest (`histAtR γw Hs0`, `histRecR`'s), fixed at the store's allocation
-(`storeR_allocW33R`). A persistent conjunct beside `storeInvR`: it records no state that changes. (WAL lead 16, ruling A
-of #92 7675313864) And the history at rest's dangling snapshot records valid (`walDangR`, carried from the crash that left
-the WAL at rest: `walRestWR`), for the pre-handoff crash's certificates of `Hs0`. -/
-def storeRecR (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName → w64 → IProp GF) : IProp GF :=
-  iprop(∃ Hs0 : WalHist, histAtR γw Hs0 ∗ walPreRecR a cl QF Hs0 ∗ walDangR cl QF Hs0)
-
-instance storeRecR_persistent (a : WalA GF) (γw : GName) (cl : Cluster) (QF : GName → w64 → IProp GF) :
-    Persistent (storeRecR a γw cl QF) := by
-  unfold storeRecR; infer_instance
 
 include sem wal_sem in
 /-- (I-W) **`storeR_allocW33` from the at-rest WAL with its record** (`walRestWR`'s parts at the ambient generation):
@@ -535,14 +557,24 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- (I-W; WAL lead 25) The record reads only the global ghost state: it moves between generations. -/
+theorem walPreRecR_gen (L0 L1 : GooseLocalGS GF) (a : WalA GF) (cl : Cluster) (QF : GName → w64 → IProp GF)
+    (Hc : WalHist) :
+    walPreRecR (hG := ⟨G, L0⟩) a cl QF Hc ⊢ walPreRecR (hG := ⟨G, L1⟩) a cl QF Hc := .rfl
+
+/-- (I-W; WAL lead 25) The same for the dangling records. -/
+theorem walDangR_gen (L0 L1 : GooseLocalGS GF) (cl : Cluster) (QF : GName → w64 → IProp GF) (Hc : WalHist) :
+    walDangR (hG := ⟨G, L0⟩) cl QF Hc ⊢ walDangR (hG := ⟨G, L1⟩) cl QF Hc := .rfl
+
 /-- (I-W) **`WalU.walRestW` with the record**: the at-rest WAL with its cross-generation record at the same area, at the
 representation's own history; (WAL lead 16, ruling A of #92 7675313864) and that history's dangling snapshot records
-valid (`walDangR`; the post-handoff crash has it from raft's owner's certificates: `walHistCertsK_dangling`). -/
+valid (`walDangR`; the post-handoff crash has it from raft's owner's certificates: `walHistCertsK_dangling`); (WAL
+lead 32) and that history's own certificate (`walSelfR`), for the at-rest crash. -/
 def walRestWR (L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (w : WalAbs) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L'⟩
   iprop(∃ (a : WalA GF) (Hc : WalHist), WalU.walAreaRest a ℓ ∗ walRestRepH a Hc w ∗ walPreRecR a cl QF Hc ∗
-    walDangR cl QF Hc)
+    walDangR cl QF Hc ∗ walSelfR cl QF Hc)
 
 /-- (ii) **`walU_lentImg_rest` keeping the record**, with the base relation: the next generation's history
 `Hs.take j` covers the crashed history's base `n` (`n ≤ j`), and the old record's history `Hc` (`walHistLb`, synced). -/
@@ -621,7 +653,7 @@ theorem walU_lentImg_restP (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     icases Hor with (%hor | #Ho)
     · rcases hor with hs | rfl
       · iunfold walPreCertsR
-        iexists hG
+        iexists hG.goose_localGS
         imodintro
         iunfold walPreCertsAt
         iexists γf, γn.snapLoc id, νk.sd, n, Hs.length
@@ -638,6 +670,29 @@ theorem walU_lentImg_restP (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     · iunfold walPreRecR at Hold
       iapply walPreCertsR_mono γn.cl QF Hc (Hs.take j) hcj H0
       iapply Hold $$ %H0 Ho
+  -- (WAL lead 32) the kept cut's own certificate: the owner's certificates of `Hs`, cut at `j`
+  have hjl : (Hs.take j).length = j := by simp only [List.length_take]; have := hj.2; omega
+  ihave #Hself : walSelfR γn.cl QF (Hs.take j) $$ []
+  · iunfold walSelfR
+    imodintro
+    iintro %H0' %hs'
+    iunfold walPreCertsR
+    iexists hG.goose_localGS
+    imodintro
+    iunfold walPreCertsAt
+    iexists γf, γn.snapLoc id, νk.sd, n, j
+    have ejj : (Hs.take j).take j = Hs.take j := by rw [List.take_take, Nat.min_self]
+    rw [hs', ejj]
+    iframe Hsd Hsl
+    isplitl
+    · iapply walHistCertsKQ_take _ _ _ _ Hs n j hnj
+      iapply walHistCertsKQ_of_K γn.cl (γn.snapLoc id) γd γf hγd νk.sd QF Hs n
+      iframe Hhc Hsl
+    ipureintro
+    refine ⟨walCommitMono_take hfz.2.1 j, hnj, by rw [hjl]; exact Nat.le_refl _, List.take_prefix _ _, ?_⟩
+    intro m al h
+    rw [List.drop_eq_nil_of_le (by rw [hjl]; exact Nat.le_refl _)] at h
+    simp at h
   imodintro
   iframe HH
   iexists j
@@ -668,7 +723,11 @@ theorem walU_lentImg_restP (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     iframe Har
     isplitl [HF]
     rotate_left
-    · iframe Hrec Hdg
+    · isplitl
+      · iapply walPreRecR_gen (atCtx L) (atCtx L') $$ Hrec
+      isplitl
+      · iapply walDangR_gen (atCtx L) (atCtx L') $$ Hdg
+      · iapply walSelfR_gen (atCtx L) (atCtx L') $$ Hself
     simp only [walRestRepH]
     iexists 0, σ, id', cid
     iframe HF
@@ -710,12 +769,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 open WalKeepR WalEnc WalFs
-
-/-- (I-W) codex-1's pinned torn row (#92 7673269864): a torn record `o` is a record `q` of the pre-crash history
-`H0` past a prefix `A` that covers the scan's non-empty records, normalized at `A`'s last hard state. -/
-def tornRowPin (H : List (WalOpG WalEnt)) (H0 : List (WalOpG WalEnt)) (o : WalOp) : Prop :=
-  TornOp o ∧ ∃ A q B, H0 = A ++ q :: B ∧ walNzH H <+: walNzH A ∧
-    walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)
 
 /-- (WAL lead 18) The non-empty saved states of `X` have commits at most `c`. -/
 def SavesLe (c : Nat) (X : WalHist) : Prop :=
@@ -938,9 +991,8 @@ theorem tornSnap_sdk_B' (cl : Cluster) (sl : Option GName) (sd : w64 → IProp G
     walHistCertsKQ cl sl sd QF ((walSrvHist H0).take t) n ∗ □ (∀ j, sd j -∗ QF γf j) ⊢
       SDK (QF γf) (uint.nat m.Index') := by
   iintro ⟨#Hcert, #Hconv⟩
-  ihave #HK := walHistCertsKQ_K cl sl sd QF _ n $$ Hcert
-  iunfold walHistCertsK at HK
-  icases HK with ⟨%σ, %k, %hk, -, -, #Htail, -, -⟩
+  iunfold walHistCertsKQ at Hcert
+  icases Hcert with ⟨%σ, %k, %hk, -, #Htail, -, -, -⟩
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1
     (mem_drop_of_le hk.1 (pin_interval_B' H0 dH os hb hsa hm hpre hos m al hmo hs))
   iunfold walHistCerts at Htail

@@ -198,11 +198,11 @@ theorem bootstrapContract_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF
   iintro ⟨#Hpkg, #Hnet⟩
   iunfold bootstrapContract
   imodintro
-  iintro %Lk %Ir %Φ !> Hpre HΦ
+  iintro %Lk %Ir %rd %Φ !> Hpre HΦ
   icases Hpre with ⟨%Hpure, Hrest⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
-  iapply (hb cfg U γ N Lk Ir hnf hidr hune hplain hfips hiok hvs hbl hmem)
+  iapply (hb cfg U γ N Lk Ir rd hnf hidr hune hplain hfips hiok hvs hbl hmem)
     $$ [Hrest] HΦ
   isplitr
   · iexact Hpkg

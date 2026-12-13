@@ -61,21 +61,25 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The lent residue at any synced mark** (I-W, I-R; P1.d', the gate's `crash` at the WAL side): `walLentImgK`'s
 rows without `1 ≤ m`, the store's residue once a first boot's `Start` has lent the created WAL (mark 0: nothing synced
-yet). Its `1 ≤ m` is what lets `walU_lentImg_rest` refute a blank cut. -/
+yet). (WAL lead 49, option (A)'s carry) With `walPreZ` of the directory: the WAL was created this generation (the
+store's lent arm has it from `Create`'s commit), so its crash's pre-crash history is its own or `[]`
+(`walHistH_preCrashZ`). Its `1 ≤ m` is what lets `walU_lentImg_rest` refute a blank cut. -/
 def walLentImgK0 (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (h : WalH GF) (m : Nat) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(WalU.walAreaKeepU ℓ h.toWalA ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; WalFs.walCrashTok) ∗
-    walLentAt h h.md m ∗ Fs.osSharedInv (L := atCtx L) h.R)
+    walLentAt h h.md m ∗ Fs.osSharedInv (L := atCtx L) h.R ∗
+    (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; WalFs.walPreZ h.dir))
 
-/-- The restart's residue is one at its (positive) mark. -/
+/-- The restart's residue is one at its (positive) mark, for a WAL created this generation (`walPreZ`). -/
 theorem walLentImgK_to0 (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (h : WalH GF) (m : Nat) :
-    walLentImgK L ℓ h m ⊢ walLentImgK0 L ℓ h m := by
-  iintro Hk
+    walLentImgK L ℓ h m ∗ (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; WalFs.walPreZ h.dir) ⊢
+      walLentImgK0 L ℓ h m := by
+  iintro ⟨Hk, #Hz⟩
   iunfold walLentImgK at Hk
   icases Hk with ⟨#Hkp, Hct, Hl, -, #Hsh⟩
   iunfold walLentImgK0
-  iframe Hkp Hct Hl Hsh
+  iframe Hkp Hct Hl Hsh Hz
 
 /-- **`walKeep_crashK`'s `hRest` at the lent residue, at any mark** (I-W, I-F; P1.d', finding G1 closed at the crash):
 `walU_lentImg_rest` without `1 ≤ m`. A cut that kept no write (a torn or blank first `Save`) is `walRestRep`'s torn
@@ -104,7 +108,7 @@ theorem walU_lentImg_rest0 (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   iintro HWS ⟨Hrest, #Hos⟩ #Hcr
   imod HWS $$ Hcr with Hk
   iunfold walLentImgK0 at Hk
-  icases Hk with ⟨#Hkp, Hct, Hl, #Hsh⟩
+  icases Hk with ⟨#Hkp, Hct, Hl, #Hsh, -⟩
   imod WalU.walU_crashAreaD L L' ℓ Q hQ V' h.R h.toWalA $$ Hkp Hct Hcr Hos Hsh Hrest with ⟨Hin, %W', Hcw, HK⟩
   imodintro
   isplitl [Hin]

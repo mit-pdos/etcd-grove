@@ -3023,6 +3023,16 @@ instance enteredPositive_timeless (γ : RaftNames) (id : w64) :
   unfold enteredPositive
   infer_instance
 
+/-- I-R. **Evidence that the peer `k` entered at a positive term** (codex-1's `FounderCfg8`, W02 `hBF`): its entered
+certificate, or two different committed configurations (so the cluster's configuration changed, which the server's
+fixed configuration excludes: `nodePeerEvidence_fixed`). What a leader's `MsgSnap` to `k` carries (`wirePeer`). (Moved here from `InvRawnodeReady` so that `ghostRest`'s `peW` can name it.) -/
+def peerEvidence (γ : RaftNames) (k : w64) : IProp GF :=
+  iprop(enteredPositive γ k ∨ ∃ a b : CfgM, cfgCommitted γ a ∗ cfgCommitted γ b ∗ ⌜a ≠ b⌝)
+
+instance peerEvidence_pers (γ : RaftNames) (k : w64) : Persistent (peerEvidence (GF := GF) γ k) := by
+  unfold peerEvidence
+  infer_instance
+
 /-- I-R. A populated positive key suffices, even when its value is the closing marker. -/
 theorem enteredPositive_of_durFrags (γ : RaftNames) (id : w64) (W : DurMaps) (t : w64) :
     0 < uint.Z t → (W.camps !! t).isSome →

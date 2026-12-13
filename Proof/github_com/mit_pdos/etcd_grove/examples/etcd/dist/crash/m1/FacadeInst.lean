@@ -115,10 +115,12 @@ instance memberRc_persistent (γsd : GName) (L : GooseLocalGS GF) (γw γf : GNa
 node rows** (`codeR_lend.law`'s `Rn`): at raft's deposit `νk` and the lent WAL `h`, the WAL store `γw`'s fresh records
 at the member's snapshot directory `γsd` and the floor `γf` (as `memberRc`, at this `νk`), the area's persistent part
 at `h` and raft's handed mark at `h`'s metadata (the lend's give sets all three). `seamQo`/`seamQs`'s node-specific
-records. Persistent. -/
+records. (WAL lead 26, ledger "W02's `hView`") And the lend record discarded at `νk`'s deposit names (the give's), which
+identifies the started node's deposit to the handover's release (`lendRecP_view`). Persistent. -/
 def memberRn (ℓ : WalU.WalLoc) (γsd : GName) : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF :=
   fun L γw γf νk h => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-    iprop(WalU.freshRecU (GF := GF) γw γsd γf νk ∗ WalU.walAreaKeepU ℓ h.toWalA ∗ walHandedK νk γw h.md)
+    iprop(WalU.freshRecU (GF := GF) γw γsd γf νk ∗ WalU.walAreaKeepU ℓ h.toWalA ∗ walHandedK νk γw h.md ∗
+      dghostVar (GF := GF) (WalU.auxUOf γw).2.1 DFrac.discard (WalU.depNamesU νk))
 
 instance memberRn_persistent (ℓ : WalU.WalLoc) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName)
     (νk : WalNamesK GF) (h : WalH GF) :

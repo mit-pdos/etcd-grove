@@ -116,12 +116,12 @@ theorem dataHandoverPin
     icases H with ⟨%γf, %g, #Hp, -, -, -⟩
     iexists γf
     iexact Hp
-  intro L E γd γf bk Lk Ir cfg γw γB i0
+  intro L E γd γf bk Lk Ir cfg γw γB i0 RH WH RU FU γc γt γa
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hlbEq : ∀ γf, a.lb L γf = walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf := by
     intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
-  iintro #HP HO Hho Hpre
+  iintro #Hm #Hav #HP HO Hho Hpre
   imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E hcore γd γf bk Lk Ir cfg γB i0
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
@@ -133,6 +133,7 @@ theorem dataHandoverPin
   · ipureintro
     refine ⟨hDS.1, ?_⟩
     intro L' Q V' hL' _ hQb
+    refine dataStoreR_crashN_of_crash (hG := ⟨G, L⟩) _ _ ?_
     obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
     simp only at hL'
     subst lc'
@@ -167,7 +168,14 @@ theorem dataHandoverPin
     rw [hKS]
     isimp only [seams, seamDM, restartDMB]
     isplitl [Hcode]
-    · iExactEq Hcode; rfl
+    · iunfold bornActive
+      isplitl [Hcode]
+      · iExactEq Hcode; rfl
+      iunfold bornMember
+      iexists RH, WH, RU, FU, (memberIdD d i), γw, γc, γt, γa
+      isplitr
+      · iExactEq Hm; rfl
+      iExactEq Hav; rfl
     · iExactEq Hdd; rw [heq]
   icases Hwb with ⟨%w0, #Hb0, %hw0⟩
   iexists w0

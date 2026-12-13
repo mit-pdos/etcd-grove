@@ -15,10 +15,10 @@ counterpart):
       })
       return nil
 
-`QuorumActive`'s answer is not tied to the abstract state (`RecentActive` is in no `Progress`
-record), so both arms are covered: the leader stays, or steps down at its term (the model's
-`Step.stepDown`). The `Visit` closure writes `RecentActive` only, which leaves every record as
-it was: the closure's invariant is that the `Progress` values are the state's.
+`QuorumActive`'s answer is not tied to the abstract state, so both arms are covered: the leader
+stays, or steps down at its term (the model's `Step.stepDown`). The `Visit` closure writes
+`RecentActive` only (`Progress.active`, I-R, since 2026-12-13): the closure's invariant is that the
+`Progress` values are the state's with some flags cleared (`PrvalsClr`).
 -/
 module
 
@@ -66,8 +66,9 @@ theorem wp_stepLeader_checkQuorum
     {{ (err : GoInterface) (s' : NState), RET #err;
         ownRaftPhysCV c c.voters r id s' ∗ ⌜err = interface.nil⌝ ∗
         ⌜LeaderNonpropResultC c id s m ents ctx s'⌝ ∗
-        -- `G` if the quorum is active (the state is `s`), `G'` after the step-down
-        ((⌜s' = s⌝ ∗ G) ∨ (⌜∃ pvs : GMap w64 Progress,
+        -- `G` if the quorum is active (the state is `s` but for cleared `active` flags, I-R), `G'`
+        -- after the step-down
+        ((⌜∃ pvs, PrvalsClr s.prvals pvs ∧ s' = { s with prvals := pvs }⌝ ∗ G) ∨ (⌜∃ pvs : GMap w64 Progress,
             s' = { becomeFollower s s.term (W64 0) with prvals := pvs }⌝ ∗ G')) }} := by
   wp_start as ⟨Hphys, Hm, HG, Hgate⟩
   wp_auto
@@ -110,15 +111,17 @@ theorem wp_stepLeader_checkQuorum
       rfl
   iNamed HR
   try wp_auto
-  -- `r.trk.Visit(...)`: the closure clears `RecentActive`, which no record holds
+  -- `r.trk.Visit(...)`: the closure clears every other peer's `RecentActive` (I-R: `active`,
+  -- 2026-12-13), which leaves every other field as it was (`PrvalsClr`)
   icases ownRaftPhysC_shared c r id s1 $$ Hphys with ⟨%lok, #Hfid, -, -, Hphys⟩
-  icases ownRaftPhysC_tracker_same c r id s1 $$ Hphys with ⟨%tv1, Htrkf, Htrk, Hback⟩
+  icases ownRaftPhysC_prvals_ok c r id s1 $$ Hphys with ⟨%Hok1, -, Hphys⟩
+  icases ownRaftPhysC_tracker_prvals c r id s1 $$ Hphys with ⟨%tv1, Htrkf, Htrk, #Hf2, Hback⟩
   wp_apply wp_Visit c _ tv1 ⟨s1.votes, s1.progress, s1.prvals⟩ _
-      (fun _ pvsx => iprop(r_ptr ↦ r ∗ ⌜pvsx = s1.prvals⌝))
+      (fun _ pvsx => iprop(r_ptr ↦ r ∗ ⌜PrvalsClr s1.prvals pvsx⌝))
     $$ [$Htrkf $Htrk $r]
     as ⟨%tvfin, %pvsfin, Htrkf, Htrk, r, %Hpvs⟩
   · isplitr
-    · ipureintro; rfl
+    · ipureintro; exact PrvalsClr.refl _
     imodintro
     unfold visitClosureC
     iintro %i %pr %tv0 %pvs0 %p %D
@@ -137,44 +140,44 @@ theorem wp_stepLeader_checkQuorum
       icases Hpr with ⟨%pv, Hpr⟩
       iNamed Hpr
       wp_auto
-      ihave Htrk := Hprback $$ %p [Hpv Hinfl] %rfl
-      · iapply ownProgress_intro pr _ p $$ Hpv Hinfl
+      ihave Htrk := Hprback $$ %{ p with active := false } [Hpv Hinfl] %rfl
+      · iapply ownProgress_intro pr _ { p with active := false } $$ Hpv Hinfl
         ipureintro
-        exact Habs
-      rw [GMap.insert_id _ _ _ Hpvi]
+        obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, -⟩ := (progressAbs_Some _ _ _).1 Habs
+        exact (progressAbs_Some _ _ _).2 ⟨H1, H2, H3, H4, H5, H6, H7, H8, rfl⟩
       iapply HΦ
-      iexists tv0, pvs0
+      iexists tv0, _
       iframe Htrkf Htrk r
-      ipureintro; exact Hpvs0
-  subst Hpvs
-  ihave Hphys := Hback $$ Htrkf Htrk
+      ipureintro; exact Hpvs0.insert i p Hpvi
+  ihave Hphys := Hback $$ %tvfin %pvsfin Htrkf Htrk %(Hok1.clr Hpvs) [Hf2]
+  · iapply prAkW_clr s1 pvsfin Hpvs $$ Hf2
   icases HGs with (⟨%Hs1, HG⟩ | ⟨%Hs1, HG⟩)
-  · iapply HΦ
+  · subst Hs1
+    iapply HΦ
     iframe Hphys
     isplitr [HG]
     · ipureintro; rfl
     isplitr [HG]
     · ipureintro
       refine (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨Hty, ?_⟩))))))
-      subst Hs1
-      exact ⟨_, .inl ⟨rfl, rfl⟩⟩
+      exact ⟨pvsfin, .inl ⟨Hpvs.matched, rfl⟩⟩
     ileft
     iframe HG
     ipureintro
-    exact Hs1
-  · iapply HΦ
+    exact ⟨pvsfin, Hpvs, rfl⟩
+  · obtain ⟨pvs, rfl⟩ := Hs1
+    iapply HΦ
     iframe Hphys
     isplitr [HG]
     · ipureintro; rfl
     isplitr [HG]
     · ipureintro
       refine (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨Hty, ?_⟩))))))
-      obtain ⟨pvs, rfl⟩ := Hs1
-      exact ⟨pvs, .inr rfl⟩
+      exact ⟨pvsfin, .inr rfl⟩
     iright
     iframe HG
     ipureintro
-    exact Hs1
+    exact ⟨pvsfin, rfl⟩
 
 end proof
 

@@ -186,7 +186,7 @@ theorem walStoreF_rename (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, T
     iframe Hg Hp Hk
     ipureintro; exact ⟨k0, hk0⟩
   · -- commit: the renamed phase
-    iintro %u ⟨Hd, #Hcl2⟩
+    iintro %u ⟨Hd, #Hcl2, -⟩
     imod Hu $$ HQ with HQ
     imod ghostVar_update_halves (WalAbs.made (walMetaEnc id cid) [] 0) γw _ _ $$ Hg Hw' with ⟨Hg, Hw'⟩
     ihave Hk24 := (ghostVar_split_half γk (1 : Qp).half _).2 $$ [Hk4 Hk]

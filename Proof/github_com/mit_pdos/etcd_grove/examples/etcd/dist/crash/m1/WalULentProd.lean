@@ -57,6 +57,7 @@ theorem walU_lentImgK0_of_lent (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γw : 
   iunfold WalU.storeInv at Hsi'
   imod inv_acc (show (↑WalU.walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi' with ⟨Hi, Hclose⟩
   iunfold WalU.preW at Hpre
+  icases Hpre with ⟨Hpre, -⟩
   imod Hi with (Hb | ⟨-, Ht2⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hpre Ht2
@@ -64,12 +65,12 @@ theorem walU_lentImgK0_of_lent (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γw : 
   icases Hb with (⟨-, Hn2⟩ | ⟨Hl, Hkit⟩)
   · iexfalso; iunfold WalU.lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
   iunfold WalU.storeKitU at Hkit
-  icases Hkit with ⟨%tk, %st, %vw, %ok, Hr, Htk, Hst, -, -⟩
+  icases Hkit with ⟨%tk, %st, %vw, %ok, Hr, Htk, Hst, -⟩
   icases dghostVar_agree _ _ _ _ _ $$ Hrec Hr with %hrec
   simp only [WalU.depNamesU, Prod.mk.injEq] at hrec
   obtain ⟨rfl, rfl, -, -⟩ := hrec
   iunfold WalU.storeLent at Hl
-  icases Hl with ⟨%i, %x, %h0, -, -, Hct, -, -, -⟩
+  icases Hl with ⟨%i, %x, %h0, -, -, #Hz, Hct, -, -, -⟩
   imod Hclose $$ [Hpre] with -
   · inext; iright; iframe Hcr Hpre
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) h.R $$ []
@@ -87,7 +88,8 @@ theorem walU_lentImgK0_of_lent (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γw : 
   · iexact Hct
   isplitr
   · iexact Hla
-  iexact Hsh
+  iframe Hsh
+  iexact Hz
 
 end prod
 

@@ -315,12 +315,14 @@ theorem isServerBuilt_of_gap (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI
   isplitr
   · ipureintro; exact Hbound
   unfold applyBuiltNA applyBuilt
-  icases Happ with ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal, Hkr,
+  icases Happ with ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, %Hbt, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal, Hkr,
     Hfs⟩
   iexists st₀, a, t, f
   iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Har Hrdat Hao Hal Hkr Hfs
   isplitr
   · ipureintro; exact Hok
+  isplitr
+  · ipureintro; exact Hbt
   iexists ua
   iframe Hua Hfor Hakv
 

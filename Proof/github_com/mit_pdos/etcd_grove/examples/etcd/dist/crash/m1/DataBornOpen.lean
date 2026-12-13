@@ -356,7 +356,7 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     iintro !> %k %v %_ H
     iapply ghostMapElem_persist $$ H) $$ Hrcs with #Hrcs
   -- (ledger d5730d0312c; I-S) the generation's taken-index map, empty
-  imod ghost_map_alloc (GF := GF) (∅ : GMap w64 Unit) with ⟨%γT, HγT, -⟩
+  imod ghost_map_alloc (GF := GF) (∅ : GMap w64 backend.Data) with ⟨%γT, HγT, -⟩
   -- (G5 shape (B), step 2) the boot pin of the at-rest WAL, its name carried by `γf`
   imod walBootPin_alloc (GF := GF) w with ⟨%γB, #HB⟩
   -- (ledger "The floor is 0 at the boot rest") the floor at the held data's stored index, 0 beside a WAL with no record
@@ -429,7 +429,7 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     iframe Hv1
     isplitl [HγT]
     · iunfold takeRowB
-      iexists (∅ : GMap w64 Unit)
+      iexists (∅ : GMap w64 backend.Data)
       iframe HγT
       iintro !> %k %hk
       exact absurd (GMap.lookup_empty k) hk

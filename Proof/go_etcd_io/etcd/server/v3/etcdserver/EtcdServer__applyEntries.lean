@@ -63,13 +63,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 corollaries; the restart form was `ApplyEntriesR.lean`'s `wp_proofBatchROff` and
 `ApplyEntriesROn.lean`'s `wp_proofBatchROnC`): one proof for both modes, over `apply.spec` (the loop
 only cuts the batch and hands `apply` the mode's rows). -/
-theorem EtcdServer.applyEntries.wp_proofBatch
+theorem EtcdServer.applyEntries.wp_proofBatchLink
+    (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
-    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) := by
+    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs) :
+    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs := by
   have hGI := wp_entryAt_GetIndex hGI
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 kv rp A γp dv w g sa rt hM hRB Hms
-    Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0
+    Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0 hbt
   unfold EtcdServer.apply.spec EtcdServer.apply.specAt at hApply
   wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
@@ -201,7 +203,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       ipureintro; exact List.mem_of_mem_drop hm
     wp_apply hApply s γ ci TM E ρ b (slice.slice es Loc off es.len) (ents.drop k) (ms.drop k)
       (ai + 1) ep cs rac st a t x γr k0 kv rp A γp dv w g sa rt hM hRB hne' hfrom' hok'
-      (by rw [show ai + 1 - 1 = ai by word]; exact Hci) hEok hEpk hdv hrt0
+      (by rw [show ai + 1 - 1 = ai by word]; exact Hci) hEok hEpk hdv hrt0 hbt
       $$ [Hrtm Hst Hbe Happ Hcs Hcv Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as %appt %appi %stop ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %a', %at', %csl, %g', Hst, HtokR, Hbe, Happ, Hcs, #Hcv', Hlr, Hgr, Hmr, Hao, #HWA',
         ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩
@@ -288,6 +290,13 @@ theorem EtcdServer.applyEntries.wp_proofBatch
     simp only [Option.map_some, Option.getD_some]
     have : ¬ uint.Z ai + 1 - uint.Z f0 < ents.length := by rw [← hoff, ← hlenu]; exact Hif
     omega
+
+/-- I-L. The plain server instance of the batch link. -/
+theorem EtcdServer.applyEntries.wp_proofBatch
+    (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
+    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG)) :
+    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) :=
+  EtcdServer.applyEntries.wp_proofBatchLink (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) hGI hApply
 
 /-- `specNil`: the empty batch's early return. -/
 theorem EtcdServer.applyEntries.wp_proofNil :

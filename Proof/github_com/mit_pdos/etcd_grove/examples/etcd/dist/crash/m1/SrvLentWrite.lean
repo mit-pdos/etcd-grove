@@ -63,17 +63,18 @@ variable {Rw : TRow GF}
 /-- I-L. At a pending write, agree on the physical backend and the apply
 state, raise both shares of its counter, and keep the other link unchanged.
 The resulting lower bound and reach witness are used at writes_doneR. -/
-theorem srvPr_write (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γb : GName)
+theorem srvPr_write_of (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γb : GName)
+    (R : IProp GF) (hB : R ∗ (writerLink L γr k0 γb).B ⊢ False)
     (s : ApplyState) (hp : s.pending = true)
     (C : List EntryModel) (hC : uint.Z γr.raft.ai0 + C.length = uint.Z s.p + 1)
     (v0 v1 : GMap GoString backend.BktData)
     (hW : restImg γr k0 C.dropLast v0 → restImg γr k0 C v1)
     (hW' : restImg γr k0 C v0 → restImg γr k0 C v1) :
-    inv applyN (consInv γ Rw (writerLink L γr k0 γb)) ∗ dghostVar γb DFrac.discard true ∗
+    inv applyN (consInv γ Rw (writerLink L γr k0 γb)) ∗ R ∗
       srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft C ∗ applyThread γ s ∗ srvPr γr k0 γ.ph.ls v0 ⊢
     |={⊤}=> applyThread γ s ∗ srvPr γr k0 γ.ph.ls v1 ∗
       ⌜uint.Z s.k = uint.Z s.p + 1⌝ ∗ monoNatLbOwn γ.ph.ls C.length ∗ ilReach γr (uint.Z s.k) := by
-  iintro ⟨#Hinv, #Hb, #Hlog, #HC, Hst, Hpr⟩
+  iintro ⟨#Hinv, Hb, #Hlog, #HC, Hst, Hpr⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
@@ -93,8 +94,12 @@ theorem srvPr_write (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat
   have hk : uint.Z s.k = uint.Z s.p + 1 := by rw [Hkp] at Hlt ⊢; word
   iunfold consLk at HL
   isimp only [writerLink] at HL
-  icases HL with (⟨⟨-, HB⟩, -⟩ | ⟨#He, Hother, Hil⟩)
-  · iexfalso; iapply ilTLink_B_installed γr k0 γb $$ [$Hb $HB]
+  icases HL with (⟨HB, -⟩ | ⟨#He, Hother, Hil⟩)
+  · iexfalso
+    iapply hB
+    iframe Hb
+    iExactEq HB
+    rfl
   imod il_write γr k0 γ.ph.ls s hp C hC v0 v1 hW hW' $$ [$Hlog $HC $Hpr $Hil] with ⟨Hpr, Hil, #Hlb⟩
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Htok Hfzt Hother Hil] with -
   · inext
@@ -122,6 +127,22 @@ theorem srvPr_write (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat
   iunfold ilReach
   iexists C; iframe HC
   ipureintro; exact hk.trans hC.symm
+
+/-- I-L. The installed flag excludes the boot case of the writer link. -/
+theorem srvPr_write (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γb : GName)
+    (s : ApplyState) (hp : s.pending = true)
+    (C : List EntryModel) (hC : uint.Z γr.raft.ai0 + C.length = uint.Z s.p + 1)
+    (v0 v1 : GMap GoString backend.BktData)
+    (hW : restImg γr k0 C.dropLast v0 → restImg γr k0 C v1)
+    (hW' : restImg γr k0 C v0 → restImg γr k0 C v1) :
+    inv applyN (consInv γ Rw (writerLink L γr k0 γb)) ∗ dghostVar γb DFrac.discard true ∗
+      srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft C ∗ applyThread γ s ∗ srvPr γr k0 γ.ph.ls v0 ⊢
+    |={⊤}=> applyThread γ s ∗ srvPr γr k0 γ.ph.ls v1 ∗
+      ⌜uint.Z s.k = uint.Z s.p + 1⌝ ∗ monoNatLbOwn γ.ph.ls C.length ∗ ilReach γr (uint.Z s.k) := by
+  refine srvPr_write_of γ L γr k0 γb _ ?_ s hp C hC v0 v1 hW hW'
+  simp only [writerLink]
+  iintro ⟨#Hb, ⟨-, HB⟩⟩
+  iapply ilTLink_B_installed γr k0 γb $$ [$Hb $HB]
 
 /-- I-L. Close both links at the end of a pending write. The other link's
 output witness rules out its boot arm, so the links always agree on the phase. -/

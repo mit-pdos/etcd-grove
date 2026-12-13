@@ -31,6 +31,7 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
       allocPendR γw (1 : Qp).half -∗
       ghostVar (WalU.auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) -∗
       walAbsU γw (1 : Qp).half (walAbsOfHist h.md Hl n) -∗
+      □ walOpCert cl sd o -∗
       (∀ (H : WalHist) (m : Nat),
         ⌜Hl <+: H ∧ walNz Hl = walNz H ∧ walRestOkR Hs0 h.md H m (walAbsOfHist h.md H m)⌝ -∗
         keepTie cl S H m -∗ storeCertR cl sd (walAbsOfHist h.md H m) -∗
@@ -48,7 +49,7 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
   have hE : (↑walHistKN : CoPset) ⊆ WalFs.walAuMask ∖ ↑walStoreRN := by
     have hd : (↑walHistKN : CoPset) ## ↑walStoreRN := ndot_ne_disjoint nroot (by decide)
     exact fun p hp => Iris.Std.LawfulSet.mem_diff.2 ⟨walHistKN_sub_walAuMask p hp, fun hw => hd p ⟨hp, hw⟩⟩
-  iintro #Hinv #Hgs #Hstate #Hown #Hlb Hpend Hpin Hw Hstep Hnc
+  iintro #Hinv #Hgs #Hstate #Hown #Hlb Hpend Hpin Hw #Hoc Hstep Hnc
   iauintro
   unfold atomic_acc
   iunfold storeInvR at Hinv
@@ -74,7 +75,7 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
   · simp at hbad
   have hmd := hp.2 h.γ.inc h.γh h.md rfl
   iunfold storePreR at Hpre
-  icases Hpre with ⟨Hp, Hsh, #Ht, %hok⟩
+  icases Hpre with ⟨Hp, Hsh, #Ht, #Hcs, %hok⟩
   rw [← hmd] at hok
   ihave %hpre := walHistShK_lb_agree γs _ H Hl $$ Hsh Hlb
   iunfold walHistInvK at Hown
@@ -107,7 +108,7 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
       · iunfold storeCoreTR; iframe Hct Hs Hsr Hgs
         iunfold walRepRS; iright; iframe Hcert; ipureintro; exact hp
       iunfold storeRaftRL; ileft; iframe HS
-      iunfold storePreR; iframe Hp Hsh Ht
+      iunfold storePreR; iframe Hp Hsh Ht Hcs
       ipureintro; rw [← hmd]; exact hok
     imodintro
     iframe Hnc Hpend Hpin Hw Hstep
@@ -145,6 +146,9 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
         rw [← hmd]; iexact Hcert'
       iunfold storeRaftRL; ileft; iframe HS
       iunfold storePreR; iframe Hp Hsh Ht'
+      isplitr
+      · iapply storeCertsR_snoc cl sd Hs0 H o hok.2.2.2.2.1.length_le
+        iframe Hcs Hoc
       ipureintro; rw [← hmd]; exact hok'
     imodintro
     iframe Hnc Hpend Hpin Hnew Hraw HQ

@@ -546,7 +546,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   iunfold srvBuiltRestartRL at HBr
   icases HBr with ⟨%P, %HPa, ⟨%ms, #Hms, Hsnap⟩, Hloop, Happly, Happ, Hso⟩
   iunfold applyBuiltR at Happ
-  icases Happ with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, Hth, %Hlo, Hbe, Hca, Hrt, Halg, Hbm, Hrdk, Hbo,
+  icases Happ with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, Hth, %Hlo, Hbe, %Hbt, Hca, Hrt, Halg, Hbm, Hrdk, Hbo,
     ⟨%ua, Hua, Hres, #Hfor, Hkv⟩, HRA, Hrdat, Hao, #Hlog, Hkr, Hrest, Hap, Hfs, Htok, #Hsup⟩
   -- the read side, from the component's row (`acRes_read`)
   icases acRes_read C s E ua sa₀ hm $$ Hres with ⟨Hres, #HaR⟩
@@ -563,6 +563,8 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iframe Hth Hbe Hca Hrt Halg Hbm Hrdk Hao Hso Hfs Hwg1 Hlog Hkr Hrest Hap Htok Hsup
     isplitr
     · ipureintro; exact Hlo
+    isplitr
+    · ipureintro; exact Hbt
     iunfold srvApplyKVC
     iexists ua
     isplitl [Hua]

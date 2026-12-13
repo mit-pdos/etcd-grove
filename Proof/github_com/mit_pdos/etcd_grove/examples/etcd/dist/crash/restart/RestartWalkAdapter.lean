@@ -81,20 +81,20 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     letI : MemStorReg GF := ⟨γ.reg⟩
     ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.callees (GF := GF) (hG := hG))
-      (H : RestartHyps R W (DM L) WOc CU cfg γ id)
+      (rd : Bool) (H : RestartHyps R W (DM L) WOc CU cfg γ id rd)
     (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
       Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
     let K := KSwalk R W DM Pr Qo Qs Sd cfg γ id L γw γd γf
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.memberRestartFacts γ ρo id ⊢
-      bootContractRC K F cfg U γ id N dir ρo := by
+      bootContractRC K F cfg U γ id N dir ρo rd := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
   letI : GooseLocalGS GF := atCtx ⟨fl, lctx, nh, gs, th, cr⟩
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   letI : MemStorReg GF := ⟨γ.reg⟩
-  intro Hbnd hC H hCU
+  intro Hbnd hC rd H hCU
   simp only [bootContractRC, KSwalk, ksSnapDir, Bool.false_eq_true, ↓reduceIte]
   iintro ⟨#Hpkg, #Hrf⟩
   ihave %Hinputs : iprop(⌜RestartTmp.kvPin γ ρo.rd.kv ∧ ps ≠ [] ∧ ps.Nodup ∧ srvBootLogOk ps γ.boot⌝) $$ []
@@ -115,7 +115,7 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   iintro %Φ ⟨HF, HP, Htok, Hlg, Hfg, Hoff, Hro, Ha, Htp, HL, HI⟩ HΦ
   icases HP with ⟨Hw, Hd, Hsd, Hm, #Hinv⟩
   iapply wp_fupd
-  iapply (bootstrap.wp_restartWalk hC R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id H hCU ρo N dir ps γw γd γf
+  iapply (bootstrap.wp_restartWalk hC R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id rd H hCU ρo N dir ps γw γd γf
     Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
     Hdir Hcok Hfnc Hns Hwd Hlen Hbnd) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
   · iframe Hpkg Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv

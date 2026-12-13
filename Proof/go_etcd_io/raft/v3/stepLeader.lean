@@ -183,13 +183,15 @@ theorem stepLeader.wp_proof
     isplitr [HR]
     · ipureintro; exact Hres
     icases HR with (⟨%Hs, HG⟩ | ⟨%Hs, HG⟩)
-    · subst Hs
+    · obtain ⟨pvs, -, rfl⟩ := Hs
       iright; iright
-      iframe HG
-      ipureintro
-      refine ⟨?_, fun h => absurd (Hcq.symm.trans h.1) (by simp [MsgCheckQuorum, MsgAppResp])⟩
-      rintro ⟨_, h⟩
-      rw [Hlead] at h; exact absurd h (by decide)
+      isplitr [HG]
+      · ipureintro
+        refine ⟨?_, fun h => absurd (Hcq.symm.trans h.1) (by simp [MsgCheckQuorum, MsgAppResp])⟩
+        rintro ⟨_, h⟩
+        simp only at h
+        rw [Hlead] at h; exact absurd h (by decide)
+      iidx HG
     · obtain ⟨pvs, rfl⟩ := Hs
       ileft
       isplitr [HG]

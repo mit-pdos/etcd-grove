@@ -81,7 +81,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-B, I-F. The first-start case keeps both facts returned by the name check. The caller
 needs the second one to establish durability when this call skips directory sync. -/
-abbrev bootstrapBackend.specFirstExist : Prop :=
+abbrev bootstrapBackend.specFirstExist (rd : Bool) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat)
     (cl : Cluster)
@@ -115,7 +115,7 @@ abbrev bootstrapBackend.specFirstExist : Prop :=
           (Hk : backend.BNames → backend.Data → IProp GF),
           bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D
             ∧ (bk.beExist' = false → D0 = ∅) ∧ (bk.beExist' = true → xb)⌝ ∗ ⌜HkOk Hk⌝ ∗
-          bootBackendRows cfg bk γA cil d cl (Lk := Lk)
+          bootBackendRows cfg bk γA cil d cl (Lk := Lk) (rd := rd)
             (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
               (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
               (bootQoS bk.beExist' Qo0 Qs0) i0 mf (fun _ => Pr γA) (fun _ => Hk d.γB)) ∗

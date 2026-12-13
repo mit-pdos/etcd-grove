@@ -695,5 +695,38 @@ theorem raftState_leadAgree (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
     iexfalso
     iapply isCampNone_campK (ApiImpl.Cluster.raft γ) id S.term F0 kw $$ Hnone HcK
 
+/-- (I-R; W02 `hBF`, codex-1's `FounderCfg8`) A committed configuration of a cluster of fixed membership `m0`, started at
+`m0`, is `m0`'s. -/
+private theorem cfgCommitted_fixed (γ : Cluster) (N : Namespace) (m0 : Membership) (c : CfgM) :
+    ⊢ isCluster (GF := GF) γ N -∗ confAt γ 0 m0 -∗ confFixed γ ⊤ m0 -∗
+      cfgCommitted (ApiImpl.Cluster.raft γ) c ={⊤}=∗ ⌜c = ApiImpl.cfgOf m0⌝ := by
+  iintro #Hcl #Hc0 #Hfix #Hd
+  iunfold confAt at Hc0
+  iunfold ApiImpl.confAtU at Hc0
+  icases Hc0 with ⟨%l0, %M0, -, -, %Hc0p⟩
+  obtain ⟨-, c0, g, Hmd, -⟩ := Hc0p
+  obtain ⟨_h0, _h1, hd, -⟩ := Hmd.1
+  iunfold cfgCommitted at Hd
+  icases Hd with (%Hst | ⟨%L, %M, #HL, #HM, %HCf⟩)
+  · exfalso
+    have := RaftNames.dyn_none Hst
+    rw [hd] at this; cases this
+  iapply cfgAt_fixed γ N ⊤ (fun _ _ => CoPset.mem_full) m0 _ M L c hd HCf $$ Hcl Hfix HM HL
+
+/-- (I-R; W02 `hBF`) **The founder law**: in a cluster of fixed membership (the server's, `srv_confFixed`), a peer's
+evidence (`nodePeerEvidence`, what a `MsgSnap`'s sender certifies of its destination) is its entered certificate: the
+evidence's other arm, two different committed configurations, is impossible. -/
+theorem nodePeerEvidence_fixed (γ : Cluster) (N : Namespace) (m0 : Membership) (k : w64) :
+    ⊢ isCluster (GF := GF) γ N -∗ confAt γ 0 m0 -∗ confFixed γ ⊤ m0 -∗ nodePeerEvidence γ k ={⊤}=∗
+      enteredByCluster γ k := by
+  iintro #Hcl #Hc0 #Hfix #Hp
+  iunfold nodePeerEvidence at Hp
+  iunfold peerEvidence at Hp
+  icases Hp with (#Hp | ⟨%a, %b, #Ha, #Hb, %hne⟩)
+  · imodintro; iunfold enteredByCluster; iexact Hp
+  imod cfgCommitted_fixed γ N m0 a $$ Hcl Hc0 Hfix Ha with %h1
+  imod cfgCommitted_fixed γ N m0 b $$ Hcl Hc0 Hfix Hb with %h2
+  exact absurd (h1.trans h2.symm) hne
+
 end EtcdGrove
 end Perennial

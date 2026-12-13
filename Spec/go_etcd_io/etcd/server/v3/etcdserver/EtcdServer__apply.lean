@@ -88,7 +88,9 @@ after `A` goes to the view after `A ++ ms`, each conf entry applied through `app
 without, nothing (raft's static mode, or no conf entry in the batch). **The membership** (D43
 M5e, 2026-10-26): the apply thread's membership resource (`srvApRes`: the fields and the cluster
 and transport `applyConfChange` writes) from `A` to `A ++ ms`. -/
-abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
+abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64) (ep : Loc) (cs : Loc)
     (rac : GoChan) (st : ApplyState) (a at0 : w64) (x : apply.ApplyKV) (γr : ReadNames) (k0 : Nat)
@@ -104,8 +106,10 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
   -- runs after `applyAll`'s `SetRaftTerm`, and every entry's store (the hook's, the deferred
   -- `SetConsistentIndex`) is a triple at it
   rt ≠ W64 0 →
+  -- (I-L; D67 layer 4b, lead 9) `ci.be` is the server's backend (`srvBeTie`): the post-lock hook's lent read
+  srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr ∗ batchWaitOk ρ E ms ∗
+      isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ batchWaitOk ρ E ms ∗
       es ↦*□ ents ∗ entriesAt ents ms ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a at0 ∗ epConfState ep cs ∗
       epCsAt ρ.raft kv (ghostOf rp A) cs ∗
@@ -150,8 +154,10 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
 (`specAt`; R2d'a swap batch 3, 2026-11-06: the restart form, which replaces the first-start form,
 its instance at `rp = RestartPt.first`, `g = f0 - 1`; stronger than it at every caller with
 `ai0 ≤ ciEff`, which every existing caller has: `applyAll` supplies `ai ≤ ciEff`). -/
-abbrev EtcdServer.apply.spec : Prop :=
-  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any)
+abbrev EtcdServer.apply.spec
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
+  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links prs
 
 end spec
 

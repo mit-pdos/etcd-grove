@@ -123,7 +123,7 @@ theorem pendingBoot (γw γb γf : GName) (xc : CrashNames) (a : WalA etcdDistGF
   · exact absurd hbad.1 (by simp)
   have hmd := hpin.2 h.γ.inc h.γh h.md rfl
   iunfold storePreR at Hpend
-  icases Hpend with ⟨Hpend, Hsh, #Htie, %hok⟩
+  icases Hpend with ⟨Hpend, Hsh, #Htie, #Hcs, %hok⟩
   iunfold bootPendingR at Hpend
   icases Hpend with ⟨Hpend, %hsaved⟩
   ihave #Hread := pendingRead L _ _ _ _ _ _ σ hok.2.2.2.2.1 hnz hr $$ Hcert
@@ -144,7 +144,7 @@ theorem pendingBoot (γw γb γf : GName) (xc : CrashNames) (a : WalA etcdDistGF
     · iunfold storeRaftR
       ileft; iframe Hrs
       iunfold storePreR
-      iframe Hsh Htie
+      iframe Hsh Htie Hcs
       isplitl
       · iunfold bootPendingR; iframe Hpend; ipureintro; exact hsaved
       ipureintro; exact hok

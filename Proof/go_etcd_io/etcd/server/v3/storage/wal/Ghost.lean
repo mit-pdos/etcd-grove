@@ -174,6 +174,11 @@ class WalGS (GF : BundledGFunctors) where
   persistent elements, the authority in `Inv.lean`'s `walLentRes` (`walPreRes`: an entry is the layout's `pre`
   while its old tail has a target, `PreTie`). Allocated per generation with the boot layouts' `pre`. -/
   γpre : GName
+  /-- (I-W, option (A), WAL lead 39, 2026-12-13) **The directories whose layouts have `pre = []` for the rest of the
+  generation** (`walPreZ`/`walPreZAuth`): a ghost map from a WAL directory to `[]`, persistent elements, the authority in
+  `Inv.lean`'s `walPreRes` (`PreZ`: every layout of a directory in it has `pre = []`, which `PreKeep` keeps). `Create`
+  adds its directory (its layout's `pre` is `[]`). Allocated empty per generation. -/
+  γpz : GName
   /-- The generation's roots (the shared invariant's, `osSharedInv R`; `walAreaOk` says they are its `R`):
   the call permission a WAL handle holds is of its directory's key, `osCallPerm (callKey W.roots dir) q`
   (the key of the area's root, which holds the WAL directories), so that a sealed handle predicate,
@@ -707,14 +712,6 @@ def walCutFrag (c : Option GoString) : IProp GF :=
   letI := walAllG (W := W)
   ghostVar W.γcp (1 : Qp).half c
 
-/-- The invariant's half of the pending-cut flag (`Inv.lean`'s `walDirKeys`). -/
-def walCutAuth (c : Option GoString) : IProp GF :=
-  letI := walAllG (W := W)
-  ghostVar W.γcp (1 : Qp).half c
-
-instance walCutAuth_timeless (c : Option GoString) : Timeless (walCutAuth (W := W) c) := by
-  unfold walCutAuth; infer_instance
-
 /-- **The tails' authority, the program's half** (`WalGS.γt`; the invariant's half is `walTailsAuth`,
 in `walTailsRes`, `Inv.lean`): the lock token's (`T` empty: no open handle has a tail record while the
 lock is free) or the lock holder's, with the tails it registered. A change is in flight only on a
@@ -959,6 +956,19 @@ def walCleanI (dir : GoString) (i : Nat) : IProp GF :=
 instance walCleanI_persistent (dir : GoString) (i : Nat) : Persistent (walCleanI (W := W) dir i) := by
   unfold walCleanI; infer_instance
 
+/-- I-W. A pending cut has just installed a zeroed tail. Keep the
+clean tag tied to the current incarnation until directory sync using
+half of the cutting handle's quarter. -/
+def walCutAuth (c : Option GoString) : IProp GF :=
+  letI := walAllG (W := W)
+  match c with
+  | none => ghostVar W.γcp (1 : Qp).half (none : Option GoString)
+  | some dir => iprop(ghostVar W.γcp (1 : Qp).half (some dir) ∗
+      ∃ I, walIncE (W := W) I ∗ walCleanI (W := W) dir (incOf I dir))
+
+instance walCutAuth_timeless (c : Option GoString) : Timeless (walCutAuth (W := W) c) := by
+  cases c <;> simp only [walCutAuth, walCleanI] <;> infer_instance
+
 /-- **A clean incarnation is never recorded torn.** -/
 theorem walCleanI_not_torn (dir : GoString) (i : Nat) :
     walCleanI (W := W) dir i ⊢ □ (walTornI (W := W) dir i -∗ False) := by
@@ -1025,6 +1035,69 @@ theorem walPreH_agree (dir : GoString) (H0 H1 : List (WalOpG WalEnt)) :
   iintro #Ha #Hb
   icases ghostMapElem_agree dir W.γpre _ _ H0 H1 $$ Ha Hb with %h
   ipureintro; exact h
+
+/-- (I-W, option (A)) **Every layout of `dir` has `pre = []` for the rest of this generation** (persistent; `WalGS.γpz`):
+`Create` mints it (its layout's `pre` is `[]`), and `PreKeep` keeps it through every later layout of `dir`, a
+`Discard` and a recreate included. A crash of such a WAL gives its directory the WAL's history or `[]` as the next
+generation's element, never this generation's (`walPreH_crashZ`). -/
+def walPreZ (dir : GoString) : IProp GF :=
+  letI := walAllG (W := W)
+  iprop(dir ↪[W.γpz]□ ([] : List (WalOpG WalEnt)))
+
+instance walPreZ_persistent (dir : GoString) : Persistent (walPreZ (W := W) dir) := by
+  unfold walPreZ; infer_instance
+
+instance walPreZ_timeless (dir : GoString) : Timeless (walPreZ (W := W) dir) := by
+  unfold walPreZ; infer_instance
+
+/-- (I-W, option (A)) **The authority of `walPreZ`** (in `Inv.lean`'s `walPreRes`): the ghost map and a copy of every
+element. -/
+def walPreZAuth (Z : GMap GoString (List (WalOpG WalEnt))) : IProp GF :=
+  letI := walAllG (W := W)
+  iprop(ghostMapAuth W.γpz 1 Z ∗ [∗map] k ↦ h ∈ Z, k ↪[W.γpz]□ h)
+
+instance walPreZAuth_timeless (Z : GMap GoString (List (WalOpG WalEnt))) : Timeless (walPreZAuth (W := W) Z) := by
+  unfold walPreZAuth; infer_instance
+
+theorem walPreZ_lookup (Z : GMap GoString (List (WalOpG WalEnt))) (dir : GoString) :
+    ⊢@{IProp GF} walPreZAuth (W := W) Z -∗ walPreZ (W := W) dir -∗ ⌜Z !! dir = some []⌝ := by
+  unfold walPreZAuth walPreZ
+  letI := walAllG (W := W)
+  iintro ⟨Ha, -⟩ #Hz
+  iapply ghost_map_lookup $$ Ha Hz
+
+/-- **Adding `dir`**: its element, the existing one (`[]`) or a new one; the map gains at most `dir ↦ []`. -/
+theorem walPreZ_add (Z : GMap GoString (List (WalOpG WalEnt))) (dir : GoString) (hZ : ∀ h, Z !! dir = some h → h = []) :
+    ⊢@{IProp GF} walPreZAuth (W := W) Z ==∗ ∃ Z' : GMap GoString (List (WalOpG WalEnt)), walPreZAuth (W := W) Z' ∗
+      walPreZ (W := W) dir ∗ ⌜∀ k h, Z' !! k = some h → Z !! k = some h ∨ (k = dir ∧ h = [])⌝ := by
+  unfold walPreZAuth walPreZ
+  letI := walAllG (W := W)
+  cases hk : Z !! dir with
+  | some x =>
+    have e : x = [] := hZ x hk
+    subst e
+    iintro ⟨Ha, #Hm⟩
+    ihave #Hx := (BigSepM.bigSepM_lookup (Φ := fun (k : GoString) (v : List (WalOpG WalEnt)) =>
+      iprop(k ↪[W.γpz]□ v)) hk) $$ Hm
+    imodintro
+    iexists Z
+    iframe Ha Hm Hx
+    ipureintro; exact fun _ _ h => Or.inl h
+  | none =>
+    iintro ⟨Ha, #Hm⟩
+    imod ghost_map_insert_persist dir ([] : List (WalOpG WalEnt)) hk $$ Ha with ⟨Ha, #Hs⟩
+    imodintro
+    iexists <[dir := ([] : List (WalOpG WalEnt))]> Z
+    iframe Ha Hs
+    isplitl
+    · iapply (BigSepM.bigSepM_insert (Φ := fun (k : GoString) (v : List (WalOpG WalEnt)) =>
+        iprop(k ↪[W.γpz]□ v)) hk).2
+      iframe Hs Hm
+    ipureintro
+    intro k h hh
+    by_cases e : k = dir
+    · subst e; rw [GMap.lookup_insert] at hh; cases hh; exact Or.inr ⟨rfl, rfl⟩
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hh; exact Or.inl hh
 
 /-- **The pre-crash histories' authority** (TORN step 3): the ghost map and a copy of every element. -/
 def walPreAuth (P : GMap GoString (List (WalOpG WalEnt))) : IProp GF :=
@@ -1875,20 +1948,58 @@ theorem walCleanPin_lookup (CR : GMap GoString (Fs.NameSet × Fs.NamesH × Fs.In
 /-- The pending-cut flag's halves agree. -/
 theorem walCut_agree (c c' : Option GoString) :
     ⊢@{IProp GF} walCutAuth (W := W) c -∗ walCutFrag (W := W) c' -∗ ⌜c = c'⌝ := by
-  unfold walCutAuth walCutFrag
   letI := walAllG (W := W)
-  iintro H1 H2
-  iapply ghostVar_agree $$ H1 H2
+  cases c <;> simp only [walCutAuth, walCutFrag]
+  · iintro H1 H2; iapply ghostVar_agree $$ H1 H2
+  iintro ⟨H1, -⟩ H2; iapply ghostVar_agree $$ H1 H2
 
-/-- **Setting the pending-cut flag** (both halves): a cut's rename sets it to its directory, the
-directory's sync back to `none`. -/
-theorem walCut_set (c1 c2 c : Option GoString) :
-    ⊢@{IProp GF} walCutAuth (W := W) c1 -∗ walCutFrag (W := W) c2 ==∗
-      walCutAuth (W := W) c ∗ walCutFrag (W := W) c := by
-  unfold walCutAuth walCutFrag
+/-- I-W. Share the cutting handle's incarnation with the invariant at
+the rename. The clean receipt is for the new tail in that incarnation. -/
+theorem walCut_begin (dir : GoString) (I : GMap GoString Nat) :
+    ⊢@{IProp GF} walCutAuth (W := W) none -∗ walCutFrag (W := W) none -∗
+      walIncQ (W := W) I -∗ walCleanI (W := W) dir (incOf I dir) ==∗
+      walCutAuth (W := W) (some dir) ∗ walCutFrag (W := W) (some dir) ∗ walIncE (W := W) I := by
   letI := walAllG (W := W)
-  iintro H1 H2
-  iapply ghostVar_update_halves $$ H1 H2
+  simp only [walCutAuth, walCutFrag, walIncQ, walIncE]
+  iintro Ha Hf HI #Hc
+  imod ghostVar_update_halves (some dir) W.γcp _ _ $$ Ha Hf with ⟨Ha, Hf⟩
+  icases (ghostVar_split_half (GF := GF) W.γI (1 : Qp).half.half I).1 $$ HI with ⟨HI, HI'⟩
+  imodintro
+  isplitl [Ha HI]
+  · iframe Ha; iexists I; iframe HI Hc
+  iframe Hf HI'
+
+/-- I-W. Directory sync returns the full incarnation share to the handle. -/
+theorem walCut_end (dir : GoString) (I : GMap GoString Nat) :
+    ⊢@{IProp GF} walCutAuth (W := W) (some dir) -∗ walCutFrag (W := W) (some dir) -∗
+      walIncE (W := W) I ==∗ walCutAuth (W := W) none ∗ walCutFrag (W := W) none ∗ walIncQ (W := W) I := by
+  letI := walAllG (W := W)
+  simp only [walCutAuth, walCutFrag, walIncQ, walIncE]
+  iintro ⟨Ha, %J, HJ, -⟩ Hf HI
+  icases ghostVar_agree W.γI _ _ _ _ $$ HI HJ with %he
+  subst J
+  imod ghostVar_update_halves (none : Option GoString) W.γcp _ _ $$ Ha Hf with ⟨Ha, Hf⟩
+  imodintro
+  iframe Ha Hf
+  iapply (ghostVar_split_half (GF := GF) W.γI (1 : Qp).half.half I).2
+  iframe HI HJ
+
+/-- I-W. The crash view can exclude the cut's fallback layout for the
+torn file without requiring the old program's lock token. Other directories
+and retired incarnations are unrestricted. -/
+theorem walCut_excludes_torn (c : Option GoString) (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCutAuth (W := W) c -∗ walDiskAtI (W := W) dir i d -∗
+      walTornI (W := W) dir i -∗ ⌜c ≠ some dir⌝ := by
+  by_cases he : c = some dir
+  · subst c
+    simp only [walCutAuth, walDiskAtI, walDirIsI]
+    iintro ⟨-, %J, HJ, #Hc⟩ ⟨%M, %I, -, HI, -, %hi⟩ #Ht
+    iunfold walIncE at HJ
+    icases walIncQ_agree I J _ $$ HI HJ with %e
+    subst J; subst i
+    iexfalso
+    iapply walCleanI_not_torn dir (incOf I dir) $$ Hc Ht
+  iintro - - -; ipureintro; exact he
 
 /-- **A directory's key is in the keys' authority, if its incarnation is current** against a share
 `I` of the incarnations. -/
@@ -2498,7 +2609,7 @@ is pending (`walOpenW_cut`). -/
 
 /-- **The parking and pending-cut flags out of the ghost handle** (W2's `cut`: the parking flag
 `false` tells the rename's update that the handle has taken its WAL's halves out of `walParked`;
-`walCut_set` to `some dir` at the rename's commit, back to `none` at the directory's sync). -/
+`walCut_begin` to `some dir` at the rename's commit, back to `none` at the directory's sync). -/
 theorem walOpenW_cut (w : Loc) (dir : GoString) :
     walOpenW (W := W) w dir ⊣⊢
       walOpenWC (W := W) w dir ∗ walParkFrag (W := W) false ∗ walCutFrag (W := W) none := by
@@ -3266,7 +3377,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
       walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗ walOutAuth (W := W) WalOut.empty ∗
       walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗ walSplitFrag (W := W) [] ∗
       walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ ∅ Cb ∗ □ (∀ d, ⌜d ∈ Cb⌝ -∗ walCleanI (W := W) d 0) ∗
-      walPreAuth (W := W) P0 := by
+      walPreAuth (W := W) P0 ∗ walPreZAuth (W := W) ∅ := by
   iintro #Hstp
   imod absDisk_local_init hPre s hk with ⟨%hA, Hctx, Hst⟩
   letI := hA.absDiskAllG
@@ -3295,6 +3406,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   imod ghost_map_insert_persist_big (GF := GF) P0 (fun _ _ h => by simp at h) $$ Hpre
     with ⟨Hpre, #Hpree⟩
   rw [GMap.map_union_empty]
+  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := List (WalOpG WalEnt))) with ⟨%γpz, Hpz⟩
   icases (ghostVar_split_half (GF := GF) γI 1 (∅ : GMap GoString Nat)).1 $$ HI with ⟨HI1, HI2⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HI2, HI3⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half.half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HIk, HIr⟩
@@ -3306,7 +3418,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   icases (BigSepM.bigSepM_insert (PROP := IProp GF) (m := (∅ : GMap (AbsDiskState × GMap GoString Nat) Unit))
     (Φ := fun p v => iprop(p ↪[γpi] v)) rfl).1 $$ HFe with ⟨Hse, -⟩
   imod ghostMapElem_persist $$ Hse with #Hse
-  iexists ⟨hA, γh, γhd, γhp, γc, γcr, γt, γpk, γdk, γcp, γpo, γnm, γnw, γl, γlk, γI, γpi, γtz, γpre, R⟩
+  iexists ⟨hA, γh, γhd, γhp, γc, γcr, γt, γpk, γdk, γcp, γpo, γnm, γnw, γl, γlk, γI, γpi, γtz, γpre, γpz, R⟩
   icases (ghostVar_split_half (GF := GF) γlk 1 (∅ : GMap GoString Nat)).1 $$ Hlk with ⟨Hlk1, Hlk2⟩
   icases (ghostVar_split_half (GF := GF) γnm 1 (⟨none, none, []⟩ : NmSt)).1 $$ Hnm with ⟨Hnm1, Hnm2⟩
   icases (ghostVar_split_half (GF := GF) γnw 1 ([] : List GoString)).1 $$ Hnw with ⟨Hnw1, Hnw2⟩
@@ -3395,8 +3507,12 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
             rw [cleanMap0_lookup, (GMap.mem_iff _ _).1 hd]; simp
           iapply (BigSepM.bigSepM_lookup (Φ := fun (k : GoString × Nat) (u : TornTag) =>
             iprop(k ↪[γtz]□ u)) hl) $$ Htze
-        · unfold walPreAuth
-          iframe Hpre Hpree
+        · isplitl [Hpre]
+          · unfold walPreAuth
+            iframe Hpre Hpree
+          · unfold walPreZAuth
+            iframe Hpz
+            iapply BigSepM.bigSepM_empty.2; iempintro
 
 end init
 

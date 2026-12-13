@@ -67,27 +67,45 @@ theorem nodeInv_fresh_armU {C : List P.Ent} {w : Skel.Model.WalAbsG P.Md (Skel.M
 
 end pure
 
-/-- **A fresh disk's pure part from arm `U`'s** (I-F; K1's `armU_nodeInv`, and `RecRel` at `.fresh`). -/
+/-- I-F. `IF` does not read the provenance. -/
+theorem IF_of_stopped {P : Skel.Model.Params} {C : List P.Ent} {w : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)}
+    {d : Skel.Model.DataAbs P} (h : Skel.Model.IF P C w {d with prov := none}) : Skel.Model.IF P C w d := by
+  cases w <;> exact h
+
+/-- **A fresh disk's pure part from arm `U`'s** (I-F; K1's `armU_nodeInv`, and `RecRel` at `.fresh`): `diskI`'s pure
+part at the stopped image (`stopped_image_of_nodeInv`), and the joint slice `WDOk` (arm `U`'s). -/
 theorem diskFresh_of_armU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF)
     (RecRel : MemberDur → Skel.Model.MemberDur K.P → Prop) (hrel : ∀ m, RecRel .fresh m ↔ m = .fresh)
     {C : List K.P.Ent} {w : WalAbs} {d : DA} (hU : K.armU C w d) :
-    Skel.Model.NodeInv K.P ⟨C, K.αw w, K.αd d, none⟩ ∧ (K.αd d).ren = none ∧
-      ∃ m, Skel.Model.recover K.P (K.αw w) (K.αd d) = some m ∧ RecRel .fresh m := by
+    (Skel.Model.NodeInv K.P ⟨C, K.αw w, {K.αd d with prov := none}, none⟩ ∧ (K.αd d).ren = none ∧
+      ∃ m, Skel.Model.recover K.P (K.αw w) (K.αd d) = some m ∧ RecRel .fresh m) ∧
+    Skel.Model.WDOk (K.αw w) (K.αd d) := by
   obtain ⟨hw, hF, hs, hren, hwd⟩ := hU
   obtain ⟨hinv, hrec⟩ := Skel.Model.armU_nodeInv hw hF hs hren hwd
-  exact ⟨hinv, hren, .fresh, hrec, (hrel _).2 rfl⟩
+  exact ⟨⟨Skel.Model.stopped_image_of_nodeInv hinv, hren, .fresh, hrec, (hrel _).2 rfl⟩, hwd⟩
 
-/-- **Arm `U`'s pure part from a fresh disk's** (I-F; `nodeInv_fresh_armU`, and `RecRel` at `.fresh`). -/
+/-- **Arm `U`'s pure part from a fresh disk's** (I-F; `nodeInv_fresh_armU`, and `RecRel` at `.fresh`), at the stopped
+image with the joint condition (ledger "T3 restart consumer"): `WDOk`, or a WAL with a record, which a fresh recovery
+excludes (`R.NR`'s nonblank law). -/
 theorem armU_of_diskFresh [GooseExts] {GF : BundledGFunctors} (K : SkelK GF)
     (RecRel : MemberDur → Skel.Model.MemberDur K.P → Prop) (hrel : ∀ m, RecRel .fresh m ↔ m = .fresh)
     {C : List K.P.Ent} {w : WalAbs} {d : DA}
-    (h : Skel.Model.NodeInv K.P ⟨C, K.αw w, K.αd d, none⟩ ∧ (K.αd d).ren = none ∧
-      ∃ m, Skel.Model.recover K.P (K.αw w) (K.αd d) = some m ∧ RecRel .fresh m) : K.armU C w d := by
+    (h : Skel.Model.NodeInv K.P ⟨C, K.αw w, {K.αd d with prov := none}, none⟩ ∧ (K.αd d).ren = none ∧
+      ∃ m, Skel.Model.recover K.P (K.αw w) (K.αd d) = some m ∧ RecRel .fresh m)
+    (hj : Skel.Model.WDOk (K.αw w) (K.αd d) ∨ ¬ Skel.Model.allBlank K.P (Skel.Model.hist (K.αw w))) :
+    K.armU C w d := by
   obtain ⟨hinv, hren, m, hm, hr⟩ := h
   have hm' : m = .fresh := (hrel m).1 hr
   subst hm'
+  rw [← Skel.Model.recover_without_provenance] at hm
   obtain ⟨hw, hF, hs⟩ := nodeInv_fresh_armU hinv hm
-  exact ⟨hw, hF, hs, hren, hinv.wdok⟩
+  refine ⟨hw, IF_of_stopped hF, hs, hren, ?_⟩
+  rcases hj with hwd | hnb
+  · exact hwd
+  · exfalso; apply hnb
+    rcases hw with hw | ⟨md, H, m, hw, -, hb⟩
+    · rw [hw]; exact Skel.Model.allBlank_nil
+    · rw [hw]; exact hb
 
 /-! ## The member invariant's allocation and crash -/
 
@@ -261,6 +279,8 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
     Prop where
   rowsP : ∀ L, Persistent (R.rows L)
   relFresh : ∀ m, R.RecRel .fresh m ↔ m = .fresh
+  /-- (I-S; ledger "T3 restart consumer") the non-return witness names a WAL with a record (`ImgR.Specs.nrBlank`). -/
+  nrBlank : ∀ L w, R.NR L w ⊢ ⌜¬ Skel.Model.allBlank R.K.P (Skel.Model.hist (R.K.αw w))⌝
   clEq : R.cl = (memberClD c d bl).γ.cl
   idEq : R.id = memberIdD d i
   whEq : ∀ L γw, (R.FW L).walHandedU γw = R.WH L γw
@@ -407,8 +427,14 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
   simp only [ImgR.I]
   iintro #Hpp #Hcf #Hnb Hd Hp Hlc Hnc
   iunfold diskI at Hd
-  icases Hd with ⟨%w, %dd, %C, %hn, #HC, HRw, HRd⟩
-  have hU : R.K.armU C w dd := armU_of_diskFresh R.K R.RecRel h.relFresh hn
+  icases Hd with ⟨%w, %dd, %C, %hn, Hj, #HC, HRw, HRd⟩
+  ihave %hj : ⌜Skel.Model.WDOk (R.K.αw w) (R.K.αd dd) ∨
+      ¬ Skel.Model.allBlank R.K.P (Skel.Model.hist (R.K.αw w))⌝ $$ [Hj]
+  · icases Hj with (%hwd | Hn)
+    · ipureintro; exact .inl hwd
+    · ihave %hb := h.nrBlank L w $$ Hn
+      ipureintro; exact .inr hb
+  have hU : R.K.armU C w dd := armU_of_diskFresh R.K R.RecRel h.relFresh hn hj
   ihave #Hcl : isCluster R.cl srvClusterN $$ []
   · rw [h.clEq]
     iunfold etcdstart.clusterFacts at Hcf
@@ -499,8 +525,10 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
       iunfold diskI
       iexists w', d', C'
       iframe HC' Hw' Hd'
-      ipureintro
-      exact diskFresh_of_armU R.K R.RecRel h.relFresh hU'
+      have hD := diskFresh_of_armU R.K R.RecRel h.relFresh hU'
+      isplitl []
+      · ipureintro; exact hD.1
+      · ileft; ipureintro; exact hD.2
     · ihave Hcases : |={⊤}=> ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA) (C' : List R.K.P.Ent),
           R.K.Clb C' ∗ ⌜R.K.armU C' (.made md [] 0) d'⌝ ∗
           R.RestW L' (.made md [] 0) ∗ R.RestD L' (.made md [] 0) d' ∗ raftState R.cl R.id RaftState.init ∗ nodeVacant R.cl R.id
@@ -531,8 +559,10 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
       iunfold diskI
       iexists (.made md [] 0), d', C'
       iframe HC' Hw' Hd'
-      ipureintro
-      exact diskFresh_of_armU R.K R.RecRel h.relFresh hU'
+      have hD := diskFresh_of_armU R.K R.RecRel h.relFresh hU'
+      isplitl []
+      · ipureintro; exact hD.1
+      · ileft; ipureintro; exact hD.2
   · -- live: the WAL's and the data's live keeps
     icases (lc_split (n := 1) (m := 4)).1 $$ Hlc with ⟨Hl1, Hl4⟩
     -- (W77) 4 = 1 (`protoCrash`, `hRun`) + 1 (the WAL keep's, `ImgR.walCrash`) + 2 unused
@@ -571,7 +601,10 @@ theorem imgR_first (h : FreshSpecs R c d bl i) : MemberDiskI.first.law (ImgR.I R
   · iunfold diskI
     iexists .none, DA.fresh, []
     iframe HC Hw Hd
-    ipureintro; exact diskFresh_of_armU R.K R.RecRel h.relFresh h.ifFirst
+    have hD := diskFresh_of_armU R.K R.RecRel h.relFresh h.ifFirst
+    isplitl []
+    · ipureintro; exact hD.1
+    · ileft; ipureintro; exact hD.2
   · iexact Hp
 
 end laws
@@ -605,8 +638,12 @@ realization chooses with its `codeR_lend.law`; the member's: the WAL store's rec
 snapshot hook to `γf`. (WAL lead 19, 2026-12-13) It is stated at the deployment's Go context `lctx` (`L`'s), the one the
 keep's crash law takes its next generations at (`ImgR.walCrash`), as `walOpen`'s. (WAL lead 19, 2026-12-13; ledger "W02's `hWh` realized at the member") It takes the member's
 rows `R.rows L` (the keep's crash law reads them; `codeFresh` carries them) and the data store's boot pin at `γf` at an
-unsynced WAL (`dataHandoverAt.spec`'s), which reads `WLb`'s boot arm. -/
-abbrev ImgR.walHandover.spec [lctx : GoLocalContext] (Rc : GooseLocalGS GF → GName → GName → IProp GF) : Prop :=
+unsynced WAL (`dataHandoverAt.spec`'s), which reads `WLb`'s boot arm. (WAL lead 26, 2026-12-13; ledger "W02's `hView`",
+codex-1's ruling 7677097155) It releases the loop's half of the started node's WAL view (the lent store's kit held it
+from raft's lend's give, for the pre-handover crash): at whichever deposit raft's lend's node rows `Rn` (a parameter the
+realization chooses with its `codeR_lend.law`) name, so the code that started the node gets its own view. -/
+abbrev ImgR.walHandover.spec [lctx : GoLocalContext] (Rc : GooseLocalGS GF → GName → GName → IProp GF)
+    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) : Prop :=
   ∀ (L : GooseLocalGS GF) (γw γd γf γs : GName) (h : Loc) (C : List R.K.P.Ent),
     L.goose_go_local_context = lctx →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
@@ -614,7 +651,8 @@ abbrev ImgR.walHandover.spec [lctx : GoLocalContext] (Rc : GooseLocalGS GF → G
       R.rows L -∗ (∃ w0 : Perennial.EtcdGrove.Robust.WalAbs, R.WB L γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (R.K.αw w0)⌝) -∗
       R.RH L γw γs -∗ token (GF := GF) γs -∗ □ (R.U L γw -∗ False) -∗ £ 1 ={(⊤ \ ↑memberUN) \ ↑freshCellN}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
-        R.CodeWF L γw γf h ∗ R.RH L γw γs
+        R.CodeWF L γw γf h ∗ R.RH L γw γs ∗
+        (∀ (νk : WalNamesK GF) (wh : WalH GF), □ Rn L γw γf νk wh -∗ rnWalViewKF νk rnViewK0 true)
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
 `NewServer`'s constructors' commits at the boot stage, ci 0, and before the first apply, `raft.go:252`, which runs only

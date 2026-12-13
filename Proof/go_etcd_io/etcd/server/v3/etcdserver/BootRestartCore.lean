@@ -345,9 +345,9 @@ theorem walReopened_ents [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assump
 
 /-- **The backend rows' pure part** (kept): the backend value and the three membership buckets tracked. -/
 theorem bootBackendRowsRAt_pure (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
-    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Lk : TLink GF := TLink.triv) :
-    bootBackendRowsRAt (GF := GF) cfg bk γA cil d cl t Lk ⊢
-      bootBackendRowsRAt cfg bk γA cil d cl t Lk ∗
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Lk : TLink GF := TLink.triv) (rd : Bool := false) :
+    bootBackendRowsRAt (GF := GF) cfg bk γA cil d cl t Lk rd ⊢
+      bootBackendRowsRAt cfg bk γA cil d cl t Lk rd ∗
       ⌜bk.be' = interface.mkOk
           (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
         d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ := by
@@ -398,7 +398,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
     (hUb : U = membership.memUrls (memBoot γ.boot))
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
     (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (rd : Bool := false) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
       transport.peerRtOk bs.prt' ∗
@@ -409,7 +409,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
       -- (F12 (A7), 2026-12-10) at a restart URL map `U` of the directory's URLs (the boot members' in the window)
       bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem U ∗
-      bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk ∗
+      bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk rd ∗
       bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
       -- (claim tie step 4) the apply thread's half of the backend's claim ghost (`bootOkR`'s `Hck`)
@@ -417,7 +417,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
         (claimOfP d.P D) ∗
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories, which the core keeps
       srvRestartDirs cfg.DataDir' ⊢
-    |={⊤}=> bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) := by
+    |={⊤}=> bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) (rd := rd) := by
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hreo, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hck, Hdirs⟩
   ihave Hwal := hReo cfg a id cid bw.w' σ σr Hs s qp hadir hσ hia hca $$ [Hreo Harea]
   · iframe Hreo Harea
@@ -434,7 +434,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
     ipureintro
     exact hU
   ihave Hok := bootOkR_of_parts cfg γ id N dir σ Hs i L D M b bs sto bk bw bc bv γA cil d cid cs ps hUb hM hps hid
-    hrm hcs hD hi Lk Ir $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew Hck Hdirs]
+    hrm hcs hD hi Lk Ir rd $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew Hck Hdirs]
   · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe Hnew Hck Hdirs; iframe #
     iunfold bootClusterDoneR
     iframe Hvcn HclBe Hmem Hcl Hrc Hrcu Hcid Hclg

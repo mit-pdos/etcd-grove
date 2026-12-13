@@ -125,7 +125,7 @@ theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEn
       (∀ b', membership.rcVerAppAt cl γcv b' -∗ applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw) := by
   iintro H
   iunfold applyBuiltR at H
-  icases H with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, H1, %H2, H3, H4, H5, H6, H7, H8, H9, H10, H11,
+  icases H with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, H1, %H2, H3, %Hbt, H4, H5, H6, H7, H8, H9, H10, H11,
     H12, H13, H14, H15, Hrest, H17, H18, H19, #H20⟩
   ihave ⟨%γcv, %bv, Hva, Hback⟩ := srvRestM_verApp hE C.isOn γr A₀ $$ Hrest
   iexists γcv, bv
@@ -135,7 +135,7 @@ theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEn
   iunfold applyBuiltR
   iexists st₀, a, t, f, g₀, sa₀
   iframe H1 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hrest H17 H18 H19 H20
-  ipureintro; exact H2
+  ipureintro; exact ⟨H2, Hbt⟩
 
 /-- **`start` borrows the version share from the built restart form** (`HBr`). -/
 theorem srvBuiltRestartR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}

@@ -83,6 +83,8 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
   -- batch, after `applyAll`'s `SetRaftTerm`): the deferred `SetConsistentIndex` and the hook store the
   -- triple at it
   rt ≠ W64 0 →
+  -- (I-L; D67 layer 4b, lead 9) `ci.be` is the server's backend (`srvBeTie`): the post-lock hook's lent read
+  srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       -- the auth-on-only rows, both cases': one time receipt under the receipts' bound, and
       -- (auth-schema-fix F1) three write-back tokens of the tie's backend, an admin step's

@@ -232,7 +232,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases HCIi with ⟨-, -, #HinvN, -⟩
   ihave #HausN := (haveI := HwOkP.1; haveI := HwOkP.2.1; haveI := HwOkP.2.2.1; haveI := HwOkP.2.2.2;
     srvApi.envAus_tie_link Hp Hr E _ HenvA.2.2.1.2.1 (snapγ γ π0 d'.γB) TRow.triv γr.raft.raft ρ.lw nmS HnmSf.1
-      (by rw [HenvA.2.2.1.2.2]; simp only [ReqNames.raft, HρA])) $$ [$HkS $HwTieP $HinvN $HnmS]
+      (by rw [HenvA.2.2.1.2.2.1]; simp only [ReqNames.raft, HρA])) $$ [$HkS $HwTieP $HinvN $HnmS]
   -- (lease stage B, ruling 1 (b)) the new environment's `srvLpFix`, for `leLend`
   ihave #Hs5 := Hsrv'
   iunfold isServerM at Hs5
@@ -351,7 +351,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   isplitr
   · ipureintro
     refine ⟨by apply snapE_beSucc, rfl, hP', rfl, snapSt_loopOk γ π0 d'.γB _ _ hm0,
-      snapSt_ciEff γ π0 d'.γB _ _ hm0, Hx'.1, Hx'.2.2, Hx'.2.1, hcov⟩
+      snapSt_ciEff γ π0 d'.γB _ _ hm0, Hx'.1, Hx'.2.2, Hx'.2.1, hcov, rfl⟩
   iunfold epConfState
   simp only [snapE_authMode]
   iframe Hsrv' Hai Hatt Hds Hms Hcsa Hcs Hcso Hat Hab Hlgr Hbmr HKV' HRest HSCs Hbo Hγt Hpath Hbf Htl

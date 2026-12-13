@@ -190,8 +190,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   iintro Hnc
   have ht := htake d.γB i0 J ag sv.Metadata'.Index' hag' hc0'
   rw [HddS'] at ht
-  imod ht $$ Hlc1 Hlc2 HSTk Hsaved Hnc
-    with ⟨Hnc, %D, %js, %isrc, HLT, #HimgD, HSheld⟩
+  imod ht $$ Hlc1 Hlc2 HSTk Hsaved Hpath Hnc
+    with ⟨Hnc, Hpath, %D, %js, %isrc, HLT, #HimgD, HSheld⟩
   imodintro
   iframe Hnc
   -- the image's certificate in the mode `on` (`SrvLentAtEq`'s `img = srvImageM`)
@@ -345,7 +345,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   icases Hsapp with ⟨%γ', %TM', %E', %b', %st', %d', %x', %cs', %Lp, %is, %J', %Hsa1, #Hsrv1, Hai, Hat, Hsd,
     Hsm, Hcs, #Hcso, Hst, Hbe, Hlr, Hbr, HKV, HRS, Hstopc, Hbo, Hpath, #Hbf', HLtk, Htlive,
     ⟨%kv', #Hkvf', #Hkvi', %Hkve⟩⟩
-  obtain ⟨hbs, hkb', hP', hRO', hlo', hci', hxl, hxcr, hxch, hL⟩ := Hsa1
+  obtain ⟨hbs, hkb', hP', hRO', hlo', hci', hxl, hxcr, hxch, hL, hbb'⟩ := Hsa1
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
@@ -498,6 +498,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     isplitr
     · ipureintro; exact hbs
     iframe Hsrv1 HAR' HA' Hai Hat Hcs Hecs Hss Hst Hbe Happ Hlr Hgr Hrdk Hbr Hao Hlb HWA HwalT Hso'
+    isplitr
+    · ipureintro; rw [hbb']; exact srvBeTie_mk d' hkb'
     isplitl [HKV Hka HRS]
     · iexists x'; iframe HKV Hlog1 Hka HRS
     isplitr

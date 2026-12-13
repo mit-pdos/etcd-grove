@@ -31,7 +31,7 @@ theorem consistentIndex.UnsafeSave.wp_proof
     (hur : schema.UnsafeUpdateConsistentIndexRaftTerm.spec (GF := GF) (hG := hG)) :
     consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG) := by
   intro ci γ P tx TMx PTi PTt PTr m r
-  wp_start as ⟨#Hci, #Hw, #Hwr, HTM, HPi, HPt, HPr⟩
+  wp_start as ⟨#Hci, HTM, HPi, HPt, HPr⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
@@ -63,7 +63,7 @@ theorem consistentIndex.UnsafeSave.wp_proof
   obtain ⟨_, rfl⟩ := Heq
   icombine Hpk0 Hpk gives %Heq'
   obtain ⟨_, rfl⟩ := Heq'
-  imod HΦ $$ Hk with ⟨%Hmono, HΦ⟩
+  imod HΦ $$ Hk with ⟨%Hmono, #Hw, HΦ⟩
   imod Hclose $$ [Hidx Hg Hpk0] with -
   · inext; iexists k; iframe
   imodintro
@@ -86,7 +86,11 @@ theorem consistentIndex.UnsafeSave.wp_proof
   wp_bind (App (App (App (Val (@! schema.UnsafeUpdateConsistentIndex)) (Val #(GoInterface.ok tx)))
       (Val #k)) (Val #tl))
   iapply (hu tx (fun m' => TMx m' r) PTi PTt m k tl) $$ [HTM HPi HPt]
-  · iframe Hsch Hw HTM HPi HPt
+  · iframe Hsch HTM HPi HPt
+    isplitr
+    · iintro !> %hne
+      icases Hw $$ %hne with ⟨#Hwi, -⟩
+      iexact Hwi
     ipureintro; exact Hmono
   inext
   iintro HTM
@@ -95,7 +99,10 @@ theorem consistentIndex.UnsafeSave.wp_proof
   wp_bind (App (App (App (Val (@! schema.UnsafeUpdateConsistentIndexRaftTerm)) (Val #(GoInterface.ok tx)))
       (Val #k)) (Val #rtl))
   iapply (hur tx TMx PTr (metaAfterSave m k tl) r k rtl) $$ [HTM HPr]
-  · iframe Hsch Hwr HTM HPr
+  · iframe Hsch HTM HPr
+    iintro !> %hne
+    icases Hw $$ %hne with ⟨-, #Hwr⟩
+    iexact Hwr
   inext
   iintro HTM
   (try wp_auto)
