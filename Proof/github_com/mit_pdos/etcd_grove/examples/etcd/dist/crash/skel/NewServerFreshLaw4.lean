@@ -177,7 +177,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   have hγ : ρ.rd.raft.raft = { c.γ with reg := γr } := by rw [hraft]
   -- (#90 R2) the member's tie to the cluster's KV-names pin, at its KV names (`kvCongr` to the cluster's)
   ihave #Hktie : srvKvTie { c.γ with reg := γr } ρ.rd.kv $$ []
-  · iapply (srvKvTie_congr (γ := { c.γ with reg := γr }) hcg)
+  · iapply (srvKvTie_congr (γ := { c.γ with reg := γr }) hcg hau')
     iapply srvKvTie_of_pin
     have e : srvKvPin (GF := etcdDistGF) { c.γ with reg := γr } c.γk = srvKvPin c.γ c.γk := rfl
     rw [e]; iexact Hkvp0

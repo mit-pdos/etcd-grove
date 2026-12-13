@@ -75,7 +75,7 @@ theorem srvNet_renewP_elim (γ : SrvRaft) (γk : KVNames) (id : w64) (τ0 : Rat)
   iunfold srvKvPin at Hpin
   ihave %Heq := dghostVar_agree _ _ _ _ _ $$ Hpin Hpin'
   subst Heq
-  iapply renewPromiseK_congr hc.symm
+  iapply renewPromiseK_congr hc.1.symm
   unfold renewPromiseK
   iexact Hpr
 
@@ -88,12 +88,87 @@ theorem srvNet_renewP_intro (γ : SrvRaft) (γk : KVNames) (id : w64) (τ0 : Rat
   iintro #Ht Hp
   iunfold srvKvTie at Ht
   icases Ht with ⟨%γk', #Hpin, %hc⟩
-  ihave Hp' := renewPromiseK_congr hc id τ0 ttl $$ Hp
+  ihave Hp' := renewPromiseK_congr hc.1 id τ0 ttl $$ Hp
   iunfold renewPromiseK at Hp'
   iexists γk'
   isplitr
   · iunfold srvKvPin at Hpin; iexact Hpin
   · iexact Hp'
+
+/-- (#90 R2 (A)) **A grant's witness reads only the lease timing's names** (`lt`, which `kvCongr` keeps). -/
+theorem grantSeenK_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (id : w64) :
+    grantSeenK (GF := GF) γk id = grantSeenK γk' id := by
+  unfold grantSeenK; rw [h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]
+
+/-- (#90 R2 (B)) **A revocation's evidence reads only the cluster's KV names** (`rt`, `clk` and the promise's,
+`validUntilUnderK_kvCongr_eq`). -/
+theorem revokedK_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (id : w64) :
+    revokedK (GF := GF) γk id = revokedK γk' id := by
+  have hrt : γk.rt = γk'.rt := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hclk : γk.clk = γk'.clk := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hv : ∀ X, validUntilK (GF := GF) γk id X = validUntilK γk' id X := fun X => by
+    unfold validUntilK; simp only [validUntilUnderK_kvCongr_eq h]
+  unfold revokedK revokeSpentK expiryEvK realTimeLbK
+  simp only [hv, hrt, hclk]
+
+/-- (#90 R2 (B)) **The leader's not-found evidence moves between congruent KV names with the same auth flag.** -/
+theorem nfK_congr {γk γk' : KVNames} (h : kvCongr γk γk') (hau : γk.au = γk'.au) (id : w64) :
+    (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK (GF := GF) γk id) ⊢
+      (⌜γk'.lm = .revocable⌝ -∗ ⌜γk'.au = true⌝ ∨ revokedK γk' id) := by
+  rw [revokedK_kvCongr h id, hau, h.2.2.2.2.2.2.2.2.1]
+  all_goals (iintro H; iexact H)
+
+/-- (#90 R2 (A), the follower side) **A member's grant witness is the network's**: behind the pin, through its tie. -/
+theorem srvNet_grantW_intro (γ : SrvRaft) (γk : KVNames) (id : w64) :
+    srvKvTie (GF := GF) γ γk ⊢ grantSeenK γk id -∗ (srvNet γ).grantW id := by
+  show srvKvTie γ γk ⊢ grantSeenK γk id -∗ iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗ grantSeenK γk id)
+  iintro #Ht #Hg
+  iunfold srvKvTie at Ht
+  icases Ht with ⟨%γk', #Hpin, %hc⟩
+  iexists γk'
+  isplitr
+  · iunfold srvKvPin at Hpin; iexact Hpin
+  · rw [← grantSeenK_kvCongr hc.1 id]; iexact Hg
+
+/-- (#90 R2 (A), the leader side) **The network's grant witness at a member's own KV names.** -/
+theorem srvNet_grantW_elim (γ : SrvRaft) (γk : KVNames) (id : w64) :
+    srvKvTie (GF := GF) γ γk ⊢ (srvNet γ).grantW id -∗ grantSeenK γk id := by
+  show srvKvTie γ γk ⊢ iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗ grantSeenK γk id) -∗ grantSeenK γk id
+  iintro #Ht Hp
+  iunfold srvKvTie at Ht
+  icases Ht with ⟨%γk', #Hpin, %hc⟩
+  icases Hp with ⟨%γk'', #Hpin', Hg⟩
+  iunfold srvKvPin at Hpin
+  ihave %Heq := dghostVar_agree _ _ _ _ _ $$ Hpin Hpin'
+  subst Heq
+  rw [grantSeenK_kvCongr hc.1 id]; iexact Hg
+
+/-- (#90 R2 (B), the leader side) **A member's not-found evidence is the network's.** -/
+theorem srvNet_nfP_intro (γ : SrvRaft) (γk : KVNames) (id : w64) :
+    srvKvTie (GF := GF) γ γk ⊢ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id) -∗ (srvNet γ).nfP id := by
+  show srvKvTie γ γk ⊢ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id) -∗ iprop(∃ γk : KVNames,
+      dghostVar γ.kvp DfracDiscarded γk ∗ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id))
+  iintro #Ht Hp
+  iunfold srvKvTie at Ht
+  icases Ht with ⟨%γk', #Hpin, %hc⟩
+  iexists γk'
+  isplitr
+  · iunfold srvKvPin at Hpin; iexact Hpin
+  · iapply nfK_congr hc.1 hc.2 id; iexact Hp
+
+/-- (#90 R2 (B), the follower side) **The network's not-found evidence at a member's own KV names.** -/
+theorem srvNet_nfP_elim (γ : SrvRaft) (γk : KVNames) (id : w64) :
+    srvKvTie (GF := GF) γ γk ⊢ (srvNet γ).nfP id -∗ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id) := by
+  show srvKvTie γ γk ⊢ iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+      (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id)) -∗ (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id)
+  iintro #Ht Hp
+  iunfold srvKvTie at Ht
+  icases Ht with ⟨%γk', #Hpin, %hc⟩
+  icases Hp with ⟨%γk'', #Hpin', Hpr⟩
+  iunfold srvKvPin at Hpin
+  ihave %Heq := dghostVar_agree _ _ _ _ _ $$ Hpin Hpin'
+  subst Heq
+  iapply nfK_congr hc.1.symm hc.2.symm id; iexact Hpr
 
 end defs
 

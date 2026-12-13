@@ -253,11 +253,11 @@ names' congruence to the cluster's (`memberBoot_of_sliceK`'s `kvCongr ρ.rd.kv �
 but the storage registry, `memberGOk`): what the member's request path takes to move a forwarded renewal's promise
 from the pinned names to its own (`validUntilUnderK_kvCongr`). -/
 theorem clusterFacts_kvTie (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool)
-    (reg : GName) (γk' : KVNames) (h : kvCongr γk' γk) :
+    (reg : GName) (γk' : KVNames) (h : kvCongr γk' γk) (hau : γk'.au = γk.au) :
     clusterFacts (GF := GF) γ γk issued cnt wn fs gen on ⊢ srvKvTie { γ with reg := reg } γk' := by
   iintro #H
   ihave #Hp := clusterFacts_kvPin γ γk issued cnt wn fs gen on $$ H
-  iapply (srvKvTie_congr (γ := { γ with reg := reg }) h)
+  iapply (srvKvTie_congr (γ := { γ with reg := reg }) h hau)
   iapply srvKvTie_of_pin
   -- the pin's name is not the storage registry's: `{ γ with reg := reg }.kvp = γ.kvp`
   have e : srvKvPin (GF := GF) { γ with reg := reg } γk = srvKvPin γ γk := rfl

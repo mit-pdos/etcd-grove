@@ -1164,9 +1164,11 @@ instance srvKvPin_persistent (γ : SrvRaft) (γk : KVNames) : Persistent (srvKvP
   unfold srvKvPin; infer_instance
 
 /-- (#90 R2, design (d)) **A member's tie to the cluster's pin** (persistent): its KV names `γk` are `kvCongr` to the
-pinned ones, so a promise transfers between them (`validUntilUnderK_kvCongr`). -/
+pinned ones, so a promise transfers between them (`validUntilUnderK_kvCongr`). (#90 R2 (B), the forwarded 404,
+E #84 7679383217) It also keeps the auth flag `au` (which `kvCongr` does not), so the leader's not-found evidence
+(`au = true ∨ revokedK id`) crosses the pin. -/
 def srvKvTie (γ : SrvRaft) (γk : KVNames) : IProp GF :=
-  iprop(∃ γk' : KVNames, srvKvPin γ γk' ∗ ⌜kvCongr γk γk'⌝)
+  iprop(∃ γk' : KVNames, srvKvPin γ γk' ∗ ⌜kvCongr γk γk' ∧ γk.au = γk'.au⌝)
 
 instance srvKvTie_persistent (γ : SrvRaft) (γk : KVNames) : Persistent (srvKvTie (GF := GF) γ γk) := by
   unfold srvKvTie; infer_instance
@@ -1178,10 +1180,10 @@ theorem srvKvTie_of_pin (γ : SrvRaft) (γk : KVNames) : srvKvPin (GF := GF) γ 
   iexists γk
   iframe H
   ipureintro
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
 
-/-- A tie moves along `kvCongr` (a restarted member's names, `restartNames`). -/
-theorem srvKvTie_congr {γ : SrvRaft} {γk γk' : KVNames} (h : kvCongr γk' γk) :
+/-- A tie moves along `kvCongr` and the auth flag (a restarted member's names, `restartNames`). -/
+theorem srvKvTie_congr {γ : SrvRaft} {γk γk' : KVNames} (h : kvCongr γk' γk) (hau : γk'.au = γk.au) :
     srvKvTie (GF := GF) γ γk ⊢ srvKvTie γ γk' := by
   iintro #H
   iunfold srvKvTie at H
@@ -1190,6 +1192,8 @@ theorem srvKvTie_congr {γ : SrvRaft} {γk γk' : KVNames} (h : kvCongr γk' γk
   iexists γp
   iframe Hp
   ipureintro
+  obtain ⟨hc, hau'⟩ := hc
+  refine ⟨?_, hau.trans hau'⟩
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17⟩ := h
   obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17⟩ := hc
   exact ⟨a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4, a5.trans b5, a6.trans b6, a7.trans b7,

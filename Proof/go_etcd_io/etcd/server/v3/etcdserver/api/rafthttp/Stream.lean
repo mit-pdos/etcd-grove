@@ -433,17 +433,38 @@ instance streamReg_persistent (Rh : RaftHttp GF) (γk : GName) (c : StreamKey) :
 
 namespace leasehttp
 
-/-- **The ticket `γk`'s renewal was sent at `oτ0`** (persistent): the registry `γr`'s entry. -/
+/-- **The ticket `γk`'s renewal was sent at `oτ0`, by a member that has seen the grant of `og`** (persistent): the
+registry `γr`'s entry (#90 R2 (A), E #84 7679383217: `og`, the id whose grant's witness the request carries). -/
+def renewSentG (γr γk : GName) (oτ0 : Option Nat) (og : Option w64) : IProp GF :=
+  ghostMapElem γr γk DFrac.discard (oτ0, og)
+
+instance renewSentG_persistent (γr γk : GName) (oτ0 : Option Nat) (og : Option w64) :
+    Persistent (renewSentG (GF := GF) γr γk oτ0 og) := by
+  unfold renewSentG; infer_instance
+
+/-- **The ticket `γk`'s renewal was sent at `oτ0`** (persistent): the registry `γr`'s entry, of any grant witness. -/
 def renewSent (γr γk : GName) (oτ0 : Option Nat) : IProp GF :=
-  ghostMapElem γr γk DFrac.discard oτ0
+  iprop(∃ og : Option w64, renewSentG γr γk oτ0 og)
 
 instance renewSent_persistent (γr γk : GName) (oτ0 : Option Nat) :
     Persistent (renewSent (GF := GF) γr γk oτ0) := by
   unfold renewSent; infer_instance
 
+theorem renewSent_of_G (γr γk : GName) (oτ0 : Option Nat) (og : Option w64) :
+    renewSentG (GF := GF) γr γk oτ0 og ⊢ renewSent γr γk oτ0 := by
+  iintro H; unfold renewSent; iexists og; iexact H
+
+/-- **One registration per ticket.** -/
+theorem renewSentG_agree (γr γk : GName) (o o' : Option Nat) (g g' : Option w64) :
+    ⊢ renewSentG (GF := GF) γr γk o g -∗ renewSentG γr γk o' g' -∗ ⌜o = o' ∧ g = g'⌝ := by
+  unfold renewSentG
+  iintro H1 H2
+  ihave %h := ghostMapElem_agree $$ H1 H2
+  ipureintro; exact Prod.mk.inj h
+
 /-- **Allocate a renewal's ticket**, registered at the send time `oτ0`. -/
-theorem renew_ticket_alloc (γr : GName) (oτ0 : Option Nat) (E : CoPset) (HE : ↑renewRegN ⊆ E) :
-    ⊢ renewRegInv (GF := GF) γr ={E}=∗ ∃ γk, http.reqTicket γk ∗ renewSent γr γk oτ0 := by
+theorem renew_ticket_alloc (γr : GName) (oτ0 : Option Nat) (og : Option w64) (E : CoPset) (HE : ↑renewRegN ⊆ E) :
+    ⊢ renewRegInv (GF := GF) γr ={E}=∗ ∃ γk, http.reqTicket γk ∗ renewSentG γr γk oτ0 og ∗ renewSent γr γk oτ0 := by
   iintro #Hinv
   unfold renewRegInv
   iinv Hinv with ⟨%m, >Ha⟩ Hclose
@@ -453,21 +474,24 @@ theorem renew_ticket_alloc (γr : GName) (oτ0 : Option Nat) (E : CoPset) (HE : 
     cases h : m.lookup γk with
     | none => rfl
     | some _ => exact absurd (hl γk (by simp [h])) Hγk
-  imod ghost_map_insert_persist γk oτ0 Hm $$ Ha with ⟨Ha, #Hr⟩
+  imod ghost_map_insert_persist γk (oτ0, og) Hm $$ Ha with ⟨Ha, #Hr⟩
   imod Hclose $$ [Ha] with -
   · inext; iexists _; iexact Ha
   imodintro
   iexists γk
   isplitl [Ht]
   · unfold http.reqTicket; iexact Ht
-  · unfold renewSent; iexact Hr
+  · isplitr
+    · unfold renewSentG; iexact Hr
+    · iapply renewSent_of_G γr γk oτ0 og; unfold renewSentG; iexact Hr
 
 /-- **One send time per ticket**: two registrations of a ticket agree. -/
 theorem renewSent_agree (γr γk : GName) (o o' : Option Nat) :
     ⊢ renewSent (GF := GF) γr γk o -∗ renewSent γr γk o' -∗ ⌜o = o'⌝ := by
   unfold renewSent
-  iintro H1 H2
-  iapply ghostMapElem_agree $$ H1 H2
+  iintro ⟨%g, H1⟩ ⟨%g', H2⟩
+  ihave %h := renewSentG_agree γr γk o o' g g' $$ H1 H2
+  ipureintro; exact h.1
 
 end leasehttp
 

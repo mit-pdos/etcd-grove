@@ -84,7 +84,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   · rw [hiss', hcnt, hwn', hfs', hgen', hiss, hwn, hfs, hgen]; iexact Hcl
   -- (#90 R2) the member's tie to the cluster's KV-names pin, at its KV names (`kvCongr` to the cluster's)
   ihave #Hktie : srvKvTie γ ρ.rd.kv $$ []
-  · iapply (srvKvTie_congr (γ := γ) hcg)
+  · iapply (srvKvTie_congr (γ := γ) hcg hau')
     iapply srvKvTie_of_pin
     iexact Hkvp
   imod (netNames_alloc (srvNet γ) (akDir id) (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN, #Hrnw0⟩

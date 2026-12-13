@@ -94,6 +94,14 @@ structure NetPayload (GF : BundledGFunctors) [GooseExts] where
   answered with TTL `ttl`, is valid until `promiseUntilK τ0 ttl` (the server's: `srvNet`) -/
   renewP : w64 → Rat → w64 → IProp GF
   renewP_pers : ∀ id τ0 ttl, Persistent (renewP id τ0 ttl)
+  /-- (#90 R2 (A), E #84 7679383217) what a forwarded lease renewal's request carries (persistent): the follower has
+  seen the grant of the lease `id` (the server's: `srvNet`, the grant's witness behind the pin) -/
+  grantW : w64 → IProp GF
+  grantW_pers : ∀ id, Persistent (grantW id)
+  /-- (#90 R2 (B), the `404`) what a forwarded lease renewal's `404` answer carries (persistent): the leader's
+  evidence that the lease `id` is not found (the server's: `srvNet`, behind the pin) -/
+  nfP : w64 → IProp GF
+  nfP_pers : ∀ id, Persistent (nfP id)
 
 def streamRegN : Namespace := nroot.@"rafthttp_stream_reg"
 
@@ -106,14 +114,14 @@ def renewRegN : Namespace := nroot.@"leasehttp_renew_reg"
 /-- **The renewal registry** (an invariant): its authority. (#90 R2 text 1 (c): moved here from `Stream.lean`, text
 unchanged, so that `peerAddrsOk` names it.) -/
 def renewRegInv (γr : GName) : IProp GF :=
-  inv renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γr 1 m)
+  inv renewRegN iprop(∃ m : GMap GName (Option Nat × Option w64), ghostMapAuth γr 1 m)
 
 instance renewRegInv_persistent (γr : GName) : Persistent (renewRegInv (GF := GF) γr) := by
   unfold renewRegInv; infer_instance
 
 /-- `renewRegInv`, from its invariant (`netNames_alloc`'s fourth conjunct). -/
 theorem renewRegInv_of_inv (γr : GName) :
-    inv renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γr 1 m) ⊢ renewRegInv (GF := GF) γr := by
+    inv renewRegN iprop(∃ m : GMap GName (Option Nat × Option w64), ghostMapAuth γr 1 m) ⊢ renewRegInv (GF := GF) γr := by
   unfold renewRegInv
   iintro #H
   iexact H
@@ -760,14 +768,14 @@ theorem netNames_alloc (N : NetPayload GF) (dir : w64 → List GoString) (S : GM
     ⊢ |={E}=> ∃ γn : NetNames GF, ⌜γn.N = N ∧ γn.dir = dir⌝ ∗
       ([∗map] id ↦ _u ∈ S, netSlot γn id) ∗
       inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) ∗
-      inv leasehttp.renewRegN iprop(∃ m : GMap GName (Option Nat), ghostMapAuth γn.rnw 1 m) := by
+      inv leasehttp.renewRegN iprop(∃ m : GMap GName (Option Nat × Option w64), ghostMapAuth γn.rnw 1 m) := by
   imod ghost_map_alloc (GF := GF) S with ⟨%g, -, Hs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := StreamKey) with ⟨%gr, Hr⟩
   imod (inv_alloc streamRegN E iprop(∃ m : GMap GName StreamKey, ghostMapAuth gr 1 m)) $$ [Hr]
     with #Hi
   · iexists _; iexact Hr
-  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := Option Nat) with ⟨%gw, Hw⟩
-  imod (inv_alloc leasehttp.renewRegN E iprop(∃ m : GMap GName (Option Nat), ghostMapAuth gw 1 m)) $$ [Hw]
+  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := Option Nat × Option w64) with ⟨%gw, Hw⟩
+  imod (inv_alloc leasehttp.renewRegN E iprop(∃ m : GMap GName (Option Nat × Option w64), ghostMapAuth gw 1 m)) $$ [Hw]
     with #Hiw
   · iexists _; iexact Hw
   imodintro

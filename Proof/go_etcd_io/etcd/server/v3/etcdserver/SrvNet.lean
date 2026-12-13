@@ -62,7 +62,9 @@ mode, `srvImageM` (`srvImageOn` when it runs auth on). (2026-10-31, S1: moved he
 cluster states a bound on proposed data (`Sz`). (#90 R2, text 2, design (d), coordinator-E #84 7643699076) A
 forwarded lease renewal's answer carries the leader's promise (`renewP`, `leaseRenewAsPrimary.spec`'s nil arm) at
 the cluster's KV names, pinned at `γ.kvp` (`srvKvPin`): every member's names are `kvCongr` to them (`srvKvTie`), so
-the leader wraps its promise in and a follower unwraps it at its own (`validUntilUnderK_kvCongr`). -/
+the leader wraps its promise in and a follower unwraps it at its own (`validUntilUnderK_kvCongr`). (#90 R2 (A)+(B),
+E #84 7679383217) The same for a forwarded renewal's grant witness (`grantW`) and its `404`'s not-found evidence
+(`nfP`, `leaseRenewAsPrimary.spec`'s `ErrLeaseNotFound` arm). -/
 def srvNet (γ : SrvRaft) : NetPayload GF :=
   letI := srvStor (GF := GF) γ
   { P := fun st => iprop(∃ sid, sentMsg γ.cl srvClusterN sid st)
@@ -75,7 +77,12 @@ def srvNet (γ : SrvRaft) : NetPayload GF :=
     img_pers := fun i D => by infer_instance
     renewP := fun id τ0 ttl => iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
       (⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl)))
-    renewP_pers := fun id τ0 ttl => by infer_instance }
+    renewP_pers := fun id τ0 ttl => by infer_instance
+    grantW := fun id => iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗ grantSeenK γk id)
+    grantW_pers := fun id => by infer_instance
+    nfP := fun id => iprop(∃ γk : KVNames, dghostVar γ.kvp DfracDiscarded γk ∗
+      (⌜γk.lm = .revocable⌝ -∗ ⌜γk.au = true⌝ ∨ revokedK γk id))
+    nfP_pers := fun id => by infer_instance }
 
 end defs
 

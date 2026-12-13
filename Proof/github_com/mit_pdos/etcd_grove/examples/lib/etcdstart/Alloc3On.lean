@@ -125,7 +125,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
       ⟨hst, hc0', hch', hlog', hcg.2.2.2.2.2.2.1, hcg.2.2.2.2.2.2.2.1⟩, hcg⟩
   -- (#90 R2) the member's tie to the cluster's KV-names pin, at its KV names (`kvCongr` to the cluster's)
   ihave #Hktie : srvKvTie { γ with reg := reg } ρ.rd.kv $$ []
-  · iapply (srvKvTie_congr (γ := { γ with reg := reg }) hcg)
+  · iapply (srvKvTie_congr (γ := { γ with reg := reg }) hcg hau')
     iapply srvKvTie_of_pin
     have e : srvKvPin (GF := GF) { γ with reg := reg } γk = srvKvPin γ γk := rfl
     rw [e]; iexact Hkvp

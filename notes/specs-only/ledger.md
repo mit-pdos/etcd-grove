@@ -42198,3 +42198,21 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   statements' rows) changes by exactly this clause.
 - **Decision.** Approved as part of the R2 extension, Frans #84 7678950242. (A) and the `404` half of (B): pending, see the
   next entry when written.
+
+## 2026-12-14 — #90 R2 extension (A) and (B)'s `404` half, the forwarded 404: the renewal ticket carries the grant witness, `raftProto`'s `/leases` `404` carries not-found (branch `lease-timing-r2fwd/2026-12-14`; E #84 7679383217)
+
+- **Spec.** `raftProto`'s `/leases` `req` and `resp` clauses (`Proof/.../etcdserver/api/rafthttp/Stream.lean`, trusted),
+  `NetPayload` (two new persistent fields `grantW`, `nfP`; `srvNet`'s values behind the pin `γ.kvp`), the renewal registry
+  (`leasehttp.renewRegInv`'s value `Option Nat × Option w64`, `renewSentG`; `renewSent := ∃ og, renewSentG`), and, untrusted,
+  `srvKvTie` (carries `γk.au = γk'.au`), `leaseProtoOk`, `renewFnOk`, `renewProtoOk`, `RenewHTTP.spec`.
+- **Defect.** `EtcdServer.LeaseRenew.spec`'s forwarded `ErrLeaseNotFound` arm promises the leader's not-found evidence
+  (`lm = revocable → au = true ∨ revokedK id`) at the follower's names; the `/leases` `404` carried nothing, so
+  `LeaseRenew.wp_proof` had a marked `sorry` (forwarded 404). The leader has the evidence only for an id whose grant it has
+  seen (`leaseRenewAsPrimary.spec`'s `oPg` pre), which the request did not carry.
+- **Change.** (A) the `/leases` request's ticket registers `(oτ0, og)`, `og` the id the follower has seen granted, with the
+  body tied to it (`R.body = leaseKeepAliveReqEnc ⟨i, []⟩`) and the witness `N.grantW i`; (B) a `404` to a `POST /leases`,
+  at a registration `renewSentG γk oτ0 (some i)`, gives `N.nfP i`. Text: `/shared/tmp/lease-r2-404-text.md`. `srvKvTie`
+  gains the `au` equality so `nfP`'s `au = true` disjunct crosses the pin (its seven constructions have one in scope).
+- **Trust base.** `raftProto` (the dist statements' rows through `NewPeerHandler_dist`'s claim, `peerAddrsOk`,
+  `raftHttpNet`, `bootRTOk`) changes by exactly these clauses and `NetPayload`'s two fields.
+- **Decision.** Approved as part of R2 (A)+(B), E #84 7679383217; `au` in `srvKvTie`, not `kvCongr` (same decision).

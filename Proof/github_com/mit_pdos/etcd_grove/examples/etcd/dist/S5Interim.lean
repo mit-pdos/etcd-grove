@@ -101,7 +101,7 @@ theorem peerAddrG_set [go.Semantics] [HasExt netExt] [π : NetProtoGS] (E : CoPs
 renewal registry** (`leasehttp.renewRegInv`'s at `gr.2`; #90 R2 text 1). -/
 def peerRegInv (gr : GName × GName) : IProp GF :=
   iprop(inv streamRegN (∃ m : GMap GName StreamKey, ghostMapAuth gr.1 1 m) ∗
-    inv leasehttp.renewRegN (∃ m : GMap GName (Option Nat), ghostMapAuth gr.2 1 m))
+    inv leasehttp.renewRegN (∃ m : GMap GName (Option Nat × Option w64), ghostMapAuth gr.2 1 m))
 
 instance peerRegInv_persistent (gr : GName × GName) : Persistent (peerRegInv (Gg := Gg) gr) := by
   unfold peerRegInv; infer_instance
@@ -112,8 +112,8 @@ theorem peerRegInv_alloc (E : CoPset) : ⊢ |={E}=> ∃ gr : GName × GName, pee
   imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := StreamKey) with ⟨%gr, Hr⟩
   imod (inv_alloc streamRegN E iprop(∃ m : GMap GName StreamKey, ghostMapAuth gr 1 m)) $$ [Hr] with #Hi
   · iexists _; iexact Hr
-  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := Option Nat) with ⟨%gw, Hw⟩
-  imod (inv_alloc leasehttp.renewRegN E iprop(∃ m : GMap GName (Option Nat), ghostMapAuth gw 1 m)) $$ [Hw]
+  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := Option Nat × Option w64) with ⟨%gw, Hw⟩
+  imod (inv_alloc leasehttp.renewRegN E iprop(∃ m : GMap GName (Option Nat × Option w64), ghostMapAuth gw 1 m)) $$ [Hw]
     with #Hiw
   · iexists _; iexact Hw
   imodintro

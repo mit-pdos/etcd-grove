@@ -122,7 +122,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   ihave Hspr := spWand_of_kvCongr id hkcg $$ Hspr
   -- (#90 R2) the member's tie to the cluster's KV-names pin
   ihave #Hktie : srvKvTie ρ.rd.raft.raft ρ.rd.kv $$ []
-  · rw [hraft]; iapply (srvKvTie_congr hkcg); iapply srvKvTie_of_pin; iExactEq Hkvp; rfl
+  · rw [hraft]; iapply (srvKvTie_congr hkcg hau'); iapply srvKvTie_of_pin; iExactEq Hkvp; rfl
   iunfold memberBoot
   simp only [env₀]
   rw [hiss', hcnt, hraft, hiss, hvs, hreg]
