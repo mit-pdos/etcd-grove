@@ -50,7 +50,7 @@ theorem restart_wal_open
     intro x
     unfold sd bkImage.srvSnapSd snapSaved
     infer_instance
-  iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, ⟨Hc, Hpend, %Hs, %S, %γb, %xc, #Hhist, #Hbind, #Hconvert, -, %g, #Hsd⟩, #Hor⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, ⟨Hc, Hpend, %Hs, %S, %γb, %xc, #Hhist, Hnz, #Himg, #Hbind, #Hconvert, -, %g, #Hsd⟩, #Hor⟩ HΦ
   wp_apply (walKeepR_open config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
       raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked
       srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked
@@ -65,7 +65,7 @@ theorem restart_wal_open
   isplitr
   · ipureintro; exact hsp
   iexists γf, g, γb, xc, Hs, S
-  iframe Hsd Hbind Hconvert Hhist Hpend HW
+  iframe Hsd Hbind Hconvert Hhist Hnz Himg Hpend HW
 
 end X04
 end member

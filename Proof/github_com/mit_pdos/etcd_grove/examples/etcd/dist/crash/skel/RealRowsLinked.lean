@@ -70,7 +70,8 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
     (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) n) ∗
     WalKeepR.allocPendR γw (1 : Qp).half ∗
     ∃ (Hs : WalHist) (S : RaftState) (γb : GName) (xc : CrashNames),
-      WalKeepR.histSR γw Hs S ∗ WalKeepR.storeBindR γw γb xc ∗
+      WalKeepR.histSR γw Hs S ∗ ⌜Perennial.EtcdGrove.Robust.walNz Hs ≠ []⌝ ∗
+      wal.crashImageR c.γ.cl S ((walRead Hs).getD walFresh) ∗ WalKeepR.storeBindR γw γb xc ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       ∃ g : GName, WalKeepR.sdAtR γw g γf)
 

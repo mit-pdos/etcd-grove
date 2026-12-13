@@ -113,7 +113,9 @@ def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config
     recR_persistent := by intros; infer_instance
     WO := fun γw w pair => iprop(∃ (γf g γb : GName) (xc : CrashNames) (H : WalHist) (S : RaftState),
       sdAtR γw g γf ∗ storeBindR γw γb xc ∗
-      (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ histSR γw H S ∗ allocPendR γw (1 : Qp).half ∗
+      (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ histSR γw H S ∗
+      ⌜Perennial.EtcdGrove.Robust.walNz H ≠ []⌝ ∗ wal.crashImageR c.γ.cl S ((walRead H).getD walFresh) ∗
+      allocPendR γw (1 : Qp).half ∗
       walWOR (memberWalLoc (memberNameD d i)) c.γ.cl (memberIdD d i)
       (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) cfg γw w pair)
     readR := readRR
@@ -290,11 +292,11 @@ theorem seam_open_record (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
     codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ ∃ g : GName, sdAtR γw g γf := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, #Hb, #Hcv, #Hrows, #Hrec⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hcv, #Hrows, #Hrec⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hb Hcv Hrows Hrec
+    iframe Hr Hnz Hci Hb Hcv Hrows Hrec
   iexact Hrec
 
 /-- I-W, I-R, I-S. Combine the exact success row of the walk with the
@@ -351,11 +353,11 @@ theorem seam_code_rows (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
     codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ memberRowsD c d bl i := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, #Hb, #Hcv, #Hrows, #Hrec⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hcv, #Hrows, #Hrec⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hb Hcv Hrows Hrec
+    iframe Hr Hnz Hci Hb Hcv Hrows Hrec
   iexact Hrows
 
 /-- I-W, I-B. Compare a recovered backend's provenance with the
