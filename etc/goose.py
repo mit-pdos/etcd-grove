@@ -3837,8 +3837,43 @@ def expand_comment_tabs(top):
                 f.write("".join(out))
 
 
+# --export-ast DIR: instead of translating, export each piece's packages with goose-ast (Lean
+# goose's input, Perennial's goose/cmd/goose-ast) to DIR/<root>/, as the translator loads them
+EXPORT_AST = None
+
+
+def export(proj, src, bindir, desc):
+    """Export `proj`'s packages with goose-ast (the inputs, flags and configs of `translate`), to
+    EXPORT_AST/<root or Main>/, and record each piece's packages in EXPORT_AST/manifest/<proj>.json."""
+    out = tempfile.mkdtemp(prefix="goose-ast-", dir=WORK)
+    try:
+        env = module_models_env(proj, src, std_models_env(proj), out)
+        overlay = model_overlay(proj, src, env, out)
+        manifest = []
+        for i, (root, lean_roots, packages, owned) in enumerate(pieces(proj)):
+            config = os.path.join(ROOT, root, "Code")
+            args = [a for r in lean_roots for a in ("-lean-root", r)]
+            args = ["-tags", ",".join(BUILD_TAGS + (proj.tags or []))] + args
+            if overlay and i == 0:
+                args = ["-overlay", overlay] + args
+            dest = os.path.join(EXPORT_AST, root or "Main")
+            run([os.path.join(bindir, "goose-ast")] + args +
+                ["-out", dest, "-configdir", config, "-dir", src] + packages, env=env)
+            manifest.append({"root": root, "owned": list(owned), "others": others_owned(root, owned),
+                             "packages": list(packages)})
+        os.makedirs(os.path.join(EXPORT_AST, "manifest"), exist_ok=True)
+        with open(os.path.join(EXPORT_AST, "manifest", proj.name + ".json"), "w") as f:
+            json.dump({"project": proj.name, "desc": desc, "pieces": manifest}, f, indent=1)
+        print(f"goose.py: {proj.name}: exported ({desc})")
+        return True
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
 def translate(proj, src, bindir, perennial_rev, desc, check):
     """Translate `proj`; return True if the checked-in translation is (now) up to date."""
+    if EXPORT_AST is not None:
+        return export(proj, src, bindir, desc)
     out = tempfile.mkdtemp(prefix="goose-", dir=WORK)
     try:
         # path relative to ROOT -> (new content or None, old content or None)
@@ -3909,7 +3944,14 @@ def main():
     ap.add_argument("--project", action="append", choices=names)
     ap.add_argument("--src", action="append", default=[], metavar="NAME=DIR")
     ap.add_argument("--perennial", default=os.environ.get("PERENNIAL_DIR"))
+    ap.add_argument("--export-ast", metavar="DIR",
+                    help="instead of translating, export the packages with goose-ast (Lean goose's "
+                    "input) to DIR/<root>/, with the translator's flags and configs (needs a "
+                    "Perennial with goose/cmd/goose-ast: --perennial)")
     args = ap.parse_args()
+    global EXPORT_AST
+    if args.export_ast:
+        EXPORT_AST = os.path.abspath(args.export_ast)
     # the pinned toolchain from its copy outside the module cache (pinned_goroot says why), for
     # every go command: the translator's build, the translations, the prophecy patches' checks
     goroot = pinned_goroot()
@@ -3947,7 +3989,8 @@ def main():
 
     bindir = os.path.join(WORK, "bin")
     os.makedirs(bindir, exist_ok=True)
-    run(["go", "build", "-o", bindir + os.sep, "./goose/cmd/goose", "./goose/cmd/proofgen"],
+    run(["go", "build", "-o", bindir + os.sep, "./goose/cmd/goose", "./goose/cmd/proofgen"] +
+        (["./goose/cmd/goose-ast"] if EXPORT_AST else []),
         cwd=perennial, env=host_env())
 
     # the projects at once ($GOOSE_JOBS lanes, default 4): each translation is independent (its
