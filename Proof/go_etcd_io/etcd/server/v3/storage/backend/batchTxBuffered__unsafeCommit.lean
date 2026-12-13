@@ -290,7 +290,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     iunfold obsInX
     iframe HW HPk Ho
   have hA := armStep_of_obsIn γ P W Pk γ.db.ns _ st'.S nc (hF.trans bupd_intro)
-  -- (K-17, K-18; B1) the certificate input: nothing in plain mode; else the frame's split (`certK`'s left)
+  -- (K-17, K-18; B1) the certificate input: nothing in plain mode; else the frame's split (`certK`)
   ihave Hcert : cmtCertR γ P W Pkh Pr iprop(obsInX γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
       (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) st'.C st'.S md Hk $$ []
   · cases md with
@@ -298,7 +298,6 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     | crash i0 KB IC Out gic gout γt hh hKBt =>
       simp only [cmtCertR]
       unfold certKR
-      ileft
       iexists (dlR P st'.dl), iprop(Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')
       isplitr
       · ipureintro

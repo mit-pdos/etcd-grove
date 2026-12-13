@@ -33,7 +33,7 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pr Pl Hk b t bh ix lg st X Y stop m u hP hHk
+  intro γ P W Pk Pr Pl Hk b t bh ix lg st X Y stop m u hP
   wp_start as ⟨#Hh, #Hsave, #Hb, #Ht, Hl, HPk, HX, HPl, %Hpre, Hpay⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -55,7 +55,9 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
     · inext; iunfold csInv; iexists cs, false; iframe Hcs Hd Hcok
     iapply HΦ
     iexists st1
-    iframe Hl HPk HY HPl HHk Hpay
+    iframe Hl HPk HY HPl Hpay
+    isplitr
+    · iexists st1; iframe HHk; ipureintro; exact Or.inl rfl
     ipureintro; exact hookStep_of_save Hs1
   · -- dirty: the `confState` saved into `Meta`, one put
     wp_auto
@@ -98,13 +100,13 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
     · inext; iunfold csInv; iexists cs, false; iframe Hcs Hd Hcok
     obtain ⟨Hs2, hst2⟩ := Hs2
     have hrb : rbData P st2.S = rbData P st1.S := Hs2.2.2.2.1.trans Hs1.2.2.2.1.symm
-    ihave #HHk2 : iprop(□ Hk st2.S) $$ [HHk]
-    · rw [hst2]; iapply (hHk st1 vb2); iexact HHk
     ihave HPl : Pl (rbData P st2.S) $$ [HPl]
     · rw [hrb]; iexact HPl
     iapply HΦ
     iexists st2
-    iframe Hl HPk HY HPl HHk2 Hpay
+    iframe Hl HPk HY HPl Hpay
+    isplitr
+    · iexists st1; iframe HHk; ipureintro; exact Or.inr ⟨vb2, hst2⟩
     ipureintro; exact Hs2
 
 end proof

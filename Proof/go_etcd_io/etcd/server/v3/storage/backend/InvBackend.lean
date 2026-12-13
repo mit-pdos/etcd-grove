@@ -2517,6 +2517,75 @@ theorem kbIcLaw_old_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data
   imodintro
   iframe HK Ho Hic
 
+open Classical in
+/-- (I-L, I-B; backend-il lead 12, #92, ledger 2026-12-12 "CommitK in one update") **The client law of a commit, one
+update**: the payload `KB Dl Dn`, the batch lock's inputs at the new committed data `S` (the deleted entries' view `X`
+named) and the hook's certificate `□ Hk S` step the payload to `(if S = Dn then Dl else Dn, S)` by an update at the
+commit point's mask, which gives the inputs back. Nothing persistent about `S` leaves the update: the client consumes
+its stage-specific evidence in the very update that steps its payload (`kbStageB_step_obs`), where `kbIcLaw` returned a
+reusable `□ IC Dn S` (refuted for the born store: `kbStageIC_before_finalize`). The commit invariant keeps it
+(`cmtInvKc`); old clients give it from `kbStepI` and `kbIcLaw` (`kbCmtLaw_of_ic`). -/
+def kbCmtLaw (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data) (X : VData), KB Dl Dn -∗ obsInX γ P W Pk S X -∗ □ Hk S -∗
+    |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> KB (if S = Dn then Dl else Dn) S ∗ obsInX γ P W Pk S X)
+
+instance kbCmtLaw_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (Hk : Data → IProp GF) : Persistent (kbCmtLaw γ P W Pk KB Hk) := by
+  unfold kbCmtLaw; infer_instance
+
+open Classical in
+/-- (I-L; backend-il lead 12) **`kbCmtLaw` at the view-indexed resource `Pr`** (`kbIcLawR`'s analogue): `Pr` at the
+new data's rest view beside the inputs, given back. -/
+def kbCmtLawR (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : Data → Data → IProp GF) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data) (X : VData), KB Dl Dn -∗ obsInX γ P W Pk S X -∗ Pr (rbData P S) -∗ □ Hk S -∗
+    |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> KB (if S = Dn then Dl else Dn) S ∗ obsInX γ P W Pk S X ∗ Pr (rbData P S))
+
+instance kbCmtLawR_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : Data → Data → IProp GF) (Hk : Data → IProp GF) : Persistent (kbCmtLawR γ P W Pk Pr KB Hk) := by
+  unfold kbCmtLawR; infer_instance
+
+/-- (I-L) A law that does not read `Pr` is one at every `Pr`. -/
+theorem kbCmtLawR_of (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : Data → Data → IProp GF) {Hk : Data → IProp GF} :
+    kbCmtLaw (GF := GF) γ P W Pk KB Hk ⊢ kbCmtLawR γ P W Pk Pr KB Hk := by
+  iintro #Hl
+  iunfold kbCmtLaw at Hl
+  iunfold kbCmtLawR
+  iintro !> %Dl %Dn %S %X HK Ho HPr #HHk
+  imod Hl $$ %Dl %Dn %S %X HK Ho HHk with ⟨HK, Ho⟩
+  imodintro
+  iframe HK Ho HPr
+
+/-- (I-L) At the trivial `Pr` the law is `kbCmtLaw`. -/
+theorem kbCmtLaw_of_R_true (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (KB : Data → Data → IProp GF) {Hk : Data → IProp GF} :
+    kbCmtLawR (GF := GF) γ P W Pk (fun _ => iprop(True)) KB Hk ⊢ kbCmtLaw γ P W Pk KB Hk := by
+  iintro #Hl
+  iunfold kbCmtLawR at Hl
+  iunfold kbCmtLaw
+  iintro !> %Dl %Dn %S %X HK Ho #HHk
+  imod Hl $$ %Dl %Dn %S %X HK Ho [] HHk with ⟨HK, Ho, -⟩
+  · itrivial
+  imodintro
+  iframe HK Ho
+
+/-- (I-L) **An old client's law gives the one-update law**: the certificate `kbIcLaw` returns, used at once by the
+step law `kbStepI` inside the same update. -/
+theorem kbCmtLaw_of_ic (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) {Hk : Data → IProp GF} :
+    kbStepI (GF := GF) KB IC ∗ kbIcLaw γ P W Pk KB IC Hk ⊢ kbCmtLaw γ P W Pk KB Hk := by
+  iintro ⟨#Hs, #Hl⟩
+  iunfold kbStepI at Hs
+  iunfold kbIcLaw at Hl
+  iunfold kbCmtLaw
+  iintro !> %Dl %Dn %S %X HK Ho #HHk
+  imod Hl $$ %Dl %Dn %S %X HK Ho HHk with ⟨HK, Ho, #Hic⟩
+  imod Hs $$ %Dl %Dn %S HK Hic with HK
+  imodintro
+  iframe HK Ho
+
 /-- **The backend's mode** (G1): `plain` (today's: `dbHalf` in the commit invariant), or `crash i0 KB`: bbolt's
 crash record of the file `i0` holds the half, with the client's payload `KB Dl Dn`: timeless (the invariant's
 content is opened under a later), with its step law, at the program's later credits (the crash laws'); and the
@@ -2563,7 +2632,7 @@ points through bbolt's crash-aware updates, `ncAU true`; the ghost steps as `|NC
 def cmtInvKc (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName)
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbIcLaw γ P W Pk KB IC Hk ∗
+  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbCmtLaw γ P W Pk KB Hk ∗
     bModeGic γ gic ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
     bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out ∗
     inv cmtN iprop(cmtBodyK γ P W Pk i0 KB γt ∨ (crashed ∗ token γt)))
@@ -2590,7 +2659,7 @@ def cmtInvKcH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoStr
     (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName)
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbIcLawR γ P W Pkh Pr KB IC Hk ∗
+  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbCmtLawR γ P W Pkh Pr KB Hk ∗
     bModeGic γ gic ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
     bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out ∗
     inv cmtN iprop(cmtBodyK γ P W Pk i0 KB γt ∨ (crashed ∗ token γt)))
@@ -2610,7 +2679,7 @@ theorem cmtInvKcH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap Go
   unfold cmtInvKc cmtInvKcH
   iintro ⟨#H1, #H2, #Hl, #H4⟩
   iframe H1 H2 H4
-  iapply kbIcLawR_of
+  iapply kbCmtLawR_of
   iexact Hl
 
 /-- (D11 (b) layer 2) `cmtInvKcH_Pk`'s converse at the trivial `Pr` (`kbIcLaw_of_R_true`). -/
@@ -2622,7 +2691,7 @@ theorem cmtInvKc_of_H_true (γ : BNames) (P : BParams) (W Pk : IProp GF)
   unfold cmtInvKc cmtInvKcH
   iintro ⟨#H1, #H2, #Hl, #H4⟩
   iframe H1 H2 H4
-  iapply kbIcLaw_of_R_true
+  iapply kbCmtLaw_of_R_true
   iexact Hl
 
 /-- (D11 probe, F1) **The commit invariant in the mode `md`, the law at `Pkh`**. -/
@@ -2669,100 +2738,94 @@ def BMode.goutOr : BMode hlc GF → GName → GName
   | .plain, g => g
   | .crash _ _ _ _ _ gout _ _ _, _ => gout
 
-/-- (K-15; B1, 2026-12-05, d6 §13.4) **A commit point's certificate input in crash mode**, for the new committed data
-`S` with the frame `F`: either the frame splits into the batch lock's inputs at `S` (with the deleted entries' view
-`X` named, `obsInX`) and a rest `R`, both ways (the commit point applies the client law `kbIcLaw` to the inputs, which
-gives them back, and puts the frame together again), or the certificate itself. -/
-def certK (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (Dn S : Data)
-    (IC : Data → Data → IProp GF) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop((∃ (X : VData) (R : IProp GF),
-      ⌜(F ⊢ obsInX γ P W Pk S X ∗ R) ∧ (obsInX γ P W Pk S X ∗ R ⊢ F)⌝ ∗ □ Hk S) ∨ □ IC Dn S)
+/-- (K-15; B1, 2026-12-05, d6 §13.4; backend-il lead 12, #92) **A commit point's certificate input in crash mode**, for
+the new committed data `S` with the frame `F`: the frame splits into the batch lock's inputs at `S` (with the deleted
+entries' view `X` named, `obsInX`) and a rest `R`, both ways (the commit point applies the client law `kbCmtLaw` to the
+inputs, which gives them back, and puts the frame together again), with the hook's certificate `□ Hk S`. (Until lead 12
+also the certificate `□ IC Dn S` itself, a disjunct no commit produced.) -/
+def certK (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (S : Data)
+    (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(∃ (X : VData) (R : IProp GF),
+      ⌜(F ⊢ obsInX γ P W Pk S X ∗ R) ∧ (obsInX γ P W Pk S X ∗ R ⊢ F)⌝ ∗ □ Hk S)
 
-/-- (K-15; B1) The certificate of `S` from the client law and a commit point's certificate input, the frame and the
-payload kept: an update at the commit point's mask. -/
-theorem certK_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (KB : Data → Data → IProp GF)
-    (Dl Dn S : Data) (IC : Data → Data → IProp GF) {Hk : Data → IProp GF} :
-    kbIcLaw (GF := GF) γ P W Pk KB IC Hk ∗ certK γ P W Pk F Dn S IC Hk ∗ KB Dl Dn ∗ F
-      ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ KB Dl Dn ∗ F ∗ □ IC Dn S := by
+open Classical in
+/-- (I-L; lead 12) The payload stepped by the client law and a commit point's certificate input, the frame kept: one
+update at the commit point's mask. -/
+theorem certK_step (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (KB : Data → Data → IProp GF)
+    (Dl Dn S : Data) {Hk : Data → IProp GF} :
+    kbCmtLaw (GF := GF) γ P W Pk KB Hk ∗ certK γ P W Pk F S Hk ∗ KB Dl Dn ∗ F
+      ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ KB (if S = Dn then Dl else Dn) S ∗ F := by
   iintro ⟨#Hl, Hc, HK, HF⟩
   unfold certK
-  icases Hc with (⟨%X, %R, %Hs, #HHk⟩ | #Hic)
-  · ihave HF := Hs.1 $$ HF
-    icases HF with ⟨Ho, HR⟩
-    iunfold kbIcLaw at Hl
-    icases Hl with #Hl
-    ihave Hu := Hl $$ %Dl %Dn %S %X HK Ho HHk
-    imod Hu with ⟨HK, Ho, #Hic⟩
-    imodintro
-    iframe Hic HK
-    iapply Hs.2
-    iframe
-  · imodintro
-    iframe HK HF Hic
+  icases Hc with ⟨%X, %R, %Hs, #HHk⟩
+  ihave HF := Hs.1 $$ HF
+  icases HF with ⟨Ho, HR⟩
+  iunfold kbCmtLaw at Hl
+  icases Hl with #Hl
+  imod Hl $$ %Dl %Dn %S %X HK Ho HHk with ⟨HK, Ho⟩
+  imodintro
+  iframe HK
+  iapply Hs.2
+  iframe
 
 /-- (D11 (b), R-bk) **`certK` with the view-indexed resource `Pr`**: the frame splits into the batch lock's inputs at
-`S`, `Pr` at `S`'s rest view and a rest `R`, both ways; or the certificate itself. -/
+`S`, `Pr` at `S`'s rest view and a rest `R`, both ways. -/
 def certKR (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (F : IProp GF)
-    (Dn S : Data) (IC : Data → Data → IProp GF) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop((∃ (X : VData) (R : IProp GF),
+    (S : Data) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(∃ (X : VData) (R : IProp GF),
       ⌜(F ⊢ obsInX γ P W Pk S X ∗ Pr (rbData P S) ∗ R) ∧ (obsInX γ P W Pk S X ∗ Pr (rbData P S) ∗ R ⊢ F)⌝ ∗
-      □ Hk S) ∨
-    □ IC Dn S)
+      □ Hk S)
 
-/-- The certificate of `S` from the client law at `Pr` and the input (`certK_get`'s, at `Pr`). -/
-theorem certKR_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (F : IProp GF) (KB : Data → Data → IProp GF) (Dl Dn S : Data) (IC : Data → Data → IProp GF) {Hk : Data → IProp GF} :
-    kbIcLawR (GF := GF) γ P W Pk Pr KB IC Hk ∗ certKR γ P W Pk Pr F Dn S IC Hk ∗ KB Dl Dn ∗ F
-      ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ KB Dl Dn ∗ F ∗ □ IC Dn S := by
+open Classical in
+/-- (I-L; lead 12) `certK_step` at `Pr`. -/
+theorem certKR_step (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (F : IProp GF) (KB : Data → Data → IProp GF) (Dl Dn S : Data) {Hk : Data → IProp GF} :
+    kbCmtLawR (GF := GF) γ P W Pk Pr KB Hk ∗ certKR γ P W Pk Pr F S Hk ∗ KB Dl Dn ∗ F
+      ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ KB (if S = Dn then Dl else Dn) S ∗ F := by
   iintro ⟨#Hl, Hc, HK, HF⟩
   unfold certKR
-  icases Hc with (⟨%X, %R, %Hs, #HHk⟩ | #Hic)
-  · ihave HF := Hs.1 $$ HF
-    icases HF with ⟨Ho, HPr, HR⟩
-    iunfold kbIcLawR at Hl
-    icases Hl with #Hl
-    ihave Hu := Hl $$ %Dl %Dn %S %X HK Ho HPr HHk
-    imod Hu with ⟨HK, Ho, HPr, #Hic⟩
-    imodintro
-    iframe Hic HK
-    iapply Hs.2
-    iframe
-  · imodintro
-    iframe HK HF Hic
+  icases Hc with ⟨%X, %R, %Hs, #HHk⟩
+  ihave HF := Hs.1 $$ HF
+  icases HF with ⟨Ho, HPr, HR⟩
+  iunfold kbCmtLawR at Hl
+  icases Hl with #Hl
+  imod Hl $$ %Dl %Dn %S %X HK Ho HPr HHk with ⟨HK, Ho, HPr⟩
+  imodintro
+  iframe HK
+  iapply Hs.2
+  iframe
 
 /-- At `Pr` true, `certK`'s input is `certKR`'s. -/
-theorem certKR_true (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (Dn S : Data)
-    (IC : Data → Data → IProp GF) {Hk : Data → IProp GF} :
-    certK (GF := GF) γ P W Pk F Dn S IC Hk ⊢ certKR γ P W Pk (fun _ => iprop(True)) F Dn S IC Hk := by
+theorem certKR_true (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (S : Data)
+    {Hk : Data → IProp GF} :
+    certK (GF := GF) γ P W Pk F S Hk ⊢ certKR γ P W Pk (fun _ => iprop(True)) F S Hk := by
   unfold certK certKR
-  iintro (⟨%X, %R, %Hs, #HHk⟩ | #Hic)
-  · ileft
-    iexists X, R
-    iframe HHk
-    ipureintro
-    constructor
-    · refine Hs.1.trans ?_
-      iintro ⟨Ho, HR⟩
-      iframe Ho HR
-    · refine (?_ : _ ⊢ obsInX γ P W Pk S X ∗ R).trans Hs.2
-      iintro ⟨Ho, -, HR⟩
-      iframe Ho HR
-  · iright
-    iexact Hic
+  iintro ⟨%X, %R, %Hs, #HHk⟩
+  iexists X, R
+  iframe HHk
+  ipureintro
+  constructor
+  · refine Hs.1.trans ?_
+    iintro ⟨Ho, HR⟩
+    iframe Ho HR
+  · refine (?_ : _ ⊢ obsInX γ P W Pk S X ∗ R).trans Hs.2
+    iintro ⟨Ho, -, HR⟩
+    iframe Ho HR
 
 /-- (D11 (b)) **A commit point's certificate input in the mode `md`, at the held resource `Pkh` and `Pr`**. -/
 def cmtCertR (γ : BNames) (P : BParams) (W Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF) (F : IProp GF)
     (Dn S : Data) (md : BMode hlc GF) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(True)
-  | .crash _ _ IC _ _ _ _ _ _ => certKR γ P W Pkh Pr F Dn S IC Hk
+  | .crash _ _ _ _ _ _ _ _ _ => certKR γ P W Pkh Pr F S Hk
 
 /-- (K-15) **What the opener's fresh-names update gives beyond `W γ ∗ Pk γ ∗ K γ`, in the mode `md`**: nothing in
-plain mode, the client law of the certificate at the backend's names in crash mode (`cmtInvKc` keeps it). -/
+plain mode, the client's one-update commit law at the backend's names in crash mode (`kbCmtLaw`, lead 12; `cmtInvKc`
+keeps it). -/
 def kbIcM (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(emp)
-  | .crash _ KB IC _ _ _ _ _ _ => kbIcLaw γ P (W γ) (Pk γ) KB IC Hk
+  | .crash _ KB _ _ _ _ _ _ _ => kbCmtLaw γ P (W γ) (Pk γ) KB Hk
 
 /-- (K-15) **A commit point's certificate input in the mode `md`**: nothing in plain mode, `certK` in crash mode, at
 the committed data `Dn` the commit starts from (d6 (3b)). -/
@@ -2770,7 +2833,7 @@ def cmtCert (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (Dn S :
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   match md with
   | .plain => iprop(True)
-  | .crash _ _ IC _ _ _ _ _ _ => certK γ P W Pk F Dn S IC Hk
+  | .crash _ _ _ _ _ _ _ _ _ => certK γ P W Pk F S Hk
 
 /-- (d6 (3b), 2026-12-07) **The data `D` synced, as the backend's mode says** (persistent): nothing at the plain tag;
 the client's output `Out D` in crash mode (`kbSyncI`), at the output saved at the tag's `gout`. -/
