@@ -452,6 +452,62 @@ theorem bornRep_focusOK {T : Type} (c : DataNU) (eqD : backend.Data → backend.
   isimp only [dataBodyB]
   iframe Hc Hw
 
+/-- (Data/K1 lead 32, ledger "the snap link window" item 5) **The snap window opened on the representation**
+(`restCB_snapOpen`): at the view `rest none none`, with the member directory made, either there is no snapshot
+directory and code takes the window (the view at `rest none none (some (true, none))`), or there is one (an earlier
+attempt's, durable) and nothing is opened. -/
+theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
+    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) (R' : Roots) {Em : CoPset} (hE : ↑osShN ⊆ Em) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ osSharedInv (L := atCtxD L) R' -∗ Robust.dataPin g.γR R' -∗ memberMadeB c L g -∗
+      dataRepB c eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ={Em}=∗
+      (∃ (jm : Ino) (h1 : NamesH), ⌜RootsOk R' ∧ h1.cur !! go!"snap" = none ∧
+          restrictN (.only [go!"snap"]) h1.cur = h1.cur⌝ ∗
+        memberAtB c L g.γR jm ∗
+        osPathS (L := atCtxD L) R' (child c.dd go!"member") (DFrac.own (1 : Qp).half.half) jm ∗
+        osNames (L := atCtxD L) jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h1 ∗
+        osCallPerm (L := atCtxD L) (callKey R' c.dd) 1 ∗
+        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some (true, none)))) ∨
+      ((∃ (jd js : Ino), ⌜(c.dd, jd) ∈ R'⌝ ∗ osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js) ∗
+        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none)) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Hsi #HpR' #Hmm Hrep Hv
+  iunfold dataRepB at Hrep
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
+  subst hph
+  isimp only [dataBodyB] at Hb
+  icases Hb with ⟨Hc, Hw⟩
+  imod restCB_snapOpen c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g g.γM d R' hE $$ Hsi HpR' Hmm Hc
+    with (⟨%jm, %h1, %hf, #HmA, Hp, Hh, Hq, Hc⟩ | ⟨Hsp, Hc⟩)
+  · imod ghostVar_update_halves (BornPh.rest none none (some (true, none))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+    imodintro
+    ileft
+    iexists jm, h1
+    iframe HmA Hp Hh Hq Hv
+    isplitr; · ipureintro; exact hf
+    iunfold dataRepB
+    iexists d
+    iframe Hd Hl1 Hl2 Hrow Hrel
+    iexists n
+    iframe Hn Hpf
+    iexists (BornPh.rest none none (some (true, none)))
+    iframe Hv'
+    isimp only [dataBodyB]
+    iframe Hc Hw
+  · imodintro
+    iright
+    iframe Hsp Hv
+    iunfold dataRepB
+    iexists d
+    iframe Hd Hl1 Hl2 Hrow Hrel
+    iexists n
+    iframe Hn Hpf
+    iexists (BornPh.rest none none)
+    iframe Hv'
+    isimp only [dataBodyB]
+    iframe Hc Hw
+
 /-- (I-F, I-B; Data/K1 lead 31, ledger "the snap link window" item 5) **The snap `mkdir` lender's state**: code's
 quarter of the member directory's `snap` link claim (its names `snap`'s only), the member directory `jm`
 (`memberAtB`), and code's half of the view at the snap window while `snap` names nothing (none after: the view's half
