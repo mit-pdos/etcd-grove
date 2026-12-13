@@ -186,16 +186,6 @@ committed entry. `metaTMR` has it at the open (its stored pair is `γ.m0` then);
 def m0Cert (cl : Cluster) (γ : ApplyNames) : IProp GF :=
   iprop(⌜γ.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γ.m0.1 γ.m0.2)
 
-/-- In the window the stored index (`consInvAt`'s `mi`) is the opened one. -/
-theorem mi_win {γ : ApplyNames} {s : ApplyState} {mi : w64}
-    (Hmk : s.k ≠ W64 0 → uint.Z mi ≤ uint.Z s.k) (Hk0 : s.k = W64 0 → mi = γ.m0.1)
-    (Hw0 : uint.Z γ.m0.1 ≤ uint.Z mi) (hs : bootWinSt γ s) : mi = γ.m0.1 := by
-  by_cases hk : s.k = W64 0
-  · exact Hk0 hk
-  · rcases hs.2 with h | h
-    · exact absurd h hk
-    · have := Hmk hk; rw [h] at this; apply word.unsigned_inj; omega
-
 /-- **The timer's commit keeps the fact** (consumer end, route (i)). The commit stores the writer's pair `mm'` (the
 batch lock's `metaTMR`: its index is the protocol's mirror `mi`, its term the opened one or the keys written, and the
 pair certified). The protocol's state `s` is whatever the apply thread has reached (the session is the timer's: the
@@ -245,13 +235,14 @@ theorem bootView_hkCv (γ : ApplyNames) (γc : GName) (s : ApplyState) (m mc : M
       bootView γ m ∗ ghostVar γ.st (1 : Qp).half s ∗ hkCv γc m := by
   iintro ⟨Hv, Hs, Hc⟩
   iunfold bootView at Hv
-  icases Hv with ⟨%s1, Hs1, Hcu, %Hw⟩
+  icases Hv with ⟨⟨%s1, Hs1, Hcu, %Hw⟩, Hk⟩
   icombine Hs1 Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   obtain ⟨hw, rfl⟩ := Hw
   rw [hmc hw]
   iframe Hs Hc
   iunfold bootView
+  iframe Hk
   iexists s1
   iframe Hs1 Hcu
   ipureintro; exact ⟨hw, rfl⟩
