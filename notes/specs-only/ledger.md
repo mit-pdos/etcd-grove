@@ -48839,3 +48839,17 @@ ticket-carried IProp at the selected backend's stage, cap and receipt, threading
 `OpenSnapshotBackend` lock arguments (`metaTMR`'s `Ir`/`Q`), so it is checked against the freeze (LockInsideApply's specs,
 `hookRun`, `hookSpec`) before it is made. Until then `memOkS` asks for the old target at the member, as `memOk` did
 (`srvLentIC.law`'s `kbIcLaw`): no new refutable premise, but not dischargeable as stated.
+
+**(6) step C, item 1: `install.law`'s commit-law conjunct at the opener's actual parameters** (data-r5 lead 14,
+2026-12-13; #92 post "Step 1: the reshaped commit-law conjunct"). Defect: (5). Change (decided, untrusted): `install.law`
+takes the walk's actual lock row `Ir`, floor `Q` and view resource `Pr` (families over the backend's names) and returns
+the store's own lock row `Irs` and the certificate it needs from the hooks `Hks`; its commit conjunct becomes a spatial
+update, fired once at the open's fresh names `γB` inside `OpenSnapshotBackend`'s fresh-names update, giving `Irs γB` and
+`kbIcMR P (mvccW gx) (openSeedPk cl γ π0 P (Ir ∗ Irs) Q) (bm.at i) γB D (Pr γB) Hk` for every `Hk` with
+`□ (∀ S, Hk S -∗ Hks γB S)`; the output wand takes `openOutM … Pr Hk` at the same lock. The born store instantiates
+`Irs := gatePin δ · γb` (its pending pin set at `γB`, `wp_openStart`'s pattern), `Hks` the store part of
+`generationHk`, and its law by `cmtLastLawR_generation` (codex-1 `37b6bd45a72`). Freeze: `hookSpec`, LockInsideApply and
+`hookRun` are generic in `TM`/`Pk`; only call-site arguments move. Needs T3-open's opener at `Pr`/`Hk` (`openPreR`,
+`kbIcMR`, `cmtLastLawR`, `hooksOk … Pr Hk`; `z4-t3-open` `eb60e9e6ee0`, merged into data-r5 for this) and
+`OpenSnapshotBackend` generalized to `openPreR` (untrusted: proved over `OpenBackend.spec`). The hooks certifying `Hks` is
+the walk's premise, at `wp_openStart`'s shape (the same open item as the boot opener's).
