@@ -375,6 +375,20 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-13 — W02, I-B/I-S, fresh ceiling at Finalize
+
+- **Spec.** `backendB … true`, `backendHoB` and the stage transition in `DataBornFinalize`.
+- **Defect.** `bornROpen_run` takes the removal floor as the live install ceiling and
+  exports an existential ceiling. The first live take needs a known bound.
+- **Evidence.** `floorCeilB` bounds that floor by the backend's durable cap. At the
+  first `Finalize`, `preFinB_lt` and the two stage shares give a pre-Create durable
+  image in `kbStageB`. Its stored index is zero by `preCreateB_metaIdx`. The run
+  pin supplies the same cap name. Both run view halves are available here.
+- **Change.** Choose the fresh ceiling zero as part of the existing transition to
+  stage 2. Preserve it through the server's boot commits and the stage-3 handover.
+  No first-start assumption is imposed on a restart. No new state or token.
+- **Decision.** Accepted for the internal fresh path in #92.
+
 ## 2026-12-13 — W02, I-B/I-F, retain the backend chosen by Finalize through handover
 
 - **Spec.** The internal `DataUI.backendHoU` in `skel/Specs/BootOps.lean`, its FDB and FDU
