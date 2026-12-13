@@ -54327,3 +54327,36 @@ No new phase, ghost name, caller premise or trusted statement.
       delete keeps it so.
     - `mvccTxn_leaseDelete.law` and `lessor.Revoke.spec` are unchanged. A revoke at a cluster that grants leases
       takes the per-delete route (`srvPr_write`), which is not built here.
+
+### 2026-12-13 — Live snapshot lock initialization (I-L, I-B)
+
+Use the received file's own srvImageM and the receiver's log invariant
+to establish srvPr for rbData at the actual start window. The index
+is the length of that same committed prefix. Use the lock half from
+lsOwn_alloc, leaving the other half for the apply link. Share the open
+callback with the first start by taking the established srvPr at its
+input. This gives the floor seed and the batch lock the same image and
+physical names. No new cell, parent premise or trusted statement.
+
+### 2026-12-13 — Retire the outgoing backend at the live file open (I-B, I-L, I-S)
+
+The filesystem needs the incoming payload before it decides whether the
+open commits. Return notCrashed when accessing the outgoing commit
+invariant. Keep that invariant open across the member and file update,
+at the same pair. Use the old stage half and the reserved cap to present
+the incoming payload. A retry gets this payload back, restores the old
+stage, guard and cap and returns all reserved resources unchanged. Only
+success may leave the old timer a retirement receipt, release its guard
+and raise the floor at the reserved cap. No new invariant or parent
+premise. The live and retired alternatives refer to the file's identity.
+
+### 2026-12-13 · I-B, I-S · Keep the open record while the directory is running
+
+A replacement opens with the snapshot directory already running. Keep
+the running view, inode, cap, provenance and token. Its crash pin may
+name the registered commit invariant or the registered open record at
+that same tuple with one extra later credit. The latter follows the
+record's own handover to the commit invariant. Both ordinary recovery
+and recovery during a subsequent rename consume the token once and
+recover the same durable pair and payload. Code still needs the actual
+commit handle to use the writer. No new parent premise or ghost name.

@@ -124,7 +124,7 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   isimp only [BornPh.run, BornPh.inst] at Htr
   isimp only [BornPh.run, dataBodyB] at Hb
   icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   iunfold dataHandB at Hhand
   icases Hhand with ⟨#Hrest, #Hhi⟩
   iunfold restHB at Hrest
@@ -172,7 +172,7 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     iframe Hp Hnm Hnc0 Hfile Hip Hlit
     ipureintro; exact hhb
   imod ghostVar_update_halves (BornPh.running (some j) none u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
-  imod Hclose $$ [Hv' Hd Hl1 Hl2 Hpv Hrow Hn Hpf Htr Hcd Htd Hcm Hmr Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot] with -
+  imod Hclose $$ [Hv' Hd Hl1 Hl2 Hpv Hrow Hn Hpf Htr Hcd Htd Hcm Hmr Hsc Hdbn Hpk Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot] with -
   · inext
     iunfold dataRepB
     iexists d
