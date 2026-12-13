@@ -54058,3 +54058,21 @@ Decision: recorded (lead rules: no approval for untrusted changes).
      (`floorNz_restart` at `WalOpenLinked`'s boot pin, carried in `codeW` → `seamBasePr` → `seamHandoff`).
 - Untrusted (defs tier, I-W). No axiom, trusted text or final statement moves (checked at the push).
 Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-13 · I-S · The crash arms freeze the floor at the crashed WAL's evidence `pw` (WAL lead 87; lead 86's step-4/5 plan, codex-1 #92 7682692588)
+
+- **Defect:** `crashCoreF.law` (and the U/R laws) are still premises (`Holes.floorCore`): the arms freeze the floor at
+  `pw := True` (`floorRet_freezeAtT`), while the laws promise `floorRet γf d' (walSyncedIn (walOf w'))`. The floor rows
+  carry `□ (⌜0 < f⌝ → floorNz γf)` (lead 71's `floorAuth`), but nothing turns `floorNz γf` into the crashed WAL's evidence.
+- **Change:**
+  1. `floorPw γf WLb pw := □ (floorNz γf -∗ ⌜pw⌝) ∗ □ (∀ k, rmLiveB γf WLb k -∗ ⌜pw⌝)` (I-S), `floorRet_freezeNz` (by
+     cases on `0 < f`, then `floorRet_freezeAt`), `floorPw_true`.
+  2. The four arms (`bornRest_crash`, `bornROpen_crash`, `bornRun_crash`, `bornRen_crash`) take `(pw : Prop)` and a last
+     premise `floorPw γf WLb pw`, and return `floorRet … pw`; `bornRun_crash` also takes `hSp : ∀ Dl j, ¬ S Dl j → pw`
+     (a dropped image), `bornRen_crash` `hjpw : 0 < j → pw` (the renamed index, deleted from the images).
+  3. `dataStoreB_crashCore` takes `□ (floorNz γf -∗ ⌜walSyncedPos (walOf w)⌝)` (the member's HN wand) and returns
+     `floorRet γf d' (walSyncedIn (walOf w'))`; its run filter becomes `fun Dl j => ¬ pw ∨ ci(Dl) < j`. `crashCoreF.law`
+     gains that premise; `crashCoreF_law_holds` is `dataStoreB_crashCore`.
+  4. The U/R cores call the arms at `pw := True` until their own F proofs.
+- Untrusted (defs/proof tier, I-S). No axiom, trusted text or final statement moves.
+Decision: recorded (lead rules: no approval for untrusted changes).
