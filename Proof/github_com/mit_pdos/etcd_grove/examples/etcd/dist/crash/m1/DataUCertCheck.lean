@@ -32,10 +32,45 @@ theorem openCertU_zero (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   exact absurd rfl (gnAt_ne_zero g 0 hg)
 
 /-- I-F. The unrestricted walk premise requests certificates even for
-unallocated names. This is a check of the existing premise's domain. -/
+unallocated names. This records the obstruction in the former law. -/
 theorem bootCert_FDU_zero (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF)
-    (h : bootCert.law (FDU c img p lim L)) : ⊢ (False : IProp GF) :=
+    (h : ∀ γd, ⊢ (FDU c img p lim L).openCertU γd) : ⊢ (False : IProp GF) :=
   (h 0).trans (openCertU_zero c img p lim L)
+
+/-- I-F, I-B. The handle fixes the backend generation. The producer needs
+the hook law only at the names in this handle, and the call retains both
+the invariant and the pre-open resources at those same names. -/
+theorem bootCert_FDU_iff (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (p : BackendPU GF) (limit : w64) (L : GooseLocalGS GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+    bootCert.law (FDU c img p limit L) ↔
+      ∀ (γd : GName) (g : DataGU), gnAt g γd →
+        dataStoreInvU c (img L) g γd ∗ dataCodePreUS c (img L) g ⊢
+        (dataStoreInvU c (img L) g γd ∗ dataCodePreUS c (img L) g) ∗
+        □ ∀ lim : w64, openCertDefU p.cl lim g := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  simp only [bootCert.law, FDU, openCertU, isDataStoreUS]
+  constructor
+  · intro h γd g hg
+    iintro H
+    ihave Hboth := h γd $$ [H]
+    · iexists g
+      iframe H
+      ipureintro; exact hg
+    icases Hboth with ⟨⟨%g₁, %hg₁, Hinv, Hpre⟩, ⟨%g₂, %hg₂, Hcert⟩⟩
+    obtain rfl := gnAt_agree hg hg₁
+    obtain rfl := gnAt_agree hg hg₂
+    iframe
+  · intro h γd
+    iintro ⟨%g, %hg, H⟩
+    ihave ⟨H, Hcert⟩ := h γd g hg $$ H
+    isplitl [H]
+    · iexists g
+      iframe H
+      ipureintro; exact hg
+    · iexists g
+      iframe Hcert
+      ipureintro; exact hg
 
 end Perennial.EtcdGrove.etcd_dist.Skel

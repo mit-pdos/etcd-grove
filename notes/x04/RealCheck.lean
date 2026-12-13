@@ -1,7 +1,7 @@
-/- X04 diagnostic for #92. Run with lake env lean after building RealRowsLinked.
+/- X04 diagnostic for #92. Run with lake env lean after building RealFreshLinked.
 This file is outside the library. Its named holes list integration work. The result
 must never be used as a proof or imported by any production module. -/
-import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealFreshLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 import Lean
 
@@ -140,7 +140,7 @@ theorem W06_walk :
     imgRestart.law (realR d π bl c i) (inputs π bl c d i).seams c d i := by sorry
 
 /-- W02. Finish the fresh walk, including the W49 and D53/D54 caller obligations. -/
-theorem W02_fresh
+theorem W02_bootstrap
     (hTouch : ∀ (L : GooseLocalGS etcdDistGF) cfg, (realR d π bl c i).cfgOk cfg →
       dataU.touchData.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FD L) cfg ∧
       dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FD L) cfg)
@@ -152,7 +152,9 @@ theorem W02_fresh
       (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
       ∀ cfg, (realR d π bl c i).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FW L) cfg) :
-    newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i := by sorry
+    ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      bootstrap.specFresh (realR d π bl c i) L := by sorry
 
 /-- W09/W10. Link the common Start proof to the full post. -/
 theorem W09_W10_start :
@@ -165,6 +167,7 @@ open _root_.Perennial.EtcdGrove.etcd_dist.Skel.Pending
 theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    (hfips : crypto.fips140.GodebugFips140Off)
     [π : NetProtoGS] (bl : List LogEntry) (c : ClusterNames) (i : Nat)
     (hs : Robust.MemberDiskI.StartOk c d bl) : ImgR.Hyps (realR d π bl c i) c d bl i :=
   X04.hyps c d bl i (inputs π bl c d i) Hd Hcls hb he hs
@@ -174,8 +177,9 @@ theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
      W33_walOpen bl c d i Hd Hcls hb he hs,
      W41_D39_D40_alloc bl c d i Hd Hcls hb he hs⟩
     (W07_core bl c d Hd Hcls hb he hs π) (W06_walk bl c d i Hd Hcls hb he hs)
-    (W02_fresh bl c d i Hd Hcls hb he hs
-      (X04.touch c d bl i (inputs π bl c d i)) (X04.create c d bl i (inputs π bl c d i)))
+    (X04.fresh_of_bootstrap c d bl i (inputs π bl c d i) Hd Hcls hb he hfips hs
+      (W02_bootstrap bl c d i Hd Hcls hb he hs
+        (X04.touch c d bl i (inputs π bl c d i)) (X04.create c d bl i (inputs π bl c d i))))
     (W09_W10_start bl c d i Hd Hcls hb he hs)
 
 end member
@@ -219,7 +223,7 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
   exact etcdBootCOff_img d Hd Hcls σs σc σn Hp Hfips Hmux hb (realR d)
-    (realR_hyps d Hd Hcls hb he) (fun L => hServe L)
+    (realR_hyps d Hd Hcls hb he Hfips) (fun L => hServe L)
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 
