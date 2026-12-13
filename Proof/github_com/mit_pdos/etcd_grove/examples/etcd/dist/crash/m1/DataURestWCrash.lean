@@ -53,7 +53,7 @@ theorem lvlRow_some (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoStri
       lvlTouch L h w ∗
       osSpineDur (hG := ⟨G, atCtxD L⟩) j [child] x.1) := by
   unfold lvlRow
-  simp only [Option.toList_some, List.map_cons, List.map_nil, orow_some, reduceCtorEq, false_implies,
+  simp only [lvlOff, lvlLink, Option.toList_some, List.map_cons, List.map_nil, orow_some, reduceCtorEq, false_implies,
     _root_.and_true]
 
 /-- A level at the child's value `none`: the whole claim, the child absent. -/
@@ -63,7 +63,7 @@ theorem lvlRow_none (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoStri
       osNames (L := atCtxD L) j (.except []) (lvlDq w) h ∗
       lvlTouch L h w ∗ iprop(emp)) := by
   unfold lvlRow
-  simp only [Option.toList_none, List.map_nil, orow_none, _root_.forall_const]
+  simp only [lvlOff, lvlLink, Option.toList_none, List.map_nil, orow_none, _root_.forall_const]
 
 /-- The probe row reads only the claim's `.touch`. -/
 theorem touchLeft_congr (L : GooseLocalGS GF) {h h' : NamesH} (e : h.cur !! go!".touch" = h'.cur !! go!".touch") :

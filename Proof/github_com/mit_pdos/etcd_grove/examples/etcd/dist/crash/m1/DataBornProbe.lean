@@ -229,7 +229,7 @@ theorem lvlRow_probeCloseN (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child :
 theorem lvlRow_some_fstW (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : GoString) (x : Ino × NamesH)
     (y : NamesH) (w : Bool) : lvlRow L j h0 child (some x) w ⊢ lvlRow L j h0 child (some (x.1, y)) w := by
   unfold lvlRow
-  simp only [orow_some, Option.toList_some, List.map_cons, List.map_nil]
+  simp only [lvlOff, lvlLink, orow_some, Option.toList_some, List.map_cons, List.map_nil]
   iintro ⟨%hp, Hn, Ht, Hs⟩
   iframe Hn Ht Hs
   ipureintro; exact ⟨hp.1, hp.2.1, fun h => by cases h⟩
@@ -474,7 +474,7 @@ theorem restCB_probeCloseD (c : DataNU) (eqD : backend.Data → backend.Data →
   ihave Hl0 := lvlRow_probeCloseN L jd hd go!"member" om $$ [Hl0 Hh Ht]
   · iframe Hl0 Hh Ht
   rcases os with _ | s
-  · isimp only [probeQ] at Hroot
+  · isimp only [winQ, probeQ] at Hroot
     ihave Hroot := dataRootCBw_closeN c L R q $$ [Hroot Hq]
     · iframe Hroot Hq
     iunfold restCB
@@ -504,7 +504,7 @@ theorem lvlRow_spine (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoStr
       osSpineDur (hG := ⟨G, Robust.atCtxD L⟩) j [child] x.1 := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   unfold lvlRow
-  simp only [orow_some]
+  simp only [lvlOff, lvlLink, orow_some]
   iintro ⟨%hp, Hn, Ht, #Hs⟩
   iframe Hn Ht Hs
   ipureintro; exact hp
@@ -671,7 +671,7 @@ theorem restCB_probeCloseM (c : DataNU) (eqD : backend.Data → backend.Data →
   ihave Hl0 := lvlRow_w L jd hd go!"member" (some (J, h)) (probeAt (some (true, h, q, J, os.isSome)) false)
     (probeAt none false) rfl $$ Hl0
   rcases os with _ | s
-  · isimp only [probeQ] at Hroot
+  · isimp only [winQ, probeQ] at Hroot
     ihave Hroot := dataRootCBw_closeN c L R q $$ [Hroot Hq]
     · iframe Hroot Hq
     iunfold restCB

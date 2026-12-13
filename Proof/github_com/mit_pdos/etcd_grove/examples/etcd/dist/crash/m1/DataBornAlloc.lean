@@ -76,7 +76,7 @@ theorem restFirstB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
       refine ⟨probeSettled_of_settled hset ht, fun K b hb => ?_, fun _ => hm⟩
       rw [hset K b] at hb
       exact hin b hb
-    simp only [Option.toList_none, List.map_nil, orow_none]
+    simp only [lvlOff, lvlLink, Option.toList_none, List.map_nil, orow_none]
     iframe Hn Htl
   isplitr; · simp only [orow_none]; iempintro
   isplitl [Ha]

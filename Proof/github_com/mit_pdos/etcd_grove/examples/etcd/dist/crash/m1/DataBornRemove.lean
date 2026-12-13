@@ -158,7 +158,7 @@ theorem commitLbOr_max (L : GooseLocalGS GF) (n N : Nat) :
 theorem lvlRow_some_fst (L : GooseLocalGS GF) (j : Ino) (h0 : NamesH) (child : GoString) (x : Ino × NamesH)
     (y : NamesH) : lvlRow L j h0 child (some x) ⊢ lvlRow L j h0 child (some (x.1, y)) := by
   unfold lvlRow
-  simp only [orow_some, Option.toList_some, List.map_cons, List.map_nil]
+  simp only [lvlOff, lvlLink, orow_some, Option.toList_some, List.map_cons, List.map_nil]
   iintro ⟨%hp, Hn, Ht, Hs⟩
   iframe Hn Ht Hs
   ipureintro; exact ⟨hp.1, hp.2.1, fun h => by cases h⟩
