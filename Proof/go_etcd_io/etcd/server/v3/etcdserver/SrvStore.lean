@@ -23,6 +23,7 @@ lead 13, ledger 2026-12-13, "the commit obligation in the ticket"). Defs tier: d
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapLiveDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentMode
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
@@ -86,7 +87,8 @@ abbrev SrvStore.install.law (S : SrvStore GF) : Prop :=
     (D : Data) (γo : DBNames) (F : Fs.Ino → IProp GF) (dsn : GoString),
     S.icLaw cl → Robust.dbLive D → 0 < uint.nat j → uint.nat j = S.idx D → ciKeys P →
     config.backendPathOf S.dd = Fs.child dsn go!"db" →
-    ⊢ □ S.Cb (uint.nat j) -∗ S.Tkn i0 J j D -∗
+    ⊢ □ S.Cb (uint.nat j) -∗
+      (∃ m : Membership, confAt cl (uint.nat j) m ∗ confRowW cl j D m) -∗ S.Tkn i0 J j D -∗
       |==> ∃ (bm : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
           (Qr : Fs.Ino → IProp GF),
         ⌜∀ i : Fs.Ino, (bm.at i).tagOf = some i⌝ ∗
