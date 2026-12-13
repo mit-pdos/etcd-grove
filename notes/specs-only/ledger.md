@@ -50702,3 +50702,20 @@ membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.spec
   consumers must retain the link through the life of the running server.
 - Untrusted proof and intermediate contracts only. Strengthens the caller precondition and
   changes the built row's link. No change to trusted models, axioms or final theorem text.
+
+## I-L. Thread the actual link across the start boundary (#92 7670538413, 7670586494, 2026-12-13)
+
+- A persistent invariant for the product cannot be opened by a caller that only knows
+  how to restore the server component. Preserve the same link at the fresh build, the
+  common built row, Start, start, run and the running server. Generic callers pass the
+  existing server link by default. The fresh path uses the physical writer with the
+  installed flag, boot log length and server late slot. No projection of invariants.
+- Add trailing link parameters to srvBuiltRCL, isServerBuiltCL, isServerC and
+  isServerRunCL. Expose the selected link to builtRF and the startup contracts. The
+  running server still has the same late publication and lend protocol.
+- The member's original raft and its generation's registered raft differ only in reg.
+  Preserve the original read names for the data model, with the log bound transported
+  across that registry change.
+- Untrusted intermediate contracts. Parameterizing preserves existing statements
+  at the default and requires the live writer steps at the product. No weakening of
+  the final claim and no change to trusted code or axioms.
