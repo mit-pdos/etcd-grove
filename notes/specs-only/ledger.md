@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-13 I-S, I-R, I-W. Carry a receiver receipt with the installed snapshot (#92 7663993433, 7664627008 C, zeldovich-codex-1)
+
+- **Defect and evidence.** The server's saved-file token is indexed by a directory.
+  Neither a sender nor the directory knows the receiver's current data store.
+  In `InvRawnode.lean`, `restoreLedger_step` extends `localInstallations` at a
+  successful restore, and `restoreLedger_ready` selects the installed snapshot
+  later via `handoutOrigins`. The current row remembers only the index. Thus the
+  directory and the handout cannot supply the independent WAL premise in
+  `raftNode__start.lean` at a received snapshot.
+- **Decision.** Bind the optional pair of data floor and receipt-map names to
+  the fresh Raft applied-floor name at attachment using `mono_nat_own_alloc_strong`.
+  Prove both uniqueness and infinitude, including for ordinary callers choosing
+  no receipt policy. Do not require a client to decode another layer's name.
+  The data layer separately uses its `rcAtF` witness and either a persistent receipt
+  or the durable floor. These alternatives reflect held and already released data.
+  Leave both authorities and the directory evidence where they were.
+- **Spec and polarity.** Strengthen the allocation post and expose the receiver
+  binding through StartNode, RestartNode, the bootstrap wrapper and the server
+  step interface. The receiving Process and Step paths, including the raw Step
+  contracts, require evidence on an incoming snapshot only when a pair was
+  chosen. Pass it in `netP` and keep it for the same index in every member of
+  `localInstallations`. Strengthen Ready's installed-snapshot post by that evidence.
+  The WAL callback may require it alongside the saved file. Plain deliveries
+  have no additional evidence to produce. The handler still needs to issue the
+  data receipt before invoking a configured Process. No new authority or change
+  to the global cluster, trusted model or final statement.
+
 ## 2026-12-13 I-S, I-W, I-R. Pin the incoming snapshot to the receiving node (#92 7663993433, 7664627008 C, zeldovich-codex-1)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/node__Step.lean` (`node.Step.spec`), its sealed
