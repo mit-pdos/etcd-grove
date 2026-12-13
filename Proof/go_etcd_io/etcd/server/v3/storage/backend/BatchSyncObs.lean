@@ -28,4 +28,17 @@ def backend.alarmSyncObs (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (S : GoString → Prop) (r : GMap GoString BktData) (Q : IProp GF) : IProp GF :=
   iprop(rbOwnIn γ S r -∗ batchSyncObs γ P W Pk Pr b qo iprop(rbOwnIn γ S r ∗ Q))
 
+
+/-- I-B. The empty observation: the writer's resources back, unchanged. -/
+theorem backend.alarmSyncObs_true (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (b : Loc) (qo : Qp)
+    (S : GoString → Prop) (r : GMap GoString BktData) :
+    ⊢ alarmSyncObs γ P W Pk Pr b qo S r iprop(True) := by
+  iunfold alarmSyncObs
+  iintro Hrb
+  iunfold batchSyncObs
+  iintro %st %t %db %_ Hph Hg HW HPk HPr Ho Hnc
+  imodintro
+  iframe Hph Hg HW HPk HPr Ho Hnc Hrb
+
 end Perennial.EtcdGrove

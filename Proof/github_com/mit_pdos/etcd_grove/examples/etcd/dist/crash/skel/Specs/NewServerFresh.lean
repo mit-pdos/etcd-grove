@@ -103,6 +103,9 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
     ρ.rd.kv.log0 = [[], []] →
     -- (D67 lead 12; stage 1, auth off, as `NewServer.specRCore`) the boot's meta-read mode `!au = true`
     ρ.rd.kv.au = false →
+    -- (I-L; G1, D67 leads 18-19) no lease grant in the cluster (theorem A's `lmOf d = .none`): the store's lease deletes
+    -- keep the installed `srvPr` (`srvPr_rbUpdAll_noGrant`)
+    ρ.rd.kv.lg = false →
     mvcc.batchLimitOk cfg.CompactionBatchLimit' →
     v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
     v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →

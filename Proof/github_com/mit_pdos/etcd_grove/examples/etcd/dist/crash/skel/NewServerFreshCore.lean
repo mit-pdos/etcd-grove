@@ -28,6 +28,7 @@ public import Spec.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
 public import Spec.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.clusterRestLaw
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthKitPr
 public import Spec.go_etcd_io.etcd.server.v3.auth.NewTokenProvider
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__PeerDialTimeout
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
@@ -36,6 +37,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__NewUberApplier
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getTxPostLockInsideApplyHook
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__restoreAlarms
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__restoreAlarmsObs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmGet
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.addFeatureGateMetrics
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
@@ -235,7 +237,7 @@ theorem NewServer.wp_proofFreshCore
     (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
-    (hTP : authSrvTPAt (GF := GF) (hG := hG) true)
+    (hTP : authSrvTPAtP (GF := GF) (hG := hG) true)
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
     (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
@@ -257,7 +259,7 @@ theorem NewServer.wp_proofFreshCore
     (h28 : mvcc.api.watchableStore.HashStorage.spec (GF := GF) (hG := hG))
     (h29 : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
     (h31 : v3compactor.New.spec (GF := GF) (hG := hG))
-    (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
+    (h32 : EtcdServer.restoreAlarms.specObs (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
         (Lk : TLink GF) (γw : GName),
@@ -1156,7 +1158,7 @@ theorem NewServer.wp_proofFreshCore
   -- (#89 1d.2) the server's off mode is at the fixed names (`apply.AEnv.authOff`)
   -- (no-mode N3 m5a) the mode `on` at `γa` (`HM0`); the env's `authOff` vacuous
   have hMoff : apply.offFixed M := fun h => by rw [HM0.1] at h; cases h
-  iunfold authStoreKit at Hkit
+  iunfold authStoreKitP at Hkit
   icases Hkit with ⟨%K, HK, #HKt⟩
   (try wp_auto)
   -- `mvcc.New` over the storage `boot_storage` opened (R8, 2026-11-07: `mvcc.api.New.spec`, in place of
@@ -1301,11 +1303,14 @@ theorem NewServer.wp_proofFreshCore
     iframe HrdA HtokA
   ihave HKt' := HKt $$ %cfg.Logger' %ab %abl %d %(mvcc.api.mvccW d.gx)
     %(batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) %(srvOpenQ M) %((backend.rbData d.P D).insert go!"lease" ∅)
+    %_ %(srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
+  -- (G1, D67 lead 19) the construction's writes keep the installed `srvPr` (the boot window, `srvPr_authKitWin`)
+  ihave #HkWin := srvPr_authKitWin (GF := GF) ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls
   wp_apply HKt'
     $$ [HK Hopen Hhook Hwa HrbA HkIn]
     as %ast ⟨Hopen, Hhook, HkOut, %RD, %astl, %Hastl, HauthOn, HRDs, #HisReq, #HisAuth,
       #HstL, #HstLb, #HstPub, #HbBk, HAres, HcapM, #HAb, #HauR, #HauC, #HauSK, #Hbc⟩
-  · iframe Habbe Hablg HB
+  · iframe Habbe Hablg HB HkWin
     iframe Hapkg HK Hopen Hhook Hwa HrbA HkIn Hzlg
     -- (auth-schema-srv A7) the realization's package initialization
     isplitr
@@ -1410,9 +1415,10 @@ theorem NewServer.wp_proofFreshCore
   wp_apply (h32 s cfg.Logger' d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (srvOpenQ M) _
       (DFrac.own 1) (kitSet M) (((((backend.rbData d.P D).insert go!"lease" ∅).insert go!"auth" authBoot).insert
         go!"authUsers" ∅).insert go!"authRoles" ∅)
+      (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) iprop(True)
       (kitSet_of M _ (by simp [authBkts, auth.authBkts])) HalB)
     $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok]
-    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
+    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, -, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
   · iframe #
     unfold backend.wbTok
     rw [← Hbe0]
@@ -1422,10 +1428,19 @@ theorem NewServer.wp_proofFreshCore
     iframe Hopen Hwal alarmStore be Hrbo HbkP Htok HtokAl
     isplitl [Hwal2]
     · iExactEq Hwal2; rfl
-    ipureintro
-    rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
-      GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
-    exact hDl go!"alarm" (by decide)
+    have hal : ((((((backend.rbData d.P D).insert go!"lease" ∅).insert go!"auth" authBoot).insert
+        go!"authUsers" ∅).insert go!"authRoles" ∅).lookup go!"alarm").getD ∅ = ∅ := by
+      rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
+        GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
+      exact hDl go!"alarm" (by decide)
+    isplitr
+    · ipureintro; exact hal
+    -- (G1, D67 lead 19) the alarm bucket's creation keeps the installed `srvPr` (`srvPr_rbUpdS_alarm`);
+    -- no observation at the locked writer here (`alarmSyncObs_true`)
+    isplitr
+    · iapply srvPr_rbUpdS_alarm ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls _ _
+        (kitSet_of M _ (by simp [authBkts, auth.authBkts])) hal
+    iapply backend.alarmSyncObs_true
   -- the rest buckets after the constructors: the boot state's
   rw [restBootBk_of_fresh d D HDr]
   clear hDl HDr
@@ -1505,7 +1520,7 @@ theorem NewServer.wp_proofFreshCore
     iintro !> %Φ' !> - HΦ'
     wp_apply (h61 d.γB d.P _ _ (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) d.be) $$ [$HB] as %rt #Hrtf
     iapply HΦ'
-    iapply (bk_claimReadTxV h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt D)
+    iapply (bk_claimReadTxV h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt D (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls))
     iframe Hbkpkg Hschpkg HB Hrtf HokP
   ihave HclA : dghostVar (GF := GF) γcl (DFrac.own (1 : Qp).half) (srvClaimM ρ.rd []) $$ [HclA]
   · iexact HclA
@@ -1550,7 +1565,7 @@ theorem NewServer.wp_proofFreshCore
   -- `d`'s names and parameters; R8: the store over mvcc's API, always compacting)
   ihave #HBs : backend.isBackend ({ d with cm := true } : mvcc.KBReal).γB
       ({ d with cm := true } : mvcc.KBReal).P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
-      ({ d with cm := true } : mvcc.KBReal).be $$ []
+      ({ d with cm := true } : mvcc.KBReal).be (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) $$ []
   · iExactEq HB; rfl
   ihave #Hhooks : backend.plHookRO ({ d with cm := true } : mvcc.KBReal).γB hook $$ []
   · iExactEq Hhook; rfl
@@ -2071,7 +2086,7 @@ theorem NewServer.wp_proofFreshCore
     iframe be Hγbm
     isplitr [HoB]
     · iunfold srvBeRO
-      iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), (fun _ => iprop(True))
+      iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
       isplitr
       · iexact HBs
       isplitr
@@ -2958,7 +2973,7 @@ theorem NewServer.wp_proofFreshCore
       · ipureintro; rfl
       isplitr
       · iunfold srvBeRO
-        iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), (fun _ => iprop(True))
+        iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
         isplitr
         · iexact HBs
         isplitr
