@@ -289,7 +289,7 @@ theorem dataU.bootstrapBackend_holdsB
   simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, %hcfg, Hfg, #Hvoff, #Htp, Hlc, Hst, Hsn, #Hcert, #Hl, HLB, HIr, Hau⟩ HΦ
   iunfold isDataStoreUB at Hst
-  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, %pv, Hpc⟩
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, %pv, -, Hpc⟩
   obtain ⟨r, odb⟩ := pv
   iunfold snapUB at Hsn
   icases Hsn with ⟨%γf', %g', %w0, #Hpin', ⟨%hg', %hw0⟩, #HB0, Hh⟩
