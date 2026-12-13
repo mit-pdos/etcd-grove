@@ -858,12 +858,14 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
     (WLb : Nat → IProp GF) (n : Nat) (d : DA) : BornPh → IProp GF
   | .rest v p k s hd => iprop(restCB c eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) L g.γR g.γM d p k s ∗
       orow d.db (fun D => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBFZ c γf (n = 0) d.prov D D)
-        iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜n = 0 → f = 0⌝) ∗
+        (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; iprop(∃ f : Nat, floorAuth γf f ∗ ⌜n = 0 → f = 0⌝)) ∗
       monoNatAuthOwn g.γb (1 : Qp).half n ∗
       ∃ w0 : Robust.WalAbs, walBootPin γf w0 ∗
         ⌜(noRecord w0 → n = 0 ∨ (n = 1 ∧ hd = true ∧ ∃ D, d.db = some D ∧ ¬ bkPreImageU D)) ∧
           (d.db = none → n = 0 ∧ noRecord w0) ∧
-          (n = 1 → ∃ D, d.db = some D ∧ ¬ bkPreImageU D)⌝)
+          (n = 1 → ∃ D, d.db = some D ∧ ¬ bkPreImageU D) ∧
+          -- (I-W; WAL lead 79, codex-1 #92 7681107537) the pinned boot WAL at rest: a record is a synced record
+          (¬ noRecord w0 → Skel.Model.walSyncedPos (walOf w0))⌝)
   | .ropen js0 γo0 γc0 odb =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
@@ -882,7 +884,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           snapCallCB L (c.toN R) ∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
           Robust.dataPinK g.γO (i0, D, γo, d.prov, γc) ∗ token γo ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
-          □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) ∗
+          □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γc (uint.nat (metaIdx D0))) ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E ∗
           floorCeilB γf γc (uint.nat (metaIdx D)) ∗ dataRootCB c L R))
   | .ren j =>
@@ -1202,7 +1204,7 @@ def bornRestF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → I
     (d : DA) (P : Option ProbeW := none) (K : Option LinkW := none) (S : Option (Ino × NamesH) := none) : IProp GF :=
   iprop(RestDBwP c img eqD o W (rmLiveB γf WLb) L d P K S ∗
     orow d.db (fun D => letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; dsKBFZ c γf z d.prov D D)
-      iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜z → f = 0⌝))
+      (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; iprop(∃ f : Nat, floorAuth γf f ∗ ⌜z → f = 0⌝)))
 
 /-- (β) **The `ropen` arm's full form**: `RestDB`'s rows with the file lent to the open's record (`bkRecAt` at the
 payload, its crashed side's token, two later credits). -/
@@ -1226,7 +1228,7 @@ def bornROpenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
       bkRecAt i0 D (kbStageB c γc γs d.prov) IC Out gic gout γo P W Pk ∗ token γo ∗ £ 1 ∗ £ 1 ∗
-      □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) ∗
+      □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γc (uint.nat (metaIdx D0))) ∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (rmLiveB γf WLb) M E ∗
       floorCeilB γf γc (uint.nat (metaIdx D)) ∗ dataRootU c L R) ∗
     idPfxInv c.gen c.pfx)

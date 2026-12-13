@@ -85,17 +85,19 @@ theorem bornOpen_abort (c : DataNU) (γb γc : GName) (p : Option Nat) (D : back
   obtain ⟨-, rfl⟩ := hag
   iframe Hs Hc Hcap
 
-/-- I-S. Raise the rest floor only when the open commits. The cap receipt
-is available even while the backend holds the actual cap. -/
+/-- I-S. (codex-1 #92 7681996502, WAL lead 82) At the open's commit the shared floor `f` stays where it is: the ceiling
+row at the opened file's index `a` from `f ≤ a` and the cap receipt at `a`, which the `ropen` arm keeps as its opening
+receipt (on the cap `γc`, not on the floor). No positive-WAL witness is needed (the torn hard open commits beside a WAL
+with no record). -/
 theorem bornOpen_floor (γf γc : GName) (f a : Nat) (h : f ≤ a) :
-    ⊢ monoNatAuthOwn (GF := GF) γf 1 f -∗ monoNatLbOwn γc a ==∗
-      floorCeilB γf γc a ∗ monoNatLbOwn γf a := by
+    ⊢ floorAuth (GF := GF) γf f -∗ monoNatLbOwn γc a ==∗
+      floorCeilB γf γc a ∗ monoNatLbOwn γc a := by
   iintro Hf #Ha
-  imod (mono_nat_own_update (GF := GF) (γ := γf) a h) $$ Hf with ⟨Hf, #Hlb⟩
+  ihave #Hf0 := monoNatLbOwn_le f h $$ Ha
   imodintro
-  iframe Hlb
-  iunfold floorCeilB; iexists a; iframe Hf Ha
-  ipureintro; exact Nat.le_refl _
+  iframe Ha
+  iunfold floorCeilB; iexists f; iframe Hf Hf0
+  ipureintro; exact h
 
 end
 open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend storage go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
@@ -231,7 +233,7 @@ theorem bornOpen_spine (c : DataNU) (eqD : backend.Data → backend.Data → Pro
        (∀ (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜crIno go!"db" hs oc i⌝ -∗
         crOut js (.only [go!"db"]) go!"db" hs (DFrac.own (1 : Qp).half) oc -∗
         Robust.dataPinK g.γO (i, D, γo, d.prov, γc) -∗ token γo -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
-        monoNatLbOwn γf (uint.nat (metaIdx D)) -∗ floorCeilB γf γc (uint.nat (metaIdx D)) -∗
+        monoNatLbOwn γc (uint.nat (metaIdx D)) -∗ floorCeilB γf γc (uint.nat (metaIdx D)) -∗
         dataBodyB c eqD L γf g WLb n {d with db := some D} (.ropen js γo γc d.db))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   dsimp only
@@ -303,12 +305,13 @@ theorem bornOpen_restFloor (c : DataNU) (L : GooseLocalGS GF) (γf γc : GName)
     (hD : d.db = some D ∨ (d.db = none ∧ D = ∅)) (hz : d.db = none → n = 0) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     let old := orow d.db (fun A => dsKBFZ c γf (n = 0) d.prov A A)
-        iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜n = 0 → f = 0⌝);
+        iprop(∃ f : Nat, floorAuth γf f ∗ ⌜n = 0 → f = 0⌝);
     ⊢ old -∗ □ (⌜d.db = none⌝ → dsKB c.γ d.prov D D) -∗
       dsKB c.γ d.prov D D ∗
         ((dsKB c.γ d.prov D D -∗ old) ∧
+         -- (I-S; codex-1 #92 7681996502, WAL lead 82) the floor unchanged, the opening receipt on the cap
          (monoNatLbOwn γc (uint.nat (metaIdx D)) ==∗
-           floorCeilB γf γc (uint.nat (metaIdx D)) ∗ monoNatLbOwn γf (uint.nat (metaIdx D)))) := by
+           floorCeilB γf γc (uint.nat (metaIdx D)) ∗ monoNatLbOwn γc (uint.nat (metaIdx D)))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   dsimp only
   rcases hD with h | ⟨h, rfl⟩
@@ -466,7 +469,7 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
   have hz : d.db = none → n = 0 := fun h => (hn.2.1 h).1
   have hn1 : n = 1 → ¬ bkPreImageU D := by
     intro h1
-    obtain ⟨D', hdb', hnb'⟩ := hn.2.2 h1
+    obtain ⟨D', hdb', hnb'⟩ := hn.2.2.1 h1
     rcases hD with h | ⟨h, -⟩
     · rw [h] at hdb'; cases hdb'; exact hnb'
     · rw [h] at hdb'; cases hdb'

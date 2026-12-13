@@ -190,8 +190,8 @@ theorem bornPay_alloc (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (d : DA) 
     (hImg : ∀ D, d.db = some D → Img skelP Cl (dataOf D)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ skelClb c.γ.cl Cl -∗ (□ ∀ D : backend.Data, ⌜d.db = some D⌝ → dbCert c.γ d.prov D) -∗
-      monoNatAuthOwn γf 1 f0 -∗
-      orow d.db (fun D => dsKBFZ c γf z d.prov D D) iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜z → f = 0⌝) := by
+      floorAuth (GF := GF) γf f0 -∗
+      orow d.db (fun D => dsKBFZ c γf z d.prov D D) iprop(∃ f : Nat, floorAuth γf f ∗ ⌜z → f = 0⌝) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   have hf0' := hf0
   have hImg' := hImg
@@ -278,7 +278,8 @@ theorem dataOpenB_pin_raw (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     (hImg : ∀ D, d.db = some D → Img skelP Cl (dataOf D))
     (hA : ∀ j, A j → j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none)
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
-    (hdbw : d.db = none → noRecord w) :
+    (hdbw : d.db = none → noRecord w)
+    (hsy : ¬ noRecord w → walSyncedIn (walOf w)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ γf, walBootPin γf w -∗
@@ -394,6 +395,13 @@ theorem dataOpenB_pin_raw (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   · inext
     iunfold dataHBB
     iframe HI HO HK HS
+  -- (I-S, I-W; WAL lead 79) the floor's positive-WAL witness: a positive `f0` is beside a record, synced at rest (`hsy`),
+  -- the boot disjunct at the pinned `w`
+  ihave Hauth : floorAuth γf f0 $$ [Hauth]
+  · iunfold floorAuth; iframe Hauth
+    iintro !> %hp
+    have hw : ¬ noRecord w := fun h => by have := hz0 h; omega
+    iunfold floorNz; ileft; iexists w; iframe HBf; ipureintro; exact walSyncedIn_pos (hsy hw)
   ihave Hpay := bornPay_alloc c L γf d Cl f0 (n0 = 0) hf0l (fun h => hz0 (hn0.1 h)) hImg $$ Hcl Hc0 Hauth
   imod inv_alloc dataBN E iprop(dataRepB c eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩ γd γf (WLb γf) ∨
       (crashed (hC := (Robust.atCtxD L).goose_crashGS) ∗ token γt)) $$ [Hd Hv1 Hpv1 Hc Hpay Hbit Hpf Hrc HγT] with #Hinv
@@ -442,7 +450,7 @@ theorem dataOpenB_pin_raw (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     iexists w
     iframe HBf
     ipureintro
-    refine ⟨fun hw => .inl (hn0.2 hw), fun hdb => ⟨hn0.2 (hdbw hdb), hdbw hdb⟩, ?_⟩
+    refine ⟨fun hw => .inl (hn0.2 hw), fun hdb => ⟨hn0.2 (hdbw hdb), hdbw hdb⟩, ?_, fun hw => walSyncedIn_pos (hsy hw)⟩
     intro h1
     by_cases hw : noRecord w
     · have := hn0.2 hw; omega
@@ -545,7 +553,8 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     (hImg : ∀ D, d.db = some D → Img skelP Cl (dataOf D))
     (hA : ∀ j, A j → j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none)
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
-    (hdbw : d.db = none → noRecord w) :
+    (hdbw : d.db = none → noRecord w)
+    (hsy : ¬ noRecord w → walSyncedIn (walOf w)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ γf, walBootPin γf w -∗
@@ -558,7 +567,7 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
         CodeDB c img eqD L γd γf (WLb γf) ∗ (⌜¬ noRecord w⌝ ∨ token g.γpf) ∗ walPinPend γf := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro Hr Hcl Hd Hw
-  imod dataOpenB_pin_raw c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw $$ Hr Hcl Hd Hw
+  imod dataOpenB_pin_raw c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw hsy $$ Hr Hcl Hd Hw
     with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hv, Hpv, Hpf, Hpend⟩
   imodintro
   iexists γf, g
@@ -578,7 +587,8 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     (hImg : ∀ D, d.db = some D → Img skelP Cl (dataOf D))
     (hA : ∀ j, A j → j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none)
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
-    (hdbw : d.db = none → noRecord w) :
+    (hdbw : d.db = none → noRecord w)
+    (hsy : ¬ noRecord w → walSyncedIn (walOf w)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ γf, walBootPin γf w -∗
@@ -590,7 +600,7 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
         CodeDB c img eqD L γd γf (WLb γf) ∗ (⌜¬ noRecord w⌝ ∨ token g.γpf) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro Hr Hcl Hd Hw
-  imod dataOpenB_pin c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw $$ Hr Hcl Hd Hw
+  imod dataOpenB_pin c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw hsy $$ Hr Hcl Hd Hw
     with ⟨%γf, %g, -, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, Hpf, -⟩
   imodintro
   iexists γf, g
@@ -620,6 +630,7 @@ theorem dataOpenB_boot_pin_raw (c : DataNU) (img : GooseLocalGS GF → w64 → b
     (hA : ∀ j, A j → j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none)
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
     (hdbw : d.db = none → noRecord w)
+    (hsy : ¬ noRecord w → walSyncedIn (walOf w))
     (hboot : ∀ γf j, Pw j → ⊢ walBootPin (GF := GF) γf w -∗ WLb γf j) (hp : ∀ j, d.prov = some j → Pw j)
     (hw : ∀ j, Skel.Model.walDurCommitGe (walOf w) j → (0 < j → Skel.Model.walSyncedPos (walOf w)) → Pw j) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
@@ -633,7 +644,7 @@ theorem dataOpenB_boot_pin_raw (c : DataNU) (img : GooseLocalGS GF → w64 → b
         (⌜¬ noRecord w⌝ ∨ token g.γpf) ∗ walPinPend γf := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro Hr Hcl Hd
-  iapply dataOpenB_pin_raw c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw $$ Hr Hcl Hd
+  iapply dataOpenB_pin_raw c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw hsy $$ Hr Hcl Hd
   iapply provLb_of_boot WLb w d.prov Pw hboot hp hw
 
 /-- **`dataOpenB_pin` through the boot pin**, returning `gnAtB g γf` and `walPinPend γf`. -/
@@ -645,6 +656,7 @@ theorem dataOpenB_boot_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backe
     (hA : ∀ j, A j → j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none)
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
     (hdbw : d.db = none → noRecord w)
+    (hsy : ¬ noRecord w → walSyncedIn (walOf w))
     (hboot : ∀ γf j, Pw j → ⊢ walBootPin (GF := GF) γf w -∗ WLb γf j) (hp : ∀ j, d.prov = some j → Pw j)
     (hw : ∀ j, Skel.Model.walDurCommitGe (walOf w) j → (0 < j → Skel.Model.walSyncedPos (walOf w)) → Pw j) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
@@ -656,7 +668,7 @@ theorem dataOpenB_boot_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backe
         CodeDB c img eqD L γd γf (WLb γf) ∗ (⌜¬ noRecord w⌝ ∨ token g.γpf) ∗ walPinPend γf := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro Hr Hcl Hd
-  iapply dataOpenB_pin c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw $$ Hr Hcl Hd
+  iapply dataOpenB_pin c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw hsy $$ Hr Hcl Hd
   iapply provLb_of_boot WLb w d.prov Pw hboot hp hw
 
 /-- **`dataOpenB` through the boot pin** ((b)): `dataOpenB` with its provenance premise from `provLb_of_boot`. -/
@@ -668,6 +680,7 @@ theorem dataOpenB_boot (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     (hA : ∀ j, A j → j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none)
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
     (hdbw : d.db = none → noRecord w)
+    (hsy : ¬ noRecord w → walSyncedIn (walOf w))
     (hboot : ∀ γf j, Pw j → ⊢ walBootPin (GF := GF) γf w -∗ WLb γf j) (hp : ∀ j, d.prov = some j → Pw j)
     (hw : ∀ j, Skel.Model.walDurCommitGe (walOf w) j → (0 < j → Skel.Model.walSyncedPos (walOf w)) → Pw j) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
@@ -678,7 +691,7 @@ theorem dataOpenB_boot (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
         CodeDB c img eqD L γd γf (WLb γf) ∗ (⌜¬ noRecord w⌝ ∨ token g.γpf) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro Hr Hcl Hd
-  iapply dataOpenB c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw $$ Hr Hcl Hd
+  iapply dataOpenB c img eqD L E γd d Cl A WLb w hfs hdf hImg hA hA0 hdbw hsy $$ Hr Hcl Hd
   iapply provLb_of_boot WLb w d.prov Pw hboot hp hw
 
 /-- **The inherited case, exercised** (audit finding 2's test): at an inherited provenance `d.prov = some j`, with a
@@ -691,7 +704,8 @@ example (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     (hImg : ∀ D, d.db = some D → Img skelP Cl (dataOf D))
     (hA : ∀ j, A j → j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none)
     (hA0 : noRecord w → ∀ j, A j → j = 0 ∨ d.snaps !! j ≠ none)
-    (hdbw : d.db = none → noRecord w) :
+    (hdbw : d.db = none → noRecord w)
+    (hsy : ¬ noRecord w → walSyncedIn (walOf w)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ RestDBwF c img eqD w L d -∗ skelClb c.γ.cl Cl -∗ dataAbsU γd (1 : Qp).half d ={E}=∗
       ∃ (γf : GName) (g : DataGB),
@@ -701,7 +715,7 @@ example (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
   iintro Hr Hcl Hd
   imod dataOpenB_boot c img eqD L E γd d Cl A
     (fun γf k => iprop(walBootPin (GF := GF) γf w ∗ ⌜k = j ∨ Skel.Model.walDurCommitGe (walOf w) k⌝)) w
-    (fun k => k = j ∨ Skel.Model.walDurCommitGe (walOf w) k) hfs hdf hImg hA hA0 hdbw
+    (fun k => k = j ∨ Skel.Model.walDurCommitGe (walOf w) k) hfs hdf hImg hA hA0 hdbw hsy
     (fun γf k hk => by iintro #HB; iframe HB; ipureintro; exact hk)
     (fun k hk => by rw [hprov] at hk; exact .inl (Option.some.inj hk).symm) (fun k hk _ => .inr hk) $$ Hr Hcl Hd
     with ⟨%γf, %g, -, -, -, HDS, -, -, -⟩

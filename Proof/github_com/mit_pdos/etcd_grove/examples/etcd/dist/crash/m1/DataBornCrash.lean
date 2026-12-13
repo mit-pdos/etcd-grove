@@ -570,6 +570,8 @@ theorem bornRest_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     icases HK with ⟨-, Hfl⟩
     iunfold bornFloorZ at Hfl
     icases Hfl with ⟨%f, Ha, %hf⟩
+    iunfold floorAuth at Ha
+    icases Ha with ⟨Ha, #Hnz⟩
     icases restDBwP_rm_monoNat c img eqD (n < 3) (bornWin v n) γf WLb f L d $$ Ha HR with ⟨Ha, HR⟩
     ihave #HL : □ (∀ k, rmLiveF WLb f k -∗ rmLawW w' d k) $$ []
     · iapply (rmLawW_of_liveF WLb hcG f d (fun D0 hD0 => by rw [hdb] at hD0; cases hD0; exact hf.1)) $$ Hwlw
@@ -751,6 +753,22 @@ theorem floor_lb_all (γf : GName) (f : Nat) (d : DA) :
     ihave %h0 := monoNatLbOwn_valid γf 1 f (uint.nat (metaIdx D0)) $$ Ha Hl0
     ipureintro; intro D1 h; cases h; exact h0.2
 
+/-- (I-S; codex-1 #92 7681996502, WAL lead 82) **The `ropen` arm's opening receipt against the payload's cap**: a lower
+bound of the cap `γc` at `k` is at most the stored index of the payload's durable data `Dl`. -/
+theorem kbStageB_capLb (L : GooseLocalGS GF) (c : DataNU) (γc γb : GName) (r : Option Nat) (Dl Dn : backend.Data)
+    (k : Nat) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ kbStageB c γc γb r Dl Dn -∗ monoNatLbOwn γc k -∗
+      kbStageB c γc γb r Dl Dn ∗ ⌜k ≤ uint.nat (metaIdx Dl)⌝ := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro HK #Hk
+  iunfold kbStageB at HK
+  icases HK with ⟨%n, Hb, HK, %hn, Hc⟩
+  ihave %hv := monoNatLbOwn_valid γc 1 (uint.nat (metaIdx Dl)) k $$ Hc Hk
+  isplitl [Hb HK Hc]
+  · iunfold kbStageB; iexists n; iframe Hb HK Hc; ipureintro; exact hn
+  · ipureintro; exact hv.2
+
 /-- (I-S; ledger 303b2db0e62) **The payload refutes the removal of an index above its durable data**: the live removal
 law `rmLiveB γf WLb k` gives the floor at least `k`, and the payload's floor (`bornFloor`) is at most `metaIdx Dl`. -/
 theorem kbStageB_rmLive_above (L : GooseLocalGS GF) (c : DataNU) (γf γc γb : GName) (r : Option Nat)
@@ -766,6 +784,8 @@ theorem kbStageB_rmLive_above (L : GooseLocalGS GF) (c : DataNU) (γf γc γb : 
   icases floorRowB_floor γf γc Dl Dn hI.2.2 $$ Hfr Hc with ⟨Hfl, -⟩
   iunfold bornFloor at Hfl
   icases Hfl with ⟨%f, Ha, %hf⟩
+  iunfold floorAuth at Ha
+  icases Ha with ⟨Ha, #Hnz⟩
   ihave #Hlb := rmLiveB_lb γf WLb k $$ Hrm
   ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Ha Hlb
   ipureintro; have := hv.2; omega
@@ -836,6 +856,8 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   icases HK with ⟨%C1, #Hc1, %hI, #HcL, #HcN, #Hcn⟩
   iunfold bornFloor at Hfl
   icases Hfl with ⟨%f, Ha, %hf⟩
+  iunfold floorAuth at Ha
+  icases Ha with ⟨Ha, #Hnz⟩
   ihave %h0all := floor_lb_all γf f d $$ Ha Hlb
   have hcmp : ⊢ skelClb (GF := GF) c.γ.cl C -∗ skelClb c.γ.cl C1 -∗ ⌜C <+: C1 ∨ C1 <+: C⌝ :=
     skelK_Clb_cmp (GF := GF) c.γ.cl C C1
@@ -1429,14 +1451,17 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   obtain ⟨Dl, Dn, D'⟩ := x
   simp only at hD'
   icases kbStageB_pre c γc g.γb d.prov Dl Dn $$ HK with ⟨HK, #Hpre⟩
+  -- (I-S; codex-1 #92 7681996502, WAL lead 82) the opening receipt on the cap, against the payload's cap: `idx D ≤ idx Dl`
+  ihave #Hl0 := Hlb $$ %D %hdb
+  icases kbStageB_capLb L c γc g.γb d.prov Dl Dn _ $$ HK Hl0 with ⟨HK, %h0⟩
   ihave Hfr := floorCeilB_row γf γc (uint.nat (metaIdx D)) $$ Hfr
   icases kbStageB_crash c γf γc g.γb d.prov Dl Dn w' $$ HK Hfr Hgd with ⟨HK, Hfl⟩
   iunfold dsKBP at HK
   icases HK with ⟨%C1, #Hc1, %hI, #HcL, #HcN, #Hcn⟩
   iunfold bornFloor at Hfl
   icases Hfl with ⟨%f, Ha, %hfl⟩
-  ihave #Hl0 := Hlb $$ %D %hdb
-  ihave %h0 := monoNatLbOwn_valid γf 1 f (uint.nat (metaIdx D)) $$ Ha Hl0
+  iunfold floorAuth at Ha
+  icases Ha with ⟨Ha, #Hnz⟩
   icases restDBX_rm_monoNat c img eqD L' d γf WLb f _ _ _ _ _ $$ Ha HX with ⟨Ha, HX⟩
   have hcmp : ⊢ skelClb (GF := GF) c.γ.cl C -∗ skelClb c.γ.cl C1 -∗ ⌜C <+: C1 ∨ C1 <+: C⌝ :=
     skelK_Clb_cmp (GF := GF) c.γ.cl C C1
@@ -1553,6 +1578,8 @@ theorem bornRen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   icases floorRowB_floor γf γc Dl Dn hIl.2.2 $$ Hfr Hcap with ⟨Hfl, -⟩
   iunfold bornFloor at Hfl
   icases Hfl with ⟨%f, Ha, %hfl⟩
+  iunfold floorAuth at Ha
+  icases Ha with ⟨Ha, #Hnz⟩
   icases snapCrash.snapDirRawM_rm_monoNat R0 (config.snapDirOf c.dd) c.γsd γf f (img L) (rmLiveB γf WLb) M E
       $$ [] Ha Hraw with ⟨Ha, Hraw⟩
   · iintro !> %k' Hrm; iapply rmLiveB_lb γf WLb k' $$ Hrm
@@ -2144,6 +2171,8 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
   -- Read the ceiling and cap at the same floor used to check old receipts.
   iunfold floorCeilB at Hfr
   icases Hfr with ⟨%f, Ha, #Hcap, %hfu⟩
+  iunfold floorAuth at Ha
+  icases Ha with ⟨Ha, #Hnz⟩
   iunfold kbStageB at HK
   icases HK with ⟨%n, Hbit, HK, -, HcapA⟩
   ihave %hfl0 := monoNatLbOwn_valid γc 1 (uint.nat (metaIdx Dl)) f $$ HcapA Hcap

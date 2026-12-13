@@ -213,7 +213,15 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   subst hs0
   rw [hi] at hi0
   cases hi0
-  ihave #Hfloor := Hfl $$ %D %hD.symm
+  -- (I-S; codex-1 #92 7681996502, WAL lead 82) the `ropen` arm's receipt is on the cap; a pre-image has index 0, so
+  -- the running row's floor receipt is the floor's lower bound at 0
+  have hD0 : uint.nat (metaIdx D) = 0 := by rw [bkPreImageU_metaIdx hpre]; rfl
+  imod monoNatLbOwn_0 (GF := GF) γf with #H0
+  ihave #Hfloor : monoNatLbOwn γf (uint.nat (metaIdx D)) $$ []
+  · rw [hD0]; iexact H0
+  ihave #Hfl' : □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) $$ []
+  · iintro !> %D1 %h1
+    rw [hD.symm] at h1; cases h1; iexact Hfloor
   icases sync_durable L js i hs nl n odb hpend $$ Hnl Hdur with ⟨%m, %hdur, #Hlb⟩
   icases snapCrash.snapDirRawM_savedE R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True))
     (rmLiveB γf WLb) M E $$ Hraw with ⟨Hraw, #Hsaved⟩
@@ -236,7 +244,7 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     isimp only [BornPh.run, BornPh.inst]
     iframe Htr
     isimp only [dataBodyB]
-    iframe Hsn Hfl
+    iframe Hsn Hfl'
     isplitr; · ipureintro; exact ⟨hpr.1, hpr.2, (fun _ h => by cases h), by simp [hpr.2]⟩
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
     isimp only [runMemberRest, hpr.2, runDbB, runLendB, lendBB]

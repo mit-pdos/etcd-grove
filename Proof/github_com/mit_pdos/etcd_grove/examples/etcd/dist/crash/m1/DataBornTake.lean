@@ -31,7 +31,7 @@ private theorem floorExcludesTake [hG : HeapGS .hasLC GF] (γf γc : GName) (WLb
     floorCeilB (GF := GF) γf γc u ∗ rmLiveB γf WLb j ⊢ False := by
   unfold floorCeilB rmLiveB
   iintro ⟨⟨%f, Ha, -, %hf⟩, -, Hlb⟩
-  icases monoNatLbOwn_valid γf 1 f (uint.nat j) $$ Ha Hlb with %hv
+  icases floorAuth_lb_valid γf f (uint.nat j) $$ Ha Hlb with %hv
   exfalso; omega
 
 /-- I-S. The ceiling bound rules out an old removal or take. Record this

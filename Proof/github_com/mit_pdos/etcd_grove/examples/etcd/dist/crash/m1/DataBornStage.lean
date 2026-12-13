@@ -57,7 +57,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- **The backend's durable-index floor** (I-S; the records' certificates' second disjunct, `srvSnapSd`'s
 `monoNatLbOwn γf j`): its authority at `f`, at most the stored index of `Dl` and of `Dn`. -/
 def bornFloor (γf : GName) (Dl Dn : backend.Data) : IProp GF :=
-  iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdx Dl) ∧ f ≤ uint.nat (metaIdx Dn)⌝)
+  iprop(∃ f : Nat, floorAuth γf f ∗ ⌜f ≤ uint.nat (metaIdx Dl) ∧ f ≤ uint.nat (metaIdx Dn)⌝)
 
 instance bornFloor_timeless (γf : GName) (Dl Dn : backend.Data) : Timeless (bornFloor (GF := GF) γf Dl Dn) := by
   unfold bornFloor; infer_instance
@@ -107,7 +107,7 @@ instance dsKBF_timeless (c : DataNU) (γf : GName) (r : Option Nat) (Dl Dn : bac
 /-- (I-S; ledger "The floor is 0 at the boot rest") **The floor at rest**: `bornFloor`'s, and 0 when `z` (the `rest`
 arm's `n = 0`: the boot rest, before this generation's open). -/
 def bornFloorZ (γf : GName) (z : Prop) (Dl Dn : backend.Data) : IProp GF :=
-  iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ ⌜f ≤ uint.nat (metaIdx Dl) ∧ f ≤ uint.nat (metaIdx Dn) ∧ (z → f = 0)⌝)
+  iprop(∃ f : Nat, floorAuth γf f ∗ ⌜f ≤ uint.nat (metaIdx Dl) ∧ f ≤ uint.nat (metaIdx Dn) ∧ (z → f = 0)⌝)
 
 instance bornFloorZ_timeless (γf : GName) (z : Prop) (Dl Dn : backend.Data) :
     Timeless (bornFloorZ (GF := GF) γf z Dl Dn) := by
@@ -224,7 +224,7 @@ def kbStageB (c : DataNU) (γc γb : GName) (r : Option Nat) (Dl Dn : backend.Da
 `f` and the cap `γc` (the stored index of the backend's durable data, `kbStageB`'s) at least `f`. The `ropen`, `ren` and
 `run` arms hold it at the cap their pin names; the payload's steps only raise the cap, so the bound survives them. -/
 def floorRowB (γf γc : GName) : IProp GF :=
-  iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ monoNatLbOwn γc f)
+  iprop(∃ f : Nat, floorAuth γf f ∗ monoNatLbOwn γc f)
 
 instance floorRowB_timeless (γf γc : GName) : Timeless (floorRowB (GF := GF) γf γc) := by
   unfold floorRowB; infer_instance
@@ -249,7 +249,7 @@ theorem floorRowB_floor (γf γc : GName) (Dl Dn : backend.Data) (h : uint.nat (
 (`BornPh.running … u`). Every raise of the floor in the `running` arm keeps it (`floorCeilB_raise`, `floorCeilB_install`),
 so a live take of `j` with `u < j` knows the floor below `j`, and no raise passes `j` while the install is in flight. -/
 def floorCeilB (γf γc : GName) (u : Nat) : IProp GF :=
-  iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ monoNatLbOwn γc f ∗ ⌜f ≤ u⌝)
+  iprop(∃ f : Nat, floorAuth γf f ∗ monoNatLbOwn γc f ∗ ⌜f ≤ u⌝)
 
 instance floorCeilB_timeless (γf γc : GName) (u : Nat) : Timeless (floorCeilB (GF := GF) γf γc u) := by
   unfold floorCeilB; infer_instance
@@ -269,7 +269,7 @@ theorem floorCeilB_lb (γf γc : GName) (u k : Nat) :
   iintro H #Hk
   iunfold floorCeilB at H
   icases H with ⟨%f, Ha, #Hl, %hf⟩
-  ihave %hv := monoNatLbOwn_valid γf 1 f k $$ Ha Hk
+  ihave %hv := floorAuth_lb_valid γf f k $$ Ha Hk
   isplitl
   · iunfold floorCeilB; iexists f; iframe Ha Hl; ipureintro; exact hf
   · ipureintro; omega
@@ -288,11 +288,20 @@ theorem floorCeilB_mono (γf γc : GName) (u u' : Nat) (h : u ≤ u') :
 /-- **The floor raised to `a`** (I-S; rmOpt's raise at the snapshot's commit): below the cap's receipt at `a` and the
 ceiling, the floor reaches `a`, and its lower bound is minted. -/
 theorem floorCeilB_raise (γf γc : GName) (u a : Nat) (ha : a ≤ u) :
-    floorCeilB (GF := GF) γf γc u -∗ monoNatLbOwn γc a ==∗ floorCeilB γf γc u ∗ monoNatLbOwn γf a := by
-  iintro H #Ha
+    floorCeilB (GF := GF) γf γc u -∗ monoNatLbOwn γc a -∗ □ (⌜0 < a⌝ → floorNz γf) ==∗
+      floorCeilB γf γc u ∗ monoNatLbOwn γf a := by
+  iintro H #Ha #Hnz
   iunfold floorCeilB at H
   icases H with ⟨%f, Hf, #Hl, %hf⟩
-  imod (mono_nat_own_update (GF := GF) (γ := γf) (max f a) (Nat.le_max_left f a)) $$ Hf with ⟨Hf, #Hm⟩
+  iunfold floorAuth at Hf
+  icases Hf with ⟨Hf, #Hf0⟩
+  ihave #Hnz' : iprop(□ (⌜0 < max f a⌝ → floorNz γf)) $$ []
+  · iintro !> %hp
+    rcases Nat.le_total f a with h | h
+    · rw [Nat.max_eq_right h] at hp; iapply Hnz; ipureintro; exact hp
+    · rw [Nat.max_eq_left h] at hp; iapply Hf0; ipureintro; exact hp
+  imod floorAuth_raise γf f (max f a) (Nat.le_max_left f a) $$ [Hf] Hnz' with ⟨Hf, #Hm⟩
+  · iunfold floorAuth; iframe Hf Hf0
   imodintro
   isplitl
   · iunfold floorCeilB
@@ -309,11 +318,12 @@ theorem floorCeilB_raise (γf γc : GName) (u a : Nat) (ha : a ≤ u) :
 under the new backend's cap `γc'` (its receipt at `j`), raised to `j`, the ceiling `j`; the floor's lower bound at `j`
 minted (what `rmLiveB j` needs). -/
 theorem floorCeilB_install (γf γc γc' : GName) (u j : Nat) (h : u ≤ j) :
-    floorCeilB (GF := GF) γf γc u -∗ monoNatLbOwn γc' j ==∗ floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
-  iintro H #Hj
+    floorCeilB (GF := GF) γf γc u -∗ monoNatLbOwn γc' j -∗ □ (⌜0 < j⌝ → floorNz γf) ==∗
+      floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
+  iintro H #Hj #Hnz
   iunfold floorCeilB at H
   icases H with ⟨%f, Hf, -, %hf⟩
-  imod (mono_nat_own_update (GF := GF) (γ := γf) j (by omega)) $$ Hf with ⟨Hf, #Hm⟩
+  imod floorAuth_raise γf f j (by omega) $$ Hf Hnz with ⟨Hf, #Hm⟩
   imodintro
   iframe Hm
   iunfold floorCeilB

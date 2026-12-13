@@ -464,7 +464,7 @@ private theorem bornEntryHard
         iexists w0; iframe HB0
         ipureintro
         refine ⟨fun _ => Or.inr ⟨by trivial, by trivial, ⟨D0, hdb, hpre⟩⟩,
-          (fun h => by rw [hdb] at h; cases h), fun _ => ⟨D0, hdb, hpre⟩⟩
+          (fun h => by rw [hdb] at h; cases h), fun _ => ⟨D0, hdb, hpre⟩, hn.2.2.2⟩
       imodintro
       iframe Hnc Hpc Hau
       iexists js, hs, D0
@@ -496,7 +496,7 @@ private theorem bornEntryHard
           · iexact Hfl
         iexists w0; iframe HB0
         ipureintro
-        refine ⟨fun hnr => ?_, (fun h => by rw [hdb] at h; cases h), fun _ => ⟨D0, hdb, hpre⟩⟩
+        refine ⟨fun hnr => ?_, (fun h => by rw [hdb] at h; cases h), fun _ => ⟨D0, hdb, hpre⟩, hn.2.2.2⟩
         rcases hn.1 hnr with h0 | ⟨hm1, -, -⟩
         · omega
         · exact Or.inr ⟨hm1, by trivial, ⟨D0, hdb, hpre⟩⟩
@@ -587,7 +587,7 @@ private theorem bornOpenGlueHard
   have hz : d.db = none → n = 0 := fun h => (hn.2.1 h).1
   have hn1 : n = 1 → ¬ bkPreImageU D := by
     intro h1
-    obtain ⟨D', hdb', hnb'⟩ := hn.2.2 h1
+    obtain ⟨D', hdb', hnb'⟩ := hn.2.2.1 h1
     rcases hD with h | ⟨h, -⟩
     · rw [h] at hdb'; cases hdb'; exact hnb'
     · rw [h] at hdb'; cases hdb'

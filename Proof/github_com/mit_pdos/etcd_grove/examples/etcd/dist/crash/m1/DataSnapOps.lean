@@ -221,9 +221,9 @@ theorem rmLiveB_floor_le (γf : GName) (WLb : Nat → IProp GF) (Dl Dn D' : back
   icases Hfl with ⟨%f, Hauth, %hf⟩
   iunfold rmLiveB at Hrm
   icases Hrm with ⟨#Hwlb, #Hlb⟩
-  ihave %hle := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Hauth Hlb
+  ihave %hle := floorAuth_lb_valid γf f (uint.nat k) $$ Hauth Hlb
   have hkd : uint.nat k ≤ uint.nat (metaIdx D') := by
-    have hkf : uint.nat k ≤ f := hle.2
+    have hkf : uint.nat k ≤ f := hle
     rcases hD' with rfl | rfl <;> omega
   iframe Hwlb
   isplitl [Hauth]
@@ -251,10 +251,11 @@ once the committed data `V` is durable (`Dl = Dn = V`), advances `bornFloor γf`
 and mints `monoNatLbOwn γf j` for every `j ≤ uint.nat (metaIdx V)`. -/
 theorem bornFloor_refreeze (γf : GName) (V : backend.Data) (j : Nat)
     (hj : j ≤ uint.nat (metaIdx V)) :
-    bornFloor (GF := GF) γf V V ⊢ |==> (bornFloor γf V V ∗ monoNatLbOwn γf j) := by
+    bornFloor (GF := GF) γf V V ∗ □ (⌜0 < uint.nat (metaIdx V)⌝ → floorNz γf) ⊢
+      |==> (bornFloor γf V V ∗ monoNatLbOwn γf j) := by
   unfold bornFloor
-  iintro ⟨%f, Hauth, %hf⟩
-  imod mono_nat_own_update (uint.nat (metaIdx V)) hf.1 $$ Hauth with ⟨Hauth, #Hlb⟩
+  iintro ⟨⟨%f, Hauth, %hf⟩, #Hnz⟩
+  imod floorAuth_raise γf f (uint.nat (metaIdx V)) hf.1 $$ Hauth Hnz with ⟨Hauth, #Hlb⟩
   imodintro
   isplitl [Hauth]
   · iexists uint.nat (metaIdx V); iframe Hauth; ipureintro; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
@@ -265,11 +266,12 @@ once `<j>.snap.db` (data `Ds`, with `metaIdx Dn ≤ metaIdx Ds`) is durably rena
 advances `bornFloor γf Dl Dn` to `bornFloor γf Ds Ds` and mints `monoNatLbOwn γf (uint.nat (metaIdx Ds))`. -/
 theorem bornFloor_renDone (γf : GName) (Dl Dn Ds : backend.Data)
     (hle : uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx Ds)) :
-    bornFloor (GF := GF) γf Dl Dn ⊢ |==> (bornFloor γf Ds Ds ∗ monoNatLbOwn γf (uint.nat (metaIdx Ds))) := by
+    bornFloor (GF := GF) γf Dl Dn ∗ □ (⌜0 < uint.nat (metaIdx Ds)⌝ → floorNz γf) ⊢
+      |==> (bornFloor γf Ds Ds ∗ monoNatLbOwn γf (uint.nat (metaIdx Ds))) := by
   unfold bornFloor
-  iintro ⟨%f, Hauth, %hf⟩
+  iintro ⟨⟨%f, Hauth, %hf⟩, #Hnz⟩
   have hfs : f ≤ uint.nat (metaIdx Ds) := Nat.le_trans hf.2 hle
-  imod mono_nat_own_update (uint.nat (metaIdx Ds)) hfs $$ Hauth with ⟨Hauth, #Hlb⟩
+  imod floorAuth_raise γf f (uint.nat (metaIdx Ds)) hfs $$ Hauth Hnz with ⟨Hauth, #Hlb⟩
   imodintro
   iframe Hlb
   iexists uint.nat (metaIdx Ds)

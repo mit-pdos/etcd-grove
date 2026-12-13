@@ -480,7 +480,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   · iframe Hc Hh HN
   have hn0 : n = 0 := h0db.elim id (fun h => (hn.2.1 h).1)
   -- (ledger "The floor is 0 at the boot rest") the floor kept, 0 at stage 0
-  ihave HK : iprop(∃ f : Nat, monoNatAuthOwn (GF := GF) γf 1 f ∗ ⌜n = 0 → f = 0⌝) $$ [HK]
+  ihave HK : iprop(∃ f : Nat, floorAuth (GF := GF) γf f ∗ ⌜n = 0 → f = 0⌝) $$ [HK]
   · rcases hdb : d.db with _ | D
     · isimp only [hdb, orow_none] at HK
       iexact HK
@@ -516,7 +516,8 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   iexists w0'
   iframe HB0'
   ipureintro
-  exact ⟨fun _ => .inl hn0, fun _ => ⟨hn0, ew ▸ hw0⟩, fun h1 => absurd (hn0.symm.trans h1) (by decide)⟩
+  exact ⟨fun _ => .inl hn0, fun _ => ⟨hn0, ew ▸ hw0⟩, fun h1 => absurd (hn0.symm.trans h1) (by decide),
+    fun hnr => absurd (ew ▸ hw0) hnr⟩
 
 /-- **The unlink's `osAUnc` from the born store** (T2): code's half of the view at `rest (some (js, hs0, h))`, with
 the store's invariant, gives `removeBackendDurably.spec`'s update on the store's half of the claim at `h`: the
