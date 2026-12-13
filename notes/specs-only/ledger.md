@@ -44332,3 +44332,7 @@ allocator for a witness to the persistent ID facts and allocate the empty
 registry locally. No claim of a prior generation's volatile state is needed.
 This weakens the internal producer obligation. The public newServer law and
 trusted declarations are unchanged.
+
+The ID allocation above also reads the member prefix's idPfxOk. Supply it
+from d.WellFormed.idsLow and the actual member at the NewServer call. In
+particular, an arbitrary index outside d.members could default to ID zero.
