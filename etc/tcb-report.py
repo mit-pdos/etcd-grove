@@ -698,6 +698,39 @@ SELFTEST_FP_EXPLAIN = {"axDeep": "changed: bodyDef", "axInd": "changed: Box",
                        "axStmt": "changed: axStmt"}
 
 
+# SCC cycle cases in `closure`: an inductive -> constructor -> constructor's type -> inductive
+# cycle must propagate axioms and `sorry`s to every member of the SCC regardless of DFS visit
+# order (several inductive names cover both hash-sorted and traversal-ordered dependency lists).
+SELFTEST_CYC_SRC = """
+namespace Perennial.EtcdGrove
+axiom cycAx : True
+def cycD : Prop := cycAx = cycAx
+inductive CycS1 : Prop where | mk : cycD → CycS1
+inductive CycS2 : Prop where | mk : cycD → CycS2
+inductive CycS3 : Prop where | mk : cycD → CycS3
+theorem t1_1 : True := (fun _ : CycS1 => True.intro) (CycS1.mk rfl)
+theorem t2_1 : CycS1 → CycS1 := id
+theorem t1_2 : True := (fun _ : CycS2 => True.intro) (CycS2.mk rfl)
+theorem t2_2 : CycS2 → CycS2 := id
+theorem t1_3 : True := (fun _ : CycS3 => True.intro) (CycS3.mk rfl)
+theorem t2_3 : CycS3 → CycS3 := id
+def cycSorryD : Prop := sorry
+inductive CycSr1 : Prop where | mk : cycSorryD → CycSr1
+inductive CycSr2 : Prop where | mk : cycSorryD → CycSr2
+theorem ts1_1 : True := (fun _ : CycSr1 => True.intro) (CycSr1.mk sorry)
+theorem ts2_1 : CycSr1 → CycSr1 := id
+theorem ts1_2 : True := (fun _ : CycSr2 => True.intro) (CycSr2.mk sorry)
+theorem ts2_2 : CycSr2 → CycSr2 := id
+mutual
+  inductive CycMA : Prop where | a : CycMB → CycMA
+  inductive CycMB : Prop where | b : cycD → CycMA → CycMB
+end
+theorem tm1 : True := (fun _ : CycMA => True.intro) (CycMA.a (CycMB.b rfl (sorry : CycMA)))
+theorem tm2 : CycMA → CycMA := id
+end Perennial.EtcdGrove
+"""
+
+
 def selftest():
     import contextlib
     import io
@@ -899,6 +932,25 @@ def selftest():
                 st = check(coll, ents[1], kept, [], {}, False)
             if st != 1 or out.getvalue().count("no fingerprint recorded") != len(ents[1]):
                 fails.append(f"--check on name-only axiom lines: exit {st}, {out.getvalue()!r}")
+        # SCC cycles: inductive -> constructor -> type -> inductive propagates axioms and sorries
+        b = os.path.join(tmp, "cyc")
+        compile_mods({"Proof.Cyc": SELFTEST_CYC_SRC}, b)
+        r = subprocess.run(["lean", "--run", os.path.join(ROOT, "etc", "tcb-report.lean"),
+                            "--local=Proof", "Proof.Cyc"],
+                           cwd=ROOT, env=env, capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f"tcb selftest: etc/tcb-report.lean (cyc): {r.stderr}")
+        cyc_objs = proof_roots._names([json.loads(x) for x in r.stdout.splitlines()
+                                       if x.startswith("{")])
+        cyc_roots = {short(o["name"]): o for o in cyc_objs if o["t"] == "root"}
+        for rn in ("t1_1", "t2_1", "t1_2", "t2_2", "t1_3", "t2_3", "tm2"):
+            got_ax = {short(x) for x in cyc_roots.get(rn, {}).get("axioms", [])}
+            if "cycAx" not in got_ax:
+                fails.append(f"SCC cycle {rn}: missing cycAx (got {sorted(got_ax)})")
+        for rn in ("ts2_1", "ts2_2"):
+            got_sr = {short(x) for x in cyc_roots.get(rn, {}).get("sorries", [])}
+            if "cycSorryD" not in got_sr:
+                fails.append(f"SCC cycle {rn}: missing sorry cycSorryD (got {sorted(got_sr)})")
     finally:
         shutil.rmtree(tmp)
     for x in fails:
