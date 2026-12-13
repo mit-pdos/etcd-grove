@@ -2,7 +2,7 @@
 upstream: none
 checked: 2026-12-13
 links: []
-blocks-proof: no
+blocks-proof: yes
 ---
 
 # etcdserver: a founder that crashes after saving a received snapshot record, before its first `Save`, restarts with an empty log and no voters
@@ -42,7 +42,8 @@ that leadership already cleared it, and `TestProvideSnap`, five passing runs eac
 
 ## Proof
 
-yes, until 2026-12-13; now excluded on reachable histories. Raft's Lean leader step abstracts `RecentActive` away
+yes, until the producer of `P1Iface.hist` (codex-1's) is proved; under B the input is excluded on reachable
+histories. Raft's Lean leader step abstracts `RecentActive` away
 (`Proof/go_etcd_io/raft/v3/stepLeader/CheckQuorum.lean:17`, `Rest.lean:957`, `:1530`), so the model alone admits the
 input, and the founder floor W45 P1 relied on (`WalP1Gate.P1Iface.floor`: every written prefix of a first boot's
 history reads at least the bootstrap commit) was false at this cut (ledger, W45 Addenda 5-6); the image was then routed

@@ -261,20 +261,24 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
   the history, the saved commits monotone (`HistOkK0`'s `walCommitMono`), and the history's first write the boot `Save`
   (`WalG2Prefix.walBootFirst` at `cl.bootLen`: a founder's first `Ready` commits the bootstrap entries,
   `raft/bootstrap.go:52-79`; no received-snapshot `Ready` while the member holds its initial durable raft state, before
-  `SaveSnap`, `etcdserver/raft.go:255-264`). -/
-  hist : ∀ Hs n, FreshHist Hs n → n ≤ Hs.length ∧ walCommitMono Hs ∧ WalG2Prefix.walBootFirst cl.bootLen Hs
+  `SaveSnap`, `etcdserver/raft.go:255-264`). Stated at every cut `j` from the synced mark (ledger W45 Addendum 12): what
+  `rnDurK_crash.law`'s callback has (`walCommitMono (Hs.take j)`), `walBootFirst` being prefix-closed. -/
+  hist : ∀ Hs n, FreshHist Hs n → n ≤ Hs.length ∧ ∀ j, n ≤ j → j ≤ Hs.length →
+    walCommitMono (Hs.take j) ∧ WalG2Prefix.walBootFirst cl.bootLen (Hs.take j)
 
 /-- **The first-write floor** (finding G2; restored to its statement before W45 Addendum 6 by option B, Addendum 11):
 every prefix of the kit's history from the synced mark on that holds a write reads at least the boot commit. From the
-interface's `hist` by the first ordinary `Save`'s prefix lemma (`WalG2Prefix.walBootFirst_floor`); the snapshot-only
+interface's `hist` by the first ordinary `Save`'s prefix lemma (`WalG2Prefix.walBootFirst_floor_cut`); the snapshot-only
 cut (`nonissues/etcd-first-ready-snapshot-only-wal-restarts-empty.md`) violates `walBootFirst`. -/
 theorem P1Iface.floor {ℓ : WalU.WalLoc} {cl : Cluster} {id : w64} {E : CoPset} (I : P1Iface (GF := GF) ℓ cl id E) :
     ∀ Hs n, I.FreshHist Hs n → n ≤ Hs.length ∧
       ∀ j σ, n ≤ j → j ≤ Hs.length → walNz (Hs.take j) ≠ [] → walRead (Hs.take j) = some σ →
         cl.bootLen ≤ σ.commit := by
   intro Hs n hh
-  obtain ⟨hn, hm, hb⟩ := I.hist Hs n hh
-  exact ⟨hn, fun j σ _ hj hne hσ => WalG2Prefix.walBootFirst_floor hb hm hj hne hσ⟩
+  obtain ⟨hn, hc⟩ := I.hist Hs n hh
+  refine ⟨hn, fun j σ hnj hj hne hσ => ?_⟩
+  obtain ⟨hm, hb⟩ := hc j hnj hj
+  exact WalG2Prefix.walBootFirst_floor_cut hb hm hne hσ
 
 /-- **The gate** (W45 P1; codex-1's first integration test): `Create` → `StartNode` → `Start` → a crash halfway through
 the first `Save`. From the first boot's rest, the vacancy's token, the crash's inputs and `crashed`: the names fixed at

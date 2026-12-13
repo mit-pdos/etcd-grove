@@ -49760,6 +49760,22 @@ unborn store keeps the deposit from the lend to the fresh keep's handover; befor
   `dghostVar (auxUOf γw).2.1 DFrac.discard (depNamesU νk)` (persistent) and the core's post carries the view;
   `freshComplete`/`freshSeam.law` stop demanding it. Not in this step.
 Decision: as above (T1, zeldovich-4's option (b)).)
+(Addendum 12, 2026-12-13, T1 lead 21. **The gate's `hist` at the crash's cut; `alloc` produced at the member.**
+Untrusted (defs tier: `m1/WalG2Prefix`, `m1/WalP1Gate`, new `m1/WalP1Alloc`); nothing in theorem A's closure or in
+`etcd_robust.spec`'s. Coordinator's split (2026-12-13): `crash`/`FreshHist` are T1 lead 22's, `create` is
+`walCreate_member`, `lend`'s producer is P1c lead 2's (`walLentImgK0` from `storeLent`); the rest of the gate is T1 lead 21's.
+- **`P1Iface.hist` weakened to what a crash callback has** (before the edit): Addendum 11's `walCommitMono Hs ∧
+  walBootFirst cl.bootLen Hs` of the whole history becomes, for every cut `j` from the synced mark,
+  `walCommitMono (Hs.take j) ∧ walBootFirst cl.bootLen (Hs.take j)`. `rnDurK_crash.law` hands its callback
+  `walCommitMono (Hs.take j)` per cut, not the whole history's; `walBootFirst` is prefix-closed (`walBootFirst_take`), so
+  the old form implies the new. `P1Iface.floor` keeps its statement (now through `walBootFirst_floor_cut`, new: the
+  prefix lemma at a whole history).
+- **`alloc` produced** (`WalP1Alloc.walP1_alloc_member`, new, no spec change): `P1Iface.alloc`'s statement at the
+  member's real first-boot input `bootR` (the cluster's boot lower bound, `WalU.RestW` and the born store's `RestDBw` at
+  an `armU` triple) and the leftover `unbornR γw γf` (everything `allocB_stores_pinned` returns but the pins and
+  `walPinPend γf`, which it splits out of `PreDB`): `allocB_stores_pinned`, then `dataInvB`'s `bornPinD`, `walBootPin`
+  and `¬ walSyncedPos`, and `PreDB`'s `walPinPend` at the same `γf` (`bornPinD_agree`).
+Decision: as above (T1 lead 21).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant
