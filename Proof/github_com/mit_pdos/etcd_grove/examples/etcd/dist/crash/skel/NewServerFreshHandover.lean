@@ -85,7 +85,9 @@ abbrev ImgR.dataHandoverAt.spec (KS : RestartSeams GF) (P : GooseLocalGS GF → 
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (γB : backend.BNames) (i0 : Fs.Ino),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
+    ∀ (RH WH RU FU : IProp GF) (γc γt γa : GName),
+    ⊢ memberInvU R.K RH WH RU FU R.cl R.id γw γd γc γt γa -∗
+      snapAvailR (GF := GF) γa 0 -∗ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
       ∃ (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ freshTicket R (KS L γw γd γf) γB i0 L ∗ R.PinT L γf ∗
         -- (I-W; WAL lead 19, ledger "W02's `hWh` realized at the member") the boot pin the pending slot freezes, at an
@@ -164,8 +166,10 @@ theorem fresh_handoverAt (KS : RestartSeams GF) (P : GooseLocalGS GF → GName �
     · iexfalso; iapply token_exclusive $$ Htp Htp2
     · iframe Hts Htp
   imod Hx with ⟨Hts, Htp⟩
-  imod hDhA L ((⊤ \ ↑memberUN) \ ↑freshCellN) γd γf bk Lk Ir cfg γw γB i0 $$ HP Hds Hbk HPd
+  imod hDhA L ((⊤ \ ↑memberUN) \ ↑freshCellN) γd γf bk Lk Ir cfg γw γB i0
+    (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) γc γt γa $$ [] H0 HP Hds Hbk HPd
     with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD, HPT, HWB⟩
+  · iunfold memberInvU; iexact Hmi
   imod hWh L γw γd γf γs h C hL $$ Hwh HPw HC HPT HRc Hrows HWB Hrh Hts HnU Hlc2 with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW, Hrh⟩
   imod Hclose2 $$ [HWK HDS HtW HtD Hth] with -
   · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
