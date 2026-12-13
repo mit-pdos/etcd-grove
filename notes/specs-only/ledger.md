@@ -42697,6 +42697,25 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `err ≠ nil` (claims less). (iii) The error arm of `KeepAliveOnce` is `⌜err ≠ nil ∧ resp = null⌝` (the law's).
      `keepAliveRespAt resp r` (`InvLessor.lean`) is the reply's `ID`/`TTL`, read-only. Proofs not written yet.
   3. **Not changed.** No axiom, no trusted text; nothing links the new specs yet.
+- **Session 56 (2026-12-13): the client side of the keep-alive chain, step 2 (the proofs).** One defect, one fact.
+  1. **Defect (`lessor.keepAliveOnce.spec`, Session 55).** False: its error arm says `resp = null`, but the deferred
+     `CloseSend` (`lease.go`, `keepAliveOnce` at :420) sets `ferr = ContextError(ctx, cerr)` when it fails and `ferr` is `nil`, after
+     `karesp` has been set: the call returns a response and an error. **Evidence:** the translation
+     (`Code/.../client/v3/chunk0.lean:4813-4830`); `cliBidiStreamIs`'s `CloseSend` may return `cliStreamErr`. **Change:** the error arm is
+     `⌜err ≠ nil ∧ clientErr err⌝ ∗ statusErrOk err`, `resp` unconstrained. Its one caller, `KeepAliveOnce`, reads
+     `resp` only when `err = nil` (claims less; `KeepAliveOnce.spec` unchanged). Not a bug of etcd: `KeepAliveOnce`
+     retries or returns `nil` on an error.
+  2. **New fact (`rpctypesInit`, `cache/v3/Base.lean`).** `ErrLeaseNotFound` holds an `EtcdError`
+     (`Error(ErrGRPCLeaseNotFound)`, translated, proved by the initializer as `ErrNoLeader`'s): `KeepAliveOnce`'s
+     `TTL ≤ 0` arm returns it and the spec says the error is not `nil`. Appended (last conjunct).
+  3. **Defect (`lessor.keepAliveOnce.spec`, `lessor.KeepAliveOnce.spec`, `keepAliveOnce.law`).** Too weak to prove:
+     `keepAliveOnce` calls `context.WithCancel(ctx)`, whose only specs (`wp_WithCancel_any`, ...) take
+     `context.isContext ctx cd`; `ctxOk ctx cd` is `isContext ∨ ctxQuiet ∨ ctxErrs`, and nothing proves `WithCancel`
+     of the other two. **Evidence:** Perennial's `WithCancelGen.lean`; no `ctxWithCancelOk` user. **Change
+     (proposed, half done):** the three take `context.isContext ctx cd` beside `ctxOk`; the workload's `ctx.spec` now
+     returns it (its proof had it, `wp_WithTimeout_bg`; done). The specs and the law: next session (untrusted).
+  4. **Next (the law, `ClientLaws.lean`).** E3's approved text with the amendment's premise `grantSeenK Γ.kv L`
+     (`/shared/tmp/lease-e3-amend.md`; untrusted, #92 7658355232), and item 3's `isContext`.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

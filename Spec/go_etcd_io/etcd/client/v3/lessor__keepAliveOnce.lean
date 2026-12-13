@@ -27,7 +27,7 @@ keep-alive stream's registration (`Up`, `Spec`, each address's) and the caller's
 one round trip on a new stream under a child of `ctx` (`LeaseKeepAlive` through the retry lease client, `Send` of
 `{ID: id}`, `Recv`, the stream closed by the deferred `CloseSend` and `cancel`). On success a fresh
 `*LeaseKeepAliveResponse` with the reply's `ID`/`TTL` (`keepAliveRespAt`) and `Φr` of the request sent and the reply;
-otherwise `nil` and `ContextError(ctx, err)`. -/
+otherwise `ContextError(ctx, err)` (with `nil`, or with the response when the deferred `CloseSend` fails). -/
 abbrev lessor.keepAliveOnce.spec : Prop :=
   ∀ (l conn : Loc) (addr : List GoString) (Up : Nat → KaReqM → IProp GF)
     (Spec : GoString → GrpcMd → StreamSpec (GF := GF) pbLeaseKeepAliveResponse) (Φr : KaReqM → w64 × w64 → IProp GF)
@@ -47,7 +47,8 @@ abbrev lessor.keepAliveOnce.spec : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ r : w64 × w64, keepAliveRespAt resp r ∗ Φr ⟨id, 0, 0, oτ0, oPg0⟩ r) ∨
-       (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err)) }}
+       -- (Session 56) `resp` unconstrained: a failed deferred `CloseSend` sets the error after the response
+       (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err)) }}
 
 end spec
 
