@@ -1,0 +1,126 @@
+/- Lean-first (no Rocq counterpart).
+
+**The crash-to-open transfer of the floor's certificates** (I-S; WAL lead 27, 2026-12-13; codex-1 #92 7677273781,
+ledger "The crash-to-open floor transfer"). A snapshot record's certificate `srvSnapSd γsd γf x` names the floor `γf`
+of the generation that wrote it: the floor's lower bound, or the receipt map's fragment beside the saved `.snap.db`.
+Each open allocates a fresh floor (`dataOpenB_pin`), and until now the crash consumed the old floor's authority and
+receipt map (`dataStoreB_crashCore`), so nothing related an old certificate to the next generation's data.
+
+* `floorRet γf d`: the old floor retired at the crash: its authority and its receipt map frozen (each in an
+  invariant at a fixed value), with the pure facts that every index at most the floor and every recorded receipt is
+  `openOk` of the data `d` the crash leaves (`openOk`: index 0, at most the held backend's stored index, or a held
+  received image: the form `dataOpenB_pin`'s `hA` re-certifies at the new floor).
+* `floorRet_freeze`: the producer at the crash, from the authority, the receipt map and their pure facts.
+* `floorRet_freezeRow`: the same from the store's own rows (`bornFloor`'s bound at the data the crash keeps, and
+  `recRowB`'s per-receipt row), at a crash that keeps the data's snaps and backend (the `rest` arm).
+* `floorRet_open`: the consumer at the next open: an old certificate is `openOk` of the opened data.
+
+Defs tier: definitions and lemmas; no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBorn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornStage
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode Iris.Std backend
+
+section retire
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- (I-S) The invariants' namespace of the retired floors. -/
+def floorRetN : Namespace := nroot.@"floorRet"
+
+/-- (I-S) **A record index the opened data certifies** (`dataOpenB_pin`'s `hA`): `0`, at most the held backend's
+stored index, or a held received image. -/
+def openOk (d : DA) (j : Nat) : Prop :=
+  j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none
+
+/-- (I-S) **The floor `γf` retired at the crash that left `d`**: its authority frozen at `f`, its receipt map frozen
+at `rc`, every index at most `f` and every receipt in `rc` `openOk` of `d`. Persistent. -/
+def floorRet (γf : GName) (d : DA) : IProp GF :=
+  iprop(∃ (f : Nat) (γrc : GName) (rc : GMap w64 Unit),
+    inv floorRetN (monoNatAuthOwn γf 1 f) ∗ inv floorRetN (ghostMapAuth γrc 1 rc) ∗
+    ⌜rcAtF γf γrc ∧ (∀ j, j ≤ f → openOk d j) ∧ ∀ k, rc !! k ≠ none → openOk d (uint.nat k)⌝)
+
+instance floorRet_persistent (γf : GName) (d : DA) : Persistent (floorRet (GF := GF) γf d) := by
+  unfold floorRet; infer_instance
+
+/-- (I-S) **Producer, at the crash**: the floor's authority and its receipt map, frozen. -/
+theorem floorRet_freeze (E : CoPset) (γf γrc : GName) (f : Nat) (rc : GMap w64 Unit) (d : DA)
+    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → openOk d j) (hr : ∀ k, rc !! k ≠ none → openOk d (uint.nat k)) :
+    monoNatAuthOwn (GF := GF) γf 1 f ∗ ghostMapAuth γrc 1 rc ⊢ |={E}=> floorRet γf d := by
+  iintro ⟨Ha, Hm⟩
+  imod inv_alloc floorRetN E (monoNatAuthOwn (GF := GF) γf 1 f) $$ [Ha] with #Hia
+  · inext; iexact Ha
+  imod inv_alloc floorRetN E (ghostMapAuth (GF := GF) γrc 1 rc) $$ [Hm] with #Him
+  · inext; iexact Hm
+  imodintro
+  iunfold floorRet
+  iexists f, γrc, rc
+  iframe Hia Him
+  ipureintro; exact ⟨hrc, hf, hr⟩
+
+/-- (I-S) **Producer from the store's rows** (the `rest` arm: the crash keeps `d`): `bornFloor`'s bound at the held
+backend and `recRowB`'s rows (a recorded receipt is a held image, or removed, and so at most the floor). -/
+theorem floorRet_freezeRow (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp GF) (d : DA) (D : Data)
+    (hD : d.db = some D) (hrc : rcAtF γf γrc) :
+    bornFloor (GF := GF) γf D D ∗ recRowB γrc γf WLb d ⊢ |={E}=> floorRet γf d := by
+  iintro ⟨Hfl, Hrow⟩
+  iunfold bornFloor at Hfl
+  icases Hfl with ⟨%f, Ha, %hf⟩
+  iunfold recRowB at Hrow
+  icases Hrow with ⟨%rc, Hm, -, #Hrows⟩
+  have hfo : ∀ j, j ≤ f → openOk d j := fun j hj => .inr (.inl ⟨D, hD, by omega⟩)
+  ihave %hr : ⌜∀ k, rc !! k ≠ none → openOk d (uint.nat k)⌝ $$ [Ha]
+  · iintro %k %hk
+    icases Hrows $$ %k %hk with (%hs | Hrm)
+    · ipureintro; exact .inr (.inr hs)
+    · iunfold rmLiveB at Hrm
+      icases Hrm with ⟨-, #Hlb⟩
+      ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Ha Hlb
+      ipureintro; exact hfo _ hv.2
+  iapply floorRet_freeze E γf γrc f rc d hrc hfo hr
+  iframe Ha Hm
+
+/-- (I-S) **Consumer, at the next open**: a certificate at the retired floor is `openOk` of the data the crash left. -/
+theorem floorRet_open (E : CoPset) (hE : ↑floorRetN ⊆ E) (γs γf : GName) (d : DA) (x : w64) :
+    floorRet (GF := GF) γf d ∗ bkImage.srvSnapSd γs γf x ⊢ |={E}=> ⌜openOk d (uint.nat x)⌝ := by
+  iintro ⟨#Hr, Hc⟩
+  iunfold floorRet at Hr
+  icases Hr with ⟨%f, %γrc, %rc, #Hia, #Him, %hp⟩
+  obtain ⟨hrc, hf, hrr⟩ := hp
+  iunfold bkImage.srvSnapSd at Hc
+  icases Hc with (⟨#Hrec, -⟩ | #Hlb)
+  · iunfold bkImage.snapRecF at Hrec
+    icases Hrec with ⟨%γ', %h', #He⟩
+    have e := rcAtF_agree h' hrc
+    subst e
+    iinv Him with >Hm Hclose
+    ihave %hl := ghost_map_lookup $$ Hm He
+    imod Hclose $$ Hm with -
+    imodintro
+    ipureintro; exact hrr x (by simp [hl])
+  · iinv Hia with >Ha Hclose
+    ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat x) $$ Ha Hlb
+    imod Hclose $$ Ha with -
+    imodintro
+    ipureintro; exact hf _ hv.2
+
+end retire
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial
