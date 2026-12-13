@@ -1,0 +1,13 @@
+# #92 stage 1 (etcd_robust): theorem A closed over the real member (`etcdBootCOff_realOf`,
+# Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/ThmARealLinked.lean), over X04's open holes
+# (`Stage1.Holes`: W27's seams and the laws D29, W41/D39/D40, W07, W06, W02), one hypothesis, not an axiom, so not
+# listed below. The final landing proves the holes and adds `etcdBootCOff_real` (the closed theorem, no hypothesis)
+# to the same Results.lean; the baseline below must not grow then (a proved hole adds no axiom).
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/etcd-robust-stage1.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/etcd-robust-stage1.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/etcd-robust-stage1.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline, written by --check --update.
+roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
