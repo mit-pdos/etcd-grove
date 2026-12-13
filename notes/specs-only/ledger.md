@@ -45419,3 +45419,19 @@ condition survives. Standalone lemmas only, no spec or trust change.
 - **Scope.** Definitions and proofs (InvApply, CindexBackend, the `π` allocation sites, KBStep, SrvLentICB). No
   axiom, trusted model or final statement. Rows whose fingerprint moves only through `ApplyPhys` gaining `q` are in
   the approved record-field class (LEAD-RULES), shown with a closure check. Any other row stops for approval.
+
+## 2026-12-12 — I-L, the key bucket's row at the commit comes from mvcc's commit law; the backend's `Pr` stays at `rbData P S` (backend-il lead 13, #92 7662682475; coordinator agreed) — supersedes "Pr indexed by S"
+
+- **Defect of the superseded decision.** The coordinator's instruction (on lead 12's items 2-3) was to index the
+  backend's `Pr` by the committed data `S`, so that `srvPr` would carry the key bucket's MVCC row. mvcc cannot keep
+  such a `Pr`: it reaches the backend through `etcdStorage` (`etcdStorage_req`: `∃ … Pr Hk, isBackendS … Pr Hk`), and
+  its key put `bt_put` (`mvcc/BackendBridge.lean`) keeps an arbitrary `Pr` only by `rbData_put_other`, because Key is
+  untracked. Indexed by `S`, every revision put would need `Pr S ⊢ Pr (S.put Key …)`, which is false for a key image
+  in the middle of an entry and unprovable by mvcc, since `Pr` is hidden from it.
+- **Decision.** `Pr` stays at `rbData P S`, and no mvcc spec moves. In `srvLentICB.stage` each row has one owner:
+  - the key bucket: mvcc's own `mvccImage_commitE.law`, whose inputs W, viewAtD, dlsOwn and fkdOwn are already in
+    `obsInX`, with the store invariant's mirror and the lock-side prefix, as v6.1's `ILSwapTest.ilTest_image_exact` and
+    `ilTest_hook_exact` do;
+  - the rest buckets: `srvHk`/`ilCert`;
+  - the meta rows (CIPair, term, dsRt, conf): the save's own certificate plus `hkSaved_last`;
+  - below stage 2: the pre-Create evidence.
