@@ -23,6 +23,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage
 public import Proof.go_etcd_io.raft.v3.InvPb
 
@@ -52,6 +53,14 @@ def hooksParams (P : BParams) : Prop :=
     P.HK mvcc.metaBI.name schema.confStateKeyBytes = false ∧ 4 ≤ P.hookMax ∧
     P.RB mvcc.metaBI.name = false
 
+open _root_.Perennial.go_etcd_io.etcd.server.v3.storage in
+/-- I-F, I-L. A save from a fresh empty meta bucket is inert if it leaves no index.
+The pre-commit hook needs this on the actual writer contents, including empty buckets. -/
+def saveAtZero (st st' : BSess) : Prop :=
+  dget st'.S schema.metaName schema.ciKeyBytes = none →
+    dget st.S schema.metaName schema.termKeyBytes = none →
+      dget st.S schema.metaName schema.raftTermKeyBytes = none → st'.S = st.S
+
 /-- **What the indexer's save leaves** of the hook's run from `st`: a hook step with one
 operation of room left. -/
 def hookSaveStep (P : BParams) (st st' : BSess) : Prop :=
@@ -59,11 +68,11 @@ def hookSaveStep (P : BParams) (st st' : BSess) : Prop :=
   (∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st'.W.bks i = bkOf st.W.bks i) ∧
   sint.Z st.pend ≤ sint.Z st'.pend ∧ sint.Z st'.pend + 1 ≤ sint.Z st.pend + P.hookMax ∧
   sint.Z st.ndel ≤ sint.Z st'.ndel ∧ st'.tx = st.tx ∧
-  (st'.cnt = st.cnt ∧ st'.dl = st.dl ∧ st'.win = st.win ∧ trkKept P st st')
+  (st'.cnt = st.cnt ∧ st'.dl = st.dl ∧ st'.win = st.win ∧ trkKept P st st') ∧ saveAtZero st st'
 
 theorem hookStep_of_save {P : BParams} {st st' : BSess} (h : hookSaveStep P st st') :
     hookStep P st st' := by
-  obtain ⟨hC, hR, hS, hB, hW, hp1, hp2, hn, htx, hc⟩ := h
+  obtain ⟨hC, hR, hS, hB, hW, hp1, hp2, hn, htx, hc, -⟩ := h
   exact ⟨hC, hR, hS, hB, hW, hp1, by omega, hn, htx, hc.1, by rw [hc.2.1], hc.2.2.1, hc.2.2.2⟩
 
 /-- A put in a hook's bucket leaves the writer's contents off the hook's buckets. -/
@@ -81,7 +90,7 @@ theorem sData_put_HB {P : BParams} {S : Data} {n k v : GoString} (h : P.HB n = t
 theorem hookStep_save_put {P : BParams} (hPw : P.Wf) (hP : hooksParams P) {st st' : BSess}
     {vb : GoString} (hpre : hookPre P st) (h : hookSaveStep P st st') :
     hookStep P st (st'.put mvcc.metaBI schema.confStateKeyBytes vb false) := by
-  obtain ⟨hC, hR, hS, hB, hW, hp1, hp2, hn, htx, hc⟩ := h
+  obtain ⟨hC, hR, hS, hB, hW, hp1, hp2, hn, htx, hc, -⟩ := h
   have h58 := hpre.2.1
   have hpz' : sint.Z (st'.pend + W64 1) = sint.Z st'.pend + 1 := by word
   refine ⟨hC, hR, ?_, ?_, ?_, ?_, ?_, hn, htx, hc.1, by
