@@ -41,6 +41,27 @@ private theorem fresh_member_id [GooseExts] [GooseSemantics] [GooseInterp]
   iNamedPrefix H "F"
   iexact FHmid
 
+private theorem srvBuiltGF_map_own
+    [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+    {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF]
+    [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (t : Option Fs.Ino) (q : Qp) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (Own Own' : w64 → IProp GF) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own ∗
+      (rnWalTokA γn (srvRAddr s) (1 : Qp).half Own -∗ rnWalTokA γn (srvRAddr s) (1 : Qp).half Own') ⊢
+      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own' := by
+  iintro ⟨H, Hmap⟩
+  iunfold srvBuiltGF at H
+  iNamed H
+  ihave Hwth' := Hmap $$ Hwth
+  iunfold srvBuiltGF
+  iframe Hcrun Hrunh Hwth' Hwtl Hloop Hsend Happly Hrdone Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel
+  iframe Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Happ Hlr Hlrl Hfcr HWB Hua Hwtok Hsnapb
+  iframe #
+  iframe %
+
 section law4
 
 variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
@@ -70,6 +91,10 @@ def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       rnWalViewKF γrn.walK rnViewK0 f -∗ srvSnapROL (KS L γw γd γf).Rm srv ci E ρ.rd -∗
       (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
         backend.bPathQ db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 i0 J (W64 0)) -∗
+      -- Temporary merge bridge for `member-start` `10e61b643f1` (`builtRF_of_fresh` now takes `K.Sd` in `srvBuiltGF`,
+      -- while `NewServer.specFreshK`/`NewServerFreshCore` still hardcode `Own := fun _ => True` until P1.c' lands):
+      (rnWalTokA γrn (srvRAddr srv) (1 : Qp).half (fun _ => iprop(True)) -∗
+        rnWalTokA γrn (srvRAddr srv) (1 : Qp).half (KS L γw γd γf).Sd) -∗
       R.BuiltR L srv ρ E₀ lg γn id .none γl)
 
 /-- I-F, I-W, I-B, I-R, I-S. At the return of NewServer, after the fresh keep's handover, which the core runs at its
@@ -483,7 +508,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   icases Hkeep with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hdir⟩
   iframe Hcw Hcd Hdir
   iunfold freshComplete
-  iintro %γf %f %hk HQo HQs HRD Hview #HroL Htk
+  iintro %γf %f %hk HQo HQs HRD Hview #HroL Htk Hown
   iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)))
@@ -505,6 +530,11 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       iexact Hfgc
     iExactEq Hmw; rfl
 
+  ihave Hbg := srvBuiltGF_map_own (some i0) (1 : Qp).half srv γA ci TM E ρ ρ.rd
+    (srvErM ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (W64 0) (W64 0) bootKVOn (memberIdD d i)
+      (srvTrKey (memberNet c.net (dirD d) c.γ) γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1)
+    (fun _ => iprop(True)) (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Sd $$ [Hbg Hown]
+  · iframe Hbg Hown
   iapply (builtRF_of_fresh (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf)
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
@@ -538,7 +568,9 @@ abbrev freshSeam.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd 
       (KS L γw γd γf).Qo γrn ∗ (KS L γw γd γf).Qs i0 γrn.wal.h ∗ (KS L γw γd γf).RD ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗ srvSnapROL (KS L γw γd γf).Rm srv ci E ρ.rd ∗
       (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-        backend.bPathQ db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 i0 J (W64 0))
+        backend.bPathQ db p srvRowShare J ∗ (KS L γw γd γf).TkS srv γrn.commit0 i0 J (W64 0)) ∗
+      (rnWalTokA γrn (srvRAddr srv) (1 : Qp).half (fun _ => iprop(True)) -∗
+        rnWalTokA γrn (srvRAddr srv) (1 : Qp).half (KS L γw γd γf).Sd)
 
 /-- I-F, I-M. **Law (4) at a first start** from the constructor through the handover (`toHandover`) and W27's supply
 (`freshSeam.law`): the supply runs at `NewServer`'s value, under the WP's postcondition update (`wp_fupd`). -/
@@ -569,9 +601,9 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KS : RestartSeams 
   icases Hret with ⟨%γw, %γd, %γf, %wh, %bk, %cfg', %γrn, %i0, %ci, %E, %hr, Hcw, Hcd, Hdir, Hfin⟩
   obtain ⟨hid, hsl, hcok⟩ := hr
   imod (hS ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf wh bk cfg' γrn i0 ci E hsl hcok) $$ Hcw Hcd Hdir
-    with ⟨%f, %hk2, HQo, HQs, HRD, Hview, #HroL, Htk⟩
+    with ⟨%f, %hk2, HQo, HQs, HRD, Hview, #HroL, Htk, Hown⟩
   iunfold freshComplete at Hfin
-  ihave HB := Hfin $$ %γf %f %hk2 HQo HQs HRD Hview HroL Htk
+  ihave HB := Hfin $$ %γf %f %hk2 HQo HQs HRD Hview HroL Htk Hown
   imodintro
   iapply HΦ
   iright
