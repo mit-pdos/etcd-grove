@@ -51,7 +51,7 @@ theorem roots0 : RootsOk st0.fs.roots := by
   subst hr'; exact absurd rfl hne
 
 theorem fsInit0 : FsInit st0 := by
-  refine ⟨rfl, rfl, fun _ h => h, roots0, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+  refine ⟨rfl, rfl, fun _ h => h, roots0, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   · intro j hj
     cases hj with
     | root r j h =>
@@ -72,6 +72,7 @@ theorem fsInit0 : FsInit st0 := by
   · intro j hj
     have := (mem_tree0 j).1 hj
     subst this; decide
+  · intro j b n he; simp [st0, entry0] at he
 
 theorem root0 : ∃ j, (rootP, j) ∈ st0.fs.roots := ⟨1, by simp [st0]⟩
 

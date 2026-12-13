@@ -90,15 +90,15 @@ theorem wp_osOpenCreateSNQ (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) 
     intro st e' st' hw _ hcall _ hp hat Hst Hsem
     have hPe := hpe st e' st' hw hcall hp (hentE st hat) Hst Hsem
     rcases openCreateStep_cases hcr (htrE st hat) hw hcall hp hb (hndE st hat) Hst with
-      ⟨e, -, rfl, rfl⟩ | ⟨i, fd, -, hfree, rfl, rfl⟩ | ⟨hen, e, -, rfl, rfl⟩ | ⟨hen, fd, hfree, rfl, rfl⟩
+      ⟨e, -, rfl, rfl⟩ | ⟨i, fd, -, hfree, rfl, rfl⟩ | ⟨hen, hfb, e, -, rfl, rfl⟩ | ⟨hen, hfb, fd, hfree, rfl, rfl⟩
     · exact ⟨_, rfl, fsTreeWf_metaEnd hw k,
         .inl ⟨endedT_metaEnd st k, _, _, rfl, (fun h => by cases h), hPe _ _ rfl⟩⟩
     · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_metaEnd hw k) hfree.2.2.1,
         .inl ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, (fun h => by cases h), fun h => absurd rfl h⟩⟩
-    · exact ⟨_, rfl, fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen,
+    · exact ⟨_, rfl, fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen hfb,
         .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen,
           hPe _ _ rfl⟩⟩
-    · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen)
+    · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen hfb)
           (createdSt_dfds_none hfree.2.2.1),
         .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen,
           fun h => absurd rfl h⟩⟩
@@ -114,7 +114,7 @@ theorem wp_osOpenCreateSNQ (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) 
         osWorld (L := L) st' Γb' Γm' Γf' Γt' hh' ∗ ocGift (L := L) fl h.cur b st.fs.nextIno w lg := by
     intro st e' st' hh hh' Γb Γm Γf Γt w lg hw _ hcall _ hp hat Hst hew _ hend hlog Hr Hfr
     rcases openCreateStep_cases hcr (htrE st hat) hw hcall hp hb (hndE st hat) Hst with
-      ⟨e, he, rfl, rfl⟩ | ⟨i, fd, hen, hfree, rfl, rfl⟩ | ⟨hen, e, he, rfl, rfl⟩ | ⟨hen, fd, hfree, rfl, rfl⟩
+      ⟨e, he, rfl, rfl⟩ | ⟨i, fd, hen, hfree, rfl, rfl⟩ | ⟨hen, -, e, he, rfl, rfl⟩ | ⟨hen, -, fd, hfree, rfl, rfl⟩
     · cases lg with
       | true => exact absurd (hlog rfl) (fun h' => not_loggedT_same h' rfl)
       | false =>

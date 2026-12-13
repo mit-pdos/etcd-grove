@@ -71,9 +71,9 @@ theorem wp_osUnlinkSN (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) (dq
       rw [lookup_child hw.roots hp hb, hent st hat] at hfi
       cases Option.some.inj hfi
       rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', 0, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', 0, rfl, by simp⟩⟩
       · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
-      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o, hlt', e, rfl, by simp⟩⟩
+      · exact ⟨_, rfl, .inr ⟨loggedFrom_metaDo st k s0 o trivial, hlt', e, rfl, by simp⟩⟩
     · exact ⟨_, rfl, .inl ⟨rfl, e, rfl, fun _ => he⟩⟩
   have htree : ∀ st, FsTreeWf st → st.fs.roots = R → st.lookup d = some (.dir j) →
       ClaimsAt st cl →

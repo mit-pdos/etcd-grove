@@ -46,7 +46,7 @@ theorem os.WriteFile.wp_proofTruncSNE (wp_Write : os.File.Write.specEmptyNE (GF 
     wp_apply wp_Write f fd (child d b) (DFrac.own 1) sl dqs (W64 0) (DFrac.own 1)
       (openFd i ((W64 1 ||| W64 64 ||| W64 512) ||| W64 0x80000)) hNE (by simp only [openFd, O_RDONLY]; decide) hfd
       $$ [Hf Ho Hsl Hfd] as ⟨Hf, Ho, Hsl, Hfd⟩
-    · iframe
+    · iframe; iframe #
     wp_apply wp_Close f fd (child d b) _ $$ [Hf Hfd] as %e1 ⟨-, %he1, -⟩
     · iframe; isplitr; iassumption; iapply lockToks_unlocked <;> rfl
     have he1' : e1 = interface.nil := he1.resolve_right (fun h => h hNE)

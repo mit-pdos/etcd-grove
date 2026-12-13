@@ -36,6 +36,7 @@ public import GooseLang.Ext.Fs.Crash
 public import GooseLang.Ext.Fs.SemOk
 public import GooseLang.Ext.Fs.CommitMono
 public import GooseLang.Ext.Fs.CrashSizes
+public import GooseLang.Ext.Fs.NamesFit
 
 @[expose] public section
 
@@ -437,7 +438,8 @@ theorem MetaOk.pc_cand {st : OsState} {i : Ino} {m : OsMeta} {f : OsFile} (h : M
 /-- The tree is well formed: the roots are; every prefix of the log replayed on the durable tree is
 a tree over the roots, whose files are files of `files` and whose inodes are below `nextIno`; a
 directory fd is on a directory of the tree now; no fd number is both a file's and a directory's;
-every inode of `files` is below `nextIno`. -/
+every inode of `files` is below `nextIno`; the durable tree's names fit, and so does every name a logged
+operation adds (`fits`, invariant I-F: a fresh boot's `wal.Create` removes a leftover `dir.tmp`). -/
 structure FsTreeWf (st : OsState) : Prop where
   roots : RootsOk st.fs.roots
   hist : ∀ n, n ≤ st.fs.metaLog.length →
@@ -448,6 +450,27 @@ structure FsTreeWf (st : OsState) : Prop where
   dfds : ∀ fd df, st.proc.dfds !! fd = some df → df.ino ∈ st.tree
   disj : ∀ fd, st.proc.fds !! fd ≠ none → st.proc.dfds !! fd = none
   files_lt : ∀ i, i ∈ st.fs.files → i < st.fs.nextIno
+  fits : NamesFit st.fs.treeDur ∧ ∀ e ∈ st.fs.metaLog, OpNamesFit e.op
+
+/-- **The tree's names fit now** (invariant I-F: a fresh boot's `wal.Create` removes a leftover
+`dir.tmp`). -/
+theorem FsTreeWf.namesFit {st : OsState} (hw : FsTreeWf st) : NamesFit st.tree :=
+  hw.fits.1.replay (fun o ho => by
+    obtain ⟨e, he, rfl⟩ := List.mem_map.1 ho
+    exact hw.fits.2 e he)
+
+/-- A name of the tree now fits. -/
+theorem FsTreeWf.entry_fits {st : OsState} (hw : FsTreeWf st) {j : Ino} {b : GoString} {n : Node}
+    (he : st.tree.entry j b = some n) : PathFits b :=
+  hw.namesFit j b n he
+
+/-- The fit of the log extended by an operation whose added name fits. -/
+theorem fits_append {log : List LogEntry} (h : ∀ e ∈ log, OpNamesFit e.op) {x : LogEntry}
+    (hx : OpNamesFit x.op) : ∀ e ∈ log ++ [x], OpNamesFit e.op := by
+  intro e he
+  rcases List.mem_append.1 he with he | he
+  · exact h e he
+  · rw [List.mem_singleton.1 he]; exact hx
 
 /-- `st'` is `st` after a step that leaves the tree alone: the tree's state, the directory fds, the
 calls in flight and the inode counter are the same, the committed entries of the log only grow (a
@@ -469,7 +492,7 @@ theorem TreeFrame.tree {st st' : OsState} (h : TreeFrame st st') : st'.tree = st
 
 theorem TreeFrame.wf {st st' : OsState} (h : TreeFrame st st') (hw : FsTreeWf st) :
     FsTreeWf st' := by
-  refine ⟨h.roots ▸ hw.roots, fun n hn => ?_, ?_, ?_, ?_⟩
+  refine ⟨h.roots ▸ hw.roots, fun n hn => ?_, ?_, ?_, ?_, by rw [h.treeDur, h.metaLog]; exact hw.fits⟩
   · rw [h.metaLog] at hn ⊢; rw [h.treeDur, h.roots, h.nextIno]
     obtain ⟨h1, h2, h3⟩ := hw.hist n hn
     refine ⟨h1, fun i hi => ?_, h3⟩
@@ -1560,9 +1583,9 @@ end treeAlloc
 
 /-- An initial tree is well formed, and coherent with no fd and no call. -/
 theorem fsInit_tree {st : OsState} (h : FsInit st) : FsTreeWf st ∧ TreeCohS st ∅ ∅ ∅ := by
-  obtain ⟨hproc, hlog, -, hroots, hwf, hnamed, -, hfiles, hdirs⟩ := h
+  obtain ⟨hproc, hlog, -, hroots, hwf, hnamed, -, hfiles, hdirs, hfit⟩ := h
   have htw : FsTreeWf st := by
-    refine ⟨hroots, fun n _ => ?_, ?_, ?_, hfiles⟩
+    refine ⟨hroots, fun n _ => ?_, ?_, ?_, hfiles, hfit, by simp [hlog]⟩
     · rw [hlog]; simp only [List.take_nil, List.map_nil, replay, List.foldl_nil]
       refine ⟨hwf, fun i hi => ?_, hdirs⟩
       have := hnamed i hi

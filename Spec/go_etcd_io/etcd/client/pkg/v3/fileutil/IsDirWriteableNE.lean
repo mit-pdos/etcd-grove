@@ -3,7 +3,7 @@
 `fileutil.IsDirWriteable(dir)` with no error (2026-12-11, for `fileutil.CreateDirAll.specNE`):
 `IsDirWriteable.spec` for a `.touch` holding nothing, where the file system does not fail (`FsNoErr`) and
 `dir/.touch` fits: `nil`, `.touch` holding nothing again, no other name changed. The probe's create
-(`os.WriteFile.specEmptySncNNE`, whose empty `Write` is the hypothesis `os.File.Write.specEmptyNE`, #92
+(`os.WriteFile.specEmptySncNNE`, whose empty `Write` is `os.File.Write.specEmptyNE`, #92
 7629824180) and its unlink (`os.Remove.specFileSncNFmt`'s witness) cannot fail. Proved in
 `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/IsDirWriteable.lean` (`wp_proofNE`).
 -/
