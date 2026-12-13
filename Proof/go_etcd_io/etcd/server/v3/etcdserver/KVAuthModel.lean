@@ -972,7 +972,9 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0)
     (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none))
-    (hmt : γk.lt.mt = γ.raft.mt) (hD : 0 ≤ γk.lt.D) :
+    (hmt : γk.lt.mt = γ.raft.mt) (hD : 0 ≤ γk.lt.D)
+    (hcapmt : γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000 := by
+      first | exact fun h => nomatch h | assumption) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
       kvDepInv γk -∗ leaseTimeInvK γk γ -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] -∗
@@ -982,7 +984,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iunfold kvInv
   isplitl [HL Hσ Hh Hd Heo Hgs]
   rotate_left
-  · imodintro; iframe Hsh Hlti; ipureintro; exact ⟨hmt, hD⟩
+  · imodintro; iframe Hsh Hlti; ipureintro; exact ⟨hmt, hD, hcapmt⟩
   iapply inv_alloc
   inext
   iexists []
@@ -996,7 +998,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   isplitr
   · ipureintro
     refine ⟨fun m hm => by simp at hm, detLogOn_nil _ _ _, ?_, hc, hch, ⟨hlog, hln⟩, hrl, ⟨hl0,
-      by simp⟩, fun i m hm => by simp at hm, fun _ m hm => by simp at hm⟩
+      by simp⟩, fun i m hm => by simp at hm, fun _ m hm => by simp at hm, fun m hm => by simp at hm⟩
     intro n m hm; simp at hm
   isplitr
   · iunfold kvWork
