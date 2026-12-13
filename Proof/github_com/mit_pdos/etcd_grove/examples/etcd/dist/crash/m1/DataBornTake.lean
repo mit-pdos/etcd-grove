@@ -2,6 +2,7 @@
 by the applied index. A later saved snapshot is therefore still available.
 The store records the take and retains its half of the durable name. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.LendRoots
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDMBStore
 
 @[expose] public section
@@ -192,16 +193,84 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iexists Dj, js', isrc
   iframe Hv Hip Himg Hcode
 
+/-- I-F. The existing backend path pins the actual directory. Return the
+call permission and file claim intact for OpenSnapshotBackend. -/
+theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (g : DataGB) (γB : BNames) (J : Ino) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    dataStoreB c img eqD L g γd γf WLb ∗
+      bPathQ γB.db (config.backendPathOf c.dd) srvRowShare J ={⊤}=∗
+      bPathQ γB.db (config.backendPathOf c.dd) srvRowShare J ∗
+      ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
+        osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iintro ⟨#Hs, Hpath⟩
+  iunfold dataStoreB at Hs
+  icases Hs with ⟨-, %hsto, #Hhand⟩
+  obtain ⟨-, ⟨cx, hfs⟩, -⟩ := hsto
+  have hS : cx.S = (inferInstance : ExtSemantics fsExt) :=
+    cx.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
+  haveI hne : FsNoErrAll := by have hh := cx.ne; rw [hS] at hh; exact hh
+  iunfold dataHandB at Hhand
+  icases Hhand with ⟨#Hrest, -⟩
+  iunfold restHB at Hrest
+  icases Hrest with ⟨-, -, -, %R, %M0, #HpR, -, #Hsh, -⟩
+  isimp only [bPathQ, onFs_eq, nameAtFQJ] at Hpath
+  icases Hpath with ⟨%i, #Hi, %R', %d, %b, %dq, %qc, %h, %hp, #Hos, #Hsh', Hpd, Hcp, Hnm⟩
+  have he : child (config.snapDirOf c.dd) go!"db" = child d b := hp.1
+  obtain ⟨rfl, rfl⟩ := snapCrash.child_inj hp.2.1 (by decide) he.symm
+  imod osSharedInv_roots (L := atCtxD L) R ⊤ (by simp) $$ Hsh with #HR
+  imod osSharedInv_roots (L := atCtxD L) R' ⊤ (by simp) $$ Hsh' with #HR'
+  icases osRoots_agree (L := atCtxD L) R R' $$ HR HR' with %heR
+  subst R'
+  imod osSharedInv_rootsOk (L := atCtxD L) (E := ⊤) R (by simp) $$ Hsh with %hok
+  imod osPathS_persist (L := atCtxD L) R (config.snapDirOf c.dd) dq J $$ Hpd with #Hp
+  imodintro
+  isplitl [Hcp Hnm]
+  · isimp only [bPathQ, onFs_eq, nameAtFQJ]
+    iexists i
+    iframe Hi
+    iexists R, config.snapDirOf c.dd, go!"db", DFrac.discard, qc, h
+    iframe Hos Hsh Hp Hcp Hnm
+    ipureintro; exact hp
+  iexists R
+  iframe HpR HR Hp
+  ipureintro; exact hok
+
+/-- I-F. Both sides of a live rename are in the running member's durable
+snapshot directory. Compare the pinned paths without opening any invariant. -/
+theorem bornInstall_directory (c : DataNU) (L : GooseLocalGS GF) (R : Roots)
+    (jd js J src : Ino) (hok : RootsOk R) (hd : (c.dd, jd) ∈ R) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    osRoots (L := atCtxD L) R ∗ osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J ∗
+      osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard src ∗
+      osSpineDur jd [go!"member", go!"snap"] js ⊢ ⌜J = js ∧ src = J⌝ := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iintro ⟨#HR, #Hp, #Hs, #Hsp⟩
+  ihave %he := osPathS_agree (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard DFrac.discard src J $$ Hs Hp
+  have hcs : ∀ x ∈ [go!"member", go!"snap"], NameOk x := by
+    intro x hx
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+    rcases hx with rfl | rfl <;> decide
+  ihave #Hpp : iprop(osPathS (L := atCtxD L) R (joinPath c.dd [go!"member", go!"snap"]) DFrac.discard J) $$ []
+  · rw [← Robust.snapDirOf_joinPath_root hok hd]; iexact Hp
+  ihave %hj := Robust.lendRoots_js_eq R R c.dd [go!"member", go!"snap"] DFrac.discard jd J js hok hd hcs
+    $$ HR Hpp HR Hsp
+  ipureintro; exact ⟨hj, he⟩
+
 /-- I-S, I-B. The in-flight ticket keeps the old backend's handle and run pin,
-the image and its pin, and the matching half of the store's new phase. -/
+the image and its pin, the directory path and the matching half of the store's new phase. -/
 def bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (i _J : Ino) (j : w64) (D : Data) : IProp GF :=
+    (i J : Ino) (j : w64) (D : Data) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName) (γB : BNames),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗
-    runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ □ img L j D ∗ snapSaved c.γsd j)
+    runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
+    ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
+      osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J)
 
 /-- I-S, I-B. The live take at the store used by the running server. -/
 theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
@@ -214,19 +283,20 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro γB i J ai j haj _
   simp only [bornSrvStore]
-  iintro Hlc Hlc2 Htk #Hsv Hnc
+  iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
   iunfold bornRunCode at Htk
   icases Htk with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrun⟩
   have hj := Nat.lt_of_le_of_lt hx.2.2 haj
+  imod bornTake_directory c img eqD L γd γf (WLb L γf) g γB J $$ [$Hs $Hpath] with ⟨Hpath, Hdir⟩
   imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj $$ Hlc Hlc2 Hs Hv Hsv Hnc
     with ⟨Hnc, %D, %js, %isrc, Hv, #Hip, #Himg, Hsrc⟩
   imodintro
-  iframe Hnc
+  iframe Hnc Hpath
   iexists D, js, isrc
   iframe Himg Hsrc
   iunfold bornTaken
   iexists g, u, r, γB
-  iframe Hs Hv Hrun Hip Himg Hsv
+  iframe Hs Hv Hrun Hip Himg Hsv Hdir
   ipureintro; exact ⟨hx.1, hx.2.1, hj⟩
 
 end take
