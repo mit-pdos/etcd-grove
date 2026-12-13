@@ -53875,3 +53875,14 @@ stage, guard and cap and returns all reserved resources unchanged. Only
 success may leave the old timer a retirement receipt, release its guard
 and raise the floor at the reserved cap. No new invariant or parent
 premise. The live and retired alternatives refer to the file's identity.
+
+### 2026-12-13 · I-B, I-S · Keep the open record while the directory is running
+
+A replacement opens with the snapshot directory already running. Keep
+the running view, inode, cap, provenance and token. Its crash pin may
+name the registered commit invariant or the registered open record at
+that same tuple with one extra later credit. The latter follows the
+record's own handover to the commit invariant. Both ordinary recovery
+and recovery during a subsequent rename consume the token once and
+recover the same durable pair and payload. Code still needs the actual
+commit handle to use the writer. No new parent premise or ghost name.
