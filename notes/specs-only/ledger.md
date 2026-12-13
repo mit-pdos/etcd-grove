@@ -42006,6 +42006,10 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   3. **Proof (`keepAliveOnce_law_holds`, `KeepAliveLaw.lean`, defs tier as `GrantLaw`/`RevokeLaw`).** From
      `lessor.KeepAliveOnce.spec` at `oτ0 := some τ0`, `oPg0 := some []`, the members' `LeaseKeepAlive` entries
      (`leaseKAStreams_of_members`).
+  4. **Built (e3g, full VM build `tmp/e3g-t1/`, green; rows as e3e-t1's but timing).** `cache.renew`'s TTL-0 branch
+     lowers through `clockTieInv_lowerH`, `clockTieInv_lower` restated at `hG` (as `clockTieX_raiseH`): the
+     `Gg`-level update does not eliminate at a weakest precondition over `hG`. Still reached by no root: no `Link`
+     consumes `keepAliveOnce.law` until the node side (`Node.wp_proof`, `sorry`) is linked.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
