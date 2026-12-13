@@ -7,9 +7,11 @@ the first `Save`, at a zero-write (torn or blank) cut and at a retained nonempty
 
 * **The one fact** (`walP1Fact`, every phase from `Create` on): the metadata is the member's, the synced mark is in the
   history, a positive boot bound has a written synced prefix, and every prefix a crash may keep that holds a write reads
-  at least the boot commit. `Create` makes it (`walP1Fact_create`); a crash at a cut splits on the cut's writes
-  (`walP1Fact_cut`): no write, the state is blank and the boot bound is 0; a write, the state is saved with
-  `savedBootR` (W33's input).
+  at least the boot commit, or reads `walFresh` (G2, ledger W45 Addendum 6: a received snapshot's record synced before the
+  first `Save`, `raft.go:255-264`, which `walRead` drops at commit 0). `Create` makes it (`walP1Fact_create`); a crash at a
+  cut splits on the cut's writes (`walP1Fact_cut`): no write, the state is blank and the boot bound is 0; a write, the
+  state is saved, with `savedBootR` (W33's input) or reading `walFresh` (the snapshot-only image, Go's real restart at
+  commit 0; `nonissues/etcd-first-ready-snapshot-only-wal-restarts-empty.md`).
 * **The rest representation P1 needs** (`walRestRepP1`): `WalU.walRestRep` with `walRepC`'s second blank arm, the
   closed files at a history that wrote nothing (`walFilesZ`, not clean). A torn first `Save` leaves exactly that;
   `WalU.walRestRep`'s blank arm demands `walCleanI`, which no torn cut has (finding G1). `walRestRepP1` includes
@@ -58,10 +60,12 @@ from `Create` on (created, lent, live, at the crash's cut), at the history `H`, 
 `b` the store has handed out (`rnCommitLb`; 0 at a first boot until a written prefix is synced): the metadata is the
 member's (`walMetaEnc id _`, `wal.go:102-283`); `m ≤ |H|`; a positive bound has a written synced prefix (the WLb law's
 `walSyncedPos`); every prefix a crash may keep (from `m` on) that holds a write reads at least the boot commit
-(`savedBootR` at that cut). -/
+(`savedBootR` at that cut), or reads `walFresh` (G2, ledger W45 Addendum 6: the snapshot-only cut, a received snapshot's
+record synced before the first `Save`, dropped by `walRead` at commit 0). -/
 def walP1Fact (cl : Cluster) (id : w64) (md : Robust.WalMeta) (H : WalHist) (m b : Nat) : Prop :=
   (∃ cid, md = walMetaEnc id cid) ∧ m ≤ H.length ∧ (0 < b → walNz (H.take m) ≠ []) ∧
-    ∀ j σ, m ≤ j → j ≤ H.length → walNz (H.take j) ≠ [] → walRead (H.take j) = some σ → cl.bootLen ≤ σ.commit
+    ∀ j σ, m ≤ j → j ≤ H.length → walNz (H.take j) ≠ [] → walRead (H.take j) = some σ →
+      cl.bootLen ≤ σ.commit ∨ σ = walFresh
 
 /-- `Create`'s history (`wal.go:279-283`: the WAL open at no `Save`) has the fact at mark and bound 0. -/
 theorem walP1Fact_create (cl : Cluster) (id : w64) (md : Robust.WalMeta) (hmd : ∃ cid, md = walMetaEnc id cid) :
@@ -86,24 +90,27 @@ theorem walP1Fact_blank_b0 {cl : Cluster} {id : w64} {md : Robust.WalMeta} {H : 
     exact hne (List.eq_nil_of_length_eq_zero h0)
 
 /-- **The crash's cut, split on its writes** (I-W; codex-1's review, blocker 4): a cut `j` from the synced mark on, reading
-`σ`, leaves either a blank state (no write kept; the boot bound is then 0) or a saved state that W33's allocation
-takes (`walSavedAbs`, its contents `σ`, `savedBootR`). -/
+`σ`, leaves either a blank state (no write kept; the boot bound is then 0) or a saved state (`walSavedAbs`, its
+contents `σ`) that W33's allocation takes (`savedBootR`) or that reads `walFresh` (G2's snapshot-only image). -/
 theorem walP1Fact_cut {cl : Cluster} {id : w64} {md : Robust.WalMeta} {H : WalHist} {m b j : Nat} {σ : StorContents}
     (hf : walP1Fact cl id md H m b) (hj : m ≤ j) (hjl : j ≤ H.length) (hσ : walRead (H.take j) = some σ) :
     (walNz (H.take j) = [] ∧ walAbsOfHist md (H.take j) j = .made md [] 0 ∧ b = 0) ∨
       (walNz (H.take j) ≠ [] ∧ walSavedAbs (walAbsOfHist md (H.take j) j) ∧
-        (walAbsOfHist md (H.take j) j).contents? = some σ ∧ savedBootR cl id (walAbsOfHist md (H.take j) j)) := by
+        (walAbsOfHist md (H.take j) j).contents? = some σ ∧
+        (savedBootR cl id (walAbsOfHist md (H.take j) j) ∨ σ = walFresh)) := by
   by_cases hz : walNz (H.take j) = []
   · exact .inl ⟨hz, Robust.walAbsOfHist_nz_nil md j hz, walP1Fact_blank_b0 hf hj hz⟩
   · refine .inr ⟨hz, ?_, Robust.walAbsOfHist_contents md j hz hσ, ?_⟩
     · obtain ⟨c, H', he⟩ := Robust.walAbsOfHist_cons md j hz
       rw [he]; trivial
-    · intro σ' hσ'
-      rw [Robust.walAbsOfHist_contents md j hz hσ] at hσ'
-      cases hσ'
-      refine ⟨?_, hf.2.2.2 j σ hj hjl hz hσ⟩
-      obtain ⟨cid, hcid⟩ := hf.1
-      exact ⟨cid, by rw [WalKeepR.savedMetaR_hist]; exact hcid⟩
+    · rcases hf.2.2.2 j σ hj hjl hz hσ with hb | hfr
+      · refine .inl fun σ' hσ' => ?_
+        rw [Robust.walAbsOfHist_contents md j hz hσ] at hσ'
+        cases hσ'
+        refine ⟨?_, hb⟩
+        obtain ⟨cid, hcid⟩ := hf.1
+        exact ⟨cid, by rw [WalKeepR.savedMetaR_hist]; exact hcid⟩
+      · exact .inr hfr
 
 end fact
 
@@ -158,7 +165,7 @@ theorem walRestWP1_saved (ℓ : WalU.WalLoc) (w : WalAbs) (hs : walSavedAbs w) :
 
 /-- **The crash at a cut** (I-W, I-F; codex-1's review, blocker 4, at the representation): the files a crash keeps at
 the cut `j` (`walHistH_crashK`'s output at the new generation's incarnation 0) and the one fact give P1's rest
-representation at the cut's state, and its endpoint: blank (and the boot bound 0), or saved with W33's premises. -/
+representation at the cut's state, and its endpoint: blank (and the boot bound 0), or saved (with W33's premises, or G2's `walFresh` read). -/
 theorem walP1_cutRest (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.WalMeta) (hmd : md = walMetaEnc id cid)
     (Hs : WalHist) (n b j : Nat) (σ : StorContents) (hf : walP1Fact cl id md Hs n b) (hnj : n ≤ j)
     (hj : j ≤ Hs.length) (hσ : walRead (Hs.take j) = some σ) :
@@ -166,7 +173,7 @@ theorem walP1_cutRest (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.W
       walRestRepP1 a (walAbsOfHist md (Hs.take j) j) ∗
         ⌜(walAbsOfHist md (Hs.take j) j = .made md [] 0 ∧ b = 0) ∨
           (walSavedAbs (walAbsOfHist md (Hs.take j) j) ∧ (walAbsOfHist md (Hs.take j) j).contents? = some σ ∧
-            savedBootR cl id (walAbsOfHist md (Hs.take j) j))⌝ := by
+            (savedBootR cl id (walAbsOfHist md (Hs.take j) j) ∨ σ = walFresh))⌝ := by
   iintro HF
   rcases walP1Fact_cut hf hnj hj hσ with ⟨hz, he, hb⟩ | ⟨hz, hs, hc, hsb⟩
   · rw [he]
@@ -283,8 +290,11 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
   /-- **The crash halfway through the first `Save`** (P1.d'; T1 over codex-1's fresh-kit crash law): the live store
   after `Start`'s bind (the shot slot), the crash's inputs and `crashed` give the leftover, the next generation's area
   rows, and the files the crash keeps at a cut `j` from the synced mark `n`, with the kit's history `FreshHist`. The
-  area's closing at any representation is `WalU.walU_crashAreaR`'s (G3: the area's rows, not `walRestRep`). -/
-  crash : ∀ γw γf (νk : WalNamesK GF) md, ⊢ Lent γw γf νk -∗ walPinF γf (γw, νk.γc) -∗ TokW -∗ CW -∗ Crashed
+  area's closing at any representation is `WalU.walU_crashAreaR`'s (G3: the area's rows, not `walRestRep`). The lend's
+  discarded slot `walHandedK νk γw md` names `md` (codex-1, #92 7667180217: without it nothing ties `md` to the store, and
+  the promised `md = walMetaEnc id cid` is false); the producer agrees it with the store slot's `h.md`. -/
+  crash : ∀ γw γf (νk : WalNamesK GF) md, ⊢ Lent γw γf νk -∗ walHandedK νk γw md -∗ walPinF γf (γw, νk.γc) -∗ TokW -∗
+      CW -∗ Crashed
     ={⊤}=∗ CD ∗ ∃ (a' : WalA GF) (cid : w64) (Hs : WalHist) (n j : Nat) (σ : StorContents),
       ⌜md = walMetaEnc id cid ∧ FreshHist Hs n ∧ n ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ ∗
       WalU.walAreaRest a' ℓ ∗ walFilesK a' id cid 0 σ (Hs.take j) false
@@ -292,11 +302,14 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
   commits the bootstrap entries, `raft.StartNode`, and commits only grow): every prefix of the kit's history from the
   synced mark on that holds a write reads at least the boot commit. No present invariant states it: the kit's boot
   authority is 0 until a written prefix is synced, so `rnCommitLb νk.γc cl.bootLen` (W33's source of `savedBootR`) is
-  not available at a crash inside the first `Save`. **False as stated at a snapshot-only cut** (ledger W45 Addendum 5):
-  `raft.go:255-264` syncs a received snapshot's record before the first `Save`, and `walRead` drops it (commit 0); to
-  be restated with codex-1 at the gate's second test. -/
+  not available at a crash inside the first `Save`. **Or the prefix reads `walFresh`** (G2, ledger W45 Addenda 5-6):
+  `raft.go:255-264` syncs a received snapshot's record before the first `Save`, and `walRead` drops it at commit 0; Go
+  then restarts the member at commit 0 with no voters (codex-1's runs, #92 7667180217;
+  `nonissues/etcd-first-ready-snapshot-only-wal-restarts-empty.md`). Not proved unreachable (the model's leader step
+  omits `RecentActive`): the image goes to the real restart. -/
   floor : ∀ Hs n, FreshHist Hs n → n ≤ Hs.length ∧
-    ∀ j σ, n ≤ j → j ≤ Hs.length → walNz (Hs.take j) ≠ [] → walRead (Hs.take j) = some σ → cl.bootLen ≤ σ.commit
+    ∀ j σ, n ≤ j → j ≤ Hs.length → walNz (Hs.take j) ≠ [] → walRead (Hs.take j) = some σ →
+      cl.bootLen ≤ σ.commit ∨ σ = walFresh
 
 /-- **The gate** (W45 P1; codex-1's first integration test): `Create` → `StartNode` → `Start` → a crash halfway through
 the first `Save`. From the first boot's rest, the vacancy's token, the crash's inputs and `crashed`: the names fixed at
@@ -306,7 +319,9 @@ allocation (`γf`, the boot pin) and at the lend (`νk` at the real hook `sdOf �
 - a **zero-write cut** (torn or blank first `Save`): `w' = made md [] 0`, P1's rest (`walFilesZ` allowed, no clean
   assumption), the fresh boot's input (`walU_alloc`'s `hu`);
 - a **retained nonempty cut**: `WalU.walRestW ℓ w'` with `walSavedAbs w'`, its contents and `savedBootR cl id w'`:
-  W33's `storeR_allocW33` premises, the restart path's input (with the new generation's boot authority). -/
+  W33's `storeR_allocW33` premises, the restart path's input (with the new generation's boot authority);
+- a **snapshot-only cut** (G2, ledger W45 Addendum 6): `WalU.walRestW ℓ w'` with `walSavedAbs w'` reading `walFresh`, Go's
+  real restart at commit 0 and no voters. No present restart law takes it (Addendum 6 names them). -/
 theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I : P1Iface (GF := GF) ℓ cl id E)
     (x : CrashNames) :
     ⊢ I.Boot -∗ I.VacTok x -∗ I.TokW -∗ I.CW -∗ I.Crashed ={E}=∗ |={⊤}=>
@@ -314,7 +329,8 @@ theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I
         bornPinD γd γf ∗ ⌜νk.sd = (fun j => I.sdOf γf j) ∧ νk.rk = 0 ∧ νk.x = x⌝ ∗ walHandedK νk γw md ∗
         walPinF γf (γw, νk.γc) ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗ I.CD ∗
         ((⌜w' = .made md [] 0⌝ ∗ walRestWP1 ℓ w') ∨
-          (∃ σ : StorContents, ⌜walSavedAbs w' ∧ w'.contents? = some σ ∧ savedBootR cl id w'⌝ ∗ WalU.walRestW ℓ w')) := by
+          (∃ σ : StorContents, ⌜walSavedAbs w' ∧ w'.contents? = some σ ∧ savedBootR cl id w'⌝ ∗ WalU.walRestW ℓ w') ∨
+          (⌜walSavedAbs w' ∧ w'.contents? = some walFresh⌝ ∗ WalU.walRestW ℓ w')) := by
   iintro HB Hv Ht Hcw Hcr
   imod I.alloc $$ HB with ⟨%γd, %γf, %γw, %w0, #Hbd, #Hbp, %hns, Hpend, Hu⟩
   imod I.create γw γf $$ Hu with ⟨%md, %hmd, Hc, Hhalf⟩
@@ -323,7 +339,7 @@ theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I
   imod walPinPend_set γf (γw, νk.γc) $$ Hpend with #Hpin
   ihave #Hconv := walLbF_conv_fresh γf γw νk.γc w0 hns $$ Hpin Hbp H0
   imodintro
-  imod I.crash γw γf νk md $$ Hl Hpin Ht Hcw Hcr with ⟨HCD, %a', %cid, %Hs, %n, %j, %σ, %hc, Har, HF⟩
+  imod I.crash γw γf νk md $$ Hl Hh Hpin Ht Hcw Hcr with ⟨HCD, %a', %cid, %Hs, %n, %j, %σ, %hc, Har, HF⟩
   obtain ⟨hmd', hfh, hnj, hj, hσ⟩ := hc
   obtain ⟨hnl, hfl⟩ := I.floor Hs n hfh
   have hf : walP1Fact cl id md Hs n 0 := ⟨hmd, hnl, fun h => absurd h (Nat.lt_irrefl 0), hfl⟩
@@ -333,17 +349,25 @@ theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I
   iframe Hbd Hh Hpin Hconv HCD
   isplitr
   · ipureintro; exact hνk
-  rcases hend with ⟨he, -⟩ | ⟨hs, hcs, hsb⟩
+  rcases hend with ⟨he, -⟩ | ⟨hs, hcs, hsb | hfr⟩
   · ileft
     isplitr
     · ipureintro; exact he
     iunfold walRestWP1
     iexists a'
     iframe Har Hrep
-  · iright
+  · iright; ileft
     iexists σ
     isplitr
     · ipureintro; exact ⟨hs, hcs, hsb⟩
+    iapply walRestWP1_saved ℓ _ hs
+    iunfold walRestWP1
+    iexists a'
+    iframe Har Hrep
+  · iright; iright
+    subst hfr
+    isplitr
+    · ipureintro; exact ⟨hs, hcs⟩
     iapply walRestWP1_saved ℓ _ hs
     iunfold walRestWP1
     iexists a'
