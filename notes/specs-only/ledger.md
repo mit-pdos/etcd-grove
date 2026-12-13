@@ -44729,3 +44729,36 @@ Refines f03f6432e96's 1b on three points found while implementing it; the owners
   invariant of the opener's). Step 2 moves the server's half into `consInvAt` by changing `openPre` then.
 - **Polarity.** As f03f6432e96: invariants (`clnPart`, `isBackendX(H)`) claim more; `New`'s update owes more.
   Untrusted; theorem A's closure moves (`BNames`, `clnPart`, `isBackendX(H)`, `New.spec`).
+
+## 2026-12-12 — D67 step 1c as designed: the batch lock's half of `readTx.mu`'s resource and the lock holder's read (branch `z4-t3-d67/2026-12-12`; T3, fourth lead; RECORD, under f03f6432e96)
+
+Implements f03f6432e96's 1c. The owners are unchanged; this entry fixes the shapes.
+
+- **The split (I-B).** `readTx.mu`'s guarded resource is `rtResM γ P rt := fun q => rtRes γ P rt q.half` (fractional
+  by `rtRes_frac`), in place of `rtRes γ P rt`. The batch lock holds the other half, `rtHalfB γ P b := ∃ rt tm,
+  bF readTx b ↦□ rt ∗ rtRes γ P rt ½ ∗ rtmuOf (baseOf rt) ↦□ tm ∗ sync.ownRWMutex tm tmTok`. The last part is a slot
+  of `txMu`, which `baseReadTx.UnsafeRange` read-locks; it is the constructor's spare slot, since only `rdSlotsN` of
+  `actualMaxReaders` went to readers' tokens. `rtHalfB` is `batchPhys`'s last conjunct, so it is held whether the lock
+  is free (`batchFree`'s live arm) or held (`batchLockedAt`, `batchLockedW`, the commit's free post). `batchPhys`
+  gains the parameter `P`. The stopped arm (`bStopped`) holds none: after the stop no writer runs, and readers need
+  only the mutex's half.
+- **Writers join.** `readTx.Lock`/`Unlock` keep their shapes at `rtResM`: Lock gives `rtResM γ P rt 1`, which is
+  `rtRes … ½`. `unsafeCommit`'s spec takes and returns `rtResM γ P rt 1` in place of `rtRes γ P rt 1`. Its proof, and
+  `batchTxBuffered.Unlock`'s write-back, join the batch lock's half (`rtRes_frac`) into `rtRes 1`, run as before, and
+  split it back: the half goes into the new state's `batchPhys`. Go: only these two take `readTx.Lock()`, both under
+  the batch lock.
+- **Readers.** `RLock` gives `rtResM … rfrac = rtRes … rfrac.half`. `rtHeld`/`rtHeldF` hold `rtResAt … rfrac.half`,
+  so `rtHeld = rtHeldF … rfrac.half.half` (`rtHeld_eq`), where it was `rfrac.half`. Readers' laws are unchanged but for
+  that fraction.
+- **The lock holder's read.** `rtHeldBL γ P b rtx rv` is the batch lock's half seen as a held read, with its interval
+  live (the batch lock's open quarter excludes `bStopped`) and its state `rv = (st.C, st.R)` (`γ.rvs` agreement).
+  `batchLocked_rtHeldBL` takes it out of `batchLocked γ P b st c` and returns it with a wand to put it back. The new spec
+  `backend.readTx.UnsafeRange.specBL` is `readTx.UnsafeRange.spec` with `rtHeldBL` in place of `rtHeldF`, proved
+  (`wp_proofBL`) over `baseReadTx.UnsafeRange.spec`, as the RLock read is. Go: `cindex.UnsafeConsistentIndex` →
+  `schema.UnsafeReadConsistentIndex(be.ReadTx())` → `readTx.UnsafeRange` without `RLock`, from the post-lock hook,
+  under the batch lock. Race-free: the read buffer and the transaction field change only under `readTx.Lock`, which only
+  the batch lock's holder takes.
+- **Polarity.** Invariants change content: the batch lock's resource gains a half of `readTx.mu`'s, and the mutex's
+  resource halves. Readers hold a smaller share, and writers must hold the batch lock to write-lock `readTx` (they
+  already do). No axiom, no trusted text. Theorem A's closure moves (`batchPhys`, `rdTok`, `rtHeld`, `isBackendX(H)`'s
+  guard).
