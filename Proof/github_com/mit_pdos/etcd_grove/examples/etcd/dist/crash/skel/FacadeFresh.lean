@@ -282,10 +282,11 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ R.rows L -∗ raftState R.cl R.id RaftState.init -∗ nodeVacant R.cl R.id ={⊤}=∗ R.ProtoP L' .fresh)
   alloc : ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
-    -- (ledger 5a7ca5fb6d3; audit #92 7653374664) only an unborn member is allocated: arm `U`'s pure part
+    -- (ledger 5a7ca5fb6d3; audit #92 7653374664) only an unborn member is allocated: arm `U`'s pure part;
+    -- carries `R.K.Clb C` (from `diskI`, #92 7664315563) so `DataBorn`'s `dataOpenB` can allocate `dsKBF`
     ∀ (C : List R.K.P.Ent), R.K.armU C w dd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ R.RestW L w -∗ R.RestD L w dd ={E}=∗
+    (⊢ R.K.Clb C -∗ R.RestW L w -∗ R.RestD L w dd ={E}=∗
       ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).walProbeU γw ∗ (R.FW L).walInvU γw ∗
         dataAbsU γd (1 : Qp).half dd ∗ (R.FD L).isDataStoreU γd ∗ (R.FD L).dataInvU γd ∗
         R.PreW L γw ∗ R.PreD L γd ∗ R.U L γw ∗ (R.FD L).preFinU γd)
@@ -409,7 +410,7 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
     iexact Hc
   imod h.protoOut L (⊤ \ ↑Robust.memberRobustN) $$ Hp with ⟨Hrs, Hvac, ⟨%γr, Hreg⟩, #Hrows⟩
   imod h.runAlloc L $$ Hcf Hrows with Hrun
-  imod h.alloc L w dd (⊤ \ ↑Robust.memberRobustN) osShN_sub_robustMaskF C hU $$ HRw HRd
+  imod h.alloc L w dd (⊤ \ ↑Robust.memberRobustN) osShN_sub_robustMaskF C hU $$ HC HRw HRd
     with ⟨%γw, %γd, Hwa, Hws, Hwi, Hda, Hds, Hdi, HPw, HPd, HU, Hpf⟩
   icases (dataAbsU_half_quarters γd dd).1 $$ Hda with ⟨Hd1, Hd2⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γc, Hc⟩

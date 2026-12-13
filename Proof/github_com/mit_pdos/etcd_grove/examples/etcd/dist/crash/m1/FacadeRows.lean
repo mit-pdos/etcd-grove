@@ -472,7 +472,10 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
   ifFirst := hIfFirst
   protoOut := facade_protoOut Q c d bl i
   protoIn := facade_protoIn Q c d bl i
-  alloc := fun L w dd E hE _ _ => hAlloc L w dd E hE
+  alloc := fun L w dd E hE _ _ => by
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    iintro _ Hw Hd
+    iapply hAlloc L w dd E hE $$ Hw Hd
   preT := hPreT
   crashU := hCrashU
   crashR := hCrashR
