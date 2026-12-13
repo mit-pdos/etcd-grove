@@ -15,8 +15,12 @@ names (the payload `kbStageB`, the access law `kbStageIC`, `DataNU`), not the `r
   (the database certificate and the pre-Create row at the current stage share), from the batch lock's inputs and the
   hook's certificate, inside the commit's update. `srvLentICB_of_stage`: `stage → law`.
 
-Not proved: `srvLentICB.stage` (the saved-row producer: `hkSaved` at the save, then `hkSaved_project`,
-hook-cert-codex1's `SrvHkSaved`).
+* `srvLentICB.saved`: the saved-row producer (Data/K1 lead 15): the observation with the hook's rows at the stage
+  (`hkSaved`, hook-cert-codex1's `SrvHkSaved`). `srvLentICB_stage_of_saved`: `saved → stage` at the born store's
+  cluster names (`hkSaved_project`). So `saved → stage → law`.
+
+Not proved: `srvLentICB.saved` (the backend's: the key bucket's MVCC row at the saved prefix, the membership row and
+`dsRt` at `S`, the stage-below-3/2 evidence).
 
 Defs tier. -/
 module
@@ -24,6 +28,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataHookStage
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.KBStep
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvHk
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvHkSaved
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLockQ
 
 @[expose] public section
@@ -119,6 +124,44 @@ abbrev srvLentICB.stage (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) 
         obsInX γB P (mvcc.api.mvccW gx)
           (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X ∗
         dbCertP c.γ (n < 3) none S ∗ ⌜n < 2 → preCreateB S⌝)
+
+/-- (I-L, I-B, I-F; Data/K1 lead 15, ledger "`srvLentICB.stage` from the hook's saved rows") **The saved-row producer**:
+the observation of `srvLentICB.stage` with the hook's rows at the commit's stage share `n` (`hkSaved`, hook-cert-codex1's
+`SrvHkSaved`) in place of their projection to the database certificate, beside the server's log invariant and the rest
+buckets of the parameters (what `hkSaved_project` needs). Stage-specific, used inside the commit's update; nothing of it
+is kept. Open: the backend's (backend-il item 2: the key bucket's MVCC row at the saved prefix, the membership row and
+`dsRt` at `S`, and the evidence below stage 3/2 that a commit is in the boot window / pre-`Create`). -/
+abbrev srvLentICB.saved (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) : Prop :=
+  ∀ (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (gx γq : GName) (P : BParams), ciKeys P →
+    ⊢ iprop(□ ∀ (S : Data) (X : VData) (n : Nat), □ srvHk γr k0 (uint.nat π.m0.1) P S -∗
+      monoNatAuthOwn γb (1 : Qp).half n -∗
+      obsInX (GF := GF) γB P (mvcc.api.mvccW gx)
+        (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X -∗
+      |={(⊤ \ ↑γB.db.ns) \ ↑cmtN}=> monoNatAuthOwn γb (1 : Qp).half n ∗
+        obsInX γB P (mvcc.api.mvccW gx)
+          (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True) (srvLockQ γq))) S X ∗
+        hkSaved γr k0 (uint.nat π.m0.1) n P S ∗ □ srvRaftLogInv γr.raft ∗
+        ⌜∀ b ∈ mvcc.restBuckets, P.RB b = true⌝)
+
+/-- **The data half of `srvLentICB.stage`** (codex-1's `HookJoin.kbStageB_hook`, at the observation): at the born
+store's cluster names (`γr.raft` the boot-free names of `c.γ`, its KV names pinned), the saved-row producer gives the
+live observation, through the hook's fixed-stage projection `hkSaved_project`. -/
+theorem srvLentICB_stage_of_saved (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName)
+    (hbase : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
+    (h : srvLentICB.saved (GF := GF) c γr k0 γb) : srvLentICB.stage (GF := GF) c γr k0 γb := by
+  intro γ π γB gx γq P hP
+  have hs := h γ π γB gx γq P hP
+  iintro
+  ihave #Hs := hs
+  iintro !> %S %X %n #Hk Ha Ho
+  imod Hs $$ %S %X %n Hk Ha Ho with ⟨Ha, Ho, Hsv, #HL, %hp⟩
+  icases hkSaved_project c.γ γr k0 _ n P S hp hbase hpin $$ [$HL $Hsv] with ⟨Hi, Hc, Ht, %Hp⟩
+  imodintro
+  iframe Ha Ho
+  iunfold dbCertP
+  iframe Hi Hc Ht
+  ipureintro
+  exact Hp
 
 open Classical in
 /-- **The floor half**: `srvLentICB.stage` gives the law. The floor (`kbIcLaw_floor`) gives the order
