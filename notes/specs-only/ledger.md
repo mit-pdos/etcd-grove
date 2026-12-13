@@ -48670,6 +48670,29 @@ representation, a model, or an axiom. The actual producers must maintain the row
   - Code's knowledge `u ≤ max c0 ai` (the old `dataTakeFree g x0`'s bound) is the server's ticket's (`restartDMB.Tk`,
     step D, with codex-1). Until then `bornRunCode` and `codeDFB` hold the view at some `u` (no bound claimed).
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+(Addendum 11, 2026-12-13, T1 lead 20. **`openHard`'s torn arm, and the WalU lent-files bridge (agy-1's gap 6, #92
+7672444499), before the edit.** Untrusted (defs/linking tier, skeleton spec); nothing in theorem A's closure.
+- **New module `m1/WalUHardLent.lean`** (beside `WalUHard`): the WalU store lends the pinned WAL's rows at `walStoreUN`
+  (`hardLent : storeInv a γw ⊢ srvFilesLent walStoreUN (hardWt γw i m x) (hardRows a γw i m x) hardRowsP`, rows = the
+  store's core and not-lent token with code's witness, the twin of `Robust.walStoreLentF`), with the lens
+  `hardRows_unl : walRowUnl (hardRows …) a i walNoWriteD o` (every arm of `walRunRep a i true none x _` at a present WAL
+  holds one that wrote nothing; only `unl` moves). **The bridge** `walHardU_lend`: `walHardU ℓ γw ⊢ ∃ a i m x,
+  ⌜ℓ.ok a ∧ FsNoErr⌝ ∗ walFilesH a ∗ walAreaHeld a 1 ∗ hardWt … .handle ∗ srvFilesLent … ∗ (walTornI ∨ walDecStopI) ∗
+  (walFilesH a -∗ walAreaHeld a 1 -∗ ∀ o, hardWt … o -∗ walHardU ℓ γw)`; `walHardBU` is `walHardU ∗` the record, so it
+  covers `backendHard` (Data/K1, agy-1) as well. The lens is at `walNoWriteD`, which a hard-stop WAL also satisfies.
+- **`openHard`'s torn arm proved** (`walU_openHard`): `bootstrapWALFromSnapshot.wp_tornLentG` over `hardLent`, `P :=
+  walNoWriteD` (monotone, `walCommitMono_of_noWrite`), the newest-pair premise from the torn record.
+- **The hard-stop arm is an open law** `WalU.openHardStop.law ℓ cfg` (at `walHardStopBU`, `walHardBU` with the witness
+  `walDecStopI`): `BornOpsOpen.oh` (the whole `openHard`) becomes `BornOpsOpen.ohs` (only this arm); `bornOps_at_FDB`
+  builds `BornOps.oh` from it with the linked callees. Its producer, a lent `wp_hardLentG`, is not written: at `hard`
+  `WAL.ReadAll.spec`'s update still asks for the newest snapshot pair (or a torn record), and `walHardBU`'s snapshot `so`
+  is unrelated to the WAL's (a `walNoWriteD` WAL's newest pair is `(0, 0)`). Either `walU.backendHard.spec` returns the
+  record with `snapPairOf so = (0, 0)` (Data/K1) or `ReadAll.spec` drops the premise at `hard`. The law is true as
+  stated (Go: `ReadAll` fails at the hard stop, `Repair` returns `false`, `Fatal`).
+- **`walU.openHard.spec` takes `cfg.UnsafeNoFsync' = false`** (`openWALFromSnapshot` calls `SetUnsafeNoFsync` before
+  `ReadAll` otherwise; `wp_tornLentG` takes it, as `walR.open.spec` does): `bootstrap.wp_freshWalk` passes its `Hnf`
+  (`bootCfgOk`).
+Decision: as above (T1).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant

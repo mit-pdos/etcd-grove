@@ -14,6 +14,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFinalize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornClose
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUHardLent
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -153,15 +155,18 @@ structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L
   /-- (G1) `BornOps.bh`. -/
   bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
-  /-- (G1) `BornOps.oh`. -/
-  oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  /-- (G1, ledger W45 Addendum 11) `BornOps.oh`'s hard-stop arm: `bootstrapWALFromSnapshot` at a torn first `Save`
+  whose pin's witness is a hard stop (`walDecStopI`) does not return (`WalU.openHardStop.law`, T1's; its producer a lent
+  `wp_hardLentG`). The torn arm is proved (`WalU.walU_openHard`, over the store's lent rows). -/
+  ohs : ∀ cfg (ℓ : WalU.WalLoc), WalU.openHardStop.law (hG := ⟨G, atCtx L⟩) ℓ cfg
 
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
 /-- I-F, I-B, I-S. **Instantiate `X04.BornOps` at the actual `FDB`**, discharging `rm`
 (`dataU.removeBackendDurably_holdsB` over `FDB.snapU := snapUB` and `etcdFsNoErr.on`) and `snapIs`
-(`dataU.snapIs_holdsB`) and `tm` (`dataU.touchMember_holdsB` over `fileutil.wp_TouchDirAll`), leaving only
-`BornOpsOpen` (`sn`, `bb`, `rows`, `bh`, `oh`). -/
+(`dataU.snapIs_holdsB`), `tm` (`dataU.touchMember_holdsB` over `fileutil.wp_TouchDirAll`), and `oh` but its
+hard-stop arm (`WalU.walU_openHard` over the linked WAL callees), leaving only `BornOpsOpen` (`sn`, `bb`, `rows`,
+`bh`, `ohs`). -/
 theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (hOpen : BornOpsOpen (member c d bl i a) L) :
     BornOps (member c d bl i a) L := by
@@ -183,7 +188,12 @@ theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     snapIs := fun cfg hc => dataU.snapIs_holdsB u im sameImage p L cfg hc.1.symm
     rows := hOpen.rows
     bh := hOpen.bh
-    oh := hOpen.oh }
+    oh := fun cfg hc hU γw bkl =>
+      WalU.walU_openHard config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
+        raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked
+        srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked
+        wp_unmarshalWALMetadata (memberWalLoc (memberNameD d i)) cfg hc.2 hU
+        (hOpen.ohs cfg (memberWalLoc (memberNameD d i))) γw bkl }
 
 /-- I-F, I-W, I-B. The complete G1 walk at this generation, on the born data store (`FDB`). Its open
 dependencies are the advertised URL check, the open certificate (`bootCert.law`), the WAL creation call and the born
