@@ -5,7 +5,7 @@ I-B, I-S, I-CU): `Robust.MemberDiskI.newServer.law (ImgR.IB R)` for a realizatio
 (`newServerFresh.law`, G1/G2's), at a restart (`examples/etcd/dist/server/server.go` `MainLogger`: `NewServer(cfg)` at
 member `i`'s configuration, the member's disk at an image):
 * the boot program's side at the image (`codeImg`) gives, at the member's configuration, the restart walk's conclusion
-  with raft's keep arm (`hImg`; pieces 2-4 and raftcrash's `codeR_restart.law` prove it): the stopped incarnation's
+  with raft's keep arm (`hImg`; pieces 2-4 and raftcrash's `codeR_restart.law` prove it): an incarnation's
   names `ρo` with their persistent facts (`memberRestartFacts`), an empty storage registry, `bootstrap`'s crash-aware
   contract `bootContractRC` at the member's seam `KS L γw γd γf` (the stores' names `codeImg` binds) with its frame, the seam's `Pb`, and `restartFactsLaw`;
 * the generation's names: the lessor's slot and the auth names (fresh), the restarted request names `ρ`
@@ -58,14 +58,23 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
+/-- I-M, I-R. The server starts this member with the URLs of its deployment.
+The directory check alone cannot identify the peer or exclude forced restarts. -/
+def restartWalkCfg (γ : SrvRaft) (id : w64)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) : Prop :=
+  γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ id = bootGo.id cfg U ∧
+    bootGo.idRaftOk cfg U ∧ bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧
+    cfg.UnsafeNoFsync' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
+    cfg.DataDir'.length < 2 ^ 60
+
 /-- **The restart walk's conclusion with raft's keep arm** (I-R, I-W, I-B, I-S, I-CU; pieces 2-4 and raftcrash's
 `codeR_restart.law` prove it; the coordinator's shape, 2026-12-11): at generation `L`, the boot program's side at an
-image gives, at any configuration `cfg` the realization accepts (`R.cfgOk`) and URLs `U`, the stopped incarnation's
+image gives, at the member configuration and URLs (`R.cfgOk`, `restartWalkCfg`), an incarnation's
 names `ρo` (the cluster's KV names, `kvCongr`; its ids' prefixes' map) with their persistent facts, an empty storage
 registry at some name `r`, and the inputs of `NewServer.specRCore` at the seam `KS L γw γd γf` (at the names `codeImg` binds) that are the restart's: the
 crash-aware contract of `bootstrap` with its frame `Rf`, the seam's `Pb`, the facts law, and the install ticket's
 crash mode's facts (ledger 2026-12-12 (a): `startOk` at every server and restart commit, the ticket's bind, the
-member's guarantee). A ghost step at any mask holding the WAL store's invariant (ledger `7a924ef013f`, S4: the keep inside
+member's guarantee). A ghost step at a mask holding the ID allocator and WAL store's invariants (ledger `7a924ef013f`, S4: the keep inside
 `codeImg` is, in the realization, the invariant at `walStoreRN`). -/
 abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (i : Nat) : Prop :=
@@ -75,9 +84,12 @@ abbrev imgRestart.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
     letI : GooseLocalGS etcdDistGF := atCtx L;
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (↑walStoreRN : CoPset) ⊆ E →
+    (↑walStoreRN : CoPset) ⊆ E → (↑idClusterN : CoPset) ⊆ E →
+    idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))) →
     R.cfgOk cfg →
-    codeImg R L (.image x) ⊢ |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
+    restartWalkCfg c.γ (memberIdD d i) cfg U →
+    isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      etcdstart.clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen ∗ codeImg R L (.image x) ⊢ |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
       ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧
         -- (ledger 2026-12-12 (a)) the seam's crash mode at every server and restart commit has the facts `Start` at
         -- it reads (the data owner's `DM` laws: the ticket monotone, the floor raise, `memOk`), the facts law's
@@ -179,10 +191,42 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   have hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' := by
     rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
   subst Hcfgeq
-  -- the walk's conclusion at the member's configuration
-  imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ ⊤ rfl h3
-      CoPset.subseteq_top hCfgOk)
-    $$ Hcode with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
+  -- Derive the walk inputs while the actual member and URL map are in scope.
+  have Hurls : urlsN (gmsD d) (gmOf m) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ :=
+    ⟨rfl, rfl, fun n => by rw [Hdom n, peerOf_names, ← gms_names], rfl⟩
+  obtain ⟨Hidr, HU⟩ := (BootGoD.of_wf Hd).go (gmOf m) (memberIdD d i)
+    (by rw [hidm']; exact gms_zip_mem d i m hm)
+  obtain ⟨-, hps, -, -, hid, -⟩ := HU _ Hurls
+  have hwcfg : restartWalkCfg c.γ (memberIdD d i)
+      (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+      ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ := by
+    refine ⟨?_, hid.symm, ?_, bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl, rfl, rfl, hwd, ?_⟩
+    · exact hvs.trans hps.symm
+    · have hId : memberIdD d i = bootGo.id
+          (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+            (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+          ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ := hid.symm
+      unfold bootGo.idRaftOk
+      rw [← hId]
+      exact Hidr
+    · have hn : m.name.length ≤ 200 := Hd.members.2.2.2.2 m (List.mem_of_getElem? hm)
+      change (go!"/tmp/etcd-grove-data/" ++ m.name ++ go!".etcd").length < 2 ^ 60
+      simp only [List.length_append]
+      have h1 : (go!"/tmp/etcd-grove-data/").length = 21 := by decide
+      have h2 : (go!".etcd").length = 5 := by decide
+      omega
+  ihave #HpkgR : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  have hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))) := by
+    have hidmem : d.ids.getD i (W64 0) ∈ d.ids := by
+      rw [ids_getD d i m hm]
+      exact List.mem_of_getElem? (ids_getElem? d i m hm)
+    obtain ⟨-, hok, -⟩ := idPfxsOf_ok d.ids Hd.idsLow.1 Hd.idsLow.2
+    exact hok _ (by unfold idPfxsOf; exact List.mem_map_of_mem hidmem)
+  imod (hImg ⟨fl, lctx, nh, gs, th, cr⟩ x _ _ ⊤ rfl h3
+      CoPset.subseteq_top CoPset.subseteq_top hpok hCfgOk hwcfg)
+    $$ [$HpkgR $Hcf $Hcode] with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
   obtain ⟨hcgo, hgeno, hok, hbind, hmem⟩ := Hρo
   -- the generation's fresh names: the lessor's slot, the auth names; the restarted request names
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
