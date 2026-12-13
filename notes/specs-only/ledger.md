@@ -51591,3 +51591,34 @@ was ported on `rdOf`.
   `authenticate_wp_specTBNW`, `authnClauseNW_of_authInvTB`, `authenticate_wp_specXNW` (with lead 3's `hook_mode`).
 - **Polarity.** The no-write specs ask less of the caller (no hook run, no close) and give the same; the store's
   proof is today's but two lines. No axiom, trusted text or final statement involved.
+
+## 2026-12-13 — D67: the backend-side `hkc` loan and return, and the law's tie `π.hkc = γB.hkc` (branch `d67-hkc/2026-12-13`; D67 lead 6 under zeldovich-proving-3; RECORD, before the edit)
+
+codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBackendLaws:95-105) lacks the tie
+`π.hkc = γB.hkc`. Also, the backend-side loan and return of the committed hook keys' half has to be proved.
+
+- **The loan is in the view, mode-free.** `bootView γ m` also lends the protocol's half of the committed hook keys,
+  `∃ d, ghostVar γ.ph.hkc ½ d ∗ ⌜hkMetaIs d m⌝`. Its producer is `read_boot_au`, from `consInvAt`'s `hkcP γ.ph mi`: in
+  the window `mi = γ.m0.1` (`mi_win`), so `hkcOk_win` holds. The close takes the half back and rebuilds `hkcP`. Every
+  `consInvAt` has the half, so every producer of the view (`read_boot_au`, `read_ci_boot_au`, `bootLend`) still proves
+  it, and auth-on callers keep their proofs. `isMetaBackend`, `bootMetaAt` and `applyMetaAt` keep their text.
+- **The backend side** (new defs module `MetaViewBackend.lean`). The real `readTx.UnsafeRange` of the consistent
+  index's two keys reads at the loaned view, both locked (`rtHeld` under `RLock`, `rt_metaView`) and unlocked under the
+  batch lock (`rtHeldBL`, `UnsafeRange.specBL`, 3c's read, `rtBL_metaView`). At its linearization point the reader
+  borrows the half. Through the tie, the half is `hkcOwn γB d`, which agrees with the reader's quarter
+  (`rtHeld_hkc`/`rtHeldBL_hkc`): `d = hkData P rv.1`. Then `hkRdV` makes the value `encMeta (sel m)`, and the half is
+  returned. This is what a proof of the law's reads takes from the backend.
+- **The law's tie.** `metaSnap.law` and `.rows`, and their carried copies (`#HmetaSnap`: BootParts, BootBackendR,
+  BootRestartR, InvBoot, InvRestart, InvRunRes, RunResL, SnapApplyOpen, SnapApplyWalk(Crash), robust/BootRestartG,
+  m1/OpenSeed, m1/OpenStart, skel/Specs/NewServerFreshBuilt, and the specs of applyAll, applySnapshot and
+  bootstrapBackendRestartAt), gain the premise `π.hkc = γB.hkc`. It is met by `rfl` at every open at `futPhys π0 γ`,
+  and is carried as a premise where the names are the current backend's.
+- **Rule-1 test.** `/shared/tmp/zeldovich-proving-3/d67/l6/HkcLoanExp.lean` (`.x/`) passes `lake env lean` (EXIT=0, no
+  `sorry`) at cafb37fb865. It proves `read_boot_au_K` (the producer with the return), `rt_metaView`/`rtBL_metaView` (the
+  real reads with the loan) and `tie_at_open` (`bootstrapBackend`'s `futPhys`).
+- **Not in this entry.** The law's conclusion at the 3c form (`bootMetaAtM`, `ApplyNames.rd`) belongs to D67 lead 5's
+  port. The law itself stays a premise (W02 `hMS`). What is left to discharge it: `ReadTx`/`RLock`/`RUnlock` around
+  `rt_metaView` (as `bk_metaReadTxAny`), and the `svRangeSpec` clause.
+- **Polarity.** `bootView` gives the reader more and asks its producers for more; they give it from the invariant. The
+  law and its carried copies take a premise, so they claim less, and theorem A's premise `hMS` is weaker. No axiom, no
+  trusted text, and no change to the final statement. Its closure is to be checked.
