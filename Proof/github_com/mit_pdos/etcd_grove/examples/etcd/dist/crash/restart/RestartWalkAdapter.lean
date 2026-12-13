@@ -137,17 +137,17 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   iintro %Lk %Ir
   imodintro
   iintro %Φ ⟨HF, HP, Htok, Hlg, Hfg, Hoff, Hro, Ha, Htp, HL, HI⟩ HΦ
-  icases HP with ⟨Hw, Hd, Hsd, Hm, Hdirs, Hsnap, #Hinv⟩
-  icases Hsnap with ⟨%sn, %hs, Hsnap⟩
+  icases HP with ⟨Hw, Hd, Hsd, Hm, #Hinv⟩
   iapply wp_fupd
   iapply (bootstrap.wp_restartWalk hC R W T (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id H hCU ρo N dir ps γw γd γf
-    sn (srvImageM γ) ((DM ⟨fl, lctx, nh, gs, th, cr⟩).Rm γd γf) Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
-    Hdir Hcok Hfnc Hns Hwd Hlen Hbnd) $$ [Hw Hd Hsd Hm Hdirs Hsnap Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
-  · iframe Hpkg Hw Hd Hsd Hm Hdirs Hsnap Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv
+    Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
+    Hdir Hcok Hfnc Hns Hwd Hlen Hbnd) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
+  · iframe Hpkg Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv
   inext
   iintro %b %err ⟨Htok, Hres⟩
-  icases Hres with (Herr | ⟨He, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm, Hsn⟩)
+  icases Hres with (Herr | ⟨He, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)
   · imodintro; iapply HΦ; iframe HF Htok; ileft; iframe Herr; done
+  icases H.dSnapDir γd γf i0 D $$ Hq with ⟨Hq, %sn, %hs, Hsn⟩
   obtain ⟨h1,h2,h3,h4,himg,hrest⟩ := Hrows
   imod restartWalk_member_image γ ρo id i A D himg $$ [$Hrf $Hlb] with %hi
   imodintro

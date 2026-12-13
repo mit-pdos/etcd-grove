@@ -148,8 +148,7 @@ instance bootContractRC_persistent (K : RestartSeam GF) (R : IProp GF)
   unfold bootContractRC; infer_instance
 
 /-- **What code makes of `bootstrap`'s extra post at a crash-aware restart** (I-R, I-W, I-CU, I-S, I-B;
-`NewServer.specRCore`'s pre row `Hfacts`): at the restarted witnesses, from the seam's `Qb`, the data directories
-`bootOkRK`'s `HrDirs` hands back, code's share of the backend path (`bootOkRK`'s crash-mode `Hpath`, returned) and four
+`NewServer.specRCore`'s pre row `Hfacts`): at the restarted witnesses, from the seam's `Qb`, code's share of the backend path (`bootOkRK`'s crash-mode `Hpath`, returned) and four
 credits, an update to:
 - raft's state `S` and the facts the plain restart read off the stopped image: the WAL's slot `wal.stopImage` (the
   records holding `S`, the index within them, their snapshot's certificate), the view's facts and the replay's seed
@@ -162,7 +161,7 @@ def restartFactsLaw (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config
     (id : w64) : IProp GF :=
   iprop(∀ (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel)
       (D : backend.Data) (db : backend.DBNames) (J : Fs.Ino),
-    K.Qb i0 h σ Hs i A D -∗ srvRestartDirs cfg.DataDir' -∗
+    K.Qb i0 h σ Hs i A D -∗
     backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J -∗ £ 4 ={⊤}=∗
     ∃ S : RaftState,
       wal.stopImage γ.cl S σ i ∗
