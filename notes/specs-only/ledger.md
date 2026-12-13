@@ -50719,3 +50719,17 @@ membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.spec
 - Untrusted intermediate contracts. Parameterizing preserves existing statements
   at the default and requires the live writer steps at the product. No weakening of
   the final claim and no change to trusted code or axioms.
+
+## I-L. Keep the selected startup contract with the built row (#92 7670703781)
+
+- The heap's built row existentially names the link selector alongside the startup law for
+  that same selector and the configuration. This gives one consumer for fresh and restart
+  without converting one apply invariant into another. builtRF uses the selected link at the
+  actual read names, boot log length and late slot. Restart supplies the old linked Start.
+- The actual fresh handover allocates the install flag. X04 supplies openLinkU using the
+  registered member names. Pass the fresh link through the pinned armed handover. At W02's
+  completion, link the selected Start and start to the matching run contract. Keep the
+  writer-specific run call explicit as a callee dependency of W02. The start facts supplied
+  by the seam continue to apply to the same server and restart commit.
+- Untrusted constructors and intermediate statements only. The old restart uses the default
+  selector, with W07 and the final claim unchanged. No new axiom or trusted assumption.
