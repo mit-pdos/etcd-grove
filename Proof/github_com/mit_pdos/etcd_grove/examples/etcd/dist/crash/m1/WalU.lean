@@ -424,9 +424,32 @@ instance storeLent_timeless (a : WalA GF) (γw : GName) : Timeless (storeLent a 
 
 /-- **The deposit's names** (I-R, I-W; ledger W45 Addendum 11): the names of raft's durability's exclusive kit that the
 lent store holds (`storeKitU`): its crash token, the stop's token, the loop's view and its `ok` token. The lend record
-`(auxUOf γw).2.1` is discarded at them, so the store's kit and the lender's receipt (`walLentR`) name the same kit. -/
+`(auxUOf γw).2.1` is discarded at them, so the store's kit and the lender's receipt (`walLentR`) name the same kit.
+(WAL lead 84) It also names the deposit's committed-log list `νk.ν.cm`, so that the fresh code handle (the handover's
+deposit, `codeWFL`) and the started node's take-back (`memberRn`) name the same log (`depRecU_agree`). -/
 abbrev depNamesU (νk : WalNamesK GF) : GName × GName × GName × List GName :=
-  (νk.tk, νk.ν.stop, νk.ν.view, [νk.ν.ok])
+  (νk.tk, νk.ν.stop, νk.ν.view, [νk.ν.ok, νk.ν.cm])
+
+/-- (I-W, I-R; WAL lead 84) **The lend record at the deposit `νk`**, discarded (persistent): `walLentR`'s and
+`lendRecP`'s conjunct, named. -/
+def depRecU (γw : GName) (νk : WalNamesK GF) : IProp GF :=
+  dghostVar (GF := GF) (auxUOf γw).2.1 DFrac.discard (depNamesU νk)
+
+instance depRecU_persistent (γw : GName) (νk : WalNamesK GF) : Persistent (depRecU (GF := GF) γw νk) := by
+  unfold depRecU; infer_instance
+
+instance depRecU_timeless (γw : GName) (νk : WalNamesK GF) : Timeless (depRecU (GF := GF) γw νk) := by
+  unfold depRecU; infer_instance
+
+/-- (I-W; WAL lead 84) **Two lend records at one store name the same committed log.** -/
+theorem depRecU_agree (γw : GName) (νk νk' : WalNamesK GF) :
+    ⊢ depRecU (GF := GF) γw νk -∗ depRecU γw νk' -∗ ⌜νk.ν.cm = νk'.ν.cm⌝ := by
+  iintro H1 H2
+  iunfold depRecU at H1 H2
+  ihave %h := dghostVar_agree (auxUOf γw).2.1 _ DFrac.discard _ DFrac.discard $$ H1 H2
+  ipureintro
+  simp only [depNamesU, Prod.mk.injEq, List.cons.injEq] at h
+  exact h.2.2.2.2.1
 
 /-- **The deposit** (I-R, I-W; option (b), ledger W45 Addendum 11): what the lent store keeps of raft's durability from
 the lend (`bootstrap.go:677-681`) to the fresh keep's handover: its crash token, the stop's token and the loop's half
@@ -434,7 +457,7 @@ of the WAL view at `rnViewK0` and the fresh flag with its `ok` token (`rnWalView
 lend record holds discarded. Nothing is saved before `Start` (`server.go:531`): the view pins raft's durable state at
 its initial value and the WAL's history empty. Timeless. -/
 def storeKitU (γw : GName) : IProp GF :=
-  iprop(∃ (tk st vw ok : GName), dghostVar (GF := GF) (auxUOf γw).2.1 DFrac.discard (tk, st, vw, [ok]) ∗
+  iprop(∃ (tk st vw ok cm : GName), dghostVar (GF := GF) (auxUOf γw).2.1 DFrac.discard (tk, st, vw, [ok, cm]) ∗
     token (GF := GF) tk ∗ token (GF := GF) st ∗ ghostVar (GF := GF) vw (1 : Qp).half (rnViewK0, true) ∗
     token (GF := GF) ok)
 
@@ -643,7 +666,7 @@ def walLentR (ℓ : WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) : I
 theorem storeKitU_unlent (γw : GName) : ⊢ storeKitU (GF := GF) γw -∗ walUnlentU γw -∗ False := by
   iintro Hk Hu
   iunfold storeKitU at Hk
-  icases Hk with ⟨%tk, %st, %vw, %ok, Hr, -⟩
+  icases Hk with ⟨%tk, %st, %vw, %ok, %cm, Hr, -⟩
   iunfold walUnlentU at Hu
   icases Hu with ⟨%v, Hu⟩
   ihave %Hv := dghostVar_valid_2 (auxUOf γw).2.1 v (DFrac.own 1) _ DFrac.discard $$ Hu Hr

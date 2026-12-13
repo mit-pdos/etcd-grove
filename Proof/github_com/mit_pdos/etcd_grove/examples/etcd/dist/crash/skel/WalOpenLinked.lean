@@ -129,7 +129,16 @@ theorem walOpen (a : Inputs) :
         %n, %Hs, Hpin, #Hhist, #Htorn, %ha⟩
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
-  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert, -⟩
+  ihave #Hboot' : walBootPin (GF := etcdDistGF) γf w $$ [Hboot]
+  · iExactEq Hboot; rfl
+  -- (I-W; WAL lead 84) the restart's floor-raise witness, by the boot arm at the open's full history
+  ihave #Hfz : floorNz (GF := etcdDistGF) γf $$ []
+  · obtain ⟨hnz0, -⟩ := original_read w Hs x.σ ha hr
+    obtain ⟨md, he⟩ := ha
+    iapply (floorNz_restart (GF := etcdDistGF) γf (md := md) hnz0)
+    rw [← he]
+    iexact Hboot'
+  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot' Hlb0 Hpend with ⟨#Hslot, #Hconvert, -⟩
   ihave #Hat := histSR_histAtR γw Hs x.S $$ Hhist
   let WK : IProp etcdDistGF :=
     iprop(memberRowsD c d bl i ∗ storeInvR area γw cl id sd ((memberClD c d bl).γ.snapLoc id) ∗ WalU.walAreaKeepU ℓ area ∗
@@ -201,7 +210,7 @@ theorem walOpen (a : Inputs) :
       · ipureintro; exact hnz
       isplitr
       · rw [hσ]; iExactEq Hci; rfl
-      iframe Hbind Hslot Hconvert Hrows
+      iframe Hbind Hslot Hconvert Hrows Hfz
       iexists γd; iexact HsdAt
   · unfold realCodeR
     iexists γb, xc

@@ -122,15 +122,16 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   have hCU := walCatchUpCUG_linked R W C WOc cfg γ (restart_catch_laws c d bl i L cfg (pinInputs a))
   ihave Hboot := restartWalk_adapter R W DM WOc CU catchUpRelR cfg U γ (memberIdD d i) ρ (2 ^ 48 - 1)
     (dirD d) (distPs d) γw γd γf Hvs Hvsb Hp0 Hpid Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen
-    (fun L γw => seamPr c d bl i L γw γf) seamQo (seamQs d i)
+    (fun L γw => seamPr c d bl i L γw γf) (fun L γw => seamQo L γw γf) (seamQs d i)
     (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
+    (fun _ γf => floorNz γf)
     L hL (iprop(True)) Hbnd walkR.callees_linked H hCU $$ [$Hpkg $Hrf]
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro
     exact ⟨hk.1, hk.2, fun s j => ⟨seams_tkMono c d bl i π L γw γd γf s j,
         seams_rmOpt c d bl i π L γw γd γf s j, hloan L γw γd γf s j⟩,
-      seams_bind c d bl i π L γw γd γf _ hc.1, seams_cb c d bl i π L γw γd γf,
+      seams_bind c d bl i π L γw γd γf _ hc.1, seams_cb c d bl i π L γw γd γf, seams_hn c d bl i π L γw γd γf,
       seams_mem c d bl i π L γw γd γf r hrow.1⟩
   iframe Hrf Hreg Hfacts
   isplitl [Hboot]

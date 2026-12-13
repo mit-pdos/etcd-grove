@@ -196,6 +196,8 @@ abbrev NewServer.specRCore : Prop :=
   RestartSeam.bind.law K cfg.DataDir' →
   -- (ledger "The restart mode's commit receipt is the generation's WAL bound") the node's WAL commit is the mode's `Cb`
   RestartSeam.cb.law K →
+  -- (WAL lead 84; ledger "The member's start modes carry `Hn := floorNz γf`") the node's non-empty log is the mode's `Hn`
+  RestartSeam.hn.law K →
   -- (member-start lead 19, step F; ledger 2026-12-12) raft's node restarted over the seam's restart input, at this
   -- member and these cluster names (`NodeStartSpecRK`; until then the proof's hypothesis `hNSK`, at every seam)
   -- (member-start lead 22) at the seam's snapshot hook `K.Sd`, also the start mode's own-snapshot evidence
