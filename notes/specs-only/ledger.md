@@ -52771,3 +52771,25 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   definitional transport (`walDangQF_local`) moves `walDangQF` between local parts.
 - **Polarity:** untrusted (intermediate cross-generation records; stronger: the global part is pinned to the ambient one).
   No axiom, trusted model or final statement.
+
+## 2026-12-13 — the at-rest WAL carries its own history's certificate (`walSelfR`), and the `RestW` switch (branch `z4-t1-torn/2026-12-13`; WAL lead 32 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `real/WalPreRec.lean`'s `walRestWR` (the at-rest WAL with its cross-generation record).
+- **Defect (WAL lead 28, #92 7677443019 item 2):** a WAL at rest that crashes again before an open gets a new `walPreH`
+  for its directory that is one of three histories (`walPreH_crash`): the at-rest files' own history (server records
+  `Hc`), `[]`, or the old element. `walPreRecR` covers `[]` and the old element only; the certificates of the files' own
+  history were held by the crash that left the WAL at rest, and `walRestWR` drops them. So the at-rest crash
+  (`restTransfer`, both copies) cannot restate the record.
+- **Change (rule 2, carry it):** `walSelfR cl QF Hc := □ ∀ H0, ⌜walSrvHist H0 = Hc⌝ -∗ walPreCertsR cl QF Hc H0`
+  (generation-free, as `walPreCertsR`), a conjunct of `walRestWR`. Producers: the pre-handoff crash
+  (`walSelfR_cut`, beside `walRecCut`, in `walKeep_crashR_imgR`), the post-handoff crash (`walU_lentImg_restP`: the
+  owner's certificates of `Hs` cut at `j`), the at-rest crash (carried), the blank images (`walSelfR_nil`). The at-rest
+  crash's record half: `walRecRest`. At `.none` the no-file exception (codex-1 7677494578): no record is needed there,
+  its consumer `walOpen` excludes all-blank images.
+- **The switch (cleared by codex-1, 7677494578):** `memberParts`' `RestW` becomes `walRestWR` at the member's
+  `memberQF γsd := fun γf j => srvSnapSd γsd γf j ∨ snapSaved γsd j` (a transport type only: it does not prove `realSD`),
+  and `walCodeRC` carries `storeRecR a γw cl QF` beside `storeInvR` at the same area (WAL lead 29, 7677436910).
+- **Polarity:** untrusted (an intermediate at-rest representation gains a persistent conjunct; its producers prove it).
+  No axiom, trusted model or final statement.
+- **Evidence:** WAL lead 28's scratch `wal/lead28/L28A.lean` (lean-check exit 0; `walSelfR_cut`, `walSelfR_nil`,
+  `walRecRest` print only propext, Classical.choice, Quot.sound).
