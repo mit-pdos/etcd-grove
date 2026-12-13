@@ -51076,3 +51076,21 @@ the trivial ones take `openPreR_of_openPre`.
   `restart_wal_vse`'s open argument; nothing reaches theorem A's closure yet.
 - **Evidence:** the scratch v2 `/shared/etcd-grove-wt/z4-t1-torn/.x/WI2c2.lean` (copy at
   `/shared/tmp/zeldovich-proving-3/wal/l7/WI2c2.lean`); the post is #92 7673834306.
+
+## 2026-12-13 — the restart store's handoff anchors its at-rest history in the lent handle (WI-2 (c), WAL lead 10)
+
+- **Spec:** `storeRaftR`/`storeRaftRL`'s right arm (`real/WalKeepR.lean`), `storeR_handoff`'s allocation callback
+  (`real/HandoffOwner.lean`), `storeR_crash`'s post-handoff disjunct (`real/WalOwnerCuts.lean`).
+- **Defect:** after the handoff the store's `storeDurR` relates nothing to the store's history at rest `Hs0`, so the
+  post-handoff crash cannot state the cross-generation record (stated at `Hs0`) at the lent handle's synced history
+  (`walPreKeepR` needs `walHistLb h Hc ∗ walSyncedLb … |Hc|`). The fact is in hand at the handoff (`walRestOkR`: `Hs0 <+:
+  H`, `|Hs0| ≤ m`, and the owner's `walSyncedLb … m`) and is dropped there; the seam also picked `n = |Hl|`, which need not
+  cover `|Hs0|`.
+- **Change (carry, rule 2; approved by the coordinator as lead 9's proposal, #92 7674182492):** the right arm is
+  `storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0)` (`storeAnchorR Hs0 _ _ _ Hp n := walNz (Hp.take n) ≠ [] ∧ Hs0
+  <+: Hp.take n`); `storeR_handoff`'s callback also receives the owner's `walSyncedLb … m` and returns the anchored
+  `storeDurR`; the seam picks `n := max |Hl| m`; `storeR_crash`'s post-handoff disjunct returns `∃ Hs0, histAtR γw Hs0 ∗`
+  the anchored `storeDurR`.
+- **Polarity:** untrusted (intermediate invariants; no axiom, trusted model or final statement).
+- **Evidence:** the seam's producer (`skel/SeamHandoffLinked.lean`) and the post-handoff consumer (`walKeep_crashR_img`)
+  compile with it.
