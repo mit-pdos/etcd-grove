@@ -92,8 +92,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       Sv sp md al cs ∗
       ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜uint.nat md.Index' < 2 ^ 64 - 1⌝ ∗
       ⌜(Mr.encSnap md al).length < 2 ^ 40⌝ ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] }, COMM Q d }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot")) (Val #sp))
   {{ (err : GoInterface), RET #err; Sv sp md al cs ∗
       ((⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗
@@ -190,8 +192,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   imod walTail_append walCodec Mr R jr r w dir γ.inc h.γ
     ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG) (WalOpG.snap md al) sized
     Q hfit' (snapOp_noMax md al hidx) h.ino m rfl rfl hmb.2.1.noRz
-    $$ Hinv Hnc Htk Hv Hopen Hm [Hau] Hstp with ⟨Hnc, Htk, Hv, Hopen, #Hlb, HQ, %hcp, Hm⟩
-  · iapply au_frameComm; iexact Hau
+    $$ Hinv Hnc Htk Hv Hopen Hm Hau Hstp with ⟨Hnc, Htk, Hv, Hopen, #Hlb, HQ, %hcp, Hm⟩
   ihave Hopen : walOpenWI (W := W) w dir h.inc $$ [Hopen]
   · rw [hinc]; iexact Hopen
   unfold tailVar

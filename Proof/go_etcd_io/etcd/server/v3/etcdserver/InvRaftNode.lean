@@ -128,6 +128,11 @@ structure RNNames [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (
   -- at a first start (`newRaftNode`'s)
   commit0 : Nat
   snap0 : Nat
+  -- (invariant I-N; member-start lead 12, 2026-12-12, ledger "one membership row") the boot members the generation
+  -- recovered: the boot log's length at a first start (`NewClusterFromURLsMap`'s members), `min i bootLen` at a
+  -- restart from the backend's index `i` (`Recover`'s members bucket); the driver's view's membership row
+  -- (`srvCfgOkN`) is the applied members' from these (`srvMemIds`)
+  k0 : Nat
   -- (d6 (3b) step 2, 2026-12-07) the server's evidence for its own snapshots (the apply thread's
   -- `SaveSnap`): `rnWalTokA`'s own-snapshot law turns `sdo j` into the WAL hook's `walK.sd j`
   sdo : w64 → IProp GF
@@ -545,7 +550,7 @@ point `min |A₀| σ.commit` (2026-11-24, d6 step 3: until then the backend's co
 `RestartNode`, `bootstrap.go:597`; `notes/restart-plan.md`, R2d' finding 1), possibly past Go's log
 while the replay window is open; at a first start it is the view after `pre ++ L`. -/
 def rnView (γ : RNNames GF) (L : List EntryModel) : IProp GF :=
-  srvCfgView γ.srv γ.nl [] (rnGhost γ L)
+  srvCfgView γ.srv γ.k0 γ.nl [] (rnGhost γ L)
 
 /-- The driver's state at the committed log `L` handed out and the hard state `p`, idle, at the
 storage's key `γ.key`, the durable state `S` and the role `r` (2026-11-01, durability layer 4). -/
@@ -582,15 +587,66 @@ campaign of the node up to its restored term `t0` (`cmtBefore`, made by `raftSta
 restart holds the durable state at `t0`, `NodeStartLinked`), which `raftState_leadAgree` takes at each
 *enter*. -/
 def rnRestartOk (γ : RNNames GF) : IProp GF :=
-  iprop(⌜γ.a0 = [] ∧ γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0⌝ ∨
+  -- (I-N; member-start lead 15, 2026-12-12) the boot members recovered (`k0`) or the backend's log cover the boot
+  -- log: a first start's `k0` is its length, a restart's backend is past it while the restart contract has
+  -- `bootLen ≤ i` (step D replaces this conjunct: ledger "C2: `epCsAt` at the applied members")
+  iprop(⌜γ.node.boot.length ≤ max γ.k0 γ.a0.length⌝ ∗
+    (⌜γ.a0 = [] ∧ γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0⌝ ∨
     -- (auth-lease S4, 2026-11-16) a restart only outside the cluster's no-snapshot mode
     -- (`RestartNode`'s)
     (⌜γ.pre = [] ∧ γ.snap0 ≤ γ.a0.length ∧ γ.a0.length ≤ γ.commit0 ∧ ¬ clusterNoSnap γ.node.cl⌝ ∗
       srvRLogLb γ.srv γ.a0 ∗ nodeStartTerm γ.nl γ.t0 ∗
-      cmtBefore γ.node.cl γ.id γ.t0 (γ.a0.map EntryModel.toLE)))
+      cmtBefore γ.node.cl γ.id γ.t0 (γ.a0.map EntryModel.toLE))))
+
+/-- (I-N; member-start lead 15) The boot log covered by the recovered boot members or the restart point's log. -/
+theorem rnRestartOk_bootK0 (γ : RNNames GF) :
+    rnRestartOk (GF := GF) γ ⊢ ⌜γ.node.boot.length ≤ max γ.k0 γ.a0.length⌝ := by
+  unfold rnRestartOk
+  iintro #⟨%h, -⟩
+  ipureintro; exact h
 
 instance rnRestartOk_persistent (γ : RNNames GF) : Persistent (rnRestartOk (GF := GF) γ) := by
   unfold rnRestartOk; infer_instance
+
+/-- (I-N; member-start lead 16) **The ghost log is committed**: at a first start it is the log handed out; at a
+restart (`pre = []`) the longer of that log and the backend's `a0`, two committed logs (`srvRLogLb_prefix`). -/
+theorem rnGhost_rlog (γ : RNNames GF) (γs : ServerRaftNames) (L : List EntryModel)
+    (hnm : γs.raft = γ.node ∧ γs.pre = γ.pre ∧ uint.Z γs.ai0 = γ.pre.length) :
+    rnRestartOk γ ∗ srvRLogLb γs L ⊢ ∃ G, srvRLogLb γs G ∗ ⌜γs.pre ++ G = rnGhost γ L⌝ := by
+  unfold rnRestartOk
+  iintro ⟨#Hr, #Hlb⟩
+  icases Hr with ⟨-, (%Ha | ⟨%Hp, #HA, -⟩)⟩
+  · iexists L
+    iframe Hlb
+    ipureintro
+    unfold rnGhost
+    rw [Ha.1, hnm.2.1]
+    simp
+  · replace Hp := Hp.1
+    have hγs : γs = γ.srv := by
+      obtain ⟨h1, h2, h3⟩ := hnm
+      rw [Hp] at h2 h3
+      simp only [List.length_nil] at h3
+      have h0 : γs.ai0 = W64 0 := by word
+      cases γs; simp only at h1 h2 h0; subst h1 h2 h0
+      unfold RNNames.srv; rw [Hp]
+    subst hγs
+    ihave %Hc := srvRLogLb_prefix γ.srv γ.a0 L $$ [HA Hlb]
+    · iframe HA Hlb
+    have hpre : γ.srv.pre = [] := by rw [hnm.2.1, Hp]
+    unfold rnGhost
+    rw [Hp, hpre]
+    simp only [List.nil_append]
+    rcases Hc with h | h
+    · iexists L
+      iframe Hlb
+      ipureintro
+      rw [List.drop_eq_nil_of_le h.length_le, List.append_nil]
+    · iexists γ.a0
+      iframe HA
+      ipureintro
+      obtain ⟨R, hR⟩ := h
+      rw [← hR, List.drop_left]
 
 /-- (2026-11-24, D6 T4 option (a), item 1) **L1's mark at a restart**: a restarted node's backend log
 `a0` is marked committed before its campaigns up to the restart's term (raft's `cmtBefore`). -/
@@ -598,7 +654,7 @@ theorem rnRestart_cmtBefore (γ : RNNames GF) :
     rnRestartOk (GF := GF) γ ⊢ ⌜γ.a0 ≠ []⌝ -∗ cmtBefore γ.node.cl γ.id γ.t0 (γ.a0.map EntryModel.toLE) := by
   unfold rnRestartOk
   iintro #Hr %hne
-  icases Hr with (%Ha | ⟨-, -, -, #Hcb⟩)
+  icases Hr with ⟨-, (%Ha | ⟨-, -, -, #Hcb⟩)⟩
   · exact absurd Ha.1 hne
   · iexact Hcb
 
@@ -609,7 +665,7 @@ theorem rnRestartOk_a0_le (γ : RNNames GF) (c : Nat) (hc : γ.commit0 ≤ c) :
     rnRestartOk (GF := GF) γ ⊢ ⌜γ.a0.length ≤ c⌝ := by
   unfold rnRestartOk
   iintro #Hr
-  icases Hr with (%Ha | ⟨%Ha, -⟩)
+  icases Hr with ⟨-, (%Ha | ⟨%Ha, -⟩)⟩
   · ipureintro; rw [Ha.1]; exact Nat.zero_le _
   · ipureintro; exact Nat.le_trans Ha.2.2.1 hc
 
@@ -619,7 +675,7 @@ theorem rnRestartOk_mode (γ : RNNames GF) :
     rnRestartOk (GF := GF) γ ⊢ ⌜clusterNoSnap γ.node.cl → γ.a0 = []⌝ := by
   unfold rnRestartOk
   iintro #Hr
-  icases Hr with (%Ha | ⟨%Ha, -⟩)
+  icases Hr with ⟨-, (%Ha | ⟨%Ha, -⟩)⟩
   · ipureintro; intro _; exact Ha.1
   · ipureintro; intro hm; exact absurd hm Ha.2.2.2
 
@@ -959,7 +1015,11 @@ def rnBusyS (γ : RNNames GF) (d A' es : List EntryModel) (p : HardStateM) (l : 
       -- (R2d'a task 4) the snapshot above the restart point (A8; S1: derived, `rnRestartOk_winAbove`)
       (γ.a0 = [] ∨ γ.a0.length < uint.nat l.snap.Metadata'.Index') ∧
       -- (M6b-6, #92 7608759900) above the restart point's WAL commit (`rnRestartOk_winAbove`'s first part)
-      γ.commit0 < uint.nat l.snap.Metadata'.Index'⌝)
+      γ.commit0 < uint.nat l.snap.Metadata'.Index' ∧
+      -- (I-N; member-start lead 13, 2026-12-12) the applied members' ids at the snapshot's log are the voters
+      -- (the snapshot past the boot log, `rnReadySnap_bootLen`, and `srvMemIds_cfg_inv`): the view's membership
+      -- row after `Advance`
+      srvMemIds (W64 0) γ.node.boot γ.k0 (γ.pre ++ A') = γ.node.cfg⌝)
 
 /-- (2026-11-03, R2b-3) The busy state after a snapshot `Ready`. -/
 abbrev rnBusyStS (γ : RNNames GF) (A' es : List EntryModel) (p : HardStateM) (l : SnapLoan) (S : RaftState)
@@ -1001,7 +1061,10 @@ def isRaftNodeIfc (E : RNEnv GF) (γ : RNNames GF) (n : GoInterface) : IProp GF 
       {{ (ch : Loc), RET #ch; isReadyChan γ.nl γ.node.cl srvClusterN ch }}) ∗
     -- (D43 M3) with the view after the batch, its conf entries applied
     □ (∀ (d ce es : List EntryModel) (p : HardStateM) (S : RaftState) (r : StateType),
-      {{ rnBusyN γ d ce es p S r ∗ rnCfgAt γ (d ++ ce) ∗ rnAdvReceipt γ d ce es ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) }}
+      -- (I-N; member-start lead 16) the batch's log committed and the restart data: the ghost log committed
+      -- (`rnGhost_rlog`), for a boot-pending view's guard
+      {{ rnBusyN γ d ce es p S r ∗ rnCfgAt γ (d ++ ce) ∗ rnAdvReceipt γ d ce es ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗
+          rnRestartOk γ ∗ srvRLogLb E.γr.raft (d ++ ce) }}
         (App (Val #(methods ni.ty go!"Advance" ni.v)) (Val #()))
       -- (2026-10-30, the repair) and the node's applied index past the committed log handed out
       {{ RET #(); rnDrv γ (d ++ ce) p S r ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗
@@ -1823,7 +1886,10 @@ def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp) : IProp GF :=
     -- (d6 (3b) step 2, 2026-12-07: until then the T6 placeholder `γ.walK.sd = fun _ => True`) the own
     -- snapshot's hook: the server's evidence `γ.sdo j` gives the snapshot directory's durability `walK.sd j`;
     -- the evidence itself still trivial (`γ.sdo = fun _ => True`) until (3b)'s step 5 deposits it
-    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝)
+    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝ ∗
+    -- (I-W; v6 §2.2 step 2 phase 2) the durability's boot-bit guard, which the apply thread's own `SaveSnap` takes
+    -- (`rnDurK_ownSnap.law`)
+    □ γ.walK.bc)
 
 /-- (2026-11-03, R2b-1 stage 6) **The loop's share of the WAL**: half the open token, the stop's
 claim (`ν.stop`) and what `Close` takes besides the records (the member's metadata, the purge's
@@ -1831,6 +1897,9 @@ right), from `bootstrap` (`wal.bootOk_start`), kept until `onStop`. (wal-link L3
 token of the storage's lock (`walStorRd`, `NewStorage`'s first), which its `Save`, `SaveSnap` and `Sync` take. -/
 def rnWalTokL (γ : RNNames GF) (r : Loc) : IProp GF :=
   iprop(rnWalTok γ r (1 : Qp).half ∗ token γ.wal.stop ∗
+    -- (I-W; v6 §2.2 step 2 phase 2, the data track's boot-bit guard) the durability's guard, which the loop's
+    -- record writes take (`rnDurK_save.law`, `rnDurK_saveSnap.law`): made where the server hands the loop its share
+    □ γ.walK.bc ∗
     -- (2026-11-03, R2b-3b) the metadata naming the member `γ.id` (the stop image's `walFiles`)
     ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
       walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
@@ -1839,15 +1908,15 @@ def rnWalTokL (γ : RNNames GF) (r : Loc) : IProp GF :=
 claim**: `rnWalTokL` without `token γ.wal.stop`, which the stop brings on `stopped` (`rnStopBag`): what
 `raftNode.start` takes. -/
 def rnWalTokLK (γ : RNNames GF) (r : Loc) : IProp GF :=
-  iprop(rnWalTok γ r (1 : Qp).half ∗
+  iprop(rnWalTok γ r (1 : Qp).half ∗ □ γ.walK.bc ∗
     ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
       walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
 
 theorem rnWalTokL_keep (γ : RNNames GF) (r : Loc) :
     rnWalTokL γ r ⊢ token γ.wal.stop ∗ rnWalTokLK γ r := by
   unfold rnWalTokL rnWalTokLK
-  iintro ⟨H1, Hs, H2⟩
-  iframe Hs H1 H2
+  iintro ⟨H1, Hs, #Hbc, H2⟩
+  iframe Hs H1 Hbc H2
 
 /-- (G2 route (b) keep mode, 2026-12-02) **The loop's share at mode `K`**: in keep mode (`K = true`) without the
 stop's claim (`rnWalTokLK`: the stop request brings it, `srvStopReqK`), else `rnWalTokL`. -/
@@ -2205,21 +2274,21 @@ theorem NoConfChangeIn_prefix (l r : List LogEntry) (lo : Nat)
   exact h k e hk1 (by simp; omega) (by rw [List.getElem?_append_left hk2]; exact he)
 
 /-- (R2d'a A6, 2026-11-06) **At a first start (`a0 = []`) the view, what goes along with a batch and
-what comes back are today's texts** (until A6: `rnCfgAt γ L := srvCfgView γ.srv γ.nl γ.pre L`,
+what comes back are today's texts** (until A6: `rnCfgAt γ L := srvCfgView γ.srv γ.k0 γ.nl γ.pre L`,
 `rnApR`'s and `rnApGive`'s over it). (A10 item 5, Q28 (i)) The view's part takes the start term
 `t0 = 0` too (`rnRestartOk`'s first disjunct; S1: and `commit0 = snap0 = 0`). -/
 theorem rnView_first (γ : RNNames GF) (h : γ.a0 = []) :
     (γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0 →
-      ∀ L, rnCfgAt (GF := GF) γ L ⊣⊢ srvCfgView γ.srv γ.nl γ.pre L) ∧
+      ∀ L, rnCfgAt (GF := GF) γ L ⊣⊢ srvCfgView γ.srv γ.k0 γ.nl γ.pre L) ∧
     (∀ F ce, rnApR (GF := GF) γ F ce =
-      if rnHands γ ce then srvCfgView γ.srv γ.nl γ.pre (F ++ ce) else iprop(True)) ∧
+      if rnHands γ ce then srvCfgView γ.srv γ.k0 γ.nl γ.pre (F ++ ce) else iprop(True)) ∧
     (∀ F ce, rnApGive (GF := GF) γ F ce =
       letI := srvStor (GF := GF) γ.node
       if rnHands γ ce then
-        iprop(srvCfgView γ.srv γ.nl γ.pre F ∗
+        iprop(srvCfgView γ.srv γ.k0 γ.nl γ.pre F ∗
           deliveredLogLb γ.nl γ.node.cl srvClusterN (srvLE γ.srv (F ++ ce)))
       else iprop(True)) := by
-  have hv : ∀ L, rnView (GF := GF) γ L = srvCfgView γ.srv γ.nl γ.pre L := by
+  have hv : ∀ L, rnView (GF := GF) γ L = srvCfgView γ.srv γ.k0 γ.nl γ.pre L := by
     intro L
     unfold rnView rnGhost srvCfgView
     rw [h]

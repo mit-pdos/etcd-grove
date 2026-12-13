@@ -1,0 +1,211 @@
+/- Lean-first (no Rocq counterpart).
+
+**A first start's built member as the restart's row at the empty applied log** (v6 §2.4 item 3, "Use `srvBuiltRCL` for
+both producers ... specialize the shared row to `[]` on fresh startup"; v6.1 "one built result, one Start consumer";
+member-start lead 7, 2026-12-12; I-R, I-W, I-B, I-S, I-CU). `NewServer`'s first-start core (`NewServer.wp_proofFreshCore`,
+`skel/Specs/NewServerFresh.lean`) builds `srvBuiltGF (some i0) q` with its build gap; the restart's core builds `builtRF K`
+(`restart/NewServerRestartBuilt.lean`). This module turns the former into the latter, at any seam `K`, from the inputs the
+first start's row lacks:
+* `srvSnapBootL_of_F`: the snapshot path's boot rows at the mode `some L` from `srvSnapBootF` at any share `q` of the
+  removal counter (the mode's rows do not hold the counter: `srvSnapBootL_of_M` drops it too), the release evidence
+  `srvSnapROL L.Rm` and the install ticket's provider at the applied index `0`;
+* `srvBuiltRCL_of_gapF`: `srvBuiltRCL (some L)` (the restart's built part, `a0 = []`, `t0 = 0`) from `srvBuiltGF (some i0)
+  q`, the build gap, the loop's WAL view (`rnWalViewKF … rnViewK0 f`) and the snapshot inputs above (the slot-free form of
+  `isServerBuiltC_of_gapL`: the stop's slot is `Start`'s, `srvStop.slot_introL` from `builtRF`'s keep);
+* `builtRF_of_fresh`: `builtRF K cfg …` at the applied log `A' = []` and the empty data (no recovered lease), from the
+  first start's rows, the inputs above at the mode `K.modeAt srv γrn.commit0`, the seam's member fact there (G1), its
+  `Qo`/`Qs`, the monitors-off rows (G2) and the keep at the seam's directory row `K.RD`.
+What the first start's producer still owes at the end of `NewServer` (the loop's view, the ticket, `Rm`, G1 and the
+stage's narrowing 1 → 2, `skel/DbCert`'s `bootClosed`) is the fresh path's handover, moved from `Start` to `NewServer`'s
+end: `notes`/HANDOFF (member-start lead 7). Defs tier. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerRestartBuilt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRowsL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApiFirst
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDir
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section rows
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (I-B, I-S) **A first start's snapshot boot rows at the mode** (`srvSnapBootL_of_M` at any share `q` of the removal
+counter, which the mode's rows do not hold): the backend's rows of `srvSnapBootF (some i0) q`, the release evidence
+`srvSnapROL L.Rm` and the install ticket at the applied index `0` from its provider. -/
+theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (q : Qp) (s ci : Loc) (E : apply.AEnv GF)
+    (γr : ReadNames) (γA : ApplyNames) :
+    srvSnapBootF (GF := GF) (some i0) q s ci E γr γA ∗ srvSnapROL L.Rm s ci E γr ∗
+        (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
+          backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ⊢
+      srvSnapBootL (some L) s ci E γr γA := by
+  rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
+  unfold srvSnapBootF srvSnapResM srvBkPathM
+  iintro ⟨⟨%γm, -, -, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, #Hro, Htk⟩
+  ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB.db %(config.backendPathOf dd) %J Hp
+  isplitr
+  · iexact Hro
+  iexists i0, J, d, al, dd
+  iframe Hsc Hbo Hal Hdd Hp Hbf Htk
+  ipureintro; exact Htie
+
+/-- (I-R, I-W, I-B, I-S, I-CU) **A first start's built part as the restart's, at the mode** (`isServerBuiltC_of_gapL`
+without the stop's slot, from `srvBuiltGF` at any counter share): from `NewServer`'s first-start built part
+`srvBuiltGF (some i0) q` and its build gap, the loop's WAL view that raft's lend parks (`rnWalViewKF … rnViewK0 f`), the
+release evidence `srvSnapROL L.Rm` and the install ticket's provider, the restart's built part `srvBuiltRCL (some L)` at
+the empty applied log (`γn.a0 = []`, `γn.t0 = 0`, the first start's) with the loop's keep-mode share. -/
+theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (q : Qp) (f : Bool) (γa : auth.AuthNames) (s : Loc)
+    (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (hC : E.authMode = (AuthC.on γa).mode) :
+    srvBuiltGF (some i0) q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+        rnWalViewKF γn.walK rnViewK0 f ∗ srvSnapROL L.Rm s ci E γr ∗
+        (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
+          backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ⊢
+      srvBuiltRCL (some L) (.on γa) s γ ci TM E ρ γr (γr.raft.raft.boot.length) Er γn b ai₀ at₀ c₀ x₀ N
+        (rnWalTokLK γn (srvRAddr s)) := by
+  have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
+  have hA := applyBuiltOn_C (GF := GF) (lw := ρ.lw) γa s γ ci b E γr ai₀ c₀ x₀ hC
+  try dsimp only [AuthC.isOn] at hK
+  unfold srvBuiltGF srvBuildGap srvUberRowM
+  iintro ⟨⟨#Hci, #Hlp, ⟨%v, #Hfb⟩, #Hreqb, ⟨%vr, #Hrdb⟩, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci',
+      #Hrn, %HEr, Hrunh, Hwth, Hwtl, %Hdisk, %Hslg, %Hρrd, #Hmid, %Hmidc, #HmetaSnap, Hloop, Hsend, Happly, Hrdone,
+      #Hcci, #Hwci, Hw, Haw, Htpp, Hdone, Hstop, Hstopping,
+      Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr,
+      ⟨%kv, #Hkv, #HisKV, %HkvE⟩, HWB, #HNR, #Hcv, %Hbound, #Hrvkb,
+      ⟨%ua, Hua, #HuB, #Hfor, Hakv⟩, Hwtok, Hsnapb⟩, Hsnap, Hview, #HroL, Htk⟩
+  obtain ⟨h1, h2, h3, h4a, h4b⟩ := HEr
+  -- the loop's token from the parked view
+  ihave Hloop := rnLoopTok_of_preKF γn f $$ [Hloop Hview]
+  · iframe Hloop Hview
+  -- the snapshot path's rows at the mode, with the ticket
+  ihave Hsnapb := srvSnapBootL_of_F L i0 q s ci E γr γ $$ [Hsnapb Htk]
+  · iframe Hsnapb HroL Htk
+  -- the apply thread's resources (`isServerBuilt_of_gapOn`'s, then `isServerBuiltM_C`'s)
+  ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
+  ihave Happ : applyBuiltOn s γ ci b E γr ai₀ c₀ x₀ ρ.lw $$ [Happ Hua Hakv]
+  · unfold applyBuiltNAM applyBuiltNAOn applyBuiltOn
+    rw [srvRestM_nil E γr (Hrw rfl).2]
+    icases Happ with ⟨%st₀, %a, %t, %fl, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal,
+      Hkr, Hfs⟩
+    iexists st₀, a, t, fl
+    iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Har Hrdat Hao Hal Hfs
+    isplitr
+    · ipureintro; exact Hok
+    isplitl [Hua Hakv]
+    · iexists ua
+      iframe Hua HuB Hfor Hakv
+    iapply kvRun_nil_on $$ Hkr
+  ihave Happ := hA.1 $$ Happ
+  ihave HBr := srvBuiltRestartRL_first (some L) (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4a h3.2.2
+    (by have := h3.1; have := h3.2.2; subst ai₀; word) h4b $$ [Hsnap Hloop Happly Happ Hsnapb]
+  · iframe Hsnap Hloop Happly Happ Hsnapb
+  ihave #Hfb2 : (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) $$ []
+  · unfold srvFieldsBuiltNA
+    iexists v
+    unfold srvFieldsBuilt
+    iframe Hfb
+  ihave #Hrdb2 : (∃ v : ReadFields, srvReadBuilt s E v) $$ []
+  · unfold srvReadBuiltNK
+    iexists { vr with kv := kv }
+    unfold srvReadBuilt
+    iframe Hkv HisKV Hrdb
+    ipureintro; exact HkvE
+  ihave #Hkvi2 := hK.1 $$ Hkvi
+  have HEr3 : Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧ (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) :=
+    ⟨h1, h2, h3⟩
+  unfold srvBuiltRCL
+  iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
+  iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu
+  iframe Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
+  iframe %
+
+/-- (I-R, I-W, I-B, I-S, I-CU) **A first start's built member is `builtRF` at the empty applied log** (v6 §2.4 item 3,
+the shared row specialized to `[]`): at any seam `K`, from the first-start core's rows (`NewServer.specFreshK`'s success
+post: `srvBuiltGF (some i0) q` at `bootKVOn`, the build gap, the serve, monitor, network and lease rows), the loop's
+parked WAL view, the mode's release evidence and install ticket at `K.modeAt srv γrn.commit0`, the seam's member fact
+there (G1), its `Qo γrn`, the stop's WAL token and `Qs i0 h`, the monitors-off rows (G2), the keep at the seam's
+directory row and the deployment's KV start facts (`kvMember`'s: `restartKV ρ.rd.kv [] = bootKVOn`) and auth setting
+off. The applied log `A' = []` and the data `D' = ∅` (no recovered lease: `lease.srvInv_srvInvAt` at the empty
+snapshot). -/
+theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (srv : Loc)
+    (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName)
+    (hlog : ρ.rd.kv.log0 = [[], []]) (hch : ρ.rd.kv.ch0 = apply.alarmChain true false false)
+    (hau : ρ.rd.kv.au = false)
+    (γa : auth.AuthNames) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+    (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF) (q : Qp)
+    (f : Bool)
+    (hE : cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ γrn.wal.h = h)
+    (hMem : K.Mem srv ρ.rd γrn.id γrn.commit0) :
+    K.Qo γrn ∗ K.Qs i0 h ∗
+      srvServeStock srv E ∗ srvWatchBuilt srv E ∗
+      srvBuiltGF (some i0) q srv γA ci TM E ρ ρ.rd
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
+        (2 ^ 48 - 1) ∗
+      srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
+      rnWalViewKF γrn.walK rnViewK0 f ∗ srvSnapROL K.Rm srv ci E ρ.rd ∗
+      (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
+        backend.bPathQ db p srvRowShare J ∗ K.TkS srv γrn.commit0 i0 J (W64 0)) ∗
+      srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
+      srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
+      srvReadyCloser srv E ∗
+      srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗ srvServeSlots γn τ ∗
+      lease.srvInv srv E lm ∗
+      srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+      □ srvAuthStoreOn srv E.authMode E.RD ∗
+      srvStop.keepL srv cfg E γrn γk K.RD ⊢
+    builtRF K cfg srv ρ E₀ lg γn idm lm γl := by
+  obtain ⟨hlg, hag, hγa, hγl, hh⟩ := hE
+  have hkv : restartKV ρ.rd.kv [] = bootKVOn := MemberDir.restartKV_nil ρ.rd.kv hlog hch
+  iintro ⟨Hqo, Hqs, Hstk, Hwb, Hsb, Hgap, Hview, #HroL, Htk, Hserve, Hsv, Hmc, #Hoff, Hrc, Hnm, Htr, Hslots,
+    #Hls, #Hcca, #Hau, Hkeep⟩
+  ihave Hsb := srvBuiltRCL_of_gapF (K.modeAt srv γrn.commit0) i0 q f γa srv γA ci TM E ρ ρ.rd _ γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl) $$ [Hsb Hgap Hview HroL Htk]
+  · have hRm : (K.modeAt srv γrn.commit0).Rm = K.Rm := rfl
+    have hTk : (K.modeAt srv γrn.commit0).Tk = K.TkS srv γrn.commit0 := rfl
+    rw [hRm, hTk]
+    iframe Hsb Hgap Hview HroL Htk
+  ihave #Hli := lease.srvInv_srvInvAt srv E lm $$ Hls
+  iunfold builtRF
+  iexists γa, γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data), i0, h,
+    ρ.rd.raft.raft.boot.length
+  rw [hkv]
+  iframe Hqo Hqs Hstk Hwb Hsb Hserve Hsv Hmc Hoff Hrc Hnm Htr Hslots Hcca Hau Hkeep
+  isplitr
+  · ipureintro; exact ⟨hlg, hag, hγa, hγl, hh, hMem, hau⟩
+  iexists [], [], (W64 0)
+  isplitr
+  · ipureintro
+    refine ⟨?_, rfl⟩
+    have hLe : ((∅ : backend.Data).lookup go!"lease").getD ∅ = ∅ := rfl
+    rw [hLe]; simp [backend.bktEnts]
+  have h1 : lease.recMap (([] : List (w64 × w64 × w64)).zip ([] : List Loc)) = ∅ := rfl
+  have h2 : lease.recTTLs (W64 0) ([] : List (w64 × w64 × w64)) = ∅ := rfl
+  rw [h1, h2]
+  iexact Hli
+
+end rows
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial

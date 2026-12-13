@@ -11,6 +11,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistOff
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeKvNRLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServeAt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.net.ListenProto
@@ -62,6 +63,15 @@ theorem Serve_dist.specCanonOffNone_of_kvNR [ExtSemantics clockExt] [ClockSemOk]
       (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds)
     h_kvNR Serve_dist.servesOff_law_holds
+
+/-- **Theorem A's `Serve` (`Serve_dist.specCanonOffNone`), proved** (G1d): `specCanonOffNone_of_kvNR`
+over `kvNRim_law_of` (`kvNR.law` = `kvNRim.law` now that grpc-prometheus's unary interceptor carries
+`srvInterceptorNR`). -/
+theorem Serve_dist.specCanonOffNone_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions] :
+    Serve_dist.specCanonOffNone (GF := GF) (hG := hG) :=
+  Serve_dist.specCanonOffNone_of_kvNR Serve_dist.kvNRim_law_of
 
 end linked
 

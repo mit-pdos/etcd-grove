@@ -73,6 +73,8 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
     (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (Q : GName → IProp GF)
     -- (restart S3 item 5, Q35 (a)) how the node boots
     (bt : RNBoot)
+    -- (I-N; member-start lead 12, 2026-12-12) the boot members the generation recovered (`RNNames.k0`), a label
+    (k0 : Nat)
     -- (d6 (3b) steps 1-2, 2026-12-07) the WAL durability's snapshot hook (`WalNamesK.sd`; until then
     -- `True`) and the server's own-snapshot evidence (`RNNames.sdo`)
     (sdK sdO : w64 → IProp GF)
@@ -123,7 +125,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
       ∃ (n : NodeH) (γw : RNNames GF) (f : GoFunc) (st : GoInterface) (terms : GoSlice),
         ⌜γw.node = γr ∧ γw.id = cv.ID' ∧ γw.nl = n ∧ γw.pre = pre ∧ γw.ms = bv.storage' ∧
           γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ γw.a0 = bt.a0 ∧ γw.t0 = bt.t0 ∧ γw.commit0 = bt.commit0 ∧
-          γw.snap0 = bt.snap0⌝ ∗
+          γw.snap0 = bt.snap0 ∧ γw.k0 = k0⌝ ∗
         -- the node API's node and (2026-10-30, the repair) its whole running token
         isNode n γr.cl srvClusterN cv.ID' ∗
         nodeRunning n γr.cl srvClusterN 1 ∗ nodeTagPin γr.cl n SV ∗
@@ -151,6 +153,10 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
         -- (hF0e S3e, #84 7472439108: until then `rnWalViewK`, the flag hidden) the view's fresh flag the boot's
         -- (`RNBoot.isFresh`: `true` at a first start, until its first `Save`/`SaveSnap`; hNS H4: in `rnBootOwn`)
         rnDurInvK γr cv.ID' γw.walK h ∗ nodeArm n γr.cl γw.walK.x ∗
+        -- (I-W; v6 §2.2 step 2 phase 2, 2026-12-12) the durability's boot-bit guard (`WalNamesK.bc`, `True` at both
+        -- allocations here), which the server puts in the loop's and the apply thread's shares (`rnWalTokL`,
+        -- `rnWalTokA`); the data track's narrowing mints it at the end of `NewServer` instead
+        □ γw.walK.bc ∗
         token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l ∗
         -- (hNS H4, 2026-12-07: until then the post's own conjuncts) the loop's half of the view, the stop's
         -- token and (CS-5, 2026-12-02) at a first start the durability's and raft's arm's crash tokens

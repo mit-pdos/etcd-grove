@@ -10,6 +10,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleShared
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 
 @[expose] public section
 
@@ -46,10 +47,11 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.spec (P : WalPbIn
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp) (a t : w64)
     (i n : Nat) (cs : ConfStateM) (Q : WalDur → IProp GF),
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗ WalFs.walSyncedLb dir γ.inc n ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨cs, a, t⟩ al)) ∧ i < n⌝ }>
-        @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir γ.inc { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) a) },
-          COMM Q d }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨cs, a, t⟩ al)) ∧ i < n⌝ }>
+          @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir γ.inc { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) a) },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
       go!"ReleaseLockTo")) (Val #a))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d }}
@@ -61,13 +63,29 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.specR (P : WalPbI
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN) (q : Qp) (a t : w64)
     (i n : Nat) (cs : ConfStateM) (Q : WalDur → IProp GF),
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗ WalFs.walSyncedLb dir γ.inc n ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨cs, a, t⟩ al)) ∧ i < n⌝ }>
-        @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir γ.inc { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) a) },
-          COMM Q d }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨cs, a, t⟩ al)) ∧ i < n⌝ }>
+          @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir γ.inc { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) a) },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
       go!"ReleaseLockTo")) (Val #a))
   {{ (err : GoInterface), RET #err; walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d }}
+
+open Iris.ProofMode in
+/-- **A plain update is `WAL.ReleaseLockTo.spec`'s crash-aware one** (`au_frameComm` at `R := notCrashed`, as
+`WAL.Close.au_nc`): what a plain client passes (2026-12-12, `notes/specs-only/ledger.md`, crash-aware `Release`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.au_nc (dir : GoString) (ic : Nat)
+    (Pre : WalDur → Prop) (p : WalDur → Nat) (Q : WalDur → IProp GF) :
+    (AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir ic d ∗ ⌜Pre d⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir ic { d with unl := max d.unl (p d) }, COMM Q d }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir ic d ∗ ⌜Pre d⌝ }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir ic { d with unl := max d.unl (p d) },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) := by
+  iintro Hau
+  iapply au_frameComm
+  iexact Hau
 
 end spec
 

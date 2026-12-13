@@ -420,15 +420,17 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (I-L, the fold) the new backend's counter at its opened stored index (the snapshot's); the batch lock's half is
   -- dropped
   imod (lsOwn_alloc (GF := GF) (uint.nat sv.Metadata'.Index')) with ⟨%γls0, Hls0, -⟩
+  -- (I-L, backend-il lead 13) the lock generation's floor at the opened stored index
+  imod (srvLockQ_alloc (GF := GF) sv.Metadata'.Index') with ⟨%γq0, Hq0, -⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
   -- (claim tie step 4) the new backend's claim ghost, at the image's claim
   imod (dghostVar_alloc (GF := GF) (claimOfP d.P D)) with ⟨%γck0, Hck0⟩
-  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0, metaRaftTermOf D, γck0, γls0⟩
+  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0, metaRaftTermOf D, γck0, γls0, γq0⟩
   -- (keepfix (c) S5) the image's stored pair, committed (the reload's and the new lock's row)
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
   ihave Hcreate := snap_create (Rw := TRow.triv) γr.raft.raft.cl γ π0 d.P D (mvcc.api.mvccW gx') hmeta rfl hP.2.2.1
-    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI Hinv Hpd0 Hmt0a Hck0 HlateW [] []
+    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI Hinv Hpd0 Hmt0a Hck0 HlateW [] [] Hq0
   · iintro %_; itrivial
   · iintro %_; itrivial
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
@@ -1184,7 +1186,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (wal-link L3) the WAL contract's `Release` law, at the apply thread's share (`rnWalTokA`): the
   -- records read (`rnDur_read_au`), the snapshot's record from `notifyc`'s first receive
   iunfold rnWalTokA at HwT
-  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1⟩
+  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #HbcA⟩
   icombine Hstpf Hst0 gives %Hsteq
   have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -1216,7 +1218,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     · exact absurd (hsop.1 γw.ss) h
   subst hrerr
   ihave HwT : rnWalTokA γw (srvRAddr s) q $$ [Hwo Hwap Hrdw]
-  · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo; ipureintro; exact Hsdo1
+  · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo HbcA; ipureintro; exact Hsdo1
   (try wp_auto)
   -- `s.alarmStore.Recover(schema.NewAlarmBackend(lg, newbe))`: the alarm store on the new backend
   wp_apply hInfo $$ []

@@ -1022,8 +1022,10 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- the snapshot path's `srvSnapRes`
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir') ∗
     -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
-    -- restart's `TouchDirAll`s take them (`srvRestartDirs`), for the graceful image (restart: the restart core keeps the probe claims `TouchDirAll` returns)
-    "HrDirs" ∷ srvRestartDirs cfg.DataDir')
+    -- I-F. The crash store owns the directory names throughout. Plain restart returns the claims.
+    "HrDirs" ∷ (match hw with
+      | none => srvRestartDirs cfg.DataDir'
+      | some _ => ⌜cfg.DataDir'.length < 2 ^ 60⌝))
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque

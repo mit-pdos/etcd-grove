@@ -99,19 +99,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 `dataStoreR_crash.spec` as raftcrash's edit has it (`raftcrash-real` @ c2339d7c8c, `skel/MemberCrash.lean:100`), kept
 local until kveq-data merges that branch: the crash's data share `CD` generic (at the real parts
 `(∃ Rd, WalU.dataIn (atCtx L) (atCtx L') Q Rd dd V') ∗ idIssueCrashStart L L'`), the WAL's certificates `SD` of the
-records `A2`, and the **new** generation's at-rest representation `RestD d'`; (2026-12-12, approved ledger entry
+records `A2`, and the **new** generation's at-rest representation `RestD w' d'`; (2026-12-12, approved ledger entry
 "`dataStoreR_crash.spec` takes the committed bound `K.Clb C` of its slice") the slice's bound `K.Clb C`. -/
 abbrev dataStoreA_crash.spec (K : SkelK GF) (γd : GName) (SD WLb : Nat → IProp GF) (DS tokD CD : IProp GF)
-    (RestD : DA → IProp GF) : Prop :=
-  ∀ (d : DA) (C : List K.P.Ent) (A A2 : List Nat), MOk C (K.αd d) A →
-    ⊢ K.Clb C -∗ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
+    (RestD : Perennial.EtcdGrove.Robust.WalAbs → DA → IProp GF) : Prop :=
+  ∀ (w w' : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (C : List K.P.Ent) (A A2 : List Nat),
+    MOk C (K.αd d) A → Perennial.EtcdGrove.Skel.Model.walAbsCrashG (K.αw w) (K.αw w') →
+    ⊢ (□ ∀ j, WLb j -∗ ⌜Perennial.EtcdGrove.Skel.Model.walDurCommitGe (K.αw w) j ∧
+        (0 < j → Perennial.EtcdGrove.Skel.Model.walSyncedPos (K.αw w))⌝) -∗
+      K.Clb C -∗ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ tokD -∗ CD -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
         ⌜C <+: C' ∧ MOk C' (K.αd dcur) (A ++ A2) ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
         -- (G5 data post, ledger cefc90390e as amended by amendment 5, E #92) the WAL's commit lower bounds for the
         -- renamed image and the provenance
         (□ ∀ j, ⌜(K.αd dcur).ren = some j ∨ (K.αd dcur).prov = some j⌝ -∗ WLb j) ∗
-        RestD d'
+        RestD w' d'
 
 end law
 

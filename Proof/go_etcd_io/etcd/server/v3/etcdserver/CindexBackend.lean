@@ -415,7 +415,9 @@ contents `S` whose index and term keys are `m`) and the raft-term key of `S`: th
 (Step 2 adds the certificate `□ srvRtCert cl m.1 rt` to the tagged case.) (d6 §13.10, review (c2)'s D2,
 2026-12-05) And the caller's row `Ir`, which no save reads: the hooks frame it. (d6 step 4a) And the caller's
 index-indexed resource `Q m.1` (default `True`), which the hooks move up along the stored index
-(`metaTMR_after_save`'s `hQ`). -/
+(`metaTMR_after_save`'s `hQ`). (I-L, ledger 2026-12-12 "the batch lock's floor as a fixed row of `metaTMR`") And,
+whatever `Q` is, the lock generation's floor `srvLockQ π.q m.1` (the stored index's authority, moved up by every save;
+`kbIcLaw_floor` reads it). -/
 def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IProp GF := iprop(True))
     (Q : w64 → IProp GF := fun _ => iprop(True)) (m : MetaCI) : IProp GF :=
   iprop((∃ S : Data, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗
@@ -424,7 +426,9 @@ def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IP
     -- (keepfix (c), S5) the stored pair is a committed entry (the saving triple's `srvCIPair`)
     (⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
     (⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∨
-     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝)) ∗ Ir ∗ Q m.1)
+     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝)) ∗ Ir ∗
+    -- (I-L, backend-il lead 13) the lock generation's floor at the stored index, a fixed row
+    (srvLockQ π.q m.1 ∗ Q m.1))
 
 /-- (keepfix (c)) `metaTMR`'s rows of the stored pair `m` and the raft-term key `r` (persistent). -/
 def metaRkOk (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) : IProp GF :=
@@ -440,7 +444,7 @@ theorem metaTMR_unfold (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParam
     metaTMR (GF := GF) cl π γ P Ir Q m =
       iprop((∃ S : Data, hkOwn γ (hkData P S) ∗ ⌜metaIs S m⌝ ∗ metaCk π P S ∗ metaRkOk cl π m (metaRaftTermOf S)) ∗
         Ir ∗
-        Q m.1) := by
+        (srvLockQ π.q m.1 ∗ Q m.1)) := by
   unfold metaTMR metaRkOk metaCk; rfl
 
 /-- (keepfix (c)) The meta-keys resource agrees with the batch lock's state. -/
@@ -448,7 +452,7 @@ theorem metaTMR_agree (cl : Cluster) (π : ApplyPhys) (γ : BNames) {P : BParams
     (st : BSess) (m : MetaCI) (Ir : IProp GF := iprop(True)) (Q : w64 → IProp GF := fun _ => iprop(True)) :
     batchLocked (GF := GF) γ P b st ∗ metaTMR cl π γ P Ir Q m ⊢
       batchLocked γ P b st ∗ hkOwn γ (hkData P st.S) ∗ ⌜metaIs st.S m⌝ ∗ metaCk π P st.S ∗
-        metaRkOk cl π m (metaRaftTermOf st.S) ∗ Ir ∗ Q m.1 := by
+        metaRkOk cl π m (metaRaftTermOf st.S) ∗ Ir ∗ (srvLockQ π.q m.1 ∗ Q m.1) := by
   rw [metaTMR_unfold]
   iintro ⟨Hl, ⟨%S, Hk, %Hm, Hck, #Hr⟩, HIr⟩
   icases batchLocked_hk γ P b st _ $$ [$Hl $Hk] with ⟨Hl, Hk, %Heq⟩
@@ -480,18 +484,18 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true) :
     srvTermPos (GF := GF) cl -∗ hkOwn γ (hkData P S') -∗ metaCk π P S' -∗ metaRkOk cl π mm r -∗
-      (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) -∗ (Ir ∗ Q mm.1) ={⊤}=∗
+      (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) -∗ (Ir ∗ (srvLockQ π.q mm.1 ∗ Q mm.1)) ={⊤}=∗
         metaTMR cl π γ P Ir Q (metaAfterSave mm k tm) := by
   rw [metaTMR_unfold]
   unfold srvTermPos
-  iintro #Htp Hk Hck #Hr #HP ⟨HIr, HQ⟩
+  iintro #Htp Hk Hck #Hr #HP ⟨HIr, HL, HQ⟩
   rw [metaAfterSave_fst]
   by_cases h0 : k = W64 0
   · have hma : metaAfterSave mm k tm = mm := by unfold metaAfterSave; rw [if_pos h0]
     have hra : rtAfterSave r k rtm = r := by unfold rtAfterSave; rw [if_pos (Or.inl h0)]
     rw [if_pos h0]
     imodintro
-    iframe HIr HQ
+    iframe HIr HL HQ
     iexists S'
     iframe Hk Hck
     isplitr; · ipureintro; exact hm
@@ -503,8 +507,10 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
     rw [if_neg h0]
     ihave #HQm := hQ
     imod HQm $$ %mm.1 %k %(hk h0) HQ with HQ
+    ihave #HLm := srvLockQ_hQ (GF := GF) π.q
+    imod HLm $$ %mm.1 %k %(hk h0) HL with HL
     imodintro
-    iframe HIr HQ
+    iframe HIr HL HQ
     iexists S'
     iframe Hk Hck
     isplitr; · ipureintro; exact hm

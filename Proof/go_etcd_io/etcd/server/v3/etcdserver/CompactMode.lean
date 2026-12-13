@@ -154,7 +154,11 @@ def compactResultIs (res : Loc) : IProp GF :=
     ((⌜v.Err' = GoInterface.nil⌝ ∗ ∃ rp : Loc,
         ⌜v.Resp' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty) #rp⌝ ∗
         apply.cmpRespOk rp) ∨
-      (⌜v.Err' ≠ GoInterface.nil⌝ ∗ applyErrIs v.Err')))
+      (⌜v.Err' ≠ GoInterface.nil⌝ ∗ applyErrIs v.Err' ∗
+        -- (hServe G4, 2026-12-12) which: the store's `ErrCompacted` or the corrupt applier's `ErrCorrupt`
+        -- (`apply.dispatchAnswer`'s compaction arm)
+        (txn.errVarIs go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted v.Err' ∨
+          txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt v.Err'))))
 
 end defs
 
