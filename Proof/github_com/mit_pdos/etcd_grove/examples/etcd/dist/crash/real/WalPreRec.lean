@@ -18,8 +18,9 @@ cross-generation form `QF γf` at that generation's floor name `γf`.
   (`walHistCertsKQ_dang_sdk`: a record a torn `Save` revives); `scan_valid_le`, `pin_interval_B'`, `tornSnap_sdk_B'`:
   codex-1's pinned-prefix lemmas under B' (a valid scan snapshot is at or below `H0`'s last commit, so not in the suffix).
 
-Not yet produced: the store's record (a persistent conjunct beside `storeInvR`, ruling 3), `walPreKeepR` at the
-handoff, `storeR_crash`'s pre-handoff arms building the record (ruling 1). Defs tier. -/
+(WAL lead 25) `walPreCertsR`/`walDangR` quantify over the local part only (the global part is the ambient one), so
+records of different generations meet in one `walHistCertsKQ` (`walDangQF_local`, `walDangR_here`, `walPreRecR_gen`).
+The pre-handoff arms building the record are in `real/WalCrashW33R.lean` (`storeR_crashR`). Defs tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepImg
