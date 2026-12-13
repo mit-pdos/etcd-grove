@@ -196,6 +196,10 @@ axiom HandleFunc_ok : HandleFunc_spec (GF := GF)
 /-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). -/
 axiom mux_handlerOk_ok (H : HttpNet GF) : mux_handlerOk_spec H
 
+/-- (#90 R2, approved by Upamanyu, #84 7680057691: the rafthttp transport mux under the peer mux) a built
+mux's dispatch, for the requests an outer mux routes to it (`mux_handlerFor_spec`). -/
+axiom mux_handlerFor (H : HttpNet GF) : mux_handlerFor_spec H
+
 end axioms
 
 section readFull

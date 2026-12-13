@@ -1,0 +1,27 @@
+leases-post
+"HTTP/1.1 200 OK\r\nDate: DATE\r\nContent-Length: 6\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nleases"
+inner=[]
+=== leases-get
+"HTTP/1.1 200 OK\r\nDate: DATE\r\nContent-Length: 6\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nleases"
+inner=[]
+=== other
+"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nDate: DATE\r\nContent-Length: 19\r\n\r\n404 page not found\n"
+inner=[]
+=== root
+"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nDate: DATE\r\nContent-Length: 19\r\n\r\n404 page not found\n"
+inner=[]
+=== raft
+"HTTP/1.1 200 OK\r\nDate: DATE\r\nContent-Length: 11\r\nContent-Type: text/plain; charset=utf-8\r\n\r\ninner /raft"
+inner=["POST /raft"]
+=== raft-stream
+"HTTP/1.1 200 OK\r\nDate: DATE\r\nContent-Length: 19\r\nContent-Type: text/plain; charset=utf-8\r\n\r\ninner /raft/stream/"
+inner=["GET /raft/stream/msgapp/1"]
+=== raft-probing
+"HTTP/1.1 200 OK\r\nDate: DATE\r\nContent-Length: 19\r\nContent-Type: text/plain; charset=utf-8\r\n\r\ninner /raft/probing"
+inner=["GET /raft/probing"]
+=== raft-unrouted
+"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nDate: DATE\r\nContent-Length: 19\r\n\r\n404 page not found\n"
+inner=["GET /raft/unknown"]
+=== raft-slash
+"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nDate: DATE\r\nContent-Length: 19\r\n\r\n404 page not found\n"
+inner=["GET /raft/"]

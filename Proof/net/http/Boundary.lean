@@ -1969,6 +1969,36 @@ def mux_handlerOk_spec (H : HttpNet GF) : Prop :=
       handlerOk H a Rs (interface.mkOk (go.GoType.PointerType
         _root_.Perennial.net.http.ServeMux.ty) #m)
 
+/-- **A built mux is a handler of the requests an outer mux routes to it** (#90 R2, lease-timing): as
+`mux_handlerOk_spec`, for a mux registered at `pat₀` of an outer mux with patterns `pats₀`. Its own
+`404`/`307` (and their headers) need the protocol only for the requests the outer mux routes to it, and it
+handles only those (`handlerFor`). The same mux behaviour as `mux_handlerOk_spec`. Its premise is weaker
+only for requests the outer mux never sends here, and its conclusion is claimed only for the requests it does
+send. Needed for the rafthttp transport mux under the peer mux: the transport mux leaves `POST /leases`
+unrouted, and the peer mux routes that path to the lease handler, never to the transport mux.
+(Approved by Upamanyu, #84 7680057691.) An inner mux sees only what the outer mux routes to it: in Go
+1.27.3's `net/http/server.go`, `ServeMux.ServeHTTP` (lines 2909-2924) computes `h` by `mux.findHandler(r)`
+(lines 2731-2785: the registered handler of the pattern the request matches, else a redirect or the
+`NotFoundHandler`) and runs `h.ServeHTTP(w, r)` on that same request and nothing else, so the inner mux's
+`ServeHTTP`, and with it its own routing, its `404` and its `307`, runs only on a request the outer mux
+routed to `pat₀`. Tested: `models/internal/httpdifftest/mux_test.go` (`TestNestedMux`: a request the
+inner mux does not route but the outer mux sends elsewhere never reaches the inner mux; one routed to
+the inner mux that it leaves unrouted gets the inner mux's `404`; in the real and the model builds). -/
+def mux_handlerFor_spec (H : HttpNet GF) : Prop :=
+  _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
+  ∀ (m : Loc) (regs : List (GoString × GoInterface)) (a : GoString) (Rs : IProp GF)
+    (pats₀ : List GoString) (pat₀ : GoString),
+    ⊢ muxOwn (GF := GF) m regs -∗
+      ([∗list] reg ∈ regs, handlerFor H a Rs (regs.map Prod.fst) reg.1 reg.2) -∗
+      (□ ∀ (R : HReq) (γk : GName) (w : List w8),
+        ⌜muxRoute pats₀ R = some pat₀⌝ → ⌜muxRoute (regs.map Prod.fst) R = none⌝ → (H.proto a).req R γk -∗
+          (⌜w = notFoundBody⌝ → (H.proto a).resp R γk (W64 404) w) ∗
+          (⌜muxRedirBody w⌝ → (H.proto a).resp R γk (W64 307) w)) -∗
+      ⌜∀ (R : HReq) (loc : GoString), muxRoute pats₀ R = some pat₀ → muxRoute (regs.map Prod.fst) R = none →
+        (H.proto a).rhdr R [] ∧ (H.proto a).rhdr R (hdrSet [] go!"Location" loc)⌝ -∗
+      handlerFor H a Rs pats₀ pat₀ (interface.mkOk (go.GoType.PointerType
+        _root_.Perennial.net.http.ServeMux.ty) #m)
+
 /-! ### URLs -/
 
 /-- `p.String()` of a `url.URL` at `p` (`String` has a pointer receiver; 2026-10-23, stage 5e-3,
