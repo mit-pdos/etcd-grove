@@ -486,27 +486,29 @@ entry Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 7:Pkh:IPropGF,7:Sv:IPr
 entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 7:Pkh:IPropGF,7:Sv:IPropGF,7:Hk:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above, inside the consumed `srvPeerServeOk`'s server handles (`srvBeRO`): `Pkh`/`Sv` tied by `□ (Sv -∗ Pkh -∗ Pk)`, `Hk` by the real hook's `hooksSpecH` triple (E, #92 7666363213)
 entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:Pkh:IPropGF,7:Sv:IPropGF,7:Hk:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above, inside `memberUpL`/`memberUpOnL`'s server handles (`srvBeRO`): `Pkh`/`Sv` tied by `□ (Sv -∗ Pkh -∗ Pk)`, `Hk` by the real hook's `hooksSpecH` triple (E, #92 7666363213)
 
-# --- (robust-int stage 1, 2026-12-13; landing of robust-int r15, drafted for coordinator-E's review on #91) the 8 rows
-# whose statements reach the backend's committed-hook-key law and the commit invariant's live certificate (D67/hkc,
-# backend-il I-L), at the fingerprints E reviewed (d67-hkc 7675140129; the server-view rows' premise class, D67-B
-# 7674209959 and 7676750434's reply). Three keys, each a frame or a family bound with its handles; no mint:
-# - `3:R:produced2/consumed1`: `backend.hkcLaw`'s universally quantified frame `R` (`InvBackend.lean:2499`): the law
-#   takes `R`, returns `R`, and its second premise is a caller-supplied `□ (R ∗ … -∗ False)` refutation, where the walk
-#   counts `R` once more on the positive side. Nothing is produced but the `R` given back (traced by hand). The law
-#   reaches these statements only as a premise of a law they carry (E 7675140129: "the law carried in the success post
-#   gains a premise `π.hkc = γB.hkc`; the view's read lends a ghost half and takes it back").
-# - `7:Last:backend.Data→IPropGF`: the commit invariant's private live certificate `∃ Last, Last D ∗ cmtLastLawR … Last`
-#   (I-L; `b94edaa9920`): rule 7's neutral case. The family is bound with the only law that uses it, `cmtLastLawR`,
-#   which consumes `Last Dn` and returns `Last S` one-for-one at a commit (`InvBackend.lean:2797`). No handle outside the
-#   backend's invariant mints or spends it.
-# - `7:Φ:GoString×GoString→IPropGF`: `dlIs`'s `∃ Φ`, bound with `dlReg`'s saved predicate at the backend's own name, as
-#   backend.Snapshot's (header at line 54). Its key was dropped from the `bootstrap.*` entries on 2026-11-30/12-07 only
-#   because the walk's depth cut it; the reshaped backend handle brings it back within `--depth=14`.
-entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  the section header above: `hkcLaw`'s frame `R` (no mint), the commit invariant's `Last` certificate bound with `cmtLastLawR` (one-for-one), and `dlIs`'s `Φ` (as backend.Snapshot's); premise-side and claim-less (E 7675140129, D67-B 7674209959)
-entry Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `leaseTimeToLive`'s entry above
-entry Perennial.EtcdGrove.bootstrap.wp_proofOne 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  the section header above: in `bootOk`'s backend rows the `hkc` text is only a premise of the carried `metaSnap` law (E 7675140129); `Last` bound with `cmtLastLawR`; `Φ` `dlIs`'s, back within the walk's depth
+# --- (robust-int stage 1, 2026-12-13; coordinator-E #92 7679979454 and #91 7679943748) the 8 rows whose statements reach
+# the backend's committed-hook-key law and the commit invariant's live certificate (D67/hkc, backend-il I-L), at the
+# fingerprints E reviewed (d67-hkc 7675140129; the server-view rows' premise class, D67-B 7674209959). Three keys:
+# - `3:R:produced2/consumed1` is `backend.hkcLaw`'s frame binder `R` (`InvBackend.lean:2499-2502`), on every one of the 8
+#   rows. Traced per row (scratch `.x/RTrace.lean`, 2026-12-13, at `7e7efbdc6d8`): of the definitions in each statement's
+#   closure that bind an `R : IProp`, `backend.hkcLaw` is the only one added or changed since `lean`, and the key is new
+#   with this branch. E's ruling (7679979454): the second positive occurrence is the `R` in the antecedent of the boxed
+#   refutation `□ (R ∗ fresh -∗ False)`, which is itself an antecedent of the law; using it means giving up an `R` to get
+#   `False`, it can't produce one. So the law returns the caller's single `R` and nothing more: not a duplication, for
+#   linear `R` as for persistent `R` (codex-1's trace, #92 7679963059: `hkcLaw_inv` binds `HR` once and frames it once).
+# - `7:Last:backend.Data→IPropGF`: a ghost-proposition transfer (E 7679943748), the commit invariant's private live
+#   certificate `∃ Last, Last D ∗ cmtLastLawR … Last` (I-L, `b94edaa9920`), constrained by the law it is bound with:
+#   `cmtLastLawR` (`InvBackend.lean:2797`) consumes `Last Dn` and returns `Last S` one-for-one at a commit.
+# - `7:Φ:GoString×GoString→IPropGF`: a ghost-proposition transfer (E 7679943748), `dlIs`'s `∃ Φ`, constrained by
+#   `dlReg`'s saved predicate at the backend's own name (`savedPredOwn`; `saved_pred_agree`), as backend.Snapshot's
+#   (header at line 54). The `bootstrap.*` entries dropped the key on 2026-11-30/12-07 only because the walk's depth cut
+#   it; the reshaped backend handle brings it back within `--depth=14`.
+# Sound on the same grounds as the approved `Pkh`/`Sv`/`Hk` entries above (E 7666363213).
+entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  the section header above: `R` is `backend.hkcLaw`'s frame (one `R` in, one out; the second production is a refutation's antecedent), `Last` bound with `cmtLastLawR`, `Φ` with `dlReg`'s saved predicate
+entry Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `leaseTimeToLive`'s entry above (`R`: `backend.hkcLaw`'s frame)
+entry Perennial.EtcdGrove.bootstrap.wp_proofOne 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `leaseTimeToLive`'s entry above (`R`: `backend.hkcLaw`'s frame, reached in `bootOk`'s backend rows only as a premise of a carried law, E 7675140129)
 entry Perennial.EtcdGrove.bootstrap.wp_proofRestart 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s entry above (`bootOkR` holds `bootOk`'s backend rows)
 entry Perennial.EtcdGrove.bootstrap.wp_proofUnserved 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s entry above (the same post `bootOk`)
 entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF,7:Φ:GoString×GoString→IPropGF  as `bootstrap.wp_proofOne`'s entry above (the same post `bootOk`)
-entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above, inside the consumed `srvPeerServeOk`'s server handles
-entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above, inside `memberUpL`/`memberUpOnL`'s server handles
+entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above (`R`: `backend.hkcLaw`'s frame), inside the consumed `srvPeerServeOk`'s server handles
+entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above (`R`: `backend.hkcLaw`'s frame), inside `memberUpL`/`memberUpOnL`'s server handles
