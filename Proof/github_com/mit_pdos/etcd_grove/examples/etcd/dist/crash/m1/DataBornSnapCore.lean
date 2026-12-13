@@ -1,24 +1,25 @@
 /- Lean-first (no Rocq counterpart).
 
-**`bootstrapSnapshot` over the born store at a first start, without a snapshot directory** (Data/K1 lead 32; I-F,
-I-B, I-S; ledger "the born store's `bootstrapSnapshot` core: its scope is the first start without a snapshot
-directory"). `bootstrap.go:69`, after the two `TouchDirAll`s: from code's view at `rest none none`, with the member
-directory made (`memberMadeB`) and no durable `member/snap` (`snapAbsentB`), the snap window opens
-(`bornRep_snapOpen`), code calls `bootstrapSnapshot` in its `.lent` mode (`bootstrapSnapshot.specLent`, at
-`sn = none`: the `mkdir` of `snap` and its probe lent by the store, `bornMkLendS`), and the window closes
-(`restCB_snapClose`): the view back at `rest none none`, the snapshot directory the rest arm's row, and code's
-snapshotter handle (`snapHB`).
+**`bootstrapSnapshot` over the born store at a first start** (Data/K1 leads 32, 34; I-F, I-B, I-S; ledger "the born
+store's `bootstrapSnapshot` core", "store-held mode, (d)"). `bootstrap.go:69`, after the two `TouchDirAll`s: from
+code's view at `rest none none`, with the member directory made (`memberMadeB`), the store opens (`bornRep_snapOpen`):
 
-**Scope (coordinator ruling, 2026-12-13).** The precondition covers only the case with no snapshot directory: a
-snapshot directory an earlier attempt left (the open's other outcome) needs the store to lend the raw directory to a
-restart-mode call (the store-lent raw-directory restart mode, ledger "call the data store during restart" (d)), which
-does not exist yet; `snapAbsentB` refutes that outcome.
+* no snapshot directory: the snap window; code calls `bootstrapSnapshot` in its `.lent` mode (at `sn = none`: the
+  `mkdir` of `snap` and its probe lent by the store, `bornMkLendS`), and the window closes (`restCB_snapClose`);
+* a snapshot directory an earlier attempt left (a crash after `bootstrap.go:211` or after `bootstrapBackend`, before
+  `wal.Create`'s rename: the next start has no WAL and may find `member/snap`, `db` included): the pin window, the
+  rest arm's raw row pinned at its claim (`bornSnapPin`, a `PinOpenLaw` at `dataBN`); code calls `bootstrapSnapshot`
+  in its `.held` mode over the pin (the prefix's two triples, `snapSteps.cleanPinSpec`), and the window closes
+  (`bornRep_snapUnpin`).
+
+Either way the view is back at `rest none none` and code has the snapshotter handle (`snapHB`).
 
 Defs tier: lemmas over the callee's spec (`hBS`); no proof of a Go function's `wp_proof`. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSnapClose
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapPre
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRemoveMatch
 
 @[expose] public section
 
@@ -44,26 +45,176 @@ variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [go.BasicI
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- (I-F; Data/K1 lead 32, ledger "the born store's `bootstrapSnapshot` core") **No snapshot directory** (persistent):
-no root of the roots pinned at `γR` at the data directory names `member/snap` durably. What the core's precondition
-takes to cover only the first start without a snapshot directory (coordinator ruling, 2026-12-13). -/
-def snapAbsentB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) : IProp GF :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(□ ∀ (R : Roots) (jd js : Ino), Robust.dataPin g.γR R -∗ ⌜(c.dd, jd) ∈ R⌝ -∗
-    osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js -∗ False)
+theorem osN_sub_dataBNc : (↑osN : CoPset) ⊆ (⊤ : CoPset) \ ↑dataBN := by
+  have h2 : (↑dataBN : CoPset) ## ↑Fs.osN := by unfold dataBN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h2 q ⟨hn, hq⟩⟩
 
-instance snapAbsentB_persistent (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) :
-    Persistent (snapAbsentB c L g) := by
-  unfold snapAbsentB; infer_instance
+/-- (I-S, I-B; Data/K1 lead 34, ledger "store-held mode, (d)" step 3) **The born store's pin of its raw snapshot
+directory at `(J, h)`**: code's half of the view at the pin window (`rest none none none (some (J, h))`: the rest arm's
+row holds the raw directory at that claim, `snapCrash.rawRow`), the store, and a share of the snapshot row's call
+permission at the data root's key (`callKey_snapDirOfU`), which says the snapshot row exists (at `os = none` the root's
+whole permission is the rest arm's). -/
+def bornSnapPin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
+    (WLb : Nat → IProp GF) (J : Ino) (h : NamesH) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(ghostVar g.γv (1 : Qp).half (BornPh.rest none none none (some (J, h))) ∗ dataStoreB c img eqD L g γd γf WLb ∗
+    ∃ (R : Roots) (qc : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := atCtxD L) (callKey R c.dd) qc)
+
+/-- (I-S, I-B; Data/K1 lead 34) **The born store's pin is a pin** (`PinOpenLaw` at `dataBN`): the store's invariant
+opened (its crashed side refuted by `notCrashed`), the view at the pin window, the rest arm's row at the snapshot
+directory (code's call-permission share refutes `os = none`), its raw directory's claim `dirR` at `(J, h)` out
+(`snapDirRawPin_acc`) with the file system's invariants (`restHB`); closed at `h'`, both halves of the view at `(J, h')`. -/
+theorem bornSnapPin_openLaw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] [backend.FsNoErrAll] :
+    letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    snapSteps.PinOpenLaw dataBN (config.snapDirOf c.dd) (bornSnapPin c img eqD L g γd γf WLb) := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  refine ⟨osN_sub_dataBNc, osShN_sub_dataBNc, ?_⟩
+  intro J h E hE
+  iintro Hlc Hpin Hnc
+  iunfold bornSnapPin at Hpin
+  icases Hpin with ⟨Hv, #Hs, %R, %qc, #HpR, Hqc⟩
+  ihave #Hh := dataStoreB_hand c img eqD L g γd γf WLb $$ Hs
+  iunfold dataHandB at Hh
+  icases Hh with ⟨#Hrest, -⟩
+  iunfold restHB at Hrest
+  icases Hrest with ⟨#Hos, #Hab, -, %R0, %M0, #HpR0, -, #Hsi, -⟩
+  ihave %eR0 := dataPin_agreeB g.γR R R0 $$ HpR HpR0
+  subst eR0
+  ihave #Hs2 := Hs
+  iunfold dataStoreB at Hs2
+  icases Hs2 with ⟨#Hinv, -, -⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRepB at Hrep
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
+  subst hph
+  isimp only [dataBodyB] at Hb
+  icases Hb with ⟨Hc, Hw⟩
+  iunfold restCB at Hc
+  icases Hc with ⟨%hpr, %R1, %jd, %hd, %om, %os, %M, %E', %hf, #HpR1, #HpM, Hl0, Hl1', Hos', Hroot⟩
+  ihave %eR1 := dataPin_agreeB g.γR R R1 $$ HpR HpR1
+  subst eR1
+  rcases os with _ | s
+  · -------------------------------------------------- no snapshot row: the root's whole permission refutes code's
+    iunfold dataRootCBw at Hroot
+    icases Hroot with ⟨%jd0, -, Hc⟩
+    isimp only [orow_none, rootPermW, winQ, probeQ] at Hc
+    iexfalso
+    iapply Robust.osCallPerm_one_excl (atCtxD L) (callKey R c.dd) qc
+    iframe Hc Hqc
+  isimp only [orow_some] at Hos'
+  icases Hos' with ⟨%u, %nl, %hW, #Hcl, #Hsp, Hsc, Hdbn, Hdbr, Hraw⟩
+  icases snapCrash.snapDirRawPin_acc R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E'
+      J h $$ Hraw with ⟨Hdir, Hback⟩
+  iunfold snapCrash.dirR at Hdir
+  icases Hdir with ⟨%q, %qd, %m, Hp, Hcp, Hnm, #Hlb, %hn1, %hn2⟩
+  imodintro
+  iframe Hnc
+  iexists R, q, qd, m
+  iframe Hos Hsi Hp Hcp Hnm Hlb
+  isplitr; · ipureintro; exact ⟨hn1, hn2⟩
+  iintro %h' %q' %qc' %hph' Hp Hcp Hnm
+  ihave Hraw := Hback $$ %h' [Hp Hcp Hnm]
+  · iunfold snapCrash.dirR
+    iexists q', qc', m
+    iframe Hp Hcp Hnm Hlb
+    ipureintro; exact hph'
+  imod ghostVar_update_halves (BornPh.rest none none none (some (J, h'))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod Hclose $$ [Hd Hl1 Hl2 Hrow Hrel Hn Hpf Hv' Hw Hl0 Hl1' Hsc Hdbn Hdbr Hraw Hroot] with -
+  · inext
+    ileft
+    iunfold dataRepB
+    iexists d
+    iframe Hd Hl1 Hl2 Hrow Hrel
+    iexists n
+    iframe Hn Hpf
+    iexists (BornPh.rest none none none (some (J, h')))
+    iframe Hv'
+    isimp only [dataBodyB]
+    iframe Hw
+    iunfold restCB
+    isplitr; · ipureintro; exact hpr
+    iexists R, jd, hd, om, some s, M, E'
+    isplitr; · ipureintro; exact hf
+    iframe HpR HpM Hl0 Hl1' Hroot
+    isimp only [orow_some]
+    iexists u, nl
+    iframe Hcl Hsp Hsc Hdbn Hdbr
+    isplitr; · ipureintro; exact hW
+    iexact Hraw
+  imodintro
+  iunfold bornSnapPin
+  iframe Hv Hs
+  iexists R, qc
+  iframe HpR Hqc
+
+/-- (I-S, I-B; Data/K1 lead 34) **The pin window closed**: the view's halves at the pin window `(J, h)` and the leftover
+probe file back to the rest arm's raw row (`snapDirRawM_unpin`; with no snapshot row the window holds nothing), the
+view at `rest none none`. -/
+theorem bornRep_snapUnpin (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
+    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) (J : Ino) (h : NamesH) {E : CoPset} :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ dataRepB c eqD L g γd γf WLb -∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none none (some (J, h))) -∗
+        snapTouchOwn h ={E}=∗
+      dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro Hrep Hv Ht
+  iunfold dataRepB at Hrep
+  icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hrow, Hrel, %n, Hn, Hpf, %ph, Hv', Hb⟩
+  icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
+  subst hph
+  isimp only [dataBodyB] at Hb
+  icases Hb with ⟨Hc, Hw⟩
+  iunfold restCB at Hc
+  icases Hc with ⟨%hpr, %R1, %jd, %hd, %om, %os, %M, %E', %hf, #HpR1, #HpM, Hl0, Hl1', Hos', Hroot⟩
+  imod ghostVar_update_halves (BornPh.rest none none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imodintro
+  iframe Hv
+  iunfold dataRepB
+  iexists d
+  iframe Hd Hl1 Hl2 Hrow Hrel
+  iexists n
+  iframe Hn Hpf
+  iexists (BornPh.rest none none)
+  iframe Hv'
+  isimp only [dataBodyB]
+  iframe Hw
+  iunfold restCB
+  isplitr; · ipureintro; exact hpr
+  iexists R1, jd, hd, om, os, M, E'
+  isplitr; · ipureintro; exact hf
+  iframe HpR1 HpM Hl0 Hl1' Hroot
+  rcases os with _ | s
+  · isimp only [orow_none] at Hos'
+    isimp only [orow_none]
+    iexact Hos'
+  isimp only [orow_some] at Hos'
+  icases Hos' with ⟨%u, %nl, %hW, #Hcl, #Hsp, Hsc, Hdbn, Hdbr, Hraw⟩
+  isimp only [orow_some]
+  iexists u, nl
+  iframe Hcl Hsp Hsc Hdbn Hdbr
+  isplitr; · ipureintro; exact hW
+  iapply snapCrash.snapDirRawM_unpin
+  iframe Hraw Ht
 
 /-- (I-F, I-B, I-S; Data/K1 lead 32) **`bootstrapSnapshot(cfg)` over the born store at a first start without a
 snapshot directory** (`bootstrap.go:69`; see the module docstring): from code's view at `rest none none`, the member
-directory made and no snapshot directory, the view back at `rest none none` and the snapshotter handle `snapHB`
-(the snapshotter over `member/snap` and half the root's call permission). Covers only the case with no snapshot
-directory (`snapAbsentB`; coordinator ruling 2026-12-13): an existing one waits for the store-lent raw-directory
-restart mode. -/
+directory made, the view back at `rest none none` and the snapshotter handle `snapHB` (the snapshotter over
+`member/snap` and a share of the root's call permission). Both outcomes of the open (Data/K1 lead 34, ledger
+"store-held mode, (d)"): no snapshot directory, the `.lent` mode under the snap window; a snapshot directory an earlier
+attempt left, the `.held` mode over the store's pin of its raw directory (`bornSnapPin`, `cleanPinSpec`). -/
 theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
-    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.specLent (GF := GF))
+    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.spec (GF := GF))
+    (hPin : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ _ : backend.FsNoErrAll, snapSteps.cleanPinSpec (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
@@ -71,12 +222,12 @@ theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
     letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-        memberMadeB c L g ∗ snapAbsentB c L g }}
+        memberMadeB c L g }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot)) (Val #cfg))
     {{ (ss : Loc), RET #ss; ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ snapHB c L g ss }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro %Φ ⟨#Hpkg, #Hz, #Hs, Hv, #Hmm, #Habs⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, #Hs, Hv, #Hmm⟩ HΦ
   ihave #Hh := dataStoreB_hand c img eqD L g γd γf WLb $$ Hs
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
@@ -98,11 +249,57 @@ theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   imod bornRep_snapOpen c eqD L g γd γf WLb R' hE $$ Hsi HpR' Hmm Hrep Hv
-    with (⟨%jm, %h1, %hf, #HmA, HpM, Hh, Hcp, Hrep, Hv⟩ | ⟨⟨%jd, %js, %hr, #Hsp⟩, -, -⟩)
+    with (⟨%jm, %h1, %hf, #HmA, HpM, Hh, Hcp, Hrep, Hv⟩ | ⟨%J, %h, %qc, Hq, Ht, Hrep, Hv⟩)
   rotate_left
-  · iexfalso
-    iunfold snapAbsentB at Habs
-    iapply Habs $$ HpR' %hr Hsp
+  · -------------------------------------------------- a snapshot directory: `.held` over the store's pin
+    imod Hclose $$ [Hrep] with -
+    · inext; ileft; iexact Hrep
+    have hsdl : (config.snapDirOf c.dd).length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax := by
+      have hl := path.joinModel_triple_length c.dd go!"member" go!"snap" (by decide) (by decide)
+      unfold config.snapDirOf
+      simp [_root_.Perennial.strings.joinMax] at hl ⊢; omega
+    have hsd : config.snapDirOf cfg.DataDir' = config.snapDirOf c.dd := by rw [hdd]
+    haveI : backend.FsNoErrAll := hnf
+    have hC := hPin hnf (config.snapDirOf c.dd) dataBN (bornSnapPin c img eqD L g γd γf WLb)
+      (bornSnapPin_openLaw c img eqD L g γd γf WLb)
+    imodintro
+    iframe Hnc
+    iapply wp_ncfupd_post _ _ rfl
+    have hS2 := hBS cfg (.held (snapSteps.pinH (config.snapDirOf c.dd) (bornSnapPin c img eqD L g γd γf WLb)) c.γsd
+      (fun _ _ => iprop(True)) (fun _ => iprop(True))) (hdd ▸ hlen) trivial
+    simp only [backend.onFs_eq] at hS2
+    wp_apply hS2 $$ [Hv Ht Hq] as %ss ⟨#Hss, Hpost⟩
+    · iunfold snapSteps.pinH
+      iframe #
+      isplitr; · ipureintro; exact hC
+      isplitr; · ipureintro; exact ⟨hsd, hsd ▸ hsdl⟩
+      iexists J, h
+      iframe Ht
+      iunfold bornSnapPin
+      iframe Hv Hs
+      iexists R', qc
+      iframe HpR' Hq
+    iunfold snapSteps.pinH at Hpost
+    icases Hpost with ⟨-, %J', %h', Hpin, Ht⟩
+    iunfold bornSnapPin at Hpin
+    icases Hpin with ⟨Hv, -, %R2, %qc2, #HpR2, Hq⟩
+    iintro Hnc
+    imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+    imod Hi with (Hrep | ⟨#Hcr, -⟩)
+    rotate_left
+    · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+    imod bornRep_snapUnpin c eqD L g γd γf WLb J' h' $$ Hrep Hv Ht with ⟨Hrep, Hv⟩
+    imod Hclose $$ [Hrep] with -
+    · inext; ileft; iexact Hrep
+    imodintro
+    iframe Hnc
+    iapply HΦ
+    iframe Hv
+    iunfold snapHB
+    iexists R2, qc2
+    iframe HpR2 Hq
+    rw [hdd]
+    iexact Hss
   imod Hclose $$ [Hrep] with -
   · inext; ileft; iexact Hrep
   obtain ⟨hR, hclA, hn, hres⟩ := hf
@@ -114,8 +311,8 @@ theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
   imodintro
   iframe Hnc
   iapply wp_ncfupd_post _ _ rfl
-  have hS1 := hBS cfg R' jm (1 : Qp).half.half h1 none 0 (1 : Qp).half.half ((1 : Qp).half + (1 : Qp).half.half)
-    (mkLdS c L g jm) (mkLdJS g) (hdd ▸ hlen) (show DirFits cfg.DataDir' from hdd ▸ hfit)
+  have hS1 := hBS cfg (.lent R' jm (1 : Qp).half.half h1 none 0 (1 : Qp).half.half ((1 : Qp).half + (1 : Qp).half.half)
+    (mkLdS c L g jm) (mkLdJS g)) (hdd ▸ hlen) (show DirFits cfg.DataDir' from hdd ▸ hfit)
   simp only [backend.onFs_eq] at hS1
   rw [← hdd, WalFs.join_child hclA nameOk_memberB] at hS1
   wp_apply hS1 $$ [HpM Hcp Hq1 Hq2 Hv] as %ss ⟨#Hss, %hm', %js, %hs, %n, %hpost, -, -, -, HpM, Hcp, Hsn, HLd,
@@ -180,31 +377,34 @@ theorem dataBornSnapshot_wp (L : GooseLocalGS GF)
   rw [hdd]
   iexact Hss
 
-/-- (I-F, I-B, I-S; Data/K1 lead 32; the posted client of `dataBornSnapshot_wp`) **`bootstrapSnapshot(cfg)` at the
-pre-open handle** (`dataU.bootstrapSnapshot.spec`'s content at `FDB`, at a first start without a snapshot
-directory): from `isDataStoreUB` with the member directory made and no snapshot directory at the store pinned to
-`γd`, the handle back and the snapshotter handle at the same store. -/
+/-- (I-F, I-B, I-S; Data/K1 leads 32, 34; the posted client of `dataBornSnapshot_wp`) **`bootstrapSnapshot(cfg)` at
+the pre-open handle** (`dataU.bootstrapSnapshot.spec`'s content at `FDB`, at a first start, with or without a snapshot
+directory an earlier attempt left): from `isDataStoreUB` with the member directory made at the store pinned to `γd`,
+the handle back and the snapshotter handle at the same store. Its callees: `bootstrapSnapshot.spec` (every mode) and
+the prefix's triples at every pin (`snapSteps.cleanPinSpec`, `cleanPinSpec_holds`). -/
 theorem dataBornSnapshotUB_wp (L : GooseLocalGS GF)
-    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.specLent (GF := GF))
+    (hBS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; bootstrapSnapshot.spec (GF := GF))
+    (hPin : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ _ : backend.FsNoErrAll, snapSteps.cleanPinSpec (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (γd : GName) :
     letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         isDataStoreUB c img eqD L γd ∗
-        ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ memberMadeB c L g ∗ snapAbsentB c L g }}
+        ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ memberMadeB c L g }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot)) (Val #cfg))
     {{ (ss : Loc), RET #ss; isDataStoreUB c img eqD L γd ∗
         ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ snapHB c L g ss }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro %Φ ⟨#Hpkg, #Hz, Hst, %γf', %g', #Hpin', %hg', #Hm, #Ha⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, Hst, %γf', %g', #Hpin', %hg', #Hm⟩ HΦ
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
   ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
   subst ef
   obtain rfl := gnAtB_agree hg hg'
-  wp_apply (dataBornSnapshot_wp L hBS c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
+  wp_apply (dataBornSnapshot_wp L hBS hPin c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
     as %ss ⟨Hv, Hh⟩
   · try iframe Hpkg Hz
     try iframe #

@@ -135,8 +135,8 @@ theorem restCB_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → Pr
         osNames (L := atCtxD L) jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h1 ∗
         osCallPerm (L := atCtxD L) (callKey R' (child c.dd go!"member")) 1 ∗
         restCB c eqD o W Rm L g.γR γM d none (some (true, none))) ∨
-      ((∃ (jd js : Ino), ⌜(c.dd, jd) ∈ R'⌝ ∗ osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js) ∗
-        restCB c eqD o W Rm L g.γR γM d) := by
+      (∃ (J : Ino) (h : NamesH) (qc : Qp), osCallPerm (L := atCtxD L) (callKey R' c.dd) qc ∗ snapTouchOwn h ∗
+        restCB c eqD o W Rm L g.γR γM d none none (some (J, h))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hsi #HpR' #Hmm H
   iunfold restCB at H
@@ -151,23 +151,41 @@ theorem restCB_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → Pr
   · exact absurd rfl hom
   rcases os with _ | s
   rotate_left
-  · -------------------------------------------------- a snapshot directory: nothing opened
+  · -------------------------------------------------- a snapshot directory: its raw row pinned
     imodintro
     iright
     isimp only [orow_some] at Hos
     icases Hos with ⟨%u, %nl, %hW, #Hcl, #Hsp, Hsc, Hdbn, Hdbr, Hraw⟩
-    isplitr
-    · iexists jd, s.1; iframe Hsp; ipureintro; exact hf.1
+    icases snapCrash.snapDirRawM_pin R' (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) Rm M E $$ Hraw
+      with ⟨%J, %h, Hraw, Ht⟩
+    iunfold snapCallCB at Hsc
+    icases Hsc with ⟨%hsc, %qc, Hqc⟩
+    have hcl := cleanAbsPath_of_rootFormB ((hR.2.2 _ hf.1).1)
+    have hck := callKey_snapDirOfU R' c.dd jd hR hf.1 hcl
+    irevert Hqc
+    rw [← Qp.half_add_half qc]
+    iintro Hqc
+    icases (Fs.osCallPerm_split (L := atCtxD L) _ qc.half qc.half).1 $$ Hqc with ⟨Hq1, Hq2⟩
+    iexists J, h, qc.half
+    have hck' : callKey (c.toN R').R (config.snapDirOf (c.toN R').dd) = callKey R' c.dd := hck
+    rw [← hck']
+    isplitl [Hq2]; · iexact Hq2
+    iframe Ht
     iunfold restCB
     isplitr; · ipureintro; exact hpr
     iexists R', jd, hd, some (jm, hm), some s, M, E
     isplitr; · ipureintro; exact hf
     iframe HpR HpM Hl0 Hl1
-    isplitl [Hsc Hdbn Hdbr Hraw]
+    isplitl [Hq1 Hdbn Hdbr Hraw]
     · isimp only [orow_some]
       iexists u, nl
-      iframe Hcl Hsp Hsc Hdbn Hdbr Hraw
-      ipureintro; exact hW
+      iframe Hcl Hsp Hdbn Hdbr
+      isplitr; · ipureintro; exact hW
+      isplitl [Hq1]
+      · iunfold snapCallCB
+        isplitr; · ipureintro; exact hsc
+        iexists qc.half; iexact Hq1
+      iexact Hraw
     iunfold dataRootCBw
     iexists jd0; iframe Hp Hc
   -------------------------------------------------- no snapshot directory: the window opened
@@ -471,8 +489,8 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
         osNames (L := atCtxD L) jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h1 ∗
         osCallPerm (L := atCtxD L) (callKey R' (child c.dd go!"member")) 1 ∗
         dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some (true, none)))) ∨
-      ((∃ (jd js : Ino), ⌜(c.dd, jd) ∈ R'⌝ ∗ osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js) ∗
-        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none)) := by
+      (∃ (J : Ino) (h : NamesH) (qc : Qp), osCallPerm (L := atCtxD L) (callKey R' c.dd) qc ∗ snapTouchOwn h ∗
+        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none none (some (J, h)))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hsi #HpR' #Hmm Hrep Hv
   iunfold dataRepB at Hrep
@@ -482,7 +500,7 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   imod restCB_snapOpen c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g g.γM d R' hE $$ Hsi HpR' Hmm Hc
-    with (⟨%jm, %h1, %hf, #HmA, Hp, Hh, Hq, Hc⟩ | ⟨Hsp, Hc⟩)
+    with (⟨%jm, %h1, %hf, #HmA, Hp, Hh, Hq, Hc⟩ | ⟨%J, %h, %qc, Hq, Ht, Hc⟩)
   · imod ghostVar_update_halves (BornPh.rest none none (some (true, none))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
     imodintro
     ileft
@@ -498,15 +516,17 @@ theorem bornRep_snapOpen (c : DataNU) (eqD : backend.Data → backend.Data → P
     iframe Hv'
     isimp only [dataBodyB]
     iframe Hc Hw
-  · imodintro
+  · imod ghostVar_update_halves (BornPh.rest none none none (some (J, h))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+    imodintro
     iright
-    iframe Hsp Hv
+    iexists J, h, qc
+    iframe Hq Ht Hv
     iunfold dataRepB
     iexists d
     iframe Hd Hl1 Hl2 Hrow Hrel
     iexists n
     iframe Hn Hpf
-    iexists (BornPh.rest none none)
+    iexists (BornPh.rest none none none (some (J, h)))
     iframe Hv'
     isimp only [dataBodyB]
     iframe Hc Hw

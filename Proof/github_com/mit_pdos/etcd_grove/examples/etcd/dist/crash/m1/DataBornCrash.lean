@@ -304,8 +304,8 @@ theorem restDB_pr (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
 
 /-- `RestDBwP`'s state has nothing pending and no rename. -/
 theorem restDBwP_pr (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) {P : Option ProbeW} {K : Option LinkW} :
-    ⊢ RestDBwP c img eqD o W Rm L d P K -∗ RestDBwP c img eqD o W Rm L d P K ∗ ⌜d.pend = none ∧ d.ren = none⌝ := by
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (d : DA) {P : Option ProbeW} {K : Option LinkW} {Sp : Option (Ino × NamesH)} :
+    ⊢ RestDBwP c img eqD o W Rm L d P K Sp -∗ RestDBwP c img eqD o W Rm L d P K Sp ∗ ⌜d.pend = none ∧ d.ren = none⌝ := by
   iintro H
   iunfold RestDBwP at H
   icases H with ⟨%hpr, H⟩
@@ -318,9 +318,9 @@ consuming `monoNatAuthOwn γf 1 f`. -/
 theorem restDBwP_rm_monoNat (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop)
     (γf : GName) (WLb : Nat → IProp GF) (f : Nat) (L : GooseLocalGS GF) (d : DA) {P : Option ProbeW}
-    {K : Option LinkW} :
-    ⊢ monoNatAuthOwn (GF := GF) γf 1 f -∗ RestDBwP c img eqD o W (rmLiveB γf WLb) L d P K -∗
-      monoNatAuthOwn (GF := GF) γf 1 f ∗ RestDBwP c img eqD o W (rmLiveF WLb f) L d P K := by
+    {K : Option LinkW} {Sp : Option (Ino × NamesH)} :
+    ⊢ monoNatAuthOwn (GF := GF) γf 1 f -∗ RestDBwP c img eqD o W (rmLiveB γf WLb) L d P K Sp -∗
+      monoNatAuthOwn (GF := GF) γf 1 f ∗ RestDBwP c img eqD o W (rmLiveF WLb f) L d P K Sp := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hauth H
   iunfold RestDBwP at H
@@ -337,10 +337,10 @@ theorem restDBwP_rm_monoNat (c : DataNU) (img : GooseLocalGS GF → w64 → back
     ipureintro; simpa using hf
   · isimp only [orow_some] at Hos
     icases Hos with ⟨%u, %nl, %hss, #Hcl, #Hsp, Hsc, Hdbn, Hdbr, Hraw⟩
-    icases snapCrash.snapDirRawM_rm_monoNat R (config.snapDirOf c.dd) c.γsd γf f (img L) (rmLiveB γf WLb) M E
+    icases snapCrash.rawRow_rm_monoNat Sp R (config.snapDirOf c.dd) c.γsd γf f (img L) (rmLiveB γf WLb) M E
         $$ [] Hauth Hraw with ⟨Hauth, Hraw⟩
     · iintro !> %k Hrm; iapply rmLiveB_lb γf WLb k $$ Hrm
-    ihave Hraw := snapCrash.snapDirRawM_monoRm R (config.snapDirOf c.dd) c.γsd (img L)
+    ihave Hraw := snapCrash.rawRow_monoRm Sp R (config.snapDirOf c.dd) c.γsd (img L)
       (fun k => iprop(rmLiveB γf WLb k ∗ ⌜uint.nat k ≤ f⌝)) (rmLiveF WLb f) M E $$ [] Hraw
     · iintro !> %k ⟨Hrm, %hle⟩; iapply rmLiveB_to_liveF γf WLb f k; iframe Hrm; ipureintro; exact hle
     iframe Hauth
@@ -363,7 +363,7 @@ form the law beside `w'` by the store's conversion `HL`; and K1's slice at the f
 theorem bornRest_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (v : Option (Ino × NamesH × NamesH)) (p : Option ProbeW)
-    (k : Option LinkW)
+    (k : Option LinkW) (sp : Option (Ino × NamesH))
     (w w' : Robust.WalAbs) (hcG : Skel.Model.walAbsCrashG (walOf w) (walOf w'))
     (d : DA) (R : Roots)
     (C : List LogEntry) (A A2 : List Nat) (SD : Nat → IProp GF)
@@ -377,7 +377,7 @@ theorem bornRest_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; monoNatAuthOwn g.γb (1 : Qp).half n) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ bootOpened g.γb)) -∗
-      dataBodyB c eqD L γf g WLb n d (.rest v p k) -∗ recRowB g.γrc γf WLb d -∗
+      dataBodyB c eqD L γf g WLb n d (.rest v p k sp) -∗ recRowB g.γrc γf WLb d -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ⌜MOk (P := skelP) C (dataAOf d) (A ++ A2) ∧
@@ -391,7 +391,7 @@ theorem bornRest_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   ihave %hn := bootBit_noRecord g.γb _ n w' $$ [Hbit]
   · iframe Hbit Hgd
   iunfold RestDBw
-  ihave H := bornRest_join c img eqD L γf g WLb n v p d k $$ [Hb]
+  ihave H := bornRest_join c img eqD L γf g WLb n v p d k sp $$ [Hb]
   · iframe Hh Hb
   iunfold bornRestF at H
   icases H with ⟨HR, HK⟩
@@ -1495,8 +1495,8 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
   ihave #Himg := hImg
   ihave #Hdet := hDet
   cases ph with
-  | rest v p k =>
-    imod bornRest_crash Q L L' V' c img eqD γf g WLb n v p k w w' hcG d R C A A2 SD hfs hdf hM hSD (gnAtB_rcAtF hgn)
+  | rest v p k sp =>
+    imod bornRest_crash Q L L' V' c img eqD γf g WLb n v p k sp w w' hcG d R C A A2 SD hfs hdf hM hSD (gnAtB_rcAtF hgn)
       $$ Himg Hwlw Hh Hbit Hgd Hop Hb Hrow HSD Hin Hic
       with ⟨%hok, HR⟩
     imodintro

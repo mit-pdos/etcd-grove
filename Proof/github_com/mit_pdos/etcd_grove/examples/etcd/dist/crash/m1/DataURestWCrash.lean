@@ -310,9 +310,10 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     {o o' : Prop} (ho : o → o') (Wu Wu' : Ino × NamesH → Option NamesH → Prop) (W : Prop)
     (hWo : ∀ s u, Wu s u → u ≠ none → W) (hW' : ∀ s, Wu' s none) (Rm Rm' Rmr : w64 → IProp GF) (d : DA) (R : Roots)
-    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) {P : Option ProbeW} {Kw : Option LinkW} :
+    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) {P : Option ProbeW} {Kw : Option LinkW}
+    {Sp : Option (Ino × NamesH)} :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, Rm k -∗ Rm' k) -∗ □ (∀ k, Rm' k -∗ Rmr k) -∗
-      RestDBwP c img eqD o Wu Rm L d P Kw -∗ dataInU L L' Q R c.dd V' -∗
+      RestDBwP c img eqD o Wu Rm L d P Kw Sp -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       RestDBwP c img eqD o' Wu' Rm' L' d ∨ (⌜W ∧ d.db ≠ none⌝ ∗ RestDBwP c img eqD o' Wu' Rmr L' d.removed) := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
@@ -1050,8 +1051,8 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     iframe Hf Hdc''
     ipureintro; rw [memberCrash.namesOf_only_cur]; exact hdbV
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
-    imod snapCrash.snapDirRawM_crash (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
-        (config.snapDirOf c.dd) c.γsd (img L) (img L') Rm Rm' M E hJ
+    imod snapCrash.rawRow_crash (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
+        (config.snapDirOf c.dd) c.γsd (img L) (img L') Rm Rm' M E Sp hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
         $$ Hraw Hsi [] Himg Hk Hr Hdo Hslots with ⟨%D4, %M', %hM', Hraw', Hr⟩
     · iintro !> %j H; iapply HRm $$ H

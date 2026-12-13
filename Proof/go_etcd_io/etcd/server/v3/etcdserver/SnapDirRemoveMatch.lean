@@ -21,6 +21,7 @@ public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Error
 public import Proof.os.StatS
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirClean
 
 @[expose] public section
 
@@ -326,6 +327,69 @@ theorem bootstrapSnapDirClean.remove_holds
   bootstrapSnapDirClean.remove_holdsP wp_Exist wp_Strings wp_Ext wp_Join wp_Errorf wp_ZString wp_ZError wp_LError lg sd
     snapDirN (snapPin sd γd img Rm) (snapPin_openLaw sd γd img Rm) (snapDirPre sd γd img Rm)
     (snapDirPre_pin sd γd img Rm) mf
+
+
+/-- (I-S; Data/K1 lead 34, ledger "store-held mode, (d)") **The prefix's handle over a pin `P` of the directory `sd0`**:
+the pinned claim at some `(J, h)` with the leftover probe file `snapTouchOwn h`, the directory's name `sd0` and its
+length bound. `snapDirPre` is the `snapPin` instance's content; the born store's pin (`bornSnapPin`) is another. -/
+def pinH (sd0 : GoString) (P : Ino → NamesH → IProp GF) :
+    GoString → GName → (w64 → backend.Data → IProp GF) → (w64 → IProp GF) → IProp GF :=
+  fun sd _ _ _ => iprop(⌜sd = sd0 ∧ sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝ ∗
+    ∃ (J : Ino) (h : NamesH), P J h ∗ snapTouchOwn h)
+
+/-- (I-S; Data/K1 lead 34) **The prefix's two triples at every pin's handle** (`bootstrapSnapDirClean.specAt (pinH sd0 P)`
+for every pin law): what `bootstrapSnapshot`'s `.held` mode takes over a pin; `cleanPinSpec_holds`. -/
+abbrev cleanPinSpec : Prop :=
+  ∀ (sd0 : GoString) (N : Namespace) (P : Ino → NamesH → IProp GF), PinOpenLaw N sd0 P →
+    bootstrapSnapDirClean.specAt (GF := GF) (hG := hG) (pinH sd0 P)
+
+/-- (Data/K1 lead 34) `cleanPinSpec` from `touch_holdsP` and `remove_holdsP`. -/
+theorem cleanPinSpec_holds
+    (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG))
+    (wp_Clean : filepath.Clean.spec (GF := GF) (hG := hG))
+    (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
+    (wp_CheckDirPermission : go_etcd_io.etcd.client.pkg.v3.fileutil.CheckDirPermission.spec (GF := GF)
+      (hG := hG))
+    (wp_ZError : zap.Error.spec (GF := GF) (hG := hG))
+    (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
+    (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
+    (hStatAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG))
+    (wp_Join : filepath.Join.spec (GF := GF) (hG := hG))
+    (wp_Abs : filepath.Abs.spec (GF := GF) (hG := hG))
+    (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
+    (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
+    (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
+    (wp_Errorf : fmt.ErrorfStrs.spec (GF := GF) (hG := hG))
+    (wp_ZString : zap.String.spec (GF := GF) (hG := hG))
+    (wp_LError : zap.Logger.Error.spec (GF := GF) (hG := hG)) :
+    cleanPinSpec (GF := GF) (hG := hG) := by
+  intro sd0 N P hP
+  refine ⟨fun lg sd γd img Rm => ?_, fun lg sd γd img Rm mf => ?_⟩
+  · iintro %Φ ⟨#Hpkg, #Hz, Hab, Hd⟩ HΦ
+    iunfold pinH at Hd
+    icases Hd with ⟨%hsd, Hd⟩
+    obtain ⟨rfl, hlen⟩ := hsd
+    wp_apply (bootstrapSnapDirClean.touch_holdsP wp_Exist wp_Clean wp_Dir wp_CheckDirPermission wp_ZError wp_Warn hSync hSyncAbove hStatAbove wp_Join wp_Abs wp_Close lg sd N P hP
+        iprop(∃ (J : Ino) (h : NamesH), P J h ∗ snapTouchOwn h) .rfl) $$ [Hd Hab] as %err ⟨Hd, %hl⟩
+    · iframe Hab Hd
+      (repeat' isplitl []) <;> (first | iassumption | iPkgInit | (ipureintro; exact hlen))
+    iapply HΦ
+    iunfold pinH
+    iframe Hd
+    ipureintro; exact ⟨rfl, hl⟩
+  · iintro %Φ ⟨#Hpkg, #Hz, Hd, #Hmf⟩ HΦ
+    iunfold pinH at Hd
+    icases Hd with ⟨%hsd, Hd⟩
+    obtain ⟨rfl, hlen⟩ := hsd
+    wp_apply (bootstrapSnapDirClean.remove_holdsP wp_Exist wp_Strings wp_Ext wp_Join wp_Errorf wp_ZString wp_ZError wp_LError lg sd N P hP
+        iprop(∃ (J : Ino) (h : NamesH), P J h ∗ snapTouchOwn h) .rfl mf) $$ [Hd] as %err ⟨Hd, %hl⟩
+    · iframe Hd
+      (repeat' isplitl []) <;> (first | iassumption | iPkgInit | (ipureintro; exact hlen))
+    iapply HΦ
+    iunfold pinH
+    iframe Hd
+    ipureintro; exact ⟨rfl, hl⟩
 
 end proof
 

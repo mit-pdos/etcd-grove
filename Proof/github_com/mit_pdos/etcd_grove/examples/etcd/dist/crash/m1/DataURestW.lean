@@ -23,6 +23,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Node
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
 
 @[expose] public section
 
@@ -695,7 +696,8 @@ removal leaves its unlink logged and committed) and, while `removeBackendDurably
 received image (I-F: every backend and image lives in `member/snap`). -/
 def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF)
-    (L : GooseLocalGS GF) (d : DA) (P : Option ProbeW := none) (K : Option LinkW := none) : IProp GF :=
+    (L : GooseLocalGS GF) (d : DA) (P : Option ProbeW := none) (K : Option LinkW := none)
+    (S : Option (Ino × NamesH) := none) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
     (∃ (R : Roots) (jd : Ino) (hd : NamesH) (om os : Option (Ino × NamesH)) (M : GMap w64 backend.Data)
@@ -711,7 +713,7 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           Robust.dataSnapCall L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
-          snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
+          snapCrash.rawRow S R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
         iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ∗
           orow (linkNew K) (fun x => iprop(⌜x.2.cur !! go!"db" = none⌝ ∗
               osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2))
