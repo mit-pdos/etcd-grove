@@ -52748,3 +52748,17 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** WAL lead 38's Go test (`nonissues/etcd-wal-torn-type-revives-dangling-snapshot.md`, branch
   `wal-t3/2026-12-13`): the bytes are identical at every restart. `ByteOk`: an unwritten byte past the stream crashes to
   `old`'s. The pure step (`crash_tail_torn`) is compiled.
+
+## 2026-12-13 — T3 non-return, amended: `TornLo` folded into `TornHandle`, on the handle's bytes (branch `wal-nonret/2026-12-13`; WAL lead 47 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `Inv.lean`'s `TornHandle` (amends the entry above: no separate `TornLo` conjunct in `tornIn`).
+- **Defect:** as above: in a resize window a crash keeps only the bytes below the last segment's `g.om.lo`, and
+  `TornHandle` (the handle's bytes from `z0` meet a `Type`-0 record) does not say the record lies below `lo`.
+- **Change:** `TornHandle` reads the handle's bytes below `lo`: `TornAt C ((g.bs.take g.om.lo).map (·.1)) z0 c` (was
+  `g.bs.map (·.1)`). The old form follows (`TornAt.of_take`), so every `TornHandle → TornHandle'` statement keeps its
+  text; only the proofs at the sites that move `lo` change (a resize's announce lowers it to `min lo tg`, where the
+  truncate's own fact `TornAt (bs.take tg)` already holds; its landing keeps it). Stated on the handle's bytes, not on
+  `old`: past the stream every byte is unwritten, so a crash keeps exactly its value (`ByteOk`), in an exact tail and
+  in a window alike, and the crash lemma needs no separate window case.
+- **Polarity:** untrusted (the WAL library's invariant); a stronger invariant conjunct.
+- **Evidence:** `ByteOk` below `lo` (`TailLast`, `TailWin`), `OsMeta.announce`'s `lo := min m.lo tg`.
