@@ -45973,3 +45973,15 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
   the persistent conversion from each bound to a bound at this commit name.
 - These changes affect the untrusted realization only. No final premise or
   trusted specification changes.
+
+### 2026-12-12 — W33, use the boot commit authority in the live receipt (I-W, I-R)
+
+- Generalize the proof of rnRestartAllocK.law to accept a named authority and
+  a bound no higher than the synchronized read's commit. Preserve the existing
+  theorem and its statement by allocating at zero in its wrapper. Its callers
+  retain the same interface. No change to trusted definitions or premises.
+- The store's handoff uses the prefix and commit monotonicity proof to supply
+  the inherited bound and consumes both pending halves. The caller supplies
+  the concrete synchronized read, certificates of all prefixes, live view
+  evidence, and the step credit retained for crash. Return the live receipt
+  for the store and the view and application token for the code.
