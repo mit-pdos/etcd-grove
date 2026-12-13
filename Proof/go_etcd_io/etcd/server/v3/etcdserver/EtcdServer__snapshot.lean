@@ -121,7 +121,7 @@ theorem EtcdServer.snapshot.wp_proof
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own rt k0 Hloop Hci Hrel
+  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
   all_goals (
@@ -343,12 +343,16 @@ theorem EtcdServer.snapshot.wp_proof
     obtain ⟨tc, Hmeta⟩ := Hmeta
     ihave #Hrms' := Hrms
     iunfold srvRmSup at Hrms'
-    imod Hrms' $$ [] HRt with ⟨HRt, #HownAi, #Hrmf⟩
+    iapply wp_ncfupd _ _ rfl
+    iintro HncR
+    imod Hrms' $$ [] HRt HncR with ⟨HncR, HRt, #HownAi, #Hrmf⟩
     · iunfold srvKVSyncedAt
       iexists B, Dc, ciEff γ st.k, tc
       isplitr
       · ipureintro; exact ⟨HtieB0, Hmeta, Hci⟩
       rw [← mvcc.api.etcdStorage_synced]; iexact Hsync
+    imodintro
+    iframe HncR
     (try wp_auto)
     -- `CreateSnapshot(ep.appliedi, ep.confState, nil)`
     iunfold epConfState at Hcs
@@ -430,7 +434,7 @@ theorem EtcdServer.snapshot.wp_proof
       -- (2026-10-31) the WAL contract's `SaveSnap`, at the apply thread's share of the WAL (wal-link L3: the
       -- contract and the reader token in the share)
       iunfold rnWalTokA at Hwt
-      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hbc⟩
+      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #Hbc⟩
       icombine Hstf Hst0 gives %Hsteq
       have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -463,7 +467,9 @@ theorem EtcdServer.snapshot.wp_proof
       ihave #HSaveSnap := walSaveSnapCH_spec _ γn.wal.h γn.ss si Hsieq q snap' pm DFrac.discard
         (memSnapMade ai at' c []).Metadata' al ufm
         (fun Hs => iprop(walHistLb γn.wal.h (Hs ++ [WalOpG.snap (memSnapMade ai at' c []).Metadata' al]) ∗
-          token γn.wal.app))
+          token γn.wal.app ∗ walHistShLbK γn.walK.γs (Hs ++ [WalOpG.snap (memSnapMade ai at' c []).Metadata' al]) ∗
+          ⌜∃ σ, walRead (Hs ++ [WalOpG.snap (memSnapMade ai at' c []).Metadata' al]) = some σ ∧
+            uint.nat (memSnapMade ai at' c []).Metadata'.Index' ≤ σ.commit⌝))
         true HF2z HF2i (HF2e al) $$ Hsave
       have Hsieq0 := Hsieq
       simp only [interface.mkOk, GoInterface.ok.injEq] at Hsieq
@@ -519,8 +525,22 @@ theorem EtcdServer.snapshot.wp_proof
       iapply HSaveSnap $$ [Hwo Hrdw HAU]
       · iframe Hwo Hrdw HAU; iframe #
       inext
-      iintro %serr ⟨%Hserr, Hwo, Hrdw, -, %Hsw, ⟨-, Hwap⟩, -, #Hwrec⟩
+      iintro %serr ⟨%Hserr, Hwo, Hrdw, -, %Hsw, ⟨-, Hwap, #Hprefix, %Hread⟩, #HsyncW, #Hwrec⟩
       subst Hserr
+      -- A commit-only Save can be unsynced on receipt of notifyc. SaveSnap
+      -- syncs the entire prefix through the snapshot record before Release.
+      obtain ⟨σp, hrp, hcp⟩ := Hread
+      wp_auto_lc 1
+      iapply (wp_ncfupd _ _ rfl)
+      unfold ncfupd
+      iintro HncW
+      imod rnDurK_syncedCommit γn.node γn.id γn.walK γn.wal.h γn.wal.app (Or.inl rfl) _ σp hrp
+        $$ Hdur HncW Hlc1 Hwap Hprefix [] with ⟨HncW, Hwap, #Hclb⟩
+      · iExactEq HsyncW; simp
+      have hcai : uint.nat ai ≤ σp.commit := hcp
+      ihave #HaiLb := rnCommitLb_le γn.walK.γc hcai $$ Hclb
+      imodintro
+      iframe HncW
       (try wp_auto)
       -- (wal-link L3) `Release`, the WAL contract's law: the records read (`rnDur_read_au`)
       ihave HRAU := rnDurK_read_au γn.node γn.id γn.walK γn.wal.h $$ Hdur Hwap
@@ -530,15 +550,15 @@ theorem EtcdServer.snapshot.wp_proof
       wp_apply HRel $$ [Hwo Hrdw HRAU] as %rerr ⟨Hwo, Hrdw, -, -, Hwap, %Hrerr⟩
       · iframe Hwo Hrdw HRAU Hm' Hssd Hdinv Hwrec; iframe #
         iintro !> %j %hj
-        iapply Hrmf
-        ipureintro; exact hj
+        iapply Hrmf $$ [] %j %hj
+        iapply Hcb $$ %(uint.nat ai) HaiLb
       have hrerr : rerr = GoInterface.nil := by
         rcases Hrerr with h | h
         · exact h
         · exact absurd (Hrel.1 γn.ss) h
       subst hrerr
-      ihave Hwt : rnWalTokA γn (srvRAddr s) q Own $$ [Hwo Hwap Hrdw]
-      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hbc; ipureintro; exact Hsdo1
+      ihave Hwt : rnWalTokA γn (srvRAddr s) q Own Cb $$ [Hwo Hwap Hrdw]
+      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hcb Hbc; ipureintro; exact Hsdo1
       (try wp_auto)
       wp_apply hGI pm DFrac.discard (memSnapMade ai at' c []).Metadata' $$ [] as -
       · iframe #

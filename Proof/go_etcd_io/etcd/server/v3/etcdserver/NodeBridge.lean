@@ -696,7 +696,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
       · rw [Nat.max_eq_left h]; iexact Hca
     wp_apply (wp_Advance γ.nl γ.node.cl srvClusterN γ.id
         ⟨memStorIface γ.ms, srvLE γ.srv (d ++ ce), p, some (es.map EntryModel.toM, none), γ.key, S, r⟩
-        (es.map EntryModel.toM) none v rfl (fun _ h => by cases h) hle)
+        (es.map EntryModel.toM) none v rfl (fun _ h => by cases h) (fun _ => hle))
       $$ [Hbusy Hrcpt Hcfg] as Hres
     · iframe #
       iframe Hbusy Hrcpt Hcfg
@@ -715,9 +715,9 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         iframe Hcfg
         ipureintro
         -- (I-N) the new row: the log and the membership unchanged
-        obtain ⟨⟨Ho1, Ho2, Ho3⟩, ⟨Hn1, Hn2⟩⟩ := Hok
-        refine ⟨⟨Nat.max_le.2 ⟨Ho1, ?_⟩, Ho2, Ho3⟩, ⟨Nat.max_le.2 ⟨Hn1, ?_⟩, Hn2⟩⟩ <;>
-          (simp only [List.nil_append] at Hlen ⊢; omega)
+        obtain ⟨Hbnd, ⟨Hn1, Hn2⟩⟩ := Hok
+        refine ⟨Hbnd, ⟨Nat.max_le.2 ⟨Hn1, ?_⟩, Hn2⟩⟩
+        simp only [List.nil_append] at Hlen ⊢; omega
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by simp [srvLE]) $$ Hal
     · iexfalso
       iapply nodeRunning_stopped γ.nl γ.node.cl srvClusterN _ $$ [Hrun Hst]
@@ -737,10 +737,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     iunfold rnView at Hcv
     iunfold srvCfgView at Hcv
     icases Hcv with ⟨%v, Hcfg, %Hok⟩
-    obtain ⟨⟨hva, Hrow0, W, hW, -, -, hW0, hWs⟩, -⟩ := Hok
-    have Hrow : v.membership = Membership.simple γ.node.cfg := Hrow0
-    imod srv_notBootPend E.γr.raft ⊤ (by simp) $$ Hinv with %Hnb
-    have Hnb' : ¬ bootPend γ.node.cl v.applied v.membership := by rw [Hrow, ← Hraft]; exact Hnb _
+    obtain ⟨Hbnd, -⟩ := Hok
     ihave #Hsv := snapshotCert_valid γ.node.cl srvClusterN l.snap hpos h61 $$ [Hisc Hcert]
     · iframe Hisc Hcert
     iunfold snapshotValid at Hsv
@@ -779,17 +776,12 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     · iframe Hinv Hls
     ihave %Hms := confAt_agree γ.node.cl ls.length ms (Membership.simple γ.node.cfg) $$ [Hms Hsl]
     · iframe Hms Hsl
-    -- (2026-12-04, apply-viewrow) the view's membership: the row (`Hrow`); until then from
-    -- `nodeConfig_confAt`, `srv_confAt_simple` at `v.applied` and `confAt_agree`
-    have hWc : W = γ.node.cfg := by
-      have h := congrArg Membership.voters (hW.symm.trans Hrow)
-      simpa [Membership.simple] using h
-    subst hWc
-    -- the old view's voters are the cluster's (its membership the voters' at `v.applied` too)
+    -- (member-start lead 24a, 2026-12-13) the view may be boot-pending (a restart inside the bootstrap batch):
+    -- `Advance`'s boot-pending premise is only for a `Ready` without a snapshot, which replaces the view
     wp_apply (wp_Advance γ.nl γ.node.cl srvClusterN γ.id
         ⟨memStorIface γ.ms, srvLE γ.srv A', p, some (es.map EntryModel.toM, some l), γ.key, S, r⟩
         (es.map EntryModel.toM) (some l) v rfl (fun l' h => by cases h; exact hdl)
-        (fun hb => absurd hb Hnb'))
+        (fun hL _ => by cases hL))
       $$ [Hdrv Hrc Hcfg] as Hres
     · iframe #
       simp only [advReceipt]
@@ -816,8 +808,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
         have hlen' : uint.nat l.snap.Metadata'.Index' ≤ (γ.pre ++ A').length := by
           have := hlA; simp only [List.length_append] at this ⊢; omega
         -- (I-N) the new row: the applied members' ids at the snapshot are the voters (`rnBusyS`'s)
-        exact ⟨⟨hlen', rfl, γ.node.cfg, rfl, fun _ h => h,
-          fun _ h1 h2 => absurd h1 h2, hW0, hWs⟩, hlen', congrArg Membership.simple Hids.symm⟩
+        exact ⟨Hbnd, hlen', congrArg Membership.simple Hids.symm⟩
       iapply nodeAppliedLb_mono γ.node.cl γ.key _ _ (by
         simp only [srvLE, List.length_map]; omega) $$ Hal
     · iexfalso

@@ -1515,7 +1515,9 @@ theorem NewServer.wp_proofFreshCore
     -- (d6 (3b) step 2; W45 Addendum 7) the own snapshot's evidence the caller's hook `Sd`, the WAL's hook trivial
     isplitr
     · iintro !> %j -; rw [Hrnsd]; dsimp only; itrivial
-    ipureintro; exact Hrnsdo
+    isplitr; · ipureintro; exact Hrnsdo
+    iintro !> %j -
+    itrivial
   -- (CS-6) the loop's share without the stop's token (`rnWalTokLK`): the token goes to the keep row
   ihave Hwtl : rnWalTokLK γrn (srvRAddr s) $$ [Hwtl Hwpurge Hrd1]
   · iunfold rnWalTokLK

@@ -7,13 +7,12 @@ exactly those holes, stated as RealCheck states them:
 
 | field      | RealCheck hole     | what it is                                                          |
 |------------|--------------------|---------------------------------------------------------------------|
-| `core`     | `W07_core`         | the conditional `NewServer.wp_proofRCore`, linked                   |
-| `lawSeam`  | `W61_lawSeam`      | raft's node restarted over the seam's restart input (W07's seam)    |
 | `walk`     | `W06_walk`         | the restart walk at the chosen seams                                |
 | `fresh`    | `W02_fresh`        | the fresh walk on `DataBorn` (W49 passed as RealCheck passes it)    |
 
 Each law field carries RealCheck's context (`Hd`, `Hcls`, `hb`, `he`, `hs`) as premises. Everything RealCheck
-proves is proved here the same way: W18, D19, W24, W27 (`seamsX := X04.seams G`) by their definitions, W28/D27, D28, D29, W33, W41/D39/D40, W09/W10 by `X04`'s
+proves is proved here the same way: W18, D19, W24, W27 (`seamsX := X04.seams G`) by their definitions, W07/W61 by `X04.core`/`X04.lawSeam`
+(`RestartNodeLinked`, member-start lead 25), W28/D27, D28, D29, W33, W41/D39/D40, W09/W10 by `X04`'s
 theorems, X03 (`hServe`) by `Serve_dist.specCanonOffNone_of_kvNR`. No `sorry`, no axiom; nothing here changes a
 definition or a statement it imports.
 
@@ -25,6 +24,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartNodeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistOffLinked
 
 @[expose] public section
@@ -93,23 +93,8 @@ abbrev Ctx (bl : List LogEntry) (c : ClusterNames) (d : Deployment) : Prop :=
     receiptBound etcdDistGF ≤ etcdSteps ∧ EtcdEnv d ∧ Robust.MemberDiskI.StartOk c d bl ∧
     crypto.fips140.GodebugFips140Off
 
-/-- W07 (a hole): every caller of the conditional `NewServer.wp_proofRCore` linked (RealCheck's `Pending.W07_core`). -/
-def W07.law : Prop :=
-  ∀ (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment), Ctx bl c d →
-    ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      NewServer.specRCore (GF := etcdDistGF)
-
 /-- I-M, I-W, I-B. W27 (member-start): the member's restart seams, `X04.seams` (RealCheck's `Pending.W27_seams`). -/
 abbrev seamsX : Seams := X04.seams G
-
-/-- W61 (a hole, W07's seam): raft's node restarted over the seam's restart input (RealCheck's `Pending.W61_lawSeam`). -/
-def W61.law (S : Seams) : Prop :=
-  ∀ (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat), Ctx bl c d →
-    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
-        ((inputs S π bl c d i).seams L γw γd γf).Sd ((inputs S π bl c d i).seams L γw γd γf).Pr
-        ((inputs S π bl c d i).seams L γw γd γf).Qo
 
 /-- W06 (a hole): the restart walk at the chosen seams (RealCheck's `Pending.W06_walk`). -/
 def W06.law (S : Seams) : Prop :=
@@ -132,10 +117,6 @@ def W02.law (S : Seams) : Prop :=
 /-- **X04's open holes** (stage 1): the seams and the laws still unproved at the integrated head. The final
 landing builds one; nothing else may (no `instance`, no `axiom`). -/
 structure Holes where
-  /-- W07. -/
-  core : W07.law
-  /-- W61. -/
-  lawSeam : W61.law seamsX
   /-- W06. -/
   walk : W06.law seamsX
   /-- W02. -/
@@ -156,7 +137,7 @@ theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
      X04.dataOpen c d bl i (inputs seamsX π bl c d i) hname (fun _ _ _ => rfl),
      X04.walOpen c d bl i (inputs seamsX π bl c d i),
      X04.alloc c d bl i (inputs seamsX π bl c d i) Hd⟩
-    (H.core π bl c d hx) (H.lawSeam π bl c d i hx) (H.walk π bl c d i hx)
+    X04.core (fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r) (H.walk π bl c d i hx)
     (H.fresh π bl c d i hx (X04.create c d bl i (inputs seamsX π bl c d i)))
     (X04.start c d bl i (inputs seamsX π bl c d i))
 

@@ -4,6 +4,7 @@ must never be used as a proof or imported by any production module. -/
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
+import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartNodeLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistOffLinked
 import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealWalkLinked
 import Lean
@@ -139,17 +140,20 @@ theorem W41_D39_D40_alloc :
         R.PreW L γw ∗ R.PreD L γd ∗ R.U L γw ∗ (R.FD L).preFinU γd) :=
   X04.alloc c d bl i (inputs π bl c d i) Hd
 
-/-- W07. Link all callers of the conditional NewServer.wp_proofRCore. -/
+/-- W07 (filled, member-start lead 25: `X04.core`, `skel/RestartNodeLinked.lean`). `NewServer.wp_proofRCore` linked
+with its callees' linked results. -/
 theorem W07_core (π : NetProtoGS) :
     ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      NewServer.specRCore (GF := etcdDistGF) := by sorry
+      NewServer.specRCore (GF := etcdDistGF) := X04.core
 
-/-- W61 (member-start: `codeR_restart.lawSeam`). Raft's node restarted over the seam's restart input. -/
+/-- W61 (filled, member-start lead 25: `X04.lawSeam`, `skel/RestartNodeLinked.lean`, `raftNode_of_RestartNodeSeam` at
+codex-1's `X04.seamStartInputs`). Raft's node restarted over the seam's restart input. -/
 theorem W61_lawSeam :
     ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
-        ((inputs π bl c d i).seams L γw γd γf).Sd ((inputs π bl c d i).seams L γw γd γf).Pr ((inputs π bl c d i).seams L γw γd γf).Qo := by sorry
+        ((inputs π bl c d i).seams L γw γd γf).Sd ((inputs π bl c d i).seams L γw γd γf).Pr ((inputs π bl c d i).seams L γw γd γf).Qo :=
+  fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r
 
 /-- W06. Establish the restart walk at the chosen seams. -/
 theorem W06_walk :

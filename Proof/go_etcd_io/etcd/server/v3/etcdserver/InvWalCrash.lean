@@ -412,10 +412,12 @@ instance walHistCerts_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs : Wa
 -- The graceful and the crash images carry it at their files' history (`srvDiskImageAt`, `srvCrashImageAt`).
 -- (R3-34, 2026-11-29, approved by coordinator-E on #50 7258317491) and its `.snap.db` saved in the member's
 -- snapshot directory `sl` (`γ.snapLoc id`): a restart that revives the record opens it (`snapRowB2`).
-/-- every snapshot record above the last saved commit is a valid snapshot of the cluster -/
+/-- I-W. Every live snapshot record above the last saved commit is
+valid and has a saved file. A drop permanently excludes a record from
+future reads, even if a later save raises the commit past its index. -/
 def walDanglingValid (cl : Cluster) (sl : Option GName) (Hs : WalHist) : IProp GF :=
   iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
-    ⌜WalOpG.snap m al ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
+    ⌜WalOpG.snap m al ∈ walLive Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
       snapshotValid cl (SnapshotM.mk [] m) ∗ (∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index'))
 
 instance walDanglingValid_persistent (cl : Cluster) (sl : Option GName) (Hs : WalHist) :
@@ -1600,7 +1602,8 @@ abbrev rnDurK_enter.law : Prop :=
 /-- **The apply thread's own `SaveSnap`** (`rnDur_ownSnap_au` with the crash side): at an index of a
 handed log `l` it learned, at the term `l` has there; every complete prefix keeps holding the state
 it held (`walOwnSnap_holds`, for the pending batch's states too). (P5 (b)) Over the history, as the
-contract's update; no base lower bound (`walBaseLb`) in the post (no caller used it). -/
+contract's update. I-W. Retain the exact history prefix and commit bound that the caller can certify
+as durable after SaveSnap syncs it. -/
 abbrev rnDurK_ownSnap.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (md : SnapshotMetadataM)
     (l : List LogEntry) (e : LogEntry) (al : Bool),
@@ -1613,7 +1616,9 @@ abbrev rnDurK_ownSnap.law : Prop :=
       (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1) -∗ □ νk.bc -∗
       AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
         <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.snap md al]) ∗ νk.ab (Hs ++ [WalOpG.snap md al]) c,
-          COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap md al]) ∗ token νk.ν.app }>
+          COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap md al]) ∗ token νk.ν.app ∗
+            walHistShLbK νk.γs (Hs ++ [WalOpG.snap md al]) ∗
+            ⌜∃ σ, walRead (Hs ++ [WalOpG.snap md al]) = some σ ∧ uint.nat md.Index' ≤ σ.commit⌝ }>
 
 /-- **The stop takes the records and raft's state out** (`rnDur_take` with raft's state: the stop's
 image holds it), the loop idle at the view `(v, none)`, with `notCrashed` and a later credit (raft's

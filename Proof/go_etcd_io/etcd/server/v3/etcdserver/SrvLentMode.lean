@@ -36,6 +36,13 @@ structure SrvLent (GF : BundledGFunctors) where
   Rm : w64 → IProp GF
   /-- I-S, I-W. What the synced backend supplies at the local snapshot's own index. -/
   Own : w64 → IProp GF
+  /-- I-W. The durable WAL commit receipt needed for removing older snapshots. -/
+  Cb : Nat → IProp GF
+
+/-- I-W. Mode-specific form of the durable commit receipt, trivial at a plain start. -/
+def SrvLent.cbOpt {GF : BundledGFunctors} : Option (SrvLent GF) → Nat → IProp GF
+  | none => fun _ => iprop(True)
+  | some L => L.Cb
 
 /-- I-S, I-W. The local SaveSnap hook throughout an apply job, trivial at a plain start. -/
 def SrvLent.ownOpt {GF : BundledGFunctors} : Option (SrvLent GF) → w64 → IProp GF
