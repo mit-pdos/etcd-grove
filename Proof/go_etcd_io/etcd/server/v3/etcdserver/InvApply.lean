@@ -131,11 +131,16 @@ structure ApplyPhys where
   generation's floor of the stored index (`srvLockQ`), allocated where the backend's names are, at its opened stored
   index (`srvLockQ_alloc`); the whole authority in the batch lock's resource (`metaTMR`), moved up by every save -/
   q : GName
+  /-- (I-L; D67 step 2, ledger 02e20d94b30) `ghostVar` of the backend's committed hook keys (`γB.hkc`): half
+  `readTx.mu`'s (the backend's), half the protocol's (`hkcP`: `consInvAt`/`consFrozen` for the current backend,
+  `retiredInv` for a retired one, the futures' entry for an announced one), moved together at every commit by the
+  server's law (`srvHkcLaw`) -/
+  hkc : GName
 
 instance ApplyPhys.countable : Pos.Countable ApplyPhys :=
   .ofInjective
-    (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls, π.rk0, π.ck, π.ls, π.q))
-    (by rintro ⟨a, b, c, d, e, f, g, h, i, j, k⟩ ⟨a', b', c', d', e', f', g', h', i', j', k'⟩ hh;
+    (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls, π.rk0, π.ck, π.ls, π.q, π.hkc))
+    (by rintro ⟨a, b, c, d, e, f, g, h, i, j, k, l⟩ ⟨a', b', c', d', e', f', g', h', i', j', k', l'⟩ hh;
         have hh := Pos.encode_inj hh; simp_all)
 
 /-- The ghost names of the protocol: the logical ones (`ci`, `st`, `fz`, `cur`, `reg`), fixed for
@@ -277,6 +282,59 @@ theorem wrOwn_or (γ : ApplyNames) (w b : Bool) :
     iright
     iexact H
 
+/-- A meta key's stored value for `x`: absent for 0, else its big-endian encoding. (D67 step 2: moved here from
+`CindexBackend`, for `hkMetaIs`.) -/
+def encMeta (x : w64) : Option GoString := if x = W64 0 then none else some (u64Be x)
+
+/-- (I-L; D67 step 2, ledger 02e20d94b30) **The hook keys `d` hold the meta pair `c`**: its index and term keys are
+`encMeta c.*`. -/
+def hkMetaIs (d : GMap (GoString × GoString) GoString) (c : MetaCI) : Prop :=
+  d.lookup (go_etcd_io.etcd.server.v3.storage.schema.metaName, go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes) = encMeta c.1 ∧
+    d.lookup (go_etcd_io.etcd.server.v3.storage.schema.metaName, go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) = encMeta c.2
+
+/-- (I-L; D67 step 2, ledger 02e20d94b30) **The protocol's fact of a backend's committed hook keys `d`**, at its
+stored-index mirror `mi` (stage- and state-free): their pair `c` lies between the opened index and the mirror, and
+at the opened index it is the opened pair. In the boot window the mirror is the opened index (`mi_win`), so the
+committed pair is the opened one (`hkcOk_win`). Kept by a commit (the server's law, `srvHkcLaw`: the committed pair
+is the batch lock's stored one, whose index is the mirror) and by a growing mirror (`hkcOk_mono`). -/
+def hkcOk (m0 : MetaCI) (mi : w64) (d : GMap (GoString × GoString) GoString) : Prop :=
+  ∃ c : MetaCI, hkMetaIs d c ∧ uint.Z m0.1 ≤ uint.Z c.1 ∧ uint.Z c.1 ≤ uint.Z mi ∧ (c.1 = m0.1 → c.2 = m0.2)
+
+theorem hkcOk_mono {m0 : MetaCI} {mi mi' : w64} {d : GMap (GoString × GoString) GoString}
+    (h : hkcOk m0 mi d) (hle : uint.Z mi ≤ uint.Z mi') : hkcOk m0 mi' d := by
+  obtain ⟨c, h1, h2, h3, h4⟩ := h
+  exact ⟨c, h1, h2, by omega, h4⟩
+
+/-- In the window (mirror at the opened index) the committed pair is the opened one. -/
+theorem hkcOk_win {m0 : MetaCI} {d : GMap (GoString × GoString) GoString} (h : hkcOk m0 m0.1 d) :
+    hkMetaIs d m0 := by
+  obtain ⟨c, h1, h2, h3, h4⟩ := h
+  have hc1 : c.1 = m0.1 := word.unsigned_inj (by omega)
+  have hc : c = m0 := Prod.ext hc1 (h4 hc1)
+  exact hc ▸ h1
+
+/-- The empty hook keys hold the pair `(0, 0)`: the placeholder's (`consInv_allocR` at `m0 = (0, 0)`). -/
+theorem hkcOk_empty : hkcOk ((W64 0, W64 0) : MetaCI) (W64 0) (∅ : GMap (GoString × GoString) GoString) := by
+  refine ⟨(W64 0, W64 0), ⟨?_, ?_⟩, Int.le_refl _, Int.le_refl _, fun _ => rfl⟩ <;>
+    (unfold encMeta; simp only [↓reduceIte]; rfl)
+
+/-- (I-L; D67 step 2, ledger 02e20d94b30) **The protocol's half of the backend `π`'s committed hook keys**, at its
+stored-index mirror `mi`, with the fact (`hkcOk`). In `consInvAt`/`consFrozen` (the current backend, at the
+mirror's invariant value) and in a future backend's entry (at its opened index). -/
+def hkcP (π : ApplyPhys) (mi : w64) : IProp GF :=
+  iprop(∃ d : GMap (GoString × GoString) GoString, ghostVar π.hkc (1 : Qp).half d ∗ ⌜hkcOk π.m0 mi d⌝)
+
+instance hkcP_timeless (π : ApplyPhys) (mi : w64) : Timeless (hkcP (GF := GF) π mi) := by
+  unfold hkcP; infer_instance
+
+theorem hkcP_mono (π : ApplyPhys) (mi mi' : w64) (hle : uint.Z mi ≤ uint.Z mi') :
+    hkcP (GF := GF) π mi ⊢ hkcP π mi' := by
+  unfold hkcP
+  iintro ⟨%d, Hd, %Hok⟩
+  iexists d
+  iframe Hd
+  ipureintro; exact hkcOk_mono Hok hle
+
 /-- The protocol invariant's state out of the stored-index window: the consistent index (the
 client's half of its mirror), the protocol's state, the stored meta index `mi` and whether it has
 been written since the backend was opened (`wrOwn`): a non-zero `ci` is not below the stored index;
@@ -289,7 +347,9 @@ def consInvAt (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool) : IProp G
   iprop(ciIdx γ.ci s.k ∗ ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.mt (1 : Qp).half mi ∗
     wrOwn γ w ∗
     ⌜s.k ≠ W64 0 → uint.Z mi ≤ uint.Z s.k⌝ ∗
-    ⌜s.k = W64 0 → mi = γ.m0.1⌝ ∗ ⌜uint.Z γ.m0.1 ≤ uint.Z mi⌝ ∗ flightInv γ s ∗ token γ.fz)
+    ⌜s.k = W64 0 → mi = γ.m0.1⌝ ∗ ⌜uint.Z γ.m0.1 ≤ uint.Z mi⌝ ∗ flightInv γ s ∗ token γ.fz ∗
+    -- (I-L; D67 step 2) the protocol's half of the committed hook keys, and a written index not 0
+    hkcP γ.ph mi ∗ ⌜w = true → mi ≠ W64 0⌝)
 
 /-- **The protocol frozen in the stored-index window** (D22 the stored-index window, 2026-10-23;
 `notes/decisions.md`, "D22 the stored-index window carried out"): a commit stored the apply
@@ -304,7 +364,9 @@ def consFrozen (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool) : IProp 
   iprop(ciIdx γ.ci s.k ∗ ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.st (1 : Qp).half.half s ∗
     ghostVar γ.mt (1 : Qp).half.half mi ∗ wrOwn γ w ∗
     ⌜mi = ciEff γ s.k ∧ uint.Z γ.m0.1 ≤ uint.Z mi ∧ (w = false → s.k = W64 0) ∧
-      s.pending = false ∧ stOk γ s⌝)
+      s.pending = false ∧ stOk γ s⌝ ∗
+    -- (I-L; D67 step 2) as `consInvAt`'s
+    hkcP γ.ph mi ∗ ⌜w = true → mi ≠ W64 0⌝)
 
 instance consFrozen_timeless (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool) :
     Timeless (consFrozen (GF := GF) γ s mi w) := by
@@ -320,7 +382,9 @@ term and no read view of it is left; (bootstrap restart S4-A, 2026-12-02) the mi
 index the backend was opened with (as `consInvAt`'s: commits store a `ci` not below it). -/
 def retiredInv (l : List ApplyPhys) (c : w64) : IProp GF :=
   iprop([∗list] π ∈ l, ∃ mr : w64, ghostVar π.mt (1 : Qp).half mr ∗
-    ⌜uint.Z mr ≤ uint.Z c ∧ uint.Z π.m0.1 ≤ uint.Z mr⌝ ∗ dghostVar π.wr DFrac.discard true)
+    ⌜uint.Z mr ≤ uint.Z c ∧ uint.Z π.m0.1 ≤ uint.Z mr⌝ ∗ dghostVar π.wr DFrac.discard true ∗
+    -- (I-L; D67 step 2) the protocol's half of the committed hook keys (no fact: no read is at retired names)
+    ∃ d : GMap (GoString × GoString) GoString, ghostVar π.hkc (1 : Qp).half d)
 
 instance retiredInv_timeless (l : List ApplyPhys) (c : w64) :
     Timeless (retiredInv (GF := GF) l c) := by
@@ -332,9 +396,9 @@ theorem retiredInv_mono (l : List ApplyPhys) (c c' : w64) (h : uint.Z c ≤ uint
   unfold retiredInv
   apply BigSepL.bigSepL_mono_of_forall
   intro _ π
-  iintro ⟨%mr, Hm, %Hr, #Hd⟩
+  iintro ⟨%mr, Hm, %Hr, #Hd, Hh⟩
   iexists mr
-  iframe Hm Hd
+  iframe Hm Hd Hh
   ipureintro; omega
 
 /-- **A future backend's deposit** (D22 receiver epochs, S8b, 2026-10-24): the fresh payment rights
@@ -350,11 +414,11 @@ list `M`, each entry registered (its names in `L`, its claim token here) or stil
 deposit). -/
 def futInv (γ : ApplyNames) (L : List ApplyPhys) : IProp GF :=
   iprop(∃ M : List (ApplyPhys × GName), monoListAuthOwn γ.fut 1 M ∗
-    [∗list] e ∈ M, ((⌜e.1 ∈ L⌝ ∗ token e.2) ∨ futStash e.1))
+    [∗list] e ∈ M, ((⌜e.1 ∈ L⌝ ∗ token e.2) ∨ (futStash e.1 ∗ hkcP e.1 e.1.m0.1)))
 
 instance futInv_timeless (γ : ApplyNames) (L : List ApplyPhys) :
     Timeless (futInv (GF := GF) γ L) := by
-  unfold futInv futStash; infer_instance
+  unfold futInv futStash hkcP; infer_instance
 
 /-- The announced backends against a longer registry. -/
 theorem futInv_mono (γ : ApplyNames) (L L' : List ApplyPhys) (h : ∀ π, π ∈ L → π ∈ L') :
@@ -1460,7 +1524,7 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
       rw [List.mem_append, List.mem_singleton] at h1
       exact h1.resolve_right (fun h => hπ h.symm)
     iunfold retiredInv at Hret
-    icases (BigSepL.bigSepL_mem_acc hmem) $$ Hret with ⟨⟨%mr, Hmr, %Hmr2, #Hwd⟩, Hret⟩
+    icases (BigSepL.bigSepL_mem_acc hmem) $$ Hret with ⟨⟨%mr, Hmr, %Hmr2, #Hwd, Hhkr⟩, Hret⟩
     obtain ⟨Hmr, Hm0r⟩ := Hmr2
     icombine Hml Hmr gives %Heq
     obtain ⟨_, hmr⟩ := Heq
@@ -1479,7 +1543,7 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
       by_cases hk : s.k = W64 0
       · rw [if_pos hk]; exact Hmr
       · rw [if_neg hk]; unfold ciEff; rw [if_neg hk]; exact Int.le_refl _
-    imod Hclose $$ [HL Hci Hi Ha Hret Hmr Hfut Hbr] with -
+    imod Hclose $$ [HL Hci Hi Ha Hret Hmr Hfut Hbr Hhkr] with -
     · inext
       iunfold consInv
       iexists π, l, s, mi, w
@@ -1489,7 +1553,7 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
       iunfold retiredInv
       iapply Hret
       iexists (if s.k = W64 0 then mm.1 else s.k)
-      iframe Hmr Hwd
+      iframe Hmr Hwd Hhkr
       ipureintro
       refine ⟨hbound, ?_⟩
       by_cases hk : s.k = W64 0
@@ -1514,7 +1578,7 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
   rotate_left
   · -- frozen (the stored-index window): `ci` is the stored index, which the commit stores again
     iunfold consFrozen at Hfz
-    icases Hfz with ⟨Hk, Hs, Hsq, Hm, Hw, %Hf⟩
+    icases Hfz with ⟨Hk, Hs, Hsq, Hm, Hw, %Hf, Hhc, %Hwm⟩
     obtain ⟨hmi, hw1, hw2, hps, Hok⟩ := Hf
     icombine Hml Hm gives %Heq
     obtain ⟨_, hmm⟩ := Heq
@@ -1531,20 +1595,20 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     iframe Hk
     iintro Hk
     imod Hmask with -
-    imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw] with -
+    imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw Hhc] with -
     · inext
       iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
       iunfold curOwn
       iframe Hci Hr Hir HL
       iright
       iunfold consFrozen
-      iframe Hk Hm Hw
+      iframe Hk Hm Hw Hhc
       isplitl [Hs]
       · iexact Hs
       isplitl [Hsq]
       · iexact Hsq
       ipureintro
-      exact ⟨hmi, hw1, hw2, hps, Hok⟩
+      exact ⟨⟨hmi, hw1, hw2, hps, Hok⟩, Hwm⟩
     imodintro
     have hif : (if s.k = W64 0 then mm.1 else s.k) = ciEff γ s.k := by
       by_cases hk : s.k = W64 0
@@ -1562,7 +1626,7 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     iapply HΨ $$ %s.k %s %hmono %hsave Hml Htok Hrow []
     iexact Hwd
   iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
   icombine Hml Hm gives %Heq
   obtain ⟨_, hmi⟩ := Heq
   subst hmi
@@ -1588,7 +1652,20 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     by_cases hk : s.k = W64 0
     · have := Hk0 hk; simp only [hk, ↓reduceIte] at Hok ⊢; rw [this]; exact Hok
     · simp only [hk, ↓reduceIte] at Hok ⊢; exact Hok
-  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
+  -- (D67 step 2) the protocol's half's fact follows the mirror up; a written index is not 0
+  have hle' : uint.Z mm.1 ≤ uint.Z (if s.k = W64 0 then mm.1 else s.k) := by
+    by_cases hk : s.k = W64 0
+    · rw [if_pos hk]; exact Int.le_refl _
+    · rw [if_neg hk]; exact Hmk hk
+  ihave Hhc := hkcP_mono γ.ph _ _ hle' $$ Hhc
+  have hwm' : (w || decide (s.k ≠ W64 0)) = true → (if s.k = W64 0 then mm.1 else s.k) ≠ W64 0 := by
+    intro hw
+    by_cases hk : s.k = W64 0
+    · rw [if_pos hk]
+      have hw1 : w = true := by simpa [hk] using hw
+      exact Hwm hw1
+    · rw [if_neg hk]; exact hk
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt Hhc] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s s (if s.k = W64 0 then mm.1 else s.k) (w || decide (s.k ≠ W64 0))
       (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
@@ -1596,12 +1673,12 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
-    iframe Hfzt
+    iframe Hfzt Hhc
     iframe
     iunfold flightInv
     rw [hps]
     ipureintro
-    refine ⟨fun hk => ?_, fun hk => ?_, ?_, Hok⟩
+    refine ⟨fun hk => ?_, fun hk => ?_, ?_, Hok, hwm'⟩
     · rw [ite_eq_right (fun h => absurd h hk)]; exact Int.le_refl _
     · rw [ite_eq_left hk]; exact Hk0 hk
     · by_cases hk : s.k = W64 0
@@ -1663,7 +1740,7 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
   iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   icombine Hml Hm gives %Heq
@@ -1693,23 +1770,38 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
     · exact fun _ => hk
     · have hd : decide (s.k ≠ W64 0) = true := decide_eq_true hk
       rw [hd, Bool.or_true]; exact fun h => Bool.noConfusion h
+  -- (D67 step 2) the protocol's half's fact follows the mirror up; a written index is not 0
+  have hle' : uint.Z mm.1 ≤ uint.Z (ciEff γ s.k) := by
+    rw [← hif]
+    by_cases hk : s.k = W64 0
+    · rw [if_pos hk]; exact Int.le_refl _
+    · rw [if_neg hk]; exact Hmk hk
+  ihave Hhc := hkcP_mono γ.ph _ _ hle' $$ Hhc
+  have hwm' : (w || decide (s.k ≠ W64 0)) = true → ciEff γ s.k ≠ W64 0 := by
+    intro hw
+    rw [← hif]
+    by_cases hk : s.k = W64 0
+    · rw [if_pos hk]
+      have hw1 : w = true := by simpa [hk] using hw
+      exact Hwm hw1
+    · rw [if_neg hk]; exact hk
   imod ghostVar_update_halves (ciEff γ s.k) $$ Hml Hm with ⟨Hml, Hm⟩
   imod wrOwn_or γ w (decide (s.k ≠ W64 0)) $$ Hw with ⟨Hw, Hwd⟩
   icases (ghostVar_split_half γ.mt (1 : Qp).half (ciEff γ s.k)).1 $$ Hm with ⟨Hm, Hmq⟩
   icases (ghostVar_split_half γ.st (1 : Qp).half s).1 $$ Hst with ⟨Hsq, Hsq'⟩
-  imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw Hhc] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s s (ciEff γ s.k) (w || decide (s.k ≠ W64 0)) (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir HL
     iright
     iunfold consFrozen
-    iframe Hk Hm Hw
+    iframe Hk Hm Hw Hhc
     isplitl [Hs]
     · iexact Hs
     isplitl [Hsq]
     · iexact Hsq
     ipureintro
-    exact ⟨rfl, hlow, hw', hps, Hok⟩
+    exact ⟨⟨rfl, hlow, hw', hps, Hok⟩, hwm'⟩
   imodintro
   have hsave : commitOk s (if s.k = W64 0 then mm.1 else s.k) := by
     rw [hif]
@@ -1736,18 +1828,18 @@ theorem unfreeze (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv
   icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   · iunfold consInvAt at Hi
-    icases Hi with ⟨-, -, -, -, -, -, -, -, Hfzt⟩
+    icases Hi with ⟨-, -, -, -, -, -, -, -, Hfzt, -, -⟩
     iexfalso
     iapply token_exclusive $$ Htok Hfzt
   iunfold consFrozen at Hfz
-  icases Hfz with ⟨Hk, Hs, Hsq0, Hm, Hw, %Hf⟩
+  icases Hfz with ⟨Hk, Hs, Hsq0, Hm, Hw, %Hf, Hhc, %Hwm⟩
   obtain ⟨hmi, hw1, -, hps, Hok⟩ := Hf
   icombine Hsq Hsq0 gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   subst hmi
   ihave Hst := (ghostVar_split_half γ.st (1 : Qp).half s).2 $$ [$Hsq $Hsq0]
   ihave Hmh := (ghostVar_split_half γ.mt (1 : Qp).half (ciEff γ s.k)).2 $$ [$Hmq $Hm]
-  imod Hclose $$ [HL Hci Hr Hk Hs Hmh Htok Hw] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hmh Htok Hw Hhc] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s s (ciEff γ s.k) w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir HL
@@ -1757,7 +1849,7 @@ theorem unfreeze (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv
     iunfold flightInv
     rw [hps]
     ipureintro
-    refine ⟨fun hk => ?_, fun h => ?_, hw1, Hok⟩
+    refine ⟨fun hk => ?_, fun h => ?_, hw1, Hok, Hwm⟩
     · unfold ciEff; rw [if_neg hk]; exact Int.le_refl _
     · unfold ciEff; rw [if_pos h]
   imodintro
@@ -1864,7 +1956,7 @@ theorem fut_resolve [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     iexists i
     iexact Hreg
   · iunfold futStash at Hst
-    icases Hst with ⟨Htoks, Hop⟩
+    icases Hst with ⟨⟨Htoks, Hop⟩, -⟩
     iexfalso
     rw [← hwb, ← hopn]
     iapply backend.hook_fresh_false γB P b st stop m u $$ [$Hl $Hpay $Htoks $Hop]
@@ -1880,14 +1972,16 @@ theorem ci_announce (γ : ApplyNames) (π : ApplyPhys) (γB : backend.BNames) (T
     (mm : MetaCI) (hwb : γB.wb = π.bwb) (hopn : γB.opn = π.bopn) (htm : mm.2 = π.m0.2) (Lk : TLink GF := TLink.triv) :
     inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ backend.bFresh γB -∗ token π.pend -∗
       ghostVar π.mt (1 : Qp).half mm.1 -∗ TM mm -∗
+      -- (I-L; D67 step 2) the protocol's half of the new backend's committed hook keys, at its opened index
+      hkcP π π.m0.1 -∗
       |={⊤}=> batchLockInv (γ.withPh π) TM ∗ ghostVar γB.cls 1 () ∗
         ∃ (j : Nat) (γc : GName), token γc ∗ monoListIdxOwn γ.fut j (π, γc) := by
-  iintro #Hinv Hfr Hpend Hmt HTM
+  iintro #Hinv Hfr Hpend Hmt HTM Hhc
   iunfold backend.bFresh at Hfr
   iunfold backend.bOpen at Hfr
   icases Hfr with ⟨Htoks, Hop, Hcls⟩
-  ihave Hfr : futStash (GF := GF) π $$ [Htoks Hop]
-  · iunfold futStash; rw [← hwb, ← hopn]; iframe Htoks Hop
+  ihave Hfr : iprop(futStash (GF := GF) π ∗ hkcP π π.m0.1) $$ [Htoks Hop Hhc]
+  · iunfold futStash; rw [← hwb, ← hopn]; iframe Htoks Hop Hhc
   imod token_alloc with ⟨%γc, Htc⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
@@ -2000,7 +2094,7 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
   iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, -, Hfzt⟩
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, -, Hfzt, Hhco, -⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   have hmi : uint.Z mi ≤ uint.Z (ciEff γ s.k) := consInvAt_mi γ s mi Hmk Hk0
@@ -2071,14 +2165,14 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
   icases fut_lookup γ.fut M j (π', γc) $$ [$HaM $Hjdx] with ⟨%HMj, HaM, -⟩
   have hsub : ∀ π, π ∈ l ++ [γ.ph] → π ∈ (l ++ [γ.ph]) ++ [π'] := fun π h =>
     List.mem_append_left _ h
-  ihave HM : [∗list] e ∈ M, ((⌜e.1 ∈ (l ++ [γ.ph]) ++ [π']⌝ ∗ token e.2) ∨ futStash e.1) $$ [HM]
+  ihave HM : [∗list] e ∈ M, ((⌜e.1 ∈ (l ++ [γ.ph]) ++ [π']⌝ ∗ token e.2) ∨ (futStash e.1 ∗ hkcP e.1 e.1.m0.1)) $$ [HM]
   · iapply BigSepL.bigSepL_mono_of_forall (by
       intro _ _
       iintro (⟨%Hm, Ht⟩ | Hs)
       · ileft; iframe Ht; ipureintro; exact hsub _ Hm
       · iright; iexact Hs) $$ HM
   icases (BigSepL.bigSepL_lookup_acc HMj).1 $$ HM with ⟨He, HMb⟩
-  icases He with (⟨-, Htc'⟩ | Hstash)
+  icases He with (⟨-, Htc'⟩ | ⟨Hstash, Hhcn⟩)
   · iexfalso; iapply token_exclusive $$ Htc Htc'
   ihave HM := HMb $$ %(π', γc) [Htc]
   · ileft; iframe Htc; ipureintro; simp
@@ -2094,23 +2188,23 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
   imod monoListAuthOwn_update_app [π'] $$ Ha with ⟨Ha, #Hlb⟩
   ihave #Hidx := monoListIdxOwn_get (l ++ [γ.ph]).length π' (by simp) $$ Hlb
   ihave Hret := retiredInv_mono l _ π'.m0.1 hle $$ Hret
-  imod Hclose $$ [HL Hci Hk Hs Hm1 Hwr' Hfzt Ha Hret Hm HaM HM Hbr'] with -
+  imod Hclose $$ [HL Hci Hk Hs Hm1 Hwr' Hfzt Ha Hret Hm HaM HM Hbr' Hhco Hhcn] with -
   · inext
     iunfold consInv
     iexists π', l ++ [γ.ph], s', π'.m0.1, false
     iframe Hci Hir' HL
-    isplitl [Hk Hs Hm1 Hwr' Hfzt]
+    isplitl [Hk Hs Hm1 Hwr' Hfzt Hhcn]
     · ileft
       iunfold consInvAt
       rw [hk', wrOwn_false]
-      iframe Hk Hs Hm1 Hwr' Hfzt
+      iframe Hk Hs Hm1 Hwr' Hfzt Hhcn
       iunfold flightInv
       rw [hps']
       ipureintro
-      exact ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, hok⟩
+      exact ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, hok, fun h => absurd h (by decide)⟩
     iunfold consRest
     iframe Ha
-    isplitl [Hret Hm]
+    isplitl [Hret Hm Hhco]
     · iunfold retiredInv
       iapply BigSepL.bigSepL_snoc.2
       rw [hk']
@@ -2124,7 +2218,11 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
       · ipureintro
         exact ⟨by omega, hw0⟩
       iunfold wrDone at Hwd
-      iexact Hwd
+      iframe Hwd
+      iunfold hkcP at Hhco
+      icases Hhco with ⟨%d, Hd, -⟩
+      iexists d
+      iexact Hd
     isplitl [HaM HM]
     · iunfold futInv
       iexists M
@@ -2215,7 +2313,9 @@ are allocated before (`greg`, `gdn`: the server's pair predicate `srvCIP`, fixed
 `NewConsistentIndex`, names them), empty; the protocol starts in the boot, the booting thread's
 token returned (`bootTok`). -/
 theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
-    (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv) :
+    (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv)
+    -- (I-L; D67 step 2) the placeholder's committed hook keys, holding `m0`
+    (d0 : GMap (GoString × GoString) GoString := ∅) (hd0 : hkcOk m0 m0.1 d0 := by exact hkcOk_empty) :
     ⊢ □ Rw.IR (W64 0) m0.1 -∗ ciIdx (GF := GF) γci (W64 0) -∗
       monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗ monoNatAuthOwn gdn 1 0 -∗ Lk.B -∗
       |={Ms}=> ∃ γ : ApplyNames,
@@ -2231,43 +2331,48 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   imod token_alloc with ⟨%γfz, Hfz⟩
   -- (I-L, the fold) the placeholder backend's counter, at its stored index; the batch lock's half is dropped
   imod (lsOwn_alloc (GF := GF) (uint.nat m0.1)) with ⟨%γls, Hls, -⟩
-  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
+  -- (I-L; D67 step 2) the placeholder's committed hook keys: the protocol's half kept, the other dropped
+  imod (ghostVar_alloc (GF := GF) d0) with ⟨%γhkc, Hhkc⟩
+  icases (ghostVar_split_half γhkc 1 d0).1 $$ Hhkc with ⟨Hhkc, -⟩
+  ihave Hhkc : hkcP (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys) m0.1 $$ [Hhkc]
+  · iunfold hkcP; iexists d0; iframe Hhkc; ipureintro; exact hd0
+  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
   imod (monoListAuthOwn_update (GF := GF) (γ := greg)
-    [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys)] (List.nil_prefix)) $$ Ha0
+    [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys)] (List.nil_prefix)) $$ Ha0
     with ⟨Ha, #Hlb⟩
   imod (mono_list_own_alloc (GF := GF) ([] : List (ApplyPhys × GName))) with ⟨%γfut, Haf, -⟩
-  ihave #Hidx := monoListIdxOwn_get (γ := greg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys) rfl $$ Hlb
+  ihave #Hidx := monoListIdxOwn_get (γ := greg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys) rfl $$ Hlb
   icases (ghostVar_split_half γst 1 (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState)).1 $$ Hst
     with ⟨Hst1, Hst2⟩
   icases (ghostVar_split_half γmt 1 m0.1).1 $$ Hmt with ⟨Hmt1, Hmt2⟩
-  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys)).1 $$ Hcur
+  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys)).1 $$ Hcur
     with ⟨Hcur1, Hcur2⟩
   ihave Hbt' : dghostVar γbt (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half) false $$ [Hbt]
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hbt
   icases dghostVar_split γbt false _ _ $$ Hbt' with ⟨Hbt1, Hbt2⟩
-  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩⟩ : ApplyNames)
+  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩⟩ : ApplyNames)
   -- (d6 §13.10) the caller's link, in its boot part
   ihave HL : consLk (GF := GF)
-      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩⟩ : ApplyNames) Lk
+      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩⟩ : ApplyNames) Lk
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState) $$ [HB Hls]
   · iunfold consLk; ileft; iframe HB; iunfold lsOwn; iframe Hls; ipureintro; rfl
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  isplitl [Hk Hst1 Hmt1 Hwr Hfz Hcur1 Ha Haf Hdn Hbt1 HL]
+  isplitl [Hk Hst1 Hmt1 Hwr Hfz Hcur1 Ha Haf Hdn Hbt1 HL Hhkc]
   · iapply inv_alloc applyN Ms
     inext
     iunfold consInv
-    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb⟩ : ApplyPhys), ([] : List ApplyPhys),
+    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0, bwb, γls, bwb, γhkc⟩ : ApplyPhys), ([] : List ApplyPhys),
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState), m0.1, false
     iframe Hcur1 Hir HL
-    isplitl [Hk Hst1 Hmt1 Hwr Hfz]
+    isplitl [Hk Hst1 Hmt1 Hwr Hfz Hhkc]
     · ileft
       iunfold consInvAt
       rw [wrOwn_false]
-      iframe Hk Hst1 Hmt1 Hwr Hfz
+      iframe Hk Hst1 Hmt1 Hwr Hfz Hhkc
       iunfold flightInv
       ipureintro
-      refine ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, ?_⟩
+      refine ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, ?_, fun h => absurd h (by decide)⟩
       unfold stOk ciEff
       simp only [↓reduceIte]
       refine ⟨by word, Int.le_refl _⟩
@@ -2327,7 +2432,8 @@ theorem ci_swap_au (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : 
 
 /-- `consInv_allocR` at the trivial image row. -/
 theorem consInv_alloc (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
-    (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv) :
+    (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv)
+    (d0 : GMap (GoString × GoString) GoString := ∅) (hd0 : hkcOk m0 m0.1 d0 := by exact hkcOk_empty) :
     ciIdx (GF := GF) γci (W64 0) ⊢ monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗
       monoNatAuthOwn gdn 1 0 -∗ Lk.B -∗ |={Ms}=> ∃ γ : ApplyNames,
       ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn⌝ ∗
@@ -2336,7 +2442,7 @@ theorem consInv_alloc (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bop
   iintro Hk Ha Hd HB
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
-  iapply consInv_allocR (Lk := Lk) (Rw := TRow.triv) γci greg gdn m0 bwb bopn bcls Ms rk0 $$ Ht Hk Ha Hd HB
+  iapply consInv_allocR (Lk := Lk) (Rw := TRow.triv) γci greg gdn m0 bwb bopn bcls Ms rk0 d0 hd0 $$ Ht Hk Ha Hd HB
 
 /-! ## The boot window (bootstrap restart S4-A, 2026-12-02) -/
 
@@ -2404,7 +2510,7 @@ theorem consCore_mt_ge (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool) 
     obtain ⟨_, rfl⟩ := Heq
     ipureintro; exact Hw0
   · iunfold consFrozen at Hi
-    icases Hi with ⟨-, -, -, Hm', -, %Hf⟩
+    icases Hi with ⟨-, -, -, Hm', -, %Hf, -⟩
     icombine Hm Hm' gives %Heq
     obtain ⟨_, rfl⟩ := Heq
     ipureintro; exact Hf.2.1
@@ -2441,11 +2547,11 @@ theorem regd_mt_ge (γ : ApplyNames) (x : w64) (Lk : TLink GF := TLink.triv) :
     rw [List.mem_append, List.mem_singleton] at h1
     exact h1.resolve_right (fun h => hπ h.symm)
   iunfold retiredInv at Hret
-  icases (BigSepL.bigSepL_mem_acc hmem) $$ Hret with ⟨⟨%mr, Hmr, %Hmr2, #Hwd⟩, Hret⟩
+  icases (BigSepL.bigSepL_mem_acc hmem) $$ Hret with ⟨⟨%mr, Hmr, %Hmr2, #Hwd, Hhkr⟩, Hret⟩
   icombine Hml Hmr gives %Heq
   obtain ⟨_, hmr⟩ := Heq
   subst hmr
-  imod Hclose $$ [HL Hci Hi Ha Hret Hmr Hfut Hbr] with -
+  imod Hclose $$ [HL Hci Hi Ha Hret Hmr Hfut Hbr Hhkr] with -
   · inext
     iunfold consInv
     iexists π, l, s, mi, w
@@ -2455,7 +2561,7 @@ theorem regd_mt_ge (γ : ApplyNames) (x : w64) (Lk : TLink GF := TLink.triv) :
     iunfold retiredInv
     iapply Hret
     iexists x
-    iframe Hmr Hwd
+    iframe Hmr Hwd Hhkr
     ipureintro; exact Hmr2
   imodintro
   iframe Hml

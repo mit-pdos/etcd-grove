@@ -505,7 +505,7 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
   iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hm, Hwr, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icases Hi with ⟨Hk, Hs, Hm, Hwr, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   iunfold flightInv at Hrel
@@ -531,7 +531,7 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
   imod ghostVar_update_halves { s with eff := e } $$ Hst Hs with ⟨Hst, Hs⟩
   ihave #Hir' : iprop(□ (TRow.triv (GF := GF)).IR e s.p) $$ []
   · imodintro; itrivial
-  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hwr Hfzt] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hwr Hfzt Hhc] with -
   · inext
     iapply consInv_close (Lk := srvLink γ γw) γA l s ({ s with eff := e }) mi w (Int.le_refl _) e s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir'
@@ -539,13 +539,13 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
     · iexact HL
     ileft
     iunfold consInvAt
-    iframe Hfzt
+    iframe Hfzt Hhc
     iframe
     iunfold flightInv
     dsimp only
     (try rw [hp])
     ipureintro
-    refine ⟨Hmk, Hk0, Hw0, ?_⟩
+    refine ⟨Hmk, Hk0, Hw0, ?_, Hwm⟩
     unfold stOk at Hok ⊢
     dsimp only
     omega

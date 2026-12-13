@@ -125,20 +125,26 @@ def openPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterfa
   iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
     (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     -- (hNS H7, N4) at the inode the open reports
-    hooksOk P W Pk h ∗ (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
-      kbIcM P W Pk (md.at i0) γ) ∗
+    -- (I-B/I-L; D67 step 2c, ledger 02e20d94b30) and the client's half of the committed hook keys (`hkcOwn`), traded
+    -- for the client's law (`hkcLaw`: the server's moves the protocol's half, `srvHkcLaw`; a creator that reads none of
+    -- it keeps its half in an invariant of its own, `fresh_hkc`)
+    hooksOk P W Pk h ∗ (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+      W γ ∗ Pk γ ∗ K γ ∗ kbIcM P W Pk (md.at i0) γ ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off (the new backend's `isBackend` carries it)
     ⌜EtcdVerifyOff (GF := GF)⌝)
 
-/-- (K-16) A plain-mode creator's fresh-names update: `kbIcM` is `emp` in plain mode. -/
+/-- (K-16) A plain-mode creator's fresh-names update: `kbIcM` is `emp` in plain mode. (D67 step 2c) With the client's
+half of the committed hook keys and its law. -/
 theorem freshK_plain (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
-    (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ⊢
-      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
-        kbIcM P W Pk ((BModeF.plain : BModeF HasLC.hasLC GF).at i0) γ) := by
+    (∀ γ : BNames, hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ hkcLaw γ P (W γ) (Pk γ)) ⊢
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ kbIcM P W Pk ((BModeF.plain : BModeF HasLC.hasLC GF).at i0) γ ∗
+        hkcLaw γ P (W γ) (Pk γ)) := by
   iintro Hmk %i0 %γ Hin
-  imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
+  imod Hmk $$ %γ Hin with ⟨HW, HPk, HK, Hl⟩
   imodintro
-  iframe HW HPk HK
+  iframe HW HPk HK Hl
   simp only [BModeF.at, kbIcM]
   itrivial
 
@@ -155,10 +161,12 @@ theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : 
   iframe Hg Hh Hvoff Hzl
   isplitr
   · ipureintro; exact Hc
-  iintro %i0 %γ ⟨Hk, Hf⟩
+  iintro %i0 %γ ⟨Hk, Hc, Hf⟩
+  -- (D67 step 2c) the creator reads nothing of the committed hook keys
+  imod hkcLaw_inv γ P (W γ) (Pk γ) (hkData P D) $$ Hc with #Hl
   imod Hmk $$ %γ Hk with ⟨HW, HPk⟩
   imodintro
-  iframe HW HPk Hf
+  iframe HW HPk Hf Hl
   simp only [BModeF.at, kbIcM]
   itrivial
 

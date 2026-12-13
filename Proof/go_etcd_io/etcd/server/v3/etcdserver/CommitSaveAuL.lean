@@ -117,7 +117,7 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
       rw [List.mem_append, List.mem_singleton] at h1
       exact h1.resolve_right (fun h => hπ h.symm)
     iunfold retiredInv at Hret
-    icases (BigSepL.bigSepL_mem_acc hmem) $$ Hret with ⟨⟨%mr, Hmr, %Hmr2, #Hwd⟩, Hret⟩
+    icases (BigSepL.bigSepL_mem_acc hmem) $$ Hret with ⟨⟨%mr, Hmr, %Hmr2, #Hwd, Hhkr⟩, Hret⟩
     obtain ⟨Hmr, Hm0r⟩ := Hmr2
     icombine Hml Hmr gives %Heq
     obtain ⟨_, hmr⟩ := Heq
@@ -136,7 +136,7 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
       by_cases hk : s.k = W64 0
       · rw [if_pos hk]; exact Hmr
       · rw [if_neg hk]; unfold ciEff; rw [if_neg hk]; exact Int.le_refl _
-    imod Hclose $$ [HL Hci Hi Ha Hret Hmr Hfut Hbr] with -
+    imod Hclose $$ [HL Hci Hi Ha Hret Hmr Hfut Hbr Hhkr] with -
     · inext
       iunfold consInv
       iexists π, l, s, mi, w
@@ -146,7 +146,7 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
       iunfold retiredInv
       iapply Hret
       iexists (if s.k = W64 0 then mm.1 else s.k)
-      iframe Hmr Hwd
+      iframe Hmr Hwd Hhkr
       ipureintro
       refine ⟨hbound, ?_⟩
       by_cases hk : s.k = W64 0
@@ -176,7 +176,7 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
   rotate_left
   · -- frozen (the stored-index window): `ci` is the stored index, which the commit stores again
     iunfold consFrozen at Hfz
-    icases Hfz with ⟨Hk, Hs, Hsq, Hm, Hw, %Hf⟩
+    icases Hfz with ⟨Hk, Hs, Hsq, Hm, Hw, %Hf, Hhc, %Hwm⟩
     obtain ⟨hmi, hw1, hw2, hps, Hok⟩ := Hf
     icombine Hml Hm gives %Heq
     obtain ⟨_, hmm⟩ := Heq
@@ -204,20 +204,20 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     have hge : uint.Z γ.ph.m0.1 ≤ uint.Z (if s.k = W64 0 then mm.1 else s.k) := by
       rw [hif, ← hmi]; exact hw1
     imod HW $$ %s %(if s.k = W64 0 then mm.1 else s.k) %hps %hsave %hge HL with ⟨HL, HR⟩
-    imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw] with -
+    imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw Hhc] with -
     · inext
       iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
       iunfold curOwn
       iframe Hci Hr Hir HL
       iright
       iunfold consFrozen
-      iframe Hk Hm Hw
+      iframe Hk Hm Hw Hhc
       isplitl [Hs]
       · iexact Hs
       isplitl [Hsq]
       · iexact Hsq
       ipureintro
-      exact ⟨hmi, hw1, hw2, hps, Hok⟩
+      exact ⟨⟨hmi, hw1, hw2, hps, Hok⟩, Hwm⟩
     imodintro
     have hmono : s.k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z s.k := fun hk => by
       rw [hmm, hmi]; unfold ciEff; rw [if_neg hk]; exact Int.le_refl _
@@ -230,7 +230,7 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     · iexact Hwd
     ileft; iexact HR
   iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
   icombine Hml Hm gives %Heq
   obtain ⟨_, hmi⟩ := Heq
   subst hmi
@@ -264,7 +264,20 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
   ihave HW := HW $$ HX
   iunfold commitLkW at HW
   imod HW $$ %s %(if s.k = W64 0 then mm.1 else s.k) %hps %hsave %hge HL with ⟨HL, HR⟩
-  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
+  -- (D67 step 2) the protocol's half's fact follows the mirror up; a written index is not 0
+  have hle' : uint.Z mm.1 ≤ uint.Z (if s.k = W64 0 then mm.1 else s.k) := by
+    by_cases hk : s.k = W64 0
+    · rw [if_pos hk]; exact Int.le_refl _
+    · rw [if_neg hk]; exact Hmk hk
+  ihave Hhc := hkcP_mono γ.ph _ _ hle' $$ Hhc
+  have hwm' : (w || decide (s.k ≠ W64 0)) = true → (if s.k = W64 0 then mm.1 else s.k) ≠ W64 0 := by
+    intro hw
+    by_cases hk : s.k = W64 0
+    · rw [if_pos hk]
+      have hw1 : w = true := by simpa [hk] using hw
+      exact Hwm hw1
+    · rw [if_neg hk]; exact hk
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt Hhc] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s s (if s.k = W64 0 then mm.1 else s.k) (w || decide (s.k ≠ W64 0))
       (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
@@ -272,12 +285,12 @@ theorem commit_save_auL (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
-    iframe Hfzt
+    iframe Hfzt Hhc
     iframe
     iunfold flightInv
     rw [hps]
     ipureintro
-    refine ⟨fun hk => ?_, fun hk => ?_, ?_, Hok⟩
+    refine ⟨fun hk => ?_, fun hk => ?_, ?_, Hok, hwm'⟩
     · rw [ite_eq_right (fun h => absurd h hk)]; exact Int.le_refl _
     · rw [ite_eq_left hk]; exact Hk0 hk
     · by_cases hk : s.k = W64 0
