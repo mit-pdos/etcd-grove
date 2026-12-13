@@ -299,8 +299,11 @@ theorem EtcdServer.LeaseGrant.wp_proof
     -- (#90, the deposited-update design) the client's update at the id the loop fixed, fired at the
     -- commit, its result left at a token; in the revocable mode the lease's deposited revocation
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
+    -- (#90 lease-timing, ttl-cap) the TTL fact: auth off, the deployment does not grant only `MaxLeaseTTL`
+    ihave %hcapau := kvInv_capAu ρ.raft ρ.kv $$ HkvI
+    have hcapT : ρ.kv.lt.cap = true → sint.Z ttl = 946080000 := fun h => by
+      have := hcapau h; rw [hon] at this; cases this
     iunfold leaseGrantPermitM at Hperm
-    icases Hperm with ⟨%hcapT, Hperm⟩
     ispecialize Hperm $$ %i
     icases Hperm with ⟨Hau, Hdep⟩
     ihave Hdo : grantDepOwn ρ.kv rq $$ [Hdep]

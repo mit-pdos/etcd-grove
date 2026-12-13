@@ -71,7 +71,8 @@ theorem noAuth.wp_proof
   wp_apply (wp_Grant lp conn [addr] (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) (fun _ => iprop(|={⊤}=> False))
       ci (akOut who) cd grantTTLv) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
-    iapply (grant_attempt_refuted s E ρ (mvcc.api.mvccLeases E.γ) γa who conn _ n grantTTLv Qg _ hout)
+    iapply (grant_attempt_refuted s E ρ (mvcc.api.mvccLeases E.γ) γa who conn _ n grantTTLv Qg _ hout
+      (fun _ => by first | rfl | decide))
     iframe #
     isplitr
     · iintro !> %tok %K %m Hs Hck; imod Hs with #Hs; iapply Hno $$ Hs Hck

@@ -44,8 +44,8 @@ theorem irrLeaseGrant_kind (id ttl : w64) : apply.dispatchKind (irrLeaseGrant id
   simp [apply.dispatchKind, irrLeaseGrant, apply.irrEmpty]
 
 /-- (#90 lease-timing, ledger Session 63) **The grant permit's TTL fact** (`ttlCapReq`: in a deployment that
-grants only `MaxLeaseTTL`, `γk.lt.cap`, a grant's TTL is it), from the permit's (`leaseGrantPermitM`'s
-`⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝`). The KV leg (`kvInv`'s `ttlNxLog`) takes it at the two grant
+grants only `MaxLeaseTTL`, `γk.lt.cap`, a grant's TTL is it), from the auth-on permit's (`leaseGrantPermitM`'s
+`⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝`; auth off, from `kvInv_capAu`). The KV leg (`kvInv`'s `ttlNxLog`) takes it at the two grant
 producers (`EtcdServer.LeaseGrant`'s proposal, auth off; `leaseGrantPermit_reqPropOk`, auth on). -/
 theorem leaseGrant_ttlCap (γk : KVNames) (id ttl : w64) (hcap : γk.lt.cap = true → sint.Z ttl = 946080000) :
     ttlCapReq γk.lt.cap (irrLeaseGrant id ttl) := by
@@ -85,13 +85,14 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 the member fixes (`∀ id`: the generated id is not known to the caller); off (#90, the deposited-update
 design, ledger 2026-12-07) with, in the revocable mode, the lease's deposited
 revocation (`depositAU`), which the server fires when the lease expires; on, told its grant at the
-caller's binding `Gb` and its lower bound `L₀` of the requested log (`writeGrantG`). (#90 lease-timing) In both modes
-with the TTL fact of a deployment that grants only `MaxLeaseTTL` (`γk.lt.cap`): the TTL is it (`leaseGrant_ttlCap`). -/
+caller's binding `Gb` and its lower bound `L₀` of the requested log (`writeGrantG`). (#90 lease-timing, ttl-cap) On,
+with the TTL fact of a deployment that grants only `MaxLeaseTTL` (`γk.lt.cap`): the TTL is it (`leaseGrant_ttlCap`).
+Off needs none: a cap deployment has auth on (`kvInv_capAu`). -/
 def leaseGrantPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝ ∗ ∀ id : w64,
-      kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗ (⌜γk.lm = .revocable⌝ → depositAU γk id))
+  | false => iprop(∀ id : w64, kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗
+      (⌜γk.lm = .revocable⌝ → depositAU γk id))
   | true => iprop(⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝ ∗ ∀ id : w64, ∃ L₀ : List EntryModel,
       srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantG γk Gb (irrLeaseGrant id ttl) L₀) (Q id))
@@ -286,7 +287,7 @@ theorem kvHalfInv_alloc (γk : KVNames) (σ : KVState) (E : CoPset) :
 
 theorem leaseGrantPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) :
-    leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q ⊣⊢ ⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝ ∗ ∀ id : w64,
+    leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q ⊣⊢ ∀ id : w64,
       kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗ (⌜γk.lm = .revocable⌝ → depositAU γk id) := by
   unfold leaseGrantPermitM; exact .rfl
 
@@ -310,16 +311,13 @@ theorem kvOpAu_depositAU (γk : KVNames) (id : w64) (Q : KVState → IProp GF) :
   iapply kvAu1_G
   iapply kvOpAu_kvAu1 $$ H
 
-/-- **The off grant permit, from the client's lease right** (at no result), at a TTL the deployment grants
-(`hcap`: any, unless it grants only `MaxLeaseTTL`). -/
+/-- **The off grant permit, from the client's lease right** (at no result). -/
 theorem leaseGrantPermitM_false_of_right (γ : ServerRaftNames) (γk : KVNames)
-    (Gb : apply.HeaderModel → IProp GF) (ttl : w64) (hcap : γk.lt.cap = true → sint.Z ttl = 946080000) :
+    (Gb : apply.HeaderModel → IProp GF) (ttl : w64) :
     kvLeaseRight (GF := GF) γk ⊢ leaseGrantPermitM false γ γk Gb ttl (fun _ _ => iprop(□ True)) := by
   unfold kvLeaseRight
   iintro ⟨#Hg, #Hr⟩
   iapply (leaseGrantPermitM_false (GF := GF) γ γk Gb ttl (fun _ _ => iprop(□ True))).2
-  isplitr
-  · ipureintro; exact hcap
   iintro %id
   isplitl []
   · iapply kvOpAu_kvAu1

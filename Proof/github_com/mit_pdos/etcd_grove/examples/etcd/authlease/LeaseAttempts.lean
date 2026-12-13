@@ -35,7 +35,7 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
     (γa : auth.AuthNames) (who : GoString) (conn : Loc) (c : GrpcMd) (n : Nat) (ttl : w64)
     (Q : w64 → KVState → IProp GF) (Φ : LeaseGrantRespM → IProp GF)
     (hout : c = akOut who)
-    -- (#90 lease-timing, ttl-cap) OPEN, marked: a TTL the deployment grants (not threaded to the boot yet)
+    -- (#90 lease-timing, ttl-cap) a TTL the deployment grants (the program's `grantTTL`, `MaxLeaseTTL`)
     (hcap : ρ.kv.lt.cap = true → sint.Z ttl = 946080000) :
     attemptTokOk conn (akTokP γa who) ∗ auth.authPubLbM E.authMode n ∗
       □ (∀ (tok : Option GoString) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) m,
@@ -60,7 +60,7 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
   · ihave #Hr := Hright $$ %rfl
     iexists (fun _ _ => iprop(□ True))
     isplitr
-    · iapply leaseGrantPermitM_false_of_right _ _ _ _ hcap $$ Hr
+    · iapply leaseGrantPermitM_false_of_right $$ Hr
     iintro %m %_ #_ _ _ #Hck
     ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
     iapply Hno $$ %_ %_ %m Hs Hck
