@@ -478,7 +478,9 @@ request's TTL, and at the token of some attempt's metadata the caller's result (
 `requireAuthInfo`'s check relative to `n` (`leaseCheckFrom`); or an error. -/
 theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName)
     (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (n : Nat) (ttl : w64)
-    (Q : w64 → KVState → IProp GF) :
+    (Q : w64 → KVState → IProp GF)
+    -- (#90 lease-timing, ttl-cap) OPEN, marked: a TTL the deployment grants (not threaded to the boot yet)
+    (hcap : ρ.kv.lt.cap = true → sint.Z ttl = 946080000) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ lessorRemoteAtC l conn [addr] ∗ auth.authPubLbM E.authMode n ∗
       isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseGrant" (etcdLeaseGrantSpecOn T E ρ γl) ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
@@ -527,7 +529,7 @@ theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoStrin
     ihave #Hr := Hright $$ %rfl
     iexists (fun _ _ => iprop(□ True))
     isplitr
-    · iapply leaseGrantPermitM_false_of_right $$ Hr
+    · iapply leaseGrantPermitM_false_of_right _ _ _ _ hcap $$ Hr
     iintro %m %Hid #Hre Hlive - #Hck
     isplitr
     · ipureintro; exact Hid
@@ -541,6 +543,8 @@ theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoStrin
   iexists Q
   isplitr
   · simp only [leaseGrantPermitM]
+    isplitr
+    · ipureintro; exact hcap
     iintro %id
     ihave Hau1 := Hau $$ %id
     ihave H := clientOpAuOn_attempt T E ρ conn om md _ (Q id) $$ Hmd Hau1

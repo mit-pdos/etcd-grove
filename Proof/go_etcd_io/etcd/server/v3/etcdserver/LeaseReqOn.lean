@@ -43,13 +43,16 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 theorem irrLeaseGrant_kind (id ttl : w64) : apply.dispatchKind (irrLeaseGrant id ttl) = .leaseGrant := by
   simp [apply.dispatchKind, irrLeaseGrant, apply.irrEmpty]
 
-/-- (#90 lease-timing, ledger Session 63) **OPEN: the grant permit's TTL fact** (`ttlCapReq`: in a deployment that
-grants only `MaxLeaseTTL`, `γk.lt.cap`, a grant's TTL is it). The KV leg (`kvInv`'s `ttlNxLog`) takes it at the two
-grant producers (`EtcdServer.LeaseGrant`'s proposal, auth off; `leaseGrantPermit_reqPropOk`, auth on); the next step
-moves it into `leaseGrantPermitM` (`⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝`, trivial at every deployment so far,
-`cap = false`), and this `sorry` goes. -/
-theorem leaseGrant_ttlCap (γk : KVNames) (id ttl : w64) : ttlCapReq γk.lt.cap (irrLeaseGrant id ttl) := by
-  sorry
+/-- (#90 lease-timing, ledger Session 63) **The grant permit's TTL fact** (`ttlCapReq`: in a deployment that
+grants only `MaxLeaseTTL`, `γk.lt.cap`, a grant's TTL is it), from the permit's (`leaseGrantPermitM`'s
+`⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝`). The KV leg (`kvInv`'s `ttlNxLog`) takes it at the two grant
+producers (`EtcdServer.LeaseGrant`'s proposal, auth off; `leaseGrantPermit_reqPropOk`, auth on). -/
+theorem leaseGrant_ttlCap (γk : KVNames) (id ttl : w64) (hcap : γk.lt.cap = true → sint.Z ttl = 946080000) :
+    ttlCapReq γk.lt.cap (irrLeaseGrant id ttl) := by
+  intro hc _ g hg
+  simp only [irrLeaseGrant, Option.some.injEq] at hg
+  subst hg
+  exact hcap hc
 
 /-- **A revocable-mode grant's write grant tells its update the id is fresh** (auth-lease S4, the
 thaw of 2026-11-18): no key had the lease `id` at any revision up to the state `σ` it fires at. -/
@@ -82,13 +85,15 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 the member fixes (`∀ id`: the generated id is not known to the caller); off (#90, the deposited-update
 design, ledger 2026-12-07) with, in the revocable mode, the lease's deposited
 revocation (`depositAU`), which the server fires when the lease expires; on, told its grant at the
-caller's binding `Gb` and its lower bound `L₀` of the requested log (`writeGrantG`). -/
+caller's binding `Gb` and its lower bound `L₀` of the requested log (`writeGrantG`). (#90 lease-timing) In both modes
+with the TTL fact of a deployment that grants only `MaxLeaseTTL` (`γk.lt.cap`): the TTL is it (`leaseGrant_ttlCap`). -/
 def leaseGrantPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(∀ id : w64, kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗
-      (⌜γk.lm = .revocable⌝ → depositAU γk id))
-  | true => iprop(∀ id : w64, ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
+  | false => iprop(⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝ ∗ ∀ id : w64,
+      kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗ (⌜γk.lm = .revocable⌝ → depositAU γk id))
+  | true => iprop(⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝ ∗ ∀ id : w64, ∃ L₀ : List EntryModel,
+      srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantG γk Gb (irrLeaseGrant id ttl) L₀) (Q id))
 
 /-- **What `LeaseRevoke` of the lease `id` needs, in the auth mode `on`** (`leaseGrantPermitM`'s; off its
@@ -281,7 +286,7 @@ theorem kvHalfInv_alloc (γk : KVNames) (σ : KVState) (E : CoPset) :
 
 theorem leaseGrantPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) :
-    leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q ⊣⊢ ∀ id : w64,
+    leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q ⊣⊢ ⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝ ∗ ∀ id : w64,
       kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗ (⌜γk.lm = .revocable⌝ → depositAU γk id) := by
   unfold leaseGrantPermitM; exact .rfl
 
@@ -305,13 +310,16 @@ theorem kvOpAu_depositAU (γk : KVNames) (id : w64) (Q : KVState → IProp GF) :
   iapply kvAu1_G
   iapply kvOpAu_kvAu1 $$ H
 
-/-- **The off grant permit, from the client's lease right** (at no result). -/
+/-- **The off grant permit, from the client's lease right** (at no result), at a TTL the deployment grants
+(`hcap`: any, unless it grants only `MaxLeaseTTL`). -/
 theorem leaseGrantPermitM_false_of_right (γ : ServerRaftNames) (γk : KVNames)
-    (Gb : apply.HeaderModel → IProp GF) (ttl : w64) :
+    (Gb : apply.HeaderModel → IProp GF) (ttl : w64) (hcap : γk.lt.cap = true → sint.Z ttl = 946080000) :
     kvLeaseRight (GF := GF) γk ⊢ leaseGrantPermitM false γ γk Gb ttl (fun _ _ => iprop(□ True)) := by
   unfold kvLeaseRight
   iintro ⟨#Hg, #Hr⟩
   iapply (leaseGrantPermitM_false (GF := GF) γ γk Gb ttl (fun _ _ => iprop(□ True))).2
+  isplitr
+  · ipureintro; exact hcap
   iintro %id
   isplitl []
   · iapply kvOpAu_kvAu1
@@ -322,8 +330,8 @@ theorem leaseGrantPermitM_false_of_right (γ : ServerRaftNames) (γk : KVNames)
 
 theorem leaseGrantPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) :
-    leaseGrantPermitM (GF := GF) true γ γk Gb ttl Q ⊣⊢ ∀ id : w64, ∃ L₀ : List EntryModel,
-      srvReqLogLb γ L₀ ∗
+    leaseGrantPermitM (GF := GF) true γ γk Gb ttl Q ⊣⊢ ⌜γk.lt.cap = true → sint.Z ttl = 946080000⌝ ∗
+      ∀ id : w64, ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantG γk Gb (irrLeaseGrant id ttl) L₀) (Q id) :=
   .rfl
 
@@ -341,7 +349,10 @@ theorem leaseGrantPermitM_mono (on : Bool) (γ : ServerRaftNames) (γk : KVNames
   cases on
   · unfold leaseGrantPermitM; exact .rfl
   unfold leaseGrantPermitM
-  iintro H %id
+  iintro ⟨%hcap, H⟩
+  isplitr
+  · ipureintro; exact hcap
+  iintro %id
   icases H $$ %id with ⟨%L₀, #HL₀, Hau⟩
   iexists L₀
   iframe HL₀
@@ -371,7 +382,10 @@ theorem leaseGrantPermitM_mono_with (on : Bool) (γ : ServerRaftNames) (γk : KV
   cases on
   · unfold leaseGrantPermitM; exact sep_elim_right
   unfold leaseGrantPermitM
-  iintro ⟨#HP, H⟩ %id
+  iintro ⟨#HP, %hcap, H⟩
+  isplitr
+  · ipureintro; exact hcap
+  iintro %id
   icases H $$ %id with ⟨%L₀, #HL₀, Hau⟩
   iexists L₀
   iframe HL₀
@@ -413,7 +427,8 @@ def revokeQhOn (γk : KVNames) (id : w64) (γc : GName) (Q : KVState → IProp G
 id's claim right (`grantIdOwn`, the off proposal's), (#90 pg67) and a revocable grant's time bound `τ0`. -/
 theorem leaseGrantPermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     (Gb Gb' : apply.HeaderModel → IProp GF) (id ttl : w64) (Q : w64 → KVState → IProp GF) (γc γg : GName)
-    (τ0 : Rat) (hb : ∀ hm, Gb' hm ⊢ Gb hm) (hg : grantPropOk γk.lm (irrLeaseGrant id ttl)) :
+    (τ0 : Rat) (hb : ∀ hm, Gb' hm ⊢ Gb hm) (hg : grantPropOk γk.lm (irrLeaseGrant id ttl))
+    (hcap : γk.lt.cap = true → sint.Z ttl = 946080000) :
     (∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantG γk Gb (irrLeaseGrant id ttl) L₀) (Q id)) ∗
       grantIdOwn γk (irrLeaseGrant id ttl) ∗
@@ -430,7 +445,7 @@ theorem leaseGrantPermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
         grantOutK γk (apply.withHeader (irrLeaseGrant id ttl) hm) τ0 γg L) := rfl
   rw [hq]
   iapply reqPropOkM_true_writeL γ γk Gb' (irrLeaseGrant id ttl) (.leaseGrant id ttl) (Q id) γc γg τ0 L₀
-    (Or.inr (Or.inl hg)) hop (rqShape_grant _ _ hg) rfl (leaseGrant_ttlCap γk id ttl) $$ [$Hrt $HL₀ $Hau $Hgo]
+    (Or.inr (Or.inl hg)) hop (rqShape_grant _ _ hg) rfl (leaseGrant_ttlCap γk id ttl hcap) $$ [$Hrt $HL₀ $Hau $Hgo]
 
 /-- **A revocation's permit is its proposal in the mode `on`.** -/
 theorem leaseRevokePermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)

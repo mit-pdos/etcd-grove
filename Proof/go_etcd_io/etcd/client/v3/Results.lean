@@ -4237,7 +4237,9 @@ server's model, with the lessor contract's run resource `S`: `LeaseServer.LeaseG
 header persisted, is the reply's message. -/
 theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool) (hNx : E.Nx = srvApi.kvNx γr)
-    (hau : ρ.kv.au = false) (S : IProp GF) :
+    (hau : ρ.kv.au = false) (S : IProp GF)
+    -- (#90 lease-timing, ttl-cap) OPEN, marked: the deployment grants any TTL (not threaded to the boot yet)
+    (hcap : ρ.kv.lt.cap = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLessorM ρ.kv.au s E ρ S ∗ kvLeaseRight ρ.kv ⊢
       grpcHandlerOwnOk (lp @!! go.GoType.PointerType
@@ -4262,7 +4264,7 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
   · iframe; iframe #
     try isplitr
     try (ipureintro; trivial)
-    iapply leaseGrantPermitM_false_of_right
+    iapply leaseGrantPermitM_false_of_right _ _ _ _ (fun h => by rw [hcap] at h; cases h)
     iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩

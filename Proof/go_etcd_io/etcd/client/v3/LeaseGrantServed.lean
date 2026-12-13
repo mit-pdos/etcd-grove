@@ -126,7 +126,9 @@ contract's filter `R`, which the caller shows (`etcdLeaseGrantSpecGR`). -/
 theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool)
     (hNx : E.Nx = srvApi.kvNx γr) (hau : ρ.kv.au = false) (S : IProp GF)
-    (G : w64 × w64 → w64 → IProp GF) [∀ m id, Persistent (G m id)] (R : w64 × w64 → Prop) :
+    (G : w64 × w64 → w64 → IProp GF) [∀ m id, Persistent (G m id)] (R : w64 × w64 → Prop)
+    -- (#90 lease-timing, ttl-cap) OPEN, marked: the deployment grants any TTL (not threaded to the boot yet)
+    (hcap : ρ.kv.lt.cap = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.lessorGrantOkGM ρ.kv.au s E ρ S G R ⊢
       grpcHandlerOwnOk (lp @!! go.GoType.PointerType
@@ -155,7 +157,7 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   · iframe; iframe #
     isplitr
     · ipureintro; exact HRm
-    iapply leaseGrantPermitM_false_of_right
+    iapply leaseGrantPermitM_false_of_right _ _ _ _ (fun h => by rw [hcap] at h; cases h)
     iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
@@ -207,7 +209,9 @@ revocable lease mode): the caller's `realTimeLbKO ρ.kv oτ` is handed to the gr
 theorem etcd_leaseGrantHandlerOkPromise (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (on : Bool)
     (hNx : E.Nx = srvApi.kvNx γr) (hau : ρ.kv.au = false) (hlm : ρ.kv.lm = .revocable) (S : IProp GF)
-    (G : w64 × w64 → w64 → IProp GF) [∀ m id, Persistent (G m id)] (R : w64 × w64 → Prop) :
+    (G : w64 × w64 → w64 → IProp GF) [∀ m id, Persistent (G m id)] (R : w64 × w64 → Prop)
+    -- (#90 lease-timing, ttl-cap) OPEN, marked: the deployment grants any TTL (not threaded to the boot yet)
+    (hcap : ρ.kv.lt.cap = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.lessorGrantOkGM ρ.kv.au s E ρ S G R ⊢
       grpcHandlerOwnOk (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) (lp @!! go.GoType.PointerType
@@ -234,7 +238,7 @@ theorem etcd_leaseGrantHandlerOkPromise (lp s : Loc) (A : v3rpc.KVAns GF) (cid m
   · iframe; iframe #
     isplitr
     · ipureintro; exact HRm
-    iapply leaseGrantPermitM_false_of_right
+    iapply leaseGrantPermitM_false_of_right _ _ _ _ (fun h => by rw [hcap] at h; cases h)
     iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩

@@ -300,6 +300,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
     -- commit, its result left at a token; in the revocable mode the lease's deposited revocation
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     iunfold leaseGrantPermitM at Hperm
+    icases Hperm with ⟨%hcapT, Hperm⟩
     ispecialize Hperm $$ %i
     icases Hperm with ⟨Hau, Hdep⟩
     ihave Hdo : grantDepOwn ρ.kv rq $$ [Hdep]
@@ -339,7 +340,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
           · isplitr
             · iintro %_; iexact Hrt
             iintro %j %hj; cases hj
-          ipureintro; exact ⟨Or.inl ⟨Hgp, leaseGrant_ttlCap ρ.kv i ttl⟩, Hshape, hop, rfl⟩
+          ipureintro; exact ⟨Or.inl ⟨Hgp, leaseGrant_ttlCap ρ.kv i ttl hcapT⟩, Hshape, hop, rfl⟩
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)
@@ -429,6 +430,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
     -- (auth-lease S3b) the client's update at the id the loop fixed, fired at the commit
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     iunfold leaseGrantPermitM at Hperm
+    icases Hperm with ⟨%hcapT, Hperm⟩
     ispecialize Hperm $$ %i
     imod Hcred with Hc
     imod kvResTok_alloc (GF := GF) with ⟨%γg, Htokg⟩
@@ -438,7 +440,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hperm]
       · iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv _ _ i ttl Q γc γg ((oτ0.getD 0 : Nat) : Rat)
-          (fun _ => BIBase.Entails.rfl) Hgp
+          (fun _ => BIBase.Entails.rfl) Hgp hcapT
         iframe Hperm Hgo
         iintro %_; iexact Hrt
       iexists _; iexact Header
