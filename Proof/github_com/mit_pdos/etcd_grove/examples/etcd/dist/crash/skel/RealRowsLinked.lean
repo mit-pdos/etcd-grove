@@ -123,6 +123,15 @@ def member (a : Inputs) : ImgR etcdDistGF :=
           (c.tornF (memberIdD d i)) w ∗
         ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) w⌝) }
 
+/-- (I-S, I-W; WAL lead 81) **The member's non-return witness is its torn flag's lower bound** (what the restart's
+open takes as its `nr` premise, `restart_wal_open`). `NR` is still `ImgR.ofParts`'s `False`: the data store's open
+(`dataOpen`'s `NR` arm, agy-1's `W*`) is not ported yet; once it is, `NR := fun _ _ => monoNatLbOwn (c.tornF
+(memberIdD d i)) 1` and this is `.rfl`. -/
+theorem member_nrLb (a : Inputs) (L : GooseLocalGS etcdDistGF) (w : WalAbs) :
+    (member c d bl i a).NR L w ⊢ monoNatLbOwn (c.tornF (memberIdD d i)) 1 := by
+  show (iprop(False) : IProp etcdDistGF) ⊢ _
+  iintro %h; exact h.elim
+
 /-- The early crashes' images have no `Save`. -/
 theorem unsaved_of {w : WalAbs} (h : w = .none ∨ ∃ md, w = .made md [] 0) : ¬ WalKeepR.walSavedAbs w := by
   rcases h with rfl | ⟨md, rfl⟩ <;> intro h <;> exact h
