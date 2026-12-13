@@ -52724,3 +52724,14 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
+
+### 2026-12-13 · I-S, I-B · Account for both invariant openings in the live snapshot take
+
+- `SrvStore.take.law` previously accepted one later credit. The born store's
+  live take opens the backend handle registry to obtain the ceiling and then
+  opens the snapshot directory with `snapDir_takeQ_mask`. Each needs a credit.
+- The live caller is `EtcdServer.applyAll.wp_proofSnapCrash`. At the step
+  before the update it can collect both credits with `wp_auto_lc 2`.
+  Pass both to the take and preserve its ticket, file and certificate result.
+- Decision for this untrusted intermediate premise only. The caller pays one
+  extra credit. The backend state, snapshot predicates and Go code are unchanged.
