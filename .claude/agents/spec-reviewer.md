@@ -16,5 +16,10 @@ reader of the spec files see them; read the Go code and the callers' proofs to c
 review and the previous round's changes, look hardest at what changed, and mark a finding already
 addressed at `HEAD` as stale. If you find a bug in the Go code, say so and check `issues/`.
 
+Check every invariant, cell or predicate with phase arms (a disjunction of states, a phase flag,
+a handover cell) against `PRINCIPLES.md`, "Invariant first": name the fact common to all arms, say which arms record
+only where a resource sits, and propose the single invariant; an arm that survives needs the fact
+only it makes true.
+
 Report, for each target: what is good, each finding (the principle, the evidence, the caller it
 affects, a concrete restatement), and the targets ranked by need of revision.

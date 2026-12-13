@@ -35,7 +35,9 @@ the function alone, is what most later revisions changed: in the plan's study of
    bodies only thread state, if they are short: a missing frame or a too-weak postcondition shows
    there first. Mode variants and special cases are instances of the one spec (a mode is part of the
    state), never a second spec beside it; a change that would start such a family, or change a
-   trusted statement, goes to the user first (`notes/spec-first-plan.md`, "Who decides").
+   trusted statement, goes to the user first (`notes/spec-first-plan.md`, "Who decides"). A new or
+   changed invariant states one fact true in every phase, not a disjunction of phases
+   (`PRINCIPLES.md`, "Invariant first").
 4. **Review before proving**: a fresh `spec-reviewer` agent on the spec, the assumed specs and the
    invariants, given the Go code and the callers, not your conclusions. It checks soundness (above
    all of the assumed specs, under concurrency) and whether the spec captures the function's
