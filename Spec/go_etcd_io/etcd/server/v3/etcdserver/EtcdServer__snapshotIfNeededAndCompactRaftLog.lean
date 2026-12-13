@@ -43,7 +43,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
     (ep : Loc) (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (γp : WTNames) (w : Nat)
     (TM : MetaCI → IProp GF) (ρ : ReqNames)
-    (sa : auth.AuthState) (q : Qp) (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (rt : w64) (k0 : Nat),
+    (sa : auth.AuthState) (q : Qp) (γn : RNNames GF) (Rm : w64 → IProp GF) (Rt : IProp GF) (Own : w64 → IProp GF) (rt : w64) (k0 : Nat),
   loopOk γ st ai →
   -- (2026-10-30, the repair: snapshots allowed) what `snapshot` takes (its spec, lean's
   -- `specFull`): the consistent index past `ai`, `Release` not failing
@@ -64,7 +64,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
       isServerM s γ ci TM E ρ γr ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `snapshot`'s `Release`'s directory at the removal facts `Rm`, supplied
       -- after the commit (`srvRmSup`), the supply's resource `Rt` given back
-      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt ∗
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt Own ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvSnapStor ms γs γr nk ai at' ∗
       isServerApplyAll s γr ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ srvSnapState s ep ms γs ai (W64 0) ∗
       srvSnapFrozen γs (uint.nat ai) ∗
@@ -77,7 +77,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
       (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa ∗
-      rnWalTokA γn (srvRAddr s) q ∗ rnWalHanded γn (uint.nat ai) ∗
+      rnWalTokA γn (srvRAddr s) q Own ∗ rnWalHanded γn (uint.nat ai) ∗
       -- (strict M1, 2026-11-06) the thread's token (`snapshot`'s, for `KV.Commit.contract`)
       apply.applyTok E ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`snapshot`'s)
@@ -86,7 +86,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
       (Val #ep))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai (W64 0) ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
-      applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa ∗ rnWalTokA γn (srvRAddr s) q ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗ ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
+      applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa ∗ rnWalTokA γn (srvRAddr s) q Own ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗ ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 
 /-- (2026-11-01, J8a-5) **Nothing due** (after a snapshot's install, `applyAll.specSnapM`): with the
 disk and in-memory snapshot indices at the applied index `ai` (and `ai + memorySnapshotCount` not

@@ -190,7 +190,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss, Hst, Hbe, Happ, Hlr, Hbr,
     Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, %Hnsw⟩, HtokR, Hso, Hcursor, HbootField,
     ⟨%rtm, Hrtm, %Hrtm⟩, #Hsup, %Hpure⟩
-  ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
+  ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   ihave #Hcv : epCsAt C.ρ.raft γn.k0 (ghostOf rp A) cs $$ []
   · rw [← hrn]; iexact Hcv
@@ -336,7 +336,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
     split
     · exact h
     · exact rtMax_ne0 (Or.inl h)
-  ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
+  ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) $$ [Hwal]
   · rw [hrn]; iexact Hwal
   obtain ⟨hg', hloop', hai', hci', hciN, hat'⟩ := Hpost
   rw [hun, Hkc.2] at hg'
@@ -570,7 +570,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss,
     Hst, Hbe, Happ, Hlr, Hbr, Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, -⟩,
     HtokR, Hso, Hcursor, HbootField, ⟨%rtm, Hrtm, %Hrtm⟩, -, %Hpure⟩
-  ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
+  ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   ihave #Hcv : epCsAt C.ρ.raft γn.k0 (ghostOf rp A) cs $$ []
   · rw [← hrn]; iexact Hcv
@@ -686,7 +686,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   · rw [← hlenCursor]; iexact Hcursor
   ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝) $$ [Hrtm']
   · iexists _; iframe Hrtm'; ipureintro; intro _; exact hmir
-  ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
+  ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) $$ [Hwal]
   · rw [hrn]; iexact Hwal
   obtain ⟨hloop', hci', -, hlen'', hlast⟩ := Hpost
   -- the image's log is raft's `A'`: both committed, of the snapshot's length
@@ -814,7 +814,7 @@ theorem applyResR_start (K : AuthC) (C : ApplyCtx GF) {k0 : Nat} (TM : MetaCI �
       epDiskSnapAddr C.ep ↦ ai ∗ epMemSnapAddr C.ep ↦ ai ∗
       rnRaftStorageAddr (srvRAddr C.s) ↦□ C.ms ∗ memSnapLb C.γs 0 ∗
       (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv C.E.γ ∗ ⌜kv = C.E.kv⌝) ∗
-      rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗
+      rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) ∗
       (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
       monoNatAuthOwn C.γr.cursor 1 P.length ∗ srvRestartAtRL lent K C.s C.γ C.ci C.b C.E C.γr k0 C.ai₀ C.c₀ C.x₀ C.γw A₀ ai C.rn.t0 C.ρ.lw ⊢
     applyResRL lent K C k0 ⟨P.length, A₀⟩ P := by
@@ -880,7 +880,7 @@ apply half and the live transport; the rest kept as `applyResStopRL lent`, which
 takes. -/
 theorem stop_split (K : AuthC) (C : ApplyCtx GF) {k0 : Nat} (rp : RestartPt) (A : List EntryModel) :
     applyResRL lent K C k0 rp A ⊢
-      rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗ srvTrStop C.s ∗ applyResStopRL lent K C k0 rp A := by
+      rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) ∗ srvTrStop C.s ∗ applyResStopRL lent K C k0 rp A := by
   unfold applyResRL applyResStopRL
   iintro ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %hB, H1, H2, H3, H4, H5, H6, H7, H8, H9,
     H10, H11, H12, Hrdk, H13, H14, H15, H16, H17, Hap, Hlb, H18, Hwt, ⟨%w, H19, -⟩, H20, H21, -, -, -, -, %hp⟩
@@ -1723,7 +1723,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     icases Hrp $$ Htrs with ⟨Hsc, HST⟩
     rw [← hST]
     (try wp_auto)
-    wp_apply hRStop Er γn (srvRAddr s) A $$ [$Hpkg $Hrn $HST $Hrunh $Hwta $Hsc $Happly $Hwstop]
+    wp_apply hRStop Er γn (srvRAddr s) A (SrvLent.ownOpt lent) $$ [$Hpkg $Hrn $HST $Hrunh $Hwta $Hsc $Happly $Hwstop]
       as ⟨Hvac, %S, %σ, HrS, Hwc, %Hsh, #Hbi, #Hwcert, #Hdag⟩
     -- the records' commit at least the ghost log: `|A₀|` and `|A|` from `raftNode.stop` (S1: until
     -- then `|A₀|` from the restart data's false row 3, `rnRestartOk_commit`)

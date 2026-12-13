@@ -47885,3 +47885,28 @@ Use sdAtR agreement to retain the installed snapshot floor in Pr and
 retain the full-length sync and history bounds at the successful read.
 The fresh path ignores the additional index. No change to the disk
 image, trusted model, or final theorem.
+## Local SaveSnap at the synced index, #92 7664956162 and 7665501335
+
+I-W, I-B, I-S. The snapshot call commits its backend before writing
+a local snapshot at ai. A receipt for every j below ai gives no receipt
+at ai. Extend srvRmSup so one invocation at the actual synced commit
+returns the caller's same Rt, a boxed Own ai for SaveSnap and the
+existing removal family for j < ai. Own is an explicit input to both
+snapshot contracts. Index rnWalTokA by that same Own and retain the
+node's equality γ.sdo = Own alongside the conversion to γ.walK.sd and
+the boot guard. Keep plain callers at Own := fun _ => True. The lent
+producer owes the endpoint at its generation's floor. No change to a
+file-system operation, its trusted statement or a removal threshold.
+
+## Retain the synced local snapshot hook through the run loop, #92 7665505012
+
+I-S, I-W. A node has one local snapshot hook throughout a run.
+Carry it as SrvLent.Own through the built, run, job and stop rows,
+including the crash walk. The apply token ties it to the actual
+RNNames.sdo, so no extra equality in the member relation is needed.
+SrvLent.rmOpt must now supply that mode's own-index evidence from
+the same sync as its removal facts. Keep both first-start built rows
+parametric in that hook with a trivial default. The plain mode and
+the current restart constructor instantiate their existing trivial
+hook until node start binds the concrete store hook. No new ghost
+state, trusted assumption or change to an operation's code.
