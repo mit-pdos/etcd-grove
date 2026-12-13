@@ -8,7 +8,9 @@ description: Clean up this repository's proofs — delete what no result needs (
 **Goal:** less proof for the same results. Remove what nothing needs: lemmas, definitions,
 instances and files that no result uses and that no planned proof will use. Before deleting, check
 whether an unfinished proof's `sorry` or a plan in `notes/` still needs it. Make what stays
-simpler: invariants with fewer cases or conjuncts, intermediate specs that say only what their
+simpler: invariants with fewer cases or conjuncts (above all, an invariant written as a
+disjunction of phases or a handover cell with arms, restated as the one fact true in every phase:
+the spec skill's `PRINCIPLES.md`, "Invariant first"), intermediate specs that say only what their
 callers use, proofs that are shorter or more direct. How to get there is up to you.
 
 **Read first:** `examples/README.md`, the index of cleanups the user picked as the kind wanted, each

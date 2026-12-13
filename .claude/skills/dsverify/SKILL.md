@@ -62,7 +62,8 @@ skill's files say otherwise (`KitLibs`, working hypotheses), that rule is the di
    mention many subsystems (the start lemma, each machine's main, the server's constructor, the
    protocol invariant) and give each subsystem its sealed slots before writing them.
 6. **Interface → Review → Freeze → Prove** (`SPEC-FIRST.md`), per stage. The interface (hub
-   statements, cross-package invariants in full, cross-package specs) before any proof; one fresh
+   statements, cross-package invariants in full, each one fact true in every phase, not a
+   disjunction of phases: the spec skill's `PRINCIPLES.md`, "Invariant first", cross-package specs) before any proof; one fresh
    review round and a check of its repairs; every hypothesis you introduced attacked before the
    freeze; the freeze tagged `stageN-frozen` before Prove starts (no proof agent before the tag:
    `SPEC-FIRST.md`, "The proof gate"); then one agent per package writes its internal specs and

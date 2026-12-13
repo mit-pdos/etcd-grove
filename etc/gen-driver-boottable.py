@@ -15,7 +15,8 @@ Each driver is one entry of `DRIVERS` (`Driver`): the part `Net/`'s library driv
 `examples/net/<driver>` (notes/library-drivers.md), from their server command's table, and vr's
 `vsrnet` (the part `Vr/`, notes/vr-plain-plan.md), paxos's `paxosnet` (the part `Paxos/`,
 notes/paxos-plain-plan.md), swiftpaxos's `swiftnet` (the part `SwiftPaxos/`,
-notes/swiftpaxos-plain-plan.md), craq's `craqnet` (the part `Craq/`, notes/craq-plain-plan.md), epaxos's `epaxosnet` (the part
+notes/swiftpaxos-plain-plan.md), craq's `craqnet` (the part `Craq/`, notes/craq-plain-plan.md), chord's `chordnet` (the part `Chord/`,
+notes/chord-plain-plan.md), epaxos's `epaxosnet` (the part
 `Epaxos/`, notes/epaxos-plain-plan.md), rabia's `rabianet` (the part `Rabia/`, notes/rabia-plain-plan.md), hraft's `hraftnet` and
 `rserver` (the part `Hraft/`, notes/hraft-plain-plan.md) and quepaxa's `quepaxanet` (the part `QuePaxa/`,
 notes/quepaxa-plain-plan.md). A new example adds an entry.
@@ -111,6 +112,15 @@ DRIVERS={
                   source="`paxosnet`'s `PkgTable.lean`: every machine runs `paxosnet`'s initialization,"
                   " then its entry point",
                   owned_doc="`paxosnet` alone: every other package's first initialization is its"
+                  " `wp_initialize'` (the machine's package state, `ownGoState`, handed to the entry"
+                  " point after it)",
+                  g_off_le=True),
+  'chord': Driver(root='Chord', pkg='github_com.armon.go_chord.examples.chordnet',
+                  dir='github_com/armon/go_chord/examples/chordnet', table='PkgTable.lean', owned=[],
+                  name='chordnet', title='chord',
+                  source="`chordnet`'s `PkgTable.lean`: every machine runs `chordnet`'s initialization,"
+                  " then its entry point",
+                  owned_doc="`chordnet` alone: every other package's first initialization is its"
                   " `wp_initialize'` (the machine's package state, `ownGoState`, handed to the entry"
                   " point after it)",
                   g_off_le=True),

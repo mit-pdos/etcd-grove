@@ -143,7 +143,8 @@ Work from the functions the PR is about outward, callees before callers where bo
   existing style (`axiom <fn>.wp_proof` in `Proof/<pkg>/<fn>.lean`). A callee the PR changed is
   used through its new spec from this step. A new postulate is part of what the reviewer audits.
 - **Invariants**: reuse the package's `Inv*` files. If the PR changes shared state (a struct's fields,
-  a lock's protected set, a channel's protocol), the invariant changes with it: say how, and treat
+  a lock's protected set, a channel's protocol), the invariant changes with it (still one fact
+  true in every phase, not a new arm: the spec skill's `PRINCIPLES.md`, "Invariant first"): say how, and treat
   every other function that touches that state as a caller (step 6), changed by the PR or not.
 
 Follow CLAUDE.md for the files (Spec/Proof layout, modules, `proj_simps`, `word`), and add each new

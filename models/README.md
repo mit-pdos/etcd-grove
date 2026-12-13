@@ -376,6 +376,17 @@ reaches one: every translated `PbModelIsInit` (158 of them, 2026-12-04) is the c
 reaches the stuck load (`notes/decisions.md`, "`PbMarshalFailOk`: what is provable"). A translated type with a
 required field needs this initializer modelled first.
 
+**Planned, not started: the text format** (2026-12-11, coordinator-E #92, M1's csStr). protojson and prototext are not
+covered (`protobuf/pbgen_core.py`), so every message `String()` is a trust-boundary axiom: `RangeRequest.String.wp_proof`
+(`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeRequest__String.lean`) and `raftpb.ConfState.String.wp_proof`
+(`Proof/go_etcd_io/raft/v3/raftpb/ConfState__String.lean`), each "some string, reads only". Their retirement plan: pbgen
+generates a text formatter per message (`PbModelText`, under the same build tag), and `impl.MessageStringOf` /
+`prototext.Format` become entry points of this model that call it. Trusted: pbgen's claim to match v1.36.12's text output
+up to `detrand`'s whitespace (evidence: differential tests against the real `Format`, as for the binary coders),
+including `marshalUnknown`'s panics on malformed unknown bytes. Lean: each message's text method over strconv/strings,
+and the unknown-field walker over pbcodec's `ConsumeTag`/`SkipField` and `ufWire`. Estimate 4-6 days
+(`/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`, "(B) verification attempt").
+
 ## The other kinds of trusted model
 
 Kept where Perennial's layout puts them, not here:
