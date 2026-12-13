@@ -876,6 +876,16 @@ theorem revokedK_of_gone (γr : ReadNames) (γl : GName) (id : w64) (hlm : γr.k
     have hn : id ∉ (kvLeases γr.kv Pg).ids := fun h => hout ((hx id).1 ((hcx id).2 ((hcg id).1 h)))
     iapply (revokedK_of_logRevoked γr.raft γr.kv Pg id hlm (hrev Pg (List.prefix_refl _) hn)) $$ Hinv Hr HPg
 
+/-- (#90 lease-timing, the TTL tie, ledger Session 62) **THE KV FACT, open: a committed log's grants are at
+`MaxLeaseTTL` in a deployment that grants only it (`γk.lt.cap`), and the cluster's minimum TTL is at most it** (`ttlNxLog`, with `kvLeases_ttlNx`
+for its table). The one point the server's TTL pin (`srvWlt`, `srvGrantTtlEv`) takes the KV leg from: the parallel
+session (`.wt/ttl`) proves it from `kvInv`'s conjuncts (the committed log's `ttlNxLog`, from `reqPropOkL`'s TTL conjunct
+and the grant permit; the minimum's bound). Until then `sorry`. -/
+theorem kv_ttlNx_lb (γ : ServerRaftNames) (γk : KVNames) (P : List EntryModel) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRLogLb γ P ={⊤}=∗
+      ⌜(γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000) ∧ ttlNxLog γk.lt.cap P⌝ := by
+  sorry
+
 /-- (#90 S8c, 5e texts 3 and 4′, ledger pg70; pg74) **A grant entry's evidence at the KV invariant**: for a committed
 grant `m` after `A`, the server's grant evidence (`srvGrantEv`) at the claim `kvClaim γk A` and TTL evidence
 (`srvGrantTtlEv`) of its grant `g`, given (in a revocable deployment) that the table after `m` holds `g`
@@ -888,6 +898,12 @@ theorem kv_grantEvs_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
         ⌜γk.lm = .revocable → (g.id, g.ttl) ∈ kvLeases γk (A ++ [m])⌝ -∗
         srvGrantEv γk g.id (uint.nat (kvClaim γk A)) ∗ srvGrantTtlEv γk g.id g.ttl T i := by
   iintro #Hinv #Hr #HA
+  -- (#90 lease-timing, the TTL tie) the grant's lessor TTL at the cap when `γk.lt.cap` (the KV fact, `kv_ttlNx_lb`)
+  imod kv_ttlNx_lb γ γk (A ++ [m]) $$ Hinv HA with %hnxL
+  have hcap : ∀ g : apply.LeaseGrantModel, rq.leaseGrant = some g → γk.lt.cap = true →
+      sint.Z (lease.grantTTL γk.lt.mt g.ttl) = 946080000 := fun g hg hnx =>
+    grantTTL_cap _ _ (hnxL.1 hnx)
+      (hnxL.2 m (List.mem_append_right _ (List.mem_singleton_self _)) hnx ht hd rq g hdec hk hg)
   by_cases hrev : γk.lm = .revocable
   · cases hgl : rq.leaseGrant with
     | none =>
@@ -925,6 +941,7 @@ theorem kv_grantEvs_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
         iexists P
         iframe HP
         ipureintro
+        refine ⟨?_, hcap g0 hgl⟩
         rw [h5]
         exact hm
   · imodintro
@@ -935,6 +952,6 @@ theorem kv_grantEvs_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
       itrivial
     · unfold srvGrantTtlEv
       rw [if_neg hrev]
-      itrivial
+      ipureintro; exact hcap g hg
 
 end defs

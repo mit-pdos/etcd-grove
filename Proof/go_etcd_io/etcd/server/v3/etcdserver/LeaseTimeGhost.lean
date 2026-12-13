@@ -877,12 +877,14 @@ theorem srvWlg_nonRev (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 :
   iintro -; itrivial
 
 /-- (#90 pg53, S8c) **The server's TTL pin**: in a revocable deployment `t` is the lessors' TTL of `id`'s committed
-request (`ttlK`'s content); `True` otherwise. -/
+request (`ttlK`'s content). (#90 lease-timing, the TTL tie, ledger Session 62) In every mode, `t` is `MaxLeaseTTL` in a
+deployment that grants only it (`γk.lt.cap`: the pin's law `srvWlt_nx`, what `xhistOk_ttl_nx` takes). -/
 def srvWlt (γk : KVNames) (γl : GName) (id : w64) (t : Int) : IProp GF :=
   if γk.lm = .revocable then
     iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
-      ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝)
-  else iprop(True)
+      ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr) ∧
+        (γk.lt.cap = true → t = 946080000)⌝)
+  else iprop(⌜γk.lt.cap = true → t = 946080000⌝)
 
 instance srvWlt_persistent (γk : KVNames) (γl : GName) (id : w64) (t : Int) :
     Persistent (srvWlt (GF := GF) γk γl id t) := by
@@ -894,10 +896,61 @@ theorem srvWlt_elim (γk : KVNames) (γl : GName) (id : w64) (t : Int) :
       monoListLbOwn γk.rlog P ∗ ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝ := by
   unfold srvWlt
   split
-  · iintro H %_; iexact H
+  · iintro H %_
+    icases H with ⟨%P, %tr, #HP, %h⟩
+    iexists P, tr
+    iframe HP
+    ipureintro; exact ⟨h.1, h.2.1⟩
   · rename_i h
     iintro - %h'
     iexfalso; ipureintro; exact h h'
+
+/-- (#90 lease-timing, the TTL tie, ledger Session 62) **The server's TTL pin's law**: what the pin holds of a TTL is
+`MaxLeaseTTL` in a deployment that grants only it (`γk.lt.cap`). -/
+theorem srvWlt_nx (γk : KVNames) (γl : GName) (id : w64) (t : Int) :
+    srvWlt (GF := GF) γk γl id t ⊢ ⌜γk.lt.cap = true → t = 946080000⌝ := by
+  unfold srvWlt
+  split
+  · iintro H
+    icases H with ⟨%P, %tr, -, %h⟩
+    ipureintro; exact h.2.2
+  · iintro %h
+    ipureintro; exact h
+
+/-- (#90 lease-timing, the TTL tie) **The pin's law as `lease.xhistOk_ttl_nx`/`lease.ttlRec_nx` take it**, at
+`nx = γk.lt.cap`. -/
+theorem srvWlt_law (γk : KVNames) (γl : GName) :
+    ⊢ □ (∀ (id' : w64) (t' : Int), srvWlt (GF := GF) γk γl id' t' -∗
+      ⌜γk.lt.cap = true → t' = 946080000⌝) := by
+  imodintro
+  iintro %id' %t' H
+  iapply srvWlt_nx γk γl id' t'
+  iexact H
+
+/-- (#90 lease-timing, the TTL tie, ledger Session 62) **Every entry of a lease's expiry history of the server's lessor
+has the cap as its TTL in a deployment that grants only it** (`lease.xhistOk_ttl_nx` at the server's pin `srvWlt γk`, with its
+law `srvWlt_law`): what `Lease.Remaining`'s caller, holding the lessor's TTL pin (`srvLessorEpoch_ttlNx`,
+`srvLpFix.ttlNx`) and an entry of the history the time invariant keeps, reads for `Remaining_pos`'s
+`⌜t = 946080000⌝` when `γk.lt.cap`. The pin: `srvLessorEpoch_ttlPin`/`srvLpFix.ttlPin` (InvApplier). -/
+theorem srv_xhist_ttl_nx (γk : KVNames) (γl : GName) (id : w64) (h : List lease.XEntry)
+    (Es : GMap Nat (Rat × Int × Int)) (i : Nat) (x : lease.XEntry) (hx : h[i]? = some x) :
+    lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ∗ lease.xhistOk γl id h Es ⊢
+      ▷ ⌜γk.lt.cap = true → x.t = 946080000⌝ := by
+  iintro ⟨#Hp, Hh⟩
+  iapply (lease.xhistOk_ttl_nx (GF := GF) γl (srvWlt γk) γk.lt.cap id h Es i x hx)
+  isplitr
+  · iexact Hp
+  isplitr [Hh]
+  · iapply (srvWlt_law (GF := GF) γk γl)
+  · iexact Hh
+
+/-- (#90 lease-timing, the TTL tie) **A grant's lessor TTL at `MaxLeaseTTL`**: `grantTTL mt ttl` is the request's
+`ttl` when the minimum `mt` is at most it. -/
+theorem grantTTL_cap (mt ttl : w64) (hmt : sint.Z mt ≤ 946080000) (ht : sint.Z ttl = 946080000) :
+    sint.Z (lease.grantTTL mt ttl) = 946080000 := by
+  unfold lease.grantTTL
+  rw [if_neg (by omega)]
+  exact ht
 
 /-- (#90 S8c, 5e text 4′, ledger pg70, coordinator-E #84 7610566420) **The server's evidence of a grant of `id` at the
 claim `ε`** (`E.GrantEv`, `srvLpFix`): in a revocable deployment at a claim past `0`, a committed prefix `P` at the
@@ -932,11 +985,13 @@ theorem srvWlg_of_grantEv (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (h
 
 /-- (#90 S8c, ledger pg53 (B)) **The server's evidence of a grant of `id` at the request TTL `ttl`**
 (`E.GrantTtlEv`, `srvLpFix`): in a revocable deployment, a committed prefix whose lease table holds `(id, ttl)`;
-`True` otherwise. Persistent. -/
+`True` otherwise. Persistent. (#90 lease-timing, the TTL tie, ledger Session 62) In every mode, the lessor's TTL
+`grantTTL mt ttl` is `MaxLeaseTTL` in a deployment that grants only it (`γk.lt.cap`), for `srvWlt`'s. -/
 def srvGrantTtlEv (γk : KVNames) (id ttl : w64) (_T : List w64) (_i : Nat) : IProp GF :=
   if γk.lm = .revocable then
-    iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P⌝)
-  else iprop(True)
+    iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P ∧
+      (γk.lt.cap = true → sint.Z (lease.grantTTL γk.lt.mt ttl) = 946080000)⌝)
+  else iprop(⌜γk.lt.cap = true → sint.Z (lease.grantTTL γk.lt.mt ttl) = 946080000⌝)
 
 instance srvGrantTtlEv_persistent (γk : KVNames) (id ttl : w64) (T : List w64) (i : Nat) :
     Persistent (srvGrantTtlEv (GF := GF) γk id ttl T i) := by
@@ -985,11 +1040,13 @@ theorem ttlRec_of_grantTtlEv (γk : KVNames) (γl : GName) (id ttl : w64) (T : L
       lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) := by
   by_cases hrv : γk.lm = .revocable
   · have e1 : srvGrantTtlEv (GF := GF) γk id ttl T i =
-        iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P⌝) := by
+        iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P ∧
+          (γk.lt.cap = true → sint.Z (lease.grantTTL γk.lt.mt ttl) = 946080000)⌝) := by
       unfold srvGrantTtlEv; rw [if_pos hrv]
     have e2 : srvWlt (GF := GF) γk γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) =
         iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
-          ⌜(id, tr) ∈ kvLeases γk P ∧ sint.Z (lease.grantTTL γk.lt.mt ttl) = sint.Z (lease.grantTTL γk.lt.mt tr)⌝) := by
+          ⌜(id, tr) ∈ kvLeases γk P ∧ sint.Z (lease.grantTTL γk.lt.mt ttl) = sint.Z (lease.grantTTL γk.lt.mt tr) ∧
+            (γk.lt.cap = true → sint.Z (lease.grantTTL γk.lt.mt ttl) = 946080000)⌝) := by
       unfold srvWlt; rw [if_pos hrv]
     rw [e1]
     iintro ⟨#Hp, %P, #HP, %hP⟩
@@ -999,14 +1056,19 @@ theorem ttlRec_of_grantTtlEv (γk : KVNames) (γl : GName) (id ttl : w64) (T : L
     imodintro
     iexists P, ttl
     iframe HP
-    ipureintro; exact ⟨hP, rfl⟩
-  · have e2 : srvWlt (GF := GF) γk γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) = iprop(True) := by
+    ipureintro; exact ⟨hP.1, rfl, hP.2⟩
+  · have e1 : srvGrantTtlEv (GF := GF) γk id ttl T i =
+        iprop(⌜γk.lt.cap = true → sint.Z (lease.grantTTL γk.lt.mt ttl) = 946080000⌝) := by
+      unfold srvGrantTtlEv; rw [if_neg hrv]
+    have e2 : srvWlt (GF := GF) γk γl id (sint.Z (lease.grantTTL γk.lt.mt ttl)) =
+        iprop(⌜γk.lt.cap = true → sint.Z (lease.grantTTL γk.lt.mt ttl) = 946080000⌝) := by
       unfold srvWlt; rw [if_neg hrv]
-    iintro ⟨#Hp, -⟩
+    rw [e1]
+    iintro ⟨#Hp, %hnx⟩
     iapply lease.ttlRec_of_pin γl (srvWlt γk) id _
     iframe Hp
     rw [e2]
-    imodintro; itrivial
+    imodintro; ipureintro; exact hnx
 
 /-- (#90 pg53, S8c) **A TTL record of the server's lessor is `ttlK`'s** (in a revocable deployment), after a step. -/
 theorem ttlK_of_ttlRec (γk : KVNames) (γl : GName) (id ttl : w64) :

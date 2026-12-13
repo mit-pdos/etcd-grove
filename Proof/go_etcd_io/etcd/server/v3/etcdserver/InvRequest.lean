@@ -201,6 +201,10 @@ structure LeaseTimeNames where
   D : Int := 1000000000
   /-- the cluster's minimum lease TTL (seconds): the lessor's `MinLeaseTTL`, equal on every member (§6, point 3). -/
   mt : w64 := W64 2
+  /-- (#90 lease-timing, the TTL tie, ledger Session 62) the deployment grants only `MaxLeaseTTL` (`946080000`): what the
+  server's TTL pin's law (`srvWlt_nx`) is keyed on. `false` by default (every single-member example, and the
+  monotone `leasegrant`, which grants at TTL 600); the dist boot sets it for its no-expiry deployments. -/
+  cap : Bool := false
 
 section kvGhost
 variable [GooseExts] [GooseSemantics] [GooseInterp]
