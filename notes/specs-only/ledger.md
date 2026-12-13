@@ -52886,3 +52886,21 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   - **Dynamic, multi-change with unchanged `cfg`:** becomes a premise of the dynamic callers, surfaced at the RawNode
     API.
 - **Polarity:** untrusted (raft's internal specs). No axiom, trusted model or final statement.
+
+## 2026-12-13 — W02 `hBF` sender, stage 3: `ApplyCCPe` without the multi-change disjunct (branch `wal-bf/2026-12-13`; WAL lead 76 under zeldovich-proving-3; RECORD, before the edit; supersedes the previous entry's `ApplyCCPe` form and its "Dynamic, multi-change" caller line)
+
+- **Defect (in the previous entry):** the remove/re-add case (`[RemoveNode 5, AddNode 5]`, unchanged `cfg`) is not
+  reachable through `raft.applyConfChange`: `enterJointOf t n` (CCModel.lean:311) dispatches any batch with `1 < n` to
+  `EnterJoint`, never to `Simple` (raftpb.lean:673–674; codex-1, #92 7680739438). So the `1 < ccm.changes.length`
+  disjunct of `ApplyCCPe`, and the dynamic premise it would have needed, are not owed.
+- **Spec (raft-internal):** `ApplyCCPe c c' id s := s.role = .leader → s.stepfn = stepFuncOf .leader → c'.cfg ≠ c →
+  ∀ v ∈ c'.cfg.ids, v ≠ id → (s.gh.pe !! v).isSome` (the `ccm` argument goes). In `applyConfChange.spec_proof`:
+  on the `Simple` branch `Hej` gives `ccm.changes.length ≤ 1` (the negated test of `enterJointOf`); on the
+  `EnterJoint` branch the configuration changes (`enterJointM` makes the old incoming voters, non-empty, the outgoing
+  ones, which were empty). Both as codex-1's `ccApplyM_same_short` (#92 7681010740: `Happ0` and an unchanged `cfg`
+  give `ccm.changes.length ≤ 1`; with `enterJointM_changes_cfg`, in `CCApply.lean`). `LeaveJoint`'s `A` is `False`.
+- **With stage 4 (lead 69):** `raft.maybeSendSnapshot.wp_proof` drops its named premise `ownRaftPhysC_activePeer` and
+  uses stage 3's lemma (InvRaftPhys) directly; the `Link`s are unchanged.
+- **Callers:** no new premise on the dynamic path and none at the RawNode API (`DynCCPre` unchanged). The dynamic
+  callers give `ApplyCCPe` from the two committed configurations when `c'.cfg ≠ c`.
+- **Polarity:** untrusted (raft's internal specs). No axiom, trusted model or final statement.
