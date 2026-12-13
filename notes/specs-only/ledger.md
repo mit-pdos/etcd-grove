@@ -47977,3 +47977,34 @@ post states `γ.cl.bootLen ≤ uint.nat i`, false at a backend committed inside 
   rows at `restModelAt … k0` (`srvRestM_restartAt`, `srvMemOk` and `srvPeersCover` from the window,
   `ccMembRes` at `ps.take k0`); `restart_snapOnceR` at the same membership.
 No trusted text, axiom or theorem A statement changes.
+## Learn the commit bound after local SaveSnap, #92 7665895170
+
+I-W, I-S. For ordinary applies, raftNode.start allows a commit-only
+Save without a sync. The receive on notifyc and the handed-log fact at
+raftAdvancedC do not by themselves certify the latest durable commit.
+SaveSnap syncs the prefix through its own new record. Its atomic update
+knows that the last hard-state commit covers the applied index. Retain
+that read fact and the ghost history prefix, then mint rnCommitLb at the
+sync using the apply token, sharing the loop's proof for synced prefixes.
+The apply token keeps the mode's conversion from rnCommitLb to Cb.
+Supply Own ai at the backend sync, and make removals below ai conditional
+on the Cb receipt at ai. Only Release needs them, after SaveSnap.
+Plain mode keeps Cb trivial. The store uses its generation's WAL pin.
+No change to an operation, its trusted law, or a removal threshold.
+
+## Update the removal supply in a live generation, #92 7665944762
+
+I-B, I-S. The matching running store and its take ceiling are behind
+a crash invariant. Use an NC update at the synced backend to access
+them. The running thread supplies and recovers notCrashed at that
+program point. The two receipts and the removal threshold stay fixed.
+
+## Record received snapshots before the WAL save, #92 7666231152
+
+I-S, I-W. The transport supplies persistent evidence of a saved snapshot
+at the receiving member. Its file alone cannot imply a receipt for this
+generation. Give the node's received-snapshot hook an NC update and one
+credit at the receive site. The live store can then certify the image or
+the removal floor before SaveSnap. The WAL consumes the persistent result
+at that exact index. A plain node can still supply its hook directly.
+No change to the storage law, the transport, or the final statement.

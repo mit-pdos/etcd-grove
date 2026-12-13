@@ -265,7 +265,11 @@ theorem raftNode_of_StartNode
     isplitr
     · rw [Hwnode, Hwnl]; iexact Harm
     isplitr
-    · rw [Hwnode, Hwid, Hwsd]; iexact Hsdr
+    · rw [Hwnode, Hwid, Hwsd]
+      iintro !> %j #Hsaved - Hnc !>
+      iframe Hnc
+      iintro !>
+      iapply Hsdr $$ %j Hsaved
     -- the components are the same (`transport` is no component)
     iunfold rnParts at Hparts
     iunfold rnParts
@@ -580,7 +584,11 @@ theorem raftNode_of_RestartNode
     isplitr
     · rw [Hwnode, Hwnl]; iexact Harm
     isplitr
-    · rw [Hwnode, Hwid, Hwsd]; iexact Hsdr
+    · rw [Hwnode, Hwid, Hwsd]
+      iintro !> %j #Hsaved - Hnc !>
+      iframe Hnc
+      iintro !>
+      iapply Hsdr $$ %j Hsaved
     iunfold rnParts at Hparts
     iunfold rnParts
     iNamed Hparts
