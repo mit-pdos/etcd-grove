@@ -132,10 +132,14 @@ theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : GooseLocalGS GF
     iframe Hrows
     iintro ⟨-, Hp⟩
     iexact Hp
-  isplitl [Hrm]
+  -- (P0) the floor `γd` pins is M1's removal counter; code's half of its authority is dropped (no second counter)
+  iclear Hrm
+  isplitl []
   · iexists g.γrm
+    isplitr
+    · ipureintro; exact ⟨g, hg, rfl⟩
     rw [hdd]
-    iframe Hsi Hrm
+    iexact Hsi
   isplitl [Hfc]
   · iunfold isDataStoreO
     iexists g

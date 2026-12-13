@@ -461,9 +461,11 @@ theorem NewServer.wp_proofFreshCore
             (R.FD L).isDataStoreO γds ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
-            Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) (1 : Qp).half srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+            -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
+            (∃ γf : GName, (R.FD L).pinF γds γf ∗
+            Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N ∗
+              (W64 0) bootKVOn N) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -550,7 +552,9 @@ theorem NewServer.wp_proofFreshCore
   -- (G2 r2, WAL r3) the seam's rows at this step's `notCrashed`
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod HbK $$ Hnc with ⟨Hnc, %i0, %hw0, %cid0, Hb, HWL, HkD, HkW, HkA, #H0, %γt, #Hsdir, Hγt⟩
+  imod HbK $$ Hnc with ⟨Hnc, %i0, %hw0, %cid0, Hb, HWL, HkD, HkW, HkA, #H0, %γt, #Hpin, #Hsdir⟩
+  -- (P0) the data store's removal facts at its floor, named before the proof's local `L` shadows the generation
+  generalize hRmD : (R.FD L).Rm γds γt = RmD
   imodintro
   isplitl [Hnc]
   · iexact Hnc
@@ -1567,7 +1571,7 @@ theorem NewServer.wp_proofFreshCore
     intro f; simp [List.mem_filter]
   have Hturls : trURLsOk (netRh γn) id U.peer :=
     trURLsOk_of_dir γn dir Hγn.2 Hdirok ps Hdirps.1 id (Hrid ▸ Hrmem) U.peer HpU HfU
-  wp_apply (h38 γn t _ (srvLgReader s) γd (snapRmM γt) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
+  wp_apply (h38 γn t _ (srvLgReader s) γd RmD (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
     $$ [«$r0» Hlsf] as %terr Htres
   · iframe «$r0»
     simp only
@@ -2177,18 +2181,16 @@ theorem NewServer.wp_proofFreshCore
   ipersist beHooks
   ihave %Hstpe := isWalStorage_ptr _ _ _ $$ Hsws
   obtain ⟨stp, Hstp⟩ := Hstpe
-  ihave HsnapB : Perennial.EtcdGrove.etcd_dist.Skel.srvSnapBootF (some i0) (1 : Qp).half s cil
+  ihave HsnapB : Perennial.EtcdGrove.etcd_dist.Skel.srvSnapBootF (some i0) RmD s cil
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) : apply.AEnv GF)
-      ρ.rd γA $$ [Hγt Hopen Hpath]
+      ρ.rd γA $$ [Hopen Hpath]
   · iunfold Perennial.EtcdGrove.etcd_dist.Skel.srvSnapBootF
-    iexists γt
-    iframe Hγt
     isplitr [Hopen Hpath]
     · icases Hbh with ⟨%lgh, #Hbh'⟩
       ihave #Hfix' := Hfix
       iunfold rnFixed at Hfix'
       iNamed Hfix'
-      iunfold srvSnapRO
+      iunfold srvSnapROL
       imodintro
       iexists cfg, bs.ss', bk.beHooks', lgh, stp, γd, bc.nodeID', alst, astl, lp, bc.cl', ps, dir, ({ d with cm := true } : mvcc.KBReal)
       simp only
@@ -2587,6 +2589,11 @@ theorem NewServer.wp_proofFreshCore
   · icases HM with %HM0
     iunfold srvTpPend; iexists γy, srv_ptr; iframe Htpp Htpinv srv
     ipureintro; exact HM0.2.2.1
+  -- (P0) the floor the data store pins (`bootFreshK.law`'s directory row)
+  iexists γt
+  isplitl []
+  · iexact Hpin
+  rw [hRmD]
   unfold Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI

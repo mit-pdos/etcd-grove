@@ -333,6 +333,12 @@ def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     preFinU_timeless := preFinB_U_timeless
     finShotU := finShotB_U
     finShotU_persistent := finShotB_U_persistent
+    -- (P0, ledger "P0: one snapshot-directory invariant at a first start") the floor `γd` pins and the removal facts
+    -- at it: `isDataStoreOB`'s and `restartDMB.Rm`'s row
+    pinF := bornPinD
+    pinF_persistent := bornPinD_persistent
+    pinF_agree := bornPinD_agree
+    Rm := fun _ γf => rmTB γf (walLbF (P := skelP) walOf γf)
     cl := p.cl
     finU := finB c p L
     M := dataMB }
