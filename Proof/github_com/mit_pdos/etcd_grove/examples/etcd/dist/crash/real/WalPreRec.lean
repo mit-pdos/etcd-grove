@@ -738,12 +738,6 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 open WalKeepR WalEnc WalFs
 
-/-- (I-W) codex-1's pinned torn row (#92 7673269864): a torn record `o` is a record `q` of the pre-crash history
-`H0` past a prefix `A` that covers the scan's non-empty records, normalized at `A`'s last hard state. -/
-def tornRowPin (H : List (WalOpG WalEnt)) (H0 : List (WalOpG WalEnt)) (o : WalOp) : Prop :=
-  TornOp o ∧ ∃ A q B, H0 = A ++ q :: B ∧ walNzH H <+: walNzH A ∧
-    walOpVse o = walOpVse (normOp (walLastHS (A.map WalOpG.toM)) q.toM)
-
 /-- (WAL lead 18) The non-empty saved states of `X` have commits at most `c`. -/
 def SavesLe (c : Nat) (X : WalHist) : Prop :=
   ∀ h es, WalOpG.save h es ∈ X → ¬ hsEmptyP h → uint.nat h.Commit' ≤ c
