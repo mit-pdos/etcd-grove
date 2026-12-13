@@ -50008,29 +50008,6 @@ producer obligations on errors and lets the producer carry facts established
 by successful calls. The client must pass the exact postcondition to each
 subsequent call. No new external assumptions, store resources or changes to
 the image law, crash contract or final theorem.
-
-### 2026-12-13 I-L, apply writer agreement at the current physical backend (zeldovich-codex-1)
-
-Use a single apply invariant at the same state and physical generation for
-the server link and the rest-bucket agreement. The auxiliary writerLink in
-m1/SrvLentWrite pairs their boot facts and their live facts. The boot half
-of the prefix counter occurs once in consLk. The installed flag rules out
-the boot case for a write. During an entry the writer changes the rest view
-and raises the current backend's counter, retaining a lower bound for the
-close. A change preserving all rest buckets preserves srvPr directly.
-The existing backend and server interfaces are unchanged.
-
-## 2026-12-13 — `FDB` born opener certificate (`openCertB`), `cmtInvLastR` port (`DataBornFreshUI`/`Close`/`Finalize`/`Handover`), and `FDB` `snapUB`/`memberMadeUB` (zeldovich-agy-1; #92 7666715520, 7666751813; I-B, I-L, I-F, I-S)
-- **Spec.** `m1/DataBornFreshUI.lean` (`FDB`, `openCertB`, `snapHB`, `snapUB`, `memberMadeB`, `memberMadeUB`, `backendRowsB`, `backendB`), `m1/DataBornClose.lean`, `m1/DataBornFinalize.lean`, `m1/DataBornHandover.lean`. All untrusted defs/proofs; no axiom, trusted model, `etc/tcb-baseline.txt`, or final statement touched.
-- **Defect** (`stage1-backend-review.md` §§1–3, 5; `stage1-w02-review.md` §§3–4; #92 7666715520):
-  1. `FDB.openCertU` still selected legacy `openCertU p.cl` (`DataU.lean:786`), which demands a `DataGU` (`gnAt g γd`) and `mfU g` (`KBp`) that `DataBorn` never allocates.
-  2. `DataBornFreshUI.cmtInvKc_upd_KB_open` unfolded the pre-`Last` `cmtBodyK`; `backendRowsB`/`backendB` still quantified arbitrary `Out` instead of the cap receipt `fun D => monoNatLbOwn γc (uint.nat (metaIdx D))` and defaulted `Hk`/`Pr` to `True`.
-  3. `FDB.snapU` was `fun _ _ => False` and `FDB.isDataStoreUM` lacked `memberMadeUB`.
-- **Decision:**
-  1. Replace `FDB.openCertU` with persistent `openCertB c L γd`: takes `bornPinD γd γf` and `⌜gnAtB g γf⌝` as wand premises (so `bootCert.law (FDB …)` is satisfiable without conjuring `bornPinD` from `emp`, while `isDataStoreUS γd` supplies `(γf, g)` at open time), together with the open's actual `(cfg, P, W, γA, π0, Lk, Ir, Q, bh, ci, lgh, γr, k0, D)` (`ciKeys P`, `storage.hooksParams P`, `P.Wf`, `P.limit = storage.openLimit cfg`, `metaIs D π0.m0`, `bkImage.bkPreImage D`, `γr.raft.raft = c.γ`, `γr.raft.pre = []`, `γr.raft.ai0 = W64 0`, `γr.kv.c0 = W64 0`), constructor facts, held hook `storage.isBackendHooks bh …`, `srvRaftLogInv γr.raft`, `srvRLogLb γr.raft []`, `Q` monotonicity, and `Lk`'s `lkCertW` certifying `restImg` at the stored index `m`, running a `={⊤}=∗` update that existentially selects `Hk : BNames → backend.Data → IProp GF` with `hooksOk P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) (storage.hooksIface bh) (openSeedPr γr k0 π0) Hk` and `□ ∀ γB, liveStageR c g.γb γB P W (openSeedPk c.cl γA π0 P Ir Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)`, directly feeding `OpenSeed.wp_openSeed`. Legacy `FDU.openCertU` is untouched.
-  2. Delete `DataBornFreshUI.cmtInvKc_upd_KB_open`; port `dataBorn.finalize_stage`, `dataBorn.finalize_wp`, and `dataBorn_narrow` to `backend.cmtInvKc_updKB_open` (`CmtUpdOpen.lean`, `cmtInvLastR`, framing `Last Dc` unchanged at 0 credits) at any `(Hk, Pr)`, and tighten `backendRowsB`/`backendB` to the concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`.
-  3. Wire `FDB.snapU := snapUB c L` and `FDB.isDataStoreUM := fun γd => isDataStoreUB c img eqD L γd ∗ memberMadeUB c L γd`, with compiled minimal clients (`dataU.snapIs_holdsB`, `isDataStoreUM_codeB`, and `openCertB_openSeed_finalize_narrow_client` exercising `openCertB` → `OpenSeed.wp_openSeed` → `dataBorn.finalize_stage` → `dataBorn_narrow`).
-- **Scope.** Outside theorem A's type (ClosureChk) and TCB. No axiom, trusted text, or final statement changed.
 ## 2026-12-13 — the running backend's pin in the born store's view (data-r5 lead 8) — before the edit
 
 - **Spec:** `BornPh.running`/`BornPh.run` (DataBorn), `dataBodyB`'s running arm, `bornRunCode` (RestartDMB),
@@ -50076,6 +50053,29 @@ new credit, allocation or assumption is supplied by the walk. Crash tokens remai
 This changes the internal code precondition used by theorem A's newServer hypothesis and the
 matching proven constructor. Check A's closure and the trust rows. No final statement, axiom
 or trusted model is edited.
+
+### 2026-12-13 I-L, apply writer agreement at the current physical backend (zeldovich-codex-1)
+
+Use a single apply invariant at the same state and physical generation for
+the server link and the rest-bucket agreement. The auxiliary writerLink in
+m1/SrvLentWrite pairs their boot facts and their live facts. The boot half
+of the prefix counter occurs once in consLk. The installed flag rules out
+the boot case for a write. During an entry the writer changes the rest view
+and raises the current backend's counter, retaining a lower bound for the
+close. A change preserving all rest buckets preserves srvPr directly.
+The existing backend and server interfaces are unchanged.
+
+## 2026-12-13 — `FDB` born opener certificate (`openCertB`), `cmtInvLastR` port (`DataBornFreshUI`/`Close`/`Finalize`/`Handover`), and `FDB` `snapUB`/`memberMadeUB` (zeldovich-agy-1; #92 7666715520, 7666751813; I-B, I-L, I-F, I-S)
+- **Spec.** `m1/DataBornFreshUI.lean` (`FDB`, `openCertB`, `snapHB`, `snapUB`, `memberMadeB`, `memberMadeUB`, `backendRowsB`, `backendB`), `m1/DataBornClose.lean`, `m1/DataBornFinalize.lean`, `m1/DataBornHandover.lean`. All untrusted defs/proofs; no axiom, trusted model, `etc/tcb-baseline.txt`, or final statement touched.
+- **Defect** (`stage1-backend-review.md` §§1–3, 5; `stage1-w02-review.md` §§3–4; #92 7666715520):
+  1. `FDB.openCertU` still selected legacy `openCertU p.cl` (`DataU.lean:786`), which demands a `DataGU` (`gnAt g γd`) and `mfU g` (`KBp`) that `DataBorn` never allocates.
+  2. `DataBornFreshUI.cmtInvKc_upd_KB_open` unfolded the pre-`Last` `cmtBodyK`; `backendRowsB`/`backendB` still quantified arbitrary `Out` instead of the cap receipt `fun D => monoNatLbOwn γc (uint.nat (metaIdx D))` and defaulted `Hk`/`Pr` to `True`.
+  3. `FDB.snapU` was `fun _ _ => False` and `FDB.isDataStoreUM` lacked `memberMadeUB`.
+- **Decision:**
+  1. Replace `FDB.openCertU` with persistent `openCertB c L γd`: takes `bornPinD γd γf` and `⌜gnAtB g γf⌝` as wand premises (so `bootCert.law (FDB …)` is satisfiable without conjuring `bornPinD` from `emp`, while `isDataStoreUS γd` supplies `(γf, g)` at open time), together with the open's actual `(cfg, P, W, γA, π0, Lk, Ir, Q, bh, ci, lgh, γr, k0, D)` (`ciKeys P`, `storage.hooksParams P`, `P.Wf`, `P.limit = storage.openLimit cfg`, `metaIs D π0.m0`, `bkImage.bkPreImage D`, `γr.raft.raft = c.γ`, `γr.raft.pre = []`, `γr.raft.ai0 = W64 0`, `γr.kv.c0 = W64 0`), constructor facts, held hook `storage.isBackendHooks bh …`, `srvRaftLogInv γr.raft`, `srvRLogLb γr.raft []`, `Q` monotonicity, and `Lk`'s `lkCertW` certifying `restImg` at the stored index `m`, running a `={⊤}=∗` update that existentially selects `Hk : BNames → backend.Data → IProp GF` with `hooksOk P (fun _ => W) (openSeedPk c.cl γA π0 P Ir Q) (storage.hooksIface bh) (openSeedPr γr k0 π0) Hk` and `□ ∀ γB, liveStageR c g.γb γB P W (openSeedPk c.cl γA π0 P Ir Q γB) (openSeedPr γr k0 π0 γB) (Hk γB)`, directly feeding `OpenSeed.wp_openSeed`. Legacy `FDU.openCertU` is untouched.
+  2. Delete `DataBornFreshUI.cmtInvKc_upd_KB_open`; port `dataBorn.finalize_stage`, `dataBorn.finalize_wp`, and `dataBorn_narrow` to `backend.cmtInvKc_updKB_open` (`CmtUpdOpen.lean`, `cmtInvLastR`, framing `Last Dc` unchanged at 0 credits) at any `(Hk, Pr)`, and tighten `backendRowsB`/`backendB` to the concrete cap receipt `Out := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))`.
+  3. Wire `FDB.snapU := snapUB c L` and `FDB.isDataStoreUM := fun γd => isDataStoreUB c img eqD L γd ∗ memberMadeUB c L γd`, with compiled minimal clients (`dataU.snapIs_holdsB`, `isDataStoreUM_codeB`, and `openCertB_openSeed_finalize_narrow_client` exercising `openCertB` → `OpenSeed.wp_openSeed` → `dataBorn.finalize_stage` → `dataBorn_narrow`).
+- **Scope.** Outside theorem A's type (ClosureChk) and TCB. No axiom, trusted text, or final statement changed.
 ## Local SaveSnap at the synced index, #92 7664956162 and 7665501335
 
 I-W, I-B, I-S. The snapshot call commits its backend before writing
