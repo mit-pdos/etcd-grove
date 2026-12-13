@@ -47882,3 +47882,22 @@ owner. Use the common normalized history and clean closed read to
 show that RecordSnapshotDrop writes nothing. Allocate a fresh live
 handle at the same incarnation, history name and metadata, preserving
 the owner. No change to the caller, trusted specs or invariants.
+
+## #92 7665505012 W06 metadata and original read at C12 entry
+
+I-W, I-CU, I-R. The old post of walR.open separated the physical
+handle and the decoded record with two existential metadata values.
+Nothing related their ids. Index WO and readR by the same bytes from
+ReadAll and bind those bytes once across the call and walR.toC. The
+exit-only close still has the physical handle.
+
+I-W. WOk describes the reads but omits the member id and the lower
+bound from the first committed bootstrap batch. Retain both facts
+on saved cuts of X04.member.RestW and in the pending WAL owner with
+its original read. No fact is needed for a fresh or unsaved WAL.
+Retain the actual member id at the live handle and the boot lower
+bound in the same rnCommit authority through handoff. The restart
+crash must return the facts derived from those same resources.
+Frame them through at-rest transfer and consume the boot lower
+bound in walR.toC. A fresh handoff must establish them for the
+first writing batch. No trust-boundary statement or Go change.
