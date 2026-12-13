@@ -180,7 +180,7 @@ private theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) 
   isimp only [BornPh.inst] at Htr
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %old, %hd0, %hm, %hs0, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR0, #Hcpy, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   ihave %eR := dataPin_agreeB g.γR R R0 $$ HpR HpR0
   subst R0
   ihave %he := bornInstall_directory c L R jd js J J hok hf.1 $$ []
@@ -230,7 +230,7 @@ private theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) 
   isimp only [BornPh.inst, dataBodyB]
   iframe Htr
   isplitr; · ipureintro; exact ⟨hx.1, hok', hpr.2.2.1, hz⟩
-  isplitl [Hcd Htd Hcm Hmr Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot]
+  isplitl [Hcd Htd Hcm Hmr Hsc Hdbn Hpk Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot]
   · iexists R, jd, jm, J, i0, hd0, hm, hd, γt, γk, γl, γh, γc, nl
     isimp only [hx.2.2.1]
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot

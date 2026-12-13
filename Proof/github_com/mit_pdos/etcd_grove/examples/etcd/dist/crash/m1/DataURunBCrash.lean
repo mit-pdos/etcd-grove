@@ -13,6 +13,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestDCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvNew
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawRevive
 
 @[expose] public section
@@ -82,6 +83,66 @@ def lendRB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
       osNames (L := Robust.atCtxD L) js (.only [snap.snapDBName j]) (DFrac.own (1 : Qp).half) h ∗
       nameCrash h js (snap.snapDBName j) (durNamed i) ∗ bbolt.fileHoldsMDurS i Dj ∗ □ img L j Dj)
 
+/-- I-B. The running directory can already be open when the replacement
+file has only registered its open record. Its second credit follows the
+record to the commit invariant if the backend has finished opening. -/
+def runCrashB (L : GooseLocalGS GF) (i : Ino) (KB : backend.Data → backend.Data → IProp GF)
+    (γt : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop((∃ (γb : BNames) (P : BParams) (W Pk : IProp GF)
+      (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout : GName)
+      (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
+      cmtInvKc γb P W Pk i KB IC Out gic gout γt Hk Pr) ∨
+    ∃ (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
+      (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
+      £ 1 ∗ bkRecAt i D KB IC Out gic gout γt P W Pk)
+
+/-- I-B. Resolve either handle before choosing which name survived. -/
+theorem runCrashB_file (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
+    (V' : Hist) (i0 J : Ino) (KB : backend.Data → backend.Data → IProp GF) (γt : GName)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll) :
+    ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
+      runCrashB L i0 KB γt -∗ token (GF := GF) γt ={⊤}=∗
+      ∃ Dl Dn : backend.Data, KB Dl Dn ∗
+        ∀ Dx : List Ino, ⌜V'.now.entry J go!"db" = some (.file i0)⌝ -∗ ⌜i0 ∉ Dx⌝ -∗
+          crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
+          ∃ D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗
+            bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i0 D' ∗
+            crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  iintro Hlc #Hcr Hpin Htok
+  iunfold runCrashB at Hpin
+  icases Hpin with (⟨%γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %Hk, %Pr, #Hinv⟩ |
+    ⟨%D, %IC, %Out, %gic, %gout, %P, %W, %Pk, Hlc2, #Hrec⟩)
+  · iapply bkKc_crash Q L L' tt V' γb P W Pk i0 J KB IC Out gic gout γt Hk Pr hQ nec $$ Hlc Hcr Hinv Htok
+  imod bkRecAt_crash i0 D KB IC Out gic gout γt P W Pk $$ [Htok Hlc Hlc2] with Hbody
+  · iframe Hrec Htok Hcr Hlc Hlc2
+  icases Hbody with (⟨%γd, %Dl', %Dn', Hdb, HK⟩ | ⟨%Dl', %Dn', Hfd, HK⟩)
+  · imodintro
+    iexists Dl', Dn'
+    iframe HK
+    iintro %Dx %hent %hi Hr
+    imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (atCtxD L) (atCtxD L') γd i0 Dl' Dn' hQ Dx hi V'
+        ⟨J, hent⟩ ⊤ $$ Hdb Hcr Hr with ⟨%D', %hD', Hf', Hr⟩
+    imodintro
+    iexists D'
+    iframe Hf' Hr
+    ipureintro; exact hD'
+  · imodintro
+    iexists Dl', Dn'
+    iframe HK
+    iintro %Dx %hent %hi Hr
+    isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
+    icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') Dx tt V' i0 hi ⟨J, go!"db", hent⟩ Dn' $$ Hr Hfd
+      with ⟨Hf', Hr⟩
+    imodintro
+    iexists Dn'
+    iframe Hr
+    isplitr; · ipureintro; exact .inr rfl
+    unfold bbolt.fileHoldsMDurCI
+    ileft; iexact Hf'
+
 /-- **A born store's running rows** (I-B, I-L, I-S, I-F; the `.run true` arm's durable part, see the module docstring):
 no pending data and no rename; the data root's rights, the durable spine and the first start's probes as `RestDB`'s;
 `db` naming the file `i0` of the **open** backend, whose commit invariant at the payload `KB` (I-L: `dsKB` for the store)
@@ -98,9 +159,7 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     (ko : Option (w64 × backend.Data)) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
-    (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γb : BNames) (P : BParams) (W Pk : IProp GF)
-        (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt : GName)
-        (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF) (nl : Nat),
+    (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γt : GName) (nl : Nat),
       ⌜(c.dd, jd) ∈ R ∧ lvlOwnP jd hd go!"member" true ∧ CrashLeaves hs js go!"db" (durNamed i0) nl ∧
         hs.cur !! go!"db" = some (.file i0)⌝ ∗
       linkCopy L jd go!"member" (some go!"snap") (jm, hm) ∗
@@ -109,7 +168,7 @@ def dataRunB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
-      £ 1 ∗ cmtInvKc γb P W Pk i0 KB IC Out gic gout γt Hk Pr ∗ token γt ∗
+      £ 1 ∗ runCrashB L i0 KB γt ∗ token γt ∗
       □ (∀ (Dl Dn : backend.Data), KB Dl Dn -∗ KB Dl Dn ∗ dbCertP c.γ o r Dl ∗ dbCertP c.γ o r Dn) ∗
       £ 1 ∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) Rm ∗ lendRB c img L R ko ∗
       dataRootU c L R) ∗
@@ -177,7 +236,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro #Himg #Hdet #Hcr HW #Hnr HF0 HR Hin Hic
   iunfold dataRunB at HR
-  icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %Hk, %Pr, %nl,
+  icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %γt, %nl,
     ⟨%hrd, %hown, %sss, %hi⟩, Hcpy, #Hsdm, #Hsm, #Hsp, Hcd, -, Hcm, -, Hdbn, #Hnl, Hlc1, Hci, Htk, #HKc, Hlc2, Hkeep,
     Hlend, Hroot⟩, #Hsv, #Hid⟩
   iunfold dataRootU at Hroot
@@ -255,7 +314,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb))) hfm.2.2⟩
   -- the rows at `L'`, the `db` file and the snapshot directory being this arm's
   have h3 := dataIdleU_crash3G Q L L' Dc true V' Js (c.toN R0) jd jm js
-      iprop(£ 1 ∗ cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk i KB IC Out gic gout γt Hk Pr ∗ token γt)
+      iprop(£ 1 ∗ runCrashB L i KB γt ∗ token γt)
       iprop(∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i D')
       iprop(∃ (M' : GMap w64 backend.Data) (E : GMap w64 Unit),
@@ -267,7 +326,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   · iframe Hlc1 Hci Htk
   · iintro %Dx %hDx Hr ⟨Hlc, Hci, Htk⟩
     have hiD : i ∉ Dx := fun hm => hDx i hm _ hdbV
-    imod bkKc_crash Q L L' true V' γb P W Pk i js KB IC Out gic gout γt Hk Pr hQ nec
+    imod runCrashB_file Q L L' true V' i js KB γt hQ nec
       $$ Hlc Hcr Hci Htk with ⟨%Dl, %Dn, HK, Hfile⟩
     imod Hfile $$ %Dx %hdbV %hiD Hr with ⟨%D2, %hD2, Hf, Hr⟩
     imodintro

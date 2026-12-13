@@ -499,6 +499,46 @@ instance runHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName) (
     Persistent (runHB c L γf γs x) := by
   unfold runHB; infer_instance
 
+/-- I-B. The running directory retains the open record until the commit
+handle is available. Only the open record needs a second crash credit. -/
+def runPinB [HeapGS .hasLC GF] (g : DataGB) (γt : GName) (i : Ino) (p : Option Nat) (γc : GName) : IProp GF :=
+  iprop(Robust.dataPinK g.γK (γt, i, p, γc) ∨
+    ∃ D : backend.Data, Robust.dataPinK g.γO (i, D, γt, p, γc) ∗ £ 1)
+
+instance runPinB_timeless [HeapGS .hasLC GF] (g : DataGB) (γt : GName) (i : Ino) (p : Option Nat) (γc : GName) :
+    Timeless (runPinB (GF := GF) g γt i p γc) := by
+  unfold runPinB; infer_instance
+
+theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataGB)
+    (γt : GName) (i : Ino) (p : Option Nat) (γc : GName) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    Robust.dataReg g.γO (recHB c L γf g.γb) ∗ Robust.dataReg g.γK (runHB c L γf g.γb) ∗
+      runPinB g γt i p γc ⊢
+    Robust.dataReg g.γO (recHB c L γf g.γb) ∗ Robust.dataReg g.γK (runHB c L γf g.γb) ∗
+      runCrashB L i (kbStageB c γc g.γb p) γt := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro ⟨Ho, Hk, Hpin⟩
+  iunfold runPinB at Hpin
+  iunfold runCrashB
+  icases Hpin with (#Hkpin | ⟨%D, #Hopin, Hlc⟩)
+  · ihave ⟨Hk, #Hrun⟩ := Robust.dataReg_lookup g.γK (runHB c L γf g.γb) (γt, i, p, γc) $$ [Hk]
+    · iframe Hk Hkpin
+    iframe Ho Hk
+    ileft
+    iunfold runHB at Hrun
+    icases Hrun with ⟨%γb, %P, %W, %Pk, %gic, %gout, %Hk', %Pr, #Hci⟩
+    iexists γb, P, W, Pk, kbStageIC c g.γb,
+      (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D))), gic, gout, Hk', Pr
+    iexact Hci
+  ihave ⟨Ho, #Hrec⟩ := Robust.dataReg_lookup g.γO (recHB c L γf g.γb) (i, D, γt, p, γc) $$ [Ho]
+  · iframe Ho Hopin
+  iframe Ho Hk
+  iright
+  iunfold recHB at Hrec
+  icases Hrec with ⟨%Out, %gic, %gout, %P, %W, %Pk, #Hci⟩
+  iexists D, kbStageIC c g.γb, Out, gic, gout, P, W, Pk
+  iframe Hlc Hci
+
 /-- (I-B, I-S; ledger "The install ticket indexed by the backend's names", data-r5 lead 9) **`runHB` at the backend's
 names `γb`**: the same commit invariant, its names given, as code's ticket holds it (`bornRunCode`), so that the server's
 sync output at its backend `d.γB` (`bModeGout`) is this invariant's (`srvKVSyncedAt_cap`). -/
@@ -924,7 +964,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ runMemberRest L jm hm p ∗
           snapCallCB L (c.toN R) ∗
           runDbB c L g R WLb js i0 hs x d.ren (renImageB d.ren d.snaps) ∗ commitLbOr L nl ∗
-          Robust.dataPinK g.γK (γt, i0, d.prov, γc) ∗ Robust.dataPinK g.γS (γk, γl, γh) ∗ token γt ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
+          runPinB g γt i0 d.prov γc ∗ Robust.dataPinK g.γS (γk, γl, γh) ∗ token γt ∗ token γk ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
           runLendB c L g R x d.ren ∗ floorCeilB γf γc u ∗ dataRootCB c L R ∗
           -- I-B. The second half from open stays here until durable replacement.
           (∃ pv : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half pv)) ∗
@@ -1613,15 +1653,15 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iunfold restHB at Hrest
   icases Hrest with ⟨#Hos, #Hab, #Hid, %R0, %M0, #HpR0, #HpM0, #Hsh, #Himgs⟩
   icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, -, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, -⟩, #Hsn, #Hfl⟩
+    Hcd, Htd, Hcm, -, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, -⟩, #Hsn, #Hfl⟩
   ihave %eR := dataPin_agreeB g.γR R R0 $$ HpR HpR0
   subst eR
   iinv Hinv with Hrb Hclose
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK, HrS⟩
-  ihave ⟨HrK, #Hrun⟩ := Robust.dataReg_lookup g.γK (runHB c L γf g.γb) (γt, i0, d.prov, γc) $$ [HrK]
-  · iframe HrK Hpk
+  icases runPinB_read c L γf g γt i0 d.prov γc $$ [HrO HrK Hpk] with ⟨HrO, HrK, Hci⟩
+  · iframe HrO HrK Hpk
   ihave ⟨HrS, #Hdir⟩ := Robust.dataReg_lookup g.γS (dirHB c img L γf WLb) (γk, γl, γh) $$ [HrS]
   · iframe HrS Hps
   icases bigSepM_frameB (imgRdB img L g)
@@ -1654,8 +1694,6 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     iunfold dataHBB
     iframe HrI HrO HrK HrS
   imodintro
-  iunfold runHB at Hrun
-  icases Hrun with ⟨%γb, %P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
   iunfold dirHB at Hdir
   ihave Hkeep : snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
   · iunfold snapDirKeep
@@ -1674,9 +1712,8 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   iunfold dataRunB
   iframe Hid
   isplitr; · ipureintro; exact ⟨hpr.1, hren⟩
-  isplitl [Hcd Htd Hcm Hsc Hdbn Htok Hc1 Hc2 Hkeep Hlend Hroot]
-  · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, kbStageIC c g.γb,
-      (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D))), gic, gout, γt, Hk, Pr, nl
+  isplitl [Hcd Htd Hcm Hsc Hdbn Hci Htok Hc1 Hc2 Hkeep Hlend Hroot]
+  · iexists R, jd, jm, js, i0, hd, hm, hs, γt, nl
     have ed : runDbB c L g R WLb js i0 hs x none (renImageB none d.snaps) = osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs := by cases x <;> rfl
     isimp only [ed] at Hdbn
     iframe Hcpy H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hnl Hc1 Hci Htok Hc2 Hkeep Hlend Hroot
