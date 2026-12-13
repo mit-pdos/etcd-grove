@@ -51668,3 +51668,18 @@ Lead 3's P1-P5 with lead 4's mode `rdOfAu γr.kv.au` (`= !au`; stage 1: `au = fa
   precondition): the law and its carried copies claim less; theorem A's premise `hMS` is weaker. `hookSpec` at
   `γ.rd = true` asks the caller for the lent read: the hook's spec promises less, its producers provide more. Untrusted;
   any `tcb --check` row move is reported with its polarity.
+
+## 2026-12-13 — D67 layer 4b, P5: the location tie `srvBeTie E b` threaded (branch `d67-mode/2026-12-13`; D67 lead 9 under zeldovich-proving-3; RECORD, before the edit)
+
+Lead 2's record (472857eec67's 4b; its patch `d67/l2/ledger/0001-…`) for the tie, on top of lead 8's mode (entry above).
+
+- **What.** `srvBeTie E b : Prop := ∀ d, E.BkTie = srvBkTie d → b = srvBeIface d.be` (I-L, InvApplier, after
+  `srvBeIface`, which stays there). No ghost state ties `ci.be` (`applyBackend γ ci b`) to `s.be` (`srvBeOwn`'s `d.be`),
+  so the tie is carried as a pure fact: a Lean premise of `applyEntryNormal.spec`, `apply.spec(At)`,
+  `applyEntries.specBatch(At)`, `applyAll`'s specs and `snapshot`'s, a pure conjunct of `applyAll`'s and
+  `applySnapshot`'s posts at the new `E'`/`b'`, and of the run loop's bundles beside `applyBackend`; set where Go sets
+  both fields (`NewServer*`, `NewServerFreshCore`, `NewServerRestartCore`: `ci.SetBackend(be)` and `s.be = be`; the
+  snapshot's swap). `hookSpec_run`'s `hrd` gets `b = srvBeIface d.be` from it at `srvBeOwn`'s `d`.
+- **Polarity.** The apply specs take a new premise (claim less); their callers discharge it from the bundles, whose
+  producers (`NewServer*`'s posts, the swap's) claim more. Untrusted; no axiom, no trusted text. Any `tcb --check` row
+  move is reported with its polarity.
