@@ -302,7 +302,8 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ρ.rd.raft = ⟨{ c.γ with reg := r }, [], W64 0⟩ → ρ.rd.kv.c0 = W64 0 →
       srvRaftLogInv (GF := etcdDistGF) ρ.rd.raft ⊢
-        (R.FD L).openLinkU (writerLink (srvLink { c.γ with reg := r } ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
+        (R.FD L).openLinkU (writerLink (srvLink { c.γ with reg := r } ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil)
+          ρ.rd ρ.rd.raft.raft.boot.length)
     (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads → bootstrap.specFresh R L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L true)

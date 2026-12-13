@@ -54565,3 +54565,37 @@ the theorem statements fixed. The first writer still needs a retirement mechanis
   - **Dynamic, multi-change with unchanged `cfg`:** becomes a premise of the dynamic callers, surfaced at the RawNode
     API.
 - **Polarity:** untrusted (raft's internal specs). No axiom, trusted model or final statement.
+### I-B, I-L. The born store's open at the caller's read names (G1 step 1; 2026-12-13, D67 lead 16, before the edit)
+- **Spec:** `DataUI.openLinkU`, `DataUI.backendU` (`skel/Specs/BootOps.lean`), FDB's `openLinkB`/`backendRowsB`
+  (`m1/DataBornFreshUI.lean`), `dataU.serverRows.law`, `bootFreshK.law`, `bootOkKP`.
+- **Defect:** the born store's batch-lock resource `srvPr γr k0 γA.ph.ls` is at read names `γr, k0` existential in
+  `openLinkB` and `backendRowsB`. `Lk = writerLink _ ρ.rd k0 _` does not determine them (`TLink` is not injective), so
+  neither the fresh core (which has `kvInv`/`srvRaftLogInv` at `ρ.rd`, for `srvPr_rbUpdAll_noGrant`) nor a proof of
+  `serverRows.law` at FDB can name the store's `Pr` at the core's names.
+- **Change (untrusted; #92 7680652665):** the open is indexed by the caller's names. `openLinkU Lk γr k0`,
+  `backendU γd bk Lk γr k0 Ir cfg fin`; the specs and walks carrying `Lk` take `γr k0` beside it; `serverRows.law`'s
+  and `bootOkKP`'s `Hnew` at `Pr := fun γA => srvPr γr k0 γA.ph.ls` with `∃ Hk`. FDU ignores the names. The fresh core
+  instantiates `γr := ρ.rd`, `k0 := ρ.rd.raft.raft.boot.length`, gains `ρ.rd.kv.lg = false` (stage 1, as lead 12's
+  `au = false`), and passes `rbUpdAll` from `srvPr_rbUpdAll_noGrant` to `boot_storageM.law`.
+- **Amendment (2026-12-13, D67 lead 17, before the edit; #92 7680763639):** with the names explicit, the run's read
+  names are not the member's: `ρ.rd.raft.raft = { c.γ with reg := r }` with the run's storage registry `r`
+  (`WriterRegistryLinked`), so `openLinkB`'s `γr.raft.raft = c.γ` fails at `ρ.rd`. `openLinkB`'s fact becomes
+  `{ γr.raft.raft with reg := c.γ.reg } = c.γ`. Checked by `rfl` (`.x/RegTestL17.lean`): `srvPr`, `bootLinkCert`,
+  `srvRaftLogInv` and `srvRLogLb` do not read `reg`, so `DataBornBackend` opens at `γr` with `reg := c.γ.reg` and the
+  store's `srvPr` is the caller's at `γr`. Untrusted (theorem A's premise side at most).
+- **Amendment (2026-12-13, D67 lead 18, before the edit; #92 7681301863): the core's consumers at the installed `Pr`.**
+  - From `:937` on, the core's `HBS`/`HB`/`HSC` are at `srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls` and `Hk`.
+  - **Already `Pr`-generic:** `Close.specTag`, `ReadTx`, `SetTxPostLockInsideApplyHook`, `quotaBackend_of_isBackend`,
+    `srvBeRO`, `lessorApplyOk`, `NewLessor.specAt`.
+  - **Generalized over `Pr` (defaults kept):** `backend.newPostKM_hvV`. h24 passes `srvPr_rbUpdS_bootWin`.
+  - **Planned:**
+    - `EtcdServer.restoreAlarms.spec` and `NewAlarmStore.spec` take `Pr` and an `rbUpdS Pr` for the alarm bucket's
+      creation. Image arm: codex-1's `bkRestAtNALk_alarm`.
+    - `srvStopChansM`/`srvSnapResM` take `Pr`.
+    - `srvHookLock_plain` is generic over `Pr` at `Hk := True`.
+  - **Found:** the auth kit (`authStoreKit`, over `authReal.real_srv`'s `authSchemaSrv`) and the alarm, auth and
+    cluster apply contracts at this backend (`snap_isAlarmStore`/`snap_isAuthStore`/`snap_isCluster` over
+    `alarmApplyOk`/`authApplyOkM`/`clusterApplyOk`, and `authApplyResB_of_pre`) are at the default `Pr`. Their writes
+    need `rbUpdS` lenses in `lessorApplyOk`'s form: writer work (I-L for auth, alarms, membership), reported to codex-1.
+  - **Deleted:** M1's `dataU.serverRows_holds` (at `FDU`, used by nothing). `FDU`'s open gives the default
+    resource, not the law's `srvPr`.

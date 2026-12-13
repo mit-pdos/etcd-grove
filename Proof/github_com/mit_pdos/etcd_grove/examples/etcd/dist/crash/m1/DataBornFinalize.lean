@@ -170,21 +170,21 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ∀ (U : BootURLs) (c' s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
-      (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+      (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
     sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
     bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗
-        isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk Ir cfg false ∗ preFinB_U γd }}
+        isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg false ∗ preFinB_U γd }}
       (App (App (Val (c' @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
     {{ (err : GoInterface), RET #err; c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗
         isDataStoreOB c img eqD L γd ∗ finShotB_U γd ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ backendB c img eqD p L γd bkl Lk Ir cfg true) ∨
-         ⌜err = GoInterface.nil⌝ ∗ backendB c img eqD p L γd bkl Lk Ir cfg true ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true) ∨
+         ⌜err = GoInterface.nil⌝ ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true ∗
            ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ finB c p L γd bkl be Lk Ir cfg) }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  intro U c' s bc sto bw γd bkl Lk Ir hsb hhw hmok hinit hid
+  intro U c' s bc sto bw γd bkl Lk γr k0 Ir hsb hhw hmok hinit hid
   iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU, Hpf⟩ HΦ
   -- unpack `backendB … false` and `preFinB_U`, equate `(γf, g)`
   iunfold backendB at HU
@@ -209,7 +209,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   · iunfold finShotB_U; iexists γf, g; iframe Hbd Hlb2; ipureintro; exact hgn
   -- unpack pre-Finalize backend rows and call `bootstrappedCluster.Finalize` at `Pr := srvPr γr k0 γA.ph.ls`
   iunfold backendRowsB at Hr
-  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %gic1, %gout1, %γt1, %γr, %k0, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
+  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
   isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hnw
   icases Hnw with ⟨Hnk, Hwb⟩
   obtain ⟨hγB, hbe0, hsnap, hdat⟩ := hp
@@ -232,7 +232,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   icases bootNewPostIn_bootLeft_splitB _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ Hnew
     with ⟨Hnew, Hopen⟩
   -- rebuild `backendB … true`
-  ihave HbB : backendB c img eqD p L γd sto.backend' Lk Ir cfg true $$ [Hv Hopen Hrows Hck Hhalf Hnew Htoks]
+  ihave HbB : backendB c img eqD p L γd sto.backend' Lk γr k0 Ir cfg true $$ [Hv Hopen Hrows Hck Hhalf Hnew Htoks]
   · iunfold backendB
     iexists γf, g, x, d.γB, d.be, P0, W0, Pk0, gic0, gout0, Hk0, Pr0
     iframe Hbd HDS Hv Hx Hci
@@ -243,7 +243,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
       iframe Hbk' HB' HSC' Hopen
       ipureintro; exact Hbe'
     iunfold backendRowsB
-    iexists bk, γA, cil, d, D, gic1, gout1, γt1, γr, k0, Hk1
+    iexists bk, γA, cil, d, D, gic1, gout1, γt1, Hk1
     iframe Hbk Hrows Hck Hhalf
     isplitr; · ipureintro; exact ⟨rfl, rfl, hsnap, hdat⟩
     isimp only [ite_true, ↓reduceIte]
@@ -271,13 +271,13 @@ the rows are for the actual pointer returned by `Finalize`. The server takes `bO
 the rows and later uses the same open token at `dataBorn.backendHo_narrow`. -/
 theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
-    (γd : GName) (bkl be : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (γd : GName) (bkl be : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk Ir cfg true ∗ finB c p L γd bkl be Lk Ir cfg ⊢
+    isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true ∗ finB c p L γd bkl be Lk Ir cfg ⊢
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
-        (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName) (γr : ReadNames) (k0 : Nat)
+        (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName)
         (Hk : backend.Data → IProp GF) (gic gout γt : GName),
         ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
         bootBackendRows cfg bk γA cil d p.cl (Lk := Lk) (rd := true)
@@ -311,7 +311,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   iunfold bkCloseB at HC
   icases HC with ⟨%bk', %P', %W', %Pk', %Pr', %be', %t', #Hbk', %Hbe', #HB', #HSC', Hopen⟩
   iunfold backendRowsB at Hr
-  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %gic1, %gout1, %γt1, %γr, %k0, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
+  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
   icombine Hbk Hbk0 gives %hbk
   have heq : bk = bk0 := hbk
   subst bk0
@@ -331,7 +331,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   · iframe Hnk Hopen
   iunfold bootBackendRows at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, ⟨#Hcmt, Hp⟩, H17⟩
-  iexists bk, γA, cil, d, D, γf, g, x, γr, k0, Hk1, gic1, gout1, γt1
+  iexists bk, γA, cil, d, D, γf, g, x, Hk1, gic1, gout1, γt1
   isplitr; · ipureintro; exact ⟨hptr.symm, hdat⟩
   iframe Hbk Hnk Hcmt Hck Hhalf Hbd HDS Hv Hx Hlb
   isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hp H17]

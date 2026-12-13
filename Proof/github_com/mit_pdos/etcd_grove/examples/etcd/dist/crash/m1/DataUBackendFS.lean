@@ -817,7 +817,7 @@ theorem dataU.bootstrapBackend_holds [go.BasicIntoValInj]
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   haveI := hT
   haveI := hR
-  intro γd ss Q Lk Ir
+  intro γd ss Q Lk _ _ Ir
   simp only [FDU]
   iintro %Φ ⟨#Hpkg, #Hz, %hcfg, Hfg, Hvoff, #Htp, Hlc, HS, Hsn, Hcert, -, HLB, HIr, Hau⟩ HΦ
   iapply (dataBkUSFull_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo

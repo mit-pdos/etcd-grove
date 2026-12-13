@@ -93,12 +93,11 @@ theorem openLinkB_of_cert (M : DataNU) (L : GooseLocalGS etcdDistGF) (γr : Read
     (k0 : Nat) (Lk : TLink etcdDistGF) (hρ : γr.raft = ⟨M.γ, [], W64 0⟩) (hc : γr.kv.c0 = W64 0) :
     letI : GooseLocalGS etcdDistGF := atCtxD L;
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩;
-    srvRaftLogInv (GF := etcdDistGF) γr.raft ∗ bootLinkCert Lk γr k0 ⊢ openLinkB M L Lk := by
+    srvRaftLogInv (GF := etcdDistGF) γr.raft ∗ bootLinkCert Lk γr k0 ⊢ openLinkB M L Lk γr k0 := by
   letI : GooseLocalGS etcdDistGF := atCtxD L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩
   iintro ⟨#Hlog, #Hc⟩
   iunfold openLinkB
-  iexists γr, k0
   iframe Hlog Hc
   isplitr
   · ipureintro; rw [hρ]; exact ⟨rfl, rfl, rfl, hc⟩
@@ -116,7 +115,7 @@ theorem openLinkU_il (hρ : ρ.rd.raft = ⟨(memberClD c d bl).γ, [], W64 0⟩)
     letI : GooseLocalGS etcdDistGF := atCtxD L;
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩;
     srvRaftLogInv (GF := etcdDistGF) ρ.rd.raft ⊢
-      (FDB (memberDataNU c d bl i) img eqD p L).openLinkU (ilTLink ρ.rd k0 γl) := by
+      (FDB (memberDataNU c d bl i) img eqD p L).openLinkU (ilTLink ρ.rd k0 γl) ρ.rd k0 := by
   letI : GooseLocalGS etcdDistGF := atCtxD L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩
   iintro #Hlog
@@ -130,7 +129,7 @@ theorem openLinkU_writer (Lk : TLink etcdDistGF)
     letI : GooseLocalGS etcdDistGF := atCtxD L;
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩;
     srvRaftLogInv (GF := etcdDistGF) ρ.rd.raft ⊢
-      (FDB (memberDataNU c d bl i) img eqD p L).openLinkU (writerLink Lk ρ.rd k0 γl) := by
+      (FDB (memberDataNU c d bl i) img eqD p L).openLinkU (writerLink Lk ρ.rd k0 γl) ρ.rd k0 := by
   letI : GooseLocalGS etcdDistGF := atCtxD L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩
   iintro #Hlog

@@ -107,20 +107,20 @@ exit (`dataU.bootstrapBackend.spec`'s note). -/
 theorem bootstrapBackend_member (D : DataUI GF) (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hS : dataU.bootstrapBackend.spec D cfg) (hop : IF_open.law K) (hpi : IF_preImage.law K)
     (hwn : walU.isNone.law W (D.M \ ↑memberUN)) (hcert : bootCert.law D)
-    (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (ss : Loc) :
+    (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF) (ss : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗
         D.isDataStoreUS γd ∗ D.snapU γd ss ∗ memberInvU K RH WH RU FU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
-        W.isWalStoreU γw ∗ D.openLinkU Lk ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+        W.isWalStoreU γw ∗ D.openLinkU Lk γr k0 ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-        (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk Ir cfg false ∗
+        (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk γr k0 Ir cfg false ∗
           bootPreU γd γc (openStep d0) ∗ W.isWalStoreU γw) ∨
         ⌜err ≠ GoInterface.nil⌝ }} := by
   iintro %Φ ⟨#Hpkg, #Hz, %Hcfg, #Hfg, %Hev, #Htp, Hlc, Hs, Hsn, #Hmi, Hb, Hws, #Hol, HLk, HIr⟩ HΦ
   ihave ⟨Hs, Hcert⟩ := (hcert γd) $$ Hs
-  iapply (hS γd ss (fun _ _ => iprop(bootPreU (GF := GF) γd γc (openStep d0) ∗ W.isWalStoreU γw)) Lk Ir)
+  iapply (hS γd ss (fun _ _ => iprop(bootPreU (GF := GF) γd γc (openStep d0) ∗ W.isWalStoreU γw)) Lk γr k0 Ir)
     $$ [Hs Hsn Hb Hws HLk HIr Hlc Hcert]
   · iframe Hpkg Hz Hfg Htp Hs Hsn HLk HIr Hlc Hol
     isplitr; · ipureintro; exact Hcfg

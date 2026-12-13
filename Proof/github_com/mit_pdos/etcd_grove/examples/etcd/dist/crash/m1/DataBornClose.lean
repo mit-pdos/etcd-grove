@@ -45,15 +45,15 @@ theorem dataBorn.backendClose_wp (c : DataNU) (img : GooseLocalGS GF → w64 →
       bootstrappedBackend.Close.spec (GF := GF)) :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ∀ (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    ∀ (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
       (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fin : Bool),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk Ir cfg fin }}
+        isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg fin }}
       (App (Val (bkl @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
     {{ RET #(); isDataStoreOB c img eqD L γd }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  intro γd bkl Lk Ir cfg fin
+  intro γd bkl Lk γr k0 Ir cfg fin
   iintro %Φ ⟨#Hpkg, HO, HU⟩ HΦ
   iunfold backendB at HU
   icases HU with ⟨%γf, %g, %x, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,

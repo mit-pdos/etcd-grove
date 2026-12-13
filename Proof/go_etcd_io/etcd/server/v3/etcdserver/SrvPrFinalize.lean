@@ -78,6 +78,12 @@ theorem restImg_withMemBkts {γr : ReadNames} {k0 : Nat} {A : List EntryModel}
         exact bootBkOk_created n
     · rw [hoff n hm]; exact hb n hn
 
+/-- (I-L) A bucket whose `getD ∅` is empty (absent or created empty) is allowed in the boot window. -/
+theorem bootBkOk_of_getD_empty (n : GoString) {o : Option backend.BktData} (h : o.getD ∅ = ∅) : bootBkOk n o := by
+  cases o with
+  | none => exact Or.inl rfl
+  | some x => simp only [Option.getD_some] at h; subst h; exact Or.inr (Or.inl rfl)
+
 end pure
 
 section defs
@@ -99,6 +105,37 @@ theorem srvPr_rbUpdS_memBkts (γr : ReadNames) (k0 : Nat) (γls : GName) (r : GM
   iframe Hlb Hls
   ipureintro
   exact restImg_withMemBkts (fun n => h0 n trivial) (fun n => h1 n trivial) hA
+
+/-- (I-L; D67 lead 17, codex-1's #92 7680836469) **A constructor's write before the auth revision is initialized keeps
+`srvPr`**: when the pre-image `r`'s `auth` bucket has no revision key (a fresh file, before `NewAuthStore`'s
+`commitRevision`), the selected buckets `S` cover `auth`, and every selected rest bucket of the post-image `r'` is
+allowed in the boot window, the update keeps `srvPr` at the same prefix and counter half. The view agrees with `r` on
+`auth`, so `restImg`'s image arm (whose `authBucketsAre` needs the revision key) is impossible: the view is in the boot
+window, and so is the updated one (`S`'s buckets from `r'`, the others unchanged). -/
+theorem srvPr_rbUpdS_bootWin (γr : ReadNames) (k0 : Nat) (γls : GName) (S : GoString → Prop)
+    (r r' : GMap GoString backend.BktData) (hS : S go!"auth")
+    (hauth : ((r.lookup go!"auth").getD ∅).lookup schema.authRevisionKey = none)
+    (hwin : ∀ n ∈ restBuckets, S n → bootBkOk n (r'.lookup n)) :
+    ⊢ backend.rbUpdS (GF := GF) (srvPr γr k0 γls) S r r' := by
+  iunfold backend.rbUpdS
+  iintro %v0 %v1 %h0 %h1 %hoff HP
+  iunfold srvPr at HP
+  icases HP with ⟨%A, Hlb, Hls, %hA⟩
+  imodintro
+  iunfold srvPr
+  iexists A
+  iframe Hlb Hls
+  ipureintro
+  rcases hA with ⟨-, ha⟩ | ⟨hA0, hpre, hc0, hb⟩
+  · exfalso
+    have h3 := ha.1.2.2.1
+    simp only [authDataOf] at h3
+    rw [h0 _ hS, hauth] at h3
+    cases h3
+  · refine Or.inr ⟨hA0, hpre, hc0, fun n hn => ?_⟩
+    by_cases hs : S n
+    · rw [h1 n hs]; exact hwin n hn hs
+    · rw [hoff n hs]; exact hb n hn
 
 end defs
 

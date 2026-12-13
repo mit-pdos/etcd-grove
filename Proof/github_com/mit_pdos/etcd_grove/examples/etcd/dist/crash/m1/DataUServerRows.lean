@@ -78,7 +78,7 @@ theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : GooseLocalGS GF
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataU.serverRows.law R L := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  intro cfg cl N Lk Ir img' γsd γd bkl be ss hok hn
+  intro cfg cl N Lk _ _ Ir img' γsd γd bkl be ss hok hn
   obtain ⟨rfl, rfl, rfl, rfl⟩ := hnames _ _ _ _ hn
   have hdd := hcfg cfg hok
   rw [hFD]

@@ -217,7 +217,7 @@ theorem dataU.finalize_pre (c : DataNU) (img : w64 → backend.Data → IProp GF
 theorem dataU.finalize_wp (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hFin : bootstrappedCluster.Finalize.spec (GF := GF)) :
   ∀ (U : BootURLs) (c' s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
-    (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+    (γd : GName) (bkl : Loc) (Lk : TLink GF) (_γr : ReadNames) (_k0 : Nat) (Ir : backend.BNames → IProp GF),
   sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
   bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
@@ -228,7 +228,7 @@ theorem dataU.finalize_wp (c : DataNU) (img : w64 → backend.Data → IProp GF)
       ((⌜err ≠ GoInterface.nil⌝ ∗ backendU c img p γd bkl Lk Ir cfg true) ∨
        ⌜err = GoInterface.nil⌝ ∗ backendU c img p γd bkl Lk Ir cfg true ∗
          ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ finU p γd bkl be Lk Ir cfg) }} := by
-  intro U c' s bc sto bw γd bkl Lk Ir hsb hhw hmok hinit hid
+  intro U c' s bc sto bw γd bkl Lk _ _ Ir hsb hhw hmok hinit hid
   iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU, Hpf⟩ HΦ
   -- (D3-16) shoot `Finalize`'s one-shot first
   iunfold preFinU at Hpf

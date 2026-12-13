@@ -175,7 +175,8 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
         "Hlw" ∷ srvLateFresh ρ ∗
         "HilFlag" ∷ dghostVar γil (DFrac.own 1) false ∗
-        "#HilOpen" ∷ (R.FD L).openLinkU (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) ∗
+        "#HilOpen" ∷ (R.FD L).openLinkU (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil)
+          ρ.rd ρ.rd.raft.raft.boot.length ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
@@ -236,6 +237,8 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
+    -- (I-B, I-L; D67 lead 16) the read names and window the open's batch-lock resource `srvPr` is at
+    (γr : ReadNames) (k0 : Nat)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd : GName)
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
   R.cfgOk cfg → R.dataNamesOk L γ.cl N img γsd → R.cl = γ.cl → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
@@ -250,7 +253,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-      srvTermPos γ.cl ∗ (R.FD L).openLinkU Lk ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+      srvTermPos γ.cl ∗ (R.FD L).openLinkU Lk γr k0 ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
       ((⌜err ≠ GoInterface.nil⌝) ∨
@@ -323,10 +326,10 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF)
     -- (I-R; D67 lead 12) the opened backend's meta-read mode (the born store's: `true`; M1's `FDU`: `false`)
     (rd : Bool := false) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (N : Nat) (Lk : TLink GF)
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (N : Nat) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd γd : GName) (bkl be ss : Loc),
     R.cfgOk cfg → R.dataNamesOk L cl N img γsd →
-    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendU γd bkl Lk Ir cfg true -∗ (R.FD L).finU γd bkl be Lk Ir cfg -∗
+    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendU γd bkl Lk γr k0 Ir cfg true -∗ (R.FD L).finU γd bkl be Lk Ir cfg -∗
       (R.FD L).snapU γd ss ={⊤}=∗
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino),
         ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
