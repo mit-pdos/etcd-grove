@@ -49,6 +49,51 @@ theorem writer_current (ρ : GName) (K : IProp GF) :
   · iexfalso; iapply srvLive_retired ρ $$ [$Hl $Hr]
   · iframe Hl HK
 
+/-- I-B. Choose the incoming receipt and cap before fixing the mode.
+The caller keeps both resources private until the durable rename. This
+step does not consume the outgoing stage or move the floor. -/
+theorem writer_install_reserve (D : Data) :
+    ⊢ |==> ∃ ρ' γc' : GName, srvLive (GF := GF) ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) := by
+  imod dghostVar_alloc (GF := GF) false with ⟨%ρ', Hl'⟩
+  imod (mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D))) with ⟨%γc', Hc', -⟩
+  imodintro; iexists ρ', γc'
+  iunfold srvLive; iframe Hl' Hc'
+
+/-- I-B, I-F. Install at the names fixed by the opener's mode.
+Only this durable step retires the outgoing name and moves the floor. -/
+theorem writer_install_reserved (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : Option Nat) (Dl Dn D : Data)
+    (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
+    srvLive (GF := GF) ρ ∗ (srvRetired ρ ∨ kbStageB c γc γb r Dl Dn) ∗
+      floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗
+      srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ==∗
+      srvRetired ρ ∗ ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗
+        kbStageB c γc' γb (some j) D D ∗ floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
+  iintro ⟨Hl, HK, Hf, #Hcl, #Hd, Hl', Hc'⟩
+  icases writer_current ρ (kbStageB c γc γb r Dl Dn) $$ [$Hl $HK] with ⟨Hl, HK⟩
+  iunfold kbStageB at HK
+  icases HK with ⟨%n, Ha, -, -, -⟩
+  iunfold bootClosed at Hcl
+  ihave %hn := monoNatLbOwn_valid γb (1 : Qp).half n 3 $$ Ha Hcl
+  ihave Hpair := writer_snapshot_pair c.γ (n < 3) j D $$ Hd
+  imod srvLive_retire ρ $$ Hl with #Hret
+  ihave #Hlb := monoNatLbOwn_get γc' 1 (uint.nat (metaIdx D)) $$ Hc'
+  ihave #Hj : monoNatLbOwn γc' j $$ []
+  · rw [hj]; iexact Hlb
+  imod floorCeilB_install γf γc γc' u j hu $$ Hf Hj with ⟨Hf, #Hj'⟩
+  imodintro
+  iframe Hret
+  by_cases he : ρ = ρ'
+  · subst ρ'
+    iexfalso
+    iapply srvLive_retired ρ $$ [Hl']
+    iframe Hl' Hret
+  isplitr; · ipureintro; exact he
+  iframe Hl' Hf Hj'
+  iunfold kbStageB
+  iexists n
+  iframe Ha Hpair Hc'
+  ipureintro; omega
+
 /-- I-B, I-F. Resource update for the directory owner at durable
 replacement. Reuse the old payload's stage half exactly once, allocate
 the new cap at the installed index, and raise the existing floor.
@@ -61,34 +106,10 @@ theorem writer_install (c : DataNU) (γf γc γb ρ : GName) (r : Option Nat) (D
       srvRetired ρ ∗ ∃ ρ' γc' : GName, ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗
         kbStageB c γc' γb (some j) D D ∗ floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
   iintro ⟨Hl, HK, Hf, #Hcl, #Hd⟩
-  icases writer_current ρ (kbStageB c γc γb r Dl Dn) $$ [$Hl $HK] with ⟨Hl, HK⟩
-  iunfold kbStageB at HK
-  icases HK with ⟨%n, Ha, -, -, -⟩
-  iunfold bootClosed at Hcl
-  ihave %hn := monoNatLbOwn_valid γb (1 : Qp).half n 3 $$ Ha Hcl
-  ihave Hpair := writer_snapshot_pair c.γ (n < 3) j D $$ Hd
-  imod srvLive_retire ρ $$ Hl with #Hret
-  imod dghostVar_alloc (GF := GF) false with ⟨%ρ', Hl'⟩
-  imod (mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D))) with ⟨%γc', Hc', -⟩
-  ihave #Hlb := monoNatLbOwn_get γc' 1 (uint.nat (metaIdx D)) $$ Hc'
-  ihave #Hj : monoNatLbOwn γc' j $$ []
-  · rw [hj]; iexact Hlb
-  imod floorCeilB_install γf γc γc' u j hu $$ Hf Hj with ⟨Hf, #Hj'⟩
-  imodintro
-  iframe Hret
-  iexists ρ', γc'
-  by_cases he : ρ = ρ'
-  · subst ρ'
-    iexfalso
-    iapply srvLive_retired ρ $$ [Hl']
-    iunfold srvLive; iframe Hl' Hret
-  isplitr; · ipureintro; exact he
-  iunfold srvLive
-  iframe Hl' Hf Hj'
-  iunfold kbStageB
-  iexists n
-  iframe Ha Hpair Hc'
-  ipureintro; omega
+  imod writer_install_reserve (GF := GF) D with ⟨%ρ', %γc', Hl', Hc'⟩
+  imod writer_install_reserved c γf γc γb ρ ρ' γc' r Dl Dn D u j hu hj
+    $$ [$Hl $HK $Hf $Hcl $Hd $Hl' $Hc'] with ⟨#Hret, Hnew⟩
+  imodintro; iframe Hret; iexists ρ', γc'; iexact Hnew
 
 /-- I-L. Detached commits can change the old file's data. They retain
 the old lock's private lower bound. They need neither writer shares

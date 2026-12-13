@@ -21,10 +21,11 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 retired hook. Even in the frozen state the invariant retains a quarter
 of the current mirror, in addition to the two halves a retired lock
 would account for. No assumption about uniqueness of registry entries. -/
-theorem writer_selected_hook (γ : ApplyNames) (Rw : TRow GF) (Lk : TLink GF)
+theorem writer_mirror_hook (γ : ApplyNames) (πs : ApplyPhys) (hmt : πs.mt = γ.ph.mt)
+    (Rw : TRow GF) (Lk : TLink GF)
     (TM : MetaCI → IProp GF) (H : IProp GF) (F : CoPset) (hF : ↑applyN ⊆ F) (q : Qp) :
-    ⊢ inv applyN (consInv γ Rw Lk) -∗ ghostVar γ.cur q γ.ph -∗ batchLockInv γ TM -∗
-      (H ∨ applyRetired γ) ={F}=∗ ghostVar γ.cur q γ.ph ∗ batchLockInv γ TM ∗ H := by
+    ⊢ inv applyN (consInv γ Rw Lk) -∗ ghostVar γ.cur q πs -∗ batchLockInv γ TM -∗
+      (H ∨ applyRetired γ) ={F}=∗ ghostVar γ.cur q πs ∗ batchLockInv γ TM ∗ H := by
   iintro #Hinv Hcu Hb (H | #Hr)
   · imodintro; iframe Hcu Hb H
   iunfold batchLockInv at Hb
@@ -34,13 +35,13 @@ theorem writer_selected_hook (γ : ApplyNames) (Rw : TRow GF) (Lk : TLink GF)
   iunfold consInv at Hi
   icases Hi with ⟨%π, %l, %s, %mi, %w, Hcur, Hi, Hrest, -⟩
   icombine Hcu Hcur gives %Heq
-  obtain ⟨-, rfl⟩ := Heq
-  icases consParts_ph γ l s mi w $$ [$Hi $Hrest] with ⟨Hi, Hrest⟩
+  obtain ⟨-, hs⟩ := Heq
+  subst π
   iunfold consRest at Hrest
   icases Hrest with ⟨Ha, Hret, -, Hbr⟩
   iunfold bootRest at Hbr
   icases Hbr with ⟨-, %nd, -, -, Hdead, -⟩
-  icases writer_retired_suffix γ γ.ph l nd (ciEff γ s.k) mm.1
+  icases writer_retired_suffix γ πs l nd (ciEff (γ.withPh πs) s.k) mm.1
     $$ [$Hr $Hml $Ha $Hret $Hdead] with ⟨%hmem, Hml, -, Hret, -⟩
   have hm : γ.ph ∈ l := List.mem_of_mem_drop hmem
   iunfold retiredInv at Hret
@@ -49,30 +50,41 @@ theorem writer_selected_hook (γ : ApplyNames) (Rw : TRow GF) (Lk : TLink GF)
   obtain ⟨-, rfl⟩ := he
   ihave Hfull := (ghostVar_split_half γ.ph.mt 1 _).2 $$ [Hml Hmr]
   · iframe
+  ihave Hsame : ghostVar πs.mt 1 mm.1 $$ [Hfull]
+  · rw [hmt]; iexact Hfull
   icases Hi with (Ha | Hf)
   · iunfold consInvAt at Ha
     icases Ha with ⟨-, -, Hm, -⟩
-    icombine Hfull Hm gives %hv
+    icombine Hsame Hm gives %hv
     exfalso; exact Qp_one_add_not_le _ hv.1
   iunfold consFrozen at Hf
   icases Hf with ⟨-, -, -, Hm, -⟩
-  icombine Hfull Hm gives %hv
+  icombine Hsame Hm gives %hv
   exfalso; exact Qp_one_add_not_le _ hv.1
 
-/-- I-L, I-B. A delayed commit at the opener's hook. The live payload
-keeps a share of the selected names until directory sync. The detached
-payload already contains the matching durable receipt. Both paths
-preserve the private Last and the actual observation and rest view. -/
-theorem writer_selected_commit (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
+/-- I-L. Specialize the mirror argument at the exact selected names. -/
+theorem writer_selected_hook (γ : ApplyNames) (Rw : TRow GF) (Lk : TLink GF)
+    (TM : MetaCI → IProp GF) (H : IProp GF) (F : CoPset) (hF : ↑applyN ⊆ F) (q : Qp) :
+    ⊢ inv applyN (consInv γ Rw Lk) -∗ ghostVar γ.cur q γ.ph -∗ batchLockInv γ TM -∗
+      (H ∨ applyRetired γ) ={F}=∗ ghostVar γ.cur q γ.ph ∗ batchLockInv γ TM ∗ H := by
+  exact writer_mirror_hook γ γ.ph rfl Rw Lk TM H F hF q
+
+/-- I-L. Lift a live law through a hook resolver. The guard belongs to
+the commit payload. The observation, private Last, and rest view stay
+at the same names for the entire lifetime. -/
+theorem writer_guard_commit (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
     (γ : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (hP : ciKeys bk.P)
     (Ir : IProp GF) (Q : w64 → IProp GF) (Pr : GMap GoString BktData → IProp GF)
-    (Hk : Data → IProp GF) [∀ S, Persistent (Hk S)] (Lk : TLink GF) (q : Qp)
+    (Hk : Data → IProp GF) [∀ S, Persistent (Hk S)] (Lk : TLink GF) (G : IProp GF)
+    (resolve : ∀ (TM : MetaCI → IProp GF) (H : IProp GF) (F : CoPset), ↑applyN ⊆ F →
+      ⊢ inv applyN (consInv (γ.withPh π) TRow.triv Lk) -∗ G -∗ batchLockInv (γ.withPh π) TM -∗
+        (H ∨ applyRetired (γ.withPh π)) ={F}=∗ G ∗ batchLockInv (γ.withPh π) TM ∗ H)
     (path : GoString) (hns : bk.γB.db.ns = dbNs path) :
     let Pk := batchLockInv (γ.withPh π) (metaTMR c.γ.cl π bk.γB bk.P Ir Q)
     inv applyN (consInv (γ.withPh π) TRow.triv Lk) ∗
       cmtLastLawR bk.γB bk.P (mvccW bk.gx) Pk Pr (kbStageB c γc γb r) Hk (srvFloorLast π.q) ⊢
       cmtLastLawR bk.γB bk.P (mvccW bk.gx) Pk Pr
-        (fun Dl Dn => iprop(srvRetired ρ ∨ ghostVar γ.cur q π ∗ kbStageB c γc γb r Dl Dn))
+        (fun Dl Dn => iprop(srvRetired ρ ∨ G ∗ kbStageB c γc γb r Dl Dn))
         (fun S => iprop(Hk S ∨ applyRetired (γ.withPh π))) (srvFloorLast π.q) := by
   intro Pk
   have hd : (↑applyN : CoPset) ## ↑(dbNs path) := by
@@ -94,14 +106,33 @@ theorem writer_selected_commit (c : DataNU) (γc γb ρ : GName) (r : Option Nat
     ileft; iexact Hr
   iunfold obsInX at Ho
   icases Ho with ⟨Hw, Hb, Hrest⟩
-  imod writer_selected_hook (γ.withPh π) TRow.triv Lk (metaTMR c.γ.cl π bk.γB bk.P Ir Q)
-    (Hk S) _ hF q $$ Hi Hcu Hb Hhook with ⟨Hcu, Hb, #HH⟩
+  imod resolve (metaTMR c.γ.cl π bk.γB bk.P Ir Q)
+    (Hk S) _ hF $$ Hi Hcu Hb Hhook with ⟨Hcu, Hb, #HH⟩
   imod HL $$ %Dl %Dn %S %X HK Hlast [Hw Hb Hrest] HPr [] with ⟨HK, Hnew, Ho, HPr⟩
   · iunfold obsInX; iframe Hw Hb Hrest
   · iintro !>; iexact HH
   imodintro
   iframe Hnew Ho HPr
   iright; iframe Hcu HK
+
+/-- I-L, I-B. A delayed commit at the opener's hook. The live payload
+keeps a share of the selected names until directory sync. The detached
+payload already contains the matching durable receipt. Both paths
+preserve the private Last and the actual observation and rest view. -/
+theorem writer_selected_commit (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
+    (γ : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (hP : ciKeys bk.P)
+    (Ir : IProp GF) (Q : w64 → IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (Hk : Data → IProp GF) [∀ S, Persistent (Hk S)] (Lk : TLink GF) (q : Qp)
+    (path : GoString) (hns : bk.γB.db.ns = dbNs path) :
+    let Pk := batchLockInv (γ.withPh π) (metaTMR c.γ.cl π bk.γB bk.P Ir Q)
+    inv applyN (consInv (γ.withPh π) TRow.triv Lk) ∗
+      cmtLastLawR bk.γB bk.P (mvccW bk.gx) Pk Pr (kbStageB c γc γb r) Hk (srvFloorLast π.q) ⊢
+      cmtLastLawR bk.γB bk.P (mvccW bk.gx) Pk Pr
+        (fun Dl Dn => iprop(srvRetired ρ ∨ ghostVar γ.cur q π ∗ kbStageB c γc γb r Dl Dn))
+        (fun S => iprop(Hk S ∨ applyRetired (γ.withPh π))) (srvFloorLast π.q) := by
+  exact writer_guard_commit c γc γb ρ r γ π bk hP Ir Q Pr Hk Lk
+    (ghostVar γ.cur q π) (fun TM H F hF => writer_selected_hook (γ.withPh π) TRow.triv Lk TM H F hF q)
+    path hns
 
 /-- I-B, I-L. Recover the selection share before changing the physical
 names at the apply swap. The directory's live right forces the current
@@ -144,11 +175,11 @@ theorem writer_selected_sync (c : DataNU) (γf γc γb ρ : GName) (r : Option N
   iframe Hi Ht Hnc HR
 
 /-- I-B, I-S. The commit invariant's step and sync laws at the same
-payload as the delayed hook. The current share stays in the payload.
+payload as the delayed hook. The guard stays in the payload.
 Only the cap lower bound or the receipt escapes to a sync caller. -/
-theorem writer_selected_laws (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
-    (γ : ApplyNames) (q : Qp) :
-    let K := fun Dl Dn => iprop(srvRetired (GF := GF) ρ ∨ ghostVar γ.cur q γ.ph ∗ kbStageB c γc γb r Dl Dn);
+theorem writer_guard_laws (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
+    (G : IProp GF) :
+    let K := fun Dl Dn => iprop(srvRetired (GF := GF) ρ ∨ G ∗ kbStageB c γc γb r Dl Dn);
     ⊢ kbStepI K (kbStageIC c γb) ∗
       kbSyncI K (fun D => iprop(srvRetired ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)))) := by
   intro K
@@ -163,7 +194,7 @@ theorem writer_selected_laws (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
     imod Hstep $$ %Dl %Dn %S HK [] with HK
     · iintro !>; iexact Hic
     imodintro; iright; iframe Hcu HK
-  · iapply writer_sync_lift ρ (fun Dl Dn => iprop(ghostVar γ.cur q γ.ph ∗ kbStageB c γc γb r Dl Dn))
+  · iapply writer_sync_lift ρ (fun Dl Dn => iprop(G ∗ kbStageB c γc γb r Dl Dn))
       (fun D => monoNatLbOwn γc (uint.nat (metaIdx D)))
     ihave #Hsync := kbStageB_sync (GF := GF) c γc γb r
     iunfold kbSyncI at Hsync
@@ -179,6 +210,14 @@ theorem writer_selected_laws (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
       · iexact Hcu
       iunfold kbStageB; iexists n; iframe Ha Hd Hc; ipureintro; exact hp
     · iintro !>; iexact Hlb
+
+/-- I-L. The selected payload keeps its share across every step and sync. -/
+theorem writer_selected_laws (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
+    (γ : ApplyNames) (q : Qp) :
+    let K := fun Dl Dn => iprop(srvRetired (GF := GF) ρ ∨ ghostVar γ.cur q γ.ph ∗ kbStageB c γc γb r Dl Dn);
+    ⊢ kbStepI K (kbStageIC c γb) ∗
+      kbSyncI K (fun D => iprop(srvRetired ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)))) := by
+  exact writer_guard_laws c γc γb ρ r (ghostVar γ.cur q γ.ph)
 
 /-- I-L. The selection share comes from the existing curOwn half.
 The residual quarter and the state half stay with the apply thread.
