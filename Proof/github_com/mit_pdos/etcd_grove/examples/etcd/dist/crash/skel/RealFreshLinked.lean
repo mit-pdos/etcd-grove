@@ -116,9 +116,10 @@ theorem dataHandover
     rw [hlbEq]
     have hcr' := hcr w1 w' d1 C1 A1 A2 hM1 hcG
     dsimp only [dataStoreR_crash.spec, skelK] at hcr'
-    iintro #Hwlw HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
-    imod hcr' $$ [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
+    iintro #Hwlw #Hhn HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
+    imod hcr' $$ [] [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
     · iintro !>; iexact Hwlw
+    · iintro !>; iexact Hhn
     · iExactEq HC; simp only [memberDataNU]
     · iunfold dataAbsU at Hd1; iunfold dataAbsU; iexact Hd1
     · iintro !>; iExactEq Hsd2; rfl
@@ -193,9 +194,11 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     νk.sd = bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf →
     (∃ cid, h.md = walMetaEnc (memberIdD d i) cid) →
     ImgR.walCrash (member c d bl i a) L ((member c d bl i a).SD L γd γf) ((member c d bl i a).WLb L γf)
+      ((member c d bl i a).HN L γf)
       iprop(memberRowsD c d bl i ∗ rnDurInvK γn (memberIdD d i) νk h ∗ isCluster γn.cl srvClusterN ∗
         (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
         (□ ∀ j, walLbF (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗
+        (□ (walPinNz γf -∗ walHandedNz νk.ν)) ∗
         raftLendInv γn (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
           (WalU.walLentR (memberWalLoc (memberNameD d i)))
           (fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
@@ -210,7 +213,7 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   rw [show (member c d bl i a).WLb L γf = fun j => walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j
     from funext fun j => hlb L γf j]
   dsimp only [walKeep_crash.spec, member, ImgR.ofParts, parts, memberParts, extra, realExtra, WalU.RestW, realSD]
-  iintro ⟨#Hmem, #Hinv, #Hcl, #Hh, #Hconv, #Hlend, #Hrp⟩ ⟨Hlc, HK, Hnt, Hpre⟩ HCW #Hcr
+  iintro ⟨#Hmem, #Hinv, #Hcl, #Hh, #Hconv, #Hnz, #Hlend, #Hrp⟩ ⟨Hlc, HK, Hnt, Hpre⟩ HCW #Hcr
   imod walU_freshKeepCrash L (memberWalLoc (memberNameD d i)) γn (memberIdD d i) γB γK γw x h νk
     $$ Hlend Hrp HK Hpre Hcr with ⟨Htk, Hst, Himg⟩
   ihave HCW0 : Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
@@ -220,7 +223,7 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     (rnCommitLb νk.γc) (fun _ => by iintro H; iexact H)
   unfold walKeep_crash.spec at hk
   imod hk $$ [Hinv Hcl Hh] [Hlc Htk Hnt Hst Himg] HCW0 Hcr with
-    ⟨%w1, %w2, %C', %A', %hok, Hlb', #Hcert, #Hbounds, -, ⟨Hrest', %hsb⟩, Hpx, Hcd⟩
+    ⟨%w1, %w2, %C', %A', %hok, Hlb', #Hcert, #Hbounds, #Hhn, ⟨Hrest', %hsb⟩, Hpx, Hcd⟩
   · iframe Hinv Hcl Hh
   · iframe Hlc Htk Hnt Hst
     iintro -
@@ -241,7 +244,11 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     iapply Hbounds $$ %j
     iapply Hconv $$ %j Hj
   isplitr
-  · imodintro; iintro Hf0; iexfalso; iexact Hf0
+  · imodintro
+    iintro Hn
+    rw [← hcl]
+    iapply Hhn
+    iapply Hnz $$ Hn
   isplitl [Hrest']
   · isplitl
     · iExactEq Hrest'; rw [hctx']
@@ -303,7 +310,8 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   · iunfold rnCommitLb; iexact H0
   ihave Hpin' : walPinPend (GF := etcdDistGF) γf $$ [Hpin]
   · iExactEq Hpin; rfl
-  imod WalKeepR.walLbF_setFresh hns γf γw νk.γc $$ Hb0 H0' Hpin' with ⟨#Hpf, #Hconv⟩
+  imod WalKeepR.walLbF_setFresh hns γf γw νk.ν.cm νk.γc $$ Hb0 H0' Hpin' with ⟨#Hpf, #Hconv, #HpK⟩
+  ihave #Hnz := walPinNz_handed γf γw νk.γc νk.ν $$ HpK
   have hk' := freshKeep_walCrash c d bl i a hBF hlb L γd γf γn νk wh γB γK γw x hcl hsd' hmd
   obtain ⟨hrk0, hrkx⟩ := hrk
   subst hrkx
@@ -311,6 +319,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   iexists iprop(memberRowsD c d bl i ∗ rnDurInvK γn (memberIdD d i) νk wh ∗ isCluster γn.cl srvClusterN ∗
         (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
         (□ ∀ j, walLbF (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗
+        (□ (walPinNz γf -∗ walHandedNz νk.ν)) ∗
         raftLendInv γn (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
           (WalU.walLentR (memberWalLoc (memberNameD d i)))
           (fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
@@ -323,7 +332,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   isplitl [Hrows]
   · isplitl [Hrows]
     · iExactEq Hrows; rfl
-    iframe Hd Hcl Hconv Hlend Hrp
+    iframe Hd Hcl Hconv Hnz Hlend Hrp
     iexists γw, wh.md
     iframe Hhd
     ipureintro; exact hrk0

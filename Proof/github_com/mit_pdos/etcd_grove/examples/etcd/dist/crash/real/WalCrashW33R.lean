@@ -34,13 +34,13 @@ next generation's at-rest WAL with its record (`walRestWR`), saved at the member
 theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
     (a : WalA GF) (γw γb : GName) (x : CrashNames) (cl : Cluster) (id : w64)
-    (sd : w64 → IProp GF) (sloc : Option GName) (WLb : Nat → IProp GF) (QF : GName → w64 → IProp GF) :
+    (sd : w64 → IProp GF) (sloc : Option GName) (WLb : Nat → IProp GF) (QF : GName → w64 → IProp GF) (HN : IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvAnyStor (GF := GF);
-    walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb iprop(False)
+    walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb HN
       iprop(WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗ isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j) ∗
-        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF)
+        storeRecR a γw cl QF ∗ walPreConvR sd sloc QF ∗ □ (HN -∗ False))
       iprop((letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCrashTok) ∗
         nodeCrashTok cl id x ∗
         ∃ Hs0 : WalHist, histAtR γw Hs0 ∗ storeDurR a γw cl id sd cl.bootLen (storeAnchorR Hs0 id sloc))
@@ -51,7 +51,7 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : CrashGS GF := (atCtx L).goose_crashGS
   letI := srvAnyStor (GF := GF)
-  iintro ⟨#Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv⟩ ⟨Hct, Hnode, %Hs0, #Hat, Hd⟩ HCW #Hcr
+  iintro ⟨#Hkp, #Hbind, #Hcl, #Hconvert, #Hrec, #Hcv, #HnoN⟩ ⟨Hct, Hnode, %Hs0, #Hat, Hd⟩ HCW #Hcr
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) a.R $$ []
   · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L a (a.has.sem_eq.symm.trans Hf.sem_eq)
     iunfold WalU.walAreaKeepU at Hkp
@@ -103,7 +103,7 @@ theorem walKeep_crashR_postR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   isplitr
   rotate_left
   · isplitr
-    · imodintro; iintro Hf0; iexfalso; iexact Hf0
+    · imodintro; iintro Hn; iexfalso; iapply HnoN $$ Hn
     isplitl; · iexact Hr
     ipureintro; exact hsaved
   imodintro

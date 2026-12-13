@@ -25,13 +25,13 @@ handoff the live invariant consumes the credit saved at that step. -/
 theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
     (a : WalA GF) (γw γb : GName) (x : CrashNames) (cl : Cluster) (id : w64)
-    (sd : w64 → IProp GF) (WLb : Nat → IProp GF) :
+    (sd : w64 → IProp GF) (WLb : Nat → IProp GF) (HN : IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvAnyStor (GF := GF);
-    walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb iprop(False)
+    walKeep_crash.spec (skelK (GF := GF) cl) (SDK sd) WLb HN
       iprop(storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗ storeBindR γw γb x ∗
-        isCluster cl srvClusterN ∗ □ ∀ j, WLb j -∗ rnCommitLb γb j)
+        isCluster cl srvClusterN ∗ (□ ∀ j, WLb j -∗ rnCommitLb γb j) ∗ □ (HN -∗ False))
       iprop(£ 1 ∗ token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id x)
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L'))
@@ -40,7 +40,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : CrashGS GF := (atCtx L).goose_crashGS
   letI := srvAnyStor (GF := GF)
-  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
+  iintro ⟨#Hi, #Hkp, #Hbind, #Hcl, #Hconvert, #HnoN⟩ ⟨Hlc, Htk, Hnode⟩ HCW #Hcr
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) a.R $$ []
   · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L a (a.has.sem_eq.symm.trans Hf.sem_eq)
     iunfold WalU.walAreaKeepU at Hkp
@@ -90,7 +90,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     isplitr
     rotate_left
     · isplitr
-      · imodintro; iintro Hf0; iexfalso; iexact Hf0
+      · imodintro; iintro Hn; iexfalso; iapply HnoN $$ Hn
       isplitl; · iexact Hr
       ipureintro; exact hsaved
     imodintro
@@ -128,7 +128,7 @@ theorem walKeep_crashR_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
       exact ⟨walRestOkR_durCommitGe_law_holds _ _ _ _ _ _ hok hle,
         fun _ => walRestOkR_syncedPos_law_holds _ _ _ _ _ hok⟩
     isplitr
-    · imodintro; iintro Hf0; iexfalso; iexact Hf0
+    · imodintro; iintro Hn; iexfalso; iapply HnoN $$ Hn
     isplitl [HK Hr]
     · isplitl
       · iapply HK $$ %w' Hr

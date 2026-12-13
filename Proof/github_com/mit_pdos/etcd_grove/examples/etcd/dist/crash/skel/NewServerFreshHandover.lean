@@ -86,7 +86,7 @@ abbrev ImgR.dataHandoverAt.spec (KS : RestartSeams GF) (P : GooseLocalGS GF → 
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (γB : backend.BNames) (i0 : Fs.Ino),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
-      ∃ (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
+      ∃ (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) (R.HN L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ freshTicket R (KS L γw γd γf) γB i0 L ∗ R.PinT L γf ∗
         -- (I-W; WAL lead 19, ledger "W02's `hWh` realized at the member") the boot pin the pending slot freezes, at an
         -- unsynced WAL: `WLb`'s boot arm gives only `0` (the WAL's handover reads it)

@@ -95,7 +95,7 @@ theorem walOpen (a : Inputs) :
     recover R.K.P (R.K.αw w) (R.K.αd d) = some m → R.RecRel (.image x) m →
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ R.RestW L w -∗ R.K.Clb C -∗ (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) -∗ R.WB L γf w -∗ R.PinT L γf -∗ R.ProtoP L (.image x) ={E}=∗
-      ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗
+      ∃ γw γr WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) (R.HN L γf) WK tokW⌝ ∗
         R.WH L γw ∗ R.RH L γw γr ∗ WK ∗ tokW ∗ R.CodeW L γw γf ∗ R.CodeR L γw (.image x) := by
   intro R L E γd γf w dd C A x m hn hw hm hx
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -128,11 +128,13 @@ theorem walOpen (a : Inputs) :
         %n, %Hs, Hpin, #Hhist, #Htorn, %ha⟩
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
-  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert⟩
+  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert, #HnoNz⟩
   ihave #Hat := histSR_histAtR γw Hs x.S $$ Hhist
   let WK : IProp etcdDistGF :=
     iprop(memberRowsD c d bl i ∗ storeInvR area γw cl id sd ((memberClD c d bl).γ.snapLoc id) ∗ WalU.walAreaKeepU ℓ area ∗
-      storeBindR γw γb xc ∗ isCluster cl srvClusterN ∗ □ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j)
+      storeBindR γw γb xc ∗ isCluster cl srvClusterN ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗
+      -- (I-W; WAL lead 73) a restart's slot names no live list (tag `0`, `walLbF_set`)
+      □ (walPinNz γf -∗ False))
   let tokW : IProp etcdDistGF := iprop(token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id xc)
   imodintro
   iexists γw, γr, WK, tokW
@@ -146,7 +148,7 @@ theorem walOpen (a : Inputs) :
     ihave HCW0 : Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L') $$ [HCW]
     · iExactEq HCW; rw [hctx']; rfl
-    imod walKeep_crashR_img L L' ℓ Q hQ V' area γw γb xc cl id sd (walLbF (P := skelP) walOf γf) $$
+    imod walKeep_crashR_img L L' ℓ Q hQ V' area γw γb xc cl id sd (walLbF (P := skelP) walOf γf) (walPinNz γf) $$
       Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hhn, Hrest', Hpx, Hcd⟩
     imodintro
     iexists w1, w2, C', A'
@@ -174,7 +176,7 @@ theorem walOpen (a : Inputs) :
   · ispecialize Hrh $$ %γw; iExactEq Hrh; rfl
   isplitr
   · unfold WK
-    iframe Hrows Hinv Hkeep Hbind Hcl Hconvert
+    iframe Hrows Hinv Hkeep Hbind Hcl Hconvert HnoNz
   isplitl [Htk Hct]
   · unfold tokW
     iframe Htk Hct
