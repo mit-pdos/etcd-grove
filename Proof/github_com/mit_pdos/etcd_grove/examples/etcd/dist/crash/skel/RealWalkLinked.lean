@@ -187,9 +187,10 @@ theorem fresh_linked [π : NetProtoGS]
     (hCreate : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
-        walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg) :
+        walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDh : ImgR.dataHandover.spec (member c d bl i a)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
-  apply fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
+  refine fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs ?_ hWh hDh
   intro L hl ht
   apply fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hMS L hl ht) _ (hCreate L hl ht)
   exact (bootCert_FDU_iff (memberDataNU c d bl i) (image c d bl)

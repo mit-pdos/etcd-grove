@@ -159,9 +159,10 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
       ∀ cfg, (realR d π bl c i).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FW L) cfg) :
     newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i := by
-  -- The constructor reaches freshReturn. The successful nsStepB post still needs
-  -- the running store resources and the W27 seam at a live step of NewServer.
-  have walk
+  -- (T1 lead 7, ledger 2026-12-12) The core runs the fresh keep's handover (W45, D59) at NewServer's last step;
+  -- the law follows from W27's supply at the value (`freshSeam.law`). Named inputs left: hWE/hRA/hAdv (osmodel,
+  -- L01), hMS (T3's D67), hCert (FDU; moot once X04.member is on DataBorn), hWh (W45), hDh (D59), hSeam (W27).
+  have law
       (hWE : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
           os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
       (hRA : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
@@ -180,12 +181,14 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
         ∀ (γd : GName) (g : DataGU), gnAt g γd →
           dataStoreInvU u im g γd ∗ dataCodePreUS u im g ⊢
           (dataStoreInvU u im g γd ∗ dataCodePreUS u im g) ∗
-          □ ∀ lim : w64, openCertDefU (memberClD c d bl).γ.cl lim g) :
-      newServerFresh.toHandover (realR d π bl c i) (inputs π bl c d i).seams
-        (memberDataNU c d bl i).γsd c d bl i :=
-    X04.fresh_linked c d bl i (inputs π bl c d i) Hd Hcls hb he hfips hs
-      hAdv hMS hCert (fun L hl _ => hCreate hWE hRA L hl)
-  sorry
+          □ ∀ lim : w64, openCertDefU (memberClD c d bl).γ.cl lim g)
+      (hWh : ImgR.walHandover.spec (realR d π bl c i)) (hDh : ImgR.dataHandover.spec (realR d π bl c i))
+      (hSeam : freshSeam.law (realR d π bl c i) (inputs π bl c d i).seams (memberDataNU c d bl i).γsd) :
+      newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i :=
+    newServerFresh_law_of_handover _ _ _ c d bl i
+      (X04.fresh_linked c d bl i (inputs π bl c d i) Hd Hcls hb he hfips hs
+        hAdv hMS hCert (fun L hl _ => hCreate hWE hRA L hl) hWh hDh) hSeam
+  exact law sorry sorry sorry sorry sorry sorry sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
 the full post. -/

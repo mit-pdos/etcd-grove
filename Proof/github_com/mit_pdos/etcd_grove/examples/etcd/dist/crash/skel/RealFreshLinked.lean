@@ -61,7 +61,8 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
     (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      bootstrap.specFresh (member c d bl i a) L) :
+      bootstrap.specFresh (member c d bl i a) L)
+    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDh : ImgR.dataHandover.spec (member c d bl i a)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c d bl i := by
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
@@ -82,6 +83,11 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     walOf_madeNil
     (facadeL_cfgOk c d bl i im p (W64 0) x)
     (facadeL_dataNamesOk c d bl i im p (W64 0) x)
+    hWh hDh
+    (by
+      intro L γw γd
+      simp only [member, ImgR.ofParts, parts, memberParts, WalU.PreW]
+      exact ⟨inferInstance, inferInstance⟩)
 
 end X04
 end member
