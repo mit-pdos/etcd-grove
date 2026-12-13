@@ -51052,3 +51052,27 @@ the trivial ones take `openPreR_of_openPre`.
   invariant definition.
 - **Evidence:** the scratch module (rule 1) compiling (i) this carry, (ii) the post-handoff crash keeping the
   cross-generation record from it, and (iii) the torn arm's consumer: `/shared/tmp/zeldovich-proving-3/wal/WI2c.lean`.
+
+## 2026-12-13 — the cross-generation record carries its certificate base against the at-rest history (WI-2 (c), WAL lead 7)
+
+- **Spec:** the record of WAL lead 1's scratch (`walPreCertsAt`/`walPreCertsR`/`walPreRecR`, `walRestWR`), and the named
+  interface `tornPreCert.law` (`/shared/tmp/zeldovich-proving-3/wal/WI2c.lean`); rulings 1-4 of #92 7673712634.
+- **Defect:** the scratch's `tornPreCert.law` is refutable. Its record holds `walHistCertsK … (walSrvHist H0) n` (base
+  `k ≤ n`: only snapshot records in `drop k` certified), and the law quantifies over the scan's `d` with no relation to
+  `n`. Counter-model: `k = n = |H0|`, `sd` certifying only `σ0`'s snapshot `y`, `d.H = []`, and `os = [q, s']` with `q` an
+  older snapshot record (index `x < y`) and `s'` a later save normalized at its true state (commit `≥ x`). Then the newest
+  pair is `x` and `SDK (QF γf) x` fails. The fact (`|d.H|` covers the base) is in hand at `walU_lentImg_restP`
+  (`walHistH_crashK`'s `n ≤ j`), and the record drops it there.
+- **Change (carry):** the record is stated at the at-rest WAL's own history `Hc` (`walRestWR ℓ cl QF w := ∃ a Hc,
+  walAreaRest a ℓ ∗ walRestRepH a Hc w ∗ walPreRecR a cl QF Hc`) and carries `(walSrvHist H0).take n <+: Hc`.
+  - Per ruling 2, it records the writing generation's floor name `γf` (`QF : GName → w64 → IProp`, `∃ γf` with the
+    certificates).
+  - The lent residue `walPreKeepR` carries the old record at its history `Hc`, with `walHistLb h Hc` and `walSyncedLb …
+    |Hc|`, so a crash that keeps the old `walPreH` keeps the relation (`walPreCertsR_mono`).
+  - `tornPreCert.law` is stated at `walSrvHist d.H` (which `tornScanR` has: `walSrvHist d.H = Hs`, `histAtR γw Hs`) and
+    concludes `∃ γf, SDK (QF γf) s.1`.
+  - `restartFloorBound.law` quantifies over `γf`, so agy-1's member `QF` must tie `γf` to a floor recorded before the boot.
+- **Polarity:** untrusted. These are definitions of intermediate invariants and named interfaces, which are premises of
+  `restart_wal_vse`'s open argument; nothing reaches theorem A's closure yet.
+- **Evidence:** the scratch v2 `/shared/etcd-grove-wt/z4-t1-torn/.x/WI2c2.lean` (copy at
+  `/shared/tmp/zeldovich-proving-3/wal/l7/WI2c2.lean`); the post is #92 7673834306.
