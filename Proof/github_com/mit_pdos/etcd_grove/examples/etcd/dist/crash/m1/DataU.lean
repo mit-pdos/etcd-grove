@@ -1052,6 +1052,9 @@ def FDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
       obtain ⟨g2, hg2, rfl⟩ := h2
       rw [gnAt_agree hg1 hg2]
     Rm := fun _ γm => snapRmM γm
+    -- (Data/K1 lead 36) M1's open needs nothing of the link
+    openLinkU := fun _ => iprop(True)
+    openLinkU_persistent := fun _ => by infer_instance
     cl := p.cl
     finU := finU p
     M := dataMU }

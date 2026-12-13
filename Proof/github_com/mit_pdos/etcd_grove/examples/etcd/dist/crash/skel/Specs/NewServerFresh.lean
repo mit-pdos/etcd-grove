@@ -221,7 +221,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-      srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+      srvTermPos γ.cl ∗ (R.FD L).openLinkU Lk ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
       ((⌜err ≠ GoInterface.nil⌝) ∨

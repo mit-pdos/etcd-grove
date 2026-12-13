@@ -83,20 +83,6 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- I-L. **The link certificate a first-start open needs of the caller's link `Lk`** (T3-open lead 5): at every
-apply protocol `γA`, future physical names `π0` and backend names `γB`, the commit wand of `Lk` certifies the opener's
-lock resource `openSeedPr γr k0 π0 γB` (`srvPr` at `π0.ls`) with I-L's certificate at the opened index. What
-`openCertB` takes of the link; `ilTLink` has it (`bootLinkCert_il`); the server's actual link at the first start
-(`srvLink γ ρ.lw`, `NewServerFreshCore`) does not yet (no counter half: v6 "fold the ILAgree counter half into
-srvLink"). -/
-def bootLinkCert (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) : IProp GF :=
-  iprop(□ ∀ (γA : ApplyNames) (π0 : ApplyPhys) (γB : BNames),
-    lkCertW (γA.withPh (futPhys π0 γB)) Lk (openSeedPr γr k0 π0 γB) (ilCert γr k0 (uint.nat π0.m0.1)))
-
-instance bootLinkCert_persistent (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) :
-    Persistent (bootLinkCert (GF := GF) Lk γr k0) := by
-  unfold bootLinkCert; infer_instance
-
 /-- I-L. `ilTLink` has the link certificate (`openSeed_lkCert`). -/
 theorem bootLinkCert_il (γr : ReadNames) (k0 : Nat) (γl : GName) :
     srvRaftLogInv (GF := GF) γr.raft ⊢ bootLinkCert (ilTLink γr k0 γl) γr k0 := by

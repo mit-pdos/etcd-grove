@@ -145,6 +145,30 @@ end closeB
 
 /-! ## The born store's `DataUI` handles (fresh path) -/
 
+section linkCert
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-L. **The link certificate a first-start open needs of the caller's link `Lk`** (T3-open lead 5): at every
+apply protocol `γA`, future physical names `π0` and backend names `γB`, the commit wand of `Lk` certifies the opener's
+lock resource `openSeedPr γr k0 π0 γB` (`srvPr` at `π0.ls`) with I-L's certificate at the opened index. What
+`openCertB` takes of the link; `ilTLink` has it (`bootLinkCert_il`); the server's actual link at the first start
+(`srvLink γ ρ.lw`, `NewServerFreshCore`) does not yet (no counter half: v6 "fold the ILAgree counter half into
+srvLink"). -/
+def bootLinkCert (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) : IProp GF :=
+  iprop(□ ∀ (γA : ApplyNames) (π0 : ApplyPhys) (γB : BNames),
+    lkCertW (γA.withPh (futPhys π0 γB)) Lk (openSeedPr γr k0 π0 γB) (ilCert γr k0 (uint.nat π0.m0.1)))
+
+instance bootLinkCert_persistent (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) :
+    Persistent (bootLinkCert (GF := GF) Lk γr k0) := by
+  unfold bootLinkCert; infer_instance
+
+end linkCert
+
 section handles
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
@@ -363,6 +387,21 @@ instance openCertB_persistent (c : DataNU) (L : GooseLocalGS GF) (γd : GName) :
     Persistent (openCertB (G := G) c L γd) := by
   unfold openCertB; infer_instance
 
+/-- (I-L; ledger "`dataU.bootstrapBackend.spec` takes the link certificate", Data/K1 lead 36) **What the born store's
+open needs of the caller's link `Lk`** (`FDB.openLinkU`): read names `γr` of the member's raft at a first start (the
+raft's names `c.γ`, no prefix, applied index 0, the key-value store's first revision 0), the raft log's invariant and
+its empty prefix there, and the link certificate `bootLinkCert Lk γr k0` (`openCertB_bootOpenLawL`'s inputs beside
+`openCertB`). The caller's, who chooses `Lk`: `ilTLink γr k0 γl` has it (`bootLinkCert_il`). -/
+def openLinkB (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (γr : ReadNames) (k0 : Nat),
+    ⌜γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0⌝ ∗
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb (GF := GF) γr.raft [] ∗ bootLinkCert Lk γr k0)
+
+instance openLinkB_persistent (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) :
+    Persistent (openLinkB (G := G) c L Lk) := by
+  unfold openLinkB; infer_instance
+
 /-- **The client mask for `FDB`** (`DataUI.M`): `osAuMask` without `dataBN` and without the backend file invariants
 (`etcdBackendDb`). -/
 def dataMB : CoPset := (Fs.osAuMask \ ↑dataBN) \ ↑(ndot nroot "etcdBackendDb")
@@ -403,6 +442,8 @@ def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     pinF_persistent := bornPinD_persistent
     pinF_agree := bornPinD_agree
     Rm := fun _ γf => rmTB γf (walLbF (P := skelP) walOf γf)
+    openLinkU := openLinkB c L
+    openLinkU_persistent := openLinkB_persistent c L
     cl := p.cl
     finU := finB c p L
     M := dataMB }
