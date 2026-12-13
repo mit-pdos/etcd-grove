@@ -46898,3 +46898,39 @@ condition survives. Standalone lemmas only, no spec or trust change.
   actual backend, has both.
 - **Scope.** Two new declarations in a defs module; nothing A's type reaches; no axiom, trusted model or final
   statement.
+
+## 2026-12-12 — `RestartDM` at the born store; the restart seam's mode per generation (Data/K1 lead 15) — before the edit
+
+- **Spec and defect.** `RestartDM` (restart/Ops.lean) is the data store's restart mode (families `Qd`, `RD`, `Tk`,
+  `Mem`, `Rm` at the store's names `γd γf`), with no producer at the born store (codex-1's W06 request, #92: D61 and
+  `imgRestart.law` need it, with the ticket and the live SD evidence). `KSwalk` (restart/KSwalk.lean) took ONE `DM :
+  RestartDM GF` for every generation `L`, but the born store's rows are at its generation's context (`dataStoreB …
+  L`, `Robust.atCtxD L`) and the WAL's lower bounds `WLb` are per generation (`MemberExtra.WLb L`): no single `DM` is
+  the born store's at every `L`.
+- **Change (decided, untrusted).** `KSwalk` takes `DM : GooseLocalGS GF → RestartDM GF` and uses `DM L` (no user of
+  `KSwalk` yet, here or on restart-w06-codex1; `bootstrap.wp_restartWalk` and `dataR.bootstrapBackend.spec` stay generic
+  in one `DM`, instantiated at `DM L`). New `m1/RestartDMB.lean`: `bornRunCode` (code's side of the store running a
+  backend at an inode: names carried by `γf`, `dataStoreB`, code's half of the view at `run`, the running backend's
+  pin `g.γK`), `restartDMB c img eqD WLb L` (`Qd` = `bornRunCode` at `i` with the floor's lower bound at `metaIdx Dn`;
+  `Tk` = `bornRunCode` at `i`, `J`/`ai` unread; `RD` = True; `Mem` = the member's snapshot location is `c.γsd`; `Rm` =
+  `rmLiveB γf (WLb L γf)`), `restartDMB_sd` (the live SD evidence: `Qd ⊢ SDK (srvSnapSd γsd γf) (metaIdx Dn)` by the
+  floor), `restartDMB_tkMono`/`KSwalk_restartDMB_tkMono` (`imgRestart.law`'s `SrvLent.TkMono`).
+- **Open (named).** D61 at `CodeD = CodeDB`, `SD = realSD`: `dataR.bootstrapBackend.spec R W (restartDMB … L)`; the
+  `run` arm's producer (the crash-mode open's rest → ropen → run); what the server's live install needs of `Tk`
+  (today's consumer, the overlay's `srvLiveTkS`/`SrvLentAt`, is written over `SrvData`; nothing reads `SrvLent.Mem` yet).
+- **Scope.** Defs; nothing A's type reaches (KSwalk is not in A's closure); no axiom, trusted model or final statement.
+
+## 2026-12-12 — the receipt row keeps its receipts; the receive and release producers (Data/K1 lead 15) — before the edit
+
+- **Spec and defect.** `recRowB γrc γf WLb d` (m1/DataBorn.lean, lead 14) holds the receipt map's authority and the
+  row (recorded ⇒ held or `rmLiveB`), but not the receipts themselves: a receive at an index already recorded (held,
+  or recorded then released) cannot give the receipt `snapRecF γf j` the WAL's `SaveSnap` needs
+  (`srvSnapSd`'s left disjunct), since the authority alone yields no fragment and re-insertion is impossible.
+- **Change (decided, untrusted; I-S).** `recRowB` gains `□ ∀ k, ⌜rc !! k ≠ none⌝ -∗ ghostMapElem γrc k □ ()` (every
+  recorded index's receipt, persistent; `dataOpenB` has them, `rcOfSnaps`' fragments). New lemmas: `recRowB_record` (the receive step: `d'` holding `j` and every index `d` holds gives
+  `recRowB … d'` and the receipt `snapRecF γf j`, inserting `j` when unrecorded), `recRowB_release` (a step that drops
+  held indices, each with `rmLiveB γf WLb k`: the rename's completion and `ReleaseSnapDBs`). The producers' callers
+  (the snapshot track's receive after `SaveDBFrom`, the rename's completion; the WAL's `SaveSnap` takes the receipt)
+  use these.
+- **Scope.** A defs-module row and lemmas; `recRowB` is inside `dataRepB` (A's closure does not reach it: ClosureChk);
+  no axiom, trusted model or final statement.

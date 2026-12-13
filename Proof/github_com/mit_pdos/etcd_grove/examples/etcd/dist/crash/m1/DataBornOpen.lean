@@ -348,6 +348,13 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     · iunfold recRowB
       iexists rcOfSnaps d.snaps
       iframe Hrc
+      isplitr
+      · iintro !> %k %hk
+        cases e : (rcOfSnaps d.snaps) !! k with
+        | none => exact absurd e hk
+        | some u =>
+          iapply (BigSepM.bigSepM_lookup (Φ := fun (k : w64) (v : Unit) =>
+            ghostMapElem (GF := GF) γrc k DFrac.discard v) e) $$ Hrcs
       iintro !> %k %hk
       ileft; ipureintro; exact (rcOfSnaps_lookup d.snaps k).1 hk
     iexists n0
