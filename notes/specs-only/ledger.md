@@ -53013,3 +53013,22 @@ Decision: as above (codex-1 7679058312; WAL lead 59).
 - Untrusted (defs tier, I-W); a definition move in theorem A's closure (ClosureChk at the push). No axiom, trusted text
   or final statement moves.
 Decision: as above (WAL lead 65, under codex-1's scope 7679300621).
+### 2026-12-13 · I-W · The slot pins the keep's list name; the member names `HN` (WAL lead 73; codex-1 #92 7680496759)
+
+- **Defect** (W06, the floor's positive case; lead 65's `HN := False` at `ImgR.walCrash`, `real/WalCrashW33{,R}`):
+  `walHandedNz νk.ν` reads the list name `νk.ν.cm`, but the generation's one-shot slot `walPinF γf (γw, νk.γc)` pins
+  only the store and the monotone *nat* commit bound, so nothing at the member (which knows only `γf`) names the
+  keep's list; a bare `∃ cm` would admit a foreign log.
+- **Change:** the slot's payload binds the list name in the same cell (no second cell): `walPinT γf κ` the raw shot,
+  `walPinF γf κ := ∃ t, walPinT γf (gnPair κ.1 t, κ.2)` (the projection; old readers unchanged),
+  `walPinK γf γw cm γc := walPinT γf (gnPair γw (cm+1), γc)` (the live shot), tag `0` for `DataBornCrashR`'s
+  pre-Start freeze (disjoint from every live shot). `walPinNz γf := ∃ γw γc cm l, walPinK γf γw cm γc ∗
+  monoListLbOwn cm l ∗ ⌜l ≠ []⌝` (persistent; lead 71's `floorNzK`). `storeBindR`'s record binds the list name too
+  (`storeBindK γw γc cm x`; `storeBindR` its projection); the restart open pre-allocates it (`monoListAuthOwn γcm 1
+  []` in `storePendingR`) and `rnRestartAllocKS.law` (and `…KT`) take that authority and give `νk.ν.cm = γcm`, as
+  they do `νk.γc = γb`. `ImgR` gains a field `HN L γf` (real instance `walPinNz γf`); `ImgR.walCrash` is at `R.HN L
+  γf`, the keep's `WK` holding `□ (HN L γf -∗ walHandedNz νk.ν)` (by `walPinK_agree`). `dataStoreR_crash.spec` gains
+  `HN` and the premise `□ (HN -∗ ⌜walSyncedPos (K.αw w)⌝)` beside the `WLb` wand; `member_crash` passes the keep's.
+- Untrusted (defs tier, I-W); a definition move in theorem A's closure (ClosureChk at the push). No axiom, trusted text
+  or final statement moves.
+Decision: as above (codex-1's ruling 7680496759; interface posted to lead 71, 7680610594).
