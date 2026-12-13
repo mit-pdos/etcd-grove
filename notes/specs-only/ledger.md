@@ -47956,3 +47956,6 @@ post states `γ.cl.bootLen ≤ uint.nat i`, false at a backend committed inside 
   rows at `restModelAt … k0` (`srvRestM_restartAt`, `srvMemOk` and `srvPeersCover` from the window,
   `ccMembRes` at `ps.take k0`); `restart_snapOnceR` at the same membership.
 No trusted text, axiom or theorem A statement changes.
+- (same day, follow-up) `NodeStartSpecRK` also states raft's view: `m = Membership.simple (srvMemIds (W64 0) γr.boot
+  k0 A₀)` (I-N, the node's `srvCfgOkN` row at the start). The core passes exactly that `m`; it pins `m` for the
+  prover (lawSeam) inside the bootstrap batch, where `confView`'s `confAt` arm alone would allow the voters.
