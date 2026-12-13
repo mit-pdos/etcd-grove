@@ -52450,3 +52450,27 @@ Lead 2's record (472857eec67's 4b; its patch `d67/l2/ledger/0001-…`) for the t
 - **Defect D (md tie):** `lendRecP`'s `walLentAt h h.md 0` gives `h.md = walMetaEnc id' cid` at some `id'`; arm B should
   record `h.md = walMetaEnc id cid` at the member's id from the give (`walAbsU_agree` with the code's
   `.made (walMetaEnc id cid) [] 0`, `md` in `walHandedK νk γw md`).
+
+## 2026-12-13 — D67 step 6: the boot's meta-read mode `rd` a parameter of the bootstrap specs and contracts (branch `d67-mode/2026-12-13`; D67 lead 11 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `bootOkK`, `bootOk`, `bootOkRK`, `bootOkR`, `bootOkKP` and the rows defs `bootBackendRows`, `bootBackendRowsR`,
+  `bootBackendRowsRAt`, `bootBackendRowsRAtX`, `bootBackendRowsRX` gain `(rd : Bool := false)` last; their `%HγB`'s last
+  conjunct `γA.rd = false` (lead 10's green point) becomes `γA.rd = rd`. The specs that quantify the caller's `Lk Ir` gain
+  `(rd : Bool)` beside them and pass it to their post's def: `bootstrap.spec`, `bootstrap.specOne`, `.specDist`,
+  `.specUnserved` (the axioms `wp_proofOne`, `wp_proof_dist`, `wp_proofUnserved`), `bootstrapBackend.spec`/`specT`/
+  `spec_fresh`, `bootstrapBackendRestartAt`'s two, `bootstrapRestartBranch`'s two and their `_of_core` theorems,
+  `bootstrapContract`/`bootstrapContractF` (`□ ∀ Lk Ir rd`), `bootstrapRestartContract`'s two cases and `bootstrapAtR`.
+  `bootstrapBackend`'s proof passes `rd` to `consInv_alloc (rd := rd)` (which already allocates at every `rd`).
+- **The callers:** `NewServer` and `NewServerR` instantiate the contract at `rd := !ρ.rd.kv.au`; the `srvEnvOk` mode tie
+  `γA.rd = true → ρ.rd.kv.au = false` is then real (`HγB`'s `γA.rd = !au`), no longer `absurd`.
+- **Trusted text (E's ruling, #92 after 7676750434):** in the axioms' posts `rd` appears ONLY as the allocated names' field
+  (`γA.rd = rd` in `%HγB`); no conjunct ties `rd` to a Go-state fact. The tie `rd = !au` is the caller's argument, and the
+  implication lives in `srvEnvOk` (untrusted). Polarity: post side, claim more (the post now at every `rd`, was `false`).
+- **Not in this step (the next, recorded so that it is not mistaken for done):** the proved contracts that theorem A's
+  fresh and restart walks produce (`bootstrapContractK`, `bootContractL`, `bootContractRC`) keep the default
+  `rd = false`, so `NewServerLent` and the two cores still close their tie by `absurd`. `metaSnap.law`'s discharge
+  (`metaUnlocked.law` from `rtBL_metaView`) needs `γA.rd = true`, so the proved chain theorem A uses must run at
+  `rd = true`; `bootstrapBackend.spec` at an arbitrary `rd` stays over the unconditional law (an open input). The
+  design for that step: the law premised on `γA.rd = true`, the first start's `specFirstExist` at `rd = true`, and the
+  proved contracts taking `rd` as a parameter that their consumers instantiate at `!ρ.rd.kv.au` (theorem A's deployment
+  has `au = false`).
