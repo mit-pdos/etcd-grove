@@ -86,7 +86,8 @@ handle `CodeDF` and the lower bound `lb` are the inputs' (`codeDFB`, D19; `walLb
 theorem dataHandover
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
-      codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk) :
+      codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk)
+    (hcore : crashCoreF.law (GF := etcdDistGF)) :
     ImgR.dataHandover.spec (member c d bl i a) := by
   intro L E γd bk Lk Ir cfg γB i0
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -94,7 +95,7 @@ theorem dataHandover
     intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
   iintro HO Hho Hpre
-  imod dataBorn_handover (memberDataNU c d bl i) (image c d bl) sameImage L E γd bk Lk Ir cfg γB i0
+  imod dataBorn_handover (memberDataNU c d bl i) (image c d bl) sameImage L E hcore γd bk Lk Ir cfg γB i0
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)

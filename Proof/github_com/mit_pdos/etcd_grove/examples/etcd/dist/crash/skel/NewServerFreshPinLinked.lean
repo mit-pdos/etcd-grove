@@ -31,6 +31,7 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 `bornPinD γd γf` an input, and the output at that `γf` (`PreDB`'s and `backendHoB`'s pins agree with it). -/
 theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset)
+    (hcore : crashCoreF.law (GF := GF))
     (γd γf : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γB : backend.BNames) (i0 : Fs.Ino)
     (SD : GName → Nat → IProp GF)
@@ -49,7 +50,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
               DS tokD
               iprop((∃ R, dataInU L L' Q R c.dd V') ∗
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
-              (fun w' d' => RestDBw c img eqD w' L' d')⌝ ∗
+              (fun w' d' => RestDBwF c img eqD w' L' d')⌝ ∗
         DS ∗ tokD ∗
         bornRunCode c img eqD L γd γf (walLbF (P := skelP) walOf γf) γB i0 (W64 0) ∗
         walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
@@ -69,7 +70,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   isplitr
   · ipureintro
     refine ⟨inferInstance, fun L' Q V' hQ => ?_⟩
-    exact dataBorn_crash_holds Q L L' V' c img eqD g γd γf (SD γf) (walLbF (P := skelP) walOf γf)
+    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf)
       hQ (hSD γf) (hImg L') (hDet L')
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl
@@ -104,7 +105,8 @@ the pin `bornPinD γd γf` (`isDataStoreUB`'s), and `dataBorn_handoverAt` at the
 bound, as `X04.dataHandover`. -/
 theorem dataHandoverPin
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
-    (π : NetProtoGS) (hKS : a.seams = seams G π bl c d i) :
+    (π : NetProtoGS) (hKS : a.seams = seams G π bl c d i)
+    (hcore : crashCoreF.law (GF := etcdDistGF)) :
     ImgR.dataHandoverPin.spec (member c d bl i a) a.seams := by
   refine ⟨fun _ γd γf => bornPinD (GF := etcdDistGF) γd γf, fun _ _ _ => inferInstance, fun _ _ _ => .rfl, ?_, ?_⟩
   · intro L γd
@@ -120,7 +122,7 @@ theorem dataHandoverPin
     intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
   iintro #HP HO Hho Hpre
-  imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E γd γf bk Lk Ir cfg γB i0
+  imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E hcore γd γf bk Lk Ir cfg γB i0
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
