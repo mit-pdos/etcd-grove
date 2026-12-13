@@ -408,6 +408,19 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Decision.** Accepted for the internal fresh path in #92. No new ghost state, trusted
   statement, or deployment assumption.
 
+## 2026-12-13 — W02/W06, I-B/I-S, retain the incoming configuration at install
+
+- **Spec.** `SrvStore.install.law` and `applySnapshot_walkCrash`.
+- **Defect.** The image row ties the file to its log but the install also
+  needs the configuration at the installed index to seed the crash payload.
+  The walk had dropped the equality of image and log members used in its post.
+- **Evidence.** Both calls have `hA'.2`. The existing `snap_confRows`
+  obtains the exact configuration from this equality, the server and the
+  committed image log. At the same provenance `dsRt` holds by equality.
+- **Change.** Derive the configuration at the walk and pass it with the WAL
+  receipt. This restricts install to the actual inputs of both callers.
+- **Decision.** Adopted for the untrusted member operation in #92.
+
 ## 2026-12-13 — W02/W06, I-S/I-W, give the live install its WAL receipt before rename
 
 - **Spec.** `SrvStore.install.law` and the apply thread in `SnapApplyWalkCrash`.
