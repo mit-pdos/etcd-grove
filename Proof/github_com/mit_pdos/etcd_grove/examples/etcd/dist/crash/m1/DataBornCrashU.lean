@@ -345,7 +345,7 @@ example (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) 
       ∃ d' : DA, ⌜dataCrashCU d d'⌝ ∗ RestDBw c img eqD w' L' d' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hr #Hcl Hd1 Hd2 #Hwb #Hwl Hcd #Hcr
-  imod dataOpenB c img eqD L ⊤ γd d Cl [] WLb w hfs hdf hImgC (fun j hj => by cases hj) (fun _ j hj => by cases hj) hdbw $$ Hr Hcl Hd1 Hwb
+  imod dataOpenB c img eqD L ⊤ γd d Cl (fun _ => False) WLb w hfs hdf hImgC (fun j hj => by cases hj) (fun _ j hj => by cases hj) hdbw $$ Hr Hcl Hd1 Hwb
     with ⟨%γf, %g, -, -, -, #HDS, Htok, -, (%hn | Hpf)⟩
   · exact absurd hw hn
   ihave #Hwlf : □ ∀ j, WLb γf j -∗
