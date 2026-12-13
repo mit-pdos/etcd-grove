@@ -81,11 +81,14 @@ theorem lessor.resetRecv.wp_proof
   (try wp_auto)
   ihave #HsctxO := metadata.outgoingCtxOkC_from sc sctx $$ [$HsFrom $HscO]
   ihave #Hctxok := ctxOk_of_isContext sctx _ $$ [$Hsctx $HsctxO]
-  wp_apply wp_retry rlc conn addr sctx _ copts (vs ++ [interface.mkOk go_etcd_io.etcd.client.v3.retryOption.ty #ro]) $$ [Hlt Hcocap] as %st %err ⟨Hlt, Hres⟩
+  ihave #Hstr' := Hstr
+  iunfold leaseKAStreamOk at Hstr'
+  icases Hstr' with ⟨%Up, %Spec, #Hreg, #Hz⟩
+  wp_apply wp_retry rlc conn addr Up Spec sctx _ copts (vs ++ [interface.mkOk go_etcd_io.etcd.client.v3.retryOption.ty #ro]) $$ [Hlt Hcocap] as %st %err ⟨Hlt, Hres⟩
   · iframe #
     iframe
   (try wp_auto)
-  icases Hres with (⟨%Herr, %γ, %Up, %Md, %Dn, %cd', #Hcs, #Hz, HSt, HRt⟩ | ⟨%Hst, #Herr⟩)
+  icases Hres with (⟨%Herr, %γ, %Md, %Dn, %cd', #Hcs, HSt, HRt, -⟩ | ⟨%Hst, #Herr⟩)
   · subst Herr
     (try wp_auto)
     icases Hmu with ⟨%γHmu, #Hmu⟩

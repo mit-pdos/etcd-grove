@@ -35,14 +35,12 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
     (wp_CloseSend : grpc.GenericClientStream.CloseSend.spec (GF := GF) (hG := hG))
     (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG)) :
     leaseClient.LeaseKeepAlive.spec (GF := GF) (hG := hG) := by
-  intro wc conn addr ctx cd opts vs
-  wp_start as ⟨Hlt, #Hstub, #Hconn, #Hstr0, #Hdesc, #Hctx, #Hopts, #Hok⟩
+  intro wc conn addr Up Spec ctx cd opts vs
+  wp_start as ⟨Hlt, #Hstub, #Hconn, #Hstr, #Hdesc, #Hctx, #Hopts, #Hok⟩
   iunfold isEtcdConn at Hconn
   icases Hconn with ⟨%ic, #Hgc, -, -, #Hcst⟩
   ihave #Hwc : etcdWatchConn (GF := GF) conn [addr] [ic] $$ []
   · iunfold etcdWatchConn; iframe Hgc Hcst
-  iunfold leaseKAStreamOk at Hstr0
-  icases Hstr0 with ⟨%Up, %Spec, #Hstr, #Hz⟩
   wp_auto
   wp_apply wp_StaticMethod as %sm ⟨#Hsm, %Hsms⟩
   wp_apply wp_slice_literal (V := GoInterface) [sm]
@@ -111,7 +109,7 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
   inext
   iintro %cs %err ⟨Hlt, Hres⟩
   wp_auto
-  icases Hres with (⟨%Herr, %γ, %Dn, %cd', #Hcs, HSt, HRt, -⟩ | ⟨%Hcs, #Herr⟩)
+  icases Hres with (⟨%Herr, %γ, %Dn, %cd', #Hcs, HSt, HRt, #Hsp⟩ | ⟨%Hcs, #Herr⟩)
   · subst Herr
     iapply wp_fupd
     wp_auto
@@ -131,9 +129,10 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
     ileft
     isplitr
     · ipureintro; rfl
-    iexists γ, Up, (fun a md => iprop(⌜a ∈ [addr]⌝ ∗ clientAttemptMd conn om md)), Dn, cd'
-    iframe #
-    iframe
+    iexists γ, (fun a md => iprop(⌜a ∈ [addr]⌝ ∗ clientAttemptMd conn om md)), Dn, cd'
+    iframe Hw HSt HRt
+    iintro !> %a %md ⟨%Ha, Hmd⟩
+    iapply Hsp $$ %a %md %Ha Hmd
   · ihave #Herr' := Herr
     iunfold cliOpenErr at Herr'
     icases Herr' with ⟨%Hne, -, -⟩

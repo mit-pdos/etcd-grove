@@ -42557,6 +42557,130 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      `LeaseServer.LeaseKeepAlive.spec`'s `S'` is then all in the stream bundle. No statement of a top-level result or
      axiom names `srvStreamInterceptorWOk` directly; it is in `v3rpc.Server.spec`'s and `newStreamInterceptor.spec`'s
      posts (proved) and in the premises of the start and served-chain statements that take `Server`'s post.
+- **Session 50 (2026-12-13): E2's keep-alive served chain, `ka_streamHandlerOk`: a post-side gap of
+  `LeaseServer.LeaseKeepAlive.spec`, no Lean change (stopped: a post-side move).**
+  1. **Defect.** `grpcStreamHandlerOk h S Up Spec` (`InvGrpcStream.lean:1038`), the handler contract every stream
+     method's run takes, gives the slot `S` back with the error: its continuation is
+     `▷ (∀ err, srvErrOk err -∗ S -∗ Φ #err)`. `LeaseServer.LeaseKeepAlive.spec`'s post is only
+     `levelTok v3rpc.ctxErrLvl ∗ kaStreamSpec …`: (i) no `srvErrOk err`, and (ii) the renewal resources
+     `S' ∗ A.revR` do not come back (the loop's goroutine keeps them; on the context-done path it is still running
+     when the handler returns). With `S'` at `raftLeaseRenew_server`'s `E.RD ∗ levelTok 0 ∗ srvLgReader s ∗
+     srvReadReader s γr`, all of it from the stream bundle (`levelTok 0` from `is`'s lent `RW`, which
+     `srvStreamInterceptorWOk` must get back: `R ∗ (R -∗ Ψ v)`; the rest from `srvStreamBundle`, which
+     `srvStreamRunOk_of_pools`' method contract must give back whole), no slot `S` makes the spec meet the contract.
+     Watch does not hit this: `watchServer.Watch.spec` returns `srvErrOk err`, the reader token and the level, and its
+     receive loop borrows its own resources from the pools of levels 2 and 3 (`isThreadPoolL`).
+  2. **Evidence.** `Spec/…/v3rpc/LeaseServer__LeaseKeepAlive.lean` (post: `levelTok ∗ kaStreamSpec`);
+     `LeaseServer__leaseKeepAlive.lean`'s post does return `S' ∗ A.revR ∗ levelTok` (the loop's end), lost by
+     `LeaseKeepAlive` on its goroutine; `Proof/…/v3rpc/LeaseServer__LeaseKeepAlive.lean:43-86` (`errc`, the goroutine's
+     send carries `PE` only); Go: `lease.go`'s `LeaseKeepAlive` returns on `<-errc` or `<-stream.Context().Done()`
+     (then `stream.Context().Err()`), leaving the goroutine running in the latter case.
+  3. **Proposed change (untrusted, post side: for the coordinator to choose).** (a) The post gains `srvErrOk err`
+     (the loop's errors are `togRPCError`'s, `statusErrOk`; the context's `Err()`, `ctxWrapErr` through `srvStreamIs`),
+     and the goroutine's resources stop coming from the caller: the pre takes the server's pools in place of
+     `S' ∗ A.revR` (as `watchServer.Watch`'s receive loop: `isThreadPoolL N₂ 2 γ₂ (F₂ ∗ E.RD)` and a level-3 pool
+     holding `srvReadReader ∗ srvBemuReader`), with `raftLeaseRenew` discharged at the pooled thread's resources, which
+     needs Session 48's option (c) (a renewal at a pooled level, not `levelTok 0`: `EtcdServer.LeaseRenew`'s level, not
+     checked); or (b) the post returns `S' ∗ A.revR` on the `errc` path only and the run contract lets the slot leak on the
+     context-done path (a `grpcStreamHandlerOk` variant whose `S` need not come back on the
+     context-done path; changes grpc's run contract). (a) is watch's shape.
+  4. **Not done** (waits on 3): `ka_streamHandlerOk`, the method/run contracts, the served chain, the conversions
+     (`leaseKAUpV ⊢ kaUp`, `kaDn ⊢ etcdLeaseKADnV`), the wiring into `leaseEnts_rev`/`leaseEnts_served`. The
+     `leaseEnts_rev` keep-alive `sorry` stays.
+- **Session 51 (2026-12-13): Session 50's choice, decided (a), watch's shape: the keep-alive loop's goroutine takes its
+  resources from its own thread token and the server's run pools; `LeaseKeepAlive`'s post gains `srvErrOk err`.**
+  1. **Evidence for (a) (Session 48's option (c) is not needed).** `raftLeaseRenew_server`'s `levelTok 0` is
+     `lease.lessorLvl` (`InvLessor.lean:2782`, `abbrev lessorLvl : Nat := 0`): `EtcdServer.LeaseRenew.spec` takes
+     `levelTok lease.lessorLvl` to borrow the lessor's reader slot from `lease.lessorRdPool` (a level-0 pool,
+     `lessorRdPool_borrowLoan`). The loop runs on a goroutine `LeaseKeepAlive` forks (`wp_fork_tok_body`), which
+     owns a whole thread token (`threadTok`, every level; it already lends its level 4 to the renewals'
+     weak context, `threadTok_lend4`). So `levelTok 0` need not come from the run: the goroutine's own level 0 pays it.
+     The rest of `S' ∗ A.revR` is the server's run pools' (`RunAdapt.lean`'s header): `srvLgReader s` the level-1
+     pool's (`raftPool`), `E.RD` the level-2 pool's (`srvLeadTimeReader s ∗ E.RD`), `srvReadReader s γr` and
+     `A.revR = mvccReaders E.γ 1` (`ServerKV.lean:377`) the level-3 run pool's (`srvRunPool`:
+     `mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s`); the goroutine borrows each with its own level
+     (`threadPool.borrowL`, as `grpcRunNRMd_of_pools` does for a unary run) and gives them back before it exits. The
+     levels of the renew path: 0 (lessor's pool, `LeaseRenew`), 4 (the weak context's `Err()`), 1-3 (the run pools'
+     loans, which `LeaseRenew` uses only as owned resources). No level conflict: the goroutine's token holds all five.
+     Watch's receive loop does the same (borrows levels 2 and 3, `watchServer.Watch.spec`'s `isThreadPoolL N₂ 2`,
+     `N₃ 3`).
+  2. **Change (untrusted).** (i) New in `InvLeaseKeepAlive.lean` (defs): `kaLoopRes P := □ (threadTok -∗ £ 1 ={⊤}=∗
+     P ∗ (P ={⊤}=∗ threadTok))` (a goroutine's thread token gives the loop's resources and takes them back) and
+     `kaLoopRes_of_pools` (from the three leveled pools, the token's levels 0 and 4 kept: `6 ≤ T`). (ii)
+     `LeaseServer.LeaseKeepAlive.spec`: the pre's `S' ∗ A.revR` becomes `kaLoopRes iprop(S' ∗ A.revR ∗
+     levelTok v3rpc.ctxErrLvl)`; the post gains `srvErrOk err` (the stream contract `grpcStreamHandlerOk`'s
+     continuation, Session 50's (i)) and gives back the caller's `levelTok ctxErrLvl` (as before). (iii)
+     `LeaseServer.leaseKeepAlive.spec`'s post gains `srvErrOk err` (its returns: `nil` at EOF, `Recv`'s and `Send`'s
+     errors `statusErrOk` by `srvStreamIs`, `togRPCError`'s `srvErrOk`); `LeaseKeepAlive`'s `errc` carries it, and the
+     context-done path's error is `srvErrOk_of_weakErr`'s. With `S'` no longer the caller's, the goroutine still
+     running on the context-done path holds only its own token and its loans (Session 50's (ii) is gone).
+  3. **Not changed.** No axiom, no trusted text: `raftLeaseRenew`, `raftLeaseRenew_server`'s `S'`, the stream
+     contracts. `SpecPlan/`'s `LeaseServer__LeaseKeepAlive` (no resources stated) is unaffected.
+  4. **Then** (unchanged from Session 50's 4): `ka_streamHandlerOk` at slot `levelTok ctxErrLvl`, the method/run
+     contracts, the served chain, the conversions and the wiring into `leaseEnts_rev`/`leaseEnts_served`.
+- **Session 52 (2026-12-13): the keep-alive method's per-metadata stream spec (`kaSpec`) and its stream-handler
+  contract (`ka_streamHandlerOk`), watch's shape.** No defect: new vocabulary and new linked results, nothing
+  existing edited.
+  1. **Spec (new, defs, `InvLeaseKeepAlive.lean`).** `kaSpec s E γl γk tok : StreamSpec pbLeaseKeepAliveResponse :=
+     fun γs Dn => kaStreamSpec s E γl γk γs tok Dn`, registered at `tok := auth.mdTokenOf md` (the counterpart of
+     watch's `watchSpec R W tok`); `streamSpecOk_kaSpec` (its content `kaDn`). The client's content is `kaUp E γl γk`
+     itself (so `kaUpOk` is trivial), as watch registers `watchUp R`.
+  2. **Linked (new, `v3rpc/Results.lean`).** `ka_leaseHandlerOk`: `LeaseServer.LeaseKeepAlive` meets
+     `grpcStreamHandlerOk` at slot `levelTok ctxErrLvl`, content `kaUp`, spec `kaSpec … (auth.mdTokenOf md)`, over
+     `raftLeaseRenew … S'` and `kaLoopRes iprop(S' ∗ A.revR ∗ levelTok ctxErrLvl)` (the stream's token from its
+     metadata, `auth.ctxToken_of_ctxInMD`). `ka_streamHandlerOk`: the same for `quotaLeaseServer`'s promoted method
+     (`quotaLease_kaHandlerOk`), at the server: `raftLeaseRenew_server`'s `S'`, `kaLoopRes` from `kaLoopRes_of_pools`
+     with `srvRevokeBuilt_runPools`' levels 1-2 and `srvRunPool`'s level 3 (`A.revR = mvccReaders E.γ 1`, frame
+     `srvLeadTimeReader s ∗ srvBemuReader s`), `srvLevels` for `6 ≤ T`.
+  3. **Not changed.** No axiom, no trusted text, no existing spec. `SpecPlan/` has no stream-registration spec.
+  4. **Then:** the method/run contracts (as `etcd_watchMethodOk`, `etcd_watch_served`), the served chain, the
+     conversions and the wiring into `leaseEnts_rev`/`leaseEnts_served`.
+- **Session 53 (2026-12-13): the keep-alive stream's run contract and served entry, wired into the auth-off Lease
+  entries (closing `leaseEnts_rev`'s keep-alive `sorry`), watch's shape.** One defect, in the start's vocabulary.
+  1. **Defect (`etcdstart.grpcUpMAt`, `Proof/.../lib/etcdstart/Defs.lean`).** Too weak for its user
+     `Serve_dist.servesOff_law_holds`: its Lease service `grpcLeaseUp s C.A regs` says the `*quotaLeaseServer` `ql`'s
+     unary methods are among `regs`, nothing of the streams, so the law cannot find the `LeaseKeepAlive` stream's
+     registration (`v3rpc.leaseSReg ql ∈ sregs`) the table's keep-alive entry is served through. **Evidence:**
+     `grpcServesEnt`'s stream clause quantifies over the registrations of the name in `sregs`; `v3rpc.Server`'s post
+     (`serverRegsOk_sub`) already gives `leaseSReg ql ∈ sregs` at `ServeAt.lean`'s producer. **Change:** new
+     `grpcLeaseUpS s A regs sregs` (`grpcLeaseUp`'s body with `∧ v3rpc.leaseSReg ql ∈ sregs` in its pure part;
+     `grpcLeaseUpS_up` back to `grpcLeaseUp`); `grpcUpMAt` holds it in place of `grpcLeaseUp s C.A regs`;
+     `grpcLeaseUp` and its other users unchanged.
+  2. **Linked (new, `v3rpc/Results.lean`, section `leaseKeepAlive`).** `kaMethod q s E γl γk` (the
+     `GrpcStreamMethod` record, `/etcdserverpb.Lease/LeaseKeepAlive`, `dn := kaDn … (auth.mdTokenOf md)`);
+     `etcd_ka_served` (`etcd_kaMethodOk` at the stream bundle, then `srvStreamRunOk_of_pools`: `grpcStreamRunOk`
+     and the spec at `dn`, as `etcd_watch_served`); `srvStreamBundle_kaSlot`, `etcd_ka_served_chain` (the chain
+     `[ims, is]`, as `etcd_watch_served_chain`).
+  3. **Conversions (new, `ServeOffLinked.lean`).** `kaUp_of_view` (`leaseKAUpV γk` to `kaUp E γl γk'` at
+     `kvCongr γk' γk`, from `authPubLbM E.authMode 0`, `lessorLb γl 0`; `grantSeenK` by `kvCongr`'s `lt`,
+     `realTimeLbXG` is `realTimeLbX` at the heap's global names); `kaDnV_of_kaDn` (`kaDn` to `etcdLeaseKADnV` at
+     `γk'.au = false`, `γk'.lm = .revocable`: the `au = true` disjunct refuted, `revokeTokK`/`expiryEvK` by `kvCongr`,
+     `validUntilK` from `∃ e, validUntilUnderK`); `kaEnt_served` (the entry, as `watchEnt_served`).
+  4. **Wiring.** `leaseEnts_rev` takes the keep-alive entry served (in its persistent bundle) and closes its
+     `sorry`; `leaseEnts_served` takes the stream chain `[ims, is]` (in place of any `sics`), its interceptors'
+     contracts, `grpcLeaseUpS` and `ServerMethodSets`, and serves it by `kaEnt_served` in the revocable mode;
+     `servesOff_law_holds` passes them from `grpcUpMAt`.
+  5. **Not changed.** No axiom, no trusted text (`S2Interim.lean` untouched), no `SpecPlan/` counterpart.
+- **Session 54 (2026-12-13): the client side of the keep-alive chain, (b) and E3.** Two defects.
+  1. **Defect (`leaseClient.LeaseKeepAlive.spec`, `retryLeaseClient.LeaseKeepAlive.spec`).** Too weak for their user
+     `lessor.KeepAliveOnce` (design `/shared/tmp/lease-keepalive.md` §2 (b)): the post gives `∃ Up Md Dn` with no tie of
+     the responses' `Dn` to the registration's `Spec` (the pre `leaseKAStreamOk addr` hides `Spec`), so a caller learns
+     nothing of a response's content. **Evidence:** `etcdNewStream_of`'s post already has the tie
+     `□ (∀ a md, ⌜a ∈ addrs⌝ -∗ clientAttemptMd conn om md -∗ Spec a md γ (Dn a md))`, which the stub's proof dropped
+     (`-`). **Change:** both specs take the registration as binders `(Up) (Spec : StreamSpec pbLeaseKeepAliveResponse)`
+     and the pre `isGrpcStream addr "/etcdserverpb.Lease/LeaseKeepAlive" Up Spec` (in place of `leaseKAStreamOk addr`).
+     The post's `Up` is the binder (the `∃ Up` and `kaUpZero Up` go), and it gains `□ (∀ a md, Md a md -∗ Spec γ
+     (Dn a md))` (`watchClient.Watch.spec`'s tie). `lessor.resetRecv` (the only other caller) unfolds its
+     `leaseKAStreamOk addr` and passes `Up`/`Spec`, keeping its `kaUpZero Up`.
+  2. **Defect (`leasetiming.keepAliveOnce.law`, E3's approved text).** It is unprovable after E2's amendment (E #84
+     7669421077): the TTL-0 arm's not-found evidence needs a request with `oPg = some _`, whose content `leaseKAUpV`
+     needs `grantSeenK Γ.kv L`, and the law's pre has nothing that gives it. **Evidence:** `S2Interim.lean:199-214`;
+     `/shared/tmp/lease-e3-amend.md`. **Change:** E3's text with the pre `+ grantSeenK Γ.kv L` (claims less: callers
+     holding a committed grant of `L`; `cache.renew` has it, from the node invariant's `grantedOnce Γ L`). **Trust
+     base:** none. The law is in no record of `e2i-t1`'s graph, and no axiom or exported statement reaches it
+     (`r213-fppath.py`). It is untrusted, so it needs no approval (#92 7658355232).
+  3. **Not changed.** No axiom, no trusted text. `SpecPlan/`'s `lessor.keepAliveOnce`/`KeepAliveOnce` are over its
+     own vocabulary; the registration form follows `watchClient.Watch`.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

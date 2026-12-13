@@ -28,20 +28,23 @@ withRepeatablePolicy())...)` (the options' capacity owned: the `append` may writ
 client end of a new stream, both tokens at
 `[]`, or a client error and a `nil` stream. -/
 abbrev retryLeaseClient.LeaseKeepAlive.spec : Prop :=
-  ∀ (rlc conn : Loc) (addr : GoString) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+  ∀ (rlc conn : Loc) (addr : GoString) (Up : Nat → KaReqM → IProp GF)
+    (Spec : StreamSpec (GF := GF) pbLeaseKeepAliveResponse) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryLeaseAt rlc conn ∗
-      isEtcdConn conn [addr] ∗ leaseKAStreamOk addr ∗ ctxOk ctx cd ∗
+      isEtcdConn conn [addr] ∗ isGrpcStream (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addr
+        go!"/etcdserverpb.Lease/LeaseKeepAlive" Up Spec ∗ ctxOk ctx cd ∗
       opts ↦*□ vs ∗ ownSliceCap GoInterface opts (DFrac.own 1) ∗ streamCallOptsOk vs) }}
     (App (App (Val (rlc @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryLeaseClient.ty @!!
         go!"LeaseKeepAlive")) (Val #(GoInterface.ok ctx))) (Val #opts))
-  {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames) (Up : Nat → KaReqM → IProp GF)
+  {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames)
           (Md : GoString → GrpcMd → IProp GF) (Dn : GoString → GrpcMd → Nat → (w64 × w64) → IProp GF)
           (cd' : context.ContextDesc (IProp GF)),
         cliBidiStreamIs st γ pbLeaseKeepAliveRequest pbLeaseKeepAliveResponse Up Md Dn cd' clientRes ∗
-        kaUpZero Up ∗
         cliSendTok (Req := pbLeaseKeepAliveRequest) γ [] ∗
-        cliRecvTok (Rep := pbLeaseKeepAliveResponse) γ []) ∨
+        cliRecvTok (Rep := pbLeaseKeepAliveResponse) γ [] ∗
+        -- (#90 (b)) the responses' content is the registration's (`watchClient.Watch.spec`'s tie)
+        □ (∀ a md, Md a md -∗ Spec γ (Dn a md))) ∨
       -- (phase7-s3-interceptor, 2026-11-26) an opening error (`cliOpenErr`, the stub's)
       (⌜st = GoInterface.nil⌝ ∗ cliOpenErr err)) }}
 
