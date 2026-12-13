@@ -47882,6 +47882,39 @@ owner. Use the common normalized history and clean closed read to
 show that RecordSnapshotDrop writes nothing. Allocate a fresh live
 handle at the same incarnation, history name and metadata, preserving
 the owner. No change to the caller, trusted specs or invariants.
+## 2026-12-12 — C12 Sync at the restart handle (#92, I-W, I-CU)
+
+Carry the physical persistent walLenLb out of storeR_handleStep through the open body to walWOR.
+The open call already has this bound at walRestartHist, and storage.walOpen alone exposes only zero.
+No change to the abstract open law. Give the pre-handoff C12 Sync code the actual pin, full handle,
+abstract half, history lower bound and length lower bound. W63's catchUpStore carries the pending
+half. The frame for the other catch-up data is independent of the abstract mark. Run the store
+transition inside WAL.Sync, before the deferred unlock. The physical result becomes available
+there while a program step still supplies notCrashed. No extra argument for the Go caller, no
+trusted change, no change to the public C12 laws or their placement in the restart walk.
+
+## 2026-12-12 — C12 snapshot index bound in cu.snap.law (#92, I-W, I-CU)
+
+The restart store's walRestOkR requires walOkFrom, including walIdxLe (2 ^ 61 - 1)
+for every snapshot in the current history. The previous cu.snap.law took only a
+strict lower bound relative to the previous commit. walSnapOwnInP records the
+concrete snapshot fields, so an index of 2 ^ 61 would pass those premises while
+failing walIdxLe even on an unchanged read. Add the upper bound as a pure
+precondition to the SaveSnapshot law. This weakens the provider's obligation.
+The sole caller in CatchUpC12 already has bootFixOf for the post-Save state
+at that snapshot. Its wal.crashImageR carries walReadFacts and hence the
+index bound via base ≤ commit ≤ last ≤ 2 ^ 61 - 1. No new caller hypothesis,
+no change to the Go call, no trusted text changed. The proof opens the owner
+and store together at walAuMask for pre-handoff appends.
+
+## C12 append on W33/W77 (#92 7665634356)
+
+I-W, I-CU. A successful append updates the store's durable certificate
+alongside keepTie at the actual history under the same mask. The
+callback receives the old storeCertR and establishes the new one.
+Abort preserves the old certificate, and the allocated case contradicts
+the pending ticket before touching the private durability resources.
+The history accessor retains the open handle's length lower bound.
 
 ## #92 7665505012 W06 metadata and original read at C12 entry
 
@@ -47918,3 +47951,13 @@ the boot length. Keep it in the concrete CU post alongside the existing
 catch-up bound. The no-op returns the same read. Both writes set the
 commit to the strictly larger applied index. The generic CU interface
 and caller assumptions do not change.
+## W06/W27 keep the armed vacancy and synced read together (#92 7665281271)
+
+I-R, I-W, I-CU. Index the internal CodeR row by the open WAL name.
+W33 arms the vacancy at the crash token's name, then packages that very
+vacancy with storeBindR after allocating the store. Keep this binding
+through restartFactsLaw. Pass two of the four available credits to Pr.
+Use sdAtR agreement to retain the installed snapshot floor in Pr and
+retain the full-length sync and history bounds at the successful read.
+The fresh path ignores the additional index. No change to the disk
+image, trusted model, or final theorem.

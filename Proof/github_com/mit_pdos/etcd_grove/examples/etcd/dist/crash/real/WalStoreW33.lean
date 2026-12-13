@@ -35,7 +35,7 @@ theorem walWOR_acc (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → 
   iintro H
   iunfold walWOR at H
   icases H with ⟨%a, %h, %σ, %id, %cid, %Hs0, %q, %he, #Hi, #Ha, #Hr, Hp, Hw, Ho, Hq,
-    %γs, #Hgs, #Hlb, #Hinv⟩
+    %γs, #Hgs, #Hlb, #Hinv, #Hlen⟩
   isplitr []
   · iunfold walWOR
     iexists a, h, σ, id, cid, Hs0, q
@@ -43,7 +43,7 @@ theorem walWOR_acc (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → 
     isplitr
     · ipureintro; exact he
     iexists γs
-    iframe Hgs Hlb Hinv
+    iframe Hgs Hlb Hinv Hlen
   · iexists h, Hs0, γs
     rw [he.1]
     iframe Hi Hr Hlb

@@ -21,22 +21,21 @@ for its snapshot base. The larger of the two committed log bounds suffices. -/
 theorem storeCertR_write (cl : Cluster) (sd : w64 → IProp GF) (md : Robust.WalMeta)
     (H : WalHist) (m : Nat) (o : WalOp) (σ : StorContents) (hm : m ≤ H.length)
     (hr : walRead (H ++ [o]) = some σ) (hw : Robust.walWrites o = true) :
-    storeCertR cl sd (walAbsOfHist md H m) ∗ walReadOk cl sd σ ⊢
+    storeCertR cl sd (walAbsOfHist md H m) ∗ walReadOk cl (fun j => SDK sd (uint.nat j)) σ ⊢
       storeCertR cl sd (walAbsOfHist md (H ++ [o]) m) := by
   iintro ⟨#Hc, #Hr⟩
   iunfold walReadOk at Hr
   icases Hr with ⟨⟨%l, #Hl, %hl⟩, #Hd⟩
   ihave #Hs : SDK sd σ.b $$ []
   · iunfold walSnapDur at Hd
-    iunfold SDK
     rcases walRead_snapBase hr with ⟨-, hb⟩ | ⟨sm, hs, hb⟩
-    · ileft; ipureintro; simp [StorContents.b, hb]
+    · iunfold SDK; ileft; ipureintro; simp [StorContents.b, hb]
     · icases Hd with (%hn | ⟨%sm', %hs', #Hd⟩)
       · rw [hs] at hn; cases hn
       · rw [hs] at hs'
         simp only [Option.some.injEq, SnapshotM.mk.injEq, true_and] at hs'
         subst hs'
-        iright; iexists sm.Index'; iframe Hd; ipureintro; simp [StorContents.b, hb]
+        simp only [StorContents.b, hb]; iapply Hd
   iunfold storeCertR at Hc
   icases Hc with ⟨%C, %A, #HC, %hC, #HA⟩
   iunfold skelClb at HC
@@ -80,5 +79,37 @@ theorem storeCertR_snap (cl : Cluster) (sd : w64 → IProp GF) (md : Robust.WalM
     Option.getD_some, List.take_append_of_le_length hm, Robust.walReadsOf_getLast? hnz hr,
     ↓reduceIte, Option.toList_some] at h ⊢
   exact h
+
+end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
+
+namespace Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
+open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+variable [GooseExts]
+
+/-- I-W. A pending snapshot since the last drop is live. Thus the
+post-Save absence of uncommitted live snapshots makes the read clean. -/
+theorem clean_of_noDangling {H : WalHist} (hd : walNoDangling H) : walNeedsDrop H = false := by
+  let p : WalOp → Bool := fun o => match o with | .drop _ => false | _ => true
+  let B := (H.reverse.takeWhile p).reverse
+  have hb : walNoDrop B := by
+    intro x h
+    have h' : WalOpG.drop x ∈ H.reverse.takeWhile p := List.mem_reverse.mp h
+    have hbad := List.all_eq_true.mp List.all_takeWhile _ h'
+    contradiction
+  have he : (H.reverse.dropWhile p).reverse ++ B = H := by
+    unfold B
+    rw [← List.reverse_append, List.takeWhile_append_dropWhile, List.reverse_reverse]
+  unfold walNeedsDrop walNeedsDropFrom
+  rw [List.drop_zero, List.any_eq_false]
+  intro o ho
+  cases o with
+  | snap sm al =>
+    have hmem : WalOpG.snap sm al ∈ B := List.mem_reverse.mpr ho
+    have hl : WalOpG.snap sm al ∈ walLive H := by
+      rw [← he, walLive_append_noDrop _ hb]
+      exact List.mem_append_right _ hmem
+    simp [Nat.not_lt.mpr (hd sm al hl)]
+  | save _ _ => simp
+  | drop _ => simp
 
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
