@@ -52798,3 +52798,22 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   model or final statement; `NGhost` is in no tcb row (to be checked with `tcb --check` at the push).
 - **Evidence:** the existing `ak`/`akW` (F3) pattern: `raft__Step.lean:1889-1930` (`ownStepGhost_ak_record`,
   `ownRaftPhysC_ak_record`), `Spec/.../stepLeader.lean:474`; the write lemmas `InvRaftPhys.lean:2116-2133, 3043-3087`.
+
+## 2026-12-13 — W02 `hBF` sender, stage 2: the reply's sender recorded in `NGhost.pe` by `raft.Step`'s network caller, `raft.Step` takes the record as a pure premise (branch `wal-bf/2026-12-13`; WAL lead 54 under zeldovich-proving-3; RECORD, before the edit; amends lead 46's entry above)
+
+- **Spec:** `raft.Step.spec` (and its copies: `raft.Step.untracedTriple`, `RaftStepNoSnap`, `TracedRaftStepBundle`,
+  `TracedRawNodeAdvance`) gains a last pure premise `PeRec id m s` (`LemmasStepGates.lean`, beside `XtRec`): a
+  `MsgAppResp`/`MsgHeartbeatResp` from another node has its sender recorded (`(s.gh.pe !! m.From').isSome`). Its
+  post is unchanged (`"%Hframe"`'s `s'.gh = { s.gh with ak := … }` already keeps `pe`). The network callers
+  (`wp_rn_raft_Step_net`, the traced node's) record the sender before the call, from the `replyEntered` they hold
+  (`ownStepGhost_pe_record` with `□(⌜reBoot ≠ []⌝ -∗ peerEvidence γ From)` from `enteredPositive`, and
+  `ownRaftPhysC_pe_record`, the physical state not reading `pe` until stage 3's `PrvalsOk` clause, which only
+  grows with it); the local callers discharge it by type or by `From = id` (`PeRec.of_ne`, `PeRec.of_self`).
+- **Why not lead 46's plan** (record inside `raft.Step`, frames gaining `pe` like `ak`): `raft.Step` gives the
+  ghost state to the gates at the step's start (`ghostIn … s R`) and gets it back only at `stepClose`, so a record
+  inside needs `stepGates_pe`, a record wand per reply arm and the frames' `pe` clause in every consumer (the `ak`
+  pattern, `raft__Step.lean:1885-1990`). The caller holds the ghost and physical state together and already holds
+  `replyEntered` (rule 2: carry the fact where it is): one record, no frame change. Stage 3's `stepLeader` reads the
+  premise as it does `ak`'s.
+- **Polarity:** untrusted (raft's internal spec premise and its callers). No axiom, trusted model or final
+  statement.
