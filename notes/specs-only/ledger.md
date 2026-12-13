@@ -51566,3 +51566,28 @@ discharges), and it supports indexing `hookSpec` by the configured auth mode. Ru
   (claims less). `hookSpec` at `rd = true` asks more of its caller, and the hook's proof gives it. The apply specs take
   new premises (claim less), which their callers discharge down to `NewServer*` and the swap (claim more). No axiom, no
   trusted text, no change to the final statement; `etcd_robust.spec`'s closure is checked at each step (STOP if it moves).
+
+## 2026-12-13 — D67 4b+3c: the mode is the request restriction `au`, not `E.authMode` (branch `z4-t3-d67/2026-12-12`; D67 lead 4 under zeldovich-proving-3; RECORD, before the edit)
+
+Supersedes the mode of "D67 layers 4b+3c, mode-indexed by the server's auth mode" (57417413a26), per codex-1 (#92
+7674482583, 7674494053): the stage-1 server runs with `E.authMode = .on γa` (NewServerFreshCore:480,1083-85,
+NewServerFreshBuilt:188; applyEntryNormal:3020-24 rules out `offN`), so `rdOf E.authMode` is `false` on it. Nothing
+was ported on `rdOf`.
+
+- **The mode.** `γ.rd = !γk.au` (`rdOfAu`), from the KV names (`ρ.rd.kv.au = false` is `E.adminGate false`), available
+  before `E` is built: the boot specs take `rd` from there. `E.authMode` stays `.on γa`. The rest of the 57417413a26
+  design (the 3c forms at `rd = true`, today's at `rd = false`, the law's `π.hkc = γB.hkc` premise) is unchanged.
+- **The two `noRd` arms of `applyEntryNormal` at `au = false`.**
+  - ~l.2901 (admin permission): excluded. `Hna0` (`kv_log_noAdmin_off`) on the entry itself contradicts
+    `adminKindOk_needAdmin` + `adminDispatchKind_of_adminKindOk`.
+  - ~l.2823 (`Authenticate`): not excluded, but it never runs the hook (`GetUser` is a read; both returns are
+    `csContract_noWrite`). Its specs take the no-write continuation: `Pre` alone in place of
+    `csContractA P f Pre Q Post BL`, `Post ∨ Pre` rebuilt by `iright` (the store's `Authenticate` core, the admin
+    contract's `Authenticate` clause, `applierV3backend.Authenticate.specX` at any lent read `BLf`). So the arm runs at
+    `apply.bkRd` like the KV arms.
+  - The other `au = true` admin callers are unchanged (`rd = false`).
+- **Rule-1 test.** `/shared/tmp/zeldovich-proving-3/d67/l4/AuModeExp.lean` (`.x/`), `lake env lean` exits 0 at 57417413a26,
+  no `sorry`, each new result on `propext`/`Classical.choice`/`Quot.sound` only: `kv_arm_on`, `admin_arm_excluded`,
+  `authenticate_wp_specTBNW`, `authnClauseNW_of_authInvTB`, `authenticate_wp_specXNW` (with lead 3's `hook_mode`).
+- **Polarity.** The no-write specs ask less of the caller (no hook run, no close) and give the same; the store's
+  proof is today's but two lines. No axiom, trusted text or final statement involved.
