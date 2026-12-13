@@ -47152,3 +47152,23 @@ condition survives. Standalone lemmas only, no spec or trust change.
     `srvLiveTaken` and `SnapApplyWalkCrash` ported.
 - **Scope.** All of it is outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
   `snapDirInvK` and the snapshot axioms are unchanged: `rmTB` is only a new instance of their `Rm` parameter.
+
+## 2026-12-12 — the live install's lend: the store keeps half the taken file, revived at a crash (data-r5 lead 4; item 1 step B point (1))
+
+- **Spec:** the born store's run arm with an install in flight (`dataRepB`'s `takeRowB … x`, `x = some j`,
+  `d.ren = none`); the snapshot directory's crash with M named (`snapDir_crashRawM`). I-S, I-B.
+- **Defect:** at `x = some j` the take (`snapDir_take*`) left `j ∈ E \ M` in the directory's invariant, with `Rm j`
+  the take's pin `takenB g j`. A crash before the rename then has no removal fact for `j` that converts to the
+  crashed WAL's `rmLawW` (the floor is below `j`), and `j` is still in `d.snaps`, so the crash's directory must hold it.
+- **Change (untrusted; decided under the one-invariant rule):**
+  - The take lends, as the overlay's `dataLiveTake` did (`storage.snapHeld_lend`). Code gets `snapHeldQ … ½ js (· = i)`
+    for `OpenSnapshotBackend` at `c1 = ½`, `s1 = some ½`. The store keeps the lend record in the run arm's install row
+    at `x = some j ∧ d.ren = none`: the other half of `<j>.snap.db`'s claim at the snapshot directory `js`, the name's
+    durable crash promise, the settled file and the image's pin.
+  - The install row is a row of the one run arm, indexed by the data `(x, d.ren)`, not a new arm: nothing at
+    `x = none`, the lend at `x = some j ∧ d.ren = none`, the rename record at `d.ren = some j` (step B point (2)).
+  - At a crash the lend record is the revival kit (`reviveG … (some (j, Dj))`) of a new `snapDir_crashRawMK`
+    (`snapDir_crashRawM` with `bodyCrashK`'s revival, M named, `keepMK`). So `j` returns to M, and the removal facts
+    are needed only away from `j` (`kidx`), where the row gives `rmLiveB`.
+- **Open (asked on #92 7664604704, to codex-1):** points (2) and (3), the floor's owner while two backends are open.
+- **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
