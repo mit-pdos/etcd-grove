@@ -42,7 +42,9 @@ abbrev lessor.KeepAliveOnce.spec : Prop :=
       □ (∀ a md γs Dn, Spec a md γs Dn -∗ □ ∀ r, Dn 0 r -∗
         ∃ q, upAt (Req := pbLeaseKeepAliveRequest) γs 0 q ∗ Φr q r) ∗
       -- (Session 57) `keepAliveOnce`'s `context.WithCancel(ctx)` needs it: its specs take `isContext`
-      ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ _root_.Perennial.context.isContext ctx cd) }}
+      ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ _root_.Perennial.context.isContext ctx cd ∗
+      -- (Session 58) a `Recv` ending at `io.EOF` returns `ContextError(ctx, io.EOF)`, which takes its status fact
+      client.eofOk) }}
     (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"KeepAliveOnce"))
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
