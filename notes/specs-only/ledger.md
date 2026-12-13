@@ -53228,3 +53228,20 @@ Decision: as above (WAL lead 57).
   `walRestRepH_saved_crash`); unsaved ones from `walRestW` (`walRestWM_of_unsaved`).
 - **Polarity:** untrusted (the member's image predicate, intermediate). No axiom, trusted model or final statement.
 Decision: as above (WAL lead 57).
+## 2026-12-13 — the restart scan's empty-list arm removed (branch `wal-vse/2026-12-13`; WAL lead 61 under zeldovich-proving-3; codex-1 #92 7679359049, "C3.5 correction"; RECORD, before the edit)
+
+- **Specs:** `real/WalKeepRVse.lean`: `scanResultR`; `m1/BornRestartWalFwLinked.lean`: `scanResultRP`; `restart/Ops.lean`:
+  `walR.ValidSnapshotEntries.spec` (the member's walR scan). Producers `walKeepR_vse`, `X04.restart_wal_vse`,
+  `X04.restart_wal_vseF`.
+- **Defect:** the three posts carry a `⌜walNewestPair l = none⌝` arm that never holds, so the restart adapter must supply
+  a `PostEmpty` for it although no mechanical none witness exists (`recoveredSnapShape` requires `some`, used at
+  `RestartToCLinked:217`).
+- **Evidence:** in `walKeepR_vse` both none arms are impossible. Clean: `l = walValidSnaps Hs0 0`, nonempty by
+  `walValidSnaps_zero_ne_nil` (the zero pair). Torn: `l = walValidSnaps (d.H.map toM ++ os) d.cut` with `d.cut = 0`
+  (`hcut`), nonempty by the same lemma. `walNewestPair_none` turns `none` into `l = []`. This holds for torn
+  independently of the floor proof.
+- **Change:** the arm is dropped: each post's tail is `∃ s, ⌜walNewestPair l = some s⌝ ∗ …`. The zero pair stays in `l`.
+  The consumer side (the adapter's `PostEmpty := False`) is zeldovich-4's adapter lead.
+- **Polarity:** untrusted (intermediate WAL and restart-walk posts, each stronger for the consumer). No axiom, trusted model
+  or final statement.
+Decision: as above (WAL lead 61).
