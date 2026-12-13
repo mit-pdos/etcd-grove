@@ -52982,3 +52982,18 @@ Decision: as above (WAL lead 24).)
 - Decision for the untrusted intermediate contracts only. The server rows and
   fresh success posts are stronger. The handover callback must preserve the
   input indices in the result chosen by its caller. No trusted edit.
+### 2026-12-13 · I-W · The keep's handed-log authority at the entered log (WAL lead 59; codex-1 #92 7679058312)
+
+- **Defect** (WAL lead 53, #92 7679045384): `rnDurBodyK` held `monoListAuthOwn ν.cm 1 vk.1.l`, and `rnDurK_save.law`
+  moved it to the pending batch's log `v'.l` at the `Save`, handing `walCommitLb ν v'.l` before the *enter*. While a
+  batch is pending at `pos` with the synced mark `n ≤ pos`, `crashOk` reads the old view `v0`; a lower bound
+  `walCommitLb ν lw` then proves only `lw <+: v'.l`, not `lw <+: v0.l`, so a crash cannot conclude from a handed
+  `lw ≠ []` that the synced prefix writes a record (W06's floor producer).
+- **Change:** `entL vk` (the view's log, or the pending batch's starting one). The body's authority is at `entL vk`;
+  `PendOkK` gains `v0.l <+: vk.1.l` (from `WalSaveStep`). `rnDurK_save.law`'s post drops `walCommitLb νk.ν v'.l`;
+  `rnDurK_enter.law`'s post gains it (the authority updated there, by the prefix). `rnDurK_ownSnap` reads
+  `l <+: entL vk <+: vk.1.l`. The two real callers (`raftNode__start`) bind `Hwlb` at the *enter* (its first uses,
+  `rnWalHanded_intro`, are after it). The existing `walSyncedLb 1` post stays for its other consumers.
+- Untrusted (defs tier, I-W); in theorem A's closure as a definition move (ClosureChk at the push). No axiom,
+  trusted text or final statement moves.
+Decision: as above (codex-1 7679058312; WAL lead 59).
