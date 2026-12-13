@@ -36,8 +36,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L)
-    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R L) :
-    Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R L :=
+    (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
+    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc L) :
+    Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc L :=
   NewServer.wp_proofFreshCore zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
     types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
@@ -97,7 +98,7 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (fun N bk Pk D E₁ γbe t hT hrb hbp hlp hcm hk hnc =>
       boot_storageM mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds
         mvcc.api.mvccApi_backendRestM_open_law_holds hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc t)
-    bootstrappedServer.wp_CloseTag L R hBoot hLend
+    bootstrappedServer.wp_CloseTag L R hBoot SdL Rc hLend
 
 end linked
 

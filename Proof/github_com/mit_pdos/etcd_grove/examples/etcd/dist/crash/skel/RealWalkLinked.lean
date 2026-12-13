@@ -279,7 +279,7 @@ theorem fresh_linked [π : NetProtoGS]
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hWh : ImgR.walHandover.spec (member c d bl i a)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
+    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
@@ -323,7 +323,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       bootCert.law ((member c d bl i a).FD L))
     (hOpsOpen : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       BornOpsOpen (member c d bl i a) L)
-    (hWh : ImgR.walHandover.spec (member c d bl i a))
+    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd))
     (hStart : freshSeam.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd ∧
       ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;

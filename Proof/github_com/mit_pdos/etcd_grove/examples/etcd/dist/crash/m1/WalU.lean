@@ -347,6 +347,39 @@ def w33SlotsU (γw : GName) : IProp GF :=
 instance w33SlotsU_timeless (γw : GName) : Timeless (w33SlotsU (GF := GF) γw) := by
   unfold w33SlotsU; infer_instance
 
+/-- **The fresh lend's records in W33's slots** (I-W, I-R, I-S; WAL lead 17, ledger "W02's `hWh`: P1 fails …", W18'):
+the bind record `(auxOf γw).2.2.2.1` discarded at the data store's names `γsd γf`, the deposit's commit name and crash
+names (W33's `sdAtR`/`storeBindR`), and the history record `.2.2.2.2` discarded at the empty history and raft's
+initial state with the deposit's share name and a shot one-shot (W33's `histRecR`, `allocatedR`). Persistent. The
+lend's give sets them (`w33SlotsU_fresh`), when the deposit `νk` is known (`bootstrap.go:677-681`). -/
+def freshRecU (γw γsd γf : GName) (νk : WalNamesK GF) : IProp GF :=
+  iprop(dghostVar (GF := GF) (auxOf γw).2.2.2.1 DFrac.discard (γsd, γf, νk.γc, νk.x.toList) ∗
+    ∃ γt γa : GName, dghostVar (GF := GF) (auxOf γw).2.2.2.2 DFrac.discard
+      (([] : WalHist), RaftState.init, γt, γa, νk.γs) ∗ dghostVar (GF := GF) γa DFrac.discard true)
+
+instance freshRecU_persistent (γw γsd γf : GName) (νk : WalNamesK GF) :
+    Persistent (freshRecU (GF := GF) γw γsd γf νk) := by
+  unfold freshRecU; infer_instance
+
+/-- (I-W; WAL lead 17) **The give fills W33's slots** (`WalKeepR.freshSlotsR`'s records, without the pin and the torn
+record): the whole slots set once at the deposit `νk` and the data store's names. -/
+theorem w33SlotsU_fresh (γw γsd γf : GName) (νk : WalNamesK GF) :
+    w33SlotsU (GF := GF) γw ⊢ |==> freshRecU γw γsd γf νk := by
+  iintro H
+  iunfold w33SlotsU at H
+  icases H with ⟨-, ⟨%v, Hb⟩, %w, Hr⟩
+  imod dghostVar_update (γsd, γf, νk.γc, νk.x.toList) (auxOf γw).2.2.2.1 v $$ Hb with Hb
+  imod dghostVar_persist (auxOf γw).2.2.2.1 1 _ $$ Hb with #Hb
+  imod (dghostVar_alloc (GF := GF) true) with ⟨%γa, Ha⟩
+  imod dghostVar_persist γa 1 true $$ Ha with #Ha
+  imod dghostVar_update (([] : WalHist), RaftState.init, γa, γa, νk.γs) (auxOf γw).2.2.2.2 w $$ Hr with Hr
+  imod dghostVar_persist (auxOf γw).2.2.2.2 1 _ $$ Hr with #Hr
+  imodintro
+  iunfold freshRecU
+  iframe Hb
+  iexists γa, γa
+  iframe Hr Ha
+
 /-- **The store's core** (see the file header): the store's half of the abstract state, the representation at the
 pin `(i, p, walIsMade w, x)` (`x`: `Create`'s metadata once its rename committed), the area's crash token with W33's
 reserved slots (`w33SlotsU`), the pin's and the handed bit's halves, and the handed bit's fact (`c`: the state is
@@ -374,12 +407,14 @@ history, `walHistH h [] true`): `storeCore` at the created, open WAL `h` (`walRu
 which raft's durable invariant holds now. Timeless. (Ruling (C), WAL lead 6, 2026-12-13; I-W) Nor the store's half of
 the abstract state: the lend gives it to raft's durability, allocated handed (`rnFreshAllocK_holds`). In its place, the
 pin's second half, which the handle carried (`walHandleU`, `walHistLendU`): with the store's own, it refutes a handle's
-pin half (`pinU_three`), so a lent store cannot meet the handle `walU_handle_md` reads. -/
+pin half (`pinU_three`), so a lent store cannot meet the handle `walU_handle_md` reads. (WAL lead 17, 2026-12-13;
+ledger "W02's `hWh`: P1 fails …") Without W33's reserved slots (`w33SlotsU`): the lend's give fills them once
+(`w33SlotsU_fresh`, the records `freshRecU`), and the fresh crash keeps only the area's crash token. -/
 def storeLent (a : WalA GF) (γw : GName) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (x : Option (List w8)) (h : WalH GF), ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
     WalFs.walCleanI a.dir i ∗
-    (WalFs.walCrashTok ∗ w33SlotsU γw) ∗ ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
+    WalFs.walCrashTok ∗ ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, true, x) ∗
     ghostVar (auxOf γw).2.2.1 (1 : Qp).half (some (h.γ.inc, h.γh, h.md) : HandV) ∗
     ⌜h.toWalA = a ∧ h.γ.inc = i ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)
 

@@ -622,7 +622,8 @@ theorem walDataB_crashL (ℓ : WalU.WalLoc) (c : DataNU)
 0 credits) and `walDataB_crashL` (arm B, 1 credit). Total: 2 credits (of the facade's 4). -/
 theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (hdd : c.dd = ℓ.dd) (id : w64) (L L' : GooseLocalGS GF) (V' : Hist) (γw γd γf γs : GName) (g : DataGB)
+    (hdd : c.dd = ℓ.dd) (id : w64) {Bk : GName → GName → WalNamesK GF → IProp GF} {SdF : GName → w64 → IProp GF}
+    (L L' : GooseLocalGS GF) (V' : Hist) (γw γd γf γs : GName) (g : DataGB)
     (q : Qp) (w0 : WalAbs) (dd : DA) (C : List LogEntry) (A : List Nat)
     (hw0 : ¬ Skel.Model.walSyncedPos (walOf w0)) (hM : MOk (P := skelP) C (dataAOf dd) A) :
     letI : GooseLocalGS GF := atCtxD L;
@@ -635,7 +636,7 @@ theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
       WalU.walHandedU (GF := GF) γw -∗ dataAbsU γd q dd -∗
       ((∃ (γ : SrvRaft) (γB γK : GName) (x : CrashNames), ⌜γ.cl = c.γ.cl⌝ ∗
           raftLendInv (sem := sem) (package_sem := package_sem) γ id γB γK (WalU.walUnlentU (GF := GF))
-            (WalU.walLentR ℓ) γw x ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK) ∨
+            (WalU.walLentR ℓ) Bk SdF γw x ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK) ∨
         token (GF := GF) γs) -∗
       token (GF := GF) γs -∗ isCluster c.γ.cl srvClusterN -∗ £ 2 -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗
@@ -656,7 +657,7 @@ theorem facadeB_crashRS_stores (ℓ : WalU.WalLoc) (c : DataNU)
   icases lc_split.1 $$ Hlc with ⟨Hl1, Hl2⟩
   ihave #Hcl' : isCluster (GF := GF) γ.cl srvClusterN $$ []
   · rw [hcl]; iexact Hcl
-  imod raftCrashPreR (hG := hG) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw x
+  imod raftCrashPreR (hG := hG) γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) Bk SdF γw x
       $$ Hcl' Hcr Hinv Hntok HK Hl1 with ⟨Hvac, Hr⟩
   icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd⟩)
   · imod walDataB_crashR ℓ c img eqD hdd L L' V' γw γd γf g q w0 dd C A hw0 hM

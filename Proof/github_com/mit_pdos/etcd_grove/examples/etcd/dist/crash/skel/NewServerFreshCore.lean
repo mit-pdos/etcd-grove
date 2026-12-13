@@ -368,7 +368,8 @@ theorem NewServer.wp_proofFreshCore
     -- directory row `RD`, and the three named laws (`skel/Specs/NewServerFresh.lean`)
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L)
-    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R L) :
+    (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
+    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc L) :
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
     -- `hG`'s, not at `L`
     letI : GooseLocalGS GF := hG.goose_localGS
@@ -390,7 +391,11 @@ theorem NewServer.wp_proofFreshCore
       (Ko : IProp GF)
       -- (I-S, I-W; W45 Addendum 7, P1.b′) the server's own-snapshot hook (`RNNames.sdo`, `newRaftNode`'s `sdO`), the
       -- caller's: the seam's `K.Sd` at the floor the data store pinned
-      (Sd : w64 → IProp GF),
+      (Sd : w64 → IProp GF)
+      -- (I-S, I-W; WAL lead 17, ledger "W02's `hWh`: P1 fails …", A) the floor the data store pinned: `Sd` is the lend's
+      -- hook at it, and raft's lend's receipt `Rc` names it (the fresh keep's handover reads the WAL store's records at it)
+      (γf : GName),
+    Sd = SdL L γf →
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ.rule = srvRule (W64 0) γ.boot →
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
@@ -437,7 +442,7 @@ theorem NewServer.wp_proofFreshCore
         -- (W02, ledger 2026-12-12) the fresh keep's handover, run at the last step
         -- (WAL lead 11, 2026-12-13) two credits (the handover opens the member invariant and raft's lender) and the refutation of the WAL's
         -- unlent evidence (from raft's lend's take-back `Qa`)
-        "Hho" ∷ (£ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗
+        "Hho" ∷ (£ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗ □ Rc L γw γf -∗
           token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
             (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg) -∗
@@ -512,7 +517,7 @@ theorem NewServer.wp_proofFreshCore
             srvStop.keepL srv cfg E γrn γk (Perennial.EtcdGrove.etcd_dist.Skel.dataHalfKA cfg.DataDir')) }} := by
   haveI := Hp.1
   letI : GooseLocalGS GF := hG.goose_localGS
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Ko Sd HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Ko Sd γf HSdL HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -692,7 +697,8 @@ theorem NewServer.wp_proofFreshCore
   icases Hnboot with ⟨HnbB, HvacA⟩
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst Sd cid0 HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL HkA HclL HvacA
+  subst HSdL
+  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst γf cid0 HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL HkA HclL HvacA
       Hnc Hlc1
     with ⟨%Qr, %Qa, Hwrec, HkT, HvacA, Hnc, #HQaU⟩
   imodintro
@@ -719,14 +725,14 @@ theorem NewServer.wp_proofFreshCore
   -- the seam's hook `Sd` (`NodeStartSpec`'s premise), from the caller's `#Hsdr` at receipt 0 and the opened store
   icases Hsdr $$ H0 HkD with ⟨HkD, #Hsdr1⟩
   ihave #Hsdr0 : □ (∀ j : w64, □ (∀ γd' : GName, ⌜γ.snapLoc cv.ID' = some γd'⌝ -∗ snapSaved γd' j) -∗
-      £ 1 -∗ |NC={⊤}=> □ Sd j) $$ []
+      £ 1 -∗ |NC={⊤}=> □ (SdL L γf) j) $$ []
   · rw [Hrid]; iexact Hsdr1
   -- (d4-hsc core) raft's lend, from `bootstrap`'s extra post (`Hlend`): `rnBootWal` at `some l`
-  ihave Hwrec : rnBootWal γ cv.ID' hw Sd (some ⟨x, Qr, Qa⟩) .fresh $$ [Hwrec]
+  ihave Hwrec : rnBootWal γ cv.ID' hw (SdL L γf) (some ⟨x, Qr, Qa⟩) .fresh $$ [Hwrec]
   · simp only [rnBootWal]; rw [Hrid]; iexact Hwrec
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
     bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv ps ctxs ρ.ids.issued
-    Sd Sd (some ⟨x, Qr, Qa⟩))
+    (SdL L γf) (SdL L γf) (some ⟨x, Qr, Qa⟩))
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, #Hbcw, Hwapp, Hown⟩
   · iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec
@@ -741,8 +747,8 @@ theorem NewServer.wp_proofFreshCore
   iunfold rnStartOwn at Hown
   icases Hown with ⟨Hloop, %HwkX, HQa⟩
   -- (WAL lead 11) the take-back refutes the WAL's unlent evidence; `Hho` takes it with the second credit
-  ihave #HnU := HQaU $$ HQa
-  ihave Hho := Hho $$ Hlc2 Hlc3 HnU
+  icases HQaU $$ HQa with ⟨#HnU, #HRc⟩
+  ihave Hho := Hho $$ Hlc2 Hlc3 HnU HRc
   (try wp_auto)
   -- the configuration, field by field from here on
   iStructNamed cfg
@@ -1561,7 +1567,7 @@ theorem NewServer.wp_proofFreshCore
   -- (2026-11-03, R2b-1 stages 5-6) the shares: the apply side's with its token and the
   -- durability invariant, the loop's with the stop's claim, the metadata and the purge's right
   -- (wal-link L3) with the storage's contract and a reader token each (`NewStorage`'s)
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half Sd $$ [Hwth Hwapp Hrd2]
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half (SdL L γf) $$ [Hwth Hwapp Hrd2]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
     iunfold rnWalTokA

@@ -332,11 +332,13 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     ihave Hlc : £ (2 + 2) $$ Hlc
     icases lc_split.1 $$ Hlc with ⟨Hl2, -⟩
     imod facadeB_crashRS_stores (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i)
-        (image c d bl) sameImage rfl (memberIdD d i) L0 L0' V' γw γd γf γs g q w0 dd C A hgw.2.2 hM
+        (image c d bl) sameImage rfl (memberIdD d i)
+        (Bk := fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
+        (SdF := memberSdL (G := G) (memberDataNU c d bl i).γsd L0) L0 L0' V' γw γd γf γs g q w0 dd C A hgw.2.2 hM
         $$ Himg Hdet [HC] Hwi HDS Hpw Htok Hpend Hbp Hwh Hda [HRH] Hts [Hcl] Hl2 Hcr Hrest Hic Hos
         with ⟨%md, %d', %C', HC', %hp, Hwr, Hdr, Hrs, Hvac⟩
     · iExactEq HC; simp only [memberDataNU]
-    · iExactEq HRH; simp only [memberDataNU]
+    · iExactEq HRH; rfl
     · iExactEq Hcl; simp only [memberDataNU]
     imodintro
     iexists md, d', C'

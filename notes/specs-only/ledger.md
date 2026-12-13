@@ -52267,7 +52267,7 @@ directory proofs at the member.
   `γf`; the give returns `□ Bk γw γf νk`. W33's slots are filled at the give by `WalU.w33SlotsU_fresh` into
   `WalU.freshRecU γw γsd γf νk` (bind record at `(γsd, γf, νk.γc, νk.x)`, history record at `[]`, `RaftState.init`,
   `νk.γs` and a shot one-shot: `sdAtR`, `storeBindR`, `allocatedR` unfold from it; the torn record is not set, W18'
-  does not read it). `WalU.storeLent` keeps the area's crash token without `w33SlotsU` (`walULentCore`,
+  does not read it). `WalU.storeLent` keeps the area's crash token without `w33SlotsU` (`walU_lentCore`,
   `walU_freshKeepCrash`, `walU_lentImgK0` read only the token). Defined in `WalU`, below `WalKeepR`, since
   `WalULend` is in `WalKeepR`'s importers' cone.
 - **D:** arm B records `walHandedK νk γw h.md` and `⌜∃ cid, h.md = walMetaEnc id cid⌝`; `codeR_lendR` takes `cid` (the
