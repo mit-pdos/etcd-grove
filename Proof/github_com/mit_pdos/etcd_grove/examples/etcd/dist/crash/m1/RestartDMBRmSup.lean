@@ -65,7 +65,7 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
       |={⊤}=> monoNatLbOwn r.2.2.2 (uint.nat ai)) $$ []
   · iintro %γs %r #Hrh
     iunfold runHBAt at Hrh
-    icases Hrh with ⟨%P, %W, %Pk, %gic, %gout, #Hci⟩
+    icases Hrh with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
     iunfold cmtInvKc at Hci
     icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
     iapply (srvKVSyncedAt_cap E ai d i cl γA r.2.2.2 gout hbk ⊤) $$ [Hsync Hst Hg Hsv]

@@ -626,8 +626,9 @@ theorem bkLendW_none (E : apply.AEnv GF) :
 /-- **The store invariant of a server, in either auth mode** (`srvKVInvsOff`', `srvKVInvs`'s), with
 its witness and permit persistent and timeless (`envWitOk`). -/
 theorem isServerM_kvStoreInv (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ := by
   iintro #H
   iunfold isServerM at H
@@ -685,9 +686,10 @@ theorem mergedCreate_window_replay
     (hTP : srvTermPos_of_cluster.law (GF := GF)) (tk : w64)
     -- (#7-on, `lean`'s) the buckets lent to the window (the auth buckets, with auth on)
     (SA : GoString → Prop) (QA : GMap GoString backend.BktData → Prop) (RA : IProp GF)
-    (hSA : ∀ n, SA n → n ∈ restBuckets) :
+    (hSA : ∀ n, SA n → n ∈ restBuckets)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua ∗
       srvRestRpM E γr A rest ∗ bkLendW E SA QA RA ∗
@@ -707,12 +709,12 @@ theorem mergedCreate_window_replay
           st' = st⌝) := by
   haveI := srvApi.kvStoreInvG_persistent hPers E.kv E.γ E.Nx E.Cp E.γs
   iintro ⟨#Hpkg, #Hsrv, #Hkva, #Hkv, #Hpool, Hr1, Hl1, Htk, Hst, Hab, Hca, HKV, HRs, HL, #Hpair⟩
-  ihave #Htp := isServerM_termPos hTP s γ ci TM E ρ γr $$ Hsrv
+  ihave #Htp := isServerM_termPos hTP s γ ci TM E ρ γr Lk $$ Hsrv
   -- (#90 pg64) the server's minimum lease TTL its KV names' (the image's records at `γr.kv.lt.mt`)
-  ihave %hmtE := isServerM_mt s γ ci TM E ρ γr $$ Hsrv
+  ihave %hmtE := isServerM_mt s γ ci TM E ρ γr Lk $$ Hsrv
   iunfold apply.applyTok at Htk
   irename Htk => Hmr
-  ihave ⟨#Hks, %Hwit⟩ := isServerM_kvStoreInv s γ ci TM E ρ γr $$ Hsrv
+  ihave ⟨#Hks, %Hwit⟩ := isServerM_kvStoreInv s γ ci TM E ρ γr Lk $$ Hsrv
   obtain ⟨hw1, hw2, hw3, hw4⟩ := Hwit
   -- the server's backend, its hooks and the protocol (`srvBeHooked`, `srvEnvOk`, `isServerCI`)
   iunfold isServerM at Hsrv
@@ -745,7 +747,7 @@ theorem mergedCreate_window_replay
   · iframe #
   -- the commit's request: the window opened (`commitReq_freeze`)
   ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci B'.γB B'.P
-    (mvcc.api.mvccW gx) B'.be bh lgh hcK hhP st hok.1 (srvLink γr.raft.raft ρ.lw)
+    (mvcc.api.mvccW gx) B'.be bh lgh hcK hhP st hok.1 Lk
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk Hnh HB Hci Htp Hinv]
   · iframe #
   -- the apply thread's KV resources
@@ -935,7 +937,7 @@ theorem mergedCreate_window_replay
     imod srvShare_return hPers hx E.γ d E.γl (E.Pk d) $$ Hsh HmB with ⟨HmB, HrQ, Htk⟩
     icases Hrb with ⟨Hrc, Hrn, Hpa⟩
     imod Hlb $$ Hpa with HRA
-    imod unfreeze (Rw := TRow.triv) γ st (srvLink γr.raft.raft ρ.lw) $$ Hinv HY with Hst
+    imod unfreeze (Rw := TRow.triv) γ st Lk $$ Hinv HY with Hst
     imodintro
     iexists st
     iframe Hst Hab Hca Hmi
@@ -1016,9 +1018,10 @@ theorem mergedCreate_window
     (hTP : srvTermPos_of_cluster.law (GF := GF)) (tk : w64)
     -- (#7-on, `lean`'s) the buckets lent to the window (the auth buckets, with auth on)
     (SA : GoString → Prop) (QA : GMap GoString backend.BktData → Prop) (RA : IProp GF)
-    (hSA : ∀ n, SA n → n ∈ restBuckets) :
+    (hSA : ∀ n, SA n → n ∈ restBuckets)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua ∗
       srvRestM E γr k0 A ∗ bkLendW E SA QA RA ∗
@@ -1038,7 +1041,7 @@ theorem mergedCreate_window
           st' = st⌝) := by
   simpa only [srvRestRpM_model] using
     mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
-      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA
+      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA Lk
 
 /-- When the backend is at or below the apply cursor, the sender retains the
 caller's configuration, index and term. -/

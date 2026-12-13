@@ -51330,6 +51330,134 @@ the trivial ones take `openPreR_of_openPre`.
 - **Status:** recorded; not coded (lead 46 stopped at the statement). Consumers: `bornROpen_crash`/`_revive`,
   `bornRun_crash`/`_revive`, `bornRen_crash`/`_revive`, `restDBX_crash`, `runB_crash`, and the destructs in `RecvBody`,
   `DataBornRmSup`, `RestartDataProbe`.
+### 2026-12-13 · #92 W02 · Carry I-L through run (zeldovich-codex-1)
+
+- **Defect and evidence.** The selector in `EtcdServer.run.spec` can install
+  `writerLink`, but `applyAll.specBatch`, `applyAll.specSnapM`, and
+  `stopCleanupImage.spec` use the plain `srvLink` via `isServerC` or
+  `isServerM`. The run proof therefore cannot use the installed I-L link
+  in its jobs or across a backend replacement. Dropping that link would
+  lose the writer evidence needed at publication.
+- **Decision.** Parameterize these intermediate contracts and their run,
+  snapshot and shutdown resources by the same selector. Give `isServerM`
+  the link argument already present on `isServerC`. Retain the plain link
+  as the default. The ordinary and snapshot jobs and shutdown must each
+  prove their stated contract at the chosen link. In particular a snapshot
+  must restore that link on the new backend as well.
+- **Polarity and feasibility.** Untrusted intermediate definitions only.
+  Specializing to the plain link gives the existing contracts. At the
+  writer link the live producer owes the I-L close and the swap producer
+  owes the new physical image bound. This adds no assumption that a plain
+  link entails a writer link. No trusted change or final theorem change.
+
+## I-L, I-B. The writer's registration stays in the lock, as a pending slot, not supplied by the committer (T3-open lead 9, 2026-12-13; amends ledger (6) `7a1f999e354` and T3-open lead 7's follow-up)
+
+- **Spec:** `SrvStore.install.law`'s commit conjunct (ledger (6)) and the generation law it is to be met with
+  (`cmtLastLawR_generation`/`_registered`, `m1/SrvLentGeneration.lean`, `m1/SrvLentHeld.lean`).
+- **Defect 1 (ledger (6)):** (6) passes `Q γB i := Q0 i ∗ heldWriter …` into the walk's lock. The lock is made by
+  `snap_create` (`SnapApplyOpen.lean:72-91`), which takes `∀ γB, Q γB m0` before `OpenSnapshotBackend` picks `γB`.
+  `heldWriter γr π bk` owns a share of `mvccBackend γm q (etcdStorage bk)` for the new backend (its `be`, allocated by the
+  open) and the store's ghost fractions, which exist only after `Restore`. So it cannot be supplied then (T3-open lead 7,
+  post-memok-2).
+- **Defect 2 (lead 7's proposed fix, "the committing writer supplies `heldWriter` at commit time and gets it back"):** not
+  every commit has a writer. `backend.run`'s timer commits (`backend__run.lean`, callee `batchTxBuffered.commit.spec`)
+  while no apply holds the store. The commit law is fired by the backend's commit on the hook's output, from `Pk` alone
+  (`cmtInvLastR`, `hooksSpecH`: the hook trades `Pk` for `Pkh ∗ Sv`). A persistent hook can get the registration only from
+  `Pk` or from an invariant. So the registration must be reachable from the lock: a committer-supplied `R` is refuted by
+  the periodic commit.
+- **Evidence:** the above files. `cmt_alloc_crash_last` and every opener fix `Pkh := Pk` (`cmtInvLastR_alloc … (Pk γ)
+  (Pk γ)`, `NewAlloc.lean`). `obsInX_held`/`heldWriter_release` already read `R` out of the lock's `Q ∗ R`.
+- **Change (decided, untrusted, not yet coded):** the lock keeps the registration, in a pending slot:
+  `Q γB i := Q0 γB i ∗ wrSlot ω γB i`, where
+  `wrSlot ω γB i := ∃ bk, ⌜bk.γB = γB⌝ ∗ wrPin ω bk ∗ (heldWriter γr π bk i ∨ preReg ω D i)`.
+  - `wrPin ω bk` is a pending pin like `gatePinPend`/`openStartIr` (`m1/OpenStart.lean`). It is allocated before the open
+    (`gx'` is: `SnapApplyWalkCrash:417`) and set once the open returns `be`.
+  - `preReg ω D i := ⌜i = m0⌝ ∗ □ hkSavedRows γr k0 D` (the snapshot image's own rows, persistent at creation). It holds
+    until `Restore` registers the store on the new backend, under the lock.
+  - `cmtLastLawR_generation`'s `R` becomes `wrSlot`. Its `preReg` arm uses the persistent rows; its `heldWriter` arm is
+    today's `heldWriter_rows`. The law has one statement on the boot and the restart path.
+  - `heldWriter_release` stays the give-back to the plain lock.
+- **Also needed, independent of the slot:** `hkSaved_project`/`hkSavedRows_image` and `srvHk_rest_saved` hold only at the
+  boot read names `γr.raft = ⟨c.γ, [], 0⟩` (`hz : ai0 = 0`). The restart's (`γr.raft.raft = {c.γ with reg := r}`, a
+  compacted prefix `pre`, `ai0 ≠ 0`) needs the conclusion over `pre ++ A`, not `srvImageOn c.γ`. This is a new theorem;
+  the boot one is its instance.
+- **Status:** recorded; no code yet. The lemmas are codex-1's; T3-open lead 9 asked on #92 (no objection yet).
+- **Correction (same day, before any code): the slot cannot be indexed by the lock's stored index.** The real hooks
+  (`openSeed_hooksWriter`, codex-1 `b676a5b863d`, through `hooksOk_server_futR`) need the lock's `Q` monotone:
+  `hQ : □ ∀ a b, ⌜a ≤ b⌝ -∗ Q γB a ==∗ Q γB b`. `heldWriter … i` pins `uint.nat i = B.length`, so `Q0 ∗ heldWriter` (ledger
+  (6)) fails `hQ`, and so does the `wrSlot ω γB i` above. The registration must sit in the lock outside the index,
+  `∃ m, R m` (the form `heldWriter_release` gives back), tied to the server's consistent-index value, which the hook saves.
+  The step that brings `R` to the saved index between the save and the commit (`obsInX_held`'s window) is then the
+  hook's, from the CI agreement. That is the open design point; `preReg` keeps the same role. Not coded.
+### 2026-12-13 · #92 W02 · Snapshot at the installed I-L link (zeldovich-codex-1)
+
+- **Defect and evidence.** `applySnapshot.specSnapM (some L)` fixes
+  `isServerM` and the returned `srvSnapAppliedCrash` at the plain server
+  link. `snapWalkPostCrash` fixes its new backend's `isServerCI` similarly.
+  The swap then drops the new counter half in `srvLink_lendU`. That cannot
+  establish the I-L agreement at the new physical view.
+- **Decision.** Pass the run selector through this crash arm and its
+  intermediate predicates. Supply `γr.raft.ai0 = W64 0` in that arm from
+  the caller's `hraft`, already used to place the end of the incoming
+  prefix. The snapshot contract for ordinary starts stays unchanged.
+  At swap the new writer consumes the new half and committed prefix
+  together via `ilLk_of_opened`. Restore frames this same-state agreement.
+  Use the selected link in the new applier's mirror, hook, snapshot window
+  and send proof. Factor out the server-only lend operation, which does
+  not use the counter. Keep the existing plain specialization.
+- **Polarity and feasibility.** The extra log start equality restricts
+  the untrusted crash arm to its only caller's existing deployment.
+  The selected link occurs on both sides, at the original and replacement
+  backend respectively. Prove all link operations for the concrete writer
+  and plain server. No stronger model assumption, trusted change or
+  change to the final theorem.
+
+### I-F, I-B. RestDBX keeps settled facts after a crash (Data/K1, 2026-12-13)
+The existing `st` guard in `RestDBX` records settlement after the crash. Alongside
+`namesSettled js hs`, keep `lvlOwnP jm hm go!"snap" true` under that guard.
+The live producer `bornROpen_crash` sets `st := False` and needs only the link copy.
+The crash producer `restDBX_crash` sets `st := True` and gets the extra facts from
+`namesOf` at the new generation, using the member link's copy at the same crash cut
+as the other names. The projections `restDB_ofX` and `restDBRP_ofX` then retain
+their settled outputs. No additional client premise or change to the trust boundary.
+
+## I-B, I-F, I-S. Carry the actual open through directory sync (Data/K1, 2026-12-13)
+
+The recovery lemmas already prove the crash side of the born store. Matching the code
+side against `backendRowsB`, `runHB` and `dataBodyB` exposes four mismatches at sync.
+
+* The view `BornPh.ropen` hides the snapshot directory, crash token and cap. The
+  registry allows multiple entries, so a pin there does not identify the open.
+  Index the view by `js γo γc odb`. The last value is the database before open.
+  Only a create can lose the name, so use `dbPendB` at `n = 0 ∧ odb = none`.
+  The crash reader can forget this extra condition. An existing file retains
+  the durable name from rest even if the caller skips directory sync.
+* `backendRowsB` uses `bPathQ` at `srvRowShare` (one half). The running
+  store must retain its original half, leaving the caller its half. The
+  joint crash claims already accept that fraction. Use `CrashLeaves` at
+  the committed bound for the single database name the crash reader reads.
+* The actual `cmtInvKc` records the hook and batch lock predicates. Keep them
+  existential in `runHB`, `runHBAt` and `dataRunB`. The crash reader
+  `bkKc_crash` takes either predicate, since it only opens the invariant.
+* At open each held snapshot record names a pinned physical image related by
+  `eqD`. At receive the new pin is exact. Keep the pin's actual value `V` with
+  `∀ D0, eqD D0 V → eqD D0 D'` for a record `D'` in the running row and
+  recover the result through `snapDirRawM_savedAll_dom`. At open this is
+  transitivity of equality on the model projection, and at receive it is
+  identity. No physical image is replaced. Choose the running ceiling to be
+  the actual floor, which can exceed zero after restart.
+
+The transition in `m1/DataBornSync.lean` will register the run and directory
+handles and preserve the existing token and floor. The update adds no new
+phase, trusted premise, resource cell or generation.
+
+### I-S. The running store's directory registry is the crash reader's handle
+`snapDirRaw_alloc` returns `snapDirKeep` and `snapDirPre` with separately
+hidden names. The one user of `dirHB`, `bornRun_revive`, needs the invariant at
+the crash token's exact names and discards the prefix end. Keep precisely
+that invariant in `dirHB`. Code obtains the full `snapDirInvH`, including the
+prefix end, by `snapDirPre_open`. This preserves the original crash ticket
+without equating the two packages' existential witnesses.
 
 ## 2026-12-13 — D67 layer 4: the hook's backend names, the location tie `ci.be = s.be`, and where each pin lives (branch `z4-t3-l4/2026-12-13`; T3, lead 12; RECORD, before any layer-4 edit)
 
