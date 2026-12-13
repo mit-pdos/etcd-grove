@@ -37,7 +37,7 @@ section member
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
   [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
-  [es_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF]
 
@@ -386,7 +386,6 @@ theorem alloc (Hd : d.WellFormed) :
   iapply allocB_stores_pinned c d bl i (image c d bl) sameImage
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ Hd L w dd E C hU $$ Hcl Hw Hd0
 
-include sem es_sem in
 /-- I-B, I-S, I-W. D29 (hole #7): `ImgR.Specs.dataOpen` on `DataBorn` + `RestDBw` at the actual member
 (with `a.lb` equal to `walLbF walOf`, as W24 chooses). -/
 theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
@@ -444,7 +443,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   try iunfold WalU.RestW at Hrw
   iunfold WalU.walRestW at Hrw
   icases Hrw with ⟨%aw, Har, Hrep⟩
-  ihave %hrest := WalU.walRestRep_rest (sem := sem) (package_sem := es_sem) aw w $$ Hrep
+  ihave %hrest := WalU.walRestRep_rest aw w $$ Hrep
   ihave Hda' : dataAbsU (hG := ⟨G, Robust.atCtxD L⟩) γd (1 : Qp).half dd $$ [Hda]
   · iunfold dataAbsU at Hda; iunfold dataAbsU; iexact Hda
   imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C (· ∈ A)

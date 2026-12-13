@@ -1033,6 +1033,7 @@ theorem walAbsCrash_refl_rest {w : WalAbs} (hr : w.rest) : walAbsCrash w w := by
     simp only [Perennial.EtcdGrove.Robust.WalAbs.rest] at hr
     exact ⟨m, Nat.le_refl _, by omega, by rw [hr, List.take_length]⟩
 
+omit sem wal_sem package_sem in
 /-- The rest representation holds a state at rest (`m = |H|`). -/
 theorem walRestRep_rest (a : WalA GF) (w : WalAbs) :
     walRestRep a w ⊢ ⌜w.rest⌝ := by
