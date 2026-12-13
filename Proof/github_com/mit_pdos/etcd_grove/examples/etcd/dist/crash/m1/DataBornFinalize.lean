@@ -90,17 +90,17 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 `monoNatLbOwn g.γb 2`. -/
 theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf γc : GName) (g : DataGB) (u : Nat)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (rp : GName × Ino × Option Nat × GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (γB : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Ino) (r : Option Nat)
     (Out : backend.Data → IProp GF) (gic gout γt : GName) (q : Qp) :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.run u) -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.run u rp) -∗
       bootOpened g.γb -∗
       cmtInvKc γB P W Pk i0 (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γt -∗
       bOpen γB q -∗ token g.γpf -∗ notCrashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
-      ghostVar g.γv (1 : Qp).half (BornPh.run u) ∗ bOpen γB q ∗
+      ghostVar g.γv (1 : Qp).half (BornPh.run u rp) ∗ bOpen γB q ∗
       notCrashed (hC := (atCtxD L).goose_crashGS) ∗ monoNatLbOwn g.γb 2 := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -143,7 +143,7 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
     iframe Hw Hlr Hlp Hrow
     iexists 2
     iframe Hbit Hpf2
-    iexists BornPh.run u
+    iexists BornPh.run u rp
     isimp only [dataBodyB] at Hbody
     isimp only [dataBodyB]
     iframe Hv2 Htr Hbody
@@ -191,7 +191,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   -- bump `DataBorn`'s stage 1 → 2 via `wp_notCrashed_acc` (0 credits)
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod dataBorn.finalize_stage c img eqD L γd γf x.2.2.2 g u (walLbF (P := skelP) walOf γf)
+  imod dataBorn.finalize_stage c img eqD L γd γf x.2.2.2 g u x (walLbF (P := skelP) walOf γf)
       γB P0 W0 Pk0 x.2.1 x.2.2.1 Out0 gic0 gout0 x.1 1
       $$ HDS Hv Hop Hci Hopen Hpf0 Hnc with ⟨Hv, Hopen, Hnc, #Hlb2⟩
   imodintro

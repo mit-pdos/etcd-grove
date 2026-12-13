@@ -70,17 +70,21 @@ inductive BornPh where
   (`lendBB`) and the taken-index row (`takeRowB`) indexed by `x`, its member row (`runMemberRest`) by `probe`; (ledger
   "P2", data-r5 lead 6; I-S) the take's ceiling `u`, the floor at most `u` (`floorCeilB`), and below the install in
   flight (`x = some j → u < j`): code's half names it, so a take of `j` with `u < j` (code's `appliedi < j`) keeps the
-  floor below `j` until the rename's durable completion raises it to `j`. -/
-  | running (x : Option w64) (probe : Option (Ino × NamesH)) (u : Nat)
+  floor below `j` until the rename's durable completion raises it to `j`. (Ledger "the running backend's pin in the
+  view", data-r5 lead 8; I-S, I-B) the running backend's pin `r = (γt, i0, prov, γc)`: the arm's registry entry is at
+  `r`, so code's half names the backend whose commit invariant its ticket reads (`bornRunCode`'s `runHB … r`) and whose
+  cap the arm's floor row moves (`floorCeilB γf r.2.2.2 u`). -/
+  | running (x : Option w64) (probe : Option (Ino × NamesH)) (u : Nat) (r : GName × Ino × Option Nat × GName)
 
-/-- I-F/I-B/I-S. The ordinary running view at the ceiling `u`: no install in flight, outside a member-directory probe. -/
-abbrev BornPh.run (u : Nat) : BornPh := .running none none u
+/-- I-F/I-B/I-S. The ordinary running view at the ceiling `u` and the running backend's pin `r`: no install in flight,
+outside a member-directory probe. -/
+abbrev BornPh.run (u : Nat) (r : GName × Ino × Option Nat × GName) : BornPh := .running none none u r
 
 /-- The sub-state's code (odd for rename, 2 for open, disjoint even progressions for rest and run). -/
 def BornPh.code : BornPh → Nat
   | .rest v p => 4 * (1 + (Pos.Countable.encode (v, p)).toNat)
   | .ropen => 2
-  | .running x p u => 6 + 4 * (Pos.Countable.encode (x, p, u)).toNat
+  | .running x p u r => 6 + 4 * (Pos.Countable.encode (x, p, u, r)).toNat
   | .ren j => 2 * j + 1
 
 theorem BornPh.code_inj {p q : BornPh} (h : p.code = q.code) : p = q := by
@@ -88,11 +92,11 @@ theorem BornPh.code_inj {p q : BornPh} (h : p.code = q.code) : p = q := by
   case rest.rest v p v' p' =>
     have e : (Pos.Countable.encode (v, p)).toNat = (Pos.Countable.encode (v', p')).toNat := by omega
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Pos.encode_inj (Pos.Pos_toNat_inj e)); rfl
-  case running.running x p u x' p' u' =>
-    have e : (Pos.Countable.encode (x, p, u)).toNat = (Pos.Countable.encode (x', p', u')).toNat := by omega
+  case running.running x p u r x' p' u' r' =>
+    have e : (Pos.Countable.encode (x, p, u, r)).toNat = (Pos.Countable.encode (x', p', u', r')).toNat := by omega
     have h := Pos.encode_inj (Pos.Pos_toNat_inj e)
     simp only [Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl, rfl⟩ := h; rfl
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
   all_goals first | rfl | omega | (congr 1; omega)
 
 noncomputable instance BornPh.countable : Pos.Countable BornPh :=
@@ -101,7 +105,7 @@ noncomputable instance BornPh.countable : Pos.Countable BornPh :=
 /-- (ledger "the live install's lend", data-r5 lead 4; I-S) **The live install in flight at a sub-state**: `run x`'s
 `x`, none elsewhere. -/
 def BornPh.inst : BornPh → Option w64
-  | .running x _ _ => x
+  | .running x _ _ _ => x
   | _ => none
 
 /-- **A born store generation's ghost names** (I-B): the store invariant's crashed-side token `γt` (`tokD`), the
@@ -810,12 +814,12 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           imgPinB g k Ds ∗ £ 1 ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E ∗
           dataRootCB c L R))
-  | .running x p u =>
+  | .running x p u r =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(⌜d.pend = .none ∧ d.ren = .none ∧ ∀ j : w64, x = some j → u < uint.nat j⌝ ∗
         (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (γt γk γl γh γc : GName),
           ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
-            hs.cur !! go!"db" = some (.file i0)⌝ ∗
+            hs.cur !! go!"db" = some (.file i0) ∧ r = (γt, i0, d.prov, γc)⌝ ∗
           Robust.dataPin g.γR R ∗
           osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member", go!"snap"] js ∗
           osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
@@ -1385,9 +1389,10 @@ theorem lendBB_read (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data
 directory's invariant, the records' images' certificates). -/
 theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
-    (o : Nat) (d : DA) (w' : Robust.WalAbs) (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat) :
+    (o : Nat) (d : DA) (w' : Robust.WalAbs) (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat)
+    (r : GName × Ino × Option Nat × GName) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u) ={⊤}=∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u r) ={⊤}=∗
         bornRunF c img L γf g WLb (noRecord w') d x := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
@@ -1459,7 +1464,7 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
   · iexists R, jd, jm, js, i0, hd, hm, hs, γb, P, W, Pk, kbStageIC c g.γb,
       (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D))), gic, gout, γt
     iframe H1 H2 H3 Hcd Htd Hcm Hsc Hdbn Hc1 Hci Htok Hc2 Hkeep Hlend Hroot
-    isplitr; · ipureintro; exact hf
+    isplitr; · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1, hf.2.2.2.2.2.1⟩
     iintro !> %Dl %Dn HK
     icases kbStageB_atLaw c γc g.γb d.prov w' $$ Hgd with #Hlaw
     icases Hlaw $$ %Dl %Dn HK with ⟨HK, #Hl, #Hn, -⟩
