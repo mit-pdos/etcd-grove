@@ -47516,3 +47516,31 @@ least the old realizations. No change to the final statement, an axiom or truste
     - `X04.restTransfer` (`W28/D27`) and `X04.restTransferD` (`D28`): `restDBw_si` + `restDBw_crash_same`.
   - Filled `D29_dataOpen` and `W41_D39_D40_alloc` in `notes/x04/RealCheck.lean` (6 holes → 4 holes: `W27_seams`, `W07_core`, `W06_walk`, `W02_fresh`); D53/D54 (`touchData`/`touchMember` on `FDB`) moved inside `W02_fresh` pending `DataBornTouch`.
 - **Scope:** untrusted realization and diagnostic only; no axiom, trusted model text, or final statement touched; zero edits to `m1/DataBorn.lean`, `m1/DataURestW.lean`, `m1/DataURestWCrash.lean`, or `skel/WalOpenLinked.lean`.
+
+## 2026-12-13 — the mkdir window: the member link pending only inside a window (Data/K1 lead 24) — before the edit
+
+- **Refines** cf55da8fabc (lead 20). Lead 23's reading (HANDOFF "Data/K1 lead 23"): `dataU.touchMember.spec`'s error
+  arm gives nothing back (the walk exits), so a pending link never needs to sit at the window value `none`: it lives
+  only in a window, and the crash lemma, which must hold at every window value anyway, handles it. cf55da8fabc's
+  existential `pm` at rest is dropped.
+- **Decision (untrusted; I-F).**
+  1. The view's `rest` gains a third value `k : Option LinkW`, `LinkW := Bool × NamesH` (the level whose child link is
+     being made, `false` = the data directory's `member`; and the history of that level's `.only [child]` claim):
+     `BornPh.rest v p k`; `restCB`/`RestDBwP` take `(K : Option LinkW := none)`. Every existing producer and consumer
+     keeps `k = none` (additive).
+  2. `lvlRow … (pk : Option NamesH := none)`: at `pk = none` today's row. At `pk = some h1` the level holds its claim
+     off the child (`.except [child]`, at `lvlDq w`), half of `.only [child]` at `h1` (code holds the other half,
+     lent to `TouchDirAll`'s `.absent` arm), `h1.cur !! child` the child's directory or nothing as `o` says, and every
+     `valAfter` of `h1` at `child` that directory or nothing (`mkEnt`'s only); no durable link.
+  3. While `K = some _`, the root's call permission is lent whole (`rootPermW (some 1)`).
+  4. The window's steps: T1 (`touchMember`, member absent) splits the data level's `.except []` at `member`
+     (`osNames_split`) and opens `K = some (false, h)`; the mkdir step (`osNamesLendMk`'s lender) moves `om` to
+     `some (J, hJ)`, `p` to the new directory's probe (`some (true, hJ, 1, J, false)`), and splits the new claim (half to
+     `lvlRow J hJ snap none true`, half to code through `LdJ`); success closes by `lvlRow_raise`'s argument
+     (code's half of `.only [member]` back, `osCommitLb n` with `h'.next ≤ n`), to `rest none none none`, and gives
+     `memberMadeB`. An error leaves the window open; code drops its view half.
+  5. Crash (`restDBwP_crash`): at `K = some (false, h1)` the `.only [member]` claim joins `osClaims`; its `valAfter`
+     at `member` is the directory (depth 1 at `L'`, the link from the crash's entry instead of `osSpineDur_crash`) or
+     nothing (depth 0, the data level's claim fresh at `.except []`).
+- **Scope.** The born store's representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement.
