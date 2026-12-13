@@ -62,7 +62,7 @@ def seamOpen (γw : GName) (wl : Loc) (w : WalAbs) (S : RaftState)
   iprop(∃ (h : WalH etcdDistGF) (H : WalHist) (m : Nat),
     ⌜h.w = wl ∧ match tail with
       | none => walNeedsDrop H = false
-      | some md => ∃ B al, H = B ++ [.snap md al] ∧ walRead B = some σ ∧ m = H.length⌝ ∗
+      | some md => ∃ B al, H = B ++ [.snap md al] ∧ walRead B = some σ ∧ walNoDangling B ∧ m = H.length⌝ ∗
     seamOwner c d bl i L cfg γw h w S σ H m ∗ storage.walOpen h 1 ∗ walPurgeRight h ∗
     (letI := h.W; iprop(⌜m < H.length⌝ → WalFs.walLenLb h.w h.dir h.γ.inc H.length)))
 
