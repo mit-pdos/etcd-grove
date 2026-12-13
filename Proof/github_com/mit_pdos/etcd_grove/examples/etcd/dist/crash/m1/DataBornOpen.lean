@@ -433,7 +433,12 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     -- (Data/K1 step 4, lead 8) the fresh path's guard at the pinned WAL: the stage is 0 beside a WAL with no record
     iexists w
     iframe HBf
-    ipureintro; exact ⟨hn0.2, hdbw⟩
+    ipureintro
+    refine ⟨fun hw => .inl (hn0.2 hw), fun hdb => ⟨hn0.2 (hdbw hdb), hdbw hdb⟩, ?_⟩
+    intro h1
+    by_cases hw : noRecord w
+    · have := hn0.2 hw; omega
+    · have := mt hn0.1 hw; omega
   ihave #HDS : dataStoreB c img eqD L ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩ γd γf (WLb γf) $$ []
   · iunfold dataStoreB
     iframe Hinv

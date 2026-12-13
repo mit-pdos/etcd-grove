@@ -251,7 +251,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
       (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ b_ptr ↦ (null : Loc) ∗ err_ptr ↦ e) ∨
       -- a torn first `Save` (ledger 2026-12-11): `Unsaved` not `(true, nil)`, Go keeps the WAL, `haveWAL` stays true
       (⌜v = executeVal⌝ ∗ haveWAL_ptr ↦ true ∗ W.walHardU γw ∗ D.isDataStoreUS γd ∗
-        D.snapU γd ss ∗ (∃ b0 : Loc, b_ptr ↦ b0) ∗ ∃ e0 : GoInterface, err_ptr ↦ e0)))
+        D.snapU γd ss ∗ bootPreU γd γc d0 ∗ (∃ b0 : Loc, b_ptr ↦ b0) ∗ ∃ e0 : GoInterface, err_ptr ↦ e0)))
     with [haveWAL Hds Hb Hex Hsnap b err]
   · icases Hex with (⟨%Hb0, Hws⟩ | ⟨%Hb1, Hseen⟩)
     · ileft
@@ -369,7 +369,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
     iframe
   iintro HQ
   icases HQ with (⟨%Hv, %d1, haveWAL, Hws, Hds, Hsnap, Hb, ⟨%b0, b⟩, %e0, err⟩ | ⟨%Hv, %e, %He, b, err⟩ |
-    ⟨%Hv, haveWAL, Hhard, Hds, Hsnap, ⟨%b0, b⟩, %e0, err⟩)
+    ⟨%Hv, haveWAL, Hhard, Hds, Hsnap, Hb, ⟨%b0, b⟩, %e0, err⟩)
   rotate_left
   · subst Hv
     wp_auto
@@ -384,9 +384,12 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
     · iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
       iapply (lc_split (n := 1) (m := 1)).2; iframe
     ihave ⟨Hds, Hcert⟩ := (hcert γd) $$ Hds
-    wp_apply (hBH γw γd ss Lk Ir) $$ [Hlc3 Hhard Hds Hsnap Hcert HLB HIr] as %bkl %berr Hbk
+    ihave Hau := memberU_dataUpd K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa d0 openStep hop D.M hMD
+      $$ Hmi Hb
+    wp_apply (hBH γw γd ss (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk Ir)
+      $$ [Hlc3 Hhard Hds Hsnap Hcert Hau HLB HIr] as %bkl %berr Hbk
     · rw [hDcl]
-      iframe Hlc3 Hhard Hds Hsnap Hcert HLB HIr Hfg Htp Hol; try iframe #
+      iframe Hlc3 Hhard Hds Hsnap Hcert Hau HLB HIr Hfg Htp Hol; try iframe #
       ipureintro; exact ⟨⟨Hcok, Hlen, Hwd, Hdb, HsnOk⟩, Hev⟩
     icases Hbk with (%Hne | ⟨%Heq, HFh1⟩)
     · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by

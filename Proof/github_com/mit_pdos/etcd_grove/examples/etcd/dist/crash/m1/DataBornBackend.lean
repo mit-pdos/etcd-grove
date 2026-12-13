@@ -432,7 +432,7 @@ theorem dataU.bootstrapBackend_holdsB
     iExactEq Hci; rfl
   -- The existing-file branch uses the prior-file witness to justify skipping sync.
   imod bornROpen_runName c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js i0 γo γc r odb D0
-    d.γB (config.snapDirOf cfg.DataDir') htrans $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
+    d.γB (config.snapDirOf cfg.DataDir') htrans hpre.2 $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
       with ⟨Hnc, Hn, -, #HsiO, #Hk, Hvw⟩
   · iExactEq Hname; rfl
   isimp only [md, openSeedMd, BModeF.at, BMode.tagOf] at Hnew

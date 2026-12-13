@@ -62,7 +62,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- I-F, I-B. Fixed writer row for the batch's full contents. The floor here
 is a boot stage of the born store, independent of the index floor π.q. -/
 def writeGate (γb : GName) (S : Data) : IProp GF :=
-  iprop(⌜preCreateB S⌝ ∨ monoNatLbOwn γb 2)
+  iprop(⌜preCreateB S⌝ ∨ monoNatLbOwn γb 1)
 
 instance writeGate_persistent (γb : GName) (S : Data) : Persistent (writeGate (GF := GF) γb S) := by
   unfold writeGate; infer_instance
@@ -103,7 +103,7 @@ theorem writeGate_finalized (γpf γb : GName) (n : Nat) (hn : 2 ≤ n) (S : Dat
   icases H with (⟨Ht, #Hl⟩ | %h)
   · isplitl
     · ileft; iframe Ht Hl
-    · iright; iexact Hl
+    · iright; iapply monoNatLbOwn_le 1 (by decide : 1 ≤ 2) $$ Hl
   · exact False.elim (Nat.not_lt.mpr hn h)
 
 /-- I-F. Every closed restart can write arbitrary data as far as the gate is concerned. -/
@@ -111,19 +111,19 @@ theorem writeGate_closed (γb : GName) (S : Data) :
     bootClosed (GF := GF) γb ⊢ writeGate γb S := by
   unfold bootClosed writeGate
   iintro Hl
-  iright; iapply monoNatLbOwn_le 2 (by decide : 2 ≤ 3) $$ Hl
+  iright; iapply monoNatLbOwn_le 1 (by decide : 1 ≤ 3) $$ Hl
 
 /-- I-F. Check the pre-Create row against the actual stage share, preserving it. -/
 theorem writeGate_at (γb : GName) (n : Nat) (S : Data) :
     writeGate (GF := GF) γb S -∗ monoNatAuthOwn γb (1 : Qp).half n -∗
-      monoNatAuthOwn γb (1 : Qp).half n ∗ ⌜n < 2 → preCreateB S⌝ := by
+      monoNatAuthOwn γb (1 : Qp).half n ∗ ⌜n = 0 → preCreateB S⌝ := by
   unfold writeGate
   iintro Hg Ha
   icases Hg with (%h | Hl)
   · iframe Ha; ipureintro; exact fun _ => h
-  · ihave %hv := monoNatLbOwn_valid γb _ n 2 $$ Ha Hl
+  · ihave %hv := monoNatLbOwn_valid γb _ n 1 $$ Ha Hl
     iframe Ha
-    ipureintro; intro hn; exact False.elim (Nat.not_lt.mpr hv.2 hn)
+    ipureintro; intro hn; exact False.elim (by omega)
 
 /-- I-F, I-L. Hook post at the full data, including the writer row.
 The filtered rest buckets alone cannot certify this (hk_filter_gap). -/
@@ -209,7 +209,7 @@ abbrev srvLentICB.stage (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName) 
       |={(⊤ \ ↑γB.db.ns) \ ↑cmtN}=> monoNatAuthOwn γb (1 : Qp).half n ∗
         obsInX γB P (mvcc.api.mvccW gx)
           (batchLockInv (γ.withPh π) (metaTMR c.cl π γB P iprop(True))) S X ∗
-        dbCertP c.γ (n < 3) none S ∗ ⌜n < 2 → preCreateB S⌝)
+        dbCertP c.γ (n < 3) none S ∗ ⌜n = 0 → preCreateB S⌝)
 
 /-- (I-L, I-B, I-F; Data/K1 lead 15, ledger "`srvLentICB.stage` from the hook's saved rows") **The saved-row producer**:
 the observation of `srvLentICB.stage` with the hook's rows at the commit's stage share `n` (`hkSaved`, hook-cert-codex1's
