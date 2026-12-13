@@ -112,16 +112,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
-/-- I-R. **Evidence that the peer `k` entered at a positive term** (codex-1's `FounderCfg8`, W02 `hBF`): its entered
-certificate, or two different committed configurations (so the cluster's configuration changed, which the server's
-fixed configuration excludes: `nodePeerEvidence_fixed`). What a leader's `MsgSnap` to `k` carries (`wirePeer`). -/
-def peerEvidence (γ : RaftNames) (k : w64) : IProp GF :=
-  iprop(enteredPositive γ k ∨ ∃ a b : CfgM, cfgCommitted γ a ∗ cfgCommitted γ b ∗ ⌜a ≠ b⌝)
-
-instance peerEvidence_pers (γ : RaftNames) (k : w64) : Persistent (peerEvidence (GF := GF) γ k) := by
-  unfold peerEvidence
-  infer_instance
-
 /-- I-R. A released replication response in a bootstrapped cluster certifies
 the positive-term entry of the member named by its From field. -/
 def replyEntered (γ : RaftNames) (st : MsgSt) : IProp GF :=
@@ -958,7 +948,7 @@ theorem msgF3_of_q (γ : RaftNames) (s : NState) (st : MsgSt) (a : Msg) (Hq : Ms
     intro h
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 h
     unfold xfW akW
-    iintro ⟨-, -, #Ha⟩
+    iintro ⟨-, -, #Ha, -⟩
     iapply (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
         iprop(∃ i : w64, ackFrag (GF := GF) γ p.1 p.2 i))
       (i := (st.msg.To', st.msg.Term')) hu) $$ Ha

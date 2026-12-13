@@ -1252,6 +1252,11 @@ structure NGhost [GooseExts] where
   (`raft.Step.spec`'s frames: at most `(m.From', s.term)` added), so that `stepLeader` may lower a
   peer's `Next` below the leader's own entries only for a recorded peer (F2). Only grows. -/
   ak : GMap (w64 × w64) Unit := ∅
+  /-- I-R. (W02 `hBF`, 2026-12-13) **The peers whose evidence is recorded**: every `k` here has
+  `□(⌜reBoot ≠ []⌝ -∗ peerEvidence γ k)` (`ghostRest`'s `xfW`, its `peW` part). What a leader's tracker
+  needs before setting a peer's `active` flag (`PrvalsOk`'s clause): `raft.Step` records a reply's sender
+  from its `replyEntered`, a configuration change the peers `initProgress` adds. Only grows. -/
+  pe : GMap w64 Unit := ∅
 
 -- (D22 S-d3a) classical: `SnapTrip`'s `entryID` has no decidable equality
 noncomputable instance [GooseExts] : DecidableEq NGhost := fun a b => Classical.propDecidable (a = b)
