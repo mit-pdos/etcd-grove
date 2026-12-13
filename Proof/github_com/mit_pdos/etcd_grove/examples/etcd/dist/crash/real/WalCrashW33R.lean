@@ -126,6 +126,46 @@ theorem walRecRest (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (c
   · iunfold walPreRecR at Hrec
     iapply Hrec $$ %H0 Ho
 
+/-- I-W. (WAL lead 32) **The at-rest crash of a saved WAL, keeping its history and its record**: the files at rest
+cross the crash at the same history `Hc` (`walFilesK_rest_crash`), and the next generation's pre-crash history of the
+directory (`walPreH_crash`, run before) is certified at `Hc` (`walRecRest`: the files' own history by `walSelfR`, `[]`,
+or the old element by the old record). The saved arm of `restTransfer`. -/
+theorem walRestRepH_saved_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (cl : Cluster)
+    (QF : GName → w64 → IProp GF) (γf : GName) (Hc : WalHist) (md : Robust.WalMeta) (c : StorContents)
+    (H : List StorContents) (m : Nat) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
+      walRestRepH a Hc (.made md (c :: H) m) ∗ walPreRecR a cl QF Hc ∗ walSelfR cl QF Hc ⊢
+      walRestRepH { a with W := W' } Hc (.made md (c :: H) m) ∗
+        walPreRecR (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } cl QF Hc := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, Hr, #Hrec, #Hself⟩
+  simp only [walRestRepH]
+  icases Hr with ⟨%i, %σ, %id, %cid, HK, %hp⟩
+  iunfold walFilesK at HK
+  icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  icases WalFs.walPreH_crash a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H0, #Hp0, #Hor⟩
+  have e : walSrvHist d.H = Hc := by simpa using hf.1.1
+  ihave #Hor' : (⌜walSrvHist H0 = Hc ∨ H0 = []⌝ ∨ WalFs.walPreH (W := a.W) a.dir H0) $$ []
+  · icases Hor with (%h0 | #Ho)
+    · ileft; ipureintro
+      rcases h0 with rfl | rfl
+      · exact Or.inl e
+      · exact Or.inr rfl
+    · iright; iexact Ho
+  ihave HK : walFilesK a id cid i σ Hc false $$ [Hd]
+  · iunfold walFilesK
+    iexists d
+    iframe Hd Hn Hsy
+    ipureintro; exact hf
+  isplitl [Hcs HK]
+  · iexists 0, σ, id, cid
+    isplitl
+    · iapply WalU.walFilesK_rest_crash L2 a W' id cid i σ Hc
+      iframe Hcs HK
+    · ipureintro; exact hp
+  · iapply walRecRest L2 a W' cl QF γf Hc H0
+    iframe Hrec Hself Hp0 Hor'
+
 /-- I-W. (WI-2 (c) step 2, WAL lead 25) **The record of a pre-handoff crash's kept cut** (both arms: the files at rest,
 `H` the history at rest or with the drop record; the open WAL's owner, `H` its history): the next generation's
 pre-crash history `H0` of the directory (`walPreH_crash`: `H` itself, `[]`, or the old generation's) is certified at
