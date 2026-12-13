@@ -194,6 +194,9 @@ abbrev NewServer.specRCore : Prop :=
   N + 7 + bootWB ≤ backend.wbInit →
   -- (ledger 2026-12-12 (a) change 1) the facts law's ticket bound to the server once it is allocated
   RestartSeam.bind.law K cfg.DataDir' →
+  -- (member-start lead 19, step F; ledger 2026-12-12) raft's node restarted over the seam's restart input, at this
+  -- member and these cluster names (`NodeStartSpecRK`; until then the proof's hypothesis `hNSK`, at every seam)
+  NodeStartSpecRK (GF := GF) (hG := hG) γ id K.Pr K.Qo →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
       "Hγa" ∷ srvAuthNamesFresh γa ∗

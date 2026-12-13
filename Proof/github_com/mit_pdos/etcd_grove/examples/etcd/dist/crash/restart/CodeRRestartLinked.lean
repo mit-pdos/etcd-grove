@@ -31,7 +31,7 @@ abbrev law : Prop :=
   ∀ (γr : SrvRaft) (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
     (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
     (hw : WalH GF) (pv : List Peer) (ctxs : List (List w8)) (issued : GName)
-    (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel)
+    (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel) (k0 : Nat)
     (sdK sdO : w64 → IProp GF),
     letI : MemStorReg GF := ⟨γr.reg⟩
     letI := srvStor (GF := GF) γr
@@ -43,7 +43,7 @@ abbrev law : Prop :=
           confStateIs cs (Membership.simple γr.cfg) ∧
           (cs.Voters'.length + cs.Learners'.length + cs.VotersOutgoing'.length +
             cs.LearnersNext'.length : Int) ≤ 2 ^ 62 ∧
-          ¬ clusterNoSnap γr.cl⌝ ∗
+          ¬ clusterNoSnap γr.cl ∧ γr.boot.length ≤ max k0 A₀.length⌝ ∗
         "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
         "Hb" ∷ b ↦{dq} bv ∗ "Hc" ∷ bv.config' ↦ cv ∗ "#Hlok" ∷ isLogger lok ∗
@@ -67,7 +67,7 @@ abbrev law : Prop :=
         ∃ (γw : RNNames GF) (rv : raftNode),
           ⌜γw.node = γr ∧ γw.id = cv.ID' ∧ γw.pre = [] ∧ γw.ms = bv.storage' ∧ γw.γs = γs ∧
             γw.wal.h = hw ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ γw.a0 = A₀ ∧ γw.t0 = σ.hs.Term' ∧ γw.commit0 = σ.commit ∧
-            γw.snap0 = σ.b ∧
+            γw.snap0 = σ.b ∧ γw.k0 = k0 ∧
             rv.lg' = bv.lg' ∧ rv.raftNodeConfig'.raftStorage' = bv.storage' ∧
             rv.raftNodeConfig'.heartbeat' = bv.heartbeat' ∧
             rv.raftNodeConfig'.transport' = GoInterface.nil ∧
@@ -97,14 +97,14 @@ abbrev law : Prop :=
 set_option maxHeartbeats 0 in
 theorem of_nodeStart (start : NodeStartSpecR (GF := GF) (hG := hG)) :
     law (GF := GF) (hG := hG) := by
-  intro keep γr E b ss wal cl sd dq bv cv lok γs hw pv ctxs issued σ cs S m A₀ sdK sdO
+  intro keep γr E b ss wal cl sd dq bv cv lok γs hw pv ctxs issued σ cs S m A₀ k0 sdK sdO
   letI : MemStorReg GF := ⟨γr.reg⟩
   letI := srvStor (GF := GF) γr
   iintro %Φ Hpre HΦ
   iNamed Hpre
   iunfold input at Hpr
   icases Hpr with ⟨Hvac, HrS, Hwrec, Hkeep⟩
-  wp_apply (start γr E b ss wal cl sd dq bv cv lok γs hw pv ctxs issued σ cs S m A₀ sdK sdO)
+  wp_apply (start γr E b ss wal cl sd dq bv cv lok γs hw pv ctxs issued σ cs S m A₀ k0 sdK sdO)
     $$ [Hb Hc Hrest Hpeers Hvac HrS Hwrec] as %r ⟨%γw, %rv, %hn, Hpost⟩
   · iframe Hb Hc Hrest Hpeers Hvac HrS Hwrec
     iframe #

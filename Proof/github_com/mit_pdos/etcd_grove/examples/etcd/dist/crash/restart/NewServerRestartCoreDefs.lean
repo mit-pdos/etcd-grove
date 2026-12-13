@@ -182,10 +182,12 @@ def restartFactsLaw (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config
 `rnRestartWal`) replaced by `Pr hw σ S`, and its post extended by `Qo γw`. raftcrash's `codeR_restart.law` instantiates
 it at the WAL keep's handed-off open WAL and its open, pre-raft arm (`raftState` with the I-CU tie, the vacancy), from
 which `RestartNode`'s allocation of raft's durability takes its inputs (coordinator 2026-12-11: no lend). `NodeStartSpecR`
-is its instance at `Pr := vacancy ∗ raftState ∗ rnRestartWal`, `Qo := True`. -/
-abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF)
+is its instance at `Pr := vacancy ∗ raftState ∗ rnRestartWal`, `Qo := True`. (member-start lead 19, step F, ledger
+2026-12-12: stated at the cluster names `γr` and the member `id` the restart core is at, not for every member: the
+core's premise for its own seam, `NewServer.specRCore`.) -/
+abbrev NodeStartSpecRK (γr : SrvRaft) (id : w64) (Pr : WalH GF → StorContents → RaftState → IProp GF)
     (Qo : RNNames GF → IProp GF) : Prop :=
-  ∀ (γr : SrvRaft) (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
+  ∀ (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
     (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
     (hw : WalH GF) (pv : List Peer) (ctxs : List (List w8)) (issued : GName)
     (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel)
@@ -211,7 +213,9 @@ abbrev NodeStartSpecRK (Pr : WalH GF → StorContents → RaftState → IProp GF
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`RestartNode`'s)
           ¬ clusterNoSnap γr.cl ∧
           -- (I-N; member-start lead 13) the boot log within the recovered members or the backend's log
-          γr.boot.length ≤ max k0 A₀.length⌝ ∗
+          γr.boot.length ≤ max k0 A₀.length ∧
+          -- (member-start lead 19, F) the member the seam is at
+          cv.ID' = id⌝ ∗
         -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s), and the records'
         -- snapshot durable at it (`rnBootWal`'s)
         "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
