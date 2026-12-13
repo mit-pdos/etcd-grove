@@ -527,14 +527,58 @@ fraction `q` lent). -/
 
 /-- (I-F; Data/K1 lead 24, ledger "the mkdir window") **A link window's value**: the level whose child's link
 `TouchDirAll` is making (`false`: the data directory's `member`, `true`: the member directory's `snap`). The link
-claim's history is not in it: code's half of the claim agrees with the level's. -/
-abbrev LinkW : Type := Bool
+claim's history is not in it: code's half of the claim agrees with the level's. (Data/K1 lead 29, ledger "the snap
+link window") With, at the snap level, the new directory and its claim now once the `mkdir` made it (the member
+level's new directory is `om`). -/
+abbrev LinkW : Type := Bool × Option (Ino × NamesH)
 
 /-- (I-F; Data/K1 lead 24) Whether the level `m`'s child link is pending at the link window `K`. -/
 @[reducible] def linkAt (K : Option LinkW) (m : Bool) : Bool :=
   match K with
-  | some x => x == m
+  | some x => x.1 == m
   | none => false
+
+/-- (I-F; Data/K1 lead 29, ledger "the snap link window") **The snapshot directory being made** at the link window
+`K`: the new directory of a pending `snap` link, once made. -/
+@[reducible] def linkNew (K : Option LinkW) : Option (Ino × NamesH) :=
+  match K with
+  | some (true, o) => o
+  | _ => none
+
+/-- (I-F; Data/K1 lead 29) **The member level's child value**: the snapshot directory being made, else the snapshot
+row's `os`. -/
+@[reducible] def snapOf (os : Option (Ino × NamesH)) (K : Option LinkW) : Option (Ino × NamesH) :=
+  match linkNew K with
+  | some x => some x
+  | none => os
+
+/-- (I-F; Data/K1 lead 29) **The member level's child level's own child name**: `db` while the `snap` link is pending
+(the new directory's per-crash facts, `lvlFactK … db`, in the pending link), none otherwise. -/
+@[reducible] def snapGc (K : Option LinkW) : Option GoString :=
+  match K with
+  | some (true, _) => some go!"db"
+  | _ => none
+
+@[simp] theorem linkNew_none : linkNew none = none := rfl
+@[simp] theorem snapOf_none (os : Option (Ino × NamesH)) : snapOf os none = os := rfl
+@[simp] theorem snapGc_none : snapGc none = none := rfl
+@[simp] theorem linkAt_none (m : Bool) : linkAt none m = false := rfl
+@[simp] theorem linkNew_false (o : Option (Ino × NamesH)) : linkNew (some (false, o)) = none := rfl
+@[simp] theorem snapOf_false (os o : Option (Ino × NamesH)) : snapOf os (some (false, o)) = os := rfl
+@[simp] theorem snapGc_false (o : Option (Ino × NamesH)) : snapGc (some (false, o)) = none := rfl
+
+theorem snapOf_of_linkAt {K : Option LinkW} (h : linkAt K true = false) (os : Option (Ino × NamesH)) :
+    snapOf os K = os := by
+  rcases K with _ | ⟨_ | _, o⟩
+  · rfl
+  · rfl
+  · exact absurd h (by simp)
+
+theorem snapGc_of_linkAt {K : Option LinkW} (h : linkAt K true = false) : snapGc K = none := by
+  rcases K with _ | ⟨_ | _, o⟩
+  · rfl
+  · rfl
+  · exact absurd h (by simp)
 
 /-- (I-F; Data/K1 lead 19) **The probe window agrees with the spine**: the probed level (`x.1`) is the directory
 `x.2.2.2.1` with the claim `x.2.1`, its child present exactly when `x.2.2.2.2` (so code knows the level's names), and a
@@ -589,13 +633,16 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D') ∧
         probeAgree P jd hd om os K⌝ ∗
       lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) true (some go!"snap") ∗
-      orow om (fun m => lvlRow L m.1 m.2 go!"snap" os (probeAt P true) (linkAt K true) false) iprop(emp) ∗
+      orow om (fun m => lvlRow L m.1 m.2 go!"snap" (snapOf os K) (probeAt P true) (linkAt K true) false (snapGc K))
+        iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           Robust.dataSnapCall L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) Rm M E))
-        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
+        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ∗
+          orow (linkNew K) (fun x => osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2)
+            iprop(emp)) ∗
       dataRootW c L R os (winQ P K) (linkAt K false)) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 

@@ -122,7 +122,7 @@ theorem lvlRow_wk (L : GooseLocalGS GF) (j : Ino) (h : NamesH) (child : GoString
   subst e e'; exact .rfl
 
 /-- (I-F; Data/K1 lead 28, ledger "the mkdir window", addendum 4 (a)) **The `mkdir` step on the rest arm's link
-window** (`K = some false`, no probe window): against code's quarter of the link claim at `h` (naming no `member`),
+window** (`K = some (false, none)`, no probe window): against code's quarter of the link claim at `h` (naming no `member`),
 the store's half is at `h` too; the store lends it, and takes back `mkBk`'s at the outcome: nothing made, the window as
 it was; `member` made at `J`, the member level present at the new claim's half (no facts of its own: the link's
 pending claim holds them per crash, `linkPend_mk`, `lvlFactK_new`), the new directory's probe window open. -/
@@ -131,11 +131,11 @@ theorem restCB_mkFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     (R' : Roots) (hR : RootsOk R') (jd : Ino) (hr : (c.dd, jd) ∈ R') (h : NamesH)
     (hn : h.cur !! go!"member" = none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    restCB c eqD o W Rm L γR γM d none (some false) ∗ Robust.dataPin γR R' ∗
+    restCB c eqD o W Rm L γR γM d none (some (false, none)) ∗ Robust.dataPin γR R' ∗
         osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half.half) h ⊢
       (osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h ∗
         osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half.half) h) ∗
-      ∀ t : MkO, mkBk L jd h t -∗ restCB c eqD o W Rm L γR γM d (mkP t) (some false) := by
+      ∀ t : MkO, mkBk L jd h t -∗ restCB c eqD o W Rm L γR γM d (mkP t) (some (false, none)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨H, #HpR', Hq⟩
   iunfold restCB at H
@@ -144,8 +144,8 @@ theorem restCB_mkFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   subst eR
   have ej := roots_root_unique R' hR c.dd jd jd' hr hf.1
   subst ej
-  have e0 : linkAt (some false) false = true := rfl
-  have e1 : linkAt (some false) true = false := rfl
+  have e0 : linkAt (some (false, none)) false = true := rfl
+  have e1 : linkAt (some (false, none)) true = false := rfl
   obtain rfl : os = none := hf.2.2.2.2.2.1 e0
   isimp only [e0, lvlRow_pend, probeAt_none] at Hl0
   icases Hl0 with ⟨%hp0, Hcd, Ht, %h1, %hl1, Hc1⟩
@@ -196,7 +196,7 @@ theorem restCB_mkFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     iframe HpR HpM Hos
     isplitl [Hcd Ht Hl]
     · iapply lvlRow_wk L jd hd go!"member" (some (J, hJ)) false (probeAt (some (true, hJ, 1, J, false)) false) true
-        (linkAt (some false) false) rfl rfl
+        (linkAt (some (false, none)) false) rfl rfl
       rw [lvlRow_pend]
       iframe Hcd Ht
       isplitr; · ipureintro; exact ⟨hp0.1, fun h => by cases h⟩
@@ -209,7 +209,7 @@ theorem restCB_mkFocus (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     isplitl [HJ]
     · isimp only [orow_some]
       iapply lvlRow_wk L J hJ go!"snap" none true (probeAt (some (true, hJ, 1, J, false)) true) false
-        (linkAt (some false) true) rfl rfl
+        (linkAt (some (false, none)) true) rfl rfl
       iapply lvlRow_newB L J hJ go!"snap" hJcur $$ HJ
     iexact Hroot
 
@@ -244,7 +244,7 @@ theorem restCB_linkClose (c : DataNU) (eqD : backend.Data → backend.Data → P
     (hE : ↑osShN ⊆ Em) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ osSharedInv (L := Robust.atCtxD L) R' -∗ Robust.dataPin γR R' -∗
-      restCB c eqD o W Rm L γR γM d P (some false) -∗
+      restCB c eqD o W Rm L γR γM d P (some (false, none)) -∗
       osPathS (L := Robust.atCtxD L) R' c.dd (DFrac.own (1 : Qp).half) jd -∗
       osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h' -∗
       osCommitLb (L := Robust.atCtxD L) n ={Em}=∗
@@ -257,7 +257,7 @@ theorem restCB_linkClose (c : DataNU) (eqD : backend.Data → backend.Data → P
   subst eR
   have ej := roots_root_unique R' hR c.dd jd jd' hr hf.1
   subst ej
-  have e0 : linkAt (some false) false = true := rfl
+  have e0 : linkAt (some (false, none)) false = true := rfl
   obtain rfl : os = none := hf.2.2.2.2.2.1 e0
   isimp only [e0, lvlRow_pend] at Hl0
   icases Hl0 with ⟨%hp0, Hcd, Ht, %h1, %hl1, Hc1⟩
@@ -314,14 +314,14 @@ theorem restCB_linkClose (c : DataNU) (eqD : backend.Data → backend.Data → P
   isplitl [Hl1]
   · isimp only [orow_some] at Hl1
     isimp only [orow_some]
-    iapply lvlRow_wk L J hm go!"snap" none (probeAt P true) (probeAt P true) (linkAt (some false) true)
+    iapply lvlRow_wk L J hm go!"snap" none (probeAt P true) (probeAt P true) (linkAt (some (false, none)) true)
       (linkAt none true) rfl rfl $$ Hl1
   have hw : winQ P none = some 1 := hq
   rw [hw]
   have e1 : linkAt none false = false := rfl
   rw [e1]
-  rw [show (some 1 : Option Qp) = winQ P (some false) from rfl]
-  iapply dataRootCBw_linkClose c L R' jd hr (winQ P (some false)) (linkAt (some false) false) rfl
+  rw [show (some 1 : Option Qp) = winQ P (some (false, none)) from rfl]
+  iapply dataRootCBw_linkClose c L R' jd hr (winQ P (some (false, none))) (linkAt (some (false, none)) false) rfl
   iframe Hroot Hp
 
 end restMk
@@ -378,18 +378,18 @@ def mkLdB (L : GooseLocalGS GF) (g : DataGB) (jd : Ino) (h : NamesH) : IProp GF 
   iprop(osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half.half) h ∗
     ⌜restrictN (.only [go!"member"]) h.cur = h.cur⌝ ∗
     match h.cur !! go!"member" with
-    | none => ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some false))
+    | none => ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some (false, none)))
     | some _ => iprop(emp))
 
 /-- (I-F, I-B; Data/K1 lead 28) **The new directory's lender state**: code's half of the view at its probe window, the
 member link pending. -/
 def mkLdJB (g : DataGB) (J : Ino) (hJ : NamesH) : IProp GF :=
-  ghostVar g.γv (1 : Qp).half (BornPh.rest none (some (true, hJ, 1, J, false)) (some false))
+  ghostVar g.γv (1 : Qp).half (BornPh.rest none (some (true, hJ, 1, J, false)) (some (false, none)))
 
 theorem mkLdB_none (L : GooseLocalGS GF) (g : DataGB) (jd : Ino) (h : NamesH) (hn : h.cur !! go!"member" = none) :
     mkLdB L g jd h = iprop(osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half.half) h ∗
       ⌜restrictN (.only [go!"member"]) h.cur = h.cur⌝ ∗
-      ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some false))) := by
+      ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some (false, none)))) := by
   unfold mkLdB; rw [hn]
 
 theorem mkLdB_some (L : GooseLocalGS GF) (g : DataGB) (jd : Ino) (h : NamesH) (n : Node)
@@ -466,7 +466,7 @@ theorem qp_quarters : (1 : Qp).half.half + ((1 : Qp).half + (1 : Qp).half.half) 
 `TouchDirAll` at `¼`): the step opens the store's invariant (`osAuMask`), agrees the store's half with the state's
 quarter (`restCB_mkFocus`), and at the outcome takes back `mkBk`'s, the view's half moving to the new directory's probe
 window (`mkLdJB`) when `member` is made; the new directory's probe is lent as `bornProbeLend` lends it, at the link
-window (`restCB_probeFocusM` at `K = some false`). -/
+window (`restCB_probeFocusM` at `K = some (false, none)`). -/
 theorem bornMkLend (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (R' : Roots) (hR : RootsOk R') (jd : Ino) (hr : (c.dd, jd) ∈ R') :
@@ -486,7 +486,7 @@ theorem bornMkLend (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     rw [mkLdB_none L g jd h hn]
     icases HLd with ⟨Hq, %hrs, Hv⟩
     iapply osAUnc_coiter _ _ _ iprop(osNames (L := Robust.atCtxD L) jd (.only [go!"member"])
-        (DFrac.own (1 : Qp).half.half) h ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some false)))
+        (DFrac.own (1 : Qp).half.half) h ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some (false, none))))
       osAuMask $$ [] [Hq Hv]
     rotate_left
     · iframe Hq Hv
@@ -497,7 +497,7 @@ theorem bornMkLend (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     imod Hi with (Hrep | ⟨#Hcr, -⟩)
     rotate_left
     · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-    icases bornRep_focusO (T := MkO) c eqD L g γd γf WLb none none (some false)
+    icases bornRep_focusO (T := MkO) c eqD L g γd γf WLb none none (some (false, none))
       iprop(Robust.dataPin g.γR R' ∗
         osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half.half) h)
       iprop(osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h ∗
@@ -577,12 +577,12 @@ theorem bornMkLend (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
         ipureintro; exact ⟨hJcur, hJnext⟩
   · iintro !> %J
     have e : probeN go!"snap" false = .except [] := rfl
-    have hL := bornProbeLend c img eqD L g γd γf WLb true go!"snap" 1 J false (k := some false)
+    have hL := bornProbeLend c img eqD L g γd γf WLb true go!"snap" 1 J false (k := some (false, none))
       (fun n d h => restCB_probeFocusM c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g.γR g.γM d h 1 J false
-        (some false))
+        (some (false, none)))
     rw [e] at hL
     have eL : mkLdJB (GF := GF) g J =
-        fun hJ => ghostVar g.γv (1 : Qp).half (BornPh.rest none (some (true, hJ, 1, J, false)) (some false)) := rfl
+        fun hJ => ghostVar g.γv (1 : Qp).half (BornPh.rest none (some (true, hJ, 1, J, false)) (some (false, none))) := rfl
     rw [eL]
     iapply hL $$ Hs
 

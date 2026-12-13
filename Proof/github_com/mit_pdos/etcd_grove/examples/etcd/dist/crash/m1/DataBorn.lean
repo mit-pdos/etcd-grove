@@ -616,13 +616,16 @@ def restCB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop
         probeAgree P jd hd om os K⌝ ∗
       Robust.dataPin γR R ∗ Robust.dataPin γM M ∗
       lvlRow L jd hd go!"member" om (probeAt P false) (linkAt K false) true (some go!"snap") ∗
-      orow om (fun m => lvlRow L m.1 m.2 go!"snap" os (probeAt P true) (linkAt K true) false) iprop(emp) ∗
+      orow om (fun m => lvlRow L m.1 m.2 go!"snap" (snapOf os K) (probeAt P true) (linkAt K true) false (snapGc K))
+        iprop(emp) ∗
       orow os (fun s => iprop(∃ (u : Option NamesH) (n : Nat), ⌜W s u ∧ settledLb s.1 s.2 n⌝ ∗
           commitLbOr L n ∗ osSpineDur jd [go!"member", go!"snap"] s.1 ∗
           snapCallCB L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) Rm M E))
-        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
+        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ∗
+          orow (linkNew K) (fun x => osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2)
+            iprop(emp)) ∗
       dataRootCBw c L R os (winQ P K) (linkAt K false)))
 
 /-- (I-F, I-B; Data/K1 step 4, lead 8) **The born store's removal window, as the view's value `v` sets it**: the
@@ -1052,7 +1055,9 @@ theorem restCB_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Dat
           snapCallCB L (c.toN R) ∗
           rmWinRow L s.1 s.2 u ∗ dbRowP c o L s.2 d ∗
           snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) Rm M E))
-        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)) ∗
+        iprop(⌜M = ∅ ∧ E = ∅ ∧ ∀ s, W s none⌝ ∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ∗
+          orow (linkNew K) (fun x => osNames (L := Robust.atCtxD L) x.1 (.except []) (DFrac.own (1 : Qp).half) x.2)
+            iprop(emp)) ∗
       [∗map] k ↦ D ∈ M, □ img L k D $$ [Hos]
   · rcases os with _ | s
     · isimp only [orow_none] at Hos

@@ -641,7 +641,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
         osPathS (L := Robust.atCtxD L) R' c.dd (DFrac.own (1 : Qp).half) jd ∗
         osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h1 ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R' c.dd) 1 ∗
-        restCB c eqD o W Rm L γR γM d none (some false)) ∨
+        restCB c eqD o W Rm L γR γM d none (some (false, none))) ∨
       ∃ (R : Roots) (jd jm : Ino) (hm : NamesH) (b : Bool) (q : Qp), ⌜(c.dd, jd) ∈ R ∧ RootsOk R⌝ ∗
         Robust.dataPin γR R ∗
         osPathS (L := Robust.atCtxD L) R c.dd DFrac.discard jd ∗
@@ -695,7 +695,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
     · ipureintro
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, fun _ h => (by cases h), fun _ => rfl, rfl⟩
     iframe HpR HpM Hos
-    have e0 : linkAt (some false) false = true := rfl
+    have e0 : linkAt (some (false, none)) false = true := rfl
     rw [e0, lvlRow_pend]
     simp only [probeAt_none, lvlDq, lvlTouch]
     isplitl [H2 Ht H1b]
@@ -777,7 +777,7 @@ theorem restCB_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → 
     iapply dataRootCBw_someQ c L R s none _ $$ Hroot
 
 /-- **T2 on the member directory** (a probe step, the lender's body), at any link window `K` (Data/K1 lead 28: the
-`mkdir` window's probe runs with the member link pending, `K = some false`). -/
+`mkdir` window's probe runs with the member link pending, `K = some (false, none)`). -/
 theorem restCB_probeFocusM (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (o : Prop)
     (W : Ino × NamesH → Option NamesH → Prop) (Rm : w64 → IProp GF) (L : GooseLocalGS GF) (γR γM : GName) (d : DA)
     (h : NamesH) (q : Qp) (J : Ino) (b : Bool) (K : Option LinkW := none) :
@@ -794,7 +794,7 @@ theorem restCB_probeFocusM (c : DataNU) (eqD : backend.Data → backend.Data →
   simp only at hom hb
   subst hom hb
   have hK2 : linkAt K true = false := hf.2.2.2.2.2.2
-  isimp only [orow_some, hK2] at Hl1
+  isimp only [orow_some, hK2, snapOf_of_linkAt hK2, snapGc_of_linkAt hK2] at Hl1
   ihave Hl1 := lvlRow_w L J h go!"snap" os (probeAt (some (true, h, q, J, os.isSome)) true) true rfl $$ Hl1
   icases lvlRow_probeFocusN L J h go!"snap" os (by decide) $$ Hl1 with ⟨Hh, Hk⟩
   iframe Hh
@@ -816,7 +816,7 @@ theorem restCB_probeFocusM (c : DataNU) (eqD : backend.Data → backend.Data →
   · iapply lvlRow_w L jd hd go!"member" (some (J, h')) (probeAt (some (true, h, q, J, os.isSome)) false)
       (probeAt (some (true, h', q, J, os.isSome)) false) rfl $$ Hl0
   isplitl [Hl1]
-  · isimp only [orow_some, hK2]
+  · isimp only [orow_some, hK2, snapOf_of_linkAt hK2, snapGc_of_linkAt hK2]
     iapply lvlRow_w L J h' go!"snap" os true (probeAt (some (true, h', q, J, os.isSome)) true) rfl $$ Hl1
   rw [← eQ]
   iexact Hroot

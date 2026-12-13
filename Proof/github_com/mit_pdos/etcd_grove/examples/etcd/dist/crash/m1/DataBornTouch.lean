@@ -156,7 +156,7 @@ theorem bornRep_probeLendD (c : DataNU) (eqD : backend.Data → backend.Data →
 /-- (Data/K1 lead 25, ledger "the mkdir window", addendum 3) **T1 on the representation, the member directory**: at the
 view `rest none none`, either the member directory is missing and code takes the `mkdir`'s window (half the data
 directory's `.only [member]` claim, naming nothing, half the root's path and the root's whole call permission; the
-view at `rest none none (some false)`), or it exists and code takes its probe window (`restCB_probeLendM`'s right
+view at `rest none none (some (false, none))`), or it exists and code takes its probe window (`restCB_probeLendM`'s right
 disjunct; the view at `rest none (some (true, hm, q, jm, b))`). -/
 theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) (R' : Roots) {Em : CoPset} (hE : ↑osShN ⊆ Em) :
@@ -168,7 +168,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
         osPathS (L := Robust.atCtxD L) R' c.dd (DFrac.own (1 : Qp).half) jd ∗
         osNames (L := Robust.atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h1 ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R' c.dd) 1 ∗
-        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some false))) ∨
+        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none (some (false, none)))) ∨
       ∃ (R : Roots) (jd jm : Ino) (hm : NamesH) (b : Bool) (q : Qp), ⌜(c.dd, jd) ∈ R ∧ RootsOk R⌝ ∗
         Robust.dataPin g.γR R ∗
         osPathS (L := Robust.atCtxD L) R c.dd DFrac.discard jd ∗
@@ -188,7 +188,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
   icases Hb with ⟨Hc, Hw⟩
   imod restCB_probeLendM c eqD (n < 3) (bornWin none n) (rmLiveB γf WLb) L g.γR g.γM d R' hE $$ Hsi HpR' Hc
     with (⟨%jd, %h1, %hf, Hp, Hh, Hq, Hc⟩ | ⟨%R, %jd, %jm, %hm, %b, %q, %hr, #HpR, #HpD, #HpM, #HsM, Hh, Ht, Hq, Hc⟩)
-  · imod ghostVar_update_halves (BornPh.rest none none (some false)) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  · imod ghostVar_update_halves (BornPh.rest none none (some (false, none))) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
     imodintro
     ileft
     iexists jd, h1
@@ -199,7 +199,7 @@ theorem bornRep_probeLendM (c : DataNU) (eqD : backend.Data → backend.Data →
     iframe Hd Hl1 Hl2 Hrow Hrel
     iexists n
     iframe Hn Hpf
-    iexists (BornPh.rest none none (some false))
+    iexists (BornPh.rest none none (some (false, none)))
     iframe Hv'
     isimp only [dataBodyB]
     iframe Hc Hw

@@ -276,7 +276,7 @@ theorem dataBornTouchMember_wp (L : GooseLocalGS GF)
     rotate_left
     · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
     imod bornRep_closeU (E := (⊤ : CoPset) \ ↑dataBN) c eqD L g γd γf WLb none (some (true, hJ, 1, J, false))
-      (some (true, hJ, 1, J, false)) (some false) none
+      (some (true, hJ, 1, J, false)) (some (false, none)) none
       iprop(osSharedInv (L := atCtxD L) R' ∗ Robust.dataPin g.γR R' ∗
         osPathS (L := atCtxD L) R' c.dd (DFrac.own (1 : Qp).half) jd ∗
         osNames (L := atCtxD L) jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h' ∗

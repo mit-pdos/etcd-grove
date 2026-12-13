@@ -296,16 +296,16 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
   imod (osCommitLb_zero (L := atCtxD L)) with #Hlb
   -- (Data/K1 lead 25) the link window: none, or the member link pending (the snapshot link never is at rest)
-  have hK : Kw = none ∨ Kw = some false := by
-    rcases Kw with _ | (_ | _)
+  have hK : Kw = none ∨ ∃ ow, Kw = some (false, ow) := by
+    rcases Kw with _ | ⟨_ | _, ow⟩
     · exact .inl rfl
-    · exact .inr rfl
-    · exact absurd hpa.2.2 (by decide)
-  rcases hK with rfl | rfl
+    · exact .inr ⟨ow, rfl⟩
+    · exact absurd hpa.2.2 (by simp)
+  rcases hK with rfl | ⟨ow, rfl⟩
   rotate_left
   · ---------------------------------------------------------------- the member link pending: no `snap`
     obtain rfl : os = none := hpa.2.1 rfl
-    have e0 : linkAt (some false) false = true := rfl
+    have e0 : linkAt (some (false, ow)) false = true := rfl
     isimp only [e0, lvlRow_pend] at Hl0
     icases Hl0 with ⟨⟨⟨%ssd, %hn0⟩, -⟩, Hcd, -, %h1, ⟨%hlp, %hlf⟩, Hc1⟩
     isimp only [orow_none] at Hos
@@ -364,12 +364,12 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
         · rw [Robust.namesOf_except_cur']; exact eL
       isplitr; · rw [orow_none]; iempintro
       isplitl [Hos]
-      · rw [orow_none]; icases Hos with ⟨%hME, Ha⟩; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
+      · rw [orow_none]; icases Hos with ⟨%hME, Ha, -⟩; rw [linkNew_none, orow_none]; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
       iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
       rw [orow_none]; iexact Hcp
     · -------------------------------------------------------------- the member directory made, its link pending
       subst hom
-      have e1 : linkAt (some false) true = false := rfl
+      have e1 : linkAt (some (false, ow)) true = false := rfl
       isimp only [e1, orow_some, lvlRow_none] at Hl1
       icases Hl1 with ⟨⟨-, %hs0⟩, Hcm, -, -⟩
       ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd), lvlDq (probeAt P false)),
@@ -419,7 +419,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
           · rw [Robust.namesOf_except_cur']; exact eL0
         isplitr; · rw [orow_none]; iempintro
         isplitl [Hos]
-        · rw [orow_none]; icases Hos with ⟨%hME, Ha⟩; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
+        · rw [orow_none]; icases Hos with ⟨%hME, Ha, -⟩; rw [linkNew_none, orow_none]; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
         iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
         rw [orow_none]; iexact Hcp
       ------------------------------------------------------------ the link crossed: depth 1
@@ -480,7 +480,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
         refine ⟨trivial, ?_⟩
         rw [Robust.namesOf_except_cur', eM, hfm.1 _ (by decide)]; exact hs0
       isplitl [Hos]
-      · rw [orow_none]; icases Hos with ⟨%hME, Ha⟩; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
+      · rw [orow_none]; icases Hos with ⟨%hME, Ha, -⟩; rw [linkNew_none, orow_none]; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
       iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
       rw [orow_none]; iexact Hcp
   rcases om with _ | ⟨jm, hm⟩
@@ -521,7 +521,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       · rw [Robust.namesOf_except_cur', eD, (ssd K).1 _ (by decide)]; exact hm0
     isplitr; · rw [orow_none]; iempintro
     isplitl [Hos]
-    · rw [orow_none]; icases Hos with ⟨%hME, Ha⟩; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
+    · rw [orow_none]; icases Hos with ⟨%hME, Ha, -⟩; rw [linkNew_none, orow_none]; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
     iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
     rw [orow_none]; iexact Hcp
   rcases os with _ | ⟨js, hs⟩
@@ -611,7 +611,7 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       refine ⟨trivial, ?_⟩
       rw [Robust.namesOf_except_cur', eM, hfm.1 _ (by decide)]; exact hs0
     isplitl [Hos]
-    · rw [orow_none]; icases Hos with ⟨%hME, Ha⟩; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
+    · rw [orow_none]; icases Hos with ⟨%hME, Ha, -⟩; rw [linkNew_none, orow_none]; iframe Ha; ipureintro; exact ⟨hME.1, hME.2.1, hW'⟩
     iapply dataRootW_of L' c R0 hRok jd hrd none $$ Hos' Hab Hsi' Hpath [Hcp]
     rw [orow_none]; iexact Hcp
   ---------------------------------------------------------------- depth 2: `member/snap` at `js`

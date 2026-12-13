@@ -298,13 +298,14 @@ theorem restCB_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop)
   · iframe Hh Hh2
   ihave #HN' := commitLbOr_max L nl N $$ [Hcl HN]
   · iframe Hcl HN
-  ihave Hl1 : orow om (fun m => lvlRow L m.1 m.2 go!"snap" (some (js, h)) false false false) iprop(emp) $$ [Hl1]
+  ihave Hl1 : orow om (fun m => lvlRow L m.1 m.2 go!"snap" (snapOf (some (js, h)) none) (probeAt none true)
+      (linkAt none true) false (snapGc none)) iprop(emp) $$ [Hl1]
   · rcases om with _ | m
     · isimp only [orow_none] at Hl1
       isimp only [orow_none]
       iexact Hl1
-    · isimp only [orow_some] at Hl1
-      isimp only [orow_some]
+    · isimp only [orow_some, snapOf_none, snapGc_none, probeAt_none, linkAt_none] at Hl1
+      isimp only [orow_some, snapOf_none, snapGc_none, probeAt_none, linkAt_none]
       iapply lvlRow_some_fst L m.1 m.2 go!"snap" (js, hs0) h $$ Hl1
   ihave Hroot := dataRootCBw_some_fst c L R (js, hs0) h $$ Hroot
   iunfold restCB
