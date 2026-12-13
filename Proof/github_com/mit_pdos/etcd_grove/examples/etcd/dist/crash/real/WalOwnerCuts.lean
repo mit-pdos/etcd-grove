@@ -47,17 +47,16 @@ theorem ownerDrop (γs γw : GName) (cl : Cluster) (S : RaftState) (sd : w64 →
 /-- I-W. Sync without append before the handoff. The store and code together can
 move the abstract count to the exact normalized mark of the same incarnation. -/
 theorem ownerSync (E : CoPset) (hE : ↑walHistKN ⊆ E) (h : WalH GF) (γs γw : GName)
-    (cl : Cluster) (S : RaftState) (Hs0 H : WalHist) (m m' : Nat)
+    (cl : Cluster) (S : RaftState) (Hs0 H Hl : WalHist) (m m' n : Nat)
     (hm : m ≤ m') (hm' : m' ≤ H.length) (hok : walRestOkR Hs0 h.md H m (walAbsOfHist h.md H m)) :
     letI := h.ext; letI := h.semOk; letI := h.has;
     ⊢ walHistInvK h γs (walAbsPartK γw h.md) -∗ walHistShK γs (1 : Qp).half H -∗
-      walAbsU γw (1 : Qp).half (walAbsOfHist h.md H m) -∗ keepTie cl S H m -∗
-      WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m' ={E}=∗
+      walAbsU γw (1 : Qp).half (walAbsOfHist h.md Hl n) -∗ keepTie cl S H m ={E}=∗
       walHistShK γs (1 : Qp).half H ∗ walAbsU γw (1 : Qp).half (walAbsOfHist h.md H m') ∗
-      keepTie cl S H m' ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m' ∗
-      ⌜walRestOkR Hs0 h.md H m' (walAbsOfHist h.md H m')⌝ := by
+      keepTie cl S H m' ∗
+      ⌜walRestOkR Hs0 h.md H m' (walAbsOfHist h.md H m') ∧ Robust.walReadsOf Hl = Robust.walReadsOf H⌝ := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  iintro #Hinv Hsh Hcode #Htie #Hsy
+  iintro #Hinv Hsh Hcode #Htie
   iunfold walHistInvK at Hinv
   iinv Hinv with Hi Hclose
   all_goals first | exact hE | skip
@@ -73,6 +72,9 @@ theorem ownerSync (E : CoPset) (hE : ↑walHistKN ⊆ E) (h : WalH GF) (γs γw 
   iunfold walAbsPartK at Hab
   icases Hab with ⟨Hab, -⟩
   iunfold walAbsU at Hcode
+  isimp only [walAbsOfHist] at Hcode
+  icombine Hcode Hab gives %Hag
+  have hr := (WalAbs.made.inj Hag.2).2.1
   imod (ghostVar_update_halves (GF := GF) (walAbsOfHist h.md H m') γw _ _) $$ Hcode Hab with ⟨Hcode, Hab⟩
   imod Hclose $$ [Hr Hsh2 Hab] with -
   · inext; ileft; iexists H, (walNz (H.take m')).length
@@ -83,26 +85,108 @@ theorem ownerSync (E : CoPset) (hE : ↑walHistKN ⊆ E) (h : WalH GF) (γs γw 
     ipureintro; exact (Robust.walNz_prefix (List.take_prefix m' H)).length_le
   imodintro
   iunfold walAbsU
-  iframe Hsh Hcode Hsy
+  iframe Hsh Hcode
   isplitl
   · iapply keepTie_raise hm; iexact Htie
-  · ipureintro; exact walRestOkR_sync m' hok hm hm'
+  · ipureintro; exact ⟨walRestOkR_sync m' hok hm hm', hr⟩
+
+/-- I-W, I-CU. Sync without a write at the restart store. The opening step and
+each write give the code a lower bound Hl on the shared history. A later
+non-writing suffix cannot be distinguished by abstract agreement, so compare
+the actual normalized lengths and retain the larger raw mark. -/
+theorem storeR_sync (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN ⊆ E ∖ ↑walStoreRN)
+    (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
+    [∀ x, Timeless (sd x)] (Hl : WalHist) (n : Nat) :
+    letI := h.ext; letI := h.semOk; letI := h.has;
+    ⊢ storeInvR h.toWalA γw cl nid sd -∗ histGsR γw γs -∗
+      walHistInvK h γs (walAbsPartK γw h.md) -∗ walHistShLbK γs Hl -∗
+      WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc Hl.length -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ allocPendR γw (1 : Qp).half -∗
+      ghostVar (WalU.auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) -∗
+      walAbsU γw (1 : Qp).half (walAbsOfHist h.md Hl n) ={E}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ allocPendR γw (1 : Qp).half ∗
+      ghostVar (WalU.auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
+      walAbsU γw (1 : Qp).half (walAbsOfHist h.md Hl Hl.length) := by
+  letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
+  iintro #Hinv #Hgs #Hown #Hlb #Hsy Hnc Hpend Hpin Hw
+  iunfold storeInvR at Hinv
+  imod inv_acc hW $$ Hinv with ⟨Hi, Hclose⟩
+  imod (storeBody_elim h.toWalA γw cl nid sd) $$ Hi with (Hb | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases Hb with ⟨%p, %Hs0, %S, %γsh, %id, %cid, %H, %m, Hb, Hprev, HR⟩
+  iunfold storeCoreTR at Hb
+  icases Hb with ⟨Hrep, #Hsr, #Hgs', Hct, Hs⟩
+  icases ghostVar_agree (WalU.auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  subst p
+  icases histGsR_agree γw _ _ $$ Hgs Hgs' with %he
+  subst γsh
+  iunfold storeRaftRL at HR
+  icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha⟩)
+  rotate_left
+  · iexfalso; iapply allocPendR_allocatedR γw _ $$ Hpend Ha
+  iunfold walRepRS at Hrep
+  icases Hrep with (⟨%σ, %dr, %hbad, -⟩ | %hp)
+  · simp at hbad
+  have hmd := hp.2 h.γ.inc h.γh h.md rfl
+  iunfold storePreR at Hpre
+  icases Hpre with ⟨Hp, Hsh, #Ht, %hok⟩
+  rw [← hmd] at hok
+  ihave %hpre := walHistShK_lb_agree γs _ H Hl $$ Hsh Hlb
+  have hm : m ≤ H.length := hok.2.2.2.1
+  have hn : max m Hl.length ≤ H.length := Nat.max_le.mpr ⟨hm, hpre.length_le⟩
+  ihave Hsy' : ▷ storeOwnerR h.toWalA γw γs ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR)
+      (max m Hl.length) $$ [Hprev]
+  · rcases Nat.le_total m Hl.length with hle | hle
+    · rw [Nat.max_eq_right hle]
+      inext; iunfold storeOwnerR; iright; iexists h
+      iframe Hown Hsy
+      ipureintro; exact ⟨rfl, rfl⟩
+    · rw [Nat.max_eq_left hle]; iexact Hprev
+  -- When the store is already ahead, its previous bound is under a later.
+  -- The open owner update needs only abstract halves and history agreement.
+  imod ownerSync (E ∖ ↑walStoreRN) hE h γs γw cl S Hs0 H Hl m (max m Hl.length) n
+      (Nat.le_max_left _ _) hn hok $$ Hown Hsh Hw Ht with ⟨Hsh, Hw, #Ht, %hf⟩
+  obtain ⟨hok', hreads⟩ := hf
+  imod Hclose $$ [Hct Hs Hsh Hp HS Hsy'] with -
+  · inext; ileft; iunfold storeCoreR
+    iexists ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR), Hs0, S, γs, id, cid, H, (max m Hl.length)
+    iframe Hsy'
+    isplitl [Hct Hs]
+    · iunfold storeCoreTR; iframe Hct Hs Hsr Hgs
+      iunfold walRepRS; iright; ipureintro; exact hp
+    iunfold storeRaftR; ileft; iframe HS
+    iunfold storePreR; iframe Hp Hsh Ht
+    ipureintro; rw [← hmd]; exact hok'
+  have hcount : (walNz (H.take (max m Hl.length))).length = (walNz Hl).length := by
+    have hle := Robust.walNz_take_mono H (Nat.le_max_right m Hl.length)
+    rw [← List.prefix_iff_eq_take.mp hpre] at hle
+    have he := congrArg List.length hreads
+    rw [Robust.walReadsOf_length, Robust.walReadsOf_length] at he
+    exact Nat.le_antisymm (Nat.le_trans (Robust.walNz_prefix (List.take_prefix _ H)).length_le (Nat.le_of_eq he.symm)) hle
+  imodintro
+  iframe Hnc Hpend Hpin
+  isimp only [walAbsOfHist, List.take_length, hreads]
+  isimp only [walAbsOfHist, hcount] at Hw
+  iexact Hw
+
+#print axioms storeR_sync
 
 /-- I-W, I-R. Crash before registration after any number of raises. Use the
 actual surviving read with the vacancy once, allowing it to advance raft. -/
 theorem ownerCrash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS GF]
     (L2 : GooseLocalGS GF) (h : WalH GF) (W' : WalFs.WalGS GF)
-    (γs γw : GName) (cl : Cluster) (sd : w64 → IProp GF) (id cid : w64) (S : RaftState)
+    (γs γw : GName) (cl : Cluster) (sd : w64 → IProp GF) (nid id cid : w64) (S : RaftState)
     (Hs0 H : WalHist) (m : Nat) (E : CoPset) (hE : ↑walHistKN ⊆ E) (hC : ↑srvClusterN ⊆ E)
     (hmd : h.md = walMetaEnc id cid) (hok : walRestOkR Hs0 h.md H m (walAbsOfHist h.md H m)) :
     letI := h.ext; letI := h.semOk; letI := h.has;
     ⊢ walHistInvK h γs (walAbsPartK γw h.md) -∗ walHistShK γs (1 : Qp).half H -∗
       keepTie cl S H m -∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗ WalFs.walCrashWal h.W W' -∗
-      isCluster cl srvClusterN -∗ nodeVacant cl id -∗ raftState cl id S ={E}=∗
-      walHistShK γs (1 : Qp).half H ∗ nodeVacant cl id ∗
+      isCluster cl srvClusterN -∗ nodeVacant cl nid -∗ raftState cl nid S ={E}=∗
+      walHistShK γs (1 : Qp).half H ∗ nodeVacant cl nid ∗
       ∃ w' σ' S', ⌜Robust.walAbsCrash (walAbsOfHist h.md H m) w' ∧ w'.contents? = some σ'⌝ ∗
         WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { h.toWalA with W := W' } w' ∗
-        raftState cl id S' ∗ wal.crashImageR cl S' σ' := by
+        raftState cl nid S' ∗ wal.crashImageR cl S' σ' := by
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro #Hinv Hsh #Htie #Hsy Hcs #Hcl Hv HS
   ihave #Hacc := walHistInvK_acc h γs (walAbsPartK γw h.md) cl sd Hs0.length
@@ -121,29 +205,12 @@ theorem ownerCrash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS G
     iframe Hr
     iapply walRestRep_ofPrefixT L2 h.toWalA W' id cid cl S H m j hok.2.2.1 hok.2.1 hj
     iframe Htie Hf
-  imod bootFixOf_crash raftBootFixC_law cl id S σ' E hC $$ Hcl Hv HS Himage with ⟨Hv, %S', HS, Himg⟩
+  imod bootFixOf_crash raftBootFixC_law cl nid S σ' E hC $$ Hcl Hv HS Himage with ⟨Hv, %S', HS, Himg⟩
   imodintro
   iframe Hsh Hv
   iexists w', σ', S'
   iframe Hrest HS Himg
   ipureintro; rw [hmd]; exact hw
-
-/-- I-W. The handle step moves the at-rest halves into the owner. A drop can
-extend the history, but the abstract count still uses the prefix at the old end. -/
-theorem ownerInstall (E : CoPset) (h : WalH GF) (γs γw : GName) (Hs0 : WalHist) :
-    ⊢ walHistH h (walRestartHist Hs0) true -∗
-      walHistShK γs (1 : Qp).half (walRestartHist Hs0) -∗
-      walAbsU γw (1 : Qp).half (wOfR h.md Hs0 true) ={E}=∗
-      walHistInvK h γs (walAbsPartK γw h.md) := by
-  iintro Hr Hsh Hab
-  iunfold walAbsU at Hab
-  isimp only [wOfR, ↓reduceIte, walAbsOfHist, Robust.walRestartHist_take] at Hab
-  iapply walHistInvK_alloc E h γs (walAbsPartK γw h.md) (walRestartHist Hs0)
-    (walNz Hs0).length $$ Hr Hsh
-  iunfold walAbsPartK
-  iframe Hab
-  ipureintro
-  exact (Robust.walNz_prefix (List.prefix_iff_eq_take.2 (Robust.walRestartHist_take Hs0).symm)).length_le
 
 /-- I-W, I-CU. The simultaneous update inside a pre-handoff write. Even if the
 write does not add a record, both history halves follow the operation, and both
@@ -196,6 +263,82 @@ theorem ownerRaised (cl : Cluster) (S : RaftState) (md : Robust.WalMeta)
   · ipureintro
     exact walRestOkR_snoc _ hok (by rw [walRead_snoc_save_raise H st σ hr hm hlive]; rfl) hcl hmo
       (walIdxLe_append he.2.2.2.1 (walIdxLe_save (by simp))) (SnapPos_snoc_save st [] he.2.2.2.2)
+
+/-- I-W, I-R. Spend the restart store's crash token once and return the area
+token before asking for the crashed files. Before allocation, either phase
+recovers from its actual cut. After allocation the receipt selects raft's
+durability handler, which owns the client history half. -/
+theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS GF]
+    (L2 : GooseLocalGS GF) (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64)
+    (sd : w64 → IProp GF) (E : CoPset) (hW : ↑walStoreRN ⊆ E) (hE : ↑walHistKN ⊆ E)
+    (hC : ↑srvClusterN ⊆ E) :
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W;
+    ⊢ storeInvR a γw cl nid sd -∗ token (GF := GF) (WalU.auxOf γw).1 -∗
+      crashed (hC := hG.goose_localGS.goose_crashGS) -∗ £ 1 ={E}=∗
+      WalFs.walCrashTok ∗ (□ allocatedR γw ∨
+        ∃ (Hs0 H : WalHist) (md : Robust.WalMeta) (m : Nat),
+          ⌜walRestOkR Hs0 md H m (walAbsOfHist md H m)⌝ ∗
+          ∀ W' : WalFs.WalGS GF, WalFs.walCrashWal a.W W' -∗
+            isCluster cl srvClusterN -∗ nodeVacant cl nid ={E}=∗
+            nodeVacant cl nid ∗ ∃ w' σ' S',
+              ⌜Robust.walAbsCrash (walAbsOfHist md H m) w' ∧ w'.contents? = some σ'⌝ ∗
+              WalU.walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' ∗
+              raftState cl nid S' ∗ wal.crashImageR cl S' σ') := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro #Hinv Htk #Hcr Hlc
+  iunfold storeInvR at Hinv
+  imod inv_acc hW $$ Hinv with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hi with (Hb | ⟨-, Htk'⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Htk Htk'
+  imod Hclose $$ [Htk] with -
+  · inext; iright; iframe Hcr Htk
+  iunfold storeCoreR at Hb
+  icases Hb with ⟨%p, %Hs0, %S, %γs, %id, %cid, %H, %m, Hb, #Hown, HR⟩
+  iunfold storeCoreTR at Hb
+  icases Hb with ⟨Hrep, -, -, Hct, -⟩
+  imodintro
+  iframe Hct
+  iunfold storeRaftR at HR
+  icases HR with (⟨HS, Hpre⟩ | ⟨-, #Ha⟩)
+  rotate_left
+  · ileft; iexact Ha
+  iunfold storePreR at Hpre
+  icases Hpre with ⟨-, Hsh, #Ht, %hok⟩
+  iright
+  iexists Hs0, H, (walMetaEnc id cid), m
+  isplitr
+  · ipureintro; exact hok
+  iintro %W' Hcs #Hcl Hv
+  iunfold walRepRS at Hrep
+  icases Hrep with (⟨%σ, %dr, %hp, HK, -⟩ | %hp)
+  · obtain ⟨-, rfl, rfl, -⟩ := hp
+    icases walFilesK_crashP a W' id cid p.1 σ Hs0 dr $$ [Hcs HK] with ⟨%j, %hj, Hf⟩
+    · iframe Hcs HK
+    icases walRestRep_ofPrefixT L2 a W' id cid cl S _ Hs0.length j hok.2.2.1 hok.2.1 hj $$
+      [Hf] with ⟨%w', %σ', %hw, Hrest, Himg⟩
+    · iframe Ht Hf
+    imod bootFixOf_crash raftBootFixC_law cl nid S σ' E hC $$ Hcl Hv HS Himg with ⟨Hv, %S', HS, Himg⟩
+    imodintro
+    iframe Hv
+    iexists w', σ', S'
+    iframe Hrest HS Himg
+    ipureintro; exact hw
+  · iunfold storeOwnerR at Hown
+    icases Hown with (%hno | ⟨%h, %he, #Hsy, #Hinv⟩)
+    · exact absurd hno hp.1
+    obtain ⟨rfl, rfl⟩ := he
+    have hmd := hp.2 h.γ.inc h.γh h.md rfl
+    rw [← hmd] at hok
+    imod ownerCrash L2 h W' γs γw cl sd nid id cid S Hs0 H m E hE hC hmd hok $$
+      Hinv Hsh Ht Hsy Hcs Hcl Hv HS with ⟨-, Hv, %w', %σ', %S', %hw, Hrest, HS, Himg⟩
+    imodintro
+    iframe Hv
+    iexists w', σ', S'
+    iframe Hrest HS Himg
+    ipureintro; rw [← hmd]; exact hw
+
+#print axioms storeR_crash
 
 #print axioms ownerDrop
 #print axioms ownerInstall

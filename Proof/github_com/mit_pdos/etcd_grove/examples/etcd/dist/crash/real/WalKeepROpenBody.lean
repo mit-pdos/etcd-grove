@@ -101,7 +101,8 @@ theorem openWALFromSnapshot.wp_storeR
           (∃ (h : WalH GF) (σ : StorContents) (id cid : w64),
             ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ md = walMetaEnc id cid⌝ ∗
             ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
-            walAbsU (GF := GF) γw (1 : Qp).half (wOfR md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0) }} := by
+            walAbsU (GF := GF) γw (1 : Qp).half (wOfR md Hs0 true) ∗ wal.restartOkL cfg id cid w h σ Hs0 ∗
+            ∃ γs, histGsR γw γs ∗ walHistShLbK γs (walRestartHist Hs0) ∗ walHistInvK h γs (walAbsPartK γw h.md)) }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   haveI := a.sat
   have hrow := storeRowsTR_unl a i md Hs0 false
