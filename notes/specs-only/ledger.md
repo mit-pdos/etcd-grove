@@ -50805,3 +50805,23 @@ the trivial ones take `openPreR_of_openPre`.
   representation's half is held (`Remove`, the open) hold code's half and update both. The running arm's install
   (`ren`) changes both too; it is not yet ported to the born store and must update `γpv` from a code half when it is.
 - **Polarity.** Untrusted defs; no `DataGB` field added (the value type changes), no axiom or trusted model.
+
+## I-F, I-B. The removal window at any stage while the claim is unchanged (Data/K1 lead 41, 2026-12-13; coordinator ruling (a) on #92 7671094775)
+
+- **Spec.** `bornWin` (`m1/DataBorn.lean`), the window lemmas `restCB_lend`/`restCB_winFocus`/`bornRep_lend`/
+  `bornRep_focus`/`bornRmAU`, the probe `bornWin_closed` (`m1/DataBornRemove.lean`), and `restDBwP_crash`'s window
+  premise `hWo` (`m1/DataURestWCrash.lean`).
+- **Defect.** The born open (`bootstrapBackend`'s `newFileM` update, `dataOpenUpdC`) needs code to hold half the claim
+  on `member/snap`'s `db` before the call, at a restart too (stage 3). The `rest` arm lends that half only through the
+  removal window `rest (some (js, hs0, hw)) none`, and `bornWin` opened it only at stage 0.
+- **Change (decided, ruling (a)).** One meaning for the window's value, "code holds half the `db` claim":
+  `bornWin v n s u := u.map (…) = v ∧ (v ≠ none → n = 0 ∨ u = some s.2)`. The window may be open at any stage while
+  the claim is the rest claim `s.2`; only a step that changes the claim needs stage 0. No new `rest` field (option (b)
+  rejected). `Remove`'s unlink (`restCB_winFocus`, the only claim-changing step) takes `n = 0`, which `bornRep_focus`
+  reads off the rest arm's `noRecord w0 → n = 0` beside code's boot pin at `noRecord w0` (the fresh path's): the rest arm
+  at stage 1 is ruled out there. The lend (`restCB_lend`, `bornRep_lend`) needs no stage. A crash with the window open
+  at the rest claim keeps the data (`restDBwP_crash`'s `hWo` may answer `u = some s.2`: the claim is whole at `s.2`).
+  `bornWin_closed` now says: beside a WAL with a record, an open window holds the rest claim (no reset).
+- **Not refutable.** Weakens a pure conjunct of the rest arm; every existing `bornWin` producer (`bornWin_none`, the lend
+  at `h = s.2`, the focus at `n = 0`) meets it.
+- **Polarity.** Untrusted defs only; no axiom, trusted model or final-statement definition.
