@@ -46,9 +46,6 @@ open Perennial.EtcdGrove.Robust (walAbsOfHist)
 /-- I-W, I-F, I-B, I-S, I-R. The identity, log, directory and WAL facts
 come from the same generation, at the configuration installed by Start. -/
 theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
     (hdata : ∀ (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName),
       letI : GooseLocalGS etcdDistGF := atCtx L
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -118,7 +115,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   let γ := {c.γ with reg := r}
   let CU := fun (w : WalAbs) (j : w64) => catchUpCommitGe w (uint.nat j) ∧ c.γ.cl.bootLen ≤ (walLastRead w).commit
   let WOc := catchUpRecord C
-  have H := restart_hyps c d bl i L cfg a r hWE hc hb hloc (hdata L cfg r hc)
+  have H := restart_hyps c d bl i L cfg a r hc hb hloc (hdata L cfg r hc)
   have hCU := walCatchUpCUG_linked R W C WOc cfg γ (restart_catch_laws c d bl i L cfg (pinInputs a))
   ihave Hboot := restartWalk_adapter R W DM WOc CU catchUpRelR cfg U γ (memberIdD d i) ρ (2 ^ 48 - 1)
     (dirD d) (distPs d) γw γd γf Hvs Hvsb Hp0 Hpid Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen
