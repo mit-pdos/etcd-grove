@@ -44360,3 +44360,22 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
 ## 2026-12-12 — #92 C2, I-R, KvRaft receipt at a delivered index (zeldovich-codex-1)
 - **Defect.** After admitting bootstrap-window reports, the internal helper kd_snap_recv's arbitrary certificate no longer implies dynamic configuration equality below the end of bootstrap.
 - **Change and polarity.** Use the lower bound on delivered length in the helper. This strengthens its premise only. Replica.run discharges it with its existing HbootL (the example cluster's boot length is zero). No external triple, axiom or trusted text change.
+
+## 2026-12-12 — Step 1: server port of C2, the physical membership's facts at the callers (I-R; member-start lead 17)
+
+- **Specs:** `srv_snapshotValid_F2` (RaftLoopFreeze), `walSnapCS_valid` (NodeStart); next `srv_snap_cert_lb`,
+  `srv_snap_cert`, `srv_snap_make`, `srv_merged_sent`, `wp_srv_createSnapshot` (SnapCert) and their callers.
+- **Defect:** after C2, `snapshotValid` reports `confStateIs` only at or past the boot log (`bootLen ≤ |l|`), and adds
+  `SnapListsOk` beside it. F2 needs a non-zero conf state of fewer than `2^16` voters, which `SnapListsOk` does not give;
+  a snapshot of the applied prefix inside the boot batch reports the boot prefix's members, which `snapshotCert_make`
+  (at the whole boot membership) cannot certify.
+- **Change (coordinator's decision, 2026-12-12, on lead 16's question):** the callers supply the physical membership's
+  facts; nothing is added to the WAL record's certificate (`walSnapCert`). `srv_snapshotValid_F2` takes
+  `boot.length ≤ index`: its one caller, a received snapshot in `raftNode.start`, is past the boot log
+  (`rnReadySnap_bootLen`), so the conditional fires. The apply thread's own snapshot certifies through
+  `snapshotCert_make_boot` at the applied members (`epCsAt`), `SnapListsOk` from `Membership.Valid.snapListsOk` at the
+  physical membership. `walSnapCS_valid` builds the pair (`SnapListsOk` from the voters' membership, valid and
+  restorable at its `confAt`, `srvRaftLogInv`'s `< 2^16`), its `hcs` unchanged until D.
+- **Polarity / reach:** premise side of theorem A (internal lemmas gain or keep premises their callers discharge); no
+  axiom, trusted text or final statement.
+- **Decision:** coordinator (zeldovich-proving-3), recorded by member-start lead 17.
