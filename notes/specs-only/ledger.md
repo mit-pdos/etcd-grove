@@ -47651,3 +47651,30 @@ least the old realizations. No change to the final statement, an axiom or truste
   restart", decision (d)). The FDB core covers `os = none` by `.lent`; the `os = some` arm waits for that mode.
 - **Scope.** The born store's representation; outside A's type (ClosureChk). No axiom, trusted model or final
   statement moves.
+
+## 2026-12-13 — the member path's fraction: the durable `member` link keeps its own half (Data/K1 lead 30) — before the edit
+
+- **Spec:** the born store's rest arm (`RestDBwP`'s data level, `lvlRow … member om … (some snap)`, `DataURestW.lean`),
+  for `bootstrapSnapshot.specAt`'s `.lent` mode (`osPathS R (dd/member) (DFrac.own qm) jm`, the parent path
+  `TouchDirAll`'s `.absent` takes at an own fraction, `MkdirAll.specS`'s spine; trusted, unchanged).
+- **Defect (lead 29's finding, coordinator ruling 2026-12-13):** the born store holds the durable `member` link only
+  discarded (`osSpineDur`, `linkCopy`): a crash drops the own half `crashK.osNames_fresh_dur` returns
+  (`DataURestWCrash`, `with ⟨-, #Hsdm'⟩`), `restCB_linkClose` discards the whole joined claim. So at `os = none` the
+  store has no own fraction of `jd`'s `.only [member]` claim to lend, and the root's path alone (`Fs.osPathS_root`,
+  any fraction) does not reach `dd/member`.
+- **Decision (untrusted; I-F):** one fact of the rest arm, not an arm. `lvlLink … false` (the durable link) gains a
+  kept own fraction `linkKeep L j child kq x` (`kq : Option Qp`: `some q`, the link claim `.only [child]` at `own q`
+  naming `x.1`; `none`, nothing). At the data level `kq = memberKq os K`: while there is no snapshot directory
+  (`os = none`) the store keeps `½` (the half `osNames_fresh_dur` returns; at the member close the joined claim split
+  into a discarded half and this one), `¼` in the snap link window (`linkAt K true`: the other `¼` lent to code, with
+  `osPathS_root` the path `dd/member` at `own ¼` for `.lent`'s `jm` path, and given back by `.lent`'s post); at
+  `os = some _` nothing (the snapshot row's `dirR` path holds it, as `RestDBR`'s today). At the member level `kq =
+  none`. At the snap close the store's `¼` (as a path, `osPathS_root` + `osPathS_child`) joined with code's returned
+  `¼` path, extended by the snap link's own half (the joined `.only [snap]` claim split into a discarded half and
+  this one), is the snapshot row's `dirR` path at `own ½`.
+- **Not changed:** `MkdirAll.specS`, `TouchDirAll`'s specs, `bootstrapSnapshot.specAt` (trusted or outside the arm).
+- **Scope (lead 29's finding 2):** the FDB core covers `os = none` (no `member/snap` yet) only; a first start finding
+  `member/snap` durable waits for the store-lent raw-directory restart mode (ledger "call the data store during
+  restart" (d)), not built now.
+- **Scope.** The born store's representation; outside A's type (ClosureChk). No axiom, trusted model or final
+  statement moves.
