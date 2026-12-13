@@ -64,6 +64,15 @@ allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_
 # (the raw directory crosses a crash reviving one lent index, D1 (c))
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawSaved
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRawRevive
+# (#92 robust-int stage 1, 2026-12-13; awaiting coordinator-E's OK on #91) two more readers of the same sealed
+# `snapDirInvK`/`snapDirBody`/`snapDirInvB`, neither building nor changing a directory:
+# - `SnapDirPeek`'s `snapDir_peek` (`1dd1309f61c`) reads a received snapshot's current image certificate or its removal
+#   evidence under the live directory invariant, leaving every file and the saved-index authority in place;
+# - `m1/RecvDir` (`353afa778d9`): `recv_dir_later` reads the same evidence (the invariant reopened and closed as it was);
+#   `recv_dir_excl` refutes a second whole saved-index authority beside the live directory (`False`); and
+#   `recv_raw_auth` projects the authority out of the raw directory `snapDirRawM` (an entailment that drops the rest)
+allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirPeek
+allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RecvDir
 
 # (wal-link L2, T1, 2026-11-17; `notes/axiom-review/releasesnapdbs.md`) the snapshot directory's take:
 # `snapDirInv` (sealed in `rafthttp.Net`, above) and the take token `storage.snapHeld` (sealed here),
