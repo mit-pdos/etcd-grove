@@ -563,14 +563,23 @@ def walUnlentU (γw : GName) : IProp GF :=
 instance walUnlentU_timeless (γw : GName) : Timeless (walUnlentU (GF := GF) γw) := by
   unfold walUnlentU; infer_instance
 
+/-- The lent marker is persistent (its pieces are lower bounds; I-W): the lent token keeps it as a copy. -/
+instance walLentAt_persistentU (h : WalH GF) (md : Perennial.EtcdGrove.Robust.WalMeta) (m : Nat) :
+    Persistent (Perennial.EtcdGrove.Robust.walLentAt h md m) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold Perennial.EtcdGrove.Robust.walLentAt; infer_instance
+
 /-- **The lent token** (`lentR`, indexed by the lent WAL `h` and the deposit's durability names `νk`; the hSC lead's
 decisions of 2026-12-11, ledger W45 Addendum 11): the not-lent token the lend took from the store, the handed quarter
 at `h`, the store's invariant, the area's persistent part at `h`'s area, and the lend record discarded at `νk`'s
-deposit names (persistent: it pins the store's kit to `νk`). Raft's lender keeps it beside the durability's receipt;
-the WAL's lent crash core takes it. -/
+deposit names (persistent: it pins the store's kit to `νk`), and the lent marker at mark 0
+(`Robust.walLentAt h h.md 0`: the empty history's lower bound and the synced mark 0, taken at the lend; persistent;
+what the store's lent residue `walLentImgK0` needs, ledger W45 Addendum 12). Raft's lender keeps it beside the
+durability's receipt; the WAL's lent crash core takes it. -/
 def walLentR (ℓ : WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) : IProp GF :=
   iprop(lendArm γw ∗ handQ γw h ∗ storeInv h.toWalA γw ∗ walAreaKeepU ℓ h.toWalA ∗
-    dghostVar (GF := GF) (auxUOf γw).2.1 DFrac.discard (depNamesU νk))
+    dghostVar (GF := GF) (auxUOf γw).2.1 DFrac.discard (depNamesU νk) ∗
+    Perennial.EtcdGrove.Robust.walLentAt h h.md 0)
 
 /-- The deposit refutes the unlent evidence: the lend record discarded against it whole. -/
 theorem storeKitU_unlent (γw : GName) : ⊢ storeKitU (GF := GF) γw -∗ walUnlentU γw -∗ False := by

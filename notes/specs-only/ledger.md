@@ -49776,6 +49776,39 @@ Untrusted (defs tier: `m1/WalG2Prefix`, `m1/WalP1Gate`, new `m1/WalP1Alloc`); no
   `walPinPend γf`, which it splits out of `PreDB`): `allocB_stores_pinned`, then `dataInvB`'s `bornPinD`, `walBootPin`
   and `¬ walSyncedPos`, and `PreDB`'s `walPinPend` at the same `γf` (`bornPinD_agree`).
 Decision: as above (T1 lead 21).)
+(Addendum 12, 2026-12-13, T1 P1.c′ lead 2 (`z4-t1-p1c/2026-12-13`; numbered 12 concurrently with T1 lead 21's
+Addendum 12 above, merged in `z4-t1-int`: the citations in `WalU`, `WalULend` and `WalULentProd` are this one, those in
+`WalP1Alloc`, `WalP1Cut` and `WalP1Gate` the one above). **The producer of the first boot's lent residue
+`walLentImgK0` (T1 lead 18's `m1/WalULentImg0.lean`, post-92-t1-w45-9), before the edit.** Untrusted (defs tier), no
+spec of a Go function, no final statement.
+- **Need**: `walKeep_crashK_img0` takes `crashed -∗ |={⊤}=> walLentImgK0 L ℓ h m` (the area's persistent part, its crash
+  token, the lent marker `Robust.walLentAt h h.md m`, the roots' shared invariant). The store had no `walLentAt` for a
+  first boot's lent WAL: the restart's comes from `storeDurR`'s synced lower bound, the fresh lend kept none.
+- **Change**: the lent token `WalU.walLentR ℓ γw h νk` gains the lent marker at mark 0, `Robust.walLentAt h h.md 0`
+  (persistent: the empty history's lower bound `walHistLb h []`, the synced mark `walSyncedLb … 0`, and `h.md`'s form
+  `walMetaEnc id cid`), taken at the lend's close (`walU_histLend`, from the store's `walHistH h [] true` before it goes
+  to raft: `walHistH_lb`, `walHistH_synced0`). Mark 0 because nothing is synced at `Start` (`Create` writes no record of
+  raft's, `wal.go:279-283`); `walU_lentImg_rest0` reads the cut from raft's history and the marks it is given, so a
+  later `Save` loses nothing. Every user of `walLentR` drops it (`walU_lentCore`).
+- **Producer** (new `m1/WalULentProd.lean`): `walU_lentImgK0_of_lent : walLentR ℓ γw h νk -∗ preW γw -∗ (crashed -∗
+  |={⊤}=> walLentImgK0 L ℓ h 0)`. At the crash the store's invariant is opened: its crashed arm is refuted by `preW`'s
+  exclusivity, its unlent arm by the lent token's `lendArm`; the lent arm's area crash token is taken and the
+  invariant closed crashed with `preW` (as `walU_lentCore`). The roots' shared invariant is `walAreaInv_shared` of the
+  area's persistent part. Lead 22 takes it as the interface for `walKeep_crashK_img0`'s input.
+Decision: as above (T1).)
+(Addendum 13, 2026-12-13, WAL lead 2 (zeldovich-proving-3's WI-2 (a), `z4-t1-p1c/2026-12-13`). **The producer returns
+the deposit's crash tokens, before the edit.** Untrusted (defs tier), no spec of a Go function, no final statement.
+- **Need**: `WalP1GateReal.walStartLent0.law` (T1 lead 22) gives the keep's crash inputs `token νk.tk ∗ token νk.ν.stop`
+  beside the residue. Since Addendum 11 both are in the lent store's kit (`storeKitU`), which only the crash can take
+  out (the store's invariant has no lent arm without it). So the producer must hand them out where it closes the store
+  crashed.
+- **Change**: `walU_lentImgK0_of_lent : walLentR ℓ γw h νk -∗ preW γw -∗ crashed ={⊤}=∗ token νk.tk ∗ token νk.ν.stop ∗
+  walLentImgK0 L ℓ h 0`. `crashed` moves from an inner wand to a premise (it is persistent; every caller holds it at the
+  crash). The kit's names agree with `νk`'s by the lend record (`dghostVar_agree` of the kit's discarded copy and
+  `walLentR`'s, both at `depNamesU νk`). The kit's view half and `ok` are dropped at the crash.
+- **Consequence**: `walStartLent0.law` takes `crashed` as a premise too and gives the tokens and the residue together
+  (the gate's `walP1Crash_real` has `crashed` in hand: its spec's last premise).
+Decision: as above (WAL lead 2).)
 ## 2026-12-13 — the opener's first concrete call: `Pr := srvPr`, `Last := srvFloorLast` seeded at the actual names, kept through `Finalize`'s credit-free update (zeldovich-4, T3-open lead 2; I-B, I-L) — before the edit
 - **Spec.** The open callback of `storage.OpenBackend.spec` (`openPreR`, ledger "backend-il items (i)+(ii)"), its
   first-start caller `bootstrapBackend`, and the credit-free payload update `Finalize` runs inside the commit invariant

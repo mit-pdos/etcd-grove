@@ -91,6 +91,22 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) :
   simp only [Option.some.injEq, Prod.mk.injEq] at he
   obtain ⟨hinc, hgh, hmd'⟩ := he
   ihave HH := walHistH_congr h0 h [] true ha.symm hinc.symm hgh.symm hmd'.symm $$ HH
+  -- (ledger W45 Addendum 12) the lent marker at mark 0, for the lent residue `walLentImgK0`
+  icases walHistH_lb h [] true $$ HH with ⟨HH, #Hhl⟩
+  icases walHistH_synced0 h [] true $$ HH with ⟨HH, #Hs0⟩
+  ihave #Hla : Perennial.EtcdGrove.Robust.walLentAt h h.md 0 $$ []
+  · iunfold Perennial.EtcdGrove.Robust.walLentAt
+    isplitl
+    · iexists 0, ([] : WalHist)
+      iframe Hs0 Hhl
+      ipureintro; exact ⟨Nat.le_refl _, Nat.zero_le _⟩
+    · ipureintro
+      refine ⟨rfl, idm, cidm, ?_⟩
+      first
+        | exact hmd'.symm.trans hid
+        | exact hmd'.trans hid
+        | (rw [← hmd']; exact hid)
+        | (rw [hmd']; exact hid)
   imodintro
   iframe Hnc
   isplitl [HH]
@@ -118,7 +134,7 @@ theorem walU_histLend (ℓ : WalLoc) (γ : SrvRaft) (id : w64) :
       iexact Hrec
   imodintro
   iunfold walLentR
-  iframe Hn Hsi Hkp Hrec
+  iframe Hn Hsi Hkp Hrec Hla
   iunfold handQ
   iexact Hq
 
@@ -158,7 +174,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   letI := srvStor (GF := GF) γ
   iintro Hpre Hlr #Hd Hlc #Hcr #Hos #Hshd Hrest
   iunfold walLentR at Hlr
-  icases Hlr with ⟨Hn, Hq, #Hsi, #Hkp, #Hrec⟩
+  icases Hlr with ⟨Hn, Hq, #Hsi, #Hkp, #Hrec, -⟩
   ihave #Hsi' := Hsi
   iunfold storeInv at Hsi'
   imod inv_acc (show (↑walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi' with ⟨Hi, Hclose⟩
