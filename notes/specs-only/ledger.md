@@ -44334,3 +44334,20 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
   Asked codex-1 on #92 (7662541447). D replaces the two facts with the answer.
 - **Polarity / reach:** premise side of theorem A; no axiom, trusted text or final statement.
 - **Decision:** member-start lead 15 (untrusted; no approval needed).
+
+## 2026-12-12 — Step 3: `Advance` at a boot-pending view without the voters' row (I-N; member-start lead 16)
+
+- **Specs:** `isRaftNodeIfc`'s `Advance` (no snapshot; InvRaftNode), `isRaftNodeIfc_of_isNode` (NodeBridge), new
+  `srvMemIds_pend.law` (InvCfgView, proved `srvMemIds_pend_law_holds` in BootApplyCC), `rnGhost_rlog` (InvRaftNode).
+- **Defect:** the non-snapshot `Advance` proved `node.Advance.spec`'s boot-pending premise and its `confAt` from the old
+  view row `v.membership = simple cfg` (`srvCfgOk`, to go at E) and `srv_notBootPend`; at a restart inside the boot
+  batch (D) the view can be boot-pending, which that row excludes.
+- **Change:** `Advance`'s precondition also takes `rnRestartOk γ` and `srvRLogLb E.γr.raft (d ++ ce)` (both persistent,
+  in hand at the loop's four call sites in `raftNode.start`); `rnGhost_rlog` makes the ghost log committed from them.
+  Boot-pending: the new row and `srvMemIds_pend.law` (the applied members of a committed log are the first
+  `max k0 |log|` boot voters, `bootPend.covered_le`) give `|delivered| ≤ |ghost| ≤ applied`. Not boot-pending:
+  `nodeConfig_confAt_notPend`, `srv_confAt_simple`, `confAt_agree` give `v.membership = simple cfg`, as before. The law is
+  a hypothesis of `isRaftNodeIfc_of_isNode` (BootApplyCC sits above NodeBridge), passed by its callers.
+- **Polarity / reach:** premise side of theorem A (a proved interface spec gains premises its one producer discharges);
+  no axiom, trusted text or final statement.
+- **Decision:** member-start lead 16 (untrusted; no approval needed).
