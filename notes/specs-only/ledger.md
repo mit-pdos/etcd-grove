@@ -53183,3 +53183,20 @@ Decision: as above (WAL lead 34).
   stays until the switch at W06's use site.
 - **Polarity:** untrusted (linking-tier premises of an open W06 obligation). No axiom, trusted model or final statement.
 Decision: as above (WAL lead 45).
+
+## 2026-12-13: `codeR_lend.law` carries the fresh lend's snapshot-location tie into `memberRH`'s lender arm (branch `z4-t1-torn/2026-12-13`; WAL lead 57 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Specs:** `skel/Specs/NewServerFresh.lean`: `codeR_lend.law`; `m1/FacadeInst.lean`: `memberRH`'s left (lender) arm;
+  `m1/FacadeLend.lean`: `facadeI_codeRLend_at`'s record override; `skel/RealFreshLinked.lean`: `freshKeep_walCrash`.
+- **Defect:** the `RestW` switch's fresh crash (`walKeep_crashK_imgBFR`) needs the member's conversions
+  `walPreConvR νk.sd (γn.snapLoc id) QF`, whose snapshot-location arm needs `γn.snapLoc id = some γsd` at the lender's
+  `SrvRaft` `γn`. `memberRowsD` states it only at `(memberClD c d bl).γ`, and `memberRH`'s lender arm ties only `γn.cl`; the
+  fact is known at the lend (`NewServerFreshCore`'s `Hdn0`: `R.dataNamesOk L γ.cl N img γd`, and `Hsloc`: `γ.snapLoc id =
+  some γd`, before `hLend`), and dropped there (codex-1 #92 7679218227).
+- **Change:** `codeR_lend.law` takes `(N img γsd)`, `R.dataNamesOk L γ.cl N img γsd` and `γ.snapLoc id = some γsd`;
+  `facadeI_codeRLend_at`'s override keeps `dataNamesOk := M.dataNamesOk` (whose last conjunct is `γsd = (memberDataNU c d bl
+  i).γsd`); `memberRH`'s lender arm gains `⌜γ.snapLoc id = some γsd⌝` beside `⌜γ.cl = cl⌝` (the token arm unchanged);
+  `RealFreshLinked` reads the pair and passes the tie to `freshKeep_walCrash`. No two `SrvRaft`s are identified from `.cl`.
+- **Polarity:** untrusted (a premise the fresh core discharges from its own facts; a conjunct of an untrusted mark). No
+  axiom, trusted model or final statement.
+Decision: as above (WAL lead 57).
