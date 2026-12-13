@@ -467,7 +467,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
     FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i where
   rowsP := facade_rowsP Q c d bl i
   relFresh := facade_relFresh Q c d bl i
-  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
+  nrBlank := fun _ _ => by show _ ∗ iprop(False) ⊢ _; iintro ⟨-, %hF⟩; exact hF.elim
   clEq := facade_clEq Q c d bl i
   idEq := facade_idEq Q c d bl i
   whEq := facade_whEq Q c d bl i
