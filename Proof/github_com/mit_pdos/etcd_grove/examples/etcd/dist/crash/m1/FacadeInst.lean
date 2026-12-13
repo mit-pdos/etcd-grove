@@ -316,7 +316,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   icases lc_split.1 $$ Hlc with ⟨Hl1, Hl3⟩
   imod raftCrashPreR γ (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
       (WalU.walLentR (memberWalLoc (memberNameD d i))) γw x $$ Hcl Hcr Hinv Htok HK Hl1 with ⟨Hvac, Hr⟩
-  icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd, Htk, Hst, Hv⟩)
+  icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd⟩)
   · ihave Hl3 : £ (2 + 1) $$ Hl3
     icases lc_split.1 $$ Hl3 with ⟨Hl2, -⟩
     imod walData_crashR dataCrashCoreU_holds γ.cl (memberWalLoc (memberNameD d i))
@@ -333,7 +333,7 @@ theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (�
   · imod walData_crashL dataCrashCoreU_holds γ.cl (memberWalLoc (memberNameD d i))
         (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
         γ (memberIdD d i) νk h
-        $$ Himg Hdi Hpw Hpd Hlr Hd Htk Hst Hv Hda Hl3 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr, Hrs⟩
+        $$ Himg Hdi Hpw Hpd Hlr Hd Hda Hl3 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr, Hrs⟩
     imodintro
     iexists md, d'
     iframe Hdr Hrs Hvac

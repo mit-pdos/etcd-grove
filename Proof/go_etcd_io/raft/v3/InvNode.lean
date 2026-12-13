@@ -482,7 +482,7 @@ theorem sentMsg_localSnapshotLeader (γ : Cluster) (N : Namespace) (id : w64) (s
   ihave #Hl := sentMsg_snapshotLeader γ N id st ht $$ H
   unfold sentMsg ApiImpl.sentMsg isRaftMsg
   icases H with ⟨-, ⟨-, -, -, %Hfr, -⟩, -⟩
-  rw [← Hfr (Or.inr ht)]
+  rw [← Hfr (Or.inr (Or.inl ht))]
   iexact Hl
 
 /-- Election safety excludes a node restoring a snapshot from another leader

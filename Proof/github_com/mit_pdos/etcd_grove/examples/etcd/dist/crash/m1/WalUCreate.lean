@@ -54,6 +54,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The store frees the WAL's name when its pin says no WAL** (I-F; `Discard`'s success, `unsaved.go:114-117`, then
 `Create`, `wal.go:104-107`): at a program step, the store's representation at the pin `(i, false, false, x)` has no
@@ -142,6 +143,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [inj : go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The client's update of `walU.Create.spec` (`w ↦ made md [] 0`, the handed mark) at the store's client mask. -/
 abbrev createC (γw : GName) (md : List w8) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) : IProp GF :=
@@ -178,14 +180,56 @@ theorem walRunRep_named (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8)
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · iintro H; iframe H; ileft; ipureintro; rfl
   · simp only [walRunRep]
-    iintro ⟨%hm, (⟨-, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%h, %hc, -⟩)⟩
-    rotate_left
+    iintro ⟨%hm, (⟨-, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | HT)⟩ | ⟨%h, %hc, -⟩)⟩
+    · isplitr
+      · iright; iexact Hn
+      isplitr
+      · ipureintro; exact hm
+      ileft; isplitr; ipureintro; trivial; ileft; iexists d; iframe Hd Hcl Hn; ipureintro; exact hd
+    · -- (G1) the torn blank WAL's files are named
+      iunfold walTornRun at HT
+      icases HT with ⟨%σ, %id, %cid, %hmd, (⟨%hx, HZ⟩ | HN)⟩
+      · iunfold Robust.walFilesZ at HZ
+        icases HZ with ⟨%Hs, HK, %hz⟩
+        iunfold walFilesK at HK
+        icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+        isplitr
+        · iright; iexact Hn
+        isplitr
+        · ipureintro; exact hm
+        ileft; isplitr; ipureintro; trivial; iright
+        iunfold walTornRun
+        iexists σ, id, cid
+        isplitr
+        · ipureintro; exact hmd
+        ileft
+        isplitr
+        · ipureintro; exact hx
+        iunfold Robust.walFilesZ
+        iexists Hs
+        isplitl
+        · iunfold walFilesK
+          iexists d
+          iframe Hd Hn Hsy
+          ipureintro; exact hf
+        ipureintro; exact hz
+      · iunfold Robust.walFilesKN at HN
+        icases HN with ⟨%d, %Hs, Hd, #Hn, #Hsy, %hf⟩
+        isplitr
+        · iright; iexact Hn
+        isplitr
+        · ipureintro; exact hm
+        ileft; isplitr; ipureintro; trivial; iright
+        iunfold walTornRun
+        iexists σ, id, cid
+        isplitr
+        · ipureintro; exact hmd
+        iright
+        iunfold Robust.walFilesKN
+        iexists d, Hs
+        iframe Hd Hn Hsy
+        ipureintro; exact hf
     · cases hc
-    isplitr
-    · iright; iexact Hn
-    isplitr
-    · ipureintro; exact hm
-    ileft; isplitr; ipureintro; trivial; iexists d; iframe Hd Hcl Hn; ipureintro; exact hd
   · simp only [walRunRep]
     iintro H; iexfalso; iexact H
 
@@ -286,9 +330,10 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
             isplitr
             · ipureintro
               refine ⟨fun d' hd' => ?_, rfl, fun md' h => ?_⟩
-              · cases hd'; exact walNoSaveD_fresh id cid
+              · cases hd'; exact (walNoSaveD_fresh id cid).toW
               · cases h; exact ⟨_, rfl, rfl⟩
-            iright; iexact Hcl'
+            iright; ileft; iframe Hcl'
+            ipureintro; intro d' hd'; cases hd'; exact walNoSaveD_fresh id cid
           isplitl [Hs]
           · rw [show walIsMade Perennial.EtcdGrove.Robust.WalAbs.none = false from rfl]; iexact Hs
           ipureintro; intro _ h; cases h
@@ -310,12 +355,13 @@ theorem walRunRep_none_md (a : WalA GF) (i : Nat) (c : HandV) (md : List w8) :
   simp only [walRunRep]
   iintro ⟨%o, Hd, %ho, Hcl⟩
   obtain ⟨d, rfl, hdm⟩ := ho.2.2 md rfl
-  icases Hcl with (%hn | #Hcl)
+  icases Hcl with (%hn | ⟨#Hcl, %hs⟩ | %hu)
   · cases hn
-  iexists d
-  iunfold WalFs.walDiskAtI
-  iframe Hd Hcl
-  ipureintro; exact ⟨ho.1 d rfl, hdm⟩
+  · iexists d
+    iunfold WalFs.walDiskAtI
+    iframe Hd Hcl
+    ipureintro; exact ⟨hs d rfl, hdm⟩
+  · cases hu.1
 
 /-- **The end update served by the store** (`wal.Create.spec`'s `walCreateEnd`, at `pdir.Close`'s success,
 `wal.go:279-283`; I-W, I-F): the fresh WAL, now named (`walNamed`), becomes the open representation at a history
@@ -382,9 +428,10 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
             isplitr
             · ipureintro
               refine ⟨fun d' h => ?_, rfl, fun md' h => ?_⟩
-              · cases h; exact hd.1
+              · cases h; exact hd.1.toW
               · cases h; exact ⟨d, rfl, hd.2⟩
-            iright; iexact Hcl
+            iright; ileft; iframe Hcl
+            ipureintro; intro d' h; cases h; exact hd.1
           ipureintro; intro _ h; cases h
         · iexact Hl
       imodintro
