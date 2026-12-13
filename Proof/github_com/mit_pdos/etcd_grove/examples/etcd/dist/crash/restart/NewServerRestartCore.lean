@@ -2518,6 +2518,7 @@ theorem NewServer.wp_proofRCore
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
+  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = (fun _ => iprop(True)) from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI
