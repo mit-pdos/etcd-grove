@@ -210,7 +210,7 @@ theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨#Hs, Hpath⟩
   iunfold dataStoreB at Hs
-  icases Hs with ⟨-, %hsto, #Hhand⟩
+  icases Hs with ⟨-, %hsto, #Hhand, -⟩
   obtain ⟨-, ⟨cx, hfs⟩, -⟩ := hsto
   have hS : cx.S = (inferInstance : ExtSemantics fsExt) :=
     cx.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
