@@ -66,7 +66,7 @@ theorem walU_lentImg_rest (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.O
       crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V') ∗ ∀ (Hs : WalHist) (n : Nat),
         ⌜n = 0 → snapLone Hs⌝ -∗ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n)
-        ={⊤ \ ↑rnDurKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+        ={(⊤ \ ↑rnDurKN) \ ↑walHistKN}=∗ walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
           ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
               walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
             WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ (walAbsOfHist h.md (Hs.take j) j) := by
@@ -133,7 +133,7 @@ theorem walKeep_crashK_img (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : Fs.
     letI : CrashGS GF := (atCtx L).goose_crashGS;
     letI := srvStor (GF := GF) γn;
     walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd) WLb
-      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
+      iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗
         (crashed (hC := (atCtx L).goose_crashGS) -∗ |={⊤}=> walLentImgK L ℓ h m))
       iprop(Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗

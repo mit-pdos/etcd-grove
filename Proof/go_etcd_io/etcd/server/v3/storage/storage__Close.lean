@@ -30,7 +30,7 @@ theorem storage.storage.Close.wp_proof (P : WalPbIn GF) (Mr : WalMarshal)
     (wp_Close : go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (Sio := Sio) P Mr) :
     storage.storage.Close.spec (Sio := Sio) P Mr := by
   intro p ss R jr r w dir γ Q
-  wp_start as ⟨#Hover, Hw⟩
+  wp_start as ⟨#Hover, #Harea, Hws, Hpw, Hau⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold storageOver at Hover
@@ -40,7 +40,11 @@ theorem storage.storage.Close.wp_proof (P : WalPbIn GF) (Mr : WalMarshal)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hguard] as ⟨Hrl, >HP⟩
   iunfold storagePw at HP
   wp_auto
-  wp_apply (wp_Close R jr r w dir (.shared γ) Q) $$ [$Hw] as %err Hpost
+  wp_apply (wp_Close R jr r w dir (.shared γ) Q) $$ [Hws Hpw Hau] as %err Hpost
+  · dsimp only
+    iframe Harea Hws Hpw
+    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.au_nc dir γ.inc Q)
+    iexact Hau
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hrl HP]
   · inext; iunfold storagePw; iexact HP
   iapply HΦ

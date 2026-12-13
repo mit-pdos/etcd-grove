@@ -111,6 +111,22 @@ theorem bootstrapCluster.spec_fresh (h : bootstrapCluster.spec (GF := GF) (hG :=
   simp only [↓reduceIte] at h'
   exact h'
 
+/-- I-B. Restart mode of `bootstrapCluster`, carrying the same handle as its WAL callee. -/
+abbrev clusterRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF) : Prop :=
+  ∀ (w : Loc) (prt : GoInterface) (dq : DFrac)
+    (bw : bootstrappedWAL) (dqm : DFrac) (mt : snapshotMetadata)
+    (hw : w ≠ null) (Hhw : bw.haveWAL' = true),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+       zapLoggerOk cfg.Logger' ∗ ⌜cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' ≠ []⌝ ∗
+       Q ∗ w ↦{dq} bw ∗ bw.meta' ↦{dqm} mt }}
+      (App (App (App (Val (@! bootstrapCluster)) (Val #cfg)) (Val #w)) (Val #prt))
+    {{ (c : Loc) (err : GoInterface), RET (PairV #c #err);
+       w ↦{dq} bw ∗ bw.meta' ↦{dqm} mt ∗
+       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ Q ∗
+         ∃ bc : bootstrappedCluster, c ↦ bc ∗
+           ⌜bc.nodeID' = mt.nodeID' ∧ bc.remotes' = slice.nil⌝ ∗
+           clusterBuiltR bc.cl' cfg mt.nodeID' mt.clusterID') }}
+
 end spec
 
 end EtcdGrove

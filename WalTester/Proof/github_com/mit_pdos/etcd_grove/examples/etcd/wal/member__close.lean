@@ -56,6 +56,7 @@ theorem member.close.wp_proof
     as %err Hr
   · dsimp only
     iframe; iframe #
+    iapply go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.au_nc
     iapply tInv_walAu W e γ d
     iframe; iframe #
   icases Hr with (⟨-, %d1, ⟨%hd1, Hwo⟩, #Hsl, Htok, Hp1⟩ | %Herr)

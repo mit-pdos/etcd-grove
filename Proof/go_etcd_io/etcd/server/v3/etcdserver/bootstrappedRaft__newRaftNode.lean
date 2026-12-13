@@ -45,7 +45,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
     -- restatement is pending, #50)
     (hRestartAlloc : rnRestartAllocK.law (GF := GF)) :
     bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG) := by
-  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt sdK sdO ln
+  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt k0 sdK sdO ln
   letI := srvStor (GF := GF) γr
   intro SV hPers hValid
   wp_start as Hpre
@@ -75,12 +75,12 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       rnBootPost γr nn K bv cv ps ctxs bt ∗ Q K ∗
       -- (P5) the crash-aware durability, allocated once the node is started
       ∃ νk : WalNamesK GF, ⌜νk.ν.h = hw ∧ νk.sd = sdK⌝ ∗
-        rnDurInvK γr cv.ID' νk hw ∗ nodeArm nn γr.cl νk.x ∗ token νk.ν.app ∗ walCommitLb νk.ν (bt.view γr).l ∗
+        rnDurInvK γr cv.ID' νk hw ∗ □ νk.bc ∗ nodeArm nn γr.cl νk.x ∗ token νk.ν.app ∗ walCommitLb νk.ν (bt.view γr).l ∗
         -- (hNS H4) the view's half, the stop's token and (CS-5) at a first start the crash tokens, or the lend's
         -- closings
         rnBootOwn γr cv.ID' νk bt ln)
     at next with [n terms b configB peersB storageB Hc Hpeers Hboot Hwal] as ⟨%nn, %K, %view, terms, #Hseed, n, b, configB, storageB, peersB, Hpeers,
-      #Hnode, Hrun, #Hpin, Hbpost, HQ, %νk, %Hνk, #Hdur, #Harm, Hwap, #Hwlb, Hown⟩
+      #Hnode, Hrun, #Hpin, Hbpost, HQ, %νk, %Hνk, #Hdur, #Hbcν, #Harm, Hwap, #Hwlb, Hown⟩
   · cases bt with
     | fresh =>
       cases ln with
@@ -118,9 +118,13 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         -- the allocation, at the step's crash token: the lend's second part
         iintro Hnc
         imod Hlend $$ Hqr Hnc with ⟨Hnc, HrS, Hwh, Hclose⟩
-        imod rnDurK_alloc_freshE ∅ γr cv.ID' l.x sdK hw $$ Hwh HrS
+        imod rnDurK_alloc_freshE ∅ γr cv.ID' l.x sdK hw iprop(True) $$ Hwh HrS
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
-        imod Hclose $$ %νk %Hνk Hdur Hwv Htk Hwst with Hqa
+        have Hνk3 : νk.x = l.x ∧ νk.sd = sdK ∧ νk.ν.h = hw := ⟨Hνk.1, Hνk.2.1, Hνk.2.2.1⟩
+        imod Hclose $$ %νk %Hνk3 Hdur Hwv Htk Hwst with Hqa
+        -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
+        ihave #Hbcν : □ νk.bc $$ []
+        · rw [Hνk.2.2.2.1]; imodintro; itrivial
         imodintro
         iframe Hnc
         isplitr
@@ -135,9 +139,9 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           iExactEq Hdrv; rfl
         iexists νk
         simp only [RNBoot.view, rnBootOwn]
-        iframe Hdur Hwap Hwlb Hqa
+        iframe Hdur Hbcν Hwap Hwlb Hqa
         isplitr
-        · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
+        · ipureintro; exact ⟨Hνk.2.2.1, Hνk.2.1⟩
         isplitr
         · rw [Hνk.1]; iexact Harm
         ipureintro; exact Hνk.1
@@ -198,8 +202,11 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         subst Hnd
         -- (P5) the crash-aware durability over the fresh records, at raft's initial state
         iunfold rnBootWal at Hwal
-        imod rnDurK_alloc_fresh γr cv.ID' x sdK hw $$ Hwal Hrst
+        imod rnDurK_alloc_fresh γr cv.ID' x sdK hw iprop(True) $$ Hwal Hrst
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
+        -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
+        ihave #Hbcν : □ νk.bc $$ []
+        · rw [Hνk.2.2.2.1]; imodintro; itrivial
         imodintro
         (try wp_auto)
         isplitr
@@ -214,9 +221,9 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           iExactEq Hdrv; rfl
         iexists νk
         simp only [RNBoot.view, RNBoot.isFresh, rnBootOwn]
-        iframe Hdur Hwv Hwst Hwap Hwlb
+        iframe Hdur Hbcν Hwv Hwst Hwap Hwlb
         isplitr
-        · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
+        · ipureintro; exact ⟨Hνk.2.2.1, Hνk.2.1⟩
         simp only [rnBootKeep]
         rw [Hνk.1]
         iframe Harm Htk Hct
@@ -294,9 +301,13 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         icases Hrst with ⟨Hrst, %HSS⟩
         subst HSS
         iunfold rnBootWal at Hwal
-        icases Hwal with ⟨Hwr, %Hvw, #Hwc, #Hwl0, #Hwd⟩
-        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ Hvw $$ Hwr Hwc Hwd Hwl0 Hrst
-          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb⟩
+        icases Hwal with ⟨⟨%γsh, %γwa, %md, %krd, Hwr, #Hacc⟩, %Hvw, #Hwc, #Hwl0, #Hwd⟩
+        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ γsh γwa md iprop(True) krd Hvw $$ Hwr Hacc [] Hwc Hwd Hwl0 Hrst
+          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, -, Hwtk⟩
+        · imodintro; itrivial
+        -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
+        ihave #Hbcν : □ νk.bc $$ []
+        · rw [Hνk.2.2.2.2.2.1]; imodintro; itrivial
         imodintro
         (try wp_auto)
         isplitr
@@ -317,12 +328,12 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           rfl
         iexists νk
         simp only [RNBoot.view, RNBoot.isFresh, rnBootOwn]
-        iframe Hdur Hwv Hwst Hwap Hwlb
+        iframe Hdur Hbcν Hwv Hwst Hwap Hwlb
         isplitr
-        · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
+        · ipureintro; exact ⟨Hνk.2.2.1, Hνk.2.1⟩
         rw [Hνk.1]
         simp only [rnBootKeep]
-        iframe Harm
+        iframe Hwtk Harm
   (try wp_auto)
   -- `raftStatus = n.Status` under `raftStatusMu`
   iunfold rnRaftStatusOk at Hrs
@@ -348,7 +359,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   -- `newRaftNode(cfg)`
   wp_apply (wp_newRaftNode E γr cv.ID' nn pre bv.storage' γs K νk ss
     (raftNodeConfig.mk view bv.lg' _ (interface.mkOk (go.GoType.PointerType node.ty) #nn.loc) bv.storage' st
-      bv.heartbeat' GoInterface.nil) bt.a0 bt.t0 bt.P bt.commit0 bt.snap0) $$ []
+      bv.heartbeat' GoInterface.nil) bt.a0 bt.t0 bt.P bt.commit0 bt.snap0 k0) $$ []
     as %r ⟨%γw0, %Hγw, Hbuilt⟩
   · iframe #
     ipureintro; exact ⟨Hhb, bt.P_prefix⟩
@@ -361,7 +372,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   replace Hγw : _ := (show ∀ γ : RNNames GF, γ = { γw0 with sdo := sdO } →
       (γ.node = γr ∧ γ.id = cv.ID' ∧ γ.nl = nn ∧ γ.pre = pre ∧ γ.ms = bv.storage' ∧ γ.γs = γs ∧
         γ.key = K ∧ γ.walK = νk ∧ γ.ss = ss ∧ γ.a0 = bt.a0 ∧ γ.t0 = bt.t0 ∧ γ.commit0 = bt.commit0 ∧
-        γ.snap0 = bt.snap0) ∧ γ.sdo = sdO from by
+        γ.snap0 = bt.snap0 ∧ γ.k0 = k0) ∧ γ.sdo = sdO from by
     rintro γ rfl; exact ⟨Hγw, rfl⟩) _ rfl
   generalize hγw : ({ γw0 with sdo := sdO } : RNNames GF) = γw at Hγw ⊢
   obtain ⟨Hγw, Hγsdo⟩ := Hγw
@@ -392,12 +403,14 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   · rw [hwal]; iexact Hdur
   ihave #Harm' : nodeArm nn γr.cl γw.walK.x $$ []
   · rw [hwal]; iexact Harm
+  ihave #Hbc' : □ γw.walK.bc $$ []
+  · rw [hwal]; iexact Hbcν
   ihave Hwtok : token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l $$ [Hwap]
   · simp only [RNNames.wal]; rw [hwal]; iframe Hwap Hwlb
   icases Hwtok with ⟨Hwap', #Hwlb'⟩
   ihave Hown' : rnBootOwn γr cv.ID' γw.walK bt ln $$ [Hown]
   · rw [hwal]; iexact Hown
-  iframe Hseed Hnode Hst' Hrd1' Hrd2' Hbuilt Hb Hpeers HQ Hrun Hpin Hbpost Hdur' Harm' Hwap' Hwlb' Hown'
+  iframe Hseed Hnode Hst' Hrd1' Hrd2' Hbuilt Hb Hpeers HQ Hrun Hpin Hbpost Hdur' Hbc' Harm' Hwap' Hwlb' Hown'
   -- the closure meets `isRNIDRemoved`
   iunfold isRNIDRemoved
   iintro !> %id' %Φ' !> - HΦ'

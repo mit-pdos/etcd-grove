@@ -107,6 +107,7 @@ theorem member.saveSnap.wp_proof
     «$v1» with #Hsnap
   ihave Hau := tInv_snapAu W e γ o c d idx term hok hi ht hsim $$ [Hwo Ho]
   · iframe; iframe #
+  ihave Hau := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.au_nc _ _ _ _ _ _ $$ Hau
   -- the member's handle, shared for the call (the tester assumes nothing of I/O errors: `ioNone`) and taken back after it
   iapply fupd_wp
   imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ 0 $$ [Hwf]
