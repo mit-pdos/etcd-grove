@@ -136,7 +136,7 @@ theorem startup_create_finalize (c : DataNU) (γf γb γpf : GName) (r : Option 
     rw [(preCreateB_window hD).1.1]
     rw [(preCreateB_window hS).1.1]
     iexact Hl
-  · icases monoNatLbOwn_valid γb _ 0 2 $$ Ha H2 with %h
+  · icases monoNatLbOwn_valid γb _ 0 1 $$ Ha H2 with %h
     exact False.elim (by omega)
 
 end Perennial.EtcdGrove.etcd_dist.Skel

@@ -237,8 +237,8 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     have hren : dd.ren = none := by
       have hU' := (skelK_armU_iff (memberClD c d bl).γ.cl C w dd).1 hU
       exact hU'.2.2.2.1
-    simp only [member, ImgR.ofParts, parts, memberParts, WalU.FW, WalU.PreW, WalU.RestW, FDB]
-    iintro Hwi Hdi Hpw Hpd HU Hpf Hw Hda - #Hcr Hrest Hic #Hos
+    simp only [member, ImgR.ofParts, parts, memberParts, WalU.FW, WalU.PreW, WalU.RestW, FDB, skelK]
+    iintro HC Hwi Hdi Hpw Hpd HU Hpf Hw Hda - #Hcr Hrest Hic #Hos
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
@@ -257,17 +257,20 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     · unfold image sameImage
       iapply srvImageM_hDet (hG := ⟨G, atCtx L0'⟩) (memberClD c d bl).γ
     imod walDataB_crashU (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i)
-        (image c d bl) sameImage rfl L0 L0' V' γw γd γf g q w w0 dd hgw.2.2 hren
-        $$ Himg Hdet Hwi HDS Hpw HU Htok Hpend Hbp Hpf Hw Hda Hcr Hrest Hic Hos
-        with ⟨%w', %d', %hp, Hwr, Hdr⟩
+        (image c d bl) sameImage rfl L0 L0' V' γw γd γf g q w w0 dd C hgw.2.2 hU
+        $$ Himg Hdet [HC] Hwi HDS Hpw HU Htok Hpend Hbp Hpf Hw Hda Hcr Hrest Hic Hos
+        with ⟨%w', %d', %C', HC', %hp, Hwr, Hdr⟩
+    · iExactEq HC; simp only [memberDataNU]
     imodintro
-    iexists w', d'
+    iexists w', d', C'
     ihave Hsave : ⌜WalKeepR.savedBootR c.γ.cl (memberIdD d i) w'⌝ $$ []
     · ipureintro
       rcases hp.2.2 with rfl | ⟨md, rfl⟩ <;> intro _ he <;> contradiction
+    isplitl [HC']
+    · iExactEq HC'; simp only [memberDataNU]
     iframe Hwr Hdr Hsave
     ipureintro
-    exact ⟨hp.1, hp.2.1⟩
+    exact hp.2.1
   crashR := by
     intro L L' V' γw γd q dd C A hL hL' hM
     obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -420,7 +423,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   iintro Hrw Hrd Hcl Hda
   ihave Hda' : dataAbsU (hG := ⟨G, Robust.atCtxD L⟩) γd (1 : Qp).half dd $$ [Hda]
   · iunfold dataAbsU at Hda; iunfold dataAbsU; iexact Hda
-  imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C A
+  imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C (· ∈ A)
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
       etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw

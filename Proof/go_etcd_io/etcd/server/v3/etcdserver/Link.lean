@@ -4676,6 +4676,10 @@ theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
   schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
 
+theorem storage.wp_RecoverSnapshotBackendPr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.wp_proofPr schema.wp_ReadConsistentIndex raftpb.SnapshotMetadata.wp_GetIndexCC zap.wp_Uint64 zap.Logger.wp_Info backend.backend.wp_Close config.ServerConfig.wp_SnapDir snap.wp_New storage.wp_OpenSnapshotBackend
+
 theorem types.URLs.wp_StringSlice :
     types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
   types.URLs.StringSlice.wp_proof http.URLStringAny_ok

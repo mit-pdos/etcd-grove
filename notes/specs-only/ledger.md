@@ -52966,6 +52966,80 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   switch at the member, which retires them.
 - **Polarity:** untrusted (WAL-proof representation and residue gaining a persistent conjunct their producers have). No
   axiom, trusted model or final statement.
+## 2026-12-13 — The crash-to-open floor transfer (branch `wal-floor/2026-12-13`; WAL lead 27 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `m1/BornRestartWalFwLinked.lean`'s `restartFloorBound.law` (named interface of W06's `restartTornScanP`), and
+  the data store's crash/open pair (`m1/DataBornCrash*.lean`'s crash cores, `m1/DataBornOpen.lean`'s `dataOpenB_pin`).
+- **Defect:** `restartFloorBound.law` (`□ QF γf x ∗ bootMetaAt γA … ⊢ snapSaved γsd x ∨ ⌜x ≤ γA.m0.1⌝`, every `γA`, every
+  `γf`) has no producer for any `QF` whose floor arm is a `monoNatLbOwn`: nothing relates a record's floor name to the
+  opened backend. First call that loses the fact: the crash cores (`dataStoreB_crashCore`, `…U`, `…R`) consume the
+  floor's authority (`bornFloor`: `f ≤ metaIdx` of the data the crash keeps) and the receipt map (`recRowB`) and return
+  only `RestDBw … d'`; the next open (`dataOpenB_pin`) allocates a fresh floor knowing nothing of the old one
+  (#92 7677252786).
+- **Change (codex-1 #92 7677273781: once per crash/open, no chain over future floors):** new defs module
+  `m1/DataFloorRetire.lean`: `floorRet γf d` (the old floor's authority and receipt map frozen in invariants, every
+  index ≤ the floor and every receipt `openOk d`: index 0, ≤ the held backend's stored index, or a held image: the form
+  `dataOpenB_pin`'s `hA` re-certifies at the new floor); `floorRet_freeze`/`floorRet_freezeRow` (producer at the crash),
+  `floorRet_open` (consumer: an old certificate is `openOk` of the opened data). Next (not yet edited): each crash core
+  returns `floorRet γf_old d'`; the open maps it to `SDK (srvSnapSd γsd γf_new)` of every old certificate (its `hA`
+  generalized from a list to a predicate); the restart store's torn-record arm takes that map at the actual handoff's
+  two names; `restartFloorBound.law` is restated without `γA` and then discharged.
+- **Polarity:** untrusted (data-store and WAL intermediate predicates). No axiom, trusted model or final statement.
+- **Evidence:** `.x/L27Floor.lean` (freeze + conversion, standard axioms) and `DataFloorRetire.lean` checked
+  (`etc/lean-check.py`). Open: the `noRecord` open (floor 0) certifies only index 0 and held images, so a torn
+  snapshot record beside a WAL with no record at rest is not covered (codex-1's "crash before Start" case).
+
+## 2026-12-13 — The member's floor registry (option (A); branch `wal-floor/2026-12-13`; WAL lead 43 under zeldovich-proving-3; RECORD)
+
+- **Spec:** `restartFloorBound.law`'s `QF` (the WAL's cross-generation certificate form, a parameter on every WAL
+  file: no instance existed) and the data store owner's rest/open assertions.
+- **Defect:** the WAL certificate's floor `γf` is existential (`walPreCertsAt`). After two crashes, one before
+  Start (crash 1 retires `γf1`, open 2 allocates `γf2`, crash 2 retires `γf2`), the torn record still names `γf1`
+  while the open sees only `floorRet γf2 d2`; an unconstrained `γf` could also name another member's or a future
+  floor (#92 7677898735).
+- **Change (codex-1 #92 7677913210, (A) at the data owner):** new defs module `m1/DataFloorReg.lean`: `floorConv`
+  (persistent conversion between floors), `floorMem γr γf` (persistent membership, a discarded ghost-map element),
+  `floorReg γr γs γc` (the owner's registry: its authority, each registered floor's membership and conversion to
+  the current `γc`), `memberQF γr γs γf x := (srvSnapSd γs γf x ∗ floorMem γr γf) ∨ snapSaved γs x` (the old-floor
+  arm with its membership; the bare saved arm only the directory tie). Lemmas: `floorConv_ret` (the open's
+  conversion from `floorRet`, given the new floor's lower bound at `metaIdx D`, agy-1's fact), `floorReg_alloc`,
+  `floorReg_open` (composes every registered conversion with the open's), `floorReg_use`/`memberQF_use` (consumer,
+  mask `↑floorRetN`), `floorReg_twoCrash`. A rest crash leaves `floorReg` unchanged (no physical state). Next: carry
+  `floorReg` with `∃ γf0, floorRet γf0 d` in `RestDBw`, mint `floorMem` at `dataOpenB_pin` beside `walPreConvR`,
+  restate the law with the owner's `floorReg` at the actual current floor.
+- **Polarity:** untrusted. No axiom, trusted model or final statement; no WAL definition changes (`QF` stays a
+  parameter there).
+- **Evidence:** `DataFloorReg.lean`, targeted build green (kernel-checked), no `sorry`.
+
+## 2026-12-13 — The registry's owner and name (branch `wal-floor/2026-12-13`; WAL lead 48 under zeldovich-proving-3; RECORD)
+
+- **Spec:** where `floorReg` lives between an open and the next crash, and where the member's registry name `γr`
+  comes from (lead 43's open question; codex-1 #92 7678422430).
+- **Defect:** `floorReg` is owner-held, but the open store's state is an invariant (`dataStoreB`'s `dataBN`, opened by
+  every operation and by the crash law), and the D1 scan holds no store resource: a code-held `floorReg` is lost at a
+  crash between the open and the scan (crash before Start), and the scan had no way to read it.
+- **Change:** the owner is the open store's invariant `floorInvB γr γs γd γf := inv floorRegN (floorReg γr γs γf ∨
+  crashed ∗ ∃ d, dataAbsU γd ½ d)` (Perennial's `inv N (P ∨ crashed ∗ Q)`, `NotCrashed.lean`): allocated at the open
+  (`floorInvB_alloc`), read at D1 with the crash token (`floorInvB_scanK`, an `|NC={E}=>` update: the scan
+  continuation needs no linear `Own` in `WPre`/`WPost`), taken out by the crash law (`floorInvB_take`: the crash
+  side's half and the crash law's two shares of `dataAbsU γd` exclude a second taker, `dataAbsU_halves_excl`), back
+  into `RestDBw` (next: `∃ γf0, floorRet γf0 d ∗ floorReg c.γr c.γsd γf0`). One place in every phase: rest
+  (`RestDBw`), open (`floorInvB`, beside `dataBN`), crash (moved by the crash law). `γr`: a per-member data name
+  (`DataNU.γr`, read by `memberDataNU` from a per-member family of `ClusterNames` allocated with the member's slice),
+  since `QF` is fixed in the member's `codeW` (lead 49's W06 switch), so no joint owner over `RestW` and `RestD`.
+- **Polarity:** untrusted (defs). The `ClusterNames`/`memberSlice` part moves theorem A's closure (a field and a
+  conjunct); checked at that commit.
+- **Evidence:** `DataFloorReg.lean` (`floorInvB*`), targeted check.
+### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
+
+Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.
+
+### 2026-12-13 · I-W, I-B, I-F. W02 `bh` through `oh`/`ohs` at `FDB` (stage 1 distinction + `snapPairOf = (0, 0)` in `walHardBU`/`walHardStopBU`)
+
+Assigned by `zeldovich-codex-1` (`#92` 7677097155) on `agy-r13-bh/2026-12-13` off `6d7b99fbb36`:
+- Add `⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝` to `WalU.walHardBU` and `WalU.walHardStopBU` (`WalU.lean`, `WalUHard.lean`, `WalUHardLent.lean`), and discharge `openHardStop.law` (`ohs`) via a lent hard-stop proof (`wp_hardLentG` twin of `wp_tornLentG`), eliminating `ohs` from `BornOpsFDB`.
+- Refine `DataBorn`'s `kbStageB` / `kbStageIC` (`DataBornStage.lean`, `DataHookStage.lean`) to distinguish stage `0` (`preCreateB`) from stage `1` (`w ≠ .none` made-empty/existing-db: `bootStageB`, or exact no-op `D' = D` when `metaIdx D ≠ 0` so `D !! "meta" ≠ none`), keeping `u = 0` at `Finalize` directly from `bootStageB` and checking `DataBornCrash*` and `IF_crashU.law` (`FacadeFresh.lean`, `MapsLaws.lean`) so strict `dataCrashCU`/`dataCrashPU` stays enforced at `w = .none` / stage `0`.
+- Keep `Hb : bootPreU γd γc d0` in `BootFreshWalkG.lean` arm 3, pass `osAUncX (openStep)` and `£ 4` into `walU.backendHard.spec`, and discharge `bh` at `FDB` in a new `m1/DataBornBh.lean` consuming `WalUHardVse.walHardU_vse` and `BootstrapBackendVse.bootstrapBackend.wp_proofVse`.
 ### 2026-12-13 · I-S, I-B · Account for both invariant openings in the live snapshot take
 
 - `SrvStore.take.law` previously accepted one later credit. The born store's

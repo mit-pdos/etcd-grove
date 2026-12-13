@@ -229,7 +229,8 @@ backend open's crash tag `some i0` and the created WAL `h`, the WAL's lend `(R.F
 back, the code's WAL half at `made`, and receipt 0. Proof-internal: no statement law (4) exposes names it. -/
 abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd : GName)
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
@@ -241,7 +242,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗
       memberInvU R.K (RHf (G := hG.goose_globalGS) R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
-      ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
+      ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗

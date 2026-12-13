@@ -148,8 +148,13 @@ theorem dataBorn.finalize_stage (c : DataNU) (img : GooseLocalGS GF → w64 → 
     iframe Hbit Hpf2
     iexists BornPh.run u rp
     isimp only [dataBodyB] at Hbody
+    icases Hbody with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf, Hrest⟩, Hsn, Hfl⟩
     isimp only [dataBodyB]
-    iframe Hv2 Htr Hbody
+    iframe Hv2 Htr Hsn Hfl
+    isplitr; · ipureintro; exact hpr
+    iexists R, jd, jm, js, i0', hd, hm, hs, γt', γk, γl, γh, γc', nl
+    iframe Hrest
+    ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1, by decide⟩
   imodintro
   iframe Hv Ho Hnc Hlb2
 

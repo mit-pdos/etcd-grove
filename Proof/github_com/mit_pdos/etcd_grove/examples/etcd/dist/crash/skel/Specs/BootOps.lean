@@ -236,12 +236,22 @@ abbrev walU.Unsaved.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (⌜¬ (b = true ∧ err = GoInterface.nil)⌝ ∗ W.walHardU γw) }}
 
 /-- **`bootstrapBackend(cfg, true)` at a torn first `Save`** (`bootstrap.go:101`; robust `bootFirstG.haveBackend.law`):
-on `walHardU` and the data store's handle, an error, or `walHardBU` at the record `bkl`. -/
+on `walHardU` and the data store's handle (with the snapshotter, certificate, link, bounds, configuration, disk premises
+and credits mirroring `dataU.bootstrapBackend.spec`), an error, or `walHardBU` at the record `bkl`. -/
 abbrev walU.backendHard.spec (W : WalUI GF) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Prop :=
-  ∀ γw γd : GName,
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (γw γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      W.walHardU γw ∗ D.isDataStoreUS γd }}
+      ⌜bootCfgOk cfg ∧ cfg.DataDir'.length < 2 ^ 60 ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
+        storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗
+      W.walHardU γw ∗ D.isDataStoreUS γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗
+      Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
+        (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M ∗
+      D.openLinkU Lk ∗ Lk.B ∗
+      (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ W.walHardBU γw bkl }}
