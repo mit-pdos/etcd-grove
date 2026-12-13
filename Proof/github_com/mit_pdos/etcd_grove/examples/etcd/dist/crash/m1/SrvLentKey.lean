@@ -20,17 +20,19 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 
 /-- I-L. Read the registered store under the commit mask. Agree both
 mirrors, rule out pending writes with the lock, and return every share.
-The compaction mirror is independent of the log mirror. -/
+The compaction mirror is independent of the log mirror. Reg names
+the registration's lock, which may be hidden by srvShareQ. The observation
+frames its own Pk throughout. -/
 theorem obsInX_mvccImage (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvccState_reachable.law (GF := GF)) (Hc : mvccImage_commitE.law (GF := GF))
     (E : CoPset) (hk : ↑kvsN ⊆ E) (hm : ↑mvccN ⊆ E ∖ ↑kvsN)
     (kv : GoInterface) (γm : MvccName) (γr : ReadNames) (on : Bool) (γs : KVSNames)
     (bk : mvcc.KBReal) (Pk : IProp GF) (S : Data) (X : VData)
-    (q ql qc : Qp) (log : mvcc.Log) (pd : Option (List mvcc.Change)) (c : Int) :
-    kvStoreInv kv γm γr on γs ∗ mvccBackend γm q (etcdStorage bk) Pk ∗
+    (q ql qc : Qp) (log : mvcc.Log) (pd : Option (List mvcc.Change)) (c : Int) (Reg : IProp GF := Pk) :
+    kvStoreInv kv γm γr on γs ∗ mvccBackend γm q (etcdStorage bk) Reg ∗
       ghostVar γs.st ql (log, pd) ∗ ghostVar γs.cr qc c ∗
       obsInX bk.γB bk.P (mvccW bk.gx) Pk S X ={E}=∗
-    mvccBackend γm q (etcdStorage bk) Pk ∗
+    mvccBackend γm q (etcdStorage bk) Reg ∗
       ghostVar γs.st ql (log, pd) ∗ ghostVar γs.cr qc c ∗
       obsInX bk.γB bk.P (mvccW bk.gx) Pk S X ∗
       ⌜pd = none ∧ imageStOk log c⌝ ∗ □ mvccRegd bk ∗ ∃ u : Bool, □ mvccImage S log c u := by
@@ -46,7 +48,7 @@ theorem obsInX_mvccImage (Hp : mvcc.api.persistent.law (GF := GF))
   icombine Hcr Hc' gives %hc
   ihave ⟨Hs, %hf⟩ := mvccState_facts Hr kv γm σ $$ [Hs]
   · iframe Hm Hs
-  imod Hc (E ∖ ↑kvsN) kv γm σ q bk Pk S X hm $$ [Hs HB HW Hv Hd Hf] with
+  imod Hc (E ∖ ↑kvsN) kv γm σ q bk Reg S X hm $$ [Hs HB HW Hv Hd Hf] with
     ⟨Hs, HB, HW, Hv, Hd, Hf, %hp, #Hreg, %u, #Himg⟩
   · iframe Hm Hs HB HW Hv Hd Hf
   imod Hclose $$ [Hs Hst Hcr Hsl Hnl] with -
@@ -169,11 +171,11 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [raftAsm : go_et
 /-- I-L. The claim key belongs to the registered backend's hook keys.
 Return both owners of the claim mirror after comparing them. -/
 theorem obsInX_metaClaim (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal)
-    (hP : ciKeys bk.P) (Ir : IProp GF) (Q : w64 → IProp GF) (S : Data) (X : VData) (a : w64) :
+    (hP : ciKeys bk.P) (Ir : IProp GF) (Q : w64 → IProp GF) (S : Data) (X : VData) (a : w64) (qa : Qp := (1 : Qp).half) :
     obsInX bk.γB bk.P (mvccW bk.gx) (batchLockInv (γ.withPh π) (metaTMR cl π bk.γB bk.P Ir Q)) S X ∗
-      dghostVar π.ck (DFrac.own (1 : Qp).half) a ⊢
+      dghostVar π.ck (DFrac.own qa) a ⊢
     obsInX bk.γB bk.P (mvccW bk.gx) (batchLockInv (γ.withPh π) (metaTMR cl π bk.γB bk.P Ir Q)) S X ∗
-      dghostVar π.ck (DFrac.own (1 : Qp).half) a ∗
+      dghostVar π.ck (DFrac.own qa) a ∗
       ⌜metaIs S (metaIdx S, metaTermOf S) ∧
         claimNum (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
           go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = a⌝ := by

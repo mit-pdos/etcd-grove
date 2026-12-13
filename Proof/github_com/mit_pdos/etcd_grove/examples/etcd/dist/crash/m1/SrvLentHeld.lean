@@ -78,12 +78,12 @@ theorem obsInX_held (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (bk : mvcc
 
 /-- I-L. The live writer's registration at the stored prefix. Only the
 fractions needed for agreement cross the hook boundary. -/
-def heldWriter (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (Pk : IProp GF) (m : w64) : IProp GF :=
+def heldWriter (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (m : w64) : IProp GF :=
   iprop(∃ (kv : GoInterface) (γm : MvccName) (on : Bool) (γs : KVSNames)
-      (q ql qc : Qp) (B : List EntryModel) (pd : Option (List mvcc.Change)),
+      (Reg : IProp GF) (q ql qc qa : Qp) (B : List EntryModel) (pd : Option (List mvcc.Change)),
     □ kvStoreInv kv γm γr on γs ∗ srvRLogLb γr.raft B ∗ ⌜uint.nat m = B.length⌝ ∗
-    mvccBackend γm q (etcdStorage bk) Pk ∗ ghostVar γs.st ql (kvModel γr.kv B, pd) ∗
-    ghostVar γs.cr qc (crevOf γr.kv B) ∗ dghostVar π.ck (DFrac.own (1 : Qp).half) (kvClaim γr.kv B))
+    mvccBackend γm q (etcdStorage bk) Reg ∗ ghostVar γs.st ql (kvModel γr.kv B, pd) ∗
+    ghostVar γs.cr qc (crevOf γr.kv B) ∗ dghostVar π.ck (DFrac.own qa) (kvClaim γr.kv B))
 
 /-- I-L, I-F. The hook retains the writer gate and the term evidence.
 At zero the initialized writer must distinguish its rest image from
@@ -101,19 +101,19 @@ theorem heldWriter_rows (Hp : mvcc.api.persistent.law (GF := GF))
     (hP : ciKeys bk.P) (S : Data) (X : VData) (hi0 : uint.nat (metaIdx S) = 0 → restImgI γr k0 [] S) :
     let Pk := batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π bk.γB bk.P Ir Q)
     let O := obsInX bk.γB bk.P (mvccW bk.gx) Pk S X
-    O -∗ heldWriter γr π bk Pk (metaIdx S) ={(⊤ ∖ ↑bk.γB.db.ns) ∖ ↑cmtN}=∗
-      O ∗ heldWriter γr π bk Pk (metaIdx S) ∗ hkSavedRows γr k0 S := by
+    O -∗ heldWriter γr π bk (metaIdx S) ={(⊤ ∖ ↑bk.γB.db.ns) ∖ ↑cmtN}=∗
+      O ∗ heldWriter γr π bk (metaIdx S) ∗ hkSavedRows γr k0 S := by
   intro Pk O
   iintro Ho Hw
   iunfold heldWriter at Hw
-  icases Hw with ⟨%kv, %γm, %on, %γs, %q, %ql, %qc, %B, %pd, #Hi, #HB, %hi, Hbe, Hl, Hcr, Hck⟩
+  icases Hw with ⟨%kv, %γm, %on, %γs, %Reg, %q, %ql, %qc, %qa, %B, %pd, #Hi, #HB, %hi, Hbe, Hl, Hcr, Hck⟩
   rw [hns]
   obtain ⟨hk, hm⟩ := srvLentKey_mask path
   imod obsInX_mvccImage Hp Hr Hc _ hk hm kv γm γr on γs bk Pk S X q ql qc
-    (kvModel γr.kv B) pd (crevOf γr.kv B) $$ [Hbe Hl Hcr Ho] with
+    (kvModel γr.kv B) pd (crevOf γr.kv B) Reg $$ [Hbe Hl Hcr Ho] with
       ⟨Hbe, Hl, Hcr, Ho, %hf, -, %u, #Himg⟩
   · iframe Hi Hbe Hl Hcr Ho
-  ihave ⟨Ho, Hck, %hmeta⟩ := obsInX_metaClaim γr.raft.raft.cl γ π bk hP Ir Q S X (kvClaim γr.kv B)
+  ihave ⟨Ho, Hck, %hmeta⟩ := obsInX_metaClaim γr.raft.raft.cl γ π bk hP Ir Q S X (kvClaim γr.kv B) qa
     $$ [Ho Hck]
   · iframe Ho Hck
   ihave ⟨Ho, Hpair⟩ := obsInX_ciPair γr.raft.raft.cl γ π bk.γB bk.P hP (mvccW bk.gx) Ir Q S X $$ Ho
@@ -121,7 +121,7 @@ theorem heldWriter_rows (Hp : mvcc.api.persistent.law (GF := GF))
   iframe Ho
   isplitl [Hbe Hl Hcr Hck]
   · iunfold heldWriter
-    iexists kv, γm, on, γs, q, ql, qc, B, pd
+    iexists kv, γm, on, γs, Reg, q, ql, qc, qa, B, pd
     iframe Hi HB Hbe Hl Hcr Hck
     ipureintro; exact hi
   iunfold hkSavedRows
@@ -145,7 +145,7 @@ theorem cmtLastLawR_registered (Hp : mvcc.api.persistent.law (GF := GF))
     (c : DataNU) (hc : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
     (γc γb : GName) (r : Option Nat) (Pr : GMap GoString BktData → IProp GF) :
     let L := fun T => batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π bk.γB bk.P Ir T)
-    let R := heldWriter γr π bk (L Q)
+    let R := heldWriter γr π bk
     srvRaftLogInv γr.raft ⊢
       cmtLastLawR bk.γB bk.P (mvccW bk.gx) (L (fun i => iprop(Q i ∗ R i))) Pr
         (kbStageB c γc γb r) (registeredHk γb γr k0 (uint.nat π.m0.1) bk.P) (srvFloorLast π.q) := by
