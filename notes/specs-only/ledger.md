@@ -47554,3 +47554,14 @@ least the old realizations. No change to the final statement, an axiom or truste
   gains `k` only after `restDBwP_crash` (and `restDBwP_pr`, `restDBwP_rm_monoNat`, `bornRest_crash`,
   `DataBornCrashU`'s rest lemma) take any `K`: adding the field first breaks `bornRest_crash`'s use
   (`DataBornCrash.lean:1498`).
+- **Addendum 2 (lead 25, 2026-12-13, before the edit).** The link window's facts go into `probeAgree P jd hd om os K`
+  (a new last argument, default `none`), as two conjuncts after the probe window's: `linkAt K false = true → os = none`
+  (finding (b)) and `linkAt K true = false`. The second is new: lead 24's `lvlLink` cannot hold a pending `snap` link,
+  because its `o` is `os` and the snapshot directory's row holds `osSpineDur jd [member, snap]`, which is durable;
+  once `mkdir` has made `snap`, `linkPend` would need `os = some`, while the durable spine says the link is already
+  made. So the snapshot link is never pending at rest. `bootstrapSnapshot`'s window (item 5) chooses its own shape,
+  for example a pending row for the snapshot directory below `os = none`. `restDBwP_crash` then takes any `K`: at
+  `K = some false` (the member link pending, `os = none`), the `.only [member]` half joins `osClaims`. If its crash
+  value is nothing, depth 0 follows (the member claim is dropped). If it is the directory, depth 1 follows, with the
+  link from the crashed entry (`crashK.osNames_fresh_dur`). Untrusted: these are the born store's representation,
+  outside A's type.
