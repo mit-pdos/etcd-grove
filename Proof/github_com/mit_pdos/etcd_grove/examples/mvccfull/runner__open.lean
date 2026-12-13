@@ -133,7 +133,7 @@ theorem runner.open.wp_proof
       (by dsimp only; decide))
     $$ [Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
-      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -, HltO, #HltPs⟩
+      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -, HltO, #HltPs, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
     isplitr
@@ -193,7 +193,7 @@ theorem runner.open.wp_proof
   wp_auto
   have hW0 : sint.Z (W64 0) = 0 := rfl
   by_cases hb : 0 < sint.Z cfg.CompactionBatchLimit' <;>
-    simp only [hW0, hb, decide_true, decide_false] <;> wp_auto
+    simp only [hW0, hb, _root_.decide_true, decide_false] <;> wp_auto
   all_goals
     -- `m.kv = mvcc.New(x.lg, m.be, m.le, scfg)`
     -- (premise fixes 6) the runner's logger, a zap logger
