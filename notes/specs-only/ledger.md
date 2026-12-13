@@ -48534,3 +48534,23 @@ no DataBorn edit.** Untrusted throughout; no statement in theorem A's closure mo
   the data side (agy-1): keep `dataInvB`'s and `dataAllocB_pinned`'s shapes through the opener P0 port, or name the
   replacement.
 Decision: G3 landed; G1 next (as scoped above); the gate's `floor` to be restated with codex-1 at the second test.)
+
+## 2026-12-13 — W45 P1.c′, the deposited durability record (#92 7667291274)
+
+I-W, I-R. One store owns the handed kit, stop and crash rights and one credit.
+Index WalKeepR.storeDurR by the commit lower bound and the pure fact known
+about the deposit (kit, handle, handed metadata, history and mark). Defaults
+retain W33's bootLen and nonempty synced prefix verbatim. Create instead
+pins the actual kit and handle with its own metadata, [] and mark zero at
+bound zero. This deposit says nothing about the cut of a later crash.
+It does not grant savedBootR or weaken the restart path.
+
+Use WalU.w33SlotsU once at the fresh allocation. Fill the history slot
+with Create's history, init, the one-shot and the actual history name.
+Fill the bind slot with the snapshot location, data generation, kit commit
+name and arm. Return the pin halves at the actual handle, the persistent
+allocatedR, sdAtR and storeBindR, and the history owner handle. The server
+retains its view and app token. No additional abstract WAL share is allocated.
+The one-shot may be allocated directly in its final state at this deposit,
+since neither a pending claim nor a history record has been issued yet.
+All changes are to proof-side store representation and clients.
