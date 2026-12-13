@@ -12,6 +12,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFinalize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornClose
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -97,13 +98,12 @@ theorem wal_dataB_mask : (↑WalU.walStoreUN : CoPset) ⊆ (dataMB \ ↑memberUN
   exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
     ⟨hs.1, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩
 
-/-- I-F, I-B, I-S. The born data store's (`FDB`) first-start operations, at their `skel/Specs/BootOps.lean` statements
-(`touchData`, `touchMember`, `bootstrapSnapshot`, `removeBackendDurably`, `bootstrapBackend`, D53/D54 and their
-neighbours), with the snapshotter's law and the server's rows that read `FDB.snapU` (`snapIs`, G2's
+/-- I-F, I-B, I-S. The born data store's (`FDB`) first-start operations not yet proved, at their
+`skel/Specs/BootOps.lean` statements (`touchMember`, `bootstrapSnapshot`, `removeBackendDurably`, `bootstrapBackend`;
+`touchData` is `dataU.touchData_holdsB`, kveq-data `ced73cf20b0`), with the snapshotter's law and the server's rows that read `FDB.snapU` (`snapIs`, G2's
 `dataU.serverRows.law`). The Data/K1 lead's (`DataBornTouch`, #92 7665605589's five born-store operations); the
 fresh walk takes them until they land, never theorem A. -/
 structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
-  td : ∀ cfg, R.cfgOk cfg → dataU.touchData.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   tm : ∀ cfg, R.cfgOk cfg → dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   rm : ∀ cfg, R.cfgOk cfg → dataU.removeBackendDurably.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
@@ -145,7 +145,8 @@ theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     rm := hOps.rm
     bb := hOps.bb
     sn := hOps.sn
-    td := hOps.td
+    td := fun cfg hc => dataU.touchData_holdsB u im sameImage p L cfg hc.1.symm
+      (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
     tm := hOps.tm
     fin := fun cfg _ => dataBorn.finalize_wp u im sameImage p L cfg bootstrappedCluster.wp_Finalize
     close := dataBorn.backendClose_wp u im sameImage p L bootstrappedBackend.wp_Close
