@@ -49804,3 +49804,15 @@ the update in its pre). At the server's `Pr := srvPr γr k0 γls` the update hol
 `srvPr_rbUpdS_memBkts`: the same committed prefix, the image's arm has the membership buckets already, the boot window's
 creates them empty). Why true of Go: `Finalize`'s one write is `MustCreateBackendBuckets`'s creation of the absent
 membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.specFresh` is a proved callee, not a premise.
+
+## DataBorn `backendRowsB`, `bkCloseB`, `dataBorn.finalize_wp`, and `X04.fresh_walk` off `Pr := True` (agy-1, 2026-12-13)
+
+- **Spec.** `m1/DataBornFreshUI.lean` (`bkCloseB`, `backendRowsB`, `backendB`), `m1/DataBornClose.lean` (`dataBorn.backendClose_wp`), `m1/DataBornFinalize.lean` (`dataBorn.finalize_wp`), and `skel/RealWalkLinked.lean` (`X04.fresh_walk`). All untrusted defs/proofs outside `etcdBootCOff_img`'s closure; no axiom, trusted model, `etc/tcb-baseline.txt`, or final statement touched.
+- **Defect.** `backendRowsB` still kept `newPostKM` and `bootNewPostIn` at default `Pr := True, Hk := True`, `backendB` carried legacy `bkCloseU` at `Pr := True`, and `dataBorn.finalize_wp` / `X04.fresh_walk` took `bootstrappedCluster.Finalize.spec` / `wp_Finalize` at `Pr := True`. Once `bootstrapBackend.spec`'s first-start arm opens at `Pr γ := srvPr γr k0 γ.ph.ls` and existential `Hk` (`OpenCertLaw.openCertB_bootOpenLaw`, `z4-t3-open` `eb60e9e6ee0`), `Pr` cannot be weakened inside the batch mutex, so `FDB`'s `bootstrapBackend`, `Finalize`, and `Close` must carry `Pr := srvPr γr k0 γA.ph.ls` and `Hk` end-to-end.
+- **Change.**
+  1. `m1/DataBornFreshUI.lean`: add `bkCloseB` (like `bkCloseU`, quantifying `Pr : GMap GoString BktData → IProp GF` existentially for `isBackend` and `isStopChansM`, matching `bootstrappedBackend.Close.spec`) and use it in `backendB`; move `backendRowsB` to bind `(γr : ReadNames) (k0 : Nat) (Hk : backend.Data → IProp GF)` and carry `Pr := srvPr γr k0 γA.ph.ls` and `Hk` uniformly across `cmtInvKc`, `newPostKM`, and `bootNewPostIn` (matching `bootstrapBackend.spec`'s post at `bootOpenLaw`).
+  2. `m1/DataBornClose.lean`: unpack `bkCloseB` and pass its `Pr` to `bootstrappedBackend.Close.spec` (which already quantifies `Pr`).
+  3. `m1/DataBornFinalize.lean`: generalize `newPostKM_bootLeft_joinB` and `bootNewPostIn_bootLeft_splitB` over `(Pr, Hk)`; move `dataBorn.finalize_wp` to take `bootstrappedCluster.Finalize.specPr` and discharge its `rbUpdS` precondition via `SrvPrFinalize.srvPr_rbUpdS_memBkts γr k0 γA.ph.ls (backend.rbData d.P D)`.
+  4. `skel/RealWalkLinked.lean`: pass `bootstrappedCluster.wp_FinalizePr` in `X04.fresh_walk`.
+- **Why still true of Go.** `MustCreateBackendBuckets` creates absent membership buckets empty, preserving `srvPr γr k0 γA.ph.ls` (`SrvPrFinalize.srvPr_rbUpdS_memBkts`); `bootstrappedBackend.Close` never reads `Pr`.
+- **Direction & risk.** Strictly untrusted defs/proofs; `DataUI`, `Finalize.spec`, `bootstrappedBackend.Close.spec`, and `etcdBootCOff_img`'s closure are unchanged.
