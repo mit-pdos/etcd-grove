@@ -275,7 +275,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
         (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName) (γr : ReadNames) (k0 : Nat)
         (Hk : backend.Data → IProp GF) (gic gout γt : GName),
         ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
-        bootBackendRows cfg bk γA cil d p.cl (Lk := Lk)
+        bootBackendRows cfg bk γA cil d p.cl (Lk := Lk) (rd := true)
           (Hp := iprop(∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeft p.N) d.be
@@ -310,7 +310,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
   icombine Hbk Hbk0 gives %hbk
   have heq : bk = bk0 := hbk
   subst bk0
-  icases bootBackendRows_beB _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
+  icases bootBackendRows_beB _ _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
   have hptr : d.be = be := go.intoVal_inj ((interface_mkOk_inj _ _ _ _).1 (hf.1.symm.trans hbe)).2
   obtain ⟨hγB, -, -, hdat⟩ := hp
   subst hγB

@@ -555,7 +555,9 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
 abbrev bootstrapBackend.specRestartAtMPr (nt : Bool)
     (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF) : Prop :=
+    (Tk : w64 → IProp GF)
+    -- (I-R; D67 lead 13) the boot's meta-read mode, as `specRestartAtM`'s
+    (rd : Bool := false) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
     (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI)
@@ -640,7 +642,7 @@ abbrev bootstrapBackend.specRestartAtMPr (nt : Bool)
                 (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                   (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync' (fun _ => Qc0) i0
                   md0 (fun _ => Pr γA) (fun _ => Hk d.γB))
-                (Lk := Lk) ∗
+                (Lk := Lk) (rd := rd) ∗
               bootBackendNewM cl N γA d Dn (md0.at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr γA) (Hk := Hk d.γB) ∗
               (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
                 ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') c1 js F R')) ∨
@@ -652,7 +654,7 @@ abbrev bootstrapBackend.specRestartAtMPr (nt : Bool)
                   (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                     (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
                     (QcJ σ.base.index') i1 (bmJ σ.base.index' Ds is) (fun _ => Pr γA) (fun _ => Hk d.γB))
-                  (Lk := Lk) ∗
+                  (Lk := Lk) (rd := rd) ∗
                 bootBackendNewM cl N γA d Dn ((bmJ σ.base.index' Ds is).at i1).tagOf (Ir := Ir) (Q := Q)
                   (Pr := Pr γA) (Hk := Hk d.γB)))) ∨
       (⌜err = GoInterface.nil ∧ nt = false⌝ ∗ walAreaHeld a qp ∗ FwT a id cid σ Hs ∗
@@ -664,9 +666,9 @@ abbrev bootstrapBackend.specRestartAtMPr (nt : Bool)
 theorem bootstrapBackend.specRestartAtM_of_Pr (nt : Bool)
     (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF)
-    (h : bootstrapBackend.specRestartAtMPr (GF := GF) (hG := hG) nt Fw FwT Ph Tk) :
-    bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
+    (Tk : w64 → IProp GF) (rd : Bool)
+    (h : bootstrapBackend.specRestartAtMPr (GF := GF) (hG := hG) nt Fw FwT Ph Tk rd) :
+    bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk rd := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q Fx md0 i0 Qu0 Qc0 Qs Kp c1 s1 F c2 s2 bmJ QuJ QcJ QrJ
     hdd hcfg hN hdbo hnt hc1 hc2 hQ hEx
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfx, HnewF, #Hic0, #HicJ, #Hstop, HKp, #HrecL, #Hpr0, Hfiles,
