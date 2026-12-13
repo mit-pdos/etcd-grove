@@ -80,7 +80,10 @@ abbrev ImgR.dataHandoverAt.spec (P : GooseLocalGS GF → GName → GName → IPr
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
       ∃ (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
-        DS ∗ tokD ∗ R.CodeDF L γd γf bk ∗ R.PinT L γf
+        DS ∗ tokD ∗ R.CodeDF L γd γf bk ∗ R.PinT L γf ∗
+        -- (I-W; WAL lead 19, ledger "W02's `hWh` realized at the member") the boot pin the pending slot freezes, at an
+        -- unsynced WAL: `WLb`'s boot arm gives only `0` (the WAL's handover reads it)
+        ∃ w0 : Perennial.EtcdGrove.Robust.WalAbs, R.WB L γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (R.K.αw w0)⌝
 
 /-- (I-B, I-S; W45 Addendum 7, P1.b′: the floor is known from the store's allocation on) **D59 at a pinned floor**: some
 persistent pin `P L γd γf` refining `pinF` that the data store's pre-open handle (`codeFresh`'s `isDataStoreU γd`) names, and the
@@ -102,21 +105,22 @@ lender") It opens the member invariant (one credit): arm `U` is refuted by recei
 the cell's StartNode arm, so the cell holds `PreR ∗ γs`. The mark `RH` and `γs` go to the WAL's handover (with the
 second credit), and `RHf` is closed with the mark it returns. -/
 theorem fresh_handoverAt (P : GooseLocalGS GF → GName → GName → IProp GF) (hDhA : ImgR.dataHandoverAt.spec R P)
+    [lctx : GoLocalContext]
     (Rc : GooseLocalGS GF → GName → GName → IProp GF) (hWh : ImgR.walHandover.spec R Rc)
     [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
-    (L : GooseLocalGS GF)
+    (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx)
     (γw γd γc γt γa γh γp γl γs γf : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (C : List R.K.P.Ent) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ memberInvU R.K (RHf R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa -∗
-      £ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗ □ Rc L γw γf -∗
+      £ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗ □ Rc L γw γf -∗ □ R.rows L -∗
       P L γd γf -∗ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗
       notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
       (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw γf h ∗ R.CodeDF L γd γf bk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iintro #Hmi Hlc Hlc2 #HnU #HRc HP #Hcell Hth Hnc #H0 #HC Hwh Hds Hbk
+  iintro #Hmi Hlc Hlc2 #HnU #HRc #Hrows HP #Hcell Hth Hnc #H0 #HC Hwh Hds Hbk
   unfold memberInvU
   imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hmi with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
@@ -155,11 +159,11 @@ theorem fresh_handoverAt (P : GooseLocalGS GF → GName → GName → IProp GF) 
     · iframe Hts Htp
   imod Hx with ⟨Hts, Htp⟩
   imod hDhA L ((⊤ \ ↑memberUN) \ ↑freshCellN) γd γf bk Lk Ir cfg $$ HP Hds Hbk HPd
-    with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD, HPT⟩
-  imod hWh L γw γd γf γs h C $$ Hwh HPw HC HPT HRc Hrh Hts HnU Hlc2 with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW, Hrh⟩
+    with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD, HPT, HWB⟩
+  imod hWh L γw γd γf γs h C hL $$ Hwh HPw HC HPT HRc Hrows HWB Hrh Hts HnU Hlc2 with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW, Hrh⟩
   imod Hclose2 $$ [HWK HDS HtW HtD Hth] with -
   · inext; iright; ileft; iexists γf, WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
-    ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩
+    ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, by subst hL; exact hDS.2⟩
   imod Hclose $$ [Hd Ha Hwh2 Htk Hrh Htp] with -
   · inext; iright; ileft; iexists d, A, Cl; iframe Hd Ha Hrs HCl Hwh2 Htk
     isplitr
@@ -301,6 +305,8 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     -- (I-S, I-W; WAL lead 17, ledger "W02's `hWh`: P1 fails …", A) raft's lend's hook at the floor is the seam's
     (hSdL : ∀ L γw γd γf, (KS L γw γd γf).Sd = SdL L γf)
     (hPreT : ∀ L γw γd, Timeless (R.PreW L γw) ∧ Timeless (R.PreD L γd))
+    -- (I-W; WAL lead 19) the rows are persistent (`FreshSpecs.rowsP`): the WAL's handover reads them
+    (hRowsP : ∀ L, Persistent (R.rows L))
     -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook") the received row at the seam's hook
     (hRecv : ImgR.freshRecv.spec R KS γsd c (memberIdD d i)) :
     newServerFresh.toHandover R KS γsd c d bl i := by
@@ -312,6 +318,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- against the core's (at `atCtx L`) unfolded `isPkgInit` (> 300 GB, 2026-12-11)
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   intro HEnvOff
+  haveI : ∀ L, Persistent (R.rows L) := hRowsP
   obtain ⟨Hcok, Hγb, Hbf⟩ := hSO
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf
   have γmv : mvcc.api.MvccName := Classical.choice hnn.1
@@ -321,7 +328,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   iunfold codeFresh
   iintro Hcode
   icases Hcode with ⟨%γw, %γds, %γc, %γmt, %γma, %γh, %γp, %γcl, %γst, %γr, %x, %dd0, Hws, Hds, #Hmi, Hbpre,
-    #Hcell, Hth, Hts, Hvac, Hreg, Hrun, Hrows⟩
+    #Hcell, Hth, Hts, Hvac, Hreg, Hrun, #Hrows⟩
   icases (hRows ⟨fl, lctx, nh, gs, th, cr⟩) $$ Hrows with %hRows'
   -- (R1) the prefix's invariant from the data store's handle; the run's request-id key and store log
   icases (BI.persistent_entails_left (hPfx ⟨fl, lctx, nh, gs, th, cr⟩ γds)) $$ Hds with ⟨Hds, #Hpi0⟩
@@ -584,8 +591,8 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       haveI : ∀ L γ, Timeless (R.PreD L γ) := fun L γ => (hPreT L γ γ).2
       ihave #HC : R.K.Clb [] $$ []
       · iapply hClb
-      imod (fresh_handoverAt R P hDhA Rc hWh ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γc γmt γma γh γp γcl γst
-        γf hl bkl _ (fun _ => iprop(True)) [] _) $$ Hmi Hlc1 Hlc2 HnU HRc HPf Hcell Hth' Hnc H0' HC Hwh HdsO' Hbk
+      imod (fresh_handoverAt R P hDhA Rc hWh ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γds γc γmt γma γh γp γcl γst
+        γf hl bkl _ (fun _ => iprop(True)) [] _) $$ Hmi Hlc1 Hlc2 HnU HRc Hrows HPf Hcell Hth' Hnc H0' HC Hwh HdsO' Hbk
         with ⟨Hnc, Hcw, Hcd⟩
       imodintro
       iframe Hnc

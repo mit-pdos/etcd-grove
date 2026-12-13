@@ -323,7 +323,10 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       bootCert.law ((member c d bl i a).FD L))
     (hOpsOpen : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       BornOpsOpen (member c d bl i a) L)
-    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd))
+    -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` and W18' (`hcw`)
+    (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
+    (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
+      codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
     (hStart : freshSeam.law (member c d bl i a) a.seams (memberDataNU c d bl i).γsd ∧
       ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -334,7 +337,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
   newServerFresh_law_of_handover _ _ _ c d bl i
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
       (fun L hl => bornOps_at_FDB c d bl i a L (hOpsOpen L hl))
-      (fun L hl _ => hCreate hWE hRA L hl) hWh (dataHandoverPin c d bl i a hlb hcd) hsd)
+      (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb hcd) hsd)
     hStart.1 (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)

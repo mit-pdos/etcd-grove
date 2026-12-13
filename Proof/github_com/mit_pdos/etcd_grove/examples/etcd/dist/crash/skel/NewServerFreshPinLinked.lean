@@ -51,13 +51,13 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
               (fun w' d' => RestDBw c img eqD w' L' d')⌝ ∗
         DS ∗ tokD ∗
         codeDFB c img eqD L γd γf (walLbF (P := skelP) walOf γf) bk ∗
-        walPinPend γf := by
+        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hpin _ Hho Hpre
   iunfold backendHoB at Hho
   icases Hho with ⟨%γf1, %g, %x, %γB, %u, #Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hcl⟩
   iunfold PreDB at Hpre
-  icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend⟩
+  icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, Hwb⟩
   ihave %heqf := bornPinD_agree γd γf1 γf0 $$ Hbd Hbd0
   subst heqf
   ihave %heqp := bornPinD_agree γd γf γf1 $$ Hpin Hbd
@@ -73,9 +73,12 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl
   iframe Htok Hpend
-  iunfold codeDFB
-  iexists g, x, γB, u
-  iframe HDS Hv Hbh
+  isplitr [Hwb]
+  · iunfold codeDFB
+    iexists g, x, γB, u
+    iframe HDS Hv Hbh
+  icases Hwb with ⟨%w0, #Hb0, %hw0⟩
+  iexists w0; iframe Hb0; ipureintro; exact hw0.2
 
 end handoverAt
 
@@ -120,7 +123,7 @@ theorem dataHandoverPin
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
-      $$ HP HO Hho Hpre with ⟨%DS, %tokD, %hDS, HDS, Htok, Hcode, Hpend⟩
+      $$ HP HO Hho Hpre with ⟨%DS, %tokD, %hDS, HDS, Htok, Hcode, Hpend, Hwb⟩
   imodintro
   iexists DS, tokD
   isplitr
@@ -154,8 +157,13 @@ theorem dataHandoverPin
     · ipureintro; exact hok
     iExactEq Hdr; rfl
   iframe HDS Htok Hpend
-  rw [hcd, hlbEq]
-  iexact Hcode
+  isplitl [Hcode]
+  · rw [hcd, hlbEq]
+    iexact Hcode
+  icases Hwb with ⟨%w0, #Hb0, %hw0⟩
+  iexists w0
+  iframe Hb0
+  ipureintro; exact hw0
 
 end X04
 end member

@@ -35,6 +35,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataU
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
 
 @[expose] public section
 
@@ -85,6 +86,43 @@ def codeWFM (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (γsd : GName) (L : G
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   walCodeOR ℓ γw cl nid (bkImage.srvSnapSd γsd γf) h
+
+open WalKeepR in
+/-- (I-W; WAL lead 19, ledger "W02's `hWh` realized at the member") **The lend's fresh records unfold to the store's
+records** `sdAtR`, `storeBindR` and `allocatedR` (the give's `WalU.w33SlotsU_fresh`). -/
+theorem freshRecU_recs (L : GooseLocalGS GF) (γw γsd γf : GName) (νk : WalNamesK GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    WalU.freshRecU (GF := GF) γw γsd γf νk ⊢ sdAtR γw γsd γf ∗ storeBindR γw νk.γc νk.x ∗ allocatedR γw := by
+  iintro #H
+  iunfold WalU.freshRecU at H
+  icases H with ⟨#Hb, %γt, %γa, #Hh, #Ha⟩
+  isplitr
+  · iunfold sdAtR; iexists νk.γc, νk.x.toList; iexact Hb
+  isplitr
+  · iunfold storeBindR; iexists γsd, γf; iexact Hb
+  iunfold allocatedR
+  iexists [], RaftState.init, γt, γa, νk.γs
+  iunfold histRecR
+  iframe Hh Ha
+
+open WalKeepR in
+/-- **W18', `ImgR.CodeWF` at a member's first start** (I-W; WAL lead 19, ledger "W02's `hWh` realized at the member",
+after lead 15's "P1 fails at `storeInvR`'s allocation"): no `storeInvR` exists before the first `Save`, so the fresh
+handle is the lent store's own records: the WAL handle at the Go pointer `h` (`walHandleHoU`, the store `γw`'s), and,
+at raft's deposit `νk` and the lent WAL `wh` (the lender's arm B), the store's binding to the snapshot directory `γsd`
+at the floor `γf`, its binding to `νk`'s commit bound and crash names, its allocated history, the area's persistent
+part, the generation's shot WAL pin at `(γw, νk.γc)` and raft's handed mark. Persistent. These are `seamQo`/`seamQs`'s
+records at `(νk, wh)`; that `νk` and `wh` are the started node's (`γrn.walK`, `γrn.wal.h`) is `freshSeam.law`'s
+caller tie, not this handle's. -/
+def codeWFL (ℓ : WalU.WalLoc) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) (h : Loc) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iprop(WalU.walHandleHoU ℓ γw h ∗ ∃ (νk : WalNamesK GF) (wh : WalH GF),
+    sdAtR γw γsd γf ∗ storeBindR γw νk.γc νk.x ∗ allocatedR γw ∗ WalU.walAreaKeepU ℓ wh.toWalA ∗
+    walPinF γf (γw, νk.γc) ∗ walHandedK νk γw wh.md)
+
+instance codeWFL_persistent (ℓ : WalU.WalLoc) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) (h : Loc) :
+    Persistent (codeWFL (G := G) ℓ γsd L γw γf h) := by
+  unfold codeWFL; infer_instance
 
 end walM
 

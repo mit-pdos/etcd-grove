@@ -226,13 +226,13 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
               (fun w' d' => RestDBw c img eqD w' L' d')⌝ ∗
         DS ∗ tokD ∗
         codeDFB c img eqD L γd γf (walLbF (P := skelP) walOf γf) bk ∗
-        walPinPend γf := by
+        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro _ Hho Hpre
   iunfold backendHoB at Hho
   icases Hho with ⟨%γf, %g, %x, %γB, %u, #Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hcl⟩
   iunfold PreDB at Hpre
-  icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend⟩
+  icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, Hwb⟩
   ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
   subst heqf
   obtain rfl : g = g0 := gnAtB_agree hgn hgn0
@@ -246,9 +246,12 @@ theorem dataBorn_handover (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl
   iframe Htok Hpend
-  iunfold codeDFB
-  iexists g, x, γB, u
-  iframe HDS Hv Hbh
+  isplitr [Hwb]
+  · iunfold codeDFB
+    iexists g, x, γB, u
+    iframe HDS Hv Hbh
+  icases Hwb with ⟨%w0, #Hb0, %hw0⟩
+  iexists w0; iframe Hb0; ipureintro; exact hw0.2
 
 end handover
 
