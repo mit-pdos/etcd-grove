@@ -48530,3 +48530,45 @@ Change:
 
 No trusted text, axiom or final-statement definition changes. Premise
 side of theorem A only.
+
+## `SrvStore`: the live install over the store's interface, #92 7666225375 (refined)
+
+I-S, I-B, I-L. data-r5 lead 12, 2026-12-13.
+
+Defect: `SrvLent.memOk` asks for `SrvLentAt L.Tk L.Rm …`, which pins the
+overlay store (`Tk = srvLiveTkS s S c0`, `Rm = dataRmG S.c S.g`, `S :
+SrvData`). The born store's restart mode (`restartDMB`: `Tk =
+bornRunCode … ∗ DataDir ↦□`, `Rm = rmTB γf WLb`) cannot meet it, so
+`imgRestart.law`'s pure conjunct cannot be closed at the member.
+
+Evidence: `SnapLiveDefs.lean:137` against `RestartDMB.lean:75`; the
+equations are IProp equalities between different predicates.
+
+Change (statement first; the consumers are not ported yet):
+- New `etcdserver/SrvStore.lean` (defs): `structure SrvStore` (dd, γsd,
+  img, idx, Rm, Tk, Tkn, KB, Cb, icLaw), its two laws `SrvStore.take.law
+  S c0` (`dataLiveTake` over the fields) and `SrvStore.install.law S`
+  (`dataLive_renM` + `dataLiveRecOpen` + `dataLive_dur` + `dataPostRunL`
+  over the fields: the rename's `Qr`, the open's mode `bm`, its file
+  input, its commit law at the apply lock, and from the open's output the
+  ticket back at `(γB, is, J, j)`, the backend path's name row, and
+  `□ (Cb j -∗ ∀ k ≤ j, Rm k)`), `SrvLentAtEq` (the equations: ticket =
+  store's ticket ∗ DataDir field, Rm, Cb, snapLoc, img = srvImageM, idx
+  = meta index), `SrvLentAtS := SrvLentAtEq ∧ take.law ∧ install.law`,
+  `SrvLent.memOkS`.
+- `icLaw` is the commit obligation field (codex-1's request,
+  7666253833): overlay `srvLentIC.law`, born `srvLentICB.law` at the
+  store's `(c, γf, γb, r)`.
+- New `m1/RestartDMBStore.lean`: `bornSrvStore` (the born store's fields
+  at `restartDMB`; `imgS`, `Tkn`, `KB`, `icLaw` are step C's
+  parameters).
+- New `skel/RestartSeamsStoreLinked.lean`: `seams_lentAtEq`, the
+  equations at the member's `modeAt s c0` wherever `Mem` holds (all
+  `rfl` but snapLoc, from `Mem`, and idx, `metaIdxOf_encMeta`).
+- Next: the overlay instance and the consumers' port (`ApplyAllSnapCrash`,
+  `applySnapshot.specSnapM (some _)`, `SnapApplyWalkCrash`), then
+  `startOk`'s `memOk` replaced by `memOkS`; the born `take`/`install`
+  laws are step C.
+
+No trusted text, axiom or final-statement definition changes. Premise
+side of theorem A only (nothing reaches it yet).
