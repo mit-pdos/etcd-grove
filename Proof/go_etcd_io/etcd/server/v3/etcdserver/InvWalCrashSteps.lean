@@ -1433,6 +1433,89 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   · iunfold walHandedK; iexact Hu
   iexact Hk
 
+/-- (member-start lead 20) **`rnRestartAllocKS.law`**: `rnRestartAllocK_law_holds` at the mask `E`, the reads' mark `0`,
+and the keep's commit bound the given authority `γb` at `c0` (`CommitBndK` from `c0 ≤ σ.commit`: the history reads `σ`). -/
+theorem rnRestartAllocKS_law_holds : rnRestartAllocKS.law (GF := GF) := by
+  intro E γn id x sd h σ S l₀ γh γw md bc γb c0 hv hc0
+  iintro Hw #Hacc #Hbc0 #Hc #Hd #Hl HrS Hb
+  iunfold rnRestartWal at Hw
+  icases Hw with ⟨%Hs, %c, Hsh, Hab, #Hsy, %Hp, #Hdg, #Hrc⟩
+  obtain ⟨hidx, hrd0, hcl, hcm, hnd, hsp⟩ := Hp
+  -- (R3-38, item 3 closed) no dangling live snapshot record: the restart's drop record dropped them
+  -- (`walNoDangling_restartHist`, in the handover)
+  have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
+  have hok : HistOkK ((⟨S, σ.hs, none, l₀⟩ : WalView), none) Hs Hs.length :=
+    histOk_restart hrd0 hcl hidx hcm hv.1.1 hsp
+  ihave #Hhc := walHistCertsK_alloc γn.cl (γn.snapLoc id) sd Hs σ hrd $$ [Hc Hd Hdg]
+  · iframe Hc Hd Hdg
+  let v : WalView := ⟨S, σ.hs, none, l₀⟩
+  imod (ghostVar_alloc (GF := GF) ((((v, none) : WalViewK), false) : WalViewK × Bool)) with ⟨%γv, Hvw⟩
+  imod (mono_list_own_alloc (GF := GF) v.l) with ⟨%γc, Hca, #Hcl⟩
+  imod (token_alloc (GF := GF)) with ⟨%γo, Ho⟩
+  imod (token_alloc (GF := GF)) with ⟨%γs, Hs'⟩
+  imod (token_alloc (GF := GF)) with ⟨%γa, Ha⟩
+  imod (token_alloc (GF := GF)) with ⟨%γk, Hk⟩
+  imod (dghostVar_alloc (GF := GF) ()) with ⟨%γt, Ht⟩
+  -- the WAL slot, handed at `(γw, md)`
+  imod (dghostVar_alloc (GF := GF) (some (γw, md) : Option (GName × Robust.WalMeta))) with ⟨%γu, Hu⟩
+  imod (dghostVar_persist γu 1 _) $$ Hu with #Hu
+  -- (I-W; G5) the keep's commit bound: the store's boot authority, at `c0`
+  icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), false) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
+  let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu, γb, γh, walAbsPartK γw md, bc, 0⟩
+  iunfold walAbsPartK at Hab
+  icases Hab with ⟨Hg, %hc⟩
+  imod (inv_alloc rnDurKN E iprop(rnDurBodyK γn id νk h ∨
+      (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
+    $$ [Hv1 Hca Ht Hsh HrS Hg Hb] with #Hinv
+  · inext
+    ileft
+    iunfold rnDurBodyK
+    iexists (v, none), σ, Hs, Hs.length, false
+    have hr : recsOf v σ = σ := rfl
+    rw [hr]
+    iframe Hv1 Hca Ht Hsh Hc Hsy Hhc Hrc
+    isplitr
+    · ipureintro; exact fun h => by cases h
+    isplitr
+    · iunfold rnLogLbsK; iframe Hl
+    isplitr
+    · iapply rnBaseRowK_none (γn.snapLoc id) v σ hv.2 rfl
+    isplitr
+    · ipureintro; exact ⟨hv.1, fun _ _ _ hp => by simp at hp, hok, histReadsK_of_none rfl hrd⟩
+    isplitl [HrS]
+    · ileft
+      simp only [durOf]
+      isplitl [HrS]
+      · iexact HrS
+      · iunfold rnPendK; itrivial
+    isplitr
+    · iunfold walBcK; iright; iexact Hbc0
+    · isplitl [Hg]
+      · iunfold walSlotK; iright; iright; iexists γw, md
+        iunfold walHandedK; iframe Hu
+        isplitr
+        · ipureintro; rfl
+        iexists c
+        iframe Hg
+        ipureintro; rw [List.take_length]; exact hc
+      · iunfold walCommitK; iexists c0; iframe Hb; ipureintro
+        exact Or.inr ⟨σ, by rw [List.take_length]; exact hrd0, hc0⟩
+  imodintro
+  iexists νk
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  iunfold rnDurInvK
+  iframe Hinv Hs' Ha Hacc
+  isplitr
+  · ipureintro; rfl
+  isplitl [Hv2 Ho]
+  · iunfold rnWalViewKF; iframe Hv2 Ho
+  isplitr
+  · iunfold walCommitLb; iexact Hcl
+  isplitr
+  · iunfold walHandedK; iexact Hu
+  iexact Hk
+
 /-- `walSaveH.law` is the contract's `Save` (`walSaveHist_spec`, over the history). -/
 theorem walSaveH_law_holds : walSaveH.law (GF := GF) :=
   fun st h ss si hst sized q hp hs sl esL cs Q => walSaveHist_spec st h ss si hst sized q hp hs sl esL cs Q

@@ -208,7 +208,8 @@ def seams (G : GooseGlobalGS .hasLC etcdDistGF) (π : NetProtoGS) (bl : List Log
       TkS := (DM L).TkS γd γf
       Mem := (DM L).Mem γd γf
       Rm := (DM L).Rm γd γf
-      Qs := seamQs d i L γw γd γf }
+      Qs := seamQs d i L γw γd γf
+      Sd := bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf }
 
 theorem seams_walk (π : NetProtoGS) (a : Inputs) (ha : a.lb = seamLb c d bl)
     (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName)
@@ -216,11 +217,13 @@ theorem seams_walk (π : NetProtoGS) (a : Inputs) (ha : a.lb = seamLb c d bl)
     (hc : cfg.DataDir' = (memberCfgD d i).DataDir') :
     seams G π bl c d i L γw γd γf =
       KSwalk (member c d bl i a) (seamWI c d bl i L cfg) (seamDM c d bl i)
-        (fun L γw => seamPr c d bl i L γw γf) seamQo (seamQs d i) cfg { c.γ with reg := r } (memberIdD d i) L γw γd γf := by
+        (fun L γw => seamPr c d bl i L γw γf) seamQo (seamQs d i)
+        (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
+        cfg { c.γ with reg := r } (memberIdD d i) L γw γd γf := by
   cases a
   simp only at ha
   subst_vars
-  rw [KSwalk_member _ _ _ _ _ _ cfg (memberCfgD d i) c.γ _ r hc]
+  rw [KSwalk_member _ _ _ _ _ _ _ cfg (memberCfgD d i) c.γ _ r hc]
   rfl
 
 /-- I-B, I-S. The run ticket already names the installed inode. Binding it
