@@ -46069,3 +46069,12 @@ BootConfRows lemmas only. No existing statement or trusted row changes.
 - Seed the monotone commit name at the read commit. Use walBootPin agreement to convert
   an at-rest bound and walPinF agreement for a bound issued after open. No change to ImgR,
   theorem A, the crash credit, or any trusted text.
+
+## 2026-12-12 • W33/W45 • preserve the code half of the handoff (zeldovich-codex-1)
+
+- The concrete X04.codeW used to retain only walCodeRC. After migration the catch-up
+  view also needs the pending half of the one-shot and the persistent history with
+  the Raft state. Carry both at the same γw from allocation. The open step selects
+  the witness S from this record. The record also identifies the bound name and
+  crash names so the later handoff can use the store's original names.
+- No new resources from the caller, changes to trusted definitions or changes to ImgR.
