@@ -53112,3 +53112,32 @@ existing signature. No Go assumption or change to the stop or run contracts.
   checks the original openSeedHk, the general Hk producer and both request consumers with core
   axioms. This does not produce a raft-term certificate from metaRkOk. No changes to the trusted
   model, axiom contracts, final theorem, or snapshot observation type.
+
+## I-W, I-B, I-S. W06 C1.1: the VSE scan's pre at the actual `Exist` result; C2: the restart backend's bounds at the parent (2026-12-13, zeldovich-4's W06 adapter lead, before the edit)
+
+Spec: `wal.ValidSnapshotEntries.specVse`, `recoverSnapshot.specVse`, `bootstrapBackend.specVse`
+(`BootstrapBackendVse.lean`); `dataR.bootstrapBackend.spec` (`restart/Ops.lean`); `X04.restart_after_snapshot`'s
+`hBackend` and `X04.restart_linked`'s `hdata`.
+
+Defect (C1.1, codex-1 #92 7678098866): `specVse` quantifies over every `beExist` at one constant `WPre`, so its
+producer must answer a caller that passes `false` on a store whose backend exists; at `false` it gets no
+`bootMetaAt`, only `γA.m0.1 = 0`, and `m = 0` alone cannot bound a torn scan's newest pair (no actual absence, no
+zero floor). Evidence: W06Comp4/5 (r14, r15): `walR.ValidSnapshotEntries.spec`'s pre needs `bootMetaAt` at `m`, the
+false arm has none; this is the first call that loses the fact.
+
+Change: `WPre` of the scan and of `recoverSnapshot` is indexed by the actual `Exist` result
+(`WPre : Bool → IProp`, pre `WPre beExist`). `bootstrapBackend.specVse` takes the evidence family `XE : Bool → IProp`:
+its `fileutil.Exist` triple returns `XE b` at the result `b` (from `Fx`, the data owner's), and it calls
+`recoverSnapshot` at `fun b => WPre ∗ XE b`. Both backend cases and the no-backend execution stay. A caller
+that has nothing to say takes `XE := fun _ => True` (the old contract). The W06 adapter (`m1/W06VseLinked.lean`)
+proves the scan contract from `walR.ValidSnapshotEntries.spec` at the present arm and, at the absent arm, from the
+same triple at the backend view `⌜m = 0⌝ ∗ XE false` (`walR.ValidSnapshotEntries.specAt`): the actual absence and
+zero floor, named, never derived from `m = 0`.
+
+Defect (C2): `hBackend` gives the producer neither `ThreadBoundLe 2^29` nor `ReceiptBoundLe 2^60`, and
+`dataR.bootstrapBackend.spec` quantifies over every budget `N` while `bootstrapBackend.specVse` needs
+`N + 7 + bootWB ≤ wbInit`. Change, as `BornOps.bb`: `hdata`/`hBackend` take `threadBound = etcdThreads` (from
+`imgRestart.law`'s premise) and `hBackend` takes `receiptBound ≤ etcdSteps` (`restart_after_snapshot`'s new
+`hb`, `Stage1.Ctx`'s at the caller); `dataR.bootstrapBackend.spec` takes `N + 7 + bootWB ≤ wbInit`, which the walk
+(`bootstrap.wp_restartWalk`, `restartWalk_adapter`) carries and `restart_linked` checks at its `N = 2^48 - 1`.
+`dbOpensOk` is `True`: the producer proves it. No assumption on theorem A; no trusted text.
