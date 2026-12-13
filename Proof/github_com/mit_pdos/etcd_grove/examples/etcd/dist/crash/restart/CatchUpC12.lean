@@ -686,7 +686,15 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (C : CatchUpWI GF)
     · iframe
     ihave #Hwpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
     · iPkgInit
-    wp_apply ((hL γ.cl cfg).snap γw v.w' w S σ «$a0_ptr» cs_ptr ⟨c, metaIdx D, metaTermOf D⟩ hcl) $$ [HWw Hsp]
+    ihave %hroom : ⌜uint.nat (metaIdx D) ≤ 2 ^ 61 - 1⌝ $$ []
+    · iunfold Robust.bootFixOf at Hbf
+      icases Hbf with ⟨%l, %ci, %e, %rt, %cc, -, -, -, Himage⟩
+      iunfold wal.crashImageR at Himage
+      icases Himage with ⟨%hf, -⟩
+      obtain ⟨-, -, hlast, hb, hc, -⟩ := hf
+      ipureintro
+      exact Nat.le_trans hb (Nat.le_trans hc hlast)
+    wp_apply ((hL γ.cl cfg).snap γw v.w' w S σ «$a0_ptr» cs_ptr ⟨c, metaIdx D, metaTermOf D⟩ hcl hroom) $$ [HWw Hsp]
       as %err ⟨%herr, Hsp, %w1, HWs, %hw1⟩
     · iframe HWw Hsp
     subst herr

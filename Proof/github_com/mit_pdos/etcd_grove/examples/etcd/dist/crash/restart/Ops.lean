@@ -545,13 +545,14 @@ abbrev cu.saveRaise.law (C : CatchUpWI GF) (cl : Cluster) : Prop :=
         ⌜∀ md H m, w = .made md H m → w' = .made md (H ++ [{ σ with hs := st }]) m⌝ }}
 
 /-- **Arm B's `SaveSnapshot`** (I-W, I-CU; `bootstrap.go:826`): a snapshot record above the commit; the read is
-unchanged (`keepTie_snap_above`); `SaveSnapshot` syncs itself. The snapshot is owned, its conf state at `pc`, and given
+unchanged (`keepTie_snap_above`). The snapshot index fits the WAL bounds by the new boot image. `SaveSnapshot` syncs itself.
+The snapshot is owned, its conf state at `pc`, and given
 back at the same `pc` (route O, ledger `76f746ec006`; G8, `d04457605bc`): the catch-up then hands `&cs` to raft's
 `EnsureConfState` through `sn`. Realized by the WAL's pinned owned `SaveSnapshot` (pbfrac-2). -/
 abbrev cu.snap.law (C : CatchUpWI GF) : Prop :=
   ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (sp pc : Loc)
     (md : SnapshotMetadataM),
-  σ.commit < uint.nat md.Index' →
+  σ.commit < uint.nat md.Index' → uint.nat md.Index' ≤ 2 ^ 61 - 1 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ C.WOw γw wl w S σ ∗
       walSnapOwnInP sp pc md }}
     (App (Val (wl @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot"))
