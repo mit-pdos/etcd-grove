@@ -182,6 +182,83 @@ theorem floorRowB_floor (γf γc : GName) (Dl Dn : backend.Data) (h : uint.nat (
   iframe Ha
   ipureintro; omega
 
+/-- (I-S; ledger "P2", data-r5 lead 6) **The store's floor below a backend's cap and the take's ceiling `u`** (the
+`running` arm's): `floorRowB`'s rows with the floor at most `u`, the ceiling code's half of the run view names
+(`BornPh.running … u`). Every raise of the floor in the `running` arm keeps it (`floorCeilB_raise`, `floorCeilB_install`),
+so a live take of `j` with `u < j` knows the floor below `j`, and no raise passes `j` while the install is in flight. -/
+def floorCeilB (γf γc : GName) (u : Nat) : IProp GF :=
+  iprop(∃ f : Nat, monoNatAuthOwn γf 1 f ∗ monoNatLbOwn γc f ∗ ⌜f ≤ u⌝)
+
+instance floorCeilB_timeless (γf γc : GName) (u : Nat) : Timeless (floorCeilB (GF := GF) γf γc u) := by
+  unfold floorCeilB; infer_instance
+
+/-- The ceiling forgotten: the floor row (what the crash reads). -/
+theorem floorCeilB_row (γf γc : GName) (u : Nat) : floorCeilB (GF := GF) γf γc u ⊢ floorRowB γf γc := by
+  iintro H
+  iunfold floorCeilB at H
+  icases H with ⟨%f, Ha, #Hl, -⟩
+  iunfold floorRowB
+  iexists f
+  iframe Ha Hl
+
+/-- **A floor lower bound is at most the ceiling.** -/
+theorem floorCeilB_lb (γf γc : GName) (u k : Nat) :
+    floorCeilB (GF := GF) γf γc u -∗ monoNatLbOwn γf k -∗ floorCeilB γf γc u ∗ ⌜k ≤ u⌝ := by
+  iintro H #Hk
+  iunfold floorCeilB at H
+  icases H with ⟨%f, Ha, #Hl, %hf⟩
+  ihave %hv := monoNatLbOwn_valid γf 1 f k $$ Ha Hk
+  isplitl
+  · iunfold floorCeilB; iexists f; iframe Ha Hl; ipureintro; exact hf
+  · ipureintro; omega
+
+/-- **The ceiling raised** (the floor unchanged). -/
+theorem floorCeilB_mono (γf γc : GName) (u u' : Nat) (h : u ≤ u') :
+    floorCeilB (GF := GF) γf γc u ⊢ floorCeilB γf γc u' := by
+  iintro H
+  iunfold floorCeilB at H
+  icases H with ⟨%f, Ha, #Hl, %hf⟩
+  iunfold floorCeilB
+  iexists f
+  iframe Ha Hl
+  ipureintro; omega
+
+/-- **The floor raised to `a`** (I-S; rmOpt's raise at the snapshot's commit): below the cap's receipt at `a` and the
+ceiling, the floor reaches `a`, and its lower bound is minted. -/
+theorem floorCeilB_raise (γf γc : GName) (u a : Nat) (ha : a ≤ u) :
+    floorCeilB (GF := GF) γf γc u -∗ monoNatLbOwn γc a ==∗ floorCeilB γf γc u ∗ monoNatLbOwn γf a := by
+  iintro H #Ha
+  iunfold floorCeilB at H
+  icases H with ⟨%f, Hf, #Hl, %hf⟩
+  imod (mono_nat_own_update (GF := GF) (γ := γf) (max f a) (Nat.le_max_left f a)) $$ Hf with ⟨Hf, #Hm⟩
+  imodintro
+  isplitl
+  · iunfold floorCeilB
+    iexists max f a
+    iframe Hf
+    isplitr
+    · rcases Nat.le_total f a with h | h
+      · rw [Nat.max_eq_right h]; iexact Ha
+      · rw [Nat.max_eq_left h]; iexact Hl
+    · ipureintro; omega
+  · iapply monoNatLbOwn_le a (Nat.le_max_right f a) $$ Hm
+
+/-- **The install's durable completion** (I-S; ledger 41af8b64f80's P1/P2): the floor below the ceiling `u ≤ j` moves
+under the new backend's cap `γc'` (its receipt at `j`), raised to `j`, the ceiling `j`; the floor's lower bound at `j`
+minted (what `rmLiveB j` needs). -/
+theorem floorCeilB_install (γf γc γc' : GName) (u j : Nat) (h : u ≤ j) :
+    floorCeilB (GF := GF) γf γc u -∗ monoNatLbOwn γc' j ==∗ floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
+  iintro H #Hj
+  iunfold floorCeilB at H
+  icases H with ⟨%f, Hf, -, %hf⟩
+  imod (mono_nat_own_update (GF := GF) (γ := γf) j (by omega)) $$ Hf with ⟨Hf, #Hm⟩
+  imodintro
+  iframe Hm
+  iunfold floorCeilB
+  iexists j
+  iframe Hf Hj
+  ipureintro; exact Nat.le_refl j
+
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
 instance dsKBP_timeless (γ : SrvRaft) (o : Prop) (r : Option Nat) (Dl Dn : backend.Data) :

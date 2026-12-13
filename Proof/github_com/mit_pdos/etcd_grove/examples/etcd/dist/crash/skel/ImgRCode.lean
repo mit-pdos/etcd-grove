@@ -106,8 +106,8 @@ def codeDFB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPr
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (bk : Loc) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (g : DataGB) (x : GName × Fs.Ino × Option Nat × GName × GName × GName × GName) (γB : backend.BNames),
-    dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half BornPh.run ∗
+  iprop(∃ (g : DataGB) (x : GName × Fs.Ino × Option Nat × GName × GName × GName × GName) (γB : backend.BNames) (u : Nat),
+    dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.run u) ∗
     Robust.dataPinK g.γK x ∗ bkHandleHoU bk γB)
 
 /-- **`ImgR.CodeDF` at a member** (I-B; D19): `codeDFB` at the member's data names, image and `eqD`, with the WAL's
@@ -125,11 +125,11 @@ theorem codeDFB_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
       ∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ codeDFB c img eqD L γd γf WLb bk := by
   iintro H
   iunfold codeDFB at H
-  icases H with ⟨%g, %x, %γB, #Hs, Hv, #Hp, Hb⟩
+  icases H with ⟨%g, %x, %γB, %u, #Hs, Hv, #Hp, Hb⟩
   iexists g
   iframe Hs
   iunfold codeDFB
-  iexists g, x, γB
+  iexists g, x, γB, u
   iframe Hs Hv Hp Hb
 
 end data
