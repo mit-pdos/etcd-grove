@@ -52136,3 +52136,11 @@ reads' callee specs (`ReadTx`, `RLock`, `RUnlock`, `UnsafeRange`, the schema buc
 
 The law's conclusion is unchanged, so every carried `#HmetaSnap` copy is unchanged. The law gains a premise, so it
 is weaker. Untrusted.
+
+#### Correction (same day, D67 lead 7): the unlocked law's form
+
+`metaUnlocked.law` concludes, per opened backend, a persistent reader for every transaction `rt` with
+`bF "readTx" b ↦□ rt` (`□ ∀ rt, …`). It has to be persistent: `metaSnap_of_unlocked` uses it inside
+`isMetaBackend`'s `□` triple for `ReadTx`. The entry above says the old law implies it. That is not shown: the old law
+gives the reader only as the postcondition of a `ReadTx` call. The unlocked law is a new named input, a restriction
+of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose conclusion is persistent.
