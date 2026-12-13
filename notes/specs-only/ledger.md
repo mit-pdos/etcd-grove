@@ -52977,3 +52977,15 @@ extracting the running ticket from Qd. Leave Qd and the store before
 handover unchanged. Bind, monotonicity, removal and take preserve this
 receipt. There is no new allocation or request for member state from a
 server caller. The trusted statement and boundary specifications stay fixed.
+
+### 2026-12-13 — Preserve the installed image on a repeated receive (I-S)
+
+The running store may be between rename and directory sync. Recovery uses
+the exact image at the rename index. The old recv_body_insert allowed
+recv_store to overwrite that entry with any image at the same index.
+The index alone does not imply equality of backend data. Restrict this
+helper to a missing index. When the entry is present, use recRowB_record
+at the unchanged data state with the caller's snapSaved. This gives the
+same WAL receipt without another member update. The install itself still
+records the actual file at rename. The recv_store contract, the model
+and all trusted statements stay fixed.
