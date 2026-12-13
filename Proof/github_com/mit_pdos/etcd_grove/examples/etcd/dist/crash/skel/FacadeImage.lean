@@ -5,7 +5,7 @@ its laws (2) at an image, (3) and (5)** (design §1-§4; I-R, I-W, I-B, I-S, I-C
 `robust/Facade.lean`'s `MemberDiskI`).
 
 The disk at rest of a generation is one predicate for both of the facade's cases (`diskI`): concrete WAL and data
-states `w`, `d` in their at-rest representations (`RestW L w`, `RestD L d`, K3: the closed files of generation `L`), a
+states `w`, `d` in their at-rest representations (`RestW L w`, `RestD L w d`, K3: the closed files of generation `L`), a
 committed lower bound `Clb C` at which K1's stopped node `⟨C, αw w, αd d, none⟩` is `NodeInv` with no rename in flight,
 and the facade's abstract state `ds` related (`RecRel`, K3: `rsOf`/`dataOf`) to K1's `recover`. K1's `recover_ok`
 then gives what a restart reads: `fresh` with no `Save`, else an image whose backend is an `Img`.
@@ -93,7 +93,7 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The families the realization is built from** (K3, each a component's representation):
 - `K`: K1's view (`SkelK`: `Params`, `αw`, `αd`, `Clb`); `cl`, `id`: the member's cluster and id (raft's part);
-- `RestW L w`, `RestD L d`: the WAL's and the data directory's at-rest representation in generation `L` (I-W, I-B:
+- `RestW L w`, `RestD L w d`: the WAL's and the data directory's at-rest representation in generation `L` (I-W, I-B:
   the closed files; `R/WalStoreCrash`, `R/DataCrash`'s at-rest rows);
 - `ProtoP L ds`: the protocol side at the facade's state `ds` (I-R: raft's `raftState … S ∗ nodeVacant`, the image
   facts); `ProtoX L w`: raft's crashed durable state over the WAL state `w`, before it is the next generation's;
@@ -146,7 +146,7 @@ structure ImgR (GF : BundledGFunctors) where
   cl : Cluster
   id : w64
   RestW : GooseLocalGS GF → WalAbs → IProp GF
-  RestD : GooseLocalGS GF → DA → IProp GF
+  RestD : GooseLocalGS GF → WalAbs → DA → IProp GF
   ProtoP : GooseLocalGS GF → MemberDur → IProp GF
   ProtoX : GooseLocalGS GF → WalAbs → IProp GF
   RecRel : MemberDur → Skel.Model.MemberDur K.P → Prop
@@ -242,7 +242,7 @@ entry): `dataStoreR_crash.spec` at generation `L`, for every crash of `L` into a
 context whose OS crash meets W1 and bbolt's crash premise `BoltCrashDb` (kveq's amendment to (A), 2026-12-11: an
 open backend's crash, `backend.dbCrash`, needs it; `etcdCQ`'s first conjunct): it takes the data directory's share of
 the crash (`CrD`, what the WAL area's crash hands back) and the issuer's (`CrI`), and gives the next generation's
-at-rest data `RestD L' d'` directly. -/
+at-rest data `RestD L' w' d'` directly. -/
 abbrev ImgR.dataCrash (L : GooseLocalGS GF) (γd : GName) (SD WLb : Nat → IProp GF) (DS tokD : IProp GF) : Prop :=
   ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
     L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
@@ -255,7 +255,7 @@ def diskI (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF :=
   iprop(∃ (w : WalAbs) (d : DA) (C : List R.K.P.Ent),
     ⌜NodeInv R.K.P ⟨C, R.K.αw w, R.K.αd d, none⟩ ∧ (R.K.αd d).ren = none ∧
       ∃ m, recover R.K.P (R.K.αw w) (R.K.αd d) = some m ∧ R.RecRel ds m⌝ ∗
-    R.K.Clb C ∗ R.RestW L w ∗ R.RestD L d)
+    R.K.Clb C ∗ R.RestW L w ∗ R.RestD L w d)
 
 /-- **What a running generation keeps, booted at an image** (design §3; the facade's `keep`): the member invariant with
 a receipt and the crash handler's token, the WAL's keep and the data store with their tokens, and their crash laws
@@ -422,9 +422,9 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
   restTransfer : ∀ (L0 L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w d,
     L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L0 w -∗ R.RestD L0 d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+    ⊢ R.RestW L0 w -∗ R.RestD L0 w d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
-      R.RestW L' w ∗ R.RestD L' d
+      R.RestW L' w ∗ R.RestD L' w d
   crashW : ∀ (L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗ Fs.osInv (L := L') -∗
@@ -432,11 +432,11 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
   crashI : ∀ (L L' : GooseLocalGS GF),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ R.CrI L L'
-  restTransferD : ∀ (L0 L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) d,
+  restTransferD : ∀ (L0 L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w d,
     L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestD L0 d -∗ R.CrD L L' Q V' -∗ crashed (hC := L.goose_crashGS) -∗
-      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ R.RestD L' d
+    ⊢ R.RestD L0 w d -∗ R.CrD L L' Q V' -∗ crashed (hC := L.goose_crashGS) -∗
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) ={⊤}=∗ R.RestD L' w d
   protoCrash : ∀ (L L' : GooseLocalGS GF) (w : WalAbs) (d : DA) (m : Skel.Model.MemberDur R.K.P) (γw γr : GName),
     recover R.K.P (R.K.αw w) (R.K.αd d) = some m →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
@@ -450,7 +450,7 @@ structure ImgR.Specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [Has
     -- ((B) step 1, ledger b9d1e926e61) K1's joint slice of the node at rest (I-S): the inherited provenance's `WLb`
     Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d) →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L w -∗ R.RestD L d -∗ R.K.Clb C -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
+    ⊢ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := GF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf
   walOpen : ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (w : WalAbs) (d : DA) (C : List R.K.P.Ent)

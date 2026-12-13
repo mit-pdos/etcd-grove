@@ -103,9 +103,9 @@ structure BootRest [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasEx
     L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     mhist (R.K.αw w) = [] →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L0 w -∗ R.RestD L0 d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+    ⊢ R.RestW L0 w -∗ R.RestD L0 w d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
-      R.RestW L' w ∗ R.RestD L' d
+      R.RestW L' w ∗ R.RestD L' w d
   protoRest : ∀ (L0 L L' : GooseLocalGS GF),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ R.ProtoP L0 .fresh -∗ crashed (hC := L.goose_crashGS) ={⊤}=∗ R.ProtoP L' .fresh
@@ -134,7 +134,7 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
     iintro -
     itrivial
   restTransferD := by
-    intro L0 L L' Q V' d hL0 hL' hQ
+    intro L0 L L' Q V' w d hL0 hL' hQ
     dsimp only [ImgR.bootOnly]
     iintro - HD -
     iexfalso; iexact HD
