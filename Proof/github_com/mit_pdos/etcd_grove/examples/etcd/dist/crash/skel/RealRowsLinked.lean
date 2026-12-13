@@ -242,7 +242,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
     iunfold preFinB_U at Hpf
     icases Hpf with ⟨%γf1, %g1, #Hbd1, %hgn1, Hpf⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
@@ -283,7 +283,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
     subst heqf0
     obtain rfl : g = g0 := gnAtB_agree hgw.1 hgn0
@@ -321,7 +321,7 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     iunfold dataInvB at Hdi
     icases Hdi with ⟨%γf, %g, %w0, #Hbd, %hgw, #HDS, #Hbp⟩
     iunfold PreDB at Hpd
-    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend⟩
+    icases Hpd with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, -⟩
     ihave %heqf0 := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
     subst heqf0
     obtain rfl : g = g0 := gnAtB_agree hgw.1 hgn0
@@ -333,11 +333,13 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     ihave Hlc : £ (2 + 2) $$ Hlc
     icases lc_split.1 $$ Hlc with ⟨Hl2, -⟩
     imod facadeB_crashRS_stores (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i)
-        (image c d bl) sameImage rfl (memberIdD d i) L0 L0' V' γw γd γf γs g q w0 dd C A hgw.2.2 hM
+        (image c d bl) sameImage rfl (memberIdD d i)
+        (Bk := fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
+        (SdF := memberSdL (G := G) (memberDataNU c d bl i).γsd L0) L0 L0' V' γw γd γf γs g q w0 dd C A hgw.2.2 hM
         $$ Himg Hdet [HC] Hwi HDS Hpw Htok Hpend Hbp Hwh Hda [HRH] Hts [Hcl] Hl2 Hcr Hrest Hic Hos
         with ⟨%md, %d', %C', HC', %hp, Hwr, Hdr, Hrs, Hvac⟩
     · iExactEq HC; simp only [memberDataNU]
-    · iExactEq HRH; simp only [memberDataNU]
+    · iExactEq HRH; rfl
     · iExactEq Hcl; simp only [memberDataNU]
     imodintro
     iexists md, d', C'

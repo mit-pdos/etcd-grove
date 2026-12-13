@@ -192,10 +192,13 @@ instance dataInvB_persistent (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   unfold dataInvB; infer_instance
 
 /-- **The born store's pre-handover exclusive part** (`ImgR.PreD`): the store's crash token `dataTokB L g` and the
-pending WAL-keep pin `walPinPend γf`, timeless (as `FreshSpecs.preT` requires). -/
+pending WAL-keep pin `walPinPend γf`, timeless (as `FreshSpecs.preT` requires). (WAL lead 19, 2026-12-13; I-W) With
+the boot pin the pending slot freezes, `walBootPin γf w0` at an unsynced, recordless `w0` (`dataInvB`'s): the WAL's
+handover reads `walLbF`'s boot arm through it (`walLbF_setFresh`). -/
 def PreDB (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ dataTokB L g ∗ walPinPend γf)
+  iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ dataTokB L g ∗ walPinPend γf ∗
+    ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜noRecord w0 ∧ ¬ Skel.Model.walSyncedPos (walOf w0)⌝)
 
 instance PreDB_timeless (L : GooseLocalGS GF) (γd : GName) : Timeless (PreDB (G := G) L γd) := by
   unfold PreDB dataTokB; infer_instance
@@ -580,7 +583,10 @@ theorem dataAllocB_pinned (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   isplitr
   · iunfold dataInvB; iexists γf, g, w; iframe Hbd HDS Hbp; ipureintro; exact ⟨hgn, hw, hnsp⟩
   isplitl [Htok Hpend]
-  · iunfold PreDB; iexists γf, g; iframe Hbd Htok Hpend; ipureintro; exact hgn
+  · iunfold PreDB; iexists γf, g; iframe Hbd Htok Hpend
+    isplitr
+    · ipureintro; exact hgn
+    iexists w; iframe Hbp; ipureintro; exact ⟨hw, hnsp⟩
   isplitl [Hpf]
   · iunfold preFinB_U; iexists γf, g; iframe Hbd Hpf; ipureintro; exact hgn
   · iunfold isDataStoreUB; iexists γf, g; iframe Hbd HDS Hv Hpc; ipureintro; exact hgn

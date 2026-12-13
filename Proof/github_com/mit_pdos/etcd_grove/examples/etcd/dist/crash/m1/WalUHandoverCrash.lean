@@ -109,9 +109,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 token `γK`, the lend's record at `(h, νk)`, the store's crash token and `crashed` give the deposit's crash and stop
 tokens and the store's lent residue at mark 0; the lender and the store are closed crashed. -/
 theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : SrvRaft) (id : w64) (γB γK γw : GName)
-    (x : CrashNames) (h : WalH GF) (νk : WalNamesK GF) :
+    (x : CrashNames) (h : WalH GF) (νk : WalNamesK GF) {Bk : GName → GName → WalNamesK GF → IProp GF}
+    {SdF : GName → w64 → IProp GF} :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    ⊢ raftLendInv γn id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw x -∗ lendRecP ℓ γw h νk -∗
+    ⊢ raftLendInv γn id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) Bk SdF γw x -∗ lendRecP ℓ γw h νk -∗
       token (GF := GF) γK -∗ WalU.preW γw -∗ crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
       token νk.tk ∗ token νk.ν.stop ∗ walLentImgK0 L ℓ h 0 := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -148,7 +149,7 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
   simp only [WalU.depNamesU, Prod.mk.injEq] at hrec
   obtain ⟨rfl, rfl, -, -⟩ := hrec
   iunfold WalU.storeLent at Hl
-  icases Hl with ⟨%i, %x, %h0, -, -, ⟨Hct, -⟩, -, -, -⟩
+  icases Hl with ⟨%i, %x, %h0, -, -, Hct, -, -, -⟩
   imod Hclose $$ [Hpre] with -
   · inext; iright; iframe Hcr Hpre
   ihave #Hsh : Fs.osSharedInv (L := atCtx L) h.R $$ []
@@ -171,15 +172,18 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
 /-- (I-W, I-R; WAL lead 11's `hoExtractX`, ported by WAL lead 13) **The fresh handover's read of the lender** (one
 credit): with the crash's token `γK` (refuting arm `C`) and the persistent refutation of the WAL's unlent evidence
 (refuting arm `A`), arm `B` gives the deposit `νk` and the lent WAL `h` the keep is built from, its handed facts and the
-lend's persistent record; the lender is closed at arm `B` unchanged. -/
+lend's persistent record; the lender is closed at arm `B` unchanged. (WAL lead 17) With arm `B`'s records at the
+lend's floor (`Bk`, the hook `SdF γf`) and the lent WAL's metadata at the member's id. -/
 theorem hoExtract (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γ : SrvRaft) (id : w64) (γB γK γw : GName)
-    (x : CrashNames) (E : CoPset) (hE : (↑raftLendN : CoPset) ⊆ E) :
+    (x : CrashNames) (E : CoPset) (hE : (↑raftLendN : CoPset) ⊆ E) {Bk : GName → GName → WalNamesK GF → IProp GF}
+    {SdF : GName → w64 → IProp GF} :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI := srvStor (GF := GF) γ;
-    ⊢ raftLendInv γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw x -∗ token (GF := GF) γK -∗
+    ⊢ raftLendInv γ id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) Bk SdF γw x -∗ token (GF := GF) γK -∗
       □ (WalU.walUnlentU (GF := GF) γw -∗ False) -∗ £ 1 ={E}=∗
       token (GF := GF) γK ∗ ∃ (νk : WalNamesK GF) (h : WalH GF), rnDurInvK γ id νk h ∗
-        isCluster (GF := GF) γ.cl srvClusterN ∗ (∃ md, walHandedK νk γw md) ∗ ⌜νk.rk = 0 ∧ νk.x = x⌝ ∗
+        isCluster (GF := GF) γ.cl srvClusterN ∗ walHandedK νk γw h.md ∗ ⌜νk.rk = 0 ∧ νk.x = x⌝ ∗
+        (∃ γf, □ Bk γw γf νk ∗ ⌜νk.sd = SdF γf⌝) ∗ ⌜∃ cid, h.md = walMetaEnc id cid⌝ ∗
         lendRecP ℓ γw h νk := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γ
@@ -187,16 +191,16 @@ theorem hoExtract (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γ : SrvRaft) (id :
   iunfold raftLendInv at Hinv
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
-  icases Hi with (⟨-, HU⟩ | ⟨%νk, %h, #Hd, HB, HL, #Hcl, #Hhd, %hf⟩ | ⟨-, HK2⟩)
+  icases Hi with (⟨-, HU⟩ | ⟨%νk, %h, #Hd, HB, HL, #Hcl, #Hhd, %hf, #Hbk, %hmd⟩ | ⟨-, HK2⟩)
   · iexfalso; iapply HnU $$ HU
   · icases walLentR_dup ℓ γw h νk $$ HL with ⟨HL, #Hrp⟩
     imod Hclose $$ [HB HL] with -
-    · inext; iright; ileft; iexists νk, h; iframe Hd HB HL Hcl Hhd; ipureintro; exact hf
+    · inext; iright; ileft; iexists νk, h; iframe Hd HB HL Hcl Hhd Hbk; ipureintro; exact ⟨hf, hmd⟩
     imodintro
     iframe HK
     iexists νk, h
-    iframe Hd Hcl Hhd Hrp
-    ipureintro; exact hf
+    iframe Hd Hcl Hhd Hrp Hbk
+    ipureintro; exact ⟨hf, hmd⟩
   · iexfalso; iapply token_exclusive $$ HK HK2
 
 end ho

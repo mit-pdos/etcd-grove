@@ -67,7 +67,8 @@ and backend's handover parts, the code's WAL half at `Create`'s commit, the open
 end of `NewServer` takes (`fresh_handover`; until 2026-12-12 `Start` took them, as the facade row's Start kit, and the
 boot-only realization's law (4), `NewServerFreshLaw4.lean`, deleted then, took this triple).
 `NewServerFreshCoreLinked.lean` proves it. -/
-abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
+abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp GF)
+    (Rc : GooseLocalGS GF → GName → GName → IProp GF) (L : GooseLocalGS GF) : Prop :=
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
     -- `hG`'s, not at `L`
     letI : GooseLocalGS GF := hG.goose_localGS
@@ -89,7 +90,11 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
       (Ko : IProp GF)
       -- (I-S, I-W; W45 Addendum 7, P1.b′) the server's own-snapshot hook (`RNNames.sdo`, `newRaftNode`'s `sdO`), the
       -- caller's: the seam's `K.Sd` at the floor the data store pinned
-      (Sd : w64 → IProp GF),
+      (Sd : w64 → IProp GF)
+      -- (I-S, I-W; WAL lead 17, ledger "W02's `hWh`: P1 fails …", A) the floor the data store pinned: `Sd` is the lend's
+      -- hook at it, and raft's lend's receipt `Rc` names it (the fresh keep's handover reads the WAL store's records at it)
+      (γf : GName),
+    Sd = SdL L γf →
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ.rule = srvRule (W64 0) γ.boot →
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
@@ -137,7 +142,7 @@ abbrev NewServer.specFreshK (L : GooseLocalGS GF) : Prop :=
         -- `notCrashed` is available: from the code's handover token, receipt 0, the WAL handle's and the backend's
         -- handover parts and the opened data store; (WAL lead 11, 2026-12-13) two credits (the handover opens the member
         -- invariant and raft's lender) and the refutation of the WAL's unlent evidence (from raft's lend's take-back `Qa`)
-        "Hho" ∷ (£ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗
+        "Hho" ∷ (£ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗ □ Rc L γw γf -∗
           token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
             (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg) -∗
@@ -263,12 +268,17 @@ halves, and raft's durability is allocated handed (`rnFreshAllocK_holds`). (WAL 
 fresh handover reads the keep from raft's lender") It takes and returns the vacancy at the lend's arm `x` and
 `notCrashed`, with one credit (ruling 1: so the realization's lender is at the arm of the node's crash token the mark holds,
 `nodeVacantA_crashTok_agree`), takes the cluster, and returns the persistent refutation of the WAL's unlent evidence
-from the take-back `Qa` (for the fresh handover, which then refutes the member invariant's unstarted raft part). -/
-abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
+from the take-back `Qa` (for the fresh handover, which then refutes the member invariant's unstarted raft part). (WAL
+lead 17, 2026-12-13; ledger "W02's `hWh`: P1 fails …", A) The lend is at the floor `γf` the data store pinned, at the
+realization's hook `SdL L γf`, and the take-back also gives the realization's persistent receipt `Rc L γw γf` (the WAL
+store's records at `γf`, set at the give), which the fresh keep's handover takes (`ImgR.walHandover.spec`). -/
+abbrev codeR_lend.law (SdL : GooseLocalGS GF → GName → w64 → IProp GF)
+    (Rc : GooseLocalGS GF → GName → GName → IProp GF) (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (γ : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (γw γd γc γt γa γh γp γcl γs : GName)
-    -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook") the durability's snapshot hook, any
-    (sd : w64 → IProp GF)
+    -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook"; WAL lead 17, ledger "W02's `hWh`: P1
+    -- fails …", A) the floor the data store pinned: the durability's snapshot hook is the realization's `SdL L γf`
+    (γf : GName)
     -- (I-W; ruling (C), WAL lead 6, 2026-12-13) the cluster id of the code's half of the WAL's abstract state
     (cid : w64),
     R.cl = γ.cl → R.id = id →
@@ -280,8 +290,9 @@ abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
       isCluster (GF := GF) γ.cl srvClusterN -∗ nodeVacantA γ.cl id x -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ £ 1 ={⊤}=∗
       ∃ (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF),
-        rnFreshLendK γ id h x sd Qr Qa ∗ token (GF := GF) γh ∗ nodeVacantA γ.cl id x ∗
-        notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ □ (∀ νk, Qa νk -∗ □ (R.U L γw -∗ False))
+        rnFreshLendK γ id h x (SdL L γf) Qr Qa ∗ token (GF := GF) γh ∗ nodeVacantA γ.cl id x ∗
+        notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+        □ (∀ νk, Qa νk -∗ □ (R.U L γw -∗ False) ∗ □ Rc L γw γf)
 
 /-- (D, the data helper's; G2 item 4, with the lead's B1/B2/F-B2/F-Lk rulings) **The server's rows of the open backend
 after `Finalize`** (`bootstrap.go:302-345`, `:584-599`, `:63-70`): from the data store's code side after the walk

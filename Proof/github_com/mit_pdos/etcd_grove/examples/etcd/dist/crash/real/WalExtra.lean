@@ -226,7 +226,7 @@ theorem realE_raftOpenS (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) :
       ∃ (γr : GName) (xc : CrashNames), raftState cl id x.S ∗ nodeCrashTok cl id xc ∗
         memberRowsD c d bl i ∗ (□ Perennial.EtcdGrove.wal.crashImageR cl x.S x.σ) ∗
         nodeVacantA cl id xc ∗
-        (∀ γw, memberRH (G := G) (memberWalLoc (memberNameD d i)) cl id L γw γr) := by
+        (∀ γw, memberRH (G := G) (memberWalLoc (memberNameD d i)) cl id (memberDataNU c d bl i).γsd L γw γr) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   dsimp only [realProtoI, raftProtoP, raftDurAt]
   iintro ⟨⟨HS, HV, #HI⟩, HR⟩

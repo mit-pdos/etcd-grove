@@ -52507,6 +52507,202 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
   `bootstrap.go:826`) already holds them (`#Hsv` from `catchUp_snapValid`, `#HsdAt`, `#HSD`), so no fact is lost; the
   producer `restart_snap` takes them and does not use them yet (the store's certificate of the record is step 3's).
 - **Polarity:** untrusted (a named law's precondition strengthened: the law claims less).
+## I-W, I-R, I-S. W02's `hWh`: P1 fails at `storeInvR`'s allocation; W18' for the fresh `CodeWF`; the sd tie's receipt is `sdAtR` (WAL lead 15, 2026-12-13)
+
+- **Parent:** W02's `hWh` (`ImgR.walHandover.spec (member c d bl i a)`, `skel/RealFreshLinked.lean`'s
+  `fresh_of_bootstrap`), lead 13's defects A-D (entry above). Still open; no `.spec`, trusted text or statement of
+  theorem A moves in this entry.
+- **C, P1 tested first (rule 1) and fails at a named call.** P1 deposits into `storeInvR` at the lend so that the fresh
+  `CodeWF` is the restart's `walCodeOR`. The deposit must close `storeInvR`'s body `storeCoreR`, and both arms of its raft
+  conjunct `storeRaftR` carry the restart's boot bound, positive at every member (`srvRaftLogInv_bootLen_pos`):
+  arm 1's `storePreR … [] …` gives `cl.bootLen = 0` (`bootPendingR`'s `cl.bootLen ≤ (walRead []).commit = 0`), and
+  arm 2's `storeDurR a γw cl id sd` is at the default bound and anchor, so it carries `rnCommitLb νk.γc cl.bootLen` and a
+  non-blank synced prefix of the history. Scratch `/shared/tmp/zeldovich-proving-3/wal/lead15/L15P1.lean`
+  (`p1_arm1_fresh`, `p1_arm2_needs`; checked with `lake env lean` at `ef46222d7c8`). A fresh WAL has neither before its
+  first `Save` (`raft.go:269-276`, after `Start`): `walP1_deposit` itself gives `storeDurR … 0 anchor0` and
+  `rnCommitLb ν.γc 0` only. Generalizing `storeInvR`'s bound would edit WAL lead 16's store files and weaken the
+  restart's W33 bound; not done.
+- **Decision (fallback W18'):** the member's `CodeWF` stops being `walCodeOR` (`Stage1.codeWF` changes; ClosureChk on
+  theorem A and on `etcd_robust.spec` required when it lands). The fresh handle is what `freshSeam.law` reads, from the
+  lent store's own records: `sdAtR γw γsd γf`, `storeBindR γw νk.γc νk.x`, `allocatedR γw`, `walAreaKeepU ℓ h.toWalA`,
+  `walPinF γf (γw, νk.γc)`, `walHandedK νk γw h.md`, at the WAL handle `h` (`wh.w = h`). These give `seamQs` and
+  `seamQo` directly. The w33 slots that hold them are in the WAL store's body (`storeLent`'s `w33SlotsU`); the fresh
+  crash drops them (`walU_freshKeepCrash` keeps only `walCrashTok`), so the give fills them once (`freshSlotsR`) and
+  `storeLent` keeps the crash token without the slots. No owner moves; `storeInvR` is untouched.
+- **A (the sd tie), as realized:** the only index the mark `RH` and the handover share is `γw`, so the `γw → γf` record
+  must sit at a name derived from `γw`: the binding slot `(auxOf γw).2.2.2.1`, i.e. `sdAtR γw γsd γf`, which the give
+  sets (above). `raftLendInv` takes the hook family `Sd : GName → GName → w64 → IProp` and arm B records
+  `∃ γsd γf, sdAtR γw γsd γf ∗ ⌜νk.sd = Sd γsd γf⌝`. `codeR_lend.law` takes `γf` and the family and lends at it (the core
+  passes `fun γf => (KS … γf).Sd`, `NewServerFreshHandover:544`). The receipt is a law-level family `Rc L γw γf`
+  (persistent), a parameter of `codeR_lend.law` and `walHandover.spec` chosen by the realization (`sdAtR γw γsd γf` at the
+  member), not an `ImgR` field: `ImgR` and theorem A's closure stay as they are.
+- **D (md tie):** arm B records `⌜∃ cid, h.md = walMetaEnc id cid⌝`; `codeR_lendR` takes `md = walMetaEnc id cid` and
+  `hwe` (the store's `.made h.md [] 0` against the code's) gives it.
+- **B (WLb boot arm):** `walBootPin γf w0` is in `dataInvB`, `snapUB` and the allocation, not in `isDataStoreOB`,
+  `backendHoB` or `PreDB`, which `dataBorn_handoverAt` holds. `PreDB` gains `∃ w0, walBootPin γf w0 ∗
+  ⌜noRecord w0 ∧ ¬ walSyncedPos (walOf w0)⌝` beside its `walPinPend γf` (the pending slot travels with the boot pin it
+  freezes, `walLbF_freeze_*`); `dataHandoverAt.spec` returns `∃ w0, R.WB L γf w0 ∗ ⌜¬ walSyncedPos (R.K.αw w0)⌝`, and
+  `walHandover.spec` takes it. `walLbF_setFresh`: with `¬ walSyncedPos (walOf w0)` the boot arm only gives `j = 0`, and
+  `rnCommitLb νk.γc 0` comes from `rnDurInvK`'s authority (or `monoNatLbOwn_0`).
+
+## I-W, I-R, I-S. W02's `hWh`: A and D realized on raft's lender; the receipt is a pair of law families (WAL lead 17, 2026-12-13)
+
+- **Parent:** W02's `hWh` (`ImgR.walHandover.spec`, consumed by `fresh_of_bootstrap` and `fresh_linked_fdb`); lead 15's
+  entry above (steps 1-2 of its order). Still open after this entry; no trusted text moves.
+- **Defect in lead 15's design (rule 1, found at the core's call):** `codeR_lend.law` taking `γf` and a family the
+  *core* supplies cannot tie the deposit's hook to `srvSnapSd γsd γf`: raft's lender is allocated by the realization
+  (`memberRH`, at `StartNode`) before the core's hook is known, so its arm B can only record a hook family the
+  realization fixes. Decision: `codeR_lend.law R SdL Rc L` takes two families the realization chooses, the hook
+  `SdL L γf` it lends at and the persistent receipt `Rc L γw γf` its take-back gives; its binder `sd` becomes the floor
+  `γf`. The core (`NewServer.specFreshK R SdL Rc L`) takes `γf` and `Sd = SdL L γf` beside its caller's `Sd`; `Hho`
+  takes `□ Rc L γw γf`; `ImgR.walHandover.spec R Rc` takes `Rc L γw γf`; `newServerFresh_to_handover_of_core` takes
+  `SdL`, `Rc` and `(KS L γw γd γf).Sd = SdL L γf` (at the member: `hsd`, already a premise of `fresh_of_bootstrap`).
+  Member: `SdL := memberSdL γsd` (`srvSnapSd γsd`), `Rc := memberRc γsd` (`∃ νk, WalU.freshRecU γw γsd γf νk`).
+- **A, as realized:** `raftLendInv` takes `Bk` (the store's records the give returns) and `SdF` (the hook family);
+  arm B records `∃ γf, □ Bk γw γf νk ∗ ⌜νk.sd = SdF γf⌝`. The WAL's lend laws (`walHistLendS/W.law`) take `Bk` and
+  `γf`; the give returns `□ Bk γw γf νk`. W33's slots are filled at the give by `WalU.w33SlotsU_fresh` into
+  `WalU.freshRecU γw γsd γf νk` (bind record at `(γsd, γf, νk.γc, νk.x)`, history record at `[]`, `RaftState.init`,
+  `νk.γs` and a shot one-shot: `sdAtR`, `storeBindR`, `allocatedR` unfold from it; the torn record is not set, W18'
+  does not read it). `WalU.storeLent` keeps the area's crash token without `w33SlotsU` (`walU_lentCore`,
+  `walU_freshKeepCrash`, `walU_lentImgK0` read only the token). Defined in `WalU`, below `WalKeepR`, since
+  `WalULend` is in `WalKeepR`'s importers' cone.
+- **D:** arm B records `walHandedK νk γw h.md` and `⌜∃ cid, h.md = walMetaEnc id cid⌝`; `codeR_lendR` takes `cid` (the
+  code's half at `walMetaEnc id cid`) and `hwe` gives `walMetaEnc id cid = h.md`.
+- **Theorem A's closure:** `memberRH` (the member's `RH`) gains `γsd` and the two families, so the closure of
+  `etcdBootCOff_img`'s type changes there (untrusted: theorem A is intermediate); checked by ClosureChk with the commit.
+## I-R. Positive-term evidence for released Raft replies (G2, 2026-12-13)
+
+A follower's pending outbox lacks durable evidence before enter. For the ordinary
+Ready cut, retain the fact from cutClose_set that the cut's maps contain a campaign
+key at the current term. Use that key only when the batch supplies durFrags. The
+leader fast path can use the existing isLeader campaign record immediately.
+At positive terms either source yields enteredPositive for the sender, a persistent
+fragment of reCamp that contradicts the initial durable state. Include MsgAppResp
+and MsgHeartbeatResp in replicationFrom so that the actual source can be used.
+These changes strengthen untrusted postconditions using existing I-R resources.
+They require no new ghost ownership, change to the trusted model, restriction to
+static mode or change to the final theorem.
+
+## I-R. Bound ordinary reply terms at the Ready cut (G2, 2026-12-13)
+
+The ceiling exception of OutTermOk is for votes. At send, exclude MsgAppResp
+and MsgHeartbeatResp from that exception. Both inherit the actual node term
+and the resulting bound survives term increases. SentMsgShape already says
+both response terms are nonzero. Retain the resulting enteredPositive evidence
+on released replies in a nonempty bootstrap cluster. This strengthens only
+untrusted proof invariants and imposes no client-side precondition.
+
+## I-R. Replication replies at the node.run network receive (G2, 2026-12-13)
+
+Retain replyEntered from ApiImpl.sentMsg in the untrusted channel predicate
+netP and the actual network Step wrapper. The same message determines the
+response type and From. Local ReadIndex, transfer, forget and status messages
+cannot be replication replies. This exposes the existing sender fact at the
+receiver without requiring evidence from any external caller. The snapshot
+load test uses the concrete Progress points-to and an implication from its
+RecentActive field when true, scoped to a nonself leader peer. It changes no
+trusted or public specification.
+
+### 2026-12-13 · I-S, I-B, I-W. Keep the pinned WAL fact through the fresh directory calls
+
+At `FDB`, the first-start `dataU.bootstrapSnapshot.spec` must produce
+`snapUB` with the initial WAL bound at the same floor as `snapHB`.
+The old `isDataStoreUM` supplied only the store handle and the made
+member directory. The bound is already persistent in `dataInvB`,
+returned separately by `allocB_stores_pinned`. The paired Lean check
+covered that allocation, both directory touches and both snapshot
+modes at the deployed member.
+
+Decision. Pair `FDB.isDataStoreU`, `isDataStoreUD` and `isDataStoreUM`
+with this same `dataInvB`. Keep the allocator's separate copy for the
+crash path. The two successful touches frame the copy through to the
+snapshot call. There `bornPinD_agree` identifies the floor for the
+bound. Leave `isDataStoreUS`, all later handles, the generic `DataUI`
+and the trusted contracts unchanged. Use the existing lent and held
+directory proofs at the member.
+
+### 2026-12-13 · I-L, I-B. W02 `hMS`: the locked clauses proved, the unlocked clause a named input (D67 lead 7)
+
+**Spec.** `bootstrapBackend.metaSnap.law` (`BootBackendLaws.lean`), W02's `hMS` at the born store (`FDB`).
+
+**Defect.** The law is an open premise. Its `bootMetaAt` has three parts: `ReadTx` returns the shared read
+transaction, its locked reads (`metaReadTx`, `RLock`/`RUnlock` around the meta keys and the `storageVersion`
+key), and its unlocked reads by the batch lock's holder (`metaReader … (token γ.pend ∗ metaSlot)`). The first
+two follow from the backend's proved specs and D67 lead 6's `rt_metaView` (`MetaViewBackend.lean`). The third
+does not hold at today's batch-lock resource, which gives the reader no `rtHeldBL`. It needs the 3c conclusion
+(`ulBL3c`, D67 lead 8), with `rtBL_metaView` as its producer.
+
+**Evidence.** Lead 6's handoff (`d67/HANDOFF.md`, "D67 lead 6") and #92 7675116012.
+
+**Change.**
+- Add `bootstrapBackend.metaUnlocked.law`, the old law restricted to its unlocked clause. It has the same binders,
+  premises and pass-through (`hkOwn`, `bFresh`), at the returned transaction `bF "readTx" b ↦□ rt`. The old law
+  implies it, since `ReadTx` returns that field.
+- Prove `bootstrapBackend.metaSnap_of_unlocked`: the law, from the backend's `ReadTx`/`RLock`/`RUnlock`/`UnsafeRange`
+  specs, the schema bucket specs and `metaUnlocked.law`. This is a defs-tier theorem over specs.
+- Generalize `rt_svRange` to any names, parameters and `Pr` (`rt_svRangeP`). `rt_svRange` becomes its instance.
+- Wire the producer into `X04.fresh_backend_exist`, then `fresh_backend_fdb`, then `fresh_linked_fdb`:
+  - `BornOpsOpen` loses its `bb` field; `bornOps_at_FDB` takes it separately.
+  - `fresh_linked_fdb` takes `hUL` (the unlocked law at each local context) and `hGlue` (`bornOpenGlue.law`, already
+    `fresh_backend_fdb`'s open input) in place of `bb`.
+  - `fresh_backend_fdb` moves from `DataBornBackendLinked.lean`, which nothing imported, into `RealWalkLinked.lean`.
+
+**Decision.** Untrusted. It is recorded here and goes ahead (the approval rule of 12-12). The unlocked clause is
+**moved**, not discharged, with `rtBL_metaView` as its proved producer once 3c lands. No trusted text and no final
+statement change.
+
+#### Amendment (same day, D67 lead 7): the law's package facts
+
+**Defect.** `bootstrapBackend.metaSnap.law` cannot be proved from its left side, `inv applyN (consInv …)`. The
+reads' callee specs (`ReadTx`, `RLock`, `RUnlock`, `UnsafeRange`, the schema bucket specs) each require
+`isPkgInit` of `backend` or `schema`, and nothing in the law's context gives them. The first build of
+`metaSnap_of_unlocked` failed at `iPkgInit` (`d67/l7/b1.out`).
+
+**Change.** The law's left side, and `metaUnlocked.law`'s and `metaSnap.rows`'s, become
+`inv applyN (consInv …) ∗ isPkgInit etcdserver`. `iPkgInit` then derives both packages from it. At every call of
+`metaSnap.rows` (five sites, `bootstrapBackend.lean`), the caller's precondition already holds
+`isPkgInit etcdserver`: the call takes it through `iPkgInit`.
+
+The law's conclusion is unchanged, so every carried `#HmetaSnap` copy is unchanged. The law gains a premise, so it
+is weaker. Untrusted.
+
+#### Correction (same day, D67 lead 7): the unlocked law's form
+
+`metaUnlocked.law` concludes, per opened backend, a persistent reader for every transaction `rt` with
+`bF "readTx" b ↦□ rt` (`□ ∀ rt, …`). It has to be persistent: `metaSnap_of_unlocked` uses it inside
+`isMetaBackend`'s `□` triple for `ReadTx`. The entry above says the old law implies it. That is not shown: the old law
+gives the reader only as the postcondition of a `ReadTx` call. The unlocked law is a new named input, a restriction
+of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose conclusion is persistent.
+
+## I-W, I-R, I-S. W02's `hWh` realized at the member: the boot pin through `PreDB`, the rows through the core, W18' (WAL lead 19, 2026-12-13)
+
+- **Parent:** W02's `hWh` (`ImgR.walHandover.spec`, a hypothesis of `fresh_of_bootstrap`/`fresh_linked_fdb`); lead 15's
+  steps 3-5 and lead 17's gap. After this entry `fresh_linked_fdb` takes `walKeep_crashKBF.law` (codex-1's, named) and the
+  code-handle choice `hcw` in place of `hWh`. No trusted text moves.
+- **B (WLb's boot arm):** `PreDB` gains `∃ w0, walBootPin γf w0 ∗ ⌜noRecord w0 ∧ ¬ walSyncedPos (walOf w0)⌝` (from
+  `dataInvB`'s at `dataAllocB_pinned`). `dataBorn_handover(At)` return `∃ w0, walBootPin γf w0 ∗ ⌜¬ walSyncedPos⌝`;
+  `ImgR.dataHandoverAt.spec`'s post gains `∃ w0, R.WB L γf w0 ∗ ⌜¬ walSyncedPos (R.K.αw w0)⌝`, which
+  `fresh_handoverAt` passes to `ImgR.walHandover.spec` (a new input). With it the boot arm of `walLbF γf j` gives only
+  `j = 0` (`walLbF_setFresh`, beside `walLbF_set`).
+- **Lead 17's gap, `memberRowsD` in the keep `WK` (coordinator's ruling, superseding "drop or carry via `Rc`"; codex-1
+  "The missing memberRowsD is already at the caller"):** `codeFresh` ends in `R.rows L` (the member's `memberRowsD`,
+  persistent); `newServerFresh_to_handover_of_core` takes `∀ L, Persistent (R.rows L)` and keeps `#Hrows` instead of
+  spending it on `hRows`; `fresh_handoverAt` and `ImgR.walHandover.spec` take `R.rows L`. The lender, the receipt and
+  `codeR_lend.law` are unchanged; `WK` is lead 13's.
+- **W18' (the fresh `CodeWF`):** `codeWFL ℓ γsd L γw γf h := walHandleHoU ℓ γw h ∗ ∃ νk wh, sdAtR γw γsd γf ∗
+  storeBindR γw νk.γc νk.x ∗ allocatedR γw ∗ walAreaKeepU ℓ wh.toWalA ∗ walPinF γf (γw, νk.γc) ∗ walHandedK νk γw wh.md`
+  (`skel/ImgRCode.lean`); `Stage1.codeWF` and RealCheck's `W18_codeWF` become it; `fresh_linked_fdb` takes
+  `hcw : a.codeWF = codeWFL …` as it takes `hcd`. Its records are `seamQo`/`seamQs`'s at `(νk, wh)`. The Go pointer `h`
+  is not tied to `wh.w` (the lender's `WalH` and `walHandleHoU`'s are not identified by any record: `handQ` records the
+  incarnation, `γh` and the metadata, not `w`), so `freshSeam.law` still needs codex-1's caller tie (`γrn.walK = νk`,
+  `γrn.wal.h = wh`, passed from `newRaftNode` through `freshReturn`): not done in this entry.
+- **Addendum (found at the realization, rule 1): the spec's crash law was at `L`'s own Go context.**
+  `ImgR.walHandover.spec`'s section has no `lctx`, so its `ImgR.walCrash` took its next generations at
+  `L.goose_go_local_context` for an arbitrary `L`; the member's keep (`freshKeep_walCrash`, over `walKeep_crashKBF.law`)
+  needs them at the deployment's `lctx` (its crash reads `CrW L L'` at `atCtx L'`). Fix: the spec takes `[lctx]` and the
+  premise `L.goose_go_local_context = lctx` (as `walOpen`'s statement, `FacadeImage`); `fresh_handoverAt` takes the same
+  premise, which the core discharges by `rfl` (`⟨fl, lctx, …⟩`), and passes it on. Weaker spec (one more premise), at
+  the one call it already held at.
 
 ## 2026-12-13 — WI-2 (c) owner arm (O): the restart store carries its base certificate and the certificates of the records after `Hs0` (branch `z4-t1-torn/2026-12-13`; WAL lead 21 under zeldovich-proving-3; RECORD, before the edit)
 
