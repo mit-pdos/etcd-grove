@@ -763,7 +763,9 @@ def raftProto (Rh : RaftHttp GF) : http.Proto GF where
       ∃ (oτ0 : Option Nat) (og : Option w64), leasehttp.renewSentG Rh.γn.rnw γk oτ0 og ∗ lease.realTimeLbX oτ0 ∗
         ⌜∀ i, og = some i → R.body = EtcdPb.leaseKeepAliveReqEnc ⟨i, []⟩⌝ ∗
         (∀ i : w64, ⌜og = some i⌝ -∗ Rh.γn.N.grantW i)))
-  req_pers R γk := by infer_instance
+  req_pers R γk := by
+    haveI : ∀ i, Persistent (Rh.γn.N.grantW i) := Rh.γn.N.grantW_pers
+    infer_instance
   resp R γk st w := iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
     (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ →
