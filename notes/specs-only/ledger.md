@@ -53288,3 +53288,17 @@ existing signature. No Go assumption or change to the stop or run contracts.
     callers pass `rbUpd_true`.
   - Left to the writer work (codex-1): `rbUpd`/`rbUpdS` return only `Pr v1`, while the apply thread's update
     (`srvPr_write`) needs `applyThread` back.
+  - **As built (D67 lead 15, same day; codex-1's #92 7679640474, 7679660916): the update moved into Iris.** The planned
+    `storeSessT`/`storeBackendT` `RbU` parameter was not needed. Instead:
+    - The bridge `isKeyBackendG_of_backendCI` takes `□ (∀ r k, RbU r k -∗ rbUpd Pr r k)` in its precondition. The
+      old `isKeyBackendG_of_backendC` (Lean `hU`) is its wrapper.
+    - The store's contracts stay at `RbU := True`. `storeSessT_of_backendC`, `storeBackendT_of_backendC` and
+      `storeBackendTR_of_backendC` take `Pr` and `mvcc.rbUpdAll Pr` (`□ ∀ r k, rbUpd Pr r k`).
+    - `mvccStorageFor` holds `□ ∃ Pr, isBackend … Pr ∗ rbUpdAll Pr`.
+    - `etcdStorage_openM.law`, `boot_storageM` and `boot_storageM.law` take `rbUpdAll (Pr bk.γB)`. Callers at the
+      default pass `rbUpdAll_true`.
+    - At the server's `srvPr`, `SrvPrNoGrant.srvPr_rbUpdAll_noGrant` (`pre = []`, `lg = false`, from `kvInv` and
+      `srvRaftLogInv`) proves it: the applied table is empty, so the `lease` bucket is empty or absent, and a
+      delete keeps it so.
+    - `mvccTxn_leaseDelete.law` and `lessor.Revoke.spec` are unchanged. A revoke at a cluster that grants leases
+      takes the per-delete route (`srvPr_write`), which is not built here.
