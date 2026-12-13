@@ -241,7 +241,7 @@ theorem restartDMB_memberWritable (L : GooseLocalGS GF)
   simp only [restartDMB]
   iintro %Φ ⟨#Hpkg, Hrun, Hlb, Hsn⟩ HΦ
   iunfold bornRunCode at Hrun
-  icases Hrun with ⟨%g, %x, %u, %hx, #Hs, Hv, #Hpin⟩
+  icases Hrun with ⟨%g, %x, %u, %hx, #Hs, Hv, #Hpin, #Hrh⟩
   ihave #Hh := dataStoreB_hand c img eqD L g γd γf (lb L γf) $$ Hs
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
@@ -299,7 +299,7 @@ theorem restartDMB_memberWritable (L : GooseLocalGS GF)
   iframe He Hlb Hsn
   iunfold bornRunCode
   iexists g, x, u
-  iframe Hs Hv Hpin
+  iframe Hs Hv Hpin Hrh
   ipureintro; exact hx
 
 end Perennial.EtcdGrove.etcd_dist.Skel
