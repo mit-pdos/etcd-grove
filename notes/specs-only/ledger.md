@@ -48126,3 +48126,20 @@ the image law, crash contract or final theorem.
 - **Open, posted with the `SrvLentAt` statement.** The server's backend `d` in `srvSnapResL` and the ticket's
   `runHB`'s `γb` are tied by nothing (`SrvLent.Tk` takes only `i J ai`); `srvKVSyncedAt_cap` needs `bModeGout d.γB gout`.
 - **Scope.** Outside theorem A's type (ClosureChk). No axiom, trusted model or final statement.
+
+## 2026-12-13 — received snapshot evidence on the restart seam (#92 7666433074, I-S, I-M, I-W)
+
+The image boot producer already holds the persistent member invariant and index-zero snapshot
+availability at the generation that it gives to code. Keeping both only in the crash frame loses
+the link between a received file and the live store's floor. Retain their persistent copies under
+codeImg's existing WAL and data names. Pass the copies through restart_identity to seams_facts.
+The live ticket and the opened directory there identify the exact floor, image and removal law.
+Return the ticket intact and append the receive rule and the member's location to the seam's
+node-start input. The original WAL component remains separate and keeps its two credits.
+
+The rule takes a saved file at the receiving directory and one credit at receipt, then uses an
+NC update at top to issue the persistent snapshot evidence at that same index and floor. No
+new credit, allocation or assumption is supplied by the walk. Crash tokens remain exclusive.
+This changes the internal code precondition used by theorem A's newServer hypothesis and the
+matching proven constructor. Check A's closure and the trust rows. No final statement, axiom
+or trusted model is edited.
