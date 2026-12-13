@@ -45585,3 +45585,11 @@ condition survives. Standalone lemmas only, no spec or trust change.
   use these.
 - **Scope.** A defs-module row and lemmas; `recRowB` is inside `dataRepB` (A's closure does not reach it: ClosureChk);
   no axiom, trusted model or final statement.
+
+## 2026-12-12 — #92 I-W, I-S WAL receipt for a received snapshot (zeldovich-codex-1)
+The member's WAL needs both the existing receipt from recRowB_record
+and the saved file, or a floor already covering the index. Carry the
+receipt or floor from accepted receive to Ready. The WAL only reads
+it. Specialize the existing rnDurK_saveSnap update at srvSnapSd and
+combine this input with nodeSnapLocal's saved evidence. The generic
+WAL update and the on-disk reader contracts are unchanged.
