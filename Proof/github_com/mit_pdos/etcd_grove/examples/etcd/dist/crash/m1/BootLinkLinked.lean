@@ -123,5 +123,55 @@ theorem bootOpen_il (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     (ilTLink ρ.rd k0 γl) Ir Q D ⟨hP, hH, hWf, hlim, hD, by rw [hρ]; rfl, by rw [hρ], by rw [hρ], hc⟩ hg
     $$ Hcert Hpin Hlog Hlb HQ Hlc
 
+/-- I-L. Package the link and the empty prefix at the same read names. -/
+theorem openLinkB_of_cert (M : DataNU) (L : GooseLocalGS etcdDistGF) (γr : ReadNames)
+    (k0 : Nat) (Lk : TLink etcdDistGF) (hρ : γr.raft = ⟨M.γ, [], W64 0⟩) (hc : γr.kv.c0 = W64 0) :
+    letI : GooseLocalGS etcdDistGF := atCtxD L;
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩;
+    srvRaftLogInv (GF := etcdDistGF) γr.raft ∗ bootLinkCert Lk γr k0 ⊢ openLinkB M L Lk := by
+  letI : GooseLocalGS etcdDistGF := atCtxD L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩
+  iintro ⟨#Hlog, #Hc⟩
+  iunfold openLinkB
+  iexists γr, k0
+  iframe Hlog Hc
+  isplitr
+  · ipureintro; rw [hρ]; exact ⟨rfl, rfl, rfl, hc⟩
+  iunfold srvRaftLogInv at Hlog
+  icases Hlog with ⟨-, -, #Hlb, -⟩
+  iexact Hlb
+
+variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+    (img : GooseLocalGS etcdDistGF → w64 → Data → IProp etcdDistGF)
+    (eqD : Data → Data → Prop) (p : BackendPU etcdDistGF) (L : GooseLocalGS etcdDistGF)
+    (ρ : ReqNames) (k0 : Nat) (γl : GName)
+
+/-- I-L. Discharge the member facade's link requirement at I-L. -/
+theorem openLinkU_il (hρ : ρ.rd.raft = ⟨(memberClD c d bl).γ, [], W64 0⟩) (hc : ρ.rd.kv.c0 = W64 0) :
+    letI : GooseLocalGS etcdDistGF := atCtxD L;
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩;
+    srvRaftLogInv (GF := etcdDistGF) ρ.rd.raft ⊢
+      (FDB (memberDataNU c d bl i) img eqD p L).openLinkU (ilTLink ρ.rd k0 γl) := by
+  letI : GooseLocalGS etcdDistGF := atCtxD L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩
+  iintro #Hlog
+  ihave #Hc := bootLinkCert_il ρ.rd k0 γl $$ Hlog
+  simp only [FDB]
+  iapply openLinkB_of_cert (memberDataNU c d bl i) L ρ.rd k0 (ilTLink ρ.rd k0 γl) hρ hc $$ [$Hlog $Hc]
+
+/-- I-L. Discharge the same requirement while retaining the server link. -/
+theorem openLinkU_writer (Lk : TLink etcdDistGF)
+    (hρ : ρ.rd.raft = ⟨(memberClD c d bl).γ, [], W64 0⟩) (hc : ρ.rd.kv.c0 = W64 0) :
+    letI : GooseLocalGS etcdDistGF := atCtxD L;
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩;
+    srvRaftLogInv (GF := etcdDistGF) ρ.rd.raft ⊢
+      (FDB (memberDataNU c d bl i) img eqD p L).openLinkU (writerLink Lk ρ.rd k0 γl) := by
+  letI : GooseLocalGS etcdDistGF := atCtxD L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtxD L⟩
+  iintro #Hlog
+  ihave #Hc := bootLinkCert_writer Lk ρ.rd k0 γl $$ Hlog
+  simp only [FDB]
+  iapply openLinkB_of_cert (memberDataNU c d bl i) L ρ.rd k0 (writerLink Lk ρ.rd k0 γl) hρ hc $$ [$Hlog $Hc]
+
 end X04
 end Perennial.EtcdGrove.etcd_dist.Skel
