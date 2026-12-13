@@ -635,7 +635,7 @@ theorem bornRestartRec_renStep [HasExt idIssueExt]
   imod Hi' with (Hrep | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  imod bornInstall_rep c L g γd γf eqD WLb R j J old i h hd l1 l2 u r_tup D hg hsto.2.1
+  imod bornInstall_rep c L g γd γf eqD WLb R j J old i h hd l1 l2 u r_tup D none hg hsto.2.1
       hlive hs ht hok hu
     $$ Hmem Himg Hsaved Hpin Hlit Hcert Hw HpR HR Hpath Hv Hrep Hsrc Hdst Hnc
     with ⟨Hnames, Hnc, Hmove⟩
