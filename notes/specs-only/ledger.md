@@ -47413,3 +47413,12 @@ at that snapshot. Its wal.crashImageR carries walReadFacts and hence the
 index bound via base ≤ commit ≤ last ≤ 2 ^ 61 - 1. No new caller hypothesis,
 no change to the Go call, no trusted text changed. The proof opens the owner
 and store together at walAuMask for pre-handoff appends.
+
+## C12 append on W33/W77 (#92 7665634356)
+
+I-W, I-CU. A successful append updates the store's durable certificate
+alongside keepTie at the actual history under the same mask. The
+callback receives the old storeCertR and establishes the new one.
+Abort preserves the old certificate, and the allocated case contradicts
+the pending ticket before touching the private durability resources.
+The history accessor retains the open handle's length lower bound.
