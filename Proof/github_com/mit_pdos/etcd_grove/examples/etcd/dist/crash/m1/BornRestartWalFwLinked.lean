@@ -1,0 +1,146 @@
+/- Lean-first (no Rocq counterpart).
+
+**W06's WAL scan at the restart store** (I-W, I-S; T3-open lead 6, 2026-12-13; the coordinator's decision (b) on
+`t3/post-w06be-1.md`): `recoverSnapshot`'s `wal.ValidSnapshotEntries(cfg.Logger, cfg.WALDir())` at the member's
+restart image, in the restart walk's form `walR.ValidSnapshotEntries.spec` (`restart/Ops.lean`, the shape
+`dataR.bootstrapBackend.spec`'s post uses: `□ (newestR ∨ tornR)`, the newest pair certified by `SD` or, on a torn WAL,
+at most the opened backend's index), at `seamWI` (`skel/RestartSeamsLinked.lean`), from the restart store's scan
+`walKeepR_vse_linked` (`real/WalKeepRVseLinked.lean`, post `scanResultR`). Consumer: agy-1's restart
+`bootstrapBackend` at the born store (W06's `hBackend`).
+
+One stated premise, **`restartTornScan.law`** (O3 of the post): a torn scan's newest pair `s` (`tornScanR`: a snapshot
+record of the pre-crash history `H0`) is certified by the snapshot hook (`SDK srvSnapSd`: its `.snap.db` saved, or the
+floor at or above it) or at most the opened backend's stored index (`bootMetaAt`). It is the server's `?` torn law
+`wal.ValidSnapshotEntries.tornLaw` (`ValidSnapshotEntriesTorn.lean`: etcd's order for the writers of snapshot records)
+stated over the restart store's scan instead of the files form `walFilesRTI`; untrusted (a premise of an open hole),
+its producer the WAL's redesign of the torn post over `H0` with the server's facts on its snapshot records.
+
+Linking tier (it uses `walKeepR_vse_linked` and `seamWI`). -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepRVseLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.Ops
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 620000
+noncomputable section
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (MemberDur WalAbs DiskImage SDK)
+open Perennial.EtcdGrove.Skel.Model (MOk WOk recover)
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+section member
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+
+namespace X04
+variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+open WalKeepR
+attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
+
+/-- (I-W, I-S) **The torn law at the restart store's scan** (see the module docstring; O3): at the generation `L` and
+every floor name `γf`, a torn scan's newest pair `s` is certified by the member's snapshot hook at `γf`, or at most
+the stored index of a backend whose boot-window meta reads are held. Untrusted premise; producer: the WAL's torn post
+over the pre-crash history with the server's snapshot-record facts. -/
+def restartTornScan.law (L : GooseLocalGS etcdDistGF) : Prop :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  ∀ (γf γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (γA : ApplyNames) (γB : backend.BNames)
+    (P : backend.BParams) (blk : Loc) (be : GoInterface),
+    walNewestPair l = some s →
+    tornScanR (GF := etcdDistGF) γw l s ∗ bootMetaAt γA γB P blk be ⊢
+      SDK (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (uint.nat s.1) ∨
+        ⌜uint.nat s.1 ≤ uint.nat γA.m0.1⌝
+
+variable (a : Inputs) (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+
+/-- (I-W, I-S) **`wal.ValidSnapshotEntries` at the member's restart image, in the restart walk's form** (see the
+module docstring): from the restart store's scan, the code handle back, and on success the records with the
+store's valid pairs (or its torn record), the newest pair's certificate `R.SD` (the realization's `SDK srvSnapSd`)
+or, torn, its bound by the opened backend's index, by `restartTornScan.law`. -/
+theorem restart_wal_vse (hc : (member c d bl i a).cfgOk cfg) (hT : restartTornScan.law c d bl i L) :
+    walR.ValidSnapshotEntries.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) (seamWI c d bl i L cfg) cfg := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro γw γd γf m
+  simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, seamWI]
+  let sd := bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf
+  letI : ∀ x, Timeless (sd x) := by
+    intro x
+    unfold sd bkImage.srvSnapSd snapSaved
+    infer_instance
+  have hdir : cfg.DedicatedWALDir' = (memberWalLoc (memberNameD d i)).dir := hc.2
+  iintro %Φ ⟨#Hpkg, #Hlg, -, Hc, #Hm⟩ HΦ
+  iunfold codeW at Hc
+  icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
+  rw [hdir]
+  wp_apply (walKeepR_vse_linked (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) sd
+      cfg.Logger' γw) $$ [Hc] as %sl %err ⟨Hc, Hr⟩
+  · try iframe Hpkg
+    try iframe Hlg
+    iunfold walCodeR
+    iexists n
+    iexact Hc
+  iapply HΦ
+  isplitl [Hc Hrest]
+  · iunfold codeW
+    isimp only [memberClD, memberClOf]
+    iframe Hrest
+    iunfold walCodeR at Hc
+    iexact Hc
+  iunfold scanResultR at Hr
+  icases Hr with (%he | ⟨%he, %ps, Hps, %l, #Hsn, Hrec, Hnw⟩)
+  · ileft; ipureintro; exact he
+  iright
+  isplitr
+  · ipureintro; exact he
+  iexists ps
+  iframe Hps
+  iexists l
+  iframe Hsn Hrec
+  icases Hnw with (%hn | ⟨%s, %hs, Hsd⟩)
+  · ileft; ipureintro; exact hn
+  iright
+  iexists s
+  isplitr
+  · ipureintro; exact hs
+  icases Hsd with (#Hsd | Ht)
+  · ileft
+    iunfold realSD
+    imodintro
+    iexact Hsd
+  icases Hm with ⟨%γA, %γB, %P, %blk, %be, %hm, #Hmeta⟩
+  iunfold tornScanR at Ht
+  icases Ht with ⟨#Htr, Ht⟩
+  ihave Hor := hT γf γw l s γA γB P blk be hs $$ [Ht]
+  · isplitl [Ht]
+    · iunfold tornScanR
+      iframe Htr Ht
+    iexact Hmeta
+  icases Hor with (#Hsd | %hle)
+  · ileft
+    iunfold realSD
+    imodintro
+    iexact Hsd
+  iright
+  isplitr
+  · imodintro
+    iexact Htr
+  ipureintro
+  rw [← hm]
+  exact hle
+
+end X04
+end member
+end Perennial.EtcdGrove.etcd_dist.Skel
