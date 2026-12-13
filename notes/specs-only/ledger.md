@@ -52472,3 +52472,27 @@ codex-1 (#92 7674315798, 7674447593): `bootstrapBackend.metaSnap.law` (BootBacke
 - **Defect D (md tie):** `lendRecP`'s `walLentAt h h.md 0` gives `h.md = walMetaEnc id' cid` at some `id'`; arm B should
   record `h.md = walMetaEnc id cid` at the member's id from the give (`walAbsU_agree` with the code's
   `.made (walMetaEnc id cid) [] 0`, `md` in `walHandedK νk γw md`).
+
+## 2026-12-13 — WI-2 (c): A strengthened as a carry (`walDangQF`), B' checked, the torn row's prefix unconditional (branch `z4-t1-torn/2026-12-13`; WAL lead 18 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `real/WalPreRec.lean`'s `walDangR`, `walPreCertsAt`, `walPreConvR`, `walPreKeepR`, `tornScanRP`,
+  `tornPreCert.law`'s hypothesis (named interface; text otherwise unchanged).
+- **Defect (codex-1, #92 7675407387):** a dangling record of `walPreCertsAt`'s base that a torn `Save` revives needs its
+  index in the member's form (`SDK (QF γf)`); `walDanglingValid cl sl` gives `snapSaved` only at `sl = some γd`, and the
+  pre-handoff producer is at `sl = none` (lead 16's amendment), where the conversion is vacuous. Second: the law allowed
+  `os = []` without `walNzH d.H <+: walNzH H0`, which the B' step needs.
+- **Change (coordinator's ruling after #92 7675654883):** `walDangQF cl QF Hs`: every live snapshot record of `Hs` above its
+  last commit has `snapshotValid ∗ ∃ γf, □ QF γf idx`. `walDangR cl QF Hc := ∃ hG0, □ walDangQF cl QF Hc` (gains `QF`).
+  `walPreCertsAt` takes `walHistCertsKQ` (= `walHistCertsK`'s body with `walDangQF` at its own base `take k`;
+  `walHistCertsKQ_K` forgets it). The post-handoff producer converts at the member's location, so `walPreConvR` and
+  `walPreKeepR` carry `⌜∃ γd, sloc = some γd⌝` (the member's rows say `snapLoc id` is defined: `FacadeLaws`, `RecvRow`).
+  `tornScanRP` and `tornPreCert.law` take `walNzH d.H <+: walNzH H0` unconditionally (its producer's torn branch,
+  `WalKeepRVse`'s `hold`, has `os ≠ []`).
+- **Polarity:** untrusted (intermediate records, a named law's hypothesis strengthened: the law claims less). No axiom,
+  trusted model or final statement.
+- **Evidence:** scratch `/shared/tmp/zeldovich-proving-3/wal/l18/L18A.lean` (VM `lake env lean`, exit 0, no sorry):
+  `scan_valid_le` (the scan's newest valid pair is at or below `H0`'s last commit: codex-1's extra step), `pin_interval_B'`
+  and `tornSnap_sdk_B'` (codex-1's `pin_interval`/`pin_prefix_sdk` under B'), `walHistCertsKQ_of_K` (post-handoff producer,
+  `sl = some`), `walHistCertsKQ_atEnd` (pre-handoff producer at `none`), `walHistCertsKQ_dang_sdk` (the revived dangling
+  record). Not covered (still inside `tornPreCert.law`): a base record at or below the base's commit that is not the
+  base read's snapshot.
