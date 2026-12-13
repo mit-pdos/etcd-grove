@@ -360,7 +360,9 @@ theorem bornRestartEntry [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumpt
   iexists js, hs, D0
   isimp only [hdb] at Hpc
   rw [hdb] at hname
-  iframe Hpc Hcert Hl2 HpJ Hc1 Hq Hv
+  -- (r21) dataRepB's bound is `WLb ∨ NRw` at `NRw := False` (wal-rec's open flag, r18)
+  ihave #Hl2w := optLb_orFalse WLb d.prov $$ Hl2
+  iframe Hpc Hcert Hl2w HpJ Hc1 Hq Hv
   ipureintro
   exact ⟨hen, hname, hdb⟩
 
