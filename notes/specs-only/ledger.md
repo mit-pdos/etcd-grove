@@ -46004,3 +46004,48 @@ spec passed in as in NodeBridge. No existing statement or trusted text changes.
 Prove the third confRowW case from the members image at the applied prefix,
 with its confView and the snapshot configuration bound. Add standalone
 BootConfRows lemmas only. No existing statement or trusted row changes.
+
+## 2026-12-12 — the data store's directory operations at a restart: the touches, the snapshot directory, the member probe (Data/K1 lead 17) — before the edit
+
+- **Spec and defect.** The restart walk (`bootstrap.wp_restartWalk`, restart/BootRestartWalk.lean) runs
+  `TouchDirAll(cfg.DataDir)`, `TouchDirAll(cfg.MemberDir())` (`bootstrap.go:63-68`) over `srvRestartDirs` and
+  `bootstrapSnapshot(cfg)` (`:214-257`) over `ksSnapDir … true` (`snapDirPre`), both in `KSwalk.Pb`, and
+  `bootstrapClusterWithWAL` (`:90`) runs `IsDirWriteable(memberDir)` over the probe `bootFs.memberProbe` the second
+  touch gave. At the born store those resources are the store's: its `rest` arm holds the data and member
+  directories' whole claims (`lvlRow`: `.touch` included, `touchLeft`) and the raw snapshot directory
+  (`snapDirRawM`), the `run` arm the same claims. Handing them to the walk is a loan (v6: none). codex-1 agreed
+  (#92 7662908908, 7662916439, 7662968886): the store operates directly.
+- **Change (decided, untrusted; I-F, I-S, I-B).** Three data-store operations over the code's data handle, stated in
+  restart/Ops.lean beside D1 (`dataR.bootstrapBackend.spec`), proved by the data track at the born store; the walk
+  (codex-1) calls them and drops `srvRestartDirs` and `ksSnapDir … true` from `KSwalk.Pb` and `srvRestartDirs` from
+  `restartFactsLaw`:
+  * `dataR.touchDir.spec R cfg`: at a selector `s : DataDirSel` (`data`: `cfg.DataDir`; `member`:
+    `path.joinModel [cfg.DataDir, "member"]`), `TouchDirAll(cfg.Logger, s.path)` from `R.CodeD L γd γf`: the handle
+    back, and an error (`fmtErrorOk`) or `nil`. Two calls, one law.
+  * `dataR.bootstrapSnapshot.spec R cfg`: `bootstrapSnapshot(cfg)` from `R.CodeD L γd γf`: the snapshotter
+    `snap.isSnapshotter ss (config.snapDirOf cfg.DataDir)` and the handle back. The snapshot directory's invariant
+    (`snapDirInvH` at the start mode's `Rm`) is not returned here: D61's post `DM.Qd` gives it from the `run` arm's
+    handle (lead 16's item 6), so the walk's `Qb` takes it from `Qd`.
+  * `dataR.memberWritable.spec DM cfg`: `IsDirWriteable(path.joinModel [cfg.DataDir, "member"])` from
+    `DM.Qd γd γf i D`: `fmtErrorOkOrNil err` and `DM.Qd γd γf i D` back on every outcome (a stronger form of
+    codex-1's `err ≠ nil ∨ Q`: the store keeps its state across the probe; an error leaves a probe file, which
+    `touchLeft` admits).
+- **Realization plan (the data track's; no arm).** (1) The probe names: the data and member directories' claims'
+  settledness is weakened to every name but `.touch` settled, and every crash of `.touch` absent or a file
+  (M1's `touchAllU`, kept by every `touchOk` step); the crash law reads `.touch`'s kind from it (`touch_crash` takes the
+  kind only). (2) The probe window is a value: a ghost variable of the store's names (halves: the representation and
+  code's handle, `CodeDB`/`bornRunCode`) at `none` or `some (s, h)`; while it is `some`, the selected directory's
+  claim is half in the arm at `h` and half in code's call, the store lending each probe step (`osNamesLend … touchOk`)
+  from inside its invariant (`dataBornRemove_wp`'s shape). (3) A missing member directory at `rest` (`lvlRow`'s
+  `om = none`) is made by the touch (`TouchDirAll`'s `.absent` case, as Go does), raising the level. (4) The snapshot
+  directory stays raw in the store from `rest` to `ren` (no invariant before `run`): `bootstrapSnapshot` is proved
+  over a store-lent raw directory (a new restart mode of `bootstrapSnapshot.specAt`, ledgered when written), and the
+  `run` transition allocates the invariant the `run` arm's handle registers.
+- **Scope.** Defs-tier hypotheses and the store's representation; `KSwalk`, `restartFactsLaw` and `bootOkRK` are
+  outside A's type and the final statement (codex-1's DirsChk, 7662968886); `srvRestartDirs` itself stays (A
+  mentions it). No axiom, trusted model or final statement.
+
+## 2026-12-12 — #92 W06/D61, I-F I-S I-B, call the data store during restart (zeldovich-codex-1)
+- **Defect.** The walk's duplicate ownership of srvRestartDirs and snapDirPre contradicts the born store. After bootstrapBackend the member-directory probe must use the run handle. See 7663121251 and lead 17's ledger above.
+- **Change.** Take the three data operations at their recorded statements. Generalize the bootstrapClusterWithWAL probe and the cluster caller to a carried code resource. Use the run handle for the writable check, obtained from D61. Obtain the live snapshot directory invariant at Qd. Remove physical directories from the seam's precondition and restartFactsLaw. At bootOkRK for a crash with an open WAL, record the length bound, retaining the original physical row for a plain restart.
+- **Polarity.** The crash walk requires store operations and supplies no exclusive directory claims. The code precondition and result lose those duplicated claims. Existing plain bootstrap and graceful rows remain. No axiom or trusted text change.
