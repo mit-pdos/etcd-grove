@@ -41982,6 +41982,12 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   2. **Change (Session 56 item 3, the rest).** `lessor.keepAliveOnce.spec`, `lessor.KeepAliveOnce.spec` and
      `keepAliveOnce.law` take `context.isContext ctx cd` (beside `ctxOk`). Claims less (a stronger pre); the workload's
      `ctx.spec` gives it, persistent, to `cache.renew`. Untrusted (#92 7658355232).
+- **Session 58 (2026-12-13): the client side of the keep-alive chain, the proofs.** One change.
+  1. **Defect (`lessor.keepAliveOnce.spec`, `lessor.KeepAliveOnce.spec`).** Unprovable: a `Recv` that ends at
+     `io.EOF` (the stream's `eofIs` arm) makes `keepAliveOnce` return `ContextError(ctx, rerr)`, whose spec takes
+     `clientErr rerr` and `statusErrOk rerr`; the pre gives neither for `io.EOF`. **Change:** both pres take
+     `client.eofOk` (as `lessor.recvKeepAliveLoop.spec`'s). Claims less (a stronger pre); `keepAliveOnce.law`'s proof
+     gets it from `leaseClientAtL`'s client facts, `cache.renew` is unchanged. Untrusted (#92 7658355232).
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
