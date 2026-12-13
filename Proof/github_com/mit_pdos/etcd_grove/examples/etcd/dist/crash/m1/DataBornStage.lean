@@ -110,6 +110,17 @@ bucket alone: what `bootstrapBackend`'s commits leave (`bootstrap.go:322-345`), 
 `Finalize` (`:126`); `dataCrashCU`'s outcome row. -/
 def preCreateB (D : backend.Data) : Prop := bootStageB D ∧ bkPreImageU D
 
+/-- (I-B, I-F) **A pre-image's stored index is 0** (`bkPreImage_metaIdxOf`'s text at `bkPreImageU`): neither `∅` nor
+`CreateMetaBucket`'s data has a `consistent_index` key. -/
+theorem bkPreImageU_metaIdx {D : backend.Data} (h : bkPreImageU D) : metaIdx D = W64 0 := by
+  unfold metaIdx
+  rcases h with rfl | rfl
+  · simp [backend.dget]
+  · rw [backend.dget_insert]; simp
+
+theorem preCreateB_metaIdx {D : backend.Data} (h : preCreateB D) : metaIdx D = W64 0 :=
+  bkPreImageU_metaIdx h.2
+
 /-- (I-F; Data/K1 step 4, ledger fdcd861410f) **`Finalize`'s one-shot, in the data's stage**: the born store's
 representation holds, beside its share of the stage `γb` at `n`, either the `Finalize` token `γpf` with the stage's
 lower bound 2 (the bump to 2 gave the token up), or `n < 2`. The born instance of the facade's `preFinU` is the token:
@@ -355,6 +366,16 @@ theorem kbStageB_open_at (c : DataNU) (γf γb γc : GName) (r : Option Nat) (D 
   isplitl [Hf]
   · iunfold floorRowB; iexists f; iframe Hf Hcf
   · iunfold bootOpened; iexact Hl
+
+/-- (I-B, I-F) **`kbStageB_open_at` at a cap allocated at 0** (before the call, when the datum is not yet known): a
+pre-`Create` datum's stored index is 0 (`preCreateB_metaIdx`). -/
+theorem kbStageB_open_at0 (c : DataNU) (γf γb γc : GName) (r : Option Nat) (D : backend.Data) (hD : preCreateB D) :
+    monoNatAuthOwn (GF := GF) γb 1 0 ∗ dsKBF c γf r D D ∗ monoNatAuthOwn γc 1 0 ==∗
+      monoNatAuthOwn γb (1 : Qp).half 1 ∗ kbStageB c γc γb r D D ∗ floorRowB γf γc ∗ bootOpened γb := by
+  have h0 : uint.nat (metaIdx D) = 0 := by rw [preCreateB_metaIdx hD]; rfl
+  have := kbStageB_open_at (GF := GF) c γf γb γc r D hD
+  rw [h0] at this
+  exact this
 
 /-- **(1) The fresh boot open** (0 → 1, rest → ropen): the store's whole stage authority at 0 and the open's weak
 payload at `(D, D)`, a pre-`Create` datum (`bootstrapBackend.spec`'s first-start arm's `bkPreImage`), give the store's
