@@ -20,6 +20,46 @@ namespace api
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
 
+section hookLaws
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- (D67 step 3b) **A hook's run from its plain triple**, at any lent read `BL` (framed through): for a hook that
+does not read. -/
+theorem hookRun_of_triple (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil) :
+    iprop(□ {{ P ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }}) ⊢ hookRun P f Pre Q BL := by
+  unfold hookRun; rw [if_neg hf]
+  iintro #H !> %rtx %rv !> %Φ ⟨HP, Hpre, HR⟩ HΦ
+  iapply H $$ [HP Hpre]
+  · iframe
+  inext
+  iintro HQ
+  iapply HΦ
+  iframe
+
+/-- (D67 step 3b) **A hook's run at the default `BL` is its plain triple.** -/
+theorem hookRun_triple (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF) (hf : f ≠ func.nil) :
+    hookRun P f Pre Q ⊢ iprop(□ {{ P ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }}) := by
+  unfold hookRun; rw [if_neg hf]
+  iintro #H !> %Φ !> ⟨HP, Hpre⟩ HΦ
+  iapply H $$ %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)) [HP Hpre]
+  · iframe
+  inext
+  iintro ⟨HQ, -⟩
+  iapply HΦ $$ HQ
+
+/-- (D67 step 3b) **A hook's run, not `nil`, is its lent triple.** -/
+theorem hookRun_some (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF) (BL : Loc → backend.RView → IProp GF)
+    (hf : f ≠ func.nil) :
+    hookRun P f Pre Q BL = iprop(□ ∀ (rtx : Loc) (rv : backend.RView), {{ P ∗ Pre ∗ BL rtx rv }}
+      (App (Val #f) (Val #())) {{ RET #(); Q ∗ BL rtx rv }}) := by
+  unfold hookRun; rw [if_neg hf]
+
+end hookLaws
+
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

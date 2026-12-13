@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChan
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChan
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.CmpCbDefs
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -162,8 +163,7 @@ private theorem mvcc.store.Compact.wp_plainC (hcore : mvcc.store.Compact.core (G
       iapply Hupd $$ HQ'
     · iexists (some #f), DFrac.discard
       rw [mvcc.lockCtxM_some]
-      iunfold mvcc.api.hookRun at Hrun
-      simp only [hf, ↓reduceIte]
+      ihave Hrun := mvcc.api.hookRun_triple _ _ _ _ hf $$ Hrun
       icases Hrun with #Hrun
       isplitr
       · iunfold mvcc.hookOk

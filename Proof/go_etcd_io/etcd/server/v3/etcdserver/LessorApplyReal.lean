@@ -13,6 +13,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -114,10 +115,7 @@ theorem lessorBackend_real
       subst hg
       iunfold srvApi.csContractA at Hcs
       icases Hcs with ⟨Hpre, Hrun, Hcl⟩
-      have hrun : mvcc.api.hookRun (GF := GF) Pk f Pre Q =
-          iprop(□ {{ Pk ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }}) := by
-        unfold mvcc.api.hookRun; exact if_neg hf
-      rw [hrun]
+      ihave Hrun := mvcc.api.hookRun_triple (GF := GF) Pk f Pre Q hf $$ Hrun
       iunfold apply.bkRT at Hrt
       icases Hrt with ⟨Hrd, Ho⟩
       wp_apply (hLI d.γB d.P W Pk Pr d.be t backend.rdOpen DFrac.discard f Pre Q)

@@ -11,6 +11,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__newMember
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__open
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.OpenLemmas
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -110,9 +111,8 @@ theorem runner.newMember.wp_proof
     isplitr
     · ipureintro; rw [← hf]; nofun
     iintro !> %i %s
-    unfold mvcc.api.hookRun
-    split
-    · exfalso; rename_i h; rw [← hf] at h; cases h
+    iapply (mvcc.api.hookRun_of_triple iprop(True) f (hookPre mp i s) iprop(True ∗ hookPost mp i) _
+      (by rw [← hf]; nofun))
     iintro !> !> %Φ' ⟨-, Hpre⟩ HΦ'
     iunfold hookPre at Hpre
     icases Hpre with ⟨Ha, Hs, %Hsi⟩

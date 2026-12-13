@@ -41,6 +41,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.schema.authBackend__CreateA
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__LockOutsideApply
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeCreateBucket
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ReadTx
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
 
@@ -1601,7 +1602,7 @@ theorem lk_lock (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (
     iexists st'
     iframe Hsw HI
     iunfold lkT; iexists bs'; iframe Hl HR
-  · simp only [mvcc.api.hookRun, hf, ↓reduceIte]
+  · ihave Hhr := mvcc.api.hookRun_triple _ _ _ _ hf $$ Hhr
     iapply wp_fupd
     wp_apply (hLI d.γB d.P W Pk Pr d.be t q0 dq f Pre Q)
       $$ [$Hb $Ht $Hq $Hpl $Hpre Hhr] as ⟨%bs, Hl, %Hfree, HW, HQ, HPr, Hq, Hpl⟩

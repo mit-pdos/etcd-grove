@@ -85,9 +85,12 @@ def auRestore (γ : MvccName) (σ' : MvccState) (Q : MvccState → IProp GF) : I
       @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ' ∗ ⧖ (mvcc.logCh σ'.log), COMM Q σ }>)
 
 /-- **The critical-section contract** over the API's `hookRun` (one definition: txn's `csA` is it;
-the cross-review's §8: to live beside `hookRun` in the API). -/
-def csContractA (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
-  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗ (Q ={⊤}=∗ P ∗ Post))
+the cross-review's §8: to live beside `hookRun` in the API). (I-L; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623)
+The hook's run lent `BL`, the storage's batch-lock read: the real `rtHeldBL` on every server path, the default `True`
+only where the hook does not read. -/
+def csContractA (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q BL ∗ (Q ={⊤}=∗ P ∗ Post))
 
 end defs
 

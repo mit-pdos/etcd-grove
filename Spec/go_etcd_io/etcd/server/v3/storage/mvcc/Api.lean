@@ -470,10 +470,15 @@ compaction mode, `keySized`), and the payment rights. -/
     ([∗list] _x ∈ List.replicate nReaders (), backend.bOpen bk.γB backend.rdOpen))
 
 /-- **What the post-lock hook `f` does** under the batch lock of invariant `P`, from the caller's
-`Pre`: `f`'s triple to `Q`, or with no hook (`nil`), the caller's view shift. -/
-def hookRun (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF) : IProp GF :=
+`Pre`: `f`'s triple to `Q`, or with no hook (`nil`), the caller's view shift. (I-B → I-L; D67 step 3b, ledger
+4ca16693ab7/5b4bcc60623) The triple is lent `BL rtx rv`, the batch lock holder's read of the storage's shared read
+transaction, and gives it back: the storage's `rtHeldBL` on the server's paths (its hook reads the meta keys without
+`RLock`), `True` (the default) only for a hook that does not read. -/
+def hookRun (P : IProp GF) (f : GoFunc) (Pre Q : IProp GF)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   if f = func.nil then iprop(P ∗ Pre ={⊤}=∗ Q)
-  else iprop(□ {{ P ∗ Pre }} (App (Val #f) (Val #())) {{ RET #(); Q }})
+  else iprop(□ ∀ (rtx : Loc) (rv : backend.RView), {{ P ∗ Pre ∗ BL rtx rv }} (App (Val #f) (Val #()))
+    {{ RET #(); Q ∗ BL rtx rv }})
 
 /-- **The storage's hook is `f`, for good** (frozen: the discarded share of `storageHook`). -/
 abbrev hookIs (B : MvccStorage) (f : GoFunc) : IProp GF := storageHook B DFrac.discard f
