@@ -41,14 +41,21 @@ stored index, or a held received image. -/
 def openOk (d : DA) (j : Nat) : Prop :=
   j = 0 ∨ (∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)) ∨ d.snaps !! j ≠ none
 
-/-- (I-S) **The floor `γf` retired at the crash that left `d`**: its authority frozen at `f`, its receipt map frozen
-at `rc`, every index at most `f` and every receipt in `rc` `openOk` of `d`. Persistent. -/
-def floorRet (γf : GName) (d : DA) : IProp GF :=
+/-- (I-S; WAL lead 55, codex-1 #92 7679200531) **A certified index with the positive-WAL evidence `pw`**: `openOk`,
+and without `pw` (`pw := walSyncedIn (walOf w)` of the WAL beside `d`: false beside a WAL with no record) `0` or a held
+image, what the next open re-certifies at any floor (`dataOpenB_pin`'s `hA0`). -/
+def openOkW (d : DA) (pw : Prop) (j : Nat) : Prop :=
+  openOk d j ∧ (¬ pw → j = 0 ∨ d.snaps !! j ≠ none)
+
+/-- (I-S) **The floor `γf` retired at the crash that left `d`**, with the positive-WAL evidence `pw` (WAL lead 55): its
+authority frozen at `f`, its receipt map frozen at `rc`, every index at most `f` and every receipt in `rc` `openOkW` of
+`d` at `pw`. Persistent. -/
+def floorRet (γf : GName) (d : DA) (pw : Prop) : IProp GF :=
   iprop(∃ (f : Nat) (γrc : GName) (rc : GMap w64 Unit),
     inv floorRetN (monoNatAuthOwn γf 1 f) ∗ inv floorRetN (ghostMapAuth γrc 1 rc) ∗
-    ⌜rcAtF γf γrc ∧ (∀ j, j ≤ f → openOk d j) ∧ ∀ k, rc !! k ≠ none → openOk d (uint.nat k)⌝)
+    ⌜rcAtF γf γrc ∧ (∀ j, j ≤ f → openOkW d pw j) ∧ ∀ k, rc !! k ≠ none → openOkW d pw (uint.nat k)⌝)
 
-instance floorRet_persistent (γf : GName) (d : DA) : Persistent (floorRet (GF := GF) γf d) := by
+instance floorRet_persistent (γf : GName) (d : DA) (pw : Prop) : Persistent (floorRet (GF := GF) γf d pw) := by
   unfold floorRet; infer_instance
 
 /-- (I-S) **A conversion between two floors**: a certificate at `γo` is, after opening the retired floors'
