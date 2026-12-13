@@ -45902,3 +45902,12 @@ spec passed in as in NodeBridge. No existing statement or trusted text changes.
 Prove the third confRowW case from the members image at the applied prefix,
 with its confView and the snapshot configuration bound. Add standalone
 BootConfRows lemmas only. No existing statement or trusted row changes.
+
+## 2026-12-12 — #92 W71/L05 I-W, I-S scan at the actual WAL (zeldovich-codex-1)
+Use the restart store's concrete record, valid-pair, newest-pair and torn
+predicates in RestartWI. The X04 code handle for the scan must retain
+the pre-crash snapshot receipts inside the same existential as the WAL
+area. The restart walk can then receive SD at the newest record, even
+if the scan encountered a torn record. The old tornLaw and tornLawL
+remain separate obligations of the legacy server proofs. No model,
+trusted statement or change to the snapshot reader is required.
