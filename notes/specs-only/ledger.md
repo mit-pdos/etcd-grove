@@ -52749,3 +52749,23 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Evidence:** the facts are at the producers already (rule 2): `wal.crashImageR`'s `walSnapCert` (`InvCrashImage.lean`),
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
+
+(2026-12-13, WAL lead 24 (zeldovich-proving-3's W02, `wal-handover/2026-12-13`). **W02's `freshSeam.law` split by
+owner; the WAL side's rows discharged at the member but the loop's view.** Untrusted (skel defs and linking modules,
+`X04.fresh_linked_fdb`'s hypotheses); no axiom, trusted model or final statement.
+- **Need:** `freshSeam.law` (lead 23: everything but `Qo`/`Qs`) mixed WAL rows within reach (`cb`, `Rm`, `RD`, `Mem`,
+  `startOk`'s `TkMono`/`rmOpt`), the loop's view (WAL, open) and other owners' rows (`memOkS`, `TkS`).
+- **Change:** `freshReturn` takes the member's raft names `γ0` (`c.γ` at `toHandover`) and carries the core's
+  `∃ r, ρ.rd.raft.raft = {γ0 with reg := r}` (rule 2: `hγ` at the core's return, from `srvMemberBoot_allocK`). The
+  law splits into `freshSeamR.law R KS γsd γ0` (pure: `TkMono`, `rmOpt`, `Mem`, `Rm`, `cb.law`, `⊢ RD`; proved at the member
+  by `X04.freshSeamR` from `X04.seams`' definitions), `freshSeamV.law R` (the view, given the code's WAL handle back),
+  `freshSeamMem.law KS` (`memOkS` at every mode, as the restart walk's `hloan`: codex-1's / D67's) and
+  `freshSeamTk.law R KS γsd` (`TkS`'s supply from `CodeDF` and the data directory share: data/backend's);
+  `freshSeam.law := freshSeamMem.law ∧ freshSeamTk.law`. `fresh_linked_fdb` takes `hKS : a.seams = seams G π bl c d i`
+  (`rfl` at RealCheck) in place of `hQ` (derived from it) and `hView : freshSeamV.law`.
+- **Finding (the view):** at the member `freshSeamV.law` has no producer and, as stated, none is possible: the lend's give
+  deposits the loop's half `rnWalViewKF νk rnViewK0 true` in the store's kit (`WalU.storeKitU`, Addendum 11), which only the
+  store's crash opens; `CodeWF` (`codeWFL`) is persistent. Addendum 11's step 6 (the handover releases the view to the
+  code) needs the store to distinguish pre- from post-handover crashes (`walU_lentCore` reads the view; the keep's crash
+  drops it): a new kit arm or a change of the pre-handover crash's post. Brought to the coordinator; not edited.
+Decision: as above (WAL lead 24).)
