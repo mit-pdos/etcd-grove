@@ -81,11 +81,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-B, I-F. The first-start case keeps both facts returned by the name check. The caller
 needs the second one to establish durability when this call skips directory sync. -/
-abbrev bootstrapBackend.specFirstExist : Prop :=
+abbrev bootstrapBackend.specFirstExist (rd : Bool) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat)
     (cl : Cluster)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (rd : Bool) (Q : backend.BNames → w64 → IProp GF)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF) (HkOk : (backend.BNames → backend.Data → IProp GF) → Prop)
     (Fx : IProp GF) (mf : BModeF HasLC.hasLC GF) (D0 : backend.Data)
     (Qc0 Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : Prop),

@@ -276,7 +276,7 @@ theorem dataU.bootstrapBackend_holdsB
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
     (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
     (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      EtcdGrove.bootstrapBackend.specFirstExist (GF := GF))
+      EtcdGrove.bootstrapBackend.specFirstExist (GF := GF) true)
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
     (hGlue : bornOpenGlue.law (G := G)) :
@@ -399,7 +399,7 @@ theorem dataU.bootstrapBackend_holdsB
   · iintro !> %γB %a %b %hab -
     imodintro; itrivial
   ihave #Hsync := syncFrames cfg c γc g.γb r gic gout γo js A ⟨cf, hcf⟩
-  have hS := hspec cfg p.N c.cl Lk Ir false BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
+  have hS := hspec cfg p.N c.cl Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
     md D0 (fun _ => A) Qo Qs (odb ≠ none) hlen hcfg hwb hdbo bootQMono_true
     (bornExistHalf hEx cfg js hs odb D0 hname hdata)

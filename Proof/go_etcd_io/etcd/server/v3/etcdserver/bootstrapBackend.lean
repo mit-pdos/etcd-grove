@@ -1848,7 +1848,7 @@ theorem bkPreImage_rk {D : backend.Data} (h : bkImage.bkPreImage D) : metaRaftTe
   unfold metaRaftTermOf; rw [bkPreImage_dget h]
 
 set_option maxRecDepth 100000 in
-theorem bootstrapBackend.wp_proofFirstExist
+theorem bootstrapBackend.wp_proofFirstExist (rd : Bool)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
     (hNBH : storage.NewBackendHooks.spec (GF := GF) (hG := hG))
@@ -1867,7 +1867,7 @@ theorem bootstrapBackend.wp_proofFirstExist
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
-    (hMS : bootstrapBackend.metaSnap.law (GF := GF))
+    (hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) rd)
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
@@ -1878,8 +1878,8 @@ theorem bootstrapBackend.wp_proofFirstExist
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
-    bootstrapBackend.specFirstExist (GF := GF) (hG := hG) := by
-  intro _ _ cfg N cl Lk Ir rd Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm hEx
+    bootstrapBackend.specFirstExist (GF := GF) (hG := hG) rd := by
+  intro _ _ cfg N cl Lk Ir Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm hEx
   · wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, ⟨%hpre, Hfx, HnewF, #HolL, HQ, Hlaw⟩, HLB, HIr⟩
     wp_auto
     wp_apply (lc := 2) wp_with_defer as %defer defer
@@ -1929,7 +1929,7 @@ theorem bootstrapBackend.wp_proofFirstExist
       bootKB_P (Classical.ofNonempty) null gx (storage.openLimit cfg) hlim0 hlim1
     ihave #HesPkg4 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
     · iPkgInit
-    ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ [$Hinv $HesPkg4]
+    ihave #HmS := bootstrapBackend.metaSnap.rowsAt hMS cl γ0 hγrd Lk $$ [$Hinv $HesPkg4]
     have hm0 : metaIs D0 π0.m0 := bkPreImage_metaIs hpre
     have hr0 : metaRaftTermOf D0 = π0.rk0 := bkPreImage_rk hpre
     ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []
@@ -1982,7 +1982,7 @@ theorem bootstrapBackend.wp_proofFirstExist
       -- the meta reads at the open's `Pr` (`metaSnap.rows` at the caller's `Pr`), taken while the fresh names are held
       ihave #HesPkg5 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
       · iPkgInit
-      ihave #HmSP := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk (Pr (γ0.withPh (futPhys π0 γ))) $$ [$Hinv $HesPkg5]
+      ihave #HmSP := bootstrapBackend.metaSnap.rowsAt hMS cl γ0 hγrd Lk (Pr (γ0.withPh (futPhys π0 γ))) $$ [$Hinv $HesPkg5]
       icases HmSP $$ %(futPhys π0 γ) %γ %(bootP (storage.openLimit cfg)) %D0 [] Hhk Hbf with ⟨Hhk, Hbf, HmW⟩
       · ipureintro; exact ⟨hciK, hm0, hr0, rfl, rfl, rfl⟩
       -- (D67 step 2c) the client's half of the committed hook keys to the protocol, its law back
@@ -2379,9 +2379,9 @@ theorem bootstrapBackend.wp_proof
     bootstrapBackend.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg haveWAL rp N cl Lk Ir rd Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm hEx
   rcases haveWAL with _ | _ <;> rcases rp with _ | ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩
-  · have hs := bootstrapBackend.wp_proofFirstExist hBP hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64
-      hOn hSave hPut hUR hID hName hSafe hWA hMS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
-      cfg N cl Lk Ir rd Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm (hEx rfl)
+  · have hs := bootstrapBackend.wp_proofFirstExist rd hBP hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64
+      hOn hSave hPut hUR hID hName hSafe hWA (bootstrapBackend.metaSnap.lawAt_of_law hMS rd) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
+      cfg N cl Lk Ir Q Pr HkOk Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm (hEx rfl)
     dsimp only
     iintro %Φ ⟨H1, H2, H3, H4, H5, ⟨Hp, Hfx, Hnf, Hol, HQ, Hsl⟩, HLB, HIr⟩ HΦ
     wp_apply hs $$ [H1 H2 H3 H4 H5 Hp Hfx Hnf Hol HQ Hsl HLB HIr] as %bkl %err Hr
