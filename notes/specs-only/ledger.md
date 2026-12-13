@@ -51034,3 +51034,11 @@ side against `backendRowsB`, `runHB` and `dataBodyB` exposes four mismatches at 
 The transition in `m1/DataBornSync.lean` will register the run and directory
 handles and preserve the existing token and floor. The update adds no new
 phase, trusted premise, resource cell or generation.
+
+### I-S. The running store's directory registry is the crash reader's handle
+`snapDirRaw_alloc` returns `snapDirKeep` and `snapDirPre` with separately
+hidden names. The one user of `dirHB`, `bornRun_revive`, needs the invariant at
+the crash token's exact names and discards the prefix end. Keep precisely
+that invariant in `dirHB`. Code obtains the full `snapDirInvH`, including the
+prefix end, by `snapDirPre_open`. This preserves the original crash ticket
+without equating the two packages' existential witnesses.
