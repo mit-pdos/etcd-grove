@@ -172,8 +172,8 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   iunfold apply.rdHeld at Hrdat
   iunfold apply.applyTok at Htt
   icases Htt with Hmr
-  -- (D67 step 3b) boundary: the hook's contract at the default lends the storage's read
-  ihave Htr := mvcc.api.hookRun_lend _ _ _ _ (mvcc.api.storageBL B) $$ Htr
+  -- (D67 step 3b, the chain) the contract's lent read is the storage's (`storageBL_etcd`)
+  rw [show apply.bkRd B = mvcc.api.storageBL (mvcc.api.etcdStorage B) from (mvcc.api.storageBL_etcd B).symm]
   wp_apply HRv $$ %id %(srvApi.stAt log c) %L %rs %(1 : Qp).half %B %Pre %Q
       %iprop((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ Post) %E.win
       [$Hmr $Hrdat $Hrev $Hbk $Hhk $Htie $HPre $Htr $Hau $Hown $Hrvk $Hknown0 $HRO]

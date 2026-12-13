@@ -52,7 +52,7 @@ theorem apply.uberApplier.Alarm.wp_proof
   wp_auto
   wp_apply HResp $$ %go!"Alarm" %r %log %Pre %Q %Post %info [] [Htt Hpre HRW] as %resp %err ⟨Htt, Hpost, #HeI⟩
   · ipureintro; simp [apply.respMethods]
-  · simp (config := {decide := true}) only [apply.reqFacts, ↓reduceIte]
+  · simp (config := {decide := true}) only [apply.reqFacts, apply.respBL, ↓reduceIte]
     iframe Htt Hpre Hsp HRW
     iexists am
     iexact Hr

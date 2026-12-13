@@ -246,6 +246,12 @@ theorem txn_runTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx :
   ihave H16 := wand_weaken_told (txnReadonly t) _
     (PathsLeaseOk (mvcc.stateAfter log) L (t.branch (txnOk (mvcc.stateAfter log) t)))
     (fun σ => iprop(Qr σ -∗ txnBeginAU γ log t P Q Qw)) $$ H16
+  -- (D67 step (B)) the restated contract at the default lends the storage's read (`txn.Txn.spec`'s)
+  iunfold csA at H14
+  icases H14 with ⟨H14a, H14b⟩
+  ihave H14b := mvcc.api.hookRun_lend _ _ _ _ (mvcc.api.storageBL B) $$ H14b
+  ihave H14 : csA P f Pre Q (mvcc.api.storageBL B) $$ [H14a H14b]
+  · iunfold csA; iframe
   iapply (wp_Txn.1 ctx cd lg rt shared kv le skip γ log t q B P Pre Q f L ot te Qr Qw none)
     $$ [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16]
   · iframe Hpkg H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16
