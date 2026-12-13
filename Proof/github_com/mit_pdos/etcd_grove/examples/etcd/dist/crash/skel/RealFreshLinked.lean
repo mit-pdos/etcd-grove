@@ -3,6 +3,7 @@ preserves the actual crash and handover predicates, including at a member
 that can later restart from an image. The bootstrap walk is the remaining
 callee of this link. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRegistryLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshCoreLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshHandover
@@ -146,6 +147,8 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
   let x := extra c d bl i a
   exact newServerFresh_to_handover_of_core (member c d bl i a) c d bl i (memberDataNU c d bl i).γsd Hd Hcls hb he hfips hs
     (fun L hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a) hB hL)
+    (fun L ρ γil r hρ hc => openLinkU_writer_reg c d bl i im sameImage p L ρ ρ.rd.raft.raft.boot.length γil
+      (srvLink (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) { c.γ with reg := r } ρ.lw) r hρ hc)
     hW hDs (fun L hl => fresh_walRows c d bl i a L hl)
     (fun L hl => facadeI_codeRLend_at c d bl i im p (W64 0) x (member c d bl i a) L hl)
     (fun L => proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -155,7 +158,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (dataPfxB c d bl i a)
     (facadeL_clId c d bl i im p (W64 0) x)
     (dataClB c d bl i a)
-    a.seams (builtR_law_of_E (member c d bl i a) a.seams (by intros; rfl))
+    a.seams (builtR_linkLaw_of_E (member c d bl i a) a.seams (by intros; rfl))
     (facadeL_clbNil c d bl i im p (W64 0) x)
     walOf_madeNil
     (facadeL_cfgOk c d bl i im p (W64 0) x)

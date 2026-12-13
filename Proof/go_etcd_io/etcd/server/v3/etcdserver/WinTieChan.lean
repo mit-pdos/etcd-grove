@@ -47,18 +47,19 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **The store's builders at the environment, with the tie and the server's link** (d6 round (B) B2): at the apply
-thread's eighth `E.stq = ⅛`, the share-generic builders of the store invariant, and the end builder from
-`au_end_tie_link` at the server's channel: the protocol invariant at the server's link, the late slot published at
-names whose mirror is the store's, and the server's entry target witness (`E.NxT = srvNxT γr γw`). -/
-theorem envAus_tie_link (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
+/-- I-L. Build the channel for any link exposing the published
+mirror during an entry, with a way to restore the same apply state. -/
+theorem envAus_tie_link_at (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
     (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half.half)
     [hNxP : ∀ l, Persistent (E.Nx l)] [hNxT : ∀ l, Timeless (E.Nx l)]
     [hCpP : ∀ c, Persistent (E.Cp c)] [hCpT : ∀ c, Timeless (E.Cp c)]
     (γA : ApplyNames) (Rw : TRow GF) (γr : SrvRaft) (γw : GName) (nm : SrvLate) (hnm : nm.γs = E.γs)
-    (hT : E.NxT = srvNxT γr γw) :
+    (hT : E.NxT = srvNxT γr γw) (Lk : TLink GF)
+    (hAt : ∀ s : ApplyState, s.pending = true →
+      latePub (GF := GF) γw nm ∗ consInv γA Rw Lk ∗ ghostVar γA.st (1 : Qp).half s ⊢
+        ghostVar γA.st (1 : Qp).half s ∗ ixLinkAt γr nm s ∗ (ixLinkAt γr nm s -∗ consInv γA Rw Lk)) :
     kvStoreInvG (GF := GF) E.kv E.γ E.Nx E.Cp E.γs ∗ winTieRes E Fr ∗
-      inv applyN (consInv γA Rw (srvLink γr γw)) ∗ latePub γw nm ⊢ apply.envAus E (srvChan γA γw) := by
+      inv applyN (consInv γA Rw Lk) ∗ latePub γw nm ⊢ apply.envAus E (srvChan γA γw) := by
   haveI := kvStoreInvG_persistent Hp E.kv E.γ E.Nx E.Cp E.γs
   iintro ⟨#Hk, #Ht, #HiA, #Hpub⟩
   iunfold winTieRes at Ht
@@ -87,7 +88,8 @@ theorem envAus_tie_link (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachab
         iintro -
         iexact Hn
     rw [show (srvChan (GF := GF) γA γw).O pend x = iprop(applyThread γA x ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) from rfl]
-    iapply (au_end_tie_link E.Nx E.Cp Hp E.kv E.γ E.γs Fr (mvccLeases E.γ) γt γA Rw γr γw nm hnm x Hpd log c pend w)
+    iapply (au_end_tie_link_at E.Nx E.Cp Hp E.kv E.γ E.γs Fr (mvccLeases E.γ) γt γA Rw γr γw nm hnm x Hpd log c pend w
+      Lk (hAt x Hpd))
       $$ Hk Hti HiA Hpub Hw Hwt Hnx Hnt' [] Hwit HsA Hu
     · ipureintro; exact HT
   isplitr
@@ -104,6 +106,21 @@ theorem envAus_tie_link (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachab
     ipureintro; exact Hre
   iintro !> %log %c %F Hw HF
   iapply (writer_floor E.Nx E.Cp Hp E.kv E.γ E.γs log c F) $$ Hk Hw HF
+
+/-- **The store's builders at the environment, with the tie and the server's link** (d6 round (B) B2): at the apply
+thread's eighth `E.stq = ⅛`, the share-generic builders of the store invariant, and the end builder from
+`au_end_tie_link` at the server's channel: the protocol invariant at the server's link, the late slot published at
+names whose mirror is the store's, and the server's entry target witness (`E.NxT = srvNxT γr γw`). -/
+theorem envAus_tie_link (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
+    (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half.half)
+    [hNxP : ∀ l, Persistent (E.Nx l)] [hNxT : ∀ l, Timeless (E.Nx l)]
+    [hCpP : ∀ c, Persistent (E.Cp c)] [hCpT : ∀ c, Timeless (E.Cp c)]
+    (γA : ApplyNames) (Rw : TRow GF) (γr : SrvRaft) (γw : GName) (nm : SrvLate) (hnm : nm.γs = E.γs)
+    (hT : E.NxT = srvNxT γr γw) :
+    kvStoreInvG (GF := GF) E.kv E.γ E.Nx E.Cp E.γs ∗ winTieRes E Fr ∗
+      inv applyN (consInv γA Rw (srvLink γr γw)) ∗ latePub γw nm ⊢ apply.envAus E (srvChan γA γw) := by
+  exact envAus_tie_link_at Hp Hr E Fr hq γA Rw γr γw nm hnm hT (srvLink γr γw)
+    (consInv_srvLink_at γA Rw γr γw nm)
 
 end laws
 

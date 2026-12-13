@@ -50684,6 +50684,64 @@ membership buckets, empty. Polarity: `Finalize.spec` unchanged; `SetBackend.spec
   Rejected: (A) a new `DataGB` ghost variable of the provenance with a code half (a structure change across the born
   store and the restart handles, for a fact that is constant at the boot rest).
 
+## I-L, I-B. Preserve the server link at first-start open (codex-1, #92 7670476197, 2026-12-13)
+
+- K36 places the store's link certificate at the caller of bootstrap. The late slot by itself has
+  no physical counter, and its live lend case does not constrain the committed view. The same
+  link must survive open, the post-lock hook, publication, writes and the built server.
+- Use writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil at NewServer.specFreshK
+  and its handover. The caller supplies the fresh install flag and the actual store's openLinkU.
+  The flag is allocated at false. X04.openLinkU_writer discharges the latter at FDB from the
+  initial read names and raft invariant. The hook takes this link and the server's lend half.
+  Publication at the empty prefix installs the counter from lsOwn and returns the installed
+  witness. The same-state mirror update preserves the counter.
+- Index srvBuiltGF by the actual link with the old server link as its default for earlier
+  consumers. Keep the installed witness with the result. The downstream start and replay
+  consumers must retain the link through the life of the running server.
+- Untrusted proof and intermediate contracts only. Strengthens the caller precondition and
+  changes the built row's link. No change to trusted models, axioms or final theorem text.
+
+## I-L. Thread the actual link across the start boundary (#92 7670538413, 7670586494, 2026-12-13)
+
+- A persistent invariant for the product cannot be opened by a caller that only knows
+  how to restore the server component. Preserve the same link at the fresh build, the
+  common built row, Start, start, run and the running server. Generic callers pass the
+  existing server link by default. The fresh path uses the physical writer with the
+  installed flag, boot log length and server late slot. No projection of invariants.
+- Add trailing link parameters to srvBuiltRCL, isServerBuiltCL, isServerC and
+  isServerRunCL. Expose the selected link to builtRF and the startup contracts. The
+  running server still has the same late publication and lend protocol.
+- The member's original raft and its generation's registered raft differ only in reg.
+  Preserve the original read names for the data model, with the log bound transported
+  across that registry change.
+- Untrusted intermediate contracts. Parameterizing preserves existing statements
+  at the default and requires the live writer steps at the product. No weakening of
+  the final claim and no change to trusted code or axioms.
+
+## I-L. Keep the selected startup contract with the built row (#92 7670703781)
+
+- The heap's built row existentially names the link selector alongside the startup law for
+  that same selector and the configuration. This gives one consumer for fresh and restart
+  without converting one apply invariant into another. builtRF uses the selected link at the
+  actual read names, boot log length and late slot. Restart supplies the old linked Start.
+- The actual fresh handover allocates the install flag. X04 supplies openLinkU using the
+  registered member names. Pass the fresh link through the pinned armed handover. At W02's
+  completion, link the selected Start and start to the matching run contract. Keep the
+  writer-specific run call explicit as a callee dependency of W02. The start facts supplied
+  by the seam continue to apply to the same server and restart commit.
+- Untrusted constructors and intermediate statements only. The old restart uses the default
+  selector, with W07 and the final claim unchanged. No new axiom or trusted assumption.
+
+## I-S, I-W. Bind the handover to the pre-open floor and WAL receipt (codex-1, K36)
+
+- The pre-open pin P entails DataUI.pinF at that same floor (bornPinD at FDB). Use
+  pinF_agree with the pin returned in srvBuiltGF. The removal predicate of the selected
+  seam agrees with the store's at that pin. This is the removal predicate already
+  carried by the snapshot directory, replacing the old separate srvSnapROL input.
+- Once Qo and Qs have arrived, the same RestartSeam.cb.law used on restart supplies
+  the WAL receipt for rnWalTokA. Keep all other fields of the built row unchanged.
+  No WAL evidence is required before the handles and seam exist.
+- Untrusted handover inputs only. No change to the final claim or trusted definitions.
 - **Addendum (Data/K1 lead 37, 2026-12-13): (B)'s producer obligation is not dischargeable; (B) superseded by (A').**
   - **Evidence.** Coded (B) (the `rest` arm's `⌜n = 0 → d.prov = none⌝`): every module but `DataBornOpen` builds; the
     one obligation is at `dataOpenB_pin`'s allocation at `n0 = 0`, i.e. `noRecord w → d.prov = none`. Its fresh callers
@@ -50718,3 +50776,12 @@ the trivial ones take `openPreR_of_openPre`.
 - Defect: at decision (A') (26c49c2f1bd) `CodeDB` holds code's half of `DataGB.γpv`; the prefix dropped it, so `restart_data_prefix` failed to build after the merge.
 - Change: `M` and `S` gain `∗ ∃ p, ghostVar g.γpv ½ p` (the same framing as codex-1's local ledger entry 0982b4329ec, #92 7670825673). This is an untrusted intermediate that is stronger for the backend producer, with no new allocation.
 - Decision: done (a99550d6976).
+## I-F, I-S. Preserve the code provenance across W06 (#92 7670825673)
+
+- At K1's 26c49c2f1bd, CodeDB gives the caller half of the provenance at some p.
+  TouchDirAll and snapshot bootstrap preserve that half for the same born store.
+  Carry it alongside the phase view through M and S in X04.restart_data_prefix.
+  The restart backend call in X04.restart_after_snapshot receives the same half.
+- This strengthens the untrusted intermediate postcondition and supplies more to
+  the backend proof. It requires no particular value of p, no new ghost allocation,
+  and no change to the trusted models or the final statement.
