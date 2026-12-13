@@ -1733,6 +1733,168 @@ theorem walRestRepAt_read (a : WalA GF) (i : Nat) (Hs : WalHist) (w : WalAbs) :
   iframe HK
   ipureintro; exact h
 
+include sem wal_sem in
+/-- **The restart store's allocation from the WAL at rest** (I-W, I-S, I-R; `ImgR.Specs.walOpen`'s WAL half, ledger
+amendment 2; raft's state, amendments 11-12). It runs at the ghost open, before `wal.Open` (`bootstrap.go:848`). From
+the at-rest WAL `walRestW ℓ w` at a saved `w` reading `σ`, with the keep's facts at `w` (`walOpen`'s `Clb C`, `WOk`, the
+certificates of `A`) and raft's state `S` with the image `crashImageR cl S σ` (`walOpen`'s `raftDurAt`), it allocates:
+- the auxiliary names, then `γw` among the names encoding them (`walU_alloc`'s scheme, so `WH = walHandedU γw`);
+- the handed bit, fixed at `some (0, 0, [])`, whose quarter is the facade's `WH`;
+- the record `sdAtR γw γd γf`;
+- the store's record `histRecR γw Hs S γt γa` (ledger piece 4 amendments 5, 6, 11-12): the closed files' history, raft's
+  state, the saved torn fact of the area and incarnation (`tornAtR`) and the one-shot of raft's handoff, pending;
+- the store's invariant at rest (`walRepRS_ofRestRepAt`, its tie at the one cut `|Hs|`, which reads `σ`), holding raft's
+  state with the pending one-shot's half.
+It gives back the client's half of `w`, the crash token `(auxOf γw).1` (the keep's `tokW`), the area's persistent part
+and per-call rows, the pin's other half at the WAL's incarnation, closed (the code's; `openWALFromSnapshot`'s step
+sets its tie), the record, and the code's half of the pending one-shot (its one-use right to hand raft's state off at
+`newRaftNode`). And (WAL lead 78) the member's torn flag `γT` at the files' incarnation and history
+(`tornFlagR`), named in the record with a fresh mint permit (`tornNmR`): the store's flag (`storeFlagR_alloc`) and the
+code's side (`codeFlagR`). -/
+theorem storeR_allocW33At (ℓ : WalU.WalLoc) (a : WalA GF) (i : Nat) (Hs0 : WalHist) (cl : Cluster) (id : w64)
+    (sd : w64 → IProp GF) (γd γf : GName) (w : WalAbs)
+    (S : RaftState) (σ : StorContents) (C : List LogEntry) (A : List Nat) (E : CoPset) (hs : walSavedAbs w)
+    (hσ : w.contents? = some σ) (hb : savedBootR cl id w)
+    (hW : Perennial.EtcdGrove.Skel.Model.WOk (P := skelP) C (walOf w) A) (γb : GName) (x : CrashNames) (γT : GName) :
+    ⊢ monoNatAuthOwn γb 1 σ.commit -∗ WalU.walAreaRest (GF := GF) a ℓ -∗ walRestRepAt a i Hs0 w -∗
+      tornFlagR γT a i Hs0 -∗ skelClb (GF := GF) cl C -∗
+      (□ ∀ j, ⌜j ∈ A⌝ → Perennial.EtcdGrove.Robust.SDK sd j) -∗ raftState cl id S -∗
+      □ wal.crashImageR (GF := GF) cl S σ ={E}=∗
+      ∃ (γw : GName), storeBindR γw γb x ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗ WalU.walHandedU γw ∗
+        token (GF := GF) (auxOf γw).1 ∗ sdAtR γw γd γf ∗ storeInvR a γw cl id sd sloc ∗ WalU.walAreaKeepU ℓ a ∗
+        walAreaFreshAK a ℓ.dir ∗ allocPendR γw (1 : Qp).half ∗
+          ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗ histSR γw Hs0 S ∗ tornAtR γw a i ∗
+          ⌜∃ md, w = walAbsOfHist md Hs0 Hs0.length⌝ ∗ codeFlagR γw ∗ (∃ γm, tornNmR γw γT γm) := by
+  letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
+  iintro Hb Har Hrep Hfl #HC #HA HS #Hci
+  iunfold WalU.walAreaRest at Har
+  icases Har with ⟨%hp, #Hai, Hak, Hct⟩
+  icases WalU.walAreaFreshAK_facts a ℓ.dir $$ Hak with ⟨%hfa, Hak⟩
+  icases WalU.walAreaFreshAK_rb a ℓ.dir $$ Hak with ⟨%hrb, Hak⟩
+  icases walRestRepAt_abs a i Hs0 w $$ Hrep with ⟨%hwa, Hrep⟩
+  icases walRestRepAt_read a i Hs0 w $$ Hrep with ⟨%hrd, Hrep⟩
+  have hr0 : walRead Hs0 = some σ := by
+    obtain ⟨σ1, h1⟩ := Option.isSome_iff_exists.1 hrd.2
+    obtain ⟨md, rfl⟩ := hwa
+    rw [Robust.walAbsOfHist_contents md _ hrd.1 h1] at hσ
+    rw [h1, hσ]
+  ihave #Htie : Perennial.EtcdGrove.etcd_dist.Robust.keepTie (GF := GF) cl S Hs0 Hs0.length $$ []
+  · iunfold Perennial.EtcdGrove.etcd_dist.Robust.keepTie
+    imodintro
+    iintro %j %hj
+    have hj' : j = Hs0.length := by omega
+    subst hj'
+    rw [List.take_length]
+    iexists σ
+    isplitr
+    · ipureintro; exact hr0
+    · ileft; iexact Hci
+  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+  imod (ghostVar_alloc (GF := GF) ((i, none) : PinR)) with ⟨%γs, Hs⟩
+  imod (ghostVar_alloc (GF := GF) (some (0, 0, []) : HandV)) with ⟨%γc, Hc⟩
+  imod token_alloc (GF := GF) with ⟨%γm, Htm⟩
+  imod (dghostVar_alloc (GF := GF) (γd, γf, γb, γT :: γm :: x.toList)) with ⟨%γk, Hk⟩
+  imod (dghostVar_persist (GF := GF) γk 1 (γd, γf, γb, γT :: γm :: x.toList)) $$ Hk with #Hk
+  imod (saved_prop_alloc (GF := GF)
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walTornI a.dir i)
+      DFrac.discard DFrac.valid_discard) with ⟨%γtz, #Htz⟩
+  imod (dghostVar_alloc (GF := GF) false) with ⟨%γa, Ha⟩
+  have hq : (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half : DFrac) = DFrac.own 1 := by
+    rw [DFrac.op_own, Qp.half_add_half]
+  icases (dghostVar_split (GF := GF) γa false (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)) $$ [Ha]
+    with ⟨Ha1, Ha2⟩
+  · rw [hq]; iexact Ha
+  imod (mono_list_own_alloc (GF := GF) Hs0) with ⟨%γsh, Hsh, -⟩
+  icases (closedHistory_split (GF := GF) γsh Hs0).1 $$ Hsh with ⟨H1, H2⟩
+  imod (dghostVar_alloc (GF := GF) (Hs0, S, γtz, γa, γsh)) with ⟨%γn, Hn⟩
+  imod (dghostVar_persist (GF := GF) γn 1 (Hs0, S, γtz, γa, γsh)) $$ Hn with #Hn
+  imod (ghostVar_alloc_strong (GF := GF) w (WalU.encodes (γt, γs, γc, γk, γn))
+      (WalU.encodes_infinite (γt, γs, γc, γk, γn))) with ⟨%γw, %hγ, Hw⟩
+  have hx := WalU.auxOf_of_encodes hγ
+  icases (ghostVar_split_half (GF := GF) γs 1 ((i, none) : PinR)).1 $$ Hs with ⟨Hs1, Hs2⟩
+  icases (ghostVar_split_half (GF := GF) γc 1 (some (0, 0, []) : HandV)).1 $$ Hc with ⟨Hc1, -⟩
+  icases (ghostVar_split_half (GF := GF) γc (1 : Qp).half (some (0, 0, []) : HandV)).1 $$ Hc1 with ⟨Hc1, -⟩
+  icases (ghostVar_split_half (GF := GF) γw 1 w).1 $$ Hw with ⟨Hw1, Hw2⟩
+  ihave #HrR : histRecR γw Hs0 S γtz γa γsh $$ []
+  · iunfold histRecR; rw [hx]; iexact Hn
+  ihave #HnR : histSR γw Hs0 S $$ []
+  · iunfold histSR; iexists γtz, γa, γsh; iexact HrR
+  ihave #HtR : tornAtR γw a i $$ []
+  · iunfold tornAtR; iexists Hs0, S, γtz, γa, γsh; iframe Htz HrR
+  ihave Hp1 : allocPendR γw (1 : Qp).half $$ [Ha1]
+  · iunfold allocPendR; iexists Hs0, S, γtz, γa, γsh; iframe HrR Ha1
+  ihave Hp2 : allocPendR γw (1 : Qp).half $$ [Ha2]
+  · iunfold allocPendR; iexists Hs0, S, γtz, γa, γsh; iframe HrR Ha2
+  ihave #Hbind : storeBindR γw γb x $$ []
+  · iunfold storeBindR; iexists γd, γf, γT, γm; rw [hx]; iexact Hk
+  ihave #Hnm : tornNmR γw γT γm $$ []
+  · iunfold tornNmR; iexists γd, γf, γb, x.toList; rw [hx]; iexact Hk
+  icases storeFlagR_alloc a γw γT γm i Hs0 $$ Hfl Hnm Htm with ⟨Hsf, Hcf⟩
+  ihave Hct : storeCtR a γw ((i, none) : PinR) Hs0 Hs0 $$ [Hct Hsf]
+  · iunfold storeCtR; iframe Hct Hsf
+  ihave Hpending : bootPendingR γw cl id Hs0 (savedMetaR w) $$ [Hp1 Hb]
+  · iunfold bootPendingR
+    isplitl
+    · iunfold storePendingR
+      iframe Hp1
+      iexists γb, x
+      iframe Hbind
+      simp only [hr0, Option.getD_some]
+      iexact Hb
+    ipureintro
+    rw [hr0]
+    exact hb σ hσ
+  ihave #Hgs : histGsR γw γsh $$ []
+  · iunfold histGsR; iexists Hs0, S, γtz, γa; iexact HrR
+  ihave Hinvu : |={E}=> storeInvR a γw cl id sd sloc $$ [Hw1 Hrep Hct Hs1 HS Hpending H1 H2]
+  · iunfold storeInvR
+    iapply inv_alloc
+    inext; ileft
+    iapply storeRest_intro a γw cl id sd i w Hs0 S γsh Hs0
+    iframe HnR Hgs HS Hpending Hct H1 H2
+    isplitl [Hw1]
+    · iunfold walAbsU; iexact Hw1
+    isplitl [Hrep]
+    · iapply walRepRS_ofRestRepAt a cl S i Hs0 w
+      iframe Htie Hrep
+    rw [hx]
+    iframe Hs1
+    iunfold storeCertR
+    iexists C, A
+    iframe HC HA
+    ipureintro; exact hW
+  imod Hinvu with #Hinv
+  imodintro
+  iexists γw
+  iframe Hbind
+  isplitl [Hw2]
+  · iunfold walAbsU; iexact Hw2
+  isplitl [Hc1]
+  · iunfold WalU.walHandedU
+    rw [hx]
+    iexists ((0, 0, []) : Nat × GName × List w8)
+    iexact Hc1
+  isplitl [Ht]
+  · rw [hx]; iexact Ht
+  isplitr
+  · iunfold sdAtR; iexists γb, γT :: γm :: x.toList; rw [hx]; iexact Hk
+  isplitr
+  · iexact Hinv
+  isplitr
+  · iunfold WalU.walAreaKeepU
+    iframe Hai
+    ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
+  isplitl [Hak]
+  · iexact Hak
+  isplitl [Hp2]
+  · iexact Hp2
+  · iframe HnR HtR Hcf
+    isplitl [Hs2]
+    · rw [hx]; iexact Hs2
+    isplitr
+    · ipureintro; exact hwa
+    iexists γm; iexact Hnm
+
 end alloc
 
 end WalKeepR

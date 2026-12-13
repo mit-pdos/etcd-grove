@@ -137,6 +137,68 @@ variable [walpb_sem : go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
 include walpb_sem raftpb_sem
 
+/-- (I-W, I-S; WAL lead 78) **The open's side of the flag**: the code's side (`codeFlagR`) and its pin half at the closed
+phase give, through the store, either the permit with the non-return witness absent (`nr = false`: the witness's lower
+bound at the flag excludes the permit, `storeFlagR_lb_permit`), or the torn files (`walTornI` at the store's
+incarnation: the lower bound makes the store's flag set, `storeFlagR_lb`). -/
+theorem storeR_openFlag (a : WalA GF) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF)
+    [∀ x, Timeless (sd x)] (i : Nat) (nr : Bool) :
+    storeInvR a γw cl nid sd sloc -∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) -∗
+      codeFlagR γw -∗ (if nr then iprop(∃ γT γm : GName, tornNmR γw γT γm ∗ monoNatLbOwn γT 1) else iprop(True)) -∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+        ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half ((i, none) : PinR) ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(∃ bt : Bool, ⌜bt = true → nr = false⌝ ∗ if bt then permR γw else □ WalFs.walTornI a.dir i)) := by
+  iintro #Hsi Hpin Hcf Hnr Hnc
+  have hE : (↑walStoreRN : CoPset) ⊆ ⊤ := CoPset.subseteq_top
+  iunfold storeInvR at Hsi
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  imod (storeRest_elim a γw cl nid sd i) $$ Hpin Hi with ⟨Hpin, (Hb | #Hcr)⟩
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases Hb with ⟨%w, %Hs1, %S0, %γsh, %Hcur, Hws, Hrep, #Hh1, Hct, Hs, #Hcert, #Hgs, H1, H2, HR, Hpend⟩
+  iunfold storeCtR at Hct
+  icases Hct with ⟨Hct, Hf⟩
+  iunfold codeFlagR at Hcf
+  icases Hcf with ⟨%γT, %γm, #Hnm, (Htk | #Hlb)⟩
+  · -- the permit: the witness is absent
+    cases nr
+    case true =>
+      isimp only [↓reduceIte] at Hnr
+      icases Hnr with ⟨%γT', %γm', #Hnm', #Hlb'⟩
+      ihave %hnm := tornNmR_agree γw γT γT' γm γm' $$ Hnm Hnm'
+      obtain ⟨rfl, rfl⟩ := hnm
+      iexfalso
+      iapply storeFlagR_lb_permit a γw γT γm _ Hs1 Hcur $$ Hf Hnm Hlb' Htk
+    imod Hclose $$ [Hws Hrep Hct Hf Hs H1 H2 HR Hpend] with -
+    · inext; ileft
+      iapply storeRest_intro a γw cl nid sd i w Hs1 S0 γsh Hcur
+      iframe Hws Hrep Hs Hh1 Hcert Hgs H1 H2 HR Hpend
+      iunfold storeCtR; iframe Hct Hf
+    imodintro
+    iframe Hnc Hpin
+    iexists true
+    isplitr
+    · ipureintro; intro; rfl
+    isimp only [↓reduceIte]
+    iunfold permR; iexists γT, γm; iframe Hnm Htk
+  · -- the lower bound: the store's flag is set, its incarnation torn
+    icases storeFlagR_lb a γw γT γm _ Hs1 Hcur $$ Hf Hnm Hlb with ⟨Hf, -, #Ht⟩
+    imod Hclose $$ [Hws Hrep Hct Hf Hs H1 H2 HR Hpend] with -
+    · inext; ileft
+      iapply storeRest_intro a γw cl nid sd i w Hs1 S0 γsh Hcur
+      iframe Hws Hrep Hs Hh1 Hcert Hgs H1 H2 HR Hpend
+      iunfold storeCtR; iframe Hct Hf
+    imodintro
+    iframe Hnc Hpin
+    iexists false
+    isplitr
+    · ipureintro; intro h; cases h
+    isimp only [Bool.false_eq_true, ↓reduceIte]
+    imodintro; iexact Ht
+
 /-- **`walR.open.spec` at the restart store** (I-W, I-R, I-CU; `bootstrap.go:848-889`): from the code's handle
 `walCodeR` and the newest-or-torn fact (`newestRR`/`tornRR`), `openWALFromSnapshot` returns the store open at the
 handle (`walWOR`) at the snapshot argument's pair, and the read-back (`readRR`). The code's handle gives the
@@ -168,20 +230,28 @@ theorem walKeepR_open
     (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) [∀ x, Timeless (sd x)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hℓ : ℓ.dir = cfg.DedicatedWALDir')
-    (γw : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC) (hnf : cfg.UnsafeNoFsync' = false) :
+    (γw : GName) (sp : Loc) (dq : DFrac) (so : Option SnapC) (hnf : cfg.UnsafeNoFsync' = false) (nr : Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         snapOptCC sp dq so ∗ walCodeR ℓ cl nid sd sloc QF γw ∗
-        □ (newestRR γw (snapPairOf (so.map SnapC.model)) ∨ tornRR γw) }}
+        □ (newestRR γw (snapPairOf (so.map SnapC.model)) ∨ tornRR γw) ∗
+        (if nr then iprop(∃ γT γm : GName, tornNmR γw γT γm ∗ monoNatLbOwn γT 1) else iprop(True)) }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
-        ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗ ∃ md : Robust.WalMeta,
+        ⌜sp' = sp⌝ ∗ ⌜nr = false⌝ ∗ snapOptCC sp dq so ∗ ∃ md : Robust.WalMeta,
         walWOR ℓ cl nid sd sloc cfg γw w (snapPairOf (so.map SnapC.model)) md ∗ readRR γw w hp esl mp md }} := by
-  iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, Hc, #Hor⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, Hc, #Hor, Hnr⟩ HΦ
   iunfold walCodeR at Hc
   icases Hc with ⟨%i, Hc⟩
   iunfold walCodeRC at Hc
-  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, ⟨%Hs0, %md, Hwc, #Hh⟩, #Htr, -⟩
+  icases Hc with ⟨%a, #Hsi, #Hak, Haf, Hpin, ⟨%Hs0, %md, Hwc, #Hh⟩, #Htr, -, Hcf⟩
+  -- (WAL lead 78) the flag: the permit with no witness, or the torn files
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod storeR_openFlag a γw cl nid sd i nr $$ Hsi Hpin Hcf Hnr Hnc with ⟨Hnc, Hpin, %bt, %hbt, Hbt⟩
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Haf
   icases Haf with ⟨%hpa, #Hao, -, Hpath, Hres, Hcp, Htok⟩
@@ -223,9 +293,9 @@ theorem walKeepR_open
   icases WalFs.osCallPerm_halfSplit _ 1 $$ Hcp with ⟨Hcp1, Hcp2⟩
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
   wp_apply (openWALFromSnapshot.wp_storeR hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH
-      hDrop hUnm hStep a γw cl nid sd i md Hs0 cfg sp dq so 1 hnf hdir hdne hia hca hpf)
-    $$ [Hsnap Htok Hcp1 Hpin Hwc Hpath Hres Hcp2]
-    as %w %hp %esl %sp' %mp ⟨%hsp', Hsnap, %hpair, ⟨Hcp, Hpath, Hres⟩, %id, %cid, %hmd, Hmp, %σr, %esL, Hhs,
+      hDrop hUnm hStep a γw cl nid sd i md Hs0 cfg sp dq so 1 hnf hdir hdne hia hca hpf bt)
+    $$ [Hsnap Htok Hcp1 Hpin Hwc Hpath Hres Hcp2 Hbt]
+    as %w %hp %esl %sp' %mp ⟨%hsp', %hbt1, Hsnap, %hpair, ⟨Hcp, Hpath, Hres⟩, %id, %cid, %hmd, Hmp, %σr, %esL, Hhs,
       #Hsl, Hents, %hrd, ⟨%h, %σ, %id', %cid', %hh, Hpin, Hwc, Hok, #Hown⟩⟩
   · iframe Hzap Hsnap Hor' Hsi Hh
     isplitl [Htok Hcp1]
@@ -234,13 +304,17 @@ theorem walKeepR_open
     · iunfold storeWtR; iframe Hpin
       have hw0 : wOfR md Hs0 false = walAbsOfHist md Hs0 Hs0.length := by unfold wOfR; simp
       rw [hw0]; iexact Hwc
-    iunfold walAreaHeld
-    iframe Hao Hpath Hres Hcp2
-    ipureintro; exact ⟨hia, hca, hpf⟩
+    isplitl [Hao Hpath Hres Hcp2]
+    · iunfold walAreaHeld
+      iframe Hao Hpath Hres Hcp2
+      ipureintro; exact ⟨hia, hca, hpf⟩
+    iexact Hbt
   obtain ⟨ha, -, hmdh, hmd'⟩ := hh
   iapply HΦ
   isplitr
   · ipureintro; exact hsp'
+  isplitr
+  · ipureintro; exact hbt hbt1
   iframe Hsnap
   iexists md
   isplitl [Hpin Hwc Hok Hcp Hpath Hres]

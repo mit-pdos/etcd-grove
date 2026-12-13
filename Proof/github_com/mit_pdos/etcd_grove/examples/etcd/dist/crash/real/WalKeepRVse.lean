@@ -220,7 +220,7 @@ def tornScanR (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl : Clust
     ⌜(∃ m al, WalOpG.snap m al ∈ H0 ∧ (m.Index', m.Term') = s) ∧
       walSrvHist d.H = Hs ∧ d.cut = 0 ∧
       l = walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut ∧
-      walNzH d.H <+: walNzH H0 ∧ ∀ o ∈ os, tornRowPin d.H H0 o⌝) ∗
+      walNzH d.H <+: walNzH H0 ∧ ∀ o ∈ os, tornRowPin d.H H0 o⌝ ∗
     ∃ γT γm : GName, tornNmR γw γT γm ∗ monoNatLbOwn γT 1)
 
 /-- I-W and I-S. Expose both the exact record list and the selected
@@ -268,7 +268,7 @@ theorem walKeepR_vse
   imodintro
   isplitl [Hnc]
   · iexact Hnc
-  ihave #Hlent := storeR_filesLent a γw cl nid sd i md Hs0 $$ Hsi Hh
+  ihave #Hlent := storeR_filesLentU a γw cl nid sd i md Hs0 $$ Hsi Hh
   icases Fs.osPathS_callKey a.R a.r _ a.jr $$ Hpath with ⟨Hpath, %hkc⟩
   have hkw : Fs.callKey a.R a.dir = Fs.callKey a.R a.r := by
     obtain ⟨-, hd⟩ := hia
@@ -278,8 +278,8 @@ theorem walKeepR_vse
   icases WalFs.osCallPerm_halfSplit _ 1 $$ Hcp with ⟨Hcp1, Hcp2⟩
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
   wp_apply (Robust.wal.ValidSnapshotEntries.wp_filesLent hVSE walStoreRN
-      (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True))
-      lg a i (storeFactsR md Hs0 false) 1 false hia hca hpf walStoreRN_sub_walAuMask
+      (fun _ : Unit => storeWtR γw i md Hs0 false) (fun _ : Unit => storeRowsTR a i md Hs0 false) (fun _ => iprop(True))
+      lg a i (storeFactsR md Hs0 false) 1 () hia hca hpf walStoreRN_sub_walAuMask
       (storeRowsTR_unl a i md Hs0 false))
     $$ [Htok Hcp1 Hpath Hres Hcp2 Hw] as %sl %err ⟨Hfh, Hare, Hw, %x, %hx, Hr⟩
   · iframe Hzap Hlent Hw
@@ -421,7 +421,9 @@ theorem walKeepR_vse
     iframe HtR
     iexists a, i, Hs0, d, H0, os
     iframe Htr Hh Hpr Hpre
-    ipureintro; exact ⟨hsrc,hmap,hcut,rfl,hpin⟩
+    isplitr
+    · ipureintro; exact ⟨hsrc,hmap,hcut,rfl,hpin⟩
+    iexact Hlbn
 
 #print axioms walKeepR_vse
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR

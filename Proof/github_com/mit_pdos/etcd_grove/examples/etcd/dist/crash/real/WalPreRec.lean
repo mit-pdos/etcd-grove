@@ -556,7 +556,7 @@ theorem storeR_allocW33R (ℓ : WalU.WalLoc) (a : WalA GF) (Hc : WalHist) (cl : 
   imodintro
   iexists γw
   iframe Hbind Hw Hh Htk Hsd Hinv Hkeep Hfr Hpend
-  isplitr [Hpin Htorn]
+  isplitr [Hpin Htorn Hcf Hnm]
   · iunfold storeRecR
     iexists Hc
     iframe Hrec Hdg
@@ -676,7 +676,7 @@ def walRestWM (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp G
   iprop(∃ (a : WalA GF) (Hc : WalHist) (i : Nat), WalU.walAreaRest a ℓ ∗ walRestRepHI a i Hc w ∗ tornFlagR γT a i Hc ∗
     (⌜walSavedAbs w⌝ -∗ walPreRecR a cl QF Hc ∗ walDangR cl QF Hc ∗ walSelfR cl QF Hc))
 
-omit sem wal_sem package_sem in
+omit package_sem in
 /-- The member's at-rest WAL forgets its record, and gives back its flag's authority: clear unless the WAL is saved. -/
 theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs) :
     walRestWM ℓ cl QF γT w ⊢ WalU.walRestW ℓ w ∗ ∃ n, monoNatAuthOwn γT 1 n ∗ ⌜¬ walSavedAbs w → n = 0⌝ := by
@@ -708,7 +708,7 @@ theorem walRestWM_rest (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 �
       iapply walRestRepAt_HI a i Hc w $$ Hset
     iexists 1; iframe Ha; ipureintro; intro h; exact absurd hsv h
 
-omit sem wal_sem package_sem in
+omit package_sem in
 /-- A WAL without a `Save` with the flag clear is the member's at-rest WAL with no record. -/
 theorem walRestWM_of_unsaved (ℓ : WalU.WalLoc) (cl : Cluster) (QF : GName → w64 → IProp GF) (γT : GName) (w : WalAbs)
     (hs : ¬ walSavedAbs w) : WalU.walRestW ℓ w ∗ monoNatAuthOwn γT 1 0 ⊢ walRestWM ℓ cl QF γT w := by
@@ -1197,7 +1197,7 @@ theorem tornScanR_RP (γw : GName) (l : List (w64 × w64)) (s : w64 × w64) (cl 
     (QF : GName → w64 → IProp GF) : tornScanR γw l s cl QF ⊢ tornScanRP γw l s cl QF := by
   iintro Ht
   iunfold tornScanR at Ht
-  icases Ht with ⟨-, %a, %i, %Hs, %d, %H0, %os, -, -, #Hpr, #Hp, %hf⟩
+  icases Ht with ⟨-, %a, %i, %Hs, %d, %H0, %os, -, -, #Hpr, #Hp, %hf, -⟩
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hf
   subst h2
   iunfold tornScanRP
