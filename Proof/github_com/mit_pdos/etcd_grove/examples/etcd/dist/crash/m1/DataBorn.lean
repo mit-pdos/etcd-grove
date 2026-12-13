@@ -938,6 +938,41 @@ def CodeDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
   iprop(∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
     ∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p)
 
+/-- **`CodeD` at a restart, the stage closed** (I-B, I-F; ledger "The restart's code handle carries `bootClosed`"): `CodeDB`'s
+content and `□ bootClosed g.γb` at the same names `g` (the restart's open is beside a WAL with a record, so the data's
+stage is closed: `dataOpenB_pin`'s guard). The member contract's `CodeD` (only the restart's open produces it). -/
+def CodeDBc (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(∃ g : DataGB, dataStoreB c img eqD L g γd γf WLb ∗ □ bootClosed g.γb ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+    ∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p)
+
+/-- `CodeDBc` lends `CodeDB` (its `bootClosed` kept), and takes it back at the same names (`gnAtB`). -/
+theorem CodeDBc_split (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :
+    CodeDBc c img eqD L γd γf WLb ⊢ CodeDB c img eqD L γd γf WLb ∗
+      (CodeDB c img eqD L γd γf WLb -∗ CodeDBc c img eqD L γd γf WLb) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro H
+  iunfold CodeDBc at H
+  icases H with ⟨%g, #Hs, #Hb, Hv, Hpv⟩
+  isplitl [Hv Hpv]
+  · iunfold CodeDB; iexists g; iframe Hs Hv Hpv
+  iintro H
+  iunfold CodeDB at H
+  icases H with ⟨%g', #Hs', Hv, Hpv⟩
+  ihave #Hs1 := Hs
+  ihave #Hs1' := Hs'
+  iunfold dataStoreB at Hs1 Hs1'
+  icases Hs1 with ⟨-, ⟨%hg, -⟩, -⟩
+  icases Hs1' with ⟨-, ⟨%hg', -⟩, -⟩
+  have e := gnAtB_agree hg hg'
+  subst e
+  iunfold CodeDBc
+  iexists g; iframe Hs Hb Hv Hpv
+
 /-! ### Timelessness of the body -/
 
 instance touchLeft_timelessB (L : GooseLocalGS GF) (h : NamesH) :

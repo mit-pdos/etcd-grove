@@ -197,7 +197,7 @@ def seams (G : GooseGlobalGS .hasLC etcdDistGF) (π : NetProtoGS) (bl : List Log
     let DM := seamDM c d bl i
     letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
     { Pb := iprop(codeW c d bl i L γw γf ∗
-          CodeDB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf) ∗ W.sdAt γw γd γf ∗
+          CodeDBc (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf) ∗ W.sdAt γw γd γf ∗
           memStorCells (∅ : GMap Loc MemStorNamesRec) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩)
       Qb := fun γB i0 h σ Hs i A D =>
         iprop(⌜i = metaIdx D ∧ uint.nat i = A.length ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗

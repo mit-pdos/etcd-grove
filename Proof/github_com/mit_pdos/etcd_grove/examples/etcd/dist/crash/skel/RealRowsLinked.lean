@@ -84,7 +84,7 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
   realExtra c d bl i (codeW c d bl i)
-    (fun L γd γf => CodeDB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf))
+    (fun L γd γf => CodeDBc (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf))
     a.codeWF a.codeDF (builtRE a.seams) a.lb (fun _ => walBootPin)
 
 /-- I-B, I-F, I-S. The member's parts on the born data store (`DataBorn`: `RestDBw`, `FDB`, `PreDB`), with the WAL
@@ -423,7 +423,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
       etcd_theFs hdf hImg hA hdbw
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       hp (fun _ h1 h2 => ⟨h1, h2⟩) $$ Hrd [Hcl] Hda'
-      with ⟨%γf, %g, -, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩
+      with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩
   · iExactEq Hcl; simp only [memberDataNU]
   ihave #Hclosed : bootClosed (hG := ⟨G, Robust.atCtxD L⟩) g.γb $$ []
   · iapply Hclb; ipureintro; exact hnr
@@ -476,7 +476,16 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200)
   · unfold DS; iunfold dataKeepB; iframe HDS Hclosed
   isplitl [Htok]; · iexact Htok
   rw [hlbEq]
-  iexact Hcode
+  -- (ledger "The restart's code handle carries `bootClosed`") the stage closed, at the handle's names
+  iunfold CodeDB at Hcode
+  icases Hcode with ⟨%g', #Hs', Hv, Hpv⟩
+  ihave #Hs1 := Hs'
+  iunfold dataStoreB at Hs1
+  icases Hs1 with ⟨-, ⟨%hg', -⟩, -⟩
+  have e := gnAtB_agree hgn hg'
+  subst e
+  iunfold CodeDBc
+  iexists g; iframe Hs' Hclosed Hv Hpv
 
 /-- I-F, I-W. W49 at the member's actual directory. L02's two file laws remain
 conditional. This proof cannot supply the disputed recursive deletion law. -/

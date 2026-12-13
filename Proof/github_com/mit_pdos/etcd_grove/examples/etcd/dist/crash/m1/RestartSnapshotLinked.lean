@@ -83,14 +83,15 @@ theorem restart_clean_pin :
 /-- I-F, I-S, I-W. The restart directory prefix. Keep the same store
 and floor names across both calls, including when a prior attempt
 left a snapshot directory. The backend gets the store, phase and provenance views and root
-permission at the snapshotter returned by the second call. -/
+permission at the snapshotter returned by the second call, and (ledger "The restart's code handle carries
+`bootClosed`") the data's closed stage. -/
 theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
     let R := member c d bl i (pinInputs a)
     let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
-      dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗
+      dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗ □ bootClosed g.γb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
       (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
     ∃ M : GName → GName → IProp etcdDistGF,
@@ -107,18 +108,18 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
   intro C R S
   have hdd : C.dd = cfg.DataDir' := hc.1.symm
   let M := fun (γd γf : GName) => iprop(∃ g : DataGB,
-    dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗
+    dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗ □ bootClosed g.γb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
     (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ memberMadeB C L g)
   refine ⟨M, ?_, ?_⟩
   · intro γd γf
     letI : ∀ j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L γf
     have heq : R.CodeD (atCtx L) γd γf =
-        CodeDB C (image c d bl) sameImage L γd γf ((pinInputs a).lb L γf) := rfl
+        CodeDBc C (image c d bl) sameImage L γd γf ((pinInputs a).lb L γf) := rfl
     rw [heq]
     iintro %Φ ⟨#Hpkg, #Hz, Hcode⟩ HΦ
-    iunfold CodeDB at Hcode
-    icases Hcode with ⟨%g, #Hs, Hv, Hpv⟩
+    iunfold CodeDBc at Hcode
+    icases Hcode with ⟨%g, #Hs, #Hb, Hv, Hpv⟩
     wp_apply (dataBornTouchMember_wp L (G := G) (walfs.fileutil.wp_TouchDirAll (hG := hG))
       C (image c d bl) sameImage γd γf ((pinInputs a).lb L γf) cfg hdd g) $$ [Hv] as %err Herr
     · try iframe Hpkg Hz
@@ -128,12 +129,12 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     icases Herr with (⟨%he, Hv, #Hm⟩ | ⟨%he, Hfe⟩)
     · iright; isplitr; · ipureintro; exact he
       unfold M
-      iexists g; iframe Hs Hv Hpv Hm
+      iexists g; iframe Hs Hb Hv Hpv Hm
     ileft; iframe Hfe; ipureintro; exact he
   · intro γd γf
     letI : ∀ j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L γf
     unfold M S
-    iintro %Φ ⟨#Hpkg, #Hz, %g, #Hs, Hv, Hpv, #Hm⟩ HΦ
+    iintro %Φ ⟨#Hpkg, #Hz, %g, #Hs, #Hb, Hv, Hpv, #Hm⟩ HΦ
     wp_apply (dataBornSnapshot_modes L (G := G) (wp_bootstrapSnapshotPre (hG := hG)).1
       (restart_held_snapshot L) (restart_clean_pin L) C (image c d bl) sameImage γd γf
       ((pinInputs a).lb L γf) cfg hdd g) $$ [Hv] as %ss ⟨Hv, Hh⟩
@@ -146,7 +147,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     isplitr
     · rw [← hdd]; iexact Hss
     iexists g, ss
-    iframe Hs Hv Hpv
+    iframe Hs Hb Hv Hpv
     iunfold snapHB
     iexists roots, q; iframe Hp Hq Hss
 
@@ -165,7 +166,7 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
       let R := member c d bl i (pinInputs a)
       let C := memberDataNU c d bl i
       let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
-        dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗
+        dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗ □ bootClosed g.γb ∗
         ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
         (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
       R.cfgOk cfg →

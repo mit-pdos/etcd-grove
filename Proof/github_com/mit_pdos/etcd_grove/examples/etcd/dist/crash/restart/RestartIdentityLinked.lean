@@ -34,8 +34,8 @@ theorem restart_prefix (L : GooseLocalGS etcdDistGF) (γd γf : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     (member c d bl i a).CodeD L γd γf ⊢ idPfxInv c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  show CodeDB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) ⊢ _
-  unfold CodeDB dataStoreB dataHandB restHB
+  show CodeDBc (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) ⊢ _
+  unfold CodeDBc dataStoreB dataHandB restHB
   iintro ⟨%g, ⟨-, -, ⟨⟨-, -, #Hpfx, -⟩, -⟩⟩, -⟩
   iExactEq Hpfx; rfl
 
