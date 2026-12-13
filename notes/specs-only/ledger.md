@@ -52838,3 +52838,23 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   make it vacuous (antithesis `Sim/Rel:76` allows a nonempty boot log).
 - **Polarity:** untrusted (raft's RawNode API specs and the antithesis harness's internal invariants). No axiom,
   trusted model or final statement; to be checked with `tcb --check` at the push.
+
+## 2026-12-13 — W02 `hBF` sender, stage 4: a queued `MsgSnap`'s destination is a recorded peer, and the released message carries its evidence (branch `wal-bf4/2026-12-13`; WAL lead 69 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Defect:** the receiver's half of `hBF` needs, at a sent `MsgSnap`, the sender's evidence that its destination
+  is a peer (`peerEvidence`, lead 37's `sentMsg_peer` agreement, #92 7677743476); nothing from `send` to the
+  `Ready` carries it.
+- **Spec:** `SnapOut` (`raft.send`'s `MsgSnap` premise) gains `(s.gh.pe !! m.To').isSome`; `XQOk` gains a last
+  conjunct `SnapPeerQ s st` (a queued `MsgSnap`'s destination in `NGhost.pe`; `XQOk.mono`/`XfOk.of_fields` take
+  `pe`'s growth/equality as they do `ak`'s, `XfOk.pe_insert` for `ownRaftPhysC_pe_record`); `releasedRaftMsg` and
+  `ApiImpl.sentMsg` gain `wirePeer γ st := □ (⌜γ.reBoot ≠ [] ∧ st.msg.Type' = MsgSnap⌝ -∗ peerEvidence γ st.msg.To')`,
+  produced at the `Ready`'s release from `XfOk`'s `SnapPeerQ` and `xfW`'s `peW`; InvNode's sealed API gains
+  `sentMsg_peer : sentMsg γ N src st ⊢ □ (⌜0 < γ.bootLen ∧ st.msg.Type' = MsgSnap⌝ -∗ nodePeerEvidence γ st.msg.To')`.
+  `maybeSendSnapshot`'s spec is unchanged: its proof reads the destination's record from the tracker's
+  active-peer clause (stage 3's `PrvalsOk.lookup_active`, WAL lead 67) at `pr.RecentActive = true`, and
+  `to ≠ s.lead` from `HldOk` and its `to ≠ id`.
+- **No new assumption:** `pe`'s members carry `peerEvidence` already (`peW` in `xfW`, stage 1); the destination's
+  membership is read off the tracker where Go reads `RecentActive` (`raft.go`'s `maybeSendSnapshot`).
+- **Polarity:** untrusted (raft's internal invariants and specs, the RawNode/node API's message facts). No axiom,
+  trusted model or final statement; `ApiImpl.sentMsg` gaining a conjunct may move a `tcb --check` row through a
+  trust-boundary spec that mentions `sentMsg`: checked with a closure check at the push.
