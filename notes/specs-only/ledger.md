@@ -46934,3 +46934,24 @@ condition survives. Standalone lemmas only, no spec or trust change.
   use these.
 - **Scope.** A defs-module row and lemmas; `recRowB` is inside `dataRepB` (A's closure does not reach it: ClosureChk);
   no axiom, trusted model or final statement.
+
+## 2026-12-12 — integrator round 4: DataSnapOps and X04's RealRowsLinked ported to kveq-data's representation (branch `robust-int/2026-12-12`; coordinator's decision: no MapsR restore, one owner)
+
+- **Spec:** none of theorem A's; three consumers with no caller in A's closure.
+  1. `m1/DataSnapOps.lean` (snapshot track, D62-D64): the `dataAOfR`/`dataOfR` commutations and `*Pre_of_da` restated over
+     `skel/Maps.lean`'s `dataAOf`/`dataOf` at `skelK cl` (MapsR retired, R1). Its `bornRmLive` (a copy of `rmLiveB`, same
+     conjuncts) and `bornRmD` (retired by a2f99606a30's correction) go: `rmLiveB_floor_le`, `rmLiveB_to_srvSnapSd`,
+     `rmLiveB_of_floor` over `rmLiveB` (one owner, `DataURestW`); new `srvSnapSd_of_rec` (the new shape's first disjunct) and
+     the receipt row across each transition, `recRowB_da{Refreeze,RenStart,RenDone,Release,Recv}`, through the data store's
+     producers `recRowB_record`/`recRowB_release`.
+  2. `m1/DataURunBLiveCrash.lean` deleted: its `runB_live_crash` (the live run crash over `bornRmLive`, `RestDB` without the
+     WAL) is superseded by `DataBornCrash.bornRun_crash` (agy-1's own patch, merged into kveq-data: `rmRunB`, the receipt row,
+     `RestDBRP` beside the crashed WAL). No importer.
+  3. `skel/RealRowsLinked.lean` (X04, no caller): `member.RestD L dd := ∃ w, RestDR … dd.prov w L dd` (the realization is
+     WAL-indexed, the facade's `ImgR.RestD` not yet: when it gains `w`, a2f99606a30 item 1, pass it instead of the
+     existential); `StoreLaws.alloc` takes `FreshSpecs.alloc`'s `armU` premise (5a7ca5fb6d3). Polarity: `StoreLaws` is X04's
+     hypothesis; `alloc` gets weaker to prove; the existential makes `restTransfer`/`restTransferD`/`dataOpen` speak of
+     some WAL, not the one beside it (possibly harder to prove `dataOpen`; to be replaced by the facade's `w`).
+  4. `m1/RestartDMB.lean` (merge of kveq-data f10f96491d0 with member-start's `RestartDM.TkS`): `TkS γd γf _ _ i _ _ :=`
+     the born run code's row, as `Tk` (it reads neither the server nor `c0`).
+- **Decision:** integrator, under the premise-side rule (untrusted; no axiom, trusted model or final statement).
