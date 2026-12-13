@@ -42181,3 +42181,20 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
 - **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
 - **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
+
+## 2026-12-14 — #90 R2 extension, the forwarded TTL: `raftProto`'s `/leases` `200` carries `0 < ttl` (branch `lease-timing-r2fwd/2026-12-14`; Frans #84 7678950242, relaying E 7667650367, 7668582372)
+
+- **Spec.** `raftProto`'s `/leases` `200` clause (`Proof/.../etcdserver/api/rafthttp/Stream.lean`, trusted: every dist
+  statement names it), `leasehttp.leaseProtoOk`'s keep-alive clause, `leasehttp.renewFnOk`'s `nil` arm,
+  `leasehttp.renewProtoOk`'s promise law and `leasehttp.RenewHTTP.spec`'s `nil` arm.
+- **Defect.** `EtcdServer.LeaseRenew.spec`'s forwarded `nil` arm promises `0 < sint.Z ttl`; `RenewHTTP`'s `nil` arm said
+  nothing of the TTL (the `200` clause carried the promise only), so `LeaseRenew.wp_proof` had a marked `sorry` (forwarded TTL).
+  The leader's handler has it (`leaseRenewAsPrimary.spec`'s `nil` arm, `0 < sint.Z ttl`).
+- **Change.** (B), its `200` half: the `200` clause, at a registration `renewSent γk oτ0`, gives `⌜0 < sint.Z c.ttl⌝ ∗` the
+  promise; `leaseProtoOk`'s `200` asks `0 < sint.Z c.ttl` of the handler's `c`; `renewFnOk`'s `nil` arm gives
+  `⌜0 < sint.Z ttl⌝`; `renewProtoOk`'s promise law and `RenewHTTP.spec`'s `nil` arm give it to the client. `LeaseHandler`
+  proves it from `leaseRenewAsPrimary.spec`; `LeaseRenew`'s forwarded-TTL `sorry` closed.
+- **Trust base.** `raftProto` (the axioms that carry its `/leases` contract: `NewPeerHandler_dist`'s claim and the dist
+  statements' rows) changes by exactly this clause.
+- **Decision.** Approved as part of the R2 extension, Frans #84 7678950242. (A) and the `404` half of (B): pending, see the
+  next entry when written.

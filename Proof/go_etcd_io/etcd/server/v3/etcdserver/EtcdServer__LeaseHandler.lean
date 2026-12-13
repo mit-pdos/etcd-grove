@@ -130,11 +130,13 @@ theorem EtcdServer.LeaseHandler.wp_proof
       iintro !> %hs; cases hs
     iapply HΦ'
     iframe Htk Hrd
-    icases Hre with (⟨%Hn, %_, Hnil⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, -⟩)
+    icases Hre with (⟨%Hn, %Hpos, Hnil⟩ | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre, -⟩)
     · subst Hn
       isplitr
       · unfold leasehttp.handlerErrOk; ileft; ipureintro; rfl
       iintro -
+      isplitr
+      · ipureintro; exact Hpos
       cases oτ0 with
       | none =>
         imodintro

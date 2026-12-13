@@ -276,7 +276,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
           iunfold leasehttp.handlerErrOk at Hre
           icases Hre with (%Hn | ⟨%e, %He, #Hm, #Htree⟩)
           · subst Hn
-            ihave #Hprm := Hprm $$ %rfl
+            ihave ⟨%Hpos, #Hprm⟩ := Hprm $$ %rfl
             wp_auto
             -- `proto.Marshal(&pb.LeaseKeepAliveResponse{ID: lreq.ID, TTL: ttl})`
             imod leasehttp.keepAliveResp_freeze _ _ ⊤ rfl rfl $$ «$r0» with #Hro'
@@ -304,7 +304,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
                   EtcdPb.leaseKeepAliveRespEnc ⟨none, qv.ID', ttl, []⟩ from rfl]
                 iapply Hfin $$ %(⟨none, qv.ID', ttl, []⟩ : EtcdPb.LeaseKeepAliveRespC)
                 · ipureintro
-                  exact ⟨Hufv, Nat.lt_trans (leasehttp.keepAliveResp_size _ _) (by decide)⟩
+                  exact ⟨Hufv, Nat.lt_trans (leasehttp.keepAliveResp_size _ _) (by decide), Hpos⟩
                 · iexact Hprm
               simp only [http.hdrsReady]
               iexists _; iframe; ipureintro

@@ -720,7 +720,7 @@ def raftProto (Rh : RaftHttp GF) : http.Proto GF where
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
   resp_pers R γk st w := by infer_instance
   rhdr _ hs := verHdrOk hs
   streamed R := snapStreamed R
@@ -871,7 +871,7 @@ theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
   iintro
   isplitr
   · ipureintro; exact ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200, fun h => absurd h.2.2 h200⟩
@@ -901,7 +901,7 @@ theorem raftProto_resp_of' (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
   isplitr
   · ipureintro; exact ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200, fun h => absurd h.2.2 h200⟩
   isplitr
@@ -932,7 +932,7 @@ theorem raftProto_resp_intro (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (s
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
   iintro ⟨%h, Hs⟩
   isplitr
   · ipureintro; exact h
@@ -954,7 +954,7 @@ theorem raftProto_resp_members (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
   iintro ⟨%h, -, -⟩
   ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).1
 
@@ -969,7 +969,7 @@ theorem raftProto_resp_membersElems (Rh : RaftHttp GF) (R : http.HReq) (γk : GN
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
   iintro ⟨%h, -, -⟩
   ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).2
 
@@ -984,7 +984,7 @@ theorem raftProto_resp_leaseInternal (Rh : RaftHttp GF) (R : http.HReq) (γk : G
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
   iintro ⟨%h, -, -⟩
   ipureintro; exact h.2.2.2.1 ⟨hm, hp, rfl⟩
 
@@ -999,7 +999,7 @@ theorem raftProto_resp_leases (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
   iintro ⟨%h, -, -⟩
   ipureintro; exact h.2.2.2.2 ⟨hm, hp, rfl⟩
 
@@ -1068,7 +1068,7 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
   iintro ⟨%h, -, -⟩
   ipureintro; exact h.1
 
@@ -1082,7 +1082,7 @@ theorem raftProto_resp_410 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
   iintro ⟨%h, -, -⟩
   ipureintro; exact h.2.1
 
@@ -1268,14 +1268,14 @@ theorem raftProto_resp_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl := by
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl := by
   show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w) ∗
     (⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ (W64 200) = W64 200⌝ →
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)) ⊢ _
   iintro ⟨-, -, H⟩
   iapply H
   ipureintro; exact ⟨hm, hp, rfl⟩
@@ -1285,7 +1285,7 @@ theorem raftProto_resp_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w
 theorem raftProto_resp_of_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w : List w8)
     (c : EtcdPb.LeaseKeepAliveRespC) (hm : R.meth = go!"POST") (hp : R.path = go!"/leases")
     (hw : w = EtcdPb.leaseKeepAliveRespEnc c) (hv : EtcdPb.leaseKeepAliveRespUfValid c)
-    (hs : EtcdPb.leaseKeepAliveRespSize c < 2 ^ 63) :
+    (hs : EtcdPb.leaseKeepAliveRespSize c < 2 ^ 63) (ht : 0 < sint.Z c.ttl) :
     (□ ∀ oτ0 : Option Nat, leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
       Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl) ⊢ (raftProto Rh).resp R γk (W64 200) w := by
   show _ ⊢ iprop(⌜raftRespOk R (W64 200) w⌝ ∗
@@ -1294,7 +1294,7 @@ theorem raftProto_resp_of_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
       □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
         ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
         leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-        ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+        ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
   iintro #H
   isplitr
   · ipureintro
@@ -1305,7 +1305,7 @@ theorem raftProto_resp_of_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     exact absurd h.1 (by rw [hm]; decide)
   · iintro %_
     imodintro
-    iintro %c' %oτ0 %hc' #Hs %τ0 %hτ
+    iintro %c' %oτ0 %hc' #Hs
     have hcc : c' = c := by
       have he : EtcdPb.leaseKeepAliveRespEnc c' = EtcdPb.leaseKeepAliveRespEnc c := hc'.1.symm.trans hw
       have hs' : EtcdPb.leaseKeepAliveRespSize c' < 2 ^ 63 := by
@@ -1314,6 +1314,9 @@ theorem raftProto_resp_of_renew (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
       rw [he, EtcdPb.leaseKeepAliveRespDecodeC_enc c hv hs] at h2
       exact (Option.some.inj h2).symm
     subst hcc
+    isplitr
+    · ipureintro; exact ht
+    iintro %τ0 %hτ
     ispecialize H $$ %oτ0 Hs %τ0 %hτ
     iexact H
 

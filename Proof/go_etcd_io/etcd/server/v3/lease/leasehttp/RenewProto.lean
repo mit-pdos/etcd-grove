@@ -51,7 +51,7 @@ def renewProtoOk (P : http.Proto GF) (γr : GName) (K : Option Nat → IProp GF)
   (∀ host bs γk oτ0, renewSent γr γk oτ0 ∗ K oτ0 ⊢ P.req (renewHReq host bs) γk) ∧
   (∀ host bs γk oτ0 (c : EtcdPb.LeaseKeepAliveRespC), EtcdPb.leaseKeepAliveRespUfValid c →
     P.resp (renewHReq host bs) γk (W64 200) (EtcdPb.leaseKeepAliveRespEnc c) ∗ renewSent γr γk oτ0 ⊢
-      ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp c.id (τ0 : Rat) c.ttl) ∧
+      ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp c.id (τ0 : Rat) c.ttl) ∧
   (∀ host bs γk w, P.resp (renewHReq host bs) γk (W64 200) w ⊢
     ⌜∃ c : EtcdPb.LeaseKeepAliveRespC, w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝)
 
@@ -74,10 +74,9 @@ theorem raftProto_renewProtoOk (Rh : RaftHttp GF) :
     exact hne (show snapStreamed (renewHReq host bs) from h).2.1
   · iintro ⟨Hr, #Hs⟩
     ihave #H := raftProto_resp_renew Rh (renewHReq host bs) γk _ rfl rfl $$ Hr
-    iintro %τ0 %hτ
     have hcw : EtcdPb.leaseKeepAliveRespEnc c = EtcdPb.leaseKeepAliveRespEnc c ∧
         EtcdPb.leaseKeepAliveRespUfValid c := ⟨rfl, hv⟩
-    ispecialize H $$ %c %oτ0 %hcw Hs %τ0 %hτ
+    ispecialize H $$ %c %oτ0 %hcw Hs
     iexact H
 
 end defs

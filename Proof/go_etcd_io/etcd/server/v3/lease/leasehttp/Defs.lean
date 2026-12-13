@@ -80,7 +80,7 @@ def leaseProtoOk (P : http.Proto GF) (rp : w64 → Rat → w64 → IProp GF) : P
     (∀ γk : GName, R.meth = go!"POST" → R.path = go!"/leases" →
       P.req R γk ⊢ ∃ oτ0 : Option Nat, lease.realTimeLbX oτ0 ∗
         □ ∀ c : EtcdPb.LeaseKeepAliveRespC,
-          ⌜EtcdPb.leaseKeepAliveRespUfValid c ∧ EtcdPb.leaseKeepAliveRespSize c < 2 ^ 63⌝ -∗
+          ⌜EtcdPb.leaseKeepAliveRespUfValid c ∧ EtcdPb.leaseKeepAliveRespSize c < 2 ^ 63 ∧ 0 < sint.Z c.ttl⌝ -∗
           □ (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp c.id (τ0 : Rat) c.ttl) -∗
           P.resp R γk (W64 200) (EtcdPb.leaseKeepAliveRespEnc c)) ∧
     (∀ (γk : GName) (w : List w8), R.path = leaseInternalPath → leaseTTLBodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
@@ -124,7 +124,7 @@ def renewFnOk (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (rf : GoFun
     {{ http.srvReqCtxOk ctx ∗ X ∗ lease.realTimeLbX oτ0 }}
       (App (App (Val #rf) (Val #(GoInterface.ok ctx))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); X ∗ handlerErrOk err ∗
-        (⌜err = GoInterface.nil⌝ -∗ □ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp id (τ0 : Rat) ttl) }})
+        (⌜err = GoInterface.nil⌝ -∗ ⌜0 < sint.Z ttl⌝ ∗ □ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp id (τ0 : Rat) ttl) }})
 
 instance renewFnOk_persistent (X : IProp GF) (rp : w64 → Rat → w64 → IProp GF) (rf : GoFunc) :
     Persistent (renewFnOk (GF := GF) X rp rf) := by
@@ -143,7 +143,9 @@ theorem renewFnOk_mono (X : IProp GF) (rp rp' : w64 → Rat → w64 → IProp GF
   iapply HΦ
   iframe HX He
   iintro %hn
-  ihave #Hp' := Hp $$ %hn
+  ihave ⟨%Ht, #Hp'⟩ := Hp $$ %hn
+  isplitr
+  · ipureintro; exact Ht
   imodintro
   iintro %τ0 %ho
   iapply Hc
@@ -250,7 +252,7 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
         □ ∀ (c : EtcdPb.LeaseKeepAliveRespC) (oτ0 : Option Nat),
           ⌜w = EtcdPb.leaseKeepAliveRespEnc c ∧ EtcdPb.leaseKeepAliveRespUfValid c⌝ -∗
           leasehttp.renewSent Rh.γn.rnw γk oτ0 -∗
-          ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
+          ⌜0 < sint.Z c.ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl))
     iintro
     isplitr
     · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun h => absurd h hk0⟩
@@ -280,7 +282,7 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
     · iexact Hlb
     imodintro
     iintro %c %hc #Hp
-    iapply raftProto_resp_of_renew Rh R γk _ c hm hp rfl hc.1 hc.2
+    iapply raftProto_resp_of_renew Rh R γk _ c hm hp rfl hc.1 hc.2.1 hc.2.2
     imodintro
     iintro %o' #Hs' %τ1 %hτ
     ihave %he := renewSent_agree Rh.γn.rnw γk _ _ $$ Hs Hs'

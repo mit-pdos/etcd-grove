@@ -348,7 +348,7 @@ local macro "renew_forward" : tactic => `(tactic| (
       iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx
     (try wp_auto)
     -- `if err == nil || errorspkg.Is(err, lease.ErrLeaseNotFound) { return ttl, err }`
-    icases Hh with (⟨%Hhn, Hnil⟩ | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)
+    icases Hh with (⟨%Hhn, %Hpos, Hnil⟩ | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)
     · subst Hhn
       (try wp_auto)
       wp_for_post
@@ -365,10 +365,8 @@ local macro "renew_forward" : tactic => `(tactic| (
       isplitl []
       · iexact Hchk1
       isplitl []
-      · -- #90 keepAliveOnce SORRY (forwarded TTL): R2's `RenewHTTP` nil arm gives the promise but not `0 < ttl`
-        -- (`raftProto`'s `/leases` `200` clause, `leaseKABodyOk`/`leaseProtoOk`, says nothing of the TTL); the leader's
-        -- handler has it (`leaseRenewAsPrimary.spec`'s nil arm): a trusted-text extension of R2, not proposed yet.
-        sorry
+      · -- (#90 R2, the forwarded TTL) `RenewHTTP`'s nil arm: the leader's `200` carries `0 < ttl` (`raftProto`)
+        ipureintro; exact Hpos
       -- (#90 R2) the forwarded promise: `RenewHTTP`'s nil arm at the network's `renewP`, unwrapped at the member's KV
       -- names through its tie (`srvNet_renewP_elim`), is `LeaseRenew.spec`'s (`renewPromiseK_nilArm`)
       iapply renewPromiseK_nilArm ρ.kv id ttl oτ0

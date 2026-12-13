@@ -350,7 +350,7 @@ theorem leasehttp.RenewHTTP.wp_proof
   obtain ⟨c, hbs, hufv⟩ := Hbody
   have hcv : (EtcdPb.pbLeaseKeepAliveRespC (GF := GF)).data.ufValid c :=
     (EtcdPb.pbLeaseKeepAliveRespC_ufValid c).2 hufv
-  ihave Hprom := hlProm host _ γk oτ0 c hufv $$ [Hw Hrs]
+  ihave ⟨%Hpos, Hprom⟩ := hlProm host _ γk oτ0 c hufv $$ [Hw Hrs]
   · rw [← hbs]; iframe Hw Hrs
   have hU := hUnm EtcdPb.pbLeaseKeepAliveRespC hKAp b bs (DFrac.own 1) «$r0_ptr»
   simp only [EtcdPb.pbLeaseKeepAliveRespC_ty, EtcdPb.pbLeaseKeepAliveRespC_blank] at hU
@@ -375,6 +375,8 @@ theorem leasehttp.RenewHTTP.wp_proof
     ileft
     isplitr
     · ipureintro; rfl
+    isplitr
+    · ipureintro; rw [Httl]; exact Hpos
     iintro %τ0 %hτ
     ihave Hp := Hprom $$ %τ0 %hτ
     rw [Httl, Hid]

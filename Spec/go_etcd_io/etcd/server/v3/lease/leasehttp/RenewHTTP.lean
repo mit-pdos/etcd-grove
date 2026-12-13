@@ -49,7 +49,7 @@ abbrev leasehttp.RenewHTTP.spec : Prop :=
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP))
       (Val #(GoInterface.ok ctx))) (Val #id)) (Val #url)) (Val #rt))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp id (τ0 : Rat) ttl) ∨
+      (⌜err = GoInterface.nil⌝ ∗ ⌜0 < sint.Z ttl⌝ ∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ rp id (τ0 : Rat) ttl) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ leasehttp.notLeaseNotFound err) }}
 
