@@ -375,6 +375,39 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-13 — W02, I-B/I-S, fresh ceiling at Finalize
+
+- **Spec.** `backendB … true`, `backendHoB` and the stage transition in `DataBornFinalize`.
+- **Defect.** `bornROpen_run` takes the removal floor as the live install ceiling and
+  exports an existential ceiling. The first live take needs a known bound.
+- **Evidence.** `floorCeilB` bounds that floor by the backend's durable cap. At the
+  first `Finalize`, `preFinB_lt` and the two stage shares give a pre-Create durable
+  image in `kbStageB`. Its stored index is zero by `preCreateB_metaIdx`. The run
+  pin supplies the same cap name. Both run view halves are available here.
+- **Change.** Choose the fresh ceiling zero as part of the existing transition to
+  stage 2. Preserve it through the server's boot commits and the stage-3 handover.
+  No first-start assumption is imposed on a restart. No new state or token.
+- **Decision.** Accepted for the internal fresh path in #92.
+
+## 2026-12-13 — W02, I-B/I-F, retain the backend chosen by Finalize through handover
+
+- **Spec.** The internal `DataUI.backendHoU` in `skel/Specs/BootOps.lean`, its FDB and FDU
+  realizations, `backendB`, `finB` and the fresh data side of `dataU.serverRows.law`.
+- **Defect.** The post-Finalize store and the server rows independently hide the backend names
+  and file inode. The path claim sees only the database name and directory. It cannot justify
+  the full backend's commit invariant or identify its run pin.
+- **Evidence.** `m1/DataBornFinalize.lean` has the post-Finalize rows, the full open token and
+  the same run pin on both returns before the success and failure continuations split.
+  `m1/DataBornClose.lean` needs only the close pieces. `m1/RestartDMB.lean` needs the exact
+  names and inode at `runHBAt` for the install ticket.
+- **Change.** Keep `backendRowsB` inside `backendB` at the actual stage. The success projection
+  `finB` identifies the backend pointer in the read-only boot record. Index the handover by
+  the full backend names and inode, retain the named commit invariant at that pin, and keep
+  the close handles at their actual batch-lock predicate. The old FDU realization may ignore
+  the additional indices. The existing close owner keeps the full open token through error.
+- **Decision.** Accepted for the internal fresh path in #92. No new ghost state, trusted
+  statement, or deployment assumption.
+
 ## 2026-12-12 — W06, I-W/I-CU, certify writes at the actual snapshot floor (restart-data-codex1)
 
 - **Spec.** restart/Ops, BootRestartWalk, CatchUpC12 and RestartWalkAdapter.
@@ -52750,6 +52783,22 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   `pendingRead` (`RestartToCLinked.lean`: `storeCertR` gives `walReadOk … (SDK sd)` of every read), `cu.snap.law`'s
   precondition (`restart/Ops.lean`). Not yet compiled.
 
+### I-B, I-S. Carry the fresh install ticket at the backend selected by the server (codex-1, #92 7676876434)
+
+The successful fresh call owns one run half. The former fresh seam asked
+for a ticket at every backend and inode given a path fact, which omits
+the backend names and the run pin. Keep the successful handover indexed
+by the backend and inode chosen at Finalize. At the pinned handover
+return the ticket for those indices using the existing phase half once.
+Use the server's persistent DataDir field and E.BkTie to bind it at the
+server and eliminate it inside the snapshot boot rows. Directory inode
+J stays universally quantified because this ticket does not read J.
+The separate unpinned handover forgets those indices at its output.
+
+This changes internal producer and consumer obligations. It introduces
+no premise on the robustness result, no new ghost allocation and no
+change to the Go code. The WAL, writer batch and store install proofs
+remain independent obligations.
 (2026-12-13, WAL lead 24 (zeldovich-proving-3's W02, `wal-handover/2026-12-13`). **W02's `freshSeam.law` split by
 owner; the WAL side's rows discharged at the member but the loop's view.** Untrusted (skel defs and linking modules,
 `X04.fresh_linked_fdb`'s hypotheses); no axiom, trusted model or final statement.
@@ -52792,3 +52841,19 @@ view released at the handover (option (a)).** Untrusted (WalU's store, `ImgR.wal
   (`made md [] 0`, `raftState … init`) would weaken to any history and its consumers (`diskI`/`MemberDur.fresh`,
   `facadeB_crashRS_stores`) break.
 Decision: (a), codex-1 (7677097155).)
+### 2026-12-13 · I-B, I-R · Preserve the fresh backend's identity through NewServer (#92 7676876434)
+
+- The old `bootFreshK.law` separated the backend handover handle from `bootOkKP`'s
+  `d : mvcc.KBReal`. The unindexed `Ko` in `NewServer.specFreshK` then hid the backend
+  and inode that supplied the ticket. At the consumer, an independently chosen
+  backend would have no reason to match the server's `BkTie`.
+- `dataU.serverRows.law` returns the handover handle at the same `d.γB` and `i0`
+  as `newPostKM`. Thread those names through bootstrap and the last-step
+  handover update. Give the caller the indexed result, the equation relating the
+  server's `BkTie` to this backend, and the persisted `DataDir` field.
+- The seam assembles the rows together. The core constructs the environment with
+  `srvBkTie {d with cm := true}`, uses `i0` for the built row and persists the
+  configuration before the handover. These are the sources of all three facts.
+- Decision for the untrusted intermediate contracts only. The server rows and
+  fresh success posts are stronger. The handover callback must preserve the
+  input indices in the result chosen by its caller. No trusted edit.

@@ -88,13 +88,13 @@ theorem dataHandover
     (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
       codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk) :
     ImgR.dataHandover.spec (member c d bl i a) := by
-  intro L E γd bk Lk Ir cfg
+  intro L E γd bk Lk Ir cfg γB i0
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hlbEq : ∀ γf, a.lb L γf = walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf := by
     intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
   iintro HO Hho Hpre
-  imod dataBorn_handover (memberDataNU c d bl i) (image c d bl) sameImage L E γd bk Lk Ir cfg
+  imod dataBorn_handover (memberDataNU c d bl i) (image c d bl) sameImage L E γd bk Lk Ir cfg γB i0
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
@@ -373,7 +373,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L)
     (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd))
-    (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a))
+    (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :

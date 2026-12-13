@@ -625,9 +625,9 @@ payload in place of S2's boot-stage certificate) and the code's handle. It takes
 `backendHoU` (what G2's `serverRows` returns, the open token lent to `NewServer`'s core). `dataOpen`'s statement at a first start. -/
 abbrev ImgR.dataHandover.spec : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γB : backend.BNames) (i0 : Fs.Ino),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg -∗ R.PreD L γd ={E}=∗
+    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
       ∃ (γf : GName) (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ R.CodeDF L γd γf bk ∗ R.PinT L γf
 

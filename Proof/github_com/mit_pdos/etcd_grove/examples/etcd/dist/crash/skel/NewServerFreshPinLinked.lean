@@ -8,6 +8,7 @@ pre-open handle (`isDataStoreUB`) and its pre-handover part (`PreDB`) carry from
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshHandover
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornHandover
 
 @[expose] public section
@@ -31,14 +32,14 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset)
     (γd γf : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γB : backend.BNames) (i0 : Fs.Ino)
     (SD : GName → Nat → IProp GF)
     (hSD : ∀ γf j, SD γf j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hImg : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ i D, img L i D -∗ img L' i D))
     (hDet : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ bornPinD γd γf -∗ isDataStoreOB c img eqD L γd -∗
-      backendHoB c img eqD L γd bk Lk Ir cfg -∗
+      backendHoB c img eqD L γd bk Lk Ir cfg γB i0 -∗
       PreDB L γd ={E}=∗
       ∃ (DS tokD : IProp GF),
         ⌜Persistent DS ∧
@@ -50,12 +51,12 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
               (fun w' d' => RestDBw c img eqD w' L' d')⌝ ∗
         DS ∗ tokD ∗
-        codeDFB c img eqD L γd γf (walLbF (P := skelP) walOf γf) bk ∗
+        bornRunCode c img eqD L γd γf (walLbF (P := skelP) walOf γf) γB i0 ∗
         walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hpin _ Hho Hpre
   iunfold backendHoB at Hho
-  icases Hho with ⟨%γf1, %g, %x, %γB, %u, #Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hcl⟩
+  icases Hho with ⟨%γf1, %g, %x, #Hbd, %hgn, #HDS, Hv, #Hx, Hbh, #Hcl, %hi, #Hrun⟩
   iunfold PreDB at Hpre
   icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, Hwb⟩
   ihave %heqf := bornPinD_agree γd γf1 γf0 $$ Hbd Hbd0
@@ -74,9 +75,10 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   · iunfold dataKeepB; iframe HDS Hcl
   iframe Htok Hpend
   isplitr [Hwb]
-  · iunfold codeDFB
-    iexists g, x, γB, u
-    iframe HDS Hv Hbh
+  · iunfold bornRunCode
+    iexists g, 0, x
+    iframe HDS Hv Hrun
+    ipureintro; exact ⟨hgn, hi⟩
   icases Hwb with ⟨%w0, #Hb0, %hw0⟩
   iexists w0; iframe Hb0; ipureintro; exact hw0.2
 
@@ -102,9 +104,8 @@ the pin `bornPinD γd γf` (`isDataStoreUB`'s), and `dataBorn_handoverAt` at the
 bound, as `X04.dataHandover`. -/
 theorem dataHandoverPin
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
-    (hcd : ∀ L γd γf bk, a.codeDF L γd γf bk =
-      codeDFB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (a.lb L γf) bk) :
-    ImgR.dataHandoverPin.spec (member c d bl i a) := by
+    (π : NetProtoGS) (hKS : a.seams = seams G π bl c d i) :
+    ImgR.dataHandoverPin.spec (member c d bl i a) a.seams := by
   refine ⟨fun _ γd γf => bornPinD (GF := etcdDistGF) γd γf, fun _ _ _ => inferInstance, fun _ _ _ => .rfl, ?_, ?_⟩
   · intro L γd
     simp only [member, ImgR.ofParts, parts, FDB]
@@ -113,13 +114,13 @@ theorem dataHandoverPin
     icases H with ⟨%γf, %g, #Hp, -, -, -⟩
     iexists γf
     iexact Hp
-  intro L E γd γf bk Lk Ir cfg
+  intro L E γd γf bk Lk Ir cfg γw γB i0
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hlbEq : ∀ γf, a.lb L γf = walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf := by
     intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
   iintro #HP HO Hho Hpre
-  imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E γd γf bk Lk Ir cfg
+  imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E γd γf bk Lk Ir cfg γB i0
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
@@ -158,8 +159,14 @@ theorem dataHandoverPin
     iExactEq Hdr; rfl
   iframe HDS Htok Hpend
   isplitl [Hcode]
-  · rw [hcd, hlbEq]
-    iexact Hcode
+  · iunfold freshTicket
+    iintro %cfg' %srv %c0 %J %hc #Hdd
+    have heq : cfg'.DataDir' = (memberDataNU c d bl i).dd := hc.1
+    rw [hKS]
+    isimp only [seams, seamDM, restartDMB]
+    isplitl [Hcode]
+    · iExactEq Hcode; rfl
+    · iExactEq Hdd; rw [heq]
   icases Hwb with ⟨%w0, #Hb0, %hw0⟩
   iexists w0
   iframe Hb0
