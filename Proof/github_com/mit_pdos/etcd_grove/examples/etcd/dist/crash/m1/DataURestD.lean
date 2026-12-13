@@ -45,6 +45,24 @@ namespace Skel
 
 open Iris Iris.BI Iris.ProofMode Fs backend
 
+section probe
+variable [GooseExts]
+
+/-- (I-F; Data/K1 lead 17, ledger 4261ef42fb2) **A directory's claim settled but for its probe name**: every crash of
+the history `h`, whatever entries it keeps, leaves every name but `.touch` as it is now, and `.touch` absent or a
+regular file (`touchP`). A probe (`IsDirWriteable`: `WriteFile` then `Remove` of `.touch`, never fsynced) logs entries
+on `.touch` that no later sync commits, so the claim of a directory the store probes is not `namesSettled`; the crash
+reads only `.touch`'s kind (`touch_crash`). Kept by every probe step (`probeSettled_step`, `DataBornProbe.lean`). -/
+def probeSettled (j : Ino) (h : NamesH) : Prop :=
+  ∀ K : Nat → Prop, (∀ b, b ≠ go!".touch" → h.valAfter j K b = h.cur !! b) ∧ touchP (h.valAfter j K)
+
+theorem probeSettled_of_settled {j : Ino} {h : NamesH} (hs : namesSettled j h) (ht : touchP (fun b => h.cur !! b)) :
+    probeSettled j h := fun K => ⟨fun b _ => hs K b, by
+  have e : h.valAfter j K = fun b => h.cur !! b := funext (hs K)
+  rw [e]; exact ht⟩
+
+end probe
+
 section rest
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -65,7 +83,7 @@ def RestDBR (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPr
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
     (∃ (R : Roots) (jd jm js i : Ino) (hd hm hs : NamesH) (D : backend.Data) (M : GMap w64 backend.Data)
         (E : GMap w64 Unit),
-      ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
+      ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
         d.db = some D ∧ hs.cur !! go!"db" = some (.file i) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
@@ -88,7 +106,7 @@ def RestDBRP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
     (∃ (R : Roots) (jd jm js i : Ino) (hd hm hs : NamesH) (D : backend.Data) (M : GMap w64 backend.Data)
         (E : GMap w64 Unit),
-      ⌜(c.dd, jd) ∈ R ∧ namesSettled jd hd ∧ namesSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
+      ⌜(c.dd, jd) ∈ R ∧ probeSettled jd hd ∧ probeSettled jm hm ∧ namesSettled js hs ∧ dataLeftNamesU jd jm hd hm ∧
         d.db = some D ∧ hs.cur !! go!"db" = some (.file i) ∧
         (∀ (j : Nat) (D' : backend.Data), d.snaps !! j = some D' →
           ∃ (k : w64) (D'' : backend.Data), uint.nat k = j ∧ E !! k ≠ none ∧ M !! k = some D'' ∧ eqD D'' D')⌝ ∗
