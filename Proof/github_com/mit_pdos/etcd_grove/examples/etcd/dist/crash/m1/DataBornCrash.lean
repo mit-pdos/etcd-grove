@@ -582,13 +582,13 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (A A2 : List Nat) (SD : Nat → IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
-    (hrc : rcAtF γf g.γrc) :
+    (hrc : rcAtF γf g.γrc) (p : Option (Ino × NamesH)) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d .run -∗ recRowB g.γrc γf WLb d -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running p) -∗ recRowB g.γrc γf WLb d -∗
       relRowB g.γrm d -∗ (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ (Dl Dn D' : backend.Data) (C' : List LogEntry), skelClb c.γ.cl C' ∗
@@ -600,7 +600,7 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
         RestDBRP c img eqD (noRecord w') (daRest d Dl D').prov (rmLawW w' (daRest d Dl D')) L' (daRest d Dl D') := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #Hdet #Hwlw #Hc0 #Hcr #Hgd #Hh Hb Hrow Hrel #HSD Hin Hic
-  imod bornRun_revive c img eqD L γf g WLb o d w' $$ Hgd Hh Hrel Hb with HF
+  imod bornRun_revive c img eqD L γf g WLb o d w' p $$ Hgd Hh Hrel Hb with HF
   iunfold bornRunF at HF
   icases HF with ⟨%γrm, %U, Hrun, #Hlb⟩
   icases dataRunB_saved c img (noRecord w') d.prov L d (kbStageB c γf g.γb d.prov) (rmRunB γf γrm WLb) U $$ Hrun
@@ -1525,8 +1525,8 @@ theorem dataStoreB_crashCore (Q : OsState → OsState → Prop) (L L' : GooseLoc
     iframe Hc0 HR
     isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
     iexact Hwl
-  | run =>
-    imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C A A2 SD hfs hdf hQ hSD (gnAtB_rcAtF hgn)
+  | running p =>
+    imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C A A2 SD hfs hdf hQ hSD (gnAtB_rcAtF hgn) p
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Hrel HSD Hin Hic
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, HR⟩
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
