@@ -3837,6 +3837,13 @@ def expand_comment_tabs(top):
                 f.write("".join(out))
 
 
+# --translator: which translator writes Code/: goose ("go", the default), Lean goose ("lean":
+# goose-lean on each package's goose-ast export; proofgen and the post-processing as before), or
+# goose with Lean goose checking that its files are the same ("both")
+TRANSLATOR = "go"
+GOOSE_LEAN = None
+
+
 # --export-ast DIR: instead of translating, export each piece's packages with goose-ast (Lean
 # goose's input, Perennial's goose/cmd/goose-ast) to DIR/<root>/, as the translator loads them
 EXPORT_AST = None
@@ -3888,13 +3895,46 @@ def translate(proj, src, bindir, perennial_rev, desc, check):
             roots = ["-tags", ",".join(BUILD_TAGS + (proj.tags or []))] + roots
             if overlay and i == 0:
                 roots = ["-overlay", overlay] + roots
-            for tool, sub in (("goose", "Code"), ("proofgen", "GeneratedProof")):
+            tools = [("proofgen", "GeneratedProof")]
+            if TRANSLATOR != "lean":
+                tools = [("goose", "Code")] + tools
+            for tool, sub in tools:
                 run([os.path.join(bindir, tool)] + roots +
                     ["-out", os.path.join(piece_out, sub), "-configdir", config, "-dir", src]
                     + packages, env=env)
+            lean_out = None
+            if TRANSLATOR != "go":
+                # Lean goose, on the packages as goose-ast exports them (the same flags)
+                exports = os.path.join(out, f"src{i}")
+                run([os.path.join(bindir, "goose-ast")] + roots +
+                    ["-out", exports, "-configdir", config, "-dir", src] + packages, env=env)
+                lean_out = piece_out if TRANSLATOR == "lean" else os.path.join(out, f"lean{i}")
+                files = sorted(os.path.join(d, f) for d, _, fs in os.walk(exports) for f in fs
+                               if f.endswith(".lean"))
+                print(f"+ {GOOSE_LEAN} -out {os.path.join(lean_out, 'Code')} ({len(files)} exports)",
+                      file=sys.stderr)
+                run([GOOSE_LEAN, "-out", os.path.join(lean_out, "Code"), "-j", str(os.cpu_count() or 4)]
+                    + files, quiet=True)
             others = others_owned(root, owned)
             if proj.expand_comment_tabs:
                 expand_comment_tabs(piece_out)
+                if lean_out is not None and lean_out != piece_out:
+                    expand_comment_tabs(lean_out)
+            if TRANSLATOR == "both":
+                gooses = {f: c for f, c in lean_files(piece_out, owned, others).items()
+                          if f.startswith("Code" + os.sep)}
+                leans = lean_files(lean_out, owned, others)
+                differ = sorted(f for f in gooses.keys() | leans.keys() if gooses.get(f) != leans.get(f))
+                if differ:
+                    with PRINT_LOCK:
+                        for f in differ:
+                            sys.stdout.writelines(difflib.unified_diff(
+                                gooses.get(f, "").splitlines(keepends=True),
+                                leans.get(f, "").splitlines(keepends=True),
+                                "goose/" + os.path.join(root, f), "goose-lean/" + os.path.join(root, f)))
+                        print(f"goose.py: {proj.name}: {len(differ)} file(s) of Lean goose differ from "
+                              f"goose's", file=sys.stderr)
+                    return False
             for f, c in lean_files(piece_out, owned, others).items():
                 new[os.path.join(root, f)] = (c, os.path.join(piece_out, f))
             for f, c in lean_files(lib_dir, owned, others).items():
@@ -3944,12 +3984,20 @@ def main():
     ap.add_argument("--project", action="append", choices=names)
     ap.add_argument("--src", action="append", default=[], metavar="NAME=DIR")
     ap.add_argument("--perennial", default=os.environ.get("PERENNIAL_DIR"))
+    ap.add_argument("--translator", choices=["go", "lean", "both"], default="go",
+                    help="which translator writes Code/: goose (go, the default), Lean goose (lean: "
+                    "goose-lean on goose-ast's exports; proofgen and the post-processing as before), "
+                    "or goose with Lean goose checking that its files are the same (both)")
+    ap.add_argument("--goose-lean", metavar="PATH",
+                    help="the goose-lean executable (default: the Perennial checkout's "
+                    ".lake/build/bin/goose-lean, built with `lake build goose-lean` if missing)")
     ap.add_argument("--export-ast", metavar="DIR",
                     help="instead of translating, export the packages with goose-ast (Lean goose's "
                     "input) to DIR/<root>/, with the translator's flags and configs (needs a "
                     "Perennial with goose/cmd/goose-ast: --perennial)")
     args = ap.parse_args()
-    global EXPORT_AST
+    global EXPORT_AST, TRANSLATOR, GOOSE_LEAN
+    TRANSLATOR = args.translator
     if args.export_ast:
         EXPORT_AST = os.path.abspath(args.export_ast)
     # the pinned toolchain from its copy outside the module cache (pinned_goroot says why), for
@@ -3990,8 +4038,13 @@ def main():
     bindir = os.path.join(WORK, "bin")
     os.makedirs(bindir, exist_ok=True)
     run(["go", "build", "-o", bindir + os.sep, "./goose/cmd/goose", "./goose/cmd/proofgen"] +
-        (["./goose/cmd/goose-ast"] if EXPORT_AST else []),
+        (["./goose/cmd/goose-ast"] if EXPORT_AST or TRANSLATOR != "go" else []),
         cwd=perennial, env=host_env())
+    if TRANSLATOR != "go":
+        GOOSE_LEAN = os.path.abspath(args.goose_lean) if args.goose_lean else \
+            os.path.join(perennial, ".lake", "build", "bin", "goose-lean")
+        if not os.path.exists(GOOSE_LEAN):
+            run(["lake", "build", "goose-lean"], cwd=perennial, env=host_env())
 
     # the projects at once ($GOOSE_JOBS lanes, default 4): each translation is independent (its
     # own output directory), and Goose loads and type-checks its Go packages on about five cores;
