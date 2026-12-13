@@ -24,5 +24,17 @@ theorem walKeepR_vse_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         walCodeR ℓ cl nid sd γw ∗ scanResultR γw sd sl err }} :=
   walKeepR_vse srvWalVSE_linked ℓ cl nid sd lg γw
 
+/-- I-W and I-S. Use the server marshaller and the WAL implementation. -/
+theorem walKeepR_vse_certified_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [go.BasicIntoValInj] (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64)
+    (sd : w64 → IProp GF) [∀ x, Timeless (sd x)] (lg : Loc) (γw : GName) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        walScanCodeR ℓ cl nid sd γw }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(ℓ.dir)))
+    {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        walScanCodeR ℓ cl nid sd γw ∗ scanCertifiedR γw sd sl err }} :=
+  walKeepR_vse_certified srvWalVSE_linked ℓ cl nid sd lg γw
+
+#print axioms walKeepR_vse_certified_linked
 #print axioms walKeepR_vse_linked
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
