@@ -375,6 +375,113 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-13 — W02, I-B/I-S, fresh ceiling at Finalize
+
+- **Spec.** `backendB … true`, `backendHoB` and the stage transition in `DataBornFinalize`.
+- **Defect.** `bornROpen_run` takes the removal floor as the live install ceiling and
+  exports an existential ceiling. The first live take needs a known bound.
+- **Evidence.** `floorCeilB` bounds that floor by the backend's durable cap. At the
+  first `Finalize`, `preFinB_lt` and the two stage shares give a pre-Create durable
+  image in `kbStageB`. Its stored index is zero by `preCreateB_metaIdx`. The run
+  pin supplies the same cap name. Both run view halves are available here.
+- **Change.** Choose the fresh ceiling zero as part of the existing transition to
+  stage 2. Preserve it through the server's boot commits and the stage-3 handover.
+  No first-start assumption is imposed on a restart. No new state or token.
+- **Decision.** Accepted for the internal fresh path in #92.
+
+## 2026-12-13 — W02, I-B/I-F, retain the backend chosen by Finalize through handover
+
+- **Spec.** The internal `DataUI.backendHoU` in `skel/Specs/BootOps.lean`, its FDB and FDU
+  realizations, `backendB`, `finB` and the fresh data side of `dataU.serverRows.law`.
+- **Defect.** The post-Finalize store and the server rows independently hide the backend names
+  and file inode. The path claim sees only the database name and directory. It cannot justify
+  the full backend's commit invariant or identify its run pin.
+- **Evidence.** `m1/DataBornFinalize.lean` has the post-Finalize rows, the full open token and
+  the same run pin on both returns before the success and failure continuations split.
+  `m1/DataBornClose.lean` needs only the close pieces. `m1/RestartDMB.lean` needs the exact
+  names and inode at `runHBAt` for the install ticket.
+- **Change.** Keep `backendRowsB` inside `backendB` at the actual stage. The success projection
+  `finB` identifies the backend pointer in the read-only boot record. Index the handover by
+  the full backend names and inode, retain the named commit invariant at that pin, and keep
+  the close handles at their actual batch-lock predicate. The old FDU realization may ignore
+  the additional indices. The existing close owner keeps the full open token through error.
+- **Decision.** Accepted for the internal fresh path in #92. No new ghost state, trusted
+  statement, or deployment assumption.
+
+## 2026-12-13 — W02/W06, I-B/I-S, retain the incoming configuration at install
+
+- **Spec.** `SrvStore.install.law` and `applySnapshot_walkCrash`.
+- **Defect.** The image row ties the file to its log but the install also
+  needs the configuration at the installed index to seed the crash payload.
+  The walk had dropped the equality of image and log members used in its post.
+- **Evidence.** Both calls have `hA'.2`. The existing `snap_confRows`
+  obtains the exact configuration from this equality, the server and the
+  committed image log. At the same provenance `dsRt` holds by equality.
+- **Change.** Derive the configuration at the walk and pass it with the WAL
+  receipt. This restricts install to the actual inputs of both callers.
+- **Decision.** Adopted for the untrusted member operation in #92.
+
+## 2026-12-13 — W02/W06, I-S/I-W, give the live install its WAL receipt before rename
+
+- **Spec.** `SrvStore.install.law` and the apply thread in `SnapApplyWalkCrash`.
+- **Defect.** A pending rename needs `optLb WLb (some j)` at the crash cut.
+  The completed rename needs that same receipt to close `takeRowB` and
+  `recRowB`. The previous law allowed the caller to supply the receipt
+  only at Release. It also allowed zero or an image with a later stored index.
+- **Evidence.** The first notify receive gives `rnSnapSent1` before
+  `OpenSnapshotBackend`. The WAL token translates its lower bound to
+  `S.Cb`. The walk already proves positivity, the exact index from
+  `hIM` and `hmeta`, and the backend's actual CI keys.
+- **Change.** Pass these facts to the install. Return removal facts directly.
+  This narrows the internal operation to the calls made by the checked walk.
+  Both fresh and restart take the same operation. No new premise on either.
+- **Decision.** Accepted in #92 for the stage 1 install proof.
+
+## 2026-12-13 — W02, I-B/I-F, prove the born store's open update
+
+- **Spec.** `bornOpenGlue.law`, `dataU.bootstrapBackend_holdsB`,
+  `X04.fresh_backend_fdb` and `X04.fresh_linked_fdb`.
+- **Defect.** The open update quantifies over arbitrary WAL lower-bound
+  predicates while the store invariant's credit-free opening uses timeless
+  lower bounds. Four credits are already committed to registering the recovery
+  record and constructing the three-credit open state. An abort must restore
+  all four.
+- **Evidence.** The actual `walLbF` row is timeless. The checked open update
+  handles either the fresh client transaction or a closed restart with an
+  existing file. The aborted update restores the store and all input resources.
+  The committed update pins the actual inode and preserves the opened index
+  as the removal ceiling.
+- **Change.** State the internal law over timeless WAL lower bounds. Prove it
+  from the existing resources and remove the `hGlue` argument at both fresh
+  callers. The member acquires no new premise.
+- **Decision.** Accepted for #92. No trusted statements, ghost state or
+  deployment assumptions change.
+
+## 2026-12-13 — W02, I-B/I-S, use the opener's ceiling on both paths
+
+- **Spec.** Supersedes the fresh ceiling change at Finalize. `backendB` holds
+  the exact ceiling zero from opening until handover on a first start.
+- **Evidence.** The opened image now gives the run ceiling directly through
+  `bornROpen_runName`. On a first start `bornEntry` already establishes
+  `preCreateB D0`, hence `metaIdx D0 = W64 0`. A restart retains its real index.
+- **Change.** Pack the fresh run view once, directly at zero. Leave
+  `dataBorn.finalize_stage` unchanged and remove the second opening of the
+  pure ceiling bound in that proof. No extra premises, updates or tokens.
+- **Decision.** Adopted for the shared fresh and restart proof in #92.
+
+## 2026-12-13 — W02, I-B/I-S, preserve the opened image's removal ceiling
+
+- **Spec.** `dataBodyB`'s `ropen` and its transition to `run`.
+- **Defect.** `floorRowB γf γc` retains the cap lower bound but omits the upper
+  bound on the removal floor from the instant of opening. `Hfl` is the other
+  inequality.
+- **Evidence.** `bornOpen_floor` updates the floor's full authority to the actual
+  opened index, with the cap receipt at that same index. `bornOpen_spine` carries
+  it into the open representation. The crash consumer needs only `floorRowB`.
+- **Change.** Keep `floorCeilB` at that index through `ropen`. Use this exact
+  ceiling at `bornROpen_run(Name)`. Forget the bound at crash via `floorCeilB_row`.
+- **Decision.** Keep the opening index and feed the proved take step at both parents in #92.
+
 ## 2026-12-12 — W06, I-W/I-CU, certify writes at the actual snapshot floor (restart-data-codex1)
 
 - **Spec.** restart/Ops, BootRestartWalk, CatchUpC12 and RestartWalkAdapter.
@@ -52704,6 +52811,31 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   premise, which the core discharges by `rfl` (`⟨fl, lctx, …⟩`), and passes it on. Weaker spec (one more premise), at
   the one call it already held at.
 
+## I-W, I-R. W02's `freshSeam.law`: the node's WAL rows carried from the give, at the started node (WAL lead 23, 2026-12-13)
+
+- **Parent:** W02's `hStart` (`freshSeam.law ∧ run`, a hypothesis of `fresh_linked_fdb`), codex-1's caller tie
+  ("Qs does not rule out the P1 deposit", "W18' works for Qs and Qo"). `freshSeam.law` quantifies over an arbitrary
+  `γrn`; its `Qo γrn`/`Qs i0 γrn.wal.h` need the node's own WAL rows, which no input carries.
+- **Defect:** the first call that drops the tie is `codeR_lend.law`'s take-back: `Qa νk` gives `□ Rc L γw γf` (the
+  member's `∃ νk, freshRecU …`), so the core, which has `Qa γrn.walK` and `γrn.wal.h = hw` at `newRaftNode`'s return,
+  keeps no row at `γrn.walK`/`γrn.wal.h`; `freshReturn` then has nothing to give `freshSeam.law`.
+- **Change (untrusted):**
+  - `codeR_lend.law` and `NewServer.specFreshK` take a realization family `Rn L γw γf νk h` (the node rows); the
+    take-back gives `□ Rn L γw γf νk h` at the lend's `h` and the deposit `νk`; the core's success post gives
+    `□ Rn L γw γf γrn.walK h` (with `γrn.wal.h = h`, already there).
+  - `codeR_lendR` (generic) takes `Kp`/`hKp` (a persistent part of the lent token) and its `Qa νk` gains
+    `□ Kp γw h νk ∗ walHandedK νk γw h.md` (both at hand at the give).
+  - `freshReturn`/`newServerFresh.toHandover` take `Rn`, and `freshReturn` carries `□ Rn L γw γf γrn.walK γrn.wal.h`.
+  - `freshSeam.law` is split: `freshSeamW.law R KS Rn` (new) gives `Qo γrn ∗ Qs i0 γrn.wal.h` from `CodeWF` and the
+    node rows (`CodeWF` returned); `freshSeam.law` keeps the rest of its post (start facts, `RD`, the view, the ticket
+    supply) and no longer owes `Qo`/`Qs`. Weaker obligation for `freshSeam.law`; `newServerFresh_law_of_handover`
+    takes both.
+  - Member: `memberRn ℓ γsd L γw γf νk h := freshRecU γw γsd γf νk ∗ walAreaKeepU ℓ h.toWalA ∗ walHandedK νk γw h.md`
+    (`Kp := lendRecP`, `hKp` from `walLentR_dup`); `X04.freshSeamW` proves `freshSeamW.law` at the member from
+    `codeWFL` (`sdAtR`, `allocatedR`, the pin at its own binding) and `memberRn` (binding, area, handed mark at the
+    node), codex-1's `w18At_after_hide` shape. No tie of `codeWFL`'s Go pointer to `γrn.wal.h` is needed: `Qs`'s area
+    is at `γrn.wal.h`, which `memberRn` gives.
+- **Not changed:** the memOkS, writer and backend rows, Pr/Hk/stage-2 fields (codex-1's); `Rc`, `walHandover.spec`.
 ## 2026-12-13 — WI-2 (c) owner arm (O): the restart store carries its base certificate and the certificates of the records after `Hs0` (branch `z4-t1-torn/2026-12-13`; WAL lead 21 under zeldovich-proving-3; RECORD, before the edit)
 
 - **Spec:** `real/WalKeepR.lean`'s `storePreR` (gains `sd`; `storeRaftR`/`storeRaftRL` pass theirs), and
@@ -52749,3 +52881,141 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
 - **Polarity:** untrusted (theorem A's premise side; `NodeInv`, `WDOk`, `diskI`, `keepImg`, `dataStoreR_crash.spec` are in
   theorem A's type closure, none in `etcd_robust.spec`'s). No axiom, trusted model or final statement.
 - **Evidence:** scratch `member_crashN` (`.x/L42Rec.lean`, not committed) over an abstract persistent `NR` with a crash law.
+### 2026-12-13 · I-W, I-B, I-S. Port `bh` reshape, restart `(Pr, Hk)` stack (D67 2c), and VSE helpers onto `robust-int-r11`
+
+Ported `zeldovich-agy-1`'s Track (i) (`walU.backendHard.spec` reshape for Gaps 1–3, threading `snapU`, `openCertU`, `openLinkU`, `Lk.B`, `Ir`, `£ 3`, `ThreadBoundLe`, `ReceiptBoundLe`, and `storage.snapOpensOk` from `bootstrap.wp_freshWalk`), Track (ii) (restart `RecoverSnapshotBackend.specPr`, `recoverSnapshot.specAtMPr`, `bootstrapBackend.specRestartAtMPr`, `bootOpenLawR(F)`, and `snapOpenKR` / `snap_createR`), and the two σ-free VSE helpers (`m1/WalUHardVse.lean` over `WalUHardLent`, and `etcdserver/BootstrapBackendVse.lean` over abstract `wal.ValidSnapshotEntries.specVse` with `bootSyncLaw` support) onto `robust-int-r11/2026-12-13` (`73da927ea2d`). Updated `snap_createR`, `wp_proofRestartAtMPr`, and `bootstrapBackend.wp_proofVse` for D67 step 2c (`hkcOwn`/`hkcLaw`, `ApplyPhys`'s 3 new fields, `consInvAt`'s `Hhc'`/`hwm'`, and `bootBackendRowsRX`'s `HγB`). No existing public or trusted specs are modified.
+### 2026-12-13 · I-S, I-B · Account for both invariant openings in the live snapshot take
+
+- `SrvStore.take.law` previously accepted one later credit. The born store's
+  live take opens the backend handle registry to obtain the ceiling and then
+  opens the snapshot directory with `snapDir_takeQ_mask`. Each needs a credit.
+- The live caller is `EtcdServer.applyAll.wp_proofSnapCrash`. At the step
+  before the update it can collect both credits with `wp_auto_lc 2`.
+  Pass both to the take and preserve its ticket, file and certificate result.
+- Decision for this untrusted intermediate premise only. The caller pays one
+  extra credit. The backend state, snapshot predicates and Go code are unchanged.
+
+### I-B, I-S. A live take must be above the current ceiling (#92, codex-1)
+
+The old bornRunCode existential hid u, even from the caller proving
+SrvStore.take. In particular the same ticket was usable at applied index
+zero after raising the floor to a positive index. snapSaved persists after
+removal. An already removed file cannot in general be taken again.
+
+Keep u at most the ticket's applied index. Qd uses the opened database's
+meta index. A fresh ticket starts at zero, and raising the floor after
+sync preserves the bound because the synced index is no larger than
+the applied one. A new install needs the bound at the installed index.
+This strengthens the open and install producers, weakens the take
+precondition for the provider and preserves ticket monotonicity.
+
+Use the existing takeRowB authority, image registry and run phase halves
+to record the take. The taken ticket names the same backend, data and
+index. The concrete install still needs the durable rename and writer
+proof. No extra law is assumed for the take, no new ghost names are
+needed, and the final deployment and robustness statement are unchanged.
+### I-B, I-S. Carry the fresh install ticket at the backend selected by the server (codex-1, #92 7676876434)
+
+The successful fresh call owns one run half. The former fresh seam asked
+for a ticket at every backend and inode given a path fact, which omits
+the backend names and the run pin. Keep the successful handover indexed
+by the backend and inode chosen at Finalize. At the pinned handover
+return the ticket for those indices using the existing phase half once.
+Use the server's persistent DataDir field and E.BkTie to bind it at the
+server and eliminate it inside the snapshot boot rows. Directory inode
+J stays universally quantified because this ticket does not read J.
+The separate unpinned handover forgets those indices at its output.
+
+This changes internal producer and consumer obligations. It introduces
+no premise on the robustness result, no new ghost allocation and no
+change to the Go code. The WAL, writer batch and store install proofs
+remain independent obligations.
+(2026-12-13, WAL lead 24 (zeldovich-proving-3's W02, `wal-handover/2026-12-13`). **W02's `freshSeam.law` split by
+owner; the WAL side's rows discharged at the member but the loop's view.** Untrusted (skel defs and linking modules,
+`X04.fresh_linked_fdb`'s hypotheses); no axiom, trusted model or final statement.
+- **Need:** `freshSeam.law` (lead 23: everything but `Qo`/`Qs`) mixed WAL rows within reach (`cb`, `Rm`, `RD`, `Mem`,
+  `startOk`'s `TkMono`/`rmOpt`), the loop's view (WAL, open) and other owners' rows (`memOkS`, `TkS`).
+- **Change:** `freshReturn` takes the member's raft names `γ0` (`c.γ` at `toHandover`) and carries the core's
+  `∃ r, ρ.rd.raft.raft = {γ0 with reg := r}` (rule 2: `hγ` at the core's return, from `srvMemberBoot_allocK`). The
+  law splits into `freshSeamR.law R KS γsd γ0` (pure: `TkMono`, `rmOpt`, `Mem`, `Rm`, `cb.law`, `⊢ RD`; proved at the member
+  by `X04.freshSeamR` from `X04.seams`' definitions), `freshSeamV.law R` (the view, given the code's WAL handle back),
+  `freshSeamMem.law KS` (`memOkS` at every mode, as the restart walk's `hloan`: codex-1's / D67's) and
+  `freshSeamTk.law R KS γsd` (`TkS`'s supply from `CodeDF` and the data directory share: data/backend's);
+  `freshSeam.law := freshSeamMem.law ∧ freshSeamTk.law`. `fresh_linked_fdb` takes `hKS : a.seams = seams G π bl c d i`
+  (`rfl` at RealCheck) in place of `hQ` (derived from it) and `hView : freshSeamV.law`.
+- **Finding (the view):** at the member `freshSeamV.law` has no producer and, as stated, none is possible: the lend's give
+  deposits the loop's half `rnWalViewKF νk rnViewK0 true` in the store's kit (`WalU.storeKitU`, Addendum 11), which only the
+  store's crash opens; `CodeWF` (`codeWFL`) is persistent. Addendum 11's step 6 (the handover releases the view to the
+  code) needs the store to distinguish pre- from post-handover crashes (`walU_lentCore` reads the view; the keep's crash
+  drops it): a new kit arm or a change of the pre-handover crash's post. Brought to the coordinator; not edited.
+Decision: as above (WAL lead 24).)
+## 2026-12-13 — WI-2 (c) files arm (F): the scan record `walHistCertsKQ` takes the single read at its base (branch `z4-t1-torn/2026-12-13`; WAL lead 22 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** `real/WalPreRec.lean`'s `walHistCertsKQ` (the scan-only projection inside `walPreCertsAt`); `walHistCertsKQ_K`
+  removed; `walHistCertsKQ_atEnd` takes `walRead Hs = some σ0` instead of `CertBaseK σ0 |Hs| Hs`, and no `walSnapCert`.
+  `real/WalTornCert.lean`'s `scan_base_bound`/`scan_base_sdk` take the single read. New `walPreCertsR_files`,
+  `walPreCertsR_files_cut` (the files arm's producer).
+- **Defect:** `CertBaseK` (all-commits read) at a base forbids a live snapshot record above the base's commit
+  (`certBaseK_noDang`, lead 20, #92 7676254977), so the pre-handoff base at `|Hs0|` is unusable when `Hs0` has a dangling
+  record, which is reachable (a received snapshot's record synced before its `Save`, then a crash).
+- **Change:** codex-1's patch (#92 7676349500, `born-glue-codex1/WeakScanFiles.patch`, tc12/tc14): `walHistCertsKQ`'s base
+  is `k ≤ |Hs| ∧ walRead (Hs.take k) = some σ0 ∧` the saved commits from `k` on are at least the base's; the base's
+  `walSnapCert` and no-drop requirement go (unused by the scan). The owner's `CertBaseK` (`walHistCertsK`) is unchanged.
+  `tornSnap_sdk_B'` uses the tail projection directly.
+- **Polarity:** untrusted (an intermediate record weakened; its consumers, `tornPreCert_law_holds` and B', re-checked).
+  No axiom, trusted model or final statement.
+- **Evidence:** codex-1's scratch `WeakScanFiles.lean` (tc12.log, exit 0) and the applied patch as separate modules
+  with the caller (tc14.log): `tornPreCert_law_holds`, `restartTornScanP`, `walPreCertsR_files_cut` print only propext,
+  Classical.choice, Quot.sound.
+
+## 2026-12-13 — WI-2 (c) owner arm (O), amended at the port (branch `z4-t1-torn/2026-12-13`; WAL lead 22 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Amends** the O entry above (lead 21). `storeCertsR cl sd Hs0 H := ∃ σ0, ⌜walRead Hs0 = some σ0⌝ ∗ walSnapDur sd σ0 ∗
+  walHistCerts cl sd (H.drop |Hs0|)`: no `walSnapCert` (the weaker scan record of the F entry no longer reads it), and the
+  read named instead of `getD walFresh` (the consumer needs `walRead (Y.take k) = some σ0`). Placed before `storePreR`'s
+  pure conjunct; `storePreR`'s new parameter `sd` follows `id`.
+- **Producers as built:** at rest, `storeCertsR_rest` from `storeCertR` and `walRestOkR` at `m = |Hs0|` (`walOkFrom`'s
+  read and `SnapPos` of `Hs0`; `storeCertR_snapDur`, `pendingRead`'s argument at the hook `sd`; the tail `[]` or the drop
+  record), in `storeRest_intro` and the handle step (`WalKeepROpen`); so `storeRest_elim`/`_intro`'s interfaces are
+  unchanged. Appends: `storeCertsR_snoc` in `storeR_appendAU` (new premise `□ walOpCert cl sd o`); `restart_snap` gets it
+  from `cu.snap.law`'s `snapshotValid`, `W.sdAt` (agreeing with the owner's `sdAtR` on `γf`) and `□ R.SD` (the member's
+  `SDK` at its own `γsd`), positive by `hrise` (`SDK_pos`).
+- **Polarity:** untrusted (store invariant, store lemma premise). No axiom, trusted model or final statement.
+### 2026-12-13 · I-B, I-R · Preserve the fresh backend's identity through NewServer (#92 7676876434)
+
+- The old `bootFreshK.law` separated the backend handover handle from `bootOkKP`'s
+  `d : mvcc.KBReal`. The unindexed `Ko` in `NewServer.specFreshK` then hid the backend
+  and inode that supplied the ticket. At the consumer, an independently chosen
+  backend would have no reason to match the server's `BkTie`.
+- `dataU.serverRows.law` returns the handover handle at the same `d.γB` and `i0`
+  as `newPostKM`. Thread those names through bootstrap and the last-step
+  handover update. Give the caller the indexed result, the equation relating the
+  server's `BkTie` to this backend, and the persisted `DataDir` field.
+- The seam assembles the rows together. The core constructs the environment with
+  `srvBkTie {d with cm := true}`, uses `i0` for the built row and persists the
+  configuration before the handover. These are the sources of all three facts.
+- Decision for the untrusted intermediate contracts only. The server rows and
+  fresh success posts are stronger. The handover callback must preserve the
+  input indices in the result chosen by its caller. No trusted edit.
+## I-L. Carry the installed apply link through a batch (2026-12-13, zeldovich-codex-1, before the edit)
+
+- The batch contract takes the installed link selector. Its ordinary entry loop and the snapshot checks
+  currently require the plain server link, which drops the image protocol from the invariant's type.
+- Give the apply and applyEntries batch contracts the same optional selector, preserving the existing
+  plain instances. Parameterize snapshot and snapshotIfNeededAndCompactRaftLog's batch view by a
+  selector at the batch's fixed image window. The snapshot's recovered voter count remains independent.
+  Reuse the body proofs for both selectors. Snapshot reads use the link's consistent-index mover.
+- At the writer link, a skipped row needs identity of both the KV and image models. A completed
+  member write needs the counter bound produced by that write. Separate these proof steps from the
+  caller that must provide them. No assumption that the KV step alone establishes either fact.
+- Evidence at ff485b0baf6, paired VM scratch BatchCuts, BatchAll and BatchLinked, with the installed
+  selector from the apply loop to run. BatchClose and BatchModel check the two close steps and the
+  empty normal and rejected configuration rows. The explicit remaining callee is the installed apply
+  loop. These are intermediate specifications and proofs. No trusted model or final statement changes.
+
+### 2026-12-13 · I-W, I-B, I-F. W02 `bh` through `oh`/`ohs` at `FDB` (stage 1 distinction + `snapPairOf = (0, 0)` in `walHardBU`/`walHardStopBU`)
+
+Assigned by `zeldovich-codex-1` (`#92` 7677097155) on `agy-r13-bh/2026-12-13` off `6d7b99fbb36`:
+- Add `⌜snapPairOf (so.map SnapC.model) = (W64 0, W64 0)⌝` to `WalU.walHardBU` and `WalU.walHardStopBU` (`WalU.lean`, `WalUHard.lean`, `WalUHardLent.lean`), and discharge `openHardStop.law` (`ohs`) via a lent hard-stop proof (`wp_hardLentG` twin of `wp_tornLentG`), eliminating `ohs` from `BornOpsFDB`.
+- Refine `DataBorn`'s `kbStageB` / `kbStageIC` (`DataBornStage.lean`, `DataHookStage.lean`) to distinguish stage `0` (`preCreateB`) from stage `1` (`w ≠ .none` made-empty/existing-db: `bootStageB`, or exact no-op `D' = D` when `metaIdx D ≠ 0` so `D !! "meta" ≠ none`), keeping `u = 0` at `Finalize` directly from `bootStageB` and checking `DataBornCrash*` and `IF_crashU.law` (`FacadeFresh.lean`, `MapsLaws.lean`) so strict `dataCrashCU`/`dataCrashPU` stays enforced at `w = .none` / stage `0`.
+- Keep `Hb : bootPreU γd γc d0` in `BootFreshWalkG.lean` arm 3, pass `osAUncX (openStep)` and `£ 4` into `walU.backendHard.spec`, and discharge `bh` at `FDB` in a new `m1/DataBornBh.lean` consuming `WalUHardVse.walHardU_vse` and `BootstrapBackendVse.bootstrapBackend.wp_proofVse`.

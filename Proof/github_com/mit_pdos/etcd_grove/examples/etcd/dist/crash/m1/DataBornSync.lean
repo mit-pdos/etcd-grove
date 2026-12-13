@@ -182,7 +182,7 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
       (nameCrash (hG := ⟨G, atCtxD L⟩) hs js go!"db" (durNamed i) ∨ ⌜odb ≠ none⌝) -∗ |NC={⊤}=>
       (osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ ghostVar g.γpv (1 : Qp).half (p, some D) ∗
        monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
-       Robust.dataPinK g.γK (γo, i, p, γc) ∗ ∃ u, ghostVar g.γv (1 : Qp).half (BornPh.run u (γo, i, p, γc))) := by
+       Robust.dataPinK g.γK (γo, i, p, γc) ∗ ghostVar g.γv (1 : Qp).half (BornPh.run (uint.nat (metaIdx D)) (γo, i, p, γc))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs Hv Hpv #Hrun Hlc Hcode Hdur Hnc
   iunfold dataStoreB at Hs
@@ -219,18 +219,18 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   ihave #Hsn := sync_saved c L g d eqD M E htrans hmap $$ Hpins Hsaved
   imod sync_register (G := G) c img L g γf WLb R M E (γo, i, d.prov, γc) γB
     $$ Hhand HpR Hpins Hrun Hlc Hraw with ⟨#Hpk, #Hdir, %γk, %γl, %γh, #Hps, Htk⟩
-  iunfold floorRowB at Hfr
-  icases Hfr with ⟨%f, Ha, #Hcap⟩
+  have eD : D0 = D := Option.some.inj (hdb.symm.trans hD.symm)
+  subst D0
   icases (osNames_halvesB L jm (.except [go!"snap"]) hm).1 $$ Hcm with ⟨Hcm, Hcm'⟩
-  imod ghostVar_update_halves (BornPh.run f (γo, i, d.prov, γc)) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
-  imod Hclose $$ [Hd Hl1 Hl2 Hpv' Hrec Hn Hpf Hv' Htr Hcd Htd Hcm Hcm' Htm Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Ha Hroot] with -
+  imod ghostVar_update_halves (BornPh.run (uint.nat (metaIdx D)) (γo, i, d.prov, γc)) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod Hclose $$ [Hd Hl1 Hl2 Hpv' Hrec Hn Hpf Hv' Htr Hcd Htd Hcm Hcm' Htm Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Hfr Hroot] with -
   · inext
     iunfold dataRepB
     iexists d
     iframe Hd Hl1 Hl2 Hpv' Hrec
     iexists n
     iframe Hn Hpf
-    iexists (BornPh.run f (γo, i, d.prov, γc))
+    iexists (BornPh.run (uint.nat (metaIdx D)) (γo, i, d.prov, γc))
     iframe Hv'
     isimp only [BornPh.run, BornPh.inst]
     iframe Htr
@@ -241,13 +241,9 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     isimp only [runMemberRest, lendBB]
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hroot
     isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial⟩
-    iunfold floorCeilB
-    iexists f
-    iframe Ha Hcap
-    ipureintro; exact Nat.le_refl _
+    iexact Hfr
   imodintro
   iframe Hnc Hcode Hpv Hfloor Hdir Hpk
-  iexists f
   iexact Hv
 
 /-- I-F. Normalize the two return paths without discarding the code's path share. -/
@@ -293,7 +289,7 @@ theorem bornROpen_runName (c : DataNU) (img : GooseLocalGS GF → w64 → backen
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
       (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗ ghostVar g.γpv (1 : Qp).half (p, some D) ∗
        monoNatLbOwn γf (uint.nat (metaIdx D)) ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
-       Robust.dataPinK g.γK (γo, i, p, γc) ∗ ∃ u, ghostVar g.γv (1 : Qp).half (BornPh.run u (γo, i, p, γc))) := by
+       Robust.dataPinK g.γK (γo, i, p, γc) ∗ ghostVar g.γv (1 : Qp).half (BornPh.run (uint.nat (metaIdx D)) (γo, i, p, γc))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hs Hv Hpv #Hrun Hlc Hname Hnc
   ihave #Hs' := Hs
