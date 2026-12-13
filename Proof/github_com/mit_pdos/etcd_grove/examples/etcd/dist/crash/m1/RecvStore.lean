@@ -51,7 +51,7 @@ install, read the image registry at the install's pin instead. -/
 private theorem recv_evidence (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (hg : gnAtB g γf)
-    (n : Nat) (d : DA) (ph : BornPh) (j : w64) :
+    (n : Nat) (d : DA) (ph : BornPh) (j : w64) (hmiss : d.snaps !! uint.nat j = none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     ⊢ dataHandB c img L γf WLb g -∗
       snapDirInvB (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
@@ -68,7 +68,7 @@ private theorem recv_evidence (c : DataNU) (img : GooseLocalGS GF → w64 → ba
     iframe Hnc Hrow Hb
     ileft; iexists V; iframe Hi Hp
   icases recv_taken L g γf WLb ph.inst hg j $$ Hrow Hrm with ⟨Hrow, (%hx | #Hl)⟩
-  · icases recv_body_lent c eqD L γf g WLb n d ph j hx $$ Hb with ⟨Hb, %V, #Hp⟩
+  · icases recv_body_lent c eqD L γf g WLb n d ph j hx hmiss $$ Hb with ⟨Hb, %V, #Hp⟩
     imod recv_pin_read c img L γf WLb g j V $$ Hhand Hp Hlc with #Hi
     imodintro
     iframe Hnc Hrow Hb
@@ -120,7 +120,7 @@ theorem recv_store (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   have hmiss : d.snaps !! uint.nat j = none := Classical.byContradiction hj
   imod recv_body_running c eqD L γf g WLb n d ph (img L) (rmTB γf WLb)
     $$ Hdir Hb Hnc with ⟨Hnc, Hb, %hr⟩
-  imod recv_evidence c img eqD L g γf WLb hg.1 n d ph j
+  imod recv_evidence c img eqD L g γf WLb hg.1 n d ph j hmiss
     $$ Hhand Hdir Hsv Hlc Hrow Hb Hnc with ⟨Hnc, Hrow, Hb, Hresult⟩
   icases Hresult with (⟨%V, #Hi, #Hp⟩ | #Hl)
   · isimp only [hImg] at Hi
