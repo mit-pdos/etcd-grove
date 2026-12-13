@@ -3302,6 +3302,35 @@ theorem ttlRec_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id :
   icases Hiff with ⟨Hto, -⟩
   iapply Hto $$ HΦ
 
+/-- (#90 lease timing, the TTL tie, ledger Session 61) **A TTL record in a no-expiry deployment is the cap**: if the
+lessor's TTL pin `Wt` holds only of `MaxLeaseTTL` (`946080000`) when `nx` (the pin's law; the server's `srvWlt` at
+`nx := nxOf γk.lm γk.au`), a TTL record of `γl` is `946080000`, after a step (`ttlRec_pin`). -/
+theorem ttlRec_nx (γl : GName) (Wt : GName → w64 → Int → IProp GF) (nx : Bool) (id : w64) (t : Int) :
+    lessorTtlPin (GF := GF) γl Wt ∗ □ (∀ (id' : w64) (t' : Int), Wt γl id' t' -∗ ⌜nx = true → t' = 946080000⌝) ∗
+      ttlRec γl id t ⊢ ▷ ⌜nx = true → t = 946080000⌝ := by
+  iintro ⟨#Hp, #Hlaw, #Hr⟩
+  ihave #HW := ttlRec_pin γl Wt id t $$ [$Hp $Hr]
+  inext
+  ispecialize Hlaw $$ %id %t HW
+  iexact Hlaw
+
+/-- (#90 lease timing, the TTL tie, ledger Session 61) **Every entry of a lease's expiry history has the cap as its TTL
+in a no-expiry deployment**: an entry `x` of a history the time invariant keeps (`xhistOk`, whose entries carry their
+`ttlRec`), under the pin's law as `ttlRec_nx`'s: `x.t = 946080000` when `nx`, after a step. What `Lease.Remaining`'s
+caller, holding an entry's anchor `x.a` through the lessor's time invariant, reads for `Remaining_pos`'s
+`⌜t = 946080000⌝`. -/
+theorem xhistOk_ttl_nx (γl : GName) (Wt : GName → w64 → Int → IProp GF) (nx : Bool) (id : w64) (h : List XEntry)
+    (Es : GMap Nat (Rat × Int × Int)) (i : Nat) (x : XEntry) (hx : h[i]? = some x) :
+    lessorTtlPin (GF := GF) γl Wt ∗ □ (∀ (id' : w64) (t' : Int), Wt γl id' t' -∗ ⌜nx = true → t' = 946080000⌝) ∗
+      xhistOk γl id h Es ⊢ ▷ ⌜nx = true → x.t = 946080000⌝ := by
+  iintro ⟨#Hp, #Hlaw, Hh⟩
+  iunfold xhistOk at Hh
+  icases Hh with ⟨-, Hl, -⟩
+  ihave ⟨-, -, -, #Hr⟩ := BigSepL.bigSepL_lookup (Φ := fun _ y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+    xPayload (GF := GF) γl id y ∗ ttlRec (GF := GF) γl id y.t)) hx $$ Hl
+  iapply ttlRec_nx γl Wt nx id x.t
+  iframe Hp Hlaw Hr
+
 /-- (#90 pg86, W4) **A start record from the pin**: what the pin `Ws` holds of `(γl, ε)` is a record. -/
 theorem lessorWs_of_pin (γl : GName) (Ws : GName → Nat → IProp GF) (ε : Nat) :
     lessorStartPin (GF := GF) γl Ws ∗ □ Ws γl ε ⊢ lessorWs γl ε := by

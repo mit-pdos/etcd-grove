@@ -42088,6 +42088,35 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      lowers through `clockTieInv_lowerH`, `clockTieInv_lower` restated at `hG` (as `clockTieX_raiseH`): the
      `Gg`-level update does not eliminate at a weakest precondition over `hG`. Still reached by no root: no `Link`
      consumes `keepAliveOnce.law` until the node side (`Node.wp_proof`, `sorry`) is linked.
+- **Session 61 (2026-12-13): the TTL tie of `Remaining_pos` (#90, `/shared/tmp/lease-d1a-packet.md` §4; branch
+  `lease-timing-ttl2/2026-12-14`). §7 Q4 decided; the lessor-level lemma; the server and KV legs open.**
+  1. **Q4 (decided, cheapest): through the KV model's grant, delivered to the lessor by the server's TTL pin
+     `srvWlt`, not the grant guard `srvGrantGuard`.** The guard is a predicate on ids only (`w64 → IProp`), given to
+     `NewLessor` as `GA` and read by `Grant`, `Expired`, `expiredLeases` and the server's `run`; carrying a TTL through
+     it changes its type and every one of its ~20 users. The TTL pin already is the TTL channel: every entry of a
+     lease's expiry history carries `ttlRec γl id x.t` (`xhistOk`, `InvLessor.lean`), which the pin `Wt`
+     (`lessorTtlPin`) decides; the server's `Wt` is `srvWlt γk` (`LeaseTimeGhost.lean`), whose revocable arm is
+     already "`t` is the lessor's TTL of a committed grant `(id, tr) ∈ kvLeases γk P`".
+  2. **The lessor-level lemma (added, defs tier, untrusted).** `lease.ttlRec_nx` and `lease.xhistOk_ttl_nx`
+     (`InvLessor.lean`, after `ttlRec_pin`): under a pin law `□ ∀ id t, Wt γl id t -∗ ⌜nx = true → t = 946080000⌝`,
+     every history entry's `x.t` is `946080000` when `nx`, after a step (`▷ ⌜…⌝`, timeless: eliminated at a wp).
+     `Lease.Remaining`'s caller reads `Remaining_pos`'s `⌜t = 946080000⌝` from it at `nx := nxOf γk.lm γk.au` (the
+     bit `NewServer` gives the lessor, `lessorNx`).
+  3. **Open: the server's pin law (`srvWlt_nx`).** `srvWlt`'s two arms gain `nxOf γk.lm γk.au = true →
+     t = 946080000`: in the revocable arm from a KV invariant fact (below) on `kvLeases γk P` and `γk.lt.mt ≤
+     946080000` (`grantTTL mt cap = cap`); in the non-revocable arm (`True` today) as a pure conjunct. Its producers
+     re-proved: `ttlRec_of_grantTtlEv` (`srvGrantTtlEv`'s arms gain the same conjunct over the request TTL),
+     `EtcdServer__applySnapshot{,Crash}` (2 each), `SnapApplyWalk{,Crash}`, `NewServer`'s recovery.
+  4. **Open: the KV leg.** A `kvInv` fact `nxOf γk.lm γk.au → ∀ x ∈ kvLeases γk L, sint.Z x.2 = 946080000` at every
+     committed `L` (the start's leases at the boot: `log0`'s, from the recovered records), kept at a grant's commit by
+     a pure conjunct of `reqPropOkL`'s grant form, `nxOf γk.lm γk.au → sint.Z rq ttl = 946080000`, which the
+     proposer has from the client: the lease protocol's grant message (`raftProto` `/leases`, r2's) carries the
+     clients' `946080000` (`dist/client/{ownLease,noAuth,grantPut}`, `writeAuD … (.leaseGrant id (W64 946080000))`).
+  5. **Open: `extend ≥ 0` at every `refresh`.** No invariant relates an entry's `x.m` to `x.a` and `x.t` today
+     (`entryOk` is `x.E = reachBound x.a x.m`). Proposed: `entryOk` gains `sint.Z x.a.1 + x.t * 10^9 ≤ x.m`, made at
+     `Grant`/`Renew` (`refresh(0)`) and `Promote` (`refresh(extend)`, `0 ≤ extend` from `lessorCfg`'s `D` and the
+     pile-up delay after fix10) from `Lease.refresh.spec`'s monotonic post; with checkpointing off `remainingTTL` is
+     `0`, so `refresh` adds `ttl` (needs a lessor fact `remainingTTL = 0` of every live lease, not yet stated).
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.
