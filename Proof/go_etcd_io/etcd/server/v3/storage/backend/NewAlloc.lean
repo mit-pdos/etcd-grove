@@ -224,6 +224,18 @@ theorem dgv_quarters {A : Type} [Pos.Countable A] (γ : GName) (a : A) :
 theorem rdMax_split : rdMax = (rdMax - rdSlotsN) + rdSlotsN := by
   unfold rdSlotsN; rw [sync.rwmutex.actualMaxReaders_unseal]; decide
 
+/-- (D67 step 1c) One more than `m` copies give `m` and one. -/
+theorem rep_le1 (n m : Nat) (h : m + 1 ≤ n) (A : IProp GF) :
+    ([∗list] _x ∈ List.replicate n (), A) ⊢ ([∗list] _x ∈ List.replicate m (), A) ∗ A := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = m + (k + 1) := ⟨n - m - 1, by omega⟩
+  rw [← List.replicate_append_replicate]
+  iintro H
+  icases BigSepL.bigSepL_append.1 $$ H with ⟨H, H2⟩
+  iframe H
+  simp only [List.replicate]
+  icases BigSepL.bigSepL_cons.1 $$ H2 with ⟨H1, -⟩
+  iexact H1
+
 /-- The first `m` of `n ≥ m` copies. -/
 theorem rep_le (n m : Nat) (h : m ≤ n) (A : IProp GF) :
     ([∗list] _x ∈ List.replicate n (), A) ⊢ [∗list] _x ∈ List.replicate m (), A := by
@@ -297,7 +309,7 @@ theorem intvInv_alloc (γ : BNames) (P : BParams) (rtx : Loc) (cm : GoMap) (D : 
 
 theorem wgInv_alloc (γ : BNames) (rtx : Loc) (D : Data) (db wg : Loc) (γw γo γt : GName) :
     ownTokAuthDfrac (GF := GF) γ.rdt DFrac.discard rdMax ∗ wg ↦ (zero_val sync.WaitGroup) ∗
-      ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ txLive rtx γ.db (1 : Qp).half (bbolt.TxView.ro D) ∗
+      ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ txLive rtx γ.db (1 : Qp).half.half (bbolt.TxView.ro D) ∗
       ownToks γ.rdt 0 ∗ rdRest γ.db ∗ isDB db γ.db ⊢
       |={⊤}=> wgInv γ rtx D wg γw γo γt := by
   iintro ⟨#Ha, Hwg, Ho, Hl, Ht, Hrr, #Hdb⟩
@@ -306,15 +318,13 @@ theorem wgInv_alloc (γ : BNames) (rtx : Loc) (D : Data) (db wg : Loc) (γw γo 
   · inext
     unfold wgBody
     ileft
-    iexists (W32 0), ∅, (1 : Qp).half
+    iexists (W32 0), ∅, (1 : Qp).half.half
     rw [show sint.nat (W32 0) = 0 from rfl]
     iframe Hc Ho Hl Ht Hrr
     isplitr
     · ipureintro
-      simp only [qsum, GMap.map_size_empty]
-      refine ⟨by simp, ?_⟩
-      simp
-      first | rfl | exact Rat.add_zero _ | decide
+      refine ⟨by rw [GMap.map_size_empty]; decide, ?_⟩
+      rw [qsum_empty]; show (1 : Qp).val / 2 / 2 + 0 = 1 / 4; rw [Qp.val_one]; grind
     ileft
     iexact Hws
   imodintro
@@ -349,20 +359,39 @@ theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) (m cm : GoMap) 
     rtxOf (baseOf rt) ↦ rtx ∗ rwgOf (baseOf rt) ↦ wg ∗
     ownTokAuthDfrac γ.rdt DFrac.discard rdMax ∗ txLive rtx γ.db (1 : Qp).half (bbolt.TxView.ro D) ∗
     intvInv γ P rtx cm D ∗ wgInv γ rtx D wg γw γo γt ∗ ghostVar γw 1 () ∗ ghostVar γt 1 () ∗
-    fkRd γ P (rv0 D) ∗ rbrHalves γ P 1 (rv0 D) ∗ ghostVar γ.hkc (1 : Qp).half (hkData P D) ⊢
-    rtRes (GF := GF) γ P rt 1 := by
+    fkRd γ P (rv0 D) ∗ rbrHalves γ P 1 (rv0 D) ∗ ghostVar γ.hkc (1 : Qp).half (hkData P D) ∗
+    txLive rtx γ.db (1 : Qp).half.half (bbolt.TxView.ro D) ⊢
+    rtRes (GF := GF) γ P rt 1 ∗ rtPhB γ P rt rtx (rv0 D) := by
   iintro ⟨Hrb1, Hrb2, Hm, Hcm, Hv, Hrd, Hrvs, Hcln, Hcur, Hh, #Hh0, Hrtx, Hwg, #Hrdt, Hl, #Hi,
-    #Hw, Hgw, Hgt, #Hfk, Hrbr, Hhkc⟩
+    #Hw, Hgw, Hgt, #Hfk, Hrbr, Hhkc, HlB⟩
   -- a new backend's view is exact
   ihave Hv := viewQ_exact γ _ _ $$ Hv
-  unfold rtRes rtResAt rtRest rtCore rtIntv rbAt bksAt wgOpen clnPart
+  -- (I-B; D67 step 1c) the physical points-tos in halves: `readTx.mu`'s and the batch lock's
+  ihave Hrbw : rbAt (rbufOf (baseOf rt)) (DFrac.own 1) m ∅ (rv0 D).2 $$ [Hrb1 Hrb2 Hm]
+  · unfold rbAt bksAt
+    simp only [rv0, rb0]
+    rw [GMap.fmap_empty]
+    iframe
+    iapply bbs_empty
+  icases (rbAt_half_split _ m ∅ (rv0 D).2).1 $$ Hrbw with ⟨Hrb, HrbB⟩
+  icases (typedPointsto_half_split _ cm 1).1 $$ Hcm with ⟨Hcm, HcmB⟩
+  icases (typedPointsto_half_split _ rtx 1).1 $$ Hrtx with ⟨Hrtx, HrtxB⟩
+  isplitr [HrbB HcmB HrtxB HlB]
+  rotate_left
+  · unfold rtPhB
+    iexists m, ∅, cm
+    iframe HrbB HcmB HrtxB
+    simp only [rv0]
+    iframe; iframe #
+    ipureintro
+    exact ⟨fun id x es h => by simp [rv0, rb0] at h, fun id es h => by simp [rv0, rb0] at h,
+      fun i es h => by simp [rv0, rb0] at h⟩
+  unfold rtRes rtResAt rtRest rtCore rtIntv wgOpen clnPart
   iexists ⟨rtx, wg, γw, γo, γt, 0, false, true, true⟩, rv0 D, H0 D, vData P (rv0 D), m, ∅, cm
+  iframe Hrb
   simp only [↓reduceIte, Bool.false_eq_true, rv0, rb0]
-  rw [GMap.fmap_empty]
   iframe
   iframe #
-  isplitr
-  · iapply bbs_empty
   isplitr
   · ipureintro; intro id x es h; simp at h
   isplitr
@@ -391,16 +420,18 @@ theorem batchFree_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t db wtx
     ghostVar γ.rvs (1 : Qp).half (rv0 D, false) ∗ ownTokAuth γ.wb wbInit ∗
     monoNatAuthOwn γ.wbc 1 0 ∗ ghostVar γ.used (1 : Qp).half 0 ∗
     dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
-    trkSide γ P (st0 D wtx) ∗ fkHalf γ P (st0 D wtx) ∗ W ∗ Pk ∗ bDB γ db ∗ bufRc (st0 D wtx) ⊢
+    trkSide γ P (st0 D wtx) ∗ fkHalf γ P (st0 D wtx) ∗ W ∗ Pk ∗ bDB γ db ∗ bufRc (st0 D wtx) ∗
+    rtBL γ P b ((st0 D wtx).C, (st0 D wtx).R) ⊢
     batchFree (GF := GF) γ P W Pk b t := by
   iintro ⟨Htxf, Hpend, Hdel, Hwb, Hphk, Hhook, Hown, Hwtx, #Hwdb, Hmus, Hv, Hrvs, Hwba, Hwbc, Hused,
-    Hopn, Hhkd, Hfkh, HW, HPk, #Hbdb, #Hbr0⟩
+    Hopn, Hhkd, Hfkh, HW, HPk, #Hbdb, #Hbr0, HrB⟩
   unfold batchFree
   ileft
   iexists st0 D wtx, db
   unfold batchPhys batchGhostAt
-  isplitl [Htxf Hpend Hdel Hwb Hphk Hhook Hown Hwtx Hmus]
+  isplitl [Htxf Hpend Hdel Hwb Hphk Hhook Hown Hwtx Hmus HrB]
   · iexists func.nil
+    iframe HrB
     simp only [st0]
     iframe
     iframe #
@@ -888,11 +919,16 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   · rw [Qp.half_add_half]; iexact Hlive
   imod intvInv_alloc γ P rtx cm D $$ [Hcmm] with #Hintv
   · iframe
+  -- (I-B; D67 step 1c) a quarter to the `WaitGroup`'s pool, a quarter to the batch lock
+  icases ((txLive_fractional rtx γd (bbolt.TxView.ro D)).fractional (1 : Qp).half.half (1 : Qp).half.half).1 $$ [Hlive2]
+    with ⟨Hlive2, HliveB⟩
+  · rw [Qp.half_add_half]; iexact Hlive2
   imod wgInv_alloc γ rtx D db wg gw go gt $$ [Hwg Hgo Hlive2 Hrdt0 Hrdr] with #Hwgi
   · iframe
     iframe #
-  ihave Hrt1 := rtRes_init γ P rt rtx wg m cm D gw go gt $$
-    [Hrb1 Hrb2 Hm Hcm Hviewr Hrd Hrvsr Hclnr Hcurr Hhist Hrtx Hrwg Hlive1 Hgw Hgt Hrbrr Hhkcr]
+  icases rtRes_init γ P rt rtx wg m cm D gw go gt $$
+    [Hrb1 Hrb2 Hm Hcm Hviewr Hrd Hrvsr Hclnr Hcurr Hhist Hrtx Hrwg Hlive1 Hgw Hgt Hrbrr Hhkcr HliveB]
+    with ⟨Hrt1, HphB⟩
   · unfold histAt rbrHalves
     iframe
     iframe #
@@ -905,6 +941,13 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod sync.init_RWMutex (fun q => tmTok γ q) (E := ⊤) tm (HPfrac := tmTok_fractional γ) $$
     [Htxa] Htmz with Htms
   · inext; unfold tmTok; iframe
+  -- (I-B; D67 step 1c) the batch lock's slot of `txMu`: the one the readers' tokens leave
+  icases rep_le1 _ rdSlotsN (by have := rdSlotsN_add_one; omega) _ $$ Htms with ⟨Htms, Htm1⟩
+  ihave HrB : rtBL γ P b ((st0 D wtx).C, (st0 D wtx).R) $$ [HphB Htm1]
+  · unfold rtBL rtHeldBL
+    iexists rtx, rt, tm
+    rw [show (((st0 D wtx).C, (st0 D wtx).R) : RView) = rv0 D from rfl]
+    iframe; iframe #
   -- the cache's mutex
   imod sync.init_Mutex (cacheRes γ P b) ⊤ (cmuOf b) $$ [Hcmu] [Hcbuf Hcver] with #Hcmx
   · iexact Hcmu
@@ -927,7 +970,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod Hmk with ⟨HW, HPk, HK, HIc, #Hhkcl⟩
   imod sync.init_Mutex (batchFree γ P (W γ) (Pk γ) b t) ⊤ (muOf t) $$ [Hmx]
     [Htxf Hpend Hdel Hwb Hphk Hhookb Hown Hwtx Hmus Hviewb Hrvsb Hwba Hwbc Husedb Hopnb Hhkdb Hrbkb
-      Hrbra Hrbrb Hfkb HW HPk]
+      Hrbra Hrbrb Hfkb HW HPk HrB]
     with #Hbl
   · iexact Hmx
   · inext
@@ -943,7 +986,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   have hn : 0 < Int.toNat sync.rwmutex.actualMaxReaders := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
   icases rep_guard _ hn (rmuOf (baseOf rt)) (rtRes γ P rt) $$ Hrmus with ⟨Hrmus, #Hrg⟩
-  icases rep_guard _ hn tm (fun q => tmTok γ q) $$ Htms with ⟨Htms, #Htg⟩
+  icases rep_guard _ rdSlotsN_pos tm (fun q => tmTok γ q) $$ Htms with ⟨Htms, #Htg⟩
   -- (backend-snapshot B1; G1 (β)) the commit invariant in the mode `md`, from `Cs` and the fresh parts
   imod (hmk γ gkt rfl) $$ [Hcs Hregm Hregc Hgkt HIc] with #Hcmt
   · iframe Hcs HIc HbG HbGo
@@ -978,7 +1021,6 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   -- the readers' tokens (backend-snapshot B3: `rdSlotsN` of them, each with a slot of `b.mu`)
   have hle : rdSlotsN ≤ Int.toNat sync.rwmutex.actualMaxReaders := by have := rdSlotsN_add_one; omega
   ihave Hrmus := rep_le _ _ hle _ $$ Hrmus
-  ihave Htms := rep_le _ _ hle _ $$ Htms
   ihave Hbmus := (bmStock_unfold b db).1 $$ Hbmus
   ihave Hrmus := rep_zip2 rdSlotsN _ _ $$ [$Hrmus $Hbmus]
   ihave Hrds := rep_zip rdSlotsN

@@ -1216,7 +1216,7 @@ def wgBody (γ : BNames) (rtx : Loc) (D : Data) (γwg : sync.WaitGroupNames) (γ
   iprop((∃ (n : w32) (outs : GMap Nat Qp) (pool : Qp),
       sync.ownWaitGroup γwg n ∗ ghostMapAuth γo 1 outs ∗ txLive rtx γ.db pool (bbolt.TxView.ro D) ∗
       ownToks γ.rdt (sint.nat n) ∗ rdRest γ.db ∗
-      ⌜sint.Z n = (GMap.size outs : Int) ∧ (pool : Rat) + qsum outs = 1 / 2⌝ ∗
+      ⌜sint.Z n = (GMap.size outs : Int) ∧ (pool : Rat) + qsum outs = 1 / 4⌝ ∗
       (sync.ownWaitGroupWaiters γwg 0 ∨ wgOpen γw 1)) ∨
     (ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ wgOpen γw 1 ∗ ghostVar γt 1 ()))
 
@@ -1399,7 +1399,7 @@ def rtCore (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) (rd : RdSt) (rv : RVi
     ghostVar γ.rvs q.half (rv, rd.win) ∗ ghostVar γ.cur q.half ((rv.2.ver, rd.idx), rd.win) ∗
     clnPart γ P q rd rv ∗
     ghostMapAuth γ.hist q H ∗
-    rtxOf (baseOf rt) ↦{DFrac.own q} rd.rtx ∗ rwgOf (baseOf rt) ↦{DFrac.own q} rd.wg ∗
+    rtxOf (baseOf rt) ↦{DFrac.own q.half} rd.rtx ∗ rwgOf (baseOf rt) ↦{DFrac.own q} rd.wg ∗
     ⌜rv.2.Wf ∧ idsOk P rv.2.bks ∧ H.lookup (rv.2.ver, rd.idx) = some rv ∧
       (∀ k rv', H.lookup k = some rv' → keyLe k (rv.2.ver, rd.idx)) ∧
       (rd.win = true → rd.idx = 0) ∧ safeRv P rv⌝ ∗
@@ -1419,13 +1419,39 @@ def rtRest (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) (rd : RdSt) (rv : RVi
 def rtResAt (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) (rd : RdSt) (rv : RView)
     (H : GMap (w64 × Nat) RView) (p : Qp := q.half) (L : VData := vData P rv) : IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap),
-    rbAt (rbufOf (baseOf rt)) (DFrac.own q) m Pb rv.2 ∗ ⌜bksOk Pb rv.2.bks⌝ ∗
-    rbktOf (baseOf rt) ↦{DFrac.own q} cm ∗ rtRest γ P rt q rd rv cm H p L)
+    rbAt (rbufOf (baseOf rt)) (DFrac.own q.half) m Pb rv.2 ∗ ⌜bksOk Pb rv.2.bks⌝ ∗
+    rbktOf (baseOf rt) ↦{DFrac.own q.half} cm ∗ rtRest γ P rt q rd rv cm H p L)
 
-/-- `readTx.mu`'s resource at `q`. -/
+/-- `readTx.mu`'s resource at `q`. (I-B; D67 step 1c, ledger 1df751cf45e) Its ghost parts at `q`, its physical
+points-tos (the read buffer, the buckets map's and the transaction's fields) at `q/2`: the batch lock holds the
+other physical half (`rtPhB`). -/
 def rtRes (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) : IProp GF :=
   iprop(∃ (rd : RdSt) (rv : RView) (H : GMap (w64 × Nat) RView) (L : VData),
     rtResAt γ P rt q rd rv H q.half L)
+
+/-- (I-B; D67 step 1c, ledger 1df751cf45e) **The batch lock's physical half of the shared read transaction**, over
+the readers' state `rv` and the interval's bbolt transaction `rtx`: half of the read buffer, of the buckets map's
+and of the transaction's fields (`readTx.mu`'s resource holds the other halves, `rtResAt`), a quarter of the
+interval's transaction (`readTx.mu` ½, the `WaitGroup`'s pool and receipts ¼: `wgBody`) and the interval's
+invariant. A write-locker of `readTx` (only the batch lock's holder: the commit, `Unlock`'s write-back) joins it in. -/
+def rtPhB (γ : BNames) (P : BParams) (rt : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
+  iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap),
+    rbAt (rbufOf (baseOf rt)) (DFrac.own (1 : Qp).half) m Pb rv.2 ∗
+    rbktOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} cm ∗ rtxOf (baseOf rt) ↦{DFrac.own (1 : Qp).half} rtx ∗
+    txLive rtx γ.db (1 : Qp).half.half (bbolt.TxView.ro rv.1) ∗ □ intvInv γ P rtx cm rv.1 ∗
+    ⌜bksOk Pb rv.2.bks ∧ rv.2.Wf ∧ idsOk P rv.2.bks⌝)
+
+/-- (I-B; D67 step 1c, ledger 1df751cf45e) **The batch lock's holder's view of the shared read transaction**, read
+without `RLock` (Go's `UnsafeConsistentIndex` from the post-lock hook: `readTx.UnsafeRange.specBL`): the batch
+lock's physical half (`rtPhB`) over the readers' state `rv` and bbolt's transaction `rtx`, with its slot of `txMu`
+(what `baseReadTx.UnsafeRange` read-locks). Held in `batchPhys` at `(st.C, st.R)`. -/
+def rtHeldBL (γ : BNames) (P : BParams) (b : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
+  iprop(∃ (rt tm : Loc), bF go!"readTx" b ↦□ rt ∗ rtPhB γ P rt rtx rv ∗ rtmuOf (baseOf rt) ↦□ tm ∗
+    sync.ownRWMutex tm (fun q => tmTok γ q))
+
+/-- (I-B; D67 step 1c, ledger 1df751cf45e) `rtHeldBL` at some transaction: what `batchPhys` holds, at `(st.C, st.R)`. -/
+def rtBL (γ : BNames) (P : BParams) (b : Loc) (rv : RView) : IProp GF :=
+  iprop(∃ rtx : Loc, rtHeldBL γ P b rtx rv)
 
 
 /-! ## The cache -/
@@ -1497,14 +1523,16 @@ def bDBOutGX (γ : BNames) (P : BParams) (Hf : Data → IProp GF) : IProp GF :=
 /-- The batch transaction's physical state for `st`: its fields, the write buffer, the
 post-lock hook's field, bbolt's database and its write transaction `st.tx`, and a reader's slot
 of `b.mu` (`begin` reads `b.db` under it). -/
-def batchPhys (γ : BNames) (b t db : Loc) (st : BSess) : IProp GF :=
+def batchPhys (γ : BNames) (P : BParams) (b t db : Loc) (st : BSess) : IProp GF :=
   iprop(∃ hk : GoFunc,
     txFOf t ↦ st.tx ∗ pendOf t ↦ st.pend ∗ delOf t ↦ st.ndel ∗ ownWB (wbOf t) st.W ∗
     bF go!"txPostLockInsideApplyHook" b ↦ hk ∗ dghostVar γ.hook (DFrac.own (1 : Qp).half) hk ∗
     ownDB db γ.db st.C ∗ ownWTx st.tx γ.db st.C st.S ∗ txDB st.tx γ.db db ∗
     sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
     -- (2026-11-04, R2b-3c) the database the backend's (its stop gives it to `Close`)
-    bDB γ db)
+    bDB γ db ∗
+    -- (I-B; D67 step 1c) the batch lock's physical half of the shared read transaction
+    rtBL γ P b (st.C, st.R))
 
 /-- **The batch lock's quarter of the readers' view, over the logical view** (question 2, option (a),
 2026-10-29; until then the quarter at the physical view `vData P (st.C, st.R)` itself): some logical
@@ -1571,14 +1599,14 @@ goroutine's `CommitAndStop`: the open token whole inside). (D11 (b), R-bk, ledge
 I-L's rest-bucket half, which a commit reads (`kbIcLawR`); `fun _ => True` for every client but the server. -/
 def batchFree (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop((∃ (st : BSess) (db : Loc), batchPhys γ b t db st ∗ batchGhostAt γ P st true ∗ ⌜freeOk P st⌝ ∗
+  iprop((∃ (st : BSess) (db : Loc), batchPhys γ P b t db st ∗ batchGhostAt γ P st true ∗ ⌜freeOk P st⌝ ∗
     (W ∗ Pk ∗ Pr (rbData P st.S))) ∨
     bStopped γ)
 
 /-- The batch lock held, in state `st` (its transaction `t`, its database `db`). -/
 def batchLockedAt (γ : BNames) (P : BParams) (b t db : Loc) (st : BSess) (c : Bool := false) :
     IProp GF :=
-  iprop(sync.ownMutex (muOf t) ∗ batchPhys γ b t db st ∗ batchGhost γ P st c ∗ ⌜sessWf P st⌝)
+  iprop(sync.ownMutex (muOf t) ∗ batchPhys γ P b t db st ∗ batchGhost γ P st c ∗ ⌜sessWf P st⌝)
 
 /-- The batch lock held by the client, in state `st`. (A1.4 of `auth-schema-srv`, 2026-11-17) In the
 mode `c`: the client-facing `false` (every spec's `batchLocked γ P b st`), no claimed writes outside the

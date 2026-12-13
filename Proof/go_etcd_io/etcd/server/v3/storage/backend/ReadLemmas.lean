@@ -701,7 +701,7 @@ theorem wp_rdAdd (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw γo γt : 
     ipureintro
     rw [qsum_insert outs k pool.half hk]
     have := Hn.2
-    show pool.val / 2 + (qsum outs + pool.val / 2) = 1 / 2
+    show pool.val / 2 + (qsum outs + pool.val / 2) = 1 / 4
     grind
   imodintro
   iapply HΦ

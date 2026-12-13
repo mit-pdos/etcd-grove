@@ -953,7 +953,7 @@ claimed session's `Unlock` commits in mode `true`, its claimed deletes recorded)
 def batchLockedW (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (win : Bool) (c : Bool := false) :
     IProp GF :=
   iprop(∃ (t db : Loc), bF go!"batchTx" b ↦□ t ∗ sync.ownMutex (muOf t) ∗
-    batchPhys γ b t db st ∗ batchGhostW γ P st win c ∗ ⌜sessWf P st⌝)
+    batchPhys γ P b t db st ∗ batchGhostW γ P st win c ∗ ⌜sessWf P st⌝)
 
 theorem batchLocked_W (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c : Bool := false) :
     batchLocked (GF := GF) γ P b st c ⊢ batchLockedW γ P b st false c := by
