@@ -51093,3 +51093,25 @@ the trivial ones take `openPreR_of_openPre`.
 - This strengthens the untrusted intermediate postcondition and supplies more to
   the backend proof. It requires no particular value of p, no new ghost allocation,
   and no change to the trusted models or the final statement.
+
+## 2026-12-13 — D67 step 3b, the chain: the apply thread's contracts carry the lent read; the temporary lends go (branch `z4-t3-d67/2026-12-12`; T3, lead 11; RECORD, implements 4ca16693ab7/5b4bcc60623 step 3b's last part, before the edit is committed)
+
+- **The contracts** (I-L): `apply.csContractK`, `apply.cPreK` and `apply.cPre` take a LAST `BL : Loc → backend.RView →
+  IProp GF` (default `True`), passed to `hookRun`/`srvApi.csContractA`. Their laws (`csContractK_to_A`,
+  `cPreK_to_cPre`, `cPreK_pre`, `csContractK_triv`, `cPreK_triv`, `csContractK_mono(X/L)`, `_relive`, the layer lemmas,
+  `cPre_pre`, `cPreK_true`) are generic in `{BL}`. `txn.csA` takes the same last `BL`. `txn.Put/DeleteRange/Txn.spec`
+  take `txn.csA … (mvcc.api.storageBL B)`, the storage's read, which mvcc's `KV.Write`/`Txn` already lend.
+- **The apply thread's preconditions**: `mPre`, `mPreAt`, `mPreK`, `mPreW`, `mPreV`, `kvOwnPre` (Chain.lean) and
+  `mPreRest*`, `mPreKL`, `mPreWRest`, `mPreVRest` (WriteLemmas.lean) keep their parameters. Their contract is written at
+  the read of the backend their existing `∃ B : mvcc.KBReal` names, `backend.rtHeldBL B.γB B.P B.be`. The producers
+  that build them from a contract at the default lend once (`srvApi.csContractA_lend`/`mvcc.api.hookRun_lend`, the hook
+  framed through). The real read comes from the server's hook, layer 4's, on T3 lead 12's branch.
+- **Deleted**: lead 8's `csContractA_lend` at the consumers (ClusterLaws ×3, `applierV3backend__Alarm` ×2,
+  `__LeaseGrant`, `__LeaseCheckpoint`, `uberApplier__dispatch`), and lead 10's `hookRun_lend` boundaries (txn
+  `Put`/`DeleteRange`/`Txn`, `__LeaseRevoke`, `__Compaction`). Lead 9's auth boundary goes in the same step if it fits,
+  else in the next green step: `isAuthSteps`/`isAuthStepsX` and the admin clauses of `isAuthStore`/`authReqContract(N)`
+  at the tie's read, and the three `authWAtHook` consumers (AuthRealSrv, AuthSrv, SnapAuthRecover).
+- **Polarity.** Each method spec over `mPre*` now asks for a contract that lends the read. A plain contract implies
+  such a contract (`csContractA_lend`), so the pre asks the caller for less and each proved spec claims more. That is the
+  class of stronger read-lending store contracts that ruling 4 approved. `txn.*.spec` claim more in the same way. No
+  axiom, no trusted text, no change to the final statement.
