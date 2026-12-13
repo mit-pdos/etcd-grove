@@ -50995,3 +50995,22 @@ the trivial ones take `openPreR_of_openPre`.
 - **Status:** recorded; not coded (lead 46 stopped at the statement). Consumers: `bornROpen_crash`/`_revive`,
   `bornRun_crash`/`_revive`, `bornRen_crash`/`_revive`, `restDBX_crash`, `runB_crash`, and the destructs in `RecvBody`,
   `DataBornRmSup`, `RestartDataProbe`.
+### 2026-12-13 · #92 W02 · Carry I-L through run (zeldovich-codex-1)
+
+- **Defect and evidence.** The selector in `EtcdServer.run.spec` can install
+  `writerLink`, but `applyAll.specBatch`, `applyAll.specSnapM`, and
+  `stopCleanupImage.spec` use the plain `srvLink` via `isServerC` or
+  `isServerM`. The run proof therefore cannot use the installed I-L link
+  in its jobs or across a backend replacement. Dropping that link would
+  lose the writer evidence needed at publication.
+- **Decision.** Parameterize these intermediate contracts and their run,
+  snapshot and shutdown resources by the same selector. Give `isServerM`
+  the link argument already present on `isServerC`. Retain the plain link
+  as the default. The ordinary and snapshot jobs and shutdown must each
+  prove their stated contract at the chosen link. In particular a snapshot
+  must restore that link on the new backend as well.
+- **Polarity and feasibility.** Untrusted intermediate definitions only.
+  Specializing to the plain link gives the existing contracts. At the
+  writer link the live producer owes the I-L close and the swap producer
+  owes the new physical image bound. This adds no assumption that a plain
+  link entails a writer link. No trusted change or final theorem change.
