@@ -118,7 +118,7 @@ theorem MainLogger.wp_proof
   -- the share of the start
   icases Hshare with ⟨%c, Hshare⟩
   iunfold memberShareD at Hshare
-  icases Hshare with ⟨%cret, %Hsh, #Hcf, #Hpaf, Hsl, #Hat, Hnames⟩
+  icases Hshare with ⟨%cret, %Hsh, #Hcf, #Hpaf, Hsl, #Hat, Hnames, -⟩
   -- the member's lessor name's half and slot (`NewServer_dist`'s `Hlslot`), and its auth names (`Hγa`, auth on)
   iunfold memberNamesShare at Hnames
   icases Hnames with ⟨Hlh, Hlslot, Hau⟩
