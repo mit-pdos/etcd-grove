@@ -39,6 +39,7 @@ public import GooseLang.Ext.Fs.TreeSharedRoots
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 public import Perennial.Ghost.DGhostVar
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
 
 @[expose] public section
 
@@ -65,7 +66,8 @@ open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash walReadsO
   types, the pin and the two records owned in its body (`w33SlotsU`), so that one store, W33's, can hold them from the
   allocation on.
 - `auxUOf γw : AuxU`, **the unborn phase's own names**: its pin `.1 : Nat × Bool × Bool × Option (List w8)`, the lend
-  token `.2.1` (`walUnlentU`) and the not-lent token `.2.2` (`lendArm`). -/
+  record `.2.1 : GName × GName × GName × List GName` (whole: `walUnlentU`; discarded at the lend at the deposit's names,
+  `storeKitU`, ledger W45 Addendum 11) and the not-lent token `.2.2` (`lendArm`). -/
 
 /-- The store's auxiliary names in every phase (W33's layout): the crash token's, the pin's, the handed bit's, the bind
 record's, the history record's. -/
@@ -382,9 +384,29 @@ instance storeLent_timeless (a : WalA GF) (γw : GName) : Timeless (storeLent a 
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold storeLent; infer_instance
 
-/-- **The store's body**: its core and the not-lent token, or lent with the lend token `γk` (`walUnlentU` refutes it). -/
+/-- **The deposit's names** (I-R, I-W; ledger W45 Addendum 11): the names of raft's durability's exclusive kit that the
+lent store holds (`storeKitU`): its crash token, the stop's token, the loop's view and its `ok` token. The lend record
+`(auxUOf γw).2.1` is discarded at them, so the store's kit and the lender's receipt (`walLentR`) name the same kit. -/
+abbrev depNamesU (νk : WalNamesK GF) : GName × GName × GName × List GName :=
+  (νk.tk, νk.ν.stop, νk.ν.view, [νk.ν.ok])
+
+/-- **The deposit** (I-R, I-W; option (b), ledger W45 Addendum 11): what the lent store keeps of raft's durability from
+the lend (`bootstrap.go:677-681`) to the fresh keep's handover: its crash token, the stop's token and the loop's half
+of the WAL view at `rnViewK0` and the fresh flag with its `ok` token (`rnWalViewKF … rnViewK0 true`), at the names the
+lend record holds discarded. Nothing is saved before `Start` (`server.go:531`): the view pins raft's durable state at
+its initial value and the WAL's history empty. Timeless. -/
+def storeKitU (γw : GName) : IProp GF :=
+  iprop(∃ (tk st vw ok : GName), dghostVar (GF := GF) (auxUOf γw).2.1 DFrac.discard (tk, st, vw, [ok]) ∗
+    token (GF := GF) tk ∗ token (GF := GF) st ∗ ghostVar (GF := GF) vw (1 : Qp).half (rnViewK0, true) ∗
+    token (GF := GF) ok)
+
+instance storeKitU_timeless (γw : GName) : Timeless (storeKitU (GF := GF) γw) := by
+  unfold storeKitU; infer_instance
+
+/-- **The store's body**: its core and the not-lent token, or lent with the deposit (`storeKitU`; its discarded lend
+record refutes `walUnlentU`). -/
 def storeBody (a : WalA GF) (γw : GName) : IProp GF :=
-  iprop((storeCore a γw ∗ lendArm γw) ∨ (storeLent a γw ∗ token (GF := GF) (auxUOf γw).2.1))
+  iprop((storeCore a γw ∗ lendArm γw) ∨ (storeLent a γw ∗ storeKitU γw))
 
 instance storeBody_timeless (a : WalA GF) (γw : GName) : Timeless (storeBody a γw) := by
   unfold storeBody lendArm; infer_instance
@@ -531,19 +553,45 @@ invariant at `hw`'s area. -/
 def walHistLendU (ℓ : WalLoc) (γw : GName) (hw : WalH GF) : IProp GF :=
   iprop(handQ γw hw ∗ storeInv hw.toWalA γw ∗ ⌜ℓ.ok hw.toWalA⌝ ∗ walAreaKeepU ℓ hw.toWalA)
 
-/-- **The WAL's unlent evidence** (`ImgR.U`, the hSC lead's decision (c'') of 2026-12-11; I-R, I-W): the lend token `γk`,
-minted by the store's allocation; it travels with raft's state (`memberInvU`) until `StartNode`'s lend
-(`bootstrap.go:677-681`) spends it. Exclusive; it refutes the store's lent state. -/
-def walUnlentU (γw : GName) : IProp GF := token (GF := GF) (auxUOf γw).2.1
+/-- **The WAL's unlent evidence** (`ImgR.U`, the hSC lead's decision (c'') of 2026-12-11; I-R, I-W): the lend record
+`γk`, whole, minted by the store's allocation; it travels with raft's state (`memberInvU`) until `StartNode`'s lend
+(`bootstrap.go:677-681`) discards it at the deposit's names (ledger W45 Addendum 11). Exclusive; it refutes the store's
+lent state (`storeKitU_unlent`). -/
+def walUnlentU (γw : GName) : IProp GF :=
+  iprop(∃ v : GName × GName × GName × List GName, dghostVar (GF := GF) (auxUOf γw).2.1 (DFrac.own 1) v)
 
 instance walUnlentU_timeless (γw : GName) : Timeless (walUnlentU (GF := GF) γw) := by
   unfold walUnlentU; infer_instance
 
-/-- **The lent token** (`lentR`, indexed by the lent WAL `h`; the hSC lead's decisions of 2026-12-11): the not-lent
-token the lend took from the store, the handed quarter at `h`, the store's invariant and the area's persistent part at
-`h`'s area. Raft's lender keeps it beside the durability; the WAL's lent crash core takes it. -/
-def walLentR (ℓ : WalLoc) (γw : GName) (h : WalH GF) : IProp GF :=
-  iprop(lendArm γw ∗ handQ γw h ∗ storeInv h.toWalA γw ∗ walAreaKeepU ℓ h.toWalA)
+/-- The lent marker is persistent (its pieces are lower bounds; I-W): the lent token keeps it as a copy. -/
+instance walLentAt_persistentU (h : WalH GF) (md : Perennial.EtcdGrove.Robust.WalMeta) (m : Nat) :
+    Persistent (Perennial.EtcdGrove.Robust.walLentAt h md m) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold Perennial.EtcdGrove.Robust.walLentAt; infer_instance
+
+/-- **The lent token** (`lentR`, indexed by the lent WAL `h` and the deposit's durability names `νk`; the hSC lead's
+decisions of 2026-12-11, ledger W45 Addendum 11): the not-lent token the lend took from the store, the handed quarter
+at `h`, the store's invariant, the area's persistent part at `h`'s area, and the lend record discarded at `νk`'s
+deposit names (persistent: it pins the store's kit to `νk`), and the lent marker at mark 0
+(`Robust.walLentAt h h.md 0`: the empty history's lower bound and the synced mark 0, taken at the lend; persistent;
+what the store's lent residue `walLentImgK0` needs, ledger W45 Addendum 12). Raft's lender keeps it beside the
+durability's receipt; the WAL's lent crash core takes it. -/
+def walLentR (ℓ : WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) : IProp GF :=
+  iprop(lendArm γw ∗ handQ γw h ∗ storeInv h.toWalA γw ∗ walAreaKeepU ℓ h.toWalA ∗
+    dghostVar (GF := GF) (auxUOf γw).2.1 DFrac.discard (depNamesU νk) ∗
+    Perennial.EtcdGrove.Robust.walLentAt h h.md 0)
+
+/-- The deposit refutes the unlent evidence: the lend record discarded against it whole. -/
+theorem storeKitU_unlent (γw : GName) : ⊢ storeKitU (GF := GF) γw -∗ walUnlentU γw -∗ False := by
+  iintro Hk Hu
+  iunfold storeKitU at Hk
+  icases Hk with ⟨%tk, %st, %vw, %ok, Hr, -⟩
+  iunfold walUnlentU at Hu
+  icases Hu with ⟨%v, Hu⟩
+  ihave %Hv := dghostVar_valid_2 (auxUOf γw).2.1 v (DFrac.own 1) _ DFrac.discard $$ Hu Hr
+  exfalso
+  have h := (DFrac.valid_own_op_discard (q := 1)).1 Hv.1
+  exact absurd h (by simp)
 
 /-- **`PreW`** (C13; I-W, I-F): the store's crash token `γt`, exclusive and timeless; the handover cell keeps it
 until the handover, the crash spends it closing the store's invariant. -/
@@ -647,7 +695,7 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) (hu : w = .none ∨ 
   icases Hrun with ⟨%i, %pr, Hrun⟩
   imod (ghostVar_alloc (GF := GF) (i, pr, walIsMade w, (none : Option (List w8)))) with ⟨%γs, Hs⟩
   imod (ghostVar_alloc (GF := GF) (none : HandV)) with ⟨%γc, Hc⟩
-  imod token_alloc (GF := GF) with ⟨%γk, Hk⟩
+  imod (dghostVar_alloc (GF := GF) ((0, 0, 0, []) : GName × GName × GName × List GName)) with ⟨%γk, Hk⟩
   imod token_alloc (GF := GF) with ⟨%γn, Hn⟩
   -- W33's slots (P1.a): the pin at the WAL's incarnation, closed; the two records owned, at placeholder values
   imod (ghostVar_alloc (GF := GF) ((i, none) : Nat × HandV)) with ⟨%γp, Hp⟩
@@ -703,7 +751,7 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) (hu : w = .none ∨ 
     ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
   isplitl [Ht]
   · iunfold preW; rw [hx]; iexact Ht
-  · iunfold walUnlentU; rw [hxu]; iexact Hk
+  · iunfold walUnlentU; rw [hxu]; iexists _; iexact Hk
 
 end alloc
 
@@ -1175,7 +1223,7 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   iunfold storeBody at Hb
   icases Hb with (⟨Hb, -⟩ | ⟨-, Hk2⟩)
   rotate_left
-  · iexfalso; iunfold walUnlentU at Hun; iapply token_exclusive $$ Hun Hk2
+  · iexfalso; iapply storeKitU_unlent $$ Hk2 Hun
   iunfold storeCore at Hb
   icases Hb with ⟨%w0, %i0, %p0, %cc, %x0, Hw0, Hrep, ⟨Hct, -⟩, -, Hhs, %hcc⟩
   icases walRunRep_unsaved a i0 p0 cc x0 w0 $$ Hrep with ⟨%hu0, Hrep⟩

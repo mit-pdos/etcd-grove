@@ -183,6 +183,22 @@ def freshReturn (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GNa
     R.CodeWF L γw γf wh ∗ R.CodeDF L γd γf bk ∗ dataHalfKA cfg.DataDir' ∗
     freshComplete R KS L srv ρ E₀ lg γn id γl γw γd γf γrn i0 ci E γil)
 
+/-- I-S, I-W (ledger "the fresh core starts raft at the seam's snapshot hook"). **The received-snapshot row at a first
+start**, at the member's raft names `{c.γ with reg := r}` and snapshot location `γsd`: the member invariant (`codeFresh`'s),
+the data store's pin at the floor `γf`, receipt 0 and the opened store (given back) give `NodeStartSpec`'s `#Hsdr`
+row (`seamRecvRow`) at the seam's hook `(KS L γw γds γf).Sd`. At X04 it is `recv_row` (`X04.freshRecv`). -/
+abbrev ImgR.freshRecv.spec (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName) (c : ClusterNames)
+    (id : w64) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (r γw γds γc γmt γma γp γst γf : GName),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    ({ c.γ with reg := r } : SrvRaft).snapLoc id = some γsd →
+    ⊢ memberInvU R.K (RHf (G := G) R L γw γp γst) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γds) R.cl R.id
+        γw γds γc γmt γma -∗
+      (R.FD L).pinF γds γf -∗ snapAvailR (GF := etcdDistGF) γma 0 -∗ (R.FD L).isDataStoreO γds -∗
+      (R.FD L).isDataStoreO γds ∗
+      □ (∀ j : w64, □ (∀ γd' : GName, ⌜({ c.γ with reg := r } : SrvRaft).snapLoc id = some γd'⌝ -∗ snapSaved γd' j) -∗
+        £ 1 -∗ |NC={⊤}=> □ (KS L γw γds γf).Sd j)
+
 /-- I-F. The member's first NewServer call through the success boundary
 where the running store rows are needed. -/
 abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) (γsd : GName) (c : ClusterNames) (d : Deployment)
@@ -243,7 +259,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     -- pre-handover parts' timelessness (`FreshSpecs.preT`); (W45 Addendum 7, P1.b′) D59 at the floor the data store
     -- pinned, so that the core starts raft's node at the seam's snapshot hook at it
     (hWh : ImgR.walHandover.spec R) (hDhP : ImgR.dataHandoverPin.spec R)
-    (hPreT : ∀ L γw γd, Timeless (R.PreW L γw) ∧ Timeless (R.PreD L γd)) :
+    (hPreT : ∀ L γw γd, Timeless (R.PreW L γw) ∧ Timeless (R.PreD L γd))
+    -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook") the received row at the seam's hook
+    (hRecv : ImgR.freshRecv.spec R KS γsd c (memberIdD d i)) :
     newServerFresh.toHandover R KS γsd c d bl i := by
   intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -551,6 +569,12 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
     · ipureintro; exact hRows'
+    isplitr
+    · -- (I-S, I-W) the received row at the seam's hook, at the pin's floor `γf` (`hDhP`'s, `Sd`'s)
+      iintro !> #Hav HdsO
+      ihave #Hpf : (R.FD ⟨fl, lctx, nh, gs, th, cr⟩).pinF γds γf $$ []
+      · iapply (hPinF ⟨fl, lctx, nh, gs, th, cr⟩ γds γf); iexact HPf
+      iapply (hRecv ⟨fl, lctx, nh, gs, th, cr⟩ γr γw γds γc γmt γma γp γst γf hRows') $$ Hmi Hpf Hav HdsO
     isplitr
     · ipureintro; exact Henv.underQuota
     isplitr
