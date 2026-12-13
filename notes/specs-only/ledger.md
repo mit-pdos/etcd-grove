@@ -50769,3 +50769,13 @@ store cannot meet ((5)). Change (decided, untrusted; OSB is proved over `OpenBac
 `(Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)`, `openPreR … (bm is) Pr Hk` in the
 pre, `newPostKM … Pr Hk` and `openOutM … Pr Hk` in the success post, exactly `OpenBackend.spec`'s change. Callers at
 the trivial ones take `openPreR_of_openPre`.
+
+## I-F, I-S. Preserve the code provenance across W06 (#92 7670825673)
+
+- At K1's 26c49c2f1bd, CodeDB gives the caller half of the provenance at some p.
+  TouchDirAll and snapshot bootstrap preserve that half for the same born store.
+  Carry it alongside the phase view through M and S in X04.restart_data_prefix.
+  The restart backend call in X04.restart_after_snapshot receives the same half.
+- This strengthens the untrusted intermediate postcondition and supplies more to
+  the backend proof. It requires no particular value of p, no new ghost allocation,
+  and no change to the trusted models or the final statement.
