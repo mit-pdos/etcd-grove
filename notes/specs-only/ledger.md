@@ -52121,3 +52121,18 @@ does not hold at today's batch-lock resource, which gives the reader no `rtHeldB
 **Decision.** Untrusted. It is recorded here and goes ahead (the approval rule of 12-12). The unlocked clause is
 **moved**, not discharged, with `rtBL_metaView` as its proved producer once 3c lands. No trusted text and no final
 statement change.
+
+#### Amendment (same day, D67 lead 7): the law's package facts
+
+**Defect.** `bootstrapBackend.metaSnap.law` cannot be proved from its left side, `inv applyN (consInv …)`. The
+reads' callee specs (`ReadTx`, `RLock`, `RUnlock`, `UnsafeRange`, the schema bucket specs) each require
+`isPkgInit` of `backend` or `schema`, and nothing in the law's context gives them. The first build of
+`metaSnap_of_unlocked` failed at `iPkgInit` (`d67/l7/b1.out`).
+
+**Change.** The law's left side, and `metaUnlocked.law`'s and `metaSnap.rows`'s, become
+`inv applyN (consInv …) ∗ isPkgInit etcdserver`. `iPkgInit` then derives both packages from it. At every call of
+`metaSnap.rows` (five sites, `bootstrapBackend.lean`), the caller's precondition already holds
+`isPkgInit etcdserver`: the call takes it through `iPkgInit`.
+
+The law's conclusion is unchanged, so every carried `#HmetaSnap` copy is unchanged. The law gains a premise, so it
+is weaker. Untrusted.
