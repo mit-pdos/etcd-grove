@@ -407,6 +407,30 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   the additional indices. The existing close owner keeps the full open token through error.
 - **Decision.** Accepted for the internal fresh path in #92. No new ghost state, trusted
   statement, or deployment assumption.
+## 2026-12-13 — W02, I-B/I-S, use the opener's ceiling on both paths
+
+- **Spec.** Supersedes the fresh ceiling change at Finalize. `backendB` holds
+  the exact ceiling zero from opening until handover on a first start.
+- **Evidence.** The opened image now gives the run ceiling directly through
+  `bornROpen_runName`. On a first start `bornEntry` already establishes
+  `preCreateB D0`, hence `metaIdx D0 = W64 0`. A restart retains its real index.
+- **Change.** Pack the fresh run view once, directly at zero. Leave
+  `dataBorn.finalize_stage` unchanged and remove the second opening of the
+  pure ceiling bound in that proof. No extra premises, updates or tokens.
+- **Decision.** Adopted for the shared fresh and restart proof in #92.
+
+## 2026-12-13 — W02, I-B/I-S, preserve the opened image's removal ceiling
+
+- **Spec.** `dataBodyB`'s `ropen` and its transition to `run`.
+- **Defect.** `floorRowB γf γc` retains the cap lower bound but omits the upper
+  bound on the removal floor from the instant of opening. `Hfl` is the other
+  inequality.
+- **Evidence.** `bornOpen_floor` updates the floor's full authority to the actual
+  opened index, with the cap receipt at that same index. `bornOpen_spine` carries
+  it into the open representation. The crash consumer needs only `floorRowB`.
+- **Change.** Keep `floorCeilB` at that index through `ropen`. Use this exact
+  ceiling at `bornROpen_run(Name)`. Forget the bound at crash via `floorCeilB_row`.
+- **Decision.** Keep the opening index and feed the proved take step at both parents in #92.
 
 ## 2026-12-12 — W06, I-W/I-CU, certify writes at the actual snapshot floor (restart-data-codex1)
 
