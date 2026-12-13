@@ -600,9 +600,7 @@ theorem WatchResponse.PbModelSize.wp_proof
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : s.length ≠ 0 := (by word); exact watchResp_f5X rc nv4 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hnv4)
-             | exact watchResp_f5Z rc nv4 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv4)
+           exact watchResp_f5Z rc nv4 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv4)
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -1123,9 +1121,7 @@ theorem WatchResponse.PbModelSize.wp_proofOwned
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : s.length ≠ 0 := (by word); exact watchResp_f5X rc nv4 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hnv4)
-             | exact watchResp_f5Z rc nv4 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv4)
+           exact watchResp_f5Z rc nv4 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv4)
         | (isplitr
            · ipureintro; rfl
            iexists _

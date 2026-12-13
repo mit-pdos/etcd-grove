@@ -177,9 +177,7 @@ theorem ClusterVersionSetRequest.PbModelSize.wp_proof
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : e.length ≠ 0 := (by word); exact clusterVersionSetReq_verX rc nv0 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hn0)
-             | exact clusterVersionSetReq_ver0 rc nv0 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn0)
+           exact clusterVersionSetReq_ver0 rc nv0 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn0)
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -337,9 +335,7 @@ theorem ClusterVersionSetRequest.PbModelSize.wp_proofOwned
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : e.length ≠ 0 := (by word); exact clusterVersionSetReq_verX rc nv0 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hn0)
-             | exact clusterVersionSetReq_ver0 rc nv0 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn0)
+           exact clusterVersionSetReq_ver0 rc nv0 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn0)
         | (isplitr
            · ipureintro; rfl
            iexists _
