@@ -52773,3 +52773,28 @@ of the old law's unlocked clause, and its producer is `rtBL_metaView`, whose con
   final statement; `rnDurInvK` and the node API are in no tcb row.
 - **Evidence:** the patch built green on r13 (11367 jobs, 23 standard-three axiom prints, WAL lead 31,
   `/shared/tmp/zeldovich-proving-3/wal/lead31/k1.out`); the founder argument checked in `FounderCfg8.lean` (fc8.log).
+## 2026-12-13 — W02 `hBF` sender: the tracker's `active` evidence as a recorded set `NGhost.pe` (branch `wal-bf/2026-12-13`; WAL lead 46 under zeldovich-proving-3; RECORD, before the edit)
+
+- **Spec:** raft's `NGhost` gains `pe : GMap w64 Unit` (the peers whose evidence is recorded; only grows);
+  `ghostRest`'s `xfW` gains `peW γ s` (every recorded peer has `□(⌜γ.reBoot ≠ []⌝ -∗ peerEvidence γ k)`, beside
+  `akW`); `PrvalsOk` (the leader's pure tracker invariant in `ownRaftPhys`) gains, per peer, `p.active = true →
+  v = s.lead ∨ v ∈ s.gh.pe`; `ResetPr` gains `p.active = false`; `stepLeader` takes `m.From' ∈ s.gh.pe` for
+  `MsgAppResp`/`MsgHeartbeatResp` (as it takes `ak`'s record for F3); `raft.Step` records `m.From'` into `pe` before
+  stepping a reply, from the stepped message's `replyEntered` (carried, rule 2, past `InvNodeRun.lean`'s
+  `wp_raft_Step`); `switchToConfig` takes every peer `initProgress` inserts at a leader recorded (producer: codex-1's
+  `physical_step_of_env`, the configuration arm of `peerEvidence`). `peerEvidence` moves (name and statement
+  unchanged) from `InvRawnodeReady` down to `Protocol/Enter.lean` beside `enteredPositive`, so `ghostRest` can name it.
+- **Defect:** the snapshot sender's `pr.RecentActive` (read by `maybeSendSnapshot`) had no fact behind it (WAL lead 31,
+  #92 7677478660); cf5f6612ed5 made the flag visible (`Progress.active`) but nothing related it to evidence.
+- **Change (design, supersedes lead 35's plan of `peerOk` over `s.prvals` in `ghostRest` with an `ActMono` relation in
+  `LeaderNonpropResultC`'s `∃ pvs` arms):** split the invariant as F3 splits `ak`: a pure physical half (`PrvalsOk`'s
+  clause, kept at the tracker's write lemmas `ownRaftPhysC_pr_upd(V)`/`tracker_prvals`, where each written value is
+  known) and a ghost half over a set that only grows (`peW`, kept by every step that keeps `gh`). No spec's `∃ pvs`
+  needs a new relation; the producers are the three writes that set the flag (`becomeLeader`'s self slot: `v =
+  s.lead`; the replies: `pe` recorded by `raft.Step`; `initProgress`: `pe` recorded at the configuration change).
+  One invariant, no arms. Staged: (1) `pe`, `peW` and the record lemmas; (2) `raft.Step`'s record from
+  `replyEntered`; (3) `PrvalsOk`'s clause and the writes; (4) `queuedPeer`/`wirePeer`/`sentMsg_peer`.
+- **Polarity:** untrusted (raft's ghost record, internal invariants and internal specs' premises). No axiom, trusted
+  model or final statement; `NGhost` is in no tcb row (to be checked with `tcb --check` at the push).
+- **Evidence:** the existing `ak`/`akW` (F3) pattern: `raft__Step.lean:1889-1930` (`ownStepGhost_ak_record`,
+  `ownRaftPhysC_ak_record`), `Spec/.../stepLeader.lean:474`; the write lemmas `InvRaftPhys.lean:2116-2133, 3043-3087`.
