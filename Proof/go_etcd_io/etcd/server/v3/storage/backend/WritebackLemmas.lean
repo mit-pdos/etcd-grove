@@ -107,11 +107,15 @@ theorem safeSt_writeback {P : BParams} {st : BSess} (hs : safeSt P st) : safeSt 
   · intro kc vc e _ he
     exact absurd he (by show e ∉ bkOf (writebackW st.W st.R).bks i; rw [bkOf_writebackW]; simp)
 
-theorem sessWf_writeback {P : BParams} {st : BSess} (hst : sessWf P st) (hpn : st.pend ≠ W64 0) :
+/-- The write-back keeps the state's facts; out of the hook's window (`hw = false`, as at `Unlock`), where
+the non-open-value hook keys are committed (`hkSC`, I-L) before it and so after it. -/
+theorem sessWf_writeback {P : BParams} {st : BSess} (hst : sessWf P st) (hpn : st.pend ≠ W64 0)
+    (hhw : st.cnt.hw = false) :
     sessWf P (wbSt P st) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, -, hsc⟩ := hst
   refine ⟨writebackW_wf _ _, writebackR_wf _ hRf, idsOk_writebackW hWi, idsOk_writebackR hWi hRi,
-    hp0, hp1, hn0, hnp, ?_, ?_, safeSt_writeback hsf, fun hp => absurd hp hpn⟩
+    hp0, hp1, hn0, hnp, ?_, ?_, safeSt_writeback hsf, fun hp => absurd hp hpn, ?_,
+    fun n k hk hok _ => hsc n k hk hok hhw⟩
   · intro hp
     exact absurd hp hpn
   · intro hn
@@ -123,6 +127,10 @@ theorem sessWf_writeback {P : BParams} {st : BSess} (hst : sessWf P st) (hpn : s
     show agreeOff P.HB (dget st.S) (vOf P (st.C, writebackR st.W st.R))
     rw [vOf_writeback]
     exact this
+  · -- (I-L) the write buffer is empty after the write-back
+    intro n k _ i _ v hv
+    rw [show bkOf (wbSt P st).W.bks i = [] from bkOf_writebackW st.W st.R i] at hv
+    simp [lastVal] at hv
 
 /-- **The write-back** keeps the agreement, at the kinds `tkWb`: a bucket only put into is untouched
 now (the write buffer over the readers' view became the readers' view). -/
@@ -194,12 +202,13 @@ theorem bgOk_unfree {P : BParams} {st : BSess} {n w u : Nat} (h : bgOk P st true
 
 /-- After a write-back with nothing to commit, the lock's state is free. -/
 theorem freeOk_writeback {P : BParams} {st : BSess} (hst : sessWf P st) (hpn : st.pend ≠ W64 0)
+    (hhw : st.cnt.hw = false)
     (hl : sint.Z st.pend < sint.Z P.limit) (hd : ¬ 0 < sint.Z st.ndel) (ht : trkOk P st st.tk) :
     freeOk P (wbSt P st) := by
   have hn0 : st.ndel = W64 0 := by
     have := hst.2.2.2.2.2.2.1
     word
-  refine ⟨sessWf_writeback hst hpn, hl, hn0, fun _ i _ _ => bkOf_writebackW _ _ i, rfl, fun n hn => ?_⟩
+  refine ⟨sessWf_writeback hst hpn hhw, hl, hn0, fun _ i _ _ => bkOf_writebackW _ _ i, rfl, fun n hn => ?_⟩
   show tkWb st.tk n = .idle
   unfold tkWb; rcases ht.2.2 hn0 n hn with h | h <;> rw [h]
 

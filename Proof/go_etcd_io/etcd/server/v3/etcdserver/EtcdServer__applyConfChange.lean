@@ -151,7 +151,7 @@ theorem addPeer_cc (hAddPeer : rafthttp.Transport.AddPeer.spec (GF := GF) (hG :=
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (prs : trIds) (lid : w64) (m : ConfChangeM)
     (bk : GMap GoString backend.BktData) (us : GoSlice) (dq : DFrac) (ss : List GoString)
     (hcl : c.lid = lid) (hlid : m.nodeId ≠ lid) (hty : m.type = W32 0)
-    (hv : membership.ccValidOn bk m = true)
+    (hv : membership.ccValidOn bk m = true) (hnp : membership.ccIsPromote m.context = false)
     (hss : ss ≠ [] ∧ (∀ s ∈ ss, types.plainPeerURL s) ∧
       (∀ hh, go!"http://" ++ hh ∈ ss → (netRh γn).owner hh = m.nodeId) ∧ (netRh γn).member m.nodeId) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
@@ -174,7 +174,7 @@ theorem addPeer_cc (hAddPeer : rafthttp.Transport.AddPeer.spec (GF := GF) (hG :=
     iframe
   · have e : ccPeersAfter true lid m bk prs = prs ++ [m.nodeId] := by
       unfold ccPeersAfter
-      rw [if_neg hne1, if_pos ⟨hty, rfl, hv, hlid, hp⟩]
+      rw [if_neg hne1, if_pos ⟨hty, Or.inr hv, hnp, hlid, hp⟩]
     rw [e]
     wp_apply (hAddPeer γn t c prs m.nodeId us dq ss hss.1 hss.2.1 hss.2.2.1 (by rw [hcl]; exact Ne.symm hlid)
       hss.2.2.2) $$ [Hl Hus] as ⟨Hl, Hus⟩
@@ -210,13 +210,13 @@ set_option hygiene false in
 /-- `s.r.ApplyConfChange(cc)` of the change `cm` (`cc` read-only at it): the node's conf-change
 contract with the view (`hccp` its `srvCCPre`), lent the apply side's half of the running token;
 the answer `csp` (`Hcsp`) and the view after (`Hdvq`). -/
-local macro "raft_cc " cm:term:max " with " hccp:term:max " then " k:tactic : tactic => `(tactic| (
+local macro "raft_cc " cm:term:max " with " hccp:term:max " boot " hcb:term:max " then " k:tactic : tactic => `(tactic| (
   rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"ApplyConfChange")]
   wp_pures
   rw [method_unfold (t := go.GoType.PointerType raftNodeConfig.ty) (m := go!"ApplyConfChange")]
   wp_pures
   iunfold dvCCPre at Hdvp
-  icases Hdvp with ⟨#Hrnd, Hnc, %Hrow, #Hdl, Hrun⟩
+  icases Hdvp with ⟨#Hrnd, Hnc, #Hdl, Hrun⟩
   ihave #Hrnd := Hrnd
   iunfold srvRaftNodeCC at Hrnd
   icases Hrnd with ⟨%nd, #Hnd, #Hdcc⟩
@@ -226,11 +226,11 @@ local macro "raft_cc " cm:term:max " with " hccp:term:max " then " k:tactic : ta
   rw [Hni]
   wp_pures
   wp_apply HACC $$ %(interface.mkOk (go.GoType.PointerType raftpb.ConfChange.ty) #cc) %$cm %ds %vw
-      %k %e %mb %((1 : Qp).half) %$hccp %Hrow [Hnc Hrun]
-    as %csp ⟨Hcsp, %Hmb, Hnc, Hrun⟩
+      %k %e %mb %((1 : Qp).half) %$hccp %$hcb [Hnc Hrun]
+    as %csp ⟨Hcsp, Hnc, Hrun⟩
   · iframe Hnc Hdl Hrun; simp only [ownConfChangeI]; iexists cc; iframe Hcc; ipureintro; rfl
-  -- (S5) the membership raft answers is the voters' (2026-12-04, apply-viewrow: `raftApplyCC`'s
-  -- row after, `Hmb`; until then `nodeConfig_confAt`, `srv_confAt_simple`, `confAt_agree` here)
+  -- (S5) the membership raft answers is `mb` (I-N, member-start lead 14: until then the voters', by `raftApplyCC`'s
+  -- row after)
   ihave Hdvq : dvCCPost (GF := GF) γs (some γn) k mb $$ [Hnc Hrun]
   · simp only [dvCCPost]; iframe Hnc Hrun
   clear $hccp
@@ -261,7 +261,7 @@ local macro "fail_tail" : tactic => `(tactic| (
     unfold ccRest; rw [ite_eq_right (fun h => hv h.2)]
   have hpa : ccPeersAfter true lid m rs.bk prs = prs := by
     unfold ccPeersAfter
-    rw [if_neg (fun h => hv (h.2.resolve_left (by simp))), if_neg (fun h => hv h.2.2.1)]
+    rw [if_neg (fun h => hv (h.2.resolve_left (by simp))), if_neg (fun h => hv (h.2.1.resolve_left (by simp)))]
   rw [hcr, hpa]
   iapply HΦ
   isplitr
@@ -310,7 +310,7 @@ local macro "succ_tail" : tactic => `(tactic| (
   wp_apply (hSetCS bh ix lgh csp) $$ []
   · iframe #
     iunfold storage.csOkN; iright; iexists csm; iframe Hcsok
-    ipureintro; exact csIdCount_simple_le csm _ (by rw [← Hmb]; exact Hcsm) Hcfg
+    ipureintro; exact csIdCount_simple_le csm _ (by rw [← Hmb]; exact Hcsm) HWs
   wp_apply (hGetType.1 cc _ m) $$ [] as -
   · iframe #
   rw [hty0, show decide ((W32 0 : w32) = W32 3) = false by simp]
@@ -355,9 +355,12 @@ local macro "succ_tail" : tactic => `(tactic| (
         (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) $$ []
   · iunfold membership.beSaveOk
     iintro !> %Φ' !> ⟨⟨Hp, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
-    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem Hmbt)
-      $$ [Hp Hu Hw Ht Hb Hmm] as ⟨Hpo, Ht, Hb, Hmm⟩
-    · iframe #; iframe
+    ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts rs.bk
+      (apply.bkPut rs.bk go!"members" (apply.memberKey (membership.ccMemberAt m).id)
+        (apply.memberEnc (membership.ccMemberAt m)))
+    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (fun _ => iprop(True)) (Or.inl (Or.inl rfl)) Hmem Hmbt)
+      $$ [Hp Hu Hw Ht Hb Hmm HU0] as ⟨Hpo, Ht, Hb, Hmm⟩
+    · iframe HU0; iframe #; iframe
       isplitr
       · ipureintro; exact Hlgmnn
       isplitr
@@ -441,12 +444,12 @@ local macro "succ_tail" : tactic => `(tactic| (
       · iunfold epConfState
         iframe Hcsf
         iunfold epCsOk; iright; iexists csm; iframe Hcsok
-        ipureintro; exact csIdCount_simple_le csm _ (by rw [← Hmb]; exact Hcsm) Hcfg
+        ipureintro; exact csIdCount_simple_le csm _ (by rw [← Hmb]; exact Hcsm) HWs
       ileft
-      iunfold epCsVoters
+      iunfold epCsIs
       iexists csm
       iframe Hcsok
-      ipureintro; rw [← Hmb]; exact Hcsm
+      ipureintro; exact Hcsm
     isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
     · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOnU
       isplitl [Hrb Hnc Hcm]
@@ -488,7 +491,8 @@ local macro "succ_tail" : tactic => `(tactic| (
     · iPkgInit
     wsteps
     have hss := ccDirOk_addPeer Hdk m.nodeId Hok.2.1 _ hU.1
-    wp_apply (addPeer_cc hAddPeer γn tl c prs lid m rs.bk pu _ _ Hcl hlid hty0 hv hss.2) $$ [Hlive Hpus]
+    wp_apply (addPeer_cc hAddPeer γn tl c prs lid m rs.bk pu _ _ Hcl hlid hty0 hv
+      (membership.ccIsPromote_of _ _ _ hctx) hss.2) $$ [Hlive Hpus]
       as ⟨Hlive, Hpus⟩
     · iframe #; iframe
     wsteps
@@ -522,12 +526,12 @@ local macro "succ_tail" : tactic => `(tactic| (
       · iunfold epConfState
         iframe Hcsf
         iunfold epCsOk; iright; iexists csm; iframe Hcsok
-        ipureintro; exact csIdCount_simple_le csm _ (by rw [← Hmb]; exact Hcsm) Hcfg
+        ipureintro; exact csIdCount_simple_le csm _ (by rw [← Hmb]; exact Hcsm) HWs
       ileft
-      iunfold epCsVoters
+      iunfold epCsIs
       iexists csm
       iframe Hcsok
-      ipureintro; rw [← Hmb]; exact Hcsm
+      ipureintro; exact Hcsm
     isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
     · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOnU
       isplitl [Hrb Hnc Hcm]
@@ -762,7 +766,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iPkgInit
       wsteps
       wp_apply (rafthttp.Transport.AddPeer_known γn tl c prs m.nodeId _
-        ((Hpeer hty0 hlid).resolve_right (fun h => Bool.false_ne_true h.1)))
+        (Hpeer rfl hty0 hlid))
         $$ [Hlive] as Hlive
       · iframe #; iframe
       wsteps
@@ -790,7 +794,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   obtain ⟨Hkb, HγB, Hdv, Hdyn, Hmem, Hrem, Hmbt⟩ := Hv3p rfl
   simp only [↓reduceIte]
   obtain ⟨γn, rfl⟩ : ∃ n, dv = some n := Option.ne_none_iff_exists'.mp Hdv
-  have Hccp := Hdyn γn rfl
+  obtain ⟨Hccp, Hcb, Wm, Hmb, HWs⟩ := Hdyn γn rfl
   obtain ⟨hty0, hin, b, hctx⟩ : m.type = W32 0 ∧ m.nodeId ∈ γs.raft.cfg ∧
       ∃ b, membership.ccContextOf m.context = some (m.nodeId, b) :=
     ⟨Hok.1, Hok.2.1, Hok.2.2.elim (fun h => ⟨false, h.1⟩) (fun h => ⟨true, h⟩)⟩
@@ -816,7 +820,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   -- (2026-11-02, the backend-auth-split stage) the members' buckets idle, for the read
   icases (clusterBkts_split d.γB rs.bk).1 $$ Hcl with ⟨Hmb, Hcv⟩
   iunfold srvBeRO at HbeRO
-  icases HbeRO with ⟨%gx, %Pk, #HisB, -, -, #HnoCl, %Hmhas⟩
+  icases HbeRO with ⟨%gx, %Pk, %Pr, #HisB, -, -, #HnoCl, %Hmhas⟩
   ihave #Pmem : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -830,7 +834,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       (membership.membersOfBk rs.bk).1 (membership.membersOfBk rs.bk).2 $$ []
   · iunfold membership.beReadOk
     iintro !> %Φ' !> ⟨Hmb, Hpl, Htk⟩ HΦ'
-    wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk rs.bk HmD Hmhas.1 Hmhas.2) $$ [Hmb Hpl Htk]
+    wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk Pr rs.bk HmD Hmhas.1 Hmhas.2) $$ [Hmb Hpl Htk]
       as %mp %rp ⟨Hpl, Htk, Hmb, Hmr, Hrm⟩
     · iframe #; iframe; ipureintro; exact Hlgmnn
     ihave Hmr := membership.membersReadT_read mp rs.bk $$ Hmr
@@ -879,7 +883,10 @@ theorem EtcdServer.applyConfChange.wp_proof
     have hccS : srvCCPre γs.raft.rule ds vw (.v1 m) k e mb := by
       have := Hccp
       unfold membership.ccRaftEff at this; rw [if_pos hv] at this; exact this
-    raft_cc m with hccS then succ_tail
+    have hcbS : srvCCBoot γs.raft.rule γs.raft.vs ds vw k e m := by
+      have := Hcb
+      unfold membership.ccRaftEff at this; rw [if_pos hv] at this; exact this
+    raft_cc m with hccS boot hcbS then succ_tail
   · cases err with
     | nil => exact absurd (Herr'.1 rfl) hv
     | ok ei =>
@@ -903,7 +910,10 @@ theorem EtcdServer.applyConfChange.wp_proof
       have hcc0 : srvCCPre γs.raft.rule ds vw (.v1 { m with nodeId := W64 0 }) k e mb := by
         have := Hccp
         unfold membership.ccRaftEff at this; rw [if_neg hv] at this; exact this
-      raft_cc ({ m with nodeId := W64 0 }) with hcc0 then fail_tail
+      have hcb0 : srvCCBoot γs.raft.rule γs.raft.vs ds vw k e { m with nodeId := W64 0 } := by
+        have := Hcb
+        unfold membership.ccRaftEff at this; rw [if_neg hv] at this; exact this
+      raft_cc ({ m with nodeId := W64 0 }) with hcc0 boot hcb0 then fail_tail
 
 end proof
 

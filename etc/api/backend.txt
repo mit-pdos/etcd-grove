@@ -55,6 +55,8 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPoolM
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RtBare
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadLemmas
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
+# (D11 (b) step (ii) slice 4, 2026-12-12) a rest writer's one-shot update of the batch lock's `Pr` (`rbUpdS`)
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.VerifyBackendConsistency
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.VerifyBackendConsistency
 # (mvcc-api, 2026-11-07) the constructor's spec, for a client that calls `backend.New` itself

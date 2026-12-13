@@ -49,7 +49,8 @@ theorem rv0_safe (P : BParams) (D : Data) : safeRv P (rv0 D) := by
 
 theorem st0_freeOk (P : BParams) (D : Data) (tx : Loc) (hP : P.Wf) : freeOk P (st0 D tx) := by
   have hview : viewOf P (st0 D tx) = dget D := ovB_empty _ _ _ (fun i => bkOf_empty i)
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ => rfl⟩, ?_, rfl, ?_, rfl, fun _ _ => rfl⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ => rfl, ?_, fun _ _ _ _ _ => rfl⟩, ?_, rfl, ?_,
+    rfl, fun _ _ => rfl⟩
   · intro id es h; simp [st0] at h
   · intro id es h; simp [st0, rb0] at h
   · intro i es h; simp [st0] at h
@@ -65,6 +66,9 @@ theorem st0_freeOk (P : BParams) (D : Data) (tx : Loc) (hP : P.Wf) : freeOk P (s
   · refine ⟨rv0_safe P D, ?_⟩
     intro n i _ _
     intro kc vc e _ he; simp [st0, bkOf_empty] at he
+  · intro n k _ i _ v hv
+    rw [show bkOf (st0 D tx).W.bks i = [] from bkOf_empty i] at hv
+    simp [lastVal] at hv
   · simp only [st0]; exact hP.2.1
   · intro n i _ _; rfl
 
@@ -415,11 +419,11 @@ theorem batchFree_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t db wtx
 
 /-- The stop protocol of a new backend (G1 (β): at its mode tag `t`). -/
 theorem stop_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (b : Loc) (t : Option Fs.Ino) :
+    (b : Loc) (t : Option Fs.Ino) (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     dghostVar γ.sdn (DFrac.own 1) false ∗ savedPropOwn γ.rq (DFrac.own 1) iprop(True) ∗ bModeTag γ t ⊢
-    |={⊤}=> isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t ∗
+    |={⊤}=> isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t Pr ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P W Pk t) .Pending := by
   iintro ⟨#Hsc, #Hdc, #Hscc, Hsco, #Hdcc, Hdco, Hsdn, Hrq, #Htag⟩
   ihave ⟨Hrq1, Hrq2⟩ : iprop(savedPropOwn (GF := GF) γ.rq (DFrac.own (1 : Qp).half) iprop(True) ∗
@@ -435,7 +439,7 @@ theorem stop_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (sc dc : GoChan)
         savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True) ∗
         savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True)) ∨
      (ghostVar γ.cls (1 : Qp).half () ∗
-       ((dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReq γ P Pk b) ∨ runTok γ)))
+       ((dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReq γ P W Pk b Pr) ∨ runTok γ)))
     $$ [Hsb Hsdn Hrq1 Hrq2] with #Hinv
   · inext; ileft; iframe
   imodintro
@@ -952,8 +956,8 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     -- (G1 (β)) with the mode `md`, its commit invariant and its tag (framed by `iframe #`)
     iframe #
     ipureintro; exact hP
-  ihave #Hb : isBackend γ P (W γ) (Pk γ) b $$ []
-  · iapply isBackend_of_hooks γ P (W γ) (Pk γ) b h
+  ihave #Hb : isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b $$ []
+  · iapply isBackendS_of_hooks γ P (W γ) (Pk γ) b h
     iframe #
     iintro !> Hb' %t' #Ht'
     iunfold hooksOk at Hhk

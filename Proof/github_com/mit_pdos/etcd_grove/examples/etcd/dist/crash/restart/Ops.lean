@@ -516,10 +516,10 @@ and raft's commit certificate at the saved raft term, (a) raft's commit is below
 abbrev cu.raftView.law (C : CatchUpWI GF) (cl : Cluster) : Prop :=
   ∀ (γw : GName) (wl : Loc) (w : Robust.WalAbs) (S : RaftState) (σ : StorContents) (l : List LogEntry)
     (ci : Nat) (e : LogEntry) (rt c : w64) (E : CoPset),
-  ↑srvClusterN ⊆ E → 0 < ci → ci < 2 ^ 64 → l[ci - 1]? = some e → uint.Z S.base.index' < ci →
+  ↑srvClusterN ⊆ E → ↑(nroot .@ "etcdWalStoreR") ⊆ E → 0 < ci → ci < 2 ^ 64 → l[ci - 1]? = some e → uint.Z S.base.index' < ci →
   ci ≤ uint.nat c → rt ≠ W64 0 →
-  C.WOw γw wl w S σ ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN rt c ⊢
-    |={E}=> C.WOw γw wl w S σ ∗
+  C.WOw γw wl w S σ ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗ isCluster cl srvClusterN ∗ isCommittedLogLb cl l ∗ committedAtTerm cl srvClusterN rt c ⊢
+    |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ C.WOw γw wl w S σ ∗
       ⌜plogTermAt S.base S.ents (W64 ci) ≠ some e.term → uint.nat S.commit < ci⌝ ∗
       (⌜plogTermAt S.base S.ents (W64 ci) = some e.term⌝ -∗
         ∃ fp : List EntryM, ⌜FullOk S.base fp ∧ ci ≤ (fp ++ S.ents).length⌝ ∗

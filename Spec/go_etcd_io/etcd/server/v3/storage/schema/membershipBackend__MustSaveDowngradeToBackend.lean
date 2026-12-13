@@ -7,6 +7,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Json
 
@@ -39,11 +40,13 @@ bucket set `S` containing `cluster` (`rbPart d.γB S bk`, the writer's contents)
 (`rbOwnIn`: `Unlock` writes the put back into the read buffer), and returns `Post`. The `cluster` bucket
 exists (`UnsafePut` into a missing bucket is fatal) and is in the backend's table (`d.P.has
 mvcc.clusterBI`). (The close does not see
-the put: v2 §3's `csContractW` is not on `lean`; the spec states what `MustSaveMemberToBackend`'s does.) -/
+the put: v2 §3's `csContractW` is not on `lean`; the spec states what `MustSaveMemberToBackend`'s does.) (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev schema.membershipBackend.MustSaveDowngradeToBackend.spec : Prop :=
   ∀ (mb : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
     (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (dg : Loc)
-    (dq : DFrac) (di : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo) (W : IProp GF),
+    (dq : DFrac) (di : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo) (W : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
   S go!"cluster" → (bk.lookup go!"cluster").isSome → d.P.has mvcc.clusterBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       schema.mbF go!"be" mb ↦□
@@ -51,8 +54,9 @@ abbrev schema.membershipBackend.MustSaveDowngradeToBackend.spec : Prop :=
           #d.be : GoInterface) ∗
       backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
       apply.bkWT d ∗ apply.bkRT d ∗
-      backend.isBackend d.γB d.P W P d.be ∗
-      backend.rbPart d.γB S bk ∗ dg ↦{dq} di }}
+      backend.isBackend d.γB d.P W P d.be Pr ∗
+      backend.rbPart d.γB S bk ∗ dg ↦{dq} di ∗
+      backend.rbUpdS Pr S bk (apply.bkPut bk go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di)) }}
     (App (Val (mb @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!!
       go!"MustSaveDowngradeToBackend")) (Val #dg))

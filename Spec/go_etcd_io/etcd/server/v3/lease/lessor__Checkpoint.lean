@@ -28,15 +28,18 @@ lease's remaining TTL if it is granted, writes its record to the backend if the 
 checkpoints (`Post`, the record, `leaseEnc` of the id, the lease's TTL and `remainingTTL`, put into
 the tracked buckets `Rb` holds under the id's 8 big-endian bytes: leases T3, L3c, 2026-10-27;
 otherwise `Pre` back, the buckets left), schedules the next checkpoint if primary; `nil`. (#90 r35, H4) Only at `rem = 0`: a live lease's
-`remainingTTL` is `0` (`leaseMeta`); the deployments have no checkpointer (ledger 2026-12-09 r34, H4). -/
+`remainingTTL` is `0` (`leaseMeta`); the deployments have no checkpointer (ledger 2026-12-09 r34, H4). (D11 (b) slice 4, 2026-12-12: the put also takes the caller's put right `RbP` at the record it
+puts, the batch lock's client resource's update at the real backend, `lessorApplyOk`; `True` for a
+caller that claims nothing.) The record's TTL is the lease's, which the spec does not name: the right is for any. -/
 abbrev lease.lessor.Checkpoint.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id rem : w64) (P : IProp GF) (f : GoFunc) (T Ln R : IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF) (rb : GMap GoString backend.BktData)
+    (Rb : GMap GoString backend.BktData → IProp GF) (RbP : GMap GoString backend.BktData → GoString → GoString → IProp GF)
+    (rb : GMap GoString backend.BktData)
     (Pre Q Post : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
-      lessorCfg lp ∗ lessorBackend lp P #f T Ln R Rb ∗ srvApi.csContractA P f Pre Q Post ∗ T ∗ Ln ∗
+      lessorCfg lp ∗ lessorBackend lp P #f T Ln R Rb RbP ∗ srvApi.csContractA P f Pre Q Post ∗ T ∗ Ln ∗
       R ∗
-      Rb rb ∗ ⌜rem = W64 0⌝ }}
+      Rb rb ∗ (∀ t : w64, RbP rb (u64Le id).reverse (leaseEnc id t rem)) ∗ ⌜rem = W64 0⌝ }}
     (App (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Checkpoint")) (Val #id))
       (Val #rem))
   {{ (err : GoInterface), RET #err; R ∗ Ln ∗ ⌜err = GoInterface.nil⌝ ∗

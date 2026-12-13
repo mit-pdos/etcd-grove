@@ -89,10 +89,10 @@ file header): as `isAuthSteps`'s, with `X hs` beside the authority and given bac
 after (`auth.adminOutX`); and (C1's A2) its `Authenticate`, at the reader resource `RD` the apply
 thread lends (`kvOwn`'s `E.RD`; the real store's `auth.authRd`). -/
 def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) : IProp GF :=
+    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop := True) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF),
-      {{ ⌜M.isOn = true⌝ ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
+      ⌜G⌝ -∗ {{ ⌜M.isOn = true⌝ ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.authEnableF en))⌝ ∗
           auth.capNextM M hs auth.authEnableOwnR }}
         (App (Val #(methods ai.ty go!"AuthEnable" ai.v)) (Val #()))
@@ -100,7 +100,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ∃ en : Bool, (Post ∨ (Pre ∗ ⌜en = true⌝)) ∗ auth.enabledVerdict M en ∗
             auth.adminOutX M (ownX M X) hs (authEnableR M en) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString) (nob : Bool),
-      {{ auth.userAddReqIs r name nob ∗ auth.userAddSure r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
+      ⌜G⌝ -∗ {{ auth.userAddReqIs r name nob ∗ auth.userAddSure r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
           auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜auth.stepOk M hs (auth.stepOf (auth.userAddF name nob))⌝ ∗
           auth.capNextM M hs (auth.stepOf (auth.userAddF name nob)) }}
@@ -109,7 +109,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserAddResponse resp err ∗
           auth.adminOutX M (ownX M X) hs (auth.stepOf (auth.userAddF name nob)) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString),
-      {{ auth.roleAddReqIs r name ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ auth.authOwn M hs ∗
+      ⌜G⌝ -∗ {{ auth.roleAddReqIs r name ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ auth.authOwn M hs ∗
           X hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜auth.stepOk M hs (auth.stepOf (auth.roleAddF name))⌝ ∗
           auth.capNextM M hs (auth.stepOf (auth.roleAddF name)) }}
@@ -118,7 +118,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthRoleAddResponse resp err ∗
           auth.adminOutX M (ownX M X) hs (auth.stepOf (auth.roleAddF name)) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (user role : GoString),
-      {{ auth.userGrantRoleReqIs r user role ∗ ⌜auth.userKeysOk M hs⌝ ∗
+      ⌜G⌝ -∗ {{ auth.userGrantRoleReqIs r user role ∗ ⌜auth.userKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ (sta : auth.AuthState) (u : auth.User), auth.histLast M hs sta →
             sta.users !! user = some u → u.length < 2 ^ 62⌝ ∗
@@ -130,7 +130,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           auth.adminOutX M (ownX M X) hs (auth.userGrantRoleR user role) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString)
         (w : Option auth.PermW),
-      {{ auth.roleGrantPermissionReqIs r name w ∗ ⌜auth.roleKeysOk M hs⌝ ∗
+      ⌜G⌝ -∗ {{ auth.roleGrantPermissionReqIs r name w ∗ ⌜auth.roleKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜auth.stepOk M hs (auth.roleGrantPermissionR name w)⌝ ∗
           auth.capNextM M hs (auth.roleGrantPermissionR name w) }}
@@ -153,7 +153,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
     -- (nomode D3, 2026-11-28) the six other admin requests; the flag-reading four at the flag the
     -- store read (`flagR`), their cap at the state's own flag (`auth.ownFlagR`), as `AuthEnable`
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF),
-      {{ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
+      ⌜G⌝ -∗ {{ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.authDisableF en))⌝ ∗
           auth.capNextM M hs (auth.ownFlagR auth.authDisableF) }}
         (App (Val #(methods ai.ty go!"AuthDisable" ai.v)) (Val #()))
@@ -161,7 +161,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           auth.adminOutX M (ownX M X) hs (flagR M en (auth.stepOf (auth.authDisableF en)))
             auth.noExtra GoInterface.nil }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString),
-      {{ auth.userDeleteReqIs r name ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗
+      ⌜G⌝ -∗ {{ auth.userDeleteReqIs r name ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗
           srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.userDeleteF en name))⌝ ∗
           auth.capNextM M hs (auth.ownFlagR (fun en => auth.userDeleteF en name)) }}
@@ -172,7 +172,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
             auth.adminOutX M (ownX M X) hs (flagR M en (auth.stepOf (auth.userDeleteF en name)))
               auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name pw hpw : GoString),
-      {{ auth.userChangePasswordReqIs r name pw hpw ∗
+      ⌜G⌝ -∗ {{ auth.userChangePasswordReqIs r name pw hpw ∗
           ⌜auth.userKeysOk M hs⌝ ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗
           srvApi.csContractA P f Pre Q Post ∗
           ⌜auth.stepOk M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))⌝ ∗
@@ -183,7 +183,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           auth.adminOutX M (ownX M X) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))
             auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name role : GoString),
-      {{ auth.userRevokeRoleReqIs r name role ∗ ⌜auth.userKeysOk M hs⌝ ∗
+      ⌜G⌝ -∗ {{ auth.userRevokeRoleReqIs r name role ∗ ⌜auth.userKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.userRevokeRoleF en name role))⌝ ∗
           auth.capNextM M hs (auth.ownFlagR (fun en => auth.userRevokeRoleF en name role)) }}
@@ -194,7 +194,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
             auth.adminOutX M (ownX M X) hs
               (flagR M en (auth.stepOf (auth.userRevokeRoleF en name role))) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (role : GoString),
-      {{ auth.roleDeleteReqIs r role ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗
+      ⌜G⌝ -∗ {{ auth.roleDeleteReqIs r role ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗
           srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.roleDeleteF en role))⌝ ∗
           auth.capNextM M hs (auth.ownFlagR (fun en => auth.roleDeleteF en role)) ∗
@@ -207,7 +207,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
             auth.adminOutX M (ownX M X) hs (flagR M en (auth.stepOf (auth.roleDeleteF en role)))
               auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (role key rangeEnd : GoString),
-      {{ auth.roleRevokePermissionReqIs r role key rangeEnd ∗ ⌜auth.roleKeysOk M hs⌝ ∗
+      ⌜G⌝ -∗ {{ auth.roleRevokePermissionReqIs r role key rangeEnd ∗ ⌜auth.roleKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜auth.stepOk M hs (auth.roleRevokePermissionR role key rangeEnd)⌝ ∗
           auth.capNextM M hs (auth.roleRevokePermissionR role key rangeEnd) }}
@@ -218,19 +218,19 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
             auth.noExtra err }}))
 
 instance isAuthStepsX_persistent (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) :
-    Persistent (isAuthStepsX st P f M X W Wb RD) := by
+    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop) :
+    Persistent (isAuthStepsX st P f M X W Wb RD G) := by
   unfold isAuthStepsX; infer_instance
 
 /-- **The `*applierV3backend` `p`'s auth store's admin steps carrying `X`**
 (`backendAuthSteps`'s). -/
-def backendAuthStepsX (E : AEnv GF) (p : Loc) (X : List auth.AuthState → IProp GF) (W : IProp GF) :
+def backendAuthStepsX (E : AEnv GF) (p : Loc) (X : List auth.AuthState → IProp GF) (W : IProp GF) (G : Prop := True) :
     IProp GF :=
   iprop(∃ opts : ApplierOptions, structFieldRef applierV3backend go!"options" p ↦□ opts ∗
-    □ ∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD)
+    □ ∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD G)
 
 instance backendAuthStepsX_persistent (E : AEnv GF) (p : Loc) (X : List auth.AuthState → IProp GF)
-    (W : IProp GF) : Persistent (backendAuthStepsX E p X W) := by
+    (W : IProp GF) (G : Prop) : Persistent (backendAuthStepsX E p X W G) := by
   unfold backendAuthStepsX; infer_instance
 
 end defs
@@ -247,44 +247,44 @@ open Iris.ProofMode in
 2026-11-03): `W` is only framed by the steps, so they hold at `W ∗ Y` (the server's: the write
 token's resource with its half of the backend's name, `authBkCur`). -/
 theorem isAuthStepsX_frameW (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Y Wb RD : IProp GF) :
-    isAuthStepsX (GF := GF) st P f M X W Wb RD ⊢ isAuthStepsX st P f M X iprop(W ∗ Y) Wb RD := by
+    (X : List auth.AuthState → IProp GF) (W Y Wb RD : IProp GF) {G : Prop} :
+    isAuthStepsX (GF := GF) st P f M X W Wb RD G ⊢ isAuthStepsX st P f M X iprop(W ∗ Y) Wb RD G := by
   iunfold isAuthStepsX
   iintro ⟨%ai, %Hai, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12⟩
   iexists ai
   isplitr
   · ipureintro; exact Hai
   isplitr
-  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Hon, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
-    iapply H1 $$ %hs %Pre %Q %Post [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %hG %Φ !> ⟨Hon, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
+    iapply H1 $$ %hs %Pre %Q %Post %hG [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
     · iframe
     iintro !> %err ⟨HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %nob %Φ !> ⟨Hr, Hsure, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
-    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob [Hr Hsure Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %r %name %nob %hG %Φ !> ⟨Hr, Hsure, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob %hG [Hr Hsure Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
-    iapply H3 $$ %hs %Pre %Q %Post %r %name [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %r %name %hG %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    iapply H3 $$ %hs %Pre %Q %Post %r %name %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %user %role %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hu, Hok, Hcap⟩ HΦ
-    iapply H4 $$ %hs %Pre %Q %Post %r %user %role [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hu Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %r %user %role %hG %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hu, Hok, Hcap⟩ HΦ
+    iapply H4 $$ %hs %Pre %Q %Post %r %user %role %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hu Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %w %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
-    iapply H5 $$ %hs %Pre %Q %Post %r %name %w [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %r %name %w %hG %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    iapply H5 $$ %hs %Pre %Q %Post %r %name %w %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
@@ -297,127 +297,175 @@ theorem isAuthStepsX_frameW (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : 
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
-    iapply H7 $$ %hs %Pre %Q %Post [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %hG %Φ !> ⟨Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
+    iapply H7 $$ %hs %Pre %Q %Post %hG [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
     · iframe
     iintro !> ⟨HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨Hr, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
-    iapply H8 $$ %hs %Pre %Q %Post %r %name [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %r %name %hG %Φ !> ⟨Hr, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    iapply H8 $$ %hs %Pre %Q %Post %r %name %hG [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
-    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %hG %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %role %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
-    iapply H10 $$ %hs %Pre %Q %Post %r %name %role [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %r %name %role %hG %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    iapply H10 $$ %hs %Pre %Q %Post %r %name %role %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %role %Φ !> ⟨Hr, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap, Hnm⟩ HΦ
-    iapply H11 $$ %hs %Pre %Q %Post %r %role [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap Hnm]
+  · iintro !> %hs %Pre %Q %Post %r %role %hG %Φ !> ⟨Hr, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap, Hnm⟩ HΦ
+    iapply H11 $$ %hs %Pre %Q %Post %r %role %hG [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap Hnm]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
     iframe
-  · iintro !> %hs %Pre %Q %Post %r %role %key %re %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
-    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+  · iintro !> %hs %Pre %Q %Post %r %role %key %re %hG %Φ !> ⟨Hr, Hn, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     iapply HΦ
     iframe
+
+omit package_sem in
+open Iris.ProofMode in
+/-- **The admin steps at a stronger gate** (D11 (β′), ledger amendment 2, 2026-12-12): the gate is only a premise of
+the writing steps, so steps at `G` are steps at any `G'` that implies it (the server's: steps the store gives at
+`True`, until stage (2), weakened to the environment's `E.adminGate`). -/
+theorem isAuthStepsX_gate (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
+    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) {G G' : Prop} (h : G' → G) :
+    isAuthStepsX (GF := GF) st P f M X W Wb RD G ⊢ isAuthStepsX st P f M X W Wb RD G' := by
+  iunfold isAuthStepsX
+  iintro ⟨%ai, %Hai, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12⟩
+  iexists ai
+  isplitr
+  · ipureintro; exact Hai
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %hG
+    iapply H1 $$ %hs %Pre %Q %Post %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %nob %hG
+    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %hG
+    iapply H3 $$ %hs %Pre %Q %Post %r %name %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %user %role %hG
+    iapply H4 $$ %hs %Pre %Q %Post %r %user %role %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %w %hG
+    iapply H5 $$ %hs %Pre %Q %Post %r %name %w %(h hG)
+  isplitr
+  · iexact H6
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %hG
+    iapply H7 $$ %hs %Pre %Q %Post %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %hG
+    iapply H8 $$ %hs %Pre %Q %Post %r %name %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %hG
+    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %role %hG
+    iapply H10 $$ %hs %Pre %Q %Post %r %name %role %(h hG)
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %role %hG
+    iapply H11 $$ %hs %Pre %Q %Post %r %role %(h hG)
+  · iintro !> %hs %Pre %Q %Post %r %role %key %re %hG
+    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re %(h hG)
 
 open Iris.ProofMode in
 /-- **The admin steps at other write-back tokens** (auth-schema-fix F1, 2026-11-12): the steps only
 hand their tokens `Wb` to the store, so they hold at any `Wb'` that gives a `Wb` (the server's: the
 tie's backend's token, `bkWTFor E`, gives its backend's `backend.wbTok d.γB`). -/
 theorem isAuthStepsX_wbMono (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Wb Wb' RD : IProp GF) :
-    □ (Wb' -∗ Wb) ∗ isAuthStepsX (GF := GF) st P f M X W Wb RD ⊢ isAuthStepsX st P f M X W Wb' RD := by
+    (X : List auth.AuthState → IProp GF) (W Wb Wb' RD : IProp GF) {G : Prop} :
+    □ (Wb' -∗ Wb) ∗ isAuthStepsX (GF := GF) st P f M X W Wb RD G ⊢ isAuthStepsX st P f M X W Wb' RD G := by
   iunfold isAuthStepsX
   iintro ⟨#Hc, %ai, %Hai, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12⟩
   iexists ai
   isplitr
   · ipureintro; exact Hai
   isplitr
-  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Hon, Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %hG %Φ !> ⟨Hon, Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
     ihave Hw3 := Hc $$ Hw3
-    iapply H1 $$ %hs %Pre %Q %Post [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap] HΦ
+    iapply H1 $$ %hs %Pre %Q %Post %hG [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap] HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %nob %Φ !> ⟨Hr, Hsure, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %nob %hG %Φ !> ⟨Hr, Hsure, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob [Hr Hsure Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
+    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob %hG [Hr Hsure Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H3 $$ %hs %Pre %Q %Post %r %name [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
+    iapply H3 $$ %hs %Pre %Q %Post %r %name %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %user %role %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hu, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %user %role %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hu, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H4 $$ %hs %Pre %Q %Post %r %user %role [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hu Hok Hcap] HΦ
+    iapply H4 $$ %hs %Pre %Q %Post %r %user %role %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hu Hok Hcap] HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %w %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %w %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H5 $$ %hs %Pre %Q %Post %r %name %w [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
+    iapply H5 $$ %hs %Pre %Q %Post %r %name %w %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
     iframe
   isplitr
   · iexact H6
   isplitr
-  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %hG %Φ !> ⟨Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
     ihave Hw3 := Hc $$ Hw3
-    iapply H7 $$ %hs %Pre %Q %Post [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap] HΦ
+    iapply H7 $$ %hs %Pre %Q %Post %hG [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap] HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %hG %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H8 $$ %hs %Pre %Q %Post %r %name [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
+    iapply H8 $$ %hs %Pre %Q %Post %r %name %hG [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
+    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %role %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %role %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H10 $$ %hs %Pre %Q %Post %r %name %role [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
+    iapply H10 $$ %hs %Pre %Q %Post %r %name %role %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %role %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap, Hnm⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %role %hG %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap, Hnm⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H11 $$ %hs %Pre %Q %Post %r %role [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap Hnm] HΦ
+    iapply H11 $$ %hs %Pre %Q %Post %r %role %hG [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap Hnm] HΦ
     iframe
-  · iintro !> %hs %Pre %Q %Post %r %role %key %re %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %role %key %re %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave Hw1 := Hc $$ Hw1
     ihave Hw2 := Hc $$ Hw2
-    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
+    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap] HΦ
     iframe
 
 /-- **An admin operation's result's error** is one the apply layer can take (`adminOut_applyErrIs`
@@ -485,9 +533,9 @@ open Iris.ProofMode in
 /-- **The admin steps at an equivalent write resource** (nomode D3, 2026-11-28): `W` is only
 framed by the steps. -/
 theorem isAuthStepsX_wIso (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W W' Wb RD : IProp GF) :
-    □ (W -∗ W') ∗ □ (W' -∗ W) ∗ isAuthStepsX (GF := GF) st P f M X W Wb RD ⊢
-      isAuthStepsX st P f M X W' Wb RD := by
+    (X : List auth.AuthState → IProp GF) (W W' Wb RD : IProp GF) {G : Prop} :
+    □ (W -∗ W') ∗ □ (W' -∗ W) ∗ isAuthStepsX (GF := GF) st P f M X W Wb RD G ⊢
+      isAuthStepsX st P f M X W' Wb RD G := by
   iintro ⟨#Ha, #Hb, Hst⟩
   iunfold isAuthStepsX at Hst
   icases Hst with ⟨%ai, %Hai, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12⟩
@@ -496,45 +544,45 @@ theorem isAuthStepsX_wIso (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : au
   isplitr
   · ipureintro; exact Hai
   isplitr
-  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Hon, Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %hG %Φ !> ⟨Hon, Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H1 $$ %hs %Pre %Q %Post [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
+    iapply H1 $$ %hs %Pre %Q %Post %hG [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
     · iframe
     iintro !> %err ⟨HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %nob %Φ !> ⟨Hr, Hsure, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %nob %hG %Φ !> ⟨Hr, Hsure, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob [Hr Hsure Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob %hG [Hr Hsure Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H3 $$ %hs %Pre %Q %Post %r %name [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    iapply H3 $$ %hs %Pre %Q %Post %r %name %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %user %role %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hu, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %user %role %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hu, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H4 $$ %hs %Pre %Q %Post %r %user %role [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hu Hok Hcap]
+    iapply H4 $$ %hs %Pre %Q %Post %r %user %role %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hu Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %w %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %w %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H5 $$ %hs %Pre %Q %Post %r %name %w [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    iapply H5 $$ %hs %Pre %Q %Post %r %name %w %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
@@ -550,53 +598,53 @@ theorem isAuthStepsX_wIso (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : au
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %hG %Φ !> ⟨Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H7 $$ %hs %Pre %Q %Post [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
+    iapply H7 $$ %hs %Pre %Q %Post %hG [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
     · iframe
     iintro !> ⟨HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %hG %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H8 $$ %hs %Pre %Q %Post %r %name [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    iapply H8 $$ %hs %Pre %Q %Post %r %name %hG [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %role %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %role %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H10 $$ %hs %Pre %Q %Post %r %name %role [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    iapply H10 $$ %hs %Pre %Q %Post %r %name %role %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %role %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap, Hnm⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %role %hG %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap, Hnm⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H11 $$ %hs %Pre %Q %Post %r %role [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap Hnm]
+    iapply H11 $$ %hs %Pre %Q %Post %r %role %hG [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap Hnm]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
-  · iintro !> %hs %Pre %Q %Post %r %role %key %re %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %role %key %re %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
     ihave HW := Hb $$ HW
-    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
     · iframe
     iintro !> %resp %err ⟨HPP, HW, Hrest⟩
     ihave HW := Ha $$ HW
@@ -621,18 +669,18 @@ theorem isAuthStepsX_of_authInvTB
     (hRoleDelete : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermission : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
     (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (Ψ : go_etcd_io.etcd.server.v3.auth.AuthBackend → IProp GF) [hΨ : ∀ be, Persistent (Ψ be)] :
+    (Ψ : go_etcd_io.etcd.server.v3.auth.AuthBackend → IProp GF) [hΨ : ∀ be, Persistent (Ψ be)] {G : Prop} :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ⊢
       isAuthStepsX (auth.authIface st) P f M (auth.tieRes st M)
         iprop((∃ be : go_etcd_io.etcd.server.v3.auth.AuthBackend, ((auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗
-          auth.authWBackendOk be M P f T Wb) ∗ T) ∗ Ψ be) ∗ auth.tpAdmin st M) Wb (auth.authRd st R M) := by
+          auth.authWBackendOk be M P f T Wb) ∗ T) ∗ Ψ be) ∗ auth.tpAdmin st M) Wb (auth.authRd st R M) G := by
   iintro ⟨#Hpkg, #Hinv⟩
   iunfold isAuthStepsX
   iexists (interface.mk (go.GoType.PointerType auth.authStore.ty) #st)
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨%Hon, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hw3, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %_ %Φ !> ⟨%Hon, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hw3, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave #Hcap := auth.capNextM_authEnableOwn_at M hs b0
@@ -657,7 +705,7 @@ theorem isAuthStepsX_of_authInvTB
     · iexists be; iframe Hbe HT HΨ
     iexists en; iframe HPP Hv; iexact Hout
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %nob %Φ !> ⟨#Hr, #Hsure, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %nob %_ %Φ !> ⟨#Hr, #Hsure, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
@@ -678,7 +726,7 @@ theorem isAuthStepsX_of_authInvTB
     · iexists be; iframe Hbe HT HΨ
     iexact Hout
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %_ %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
@@ -699,7 +747,7 @@ theorem isAuthStepsX_of_authInvTB
     · iexists be; iframe Hbe HT HΨ
     iexact Hout
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %user %role %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hb, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %user %role %_ %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hb, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
@@ -722,7 +770,7 @@ theorem isAuthStepsX_of_authInvTB
     · iexists be; iframe Hbe HT HΨ
     iexact Hout
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %w %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %w %_ %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
@@ -764,7 +812,7 @@ theorem isAuthStepsX_of_authInvTB
     · iunfold auth.tieRes; iexists b0, sc0; iframe; iframe #; ipureintro; exact Ht
     iexists be; iframe Hbe HT HΨ
   isplitr
-  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hw3, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %_ %Φ !> ⟨Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hw3, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave #Hcap := auth.capNextM_ownFlag_at M hs _ b0
@@ -787,7 +835,7 @@ theorem isAuthStepsX_of_authInvTB
     · iexists be; iframe Hbe HT HΨ
     iexists en; iframe HPP Hv; iexact Hout
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨#Hr, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %_ %Φ !> ⟨#Hr, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave #Hcap := auth.capNextM_ownFlag_at M hs _ b0
@@ -811,7 +859,7 @@ theorem isAuthStepsX_of_authInvTB
     · iexists be; iframe Hbe HT HΨ
     iexists en; iframe Hv; iexact Hout
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %_ %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
@@ -832,7 +880,7 @@ theorem isAuthStepsX_of_authInvTB
     · iexists be; iframe Hbe HT HΨ
     iexact Hout
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %role %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %name %role %_ %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave #Hcap := auth.capNextM_ownFlag_at M hs _ b0
@@ -858,7 +906,7 @@ theorem isAuthStepsX_of_authInvTB
     · iexists be; iframe Hbe HT HΨ
     iexists en; iframe Hv; iexact Hout
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %role %Φ !> ⟨#Hr, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap, %Hnm⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %role %_ %Φ !> ⟨#Hr, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap, %Hnm⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave #Hcap := auth.capNextM_ownFlag_at M hs _ b0
@@ -881,7 +929,7 @@ theorem isAuthStepsX_of_authInvTB
     isplitl [Hbe HT]
     · iexists be; iframe Hbe HT HΨ
     iexists en; iframe Hv; iexact Hout
-  · iintro !> %hs %Pre %Q %Post %r %role %key %re %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  · iintro !> %hs %Pre %Q %Post %r %role %key %re %_ %Φ !> ⟨#Hr, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
     ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
@@ -918,18 +966,18 @@ theorem isAuthStepsX_of_authInvT
     (hUserRevokeRole : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
     (hRoleDelete : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
     (hRoleRevokePermission : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
-    (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) :
+    (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) {G : Prop} :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ⊢
       isAuthStepsX (auth.authIface st) P f M (auth.tieRes st M)
-        iprop(auth.authWB st M P f T Wb ∗ auth.tpAdmin st M) Wb (auth.authRd st R M) := by
+        iprop(auth.authWB st M P f T Wb ∗ auth.tpAdmin st M) Wb (auth.authRd st R M) G := by
   iintro ⟨#Hpkg, #Hinv⟩
   ihave #H := isAuthStepsX_of_authInvTB hEnable hUserAdd hRoleAdd hUserGrantRole
     hRoleGrantPermission hAuthn hDisable hUserDelete hChangePassword hUserRevokeRole hRoleDelete
-    hRoleRevokePermission st R M P f T Wb (fun _ => iprop(True)) $$ [$Hpkg $Hinv]
+    hRoleRevokePermission st R M P f T Wb (fun _ => iprop(True)) (G := G) $$ [$Hpkg $Hinv]
   iapply (isAuthStepsX_wIso (auth.authIface st) P f M (auth.tieRes st M)
     iprop((∃ be : go_etcd_io.etcd.server.v3.auth.AuthBackend, ((auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗
       auth.authWBackendOk be M P f T Wb) ∗ T) ∗ iprop(True)) ∗ auth.tpAdmin st M)
-    iprop(auth.authWB st M P f T Wb ∗ auth.tpAdmin st M) Wb (auth.authRd st R M))
+    iprop(auth.authWB st M P f T Wb ∗ auth.tpAdmin st M) Wb (auth.authRd st R M) (G := G))
   isplitr
   · iintro !> ⟨⟨%be, ⟨Hbe, HT⟩, -⟩, HA⟩
     iframe HA
@@ -956,13 +1004,14 @@ variable [sem : go.Semantics]
 
 /-- **`a.UserAdd(r)` performs the model's step carrying `X`** (`UserAdd.stepSpec`'s). -/
 abbrev applierV3backend.UserAdd.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name : GoString) (nob : Bool),
     name.length ≤ backend.maxKeySize →
     auth.stepOk E.authMode hs (auth.stepOf (auth.userAddF name nob)) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userAddReqIs r name nob ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userAddReqIs r name nob ∗
         auth.userAddSure r ∗ auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.stepOf (auth.userAddF name nob)) ∗
         apply.applyTok E ∗
@@ -978,13 +1027,14 @@ abbrev applierV3backend.UserAdd.stepSpecX : Prop :=
 
 /-- **`a.RoleAdd(r)` performs the model's step carrying `X`** (`RoleAdd.stepSpec`'s). -/
 abbrev applierV3backend.RoleAdd.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name : GoString),
     name.length ≤ backend.maxKeySize →
     auth.stepOk E.authMode hs (auth.stepOf (auth.roleAddF name)) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.roleAddReqIs r name ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.roleAddReqIs r name ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.stepOf (auth.roleAddF name)) ∗
         apply.applyTok E ∗
@@ -1000,15 +1050,16 @@ abbrev applierV3backend.RoleAdd.stepSpecX : Prop :=
 
 /-- **`a.UserGrantRole(r)` performs the model's step carrying `X`** (`UserGrantRole.stepSpec`'s). -/
 abbrev applierV3backend.UserGrantRole.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (user role : GoString),
     auth.userKeysOk E.authMode hs →
     (∀ (sta : auth.AuthState) (u : auth.User), auth.histLast E.authMode hs sta →
       sta.users !! user = some u → u.length < 2 ^ 62) →
     auth.stepOk E.authMode hs (auth.userGrantRoleR user role) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userGrantRoleReqIs r user role ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userGrantRoleReqIs r user role ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.userGrantRoleR user role) ∗
         apply.applyTok E ∗
@@ -1024,13 +1075,14 @@ abbrev applierV3backend.UserGrantRole.stepSpecX : Prop :=
 
 /-- **`a.RoleGrantPermission(r)` performs the model's step carrying `X`** (`RoleGrantPermission.stepSpec`'s). -/
 abbrev applierV3backend.RoleGrantPermission.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name : GoString) (w : Option auth.PermW),
     auth.roleKeysOk E.authMode hs →
     auth.stepOk E.authMode hs (auth.roleGrantPermissionR name w) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.roleGrantPermissionReqIs r name w ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.roleGrantPermissionReqIs r name w ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.roleGrantPermissionR name w) ∗
         apply.applyTok E ∗
@@ -1046,13 +1098,14 @@ abbrev applierV3backend.RoleGrantPermission.stepSpecX : Prop :=
 
 /-- **`a.AuthEnable()` performs the model's step carrying `X`** (`AuthEnable.stepSpec`'s). -/
 abbrev applierV3backend.AuthEnable.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState),
     E.authMode.isOn = true →
     (∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.authEnableF en))) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs auth.authEnableOwnR ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
@@ -1068,12 +1121,13 @@ abbrev applierV3backend.AuthEnable.stepSpecX : Prop :=
 
 /-- **`a.UserAdd(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserAdd.fuelSpec`'s). -/
 abbrev applierV3backend.UserAdd.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name : GoString) (nob : Bool),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 → name.length ≤ backend.maxKeySize →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userAddReqIs r name nob ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userAddReqIs r name nob ∗
         auth.userAddSure r ∗ auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.stepOf (auth.userAddF name nob)) ∗
         apply.applyTok E ∗
@@ -1089,12 +1143,13 @@ abbrev applierV3backend.UserAdd.fuelSpecX : Prop :=
 
 /-- **`a.RoleAdd(r)` in the mode `on γa`, from the fuel, carrying `X`** (`RoleAdd.fuelSpec`'s). -/
 abbrev applierV3backend.RoleAdd.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name : GoString),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 → name.length ≤ backend.maxKeySize →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.roleAddReqIs r name ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.roleAddReqIs r name ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.stepOf (auth.roleAddF name)) ∗
         apply.applyTok E ∗
@@ -1110,13 +1165,14 @@ abbrev applierV3backend.RoleAdd.fuelSpecX : Prop :=
 
 /-- **`a.UserGrantRole(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserGrantRole.fuelSpec`'s). -/
 abbrev applierV3backend.UserGrantRole.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (user role : GoString),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
     utf8Valid role →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userGrantRoleReqIs r user role ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userGrantRoleReqIs r user role ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.userGrantRoleR user role) ∗
         apply.applyTok E ∗
@@ -1132,12 +1188,13 @@ abbrev applierV3backend.UserGrantRole.fuelSpecX : Prop :=
 
 /-- **`a.RoleGrantPermission(r)` in the mode `on γa`, from the fuel, carrying `X`** (`RoleGrantPermission.fuelSpec`'s). -/
 abbrev applierV3backend.RoleGrantPermission.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name : GoString) (w : Option auth.PermW),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.roleGrantPermissionReqIs r name w ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.roleGrantPermissionReqIs r name w ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.roleGrantPermissionR name w) ∗
         apply.applyTok E ∗
@@ -1153,12 +1210,13 @@ abbrev applierV3backend.RoleGrantPermission.fuelSpecX : Prop :=
 
 /-- **`a.AuthEnable()` in the mode `on γa`, from the fuel, carrying `X`**. -/
 abbrev applierV3backend.AuthEnable.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs auth.authEnableOwnR ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
@@ -1175,12 +1233,13 @@ abbrev applierV3backend.AuthEnable.fuelSpecX : Prop :=
 
 /-- **`a.AuthDisable()` performs the model's step carrying `X`** (`AuthDisable.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.AuthDisable.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState),
     (∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.authDisableF en))) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.ownFlagR auth.authDisableF) ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
@@ -1196,12 +1255,13 @@ abbrev applierV3backend.AuthDisable.stepSpecX : Prop :=
 
 /-- **`a.UserDelete(r)` performs the model's step carrying `X`** (`UserDelete.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserDelete.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name : GoString),
     (∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.userDeleteF en name))) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userDeleteReqIs r name ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userDeleteReqIs r name ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.ownFlagR (fun en => auth.userDeleteF en name)) ∗
         apply.applyTok E ∗
@@ -1218,13 +1278,14 @@ abbrev applierV3backend.UserDelete.stepSpecX : Prop :=
 
 /-- **`a.UserChangePassword(r)` performs the model's step carrying `X`** (`UserChangePassword.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserChangePassword.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name pw hpw : GoString),
     auth.userKeysOk E.authMode hs →
     auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userChangePasswordReqIs r name pw hpw ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userChangePasswordReqIs r name pw hpw ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) ∗
         apply.applyTok E ∗
@@ -1240,13 +1301,14 @@ abbrev applierV3backend.UserChangePassword.stepSpecX : Prop :=
 
 /-- **`a.UserRevokeRole(r)` performs the model's step carrying `X`** (`UserRevokeRole.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserRevokeRole.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name role : GoString),
     auth.userKeysOk E.authMode hs →
     (∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.userRevokeRoleF en name role))) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userRevokeRoleReqIs r name role ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userRevokeRoleReqIs r name role ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.ownFlagR (fun en => auth.userRevokeRoleF en name role)) ∗
         apply.applyTok E ∗
@@ -1263,14 +1325,15 @@ abbrev applierV3backend.UserRevokeRole.stepSpecX : Prop :=
 
 /-- **`a.RoleDelete(r)` performs the model's step carrying `X`** (`RoleDelete.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.RoleDelete.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (role : GoString),
     (∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.roleDeleteF en role))) →
     (∀ s : auth.AuthState, auth.histLast E.authMode hs s → ∀ n : GoString, (s.users !! n).isSome →
       n.length ≤ backend.maxKeySize) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.roleDeleteReqIs r role ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.roleDeleteReqIs r role ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.ownFlagR (fun en => auth.roleDeleteF en role)) ∗
         apply.applyTok E ∗
@@ -1287,13 +1350,14 @@ abbrev applierV3backend.RoleDelete.stepSpecX : Prop :=
 
 /-- **`a.RoleRevokePermission(r)` performs the model's step carrying `X`** (`RoleRevokePermission.stepSpec`'s; nomode D3). -/
 abbrev applierV3backend.RoleRevokePermission.stepSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log)
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (role key rangeEnd : GoString),
     auth.roleKeysOk E.authMode hs →
     auth.stepOk E.authMode hs (auth.roleRevokePermissionR role key rangeEnd) →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.roleRevokePermissionReqIs r role key rangeEnd ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.roleRevokePermissionReqIs r role key rangeEnd ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM E.authMode hs (auth.roleRevokePermissionR role key rangeEnd) ∗
         apply.applyTok E ∗
@@ -1309,12 +1373,13 @@ abbrev applierV3backend.RoleRevokePermission.stepSpecX : Prop :=
 
 /-- **`a.AuthDisable()` in the mode `on γa`, from the fuel, carrying `X`** (`AuthDisable.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.AuthDisable.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.ownFlagR auth.authDisableF) ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
@@ -1331,12 +1396,13 @@ abbrev applierV3backend.AuthDisable.fuelSpecX : Prop :=
 
 /-- **`a.UserDelete(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserDelete.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserDelete.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name : GoString),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userDeleteReqIs r name ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userDeleteReqIs r name ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.userDeleteF en name)) ∗
         apply.applyTok E ∗
@@ -1354,12 +1420,13 @@ abbrev applierV3backend.UserDelete.fuelSpecX : Prop :=
 
 /-- **`a.UserChangePassword(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserChangePassword.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserChangePassword.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name pw hpw : GoString),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userChangePasswordReqIs r name pw hpw ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userChangePasswordReqIs r name pw hpw ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) ∗
         apply.applyTok E ∗
@@ -1375,12 +1442,13 @@ abbrev applierV3backend.UserChangePassword.fuelSpecX : Prop :=
 
 /-- **`a.UserRevokeRole(r)` in the mode `on γa`, from the fuel, carrying `X`** (`UserRevokeRole.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.UserRevokeRole.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name role : GoString),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.userRevokeRoleReqIs r name role ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userRevokeRoleReqIs r name role ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.userRevokeRoleF en name role)) ∗
         apply.applyTok E ∗
@@ -1398,12 +1466,13 @@ abbrev applierV3backend.UserRevokeRole.fuelSpecX : Prop :=
 
 /-- **`a.RoleDelete(r)` in the mode `on γa`, from the fuel, carrying `X`** (`RoleDelete.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.RoleDelete.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (role : GoString),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.roleDeleteReqIs r role ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.roleDeleteReqIs r role ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.ownFlagR (fun en => auth.roleDeleteF en role)) ∗
         apply.applyTok E ∗
@@ -1421,12 +1490,13 @@ abbrev applierV3backend.RoleDelete.fuelSpecX : Prop :=
 
 /-- **`a.RoleRevokePermission(r)` in the mode `on γa`, from the fuel, carrying `X`** (`RoleRevokePermission.fuelSpec`'s; nomode D3). -/
 abbrev applierV3backend.RoleRevokePermission.fuelSpecX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (role key rangeEnd : GoString),
     E.authMode = .on γa → receiptBound GF ≤ 2 ^ 48 →
+    G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ auth.roleRevokePermissionReqIs r role key rangeEnd ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.roleRevokePermissionReqIs r role key rangeEnd ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
         auth.capNextM (.on γa) hs (auth.roleRevokePermissionR role key rangeEnd) ∗
         apply.applyTok E ∗
@@ -1464,12 +1534,12 @@ def authnOut (γa : auth.AuthNames) (name : GoString) (resp : Loc) (err : GoInte
 (`1 ≤ x`: after the bootstrap conf change, P1 of #84 part 2 authnPos, 2026-12-08); the
 authority, `X` and `W` back as they were (it writes nothing), the result `authnOut`. -/
 abbrev applierV3backend.Authenticate.specX : Prop :=
-  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+  ∀ (G : Prop) (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (am : AuthenticateModel) (x : w64),
     E.authMode = .on γa → auth.tokPrefixOk am.simpleToken → 1 ≤ uint.Z x →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ authenticateIs r am ∗
+        apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ authenticateIs r am ∗
         ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗
         apply.applyTok E ∗
@@ -1493,7 +1563,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem applierV3backend.UserAdd.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserAdd.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs name nob hn hok
+  intro G E Ch X W p r log Pre Q Post info hs name nob hn hok hG
   wp_start as ⟨#Hb, #Hs, #Hr, #Hsure, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -1505,7 +1575,7 @@ theorem applierV3backend.UserAdd.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %name %nob [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %name %nob %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
   · iframe Hcap Hr Hsure; isplitr
     · ipureintro; exact hn
     ipureintro; exact hok
@@ -1548,7 +1618,7 @@ theorem applierV3backend.UserAdd.wp_stepX
 theorem applierV3backend.RoleAdd.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleAdd.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs name hn hok
+  intro G E Ch X W p r log Pre Q Post info hs name hn hok hG
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -1560,7 +1630,7 @@ theorem applierV3backend.RoleAdd.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %name [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %name %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
   · iframe Hcap Hr; isplitr
     · ipureintro; exact hn
     ipureintro; exact hok
@@ -1603,7 +1673,7 @@ theorem applierV3backend.RoleAdd.wp_stepX
 theorem applierV3backend.UserGrantRole.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserGrantRole.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs user role hn hb hok
+  intro G E Ch X W p r log Pre Q Post info hs user role hn hb hok hG
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -1615,7 +1685,7 @@ theorem applierV3backend.UserGrantRole.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %user %role [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %user %role %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
   · iframe Hcap Hr; isplitr
     · ipureintro; exact hn
     isplitr
@@ -1660,7 +1730,7 @@ theorem applierV3backend.UserGrantRole.wp_stepX
 theorem applierV3backend.RoleGrantPermission.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleGrantPermission.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs name w hn hok
+  intro G E Ch X W p r log Pre Q Post info hs name w hn hok hG
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -1672,7 +1742,7 @@ theorem applierV3backend.RoleGrantPermission.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %name %w [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %name %w %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
   · iframe Hcap Hr; isplitr
     · ipureintro; exact hn
     ipureintro; exact hok
@@ -1715,7 +1785,7 @@ theorem applierV3backend.RoleGrantPermission.wp_stepX
 theorem applierV3backend.AuthEnable.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.AuthEnable.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p log Pre Q Post info hs hon hok
+  intro G E Ch X W p log Pre Q Post info hs hon hok hG
   wp_start as ⟨#Hb, #Hs, Ho, HX, HW, Hw1, Hw2, Hw3, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -1727,7 +1797,7 @@ theorem applierV3backend.AuthEnable.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as %err ⟨HW, #HeI, %en, HPP, #Hv, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %hG [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as %err ⟨HW, #HeI, %en, HPP, #Hv, Hout⟩
   · iframe Hcap; isplitr
     · ipureintro; exact hon
     ipureintro; exact hok
@@ -1777,7 +1847,7 @@ theorem applierV3backend.AuthEnable.wp_stepX
 theorem applierV3backend.UserAdd.wp_fuelX
     (h : applierV3backend.UserAdd.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.UserAdd.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs name nob hM hb hn
+  intro G E Ch γa X W p r log Pre Q Post info hs name nob hM hb hn hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, Hsure, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -1787,7 +1857,7 @@ theorem applierV3backend.UserAdd.wp_fuelX
   obtain ⟨k, Hfk, Hlt⟩ := Hk
   have hok : auth.stepOk E.authMode hs (auth.stepOf (auth.userAddF name nob)) :=
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userAdd name nob hn) Hfk Hlt
-  iapply (h E Ch X W p r log Pre Q Post info hs name nob hn hok) $$ [Hr Hsure Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs name nob hn hok hG) $$ [Hr Hsure Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -1799,7 +1869,7 @@ theorem applierV3backend.UserAdd.wp_fuelX
 theorem applierV3backend.RoleAdd.wp_fuelX
     (h : applierV3backend.RoleAdd.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.RoleAdd.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs name hM hb hn
+  intro G E Ch γa X W p r log Pre Q Post info hs name hM hb hn hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -1809,7 +1879,7 @@ theorem applierV3backend.RoleAdd.wp_fuelX
   obtain ⟨k, Hfk, Hlt⟩ := Hk
   have hok : auth.stepOk E.authMode hs (auth.stepOf (auth.roleAddF name)) :=
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_roleAdd name hn) Hfk Hlt
-  iapply (h E Ch X W p r log Pre Q Post info hs name hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs name hn hok hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -1821,7 +1891,7 @@ theorem applierV3backend.RoleAdd.wp_fuelX
 theorem applierV3backend.UserGrantRole.wp_fuelX
     (h : applierV3backend.UserGrantRole.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.UserGrantRole.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs user role hM hb hu8
+  intro G E Ch γa X W p r log Pre Q Post info hs user role hM hb hu8 hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -1842,7 +1912,7 @@ theorem applierV3backend.UserGrantRole.wp_fuelX
     obtain ⟨h1, h2⟩ := auth.fuelOk_last γa hs k sta Hfk hl
     have := h2.roles user u hu
     omega
-  iapply (h E Ch X W p r log Pre Q Post info hs user role hn hroles hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs user role hn hroles hok hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -1854,7 +1924,7 @@ theorem applierV3backend.UserGrantRole.wp_fuelX
 theorem applierV3backend.RoleGrantPermission.wp_fuelX
     (h : applierV3backend.RoleGrantPermission.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.RoleGrantPermission.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs name w hM hb
+  intro G E Ch γa X W p r log Pre Q Post info hs name w hM hb hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -1868,7 +1938,7 @@ theorem applierV3backend.RoleGrantPermission.wp_fuelX
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.roleNames r hr
   have hok : auth.stepOk E.authMode hs (auth.roleGrantPermissionR name w) :=
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_roleGrantPermission name w) Hfk Hlt
-  iapply (h E Ch X W p r log Pre Q Post info hs name w hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs name w hn hok hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -1880,7 +1950,7 @@ theorem applierV3backend.RoleGrantPermission.wp_fuelX
 theorem applierV3backend.AuthEnable.wp_fuelX
     (h : applierV3backend.AuthEnable.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.AuthEnable.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p log Pre Q Post info hs hM hb
+  intro G E Ch γa X W p log Pre Q Post info hs hM hb hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, HOF, HX, Hrc, HW, Hw1, Hw2, Hw3, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -1891,7 +1961,7 @@ theorem applierV3backend.AuthEnable.wp_fuelX
   have hok : ∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.authEnableF en)) :=
     fun en => hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_authEnable en) Hfk Hlt
   have hon : E.authMode.isOn = true := by rw [hM]; rfl
-  iapply (h E Ch X W p log Pre Q Post info hs hon hok) $$ [Ho HX HW Hw1 Hw2 Hw3 Htt Hpre]
+  iapply (h G E Ch X W p log Pre Q Post info hs hon hok hG) $$ [Ho HX HW Hw1 Hw2 Hw3 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, #He, HW, %en, Hpost, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -1910,7 +1980,7 @@ theorem applierV3backend.Authenticate.wp_specX
     (hWV : context.WithValue.spec (GF := GF) (hG := hG))
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.Authenticate.specX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs am x hM hpre hx1
+  intro G E Ch γa X W p r log Pre Q Post info hs am x hM hpre hx1
   wp_start as ⟨#Hb, #Hs, #Hr, #HSplit, Hfr, Ho, HX, HW, Htt, Hpre⟩
   iunfold apply.mPre at Hpre
   icases Hpre with ⟨⟨%cr, Hsw⟩, Hll, HRD, Hres, %B, Hbk, Htk, #Hhook, Htie, Hcs⟩
@@ -2074,7 +2144,7 @@ theorem applierV3backend.Authenticate.wp_specX
 theorem applierV3backend.AuthDisable.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.AuthDisable.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p log Pre Q Post info hs hok
+  intro G E Ch X W p log Pre Q Post info hs hok hG
   wp_start as ⟨#Hb, #Hs, Ho, HX, HW, Hw1, Hw2, Hw3, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -2086,7 +2156,7 @@ theorem applierV3backend.AuthDisable.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as ⟨HW, %en, HPP, #Hv, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %hG [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as ⟨HW, %en, HPP, #Hv, Hout⟩
   · iframe Hcap; ipureintro; exact hok
   iapply wp_fupd
   wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
@@ -2120,7 +2190,7 @@ theorem applierV3backend.AuthDisable.wp_stepX
 theorem applierV3backend.UserDelete.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserDelete.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs name hok
+  intro G E Ch X W p r log Pre Q Post info hs name hok hG
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -2132,7 +2202,7 @@ theorem applierV3backend.UserDelete.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %name [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, %en, #Hv, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %name %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, %en, #Hv, Hout⟩
   · iframe Hcap Hr; ipureintro; exact hok
   iunfold auth.respOk at Hresp
   icases Hresp with ⟨%Hnn, Hhdr⟩
@@ -2173,7 +2243,7 @@ theorem applierV3backend.UserDelete.wp_stepX
 theorem applierV3backend.UserChangePassword.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserChangePassword.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs name pw hpw hn hok
+  intro G E Ch X W p r log Pre Q Post info hs name pw hpw hn hok hG
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -2185,7 +2255,7 @@ theorem applierV3backend.UserChangePassword.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %name %pw %hpw [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %name %pw %hpw %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
   · iframe Hcap Hr; isplitr
     · ipureintro; exact hn
     ipureintro; exact hok
@@ -2228,7 +2298,7 @@ theorem applierV3backend.UserChangePassword.wp_stepX
 theorem applierV3backend.UserRevokeRole.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserRevokeRole.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs name role hn hok
+  intro G E Ch X W p r log Pre Q Post info hs name role hn hok hG
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -2240,7 +2310,7 @@ theorem applierV3backend.UserRevokeRole.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %name %role [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, %en, #Hv, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %name %role %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, %en, #Hv, Hout⟩
   · iframe Hcap Hr; isplitr
     · ipureintro; exact hn
     ipureintro; exact hok
@@ -2283,7 +2353,7 @@ theorem applierV3backend.UserRevokeRole.wp_stepX
 theorem applierV3backend.RoleDelete.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleDelete.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs role hok hnm
+  intro G E Ch X W p r log Pre Q Post info hs role hok hnm hG
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -2295,7 +2365,7 @@ theorem applierV3backend.RoleDelete.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %role [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, %en, #Hv, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %role %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, %en, #Hv, Hout⟩
   · iframe Hcap Hr; isplitr
     · ipureintro; exact hok
     ipureintro; exact hnm
@@ -2338,7 +2408,7 @@ theorem applierV3backend.RoleDelete.wp_stepX
 theorem applierV3backend.RoleRevokePermission.wp_stepX
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleRevokePermission.stepSpecX (GF := GF) (hG := hG) := by
-  intro E Ch X W p r log Pre Q Post info hs role key rangeEnd hn hok
+  intro G E Ch X W p r log Pre Q Post info hs role key rangeEnd hn hok hG
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HX, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -2350,7 +2420,7 @@ theorem applierV3backend.RoleRevokePermission.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %role %key %rangeEnd [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %role %key %rangeEnd %hG [$Ho $HX $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
   · iframe Hcap Hr; isplitr
     · ipureintro; exact hn
     ipureintro; exact hok
@@ -2393,7 +2463,7 @@ theorem applierV3backend.RoleRevokePermission.wp_stepX
 theorem applierV3backend.AuthDisable.wp_fuelX
     (h : applierV3backend.AuthDisable.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.AuthDisable.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p log Pre Q Post info hs hM hb
+  intro G E Ch γa X W p log Pre Q Post info hs hM hb hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, HOF, HX, Hrc, HW, Hw1, Hw2, Hw3, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -2403,7 +2473,7 @@ theorem applierV3backend.AuthDisable.wp_fuelX
   obtain ⟨k, Hfk, Hlt⟩ := Hk
   have hok : ∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.authDisableF en)) :=
     fun en => hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_authDisable en) Hfk Hlt
-  iapply (h E Ch X W p log Pre Q Post info hs hok) $$ [Ho HX HW Hw1 Hw2 Hw3 Htt Hpre]
+  iapply (h G E Ch X W p log Pre Q Post info hs hok hG) $$ [Ho HX HW Hw1 Hw2 Hw3 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, #He, HW, %en, Hpost, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -2417,7 +2487,7 @@ theorem applierV3backend.AuthDisable.wp_fuelX
 theorem applierV3backend.UserDelete.wp_fuelX
     (h : applierV3backend.UserDelete.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.UserDelete.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs name hM hb
+  intro G E Ch γa X W p r log Pre Q Post info hs name hM hb hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -2427,7 +2497,7 @@ theorem applierV3backend.UserDelete.wp_fuelX
   obtain ⟨k, Hfk, Hlt⟩ := Hk
   have hok : ∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.userDeleteF en name)) :=
     fun en => hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userDelete en name) Hfk Hlt
-  iapply (h E Ch X W p r log Pre Q Post info hs name hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs name hok hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -2439,7 +2509,7 @@ theorem applierV3backend.UserDelete.wp_fuelX
 theorem applierV3backend.UserChangePassword.wp_fuelX
     (h : applierV3backend.UserChangePassword.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.UserChangePassword.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs name pw hpw hM hb
+  intro G E Ch γa X W p r log Pre Q Post info hs name pw hpw hM hb hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -2453,7 +2523,7 @@ theorem applierV3backend.UserChangePassword.wp_fuelX
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
   have hok : auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) :=
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name _) Hfk Hlt
-  iapply (h E Ch X W p r log Pre Q Post info hs name pw hpw hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs name pw hpw hn hok hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -2465,7 +2535,7 @@ theorem applierV3backend.UserChangePassword.wp_fuelX
 theorem applierV3backend.UserRevokeRole.wp_fuelX
     (h : applierV3backend.UserRevokeRole.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.UserRevokeRole.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs name role hM hb
+  intro G E Ch γa X W p r log Pre Q Post info hs name role hM hb hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -2479,7 +2549,7 @@ theorem applierV3backend.UserRevokeRole.wp_fuelX
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
   have hok : ∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.userRevokeRoleF en name role)) :=
     fun en => hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userRevokeRole en name role) Hfk Hlt
-  iapply (h E Ch X W p r log Pre Q Post info hs name role hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs name role hn hok hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -2491,7 +2561,7 @@ theorem applierV3backend.UserRevokeRole.wp_fuelX
 theorem applierV3backend.RoleDelete.wp_fuelX
     (h : applierV3backend.RoleDelete.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.RoleDelete.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs role hM hb
+  intro G E Ch γa X W p r log Pre Q Post info hs role hM hb hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -2506,7 +2576,7 @@ theorem applierV3backend.RoleDelete.wp_fuelX
     intro s hl n hn
     rw [hM] at hl
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
-  iapply (h E Ch X W p r log Pre Q Post info hs role hok hnames) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs role hok hnames hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn, #Hro⟩
   rw [hM]
@@ -2518,7 +2588,7 @@ theorem applierV3backend.RoleDelete.wp_fuelX
 theorem applierV3backend.RoleRevokePermission.wp_fuelX
     (h : applierV3backend.RoleRevokePermission.stepSpecX (GF := GF) (hG := hG)) :
     applierV3backend.RoleRevokePermission.fuelSpecX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs role key rangeEnd hM hb
+  intro G E Ch γa X W p r log Pre Q Post info hs role key rangeEnd hM hb hG
   iintro %Φ ⟨#Hpkg, #Hb, #Hs, Hr, HOF, HX, Hrc, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩ HΦ
   iunfold auth.authOwnFu at HOF
   icases HOF with ⟨Ho, Hf⟩
@@ -2532,7 +2602,7 @@ theorem applierV3backend.RoleRevokePermission.wp_fuelX
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.roleNames r hr
   have hok : auth.stepOk E.authMode hs (auth.roleRevokePermissionR role key rangeEnd) :=
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_roleRevokePermission role key rangeEnd) Hfk Hlt
-  iapply (h E Ch X W p r log Pre Q Post info hs role key rangeEnd hn hok) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
+  iapply (h G E Ch X W p r log Pre Q Post info hs role key rangeEnd hn hok hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #
   iintro !> %resp %err ⟨Htt, Hpost, #He, HW, Hout, Hrn, #Hro⟩
   rw [hM]

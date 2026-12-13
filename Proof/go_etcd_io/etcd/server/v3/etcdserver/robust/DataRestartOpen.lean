@@ -505,12 +505,12 @@ theorem dataKBStep_holds (o : DataO) (cl : DataCl GF) (IC : backend.Data → bac
 current one by the client's law, `γdb` and the tie framed. The form a live install's server side discharges (its old
 backend's commits after `SetBackend`, with `dataRetired o` in hand). -/
 theorem kbIcLaw_dataKBw (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO) (cl : DataCl GF)
-    (IC : backend.Data → backend.Data → IProp GF) :
-    kbIcLaw (GF := GF) γ P W Pk cl.KBc (dataICw o IC) ⊢ kbIcLaw γ P W Pk (dataKB o cl) (dataICw o IC) := by
+    (IC : backend.Data → backend.Data → IProp GF) {Hk : backend.Data → IProp GF} :
+    kbIcLaw (GF := GF) γ P W Pk cl.KBc (dataICw o IC) Hk ⊢ kbIcLaw γ P W Pk (dataKB o cl) (dataICw o IC) Hk := by
   iintro #Hl
   iunfold kbIcLaw at Hl
   iunfold kbIcLaw
-  iintro !> %Dl %Dn %S %X HK Ho
+  iintro !> %Dl %Dn %S %X HK Ho #HHk
   iunfold dataKB at HK
   icases HK with ⟨Hg, (#Hr | ⟨HK, HT⟩)⟩
   · imodintro
@@ -522,7 +522,7 @@ theorem kbIcLaw_dataKBw (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO
     · iunfold dataICw
       imodintro
       ileft; iexact Hr
-  imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
+  imod Hl $$ %Dl %Dn %S %X HK Ho HHk with ⟨HK, Ho, #Hic⟩
   imodintro
   iframe Ho Hic
   iunfold dataKB
@@ -533,14 +533,14 @@ theorem kbIcLaw_dataKBw (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO
 /-- **The client's certificate law lifts to the store's payload** (`kbIcLaw` at `cl.KBc` gives it at `dataKB o cl`, at
 the retirable certificate `dataICw o IC`: `γdb` and the tie `dataKBTie` are framed). -/
 theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO) (cl : DataCl GF)
-    (IC : backend.Data → backend.Data → IProp GF) :
-    kbIcLaw (GF := GF) γ P W Pk cl.KBc IC ⊢ kbIcLaw γ P W Pk (dataKB o cl) (dataICw o IC) := by
+    (IC : backend.Data → backend.Data → IProp GF) {Hk : backend.Data → IProp GF} :
+    kbIcLaw (GF := GF) γ P W Pk cl.KBc IC Hk ⊢ kbIcLaw γ P W Pk (dataKB o cl) (dataICw o IC) Hk := by
   iintro #Hl
   iapply kbIcLaw_dataKBw
   iunfold kbIcLaw at Hl
   iunfold kbIcLaw
-  iintro !> %Dl %Dn %S %X HK Ho
-  imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
+  iintro !> %Dl %Dn %S %X HK Ho #HHk
+  imod Hl $$ %Dl %Dn %S %X HK Ho HHk with ⟨HK, Ho, #Hic⟩
   imodintro
   iframe HK Ho
   iunfold dataICw

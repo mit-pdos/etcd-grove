@@ -269,7 +269,7 @@ theorem bk_metaReadTxAny (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG)
   iintro !> %Φ' !> HL HΦ'
   iunfold mvcc.bkRT at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hrRL d.γB d.P W Pk b rt qo) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hrRL d.γB d.P W Pk (fun _ => iprop(True)) b rt qo) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   icases rtHeld_fkRd d.γB d.P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
   ihave %Hwf := hvRd_wf d.γB d.P rv $$ [$Hhv $Hfk]
   iapply HΦ'
@@ -294,7 +294,7 @@ theorem bk_metaReadTxAny (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG)
   iintro !> %Φ'' !> Ht HΦ''
   iunfold mvcc.rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
-  wp_apply (hrRU d.γB d.P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  wp_apply (hrRU d.γB d.P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
   iapply HΦ''
   iunfold mvcc.bkRT
   iframe Hrd Ho
@@ -438,7 +438,7 @@ theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
   iintro !> %Φ' !> ⟨HL, Hfl⟩ HΦ'
   iunfold mvcc.bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hrRL d.γB d.P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hrRL d.γB d.P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   icases rtHeld_okRd d.γB d.P b rtx rv $$ Hh with ⟨Hh, #Hokr⟩
   icases okRd_open d.γB d.P rv 0 (okData d.P D) $$ [$Hfl $Hok $Hokr] with ⟨Hfl, %Hval⟩
   have hok : d.P.ok mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes = true := by
@@ -460,7 +460,7 @@ theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
   iintro !> %Φ'' !> ⟨Ht, Hfl⟩ HΦ''
   iunfold mvcc.rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
-  wp_apply (hrRU d.γB d.P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  wp_apply (hrRU d.γB d.P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
   iapply HΦ''
   iunfold mvcc.bkRTx
   iframe Hrd Ho Hfl

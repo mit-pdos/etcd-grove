@@ -173,14 +173,14 @@ theorem membership.RaftCluster.Recover.wp_proofFolded
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG) := by
-  intro shared c d W Pk r mem mem' qo lid cid lgc ms rp rm vp dp U Himg Hcond Hcl Hm1 Hm2
+  intro shared c d W Pk Pr r mem mem' qo lid cid lgc ms rp rm vp dp U Himg Hcond Hcl Hm1 Hm2
   cases shared
   rotate_left
   · -- shared: `Recover.spec`, `clusterBeOn` folded
     simp only [↓reduceIte] at Hcond ⊢
     obtain ⟨Hurl, Hsz', Hv⟩ := Hcond
     iintro %Φ ⟨#Hm, #Ha, #Hsch, HclBe, #HB, HRB, HTok, #Hnc, #Hrc, Hva, #Hlg, #Hcid, Hpool, Htt, Hmem⟩ HΦ
-    iapply (hRec c d W Pk r mem mem' U Himg Hurl Hsz' Hv Hcl Hm1 Hm2) $$ [HclBe Hva Hpool Htt HRB HTok Hmem]
+    iapply (hRec c d W Pk Pr r mem mem' U Himg Hurl Hsz' Hv Hcl Hm1 Hm2) $$ [HclBe Hva Hpool Htt HRB HTok Hmem]
     · iframe Hpool Htt HRB HTok Hmem; iframe #
       iunfold clusterBeOnU; iframe
     iintro !> ⟨HclBe, Hpool, Htt, HRB, HTok, Hmem⟩
@@ -232,7 +232,7 @@ theorem membership.RaftCluster.Recover.wp_proofFolded
   icases Hmem with ⟨%mp0, Hmf, -, %Hdom0, -⟩
   (try wp_auto)
   -- `c.UnsafeLoad()`, on the caller's reader slot
-  wp_apply (hUL c d W Pk r mem' mp0 rp vp dp qo Himg Hcl Hm1 Hm2)
+  wp_apply (hUL c d W Pk Pr r mem' mp0 rp vp dp qo Himg Hcl Hm1 Hm2)
     $$ [HclBe Hrd Ho HRB HTok Hmf Hrf Hvp Hdgf]
     as ⟨HclBe, Hrd, Ho, HRB, HTok, ⟨%ms', Hmem'⟩, ⟨%rp', Hrf, Hrm'⟩, ⟨%v, Hvf, Hv⟩, Hdgf⟩
   · iframe #; iframe

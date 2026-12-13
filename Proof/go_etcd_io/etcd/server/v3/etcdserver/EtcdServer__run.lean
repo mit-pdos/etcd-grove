@@ -78,9 +78,9 @@ is `ghostOf ⟨b, γ.a0⟩ (γ.pre ++ L)` for any `b`); the apply side's `pre` i
 after the batch over the ghost log, if it went along (no `γ.a0 = []`). -/
 theorem rnApR_dv (γ : RNNames GF) (γs : ServerRaftNames) (b : Nat) (hpre : γs.pre = [])
     (hraft : γs.raft = γ.node) (F ce : List EntryModel) :
-    rnApR (GF := GF) γ F ce = dvView γs (rnDv γ ce) (ghostOf ⟨b, γ.a0⟩ (γ.pre ++ F ++ ce)) := by
+    rnApR (GF := GF) γ F ce = dvView γs γ.k0 (rnDv γ ce) (ghostOf ⟨b, γ.a0⟩ (γ.pre ++ F ++ ce)) := by
   have hv : ∀ L, rnView (GF := GF) γ L =
-      srvCfgView γ.srv γ.nl [] (ghostOf ⟨b, γ.a0⟩ (γ.pre ++ L)) := fun _ => rfl
+      srvCfgView γ.srv γ.k0 γ.nl [] (ghostOf ⟨b, γ.a0⟩ (γ.pre ++ L)) := fun _ => rfl
   unfold rnApR rnDv dvView
   by_cases h : rnHands γ ce
   · rw [ite_eq_left h, ite_eq_left h, hv]
@@ -94,10 +94,10 @@ delivered log over Go's log through it (no `γ.a0 = []`). -/
 theorem rnApGive_dv (s : Loc) (γ : RNNames GF) (γs : ServerRaftNames) (b : Nat)
     (hpre : γs.pre = []) (hraft : γs.raft = γ.node) (F ce : List EntryModel) :
     srvRaftNodeCC (GF := GF) s γ.srv γ.nl ∗ rnApGive γ F ce ⊢
-      dvView γs (rnDv γ ce) (ghostOf ⟨b, γ.a0⟩ (γ.pre ++ F)) ∗
+      dvView γs γ.k0 (rnDv γ ce) (ghostOf ⟨b, γ.a0⟩ (γ.pre ++ F)) ∗
         dvRes s γs (rnDv γ ce) (γ.pre ++ F ++ ce) := by
   have hv : ∀ L, rnView (GF := GF) γ L =
-      srvCfgView γ.srv γ.nl [] (ghostOf ⟨b, γ.a0⟩ (γ.pre ++ L)) := fun _ => rfl
+      srvCfgView γ.srv γ.k0 γ.nl [] (ghostOf ⟨b, γ.a0⟩ (γ.pre ++ L)) := fun _ => rfl
   unfold rnApGive rnDv dvView dvRes
   by_cases h : rnHands γ ce
   · rw [ite_eq_left h, ite_eq_left h]
@@ -169,8 +169,8 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
             srvFrozenTerms C.γs (uint.nat C.ai₀ + 1) (A ++ ce) ∗
             rnWalHanded γn (uint.nat C.ai₀ + (A ++ ce).length))) ∗
         taSnapshotAddr apL ↦□ (null : Loc) ∗ taNotifycAddr apL ↦□ nc ∗
-        isNotify γnc nc (dvView C.ρ.raft dv (ghostOf rp (A ++ ce))) ∗ notifyRcv γnc ∗
-        dvView C.ρ.raft dv (ghostOf rp A) ∗ dvRes C.s C.ρ.raft dv (A ++ ce) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) C.ρ.raft.raft; nodeRunning n C.ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
+        isNotify γnc nc (dvView C.ρ.raft γn.k0 dv (ghostOf rp (A ++ ce))) ∗ notifyRcv γnc ∗
+        dvView C.ρ.raft γn.k0 dv (ghostOf rp A) ∗ dvRes C.s C.ρ.raft dv (A ++ ce) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) C.ρ.raft.raft; nodeRunning n C.ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
         es ↦*□ ceL ∗ entriesAt ceL ce ∗ batchCommittedIdx C.γr ce ∗ schedule.schedRunning γs ∗
         applyResRL lent K C k0 rp A ∗ srvWTPool C.E C.wt ∗ srvRLogLb C.ρ.raft (A ++ ce) ∗
         srvSnapDisk C.s C.γr ∗
@@ -1438,7 +1438,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     -- (R2d'a A10 item 4) over the ghost log (`rnApR_dv`/`rnApGive_dv`, no `γn.a0 = []`)
     have hp0' : γn.pre = [] := Hc0a.2.1
     have hrp : ρ.raft.pre = [] := by rw [← hpre]; exact hp0'
-    ihave #Hncb : isNotify γnc apv.notifyc' (dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ (A ++ ce))) $$ []
+    ihave #Hncb : isNotify γnc apv.notifyc' (dvView ρ.raft γn.k0 (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ (A ++ ce))) $$ []
     · have h := rnApR_dv (GF := GF) γn ρ.raft P.length hrp hnd0 A ce
       simp only [hp0', Ha0, List.nil_append] at h
       rw [← h]; iexact Hncb0
@@ -1486,7 +1486,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       iapply batchCommittedIdx_of_last Er.γr ai₀ A ce hidx $$ Hcl
     imod (schedule.savedProp_alloc iprop(applyResRL lent C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ k0 ⟨P.length, A₀⟩ (A ++ ce) ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)))
       with ⟨%post, #Hpost⟩
-    wp_apply hNJ γs _ _ iprop(R ∗ notifyRcv γnc ∗ dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ A)) Q
+    wp_apply hNJ γs _ _ iprop(R ∗ notifyRcv γnc ∗ dvView ρ.raft γn.k0 (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ A)) Q
         iprop(applyResRL lent C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ k0 ⟨P.length, A₀⟩ (A ++ ce) ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)) $$ [] as %j #Hj
     · iframe #
       iunfold schedule.jobFnSpec
@@ -1534,7 +1534,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       iapply HΦj
       iframe
     -- `sched.Schedule(f)`, tracked: `Q` the job's `Prev`, its `Post` saved as `post`
-    wp_apply hSch sci γs j iprop(R ∗ notifyRcv γnc ∗ dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ A)) Q
+    wp_apply hSch sci γs j iprop(R ∗ notifyRcv γnc ∗ dvView ρ.raft γn.k0 (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ A)) Q
         iprop(applyResRL lent C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ k0 ⟨P.length, A₀⟩ (A ++ ce) ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)) (some (Ps, pl, post))
       $$ [HR Hnrc Hdv Hq] as Hq
     · iframe #

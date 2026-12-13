@@ -319,7 +319,10 @@ theorem EtcdServer.snapshot.wp_proof
     · iframe #
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThread γ st)
         (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
-    · rw [mvcc.api.etcdStorage_reqD, HPkB0]; iexact Hreq
+    · rw [HPkB0]
+      -- (D11 (b) layer 2) the backend's relational request at its held resources is the storage's
+      iapply mvcc.api.storageReqD_of_commitReqD
+      iframe HbeB0 Hreq
     ihave Hkv' : □ mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
     · rw [← Hkveq]; imodintro; iexact Hiskv
     icases Hkv' with #Hkv'
@@ -427,7 +430,7 @@ theorem EtcdServer.snapshot.wp_proof
       -- (2026-10-31) the WAL contract's `SaveSnap`, at the apply thread's share of the WAL (wal-link L3: the
       -- contract and the reader token in the share)
       iunfold rnWalTokA at Hwt
-      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1⟩
+      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hbc⟩
       icombine Hstf Hst0 gives %Hsteq
       have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -457,7 +460,8 @@ theorem EtcdServer.snapshot.wp_proof
         omega
       ihave #HSaveSnap := walSaveSnapCH_spec _ γn.wal.h γn.ss si Hsieq q snap' pm DFrac.discard
         (memSnapMade ai at' c []).Metadata' al ufm
-        (fun _ => iprop(token γn.wal.app))
+        (fun Hs => iprop(walHistLb γn.wal.h (Hs ++ [WalOpG.snap (memSnapMade ai at' c []).Metadata' al]) ∗
+          token γn.wal.app))
         true HF2z HF2i (HF2e al) $$ Hsave
       have Hsieq0 := Hsieq
       simp only [interface.mkOk, GoInterface.ok.injEq] at Hsieq
@@ -506,13 +510,14 @@ theorem EtcdServer.snapshot.wp_proof
       ihave HAU := rnDurK_ownSnap_law_holds γn.node γn.id γn.walK γn.wal.h (memSnapMade ai at' c []).Metadata'
         lw e al (by simpa [memSnapMade] using hpos') (by simpa [memSnapMade] using He)
         (by simpa [memSnapMade] using Het) (by have h1 := Hfv.1; have h2 := Hfv.2.2.2.2.1; omega)
-        $$ Hdur Hwap Hwlb HsvW Hsdi Hsy1
+        $$ Hdur Hwap Hwlb HsvW Hsdi Hsy1 Hbc
+      ihave HAU := rnDurK_au_hist γn.node γn.id γn.walK γn.wal.h _ _ $$ Hdur HAU
       wp_bind (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty)
         go!"SaveSnap" #stp)) (Val #snap'))
       iapply HSaveSnap $$ [Hwo Hrdw HAU]
       · iframe Hwo Hrdw HAU; iframe #
       inext
-      iintro %serr ⟨%Hserr, Hwo, Hrdw, -, %Hsw, Hwap, -, #Hwrec⟩
+      iintro %serr ⟨%Hserr, Hwo, Hrdw, -, %Hsw, ⟨-, Hwap⟩, -, #Hwrec⟩
       subst Hserr
       (try wp_auto)
       -- (wal-link L3) `Release`, the WAL contract's law: the records read (`rnDur_read_au`)
@@ -531,7 +536,7 @@ theorem EtcdServer.snapshot.wp_proof
         · exact absurd (Hrel.1 γn.ss) h
       subst hrerr
       ihave Hwt : rnWalTokA γn (srvRAddr s) q $$ [Hwo Hwap Hrdw]
-      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo; ipureintro; exact Hsdo1
+      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo Hbc; ipureintro; exact Hsdo1
       (try wp_auto)
       wp_apply hGI pm DFrac.discard (memSnapMade ai at' c []).Metadata' $$ [] as -
       · iframe #

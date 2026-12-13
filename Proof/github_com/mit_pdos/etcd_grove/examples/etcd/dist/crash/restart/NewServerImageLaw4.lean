@@ -345,7 +345,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   -- the post: the error arm as is; on success, `builtI`'s `.image` row (`R.BuiltR` by `builtR.law`)
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %HE, HQo, Hwst, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
+    %k0, %HE, HQo, -, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok

@@ -55,10 +55,11 @@ abbrev storage.storage.Release.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
         snapDirInvH sd γd img Rm ∗
         □ (∀ j : w64, ⌜uint.Z j < uint.Z md.Index'⌝ -∗ Rm j) ∗
         WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ q ∗ WalFs.walSyncedLb dir γ.inc n ∗
-        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗
-            ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨cs, md.Index', t⟩ al)) ∧ i < n⌝ }> @ walAuMask, ∅
-          <{ WalFs.walDiskAtI dir γ.inc { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) md.Index') },
-            COMM Q d }> }}
+        (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+          AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗
+              ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨cs, md.Index', t⟩ al)) ∧ i < n⌝ }> @ walAuMask, ∅
+            <{ WalFs.walDiskAtI dir γ.inc { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) md.Index') },
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
       (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty @!!
         go!"Release")) (Val #sn))
     {{ (err : GoInterface), RET #err; storageRd p w ∗

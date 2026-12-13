@@ -338,13 +338,9 @@ theorem watchableStore.Restore.wp_api
     have hres : r.resumes = true := by rw [hru, hu]
     ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ []
     · simp only [kbReq]
-      iunfold bkReq
-      iright
-      iexists (lateW d'.gx), Pk'
-      iframe Hbk'
-      iapply backend.commitReqD_of_commitReq
+      -- (D11 (b) layer 2) the storage's request is the real backend's (`bkReq_of_req`)
       iunfold storageReq at Hreq
-      iexact Hreq
+      iapply bkReq_of_req $$ Hreq
     by_cases hf : f = func.nil
     · -- the hook unset (at any share): the caller's view shift
       subst hf
@@ -638,13 +634,9 @@ theorem store.Restore.wp_api
     have hres : r.resumes = true := by rw [hru, hu]
     ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ []
     · simp only [kbReq]
-      iunfold bkReq
-      iright
-      iexists (lateW d'.gx), Pk'
-      iframe Hbk'
-      iapply backend.commitReqD_of_commitReq
+      -- (D11 (b) layer 2) the storage's request is the real backend's (`bkReq_of_req`)
       iunfold storageReq at Hreq
-      iexact Hreq
+      iapply bkReq_of_req $$ Hreq
     by_cases hf : f = func.nil
     · -- the hook unset (at any share): the caller's view shift
       subst hf

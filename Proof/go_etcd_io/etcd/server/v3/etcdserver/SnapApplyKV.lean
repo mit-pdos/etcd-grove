@@ -200,7 +200,7 @@ theorem kvAuthM_snap {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       ipureintro; exact Hau
     iunfold srvAuthApplyResB
     iexists ast, d', batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)
-    simp only [snapE_authMode, snapE_Pk, snapE_f, snapE_RD, snapE_RW, snapE_RO, snapE_BkTie]
+    simp only [snapE_authMode, snapE_Pk, snapE_f, snapE_RD, snapE_RW, snapE_RO, snapE_BkTie, snapE_adminGate]
     try rw [hM]
     iframe Hauf Hrow
     isplitr

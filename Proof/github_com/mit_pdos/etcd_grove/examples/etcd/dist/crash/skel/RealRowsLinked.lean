@@ -62,7 +62,7 @@ def sameImage (D D' : backend.Data) : Prop := dataOf D = dataOf D'
 def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(∃ n : Nat, WalKeepR.walCodeRC (memberWalLoc (memberNameD d i)) γw
-    (memberClD c d bl).γ.cl (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) n)
+    (memberClD c d bl).γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) n)
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=

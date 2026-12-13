@@ -212,7 +212,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
         · iexact Huo
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
       iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-      · ipureintro; exact ⟨by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
+      · ipureintro; exact ⟨trivial, by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
       inext
@@ -333,7 +333,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
       · iexact Huo
     wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
     iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-    · ipureintro; exact ⟨by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
+    · ipureintro; exact ⟨trivial, by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
     inext
@@ -617,7 +617,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
         · iexact Huo
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
       iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-      · ipureintro; exact ⟨by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
+      · ipureintro; exact ⟨trivial, by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
       inext
@@ -738,7 +738,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       · iexact Huo
     wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
     iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-    · ipureintro; exact ⟨by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
+    · ipureintro; exact ⟨trivial, by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
     inext

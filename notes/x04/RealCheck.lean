@@ -40,7 +40,7 @@ snapshot names, the same as `X04.codeW`. -/
 def W18_codeWF (G : GooseGlobalGS .hasLC etcdDistGF)
     (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
     GooseLocalGS etcdDistGF → GName → GName → Loc → IProp etcdDistGF :=
-  codeWFM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberDataNU c d bl i).γsd
+  codeWFM (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i) (memberDataNU c d bl i).γsd
 
 /-- I-B. D19 (filled, T2 `skel/ImgRCode.lean`): the fresh data handle at `X04.extra`'s data names, image and
 eqD, at the member's lower bound (W24). -/

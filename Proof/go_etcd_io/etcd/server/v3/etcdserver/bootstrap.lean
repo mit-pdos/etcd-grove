@@ -226,11 +226,12 @@ theorem bootstrap.wp_proof
     icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
-    wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
@@ -271,13 +272,14 @@ theorem bootstrap.wp_proof
     wp_auto
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
+    icases Hnew with ⟨#HBS, #HSC, Hleft, -⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ihave Hbk : (bkl ↦ bk : IProp GF) $$ [Hbk]
     · rw [← hstob]; iexact Hbk
     ipersist Hbk
-    wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
+    wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne

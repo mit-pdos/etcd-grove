@@ -63,7 +63,7 @@ theorem srvDurKeep_unborn (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : W
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, -, Hst⟩
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, -⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hst', -, -, -⟩)

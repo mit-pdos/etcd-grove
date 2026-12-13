@@ -53,19 +53,19 @@ theorem wp_ci_swapRL {CP : w64 → w64 → w64 → IProp GF} (hSB : consistentIn
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
         isCI ci γ.ci CP ∗ inv applyN (consInv γ TRow.triv Lk) ∗ bootEnded γ ∗ applyThread γ s ∗
         ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
-        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
-        monoListIdxOwn γ.fut j (π', γc) ∗ (consLk γ Lk s ==∗ consLk γ Lk s' ∗ X)) -∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ lsOwn π' ∗ token γc ∗
+        monoListIdxOwn γ.fut j (π', γc) ∗ (lsOwn π' -∗ consLk γ Lk s ==∗ consLk (γ.withPh π') Lk s' ∗ X)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt ∗ X -∗
         Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
         (Val #be)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx, HW⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Hls, Htc, #Hidx, HW⟩ HΦ
   ihave #Ht : iprop(□ (TRow.triv (GF := GF)).IR s'.eff s'.p) $$ []
   · imodintro; itrivial
-  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Hst Hmt Hwr Htc HW]
+  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Hst Hmt Hwr Hls Htc HW]
   · iframe Hpkg Hci Hown Hrt
   iapply ci_swap_auRL (Rw := TRow.triv) γ s s' π' j γc (iprop(ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())) hk' hps' hok hle
-    Lk X $$ Hinv Ht Hend Hst Hmt Hwr Htc Hidx HW
+    Lk X $$ Hinv Ht Hend Hst Hmt Hwr Hls Htc Hidx HW
   iintro Hst Hreg Hfs HX Hown Hrt
   iapply HΦ
   iframe
@@ -453,10 +453,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod (ghostVar_alloc (GF := GF) sv.Metadata'.Index') with ⟨%γmt0, Hmt0⟩
   icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
+  -- (I-L, the fold) the new backend's counter at its opened stored index (the snapshot's); the batch lock's half is
+  -- dropped
+  imod (lsOwn_alloc (GF := GF) (uint.nat sv.Metadata'.Index')) with ⟨%γls0, Hls0, -⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
   -- (claim tie step 4) the new backend's claim ghost, at the image's claim
   imod (dghostVar_alloc (GF := GF) (claimOfP d.P D)) with ⟨%γck0, Hck0⟩
-  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0, metaRaftTermOf D, γck0⟩
+  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0, metaRaftTermOf D, γck0, γls0⟩
   -- (keepfix (c) S5) the image's stored pair, committed (the reload's and the new lock's row)
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
@@ -521,7 +524,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the opener's `K` (the announcement's pieces) out of the post; the rest is the store's, at
   -- `K := True` (`etcdStorage_open.law`'s `newPostKP`)
   iunfold backend.newPostKP at Hnew
-  icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRT, HnDl, HnFk, HnSr⟩
+  icases Hnew with ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRT, HnDl, HnFk, HnSr⟩
+  ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HnBS
   -- (the backend-model predicate stage, part 2) the new backend's hook values' bit, `true`: the
   -- snapshot's data holds the protocol's meta keys (`hmeta`)
   icases HnSr with ⟨HnFc, HnSr⟩
@@ -530,7 +534,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (fun _ => iprop(True))
       d'.be D $$ [HnV HnH HnRB HnRT HnDl HnFk HnFc HnSr]
   · iunfold backend.newPostKP
-    iframe HnB HnSC HnV HnH HnRB HnPool HnRT HnDl HnFk HnFc HnSr
+    iframe HnBS HnSC HnV HnH HnRB HnPool HnRT HnDl HnFk HnFc HnSr
   ihave #HhkAtN : backend.hooksAt d'.be (storage.hooksIface hk) $$ []
   · iexact HhkAt
   iunfold snapOpenK at HnK
@@ -545,6 +549,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #Hcipkg' : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
   let π' := futPhys π0 d'.γB
+  ihave Hls' : lsOwn (GF := GF) π' $$ [Hls0]
+  · iunfold lsOwn; iexact Hls0
   let s' : ApplyState := ⟨W64 0, sv.Metadata'.Index', sv.Metadata'.Index', false⟩
   -- (d6 round (B) B2, gap (ii)) the apply thread's KV resources and the old backend's share split before the swap: the swap
   -- lends the link with the thread's lend halves (`srvLink_lendU`), which come back at the restore's relink
@@ -559,10 +565,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       (srvLink γr.raft.raft ρ.lw)
       iprop(unbumpWit ρ.lw ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
         ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p)))
-    $$ [Hst Hown Hmt0b Hwr0 Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
-  · iframe #; iframe Hst Hown Hmt0b Hwr0 Htcf Hrtm
-    iintro HL
-    imod srvLink_lendU γ γr.raft.raft ρ.lw st s' rfl $$ [$Hlh $Hub $HL] with ⟨Hub, HL, HX⟩
+    $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
+  · iframe #; iframe Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm
+    iintro Hls HL
+    imod srvLink_lendU γ γr.raft.raft ρ.lw π' st s' rfl $$ [$Hlh $Hub $Hls $HL] with ⟨Hub, HL, HX⟩
     imodintro
     iframe HL Hub HX
   -- the new backend's payment rights, back from the futures: its write-back tokens, its open
@@ -780,7 +786,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     isplitl [HrtM HokO]
     · iframe HokO; iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
     iintro !> %Φ' !> - HΦ'
-    wp_apply (hRTx d'.γB d'.P _ _ d'.be) $$ [$HnBC] as %rt #Hrtf
+    wp_apply (hRTx d'.γB d'.P _ _ (fun _ => iprop(True)) d'.be) $$ [$HnBC] as %rt #Hrtf
     iapply HΦ'
     iapply (bk_claimReadTxV hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt D)
     iframe HbkpkgC HschpkgC HnBC Hrtf HokPC
@@ -838,11 +844,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     isplitl []
     · iexact HtpE
     · imodintro; iapply HWltR $$ %(mvccLeases E.γ) %id %tr %hm
+  ihave HU0 := backend.rbUpdS_true (GF := GF) (fun _ => True) (backend.rbData d.P D)
+    ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))
   wp_apply hLR lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (1 : Qp).half
-      (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE
+      (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE (fun _ => iprop(True))
       trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem hcap
-    $$ [HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE]
+    $$ [$HU0 HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE]
     as ⟨HnLe, HlOwn, HEvP, #HRq', HlRv, Hro, HnOh, HehE, HnRB, -⟩
   · -- (2026-11-02, the backend-auth-split stage) at every bucket (`rbOwn` is `rbPart ⊤`): the
     -- lessor, first on the new backend, gives its tracked buckets idle (`rbOwnIn ⊤`)
@@ -1075,7 +1083,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iframe Hend
     iExactEq Hinv; rfl
   wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
-  wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be
+  wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (fun _ => iprop(True)) d'.be
       (1 : Qp).half func.nil g $$ [HnOh HnH Hwb1] as ⟨HnOh, HnH⟩
   · iframe #; iframe HnOh HnH
     iunfold backend.wbTok; iexact Hwb1
@@ -1120,7 +1128,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (fun _ h1 h2 => h2 h1)).1 $$ HnTok with ⟨HnTokM, HnTok⟩
   imod backend.rbClaimToks_noClaim d'.γB d.P membership.memberBkts _ $$ HnTokM with #HnNC
   ihave #HnRO : srvBeRO (GF := GF) d' $$ []
-  · iunfold srvBeRO; iexists d'.gx, _; rw [hP']
+  · iunfold srvBeRO; iexists d'.gx, _, (fun _ => iprop(True)); rw [hP']
     isplitr
     · iexact HnB
     isplitr
@@ -1144,7 +1152,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (wal-link L3) the WAL contract's `Release` law, at the apply thread's share (`rnWalTokA`): the
   -- records read (`rnDur_read_au`), the snapshot's record from `notifyc`'s first receive
   iunfold rnWalTokA at HwT
-  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1⟩
+  icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #HbcA⟩
   icombine Hstpf Hst0 gives %Hsteq
   have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -1174,7 +1182,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     · exact absurd (hsop.1 γw.ss) h
   subst hrerr
   ihave HwT : rnWalTokA γw (srvRAddr s) q $$ [Hwo Hwap Hrdw]
-  · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo; ipureintro; exact Hsdo1
+  · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo HbcA; ipureintro; exact Hsdo1
   (try wp_auto)
   -- `s.alarmStore.Recover(schema.NewAlarmBackend(lg, newbe))`: the alarm store on the new backend
   wp_apply hInfo $$ []
@@ -1314,7 +1322,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iapply (rdStock_split2 _).2
     iframe
   iunfold srvBeRO at HoRO
-  icases HoRO with ⟨%gxo, %Pko, #HoB, -⟩
+  icases HoRO with ⟨%gxo, %Pko, %Pro, #HoB, -⟩
   wp_apply wp_fork $$ [oldbe HoO1]
   · wp_apply wp_with_defer as %defer2 defer2
     (try wp_auto)
@@ -1324,8 +1332,12 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- (R2b-3c part 2) the old backend with its stop channels, at their client resources
     iunfold srvStopChans at HoSC
     icases HoSC with ⟨#HbC, #HsC⟩
-    wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P)) d.be
-      iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
+    ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be $$ HbC
+    -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request
+    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P))
+      d.be $$ HbC with ⟨%Pkh, %Sv, %HkC, #HbS⟩
+    wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P)) Pkh Sv
+      (fun _ => iprop(True)) HkC d.be iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
     · iframe #; iframe HoO1
       isplitr
       · itrivial
@@ -1360,7 +1372,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases (rbOwnIn_keep_split (GF := GF) E.authMode d'.γB _).1 $$ HnRB
     with ⟨HnRC, HnRB⟩
   ihave HnRB := backend.rbOwnIn_part (GF := GF) _ _ _ $$ HnRB
-  wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+  wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (fun _ => iprop(True))
       ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI (membership.memUrls (memBoot γr.raft.raft.boot)) himg' hurl hmsz hvoters
       (by rw [hP']; exact hmbP.2.2) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
     $$ [HnCl HnPl HthT HnRC HnTokC HoMem] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem⟩
@@ -1562,9 +1574,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iframe Hrcv HthT Hboot Hrtm Hclh Hle
   ihave HnPl : backend.bkRPool (GF := GF) d'.γB d'.P d'.be $$ [HnPl]
   · rw [hP']; iexact HnPl
-  ihave #HnB2 : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be $$ []
-  · rw [hP']; iexact HnB
+  ihave #HnB2 : backend.isBackendS (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) iprop(True)
+      d'.be $$ []
+  · rw [hP']; iexact HnBS
   ihave #HnSz2 : mvcc.keySized (GF := GF) d'.γB d'.P d'.be $$ []
   · iapply HkSz'
   -- (R2b-3d) the new backend's file at the backend path (`OpenSnapshotBackend`'s)

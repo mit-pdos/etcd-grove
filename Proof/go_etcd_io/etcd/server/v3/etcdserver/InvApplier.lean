@@ -608,6 +608,19 @@ instance epCsVoters_persistent (γs : ServerRaftNames) (cs : Loc) :
     Persistent (epCsVoters (GF := GF) γs cs) := by
   unfold epCsVoters; infer_instance
 
+/-- (invariant **I-N**; member-start lead 14, 2026-12-12) **`ep.confState` reports the membership `M`** (persistent): a
+read-only conf state of `M`, raft's answer to a validated conf change (`applyConfChange`): the applied members'
+(`srvCCPre`'s `m'`), a prefix of the voters inside the bootstrap batch at a restart. `epCsVoters` at the voters. -/
+def epCsIs (cs : Loc) (M : Membership) : IProp GF :=
+  iprop(∃ c : ConfStateM, csPts cs DFrac.discard c false ∗ ⌜confStateIs c M⌝)
+
+instance epCsIs_persistent (cs : Loc) (M : Membership) : Persistent (epCsIs (GF := GF) cs M) := by
+  unfold epCsIs; infer_instance
+
+/-- (I-N) `epCsVoters` is `epCsIs` at the voters' membership. -/
+theorem epCsVoters_eq (γs : ServerRaftNames) (cs : Loc) :
+    epCsVoters (GF := GF) γs cs = epCsIs cs (Membership.simple γs.raft.cfg) := rfl
+
 /-- The initial backend's configuration is available until the cursor reaches
 its log length. Installing a later snapshot clears the pointer. -/
 def epReplayCfg (ep : Loc) (γs : ServerRaftNames) (base cursor : Nat) : IProp GF :=
@@ -893,7 +906,8 @@ persistent), from which a reader of `s.bemu` checks out its slot with its thread
 every write to them goes through the batch transaction, so no Go code needs their claim) and in its table: what
 `MustReadMembersFromBackend`'s read takes (`ValidateConfigurationChange`'s, `Recover`'s). -/
 def srvBeRO (d : mvcc.KBReal) : IProp GF :=
-  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be ∗
+  iprop(∃ (gx : GName) (Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P (mvccW gx) Pk d.be Pr ∗
     backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be ∗
     backend.rbNoClaim d.γB d.P membership.memberBkts ∗
     ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝)
@@ -1274,7 +1288,10 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
       lgh ∗
     backend.hooksAt B.be (storage.hooksIface bh) ∗
-    backend.isBackend B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be ∗
+    -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s), for the
+    -- commit requests the hooks serve (`commitReq_freeze`)
+    backend.isBackendS B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P))
+      (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) iprop(True) B.be ∗
     □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
@@ -1402,8 +1419,8 @@ theorem isServer_lm (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
 theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff (GF := GF)⌝ := by
   iintro #H
   iunfold srvBeRO at H
-  icases H with ⟨%gx, %Pk, #Hb, -⟩
-  iapply backend.isBackend_etcdVerifyOff $$ Hb
+  icases H with ⟨%gx, %Pk, %Pr, #Hb, -⟩
+  iapply backend.isBackend_etcdVerifyOff (Pr := Pr) $$ Hb
 
 /-- **The share invariant's namespace** (d6 §13.10.4, B3, 2026-12-06). -/
 def shareN : Namespace := nroot .@ "srvShare"

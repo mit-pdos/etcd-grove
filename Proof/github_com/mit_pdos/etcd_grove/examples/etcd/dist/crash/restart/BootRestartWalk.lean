@@ -686,8 +686,9 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HB
     wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be (some i0)) $$ [Hopen]
+      (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
@@ -730,8 +731,9 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HB
     wp_apply (hC.hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be (some i0)) $$ [Hopen]
+      (fun _ => iprop(True)) d.be (some i0)) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq

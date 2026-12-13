@@ -373,6 +373,8 @@ theorem member.opOwnSnap.wp_proof (wp_choose : rnd.choose.spec (GF := GF) (hG :=
           tOrOwn γ (tRaiseNames (tSnapO o a ta) a) none))) $$ [H14 Hau]
       as %err ⟨H14, %dq, %hdq, H12, H11⟩
     · iframe; iframe #
+      iapply go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.au_nc
+      iexact Hau
     subst dq
     iapply fupd_wp
     imod walOpenWS_reclaim (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) γs $$ [H14 Hlc1]

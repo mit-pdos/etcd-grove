@@ -110,7 +110,7 @@ theorem apply.applierV3backend.Compaction.wp_proof
   ihave Hau := HauC $$ %log %crev %rev %Hadm.2 Hw Hcro HCp
   iunfold srvApi.auCompact at Hau
   ihave #Hcq : mvcc.api.storageReq B (E.Pk B) iprop(True) iprop(True) $$ []
-  · rw [mvcc.api.etcdStorage_req]; iapply backend.commitReq_true
+  · iapply mvcc.api.storageReq_true
   ihave Hkv' : □ mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
   · rw [← Hkveq]; imodintro; iexact Hkv
   icases Hkv' with #Hkv'

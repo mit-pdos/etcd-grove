@@ -63,9 +63,9 @@ open WalKeepR in
 owner, at both disk states), the area's persistent part `walAreaKeepU ℓ a`, the store's record of its history at rest
 `histAtR`, code's half of the abstract state, and code's half of the pin at the open tie of a WAL handle `wh` over the
 area `a` whose Go pointer is `h` (`storeR_handleStep`'s post). Persistent but for the two halves; no crash right. -/
-def walCodeOR (ℓ : WalU.WalLoc) (γw : GName) (cl : Cluster) (sd : w64 → IProp GF) (h : Loc) : IProp GF :=
+def walCodeOR (ℓ : WalU.WalLoc) (γw : GName) (cl : Cluster) (nid : w64) (sd : w64 → IProp GF) (h : Loc) : IProp GF :=
   iprop(∃ (a : WalA GF) (wh : WalH GF), ⌜wh.toWalA = a ∧ wh.w = h⌝ ∗
-    storeInvR a γw cl sd ∗ WalU.walAreaKeepU ℓ a ∗ (∃ Hs0 : WalHist, □ histAtR γw Hs0) ∗
+    storeInvR a γw cl nid sd ∗ WalU.walAreaKeepU ℓ a ∗ (∃ Hs0 : WalHist, □ histAtR γw Hs0) ∗
     (∃ w : Robust.WalAbs, walAbsU (GF := GF) γw (1 : Qp).half w) ∗
     ghostVar (GF := GF) (WalU.auxOf γw).2.1 (1 : Qp).half
       ((wh.γ.inc, some (wh.γ.inc, wh.γh, wh.md)) : PinR))
@@ -79,12 +79,12 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **`ImgR.CodeWF` at a member** (I-W; W18): `walCodeOR` at the generation's heap in the deployment's context, the
-member's WAL location `ℓ` and cluster `cl`, with the store's certificates at the data store's floor `γf` and the
+member's WAL location `ℓ`, cluster `cl` and raft id `nid` (`storeInvR`'s, as `X04.codeW`), with the store's certificates at the data store's floor `γf` and the
 member's snapshot location `γsd` (`bkImage.srvSnapSd γsd γf`, as the restart's `X04.codeW`). -/
-def codeWFM (ℓ : WalU.WalLoc) (cl : Cluster) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) (h : Loc) :
+def codeWFM (ℓ : WalU.WalLoc) (cl : Cluster) (nid : w64) (γsd : GName) (L : GooseLocalGS GF) (γw γf : GName) (h : Loc) :
     IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  walCodeOR ℓ γw cl (bkImage.srvSnapSd γsd γf) h
+  walCodeOR ℓ γw cl nid (bkImage.srvSnapSd γsd γf) h
 
 end walM
 

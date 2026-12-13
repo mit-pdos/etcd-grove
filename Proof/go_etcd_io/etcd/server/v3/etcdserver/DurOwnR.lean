@@ -53,11 +53,11 @@ nothing of the vacancy, so it is the same whether `RestartNode` has taken it or 
 either way, `InvNodeRule`). -/
 theorem durOwn_crash (hcrash : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
     (h : WalH GF) (E : CoPset) (Φ : WalHist → StorContents → IProp GF)
-    (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    (hE1 : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN) :
     letI := srvStor (GF := GF) γn;
     ⊢ durOwnR γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗
-      (∀ (Hs : WalHist) (n : Nat), ⌜n = 0 → snapLone Hs⌝ -∗
-        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
+      (∀ (Hs : WalHist) (n : Nat), ⌜n = 0 → snapLone Hs⌝ -∗ walBcK νk.bc Hs -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
@@ -72,7 +72,7 @@ theorem durOwn_crash (hcrash : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id 
   iintro Ho #Hcl Hlc Hcr Hcb
   unfold durOwnR
   icases Ho with ⟨#Hinv, Htk, Hct⟩
-  iapply (hcrash γn id νk h E Φ hE1 hE2) $$ Hinv Hcl Hlc Hcr Htk Hct Hcb
+  iapply (hcrash γn id νk h E Φ hE1 hE2 hE3) $$ Hinv Hcl Hlc Hcr Htk Hct Hcb
 
 /-- (I-R, I-W) The durability invariant's namespace lies outside the cluster's (`RestartNode`'s update mask). -/
 theorem rnDurKN_srvClusterN : (↑rnDurKN : CoPset) ⊆ ⊤ \ ↑srvClusterN := fun x hx =>
@@ -98,7 +98,7 @@ theorem durOwn_restartAU (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : Wa
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨Hv, Hok⟩
   iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
+  icases Hinv with ⟨-, #Hinv, -⟩
   iauintro
   unfold atomic_acc
   imod inv_acc rnDurKN_srvClusterN $$ Hinv with ⟨Hi, Hclose⟩

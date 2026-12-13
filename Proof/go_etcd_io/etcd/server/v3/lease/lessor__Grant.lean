@@ -45,8 +45,8 @@ theorem lease.lessor.Grant.wp_proof
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Grant.spec (GF := GF) (hG := hG) := by
-  intro lp γl id ttl L I0 P f T Ln R Rb rb Pre Q Post U w ε τ0
-  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, #Hrb, Hwgd, #HttlW⟩
+  intro lp γl id ttl L I0 P f T Ln R Rb RbP rb Pre Q Post U w ε τ0
+  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, #Hrb, Hwgd, #HttlW, HRbP⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -273,9 +273,10 @@ theorem lease.lessor.Grant.wp_proof
     subst Hbb
     (try wp_auto)
     ihave Hln := Hln $$ Hb
-    wp_apply (hPersist l b P f T R Rb rb Pre Q Post id (grantTTL mt ttl) (W64 0) DFrac.discard
+    ihave HRbP := HRbP $$ %hokR Hmt
+    wp_apply (hPersist l b P f T R Rb RbP rb Pre Q Post id (grantTTL mt ttl) (W64 0) DFrac.discard
       DFrac.discard (DFrac.own 1))
-      $$ [$Hpkg $Hbk $Hcs $Hwtk $Hrtk $HRb $HID $Httl $Hrem] as ⟨HPost, Hrtk, HRb, -, -, Hrem⟩
+      $$ [$Hpkg $Hbk $Hcs $Hwtk $Hrtk $HRb $HRbP $HID $Httl $Hrem] as ⟨HPost, Hrtk, HRb, -, -, Hrem⟩
     (try wp_auto)
     iunfold go_etcd_io.etcd.server.v3.storage.backend.histSpec at Hhts
     icases Hhts with #Hhts

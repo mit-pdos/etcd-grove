@@ -19,8 +19,9 @@ transport's peers. What it needs beyond the apply environment:
   the removed map's writer half (`rcRemovedOwn`).
 * `ccPeersAfter v3 lid m bk rs`: the peers' ids after the change: a `RemoveNode` that passes the
   validation (`ccValidOn`, or no `v3`) removes its node (`transport.RemovePeer`); (2026-12-12, ledger
-  4d3ef33b1ec) a validated `AddNode` with `v3` of a node neither the local member `lid` nor a peer adds it
-  (`transport.AddPeer` of a new id: the boot batch's replay at a restart inside it).
+  4d3ef33b1ec) an `AddNode` that passes the validation (2026-12-12, member-start lead 10: `ccValidOn`, or no `v3`,
+  as Go, `server.go:2045-2088`), not a promotion, of a node neither the local member `lid` nor a peer adds it
+  (`transport.AddPeer` of a new id: the boot batch's entries past the backend's index at a restart inside it).
 -/
 module
 
@@ -66,7 +67,8 @@ def ccPeersAfter (v3 : Bool) (lid : w64) (m : ConfChangeM) (bk : GMap GoString b
     trIds :=
   if m.type = W32 1 ∧ (v3 = false ∨ membership.ccValidOn bk m = true) then
     rs.filter (· != m.nodeId)
-  else if m.type = W32 0 ∧ v3 = true ∧ membership.ccValidOn bk m = true ∧ m.nodeId ≠ lid ∧ m.nodeId ∉ rs then
+  else if m.type = W32 0 ∧ (v3 = false ∨ membership.ccValidOn bk m = true) ∧
+      membership.ccIsPromote m.context = false ∧ m.nodeId ≠ lid ∧ m.nodeId ∉ rs then
     rs ++ [m.nodeId]
   else rs
 
@@ -79,11 +81,15 @@ theorem ccPeersAfter_sup (v3 : Bool) (lid : w64) (m : ConfChangeM) (bk : GMap Go
   · exact List.mem_append_left _ hf
   · exact hf
 
-/-- **The transport's peers cover the other boot members** (D43 M5d/M5e; 2026-10-30, the repair,
-D3: static membership after boot, so for good; until then, in the dynamic mode, until the boot
-entries were applied). -/
-def srvPeersCover (γs : ServerRaftNames) (lid : w64) (_A : List EntryModel) (prs : trIds) : Prop :=
-  ∀ f, f ∈ γs.raft.cfg → f ≠ lid → f ∈ prs
+/-- (invariant **I-R**) **The transport's peers cover the other applied members** (D43 M5d/M5e): every member of
+the rest model at the applied log `A` (from the first `k0` boot members, `restModelAt`) other than the local one
+`lid` is a peer. (2026-12-12, member-start lead 10, ledger "`srvPeersCover` over the members": until then every voter
+but `lid`, false at a restart inside the bootstrap batch, where `Members()` adds only the recovered members' peers
+and the replayed boot entries' `applyConfChange` adds the rest, `server.go:449-453,2085-2087`; outside the batch the
+members are the voters, `srvMemOk`.) -/
+def srvPeersCover (γs : ServerRaftNames) (c0 : w64) (lid : w64) (k0 : Nat) (A : List EntryModel) (prs : trIds) :
+    Prop :=
+  ∀ f, ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! f).isSome = true → f ≠ lid → f ∈ prs
 
 /-- **The in-memory members stay among the boot configuration's** (D43 M5e: what keeps
 `AddMember`'s bound, `size ≤ 2 ^ 62`): the members of the rest model at the applied log are
@@ -97,33 +103,39 @@ def srvMemOk (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel)
   (∀ k, ((restModelAt c0 γs.raft.boot k0 (γs.pre ++ A)).mem !! k).isSome = true → k ∈ γs.raft.cfg) ∧
     GMap.size γs.raft.cfg ≤ 2 ^ 20 ∧ srvMemCover γs c0 k0 A
 
-/-- A normal entry keeps the members' ids. -/
-theorem restEntry_normal_memKeys (c0 : w64) (m : EntryModel) (r : apply.RestM) (ht : m.typ = W32 0)
-    (k : w64) : ((restEntry c0 m r).mem !! k).isSome = (r.mem !! k).isSome := by
-  unfold restEntry
-  rw [if_pos ht]
-  split
-  · rfl
-  · split
-    · rename_i rq _
-      unfold apply.restAfter
-      split
-      · unfold apply.restSetVersion; split <;> rfl
-      · split
-        · rename_i a _
-          unfold apply.restUpdateAttrs
-          split
-          · rfl
-          · rename_i mm hl
-            have hins : ((r.mem.insert a.memberID (mm.withAttrs a)) !! k).isSome = (r.mem !! k).isSome := by
-              by_cases hk : a.memberID = k
-              · subst hk; rw [GMap.lookup_insert, hl]; rfl
-              · rw [GMap.lookup_insert_ne _ _ hk]
-            split
-            · exact hins
-            · exact hins
-        · rfl
-    · rfl
+/-- (invariant **I-N**; member-start lead 11, 2026-12-12) **Past the bootstrap batch the applied members' ids are the
+voters** (`srvMemOk`: members ⊆ voters, and its cover once the applied log holds the boot log). -/
+theorem srvMemIds_full (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel)
+    (hm : srvMemOk γs c0 k0 A) (hb : srvBootPast γs k0 A) :
+    srvMemIds c0 γs.raft.boot k0 (γs.pre ++ A) = γs.raft.cfg :=
+  GMap.set_eq fun x => (srvMemIds_elem _ _ _ _ x).trans ⟨hm.1 x, hm.2.2 hb x⟩
+
+/-- (I-N) The applied members' ids are among the voters (`srvMemOk`). -/
+theorem srvMemIds_sub (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel)
+    (hm : srvMemOk γs c0 k0 A) : srvMemIds c0 γs.raft.boot k0 (γs.pre ++ A) ⊆ γs.raft.cfg :=
+  (GMap.elem_of_subseteq _ _).2 fun x hx => hm.1 x ((srvMemIds_elem _ _ _ _ x).1 hx)
+
+/-- (I-N) **The applied members' membership is valid once it has a member**: its ids are voters (`srvMemOk`), none
+`0`, at most `2 ^ 20` of them. -/
+theorem srvMemIds_valid [GooseSemantics] [GooseInterp] [GoGlobalContext] (γs : ServerRaftNames) (c0 : w64) (k0 : Nat) (A : List EntryModel)
+    (hm : srvMemOk γs c0 k0 A) (h0 : W64 0 ∉ γs.raft.cfg)
+    (hne : srvMemIds c0 γs.raft.boot k0 (γs.pre ++ A) ≠ ∅) :
+    (Membership.simple (srvMemIds c0 γs.raft.boot k0 (γs.pre ++ A))).Valid := by
+  have hs := GMap.subseteq_size (srvMemIds_sub γs c0 k0 A hm)
+  refine Membership.simple_valid _ hne (fun h => h0 ((GMap.elem_of_subseteq _ _).1 (srvMemIds_sub γs c0 k0 A hm) _ h)) ?_
+  have := hm.2.1
+  omega
+
+/-- **The voters form gives the cover** (members ⊆ voters, `srvMemOk`). -/
+theorem srvPeersCover_of_cfg (γs : ServerRaftNames) (c0 lid : w64) (k0 : Nat) (A : List EntryModel) (prs : trIds)
+    (hm : srvMemOk γs c0 k0 A) (h : ∀ f, f ∈ γs.raft.cfg → f ≠ lid → f ∈ prs) : srvPeersCover γs c0 lid k0 A prs :=
+  fun f hf hne => h f (hm.1 f hf) hne
+
+/-- `srvPeersCover_of_cfg`, with the members' facts kept (the producers' pure pair). -/
+theorem srvPeersCover_and_of_cfg (γs : ServerRaftNames) (c0 lid : w64) (k0 : Nat) (A : List EntryModel)
+    (prs : trIds) (h : ∀ f, f ∈ γs.raft.cfg → f ≠ lid → f ∈ prs) (hm : srvMemOk γs c0 k0 A) :
+    srvPeersCover γs c0 lid k0 A prs ∧ srvMemOk γs c0 k0 A :=
+  ⟨srvPeersCover_of_cfg γs c0 lid k0 A prs hm h, hm⟩
 
 theorem putIn_present (r : apply.RestM) (n' k v n : GoString) (h : (r.bk.lookup n).isSome) :
     ((r.putIn n' k v).bk.lookup n).isSome := by
@@ -639,7 +651,7 @@ def srvApRes (s : Loc) (γr : ReadNames) (k0 : Nat) (A : List EntryModel) : IPro
     srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
     membership.rcCidAddr cl ↦□ cid ∗
     ccMembRes γr.raft cl tl lid prs k0 A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
-    ⌜srvPeersCover γr.raft lid A prs ∧ srvMemOk γr.raft γr.kv.c0 k0 A⌝ ∗ srvDynLog γr.raft lid)
+    ⌜srvPeersCover γr.raft γr.kv.c0 lid k0 A prs ∧ srvMemOk γr.raft γr.kv.c0 k0 A⌝ ∗ srvDynLog γr.raft lid)
 
 /-- (2026-11-05, R2b-3d stage 5c) **The right to stop the server `s`'s transport** (the server's
 raft environment's `ST`, `srvErM`): the transport in `s`'s raft wrapper, live (`trLive`, what
@@ -771,7 +783,8 @@ theorem srvApRes_normal (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryMo
   iframe Hmr
   iframe #
   ipureintro
-  refine ⟨Hp.1, ?_, Hp.2.2.1, srvMemCover_normal _ _ A m ht hG Hp.2.2.2⟩
+  refine ⟨fun f hf hne => Hp.1 f ?_ hne, ?_, Hp.2.2.1, srvMemCover_normal _ _ A m ht hG Hp.2.2.2⟩
+  · rw [← List.append_assoc, restModelAt_append, restEntry_normal_memKeys _ _ _ ht] at hf; exact hf
   intro k hk
   rw [← List.append_assoc, restModelAt_append, restEntry_normal_memKeys _ _ _ ht] at hk
   exact Hp.2.1 k hk
@@ -927,6 +940,43 @@ theorem ccRest_memKeys_mono (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
     · rw [GMap.lookup_insert_ne _ _ hkk]; exact h
   · rw [if_neg hc]; exact h
 
+/-- (2026-12-12, member-start lead 10) **A member after a conf change was one before, or is the node of a validated
+`AddNode`** (`ccRest` inserts it; a `RemoveNode` only deletes). -/
+theorem ccRest_memKeys_new (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (k : w64)
+    (hk : ((ccRest v3 cm r).mem !! k).isSome = true) :
+    (r.mem !! k).isSome = true ∨ (k = cm.nodeId ∧ membership.ccValidOn r.bk cm = true ∧ cm.type = W32 0) := by
+  unfold ccRest at hk
+  split at hk
+  · rename_i hc
+    split at hk
+    · rename_i ht
+      rw [apply.RestM.putIn_mem] at hk
+      simp only at hk
+      by_cases hkk : cm.nodeId = k
+      · exact Or.inr ⟨hkk.symm, hc.2, ht⟩
+      · rw [GMap.lookup_insert_ne _ _ hkk] at hk; exact Or.inl hk
+    · split at hk
+      · rw [apply.RestM.putIn_mem, apply.RestM.delIn_mem] at hk
+        simp only at hk
+        by_cases hkk : cm.nodeId = k
+        · subst hkk; rw [GMap.lookup_delete] at hk; cases hk
+        · rw [GMap.lookup_delete_ne _ hkk] at hk; exact Or.inl hk
+      · exact Or.inl hk
+  · exact Or.inl hk
+
+/-- (2026-12-12, member-start lead 10) **An `AddNode` that passes the validation, not a promotion, of another node
+leaves its node a peer** (`AddPeer`, of a known or a new id). -/
+theorem ccPeersAfter_add (v3 : Bool) (lid : w64) (m : ConfChangeM) (bk : GMap GoString backend.BktData)
+    (rs : trIds) (ht : m.type = W32 0) (hv : v3 = false ∨ membership.ccValidOn bk m = true)
+    (hp : membership.ccIsPromote m.context = false) (hne : m.nodeId ≠ lid) :
+    m.nodeId ∈ ccPeersAfter v3 lid m bk rs := by
+  have hne1 : m.type ≠ W32 1 := fun h1 => by rw [ht] at h1; exact absurd h1 (by simp)
+  by_cases hin : m.nodeId ∈ rs
+  · exact ccPeersAfter_sup v3 lid m bk rs hne1 _ hin
+  · unfold ccPeersAfter
+    rw [if_neg (fun h => hne1 h.1), if_pos ⟨ht, hv, hp, hne, hin⟩]
+    exact List.mem_append_right _ (List.mem_singleton_self _)
+
 /-- **The resource around a conf entry** `m` (decoding to `cm`, in the scope, the next entry after
 `A`): the pieces `applyConfChange` takes, the premises it asks of them, and the way back, after
 it, to the resource after `A ++ [m]`. -/
@@ -938,7 +988,10 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
     -- every boot member (`restModelAt_cross_inv`)
     (hcross : srvBootPast γr.raft k0 (A ++ [m]) → srvBootPast γr.raft k0 A ∨
       ∀ f, ((memBoot γr.raft.raft.boot) !! f).isSome = true →
-        ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem !! f).isSome = true) :
+        ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).mem !! f).isSome = true)
+    -- (2026-12-12, member-start lead 10) no promotion validates (`srv_promote_novalid`): an added member's `AddPeer`
+    (hnp : membership.ccIsPromote cm.context = true →
+      membership.ccValidOn (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk cm = false) :
     srvApRes (GF := GF) s γr k0 A ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
       ∃ (bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (cl lgc : Loc) (cid : w64)
         (prs : trIds),
@@ -947,8 +1000,7 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
         srvClusterAddr s ↦□ cl ∗ membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗
         membership.rcCidAddr cl ↦□ cid ∗
         ccMembRes γs cl tl lid prs k0 A (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem ∗
-        ⌜(cm.type = W32 0 → cm.nodeId ≠ lid → cm.nodeId ∈ prs) ∧
-          (cm.type = W32 1 → cm.nodeId ≠ lid) ∧
+        ⌜(cm.type = W32 1 → cm.nodeId ≠ lid) ∧
           (cm.type = W32 0 → GMap.size (GMap.insert cm.nodeId (membership.ccMemberAt cm)
             (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem) ≤ 2 ^ 62) ∧
           lid ∈ γr.raft.raft.cfg⌝ ∗
@@ -968,7 +1020,7 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
   iframe H1 H2 H3 H4 H5 H6 H7 H8 Hmr
   isplitr
   · ipureintro
-    refine ⟨fun _ hne => Hp.1 _ hin hne, fun h1 => ?_, fun _ => ?_, Hl⟩
+    refine ⟨fun h1 => ?_, fun _ => ?_, Hl⟩
     · rw [h0] at h1; exact absurd h1 (by simp)
     · calc GMap.size (GMap.insert cm.nodeId (membership.ccMemberAt cm) _)
           ≤ GMap.size γr.raft.raft.cfg := size_le_of_keys _ _ (by
@@ -998,7 +1050,14 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
   iframe #
   iunfold srvDynLog
   ipureintro
-  exact ⟨⟨fun f hf hne => ccPeersAfter_sup _ _ _ _ _ hne1 f (Hp.1 f hf hne), hmem⟩, Hl⟩
+  refine ⟨⟨fun f hf hne => ?_, hmem⟩, Hl⟩
+  rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ hty hdec] at hf
+  rcases ccRest_memKeys_new _ cm _ f hf with ho | ⟨rfl, hv, ht0⟩
+  · exact ccPeersAfter_sup _ _ _ _ _ hne1 f (Hp.1 f ho hne)
+  · refine ccPeersAfter_add _ _ _ _ _ ht0 (Or.inr hv) ?_ hne
+    cases hpr : membership.ccIsPromote cm.context
+    · rfl
+    · rw [hnp hpr] at hv; cases hv
 
 end lemmas
 

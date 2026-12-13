@@ -286,9 +286,14 @@ theorem snap_isApplyLessor [go_etcd_io.etcd.server.v3.storage.backend.Assumption
     unfold apply.bkWT
     rw [show mvcc.leaseName = go!"lease" from rfl]
     iunfold lessorApplyOk at Hlbe
-    iapply Hlbe $$ %B %W %Pk %g %(lease.lessorBeOn lp B.be) %hlp HB Hhook [] []
-    · ipureintro; exact hgnn
-    · iapply lessorBeOn_lens
+    -- (D11 (b) slice 4) at the default client resource, whose put right is `True`
+    iapply lease.lessorBackend_RbP_mono
+    isplitl
+    · iapply Hlbe $$ %B %W %Pk %g %(lease.lessorBeOn lp B.be) %(fun _ => iprop(True)) %hlp HB Hhook [] []
+      · ipureintro; exact hgnn
+      · iapply lessorBeOn_lens
+    iintro !> %r %kb %vb -
+    iapply backend.rbUpdS_true
   · -- the checkpoint's put right, from the write right
     iintro !> %B HBT Hrw
     iunfold srvBkTie at HBT

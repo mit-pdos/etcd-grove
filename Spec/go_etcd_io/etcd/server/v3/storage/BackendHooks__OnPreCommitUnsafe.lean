@@ -30,13 +30,13 @@ after the call's first step (`▷ isBackend`, and so the indexer's save, `▷ sa
 backend's own contract (`hooksSpec`, inside `isBackend`) is then derivable by Löb induction
 (`isBackend_of_hooks`). -/
 abbrev storage.BackendHooks.OnPreCommitUnsafe.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t bh : Loc) (ix : GoInterfaceOk) (lg : Loc)
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b t bh : Loc) (ix : GoInterfaceOk) (lg : Loc)
     (st : BSess) (X Y : IProp GF) (stop : Bool) (m u : Nat),
   hooksParams P →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackendHooks bh ix lg ∗ ▷ saveReq γ P Pk b t ix X Y ∗ ▷ isBackend γ P W Pk b ∗
+      isBackendHooks bh ix lg ∗ ▷ saveReq γ P Pk b t ix X Y ∗ ▷ isBackend γ P W Pk b Pr ∗
       bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st ∗ Pk ∗ X ∗ ⌜hookPre P st⌝ ∗
       payIn γ st stop m u }}
     (App (Val (bh @!! go.GoType.PointerType BackendHooks.ty @!! go!"OnPreCommitUnsafe"))

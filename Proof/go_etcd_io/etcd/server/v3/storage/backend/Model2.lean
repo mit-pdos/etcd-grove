@@ -350,6 +350,20 @@ def safeSt (P : BParams) (st : BSess) : Prop :=
     ∀ (kc vc : GoString) (e : Ent), (bktOf st.C n).lookup kc = some vc →
       e ∈ bkOf st.W.bks i → strLt kc e.1
 
+/-- (I-L) **The write buffer's hook keys hold the writer's values**: every entry of a hook's own key
+(`P.hk`) in the write buffer is the writer's contents' value of that key (a put writes both at once; a
+delete of a hook key, or of a bucket with one, is excluded by its spec; a write-back empties the buffer). -/
+def hkWS (P : BParams) (st : BSess) : Prop :=
+  ∀ n k, P.hk n k = true → ∀ i, P.BT.lookup n = some i → ∀ v, lastVal (bkOf st.W.bks i) k = some v →
+    dget st.S n k = some v
+
+/-- (I-L) **Outside the hook's window, the writer's non-open-value hook keys are committed**: on a hook's
+own key that is not an open-value key (`P.ok`: etcd's consistent index, term and raft term, which only the
+pre-commit hook writes), the writer's contents are the committed data while the hook's window is closed
+(a commit sets `C := S` as it closes the window; a put of such a key needs the window open). -/
+def hkSC (P : BParams) (st : BSess) : Prop :=
+  ∀ n k, P.hk n k = true → P.ok n k = false → st.cnt.hw = false → dget st.S n k = dget st.C n k
+
 /-- The state's facts at any time. -/
 def sessWf (P : BParams) (st : BSess) : Prop :=
   st.W.Wf ∧ st.R.Wf ∧ idsOk P st.W.bks ∧ idsOk P st.R.bks ∧
@@ -361,7 +375,9 @@ def sessWf (P : BParams) (st : BSess) : Prop :=
   -- (backend-snapshot B2, 2026-11-20) nothing pending, the writer's contents are the committed data
   -- (every write counts in `pending`: `backend.Snapshot`'s own `Commit` arms its observation
   -- without a commit when nothing is pending)
-  (st.pend = W64 0 → st.S = st.C)
+  (st.pend = W64 0 → st.S = st.C) ∧
+  -- (I-L, 2026-12-12) the write buffer's hook keys, and the non-open-value hook keys outside the window
+  hkWS P st ∧ hkSC P st
 
 /-- One more pending operation is not none (`sessWf`'s bound: `pending` stays below `2 ^ 58`). -/
 theorem pend_add_one_ne {p : w64} (h0 : 0 ≤ sint.Z p) (h1 : sint.Z p < 2 ^ 58) : p + W64 1 ≠ W64 0 := by
@@ -373,7 +389,15 @@ theorem pend_add_one_ne {p : w64} (h0 : 0 ≤ sint.Z p) (h1 : sint.Z p < 2 ^ 58)
 /-- (backend-snapshot B2) Nothing pending, the writer's contents are the committed data. -/
 theorem sessWf_pendC {P : BParams} {st : BSess} (h : sessWf P st) (hp : st.pend = W64 0) :
     st.S = st.C :=
-  h.2.2.2.2.2.2.2.2.2.2.2 hp
+  h.2.2.2.2.2.2.2.2.2.2.2.1 hp
+
+/-- (I-L) The write buffer's hook keys hold the writer's values. -/
+theorem sessWf_hkWS {P : BParams} {st : BSess} (h : sessWf P st) : hkWS P st :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- (I-L) Outside the hook's window, the writer's non-open-value hook keys are committed. -/
+theorem sessWf_hkSC {P : BParams} {st : BSess} (h : sessWf P st) : hkSC P st :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The state's facts when the batch lock is free. -/
 def freeOk (P : BParams) (st : BSess) : Prop :=
@@ -607,6 +631,13 @@ theorem hkData_eq {P : BParams} {S S' : Data}
   · rfl
   · simp only [↓reduceIte]
     exact h _ _ hh
+
+/-- Two contents with one `hkData` agree on each hook's own key. -/
+theorem dget_of_hkData {P : BParams} {S S' : Data} (h : hkData P S' = hkData P S) {n k : GoString}
+    (hk : P.hk n k = true) : dget S' n k = dget S n k := by
+  have h1 := congrArg (fun m => GMap.lookup m (n, k)) h
+  simp only [hkData_lookup, hk, ↓reduceIte] at h1
+  exact h1
 
 /-! ## The compaction keys' tracked absence -/
 

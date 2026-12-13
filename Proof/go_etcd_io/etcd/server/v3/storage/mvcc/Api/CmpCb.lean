@@ -93,8 +93,7 @@ private theorem mvcc.store.Compact.wp_plain (hcore : mvcc.store.Compact.core (GF
   iunfold mvcc.api.mvccBackend at HB
   icases HB with ⟨HF, %p', %o', %d, Hcur', %Hd, #Hbk, #Hrg, #Hhp, #Hwts, %Hlp⟩
   obtain ⟨hpk, hcm, rfl⟩ := Hd
-  rw [show (mvcc.api.storageReq d P X Y : IProp GF) = backend.commitReq d.γB d.P P d.be X Y from rfl,
-    show (mvcc.api.hookIs d f : IProp GF) = backend.plHookRO d.γB f from rfl]
+  rw [show (mvcc.api.hookIs d f : IProp GF) = backend.plHookRO d.γB f from rfl]
   icases (mvcc.compactRightR_iff s ((γ : mvcc.StoreNames).withPhys p) c).1 $$ Hright with
     ⟨Hcr, Hq, %o, ⟨Hfs, #Hsc, Hstc, Htok⟩, #Hstop⟩
   icases mvcc.fieldShareAt_cur s ((γ : mvcc.StoreNames).withPhys p) _ o $$ Hfs with ⟨Hcur, Hfsb⟩
@@ -128,12 +127,9 @@ private theorem mvcc.store.Compact.wp_plain (hcore : mvcc.store.Compact.core (GF
   ihave #HreqS : mvcc.storeReq (GF := GF) ((γ : mvcc.StoreNames).withPhys p) X (fun _ => Y) $$ []
   · simp only [mvcc.storeReq, mvcc.StoreNames.withPhys_kb, hpk]
     iunfold mvcc.kbReq
-    iunfold mvcc.bkReq
-    iright
-    iexists (mvcc.lateW d.gx), P
-    iframe Hbk
-    iapply backend.commitReqD_of_commitReq
-    iexact Hreq
+    -- (D11 (b) layer 2) the storage's request is the real backend's (`bkReq_of_req`)
+    iunfold mvcc.api.storageReq at Hreq
+    iapply mvcc.bkReq_of_req $$ Hreq
   ihave #Hsup' : mvcc.kbWTSupplyM (GF := GF) ((γ : mvcc.StoreNames).withPhys p).kb $$ []
   · rw [mvcc.StoreNames.withPhys_kb]; iexact Hsup
   -- the hook's context: set, the hook's facts and the caller's contract; nil, the unset arm

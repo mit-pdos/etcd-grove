@@ -9,6 +9,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 
 @[expose] public section
 
@@ -59,11 +60,14 @@ restated over mvcc's API, the same meaning: until then over mvcc's store names `
 some d`, `mvcc.hookOk γ P f` (the store's batch-lock invariant `P`, its frozen non-`nil` hook `f`:
 here `isBackend` at `P`, `plHookRO d.γB f`, `f ≠ nil`), `mvcc.csContract` (the same as
 `csContractA` at a non-`nil` hook), `mvcc.storeWT γ`/`storeRT γ` (`kbWT`/`kbRT` of `d`, the same
-as `apply.bkWT d`/`bkRT d`), and `isBackend` at a separate `Pk`.) -/
+as `apply.bkWT d`/`bkRT d`), and `isBackend` at a separate `Pk`.) (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; the callers outside the apply thread at
+`Pr := True`, `rbUpdS_true`.) -/
 abbrev schema.membershipBackend.MustSaveMemberToBackend.spec : Prop :=
   ∀ (mb lg : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
     (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (m : Loc)
-    (mm : apply.MemberM) (W : IProp GF),
+    (mm : apply.MemberM) (W : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
   S go!"members" → (bk.lookup go!"members").isSome → d.P.has mvcc.membersBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       schema.mbF go!"be" mb ↦□
@@ -72,8 +76,9 @@ abbrev schema.membershipBackend.MustSaveMemberToBackend.spec : Prop :=
       schema.mbF go!"lg" mb ↦□ lg ∗ ⌜lg ≠ null⌝ ∗
       backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
       apply.bkWT d ∗ apply.bkRT d ∗
-      backend.isBackend d.γB d.P W P d.be ∗
-      backend.rbPart d.γB S bk ∗ membership.memberAt m 1 mm }}
+      backend.isBackend d.γB d.P W P d.be Pr ∗
+      backend.rbPart d.γB S bk ∗ membership.memberAt m 1 mm ∗
+      backend.rbUpdS Pr S bk (apply.bkPut bk go!"members" (apply.memberKey mm.id) (apply.memberEnc mm)) }}
     (App (Val (mb @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!!
       go!"MustSaveMemberToBackend")) (Val #m))

@@ -6,6 +6,7 @@ proved over the backend's specs). Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
 
 @[expose] public section
@@ -39,11 +40,13 @@ the whole writer's half `rbOwn`), and returns `Post`. Both buckets exist (`Unsaf
 meaning, as `MustSaveMemberToBackend`'s.) (prove-ps2-members, 2026-11-22, when it was proved) Both
 buckets are in the backend's table (`d.P.has`: what the backend's `UnsafeDelete`/`UnsafePut` take, so
 that they are among its ghost names; the server's backends' parameters, `bootOk`'s, the user's approval
-of 2026-11-22); until then not a premise of the axiom. -/
+of 2026-11-22); until then not a premise of the axiom. (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev schema.membershipBackend.MustDeleteMemberFromBackend.spec : Prop :=
   ∀ (mb lg : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
     (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (id : w64)
-    (W : IProp GF),
+    (W : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
   (∀ n, membership.memberBkts n → S n) →
   (bk.lookup go!"members").isSome → (bk.lookup go!"members_removed").isSome →
   d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI →
@@ -54,7 +57,10 @@ abbrev schema.membershipBackend.MustDeleteMemberFromBackend.spec : Prop :=
       schema.mbF go!"lg" mb ↦□ lg ∗ ⌜lg ≠ null⌝ ∗
       backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
       apply.bkWT d ∗ apply.bkRT d ∗
-      backend.isBackend d.γB d.P W P d.be ∗ backend.rbPart d.γB S bk }}
+      backend.isBackend d.γB d.P W P d.be Pr ∗ backend.rbPart d.γB S bk ∗
+      backend.rbUpdS Pr S bk
+        (apply.bkPut (apply.bkDel bk go!"members" (apply.memberKey id))
+          go!"members_removed" (apply.memberKey id) membership.removedVal) }}
     (App (Val (mb @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!!
       go!"MustDeleteMemberFromBackend")) (Val #id))
