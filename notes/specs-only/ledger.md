@@ -47003,3 +47003,15 @@ condition survives. Standalone lemmas only, no spec or trust change.
 - **New:** `.saved` as `.stage`: no `γq`, `metaTMR c.cl π γB P iprop(True)` (floor `π.q`). Same polarity as backend-il's
   `.stage` change (one floor per phys names instead of any).
 - **Decision:** integrator, mechanical (untrusted; no axiom, trusted model or final statement).
+
+## 2026-12-12 • I-W, I-B, I-S • facade at the recovery WAL (#92 7663562864, zeldovich-codex-1)
+
+Implement a2f99606a30 at the untrusted facade on robust-int. Every at-rest directory is
+interpreted at the WAL beside it. A transfer preserves this index. A crash uses the surviving
+WAL, and the data law takes the actual crash relation and the durable-bound wand already
+returned by walKeep_crash. Before the store is born, RestDU is independent of that argument.
+At the real member use RestDR at the supplied WAL, eliminating the existential placeholder.
+
+An old unindexed row embeds by ignoring the new argument. As recorded in a2f99606a30 the
+additional crash evidence makes the data post easier to establish, so theorem A covers at
+least the old realizations. No change to the final statement, an axiom or trusted text.
