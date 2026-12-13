@@ -434,13 +434,13 @@ store's bound and code's `N`: the window closed (the view at `rest none`), and t
 update, the representation back at `d.removed` (the floor's authority alone: no `db`), and (decision (A')) code's
 half of the provenance's view `γpv` set with the representation's to `d.removed.prov = none`. -/
 theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB)
-    (γd γf : GName) (WLb : Nat → IProp GF) (js : Ino) (hs0 h : NamesH) (N : Nat) (pv : Option Nat)
+    (γd γf : GName) (WLb : Nat → IProp GF) (js : Ino) (hs0 h : NamesH) (N : Nat) (pv : Option Nat × Option backend.Data)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs0, h)) none) ∗
         osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ commitLbOr L N ∗
         ghostVar g.γpv (1 : Qp).half pv ⊢ |==>
-      (ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ ghostVar g.γpv (1 : Qp).half (none : Option Nat) ∗
+      (ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ ghostVar g.γpv (1 : Qp).half ((none, none) : Option Nat × Option backend.Data) ∗
         ∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ (dataAbsU γd (1 : Qp).half d.removed -∗ dataRepB c eqD L g γd γf WLb)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, Hh, #HN, Hpc⟩
@@ -449,7 +449,7 @@ theorem bornRep_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
   imod ghostVar_update_halves (BornPh.rest none none) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
-  imod ghostVar_update_halves (none : Option Nat) g.γpv _ _ $$ Hpc Hpv with ⟨Hpc, Hpv⟩
+  imod ghostVar_update_halves ((none, none) : Option Nat × Option backend.Data) g.γpv _ _ $$ Hpc Hpv with ⟨Hpc, Hpv⟩
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hw⟩
   ihave Hc := restCB_close c eqD (n < 3) n (rmLiveB γf WLb) L g.γR g.γM d js hs0 h N hcur hset $$ [Hc Hh HN]
@@ -544,7 +544,7 @@ theorem bornRmAU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
 (`bornRep_close`) and the client's update commits at `d.removed`, inside the born store's invariant. -/
 theorem bornFinal (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js : Ino) (hs0 h : NamesH) (N : Nat) (pv : Option Nat)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js : Ino) (hs0 h : NamesH) (N : Nat) (pv : Option Nat × Option backend.Data)
     (Q : DA → Unit → IProp GF)
     (M : CoPset) (hM : M ⊆ (⊤ : CoPset) \ ↑dataBN)
     (hcur : h.cur !! go!"db" = none) (hset : ∀ nl, settledLb js hs0 nl → settledLb js h (max nl N)) :
@@ -556,7 +556,7 @@ theorem bornFinal (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
       osAUncX (L := Robust.atCtxD L) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q M -∗
       |={⊤}=> notCrashed ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-        ghostVar g.γpv (1 : Qp).half (none : Option Nat) ∗ ∃ d, Q d () := by
+        ghostVar g.γpv (1 : Qp).half ((none, none) : Option Nat × Option backend.Data) ∗ ∃ d, Q d () := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro Hnc #Hs Hv Hh #HN Hpc Hau
@@ -617,13 +617,13 @@ theorem dataBornRemove_wp (L : GooseLocalGS GF)
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         dataStoreB c img eqD L g γd γf WLb ∗ □ walBootPin γf w0 ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ (∃ pv : Option Nat, ghostVar g.γpv (1 : Qp).half pv) ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗ (∃ pv : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half pv) ∗
         (∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q) ∗
         osAUncX (L := Robust.atCtxD L) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
           (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q M }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
     {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-        ghostVar g.γpv (1 : Qp).half (none : Option Nat) ∗ (∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q) ∗
+        ghostVar g.γpv (1 : Qp).half ((none, none) : Option Nat × Option backend.Data) ∗ (∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q) ∗
         ∃ d, Q d () }} := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩

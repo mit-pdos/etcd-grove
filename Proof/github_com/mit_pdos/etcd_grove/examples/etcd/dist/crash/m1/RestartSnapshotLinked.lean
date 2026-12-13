@@ -92,7 +92,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
       dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-      (∃ p : Option Nat, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
+      (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
     ∃ M : GName → GName → IProp etcdDistGF,
       (∀ (γd γf : GName),
         {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
@@ -109,7 +109,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
   let M := fun (γd γf : GName) => iprop(∃ g : DataGB,
     dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-    (∃ p : Option Nat, ghostVar g.γpv (1 : Qp).half p) ∗ memberMadeB C L g)
+    (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ memberMadeB C L g)
   refine ⟨M, ?_, ?_⟩
   · intro γd γf
     letI : ∀ j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L γf
@@ -167,7 +167,7 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
       let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
         dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗
         ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-        (∃ p : Option Nat, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
+        (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
       R.cfgOk cfg →
       dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S)
     (hloan : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (s : Loc) (j : Nat),

@@ -330,8 +330,8 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   imod ghostVar_alloc (GF := GF) (BornPh.rest none none) with ⟨%γv, Hv⟩
   icases (ghostVar_split_half (GF := GF) γv 1 (BornPh.rest none none)).1 $$ Hv with ⟨Hv1, Hv2⟩
   -- (decision (A'), ledger 461fb703ef8; I-F, I-S) the provenance's view, at `d.prov`: half the representation's, half code's
-  imod ghostVar_alloc (GF := GF) d.prov with ⟨%γpv, Hpv⟩
-  icases (ghostVar_split_half (GF := GF) γpv 1 d.prov).1 $$ Hpv with ⟨Hpv1, Hpv2⟩
+  imod ghostVar_alloc (GF := GF) (d.prov, d.db) with ⟨%γpv, Hpv⟩
+  icases (ghostVar_split_half (GF := GF) γpv 1 (d.prov, d.db)).1 $$ Hpv with ⟨Hpv1, Hpv2⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := w64 × backend.Data) with ⟨%γI, HI⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × Option Nat × GName) with ⟨%γO, HO⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat)
@@ -474,7 +474,7 @@ theorem dataOpenB_pin (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   · iunfold CodeDB
     iexists ⟨γt, γv, γR, γM, γI, γO, γK, γB, γb, γpf, γrc, γS, γT, γpv⟩
     iframe HDS Hv2
-    iexists d.prov
+    iexists (d.prov, d.db)
     iexact Hpv2
   isplitl [Hpfo]
   · iexact Hpfo
