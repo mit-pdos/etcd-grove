@@ -286,7 +286,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, HR⟩
-    · iintro !> %k %Dl %Dn %_ %_ - Hrm
+    · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm
       ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
       ihave Hk := HL $$ %k Hrm
       iapply (rmLawW_noRecord hw' d k) $$ Hk

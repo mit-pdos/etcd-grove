@@ -155,23 +155,23 @@ wand that may own what refutes them: the born store's taken-index authority).
 theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
     (o : Prop) (r : Option Nat) (d : DA) (R : Roots) (KB : backend.Data → backend.Data → IProp GF)
-    (Rm Rm' : w64 → IProp GF) (ko : Option (w64 × backend.Data)) (S : backend.Data → Nat → Prop)
+    (Rm Rm' : w64 → IProp GF) (ko : Option (w64 × backend.Data)) (S : backend.Data → Nat → Prop) (F0 : IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗
       (∀ S' : w64 → Prop, □ (∀ i, ⌜S' i⌝ → Rm i) -∗ □ (∀ i, ⌜S' i ∧ snapCrash.kidx ko ≠ some i⌝ → Rm' i)) -∗
-      □ (∀ (k : w64) (Dl Dn : backend.Data), ⌜d.snaps !! uint.nat k ≠ none⌝ -∗ ⌜S Dl (uint.nat k)⌝ -∗ KB Dl Dn -∗
-        Rm' k -∗ False) -∗
-      dataRunB c img o r L d KB Rm ko -∗ dataInU L L' Q R c.dd V' -∗
+      □ (∀ (k : w64) (Dl Dn : backend.Data), ⌜d.snaps !! uint.nat k ≠ none⌝ -∗ ⌜S Dl (uint.nat k)⌝ -∗ F0 -∗
+        KB Dl Dn -∗ Rm' k -∗ False) -∗
+      F0 -∗ dataRunB c img o r L d KB Rm ko -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗
+      ∃ Dl Dn D' : backend.Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗ KB Dl Dn ∗ F0 ∗
         RestDBRP c img eqD o r Rm' L' { d with db := some D', snaps := snapsKeep (S Dl) d.snaps } := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
-  iintro #Himg #Hdet #Hcr HW #Hnr HR Hin Hic
+  iintro #Himg #Hdet #Hcr HW #Hnr HF0 HR Hin Hic
   iunfold dataRunB at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %γb, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt,
     ⟨%hrd, %ssd, %ssm, %sss, %hln, %hi⟩, #Hsdm, #Hsm, #Hsp, Hcd, -, Hcm, -, Hdbn, Hlc1, Hci, Htk, #HKc, Hlc2, Hkeep,
@@ -280,8 +280,8 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     · iapply (dbCertP_gen G L L' c.γ o r _) $$ Hl
     · iapply (dbCertP_gen G L L' c.γ o r _) $$ Hn
   icases snapCrash.snapDirRawM_savedAll_dom (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L') Rm' M' E
-      iprop(KB Dl Dn) (fun j => snapsKeep (S Dl) d.snaps !! j) eqD $$ [] Hdet [] [HK] Hraw'
-      with ⟨Hraw', HK, %hsn⟩
+      iprop(KB Dl Dn ∗ F0) (fun j => snapsKeep (S Dl) d.snaps !! j) eqD $$ [] Hdet [] [HK HF0] Hraw'
+      with ⟨Hraw', ⟨HK, HF0⟩, %hsn⟩
   · iintro !> %j %D' %hj
     have hj' := (snapsKeep_some hj).2
     icases Hsv $$ %j %D' %hj' with ⟨%k, %hk, #Hs, #Hi⟩
@@ -291,14 +291,14 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     · iapply (show snapSaved (hG := ⟨G, atCtxD L⟩) c.γsd k ⊢ snapSaved (hG := ⟨G, atCtxD L'⟩) c.γsd k from by
         unfold snapSaved; exact .rfl) $$ Hs
     iintro !>; iapply Himg $$ Hi
-  · iintro !> %k %hk HK Hrm
+  · iintro !> %k %hk ⟨HK, HF0⟩ Hrm
     have hk' : snapsKeep (S Dl) d.snaps !! uint.nat k ≠ none := hk
     rw [snapsKeep_lookup] at hk'
     by_cases hS : S Dl (uint.nat k)
     · rw [if_pos hS] at hk'
-      iapply Hnr $$ %k %Dl %Dn %hk' %hS HK Hrm
+      iapply Hnr $$ %k %Dl %Dn %hk' %hS HF0 HK Hrm
     · rw [if_neg hS] at hk'; exact absurd rfl hk'
-  · iexact HK
+  · iframe HK HF0
   icases snapCrash.snapDirRawM_savedE (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
     Rm' M' E $$ Hraw' with ⟨Hraw', #HsE⟩
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
@@ -308,7 +308,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   icases touchLeft_kindK L' _ $$ Ht2 with ⟨%ht2, Ht2⟩
   imodintro
   iexists Dl, Dn, D0
-  iframe HK
+  iframe HK HF0
   isplitr; · ipureintro; exact hD0
   iunfold RestDBRP
   isplitr; · ipureintro; exact hpr

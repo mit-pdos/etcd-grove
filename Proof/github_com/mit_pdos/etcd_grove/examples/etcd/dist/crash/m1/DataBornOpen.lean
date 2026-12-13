@@ -290,9 +290,9 @@ theorem dataOpenB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   imod ghostVar_alloc (GF := GF) (BornPh.rest none none) with ⟨%γv, Hv⟩
   icases (ghostVar_split_half (GF := GF) γv 1 (BornPh.rest none none)).1 $$ Hv with ⟨Hv1, Hv2⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := w64 × backend.Data) with ⟨%γI, HI⟩
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × Option Nat) with ⟨%γO, HO⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × Option Nat × GName) with ⟨%γO, HO⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat)
-    (V := GName × Ino × Option Nat) with ⟨%γK, HK⟩
+    (V := GName × Ino × Option Nat × GName) with ⟨%γK, HK⟩
   -- (ledger 303b2db0e62; I-S) the generation's snapshot directory's names, registered at the first `run`
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × GName × GName) with ⟨%γS, HS⟩
   -- (ledger 87151a29347; I-S) the store's receipt map, recording the held images, its receipts persistent

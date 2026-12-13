@@ -759,16 +759,16 @@ example (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (D S : backend.Data
         ∀ (γb' : GName) (q : Qp) (n' : Nat), monoNatAuthOwn γb' q n' -∗
           □ (⌜¬ noRecord w'⌝ → bootClosed γb') -∗ ⌜∀ v s u, bornWin v n' s u → v = none⌝) := by
   iintro Ha HK Ht #Hi HP
-  imod kbStageB_open c γf γb r D hD $$ [Ha HK] with ⟨Hs, HK, -⟩
+  imod kbStageB_open c γf γb r D hD $$ [Ha HK] with ⟨%γc, Hs, HK, -, -⟩
   · iframe Ha HK
-  imod kbStageB_finalize c γf γb γpf r D D $$ Hs HK Ht with ⟨Hs, HK, -⟩
-  imod kbStageB_narrow c γf γb r D D $$ Hs HK Hi Hi with ⟨Hs, HK, #Hc⟩
+  imod kbStageB_finalize c γc γb γpf r D D $$ Hs HK Ht with ⟨Hs, HK, -⟩
+  imod kbStageB_narrow c γc γb r D D $$ Hs HK Hi Hi with ⟨Hs, HK, #Hc⟩
   -- the first apply's commit, at stage 3 (strict)
-  imod kbStageB_step c γf γb r D D S $$ HK HP with HK
+  imod kbStageB_step c γc γb r D D S $$ HK HP with HK
   -- the first record write took `bootClosed`: the WAL's guard at every surviving cut
   ihave #Hw : □ (⌜¬ noRecord w'⌝ → bootClosed γb) $$ []
   · iintro !> -; iexact Hc
-  ihave #Hlaw := kbStageB_atLaw c γf γb r w' $$ Hw
+  ihave #Hlaw := kbStageB_atLaw c γc γb r w' $$ Hw
   icases Hlaw $$ %D %S HK with ⟨-, #HD, #HS, -⟩
   imodintro
   iframe HD HS
@@ -782,14 +782,14 @@ example (c : DataNU) (γf γb γpf : GName) (r : Option Nat) (D S : backend.Data
 /-- **P01 (b): crash before the narrowing** (stage 1 or 2, any commits of the boot batch): the WAL's guard leaves no
 record at any surviving cut, so the next generation starts at the boot rest (stage 0) and the reset may run, and the
 payload's rows are at the open guard there. -/
-example (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : backend.Data) (n : Nat) (hn : n < 3)
+example (c : DataNU) (γf γc γb : GName) (r : Option Nat) (Dl Dn : backend.Data) (n : Nat) (hn : n < 3)
     (w' : Perennial.EtcdGrove.Robust.WalAbs) :
-    monoNatAuthOwn (GF := GF) γb (1 : Qp).half n -∗ kbStageB c γf γb r Dl Dn -∗
+    monoNatAuthOwn (GF := GF) γb (1 : Qp).half n -∗ kbStageB c γc γb r Dl Dn -∗ floorRowB γf γc -∗
       □ (⌜¬ noRecord w'⌝ → bootClosed γb) -∗ ⌜noRecord w'⌝ ∗ dsKBP c.γ (noRecord w') r Dl Dn := by
-  iintro Ha HK #Hw
+  iintro Ha HK Hr #Hw
   ihave %h := bootBit_noRecord γb _ n w' $$ [Ha]
   · iframe Ha Hw
-  icases kbStageB_crash c γf γb r Dl Dn w' $$ HK Hw with ⟨HK, -⟩
+  icases kbStageB_crash c γf γc γb r Dl Dn w' $$ HK Hr Hw with ⟨HK, -⟩
   iframe HK
   ipureintro; exact h hn
 

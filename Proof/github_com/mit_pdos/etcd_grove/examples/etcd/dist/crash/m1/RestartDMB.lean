@@ -61,7 +61,7 @@ def bornRunCode (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data →
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (i : Ino) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (g : DataGB) (x : GName × Ino × Option Nat),
+  iprop(∃ (g : DataGB) (x : GName × Ino × Option Nat × GName),
     ⌜gnAtB g γf ∧ x.2.1 = i⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half BornPh.run ∗ Robust.dataPinK g.γK x)
 
