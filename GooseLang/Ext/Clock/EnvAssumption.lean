@@ -110,6 +110,20 @@ condition on crashes. -/
 def EnvAssumption [ElemExt clockExt] : Assumption :=
   ⟨extReading, fun _ _ => True⟩
 
+/-- **Every clock reading happens before real time `start + span`** (nanoseconds; `start` is the run's initial
+real time). Real time advances only at readings (`clockExt`), so this bounds the run's length as far as any
+program can observe it. A thread step that is not a reading, and every crash, satisfy it. -/
+def RunWithin (start : Nat) (span : Rat) (s' : ClockLocal) : Prop :=
+  ∀ (m : w64) (τ : Nat), s'.last = some (m, τ) → (τ : Rat) < (start : Rat) + span
+
+def extRunWithin [ElemExt clockExt] (start : Nat) (span : Rat) : DistCfg → DistCfg → Prop :=
+  ExtStepAssumption (fun ext op _ _ _ σ' => ext = clockExt.name → op = "now" →
+    RunWithin start span (extLocal clockExt σ'.world))
+
+/-- **The run-length assumption**: every reading within `span` of the run's start; no condition on crashes. -/
+def RunAssumption [ElemExt clockExt] (start : Nat) (span : Rat) : Assumption :=
+  ⟨extRunWithin start span, fun _ _ => True⟩
+
 end env
 
 /-- `ReadingCond` is the form S3 was approved in (2026-12-07, #90 7510106289; its monotonic bound tightened from

@@ -1,9 +1,12 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# etcd's environment assumptions with the clock's drift (etcd-grove#90 S3; DRAFT, not yet in a statement)
+# etcd's environment assumptions with the clock's drift and the run's length (etcd-grove#90 S3, D1 (a)) [Trusted definition!]
 
-`etcdClockEnvAssumption`: `etcdEnvAssumption` (the file extension's, `FsExts.lean`) and the clock's
+`etcdLeaseClockAssumption timing noExpiry start` (D1 (a), approved #84 7678885053, 7678950242; packet
+`/shared/tmp/lease-d1a-packet.md` §1b): the files' assumption always, the clocks' (`Clock.EnvAssumption`) when
+`timing ∨ noExpiry`, and the run-length bound (`Clock.RunAssumption start leaseRunSpan`) when `noExpiry`; it
+replaced form (B)'s `etcdClockEnvAssumptionWhen`. `etcdClockEnvAssumption`: `etcdEnvAssumption` (the file extension's, `FsExts.lean`) and the clock's
 (`Clock.EnvAssumption`, `GooseLang/Ext/Clock/EnvAssumption.lean`: every reading within ρ = 10% drift of the
 boot's previous one in S2's recorded real time, with a positive monotonic value and the wall clock in Go's
 window), together (`Robustness.Assumption.and`). The draft of `etcd_robust`'s and `etcd_robust_nocrash`'s
@@ -30,11 +33,22 @@ abbrev etcdClockEnvAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [El
     [ElemExt clockExt] : Robustness.Assumption :=
   (etcdEnvAssumption).and Clock.EnvAssumption
 
-/-- **etcd's environment assumptions, with the clock's when `P`** (the draft's form (B): `P` says the
-deployment has a `LeaseTiming` workload, so that no other deployment's covered executions change). -/
-abbrev etcdClockEnvAssumptionWhen [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt Fs.fsExt]
-    [ElemExt clockExt] (P : Prop) : Robustness.Assumption :=
-  (etcdEnvAssumption).and ((Clock.EnvAssumption).when P)
+/-- etcd's `lease.MaxLeaseTTL` since lease-fix12 (946080000 s, 30 × 365 days), in nanoseconds. -/
+def leaseTTLCapNs : Nat := 946080000 * 10 ^ 9
+
+/-- **The run length the no-expiry workloads are covered for**: `MaxLeaseTTL / (1 + ρ)` of real time
+(≈ 8.6007·10¹⁷ ns, about 27.27 years). In that time a machine's monotonic clock, at most 10% fast,
+advances by less than `MaxLeaseTTL`. -/
+def leaseRunSpan : Rat := (leaseTTLCapNs : Rat) / (1 + Clock.rho)
+
+/-- **etcd's environment assumptions, with the clocks' when a workload reads lease time**:
+- the files' (`etcdEnvAssumption`), always;
+- the clocks' drift and reading clauses (`Clock.EnvAssumption`), when `timing ∨ noExpiry`;
+- and the run-length bound (`Clock.RunAssumption start leaseRunSpan`), when `noExpiry`. -/
+abbrev etcdLeaseClockAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt Fs.fsExt]
+    [ElemExt clockExt] (timing noExpiry : Prop) (start : Nat) : Robustness.Assumption :=
+  ((etcdEnvAssumption).and ((Clock.EnvAssumption).when (timing ∨ noExpiry))).and
+    ((Clock.RunAssumption start leaseRunSpan).when noExpiry)
 
 /-- A statement under `etcdEnvAssumption` holds under `etcdClockEnvAssumption`. -/
 theorem etcdClockEnv_of_etcdEnv [GooseExts] [GooseSemantics] [GoGlobalContext] [lctx : GoLocalContext]

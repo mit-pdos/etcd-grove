@@ -20,15 +20,14 @@ Over `clockSemStall R` the clock's specs hold (`clockSemStall_ok`: `ClockSemOk`,
 proof takes) and every reading satisfies `R` (`clockSemStall_sat`: `ClockStepSat R`, which the lease proofs take
 through `lease.xS3`).
 
-**Form (B) of the lease-timing statement** (`notes/lease-timing-s3-packet.md`, (e)): `etcdClockEnvAssumptionWhen P`
-(`ClockEnv.lean`) is `etcdEnvAssumption.and (Clock.EnvAssumption.when P)`, whose clock part's readings satisfy
-`etcdClockR P = fun prev x => P → Clock.ReadingCond prev x` (`clockWhen_extA`). So one proof over
-`etcdNetExtsLt P := etcdNetExtsStallC (clockSemStall (etcdClockR P))`, for every deployment, gives the statement
-(`etcdNetExts_robust_clockWhen`), with no case split on `P`: where `P` fails, `etcdClockR P` holds of every reading
-and the stall never fires; where it holds, the proof gets `ClockStepSat Clock.ReadingCond` (`etcdClockSem_sat`).
-
-A further assumption on the clock (D1 (a)'s run bound, `Clock.RunAssumption`) adds one conjunct to `R` and to `B`,
-and its own `…_extA` lemma; the transfer is unchanged.
+**D1 (a) of the lease-timing statement** (packet `/shared/tmp/lease-d1a-packet.md` §1b, which superseded form
+(B)'s `etcdClockEnvAssumptionWhen`): `etcdLeaseClockAssumption timing noExpiry start` (`ClockEnv.lean`) is
+`(etcdEnvAssumption.and (Clock.EnvAssumption.when (timing ∨ noExpiry))).and (Clock.RunAssumption start
+leaseRunSpan).when noExpiry`, whose clock parts' readings satisfy `etcdClockRL timing noExpiry start`
+(`clockLease_extA`: S3's condition when `timing ∨ noExpiry`, the run bound `etcdRunR` when `noExpiry`). One proof
+over `clockSemStall (etcdClockRL …)` gives the statement (`etcdNetExts_robust_leaseClock`); by deployment class,
+`etcdNetExts_robust_leaseClock_cases` (no-expiry: `etcdLeaseR start`, S3's condition and the run bound; timing
+only: `Clock.ReadingCond`; neither: `etcdNetExtsStall`).
 
 Untrusted: a proof device. Nothing here is named by a statement (`clockSemStall`, `ClockStallStep` stay out of
 every statement and axiom, `etc/tcb-collections/lease-timing.txt`).
@@ -56,6 +55,19 @@ open Robustness
 holds, nothing otherwise. -/
 def etcdClockR (P : Prop) (prev : Option (w64 × Nat)) (x : ClockRead) : Prop :=
   P → Clock.ReadingCond prev x
+
+/-- **The run bound on a reading** (D1 (a)): its real time is below `start + leaseRunSpan`. -/
+def etcdRunR (start : Nat) (_prev : Option (w64 × Nat)) (x : ClockRead) : Prop :=
+  (x.2.2.2 : Rat) < (start : Rat) + leaseRunSpan
+
+/-- **The clock's restriction for `etcdLeaseClockAssumption timing noExpiry start`**: S3's condition when
+`timing ∨ noExpiry`, the run bound when `noExpiry`. -/
+def etcdClockRL (timing noExpiry : Prop) (start : Nat) (prev : Option (w64 × Nat)) (x : ClockRead) : Prop :=
+  etcdClockR (timing ∨ noExpiry) prev x ∧ (noExpiry → etcdRunR start prev x)
+
+/-- **The no-expiry deployments' restriction**: S3's condition and the run bound. -/
+def etcdLeaseR (start : Nat) (prev : Option (w64 × Nat)) (x : ClockRead) : Prop :=
+  Clock.ReadingCond prev x ∧ etcdRunR start prev x
 
 /-- `ClockStepSat` is monotone in its condition. -/
 theorem clockStepSat_mono {R R' : Option (w64 × Nat) → ClockRead → Prop} [S : ExtSemantics clockExt]
@@ -131,6 +143,24 @@ theorem clockWhen_extA_of {P : Prop} [ElemExt clockExt] (hP : P) {c c' : DistCfg
     (h : ((Clock.EnvAssumption).when P).step c c') : ExtStepAssumption (clockExtA Clock.ReadingCond) c c' :=
   ExtStepAssumption.mono (fun _ _ _ _ _ _ hx he ho sec nsec mono real hv hl => hx he ho sec nsec mono real hv hl hP)
     (clockWhen_extA h)
+
+/-- `clockExtA` is monotone in its condition. -/
+theorem clockExtA_mono [ElemExt clockExt] {R R' : Option (w64 × Nat) → ClockRead → Prop}
+    (hR : ∀ p x, R p x → R' p x) {c c' : DistCfg} (h : ExtStepAssumption (clockExtA R) c c') :
+    ExtStepAssumption (clockExtA R') c c' :=
+  ExtStepAssumption.mono (fun _ _ _ _ _ _ hx he ho sec nsec mono real hv hl =>
+    hR _ _ (hx he ho sec nsec mono real hv hl)) h
+
+/-- **D1 (a)'s clock parts restrict the readings by `etcdClockRL`.** -/
+theorem clockLease_extA [ElemExt clockExt] {timing noExpiry : Prop} {start : Nat} {c c' : DistCfg}
+    (h1 : ((Clock.EnvAssumption).when (timing ∨ noExpiry)).step c c')
+    (h2 : ((Clock.RunAssumption start leaseRunSpan).when noExpiry).step c c') :
+    ExtStepAssumption (clockExtA (etcdClockRL timing noExpiry start)) c c' := by
+  have h2' := extStepAssumption_when (P := noExpiry) (g := fun ext op _ _ _ σ' => ext = clockExt.name →
+    op = "now" → Clock.RunWithin start leaseRunSpan (extLocal clockExt σ'.world)) h2
+  refine ExtStepAssumption.mono ?_ (extStepAssumption_and (clockWhen_extA h1) h2')
+  intro ext op v σ e' σ' hx he ho sec nsec mono real hv hl
+  exact And.intro (hx.1 he ho sec nsec mono real hv hl) (fun hn => hx.2 hn he ho mono real hl)
 
 end cond
 
@@ -253,26 +283,48 @@ theorem etcdNetExts_robust_clockR [lctx : GoLocalContext] [ElemExt Fs.fsExt] [El
     (fun _ _ hc hq => etcdNetExtsR_crash_env R hc hq.1)
     (fun _ _ _ _ _ _ hx => etcdNetExtsR_extStep_ex R hx) (fun h => h) (fun _ h => h) h
 
-/-- **Form (B): the statement under `etcdClockEnvAssumptionWhen P`, from one proof over `etcdNetExtsLt P`**
-(see the file header). -/
-theorem etcdNetExts_robust_clockWhen [lctx : GoLocalContext] [ElemExt Fs.fsExt] [ElemExt clockExt] (P : Prop)
-    {crashing stable : List (Expr × state)} {g : GlobalState} {threads bound : Nat}
-    (h : @Robust _ (etcdNetExtsLt P) _ lctx crashing stable g threads bound) :
-    RobustWithAssumption (etcdClockEnvAssumptionWhen P) crashing stable g threads bound :=
-  etcdNetExts_robust_clockR (etcdClockR P) _ (fun _ _ ha => clockWhen_extA ha) h
+/-- **D1 (a): the statement under `etcdLeaseClockAssumption timing noExpiry start`, from one proof over the clock
+restricted by `etcdClockRL`** (see the file header). -/
+theorem etcdNetExts_robust_leaseClock [lctx : GoLocalContext] [ElemExt Fs.fsExt] [ElemExt clockExt]
+    (timing noExpiry : Prop) (start : Nat) {crashing stable : List (Expr × state)} {g : GlobalState}
+    {threads bound : Nat}
+    (h : @Robust _ (etcdNetExtsStallC (C := clockSemStall (etcdClockRL timing noExpiry start))) _ lctx crashing
+      stable g threads bound) :
+    RobustWithAssumption (etcdLeaseClockAssumption timing noExpiry start) crashing stable g threads bound :=
+  RobustWithAssumption.mono (A := etcdLeaseClockAssumption timing noExpiry start) (A' := (etcdEnvAssumption).and (((Clock.EnvAssumption).when (timing ∨ noExpiry)).and
+      ((Clock.RunAssumption start leaseRunSpan).when noExpiry)))
+    (fun _ _ h => And.intro h.1.1 (And.intro h.1.2 h.2)) (fun _ _ h => And.intro h.1.1 (And.intro h.1.2 h.2))
+    (etcdNetExts_robust_clockR (etcdClockRL timing noExpiry start) _ (fun _ _ (ha : (((Clock.EnvAssumption).when (timing ∨ noExpiry)).and
+      ((Clock.RunAssumption start leaseRunSpan).when noExpiry)).step _ _) => clockLease_extA ha.1 ha.2) h)
 
-/-- **Form (B), by cases on `P`** (the route for a proof split by deployment class): where `P` holds, a proof over
-the clock restricted by S3's condition (`etcdNetExtsStallC (clockSemStall Clock.ReadingCond)`, at which every reading
-satisfies it, `clockSemStall_sat`); where it fails, a proof over the proofs' usual semantics `etcdNetExtsStall`
-(`etcdNetExts_robust_stall`, `RobustWithAssumption.and_left`: the clock part assumes nothing more). -/
-theorem etcdNetExts_robust_clockWhen_cases [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt] [ElemExt clockExt]
-    (P : Prop) {crashing stable : List (Expr × state)} {g : GlobalState} {threads bound : Nat}
-    (hT : P → @Robust _ (etcdNetExtsStallC (C := clockSemStall Clock.ReadingCond)) _ lctx crashing stable g threads bound)
-    (hF : ¬ P → @Robust _ etcdNetExtsStall _ lctx crashing stable g threads bound) :
-    RobustWithAssumption (etcdClockEnvAssumptionWhen P) crashing stable g threads bound := by
-  by_cases hP : P
-  · exact etcdNetExts_robust_clockR Clock.ReadingCond _ (fun _ _ ha => clockWhen_extA_of hP ha) (hT hP)
-  · exact RobustWithAssumption.and_left (etcdNetExts_robust_stall (hfs := hfs) (hF hP))
+/-- **D1 (a), by cases** (the route for a proof split by deployment class): where `noExpiry` holds, a proof over the
+clock restricted by S3's condition and the run bound (`etcdLeaseR start`); where only `timing` does, a proof over the
+clock restricted by S3's condition; where neither does, a proof over the proofs' usual semantics `etcdNetExtsStall`
+(the clock part assumes nothing more). -/
+theorem etcdNetExts_robust_leaseClock_cases [lctx : GoLocalContext] [hfs : ElemExt Fs.fsExt] [ElemExt clockExt]
+    (timing noExpiry : Prop) (start : Nat) {crashing stable : List (Expr × state)} {g : GlobalState}
+    {threads bound : Nat}
+    (hN : noExpiry → @Robust _ (etcdNetExtsStallC (C := clockSemStall (etcdLeaseR start))) _ lctx crashing stable g
+      threads bound)
+    (hT : timing → ¬ noExpiry → @Robust _ (etcdNetExtsStallC (C := clockSemStall Clock.ReadingCond)) _ lctx crashing
+      stable g threads bound)
+    (hF : ¬ timing → ¬ noExpiry → @Robust _ etcdNetExtsStall _ lctx crashing stable g threads bound) :
+    RobustWithAssumption (etcdLeaseClockAssumption timing noExpiry start) crashing stable g threads bound := by
+  have hre : ∀ {R : Option (w64 × Nat) → ClockRead → Prop}, (∀ p x, etcdClockRL timing noExpiry start p x → R p x) →
+      @Robust _ (etcdNetExtsStallC (C := clockSemStall R)) _ lctx crashing stable g threads bound →
+      RobustWithAssumption (etcdLeaseClockAssumption timing noExpiry start) crashing stable g threads bound :=
+    fun {R} hR h => RobustWithAssumption.mono (A := etcdLeaseClockAssumption timing noExpiry start) (A' := (etcdEnvAssumption).and (((Clock.EnvAssumption).when
+        (timing ∨ noExpiry)).and ((Clock.RunAssumption start leaseRunSpan).when noExpiry)))
+      (fun _ _ h => And.intro h.1.1 (And.intro h.1.2 h.2)) (fun _ _ h => And.intro h.1.1 (And.intro h.1.2 h.2))
+      (etcdNetExts_robust_clockR R _ (fun _ _ (ha : (((Clock.EnvAssumption).when (timing ∨ noExpiry)).and
+        ((Clock.RunAssumption start leaseRunSpan).when noExpiry)).step _ _) =>
+        clockExtA_mono hR (clockLease_extA ha.1 ha.2)) h)
+  by_cases hn : noExpiry
+  · exact hre (fun _ _ h => And.intro (h.1 (Or.inr hn)) (h.2 hn)) (hN hn)
+  by_cases ht : timing
+  · exact hre (fun _ _ h => h.1 (Or.inl ht)) (hT ht hn)
+  · exact RobustWithAssumption.mono (A := etcdLeaseClockAssumption timing noExpiry start) (A' := etcdEnvAssumption) (fun _ _ h => h.1.1) (fun _ _ h => h.1.1)
+      (etcdNetExts_robust_stall (hfs := hfs) (hF ht hn))
 
 end statements
 

@@ -42181,3 +42181,25 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   `memberNet c.net (dirD d) c.γ`, as `MainLogger` does.
 - **Trust base.** No axiom states `specFreshK`; checked by `tcb --check` as second lander.
 - **Decision.** Merge resolution of Phase B's approved change (coordinator-E, #84); reported with the sha.
+- **Session 60 (2026-12-14): D1 (a) applied, the trusted definitions; the statements not yet.** Two changes, one deferral.
+  1. **Change (trusted definitions, approved: Upamanyu #84 7678885053, Frans #84 7678950242; packet
+     `/shared/tmp/lease-d1a-packet.md` §1b, text exactly as there).** `Clock.RunWithin`, `Clock.extRunWithin`,
+     `Clock.RunAssumption` (`GooseLang/Ext/Clock/EnvAssumption.lean`); `leaseTTLCapNs`, `leaseRunSpan`,
+     `etcdLeaseClockAssumption` (`…/lib/etcdstart/ClockEnv.lean`), replacing form (B)'s `etcdClockEnvAssumptionWhen`
+     (in no statement). No statement names them yet.
+  2. **Change (untrusted, the transfer).** `ClockTransfer.lean`: form (B)'s `etcdNetExts_robust_clockWhen(_cases)` give way
+     to `etcdNetExts_robust_leaseClock` and `etcdNetExts_robust_leaseClock_cases` (no-expiry: `clockSemStall (etcdLeaseR
+     start)`, S3's condition and the run bound; timing only: `Clock.ReadingCond`; neither: `etcdNetExtsStall`), with
+     `etcdRunR`, `etcdClockRL`, `etcdLeaseR`, `clockExtA_mono`, `clockLease_extA`.
+  3. **Deferred (§1c, the two dist statements without `Hexp`).** Not applied: without `Hexp` the closed
+     `etcd_safe_nocrash` has no `lmOf d = .mono → lease.leasesNoExpiry` for `server.member_boot_dist` (the only
+     producer of the opaque, through `lmOf_mono_noExpiry`/`lmOf_auth_revocable`), and the opaque's one consumer is
+     `Lease.Remaining.spec`'s premise `nx = true → leasesNoExpiry` (to `leasesNoExpiryUntil`'s axiom). Removing `Hexp`
+     therefore needs §4's refactor first: `Remaining.spec`'s `nx = true` premise replaced by the anchor's TTL tie,
+     a `realTimeLb start` and the run bound (`ClockStepSat (etcdLeaseR start)`), threaded from the members' boot
+     (`member_boot_dist` at the no-expiry class over `clockSemStall (etcdLeaseR start)`) down to every `Remaining`
+     caller. A reachable `sorry` or a new named hypothesis of the closed `etcd_safe_nocrash` would be the only cheaper
+     route; neither is allowed. **§7 Q3 (proposed, cheapest):** retire the name: `nx = true → leasesNoExpiry` becomes
+     `nx = true → leaseRunOk start` (a defs-tier bundle of the pure run bound and the TTL tie), with `realTimeLb start`
+     in `Remaining`'s pre at `nx = true`; `Hexp`, `lmOf_mono_noExpiry`, `lmOf_auth_revocable` and the opaque go.
+  - **Decision.** Items 1-2: the approved D1 (a) packet (#84 7678885053, 7678950242). Item 3: for the coordinator.
