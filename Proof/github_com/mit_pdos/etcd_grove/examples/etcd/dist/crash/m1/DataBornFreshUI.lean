@@ -299,6 +299,42 @@ def isDataStoreUB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest none none))
 
+/-- (I-S, I-F; Data/K1 lead 23/25, #92 7666083999, 7666881615) **The born store's snapshotter handle, common core**
+(first start and restart): the data roots' pin `g.γR` at `R`, code's fraction `q` of the root's call permission
+(which refutes `os = none` and serves `dataBornRemove_wp`), and the snapshotter over `member/snap`. -/
+def snapHB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (ss : Loc) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (R : Roots) (q : Qp), Robust.dataPin g.γR R ∗ osCallPerm (L := atCtxD L) (callKey R c.dd) q ∗
+    snap.isSnapshotter ss (config.snapDirOf c.dd))
+
+/-- (I-S, I-F; Data/K1 lead 23/25) **The born store's snapshotter handle at a first start** (`FDB.snapU`): `snapHB` at
+the store pinned to `γd` (`bornPinD`, `gnAtB`), with the boot WAL pin at `noRecord w0`. -/
+def snapUB (c : DataNU) (L : GooseLocalGS GF) (γd : GName) (ss : Loc) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (γf : GName) (g : DataGB) (w0 : WalAbs), bornPinD γd γf ∗ ⌜gnAtB g γf ∧ noRecord w0⌝ ∗
+    □ walBootPin γf w0 ∗ snapHB c L g ss)
+
+/-- (I-F; Data/K1 lead 25, #92 7666881615) **Persistent witness that `member` exists durably under `c.dd`** (common
+core, keyed by `g : DataGB`): refutes `om = none` in `RestDBwP`'s rest arm for `bootstrapSnapshot`. -/
+def memberMadeB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (R : Roots) (jd jm : Ino), Robust.dataPin g.γR R ∗ ⌜(c.dd, jd) ∈ R⌝ ∗
+    osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member"] jm)
+
+instance memberMadeB_persistent (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) :
+    Persistent (memberMadeB (G := G) c L g) := by
+  unfold memberMadeB; infer_instance
+
+/-- (I-F; #92 7666881615, 7666910684) **`γd`-keyed persistent witness that `member` exists durably** (carried in
+`FDB.isDataStoreUM`). -/
+def memberMadeUB (c : DataNU) (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ memberMadeB c L g)
+
+instance memberMadeUB_persistent (c : DataNU) (L : GooseLocalGS GF) (γd : GName) :
+    Persistent (memberMadeUB (G := G) c L γd) := by
+  unfold memberMadeUB; infer_instance
+
 /-- **The client mask for `FDB`** (`DataUI.M`): `osAuMask` without `dataBN` and without the backend file invariants
 (`etcdBackendDb`). -/
 def dataMB : CoPset := (Fs.osAuMask \ ↑dataBN) \ ↑(ndot nroot "etcdBackendDb")
@@ -315,19 +351,19 @@ theorem memberUN_sub_dataMB : (↑memberUN : CoPset) ⊆ dataMB := by
     fun hn => h4 q ⟨hq, hn⟩⟩
 
 /-- **The born store's `DataUI` (`FDB`)**: replaces M1's `FDU` on `X04.member`, pairing `dataInvB`, `isDataStoreUB`,
-`isDataStoreOB`, `backendB`, `backendHoB`, `finB`, `preFinB_U`, and `finShotB_U`. -/
+`memberMadeUB`, `isDataStoreOB`, `snapUB`, `backendB`, `backendHoB`, `finB`, `preFinB_U`, and `finShotB_U`. -/
 def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   { isDataStoreU := isDataStoreUB c img eqD L
     isDataStoreUD := isDataStoreUB c img eqD L
-    isDataStoreUM := isDataStoreUB c img eqD L
+    isDataStoreUM := fun γd => iprop(isDataStoreUB c img eqD L γd ∗ memberMadeUB c L γd)
     isDataStoreUS := isDataStoreUB c img eqD L
     isDataStoreO := isDataStoreOB c img eqD L
     dataInvU := dataInvB c img eqD L
     backendU := backendB c img eqD p L
     backendHoU := backendHoB c img eqD L
-    snapU := fun _ _ => iprop(False)
+    snapU := snapUB c L
     openCertU := openCertU p.cl
     preFinU := preFinB_U
     preFinU_timeless := preFinB_U_timeless
@@ -336,6 +372,56 @@ def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     cl := p.cl
     finU := finB c p L
     M := dataMB }
+
+/-- **`dataU.snapIs.law` at `FDB`** (minimal client of `FDB.snapU := snapUB c L`): extracts the persistent
+`snap.isSnapshotter ss (config.snapDirOf cfg.DataDir')` while keeping `snapUB`. -/
+theorem dataU.snapIs_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    dataU.snapIs.law (FDB c img eqD p L) cfg := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  intro γd ss
+  simp only [FDB]
+  iintro H
+  iunfold snapUB at H
+  icases H with ⟨%γf, %g, %w0, #Hpin, %hg, #HB0, Hh⟩
+  iunfold snapHB at Hh
+  icases Hh with ⟨%R, %q, #HpR, Hq, #Hss⟩
+  isplitr
+  · rw [← hdd]; imodintro; iexact Hss
+  iunfold snapUB
+  iexists γf, g, w0
+  iframe Hpin HB0
+  isplitr; · ipureintro; exact hg
+  iunfold snapHB
+  iexists R, q
+  iframe HpR Hq Hss
+
+/-- Minimal client of `FDB.isDataStoreUM`: equates `(γf, g)` between `isDataStoreUB` and `memberMadeUB` in zero credits,
+yielding `memberMadeB c L g` beside `CodeDB`. -/
+theorem isDataStoreUM_codeB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) (γd : GName) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    (FDB c img eqD p L).isDataStoreUM γd ⊢
+      ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
+        CodeDB c img eqD L γd γf (walLbF (P := skelP) walOf γf) ∗ memberMadeB c L g := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  simp only [FDB]
+  iintro ⟨Hst, #Hm⟩
+  iunfold isDataStoreUB at Hst
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv⟩
+  iunfold memberMadeUB at Hm
+  icases Hm with ⟨%γf', %g', #Hpin', %hg', #Hmb⟩
+  ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
+  subst ef
+  obtain rfl := gnAtB_agree hg hg'
+  iexists γf, g
+  iframe Hpin Hmb
+  isplitr; · ipureintro; exact hg
+  iunfold CodeDB
+  iexists g
+  iframe Hs Hv
 
 theorem FDB_M (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) :
