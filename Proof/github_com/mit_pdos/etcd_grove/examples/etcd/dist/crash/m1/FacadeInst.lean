@@ -71,7 +71,7 @@ structure MemberExtra (GF : BundledGFunctors) where
   RecRel : Robust.MemberDur → Skel.Model.MemberDur skelP → Prop
   CodeW : GooseLocalGS GF → GName → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → GName → IProp GF
-  CodeR : GooseLocalGS GF → Robust.MemberDur → IProp GF
+  CodeR : GooseLocalGS GF → GName → Robust.MemberDur → IProp GF
   CodeWF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   /-- The crash-aware built member's rows of a restart (`ImgR.BuiltR`; restart walk G3; I-R, I-W, I-B, I-S). -/
@@ -125,9 +125,9 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   RH := memberRH (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i)
   CodeW := X.CodeW
   CodeD := X.CodeD
-  CodeR := fun L ds => match ds with
+  CodeR := fun L γw ds => match ds with
     | .fresh => iprop(True)
-    | .image x => X.CodeR L (.image x)
+    | .image x => X.CodeR L γw (.image x)
   CodeWF := X.CodeWF
   CodeDF := X.CodeDF
   BuiltR := X.BuiltR

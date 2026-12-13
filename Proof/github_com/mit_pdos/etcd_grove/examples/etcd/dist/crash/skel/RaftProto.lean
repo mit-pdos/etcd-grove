@@ -132,7 +132,7 @@ structure RaftProtoR (R : ImgR GF) : Prop where
   protoP : ∀ L ds, R.ProtoP L ds = raftProtoP (hG := ⟨G, L⟩) R.cl R.id (R.rows L) ds
   protoX : ∀ L w, R.ProtoX L w = raftProtoX (hG := ⟨G, L⟩) R.cl R.id w
   rh : ∀ L γw γr, R.RH L γw γr = R.rows L
-  codeR : ∀ L x, R.CodeR L (.image x) = raftDurAt (hG := ⟨G, L⟩) R.cl R.id x.S x.σ
+  codeR : ∀ L γw x, R.CodeR L γw (.image x) = raftDurAt (hG := ⟨G, L⟩) R.cl R.id x.S x.σ
   rowsGen : ∀ L L', R.rows L ⊢ R.rows L'
   rel : ProtoRel R.K R.RecRel
 
@@ -173,7 +173,7 @@ image) and raft's handover mark (the rows). Arming the vacancy and allocating `r
 the code's, inside `newServer` at the image (G3). -/
 theorem raftProto_raftOpen (h : RaftProtoR R) (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) (γw : GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.ProtoP L (.image x) ={E}=∗ ∃ γr, R.RH L γw γr ∗ R.CodeR L (.image x) := by
+    ⊢ R.ProtoP L (.image x) ={E}=∗ ∃ γr, R.RH L γw γr ∗ R.CodeR L γw (.image x) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   rw [h.protoP, h.codeR]
   simp only [h.rh, raftProtoP]

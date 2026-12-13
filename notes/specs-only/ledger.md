@@ -47611,6 +47611,205 @@ least the old realizations. No change to the final statement, an axiom or truste
 - **Polarity / reach:** premise side of theorem A (intermediate specs: weaker preconditions, the same or weaker
   posts); no axiom, trusted text or final statement.
 - **Decision:** member-start lead 17 (untrusted; no approval needed).
+
+## 2026-12-12 — Step 2: one predicate for a snapshot's reported membership, `epCsSnap` (I-N; member-start lead 18)
+
+- **Specs:** `epCsSnap` (new, InvApplier), `epReplayCfg` (InvApplier), `replayImageMetadata` and
+  `EtcdServer.createMergedSnapshotMessage.spec`/`specCaughtUp` (their `V` binder and `V ⊆ cfg` premise go), the internal
+  `applyResR_start` (EtcdServer__run: `hids` goes), `rnRestartOk` (InvRaftNode: the top-level bootK0 conjunct and
+  `rnRestartOk_bootK0` go), `EtcdServer.applyAll.specBatch` (its last premise, `boot.length ≤ max k0 |a0|`, goes) and
+  `run_job_body`'s `hbk0`.
+- **Defect:** the replay window's boot configuration (`epReplayCfg`'s arm, `replayImageMetadata`'s `useBoot` arm) was
+  required to be the voters' (`epCsVoters`). At a restart inside the boot batch it is the recovered boot prefix
+  (`epCsAt` at `A₀`), so lead 15 kept it with `rnRestartOk`'s bootK0 conjunct and `applyAll.specBatch`'s bootK0 premise,
+  both false at step D's restarts inside the boot window.
+- **Change (coordinator's ruling 2, I-N approved):** `epCsSnap γs i cs := ∃ W, epCsIs cs (simple W) ∗ ⌜W ≠ ∅ ∧ W ⊆ cfg ∧
+  (boot.length ≤ pre.length + i → W = cfg)⌝` ("the conf state at index `i` reports a certifiable membership": exactly
+  `epCsCfg_snapOk`'s output). `epReplayCfg`'s arm is `epCsSnap γs base p`; `replayImageMetadata`'s boot arm
+  `epCsSnap γs (uint.nat ci) boot`; the merged message takes `epCsSnap γs (uint.nat snapi) cs` and posts
+  `∃ W, confStateIs c (simple W) ∧ W ≠ ∅ ∧ W ⊆ cfg ∧ (boot.length ≤ pre.length + labelIndex → W = cfg)` (ahead and not
+  in the boot arm: `W = cfg`, from `replayConfigRead`, unchanged until D; `cfg ≠ ∅` from the precondition's `W`).
+  `applyResR_start` takes `⌜A₀ = []⌝ ∨ epCsSnap ρ.raft |A₀| cs`, which `run` makes from `epCsAt` at `A₀`
+  (`epCsAt_snap`, through `srvMemIds_snapOk`): no `hids`, no bootK0. Then the bootK0 conjunct/premise have no user and
+  go; `nonissues/etcd-boot-batch-snapshot-partial-confstate.md` becomes `blocks-proof: no`.
+- **Polarity / reach:** premise side of theorem A (intermediate specs: the merged message's precondition asks for
+  `W ≠ ∅` and the guarded equality, which every caller has; its post is weaker ahead of the cursor; `rnRestartOk` and
+  `specBatch` lose a conjunct/premise). No axiom, trusted text or final statement.
+- **Decision:** coordinator (ruling 2, I-N), carried out by member-start lead 18.
+
+## 2026-12-12 — Step D (spec side): the merged message's ahead arm inside the boot window (I-N; member-start lead 18)
+
+- **Specs:** `replayConfigRead` (gains the image's index `ci`), hence `replayImageMetadata`'s non-boot arm; the
+  internal `replayConfigRead_of_snapshot` (ReplayConfigRead, no user yet).
+- **Defect:** ahead of the apply cursor and not covered by the replay's terms, the sender reads the frozen backend's
+  `confState` key, which `replayConfigRead` required to decode to the voters' (`epCsVoters`). An image inside the boot
+  batch (a restart whose backend is at `ci < bootLen`) stores the boot prefix's conf state, so no caller could supply it
+  there.
+- **Change:** the decoded conf state is `epCsSnap γs (uint.nat ci) p`, a certifiable membership at `ci` (the voters'
+  past the boot log, by its guard), which is what the merged message's post (step 2) reports. The legacy members' map
+  (`replaySnapshotMembers`) stays at the voters (`epCsSnap_of_voters`). `replayConfigRead_of_snapshot`'s present-key
+  arm decodes to `epCsSnap` at `ci`.
+- **Polarity / reach:** premise side (a weaker obligation on the merged message's callers; the post unchanged). No
+  axiom, trusted text or final statement. The producer (the backend's members row at `ci`, `confRowW`) is step D's
+  restart core.
+- **Decision:** member-start lead 18 (untrusted; no approval needed).
+
+## 2026-12-12 — W68: `BR` borrow/return seam in `BootRestartWalk`/`Ops`, non-leaking `RT = BR` in `mrReadTx.law`, and pre-`SetRaftTerm` `bootMetaAtRT0` (branch `agy1-snap/2026-12-12`; #92 7658789004, 7658801554, 7658817361, 7658845732)
+
+- **Spec:** `Robust.mrReadTx.law` (`robust/C12ReadTx.lean:39-49`), `walCatchUpCUG_holds` (`restart/CatchUpC12.lean:369-478`),
+  `dataR.bootstrapBackend.spec` and `RestartHyps` (`restart/Ops.lean:318-370, 620-636`), and
+  `walFromSnapR_wp` / `bootstrap.wp_restartWalk` (`restart/BootRestartWalk.lean:192-335, 611-635`).
+- **Defect:**
+  1. `dataR.bootstrapBackend.spec` required a disjoint `BR γd bk.be' Dn` alongside `bootBackendNewM` (which holds
+     whole `bOpen d.γB 1`, all `rdSlotsN` `rdTok`s, `rbOwnIn`, and `rbClaimToks`) and `bootBackendRowsRX` (which
+     holds `applyThread` and `ciRaftTerm γA.ci 0`), and `BootRestartWalk` dropped `BR` after `walFromSnapR_wp`.
+     Because `bOpen γ 1 ∗ bOpen γ q ⊢ False`, no disjoint `BR` can hold a reader slot for `readTx.RLock` or
+     `buildConfStateFromV3store` while `bootBackendNewM` is held on the side.
+  2. `Robust.mrReadTx.law` returned a separate `RT` beside `BR ∗ MR`, and `CatchUpC12.lean` dropped both `HRT` and
+     `HRT2` at the end of `walCatchUpCUG_holds` — making it impossible for `RT` to hold linear reader resources
+     (`metaSlot`, `applyThread`, `ciRaftTerm 0`) without leaking them.
+  3. Route A (adding `raftTermKeyBytes` to `Model2.okKey`) conflicts with `backend-il-s3`'s `hkSC` and
+     `CindexBackend.lean:871` (`P.ok meta raftTermKeyBytes = false`).
+- **Change:**
+  - `Robust.mrReadTx.law`: `be.ReadTx()` returns `metaReadTxR rt E View (BR γd (.ok bi) D) ViewR` using
+    `BR γd (.ok bi) D` directly as the lock token `RT` (no separate leaked `RT`); `CatchUpC12.lean` passes `HBR`
+    to `hRCI` and `hRCIRT`, receiving `HBR` back intact each time, and returns `HBR` intact.
+  - `dataR.bootstrapBackend.spec`: drops the impossible disjoint `BR γd bk.be' Dn`, keeping persistent `MR γd bk.be' Dn`.
+  - `RestartHyps` gains `borrowBR` (pure Iris framing: `bootBackendRowsRX ∗ bootBackendNewM ∗ MR ⊢ ∃ Rem, BR ∗ (BR -∗ bootBackendRowsRX ∗ bootBackendNewM)`, no ghost cell, no lent mode), and `walFromSnapR_wp` takes and returns `bootBackendNewM` intact, borrowing `BR` before `hCU` and restoring `bootBackendRowsRX ∗ bootBackendNewM` before `SetRaftTerm` and `cluster.Finalize`.
+  - Concrete realization (`BootMetaRT0.lean`, `MetaReadRBackend.lean`, `restart/C12ReadTxReal.lean`) uses the
+    pre-`SetRaftTerm` observation `bootMetaAtRT0` (gated by `ciRaftTerm γ.ci 0`, keeping `Model2.okKey` untouched
+    so `(KBReal.P d).ok meta raftTermKeyBytes = false` and `hkSC` hold simultaneously — v6.1 Test #4).
+- **Reach / polarity:** Untrusted crash-dev restart walk & C12 specs only; zero TCB rows moved, zero changes to
+  `Model2.lean`, `InvBackend.lean`, `InvServer.lean`, `CindexBackend.lean`, or theorem A's statement.
+- **Decision:** recorded per untrusted-change rule (#92 7658801554, 7658845732).
+  *(Addendum, same session)*: `Ops.lean` defines `bootBackendNewIn` (`bootNewPostIn ∗ rbClaimToks memberBkts ∗ dghostVar ck`, keeping `rbOwnIn` from `NewAlloc.lean:840` before `bootBackendNewIn_to_M` weakens it to `bootBackendNewM` for `hClose`/`Finalize`), `dataR.bootstrapBackend.spec` outputs `bootBackendNewIn` + `bootMetaAtRT0`, and `walFromSnapR_wp` / `bootstrap.wp_restartWalk` instantiate polymorphic `hCU` directly with `C12ReadTxReal.{realBRAt, realMRAt, mrReadTx_realAt, bcsBuild_realAt, borrowBR_realAt}` (discharging W68 inside the walk itself).
+## 2026-12-12 — hServe G2: a proposal's auth failure keeps its reason (`propFailIs` takes the auth mode) (branch `rpc-serve/2026-12-12`; approved, coordinator-E #92 7587749982)
+
+From etcd-grove-d4's kvnr proposal (`/shared/tmp/etcd-grove-d4/hserve/kvnr/PROPOSAL-1.md`, G2), unchanged; deferred
+until lease-s4lease landed, which it has (all its branches are on lean `3831441281`). No `SpecPlan/` counterpart.
+
+- **Spec.** `propFailIs` (`InvProposer.lean:634`) and through it the failure arms of
+  `EtcdServer.processInternalRaftRequestOnce.spec`, `raftRequest`, `Put`, `DeleteRange`, `ReqOn.txnErrOkM`, and
+  `v3rpc` `putErr`/`deleteErr`, `InvRead.txnErrOk`.
+- **Defect.** Too weak for a user: the auth disjunct (`authErrVarIs err`) does not say that the error needs auth
+  enabled, so `Serve_dist.kvNR.law`'s write conjuncts (`kvNR_put.gap`, `kvNR_delete.gap`, `txnWriteNR.law`) cannot
+  exclude a refusal at an auth-off member.
+- **Evidence.** `processInternalRaftRequestOnce` returns `AuthInfoFromCtx`'s error (`v3_server.go:1106-1108`), which
+  errs only with auth enabled (`auth/store.go:1072-1075`; the TLS fallback never errs, `v3_server.go:1239-1249`);
+  `EtcdServer.AuthInfoFromCtx.spec` already gives the reason, the post drops it. Go:
+  `examples/premisefix/hservechecks` (`TestFailedWriteTxn`: every failed write Txn's description at an auth-off
+  member is none of `refusalDescs`).
+- **Change.** `propFailIs (M : auth.AuthMode) (err)`: the auth disjunct becomes
+  `authErrVarIs err ∗ □ (⌜M.isOn = true⌝ → ∃ n, auth.enabledVerdictFrom M n true)`; every use passes `E.authMode`.
+  Polarity: every post that states it claims more; no axiom mentions `propFailIs` (to confirm by the walk at the edit).
+- **Decision.** Approved, coordinator-E #92 7587749982 (G2).
+
+## 2026-12-12 — hServe G4: a failed compaction's error keeps its identity (`cmpErrIs`) (branch `rpc-serve/2026-12-12`; approved, coordinator-E #92 7587749982)
+
+From the same proposal (G4). No `SpecPlan/` counterpart.
+
+- **Spec.** `compactOutIs` (`Spec/.../EtcdServer__Compact.lean:38`), `v3rpc.compactOk` and `v3rpc.compactOutC`
+  (`InvAuthAdmin.lean`), the posts of `EtcdServer.Compact.spec` and `v3rpc.kvServer.Compact.spec`.
+- **Defect.** Too weak for a user: the error arms keep only `applyErrIs err` / `srvErrIs err`, so
+  `kvNR_compact.gap` cannot show that a failed `Compact` is no refusal.
+- **Evidence.** `EtcdServer.Compact` (`v3_server.go:383-...`) returns the proposal's error (`propFailIs`) or the
+  apply's: mvcc's `ErrCompacted`/`ErrFutureRev` (`store.Compact`) or the corrupt applier's `ErrCorrupt`; a compaction is
+  not auth-checked (`apply/auth.go:244-274`). Go: `examples/premisefix/hservechecks` (`TestCompactedBoundaries`:
+  `Compact` at or below the compaction revision answers `ErrGRPCCompacted`, above the current one `ErrGRPCFutureRev`,
+  neither a refusal).
+- **Change.** New `cmpErrIs M err := propFailIs M err ∨ errVarIs mvcc.ErrCompacted err ∨ errVarIs mvcc.ErrFutureRev
+  err ∨ errVarIs errors.ErrCorrupt err`; `compactOutIs`'s error arm gains `∗ cmpErrIs E.authMode err`, `compactOk`'s
+  `∗ cmpErrIs E.authMode err`, `compactOutC`'s `Q null` arm `∗ ∃ e0, ⌜e0 ≠ nil⌝ ∗ cmpErrIs E.authMode e0 ∗
+  grpcErrOut (fun _ => True) e0 err`. Posts claim more.
+- **Decision.** Approved, coordinator-E #92 7587749982 (G4).
+
+G3 (the apply's auth rejection, E's option (b) on `modelOutM false`) needs no entry: since 2026-12-08 (#90
+7510790394) `modelOutM false` is `authTie`, which ties `.rejected .auth` to `¬ kvGrantedL st …`, and
+`kvGrantedL_of_disabled` refutes it at a disabled model auth state. The kvNR proof uses that.
+
+## 2026-12-12 — hServe G3′: a KV write's apply error keeps the auth tie at an auth-off member (`kvApplyErrAt`) (branch `rpc-serve/2026-12-12`; RPC lead 3)
+
+Corrects the G3 note above: `modelOutM false` is `authTie`, but only `raftRequest`'s post has it
+(`appliedErrM ρ.kv.au`); `Put`, `DeleteRange` and `Txn` forget it to `appliedErr` (`resultIs`, no committed prefix,
+no model state), so a user of their posts cannot refute the auth layer's rejection (`.rejected .auth`, whose
+errors `ErrUserEmpty`, `ErrAuthOldRevision` are refusals). No `SpecPlan/` counterpart.
+
+- **Spec.** The applied-error arms of `EtcdServer.Put.spec`, `EtcdServer.DeleteRange.spec` and `ReqOn.txnErrOkM`
+  (`EtcdServer.Txn.spec`'s writing failure).
+- **Defect.** Too weak for a user: `txnWriteNR.law`, `kvNR_put.gap`, `kvNR_delete.gap` need that at
+  `ρ.kv.au = false` the apply's error is one of `kvApplyErrIs` (no auth store's); the posts keep only `appliedErr`.
+- **Evidence.** With auth disabled the auth applier passes every request (`apply/auth.go:244-274`: `IsPutPermitted`
+  &c. return nil when `!as.IsAuthEnabled()`, `auth/store.go`); in the model, `authTie` at the fold's auth state of
+  the committed prefix, which `kvInv` keeps disabled at `au = false` (`noAdminAbove`), and `kvGrantedL_of_disabled`.
+  Go: `examples/premisefix/hservechecks` (`TestFailedWriteTxn`).
+- **Change.** New `kvApplyErrAt (au) (err) := □ (⌜au = false⌝ → kvApplyErrIs err)` (ReqOn, beside `txnErrOkM`); the
+  three applied-error arms gain `∗ kvApplyErrAt ρ.kv.au err`, proved from `raftRequest`'s `appliedErrM` and the
+  proposer view's `kvInv` (`appliedErrM_kvApplyErrAt`). Polarity: the posts claim more (proofs harder, callers
+  easier); no axiom states them (checked by the closure walk and `tcb --check` at the edit). Expected not in
+  `Skel.etcdBootCOff_img`'s type closure (lead 2's walk: `txnErrOkM`, `putErr`, `deleteErr` not reached; to recheck
+  with the three specs).
+- **Decision.** Within G3's approved option (b) (coordinator-E #92 7587749982): the tie G3 uses, carried to the posts
+  that drop it. Reported to the coordinator with the sha.
+
+## 2026-12-12 — hServe G4′: a failed compaction's gRPC error carries no refusal description (`compactOutC`'s server arm) (branch `rpc-serve/2026-12-12`; approved, coordinator ruling to RPC lead 5, 2026-12-12)
+
+Follows G4. No `SpecPlan/` counterpart.
+
+- **Spec.** `v3rpc.compactOutC` (`InvAuthAdmin.lean`), the post of `v3rpc.kvServer.Compact.spec`: the server arm's
+  `grpcErrOut (fun _ => True) e0 err`.
+- **Defect.** Too weak for a user: G4's `cmpErrIs M e0` identifies the server's error, but `grpcErrOut` at `P := True`,
+  `L := False` loses it again in two arms: the fallback (an `e0` not in the map, a proposal's marshal error, answered
+  with some description `m` of which only `True` is known) and the pass-through of a marshal error (`ctxPassed` says
+  nothing of a non-leaf, and `nrErrL` needs `¬ L`). So `kvNR_compact.gap` (`Serve_dist.kvNRim_law_of`'s `hC`) cannot show
+  that a failed `Compact` is no refusal. Put and Txn avoid both through their rows (`srvKVAnsM.errP`,
+  `passL := marshalErrIs`); Compact's spec has no row.
+- **Evidence.** `kvServer.Compact` (`api/v3rpc/key.go`) answers `togRPCError(err)` for the server's error; the errors it
+  can get (G4's `cmpErrIs`: the proposal's, mvcc's `ErrCompacted`/`ErrFutureRev`, `ErrCorrupt`) have messages in
+  neither `kvRefusalDescs` nor `refusalDescs` (the auth texts `"auth: ..."` included: decided), and a marshal error is
+  no context error (`notCtxTree`). Go: `examples/premisefix/hservechecks` (`TestCompactedBoundaries`).
+- **Change.** `compactOutC`'s server arm: `grpcErrOut (fun m => m ∉ kvRefusalDescs ∧ m ∉ refusalDescs) e0 err
+  (proto.marshalErrIs e0)`; the proof of `kvServer.Compact` gives `togRPCError`'s spec `errMsgUnlisted e0 P ∗
+  □(⌜marshal⌝ -∗ notCtxTree e0)` from a new mode-free lemma `cmpErrIs M e ⊢ errMsgUnlisted e P ∗ □(marshal → notCtxTree e)`.
+  The guard arm (`Pin`, `adminWhy`) is unchanged. Polarity: `kvServer.Compact.spec`'s post claims MORE (proof harder,
+  callers easier: `etcd_compactHandlerOk` drops it). No axiom states it; outside `Skel.etcdBootCOff_img`'s type closure
+  (lead 2's ClosureChk: `compactOutC` not reached; rechecked at the edit, with `tcb --check`).
+- **Decision.** Approved: the coordinator's ruling (zeldovich-proving-3, #92, 2026-12-12, "lead 4's G4′ is approved":
+  claims more on a proved spec, outside theorem A's closure).
+
+## 2026-12-12 — W61, the member-indexed restart call (#92 7660311706)
+
+I-R, I-W and I-CU. The placeholder RestartText.codeRRestart is an arbitrary Prop.
+NewServer.wp_proofRCore currently asks for NodeStartSpecRK on every RestartSeam,
+so its input need not provide the member's state and its output can require any
+resource. At the real call the member and WAL are fixed. The caller derives the
+simple membership with confAt and the plain node-start rule consumes those facts.
+Derive a separate codeR_restart.law at that member and WAL. Transfer the keep's
+remaining row on the actual input handle to the resulting node's equal handle.
+Leave all existing contracts and the trusted statement unchanged. Integration
+must produce the vacancy, raft state and rnRestartWal at that same member.
+
+## 2026-12-12 — Step F: the restart core's node start at its own seam and member (I-R, I-W; member-start lead 19)
+
+- **Specs:** `NodeStartSpecRK` (`crash/restart/NewServerRestartCoreDefs.lean`) gains the parameters `γr id` in place of
+  `∀ γr`, and `cv.ID' = id` in `%Hraft`. `NewServer.specRCore` gains the premise `NodeStartSpecRK γ id K.Pr K.Qo`. The
+  proof `NewServer.wp_proofRCore` loses its hypothesis `hNSK : ∀ K, NodeStartSpecRK K.Pr K.Qo`.
+  `newServer_law_image` (`NewServerImageLaw4.lean`) gains
+  `hNS : ∀ L γw γd γf r, NodeStartSpecRK {c.γ with reg := r} (memberIdD d i) (KS L γw γd γf).Pr (KS L γw γd γf).Qo`.
+  `codeR_restart.law` (W61, `CodeRRestartLinked.lean`) gains `NodeStartSpecR`'s `k0` (the binder,
+  `γr.boot.length ≤ max k0 A₀.length` and `γw.k0 = k0`). Its merge did not build without them.
+- **Defect:** `hNSK` asked for raft's node start at every seam: at `Pr = True`, `Qo = False` too, at every member, and
+  at every cluster name. It is false, so nothing could discharge it (codex-1, #92 7664917574). Only the core's own seam
+  `KL`, its `γ` and its `id` are used (the one call, `wp_apply (hNS …)`).
+- **Change:** the core takes the node start for its own seam at its own member, as a premise of `specRCore`.
+  `newServer_law_image` passes it at the member's seam `KS L γw γd γf`, and the realization owes it as `hNS`. That
+  realization is the node law at W27's concrete `seamPr`/`seamQo`, with the owner handoff inside the call (codex-1,
+  #92 7664964854; next, agreed on #92 7665025397). No `Pr`-shape requirement. The snapshot hooks `sdK sdO` stay
+  quantified (codex-1's track).
+- **Polarity / reach:** premise side. `specRCore` claims less only by its added premise, which is a true instance of
+  what used to be a false hypothesis of its proof. Theorem A's closure is checked at the build that lands it
+  (`.x/ClosureChkL19.lean`). No axiom, trusted text or final statement.
+- **Decision:** member-start lead 19 (untrusted; no approval needed). The file split with codex-1 is #92 7664939185 /
+  7664956162.
 ## 2026-12-12 — the data store's directory operations at a restart: the touches, the snapshot directory, the member probe (Data/K1 lead 17) — before the edit
 
 - **Spec and defect.** The restart walk (`bootstrap.wp_restartWalk`, restart/BootRestartWalk.lean) runs
@@ -48311,3 +48510,232 @@ The existing backend and server interfaces are unchanged.
   `openSeed_hHs`, `openSeed_hHk`, and `openSeed_hooksReal` (the hooks' contract at `openSeedPr`/`openSeedHk` with no
   interface hypothesis). No existing statement changes.
 - **Polarity.** Additive. No axiom, trusted text, model or final statement.
+## 2026-12-12 W27 at the X04 member, #92 7664627008 A (codex-1)
+
+I-W, I-R, I-B, I-S, I-CU. Instantiate RestartSeams without changing
+its fields. The walk and builtRE must see the same generation and the
+same WAL, data and floor names. The concrete data mode is restartDMB
+with W24. The WAL uses WalKeepR's actual open and read predicates. Its
+post-C12 handoff carries the store at the handle, the pending half,
+the read and its durable log view. The node input joins that handoff
+with CodeR's vacancy. The running output witnesses the allocated
+durability's store binding and the recorded data floor. Keep exclusive
+raft state inside its owner throughout. Separate the proof that the
+handoff supplies the constructor's rows from the C12 operations that
+produce the handoff. No change to a trusted declaration or theorem A.
+
+## W27 retains the W33 floor record, #92 7664627008 A
+
+I-W, I-S. W33 receives sdAtR γw γd γf from store allocation, but
+X04.codeW drops it. Merely retaining storeBindR hides both γd and γf,
+and storeInvR contains an opaque invariant, so the caller cannot supply
+W.sdAt in KSwalk.Pb. Retain the discarded binding at the actual floor
+in CodeW. Its interface does not name γd. The member's certificates use
+the fixed snapshot location and γf only, so existentially hiding γd
+is sufficient. walR.open.spec is universal in γf. Pack its floor with
+the physical open, and use sdAtR_agree against the walk's floor.
+This strengthens only the concrete code post, at the existing W33
+producer, which already receives the evidence. No trusted rows change.
+
+## W27, W06 preserve the member row at W33, #92 7664627008 A
+
+I-R, I-S. The concrete member rows already accompany W33 on entry,
+and are persistent and generation-independent. Keep them also on
+the code side, in X04.codeW next to the floor record. This supplies
+the actual snapshot-location fact needed by W06 dSnapDir and the
+seam's Mem without changing codeImg, Start or the cluster model.
+
+## W27 pins the boot transition to the selected state, #92 7664627008 A
+
+I-R, I-CU. The pending handoff names the state S selected by C12.
+Robust.bootFixOf only states existence of a fix with this crash image.
+Keep its witnesses and S = raftBootFix S0 ci e.term rt together, or
+S = S0 on the unchanged arm. This lets the live boot law update the
+actual durable state using the vacancy from CodeR. The same witnesses
+are available to the existing catch-up step. No change to raft's law.
+
+## W06, W27 keep the W33 conversion through open, #92 7664627008 A
+
+I-W, I-B, I-CU. Data recovery may select provenance r = some j.
+D61 then has the WAL's lower bound at j. Compare it before handing
+the open WAL to C12, against the pending authority in storePendingR.
+W33 already proves the conversion from walLbF γf j to rnCommitLb γb j.
+It is persistent. Retain it on the code side next to storeBindR and
+carry it through seamWI.WO, in addition to the crash path's copy in
+WK. No new authority, obligation on a caller, or change to the model.
+
+## W06 concrete C12 handle family, #92 7664627008 A
+
+I-W, I-R, I-CU. Specialize catchUpStore and catchUpRecord at the
+actual X04 member. Share one physical record across open, snapshot
+append and Close. Keep the same store, immutable history record, floor
+binding, pending half, area, pin, history owner and abstract half.
+An open handle has walOpen and walPurgeRight. Close exchanges those
+resources for the unlocked token and half permission returned by
+WAL.Close.spec, retaining the generic owner. The crash owner still
+names the same incarnation, metadata and history ghost at the new
+pointer. The snapshot arm names the exact appended operation, without
+claiming a new base until Save. The physical cursor reads its history
+and keeps a synced prefix, allowing the unsynced Save post. Use the
+existing split, made and raftView proofs. The separate method specs
+must be proved at that family. No abstract provider or model changes.
+
+## W06 C12 length evidence before Sync, #92 7664627008 A
+
+I-W, I-CU. While the raw synced mark lags the current raw end, retain
+the WAL length evidence from Save for WAL.Sync.spec. A synchronized
+open or reopened handle needs no extra length evidence.
+
+## W06 C12 relate the raw cursor to the normalized one, #92 7664627008 A
+
+I-W, I-CU. An unsynced suffix of this handle has at least one writing
+operation. Open, Sync, SaveSnapshot and reopen are synced, while Save
+strictly raises the hard-state commit and hence writes. Retain this
+fact because abstract equality alone cannot detect raw silent entries.
+It lets Close recover the raw synced bound at a whole abstract mark.
+
+## W06 supply the actual original read at C12 entry, #92 7664627008 A
+
+I-W, I-CU. The restart owner's keepTie includes later boot-fixed reads.
+That disjunction cannot justify selecting the original state at first
+open. Retain W33's original crash image at the immutable raw history
+next to histSR, and the fact that the history has a writing operation.
+The at-rest WAL is saved and its contents are already identified in
+walOpen. This is persistent evidence about the original state only.
+
+## Member/Start lead 20: the restart's durability allocated before RestartNode, at the seam, #92 7665281271
+
+I-R, I-W. Date 2026-12-13. `codeR_restart.lawSeam` (hNS at X04's seam)
+needs raft's durable state to move from the WAL store's invariant (its
+left arm) into the node's durability (`rnDurInvK`, the store's right
+arm `storeDurR`). The move takes the armed vacancy (`seamStart_live`),
+and `RestartNode` takes the vacancy too, so the move cannot happen in
+`RestartNode`'s update. Decision: the allocation comes before
+`RestartNode`, as DurOwnR's (b)/(e) design has it. `RestartNode`'s read
+of raft's state is then served by the durability invariant
+(`durOwn_restartAU`).
+- `bootstrappedRaft.newRaftNode.spec`: the `(some l, .restart …)` arm
+  is `False` today. It becomes the allocated owner. `rnBootPre`
+  carries the plain restart's premises without `raftState`, with the
+  vacancy armed at `l.x`. `rnBootWal` carries the allocated durability
+  (`rnDurInvK`, the loop's half of the view at the boot's view, the
+  apply token, the log's lower bound, the guard) and `l.Qa νk`.
+  `rnBootOwn (some l)` at a restart gives back the loop's half of the
+  view with `l.Qa νk`. The plain `none` arm is unchanged.
+- `NodeStartSpecRK`'s post and `NewServer.specRCore`'s post lose
+  `token γrn.wal.stop`. Nothing reads it (NewServerRestartBuilt's
+  docstring, the coordinator's 2026-12-12 ruling), and the store's
+  `storeDurR` takes it.
+- New law: `rnRestartAllocKS.law`, `rnRestartAllocK.law` with the
+  store's boot commit authority reused (`νk.γc = γb`) and reads
+  committed from 0 (`νk.rk = 0`), as `storeDurR` requires.
+No trusted text, axiom or theorem A statement changes. Theorem A's
+closure does not reach `NodeStartSpecRK` (lead 19's ClosureChk).
+
+## Member/Start lead 21: NodeStartSpecRK at the seam's own snapshot hook, #92 7665523071 (2)
+
+I-S, I-W. Date 2026-12-13. codex-1's answer (2): `seams`' `Pr` is at the
+seam's own `γf`, and the node's WAL durability hook is
+`sdK := bkImage.srvSnapSd γsd γf` (`storeDurR` fixes `νk.sd` to it), so
+`codeR_restart.lawSeam` is false at the core's trivial hook `True`.
+- `NodeStartSpecRK γr id sdK Pr Qo`: `sdK` becomes a parameter (it was
+  quantified, so every caller could pick it). Its two hook premises
+  `#Hsdr` (a received snapshot saved at the member's directory is at
+  `sdK`) and `#Hwdur` (`walSnapDur sdK σ`) leave the pre: at
+  `srvSnapSd` `#Hsdr`'s form is false (a saved `.snap.db` without the
+  data store's receipt `snapRecF γf j` is not `srvSnapSd`), and the
+  hook's evidence is the seam's, about the seam's stores. The prover of
+  `NodeStartSpecRK` takes it from `Pr` (at X04's seam: `seamPr`, codex-1's
+  hook track: the local SaveSnap evidence and the records' certificates).
+- `NewServer.specRCore`'s premise stays at the trivial hook,
+  `NodeStartSpecRK γ id (fun _ => True) K.Pr K.Qo` (the core no longer
+  builds `Hsdr0`/`Hwdur0`). Found: the core cannot pass a real hook yet.
+  Its post (`InvRaftNode`'s server row, :1876) needs
+  `□ ∀ j, γ.sdo j -∗ γ.walK.sd j` with `⌜γ.sdo = fun _ => True⌝`, which
+  is false at `srvSnapSd`. The hook moves to `srvSnapSd γsd γf` once that
+  row carries the server's own-snapshot evidence ((3b) step 5, the hook
+  track). Until then `newServer_law_image`'s and `X04.hyps`' `hNS`, and
+  RealCheck's `W61_lawSeam`, stay at the trivial hook, and are false at
+  X04's seam (as at lead 20).
+No trusted text, axiom or theorem A statement changes.
+## W06/W27 keep the armed vacancy and synced read together (#92 7665281271)
+
+I-R, I-W, I-CU. Index the internal CodeR row by the open WAL name.
+W33 arms the vacancy at the crash token's name, then packages that very
+vacancy with storeBindR after allocating the store. Keep this binding
+through restartFactsLaw. Pass two of the four available credits to Pr.
+Use sdAtR agreement to retain the installed snapshot floor in Pr and
+retain the full-length sync and history bounds at the successful read.
+The fresh path ignores the additional index. No change to the disk
+image, trusted model, or final theorem.
+## Local SaveSnap at the synced index, #92 7664956162 and 7665501335
+
+I-W, I-B, I-S. The snapshot call commits its backend before writing
+a local snapshot at ai. A receipt for every j below ai gives no receipt
+at ai. Extend srvRmSup so one invocation at the actual synced commit
+returns the caller's same Rt, a boxed Own ai for SaveSnap and the
+existing removal family for j < ai. Own is an explicit input to both
+snapshot contracts. Index rnWalTokA by that same Own and retain the
+node's equality γ.sdo = Own alongside the conversion to γ.walK.sd and
+the boot guard. Keep plain callers at Own := fun _ => True. The lent
+producer owes the endpoint at its generation's floor. No change to a
+file-system operation, its trusted statement or a removal threshold.
+
+## Retain the synced local snapshot hook through the run loop, #92 7665505012
+
+I-S, I-W. A node has one local snapshot hook throughout a run.
+Carry it as SrvLent.Own through the built, run, job and stop rows,
+including the crash walk. The apply token ties it to the actual
+RNNames.sdo, so no extra equality in the member relation is needed.
+SrvLent.rmOpt must now supply that mode's own-index evidence from
+the same sync as its removal facts. Keep both first-start built rows
+parametric in that hook with a trivial default. The plain mode and
+the current restart constructor instantiate their existing trivial
+hook until node start binds the concrete store hook. No new ghost
+state, trusted assumption or change to an operation's code.
+
+## Member/Start lead 22: the restart seam's snapshot hook, one field for node start and the start mode, #92 7665825026, 7665864688
+
+I-S, I-W. Date 2026-12-13. codex-1's own-snapshot hook (snap-own-codex1
+22654b6f2af: `rnWalTokA … Own` with `□ (∀ j, γ.sdo j -∗ γ.walK.sd j) ∗
+⌜γ.sdo = Own⌝`, `SrvLent.Own`) makes the restart core's post true at a
+real hook. codex-1's answer: `sdO = sdK = srvSnapSd γsd γf`, and the
+mode's `Own` the same.
+- `RestartSeam` gains the field `Sd : w64 → IProp GF`, the seam's WAL
+  durability snapshot hook. `RestartSeam.modeAt`'s `Own` is `K.Sd` (was
+  `True`). One hook per seam: the node's `walK.sd`, its own-snapshot
+  evidence `sdo`, and the mode's local `SaveSnap` evidence are the same
+  predicate, so the post's conversion is the identity.
+- `NewServer.specRCore`'s premise: `NodeStartSpecRK γ id K.Sd K.Pr K.Qo`
+  (was at `True`). The core calls it at `sdO := K.Sd`.
+  `newServer_law_image`'s `hNS`, `X04.hyps`' `hns` and RealCheck's
+  `W61_lawSeam` are at `(KS L γw γd γf).Sd`.
+- `KSwalk` takes `Sd : GooseLocalGS GF → GName → w64 → IProp GF` (by the
+  floor `γf`); X04's `seams` sets `Sd := bkImage.srvSnapSd
+  (memberDataNU c d bl i).γsd γf`, `storeDurR`'s and `seamPending`'s hook,
+  so `W61_lawSeam` is no longer false by its hook.
+- `builtRF_of_fresh` (no user) takes the first-start rows at `K.Sd`.
+- Consequence: `SrvLent.startOk (modeAt …)`'s `rmOpt` now owes `K.Sd ai`
+  from the snapshot's sync (codex-1's commit law at the actual floor and
+  hook, #92 7665896145), where it owed `True`.
+No trusted text, axiom or theorem A statement changes (ClosureChk below).
+
+## Member/Start lead 23a: step D, the restart core inside the bootstrap batch (`bootLen ≤ σ.commit`, k0 := min i bootLen), #92 7665864688
+
+I-R, I-N. Date 2026-12-13. Carries out `581865c880`'s change 1 in the restart core. Defect: `bootContractRC`'s
+post states `γ.cl.bootLen ≤ uint.nat i`, false at a backend committed inside the bootstrap batch (F12,
+`confRowW`'s third arm); codex-1's walk (`RestartWalkAdapter.restartWalk_adapter`) proves
+`γ.cl.bootLen ≤ σ.commit` instead.
+- `bootContractRC`'s post: `γ.cl.bootLen ≤ uint.nat i` → `γ.cl.bootLen ≤ σ.commit`; and one pure conjunct
+  added, `∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map peerURLs = some (dir f)` (the walk's own `Hdir`
+  hypothesis): inside the batch the recovered members are only the first `i` boot members, so the
+  directory's boot URLs (`ccDirOk`'s fourth conjunct) no longer follow from `Members()`' records.
+- `NodeStartSpecRK`'s premise `γr.boot.length ≤ max k0 A₀.length` (false inside the batch at the
+  recovered `k0`) → `k0 = min A₀.length γr.boot.length` (the recovered boot members, I-N). Its prover is
+  the W61 hole (`codeR_restart.lawSeam`, lead 23b); `NodeStartSpecR` is unchanged here (D(d)).
+- The core (`NewServer.wp_proofRCore`): `k0 := min i bootLen` at raft's node start and in the post; raft's
+  view at `(|A|, simple (srvMemIds 0 boot k0 A))`, the members' ids (the voters past the batch, the boot
+  prefix `bootPfx` inside it: `restart_confView`, from `confRowW` or `bootConfRows`); the apply thread's
+  rows at `restModelAt … k0` (`srvRestM_restartAt`, `srvMemOk` and `srvPeersCover` from the window,
+  `ccMembRes` at `ps.take k0`); `restart_snapOnceR` at the same membership.
+No trusted text, axiom or theorem A statement changes.
