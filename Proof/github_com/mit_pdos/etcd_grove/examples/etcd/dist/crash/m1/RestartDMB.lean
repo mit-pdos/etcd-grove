@@ -166,10 +166,11 @@ theorem KSwalk_restartDMB_bind (R : ImgR GF) (W : RestartWI GF) (c : DataNU)
     (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (L : GooseLocalGS GF) (γw γd γf : GName) (dd : GoString) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-    RestartSeam.bind.law (KSwalk R W (restartDMB c img eqD WLb) Pr Qo Qs cfg γ id L γw γd γf) dd := by
+    RestartSeam.bind.law (KSwalk R W (restartDMB c img eqD WLb) Pr Qo Qs Sd cfg γ id L γw γd γf) dd := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   intro s c0 i J a
   simp only [KSwalk, restartDMB]
