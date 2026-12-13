@@ -39,7 +39,7 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hstr, #Hdesc, #Hctx, #Hopts, #Hok⟩
   iunfold isEtcdConn at Hconn
   icases Hconn with ⟨%ic, #Hgc, -, -, #Hcst⟩
-  ihave #Hwc : etcdWatchConn (GF := GF) conn [addr] [ic] $$ []
+  ihave #Hwc : etcdWatchConn (GF := GF) conn addr [ic] $$ []
   · iunfold etcdWatchConn; iframe Hgc Hcst
   wp_auto
   wp_apply wp_StaticMethod as %sm ⟨#Hsm, %Hsms⟩
@@ -87,10 +87,10 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
   ihave #HctxO := ctxOk_outgoingC ctx cd $$ Hctx
   iunfold metadata.outgoingCtxOkC at HctxO
   icases HctxO with ⟨%om, #Hom⟩
-  have hNS := etcdNewStream_of wp_NewStream conn [addr] [ic]
+  have hNS := etcdNewStream_of wp_NewStream conn addr [ic]
     go!"/etcdserverpb.Lease/LeaseKeepAlive"
     pbLeaseKeepAliveRequestT pbLeaseKeepAliveResponseT pbLeaseKeepAliveRequestT_reg
-    pbLeaseKeepAliveResponseT_reg Up (fun _ _ => Spec) ctx cd om
+    pbLeaseKeepAliveResponseT_reg Up Spec ctx cd om
   simp only [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveResponseT] at hNS
   iapply (hNS _ copts ([sm] ++ vs) (levelTok 0)) $$ [Hlt]
   · isplitr
@@ -118,7 +118,7 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
     ihave #Hw := cliBidiStreamIs_of_raw (GF := GF) (Req := pbLeaseKeepAliveRequest)
       (Rep := pbLeaseKeepAliveResponse) etcdserverpb.LeaseKeepAliveRequest etcdserverpb.LeaseKeepAliveResponse
       wp_Send wp_Recv wp_CloseSend wp_Context «$r0_ptr» cs γ Up
-      (fun a md => iprop(⌜a ∈ [addr]⌝ ∗ clientAttemptMd conn om md)) Dn cd' clientRes $$ [ClientStream]
+      (fun a md => iprop(⌜a ∈ addr⌝ ∗ clientAttemptMd conn om md)) Dn cd' clientRes $$ [ClientStream]
     · iframe #
       iintro !> %l Hl
       iexists _
@@ -129,7 +129,7 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
     ileft
     isplitr
     · ipureintro; rfl
-    iexists γ, (fun a md => iprop(⌜a ∈ [addr]⌝ ∗ clientAttemptMd conn om md)), Dn, cd'
+    iexists γ, (fun a md => iprop(⌜a ∈ addr⌝ ∗ clientAttemptMd conn om md)), Dn, cd'
     iframe Hw HSt HRt
     iintro !> %a %md ⟨%Ha, Hmd⟩
     iapply Hsp $$ %a %md %Ha Hmd

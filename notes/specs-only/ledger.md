@@ -41935,6 +41935,22 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
      (`r213-fppath.py`). It is untrusted, so it needs no approval (#92 7658355232).
   3. **Not changed.** No axiom, no trusted text. `SpecPlan/`'s `lessor.keepAliveOnce`/`KeepAliveOnce` are over its
      own vocabulary; the registration form follows `watchClient.Watch`.
+- **Session 55 (2026-12-13): the client side of the keep-alive chain, step 1 (the specs).** One defect, two new specs.
+  1. **Defect (`leaseClient.LeaseKeepAlive.spec`, `retryLeaseClient.LeaseKeepAlive.spec`, as of Session 54).** Too weak
+     for `lessor.keepAliveOnce`: one address (`isEtcdConn conn [addr]`, `isGrpcStream addr`), where the lessor of the
+     lease-timing workload's client is over the endpoints `eps` (`leaseClientAtL`, `lessorRemoteAtC l conn eps`).
+     **Evidence:** the stub's proof already goes through `etcdNewStream_of` at a list of addresses (its `[addr]`), and
+     `watchClient.Watch.spec` is over `addrs`. **Change:** both take `addr : List GoString`, `Spec : GoString → GrpcMd →
+     StreamSpec`, the pre `isEtcdConn conn addr ∗ isGrpcStreamsMd addr … (fun _ => Up) Spec`, and the post's tie
+     `□ (∀ a md, Md a md -∗ Spec a md γ (Dn a md))`. Session 54's form is the instance at `[addr]` and `fun _ _ => Spec`
+     (`lessor.resetRecv` passes it).
+  2. **New: `lessor.keepAliveOnce.spec`, `lessor.KeepAliveOnce.spec`** (`Spec/go_etcd_io/etcd/client/v3/`), design §2
+     (b) with the grant witness `oPg0` (E3 amendment) and three departures. (i) `Up` is one family for every address
+     (`fun _ => Up`, the stub's), and the pre is `□ Up 0 ⟨id, 0, 0, oτ0, oPg0⟩`: only the stream's first position is
+     sent. (ii) The not-found arm is `⌜err ≠ nil ∧ sint.Z r.2 ≤ 0⌝`, not `leaseNotFoundErr err`: the law needs only
+     `err ≠ nil` (claims less). (iii) The error arm of `KeepAliveOnce` is `⌜err ≠ nil ∧ resp = null⌝` (the law's).
+     `keepAliveRespAt resp r` (`InvLessor.lean`) is the reply's `ID`/`TTL`, read-only. Proofs not written yet.
+  3. **Not changed.** No axiom, no trusted text; nothing links the new specs yet.
 ## 2026-12-11 — lease 7(b) Phase B: the peer network fact (`peerAddrsOk γn`, `γn.dir`, `γn.N = srvNet γ`) on the request path (branch `phaseB/2026-12-11`; zeldovich-proving-3 for lease-timing's R2; coordinator-E #84 go-ahead, relayed)
 
 Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `SpecPlan/` counterpart.

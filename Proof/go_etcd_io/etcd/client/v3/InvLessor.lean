@@ -248,6 +248,16 @@ instance lessorAt_persistent (l : Loc) (addr : List GoString) :
     Persistent (lessorAt (GF := GF) l addr) := by
   unfold lessorAt; infer_instance
 
+/-- **A keep-alive response the client returns** (persistent; `keepAliveOnce`'s `&LeaseKeepAliveResponse{...}`, #90 E3):
+its `ID` and `TTL` are `r`'s, read-only. -/
+def keepAliveRespAt (resp : Loc) (r : w64 × w64) : IProp GF :=
+  iprop(structFieldRef go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse go!"ID" resp ↦□ r.1 ∗
+    structFieldRef go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse go!"TTL" resp ↦□ r.2)
+
+instance keepAliveRespAt_persistent (resp : Loc) (r : w64 × w64) :
+    Persistent (keepAliveRespAt (GF := GF) resp r) := by
+  unfold keepAliveRespAt; infer_instance
+
 end defs
 
 /-! ## Lemmas -/
